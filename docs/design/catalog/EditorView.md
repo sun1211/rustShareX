@@ -1,0 +1,123 @@
+# EditorView (control outline)
+
+Generated from `$ORIG/ShareX.ImageEditor/Presentation/Views/EditorView.axaml`. Strings resolved to English; `{X}` = data binding; `icon:` = Lucide icon.
+
+- UserControl
+  - UserControl.DataTemplates
+    - ConfirmationDialogView
+    - NewImageDialogView
+    - InsertImageDialogView
+    - EmojiPickerDialogView
+    - StartScreenDialogView
+    - ToolbarCustomizationDialogView
+  - ScrollViewer #SidebarScrollViewer
+    - StackPanel · Orientation="Horizontal"
+      - TextBlock · Text={x:Static editorTheming:EditorIcons.PanelBackground}
+      - TextBlock · Text="Background"
+    - TextBlock · Text="Margin"
+    - TextBlock · Text={BackgroundMargin}
+    - Slider #BackgroundMarginSlider · Minimum="0" · Maximum="200" · Value={BackgroundMargin}
+    - TextBlock · Text="Padding"
+    - TextBlock · Text={BackgroundPadding}
+    - Slider #BackgroundPaddingSlider · Minimum="0" · Maximum="200" · Value={BackgroundPadding}
+    - LabeledToggleSwitch · Label="Smart padding" · IsChecked={BackgroundSmartPadding} · IsEnabled={CanUseBackgroundSmartPadding}
+    - TextBlock · Text="Rounded Corner"
+    - TextBlock · Text={BackgroundRoundedCorner}
+    - Slider #BackgroundRoundedCornerSlider · Minimum="0" · Maximum="50" · Value={BackgroundRoundedCorner}
+    - TextBlock · Text="Shadow Radius"
+    - TextBlock · Text={BackgroundShadowRadius}
+    - Slider #BackgroundShadowRadiusSlider · Minimum="0" · Maximum="100" · Value={BackgroundShadowRadius}
+    - TextBlock · Text="Ratio"
+    - Button · Content="Auto" · Command={SetOutputRatioCommand}
+    - Button · Content="1:1" · Command={SetOutputRatioCommand}
+    - Button · Content="4:3" · Command={SetOutputRatioCommand}
+    - Button · Content="3:2" · Command={SetOutputRatioCommand}
+    - Button · Content="16:9" · Command={SetOutputRatioCommand}
+    - Button · Content="5:3" · Command={SetOutputRatioCommand}
+    - Button · Content="9:16" · Command={SetOutputRatioCommand}
+    - Button · Content="3:4" · Command={SetOutputRatioCommand}
+    - Button · Content="2:3" · Command={SetOutputRatioCommand}
+    - TextBlock · Text="Background"
+    - ComboBox #BackgroundTypeComboBox · ItemsSource={BackgroundModeOptions} · SelectedItem={SelectedBackgroundModeOption}
+    - StackPanel · IsVisible={IsGradientBackgroundModeSelected}
+      - Border #BackgroundGradientPreviewBorder
+        - Border · ToolTip.Tip="Edit gradient color 1"
+        - Border · ToolTip.Tip="Edit gradient color 2"
+      - Popup #BackgroundGradientColor1Popup · Placement="Bottom"
+        - ColorPickerPanel
+      - Popup #BackgroundGradientColor2Popup · Placement="Bottom"
+        - ColorPickerPanel
+      - ItemsControl · ItemsSource={GradientPresets}
+        - ItemsControl.ItemsPanel
+        - ItemsControl.ItemTemplate
+          - Button · ToolTip.Tip={Name} · Command={ReflectionBinding DataContext.ApplyGradientPresetCommand, RelativeSource={RelativeSource AncestorType=UserControl}}
+    - StackPanel · IsVisible={IsColorBackgroundModeSelected}
+      - Border #BackgroundColorPreviewBorder
+        - Border · ToolTip.Tip="Edit background color"
+      - Popup #BackgroundColorPopup · Placement="Bottom"
+        - ColorPickerPanel
+    - StackPanel · IsVisible={IsImageBackgroundModeSelected}
+      - Button #BrowseBackgroundImageButton · Content="Browse background image..." · Click="OnBrowseBackgroundImageClick"
+      - StackPanel · IsVisible={HasBackgroundImagePath}
+        - TextBlock · Text="Background image"
+        - TextBlock · Text={BackgroundImagePath}
+  - Grid #EditorCanvasHost
+    - ScrollViewer #CanvasScrollViewer
+      - LayoutTransformControl.LayoutTransform
+        - ScaleTransform
+      - Border #PreviewFrame · IsVisible={HasPreviewImage}
+        - Grid #CanvasContainer
+          - SKCanvasControl #CanvasControl
+          - SpotlightOverlayControl #SpotlightOverlayControl · IsVisible="False"
+          - Canvas #AnnotationCanvas · IsVisible={HasPreviewImage}
+    - Canvas #OverlayHost
+      - Canvas #OverlayCanvas
+        - Rectangle #CropOverlay · IsVisible="False"
+  - ContentControl · Content={EffectsPanelContent}
+  - ContentControl #BuiltInToolbarsHost
+  - Grid #EditorNotificationHost
+    - Border · IsVisible={IsNotificationVisible}
+      - TextBlock · Text={NotificationIcon} · IsVisible={HasNotificationIcon}
+      - TextBlock · Text={NotificationMessage}
+  - Border #InteractionCaptureLayer · IsVisible="False"
+  - ContentControl #EffectBrowserHost
+  - Border · IsVisible={IsModalOpen}
+    - ContentControl #ModalContentHost · Content={ModalContent}
+  - ShaderEasterEggOverlay #EasterEggOverlay · IsVisible="False"
+
+## User-visible strings in code (`EditorView.axaml.cs`)
+
+Each line: (method) source line with strings resolved to English.
+
+- (OnBrowseBackgroundImageClick) `Title = "Select background image",`
+- (OnOpenImageRequested) `Title = "Open image",`
+- (OnLoadFromClipboardRequested) `ShowStartScreenStatus(vm, "Failed to load image from clipboard.");`
+- (OnLoadFromClipboardRequested) `ShowStartScreenStatus(vm, "Failed to load image from clipboard. Clipboard does not contain an image.");`
+- (OnLoadFromClipboardRequested) `ShowStartScreenStatus(vm, "Failed to load image from clipboard.");`
+- (OnLoadFromUrlRequested) `startScreenDialog?.ShowStatus("The URL does not point to a valid image.");`
+- (OnLoadFromUrlRequested) `startScreenDialog?.ShowStatus(string.Format("Failed to download image: {0}", ex.Message));`
+- (OnLoadRecentFileRequested) `ShowStartScreenStatus(vm, string.Format("The file no longer exists. {0}", filePath));`
+- (OnLoadRecentFileRequested) `ShowStartScreenStatus(vm, string.Format("Failed to load image file. {0}", filePath));`
+- (OnLoadRecentFileRequested) `ShowStartScreenStatus(vm, string.Format("Failed to load image file. {0}", filePath));`
+- (SaveAsAsync) `Title = "Save image as",`
+
+## Canvas context menu (`UserControl.Resources` → `EditorContextMenu`, added by hand: the generator skips resources)
+
+- MenuItem · Header="Undo" · InputGesture="Ctrl+Z"
+- MenuItem · Header="Redo" · InputGesture="Ctrl+Y"
+- Separator
+- MenuItem · Header="Delete" · InputGesture="Delete"
+- MenuItem · Header="Delete all" · InputGesture="Shift+Delete"
+- MenuItem · Header="Flatten" · InputGesture="Ctrl+Shift+F"
+- Separator
+- MenuItem · Header="Cut" · InputGesture="Ctrl+X"
+- MenuItem · Header="Copy" · InputGesture="Ctrl+Shift+C"
+- MenuItem · Header="Paste" · InputGesture="Ctrl+V"
+- MenuItem · Header="Duplicate" · InputGesture="Ctrl+D"
+- Separator
+- MenuItem · Header="Bring to front" · InputGesture="Home"
+- MenuItem · Header="Bring forward" · InputGesture="PageUp"
+- MenuItem · Header="Send backward" · InputGesture="PageDown"
+- MenuItem · Header="Send to back" · InputGesture="End"
+- Separator
+- MenuItem · Header={ToggleToolbarsMenuHeader} ("Hide toolbars" / "Show toolbars") · InputGesture="Ctrl+H"

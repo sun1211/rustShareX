@@ -1,0 +1,180 @@
+# CustomUploaderSettingsWindow (control outline)
+
+Generated from `$ORIG/ShareX/Presentation/CustomUploaderSettings/CustomUploaderSettingsWindow.axaml`. Strings resolved to English; `{X}` = data binding; `icon:` = Lucide icon.
+
+Window/root attributes: Title="ShareX - Custom uploader settings", Width="1120", Height="760", MinWidth="900", MinHeight="620", WindowStartupLocation="CenterScreen"
+
+- Window · Title="ShareX - Custom uploader settings"
+  - ThemeVariantScope
+    - TextBlock · Text="Uploader library"
+    - TextBlock · Text={LibraryCountText}
+    - Button · ToolTip.Tip="Custom uploader guide..." · Click="OnGuideClick"
+      - TextBlock · Text=icon:circle_help
+    - TextBlock · Text=icon:search
+    - TextBox · PlaceholderText="Search uploaders" · Text={SearchText}
+    - Button · Click="OnNewClick"
+      - StackPanel · Orientation="Horizontal"
+        - TextBlock · Text=icon:plus
+        - TextBlock · Text="New"
+    - Button · Click="OnImportClick"
+      - StackPanel · Orientation="Horizontal"
+        - TextBlock · Text=icon:download
+        - TextBlock · Text="Import..."
+    - ListBox · ItemsSource={FilteredUploaders} · SelectedItem={SelectedUploader} · IsVisible={HasFilteredUploaders}
+      - ListBox.ItemTemplate
+        - TextBlock · Text=icon:braces
+        - TextBlock · Text={Title}
+        - TextBlock · Text={HostName}
+    - StackPanel · IsVisible={!HasFilteredUploaders}
+      - TextBlock · Text=icon:search
+      - TextBlock · Text={EmptyLibraryMessage}
+    - Button · IsEnabled={HasSelection} · Click="OnDuplicateClick" · ToolTip.Tip="Duplicate selected uploader"
+      - TextBlock · Text=icon:copy
+    - Button · IsEnabled={HasSelection} · Click="OnExportClick" · ToolTip.Tip="Export selected uploader..."
+      - TextBlock · Text=icon:upload
+    - Button · IsEnabled={HasSelection} · Click="OnRemoveClick" · ToolTip.Tip="Remove selected uploader"
+      - TextBlock · Text=icon:trash_2
+    - Button · Content="Export all..." · IsEnabled={HasUploaders} · Click="OnExportAllClick"
+    - Button · Content="Clear all..." · IsEnabled={HasUploaders} · Click="OnClearClick"
+    - Button · Content="Update folder..." · IsVisible={IsDeveloperMode} · Click="OnUpdateFolderClick"
+    - Grid · IsVisible={HasSelection}
+      - TextBlock · Text=icon:braces
+      - TextBlock · Text={SelectedUploader.Title}
+      - TextBlock · Text={SelectedUploader.HostName}
+    - Border · IsVisible={HasSelection}
+      - ListBox · ItemsSource={Sections} · SelectedIndex={SelectedSectionIndex}
+        - ListBox.ItemsPanel
+          - StackPanel · Orientation="Horizontal"
+        - ListBox.ItemTemplate
+          - StackPanel · Orientation="Horizontal"
+            - TextBlock · Text={Icon}
+            - TextBlock · Text={Title}
+    - Grid · IsVisible={HasSelection}
+      - ScrollViewer · IsVisible={IsOverviewSection}
+        - TextBlock · Text="Overview"
+        - TextBlock · Text="Identity"
+        - TextBlock · Text="Name"
+        - TextBox · PlaceholderText="Uses the request host when left empty" · Text={SelectedUploader.Name}
+        - TextBlock · Text="Capabilities"
+        - CheckBox · Content="Image uploader" · IsChecked={SelectedUploader.IsImageUploader}
+        - CheckBox · Content="Text uploader" · IsChecked={SelectedUploader.IsTextUploader}
+        - CheckBox · Content="File uploader" · IsChecked={SelectedUploader.IsFileUploader}
+        - CheckBox · Content="URL shortener" · IsChecked={SelectedUploader.IsURLShortener}
+        - CheckBox · Content="URL sharing service" · IsChecked={SelectedUploader.IsURLSharingService}
+        - TextBlock · Text=icon:route
+        - TextBlock · Text="Endpoint"
+        - TextBlock · Text={SelectedUploader.RequestURL}
+      - ScrollViewer · IsVisible={IsRequestSection}
+        - TextBlock · Text="Request"
+        - TextBlock · Text="Endpoint"
+        - TextBlock · Text="Method"
+        - ComboBox · ItemsSource={RequestMethods} · SelectedIndex={SelectedUploader.RequestMethodIndex}
+        - TextBlock · Text="Request URL"
+        - TextBox #RequestURLBox · Text={SelectedUploader.RequestURL}
+        - CustomUploaderKeyValueEditor · Header="Parameters"
+        - CustomUploaderKeyValueEditor · Header="Headers"
+      - ScrollViewer · IsVisible={IsBodySection}
+        - TextBlock · Text="Body"
+        - TextBlock · Text="Body type"
+        - ComboBox · ItemsSource={BodyTypes} · SelectedIndex={SelectedUploader.BodyIndex}
+        - Grid · IsVisible={SelectedUploader.IsArgumentsBody}
+          - CustomUploaderKeyValueEditor · Header="Arguments"
+          - Border · IsVisible={SelectedUploader.IsMultipartBody}
+            - TextBlock · Text="Uploaded file"
+            - TextBlock · Text="File form name"
+            - TextBox · Text={SelectedUploader.FileFormName}
+            - TextBlock · Text="The multipart field name used to send the uploaded file."
+        - Border · IsVisible={SelectedUploader.IsDataBody}
+          - TextBlock · Text="Request data"
+          - Button · Content="Beautify" · Click="OnBeautifyClick"
+          - Button · Content="Minify" · IsVisible={SelectedUploader.IsJsonBody} · Click="OnMinifyClick"
+          - TextBox #DataBox · AcceptsReturn="True" · Text={SelectedUploader.Data}
+        - Border · IsVisible={SelectedUploader.HasNoBodyEditor}
+          - TextBlock · Text=icon:file_code
+          - TextBlock · Text="This body type has no additional fields."
+      - ScrollViewer · IsVisible={IsResponseSection}
+        - TextBlock · Text="Response"
+        - TextBlock · Text="Result URL"
+        - TextBox #ResultURLBox · Text={SelectedUploader.URL}
+        - Button · Click="OnSyntaxTestClick"
+          - StackPanel · Orientation="Horizontal"
+            - TextBlock · Text=icon:test_tube_2
+            - TextBlock · Text="Test URL syntax..."
+        - TextBlock · Text="Thumbnail URL"
+        - TextBox #ThumbnailURLBox · Text={SelectedUploader.ThumbnailURL}
+        - TextBlock · Text="Deletion URL"
+        - TextBox #DeletionURLBox · Text={SelectedUploader.DeletionURL}
+        - TextBlock · Text="Error message"
+        - TextBox #ErrorMessageBox · Text={SelectedUploader.ErrorMessage}
+      - ScrollViewer · IsVisible={IsTestSection}
+        - StackPanel · IsEnabled={!IsTesting}
+          - TextBlock · Text="Test"
+          - TextBlock · Text=icon:image
+          - TextBlock · Text="Image uploader"
+          - ComboBox · ItemsSource={Uploaders} · SelectedIndex={CustomImageUploaderSelected}
+          - Button · Content="Test" · Click="OnTestImageClick"
+          - TextBlock · Text=icon:file_text
+          - TextBlock · Text="Text uploader"
+          - ComboBox · ItemsSource={Uploaders} · SelectedIndex={CustomTextUploaderSelected}
+          - Button · Content="Test" · Click="OnTestTextClick"
+          - TextBlock · Text=icon:file_code
+          - TextBlock · Text="File uploader"
+          - ComboBox · ItemsSource={Uploaders} · SelectedIndex={CustomFileUploaderSelected}
+          - Button · Content="Test" · Click="OnTestFileClick"
+          - TextBlock · Text=icon:link
+          - TextBlock · Text="URL shortener"
+          - ComboBox · ItemsSource={Uploaders} · SelectedIndex={CustomURLShortenerSelected}
+          - Button · Content="Test" · Click="OnTestURLShortenerClick"
+          - TextBlock · Text=icon:share_2
+          - TextBlock · Text="URL sharing service"
+          - ComboBox · ItemsSource={Uploaders} · SelectedIndex={CustomURLSharingServiceSelected}
+          - Button · Content="Test" · Click="OnTestURLSharingClick"
+    - Border · IsVisible={!HasSelection}
+      - TextBlock · Text=icon:braces
+      - TextBlock · Text="Select an uploader to edit"
+    - TextBlock · Text=icon:circle_check
+    - TextBlock · Text={StatusMessage}
+    - Border · IsVisible={IsSyntaxTestVisible}
+      - TextBlock · Text=icon:test_tube_2
+      - TextBlock · Text="Test URL syntax"
+      - Button · ToolTip.Tip="Close" · Click="OnCloseSyntaxTestClick"
+        - TextBlock · Text=icon:x
+      - TextBlock · Text="Response text"
+      - TextBox · AcceptsReturn="True" · Text={SyntaxTestResponseText}
+      - TextBlock · Text="URL syntax"
+      - TextBox #SyntaxTestExpressionBox · Text={SyntaxTestExpression}
+      - TextBlock · Text="Result"
+      - TextBox · IsReadOnly="True" · AcceptsReturn="True" · Text={SyntaxTestResult}
+      - Button · Content="Close" · Click="OnCloseSyntaxTestClick"
+
+## User-visible strings in code (`CustomUploaderSettingsWindow.axaml.cs`)
+
+Each line: (method) source line with strings resolved to English.
+
+- (readonly) `("{input}", "Text or URL input"),`
+- (readonly) `("{filename}", "Uploaded file name"),`
+- (readonly) `("{random:input1|input2}", "Random selection"),`
+- (readonly) `("{select:input1|input2}", "User selection"),`
+- (readonly) `("{inputbox:title|default_value}", "User text input"),`
+- (readonly) `("{base64:input}", "Base64 encoding")`
+- (readonly) `("{response}", "Response text"),`
+- (readonly) `("{responseurl}", "Response or redirection URL"),`
+- (readonly) `("{header:header_name}", "Response header"),`
+- (readonly) `("{json:path}", "JSONPath response value"),`
+- (readonly) `("{xml:path}", "XPath response value"),`
+- (readonly) `("{regex:pattern|group}", "Regular expression result"),`
+- (readonly) `("{filename}", "Uploaded file name"),`
+- (readonly) `("{random:input1|input2}", "Random selection"),`
+- (readonly) `("{select:input1|input2}", "User selection"),`
+- (readonly) `("{inputbox:title|default_value}", "User text input"),`
+- (readonly) `("{outputbox:title|text}", "Display output text"),`
+- (readonly) `("{base64:input}", "Base64 encoding")`
+- (OnImportClick) `Title = "Import custom uploaders",`
+- (OnImportClick) `FileTypeFilter = [new FilePickerFileType("ShareX custom uploader") { Patterns = ["*.sxcu"] }]`
+- (OnExportClick) `Title = "Export custom uploader",`
+- (OnExportClick) `FileTypeChoices = [new FilePickerFileType("ShareX custom uploader") { Patterns = ["*.sxcu"] }]`
+- (OnExportAllClick) `string? folder = await PickFolderAsync("Export all custom uploaders");`
+- (OnUpdateFolderClick) `string? folder = await PickFolderAsync("Update custom uploader folder");`
+- (OnClearClick) `"Remove all custom uploaders?",`
+- (OnClearClick) `"ShareX - Confirmation",`
+- (OnTestTextClick) `string? text = await TextUploadWindow.ShowAsync("ShareX text upload test");`

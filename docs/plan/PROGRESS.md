@@ -1,0 +1,31 @@
+# Progress
+
+What actually exists, written as work lands. In direct mode (README §9) every session appends a section.
+
+## Format
+
+```md
+## 2026-MM-DD · <slice> · <agent>
+- **Commits:** <first>..<last>
+- **Cards done:** R2-05, R2-06 (STATUS rows updated with hashes)
+- **Cards partial:** R2-02 — missing: Print and Proxy sections (Notes list them)
+- **Evidence:** `cargo test -p sx-name-pattern` → 41 passed; oracle 512/512; `$TS` cases 41 → 41 (per-task table in
+  the handoff, convention §17.2)
+- **Full run:** build ok · `cargo xtask ci` ok · tests N passed / 0 failed / M ignored · trace green
+- **NOT VERIFIED:** none | <task> — owner runs `<exact command>`
+- **`$TS` vs original differences found:** …
+- **Deviations / decisions:** …
+- **Next:** …
+```
+
+## Log
+
+### 2026-11-22 · Branch and plan · claude-cli
+
+- Branch `rust_migrate` created from `main` @ `6f1119d1` (`$TS` v1.1.0).
+- Removed the TypeScript/Electron project from this branch (apps, packages, tools, spikes, fixtures, JS tooling, CI,
+  TS docs); it stays complete on `main`. Kept: `docs/reseach/` (without `shareX_old/`: `$ORIG` is read from `6f1119d1`), `docs/flow/`, `docs/design/`,
+  `docs/review/sharex-functionality-inventory.md`, `docs/review/sharex-settings-reference.md`, `LICENSE`.
+- Written: `docs/architect.md`, `docs/convention.md`, `docs/testing.md`, `docs/adr/`, `docs/plan/**` (152 cards),
+  `CLAUDE.md`/`AGENTS.md` for Rust.
+- No code. Next: owner review of [`00-migration-report.md`](00-migration-report.md) §8 decisions, then R0-01 and R0-02.

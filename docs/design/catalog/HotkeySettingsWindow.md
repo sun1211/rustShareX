@@ -1,0 +1,63 @@
+# HotkeySettingsWindow (control outline)
+
+Generated from `$ORIG/ShareX/Presentation/HotkeySettings/HotkeySettingsWindow.axaml`. Strings resolved to English; `{X}` = data binding; `icon:` = Lucide icon.
+
+Window/root attributes: Title="ShareX - Hotkey settings", Width="680", Height="600", MinWidth="620", MinHeight="480", WindowStartupLocation="CenterScreen"
+
+- Window · Title="ShareX - Hotkey settings"
+  - ThemeVariantScope
+    - Button · Click="OnAddClick"
+      - StackPanel · Orientation="Horizontal"
+        - TextBlock · Text=icon:plus
+        - TextBlock · Text="Add"
+    - Button · Click="OnRemoveClick" · IsEnabled={HasSelection}
+      - StackPanel · Orientation="Horizontal"
+        - TextBlock · Text=icon:trash_2
+        - TextBlock · Text="Remove"
+    - Button · Click="OnEditClick" · IsEnabled={HasSelection}
+      - StackPanel · Orientation="Horizontal"
+        - TextBlock · Text=icon:settings_2
+        - TextBlock · Text="Edit task..."
+    - Button · Click="OnDuplicateClick" · IsEnabled={HasSelection}
+      - StackPanel · Orientation="Horizontal"
+        - TextBlock · Text=icon:copy_plus
+        - TextBlock · Text="Duplicate"
+    - Button · Click="OnMoveUpClick" · IsEnabled={CanMove} · ToolTip.Tip="Move up"
+      - TextBlock · Text=icon:chevron_up
+    - Button · Click="OnMoveDownClick" · IsEnabled={CanMove} · ToolTip.Tip="Move down"
+      - TextBlock · Text=icon:chevron_down
+    - Button · Click="OnResetClick"
+      - StackPanel · Orientation="Horizontal"
+        - TextBlock · Text=icon:rotate_ccw
+        - TextBlock · Text="Reset..."
+    - Border · IsVisible={AreHotkeysDisabled}
+      - TextBlock · Text=icon:triangle_alert
+      - TextBlock · Text="Global hotkeys are currently disabled."
+      - Button · Click="OnEnableHotkeysClick" · Content="Enable hotkeys"
+    - TextBlock · Text="TASK"
+    - TextBlock · Text="HOTKEY"
+    - ListBox · ItemsSource={Items} · SelectedItem={SelectedItem}
+      - ListBox.ItemTemplate
+        - Button · Click="OnTaskClick"
+          - TextBlock · Text={SelectedTask.Icon}
+          - TextBlock · Text={SelectedTask.Name}
+          - TextBlock · IsVisible={IsCustomized} · Text=icon:pencil · ToolTip.Tip="This task has custom settings"
+          - TextBlock · Text=icon:chevron_down
+        - Button · Click="OnEditRowClick" · ToolTip.Tip="Edit task settings..."
+          - TextBlock · Text=icon:pencil
+        - Button · Click="OnHotkeyClick"
+          - TextBlock · Text={DisplayHotkey}
+        - Grid · ToolTip.Tip={StatusText}
+          - TextBlock · IsVisible={IsRegistered} · Text=icon:circle_check
+          - TextBlock · IsVisible={IsFailed} · Text=icon:circle_x
+          - TextBlock · IsVisible={IsNotConfigured} · Text=icon:circle_dashed
+    - StackPanel · IsVisible={IsEmpty}
+      - TextBlock · Text=icon:keyboard
+      - TextBlock · Text="Add a hotkey to create a workflow"
+    - Border · IsVisible={IsResetConfirmationVisible}
+      - TextBlock · Text=icon:rotate_ccw
+      - TextBlock · Text="Reset hotkeys?"
+      - TextBlock · Text="All hotkeys and their custom task settings will be replaced with the ShareX defaults."
+      - StackPanel · Orientation="Horizontal"
+        - Button · Click="OnCancelResetClick" · Content="Cancel"
+        - Button · Click="OnConfirmResetClick" · Content="Reset"

@@ -1,0 +1,61 @@
+# AnalyzeImageOptionsWindow (control outline)
+
+Generated from `$ORIG/ShareX.Tools/Tools/AnalyzeImage/AnalyzeImageOptionsWindow.axaml`. Strings resolved to English; `{X}` = data binding; `icon:` = Lucide icon.
+
+Window/root attributes: Title="ShareX - Analyze image options", Width="650", Height="590", MinWidth="580", MinHeight="540", WindowStartupLocation="CenterOwner"
+
+- Window · Title="ShareX - Analyze image options"
+  - TextBlock · Text="Provider"
+  - ComboBox · ItemsSource={Providers} · SelectedItem={Provider}
+    - ComboBox.ItemTemplate
+      - TextBlock · Text={Converter={StaticResource LocalizedDisplayConverter}
+  - Button · Command={OpenAPIKeyPageCommand} · ToolTip.Tip="Get API key"
+    - StackPanel · Orientation="Horizontal"
+      - TextBlock · Text=icon:key_round
+      - TextBlock · Text="API key page..."
+  - Border · IsVisible={IsOpenAI}
+    - TextBlock · Text="OpenAI"
+    - TextBlock · Text="API key"
+    - TextBox · Text={OpenAIAPIKey} · PasswordChar="●"
+    - TextBlock · Text="Model"
+    - ComboBox · ItemsSource={OpenAIModels} · Text={OpenAIModel} · SelectedItem={OpenAIModel}
+    - Button · Command={LoadModelsCommand} · IsEnabled={!IsBusy}
+      - StackPanel · Orientation="Horizontal"
+        - TextBlock · Text=icon:refresh_cw
+        - TextBlock · Text="Load models"
+    - TextBlock · Text="Custom base URL"
+    - TextBox · Text={OpenAICustomURL} · PlaceholderText="https://api.openai.com"
+    - TextBlock · Text="Reasoning"
+    - ComboBox · ItemsSource={ReasoningEfforts} · SelectedItem={OpenAIReasoningEffort}
+      - ComboBox.ItemTemplate
+        - TextBlock · Text={Converter={StaticResource LocalizedDisplayConverter}
+    - TextBlock · Text="Verbosity"
+    - ComboBox · ItemsSource={VerbosityLevels} · SelectedItem={OpenAIVerbosity}
+      - ComboBox.ItemTemplate
+        - TextBlock · Text={Converter={StaticResource LocalizedDisplayConverter}
+  - Border · IsVisible={IsGemini}
+    - TextBlock · Text="Google Gemini"
+    - TextBlock · Text="API key"
+    - TextBox · Text={GeminiAPIKey} · PasswordChar="●"
+    - TextBlock · Text="Model"
+    - ComboBox · ItemsSource={GeminiModels} · Text={GeminiModel} · SelectedItem={GeminiModel}
+  - Border · IsVisible={IsOpenRouter}
+    - TextBlock · Text="OpenRouter"
+    - TextBlock · Text="API key"
+    - TextBox · Text={OpenRouterAPIKey} · PasswordChar="●"
+    - TextBlock · Text="Model"
+    - ComboBox · ItemsSource={OpenRouterModels} · Text={OpenRouterModel} · SelectedItem={OpenRouterModel}
+  - TextBlock · Text="Behavior"
+  - TextBlock · Text="Capture a region when opened without an image"
+  - ToggleSwitch · IsChecked={AutoStartRegion}
+  - TextBlock · Text="Analyze automatically when opened"
+  - ToggleSwitch · IsChecked={AutoStartAnalyze}
+  - TextBlock · Text="Copy result automatically"
+  - ToggleSwitch · IsChecked={AutoCopyResult}
+  - Button · Command={TestConnectionCommand} · IsEnabled={!IsBusy}
+    - StackPanel · Orientation="Horizontal"
+      - TextBlock · Text=icon:plug_zap
+      - TextBlock · Text="Test connection"
+  - TextBlock · Text={StatusText} · IsVisible={HasStatus}
+  - Button · Content="Save" · Command={SaveCommand} · IsEnabled={!IsBusy}
+  - Button · Content="Cancel" · Command={CancelCommand} · IsEnabled={!IsBusy}

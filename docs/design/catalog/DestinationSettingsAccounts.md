@@ -1,0 +1,54 @@
+# DestinationSettingsAccounts (code-built pages)
+
+Generated from `$ORIG/ShareX.UploadersLib/Presentation/DestinationSettings/DestinationSettingsAccounts.cs`: every builder call that carries a user-visible string, with strings resolved to English.
+- `"paste-ee" => DestinationSettingsPageBuilder.Card("Account",`
+- `DestinationSettingsPageBuilder.ButtonRow(DestinationSettingsPageBuilder.Button("Get user key", () =>`
+- `Button login = DestinationSettingsPageBuilder.Button("Log in", async () =>`
+- `Button disconnect = DestinationSettingsPageBuilder.Button("Disconnect", Disconnect);`
+- `return DestinationSettingsPageBuilder.Card("Account",`
+- `DestinationSettingsPageBuilder.Row("Email", email),`
+- `DestinationSettingsPageBuilder.Row("Password", password),`
+- `DestinationSettingsPageBuilder.Row("Status:", status));`
+- `Button login = DestinationSettingsPageBuilder.Button("Log in", async () =>`
+- `Button profile = DestinationSettingsPageBuilder.Button("Public profile", () =>`
+- `Button images = DestinationSettingsPageBuilder.Button("My images",`
+- `return DestinationSettingsPageBuilder.Card("Account",`
+- `DestinationSettingsPageBuilder.Row("Status:", status),`
+- `Button login = DestinationSettingsPageBuilder.Button("Log in", async () =>`
+- `Button register = DestinationSettingsPageBuilder.Button("Register",`
+- `return DestinationSettingsPageBuilder.Card("Account",`
+- `DestinationSettingsPageBuilder.Row("Status:", status),`
+- `Button connect = DestinationSettingsPageBuilder.Button("Log in", async () =>`
+- `return DestinationSettingsPageBuilder.Card(string.Format("{0} account", serviceName),`
+- `DestinationSettingsPageBuilder.Row("Email / username:", username),`
+- `DestinationSettingsPageBuilder.Row("Password:", password),`
+- `DestinationSettingsPageBuilder.Row("API key:", apiKey),`
+- `DestinationSettingsPageBuilder.Row("Status:", status));`
+- `Button refresh = DestinationSettingsPageBuilder.Button("Refresh devices", async () =>`
+- `return DestinationSettingsPageBuilder.Card("Account and devices",`
+- `DestinationSettingsPageBuilder.Row("API key:", apiKey),`
+- `DestinationSettingsPageBuilder.Row("Device:", device),`
+- `DestinationSettingsPageBuilder.Row("Status:", status));`
+- `Button open = DestinationSettingsPageBuilder.Button("Open authorization page", async () =>`
+- `Button complete = DestinationSettingsPageBuilder.Button("Complete authorization", async () =>`
+- `Button refresh = DestinationSettingsPageBuilder.Button("Refresh token", async () =>`
+- `Button clear = DestinationSettingsPageBuilder.Button("Disconnect",`
+- `DestinationSettingsPageBuilder.Row("Status:", status),`
+- `DestinationSettingsPageBuilder.Row("Authorization code:", code),`
+- `return DestinationSettingsPageBuilder.Card("Account", controls.ToArray());`
+- `Button connect = DestinationSettingsPageBuilder.Button("Connect account", () =>`
+- `Button disconnect = DestinationSettingsPageBuilder.Button("Disconnect",`
+- `return DestinationSettingsPageBuilder.Card("Account",`
+- `DestinationSettingsPageBuilder.Row("Status:", status),`
+- `Button open = DestinationSettingsPageBuilder.Button("Open authorization page", async () =>`
+- `Button complete = DestinationSettingsPageBuilder.Button("Complete authorization", async () =>`
+- `Button clear = DestinationSettingsPageBuilder.Button("Disconnect",`
+- `return DestinationSettingsPageBuilder.Card("Account",`
+- `DestinationSettingsPageBuilder.Row("Status:", status),`
+- `DestinationSettingsPageBuilder.Row("Verification code:", code),`
+- `Button open = DestinationSettingsPageBuilder.Button("Open authorization page", async () =>`
+- `Button complete = DestinationSettingsPageBuilder.Button("Complete authorization", async () =>`
+- `Button clear = DestinationSettingsPageBuilder.Button("Disconnect", () =>`
+- `return DestinationSettingsPageBuilder.Card("Account",`
+- `DestinationSettingsPageBuilder.Row("Status:", status),`
+- `DestinationSettingsPageBuilder.Row("Verification code:", code),`

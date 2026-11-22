@@ -1,0 +1,89 @@
+# AnnotationToolbar (control outline)
+
+Generated from `$ORIG/ShareX.ImageEditor/Presentation/Controls/AnnotationToolbar.axaml`. Strings resolved to English; `{X}` = data binding; `icon:` = Lucide icon.
+
+- UserControl #AnnotationToolbarRoot
+  - StackPanel · Orientation="Vertical"
+    - StackPanel · Orientation="Horizontal"
+      - ContentControl #MainToolbarLeadingContentHost · IsVisible="False"
+      - ItemsControl · ItemsSource={ReflectionBinding VisibleToolbarItems}
+        - ItemsControl.ItemsPanel
+          - StackPanel · Orientation="Horizontal"
+        - ItemsControl.ItemTemplate
+          - StackPanel · Orientation="Horizontal"
+            - Border · IsVisible={IsGroupSeparatorVisible}
+            - Button #FileMenuButton · ToolTip.Tip={ToolTip} · IsVisible={IsFileMenu}
+              - TextBlock · Text={Icon}
+              - TextBlock · Text={x:Static theming:EditorIcons.ChevronDown}
+              - Button.Flyout
+                - MenuFlyout · Placement="BottomEdgeAlignedLeft"
+                  - MenuItem · Header="New..." · Command={#AnnotationToolbarRoot.DataContext.NewImageCommand} · InputGesture="Ctrl+N"
+                    - MenuItem.Icon
+                      - TextBlock · Text={x:Static theming:EditorIcons.FileNew}
+                  - MenuItem · Header="Open..." · Command={#AnnotationToolbarRoot.DataContext.OpenImageCommand} · InputGesture="Ctrl+O"
+                    - MenuItem.Icon
+                      - TextBlock · Text={x:Static theming:EditorIcons.FileOpen}
+                  - MenuItem · Header="Open recent" · IsVisible={#AnnotationToolbarRoot.DataContext.HasRecentImageFiles} · ItemsSource={#AnnotationToolbarRoot.DataContext.RecentImageMenuItems}
+                    - MenuItem.Icon
+                      - TextBlock · Text=icon:history
+                  - Separator
+                  - MenuItem · Header="Save" · Command={#AnnotationToolbarRoot.DataContext.SaveCommand} · InputGesture="Ctrl+S"
+                    - MenuItem.Icon
+                      - TextBlock · Text={x:Static theming:EditorIcons.FileSave}
+                  - MenuItem · Header="Save as..." · Command={#AnnotationToolbarRoot.DataContext.SaveAsCommand} · InputGesture="Ctrl+Shift+S"
+                    - MenuItem.Icon
+                      - TextBlock · Text={x:Static theming:EditorIcons.FileSaveAs}
+                  - Separator
+                  - MenuItem · Header="Exit" · Command={#AnnotationToolbarRoot.DataContext.ExitEditorCommand} · InputGesture="Escape"
+                    - MenuItem.Icon
+                      - TextBlock · Text={x:Static theming:EditorIcons.FileExit}
+            - Button · Tag={.} · Click="OnToolbarItemClick" · IsVisible={IsRegularButton} · ToolTip.Tip={ToolTip} · Content={Icon}
+      - StackPanel · Orientation="Horizontal" · IsVisible={ShowEditingActions}
+        - Button · IsEnabled={CanUndo} · Click="OnUndoClick" · ToolTip.Tip="Undo (Ctrl+Z)" · Content={x:Static theming:EditorIcons.ActionUndo}
+        - Button · IsEnabled={CanRedo} · Click="OnRedoClick" · ToolTip.Tip="Redo (Ctrl+Y)" · Content={x:Static theming:EditorIcons.ActionRedo}
+        - Button · IsEnabled={HasSelection} · Click="OnDeleteClick" · ToolTip.Tip="Delete (Delete)" · Content={x:Static theming:EditorIcons.ActionDelete}
+        - Button · IsEnabled={HasAnnotations} · Click="OnClearClick" · ToolTip.Tip="Delete all (Shift+Delete)" · Content={x:Static theming:EditorIcons.ActionClearAll}
+    - Grid · IsVisible={ShowToolOptions}
+      - Border · IsVisible={ShowToolOptionsSeparator}
+        - StackPanel · Orientation="Horizontal"
+          - Border · ToolTip.Tip={ActiveToolName}
+            - TextBlock · Text={ActiveToolIcon}
+          - ColorPickerDropdown #StrokeColorPicker · IsVisible={ShowBorderColor} · ToolTip.Tip="Border color"
+          - ColorPickerDropdown #FillColorPicker · IsVisible={ShowFillColor} · ToolTip.Tip="Fill color"
+          - ColorPickerDropdown #TextColorPicker · IsVisible={ShowTextColor} · ToolTip.Tip="Text color"
+          - WidthPickerDropdown #StrokeWidthPicker · IsVisible={ShowThickness} · ToolTip.Tip="Thickness"
+          - BorderStylePickerDropdown #BorderStylePicker · IsVisible={ShowBorderStyle} · ToolTip.Tip="Border style"
+          - CornerRadiusPickerDropdown #CornerRadiusPicker · IsVisible={ShowCornerRadius} · ToolTip.Tip="Corner radius"
+          - FontFamilyPickerDropdown #FontFamilyPicker · IsVisible={ShowFontFamily} · ToolTip.Tip="Font family"
+          - TextHorizontalAlignmentPickerDropdown #TextHorizontalAlignmentPicker · IsVisible={ShowTextHorizontalAlignment} · ToolTip.Tip="Horizontal alignment"
+          - ArrowStylePickerDropdown #ArrowStylePicker · IsVisible={ShowArrowStyle} · ToolTip.Tip="Arrow style"
+          - CursorTypePickerDropdown #CursorTypePicker · IsVisible={ShowCursorType} · ToolTip.Tip="Cursor type"
+          - FontSizePickerDropdown #FontSizePicker · IsVisible={ShowFontSize} · ToolTip.Tip="Font size"
+          - Button · Click="OnTextBoldClick" · IsVisible={ShowTextStyle} · ToolTip.Tip="Toggle bold" · Content={x:Static theming:EditorIcons.FormatBold}
+          - Button · Click="OnTextItalicClick" · IsVisible={ShowTextItalic} · ToolTip.Tip="Toggle italic" · Content={x:Static theming:EditorIcons.FormatItalic}
+          - StepTypePickerDropdown #StepTypePicker · IsVisible={ShowStepType} · ToolTip.Tip="Step type"
+          - NumberPickerDropdown #StepStartPicker · IsVisible={ShowStepStartNumber} · ToolTip.Tip="Starting number"
+          - StrengthSlider #EffectStrengthSlider · Maximum={EffectStrengthMaximum} · IsVisible={ShowStrength} · ToolTip.Tip="Effect strength"
+          - Border · IsVisible={ShowSpotlightBlur} · ToolTip.Tip="Blur amount"
+            - TextBlock · Text={x:Static theming:EditorIcons.ToolBlur}
+          - StrengthSlider #SpotlightBlurSlider · Minimum="0" · Maximum={SpotlightBlurMaximum} · IsVisible={ShowSpotlightBlur} · ToolTip.Tip="Blur amount"
+          - Button · Click="OnEffectEllipseClick" · IsVisible={ShowEffectEllipse} · ToolTip.Tip="Toggle ellipse shape" · Content={x:Static theming:EditorIcons.ToggleEllipseShape}
+          - Button · Click="OnSpeechBalloonTailClick" · IsVisible={ShowSpeechBalloonTail} · ToolTip.Tip="Toggle tail" · Content={x:Static theming:EditorIcons.ToggleSpeechBalloonTail}
+          - Grid · IsVisible={ShowShadow}
+            - Button #ShadowToggleButton · Click="OnShadowClick" · ToolTip.Tip="Toggle shadow Shadow options (Right click)" · Content={x:Static theming:EditorIcons.MenuTheme}
+            - Popup #ShadowOptionsPopup · Placement="Bottom"
+              - TextBlock · Text="Shadow"
+              - TextBlock · Text="Color"
+              - ColorPickerDropdown · ToolTip.Tip="Shadow color"
+              - TextBlock · Text="Blur"
+              - TextBlock · Text={ShadowBlurRadius}
+              - Slider · Minimum="0" · Maximum="200" · Value={ShadowBlurRadius}
+              - TextBlock · Text="Opacity"
+              - TextBlock · Text={ShadowOpacity}
+              - Slider · Minimum="0" · Maximum="1" · Value={ShadowOpacity}
+              - TextBlock · Text="Offset X"
+              - TextBlock · Text={ShadowOffsetX}
+              - Slider · Minimum="-200" · Maximum="200" · Value={ShadowOffsetX}
+              - TextBlock · Text="Offset Y"
+              - TextBlock · Text={ShadowOffsetY}
+              - Slider · Minimum="-200" · Maximum="200" · Value={ShadowOffsetY}

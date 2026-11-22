@@ -1,0 +1,125 @@
+# MainMenuBuilder (code-built UI)
+
+No layout file; generated from `$ORIG/ShareX/Presentation/MainWindow/MainMenuBuilder.cs`.
+
+## User-visible strings in code (`MainMenuBuilder.cs`)
+
+Each line: (method) source line with strings resolved to English.
+
+- (BuildNavigation) `new("Capture", icon:camera, BuildCaptureMenu),`
+- (BuildNavigation) `new("Upload", icon:upload, BuildUploadMenu, uploadsEnabled),`
+- (BuildNavigation) `new("Workflows", icon:list_checks, BuildWorkflowsMenu),`
+- (BuildNavigation) `new("Tools", icon:wrench, BuildToolsMenu,`
+- (BuildNavigation) `new("After capture tasks", icon:image_up, BuildAfterCaptureMenu),`
+- (BuildNavigation) `new("After upload tasks", icon:cloud_upload, BuildAfterUploadMenu, uploadsEnabled),`
+- (BuildNavigation) `new("Destinations", icon:server, BuildDestinationsMenu, uploadsEnabled),`
+- (BuildNavigation) `new("Application settings...", icon:settings, () => Run(MainFormCommand.ApplicationSettings)),`
+- (BuildNavigation) `new("Task settings...", icon:sliders_horizontal, () => Run(MainFormCommand.TaskSettings)),`
+- (BuildNavigation) `new("Hotkey settings...", icon:keyboard, () => Run(MainFormCommand.HotkeySettings)),`
+- (BuildNavigation) `new("Destination settings...", icon:cloud_cog, () => Run(MainFormCommand.DestinationSettings), uploadsEnabled),`
+- (BuildNavigation) `new("Custom uploader settings...", icon:cloud, () => Run(MainFormCommand.CustomUploaderSettings), uploadsEnabled),`
+- (BuildNavigation) `new("Screenshots folder...", icon:folder_open, () => Run(MainFormCommand.ScreenshotsFolder)),`
+- (BuildNavigation) `new("History...", icon:history, () => Run(MainFormCommand.History)),`
+- (BuildNavigation) `new("Image history...", icon:images, () => Run(MainFormCommand.ImageHistory)),`
+- (BuildNavigation) `new("Debug", icon:bug, BuildDebugMenu),`
+- (BuildNavigation) `new("Donate...", icon:heart, () => Run(MainFormCommand.Donate)),`
+- (BuildNavigation) `new("Follow ShareX...", icon:external_link, () => Run(MainFormCommand.X)),`
+- (BuildNavigation) `new("Discord...", icon:message_circle, () => Run(MainFormCommand.Discord)),`
+- (BuildNavigation) `new("About...", icon:info, () => Run(MainFormCommand.About))`
+- (BuildTrayMenu) `Parent("Capture", icon:camera, BuildCaptureMenu),`
+- (BuildTrayMenu) `Parent("Upload", icon:upload, BuildUploadMenu, uploadsEnabled),`
+- (BuildTrayMenu) `Parent("Workflows", icon:list_checks, BuildWorkflowsMenu),`
+- (BuildTrayMenu) `CategoryParent("Tools", icon:wrench, BuildToolCategories),`
+- (BuildTrayMenu) `Parent("After capture tasks", icon:image_up, BuildAfterCaptureMenu),`
+- (BuildTrayMenu) `Parent("After upload tasks", icon:cloud_upload, BuildAfterUploadMenu, uploadsEnabled),`
+- (BuildTrayMenu) `Parent("Destinations", icon:server, BuildDestinationsMenu, uploadsEnabled),`
+- (BuildTrayMenu) `Item("Application settings...", icon:settings, () => Run(MainFormCommand.ApplicationSettings)),`
+- (BuildTrayMenu) `Item("Task settings...", icon:sliders_horizontal, () => Run(MainFormCommand.TaskSettings)),`
+- (BuildTrayMenu) `Item("Hotkey settings...", icon:keyboard, () => Run(MainFormCommand.HotkeySettings)),`
+- (BuildTrayMenu) `Item(ApplicationState.Settings.DisableHotkeys ? "Enable hotkeys" : "Disable hotkeys",`
+- (BuildTrayMenu) `Item("Destination settings...", icon:cloud_cog, () => Run(MainFormCommand.DestinationSettings), uploadsEnabled),`
+- (BuildTrayMenu) `Item("Custom uploader settings...", icon:cloud, () => Run(MainFormCommand.CustomUploaderSettings), uploadsEnabled),`
+- (BuildTrayMenu) `Item("Screenshots folder...", icon:folder_open, () => Run(MainFormCommand.ScreenshotsFolder)),`
+- (BuildTrayMenu) `Item("History...", icon:history, () => Run(MainFormCommand.History)),`
+- (BuildTrayMenu) `Item("Image history...", icon:images, () => Run(MainFormCommand.ImageHistory)),`
+- (BuildTrayMenu) `Item("Restart as administrator", icon:shield, () => ApplicationLifecycle.Restart(true)),`
+- (BuildTrayMenu) `Parent("Recent items", icon:clipboard_list, BuildRecentItemsMenu,`
+- (BuildTrayMenu) `Item("Actions toolbar", icon:panel_top, () => TaskHelpers.ToggleActionsToolbar()),`
+- (BuildTrayMenu) `Item("Show ShareX", icon:maximize, MainWindowIntegration.Activate),`
+- (BuildTrayMenu) `Item("Exit", icon:log_out, ApplicationLifecycle.ForceClose)`
+- (BuildCaptureMenu) `Item("Fullscreen", icon:maximize, () => new CaptureFullscreen().Capture(autoHide)),`
+- (BuildCaptureMenu) `Parent("Window", icon:app_window, BuildWindowMenu),`
+- (BuildCaptureMenu) `Parent("Monitor", icon:monitor, BuildMonitorMenu),`
+- (BuildCaptureMenu) `Item("Region...", icon:scan, () => new CaptureRegion().Capture(autoHide)),`
+- (BuildCaptureMenu) `Item("Last region", icon:layers, () => new CaptureLastRegion().Capture(autoHide)),`
+- (BuildCaptureMenu) `Item("Screen recording...", icon:video,`
+- (BuildCaptureMenu) `Item("Screen recording (GIF)...", icon:film,`
+- (BuildCaptureMenu) `Item("Scrolling capture...", icon:scroll_text, async () => await TaskHelpers.OpenScrollingCapture()),`
+- (BuildCaptureMenu) `Item("Auto capture...", icon:clock, () => TaskHelpers.OpenAutoCapture()),`
+- (BuildCaptureMenu) `new MainMenuEntry("Show cursor", icon:mouse_pointer_2,`
+- (BuildCaptureMenu) `Parent(string.Format("Screenshot delay: {0}s", ApplicationState.DefaultTaskSettings.CaptureSettings.ScreenshotDelay.ToString("0.#")),`
+- (BuildWindowMenu) `items.Add(new MainMenuEntry("No windows found", icon:app_window, isEnabled: false));`
+- (BuildScreenshotDelayMenu) `string.Format("Screenshot delay: {0}s", delay),`
+- (BuildUploadMenu) `Item("Upload file...", icon:file_up, () => UploadManager.UploadFile()),`
+- (BuildUploadMenu) `Item("Upload folder...", icon:folder_up, () => UploadManager.UploadFolder()),`
+- (BuildUploadMenu) `Item("Upload clipboard...", icon:clipboard, () => UploadManager.ClipboardUploadMainWindow()),`
+- (BuildUploadMenu) `Item("Upload text...", icon:file_text, async () => await UploadManager.ShowTextUploadDialog()),`
+- (BuildUploadMenu) `Item("Upload URL...", icon:link, async () => await UploadManager.UploadURL()),`
+- (BuildUploadMenu) `Item("Drag and drop upload...", icon:mouse_pointer_2, () => TaskHelpers.OpenDropWindow()),`
+- (BuildUploadMenu) `Item("Shorten URL...", icon:link_2, async () => await UploadManager.ShowShortenURLDialog())`
+- (BuildToolCategories) `new("Screen & color",`
+- (BuildToolCategories) `Tool(nameof("Color picker..."), "Color picker...", icon:palette, () => TaskHelpers.ShowColorPickerDialog()),`
+- (BuildToolCategories) `Tool(nameof("Mouse highlighter..."), "Mouse highlighter...", icon:mouse_pointer_click, () => TaskHelpers.OpenMouseHighlighter()),`
+- (BuildToolCategories) `Tool(nameof("Pin to screen..."), "Pin to screen...", icon:pin, () => TaskHelpers.PinToScreen()),`
+- (BuildToolCategories) `Tool(nameof("Ruler..."), "Ruler...", icon:ruler, () => TaskHelpers.OpenRuler()),`
+- (BuildToolCategories) `Tool(nameof("Screen color picker..."), "Screen color picker...", icon:pipette, () => TaskHelpers.OpenScreenColorPicker())`
+- (BuildToolCategories) `new("Images",`
+- (BuildToolCategories) `Tool(nameof("Background remover..."), "Background remover...", icon:eraser, () => TaskHelpers.OpenBackgroundRemover()),`
+- (BuildToolCategories) `Tool(nameof("Icon converter..."), "Icon converter...", icon:file_image, () => TaskHelpers.OpenIconConverter()),`
+- (BuildToolCategories) `Tool(nameof("Image beautifier..."), "Image beautifier...", icon:sparkles, () => TaskHelpers.OpenImageBeautifier()),`
+- (BuildToolCategories) `Tool(nameof("Image combiner..."), "Image combiner...", icon:combine, () => TaskHelpers.OpenImageCombiner()),`
+- (BuildToolCategories) `Tool(nameof("Image comparer..."), "Image comparer...", icon:images, () => TaskHelpers.OpenImageComparer()),`
+- (BuildToolCategories) `Tool(nameof("Image converter..."), "Image converter...", icon:refresh_cw, () => TaskHelpers.OpenImageConverter()),`
+- (BuildToolCategories) `Tool(nameof("Image editor..."), "Image editor...", icon:image, () => TaskHelpers.OpenImageEditor()),`
+- (BuildToolCategories) `Tool(nameof("Image effects..."), "Image effects...", icon:wand_sparkles, () => TaskHelpers.OpenImageEffects()),`
+- (BuildToolCategories) `Tool(nameof("Image resizer..."), "Image resizer...", icon:maximize_2, () => TaskHelpers.OpenImageResizer()),`
+- (BuildToolCategories) `Tool(nameof("Image splitter..."), "Image splitter...", icon:split, () => TaskHelpers.OpenImageSplitter()),`
+- (BuildToolCategories) `Tool(nameof("Image thumbnailer..."), "Image thumbnailer...", icon:shrink, () => TaskHelpers.OpenImageThumbnailer()),`
+- (BuildToolCategories) `Tool(nameof("Image viewer..."), "Image viewer...", icon:eye, () => TaskHelpers.OpenImageViewer()),`
+- (BuildToolCategories) `Tool(nameof("Image watermark..."), "Image watermark...", icon:stamp, () => TaskHelpers.OpenImageWatermark())`
+- (BuildToolCategories) `new("Video",`
+- (BuildToolCategories) `Tool(nameof("Animated GIF maker..."), "Animated GIF maker...", icon:film, () => TaskHelpers.OpenAnimatedGifMaker()),`
+- (BuildToolCategories) `Tool(nameof("Animated GIF trimmer..."), "Animated GIF trimmer...", icon:scissors_square, () => TaskHelpers.OpenAnimatedGifTrimmer()),`
+- (BuildToolCategories) `Tool(nameof("Video converter..."), "Video converter...", icon:file_video, () => TaskHelpers.OpenVideoConverter()),`
+- (BuildToolCategories) `Tool(nameof("Video player..."), "Video player...", icon:circle_play, () => TaskHelpers.OpenVideoPlayer()),`
+- (BuildToolCategories) `Tool(nameof("Video thumbnailer..."), "Video thumbnailer...", icon:clapperboard, () => TaskHelpers.OpenVideoThumbnailer()),`
+- (BuildToolCategories) `Tool(nameof("Video trimmer..."), "Video trimmer...", icon:scissors, () => TaskHelpers.OpenVideoTrimmer())`
+- (BuildToolCategories) `new("Data & text",`
+- (BuildToolCategories) `Tool(nameof("Analyze image..."), "Analyze image...", icon:bot, () => TaskHelpers.AnalyzeImage()),`
+- (BuildToolCategories) `Tool(nameof("Hash checker..."), "Hash checker...", icon:hash, () => TaskHelpers.OpenHashCheck()),`
+- (BuildToolCategories) `Tool(nameof("Index folder..."), "Index folder...", icon:folder_tree, () => TaskHelpers.OpenDirectoryIndexer()),`
+- (BuildToolCategories) `Tool(nameof("Metadata..."), "Metadata...", icon:tags, () => TaskHelpers.OpenMetadataWindow()),`
+- (BuildToolCategories) `Tool(nameof("OCR..."), "OCR...", icon:scan_text, async () => await TaskHelpers.OCRImage()),`
+- (BuildToolCategories) `Tool(nameof("QR code..."), "QR code...", icon:qr_code, () => TaskHelpers.OpenQRCode()),`
+- (BuildToolCategories) `Tool(nameof("Remote storage browser..."), "Remote storage browser...", icon:cloud, () => TaskHelpers.OpenRemoteStorageBrowser())`
+- (BuildToolCategories) `new("System",`
+- (BuildToolCategories) `Tool(nameof("Borderless window..."), "Borderless window...", icon:frame, () => TaskHelpers.OpenBorderlessWindow()),`
+- (BuildToolCategories) `Tool(nameof("Clipboard viewer..."), "Clipboard viewer...", icon:clipboard_list, () => TaskHelpers.OpenClipboardViewer()),`
+- (BuildToolCategories) `Tool(nameof("Inspect window..."), "Inspect window...", icon:scan_search, () => TaskHelpers.OpenInspectWindow()),`
+- (BuildToolCategories) `Tool(nameof("Monitor test..."), "Monitor test...", icon:monitor, () => TaskHelpers.OpenMonitorTest()),`
+- (BuildToolCategories) `Tool(nameof("Network monitor..."), "Network monitor...", icon:activity, () => TaskHelpers.OpenNetworkMonitor())`
+- (BuildWorkflowsMenu) `items.Add(Item("Add workflows from Hotkey settings...", icon:keyboard,`
+- (BuildImageEffectPresetMenu) `items.Add(new MainMenuEntry("No image effect presets", string.Empty, isEnabled: false));`
+- (BuildDestinationsMenu) `Parent("Image uploader: {0}",`
+- (BuildDestinationsMenu) `Parent("Text uploader: {0}",`
+- (BuildDestinationsMenu) `Parent("File uploader: {0}",`
+- (BuildDestinationsMenu) `Parent("URL shortener: {0}",`
+- (BuildDestinationsMenu) `Parent("URL sharing service: {0}",`
+- (BuildDebugMenu) `Item("Show debug log...", icon:file_text, () => Run(MainFormCommand.DebugLog)),`
+- (BuildDebugMenu) `Item("Test image upload", icon:image_up, () => Run(MainFormCommand.TestImageUpload), uploadsEnabled),`
+- (BuildDebugMenu) `Item("Test text upload", icon:file_up, () => Run(MainFormCommand.TestTextUpload), uploadsEnabled),`
+- (BuildDebugMenu) `Item("Test file upload", icon:upload, () => Run(MainFormCommand.TestFileUpload), uploadsEnabled),`
+- (BuildDebugMenu) `Item("Test URL shortener", icon:link_2, () => Run(MainFormCommand.TestUrlShortener), uploadsEnabled),`
+- (BuildDebugMenu) `Item("Test URL sharing", icon:share_2, () => Run(MainFormCommand.TestUrlSharing), uploadsEnabled)`
+- (BuildRecentItemsMenu) `Item("Copy", icon:copy, task.Copy),`
+- (BuildRecentItemsMenu) `Item("Open", icon:external_link, task.Open)`

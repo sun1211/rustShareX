@@ -1,0 +1,16 @@
+# Spike S5 — macOS platform services (P0-18, DR-44 / MAC-37)
+
+Measured on this Mac: macOS 27.2, arm64, Electron 33.4.11. The native helper `apps/desktop/native/macos/sharex-helper` was built by `build.native.mjs` and driven over its JSON line protocol.
+
+| Area | Result |
+|---|---|
+| Window list (`listWindows`) | 86 ms cold, then about 1.1 ms. 9 windows from 6 processes, all with titles. Front-to-back order is correct, and bounds match Electron, including a window at (−980,16) on the negative-coordinate display. |
+| Active window (`activeWindow`) | Correct while the session is unlocked. When the session is **locked**, the frontmost process is `loginwindow` and the call returns nothing. The app then does nothing for ActiveWindow and ScreenRecorderActiveWindow, **with no message** (ActiveWindowBorderless/TopMost do show "There is no active window."). |
+| Window details / control under cursor | `inspectWindow` on an Electron window returned 0 detail rows. `elementAt` over our own window returned another app's AXScrollArea, because Chromium's AX tree is off until AX is requested. Finding: enable `app.setAccessibilitySupportEnabled(true)` for the window tools, or document the gap. |
+| Cursor warp (`setCursor`) | Exact, including (−1030,−234). The helper's `mouseState` agrees with `screen.getCursorScreenPoint`. |
+| Input synthesis for scrolling capture | Wheel 5 lines → scrollY 1064. Home → 0. Down ×5 → 200. PageDown ×2 → 1064. A **second Home did not move** (stayed 1064). Wheel on the second display (5 lines) → 200. Wheel and PageDown are reliable; Home is not, so do not rely on Home alone for "scroll to top". |
+| File clipboard | Electron writing `NSFilenamesPboardType` is read by Finder (NSURL), with both files, including spaces, unicode and `&<>`. **Bug:** when Finder copies several files (`writeObjects` with NSURLs), Electron `readBuffer("NSFilenamesPboardType")` returns only the first file, and `availableFormats` lists only `text/uri-list`. So `electron-clipboard.ts` `readFiles` loses every file after the first. Fix: read all pasteboard items through the helper. **Fixed:** on macOS the clipboard also reads the pasteboard items via JXA (`MAC_PASTEBOARD_FILES_JXA`) and uses them when they hold more files; verified with 3 Finder files. |
+| Permissions | Screen Recording, Microphone and Camera granted. Accessibility trusted. Input Monitoring (`CGPreflightListenEventAccess`), PostEvent and ScreenCapture preflights all true. All of these are inherited from the terminal (see S1). |
+| Wallpaper read | The app's AppleScript (`MAC_WALLPAPER_SCRIPT`) fails on macOS 27 with "Can't make missing value into type alias (-1700)", so the wallpaper is read as nothing. **Fixed:** `wallpaper-reader.ts` asks NSWorkspace through JXA first (`MAC_WALLPAPER_JXA`) and falls back to the AppleScript; verified on macOS 27. |
+| Topmost / borderless for other apps' windows | Unsupported: the helper replies "unsupported". This is a labelled deviation (DR-28). |
+| Packaging | The helper used to be built with the host OS as its minimum (`minos 27.2`), so it would not run on any older macOS. It is now 12.0 (helper) and 13.0 (`sharex-audio`), universal for `dist:mac`. See `docs/release/macos-support.md`. |

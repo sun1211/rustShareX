@@ -1,0 +1,21 @@
+# Rust build output
+target/
+**/*.rs.bk
+
+# Test and tool output
+**/*.actual.png
+test-results/
+fuzz/artifacts/
+fuzz/corpus/
+
+# Leftovers from a checkout of `main` (the TypeScript/Electron app, $TS): ignored, never committed
+node_modules/
+dist/
+coverage/
+.turbo/
+*.tsbuildinfo
+
+# OS files
+.DS_Store
+__pycache__/
+*.pyc

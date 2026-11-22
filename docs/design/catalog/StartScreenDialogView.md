@@ -1,0 +1,47 @@
+# StartScreenDialogView (control outline)
+
+Generated from `$ORIG/ShareX.ImageEditor/Presentation/Views/StartScreenDialogView.axaml`. Strings resolved to English; `{X}` = data binding; `icon:` = Lucide icon.
+
+- UserControl
+  - TextBlock · Text={Title}
+  - Button · Command={CloseCommand}
+    - TextBlock · Text=icon:x
+  - Border · IsVisible={HasStatusMessage}
+    - TextBlock · Text=icon:circle_x
+    - TextBlock · Text={StatusMessage}
+  - Button · Command={NewImageCommand}
+    - StackPanel · Orientation="Horizontal"
+      - TextBlock · Text=icon:image_plus
+      - TextBlock · Text="Create new image..."
+  - Button · Command={OpenFileCommand}
+    - StackPanel · Orientation="Horizontal"
+      - TextBlock · Text=icon:folder_open
+      - TextBlock · Text="Open image file..."
+  - Button · Command={LoadFromClipboardCommand}
+    - StackPanel · Orientation="Horizontal"
+      - TextBlock · Text=icon:clipboard_paste
+      - TextBlock · Text="Load image from clipboard"
+  - Button · Command={LoadFromUrlCommand}
+    - StackPanel · Orientation="Horizontal"
+      - TextBlock · Text=icon:link
+      - TextBlock · Text="Load image from URL..."
+  - Border · IsVisible={IsUrlInputVisible}
+    - TextBox · Text={Url} · PlaceholderText="https://example.com/image.png" · IsEnabled={!IsUrlLoading}
+    - ProgressBar · IsVisible={IsUrlLoading}
+    - StackPanel · Orientation="Horizontal"
+      - Button · Content="Load" · Command={SubmitUrlCommand}
+      - Button · Content="Cancel" · Command={CancelUrlCommand}
+  - Button · Command={ExitCommand}
+    - StackPanel · Orientation="Horizontal"
+      - TextBlock · Text=icon:log_out
+      - TextBlock · Text="Exit"
+  - StackPanel · Orientation="Horizontal"
+    - TextBlock · Text=icon:history
+    - TextBlock · Text="Recent files"
+  - Border · IsVisible={!HasRecentFiles}
+    - TextBlock · Text="No recent image files yet."
+  - ItemsControl · IsVisible={HasRecentFiles} · ItemsSource={RecentFiles}
+    - ItemsControl.ItemsPanel
+    - ItemsControl.ItemTemplate
+      - Button · Command={$parent[ItemsControl].((vm:StartScreenDialogViewModel)DataContext).OpenRecentFileCommand} · ToolTip.Tip={.}
+        - TextBlock · Text={.}

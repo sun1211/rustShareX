@@ -1,0 +1,10 @@
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.icns binary
+*.ttf binary
+*.wav binary
+*.dll binary
+
+docs/reseach/shareX_old/** -diff linguist-vendored

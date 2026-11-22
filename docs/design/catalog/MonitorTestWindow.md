@@ -1,0 +1,85 @@
+# MonitorTestWindow (control outline)
+
+Generated from `$ORIG/ShareX.Tools/Tools/MonitorTest/MonitorTestWindow.axaml`. Strings resolved to English; `{X}` = data binding; `icon:` = Lucide icon.
+
+Window/root attributes: Title="ShareX - Monitor Test", ShowInTaskbar="False", CanResize="False", Topmost="True"
+
+- Window · Title="ShareX - Monitor Test"
+  - MonitorTestPatternControl
+  - Border · IsVisible={ControlsVisible}
+    - TextBlock · Text="Monitor test"
+    - TextBlock · Text="Choose a test pattern and adjust its properties"
+    - Button · Click="OnCloseClick" · ToolTip.Tip="Close"
+      - TextBlock · Text=icon:x
+    - Button · Click="OnGrayscaleClick"
+      - StackPanel · Orientation="Horizontal"
+        - TextBlock · Text=icon:contrast
+        - TextBlock · Text="Grayscale"
+    - Button · Click="OnRgbClick"
+      - StackPanel · Orientation="Horizontal"
+        - TextBlock · Text=icon:palette
+        - TextBlock · Text="RGB"
+    - Button · Click="OnGradientClick"
+      - StackPanel · Orientation="Horizontal"
+        - TextBlock · Text=icon:blend
+        - TextBlock · Text="Gradient"
+    - Button · Click="OnPatternClick"
+      - StackPanel · Orientation="Horizontal"
+        - TextBlock · Text=icon:grid_2x2
+        - TextBlock · Text="Pattern"
+    - Button · Click="OnMotionClick"
+      - StackPanel · Orientation="Horizontal"
+        - TextBlock · Text=icon:move_horizontal
+        - TextBlock · Text="Motion"
+    - Grid · IsVisible={IsGrayscale}
+      - TextBlock · Text="Brightness"
+      - Slider · Minimum="0" · Maximum="255" · Value={GrayValue}
+      - TextBlock · Text={GrayValue}
+    - Grid · IsVisible={IsRgb}
+      - TextBlock · Text="Color"
+      - Button
+        - Button.Flyout
+          - Flyout · Placement="Bottom"
+            - ColorView
+        - TextBlock · Text={RgbText}
+      - TextBlock · Text="Red"
+      - Slider · Minimum="0" · Maximum="255" · Value={Red}
+      - TextBlock · Text={Red}
+      - TextBlock · Text="Green"
+      - Slider · Minimum="0" · Maximum="255" · Value={Green}
+      - TextBlock · Text={Green}
+      - TextBlock · Text="Blue"
+      - Slider · Minimum="0" · Maximum="255" · Value={Blue}
+      - TextBlock · Text={Blue}
+    - Grid · IsVisible={IsGradient}
+      - TextBlock · Text="Direction"
+      - ComboBox · ItemsSource={x:Static vm:MonitorTestViewModel.GradientDirections} · SelectedItem={GradientDirection}
+        - ComboBox.ItemTemplate
+          - TextBlock · Text={Converter={StaticResource EnumDisplayConverter}
+      - TextBlock · Text="Colors"
+      - Button
+        - Button.Flyout
+          - Flyout · Placement="Bottom"
+            - ColorView
+        - TextBlock · Text={GradientStartText}
+      - Button
+        - Button.Flyout
+          - Flyout · Placement="Bottom"
+            - ColorView
+        - TextBlock · Text={GradientEndText}
+    - Grid · IsVisible={IsPattern}
+      - TextBlock · Text="Pattern"
+      - ComboBox · ItemsSource={x:Static vm:MonitorTestViewModel.Patterns} · SelectedItem={SelectedPattern}
+        - ComboBox.ItemTemplate
+          - TextBlock · Text={Converter={StaticResource EnumDisplayConverter}
+      - TextBlock · Text="Cell size"
+      - Slider · Minimum="1" · Maximum="100" · Value={PatternSize}
+      - TextBlock · Text={PatternSize}
+    - Grid · IsVisible={IsMotion}
+      - TextBlock · Text="Direction"
+      - ComboBox · ItemsSource={x:Static vm:MonitorTestViewModel.MotionDirections} · SelectedItem={MotionDirection}
+        - ComboBox.ItemTemplate
+          - TextBlock · Text={Converter={StaticResource EnumDisplayConverter}
+      - TextBlock · Text="Speed"
+      - Slider · Minimum="100" · Maximum="2000" · Value={MotionSpeed}
+      - TextBlock · Text={MotionSpeed}

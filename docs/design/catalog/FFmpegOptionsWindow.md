@@ -1,0 +1,218 @@
+# FFmpegOptionsWindow (control outline)
+
+Generated from `$ORIG/ShareX.ScreenCaptureLib/Presentation/FFmpegOptions/FFmpegOptionsWindow.axaml`. Strings resolved to English; `{X}` = data binding; `icon:` = Lucide icon.
+
+Window/root attributes: Title="ShareX - Screen recording options", Width="940", Height="720", MinWidth="760", MinHeight="620", WindowStartupLocation="CenterOwner"
+
+- Window · Title="ShareX - Screen recording options"
+  - ThemeVariantScope
+    - TextBlock · Text=icon:video
+    - TextBlock · Text="Screen recording"
+    - TextBlock · Text="Choose what to capture and how FFmpeg should encode it."
+    - Grid #NormalFooterPanel
+      - Button #ResetOptionsButton · ToolTip.Tip="Reset encoding options"
+        - StackPanel · Orientation="Horizontal"
+          - TextBlock · Text=icon:rotate_ccw
+          - TextBlock · Text="Reset options"
+    - Grid #ResetConfirmationPanel · IsVisible="False"
+      - TextBlock · Text="Reset all options?"
+      - Button #CancelResetButton · Content="Cancel"
+      - Button #ConfirmResetButton · Content="Reset"
+    - ListBox #OptionsTabStrip · SelectedIndex="0"
+      - ListBox.ItemsPanel
+        - StackPanel · Orientation="Horizontal"
+      - ListBoxItem
+        - StackPanel · Orientation="Horizontal"
+          - TextBlock · Text=icon:monitor
+          - TextBlock · Text="Sources"
+      - ListBoxItem
+        - StackPanel · Orientation="Horizontal"
+          - TextBlock · Text=icon:video
+          - TextBlock · Text="Video"
+      - ListBoxItem
+        - StackPanel · Orientation="Horizontal"
+          - TextBlock · Text=icon:audio_lines
+          - TextBlock · Text="Audio"
+      - ListBoxItem
+        - StackPanel · Orientation="Horizontal"
+          - TextBlock · Text=icon:terminal
+          - TextBlock · Text="Advanced"
+    - Grid #SourcesTabContent
+      - TextBlock · Text="FFmpeg executable"
+      - CheckBox #UseCustomPathCheckBox
+        - TextBlock · Text="Use a custom FFmpeg path"
+      - TextBox #FFmpegPathTextBox · PlaceholderText="Path to ffmpeg.exe"
+      - Button #BrowseFFmpegButton · ToolTip.Tip="Browse for ffmpeg.exe"
+        - TextBlock · Text=icon:folder_open
+      - TextBlock · Text="Capture sources"
+      - Button #RefreshDevicesButton
+        - StackPanel · Orientation="Horizontal"
+          - TextBlock · Text=icon:refresh_cw
+          - TextBlock · Text="Refresh devices"
+      - TextBlock · Text="Video source"
+      - ComboBox #VideoSourceComboBox · PlaceholderText="Choose a video source"
+      - TextBlock · Text="Audio source"
+      - ComboBox #AudioSourceComboBox · PlaceholderText="Choose an audio source"
+      - TextBlock · Text=icon:info
+      - TextBlock #DeviceStatusTextBlock · Text="Looking for capture devices..."
+      - Button #DownloadRecorderDevicesButton · Content="Get recorder devices"
+    - Grid #VideoTabContent · IsVisible="False"
+      - TextBlock · Text="Video encoder"
+      - ComboBox #VideoCodecComboBox
+      - TextBlock #VideoCodecSummaryTextBlock
+      - TextBlock #VideoCodecHintTextBlock
+      - TextBlock · Text="Encoder settings"
+      - StackPanel #X264SettingsPanel
+        - TextBlock · Text="Preset"
+        - ComboBox #X264PresetComboBox · ToolTip.Tip="Faster presets encode more reliably in real time but produce larger files."
+        - Border #X264PresetWarningBorder
+          - TextBlock · Text=icon:triangle_alert
+          - TextBlock · Text="Slow presets can cause dropped frames during screen recording. Fast or faster is recommended."
+        - CheckBox #UseX264BitrateCheckBox
+          - TextBlock · Text="Use a target bitrate instead of constant quality"
+        - StackPanel #X264QualityPanel
+          - TextBlock · Text="Constant Rate Factor (CRF)"
+          - NumericUpDown #X264CrfNumericUpDown · Minimum="0" · Maximum="51" · Increment="1"
+          - TextBlock · Text="Lower values improve quality and increase file size. 0 is lossless; 28 is the ShareX default."
+        - StackPanel #X264BitratePanel
+          - TextBlock · Text="Target bitrate (kbps)"
+          - NumericUpDown #X264BitrateNumericUpDown · Minimum="100" · Maximum="100000" · Increment="100"
+      - StackPanel #VpxSettingsPanel
+        - TextBlock · Text="Target bitrate (kbps)"
+        - NumericUpDown #VpxBitrateNumericUpDown · Minimum="100" · Maximum="100000" · Increment="100"
+      - StackPanel #XvidSettingsPanel
+        - TextBlock · Text="Variable bitrate quality"
+        - NumericUpDown #XvidQualityNumericUpDown · Minimum="1" · Maximum="31" · Increment="1"
+        - TextBlock · Text="1 gives the highest quality and largest file; 31 gives the lowest quality and smallest file."
+      - StackPanel #NvencSettingsPanel
+        - TextBlock · Text="Preset"
+        - ComboBox #NvencPresetComboBox
+        - TextBlock · Text="Tune"
+        - ComboBox #NvencTuneComboBox
+        - TextBlock · Text="Target bitrate (kbps)"
+        - NumericUpDown #NvencBitrateNumericUpDown · Minimum="100" · Maximum="100000" · Increment="100"
+      - StackPanel #GifSettingsPanel
+        - TextBlock · Text="Palette mode"
+        - ComboBox #GifStatsModeComboBox
+        - TextBlock · Text="Dithering mode"
+        - ComboBox #GifDitherComboBox
+        - StackPanel #GifBayerScalePanel
+          - TextBlock · Text="Bayer scale"
+          - NumericUpDown #GifBayerScaleNumericUpDown · Minimum="0" · Maximum="5" · Increment="1"
+          - TextBlock · Text="Higher values produce more visible banding. The default is 2."
+      - StackPanel #AmfSettingsPanel
+        - TextBlock · Text="Usage"
+        - ComboBox #AmfUsageComboBox
+        - TextBlock · Text="Quality"
+        - ComboBox #AmfQualityComboBox
+        - TextBlock · Text="Target bitrate (kbps)"
+        - NumericUpDown #AmfBitrateNumericUpDown · Minimum="100" · Maximum="100000" · Increment="100"
+      - StackPanel #QsvSettingsPanel
+        - TextBlock · Text="Preset"
+        - ComboBox #QsvPresetComboBox
+        - TextBlock · Text="Target bitrate (kbps)"
+        - NumericUpDown #QsvBitrateNumericUpDown · Minimum="100" · Maximum="100000" · Increment="100"
+      - Border #NoVideoSettingsPanel
+        - TextBlock · Text=icon:circle_check
+        - TextBlock · Text="This encoder does not require additional settings."
+    - Grid #AudioTabContent · IsVisible="False"
+      - TextBlock · Text="Audio encoder"
+      - ComboBox #AudioCodecComboBox
+      - Border #AudioUnavailableBorder
+        - TextBlock · Text=icon:triangle_alert
+        - TextBlock · Text="Animated image formats do not include audio. Choose a video format to enable audio encoding."
+      - StackPanel #AudioSettingsPanel
+        - TextBlock · Text="Encoder settings"
+        - StackPanel #AacSettingsPanel
+          - TextBlock · Text="Bitrate (kbps)"
+          - ComboBox #AacBitrateComboBox
+        - StackPanel #OpusSettingsPanel
+          - TextBlock · Text="Bitrate (kbps)"
+          - ComboBox #OpusBitrateComboBox
+        - StackPanel #VorbisSettingsPanel
+          - TextBlock · Text="Quality"
+          - ComboBox #VorbisQualityComboBox
+        - StackPanel #Mp3SettingsPanel
+          - TextBlock · Text="Quality"
+          - ComboBox #Mp3QualityComboBox
+          - TextBlock · Text="Lower values produce higher quality."
+    - Grid #AdvancedTabContent · IsVisible="False"
+      - TextBlock · Text="Additional arguments"
+      - TextBox #UserArgumentsTextBox · PlaceholderText="Example: -vf scale=1920:-2"
+      - TextBlock · Text="FFmpeg command"
+      - CheckBox #UseCustomCommandsCheckBox
+        - TextBlock · Text="Use custom commands"
+      - TextBlock · Text="Custom command placeholders: $fps$, $area_x$, $area_y$, $area_width$, $area_height$, $cursor$, $duration$, and $output$."
+      - TextBox #CommandPreviewTextBox · AcceptsReturn="True"
+
+## User-visible strings in code (`FFmpegOptionsWindow.axaml.cs`)
+
+Each line: (method) source line with strings resolved to English.
+
+- (PopulateLists) `"Ultra fast",`
+- (PopulateLists) `"Super fast",`
+- (PopulateLists) `"Very fast",`
+- (PopulateLists) `"Faster",`
+- (PopulateLists) `"Fast",`
+- (PopulateLists) `"Medium",`
+- (PopulateLists) `"Slow",`
+- (PopulateLists) `"Slower",`
+- (PopulateLists) `"Very slow",`
+- (PopulateLists) `"Placebo"`
+- (PopulateLists) `"Full frame",`
+- (PopulateLists) `"Changed regions only",`
+- (PopulateLists) `"Each frame separately"`
+- (PopulateLists) `"Fastest (lowest quality)",`
+- (PopulateLists) `"Faster (lower quality)",`
+- (PopulateLists) `"Fast (low quality)",`
+- (PopulateLists) `"Medium (medium quality)",`
+- (PopulateLists) `"Slow (good quality)",`
+- (PopulateLists) `"Slower (better quality)",`
+- (PopulateLists) `"Slowest (best quality)"`
+- (PopulateLists) `"High quality",`
+- (PopulateLists) `"Low latency",`
+- (PopulateLists) `"Ultra low latency",`
+- (PopulateLists) `"Lossless"`
+- (PopulateLists) `.Select(dither => dither == FFmpegPaletteUseDither.none ? "None" : dither.ToString()).ToArray();`
+- (PopulateLists) `"Generic transcoding",`
+- (PopulateLists) `"Ultra low latency transcoding",`
+- (PopulateLists) `"Low latency transcoding",`
+- (PopulateLists) `"Webcam",`
+- (PopulateLists) `"High quality transcoding",`
+- (PopulateLists) `"Low latency, high quality transcoding"`
+- (PopulateLists) `"Prefer speed",`
+- (PopulateLists) `"Balanced",`
+- (PopulateLists) `"Prefer quality"`
+- (PopulateLists) `"Very fast",`
+- (PopulateLists) `"Faster",`
+- (PopulateLists) `"Fast",`
+- (PopulateLists) `"Medium",`
+- (PopulateLists) `"Slow",`
+- (PopulateLists) `"Slower",`
+- (PopulateLists) `"Very slow"`
+- (RefreshSourcesAsync) `DeviceStatusTextBlock.Text = "Looking for capture devices...";`
+- (RefreshSourcesAsync) `FFmpegCaptureDevice noSource = new(FFmpegCaptureDevice.None.Value, "None");`
+- (RefreshSourcesAsync) `new(FFmpegCaptureDevice.GDIGrab.Value, "Desktop capture (GDI)")`
+- (RefreshSourcesAsync) `videoSources.Add(new(FFmpegCaptureDevice.DDAGrab.Value, "Desktop capture (Desktop Duplication API)"));`
+- (RefreshSourcesAsync) `DeviceStatusTextBlock.Text = string.Format("FFmpeg was not found at {0}", ffmpegPath);`
+- (RefreshSourcesAsync) `DeviceStatusTextBlock.Text = "FFmpeg could not enumerate DirectShow devices. Desktop capture is still available.";`
+- (RefreshSourcesAsync) `0 => "No DirectShow devices found. Desktop capture is ready.",`
+- (RefreshSourcesAsync) `1 => string.Format("{0} DirectShow device found.", deviceCount),`
+- (RefreshSourcesAsync) `_ => string.Format("{0} DirectShow devices found.", deviceCount)`
+- (BrowseForFFmpegAsync) `Title = "Browse for ffmpeg.exe",`
+- (BrowseForFFmpegAsync) `new FilePickerFileType("FFmpeg executable") { Patterns = ["*.exe"] }`
+- (EqualsSource) `FFmpegVideoCodec.libx264 => ("H.264 software encoding", "The best default for broad playback compatibility."),`
+- (EqualsSource) `FFmpegVideoCodec.libx265 => ("H.265 software encoding", "Smaller files than H.264, with slower encoding and less playback support."),`
+- (EqualsSource) `FFmpegVideoCodec.libvpx => ("VP8 software encoding", "Creates WebM files for web-focused workflows."),`
+- (EqualsSource) `FFmpegVideoCodec.libvpx_vp9 => ("VP9 software encoding", "Efficient WebM output with higher CPU usage."),`
+- (EqualsSource) `FFmpegVideoCodec.libxvid => ("MPEG-4 / Xvid", "A legacy encoder for AVI compatibility."),`
+- (EqualsSource) `FFmpegVideoCodec.h264_nvenc => ("H.264 NVIDIA encoding", "Uses a supported NVIDIA GPU to reduce CPU usage."),`
+- (EqualsSource) `FFmpegVideoCodec.hevc_nvenc => ("HEVC NVIDIA encoding", "Efficient GPU encoding with more limited playback compatibility."),`
+- (EqualsSource) `FFmpegVideoCodec.h264_amf => ("H.264 AMD encoding", "Uses a supported AMD GPU to reduce CPU usage."),`
+- (EqualsSource) `FFmpegVideoCodec.hevc_amf => ("HEVC AMD encoding", "Efficient GPU encoding with more limited playback compatibility."),`
+- (EqualsSource) `FFmpegVideoCodec.h264_qsv => ("H.264 Intel Quick Sync", "Uses supported Intel graphics hardware to reduce CPU usage."),`
+- (EqualsSource) `FFmpegVideoCodec.hevc_qsv => ("HEVC Intel Quick Sync", "Efficient Intel hardware encoding with more limited playback compatibility."),`
+- (EqualsSource) `FFmpegVideoCodec.gif => ("Animated GIF", "Widely supported, but produces larger files and does not include audio."),`
+- (EqualsSource) `FFmpegVideoCodec.libwebp => ("Animated WebP", "Compact animated images with no audio track."),`
+- (EqualsSource) `FFmpegVideoCodec.apng => ("Animated PNG", "High-quality animation with large files and no audio track."),`
+- (EqualsSource) `_ => ("Video encoding", string.Empty)`

@@ -1,0 +1,227 @@
+# HistoryWindow (control outline)
+
+Generated from `$ORIG/ShareX.HistoryLib/Views/HistoryWindow.axaml`. Strings resolved to English; `{X}` = data binding; `icon:` = Lucide icon.
+
+Window/root attributes: Title="ShareX - History", Width="1300", Height="700", MinWidth="850", MinHeight="560", WindowStartupLocation="CenterScreen"
+
+- Window · Title="ShareX - History"
+  - AutoCompleteBox #SearchTextBox · PlaceholderText="Search file names and tags"
+  - TextBlock · Text=icon:search
+  - Button #AdvancedButton · Click="OnAdvancedClick"
+    - StackPanel · Orientation="Horizontal"
+      - TextBlock · Text=icon:filter
+      - TextBlock · Text="Advanced"
+  - Button #FavoritesButton · Click="OnFavoritesClick"
+    - StackPanel · Orientation="Horizontal"
+      - TextBlock · Text=icon:star
+      - TextBlock · Text="Favorites"
+  - Button · Click="OnStatsClick"
+    - StackPanel · Orientation="Horizontal"
+      - TextBlock · Text=icon:chart_bar
+      - TextBlock · Text="Stats"
+  - Button · Click="OnImportClick"
+    - StackPanel · Orientation="Horizontal"
+      - TextBlock · Text=icon:folder_search
+      - TextBlock · Text="Import"
+  - Button · Click="OnSettingsClick"
+    - StackPanel · Orientation="Horizontal"
+      - TextBlock · Text=icon:settings
+      - TextBlock · Text="Settings"
+  - Grid #MainGrid
+    - TextBlock · Text=""
+    - TextBlock · Text="Date"
+    - TextBlock · Text="File name"
+    - TextBlock · Text="URL"
+    - ListBox #HistoryList · SelectionMode="Multiple"
+      - ListBox.ItemsPanel
+        - VirtualizingStackPanel
+      - ListBox.ItemTemplate
+        - TextBlock · Text={Converter={StaticResource HistoryItemIconConverter}
+        - TextBlock · Text={DateTime}
+        - TextBlock · Text={FileName}
+        - TextBlock · Text={URL}
+      - ListBox.ContextMenu
+        - ContextMenu
+          - MenuItem #OpenMenu · Header="Open"
+            - MenuItem.Icon
+              - TextBlock · Text=icon:external_link
+            - MenuItem #OpenUrlMenu · Header="URL" · Click="OnOpenUrlClick" · InputGesture="Enter"
+            - MenuItem #OpenShortUrlMenu · Header="Shortened URL" · Click="OnOpenShortUrlClick"
+            - MenuItem #OpenThumbnailUrlMenu · Header="Thumbnail URL" · Click="OnOpenThumbnailUrlClick"
+            - MenuItem #OpenDeletionUrlMenu · Header="Deletion URL" · Click="OnOpenDeletionUrlClick"
+            - Separator
+            - MenuItem #OpenFileMenu · Header="File" · Click="OnOpenFileClick" · InputGesture="Ctrl+Enter"
+            - MenuItem #OpenFolderMenu · Header="Folder" · Click="OnOpenFolderClick" · InputGesture="Shift+Enter"
+          - MenuItem #CopyMenu · Header="Copy"
+            - MenuItem.Icon
+              - TextBlock · Text=icon:copy
+            - MenuItem #CopyUrlMenu · Header="URL" · Click="OnCopyUrlClick" · InputGesture="Ctrl+C"
+            - MenuItem #CopyShortUrlMenu · Header="Shortened URL" · Click="OnCopyShortUrlClick"
+            - MenuItem #CopyThumbnailUrlMenu · Header="Thumbnail URL" · Click="OnCopyThumbnailUrlClick"
+            - MenuItem #CopyDeletionUrlMenu · Header="Deletion URL" · Click="OnCopyDeletionUrlClick"
+            - Separator
+            - MenuItem #CopyFileMenu · Header="File" · Click="OnCopyFileClick" · InputGesture="Shift+C"
+            - MenuItem #CopyImageMenu · Header="Image" · Click="OnCopyImageClick" · InputGesture="Alt+C"
+            - MenuItem #CopyTextMenu · Header="Text" · Click="OnCopyTextClick"
+            - Separator
+            - MenuItem #CopyHtmlLinkMenu · Header="HTML link" · Click="OnCopyHtmlLinkClick"
+            - MenuItem #CopyHtmlImageMenu · Header="HTML image" · Click="OnCopyHtmlImageClick"
+            - MenuItem #CopyHtmlLinkedImageMenu · Header="HTML linked image" · Click="OnCopyHtmlLinkedImageClick"
+            - Separator
+            - MenuItem #CopyForumLinkMenu · Header="Forum (BBCode) link" · Click="OnCopyForumLinkClick"
+            - MenuItem #CopyForumImageMenu · Header="Forum (BBCode) image" · Click="OnCopyForumImageClick"
+            - MenuItem #CopyForumLinkedImageMenu · Header="Forum (BBCode) linked image" · Click="OnCopyForumLinkedImageClick"
+            - Separator
+            - MenuItem #CopyMarkdownLinkMenu · Header="Markdown link" · Click="OnCopyMarkdownLinkClick"
+            - MenuItem #CopyMarkdownImageMenu · Header="Markdown image" · Click="OnCopyMarkdownImageClick"
+            - MenuItem #CopyMarkdownLinkedImageMenu · Header="Markdown linked image" · Click="OnCopyMarkdownLinkedImageClick"
+            - Separator
+            - MenuItem #CopyFilePathMenu · Header="File path" · Click="OnCopyFilePathClick" · InputGesture="Ctrl+Shift+C"
+            - MenuItem #CopyFileNameMenu · Header="File name" · Click="OnCopyFileNameClick"
+            - MenuItem #CopyFileNameExtensionMenu · Header="File name with extension" · Click="OnCopyFileNameWithExtensionClick"
+            - MenuItem #CopyFolderMenu · Header="Folder" · Click="OnCopyFolderClick"
+          - Separator
+          - MenuItem #FavoriteMenu · Header="Favorite" · Click="OnToggleFavoriteClick"
+            - MenuItem.Icon
+              - TextBlock · Text=icon:star
+          - MenuItem #TagMenu · Header="Edit tag..." · Click="OnEditTagClick"
+            - MenuItem.Icon
+              - TextBlock · Text=icon:tag
+          - MenuItem #EditMenu · Header="Edit item..." · Click="OnEditItemClick"
+            - MenuItem.Icon
+              - TextBlock · Text=icon:square_pen
+          - MenuItem #RenameMenu · Header="Rename file..." · Click="OnRenameFileClick"
+            - MenuItem.Icon
+              - TextBlock · Text=icon:file_pen_line
+          - MenuItem · Header="Delete from history..." · Click="OnDeleteClick" · InputGesture="Delete"
+            - MenuItem.Icon
+              - TextBlock · Text=icon:list_x
+          - MenuItem #DeleteFileMenu · Header="Delete file and history item..." · Click="OnDeleteFileClick" · InputGesture="Shift+Delete"
+            - MenuItem.Icon
+              - TextBlock · Text=icon:file_x
+          - Separator
+          - MenuItem #PreviewMenu · Header="Show image preview" · Click="OnShowPreviewClick"
+            - MenuItem.Icon
+              - TextBlock · Text=icon:eye
+          - MenuItem #UploadMenu · Header="Upload file" · Click="OnUploadFileClick" · InputGesture="Ctrl+U"
+            - MenuItem.Icon
+              - TextBlock · Text=icon:upload
+          - MenuItem #EditImageMenu · Header="Edit image..." · Click="OnEditImageClick" · InputGesture="Ctrl+E"
+            - MenuItem.Icon
+              - TextBlock · Text=icon:wand_sparkles
+          - MenuItem #TrimVideoMenu · Header="Trim video..." · Click="OnTrimVideoClick" · IsVisible="False"
+            - MenuItem.Icon
+              - TextBlock · Text=icon:scissors
+          - MenuItem #TrimAnimatedGifMenu · Header="Trim animated GIF..." · Click="OnTrimAnimatedGifClick" · IsVisible="False"
+            - MenuItem.Icon
+              - TextBlock · Text=icon:scissors
+          - MenuItem #PinMenu · Header="Pin to screen" · Click="OnPinToScreenClick" · InputGesture="Ctrl+P"
+            - MenuItem.Icon
+              - TextBlock · Text=icon:pin
+          - MenuItem #AnalyzeMenu · Header="Analyze image..." · Click="OnAnalyzeImageClick"
+            - MenuItem.Icon
+              - TextBlock · Text=icon:scan_search
+    - StackPanel #LoadingState
+      - TextBlock · Text=icon:loader_circle
+        - TextBlock.RenderTransform
+          - RotateTransform
+      - TextBlock · Text="Loading..."
+    - StackPanel #EmptyState · IsVisible="False"
+      - TextBlock · Text=icon:history
+      - TextBlock #EmptyStateText · Text="No history items"
+    - GridSplitter
+    - Border #AdvancedPanel · IsVisible="False"
+      - TextBlock · Text="Advanced filters"
+      - Button · Click="OnResetFiltersClick" · ToolTip.Tip="Reset filters"
+        - TextBlock · Text=icon:rotate_ccw
+      - TextBox #FilenameFilterTextBox · PlaceholderText="File name"
+      - TextBox #UrlFilterTextBox · PlaceholderText="URL"
+      - CheckBox #TypeFilterCheckBox · Content="Type"
+      - ComboBox #TypeFilterComboBox · PlaceholderText="All types"
+      - CheckBox #HostFilterCheckBox · Content="Host"
+      - ComboBox #HostFilterComboBox · PlaceholderText="All hosts"
+      - CheckBox #DateFilterCheckBox · Content="Date range"
+      - DatePicker #FromDatePicker
+      - DatePicker #ToDatePicker
+    - Grid #PreviewContent · IsVisible="False"
+      - Image #PreviewImage
+      - StackPanel #PreviewUnavailable
+        - TextBlock · Text=icon:file
+        - TextBlock · Text="No image preview"
+    - StackPanel #NoSelectionState
+      - TextBlock · Text=icon:mouse_pointer_click
+      - TextBlock · Text="Select an item to preview"
+  - Grid #ModalOverlay · IsVisible="False"
+    - Border #StatsDialog · IsVisible="False"
+      - TextBlock · Text="History statistics"
+      - TextBox #StatsTextBox · IsReadOnly="True" · AcceptsReturn="True"
+      - Button · Content="Close" · Click="OnCloseModalClick"
+    - Border #ImportDialog · IsVisible="False"
+      - TextBlock · Text="Import folder"
+      - TextBox #ImportFolderTextBox · PlaceholderText="Folder path"
+      - Button · Content="Browse..." · Click="OnBrowseImportFolderClick"
+      - CheckBox #ImportImagesOnlyCheckBox · Content="Only import image files"
+      - CheckBox #ImportSkipDuplicatesCheckBox · Content="Skip duplicate files" · IsChecked="True"
+      - TextBlock #ImportStatusText
+      - StackPanel · Orientation="Horizontal"
+        - Button #ImportConfirmButton · Content="Import" · Click="OnImportConfirmClick" · IsEnabled="False"
+        - Button · Content="Cancel" · Click="OnCloseModalClick"
+    - Border #SettingsDialog · IsVisible="False"
+      - TextBlock · Text="History settings"
+      - ToggleSwitch #RememberSearchToggle · Content="Remember search text"
+      - ToggleSwitch #RememberWindowToggle · Content="Remember window size and position"
+      - Button · Content="Done" · Click="OnSaveSettingsClick"
+    - Border #EditDialog · IsVisible="False"
+      - TextBlock · Text="Edit history item"
+      - TextBlock · Text="File name"
+      - TextBox #EditFileNameTextBox
+      - TextBlock · Text="File path"
+      - TextBox #EditFilePathTextBox
+      - TextBlock · Text="Date"
+      - TextBox #EditDateTextBox · IsReadOnly="True"
+      - TextBlock · Text="Type"
+      - TextBox #EditTypeTextBox
+      - TextBlock · Text="Host"
+      - TextBox #EditHostTextBox
+      - TextBlock · Text="URL"
+      - TextBox #EditUrlTextBox
+      - TextBlock · Text="Thumbnail URL"
+      - TextBox #EditThumbnailUrlTextBox
+      - TextBlock · Text="Deletion URL"
+      - TextBox #EditDeletionUrlTextBox
+      - TextBlock · Text="Shortened URL"
+      - TextBox #EditShortUrlTextBox
+      - TextBlock · Text="Tags"
+      - TextBox #EditTagsTextBox · AcceptsReturn="True" · PlaceholderText="One key=value pair per line"
+      - StackPanel · Orientation="Horizontal"
+        - Button · Content="Save" · Click="OnSaveEditClick"
+        - Button · Content="Cancel" · Click="OnCloseModalClick"
+    - Border #PromptDialog · IsVisible="False"
+      - TextBlock #PromptTitle
+      - TextBlock #PromptMessage
+      - TextBox #PromptTextBox · IsVisible="False"
+      - StackPanel · Orientation="Horizontal"
+        - Button #PromptConfirmButton · Content="OK" · Click="OnPromptConfirmClick"
+        - Button · Content="Cancel" · Click="OnCloseModalClick"
+
+## User-visible strings in code (`HistoryWindow.axaml.cs`)
+
+Each line: (method) source line with strings resolved to English.
+
+- (ApplyFilterAsync) `Title = $"{"ShareX - History"} ({string.Format("{0:N0} items", items.Length)})";`
+- (ApplyFilterAsync) `? "No history items"`
+- (ApplyFilterAsync) `: "No items match the current filters";`
+- (OnHistoryContextMenuOpening) `? "Unfavorite"`
+- (OnHistoryContextMenuOpening) `: "Favorite";`
+- (OnStatsClick) `StatsTextBox.Text = "Calculating statistics...";`
+- (OnBrowseImportFolderClick) `Title = "Select folder to import",`
+- (OnImportConfirmClick) `ImportStatusText.Text = "The selected folder does not exist.";`
+- (OnImportConfirmClick) `ImportStatusText.Text = "Importing files...";`
+- (OnImportConfirmClick) `ImportStatusText.Text = string.Format("Successfully imported {0:N0} files.", imported);`
+- (OnEditTagClick) `ShowPrompt("Edit tag", "Enter a tag for this history item.", "Save", () =>`
+- (OnRenameFileClick) `ShowPrompt("Rename file", "Enter a new file name.", "Rename", () =>`
+- (ConfirmDelete) `? (deleteFiles ? "this file" : "this item")`
+- (ConfirmDelete) `? string.Format("these {0:N0} files", items.Length)`
+- (ConfirmDelete) `: string.Format("these {0:N0} items", items.Length));`
+- (ConfirmDelete) `ShowPrompt(deleteFiles ? "Delete files?" : "Delete history items?",`
+- (ConfirmDelete) `string.Format("Do you really want to delete {0}? This action cannot be undone.", noun), "Delete", async () =>`

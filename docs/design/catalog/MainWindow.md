@@ -1,0 +1,150 @@
+# MainWindow (control outline)
+
+Generated from `$ORIG/ShareX/Presentation/MainWindow/MainWindow.axaml`. Strings resolved to English; `{X}` = data binding; `icon:` = Lucide icon.
+
+Window/root attributes: Title="ShareX", Width="900", Height="720", MinWidth="760", ExtendClientAreaToDecorationsHint="True", WindowStartupLocation="CenterScreen"
+
+- Window · Title="ShareX"
+  - Border #WindowFrame
+    - Border #TitleBar
+      - StackPanel · Orientation="Horizontal"
+        - Image · Source={TitleBarIcon}
+        - TextBlock · Text={Title}
+      - StackPanel · Orientation="Horizontal"
+        - Button · ToolTip.Tip={ThemeToggleText} · Click="OnThemeToggleClick"
+          - TextBlock · Text=icon:moon
+          - TextBlock · Text=icon:sun
+        - Button · Click="OnTopmostClick"
+          - TextBlock · Text=icon:pin · IsVisible={!Topmost}
+          - TextBlock · Text=icon:pin_off · IsVisible={Topmost}
+        - Button · Click="OnMinimizeClick"
+          - TextBlock · Text=icon:minus
+        - Button · Click="OnMaximizeRestoreClick"
+          - TextBlock · Text=icon:square · IsVisible={!IsWindowMaximized}
+          - TextBlock · Text=icon:copy · IsVisible={IsWindowMaximized}
+        - Button · Click="OnCloseClick"
+          - TextBlock · Text=icon:x
+    - StackPanel #NavigationPanel
+    - ItemsControl · ItemsSource={ThumbnailItems}
+      - ItemsControl.ItemsPanel
+        - WrapPanel · Orientation="Horizontal"
+      - ItemsControl.ItemTemplate
+        - Border · IsVisible={ShowTitleAbove}
+          - ToolTip.Tip
+            - TextBlock · Text={Details}
+          - TextBlock · Text={Title}
+        - Image · Source={Thumbnail} · IsVisible={HasThumbnail}
+        - Border · IsVisible={ShowPlayIcon}
+          - TextBlock · Text=icon:play
+        - TextBlock · Text={PlaceholderIcon} · IsVisible={HasNoThumbnail}
+        - Border · IsVisible={IsFailed}
+          - TextBlock · Text=icon:triangle_alert
+        - ProgressBar · IsVisible={IsProgressVisible} · Value={Progress} · Minimum="0" · Maximum="100"
+        - Border · IsVisible={IsCombineTarget}
+          - TextBlock · Text="Combine images"
+          - Border · Tag="Horizontal"
+            - TextBlock · Text=icon:columns_2
+            - TextBlock · Text="Horizontal"
+          - Border · Tag="Vertical"
+            - TextBlock · Text=icon:rows_2
+            - TextBlock · Text="Vertical"
+        - Border · IsVisible={ShowTitleBelow}
+          - ToolTip.Tip
+            - TextBlock · Text={Details}
+          - TextBlock · Text={Title}
+    - Grid · IsVisible={IsEmpty}
+      - StackPanel · Orientation="Horizontal"
+        - TextBlock · Text=icon:keyboard
+        - TextBlock · Text="ShareX hotkeys"
+      - TextBlock · Text="Use a hotkey to capture or upload. Your results will appear here as thumbnails."
+      - ItemsControl · ItemsSource={HotkeyTips}
+        - ItemsControl.ItemTemplate
+          - TextBlock · Text=icon:circle_check · IsVisible={IsRegistered}
+          - TextBlock · Text=icon:circle_x · IsVisible={!IsRegistered}
+          - TextBlock · Text={Hotkey}
+          - TextBlock · Text={Description}
+    - Border #DropOverlay · IsVisible="False"
+      - TextBlock · Text=icon:upload
+      - TextBlock #DropOverlayTitle · Text="Release to upload files"
+      - TextBlock #DropOverlayDescription · Text="Files dropped here will be uploaded by ShareX."
+
+## User-visible strings in code (`MainWindow.axaml.cs`)
+
+Each line: (method) source line with strings resolved to English.
+
+- (None) `? "Dark"`
+- (None) `: "Light";`
+- (CreateGridMenuEditButtonContent) `Text = isEditing ? "Done" : "Edit",`
+- (BuildTaskContextMenu) `Item("Show errors...", icon:triangle_alert, _uploadInfoManager.ShowErrors,`
+- (BuildTaskContextMenu) `Item("Stop upload", icon:circle_stop, _uploadInfoManager.StopUpload, isWorking),`
+- (BuildTaskContextMenu) `Submenu("Open", icon:external_link, () => BuildOpenTaskMenu(selected, statuses), hasSelection),`
+- (BuildTaskContextMenu) `Submenu("Copy", icon:copy, () => BuildCopyTaskMenu(selected, statuses), hasSelection && !isWorking),`
+- (BuildTaskContextMenu) `Item("Upload selected file", icon:file_up, _uploadInfoManager.Upload,`
+- (BuildTaskContextMenu) `Item("Download selected URL", icon:download, _uploadInfoManager.Download,`
+- (BuildTaskContextMenu) `Item("Edit image...", icon:image, _uploadInfoManager.EditImage,`
+- (BuildTaskContextMenu) `Item("Resize image...", icon:maximize_2, _uploadInfoManager.ResizeImages,`
+- (BuildTaskContextMenu) `Item("Trim video...", icon:scissors, _uploadInfoManager.TrimVideo,`
+- (BuildTaskContextMenu) `Item("Trim animated GIF...", icon:scissors, _uploadInfoManager.TrimAnimatedGif,`
+- (BuildTaskContextMenu) `Item("Beautify image...", icon:sparkles, _uploadInfoManager.BeautifyImage,`
+- (BuildTaskContextMenu) `Item("Add image effects...", icon:wand_sparkles, _uploadInfoManager.AddImageEffects,`
+- (BuildTaskContextMenu) `Item("Pin to screen", icon:pin, _uploadInfoManager.PinToScreen,`
+- (BuildTaskContextMenu) `Submenu("Run action", icon:play, () => BuildExternalActionsMenu(selected),`
+- (BuildTaskContextMenu) `Item("Delete selected item", icon:trash_2, RemoveSelectedTasks, hasSelection && !isWorking,`
+- (BuildTaskContextMenu) `Item("Delete selected file...", icon:file_x, DeleteSelectedFiles,`
+- (BuildTaskContextMenu) `Item("Delete item remotely...", icon:cloud_off, DeleteSelectedItemRemotelyAsync,`
+- (BuildTaskContextMenu) `Submenu("Shorten selected URL", icon:link_2, BuildUrlShortenerMenu,`
+- (BuildTaskContextMenu) `Submenu("Share selected URL", icon:share_2, BuildUrlSharingMenu,`
+- (BuildTaskContextMenu) `Item("Analyze image...", icon:bot, _uploadInfoManager.AnalyzeImage,`
+- (BuildTaskContextMenu) `Item("Search with Google Lens...", icon:search, _uploadInfoManager.SearchImageUsingGoogleLens,`
+- (BuildTaskContextMenu) `Item("Search with Bing Visual Search...", icon:scan_search, _uploadInfoManager.SearchImageUsingBing,`
+- (BuildTaskContextMenu) `Item("Show QR code...", icon:qr_code, _uploadInfoManager.ShowQRCode,`
+- (BuildTaskContextMenu) `Item("OCR image...", icon:scan_text, async () => await _uploadInfoManager.OCRImage(),`
+- (BuildTaskContextMenu) `Submenu("Combine images...", icon:combine, BuildCombineImagesMenu,`
+- (BuildTaskContextMenu) `Item("Show response...", icon:file_text, _uploadInfoManager.ShowResponse,`
+- (BuildTaskContextMenu) `Item("Clear thumbnail view", icon:list_x, ClearTasks, ThumbnailItems.Count > 0)`
+- (BuildOpenTaskMenu) `Item("URL", icon:link, _uploadInfoManager.OpenURL, selected?.IsURLExist == true,`
+- (BuildOpenTaskMenu) `Item("Shortened URL", icon:link_2, _uploadInfoManager.OpenShortenedURL, selected?.IsShortenedURLExist == true),`
+- (BuildOpenTaskMenu) `Item("Thumbnail URL", icon:image, _uploadInfoManager.OpenThumbnailURL, selected?.IsThumbnailURLExist == true),`
+- (BuildOpenTaskMenu) `Item("Deletion URL", icon:trash_2, _uploadInfoManager.OpenDeletionURL, selected?.IsDeletionURLExist == true),`
+- (BuildOpenTaskMenu) `Item("File", icon:file, _uploadInfoManager.OpenFile, selected?.IsFileExist == true,`
+- (BuildOpenTaskMenu) `Item("Folder", icon:folder_open, _uploadInfoManager.OpenFolder, selected?.IsFileExist == true,`
+- (BuildOpenTaskMenu) `Item("Thumbnail file", icon:file_image, _uploadInfoManager.OpenThumbnailFile, selected?.IsThumbnailFileExist == true)`
+- (BuildCopyTaskMenu) `Item("URL", icon:link, _uploadInfoManager.CopyURL, statuses.Any(x => x.IsURLExist),`
+- (BuildCopyTaskMenu) `Item("Shortened URL", icon:link_2, _uploadInfoManager.CopyShortenedURL, statuses.Any(x => x.IsShortenedURLExist)),`
+- (BuildCopyTaskMenu) `Item("Thumbnail URL", icon:image, _uploadInfoManager.CopyThumbnailURL, statuses.Any(x => x.IsThumbnailURLExist)),`
+- (BuildCopyTaskMenu) `Item("Deletion URL", icon:trash_2, _uploadInfoManager.CopyDeletionURL, statuses.Any(x => x.IsDeletionURLExist)),`
+- (BuildCopyTaskMenu) `Item("File", icon:file, _uploadInfoManager.CopyFile, selected?.IsFileExist == true,`
+- (BuildCopyTaskMenu) `Item("Image", icon:image, _uploadInfoManager.CopyImage, selected?.IsImageFile == true,`
+- (BuildCopyTaskMenu) `Item("Image dimensions", icon:ruler, _uploadInfoManager.CopyImageDimensions, selected?.IsImageFile == true),`
+- (BuildCopyTaskMenu) `Item("Text", icon:file_text, _uploadInfoManager.CopyText, selected?.IsTextFile == true),`
+- (BuildCopyTaskMenu) `Item("Thumbnail file", icon:file_image, _uploadInfoManager.CopyThumbnailFile, selected?.IsThumbnailFileExist == true),`
+- (BuildCopyTaskMenu) `Item("Thumbnail image", icon:images, _uploadInfoManager.CopyThumbnailImage, selected?.IsThumbnailFileExist == true),`
+- (BuildCopyTaskMenu) `Item("HTML link", icon:code, _uploadInfoManager.CopyHTMLLink, statuses.Any(x => x.IsURLExist)),`
+- (BuildCopyTaskMenu) `Item("HTML image", icon:file_code, _uploadInfoManager.CopyHTMLImage, statuses.Any(x => x.IsImageURL)),`
+- (BuildCopyTaskMenu) `Item("HTML linked image", icon:braces, _uploadInfoManager.CopyHTMLLinkedImage, statuses.Any(x => x.IsImageURL && x.IsThumbnailURLExist)),`
+- (BuildCopyTaskMenu) `Item("Forum link", icon:message_square, _uploadInfoManager.CopyForumLink, statuses.Any(x => x.IsURLExist)),`
+- (BuildCopyTaskMenu) `Item("Forum image", icon:messages_square, _uploadInfoManager.CopyForumImage, statuses.Any(x => x.IsImageURL && x.IsURLExist)),`
+- (BuildCopyTaskMenu) `Item("Forum linked image", icon:message_square_share, _uploadInfoManager.CopyForumLinkedImage, statuses.Any(x => x.IsImageURL && x.IsThumbnailURLExist)),`
+- (BuildCopyTaskMenu) `Item("Markdown link", icon:link, _uploadInfoManager.CopyMarkdownLink, statuses.Any(x => x.IsURLExist)),`
+- (BuildCopyTaskMenu) `Item("Markdown image", icon:image, _uploadInfoManager.CopyMarkdownImage, statuses.Any(x => x.IsImageURL)),`
+- (BuildCopyTaskMenu) `Item("Markdown linked image", icon:images, _uploadInfoManager.CopyMarkdownLinkedImage, statuses.Any(x => x.IsImageURL && x.IsThumbnailURLExist)),`
+- (BuildCopyTaskMenu) `Item("File path", icon:route, _uploadInfoManager.CopyFilePath, statuses.Any(x => x.IsFilePathValid),`
+- (BuildCopyTaskMenu) `Item("File name", icon:file, _uploadInfoManager.CopyFileName, statuses.Any(x => x.IsFilePathValid)),`
+- (BuildCopyTaskMenu) `Item("File name with extension", icon:files, _uploadInfoManager.CopyFileNameWithExtension, statuses.Any(x => x.IsFilePathValid)),`
+- (BuildCopyTaskMenu) `Item("Folder", icon:folder, _uploadInfoManager.CopyFolder, statuses.Any(x => x.IsFilePathValid))`
+- (BuildCombineImagesMenu) `Item("Horizontally", icon:rows_2, () => _uploadInfoManager.CombineImages(ImageOrientation.Horizontal)),`
+- (BuildCombineImagesMenu) `Item("Vertically", icon:columns_2, () => _uploadInfoManager.CombineImages(ImageOrientation.Vertical))`
+- (DeleteSelectedFiles) `if (MessageBox.Show("Do you really want to delete this file?",`
+- (DeleteSelectedFiles) `"ShareX - " + "File delete confirmation",`
+- (DeleteSelectedItemRemotelyAsync) `if (MessageBox.Show("Do you really want to delete this item remotely?",`
+- (DeleteSelectedItemRemotelyAsync) `"ShareX - " + "Remote deletion",`
+- (DeleteSelectedItemRemotelyAsync) `isSuccess ? "The item was deleted remotely." : "Failed to delete the item remotely.",`
+- (DeleteSelectedItemRemotelyAsync) `"ShareX - " + "Remote deletion");`
+- (OnMainContentPointerReleased) `Item("Clear thumbnail view", icon:list_x, ClearTasks)`
+- (UpdateDropOverlay) `DropOverlayTitle.Text = "Release to upload files";`
+- (UpdateDropOverlay) `DropOverlayDescription.Text = "Files dropped here will be uploaded by ShareX.";`
+- (UpdateDropOverlay) `DropOverlayTitle.Text = "Release to upload text";`
+- (UpdateDropOverlay) `DropOverlayDescription.Text = "Text dropped here will be uploaded by ShareX.";`
+- (OnClosing) `TaskHelpers.ShowNotificationTip("ShareX is minimized to the system tray.", "ShareX", 8000);`
+- (CreateWindowIcon) `using MemoryStream stream = new(ShareX"IconBytes", writable: false);`
+- (CreateTitleBarIcon) `using DrawingBitmap bitmap = SkiaImageHelpers.ByteArrayToBitmap(ShareX"IconBytes");`

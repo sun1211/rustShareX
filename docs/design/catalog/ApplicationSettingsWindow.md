@@ -1,0 +1,267 @@
+# ApplicationSettingsWindow (control outline)
+
+Generated from `$ORIG/ShareX/Presentation/ApplicationSettings/ApplicationSettingsWindow.axaml`. Strings resolved to English; `{X}` = data binding; `icon:` = Lucide icon.
+
+Window/root attributes: Title="ShareX - Application settings", Width="950", Height="720", MinWidth="950", MinHeight="600", WindowStartupLocation="CenterScreen"
+
+- Window · Title="ShareX - Application settings"
+  - ThemeVariantScope
+    - SettingsNavigation · Items={NavigationItems} · SelectedItem={SelectedNavigationItem}
+    - Border · IsVisible={RestartRequired}
+      - TextBlock · Text=icon:rotate_ccw
+      - TextBlock · Text="Restart ShareX to apply this change."
+      - Button · Content="Restart now" · Click="OnRestartClick"
+    - Border · IsVisible={HasStatusMessage}
+      - ProgressBar · IsVisible={IsBusy}
+      - TextBlock · Text={StatusMessage}
+    - Grid #SettingsPages
+      - ScrollViewer · IsVisible={IsGeneralPage}
+        - TextBlock · Text=icon:settings
+        - TextBlock · Text="General"
+        - TextBlock · Text="Application"
+        - TextBlock · Text="Language:"
+        - ComboBox · ItemsSource={LanguageOptions} · SelectedItem={SelectedLanguage}
+          - ComboBox.ItemTemplate
+            - StackPanel · Orientation="Horizontal"
+              - TextBlock · Text={IconGlyph}
+              - Image · Source={Flag}
+              - TextBlock · Text={DisplayName}
+        - CheckBox · Content="Show tray icon" · IsChecked={ShowTray}
+        - CheckBox · Content="Minimize to tray on start" · IsEnabled={SilentRunEnabled} · IsChecked={SilentRun}
+        - CheckBox · Content="Show progress in tray icon" · IsChecked={TrayIconProgressEnabled}
+        - CheckBox · Content="Show progress in taskbar button" · IsEnabled={TaskbarProgressSupported} · IsChecked={TaskbarProgressEnabled}
+        - CheckBox · Content="Use white ShareX icon" · IsChecked={UseWhiteShareXIcon}
+        - CheckBox · Content="Remember main window position" · IsChecked={RememberMainFormPosition}
+        - CheckBox · Content="Remember main window size" · IsChecked={RememberMainFormSize}
+        - TextBlock · Text="Tray actions"
+        - TextBlock · Text="On tray icon double left click:"
+        - ComboBox · ItemsSource={HotkeyTypeOptions} · SelectedItem={SelectedTrayLeftDoubleClickAction}
+        - TextBlock · Text="On tray icon left click:"
+        - ComboBox · ItemsSource={HotkeyTypeOptions} · SelectedItem={SelectedTrayLeftClickAction}
+        - TextBlock · Text="On tray icon middle click:"
+        - ComboBox · ItemsSource={HotkeyTypeOptions} · SelectedItem={SelectedTrayMiddleClickAction}
+        - Button · Content="Edit quick task menu..." · Click="OnEditQuickTaskMenuClick"
+        - StackPanel · IsVisible={UpdatesVisible}
+          - TextBlock · Text="Updates"
+          - CheckBox · Content="Automatically check for updates" · IsChecked={AutoCheckUpdate}
+          - TextBlock · Text="Update channel:"
+          - ComboBox · IsEnabled={UpdateChannelEnabled} · ItemsSource={UpdateChannelOptions} · SelectedItem={SelectedUpdateChannel}
+          - Button · Content="Install dev build..." · IsEnabled={!IsBusy} · Click="OnCheckDevBuildClick"
+      - ScrollViewer · IsVisible={IsThemePage}
+        - TextBlock · Text=icon:palette
+        - TextBlock · Text="Theme"
+        - TextBlock · Text="Application theme"
+        - CheckBox · Content="Follow system theme" · IsChecked={UseSystemTheme}
+        - Grid · IsVisible={CanEditTheme}
+          - TextBlock · Text="Theme:"
+          - ComboBox · ItemsSource={ThemeOptions} · SelectedItem={SelectedTheme}
+        - TextBlock · Text="Accent color"
+        - CheckBox · Content="Follow system accent color" · IsChecked={UseSystemAccentColor}
+        - Grid · IsVisible={CanEditAccentColor}
+          - TextBlock · Text="Accent color:"
+          - ColorPickerDropdown
+      - ScrollViewer · IsVisible={IsIntegrationPage}
+        - TextBlock · Text=icon:plug
+        - TextBlock · Text="Integration"
+        - TextBlock · Text="Windows"
+        - CheckBox · Content={StartWithWindowsText} · IsEnabled={StartWithWindowsEnabled} · IsChecked={StartWithWindows}
+        - CheckBox · IsVisible={WindowsIntegrationVisible} · Content="Show "Upload with ShareX" button in Windows Explorer context menu" · IsChecked={ShellContextMenu}
+        - CheckBox · IsVisible={WindowsIntegrationVisible} · Content="Show "Edit with ShareX" button in Windows Explorer context menu" · IsChecked={EditWithShareX}
+        - CheckBox · IsVisible={WindowsIntegrationVisible} · Content="Show ShareX in "Send to" menu" · IsChecked={SendToMenu}
+        - StackPanel · IsVisible={WindowsIntegrationVisible}
+          - TextBlock · Text="Chrome extension"
+          - CheckBox · Content="Enable Chrome extension support" · IsChecked={ChromeExtensionSupport}
+          - Button · Content="Install ShareX Chrome extension..." · IsEnabled={ChromeExtensionSupport} · Click="OnOpenChromeExtensionClick"
+        - StackPanel · IsVisible={WindowsIntegrationVisible}
+          - TextBlock · Text="Firefox addon"
+          - CheckBox · Content="Enable Firefox addon support" · IsChecked={FirefoxAddonSupport}
+          - Button · Content="Install ShareX Firefox addon..." · IsEnabled={FirefoxAddonSupport} · Click="OnOpenFirefoxAddonClick"
+        - StackPanel · IsVisible={SteamIntegrationVisible}
+          - TextBlock · Text="Steam"
+          - CheckBox · Content="While ShareX is open, show "In-App" in Steam" · IsChecked={SteamShowInApp}
+      - ScrollViewer · IsVisible={IsPathsPage}
+        - TextBlock · Text=icon:folder
+        - TextBlock · Text="Paths"
+        - TextBlock · Text="ShareX personal folder"
+        - TextBox · Text={PersonalFolderPath}
+        - Button · Content="Browse..." · Click="OnBrowsePersonalFolderClick"
+        - Button · Content="Open..." · Click="OnOpenPersonalFolderClick"
+        - TextBlock · Text={PersonalFolderPreview}
+        - TextBlock · Text="Changes to the personal folder are stored immediately and take effect after restart."
+        - TextBlock · Text="Screenshots folder"
+        - CheckBox · Content="Use custom screenshots folder" · IsChecked={UseCustomScreenshotsPath}
+        - TextBox · Text={CustomScreenshotsPath}
+        - Button · Content="Browse..." · Click="OnBrowseScreenshotsFolderClick"
+        - TextBlock · Text="Sub folder pattern:"
+        - TextBox #SaveImageSubFolderPatternTextBox · Text={SaveImageSubFolderPattern}
+        - TextBlock · Text="Sub folder pattern for window:"
+        - TextBox #SaveImageSubFolderPatternWindowTextBox · Text={SaveImageSubFolderPatternWindow}
+        - TextBlock · Text={ScreenshotsFolderPreview}
+        - Button · Content="Open..." · Click="OnOpenScreenshotsFolderClick"
+      - ScrollViewer · IsVisible={IsSettingsPage}
+        - TextBlock · Text=icon:database_backup
+        - TextBlock · Text="Settings"
+        - TextBlock · Text="Export and import"
+        - TextBlock · Text="Do not share an exported backup. It can contain private information such as account details and upload history."
+        - StackPanel · Orientation="Horizontal"
+          - CheckBox · Content="Settings" · IsChecked={ExportSettings}
+          - CheckBox · Content="History" · IsChecked={ExportHistory}
+        - StackPanel · Orientation="Horizontal"
+          - Button · Content="Export..." · IsEnabled={CanExport} · Click="OnExportClick"
+          - Button · Content="Import..." · IsEnabled={!IsBusy} · Click="OnImportClick"
+          - Button · Content="Reset settings..." · IsEnabled={!IsBusy} · Click="OnResetSettingsClick"
+        - TextBlock · Text="Automatic cleanup"
+        - CheckBox · Content="Automatically cleanup old backup files" · IsChecked={AutoCleanupBackupFiles}
+        - CheckBox · Content="Automatically cleanup old log files" · IsChecked={AutoCleanupLogFiles}
+        - TextBlock · Text="Number of files to keep:"
+        - NumericUpDown · Minimum="1" · Maximum="10000" · Value={CleanupKeepFileCount}
+      - ScrollViewer · IsVisible={IsMainWindowPage}
+        - TextBlock · Text=icon:monitor
+        - TextBlock · Text="Main window"
+        - TextBlock · Text="Thumbnail view"
+        - CheckBox · Content="Show title" · IsChecked={ShowThumbnailTitle}
+        - TextBlock · Text="Title location:"
+        - ComboBox · ItemsSource={ThumbnailTitleLocationOptions} · SelectedItem={SelectedThumbnailTitleLocation}
+        - TextBlock · Text="Thumbnail size:"
+        - NumericUpDown · Minimum="50" · Maximum="500" · Value={ThumbnailWidth}
+        - TextBlock · Text="×"
+        - NumericUpDown · Minimum="50" · Maximum="500" · Value={ThumbnailHeight}
+        - Button · Content="Reset" · Click="OnResetThumbnailSizeClick"
+        - TextBlock · Text="Thumbnail click action:"
+        - ComboBox · ItemsSource={ThumbnailClickActionOptions} · SelectedItem={SelectedThumbnailClickAction}
+      - ScrollViewer · IsVisible={IsClipboardFormatsPage}
+        - TextBlock · Text=icon:clipboard_list
+        - TextBlock · Text="Clipboard formats"
+        - TextBlock · Text="These formats appear under the Copy submenu in the main window context menu."
+        - ListBox · ItemsSource={ClipboardFormats} · SelectedItem={SelectedClipboardFormat}
+          - ListBox.ItemTemplate
+            - TextBlock · Text={Description}
+            - TextBlock · Text={Format}
+        - StackPanel · Orientation="Horizontal"
+          - Button · Content="Add..." · Click="OnAddClipboardFormatClick"
+          - Button · Content="Edit..." · IsEnabled={HasSelectedClipboardFormat} · Click="OnEditClipboardFormatClick"
+          - Button · Content="Remove" · IsEnabled={HasSelectedClipboardFormat} · Click="OnRemoveClipboardFormatClick"
+      - ScrollViewer · IsVisible={IsUploadPage}
+        - TextBlock · Text=icon:upload
+        - TextBlock · Text="Upload"
+        - TextBlock · Text="Simultaneous upload limit:"
+        - StackPanel · Orientation="Horizontal"
+          - NumericUpDown · Minimum="0" · Maximum="25" · Value={UploadLimit}
+          - TextBlock · Text="0 disables the limit"
+        - TextBlock · Text="Buffer size:"
+        - ComboBox · ItemsSource={BufferSizeOptions} · SelectedItem={SelectedBufferSize}
+        - TextBlock · Text="Number of times to retry if upload fails:"
+        - NumericUpDown · Minimum="0" · Maximum="5" · Value={MaxUploadFailRetry}
+      - ScrollViewer · IsVisible={IsHistoryPage}
+        - TextBlock · Text=icon:history
+        - TextBlock · Text="History"
+        - TextBlock · Text="History"
+        - CheckBox · Content="Save tasks to history" · IsChecked={HistorySaveTasks}
+        - CheckBox · Content="Only save if URL is not empty" · IsChecked={HistoryCheckURL}
+        - TextBlock · Text="Recent tasks"
+        - CheckBox · Content="Save recent tasks" · IsChecked={RecentTasksSave}
+        - TextBlock · Text="Maximum number of tasks to save:"
+        - NumericUpDown · Minimum="1" · Maximum="10000" · Value={RecentTasksMaxCount}
+        - CheckBox · Content="Show recent tasks in main window on startup" · IsChecked={RecentTasksShowInMainWindow}
+        - CheckBox · Content="Show recent tasks in tray menu" · IsChecked={RecentTasksShowInTrayMenu}
+        - CheckBox · Content="In tray menu show most recent tasks first" · IsChecked={RecentTasksTrayMenuMostRecentFirst}
+      - ScrollViewer · IsVisible={IsPrintPage}
+        - TextBlock · Text=icon:printer
+        - TextBlock · Text="Print"
+        - CheckBox · Content="Don't show image print settings dialog" · IsChecked={DontShowPrintSettingsDialog}
+        - Button · Content="Image print settings..." · Click="OnImagePrintSettingsClick"
+        - CheckBox · Content="Don't show Windows print dialog" · IsChecked={DontShowWindowsPrintDialog}
+        - Grid · IsVisible={DefaultPrinterOverrideVisible}
+          - TextBlock · Text="Default printer override:"
+          - TextBox · Text={DefaultPrinterOverride}
+      - ScrollViewer · IsVisible={IsProxyPage}
+        - TextBlock · Text=icon:network
+        - TextBlock · Text="Proxy"
+        - TextBlock · Text="Proxy configuration:"
+        - ComboBox · ItemsSource={ProxyMethodOptions} · SelectedItem={SelectedProxyMethod}
+        - TextBlock · Text="Username:"
+        - TextBox · IsEnabled={ProxyCredentialsEnabled} · Text={ProxyUsername}
+        - TextBlock · Text="Password:"
+        - TextBox · PasswordChar="●" · IsEnabled={ProxyCredentialsEnabled} · Text={ProxyPassword}
+        - TextBlock · Text="Host:"
+        - TextBox · IsEnabled={ManualProxyEnabled} · Text={ProxyHost}
+        - TextBlock · Text="Port:"
+        - NumericUpDown · Minimum="0" · Maximum="65535" · IsEnabled={ManualProxyEnabled} · Value={ProxyPort}
+      - ScrollViewer · IsVisible={IsAdvancedPage}
+        - TextBlock · Text=icon:sliders_horizontal
+        - TextBlock · Text="Advanced"
+        - TextBlock · Text="Application"
+        - CheckBox · Content="Use binary units" · IsChecked={BinaryUnits}
+        - CheckBox · Content="Show the most recent task first" · IsChecked={ShowMostRecentTaskFirst}
+        - CheckBox · Content="Show only customized workflows" · IsChecked={WorkflowsOnlyShowEdited}
+        - CheckBox · Content="Automatically expand the capture menu" · IsChecked={TrayAutoExpandCaptureMenu}
+        - TextBlock · Text="Browser path"
+        - TextBox · Text={BrowserPath}
+        - CheckBox · Content="Save settings after a task completes" · IsChecked={SaveSettingsAfterTaskCompleted}
+        - CheckBox · Content="Developer mode" · IsChecked={DevMode}
+        - TextBlock · Text="Hotkeys"
+        - CheckBox · Content="Disable hotkeys" · IsChecked={DisableHotkeys}
+        - CheckBox · Content="Disable hotkeys in fullscreen applications" · IsChecked={DisableHotkeysOnFullscreen}
+        - TextBlock · Text="Hotkey repeat interval (milliseconds)"
+        - NumericUpDown · Minimum="200" · Maximum="2147483647" · Value={HotkeyRepeatLimit}
+        - TextBlock · Text="Clipboard"
+        - CheckBox · Content="Show the clipboard content viewer" · IsChecked={ShowClipboardContentViewer}
+        - CheckBox · Content="Fill the image background when copying" · IsChecked={DefaultClipboardCopyImageFillBackground}
+        - CheckBox · Content="Use alternative image copying" · IsChecked={UseAlternativeClipboardCopyImage}
+        - CheckBox · Content="Use alternative image retrieval" · IsChecked={UseAlternativeClipboardGetImage}
+        - TextBlock · Text="Image"
+        - CheckBox · Content="Rotate images using EXIF orientation" · IsChecked={RotateImageByExifOrientationData}
+        - CheckBox · Content="Remove PNG color-space information" · IsChecked={PNGStripColorSpaceInformation}
+        - TextBlock · Text="Upload"
+        - CheckBox · Content="Disable uploads" · IsChecked={DisableUpload}
+        - CheckBox · Content="Ignore emoji when URL encoding" · IsChecked={URLEncodeIgnoreEmoji}
+        - CheckBox · Content="Warn before uploading more than 10 files" · IsChecked={ShowMultiUploadWarning}
+        - TextBlock · Text="Large-file warning threshold (MB)"
+        - NumericUpDown · Minimum="0" · Maximum="2147483647" · Value={ShowLargeFileSizeWarning}
+        - TextBlock · Text="Paths"
+        - CheckBox · Content="Use a machine-specific uploaders configuration" · IsChecked={UseMachineSpecificUploadersConfig}
+        - TextBlock · Text="Custom uploaders configuration path"
+        - TextBox · Text={CustomUploadersConfigPath}
+        - TextBlock · Text="Custom hotkeys configuration path"
+        - TextBox · Text={CustomHotkeysConfigPath}
+        - TextBlock · Text="Secondary screenshots path"
+        - TextBox · Text={CustomScreenshotsPath2}
+        - TextBlock · Text="Drag and drop window"
+        - TextBlock · Text="Drop window size"
+        - NumericUpDown · Minimum="1" · Maximum="2147483647" · Value={DropSize}
+        - TextBlock · Text="Drop window offset"
+        - NumericUpDown · Minimum="-2147483648" · Maximum="2147483647" · Value={DropOffset}
+        - TextBlock · Text="Drop window position"
+        - ComboBox · ItemsSource={DropAlignmentOptions} · SelectedItem={SelectedDropAlignment}
+        - TextBlock · Text="Drop window opacity"
+        - NumericUpDown · Minimum="0" · Maximum="255" · Value={DropOpacity}
+        - TextBlock · Text="Drop window hover opacity"
+        - NumericUpDown · Minimum="0" · Maximum="255" · Value={DropHoverOpacity}
+    - Border #ClipboardFormatEditorOverlay · IsVisible="False"
+      - TextBlock · Text=icon:clipboard_list
+      - TextBlock #ClipboardFormatEditorTitle · Text="Add clipboard format"
+      - TextBlock · Text="Customize the text copied from completed uploads."
+      - TextBlock · Text="Description"
+      - TextBox #ClipboardFormatDescriptionBox
+      - TextBlock · Text="Format"
+      - TextBox #ClipboardFormatTextBox · AcceptsReturn="True"
+      - TextBlock · Text="Right-click to insert a variable."
+      - TextBlock #ClipboardFormatSupportedVariablesText
+      - StackPanel · Orientation="Horizontal"
+        - Button · Content="Save" · Click="OnSaveClipboardFormatClick"
+        - Button · Content="Cancel" · Click="OnCancelClipboardFormatClick"
+
+## User-visible strings in code (`ApplicationSettingsWindow.axaml.cs`)
+
+Each line: (method) source line with strings resolved to English.
+
+- (None) `"Supported variables: {0} and other variables such as {1} etc.",`
+- (OnBrowsePersonalFolderClick) `string? path = await PickFolderAsync("Choose ShareX personal folder path");`
+- (OnBrowseScreenshotsFolderClick) `string? path = await PickFolderAsync("Choose screenshots folder path");`
+- (OnExportClick) `Title = "Export ShareX backup",`
+- (OnExportClick) `new FilePickerFileType("ShareX backup") { Patterns = ["*.sxb"] },`
+- (OnImportClick) `Title = "Import ShareX backup",`
+- (OnImportClick) `FileTypeFilter = [new FilePickerFileType("ShareX backup") { Patterns = ["*.sxb"] }]`
+- (ShowClipboardFormatEditor) `? "Add clipboard format"`
+- (ShowClipboardFormatEditor) `: "Edit clipboard format";`
+- (AttachClipboardFormatMenu) `Header = "Upload result",`

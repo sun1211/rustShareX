@@ -1,0 +1,64 @@
+# NetworkMonitorWindow (control outline)
+
+Generated from `$ORIG/ShareX.Tools/Tools/NetworkMonitor/NetworkMonitorWindow.axaml`. Strings resolved to English; `{X}` = data binding; `icon:` = Lucide icon.
+
+Window/root attributes: Title="ShareX - Network Monitor", Width="1080", Height="760", MinWidth="840", MinHeight="620", WindowStartupLocation="CenterScreen"
+
+- Window · Title="ShareX - Network Monitor"
+  - TextBlock · Text={StatusText}
+  - TextBlock · Text="Target"
+  - ComboBox · ItemsSource={x:Static vm:NetworkMonitorViewModel.Targets} · SelectedItem={SelectedTarget}
+    - ComboBox.ItemTemplate
+      - TextBlock · Text={DisplayName}
+  - TextBlock · Text="Check every"
+  - ComboBox · ItemsSource={x:Static vm:NetworkMonitorViewModel.Intervals} · SelectedItem={SelectedInterval}
+    - ComboBox.ItemTemplate
+      - TextBlock · Text={DisplayName}
+  - Button · Command={StartMonitoringCommand} · IsVisible={CanStart}
+    - StackPanel · Orientation="Horizontal"
+      - TextBlock · Text=icon:play
+      - TextBlock · Text="Start"
+  - Button · Command={StopMonitoringCommand} · IsVisible={CanStop}
+    - StackPanel · Orientation="Horizontal"
+      - TextBlock · Text=icon:pause
+      - TextBlock · Text="Pause"
+  - TextBlock · Text="Current latency"
+  - TextBlock · Text={CurrentLatencyText}
+  - TextBlock · Text="Average latency"
+  - TextBlock · Text={AverageLatencyText}
+  - TextBlock · Text="Availability"
+  - TextBlock · Text={AvailabilityText}
+  - TextBlock · Text="Disconnects"
+  - TextBlock · Text={DisconnectCountText}
+  - StackPanel · Orientation="Horizontal"
+    - TextBlock · Text=icon:chart_spline
+    - TextBlock · Text="Latency history"
+  - TextBlock · Text="Range"
+  - ComboBox · ItemsSource={x:Static vm:NetworkMonitorViewModel.TimeRanges} · SelectedItem={SelectedTimeRange}
+    - ComboBox.ItemTemplate
+      - TextBlock · Text={DisplayName}
+  - NetworkMonitorChart
+  - StackPanel · Orientation="Horizontal"
+    - TextBlock · Text=icon:list_restart
+    - TextBlock · Text="Connection events"
+  - Button · Command={CopyAllCommand} · IsEnabled={HasEvents}
+    - StackPanel · Orientation="Horizontal"
+      - TextBlock · Text=icon:copy
+      - TextBlock · Text="Copy all"
+  - Button · Command={ClearLogCommand} · IsEnabled={HasEvents}
+    - StackPanel · Orientation="Horizontal"
+      - TextBlock · Text=icon:trash_2
+      - TextBlock · Text="Clear log"
+  - Button · Command={OpenLogFileCommand} · IsEnabled={CanOpenLog}
+    - StackPanel · Orientation="Horizontal"
+      - TextBlock · Text=icon:file_text
+      - TextBlock · Text="Open log..."
+  - TextBlock · Text="Date"
+  - TextBlock · Text="Status"
+  - ListBox · ItemsSource={Events}
+    - ListBox.ItemTemplate
+      - TextBlock · Text={TimestampText}
+      - TextBlock · Text={StatusText}
+  - StackPanel · IsVisible={!HasEvents}
+    - TextBlock · Text=icon:activity
+    - TextBlock · Text="No connection changes recorded yet."

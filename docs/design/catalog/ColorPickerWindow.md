@@ -1,0 +1,72 @@
+# ColorPickerWindow (control outline)
+
+Generated from `$ORIG/ShareX.HelpersLib/Presentation/ColorPicker/ColorPickerWindow.axaml`. Strings resolved to English; `{X}` = data binding; `icon:` = Lucide icon.
+
+Window/root attributes: Title="ShareX - Color picker", Width="790", MinWidth="760", SizeToContent="Height", CanResize="False", WindowStartupLocation="CenterScreen"
+
+- Window · Title="ShareX - Color picker"
+  - AdvancedColorPickerControl #Picker
+  - TextBlock · Text="Color mode"
+  - ComboBox #PickerModeComboBox · SelectedIndex="0"
+    - ComboBoxItem · Content="Hue"
+    - ComboBoxItem · Content="Saturation"
+    - ComboBoxItem · Content="Brightness"
+    - ComboBoxItem · Content="Red"
+    - ComboBoxItem · Content="Green"
+    - ComboBoxItem · Content="Blue"
+  - TextBlock · Text="Color name"
+  - TextBox #ColorNameText · IsReadOnly="True"
+  - TextBlock · Text="Hex"
+  - TextBox #HexValue
+  - TextBlock · Text="Decimal"
+  - NumericUpDown #DecimalValue · Minimum="0" · Maximum="16777215"
+  - TextBlock · Text="Red"
+  - NumericUpDown #RedValue · Minimum="0" · Maximum="255"
+  - TextBlock · Text="Green"
+  - NumericUpDown #GreenValue · Minimum="0" · Maximum="255"
+  - TextBlock · Text="Blue"
+  - NumericUpDown #BlueValue · Minimum="0" · Maximum="255"
+  - TextBlock · Text="Alpha"
+  - NumericUpDown #AlphaValue · Minimum="0" · Maximum="255"
+  - TextBlock · Text="Hue °"
+  - NumericUpDown #HueValue · Minimum="0" · Maximum="360"
+  - TextBlock · Text="Saturation %"
+  - NumericUpDown #SaturationValue · Minimum="0" · Maximum="100"
+  - TextBlock · Text="Brightness %"
+  - NumericUpDown #BrightnessValue · Minimum="0" · Maximum="100"
+  - TextBlock · Text="Cyan %"
+  - NumericUpDown #CyanValue · Minimum="0" · Maximum="100"
+  - TextBlock · Text="Magenta %"
+  - NumericUpDown #MagentaValue · Minimum="0" · Maximum="100"
+  - TextBlock · Text="Yellow %"
+  - NumericUpDown #YellowValue · Minimum="0" · Maximum="100"
+  - TextBlock · Text="Key %"
+  - NumericUpDown #KeyValue · Minimum="0" · Maximum="100"
+  - TextBlock · Text="Current"
+  - Border #NewColorPreview
+  - TextBlock · Text="Previous"
+  - Border #OldColorPreview · IsVisible="False"
+  - Button
+    - Button.Flyout
+      - MenuFlyout · Placement="BottomEdgeAlignedRight"
+        - MenuItem · Header="Copy all details" · Click="OnCopyAllClick"
+        - MenuItem · Header="Copy RGB" · Click="OnCopyRgbClick"
+        - MenuItem · Header="Copy hexadecimal" · Click="OnCopyHexClick"
+        - MenuItem · Header="Copy HSB" · Click="OnCopyHsbClick"
+        - MenuItem · Header="Copy CMYK" · Click="OnCopyCmykClick"
+        - MenuItem · Header="Copy decimal" · Click="OnCopyDecimalClick"
+    - StackPanel · Orientation="Horizontal"
+      - TextBlock · Text=icon:copy
+      - TextBlock · Text="Copy"
+      - TextBlock · Text=icon:chevron_down
+  - StackPanel · Orientation="Horizontal"
+    - RadioButton #RecentPalette · Content="Recent colors" · Click="OnPaletteChanged"
+    - RadioButton #StandardPalette · Content="Standard colors" · Click="OnPaletteChanged"
+  - WrapPanel #PalettePanel
+  - StackPanel · Orientation="Horizontal"
+    - Button · ToolTip.Tip="Pick color from screen..." · Click="OnPickScreenClick"
+      - TextBlock · Text=icon:pipette
+    - Button · ToolTip.Tip="Pick color from clipboard" · Click="OnClipboardClick"
+      - TextBlock · Text=icon:clipboard_paste
+    - Button #AcceptButton · Content="OK" · IsVisible="False" · Click="OnAcceptClick"
+    - Button #CancelButton · Content="Cancel" · IsVisible="False" · Click="OnCancelClick"
