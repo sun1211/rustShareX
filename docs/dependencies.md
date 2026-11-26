@@ -9,11 +9,11 @@ Seeded from architect §19.3 (SD1–SD6) and report §6. Status `planned` = chos
 
 | Crate | Purpose | Licence | Allowed users | Build story | Decided by | Status |
 |---|---|---|---|---|---|---|
-| `serde`, `serde_json` | Contract and JSON codec | MIT/Apache-2.0 | contracts (`serde`), kernel, libs, features | pure | ADR 0005 | planned |
+| `serde`, `serde_json` | Contract and JSON codec | MIT/Apache-2.0 | contracts (`serde`), kernel, libs, features | pure | ADR 0005 | in use |
 | `toml` | Parse `xtask/layers.toml` (parse feature only) | MIT/Apache-2.0 | xtask | pure | ADR 0005 | in use |
 | `miniz_oxide` | zlib for PNG fixtures in `xtask` (deflate/inflate) | MIT/Zlib/Apache-2.0 | xtask | pure | ADR 0005 | in use |
-| `bitflags` | Flag sets (`AfterCaptureTasks`) | MIT/Apache-2.0 | contracts | pure | convention §7 | planned |
-| `thiserror` | Typed errors | MIT/Apache-2.0 | all crates | pure | convention §10 | planned |
+| `bitflags` | Flag sets (`AfterCaptureTasks`) | MIT/Apache-2.0 | contracts | pure | convention §7 | in use |
+| `thiserror` | Typed errors | MIT/Apache-2.0 | all crates | pure | convention §10 | in use |
 | `tracing`, `tracing-subscriber` | Logging with a redacting layer | MIT | kernel, platform, features, apps | pure | R1-08 | planned |
 | `rayon` | Blocking worker pool | MIT/Apache-2.0 | kernel | pure | SD3 / ADR 0007 | planned |
 | `fluent`, `fluent-bundle`, `unic-langid` | i18n catalogs | MIT/Apache-2.0 | kernel | pure | ADR 0012 | planned |
@@ -26,7 +26,7 @@ Seeded from architect §19.3 (SD1–SD6) and report §6. Status `planned` = chos
 | `zip` | Archives, `.sxcu` bundles, backups | MIT | libs/zip-safe | pure | SD5 | planned |
 | `quick-xml` | XML (settings, XPath input) | MIT | libs | pure | SD5 | planned |
 | `sxd-xpath` | XPath 1.0 for custom uploaders | MIT/Apache-2.0 | libs/sxcu | pure | ADR 0016 | planned |
-| `fancy-regex`, `regex` | .NET-compatible and plain regex | MIT/Apache-2.0 | libs | pure | ADR 0016 | planned |
+| `fancy-regex`, `regex` | .NET-compatible and plain regex (`regex` in use: contracts redaction) | MIT/Apache-2.0 | libs | pure | ADR 0016 | in use (`regex`) |
 | `rusqlite` (bundled) | History database | MIT | features/domain/history, platform | **C** (SQLite) | ADR 0011 | planned |
 | `global-hotkey`, `tray-icon`, `muda` | Hotkeys, tray, menus | MIT/Apache-2.0 | platform (`native`) | pure (Linux: GTK) | SD5 / RS3 | planned |
 | `arboard` | Clipboard | MIT/Apache-2.0 | platform (`native`) | pure | SD5 | planned |

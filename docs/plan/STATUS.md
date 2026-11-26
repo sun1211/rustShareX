@@ -57,7 +57,7 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | R1-09 | Kernel G: test kit and robustness harness | KERN | M | any | R1-06, R1-07, R1-10, R1-11 | — | todo |  |  |
 | R1-10 | Platform traits A + fakes + contract suites: files, system, shell | PLAT | L | any | R1-01 | P1-05 | todo |  |  |
 | R1-11 | Platform traits B + fakes + contract suites: capture, input, media, network, data | PLAT | L | any | R1-01, R1-02 | — | todo |  |  |
-| R1-12 | Error and message conventions | KERN | S | any | R0-01 | — | todo |  |  |
+| R1-12 | Error and message conventions | KERN | S | any | R0-01 | — | done | copilot-cli | Message, SxError, describe, redact; 18 TS redact cases pass (handoffs/R1-12.md) |
 
 ## R2 · [`phase-R2-libraries.md`](phase-R2-libraries.md)
 

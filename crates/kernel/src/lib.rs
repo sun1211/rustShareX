@@ -2,3 +2,7 @@
 //!
 //! Original: none (new architecture, architect §4).
 #![forbid(unsafe_code)]
+
+pub mod error;
+pub mod message;
+pub mod redact;

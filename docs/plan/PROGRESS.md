@@ -61,3 +61,6 @@ Copied `$TS` fixtures, wrote manifests, `xtask fixtures` (check, gen, fetch, fak
 
 ## R0-09 oracle corpus (partial)
 Exporters on `oracle/export` (0e6b80d1): 2112 naming, 336 ffmpeg argv, 914 effect goldens; reproducible. See handoffs/R0-09.md.
+
+## R1-12 Error and message conventions (done)
+contracts: 10 unit tests + 1 doctest green (all 18 TS redact cases, describe table, http mapping).
