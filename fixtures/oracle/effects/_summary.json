@@ -1,0 +1,1688 @@
+[
+  {
+    "id": "alpha",
+    "category": "adjustments",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "brightness",
+    "category": "adjustments",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "contrast",
+    "category": "adjustments",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "color_matrix",
+    "category": "adjustments",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "colorize",
+    "category": "adjustments",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "cross_process",
+    "category": "adjustments",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "gamma",
+    "category": "adjustments",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "grayscale",
+    "category": "adjustments",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "hue",
+    "category": "adjustments",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "invert",
+    "category": "adjustments",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "lomo",
+    "category": "adjustments",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "polaroid",
+    "category": "adjustments",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "saturation",
+    "category": "adjustments",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "sepia",
+    "category": "adjustments",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "auto_contrast",
+    "category": "adjustments",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "black_and_white",
+    "category": "adjustments",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "channel_swap",
+    "category": "adjustments",
+    "sets": 6,
+    "errors": 0
+  },
+  {
+    "id": "clarity",
+    "category": "adjustments",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "color_balance",
+    "category": "adjustments",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "dehaze",
+    "category": "adjustments",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "duotone_gradient_map",
+    "category": "adjustments",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "exposure",
+    "category": "adjustments",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "film_emulation",
+    "category": "adjustments",
+    "sets": 8,
+    "errors": 0
+  },
+  {
+    "id": "levels",
+    "category": "adjustments",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "posterize",
+    "category": "adjustments",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "replace_color",
+    "category": "adjustments",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "shadows_highlights",
+    "category": "adjustments",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "solarize",
+    "category": "adjustments",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "split_toning",
+    "category": "adjustments",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "temperature_tint",
+    "category": "adjustments",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "threshold",
+    "category": "adjustments",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "vibrance",
+    "category": "adjustments",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "auto_crop_image",
+    "category": "manipulations",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "crop_image",
+    "category": "manipulations",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "flip",
+    "category": "manipulations",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "flip_horizontal",
+    "category": "manipulations",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "flip_vertical",
+    "category": "manipulations",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "rotate_180",
+    "category": "manipulations",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "rotate_90_counter_clockwise",
+    "category": "manipulations",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "rotate_90_clockwise",
+    "category": "manipulations",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "rotate_custom_angle",
+    "category": "manipulations",
+    "sets": 4,
+    "errors": 0
+  },
+  {
+    "id": "resize_canvas",
+    "category": "manipulations",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "resize_image",
+    "category": "manipulations",
+    "sets": 4,
+    "errors": 0
+  },
+  {
+    "id": "scale",
+    "category": "manipulations",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "skew",
+    "category": "manipulations",
+    "sets": 4,
+    "errors": 0
+  },
+  {
+    "id": "rounded_corners",
+    "category": "manipulations",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "symmetry",
+    "category": "manipulations",
+    "sets": 5,
+    "errors": 0
+  },
+  {
+    "id": "tile_repeat",
+    "category": "manipulations",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "tile_shuffle",
+    "category": "manipulations",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "twirl",
+    "category": "manipulations",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "wave_distortion",
+    "category": "manipulations",
+    "sets": 6,
+    "errors": 0
+  },
+  {
+    "id": "cylinder_wrap",
+    "category": "manipulations",
+    "sets": 5,
+    "errors": 0
+  },
+  {
+    "id": "displacement_map",
+    "category": "manipulations",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "fisheye_lens",
+    "category": "manipulations",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "fold_crease_warp",
+    "category": "manipulations",
+    "sets": 5,
+    "errors": 0
+  },
+  {
+    "id": "glass_sphere",
+    "category": "manipulations",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "kaleidoscope",
+    "category": "manipulations",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "liquify_push_smudge",
+    "category": "manipulations",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "mirror_tiles",
+    "category": "manipulations",
+    "sets": 5,
+    "errors": 0
+  },
+  {
+    "id": "page_curl",
+    "category": "manipulations",
+    "sets": 7,
+    "errors": 0
+  },
+  {
+    "id": "perspective_warp",
+    "category": "manipulations",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "pinch_bulge",
+    "category": "manipulations",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "polar_warp",
+    "category": "manipulations",
+    "sets": 5,
+    "errors": 0
+  },
+  {
+    "id": "ripple_refraction",
+    "category": "manipulations",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "add_noise",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "anaglyph_3d",
+    "category": "filters",
+    "sets": 6,
+    "errors": 0
+  },
+  {
+    "id": "anamorphic_lens_flare",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "anime_speed_lines",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "bevel",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "block_glitch",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "blood_splash",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "bloom",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "blueprint_drawing",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "blur",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "art_deco_border",
+    "category": "filters",
+    "sets": 4,
+    "errors": 0
+  },
+  {
+    "id": "border",
+    "category": "filters",
+    "sets": 9,
+    "errors": 0
+  },
+  {
+    "id": "brick_wall_border",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "celtic_knot_border",
+    "category": "filters",
+    "sets": 5,
+    "errors": 0
+  },
+  {
+    "id": "crt",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "candy_cane_border",
+    "category": "filters",
+    "sets": 4,
+    "errors": 0
+  },
+  {
+    "id": "cartoon_sticker_cutout",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "chalk_drawing",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "chromatic_aberration",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "claymation_texture",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "clouds",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "color_depth",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "color_splash",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "convolution_matrix",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "crosshatch",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "chrome_metallic_border",
+    "category": "filters",
+    "sets": 5,
+    "errors": 0
+  },
+  {
+    "id": "chain_link_border",
+    "category": "filters",
+    "sets": 4,
+    "errors": 0
+  },
+  {
+    "id": "circuit_board_border",
+    "category": "filters",
+    "sets": 5,
+    "errors": 0
+  },
+  {
+    "id": "color_halftone",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "crimson_border",
+    "category": "filters",
+    "sets": 5,
+    "errors": 0
+  },
+  {
+    "id": "ascii_art",
+    "category": "filters",
+    "sets": 6,
+    "errors": 0
+  },
+  {
+    "id": "crystal_prism",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "crystalize_shards",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "cyanotype",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "datamosh_smear",
+    "category": "filters",
+    "sets": 5,
+    "errors": 0
+  },
+  {
+    "id": "disposable_camera",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "dithering",
+    "category": "filters",
+    "sets": 10,
+    "errors": 0
+  },
+  {
+    "id": "double_exposure",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "dream_glow",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "edge_detect",
+    "category": "filters",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "edge_feather",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "emboss",
+    "category": "filters",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "etched_glass",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "film_grain",
+    "category": "filters",
+    "sets": 4,
+    "errors": 0
+  },
+  {
+    "id": "frosted_glass_ice_edges",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "frosted_glass",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "gaussian_blur",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "ghost_trail",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "glitch_shift",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "halation",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "halftone",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "diamond_pixelate",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "dot_matrix",
+    "category": "filters",
+    "sets": 4,
+    "errors": 0
+  },
+  {
+    "id": "embroidery",
+    "category": "filters",
+    "sets": 4,
+    "errors": 0
+  },
+  {
+    "id": "engraving",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "fake_hair",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "film_strip_frame",
+    "category": "filters",
+    "sets": 5,
+    "errors": 0
+  },
+  {
+    "id": "frost_ice_border",
+    "category": "filters",
+    "sets": 4,
+    "errors": 0
+  },
+  {
+    "id": "glare",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "glow",
+    "category": "filters",
+    "sets": 4,
+    "errors": 0
+  },
+  {
+    "id": "golden_border",
+    "category": "filters",
+    "sets": 5,
+    "errors": 0
+  },
+  {
+    "id": "gradient_fade_border",
+    "category": "filters",
+    "sets": 4,
+    "errors": 0
+  },
+  {
+    "id": "heat_haze_refraction",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "heat_map",
+    "category": "filters",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "hologram_scan",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "holographic_foil_shimmer",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "infrared_false_color",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "ink_splatter_drips",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "inner_shadow",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "jpeg_artifact",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "lens_blur",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "liquid_glass",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "liquid_mercury",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "luminance_contour_lines",
+    "category": "filters",
+    "sets": 4,
+    "errors": 0
+  },
+  {
+    "id": "mean_removal",
+    "category": "filters",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "median_filter",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "miniature",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "motion_blur",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "nebula_starfield",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "neon_edge_glow",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "night_vision",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "oil_paint",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "oil_slick_interference",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "hexagonal_pixelate",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "lava_molten_border",
+    "category": "filters",
+    "sets": 4,
+    "errors": 0
+  },
+  {
+    "id": "light_leak",
+    "category": "filters",
+    "sets": 9,
+    "errors": 0
+  },
+  {
+    "id": "macos_window",
+    "category": "filters",
+    "sets": 4,
+    "errors": 0
+  },
+  {
+    "id": "marble_border",
+    "category": "filters",
+    "sets": 4,
+    "errors": 0
+  },
+  {
+    "id": "matrix_digital_rain",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "minecraft_grass",
+    "category": "filters",
+    "sets": 4,
+    "errors": 0
+  },
+  {
+    "id": "mosaic_polygon",
+    "category": "filters",
+    "sets": 5,
+    "errors": 0
+  },
+  {
+    "id": "mosaic_tile_border",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "neon_glow_border",
+    "category": "filters",
+    "sets": 4,
+    "errors": 0
+  },
+  {
+    "id": "old_camera_flash_burn",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "outline",
+    "category": "filters",
+    "sets": 4,
+    "errors": 0
+  },
+  {
+    "id": "palette_map",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "paper_stencil_mask",
+    "category": "filters",
+    "sets": 4,
+    "errors": 0
+  },
+  {
+    "id": "pencil_sketch",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "perlin_noise",
+    "category": "filters",
+    "sets": 4,
+    "errors": 0
+  },
+  {
+    "id": "pixel_sorting",
+    "category": "filters",
+    "sets": 7,
+    "errors": 0
+  },
+  {
+    "id": "pixelate",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "plasma_energy_arcs",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "rgb_split",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "radial_rainbow",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "rainy_window",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "remove_background",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "riso_print",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "rope_border",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "rust_corrosion",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "sharpen",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "slice",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "smoke_overlay",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "smooth",
+    "category": "filters",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "snowfall_depth_fog",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "sobel_edge",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "ornate_scroll_border",
+    "category": "filters",
+    "sets": 5,
+    "errors": 0
+  },
+  {
+    "id": "pointillism",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "polaroid_frame",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "pop_art_grid",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "rainbow_border",
+    "category": "filters",
+    "sets": 4,
+    "errors": 0
+  },
+  {
+    "id": "reflection",
+    "category": "filters",
+    "sets": 4,
+    "errors": 0
+  },
+  {
+    "id": "retro_sunset",
+    "category": "filters",
+    "sets": 4,
+    "errors": 0
+  },
+  {
+    "id": "scanline",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "shadow",
+    "category": "filters",
+    "sets": 4,
+    "errors": 0
+  },
+  {
+    "id": "soft_diffusion",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "spin_blur",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "stained_glass",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "star_filter",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "surface_blur",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "tv_static",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "thermal_vision",
+    "category": "filters",
+    "sets": 4,
+    "errors": 0
+  },
+  {
+    "id": "tilt_shift",
+    "category": "filters",
+    "sets": 5,
+    "errors": 0
+  },
+  {
+    "id": "unsharp_mask",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "vhs_tape_damage",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "vignette",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "vintage_print_damage",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "voronoi_mosaic",
+    "category": "filters",
+    "sets": 4,
+    "errors": 0
+  },
+  {
+    "id": "watercolor_border",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "watercolor_kuwahara",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "wet_plate_collodion",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "wind_streaks",
+    "category": "filters",
+    "sets": 5,
+    "errors": 0
+  },
+  {
+    "id": "woodcut_print",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "wooden_frame",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "x_ray_scan",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "zoom_blur",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "stained_glass_border",
+    "category": "filters",
+    "sets": 5,
+    "errors": 0
+  },
+  {
+    "id": "starfield_border",
+    "category": "filters",
+    "sets": 4,
+    "errors": 0
+  },
+  {
+    "id": "stripe_overlay",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "torn_edge",
+    "category": "filters",
+    "sets": 8,
+    "errors": 0
+  },
+  {
+    "id": "triangle_pixelate",
+    "category": "filters",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "wave_edge",
+    "category": "filters",
+    "sets": 7,
+    "errors": 0
+  },
+  {
+    "id": "windows11_window",
+    "category": "filters",
+    "sets": 4,
+    "errors": 0
+  },
+  {
+    "id": "zigzag_border",
+    "category": "filters",
+    "sets": 4,
+    "errors": 0
+  },
+  {
+    "id": "confetti",
+    "category": "drawings",
+    "sets": 4,
+    "errors": 0
+  },
+  {
+    "id": "draw_background",
+    "category": "drawings",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "draw_checkerboard",
+    "category": "drawings",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "draw_line",
+    "category": "drawings",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "draw_shape",
+    "category": "drawings",
+    "sets": 17,
+    "errors": 0
+  },
+  {
+    "id": "fake_cursor",
+    "category": "drawings",
+    "sets": 5,
+    "errors": 0
+  },
+  {
+    "id": "gradient_overlay",
+    "category": "drawings",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "snowflakes",
+    "category": "drawings",
+    "sets": 5,
+    "errors": 0
+  },
+  {
+    "id": "draw_background_image",
+    "category": "drawings",
+    "sets": 3,
+    "errors": 0
+  },
+  {
+    "id": "draw_image",
+    "category": "drawings",
+    "sets": 33,
+    "errors": 0
+  },
+  {
+    "id": "draw_particles",
+    "category": "drawings",
+    "sets": 9,
+    "errors": 0
+  },
+  {
+    "id": "draw_text",
+    "category": "drawings",
+    "sets": 17,
+    "errors": 0
+  },
+  {
+    "id": "text_watermark",
+    "category": "drawings",
+    "sets": 18,
+    "errors": 0
+  },
+  {
+    "id": "legacy.Alpha",
+    "category": "adjustments",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.BlackWhite",
+    "category": "adjustments",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.Brightness",
+    "category": "adjustments",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.Colorize",
+    "category": "adjustments",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.Contrast",
+    "category": "adjustments",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.Gamma",
+    "category": "adjustments",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.Grayscale",
+    "category": "adjustments",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.Hue",
+    "category": "adjustments",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.Inverse",
+    "category": "adjustments",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.MatrixColor",
+    "category": "adjustments",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.Polaroid",
+    "category": "adjustments",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.ReplaceColor",
+    "category": "adjustments",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.Saturation",
+    "category": "adjustments",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.SelectiveColor",
+    "category": "adjustments",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.Sepia",
+    "category": "adjustments",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.DrawBackground",
+    "category": "drawings",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.DrawBackgroundImage",
+    "category": "drawings",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.DrawBorder",
+    "category": "drawings",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.DrawCheckerboard",
+    "category": "drawings",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.DrawImage",
+    "category": "drawings",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.DrawParticles",
+    "category": "drawings",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.DrawText",
+    "category": "drawings",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.DrawTextEx",
+    "category": "drawings",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.Blur",
+    "category": "filters",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.ColorDepth",
+    "category": "filters",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.EdgeDetect",
+    "category": "filters",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.Emboss",
+    "category": "filters",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.GaussianBlur",
+    "category": "filters",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.Glow",
+    "category": "filters",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.MatrixConvolution",
+    "category": "filters",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.MeanRemoval",
+    "category": "filters",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.Outline",
+    "category": "filters",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.Pixelate",
+    "category": "filters",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.RGBSplit",
+    "category": "filters",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.Reflection",
+    "category": "filters",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.Shadow",
+    "category": "filters",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.Sharpen",
+    "category": "filters",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.Slice",
+    "category": "filters",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.Smooth",
+    "category": "filters",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.TornEdge",
+    "category": "filters",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.WaveEdge",
+    "category": "filters",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.AutoCrop",
+    "category": "manipulations",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.Canvas",
+    "category": "manipulations",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.Crop",
+    "category": "manipulations",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.Flip",
+    "category": "manipulations",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.ForceProportions",
+    "category": "manipulations",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.Resize",
+    "category": "manipulations",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.Rotate",
+    "category": "manipulations",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.RoundedCorners",
+    "category": "manipulations",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.Scale",
+    "category": "manipulations",
+    "sets": 1,
+    "errors": 0
+  },
+  {
+    "id": "legacy.Skew",
+    "category": "manipulations",
+    "sets": 1,
+    "errors": 0
+  }
+]

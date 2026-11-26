@@ -58,3 +58,6 @@ What actually exists, written as work lands. In direct mode (README §9) every s
 
 ## R0-08 fixtures (partial)
 Copied `$TS` fixtures, wrote manifests, `xtask fixtures` (check, gen, fetch, fake-ffmpeg). Gaps: originals, ts-install. See handoffs/R0-08.md.
+
+## R0-09 oracle corpus (partial)
+Exporters on `oracle/export` (0e6b80d1): 2112 naming, 336 ffmpeg argv, 914 effect goldens; reproducible. See handoffs/R0-09.md.

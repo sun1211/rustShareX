@@ -32,7 +32,7 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | R0-06 | UI rule checker (convention §8) | INFRA | S | any | R0-01 | P0-04 | done | copilot-cli | 65508071 |
 | R0-07 | CI workflows and PR template | INFRA | M | any + local-any (runner checks) | R0-03, R0-04, R0-05, R0-06 | P0-02, P0-08 | partial | copilot-cli | Workflows written + local commands green; 3-OS runs NOT VERIFIED (handoffs/R0-07.md) |
 | R0-08 | Fixtures: import from `$TS` and the original | DATA | L | any + local-win (original exports) | R0-01 | P0-10, P0-11 | partial | copilot-cli | Fixtures, generators, fake-ffmpeg, checks done; original exports and ts-install NOT VERIFIED (handoffs/R0-08.md) |
-| R0-09 | `$TS` oracle corpus (differential expected values) | DATA | L | local-any (Node 22 + pnpm on a `$TS` worktree) | R0-01 | — | todo |  |  |
+| R0-09 | `$TS` oracle corpus (differential expected values) | DATA | L | local-any (Node 22 + pnpm on a `$TS` worktree) | R0-01 | — | partial | copilot-cli | naming, ffmpeg argv, 914 effect goldens exported; other corpora NOT exported (handoffs/R0-09.md) |
 | R0-10 | Spike RS1: egui multi-viewport overlays and capture latency | QA | L | local-mac and local-win and local-linux | R0-01 | P0-14 | todo |  |  |
 | R0-11 | Spike RS2: raster engine parity and performance | QA | L | local-any | R0-09 (goldens) | P0-15 | todo |  |  |
 | R0-12 | Spike RS3: tray, global hotkeys, menus, single instance with eframe | QA | M | local-mac and local-win and local-linux | R0-01 | — | todo |  |  |
@@ -87,7 +87,7 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | ID | Title | Lane | Size | Fit | Depends on | Ports | Status | Owner | Notes |
 |---|---|---|---|---|---|---|---|---|---|
 | R3-01 | `libs/raster`: the drawing engine wrapper | IMG | L | any | R0-11 (ADR 0006), R1-02 | P2-01, P2-02, P2-29 | todo |  |  |
-| R3-02 | Golden-image harness in `crates/test-support` | IMG | S | any | R0-09 | P2-03 | todo |  |  |
+| R3-02 | Golden-image harness in `crates/test-support` | IMG | S | any | R0-09 | P2-03 | partial | copilot-cli | naming, ffmpeg argv, 914 effect goldens exported; other corpora NOT exported (handoffs/R0-09.md) |
 | R3-03 | `libs/codecs`: encode/decode, prepare image, GIF encoder and quantizers | IMG | L | any | R3-01 | P2-04, P2-05 | todo |  |  |
 | R3-04 | `libs/effects` framework: catalog, parameters, presets, `.sxie`, legacy model | IMG | M | any | R3-01, R2-01, R2-07 | P2-06 | todo |  |  |
 | R3-05 | Effects: Adjustments (32) | IMG | L | any | R3-04, R3-02 | P2-07 | todo |  |  |

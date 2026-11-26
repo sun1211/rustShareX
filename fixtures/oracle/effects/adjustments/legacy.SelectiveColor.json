@@ -1,0 +1,17 @@
+{
+  "id": "legacy.SelectiveColor",
+  "category": "adjustments",
+  "source": {
+    "width": 16,
+    "height": 12,
+    "rgba": "AAAoABEAKAAiACj/MwAo/0QAKP9VACj/ZgAo/3cAKP+IANz/mQDc/6oA3P+7ANz/zADc/90A3P/uANz//wDc/wAVKAARFSgAIhUo/zMVKP9EFSj/VRUo/2YVKP93FSj/iBXc/5kV3P+qFdz/uxXc/8wV3P/dFdz/7hXc//8V3P8AKij/ESoo/yIqKP8zKij/RCoo/1UqKP9mKij/dyoo/4gq3P+ZKtz/qirc/7sq3P/MKtz/3Src/+4q3P//Ktz/AD8o/xE/KP8iPyj/Mz8o/0Q/KP9VPyj/Zj8o/3c/KP+IP9z/mT/c/6o/3P+7P9z/zD/c/90/3P/uP9z//z/c/wBUKP8RVCj/IlQo/zNUKP9EVCj/VVQo/2ZUKP93VCj/iFTc/5lU3P+qVNz/u1Tc/8xU3P/dVNz/7lTc//9U3P8AaSj/EWko/yJpKP8zaSj/RGko/1VpKP9maSj/d2ko/4hp3P+Zadz/qmnc/7tp3P/Madz/3Wnc/+5p3P//adz/AH4o/xF+KP8ifij/M34o/0R+KP9Vfij/Zn4o/3d+KP+Iftz/mX7c/6p+3P+7ftz/zH7c/91+3P/uftz//37c/wCTKP8Rkyj/IpMo/zOTKP9Ekyj/VZMo/2aTKP93kyj/iJPc/5mT3P+qk9z/u5Pc/8yT3P/dk9z/7pPc//+T3P8AqCj/Eago/yKoKP8zqCj/RKgo/1WoKP9mqCj/d6go/4io3P+ZqNz/qqjc/7uo3P/MqNz/3ajc/+6o3P//qNz/AL0o/xG9KP8ivSj/M70o/0S9KP9VvSj/Zr0o/3e9KP+Ivdz/mb3c/6q93P+7vdz/zL3c/9293P/uvdz//73c/wDSKP8R0ij/ItIo/zPSKP9E0ij/VdIo/2bSKP930ij/iNLc/5nS3P+q0tz/u9Lc/8zS3P/d0tz/7tLc///S3P8A5yj/Eeco/yLnKP8z5yj/ROco/1XnKP9m5yj/d+co/4jn3P+Z59z/qufc/7vn3P/M59z/3efc/+7n3P//59z/"
+  },
+  "results": {
+    "default": {
+      "width": 16,
+      "height": 12,
+      "sha256": "d0129a5a93d2d2ef7921f250c655fa7f537e371c75111985c77102ec57f859a9",
+      "rgba": "AAAAABwcHAAcHBz/HBwc/xwcHP84ODj/ODg4/zg4OP9xcXH/cXFx/3Fxcf9xcXH/jY2N/42Njf+NjY3/qqqq/xwcHAAcHBwAHBwc/xwcHP84ODj/ODg4/zg4OP84ODj/cXFx/3Fxcf9xcXH/jY2N/42Njf+NjY3/jY2N/6qqqv8cHBz/HBwc/xwcHP84ODj/ODg4/zg4OP84ODj/VVVV/3Fxcf9xcXH/cXFx/42Njf+NjY3/jY2N/42Njf+qqqr/ODg4/zg4OP84ODj/ODg4/zg4OP84ODj/VVVV/1VVVf9xcXH/cXFx/42Njf+NjY3/jY2N/42Njf+qqqr/qqqq/zg4OP84ODj/ODg4/1VVVf9VVVX/VVVV/1VVVf9VVVX/cXFx/42Njf+NjY3/jY2N/42Njf+NjY3/qqqq/6qqqv9VVVX/VVVV/1VVVf9VVVX/VVVV/1VVVf9VVVX/cXFx/42Njf+NjY3/jY2N/42Njf+qqqr/qqqq/6qqqv+qqqr/VVVV/1VVVf9xcXH/cXFx/3Fxcf9xcXH/cXFx/3Fxcf+NjY3/jY2N/42Njf+qqqr/qqqq/6qqqv+qqqr/xsbG/3Fxcf9xcXH/cXFx/3Fxcf9xcXH/cXFx/3Fxcf+NjY3/jY2N/6qqqv+qqqr/qqqq/6qqqv+qqqr/xsbG/8bGxv+NjY3/jY2N/42Njf+NjY3/jY2N/42Njf+NjY3/jY2N/6qqqv+qqqr/qqqq/6qqqv/Gxsb/xsbG/8bGxv/Gxsb/jY2N/42Njf+NjY3/jY2N/42Njf+NjY3/jY2N/6qqqv+qqqr/qqqq/8bGxv/Gxsb/xsbG/8bGxv/Gxsb/4uLi/6qqqv+qqqr/qqqq/6qqqv+qqqr/qqqq/6qqqv+qqqr/xsbG/8bGxv/Gxsb/xsbG/8bGxv/i4uL/4uLi/+Li4v+qqqr/qqqq/6qqqv+qqqr/qqqq/6qqqv/Gxsb/xsbG/8bGxv/Gxsb/4uLi/+Li4v/i4uL/4uLi/+Li4v/i4uL/"
+    }
+  }
+}

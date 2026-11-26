@@ -122,6 +122,7 @@ fn ci() -> Result<(), String> {
     run("trace", &["--enforce".to_owned()])?;
     run("status", &["--check".to_owned()])?;
     run("fixtures", &["--check".to_owned()])?;
+    run("fixtures", &["--check-oracle".to_owned()])?;
     // 4. Unit, feature and fake-contract tests last.
     cargo(&["test", "--workspace"])
 }

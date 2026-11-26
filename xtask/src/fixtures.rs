@@ -559,6 +559,31 @@ mod tests {
     }
 
     #[test]
+    fn oracle_check_fails_on_unlisted_file_and_wrong_checksum() {
+        // Criterion: a clean oracle passes; an unlisted file and a wrong sha256 each fail.
+        let root = temp("oracle");
+        let dir = root.join("fixtures/oracle");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("a.json"), "abc").unwrap();
+        let good = sha256_hex(b"abc");
+        std::fs::write(
+            dir.join("MANIFEST.md"),
+            format!("| `a.json` | x | 1 | sha256:{good} |\n"),
+        )
+        .unwrap();
+        assert!(check_oracle(&root).is_ok());
+        std::fs::write(dir.join("b.json"), "x").unwrap();
+        assert!(
+            check_oracle(&root)
+                .unwrap_err()
+                .contains("b.json: no MANIFEST row")
+        );
+        std::fs::remove_file(dir.join("b.json")).unwrap();
+        std::fs::write(dir.join("a.json"), "changed").unwrap();
+        assert!(check_oracle(&root).unwrap_err().contains("checksum differs"));
+    }
+
+    #[test]
     fn aws_key_shape_is_a_secret() {
         // Criterion: `AKIA` + 16 upper-case alphanumerics is flagged; shorter text is not.
         assert!(has_secret("key=AKIAABCDEFGHIJKLMNOP").is_some());

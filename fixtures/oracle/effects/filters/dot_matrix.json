@@ -1,0 +1,35 @@
+{
+  "id": "dot_matrix",
+  "category": "filters",
+  "source": {
+    "width": 16,
+    "height": 12,
+    "rgba": "AAAoABEAKAAiACj/MwAo/0QAKP9VACj/ZgAo/3cAKP+IANz/mQDc/6oA3P+7ANz/zADc/90A3P/uANz//wDc/wAVKAARFSgAIhUo/zMVKP9EFSj/VRUo/2YVKP93FSj/iBXc/5kV3P+qFdz/uxXc/8wV3P/dFdz/7hXc//8V3P8AKij/ESoo/yIqKP8zKij/RCoo/1UqKP9mKij/dyoo/4gq3P+ZKtz/qirc/7sq3P/MKtz/3Src/+4q3P//Ktz/AD8o/xE/KP8iPyj/Mz8o/0Q/KP9VPyj/Zj8o/3c/KP+IP9z/mT/c/6o/3P+7P9z/zD/c/90/3P/uP9z//z/c/wBUKP8RVCj/IlQo/zNUKP9EVCj/VVQo/2ZUKP93VCj/iFTc/5lU3P+qVNz/u1Tc/8xU3P/dVNz/7lTc//9U3P8AaSj/EWko/yJpKP8zaSj/RGko/1VpKP9maSj/d2ko/4hp3P+Zadz/qmnc/7tp3P/Madz/3Wnc/+5p3P//adz/AH4o/xF+KP8ifij/M34o/0R+KP9Vfij/Zn4o/3d+KP+Iftz/mX7c/6p+3P+7ftz/zH7c/91+3P/uftz//37c/wCTKP8Rkyj/IpMo/zOTKP9Ekyj/VZMo/2aTKP93kyj/iJPc/5mT3P+qk9z/u5Pc/8yT3P/dk9z/7pPc//+T3P8AqCj/Eago/yKoKP8zqCj/RKgo/1WoKP9mqCj/d6go/4io3P+ZqNz/qqjc/7uo3P/MqNz/3ajc/+6o3P//qNz/AL0o/xG9KP8ivSj/M70o/0S9KP9VvSj/Zr0o/3e9KP+Ivdz/mb3c/6q93P+7vdz/zL3c/9293P/uvdz//73c/wDSKP8R0ij/ItIo/zPSKP9E0ij/VdIo/2bSKP930ij/iNLc/5nS3P+q0tz/u9Lc/8zS3P/d0tz/7tLc///S3P8A5yj/Eeco/yLnKP8z5yj/ROco/1XnKP9m5yj/d+co/4jn3P+Z59z/qufc/7vn3P/M59z/3efc/+7n3P//59z/"
+  },
+  "results": {
+    "default": {
+      "width": 16,
+      "height": 12,
+      "sha256": "26f2e9ec84ed6e039694209f83407a7c77257a085b44d1731d85e95479be9675",
+      "rgba": "+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/5+LZ/5+clv+fnJb/5+LZ//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/4d3U/ykoKP8UFBT/FBQU/ykoKP/f29L/+vXr//r16//69ev/4t7V/3h2cf94dnH/4t7V//r16//69ev/+vXr/42Lhf8UFBT/FBQU/xQUFP8UFBT/lJGM//r16//69ev/+vXr/3h2cf8UFBT/FBQU/398eP/69ev/+vXr//r16/+Ni4X/FBQU/xQUFP8UFBT/FBQU/42Lhf/69ev/+vXr//r16/9/fHj/FBQU/xQUFP9/fHj/+vXr//r16//69ev/19PL/xQUFP8UFBT/FBQU/xcXF//X08v/+vXr//r16//69ev/4t7V/3h2cf94dnH/49/V//r16//69ev/+vXr//r16//c2M//n5yW/5+clv/c2M//+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+fTq/7Wyq/+1sqv/+fTq//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr/6Ogmf8UFBT/FBQU/6Ogmf/69ev/+vXr//r16//69ev/+vXr/56blf+em5X/+vXr//r16//69ev/"
+    },
+    "min": {
+      "width": 16,
+      "height": 12,
+      "sha256": "6a826231e18a78a7299d0c7acdd91d3e5d3f7874ff8521db3b0c2c5990dffad8",
+      "rgba": "+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/"
+    },
+    "max": {
+      "width": 16,
+      "height": 12,
+      "sha256": "a1c2ccaa329d8685a6497bf7e927933db6a12460493acdcbea8ef79970294956",
+      "rgba": "+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/zsrB/3JwbP9NTEn/JSUk/zAvLv/69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/raqj/xwcHP8UFBT/FBQU/xQUFP8UFBT/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//07+X/eXdy/xQUFP8UFBT/FBQU/xQUFP8UFBT/FBQU//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/nZqU/xQUFP8UFBT/FBQU/xQUFP8UFBT/FBQU/xQUFP/69ev/+vXr//r16//69ev/+vXr//r16//69ev/39vS/x8fHv8UFBT/FBQU/xQUFP8UFBT/FBQU/xQUFP8UFBT/"
+    },
+    "color_mode=true": {
+      "width": 16,
+      "height": 12,
+      "sha256": "ab2756ae7c73208ab22dd1de4c32f96086fd1432109b7f06fb674d1c8280f35d",
+      "rgba": "+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/6ubb/6+xnv+vsZ7/6ubb//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/5eLW/0xYOv87SSj/O0ko/0xYOv/j4dT/+vXr//r16//69ev/9OPq/9uU4v/blOL/9OPq//r16//69ev/+vXr/5+kjv87SSj/O0ko/ztJKP87SSj/pqmV//r16//69ev/+vXr/9uU4v/DSdz/w0nc/92Z4//69ev/+vXr//r16/+fpI7/O0ko/ztJKP87SSj/O0ko/5+kjv/69ev/+vXr//r16//dmeP/w0nc/8NJ3P/dmeP/+vXr//r16//69ev/3NvO/ztJKP87SSj/O0ko/z5LK//d287/+vXr//r16//69ev/9OPq/9uU4v/blOL/9eXp//r16//69ev/+vXr//r16//h39L/r7Ge/6+xnv/h39L/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+fXq/8Dnsf/A57H/+fXq//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr//r16//69ev/+vXr/7Lkof87xyj/O8co/7Lkof/69ev/+vXr//r16//69ev/+vXr/+Tj5f/k4+X/+vXr//r16//69ev/"
+    }
+  }
+}

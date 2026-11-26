@@ -1,0 +1,37 @@
+[
+  {
+    "text": "-vf \"scale=640:-1\" -metadata title=\"My Clip\"",
+    "args": [
+      "-vf",
+      "scale=640:-1",
+      "-metadata",
+      "title=My Clip"
+    ]
+  },
+  {
+    "text": "  ",
+    "args": []
+  },
+  {
+    "text": "-a \"\" -b",
+    "args": [
+      "-a",
+      "",
+      "-b"
+    ]
+  },
+  {
+    "text": "a b c",
+    "args": [
+      "a",
+      "b",
+      "c"
+    ]
+  },
+  {
+    "text": "\"unterminated",
+    "args": [
+      "unterminated"
+    ]
+  }
+]
