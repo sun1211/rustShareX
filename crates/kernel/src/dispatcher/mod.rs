@@ -10,6 +10,7 @@ pub use policy::{AllowAll, SystemPolicy, check as check_policy, origin_allowed};
 
 use crate::command::Registry;
 use crate::command::{CommandError, CommandRequest, Ctx, Outbox, ReadView};
+use crate::runtime::Runtime;
 use crate::store::Store;
 use std::collections::VecDeque;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -124,6 +125,18 @@ pub struct Dispatcher {
     policy: Box<dyn SystemPolicy>,
     hooks: Vec<Box<dyn PostCommit>>,
     observer: Box<dyn Observer>,
+    runtime: Option<Runtime>,
+}
+
+/// One inbox message after it went through the pipeline.
+#[derive(Debug)]
+pub struct Pumped {
+    /// The command id.
+    pub id: String,
+    /// Job, Timer or another origin.
+    pub origin: Origin,
+    /// What the dispatch returned.
+    pub result: Result<Dispatch, CommandError>,
 }
 
 impl Dispatcher {
@@ -135,6 +148,7 @@ impl Dispatcher {
             policy: Box::new(AllowAll),
             hooks: Vec::new(),
             observer: Box::new(TracingObserver),
+            runtime: None,
         }
     }
 
@@ -151,6 +165,56 @@ impl Dispatcher {
     /// Adds a post-commit hook; hooks run in the order they were added.
     pub fn add_hook(&mut self, hook: Box<dyn PostCommit>) {
         self.hooks.push(hook);
+    }
+
+    /// Attaches the runtime and registers its hooks (effects, jobs, timers) after the ones already added, so
+    /// undo hooks added earlier keep running first.
+    pub fn attach_runtime(&mut self, runtime: Runtime) {
+        // Registration order is pipeline order: steps 10, 11, 12.
+        self.hooks.extend(runtime.hooks());
+        self.runtime = Some(runtime);
+    }
+
+    /// The attached runtime.
+    pub fn runtime(&self) -> Option<&Runtime> {
+        self.runtime.as_ref()
+    }
+
+    /// Runs what arrived from other threads: due timers, job and effect completions, watcher events. At most
+    /// `max` messages per call (one frame's batch). Outdated or cancelled job completions are discarded.
+    pub fn pump(&mut self, max: usize) -> Vec<Pumped> {
+        // Without a runtime there is nothing to pump.
+        let Some(runtime) = &self.runtime else {
+            return Vec::new();
+        };
+        // Timers first, so due ones are part of this batch.
+        runtime.fire_due_timers();
+        let items = runtime.drain(max);
+        let jobs = runtime.jobs.clone();
+        let mut done = Vec::new();
+        // Handle the batch in arrival order.
+        for item in items {
+            // A completion of a replaced, cancelled or already accepted job is dropped without running.
+            if let Some(stamp) = item.stamp
+                && !jobs.accept(&stamp)
+            {
+                continue;
+            }
+            let id = item.request.id.clone().into_owned();
+            let request = Request {
+                id: id.clone(),
+                params: item.request.params,
+                origin: item.origin,
+                target: None,
+                force: false,
+            };
+            done.push(Pumped {
+                id,
+                origin: item.origin,
+                result: self.dispatch(request),
+            });
+        }
+        done
     }
 
     /// A snapshot of the current state.

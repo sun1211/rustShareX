@@ -7,10 +7,15 @@ pub mod blobs;
 pub mod builder;
 pub mod command;
 pub mod dispatcher;
+pub mod effects;
 pub mod error;
 pub mod feature;
+pub mod inbox;
+pub mod jobs;
 pub mod message;
 pub mod redact;
+pub mod runtime;
+pub mod scheduler;
 pub mod store;
 
 pub use builder::{BuildError, Kernel, KernelBuilder};

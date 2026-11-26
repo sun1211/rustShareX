@@ -2,10 +2,14 @@
 //! and events (architect §7.3). Everything here is discarded when the command fails or panics.
 
 use super::CommandError;
+use crate::effects::Effect;
+use crate::jobs::JobSpec;
+use crate::scheduler::{TimerKey, TimerOp};
 use crate::store::{Slice, Store, StoreError, Txn};
 use std::any::{Any, TypeId};
 use std::borrow::Cow;
 use std::collections::HashMap;
+use std::time::Duration;
 use sx_contracts::ids::DocumentId;
 use sx_contracts::origin::Origin;
 
@@ -129,6 +133,26 @@ impl Ctx {
     /// The outbox for post-commit items.
     pub fn outbox(&mut self) -> &mut Outbox {
         &mut self.outbox
+    }
+
+    /// Records a side effect to run after commit, in recorded order.
+    pub fn effect(&mut self, effect: Effect) {
+        self.outbox.push(effect);
+    }
+
+    /// Requests a background job to start after commit.
+    pub fn request_job(&mut self, job: JobSpec) {
+        self.outbox.push(job);
+    }
+
+    /// Schedules `then` to run after `after`; the same key replaces the earlier timer.
+    pub fn schedule(&mut self, key: TimerKey, after: Duration, then: CommandRequest) {
+        self.outbox.push(TimerOp::Schedule { key, after, then });
+    }
+
+    /// Cancels a timer after commit.
+    pub fn cancel_timer(&mut self, key: TimerKey) {
+        self.outbox.push(TimerOp::Cancel(key));
     }
 
     /// Queues a follow-up command that runs after this one commits (FIFO).
