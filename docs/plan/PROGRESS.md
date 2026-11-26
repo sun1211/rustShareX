@@ -43,3 +43,10 @@ What actually exists, written as work lands. In direct mode (README §9) every s
 - **Evidence:** `cargo xtask ci` exit 0; xtask tests 25 passed / 0 failed; each checker shown failing on a violation and passing on the workspace (handoffs R0-02/03/04/06).
 - **NOT VERIFIED:** `cargo deny check advisories` (network).
 - **Next:** R0-05 (trace/status/port-count), R0-07 (CI), then R1.
+
+### 2026-11-26 · R0-05 trace checker · copilot-cli
+
+- **Cards done:** R0-05 (`trace`, `status`, `port-count`, ADR 0018 Proposed, `docs/testing-matrix.md`).
+- **Evidence:** `cargo xtask ci` exit 0; xtask tests 41 passed; `trace --check-ports` 217 `$TS` cards mapped or dropped.
+- **Note:** F-id count 468 (ranges expanded) vs 410 in the plan text.
+- **Next:** R0-07 (CI workflows), R0-08/09 (fixtures, oracle), then R1.

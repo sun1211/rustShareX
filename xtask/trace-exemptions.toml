@@ -1,0 +1,38 @@
+# Ids exempt from test coverage (R0-05). Every entry needs a reason and an approver; the checker refuses
+# entries without both. Carried over from `$TS tools/trace-exemptions.json` after review; the D11 ids
+# (F-CAP-18, F-INT-11, F-INT-12, F-UI-21) are exempt by plan decision and live in the checker.
+
+[[exemption]]
+id = "FS-05-14"
+reason = "Wayland portal capture is Linux-only and can only run on a Linux host; verified by the owner there (NOT VERIFIED list of the capture card)."
+approver = "owner: Linux deferred (deep-review 31Oct26)"
+
+[[exemption]]
+id = "S-SHELL-04"
+reason = "Visual only: the tray menu is a native OS menu that cannot be screenshotted; items and click actions are asserted through the menu model."
+approver = "deep-review DR-43"
+
+[[exemption]]
+id = "S-NEW-05"
+reason = "Visual only: the macOS application and Dock menus are native; items and actions are asserted through the menu model."
+approver = "deep-review DR-43"
+
+[[exemption]]
+id = "S-NEW-07"
+reason = "Web shell screen: the web app is not ported (RD1, module-map §4)."
+approver = "deep-review DR-42"
+
+[[exemption]]
+id = "S-NEW-08"
+reason = "Mobile home screen: the mobile app is not ported (RD1, module-map §4)."
+approver = "deep-review DR-42"
+
+[[exemption]]
+id = "F-UPD-05"
+reason = "FFmpeg update checker is dead code in the original; not ported (DR-25)."
+approver = "deep-review DR-25"
+
+[[exemption]]
+id = "F-CAP-03"
+reason = "Windows-only desktop icon hiding; the policy is unit-tested, the native adapter comes with the Windows platform crate. macOS has no safe equivalent."
+approver = "deep-review DR-30"

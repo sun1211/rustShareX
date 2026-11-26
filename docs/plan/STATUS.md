@@ -28,7 +28,7 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | R0-02 | ADRs 0001–0005, dependency register, docs index | DOCS | M | any + human (acceptance) | — | P0-09, P3-25 | partial | copilot-cli | ADR 0001,0002,0003,0005 written as Proposed: owner acceptance pending |
 | R0-03 | `xtask` structural checks: layers, boundaries, contracts, duplicates, deny | INFRA | M | any | R0-01, R0-02 | P0-05 | done | copilot-cli | 666dd0b8 |
 | R0-04 | Comment checker (convention §7.1) and its four enforcement points | INFRA | M | any | R0-01 | — | done | copilot-cli | 5b5b3412 |
-| R0-05 | Traceability checker `xtask trace` and the Ports rule | INFRA | L | any | R0-01 | P1-33 | todo |  |  |
+| R0-05 | Traceability checker `xtask trace` and the Ports rule | INFRA | L | any | R0-01 | P1-33 | done | copilot-cli | R0-05 |
 | R0-06 | UI rule checker (convention §8) | INFRA | S | any | R0-01 | P0-04 | done | copilot-cli | 65508071 |
 | R0-07 | CI workflows and PR template | INFRA | M | any + local-any (runner checks) | R0-03, R0-04, R0-05, R0-06 | P0-02, P0-08 | todo |  |  |
 | R0-08 | Fixtures: import from `$TS` and the original | DATA | L | any + local-win (original exports) | R0-01 | P0-10, P0-11 | todo |  |  |

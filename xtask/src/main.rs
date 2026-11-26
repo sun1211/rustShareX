@@ -7,16 +7,16 @@
 
 mod comments;
 mod orig_check;
+mod port_count;
+mod status;
 mod structure;
+mod trace;
 mod ui_rule;
 
 use std::process::{Command, ExitCode};
 
 /// A sub-command that is not implemented yet: its name and the card that makes it real.
 const STUBS: &[(&str, &str)] = &[
-    ("trace", "R0-05"),
-    ("status", "R0-05"),
-    ("port-count", "R0-05"),
     ("fixtures", "R0-08"),
     ("i18n", "R1-08"),
     ("i18n-import", "R1-08"),
@@ -75,6 +75,9 @@ fn run(command: &str, rest: &[String]) -> Result<(), String> {
         "contracts" => structure::contracts(rest),
         "duplicates" => structure::duplicates(rest),
         "deny" => structure::deny(rest),
+        "trace" => trace::run(rest),
+        "status" => status::run(rest),
+        "port-count" => port_count::run(rest),
         // Every other known name is a stub until its card lands (plan README §8).
         other => match STUBS.iter().find(|(name, _)| *name == other) {
             Some((name, card)) => {
@@ -113,7 +116,11 @@ fn ci() -> Result<(), String> {
     for check in CI_CHECKS {
         run(check, &[])?;
     }
-    // 3. Unit, feature and fake-contract tests last.
+    // 3. Ownership of every `$TS` card, traceability of every done card, and an up-to-date status board.
+    run("trace", &["--check-ports".to_owned()])?;
+    run("trace", &["--enforce".to_owned()])?;
+    run("status", &["--check".to_owned()])?;
+    // 4. Unit, feature and fake-contract tests last.
     cargo(&["test", "--workspace"])
 }
 
