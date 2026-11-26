@@ -1,0 +1,5 @@
+#!/bin/sh
+# Convention 7.1: refuse a commit whose staged Rust files lack step comments (new code has no baseline allowance).
+# Git runs hooks without the interactive PATH, so load rustup's environment when it exists.
+[ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
+exec cargo xtask comments --staged

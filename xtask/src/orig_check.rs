@@ -48,9 +48,11 @@ pub(crate) fn evaluate(findings: &Findings) -> Result<(), String> {
 
 /// Extracts `tree = "<id>"` from the pin file text.
 pub(crate) fn parse_pin(text: &str) -> Result<String, String> {
+    // Scan line by line: comments and blank lines never match `tree`; the first key wins
     for line in text.lines() {
         // Comments and blank lines are skipped; the first `tree` key wins.
         let line = line.trim();
+        // Only a line starting with the `tree` key is relevant
         if let Some(value) = line.strip_prefix("tree") {
             let value = value.trim_start().strip_prefix('=').map(str::trim);
             // The id is quoted TOML; anything else is a malformed pin file.
@@ -58,8 +60,10 @@ pub(crate) fn parse_pin(text: &str) -> Result<String, String> {
                 .and_then(|v| v.strip_prefix('"'))
                 .and_then(|v| v.strip_suffix('"'))
             {
+                // A quoted value is the tree id
                 return Ok(id.to_owned());
             }
+            // Anything else after `tree =` is a malformed pin file
             return Err("orig-pin.toml: `tree` must be a quoted string".to_owned());
         }
     }
@@ -71,12 +75,15 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
     let mut pin_file = PathBuf::from("xtask/orig-pin.toml");
     let mut root = PathBuf::from(".");
     let mut iter = args.iter();
+    // Both options take one value; the loop pulls the value with the option
     while let Some(arg) = iter.next() {
         // Both options take one value; a missing value is a usage error rather than a silent default.
         let value = iter.next().ok_or_else(|| format!("{arg} needs a value"));
+        // Known options set their path; anything else is a usage error
         match arg.as_str() {
             "--pin" => pin_file = PathBuf::from(value?),
             "--root" => root = PathBuf::from(value?),
+            // Unknown options fail loudly so a typo cannot skip the check
             other => return Err(format!("unknown option {other}")),
         }
     }

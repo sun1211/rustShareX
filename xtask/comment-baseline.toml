@@ -1,0 +1,3 @@
+# Legacy exceptions to the comment checker (convention 7.1). This list may only shrink.
+entries = [
+]

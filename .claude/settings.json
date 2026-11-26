@@ -5,7 +5,18 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo 'Rust migration branch: docs only until R0-03 lands. Write step comments (convention 7.1) in the same edit as the code. The comment checker hook (cargo xtask comments --hook) is added by card R0-04.'"
+            "command": "echo 'Rust migration branch. Write step comments (convention 7.1) in the same edit as the code; cargo xtask comments checks every edited .rs file.'"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cargo xtask comments --hook"
           }
         ]
       }
