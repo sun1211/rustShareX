@@ -539,6 +539,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a1d01941d82fa2ab50be1e79e6714289dd7cde78eba4c074bc5a4374f650dfe0"
 
 [[package]]
+name = "quick-xml"
+version = "0.41.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e660451e55124f798a69a5af3f49ccfbefbd41910eefd25caf2393e1f3473ec1"
+dependencies = [
+ "memchr",
+]
+
+[[package]]
 name = "quote"
 version = "1.0.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -787,8 +796,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "sx-color"
+version = "0.0.0"
+dependencies = [
+ "proptest",
+ "sx-sharex-json",
+]
+
+[[package]]
 name = "sx-config"
 version = "0.0.0"
+dependencies = [
+ "sx-sharex-json",
+ "thiserror",
+]
 
 [[package]]
 name = "sx-contracts"
@@ -817,11 +838,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "sx-history-format"
+version = "0.0.0"
+dependencies = [
+ "proptest",
+ "quick-xml",
+ "sx-sharex-json",
+ "thiserror",
+]
+
+[[package]]
 name = "sx-hotkeys-model"
 version = "0.0.0"
 dependencies = [
  "proptest",
- "thiserror",
 ]
 
 [[package]]
@@ -858,6 +888,7 @@ dependencies = [
 name = "sx-metadata"
 version = "0.0.0"
 dependencies = [
+ "miniz_oxide 0.8.9",
  "proptest",
  "thiserror",
 ]
@@ -915,7 +946,17 @@ dependencies = [
 name = "sx-test-support"
 version = "0.0.0"
 dependencies = [
+ "png",
+ "serde_json",
+ "sha2",
  "thiserror",
+]
+
+[[package]]
+name = "sx-tokens"
+version = "0.0.0"
+dependencies = [
+ "proptest",
 ]
 
 [[package]]

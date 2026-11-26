@@ -11,7 +11,7 @@ Seeded from architect §19.3 (SD1–SD6) and report §6. Status `planned` = chos
 |---|---|---|---|---|---|---|
 | `serde`, `serde_json` | Contract and JSON codec | MIT/Apache-2.0 | contracts (`serde`), kernel, libs, features | pure | ADR 0005 | in use |
 | `toml` | Parse `xtask/layers.toml` (parse feature only) | MIT/Apache-2.0 | xtask | pure | ADR 0005 | in use |
-| `miniz_oxide` | zlib for PNG fixtures in `xtask` (deflate/inflate) | MIT/Zlib/Apache-2.0 | xtask | pure | ADR 0005 | in use |
+| `miniz_oxide` | zlib for PNG fixtures in `xtask` (deflate/inflate); inflate of PNG zTXt/iTXt/iCCP text in `libs/metadata` | MIT/Zlib/Apache-2.0 | xtask, libs/metadata | pure | ADR 0005 / R2-12 | in use |
 | `bitflags` | Flag sets (`AfterCaptureTasks`) | MIT/Apache-2.0 | contracts | pure | convention §7 | in use |
 | `thiserror` | Typed errors | MIT/Apache-2.0 | all crates | pure | convention §10 | in use |
 | `tracing` | Structured logging API (command span in the dispatcher) | MIT | kernel, platform, features, apps | pure | R1-05 | in use |
@@ -23,10 +23,10 @@ Seeded from architect §19.3 (SD1–SD6) and report §6. Status `planned` = chos
 | `accesskit` | UI inspection for E2E | MIT/Apache-2.0 | shell, control | pure | RS5 | planned |
 | `skia-safe` | Raster, effects, annotations, text | MIT (Skia: BSD-3-Clause) | libs/raster | **C/C++** (prebuilt Skia binaries or source build) | SD2 / ADR 0006 | planned |
 | `tiny-skia`, `cosmic-text` | Raster fallback if RS2 prefers it | BSD-3-Clause / MIT-Apache-2.0 | libs/raster | pure | ADR 0006 | planned |
-| `png` | Decode the PNG display fixtures of `FixtureScreenCapturer` (fake feature and tests only) | MIT/Apache-2.0 | platform (`fake`) | pure | R1-11 | in use |
+| `png` | Decode the PNG display fixtures of `FixtureScreenCapturer` (fake feature and tests only); decode/encode goldens and diff images | MIT/Apache-2.0 | platform (`fake`), test-support | pure | R1-11, R3-02 | in use |
 | `image`, `zune-jpeg`, `jpeg-encoder`, `gif`, `webp` | Image codecs | MIT/Apache-2.0 | libs/codecs | pure (WebP encoder: **C**) | R3-03 | planned |
 | `zip` | Archives, `.sxcu` bundles, backups (`deflate-flate2-zlib-rs` only: no bzip2/zstd/lzma/AES, so no C code) | MIT | libs/zip-safe | pure | SD5 / R2-07 | in use |
-| `quick-xml` | XML (settings, XPath input) | MIT | libs | pure | SD5 | planned |
+| `quick-xml` | XML (settings, XPath input); `libs/history-format` reads `History.xml` with it (no features) | MIT | libs | pure | SD5 / R2-09 | in use (`libs/history-format`) |
 | `sxd-xpath` | XPath 1.0 for custom uploaders | MIT/Apache-2.0 | libs/sxcu | pure | ADR 0016 | planned |
 | `fancy-regex`, `regex` | .NET-compatible and plain regex (`regex` in use: contracts redaction) | MIT/Apache-2.0 | libs | pure | ADR 0016 | in use (`regex`) |
 | `rusqlite` (bundled) | History database | MIT | features/domain/history, platform | **C** (SQLite) | ADR 0011 | planned |
@@ -46,7 +46,7 @@ Seeded from architect §19.3 (SD1–SD6) and report §6. Status `planned` = chos
 | `ort` | ONNX runtime for OCR/ML | MIT/Apache-2.0 | platform (OCR) | **C++ / prebuilt** (downloaded on demand) | ADR 0014 | planned |
 | `syn`, `proc-macro2`, `walkdir` | xtask checkers | MIT/Apache-2.0 | xtask | pure | R0-03..R0-06 | planned |
 | `proptest` | Property tests | Apache-2.0/MIT | dev-dependencies | pure | convention §2 | in use |
-| `sha1`, `sha2`, `md-5`, `hmac` (RustCrypto) | SHA-1/256/512 and MD5 digests, HMAC (SigV4, OAuth 1.0a, PKCE, upload hashes) | MIT/Apache-2.0 | libs/http-codec | pure | R2-08 | in use |
+| `sha1`, `sha2`, `md-5`, `hmac` (RustCrypto) | SHA-1/256/512 and MD5 digests, HMAC (SigV4, OAuth 1.0a, PKCE, upload hashes); `sha2` also hashes hash-only effect goldens | MIT/Apache-2.0 | libs/http-codec, test-support (`sha2`) | pure | R2-08, R3-02 | in use |
 | `insta`, `assert_cmd`, `egui_kittest` | Snapshot, CLI and UI tests | Apache-2.0/MIT | dev-dependencies | pure | convention §2 | planned |
 | `cargo-deny`, `cargo-nextest`, `cargo-llvm-cov`, `cargo-fuzz` | Tooling (not linked) | MIT/Apache-2.0 | CI | tools | convention §2 | planned |
 | FFmpeg (binary) | Recorder and video tools, run as a child process | LGPL/GPL build | not linked | **prebuilt** (on demand, checksum, D14) | ADR 0009 | planned |

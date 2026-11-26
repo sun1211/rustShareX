@@ -31,6 +31,7 @@ md-5 = "0.10"
 sha1 = "0.10"
 sha2 = "0.10"
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+quick-xml = { version = "0.41", default-features = false }
 
 # Lint policy of convention §7; every crate opts in with `[lints] workspace = true`.
 [workspace.lints.rust]

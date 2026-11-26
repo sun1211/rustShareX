@@ -87,7 +87,7 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | ID | Title | Lane | Size | Fit | Depends on | Ports | Status | Owner | Notes |
 |---|---|---|---|---|---|---|---|---|---|
 | R3-01 | `libs/raster`: the drawing engine wrapper | IMG | L | any | R0-11 (ADR 0006), R1-02 | P2-01, P2-02, P2-29 | todo |  |  |
-| R3-02 | Golden-image harness in `crates/test-support` | IMG | S | any | R0-09 | P2-03 | partial | copilot-cli | naming, ffmpeg argv, 914 effect goldens exported; other corpora NOT exported (handoffs/R0-09.md) |
+| R3-02 | Golden-image harness in `crates/test-support` | IMG | S | any | R0-09 | P2-03 | done | copilot-cli | (handoffs/R3-02.md) |
 | R3-03 | `libs/codecs`: encode/decode, prepare image, GIF encoder and quantizers | IMG | L | any | R3-01 | P2-04, P2-05 | todo |  |  |
 | R3-04 | `libs/effects` framework: catalog, parameters, presets, `.sxie`, legacy model | IMG | M | any | R3-01, R2-01, R2-07 | P2-06 | todo |  |  |
 | R3-05 | Effects: Adjustments (32) | IMG | L | any | R3-04, R3-02 | P2-07 | todo |  |  |
