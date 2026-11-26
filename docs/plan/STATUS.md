@@ -54,7 +54,7 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | R1-06 | Kernel D: effects, jobs, inbox, scheduler | KERN | L | any | R1-05 | P3-04 | done | copilot-cli | Runtime wiring: inbox, CPU(rayon)/IO pools, keyed+grouped jobs with generations, effect worker, fake-clock scheduler, Dispatcher::attach_runtime/pump. (handoffs/R1-06.md) |
 | R1-07 | Kernel E: event bus, undo, contributions | KERN | M | any | R1-05 | — | done | copilot-cli | Events delivered after commit in install order as Origin::Event; undo diffs per-document slice entries by pointer with coalescing and 50/5 caps; contributions keyed by type+key with duplicate failure. (handoffs/R1-07.md) |
 | R1-08 | Kernel F: i18n, persistence helpers, observability and redaction | KERN | M | any | R1-05, R1-12 | P1-04 | done | copilot-cli | Fluent catalogs per feature with live language switch and English then humanized-key fallback; versioned read with migration chain, atomic-write effect and debounce; tracing layer that redacts messages and drops non-allow-listed fields, log ring buffer and opt-in Perf; cargo xtask i18n checks keys against en.ftl. (handoffs/R1-08.md) |
-| R1-09 | Kernel G: test kit and robustness harness | KERN | M | any | R1-06, R1-07, R1-10, R1-11 | — | todo |  |  |
+| R1-09 | Kernel G: test kit and robustness harness | KERN | M | any | R1-06, R1-07, R1-10, R1-11 | — | done | copilot-cli | (handoffs/R1-09.md) |
 | R1-10 | Platform traits A + fakes + contract suites: files, system, shell | PLAT | L | any | R1-01 | P1-05 | partial | copilot-cli | 13 trait groups (FileSystem, FileWatcher, Paths, Launcher, ProcessRunner, Tray, Dialogs, SoundPlayer, Printer, Integration, PolicySource, PermissionInspector, SingleInstance, Updater, Clock, Random) with typed PlatformError; in-memory fakes; generic contract suites run against every fake; Unsupported implements every fallible trait; kernel FsWriter backs persist AtomicWriter with the platform FileSystem. (handoffs/R1-10.md) |
 | R1-11 | Platform traits B + fakes + contract suites: capture, input, media, network, data | PLAT | L | any | R1-01, R1-02 | — | partial | copilot-cli | (handoffs/R1-11.md) |
 | R1-12 | Error and message conventions | KERN | S | any | R0-01 | — | done | copilot-cli | Message, SxError, describe, redact; 18 TS redact cases pass (handoffs/R1-12.md) |
@@ -69,7 +69,7 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | R2-04 | `libs/config` C: UploadersConfig with secret split; personal folder and backup rules | LIB | M | any | R2-02 | P1-19, P1-22 | todo |  |  |
 | R2-05 | `libs/name-pattern` and file-name rules | LIB | M | any | R1-02 | P1-08, P1-06 | partial | copilot-cli | (handoffs/R2-05.md) |
 | R2-06 | `libs/tokens` and `libs/color` | LIB | M | any | R2-01 | P1-09 | todo |  |  |
-| R2-07 | `libs/zip-safe`: `.sxb` and `.sxie` containers | LIB | S | any | R0-08 | P1-10 | todo |  |  |
+| R2-07 | `libs/zip-safe`: `.sxb` and `.sxie` containers | LIB | S | any | R0-08 | P1-10 | partial | copilot-cli | (handoffs/R2-07.md) |
 | R2-08 | `libs/http-codec`: multipart, query, SigV4, OAuth 1.0a, OAuth 2 + PKCE flows | UP | M | any | R1-12 | P1-11 | partial | copilot-cli | (handoffs/R2-08.md) |
 | R2-09 | `libs/history-format`: legacy history readers, row mapping, filters | LIB | S | any | R2-01 | P1-12 | todo |  |  |
 | R2-10 | `libs/ffmpeg` A: `ArgumentBuilder` and every argv | LIB | L | any | R1-01 | P1-13 | done | copilot-cli | (handoffs/R2-10.md) |

@@ -25,7 +25,7 @@ Seeded from architect §19.3 (SD1–SD6) and report §6. Status `planned` = chos
 | `tiny-skia`, `cosmic-text` | Raster fallback if RS2 prefers it | BSD-3-Clause / MIT-Apache-2.0 | libs/raster | pure | ADR 0006 | planned |
 | `png` | Decode the PNG display fixtures of `FixtureScreenCapturer` (fake feature and tests only) | MIT/Apache-2.0 | platform (`fake`) | pure | R1-11 | in use |
 | `image`, `zune-jpeg`, `jpeg-encoder`, `gif`, `webp` | Image codecs | MIT/Apache-2.0 | libs/codecs | pure (WebP encoder: **C**) | R3-03 | planned |
-| `zip` | Archives, `.sxcu` bundles, backups | MIT | libs/zip-safe | pure | SD5 | planned |
+| `zip` | Archives, `.sxcu` bundles, backups (`deflate-flate2-zlib-rs` only: no bzip2/zstd/lzma/AES, so no C code) | MIT | libs/zip-safe | pure | SD5 / R2-07 | in use |
 | `quick-xml` | XML (settings, XPath input) | MIT | libs | pure | SD5 | planned |
 | `sxd-xpath` | XPath 1.0 for custom uploaders | MIT/Apache-2.0 | libs/sxcu | pure | ADR 0016 | planned |
 | `fancy-regex`, `regex` | .NET-compatible and plain regex (`regex` in use: contracts redaction) | MIT/Apache-2.0 | libs | pure | ADR 0016 | in use (`regex`) |

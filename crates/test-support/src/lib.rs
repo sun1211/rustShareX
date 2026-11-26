@@ -1,4 +1,7 @@
-//! Dev-only test support: fixtures, image comparison, mock servers (filled by later cards).
+//! Dev-only test support: fixtures, polling helpers, image comparison, mock servers (filled by later cards).
 //!
 //! Original: none.
 #![forbid(unsafe_code)]
+
+pub mod fixtures;
+pub mod settle;

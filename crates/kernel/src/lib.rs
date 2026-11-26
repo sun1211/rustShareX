@@ -22,6 +22,8 @@ pub mod redact;
 pub mod runtime;
 pub mod scheduler;
 pub mod store;
+#[cfg(feature = "testing")]
+pub mod testing;
 pub mod undo;
 
 pub use builder::{BuildError, Kernel, KernelBuilder};
