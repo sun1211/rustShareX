@@ -1,0 +1,17 @@
+[package]
+name = "sx-history-format"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+quick-xml.workspace = true
+sx-sharex-json = { path = "../sharex-json", version = "0.0.0" }
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true
