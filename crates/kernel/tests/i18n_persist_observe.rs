@@ -15,6 +15,7 @@ use sx_kernel::effects::EffectEnv;
 use sx_kernel::i18n::{I18n, I18nError, KERNEL_EN, fallback_text, humanize};
 use sx_kernel::message::{MessageExt, message};
 use sx_kernel::observe::{LogBuffer, LogEntry, LogSink, MemorySink, Perf, RedactingLayer, format_line};
+use sx_kernel::persist::FsWriter;
 use sx_kernel::persist::{
     AtomicWriter, MemWriter, Migration, PersistError, debounce, read_versioned, write_effect,
 };
@@ -511,4 +512,26 @@ fn observe_perf_logs_on_panic_and_survives_an_unwritable_file() {
             .unwrap()
             .contains(" boom")
     );
+}
+
+#[test]
+fn persist_fs_writer_saves_through_the_platform_file_system() {
+    use sx_platform::fake::MemoryFileSystem;
+    use sx_platform::fs::FileSystem;
+    let fs = MemoryFileSystem::new();
+    let w = FsWriter(Arc::new(fs.clone()));
+    let p = Path::new("/cfg/deep/settings.json");
+    // Missing folders are created, the backup keeps the previous save.
+    w.write_atomic(p, b"one", true).unwrap();
+    w.write_atomic(p, b"two", true).unwrap();
+    assert_eq!(fs.read(p).unwrap(), b"two");
+    assert_eq!(fs.read(Path::new("/cfg/deep/settings.json.bak")).unwrap(), b"one");
+    // A failing disk surfaces as an error string and keeps the old file.
+    fs.set_failing(true);
+    assert!(
+        w.write_atomic(p, b"three", true)
+            .unwrap_err()
+            .contains("disk full")
+    );
+    assert_eq!(fs.read(p).unwrap(), b"two");
 }

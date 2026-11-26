@@ -94,3 +94,12 @@ R1-08 done: 18 tests, mutation (path allow-listed) caught, xtask i18n negative t
 
 ## R1-08 i18n, persist, observe (done)
 R1-08 done: 18 tests, mutation (path allow-listed) caught, xtask i18n negative test caught 5 problems.
+
+## R1-10 Platform traits A + fakes + contract suites: files, system, shell (partial)
+R1-10 partial: 17 platform tests + FsWriter test pass; mutation (single-instance lock ignored) caught.
+
+## R1-10 Platform traits A + fakes + contract suites: files, system, shell (partial)
+R1-10 partial: 17 platform tests + FsWriter test pass; mutation (single-instance lock ignored) caught.
+
+## R1-10 Platform traits A + fakes + contract suites: files, system, shell (partial)
+R1-10 partial: 17 platform tests + FsWriter test pass; mutation (single-instance lock ignored) caught.

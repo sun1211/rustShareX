@@ -184,3 +184,14 @@ pub fn write_effect(
 pub fn debounce(ctx: &mut Ctx, key: &str, delay: Duration, then: CommandRequest) {
     ctx.schedule(TimerKey(format!("debounce:{key}")), delay, then);
 }
+
+/// Writes through the platform file system, so a save is atomic on every OS and never calls `std::fs` here.
+pub struct FsWriter(pub Arc<dyn sx_platform::fs::FileSystem>);
+
+impl AtomicWriter for FsWriter {
+    fn write_atomic(&self, path: &Path, bytes: &[u8], keep_backup: bool) -> Result<(), String> {
+        self.0
+            .write_atomic(path, bytes, keep_backup)
+            .map_err(|e| e.to_string())
+    }
+}
