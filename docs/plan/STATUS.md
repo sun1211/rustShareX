@@ -64,7 +64,7 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | ID | Title | Lane | Size | Fit | Depends on | Ports | Status | Owner | Notes |
 |---|---|---|---|---|---|---|---|---|---|
 | R2-01 | `libs/sharex-json`: Newtonsoft-compatible JSON conventions | LIB | M | any | R0-08, R1-12 | P1-07 | done | copilot-cli | (handoffs/R2-01.md) |
-| R2-02 | `libs/config` A: ApplicationConfig schema, defaults, migrations | LIB | L | any | R2-01, R1-01 | P1-15 | todo |  |  |
+| R2-02 | `libs/config` A: ApplicationConfig schema, defaults, migrations | LIB | L | any | R2-01, R1-01 | P1-15 | partial | copilot-cli | schema+normaliser+migrations done; typed serde structs missing (handoffs/R2-02.md) |
 | R2-03 | `libs/config` B: TaskSettings, effective settings, workflows, quick tasks | LIB | L | any | R2-02 | P1-16, P1-17 | todo |  |  |
 | R2-04 | `libs/config` C: UploadersConfig with secret split; personal folder and backup rules | LIB | M | any | R2-02 | P1-19, P1-22 | todo |  |  |
 | R2-05 | `libs/name-pattern` and file-name rules | LIB | M | any | R1-02 | P1-08, P1-06 | partial | copilot-cli | (handoffs/R2-05.md) |

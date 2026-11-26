@@ -7,6 +7,7 @@
 
 mod comments;
 mod fixtures;
+mod gen_config;
 mod i18n;
 mod orig_check;
 mod port_count;
@@ -20,7 +21,6 @@ use std::process::{Command, ExitCode};
 /// A sub-command that is not implemented yet: its name and the card that makes it real.
 const STUBS: &[(&str, &str)] = &[
     ("i18n-import", "R9-08"),
-    ("gen-config", "R2-02"),
     ("gen-theme", "R5-05"),
     ("e2e", "R5-16"),
     ("budget", "R9-15"),
@@ -79,6 +79,7 @@ fn run(command: &str, rest: &[String]) -> Result<(), String> {
         "trace" => trace::run(rest),
         "status" => status::run(rest),
         "fixtures" => fixtures::run(rest),
+        "gen-config" => gen_config::run(rest),
         "port-count" => port_count::run(rest),
         // Every other known name is a stub until its card lands (plan README §8).
         other => match STUBS.iter().find(|(name, _)| *name == other) {
@@ -105,6 +106,7 @@ fn command_list() -> String {
         "contracts",
         "duplicates",
         "deny",
+        "gen-config",
     ]);
     names.sort_unstable();
     format!("commands: {}", names.join(", "))
