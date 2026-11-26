@@ -64,3 +64,6 @@ Exporters on `oracle/export` (0e6b80d1): 2112 naming, 336 ffmpeg argv, 914 effec
 
 ## R1-12 Error and message conventions (done)
 contracts: 10 unit tests + 1 doctest green (all 18 TS redact cases, describe table, http mapping).
+
+## R1-02 libs/geometry: coordinate spaces and conversions (done)
+geometry: 10 tests green (7 ported, 1 rounding parity, 2 proptests).

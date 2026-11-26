@@ -5,6 +5,7 @@ members = [
     "crates/kernel",
     "crates/platform",
     "crates/test-support",
+    "libs/geometry",
     "xtask",
 ]
 
@@ -18,6 +19,7 @@ version = "0.0.0"
 [workspace.dependencies]
 proc-macro2 = { version = "1", default-features = false, features = ["span-locations"] }
 bitflags = "2"
+proptest = "1"
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode"] }
 serde = { version = "1", features = ["derive"] }
