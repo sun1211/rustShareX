@@ -1,13 +1,6 @@
 [workspace]
 resolver = "3"
-members = [
-    "crates/contracts",
-    "crates/kernel",
-    "crates/platform",
-    "crates/test-support",
-    "libs/geometry",
-    "xtask",
-]
+members = ["crates/*", "libs/*", "xtask"]
 
 [workspace.package]
 edition = "2024"
