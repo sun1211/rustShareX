@@ -118,8 +118,8 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | R4-07 | `tasks` B: image steps, encode, save, persist-before-risk, recovery folder | FEAT | L | any | R4-06, R3-03, R3-13, R3-14, R2-05 | P2-26, P3-15 | todo |  |  |
 | R4-08 | `tasks` C: file and text jobs, completion, clipboard formats, delete rule | FEAT | M | any | R4-06, R4-03, R2-06 | — | todo |  |  |
 | R4-09 | `history` feature | FEAT | M | any | R1-09, R2-09 | P1-27 | done | copilot-cli | headless crate; native SQLite not verified (handoffs/R4-09.md) |
-| R4-10 | `recovery` core feature: recovery folder and crash recovery | FEAT | S | any | R1-09 | — | todo |  |  |
-| R4-11 | `actions` feature: external programs | FEAT | S | any | R1-09, R2-06 | P3-24 | todo |  |  |
+| R4-10 | `recovery` core feature: recovery folder and crash recovery | FEAT | S | any | R1-09 | — | done | copilot-cli | headless; see handoffs/R4-10.md |
+| R4-11 | `actions` feature: external programs | FEAT | S | any | R1-09, R2-06 | P3-24 | done | copilot-cli | headless; see handoffs/R4-11.md |
 | R4-12 | Headless composition and `sharex-cli` skeleton | APP | M | any | R4-05, R4-08 | — | todo |  |  |
 | R4-13 | Composition and robustness tests; flow scenario sweep (unit side) | QA | M | any | R4-01..R4-11 | — | todo |  |  |
 | R4-14 | `update` feature: update check logic | FEAT | S | any | R4-01 | — | todo |  |  |

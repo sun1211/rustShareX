@@ -1,0 +1,9 @@
+cmd-recovery-scan = Look for recovered captures
+cmd-recovery-scanned = Recovered captures found
+cmd-recovery-restore = Restore a recovered capture
+cmd-recovery-discard = Discard a recovered capture
+cmd-recovery-cleanup = Remove a recovered capture after it was handled
+cmd-recovery-removed = Recovered capture removal finished
+cmd-recovery-renderer_gone = A window stopped working
+cmd-recovery-report_failure = Log an unhandled failure
+recovery-disabled = Recovery is off because there is no personal folder.
