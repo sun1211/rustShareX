@@ -88,3 +88,9 @@ R1-06 done: 15 tests, mutation check on accept failed 4 tests then restored.
 
 ## R1-07 Event bus, undo, contributions (done)
 R1-07 done: 16 tests, mutation (redo not cleared) caught.
+
+## R1-08 i18n, persist, observe (done)
+R1-08 done: 18 tests, mutation (path allow-listed) caught, xtask i18n negative test caught 5 problems.
+
+## R1-08 i18n, persist, observe (done)
+R1-08 done: 18 tests, mutation (path allow-listed) caught, xtask i18n negative test caught 5 problems.

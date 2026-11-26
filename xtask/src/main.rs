@@ -7,6 +7,7 @@
 
 mod comments;
 mod fixtures;
+mod i18n;
 mod orig_check;
 mod port_count;
 mod status;
@@ -18,8 +19,7 @@ use std::process::{Command, ExitCode};
 
 /// A sub-command that is not implemented yet: its name and the card that makes it real.
 const STUBS: &[(&str, &str)] = &[
-    ("i18n", "R1-08"),
-    ("i18n-import", "R1-08"),
+    ("i18n-import", "R9-08"),
     ("gen-config", "R2-02"),
     ("gen-theme", "R5-05"),
     ("e2e", "R5-16"),
@@ -68,6 +68,7 @@ fn run(command: &str, rest: &[String]) -> Result<(), String> {
     match command {
         "ci" => ci(),
         "comments" => comments::run(rest),
+        "i18n" => i18n::run(rest),
         "orig-check" => orig_check::run(rest),
         "ui-rule" => ui_rule::run(rest),
         "layers" => structure::layers(rest),
@@ -96,6 +97,7 @@ fn command_list() -> String {
     names.extend([
         "ci",
         "comments",
+        "i18n",
         "orig-check",
         "ui-rule",
         "layers",

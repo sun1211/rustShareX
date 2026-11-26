@@ -15,9 +15,9 @@ Seeded from architect §19.3 (SD1–SD6) and report §6. Status `planned` = chos
 | `bitflags` | Flag sets (`AfterCaptureTasks`) | MIT/Apache-2.0 | contracts | pure | convention §7 | in use |
 | `thiserror` | Typed errors | MIT/Apache-2.0 | all crates | pure | convention §10 | in use |
 | `tracing` | Structured logging API (command span in the dispatcher) | MIT | kernel, platform, features, apps | pure | R1-05 | in use |
-| `tracing-subscriber` | Redacting log layer | MIT | kernel, apps | pure | R1-08 | planned |
+| `tracing-subscriber` | Redacting log layer | MIT | kernel, apps | pure | R1-08 | in use |
 | `rayon` | Blocking worker pool | MIT/Apache-2.0 | kernel | pure | SD3 / ADR 0007 | in use |
-| `fluent`, `fluent-bundle`, `unic-langid` | i18n catalogs | MIT/Apache-2.0 | kernel | pure | ADR 0012 | planned |
+| `fluent-bundle`, `unic-langid` | i18n catalogs (Fluent, thread-safe bundles) | MIT/Apache-2.0 | kernel | pure | ADR 0012 / R1-08 | in use |
 | `egui`, `eframe` (wgpu) | UI | MIT/Apache-2.0 | ui-kit, shell, feature `ui` modules, apps/desktop | pure (GPU drivers at run time) | SD1 / ADR 0004 | planned |
 | `winit`, `wgpu` | Windowing and rendering under eframe | Apache-2.0/MIT | shell, apps/desktop | pure | ADR 0004 | planned |
 | `accesskit` | UI inspection for E2E | MIT/Apache-2.0 | shell, control | pure | RS5 | planned |
