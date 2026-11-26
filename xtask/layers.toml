@@ -1,0 +1,58 @@
+# Layer table of the workspace (architect §5.1, §5.4, appendix A.12). Read by `cargo xtask layers` and `boundaries`.
+# Changing it needs the matching architect edit in the same change.
+
+# Path prefix (from the repo root) → layer level. The longest matching prefix wins.
+[layers]
+"crates/contracts" = 0
+"crates/platform" = 1
+"libs" = 1
+"crates/kernel" = 2
+"features" = 3
+"crates/ui-kit" = 4
+"crates/shell" = 4
+"crates/control" = 4
+"apps" = 5
+
+# Crates outside the layer model: tooling and test code (they may depend on anything below the apps).
+[exempt]
+paths = ["crates/test-support", "crates/e2e-client", "xtask", "fuzz", "spikes"]
+
+# Windowing and UI crates that no crate of L0–L3 may reach (architect §5.2).
+[headless]
+forbidden = ["egui", "eframe", "winit", "wgpu"]
+
+# Native OS crates that may only appear in `crates/platform` (name prefixes).
+[native_os]
+prefixes = ["windows", "objc2", "x11rb", "ashpd", "keyring", "core-foundation", "cocoa"]
+
+# Library layering (architect §5.4): library directory → the libraries it may depend on.
+[libs]
+geometry = []
+sharex-json = []
+http-codec = []
+metadata = []
+cli-args = []
+native-message = []
+zip-safe = []
+config = ["sharex-json"]
+name-pattern = ["geometry"]
+tokens = ["sharex-json"]
+color = ["sharex-json"]
+history-format = ["sharex-json"]
+ffmpeg = ["geometry"]
+hotkeys-model = []
+pipeline-plan = ["config", "tokens"]
+menu-model = ["config"]
+capture-math = ["geometry"]
+recording-model = ["geometry", "ffmpeg"]
+tools-data = ["tokens", "color", "http-codec", "ffmpeg"]
+raster = ["geometry", "color"]
+codecs = ["raster", "metadata"]
+effects = ["raster", "codecs", "sharex-json", "zip-safe", "color"]
+annotations = ["raster", "codecs", "color"]
+editor-core = ["annotations", "effects"]
+beautify = ["raster", "codecs", "color"]
+stitching = ["raster", "codecs"]
+tools-image = ["raster", "codecs"]
+uploaders = ["http-codec", "config", "tokens"]
+sxcu = ["http-codec", "sharex-json", "tokens"]

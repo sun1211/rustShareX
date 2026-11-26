@@ -10,6 +10,7 @@ Seeded from architect §19.3 (SD1–SD6) and report §6. Status `planned` = chos
 | Crate | Purpose | Licence | Allowed users | Build story | Decided by | Status |
 |---|---|---|---|---|---|---|
 | `serde`, `serde_json` | Contract and JSON codec | MIT/Apache-2.0 | contracts (`serde`), kernel, libs, features | pure | ADR 0005 | planned |
+| `toml` | Parse `xtask/layers.toml` (parse feature only) | MIT/Apache-2.0 | xtask | pure | ADR 0005 | in use |
 | `bitflags` | Flag sets (`AfterCaptureTasks`) | MIT/Apache-2.0 | contracts | pure | convention §7 | planned |
 | `thiserror` | Typed errors | MIT/Apache-2.0 | all crates | pure | convention §10 | planned |
 | `tracing`, `tracing-subscriber` | Logging with a redacting layer | MIT | kernel, platform, features, apps | pure | R1-08 | planned |

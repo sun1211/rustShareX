@@ -36,3 +36,10 @@ What actually exists, written as work lands. In direct mode (README §9) every s
 - **Evidence:** `cargo xtask ci` exit 0; `cargo test -p xtask` 5 passed; `orig-check` pass + 3 failure paths shown (handoffs/R0-01.md).
 - **NOT VERIFIED:** Windows/Linux — owner runs `cargo build --workspace && cargo test --workspace`.
 - **Next:** R0-02 (ADRs), then R0-03..R0-06 (xtask checks), R1-01 (contracts).
+
+### 2026-11-26 · R0-02, R0-04, R0-06, R0-03 · copilot-cli
+
+- **Cards done:** R0-03, R0-04, R0-06. **Partial:** R0-02 (ADRs Proposed, owner acceptance pending).
+- **Evidence:** `cargo xtask ci` exit 0; xtask tests 25 passed / 0 failed; each checker shown failing on a violation and passing on the workspace (handoffs R0-02/03/04/06).
+- **NOT VERIFIED:** `cargo deny check advisories` (network).
+- **Next:** R0-05 (trace/status/port-count), R0-07 (CI), then R1.

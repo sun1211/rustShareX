@@ -7,17 +7,13 @@
 
 mod comments;
 mod orig_check;
+mod structure;
 mod ui_rule;
 
 use std::process::{Command, ExitCode};
 
 /// A sub-command that is not implemented yet: its name and the card that makes it real.
 const STUBS: &[(&str, &str)] = &[
-    ("layers", "R0-03"),
-    ("boundaries", "R0-03"),
-    ("contracts", "R0-03"),
-    ("duplicates", "R0-03"),
-    ("deny", "R0-03"),
     ("trace", "R0-05"),
     ("status", "R0-05"),
     ("port-count", "R0-05"),
@@ -74,6 +70,11 @@ fn run(command: &str, rest: &[String]) -> Result<(), String> {
         "comments" => comments::run(rest),
         "orig-check" => orig_check::run(rest),
         "ui-rule" => ui_rule::run(rest),
+        "layers" => structure::layers(rest),
+        "boundaries" => structure::boundaries(rest),
+        "contracts" => structure::contracts(rest),
+        "duplicates" => structure::duplicates(rest),
+        "deny" => structure::deny(rest),
         // Every other known name is a stub until its card lands (plan README §8).
         other => match STUBS.iter().find(|(name, _)| *name == other) {
             Some((name, card)) => {
@@ -88,7 +89,17 @@ fn run(command: &str, rest: &[String]) -> Result<(), String> {
 /// Lists every sub-command for the usage message.
 fn command_list() -> String {
     let mut names: Vec<&str> = STUBS.iter().map(|(name, _)| *name).collect();
-    names.extend(["ci", "comments", "orig-check", "ui-rule"]);
+    names.extend([
+        "ci",
+        "comments",
+        "orig-check",
+        "ui-rule",
+        "layers",
+        "boundaries",
+        "contracts",
+        "duplicates",
+        "deny",
+    ]);
     names.sort_unstable();
     format!("commands: {}", names.join(", "))
 }
