@@ -18,6 +18,7 @@ ShareX rebuilt as a native Rust desktop application (branch `rust_migrate`). The
 | [`plan/module-map.md`](plan/module-map.md) | Every `$TS` module → its Rust home |
 | [`plan/test-migration.md`](plan/test-migration.md) | How the `$TS` unit and E2E tests are ported |
 | [`adr/`](adr/README.md) | Architecture decisions |
+| [`dependencies.md`](dependencies.md) | Dependency register: purpose, licence, allowed users, build story |
 
 ## What the app must do (behaviour references, unchanged from `$TS`)
 
@@ -34,5 +35,5 @@ Their "Build card" / "owner" columns name `$TS` cards (`P3-12`); the Rust card t
 
 ## Written later by cards
 
-`dependencies.md` (R0-02), `control-protocol.md` (R5-07), `testing-matrix.md` (generated, R0-05), `cli.md` (R9-10),
+`control-protocol.md` (R5-07), `testing-matrix.md` (generated, R0-05), `cli.md` (R9-10),
 `release-verification.md` and `user-guide.md` (R9-17), `reseach/spikes-rust/` (R0-10..R0-17).

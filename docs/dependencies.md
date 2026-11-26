@@ -1,0 +1,46 @@
+# Dependency register
+
+One row per external crate (convention §5.2). A crate enters `[workspace.dependencies]` only in the card that first
+uses it, together with its row here (or a status change from `planned` to `in use`). Licences must pass `deny.toml`
+(GPL-3.0-compatible). **Build story:** *pure* = Rust only · *C/C++* = compiles or links C/C++ code · *prebuilt* =
+downloads a binary at build or run time. Versions: latest stable at first use, pinned by `Cargo.lock`.
+
+Seeded from architect §19.3 (SD1–SD6) and report §6. Status `planned` = chosen, not yet in a manifest.
+
+| Crate | Purpose | Licence | Allowed users | Build story | Decided by | Status |
+|---|---|---|---|---|---|---|
+| `serde`, `serde_json` | Contract and JSON codec | MIT/Apache-2.0 | contracts (`serde`), kernel, libs, features | pure | ADR 0005 | planned |
+| `bitflags` | Flag sets (`AfterCaptureTasks`) | MIT/Apache-2.0 | contracts | pure | convention §7 | planned |
+| `thiserror` | Typed errors | MIT/Apache-2.0 | all crates | pure | convention §10 | planned |
+| `tracing`, `tracing-subscriber` | Logging with a redacting layer | MIT | kernel, platform, features, apps | pure | R1-08 | planned |
+| `rayon` | Blocking worker pool | MIT/Apache-2.0 | kernel | pure | SD3 / ADR 0007 | planned |
+| `fluent`, `fluent-bundle`, `unic-langid` | i18n catalogs | MIT/Apache-2.0 | kernel | pure | ADR 0012 | planned |
+| `egui`, `eframe` (wgpu) | UI | MIT/Apache-2.0 | ui-kit, shell, feature `ui` modules, apps/desktop | pure (GPU drivers at run time) | SD1 / ADR 0004 | planned |
+| `winit`, `wgpu` | Windowing and rendering under eframe | Apache-2.0/MIT | shell, apps/desktop | pure | ADR 0004 | planned |
+| `accesskit` | UI inspection for E2E | MIT/Apache-2.0 | shell, control | pure | RS5 | planned |
+| `skia-safe` | Raster, effects, annotations, text | MIT (Skia: BSD-3-Clause) | libs/raster | **C/C++** (prebuilt Skia binaries or source build) | SD2 / ADR 0006 | planned |
+| `tiny-skia`, `cosmic-text` | Raster fallback if RS2 prefers it | BSD-3-Clause / MIT-Apache-2.0 | libs/raster | pure | ADR 0006 | planned |
+| `image`, `png`, `zune-jpeg`, `jpeg-encoder`, `gif`, `webp` | Image codecs | MIT/Apache-2.0 | libs/codecs | pure (WebP encoder: **C**) | R3-03 | planned |
+| `zip` | Archives, `.sxcu` bundles, backups | MIT | libs/zip-safe | pure | SD5 | planned |
+| `quick-xml` | XML (settings, XPath input) | MIT | libs | pure | SD5 | planned |
+| `sxd-xpath` | XPath 1.0 for custom uploaders | MIT/Apache-2.0 | libs/sxcu | pure | ADR 0016 | planned |
+| `fancy-regex`, `regex` | .NET-compatible and plain regex | MIT/Apache-2.0 | libs | pure | ADR 0016 | planned |
+| `rusqlite` (bundled) | History database | MIT | features/domain/history, platform | **C** (SQLite) | ADR 0011 | planned |
+| `global-hotkey`, `tray-icon`, `muda` | Hotkeys, tray, menus | MIT/Apache-2.0 | platform (`native`) | pure (Linux: GTK) | SD5 / RS3 | planned |
+| `arboard` | Clipboard | MIT/Apache-2.0 | platform (`native`) | pure | SD5 | planned |
+| `keyring` | `SecureStore` | MIT/Apache-2.0 | platform (`native`) | pure (Linux: secret service) | SD5 / ADR 0010 | planned |
+| `rfd` | Native file dialogs | MIT | platform, shell | pure (Linux: GTK/portal) | SD5 | planned |
+| `notify` | Watch folders | CC0-1.0 | platform (`native`) | pure | SD5 | planned |
+| `rodio` | Sound playback | MIT/Apache-2.0 | platform (`native`) | pure (ALSA on Linux) | R5-01 | planned |
+| `windows` | Win32/WinRT bindings | MIT/Apache-2.0 | platform (`native/windows`) | pure | SD6 | planned |
+| `objc2`, `objc2-*` | macOS bindings | MIT | platform (`native/macos`) | pure | SD6 | planned |
+| `x11rb`, `ashpd` | X11 and XDG portals | MIT/Apache-2.0, MIT | platform (`native/linux`) | pure | SD4 | planned |
+| `ureq` or `reqwest` | HTTP client | MIT/Apache-2.0 | platform (`Network`) | pure (TLS: rustls) | RS7 / ADR 0007 | planned |
+| `suppaftp`, `russh` (or `ssh2`), `lettre` | FTP(S), SFTP, email | MIT/Apache-2.0 | platform (`Network`) | pure (`ssh2`: **C**) | RS7 | planned |
+| `tiny_http` | OAuth loopback redirect, mock servers | MIT/Apache-2.0 | platform, test-support | pure | ADR 0015 | planned |
+| `rxing` | QR/barcode (ZXing port) | Apache-2.0 | libs/qr | pure | R2-17 | planned |
+| `ort` | ONNX runtime for OCR/ML | MIT/Apache-2.0 | platform (OCR) | **C++ / prebuilt** (downloaded on demand) | ADR 0014 | planned |
+| `syn`, `proc-macro2`, `walkdir` | xtask checkers | MIT/Apache-2.0 | xtask | pure | R0-03..R0-06 | planned |
+| `insta`, `proptest`, `assert_cmd`, `egui_kittest` | Snapshot, property, CLI and UI tests | Apache-2.0/MIT | dev-dependencies | pure | convention §2 | planned |
+| `cargo-deny`, `cargo-nextest`, `cargo-llvm-cov`, `cargo-fuzz` | Tooling (not linked) | MIT/Apache-2.0 | CI | tools | convention §2 | planned |
+| FFmpeg (binary) | Recorder and video tools, run as a child process | LGPL/GPL build | not linked | **prebuilt** (on demand, checksum, D14) | ADR 0009 | planned |
