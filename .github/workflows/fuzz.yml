@@ -1,0 +1,27 @@
+name: fuzz
+
+# Weekly fuzzing of the parsers with the nightly toolchain (`fuzz/` targets arrive with R2-R3).
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: Swatinem/rust-cache@v2
+      - name: Install cargo-fuzz
+        run: cargo install cargo-fuzz --locked
+      # Each target runs for a bounded time; no targets yet means nothing to do.
+      - name: Run every fuzz target for 60 seconds
+        run: |
+          if [ -d fuzz/fuzz_targets ]; then
+            for target in $(cargo fuzz list); do
+              cargo fuzz run "$target" -- -max_total_time=60
+            done
+          else
+            echo "no fuzz targets yet"
+          fi

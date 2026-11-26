@@ -30,7 +30,7 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | R0-04 | Comment checker (convention §7.1) and its four enforcement points | INFRA | M | any | R0-01 | — | done | copilot-cli | 5b5b3412 |
 | R0-05 | Traceability checker `xtask trace` and the Ports rule | INFRA | L | any | R0-01 | P1-33 | done | copilot-cli | a362ad87 |
 | R0-06 | UI rule checker (convention §8) | INFRA | S | any | R0-01 | P0-04 | done | copilot-cli | 65508071 |
-| R0-07 | CI workflows and PR template | INFRA | M | any + local-any (runner checks) | R0-03, R0-04, R0-05, R0-06 | P0-02, P0-08 | todo |  |  |
+| R0-07 | CI workflows and PR template | INFRA | M | any + local-any (runner checks) | R0-03, R0-04, R0-05, R0-06 | P0-02, P0-08 | partial | copilot-cli | Workflows written + local commands green; 3-OS runs NOT VERIFIED (handoffs/R0-07.md) |
 | R0-08 | Fixtures: import from `$TS` and the original | DATA | L | any + local-win (original exports) | R0-01 | P0-10, P0-11 | todo |  |  |
 | R0-09 | `$TS` oracle corpus (differential expected values) | DATA | L | local-any (Node 22 + pnpm on a `$TS` worktree) | R0-01 | — | todo |  |  |
 | R0-10 | Spike RS1: egui multi-viewport overlays and capture latency | QA | L | local-mac and local-win and local-linux | R0-01 | P0-14 | todo |  |  |

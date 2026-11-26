@@ -1,0 +1,36 @@
+name: native
+
+# Native contract suites: the real OS implementations against the same contract tests as the fakes.
+on:
+  push:
+    branches: [rust_migrate]
+  pull_request:
+    branches: [rust_migrate]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  native:
+    # Skipped until the native platform code exists (card R1-10); the job then starts on its own.
+    if: hashFiles('crates/platform/src/native/**') != ''
+    name: native (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-14, ubuntu-22.04]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # Linux needs a virtual display and a session bus for portals and the secret service.
+      - name: Linux system packages
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb dbus-x11 gnome-keyring libxkbcommon-dev libgtk-3-dev
+      - name: Native contract suites (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a dbus-run-session -- cargo test --workspace --features native-tests -- --ignored
+      - name: Native contract suites
+        if: runner.os != 'Linux'
+        run: cargo test --workspace --features native-tests -- --ignored

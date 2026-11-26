@@ -1,0 +1,49 @@
+name: ci
+
+# Gate of every card: formatting, lints, structural checks, traceability and the workspace tests on three OSes.
+on:
+  push:
+    branches: [rust_migrate]
+  pull_request:
+    branches: [rust_migrate]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  ci:
+    name: ci (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-14, ubuntu-22.04]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # `orig-check` and `trace --check-ports` read the pinned `$TS` commit from git history.
+          fetch-depth: 0
+      # Make sure the pinned `$TS` branch is reachable for `git show 6f1119d1:…`.
+      - name: Fetch the $TS branch
+        run: git fetch origin main:refs/remotes/origin/main --no-tags
+      # The toolchain version comes from rust-toolchain.toml.
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy, llvm-tools-preview
+      - uses: Swatinem/rust-cache@v2
+      - name: Install cargo tools
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny,cargo-nextest,cargo-llvm-cov
+      # fmt, clippy, every structural checker, trace, status, then `cargo test`.
+      - name: cargo xtask ci
+        run: cargo xtask ci
+      - name: cargo nextest
+        run: cargo nextest run --workspace
+      # Advisories need the network, so they run here and not in the local `ci`.
+      - name: cargo deny advisories
+        run: cargo deny check advisories
+      # Coverage is reported on Linux only; thresholds come with the first feature crates (testing.md §6).
+      - name: Coverage report
+        if: runner.os == 'Linux'
+        run: cargo llvm-cov --workspace --summary-only

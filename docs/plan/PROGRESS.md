@@ -50,3 +50,8 @@ What actually exists, written as work lands. In direct mode (README §9) every s
 - **Evidence:** `cargo xtask ci` exit 0; xtask tests 41 passed; `trace --check-ports` 217 `$TS` cards mapped or dropped.
 - **Note:** F-id count 468 (ranges expanded) vs 410 in the plan text.
 - **Next:** R0-07 (CI workflows), R0-08/09 (fixtures, oracle), then R1.
+
+### 2026-11-26 · R0-07 CI workflows · copilot-cli
+
+- **Cards partial:** R0-07 (workflows parse; `cargo xtask ci`, nextest 41 passed, `deny advisories` ok locally; GitHub runs NOT VERIFIED).
+- **Next:** R0-08/R0-09 fixtures and oracle, then R1.
