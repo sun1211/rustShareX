@@ -45,3 +45,5 @@ pub use error::{PlatformError, PlatformResult};
 mod tests;
 #[cfg(test)]
 mod tests_r111;
+#[cfg(test)]
+mod tests_r802;

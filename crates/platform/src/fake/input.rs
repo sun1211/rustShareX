@@ -12,6 +12,7 @@ use crate::input::{
 use crate::media::{MediaDevice, MediaDevices, PcmStream, SystemAudio};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use sx_contracts::image::{EncodedImage, ImageFormat};
 use sx_geometry::{Physical, Point};
@@ -363,9 +364,23 @@ pub struct FakeMediaDevices {
     pub cameras: Vec<MediaDevice>,
     /// PCM bytes the system-audio stream yields; `None` makes `start` fail with `Permission`.
     pub system_audio: Option<Vec<u8>>,
+    /// How many times `refresh` was called (shared by clones).
+    pub refreshes: Arc<AtomicUsize>,
+}
+
+impl FakeMediaDevices {
+    /// The number of `refresh` calls so far.
+    pub fn refresh_count(&self) -> usize {
+        self.refreshes.load(Ordering::SeqCst)
+    }
 }
 
 impl MediaDevices for FakeMediaDevices {
+    fn refresh(&self) -> PlatformResult<()> {
+        self.refreshes.fetch_add(1, Ordering::SeqCst);
+        Ok(())
+    }
+
     fn audio_inputs(&self) -> PlatformResult<Vec<MediaDevice>> {
         Ok(self.inputs.clone())
     }

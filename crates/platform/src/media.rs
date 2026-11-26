@@ -22,6 +22,8 @@ pub trait MediaDevices: Send + Sync {
     fn loopback_devices(&self) -> PlatformResult<Vec<MediaDevice>>;
     /// Cameras.
     fn cameras(&self) -> PlatformResult<Vec<MediaDevice>>;
+    /// Forgets any cached listing so the next call asks the OS again (the options window's refresh).
+    fn refresh(&self) -> PlatformResult<()>;
 }
 
 /// A running source of raw PCM audio: signed 16-bit little-endian stereo, 48 kHz.

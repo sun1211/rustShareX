@@ -1,0 +1,4 @@
+0	alsa_output.pci-0000_00_1f.3.analog-stereo.monitor	PipeWire	s32le 2ch 48000Hz	SUSPENDED
+1	alsa_input.pci-0000_00_1f.3.analog-stereo	PipeWire	s32le 2ch 48000Hz	RUNNING
+2	bluez_output.AA_BB_CC_DD_EE_FF.1.monitor	PipeWire	s16le 2ch 48000Hz	IDLE
+3	alsa_input.usb-Logitech_USB_Camera-02.mono-fallback	module-alsa-card.c	s16le 1ch 16000Hz	IDLE

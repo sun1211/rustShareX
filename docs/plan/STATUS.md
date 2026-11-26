@@ -188,14 +188,14 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 
 | ID | Title | Lane | Size | Fit | Depends on | Ports | Status | Owner | Notes |
 |---|---|---|---|---|---|---|---|---|---|
-| R8-01 | FFmpeg management: discovery, download, verify, update, custom path; process supervision | FEAT | M | local-mac and local-win and local-linux | R2-10, R2-11, R7-01, R5-01 | P6-01 | todo |  |  |
-| R8-02 | Media devices and system audio per OS | PLAT | L | local-mac and local-win and local-linux | R1-11, R2-11 | P6-02, P6-06a | todo |  |  |
+| R8-01 | FFmpeg management: discovery, download, verify, update, custom path; process supervision | FEAT | M | local-mac and local-win and local-linux | R2-10, R2-11, R7-01, R5-01 | P6-01 | partial | copilot-cli | headless slice; see handoffs/R8-01.md |
+| R8-02 | Media devices and system audio per OS | PLAT | L | local-mac and local-win and local-linux | R1-11, R2-11 | P6-02, P6-06a | partial | copilot-cli | headless slice; see handoffs/R8-02.md |
 | R8-03 | `recording` feature: recorder state machine, GIF, audio/mic/camera, Wayland backend | FEAT | L | local-mac and local-win and local-linux | R8-01, R8-02, R2-16, R5-11 | P6-03, P6-06, P6-07 | todo |  |  |
 | R8-04 | Recorder UI: recorder bar, region border, countdown, setup bar, FFmpeg options window | UI | L | local-any | R8-03, R5-06 | P6-04, P6-05 | todo |  |  |
 | R8-05 | Scrolling capture | FEAT | L | local-mac and local-win and local-linux | R3-17, R5-03, R5-11 | P6-08 | todo |  |  |
-| R8-06 | Auto capture | FEAT | S | local-any | R5-10 | P6-09 | todo |  |  |
-| R8-07 | Video tools A: video converter and video thumbnailer | FEAT | M | local-any | R8-01, R2-17 | P6-10, P6-12 | todo |  |  |
-| R8-08 | Video tools B: video trimmer, video player, GIF maker, GIF trimmer | FEAT | L | local-any | R8-01, R3-03, R2-17 | P6-11, P6-13 | todo |  |  |
+| R8-06 | Auto capture | FEAT | S | local-any | R5-10 | P6-09 | partial | copilot-cli | headless slice; see handoffs/R8-06.md |
+| R8-07 | Video tools A: video converter and video thumbnailer | FEAT | M | local-any | R8-01, R2-17 | P6-10, P6-12 | partial | copilot-cli | headless slice; see handoffs/R8-07.md |
+| R8-08 | Video tools B: video trimmer, video player, GIF maker, GIF trimmer | FEAT | L | local-any | R8-01, R3-03, R2-17 | P6-11, P6-13 | partial | copilot-cli | headless slice; see handoffs/R8-08.md |
 | R8-09 | E2E: screen recording | QA | L | local-mac and local-win and local-linux | R8-03, R8-04, R5-07 | P6-14 | todo |  |  |
 | R8-10 | E2E: scrolling capture, auto capture, video tools | QA | L | local-mac and local-win and local-linux | R8-05..R8-08, R5-07 | P6-15 | todo |  |  |
 

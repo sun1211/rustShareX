@@ -8,10 +8,12 @@
 
 mod data;
 mod files;
+mod media;
 mod system;
 
 pub use data::{clipboard, history_db, http_client, secure_store};
 pub use files::{file_system, file_watcher};
+pub use media::{media_devices, system_audio};
 pub use system::{
     UpdaterCase, clock, dialogs_cancel, integration, launcher, permissions, policy_source, printer,
     process_runner, random, single_instance, sound_player, tray, updater,

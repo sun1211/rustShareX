@@ -1,0 +1,7 @@
+[in#0 @ 000001f2a3b4c5d0] "Integrated Camera" (video)
+[in#0 @ 000001f2a3b4c5d0]   Alternative name "@device_pnp_\\?\usb#vid_04f2&pid_b6d0&mi_00#6&1a2b3c&0&0000#{65e8773d-8f56-11d0-a3b9-00a0c9223196}\global"
+[in#0 @ 000001f2a3b4c5d0] "Microphone Array (Realtek(R) Audio)" (audio)
+[in#0 @ 000001f2a3b4c5d0]   Alternative name "@device_cm_{33D9A762-90C8-11D0-BD43-00A0C911CE86}\wave_{9A2B8C4E-1111-2222-3333-444455556666}"
+[in#0 @ 000001f2a3b4c5d0] "Stereo Mix (Realtek(R) Audio)" (audio)
+[in#0 @ 000001f2a3b4c5d0] "OBS Virtual Camera" (video)
+dummy: Immediate exit requested

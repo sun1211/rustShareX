@@ -336,6 +336,9 @@ impl MediaDevices for Unsupported {
     fn cameras(&self) -> PlatformResult<Vec<MediaDevice>> {
         no("media.cameras")
     }
+    fn refresh(&self) -> PlatformResult<()> {
+        no("media.refresh")
+    }
 }
 
 impl SystemAudio for Unsupported {

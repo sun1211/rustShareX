@@ -15,6 +15,11 @@ Every file under `fixtures/` has a row (or a folder row ending in `/`). Checked 
 | `settings/uploaders-secrets.json` | built from the `$TS packages/core/test/settings/secrets.test.ts` literals (client secret, OAuth token, FTP password) with `PLACEHOLDER_*` values | `libs/config/tests/secrets.rs` (R2-04) | an `UploadersConfig`; secrets split and joined back losslessly |
 | `settings/application-ai-keys.json` | same `$TS` test ("never writes secrets into the encoded JSON"), `PLACEHOLDER_*` values | `libs/config/tests/secrets.rs` (R2-04) | an `ApplicationConfig` with AI keys in the default task settings |
 | `workflows/ts-edited-and-missing-task-settings.json` | built from the `$TS` migration and edited-workflow test literals | `libs/config/tests/workflows.rs` (R2-03) | a workflow without `TaskSettings`; one with `UseDefaultCaptureSettings=false`, `OverrideFTP=true` and the Win key |
+| `media-devices/avfoundation-real-macos-ffmpeg9.txt` | **captured** on macOS with FFmpeg 9.0.2: `ffmpeg -hide_banner -f avfoundation -list_devices true -i ""` (stdout+stderr, exit 251) | `crates/platform/src/tests_r802.rs` (R8-02) | real listing: one camera before two screens, four audio devices, trailing error lines |
+| `media-devices/avfoundation-blackhole.txt` | `$TS` `devices.test.ts` AVF literal, plus the FFmpeg error line | R8-02 | hand-written: camera, two screens, microphone and a BlackHole loopback driver |
+| `media-devices/dshow-old-layout.txt` | `$TS` `devices.test.ts` DSHOW literal, plus Alternative-name lines and a unicode/CJK device name | R8-02 | hand-written from the FFmpeg dshow format, not captured on Windows (NOT VERIFIED against a real machine) |
+| `media-devices/dshow-new-layout.txt` | FFmpeg 7+ `[in#0 @ …] "name" (video\|audio)` layout (`$TS` `parsers.test.ts` literals) | R8-02 | hand-written, not captured on Windows |
+| `media-devices/pactl-short-sources.txt` | `pactl list short sources` format (`$TS` `devices.test.ts` PULSE literal), PipeWire and bluez names | R8-02 | hand-written, tab separated, not captured on Linux |
 
 ## Known gaps (not fabricated)
 

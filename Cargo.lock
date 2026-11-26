@@ -1131,6 +1131,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "sx-feature-auto-capture"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sx-contracts",
+ "sx-geometry",
+ "sx-kernel",
+ "sx-platform",
+]
+
+[[package]]
 name = "sx-feature-history"
 version = "0.0.0"
 dependencies = [
@@ -1187,6 +1199,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "sx-feature-recording"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sx-contracts",
+ "sx-ffmpeg",
+ "sx-http-codec",
+ "sx-kernel",
+ "sx-platform",
+ "sx-recording-model",
+ "sx-zip-safe",
+]
+
+[[package]]
 name = "sx-feature-recovery"
 version = "0.0.0"
 dependencies = [
@@ -1196,6 +1223,19 @@ dependencies = [
  "sx-kernel",
  "sx-platform",
  "tracing",
+]
+
+[[package]]
+name = "sx-feature-tools-video"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sx-contracts",
+ "sx-ffmpeg",
+ "sx-kernel",
+ "sx-platform",
+ "sx-tools-data",
 ]
 
 [[package]]

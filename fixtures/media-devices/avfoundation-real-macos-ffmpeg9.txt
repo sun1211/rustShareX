@@ -1,0 +1,12 @@
+[AVFoundation indev @ 0x7664c1c140] AVFoundation video devices:
+[AVFoundation indev @ 0x7664c1c140] [0] USB Camera VID:1133 PID:2085
+[AVFoundation indev @ 0x7664c1c140] [1] Capture screen 0
+[AVFoundation indev @ 0x7664c1c140] [2] Capture screen 1
+[AVFoundation indev @ 0x7664c1c140] AVFoundation audio devices:
+[AVFoundation indev @ 0x7664c1c140] [0] Microphone
+[AVFoundation indev @ 0x7664c1c140] [1] ZoomAudioDevice
+[AVFoundation indev @ 0x7664c1c140] [2] Microsoft Teams Audio
+[AVFoundation indev @ 0x7664c1c140] [3] Unknown USB Audio Device
+[in#0 @ 0x7664c1c000] Error opening input: Input/output error
+Error opening input file .
+Error opening input files: Input/output error
