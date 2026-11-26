@@ -1,0 +1,3 @@
+# The pinned tree id of `docs/reseach/shareX_old` ($ORIG) at commit 6f1119d1 (`$TS` v1.1.0); read by `cargo xtask orig-check`.
+# Moving to another original revision is its own change with an ADR (convention §4).
+tree = "f40d43e760a10967eddce19db2e0e79b0cc0bd23"

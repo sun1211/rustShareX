@@ -1,0 +1,53 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/contracts",
+    "crates/kernel",
+    "crates/platform",
+    "crates/test-support",
+    "xtask",
+]
+
+[workspace.package]
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+version = "0.0.0"
+
+# Shared dependency versions (append-only, sorted; every entry also needs a row in docs/dependencies.md).
+[workspace.dependencies]
+
+# Lint policy of convention §7; every crate opts in with `[lints] workspace = true`.
+[workspace.lints.rust]
+missing_docs = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+dbg_macro = "deny"
+expect_used = "deny"
+panic = "deny"
+print_stderr = "deny"
+print_stdout = "deny"
+todo = "deny"
+undocumented_unsafe_blocks = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+unwrap_used = "deny"
+wildcard_enum_match_arm = "deny"
+
+[profile.dev]
+opt-level = 0
+
+# Dependencies are optimised even in dev so image and codec tests stay fast.
+[profile.dev.package."*"]
+opt-level = 1
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+strip = true
+
+# E2E builds are release builds that keep debug assertions (architect §18).
+[profile.e2e]
+debug-assertions = true
+inherits = "release"

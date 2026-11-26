@@ -29,3 +29,10 @@ What actually exists, written as work lands. In direct mode (README §9) every s
 - Written: `docs/architect.md`, `docs/convention.md`, `docs/testing.md`, `docs/adr/`, `docs/plan/**` (152 cards),
   `CLAUDE.md`/`AGENTS.md` for Rust.
 - No code. Next: owner review of [`00-migration-report.md`](00-migration-report.md) §8 decisions, then R0-01 and R0-02.
+
+### 2026-11-26 · R0-01 workspace scaffold · copilot-cli
+
+- **Cards partial:** R0-01 — missing: Windows/Linux runs (macOS arm64 verified).
+- **Evidence:** `cargo xtask ci` exit 0; `cargo test -p xtask` 5 passed; `orig-check` pass + 3 failure paths shown (handoffs/R0-01.md).
+- **NOT VERIFIED:** Windows/Linux — owner runs `cargo build --workspace && cargo test --workspace`.
+- **Next:** R0-02 (ADRs), then R0-03..R0-06 (xtask checks), R1-01 (contracts).

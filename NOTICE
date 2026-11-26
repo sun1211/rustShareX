@@ -1,0 +1,8 @@
+ShareX (Rust)
+Copyright (C) the ShareX (Rust) contributors
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+License version 3 as published by the Free Software Foundation (see LICENSE).
+
+It is a native Rust port of ShareX (https://github.com/ShareX/ShareX, GPL-3.0), whose behaviour it reproduces, and of
+the TypeScript/Electron port kept on the `main` branch of this repository.
