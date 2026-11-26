@@ -10,6 +10,11 @@ Every file under `fixtures/` has a row (or a folder row ending in `/`). Checked 
 | `fake-ffmpeg/BEHAVIOUR.md` | this branch | R1-11, R8 | behaviour table |
 | `models/tiny-mask.onnx` | `$TS packages/node/test/fixtures/tiny-mask.onnx` | background removal (R4) | 139 bytes |
 | `ocr/ocr-hello.png` | `$TS apps/desktop/test/fixtures/ocr-hello.png` | OCR (R4) | text "hello" |
+| `workflows/ts-default-windows.json` | literals of `$TS packages/core/test/workflows/workflows.test.ts` ("creates the default list per OS"), written as `HotkeysConfig` | `libs/config/tests/workflows.rs` (R2-03) | the five Windows/Linux default workflows, minimal (the lenient reader fills the rest) |
+| `workflows/ts-default-macos.json` | same `$TS` test, X6 macOS table | `libs/config/tests/workflows.rs` (R2-03) | Ctrl+Option+1..5 defaults |
+| `settings/uploaders-secrets.json` | built from the `$TS packages/core/test/settings/secrets.test.ts` literals (client secret, OAuth token, FTP password) with `PLACEHOLDER_*` values | `libs/config/tests/secrets.rs` (R2-04) | an `UploadersConfig`; secrets split and joined back losslessly |
+| `settings/application-ai-keys.json` | same `$TS` test ("never writes secrets into the encoded JSON"), `PLACEHOLDER_*` values | `libs/config/tests/secrets.rs` (R2-04) | an `ApplicationConfig` with AI keys in the default task settings |
+| `workflows/ts-edited-and-missing-task-settings.json` | built from the `$TS` migration and edited-workflow test literals | `libs/config/tests/workflows.rs` (R2-03) | a workflow without `TaskSettings`; one with `UseDefaultCaptureSettings=false`, `OverrideFTP=true` and the Win key |
 
 ## Known gaps (not fabricated)
 

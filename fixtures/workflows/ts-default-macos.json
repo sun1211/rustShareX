@@ -1,0 +1,9 @@
+{
+  "Hotkeys": [
+    { "HotkeyInfo": { "Hotkey": "D1, Control, Alt", "Win": false }, "TaskSettings": { "Job": "RectangleRegion" } },
+    { "HotkeyInfo": { "Hotkey": "D2, Control, Alt", "Win": false }, "TaskSettings": { "Job": "PrintScreen" } },
+    { "HotkeyInfo": { "Hotkey": "D3, Control, Alt", "Win": false }, "TaskSettings": { "Job": "ActiveWindow" } },
+    { "HotkeyInfo": { "Hotkey": "D4, Control, Alt", "Win": false }, "TaskSettings": { "Job": "ScreenRecorder" } },
+    { "HotkeyInfo": { "Hotkey": "D5, Control, Alt", "Win": false }, "TaskSettings": { "Job": "ScreenRecorderGIF" } }
+  ]
+}

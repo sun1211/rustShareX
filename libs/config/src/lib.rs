@@ -13,9 +13,15 @@ pub mod error;
 // Generated tables keep the layout the generator writes; `cargo xtask gen-config --check` guards them.
 #[rustfmt::skip]
 pub mod generated;
+pub mod backup;
 pub mod migrations;
+pub mod paths;
+pub mod platform;
 pub mod schema;
+pub mod task;
+pub mod uploaders;
 pub mod versions;
+pub mod workflows;
 
 pub use codec::{Decoded, Issue, Reason, decode_class, decode_text, default_value, encode_text};
 pub use error::ConfigError;

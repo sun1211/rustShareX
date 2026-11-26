@@ -1,0 +1,9 @@
+{
+  "Hotkeys": [
+    { "HotkeyInfo": { "Hotkey": "None", "Win": false } },
+    {
+      "HotkeyInfo": { "Hotkey": "F9, Control", "Win": true },
+      "TaskSettings": { "Description": "My OCR", "Job": "OCR", "UseDefaultCaptureSettings": false, "OverrideFTP": true }
+    }
+  ]
+}
