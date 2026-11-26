@@ -73,3 +73,6 @@ contracts: 19 unit tests green; xtask contracts ok (31 scanned); ci exit 0.
 
 ## R1-03 Kernel A: Command, registry, Feature, KernelBuilder (done)
 R1-03 kernel A: commands, registry, features, builder; 13 tests.
+
+## R1-04 Kernel B: store, slices, transactions, read view, documents, blobs (done)
+R1-04 kernel B: store, documents, blobs; 9 tests plus a mutation check.

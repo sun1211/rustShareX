@@ -5,6 +5,8 @@ use std::borrow::Cow;
 use sx_contracts::ids::DocumentId;
 use sx_contracts::origin::Origin;
 
+pub use crate::store::ReadView;
+
 /// A command to run later: typed inside one feature, id plus JSON across features (architect §5.3).
 #[derive(Clone, Debug, PartialEq)]
 pub struct CommandRequest {
@@ -12,13 +14,6 @@ pub struct CommandRequest {
     pub id: Cow<'static, str>,
     /// JSON params.
     pub params: serde_json::Value,
-}
-
-/// A consistent, read-only view of the state (filled by R1-04).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct ReadView {
-    /// Store version the view was taken at.
-    pub version: u64,
 }
 
 /// What a running command may do; side effects take effect only at commit.
