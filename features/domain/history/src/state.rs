@@ -1,0 +1,79 @@
+//! Slices of the history feature. Rows and statistics hold user content, so they are skipped when the state is
+//! inspected (convention §13); the inspect view shows counters only.
+
+use crate::model::RowDto;
+use serde::{Serialize, Serializer};
+use std::collections::BTreeMap;
+use std::sync::Arc;
+use sx_platform::fs::FileSystem;
+use sx_platform::history_db::HistoryDb;
+use sx_platform::net::HttpClient;
+
+/// Most thumbnail statuses kept; a longer list is cleared first (the UI asks again for what it still shows).
+pub const THUMBNAIL_CACHE_LIMIT: usize = 512;
+
+/// The platform services the history jobs use. Jobs and effects do not receive the platform bundle yet, so the
+/// composition root hands the pieces over when it builds the feature.
+pub struct HistoryDeps {
+    /// The history database; `None` in sandbox mode (no personal folder), which turns history off.
+    pub db: Option<Arc<dyn HistoryDb>>,
+    /// Files: delete, rename, folder walk, legacy files.
+    pub fs: Arc<dyn FileSystem>,
+    /// Deletion-URL requests.
+    pub http: Arc<dyn HttpClient>,
+}
+
+/// Holds [`HistoryDeps`] in a slice so a command can reach them (`Command::run` has no `self`). Never written.
+#[derive(Clone)]
+pub struct HistoryEnv(pub Arc<HistoryDeps>);
+
+impl Serialize for HistoryEnv {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        // Only "is history on" is worth showing.
+        serializer.serialize_bool(self.0.db.is_some())
+    }
+}
+
+/// Whether a thumbnail source is readable.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ThumbStatus {
+    /// The file exists; its size in bytes.
+    Ready(u64),
+    /// The file is missing or unreadable.
+    Missing,
+}
+
+/// What the history windows show and what the feature last did.
+#[derive(Clone, Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryState {
+    /// Counts every change (query result, edit, delete, import) so a window knows when to refresh.
+    pub revision: u64,
+    /// Rows added since start.
+    pub added: u64,
+    /// Id of the newest added row.
+    pub last_added_row: Option<u64>,
+    /// Generation of the newest query; an older answer is ignored.
+    pub query_generation: u64,
+    /// A query is running.
+    pub loading: bool,
+    /// Rows the last query matched before paging.
+    pub total: usize,
+    /// Rows in the current page.
+    pub row_count: usize,
+    /// Name of the last mutation (`delete`, `import`…).
+    pub last_op: Option<String>,
+    /// Rows or files the last mutation touched.
+    pub last_count: usize,
+    /// Translation key of the last failure, cleared by the next success.
+    pub last_error: Option<String>,
+    /// The current page (newest first).
+    #[serde(skip)]
+    pub rows: Vec<RowDto>,
+    /// The last statistics text.
+    #[serde(skip)]
+    pub statistics: Option<String>,
+    /// Thumbnail source status by file path.
+    #[serde(skip)]
+    pub thumbnails: BTreeMap<String, ThumbStatus>,
+}

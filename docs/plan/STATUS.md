@@ -74,12 +74,12 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | R2-09 | `libs/history-format`: legacy history readers, row mapping, filters | LIB | S | any | R2-01 | P1-12 | done | copilot-cli | (handoffs/R2-09.md) |
 | R2-10 | `libs/ffmpeg` A: `ArgumentBuilder` and every argv | LIB | L | any | R1-01 | P1-13 | done | copilot-cli | (handoffs/R2-10.md) |
 | R2-11 | `libs/ffmpeg` B: progress, device-list and version parsers | LIB | S | any | R0-08 | P1-14 | done | copilot-cli | (handoffs/R2-11.md) |
-| R2-12 | `libs/metadata`: readers and stripper | LIB | L | any | R0-08 | P2-22 | todo |  |  |
+| R2-12 | `libs/metadata`: readers and stripper | LIB | L | any | R0-08 | P2-22 | done | copilot-cli |  (handoffs/R2-12.md) |
 | R2-13 | `libs/cli-args` and `libs/native-message` | LIB | S | any | R1-01 | P1-21 | done | copilot-cli | (handoffs/R2-13.md) |
 | R2-14 | `libs/pipeline-plan`: pure task pipeline planning | LIB | L | any | R2-03, R2-06 | P1-20 | todo |  |  |
 | R2-15 | `libs/hotkeys-model`: key model, per-OS defaults, conflicts | LIB | S | any | R1-01 | P1-18 | done | copilot-cli | (handoffs/R2-15.md) |
 | R2-16 | `libs/capture-math` and `libs/recording-model` | LIB | M | any | R1-02, R2-10 | P2-20 | partial | copilot-cli | (handoffs/R2-16.md) |
-| R2-17 | `libs/tools-data`: non-image tool logic | LIB | L | any | R2-06, R2-08 | P2-21, P2-25, P2-27 | todo |  |  |
+| R2-17 | `libs/tools-data`: non-image tool logic | LIB | L | any | R2-06, R2-08 | P2-21, P2-25, P2-27 | partial | copilot-cli | 6 of 12 modules (indexer, qr, video, gif, analyze-image, ocr missing) (handoffs/R2-17.md) |
 | R2-18 | `libs/menu-model`: main menu, tray menu, actions toolbar, quick task menu | LIB | S | any | R1-01, R2-03 | — | todo |  |  |
 
 ## R3 · [`phase-R3-imaging.md`](phase-R3-imaging.md)
@@ -117,7 +117,7 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | R4-06 | `tasks` A: queue, states, interaction, stop, retry | FEAT | L | any | R2-14, R4-01 | P1-25 | todo |  |  |
 | R4-07 | `tasks` B: image steps, encode, save, persist-before-risk, recovery folder | FEAT | L | any | R4-06, R3-03, R3-13, R3-14, R2-05 | P2-26, P3-15 | todo |  |  |
 | R4-08 | `tasks` C: file and text jobs, completion, clipboard formats, delete rule | FEAT | M | any | R4-06, R4-03, R2-06 | — | todo |  |  |
-| R4-09 | `history` feature | FEAT | M | any | R1-09, R2-09 | P1-27 | todo |  |  |
+| R4-09 | `history` feature | FEAT | M | any | R1-09, R2-09 | P1-27 | done | copilot-cli | headless crate; native SQLite not verified (handoffs/R4-09.md) |
 | R4-10 | `recovery` core feature: recovery folder and crash recovery | FEAT | S | any | R1-09 | — | todo |  |  |
 | R4-11 | `actions` feature: external programs | FEAT | S | any | R1-09, R2-06 | P3-24 | todo |  |  |
 | R4-12 | Headless composition and `sharex-cli` skeleton | APP | M | any | R4-05, R4-08 | — | todo |  |  |

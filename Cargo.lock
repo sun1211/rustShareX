@@ -821,6 +821,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "sx-feature-history"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sx-contracts",
+ "sx-history-format",
+ "sx-kernel",
+ "sx-platform",
+]
+
+[[package]]
 name = "sx-ffmpeg"
 version = "0.0.0"
 dependencies = [
@@ -957,6 +969,19 @@ name = "sx-tokens"
 version = "0.0.0"
 dependencies = [
  "proptest",
+]
+
+[[package]]
+name = "sx-tools-data"
+version = "0.0.0"
+dependencies = [
+ "md-5",
+ "proptest",
+ "regex",
+ "sha1",
+ "sha2",
+ "sx-color",
+ "sx-http-codec",
 ]
 
 [[package]]

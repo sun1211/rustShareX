@@ -1,0 +1,34 @@
+# 0007 · No async runtime below the platform; blocking I/O pool; network stack choice
+
+- **Status:** Proposed
+- **Date:** 2026-11-26
+- **Card:** R0-16
+- **Deciders:** owner (+ agent copilot-cli)
+
+## Context
+
+Architect SD3 keeps L0–L3 free of an async runtime: jobs run on a CPU (rayon) pool and an I/O pool and are cancelled
+by a `CancelToken` (R1-06). The `HttpClient`, `FtpClient`, `SftpClient`, `SmtpClient` traits (R1-11) are blocking.
+Spike RS7 (`docs/reseach/spikes-rust/RS7-network.md`, loopback, macOS arm64) compared `ureq` 3 and `reqwest` blocking.
+
+## Options
+
+| Option | Pros | Cons |
+|---|---|---|
+| A. `ureq` 3 + rustls for HTTP; `suppaftp`, `lettre`, SFTP behind the platform crate | 1.17 MB vs 1.94 MB; no tokio; cancel and progress by a reader; 53 ms vs 365 ms for 256 MB upload | proxy tunnels with `CONNECT` even for http; no HTTP/2 |
+| B. `reqwest` blocking | Proxy forwarding and HTTP/2 | Links tokio and hyper anyway; slower and larger |
+| C. Everything async on tokio | Uniform | Breaks SD3; cancellation and testing by fakes get harder |
+
+## Decision
+
+Option A. HTTP bodies are streamed from a reader that counts bytes and fails when the job's `CancelToken` is set;
+timeouts use the client's global timeout. A private single-thread `tokio` runtime is allowed only inside the SFTP
+implementation of `crates/platform/src/native` if `russh` is chosen (it is async only); it never appears in a
+signature. Final TLS choice (rustls vs native) and the SFTP crate stay open until the NOT VERIFIED items of the report
+are run (HTTPS, SOCKS, real servers).
+
+## Consequences
+
+- R7-01 builds the platform HTTP client on `ureq`; the proxy `CONNECT` behaviour must be tested with a real proxy.
+- `docs/dependencies.md` rows for `ureq`, `suppaftp`, `lettre`, `russh` are added by the card that first uses them.
+- Watch: SFTP crate decision (russh vs ssh2) and TLS on Windows/Linux.
