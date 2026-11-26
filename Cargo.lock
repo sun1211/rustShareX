@@ -414,6 +414,7 @@ dependencies = [
 name = "sx-contracts"
 version = "0.0.0"
 dependencies = [
+ "bitflags",
  "serde",
  "serde_json",
 ]

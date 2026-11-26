@@ -67,3 +67,6 @@ contracts: 10 unit tests + 1 doctest green (all 18 TS redact cases, describe tab
 
 ## R1-02 libs/geometry: coordinate spaces and conversions (done)
 geometry: 10 tests green (7 ported, 1 rounding parity, 2 proptests).
+
+## R1-01 Contracts: ids, origins, OS, capabilities, job catalog, flags, events, shared slices (done)
+contracts: 19 unit tests green; xtask contracts ok (31 scanned); ci exit 0.

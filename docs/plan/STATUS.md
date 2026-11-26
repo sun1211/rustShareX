@@ -46,7 +46,7 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 
 | ID | Title | Lane | Size | Fit | Depends on | Ports | Status | Owner | Notes |
 |---|---|---|---|---|---|---|---|---|---|
-| R1-01 | Contracts: ids, origins, OS, capabilities, job catalog, flags, events, shared slices | KERN | L | any | R0-01, R0-02 | P1-03, P1-02 | todo |  |  |
+| R1-01 | Contracts: ids, origins, OS, capabilities, job catalog, flags, events, shared slices | KERN | L | any | R0-01, R0-02 | P1-03, P1-02 | done | copilot-cli | 19 contracts tests; JobKind 82 (None + 81) generated from the TS catalog; flag bits checked against Enums.cs (handoffs/R1-01.md) (handoffs/R1-01.md) |
 | R1-02 | `libs/geometry`: coordinate spaces and conversions | LIB | S | any | R0-01 | P1-01 | done | copilot-cli | 10 tests incl. 7 ported TS cases and 2 proptests (handoffs/R1-02.md) (handoffs/R1-02.md) |
 | R1-03 | Kernel A: command contract, registry, errors, builder | KERN | M | any | R1-01 | — | todo |  |  |
 | R1-04 | Kernel B: store, slices, transactions, read view, documents, blobs | KERN | L | any | R1-03 | P1-29 | todo |  |  |
