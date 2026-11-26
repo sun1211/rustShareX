@@ -7,6 +7,7 @@
 
 mod comments;
 mod orig_check;
+mod ui_rule;
 
 use std::process::{Command, ExitCode};
 
@@ -20,7 +21,6 @@ const STUBS: &[(&str, &str)] = &[
     ("trace", "R0-05"),
     ("status", "R0-05"),
     ("port-count", "R0-05"),
-    ("ui-rule", "R0-06"),
     ("fixtures", "R0-08"),
     ("i18n", "R1-08"),
     ("i18n-import", "R1-08"),
@@ -73,6 +73,7 @@ fn run(command: &str, rest: &[String]) -> Result<(), String> {
         "ci" => ci(),
         "comments" => comments::run(rest),
         "orig-check" => orig_check::run(rest),
+        "ui-rule" => ui_rule::run(rest),
         // Every other known name is a stub until its card lands (plan README §8).
         other => match STUBS.iter().find(|(name, _)| *name == other) {
             Some((name, card)) => {
@@ -87,7 +88,7 @@ fn run(command: &str, rest: &[String]) -> Result<(), String> {
 /// Lists every sub-command for the usage message.
 fn command_list() -> String {
     let mut names: Vec<&str> = STUBS.iter().map(|(name, _)| *name).collect();
-    names.extend(["ci", "comments", "orig-check"]);
+    names.extend(["ci", "comments", "orig-check", "ui-rule"]);
     names.sort_unstable();
     format!("commands: {}", names.join(", "))
 }

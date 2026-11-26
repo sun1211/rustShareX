@@ -466,7 +466,7 @@ pub(crate) fn check_source(file: &str, src: &str) -> Result<Vec<Violation>, Stri
 }
 
 /// Collects `.rs` files under `path` (a file is returned as is, even inside a skipped directory).
-fn collect_files(path: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
+pub(crate) fn collect_files(path: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
     // An explicit file is always checked, which is how the self-tests reach the fixtures.
     if path.is_file() {
         out.push(path.to_path_buf());
