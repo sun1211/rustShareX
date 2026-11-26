@@ -50,7 +50,7 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | R1-02 | `libs/geometry`: coordinate spaces and conversions | LIB | S | any | R0-01 | P1-01 | done | copilot-cli | 10 tests incl. 7 ported TS cases and 2 proptests (handoffs/R1-02.md) (handoffs/R1-02.md) |
 | R1-03 | Kernel A: command contract, registry, errors, builder | KERN | M | any | R1-01 | — | done | copilot-cli | Command trait, type-erased registry (JSON params), Feature/Installer, KernelBuilder with dependency/cycle/order validation. (handoffs/R1-03.md) |
 | R1-04 | Kernel B: store, slices, transactions, read view, documents, blobs | KERN | L | any | R1-03 | P1-29 | done | copilot-cli | Typed slice store, copy-on-write Txn (drop = rollback), ReadView snapshots with since(), documents with per-document slices, ref-counted blob table, state.inspect without bytes. (handoffs/R1-04.md) |
-| R1-05 | Kernel C: dispatcher pipeline, policy, queue, panic guard | KERN | L | any | R1-04 | — | todo |  |  |
+| R1-05 | Kernel C: dispatcher pipeline, policy, queue, panic guard | KERN | L | any | R1-04 | — | done | copilot-cli | Dispatcher runs the 15 steps: resolve, decode, policy, target, enabled, txn, guarded run, commit, post-commit hooks, observe, FIFO drain. Ctx now carries the Txn, feature and an Outbox. Installer/Kernel gained slice registration. (handoffs/R1-05.md) |
 | R1-06 | Kernel D: effects, jobs, inbox, scheduler | KERN | L | any | R1-05 | P3-04 | todo |  |  |
 | R1-07 | Kernel E: event bus, undo, contributions | KERN | M | any | R1-05 | — | todo |  |  |
 | R1-08 | Kernel F: i18n, persistence helpers, observability and redaction | KERN | M | any | R1-05, R1-12 | P1-04 | todo |  |  |

@@ -14,7 +14,8 @@ Seeded from architect §19.3 (SD1–SD6) and report §6. Status `planned` = chos
 | `miniz_oxide` | zlib for PNG fixtures in `xtask` (deflate/inflate) | MIT/Zlib/Apache-2.0 | xtask | pure | ADR 0005 | in use |
 | `bitflags` | Flag sets (`AfterCaptureTasks`) | MIT/Apache-2.0 | contracts | pure | convention §7 | in use |
 | `thiserror` | Typed errors | MIT/Apache-2.0 | all crates | pure | convention §10 | in use |
-| `tracing`, `tracing-subscriber` | Logging with a redacting layer | MIT | kernel, platform, features, apps | pure | R1-08 | planned |
+| `tracing` | Structured logging API (command span in the dispatcher) | MIT | kernel, platform, features, apps | pure | R1-05 | in use |
+| `tracing-subscriber` | Redacting log layer | MIT | kernel, apps | pure | R1-08 | planned |
 | `rayon` | Blocking worker pool | MIT/Apache-2.0 | kernel | pure | SD3 / ADR 0007 | planned |
 | `fluent`, `fluent-bundle`, `unic-langid` | i18n catalogs | MIT/Apache-2.0 | kernel | pure | ADR 0012 | planned |
 | `egui`, `eframe` (wgpu) | UI | MIT/Apache-2.0 | ui-kit, shell, feature `ui` modules, apps/desktop | pure (GPU drivers at run time) | SD1 / ADR 0004 | planned |

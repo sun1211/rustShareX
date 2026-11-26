@@ -6,6 +6,7 @@
 pub mod blobs;
 pub mod builder;
 pub mod command;
+pub mod dispatcher;
 pub mod error;
 pub mod feature;
 pub mod message;
@@ -16,5 +17,6 @@ pub use builder::{BuildError, Kernel, KernelBuilder};
 pub use command::{
     Command, CommandError, CommandMeta, CommandRequest, Ctx, ErasedCommand, InstallError, ReadView, Registry,
 };
+pub use dispatcher::{Dispatch, Dispatcher, Request};
 pub use feature::{Feature, FeatureKind, Installer};
 pub use store::{DocMeta, DocSource, Slice, Store, StoreError, Txn};

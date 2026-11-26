@@ -1,6 +1,7 @@
 //! The `Feature` trait and the `Installer` a feature registers through (architect §7.0, §7.9).
 
 use crate::command::{Command, InstallError, Registry};
+use crate::store::{Slice, Store};
 use sx_contracts::contrib::job_handler::JobHandler;
 
 /// Core features install first; domain features may require core ones (architect §14.3).
@@ -28,12 +29,17 @@ pub trait Feature: Send + Sync + 'static {
 pub struct Installer<'a> {
     feature: &'static str,
     registry: &'a mut Registry,
+    store: &'a mut Store,
 }
 
 impl<'a> Installer<'a> {
-    /// An installer for `feature` writing into `registry`.
-    pub fn new(feature: &'static str, registry: &'a mut Registry) -> Self {
-        Self { feature, registry }
+    /// An installer for `feature` writing into `registry` and `store`.
+    pub fn new(feature: &'static str, registry: &'a mut Registry, store: &'a mut Store) -> Self {
+        Self {
+            feature,
+            registry,
+            store,
+        }
     }
 
     /// The feature being installed.
@@ -49,5 +55,12 @@ impl<'a> Installer<'a> {
     /// Registers a job handler.
     pub fn job_handler(&mut self, handler: JobHandler) -> Result<(), InstallError> {
         self.registry.register_job_handler(handler)
+    }
+
+    /// Registers a slice this feature owns; `shared` lets every feature read it.
+    pub fn slice<T: Slice>(&mut self, shared: bool, initial: T) -> Result<(), InstallError> {
+        self.store
+            .register(self.feature, shared, initial)
+            .map_err(InstallError::Slice)
     }
 }

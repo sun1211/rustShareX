@@ -76,3 +76,6 @@ R1-03 kernel A: commands, registry, features, builder; 13 tests.
 
 ## R1-04 Kernel B: store, slices, transactions, read view, documents, blobs (done)
 R1-04 kernel B: store, documents, blobs; 9 tests plus a mutation check.
+
+## R1-05 Kernel C: dispatcher pipeline, policy, queue, panic guard (done)
+R1-05 dispatcher: 15-step pipeline, policy, queue, panic guard; 15 tests plus a mutation check.

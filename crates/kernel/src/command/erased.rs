@@ -12,6 +12,8 @@ pub trait ErasedCommand: Send + Sync {
     fn id(&self) -> &'static str;
     /// Its metadata.
     fn meta(&self) -> CommandMeta;
+    /// Checks that `params` decode into the command's type (pipeline step 2).
+    fn validate_params(&self, params: &serde_json::Value) -> Result<(), CommandError>;
     /// Decodes `params` and checks the precondition; a decode failure reports as `error.validation`.
     fn enabled(&self, view: &ReadView, params: &serde_json::Value) -> Result<(), Message>;
     /// Decodes `params`, runs, and encodes the output.
@@ -28,6 +30,13 @@ impl<C: Command> ErasedCommand for Typed<C> {
 
     fn meta(&self) -> CommandMeta {
         C::metadata()
+    }
+
+    fn validate_params(&self, params: &serde_json::Value) -> Result<(), CommandError> {
+        // Same redacted text as a failed `run` decode, so callers see one error shape.
+        serde_json::from_value::<C::Params>(params.clone())
+            .map(|_| ())
+            .map_err(|e| CommandError::InvalidParams(redact(&e.to_string())))
     }
 
     fn enabled(&self, view: &ReadView, params: &serde_json::Value) -> Result<(), Message> {

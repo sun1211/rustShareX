@@ -9,7 +9,7 @@ mod error;
 mod meta;
 mod registry;
 
-pub use ctx::{CommandRequest, Ctx, ReadView};
+pub use ctx::{CommandRequest, Ctx, Outbox, ReadView};
 pub use erased::ErasedCommand;
 pub use error::CommandError;
 pub use meta::{ALL_BUT_EVENT, CommandMeta};

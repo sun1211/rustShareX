@@ -2,6 +2,7 @@
 
 use super::erased::Typed;
 use super::{Command, CommandError, CommandMeta, Ctx, ErasedCommand, ReadView};
+use crate::store::StoreError;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use sx_contracts::contrib::job_handler::JobHandler;
@@ -40,6 +41,9 @@ pub enum InstallError {
         /// Second handler's command.
         second: String,
     },
+    /// A slice could not be registered.
+    #[error("slice registration failed: {0}")]
+    Slice(StoreError),
     /// A job handler names a command nobody registered.
     #[error("job `{job}` handler names unknown command `{command}`")]
     UnknownHandlerCommand {
@@ -148,6 +152,11 @@ impl Registry {
     /// The command with `id`.
     pub fn get(&self, id: &str) -> Option<&Arc<dyn ErasedCommand>> {
         self.commands.get(id).map(|e| &e.command)
+    }
+
+    /// The feature that registered command `id`.
+    pub fn feature_of(&self, id: &str) -> Option<&'static str> {
+        self.commands.get(id).map(|e| e.feature)
     }
 
     /// The command that handles `job`.

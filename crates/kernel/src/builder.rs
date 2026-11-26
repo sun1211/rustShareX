@@ -2,6 +2,7 @@
 
 use crate::command::{InstallError, Registry};
 use crate::feature::{Feature, FeatureKind, Installer};
+use crate::store::Store;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// A start-up failure: the app does not run with an inconsistent feature set.
@@ -59,6 +60,8 @@ pub enum BuildError {
 pub struct Kernel {
     /// Everything the features registered.
     pub registry: Registry,
+    /// The slices the features registered, at version 0.
+    pub store: Store,
     /// Feature ids in install order.
     pub order: Vec<&'static str>,
 }
@@ -87,9 +90,10 @@ impl KernelBuilder {
     pub fn build(self) -> Result<Kernel, BuildError> {
         self.validate()?;
         let mut registry = Registry::new();
+        let mut store = Store::new();
         // Install in declared order; the first failure aborts the whole build.
         for feature in &self.features {
-            let mut installer = Installer::new(feature.id(), &mut registry);
+            let mut installer = Installer::new(feature.id(), &mut registry, &mut store);
             feature
                 .install(&mut installer)
                 .map_err(|source| BuildError::Install {
@@ -106,6 +110,7 @@ impl KernelBuilder {
             })?;
         Ok(Kernel {
             registry,
+            store,
             order: self.features.iter().map(|f| f.id()).collect(),
         })
     }

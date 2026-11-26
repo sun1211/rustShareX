@@ -1,7 +1,11 @@
-//! The context a command runs in. R1-03 holds the part that needs no store; R1-04 adds slice access, R1-05/06 add
-//! events, effects, jobs and timers (architect §7.3, additive).
+//! The context a command runs in: its transaction, the follow-up queue and the outbox for effects, jobs, timers
+//! and events (architect §7.3). Everything here is discarded when the command fails or panics.
 
+use super::CommandError;
+use crate::store::{Slice, Store, StoreError, Txn};
+use std::any::{Any, TypeId};
 use std::borrow::Cow;
+use std::collections::HashMap;
 use sx_contracts::ids::DocumentId;
 use sx_contracts::origin::Origin;
 
@@ -16,21 +20,79 @@ pub struct CommandRequest {
     pub params: serde_json::Value,
 }
 
+/// Typed items a command asks for that only happen after commit (effects, jobs, timers, events). Later cards
+/// define the item types and the post-commit hooks that drain them.
+#[derive(Default)]
+pub struct Outbox {
+    items: HashMap<TypeId, Vec<Box<dyn Any + Send>>>,
+}
+
+impl Outbox {
+    /// Adds an item; items of one type keep their order.
+    pub fn push<T: Any + Send>(&mut self, item: T) {
+        self.items
+            .entry(TypeId::of::<T>())
+            .or_default()
+            .push(Box::new(item));
+    }
+
+    /// Takes every item of type `T`, in order.
+    pub fn take<T: Any + Send>(&mut self) -> Vec<T> {
+        // Items are stored by type, so the downcast always succeeds; anything else is dropped.
+        self.items
+            .remove(&TypeId::of::<T>())
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|b| b.downcast::<T>().ok().map(|b| *b))
+            .collect()
+    }
+
+    /// Number of items of type `T` waiting.
+    pub fn count<T: Any + Send>(&self) -> usize {
+        self.items.get(&TypeId::of::<T>()).map_or(0, Vec::len)
+    }
+
+    /// True when nothing is waiting.
+    pub fn is_empty(&self) -> bool {
+        self.items.values().all(Vec::is_empty)
+    }
+}
+
+impl From<StoreError> for CommandError {
+    fn from(e: StoreError) -> Self {
+        // A store error inside a command is a bug (wrong owner, missing slice); the text names the slice only.
+        CommandError::Failed {
+            key: "error.unknown".to_owned(),
+            detail: e.to_string(),
+        }
+    }
+}
+
 /// What a running command may do; side effects take effect only at commit.
-#[derive(Debug)]
 pub struct Ctx {
     origin: Origin,
     target: Option<DocumentId>,
+    feature: &'static str,
+    txn: Txn,
     queued: Vec<CommandRequest>,
+    outbox: Outbox,
 }
 
 impl Ctx {
-    /// A context for a command from `origin` aimed at `target`.
+    /// A context with an empty transaction and no owning feature; for commands that touch no state.
     pub fn new(origin: Origin, target: Option<DocumentId>) -> Self {
+        Self::begin("", Store::new().begin(), origin, target)
+    }
+
+    /// A context for a command of `feature` running inside `txn` (the dispatcher's step 6).
+    pub fn begin(feature: &'static str, txn: Txn, origin: Origin, target: Option<DocumentId>) -> Self {
         Self {
             origin,
             target,
+            feature,
+            txn,
             queued: Vec::new(),
+            outbox: Outbox::default(),
         }
     }
 
@@ -42,6 +104,31 @@ impl Ctx {
     /// The editor document the command targets.
     pub fn target(&self) -> Option<DocumentId> {
         self.target
+    }
+
+    /// The feature that owns the running command.
+    pub fn feature(&self) -> &'static str {
+        self.feature
+    }
+
+    /// Reads a slice (own, or shared by another feature).
+    pub fn read<T: Slice>(&self) -> Result<&T, CommandError> {
+        Ok(self.txn.read::<T>(self.feature)?)
+    }
+
+    /// Mutates a slice this feature owns.
+    pub fn write<T: Slice, R>(&mut self, f: impl FnOnce(&mut T) -> R) -> Result<R, CommandError> {
+        Ok(self.txn.write::<T, R>(self.feature, f)?)
+    }
+
+    /// The transaction, for documents and blobs.
+    pub fn txn(&mut self) -> &mut Txn {
+        &mut self.txn
+    }
+
+    /// The outbox for post-commit items.
+    pub fn outbox(&mut self) -> &mut Outbox {
+        &mut self.outbox
     }
 
     /// Queues a follow-up command that runs after this one commits (FIFO).
@@ -57,5 +144,10 @@ impl Ctx {
     /// Takes the queued follow-ups (the dispatcher does this at commit).
     pub fn take_queued(&mut self) -> Vec<CommandRequest> {
         std::mem::take(&mut self.queued)
+    }
+
+    /// Splits the context into what the dispatcher commits: transaction, follow-ups and outbox.
+    pub fn into_parts(self) -> (Txn, Vec<CommandRequest>, Outbox) {
+        (self.txn, self.queued, self.outbox)
     }
 }
