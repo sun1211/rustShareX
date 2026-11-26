@@ -3,6 +3,15 @@
 //! Original: none (new architecture, architect §4).
 #![forbid(unsafe_code)]
 
+pub mod builder;
+pub mod command;
 pub mod error;
+pub mod feature;
 pub mod message;
 pub mod redact;
+
+pub use builder::{BuildError, Kernel, KernelBuilder};
+pub use command::{
+    Command, CommandError, CommandMeta, CommandRequest, Ctx, ErasedCommand, InstallError, ReadView, Registry,
+};
+pub use feature::{Feature, FeatureKind, Installer};

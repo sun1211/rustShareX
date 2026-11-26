@@ -431,6 +431,8 @@ name = "sx-kernel"
 version = "0.0.0"
 dependencies = [
  "regex",
+ "serde",
+ "serde_json",
  "sx-contracts",
  "thiserror",
 ]

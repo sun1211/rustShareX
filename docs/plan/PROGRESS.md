@@ -70,3 +70,6 @@ geometry: 10 tests green (7 ported, 1 rounding parity, 2 proptests).
 
 ## R1-01 Contracts: ids, origins, OS, capabilities, job catalog, flags, events, shared slices (done)
 contracts: 19 unit tests green; xtask contracts ok (31 scanned); ci exit 0.
+
+## R1-03 Kernel A: Command, registry, Feature, KernelBuilder (done)
+R1-03 kernel A: commands, registry, features, builder; 13 tests.
