@@ -1,0 +1,62 @@
+//! The `settings` feature: load, save, backups, `.sxb`, reset and the install import (architect §5.5, plan R4-01 and
+//! R4-02).
+//!
+//! Original: `SettingManager.cs`, `ApplicationConfig.cs`. Ported from: `$TS packages/core/src/services/
+//! {settings-service,backup-service,import-service}.ts`. No UI here: the page model of the settings window is a later
+//! card. The libraries (`sx-config`, `sx-zip-safe`) own the rules; this feature owns the files, the secret store and
+//! the shared views.
+
+mod archive;
+mod cleanup;
+pub mod commands;
+mod install_import;
+pub mod state;
+pub mod store;
+
+pub use install_import::INTEGRATIONS_TO_REAPPLY;
+pub use state::{
+    LegacySecretDecryptor, SecretsCipher, SettingsDeps, SettingsDocs, SettingsEnv, SettingsState,
+};
+
+use std::sync::Arc;
+use sx_contracts::shared::app_config_view::AppConfigView;
+use sx_contracts::shared::uploaders_config_view::UploadersConfigView;
+use sx_kernel::{Feature, FeatureKind, InstallError, Installer};
+
+/// The feature. Holds what its commands need (the kernel's job environment does not carry the platform yet).
+pub struct Settings {
+    deps: Arc<SettingsDeps>,
+}
+
+impl Settings {
+    /// Settings on the given dependencies.
+    pub fn new(deps: SettingsDeps) -> Self {
+        Self { deps: Arc::new(deps) }
+    }
+}
+
+impl Feature for Settings {
+    fn id(&self) -> &'static str {
+        "settings"
+    }
+
+    fn kind(&self) -> FeatureKind {
+        FeatureKind::Core
+    }
+
+    fn requires(&self) -> &'static [&'static str] {
+        &[]
+    }
+
+    fn install(&self, ins: &mut Installer) -> Result<(), InstallError> {
+        // The deps first: commands read them from this slice.
+        ins.slice(false, SettingsEnv(Arc::clone(&self.deps)))?;
+        // The documents (never inspected) and the state the settings UI shows.
+        ins.slice(false, SettingsDocs::default())?;
+        ins.slice(true, SettingsState::default())?;
+        // The views other features read.
+        ins.slice(true, AppConfigView::default())?;
+        ins.slice(true, UploadersConfigView::default())?;
+        commands::install(ins)
+    }
+}

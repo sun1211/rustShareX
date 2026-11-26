@@ -29,6 +29,7 @@ Read only these, in order:
 1. `CLAUDE.md`.
 2. `docs/convention.md` §0, §7, §7.1, §8, §17.2 (verification) and the sections the card names.
 3. `docs/plan/README.md` §5–§7.
+   Then [`IMPLEMENTATION_GUIDE.md`](IMPLEMENTATION_GUIDE.md) §2 (the loop) and §3 (what to take next); §4 when you write tests.
 4. Your card in its phase file.
 5. The card's **Port from** list: the `$TS` source **and its tests** (`git show main:<path>`, or a worktree at
    `../sharex-ts`), then the `$ORIG` members it cites, the flow and screen sections.

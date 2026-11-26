@@ -20,6 +20,9 @@ Every file under `fixtures/` has a row (or a folder row ending in `/`). Checked 
 | `media-devices/dshow-old-layout.txt` | `$TS` `devices.test.ts` DSHOW literal, plus Alternative-name lines and a unicode/CJK device name | R8-02 | hand-written from the FFmpeg dshow format, not captured on Windows (NOT VERIFIED against a real machine) |
 | `media-devices/dshow-new-layout.txt` | FFmpeg 7+ `[in#0 @ …] "name" (video\|audio)` layout (`$TS` `parsers.test.ts` literals) | R8-02 | hand-written, not captured on Windows |
 | `media-devices/pactl-short-sources.txt` | `pactl list short sources` format (`$TS` `devices.test.ts` PULSE literal), PipeWire and bluez names | R8-02 | hand-written, tab separated, not captured on Linux |
+| `golden/annotations/shapes.png` | this branch: rendered by `libs/annotations` with `UPDATE_GOLDENS=1`, checked by eye | `libs/annotations/tests` (R3-15) | Rust-only golden; pixel parity with `$ORIG` NOT VERIFIED (R0-09 exports) |
+| `golden/annotations/effects.png` | same as above | `libs/annotations/tests` (R3-15) | Rust-only golden (shadow, glow, blur effects) |
+| `golden/beautify/gradient_card_shadow.png` | this branch: rendered by `libs/beautify` with `UPDATE_GOLDENS=1` after the pixel assertions passed | `libs/beautify/tests/render.rs` (R3-14) | Rust-only golden |
 
 ## Known gaps (not fabricated)
 

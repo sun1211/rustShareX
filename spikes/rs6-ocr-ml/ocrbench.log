@@ -1,0 +1,31 @@
+Vision supports 33 languages: en-US fr-FR it-IT de-DE es-ES pt-BR zh-Hans zh-Hant yue-Hans yue-Hant ko-KR ja-JP ru-RU uk-UA th-TH vi-VT ar-SA ars-SA tr-TR id-ID cs-CZ da-DK nl-NL no-NO nn-NO nb-NO ms-MY pl-PL ro-RO sv-SE fi-FI hi-IN mr-IN
+ocrs model load: 12.733459ms
+
+| fixture | lang | Vision accurate | Vision fast | Tesseract 5 (fast pack) | Tesseract 5 x2 | ocrs |
+|---|---|---|---|---|---|---|
+(cold first call, vision-accurate: 239.808458ms)
+(cold first call, vision-fast: 17.854917ms)
+(cold first call, tesseract: 40.926291ms)
+(cold first call, tesseract-x2: 37.396042ms)
+| ar-26 | ara | 100.0 % / 33 ms | 0.0 % / 8 ms | 0.0 % / 21 ms | 40.9 % / 37 ms | n/a (latin only) |
+| en-body-24 | eng | 99.2 % / 54 ms | 93.8 % / 18 ms | 100.0 % / 122 ms | 100.0 % / 179 ms | 100.0 % / 206 ms |
+| en-dark-code-16 | eng | 95.7 % / 70 ms | 67.1 % / 21 ms | 90.0 % / 214 ms | 97.1 % / 195 ms | 90.0 % / 146 ms |
+| en-lowcontrast-18 | eng | 100.0 % / 52 ms | 0.0 % / 10 ms | 100.0 % / 116 ms | 100.0 % / 163 ms | 99.2 % / 281 ms |
+| en-noisy-20 | eng | 100.0 % / 52 ms | 89.1 % / 20 ms | 100.0 % / 118 ms | 100.0 % / 177 ms | 98.4 % / 155 ms |
+| en-small-12 | eng | 100.0 % / 70 ms | 76.7 % / 20 ms | 97.7 % / 99 ms | 100.0 % / 132 ms | 98.4 % / 186 ms |
+| fr-accents-22 | fra | 98.3 % / 31 ms | 96.6 % / 12 ms | 100.0 % / 110 ms | 100.0 % / 213 ms | n/a (latin only) |
+| hi-26 | hin | 100.0 % / 43 ms | 0.0 % / 10 ms | 100.0 % / 74 ms | 100.0 % / 108 ms | n/a (latin only) |
+| ja-24 | jpn | 100.0 % / 111 ms | 0.0 % / 40 ms | 93.8 % / 189 ms | 93.8 % / 203 ms | n/a (latin only) |
+| ko-24 | kor | 100.0 % / 71 ms | 0.0 % / 14 ms | 82.6 % / 95 ms | 91.3 % / 120 ms | n/a (latin only) |
+| ru-22 | rus | 98.5 % / 73 ms | 0.0 % / 30 ms | 100.0 % / 75 ms | 100.0 % / 108 ms | n/a (latin only) |
+| th-26 | tha | 100.0 % / 37 ms | 0.0 % / 14 ms | 100.0 % / 60 ms | 100.0 % / 75 ms | n/a (latin only) |
+| ts-ocr-hello | eng | 100.0 % / 31 ms | 95.2 % / 16 ms | 95.2 % / 124 ms | 95.2 % / 129 ms | 100.0 % / 367 ms |
+| zh-cn-24 | chi_sim | 100.0 % / 71 ms | 0.0 % / 17 ms | 80.0 % / 176 ms | 96.0 % / 210 ms | n/a (latin only) |
+
+| engine | fixtures read | mean accuracy | median latency |
+|---|---|---|---|
+| Vision accurate | 14 | 99.4 % | 54 ms |
+| Vision fast | 14 | 37.0 % | 17 ms |
+| Tesseract 5 | 14 | 88.5 % | 116 ms |
+| Tesseract 5 x2 | 14 | 93.9 % | 163 ms |
+| ocrs | 6 | 97.7 % | 206 ms |

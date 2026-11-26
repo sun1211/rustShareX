@@ -1,0 +1,19 @@
+[package]
+name = "sx-annotations"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+sx-color = { path = "../color", version = "0.0.0" }
+sx-geometry = { path = "../geometry", version = "0.0.0" }
+sx-raster = { path = "../raster", version = "0.0.0" }
+
+[dev-dependencies]
+serde_json.workspace = true
+sx-test-support = { path = "../../crates/test-support", version = "0.0.0" }
+
+[lints]
+workspace = true

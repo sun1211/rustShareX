@@ -18,11 +18,11 @@ ADR is drafted by its spike and accepted by the owner before the cards that depe
 | 0001 | GPL-3.0; port code, effects, icons, sounds, translations of the original and of `$TS` with attribution in `NOTICE` | `$TS` ADR 0001 | Proposed | R0-02 |
 | 0002 | Native Rust single-process architecture (`docs/architect.md`) and its ShareX deviations T1–T8 | architect §19.2 | Proposed | R0-02 |
 | 0003 | Web and mobile are out of scope; libraries stay portable (no OS/UI code) | plan RD1 | Proposed | R0-02 |
-| 0004 | UI = egui/eframe multi-viewport; overlays as pre-created hidden viewports | RD2, spike RS1 | Pending | R0-02 (Proposed) → R0-10 |
+| 0004 | UI = egui/eframe multi-viewport; overlays as pre-created parked viewports | RD2, spike RS1 | Accepted (macOS) | R0-10 |
 | 0005 | Contract codec: typed serde structs + `extra` map + `KnownOrRaw<T>`; original key names | `$TS` ADR 0012, architect §13 | Proposed | R0-02 |
-| 0006 | Raster engine (skia-safe vs tiny-skia) and golden tolerance policy | RD3, spike RS2, `$TS` ADR 0019 | Pending | R0-11 |
+| 0006 | Raster engine (skia-safe vs tiny-skia) and golden tolerance policy | RD3, spike RS2, `$TS` ADR 0019 | Accepted | R0-11 |
 | 0007 | No async runtime below the platform; blocking I/O pool; network stack choice | RD4, spike RS7 | Pending | R0-16 |
-| 0008 | Capture backend per OS | architect SD4, spike RS1 | Pending | R0-10 |
+| 0008 | Capture backend per OS | architect SD4, spike RS1 | Accepted (macOS only) | R0-10 |
 | 0009 | FFmpeg CLI is the recorder; argv only from `libs/ffmpeg`; FFmpeg source per OS | `$TS` ADRs 0009, 0018 | Proposed | R2-10 |
 | 0010 | Secrets only in `SecureStore` (`keyring`); DPAPI import on Windows; `$TS` `Secrets.json` import | `$TS` ADR 0010, plan RD11 | Pending | R4-02 |
 | 0011 | History in SQLite with the original schema (`rusqlite`, bundled) | `$TS` ADR 0014 | Proposed | R4-09 |

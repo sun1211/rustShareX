@@ -1,0 +1,24 @@
+[package]
+name = "rs5-control"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Throwaway spike (R0-14): its own workspace root keeps it out of the repository workspace and out of `cargo xtask ci`.
+[workspace]
+
+[dependencies]
+eframe = { version = "0.37", default-features = false, features = ["wgpu", "accesskit", "default_fonts", "wayland", "x11"] }
+serde_json = "1"
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[[bin]]
+name = "rs5_app"
+path = "src/main.rs"
+
+[[bin]]
+name = "rs5_client"
+path = "src/bin/client.rs"
+
+[profile.release]
+opt-level = 2

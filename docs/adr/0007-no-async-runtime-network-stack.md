@@ -21,14 +21,22 @@ Spike RS7 (`docs/reseach/spikes-rust/RS7-network.md`, loopback, macOS arm64) com
 
 ## Decision
 
-Option A. HTTP bodies are streamed from a reader that counts bytes and fails when the job's `CancelToken` is set;
-timeouts use the client's global timeout. A private single-thread `tokio` runtime is allowed only inside the SFTP
-implementation of `crates/platform/src/native` if `russh` is chosen (it is async only); it never appears in a
-signature. Final TLS choice (rustls vs native) and the SFTP crate stay open until the NOT VERIFIED items of the report
-are run (HTTPS, SOCKS, real servers).
+Option A. HTTP bodies are streamed from a reader that counts bytes and fails when the job's `CancelToken` is set
+(with `ErrorKind::Other`, never `Interrupted`: `std::io::copy` retries it forever); timeouts use the client's global
+timeout. TLS is `rustls` (aws-lc-rs) with the OS root store added; native TLS stays an optional fallback feature
+(same trust and cancel behaviour measured). SOCKS proxies are used as `socks5h://` (remote DNS). FTP/FTPS is
+`suppaftp` and SMTP is `lettre`, both blocking; a cancelled FTP job reconnects (the control channel answers `426`
+afterwards) and SMTP relies on its timeout. SFTP is `russh` + `russh-sftp` on a private single-thread `tokio`
+runtime allowed only inside the SFTP implementation of `crates/platform/src/native`; it never appears in a
+signature. The TOFU pin is `Handler::check_server_key` (measured: first use records the SHA-256 fingerprint, a wrong
+pin is refused before authentication). The OAuth loopback receiver is `tiny_http` polled in 50 ms slices.
+
+Evidence: `docs/reseach/spikes-rust/RS7-network.md` (28 probes on macOS arm64). Left to the owner before
+**Accepted**: the Windows and Linux runs and a real corporate proxy (listed as NOT VERIFIED in the report).
 
 ## Consequences
 
 - R7-01 builds the platform HTTP client on `ureq`; the proxy `CONNECT` behaviour must be tested with a real proxy.
 - `docs/dependencies.md` rows for `ureq`, `suppaftp`, `lettre`, `russh` are added by the card that first uses them.
-- Watch: SFTP crate decision (russh vs ssh2) and TLS on Windows/Linux.
+- HTTP/2 is not available (`ureq` is HTTP/1.1); no original destination needs it. Revisit only if a destination needs h2.
+- Watch: `ssh2` as an SFTP alternative (not measured) and the Windows root-store behaviour of rustls.

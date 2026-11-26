@@ -1,6 +1,6 @@
 # 0004 · UI: egui/eframe multi-viewport, overlays as pre-created hidden viewports
 
-- **Status:** Proposed (pending spike RS1, card R0-10)
+- **Status:** Accepted (macOS evidence, spike RS1; other OSes NOT VERIFIED)
 - **Date:** 2026-11-26
 - **Card:** R0-02 (draft) → R0-10 (acceptance)
 - **Deciders:** owner (+ copilot-cli)
@@ -20,8 +20,9 @@ hotkey on mixed-DPI, multi-monitor setups (architect §16, T8).
 
 ## Decision
 
-A, **provisionally**. Overlays are viewports created hidden at start-up and shown on demand. Spike RS1 (R0-10)
-measures hotkey → overlay time and multi-monitor correctness; the fallback is winit + wgpu directly.
+A, confirmed on macOS by RS1. Overlays are viewports created at start-up and **parked** (transparent, click-through)
+rather than hidden: hide/show took about 1 s to redraw, parked overlays showed in 52 ms warm and 146 ms cold
+(`docs/reseach/spikes-rust/RS1-overlays.md`). Windows and Linux overlay behaviour is NOT VERIFIED.
 
 ## Consequences
 

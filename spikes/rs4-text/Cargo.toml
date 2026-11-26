@@ -1,0 +1,19 @@
+[package]
+name = "rs4-text"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Spike stays out of the main workspace so `cargo xtask ci` is unaffected.
+[workspace]
+
+[dependencies]
+eframe = "0.37"
+cosmic-text = "0.19"
+fluent-bundle = "0.16"
+fluent-langneg = "0.13"
+unic-langid = "0.9"
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[profile.release]
+opt-level = 3

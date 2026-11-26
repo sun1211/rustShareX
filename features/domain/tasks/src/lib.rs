@@ -1,0 +1,116 @@
+//! The `tasks` feature: the task queue and its state machine (architect §9.5, plan R4-06).
+//!
+//! Original: `TaskManager`/`WorkerTask`/`TaskInfo`. Ported from: `$TS packages/core/src/services/task-service/` and
+//! `task-actions-service.ts`. The persist-before-upload/action policy (convention §11.4) lives in [`policy`]; the
+//! feature enqueues `history.record` and `recovery.cleanup` itself when a task ends. No UI here.
+
+pub mod actions;
+pub mod commands;
+pub mod completion;
+pub mod interaction;
+pub mod model;
+pub mod policy;
+pub mod queue;
+pub mod registry;
+pub mod state;
+
+pub use model::{
+    AwaitKind, Decision, FailKind, NewTask, Outcome, Patch, Plan, StepReport, StepSpec, TaskRecord, TaskState,
+};
+pub use registry::{StepCx, StepExecutor, StepRegistry};
+pub use state::{
+    QueueIdle, TaskAdded, TaskFinished, TaskProgress, TaskRemoved, TaskStatusChanged, TasksDeps, TasksEnv,
+    TasksState,
+};
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use sx_contracts::contrib::job_handler::JobHandler;
+use sx_contracts::events::capture::{FileCaptured, ImageCaptured};
+use sx_contracts::jobs::JobKind;
+use sx_contracts::shared::task_list::TaskList;
+use sx_kernel::{CommandRequest, Feature, FeatureKind, InstallError, Installer};
+use sx_platform::bundle::Platform;
+use sx_platform::time::Clock;
+
+/// The feature.
+pub struct Tasks {
+    deps: Arc<TasksDeps>,
+}
+
+impl Tasks {
+    /// Tasks on the platform's launcher, clipboard and file system, timed by `clock`.
+    pub fn new(platform: &Platform, clock: Arc<dyn Clock>) -> Self {
+        Self {
+            deps: Arc::new(TasksDeps {
+                registry: StepRegistry::default(),
+                launcher: Arc::clone(&platform.launcher),
+                clipboard: Arc::clone(&platform.clipboard),
+                fs: Arc::clone(&platform.fs),
+                clock,
+                tokens: Mutex::new(HashMap::new()),
+            }),
+        }
+    }
+
+    /// The handle other features register their step executors and planners on.
+    pub fn registry(&self) -> StepRegistry {
+        self.deps.registry.clone()
+    }
+}
+
+impl Feature for Tasks {
+    fn id(&self) -> &'static str {
+        "tasks"
+    }
+
+    fn kind(&self) -> FeatureKind {
+        FeatureKind::Domain
+    }
+
+    fn requires(&self) -> &'static [&'static str] {
+        &[]
+    }
+
+    fn install(&self, ins: &mut Installer) -> Result<(), InstallError> {
+        // The handles first: commands read them from this slice.
+        ins.slice(false, TasksEnv(Arc::clone(&self.deps)))?;
+        // The queue state and the shared task list other features read.
+        ins.slice(true, TasksState::default())?;
+        ins.slice(true, TaskList::default())?;
+        commands::install(ins)?;
+        // The `StopUploads` job of the original `HotkeyType` stops every task.
+        ins.job_handler(JobHandler {
+            job: JobKind::StopUploads,
+            command: "tasks.stop_all",
+        })?;
+        // A finished capture becomes a task, with the id its capturer chose.
+        ins.subscribe::<ImageCaptured>(|e, _view, rx| {
+            rx.enqueue(CommandRequest {
+                id: "tasks.start_image".into(),
+                params: serde_json::json!({ "task": e.task.0, "blob": e.blob.0 }),
+            });
+        });
+        ins.subscribe::<FileCaptured>(|e, _view, rx| {
+            rx.enqueue(CommandRequest {
+                id: "tasks.start_file".into(),
+                params: serde_json::json!({ "task": e.task.0, "path": e.path }),
+            });
+        });
+        // A completed task goes to the history (history decides by its own rules).
+        ins.subscribe::<TaskFinished>(|e, view, rx| {
+            // Failed and stopped tasks are not history.
+            if e.status != "Completed" {
+                return;
+            }
+            let (save, check) = view
+                .get::<TasksState>()
+                .map_or((false, false), |s| (s.history_save_tasks, s.history_check_url));
+            rx.enqueue(CommandRequest {
+                id: "history.record".into(),
+                params: completion::history_params(e, save, check),
+            });
+        });
+        Ok(())
+    }
+}

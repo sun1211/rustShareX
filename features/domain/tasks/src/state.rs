@@ -1,0 +1,139 @@
+//! Slices and events of the tasks feature. User content (names, URLs) is skipped when the state is inspected
+//! (convention §13); the inspect view shows counters only.
+
+use crate::queue::Queue;
+use crate::registry::StepRegistry;
+use serde::{Serialize, Serializer};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, PoisonError};
+use sx_contracts::cancel::CancelToken;
+use sx_contracts::events::Event;
+use sx_contracts::ids::TaskId;
+use sx_platform::clipboard::Clipboard;
+use sx_platform::fs::FileSystem;
+use sx_platform::launcher::Launcher;
+use sx_platform::time::Clock;
+
+/// The platform pieces and handles the commands need (`Command::run` has no `self`).
+pub struct TasksDeps {
+    /// Step executors and planners.
+    pub registry: StepRegistry,
+    /// Opens URLs and paths.
+    pub launcher: Arc<dyn Launcher>,
+    /// Copies results.
+    pub clipboard: Arc<dyn Clipboard>,
+    /// Deletes result files.
+    pub fs: Arc<dyn FileSystem>,
+    /// Time of task start and end, history date.
+    pub clock: Arc<dyn Clock>,
+    /// Stop tokens of running steps, by task.
+    pub tokens: Mutex<HashMap<u64, CancelToken>>,
+}
+
+impl TasksDeps {
+    /// Locks the token table; a poisoned lock still holds a usable table.
+    pub fn tokens(&self) -> std::sync::MutexGuard<'_, HashMap<u64, CancelToken>> {
+        self.tokens.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// Holds [`TasksDeps`] in a never-written slice.
+#[derive(Clone)]
+pub struct TasksEnv(pub Arc<TasksDeps>);
+
+impl Serialize for TasksEnv {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        // Nothing worth showing.
+        serializer.serialize_unit()
+    }
+}
+
+/// The queue and what the feature last did.
+#[derive(Clone, Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TasksState {
+    /// The queue; its rows hold user content, so inspect skips them.
+    #[serde(skip)]
+    pub queue: Queue,
+    /// Counts every change so a window knows when to refresh.
+    pub revision: u64,
+    /// Tasks in the queue.
+    pub total: usize,
+    /// Tasks holding a slot.
+    pub active: usize,
+    /// The slot limit (0 = unlimited).
+    pub limit: usize,
+    /// Save finished tasks into the history (setting).
+    pub history_save_tasks: bool,
+    /// Save only tasks with a URL (setting).
+    pub history_check_url: bool,
+}
+
+/// A task was added.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TaskAdded {
+    /// The task.
+    pub task: TaskId,
+}
+impl Event for TaskAdded {}
+
+/// A task changed state.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TaskStatusChanged {
+    /// The task.
+    pub task: TaskId,
+    /// `InQueue`, `Preparing`, `Working`, `Stopping`, `Stopped`, `Failed` or `Completed`.
+    pub status: &'static str,
+}
+impl Event for TaskStatusChanged {}
+
+/// A task's progress changed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TaskProgress {
+    /// The task.
+    pub task: TaskId,
+    /// Percent.
+    pub percent: u8,
+}
+impl Event for TaskProgress {}
+
+/// A task was removed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TaskRemoved {
+    /// The task.
+    pub task: TaskId,
+}
+impl Event for TaskRemoved {}
+
+/// The queue drained.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct QueueIdle;
+impl Event for QueueIdle {}
+
+/// A task ended; carries what the history needs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TaskFinished {
+    /// The task.
+    pub task: TaskId,
+    /// Final status name.
+    pub status: &'static str,
+    /// `image`, `text` or `file`.
+    pub data_type: String,
+    /// Display name.
+    pub file_name: String,
+    /// Local file.
+    pub file_path: Option<String>,
+    /// Result URL.
+    pub url: Option<String>,
+    /// Thumbnail URL.
+    pub thumbnail_url: Option<String>,
+    /// Deletion URL.
+    pub deletion_url: Option<String>,
+    /// Shortened URL.
+    pub shortened_url: Option<String>,
+    /// Uploader host.
+    pub host: Option<String>,
+    /// Local time of the end, `YYYY-MM-DDTHH:MM:SS`.
+    pub date_time: String,
+}
+impl Event for TaskFinished {}

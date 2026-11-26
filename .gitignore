@@ -20,5 +20,14 @@ coverage/
 __pycache__/
 *.pyc
 /target
+
+# Spike build output and downloaded binaries (fonts, models, ONNX runtime, tessdata, screenshots)
+spikes/**/target*/
+spikes/*/fonts/
+spikes/*/models/
+spikes/*/ortlib/
+spikes/*/tessdata/
+spikes/*/out/
+spikes/*/fixtures/*.png
 fixtures/sxcu-public/
 .DS_Store

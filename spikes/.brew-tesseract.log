@@ -1,0 +1,78 @@
+Warning: The following taps are not trusted:
+  eosio/eosio
+  ngrok/ngrok
+  wix-incubator/brew
+
+Homebrew is currently ignoring formulae, casks and commands
+from these taps because tap trust is required.
+Untap them with:
+  brew untap eosio/eosio ngrok/ngrok wix-incubator/brew
+Trust specific formulae, casks and commands with:
+  brew trust --formula <user>/<tap>/<formula>
+  brew trust --cask <user>/<tap>/<cask>
+  brew trust --command <user>/<tap>/<command>
+Whole-tap trust is broader and includes all current and future formulae,
+casks and commands from the listed taps. Trust whole taps with:
+  brew trust eosio/eosio ngrok/ngrok wix-incubator/brew
+For more information, see:
+  https://docs.brew.sh/Tap-Trust
+==> Downloading bottle manifests
+✔︎ Bottle Manifest tesseract (5.5.4)
+==> Would install 1 formula:
+tesseract 5.5.4
+==> Would install 8 dependencies for tesseract:
+openjpeg    2.5.4_1
+leptonica   1.87.0
+libb2       0.98.1
+libarchive  3.8.10
+fribidi     1.0.18
+libdatrie   0.2.14
+libthai     0.1.30
+pango       1.58.2
+==> Would upgrade 1 dependency for tesseract:
+jpeg-turbo 3.2.0 -> 3.2.1
+==> Fetching downloads for: tesseract
+✔︎ Bottle Manifest jpeg-turbo (3.2.1)
+✔︎ Bottle Manifest fribidi (1.0.18)
+✔︎ Bottle openjpeg (2.5.4_1)
+✔︎ Bottle leptonica (1.87.0)
+✔︎ Bottle libb2 (0.98.1)
+✔︎ Bottle libarchive (3.8.10)
+✔︎ Bottle libdatrie (0.2.14)
+✔︎ Bottle libthai (0.1.30)
+✔︎ Bottle jpeg-turbo (3.2.1)
+✔︎ Bottle pango (1.58.2)
+✔︎ Bottle fribidi (1.0.18)
+✔︎ Bottle tesseract (5.5.4)
+==> Installing dependencies for tesseract: openjpeg, leptonica, libb2, libarchive, fribidi, libdatrie, libthai and pango
+==> Installing tesseract dependency: openjpeg (2.5.4_1)
+==> Pouring openjpeg--2.5.4_1.arm64_golden_gate.bottle.tar.gz
+🍺  /opt/homebrew/Cellar/openjpeg/2.5.4_1: 518 files, 14.9MB
+==> Installing tesseract dependency: leptonica (1.87.0)
+==> Pouring leptonica--1.87.0.arm64_golden_gate.bottle.1.tar.gz
+🍺  /opt/homebrew/Cellar/leptonica/1.87.0: 55 files, 7MB
+==> Installing tesseract dependency: libb2 (0.98.1)
+==> Pouring libb2--0.98.1.arm64_golden_gate.bottle.tar.gz
+🍺  /opt/homebrew/Cellar/libb2/0.98.1: 9 files, 113.6KB
+==> Installing tesseract dependency: libarchive (3.8.10)
+==> Pouring libarchive--3.8.10.arm64_golden_gate.bottle.tar.gz
+🍺  /opt/homebrew/Cellar/libarchive/3.8.10: 65 files, 4.1MB
+==> Installing tesseract dependency: fribidi (1.0.18)
+==> Pouring fribidi--1.0.18.arm64_golden_gate.bottle.tar.gz
+🍺  /opt/homebrew/Cellar/fribidi/1.0.18: 69 files, 763.1KB
+==> Installing tesseract dependency: libdatrie (0.2.14)
+==> Pouring libdatrie--0.2.14.arm64_golden_gate.bottle.tar.gz
+🍺  /opt/homebrew/Cellar/libdatrie/0.2.14: 20 files, 278.2KB
+==> Installing tesseract dependency: libthai (0.1.30)
+==> Pouring libthai--0.1.30.arm64_golden_gate.bottle.tar.gz
+🍺  /opt/homebrew/Cellar/libthai/0.1.30: 30 files, 958.3KB
+==> Installing tesseract dependency: pango (1.58.2)
+==> Pouring pango--1.58.2.arm64_golden_gate.bottle.1.tar.gz
+🍺  /opt/homebrew/Cellar/pango/1.58.2: 69 files, 3.7MB
+==> Installing tesseract
+==> Pouring tesseract--5.5.4.arm64_golden_gate.bottle.tar.gz
+🍺  /opt/homebrew/Cellar/tesseract/5.5.4: 74 files, 26.3MB
+==> Caveats
+==> tesseract
+This formula contains only the "eng" and "osd" language data files.
+If you need any other supported languages, run `brew install tesseract-lang`.

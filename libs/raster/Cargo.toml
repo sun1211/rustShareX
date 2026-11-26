@@ -1,0 +1,18 @@
+[package]
+name = "sx-raster"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+skia-safe.workspace = true
+sx-color = { path = "../color", version = "0.0.0" }
+sx-geometry = { path = "../geometry", version = "0.0.0" }
+thiserror.workspace = true
+
+[dev-dependencies]
+sx-test-support = { path = "../../crates/test-support", version = "0.0.0" }
+
+[lints]
+workspace = true

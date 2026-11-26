@@ -21,10 +21,12 @@ Seeded from architect §19.3 (SD1–SD6) and report §6. Status `planned` = chos
 | `egui`, `eframe` (wgpu) | UI | MIT/Apache-2.0 | ui-kit, shell, feature `ui` modules, apps/desktop | pure (GPU drivers at run time) | SD1 / ADR 0004 | planned |
 | `winit`, `wgpu` | Windowing and rendering under eframe | Apache-2.0/MIT | shell, apps/desktop | pure | ADR 0004 | planned |
 | `accesskit` | UI inspection for E2E | MIT/Apache-2.0 | shell, control | pure | RS5 | planned |
-| `skia-safe` | Raster, effects, annotations, text | MIT (Skia: BSD-3-Clause) | libs/raster | **C/C++** (prebuilt Skia binaries or source build) | SD2 / ADR 0006 | planned |
-| `tiny-skia`, `cosmic-text` | Raster fallback if RS2 prefers it | BSD-3-Clause / MIT-Apache-2.0 | libs/raster | pure | ADR 0006 | planned |
+| `skia-safe` | Raster, effects, annotations, text (CPU raster surface; default features = prebuilt Skia binaries) | MIT (Skia: BSD-3-Clause) | libs/raster | **C/C++** (prebuilt Skia binaries, downloaded at build time; source build needs ninja) | SD2 / ADR 0006 | in use (`libs/raster`) |
+| `tiny-skia`, `cosmic-text` | Documented fallback of ADR 0006 (pure Rust raster and text); used only by `spikes/rs2-raster`, not by the workspace | BSD-3-Clause / MIT-Apache-2.0 | spikes/rs2-raster | pure | ADR 0006 | spike only (fallback) |
 | `png` | Decode the PNG display fixtures of `FixtureScreenCapturer` (fake feature and tests only); decode/encode goldens and diff images | MIT/Apache-2.0 | platform (`fake`), test-support | pure | R1-11, R3-02 | in use |
-| `image`, `zune-jpeg`, `jpeg-encoder`, `gif`, `webp` | Image codecs | MIT/Apache-2.0 | libs/codecs | pure (WebP encoder: **C**) | R3-03 | planned |
+| `image` | Decode PNG/JPEG/BMP/WebP/TIFF/ICO (`png`, `jpeg`, `bmp`, `webp`, `tiff`, `ico` features only; decode limits applied). Encoders for PNG/JPEG/GIF/BMP/ICO are hand-written ports of `$TS` (`jpeg-encoder` rejected: IJG licence not allowed by `deny.toml`; WebP/TIFF are decode-only) | MIT/Apache-2.0 | libs/codecs | pure | R3-03 | in use (`libs/codecs`) |
+| `miniz_oxide` | zlib deflate/inflate for the hand-written PNG encoder and the PNG metadata strip | MIT/Zlib/Apache-2.0 | libs/codecs | pure | R3-03 | in use (`libs/codecs`) |
+| `zune-jpeg`, `gif`, `webp` | Originally planned codec crates; not used (own GIF codec, `image` decodes the rest) | MIT/Apache-2.0 | libs/codecs | pure | R3-03 | dropped |
 | `zip` | Archives, `.sxcu` bundles, backups (`deflate-flate2-zlib-rs` only: no bzip2/zstd/lzma/AES, so no C code) | MIT | libs/zip-safe | pure | SD5 / R2-07 | in use |
 | `quick-xml` | XML (settings, XPath input); `libs/history-format` reads `History.xml` with it (no features) | MIT | libs | pure | SD5 / R2-09 | in use (`libs/history-format`) |
 | `sxd-xpath`, `sxd-document` | XPath 1.0 for custom uploaders (`sxd-document` parses the XML the expression runs on) | MIT/Apache-2.0 | libs/sxcu | pure | ADR 0016 | in use (`libs/sxcu`) |

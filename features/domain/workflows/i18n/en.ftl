@@ -1,0 +1,16 @@
+cmd-workflows-load = Load the workflows
+cmd-workflows-add = Add a workflow
+cmd-workflows-remove = Remove a workflow
+cmd-workflows-duplicate = Duplicate a workflow
+cmd-workflows-move = Move a workflow
+cmd-workflows-set_job = Change the job of a workflow
+cmd-workflows-set_binding = Set the hotkey of a workflow
+cmd-workflows-clear_binding = Remove the hotkey of a workflow
+cmd-workflows-set_task_settings = Change the task settings of a workflow
+cmd-workflows-reset_defaults = Reset the workflows to the defaults
+cmd-workflows-find = Find a workflow by description
+cmd-workflows-effective = Resolve the settings of a workflow
+cmd-workflows-menu = List the workflows for the menu
+cmd-workflows-export = Export the workflows for saving
+cmd-workflows-trigger = Run a workflow
+cmd-workflows-trigger_by_description = Run the workflow with this description

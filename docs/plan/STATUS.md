@@ -33,14 +33,14 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | R0-07 | CI workflows and PR template | INFRA | M | any + local-any (runner checks) | R0-03, R0-04, R0-05, R0-06 | P0-02, P0-08 | partial | copilot-cli | Workflows written + local commands green; 3-OS runs NOT VERIFIED (handoffs/R0-07.md) |
 | R0-08 | Fixtures: import from `$TS` and the original | DATA | L | any + local-win (original exports) | R0-01 | P0-10, P0-11 | partial | copilot-cli | Fixtures, generators, fake-ffmpeg, checks done; original exports and ts-install NOT VERIFIED (handoffs/R0-08.md) |
 | R0-09 | `$TS` oracle corpus (differential expected values) | DATA | L | local-any (Node 22 + pnpm on a `$TS` worktree) | R0-01 | — | partial | copilot-cli | naming, ffmpeg argv, 914 effect goldens exported; other corpora NOT exported (handoffs/R0-09.md) |
-| R0-10 | Spike RS1: egui multi-viewport overlays and capture latency | QA | L | local-mac and local-win and local-linux | R0-01 | P0-14 | todo |  |  |
-| R0-11 | Spike RS2: raster engine parity and performance | QA | L | local-any | R0-09 (goldens) | P0-15 | todo |  |  |
-| R0-12 | Spike RS3: tray, global hotkeys, menus, single instance with eframe | QA | M | local-mac and local-win and local-linux | R0-01 | — | todo |  |  |
-| R0-13 | Spike RS4: text, fonts, RTL and complex scripts in egui; Fluent | QA | M | local-any | R0-01 | — | todo |  |  |
-| R0-14 | Spike RS5: control channel, AccessKit inspection, input injection, screenshots | QA | M | local-any | R0-01 | — | todo |  |  |
-| R0-15 | Spike RS6: OCR engines and ONNX runtime | QA | M | local-mac and local-win | R0-01 | — | todo |  |  |
-| R0-16 | Spike RS7: network stack, cancellation and progress | QA | M | local-any | R0-01 | — | todo |  |  |
-| R0-17 | Spike RS8: start-up, memory and size baseline vs `$TS` | QA | M | local-mac and local-win | R0-10, R0-11 (skeleton parts) | — | todo |  |  |
+| R0-10 | Spike RS1: egui multi-viewport overlays and capture latency | QA | L | local-mac and local-win and local-linux | R0-01 | P0-14 | partial | copilot-cli | macOS arm64; see handoffs/R0-10.md |
+| R0-11 | Spike RS2: raster engine parity and performance | QA | L | local-any | R0-09 (goldens) | P0-15 | done | copilot-cli | macOS arm64; see handoffs/R0-11.md |
+| R0-12 | Spike RS3: tray, global hotkeys, menus, single instance with eframe | QA | M | local-mac and local-win and local-linux | R0-01 | — | partial | copilot-cli | macOS arm64; see handoffs/R0-12.md |
+| R0-13 | Spike RS4: text, fonts, RTL and complex scripts in egui; Fluent | QA | M | local-any | R0-01 | — | partial | copilot-cli | macOS arm64; see handoffs/R0-13.md |
+| R0-14 | Spike RS5: control channel, AccessKit inspection, input injection, screenshots | QA | M | local-any | R0-01 | — | partial | copilot-cli | macOS arm64; see handoffs/R0-14.md |
+| R0-15 | Spike RS6: OCR engines and ONNX runtime | QA | M | local-mac and local-win | R0-01 | — | partial | copilot-cli | macOS arm64; see handoffs/R0-15.md |
+| R0-16 | Spike RS7: network stack, cancellation and progress | QA | M | local-any | R0-01 | — | partial | copilot-cli | macOS arm64; see handoffs/R0-16.md |
+| R0-17 | Spike RS8: start-up, memory and size baseline vs `$TS` | QA | M | local-mac and local-win | R0-10, R0-11 (skeleton parts) | — | partial | copilot-cli | macOS arm64; see handoffs/R0-17.md |
 
 ## R1 · [`phase-R1-kernel-platform.md`](phase-R1-kernel-platform.md)
 
@@ -76,20 +76,20 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | R2-11 | `libs/ffmpeg` B: progress, device-list and version parsers | LIB | S | any | R0-08 | P1-14 | done | copilot-cli | (handoffs/R2-11.md) |
 | R2-12 | `libs/metadata`: readers and stripper | LIB | L | any | R0-08 | P2-22 | done | copilot-cli |  (handoffs/R2-12.md) |
 | R2-13 | `libs/cli-args` and `libs/native-message` | LIB | S | any | R1-01 | P1-21 | done | copilot-cli | (handoffs/R2-13.md) |
-| R2-14 | `libs/pipeline-plan`: pure task pipeline planning | LIB | L | any | R2-03, R2-06 | P1-20 | todo |  |  |
+| R2-14 | `libs/pipeline-plan`: pure task pipeline planning | LIB | L | any | R2-03, R2-06 | P1-20 | done | copilot-cli | macOS arm64; see handoffs/R2-14.md |
 | R2-15 | `libs/hotkeys-model`: key model, per-OS defaults, conflicts | LIB | S | any | R1-01 | P1-18 | done | copilot-cli | (handoffs/R2-15.md) |
 | R2-16 | `libs/capture-math` and `libs/recording-model` | LIB | M | any | R1-02, R2-10 | P2-20 | partial | copilot-cli | (handoffs/R2-16.md) |
 | R2-17 | `libs/tools-data`: non-image tool logic | LIB | L | any | R2-06, R2-08 | P2-21, P2-25, P2-27 | done | copilot-cli | 12 modules; raster/ffmpeg/OCR engine not verified (handoffs/R2-17.md) |
-| R2-18 | `libs/menu-model`: main menu, tray menu, actions toolbar, quick task menu | LIB | S | any | R1-01, R2-03 | — | todo |  |  |
+| R2-18 | `libs/menu-model`: main menu, tray menu, actions toolbar, quick task menu | LIB | S | any | R1-01, R2-03 | — | done | copilot-cli | macOS arm64; see handoffs/R2-18.md |
 
 ## R3 · [`phase-R3-imaging.md`](phase-R3-imaging.md)
 
 | ID | Title | Lane | Size | Fit | Depends on | Ports | Status | Owner | Notes |
 |---|---|---|---|---|---|---|---|---|---|
-| R3-01 | `libs/raster`: the drawing engine wrapper | IMG | L | any | R0-11 (ADR 0006), R1-02 | P2-01, P2-02, P2-29 | todo |  |  |
+| R3-01 | `libs/raster`: the drawing engine wrapper | IMG | L | any | R0-11 (ADR 0006), R1-02 | P2-01, P2-02, P2-29 | done | copilot-cli | macOS arm64; see handoffs/R3-01.md |
 | R3-02 | Golden-image harness in `crates/test-support` | IMG | S | any | R0-09 | P2-03 | done | copilot-cli | (handoffs/R3-02.md) |
-| R3-03 | `libs/codecs`: encode/decode, prepare image, GIF encoder and quantizers | IMG | L | any | R3-01 | P2-04, P2-05 | todo |  |  |
-| R3-04 | `libs/effects` framework: catalog, parameters, presets, `.sxie`, legacy model | IMG | M | any | R3-01, R2-01, R2-07 | P2-06 | todo |  |  |
+| R3-03 | `libs/codecs`: encode/decode, prepare image, GIF encoder and quantizers | IMG | L | any | R3-01 | P2-04, P2-05 | done | copilot-cli | macOS arm64; see handoffs/R3-03.md |
+| R3-04 | `libs/effects` framework: catalog, parameters, presets, `.sxie`, legacy model | IMG | M | any | R3-01, R2-01, R2-07 | P2-06 | done | copilot-cli | macOS arm64; see handoffs/R3-04.md |
 | R3-05 | Effects: Adjustments (32) | IMG | L | any | R3-04, R3-02 | P2-07 | todo |  |  |
 | R3-06 | Effects: Manipulations (34) | IMG | L | any | R3-04, R3-02 | P2-08 | todo |  |  |
 | R3-07 | Effects: Drawings (13) and drawing helpers | IMG | M | any | R3-04, R3-02 | P2-09 | todo |  |  |
@@ -99,8 +99,8 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | R3-11 | Effects: Filters batch 4 (31) | IMG | L | any | R3-04, R3-02 | P2-13 | todo |  |  |
 | R3-12 | Effects: Filters batch 5 (29) | IMG | L | any | R3-04, R3-02 | P2-14 | todo |  |  |
 | R3-13 | Legacy `ImageEffectsLib` effects (51), 1:1 | IMG | L | any | R3-04, R3-02 | P2-15 | todo |  |  |
-| R3-14 | `libs/beautify`: background panel, watermark, thumbnails | IMG | M | any | R3-01, R3-02 | P2-16 | todo |  |  |
-| R3-15 | `libs/annotations`: 19 annotation models and renderers, insertion assets | IMG | L | any | R3-01, R3-02 | P2-17, P4-11 | todo |  |  |
+| R3-14 | `libs/beautify`: background panel, watermark, thumbnails | IMG | M | any | R3-01, R3-02 | P2-16 | done | copilot-cli | macOS arm64; see handoffs/R3-14.md |
+| R3-15 | `libs/annotations`: 19 annotation models and renderers, insertion assets | IMG | L | any | R3-01, R3-02 | P2-17, P4-11 | done | copilot-cli | macOS arm64; see handoffs/R3-15.md |
 | R3-16 | `libs/editor-core`: tools, interaction state machine, history, image operations | IMG | L | any | R3-15, R3-04 | P2-18 | todo |  |  |
 | R3-17 | `libs/stitching` and `libs/tools-image` | IMG | L | any | R3-01, R3-03 | P2-19, P2-23, P2-24 | todo |  |  |
 | R3-18 | Imaging benchmarks and budgets | IMG | S | local-any | R3-05..R3-16 | P2-28 | todo |  |  |
@@ -109,12 +109,12 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 
 | ID | Title | Lane | Size | Fit | Depends on | Ports | Status | Owner | Notes |
 |---|---|---|---|---|---|---|---|---|---|
-| R4-01 | `features/core/settings`: load, save, backups, `.sxb`, reset, policies | FEAT | L | any | R1-09, R2-02, R2-03, R2-04, R2-07 | P1-23 | todo |  |  |
-| R4-02 | Import an existing install (original ShareX and `$TS`) and secret migration | FEAT | L | any + local-win (DPAPI) + local-mac (Keychain) | R4-01 | P1-32, P5-22 | todo |  |  |
+| R4-01 | `features/core/settings`: load, save, backups, `.sxb`, reset, policies | FEAT | L | any | R1-09, R2-02, R2-03, R2-04, R2-07 | P1-23 | done | copilot-cli | macOS arm64; see handoffs/R4-01.md |
+| R4-02 | Import an existing install (original ShareX and `$TS`) and secret migration | FEAT | L | any + local-win (DPAPI) + local-mac (Keychain) | R4-01 | P1-32, P5-22 | done | copilot-cli | macOS arm64; see handoffs/R4-02.md |
 | R4-03 | Core features: notifications, recent, logs, appearance, permissions | FEAT | L | any | R1-09 | P1-28 | done | copilot-cli | see handoffs/R4-03.md |
-| R4-04 | `workflows` and `hotkeys` features | FEAT | M | any | R4-01, R2-15 | P1-24 | todo |  |  |
-| R4-05 | `jobs` feature: the job table and dispatch of the 81 jobs | FEAT | M | any | R4-04, R2-13 | P1-26 | todo |  |  |
-| R4-06 | `tasks` A: queue, states, interaction, stop, retry | FEAT | L | any | R2-14, R4-01 | P1-25 | todo |  |  |
+| R4-04 | `workflows` and `hotkeys` features | FEAT | M | any | R4-01, R2-15 | P1-24 | done | copilot-cli | macOS arm64; see handoffs/R4-04.md |
+| R4-05 | `jobs` feature: the job table and dispatch of the 81 jobs | FEAT | M | any | R4-04, R2-13 | P1-26 | partial | copilot-cli | macOS arm64; see handoffs/R4-05.md |
+| R4-06 | `tasks` A: queue, states, interaction, stop, retry | FEAT | L | any | R2-14, R4-01 | P1-25 | done | copilot-cli | macOS arm64; see handoffs/R4-06.md |
 | R4-07 | `tasks` B: image steps, encode, save, persist-before-risk, recovery folder | FEAT | L | any | R4-06, R3-03, R3-13, R3-14, R2-05 | P2-26, P3-15 | todo |  |  |
 | R4-08 | `tasks` C: file and text jobs, completion, clipboard formats, delete rule | FEAT | M | any | R4-06, R4-03, R2-06 | — | todo |  |  |
 | R4-09 | `history` feature | FEAT | M | any | R1-09, R2-09 | P1-27 | done | copilot-cli | headless crate; native SQLite not verified (handoffs/R4-09.md) |
@@ -167,7 +167,7 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | ID | Title | Lane | Size | Fit | Depends on | Ports | Status | Owner | Notes |
 |---|---|---|---|---|---|---|---|---|---|
 | R7-01 | Native network clients: HTTP, FTP/FTPS, SFTP, SMTP, OAuth loopback, trust store | PLAT | L | local-any | R0-16 (ADR 0007), R1-11 | P5-03 | todo |  |  |
-| R7-02 | `libs/uploaders` framework: registry, types, filters, validation, errors | UP | M | any | R2-08, R2-04 | P5-01 | todo |  |  |
+| R7-02 | `libs/uploaders` framework: registry, types, filters, validation, errors | UP | M | any | R2-08, R2-04 | P5-01 | partial | copilot-cli | macOS arm64; see handoffs/R7-02.md |
 | R7-03 | `libs/sxcu`: custom uploader engine | UP | L | any | R2-08, R2-01 | P5-05 | partial | copilot-cli | see handoffs/R7-03.md |
 | R7-04 | `upload` feature A: uploader config, accounts, OAuth flavours | UP | L | any + human (app registrations) | R7-01, R7-02, R4-01 | P5-04, P5-04b | todo |  |  |
 | R7-05 | `tasks` D: upload step and after-upload tasks | FEAT | L | any | R4-06, R4-08, R7-02, R7-03, R7-04 | P5-02 | todo |  |  |

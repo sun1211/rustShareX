@@ -1,0 +1,17 @@
+cmd-tasks-add = Add task
+cmd-tasks-start_image = Start image task
+cmd-tasks-start_file = Start file task
+cmd-tasks-step_done = Task step finished
+cmd-tasks-answer = Answer task question
+cmd-tasks-stop = Stop task
+cmd-tasks-stop_all = Stop all tasks
+cmd-tasks-retry = Retry task
+cmd-tasks-remove = Remove task
+cmd-tasks-clear = Clear finished tasks
+cmd-tasks-progress = Report task progress
+cmd-tasks-configure = Configure tasks
+cmd-tasks-action = Task action
+tasks-persist_first = The capture must be saved before it is uploaded or processed
+tasks-missing_executor = No handler is registered for this step
+tasks-missing_planner = No plan is registered for this task
+tasks-step_panicked = A task step failed unexpectedly

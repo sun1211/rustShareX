@@ -9,6 +9,7 @@ unit tests and E2E tests. **Nothing is implemented yet.** Start with the review 
 | [`00-migration-report.md`](00-migration-report.md) | **Read first.** Analysis of `$TS`, strategy, stack, risks, effort, and the decisions the owner must take before R0 starts |
 | `README.md` (this) | Decisions, phases, gates, lanes, critical path, card format, hot files, shared rules |
 | [`AGENT_PROTOCOL.md`](AGENT_PROTOCOL.md) | How a human or an agent picks up, executes and hands off a card |
+| [`IMPLEMENTATION_GUIDE.md`](IMPLEMENTATION_GUIDE.md) | **For agents running without the owner:** review of the current state, the work queue across phases, how to finish partial cards, and how to write every test level (unit, integration, E2E, visual, benchmark, performance) with templates |
 | [`STATUS.md`](STATUS.md) | Status board: every card, dependencies, state |
 | [`module-map.md`](module-map.md) | Every `$TS` package/folder → its Rust home, port kind and card |
 | [`test-migration.md`](test-migration.md) | How the 3,675 `$TS` unit-level cases and 1,019 E2E cases (182 files) are ported, suite by suite |
