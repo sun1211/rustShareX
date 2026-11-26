@@ -79,7 +79,7 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | R2-14 | `libs/pipeline-plan`: pure task pipeline planning | LIB | L | any | R2-03, R2-06 | P1-20 | todo |  |  |
 | R2-15 | `libs/hotkeys-model`: key model, per-OS defaults, conflicts | LIB | S | any | R1-01 | P1-18 | done | copilot-cli | (handoffs/R2-15.md) |
 | R2-16 | `libs/capture-math` and `libs/recording-model` | LIB | M | any | R1-02, R2-10 | P2-20 | partial | copilot-cli | (handoffs/R2-16.md) |
-| R2-17 | `libs/tools-data`: non-image tool logic | LIB | L | any | R2-06, R2-08 | P2-21, P2-25, P2-27 | partial | copilot-cli | 6 of 12 modules (indexer, qr, video, gif, analyze-image, ocr missing) (handoffs/R2-17.md) |
+| R2-17 | `libs/tools-data`: non-image tool logic | LIB | L | any | R2-06, R2-08 | P2-21, P2-25, P2-27 | done | copilot-cli | 12 modules; raster/ffmpeg/OCR engine not verified (handoffs/R2-17.md) |
 | R2-18 | `libs/menu-model`: main menu, tray menu, actions toolbar, quick task menu | LIB | S | any | R1-01, R2-03 | — | todo |  |  |
 
 ## R3 · [`phase-R3-imaging.md`](phase-R3-imaging.md)

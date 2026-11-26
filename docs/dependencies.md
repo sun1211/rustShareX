@@ -42,7 +42,7 @@ Seeded from architect §19.3 (SD1–SD6) and report §6. Status `planned` = chos
 | `ureq` or `reqwest` | HTTP client | MIT/Apache-2.0 | platform (`Network`) | pure (TLS: rustls) | RS7 / ADR 0007 | planned |
 | `suppaftp`, `russh` (or `ssh2`), `lettre` | FTP(S), SFTP, email | MIT/Apache-2.0 | platform (`Network`) | pure (`ssh2`: **C**) | RS7 | planned |
 | `tiny_http` | OAuth loopback redirect, mock servers | MIT/Apache-2.0 | platform, test-support | pure | ADR 0015 | planned |
-| `rxing` | QR/barcode (ZXing port) | Apache-2.0 | libs/qr | pure | R2-17 | planned |
+| `rxing` | QR/barcode (ZXing port) | Apache-2.0 | libs/tools-data | pure | R2-17 | in use |
 | `ort` | ONNX runtime for OCR/ML | MIT/Apache-2.0 | platform (OCR) | **C++ / prebuilt** (downloaded on demand) | ADR 0014 | planned |
 | `syn`, `proc-macro2`, `walkdir` | xtask checkers | MIT/Apache-2.0 | xtask | pure | R0-03..R0-06 | planned |
 | `proptest` | Property tests | Apache-2.0/MIT | dev-dependencies | pure | convention §2 | in use |

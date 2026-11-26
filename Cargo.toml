@@ -32,6 +32,10 @@ sha1 = "0.10"
 sha2 = "0.10"
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 quick-xml = { version = "0.41", default-features = false }
+rxing = { version = "0.9", default-features = false, features = ["qrcode", "encoders", "decoders", "multi_barcode_readers", "encoding_rs"] }
+fancy-regex = "0.20"
+sxd-document = "0.3"
+sxd-xpath = "0.4"
 
 # Lint policy of convention §7; every crate opts in with `[lints] workspace = true`.
 [workspace.lints.rust]

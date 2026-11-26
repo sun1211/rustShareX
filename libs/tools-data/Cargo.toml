@@ -12,6 +12,9 @@ md-5.workspace = true
 regex.workspace = true
 sha1.workspace = true
 sha2.workspace = true
+rxing.workspace = true
+serde_json.workspace = true
+sx-ffmpeg = { path = "../ffmpeg", version = "0.0.0" }
 
 [dev-dependencies]
 proptest.workspace = true
