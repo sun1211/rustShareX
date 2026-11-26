@@ -24,7 +24,7 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 
 | ID | Title | Lane | Size | Fit | Depends on | Ports | Status | Owner | Notes |
 |---|---|---|---|---|---|---|---|---|---|
-| R0-01 | Workspace scaffold | INFRA | M | any | — | P0-01, P0-03, P0-06 | todo |  |  |
+| R0-01 | Workspace scaffold | INFRA | M | any | — | P0-01, P0-03, P0-06 | in-progress | copilot-cli |  |
 | R0-02 | ADRs 0001–0005, dependency register, docs index | DOCS | M | any + human (acceptance) | — | P0-09, P3-25 | todo |  |  |
 | R0-03 | `xtask` structural checks: layers, boundaries, contracts, duplicates, deny | INFRA | M | any | R0-01, R0-02 | P0-05 | todo |  |  |
 | R0-04 | Comment checker (convention §7.1) and its four enforcement points | INFRA | M | any | R0-01 | — | todo |  |  |
