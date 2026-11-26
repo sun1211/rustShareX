@@ -20,3 +20,5 @@ coverage/
 __pycache__/
 *.pyc
 /target
+fixtures/sxcu-public/
+.DS_Store

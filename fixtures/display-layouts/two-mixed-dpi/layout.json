@@ -1,0 +1,42 @@
+{
+  "displays": [
+    {
+      "id": "1",
+      "name": "Fake 1",
+      "bounds": {
+        "x": 0,
+        "y": 0,
+        "width": 400,
+        "height": 300
+      },
+      "workArea": {
+        "x": 0,
+        "y": 0,
+        "width": 400,
+        "height": 300
+      },
+      "scaleFactor": 1,
+      "isPrimary": true,
+      "image": "display-1.png"
+    },
+    {
+      "id": "2",
+      "name": "Fake 2",
+      "bounds": {
+        "x": 400,
+        "y": 0,
+        "width": 600,
+        "height": 400
+      },
+      "workArea": {
+        "x": 400,
+        "y": 0,
+        "width": 600,
+        "height": 400
+      },
+      "scaleFactor": 2,
+      "isPrimary": false,
+      "image": "display-2.png"
+    }
+  ]
+}

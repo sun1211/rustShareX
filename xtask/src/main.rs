@@ -6,6 +6,7 @@
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 
 mod comments;
+mod fixtures;
 mod orig_check;
 mod port_count;
 mod status;
@@ -17,7 +18,6 @@ use std::process::{Command, ExitCode};
 
 /// A sub-command that is not implemented yet: its name and the card that makes it real.
 const STUBS: &[(&str, &str)] = &[
-    ("fixtures", "R0-08"),
     ("i18n", "R1-08"),
     ("i18n-import", "R1-08"),
     ("gen-config", "R2-02"),
@@ -77,6 +77,7 @@ fn run(command: &str, rest: &[String]) -> Result<(), String> {
         "deny" => structure::deny(rest),
         "trace" => trace::run(rest),
         "status" => status::run(rest),
+        "fixtures" => fixtures::run(rest),
         "port-count" => port_count::run(rest),
         // Every other known name is a stub until its card lands (plan README §8).
         other => match STUBS.iter().find(|(name, _)| *name == other) {
@@ -120,6 +121,7 @@ fn ci() -> Result<(), String> {
     run("trace", &["--check-ports".to_owned()])?;
     run("trace", &["--enforce".to_owned()])?;
     run("status", &["--check".to_owned()])?;
+    run("fixtures", &["--check".to_owned()])?;
     // 4. Unit, feature and fake-contract tests last.
     cargo(&["test", "--workspace"])
 }

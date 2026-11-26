@@ -55,3 +55,6 @@ What actually exists, written as work lands. In direct mode (README §9) every s
 
 - **Cards partial:** R0-07 (workflows parse; `cargo xtask ci`, nextest 41 passed, `deny advisories` ok locally; GitHub runs NOT VERIFIED).
 - **Next:** R0-08/R0-09 fixtures and oracle, then R1.
+
+## R0-08 fixtures (partial)
+Copied `$TS` fixtures, wrote manifests, `xtask fixtures` (check, gen, fetch, fake-ffmpeg). Gaps: originals, ts-install. See handoffs/R0-08.md.

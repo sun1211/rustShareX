@@ -1,0 +1,133 @@
+//! Fake FFmpeg for the recording tests (`FakeProcessRunner` stand-in as a real binary), built by
+//! `cargo xtask fixtures build-fake-ffmpeg` into `target/fake-ffmpeg/ffmpeg`.
+//!
+//! Original: none. Ported from: `$TS fixtures/fake-ffmpeg/ffmpeg` (a Node script); behaviour table in
+//! `fixtures/fake-ffmpeg/BEHAVIOUR.md`.
+
+use std::io::{Read, Write};
+use std::time::{Duration, Instant};
+
+/// Escapes one argv entry as a JSON string.
+fn json_string(text: &str) -> String {
+    let mut out = String::from("\"");
+    // Escape quotes, backslashes and control characters as JSON requires.
+    for c in text.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// Value following `flag` in argv.
+fn after<'a>(argv: &'a [String], flag: &str) -> Option<&'a str> {
+    argv.iter().position(|a| a == flag).and_then(|i| argv.get(i + 1)).map(String::as_str)
+}
+
+/// True when `path` looks like a media or list file (a join or an encode of an existing file).
+fn is_file_input(argv: &[String]) -> bool {
+    // `-f concat` is a join; otherwise the input extension decides.
+    if let Some(format) = after(argv, "-f") {
+        return format == "concat";
+    }
+    let input = after(argv, "-i").unwrap_or("").to_ascii_lowercase();
+    [".mp4", ".mkv", ".webm", ".avi", ".mov", ".txt"].iter().any(|ext| input.ends_with(ext))
+}
+
+fn main() {
+    let argv: Vec<String> = std::env::args().skip(1).collect();
+    // The log lives in the app's personal folder so each launch has its own.
+    if let Ok(folder) = std::env::var("SHAREX_PERSONAL_FOLDER") {
+        let line = format!("[{}]\n", argv.iter().map(|a| json_string(a)).collect::<Vec<_>>().join(","));
+        if let Ok(mut file) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(std::path::Path::new(&folder).join("fake-ffmpeg.log"))
+        {
+            let _ = file.write_all(line.as_bytes());
+        }
+    }
+    let devices = std::env::var("FAKE_FFMPEG_DEVICES").is_ok_and(|v| v == "1");
+    let has = |flag: &str| argv.iter().any(|a| a == flag);
+    // The version probe: what the app parses to accept the binary.
+    if has("-version") {
+        println!("ffmpeg version 6.1.1-fake Copyright (c) 2000-2023 the FFmpeg developers");
+        return;
+    }
+    // The encoder listing offers the macOS hardware H.264 encoder when devices are enabled.
+    if has("-encoders") && devices {
+        println!(" V....D libx264              H.264\n V....D h264_videotoolbox   VideoToolbox H.264 Encoder");
+        return;
+    }
+    // The device listing mimics avfoundation and ends in an error exit, as FFmpeg's listing does.
+    if has("-list_devices") && devices {
+        let line = |text: &str| eprintln!("[AVFoundation indev @ 0x7f] {text}");
+        line("AVFoundation video devices:");
+        line("[0] Test Camera");
+        line("[1] Capture screen 0");
+        line("AVFoundation audio devices:");
+        line("[0] Test Microphone");
+        line("[1] BlackHole 2ch");
+        std::process::exit(1);
+    }
+    // Listings without devices print an empty line; `-encoders` succeeds, the others fail.
+    if has("-list_devices") || has("-encoders") || has("-sources") {
+        println!();
+        std::process::exit(if has("-encoders") { 0 } else { 1 });
+    }
+    let Some(output) = argv.last().cloned() else { std::process::exit(1) };
+    // A file input (join list or intermediate to encode) is converted at once.
+    if is_file_input(&argv) {
+        eprintln!("frame=   10 fps=0.0 q=0.0 size=       1kB time=00:00:00.50 bitrate=   1kbits/s");
+        let _ = std::fs::write(&output, "fake media");
+        return;
+    }
+    // A recording: the output exists from the start so a killed process still leaves a file, then
+    // progress is printed every 100 ms until `q` arrives or `-t` runs out.
+    let _ = std::fs::write(&output, "fake media");
+    let limit = after(&argv, "-t").and_then(|s| s.parse::<f64>().ok()).map(Duration::from_secs_f64);
+    // Raw PCM piped into `-i pipe:0` can contain 0x71 by chance, so it is never a command.
+    let stdin_is_audio = argv.windows(2).any(|w| w[0] == "-i" && w[1] == "pipe:0");
+    let (tx, rx) = std::sync::mpsc::channel::<()>();
+    std::thread::spawn(move || {
+        let mut buf = [0u8; 256];
+        // Read stdin until it closes; a `q` byte stops a recording without piped audio.
+        while let Ok(n) = std::io::stdin().read(&mut buf) {
+            if n == 0 {
+                break;
+            }
+            if !stdin_is_audio && buf[..n].contains(&b'q') {
+                let _ = tx.send(());
+                break;
+            }
+        }
+    });
+    let start = Instant::now();
+    let mut frame = 0u32;
+    loop {
+        // `q` on stdin or the time limit finishes the file and exits 0, as FFmpeg does.
+        let quit = match rx.recv_timeout(Duration::from_millis(100)) {
+            Ok(()) => true,
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => false,
+            // Stdin closed without `q`: keep the 100 ms cadence and wait for the limit or a signal.
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                std::thread::sleep(Duration::from_millis(100));
+                false
+            }
+        };
+        if quit || limit.is_some_and(|l| start.elapsed() >= l) {
+            let _ = std::fs::write(&output, "fake media");
+            return;
+        }
+        frame += 3;
+        eprintln!(
+            "frame={frame:>5} fps=30 q=0.0 size=       1kB time=00:00:0{}.00 bitrate=   1kbits/s",
+            (frame / 30).min(9)
+        );
+    }
+}
