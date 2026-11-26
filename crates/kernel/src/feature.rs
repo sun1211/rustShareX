@@ -1,8 +1,10 @@
 //! The `Feature` trait and the `Installer` a feature registers through (architect §7.0, §7.9).
 
 use crate::command::{Command, InstallError, Registry};
-use crate::store::{Slice, Store};
+use crate::events::Reactions;
+use crate::store::{ReadView, Slice, Store};
 use sx_contracts::contrib::job_handler::JobHandler;
+use sx_contracts::events::Event;
 
 /// Core features install first; domain features may require core ones (architect §14.3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,5 +64,25 @@ impl<'a> Installer<'a> {
         self.store
             .register(self.feature, shared, initial)
             .map_err(InstallError::Slice)
+    }
+
+    /// Subscribes to event `E`. Handlers run after the emitting command committed, in install order, and may only
+    /// enqueue commands (architect §7.8).
+    pub fn subscribe<E: Event>(
+        &mut self,
+        handler: impl Fn(&E, &ReadView, &mut Reactions) + Send + Sync + 'static,
+    ) {
+        self.registry.events_mut().subscribe::<E>(self.feature, handler);
+    }
+
+    /// Registers a contribution of type `T` under `key`; a second one with the same type and key fails.
+    pub fn contribute<T: Send + Sync + 'static>(
+        &mut self,
+        key: impl Into<String>,
+        value: T,
+    ) -> Result<(), InstallError> {
+        self.registry
+            .contributions_mut()
+            .add(self.feature, key.into(), value)
     }
 }

@@ -2,6 +2,8 @@
 
 use super::erased::Typed;
 use super::{Command, CommandError, CommandMeta, Ctx, ErasedCommand, ReadView};
+use crate::contributions::Contributions;
+use crate::events::EventBus;
 use crate::store::StoreError;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -16,6 +18,18 @@ pub enum InstallError {
     DuplicateCommand {
         /// The id.
         id: String,
+        /// Feature that registered it first.
+        first: String,
+        /// Feature that tried again.
+        second: String,
+    },
+    /// Two contributions of one type share a key.
+    #[error("duplicate {kind} contribution `{key}` (features `{first}` and `{second}`)")]
+    DuplicateContribution {
+        /// The contribution type name.
+        kind: &'static str,
+        /// The key.
+        key: String,
         /// Feature that registered it first.
         first: String,
         /// Feature that tried again.
@@ -76,12 +90,34 @@ pub struct Registry {
     commands: BTreeMap<&'static str, Entry>,
     shortcuts: BTreeMap<&'static str, &'static str>,
     job_handlers: BTreeMap<usize, (JobKind, &'static str)>,
+    events: EventBus,
+    contributions: Contributions,
 }
 
 impl Registry {
     /// An empty registry.
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// The subscriptions features registered, in install order.
+    pub(crate) fn events_mut(&mut self) -> &mut EventBus {
+        &mut self.events
+    }
+
+    /// Hands the event bus to the dispatcher.
+    pub(crate) fn take_events(&mut self) -> EventBus {
+        std::mem::take(&mut self.events)
+    }
+
+    /// The contributions features registered at install.
+    pub fn contributions(&self) -> &Contributions {
+        &self.contributions
+    }
+
+    /// Registration side of the contributions (install only).
+    pub(crate) fn contributions_mut(&mut self) -> &mut Contributions {
+        &mut self.contributions
     }
 
     /// Registers `C` on behalf of `feature`.

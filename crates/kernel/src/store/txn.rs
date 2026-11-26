@@ -191,6 +191,32 @@ impl Txn {
         Ok(out)
     }
 
+    /// Puts a per-document slice entry back as it was (undo/redo); `None` removes it.
+    pub(crate) fn doc_restore(
+        &mut self,
+        id: DocumentId,
+        ty: TypeId,
+        entry: Option<Entry>,
+    ) -> Result<(), StoreError> {
+        let stamp = self.began + 1;
+        let doc = self
+            .work
+            .docs
+            .get_mut(&id)
+            .ok_or(StoreError::UnknownDocument(id))?;
+        // Restoring counts as a change, so readers using `since` redraw.
+        match entry {
+            Some(mut e) => {
+                e.changed_at = stamp;
+                doc.slices.insert(ty, e);
+            }
+            None => {
+                doc.slices.remove(&ty);
+            }
+        }
+        Ok(())
+    }
+
     /// Stores a blob with one reference.
     pub fn blob_insert(&mut self, data: BlobData) -> BlobId {
         self.work.blobs.insert(data)

@@ -6,9 +6,11 @@
 pub mod blobs;
 pub mod builder;
 pub mod command;
+pub mod contributions;
 pub mod dispatcher;
 pub mod effects;
 pub mod error;
+pub mod events;
 pub mod feature;
 pub mod inbox;
 pub mod jobs;
@@ -17,6 +19,7 @@ pub mod redact;
 pub mod runtime;
 pub mod scheduler;
 pub mod store;
+pub mod undo;
 
 pub use builder::{BuildError, Kernel, KernelBuilder};
 pub use command::{

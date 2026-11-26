@@ -12,7 +12,8 @@ pub use state::{DocMeta, DocSource};
 pub use txn::Txn;
 pub use view::ReadView;
 
-use state::{Entry, State};
+pub(crate) use state::Entry;
+use state::State;
 use std::any::TypeId;
 use std::sync::Arc;
 

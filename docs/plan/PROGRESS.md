@@ -85,3 +85,6 @@ R1-06 done: 15 tests, mutation check on accept failed 4 tests then restored.
 
 ## R1-06 Effects, jobs, inbox, scheduler (done)
 R1-06 done: 15 tests, mutation check on accept failed 4 tests then restored.
+
+## R1-07 Event bus, undo, contributions (done)
+R1-07 done: 16 tests, mutation (redo not cleared) caught.

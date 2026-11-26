@@ -1,9 +1,11 @@
 //! The read side: a cheap consistent snapshot of one store version.
 
 use super::slice::{Slice, StoreError};
+use super::state::Entry;
 use super::state::{DocMeta, State, downcast};
 use crate::blobs::{BlobData, BlobInfo};
 use std::any::TypeId;
+use std::collections::HashMap;
 use std::sync::Arc;
 use sx_contracts::ids::{BlobId, DocumentId};
 
@@ -25,6 +27,11 @@ impl std::fmt::Debug for ReadView {
 impl ReadView {
     pub(crate) fn new(state: Arc<State>) -> Self {
         Self { state }
+    }
+
+    /// The raw per-document slice entries; undo compares them by pointer.
+    pub(crate) fn doc_entries(&self, id: DocumentId) -> Option<&HashMap<TypeId, Entry>> {
+        self.state.docs.get(&id).map(|d| &d.slices)
     }
 
     /// Store version of this snapshot.

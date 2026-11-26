@@ -10,10 +10,14 @@ pub use policy::{AllowAll, SystemPolicy, check as check_policy, origin_allowed};
 
 use crate::command::Registry;
 use crate::command::{CommandError, CommandRequest, Ctx, Outbox, ReadView};
+use crate::events::{Emitted, EventBus};
 use crate::runtime::Runtime;
+use crate::scheduler::{Clock, SystemClock};
 use crate::store::Store;
+use crate::undo::{UndoConfig, UndoManager, UndoState};
 use std::collections::VecDeque;
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::Arc;
 use std::time::Instant;
 use sx_contracts::ids::DocumentId;
 use sx_contracts::origin::Origin;
@@ -115,7 +119,7 @@ pub trait PostCommit: Send {
 /// What a successful pipeline run hands back.
 struct Executed {
     output: serde_json::Value,
-    queued: Vec<CommandRequest>,
+    queued: Vec<(CommandRequest, Origin)>,
 }
 
 /// Owns the registry and the store and runs every command through the pipeline.
@@ -126,6 +130,9 @@ pub struct Dispatcher {
     hooks: Vec<Box<dyn PostCommit>>,
     observer: Box<dyn Observer>,
     runtime: Option<Runtime>,
+    events: EventBus,
+    undo: UndoManager,
+    clock: Arc<dyn Clock>,
 }
 
 /// One inbox message after it went through the pipeline.
@@ -141,7 +148,9 @@ pub struct Pumped {
 
 impl Dispatcher {
     /// A dispatcher over `registry` and `store` with no system policy and the tracing observer.
-    pub fn new(registry: Registry, store: Store) -> Self {
+    pub fn new(mut registry: Registry, store: Store) -> Self {
+        // The bus moves out of the registry: only the dispatcher delivers events.
+        let events = registry.take_events();
         Self {
             registry,
             store,
@@ -149,7 +158,82 @@ impl Dispatcher {
             hooks: Vec::new(),
             observer: Box::new(TracingObserver),
             runtime: None,
+            events,
+            undo: UndoManager::new(UndoConfig::default()),
+            clock: Arc::new(SystemClock::default()),
         }
+    }
+
+    /// Replaces the undo limits (the editor uses the defaults: 50 steps, 5 canvas snapshots).
+    pub fn set_undo_config(&mut self, config: UndoConfig) {
+        self.undo = UndoManager::new(config);
+    }
+
+    /// Replaces the clock used for undo coalescing.
+    pub fn set_clock(&mut self, clock: Arc<dyn Clock>) {
+        self.clock = clock;
+    }
+
+    /// How many steps `doc` can undo and redo.
+    pub fn undo_state(&self, doc: DocumentId) -> UndoState {
+        self.undo.state(doc)
+    }
+
+    /// Undoes the newest step of `doc`; false when there is nothing to undo. Commits a new version and marks
+    /// the document as changed.
+    pub fn undo(&mut self, doc: DocumentId) -> Result<bool, CommandError> {
+        self.step(doc, true)
+    }
+
+    /// Redoes the last undone step of `doc`; false when there is nothing to redo.
+    pub fn redo(&mut self, doc: DocumentId) -> Result<bool, CommandError> {
+        self.step(doc, false)
+    }
+
+    fn step(&mut self, doc: DocumentId, undoing: bool) -> Result<bool, CommandError> {
+        // The document must exist; its history may still be empty.
+        if self.store.view().doc(doc).is_none() {
+            return Err(CommandError::NoDocument);
+        }
+        // Without a document there is nothing to undo.
+        let taken = if undoing {
+            self.undo.take_undo(doc)
+        } else {
+            self.undo.take_redo(doc)
+        };
+        // Empty stack: nothing to do, nothing committed.
+        let Some(step) = taken else {
+            return Ok(false);
+        };
+        // Empty stack: report false.
+        let entries = if undoing {
+            step.undo_entries()
+        } else {
+            step.redo_entries()
+        };
+        let mut txn = self.store.begin();
+        // Put every touched slice back, then flag the document as modified.
+        let applied = entries
+            .iter()
+            .try_for_each(|(ty, entry)| txn.doc_restore(doc, *ty, entry.clone()))
+            .and_then(|()| txn.doc_set_dirty(doc, true));
+        // A failed restore leaves the store untouched and the step where it was.
+        if applied.is_err() || self.store.commit(txn).is_err() {
+            if undoing {
+                self.undo.push_undo(doc, step);
+            } else {
+                self.undo.push_redo(doc, step);
+            }
+            // Roll the step back where it came from.
+            return Err(CommandError::Internal);
+        }
+        // The step moves to the opposite stack.
+        if undoing {
+            self.undo.push_redo(doc, step);
+        } else {
+            self.undo.push_undo(doc, step);
+        }
+        Ok(true)
     }
 
     /// Replaces the system policy.
@@ -232,11 +316,13 @@ impl Dispatcher {
         let root = self.execute(&request, 0)?;
         let mut follow_ups = Vec::new();
         // Generation 1 is what the request queued; each follow-up's own queue is one generation deeper.
-        let mut queue: VecDeque<(CommandRequest, usize)> = root.queued.into_iter().map(|r| (r, 1)).collect();
+        let mut queue: VecDeque<(CommandRequest, Origin, usize)> =
+            root.queued.into_iter().map(|(r, o)| (r, o, 1)).collect();
         // FIFO: the oldest follow-up runs first.
-        while let Some((next, depth)) = queue.pop_front() {
+        while let Some((next, origin, depth)) = queue.pop_front() {
             // A runaway chain or fan-out is cut off, reported once, and the rest of the queue is dropped.
             if depth > MAX_CHAIN_DEPTH || follow_ups.len() >= MAX_FOLLOW_UPS {
+                tracing::error!(target: "sx::command", command = %next.id, depth, "follow-up chain cut off");
                 follow_ups.push(FollowUp {
                     id: next.id.into_owned(),
                     result: Err(CommandError::Failed {
@@ -246,11 +332,11 @@ impl Dispatcher {
                 });
                 break;
             }
-            // Follow-ups keep the origin, so the same policy applies (I3); `force` is never inherited.
+            // Follow-ups keep the origin (events: Origin::Event), so the same policy applies (I3); `force` is never inherited.
             let sub = Request {
                 id: next.id.clone().into_owned(),
                 params: next.params,
-                origin: request.origin,
+                origin,
                 target: request.target,
                 force: false,
             };
@@ -258,7 +344,7 @@ impl Dispatcher {
             let result = match self.execute(&sub, depth) {
                 Ok(done) => {
                     // Its own follow-ups go to the back of the queue.
-                    queue.extend(done.queued.into_iter().map(|r| (r, depth + 1)));
+                    queue.extend(done.queued.into_iter().map(|(r, o)| (r, o, depth + 1)));
                     Ok(done.output)
                 }
                 Err(e) => Err(e),
@@ -335,8 +421,17 @@ impl Dispatcher {
         // 8. commit
         let (txn, queued, mut outbox) = ctx.into_parts();
         let version = self.store.commit(txn).map_err(|_| CommandError::Internal)?;
-        // 9-13. undo, effects, jobs, timers, events: hooks, only after the commit (I8).
         let after = self.store.view();
+        // 9. undo: editor documents only, and only when the command changed something in its document.
+        if meta.undoable
+            && let Some(doc) = target
+        {
+            self.undo
+                .record(doc, &view, &after, meta.undo_coalesce_key, self.clock.now());
+        }
+        // Histories of closed documents go away with them.
+        self.undo.prune(&after);
+        // 10-12. effects, jobs, timers: hooks, only after the commit (I8).
         // Each hook sees the same committed state and shares the outbox.
         for hook in &mut self.hooks {
             let mut committed = Committed {
@@ -351,6 +446,12 @@ impl Dispatcher {
                 tracing::error!(target: "sx::command", command = %request.id, "post-commit hook panicked");
             }
         }
+        // 13. events: subscribers see the committed state and may only enqueue; their commands run as Origin::Event.
+        let emitted = outbox.take::<Emitted>();
+        let reactions = self.events.deliver(&emitted, &after);
+        let mut queued: Vec<(CommandRequest, Origin)> =
+            queued.into_iter().map(|r| (r, request.origin)).collect();
+        queued.extend(reactions.into_iter().map(|r| (r, Origin::Event)));
         Ok(Executed { output, queued })
     }
 }

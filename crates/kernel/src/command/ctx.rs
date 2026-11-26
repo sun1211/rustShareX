@@ -3,6 +3,7 @@
 
 use super::CommandError;
 use crate::effects::Effect;
+use crate::events::Emitted;
 use crate::jobs::JobSpec;
 use crate::scheduler::{TimerKey, TimerOp};
 use crate::store::{Slice, Store, StoreError, Txn};
@@ -10,6 +11,7 @@ use std::any::{Any, TypeId};
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::time::Duration;
+use sx_contracts::events::Event;
 use sx_contracts::ids::DocumentId;
 use sx_contracts::origin::Origin;
 
@@ -133,6 +135,11 @@ impl Ctx {
     /// The outbox for post-commit items.
     pub fn outbox(&mut self) -> &mut Outbox {
         &mut self.outbox
+    }
+
+    /// Emits an event; it reaches subscribers only after this command commits.
+    pub fn emit<E: Event>(&mut self, event: E) {
+        self.outbox.push(Emitted::new(event));
     }
 
     /// Records a side effect to run after commit, in recorded order.
