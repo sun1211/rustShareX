@@ -1,0 +1,24 @@
+[package]
+name = "sx-feature-permissions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# Re-exports the kernel test kit for crates that test this feature (`sx_kernel::testing`).
+testing = ["sx-kernel/testing"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+sx-contracts = { path = "../../../crates/contracts", version = "0.0.0" }
+sx-kernel = { path = "../../../crates/kernel", version = "0.0.0" }
+sx-platform = { path = "../../../crates/platform", version = "0.0.0" }
+
+[dev-dependencies]
+sx-kernel = { path = "../../../crates/kernel", version = "0.0.0", features = ["testing"] }
+sx-platform = { path = "../../../crates/platform", version = "0.0.0", features = ["fake"] }
+
+[lints]
+workspace = true

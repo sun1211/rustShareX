@@ -1,0 +1,54 @@
+//! The `permissions` core feature: the macOS permission checklist, the onboarding decision and the OS pages
+//! (architect §5.5, plan R4-03).
+//!
+//! Original: none (macOS TCC is new). Ported from: `$TS packages/core/src/services/permission-service.ts`. No window
+//! here: the onboarding window (R5-15) reads `PermissionsState`.
+
+pub mod commands;
+pub mod rules;
+pub mod state;
+
+pub use state::{PermissionsEnv, PermissionsState};
+
+use std::sync::Arc;
+use sx_kernel::{Feature, FeatureKind, InstallError, Installer};
+use sx_platform::bundle::Platform;
+
+/// The feature. Holds the OS handles its effects use.
+pub struct Permissions {
+    env: PermissionsEnv,
+}
+
+impl Permissions {
+    /// Permissions over the platform's inspector and launcher.
+    pub fn new(platform: &Platform) -> Self {
+        Self {
+            env: PermissionsEnv {
+                inspector: Arc::clone(&platform.permissions),
+                launcher: Arc::clone(&platform.launcher),
+            },
+        }
+    }
+}
+
+impl Feature for Permissions {
+    fn id(&self) -> &'static str {
+        "permissions"
+    }
+
+    fn kind(&self) -> FeatureKind {
+        FeatureKind::Core
+    }
+
+    fn requires(&self) -> &'static [&'static str] {
+        &[]
+    }
+
+    fn install(&self, ins: &mut Installer) -> Result<(), InstallError> {
+        // The OS handles first: effects read them from this slice.
+        ins.slice(false, self.env.clone())?;
+        // The checklist the onboarding window reads.
+        ins.slice(true, PermissionsState::default())?;
+        commands::install(ins)
+    }
+}

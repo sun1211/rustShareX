@@ -1,0 +1,22 @@
+[package]
+name = "sx-sxcu"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sx-sharex-json = { path = "../sharex-json", version = "0.0.0" }
+sx-http-codec = { path = "../http-codec", version = "0.0.0" }
+fancy-regex.workspace = true
+regex.workspace = true
+serde_json.workspace = true
+sxd-document.workspace = true
+sxd-xpath.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

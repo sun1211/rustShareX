@@ -27,8 +27,8 @@ Seeded from architect §19.3 (SD1–SD6) and report §6. Status `planned` = chos
 | `image`, `zune-jpeg`, `jpeg-encoder`, `gif`, `webp` | Image codecs | MIT/Apache-2.0 | libs/codecs | pure (WebP encoder: **C**) | R3-03 | planned |
 | `zip` | Archives, `.sxcu` bundles, backups (`deflate-flate2-zlib-rs` only: no bzip2/zstd/lzma/AES, so no C code) | MIT | libs/zip-safe | pure | SD5 / R2-07 | in use |
 | `quick-xml` | XML (settings, XPath input); `libs/history-format` reads `History.xml` with it (no features) | MIT | libs | pure | SD5 / R2-09 | in use (`libs/history-format`) |
-| `sxd-xpath` | XPath 1.0 for custom uploaders | MIT/Apache-2.0 | libs/sxcu | pure | ADR 0016 | planned |
-| `fancy-regex`, `regex` | .NET-compatible and plain regex (`regex` in use: contracts redaction, tools-data ping parsing) | MIT/Apache-2.0 | libs | pure | ADR 0016 | in use (`regex`) |
+| `sxd-xpath`, `sxd-document` | XPath 1.0 for custom uploaders (`sxd-document` parses the XML the expression runs on) | MIT/Apache-2.0 | libs/sxcu | pure | ADR 0016 | in use (`libs/sxcu`) |
+| `fancy-regex`, `regex` | .NET-compatible and plain regex (`regex` in use: contracts redaction, tools-data ping parsing; `fancy-regex` in use: `libs/sxcu` `{regex:}` with a backtrack limit) | MIT/Apache-2.0 | libs | pure | ADR 0016 | in use |
 | `rusqlite` (bundled) | History database | MIT | features/domain/history, platform | **C** (SQLite) | ADR 0011 | planned |
 | `global-hotkey`, `tray-icon`, `muda` | Hotkeys, tray, menus | MIT/Apache-2.0 | platform (`native`) | pure (Linux: GTK) | SD5 / RS3 | planned |
 | `arboard` | Clipboard | MIT/Apache-2.0 | platform (`native`) | pure | SD5 | planned |
