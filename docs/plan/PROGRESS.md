@@ -103,3 +103,6 @@ R1-10 partial: 17 platform tests + FsWriter test pass; mutation (single-instance
 
 ## R1-10 Platform traits A + fakes + contract suites: files, system, shell (partial)
 R1-10 partial: 17 platform tests + FsWriter test pass; mutation (single-instance lock ignored) caught.
+
+## R1-11, R2-01, R2-05, R2-08, R2-10, R2-11, R2-16
+R1-11 partial (28 platform tests; hotkey fake bug found and fixed). R2-01 done (36+2 tests, 288 fixtures). R2-05 partial (oracle 2112/2112). R2-10/R2-11 done (oracle 336/336). R2-08, R2-16 partial. `cargo xtask ci` green, 457 tests.

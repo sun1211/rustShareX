@@ -6,21 +6,33 @@
 //! available under the `fake` feature.
 #![forbid(unsafe_code)]
 
+pub mod bundle;
+pub mod capture;
+pub mod clipboard;
 pub mod dialogs;
+pub mod displays;
 pub mod error;
 pub mod fs;
+pub mod history_db;
+pub mod input;
 pub mod integration;
 pub mod launcher;
+pub mod media;
+pub mod ml;
 pub mod native;
+pub mod net;
+pub mod ocr;
 pub mod permissions;
 pub mod policy;
 pub mod print;
 pub mod process;
+pub mod secure_store;
 pub mod single_instance;
 pub mod sound;
 pub mod time;
 pub mod tray;
 pub mod updater;
+pub mod windows;
 
 #[cfg(any(test, feature = "fake"))]
 pub mod contract;
@@ -31,3 +43,5 @@ pub use error::{PlatformError, PlatformResult};
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_r111;

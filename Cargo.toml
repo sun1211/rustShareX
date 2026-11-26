@@ -10,6 +10,7 @@ version = "0.0.0"
 
 # Shared dependency versions (append-only, sorted; every entry also needs a row in docs/dependencies.md).
 [workspace.dependencies]
+png = { version = "0.17", default-features = false }
 proc-macro2 = { version = "1", default-features = false, features = ["span-locations"] }
 bitflags = "2"
 proptest = "1"
@@ -25,6 +26,10 @@ fluent-bundle = "0.16"
 unic-langid = "0.9"
 toml = { version = "0.8", default-features = false, features = ["parse"] }
 syn = { version = "2", default-features = false, features = ["full", "parsing", "printing", "visit", "proc-macro"] }
+hmac = "0.12"
+md-5 = "0.10"
+sha1 = "0.10"
+sha2 = "0.10"
 
 # Lint policy of convention §7; every crate opts in with `[lints] workspace = true`.
 [workspace.lints.rust]

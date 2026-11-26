@@ -56,29 +56,29 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | R1-08 | Kernel F: i18n, persistence helpers, observability and redaction | KERN | M | any | R1-05, R1-12 | P1-04 | done | copilot-cli | Fluent catalogs per feature with live language switch and English then humanized-key fallback; versioned read with migration chain, atomic-write effect and debounce; tracing layer that redacts messages and drops non-allow-listed fields, log ring buffer and opt-in Perf; cargo xtask i18n checks keys against en.ftl. (handoffs/R1-08.md) |
 | R1-09 | Kernel G: test kit and robustness harness | KERN | M | any | R1-06, R1-07, R1-10, R1-11 | — | todo |  |  |
 | R1-10 | Platform traits A + fakes + contract suites: files, system, shell | PLAT | L | any | R1-01 | P1-05 | partial | copilot-cli | 13 trait groups (FileSystem, FileWatcher, Paths, Launcher, ProcessRunner, Tray, Dialogs, SoundPlayer, Printer, Integration, PolicySource, PermissionInspector, SingleInstance, Updater, Clock, Random) with typed PlatformError; in-memory fakes; generic contract suites run against every fake; Unsupported implements every fallible trait; kernel FsWriter backs persist AtomicWriter with the platform FileSystem. (handoffs/R1-10.md) |
-| R1-11 | Platform traits B + fakes + contract suites: capture, input, media, network, data | PLAT | L | any | R1-01, R1-02 | — | todo |  |  |
+| R1-11 | Platform traits B + fakes + contract suites: capture, input, media, network, data | PLAT | L | any | R1-01, R1-02 | — | partial | copilot-cli | (handoffs/R1-11.md) |
 | R1-12 | Error and message conventions | KERN | S | any | R0-01 | — | done | copilot-cli | Message, SxError, describe, redact; 18 TS redact cases pass (handoffs/R1-12.md) |
 
 ## R2 · [`phase-R2-libraries.md`](phase-R2-libraries.md)
 
 | ID | Title | Lane | Size | Fit | Depends on | Ports | Status | Owner | Notes |
 |---|---|---|---|---|---|---|---|---|---|
-| R2-01 | `libs/sharex-json`: Newtonsoft-compatible JSON conventions | LIB | M | any | R0-08, R1-12 | P1-07 | todo |  |  |
+| R2-01 | `libs/sharex-json`: Newtonsoft-compatible JSON conventions | LIB | M | any | R0-08, R1-12 | P1-07 | done | copilot-cli | (handoffs/R2-01.md) |
 | R2-02 | `libs/config` A: ApplicationConfig schema, defaults, migrations | LIB | L | any | R2-01, R1-01 | P1-15 | todo |  |  |
 | R2-03 | `libs/config` B: TaskSettings, effective settings, workflows, quick tasks | LIB | L | any | R2-02 | P1-16, P1-17 | todo |  |  |
 | R2-04 | `libs/config` C: UploadersConfig with secret split; personal folder and backup rules | LIB | M | any | R2-02 | P1-19, P1-22 | todo |  |  |
-| R2-05 | `libs/name-pattern` and file-name rules | LIB | M | any | R1-02 | P1-08, P1-06 | todo |  |  |
+| R2-05 | `libs/name-pattern` and file-name rules | LIB | M | any | R1-02 | P1-08, P1-06 | partial | copilot-cli | (handoffs/R2-05.md) |
 | R2-06 | `libs/tokens` and `libs/color` | LIB | M | any | R2-01 | P1-09 | todo |  |  |
 | R2-07 | `libs/zip-safe`: `.sxb` and `.sxie` containers | LIB | S | any | R0-08 | P1-10 | todo |  |  |
-| R2-08 | `libs/http-codec`: multipart, query, SigV4, OAuth 1.0a, OAuth 2 + PKCE flows | UP | M | any | R1-12 | P1-11 | todo |  |  |
+| R2-08 | `libs/http-codec`: multipart, query, SigV4, OAuth 1.0a, OAuth 2 + PKCE flows | UP | M | any | R1-12 | P1-11 | partial | copilot-cli | (handoffs/R2-08.md) |
 | R2-09 | `libs/history-format`: legacy history readers, row mapping, filters | LIB | S | any | R2-01 | P1-12 | todo |  |  |
-| R2-10 | `libs/ffmpeg` A: `ArgumentBuilder` and every argv | LIB | L | any | R1-01 | P1-13 | todo |  |  |
-| R2-11 | `libs/ffmpeg` B: progress, device-list and version parsers | LIB | S | any | R0-08 | P1-14 | todo |  |  |
+| R2-10 | `libs/ffmpeg` A: `ArgumentBuilder` and every argv | LIB | L | any | R1-01 | P1-13 | done | copilot-cli | (handoffs/R2-10.md) |
+| R2-11 | `libs/ffmpeg` B: progress, device-list and version parsers | LIB | S | any | R0-08 | P1-14 | done | copilot-cli | (handoffs/R2-11.md) |
 | R2-12 | `libs/metadata`: readers and stripper | LIB | L | any | R0-08 | P2-22 | todo |  |  |
 | R2-13 | `libs/cli-args` and `libs/native-message` | LIB | S | any | R1-01 | P1-21 | todo |  |  |
 | R2-14 | `libs/pipeline-plan`: pure task pipeline planning | LIB | L | any | R2-03, R2-06 | P1-20 | todo |  |  |
 | R2-15 | `libs/hotkeys-model`: key model, per-OS defaults, conflicts | LIB | S | any | R1-01 | P1-18 | todo |  |  |
-| R2-16 | `libs/capture-math` and `libs/recording-model` | LIB | M | any | R1-02, R2-10 | P2-20 | todo |  |  |
+| R2-16 | `libs/capture-math` and `libs/recording-model` | LIB | M | any | R1-02, R2-10 | P2-20 | partial | copilot-cli | (handoffs/R2-16.md) |
 | R2-17 | `libs/tools-data`: non-image tool logic | LIB | L | any | R2-06, R2-08 | P2-21, P2-25, P2-27 | todo |  |  |
 | R2-18 | `libs/menu-model`: main menu, tray menu, actions toolbar, quick task menu | LIB | S | any | R1-01, R2-03 | — | todo |  |  |
 

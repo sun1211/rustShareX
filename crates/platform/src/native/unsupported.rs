@@ -2,21 +2,41 @@
 //!
 //! Original: none. Each native card replaces the stubs of its traits; nothing may silently succeed here.
 
+use crate::capture::{
+    CaptureSupport, CapturedFrame, CursorSnapshot, CursorSource, DesktopWallpaper, DisplayCaptureRequest,
+    ScreenCapturer, WallpaperReader, WindowCaptureRequest,
+};
+use crate::clipboard::{Clipboard, ClipboardKind};
 use crate::dialogs::{Dialogs, FileDialogOptions};
+use crate::displays::{DisplayInfo, Displays, DisplaysSink};
 use crate::error::{PlatformError, PlatformResult};
 use crate::fs::{DirEntry, FileStat, FileSystem, FileWatcher, WatchHandle, WatchSink};
+use crate::history_db::{HistoryDb, HistoryFilter, HistoryItem, HistoryRecord};
+use crate::input::{GlobalHotkeys, HotkeySink, HotkeyStatus, InputHooks, InputSynthesizer, MouseSink};
 use crate::integration::{Integration, IntegrationKind};
 use crate::launcher::Launcher;
+use crate::media::{MediaDevice, MediaDevices, PcmStream, SystemAudio};
+use crate::ml::{MlDevice, MlRuntime, MlSession, ModelSource};
+use crate::net::{
+    FtpAccount, FtpClient, HttpClient, HttpOptions, HttpRequest, HttpResponse, InterfaceCounters,
+    MailMessage, NetworkStats, OAuthRedirectReceiver, RedirectListener, RemoteSession, SftpAccount,
+    SftpClient, SmtpAccount, SmtpClient,
+};
+use crate::ocr::{OcrEngine, OcrLanguage, OcrOptions, OcrResult};
 use crate::permissions::{PermissionInspector, PermissionKind, PermissionStatus};
 use crate::policy::{PolicyMap, PolicySource};
 use crate::print::{PrintSettings, Printer};
 use crate::process::{Process, ProcessRunner, SpawnRequest};
+use crate::secure_store::SecureStore;
 use crate::single_instance::{ArgsSink, InstanceRole, SingleInstance};
 use crate::sound::{Sound, SoundPlayer};
 use crate::tray::{Tray, TrayMenuItem, TraySink};
 use crate::updater::{StagedUpdate, Updater};
+use crate::windows::{WindowController, WindowInfo, WindowInspector};
 use std::path::{Path, PathBuf};
-use sx_contracts::image::RgbaImage;
+use sx_contracts::cancel::Cancel;
+use sx_contracts::image::{EncodedImage, RgbaImage};
+use sx_geometry::{Physical, Point};
 
 /// The stand-in for every platform trait on an OS (or build) that has no native implementation yet.
 #[derive(Clone, Copy, Debug, Default)]
@@ -177,5 +197,233 @@ impl Updater for Unsupported {
     }
     fn apply_on_quit(&self) -> PlatformResult<()> {
         no("updater")
+    }
+}
+
+// Traits of R1-11: capture, input, media, network and data. Every method answers `Unsupported`.
+
+impl Displays for Unsupported {
+    fn list(&self) -> PlatformResult<Vec<DisplayInfo>> {
+        no("displays")
+    }
+    fn set_change_sink(&self, _: DisplaysSink) -> PlatformResult<()> {
+        no("displays")
+    }
+}
+
+impl ScreenCapturer for Unsupported {
+    fn supports(&self) -> Vec<CaptureSupport> {
+        Vec::new()
+    }
+    fn capture_displays(
+        &self,
+        _: &DisplayCaptureRequest,
+        _: &dyn Cancel,
+    ) -> PlatformResult<Vec<CapturedFrame>> {
+        no("capture.displays")
+    }
+    fn capture_window(&self, _: &WindowCaptureRequest, _: &dyn Cancel) -> PlatformResult<CapturedFrame> {
+        no("capture.window")
+    }
+}
+
+impl CursorSource for Unsupported {
+    fn snapshot(&self) -> PlatformResult<Option<CursorSnapshot>> {
+        no("capture.cursor")
+    }
+}
+
+impl WallpaperReader for Unsupported {
+    fn read(&self) -> PlatformResult<Option<DesktopWallpaper>> {
+        no("wallpaper.read")
+    }
+}
+
+impl WindowInspector for Unsupported {
+    fn active_window(&self) -> PlatformResult<Option<WindowInfo>> {
+        no("window.active")
+    }
+    fn list_windows(&self, _: bool) -> PlatformResult<Vec<WindowInfo>> {
+        no("window.list")
+    }
+}
+
+impl WindowController for Unsupported {
+    fn set_top_most(&self, _: &str, _: bool) -> PlatformResult<()> {
+        no("window.topMost")
+    }
+    fn set_borderless(&self, _: &str, _: bool) -> PlatformResult<()> {
+        no("window.borderless")
+    }
+    fn set_cursor_position(&self, _: Point<Physical>) -> PlatformResult<()> {
+        no("cursor.warp")
+    }
+}
+
+impl GlobalHotkeys for Unsupported {
+    fn register(&self, _: &str, _: &str) -> PlatformResult<()> {
+        no("hotkeys.global")
+    }
+    fn unregister(&self, _: &str) -> PlatformResult<()> {
+        no("hotkeys.global")
+    }
+    fn status(&self, _: &str) -> HotkeyStatus {
+        HotkeyStatus::Failed("not supported on this platform".into())
+    }
+    fn set_sink(&self, _: HotkeySink) -> PlatformResult<()> {
+        no("hotkeys.global")
+    }
+}
+
+impl InputSynthesizer for Unsupported {
+    fn scroll(&self, _: Point<Physical>, _: i32) -> PlatformResult<()> {
+        no("input.scroll")
+    }
+    fn key(&self, _: &str) -> PlatformResult<()> {
+        no("input.key")
+    }
+}
+
+impl InputHooks for Unsupported {
+    fn start(&self, _: MouseSink) -> PlatformResult<()> {
+        no("input.hooks")
+    }
+    fn stop(&self) -> PlatformResult<()> {
+        no("input.hooks")
+    }
+}
+
+impl Clipboard for Unsupported {
+    fn supports(&self) -> Vec<ClipboardKind> {
+        Vec::new()
+    }
+    fn read_text(&self) -> PlatformResult<Option<String>> {
+        no("clipboard.text")
+    }
+    fn write_text(&self, _: &str) -> PlatformResult<()> {
+        no("clipboard.text")
+    }
+    fn read_image(&self) -> PlatformResult<Option<EncodedImage>> {
+        no("clipboard.image")
+    }
+    fn write_image(&self, _: &[u8]) -> PlatformResult<()> {
+        no("clipboard.image")
+    }
+    fn read_files(&self) -> PlatformResult<Vec<PathBuf>> {
+        no("clipboard.files")
+    }
+    fn write_files(&self, _: &[PathBuf]) -> PlatformResult<()> {
+        no("clipboard.files")
+    }
+    fn read_html(&self) -> PlatformResult<Option<String>> {
+        no("clipboard.html")
+    }
+    fn write_html(&self, _: &str) -> PlatformResult<()> {
+        no("clipboard.html")
+    }
+    fn clear(&self) -> PlatformResult<()> {
+        no("clipboard")
+    }
+}
+
+impl MediaDevices for Unsupported {
+    fn audio_inputs(&self) -> PlatformResult<Vec<MediaDevice>> {
+        no("media.audioInputs")
+    }
+    fn loopback_devices(&self) -> PlatformResult<Vec<MediaDevice>> {
+        no("media.loopback")
+    }
+    fn cameras(&self) -> PlatformResult<Vec<MediaDevice>> {
+        no("media.cameras")
+    }
+}
+
+impl SystemAudio for Unsupported {
+    fn start(&self) -> PlatformResult<Box<dyn PcmStream>> {
+        no("record.systemAudio")
+    }
+}
+
+impl HttpClient for Unsupported {
+    fn request(&self, _: &HttpRequest, _: &HttpOptions<'_>) -> PlatformResult<HttpResponse> {
+        no("net.http")
+    }
+}
+
+impl FtpClient for Unsupported {
+    fn connect(&self, _: &FtpAccount, _: &dyn Cancel) -> PlatformResult<Box<dyn RemoteSession>> {
+        no("upload.ftp")
+    }
+}
+
+impl SftpClient for Unsupported {
+    fn connect(&self, _: &SftpAccount, _: &dyn Cancel) -> PlatformResult<Box<dyn RemoteSession>> {
+        no("upload.sftp")
+    }
+}
+
+impl SmtpClient for Unsupported {
+    fn send(&self, _: &MailMessage, _: &SmtpAccount, _: &dyn Cancel) -> PlatformResult<()> {
+        no("upload.smtp")
+    }
+}
+
+impl OAuthRedirectReceiver for Unsupported {
+    fn start(&self) -> PlatformResult<Box<dyn RedirectListener>> {
+        no("oauth.redirect")
+    }
+}
+
+impl NetworkStats for Unsupported {
+    fn counters(&self) -> PlatformResult<Vec<InterfaceCounters>> {
+        no("net.stats")
+    }
+}
+
+impl SecureStore for Unsupported {
+    fn get(&self, _: &str) -> PlatformResult<Option<String>> {
+        no("secureStore")
+    }
+    fn set(&self, _: &str, _: &str) -> PlatformResult<()> {
+        no("secureStore")
+    }
+    fn delete(&self, _: &str) -> PlatformResult<()> {
+        no("secureStore")
+    }
+}
+
+impl HistoryDb for Unsupported {
+    fn add(&self, _: &HistoryItem) -> PlatformResult<i64> {
+        no("history")
+    }
+    fn query(&self, _: &HistoryFilter) -> PlatformResult<Vec<HistoryRecord>> {
+        no("history")
+    }
+    fn by_ids(&self, _: &[i64]) -> PlatformResult<Vec<HistoryRecord>> {
+        no("history")
+    }
+    fn update(&self, _: &HistoryRecord) -> PlatformResult<()> {
+        no("history")
+    }
+    fn delete(&self, _: &[i64]) -> PlatformResult<()> {
+        no("history")
+    }
+    fn import_legacy(&self, _: &[HistoryItem]) -> PlatformResult<()> {
+        no("history")
+    }
+}
+
+impl OcrEngine for Unsupported {
+    fn languages(&self) -> PlatformResult<Vec<OcrLanguage>> {
+        no("ocr")
+    }
+    fn recognize(&self, _: &EncodedImage, _: &OcrOptions, _: &dyn Cancel) -> PlatformResult<OcrResult> {
+        no("ocr")
+    }
+}
+
+impl MlRuntime for Unsupported {
+    fn load(&self, _: &ModelSource, _: MlDevice) -> PlatformResult<Box<dyn MlSession>> {
+        no("ml")
     }
 }

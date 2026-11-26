@@ -222,8 +222,10 @@ pub fn layers(args: &[String]) -> Result<(), String> {
                     .libs
                     .get(pkg.dir.trim_start_matches("libs/"))
                     .is_some_and(|list| list.iter().any(|l| l == dep.dir.trim_start_matches("libs/")));
+            // The one documented exception: platform traits speak in geometry types (architect §5.1 table, §A.12).
+            let platform_geometry = pkg.dir == "crates/platform" && dep.dir == "libs/geometry";
             // Anything not explicitly allowed is a violation.
-            if !allowed {
+            if !allowed && !platform_geometry {
                 errors.push(format!(
                     "{} (L{level}) -> {} (L{dep_level}): upward or sideways dependency",
                     pkg.name, dep.name

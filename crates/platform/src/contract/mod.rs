@@ -6,9 +6,11 @@
 //! `packages/core/test/interfaces/`.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod data;
 mod files;
 mod system;
 
+pub use data::{clipboard, history_db, http_client, secure_store};
 pub use files::{file_system, file_watcher};
 pub use system::{
     UpdaterCase, clock, dialogs_cancel, integration, launcher, permissions, policy_source, printer,

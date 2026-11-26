@@ -1,0 +1,12 @@
+[package]
+name = "sx-capture-math"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sx-geometry = { path = "../geometry", version = "0.0.0" }
+
+[lints]
+workspace = true

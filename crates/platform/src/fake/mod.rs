@@ -3,10 +3,25 @@
 //! Every fake is cheap to clone; clones share their state, so a test keeps one handle and gives another to the
 //! code under test. Each fake passes the generic contract suite of its trait (`crate::contract`).
 
+// Edition 2021 has no let-chains and the fakes keep shared-callback types inline for readability.
+#![allow(clippy::collapsible_if, clippy::type_complexity)]
+
+mod capture;
+mod data;
 mod fs;
+mod input;
+mod net;
 mod system;
 
+pub use capture::{FakeCursorAndWallpaper, FixtureScreenCapturer, ScriptedWindowInspector};
+pub use data::{FakeMl, FakeOcr, MemoryHistoryDb, MemorySecureStore, ModelFn, StoreCalls};
 pub use fs::{FakePaths, ManualWatcher, MemoryFileSystem};
+pub use input::{
+    FakeGlobalHotkeys, FakeInputHooks, FakeInputSynthesizer, FakeMediaDevices, InputCall, RecordingClipboard,
+};
+pub use net::{
+    Exchange, FakeNetworkStats, FakeRedirectReceiver, FakeRemoteServers, FakeSmtp, ReplayHttpClient,
+};
 pub use system::{
     FakeClock, FakeIntegration, FakePermissions, FakePolicySource, FakeProcessRunner, FakeSingleInstance,
     FakeUpdater, LaunchCall, ProcessRule, RecordingLauncher, RecordingPrinter, RecordingSoundPlayer,

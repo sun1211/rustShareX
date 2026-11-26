@@ -23,7 +23,8 @@ Seeded from architect §19.3 (SD1–SD6) and report §6. Status `planned` = chos
 | `accesskit` | UI inspection for E2E | MIT/Apache-2.0 | shell, control | pure | RS5 | planned |
 | `skia-safe` | Raster, effects, annotations, text | MIT (Skia: BSD-3-Clause) | libs/raster | **C/C++** (prebuilt Skia binaries or source build) | SD2 / ADR 0006 | planned |
 | `tiny-skia`, `cosmic-text` | Raster fallback if RS2 prefers it | BSD-3-Clause / MIT-Apache-2.0 | libs/raster | pure | ADR 0006 | planned |
-| `image`, `png`, `zune-jpeg`, `jpeg-encoder`, `gif`, `webp` | Image codecs | MIT/Apache-2.0 | libs/codecs | pure (WebP encoder: **C**) | R3-03 | planned |
+| `png` | Decode the PNG display fixtures of `FixtureScreenCapturer` (fake feature and tests only) | MIT/Apache-2.0 | platform (`fake`) | pure | R1-11 | in use |
+| `image`, `zune-jpeg`, `jpeg-encoder`, `gif`, `webp` | Image codecs | MIT/Apache-2.0 | libs/codecs | pure (WebP encoder: **C**) | R3-03 | planned |
 | `zip` | Archives, `.sxcu` bundles, backups | MIT | libs/zip-safe | pure | SD5 | planned |
 | `quick-xml` | XML (settings, XPath input) | MIT | libs | pure | SD5 | planned |
 | `sxd-xpath` | XPath 1.0 for custom uploaders | MIT/Apache-2.0 | libs/sxcu | pure | ADR 0016 | planned |
@@ -45,6 +46,7 @@ Seeded from architect §19.3 (SD1–SD6) and report §6. Status `planned` = chos
 | `ort` | ONNX runtime for OCR/ML | MIT/Apache-2.0 | platform (OCR) | **C++ / prebuilt** (downloaded on demand) | ADR 0014 | planned |
 | `syn`, `proc-macro2`, `walkdir` | xtask checkers | MIT/Apache-2.0 | xtask | pure | R0-03..R0-06 | planned |
 | `proptest` | Property tests | Apache-2.0/MIT | dev-dependencies | pure | convention §2 | in use |
+| `sha1`, `sha2`, `md-5`, `hmac` (RustCrypto) | SHA-1/256/512 and MD5 digests, HMAC (SigV4, OAuth 1.0a, PKCE, upload hashes) | MIT/Apache-2.0 | libs/http-codec | pure | R2-08 | in use |
 | `insta`, `assert_cmd`, `egui_kittest` | Snapshot, CLI and UI tests | Apache-2.0/MIT | dev-dependencies | pure | convention §2 | planned |
 | `cargo-deny`, `cargo-nextest`, `cargo-llvm-cov`, `cargo-fuzz` | Tooling (not linked) | MIT/Apache-2.0 | CI | tools | convention §2 | planned |
 | FFmpeg (binary) | Recorder and video tools, run as a child process | LGPL/GPL build | not linked | **prebuilt** (on demand, checksum, D14) | ADR 0009 | planned |

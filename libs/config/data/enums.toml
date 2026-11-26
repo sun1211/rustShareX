@@ -1,0 +1,347 @@
+# Enum members and numeric values of the original (`$ORIG`, pinned commit 6f1119d1) for every enum the settings
+# reference uses. Read by `cargo xtask gen-config`. Regenerate when the pin moves.
+
+[AIProvider]
+flags = false
+members = ["OpenAI", "Gemini", "OpenRouter", "OpenAILegacy"]
+values = [0, 1, 2, 3]
+
+[AccountType]
+flags = false
+members = ["Anonymous", "User"]
+values = [0, 1]
+
+[AfterCaptureTasks]
+flags = true
+members = ["None", "ShowQuickTaskMenu", "ShowAfterCaptureWindow", "BeautifyImage", "AddImageEffects", "AnnotateImage", "CopyImageToClipboard", "PinToScreen", "SendImageToPrinter", "SaveImageToFile", "SaveImageToFileWithDialog", "SaveThumbnailImageToFile", "PerformActions", "CopyFileToClipboard", "CopyFilePathToClipboard", "CopyFolderPathToClipboard", "ShowInExplorer", "AnalyzeImage", "ScanQRCode", "DoOCR", "ShowBeforeUploadWindow", "UploadImageToHost", "DeleteFile"]
+values = [0, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576, 2097152]
+
+[AfterUploadTasks]
+flags = true
+members = ["None", "ShowAfterUploadWindow", "UseURLShortener", "ShareURL", "CopyURLToClipboard", "OpenURL", "ShowQRCode"]
+values = [0, 1, 2, 4, 8, 16, 32]
+
+[AmazonS3StorageClass]
+flags = false
+members = ["STANDARD", "STANDARD_IA", "ONEZONE_IA", "INTELLIGENT_TIERING"]
+values = [0, 1, 2, 3]
+
+[ArrowStyle]
+flags = false
+members = ["Classic", "Modern", "Double", "Basic", "Line"]
+values = [0, 1, 2, 3, 4]
+
+[BMPBitDepth]
+flags = false
+members = ["Automatic", "Bit32", "Bit24"]
+values = [0, 1, 2]
+
+[BackgroundRemovalDevice]
+flags = false
+members = ["Auto", "GPU", "CPU"]
+values = [0, 1, 2]
+
+[BorderStyle]
+flags = false
+members = ["Solid", "Dash", "Dot", "DashDot", "DashDotDot"]
+values = [0, 1, 2, 3, 4]
+
+[BoxShareAccessLevel]
+flags = false
+members = ["Open", "Company", "Collaborators"]
+values = [0, 1, 2]
+
+[BrowserProtocol]
+flags = false
+members = ["http", "https", "ftp", "ftps", "file", "sftp"]
+values = [0, 1, 2, 3, 4, 5]
+
+[CameraCaptureResolution]
+flags = false
+members = ["Size640x480", "Size1280x720", "Size1920x1080"]
+values = [0, 1, 2]
+
+[CameraOverlayPosition]
+flags = false
+members = ["TopLeft", "TopRight", "BottomLeft", "BottomRight"]
+values = [0, 1, 2, 3]
+
+[CameraOverlayShape]
+flags = false
+members = ["Rectangle", "Circle"]
+values = [0, 1]
+
+[ConverterVideoCodecs]
+flags = false
+members = ["x264", "x265", "h264_nvenc", "hevc_nvenc", "h264_amf", "hevc_amf", "h264_qsv", "hevc_qsv", "vp8", "vp9", "av1", "xvid", "gif", "webp", "apng"]
+values = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+
+[CursorType]
+flags = false
+members = ["AppStarting", "Arrow", "Cross", "Default", "Hand", "Help", "HSplit", "IBeam", "No", "NoMove2D", "NoMoveHoriz", "NoMoveVert", "PanEast", "PanNE", "PanNorth", "PanNW", "PanSE", "PanSouth", "PanSW", "PanWest", "SizeAll", "SizeNESW", "SizeNS", "SizeNWSE", "SizeWE", "UpArrow", "VSplit", "WaitCursor"]
+values = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27]
+
+[CustomUploaderBody]
+flags = false
+members = ["None", "MultipartFormData", "FormURLEncoded", "JSON", "XML", "Binary"]
+values = [0, 1, 2, 3, 4, 5]
+
+[CustomUploaderDestinationType]
+flags = true
+members = ["None", "ImageUploader", "TextUploader", "FileUploader", "URLShortener", "URLSharingService"]
+values = [0, 1, 2, 4, 8, 16]
+
+[EImageFormat]
+flags = false
+members = ["PNG", "JPEG", "GIF", "BMP"]
+values = [0, 1, 2, 3]
+
+[EditorTool]
+flags = false
+members = ["Select", "Rectangle", "Ellipse", "Line", "Arrow", "Freehand", "Text", "SpeechBalloon", "Step", "Image", "Emoji", "Cursor", "Highlight", "SmartEraser", "Blur", "Pixelate", "Magnify", "Spotlight", "Crop", "CutOut"]
+values = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+
+[FFmpegAMFQuality]
+flags = false
+members = ["speed", "balanced", "quality"]
+values = [0, 1, 2]
+
+[FFmpegAMFUsage]
+flags = false
+members = ["transcoding", "ultralowlatency", "lowlatency", "webcam", "high_quality", "lowlatency_high_quality"]
+values = [0, 1, 2, 3, 4, 5]
+
+[FFmpegAudioCodec]
+flags = false
+members = ["libvoaacenc", "libopus", "libvorbis", "libmp3lame"]
+values = [0, 1, 2, 3]
+
+[FFmpegNVENCPreset]
+flags = false
+members = ["p1", "p2", "p3", "p4", "p5", "p6", "p7"]
+values = [0, 1, 2, 3, 4, 5, 6]
+
+[FFmpegNVENCTune]
+flags = false
+members = ["hq", "ll", "ull", "lossless"]
+values = [0, 1, 2, 3]
+
+[FFmpegPaletteGenStatsMode]
+flags = false
+members = ["full", "diff", "single"]
+values = [0, 1, 2]
+
+[FFmpegPaletteUseDither]
+flags = false
+members = ["none", "bayer", "heckbert", "floyd_steinberg", "sierra2", "sierra2_4a", "sierra3", "burkes", "atkinson"]
+values = [0, 1, 2, 3, 4, 5, 6, 7, 8]
+
+[FFmpegPreset]
+flags = false
+members = ["ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow", "slower", "veryslow", "placebo"]
+values = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+
+[FFmpegQSVPreset]
+flags = false
+members = ["veryfast", "faster", "fast", "medium", "slow", "slower", "veryslow"]
+values = [0, 1, 2, 3, 4, 5, 6]
+
+[FFmpegVideoCodec]
+flags = false
+members = ["libx264", "libx265", "libvpx", "libvpx_vp9", "libxvid", "h264_nvenc", "hevc_nvenc", "h264_amf", "hevc_amf", "h264_qsv", "hevc_qsv", "gif", "libwebp", "apng"]
+values = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+
+[FTPProtocol]
+flags = false
+members = ["FTP", "FTPS", "SFTP"]
+values = [0, 1, 2]
+
+[FTPSEncryption]
+flags = false
+members = ["Explicit", "Implicit"]
+values = [0, 1]
+
+[FileDestination]
+flags = false
+members = ["Dropbox", "FTP", "OneDrive", "GoogleDrive", "Puush", "Box", "Mega", "AmazonS3", "GoogleCloudStorage", "AzureStorage", "BackblazeB2", "OwnCloud", "Immich", "MediaFire", "Pushbullet", "SendSpace", "Localhostr", "Lambda", "ImgFish", "Pomf", "Uguu", "Seafile", "Streamable", "Sul", "Lithiio", "Transfersh", "Plik", "YouTube", "SharedFolder", "Email", "CustomFileUploader"]
+values = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+
+[FileExistAction]
+flags = false
+members = ["Ask", "Overwrite", "UniqueName", "Cancel"]
+values = [0, 1, 2, 3]
+
+[GIFQuality]
+flags = false
+members = ["Default", "Bit8", "Bit4", "Grayscale", "Adaptive"]
+values = [0, 1, 2, 3, 4]
+
+[HotkeyType]
+flags = false
+members = ["None", "FileUpload", "FolderUpload", "ClipboardUpload", "ClipboardUploadWithContentViewer", "UploadText", "UploadURL", "DragDropUpload", "ShortenURL", "StopUploads", "PrintScreen", "ActiveWindow", "CustomWindow", "ActiveMonitor", "RectangleRegion", "CustomRegion", "LastRegion", "ScrollingCapture", "AutoCapture", "StartAutoCapture", "StopAutoCapture", "ScreenRecorder", "ScreenRecorderActiveWindow", "ScreenRecorderCustomRegion", "StartScreenRecorder", "ScreenRecorderGIF", "ScreenRecorderGIFActiveWindow", "ScreenRecorderGIFCustomRegion", "StartScreenRecorderGIF", "StopScreenRecording", "PauseScreenRecording", "AbortScreenRecording", "ColorPicker", "ScreenColorPicker", "Ruler", "MouseHighlighter", "PinToScreen", "PinToScreenFromScreen", "PinToScreenFromClipboard", "PinToScreenFromFile", "PinToScreenCloseAll", "ImageEditor", "ImageBeautifier", "ImageEffects", "ImageViewer", "BackgroundRemover", "ImageComparer", "IconConverter", "ImageCombiner", "ImageSplitter", "ImageResizer", "ImageConverter", "ImageWatermark", "ImageThumbnailer", "VideoConverter", "VideoTrimmer", "VideoThumbnailer", "AnalyzeImage", "OCR", "QRCode", "QRCodeDecodeFromScreen", "QRCodeScanRegion", "HashCheck", "Metadata", "StripMetadata", "IndexFolder", "ClipboardViewer", "BorderlessWindow", "ActiveWindowBorderless", "ActiveWindowTopMost", "InspectWindow", "NetworkMonitor", "MonitorTest", "DisableHotkeys", "OpenMainWindow", "OpenScreenshotsFolder", "OpenHistory", "OpenImageHistory", "ToggleActionsToolbar", "ToggleTrayMenu", "ExitShareX", "AnimatedGifTrimmer"]
+values = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81]
+
+[HttpMethod]
+flags = false
+members = ["GET", "POST", "PUT", "PATCH", "DELETE"]
+values = [0, 1, 2, 3, 4]
+
+[ImageCombinerAlignment]
+flags = false
+members = ["LeftOrTop", "Center", "RightOrBottom"]
+values = [0, 1, 2]
+
+[ImageCombinerOrientation]
+flags = false
+members = ["Horizontal", "Vertical"]
+values = [0, 1]
+
+[ImageContentAlignment]
+flags = false
+members = ["TopLeft", "TopCenter", "TopRight", "MiddleLeft", "MiddleCenter", "MiddleRight", "BottomLeft", "BottomCenter", "BottomRight"]
+values = [1, 2, 4, 16, 32, 64, 256, 512, 1024]
+
+[ImageDestination]
+flags = false
+members = ["Imgur", "ImageShack", "Flickr", "Photobucket", "Chevereto", "Vgyme", "CustomImageUploader", "FileUploader"]
+values = [0, 1, 2, 3, 4, 5, 6, 7]
+
+[ImageFontStyle]
+flags = true
+members = ["Regular", "Bold", "Italic", "Underline", "Strikeout"]
+values = [0, 1, 2, 4, 8]
+
+[ImageFontUnit]
+flags = false
+members = ["World", "Display", "Pixel", "Point", "Inch", "Document", "Millimeter"]
+values = [0, 1, 2, 3, 4, 5, 6]
+
+[ImageHistoryThumbnailHeaderPosition]
+flags = false
+members = ["None", "Top", "Bottom"]
+values = [0, 1, 2]
+
+[ImgurThumbnailType]
+flags = false
+members = ["Small_Square", "Big_Square", "Small_Thumbnail", "Medium_Thumbnail", "Large_Thumbnail", "Huge_Thumbnail"]
+values = [0, 1, 2, 3, 4, 5]
+
+[IndexerOutput]
+flags = false
+members = ["Txt", "Html", "Xml", "Json"]
+values = [0, 1, 2, 3]
+
+[InputKey]
+flags = true
+members = ["None", "LButton", "RButton", "Cancel", "MButton", "XButton1", "XButton2", "Back", "Tab", "LineFeed", "Clear", "Return", "Enter", "ShiftKey", "ControlKey", "Menu", "Pause", "CapsLock", "Capital", "HangulMode", "HanguelMode", "KanaMode", "JunjaMode", "FinalMode", "HanjaMode", "KanjiMode", "Escape", "IMEConvert", "IMENonconvert", "IMEAccept", "IMEAceept", "IMEModeChange", "Space", "Prior", "PageUp", "PageDown", "Next", "End", "Home", "Left", "Up", "Right", "Down", "Select", "Print", "Execute", "Snapshot", "PrintScreen", "Insert", "Delete", "Help", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "LWin", "RWin", "Apps", "Sleep", "NumPad0", "NumPad1", "NumPad2", "NumPad3", "NumPad4", "NumPad5", "NumPad6", "NumPad7", "NumPad8", "NumPad9", "Multiply", "Add", "Separator", "Subtract", "Decimal", "Divide", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "F13", "F14", "F15", "F16", "F17", "F18", "F19", "F20", "F21", "F22", "F23", "F24", "NumLock", "Scroll", "LShiftKey", "RShiftKey", "LControlKey", "RControlKey", "LMenu", "RMenu", "BrowserBack", "BrowserForward", "BrowserRefresh", "BrowserStop", "BrowserSearch", "BrowserFavorites", "BrowserHome", "VolumeMute", "VolumeDown", "VolumeUp", "MediaNextTrack", "MediaPreviousTrack", "MediaStop", "MediaPlayPause", "LaunchMail", "SelectMedia", "LaunchApplication1", "LaunchApplication2", "Oem1", "OemSemicolon", "Oemplus", "Oemcomma", "OemMinus", "OemPeriod", "OemQuestion", "Oem2", "Oem3", "Oemtilde", "OemOpenBrackets", "Oem4", "Oem5", "OemPipe", "OemCloseBrackets", "Oem6", "Oem7", "OemQuotes", "Oem8", "OemBackslash", "Oem102", "ProcessKey", "Packet", "Attn", "Crsel", "Exsel", "EraseEof", "Play", "Zoom", "NoName", "Pa1", "OemClear", "KeyCode", "Shift", "Control", "Alt", "Modifiers"]
+values = [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 13, 16, 17, 18, 19, 20, 20, 21, 21, 21, 23, 24, 25, 25, 27, 28, 29, 30, 30, 31, 32, 33, 33, 34, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 144, 145, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 186, 186, 187, 188, 189, 190, 191, 191, 192, 192, 219, 219, 220, 220, 221, 221, 222, 222, 223, 226, 226, 229, 231, 246, 247, 248, 249, 250, 251, 252, 253, 254, 65535, 65536, 131072, 262144, -65536]
+
+[MouseHighlightMode]
+flags = false
+members = ["Circle", "Ripple"]
+values = [0, 1]
+
+[OAuthInfoSignatureMethod]
+flags = false
+members = ["HMAC_SHA1", "RSA_SHA1"]
+values = [0, 1]
+
+[PNGBitDepth]
+flags = false
+members = ["Default", "Automatic", "Bit32", "Bit24"]
+values = [0, 1, 2, 3]
+
+[PastebinExpiration]
+flags = false
+members = ["N", "M10", "H1", "D1", "W1", "W2", "M1"]
+values = [0, 1, 2, 3, 4, 5, 6]
+
+[PastebinPrivacy]
+flags = false
+members = ["Public", "Unlisted", "Private"]
+values = [0, 1, 2]
+
+[PrivateBinExpiration]
+flags = false
+members = ["M5", "M10", "H1", "D1", "W1", "M1", "Y1", "N"]
+values = [0, 1, 2, 3, 4, 5, 6, 7]
+
+[PrivateBinFormat]
+flags = false
+members = ["PlainText", "SyntaxHighlighting", "Markdown"]
+values = [0, 1, 2]
+
+[ProxyMethod]
+flags = false
+members = ["None", "Manual", "Automatic"]
+values = [0, 1, 2]
+
+[RegionCaptureAction]
+flags = false
+members = ["None", "CancelCapture", "RemoveShapeCancelCapture", "RemoveShape", "SwapToolType", "CaptureFullscreen", "CaptureActiveMonitor", "CaptureLastRegion"]
+values = [0, 1, 2, 3, 4, 5, 6, 7]
+
+[ScrollMethod]
+flags = false
+members = ["MouseWheel", "DownArrow", "PageDown", "ScrollMessage"]
+values = [0, 1, 2, 3]
+
+[StepType]
+flags = false
+members = ["Numeric", "UppercaseLetter", "LowercaseLetter", "UppercaseRoman", "LowercaseRoman"]
+values = [0, 1, 2, 3, 4]
+
+[SupportedLanguage]
+flags = false
+members = ["Automatic", "Arabic", "Czech", "Danish", "Dutch", "English", "French", "German", "Hebrew", "Hindi", "Hungarian", "Indonesian", "Italian", "Japanese", "Korean", "MexicanSpanish", "Persian", "Polish", "Portuguese", "PortugueseBrazil", "Romanian", "Russian", "SimplifiedChinese", "Spanish", "Swedish", "Thai", "TraditionalChinese", "Turkish", "Ukrainian", "Vietnamese"]
+values = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]
+
+[TextDestination]
+flags = false
+members = ["Pastebin", "Paste2", "Slexy", "Paste_ee", "Gist", "Upaste", "Hastebin", "OneTimeSecret", "Pastie", "PrivateBin", "CustomTextUploader", "FileUploader"]
+values = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+
+[TextHorizontalAlignment]
+flags = false
+members = ["Left", "Center", "Right"]
+values = [0, 1, 2]
+
+[ThumbnailLocationType]
+flags = false
+members = ["DefaultFolder", "ParentFolder", "CustomFolder"]
+values = [0, 1, 2]
+
+[ThumbnailTitleLocation]
+flags = false
+members = ["Top", "Bottom"]
+values = [0, 1]
+
+[ThumbnailViewClickAction]
+flags = false
+members = ["Default", "Select", "OpenImageViewer", "OpenFile", "OpenFolder", "OpenURL", "EditImage"]
+values = [0, 1, 2, 3, 4, 5, 6]
+
+[ToastClickAction]
+flags = false
+members = ["CloseNotification", "AnnotateImage", "CopyImageToClipboard", "CopyFile", "CopyFilePath", "CopyUrl", "OpenFile", "OpenFolder", "OpenUrl", "Upload", "PinToScreen", "DeleteFile"]
+values = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+
+[URLSharingServices]
+flags = false
+members = ["Email", "Facebook", "Reddit", "Pinterest", "Tumblr", "LinkedIn", "StumbleUpon", "Delicious", "VK", "Pushbullet", "GoogleImageSearch", "BingVisualSearch", "CustomURLSharingService"]
+values = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+
+[UpdateChannel]
+flags = false
+members = ["Release", "PreRelease", "Dev"]
+values = [0, 1, 2]
+
+[UrlShortenerType]
+flags = false
+members = ["BITLY", "ISGD", "VGD", "TINYURL", "TURL", "YOURLS", "QRnet", "VURL", "TwoGP", "Polr", "FirebaseDynamicLinks", "Kutt", "ZeroWidthShortener", "CustomURLShortener"]
+values = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+
+[YouTubeVideoPrivacy]
+flags = false
+members = ["Public", "Unlisted", "Private"]
+values = [0, 1, 2]
