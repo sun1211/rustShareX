@@ -1,0 +1,22 @@
+name: bench
+
+# Benchmarks are slow and noisy: nightly and on demand, never on every push (completion plan E §B2).
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * *"
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  budget:
+    # The budgets were measured on macOS arm64, so that is where they are judged.
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # Runs the criterion benches and fails when a median breaks xtask/budgets/imaging.toml.
+      - name: cargo xtask budget
+        run: cargo xtask budget

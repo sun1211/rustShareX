@@ -1,4 +1,4 @@
-//! `cargo xtask status`: regenerates the rows of `docs/plan/STATUS.md` from the phase files (card R0-05).
+//! `cargo xtask status`: regenerates the rows of `docs/plan/migrations_rust/STATUS.md` from the phase files (card R0-05).
 //!
 //! Original: none. Ported from: the one-off generator that produced the first table.
 
@@ -62,7 +62,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         .position(|a| a == "--root")
         .and_then(|i| args.get(i + 1))
         .map_or_else(|| PathBuf::from("."), PathBuf::from);
-    let path = root.join("docs/plan/STATUS.md");
+    let path = root.join(crate::trace::ports::PLAN_DIR).join("STATUS.md");
     let old = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     let new = regenerate(&old, &load_cards(&root)?);
     // --check is the CI form: it never writes.

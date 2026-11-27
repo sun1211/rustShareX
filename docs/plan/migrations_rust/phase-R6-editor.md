@@ -37,7 +37,7 @@ handoff. A card with a FAIL is not done; NOT VERIFIED makes it `partial`.
 - **Ports:** P4-02
 - **Port from:** `$TS ui-dom/src/editor/{toolbar,options,pickers}/*`, `use-editor-options.ts`; screens S-ED-*
 - **Creates / modifies:** `features/domain/editor/src/ui/{toolbar,options,pickers,context_menu}.rs`
-- **Covers:** S-ED-* (toolbar/picker sections), F-ED-*
+- **Covers:** S-ED-* (toolbar/picker sections), F-ED-*; explicit ids: S-ED-06
 - **Steps:** 1. Every tool button and option panel; colour, arrow style, border style, corner radius, cursor type, step type pickers; context menu; tool hotkeys; customisation.
 - **Acceptance:** [ ] In-process tests per state
 - **Verify:** `cargo test -p sx-feature-editor --features ui -- toolbar`

@@ -24,12 +24,12 @@ ADR is drafted by its spike and accepted by the owner before the cards that depe
 | 0007 | No async runtime below the platform; blocking I/O pool; network stack choice | RD4, spike RS7 | Pending | R0-16 |
 | 0008 | Capture backend per OS | architect SD4, spike RS1 | Accepted (macOS only) | R0-10 |
 | 0009 | FFmpeg CLI is the recorder; argv only from `libs/ffmpeg`; FFmpeg source per OS | `$TS` ADRs 0009, 0018 | Proposed | R2-10 |
-| 0010 | Secrets only in `SecureStore` (`keyring`); DPAPI import on Windows; `$TS` `Secrets.json` import | `$TS` ADR 0010, plan RD11 | Pending | R4-02 |
+| 0010 | Secrets only in `SecureStore` (`keyring`); DPAPI import on Windows; `$TS` `Secrets.json` import | `$TS` ADR 0010, plan RD11 | Proposed | R4-02 |
 | 0011 | History in SQLite with the original schema (`rusqlite`, bundled) | `$TS` ADR 0014 | Proposed | R4-09 |
 | 0012 | i18n with Fluent, per-feature `.ftl`, imported from `.resx` and `$TS` English catalog | `$TS` ADR 0015, spike RS4 | Pending | R0-13 |
 | 0013 | Text shaping and fonts (RTL and complex scripts: ar, fa, he, hi, th) | spike RS4 | Pending | R0-13 |
 | 0014 | OCR engines per OS | spike RS6, deviation X8 | Pending | R0-15 |
-| 0015 | OAuth app registrations and redirect handling | `$TS` ADR 0020 (X12) | Pending | R7-04 |
+| 0015 | OAuth app registrations and redirect handling | `$TS` ADR 0020 (X12) | Proposed | R7-04 |
 | 0016 | Custom uploader dialects: JSONPath, XPath 1.0, .NET-regex compatibility in Rust | `$TS` ADR 0021 | Pending | R7-03 |
 | 0017 | FTPS/SFTP trust on first use | `$TS` ADR 0022 (X9) | Proposed | R7-01 |
 | 0018 | Test tags as `/// Covers:` doc comments; trace ownership through `Ports:` | testing.md §6 | Proposed | R0-05 |

@@ -1333,4 +1333,4 @@ error types); the `native` and `fake` cargo features of `sx-platform` are enable
 | `native-messaging-host` | `apps/native-host` |
 
 The per-module table (every `$TS` folder → its Rust home and port kind) is
-[`plan/module-map.md`](plan/module-map.md).
+[`plan/migrations_rust/module-map.md`](plan/migrations_rust/module-map.md).

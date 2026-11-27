@@ -166,7 +166,7 @@ R5-14 · 6 → R5-16..R5-21.
 - **Ports:** P3-06, P3-07
 - **Port from:** `$TS ui-dom/src/main-window/*`, `apps/desktop/src/main/{tray-menu,menu-model,menu-actions,mac-menus,win-menus,app-menu-mac,app-menu-win,main-window,task-thumbnail,picture-size,picture-scaler-electron}.ts`; `docs/design/screens/01-app-shell.md` S-SHELL-01..04; `docs/flow/19-main-window-and-tray.md`
 - **Creates / modifies:** `features/domain/{main-window,tray}/**`
-- **Covers:** S-SHELL-01..04, F-UI-*, FS-19-*
+- **Covers:** S-SHELL-01..04, F-UI-*, FS-19-*; explicit ids: S-SHELL-04, S-NEW-05
 - **Steps:**
   1. Main window: title bar, navigation, task list + thumbnail grid (virtualized, thumbnails by key, released when far
      off-screen), tools grid flyout, menus, empty states, keyboard shortcuts, selection.
@@ -225,7 +225,7 @@ R5-14 · 6 → R5-16..R5-21.
 - **Ports:** P3-19, P7-22
 - **Port from:** `$TS ui-dom/src/settings/{application,kit,import-report}/*`, `renderer/settings-window.tsx`, `apps/desktop/src/main/{settings-window-host,runtime-settings-host}.ts`; screens S-SET-01, S-SET-01a
 - **Creates / modifies:** `features/core/settings/src/ui/application/**`, settings page contributions
-- **Covers:** S-SET-01, S-SET-01a, F-SET-* (UI)
+- **Covers:** S-SET-01, S-SET-01a, F-SET-* (UI); explicit ids: S-NEW-04
 - **Steps:** 1. Every page and control of S-SET-01 (general, theme, integration, paths, settings, upload, history, print, proxy, advanced…), search, clipboard format editor overlay, backups/import/export UI (P7-22), import report.
 - **Acceptance:** [ ] Every control bound to its key; in-process tests per page
 - **Verify:** `cargo test -p sx-feature-settings --features ui`

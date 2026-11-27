@@ -135,6 +135,21 @@ fn parse_file(path: &Path, kind: Kind, owner_cols: &[usize]) -> Result<Vec<Item>
                 }
             }
         }
+        // Inventory sections F-DST and F-T put the `$TS` card after the source columns, so a
+        // row with no card in its owner columns is searched in the cells to their right.
+        if owners.is_empty() && kind == Kind::Function {
+            let from = owner_cols.iter().max().map_or(1, |c| c + 1);
+            // Each later cell may name a card.
+            for cell in row.iter().skip(from) {
+                // Add each card once.
+                for card in card_ids(cell) {
+                    // Skip repeats.
+                    if !owners.contains(&card) {
+                        owners.push(card);
+                    }
+                }
+            }
+        }
         // A range row (`F-PIPE-04..25`) stands for every id of the range.
         for id in expand(first.trim_matches('`')) {
             items.push(Item {
@@ -207,5 +222,22 @@ mod tests {
         let items = parse_file(&file, Kind::Scenario, &[2, 3]).unwrap();
         assert_eq!(items.len(), 1);
         assert_eq!(items[0].owners, ["P1-22", "P3-03", "P3-27"]);
+    }
+
+    #[test]
+    fn inventory_rows_with_the_card_right_of_the_sources_keep_their_owner() {
+        // Criterion: F-DST and F-T rows carry the `$TS` card in a later column than the other F rows.
+        let dir = std::env::temp_dir().join(format!("xtask-ids-late-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("inventory.md");
+        std::fs::write(
+            &file,
+            "| F-DST-001 | Image | `image:Imgur` | `Imgur` | 10 §4 | P5-06 | live |\n| F-T-04 | Picker | magnifier | 15 §3 | P7-04 |\n| F-AAA-01 | t | x | P1-01 | |\n",
+        )
+        .unwrap();
+        let items = parse_file(&file, Kind::Function, &[3]).unwrap();
+        assert_eq!(items[0].owners, ["P5-06"]);
+        assert_eq!(items[1].owners, ["P7-04"]);
+        assert_eq!(items[2].owners, ["P1-01"]);
     }
 }

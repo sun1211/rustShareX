@@ -51,7 +51,7 @@ handoff. A card with a FAIL is not done; NOT VERIFIED makes it `partial`.
 - **Ports:** P5-05
 - **Port from:** `$TS packages/core/src/features/custom-uploader/` + tests `custom-uploader/` (9 files), `packages/node/src/node-regex-runner.ts`; `docs/flow/09-custom-uploader.md`; `$ORIG CustomUploader/*`
 - **Creates / modifies:** `libs/sxcu/**`, `docs/adr/0016-*.md`
-- **Covers:** F-CU-*, FS-09-* unit side
+- **Covers:** F-CU-*, FS-09-* unit side; explicit ids: F-DST-007, F-DST-019, F-DST-051, F-DST-065, F-DST-078
 - **Steps:** 1. `.sxcu` model + migrations; 2. request builder; 3. syntax parser with the 14 functions (`{json:…}`, `{xml:…}`, `{regex:…}`, `{input}`, `{filename}`, `{random:…}`, `{select:…}`, `{inputbox:…}`, `{outputbox:…}`, …); 4. response parsing: JSONPath (Newtonsoft `SelectToken` dialect), XPath 1.0 (`sxd-xpath`), .NET-compatible regex (`fancy-regex`) per ADR 0016; 5. public corpus slice must parse.
 - **Acceptance:** [ ] `$TS` cases ported; public corpus parses without panics (fuzz target `sxcu`)
 - **Verify:** `cargo test -p sx-sxcu`
@@ -75,7 +75,7 @@ handoff. A card with a FAIL is not done; NOT VERIFIED makes it `partial`.
 - **Ports:** P5-02
 - **Port from:** `$TS packages/core/src/services/{upload-service,upload-tasks-service,upload-windows-service}.ts`, `apps/desktop/src/main/test-uploads.ts`, tests; `docs/flow/08-upload.md`
 - **Creates / modifies:** `features/domain/tasks/src/steps/upload/**`
-- **Covers:** F-UP-*, FS-08-* unit side
+- **Covers:** F-UP-*, FS-08-* unit side; explicit ids: F-DST-008, F-DST-020
 - **Steps:** 1. Destination resolution per data type + overrides (FTP index, custom uploader index), policies (disabled, large file, multi-upload), before-upload window, filters; 2. upload job with progress cell, retries (`MaxUploadFailRetry`), stop; 3. after-upload: URL regex, force HTTPS, shorten (flag / job / length), share, copy (format), open, QR; 4. uploads never delete the only copy.
 - **Acceptance:** [ ] `$TS` upload-service tests ported; FS-08 tagged
 - **Verify:** `cargo test -p sx-feature-tasks -- upload`
@@ -85,7 +85,7 @@ handoff. A card with a FAIL is not done; NOT VERIFIED makes it `partial`.
 - **Lane:** UP · **Size:** L · **Fit:** any · **Depends on:** R7-02 · **Parallel-safe with:** R7-07..R7-11
 - **Ports:** P5-06 · **Port from:** `$TS …/uploaders/destinations/{imgur,image-hosts,immich,api-keys,oauth1-hosts}.ts` + tests + `fixtures/http/<destination>/`
 - **Creates / modifies:** `libs/uploaders/src/destinations/<destination>.rs` (one per destination)
-- **Covers:** F-DST-* (image rows) unit side
+- **Covers:** F-DST-* (image rows) unit side; explicit ids: F-DST-001, F-DST-002, F-DST-003, F-DST-004, F-DST-005, F-DST-006
 - **Steps:** 1. Port each destination with its recorded exchanges (request shape, response mapping, errors).
 - **Acceptance:** [ ] Every live image destination has passing exchange tests
 - **Verify:** `cargo test -p sx-uploaders -- image`
@@ -94,32 +94,32 @@ handoff. A card with a FAIL is not done; NOT VERIFIED makes it `partial`.
 ### R7-07 · Destinations: text uploaders
 - **Lane:** UP · **Size:** M · **Fit:** any · **Depends on:** R7-02 · **Parallel-safe with:** other batches
 - **Ports:** P5-07 · **Port from:** `$TS …/destinations/{text-hosts,gist,pastebin-syntax,private-bin}.ts` + tests + exchanges
-- **Creates / modifies:** `libs/uploaders/src/destinations/*` · **Covers:** F-DST-* (text rows)
+- **Creates / modifies:** `libs/uploaders/src/destinations/*` · **Covers:** F-DST-* (text rows); explicit ids: F-DST-009, F-DST-010, F-DST-011, F-DST-012, F-DST-013, F-DST-014, F-DST-015, F-DST-016, F-DST-017, F-DST-018
 - **Steps / Acceptance / Verify:** as R7-06 (`-- text`)
 
 ### R7-08 · Destinations: cloud A (Dropbox, OneDrive, Google Drive, Box)
 - **Lane:** UP · **Size:** M · **Fit:** any · **Depends on:** R7-02 · **Parallel-safe with:** other batches
 - **Ports:** P5-08 · **Port from:** `$TS …/destinations/{dropbox,onedrive,google-drive,box}.ts` + tests + exchanges
-- **Creates / modifies:** `libs/uploaders/src/destinations/*` · **Covers:** F-DST-* (cloud A rows)
+- **Creates / modifies:** `libs/uploaders/src/destinations/*` · **Covers:** F-DST-* (cloud A rows); explicit ids: F-DST-021, F-DST-023, F-DST-024, F-DST-026
 - **Steps / Acceptance / Verify:** as R7-06 (`-- cloud_a`), incl. chunked/resumable uploads
 
 ### R7-09 · Destinations: cloud B (S3 and compatible, GCS, Azure, Backblaze B2)
 - **Lane:** UP · **Size:** M · **Fit:** any · **Depends on:** R7-02 · **Parallel-safe with:** other batches
 - **Ports:** P5-09 · **Port from:** `$TS …/destinations/{amazon-s3,google-cloud-storage,azure-storage,backblaze-b2}.ts` + tests + exchanges
-- **Creates / modifies:** `libs/uploaders/src/destinations/*` · **Covers:** F-DST-* (cloud B rows)
+- **Creates / modifies:** `libs/uploaders/src/destinations/*` · **Covers:** F-DST-* (cloud B rows); explicit ids: F-DST-028, F-DST-029, F-DST-030, F-DST-031
 - **Steps / Acceptance / Verify:** as R7-06 (`-- cloud_b`), SigV4 vectors
 
 ### R7-10 · Destinations: self-hosted, simple and account-based file hosts
 - **Lane:** UP · **Size:** L · **Fit:** any · **Depends on:** R7-02 · **Parallel-safe with:** other batches
 - **Ports:** P5-10a, P5-10b · **Port from:** `$TS …/destinations/{file-hosts,account-hosts,owncloud,seafile,plik,streamable,mega,base58,xml}.ts` + tests + exchanges
-- **Creates / modifies:** `libs/uploaders/src/destinations/*` · **Covers:** F-DST-* (file-host rows)
+- **Creates / modifies:** `libs/uploaders/src/destinations/*` · **Covers:** F-DST-* (file-host rows); explicit ids: F-DST-025, F-DST-027, F-DST-032, F-DST-033, F-DST-034, F-DST-035, F-DST-036, F-DST-037, F-DST-038, F-DST-039, F-DST-040, F-DST-041, F-DST-042, F-DST-043, F-DST-044, F-DST-045, F-DST-046, F-DST-047
 - **Steps / Acceptance / Verify:** as R7-06 (`-- file_hosts`)
 
 ### R7-11 · Destinations: FTP, email, shared folder, YouTube; URL shorteners; sharing services
 - **Lane:** UP · **Size:** L · **Fit:** any · **Depends on:** R7-02 · **Parallel-safe with:** other batches
 - **Ports:** P5-11, P5-12, P5-13, P5-14
 - **Port from:** `$TS …/destinations/{ftp,email,shared-folder,youtube,shorteners,sharing}.ts` + tests + exchanges
-- **Creates / modifies:** `libs/uploaders/src/destinations/*` · **Covers:** F-DST-*, F-UP-17, F-UP-18 unit side
+- **Creates / modifies:** `libs/uploaders/src/destinations/*` · **Covers:** F-DST-*, F-UP-17, F-UP-18 unit side; explicit ids: F-DST-022, F-DST-048, F-DST-049, F-DST-050, F-DST-052, F-DST-053, F-DST-054, F-DST-055, F-DST-056, F-DST-057, F-DST-058, F-DST-059, F-DST-060, F-DST-061, F-DST-062, F-DST-063, F-DST-064, F-DST-066, F-DST-067, F-DST-068, F-DST-069, F-DST-070, F-DST-071, F-DST-072, F-DST-073, F-DST-074, F-DST-075, F-DST-076, F-DST-077
 - **Steps / Acceptance / Verify:** as R7-06 (`-- ftp email youtube shorteners sharing`)
 
 ### R7-12 · Destination settings window and custom uploader settings window
@@ -127,7 +127,7 @@ handoff. A card with a FAIL is not done; NOT VERIFIED makes it `partial`.
 - **Ports:** P5-15, P5-16
 - **Port from:** `$TS ui-dom/src/settings/{destinations,custom-uploaders}/*`; screens S-DEST-*, S-CU-01, S-CU-01a
 - **Creates / modifies:** `features/domain/upload/src/ui/{destinations,custom_uploaders}/**`
-- **Covers:** S-DEST-*, S-CU-01, S-CU-01a
+- **Covers:** S-DEST-*, S-CU-01, S-CU-01a; explicit ids: S-DEST-02
 - **Steps:** 1. Pages generated from registry schemas, custom pages where the original has them (OAuth, email, YouTube, response, select, remote storage entry); 2. custom uploader editor with test button, import/export `.sxcu` (shows host and URL before enabling, §11.4).
 - **Acceptance:** [ ] In-process tests per state
 - **Verify:** `cargo test -p sx-feature-upload --features ui`
@@ -138,7 +138,7 @@ handoff. A card with a FAIL is not done; NOT VERIFIED makes it `partial`.
 - **Ports:** P5-17
 - **Port from:** `$TS ui-dom/src/upload/*`, `apps/desktop/src/main/{upload-windows,drop-window,open-file,cloud-folder,file-head}.ts`; screens S-UPL-*, S-PIPE-02, S-PIPE-03, S-PIPE-05, S-PIPE-06, S-SHELL-11
 - **Creates / modifies:** `features/domain/upload/src/ui/windows/**`
-- **Covers:** S-UPL-*, S-PIPE-02/03/05/06, S-SHELL-11
+- **Covers:** S-UPL-*, S-PIPE-02/03/05/06, S-SHELL-11; explicit ids: S-DEST-03, S-DEST-04, S-NEW-10
 - **Steps:** 1. Clipboard upload (content detection), upload URL/text, drag-and-drop window, shorten URL, before/after upload windows, response window, server trust prompt (TOFU).
 - **Acceptance:** [ ] In-process tests per state
 - **Verify:** `cargo test -p sx-feature-upload --features ui -- windows`
@@ -160,7 +160,7 @@ handoff. A card with a FAIL is not done; NOT VERIFIED makes it `partial`.
 - **Ports:** P5-19, P5-20
 - **Port from:** `$TS packages/core/src/services/{watch-folder-service,remote-storage-service}.ts`, `features/{watch-folders,remote-storage}/`, `ui-dom/src/tools/remote-storage/*`; `docs/flow/13-watch-folders.md`
 - **Creates / modifies:** `features/domain/{watch-folders,remote-storage}/**`
-- **Covers:** F-WF-*, FS-13-*, S-DEST-* (remote storage browser)
+- **Covers:** F-WF-*, FS-13-*, S-DEST-* (remote storage browser); explicit ids: F-T-31
 - **Steps:** 1. Watchers per workflow (origin `Watch`), file-ready detection, move to screenshots folder, upload; settings UI rows; 2. browse/list/delete/download on S3, FTP, SFTP.
 - **Acceptance:** [ ] `$TS` tests ported; FS-13 tagged
 - **Verify:** `cargo test -p sx-feature-watch-folders -p sx-feature-remote-storage`

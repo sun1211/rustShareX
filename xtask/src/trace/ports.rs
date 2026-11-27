@@ -54,9 +54,12 @@ fn field<'a>(line: &'a str, name: &str) -> Option<&'a str> {
     Some(rest.get(..end)?.trim())
 }
 
-/// Parses all cards of the phase files under `<root>/docs/plan`.
+/// Folder holding the phase files, `STATUS.md` and `module-map.md` (moved from `docs/plan`).
+pub const PLAN_DIR: &str = "docs/plan/migrations_rust";
+
+/// Parses all cards of the phase files under `<root>/`[`PLAN_DIR`].
 pub fn load_cards(root: &Path) -> Result<Vec<Card>, String> {
-    let dir = root.join("docs/plan");
+    let dir = root.join(PLAN_DIR);
     let mut files: Vec<_> = std::fs::read_dir(&dir)
         .map_err(|e| format!("{}: {e}", dir.display()))?
         .flatten()
@@ -131,7 +134,7 @@ pub fn load_cards(root: &Path) -> Result<Vec<Card>, String> {
 /// Status of each Rust card from `STATUS.md` (cell 8); missing cards are `todo`.
 pub fn load_statuses(root: &Path) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
-    let text = std::fs::read_to_string(root.join("docs/plan/STATUS.md")).unwrap_or_default();
+    let text = std::fs::read_to_string(root.join(PLAN_DIR).join("STATUS.md")).unwrap_or_default();
     // Each status row starts with a card id in its first cell.
     for line in text.lines() {
         let cells: Vec<&str> = line.split('|').map(str::trim).collect();
@@ -160,7 +163,7 @@ pub fn ownership(cards: &[Card]) -> BTreeMap<String, Vec<String>> {
 
 /// Expands `P8-00 … P8-09` style ranges and single ids of module-map §4 into card ids.
 pub fn dropped(root: &Path) -> Vec<String> {
-    let text = std::fs::read_to_string(root.join("docs/plan/module-map.md")).unwrap_or_default();
+    let text = std::fs::read_to_string(root.join(PLAN_DIR).join("module-map.md")).unwrap_or_default();
     let section = text.split("## 4.").nth(1).unwrap_or("");
     let section = section.split("\n## ").next().unwrap_or("");
     let mut out = Vec::new();

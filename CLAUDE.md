@@ -2,7 +2,8 @@
 
 <!-- AGENTS.md is a byte-for-byte copy of this file: edit CLAUDE.md, then `cp CLAUDE.md AGENTS.md`. -->
 
-Read `docs/convention.md` (rules), `docs/architect.md` (design) and `docs/plan/AGENT_PROTOCOL.md` before changing code.
+Read `docs/convention.md` (rules), `docs/architect.md` (design) and `docs/plan/migrations_rust/AGENT_PROTOCOL.md` before changing code.
+Work queue: `docs/plan/completion/PLAN.md`.
 
 ## Core rules
 

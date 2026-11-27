@@ -31,3 +31,4 @@ spikes/*/out/
 spikes/*/fixtures/*.png
 fixtures/sxcu-public/
 .DS_Store
+scratch*

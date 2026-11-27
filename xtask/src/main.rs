@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 
+mod budget;
 mod comments;
 mod fixtures;
 mod gen_config;
@@ -19,12 +20,7 @@ mod ui_rule;
 use std::process::{Command, ExitCode};
 
 /// A sub-command that is not implemented yet: its name and the card that makes it real.
-const STUBS: &[(&str, &str)] = &[
-    ("i18n-import", "R9-08"),
-    ("gen-theme", "R5-05"),
-    ("e2e", "R5-16"),
-    ("budget", "R9-15"),
-];
+const STUBS: &[(&str, &str)] = &[("i18n-import", "R9-08"), ("gen-theme", "R5-05"), ("e2e", "R5-07")];
 
 /// Checks `ci` runs after fmt and clippy and before the tests, in the order of plan README §8.
 const CI_CHECKS: &[&str] = &[
@@ -66,6 +62,7 @@ fn main() -> ExitCode {
 fn run(command: &str, rest: &[String]) -> Result<(), String> {
     // Real commands first; every other known name is a stub until its card lands (plan README §8)
     match command {
+        "budget" => budget::run(rest),
         "ci" => ci(),
         "comments" => comments::run(rest),
         "i18n" => i18n::run(rest),
@@ -96,6 +93,7 @@ fn run(command: &str, rest: &[String]) -> Result<(), String> {
 fn command_list() -> String {
     let mut names: Vec<&str> = STUBS.iter().map(|(name, _)| *name).collect();
     names.extend([
+        "budget",
         "ci",
         "comments",
         "i18n",

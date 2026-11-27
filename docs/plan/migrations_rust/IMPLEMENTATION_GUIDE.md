@@ -31,6 +31,8 @@ Written 2026-11-26, from `rust_migrate` @ `4b696960` plus the uncommitted work i
 
 ## 0. How to use this guide
 
+> Superseded for ordering by `../completion/PLAN.md` (2026-11-27). The templates in §4 still apply.
+
 1. Read §1 once per session (it is short), then go to §2 and run the loop.
 2. When the loop asks "how do I test this?", go to §4. Each test level has a template that compiles against the real
    APIs where they exist. Where an API is still a target (E2E client, UI kit), the template says which card makes it
@@ -216,6 +218,8 @@ These are the answers the plan already implies. Use them and record "assumed def
 ---
 
 ## 3. Work queue
+
+> Superseded for ordering by `../completion/PLAN.md` (2026-11-27). The templates in §4 still apply.
 
 Re-derive it with §2.2 when it goes stale. Inside a wave the cards are independent; take them in any order.
 Hot-file rules (README §6) still apply.

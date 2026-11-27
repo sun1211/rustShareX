@@ -3,7 +3,7 @@
 //! Original: none. Ported from: `$TS tools/check-trace.mjs` and `tools/trace/lib.mjs`.
 
 mod ids;
-mod ports;
+pub mod ports;
 mod tags;
 
 pub use ports::{Card, load_cards, load_statuses};
@@ -363,11 +363,11 @@ mod tests {
         };
         // The card file: one card owning `$TS` P1-01.
         write(
-            "docs/plan/phase-R1-x.md",
+            "docs/plan/migrations_rust/phase-R1-x.md",
             "### R1-01 · Thing\n- **Lane:** CORE · **Size:** S · **Fit:** any\n- **Depends on:** — · **Unblocks:** x\n- **Ports:** P1-01\n",
         );
         write(
-            "docs/plan/STATUS.md",
+            "docs/plan/migrations_rust/STATUS.md",
             &format!("| R1-01 | Thing | CORE | S | any | — | P1-01 | {status} | a | |\n"),
         );
         write(

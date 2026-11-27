@@ -96,14 +96,14 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | R3-08 | Effects: Filters batch 1 (31) | IMG | L | any | R3-04, R3-02 | P2-10 | done | direct | filters_1: 20 tests |
 | R3-09 | Effects: Filters batch 2 (31) | IMG | L | any | R3-04, R3-02 | P2-11 | done | direct | filters_2: 23 tests |
 | R3-10 | Effects: Filters batch 3 (31) | IMG | L | any | R3-04, R3-02 | P2-12 | done | direct | filters_3: 12 tests |
-| R3-11 | Effects: Filters batch 4 (31) | IMG | L | any | R3-04, R3-02 | P2-13 | partial | direct | batch 4 effects + 26 tests pass; goldens replay; handoffs/R3-11.md MISSING (review 2026-11-27) |
-| R3-12 | Effects: Filters batch 5 (29) | IMG | L | any | R3-04, R3-02 | P2-14 | partial | direct | batch 5: 22 tests; golden replay ignored: stained_glass_border, starfield_border, windows11_window(max) differ from oracle; handoffs/R3-12.md MISSING |
+| R3-11 | Effects: Filters batch 4 (31) | IMG | L | any | R3-04, R3-02 | P2-13 | partial | direct | batch 4 effects + 26 tests pass; goldens replay; handoffs/R3-11.md |
+| R3-12 | Effects: Filters batch 5 (29) | IMG | L | any | R3-04, R3-02 | P2-14 | partial | direct | batch 5: 22 tests; golden replay ignored: stained_glass_border, starfield_border, windows11_window(max) differ from oracle; handoffs/R3-12.md |
 | R3-13 | Legacy `ImageEffectsLib` effects (51), 1:1 | IMG | L | any | R3-04, R3-02 | P2-15 | partial | direct | 51 legacy effects registered, 57 tests; parts 1-3 have no $ORIG goldens except Part 2 Outline; pixel parity NOT VERIFIED |
 | R3-14 | `libs/beautify`: background panel, watermark, thumbnails | IMG | M | any | R3-01, R3-02 | P2-16 | done | copilot-cli | macOS arm64; see handoffs/R3-14.md |
 | R3-15 | `libs/annotations`: 19 annotation models and renderers, insertion assets | IMG | L | any | R3-01, R3-02 | P2-17, P4-11 | done | copilot-cli | macOS arm64; see handoffs/R3-15.md |
 | R3-16 | `libs/editor-core`: tools, interaction state machine, history, image operations | IMG | L | any | R3-15, R3-04 | P2-18 | partial | direct | editor-core core, geometry, options, toolbar: 78 tests; F-ED-29 trace gap |
 | R3-17 | `libs/stitching` and `libs/tools-image` | IMG | L | any | R3-01, R3-03 | P2-19, P2-23, P2-24 | done | direct | 84 tests, 5 goldens; WebP lossless only (update dependencies.md) |
-| R3-18 | Imaging benchmarks and budgets | IMG | S | local-any | R3-05..R3-16 | P2-28 | todo |  |  |
+| R3-18 | Imaging benchmarks and budgets | IMG | S | local-any | R3-05..R3-16 | P2-28 | done | copilot-cli | macOS arm64; 286 budget rows; see handoffs/R3-18.md |
 
 ## R4 · [`phase-R4-core-features.md`](phase-R4-core-features.md)
 
@@ -226,6 +226,9 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 
 # Review 2026-11-27: migration completeness (branch `rust_migrate` @ `029beaaf`)
 
+**The detailed completion plan (every card, every screen, integration, E2E, unit, bench, fuzz) is in
+[`../completion/PLAN.md`](../completion/PLAN.md).** This section is the summary.
+
 Reviewer: Claude (owner-requested review). Checked the source tree, every handoff, the phase files and the `$TS` tree at
 `6f1119d1`. All numbers come from commands run on macOS arm64 that day. They are reproducible with the commands shown.
 Tables in this section do not start with a card id, so `cargo xtask status` leaves them alone.
@@ -285,7 +288,7 @@ NOT VERIFIED (cannot be run from this Mac):
 | L1 platform | traits, fakes, contract suites, native backends per OS | trait groups of R1-10 and R1-11, fakes, contract suites; native **macOS**: fs/paths/launcher/process/sound/single-instance/dialogs/history DB, displays/capture/cursor/wallpaper, windows/input/permissions/clipboard, hotkeys/tray/secure store, HTTP (ureq + rustls) | Windows and Linux backends (all); macOS `InputHooks`, `control_at`, ScreenCaptureKit window capture; FTP/FTPS/SFTP/SMTP/OAuth loopback/`NetworkStats` (R7-01); **streaming `Process` API** (live FFmpeg progress and kill, needed by R8-01/07/08) |
 | L1 libs | every lib in module-map | all 29 present (none missing), most of the 2,342 tests | tails listed in §5 |
 | L2 kernel | `crates/kernel` | done (R1-03..R1-09), test kit and robustness harness | — |
-| L3 features | every feature crate in module-map | 17: appearance, logs, notifications, permissions, recent, recovery, settings, actions, auto-capture, history, hotkeys, jobs, recording, tasks, tools-video, update, workflows | **capture, upload, integration, print, scrolling, tools-data, tools-image, tools-screen, editor/effects, pin/viewer** |
+| L3 features | every feature crate in module-map | 17: appearance, logs, notifications, permissions, recent, recovery, settings, actions, auto-capture, history, hotkeys, jobs, recording, tasks, tools-video, update, workflows | **17 of the 27 domain features in architect A.7:** capture, upload, editor, effects, pin, viewer, scrolling, watch-folders, tools-image, tools-data, tools-screen, remote-storage, integration, main-window, tray, actions-toolbar, print; plus `features/catalog` |
 | L4 UI | `crates/ui-kit`, `crates/shell`, `crates/control`, `crates/e2e-client` | `ui-kit` partial: theme, fonts, icons, a11y ids, `button`, `toggle`, `progress_bar`; `kit_tests.rs` (38 tests) not compiled | `shell`, `control`, `e2e-client` (none exist) |
 | L5 apps | `apps/desktop`, `apps/cli`, `apps/native-host` | none | all three |
 
@@ -381,13 +384,13 @@ integration *inside* one feature. But:
 
 | # | Card | Do | Done when |
 |---|---|---|---|
-| I1 | R4-12 | Create `crates/composition` (L5-allowed, no UI). Add `pub fn headless(platform: Platform) -> KernelBuilder` that adds all 17 existing features in install order, plus `HandlerTable::fill_from` and `jobs.configure` from settings. Skeleton `apps/cli` binary: `sharex-cli --version`, `config get/set`. | `composition/tests/build.rs`: builds; 0 contribution conflicts; the unhandled-job list equals an explicit allow-list in `composition/tests/i12_allow.txt` (jobs owned by features not yet written). The list may only shrink; a test fails if it grows. |
-| I2 | R4-13 | `composition/tests/robustness.rs`: `robustness::run` on the full composition (every command × every origin × junk). | 0 violations; `dispatched == commands × origins × junk` |
+| I1 | R4-12 | Create `features/catalog` (per the R4-12 phase entry; `all()` in install order) that adds all 17 existing features in install order, plus `HandlerTable::fill_from` and `jobs.configure` from settings. Skeleton `apps/cli` binary: `sharex-cli --version`, `config get/set`. | `features/catalog/tests/build.rs`: builds; 0 contribution conflicts; the unhandled-job list equals an explicit allow-list in `features/catalog/tests/i12_allow.txt` (jobs owned by features not yet written). The list may only shrink; a test fails if it grows. |
+| I2 | R4-13 | `features/catalog/tests/robustness.rs`: `robustness::run` on the full composition (every command × every origin × junk). | 0 violations; `dispatched == commands × origins × junk` |
 | I3 | R4-13 | Cross-feature flow tests, one file per FS group, `/// Covers: [FS-…]`: `fs01_settings_lifecycle.rs` (FS-01-04..11: load → change → backup → restart → same state), `fs06_after_capture.rs` (FS-06-06/09), `fs16_notifications.rs` (FS-16-04/06), `fs17_history.rs` (FS-17-07/09/10). | `cargo xtask trace --card R4-13` green for these ids |
 | I4 | R4-13 | Restart round trip: start on `MemoryFileSystem`, change settings, history and recovery, drop the kernel, start again on the same fs. Assert `state.inspect()` is equal apart from volatile slices. Port the logic half of `$TS` `settings-lifecycle`, `history-append` and `overlay-crash-recovery`. | 3 tests green; mutation check: skip the debounced write and the test fails |
-| I5 | R4-13 | Port `$TS` `apps/desktop/test/{startup-order,deferred-start,event-routing,intents,intent-handlers,shell-jobs,tool-jobs,pipeline-steps,crash-recovery,session-end}.test.ts` and `packages/core/test/stores/stores-wiring.test.ts` to `composition/tests/` (same test names). | `cargo xtask port-count --card R4-13` equals the `$TS` count; anything left out is listed in the handoff with its reason |
-| I6 | R2-08 + R7-02 | Requester + `FakeHttp` replay. Add `fixtures/http/<destination>/<case>.json` (request matcher + canned response), copied from the inline exchanges in `$TS` `packages/core/test/uploaders/destinations/*.test.ts` and `helpers.ts`, with one MANIFEST row each. | the first destination (Imgur) passes from fixtures; this unblocks the 78 F-DST ids (R7-06..R7-11), which are pure work any machine can run |
-| I7 | R1-11 + platform | Streaming `Process` API (`spawn` → stdout/stderr line stream + `kill`) in `ProcessRunner`, with fake and macOS native. Contract: progress lines arrive before exit; kill ends the process within 2 s. | the R8-07 converter test sees progress `[25,50,100]` *before* exit against `fixtures` fake-ffmpeg |
+| I5 | R4-13 | Port `$TS` `apps/desktop/test/{startup-order,deferred-start,event-routing,intents,intent-handlers,shell-jobs,tool-jobs,pipeline-steps,crash-recovery,session-end}.test.ts` and `packages/core/test/stores/stores-wiring.test.ts` to `features/catalog/tests/` (same test names). | `cargo xtask port-count --card R4-13` equals the `$TS` count; anything left out is listed in the handoff with its reason |
+| I6 | R2-08 + R7-02 | Requester on the existing `ReplayHttpClient` + `Exchange` (`crates/platform/src/fake/net.rs`). Add `fixtures/http/<destination>/<case>.json` (request matcher + canned response), copied from the inline exchanges in `$TS` `packages/core/test/uploaders/destinations/*.test.ts` and `helpers.ts`, with one MANIFEST row each. | the first destination (Imgur) passes from fixtures; this unblocks the 78 F-DST ids (R7-06..R7-11), which are pure work any machine can run |
+| I7 | R1-11 + platform | `Process` already has `spawn`, `write_stdin`, `wait`, `kill_tree`; add `next_line(timeout)` so output is read while the process runs (fake + macOS native). Contract: lines arrive before `wait` returns; `kill_tree` ends it within 2 s. | the R8-07 converter test sees progress `[25,50,100]` *before* exit against `fixtures` fake-ffmpeg |
 | I8 | R0-09 (local-any, Node 22) | Export the remaining oracle corpora on a `$TS` worktree: settings normalise/migrate, pipeline-plan, sxcu parse/run, http-codec (multipart/SigV4/OAuth1 signatures), hotkey defaults, tools-data (hash, indexer, QR). | each corpus has a replay test; `fixtures/MANIFEST.md` rows |
 | I9 | new `fuzz/` crate | `cargo fuzz` targets `zip_safe`, `sxcu`, `config_decode`, `sharex_json`, `history_format`, `native_message`. `fuzz.yml` runs each for 60 s. | `cargo +nightly fuzz run <t> -- -runs=100000` clean; closes the fuzz items in R2-02/R2-07/R7-03 |
 | I10 | R5-01..R5-04 (local-win, local-linux) | Run the existing contract suites on native Windows and Linux: `cargo test -p sx-platform --features native-tests`. | results in each handoff |
@@ -410,7 +413,7 @@ Nothing E2E can start before R5-07.
 | # | Card | Do | Done when |
 |---|---|---|---|
 | E1 | R5-06 | `crates/shell`: eframe frame loop, viewport registry (one per window kind), intents, toast area, prompts. All decisions in `render_*` (convention §8). | an `egui_kittest` test opens the main viewport and finds `main.root` in the AccessKit tree |
-| E2 | R5-07 | `crates/control` (in-app, compiled only with feature `e2e`): promote `spikes/rs5-control`. Gate: env `SHAREX_E2E=1` **and** a token from `SHAREX_E2E_TOKEN`; a missing token means no listener. Methods: `inspect`, `click(id)`, `type(id,text)`, `key(chord)`, `settle`, `screenshot(viewport)`, `state.inspect`, `dispatch(cmd,json)`, `clock.advance(ms)`, `http.route(match,response)`, `fs.seed(path,bytes)`, `reset`. | a negative test: without the token the port is closed; with a wrong token every call is refused |
+| E2 | R5-07 | `crates/control` (in-app, compiled only with feature `e2e`): promote `spikes/rs5-control`. Gate (architect §7.13): `SHAREX_CONTROL_PORT` **and** `SHAREX_CONTROL_TOKEN` must both be set, and the first request must be `auth`; without them there is no listener. Methods: `inspect`, `click(id)`, `type(id,text)`, `key(chord)`, `settle`, `screenshot(viewport)`, `state.inspect`, `dispatch(cmd,json)`, `clock.advance(ms)`, `http.route(match,response)`, `fs.seed(path,bytes)`, `reset`. | a negative test: without the token the port is closed; with a wrong token every call is refused |
 | E3 | R5-07 | `crates/e2e-client`: `Session::start()` (one app per test file, `reset` before each test, the same as `$TS` `useSession`). Port the `$TS` `e2e/support/*` helpers: `session.ts` → `session.rs`, `pipeline.ts` → `pipeline.rs`, `mock-server.ts` → `mock_http.rs` (via `http.route`), `settings-sweep.ts` → `settings_sweep.rs`, `visual.ts` → `visual.rs` (pixel diff with the R3-02 golden harness), `recording.ts`, `png.ts`. | `harness.test.ts` ported (proves the helpers themselves) |
 | E4 | R5-07 | Implement `cargo xtask e2e [--suite <file>] [--visual]`: build `--profile e2e`, run `apps/desktop/tests/e2e/*.rs` one file at a time, write `target/e2e/results.json`, then rewrite the result columns of `E2E-REPORT.md` (pass/fail, OS, date). Fix the stub's card number. | running it twice gives the same report; a failing case turns its row red |
 | E5 | R5-07 | Create `apps/desktop/tests/e2e/E2E-REPORT.md` now, with one row per `$TS` file (182) and its owning card from the table below, status "not ported". | `cargo xtask trace --side e2e` and the report agree on counts |
@@ -460,7 +463,6 @@ the macOS start-up and memory baseline to compare against.
 
 | Problem | Fix |
 |---|---|
-| `scratch_r316/` (7 files of `$TS` copies) and `scratch_v.txt` are **committed** at the repo root | `git rm -r scratch_r316 scratch_v.txt`; add `scratch*` to `.gitignore` |
 | `PROGRESS.md` stops at R1/R2: no entries for R2-02..R8, and duplicate entries (R1-06, R1-08, R1-10 ×3) | add one entry per card closed since then; remove the duplicates |
 | `handoffs/R3-11.md` and `R3-12.md` missing | write them from the code and tests (the rows above now say MISSING) |
 | ADRs 0010, 0015 and 0017 are listed in `docs/adr/README.md` but have no files | write 0017 before R7-01 continues; 0010 with R4-02; 0015 with R7-04 |

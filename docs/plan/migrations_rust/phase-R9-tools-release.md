@@ -45,7 +45,7 @@ suite) · 5 → R9-17 · 6 → R9-18.
 - **Ports:** P7-04, P7-05, P7-06
 - **Port from:** `$TS packages/core/src/services/{color-picker-service,screen-color-picker-service,ruler-service,mouse-highlighter-service}.ts`, `apps/desktop/src/main/mouse-highlighter-host.ts`, `ui-dom/src/tools/{color-picker,ruler,mouse-highlighter}/*`; screens S-CAP-02, S-TOOL-24, S-TOOL-25, S-COM colour picker
 - **Creates / modifies:** `features/domain/tools-screen/src/{color,ruler,highlighter}/**`
-- **Covers:** S-CAP-02, S-TOOL-24, S-TOOL-25, F-T-* (these tools)
+- **Covers:** S-CAP-02, S-TOOL-24, S-TOOL-25, F-T-* (these tools); explicit ids: F-T-04
 - **Steps:** 1. Colour picker dialog (models, recent colours, formats); screen colour picker overlay (reuses capture overlay viewports, magnifier); 2. ruler overlay; 3. mouse highlighter (InputHooks, click-through overlay).
 - **Acceptance:** [ ] `$TS` tests ported; in-process UI tests
 - **Verify:** `cargo test -p sx-feature-tools-screen --features ui`
@@ -78,7 +78,7 @@ suite) · 5 → R9-17 · 6 → R9-18.
 - **Ports:** P7-10, P7-11
 - **Port from:** `$TS packages/core/src/services/{window-tools-service,clipboard-viewer-service,network-monitor-service}.ts`, `features/tools/{monitor-test,network-monitor}/`, `ui-dom/src/tools/{window-tools,clipboard-viewer,monitor-test,network-monitor}/*`; screens S-TOOL-22, 23, 26, 27, 28
 - **Creates / modifies:** `features/domain/tools-screen/src/{window_tools,clipboard_viewer,monitor_test,network_monitor}/**`, `crates/platform/src/native/*/net_stats.rs`
-- **Covers:** S-TOOL-22, 23, 26..28, F-T-*
+- **Covers:** S-TOOL-22, 23, 26..28, F-T-*; explicit ids: F-T-24, F-T-25, F-T-28
 - **Steps:** 1. Borderless/top-most/inspect (with picker overlay), clipboard viewer (formats), monitor test patterns (full-screen viewport), network monitor (`NetworkStats`).
 - **Acceptance:** [ ] In-process UI tests; `$TS` service tests ported
 - **Verify:** `cargo test -p sx-feature-tools-screen --features ui -- window clipboard monitor network`

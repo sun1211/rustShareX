@@ -13,9 +13,9 @@ ShareX rebuilt as a native Rust desktop application (branch `rust_migrate`). The
 | [`convention.md`](convention.md) | Code rules (boundaries, OS access, Rust style, UI rule, comments, errors, logging, tests, commits) |
 | [`testing.md`](testing.md) | Test levels, fakes, fixtures, control channel, coverage contract |
 | [`plan/README.md`](plan/README.md) | Decisions, phases R0–R9, gates, lanes, card format |
-| [`plan/STATUS.md`](plan/STATUS.md) | Status board of the 152 cards |
+| [`plan/migrations_rust/STATUS.md`](plan/migrations_rust/STATUS.md) | Status board of the 152 cards |
 | [`plan/AGENT_PROTOCOL.md`](plan/AGENT_PROTOCOL.md) | How to pick up and finish a card |
-| [`plan/module-map.md`](plan/module-map.md) | Every `$TS` module → its Rust home |
+| [`plan/migrations_rust/module-map.md`](plan/migrations_rust/module-map.md) | Every `$TS` module → its Rust home |
 | [`plan/test-migration.md`](plan/test-migration.md) | How the `$TS` unit and E2E tests are ported |
 | [`adr/`](adr/README.md) | Architecture decisions |
 | [`dependencies.md`](dependencies.md) | Dependency register: purpose, licence, allowed users, build story |

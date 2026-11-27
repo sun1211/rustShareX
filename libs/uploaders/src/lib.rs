@@ -8,10 +8,13 @@
 //! back to an [`types::UploadResult`]; sending is the platform's job. Time is an input of [`progress::UploadProgress`].
 #![forbid(unsafe_code)]
 
+pub mod destinations;
 pub mod errors;
 pub mod file_types;
 pub mod filters;
 pub mod progress;
 pub mod registry;
+pub mod replay;
+pub mod request;
 pub mod types;
 pub mod validate;

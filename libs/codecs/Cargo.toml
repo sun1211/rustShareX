@@ -5,6 +5,9 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[lib]
+bench = false
+
 [dependencies]
 image.workspace = true
 miniz_oxide.workspace = true
@@ -12,9 +15,14 @@ sx-raster = { path = "../raster", version = "0.0.0" }
 thiserror.workspace = true
 
 [dev-dependencies]
+criterion.workspace = true
 proptest.workspace = true
 serde_json.workspace = true
 sx-test-support = { path = "../../crates/test-support", version = "0.0.0" }
+
+[[bench]]
+name = "encode"
+harness = false
 
 [lints]
 workspace = true

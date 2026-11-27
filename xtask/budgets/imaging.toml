@@ -1,0 +1,1434 @@
+# One row per bench id ("group > function"). ts_ms comes from `$TS` packages/canvaskit/bench/baseline.json;
+# rust_ms is the last accepted Rust median (macOS arm64, release). `cargo xtask budget --update` rewrites it.
+# Failing: a median more than 2x ts_ms, or more than 20 % over a non-zero rust_ms.
+
+[[bench]]
+id = "encode > png 4k (level 1)"
+ts_ms = 1512.85
+rust_ms = 352.75
+
+[[bench]]
+id = "encode > jpeg 4k (quality 90)"
+ts_ms = 530.85
+rust_ms = 110.52
+
+[[bench]]
+id = "encode > gif 100 frames 320x180 (adaptive)"
+ts_ms = 9676.75
+rust_ms = 2103.62
+
+[[bench]]
+id = "effects 1080p cpu > alpha"
+ts_ms = 245.94
+rust_ms = 21.02
+
+[[bench]]
+id = "effects 1080p cpu > brightness"
+ts_ms = 153.9
+rust_ms = 21.03
+
+[[bench]]
+id = "effects 1080p cpu > contrast"
+ts_ms = 191.09
+rust_ms = 21.23
+
+[[bench]]
+id = "effects 1080p cpu > color_matrix"
+ts_ms = 199.39
+rust_ms = 21.25
+
+[[bench]]
+id = "effects 1080p cpu > colorize"
+ts_ms = 597.36
+rust_ms = 90.65
+
+[[bench]]
+id = "effects 1080p cpu > cross_process"
+ts_ms = 244.61
+rust_ms = 67.00
+
+[[bench]]
+id = "effects 1080p cpu > gamma"
+ts_ms = 113.82
+rust_ms = 2.03
+
+[[bench]]
+id = "effects 1080p cpu > grayscale"
+ts_ms = 228.9
+rust_ms = 24.50
+
+[[bench]]
+id = "effects 1080p cpu > hue"
+ts_ms = 216.65
+rust_ms = 21.04
+
+[[bench]]
+id = "effects 1080p cpu > invert"
+ts_ms = 255.16
+rust_ms = 43.14
+
+[[bench]]
+id = "effects 1080p cpu > lomo"
+ts_ms = 586.04
+rust_ms = 140.71
+
+[[bench]]
+id = "effects 1080p cpu > polaroid"
+ts_ms = 232.05
+rust_ms = 61.16
+
+[[bench]]
+id = "effects 1080p cpu > saturation"
+ts_ms = 206.23
+rust_ms = 21.22
+
+[[bench]]
+id = "effects 1080p cpu > sepia"
+ts_ms = 238.54
+rust_ms = 69.10
+
+[[bench]]
+id = "effects 1080p cpu > auto_contrast"
+ts_ms = 176.77
+rust_ms = 30.55
+
+[[bench]]
+id = "effects 1080p cpu > black_and_white"
+ts_ms = 80.34
+rust_ms = 1.93
+
+[[bench]]
+id = "effects 1080p cpu > channel_swap"
+ts_ms = 84.75
+rust_ms = 2.92
+
+[[bench]]
+id = "effects 1080p cpu > clarity"
+ts_ms = 560.32
+rust_ms = 0.25
+
+[[bench]]
+id = "effects 1080p cpu > color_balance"
+ts_ms = 345.41
+rust_ms = 0.27
+
+[[bench]]
+id = "effects 1080p cpu > dehaze"
+ts_ms = 344.74
+rust_ms = 100.37
+
+[[bench]]
+id = "effects 1080p cpu > duotone_gradient_map"
+ts_ms = 568.23
+rust_ms = 133.59
+
+[[bench]]
+id = "effects 1080p cpu > exposure"
+ts_ms = 145.41
+rust_ms = 0.27
+
+[[bench]]
+id = "effects 1080p cpu > film_emulation"
+ts_ms = 542.51
+rust_ms = 94.50
+
+[[bench]]
+id = "effects 1080p cpu > levels"
+ts_ms = 297.82
+rust_ms = 0.25
+
+[[bench]]
+id = "effects 1080p cpu > posterize"
+ts_ms = 275.32
+rust_ms = 32.38
+
+[[bench]]
+id = "effects 1080p cpu > replace_color"
+ts_ms = 91.89
+rust_ms = 3.41
+
+[[bench]]
+id = "effects 1080p cpu > shadows_highlights"
+ts_ms = 212.92
+rust_ms = 0.25
+
+[[bench]]
+id = "effects 1080p cpu > solarize"
+ts_ms = 87.9
+rust_ms = 3.65
+
+[[bench]]
+id = "effects 1080p cpu > split_toning"
+ts_ms = 404.09
+rust_ms = 108.65
+
+[[bench]]
+id = "effects 1080p cpu > temperature_tint"
+ts_ms = 199.54
+rust_ms = 0.28
+
+[[bench]]
+id = "effects 1080p cpu > threshold"
+ts_ms = 83.74
+rust_ms = 2.42
+
+[[bench]]
+id = "effects 1080p cpu > vibrance"
+ts_ms = 225.51
+rust_ms = 0.27
+
+[[bench]]
+id = "effects 1080p cpu > auto_crop_image"
+ts_ms = 152.04
+rust_ms = 3.75
+
+[[bench]]
+id = "effects 1080p cpu > crop_image"
+ts_ms = 0.05
+rust_ms = 0.00
+
+[[bench]]
+id = "effects 1080p cpu > flip"
+ts_ms = 61.41
+rust_ms = 0.27
+
+[[bench]]
+id = "effects 1080p cpu > flip_horizontal"
+ts_ms = 60.82
+rust_ms = 1.46
+
+[[bench]]
+id = "effects 1080p cpu > flip_vertical"
+ts_ms = 59.82
+rust_ms = 1.56
+
+[[bench]]
+id = "effects 1080p cpu > rotate_180"
+ts_ms = 59.95
+rust_ms = 1.18
+
+[[bench]]
+id = "effects 1080p cpu > rotate_90_counter_clockwise"
+ts_ms = 44.66
+rust_ms = 7.97
+
+[[bench]]
+id = "effects 1080p cpu > rotate_90_clockwise"
+ts_ms = 29.28
+rust_ms = 7.47
+
+[[bench]]
+id = "effects 1080p cpu > rotate_custom_angle"
+ts_ms = 27.19
+rust_ms = 6.80
+
+[[bench]]
+id = "effects 1080p cpu > resize_canvas"
+ts_ms = 186.36
+rust_ms = 6.83
+
+[[bench]]
+id = "effects 1080p cpu > resize_image"
+ts_ms = 2099.86
+rust_ms = 71.89
+
+[[bench]]
+id = "effects 1080p cpu > scale"
+ts_ms = 5019.39
+rust_ms = 72.02
+
+[[bench]]
+id = "effects 1080p cpu > skew"
+ts_ms = 557.98
+rust_ms = 0.25
+
+[[bench]]
+id = "effects 1080p cpu > rounded_corners"
+ts_ms = 78.71
+rust_ms = 1.45
+
+[[bench]]
+id = "effects 1080p cpu > symmetry"
+ts_ms = 18.31
+rust_ms = 3.16
+
+[[bench]]
+id = "effects 1080p cpu > tile_repeat"
+ts_ms = 21.34
+rust_ms = 6.59
+
+[[bench]]
+id = "effects 1080p cpu > tile_shuffle"
+ts_ms = 69.91
+rust_ms = 6.76
+
+[[bench]]
+id = "effects 1080p cpu > twirl"
+ts_ms = 332.14
+rust_ms = 49.02
+
+[[bench]]
+id = "effects 1080p cpu > wave_distortion"
+ts_ms = 92.94
+rust_ms = 2.23
+
+[[bench]]
+id = "effects 1080p cpu > cylinder_wrap"
+ts_ms = 473.06
+rust_ms = 187.18
+
+[[bench]]
+id = "effects 1080p cpu > displacement_map"
+ts_ms = 1566.59
+rust_ms = 73.72
+
+[[bench]]
+id = "effects 1080p cpu > fisheye_lens"
+ts_ms = 309.61
+rust_ms = 158.52
+
+[[bench]]
+id = "effects 1080p cpu > fold_crease_warp"
+ts_ms = 496.67
+rust_ms = 208.46
+
+[[bench]]
+id = "effects 1080p cpu > glass_sphere"
+ts_ms = 127.23
+rust_ms = 7.47
+
+[[bench]]
+id = "effects 1080p cpu > kaleidoscope"
+ts_ms = 310.15
+rust_ms = 124.24
+
+[[bench]]
+id = "effects 1080p cpu > liquify_push_smudge"
+ts_ms = 215.43
+rust_ms = 36.27
+
+[[bench]]
+id = "effects 1080p cpu > mirror_tiles"
+ts_ms = 265.45
+rust_ms = 90.89
+
+[[bench]]
+id = "effects 1080p cpu > page_curl"
+ts_ms = 93.63
+rust_ms = 6.50
+
+[[bench]]
+id = "effects 1080p cpu > perspective_warp"
+ts_ms = 144.65
+rust_ms = 0.26
+
+[[bench]]
+id = "effects 1080p cpu > pinch_bulge"
+ts_ms = 288.11
+rust_ms = 13.68
+
+[[bench]]
+id = "effects 1080p cpu > polar_warp"
+ts_ms = 300.83
+rust_ms = 123.86
+
+[[bench]]
+id = "effects 1080p cpu > ripple_refraction"
+ts_ms = 352.7
+rust_ms = 146.83
+
+[[bench]]
+id = "effects 1080p cpu > add_noise"
+ts_ms = 155.26
+rust_ms = 17.04
+
+[[bench]]
+id = "effects 1080p cpu > anaglyph_3d"
+ts_ms = 752.48
+rust_ms = 77.47
+
+[[bench]]
+id = "effects 1080p cpu > anamorphic_lens_flare"
+ts_ms = 4606.73
+rust_ms = 610.89
+
+[[bench]]
+id = "effects 1080p cpu > anime_speed_lines"
+ts_ms = 640.24
+rust_ms = 197.34
+
+[[bench]]
+id = "effects 1080p cpu > bevel"
+ts_ms = 399.13
+rust_ms = 18.96
+
+[[bench]]
+id = "effects 1080p cpu > block_glitch"
+ts_ms = 29.42
+rust_ms = 1.53
+
+[[bench]]
+id = "effects 1080p cpu > blood_splash"
+ts_ms = 2121.57
+rust_ms = 394.82
+
+[[bench]]
+id = "effects 1080p cpu > bloom"
+ts_ms = 843.54
+rust_ms = 90.47
+
+[[bench]]
+id = "effects 1080p cpu > blueprint_drawing"
+ts_ms = 703.83
+rust_ms = 57.94
+
+[[bench]]
+id = "effects 1080p cpu > blur"
+ts_ms = 294.18
+rust_ms = 55.78
+
+[[bench]]
+id = "effects 1080p cpu > art_deco_border"
+ts_ms = 159.11
+rust_ms = 7.25
+
+[[bench]]
+id = "effects 1080p cpu > border"
+ts_ms = 130.58
+rust_ms = 3.95
+
+[[bench]]
+id = "effects 1080p cpu > brick_wall_border"
+ts_ms = 321.26
+rust_ms = 17.25
+
+[[bench]]
+id = "effects 1080p cpu > celtic_knot_border"
+ts_ms = 149.34
+rust_ms = 11.30
+
+[[bench]]
+id = "effects 1080p cpu > crt"
+ts_ms = 365.73
+rust_ms = 22.77
+
+[[bench]]
+id = "effects 1080p cpu > candy_cane_border"
+ts_ms = 57.29
+rust_ms = 3.45
+
+[[bench]]
+id = "effects 1080p cpu > cartoon_sticker_cutout"
+ts_ms = 595.31
+rust_ms = 151.14
+
+[[bench]]
+id = "effects 1080p cpu > chalk_drawing"
+ts_ms = 295.67
+rust_ms = 33.48
+
+[[bench]]
+id = "effects 1080p cpu > chromatic_aberration"
+ts_ms = 937.09
+rust_ms = 130.45
+
+[[bench]]
+id = "effects 1080p cpu > claymation_texture"
+ts_ms = 860.22
+rust_ms = 127.18
+
+[[bench]]
+id = "effects 1080p cpu > clouds"
+ts_ms = 6005.53
+rust_ms = 626.16
+
+[[bench]]
+id = "effects 1080p cpu > color_depth"
+ts_ms = 188.89
+rust_ms = 7.64
+
+[[bench]]
+id = "effects 1080p cpu > color_splash"
+ts_ms = 84.21
+rust_ms = 17.63
+
+[[bench]]
+id = "effects 1080p cpu > convolution_matrix"
+ts_ms = 210.63
+rust_ms = 31.21
+
+[[bench]]
+id = "effects 1080p cpu > crosshatch"
+ts_ms = 279.09
+rust_ms = 69.88
+
+[[bench]]
+id = "effects 1080p cpu > chrome_metallic_border"
+ts_ms = 299
+rust_ms = 12.03
+
+[[bench]]
+id = "effects 1080p cpu > chain_link_border"
+ts_ms = 197.79
+rust_ms = 9.77
+
+[[bench]]
+id = "effects 1080p cpu > circuit_board_border"
+ts_ms = 678.19
+rust_ms = 136.12
+
+[[bench]]
+id = "effects 1080p cpu > color_halftone"
+ts_ms = 512.99
+rust_ms = 110.49
+
+[[bench]]
+id = "effects 1080p cpu > crimson_border"
+ts_ms = 141.21
+rust_ms = 4.35
+
+[[bench]]
+id = "effects 1080p cpu > ascii_art"
+ts_ms = 265.55
+rust_ms = 0.27
+
+[[bench]]
+id = "effects 1080p cpu > crystal_prism"
+ts_ms = 1148
+rust_ms = 192.77
+
+[[bench]]
+id = "effects 1080p cpu > crystalize_shards"
+ts_ms = 1031.71
+rust_ms = 150.31
+
+[[bench]]
+id = "effects 1080p cpu > cyanotype"
+ts_ms = 1353.65
+rust_ms = 203.82
+
+[[bench]]
+id = "effects 1080p cpu > datamosh_smear"
+ts_ms = 639.15
+rust_ms = 81.48
+
+[[bench]]
+id = "effects 1080p cpu > disposable_camera"
+ts_ms = 1060.64
+rust_ms = 156.27
+
+[[bench]]
+id = "effects 1080p cpu > dithering"
+ts_ms = 545.74
+rust_ms = 49.05
+
+[[bench]]
+id = "effects 1080p cpu > double_exposure"
+ts_ms = 1082.08
+rust_ms = 132.76
+
+[[bench]]
+id = "effects 1080p cpu > dream_glow"
+ts_ms = 408.33
+rust_ms = 72.27
+
+[[bench]]
+id = "effects 1080p cpu > edge_detect"
+ts_ms = 206.46
+rust_ms = 29.56
+
+[[bench]]
+id = "effects 1080p cpu > edge_feather"
+ts_ms = 278.41
+rust_ms = 63.63
+
+[[bench]]
+id = "effects 1080p cpu > emboss"
+ts_ms = 199.62
+rust_ms = 29.51
+
+[[bench]]
+id = "effects 1080p cpu > etched_glass"
+ts_ms = 1163.5
+rust_ms = 97.57
+
+[[bench]]
+id = "effects 1080p cpu > film_grain"
+ts_ms = 97.23
+rust_ms = 18.41
+
+[[bench]]
+id = "effects 1080p cpu > frosted_glass_ice_edges"
+ts_ms = 1699.23
+rust_ms = 187.29
+
+[[bench]]
+id = "effects 1080p cpu > frosted_glass"
+ts_ms = 172.68
+rust_ms = 8.44
+
+[[bench]]
+id = "effects 1080p cpu > gaussian_blur"
+ts_ms = 299.06
+rust_ms = 57.99
+
+[[bench]]
+id = "effects 1080p cpu > ghost_trail"
+ts_ms = 236.96
+rust_ms = 43.60
+
+[[bench]]
+id = "effects 1080p cpu > glitch_shift"
+ts_ms = 24.12
+rust_ms = 1.99
+
+[[bench]]
+id = "effects 1080p cpu > halation"
+ts_ms = 706.38
+rust_ms = 113.43
+
+[[bench]]
+id = "effects 1080p cpu > halftone"
+ts_ms = 1074.89
+rust_ms = 134.12
+
+[[bench]]
+id = "effects 1080p cpu > diamond_pixelate"
+ts_ms = 125.13
+rust_ms = 9.75
+
+[[bench]]
+id = "effects 1080p cpu > dot_matrix"
+ts_ms = 243.82
+rust_ms = 25.25
+
+[[bench]]
+id = "effects 1080p cpu > embroidery"
+ts_ms = 582.05
+rust_ms = 56.30
+
+[[bench]]
+id = "effects 1080p cpu > engraving"
+ts_ms = 589.97
+rust_ms = 91.61
+
+[[bench]]
+id = "effects 1080p cpu > fake_hair"
+ts_ms = 124.22
+rust_ms = 3.99
+
+[[bench]]
+id = "effects 1080p cpu > film_strip_frame"
+ts_ms = 135.03
+rust_ms = 4.43
+
+[[bench]]
+id = "effects 1080p cpu > frost_ice_border"
+ts_ms = 431.64
+rust_ms = 42.47
+
+[[bench]]
+id = "effects 1080p cpu > glare"
+ts_ms = 292.09
+rust_ms = 12.75
+
+[[bench]]
+id = "effects 1080p cpu > glow"
+ts_ms = 457.21
+rust_ms = 57.80
+
+[[bench]]
+id = "effects 1080p cpu > golden_border"
+ts_ms = 137.48
+rust_ms = 4.46
+
+[[bench]]
+id = "effects 1080p cpu > gradient_fade_border"
+ts_ms = 504.24
+rust_ms = 61.80
+
+[[bench]]
+id = "effects 1080p cpu > heat_haze_refraction"
+ts_ms = 819.58
+rust_ms = 148.96
+
+[[bench]]
+id = "effects 1080p cpu > heat_map"
+ts_ms = 95.94
+rust_ms = 12.15
+
+[[bench]]
+id = "effects 1080p cpu > hologram_scan"
+ts_ms = 881.89
+rust_ms = 136.96
+
+[[bench]]
+id = "effects 1080p cpu > holographic_foil_shimmer"
+ts_ms = 591.58
+rust_ms = 163.93
+
+[[bench]]
+id = "effects 1080p cpu > infrared_false_color"
+ts_ms = 1143.05
+rust_ms = 168.92
+
+[[bench]]
+id = "effects 1080p cpu > ink_splatter_drips"
+ts_ms = 1013.27
+rust_ms = 163.26
+
+[[bench]]
+id = "effects 1080p cpu > inner_shadow"
+ts_ms = 480.3
+rust_ms = 65.15
+
+[[bench]]
+id = "effects 1080p cpu > jpeg_artifact"
+ts_ms = 759.19
+rust_ms = 46.89
+
+[[bench]]
+id = "effects 1080p cpu > lens_blur"
+ts_ms = 3615.7
+rust_ms = 869.58
+
+[[bench]]
+id = "effects 1080p cpu > liquid_glass"
+ts_ms = 2246.69
+rust_ms = 336.33
+
+[[bench]]
+id = "effects 1080p cpu > liquid_mercury"
+ts_ms = 871.76
+rust_ms = 251.41
+
+[[bench]]
+id = "effects 1080p cpu > luminance_contour_lines"
+ts_ms = 348.11
+rust_ms = 25.58
+
+[[bench]]
+id = "effects 1080p cpu > mean_removal"
+ts_ms = 265.88
+rust_ms = 43.41
+
+[[bench]]
+id = "effects 1080p cpu > median_filter"
+ts_ms = 808.51
+rust_ms = 756.01
+
+[[bench]]
+id = "effects 1080p cpu > miniature"
+ts_ms = 573.3
+rust_ms = 118.02
+
+[[bench]]
+id = "effects 1080p cpu > motion_blur"
+ts_ms = 644.06
+rust_ms = 60.48
+
+[[bench]]
+id = "effects 1080p cpu > nebula_starfield"
+ts_ms = 559.82
+rust_ms = 114.17
+
+[[bench]]
+id = "effects 1080p cpu > neon_edge_glow"
+ts_ms = 719.55
+rust_ms = 111.64
+
+[[bench]]
+id = "effects 1080p cpu > night_vision"
+ts_ms = 501.69
+rust_ms = 60.03
+
+[[bench]]
+id = "effects 1080p cpu > oil_paint"
+ts_ms = 1491.09
+rust_ms = 483.15
+
+[[bench]]
+id = "effects 1080p cpu > oil_slick_interference"
+ts_ms = 622.32
+rust_ms = 102.82
+
+[[bench]]
+id = "effects 1080p cpu > hexagonal_pixelate"
+ts_ms = 59.24
+rust_ms = 4.61
+
+[[bench]]
+id = "effects 1080p cpu > lava_molten_border"
+ts_ms = 605.75
+rust_ms = 76.67
+
+[[bench]]
+id = "effects 1080p cpu > light_leak"
+ts_ms = 288.71
+rust_ms = 8.19
+
+[[bench]]
+id = "effects 1080p cpu > macos_window"
+ts_ms = 379.85
+rust_ms = 59.91
+
+[[bench]]
+id = "effects 1080p cpu > marble_border"
+ts_ms = 394.42
+rust_ms = 45.61
+
+[[bench]]
+id = "effects 1080p cpu > matrix_digital_rain"
+ts_ms = 1011.13
+rust_ms = 0.26
+
+[[bench]]
+id = "effects 1080p cpu > minecraft_grass"
+ts_ms = 136.12
+rust_ms = 4.33
+
+[[bench]]
+id = "effects 1080p cpu > mosaic_polygon"
+ts_ms = 307.73
+rust_ms = 14.37
+
+[[bench]]
+id = "effects 1080p cpu > mosaic_tile_border"
+ts_ms = 333.2
+rust_ms = 19.37
+
+[[bench]]
+id = "effects 1080p cpu > neon_glow_border"
+ts_ms = 582.42
+rust_ms = 110.18
+
+[[bench]]
+id = "effects 1080p cpu > old_camera_flash_burn"
+ts_ms = 432.92
+rust_ms = 66.45
+
+[[bench]]
+id = "effects 1080p cpu > outline"
+ts_ms = 290.6
+rust_ms = 43.09
+
+[[bench]]
+id = "effects 1080p cpu > palette_map"
+ts_ms = 215.38
+rust_ms = 12.27
+
+[[bench]]
+id = "effects 1080p cpu > paper_stencil_mask"
+ts_ms = 359.51
+rust_ms = 20.85
+
+[[bench]]
+id = "effects 1080p cpu > pencil_sketch"
+ts_ms = 431.5
+rust_ms = 48.83
+
+[[bench]]
+id = "effects 1080p cpu > perlin_noise"
+ts_ms = 1273.69
+rust_ms = 207.80
+
+[[bench]]
+id = "effects 1080p cpu > pixel_sorting"
+ts_ms = 331.45
+rust_ms = 52.76
+
+[[bench]]
+id = "effects 1080p cpu > pixelate"
+ts_ms = 79.7
+rust_ms = 9.43
+
+[[bench]]
+id = "effects 1080p cpu > plasma_energy_arcs"
+ts_ms = 729.83
+rust_ms = 132.70
+
+[[bench]]
+id = "effects 1080p cpu > rgb_split"
+ts_ms = 269.2
+rust_ms = 10.19
+
+[[bench]]
+id = "effects 1080p cpu > radial_rainbow"
+ts_ms = 401.66
+rust_ms = 92.43
+
+[[bench]]
+id = "effects 1080p cpu > rainy_window"
+ts_ms = 2187.71
+rust_ms = 264.94
+
+[[bench]]
+id = "effects 1080p cpu > remove_background"
+ts_ms = 642.82
+rust_ms = 122.19
+
+[[bench]]
+id = "effects 1080p cpu > riso_print"
+ts_ms = 514.99
+rust_ms = 61.66
+
+[[bench]]
+id = "effects 1080p cpu > rope_border"
+ts_ms = 210.09
+rust_ms = 29.31
+
+[[bench]]
+id = "effects 1080p cpu > rust_corrosion"
+ts_ms = 2626.62
+rust_ms = 400.13
+
+[[bench]]
+id = "effects 1080p cpu > sharpen"
+ts_ms = 579.28
+rust_ms = 45.89
+
+[[bench]]
+id = "effects 1080p cpu > slice"
+ts_ms = 0.73
+rust_ms = 0.27
+
+[[bench]]
+id = "effects 1080p cpu > smoke_overlay"
+ts_ms = 1539.34
+rust_ms = 325.44
+
+[[bench]]
+id = "effects 1080p cpu > smooth"
+ts_ms = 304.29
+rust_ms = 29.37
+
+[[bench]]
+id = "effects 1080p cpu > snowfall_depth_fog"
+ts_ms = 1225.96
+rust_ms = 261.49
+
+[[bench]]
+id = "effects 1080p cpu > sobel_edge"
+ts_ms = 195.95
+rust_ms = 39.86
+
+[[bench]]
+id = "effects 1080p cpu > ornate_scroll_border"
+ts_ms = 496.97
+rust_ms = 59.07
+
+[[bench]]
+id = "effects 1080p cpu > pointillism"
+ts_ms = 405.78
+rust_ms = 31.32
+
+[[bench]]
+id = "effects 1080p cpu > polaroid_frame"
+ts_ms = 368.29
+rust_ms = 60.74
+
+[[bench]]
+id = "effects 1080p cpu > pop_art_grid"
+ts_ms = 443.35
+rust_ms = 22.10
+
+[[bench]]
+id = "effects 1080p cpu > rainbow_border"
+ts_ms = 287.28
+rust_ms = 12.41
+
+[[bench]]
+id = "effects 1080p cpu > reflection"
+ts_ms = 226.82
+rust_ms = 7.25
+
+[[bench]]
+id = "effects 1080p cpu > retro_sunset"
+ts_ms = 277.06
+rust_ms = 12.34
+
+[[bench]]
+id = "effects 1080p cpu > scanline"
+ts_ms = 151.18
+rust_ms = 4.58
+
+[[bench]]
+id = "effects 1080p cpu > shadow"
+ts_ms = 458.02
+rust_ms = 55.64
+
+[[bench]]
+id = "effects 1080p cpu > soft_diffusion"
+ts_ms = 1072.76
+rust_ms = 148.70
+
+[[bench]]
+id = "effects 1080p cpu > spin_blur"
+ts_ms = 4679.92
+rust_ms = 740.16
+
+[[bench]]
+id = "effects 1080p cpu > stained_glass"
+ts_ms = 232.98
+rust_ms = 50.94
+
+[[bench]]
+id = "effects 1080p cpu > star_filter"
+ts_ms = 13778.79
+rust_ms = 2561.81
+
+[[bench]]
+id = "effects 1080p cpu > surface_blur"
+ts_ms = 820.06
+rust_ms = 255.24
+
+[[bench]]
+id = "effects 1080p cpu > tv_static"
+ts_ms = 30.13
+rust_ms = 13.93
+
+[[bench]]
+id = "effects 1080p cpu > thermal_vision"
+ts_ms = 458.17
+rust_ms = 58.86
+
+[[bench]]
+id = "effects 1080p cpu > tilt_shift"
+ts_ms = 480.13
+rust_ms = 64.81
+
+[[bench]]
+id = "effects 1080p cpu > unsharp_mask"
+ts_ms = 662.8
+rust_ms = 111.87
+
+[[bench]]
+id = "effects 1080p cpu > vhs_tape_damage"
+ts_ms = 1152.02
+rust_ms = 83.13
+
+[[bench]]
+id = "effects 1080p cpu > vignette"
+ts_ms = 208.62
+rust_ms = 15.94
+
+[[bench]]
+id = "effects 1080p cpu > vintage_print_damage"
+ts_ms = 612.55
+rust_ms = 34.53
+
+[[bench]]
+id = "effects 1080p cpu > voronoi_mosaic"
+ts_ms = 477.69
+rust_ms = 173.69
+
+[[bench]]
+id = "effects 1080p cpu > watercolor_border"
+ts_ms = 432.53
+rust_ms = 34.08
+
+[[bench]]
+id = "effects 1080p cpu > watercolor_kuwahara"
+ts_ms = 1428.83
+rust_ms = 120.76
+
+[[bench]]
+id = "effects 1080p cpu > wet_plate_collodion"
+ts_ms = 1612.09
+rust_ms = 237.21
+
+[[bench]]
+id = "effects 1080p cpu > wind_streaks"
+ts_ms = 64.64
+rust_ms = 20.23
+
+[[bench]]
+id = "effects 1080p cpu > woodcut_print"
+ts_ms = 433.29
+rust_ms = 38.80
+
+[[bench]]
+id = "effects 1080p cpu > wooden_frame"
+ts_ms = 266.73
+rust_ms = 39.86
+
+[[bench]]
+id = "effects 1080p cpu > x_ray_scan"
+ts_ms = 609.17
+rust_ms = 64.75
+
+[[bench]]
+id = "effects 1080p cpu > zoom_blur"
+ts_ms = 4618.32
+rust_ms = 633.48
+
+[[bench]]
+id = "effects 1080p cpu > stained_glass_border"
+ts_ms = 318.62
+rust_ms = 38.14
+
+[[bench]]
+id = "effects 1080p cpu > starfield_border"
+ts_ms = 420.24
+rust_ms = 32.53
+
+[[bench]]
+id = "effects 1080p cpu > stripe_overlay"
+ts_ms = 251.09
+rust_ms = 7.52
+
+[[bench]]
+id = "effects 1080p cpu > torn_edge"
+ts_ms = 145.41
+rust_ms = 5.76
+
+[[bench]]
+id = "effects 1080p cpu > triangle_pixelate"
+ts_ms = 65.73
+rust_ms = 5.09
+
+[[bench]]
+id = "effects 1080p cpu > wave_edge"
+ts_ms = 147.93
+rust_ms = 6.29
+
+[[bench]]
+id = "effects 1080p cpu > windows11_window"
+ts_ms = 387.62
+rust_ms = 56.69
+
+[[bench]]
+id = "effects 1080p cpu > zigzag_border"
+ts_ms = 167.48
+rust_ms = 10.17
+
+[[bench]]
+id = "effects 1080p cpu > confetti"
+ts_ms = 136.72
+rust_ms = 4.16
+
+[[bench]]
+id = "effects 1080p cpu > draw_background"
+ts_ms = 116.18
+rust_ms = 8.82
+
+[[bench]]
+id = "effects 1080p cpu > draw_checkerboard"
+ts_ms = 166.47
+rust_ms = 9.32
+
+[[bench]]
+id = "effects 1080p cpu > draw_line"
+ts_ms = 131.78
+rust_ms = 3.95
+
+[[bench]]
+id = "effects 1080p cpu > draw_shape"
+ts_ms = 134.9
+rust_ms = 3.95
+
+[[bench]]
+id = "effects 1080p cpu > fake_cursor"
+ts_ms = 124.12
+rust_ms = 3.93
+
+[[bench]]
+id = "effects 1080p cpu > gradient_overlay"
+ts_ms = 284.19
+rust_ms = 8.04
+
+[[bench]]
+id = "effects 1080p cpu > snowflakes"
+ts_ms = 157.81
+rust_ms = 9.06
+
+[[bench]]
+id = "effects 1080p cpu > draw_background_image"
+ts_ms = 0.04
+rust_ms = 0.28
+
+[[bench]]
+id = "effects 1080p cpu > draw_image"
+ts_ms = 0.1
+rust_ms = 0.26
+
+[[bench]]
+id = "effects 1080p cpu > draw_particles"
+ts_ms = 0.08
+rust_ms = 0.25
+
+[[bench]]
+id = "effects 1080p cpu > draw_text"
+ts_ms = 138.08
+rust_ms = 0.27
+
+[[bench]]
+id = "effects 1080p cpu > text_watermark"
+ts_ms = 150.64
+rust_ms = 0.27
+
+[[bench]]
+id = "effects 1080p cpu > legacy.Alpha"
+ts_ms = 216.3
+rust_ms = 21.14
+
+[[bench]]
+id = "effects 1080p cpu > legacy.BlackWhite"
+ts_ms = 197.44
+rust_ms = 27.21
+
+[[bench]]
+id = "effects 1080p cpu > legacy.Brightness"
+ts_ms = 221.79
+rust_ms = 21.16
+
+[[bench]]
+id = "effects 1080p cpu > legacy.Colorize"
+ts_ms = 210.7
+rust_ms = 21.08
+
+[[bench]]
+id = "effects 1080p cpu > legacy.Contrast"
+ts_ms = 207.81
+rust_ms = 21.30
+
+[[bench]]
+id = "effects 1080p cpu > legacy.Gamma"
+ts_ms = 8
+rust_ms = 2.04
+
+[[bench]]
+id = "effects 1080p cpu > legacy.Grayscale"
+ts_ms = 217.86
+rust_ms = 24.31
+
+[[bench]]
+id = "effects 1080p cpu > legacy.Hue"
+ts_ms = 210.92
+rust_ms = 21.00
+
+[[bench]]
+id = "effects 1080p cpu > legacy.Inverse"
+ts_ms = 242.16
+rust_ms = 43.36
+
+[[bench]]
+id = "effects 1080p cpu > legacy.MatrixColor"
+ts_ms = 234.97
+rust_ms = 21.03
+
+[[bench]]
+id = "effects 1080p cpu > legacy.Polaroid"
+ts_ms = 231.14
+rust_ms = 55.02
+
+[[bench]]
+id = "effects 1080p cpu > legacy.ReplaceColor"
+ts_ms = 89.79
+rust_ms = 2.19
+
+[[bench]]
+id = "effects 1080p cpu > legacy.Saturation"
+ts_ms = 208.47
+rust_ms = 21.13
+
+[[bench]]
+id = "effects 1080p cpu > legacy.SelectiveColor"
+ts_ms = 250.66
+rust_ms = 31.61
+
+[[bench]]
+id = "effects 1080p cpu > legacy.Sepia"
+ts_ms = 249.26
+rust_ms = 68.97
+
+[[bench]]
+id = "effects 1080p cpu > legacy.DrawBackground"
+ts_ms = 123.92
+rust_ms = 14.17
+
+[[bench]]
+id = "effects 1080p cpu > legacy.DrawBackgroundImage"
+ts_ms = 0.08
+rust_ms = 0.25
+
+[[bench]]
+id = "effects 1080p cpu > legacy.DrawBorder"
+ts_ms = 123.36
+rust_ms = 9.86
+
+[[bench]]
+id = "effects 1080p cpu > legacy.DrawCheckerboard"
+ts_ms = 282.04
+rust_ms = 9.36
+
+[[bench]]
+id = "effects 1080p cpu > legacy.DrawImage"
+ts_ms = 0.06
+rust_ms = 0.25
+
+[[bench]]
+id = "effects 1080p cpu > legacy.DrawParticles"
+ts_ms = 0.04
+rust_ms = 0.25
+
+[[bench]]
+id = "effects 1080p cpu > legacy.DrawText"
+ts_ms = 126.05
+rust_ms = 0.28
+
+[[bench]]
+id = "effects 1080p cpu > legacy.DrawTextEx"
+ts_ms = 124.63
+rust_ms = 0.26
+
+[[bench]]
+id = "effects 1080p cpu > legacy.Blur"
+ts_ms = 438.55
+rust_ms = 36.54
+
+[[bench]]
+id = "effects 1080p cpu > legacy.ColorDepth"
+ts_ms = 173.56
+rust_ms = 40.32
+
+[[bench]]
+id = "effects 1080p cpu > legacy.EdgeDetect"
+ts_ms = 95.92
+rust_ms = 46.12
+
+[[bench]]
+id = "effects 1080p cpu > legacy.Emboss"
+ts_ms = 95.58
+rust_ms = 46.00
+
+[[bench]]
+id = "effects 1080p cpu > legacy.GaussianBlur"
+ts_ms = 773.48
+rust_ms = 306.33
+
+[[bench]]
+id = "effects 1080p cpu > legacy.Glow"
+ts_ms = 1037.85
+rust_ms = 91.06
+
+[[bench]]
+id = "effects 1080p cpu > legacy.MatrixConvolution"
+ts_ms = 97.79
+rust_ms = 46.78
+
+[[bench]]
+id = "effects 1080p cpu > legacy.MeanRemoval"
+ts_ms = 113.13
+rust_ms = 52.35
+
+[[bench]]
+id = "effects 1080p cpu > legacy.Outline"
+ts_ms = 384.27
+rust_ms = 67.42
+
+[[bench]]
+id = "effects 1080p cpu > legacy.Pixelate"
+ts_ms = 84.66
+rust_ms = 5.14
+
+[[bench]]
+id = "effects 1080p cpu > legacy.RGBSplit"
+ts_ms = 20.76
+rust_ms = 8.31
+
+[[bench]]
+id = "effects 1080p cpu > legacy.Reflection"
+ts_ms = 196.06
+rust_ms = 7.84
+
+[[bench]]
+id = "effects 1080p cpu > legacy.Shadow"
+ts_ms = 1000.67
+rust_ms = 61.34
+
+[[bench]]
+id = "effects 1080p cpu > legacy.Sharpen"
+ts_ms = 103.15
+rust_ms = 30.77
+
+[[bench]]
+id = "effects 1080p cpu > legacy.Slice"
+ts_ms = 147.03
+rust_ms = 5.72
+
+[[bench]]
+id = "effects 1080p cpu > legacy.Smooth"
+ts_ms = 95.65
+rust_ms = 30.67
+
+[[bench]]
+id = "effects 1080p cpu > legacy.TornEdge"
+ts_ms = 162.58
+rust_ms = 9.79
+
+[[bench]]
+id = "effects 1080p cpu > legacy.WaveEdge"
+ts_ms = 163.88
+rust_ms = 9.78
+
+[[bench]]
+id = "effects 1080p cpu > legacy.AutoCrop"
+ts_ms = 0.21
+rust_ms = 0.54
+
+[[bench]]
+id = "effects 1080p cpu > legacy.Canvas"
+ts_ms = 0.2
+rust_ms = 0.26
+
+[[bench]]
+id = "effects 1080p cpu > legacy.Crop"
+ts_ms = 0.04
+rust_ms = 0.25
+
+[[bench]]
+id = "effects 1080p cpu > legacy.Flip"
+ts_ms = 0.05
+rust_ms = 0.25
+
+[[bench]]
+id = "effects 1080p cpu > legacy.ForceProportions"
+ts_ms = 136.26
+rust_ms = 5.64
+
+[[bench]]
+id = "effects 1080p cpu > legacy.Resize"
+ts_ms = 11.46
+rust_ms = 2.20
+
+[[bench]]
+id = "effects 1080p cpu > legacy.Rotate"
+ts_ms = 0.11
+rust_ms = 0.26
+
+[[bench]]
+id = "effects 1080p cpu > legacy.RoundedCorners"
+ts_ms = 181.07
+rust_ms = 9.34
+
+[[bench]]
+id = "effects 1080p cpu > legacy.Scale"
+ts_ms = 0.12
+rust_ms = 0.31
+
+[[bench]]
+id = "effects 1080p cpu > legacy.Skew"
+ts_ms = 0.06
+rust_ms = 0.25
+
+[[bench]]
+id = "editor render 4k cpu > 50 annotations"
+ts_ms = 565.08
+rust_ms = 20.88
+
+# No `$TS` key exists for the incremental render; the `$TS` full render of the same picture is its ceiling.
+[[bench]]
+id = "editor render 4k cpu > 50 annotations region 512x512"
+ts_ms = 565.08
+rust_ms = 0.78
