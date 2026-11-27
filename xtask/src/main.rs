@@ -7,6 +7,7 @@
 
 mod budget;
 mod comments;
+mod e2e;
 mod fixtures;
 mod gen_config;
 mod i18n;
@@ -20,7 +21,7 @@ mod ui_rule;
 use std::process::{Command, ExitCode};
 
 /// A sub-command that is not implemented yet: its name and the card that makes it real.
-const STUBS: &[(&str, &str)] = &[("i18n-import", "R9-08"), ("gen-theme", "R5-05"), ("e2e", "R5-07")];
+const STUBS: &[(&str, &str)] = &[("i18n-import", "R9-08"), ("gen-theme", "R5-05")];
 
 /// Checks `ci` runs after fmt and clippy and before the tests, in the order of plan README §8.
 const CI_CHECKS: &[&str] = &[
@@ -76,6 +77,7 @@ fn run(command: &str, rest: &[String]) -> Result<(), String> {
         "trace" => trace::run(rest),
         "status" => status::run(rest),
         "fixtures" => fixtures::run(rest),
+        "e2e" => e2e::run(rest),
         "gen-config" => gen_config::run(rest),
         "port-count" => port_count::run(rest),
         // Every other known name is a stub until its card lands (plan README §8).
@@ -105,6 +107,7 @@ fn command_list() -> String {
         "duplicates",
         "deny",
         "gen-config",
+        "e2e",
     ]);
     names.sort_unstable();
     format!("commands: {}", names.join(", "))
@@ -137,7 +140,20 @@ fn ci() -> Result<(), String> {
         "-D",
         "warnings",
     ])?;
-    cargo(&["test", "-p", "sharex-desktop", "--features", "e2e"])?;
+    // The suites of `tests/e2e/` run through `cargo xtask e2e`, which also stops the apps a suite leaves running.
+    cargo(&[
+        "test",
+        "-p",
+        "sharex-desktop",
+        "--features",
+        "e2e",
+        "--lib",
+        "--test",
+        "control",
+        "--test",
+        "startup",
+    ])?;
+    run("e2e", &[])?;
     // 5. Invariant I14: a normal build of the app never links the control channel.
     release_has_no_e2e()?;
     // 6. Unit, feature and fake-contract tests last.

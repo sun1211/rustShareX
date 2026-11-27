@@ -6357,6 +6357,7 @@ dependencies = [
  "sx-config",
  "sx-contracts",
  "sx-control",
+ "sx-e2e-client",
  "sx-feature-auto-capture",
  "sx-feature-recording",
  "sx-feature-settings",
@@ -6844,6 +6845,15 @@ dependencies = [
  "serde_json",
  "sx-contracts",
  "sx-kernel",
+]
+
+[[package]]
+name = "sx-e2e-client"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "sx-control",
+ "sx-test-support",
 ]
 
 [[package]]

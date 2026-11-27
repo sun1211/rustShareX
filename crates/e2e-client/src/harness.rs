@@ -1,0 +1,86 @@
+//! Launch and drive the built app (`$TS` `support/harness.ts`). Results are checked against the system: files on disk,
+//! the engine's state, never against what a window claims. The helpers whose app side does not exist yet
+//! (`tray_menu`, clipboard, shell/toast/sound logs, `seed_tasks`, `press_accelerator`) arrive with their cards.
+
+use crate::client::Client;
+use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+/// Polls until `read` returns `Some`, or fails after `timeout` (`$TS` `waitFor`; poll every 50 ms).
+pub fn wait_for<T>(timeout: Duration, label: &str, mut read: impl FnMut() -> Option<T>) -> Result<T, String> {
+    let deadline = Instant::now() + timeout;
+    // Poll until a value shows up
+    loop {
+        // A value ends the wait
+        if let Some(value) = read() {
+            return Ok(value);
+        }
+        // Out of time
+        if Instant::now() > deadline {
+            return Err(format!("Timed out waiting for {label}"));
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// Waits until the engine and the UI are idle (`$TS` `whenIdle`).
+pub fn when_idle(client: &mut Client) -> Result<(), String> {
+    client.settle(Duration::from_secs(15))
+}
+
+/// Runs the engine command `id` with `params` (`$TS` `triggerJob` runs a job; here a job is its command).
+pub fn trigger_job(client: &mut Client, id: &str, params: Value) -> Result<Value, String> {
+    client.call("engine.execute", json!({ "id": id, "params": params }))
+}
+
+/// Every command id the engine knows.
+pub fn command_ids(client: &mut Client) -> Result<Vec<String>, String> {
+    let commands = client.call("engine.commands", json!({}))?;
+    Ok(commands
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|c| c["id"].as_str().map(str::to_owned))
+        .collect())
+}
+
+/// Every image file under `<personal>/Screenshots`.
+pub fn screenshot_files(personal_folder: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let mut pending = vec![personal_folder.join("Screenshots")];
+    // Walk the folders; the root appears with the first save, so a missing one is empty
+    while let Some(folder) = pending.pop() {
+        // An unreadable folder (not created yet) has no images
+        let Ok(entries) = std::fs::read_dir(&folder) else {
+            continue;
+        };
+        // Folders are walked, image files are collected
+        for entry in entries.flatten() {
+            let path = entry.path();
+            // A sub-folder is walked later
+            if path.is_dir() {
+                pending.push(path);
+                continue;
+            }
+            let extension = path.extension().and_then(|e| e.to_str()).map(str::to_lowercase);
+            // The image extensions the app writes
+            if matches!(extension.as_deref(), Some("png" | "jpg" | "jpeg" | "gif" | "bmp")) {
+                found.push(path);
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+/// Reads `ApplicationConfig.json` of the personal folder; `None` until the first save.
+pub fn read_application_config(personal_folder: &Path) -> Result<Option<Value>, String> {
+    let file = personal_folder.join("ApplicationConfig.json");
+    // Not saved yet
+    if !file.exists() {
+        return Ok(None);
+    }
+    let text = std::fs::read_to_string(&file).map_err(|e| e.to_string())?;
+    serde_json::from_str(&text).map(Some).map_err(|e| e.to_string())
+}

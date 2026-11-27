@@ -312,8 +312,8 @@ compiling; `apps/` not created yet). `scripts/clean.sh` added for K7 (uncommitte
 | State | Items |
 |---|---|
 | DONE | lane A (A-1..A-10); C-16 (R3-18 benches); 50 cards (all L0–L3 headless: contracts, kernel, platform traits + macOS backends, 29 libs, 17 features, effects R3-05..R3-17, codecs) |
-| DOING | **B-6** (R5-07b/c, next); **C-5** (R2-08: Requester and replay transport done, exchange fixtures and destination modules empty) |
-| NEXT (in this order) | C-1..C-4 → B-6 → B-7 (first E2E, M2) → B-8a/B-8b → B-9..B-53; lane C C-5 → C-6 → C-7 … in parallel; lane D on owner machines |
+| DOING | **B-7** (R5-16a, next); **C-5** (R2-08: Requester and replay transport done, exchange fixtures and destination modules empty) |
+| NEXT (in this order) | C-1..C-4 → B-7 (first E2E, M2) → B-8a/B-8b → B-9..B-53; lane C C-5 → C-6 → C-7 … in parallel; lane D on owner machines |
 | NOT STARTED | every screen (0 of 115), every E2E file (0 of 182), all 78 destinations, fuzz, soak, Windows/Linux |
 
 | Layer | State |
@@ -1714,9 +1714,9 @@ Blockers: -
 
 ### Lane B · UI critical path: widgets → shell → E2E harness → every screen and its E2E suite
 
-Current step: B-6 (TODO)
-Last completed: B-5 (2026-11-27; `cargo xtask ci` exit 0, 2456 tests pass, 0 fail)
-Next action: B-6 (R5-07b/c) · `crates/e2e-client` + `xtask` `e2e` command + `apps/desktop/tests/e2e/E2E-REPORT.md` (182 rows) · client per App. D §3, runner per §4, report per §5 · `cargo test -p sx-e2e-client`; `cargo xtask e2e --suite harness`; `grep -c '^## ' apps/desktop/tests/e2e/E2E-REPORT.md` >= 182
+Current step: B-7 (TODO)
+Last completed: B-6 (2026-11-27; `cargo xtask ci` exit 0, 2475 tests pass, 0 fail)
+Next action: B-7 (R5-16a) · `apps/desktop/tests/e2e/{smoke,app_lifecycle,log_file}.rs` + `[[test]]` entries in `apps/desktop/Cargo.toml` · port `$TS` `apps/desktop/e2e/{smoke,app-lifecycle,log-file}.test.ts` with the same test names; decide the 3 ignored harness rows (build the minimal clipboard/log/window fakes or keep them noted) · `cargo xtask e2e --suite harness --suite smoke --suite app_lifecycle --suite log_file` green 20/20, E2E-REPORT rows updated
 
 | Step | Status (TODO/DOING/DONE/BLOCKED) | Check result | Notes |
 |------|----------------------------------|--------------|-------|
@@ -1725,7 +1725,7 @@ Next action: B-6 (R5-07b/c) · `crates/e2e-client` + `xtask` `e2e` command + `ap
 | B-3 R5-06a minimal shell | DONE | pass (2026-11-27): `cargo test -p sx-shell` 3 kittests green; `cargo xtask ci` exit 0 (2403 tests) | `Shell` (`logic`/`ui`/`ui_frame`), `ShellApp` eframe adapter, `ViewportKind::Main`, `QuitIntent`; idle frame asks for no repaint within 2 s. `layers` allows `crates/shell` -> `crates/ui-kit` (architect A.12). eframe 0.37 added |
 | B-4 R5-08b app runs | DONE | pass (2026-11-27, macOS): `cargo test -p sharex-desktop` 12 unit + 3 integration; `cargo xtask ci` exit 0 (2418 tests); manual: window and tray icon shown, tray Quit exits 0 in <1 s, 2nd launch forwards and shows window, `-silent` starts tray-only, close hides to tray, `-sandbox` writes nothing to ~/Documents/ShareX, idle CPU 0.1 % | M1.5 reached. Limits: hotkeys registered with `entries: []` until workflows (B-18); `-silent` hides on frame 2 (brief flash possible); sandbox uses a temp dir, not a memory FS; Windows/Linux builds unverified |
 | B-5 R5-07a control | DONE | `cargo xtask ci` exit 0, 2456 tests; 15 channel tests + 2 live-binary tests (`cargo test -p sharex-desktop --features e2e`); I14 check; live macOS run: auth, `app.settle`, `ui.inspect`, `ui.screenshot`, `engine.commands` (143), `app.quit` exit 0 | `platform.fake.*`/`app.reset` return `unsupported` until the fakes exist; `force` of `app.quit` has no effect yet; `sx-control` has no own `e2e` feature (it is on `sharex-desktop`); Windows/Linux unverified |
-| B-6 R5-07b/c client + runner | TODO | | |
+| B-6 R5-07b/c client + runner | DONE | `cargo xtask ci` exit 0, 2475 tests; `cargo test -p sx-e2e-client` 10 pass; 7 xtask e2e unit tests; `cargo xtask e2e --suite harness` 2 passed, 3 ignored, report updated; 182 `## ` sections in E2E-REPORT.md; no leftover app process | Limits: modules pipeline, capture, editor, recording, settings_sweep not created yet; harness helpers `tray_menu`, clipboard, shell/toast/sound logs, `seed_tasks`, `press_accelerator` not built, so 3 of 5 harness rows are `#[ignore]`d; `seed_history_db` deferred to R7-14; `Session::reset` tolerates `unsupported` from `app.reset` until the fakes exist; direct `cargo test --test <suite>` leaks an app (use `cargo xtask e2e`); Windows/Linux unverified |
 | B-7 R5-16a first E2E | TODO | | M2 |
 | B-8a R5-05 widgets | TODO | | phase 2 |
 | B-8b R5-06b shell rest | TODO | | |

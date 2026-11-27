@@ -1,0 +1,225 @@
+//! One app launch per test file (`$TS` `support/session.ts`): the suite starts the app once, and every test begins
+//! from `reset()`, which is much faster than a launch per test.
+//!
+//! A Rust test file cannot run code after its last test, so a session kept in a `static` is never dropped. The app
+//! therefore records its pid in `SHAREX_E2E_PID_DIR` (set by `cargo xtask e2e`), and the runner stops what is left
+//! when the file ends. A session that is dropped (a local, non-static one) stops its own app.
+
+use crate::client::Client;
+use crate::mock_http::MockServer;
+use std::net::TcpListener;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock, PoisonError};
+use std::time::Duration;
+
+/// The slot a test file keeps its one session in: `static APP: FileSession = OnceLock::new();`.
+pub type FileSession = OnceLock<Mutex<Session>>;
+
+/// Runs one test body on the file's session (`$TS` `useSession` plus `beforeEach`): starts the app on first use,
+/// resets before the body, and saves the failure evidence (`failure.rs`) when the body fails or panics.
+pub fn run_test(
+    slot: &'static FileSession,
+    options: &SessionOptions,
+    file: &str,
+    test: &str,
+    body: impl FnOnce(&mut Session) -> Result<(), String>,
+) -> Result<(), String> {
+    // The first test of the file launches the app
+    if slot.get().is_none() {
+        // A second start from a parallel test is dropped (the runner uses one test thread, so this is rare)
+        let _ = slot.set(Mutex::new(Session::start(options)?));
+    }
+    let mutex = slot.get().ok_or("the session slot is empty")?;
+    let mut session = mutex.lock().unwrap_or_else(PoisonError::into_inner);
+    session.reset()?;
+    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| body(&mut session)));
+    // A failed or panicking body leaves its evidence behind
+    if !matches!(outcome, Ok(Ok(()))) {
+        let root = std::path::Path::new(
+            &std::env::var_os("SHAREX_E2E_FAILURES").unwrap_or_else(|| "target/e2e/failures".into()),
+        )
+        .to_path_buf();
+        let _ = crate::failure::save_failure(&root, file, test, &mut session);
+    }
+    // A panic goes on to fail the test with its own message
+    match outcome {
+        Ok(result) => result,
+        Err(panic) => std::panic::resume_unwind(panic),
+    }
+}
+
+/// How to launch the app (`$TS` `LaunchOptions`).
+#[derive(Clone, Debug, Default)]
+pub struct SessionOptions {
+    /// The `sharex-desktop` binary built with the e2e feature (tests pass `env!("CARGO_BIN_EXE_sharex-desktop")`).
+    pub app: PathBuf,
+    /// Extra arguments (`-silent`, …); `-multi` is always added unless `single_instance` is set.
+    pub args: Vec<String>,
+    /// Extra environment variables (the `SHAREX_E2E_*` switches).
+    pub env: Vec<(String, String)>,
+    /// Files written into the personal folder before the start (`ApplicationConfig.json`, …): name and content.
+    pub seed: Vec<(String, String)>,
+    /// Requests to provider hosts go to the mock host (`SHAREX_E2E_UPLOAD_SERVER`).
+    pub mock_providers: bool,
+    /// No `-multi`, so the single-instance lock applies.
+    pub single_instance: bool,
+}
+
+/// A launched app with its control connection, mock host and personal folder.
+pub struct Session {
+    child: Child,
+    /// The control connection.
+    pub client: Client,
+    /// The mock HTTP host.
+    pub server: MockServer,
+    /// The personal folder of this launch.
+    pub personal_folder: PathBuf,
+    log: PathBuf,
+    pid_file: Option<PathBuf>,
+}
+
+/// A folder name no other launch of this process or another one uses.
+fn unique_folder(prefix: &str) -> PathBuf {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    std::env::temp_dir().join(format!(
+        "{prefix}-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::SeqCst)
+    ))
+}
+
+/// A port that was free a moment ago.
+fn free_port() -> Result<u16, String> {
+    let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
+    Ok(listener.local_addr().map_err(|e| e.to_string())?.port())
+}
+
+impl Session {
+    /// Launches the app with a fresh personal folder, a random port and token, and the mock host; waits until it is ready.
+    pub fn start(options: &SessionOptions) -> Result<Self, String> {
+        let server = MockServer::start()?;
+        let personal_folder = unique_folder("sharex-e2e");
+        std::fs::create_dir_all(&personal_folder).map_err(|e| e.to_string())?;
+        // The settings the scenario needs are on disk before the app reads them
+        for (name, content) in &options.seed {
+            std::fs::write(personal_folder.join(name), content).map_err(|e| e.to_string())?;
+        }
+        let (port, token) = (free_port()?, format!("t{}", std::process::id()));
+        let log = personal_folder.join("app.log");
+        let log_file = std::fs::File::create(&log).map_err(|e| e.to_string())?;
+        let mut command = Command::new(&options.app);
+        command
+            .args(&options.args)
+            .env("SHAREX_PERSONAL_FOLDER", &personal_folder)
+            .env("SHAREX_CONTROL_PORT", port.to_string())
+            .env("SHAREX_CONTROL_TOKEN", &token)
+            .env("SHAREX_E2E_SHELL_STUB", "1")
+            .stdout(Stdio::from(log_file.try_clone().map_err(|e| e.to_string())?))
+            .stderr(Stdio::from(log_file));
+        // Tests may run in parallel, so there is no single-instance forwarding unless asked for
+        if !options.single_instance {
+            command.arg("-multi");
+        }
+        // Provider hosts are rewritten to the mock host
+        if options.mock_providers {
+            command.env("SHAREX_E2E_UPLOAD_SERVER", server.url());
+        }
+        command.envs(options.env.iter().map(|(k, v)| (k, v)));
+        let mut child = command.spawn().map_err(|e| format!("start the app: {e}"))?;
+        let pid_file = record_pid(child.id());
+        // A launch that never listens is killed, and the error carries what the app wrote
+        let client = match Client::connect(port, &token, Duration::from_secs(30)) {
+            Ok(client) => client,
+            Err(error) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                // The connection failed: nothing else can be done with this launch
+                return Err(format!("{error}\n--- app log ---\n{}", tail(&log, 40)));
+            }
+        };
+        let mut session = Self {
+            child,
+            client,
+            server,
+            personal_folder,
+            log,
+            pid_file,
+        };
+        // The app is ready when the first frame has been drawn and the engine is idle
+        session.client.settle(Duration::from_secs(30))?;
+        Ok(session)
+    }
+
+    /// Runs before each test: the mock host forgets its requests, earlier captures are removed, the app is reset.
+    pub fn reset(&mut self) -> Result<(), String> {
+        // 1. The mock host forgets requests and scripts
+        self.server.reset();
+        // 2. Earlier captures go; the folder stays so settings written by the file's setup survive
+        for file in crate::harness::screenshot_files(&self.personal_folder) {
+            let _ = std::fs::remove_file(file);
+        }
+        // 3. The app forgets windows, clipboard, logs and queued answers; the fakes behind this are not built yet
+        match self.client.call("app.reset", serde_json::json!({})) {
+            Ok(_) => Ok(()),
+            // Until the cards that build the fakes land, a reset that is unsupported is not a failure of the test
+            Err(error) if error.starts_with("unsupported") => Ok(()),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// The last `lines` lines the app wrote.
+    pub fn log_tail(&self, lines: usize) -> String {
+        tail(&self.log, lines)
+    }
+
+    /// Quits the app and waits for it; kills it after 15 s so the next launch starts clean.
+    pub fn close(&mut self) {
+        let _ = self.client.call("app.quit", serde_json::json!({}));
+        let deadline = std::time::Instant::now() + Duration::from_secs(15);
+        // Wait for the exit; a quit the app never completes is killed
+        loop {
+            // Still running before the deadline: keep waiting; past it: kill; exited: done
+            match self.child.try_wait() {
+                Ok(None) if std::time::Instant::now() < deadline => {
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                Ok(None) => {
+                    let _ = self.child.kill();
+                    let _ = self.child.wait();
+                    break;
+                }
+                _ => break,
+            }
+        }
+        // The pid file is only for sessions that are never dropped
+        if let Some(file) = self.pid_file.take() {
+            let _ = std::fs::remove_file(file);
+        }
+        let _ = std::fs::remove_dir_all(&self.personal_folder);
+    }
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        self.close();
+    }
+}
+
+/// Writes the app pid into `SHAREX_E2E_PID_DIR` (when set) for the runner to clean up.
+fn record_pid(pid: u32) -> Option<PathBuf> {
+    let dir = std::env::var_os("SHAREX_E2E_PID_DIR")?;
+    // One file per app, named after its pid
+    let file = Path::new(&dir).join(format!("{pid}.pid"));
+    std::fs::create_dir_all(&dir).ok()?;
+    std::fs::write(&file, pid.to_string()).ok()?;
+    Some(file)
+}
+
+/// The last `lines` lines of a text file ("" when it cannot be read).
+pub(crate) fn tail(file: &Path, lines: usize) -> String {
+    let text = std::fs::read_to_string(file).unwrap_or_default();
+    let all: Vec<&str> = text.lines().collect();
+    all[all.len().saturating_sub(lines)..].join("\n")
+}

@@ -1,0 +1,546 @@
+//! `cargo xtask e2e`: builds the e2e app, runs each suite file against it, writes `target/e2e/results.json` and
+//! rewrites the result columns of `apps/desktop/tests/e2e/E2E-REPORT.md` (plan R5-07c, App. D §4–§5).
+//!
+//! Original: none. Ported from: `$TS` `apps/desktop/vitest.e2e.config.ts` (one file at a time) and `e2e/E2E-REPORT.md`.
+
+use serde_json::json;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
+
+/// Folder of the suite files and the report.
+const SUITES: &str = "apps/desktop/tests/e2e";
+/// The report the runner keeps in sync.
+const REPORT: &str = "apps/desktop/tests/e2e/E2E-REPORT.md";
+/// Marker of a row nobody has ported yet.
+const PLACEHOLDER: &str = "(not ported)";
+
+/// What one test did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Status {
+    /// Passed.
+    Pass,
+    /// Failed.
+    Fail,
+    /// Skipped (`#[ignore]`).
+    Ignored,
+}
+
+/// The name a report row and a Rust test share: lower case, every run of other characters one `_`.
+pub fn slug(title: &str) -> String {
+    let mut out = String::new();
+    // Letters and digits stay; everything else becomes one separator
+    for c in title.chars() {
+        // A letter or digit is kept in lower case
+        if c.is_ascii_alphanumeric() {
+            out.push(c.to_ascii_lowercase());
+        } else if !out.ends_with('_') {
+            out.push('_');
+        }
+    }
+    out.trim_matches('_').to_owned()
+}
+
+/// The `test <name> ... <outcome>` lines of libtest output.
+pub fn parse_libtest(output: &str) -> Vec<(String, Status)> {
+    let mut found = Vec::new();
+    // Only result lines have the `test … ... …` shape
+    for line in output.lines() {
+        // Lines that are not test results (compile output, summaries) are skipped
+        let Some(rest) = line.strip_prefix("test ") else {
+            continue;
+        };
+        // A line without the `name ... outcome` shape is skipped
+        let Some((name, outcome)) = rest.rsplit_once(" ... ") else {
+            continue;
+        };
+        // `ok`, `FAILED` and `ignored` (with an optional reason) are the outcomes of a finished test
+        let status = match outcome.split(',').next().unwrap_or("").trim() {
+            "ok" => Status::Pass,
+            "FAILED" => Status::Fail,
+            "ignored" => Status::Ignored,
+            _ => continue,
+        };
+        found.push((name.trim().to_owned(), status));
+    }
+    found
+}
+
+/// The cells of a table row, trimmed.
+fn cells(row: &str) -> Vec<String> {
+    row.trim()
+        .trim_matches('|')
+        .split('|')
+        .map(|c| c.trim().to_owned())
+        .collect()
+}
+
+/// A table row from its cells.
+fn row_of(cells: &[String]) -> String {
+    // An empty cell is one space, so `| |` stays as the hand-written rows have it
+    let body: String = cells
+        .iter()
+        .map(|c| {
+            // An empty cell is one space, so `| |` keeps the hand-written look
+            if c.is_empty() {
+                " ".to_owned()
+            } else {
+                format!(" {c} ")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("|");
+    format!("|{body}|")
+}
+
+/// Writes the results of one suite into its section: the OS column (`os_column` 3, 4 or 5) and "Last run".
+/// A pure function of its inputs; hand-written columns (Test, Ids, Expectation) are never touched.
+pub fn rewrite_report(
+    report: &str,
+    suite: &str,
+    results: &[(String, Status)],
+    os_column: usize,
+    date: &str,
+) -> String {
+    let heading = format!("## {} ", suite.replace('_', "-"));
+    let mut lines: Vec<String> = report.lines().map(str::to_owned).collect();
+    // Without a section there is nothing to update
+    let Some(start) = lines
+        .iter()
+        .position(|l| l.starts_with(&heading) || *l == heading.trim_end())
+    else {
+        // No section for the suite: the report stays as it is
+        return report.to_owned();
+    };
+    let end = lines[start + 1..]
+        .iter()
+        .position(|l| l.starts_with("## "))
+        .map_or(lines.len(), |i| start + 1 + i);
+    // A result row is every table line after the two header lines
+    let mut rows: Vec<Vec<String>> = lines[start..end]
+        .iter()
+        .filter(|l| l.starts_with('|'))
+        .skip(2)
+        .map(|l| cells(l))
+        .collect();
+    // The first real result replaces the "not ported" placeholder
+    if !results.is_empty() {
+        rows.retain(|r| r.first().map(String::as_str) != Some(PLACEHOLDER));
+    }
+    // Every result updates its row, or adds one
+    for (name, status) in results {
+        let at = rows
+            .iter()
+            .position(|r| r.first().is_some_and(|t| slug(t) == *name));
+        // A test the report does not list yet gets a row named after it
+        let index = at.unwrap_or_else(|| {
+            let mut row = vec![name.replace('_', " "), String::new(), String::new()];
+            row.extend([
+                "not run".to_owned(),
+                "not run".to_owned(),
+                "not run".to_owned(),
+                String::new(),
+            ]);
+            rows.push(row);
+            rows.len() - 1
+        });
+        let row = &mut rows[index];
+        // The row always has the seven columns
+        row.resize(7, String::new());
+        // An ignored test did not run, so it records no date
+        match status {
+            Status::Pass => {
+                row[os_column] = "pass".to_owned();
+                row[6] = date.to_owned();
+            }
+            Status::Fail => {
+                row[os_column] = "fail".to_owned();
+                row[6] = date.to_owned();
+            }
+            Status::Ignored => row[os_column] = "not run".to_owned(),
+        }
+    }
+    // Rebuild the section: its heading and header lines stay, the rows are rewritten
+    let head: Vec<String> = lines[start..end]
+        .iter()
+        .take_while(|l| !l.starts_with('|'))
+        .cloned()
+        .chain(
+            lines[start..end]
+                .iter()
+                .filter(|l| l.starts_with('|'))
+                .take(2)
+                .cloned(),
+        )
+        .collect();
+    let tail: Vec<String> = lines[start..end]
+        .iter()
+        .skip_while(|l| !l.starts_with('|'))
+        .skip_while(|l| l.starts_with('|'))
+        .cloned()
+        .collect();
+    let section: Vec<String> = head
+        .into_iter()
+        .chain(rows.iter().map(|r| row_of(r)))
+        .chain(tail)
+        .collect();
+    lines.splice(start..end, section);
+    let mut text = lines.join("\n");
+    // The file ends with one newline, as it came
+    if report.ends_with('\n') {
+        text.push('\n');
+    }
+    text
+}
+
+/// Days since 1970-01-01 as `YYYY-MM-DD` (Howard Hinnant's civil-from-days).
+pub fn civil_date(days: u64) -> String {
+    let z = days as i64 + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    // Year of era, then the day of the (March-based) year
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    // March-based years: January and February belong to the next civil year
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    format!("{year:04}-{month:02}-{day:02}")
+}
+
+/// Today (UTC) as `YYYY-MM-DD`.
+fn today() -> String {
+    let seconds = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    civil_date(seconds / 86_400)
+}
+
+/// The report column of the running OS: 3 macOS, 4 Windows, 5 Linux.
+fn os_column() -> (usize, &'static str) {
+    // `consts::OS` names the three supported systems
+    match std::env::consts::OS {
+        "macos" => (3, "macos"),
+        "windows" => (4, "windows"),
+        _ => (5, "linux"),
+    }
+}
+
+/// What the command line asked for.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Options {
+    /// `--suite <name>` (repeatable); empty means every suite.
+    pub suites: Vec<String>,
+    /// `--visual`: only the `visual_*` suites.
+    pub visual: bool,
+    /// `--update-baselines`: visual baselines are rewritten (owner review required).
+    pub update_baselines: bool,
+}
+
+/// Reads the arguments of `cargo xtask e2e`.
+pub fn parse_args(args: &[String]) -> Result<Options, String> {
+    let mut options = Options::default();
+    let mut rest = args.iter();
+    // Each flag is consumed in turn; `--suite` takes the next argument
+    while let Some(arg) = rest.next() {
+        // Each flag sets its field; `--suite` also takes a value
+        match arg.as_str() {
+            "--suite" => {
+                let name = rest.next().ok_or("--suite needs a name")?;
+                options.suites.push(name.replace('-', "_"));
+            }
+            "--visual" => options.visual = true,
+            "--update-baselines" => options.update_baselines = true,
+            other => {
+                // An unknown flag is an error with the usage line
+                return Err(format!(
+                    "unknown argument {other}\nusage: cargo xtask e2e [--suite <name>]... [--visual] [--update-baselines]"
+                ));
+            }
+        }
+    }
+    Ok(options)
+}
+
+/// The suites to run out of the `available` ones.
+pub fn select(options: &Options, available: &[String]) -> Result<Vec<String>, String> {
+    // Named suites must exist
+    for wanted in &options.suites {
+        // A named suite that has no file is an error
+        if !available.contains(wanted) {
+            return Err(format!(
+                "no suite `{wanted}` in {SUITES} (have: {})",
+                available.join(", ")
+            ));
+        }
+    }
+    let chosen: Vec<String> = available
+        .iter()
+        .filter(|s| options.suites.is_empty() || options.suites.contains(s))
+        .filter(|s| !options.visual || s.starts_with("visual_"))
+        .cloned()
+        .collect();
+    // Running nothing is not a pass
+    if chosen.is_empty() {
+        return Err("no suite selected".to_owned());
+    }
+    Ok(chosen)
+}
+
+/// The suite names: every `*.rs` file of the suite folder, sorted.
+fn available_suites() -> Result<Vec<String>, String> {
+    let entries = std::fs::read_dir(SUITES).map_err(|e| format!("{SUITES}: {e}"))?;
+    let mut names: Vec<String> = entries
+        .flatten()
+        .filter_map(|e| {
+            let path = e.path();
+            // Only Rust files are suites
+            (path.extension().and_then(|x| x.to_str()) == Some("rs"))
+                .then(|| path.file_stem().and_then(|s| s.to_str()).map(str::to_owned))
+                .flatten()
+        })
+        .collect();
+    names.sort();
+    Ok(names)
+}
+
+/// Stops every app a suite left behind (its sessions write their pid into `dir`).
+fn stop_leftovers(dir: &Path) {
+    // A file name that is not a pid is skipped
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        // Skip it without stopping anything
+        return;
+    };
+    // Each file is named `<pid>.pid`
+    for entry in entries.flatten() {
+        let pid = entry
+            .path()
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .map(str::to_owned);
+        // A file that is not a pid is skipped
+        let Some(pid) = pid.filter(|p| p.chars().all(|c| c.is_ascii_digit())) else {
+            continue;
+        };
+        // Windows has no `kill`
+        let _ = if cfg!(windows) {
+            Command::new("taskkill").args(["/PID", &pid, "/F"]).output()
+        } else {
+            Command::new("kill").arg(&pid).output()
+        };
+        let _ = std::fs::remove_file(entry.path());
+    }
+}
+
+/// `cargo xtask e2e`.
+pub fn run(args: &[String]) -> Result<(), String> {
+    let options = parse_args(args)?;
+    let suites = select(&options, &available_suites()?)?;
+    // 1. One e2e build; the profile keeps debug assertions (architect §18)
+    println!("$ cargo build --profile e2e -p sharex-desktop --features e2e");
+    let built = Command::new("cargo")
+        .args([
+            "build",
+            "--profile",
+            "e2e",
+            "-p",
+            "sharex-desktop",
+            "--features",
+            "e2e",
+        ])
+        .status()
+        .map_err(|e| format!("cannot start cargo: {e}"))?;
+    // No app, no run
+    if !built.success() {
+        return Err("the e2e build failed".to_owned());
+    }
+    // Absolute, because the test process runs in the package folder
+    let out: PathBuf = std::env::current_dir()
+        .map_err(|e| e.to_string())?
+        .join("target/e2e");
+    let (column, os) = os_column();
+    let (date, mut report) = (
+        today(),
+        std::fs::read_to_string(REPORT).map_err(|e| format!("{REPORT}: {e}"))?,
+    );
+    let mut all = Vec::new();
+    let mut failed = Vec::new();
+    // 2. One file at a time, because a file owns one app instance
+    for suite in &suites {
+        let pids = out.join("pids").join(suite);
+        let _ = std::fs::remove_dir_all(&pids);
+        let started = Instant::now();
+        println!(
+            "$ cargo test --profile e2e -p sharex-desktop --features e2e --test {suite} -- --test-threads=1"
+        );
+        let mut command = Command::new("cargo");
+        command
+            .args([
+                "test",
+                "--profile",
+                "e2e",
+                "-p",
+                "sharex-desktop",
+                "--features",
+                "e2e",
+                "--test",
+                suite,
+                "--",
+                "--test-threads=1",
+            ])
+            .env("SHAREX_E2E_PID_DIR", &pids)
+            .env("SHAREX_E2E_FAILURES", out.join("failures"));
+        // Baselines are only rewritten when asked for
+        if options.update_baselines {
+            command.env("UPDATE_BASELINES", "all");
+        }
+        let output = command.output().map_err(|e| format!("cannot start cargo: {e}"))?;
+        stop_leftovers(&pids);
+        let text = String::from_utf8_lossy(&output.stdout).into_owned();
+        print!("{text}");
+        eprint!("{}", String::from_utf8_lossy(&output.stderr));
+        let results = parse_libtest(&text);
+        // A suite that failed to build or crashed has no results but still fails the run
+        if !output.status.success() {
+            failed.push(suite.clone());
+        }
+        let millis = started.elapsed().as_millis();
+        // Each suite runs, then its results go into the report
+        for (name, status) in &results {
+            all.push(json!({
+                "suite": suite, "test": name, "os": os, "suite_ms": millis,
+                "status": match status { Status::Pass => "pass", Status::Fail => "fail", Status::Ignored => "ignored" },
+            }));
+        }
+        // 3. The report columns follow each suite as soon as it ends
+        report = rewrite_report(&report, suite, &results, column, &date);
+    }
+    std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+    std::fs::write(
+        out.join("results.json"),
+        serde_json::to_string_pretty(&all).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())?;
+    std::fs::write(REPORT, report).map_err(|e| e.to_string())?;
+    println!(
+        "xtask e2e: {} suite(s), {} result(s), report {REPORT} updated",
+        suites.len(),
+        all.len()
+    );
+    // 4. Any failing suite fails the command, after the report and results are written
+    if failed.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("failing suite(s): {}", failed.join(", ")))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const REPORT_TEXT: &str = "# Report\n\n## harness  (Rust: x · card R5-16)\n\n| Test | Ids | Expectation | macOS | Windows | Linux | Last run |\n|---|---|---|---|---|---|---|\n| reset() empties the clipboard | F-APP-01 | empty | not run | not run | not run | |\n| (not ported) | | | not ported | not ported | not ported | |\n\n## other  (Rust: y)\n\n| Test | Ids | Expectation | macOS | Windows | Linux | Last run |\n|---|---|---|---|---|---|---|\n| (not ported) | | | not ported | not ported | not ported | |\n";
+
+    #[test]
+    fn slug_matches_a_title_to_its_rust_name() {
+        assert_eq!(
+            slug("reset() empties the clipboard and the logs"),
+            "reset_empties_the_clipboard_and_the_logs"
+        );
+        assert_eq!(slug("  --A  b--"), "a_b");
+    }
+
+    #[test]
+    fn libtest_lines_become_statuses() {
+        let output = "running 4 tests\ntest a ... ok\ntest b ... FAILED\ntest c ... ignored, needs the fake\ntest d ... bench: 1 ns/iter\n\ntest result: FAILED. 1 passed\n";
+        assert_eq!(
+            parse_libtest(output),
+            vec![
+                ("a".to_owned(), Status::Pass),
+                ("b".to_owned(), Status::Fail),
+                ("c".to_owned(), Status::Ignored)
+            ]
+        );
+    }
+
+    #[test]
+    fn rewrite_sets_the_os_column_and_date_of_a_known_row() {
+        let results = vec![("reset_empties_the_clipboard".to_owned(), Status::Pass)];
+        let text = rewrite_report(REPORT_TEXT, "harness", &results, 3, "2026-11-27");
+        // The row keeps its hand-written cells; the placeholder goes; the other section is untouched
+        assert!(text.contains(
+            "| reset() empties the clipboard | F-APP-01 | empty | pass | not run | not run | 2026-11-27 |"
+        ));
+        assert!(!text.contains("## harness  (Rust: x · card R5-16)\n\n| Test | Ids | Expectation | macOS | Windows | Linux | Last run |\n|---|---|---|---|---|---|---|\n| reset() empties the clipboard | F-APP-01 | empty | pass | not run | not run | 2026-11-27 |\n| (not ported)"));
+        assert!(text.contains("## other  (Rust: y)"));
+        assert_eq!(text.matches("(not ported)").count(), 1);
+    }
+
+    #[test]
+    fn rewrite_adds_unknown_tests_and_is_idempotent() {
+        let results = vec![
+            ("brand_new_test".to_owned(), Status::Fail),
+            ("ignored_one".to_owned(), Status::Ignored),
+        ];
+        let once = rewrite_report(REPORT_TEXT, "harness", &results, 4, "2026-11-27");
+        assert!(once.contains("| brand new test | | | not run | fail | not run | 2026-11-27 |"));
+        // An ignored test records "not run" and no date
+        assert!(once.contains("| ignored one | | | not run | not run | not run | |"));
+        assert_eq!(rewrite_report(&once, "harness", &results, 4, "2026-11-27"), once);
+    }
+
+    #[test]
+    fn rewrite_ignores_a_suite_without_a_section() {
+        let results = vec![("x".to_owned(), Status::Pass)];
+        assert_eq!(
+            rewrite_report(REPORT_TEXT, "missing", &results, 3, "d"),
+            REPORT_TEXT
+        );
+    }
+
+    #[test]
+    fn civil_date_converts_days() {
+        assert_eq!(civil_date(0), "1970-01-01");
+        assert_eq!(civil_date(19_782), "2024-02-29");
+        assert_eq!(civil_date(20_783), "2026-11-26");
+    }
+
+    #[test]
+    fn arguments_and_selection() {
+        let args: Vec<String> = ["--suite", "capture-kinds", "--visual"]
+            .iter()
+            .map(|s| (*s).to_owned())
+            .collect();
+        let options = parse_args(&args).unwrap();
+        assert_eq!(options.suites, vec!["capture_kinds"]);
+        assert!(options.visual);
+        assert!(parse_args(&["--bogus".to_owned()]).is_err());
+        assert!(parse_args(&["--suite".to_owned()]).is_err());
+        let available = vec!["harness".to_owned(), "visual_x".to_owned()];
+        assert_eq!(select(&Options::default(), &available).unwrap(), available);
+        assert_eq!(
+            select(
+                &Options {
+                    visual: true,
+                    ..Options::default()
+                },
+                &available
+            )
+            .unwrap(),
+            vec!["visual_x"]
+        );
+        // An unknown suite and an empty selection are errors
+        assert!(
+            select(
+                &Options {
+                    suites: vec!["nope".to_owned()],
+                    ..Options::default()
+                },
+                &available
+            )
+            .is_err()
+        );
+        assert!(select(&Options::default(), &[]).is_err());
+    }
+}

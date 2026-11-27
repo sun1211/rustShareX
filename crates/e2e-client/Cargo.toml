@@ -1,0 +1,16 @@
+[package]
+name = "sx-e2e-client"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+sx-test-support = { path = "../test-support", version = "0.0.0" }
+
+[dev-dependencies]
+sx-control = { path = "../control", version = "0.0.0" }
+
+[lints]
+workspace = true

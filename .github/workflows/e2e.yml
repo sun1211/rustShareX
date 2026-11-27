@@ -29,7 +29,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y xvfb dbus-x11 libxkbcommon-dev libgtk-3-dev
       # The e2e profile keeps debug assertions in a release build (architect §18).
       - name: Build the app with the e2e feature
-        run: cargo build --profile e2e -p sharex --features e2e
+        run: cargo build --profile e2e -p sharex-desktop --features e2e
       - name: Run the E2E suites (Linux)
         if: runner.os == 'Linux'
         run: xvfb-run -a cargo xtask e2e

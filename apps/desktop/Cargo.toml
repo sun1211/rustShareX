@@ -33,5 +33,14 @@ sx-kernel = { path = "../../crates/kernel", version = "0.0.0" }
 sx-platform = { path = "../../crates/platform", version = "0.0.0", features = ["native-shell", "native-desktop"] }
 sx-shell = { path = "../../crates/shell", version = "0.0.0" }
 
+[dev-dependencies]
+sx-e2e-client = { path = "../../crates/e2e-client", version = "0.0.0" }
+
+# E2E suites: one file each in tests/e2e/, run by `cargo xtask e2e` (plan R5-07c, App. D §4).
+[[test]]
+name = "harness"
+path = "tests/e2e/harness.rs"
+required-features = ["e2e"]
+
 [lints]
 workspace = true
