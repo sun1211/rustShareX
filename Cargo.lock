@@ -5539,6 +5539,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "sx-catalog"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "sx-config",
+ "sx-contracts",
+ "sx-feature-actions",
+ "sx-feature-appearance",
+ "sx-feature-auto-capture",
+ "sx-feature-history",
+ "sx-feature-hotkeys",
+ "sx-feature-jobs",
+ "sx-feature-logs",
+ "sx-feature-notifications",
+ "sx-feature-permissions",
+ "sx-feature-recent",
+ "sx-feature-recording",
+ "sx-feature-recovery",
+ "sx-feature-settings",
+ "sx-feature-tasks",
+ "sx-feature-tools-video",
+ "sx-feature-update",
+ "sx-feature-workflows",
+ "sx-hotkeys-model",
+ "sx-kernel",
+ "sx-platform",
+]
+
+[[package]]
 name = "sx-cli-args"
 version = "0.0.0"
 dependencies = [

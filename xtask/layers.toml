@@ -8,6 +8,8 @@
 "libs" = 1
 "crates/kernel" = 2
 "features" = 3
+# The catalog wires every feature (architect A.12 "Feature list | L3/L4"), so it sits above them.
+"features/catalog" = 4
 "crates/ui-kit" = 4
 "crates/shell" = 4
 "crates/control" = 4
