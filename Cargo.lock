@@ -7290,6 +7290,7 @@ dependencies = [
  "sx-contracts",
  "sx-kernel",
  "sx-ui-kit",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

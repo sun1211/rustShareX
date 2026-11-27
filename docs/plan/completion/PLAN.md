@@ -1714,9 +1714,9 @@ Blockers: -
 
 ### Lane B · UI critical path: widgets → shell → E2E harness → every screen and its E2E suite
 
-Current step: none; next in lane B: B-8b
-Last completed: B-8a (2026-11-27; `cargo xtask ci` exit 0, 2570 tests pass, 0 fail)
-Next action: B-8b (R5-06b) · `crates/shell` · viewport registry for the 69 window kinds, per the B-8b spec · `cargo test -p sx-shell`
+Current step: none; next in lane B: B-9
+Last completed: B-8b (2026-11-27; `cargo xtask ci` exit 0, 2611 tests pass, 0 fail)
+Next action: B-9 (R5-09) · `crates/shell` + ui-kit · first screens per the B-9 spec · `cargo test -p sx-shell`
 
 | Step | Status (TODO/DOING/DONE/BLOCKED) | Check result | Notes |
 |------|----------------------------------|--------------|-------|
@@ -1728,7 +1728,7 @@ Next action: B-8b (R5-06b) · `crates/shell` · viewport registry for the 69 win
 | B-6 R5-07b/c client + runner | DONE | `cargo xtask ci` exit 0, 2475 tests; `cargo test -p sx-e2e-client` 10 pass; 7 xtask e2e unit tests; `cargo xtask e2e --suite harness` 2 passed, 3 ignored, report updated; 182 `## ` sections in E2E-REPORT.md; no leftover app process | Limits: modules pipeline, capture, editor, recording, settings_sweep not created yet; harness helpers `tray_menu`, clipboard, shell/toast/sound logs, `seed_tasks`, `press_accelerator` not built, so 3 of 5 harness rows are `#[ignore]`d; `seed_history_db` deferred to R7-14; `Session::reset` tolerates `unsupported` from `app.reset` until the fakes exist; direct `cargo test --test <suite>` leaks an app (use `cargo xtask e2e`); Windows/Linux unverified |
 | B-7 R5-16a first E2E | DONE | `cargo xtask ci` exit 0, 2482 tests; `cargo xtask e2e --suite harness --suite smoke --suite app_lifecycle --suite log_file` ran 20/20 runs green, no leaked app; real tests: harness 2, smoke 1, app_lifecycle 3 (sandbox writes no files, `-multi` independent instance, Rust-only second launch forwards and exits 0), log_file 1 (start-up line reaches `Logs/ShareX-Log-yyyy-MM.txt` as JSON `{level,message,time}`); E2E-REPORT rows updated | M2 reached for what the app does today. Ported with `$TS` names but `#[ignore]` (reason on each): 3 harness, 5 smoke (display fake R5-13, overlay B-24, hotkeys B-18), 10 app_lifecycle (PersonalPath.cfg/policy/Portable, tray/window state, settings flush, `-AutoClose`, policies), 1 log_file (error window/panic hook). Logger changed to the original format (monthly file, JSON lines). Each ignored test must be un-ignored by the card named in its reason |
 | B-8a R5-05 widgets | DONE | pass (2026-11-27): `cargo xtask ci` exit 0, 2570 tests; `cargo test -p sx-ui-kit` 103; `gen-theme --check` exit 0; port-count R5-05 28 ported + 8 dropped + 5 deferred | All App. B §2 widgets + 38 kit tests wired. NOT VERIFIED: wgpu pixel tests, Win/Linux rendering, custom hover-hint overlay (`handoffs/R5-05.md`). |
-| B-8b R5-06b shell rest | TODO | | |
+| B-8b R5-06b shell rest | DONE | pass (2026-11-27): `cargo xtask ci` exit 0, 2611 tests; `cargo test -p sx-shell` 44; port-count R5-06 ported 15 of 29 (rest belong to later cards) | 69 window kinds, registry, intents, menus, toasts, progress, prompts S-COM-01..05, e2e determinism. NOT BUILT: tray_model, per-screen sizes, bounds persistence (`handoffs/R5-06.md`). |
 | B-9 R5-09 | TODO | | |
 | B-10 R5-20 | TODO | | |
 | B-11 R5-10 | TODO | | waits for C-20 |

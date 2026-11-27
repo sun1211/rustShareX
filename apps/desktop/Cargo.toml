@@ -16,7 +16,7 @@ path = "src/main.rs"
 
 [features]
 # The control channel and the SHAREX_E2E_* fakes; a release build never has them (invariant I14).
-e2e = ["dep:sx-control"]
+e2e = ["dep:sx-control", "sx-shell/e2e"]
 
 [dependencies]
 eframe.workspace = true

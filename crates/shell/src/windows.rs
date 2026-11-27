@@ -1,0 +1,85 @@
+//! Window contents: what each viewport draws, registered by kind (architect §7.10, plan R5-06).
+//!
+//! Original: one WinForms `Form` class per window. Ported from: `$TS` `windows/registry.ts` (a map from window kind
+//! to its component, with a duplicate check). The shell owns the OS windows; a feature's UI only supplies the
+//! content, so a window the feature does not register simply has nothing to draw.
+
+use crate::intents::Intents;
+use crate::kinds::ViewportKind;
+use eframe::egui::Ui;
+use std::collections::HashMap;
+use sx_contracts::contrib::viewport::ViewportDecl;
+use sx_kernel::i18n::I18n;
+use sx_kernel::{ReadView, Registry};
+use sx_ui_kit::theme::Theme;
+
+/// What a window's content may read and ask for while it draws.
+pub struct WindowCx<'a> {
+    /// The theme.
+    pub theme: &'a Theme,
+    /// Read-only view of the store.
+    pub view: &'a ReadView,
+    /// Translations.
+    pub i18n: &'a I18n,
+    /// Where the content reports what the user asked for.
+    pub intents: &'a mut Intents,
+}
+
+/// The content of one window.
+pub trait WindowContent {
+    /// Draws the window's content. Called only while the window is open.
+    fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>);
+}
+
+/// A second content was registered for a kind.
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+#[error("window `{}` already has content", .kind.id())]
+pub struct DuplicateWindow {
+    /// The kind registered twice.
+    pub kind: ViewportKind,
+}
+
+/// The contents by window kind.
+#[derive(Default)]
+pub struct WindowRegistry {
+    contents: HashMap<ViewportKind, Box<dyn WindowContent>>,
+}
+
+impl WindowRegistry {
+    /// Registers the content of `kind`; a second registration for the same kind is an error.
+    pub fn register(
+        &mut self,
+        kind: ViewportKind,
+        content: Box<dyn WindowContent>,
+    ) -> Result<(), DuplicateWindow> {
+        // Two contents for one window would hide a wiring mistake
+        if self.contents.contains_key(&kind) {
+            return Err(DuplicateWindow { kind });
+        }
+        self.contents.insert(kind, content);
+        Ok(())
+    }
+
+    /// Whether `kind` has content.
+    pub fn has(&self, kind: ViewportKind) -> bool {
+        self.contents.contains_key(&kind)
+    }
+
+    /// Draws the content of `kind`, if it has any.
+    pub fn show(&mut self, kind: ViewportKind, ui: &mut Ui, cx: &mut WindowCx<'_>) {
+        if let Some(content) = self.contents.get_mut(&kind) {
+            content.show(ui, cx);
+        }
+    }
+}
+
+/// The ids of the windows features declared that are no [`ViewportKind`], so a typo fails a test, not a user.
+pub fn unknown_decls(registry: &Registry) -> Vec<&'static str> {
+    registry
+        .contributions()
+        .all::<ViewportDecl>()
+        .into_iter()
+        .map(|(_, _, decl)| decl.id)
+        .filter(|id| ViewportKind::from_id(id).is_none())
+        .collect()
+}

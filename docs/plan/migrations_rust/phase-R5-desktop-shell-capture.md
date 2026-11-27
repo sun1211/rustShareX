@@ -106,7 +106,7 @@ R5-14 · 6 → R5-16..R5-21.
 - **Lane:** UI · **Size:** L · **Fit:** local-any
 - **Depends on:** R5-05, R1-09, R0-10 (ADR 0004) · **Unblocks:** R5-07..R5-15 · **Parallel-safe with:** —
 - **Ports:** P3-02, P3-05
-- **Port from:** `$TS apps/desktop/src/main/windows/{registry,defaults,event-routing}.ts`, `main/{dialog-window,lazy-window,idle-release,window-host-release}.ts` (lessons), `ui-dom/src/windows/registry.ts`, `renderer/{app,main,lazy-window}.tsx`
+- **Port from:** `$TS apps/desktop/src/main/windows/{registry,defaults,event-routing}.ts`, `main/{dialog-window,lazy-window,idle-release,window-host-release}.ts` (lessons), `ui-dom/src/windows/registry.ts`, `renderer/{app,main,lazy-window}.tsx`, `$TS packages/ui-dom/test/dialogs.test.tsx`
 - **Creates / modifies:** `crates/shell/**`
 - **Covers:** —
 - **Steps:**

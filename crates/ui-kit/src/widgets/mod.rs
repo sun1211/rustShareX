@@ -121,11 +121,42 @@ pub fn button(
     active: bool,
     enabled: bool,
 ) -> Response {
+    // A plain button hugs its text
+    button_min_width(ui, theme, id, label, variant, active, enabled, 0.0)
+}
+
+/// The width a plain button labelled `label` has, for laying out equal-width columns.
+pub fn measure_button_width(ui: &Ui, label: &str) -> f32 {
+    // The same measuring as the button itself
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label.to_owned(), get_label_font(), Color32::PLACEHOLDER);
+    get_button_width(galley.size().x, 0.0)
+}
+
+/// The width a button needs: its text plus the padding, but never less than `min_width`.
+pub fn get_button_width(text_width: f32, min_width: f32) -> f32 {
+    (text_width + 2.0 * SPACE_12).max(min_width)
+}
+
+/// Like [`button`], but at least `min_width` wide (equal-width columns, full-width option lists); the label stays
+/// left-aligned as in a plain button.
+#[allow(clippy::too_many_arguments)]
+pub fn button_min_width(
+    ui: &mut Ui,
+    theme: &Theme,
+    id: &str,
+    label: &str,
+    variant: ButtonVariant,
+    active: bool,
+    enabled: bool,
+    min_width: f32,
+) -> Response {
     // Measure the label first so the button hugs its text
     let galley = ui
         .painter()
         .layout_no_wrap(label.to_owned(), get_label_font(), Color32::PLACEHOLDER);
-    let size = Vec2::new(galley.size().x + 2.0 * SPACE_12, H_MD);
+    let size = Vec2::new(get_button_width(galley.size().x, min_width), H_MD);
     let (rect, response) = ui.allocate_exact_size(size, look::get_sense(enabled));
     // Accessible name and enabled state
     response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Button, enabled, label));

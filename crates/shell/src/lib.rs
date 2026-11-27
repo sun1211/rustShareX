@@ -1,25 +1,54 @@
-//! The shell: the frame loop that owns the dispatcher and draws the windows (architect §8, plan R5-06a).
+//! The shell: the frame loop that owns the dispatcher and draws the windows (architect §8, §9.15, plan R5-06).
 //!
 //! Original: `Program`/`MainForm` message loop. Ported from: `$TS` main process + renderer loop. Each frame is
-//! pump (drain the inbox into the dispatcher) → logic (quit, repaint policy) → draw. Other threads reach the
-//! dispatcher only through the [`InboxSender`]; the waker turns a post into one repaint, so an idle app draws nothing.
+//! pump (drain the inbox into the dispatcher) → logic (shortcuts, intents, toasts, repaint policy) → draw. Other
+//! threads reach the dispatcher only through the [`InboxSender`]; the waker turns a post into one repaint, so an
+//! idle app draws nothing. The draw phase never changes state: it pushes [`Intent`]s that the next logic phase applies.
 
+pub mod areas_view;
+pub mod determinism;
+pub mod intents;
+pub mod kinds;
+pub mod menus;
+pub mod menus_view;
+pub mod progress;
+pub mod prompts;
+pub mod prompts_view;
+pub mod toasts;
 pub mod viewports;
+pub mod windows;
 
-use eframe::egui::{self, Context};
+/// The English shell strings (merged with the kernel's by [`Shell::new`]).
+pub const SHELL_EN: &str = include_str!("../i18n/en.ftl");
+
+use eframe::egui::{self, Context, ViewportBuilder, ViewportId};
+use intents::{Intent, Intents};
+pub use kinds::{ViewportClass, ViewportKind};
+use progress::ProgressTracker;
+use prompts::{
+    MessageBoxButtons, MessageBoxIcon, MessageBoxRequest, PromptAnswer, PromptId, PromptKind, PromptQueue,
+};
+use prompts_view::PromptEvent;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use sx_kernel::Dispatcher;
+use std::time::Duration;
+use sx_kernel::i18n::{I18n, KERNEL_EN};
 use sx_kernel::inbox::InboxSender;
 use sx_kernel::jobs::PoolError;
 use sx_kernel::runtime::{Runtime, RuntimeConfig};
 use sx_kernel::scheduler::Clock;
+use sx_kernel::{CommandError, Dispatcher, Request};
 use sx_ui_kit::a11y;
 use sx_ui_kit::theme::{Accent, Mode, Theme};
-pub use viewports::{ViewportKind, Viewports};
+use toasts::{ToastQueue, toast_for_error};
+pub use viewports::Viewports;
+use windows::{WindowCx, WindowRegistry};
 
 /// Most inbox items one frame runs; the rest wait for the next frame (which the waker already requested).
 const PUMP_BATCH: usize = 256;
+
+/// While a task reports progress the bar is redrawn at about 60 frames per second.
+const PROGRESS_REPAINT: Duration = Duration::from_millis(16);
 
 /// Cheap handle other threads use to ask the shell to quit.
 #[derive(Clone, Default)]
@@ -45,6 +74,15 @@ pub struct Shell {
     quit: QuitIntent,
     frames: Arc<AtomicU64>,
     sender: InboxSender,
+    ctx: Context,
+    clock: Arc<dyn Clock>,
+    i18n: I18n,
+    intents: Intents,
+    prompts: PromptQueue,
+    toasts: ToastQueue,
+    progress: ProgressTracker,
+    windows: WindowRegistry,
+    last_copied: Option<String>,
 }
 
 impl Shell {
@@ -53,13 +91,24 @@ impl Shell {
         // The waker is how a post from any thread becomes a frame
         let waker_ctx = ctx.clone();
         let waker: Arc<dyn Fn() + Send + Sync> = Arc::new(move || waker_ctx.request_repaint());
-        let runtime = Runtime::new(RuntimeConfig::default(), clock, Some(waker))?;
+        let runtime = Runtime::new(RuntimeConfig::default(), Arc::clone(&clock), Some(waker))?;
         let sender = runtime.sender();
         dispatcher.attach_runtime(runtime);
-        // Theme and fonts once, at start-up
+        // Theme, icons and fonts once, at start-up
         let theme = Theme::new(Mode::Dark, Accent::default_accent());
         theme.apply(ctx);
+        sx_ui_kit::icons::install(ctx);
         sx_ui_kit::fonts::install(ctx);
+        // The E2E build fixes scale and animation so screenshots repeat
+        #[cfg(feature = "e2e")]
+        determinism::apply(ctx);
+        // Kernel and shell catalogs share one translator; the clash test in tests/areas.rs guards the bundled files
+        let mut i18n = I18n::new();
+        // Each bundled catalog is added under its own feature name
+        for (feature, ftl) in [("kernel", KERNEL_EN), ("shell", SHELL_EN)] {
+            let added = i18n.add_resource("en", feature, ftl);
+            debug_assert!(added.is_ok(), "bundled catalog `{feature}` must parse");
+        }
         Ok(Self {
             dispatcher,
             theme,
@@ -67,6 +116,15 @@ impl Shell {
             quit: QuitIntent::default(),
             frames: Arc::new(AtomicU64::new(0)),
             sender,
+            ctx: ctx.clone(),
+            clock,
+            i18n,
+            intents: Intents::default(),
+            prompts: PromptQueue::default(),
+            toasts: ToastQueue::default(),
+            progress: ProgressTracker::default(),
+            windows: WindowRegistry::default(),
+            last_copied: None,
         })
     }
 
@@ -100,11 +158,183 @@ impl Shell {
         &self.viewports
     }
 
-    /// Runs the pre-draw part of a frame: inbox into dispatcher, then the quit intent.
+    /// Queues an intent for the next logic phase and wakes the loop.
+    pub fn push_intent(&mut self, intent: Intent) {
+        self.intents.push(intent);
+        self.ctx.request_repaint();
+    }
+
+    /// Queues a prompt now; the answer is read with [`Shell::take_answer`].
+    pub fn prompt(&mut self, kind: PromptKind) -> PromptId {
+        let id = self.prompts.push(kind, None);
+        self.ctx.request_repaint();
+        id
+    }
+
+    /// The answer of a prompt, once the user gave it.
+    pub fn take_answer(&mut self, id: PromptId) -> Option<PromptAnswer> {
+        self.prompts.take_answer(id)
+    }
+
+    /// The last text put on the clipboard.
+    pub fn last_copied(&self) -> Option<&str> {
+        self.last_copied.as_deref()
+    }
+
+    /// The toasts on screen.
+    pub fn toasts(&self) -> &ToastQueue {
+        &self.toasts
+    }
+
+    /// Progress of running tasks (cheap handles for worker threads).
+    pub fn progress(&self) -> &ProgressTracker {
+        &self.progress
+    }
+
+    /// The translator.
+    pub fn i18n(&self) -> &I18n {
+        &self.i18n
+    }
+
+    /// The translator, to add feature catalogs.
+    pub fn i18n_mut(&mut self) -> &mut I18n {
+        &mut self.i18n
+    }
+
+    /// The command menu built from metadata, optionally filtered.
+    pub fn menu(&self, filter: Option<&str>) -> Vec<menus::MenuRow> {
+        menus::build_menu(
+            self.dispatcher.registry(),
+            &self.dispatcher.view(),
+            &self.i18n,
+            filter,
+        )
+    }
+
+    /// Where features register the content of their windows.
+    pub fn windows_mut(&mut self) -> &mut WindowRegistry {
+        &mut self.windows
+    }
+
+    /// Runs a request; a missing confirmation becomes a prompt, any other failure a toast.
+    fn run_request(&mut self, request: Request) {
+        let now = self.clock.now();
+        // The outcome decides between the prompt and the toast
+        match self.dispatcher.dispatch(request.clone()) {
+            Ok(_) => {}
+            Err(CommandError::NeedsForce) => self.ask_force(request),
+            Err(error) => self.toast_error(&error, now),
+        }
+    }
+
+    /// Asks the user to confirm `request`, which then runs again with `force`.
+    fn ask_force(&mut self, request: Request) {
+        let kind = PromptKind::Message(MessageBoxRequest {
+            caption: None,
+            message: self.i18n.tr("dialog.needsForce.message"),
+            buttons: MessageBoxButtons::YesNo,
+            icon: MessageBoxIcon::Question,
+            default_button: 1,
+        });
+        self.prompts.push(kind, Some(request));
+    }
+
+    /// Shows a toast for `error` unless it only needs a confirmation.
+    fn toast_error(&mut self, error: &CommandError, now: Duration) {
+        if let Some((message, kind)) = toast_for_error(error) {
+            self.toasts.push(message, kind, now);
+        }
+    }
+
+    /// Records a prompt answer and runs the forced command when the user confirmed.
+    fn answer_prompt(&mut self, id: PromptId, answer: PromptAnswer) {
+        let follow_up = self
+            .prompts
+            .answer(id, answer.clone())
+            .and_then(|prompt| prompts::get_follow_up(&prompt, &answer));
+        // Only a confirmed answer has a command to run again
+        if let Some(request) = follow_up {
+            self.run_request(request);
+        }
+    }
+
+    /// Applies one intent.
+    fn apply_intent(&mut self, intent: Intent) {
+        // One arm per intent, each a single call
+        match intent {
+            Intent::Run(request) => self.run_request(request),
+            Intent::OpenViewport(kind) => drop(self.viewports.show(kind)),
+            Intent::CloseViewport(kind) => drop(self.viewports.close(kind, self.clock.now())),
+            Intent::ShowPrompt { kind, force_on_yes } => drop(self.prompts.push(kind, force_on_yes)),
+            Intent::AnswerPrompt(id, answer) => self.answer_prompt(id, answer),
+            Intent::DismissToast(id) => drop(self.toasts.dismiss(id)),
+            Intent::CopyText(text) => self.copy_text(text),
+        }
+    }
+
+    /// Puts `text` on the clipboard and remembers it for tests.
+    fn copy_text(&mut self, text: String) {
+        self.ctx.copy_text(text.clone());
+        self.last_copied = Some(text);
+    }
+
+    /// Turns the shortcuts pressed this frame into run intents.
+    fn collect_shortcuts(&mut self, ctx: &Context) {
+        // Rows are built only when a key went down
+        if !menus::has_key_press(ctx) {
+            return;
+        }
+        let rows = self.menu(None);
+        let typing = ctx.egui_wants_keyboard_input();
+        // Each pressed shortcut becomes one run intent
+        for request in menus::shortcut_requests(ctx, &rows, typing) {
+            self.intents.push(Intent::Run(request));
+        }
+    }
+
+    /// Opens the dialog window while a prompt waits and closes it when none does.
+    fn sync_dialog(&mut self) {
+        let now = self.clock.now();
+        let waiting = !self.prompts.is_empty();
+        let open = self.viewports.is_open(ViewportKind::Dialog);
+        // Only a change of state touches the registry
+        if waiting && !open {
+            self.viewports.show(ViewportKind::Dialog);
+        }
+        // No prompt is waiting any more: the dialog window goes away
+        if !waiting && open {
+            self.viewports.close(ViewportKind::Dialog, now);
+        }
+    }
+
+    /// Asks for the next frame only when something on screen still moves.
+    fn schedule_repaint(&mut self, ctx: &Context, now: Duration) {
+        // Progress animates at frame rate
+        if self.progress.active() > 0 {
+            ctx.request_repaint_after(PROGRESS_REPAINT);
+        }
+        // A toast needs a frame when it expires
+        if let Some(at) = self.toasts.next_expiry() {
+            ctx.request_repaint_after(at.saturating_sub(now));
+        }
+    }
+
+    /// Runs the pre-draw part of a frame: inbox, shortcuts, intents, timers, repaint policy and quit.
     pub fn logic(&mut self, ctx: &Context) {
         self.frames.fetch_add(1, Ordering::SeqCst);
         // Everything other threads posted since the last frame
         self.dispatcher.pump(PUMP_BATCH);
+        self.collect_shortcuts(ctx);
+        // Apply what the last draw and the shortcuts asked for
+        for intent in self.intents.drain() {
+            self.apply_intent(intent);
+        }
+        let now = self.clock.now();
+        self.toasts.expire(now);
+        self.progress.prune();
+        self.sync_dialog();
+        self.viewports.release_idle(now);
+        self.schedule_repaint(ctx, now);
         // A requested quit closes the root window, which ends the loop
         if self.quit.is_requested() {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -114,12 +344,91 @@ impl Shell {
     /// Draws the open windows' content into the root `ui`.
     pub fn ui(&mut self, ui: &mut egui::Ui) {
         render_main(ui, &self.theme);
+        self.draw_areas(ui);
+        self.draw_windows(ui.ctx());
+        self.draw_dialog(ui.ctx());
+    }
+
+    /// Draws the toast and progress areas and queues what the user did there.
+    fn draw_areas(&mut self, ui: &mut egui::Ui) {
+        // Progress first, then the toasts above it
+        let tasks = self.progress.snapshot();
+        areas_view::render_progress_area(ui, &tasks);
+        let dismissed = areas_view::render_toast_area(ui, &self.theme, &self.i18n, self.toasts.items());
+        // A dismissed toast is removed by the next logic phase
+        if let Some(id) = dismissed {
+            self.intents.push(Intent::DismissToast(id));
+        }
+    }
+
+    /// Draws every open window that has registered content in its own viewport.
+    fn draw_windows(&mut self, ctx: &Context) {
+        let view = self.dispatcher.view();
+        let Self {
+            theme,
+            viewports,
+            i18n,
+            intents,
+            windows,
+            ..
+        } = self;
+        // Main and Dialog are drawn elsewhere; the rest need content to draw
+        let kinds: Vec<ViewportKind> = viewports
+            .visible()
+            .filter(|k| !matches!(k, ViewportKind::Main | ViewportKind::Dialog) && windows.has(*k))
+            .collect();
+        // One viewport per window kind
+        for kind in kinds {
+            let (w, h) = kind.default_size();
+            let builder = ViewportBuilder::default()
+                .with_title(kind.id())
+                .with_inner_size([w as f32, h as f32]);
+            ctx.show_viewport_immediate(ViewportId::from_hash_of(kind.id()), builder, |ui, _class| {
+                let mut cx = WindowCx {
+                    theme,
+                    view: &view,
+                    i18n,
+                    intents,
+                };
+                windows.show(kind, ui, &mut cx);
+            });
+        }
+    }
+
+    /// Draws the front prompt in the dialog window and queues the user's answer.
+    fn draw_dialog(&mut self, ctx: &Context) {
+        // The prompt in front is copied so the closure owns it
+        // Nothing waiting: the dialog window is not drawn
+        let Some(prompt) = self.prompts.current().cloned() else {
+            // Leave without drawing
+            return;
+        };
+        let builder = ViewportBuilder::default()
+            .with_title(prompts_view::get_prompt_title(&self.i18n, &prompt.kind))
+            .with_inner_size([420.0, 220.0]);
+        let (theme, i18n, intents) = (&self.theme, &self.i18n, &mut self.intents);
+        ctx.show_viewport_immediate(ViewportId::from_hash_of("dialog"), builder, |ui, _class| {
+            let event = prompts_view::render_prompt(ui, theme, i18n, &prompt);
+            // The user's answer is applied by the next logic phase
+            if let Some(event) = event {
+                intents.push(get_prompt_intent(prompt.id, event));
+            }
+        });
     }
 
     /// One whole frame outside eframe (tests and the control channel's headless mode).
     pub fn ui_frame(&mut self, ui: &mut egui::Ui) {
         self.logic(&ui.ctx().clone());
         self.ui(ui);
+    }
+}
+
+/// The intent a prompt event stands for.
+fn get_prompt_intent(id: PromptId, event: PromptEvent) -> Intent {
+    // One arm per event
+    match event {
+        PromptEvent::Answer(answer) => Intent::AnswerPrompt(id, answer),
+        PromptEvent::Copy(text) => Intent::CopyText(text),
     }
 }
 
