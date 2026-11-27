@@ -2,6 +2,7 @@
 //!
 //! Original: `MainWindow` + `TrayIconService`. Ported from: `$TS apps/desktop/src/main/{index,tray}.ts`.
 
+use crate::capture_bridge::{CaptureBridge, MenuTargets, toast_message};
 use crate::logging::Logger;
 use eframe::egui::{self, Context, ViewportCommand};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -85,6 +86,7 @@ pub fn install_main_window(
     shell: &mut Shell,
     log: &Logger,
     capabilities: &Capabilities,
+    targets: &MenuTargets,
 ) -> (Vec<TrayMenuItem>, TrayRows) {
     // A rejected catalog leaves the keys showing as themselves; say so
     for (feature, ftl) in [("main-window", MAIN_WINDOW_EN), ("tray", TRAY_EN)] {
@@ -100,8 +102,23 @@ pub fn install_main_window(
     ) {
         log.info(&format!("main window content: {error}"));
     }
+    tray_menu_for(shell, capabilities, targets, false)
+}
+
+/// The tray menu from the shell's translations and the current windows and monitors.
+pub fn tray_menu_for(
+    shell: &Shell,
+    capabilities: &Capabilities,
+    targets: &MenuTargets,
+    fresh: bool,
+) -> (Vec<TrayMenuItem>, TrayRows) {
+    // The Capture ▸ Window and Monitor submenus list what is on screen now
+    let (windows, monitors) = targets.get(fresh);
+    let mut context = MenuContext::new(platform(), capabilities.clone());
+    context.capture_windows = windows;
+    context.monitors = monitors;
     // The tray menu is the menu model's tray tree with the shell's translations
-    let tree = build_tray_menu(&MenuContext::new(platform(), capabilities.clone()));
+    let tree = build_tray_menu(&context);
     let i18n = shell.i18n();
     let rows = to_tray_rows(&tree, &|label, args| label_text(i18n, label, false, args));
     (rows.items.clone(), rows)
@@ -163,6 +180,8 @@ pub struct DesktopApp {
     // The tray menu actions and the rows the user chose
     tray_rows: TrayRows,
     picks: TrayPicks,
+    // Capture's window and message requests, and the lists the tray menu is rebuilt from
+    capture: Option<(CaptureBridge, Capabilities, MenuTargets)>,
 }
 
 impl DesktopApp {
@@ -187,9 +206,48 @@ impl DesktopApp {
             frame_hooks: Vec::new(),
             tray_rows: TrayRows::default(),
             picks: TrayPicks::default(),
+            capture: None,
         }
     }
 
+    /// Connects the capture queue; the tray menu is rebuilt from `targets` after each capture and each show.
+    pub fn set_capture(&mut self, bridge: CaptureBridge, capabilities: Capabilities, targets: MenuTargets) {
+        self.capture = Some((bridge, capabilities, targets));
+    }
+
+    /// Applies the capture's window changes and messages; true when a capture ended or the window came back.
+    fn run_capture_requests(&mut self, ctx: &Context) -> bool {
+        // Without a capture connection there is nothing to apply
+        let Some((bridge, _, _)) = &self.capture else {
+            // Nothing happened
+            return false;
+        };
+        let (messages, restored) = bridge.apply(ctx);
+        let any = restored || !messages.is_empty();
+        // A message becomes a toast with the permission or window text
+        for message in &messages {
+            self.shell
+                .notify(toast_message(message), sx_shell::toasts::ToastKind::Warning);
+        }
+        any
+    }
+
+    /// Rebuilds the tray menu with fresh window and monitor lists.
+    fn refresh_tray_menu(&mut self) {
+        // Without a capture connection the menu stays as it is
+        let Some((_, capabilities, targets)) = &self.capture else {
+            // Nothing to rebuild from
+            return;
+        };
+        let (menu, rows) = tray_menu_for(&self.shell, capabilities, targets, true);
+        // A menu the tray rejects keeps the old one
+        if self.tray.set_menu(menu).is_ok() {
+            self.tray_rows = rows;
+        }
+    }
+}
+
+impl DesktopApp {
     /// Sets the full tray menu's actions and the queue its chosen rows arrive in.
     pub fn set_tray_menu(&mut self, rows: TrayRows, picks: TrayPicks) {
         self.tray_rows = rows;
@@ -266,10 +324,21 @@ impl eframe::App for DesktopApp {
         }
         // Rows chosen in the tray menu
         self.run_tray_picks();
+        // What a capture on another thread asked of the window and the user
+        // A finished capture changed the windows on screen, so the tray lists are read again
+        if self.run_capture_requests(ctx) {
+            self.refresh_tray_menu();
+        }
         // A second launch, a tray click or "Show ShareX"
         if self.show.take() {
             self.log.info("main window: show");
             show_window(ctx);
+            // The user sees the window again: the capture queue and the menu lists follow
+            // (a `show` of a hidden window is when the visible flag flips)
+            if let Some((bridge, _, _)) = &self.capture {
+                bridge.set_visible(true);
+            }
+            self.refresh_tray_menu();
         }
         // Close hides to the tray (S-SHELL-01) unless the app is quitting or has no tray
         let closing = ctx.input(|i| i.viewport().close_requested());
@@ -277,6 +346,10 @@ impl eframe::App for DesktopApp {
         // Hide only when a quit is not under way
         if closing && can_hide && !self.shell.quit_intent().is_requested() {
             self.log.info("main window: hidden to tray");
+            // The capture must know the window is not on screen
+            if let Some((bridge, _, _)) = &self.capture {
+                bridge.set_visible(false);
+            }
             hide_window(ctx);
         }
     }

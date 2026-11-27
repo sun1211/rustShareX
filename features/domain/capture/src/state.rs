@@ -15,6 +15,16 @@ pub struct CaptureDeps {
     pub flow: CaptureFlow,
     /// Outcomes of finished jobs, taken by `capture.done` (pixels cannot travel in command params).
     pub pending: Mutex<HashMap<u64, Outcome>>,
+    /// Pixels of finished region picks, taken by `capture.region_shot_done`.
+    pub region_shots: Mutex<
+        HashMap<
+            u64,
+            (
+                sx_contracts::image::RgbaImage,
+                sx_geometry::Rect<sx_geometry::Physical>,
+            ),
+        >,
+    >,
     /// Source of the keys of `pending`.
     pub next_pending: AtomicU64,
 }

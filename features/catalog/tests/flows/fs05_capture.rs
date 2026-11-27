@@ -49,3 +49,49 @@ fn every_capture_job_has_a_handler_and_none_is_left_pending() {
         assert_eq!(registry.handler_for(job), Some(command), "{job:?}");
     }
 }
+
+/// Runs the PrintScreen job with this task-settings override and settles.
+fn print_screen_with(app: &mut crate::common::App, task_settings: serde_json::Value) {
+    app.k
+        .dispatch_as(
+            Origin::Hotkey,
+            "jobs.run",
+            json!({ "job": "PrintScreen", "taskSettings": task_settings }),
+        )
+        .unwrap();
+    app.k.settle().unwrap();
+}
+
+/// Covers: [F-CAP-01] [FS-05-01]
+#[test]
+fn the_after_capture_flags_of_the_run_decide_the_task_not_the_global_settings() {
+    // 1. The global settings save nothing, the run asks to save: the file is written.
+    let (p, fakes) = platform();
+    let mut app = app_on(p, shots(F::empty()));
+    print_screen_with(
+        &mut app,
+        json!({ "UseDefaultAfterCaptureJob": false, "AfterCaptureJob": "SaveImageToFile" }),
+    );
+    assert!(fakes.fs.read(Path::new("/shots/shot.png")).is_ok());
+    // 2. The global settings save, the run only copies: nothing is written.
+    let (p, fakes) = platform();
+    let mut app = app_on(p, shots(F::SAVE_IMAGE_TO_FILE));
+    print_screen_with(
+        &mut app,
+        json!({ "UseDefaultAfterCaptureJob": false, "AfterCaptureJob": "CopyImageToClipboard" }),
+    );
+    assert!(fakes.fs.read(Path::new("/shots/shot.png")).is_err());
+}
+
+/// Covers: [F-CAP-01]
+#[test]
+fn the_capture_blob_is_released_once_the_pipeline_holds_the_pixels() {
+    let (p, _fakes) = platform();
+    let mut app = app_on(p, shots(F::SAVE_IMAGE_TO_FILE));
+    print_screen_with(
+        &mut app,
+        json!({ "UseDefaultAfterCaptureJob": false, "AfterCaptureJob": "SaveImageToFile" }),
+    );
+    // The picture was saved and no blob of the capture stays in the store.
+    assert_eq!(app.k.view().blob_count(), 0);
+}

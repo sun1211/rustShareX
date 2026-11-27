@@ -195,6 +195,15 @@ fn menu_intent(action: &MenuAction) -> Option<Intent> {
         MenuAction::OpenWindow { .. } => Some(Intent::OpenViewport(ViewportKind::Settings)),
         MenuAction::Debug { .. } => Some(Intent::OpenViewport(ViewportKind::DebugLog)),
         MenuAction::ShowMainWindow => Some(Intent::OpenViewport(ViewportKind::Main)),
+        // A window or monitor picked from the Capture menu; the capture feature supplies the default settings.
+        MenuAction::CaptureWindow { window_id } => Some(run_request(
+            "capture.window",
+            &json!({ "windowId": window_id, "autoHideForm": true }),
+        )),
+        MenuAction::CaptureMonitor { index } => Some(run_request(
+            "capture.monitor",
+            &json!({ "monitorIndex": index, "autoHideForm": true }),
+        )),
         MenuAction::ToggleHotkeys => Some(run_request("hotkeys.toggle", &Value::Null)),
         MenuAction::ToggleAfterCapture { .. }
         | MenuAction::ToggleAfterUpload { .. }
@@ -205,8 +214,6 @@ fn menu_intent(action: &MenuAction) -> Option<Intent> {
         | MenuAction::ToggleShowCursor
         | MenuAction::SetScreenshotDelay { .. }
         | MenuAction::OpenLink { .. }
-        | MenuAction::CaptureWindow { .. }
-        | MenuAction::CaptureMonitor { .. }
         | MenuAction::OpenTool { .. }
         | MenuAction::SetImageEffectPreset { .. }
         | MenuAction::SetToolVisible { .. }

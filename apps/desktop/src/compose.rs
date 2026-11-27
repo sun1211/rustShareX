@@ -2,14 +2,17 @@
 //!
 //! Original: `Program.Main` wiring. Ported from: `$TS apps/desktop/src/main/compose.ts`.
 
+use crate::capture_bridge::{CaptureBridge, DesktopWarmHost, NoHooks, pipeline_settings};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use sx_catalog::capabilities::{CapabilityTable, DesktopCapabilityInput, desktop_capabilities};
 use sx_catalog::{CatalogConfig, all};
 use sx_contracts::os::Os;
 use sx_feature_auto_capture::{Shot, ShotError, ShotSink};
+use sx_feature_capture::warmup::{CaptureWarmup, WarmPlatform};
 use sx_feature_recording::ffmpeg::source::Arch;
 use sx_feature_settings::SettingsDeps;
+use sx_feature_tasks::Tasks;
 use sx_kernel::{Dispatcher, KernelBuilder};
 use sx_menu_model::Capabilities;
 use sx_platform::bundle::Platform;
@@ -29,6 +32,10 @@ pub struct Composed {
     pub tray: NativeTray,
     /// What this machine supports; the menus enable their entries from it.
     pub capabilities: Capabilities,
+    /// The queue between the capture threads and the UI thread.
+    pub bridge: CaptureBridge,
+    /// The warm-up policy of the native capture path.
+    pub warmup: Arc<CaptureWarmup>,
 }
 
 /// Delivers nothing: capture arrives with the screens that own it.
@@ -119,7 +126,7 @@ pub fn compose(
         Arch::X64
     };
     let capabilities = menu_capabilities(&machine_capabilities(os, arch, env));
-    let config = CatalogConfig {
+    let mut config = CatalogConfig {
         os,
         arch,
         version: VERSION.to_owned(),
@@ -154,6 +161,34 @@ pub fn compose(
         video: None,
         tasks: None,
     };
+    // The capture pipeline: pixels in, files, clipboard and history rows out
+    let tasks = Tasks::new(&platform, Arc::clone(&config.clock));
+    tasks
+        .register_pipeline(Arc::new(NoHooks))
+        .map_err(|e| format!("{e:?}"))?;
+    tasks.pipeline().configure(pipeline_settings(personal));
+    config.tasks = Some(tasks);
+    // The window starts hidden under `-silent`; `show` corrects this when the tray is missing
+    let bridge = CaptureBridge::new(true);
+    config.capture = sx_feature_capture::CaptureAdapters {
+        shell: Arc::new(bridge.clone()),
+        ..sx_feature_capture::CaptureAdapters::headless()
+    };
+    // The warm-up policy follows the OS family
+    let warm_platform = match os {
+        Os::Macos => WarmPlatform::Macos,
+        Os::Windows => WarmPlatform::Windows,
+        Os::Linux => WarmPlatform::Linux,
+    };
+    let started = std::time::Instant::now();
+    let warmup = Arc::new(CaptureWarmup::new(
+        warm_platform,
+        Arc::new(DesktopWarmHost {
+            permissions: Arc::clone(&platform.permissions),
+            capturer: Arc::clone(&platform.capturer),
+            clock: Arc::new(move || started.elapsed().as_millis() as u64),
+        }),
+    ));
     let (builder, table) = all(KernelBuilder::new(), &platform, config);
     let kernel = builder.build().map_err(|e| e.to_string())?;
     let dispatcher = Dispatcher::new(kernel.registry, kernel.store);
@@ -164,6 +199,8 @@ pub fn compose(
         platform,
         tray,
         capabilities,
+        bridge,
+        warmup,
     })
 }
 

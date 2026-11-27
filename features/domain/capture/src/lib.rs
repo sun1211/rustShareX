@@ -12,6 +12,8 @@ pub mod pixels;
 pub mod ports;
 pub mod settings;
 pub mod state;
+pub mod targets_cache;
+pub mod warmup;
 
 pub use flow::CaptureFlow;
 pub use model::{CaptureKind, CaptureOptions, CapturedShot, Metadata, Outcome};
@@ -47,6 +49,7 @@ impl Capture {
             deps: Arc::new(CaptureDeps {
                 flow,
                 pending: Mutex::new(HashMap::new()),
+                region_shots: Mutex::new(HashMap::new()),
                 next_pending: AtomicU64::new(1),
             }),
         }

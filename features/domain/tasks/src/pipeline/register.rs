@@ -7,6 +7,7 @@ use crate::pipeline::store::{Pipeline, PipelineHooks};
 use crate::pipeline::{file_steps as f, image_steps as i};
 use crate::registry::{RegistryError, StepCx, StepExecutor, StepRegistry};
 use std::sync::Arc;
+use sx_contracts::flags::AfterCaptureTasks;
 
 /// Planner name of text tasks.
 pub const PLAN_TEXT: &str = "text-task";
@@ -69,9 +70,17 @@ pub fn register(
     let p = Arc::clone(pipe);
     reg.register_planner(
         PLAN_IMAGE,
-        Arc::new(move |_| {
+        Arc::new(move |input| {
             let s = p.settings();
-            plan_image_steps(s.flags(), s.has_active_actions)
+            // The flags of this run win over the global ones.
+            let flags = input
+                .get("afterCapture")
+                .and_then(serde_json::Value::as_u64)
+                .map_or_else(
+                    || s.flags(),
+                    |bits| AfterCaptureTasks::from_bits_truncate(bits as u32),
+                );
+            plan_image_steps(flags, s.has_active_actions)
         }),
     )?;
     let p = Arc::clone(pipe);

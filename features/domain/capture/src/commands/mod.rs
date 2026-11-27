@@ -44,10 +44,25 @@ pub struct Started {
     pub capture: u64,
 }
 
+/// The settings a run uses: its own, or the defaults when it brought none (a menu item, a control call).
+fn effective(given: &Value) -> Value {
+    // An absent or empty object means "no settings": the defaults carry the after-capture tasks.
+    let empty = given.is_null() || given.as_object().is_some_and(serde_json::Map::is_empty);
+    // The defaults stand in for the missing settings
+    if empty {
+        // The defaults are a model value; the flow reads them as plain JSON.
+        return sx_config::task::create_task_settings()
+            .ok()
+            .and_then(|v| serde_json::to_value(&v).ok())
+            .unwrap_or(Value::Null);
+    }
+    given.clone()
+}
+
 /// Starts the job of one capture kind.
 fn start(ctx: &mut Ctx, kind: CaptureKind, p: RunParams) -> Result<Started, CommandError> {
     let deps = Arc::clone(&ctx.read::<CaptureEnv>()?.0);
-    let settings = CaptureSettings::from_json(&p.settings);
+    let settings = CaptureSettings::from_json(&effective(&p.settings));
     let key = deps.next_pending.fetch_add(1, Ordering::Relaxed);
     ctx.write::<CaptureState, _>(|s| s.in_flight = s.in_flight.saturating_add(1))?;
     let (window_id, monitor_index, auto_hide_form) = (p.window_id, p.monitor_index, p.auto_hide_form);
@@ -159,6 +174,92 @@ kind_command!(
     CaptureKind::LastRegion
 );
 
+/// Starts the pick of a region as pixels only (pin to screen, ruler): no image task follows.
+pub struct RegionShot;
+
+impl Command for RegionShot {
+    const ID: &'static str = "capture.region_shot";
+    type Params = RunParams;
+    type Output = Started;
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.capture.region_shot")
+    }
+
+    fn run(ctx: &mut Ctx, p: RunParams) -> Result<Started, CommandError> {
+        let deps = Arc::clone(&ctx.read::<CaptureEnv>()?.0);
+        let settings = CaptureSettings::from_json(&effective(&p.settings));
+        let key = deps.next_pending.fetch_add(1, Ordering::Relaxed);
+        ctx.request_job(JobSpec {
+            pool: Pool::Io,
+            key: None,
+            group: None,
+            name: "capture.region_shot",
+            run: Box::new(move |env| {
+                // A cancel or an error leaves nothing behind; the completion then announces nothing.
+                if let Some(shot) = deps.flow.region_shot(&settings, env.cancel) {
+                    deps.region_shots
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .insert(key, shot);
+                }
+                CommandRequest {
+                    id: "capture.region_shot_done".into(),
+                    params: json!({ "capture": key }),
+                }
+            }),
+            // A crashed job has nothing parked: the same completion finds no key and does nothing.
+            failure: CommandRequest {
+                id: "capture.region_shot_done".into(),
+                params: json!({ "capture": key }),
+            },
+        });
+        Ok(Started { capture: key })
+    }
+}
+
+/// The region pick ended: its pixels become a `RegionPicked` event.
+pub struct RegionShotDone;
+
+impl Command for RegionShotDone {
+    const ID: &'static str = "capture.region_shot_done";
+    type Params = PendingParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta {
+            origins: JOB_ONLY,
+            ..CommandMeta::new("cmd.capture.region_shot_done")
+        }
+    }
+
+    fn run(ctx: &mut Ctx, p: PendingParams) -> Result<(), CommandError> {
+        let deps = Arc::clone(&ctx.read::<CaptureEnv>()?.0);
+        let parked = deps
+            .region_shots
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(&p.capture);
+        // A cancel, an error or an unknown key: nothing to announce.
+        let Some((image, bounds)) = parked else {
+            return Ok(());
+        };
+        let blob = ctx.txn().blob_insert(BlobData::Rgba {
+            width: image.width,
+            height: image.height,
+            bytes: Arc::new(image.data.to_vec()),
+        });
+        ctx.emit(sx_contracts::events::capture::RegionPicked {
+            blob,
+            x: bounds.x,
+            y: bounds.y,
+            width: bounds.width,
+            height: bounds.height,
+        });
+        Ok(())
+    }
+}
+
 /// Parameters of the completion commands.
 #[derive(Deserialize, Serialize)]
 pub struct PendingParams {
@@ -241,6 +342,8 @@ impl Command for CaptureDone {
         ctx.emit(sx_contracts::events::capture::ImageCaptured {
             task: TaskId(id),
             blob,
+            // The flags of this run, adjusted by the flow, travel with the picture.
+            after_capture: Some(shot.after_capture.bits()),
         });
         ctx.write::<CaptureState, _>(|s| {
             s.in_flight = s.in_flight.saturating_sub(1);
@@ -295,6 +398,8 @@ pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     ins.command::<CustomRegion>()?;
     ins.command::<Region>()?;
     ins.command::<LastRegion>()?;
+    ins.command::<RegionShot>()?;
+    ins.command::<RegionShotDone>()?;
     // The two ways a capture job ends.
     ins.command::<CaptureDone>()?;
     ins.command::<CaptureFailed>()?;

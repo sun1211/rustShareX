@@ -12,6 +12,7 @@ testing = ["sx-kernel/testing"]
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
+sx-config = { path = "../../../libs/config", version = "0.0.0" }
 sx-capture-math = { path = "../../../libs/capture-math", version = "0.0.0" }
 sx-contracts = { path = "../../../crates/contracts", version = "0.0.0" }
 sx-geometry = { path = "../../../libs/geometry", version = "0.0.0" }

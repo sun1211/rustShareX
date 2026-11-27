@@ -10,6 +10,23 @@ pub struct ImageCaptured {
     pub task: TaskId,
     /// Blob holding the pixels.
     pub blob: BlobId,
+    /// The after-capture flags of this run (bit mask), when the capturer decided them; `None` uses the global ones.
+    pub after_capture: Option<u32>,
+}
+
+/// A region was picked in the overlay as pixels, without an image task (pin to screen, ruler).
+#[derive(Clone, Debug, PartialEq)]
+pub struct RegionPicked {
+    /// Blob holding the pixels of the region.
+    pub blob: BlobId,
+    /// Left edge of the region, physical virtual-screen pixels.
+    pub x: f64,
+    /// Top edge of the region.
+    pub y: f64,
+    /// Width of the region.
+    pub width: f64,
+    /// Height of the region.
+    pub height: f64,
 }
 
 /// A file entered the app (file capture, drop, watch folder).
@@ -23,3 +40,4 @@ pub struct FileCaptured {
 
 impl Event for ImageCaptured {}
 impl Event for FileCaptured {}
+impl Event for RegionPicked {}

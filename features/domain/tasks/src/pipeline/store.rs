@@ -4,6 +4,7 @@ use crate::pipeline::settings::PipelineSettings;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
+use sx_contracts::flags::AfterCaptureTasks;
 use sx_contracts::ids::TaskId;
 use sx_platform::clipboard::Clipboard;
 use sx_platform::fs::FileSystem;
@@ -87,6 +88,7 @@ pub struct Pipeline {
     settings: RwLock<PipelineSettings>,
     hooks: RwLock<Arc<dyn PipelineHooks>>,
     slots: Mutex<HashMap<u64, Slot>>,
+    run_flags: Mutex<HashMap<u64, u32>>,
     enabled: AtomicBool,
     counter: AtomicI64,
     pub(crate) fs: Arc<dyn FileSystem>,
@@ -107,6 +109,7 @@ impl Pipeline {
             settings: RwLock::new(PipelineSettings::default()),
             hooks: RwLock::new(Arc::new(NoHooks)),
             slots: Mutex::new(HashMap::new()),
+            run_flags: Mutex::new(HashMap::new()),
             enabled: AtomicBool::new(false),
             counter: AtomicI64::new(0),
             fs,
@@ -172,6 +175,30 @@ impl Pipeline {
     /// Frees what a finished or removed task held.
     pub fn release(&self, task: TaskId) {
         self.slots().remove(&task.0);
+        self.run_flags
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&task.0);
+    }
+
+    /// Remembers the after-capture flags (bit mask) chosen for one task's run.
+    pub fn put_flags(&self, task: TaskId, bits: u32) {
+        self.run_flags
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(task.0, bits);
+    }
+
+    /// The after-capture flags of `task`: its own run's, else the global settings'.
+    pub fn flags_for(&self, task: TaskId) -> AfterCaptureTasks {
+        let own = self
+            .run_flags
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&task.0)
+            .copied();
+        // A task without flags of its own follows the global settings.
+        own.map_or_else(|| self.settings().flags(), AfterCaptureTasks::from_bits_truncate)
     }
 
     /// A copy of the task's slot.

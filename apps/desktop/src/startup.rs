@@ -35,6 +35,9 @@ pub fn run(dispatcher: &mut Dispatcher, options: &StartupOptions, log: &Logger) 
         Request::new("hotkeys.update", Origin::Launch)
             .params(json!({ "entries": [], "showFailed": !options.no_hotkeys })),
     );
+    // Finished captures are kept in the history (the setting's default)
+    requests
+        .push(Request::new("tasks.configure", Origin::Launch).params(json!({ "historySaveTasks": true })));
     requests.push(Request::new("recovery.scan", Origin::Launch).params(json!({})));
     let mut results = Vec::new();
     // One dispatch per request, in order

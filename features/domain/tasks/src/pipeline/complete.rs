@@ -114,7 +114,8 @@ impl Command for Complete {
             return Ok(());
         };
         let s = deps.pipeline.settings();
-        let flags = s.flags();
+        // The flags of this task's run, else the global ones.
+        let flags = deps.pipeline.flags_for(TaskId(p.task));
         let url = rec.result.url.clone().filter(|u| !u.is_empty());
         let text = result_text(&rec);
         let decision = decide_completion(&CompletionInput {

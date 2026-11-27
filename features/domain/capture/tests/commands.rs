@@ -4,16 +4,23 @@
 
 use serde_json::json;
 use std::sync::{Arc, Mutex};
-use sx_contracts::events::capture::ImageCaptured;
+use sx_contracts::events::capture::{ImageCaptured, RegionPicked};
 use sx_contracts::origin::Origin;
 use sx_feature_capture::{Capture, CaptureAdapters, CaptureState};
 use sx_kernel::testing::{TestKernel, fake_platform};
 use sx_kernel::{Feature, FeatureKind, InstallError, Installer, KernelBuilder};
 
 /// Stands in for the tasks feature: records the size of the pixels of every `ImageCaptured`.
+/// Width, height, x and y of one picked region.
+type Region = (u32, u32, f64, f64);
+
 #[derive(Clone, Default)]
 struct Listener {
     seen: Arc<Mutex<Vec<(u64, u32, u32)>>>,
+    /// The after-capture flags each image came with.
+    flags: Arc<Mutex<Vec<Option<u32>>>>,
+    /// Size and place of each picked region.
+    regions: Arc<Mutex<Vec<Region>>>,
 }
 
 impl Feature for Listener {
@@ -28,7 +35,19 @@ impl Feature for Listener {
     }
     fn install(&self, ins: &mut Installer) -> Result<(), InstallError> {
         let seen = Arc::clone(&self.seen);
+        let flags = Arc::clone(&self.flags);
+        let regions = Arc::clone(&self.regions);
+        // A picked region carries its pixels and place but no task.
+        ins.subscribe::<RegionPicked>(move |e, view, _rx| {
+            // Only a picture blob carries pixels
+            if let Some(blob) = view.blob(e.blob)
+                && let sx_kernel::blobs::BlobData::Rgba { width, height, .. } = &*blob
+            {
+                regions.lock().unwrap().push((*width, *height, e.x, e.y));
+            }
+        });
         ins.subscribe::<ImageCaptured>(move |e, view, _rx| {
+            flags.lock().unwrap().push(e.after_capture);
             // The blob is visible while the event is handled; keep its size.
             if let Some(blob) = view.blob(e.blob)
                 && let sx_kernel::blobs::BlobData::Rgba { width, height, .. } = &*blob
@@ -40,12 +59,33 @@ impl Feature for Listener {
     }
 }
 
+/// An overlay that picks a fixed rectangle at once.
+struct Picks;
+
+impl sx_feature_capture::RegionSelector for Picks {
+    fn select(
+        &self,
+        _request: &sx_feature_capture::SelectRequest<'_>,
+    ) -> Option<sx_feature_capture::Selection> {
+        Some(sx_feature_capture::Selection {
+            rect: sx_geometry::Rect::new(20.0, 10.0, 100.0, 50.0),
+            window_id: None,
+            annotated: None,
+        })
+    }
+}
+
 /// A kernel with the capture feature on the fake platform and the listener.
 fn kernel() -> (TestKernel, Listener) {
+    kernel_with(CaptureAdapters::headless())
+}
+
+/// Like `kernel`, with these shell adapters.
+fn kernel_with(adapters: CaptureAdapters) -> (TestKernel, Listener) {
     // The fake platform, the listener and the capture feature on a started kernel.
     let platform = fake_platform();
     let listener = Listener::default();
-    let capture = Capture::new(&platform, CaptureAdapters::headless());
+    let capture = Capture::new(&platform, adapters);
     let k = TestKernel::with(KernelBuilder::new().add(listener.clone()).add(capture))
         .platform(platform)
         .start()
@@ -132,4 +172,53 @@ fn every_kind_has_a_command_a_ui_can_start() {
         k.settle().unwrap();
     }
     assert_eq!(state(&k).in_flight, 0);
+}
+
+/// Covers: [F-CAP-01] [FS-05-01]
+#[test]
+fn a_capture_without_settings_uses_the_default_after_capture_tasks_and_the_flags_travel_with_the_image() {
+    let (mut k, listener) = kernel();
+    // 1. No settings at all (a menu item or a control call): the default flags, not an empty set.
+    run(&mut k, "capture.fullscreen", json!({}));
+    let default = listener.flags.lock().unwrap()[0].unwrap();
+    assert_ne!(default, 0);
+    // 2. Explicit settings of the run win.
+    run(
+        &mut k,
+        "capture.fullscreen",
+        json!({ "settings": { "AfterCaptureJob": "SaveImageToFile" } }),
+    );
+    let own = listener.flags.lock().unwrap()[1].unwrap();
+    assert_eq!(
+        own,
+        sx_contracts::flags::AfterCaptureTasks::SAVE_IMAGE_TO_FILE.bits()
+    );
+}
+
+/// Covers: [F-CAP-01]
+#[test]
+fn a_region_shot_announces_the_picked_pixels_without_an_image_task() {
+    let adapters = CaptureAdapters {
+        selector: Arc::new(Picks),
+        ..CaptureAdapters::headless()
+    };
+    let (mut k, listener) = kernel_with(adapters);
+    run(&mut k, "capture.region_shot", json!({}));
+    // 1. The region arrives as pixels with its place; no image task was announced.
+    assert_eq!(*listener.regions.lock().unwrap(), [(100, 50, 20.0, 10.0)]);
+    assert!(listener.seen.lock().unwrap().is_empty());
+    assert_eq!(state(&k).captured, 0);
+    // 2. A cancelled pick announces nothing.
+    let (mut k, listener) = kernel();
+    run(&mut k, "capture.region_shot", json!({}));
+    assert!(listener.regions.lock().unwrap().is_empty());
+    // 3. The completion is job-only.
+    assert!(
+        k.dispatch_as(
+            Origin::Control,
+            "capture.region_shot_done",
+            json!({ "capture": 1 })
+        )
+        .is_err()
+    );
 }

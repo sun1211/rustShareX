@@ -166,6 +166,16 @@ pub fn describe(err: &SxError) -> Message {
     }
 }
 
+/// The message of a capture that the OS refused for want of the Screen Recording permission.
+pub fn capture_permission_message() -> Message {
+    message("error.capture.permission")
+}
+
+/// The message of a window capture whose window was not found.
+pub fn capture_window_message() -> Message {
+    message("error.capture.window")
+}
+
 /// HTTP status to error kind (the mapping the upload libraries share).
 pub fn from_http_status(destination: &str, status: u16, excerpt: &str) -> SxError {
     // 401/403 are credentials, 429 is a rate limit, 507 is storage quota; everything else stays an upload failure.

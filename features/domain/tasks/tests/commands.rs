@@ -87,6 +87,7 @@ impl Command for Capture {
         ctx.emit(ImageCaptured {
             task: TaskId(p["task"].as_u64().unwrap_or(0)),
             blob: BlobId(1),
+            after_capture: None,
         });
         Ok(())
     }

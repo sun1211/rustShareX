@@ -1,0 +1,264 @@
+//! The desktop side of capture: the shell adapter, the pipeline settings and the warm-up host (plan B-11, card R5-10).
+//!
+//! Original: `CaptureBase` hiding the main form and `TaskHelpers`' folder rules. Ported from: `$TS`
+//! `apps/desktop/src/main/{capture-shell,capture-warmup}.ts`. The capture runs on job threads, so the window changes
+//! and the messages it asks for are queued here and applied by the UI thread on the next frame.
+
+use eframe::egui::{Context, ViewportCommand};
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+use sx_contracts::flags::AfterCaptureTasks;
+use sx_contracts::message::Message as UiMessage;
+use sx_feature_capture::ports::{CaptureShell, Message, Restore};
+use sx_feature_capture::targets_cache::{Now, Read, TargetsCache};
+use sx_feature_capture::warmup::WarmupHost;
+use sx_feature_tasks::pipeline::{PipelineHooks, PipelineSettings};
+use sx_menu_model::{CaptureWindow, Monitor};
+use sx_platform::capture::{DisplayCaptureRequest, ScreenCapturer};
+use sx_platform::displays::Displays;
+use sx_platform::permissions::{PermissionInspector, PermissionKind, PermissionStatus};
+use sx_platform::windows::WindowInspector;
+
+/// Pipeline hooks for the features that own no screen yet: every optional step reports itself unavailable.
+pub struct NoHooks;
+
+impl PipelineHooks for NoHooks {}
+
+/// What the capture asked of the window since the last frame.
+#[derive(Default)]
+struct Requests {
+    hide: AtomicBool,
+    show: AtomicBool,
+    visible: AtomicBool,
+    messages: Mutex<Vec<Message>>,
+    ctx: Mutex<Option<Context>>,
+}
+
+/// The shared queue between the capture threads and the UI thread.
+#[derive(Clone)]
+pub struct CaptureBridge(Arc<Requests>);
+
+impl CaptureBridge {
+    /// A bridge whose window starts visible or hidden (`-silent`).
+    pub fn new(visible: bool) -> Self {
+        let requests = Requests::default();
+        requests.visible.store(visible, Ordering::SeqCst);
+        Self(Arc::new(requests))
+    }
+
+    /// Remembers the egui context so a capture thread can wake the UI.
+    pub fn attach(&self, ctx: &Context) {
+        *self.0.ctx.lock().unwrap_or_else(PoisonError::into_inner) = Some(ctx.clone());
+    }
+
+    /// Records that the user showed or hid the window by hand.
+    pub fn set_visible(&self, visible: bool) {
+        self.0.visible.store(visible, Ordering::SeqCst);
+    }
+
+    /// Wakes the UI so it applies what was queued.
+    fn wake(&self) {
+        // Without a context (tests, headless) there is no frame to wake
+        if let Some(ctx) = self.0.ctx.lock().unwrap_or_else(PoisonError::into_inner).as_ref() {
+            ctx.request_repaint();
+        }
+    }
+
+    /// UI thread: applies the queued hide and show, and returns the messages to show.
+    pub fn apply(&self, ctx: &Context) -> (Vec<Message>, bool) {
+        // A hide asked for and not yet applied
+        if self.0.hide.swap(false, Ordering::SeqCst) {
+            ctx.send_viewport_cmd(ViewportCommand::Visible(false));
+        }
+        // A restore asked for after the capture
+        let restored = self.0.show.swap(false, Ordering::SeqCst);
+        // Show and focus the window again when a capture asked for it
+        if restored {
+            ctx.send_viewport_cmd(ViewportCommand::Visible(true));
+            ctx.send_viewport_cmd(ViewportCommand::Focus);
+        }
+        let messages = std::mem::take(&mut *self.0.messages.lock().unwrap_or_else(PoisonError::into_inner));
+        (messages, restored)
+    }
+}
+
+impl CaptureShell for CaptureBridge {
+    fn close_toast(&self) {}
+
+    fn hide_main_window(&self) -> Option<Restore> {
+        // A window that is not visible is not hidden again, so it is not shown afterwards either
+        if !self.0.visible.swap(false, Ordering::SeqCst) {
+            return None;
+        }
+        self.0.hide.store(true, Ordering::SeqCst);
+        self.wake();
+        let bridge = self.clone();
+        // The restore shows it again once the capture is done
+        Some(Box::new(move || {
+            bridge.0.visible.store(true, Ordering::SeqCst);
+            bridge.0.show.store(true, Ordering::SeqCst);
+            bridge.wake();
+        }))
+    }
+
+    fn show_message(&self, message: Message) {
+        self.0
+            .messages
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(message);
+        self.wake();
+    }
+}
+
+/// The toast text key of a capture message (the catalog is `crates/kernel/i18n/en.ftl`).
+pub fn toast_message(message: &Message) -> UiMessage {
+    // One catalog message per message kind
+    match message {
+        Message::WindowNotFound => sx_kernel::error::capture_window_message(),
+        Message::PermissionNeeded(_) => sx_kernel::error::capture_permission_message(),
+    }
+}
+
+/// The pipeline settings of a fresh install: screenshots under the personal folder, Copy and Save after capture.
+pub fn pipeline_settings(personal: &Path) -> PipelineSettings {
+    PipelineSettings {
+        after_capture: (AfterCaptureTasks::COPY_IMAGE_TO_CLIPBOARD | AfterCaptureTasks::SAVE_IMAGE_TO_FILE)
+            .bits(),
+        save_dir: personal.join("Screenshots").to_string_lossy().into_owned(),
+        recovery_dir: personal.join("Recovery").to_string_lossy().into_owned(),
+        ..PipelineSettings::default()
+    }
+}
+
+/// The windows and monitors the Capture submenus list, read through the shared cache.
+pub struct MenuTargets {
+    cache: TargetsCache<(Vec<CaptureWindow>, Vec<Monitor>)>,
+}
+
+impl MenuTargets {
+    /// Targets read from the platform's window and display lists.
+    pub fn new(windows: Arc<dyn WindowInspector>, displays: Arc<dyn Displays>) -> Self {
+        let started = std::time::Instant::now();
+        let read: Read<(Vec<CaptureWindow>, Vec<Monitor>)> = Box::new(move || {
+            // A window list the OS refuses (no permission) is an empty submenu, not an error
+            let windows = windows.list_windows(false).unwrap_or_default();
+            let monitors = displays.list().map_err(|e| e.to_string())?;
+            Ok((
+                windows
+                    .into_iter()
+                    // Untitled and minimised windows are not offered
+                    .filter(|w| !w.title.is_empty() && !w.is_minimized)
+                    .map(|w| CaptureWindow {
+                        id: w.id,
+                        title: w.title,
+                    })
+                    .collect(),
+                monitors
+                    .into_iter()
+                    .map(|d| Monitor {
+                        width: d.bounds.width.max(0.0) as u32,
+                        height: d.bounds.height.max(0.0) as u32,
+                    })
+                    .collect(),
+            ))
+        });
+        let now: Now = Box::new(move || started.elapsed().as_millis() as u64);
+        Self {
+            cache: TargetsCache::new(read, now),
+        }
+    }
+
+    /// The lists, fresh when the menu is about to show; empty lists when the read failed.
+    pub fn get(&self, fresh: bool) -> (Vec<CaptureWindow>, Vec<Monitor>) {
+        self.cache.get(fresh).unwrap_or_default()
+    }
+}
+
+/// The warm-up host: permission decides whether warming is allowed, a tiny grab is the warm call.
+pub struct DesktopWarmHost {
+    /// Reads the Screen Recording status without prompting.
+    pub permissions: Arc<dyn PermissionInspector>,
+    /// The grab a warm-up makes.
+    pub capturer: Arc<dyn ScreenCapturer>,
+    /// The clock in milliseconds.
+    pub clock: Arc<dyn Fn() -> u64 + Send + Sync>,
+}
+
+impl WarmupHost for DesktopWarmHost {
+    fn enabled(&self) -> bool {
+        // Never warm (and so never prompt) unless the permission is already granted
+        matches!(
+            self.permissions.status(PermissionKind::ScreenRecording),
+            Ok(PermissionStatus::Granted | PermissionStatus::NotApplicable)
+        )
+    }
+
+    fn grabbing(&self) -> bool {
+        false
+    }
+
+    fn call(&self, _command: &str) -> Result<(), String> {
+        let request = DisplayCaptureRequest {
+            display_ids: None,
+            include_cursor: false,
+        };
+        // The pictures are dropped: only the OS-side set-up matters
+        self.capturer
+            .capture_displays(&request, &sx_contracts::cancel::CancelToken::default())
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+
+    fn no_throttle(&self, _pids: &[u32]) {}
+
+    fn now(&self) -> u64 {
+        (self.clock)()
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_hidden_window_is_not_hidden_or_restored_again() {
+        let bridge = CaptureBridge::new(false);
+        // Nothing to hide, so nothing to restore
+        assert!(bridge.hide_main_window().is_none());
+    }
+
+    #[test]
+    fn a_visible_window_is_hidden_once_and_restored_by_the_handle() {
+        let bridge = CaptureBridge::new(true);
+        let restore = bridge.hide_main_window().expect("hidden");
+        // A second capture during the first finds it already hidden
+        assert!(bridge.hide_main_window().is_none());
+        restore();
+        assert!(bridge.0.show.load(Ordering::SeqCst));
+        assert!(bridge.0.visible.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn messages_wait_for_the_ui_thread() {
+        let bridge = CaptureBridge::new(true);
+        // A message from a capture thread waits in the queue
+        bridge.show_message(Message::WindowNotFound);
+        let taken = std::mem::take(&mut *bridge.0.messages.lock().unwrap());
+        assert_eq!(taken, vec![Message::WindowNotFound]);
+        // It becomes the catalog text of its kind
+        assert_eq!(
+            toast_message(&Message::WindowNotFound).key,
+            "error.capture.window"
+        );
+    }
+
+    #[test]
+    fn the_screenshots_go_under_the_personal_folder() {
+        let settings = pipeline_settings(Path::new("/p"));
+        assert_eq!(settings.save_dir, "/p/Screenshots");
+        assert_eq!(settings.recovery_dir, "/p/Recovery");
+    }
+}

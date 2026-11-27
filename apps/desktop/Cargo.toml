@@ -16,7 +16,7 @@ path = "src/main.rs"
 
 [features]
 # The control channel and the SHAREX_E2E_* fakes; a release build never has them (invariant I14).
-e2e = ["dep:sx-control", "sx-shell/e2e"]
+e2e = ["dep:sx-control", "sx-shell/e2e", "sx-platform/fake"]
 
 [dependencies]
 eframe.workspace = true
@@ -30,6 +30,7 @@ sx-feature-auto-capture = { path = "../../features/domain/auto-capture", version
 sx-feature-capture = { path = "../../features/domain/capture", version = "0.0.0" }
 sx-feature-main-window = { path = "../../features/domain/main-window", version = "0.0.0", features = ["ui"] }
 sx-feature-recording = { path = "../../features/domain/recording", version = "0.0.0" }
+sx-feature-tasks = { path = "../../features/domain/tasks", version = "0.0.0" }
 sx-feature-settings = { path = "../../features/core/settings", version = "0.0.0" }
 sx-feature-tray = { path = "../../features/domain/tray", version = "0.0.0" }
 sx-menu-model = { path = "../../libs/menu-model", version = "0.0.0" }
@@ -39,11 +40,17 @@ sx-shell = { path = "../../crates/shell", version = "0.0.0" }
 
 [dev-dependencies]
 sx-e2e-client = { path = "../../crates/e2e-client", version = "0.0.0" }
+png.workspace = true
 
 # E2E suites: one file each in tests/e2e/, run by `cargo xtask e2e` (plan R5-07c, App. D §4).
 [[test]]
 name = "harness"
 path = "tests/e2e/harness.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "capture_kinds"
+path = "tests/e2e/capture_kinds.rs"
 required-features = ["e2e"]
 
 [[test]]

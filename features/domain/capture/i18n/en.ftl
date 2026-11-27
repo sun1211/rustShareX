@@ -7,5 +7,7 @@ cmd-capture-custom_window = Capture the custom window
 cmd-capture-custom_region = Capture the custom region
 cmd-capture-region = Capture a region
 cmd-capture-last_region = Capture the last region
+cmd-capture-region_shot = Pick a region as pixels
+cmd-capture-region_shot_done = Finish picking a region
 cmd-capture-done = Capture finished
 cmd-capture-failed = Capture failed

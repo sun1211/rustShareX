@@ -32,6 +32,7 @@ use prompts_view::PromptEvent;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
+use sx_contracts::message::Message;
 use sx_kernel::i18n::{I18n, KERNEL_EN};
 use sx_kernel::inbox::InboxSender;
 use sx_kernel::jobs::PoolError;
@@ -179,6 +180,12 @@ impl Shell {
     /// The last text put on the clipboard.
     pub fn last_copied(&self) -> Option<&str> {
         self.last_copied.as_deref()
+    }
+
+    /// Shows a toast raised outside a command (a capture that the OS refused, for example).
+    pub fn notify(&mut self, message: Message, kind: toasts::ToastKind) {
+        let now = self.clock.now();
+        self.toasts.push(message, kind, now);
     }
 
     /// The toasts on screen.

@@ -113,10 +113,18 @@ impl Feature for Tasks {
             // The pixels move into the pipeline store, which the steps read (blobs are visible only here).
             if pipe.enabled() {
                 pipeline::take_blob(&pipe, e.task, view.blob(e.blob));
+                // The flags of this run decide the task's steps and its completion.
+                if let Some(bits) = e.after_capture {
+                    pipe.put_flags(e.task, bits);
+                }
             }
             rx.enqueue(CommandRequest {
                 id: "tasks.start_image".into(),
-                params: serde_json::json!({ "task": e.task.0, "blob": e.blob.0 }),
+                params: serde_json::json!({
+                    "task": e.task.0,
+                    "blob": e.blob.0,
+                    "afterCapture": e.after_capture,
+                }),
             });
         });
         ins.subscribe::<FileCaptured>(|e, _view, rx| {

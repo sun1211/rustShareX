@@ -14,5 +14,7 @@ error-import = The settings could not be imported: { $reason }
 error-storage = A file could not be read or written.
 error-validation = The values you entered are not valid.
 error-capture = The screen could not be captured.
+error-capture-permission = ShareX needs the Screen Recording permission to capture. Grant it in the Checklist, then try again.
+error-capture-window = No window with the configured title was found.
 error-unknown = Something went wrong.
 reason-originNotAllowed = { $command } cannot be run from { $origin }.

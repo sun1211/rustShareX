@@ -4,6 +4,7 @@
 //! single instance, personal folder, platform, kernel and catalog, start-up commands, tray, main window, clean quit.
 
 pub mod app;
+pub mod capture_bridge;
 pub mod compose;
 pub mod config;
 #[cfg(feature = "e2e")]
@@ -14,6 +15,7 @@ pub mod logging;
 pub mod startup;
 
 use app::{DesktopApp, ShowIntent, TrayPicks, install_main_window, prepare_tray, tray_icon_rgba};
+use capture_bridge::MenuTargets;
 use eframe::egui;
 use logging::Logger;
 use std::path::PathBuf;
@@ -77,6 +79,23 @@ pub fn run(args: &[String]) -> i32 {
             return EXIT_FAILED;
         }
     };
+    // The e2e build may swap the screens for a display-layout fixture so captures return known pixels
+    #[cfg(feature = "e2e")]
+    let platform = {
+        let mut platform = platform;
+        // A fixture that cannot load is logged and the real screens stay
+        if let Some(folder) = e2e_fakes::E2eFakes::from_env(&env).fake_capture {
+            // The fixture's displays replace both the display list and the capturer
+            match sx_platform::fake::FixtureScreenCapturer::from_folder(&folder) {
+                Ok(fixture) => {
+                    platform.displays = Arc::new(fixture.clone());
+                    platform.capturer = Arc::new(fixture);
+                }
+                Err(error) => log.info(&format!("fake capture: {error}")),
+            }
+        }
+        platform
+    };
     // Step 3: a second instance forwards its arguments and exits
     if !options.multi {
         // A guard that cannot be taken is treated as primary: better two windows than none
@@ -112,8 +131,11 @@ fn show(composed: compose::Composed, options: sx_cli_args::StartupOptions, log: 
         platform,
         tray,
         capabilities,
+        bridge,
+        warmup,
     } = composed;
     let single = Arc::clone(&platform.single_instance);
+    let (windows, displays) = (Arc::clone(&platform.windows), Arc::clone(&platform.displays));
     let native = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("ShareX")
@@ -134,7 +156,13 @@ fn show(composed: compose::Composed, options: sx_cli_args::StartupOptions, log: 
             // Steps 8–10 before the tray and window: they only need the dispatcher
             startup::run(shell.dispatcher(), &options, &app_log);
             // Step 11: the tray; a failure leaves the window reachable (S-NEW-05)
-            let (menu, rows) = install_main_window(&mut shell, &app_log, &capabilities);
+            let targets = MenuTargets::new(Arc::clone(&windows), Arc::clone(&displays));
+            let (menu, rows) = install_main_window(&mut shell, &app_log, &capabilities, &targets);
+            // The capture threads queue window changes and messages for this UI thread
+            bridge.attach(&ctx);
+            bridge.set_visible(!options.silent);
+            // The native path is warmed once at start, off the UI thread, only with the permission granted
+            std::thread::spawn(move || warmup.warm_started());
             let picks = TrayPicks::default();
             prepare_tray(&tray, &ctx, &show, &shell.quit_intent(), menu, &picks);
             // A missing icon leaves the window as the only way in
@@ -167,6 +195,7 @@ fn show(composed: compose::Composed, options: sx_cli_args::StartupOptions, log: 
             #[cfg_attr(not(feature = "e2e"), allow(unused_mut))]
             let mut app = DesktopApp::new(shell, show, tray, host, app_log, options.silent);
             app.set_tray_menu(rows, picks);
+            app.set_capture(bridge, capabilities, targets);
             // The hook answers control calls on the UI thread
             #[cfg(feature = "e2e")]
             // Only an e2e build with both variables has a hook

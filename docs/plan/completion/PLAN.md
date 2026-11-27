@@ -1714,9 +1714,9 @@ Blockers: -
 
 ### Lane B · UI critical path: widgets → shell → E2E harness → every screen and its E2E suite
 
-Current step: B-11 (R5-10 UI wiring; C-20 DONE)
+Current step: B-12 (R5-11 region overlay; needs OI-B1)
 Last completed: B-10 (2026-11-27; `cargo xtask ci` exit 0, 2676 tests pass, 0 fail)
-Next action: B-11 (R5-10) · connect `features/domain/capture` to shell, tray and jobs; capture warm-up; capture-targets-cache · `cargo test -p sx-feature-capture` + `cargo xtask trace --card R5-10 --verbose`
+Next action: B-12 is BLOCKED on OI-B1; continue with the next unblocked B step (B-14) · see §0.3 · its Check line
 
 | Step | Status (TODO/DOING/DONE/BLOCKED) | Check result | Notes |
 |------|----------------------------------|--------------|-------|
@@ -1731,8 +1731,8 @@ Next action: B-11 (R5-10) · connect `features/domain/capture` to shell, tray an
 | B-8b R5-06b shell rest | DONE | pass (2026-11-27): `cargo xtask ci` exit 0, 2611 tests; `cargo test -p sx-shell` 44; port-count R5-06 ported 15 of 29 (rest belong to later cards) | 69 window kinds, registry, intents, menus, toasts, progress, prompts S-COM-01..05, e2e determinism. NOT BUILT: tray_model, per-screen sizes, bounds persistence (`handoffs/R5-06.md`). |
 | B-9 R5-09 | DONE | pass (2026-11-27): `cargo xtask ci` exit 0, 2652 tests; trace R5-09 0 unit gaps; port-count 26 ported | Main window UI, tray rows, shell Main content wired; real app runs, no log errors. Gaps in `handoffs/R5-09.md` (nav disabled by default Capabilities, placeholder thumbnails, no E2E yet). |
 | B-10 R5-20 | DONE | pass (2026-11-27): `cargo xtask ci` exit 0, 2676 tests; 11 e2e files run 3x, 13 pass / 74 ignored (owner step on each) / 4 blocked on R7-13; trace R5-20 0 gaps | 3 bugs fixed (nav disabled, delay label, blur); hooks tray.menu/pick, ui.hover/blur; dark visual baselines. Gaps: theme toggle, pin state, DisableUpload, default hotkeys (`E2E-REPORT.md`). |
-| B-11 R5-10 | TODO | | waits for C-20 |
-| B-12 R5-11 | TODO | | OI-B1 |
+| B-11 R5-10 | DONE | pass (2026-11-27): ci exit 0, 2835 tests; trace R5-10 28 ids 0 gaps; port-count 59+11 dropped; e2e capture_kinds 3 pass (fake) + real capture pass on macOS | Region overlay cancels until B-12; no resume re-warm; task-id collision gap open (`handoffs/R5-10.md`) |
+| B-12 R5-11 | BLOCKED | | OI-B1 unanswered (mixed-DPI layout) |
 | B-13 R5-18 | TODO | | |
 | B-14 R5-12 | TODO | | |
 | B-15 R5-19 | TODO | | |

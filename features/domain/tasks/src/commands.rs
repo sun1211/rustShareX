@@ -321,6 +321,9 @@ pub struct StartImageParams {
     pub task: Option<u64>,
     /// The blob holding the pixels.
     pub blob: u64,
+    /// The after-capture flags of this run (bit mask); absent uses the global settings.
+    #[serde(default, rename = "afterCapture")]
+    pub after_capture: Option<u32>,
 }
 
 command!(
@@ -329,7 +332,8 @@ command!(
     StartImageParams,
     meta_any("cmd.tasks.start_image"),
     |ctx, p| {
-        run_queue(ctx, |q, plan, now| {
+        let blob = p.blob;
+        let started = run_queue(ctx, |q, plan, now| {
             q.add(
                 NewTask {
                     id: p.task,
@@ -338,7 +342,7 @@ command!(
                     file_name: String::new(),
                     plan: Plan::Named {
                         name: PLAN_IMAGE.to_owned(),
-                        input: json!({ "blob": p.blob }),
+                        input: json!({ "blob": p.blob, "afterCapture": p.after_capture }),
                     },
                     file_path: None,
                     // The pixels live only in the blob store until a step persists them.
@@ -349,7 +353,11 @@ command!(
                 plan,
                 now,
             )
-        })
+        });
+        // The pixels were copied into the pipeline when the capture event arrived: the blob is not needed any more.
+        // An id that is not a blob (a task started by hand) has nothing to release.
+        let _ = ctx.txn().blob_release(sx_contracts::ids::BlobId(blob));
+        started
     }
 );
 

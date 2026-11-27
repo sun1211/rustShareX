@@ -6352,6 +6352,7 @@ name = "sharex-desktop"
 version = "0.0.0"
 dependencies = [
  "eframe",
+ "png 0.17.16",
  "serde_json",
  "sx-catalog",
  "sx-cli-args",
@@ -6364,6 +6365,7 @@ dependencies = [
  "sx-feature-main-window",
  "sx-feature-recording",
  "sx-feature-settings",
+ "sx-feature-tasks",
  "sx-feature-tray",
  "sx-kernel",
  "sx-menu-model",
@@ -6936,6 +6938,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sx-capture-math",
+ "sx-config",
  "sx-contracts",
  "sx-geometry",
  "sx-kernel",
