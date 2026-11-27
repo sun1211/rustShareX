@@ -331,6 +331,7 @@ fn sounds_play_through_the_platform() {
 }
 
 /// Covers: [FS-03-07]
+/// Ports: R4-13 hotkey-workflow-services#14
 #[test]
 fn toggling_hotkeys_plays_the_action_sound_and_shows_the_tip_only_when_toasts_are_on() {
     let mut r = rig();

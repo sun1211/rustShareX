@@ -211,8 +211,8 @@ handoff. A card with a FAIL is not done; NOT VERIFIED makes it `partial`.
 - **Lane:** QA · **Size:** M · **Fit:** any
 - **Depends on:** R4-01..R4-11 · **Unblocks:** R4 gate · **Parallel-safe with:** R4-12
 - **Ports:** —
-- **Port from:** `$TS packages/core/test/services/*` cross-service scenarios, `docs/flow/*` test-scenario tables
-- **Creates / modifies:** `features/catalog/tests/{chains,robustness,invariants}.rs`
+- **Port from:** `$TS packages/core/test/services/*` cross-service scenarios, `docs/flow/*` test-scenario tables; the composition tests `$TS apps/desktop/test/event-routing.test.ts`, `$TS apps/desktop/test/intents.test.ts`, `$TS apps/desktop/test/intent-handlers.test.ts`, `$TS apps/desktop/test/shell-jobs.test.ts`, `$TS apps/desktop/test/tool-jobs.test.ts`, `$TS apps/desktop/test/pipeline-steps.test.ts`, `$TS apps/desktop/test/default-actions.test.ts`, `$TS apps/desktop/test/desktop-capabilities.test.ts`, `$TS apps/desktop/test/ipc-symbols.test.ts`, `$TS packages/core/test/stores/stores-wiring.test.ts`, `$TS packages/core/test/services/hotkey-workflow-services.test.ts` (each case is a `/// Ports: R4-13 <file>#<n>` tag on a Rust test, or a `dropped`/`deferred` row in `handoffs/R4-13.md`; `cargo xtask port-count --card R4-13` reconciles them)
+- **Creates / modifies:** `features/catalog/tests/{chains,robustness,invariants,desktop_ports}.rs`
 - **Covers:** FS-01..04, 06, 07, 16, 17 unit side (the ones not covered by a single feature)
 - **Steps:** 1. Event-chain tests (FileCaptured → tasks → history → notifications → recent); 2. robustness harness on every command of the catalog; 3. property tests for I16–I18; 4. `xtask trace` unit gaps for the R4 ids closed.
 - **Acceptance:** [ ] `cargo xtask trace` shows no unit gap for ids owned by R4 cards

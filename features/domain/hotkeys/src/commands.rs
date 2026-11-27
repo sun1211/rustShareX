@@ -435,19 +435,28 @@ impl Command for Settings {
     }
 }
 
+/// `hotkeys.toggle_disabled` params.
+#[derive(Default, Deserialize, Serialize)]
+pub struct ToggleParams {
+    /// The triggering workflow's notification settings; they travel with the announcement.
+    #[serde(default)]
+    pub settings: Option<serde_json::Value>,
+}
+
 /// Flips `DisableHotkeys`, registers again and announces it (Original: `ToggleHotkeys`).
 pub struct ToggleDisabled;
 
 impl Command for ToggleDisabled {
     const ID: &'static str = "hotkeys.toggle_disabled";
-    type Params = ();
+    // A null parameter (the tray toggle) means "no workflow settings".
+    type Params = Option<ToggleParams>;
     type Output = bool;
 
     fn metadata() -> CommandMeta {
         CommandMeta::new("cmd.hotkeys.toggle_disabled")
     }
 
-    fn run(ctx: &mut Ctx, _p: ()) -> Result<bool, CommandError> {
+    fn run(ctx: &mut Ctx, p: Option<ToggleParams>) -> Result<bool, CommandError> {
         let disabled = !ctx.read::<HotkeysState>()?.disabled;
         ctx.write::<HotkeysState, _>(|s| s.disabled = disabled)?;
         // Disabled keeps only the toggle hotkey; enabled restores all. No failure warning here.
@@ -455,6 +464,7 @@ impl Command for ToggleDisabled {
         ctx.emit(Toggled {
             disabled,
             text: toggled_text(disabled).to_owned(),
+            settings: p.and_then(|p| p.settings),
         });
         Ok(disabled)
     }

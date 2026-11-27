@@ -32,6 +32,7 @@ fn jobs(k: &TestKernel) -> Vec<String> {
 }
 
 /// Covers: [F-HK-09][FS-03-08]
+/// Ports: R4-13 hotkey-workflow-services#1
 #[test]
 fn crud_reset_add_duplicate_move_edit_remove() {
     let mut k = rig();
@@ -71,6 +72,7 @@ fn crud_reset_add_duplicate_move_edit_remove() {
 }
 
 /// Covers: [F-HK-12][F-HK-13][FS-18-07]
+/// Ports: R4-13 hotkey-workflow-services#2
 #[test]
 fn changes_bump_revision_and_find_is_exact() {
     let mut k = rig();
@@ -94,6 +96,7 @@ fn changes_bump_revision_and_find_is_exact() {
 }
 
 /// Covers: [F-HK-11][FS-03-06]
+/// Ports: R4-13 hotkey-workflow-services#3
 #[test]
 fn menu_lists_real_jobs_and_filters_edited() {
     let mut k = rig();
@@ -137,6 +140,7 @@ fn menu_lists_real_jobs_and_filters_edited() {
 }
 
 /// Covers: [F-HK-02][FS-03-01]
+/// Ports: R4-13 hotkey-workflow-services#4
 #[test]
 fn effective_settings_fall_back_to_the_defaults() {
     let mut k = rig();

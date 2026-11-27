@@ -565,7 +565,11 @@ pub const JOB_TABLE: [JobRow; 82] = [
         opens_tool: false,
         i18n_key: "job.ScreenRecorderActiveWindow",
         icon_key: "screen-recorder-active-window",
-        requires: &[PlatformFeature::RecordVideo, PlatformFeature::Ffmpeg],
+        requires: &[
+            PlatformFeature::RecordVideo,
+            PlatformFeature::Ffmpeg,
+            PlatformFeature::WindowsDetect,
+        ],
         default_workflow: false,
     },
     JobRow {
@@ -609,7 +613,11 @@ pub const JOB_TABLE: [JobRow; 82] = [
         opens_tool: false,
         i18n_key: "job.ScreenRecorderGIFActiveWindow",
         icon_key: "screen-recorder-gif-active-window",
-        requires: &[PlatformFeature::RecordGif, PlatformFeature::Ffmpeg],
+        requires: &[
+            PlatformFeature::RecordGif,
+            PlatformFeature::Ffmpeg,
+            PlatformFeature::WindowsDetect,
+        ],
         default_workflow: false,
     },
     JobRow {
@@ -1049,7 +1057,7 @@ pub const JOB_TABLE: [JobRow; 82] = [
         opens_tool: true,
         i18n_key: "job.ClipboardViewer",
         icon_key: "clipboard-viewer",
-        requires: &[PlatformFeature::ClipboardAltFormat],
+        requires: &[],
         default_workflow: false,
     },
     JobRow {

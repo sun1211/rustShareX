@@ -6786,6 +6786,7 @@ dependencies = [
  "sx-feature-workflows",
  "sx-hotkeys-model",
  "sx-kernel",
+ "sx-menu-model",
  "sx-platform",
  "sx-raster",
 ]

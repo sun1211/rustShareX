@@ -1780,16 +1780,16 @@ Blockers: -
 
 ### Lane C · Headless: composition tests, uploads, benchmarks, process streaming, library tails, fuzz, oracle
 
-Current step: C-4 (R4-13d)
-Last completed: C-3 (2026-11-27; `cargo xtask ci` exit 0, 2498 tests pass, 0 fail)
-Next action: C-4 · `features/catalog/tests/` · port the 9 `$TS` `apps/desktop/test/*.test.ts` files plus `stores-wiring` and `hotkey-workflow-services` with the same test names · `cargo xtask port-count --card R4-13`; then C-5 (R2-08), C-6, C-7
+Current step: C-5 (R2-08 partial)
+Last completed: C-4 (2026-11-27; `cargo xtask ci` exit 0, 2517 tests pass, 0 fail)
+Next action: C-5, finish R2-08 (read `handoffs/R2-08.md` NOT VERIFIED list); then C-6, C-7
 
 | Step | Status (TODO/DOING/DONE/BLOCKED) | Check result | Notes |
 |------|----------------------------------|--------------|-------|
 | C-1 R4-13a | DONE | pass | `features/catalog/tests/robustness.rs`: 143 commands × all origins × junk params, 0 violations (`cargo test -p sx-catalog --test robustness`). |
 | C-2 R4-13b | DONE | pass | `features/catalog/tests/flows/` (12 tests: fs01, fs06, fs16, fs17, hotkeys→workflows→jobs, recovery). Found and fixed 2 real seam bugs: `history.record` rejected the camelCase params tasks sends, and `notifications.show`/`play_sound` refused the Event origin so no toast or sound ever played. Covers ids cover the headless half only; the flow docs' FS-06-06/16-04/17-07 are UI. |
 | C-3 R4-13c | DONE | pass | `features/catalog/tests/restart.rs` (3 tests: settings, history, recovery). Mutation check: a fresh disk on restart turns all 3 red. |
-| C-4 R4-13d | TODO | | |
+| C-4 R4-13d | DONE | pass | 58 `$TS` cases: 36 ported/covered, 10 dropped (Electron-only), 12 deferred to the cards that build those features (`handoffs/R4-13.md`). 3 bugs fixed: hotkeys toggle never reached notifications; 2 recorder jobs lacked `windows.detect`; ClipboardViewer wrongly needed `clipboard.alt-format`. `port-count` now checks `Ports:` tags. |
 | C-5 R2-08 | DOING | partial | `cae9c923`: Requester, replay transport, fixture loader, empty destination modules |
 | C-6 R7-02 | TODO | | |
 | C-7 R7-04 | TODO | | |

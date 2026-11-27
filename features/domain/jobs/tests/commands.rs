@@ -151,6 +151,7 @@ fn none_does_nothing_and_unknown_is_invalid() {
 }
 
 /// Covers: [FS-04-02]
+/// Ports: R4-13 shell-jobs#1
 #[test]
 fn shell_jobs_raise_an_event() {
     let mut r = rig();

@@ -71,6 +71,13 @@ impl Feature for Hotkeys {
         ins.slice(true, HotkeysState::default())?;
         // The platform handles; never written.
         ins.slice(false, HotkeysEnv(Arc::clone(&self.deps)))?;
+        // A toggle plays the sound and shows the tip with the triggering workflow's settings (FS-03-07).
+        ins.subscribe::<Toggled>(|e, _view, rx| {
+            rx.enqueue(CommandRequest {
+                id: "notifications.hotkeys_toggled".into(),
+                params: serde_json::json!({ "disabled": e.disabled, "settings": e.settings }),
+            });
+        });
         commands::install(ins)
     }
 }

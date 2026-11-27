@@ -106,13 +106,20 @@ pub struct App {
 
 /// Starts the catalog on `p` with the pipeline set to `settings`; a restart passes the platform of the old run.
 pub fn app_on(p: Platform, settings: sx_feature_tasks::pipeline::PipelineSettings) -> App {
+    app_with(p, settings, Arc::new(PassThrough))
+}
+
+/// Like `app_on`, with the given hooks standing in for the editor, effects, pin, print, OCR and actions.
+pub fn app_with(
+    p: Platform,
+    settings: sx_feature_tasks::pipeline::PipelineSettings,
+    hooks: Arc<dyn sx_feature_tasks::pipeline::PipelineHooks>,
+) -> App {
     // The Tasks feature is built here so the test keeps the pipeline handle
     let mut cfg = config(&p);
     let tasks = sx_feature_tasks::Tasks::new(&p, Arc::clone(&cfg.clock));
-    tasks
-        .register_pipeline(Arc::new(PassThrough))
-        .expect("pipeline registers");
-    // The pass-through hooks stand in for the editor, effects and actions
+    tasks.register_pipeline(hooks).expect("pipeline registers");
+    // The hooks stand in for the editor, effects and actions
     let pipe = tasks.pipeline();
     pipe.configure(settings);
     cfg.tasks = Some(tasks);

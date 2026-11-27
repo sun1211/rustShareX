@@ -352,6 +352,7 @@ fn defaults_add_only_found_programs_inactive_and_never_touch_existing_names() {
 }
 
 /// Covers: [F-T-32]
+/// Ports: R4-13 default-actions#2
 #[test]
 fn defaults_resolve_absolute_paths_and_search_the_path_in_order() {
     let mem = MemoryFileSystem::default();

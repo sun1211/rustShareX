@@ -150,6 +150,7 @@ fn defaults(os: HotkeyPlatform) -> Vec<Value> {
 }
 
 /// Covers: [F-HK-03]
+/// Ports: R4-13 hotkey-workflow-services#5
 #[test]
 fn registers_every_configured_workflow_and_unset_ones_are_not_configured() {
     let mut r = rig(HotkeyPlatform::Windows);
@@ -165,6 +166,7 @@ fn registers_every_configured_workflow_and_unset_ones_are_not_configured() {
 }
 
 /// Covers: [F-HK-10][FS-03-09]
+/// Ports: R4-13 hotkey-workflow-services#6
 #[test]
 fn macos_defaults_register_and_never_claim_cmd_shift_3_4_5() {
     let mut r = rig(HotkeyPlatform::Macos);
@@ -178,6 +180,7 @@ fn macos_defaults_register_and_never_claim_cmd_shift_3_4_5() {
 }
 
 /// Covers: [F-HK-07][FS-03-03]
+/// Ports: R4-13 hotkey-workflow-services#7
 #[test]
 fn press_runs_the_workflow_with_a_repeat_limit() {
     let mut r = rig(HotkeyPlatform::Windows);
@@ -197,6 +200,7 @@ fn press_runs_the_workflow_with_a_repeat_limit() {
 }
 
 /// Covers: [F-HK-06][FS-03-03]
+/// Ports: R4-13 hotkey-workflow-services#8
 #[test]
 fn press_is_suppressed_while_a_fullscreen_app_is_active() {
     let mut r = rig(HotkeyPlatform::Windows);
@@ -220,6 +224,7 @@ fn press_is_suppressed_while_a_fullscreen_app_is_active() {
 }
 
 /// Covers: [F-HK-08][FS-03-05]
+/// Ports: R4-13 hotkey-workflow-services#9
 #[test]
 fn press_is_ignored_while_recording_a_new_hotkey() {
     let mut r = rig(HotkeyPlatform::Windows);
@@ -239,6 +244,7 @@ fn press_is_ignored_while_recording_a_new_hotkey() {
 }
 
 /// Covers: [F-HK-04][FS-03-04]
+/// Ports: R4-13 hotkey-workflow-services#10
 #[test]
 fn failed_registration_is_reported_once_and_no_hotkeys_suppresses_it() {
     // Once with the warning on, once with -NoHotkeys.
@@ -265,6 +271,7 @@ fn failed_registration_is_reported_once_and_no_hotkeys_suppresses_it() {
 }
 
 /// Covers: [F-HK-04][FS-03-10]
+/// Ports: R4-13 hotkey-workflow-services#11
 #[test]
 fn prtsc_failure_on_windows_names_the_snipping_tool() {
     let mut r = rig(HotkeyPlatform::Windows);
@@ -277,6 +284,7 @@ fn prtsc_failure_on_windows_names_the_snipping_tool() {
 }
 
 /// Covers: [FS-03-04][FS-03-10]
+/// Ports: R4-13 hotkey-workflow-services#15 hotkey-workflow-services#16
 #[test]
 fn failed_message_lists_failures_with_the_os_causes() {
     // One failure: singular, no OS cause.
@@ -308,6 +316,7 @@ fn failed_message_lists_failures_with_the_os_causes() {
 }
 
 /// Covers: [F-HK-05][FS-03-02][FS-03-07]
+/// Ports: R4-13 hotkey-workflow-services#12
 #[test]
 fn toggling_off_keeps_only_the_disable_hotkeys_workflow_registered() {
     let mut r = rig(HotkeyPlatform::Windows);
@@ -338,6 +347,7 @@ fn toggling_off_keeps_only_the_disable_hotkeys_workflow_registered() {
 }
 
 /// Covers: [FS-03-08]
+/// Ports: R4-13 hotkey-workflow-services#17
 #[test]
 fn registering_again_after_a_change_drops_the_removed_workflow() {
     let mut r = rig(HotkeyPlatform::Windows);

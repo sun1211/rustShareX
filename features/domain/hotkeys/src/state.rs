@@ -139,12 +139,14 @@ pub struct RegistrationFailed {
 impl Event for RegistrationFailed {}
 
 /// Hotkeys were turned off or on; the notifications feature plays the sound and shows the tip.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Toggled {
     /// The new state.
     pub disabled: bool,
     /// "Hotkeys disabled." / "Hotkeys enabled."
     pub text: String,
+    /// The triggering workflow's notification settings; `None` for the tray toggle.
+    pub settings: Option<serde_json::Value>,
 }
 
 impl Event for Toggled {}

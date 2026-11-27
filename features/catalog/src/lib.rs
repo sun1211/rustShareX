@@ -6,6 +6,7 @@
 //!
 //! Ported from: `$TS` `apps/cli/src/services.ts`, `apps/desktop/src/main/create-services.ts` (the service list).
 
+pub mod capabilities;
 mod pending;
 
 pub use pending::{PENDING, pending_requests};
