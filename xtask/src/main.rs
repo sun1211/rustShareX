@@ -10,6 +10,7 @@ mod comments;
 mod e2e;
 mod fixtures;
 mod gen_config;
+mod gen_theme;
 mod i18n;
 mod orig_check;
 mod port_count;
@@ -21,7 +22,7 @@ mod ui_rule;
 use std::process::{Command, ExitCode};
 
 /// A sub-command that is not implemented yet: its name and the card that makes it real.
-const STUBS: &[(&str, &str)] = &[("i18n-import", "R9-08"), ("gen-theme", "R5-05")];
+const STUBS: &[(&str, &str)] = &[("i18n-import", "R9-08")];
 
 /// Checks `ci` runs after fmt and clippy and before the tests, in the order of plan README §8.
 const CI_CHECKS: &[&str] = &[
@@ -79,6 +80,7 @@ fn run(command: &str, rest: &[String]) -> Result<(), String> {
         "fixtures" => fixtures::run(rest),
         "e2e" => e2e::run(rest),
         "gen-config" => gen_config::run(rest),
+        "gen-theme" => gen_theme::run(rest),
         "port-count" => port_count::run(rest),
         // Every other known name is a stub until its card lands (plan README §8).
         other => match STUBS.iter().find(|(name, _)| *name == other) {
@@ -107,6 +109,7 @@ fn command_list() -> String {
         "duplicates",
         "deny",
         "gen-config",
+        "gen-theme",
         "e2e",
     ]);
     names.sort_unstable();

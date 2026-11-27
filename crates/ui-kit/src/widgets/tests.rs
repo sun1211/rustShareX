@@ -140,6 +140,7 @@ fn progress_math_edges() {
 }
 
 /// Covers: [F-WIDGETS] a button publishes its stable id and name, and a click reaches the caller.
+/// Ports: R5-05 primitives#1
 #[test]
 fn button_has_author_id_label_and_clicks() {
     let mut clicks = 0;
@@ -195,6 +196,7 @@ fn empty_label_button() {
 }
 
 /// Covers: [F-WIDGETS] a checkbox toggles on click and exposes its state; a switch has the Switch role.
+/// Ports: R5-05 primitives#11
 #[test]
 fn toggle_roles_and_state() {
     let mut on = false;

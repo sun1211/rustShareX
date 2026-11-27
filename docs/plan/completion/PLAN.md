@@ -1714,9 +1714,9 @@ Blockers: -
 
 ### Lane B · UI critical path: widgets → shell → E2E harness → every screen and its E2E suite
 
-Current step: none in lane B phase 1 (B-1..B-7 DONE, M2 reached for the slice that exists); next in lane B: B-8a. Pick order §0.3: C-1..C-4 first
-Last completed: B-7 (2026-11-27; `cargo xtask ci` exit 0, 2482 tests pass, 0 fail)
-Next action: B-8a (R5-05) · `crates/ui-kit` widget backlog · start from the first unchecked widget in the B-8a spec · `cargo test -p sx-ui-kit`
+Current step: none; next in lane B: B-8b
+Last completed: B-8a (2026-11-27; `cargo xtask ci` exit 0, 2570 tests pass, 0 fail)
+Next action: B-8b (R5-06b) · `crates/shell` · viewport registry for the 69 window kinds, per the B-8b spec · `cargo test -p sx-shell`
 
 | Step | Status (TODO/DOING/DONE/BLOCKED) | Check result | Notes |
 |------|----------------------------------|--------------|-------|
@@ -1727,7 +1727,7 @@ Next action: B-8a (R5-05) · `crates/ui-kit` widget backlog · start from the fi
 | B-5 R5-07a control | DONE | `cargo xtask ci` exit 0, 2456 tests; 15 channel tests + 2 live-binary tests (`cargo test -p sharex-desktop --features e2e`); I14 check; live macOS run: auth, `app.settle`, `ui.inspect`, `ui.screenshot`, `engine.commands` (143), `app.quit` exit 0 | `platform.fake.*`/`app.reset` return `unsupported` until the fakes exist; `force` of `app.quit` has no effect yet; `sx-control` has no own `e2e` feature (it is on `sharex-desktop`); Windows/Linux unverified |
 | B-6 R5-07b/c client + runner | DONE | `cargo xtask ci` exit 0, 2475 tests; `cargo test -p sx-e2e-client` 10 pass; 7 xtask e2e unit tests; `cargo xtask e2e --suite harness` 2 passed, 3 ignored, report updated; 182 `## ` sections in E2E-REPORT.md; no leftover app process | Limits: modules pipeline, capture, editor, recording, settings_sweep not created yet; harness helpers `tray_menu`, clipboard, shell/toast/sound logs, `seed_tasks`, `press_accelerator` not built, so 3 of 5 harness rows are `#[ignore]`d; `seed_history_db` deferred to R7-14; `Session::reset` tolerates `unsupported` from `app.reset` until the fakes exist; direct `cargo test --test <suite>` leaks an app (use `cargo xtask e2e`); Windows/Linux unverified |
 | B-7 R5-16a first E2E | DONE | `cargo xtask ci` exit 0, 2482 tests; `cargo xtask e2e --suite harness --suite smoke --suite app_lifecycle --suite log_file` ran 20/20 runs green, no leaked app; real tests: harness 2, smoke 1, app_lifecycle 3 (sandbox writes no files, `-multi` independent instance, Rust-only second launch forwards and exits 0), log_file 1 (start-up line reaches `Logs/ShareX-Log-yyyy-MM.txt` as JSON `{level,message,time}`); E2E-REPORT rows updated | M2 reached for what the app does today. Ported with `$TS` names but `#[ignore]` (reason on each): 3 harness, 5 smoke (display fake R5-13, overlay B-24, hotkeys B-18), 10 app_lifecycle (PersonalPath.cfg/policy/Portable, tray/window state, settings flush, `-AutoClose`, policies), 1 log_file (error window/panic hook). Logger changed to the original format (monthly file, JSON lines). Each ignored test must be un-ignored by the card named in its reason |
-| B-8a R5-05 widgets | TODO | | phase 2 |
+| B-8a R5-05 widgets | DONE | pass (2026-11-27): `cargo xtask ci` exit 0, 2570 tests; `cargo test -p sx-ui-kit` 103; `gen-theme --check` exit 0; port-count R5-05 28 ported + 8 dropped + 5 deferred | All App. B §2 widgets + 38 kit tests wired. NOT VERIFIED: wgpu pixel tests, Win/Linux rendering, custom hover-hint overlay (`handoffs/R5-05.md`). |
 | B-8b R5-06b shell rest | TODO | | |
 | B-9 R5-09 | TODO | | |
 | B-10 R5-20 | TODO | | |

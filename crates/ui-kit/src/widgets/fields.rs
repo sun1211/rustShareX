@@ -1,0 +1,820 @@
+//! Input widgets: TextField, TextArea, NumberField, Select, AutoComplete, ColorInput and Slider. The look comes from
+//! `look::get_field_look`; values and keys go through the pure helpers in `logic`.
+
+use super::collections::{RowSpec, row};
+use super::look::{self, FieldLook};
+use super::{get_label_font, input, logic};
+use crate::a11y;
+use crate::icons::Icon;
+use crate::theme::Theme;
+use crate::theme::generated::{H_MD, RADIUS_SM, SPACE_4, SPACE_8};
+use egui::{
+    Color32, FontId, Id, InnerResponse, Margin, Popup, PopupCloseBehavior, Pos2, Rect, Response, RichText,
+    Sense, SetOpenCommand, Stroke, StrokeKind, TextEdit, Ui, Vec2, WidgetInfo, accesskit,
+};
+
+/// The kind of a text field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TextKind {
+    /// One line.
+    Single,
+    /// One line, masked.
+    Password,
+    /// Several lines.
+    Multiline,
+}
+
+/// A text field.
+#[derive(Debug, Clone, Copy)]
+pub struct TextFieldSpec<'a> {
+    /// Stable `s-…` id.
+    pub id: &'a str,
+    /// Accessible name.
+    pub label: &'a str,
+    /// Placeholder shown while empty.
+    pub hint: &'a str,
+    /// Single, password or multiline.
+    pub kind: TextKind,
+    /// Draws the error border.
+    pub invalid: bool,
+    /// Whether it can be edited.
+    pub enabled: bool,
+    /// Outer width in points.
+    pub width: f32,
+}
+
+/// Draws the field frame around `add` and colours it from the response's state.
+fn framed(
+    ui: &mut Ui,
+    theme: &Theme,
+    enabled: bool,
+    invalid: bool,
+    add: impl FnOnce(&mut Ui) -> Response,
+) -> Response {
+    let mut prepared = egui::Frame::new()
+        .inner_margin(Margin::symmetric(8, 4))
+        .corner_radius(RADIUS_SM)
+        .begin(ui);
+    let response = add(&mut prepared.content_ui);
+    let look: FieldLook = look::get_field_look(theme, look::get_interaction(&response, enabled), invalid);
+    // The frame is coloured after the content, when the focus state is known
+    prepared.frame.fill = look.fill;
+    prepared.frame.stroke = Stroke::new(1.0, look.border);
+    let outer = prepared.end(ui);
+    ui.painter()
+        .rect_stroke(outer.rect.expand(2.0), RADIUS_SM, look.focus, StrokeKind::Outside);
+    response
+}
+
+/// The placeholder text style.
+fn get_hint(theme: &Theme, hint: &str) -> RichText {
+    RichText::new(hint).color(theme.palette().text_tertiary)
+}
+
+/// Draws a text field and returns the edit's response.
+pub fn text_field(ui: &mut Ui, theme: &Theme, spec: &TextFieldSpec<'_>, text: &mut String) -> Response {
+    // A disabled field is drawn inside a disabled scope
+    let inner = ui.add_enabled_ui(spec.enabled, |ui| {
+        framed(ui, theme, spec.enabled, spec.invalid, |ui| {
+            ui.add(get_edit(theme, spec, text))
+        })
+    });
+    publish_text(ui, &inner, spec.id, spec.label);
+    inner.inner
+}
+
+/// The egui edit of a text field spec.
+fn get_edit<'t>(theme: &Theme, spec: &TextFieldSpec<'_>, text: &'t mut String) -> TextEdit<'t> {
+    let width = (spec.width - 16.0).max(20.0);
+    // Multiline fields get a few rows, single-line ones are masked when asked
+    let edit = match spec.kind {
+        TextKind::Multiline => TextEdit::multiline(text).desired_rows(3),
+        TextKind::Single | TextKind::Password => {
+            TextEdit::singleline(text).password(spec.kind == TextKind::Password)
+        }
+    };
+    edit.frame(egui::Frame::NONE)
+        .desired_width(width)
+        .hint_text(get_hint(theme, spec.hint))
+}
+
+/// Publishes the stable id and the accessible name of an edit.
+fn publish_text(ui: &Ui, inner: &InnerResponse<Response>, id: &str, label: &str) {
+    a11y::annotate(ui.ctx(), &inner.inner, id);
+    a11y::set_label(ui.ctx(), &inner.inner, label);
+}
+
+/// A multi-line text area.
+#[derive(Debug, Clone, Copy)]
+pub struct TextAreaSpec<'a> {
+    /// Stable `s-…` id.
+    pub id: &'a str,
+    /// Accessible name.
+    pub label: &'a str,
+    /// Placeholder shown while empty.
+    pub hint: &'a str,
+    /// Visible rows.
+    pub rows: usize,
+    /// Cannot be edited but can be selected and copied.
+    pub read_only: bool,
+    /// Monospace text (logs, JSON).
+    pub mono: bool,
+    /// Whether it is usable at all.
+    pub enabled: bool,
+    /// Outer width in points.
+    pub width: f32,
+}
+
+/// Draws a multi-line text area.
+pub fn text_area(ui: &mut Ui, theme: &Theme, spec: &TextAreaSpec<'_>, text: &mut String) -> Response {
+    // Same frame as a text field; read-only areas stay selectable but not editable
+    let inner = ui.add_enabled_ui(spec.enabled, |ui| {
+        framed(ui, theme, spec.enabled, false, |ui| {
+            let font = get_area_font(spec.mono);
+            let edit = TextEdit::multiline(text)
+                .frame(egui::Frame::NONE)
+                .font(font)
+                .desired_rows(spec.rows)
+                .desired_width((spec.width - 16.0).max(20.0))
+                .interactive(!spec.read_only)
+                .hint_text(get_hint(theme, spec.hint));
+            ui.add(edit)
+        })
+    });
+    publish_text(ui, &inner, spec.id, spec.label);
+    inner.inner
+}
+
+/// The font of a text area.
+fn get_area_font(mono: bool) -> FontId {
+    // Logs and JSON read better in the code face
+    if mono {
+        FontId::monospace(12.0)
+    } else {
+        get_label_font()
+    }
+}
+
+/// Reads the edit buffer kept across frames: the user's text while the field has focus, `shown` otherwise.
+fn load_buffer(ui: &Ui, key: Id, focused: bool, shown: &str) -> String {
+    // Unfocused fields always mirror the value
+    if !focused {
+        return shown.to_owned();
+    }
+    ui.data(|d| d.get_temp::<String>(key))
+        .unwrap_or_else(|| shown.to_owned())
+}
+
+/// A number field with spinner buttons.
+#[derive(Debug, Clone, Copy)]
+pub struct NumberFieldSpec<'a> {
+    /// Stable `s-…` id; the buttons are `<id>-up` and `<id>-down`.
+    pub id: &'a str,
+    /// Accessible name.
+    pub label: &'a str,
+    /// Lower bound.
+    pub min: f64,
+    /// Upper bound.
+    pub max: f64,
+    /// Step of the arrows and buttons.
+    pub step: f64,
+    /// Whether it can be edited.
+    pub enabled: bool,
+    /// Outer width in points.
+    pub width: f32,
+}
+
+/// One small spinner button.
+fn spin_button(ui: &mut Ui, theme: &Theme, id: &str, label: &str, icon: Icon, enabled: bool) -> Response {
+    let (rect, response) =
+        ui.allocate_exact_size(Vec2::new(H_MD * 0.6, H_MD * 0.5), look::get_sense(enabled));
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Button, enabled, label));
+    let colors = look::get_row_look(theme, response.hovered(), false, enabled);
+    // Hover fill and a small chevron
+    ui.painter().rect_filled(rect, 3.0, colors.fill);
+    icon.image(12.0)
+        .tint(colors.text)
+        .paint_at(ui, Rect::from_center_size(rect.center(), Vec2::splat(12.0)));
+    a11y::annotate(ui.ctx(), &response, id);
+    response
+}
+
+/// The steps the arrow keys ask for: Up is `+1`, Down `-1`, only while the field is focused and enabled.
+fn take_number_steps(ui: &Ui, active: bool) -> i32 {
+    // Keys of an unfocused or disabled field are left alone
+    if !active {
+        return 0;
+    }
+    // `take_arrows` counts Down as forward, the spinner counts Up as forward
+    -(input::take_arrows(ui) as i32)
+}
+
+/// Draws a number field. Returns the edit's response.
+pub fn number_field(ui: &mut Ui, theme: &Theme, spec: &NumberFieldSpec<'_>, value: &mut f64) -> Response {
+    // The typed text lives in temp memory while the field is focused
+    let edit_id = ui.make_persistent_id(spec.id);
+    let buffer_key = edit_id.with("buffer");
+    let decimals = logic::decimals_for_step(spec.step);
+    let shown = format_value(*value, decimals);
+    let focused = ui.memory(|m| m.has_focus(edit_id));
+    let key_steps = take_number_steps(ui, is_keyboard_active(focused, spec.enabled));
+    let mut text = load_buffer(ui, buffer_key, focused, &shown);
+    let (edit, up, down) = number_row(ui, theme, spec, edit_id, &mut text);
+    // Leaving the field commits the typed text (junk keeps the old value)
+    commit_on_blur(&edit, &text, value, spec);
+    let steps = key_steps + i32::from(up.clicked()) - i32::from(down.clicked());
+    // Arrows and buttons move the value by whole steps
+    apply_steps(steps, value, &mut text, spec, decimals);
+    let next = get_buffer_to_keep(edit.has_focus(), &text, *value, decimals);
+    ui.data_mut(|d| d.insert_temp(buffer_key, next));
+    publish_number(ui, &edit, spec, *value);
+    edit
+}
+
+/// Whether the arrow keys belong to the field: it is focused and enabled.
+fn is_keyboard_active(focused: bool, enabled: bool) -> bool {
+    focused && enabled
+}
+
+/// Draws the edit with its spinner buttons; returns (edit, up, down).
+fn number_row(
+    ui: &mut Ui,
+    theme: &Theme,
+    spec: &NumberFieldSpec<'_>,
+    edit_id: egui::Id,
+    text: &mut String,
+) -> (Response, Response, Response) {
+    // The frame wraps the edit; the spinner sits to its right
+    ui.add_enabled_ui(spec.enabled, |ui| {
+        ui.horizontal(|ui| {
+            let edit = framed(ui, theme, spec.enabled, false, |ui| {
+                let field = TextEdit::singleline(text)
+                    .id(edit_id)
+                    .frame(egui::Frame::NONE)
+                    .desired_width((spec.width - 40.0).max(20.0));
+                ui.add(field)
+            });
+            let (up, down) = spin_pair(ui, theme, spec);
+            (edit, up, down)
+        })
+        .inner
+    })
+    .inner
+}
+
+/// Commits the typed text when the edit lost focus.
+fn commit_on_blur(edit: &Response, text: &str, value: &mut f64, spec: &NumberFieldSpec<'_>) {
+    // Only a blur commits; typing alone does not
+    if edit.lost_focus() {
+        *value = logic::commit_number(text, *value, spec.min, spec.max);
+    }
+}
+
+/// Moves the value by `steps` and refreshes the text.
+fn apply_steps(steps: i32, value: &mut f64, text: &mut String, spec: &NumberFieldSpec<'_>, decimals: usize) {
+    // No step keeps both as they are
+    if steps != 0 {
+        *value = logic::step_number(*value, steps, spec.step, spec.min, spec.max);
+        *text = format_value(*value, decimals);
+    }
+}
+
+/// The two spinner buttons stacked next to the edit.
+fn spin_pair(ui: &mut Ui, theme: &Theme, spec: &NumberFieldSpec<'_>) -> (Response, Response) {
+    // Stacked with no gap between them
+    let up_id = format!("{}-up", spec.id);
+    let down_id = format!("{}-down", spec.id);
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let up = spin_button(ui, theme, &up_id, "Increase", Icon::ChevronUp, spec.enabled);
+        let down = spin_button(ui, theme, &down_id, "Decrease", Icon::ChevronDown, spec.enabled);
+        (up, down)
+    })
+    .inner
+}
+
+/// The text of a value: empty for NaN and infinities.
+fn format_value(value: f64, decimals: usize) -> String {
+    // A value that is not a number shows as an empty field
+    if value.is_finite() {
+        logic::format_number(value, decimals)
+    } else {
+        String::new()
+    }
+}
+
+/// The buffer to remember: the typed text while editing, the formatted value otherwise.
+fn get_buffer_to_keep(editing: bool, text: &str, value: f64, decimals: usize) -> String {
+    // While editing the user's own text stays
+    if editing {
+        text.to_owned()
+    } else {
+        format_value(value, decimals)
+    }
+}
+
+/// The value published for a number: none for NaN.
+fn get_published_value(value: f64) -> Option<f64> {
+    value.is_finite().then_some(value)
+}
+
+/// Publishes role, name, id, range and step of a number field.
+fn publish_number(ui: &Ui, edit: &Response, spec: &NumberFieldSpec<'_>, value: f64) {
+    // A number field is a spin button with a range and a step
+    a11y::annotate(ui.ctx(), edit, spec.id);
+    a11y::set_role(ui.ctx(), edit, accesskit::Role::SpinButton);
+    a11y::set_label(ui.ctx(), edit, spec.label);
+    a11y::set_range(ui.ctx(), edit, spec.min, spec.max, get_published_value(value));
+    a11y::set_step(ui.ctx(), edit, spec.step);
+}
+
+/// One option of a select box.
+#[derive(Debug, Clone, Copy)]
+pub struct SelectOption<'a> {
+    /// Visible text and accessible name.
+    pub label: &'a str,
+    /// Whether it can be picked.
+    pub enabled: bool,
+}
+
+/// A select box.
+#[derive(Debug, Clone, Copy)]
+pub struct SelectSpec<'a> {
+    /// Stable `s-…` id; options are `<id>-opt-<n>`.
+    pub id: &'a str,
+    /// Accessible name.
+    pub label: &'a str,
+    /// The options.
+    pub options: &'a [SelectOption<'a>],
+    /// Shown while nothing is selected.
+    pub placeholder: &'a str,
+    /// Whether it can be changed.
+    pub enabled: bool,
+    /// Outer width in points.
+    pub width: f32,
+}
+
+/// The text a select shows for its selection.
+fn get_select_text<'a>(spec: &SelectSpec<'a>, selected: Option<usize>) -> (&'a str, bool) {
+    // A valid selection shows its label, anything else the placeholder
+    match selected.and_then(|i| spec.options.get(i)) {
+        Some(option) => (option.label, true),
+        None => (spec.placeholder, false),
+    }
+}
+
+/// Draws the closed select box.
+fn select_button(ui: &mut Ui, theme: &Theme, spec: &SelectSpec<'_>, text: &str, has_value: bool) -> Response {
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(spec.width, H_MD), look::get_sense(spec.enabled));
+    let colors = look::get_field_look(theme, look::get_interaction(&response, spec.enabled), false);
+    let ink = get_select_ink(&colors, has_value);
+    let galley = ui
+        .painter()
+        .layout_no_wrap(text.to_owned(), get_label_font(), ink);
+    // Frame, text at the left, chevron at the right, focus ring
+    let painter = ui.painter();
+    painter.rect(
+        rect,
+        RADIUS_SM,
+        colors.fill,
+        Stroke::new(1.0, colors.border),
+        StrokeKind::Inside,
+    );
+    painter.galley(
+        Pos2::new(rect.left() + SPACE_8, rect.center().y - galley.size().y / 2.0),
+        galley,
+        ink,
+    );
+    painter.rect_stroke(rect.expand(2.0), RADIUS_SM, colors.focus, StrokeKind::Outside);
+    let chevron = Rect::from_center_size(Pos2::new(rect.right() - 14.0, rect.center().y), Vec2::splat(14.0));
+    Icon::ChevronDown
+        .image(14.0)
+        .tint(colors.hint)
+        .paint_at(ui, chevron);
+    response
+}
+
+/// The text colour of a select: the entered colour for a value, the hint colour for the placeholder.
+fn get_select_ink(colors: &FieldLook, has_value: bool) -> Color32 {
+    // The placeholder is dimmer than a chosen value
+    if has_value { colors.text } else { colors.hint }
+}
+
+/// The enabled flags of the options.
+fn get_option_flags(options: &[SelectOption<'_>]) -> Vec<bool> {
+    options.iter().map(|o| o.enabled).collect()
+}
+
+/// ArrowDown/Up on a focused, closed select change the value.
+fn take_select_move(ui: &Ui, active: bool, selected: Option<usize>, flags: &[bool]) -> Option<usize> {
+    // Keys act only on a focused, closed select
+    if !active {
+        return selected;
+    }
+    let delta = input::take_arrows(ui);
+    // No arrow press keeps the value
+    if delta == 0 {
+        return selected;
+    }
+    logic::step_enabled(selected, flags, delta)
+}
+
+/// Draws a select box; returns the response of the closed box.
+pub fn select(ui: &mut Ui, theme: &Theme, spec: &SelectSpec<'_>, selected: &mut Option<usize>) -> Response {
+    // The closed box shows the selected label or the placeholder
+    let (text, has_value) = get_select_text(spec, *selected);
+    let response = select_button(ui, theme, spec, text, has_value);
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::ComboBox, spec.enabled, spec.label));
+    let popup_id = Popup::default_response_id(&response);
+    let open = Popup::is_id_open(ui.ctx(), popup_id);
+    let flags = get_option_flags(spec.options);
+    // Arrows change the value only while the box is focused and closed
+    let active = is_select_keyboard_active(response.has_focus(), spec.enabled, open);
+    *selected = take_select_move(ui, active, *selected, &flags);
+    let picked = Popup::menu(&response)
+        .width(spec.width)
+        .show(|ui| select_options(ui, theme, spec, *selected))
+        .and_then(|r| r.inner);
+    // A click on an enabled option selects it (the popup closes itself)
+    *selected = picked.or(*selected);
+    a11y::annotate(ui.ctx(), &response, spec.id);
+    a11y::set_expanded(ui.ctx(), &response, open);
+    a11y::set_value(ui.ctx(), &response, text);
+    response
+}
+
+/// Whether the arrow keys change the select: focused, enabled and closed.
+fn is_select_keyboard_active(focused: bool, enabled: bool, open: bool) -> bool {
+    focused && enabled && !open
+}
+
+/// Draws the options of a select popup; returns the clicked index.
+fn select_options(
+    ui: &mut Ui,
+    theme: &Theme,
+    spec: &SelectSpec<'_>,
+    selected: Option<usize>,
+) -> Option<usize> {
+    // Each option gets a stable `<id>-opt-<n>` id
+    let ids: Vec<String> = (0..spec.options.len())
+        .map(|i| format!("{}-opt-{i}", spec.id))
+        .collect();
+    spec.options
+        .iter()
+        .enumerate()
+        .map(|(i, o)| {
+            let mut row_spec = RowSpec::new(&ids[i], o.label, accesskit::Role::ListBoxOption);
+            row_spec.selected = selected == Some(i);
+            row_spec.enabled = o.enabled;
+            row(ui, theme, &row_spec)
+        })
+        .collect::<Vec<_>>()
+        .iter()
+        .position(Response::clicked)
+}
+
+/// An edit box with a suggestion list.
+#[derive(Debug, Clone, Copy)]
+pub struct AutoCompleteSpec<'a> {
+    /// Stable `s-…` id; suggestions are `<id>-opt-<n>`.
+    pub id: &'a str,
+    /// Accessible name.
+    pub label: &'a str,
+    /// Placeholder shown while empty.
+    pub hint: &'a str,
+    /// All candidate values.
+    pub options: &'a [String],
+    /// Maximum suggestions shown.
+    pub limit: usize,
+    /// Whether it can be edited.
+    pub enabled: bool,
+    /// Outer width in points.
+    pub width: f32,
+}
+
+/// Draws an autocomplete field; picking a suggestion writes it into `text`.
+pub fn autocomplete(ui: &mut Ui, theme: &Theme, spec: &AutoCompleteSpec<'_>, text: &mut String) -> Response {
+    let field = TextFieldSpec {
+        id: spec.id,
+        label: spec.label,
+        hint: spec.hint,
+        kind: TextKind::Single,
+        invalid: false,
+        enabled: spec.enabled,
+        width: spec.width,
+    };
+    let response = text_field(ui, theme, &field, text);
+    a11y::set_role(ui.ctx(), &response, accesskit::Role::ComboBox);
+    let suggestions = logic::filter_suggestions(spec.options, text, spec.limit);
+    // Typing opens the list; with nothing to suggest it stays shut
+    let open_command = get_open_command(response.changed(), !suggestions.is_empty());
+    let picked = Popup::from_response(&response)
+        .open_memory(open_command)
+        .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
+        .width(spec.width)
+        .show(|ui| suggestion_rows(ui, theme, spec, &suggestions))
+        .and_then(|r| r.inner);
+    // A picked suggestion replaces the text and closes the list
+    apply_suggestion(ui, &response, text, spec.options, picked);
+    response
+}
+
+/// Copies the picked suggestion into `text` and closes the list.
+fn apply_suggestion(
+    ui: &Ui,
+    response: &Response,
+    text: &mut String,
+    options: &[String],
+    picked: Option<usize>,
+) {
+    // Only a click on a row picks; a valid index is guaranteed by the filter
+    if let Some(option) = picked.and_then(|i| options.get(i)) {
+        take_suggestion(ui, response, text, option);
+    }
+}
+
+/// Copies a suggestion into `text` and closes the list.
+fn take_suggestion(ui: &Ui, response: &Response, text: &mut String, option: &str) {
+    text.clear();
+    text.push_str(option);
+    Popup::close_id(ui.ctx(), Popup::default_response_id(response));
+}
+
+/// How the suggestion list changes this frame.
+fn get_open_command(changed: bool, has_suggestions: bool) -> Option<SetOpenCommand> {
+    // Typing opens (or closes, when nothing matches); otherwise the list keeps its state
+    changed.then_some(SetOpenCommand::Bool(has_suggestions))
+}
+
+/// Draws the suggestions; returns the option index of the clicked one.
+fn suggestion_rows(
+    ui: &mut Ui,
+    theme: &Theme,
+    spec: &AutoCompleteSpec<'_>,
+    suggestions: &[usize],
+) -> Option<usize> {
+    // Suggestions get the same `<id>-opt-<n>` ids as select options
+    let ids: Vec<String> = (0..suggestions.len())
+        .map(|k| format!("{}-opt-{k}", spec.id))
+        .collect();
+    suggestions
+        .iter()
+        .enumerate()
+        .map(|(k, &i)| {
+            let label = spec.options.get(i).map_or("", String::as_str);
+            let row_spec = RowSpec::new(&ids[k], label, accesskit::Role::ListBoxOption);
+            (i, row(ui, theme, &row_spec))
+        })
+        .collect::<Vec<_>>()
+        .iter()
+        .find(|(_, r)| r.clicked())
+        .map(|(i, _)| *i)
+}
+
+/// A hex colour input.
+#[derive(Debug, Clone, Copy)]
+pub struct ColorInputSpec<'a> {
+    /// Stable `s-…` id.
+    pub id: &'a str,
+    /// Accessible name.
+    pub label: &'a str,
+    /// Whether it can be edited.
+    pub enabled: bool,
+}
+
+/// Draws a colour swatch and a hex edit; valid hex text updates `color`, invalid text keeps it.
+pub fn color_input(ui: &mut Ui, theme: &Theme, spec: &ColorInputSpec<'_>, color: &mut Color32) -> Response {
+    // The typed hex lives in temp memory while focused so half-typed text survives
+    let edit_id = ui.make_persistent_id(spec.id);
+    let buffer_key = edit_id.with("buffer");
+    let focused = ui.memory(|m| m.has_focus(edit_id));
+    let mut text = load_buffer(ui, buffer_key, focused, &logic::format_hex_color(*color));
+    // Swatch and edit side by side in an enable scope
+    let inner = ui.add_enabled_ui(spec.enabled, |ui| {
+        ui.horizontal(|ui| {
+            swatch(ui, theme, *color);
+            framed(ui, theme, spec.enabled, false, |ui| {
+                ui.add(
+                    TextEdit::singleline(&mut text)
+                        .id(edit_id)
+                        .frame(egui::Frame::NONE)
+                        .desired_width(84.0),
+                )
+            })
+        })
+        .inner
+    });
+    let edit = inner.inner;
+    // Only text that parses as a colour changes it
+    if let Some(parsed) = logic::parse_hex_color(&text) {
+        *color = parsed;
+    }
+    let keep = get_color_buffer(edit.has_focus(), &text, *color);
+    ui.data_mut(|d| d.insert_temp(buffer_key, keep));
+    // The edit is a named text input with the author's id
+    a11y::annotate(ui.ctx(), &edit, spec.id);
+    a11y::set_label(ui.ctx(), &edit, spec.label);
+    edit
+}
+
+/// The buffer to remember: the typed text while editing, the canonical hex otherwise.
+fn get_color_buffer(editing: bool, text: &str, color: Color32) -> String {
+    // While editing the user's own text stays
+    if editing {
+        text.to_owned()
+    } else {
+        logic::format_hex_color(color)
+    }
+}
+
+/// Draws the colour preview square.
+fn swatch(ui: &mut Ui, theme: &Theme, color: Color32) {
+    let (rect, _) = ui.allocate_exact_size(Vec2::splat(H_MD - SPACE_4), Sense::hover());
+    // Colour fill with the control border around it
+    ui.painter().rect(
+        rect,
+        look::get_radius(),
+        color,
+        Stroke::new(1.0, theme.palette().control_border),
+        StrokeKind::Inside,
+    );
+}
+
+/// A slider.
+#[derive(Debug, Clone, Copy)]
+pub struct SliderSpec<'a> {
+    /// Stable `s-…` id.
+    pub id: &'a str,
+    /// Accessible name.
+    pub label: &'a str,
+    /// Lower bound.
+    pub min: f64,
+    /// Upper bound.
+    pub max: f64,
+    /// Snap step.
+    pub step: f64,
+    /// Unit after the shown value, e.g. `px`.
+    pub suffix: &'a str,
+    /// Whether the value label is shown.
+    pub show_value: bool,
+    /// Whether it can be changed.
+    pub enabled: bool,
+    /// Outer width in points (track and value label).
+    pub width: f32,
+}
+
+/// The key a slider reacts to, with the value it gives.
+#[allow(clippy::wildcard_enum_match_arm)] // egui::Key has ~150 variants; only the slider keys matter
+fn get_slider_key_value(key: egui::Key, value: f64, spec: &SliderSpec<'_>) -> Option<f64> {
+    let (min, max) = (spec.min.min(spec.max), spec.min.max(spec.max));
+    // Arrows step, Page/Home/End jump to the bounds
+    match key {
+        egui::Key::ArrowRight | egui::Key::ArrowUp => Some(logic::step_number(value, 1, spec.step, min, max)),
+        egui::Key::ArrowLeft | egui::Key::ArrowDown => {
+            Some(logic::step_number(value, -1, spec.step, min, max))
+        }
+        egui::Key::PageUp | egui::Key::End => Some(max),
+        egui::Key::PageDown | egui::Key::Home => Some(min),
+        // Every other key leaves the value alone
+        _ => None,
+    }
+}
+
+/// Consumes the slider keys while it has focus and returns the value the first pressed one gives.
+fn take_slider_value(ui: &Ui, active: bool, value: f64, spec: &SliderSpec<'_>) -> Option<f64> {
+    // Keys of an unfocused or disabled slider are left alone
+    if !active {
+        return None;
+    }
+    const KEYS: [egui::Key; 8] = [
+        egui::Key::ArrowRight,
+        egui::Key::ArrowUp,
+        egui::Key::ArrowLeft,
+        egui::Key::ArrowDown,
+        egui::Key::PageUp,
+        egui::Key::PageDown,
+        egui::Key::Home,
+        egui::Key::End,
+    ];
+    KEYS.iter()
+        .filter(|&&k| input::take_key(ui, k))
+        .find_map(|&k| get_slider_key_value(k, value, spec))
+}
+
+/// The value under the pointer while it presses the track.
+fn get_pointer_value(response: &Response, track: Rect, spec: &SliderSpec<'_>) -> Option<f64> {
+    // Only a pressed pointer on this slider sets the value
+    if !response.is_pointer_button_down_on() {
+        return None;
+    }
+    let pos = response.interact_pointer_pos()?;
+    let fraction = ((pos.x - track.left()) / track.width().max(1.0)).clamp(0.0, 1.0);
+    Some(logic::value_from_fraction(
+        fraction, spec.min, spec.max, spec.step,
+    ))
+}
+
+/// Draws a slider: a track with a thumb and, optionally, the value with its unit at the right.
+pub fn slider(ui: &mut Ui, theme: &Theme, spec: &SliderSpec<'_>, value: &mut f64) -> Response {
+    // The track leaves room for the value label when it is shown
+    let value_w = get_value_width(spec.show_value);
+    let track_size = Vec2::new((spec.width - value_w).max(40.0), H_MD);
+    let decimals = logic::decimals_for_step(spec.step);
+    let inner = ui.horizontal(|ui| {
+        let (rect, response) = ui.allocate_exact_size(track_size, get_slider_sense(spec.enabled));
+        // Pointer first, then keys; both snap to the step grid
+        update_slider_value(ui, &response, rect, spec, value);
+        paint_slider(ui, theme, &response, rect, spec, *value);
+        show_slider_value(ui, theme, spec, *value, decimals);
+        response
+    });
+    let response = inner.inner;
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Slider, spec.enabled, spec.label));
+    // The range is published sorted so an inverted slider still reads correctly
+    a11y::annotate(ui.ctx(), &response, spec.id);
+    a11y::set_range(
+        ui.ctx(),
+        &response,
+        spec.min.min(spec.max),
+        spec.min.max(spec.max),
+        get_published_value(*value),
+    );
+    a11y::set_step(ui.ctx(), &response, spec.step);
+    response
+}
+
+/// Whether the arrow keys belong to the slider: it is focused and enabled.
+fn is_slider_keyboard_active(focused: bool, enabled: bool) -> bool {
+    focused && enabled
+}
+
+/// Applies the pointer and the keys to `value`.
+fn update_slider_value(ui: &Ui, response: &Response, rect: Rect, spec: &SliderSpec<'_>, value: &mut f64) {
+    let pointer = get_pointer_value(response, rect, spec);
+    let active = is_slider_keyboard_active(response.has_focus(), spec.enabled);
+    let keyed = take_slider_value(ui, active, *value, spec);
+    // A key press wins over the pointer of the same frame; neither keeps the value
+    *value = keyed.or(pointer).unwrap_or(*value);
+}
+
+/// Width reserved for the value label.
+fn get_value_width(show_value: bool) -> f32 {
+    // No label, no reserved space
+    if show_value { 56.0 } else { 0.0 }
+}
+
+/// Sensing of the slider track: focusable and draggable when enabled.
+fn get_slider_sense(enabled: bool) -> Sense {
+    // Disabled sliders only hover
+    if enabled {
+        Sense::click_and_drag()
+    } else {
+        Sense::hover()
+    }
+}
+
+/// Paints the track, the filled part, the thumb and the focus ring.
+fn paint_slider(ui: &Ui, theme: &Theme, response: &Response, rect: Rect, spec: &SliderSpec<'_>, value: f64) {
+    let colors = look::get_slider_look(theme, look::get_interaction(response, spec.enabled));
+    let fraction = logic::fraction_from_value(value, spec.min, spec.max);
+    let y = rect.center().y;
+    let x = rect.left() + 8.0 + (rect.width() - 16.0) * fraction;
+    let track = Rect::from_min_max(
+        Pos2::new(rect.left() + 8.0, y - 2.0),
+        Pos2::new(rect.right() - 8.0, y + 2.0),
+    );
+    let filled = Rect::from_min_max(track.min, Pos2::new(x, track.max.y));
+    // Empty track, filled part, thumb with its outline, focus ring around the whole control
+    let painter = ui.painter();
+    painter.rect_filled(track, 2.0, colors.track);
+    painter.rect_filled(filled, 2.0, colors.fill);
+    painter.circle(
+        Pos2::new(x, y),
+        8.0,
+        colors.thumb,
+        Stroke::new(1.0, colors.thumb_border),
+    );
+    painter.rect_stroke(rect, RADIUS_SM, colors.focus, StrokeKind::Inside);
+}
+
+/// Draws the value label (a real label, so it is in the accessibility tree too).
+fn show_slider_value(ui: &mut Ui, theme: &Theme, spec: &SliderSpec<'_>, value: f64, decimals: usize) {
+    // Hidden values draw nothing
+    if spec.show_value {
+        render_slider_value(ui, theme, spec, value, decimals);
+    }
+}
+
+/// Draws the value label with its unit.
+fn render_slider_value(ui: &mut Ui, theme: &Theme, spec: &SliderSpec<'_>, value: f64, decimals: usize) {
+    let text = format!("{}{}", format_value(value, decimals), spec.suffix);
+    // The label is never interactive, so it takes the idle text colour
+    let idle = look::Interaction {
+        hovered: false,
+        pressed: false,
+        focused: false,
+        enabled: spec.enabled,
+    };
+    let color = look::get_slider_look(theme, idle).text;
+    ui.label(RichText::new(text).color(color));
+}

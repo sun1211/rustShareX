@@ -109,6 +109,14 @@ pub fn describe_ui(ui: &egui::Ui, role: accesskit::Role, label: &str, id: &str) 
     });
 }
 
+/// Gives a container `Ui` a role and stable id but no name (menus, whose items name them).
+pub fn describe_unnamed_ui(ui: &egui::Ui, role: accesskit::Role, id: &str) {
+    let _ = ui.ctx().accesskit_node_builder(ui.unique_id(), |node| {
+        node.set_role(role);
+        node.set_author_id(id.to_owned());
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,0 +1,421 @@
+//! Small surfaces and single-purpose controls: IconButton, Radio, Capsule, Separator, LabeledSwitchRow, Tile, Card,
+//! PanelHead, StatusBar, StatusIcon, EmptyBlock and Kbd. Colours come from pure look functions; the drawing
+//! functions only lay out and paint.
+
+use super::input;
+use super::look::{self, ButtonVariant};
+use super::{ToggleKind, get_label_font, get_toggle_size, logic, paint_track};
+use crate::a11y;
+use crate::icons::Icon;
+use crate::theme::Theme;
+use crate::theme::generated::{
+    H_MD, ICON_MD, RADIUS_LG, RADIUS_PILL, SPACE_4, SPACE_8, SPACE_12, SPACE_16, TILE,
+};
+use egui::{
+    Color32, FontId, InnerResponse, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2,
+    WidgetInfo, accesskit,
+};
+
+/// An icon-only button: its label is the accessible name and the tooltip, with the shortcut appended.
+#[derive(Debug, Clone, Copy)]
+pub struct IconButtonSpec<'a> {
+    /// Stable `s-…` id.
+    pub id: &'a str,
+    /// The glyph.
+    pub icon: Icon,
+    /// Accessible name and tooltip text.
+    pub label: &'a str,
+    /// Shortcut shown in the tooltip, e.g. `Ctrl+S`.
+    pub shortcut: Option<&'a str>,
+    /// Look variant.
+    pub variant: ButtonVariant,
+    /// Pressed state (toolbar toggles).
+    pub active: bool,
+    /// Whether it reacts.
+    pub enabled: bool,
+}
+
+/// Draws a square icon button and returns its response.
+pub fn icon_button(ui: &mut Ui, theme: &Theme, spec: &IconButtonSpec<'_>) -> Response {
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(H_MD), look::get_sense(spec.enabled));
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Button, spec.enabled, spec.label));
+    let look = look::get_button_look(
+        theme,
+        spec.variant,
+        spec.active,
+        look::get_interaction(&response, spec.enabled),
+    );
+    // Background, glyph centred, focus ring
+    ui.painter().rect(
+        rect,
+        look::get_radius(),
+        look.fill,
+        Stroke::new(1.0, look.border),
+        StrokeKind::Inside,
+    );
+    let glyph = Rect::from_center_size(rect.center(), Vec2::splat(ICON_MD));
+    spec.icon.image(ICON_MD).tint(look.text).paint_at(ui, glyph);
+    ui.painter().rect_stroke(
+        rect.expand(2.0),
+        look::get_radius(),
+        look.focus,
+        StrokeKind::Outside,
+    );
+    a11y::annotate(ui.ctx(), &response, spec.id);
+    response.on_hover_text(logic::tooltip_text(spec.label, spec.shortcut))
+}
+
+/// Draws one radio button with its label.
+pub fn radio(ui: &mut Ui, theme: &Theme, id: &str, label: &str, selected: bool, enabled: bool) -> Response {
+    // Width is the 16pt ring, a gap and the label
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label.to_owned(), get_label_font(), Color32::PLACEHOLDER);
+    let size = Vec2::new(16.0 + SPACE_8 + galley.size().x, H_MD);
+    let (rect, response) = ui.allocate_exact_size(size, look::get_sense(enabled));
+    response.widget_info(|| WidgetInfo::selected(accesskit::Role::RadioButton, enabled, selected, label));
+    let interaction = look::get_interaction(&response, enabled);
+    let (ring, dot) = look::get_radio_look(theme, selected, interaction);
+    // Ring, inner dot, label, focus ring
+    let centre = Pos2::new(rect.left() + 8.0, rect.center().y);
+    let painter = ui.painter();
+    painter.circle(centre, 7.5, theme.palette().bg_inset, Stroke::new(1.0, ring));
+    painter.circle_filled(centre, 4.0, dot);
+    painter.circle_stroke(centre, 9.5, look::get_focus_stroke(theme, interaction.focused));
+    painter.galley(
+        Pos2::new(
+            rect.left() + 16.0 + SPACE_8,
+            rect.center().y - galley.size().y / 2.0,
+        ),
+        galley,
+        look::get_dimmed(theme.palette().text, enabled),
+    );
+    a11y::annotate(ui.ctx(), &response, id);
+    response
+}
+
+/// One option of a radio group.
+#[derive(Debug, Clone, Copy)]
+pub struct RadioOption<'a> {
+    /// Stable `s-…` id.
+    pub id: &'a str,
+    /// Visible text and accessible name.
+    pub label: &'a str,
+    /// Whether it can be chosen.
+    pub enabled: bool,
+}
+
+/// The enabled flags of a radio group's options.
+fn get_enabled_flags(options: &[RadioOption<'_>]) -> Vec<bool> {
+    options.iter().map(|o| o.enabled).collect()
+}
+
+/// Draws a radio group; click or arrow keys change `selected`. Returns whether the selection changed.
+pub fn radio_group(
+    ui: &mut Ui,
+    theme: &Theme,
+    id: &str,
+    label: &str,
+    options: &[RadioOption<'_>],
+    selected: &mut usize,
+) -> bool {
+    let enabled = get_enabled_flags(options);
+    let before = *selected;
+    let responses = ui
+        .scope(|ui| {
+            a11y::describe_ui(ui, accesskit::Role::RadioGroup, label, id);
+            // One radio per option, vertically stacked
+            options
+                .iter()
+                .enumerate()
+                .map(|(i, o)| radio(ui, theme, o.id, o.label, i == before, o.enabled))
+                .collect::<Vec<_>>()
+        })
+        .inner;
+    // A click selects the clicked option
+    for (i, r) in responses.iter().enumerate() {
+        // Disabled radios never report clicks
+        if r.clicked() {
+            *selected = i;
+        }
+    }
+    let keys = input::take_group_keys(ui, responses.iter().any(Response::has_focus), false);
+    // An arrow, Home or End press moves the selection (and focus) to the next enabled option
+    super::collections::apply_group_keys(&responses, &keys, &enabled, selected);
+    *selected != before
+}
+
+/// Draws a read-only accent pill (zoom level, counters) named by its text.
+pub fn capsule(ui: &mut Ui, theme: &Theme, id: &str, text: &str) -> Response {
+    let (fill, fg) = look::get_capsule_look(theme);
+    let galley = ui
+        .painter()
+        .layout_no_wrap(text.to_owned(), FontId::proportional(12.0), fg);
+    let size = Vec2::new(galley.size().x + 2.0 * SPACE_8, 20.0);
+    let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Group, true, text));
+    // Pill then text centred
+    ui.painter().rect_filled(rect, RADIUS_PILL, fill);
+    ui.painter().galley(
+        Pos2::new(rect.left() + SPACE_8, rect.center().y - galley.size().y / 2.0),
+        galley,
+        fg,
+    );
+    a11y::annotate(ui.ctx(), &response, id);
+    response
+}
+
+/// Draws a 1px divider; `vertical` runs top to bottom.
+pub fn separator(ui: &mut Ui, theme: &Theme, id: &str, vertical: bool) -> Response {
+    // A divider is a thin named splitter
+    let size = get_separator_size(ui, vertical);
+    let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Splitter, true, "Separator"));
+    ui.painter().rect_filled(rect, 0.0, theme.palette().separator);
+    a11y::annotate(ui.ctx(), &response, id);
+    response
+}
+
+/// The size of a divider: 1px thick, spanning the available width or a control height.
+fn get_separator_size(ui: &Ui, vertical: bool) -> Vec2 {
+    // A vertical divider is as tall as a control; a horizontal one fills the row
+    if vertical {
+        Vec2::new(1.0, H_MD)
+    } else {
+        Vec2::new(ui.available_width().max(1.0), 1.0)
+    }
+}
+
+/// A settings row: title and description on the left, a switch on the right; the whole row toggles once.
+pub fn labeled_switch_row(
+    ui: &mut Ui,
+    theme: &Theme,
+    id: &str,
+    label: &str,
+    description: &str,
+    on: &mut bool,
+    enabled: bool,
+) -> Response {
+    let p = theme.palette();
+    let title = ui
+        .painter()
+        .layout_no_wrap(label.to_owned(), get_label_font(), Color32::PLACEHOLDER);
+    let sub = ui.painter().layout_no_wrap(
+        description.to_owned(),
+        FontId::proportional(12.0),
+        Color32::PLACEHOLDER,
+    );
+    let height = title.size().y + sub.size().y + 2.0 * SPACE_8;
+    // The whole row is the click target, so a click anywhere toggles once
+    let (rect, response) =
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), height), look::get_sense(enabled));
+    *on = look::get_toggled(*on, response.clicked());
+    let value = *on;
+    response.widget_info(|| WidgetInfo::selected(accesskit::Role::Switch, enabled, value, label));
+    let look = look::get_toggle_look(theme, value, look::get_interaction(&response, enabled));
+    // Texts at the left, the track vertically centred at the right
+    let painter = ui.painter();
+    painter.galley(Pos2::new(rect.left(), rect.top() + SPACE_8), title, look.text);
+    painter.galley(
+        Pos2::new(rect.left(), rect.bottom() - SPACE_8 - sub.size().y),
+        sub,
+        look::get_dimmed(p.text_secondary, enabled),
+    );
+    let track_size = get_toggle_size(ToggleKind::Switch);
+    let track = Rect::from_min_size(
+        Pos2::new(rect.right() - track_size.x, rect.center().y - track_size.y / 2.0),
+        track_size,
+    );
+    paint_track(painter, track, ToggleKind::Switch, value, &look);
+    painter.rect_stroke(track.expand(2.0), 9.0, look.focus, StrokeKind::Outside);
+    a11y::annotate(ui.ctx(), &response, id);
+    a11y::set_description(ui.ctx(), &response, description);
+    response
+}
+
+/// A big square tile (capture mode picker, tool grid): an icon with a caption under it.
+pub fn tile(
+    ui: &mut Ui,
+    theme: &Theme,
+    id: &str,
+    icon: Icon,
+    label: &str,
+    selected: bool,
+    enabled: bool,
+) -> Response {
+    // A tile is a square picker button: look follows the selection
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(TILE + SPACE_16), look::get_sense(enabled));
+    response.widget_info(|| WidgetInfo::selected(accesskit::Role::Button, enabled, selected, label));
+    let look = look::get_button_look(
+        theme,
+        ButtonVariant::Picker,
+        selected,
+        look::get_interaction(&response, enabled),
+    );
+    // Card background, icon above the caption, focus ring
+    let painter = ui.painter();
+    painter.rect(
+        rect,
+        RADIUS_LG,
+        look.fill,
+        Stroke::new(1.0, look.border),
+        StrokeKind::Inside,
+    );
+    let glyph = Rect::from_center_size(
+        rect.center_top() + Vec2::new(0.0, SPACE_12 + ICON_MD / 2.0),
+        Vec2::splat(ICON_MD),
+    );
+    icon.image(ICON_MD).tint(look.text).paint_at(ui, glyph);
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label.to_owned(), FontId::proportional(11.0), look.text);
+    let at = Pos2::new(
+        rect.center().x - galley.size().x / 2.0,
+        rect.bottom() - SPACE_8 - galley.size().y,
+    );
+    ui.painter().galley(at, galley, look.text);
+    ui.painter()
+        .rect_stroke(rect.expand(2.0), RADIUS_LG, look.focus, StrokeKind::Outside);
+    a11y::annotate(ui.ctx(), &response, id);
+    response
+}
+
+/// A bordered card surface around `add_contents`.
+pub fn card<R>(ui: &mut Ui, theme: &Theme, add_contents: impl FnOnce(&mut Ui) -> R) -> InnerResponse<R> {
+    let p = theme.palette();
+    egui::Frame::new()
+        .fill(p.bg_card)
+        .stroke(Stroke::new(1.0, p.border))
+        .corner_radius(RADIUS_LG)
+        .inner_margin(SPACE_16)
+        .show(ui, add_contents)
+}
+
+/// A panel heading: a title on the left and `trailing` (buttons, counters) on the right.
+pub fn panel_head<R>(
+    ui: &mut Ui,
+    theme: &Theme,
+    id: &str,
+    title: &str,
+    trailing: impl FnOnce(&mut Ui) -> R,
+) -> InnerResponse<R> {
+    let p = theme.palette();
+    ui.horizontal(|ui| {
+        let response = ui.label(egui::RichText::new(title).strong().color(p.text));
+        response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Heading, true, title));
+        a11y::annotate(ui.ctx(), &response, id);
+        // Trailing content is right-aligned
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), trailing)
+            .inner
+    })
+}
+
+/// Severity of a status icon.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StatusKind {
+    /// Done, OK.
+    Success,
+    /// Needs attention.
+    Warning,
+    /// Failed.
+    Error,
+    /// Neutral information.
+    Info,
+}
+
+/// The glyph and colour of a status kind.
+fn get_status_look(theme: &Theme, kind: StatusKind) -> (Icon, Color32) {
+    let p = theme.palette();
+    // Each severity has its own glyph and palette colour
+    match kind {
+        StatusKind::Success => (Icon::CircleCheck, p.success),
+        StatusKind::Warning => (Icon::TriangleAlert, p.warning),
+        StatusKind::Error => (Icon::CircleX, p.error),
+        StatusKind::Info => (Icon::Info, p.info),
+    }
+}
+
+/// A coloured status glyph named by `label` (screen readers get the meaning, not the colour).
+pub fn status_icon(ui: &mut Ui, theme: &Theme, id: &str, kind: StatusKind, label: &str) -> Response {
+    // The glyph and colour follow the severity; the label is the accessible name
+    let (icon, color) = get_status_look(theme, kind);
+    let response = ui.add(icon.image(ICON_MD).tint(color));
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Image, true, label));
+    a11y::annotate(ui.ctx(), &response, id);
+    response
+}
+
+/// A footer status bar: `segments` separated by dividers, published as one status region.
+pub fn status_bar(ui: &mut Ui, theme: &Theme, id: &str, segments: &[&str]) -> Response {
+    let p = theme.palette();
+    ui.scope_builder(UiBuilder::new().sense(Sense::hover()), |ui| {
+        a11y::describe_ui(ui, accesskit::Role::Status, &segments.join(" · "), id);
+        ui.horizontal(|ui| {
+            // Dividers go between segments only
+            for (i, text) in segments.iter().enumerate() {
+                // The first segment has nothing before it
+                if i > 0 {
+                    separator(
+                        ui,
+                        theme,
+                        &a11y::make_id(&["status", "sep", &i.to_string()]),
+                        true,
+                    );
+                }
+                ui.label(egui::RichText::new(*text).color(p.text_secondary).size(12.0));
+            }
+        });
+    })
+    .response
+}
+
+/// An empty-state block: a big muted icon, a title and a description, centred.
+pub fn empty_block(
+    ui: &mut Ui,
+    theme: &Theme,
+    id: &str,
+    icon: Icon,
+    title: &str,
+    description: &str,
+) -> Response {
+    // Icon, title and description stacked and centred as one group
+    let p = theme.palette();
+    ui.vertical_centered(|ui| {
+        a11y::describe_ui(ui, accesskit::Role::Group, title, id);
+        ui.add_space(SPACE_16);
+        ui.add(icon.image(40.0).tint(p.text_tertiary));
+        ui.add_space(SPACE_8);
+        ui.label(egui::RichText::new(title).strong().color(p.text));
+        ui.label(egui::RichText::new(description).color(p.text_secondary));
+        ui.add_space(SPACE_4);
+    })
+    .response
+}
+
+/// A keyboard key cap (`Ctrl`, `S`) for shortcut hints.
+pub fn kbd(ui: &mut Ui, theme: &Theme, text: &str) -> Response {
+    let p = theme.palette();
+    let galley = ui
+        .painter()
+        .layout_no_wrap(text.to_owned(), FontId::monospace(11.0), p.text_secondary);
+    let (rect, response) =
+        ui.allocate_exact_size(Vec2::new(galley.size().x + 2.0 * SPACE_8, 20.0), Sense::hover());
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Label, true, text));
+    // Cap with a border, text centred
+    ui.painter().rect(
+        rect,
+        4.0,
+        p.control_bg,
+        Stroke::new(1.0, p.control_border),
+        StrokeKind::Inside,
+    );
+    ui.painter().galley(
+        Pos2::new(
+            rect.center().x - galley.size().x / 2.0,
+            rect.center().y - galley.size().y / 2.0,
+        ),
+        galley,
+        p.text_secondary,
+    );
+    response
+}

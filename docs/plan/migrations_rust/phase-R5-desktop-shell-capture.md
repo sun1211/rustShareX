@@ -88,7 +88,7 @@ R5-14 · 6 → R5-16..R5-21.
 - **Lane:** UI · **Size:** L · **Fit:** any
 - **Depends on:** R0-13 (ADR 0013) · **Unblocks:** all UI cards · **Parallel-safe with:** R5-01..R5-04
 - **Ports:** —
-- **Port from:** `docs/design/v2/sharex-design.html`, `docs/design/v2/icons/`, `docs/design/design-system.md`, `docs/design/components.md`, `$TS tools/{sync-design,sync-icons}.mjs`, `$TS packages/ui-dom/src/primitives/*`
+- **Port from:** `docs/design/v2/sharex-design.html`, `docs/design/v2/icons/`, `docs/design/design-system.md`, `docs/design/components.md`, `$TS tools/{sync-design,sync-icons}.mjs`, `$TS packages/ui-dom/src/primitives/*`, `$TS packages/ui-dom/test/primitives.test.tsx`, `$TS packages/ui-dom/test/hover-hint.test.tsx`, `$TS packages/ui-dom/test/icon-map.test.tsx`, `$TS packages/ui-dom/test/theme.test.tsx`, `$TS packages/ui-dom/test/local-typefaces.test.tsx`
 - **Creates / modifies:** `crates/ui-kit/**`, `xtask/src/gen_theme.rs`, `assets/{fonts,icons}/`
 - **Covers:** component rows of `docs/design/components.md` (in-process tests)
 - **Steps:**

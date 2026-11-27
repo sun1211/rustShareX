@@ -146,6 +146,7 @@ fn radio_options() -> [RadioOption<'static>; 3] {
 }
 
 /// Covers: [F-WIDGETS-RADIO] roles, names, group role, selected state; click selects; disabled option ignores clicks.
+/// Ports: R5-05 primitives#9
 #[test]
 fn radio_group_roles_and_click() {
     // The state holds the selected index, so a click's effect is read back from it
@@ -239,6 +240,7 @@ fn text_spec(kind: TextKind, enabled: bool) -> TextFieldSpec<'static> {
 }
 
 /// Covers: [F-WIDGETS-TEXTFIELD] role, name, id; typing edits the string.
+/// Ports: R5-05 primitives#4
 #[test]
 fn text_field_types() {
     // The state is the edited string, so typing is verified by reading it back
@@ -281,6 +283,7 @@ fn text_field_disabled() {
 }
 
 /// Covers: [F-WIDGETS-TEXTFIELD] a password field has the password role and never exposes its text in the tree.
+/// Ports: R5-05 primitives#5
 #[test]
 fn password_field_hides_value() {
     // The secret must not appear anywhere in the accessibility tree
@@ -521,6 +524,7 @@ const SELECT_OPTIONS: [SelectOption<'static>; 3] = [
 
 /// Covers: [F-WIDGETS-SELECT] ComboBox role and name; the placeholder shows when nothing is selected; clicking opens
 /// a listbox whose options select on click.
+/// Ports: R5-05 primitives#8
 #[test]
 fn select_opens_and_picks() {
     // The popup is closed until the field is clicked, then options select on click
@@ -641,6 +645,7 @@ fn slider_spec(enabled: bool) -> SliderSpec<'static> {
 }
 
 /// Covers: [F-WIDGETS-SLIDER] role Slider with range and value; the value label is visible.
+/// Ports: R5-05 primitives#13
 #[test]
 fn slider_publishes_value() {
     // The slider role carries range and value; the value label is also visible
@@ -733,7 +738,9 @@ fn slider_disabled_and_nan() {
                 max: 1.0,
                 ..slider_spec(true)
             };
-            slider(ui, &t, &inverted, &mut f64::NAN);
+            // A NaN value must render without panicking (a local, as a const cannot be borrowed mutably)
+            let mut not_a_number = f64::NAN;
+            slider(ui, &t, &inverted, &mut not_a_number);
         },
         3.0,
     );
@@ -770,6 +777,7 @@ fn tab_specs() -> [TabSpec<'static>; 3] {
 }
 
 /// Covers: [F-WIDGETS-TABS] TabList and Tab roles, selected state, click selects, disabled tab ignores clicks.
+/// Ports: R5-05 primitives#16
 #[test]
 fn tabs_roles_and_click() {
     // The state is the selected tab index, so a click's effect is read back from it
@@ -895,6 +903,7 @@ fn menu_entries() -> [MenuEntry<'static>; 5] {
 }
 
 /// Covers: [F-WIDGETS-MENU] Menu role, item roles (normal, checkbox, radio), checked state, disabled state, shortcuts.
+/// Ports: R5-05 primitives#21
 #[test]
 fn menu_roles_and_state() {
     // Each item kind maps to its own role and carries checked, disabled and shortcut data
@@ -982,7 +991,7 @@ fn context_menu_opens_and_picks() {
         |ui, picked: &mut Vec<usize>| {
             let t = setup(ui);
             let (_, target) = ui.allocate_exact_size(Vec2::new(120.0, 40.0), Sense::click());
-            target.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Target"));
+            target.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Target"));
             picked.extend(context_menu(&target, &t, "s-ctx", &menu_entries()));
         },
         Vec::new(),
@@ -1064,6 +1073,7 @@ fn dialog_click() {
 }
 
 /// Covers: [F-WIDGETS-DIALOG] Enter presses the default button and Escape the cancel button.
+/// Ports: R5-05 primitives#22 primitives#24
 #[test]
 fn dialog_keyboard() {
     // Enter maps to the default button and Escape to the cancel button
@@ -1117,6 +1127,7 @@ fn autocomplete_suggests_and_picks() {
 }
 
 /// Covers: [F-WIDGETS-COLOR] a valid hex updates the colour; an invalid one keeps it.
+/// Ports: R5-05 primitives#10
 #[test]
 fn color_input_parses_hex() {
     // The state is the current colour, which only a valid hex string may change
@@ -1148,6 +1159,7 @@ fn color_input_parses_hex() {
 }
 
 /// Covers: [F-WIDGETS-CAPSULE] the capsule publishes its text; the separator and labelled switch row publish ids.
+/// Ports: R5-05 primitives#12 primitives#15
 #[test]
 fn capsule_separator_and_switch_row() {
     let mut harness = Harness::new_ui_state(

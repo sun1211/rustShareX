@@ -1,11 +1,14 @@
-//! Widgets: Button, Checkbox / Switch and ProgressBar. Each reads its colours from a pure look function
-//! and publishes a stable AccessKit id (convention §8: no decisions in the drawing code).
+//! Widgets of App. B §2 (Button, toggles, fields, collections, dialogs, surfaces, hover hints). Each reads its colours
+//! from a pure look function and publishes a stable AccessKit id (convention §8: no decisions in the drawing code).
 
-// `kit_tests.rs` (tests of the remaining widgets) is written ahead of its widgets and wired in when R5-05 resumes.
+#[cfg(test)]
+mod kit_tests;
 pub mod logic;
 #[cfg(test)]
 mod logic_tests;
 pub mod look;
+#[cfg(test)]
+mod ported_tests;
 #[cfg(test)]
 mod tests;
 
@@ -16,6 +19,30 @@ use egui::{
     Color32, FontId, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2, WidgetInfo, accesskit,
 };
 pub use look::{ButtonVariant, Interaction};
+
+mod collections;
+mod dialog;
+mod fields;
+mod input;
+mod surfaces;
+
+pub use collections::{
+    ListItem, MenuEntry, MenuItem, MenuKind, SettingsNavSpec, TabSpec, ToolbarItem, context_menu, list_box,
+    menu_list, settings_navigation, tabs, toolbar, tree, virtual_list,
+};
+pub use dialog::{
+    DialogButton, DialogOutcome, DialogSpec, MessageDialogSpec, MessageKind, dialog, message_dialog,
+    window_frame,
+};
+pub use fields::{
+    AutoCompleteSpec, ColorInputSpec, NumberFieldSpec, SelectOption, SelectSpec, SliderSpec, TextAreaSpec,
+    TextFieldSpec, TextKind, autocomplete, color_input, number_field, select, slider, text_area, text_field,
+};
+pub use logic::TreeNode;
+pub use surfaces::{
+    IconButtonSpec, RadioOption, StatusKind, capsule, card, empty_block, icon_button, kbd,
+    labeled_switch_row, panel_head, radio, radio_group, separator, status_bar, status_icon, tile,
+};
 
 /// Checkbox or switch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -127,6 +154,27 @@ pub fn button(
     response
 }
 
+/// Paints the box or track of a toggle with its knob or mark.
+pub(crate) fn paint_track(
+    painter: &egui::Painter,
+    track: Rect,
+    kind: ToggleKind,
+    on: bool,
+    look: &look::ToggleLook,
+) {
+    // Box or pill first
+    painter.rect(
+        track,
+        get_toggle_radius(kind),
+        look.fill,
+        Stroke::new(1.0, look.border),
+        StrokeKind::Inside,
+    );
+    // Then the sliding knob or the check dot
+    let (centre, radius) = get_knob(track, kind, on);
+    painter.circle_filled(centre, radius, look.mark.gamma_multiply(get_mark_alpha(kind, on)));
+}
+
 /// Draws a checkbox or switch with its label; `on` flips on click.
 pub fn toggle(
     ui: &mut Ui,
@@ -157,19 +205,7 @@ pub fn toggle(
     );
     // Paint track, knob, label and focus ring, then publish id and role
     let painter = ui.painter();
-    painter.rect(
-        track,
-        get_toggle_radius(kind),
-        look.fill,
-        Stroke::new(1.0, look.border),
-        StrokeKind::Inside,
-    );
-    let (centre, radius) = get_knob(track, kind, value);
-    painter.circle_filled(
-        centre,
-        radius,
-        look.mark.gamma_multiply(get_mark_alpha(kind, value)),
-    );
+    paint_track(painter, track, kind, value, &look);
     painter.galley(
         Pos2::new(track.right() + SPACE_8, rect.center().y - galley.size().y / 2.0),
         galley,

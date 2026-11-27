@@ -65,6 +65,8 @@ impl Theme {
     /// [`Theme::current`].
     pub fn apply(&self, ctx: &egui::Context) {
         style::apply(ctx, self);
+        // A glyph no font has (a script the bundled fonts lack) draws a box instead of aborting the frame
+        ctx.set_missing_glyph_policy(egui::MissingGlyphPolicy::Tofu);
         ctx.data_mut(|data| data.insert_temp(egui::Id::unique(THEME_KEY), *self));
     }
 
