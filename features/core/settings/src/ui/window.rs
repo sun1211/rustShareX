@@ -2,11 +2,14 @@
 //!
 //! Original: `ApplicationSettingsWindow`. Ported from: `$TS` settings host in `apps/desktop/src/renderer`.
 
-use super::events::{Action, apply_actions};
+use super::editors::{FormatsEditor, IntegrationList, IntegrationRow};
+use super::events::{Action, FormatAction, apply_actions};
 use super::model::Support;
 use super::pages::application_pages;
 use super::render::{Draw, show_settings};
+use super::render_editors::EditorsView;
 use crate::state::{SettingsDocs, SettingsState};
+use std::sync::Arc;
 use sx_sharex_json::Value;
 use sx_shell::windows::{WindowContent, WindowCx};
 
@@ -17,6 +20,11 @@ pub struct SettingsWindow {
     restart_pending: bool,
     features: Box<dyn Fn(&str) -> Support>,
     platform: &'static str,
+    formats: FormatsEditor,
+    integrations: Option<Arc<dyn IntegrationList>>,
+    rows: Vec<IntegrationRow>,
+    integration_error: String,
+    personal: String,
 }
 
 impl SettingsWindow {
@@ -28,20 +36,111 @@ impl SettingsWindow {
             restart_pending: false,
             features,
             platform,
+            formats: FormatsEditor::default(),
+            integrations: None,
+            rows: Vec::new(),
+            integration_error: String::new(),
+            personal: String::new(),
         }
     }
 
-    /// Notes the window's own actions: a page choice, or a setting that needs a restart.
-    fn absorb(&mut self, actions: &[Action]) {
+    /// Lists and switches the OS integrations through `list`.
+    #[must_use]
+    pub fn with_integrations(mut self, list: Arc<dyn IntegrationList>) -> Self {
+        self.integrations = Some(list);
+        self
+    }
+
+    /// The personal folder shown on the Paths page.
+    #[must_use]
+    pub fn with_personal_folder(mut self, folder: &str) -> Self {
+        folder.clone_into(&mut self.personal);
+        self
+    }
+
+    /// Reads the integration rows again.
+    fn refresh_rows(&mut self) {
+        // Without a host there is nothing to list
+        if let Some(list) = &self.integrations {
+            self.rows = list.rows();
+        }
+    }
+
+    /// Applies a clipboard formats action; the new list is a `Set` for the document.
+    fn format_set(&mut self, action: &FormatAction, config: &Value) -> Option<Action> {
+        // Remove and Save produce a new list; the others only change the editor
+        // One editor method per action
+        let value = match action {
+            FormatAction::Select(row) => {
+                self.formats.select(*row);
+                None
+            }
+            FormatAction::Add => {
+                self.formats.begin_add();
+                None
+            }
+            FormatAction::Edit => {
+                self.formats.begin_edit(config);
+                None
+            }
+            FormatAction::Remove => self.formats.remove(config),
+            FormatAction::Description(text) => {
+                self.formats.set_description(text);
+                None
+            }
+            FormatAction::Text(text) => {
+                self.formats.set_format(text);
+                None
+            }
+            FormatAction::Insert(variable) => {
+                self.formats.insert(variable);
+                None
+            }
+            FormatAction::Save => self.formats.save(config),
+            FormatAction::Cancel => {
+                self.formats.cancel();
+                None
+            }
+        };
+        value.map(|value| Action::Set {
+            path: super::model::document_path("clipboardContentFormats"),
+            value,
+        })
+    }
+
+    /// Switches an integration and re-reads the rows; a refusal is kept for display.
+    fn switch_integration(&mut self, id: &str, on: bool) {
+        self.integration_error.clear();
+        // Without a host the switch does nothing
+        if let Some(list) = &self.integrations {
+            // The OS may refuse: show why, and the rows stay as they were
+            if let Err(reason) = list.set(id, on) {
+                self.integration_error = reason;
+            }
+        }
+        self.refresh_rows();
+    }
+
+    /// Notes the window's own actions: a page choice, an editor use, or a setting that needs a restart; returns the
+    /// settings the editors produced.
+    fn absorb(&mut self, actions: &[Action], config: &Value) -> Vec<Action> {
+        let mut produced = Vec::new();
+        // Note every action the renderers returned
         for action in actions {
             // Navigation changes the page; a restart-only setting raises the banner
             match action {
-                Action::Navigate(id) => self.selected.clone_from(id),
+                Action::Navigate(id) => {
+                    self.selected.clone_from(id);
+                    self.refresh_rows();
+                }
                 Action::Set { path, .. } => self.restart_pending |= self.restarts(path),
+                Action::Format(format) => produced.extend(self.format_set(format, config)),
+                Action::Integration { id, on } => self.switch_integration(id, *on),
                 // Every other action is handled by the intent mapping
                 Action::Run(_) | Action::RestartNow => {}
             }
         }
+        produced
     }
 
     /// Whether the control bound to the document path needs a restart.
@@ -71,10 +170,17 @@ impl WindowContent for SettingsWindow {
             platform: self.platform,
             selected: &self.selected,
             restart_required: flagged || self.restart_pending,
+            editors: &EditorsView {
+                personal: &self.personal,
+                integrations: &self.rows,
+                integration_error: &self.integration_error,
+                formats: &self.formats,
+            },
         };
         // Draw, then handle our own actions and send the rest on
         let actions = show_settings(ui, &draw);
-        self.absorb(&actions);
+        let produced = self.absorb(&actions, config);
         apply_actions(&actions, cx.intents);
+        apply_actions(&produced, cx.intents);
     }
 }

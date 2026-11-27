@@ -153,9 +153,94 @@ fn the_end_of_the_os_session_runs_the_close_sequence() {
 
 /// Covers: [FS-01-09][F-APP-19] Restart now relaunches with -silent and leaves the running app
 #[test]
-#[ignore = "needs the Restart now action of the settings screen"]
 fn restart_now_relaunches_with_silent_and_leaves_the_running_app() {
-    panic!("not ported yet: see the ignore reason");
+    // 1. Open the settings window from the tray and go to the Settings page
+    let mut app = Session::start(&options()).unwrap();
+    when_idle(&mut app.client).unwrap();
+    let menu = app.client.call("tray.menu", serde_json::json!({})).unwrap();
+    let id = find_row(&menu["items"], "Application settings...").expect("settings row");
+    app.client
+        .call("tray.pick", serde_json::json!({ "id": id }))
+        .unwrap();
+    let has = |app: &mut Session, window: &str, id: &str| {
+        // True while the window draws a node with this id
+        app.client
+            .inspect(window)
+            .ok()
+            .is_some_and(|t| sx_e2e_client::screens::test_ids_in(&t).iter().any(|i| i == id))
+    };
+    sx_e2e_client::harness::wait_for(Duration::from_secs(10), "the settings window", || {
+        has(&mut app, "settings", "s-settings-nav").then_some(())
+    })
+    .unwrap();
+    when_idle(&mut app.client).unwrap();
+    app.client
+        .call(
+            "ui.clickId",
+            serde_json::json!({ "id": "settings", "viewport": "settings" }),
+        )
+        .unwrap();
+    sx_e2e_client::harness::wait_for(Duration::from_secs(10), "the Settings page", || {
+        has(&mut app, "settings", "s-control-reset").then_some(())
+    })
+    .unwrap();
+    when_idle(&mut app.client).unwrap();
+    // 2. Reset settings in its dialog; a finished reset offers Restart now
+    app.client
+        .call(
+            "ui.clickId",
+            serde_json::json!({ "id": "s-control-reset", "viewport": "settings" }),
+        )
+        .unwrap();
+    sx_e2e_client::harness::wait_for(Duration::from_secs(10), "the reset dialog", || {
+        has(&mut app, "backup-dialog", "s-backup-run").then_some(())
+    })
+    .unwrap();
+    when_idle(&mut app.client).unwrap();
+    app.client
+        .call(
+            "ui.clickId",
+            serde_json::json!({ "id": "s-backup-run", "viewport": "backup-dialog" }),
+        )
+        .unwrap();
+    sx_e2e_client::harness::wait_for(Duration::from_secs(10), "the restart button", || {
+        has(&mut app, "backup-dialog", "s-backup-restart").then_some(())
+    })
+    .unwrap();
+    when_idle(&mut app.client).unwrap();
+    app.client
+        .call(
+            "ui.clickId",
+            serde_json::json!({ "id": "s-backup-restart", "viewport": "backup-dialog" }),
+        )
+        .unwrap();
+    // 3. The running app leaves and the log shows the relaunch with a single -silent
+    let logs = app.personal_folder.join("Logs");
+    sx_e2e_client::harness::wait_for(Duration::from_secs(15), "the relaunch in the log", || {
+        std::fs::read_dir(&logs)
+            .ok()?
+            .flatten()
+            .filter_map(|e| std::fs::read_to_string(e.path()).ok())
+            .find(|text| {
+                text.lines()
+                    .any(|l| l.contains("restart: relaunch ") && l.contains(" -silent\""))
+            })
+    })
+    .unwrap();
+    app.close();
+}
+
+/// The id of the first tray row (at any depth) with this label.
+fn find_row(rows: &serde_json::Value, label: &str) -> Option<String> {
+    // Depth-first over the rows and their children
+    rows.as_array()?.iter().find_map(|row| {
+        // A row with the label wins; otherwise look inside its children
+        if row["label"] == label {
+            row["id"].as_str().map(str::to_owned)
+        } else {
+            find_row(&row["children"], label)
+        }
+    })
 }
 
 /// Covers: [F-APP-17][FS-07-04] the app leaves by itself once the queue of the file given on the command line is idle

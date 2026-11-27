@@ -210,3 +210,28 @@ pub fn restore(
         secrets_restored: restored.is_some(),
     })
 }
+
+/// What a chosen archive needs from the user before it is imported.
+#[derive(Default)]
+pub struct Inspected {
+    /// The archive carries an encrypted secrets bundle.
+    pub needs_password: bool,
+    /// The archive carries `History.db`.
+    pub has_history: bool,
+}
+
+/// Reads an archive far enough to know which questions the import dialog has to ask; nothing is written.
+pub fn inspect(deps: &Arc<SettingsDeps>, path: &str) -> Result<Inspected, CommandError> {
+    // 1. The file must be readable.
+    let bytes = deps
+        .fs
+        .read(Path::new(path))
+        .map_err(|e| failed("settings.import_unreadable", &e.to_string()))?;
+    // 2. It must be an archive; the same refusal as the import itself.
+    let contents =
+        read_sxb(&bytes).map_err(|_| failed("settings.import_invalid", "not a settings backup"))?;
+    Ok(Inspected {
+        needs_password: contents.secrets_blob.is_some(),
+        has_history: contents.history.is_some(),
+    })
+}

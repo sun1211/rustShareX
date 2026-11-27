@@ -8,6 +8,10 @@ use super::model::{
     Card, Choice, Control, ControlKind, ControlState, Ctx, Page, Support, check_shown, clamp_number,
     control_state, document_path, read_path, visible_controls,
 };
+use super::render_editors::{
+    EditorsView, render_checklist, render_clipboard_formats, render_integrations, render_personal_folder,
+    render_screenshots_folder, render_size,
+};
 use egui::Ui;
 use serde_json::Value as Json;
 use sx_kernel::i18n::I18n;
@@ -37,6 +41,8 @@ pub struct Draw<'a> {
     pub selected: &'a str,
     /// The restart banner is up.
     pub restart_required: bool,
+    /// What the editors read beyond the configuration.
+    pub editors: &'a EditorsView<'a>,
 }
 
 impl Draw<'_> {
@@ -128,25 +134,43 @@ fn render_card(ui: &mut Ui, draw: &Draw<'_>, page_card: &Card) -> Vec<Action> {
 }
 
 /// One control, by kind.
-fn render_control(ui: &mut Ui, draw: &Draw<'_>, control: &Control) -> Option<Action> {
+fn render_control(ui: &mut Ui, draw: &Draw<'_>, control: &Control) -> Vec<Action> {
     let enabled = control_state(control, &draw.ctx()) == ControlState::Enabled;
     // One drawing function per kind
-    let action = match &control.kind {
-        ControlKind::Check { invert } => render_check(ui, draw, control, *invert, enabled),
-        ControlKind::Number { min, max } => render_number(ui, draw, control, (*min, *max), enabled),
-        ControlKind::Text { secret } => render_text(ui, draw, control, *secret, enabled),
-        ControlKind::Folder | ControlKind::Color => render_text(ui, draw, control, false, enabled),
+    let actions = match &control.kind {
+        ControlKind::Check { invert } => listed(render_check(ui, draw, control, *invert, enabled)),
+        ControlKind::Number { min, max } => listed(render_number(ui, draw, control, (*min, *max), enabled)),
+        ControlKind::Text { secret } => listed(render_text(ui, draw, control, *secret, enabled)),
+        ControlKind::Folder | ControlKind::Color => listed(render_text(ui, draw, control, false, enabled)),
         ControlKind::Select { options, numeric } => {
-            render_select(ui, draw, control, options, *numeric, enabled)
+            listed(render_select(ui, draw, control, options, *numeric, enabled))
         }
-        ControlKind::Note => render_note(ui, draw, control),
-        ControlKind::Action { command } => render_action(ui, draw, control, command, enabled),
-        ControlKind::Job | ControlKind::Size | ControlKind::Custom { .. } => {
-            render_pending(ui, draw, control)
-        }
+        ControlKind::Note => listed(render_note(ui, draw, control)),
+        ControlKind::Action { command } => listed(render_action(ui, draw, control, command, enabled)),
+        ControlKind::Size => listed(render_size(ui, draw, control)),
+        ControlKind::Custom { editor } => render_custom(ui, draw, control, editor),
+        ControlKind::Job => listed(render_pending(ui, draw, control)),
     };
     render_hint(ui, draw, control);
-    action
+    actions
+}
+
+/// An optional action as the list the page collects.
+fn listed(action: Option<Action>) -> Vec<Action> {
+    action.into_iter().collect()
+}
+
+/// A control another editor draws, by editor name.
+fn render_custom(ui: &mut Ui, draw: &Draw<'_>, control: &Control, editor: &str) -> Vec<Action> {
+    // One drawing function per editor; an unknown name is a page-model bug and draws the pending note
+    match editor {
+        "personal-folder" => listed(render_personal_folder(ui, draw, control)),
+        "screenshots-folder" => listed(render_screenshots_folder(ui, draw, control)),
+        "checklist" => listed(render_checklist(ui, draw, control)),
+        "clipboard-formats" => render_clipboard_formats(ui, draw, control),
+        "integrations" => render_integrations(ui, draw, control),
+        _ => listed(render_pending(ui, draw, control)),
+    }
 }
 
 /// The widget id of a control.

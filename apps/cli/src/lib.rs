@@ -131,6 +131,7 @@ fn dispatcher(env: Env, platform: &Platform) -> Result<Dispatcher, String> {
             cipher: None,
             legacy_decryptor: None,
             install_candidates: Vec::new(),
+            personal_config: None,
         },
         clock,
         shot_sink: Arc::new(NoCapture),

@@ -1,4 +1,4 @@
-//! The 75 window kinds of the shell and their static data (architect §7.10, App. B §3).
+//! The 78 window kinds of the shell and their static data (architect §7.10, App. B §3).
 //!
 //! Original: none (WinForms forms). Ported from: `$TS packages/ui-dom/src/windows/registry.ts` (`WINDOW_KINDS`,
 //! `windowKindFromSearch`). The ids are the `$TS` kinds, so an E2E `openWindow("<kind>")` maps one to one. The
@@ -140,6 +140,9 @@ window_kinds! {
     PinOptions => ("pin-options", "s-pin-03", Tool, 480, 360),
     Viewer => ("viewer", "s-view-01", Normal, 900, 700),
     ImageEffects => ("image-effects", "s-fx-01", Normal, 1000, 700),
+    BackupDialog => ("backup-dialog", "s-new-02", Tool, 520, 360),
+    ImportWizard => ("import-wizard", "s-new-03", Tool, 640, 520),
+    ImportReport => ("import-report", "s-new-04", Tool, 640, 700),
 }
 
 impl ViewportKind {

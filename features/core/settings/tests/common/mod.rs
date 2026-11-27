@@ -125,6 +125,7 @@ pub struct Options {
     pub cipher: bool,
     pub dpapi: bool,
     pub candidates: Vec<String>,
+    pub personal_config: Option<String>,
 }
 
 impl Default for Options {
@@ -134,6 +135,7 @@ impl Default for Options {
             cipher: true,
             dpapi: false,
             candidates: vec!["/home/Documents/ShareX".to_owned()],
+            personal_config: Some("/home/Documents/ShareX/PersonalPath.cfg".to_owned()),
         }
     }
 }
@@ -178,6 +180,7 @@ impl Rig {
                 .dpapi
                 .then(|| Arc::new(FakeDpapi) as Arc<dyn LegacySecretDecryptor>),
             install_candidates: options.candidates,
+            personal_config: options.personal_config,
         };
         let k = TestKernel::with(KernelBuilder::new().add(Settings::new(deps)).add(Probe))
             .platform(p.clone())

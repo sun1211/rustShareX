@@ -36,6 +36,8 @@ pub struct Composed {
     pub bridge: CaptureBridge,
     /// The warm-up policy of the native capture path.
     pub warmup: Arc<CaptureWarmup>,
+    /// The capture pipeline, whose save folder follows the application settings.
+    pub pipeline: Arc<sx_feature_tasks::pipeline::Pipeline>,
 }
 
 /// Delivers nothing: capture arrives with the screens that own it.
@@ -153,7 +155,17 @@ pub fn compose(
             is_64_bit: cfg!(target_pointer_width = "64"),
             cipher: None,
             legacy_decryptor: None,
-            install_candidates: Vec::new(),
+            // Another ShareX install is looked for in the documents folder
+            install_candidates: vec![
+                platform
+                    .paths
+                    .documents()
+                    .join("ShareX")
+                    .to_string_lossy()
+                    .into_owned(),
+            ],
+            // The pointer file sits next to the settings it points to
+            personal_config: Some(personal.join("PersonalPath.cfg").to_string_lossy().into_owned()),
         },
         clock,
         shot_sink: Arc::new(NoCapture),
@@ -166,7 +178,8 @@ pub fn compose(
     tasks
         .register_pipeline(Arc::new(NoHooks))
         .map_err(|e| format!("{e:?}"))?;
-    tasks.pipeline().configure(pipeline_settings(personal));
+    let pipeline = tasks.pipeline();
+    pipeline.configure(pipeline_settings(personal));
     config.tasks = Some(tasks);
     // The window starts hidden under `-silent`; `show` corrects this when the tray is missing
     let bridge = CaptureBridge::new(true);
@@ -201,6 +214,7 @@ pub fn compose(
         capabilities,
         bridge,
         warmup,
+        pipeline,
     })
 }
 

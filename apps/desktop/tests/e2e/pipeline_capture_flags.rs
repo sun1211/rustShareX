@@ -8,7 +8,7 @@
 use serde_json::json;
 use std::path::PathBuf;
 use std::sync::OnceLock;
-use sx_e2e_client::harness::screenshot_files;
+use sx_e2e_client::harness::{screenshot_files, trigger_job};
 use sx_e2e_client::pipeline::{capture_with, configure_pipeline, read_clipboard, saved_names, shell_log};
 use sx_e2e_client::session::{FileSession, SessionOptions, run_test};
 
@@ -129,7 +129,7 @@ fn reveals_the_saved_file_in_the_file_manager() {
 
 /// Covers: [F-PIPE-31][FS-06-11] custom time zone in the name pattern: %h reads the chosen zone when UseCustomTimeZone is on
 #[test]
-#[ignore = "the pipeline name pattern has no custom time zone setting yet: B-16 (settings window) owns UseCustomTimeZone"]
+#[ignore = "the pipeline name pattern has no custom time zone setting yet: UseCustomTimeZone is an application setting B-16 shows, but the name pattern clock does not read it yet (R5-19 follow-up)"]
 fn h_reads_the_chosen_zone_when_use_custom_time_zone_is_on_and_the_local_clock_when_it_is_off() {
     panic!("not ported yet: see the ignore reason");
 }
@@ -176,7 +176,7 @@ fn with_thumbnail_check_size_a_picture_smaller_than_the_thumbnail_is_not_thumbna
 
 /// Covers: [F-PIPE-15][FS-06-01] PerformActions runs an active external program on the saved file
 #[test]
-#[ignore = "the pipeline settings carry no external programs list: B-16 (settings window, actions tab) owns it"]
+#[ignore = "the pipeline settings carry no external programs list: the external programs list is an actions-tab editor owned by the task settings window (B-17)"]
 fn runs_an_active_external_program_on_the_saved_file() {
     panic!("not ported yet: see the ignore reason");
 }
@@ -307,18 +307,88 @@ fn jpeg_gif_bmp_and_png_are_written_with_their_own_signature_and_extension() {
     .unwrap();
 }
 
+/// Sets one application setting through the settings command and waits for the host to hand it to the pipeline.
+fn set_application(
+    client: &mut sx_e2e_client::Client,
+    path: &str,
+    value: serde_json::Value,
+) -> Result<(), String> {
+    trigger_job(
+        client,
+        "settings.set",
+        json!({ "section": "application", "path": path, "value": value }),
+    )?;
+    // The runtime settings host applies the edit on the next frame
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    Ok(())
+}
+
 /// Covers: [F-PIPE-28][FS-06-06] screenshots folder: the sub-folder pattern names the folder under the screenshots root
 #[test]
-#[ignore = "the pipeline settings have no save sub-folder pattern yet: B-16 (settings window, paths tab) owns it"]
-fn the_sub_folder_pattern_names_the_folder_under_the_screenshots_root() {
-    panic!("not ported yet: see the ignore reason");
+fn the_sub_folder_pattern_names_the_folder_under_the_screenshots_root() -> Result<(), String> {
+    run_test(&APP, &options(), "pipeline_capture_flags", "sub folder", |s| {
+        configure_pipeline(&mut s.client, &s.personal_folder, &json!({}))?;
+        // 1. The application setting names the folder under the root (%y is the four-digit year)
+        set_application(&mut s.client, "SaveImageSubFolderPattern", json!("daily-%y"))?;
+        capture_with(&mut s.client, "SaveImageToFile")?;
+        let saved = screenshot_files(&s.personal_folder);
+        assert_eq!(saved.len(), 1, "{saved:?}");
+        let folder = saved[0]
+            .parent()
+            .and_then(|p| p.file_name())
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+        // 2. daily- followed by four digits, directly under Screenshots
+        assert!(
+            folder.starts_with("daily-")
+                && folder[6..].len() == 4
+                && folder[6..].chars().all(|c| c.is_ascii_digit()),
+            "{folder}"
+        );
+        assert_eq!(
+            saved[0].parent().unwrap().parent().unwrap(),
+            s.personal_folder.join("Screenshots")
+        );
+        // 3. Restore the shared session's setting
+        set_application(&mut s.client, "SaveImageSubFolderPattern", json!("%y-%mo"))?;
+        Ok(())
+    })
 }
 
 /// Covers: [F-PIPE-28][FS-06-06] screenshots folder: a custom path is used; when it is missing the secondary path takes over
 #[test]
-#[ignore = "the pipeline settings have no custom or secondary screenshots path yet: B-16 (settings window, paths tab) owns it"]
-fn a_custom_path_is_used_when_it_is_missing_the_secondary_path_takes_over() {
-    panic!("not ported yet: see the ignore reason");
+fn a_custom_path_is_used_when_it_is_missing_the_secondary_path_takes_over() -> Result<(), String> {
+    run_test(&APP, &options(), "pipeline_capture_flags", "custom path", |s| {
+        configure_pipeline(&mut s.client, &s.personal_folder, &json!({}))?;
+        // 1. The primary folder does not exist, the secondary does; no sub-folder
+        let secondary = s.personal_folder.join("second");
+        std::fs::create_dir_all(&secondary).map_err(|e| e.to_string())?;
+        let missing = s.personal_folder.join("missing");
+        set_application(&mut s.client, "SaveImageSubFolderPattern", json!(""))?;
+        set_application(
+            &mut s.client,
+            "CustomScreenshotsPath",
+            json!(missing.to_string_lossy()),
+        )?;
+        set_application(
+            &mut s.client,
+            "CustomScreenshotsPath2",
+            json!(secondary.to_string_lossy()),
+        )?;
+        set_application(&mut s.client, "UseCustomScreenshotsPath", json!(true))?;
+        capture_with(&mut s.client, "SaveImageToFile")?;
+        // 2. The picture is in the secondary folder
+        let in_secondary = std::fs::read_dir(&secondary).map_err(|e| e.to_string())?.count();
+        assert_eq!(in_secondary, 1);
+        assert!(!missing.exists());
+        // 3. Restore the shared session's settings
+        set_application(&mut s.client, "UseCustomScreenshotsPath", json!(false))?;
+        set_application(&mut s.client, "CustomScreenshotsPath", json!(""))?;
+        set_application(&mut s.client, "CustomScreenshotsPath2", json!(""))?;
+        set_application(&mut s.client, "SaveImageSubFolderPattern", json!("%y-%mo"))?;
+        Ok(())
+    })
 }
 
 /// Covers: [F-PIPE-30][FS-06-01] thumbnails are JPEG 90: the thumbnail is a JPEG file

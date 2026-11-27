@@ -48,7 +48,7 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 | disable upload disable update check and disable logging policies | | | not run | not run | not run | |
 | exit saves the settings synchronously even though the async save has not run yet | | | not run | not run | not run | |
 | multi starts an independent instance next to a running one | | | pass | not run | not run | 2026-11-27 |
-| restart now relaunches with silent and leaves the running app | | | not run | not run | not run | |
+| restart now relaunches with silent and leaves the running app | | | pass | not run | not run | 2026-11-27 |
 | sandbox creates no files and nothing is written to the settings folder | | | pass | not run | not run | 2026-11-27 |
 | silent starts hidden with tray and hotkeys a second launch forwards and quits | | | not run | not run | not run | |
 | silent with the tray icon off still shows the main window | | | not run | not run | not run | |
@@ -715,11 +715,11 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a custom path is used when it is missing the secondary path takes over | F-PIPE-28, FS-06-06 | Ignored: the pipeline settings have no custom or secondary screenshots path yet: B-16 (settings window, paths tab) owns it | not run | not run | not run | |
+| a custom path is used when it is missing the secondary path takes over | F-PIPE-28, FS-06-06 | Custom path missing: the pipeline saves under the secondary path (B-16: the pipeline reads the folder from the application settings) | pass | not run | not run | 2026-11-27 |
 | a png above the limit is saved as jpeg one below it stays png | F-PIPE-27, FS-06-03 | auto JPEG over the size limit: a PNG above the limit is saved as JPEG, one below it stays PNG | pass | not run | not run | 2026-11-27 |
 | copies the folder of the saved file as text | F-PIPE-18, FS-06-01 | CopyFolderPathToClipboard copies the folder of the saved file as text | pass | not run | not run | 2026-11-27 |
 | copies the saved files full path as text | F-PIPE-17, FS-06-01 | CopyFilePathToClipboard copies the saved file's full path as text | pass | not run | not run | 2026-11-27 |
-| h reads the chosen zone when use custom time zone is on and the local clock when it is off | F-PIPE-31, FS-06-11 | Ignored: the pipeline name pattern has no custom time zone setting yet: B-16 (settings window) owns UseCustomTimeZone | not run | not run | not run | |
+| h reads the chosen zone when use custom time zone is on and the local clock when it is off | F-PIPE-31, FS-06-11 | Ignored: the pipeline name pattern has no UseCustomTimeZone setting yet (the settings page only stores it) | not run | not run | not run | |
 | jpeg gif bmp and png are written with their own signature and extension | F-PIPE-26, FS-06-11 | encoding by image format: JPEG, GIF, BMP and PNG are written with their own signature and extension | pass | not run | not run | 2026-11-27 |
 | opens a pin window with the captured picture | F-PIPE-10, FS-06-01 | Ignored: the pin window is built by B-27 (pin to screen) | not run | not run | not run | |
 | opens the ocr window for the capture | F-PIPE-22, FS-06-01 | Ignored: the OCR window is built by B-30 (tool windows) | not run | not run | not run | |
@@ -728,9 +728,9 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | puts the captured picture on the clipboard | F-PIPE-09, FS-06-01 | CopyImageToClipboard puts the captured picture on the clipboard | pass | not run | not run | 2026-11-27 |
 | puts the saved file not its pixels on the clipboard as a file reference | F-PIPE-16, FS-06-01 | CopyFileToClipboard puts the saved file (not its pixels) on the clipboard as a file reference | pass | not run | not run | 2026-11-27 |
 | reveals the saved file in the file manager | F-PIPE-19, FS-06-01 | ShowInExplorer reveals the saved file in the file manager | pass | not run | not run | 2026-11-27 |
-| runs an active external program on the saved file | F-PIPE-15, FS-06-01 | Ignored: the pipeline settings carry no external programs list: B-16 (settings window, actions tab) owns it | not run | not run | not run | |
+| runs an active external program on the saved file | F-PIPE-15, FS-06-01 | Ignored: the pipeline settings carry no external programs list: B-17 (task settings) owns it | not run | not run | not run | |
 | saves the capture and opens the analyze image window | F-PIPE-20, FS-06-01 | Ignored: the Analyze image window is built by B-30 (tool windows) | not run | not run | not run | |
-| the sub folder pattern names the folder under the screenshots root | F-PIPE-28, FS-06-06 | Ignored: the pipeline settings have no save sub-folder pattern yet: B-16 (settings window, paths tab) owns it | not run | not run | not run | |
+| the sub folder pattern names the folder under the screenshots root | F-PIPE-28, FS-06-06 | `daily-%y` names the folder under the screenshots root (B-16) | pass | not run | not run | 2026-11-27 |
 | the thumbnail is a jpeg file | F-PIPE-30, FS-06-01 | thumbnails are JPEG 90: the thumbnail is a JPEG file | pass | not run | not run | 2026-11-27 |
 | with auto quality the jpeg quality is searched to fit the limit | F-PIPE-27, FS-06-03 | with auto quality the JPEG quality is searched to fit the limit | pass | not run | not run | 2026-11-27 |
 | with thumbnail check size a picture smaller than the thumbnail is not thumbnailed | F-PIPE-14, FS-06-01 | with ThumbnailCheckSize a picture smaller than the thumbnail is not thumbnailed | pass | not run | not run | 2026-11-27 |
@@ -1355,3 +1355,19 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 ## Leak fix: the app ends with its launcher  (Rust: apps/desktop/tests/control.rs `the_app_ends_when_its_launcher_exits_without_closing_it` + unit `orphan_watch_fires_when_the_parent_changes`)
 
 `Session` passes `SHAREX_E2E_PARENT_PID`; the app polls its parent every 500 ms and exits when it changes. macOS: pass (red without the env var). Windows: not implemented (unix only), NOT VERIFIED.
+
+## settings-window  (Rust: apps/desktop/tests/e2e/settings_window.rs, app_lifecycle.rs · card R5-13 / B-16)
+
+| Test | Ids | Expectation | macOS | Windows | Linux | Last run |
+|---|---|---|---|---|---|---|
+| the tray row opens the settings window on the general page | S-SET-01 | window opens on General | pass | not run | not run | 2026-11-27 |
+| a checkbox change is saved to the application config | S-SET-01 | ApplicationConfig.json holds the new value | pass | not run | not run | 2026-11-27 |
+| the export button opens the backup dialog and close closes it | S-NEW-03 | dialog viewport opens and closes | pass | not run | not run | 2026-11-27 |
+| the import existing button opens the wizard | S-NEW-03 | wizard viewport opens | pass | not run | not run | 2026-11-27 |
+| the integration page lists the os integrations | F-SET-14 | five toggles present | pass | not run | not run | 2026-11-27 |
+| the thumbnail size editor is shown and its value is saved | F-SET-14 | boxes and Reset shown, object saved | pass | not run | not run | 2026-11-27 |
+| a clipboard format is added with a variable and removed | F-SET-14 | row saved as `$url`, then removed | pass | not run | not run | 2026-11-27 |
+| restart now relaunches (app_lifecycle) | S-SET-01 | quit with relaunch request | pass | not run | not run | 2026-11-27 |
+
+Flake root cause: debounced saves are kernel timers fired once per frame; an idle shell requested no repaint for the
+next timer deadline, so a save waited for some other event. Fixed in `Shell::schedule_repaint`; 4 consecutive green runs.

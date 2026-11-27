@@ -47,6 +47,17 @@ fn open_settings(s: &mut Session) -> Result<Value, String> {
         s.client
             .inspect("settings")
             .ok()
+            .filter(|tree| test_ids_in(tree).iter().any(|i| i == "s-settings-nav"))
+    })?;
+    // The window is shared by the tests of this file: every opening starts on the General page
+    s.client.call(
+        "ui.clickText",
+        json!({ "text": "General", "viewport": "settings" }),
+    )?;
+    sx_e2e_client::harness::wait_for(Duration::from_secs(10), "the General page", || {
+        s.client
+            .inspect("settings")
+            .ok()
             .filter(|tree| test_ids_in(tree).iter().any(|i| i == "s-control-showtray"))
     })
 }
@@ -88,6 +99,203 @@ fn a_checkbox_change_is_saved_to_the_application_config() {
                 .flatten()?;
             (config["ShowTray"] == json!(false)).then_some(())
         })?;
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Opens a page of the settings window through its navigation entry and waits for a control of that page.
+fn open_page(s: &mut Session, page: &str, control: &str) -> Result<Value, String> {
+    open_settings(s)?;
+    when_idle(&mut s.client)?;
+    // The navigation entry is found by its text: the tree rows carry no test id
+    s.client
+        .call("ui.clickText", json!({ "text": page, "viewport": "settings" }))?;
+    sx_e2e_client::harness::wait_for(Duration::from_secs(10), &format!("the {page} page"), || {
+        s.client
+            .inspect("settings")
+            .ok()
+            .filter(|tree| test_ids_in(tree).iter().any(|i| i == control))
+    })
+}
+
+/// Covers: [F-SET-14][F-SET-15][F-SET-16] the backup buttons open the backup dialog for the chosen operation
+#[test]
+fn the_export_button_opens_the_backup_dialog_and_close_closes_it() {
+    run_test(&APP, &options(), "settings_window", "backup-dialog", |s| {
+        // 1. The Settings page has the export button
+        open_page(s, "Settings", "s-control-export")?;
+        when_idle(&mut s.client)?;
+        // 2. Pressing it opens the dialog in its own window
+        s.client.call(
+            "ui.clickId",
+            json!({ "id": "s-control-export", "viewport": "settings" }),
+        )?;
+        let dialog = sx_e2e_client::harness::wait_for(Duration::from_secs(10), "the backup dialog", || {
+            s.client
+                .inspect("backup-dialog")
+                .ok()
+                .filter(|tree| test_ids_in(tree).iter().any(|i| i == "s-backup-run"))
+        })?;
+        let ids = test_ids_in(&dialog);
+        // 3. An export offers the two choices and the run button
+        for id in [
+            "s-backup-settings",
+            "s-backup-history",
+            "s-backup-run",
+            "s-backup-close",
+        ] {
+            assert!(ids.iter().any(|i| i == id), "{id} in {ids:?}");
+        }
+        // 4. Close closes the window again
+        s.client.call(
+            "ui.clickId",
+            json!({ "id": "s-backup-close", "viewport": "backup-dialog" }),
+        )?;
+        sx_e2e_client::harness::wait_for(Duration::from_secs(10), "the dialog to close", || {
+            s.client
+                .inspect("backup-dialog")
+                .ok()
+                .filter(|tree| !test_ids_in(tree).iter().any(|i| i == "s-backup-run"))
+                .map(|_| ())
+                .or_else(|| s.client.inspect("backup-dialog").is_err().then_some(()))
+        })?;
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Covers: [F-SET-20] "Import from ShareX..." opens the import wizard on its first step
+#[test]
+fn the_import_existing_button_opens_the_wizard() {
+    run_test(&APP, &options(), "settings_window", "wizard", |s| {
+        open_page(s, "Settings", "s-control-importexisting")?;
+        when_idle(&mut s.client)?;
+        s.client.call(
+            "ui.clickId",
+            json!({ "id": "s-control-importexisting", "viewport": "settings" }),
+        )?;
+        // The wizard offers a folder picker and the backup alternative
+        let tree = sx_e2e_client::harness::wait_for(Duration::from_secs(10), "the import wizard", || {
+            s.client
+                .inspect("import-wizard")
+                .ok()
+                .filter(|tree| test_ids_in(tree).iter().any(|i| i == "s-import-browse"))
+        })?;
+        let ids = test_ids_in(&tree);
+        // Both wizard controls must be on screen
+        for id in ["s-import-sxb", "s-import-cancel"] {
+            assert!(ids.iter().any(|i| i == id), "{id} in {ids:?}");
+        }
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Clicks a control of the settings window.
+fn click(s: &mut Session, id: &str) -> Result<Value, String> {
+    s.client
+        .call("ui.clickId", json!({ "id": id, "viewport": "settings" }))
+}
+
+/// Waits until the settings window shows a control.
+fn wait_control(s: &mut Session, id: &str) -> Result<Value, String> {
+    sx_e2e_client::harness::wait_for(Duration::from_secs(10), id, || {
+        s.client
+            .inspect("settings")
+            .ok()
+            .filter(|tree| test_ids_in(tree).iter().any(|i| i == id))
+    })
+}
+
+/// Covers: [F-INT-05][FS-18-05] the Integration page lists the OS integrations as switches
+#[test]
+fn the_integration_page_lists_the_os_integrations() {
+    run_test(&APP, &options(), "settings_window", "integrations", |s| {
+        let tree = open_page(s, "Integration", "s-integration-startup-toggle")?;
+        let ids = test_ids_in(&tree);
+        // Every row the platform lists has its switch
+        for row in [
+            "startup",
+            "shellverbs",
+            "sendto",
+            "fileassociations",
+            "nativemessaging",
+        ] {
+            let id = format!("s-integration-{row}-toggle");
+            assert!(ids.contains(&id), "{id} in {ids:?}");
+        }
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Covers: [S-SET-01][F-SET-14] the thumbnail size editor is on the Main window page and its value is saved
+#[test]
+fn the_thumbnail_size_editor_is_shown_and_its_value_is_saved() {
+    run_test(&APP, &options(), "settings_window", "thumbnail", |s| {
+        // 1. The editor draws its two boxes and Reset on the page (the click itself is covered by the ui unit test:
+        // the button can sit below the visible part of the scroll area)
+        let tree = open_page(s, "Main window", "s-control-thumbnailsize-reset")?;
+        let ids = test_ids_in(&tree);
+        // Both size boxes must be on screen
+        for id in ["s-control-thumbnailsize-width", "s-control-thumbnailsize-height"] {
+            assert!(ids.iter().any(|i| i == id), "{id} in {ids:?}");
+        }
+        // 2. The setting command the editor sends is stored as an object in ApplicationConfig.json
+        sx_e2e_client::harness::trigger_job(
+            &mut s.client,
+            "settings.set",
+            json!({ "section": "application", "path": "ThumbnailSize", "value": { "Width": 200, "Height": 150 } }),
+        )?;
+        let folder = s.personal_folder.clone();
+        sx_e2e_client::harness::wait_for(Duration::from_secs(15), "ThumbnailSize saved", || {
+            let config = sx_e2e_client::harness::read_application_config(&folder)
+                .ok()
+                .flatten()?;
+            (config["ThumbnailSize"] == json!({ "Width": 200, "Height": 150 })).then_some(())
+        })?;
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Covers: [S-SET-01][F-SET-14] a clipboard format is added with a variable and removed again
+#[test]
+fn a_clipboard_format_is_added_with_a_variable_and_removed() {
+    run_test(&APP, &options(), "settings_window", "formats", |s| {
+        open_page(s, "Clipboard formats", "s-format-add")?;
+        when_idle(&mut s.client)?;
+        // 1. Add opens the form; a variable button fills the format text; Save stores the row
+        click(s, "s-format-add")?;
+        wait_control(s, "s-format-save")?;
+        // The form lays out over a few frames; a click before it settles can miss its button
+        when_idle(&mut s.client)?;
+        click(s, "s-variable-url")?;
+        when_idle(&mut s.client)?;
+        click(s, "s-format-save")?;
+        let folder = s.personal_folder.clone();
+        sx_e2e_client::harness::wait_for(Duration::from_secs(15), "the format saved", || {
+            let config = sx_e2e_client::harness::read_application_config(&folder)
+                .ok()
+                .flatten()?;
+            (config["ClipboardContentFormats"][0]["Format"] == json!("$url")).then_some(())
+        })?;
+        // 2. Select the row and remove it
+        wait_control(s, "s-format-row-0")?;
+        click(s, "s-format-row-0")?;
+        when_idle(&mut s.client)?;
+        click(s, "s-format-remove")?;
+        sx_e2e_client::harness::wait_for(Duration::from_secs(15), "the format removed", || {
+            let config = sx_e2e_client::harness::read_application_config(&folder)
+                .ok()
+                .flatten()?;
+            config["ClipboardContentFormats"]
+                .as_array()
+                .is_some_and(Vec::is_empty)
+                .then_some(())
+        })?;
+        when_idle(&mut s.client)?;
         Ok(())
     })
     .unwrap();

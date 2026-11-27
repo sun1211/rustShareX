@@ -24,6 +24,8 @@ pub struct PipelineSettings {
     pub has_active_actions: bool,
     /// Folder the captures are saved into.
     pub save_dir: String,
+    /// `SaveImageSubFolderPattern`: a name pattern for a folder below `save_dir`; empty saves into `save_dir`.
+    pub save_sub_folder_pattern: String,
     /// Folder of the recovery copies (X2).
     pub recovery_dir: String,
     /// `FileExistAction`.
@@ -79,6 +81,7 @@ impl Default for PipelineSettings {
             text_task_save_as_file: false,
             has_active_actions: false,
             save_dir: String::new(),
+            save_sub_folder_pattern: String::new(),
             recovery_dir: String::new(),
             file_exist_action: FileExistAction::UniqueName,
             name_pattern: "Screenshot_%y-%mo-%d_%h-%mi-%s".to_owned(),

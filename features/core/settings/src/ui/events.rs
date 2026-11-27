@@ -24,28 +24,66 @@ pub enum Action {
     Run(&'static str),
     /// The restart banner's button.
     RestartNow,
+    /// The clipboard formats editor was used.
+    Format(FormatAction),
+    /// An integration switch was flipped.
+    Integration {
+        /// The row id.
+        id: String,
+        /// The new state of the switch.
+        on: bool,
+    },
+}
+
+/// What the user did in the clipboard formats editor.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FormatAction {
+    /// A row was selected.
+    Select(usize),
+    /// Add was pressed.
+    Add,
+    /// Edit was pressed.
+    Edit,
+    /// Remove was pressed.
+    Remove,
+    /// The description text changed.
+    Description(String),
+    /// The format text changed.
+    Text(String),
+    /// A variable button was pressed.
+    Insert(&'static str),
+    /// Save was pressed.
+    Save,
+    /// Cancel was pressed.
+    Cancel,
 }
 
 /// The intent an action becomes; `None` for the actions the window handles itself.
 pub fn action_intent(action: &Action) -> Option<Intent> {
     // One command per action that leaves the window
     let (command, params) = match action {
-        Action::Navigate(_) => return None,
+        // The window's own actions (pages, editors) never leave it
+        Action::Navigate(_) | Action::Format(_) | Action::Integration { .. } => return None,
         Action::Set { path, value } => (
             "settings.set",
             json!({ "section": "application", "path": path, "value": value }),
         ),
-        Action::Run(name) => (command_of(name)?, json!({})),
-        Action::RestartNow => ("app.restart", json!({})),
+        Action::Run(name) => command_of(name)?,
+        // The shell quits and the host starts the app again
+        Action::RestartNow => return Some(Intent::Restart),
     };
     Some(Intent::Run(Request::new(command, Origin::Ui).params(params)))
 }
 
-/// The kernel command a button name stands for; `None` when the button opens a dialog the window owns.
-fn command_of(name: &str) -> Option<&'static str> {
-    // Only the buttons that run a command by themselves are listed
+/// The command and parameters a button name stands for; `None` when the window owns the button.
+fn command_of(name: &str) -> Option<(&'static str, Value)> {
+    // The dialogs open from the store: the command sets their state and the shell shows the window
     match name {
-        "reset-settings" => Some("settings.reset"),
+        "export-backup" => Some(("settings.backup.open", json!({ "op": "export" }))),
+        "import-backup" => Some(("settings.backup.open", json!({ "op": "import" }))),
+        "reset-settings" => Some(("settings.backup.open", json!({ "op": "reset" }))),
+        "change-personal-folder" => Some(("settings.backup.open", json!({ "op": "personal-folder" }))),
+        "import-existing" => Some(("settings.wizard.open", json!({}))),
         _ => None,
     }
 }

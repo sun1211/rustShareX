@@ -337,3 +337,28 @@ proptest! {
         assert_safe(&plan_image_steps(flags, actions));
     }
 }
+
+/// Covers: [F-PIPE-28][FS-06-06] the sub-folder pattern names the folder under the screenshots root
+#[test]
+fn the_sub_folder_pattern_names_the_folder_under_the_save_root() {
+    // 1. A fixed pattern becomes a folder below the root
+    let mut s = settings(F::SAVE_IMAGE_TO_FILE);
+    s.save_sub_folder_pattern = "daily".to_owned();
+    let mut r = rig(s);
+    r.capture(1, solid(8, 8));
+    assert_eq!(r.task(1).file_path.as_deref(), Some("/shots/daily/shot.png"));
+    // 2. An empty pattern keeps the root
+    let mut r = rig(settings(F::SAVE_IMAGE_TO_FILE));
+    r.capture(1, solid(8, 8));
+    assert_eq!(r.task(1).file_path.as_deref(), Some("/shots/shot.png"));
+    // 3. A date token is expanded, never kept literally
+    let mut s = settings(F::SAVE_IMAGE_TO_FILE);
+    s.save_sub_folder_pattern = "%y".to_owned();
+    let mut r = rig(s);
+    r.capture(1, solid(8, 8));
+    let path = r.task(1).file_path.unwrap_or_default();
+    assert!(
+        path.starts_with("/shots/") && path.ends_with("/shot.png") && !path.contains('%'),
+        "{path}"
+    );
+}

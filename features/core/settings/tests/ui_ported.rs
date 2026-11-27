@@ -331,6 +331,12 @@ fn harness(rig: Rig) -> Harness<'static, Rig> {
                     platform: "windows",
                     selected: &rig.selected,
                     restart_required: rig.restart,
+                    editors: &sx_feature_settings::ui::render_editors::EditorsView {
+                        personal: "/Users/me/Documents/ShareX",
+                        integrations: &[],
+                        integration_error: "",
+                        formats: &sx_feature_settings::ui::editors::FormatsEditor::default(),
+                    },
                 };
                 let actions = show_settings(ui, &draw);
                 rig.actions.borrow_mut().extend(actions);
@@ -392,4 +398,57 @@ fn the_upload_page_shows_its_number_boxes() {
     let h = harness(rig("upload"));
     let limit = h.get_by(|n| n.author_id() == Some("s-control-uploadlimit"));
     assert!(limit.value().is_some());
+}
+
+/// Ported: "thumbnail size edits both sides and Reset restores 200 × 150" (the drawn buttons)
+/// Covers: [S-SET-01]
+#[test]
+fn the_thumbnail_size_reset_button_reports_the_default_size() {
+    let mut h = harness(rig("main-window"));
+    h.get_by(|n| n.author_id() == Some("s-control-thumbnailsize-reset"))
+        .click();
+    h.run();
+    assert_eq!(
+        h.state().actions.borrow().clone(),
+        [Action::Set {
+            path: "ThumbnailSize".to_owned(),
+            value: serde_json::json!({ "Width": 200, "Height": 150 })
+        }]
+    );
+}
+
+/// Ported: "clipboard formats: Edit and Remove need a selection; Add opens the form"
+/// Covers: [S-SET-01]
+#[test]
+fn the_clipboard_formats_page_disables_edit_and_remove_without_a_selection() {
+    let h = harness(rig("clipboard-formats"));
+    // Edit and Remove are disabled, Add is not
+    for id in ["s-format-edit", "s-format-remove"] {
+        assert!(
+            h.get_by(|n| n.author_id() == Some(id))
+                .accesskit_node()
+                .is_disabled(),
+            "{id}"
+        );
+    }
+    assert!(
+        !h.get_by(|n| n.author_id() == Some("s-format-add"))
+            .accesskit_node()
+            .is_disabled()
+    );
+}
+
+/// Ported: "Paths: the empty personal folder previews the folder in use"
+/// Covers: [S-SET-01]
+#[test]
+fn the_paths_page_previews_the_personal_and_the_screenshots_folder() {
+    let h = harness(rig("paths"));
+    assert!(
+        h.query_by(|n| n.author_id() == Some("s-personal-folder-preview"))
+            .is_some()
+    );
+    assert!(
+        h.query_by(|n| n.author_id() == Some("s-screenshots-folder-preview"))
+            .is_some()
+    );
 }

@@ -53,6 +53,8 @@ pub struct SettingsDeps {
     pub legacy_decryptor: Option<Arc<dyn LegacySecretDecryptor>>,
     /// Folders to look in for an original install, in order (documents, home documents, OneDrive).
     pub install_candidates: Vec<String>,
+    /// Where `PersonalPath.cfg` is written (the default folder's file); `None` where the folder cannot be changed.
+    pub personal_config: Option<String>,
 }
 
 /// Holds [`SettingsDeps`] in a slice so a command can reach them. Never written.

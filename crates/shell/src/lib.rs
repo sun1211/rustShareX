@@ -53,7 +53,7 @@ const PROGRESS_REPAINT: Duration = Duration::from_millis(16);
 
 /// Cheap handle other threads use to ask the shell to quit.
 #[derive(Clone, Default)]
-pub struct QuitIntent(Arc<AtomicBool>);
+pub struct QuitIntent(Arc<AtomicBool>, Arc<AtomicBool>);
 
 impl QuitIntent {
     /// Asks the shell to close its windows on the next frame.
@@ -61,9 +61,20 @@ impl QuitIntent {
         self.0.store(true, Ordering::SeqCst);
     }
 
+    /// Asks for a quit after which the host starts the app again.
+    pub fn request_restart(&self) {
+        self.1.store(true, Ordering::SeqCst);
+        self.request();
+    }
+
     /// Whether a quit was requested.
     pub fn is_requested(&self) -> bool {
         self.0.load(Ordering::SeqCst)
+    }
+
+    /// Whether the quit is a restart.
+    pub fn restart_requested(&self) -> bool {
+        self.1.load(Ordering::SeqCst)
     }
 }
 
@@ -276,6 +287,7 @@ impl Shell {
             Intent::AnswerPrompt(id, answer) => self.answer_prompt(id, answer),
             Intent::DismissToast(id) => drop(self.toasts.dismiss(id)),
             Intent::CopyText(text) => self.copy_text(text),
+            Intent::Restart => self.quit.request_restart(),
         }
     }
 
@@ -340,6 +352,15 @@ impl Shell {
         }
         // A toast needs a frame when it expires
         if let Some(at) = self.toasts.next_expiry() {
+            ctx.request_repaint_after(at.saturating_sub(now));
+        }
+        // A timer (a debounced settings save) fires on a frame, so an idle UI must wake for the earliest one
+        let deadline = self
+            .dispatcher
+            .runtime()
+            .and_then(|runtime| runtime.scheduler.next_deadline());
+        // Only a pending timer asks
+        if let Some(at) = deadline {
             ctx.request_repaint_after(at.saturating_sub(now));
         }
     }

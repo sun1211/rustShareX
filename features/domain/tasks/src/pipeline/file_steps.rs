@@ -124,7 +124,7 @@ pub(crate) fn save_text(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport 
         // The pattern error is the task's error.
         Err(error) => return StepReport::fail(&error),
     };
-    let wanted = Path::new(&p.settings().save_dir).join(&name);
+    let wanted = Path::new(&p.save_folder()).join(&name);
     // A taken name gets a counter; a failed write leaves the task failed with the text still in its payload.
     match p.write_new(&wanted, text.as_bytes()) {
         Ok(path) => {

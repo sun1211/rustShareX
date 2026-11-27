@@ -31,6 +31,8 @@ pub enum Intent {
     DismissToast(ToastId),
     /// Put text on the clipboard.
     CopyText(String),
+    /// Quit and start the app again (the host relaunches it after the windows closed).
+    Restart,
 }
 
 /// The intents pushed since the last logic phase.

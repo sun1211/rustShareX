@@ -304,6 +304,46 @@ fn copy_text_intent_is_remembered() {
     assert_eq!(shell.last_copied(), Some("hello"));
 }
 
+/// Covers: [F-APP-19][FS-01-09] a restart intent quits and tells the host to start the app again.
+#[test]
+fn restart_intent_quits_and_asks_for_a_relaunch() {
+    // A plain quit is no restart; the restart intent is both
+    let ctx = Context::default();
+    let mut shell = shell_with(&ctx, &FakeClock::new());
+    let quit = shell.quit_intent();
+    assert!(!quit.is_requested() && !quit.restart_requested());
+    shell.push_intent(Intent::Restart);
+    frame(&ctx, &mut shell, vec![]);
+    assert!(quit.is_requested() && quit.restart_requested());
+}
+
+/// Covers: [F-SET-13] a pending timer (a debounced settings save) wakes the UI when it is due, even with nothing else moving.
+#[test]
+fn a_pending_timer_asks_for_a_repaint_at_its_deadline() {
+    let ctx = Context::default();
+    let mut shell = shell_with(&ctx, &FakeClock::new());
+    // Nothing pending: after the first frames the shell asks for no timed repaint
+    frame(&ctx, &mut shell, vec![]);
+    frame(&ctx, &mut shell, vec![]);
+    assert_eq!(frame(&ctx, &mut shell, vec![]), Duration::MAX);
+    // A save due in two seconds
+    let runtime = shell
+        .dispatcher()
+        .runtime()
+        .expect("the shell attaches a runtime");
+    runtime.scheduler.schedule(
+        sx_kernel::scheduler::TimerKey("debounce:test".to_owned()),
+        Duration::from_secs(2),
+        sx_kernel::CommandRequest {
+            id: "test.ping".into(),
+            params: serde_json::json!({}),
+        },
+    );
+    // The next frame asks to be woken no later than the deadline
+    let delay = frame(&ctx, &mut shell, vec![]);
+    assert!(delay <= Duration::from_secs(2), "{delay:?}");
+}
+
 /// Covers: [I13] an idle shell (no toast, no progress, no prompt) draws no more frames.
 #[test]
 fn idle_shell_draws_no_frames() {

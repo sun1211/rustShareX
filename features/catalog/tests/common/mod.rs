@@ -51,6 +51,7 @@ pub fn config(p: &Platform) -> CatalogConfig {
             cipher: None,
             legacy_decryptor: None,
             install_candidates: Vec::new(),
+            personal_config: None,
         },
         clock: Arc::new(FakeClock::new(T0, 0)),
         shot_sink: Arc::new(Refuse),

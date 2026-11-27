@@ -12,6 +12,8 @@ pub mod e2e;
 #[cfg(feature = "e2e")]
 pub mod e2e_fakes;
 pub mod logging;
+pub mod runtime_settings;
+pub mod settings_host;
 pub mod startup;
 
 use app::{DesktopApp, ShowIntent, TrayPicks, install_main_window, prepare_tray, tray_icon_rgba};
@@ -125,7 +127,7 @@ pub fn run(args: &[String]) -> i32 {
             return EXIT_FAILED;
         }
     };
-    let code = show(composed, startup.options, &log);
+    let code = show(composed, startup.options, &log, &personal);
     // Clean quit: release the guard, drop the sandbox
     if options.sandbox {
         let _ = std::fs::remove_dir_all(&scratch);
@@ -135,7 +137,12 @@ pub fn run(args: &[String]) -> i32 {
 }
 
 /// Steps 8–15: start-up commands, tray, main window, event loop.
-fn show(composed: compose::Composed, options: sx_cli_args::StartupOptions, log: &Arc<Logger>) -> i32 {
+fn show(
+    composed: compose::Composed,
+    options: sx_cli_args::StartupOptions,
+    log: &Arc<Logger>,
+    personal: &std::path::Path,
+) -> i32 {
     let compose::Composed {
         dispatcher,
         platform,
@@ -143,8 +150,12 @@ fn show(composed: compose::Composed, options: sx_cli_args::StartupOptions, log: 
         capabilities,
         bridge,
         warmup,
+        pipeline,
     } = composed;
+    let personal = personal.to_path_buf();
     let single = Arc::clone(&platform.single_instance);
+    let dialogs = Arc::clone(&platform.dialogs);
+    let integration = Arc::clone(&platform.integration);
     let (windows, displays) = (Arc::clone(&platform.windows), Arc::clone(&platform.displays));
     let native = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
@@ -157,6 +168,9 @@ fn show(composed: compose::Composed, options: sx_cli_args::StartupOptions, log: 
     };
     let show = ShowIntent::default();
     let app_log = Arc::clone(log);
+    // The shell is built inside the window loop; its quit handle comes back here to tell a restart from a quit
+    let quit_handle: Arc<std::sync::Mutex<Option<sx_shell::QuitIntent>>> = Arc::default();
+    let quit_slot = Arc::clone(&quit_handle);
     let result = eframe::run_native(
         "ShareX",
         native,
@@ -165,9 +179,29 @@ fn show(composed: compose::Composed, options: sx_cli_args::StartupOptions, log: 
             let mut shell = Shell::new(&ctx, dispatcher, Arc::new(SystemClock::new()))?;
             // Steps 8–10 before the tray and window: they only need the dispatcher
             startup::run(shell.dispatcher(), &options, &app_log);
+            // Keep the quit handle for the relaunch decision after the loop; a poisoned slot only loses the restart
+            if let Ok(mut slot) = quit_slot.lock() {
+                *slot = Some(shell.quit_intent());
+            }
             // Step 11: the tray; a failure leaves the window reachable (S-NEW-05)
             let targets = MenuTargets::new(Arc::clone(&windows), Arc::clone(&displays));
-            let (menu, rows) = install_main_window(&mut shell, &app_log, &capabilities, &targets);
+            let (menu, rows) = install_main_window(
+                &mut shell,
+                &app_log,
+                &capabilities,
+                &targets,
+                app::SettingsExtras {
+                    integrations: Arc::new(settings_host::PlatformIntegrations::new(Arc::clone(
+                        &integration,
+                    ))),
+                    personal_folder: personal.to_string_lossy().into_owned(),
+                },
+            );
+            app::install_settings_dialogs(
+                &mut shell,
+                &app_log,
+                Arc::new(settings_host::NativeSettingsHost::new(Arc::clone(&dialogs))),
+            );
             // The capture threads queue window changes and messages for this UI thread
             bridge.attach(&ctx);
             bridge.set_visible(!options.silent);
@@ -203,9 +237,16 @@ fn show(composed: compose::Composed, options: sx_cli_args::StartupOptions, log: 
                 &|key| std::env::var(key).ok(),
             );
             #[cfg_attr(not(feature = "e2e"), allow(unused_mut))]
+            let settings_log = Arc::clone(&app_log);
             let mut app = DesktopApp::new(shell, show, tray, host, app_log, options.silent);
             app.set_tray_menu(rows, picks);
             app.set_capture(bridge, capabilities, targets);
+            // The runtime settings host keeps the pipeline save folder in step with the settings
+            app.add_frame_hook(runtime_settings::frame_hook(
+                pipeline,
+                personal,
+                Box::new(move |message| settings_log.info(message)),
+            ));
             // The hook answers control calls on the UI thread
             #[cfg(feature = "e2e")]
             // Only an e2e build with both variables has a hook
@@ -217,6 +258,22 @@ fn show(composed: compose::Composed, options: sx_cli_args::StartupOptions, log: 
     );
     // Release the single-instance guard whatever way the loop ended
     let _ = platform.single_instance.release();
+    // A restart starts the app again once the guard is free
+    let restart = quit_handle
+        .lock()
+        .ok()
+        .and_then(|slot| slot.as_ref().map(sx_shell::QuitIntent::restart_requested))
+        .unwrap_or(false);
+    // Only an asked-for restart relaunches
+    if restart {
+        // The e2e build must not start a second app
+        #[cfg(feature = "e2e")]
+        let runner: Arc<dyn sx_platform::process::ProcessRunner> =
+            Arc::new(sx_platform::fake::FakeProcessRunner::new());
+        #[cfg(not(feature = "e2e"))]
+        let runner = Arc::clone(&platform.process);
+        relaunch(&*runner, log);
+    }
     // The loop ended normally or with a window-system error
     match result {
         Ok(()) => EXIT_OK,
@@ -224,5 +281,29 @@ fn show(composed: compose::Composed, options: sx_cli_args::StartupOptions, log: 
             log.info(&format!("window failed: {error}"));
             EXIT_FAILED
         }
+    }
+}
+
+/// Starts this executable again with `-silent` (argv only, no shell); the e2e build records the call instead.
+fn relaunch(runner: &dyn sx_platform::process::ProcessRunner, log: &Logger) {
+    // A path that cannot be found leaves the user to start the app by hand
+    let Ok(exe) = std::env::current_exe() else {
+        log.info("restart: the executable path is unknown");
+        return;
+    };
+    let request = sx_platform::process::SpawnRequest {
+        program: exe.to_string_lossy().into_owned(),
+        args: vec!["-silent".to_owned()],
+        env: Vec::new(),
+        cwd: None,
+    };
+    log.info(&format!(
+        "restart: relaunch {} {}",
+        request.program,
+        request.args.join(" ")
+    ));
+    // A failed start is logged
+    if let Err(error) = runner.spawn(request) {
+        log.info(&format!("restart: {error}"));
     }
 }

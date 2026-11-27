@@ -211,6 +211,9 @@ pub fn start(
         ViewportKind::AfterCapture,
         ViewportKind::FileExists,
         ViewportKind::UploadConfirm,
+        ViewportKind::BackupDialog,
+        ViewportKind::ImportWizard,
+        ViewportKind::ImportReport,
     ] {
         ui.name_viewport(kind.id());
     }

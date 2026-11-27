@@ -89,12 +89,21 @@ impl TrayPicks {
     }
 }
 
+/// What the settings window needs from the host beyond the capabilities.
+pub struct SettingsExtras {
+    /// The OS integrations the Integration page lists.
+    pub integrations: Arc<dyn sx_feature_settings::ui::editors::IntegrationList>,
+    /// The personal folder in use.
+    pub personal_folder: String,
+}
+
 /// Registers the main-window content and the catalogs of the window and the tray, and builds the full tray menu.
 pub fn install_main_window(
     shell: &mut Shell,
     log: &Logger,
     capabilities: &Capabilities,
     targets: &MenuTargets,
+    settings: SettingsExtras,
 ) -> (Vec<TrayMenuItem>, TrayRows) {
     // A rejected catalog leaves the keys showing as themselves; say so
     for (feature, ftl) in [
@@ -117,12 +126,17 @@ pub fn install_main_window(
         log.info(&format!("main window content: {error}"));
     }
     install_state_windows(shell, log);
-    install_settings_window(shell, log, capabilities);
+    install_settings_window(shell, log, capabilities, settings);
     tray_menu_for(shell, capabilities, targets, false)
 }
 
 /// Registers the application settings window; its controls follow what this machine supports.
-fn install_settings_window(shell: &mut Shell, log: &Logger, capabilities: &Capabilities) {
+fn install_settings_window(
+    shell: &mut Shell,
+    log: &Logger,
+    capabilities: &Capabilities,
+    settings: SettingsExtras,
+) {
     let capabilities = capabilities.clone();
     // A control's feature name is a platform feature id; a name nobody knows is treated as unsupported
     let support = move |name: &str| {
@@ -135,9 +149,41 @@ fn install_settings_window(shell: &mut Shell, log: &Logger, capabilities: &Capab
     // A duplicate registration is a wiring bug; say so
     if let Err(error) = shell.windows_mut().register(
         ViewportKind::Settings,
-        Box::new(SettingsWindow::new(std::env::consts::OS, Box::new(support))),
+        Box::new(
+            SettingsWindow::new(std::env::consts::OS, Box::new(support))
+                .with_integrations(settings.integrations)
+                .with_personal_folder(&settings.personal_folder),
+        ),
     ) {
         log.info(&format!("settings content: {error}"));
+    }
+}
+
+/// Registers the backup dialog, the import wizard and the import report of the settings.
+pub fn install_settings_dialogs(
+    shell: &mut Shell,
+    log: &Logger,
+    host: Arc<dyn sx_feature_settings::ui::windows::SettingsHost>,
+) {
+    use sx_feature_settings::ui::windows::{BackupWindow, ImportReportWindow, ImportWizardWindow};
+    // One content per dialog kind; a duplicate is a wiring bug
+    let contents: [(ViewportKind, Box<dyn sx_shell::windows::WindowContent>); 3] = [
+        (
+            ViewportKind::BackupDialog,
+            Box::new(BackupWindow::new(Arc::clone(&host))),
+        ),
+        (
+            ViewportKind::ImportWizard,
+            Box::new(ImportWizardWindow::new(host)),
+        ),
+        (ViewportKind::ImportReport, Box::new(ImportReportWindow)),
+    ];
+    // Register one dialog window per settings dialog kind
+    for (kind, content) in contents {
+        // A rejected registration is logged
+        if let Err(error) = shell.windows_mut().register(kind, content) {
+            log.info(&format!("settings dialog: {error}"));
+        }
     }
 }
 

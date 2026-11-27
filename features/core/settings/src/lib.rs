@@ -9,6 +9,7 @@
 mod archive;
 mod cleanup;
 pub mod commands;
+pub mod flows;
 mod install_import;
 pub mod state;
 pub mod store;
@@ -65,6 +66,10 @@ impl Feature for Settings {
         ins.slice(true, UploadersConfigView::default())?;
         // The document as text for the upload feature (serialises its revision only).
         ins.slice(true, UploadersDocument::default())?;
-        commands::install(ins)
+        // The dialog flows of the settings window (backup dialogs, import wizard).
+        ins.slice(true, flows::BackupFlow::default())?;
+        ins.slice(true, flows::ImportFlow::default())?;
+        commands::install(ins)?;
+        flows::install(ins)
     }
 }

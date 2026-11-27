@@ -1,0 +1,295 @@
+//! Draws the editors that are more than one box: thumbnail size, folder previews, clipboard formats and integrations.
+//!
+//! Original: `ApplicationSettingsWindow` tabs. Ported from: `$TS packages/ui-dom/src/settings/`. Every `if` and
+//! `match` arm below is one `render_*` call; the state rules are in `editors`.
+
+use super::editors::{
+    DEFAULT_THUMBNAIL, Form, IntegrationRow, VARIABLES, formats, size_json, state_note, thumbnail_size,
+    with_height, with_width,
+};
+use super::events::{Action, FormatAction};
+use super::model::{Control, read_path};
+use super::render::Draw;
+use egui::Ui;
+use sx_ui_kit::a11y;
+use sx_ui_kit::widgets::{
+    ButtonVariant, NumberFieldSpec, TextFieldSpec, TextKind, ToggleKind, button, number_field, text_field,
+    toggle,
+};
+
+/// What the editors read beyond the configuration.
+pub struct EditorsView<'a> {
+    /// The personal folder in use (empty when unknown).
+    pub personal: &'a str,
+    /// The integration rows, when the host lists them.
+    pub integrations: &'a [IntegrationRow],
+    /// The last refusal of the OS (empty when none).
+    pub integration_error: &'a str,
+    /// The clipboard formats editor state.
+    pub formats: &'a super::editors::FormatsEditor,
+}
+
+/// A button with a stable id.
+fn render_button(ui: &mut Ui, draw: &Draw<'_>, id: &str, label: &str, active: bool, enabled: bool) -> bool {
+    button(ui, draw.theme, id, label, ButtonVariant::Default, active, enabled).clicked()
+}
+
+/// A number box; returns the new value when it changed.
+fn render_side(ui: &mut Ui, draw: &Draw<'_>, id: &str, label_key: &str, value: i64) -> Option<i64> {
+    // Show the label, then the number box, and return a changed value
+    let mut edited = value as f64;
+    let label = draw.i18n.tr(label_key);
+    let spec = NumberFieldSpec {
+        id,
+        label: &label,
+        min: 1.0,
+        max: 10000.0,
+        step: 1.0,
+        enabled: true,
+        width: 120.0,
+    };
+    number_field(ui, draw.theme, &spec, &mut edited);
+    let edited = edited.clamp(1.0, 10000.0) as i64;
+    (edited != value).then_some(edited)
+}
+
+/// The thumbnail size: a width, a height and Reset.
+pub fn render_size(ui: &mut Ui, draw: &Draw<'_>, control: &Control) -> Option<Action> {
+    let (width, height) = thumbnail_size(draw.config);
+    let path = control.path.map(super::model::document_path)?;
+    let set = |value: serde_json::Value| Action::Set {
+        path: path.clone(),
+        value,
+    };
+    ui.label(draw.i18n.tr(&control.label_key()));
+    let new_width = render_side(
+        ui,
+        draw,
+        &a11y::make_id(&["control", control.id, "width"]),
+        "set-size-width",
+        width,
+    );
+    let new_height = render_side(
+        ui,
+        draw,
+        &a11y::make_id(&["control", control.id, "height"]),
+        "set-size-height",
+        height,
+    );
+    let reset = render_button(
+        ui,
+        draw,
+        &a11y::make_id(&["control", control.id, "reset"]),
+        &draw.i18n.tr("set-size-reset"),
+        false,
+        true,
+    );
+    // Reset wins over an edit of the same frame
+    reset
+        .then(|| set(size_json(DEFAULT_THUMBNAIL.0, DEFAULT_THUMBNAIL.1)))
+        .or_else(|| new_width.map(|w| set(with_width(draw.config, w))))
+        .or_else(|| new_height.map(|h| set(with_height(draw.config, h))))
+}
+
+/// A path preview line, addressable by its id.
+fn render_preview(ui: &mut Ui, id: &str, text: &str) {
+    let shown = ui.label(text);
+    // The id lets tests and assistive tech find the preview
+    a11y::annotate(ui.ctx(), &shown, id);
+}
+
+/// The personal folder in use.
+pub fn render_personal_folder(ui: &mut Ui, draw: &Draw<'_>, control: &Control) -> Option<Action> {
+    ui.label(draw.i18n.tr(&control.label_key()));
+    render_preview(ui, "s-personal-folder-preview", draw.editors.personal);
+    None
+}
+
+/// The screenshots folder in use: the custom path, or the default under the personal folder.
+pub fn render_screenshots_folder(ui: &mut Ui, draw: &Draw<'_>, control: &Control) -> Option<Action> {
+    // Read the custom path and its switch from the settings
+    // The preview shows the folder screenshots go to
+    ui.label(draw.i18n.tr(&control.label_key()));
+    let custom = read_path(draw.config, "customScreenshotsPath")
+        .and_then(sx_sharex_json::Value::as_str)
+        .unwrap_or_default();
+    let used = read_path(draw.config, "useCustomScreenshotsPath").and_then(sx_sharex_json::Value::as_bool)
+        == Some(true);
+    let text = screenshots_preview(used, custom, draw.editors.personal);
+    render_preview(ui, "s-screenshots-folder-preview", &text);
+    None
+}
+
+/// The folder screenshots go to, as text.
+pub fn screenshots_preview(use_custom: bool, custom: &str, personal: &str) -> String {
+    // A switched-on, non-empty custom path wins over the default folder
+    if use_custom && !custom.is_empty() {
+        return custom.to_owned();
+    }
+    format!("{personal}/Screenshots")
+}
+
+/// One text box of the format form; returns the new text when it changed.
+fn render_form_text(ui: &mut Ui, draw: &Draw<'_>, id: &str, label_key: &str, value: &str) -> Option<String> {
+    // Edit a copy of the text and report only a change
+    let mut text = value.to_owned();
+    let label = draw.i18n.tr(label_key);
+    let spec = TextFieldSpec {
+        id,
+        label: &label,
+        hint: "",
+        kind: TextKind::Single,
+        invalid: false,
+        enabled: true,
+        width: 360.0,
+    };
+    text_field(ui, draw.theme, &spec, &mut text);
+    (text != value).then_some(text)
+}
+
+/// The add/edit form with the variable buttons, Save and Cancel.
+fn render_format_form(ui: &mut Ui, draw: &Draw<'_>, form: &Form) -> Vec<Action> {
+    // The description and format boxes report changes as actions
+    let mut actions = Vec::new();
+    let description = render_form_text(
+        ui,
+        draw,
+        "s-format-description",
+        "set-fmt-description",
+        &form.value.description,
+    );
+    actions.extend(description.map(|t| Action::Format(FormatAction::Description(t))));
+    let format = render_form_text(ui, draw, "s-format-text", "set-fmt-format", &form.value.format);
+    actions.extend(format.map(|t| Action::Format(FormatAction::Text(t))));
+    // One button per variable inserts it
+    ui.horizontal_wrapped(|ui| {
+        // One button per variable
+        for variable in VARIABLES {
+            let id = a11y::make_id(&["variable", variable.trim_start_matches('$')]);
+            actions.extend(
+                render_button(ui, draw, &id, variable, false, true)
+                    .then_some(Action::Format(FormatAction::Insert(variable))),
+            );
+        }
+    });
+    let save = render_button(
+        ui,
+        draw,
+        "s-format-save",
+        &draw.i18n.tr("set-fmt-save"),
+        true,
+        true,
+    );
+    actions.extend(save.then_some(Action::Format(FormatAction::Save)));
+    let cancel = render_button(
+        ui,
+        draw,
+        "s-format-cancel",
+        &draw.i18n.tr("set-fmt-cancel"),
+        false,
+        true,
+    );
+    actions.extend(cancel.then_some(Action::Format(FormatAction::Cancel)));
+    actions
+}
+
+/// The format list with Add, Edit and Remove.
+fn render_format_list(ui: &mut Ui, draw: &Draw<'_>) -> Vec<Action> {
+    // Rows first, then the Add, Edit and Remove buttons
+    // A row button selects it
+    let mut actions = Vec::new();
+    let editor = draw.editors.formats;
+    // One button per stored format
+    for (row, format) in formats(draw.config).iter().enumerate() {
+        let id = a11y::make_id(&["format", "row", &row.to_string()]);
+        let label = format!("{} — {}", format.description, format.format);
+        let picked = render_button(ui, draw, &id, &label, editor.selected == Some(row), true);
+        actions.extend(picked.then_some(Action::Format(FormatAction::Select(row))));
+    }
+    let has_selection = editor.can_edit_or_remove(draw.config);
+    ui.horizontal(|ui| {
+        let add = render_button(
+            ui,
+            draw,
+            "s-format-add",
+            &draw.i18n.tr("set-fmt-add"),
+            false,
+            true,
+        );
+        actions.extend(add.then_some(Action::Format(FormatAction::Add)));
+        let edit = render_button(
+            ui,
+            draw,
+            "s-format-edit",
+            &draw.i18n.tr("set-fmt-edit"),
+            false,
+            has_selection,
+        );
+        actions.extend(edit.then_some(Action::Format(FormatAction::Edit)));
+        let remove = render_button(
+            ui,
+            draw,
+            "s-format-remove",
+            &draw.i18n.tr("set-fmt-remove"),
+            false,
+            has_selection,
+        );
+        actions.extend(remove.then_some(Action::Format(FormatAction::Remove)));
+    });
+    actions
+}
+
+/// The clipboard formats: the list, or the form while one is open.
+pub fn render_clipboard_formats(ui: &mut Ui, draw: &Draw<'_>, _control: &Control) -> Vec<Action> {
+    // The form replaces the list while it is open
+    match &draw.editors.formats.form {
+        Some(form) => render_format_form(ui, draw, form),
+        None => render_format_list(ui, draw),
+    }
+}
+
+/// One integration row: its switch and, for a locked state, why.
+fn render_integration_row(ui: &mut Ui, draw: &Draw<'_>, row: &IntegrationRow) -> Option<Action> {
+    let mut on = row.on;
+    let id = a11y::make_id(&["integration", &row.id, "toggle"]);
+    let label = draw.i18n.tr(&format!("set-int-{}", row.id));
+    toggle(
+        ui,
+        draw.theme,
+        &id,
+        &label,
+        &mut on,
+        ToggleKind::Checkbox,
+        row.toggleable,
+    );
+    let note = state_note(row.state).map(|key| draw.i18n.tr(key));
+    // A locked row says why
+    if let Some(text) = note {
+        ui.weak(text);
+    }
+    (on != row.on).then(|| Action::Integration {
+        id: row.id.clone(),
+        on,
+    })
+}
+
+/// The integrations list and the last refusal.
+pub fn render_integrations(ui: &mut Ui, draw: &Draw<'_>, _control: &Control) -> Vec<Action> {
+    let mut actions = Vec::new();
+    // One toggle per integration the host reports
+    for row in draw.editors.integrations {
+        actions.extend(render_integration_row(ui, draw, row));
+    }
+    // The OS's reason for the last refusal
+    if !draw.editors.integration_error.is_empty() {
+        ui.colored_label(draw.theme.palette().error, draw.editors.integration_error);
+    }
+    actions
+}
+
+/// The setup checklist: owned by the main window (R5-15); the settings page points to it.
+pub fn render_checklist(ui: &mut Ui, draw: &Draw<'_>, control: &Control) -> Option<Action> {
+    ui.label(draw.i18n.tr(&control.label_key()));
+    ui.weak(draw.i18n.tr("set-checklist-note"));
+    None
+}

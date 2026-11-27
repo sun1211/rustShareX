@@ -10,7 +10,10 @@ use std::sync::Arc;
 use sx_beautify::{ThumbnailSettings, create_thumbnail};
 use sx_codecs::{JpegOptions, JpegSubsampling, PngOptions, encode_jpeg, encode_png, prepare_image};
 use sx_contracts::flags::FileExistAction;
-use sx_name_pattern::{NamePlatform, NamingClock, NamingEnv, NamingSettings, PatternRandom, get_file_name};
+use sx_name_pattern::{
+    NameParserContext, NameParserType, NamePlatform, NamingClock, NamingEnv, NamingSettings, PatternRandom,
+    get_file_name, name_clock_at, parse_name_pattern,
+};
 use sx_pipeline_plan::{
     FileExistsDecision, FileExistsOutcome, PathParts, THUMBNAIL_JPEG_QUALITY, resolve_existing_file,
     thumbnail_file_name,
@@ -127,6 +130,32 @@ impl Pipeline {
     /// The pixels of the task, as the executors need them.
     fn pixels(&self, task: sx_contracts::ids::TaskId) -> Option<Arc<RgbaImage>> {
         self.slot(task).map(|s| s.image)
+    }
+
+    /// The folder a capture is saved into: the root below which the sub-folder pattern's folder sits.
+    pub(crate) fn save_folder(&self) -> String {
+        let settings = self.settings();
+        // Without a pattern the root is the folder
+        if settings.save_sub_folder_pattern.is_empty() {
+            return settings.save_dir;
+        }
+        let now = self.clock.now_ms();
+        let now = i64::try_from(now).unwrap_or(i64::MAX);
+        // A clock the calendar cannot show leaves the root
+        let Ok(clock) = name_clock_at(now, self.clock.utc_offset_minutes()) else {
+            return settings.save_dir;
+        };
+        let ctx = NameParserContext {
+            kind: NameParserType::FilePath,
+            clock,
+            ..NameParserContext::default()
+        };
+        let mut random = NameRandom(self.clock.now_ms() | 1);
+        // A pattern that cannot be parsed leaves the root too
+        match parse_name_pattern(&settings.save_sub_folder_pattern, &ctx, &mut random) {
+            Ok(parsed) if !parsed.text.is_empty() => HostParts.join(&settings.save_dir, &parsed.text),
+            Ok(_) | Err(_) => settings.save_dir,
+        }
     }
 
     /// A name from the pattern with the extension `ext`.
@@ -343,7 +372,7 @@ pub(crate) fn save_file(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport 
         return not_encoded();
     };
     let settings = p.settings();
-    let target = HostParts.join(&settings.save_dir, &enc.name);
+    let target = HostParts.join(&p.save_folder(), &enc.name);
     let exists = |path: &str| p.fs.stat(Path::new(path)).is_ok();
     let answer = cx.answer.clone();
     // A free name needs no question and no resolution.
@@ -449,7 +478,7 @@ pub(crate) fn save_thumbnail(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepRe
     // It sits next to the file, or in the save folder when the task has none.
     let base = slot.encoded.map_or_else(|| "capture.jpg".to_owned(), |e| e.name);
     let name = thumbnail_file_name(&base, &settings.thumbnail_name);
-    let dir = cx.file_path.map_or(settings.save_dir, dir_name);
+    let dir = cx.file_path.map_or_else(|| p.save_folder(), dir_name);
     let path = Path::new(&dir).join(name);
     // The thumbnail is a convenience: a refused write fails the step but never touches the saved file.
     match p.write(&path, &bytes) {
