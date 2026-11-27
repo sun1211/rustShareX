@@ -1,0 +1,20 @@
+[package]
+name = "sharex-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+sx-catalog = { path = "../../features/catalog", version = "0.0.0" }
+sx-config = { path = "../../libs/config", version = "0.0.0" }
+sx-contracts = { path = "../../crates/contracts", version = "0.0.0" }
+sx-feature-auto-capture = { path = "../../features/domain/auto-capture", version = "0.0.0" }
+sx-feature-recording = { path = "../../features/domain/recording", version = "0.0.0" }
+sx-feature-settings = { path = "../../features/core/settings", version = "0.0.0" }
+sx-kernel = { path = "../../crates/kernel", version = "0.0.0" }
+sx-platform = { path = "../../crates/platform", version = "0.0.0", features = ["native-shell"] }
+
+[lints]
+workspace = true

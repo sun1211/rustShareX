@@ -36,7 +36,7 @@ Seeded from architect §19.3 (SD1–SD6) and report §6. Status `planned` = chos
 | `arboard` | Clipboard | MIT/Apache-2.0 | platform (`native`) | pure | SD5 | planned |
 | `keyring` | `SecureStore` | MIT/Apache-2.0 | platform (`native`) | pure (Linux: secret service) | SD5 / ADR 0010 | in use (R5-04) |
 | `rfd` | Native file dialogs | MIT | platform, shell | pure (Linux: GTK/portal) | SD5 | in use (platform, R5-01) |
-| `notify` | Watch folders | CC0-1.0 | platform (`native`) | pure | SD5 | in use (R5-01) |
+| `notify` | Watch folders (its dependency `xxhash-rust` is BSL-1.0, allowed in `deny.toml`: OSI-approved, GPL-3.0 compatible) | CC0-1.0 | platform (`native`) | pure | SD5 | in use (R5-01) |
 | `interprocess`, `fs4`, `rustix` | Single-instance local socket, file locks, process groups (unix) | MIT/Apache-2.0 | platform (`native/shell`) | pure | R5-01 | in use |
 | `rodio` | Sound playback: not used; built-in WAVs are embedded and played by a detached OS player | MIT/Apache-2.0 | platform (`native`) | pure (ALSA on Linux) | R5-01 | dropped |
 | `windows` | Win32/WinRT bindings | MIT/Apache-2.0 | platform (`native/windows`) | pure | SD6 | planned |
