@@ -312,8 +312,8 @@ compiling; `apps/` not created yet). `scripts/clean.sh` added for K7 (uncommitte
 | State | Items |
 |---|---|
 | DONE | lane A (A-1..A-10); C-16 (R3-18 benches); 50 cards (all L0–L3 headless: contracts, kernel, platform traits + macOS backends, 29 libs, 17 features, effects R3-05..R3-17, codecs) |
-| DOING | **B-1** (R4-12: catalog compiles next, then `apps/cli`); **C-5** (R2-08: Requester and replay transport done, exchange fixtures and destination modules empty) |
-| NEXT (in this order) | B-1 finish → C-1..C-4 → B-2 → B-3 → B-4 (app runs, M1.5) → B-5 → B-6 → B-7 (first E2E, M2) → B-8a/B-8b → B-9..B-53; lane C C-5 → C-6 → C-7 … in parallel; lane D on owner machines |
+| DOING | **B-2** (R5-08a, next); **C-5** (R2-08: Requester and replay transport done, exchange fixtures and destination modules empty) |
+| NEXT (in this order) | C-1..C-4 → B-2 → B-3 → B-4 (app runs, M1.5) → B-5 → B-6 → B-7 (first E2E, M2) → B-8a/B-8b → B-9..B-53; lane C C-5 → C-6 → C-7 … in parallel; lane D on owner machines |
 | NOT STARTED | every screen (0 of 115), every E2E file (0 of 182), all 78 destinations, fuzz, soak, Windows/Linux |
 
 | Layer | State |
@@ -1714,18 +1714,13 @@ Blockers: -
 
 ### Lane B · UI critical path: widgets → shell → E2E harness → every screen and its E2E suite
 
-Current step: B-1 (DOING)
-Last completed: -
-Next action: B-1 (R4-12), resume the uncommitted work (read `git diff` and `features/catalog/` first; do not discard it):
-1. `features/catalog/src/lib.rs:38` · `use sx_hotkeys_model::accelerator::HotkeyPlatform` → `use sx_hotkeys_model::HotkeyPlatform` (the module is private; the type is re-exported at the crate root) · `cargo build -p sx-catalog`;
-2. `features/catalog/src/lib.rs:111` · `Workflows::new` takes `sx_config::platform::Platform` (the rule-OS enum `Windows`/`Macos`/`Linux`), not the `sx_platform` bundle: move `sx-config` from `[dev-dependencies]` to `[dependencies]` in `features/catalog/Cargo.toml`, add a mapping `fn config_platform(os: Os) -> sx_config::platform::Platform` next to `hotkey_platform`, and pass `config_platform(cfg.os)` · `cargo build -p sx-catalog`;
-3. `cargo test -p sx-catalog` (tests `build.rs`, `unhandled_jobs.rs`) green; `cargo xtask layers` exit 0;
-4. add `"apps/*"` to `[workspace] members`; create `apps/cli` (`sharex-cli`: `commands`, `inspect`, `config path`) with `assert_cmd` tests ported from `$TS` `apps/cli/test`; add it to `xtask/layers.toml` (layer 5);
-5. B-1 Check (`cargo run -p sharex-cli -- commands`, `cargo test -p sx-catalog -p sharex-cli`, `cargo xtask ci`), then commit `feat(catalog,cli): …` with `Refs: R4-12` and go to B-2 without asking.
+Current step: B-2 (TODO)
+Last completed: B-1 (2026-11-27, commits `2e2266eb`, `9eb0c8ad`; `cargo xtask ci` exit 0, 2392 tests pass, 0 fail)
+Next action: B-2 (R5-08a) · `crates/platform/src/native/mod.rs` · add `native::platform(config) -> PlatformResult<Platform>` for macOS from the existing structs (see B-2 Do) · `cargo test -p sx-platform native_platform`; then switch `apps/cli/src/lib.rs` `platform()` to it.
 
 | Step | Status (TODO/DOING/DONE/BLOCKED) | Check result | Notes |
 |------|----------------------------------|--------------|-------|
-| B-1 R4-12 | DOING | fail (2026-11-27): `cargo test -p sx-catalog` → 2 compile errors (E0603 private `accelerator` module; E0308 `Workflows::new` expects `sx_config::platform::Platform`) | phase 1; unblocks C-1..C-4. Uncommitted: `features/catalog/`, `Cargo.toml` members, `xtask/layers.toml`, `scripts/clean.sh`. `apps/cli` not started |
+| B-1 R4-12 | DONE | pass (2026-11-27): `cargo test -p sx-catalog -p sharex-cli` green; `cargo run -p sharex-cli -- commands` prints 143 lines; `cargo xtask ci` exit 0 | `PENDING` lists 72 jobs with their owner cards; CLI tests use the built binary via `CARGO_BIN_EXE` (no `assert_cmd` dependency); `deny.toml` now allows BSL-1.0 (notify's `xxhash-rust`). C-1..C-4 are unblocked |
 | B-2 R5-08a native Platform | TODO | | |
 | B-3 R5-06a minimal shell | TODO | | |
 | B-4 R5-08b app runs | TODO | | M1.5 |
