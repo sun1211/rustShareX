@@ -389,6 +389,8 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 | with capture open hovering tools closes it and opens the tools grid hovering a plain row closes the popup | S-SHELL-02, F-UI-08 | Hover switches popups (`ui.hoverId`); a plain row closes the popup | pass | not run | not run | 2026-11-27 |
 | without an open popup hovering opens nothing the window blur closes an open popup | S-SHELL-02, F-UI-08 | Hover alone opens nothing; `ui.blur` closes an open popup | pass | not run | not run | 2026-11-27 |
 
+Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests of a file launched two apps at once; their window focus fights closed the popups under test. `run_test` now serialises the launch (`sx-e2e-client` `parallel_first_uses_launch_one_session`); 8 parallel runs of this file and `shell_main_window` passed, 4/4 each.
+
 ## custom-uploader  (Rust: apps/desktop/tests/e2e/custom_uploader.rs · card R7-16 · $TS: apps/desktop/e2e/custom-uploader.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |

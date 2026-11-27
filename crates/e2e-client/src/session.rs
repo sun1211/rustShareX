@@ -17,6 +17,27 @@ use std::time::Duration;
 /// The slot a test file keeps its one session in: `static APP: FileSession = OnceLock::new();`.
 pub type FileSession = OnceLock<Mutex<Session>>;
 
+/// Serialises the launches: two apps starting at once fight for the window focus, a blur then closes the popups of the
+/// other test and its clicks miss (the flaky navigation tests when the runner uses more than one thread).
+static LAUNCH: Mutex<()> = Mutex::new(());
+
+/// The session of the slot, started by the first caller only; callers that arrive meanwhile wait and reuse it.
+fn shared<T>(
+    slot: &'static OnceLock<Mutex<T>>,
+    start: impl FnOnce() -> Result<T, String>,
+) -> Result<&'static Mutex<T>, String> {
+    // Fast path: already started
+    if let Some(mutex) = slot.get() {
+        return Ok(mutex);
+    }
+    let _launching = LAUNCH.lock().unwrap_or_else(PoisonError::into_inner);
+    // Another thread may have finished the launch while this one waited for the gate
+    if slot.get().is_none() {
+        let _ = slot.set(Mutex::new(start()?));
+    }
+    slot.get().ok_or_else(|| "the session slot is empty".to_owned())
+}
+
 /// Runs one test body on the file's session (`$TS` `useSession` plus `beforeEach`): starts the app on first use,
 /// resets before the body, and saves the failure evidence (`failure.rs`) when the body fails or panics.
 pub fn run_test(
@@ -26,12 +47,8 @@ pub fn run_test(
     test: &str,
     body: impl FnOnce(&mut Session) -> Result<(), String>,
 ) -> Result<(), String> {
-    // The first test of the file launches the app
-    if slot.get().is_none() {
-        // A second start from a parallel test is dropped (the runner uses one test thread, so this is rare)
-        let _ = slot.set(Mutex::new(Session::start(options)?));
-    }
-    let mutex = slot.get().ok_or("the session slot is empty")?;
+    // The first test of the file launches the app; the others wait for it and share it
+    let mutex = shared(slot, || Session::start(options))?;
     let mut session = mutex.lock().unwrap_or_else(PoisonError::into_inner);
     session.reset()?;
     let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| body(&mut session)));
@@ -227,4 +244,36 @@ pub(crate) fn tail(file: &Path, lines: usize) -> String {
     let text = std::fs::read_to_string(file).unwrap_or_default();
     let all: Vec<&str> = text.lines().collect();
     all[all.len().saturating_sub(lines)..].join("\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static SLOT: OnceLock<Mutex<u32>> = OnceLock::new();
+    static LAUNCHES: AtomicUsize = AtomicUsize::new(0);
+
+    /// Parallel first uses start exactly one session (two launches were the cause of the flaky navigation e2e tests).
+    #[test]
+    fn parallel_first_uses_launch_one_session() {
+        let threads: Vec<_> = (0..8)
+            .map(|_| {
+                std::thread::spawn(|| {
+                    // Every thread asks at once; the launch is slow enough for the others to arrive meanwhile
+                    shared(&SLOT, || {
+                        LAUNCHES.fetch_add(1, Ordering::SeqCst);
+                        std::thread::sleep(Duration::from_millis(100));
+                        Ok(7)
+                    })
+                    .map(|m| *m.lock().unwrap_or_else(PoisonError::into_inner))
+                })
+            })
+            .collect();
+        // Each caller gets the shared value
+        for t in threads {
+            assert_eq!(t.join().expect("thread"), Ok(7));
+        }
+        assert_eq!(LAUNCHES.load(Ordering::SeqCst), 1);
+    }
 }

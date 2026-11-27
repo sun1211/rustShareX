@@ -1,0 +1,13 @@
+cmd-upload-config-view = Show upload settings
+cmd-upload-config-set = Change an upload setting
+cmd-upload-config-disconnect = Disconnect an upload account
+cmd-upload-custom-library = List custom uploaders
+cmd-upload-custom-create = New custom uploader
+cmd-upload-custom-update = Edit a custom uploader
+cmd-upload-custom-duplicate = Duplicate a custom uploader
+cmd-upload-custom-remove = Remove a custom uploader
+cmd-upload-custom-clear = Remove all custom uploaders
+cmd-upload-custom-select = Use a custom uploader
+cmd-upload-custom-import = Import custom uploader files
+cmd-upload-custom-export = Export a custom uploader
+cmd-upload-custom-testSyntax = Test a URL syntax

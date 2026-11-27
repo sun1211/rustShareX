@@ -299,6 +299,32 @@ fn single_instance_recovers_from_a_stale_socket() {
     instance.release().unwrap();
 }
 
+/// A peer that connects and writes only later is still served: on macOS and BSD an accepted socket inherits the
+/// listener's non-blocking flag, and the handler used to give up on the first empty read (the flaky "Broken pipe").
+#[cfg(unix)]
+#[test]
+fn single_instance_serves_a_peer_that_writes_after_connecting() {
+    use std::io::{BufRead, BufReader, Write};
+    let dir = Scratch::new();
+    let primary = NativeSingleInstance::new(dir.path(), "d");
+    assert_eq!(primary.acquire().unwrap(), InstanceRole::Primary);
+    let got: Arc<Mutex<Vec<Vec<String>>>> = Arc::default();
+    let sink = got.clone();
+    primary
+        .set_receiver(Box::new(move |a| sink.lock().unwrap().push(a)))
+        .unwrap();
+    // 1. Connect, then stay silent long enough for the handler to try its first read
+    let mut peer = std::os::unix::net::UnixStream::connect(dir.path().join("d.sock")).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    // 2. The late line is accepted and acknowledged
+    peer.write_all(b"[\"-late\"]\n").unwrap();
+    let mut ack = String::new();
+    BufReader::new(&peer).read_line(&mut ack).unwrap();
+    assert_eq!(ack.trim_end(), "ok");
+    assert_eq!(*got.lock().unwrap(), [vec!["-late".to_owned()]]);
+    primary.release().unwrap();
+}
+
 /// Arguments forwarded before the receiver is set are delivered once it is.
 #[test]
 fn single_instance_queues_until_the_receiver_exists() {

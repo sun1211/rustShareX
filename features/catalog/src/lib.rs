@@ -36,6 +36,7 @@ use sx_feature_tools_video::player::VideoPlayer;
 use sx_feature_tools_video::trimmer::VideoTrimmer;
 use sx_feature_tools_video::video_tools::{VideoDeps, VideoTools};
 use sx_feature_update::Update;
+use sx_feature_upload::Upload;
 use sx_feature_workflows::Workflows;
 use sx_hotkeys_model::HotkeyPlatform;
 use sx_kernel::KernelBuilder;
@@ -123,12 +124,16 @@ pub fn all(builder: KernelBuilder, platform: &Platform, cfg: CatalogConfig) -> (
         .add(Jobs::new(platform, table.clone()))
         .add(Hotkeys::new(platform, hotkey_platform(cfg.os)))
         .add(Workflows::new(config_platform(cfg.os)))
-        .add(cfg.tasks.unwrap_or_else(|| Tasks::new(platform, cfg.clock)))
+        .add(
+            cfg.tasks
+                .unwrap_or_else(|| Tasks::new(platform, Arc::clone(&cfg.clock))),
+        )
         .add(History::new(platform))
         .add(Actions::new(platform, cfg.os, cfg.search_path))
         .add(AutoCapture::new(platform, cfg.shot_sink))
         .add(Recording::new(platform, cfg.os, cfg.arch, cfg.path_env))
         .add(Update::new(platform, &cfg.version))
+        .add(Upload::new(Arc::clone(&cfg.clock), &cfg.version))
         .add(MainWindowFeature);
     // The video tools join only when their adapters exist.
     let builder = match cfg.video {

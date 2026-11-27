@@ -6787,6 +6787,7 @@ dependencies = [
  "sx-feature-tasks",
  "sx-feature-tools-video",
  "sx-feature-update",
+ "sx-feature-upload",
  "sx-feature-workflows",
  "sx-hotkeys-model",
  "sx-kernel",
@@ -7119,11 +7120,15 @@ dependencies = [
 name = "sx-feature-upload"
 version = "0.0.0"
 dependencies = [
+ "serde",
+ "serde_json",
  "sx-config",
  "sx-contracts",
  "sx-http-codec",
+ "sx-kernel",
  "sx-platform",
  "sx-sharex-json",
+ "sx-sxcu",
  "sx-test-support",
  "sx-uploaders",
 ]

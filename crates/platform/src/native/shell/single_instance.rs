@@ -144,6 +144,12 @@ impl NativeSingleInstance {
 
 /// Reads one JSON line of argv from `stream`, hands it to the receiver (or keeps it), and acknowledges.
 fn serve(stream: Stream, sink: SharedSink, pending: Arc<Mutex<Vec<Vec<String>>>>) {
+    // macOS and BSD hand the listener's non-blocking flag to accepted sockets: a read before the peer wrote would fail at
+    // once and the handler would hang up on a peer that is only slow (the flaky "Broken pipe" of `forward`)
+    if stream.set_nonblocking(false).is_err() {
+        // A socket that cannot be made blocking cannot be served reliably
+        return;
+    }
     let mut line = String::new();
     // The read is capped so a peer cannot make the primary buffer without limit
     let read = BufReader::new((&stream).take(MAX_LINE_BYTES)).read_line(&mut line);

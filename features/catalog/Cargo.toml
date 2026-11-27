@@ -30,6 +30,7 @@ sx-feature-settings = { path = "../core/settings", version = "0.0.0" }
 sx-feature-tasks = { path = "../domain/tasks", version = "0.0.0" }
 sx-feature-tools-video = { path = "../domain/tools-video", version = "0.0.0" }
 sx-feature-update = { path = "../domain/update", version = "0.0.0" }
+sx-feature-upload = { path = "../domain/upload", version = "0.0.0" }
 sx-feature-workflows = { path = "../domain/workflows", version = "0.0.0" }
 sx-hotkeys-model = { path = "../../libs/hotkeys-model", version = "0.0.0" }
 sx-kernel = { path = "../../crates/kernel", version = "0.0.0" }
