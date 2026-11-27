@@ -14,6 +14,11 @@ pub mod policy;
 pub mod queue;
 pub mod registry;
 pub mod state;
+#[cfg(feature = "ui")]
+pub mod ui;
+
+/// The English catalog; the host adds it to the translator under the feature name `tasks`.
+pub const TASKS_EN: &str = include_str!("../i18n/en.ftl");
 
 pub use model::{
     AwaitKind, Decision, FailKind, NewTask, Outcome, Patch, Plan, StepReport, StepSpec, TaskRecord, TaskState,

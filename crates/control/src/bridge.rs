@@ -90,6 +90,11 @@ impl egui::Plugin for Plugin {
         }
         // Remember what every viewport asked for, to detect "settled"
         if let Ok(mut delays) = self.shared.delays.lock() {
+            // The root pass lists every viewport still alive: a closed window must not keep the app "busy" with its
+            // last delay
+            if self.current == egui::ViewportId::ROOT {
+                delays.retain(|id, _| output.viewport_output.contains_key(id));
+            }
             // One delay per viewport
             for (id, out) in &output.viewport_output {
                 delays.insert(*id, out.repaint_delay);

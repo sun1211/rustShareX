@@ -1714,9 +1714,9 @@ Blockers: -
 
 ### Lane B · UI critical path: widgets → shell → E2E harness → every screen and its E2E suite
 
-Current step: B-12 (R5-11 region overlay; needs OI-B1)
+Current step: B-15 (B-12 BLOCKED on OI-B1)
 Last completed: B-10 (2026-11-27; `cargo xtask ci` exit 0, 2676 tests pass, 0 fail)
-Next action: B-12 is BLOCKED on OI-B1; continue with the next unblocked B step (B-14) · see §0.3 · its Check line
+Next action: B-12 is BLOCKED on OI-B1; B-14 DONE; continue with B-15 · see §0.3 · its Check line
 
 | Step | Status (TODO/DOING/DONE/BLOCKED) | Check result | Notes |
 |------|----------------------------------|--------------|-------|
@@ -1734,7 +1734,7 @@ Next action: B-12 is BLOCKED on OI-B1; continue with the next unblocked B step (
 | B-11 R5-10 | DONE | pass (2026-11-27): ci exit 0, 2835 tests; trace R5-10 28 ids 0 gaps; port-count 59+11 dropped; e2e capture_kinds 3 pass (fake) + real capture pass on macOS | Region overlay cancels until B-12; no resume re-warm; task-id collision gap open (`handoffs/R5-10.md`) |
 | B-12 R5-11 | BLOCKED | | OI-B1 unanswered (mixed-DPI layout) |
 | B-13 R5-18 | TODO | | |
-| B-14 R5-12 | TODO | | |
+| B-14 R5-12 | DONE | pass (2026-11-27): ci exit 0, 2865 tests; trace R5-12 36 ids 0 gaps; e2e pipeline_windows 2 pass | Only file-exists dialog opens end to end; other dialogs need queue questions + R5-13 fake (`handoffs/R5-12.md`) |
 | B-15 R5-19 | TODO | | |
 | B-16 R5-13 | TODO | | |
 | B-17 R5-14 | TODO | | |

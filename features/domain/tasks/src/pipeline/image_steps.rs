@@ -370,7 +370,11 @@ pub(crate) fn save_file(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport 
         );
         // The question is asked once; without an answer the task waits for it.
         if asked && answer.is_none() {
-            return StepReport::new(Outcome::Await(AwaitKind::FileExists));
+            let mut report = StepReport::new(Outcome::Await(AwaitKind::FileExists));
+            // The window names the taken file
+            report.patch.question = Some(target.clone());
+            // The window needs the taken path to show it; the task waits for the answer
+            return report;
         }
         // A skipped save lets the task go on without a file.
         match outcome {

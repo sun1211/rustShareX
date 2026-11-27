@@ -20,3 +20,4 @@ toast-action-open_url = Open URL
 toast-action-upload = Upload
 toast-action-pin = Pin to screen
 toast-action-delete_file = Delete file
+toast-window = Notification

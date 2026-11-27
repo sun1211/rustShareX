@@ -11,6 +11,10 @@ use sx_feature_main_window::MAIN_WINDOW_EN;
 use sx_feature_main_window::ui::popup::label_text;
 use sx_feature_main_window::ui::window::platform;
 use sx_feature_main_window::ui::{MainWindow, menu_intents};
+use sx_feature_notifications::NOTIFICATIONS_EN;
+use sx_feature_notifications::ui::ToastWindow;
+use sx_feature_tasks::TASKS_EN;
+use sx_feature_tasks::ui::PipelineWindow;
 use sx_feature_tray::TRAY_EN;
 use sx_feature_tray::menu::{TrayRows, to_tray_rows};
 use sx_kernel::Dispatcher;
@@ -89,7 +93,12 @@ pub fn install_main_window(
     targets: &MenuTargets,
 ) -> (Vec<TrayMenuItem>, TrayRows) {
     // A rejected catalog leaves the keys showing as themselves; say so
-    for (feature, ftl) in [("main-window", MAIN_WINDOW_EN), ("tray", TRAY_EN)] {
+    for (feature, ftl) in [
+        ("main-window", MAIN_WINDOW_EN),
+        ("tray", TRAY_EN),
+        ("tasks", TASKS_EN),
+        ("notifications", NOTIFICATIONS_EN),
+    ] {
         // One catalog per feature
         if let Err(error) = shell.i18n_mut().add_resource("en", feature, ftl) {
             log.info(&format!("i18n {feature}: {error}"));
@@ -102,7 +111,34 @@ pub fn install_main_window(
     ) {
         log.info(&format!("main window content: {error}"));
     }
+    install_state_windows(shell, log);
     tray_menu_for(shell, capabilities, targets, false)
+}
+
+/// The pipeline dialogs and the toast: windows the store opens and closes (a task waiting for an answer, a toast).
+fn install_state_windows(shell: &mut Shell, log: &Logger) {
+    // The four dialogs a queue question opens
+    for kind in [
+        ViewportKind::QuickTaskMenu,
+        ViewportKind::AfterCapture,
+        ViewportKind::FileExists,
+        ViewportKind::UploadConfirm,
+    ] {
+        // A duplicate registration is a wiring bug; say so
+        if let Err(error) = shell
+            .windows_mut()
+            .register(kind, Box::new(PipelineWindow::new(kind)))
+        {
+            log.info(&format!("{} content: {error}", kind.id()));
+        }
+    }
+    // The toast shows the notification the feature keeps as current
+    if let Err(error) = shell
+        .windows_mut()
+        .register(ViewportKind::Toast, Box::new(ToastWindow::default()))
+    {
+        log.info(&format!("toast content: {error}"));
+    }
 }
 
 /// The tray menu from the shell's translations and the current windows and monitors.

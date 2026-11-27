@@ -719,6 +719,15 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 |---|---|---|---|---|---|---|
 | (not ported) | | | not ported | not ported | not ported | |
 
+## pipeline-windows  (Rust: apps/desktop/tests/e2e/pipeline_windows.rs · card R5-12 · $TS: none, Rust-only cases for the toast window and the pipeline dialogs)
+
+| Test | Ids | Expectation | macOS | Windows | Linux | Last run |
+|---|---|---|---|---|---|---|
+| a notification opens the toast window which repaints until it closes | F-TASK-10, S-SHELL-08, S-COM-10 | `notifications.show` opens the toast viewport (the app stays busy while it counts down); closing it lets the app settle | pass | not run | not run | 2026-11-27 |
+| no pipeline dialog is open while no task waits | S-SHELL-12, F-PIPE-01, S-PIPE-01, S-PIPE-04 | An idle app has no dialog open and settles | pass | not run | not run | 2026-11-27 |
+| the toast window shows the title and the text of the notification | S-SHELL-08 | Ignored: the bridge records one tree for all immediate viewports | not run | not run | not run | |
+| a waiting quick task question opens the menu and continue answers it | S-SHELL-12, F-PIPE-01, FS-06-09 | Ignored: nothing asks the quick task question yet; display fake is R5-13 | not run | not run | not run | |
+
 ## pipeline-flows  (Rust: apps/desktop/tests/e2e/pipeline_flows.rs · card R5-19 · $TS: apps/desktop/e2e/pipeline-flows.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |

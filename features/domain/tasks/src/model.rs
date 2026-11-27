@@ -167,6 +167,8 @@ pub struct Patch {
     pub host: Option<String>,
     /// A URL was promised (errors are then forgiven when it exists).
     pub url_expected: Option<bool>,
+    /// The file a paused step asks about (the file-exists question names the taken path).
+    pub question: Option<String>,
 }
 
 /// Everything a finished step tells the queue.
@@ -330,6 +332,8 @@ pub struct TaskRecord {
     pub result: ResultInfo,
     /// Answer waiting for the paused step.
     pub answer: Option<Decision>,
+    /// The file the paused step asks about.
+    pub question: Option<String>,
     /// Payload for executors (released on completion).
     pub payload: Value,
     /// Start time, ms since the epoch.

@@ -100,7 +100,17 @@ pub fn start(
     spawn_parent_watch(env);
     let ui = UiBridge::new();
     ui.install(ctx);
-    ui.name_viewport(ViewportKind::Main.id());
+    // The windows a test can address: the main window and the R5-12 toast and pipeline dialogs
+    for kind in [
+        ViewportKind::Main,
+        ViewportKind::Toast,
+        ViewportKind::QuickTaskMenu,
+        ViewportKind::AfterCapture,
+        ViewportKind::FileExists,
+        ViewportKind::UploadConfirm,
+    ] {
+        ui.name_viewport(kind.id());
+    }
     let wake_ctx = ctx.clone();
     let queue = EngineQueue::new(Arc::new(move || wake_ctx.request_repaint()));
     let quit_ctx = ctx.clone();

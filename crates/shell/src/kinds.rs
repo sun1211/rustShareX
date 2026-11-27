@@ -1,4 +1,4 @@
-//! The 69 window kinds of the shell and their static data (architect §7.10, App. B §3).
+//! The 75 window kinds of the shell and their static data (architect §7.10, App. B §3).
 //!
 //! Original: none (WinForms forms). Ported from: `$TS packages/ui-dom/src/windows/registry.ts` (`WINDOW_KINDS`,
 //! `windowKindFromSearch`). The ids are the `$TS` kinds, so an E2E `openWindow("<kind>")` maps one to one. The
@@ -129,6 +129,12 @@ window_kinds! {
     Downloader => ("downloader", "s-com-09", Tool, 560, 310),
     Toast => ("toast", "s-shell-08", Toast, 320, 96),
     Dialog => ("dialog", "s-com-01", Tool, 480, 180),
+    AfterCapture => ("after-capture", "s-pipe-01", Tool, 1040, 680),
+    BeforeUpload => ("before-upload", "s-pipe-02", Tool, 900, 560),
+    FileExists => ("file-exists", "s-pipe-04", Tool, 580, 320),
+    UploadConfirm => ("upload-confirm", "s-pipe-05", Tool, 440, 200),
+    ImageEffectsChoice => ("image-effects-choice", "s-pipe-effects", Tool, 420, 360),
+    QuickTaskMenu => ("quick-task-menu", "s-shell-12", Tool, 320, 360),
     Pin => ("pin", "s-pin-02", Tool, 400, 300),
     PinStartup => ("pin-startup", "s-pin-01", Tool, 480, 320),
     PinOptions => ("pin-options", "s-pin-03", Tool, 480, 360),

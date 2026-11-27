@@ -29,6 +29,12 @@ pub struct WindowCx<'a> {
 pub trait WindowContent {
     /// Draws the window's content. Called only while the window is open.
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>);
+
+    /// Whether the store asks for this window to be open (`Some`) or closed (`Some(false)`); `None` leaves it to the
+    /// user's own open and close requests.
+    fn wants_open(&self, _view: &ReadView) -> Option<bool> {
+        None
+    }
 }
 
 /// A second content was registered for a kind.
@@ -63,6 +69,14 @@ impl WindowRegistry {
     /// Whether `kind` has content.
     pub fn has(&self, kind: ViewportKind) -> bool {
         self.contents.contains_key(&kind)
+    }
+
+    /// The kinds whose content asks for a change of visibility, with the wish.
+    pub fn wishes(&self, view: &ReadView) -> Vec<(ViewportKind, bool)> {
+        self.contents
+            .iter()
+            .filter_map(|(kind, content)| content.wants_open(view).map(|open| (*kind, open)))
+            .collect()
     }
 
     /// Draws the content of `kind`, if it has any.

@@ -159,6 +159,7 @@ impl Queue {
             url_expected: false,
             result: ResultInfo::default(),
             answer: None,
+            question: None,
             payload: new.payload,
             start_ms: None,
             end_ms: None,
@@ -314,6 +315,10 @@ impl Queue {
         // The upload result URLs follow.
         if let Some(v) = &p.url {
             rec.result.url = Some(v.clone());
+        }
+        // The file a paused step asks about.
+        if let Some(v) = &p.question {
+            rec.question = Some(v.clone());
         }
         // The shortened link.
         if let Some(v) = &p.shortened_url {

@@ -12,7 +12,7 @@ pub fn accepts(kind: AwaitKind, decision: &Decision) -> bool {
             kind,
             AwaitKind::QuickTask | AwaitKind::AfterCapture | AwaitKind::FileExists
         ),
-        // A path only answers the save dialog.
-        Decision::Path(_) => kind == AwaitKind::SavePath,
+        // A path answers the save dialog and the file-exists prompt (its "use a new name").
+        Decision::Path(_) => matches!(kind, AwaitKind::SavePath | AwaitKind::FileExists),
     }
 }

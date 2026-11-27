@@ -9,6 +9,11 @@ pub mod commands;
 pub mod rules;
 pub mod settings;
 pub mod state;
+#[cfg(feature = "ui")]
+pub mod ui;
+
+/// The English catalog; the host adds it to the translator under the feature name `notifications`.
+pub const NOTIFICATIONS_EN: &str = include_str!("../i18n/en.ftl");
 
 pub use rules::{NotificationSound, ToastContext, can_execute};
 pub use settings::{NotificationSettings, ToastButton, ToastPlacement};

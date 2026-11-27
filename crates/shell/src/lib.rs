@@ -314,6 +314,24 @@ impl Shell {
         }
     }
 
+    /// Opens and closes the windows whose content asks for it from the store (pipeline dialogs, the toast).
+    fn sync_state_windows(&mut self) {
+        let now = self.clock.now();
+        let view = self.dispatcher.view();
+        // One wish per window: only a change of state touches the registry
+        for (kind, wanted) in self.windows.wishes(&view) {
+            let open = self.viewports.is_open(kind);
+            // Only a window whose wish differs from its state is opened or closed
+            if wanted && !open {
+                self.viewports.show(kind);
+            }
+            // The store no longer asks for it
+            if !wanted && open {
+                self.viewports.close(kind, now);
+            }
+        }
+    }
+
     /// Asks for the next frame only when something on screen still moves.
     fn schedule_repaint(&mut self, ctx: &Context, now: Duration) {
         // Progress animates at frame rate
@@ -340,6 +358,7 @@ impl Shell {
         self.toasts.expire(now);
         self.progress.prune();
         self.sync_dialog();
+        self.sync_state_windows();
         self.viewports.release_idle(now);
         self.schedule_repaint(ctx, now);
         // A requested quit closes the root window, which ends the loop
