@@ -191,15 +191,15 @@ impl Rig {
 fn task(over: Value) -> Value {
     // A finished screenshot upload.
     let mut base = json!({
-        "file_name": "shot.png",
-        "file_path": "/pics/shot.png",
-        "data_type": "image",
-        "date_time": "2024-03-09T12:00:00",
+        "fileName": "shot.png",
+        "filePath": "/pics/shot.png",
+        "dataType": "image",
+        "dateTime": "2024-03-09T12:00:00",
         "host": "example.com",
         "url": "https://i.example/shot.png",
-        "window_title": "Chrome",
-        "process_name": "chrome",
-        "completion": { "has_result": true, "history_save_tasks": true, "history_check_url": false, "has_url": true }
+        "windowTitle": "Chrome",
+        "processName": "chrome",
+        "completion": { "hasResult": true, "historySaveTasks": true, "historyCheckUrl": false, "hasUrl": true }
     });
     // Each key of `over` replaces the one in the base.
     if let (Some(b), Some(o)) = (base.as_object_mut(), over.as_object()) {
@@ -252,9 +252,7 @@ fn a_task_without_result_or_setting_or_required_url_adds_nothing() {
     assert_eq!(
         record(
             &mut r,
-            task(
-                json!({ "completion": { "has_result": true, "history_save_tasks": false, "has_url": true } })
-            )
+            task(json!({ "completion": { "hasResult": true, "historySaveTasks": false, "hasUrl": true } }))
         ),
         json!({ "recorded": false })
     );
@@ -262,7 +260,7 @@ fn a_task_without_result_or_setting_or_required_url_adds_nothing() {
         record(
             &mut r,
             task(
-                json!({ "completion": { "has_result": true, "history_save_tasks": true, "history_check_url": true, "has_url": false } })
+                json!({ "completion": { "hasResult": true, "historySaveTasks": true, "historyCheckUrl": true, "hasUrl": false } })
             )
         ),
         json!({ "recorded": false })
@@ -270,7 +268,7 @@ fn a_task_without_result_or_setting_or_required_url_adds_nothing() {
     assert_eq!(
         record(
             &mut r,
-            task(json!({ "completion": { "has_result": false, "history_save_tasks": true } }))
+            task(json!({ "completion": { "hasResult": false, "historySaveTasks": true } }))
         ),
         json!({ "recorded": false })
     );
@@ -286,10 +284,10 @@ fn a_task_without_result_or_setting_or_required_url_adds_nothing() {
 fn text_and_file_results_keep_their_type_and_empty_urls_stay_empty() {
     let mut r = rig();
     // A text and a file result.
-    record(&mut r, task(json!({ "data_type": "text", "file_name": "n.txt" })));
+    record(&mut r, task(json!({ "dataType": "text", "fileName": "n.txt" })));
     record(
         &mut r,
-        task(json!({ "data_type": "file", "file_name": "z.zip", "deletion_url": "" })),
+        task(json!({ "dataType": "file", "fileName": "z.zip", "deletionUrl": "" })),
     );
     let rows = r.db();
     assert_eq!(
@@ -855,7 +853,7 @@ fn state_inspect_shows_counters_and_never_user_content() {
     let mut r = rig();
     record(
         &mut r,
-        task(json!({ "file_name": "secret-report.png", "url": "https://private.example/token" })),
+        task(json!({ "fileName": "secret-report.png", "url": "https://private.example/token" })),
     );
     r.ui("history.query", json!({ "filter": {} })).unwrap();
     r.ui("history.statistics", json!({})).unwrap();

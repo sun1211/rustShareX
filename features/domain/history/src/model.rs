@@ -148,7 +148,7 @@ impl From<FilterParams> for HistoryFilter {
 
 /// What the tasks feature decided about a finished task (`CompletionInput`, the three fields history needs).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct CompletionParams {
     /// The task produced a result text (shortened URL, URL or file path).
     pub has_result: bool,
@@ -162,6 +162,7 @@ pub struct CompletionParams {
 
 /// The finished task, as much of `TaskInfo` as history stores (`itemFor`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RecordParams {
     /// File name of the result.
     pub file_name: String,

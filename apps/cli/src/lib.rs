@@ -135,6 +135,7 @@ fn dispatcher(env: Env, platform: &Platform) -> Result<Dispatcher, String> {
         clock,
         shot_sink: Arc::new(NoCapture),
         video: None,
+        tasks: None,
     };
     let (builder, table) = all(KernelBuilder::new(), platform, config);
     let kernel = builder.build().map_err(|e| e.to_string())?;

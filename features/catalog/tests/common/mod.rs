@@ -55,12 +55,17 @@ pub fn config(p: &Platform) -> CatalogConfig {
         clock: Arc::new(FakeClock::new(T0, 0)),
         shot_sink: Arc::new(Refuse),
         video: None,
+        tasks: None,
     }
 }
 
 /// The full catalog started on the fakes, with the handler table filled and the pending markers dispatched.
 pub fn start() -> TestKernel {
-    let p = fake_platform();
+    start_on(fake_platform())
+}
+
+/// The full catalog started on the given platform (a restart reuses the fs, secrets and history of the old one).
+pub fn start_on(p: Platform) -> TestKernel {
     let (builder, table) = all(KernelBuilder::new(), &p, config(&p));
     let mut k = TestKernel::with(builder)
         .platform(p)
@@ -73,4 +78,118 @@ pub fn start() -> TestKernel {
     }
     k.settle().expect("start-up work settles");
     k
+}
+
+/// Pipeline hooks that pass everything through (the effects, pin and actions features are not part of this flow).
+pub struct PassThrough;
+
+impl sx_feature_tasks::pipeline::PipelineHooks for PassThrough {
+    fn effects(
+        &self,
+        image: &sx_raster::RgbaImage,
+    ) -> Result<Option<sx_raster::RgbaImage>, sx_feature_tasks::pipeline::HookError> {
+        Ok(Some(image.clone()))
+    }
+    fn pin(&self, _image: &sx_raster::RgbaImage) -> Result<(), sx_feature_tasks::pipeline::HookError> {
+        Ok(())
+    }
+    fn run_actions(&self, path: &str) -> Result<Option<String>, sx_feature_tasks::pipeline::HookError> {
+        Ok(Some(path.to_owned()))
+    }
+}
+
+/// The catalog with the capture pipeline registered on its tasks feature.
+pub struct App {
+    pub k: TestKernel,
+    pub pipe: Arc<sx_feature_tasks::pipeline::Pipeline>,
+}
+
+/// Starts the catalog on `p` with the pipeline set to `settings`; a restart passes the platform of the old run.
+pub fn app_on(p: Platform, settings: sx_feature_tasks::pipeline::PipelineSettings) -> App {
+    // The Tasks feature is built here so the test keeps the pipeline handle
+    let mut cfg = config(&p);
+    let tasks = sx_feature_tasks::Tasks::new(&p, Arc::clone(&cfg.clock));
+    tasks
+        .register_pipeline(Arc::new(PassThrough))
+        .expect("pipeline registers");
+    // The pass-through hooks stand in for the editor, effects and actions
+    let pipe = tasks.pipeline();
+    pipe.configure(settings);
+    cfg.tasks = Some(tasks);
+    let (builder, table) = all(KernelBuilder::new(), &p, cfg);
+    let mut k = TestKernel::with(builder)
+        .platform(p)
+        .start()
+        .expect("the catalog builds");
+    table.fill_from(k.dispatcher().registry());
+    // The markers of jobs that have no handler yet, as the app registers them at launch
+    for request in pending_requests(Origin::Launch) {
+        k.dispatch(request).expect("jobs.mark_pending accepts the row");
+    }
+    k.settle().expect("start-up work settles");
+    App { k, pipe }
+}
+
+/// A fresh fake platform that shares the disk, the secret store and the history of `old` (what survives a restart).
+pub fn restarted(old: &Platform) -> Platform {
+    // Only the durable parts carry over; clipboard, sound and the rest start fresh
+    let mut p = fake_platform();
+    p.fs = Arc::clone(&old.fs);
+    p.secure_store = Arc::clone(&old.secure_store);
+    p.history = Arc::clone(&old.history);
+    p
+}
+
+/// Pipeline settings that save into `/shots`, named `shot`, with the recovery copy in `/recovery`.
+pub fn shots(flags: sx_contracts::flags::AfterCaptureTasks) -> sx_feature_tasks::pipeline::PipelineSettings {
+    sx_feature_tasks::pipeline::PipelineSettings {
+        after_capture: flags.bits(),
+        save_dir: "/shots".to_owned(),
+        recovery_dir: "/recovery".to_owned(),
+        name_pattern: "shot".to_owned(),
+        ..Default::default()
+    }
+}
+
+/// A flat picture.
+pub fn solid(width: u32, height: u32) -> sx_raster::RgbaImage {
+    sx_raster::RgbaImage::new(width, height, vec![200; (width * height * 4) as usize]).expect("image")
+}
+
+impl App {
+    /// Hands `image` to the pipeline as the capturer would and runs until nothing is in flight.
+    pub fn capture(&mut self, task: u64, image: sx_raster::RgbaImage) {
+        self.pipe.put_image(sx_contracts::ids::TaskId(task), image);
+        self.k
+            .dispatch_as(
+                Origin::Control,
+                "tasks.start_image",
+                serde_json::json!({ "task": task, "blob": 0 }),
+            )
+            .expect("tasks.start_image runs");
+        self.k.settle().expect("the task settles");
+    }
+}
+
+/// The fakes a flow looks at, next to the platform that holds them.
+pub struct Fakes {
+    pub fs: sx_platform::fake::MemoryFileSystem,
+    pub clipboard: sx_platform::fake::RecordingClipboard,
+    pub sound: sx_platform::fake::RecordingSoundPlayer,
+}
+
+/// A fake platform whose disk, clipboard and sound player the test can look into.
+pub fn platform() -> (Platform, Fakes) {
+    // The concrete fakes are kept so a test can read what they recorded
+    let mut p = fake_platform();
+    let fakes = Fakes {
+        fs: sx_platform::fake::MemoryFileSystem::new(),
+        clipboard: sx_platform::fake::RecordingClipboard::new(),
+        sound: sx_platform::fake::RecordingSoundPlayer::new(),
+    };
+    p.fs = Arc::new(fakes.fs.clone());
+    p.clipboard = Arc::new(fakes.clipboard.clone());
+    // The clones share their state with the originals
+    p.sound = Arc::new(fakes.sound.clone());
+    (p, fakes)
 }

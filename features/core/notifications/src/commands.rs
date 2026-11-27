@@ -175,7 +175,11 @@ impl Command for Show {
     type Output = ShowOutput;
 
     fn metadata() -> CommandMeta {
-        meta("cmd.notifications.show")
+        // The tasks feature enqueues it from its completion event.
+        CommandMeta {
+            reaction_safe: true,
+            ..meta("cmd.notifications.show")
+        }
     }
 
     fn run(ctx: &mut Ctx, p: ShowParams) -> Result<ShowOutput, CommandError> {
@@ -508,7 +512,11 @@ impl Command for PlaySound {
     type Output = bool;
 
     fn metadata() -> CommandMeta {
-        meta("cmd.notifications.play_sound")
+        // The tasks feature enqueues it from its completion event.
+        CommandMeta {
+            reaction_safe: true,
+            ..meta("cmd.notifications.play_sound")
+        }
     }
 
     fn run(ctx: &mut Ctx, p: SoundParams) -> Result<bool, CommandError> {

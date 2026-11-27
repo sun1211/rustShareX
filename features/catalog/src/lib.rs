@@ -78,6 +78,8 @@ pub struct CatalogConfig {
     pub shot_sink: Arc<dyn ShotSink>,
     /// The video tools' adapters; `None` leaves the four video-tool features out.
     pub video: Option<VideoAdapters>,
+    /// A tasks feature prepared by the caller (the capture pipeline registered on it); `None` builds a plain one.
+    pub tasks: Option<Tasks>,
 }
 
 /// Maps the contract OS onto the config crate's rule-target platform.
@@ -119,7 +121,7 @@ pub fn all(builder: KernelBuilder, platform: &Platform, cfg: CatalogConfig) -> (
         .add(Jobs::new(platform, table.clone()))
         .add(Hotkeys::new(platform, hotkey_platform(cfg.os)))
         .add(Workflows::new(config_platform(cfg.os)))
-        .add(Tasks::new(platform, cfg.clock))
+        .add(cfg.tasks.unwrap_or_else(|| Tasks::new(platform, cfg.clock)))
         .add(History::new(platform))
         .add(Actions::new(platform, cfg.os, cfg.search_path))
         .add(AutoCapture::new(platform, cfg.shot_sink))
