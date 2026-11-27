@@ -6347,6 +6347,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "sharex-desktop"
+version = "0.0.0"
+dependencies = [
+ "eframe",
+ "serde_json",
+ "sx-catalog",
+ "sx-cli-args",
+ "sx-config",
+ "sx-contracts",
+ "sx-feature-auto-capture",
+ "sx-feature-recording",
+ "sx-feature-settings",
+ "sx-kernel",
+ "sx-platform",
+ "sx-shell",
+]
+
+[[package]]
 name = "shlex"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

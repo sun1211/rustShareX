@@ -1,0 +1,32 @@
+[package]
+name = "sharex-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "ShareX desktop app (macOS first)"
+
+[lib]
+name = "sharex_desktop"
+path = "src/lib.rs"
+
+[[bin]]
+name = "sharex-desktop"
+path = "src/main.rs"
+
+[dependencies]
+eframe.workspace = true
+serde_json.workspace = true
+sx-catalog = { path = "../../features/catalog", version = "0.0.0" }
+sx-cli-args = { path = "../../libs/cli-args", version = "0.0.0" }
+sx-config = { path = "../../libs/config", version = "0.0.0" }
+sx-contracts = { path = "../../crates/contracts", version = "0.0.0" }
+sx-feature-auto-capture = { path = "../../features/domain/auto-capture", version = "0.0.0" }
+sx-feature-recording = { path = "../../features/domain/recording", version = "0.0.0" }
+sx-feature-settings = { path = "../../features/core/settings", version = "0.0.0" }
+sx-kernel = { path = "../../crates/kernel", version = "0.0.0" }
+sx-platform = { path = "../../crates/platform", version = "0.0.0", features = ["native-shell", "native-desktop"] }
+sx-shell = { path = "../../crates/shell", version = "0.0.0" }
+
+[lints]
+workspace = true

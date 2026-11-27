@@ -1,0 +1,158 @@
+//! `sharex-desktop`: the ShareX desktop app (architect §9, plan B-4).
+//!
+//! Original: `Program.Main`. Ported from: `$TS apps/desktop/src/main/index.ts`. [`run`] follows §9.1: logging, flags,
+//! single instance, personal folder, platform, kernel and catalog, start-up commands, tray, main window, clean quit.
+
+pub mod app;
+pub mod compose;
+pub mod config;
+pub mod logging;
+pub mod startup;
+
+use app::{DesktopApp, ShowIntent, prepare_tray, tray_icon_rgba};
+use eframe::egui;
+use logging::Logger;
+use std::path::PathBuf;
+use std::sync::Arc;
+use sx_kernel::scheduler::SystemClock;
+use sx_platform::fs::Paths;
+use sx_platform::native::desktop::tray::TrayHost;
+use sx_platform::native::shell::paths::NativePaths;
+use sx_platform::single_instance::InstanceRole;
+use sx_shell::Shell;
+
+/// Exit code: normal quit.
+pub const EXIT_OK: i32 = 0;
+/// Exit code: start-up failed.
+pub const EXIT_FAILED: i32 = 1;
+
+/// Runs the app until it quits and returns the process exit code. `args` excludes the program name.
+pub fn run(args: &[String]) -> i32 {
+    let env = |key: &str| std::env::var(key).ok();
+    // Step 2: the flags
+    let startup = config::parse(args);
+    let options = startup.options;
+    // Step 4: the personal folder
+    let paths = NativePaths::detect();
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(PathBuf::from))
+        .unwrap_or_default();
+    let scratch = std::env::temp_dir().join(format!("sharex-sandbox-{}", std::process::id()));
+    let personal = config::personal_folder(
+        &options,
+        env("SHAREX_PERSONAL_FOLDER").as_deref(),
+        &paths.documents(),
+        &exe_dir,
+        &scratch,
+    );
+    // Step 1: the log lives in the personal folder; the sandbox keeps it in memory
+    let log = Arc::new(Logger::new(
+        (!options.sandbox).then(|| personal.join("Logs")).as_deref(),
+    ));
+    log.info(&format!("ShareX {} starting", compose::VERSION));
+    // Step 5: the native platform (the history database persists unless sandboxed)
+    let _ = std::fs::create_dir_all(&personal);
+    let history = (!options.sandbox).then(|| personal.join("History.db"));
+    // A platform that cannot start ends the run
+    let platform = match compose::native_platform(&env("USER").unwrap_or_default(), history) {
+        Ok(platform) => platform,
+        Err(error) => {
+            log.info(&format!("platform failed: {error}"));
+            // Nothing can run without a platform
+            return EXIT_FAILED;
+        }
+    };
+    // Step 3: a second instance forwards its arguments and exits
+    if !options.multi {
+        // A guard that cannot be taken is treated as primary: better two windows than none
+        if let Ok(InstanceRole::Secondary) = platform.single_instance.acquire() {
+            log.info("second instance: forwarding arguments");
+            let forwarded = platform.single_instance.forward(startup.args.clone());
+            // Exit 0 when the first instance got the arguments
+            return if forwarded.is_ok() { EXIT_OK } else { EXIT_FAILED };
+        }
+    }
+    // Steps 6–7: kernel and catalog; a failure here is a bug in the composition
+    let composed = match compose::compose(platform, &personal, &env) {
+        Ok(composed) => composed,
+        Err(error) => {
+            log.info(&format!("compose failed: {error}"));
+            // Nothing can run without the kernel
+            return EXIT_FAILED;
+        }
+    };
+    let code = show(composed, startup.options, &log);
+    // Clean quit: release the guard, drop the sandbox
+    if options.sandbox {
+        let _ = std::fs::remove_dir_all(&scratch);
+    }
+    log.info("ShareX quit");
+    code
+}
+
+/// Steps 8–15: start-up commands, tray, main window, event loop.
+fn show(composed: compose::Composed, options: sx_cli_args::StartupOptions, log: &Arc<Logger>) -> i32 {
+    let compose::Composed {
+        dispatcher,
+        platform,
+        tray,
+    } = composed;
+    let single = Arc::clone(&platform.single_instance);
+    let native = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_title("ShareX")
+            .with_inner_size([900.0, 720.0])
+            .with_min_inner_size([760.0, 480.0])
+            .with_visible(!options.silent),
+        centered: true,
+        ..Default::default()
+    };
+    let show = ShowIntent::default();
+    let app_log = Arc::clone(log);
+    let result = eframe::run_native(
+        "ShareX",
+        native,
+        Box::new(move |cc| {
+            let ctx = cc.egui_ctx.clone();
+            let mut shell = Shell::new(&ctx, dispatcher, Arc::new(SystemClock::new()))?;
+            // Steps 8–10 before the tray and window: they only need the dispatcher
+            startup::run(shell.dispatcher(), &options, &app_log);
+            // Step 11: the tray; a failure leaves the window reachable (S-NEW-05)
+            prepare_tray(&tray, &ctx, &show, &shell.quit_intent());
+            // A missing icon leaves the window as the only way in
+            let host = match TrayHost::new(&tray, tray_icon_rgba(), 32, 32) {
+                Ok(host) => Some(host),
+                Err(error) => {
+                    app_log.info(&format!("tray unavailable: {error}"));
+                    None
+                }
+            };
+            // A second launch shows this window
+            let wake = show.clone();
+            let wake_ctx = ctx.clone();
+            let _ = single.set_receiver(Box::new(move |_args| {
+                wake.request();
+                wake_ctx.request_repaint();
+            }));
+            Ok(Box::new(DesktopApp::new(
+                shell,
+                show,
+                tray,
+                host,
+                app_log,
+                options.silent,
+            )))
+        }),
+    );
+    // Release the single-instance guard whatever way the loop ended
+    let _ = platform.single_instance.release();
+    // The loop ended normally or with a window-system error
+    match result {
+        Ok(()) => EXIT_OK,
+        Err(error) => {
+            log.info(&format!("window failed: {error}"));
+            EXIT_FAILED
+        }
+    }
+}
