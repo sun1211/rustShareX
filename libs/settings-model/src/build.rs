@@ -16,6 +16,7 @@ pub fn control(id: &'static str, path: Option<&'static str>, kind: ControlKind) 
         platforms: &[],
         restart: false,
         hint: false,
+        step: None,
     }
 }
 
@@ -115,6 +116,27 @@ impl Control {
         self
     }
 
+    /// A number box moves by `step`.
+    pub fn step(mut self, step: f64) -> Self {
+        self.step = Some(step);
+        self
+    }
+
+    /// A check box shows the opposite of the stored flag.
+    pub fn inverted(mut self) -> Self {
+        // Only a check box has an inverted view
+        if let ControlKind::Check { invert } = &mut self.kind {
+            *invert = true;
+        }
+        self
+    }
+
+    /// The control belongs to the listed platforms only.
+    pub fn on(mut self, platforms: &'static [&'static str]) -> Self {
+        self.platforms = platforms;
+        self
+    }
+
     /// The control has a fixed hint.
     pub fn hinted(mut self) -> Self {
         self.hint = true;
@@ -129,5 +151,36 @@ pub fn card(id: &'static str, controls: Vec<Control>) -> Card {
 
 /// A page of cards.
 pub fn page(id: &'static str, cards: Vec<Card>) -> Page {
-    Page { id, cards }
+    Page {
+        id,
+        cards,
+        parent: None,
+    }
+}
+
+impl Page {
+    /// Lists the page under another one in the navigation tree.
+    pub fn child_of(mut self, parent: &'static str) -> Self {
+        self.parent = Some(parent);
+        self
+    }
+}
+
+/// A combo over explicit `(value, label)` choices (the original shows its own text, not the member name).
+pub fn select_labelled(id: &'static str, path: &'static str, choices: &[(&str, &str)]) -> Control {
+    let options = choices
+        .iter()
+        .map(|(value, label)| Choice {
+            value: (*value).to_owned(),
+            label: (*label).to_owned(),
+        })
+        .collect();
+    control(
+        id,
+        Some(path),
+        ControlKind::Select {
+            options,
+            numeric: false,
+        },
+    )
 }

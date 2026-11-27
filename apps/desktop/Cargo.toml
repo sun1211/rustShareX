@@ -206,6 +206,11 @@ path = "tests/e2e/visual_pipeline.rs"
 required-features = ["e2e"]
 
 [[test]]
+name = "settings_task_hotkey"
+path = "tests/e2e/settings_task_hotkey.rs"
+required-features = ["e2e"]
+
+[[test]]
 name = "settings_window"
 path = "tests/e2e/settings_window.rs"
 required-features = ["e2e"]

@@ -176,7 +176,7 @@ fn with_thumbnail_check_size_a_picture_smaller_than_the_thumbnail_is_not_thumbna
 
 /// Covers: [F-PIPE-15][FS-06-01] PerformActions runs an active external program on the saved file
 #[test]
-#[ignore = "the pipeline settings carry no external programs list: the external programs list is an actions-tab editor owned by the task settings window (B-17)"]
+#[ignore = "the tasks feature does not run the actions list yet: PerformActions needs the tasks file job to call actions::run::run_all (card R5-08 follow-up); the list editor itself is covered by settings_task_hotkey::the_action_editor_saves_a_program_after_approval"]
 fn runs_an_active_external_program_on_the_saved_file() {
     panic!("not ported yet: see the ignore reason");
 }

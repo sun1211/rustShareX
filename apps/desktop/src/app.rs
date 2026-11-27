@@ -22,7 +22,7 @@ use sx_feature_tasks::ui::PipelineWindow;
 use sx_feature_tray::TRAY_EN;
 use sx_feature_tray::menu::{TrayRows, to_tray_rows};
 use sx_feature_workflows::WORKFLOWS_EN;
-use sx_feature_workflows::ui::HotkeySettingsWindow;
+use sx_feature_workflows::ui::{HotkeySettingsWindow, TaskSettingsWindow};
 use sx_kernel::Dispatcher;
 use sx_menu_model::{Capabilities, MenuAction, MenuContext, build_tray_menu};
 use sx_platform::native::desktop::tray::{NativeTray, TrayHost};
@@ -130,6 +130,7 @@ pub fn install_main_window(
     }
     install_state_windows(shell, log);
     install_hotkey_window(shell, log, capabilities);
+    install_task_window(shell, log, capabilities);
     install_settings_window(shell, log, capabilities, settings);
     tray_menu_for(shell, capabilities, targets, false)
 }
@@ -157,6 +158,31 @@ fn install_hotkey_window(shell: &mut Shell, log: &Logger, capabilities: &Capabil
         Box::new(HotkeySettingsWindow::new(platform, Box::new(job_enabled))),
     ) {
         log.info(&format!("hotkey settings content: {error}"));
+    }
+}
+
+/// Registers the task settings window; its controls follow what this machine supports. The device and OCR lists are
+/// not provided by the host yet, so those combos show their empty-list text.
+fn install_task_window(shell: &mut Shell, log: &Logger, capabilities: &Capabilities) {
+    let capabilities = capabilities.clone();
+    // A control's feature name is a platform feature id; a name nobody knows is treated as unsupported
+    let support = move |name: &str| {
+        // Only a known and supported feature is shown as available
+        match serde_json::from_value::<PlatformFeature>(serde_json::Value::from(name)) {
+            Ok(feature) if capabilities.is_supported(feature) => Support::Yes,
+            _ => Support::No,
+        }
+    };
+    // A duplicate registration is a wiring bug; say so
+    if let Err(error) = shell.windows_mut().register(
+        ViewportKind::TaskSettings,
+        Box::new(TaskSettingsWindow::new(
+            std::env::consts::OS,
+            Box::new(support),
+            Box::new(|_| Vec::new()),
+        )),
+    ) {
+        log.info(&format!("task settings content: {error}"));
     }
 }
 

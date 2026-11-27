@@ -1,0 +1,1242 @@
+//! The page editors of the task settings window and the overlays S-SET-02a/b/c.
+//!
+//! Original: `ActionsForm`, `WatchFolderForm`, `ToastWindowButtonsForm`, `UploaderFiltersForm`. Ported from:
+//! `$TS packages/ui-dom/src/settings/task/editors.tsx`. Every `if` and `match` arm is one `render_*` call.
+
+use super::task_render::{
+    TaskDraw, control_id, listed, pick_option, render_color, render_list, render_pair, render_pending,
+    set_action, text_commit,
+};
+use super::task_state::{Overlay, TaskAction, TaskState};
+use crate::task::programs::{ProgramError, new_program, validate_program};
+use crate::task::values::parse_list;
+use egui::Ui;
+use sx_name_pattern::{NameParserType, preview_name_pattern};
+use sx_settings_model::build::words;
+use sx_settings_model::{Choice, Control};
+use sx_sharex_json::{Object, Value};
+use sx_ui_kit::a11y::make_id;
+use sx_ui_kit::widgets::{
+    ButtonVariant, DialogButton, DialogSpec, ListItem, MessageDialogSpec, MessageKind, TextFieldSpec,
+    TextKind, ToggleKind, button, dialog, list_box, message_dialog, text_field, toggle,
+};
+
+/// The editor a custom control names.
+enum Editor<'a> {
+    AfterCapture,
+    AfterUpload,
+    NamePattern,
+    StringList,
+    Buttons,
+    Filters,
+    Watch,
+    Actions,
+    List(&'a str),
+    Color(&'a str),
+    Size,
+    Region,
+    Pending,
+}
+
+/// Parses the editor string of a custom control.
+fn get_editor(editor: &str) -> Editor<'_> {
+    // Prefixed names carry their parameter; the others are fixed
+    // 1. A run-time list names its source
+    if let Some(source) = editor.strip_prefix("list:") {
+        return Editor::List(source);
+    }
+    // 2. A colour names its fallback
+    if let Some(fallback) = editor.strip_prefix("color:") {
+        return Editor::Color(fallback);
+    }
+    // 3. The fixed names
+    match editor {
+        "after-capture-flags" => Editor::AfterCapture,
+        "after-upload-flags" => Editor::AfterUpload,
+        "name-pattern" | "path:sound" | "path:folder" => Editor::NamePattern,
+        "string-list" => Editor::StringList,
+        "notification-buttons" => Editor::Buttons,
+        "uploader-filters" => Editor::Filters,
+        "watch-folders" => Editor::Watch,
+        "actions" => Editor::Actions,
+        "size" => Editor::Size,
+        "region" => Editor::Region,
+        _ => Editor::Pending,
+    }
+}
+
+/// A custom control, by editor.
+pub fn render_custom_editor(
+    ui: &mut Ui,
+    draw: &TaskDraw<'_>,
+    state: &mut TaskState,
+    control: &Control,
+    editor: &str,
+    enabled: bool,
+) -> Vec<TaskAction> {
+    // One drawing function per editor; an unnamed one draws the pending note
+    match get_editor(editor) {
+        Editor::AfterCapture => listed(render_flags(
+            ui,
+            draw,
+            control,
+            "AfterCaptureTasks",
+            "flags-capture",
+            enabled,
+        )),
+        Editor::AfterUpload => listed(render_flags(
+            ui,
+            draw,
+            control,
+            "AfterUploadTasks",
+            "flags-upload",
+            enabled,
+        )),
+        Editor::NamePattern => listed(render_pattern(ui, draw, control, editor, enabled)),
+        Editor::StringList => listed(render_string_list(ui, draw, control, enabled)),
+        Editor::Buttons => listed(render_buttons_row(ui, draw, state, control, enabled)),
+        Editor::Filters => render_filters(ui, draw, state, control),
+        Editor::Watch => listed(render_watch_list(ui, draw, state, control)),
+        Editor::Actions => listed(render_actions_list(ui, draw, state, control)),
+        Editor::List(source) => listed(render_list(ui, draw, control, source, enabled)),
+        Editor::Color(fallback) => listed(render_color(ui, draw, control, fallback, enabled)),
+        Editor::Size => listed(render_pair(
+            ui,
+            draw,
+            control,
+            &[("Width", 100.0, 2000.0), ("Height", 50.0, 2000.0)],
+            enabled,
+        )),
+        Editor::Region => listed(render_pair(
+            ui,
+            draw,
+            control,
+            &[
+                ("X", -100_000.0, 100_000.0),
+                ("Y", -100_000.0, 100_000.0),
+                ("Width", 0.0, 100_000.0),
+                ("Height", 0.0, 100_000.0),
+            ],
+            enabled,
+        )),
+        Editor::Pending => listed(render_pending(ui, draw, control)),
+    }
+}
+
+/// The members of a comma separated flag value.
+fn flags_of(stored: Option<&Value>) -> Vec<String> {
+    stored.and_then(Value::as_str).map(parse_list).unwrap_or_default()
+}
+
+/// The flag value of a member set, in the enum's order ("None" when empty).
+fn encode_flags(members: &[&str], on: &[String]) -> String {
+    let chosen: Vec<&str> = members
+        .iter()
+        .copied()
+        .filter(|m| on.iter().any(|o| o == m))
+        .collect();
+    // No flag at all is the enum's zero member
+    if chosen.is_empty() {
+        return "None".to_owned();
+    }
+    chosen.join(", ")
+}
+
+/// One check box per member of a flags enum.
+fn render_flags(
+    ui: &mut Ui,
+    draw: &TaskDraw<'_>,
+    control: &Control,
+    enum_name: &str,
+    prefix: &str,
+    enabled: bool,
+) -> Option<TaskAction> {
+    let members: Vec<&str> = sx_config::enum_def(enum_name)
+        .map(|d| d.members.iter().copied().filter(|m| *m != "None").collect())
+        .unwrap_or_default();
+    let before = flags_of(draw.stored(control));
+    let mut on = before.clone();
+    // Toggling a member rewrites the whole value
+    for member in &members {
+        let mut shown = before.iter().any(|b| b == member);
+        let was = shown;
+        toggle(
+            ui,
+            draw.theme,
+            &make_id(&[prefix, member]),
+            &words(member),
+            &mut shown,
+            ToggleKind::Checkbox,
+            enabled,
+        );
+        on.retain(|o| o != member || shown);
+        // A newly checked member joins the set
+        if shown && !was {
+            on.push((*member).to_owned());
+        }
+    }
+    let next = encode_flags(&members, &on);
+    let prior = encode_flags(&members, &before);
+    (next != prior)
+        .then(|| set_action(control, Value::from(next)))
+        .flatten()
+}
+
+/// The expansion of a name pattern with the sample window and the current time.
+fn get_preview(pattern: &str) -> String {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| i64::try_from(d.as_millis()).unwrap_or(0))
+        .unwrap_or(0);
+    preview_name_pattern(pattern, now, 0, NameParserType::FileName).unwrap_or_default()
+}
+
+/// A text box; patterns also show their live preview.
+fn render_pattern(
+    ui: &mut Ui,
+    draw: &TaskDraw<'_>,
+    control: &Control,
+    editor: &str,
+    enabled: bool,
+) -> Option<TaskAction> {
+    let before = draw
+        .stored(control)
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    let label = draw.i18n.tr(&control.label_key());
+    let text = text_commit(ui, draw, &control_id(control), &label, &before, enabled);
+    // Only the patterns have a preview
+    if editor == "name-pattern" {
+        render_preview(ui, draw, text.as_deref().unwrap_or(&before));
+    }
+    text.and_then(|t| set_action(control, Value::from(t)))
+}
+
+/// The live preview under a pattern box.
+fn render_preview(ui: &mut Ui, draw: &TaskDraw<'_>, pattern: &str) {
+    ui.weak(format!(
+        "{} {}",
+        draw.i18n.tr("wf-task-preview"),
+        get_preview(pattern)
+    ));
+}
+
+/// A comma separated list as a text box.
+fn render_string_list(
+    ui: &mut Ui,
+    draw: &TaskDraw<'_>,
+    control: &Control,
+    enabled: bool,
+) -> Option<TaskAction> {
+    // The stored items, then the box over them
+    let items: Vec<String> = draw
+        .stored(control)
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect())
+        .unwrap_or_default();
+    let label = draw.i18n.tr(&control.label_key());
+    let text = text_commit(ui, draw, &control_id(control), &label, &items.join(", "), enabled);
+    text.and_then(|t| {
+        set_action(
+            control,
+            Value::from(parse_list(&t).into_iter().map(Value::from).collect::<Vec<_>>()),
+        )
+    })
+}
+
+/// The rows of a list value.
+fn rows_of(draw: &TaskDraw<'_>, control: &Control) -> Vec<Value> {
+    draw.stored(control)
+        .and_then(Value::as_array)
+        .map(<[Value]>::to_vec)
+        .unwrap_or_default()
+}
+
+/// A text member of an entry.
+fn text_member(entry: &Value, key: &str) -> String {
+    entry
+        .as_object()
+        .and_then(|o| o.get(key))
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned()
+}
+
+/// A flag member of an entry.
+fn flag_member(entry: &Value, key: &str) -> bool {
+    entry
+        .as_object()
+        .and_then(|o| o.get(key))
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+}
+
+/// The entry with one member replaced.
+fn with_member(entry: &Value, key: &str, value: Value) -> Value {
+    let mut object = entry.as_object().cloned().unwrap_or_else(Object::new);
+    object.insert(key, value);
+    Value::Object(object)
+}
+
+/// The list with the row at `index` replaced (appended when `None`).
+fn saved_row(rows: &[Value], index: Option<usize>, entry: Value) -> Value {
+    let mut next = rows.to_vec();
+    // An edit replaces the row, an add appends
+    match index.and_then(|i| next.get_mut(i)) {
+        Some(slot) => *slot = entry,
+        None => next.push(entry),
+    }
+    Value::from(next)
+}
+
+/// The list without the row at `index`.
+fn without_row(rows: &[Value], index: usize) -> Value {
+    let kept: Vec<Value> = rows
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| *i != index)
+        .map(|(_, r)| r.clone())
+        .collect();
+    Value::from(kept)
+}
+
+/// A list box over labels; the clicked row is remembered.
+fn render_rows(
+    ui: &mut Ui,
+    draw: &TaskDraw<'_>,
+    prefix: &str,
+    label: &str,
+    labels: &[String],
+    state: &mut TaskState,
+) {
+    let ids: Vec<String> = (0..labels.len())
+        .map(|i| make_id(&[prefix, "row", &i.to_string()]))
+        .collect();
+    let items: Vec<ListItem<'_>> = ids
+        .iter()
+        .zip(labels)
+        .map(|(id, text)| ListItem { id, label: text })
+        .collect();
+    let chosen = list_box(
+        ui,
+        draw.theme,
+        &make_id(&[prefix, "list"]),
+        label,
+        &items,
+        state.row,
+    );
+    // Clicking a row selects it
+    if let Some(index) = chosen {
+        state.row = Some(index);
+    }
+}
+
+/// A row of buttons; the position of the pressed one.
+fn render_buttons(ui: &mut Ui, draw: &TaskDraw<'_>, prefix: &str, items: &[(&str, bool)]) -> Option<usize> {
+    let mut pressed = None;
+    ui.horizontal(|ui| {
+        // One button per entry, labelled by its name
+        for (position, (name, enabled)) in items.iter().enumerate() {
+            let response = button(
+                ui,
+                draw.theme,
+                &make_id(&[prefix, name]),
+                &draw.i18n.tr(&format!("wf-task-{name}")),
+                ButtonVariant::Default,
+                false,
+                *enabled,
+            );
+            pressed = pressed.or(response.clicked().then_some(position));
+        }
+    });
+    pressed
+}
+
+/// The valid selected row of a list of `count` rows.
+fn get_selected(state: &TaskState, count: usize) -> Option<usize> {
+    state.row.filter(|i| *i < count)
+}
+
+/// S-SET-02a list: the programs with their active flag, and the Add, Edit, Remove and Duplicate buttons.
+fn render_actions_list(
+    ui: &mut Ui,
+    draw: &TaskDraw<'_>,
+    state: &mut TaskState,
+    control: &Control,
+) -> Option<TaskAction> {
+    let rows = rows_of(draw, control);
+    let path = control.path.unwrap_or("ExternalPrograms");
+    let toggled = render_program_checks(ui, draw, path, &rows);
+    let selected = get_selected(state, rows.len());
+    let has = selected.is_some();
+    let pressed = render_buttons(
+        ui,
+        draw,
+        "program",
+        &[("add", true), ("edit", has), ("remove", has), ("duplicate", has)],
+    );
+    // The button press becomes an overlay or a rewritten list
+    let reply = act_on_programs(state, (path, &rows), selected, pressed);
+    toggled.or(reply)
+}
+
+/// The active check box of each program; a change rewrites the list.
+fn render_program_checks(ui: &mut Ui, draw: &TaskDraw<'_>, path: &str, rows: &[Value]) -> Option<TaskAction> {
+    let mut action = None;
+    // Each program has its own active check box
+    for (index, row) in rows.iter().enumerate() {
+        let mut active = flag_member(row, "IsActive");
+        let before = active;
+        toggle(
+            ui,
+            draw.theme,
+            &make_id(&["program", "active", &index.to_string()]),
+            &text_member(row, "Name"),
+            &mut active,
+            ToggleKind::Checkbox,
+            true,
+        );
+        // The check box rewrites the list with the flag changed
+        if active != before {
+            action = Some(row_action(
+                path,
+                saved_row(
+                    rows,
+                    Some(index),
+                    with_member(row, "IsActive", Value::from(active)),
+                ),
+            ));
+        }
+    }
+    action
+}
+
+/// A `Set` of a list path.
+fn row_action(path: &str, value: Value) -> TaskAction {
+    TaskAction::Set {
+        path: path.to_owned(),
+        value,
+    }
+}
+
+/// What a button of the actions list does: Add and Edit open the overlay; Remove and Duplicate rewrite the list.
+fn act_on_programs(
+    state: &mut TaskState,
+    (path, rows): (&str, &[Value]),
+    selected: Option<usize>,
+    pressed: Option<usize>,
+) -> Option<TaskAction> {
+    let row = selected.and_then(|i| rows.get(i).map(|r| (i, r.clone())));
+    // One arm per button
+    match (pressed, row) {
+        (Some(0), _) => {
+            state.overlay = Some(Overlay::Program {
+                path: path.to_owned(),
+                index: None,
+                program: new_program(),
+                error: None,
+            });
+            None
+        }
+        (Some(1), Some((index, program))) => {
+            state.overlay = Some(Overlay::Program {
+                path: path.to_owned(),
+                index: Some(index),
+                program,
+                error: None,
+            });
+            None
+        }
+        (Some(2), Some((index, _))) => {
+            // The removed row cannot stay selected
+            state.row = None;
+            Some(row_action(path, without_row(rows, index)))
+        }
+        (Some(3), Some((_, program))) => Some(row_action(path, saved_row(rows, None, program))),
+        _ => None,
+    }
+}
+
+/// S-SET-02b list: the watch folders and the Add, Edit and Remove buttons.
+fn render_watch_list(
+    ui: &mut Ui,
+    draw: &TaskDraw<'_>,
+    state: &mut TaskState,
+    control: &Control,
+) -> Option<TaskAction> {
+    let rows = rows_of(draw, control);
+    let path = control.path.unwrap_or("WatchFolderList");
+    let labels: Vec<String> = rows
+        .iter()
+        .map(|r| format!("{}  {}", text_member(r, "FolderPath"), text_member(r, "Filter")))
+        .collect();
+    render_rows(
+        ui,
+        draw,
+        "watch",
+        &draw.i18n.tr(&control.label_key()),
+        &labels,
+        state,
+    );
+    let selected = get_selected(state, rows.len());
+    let has = selected.is_some();
+    let pressed = render_buttons(
+        ui,
+        draw,
+        "watch",
+        &[("add", true), ("edit", has), ("remove", has)],
+    );
+    // The button press becomes an overlay or a rewritten list
+    act_on_watch(state, (path, &rows), selected, pressed)
+}
+
+/// What a button of the watch folder list does: Add and Edit open the overlay; Remove rewrites the list.
+fn act_on_watch(
+    state: &mut TaskState,
+    (path, rows): (&str, &[Value]),
+    selected: Option<usize>,
+    pressed: Option<usize>,
+) -> Option<TaskAction> {
+    let row = selected.and_then(|i| rows.get(i).map(|r| (i, r.clone())));
+    // One arm per button
+    match (pressed, row) {
+        (Some(0), _) => {
+            state.overlay = Some(Overlay::Watch {
+                path: path.to_owned(),
+                index: None,
+                watch: new_watch(),
+            });
+            None
+        }
+        (Some(1), Some((index, watch))) => {
+            state.overlay = Some(Overlay::Watch {
+                path: path.to_owned(),
+                index: Some(index),
+                watch,
+            });
+            None
+        }
+        (Some(2), Some((index, _))) => {
+            // The removed row cannot stay selected
+            state.row = None;
+            Some(row_action(path, without_row(rows, index)))
+        }
+        _ => None,
+    }
+}
+
+/// A fresh watch folder as the Add button starts it.
+fn new_watch() -> Value {
+    let mut object = Object::new();
+    // The original's defaults for a new folder
+    object.insert("Filter", Value::from("*.*"));
+    object.insert("IncludeSubdirectories", Value::from(true));
+    object.insert("MoveFilesToScreenshotsFolder", Value::from(false));
+    Value::Object(object)
+}
+
+/// The notification buttons row: the summary and Configure.
+fn render_buttons_row(
+    ui: &mut Ui,
+    draw: &TaskDraw<'_>,
+    state: &mut TaskState,
+    control: &Control,
+    enabled: bool,
+) -> Option<TaskAction> {
+    let rows = rows_of(draw, control);
+    let actions: Vec<String> = rows.iter().map(|r| text_member(r, "Action")).collect();
+    let summary = get_summary(draw, &actions);
+    let pressed = ui
+        .horizontal(|ui| {
+            ui.label(summary);
+            button(
+                ui,
+                draw.theme,
+                &make_id(&["toast", "buttons", "configure"]),
+                &draw.i18n.tr("wf-task-configure"),
+                ButtonVariant::Default,
+                false,
+                enabled,
+            )
+        })
+        .inner;
+    // Configure edits a copy; Save writes it back
+    if pressed.clicked() {
+        state.overlay = Some(Overlay::Buttons {
+            path: control.path.unwrap_or_default().to_owned(),
+            draft: actions,
+            selected: None,
+            adding: false,
+        });
+    }
+    None
+}
+
+/// "Copy URL, Open" or "None".
+fn get_summary(draw: &TaskDraw<'_>, actions: &[String]) -> String {
+    // Without buttons the row says so
+    if actions.is_empty() {
+        return draw.i18n.tr("wf-task-none");
+    }
+    actions.iter().map(|a| words(a)).collect::<Vec<_>>().join(", ")
+}
+
+/// The uploader filters: rows, two boxes and Add, Update and Remove.
+fn render_filters(
+    ui: &mut Ui,
+    draw: &TaskDraw<'_>,
+    state: &mut TaskState,
+    control: &Control,
+) -> Vec<TaskAction> {
+    let rows = rows_of(draw, control);
+    let path = control
+        .path
+        .unwrap_or("UploadSettings.UploaderFilters")
+        .to_owned();
+    let labels: Vec<String> = rows
+        .iter()
+        .map(|r| format!("{}: {}", text_member(r, "Uploader"), extensions_text(r)))
+        .collect();
+    let before = state.row;
+    render_rows(
+        ui,
+        draw,
+        "filter",
+        &draw.i18n.tr("wf-task-filters"),
+        &labels,
+        state,
+    );
+    // Selecting a row loads it into the two boxes for Update
+    load_filter_boxes(state, &rows, before);
+    render_filter_boxes(ui, draw, state);
+    let selected = get_selected(state, rows.len());
+    let has = selected.is_some();
+    let pressed = render_buttons(
+        ui,
+        draw,
+        "filter",
+        &[("add", true), ("update", has), ("remove", has)],
+    );
+    // The button press becomes a rewritten list
+    act_on_filters(state, (&path, &rows), selected, pressed)
+        .into_iter()
+        .collect()
+}
+
+/// Loads the chosen filter into the two boxes when the choice moved.
+fn load_filter_boxes(state: &mut TaskState, rows: &[Value], before: Option<usize>) {
+    // An unchanged choice keeps what the user typed
+    if state.row == before {
+        return;
+    }
+    let row = state.row.and_then(|i| rows.get(i));
+    state.filter_uploader = row.map(|r| text_member(r, "Uploader")).unwrap_or_default();
+    state.filter_extensions = row.map(extensions_text).unwrap_or_default();
+}
+
+/// What a button of the filters editor does: Add appends, Update replaces the row, Remove drops it.
+fn act_on_filters(
+    state: &mut TaskState,
+    (path, rows): (&str, &[Value]),
+    selected: Option<usize>,
+    pressed: Option<usize>,
+) -> Option<TaskAction> {
+    let entry = filter_entry(state);
+    // One arm per button
+    let next = match (pressed, selected) {
+        (Some(0), _) => Some(saved_row(rows, None, entry)),
+        (Some(1), Some(index)) => Some(saved_row(rows, Some(index), entry)),
+        (Some(2), Some(index)) => Some(without_row(rows, index)),
+        _ => None,
+    };
+    // Remove forgets the row
+    if pressed == Some(2) {
+        state.row = None;
+    }
+    next.map(|value| row_action(path, value))
+}
+
+/// The extensions of a filter as text.
+fn extensions_text(filter: &Value) -> String {
+    let list: Vec<String> = filter
+        .as_object()
+        .and_then(|o| o.get("Extensions"))
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect())
+        .unwrap_or_default();
+    list.join(", ")
+}
+
+/// The filter the two boxes describe.
+fn filter_entry(state: &TaskState) -> Value {
+    let mut object = Object::new();
+    object.insert("Uploader", Value::from(state.filter_uploader.as_str()));
+    object.insert(
+        "Extensions",
+        Value::from(
+            parse_list(&state.filter_extensions)
+                .into_iter()
+                .map(Value::from)
+                .collect::<Vec<_>>(),
+        ),
+    );
+    Value::Object(object)
+}
+
+/// A labelled text box over a draft string.
+fn edit_text(ui: &mut Ui, draw: &TaskDraw<'_>, id: &str, label: &str, text: &mut String) {
+    let spec = TextFieldSpec {
+        id,
+        label,
+        hint: "",
+        kind: TextKind::Single,
+        invalid: false,
+        enabled: true,
+        width: 380.0,
+    };
+    text_field(ui, draw.theme, &spec, text);
+}
+
+/// The two boxes of the filter editor.
+fn render_filter_boxes(ui: &mut Ui, draw: &TaskDraw<'_>, state: &mut TaskState) {
+    edit_text(
+        ui,
+        draw,
+        &make_id(&["filter", "uploader"]),
+        &draw.i18n.tr("wf-task-filter-uploader"),
+        &mut state.filter_uploader,
+    );
+    edit_text(
+        ui,
+        draw,
+        &make_id(&["filter", "extensions"]),
+        &draw.i18n.tr("wf-task-filter-extensions"),
+        &mut state.filter_extensions,
+    );
+}
+
+/// The overlay on show, and what its buttons asked for.
+pub fn render_overlay(ui: &mut Ui, draw: &TaskDraw<'_>, state: &mut TaskState) -> Vec<TaskAction> {
+    // Nothing on show draws nothing
+    let Some(overlay) = state.overlay.clone() else {
+        // No overlay
+        return Vec::new();
+    };
+    // One drawing function per overlay
+    match overlay {
+        Overlay::Program {
+            path,
+            index,
+            program,
+            error,
+        } => render_program_overlay(ui, draw, state, (path, index, program, error)),
+        Overlay::Watch { path, index, watch } => render_watch_overlay(ui, draw, state, (path, index, watch)),
+        Overlay::Buttons {
+            path,
+            draft,
+            selected,
+            adding,
+        } => render_buttons_overlay(ui, draw, state, (path, draft, selected, adding)),
+        Overlay::Approve { path, list, names } => render_approve(ui, draw, state, (path, list, names)),
+    }
+}
+
+/// The dialog frame shared by the overlays: Cancel and Save in the footer; `Some(true)` = Save, `Some(false)` = Cancel.
+fn render_frame(
+    ui: &mut Ui,
+    draw: &TaskDraw<'_>,
+    id: &str,
+    title: &str,
+    body: impl FnOnce(&mut Ui),
+) -> Option<bool> {
+    let spec = DialogSpec {
+        id: &make_id(&[id]),
+        title,
+        width: 520.0,
+        dismissable: true,
+        role: egui::accesskit::Role::Dialog,
+        child_focus: false,
+    };
+    let outcome = dialog(ui.ctx(), draw.theme, &spec, |ui| {
+        ui.heading(title);
+        body(ui);
+        ui.horizontal(|ui| {
+            let cancel = button(
+                ui,
+                draw.theme,
+                &make_id(&[id, "cancel"]),
+                &draw.i18n.tr("wf-task-cancel"),
+                ButtonVariant::Default,
+                false,
+                true,
+            );
+            let save = button(
+                ui,
+                draw.theme,
+                &make_id(&[id, "save"]),
+                &draw.i18n.tr("wf-task-save"),
+                ButtonVariant::Default,
+                true,
+                true,
+            );
+            (cancel.clicked(), save.clicked())
+        })
+        .inner
+    });
+    let (cancel, save) = outcome.inner;
+    // Save wins over Cancel; Escape cancels
+    save.then_some(true)
+        .or((cancel || outcome.cancelled).then_some(false))
+}
+
+/// A text member edited in place.
+fn edit_member(ui: &mut Ui, draw: &TaskDraw<'_>, entry: &mut Value, key: &str, prefix: &str, name: &str) {
+    let mut text = text_member(entry, key);
+    let before = text.clone();
+    edit_text(
+        ui,
+        draw,
+        &make_id(&[prefix, name]),
+        &draw.i18n.tr(&format!("wf-task-{prefix}-{name}")),
+        &mut text,
+    );
+    // Only a change rewrites the entry
+    if text != before {
+        *entry = with_member(entry, key, Value::from(text));
+    }
+}
+
+/// A flag member edited in place.
+fn edit_flag(ui: &mut Ui, draw: &TaskDraw<'_>, entry: &mut Value, key: &str, prefix: &str, name: &str) {
+    let mut on = flag_member(entry, key);
+    let before = on;
+    toggle(
+        ui,
+        draw.theme,
+        &make_id(&[prefix, name]),
+        &draw.i18n.tr(&format!("wf-task-{prefix}-{name}")),
+        &mut on,
+        ToggleKind::Checkbox,
+        true,
+    );
+    // Only a change rewrites the entry
+    if on != before {
+        *entry = with_member(entry, key, Value::from(on));
+    }
+}
+
+/// The text of a validation error.
+fn get_error_text(draw: &TaskDraw<'_>, error: ProgramError) -> String {
+    // The name is checked before the path
+    match error {
+        ProgramError::Name => draw.i18n.tr("wf-task-program-name-empty"),
+        ProgramError::Path => draw.i18n.tr("wf-task-program-path-empty"),
+    }
+}
+
+/// S-SET-02a: the action editor.
+fn render_program_overlay(
+    ui: &mut Ui,
+    draw: &TaskDraw<'_>,
+    state: &mut TaskState,
+    (path, index, program, error): (String, Option<usize>, Value, Option<ProgramError>),
+) -> Vec<TaskAction> {
+    let mut draft = program.clone();
+    let title = draw.i18n.tr(&get_program_title(index));
+    let result = render_frame(ui, draw, "s-set-02a", &title, |ui| {
+        edit_member(ui, draw, &mut draft, "Name", "program", "name");
+        // The error of the offending box sits under it
+        if error == Some(ProgramError::Name) {
+            ui.colored_label(
+                draw.theme.palette().error,
+                get_error_text(draw, ProgramError::Name),
+            );
+        }
+        edit_member(ui, draw, &mut draft, "Path", "program", "path");
+        // The path box has its own error
+        if error == Some(ProgramError::Path) {
+            ui.colored_label(
+                draw.theme.palette().error,
+                get_error_text(draw, ProgramError::Path),
+            );
+        }
+        edit_member(ui, draw, &mut draft, "Args", "program", "args");
+        edit_member(ui, draw, &mut draft, "OutputExtension", "program", "output");
+        edit_member(ui, draw, &mut draft, "Extensions", "program", "extensions");
+        edit_flag(ui, draw, &mut draft, "HiddenWindow", "program", "hidden");
+        edit_flag(ui, draw, &mut draft, "DeleteInputFile", "program", "delete-input");
+    });
+    // The draft lives on in the state while the dialog is open
+    state.overlay = Some(Overlay::Program {
+        path: path.clone(),
+        index,
+        program: draft.clone(),
+        error,
+    });
+    // Save validates and writes; Cancel drops the draft
+    match result {
+        Some(true) => save_program(draw, state, (path, index, draft)),
+        Some(false) => close_overlay(state),
+        None => Vec::new(),
+    }
+}
+
+/// The translation key of the action editor's title.
+fn get_program_title(index: Option<usize>) -> String {
+    // A new entry or an existing one
+    match index {
+        None => "wf-task-program-add".to_owned(),
+        Some(_) => "wf-task-program-edit".to_owned(),
+    }
+}
+
+/// Save of the action editor: an invalid entry shows its error, a valid one is written into the list.
+fn save_program(
+    draw: &TaskDraw<'_>,
+    state: &mut TaskState,
+    (path, index, draft): (String, Option<usize>, Value),
+) -> Vec<TaskAction> {
+    let problem = validate_program(&draft);
+    // An invalid entry shows the inline error instead of closing
+    if problem.is_some() {
+        state.overlay = Some(Overlay::Program {
+            path,
+            index,
+            program: draft,
+            error: problem,
+        });
+        // Stay in the editor
+        return Vec::new();
+    }
+    let rows = sx_settings_model::read_path(draw.config, &path)
+        .and_then(Value::as_array)
+        .map(<[Value]>::to_vec)
+        .unwrap_or_default();
+    state.overlay = None;
+    vec![TaskAction::Set {
+        path,
+        value: saved_row(&rows, index, draft),
+    }]
+}
+
+/// S-SET-02b: the watch folder editor.
+fn render_watch_overlay(
+    ui: &mut Ui,
+    draw: &TaskDraw<'_>,
+    state: &mut TaskState,
+    (path, index, watch): (String, Option<usize>, Value),
+) -> Vec<TaskAction> {
+    let mut draft = watch.clone();
+    let title = draw.i18n.tr(&get_watch_title(index));
+    let result = render_frame(ui, draw, "s-set-02b", &title, |ui| {
+        edit_member(ui, draw, &mut draft, "FolderPath", "watch", "folder");
+        edit_member(ui, draw, &mut draft, "Filter", "watch", "filter");
+        edit_flag(ui, draw, &mut draft, "IncludeSubdirectories", "watch", "subdirs");
+        edit_flag(
+            ui,
+            draw,
+            &mut draft,
+            "MoveFilesToScreenshotsFolder",
+            "watch",
+            "move",
+        );
+    });
+    state.overlay = Some(Overlay::Watch {
+        path: path.clone(),
+        index,
+        watch: draft.clone(),
+    });
+    // Save writes the row; Cancel drops the draft
+    match result {
+        Some(true) => save_row(draw, state, (path, index, draft)),
+        Some(false) => close_overlay(state),
+        None => Vec::new(),
+    }
+}
+
+/// The translation key of the watch folder editor's title.
+fn get_watch_title(index: Option<usize>) -> String {
+    // A new folder or an existing one
+    match index {
+        None => "wf-task-watch-add".to_owned(),
+        Some(_) => "wf-task-watch-edit".to_owned(),
+    }
+}
+
+/// The toast actions that can still be added: every one but "close", not in the draft yet.
+fn get_available(draft: &[String]) -> Vec<Choice> {
+    sx_config::enum_def("ToastClickAction")
+        .map(|d| {
+            d.members
+                .iter()
+                .copied()
+                .filter(|m| *m != "CloseNotification" && !draft.iter().any(|a| a == m))
+                .map(|m| Choice {
+                    value: m.to_owned(),
+                    label: words(m),
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// The list with the entry at `from` moved by `delta`; `None` at the ends.
+fn moved(draft: &[String], from: usize, delta: isize) -> Option<(Vec<String>, usize)> {
+    // The target must stay inside the list
+    let to = from.checked_add_signed(delta).filter(|t| *t < draft.len())?;
+    // Take the entry out and put it back at its new place
+    let mut next = draft.to_vec();
+    let item = next.remove(from);
+    next.insert(to, item);
+    Some((next, to))
+}
+
+/// S-SET-02c: the notification buttons on a draft.
+fn render_buttons_overlay(
+    ui: &mut Ui,
+    draw: &TaskDraw<'_>,
+    state: &mut TaskState,
+    (path, draft, selected, adding): (String, Vec<String>, Option<usize>, bool),
+) -> Vec<TaskAction> {
+    let mut next = (draft.clone(), selected, adding);
+    let title = draw.i18n.tr("wf-task-buttons-title");
+    let result = render_frame(ui, draw, "s-set-02c", &title, |ui| {
+        next = render_buttons_body(ui, draw, &draft, selected, adding);
+    });
+    state.overlay = Some(Overlay::Buttons {
+        path: path.clone(),
+        draft: next.0.clone(),
+        selected: next.1,
+        adding: next.2,
+    });
+    // Save writes the draft back, keeping the extra fields of the rows that stay
+    match result {
+        Some(true) => save_buttons(draw, state, path, &next.0),
+        Some(false) => close_overlay(state),
+        None => Vec::new(),
+    }
+}
+
+/// The stored rows of a draft: a row that exists keeps its fields, a new action starts plain.
+fn button_rows(draft: &[String], current: &[Value]) -> Vec<Value> {
+    draft
+        .iter()
+        .map(|action| {
+            // A new action starts plain: it does not close the toast
+            current
+                .iter()
+                .find(|r| text_member(r, "Action") == *action)
+                .cloned()
+                .unwrap_or_else(|| {
+                    let mut row = Object::new();
+                    // The two members of a plain button
+                    row.insert("Action", Value::from(action.as_str()));
+                    row.insert("DismissNotification", Value::from(false));
+                    Value::Object(row)
+                })
+        })
+        .collect()
+}
+
+/// The list, the empty note, the toolbar and the add menu of S-SET-02c; the next draft, row and menu state.
+fn render_buttons_body(
+    ui: &mut Ui,
+    draw: &TaskDraw<'_>,
+    draft: &[String],
+    selected: Option<usize>,
+    adding: bool,
+) -> (Vec<String>, Option<usize>, bool) {
+    let labels: Vec<String> = draft.iter().map(|a| words(a)).collect();
+    let ids: Vec<String> = (0..labels.len())
+        .map(|i| make_id(&["toast", "button", &i.to_string()]))
+        .collect();
+    let items: Vec<ListItem<'_>> = ids
+        .iter()
+        .zip(&labels)
+        .map(|(id, text)| ListItem { id, label: text })
+        .collect();
+    let chosen = list_box(
+        ui,
+        draw.theme,
+        &make_id(&["toast", "buttons", "list"]),
+        &draw.i18n.tr("wf-task-buttons-title"),
+        &items,
+        selected,
+    );
+    let mut state = (draft.to_vec(), chosen.or(selected), adding);
+    // An empty list explains what that means
+    ui.weak(draw.i18n.tr(&get_empty_key(draft.len())));
+    let has = state.1.is_some_and(|i| i < draft.len());
+    let pressed = render_buttons(
+        ui,
+        draw,
+        "toast-buttons",
+        &[("add", true), ("remove", has), ("up", has), ("down", has)],
+    );
+    let row = state.1.filter(|i| *i < draft.len());
+    apply_button(&mut state, draft, pressed, row);
+    // The add menu lists the toast actions not added yet
+    if state.2 {
+        state = render_add_menu(ui, draw, state);
+    }
+    state
+}
+
+/// Moves a draft row when it has a neighbour.
+fn apply_move(state: &mut (Vec<String>, Option<usize>, bool), draft: &[String], index: usize, delta: isize) {
+    // At the ends there is nothing to swap with
+    if let Some((list, to)) = moved(draft, index, delta) {
+        state.0 = list;
+        state.1 = Some(to);
+    }
+}
+
+/// The key of the note under the list.
+fn get_empty_key(count: usize) -> String {
+    // A non-empty list needs no explanation
+    match count {
+        0 => "wf-task-buttons-empty".to_owned(),
+        _ => "wf-task-buttons-hint".to_owned(),
+    }
+}
+
+/// The add menu as a combo over the actions left; picking one appends it.
+fn render_add_menu(
+    ui: &mut Ui,
+    draw: &TaskDraw<'_>,
+    mut state: (Vec<String>, Option<usize>, bool),
+) -> (Vec<String>, Option<usize>, bool) {
+    let available = get_available(&state.0);
+    let picked = pick_option(
+        ui,
+        draw,
+        (
+            &make_id(&["toast", "buttons", "menu"]),
+            &draw.i18n.tr("wf-task-add"),
+        ),
+        &available,
+        None,
+        (&draw.i18n.tr("wf-task-choose"), true),
+    );
+    // A picked action joins the draft and closes the menu
+    if let Some(action) = picked {
+        add_action(&mut state, action);
+    }
+    state
+}
+
+/// Review RF-24: the user approves or declines the programs a change would add.
+fn render_approve(
+    ui: &mut Ui,
+    draw: &TaskDraw<'_>,
+    state: &mut TaskState,
+    (path, list, names): (String, Value, Vec<String>),
+) -> Vec<TaskAction> {
+    let message = format!(
+        "{}\n{}",
+        draw.i18n.tr("wf-task-approve-message"),
+        names.join("\n")
+    );
+    let cancel = draw.i18n.tr("wf-task-cancel");
+    let allow = draw.i18n.tr("wf-task-approve-allow");
+    let buttons = [
+        DialogButton {
+            id: &make_id(&["approve", "cancel"]),
+            label: &cancel,
+            primary: false,
+        },
+        DialogButton {
+            id: &make_id(&["approve", "allow"]),
+            label: &allow,
+            primary: true,
+        },
+    ];
+    let spec = MessageDialogSpec {
+        id: &make_id(&["approve", "dialog"]),
+        title: &draw.i18n.tr("wf-task-approve-title"),
+        message: &message,
+        kind: MessageKind::Warning,
+        buttons: &buttons,
+        default: 0,
+        cancel: Some(0),
+    };
+    let answer = message_dialog(ui.ctx(), draw.theme, &spec);
+    // Allow saves the list as the window asked; anything else keeps the old one
+    match answer {
+        Some(1) => finish_with(state, TaskAction::Approved { path, value: list }),
+        Some(_) => close_overlay(state),
+        None => Vec::new(),
+    }
+}
+
+/// Closes the overlay without a reply.
+fn close_overlay(state: &mut TaskState) -> Vec<TaskAction> {
+    state.overlay = None;
+    Vec::new()
+}
+
+/// Closes the overlay with one reply.
+fn finish_with(state: &mut TaskState, action: TaskAction) -> Vec<TaskAction> {
+    state.overlay = None;
+    vec![action]
+}
+
+/// Saves a row of a list path from the stored list and closes the overlay.
+fn save_row(
+    draw: &TaskDraw<'_>,
+    state: &mut TaskState,
+    (path, index, row): (String, Option<usize>, Value),
+) -> Vec<TaskAction> {
+    let rows = sx_settings_model::read_path(draw.config, &path)
+        .and_then(Value::as_array)
+        .map(<[Value]>::to_vec)
+        .unwrap_or_default();
+    finish_with(state, row_action(&path, saved_row(&rows, index, row)))
+}
+
+/// Saves the toast buttons from the draft and closes the overlay.
+fn save_buttons(
+    draw: &TaskDraw<'_>,
+    state: &mut TaskState,
+    path: String,
+    draft: &[String],
+) -> Vec<TaskAction> {
+    let current = sx_settings_model::read_path(draw.config, &path)
+        .and_then(Value::as_array)
+        .map(<[Value]>::to_vec)
+        .unwrap_or_default();
+    finish_with(
+        state,
+        row_action(&path, Value::from(button_rows(draft, &current))),
+    )
+}
+
+/// Applies a button of the add-button toolbar to the draft.
+fn apply_button(
+    state: &mut (Vec<String>, Option<usize>, bool),
+    draft: &[String],
+    pressed: Option<usize>,
+    row: Option<usize>,
+) {
+    // Add opens the menu; Remove, up and down rewrite the draft
+    match (pressed, row) {
+        (Some(0), _) => state.2 = true,
+        (Some(1), Some(index)) => remove_at(state, index),
+        (Some(2), Some(index)) => apply_move(state, draft, index, -1),
+        (Some(3), Some(index)) => apply_move(state, draft, index, 1),
+        _ => {}
+    }
+}
+
+/// Drops a draft row and its selection.
+fn remove_at(state: &mut (Vec<String>, Option<usize>, bool), index: usize) {
+    state.0.remove(index);
+    state.1 = None;
+}
+
+/// Appends a picked action to the draft and closes the menu.
+fn add_action(state: &mut (Vec<String>, Option<usize>, bool), action: String) {
+    state.0.push(action);
+    state.2 = false;
+}

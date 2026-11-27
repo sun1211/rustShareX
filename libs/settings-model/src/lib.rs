@@ -111,6 +111,8 @@ pub struct Control {
     pub restart: bool,
     /// A fixed hint under the control.
     pub hint: bool,
+    /// The step of a number box (the window's default when `None`).
+    pub step: Option<f64>,
 }
 
 impl Control {
@@ -143,6 +145,8 @@ pub struct Page {
     pub id: &'static str,
     /// The cards, top to bottom.
     pub cards: Vec<Card>,
+    /// The page this one is listed under in the navigation tree.
+    pub parent: Option<&'static str>,
 }
 
 impl Page {

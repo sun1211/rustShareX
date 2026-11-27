@@ -1714,9 +1714,9 @@ Blockers: -
 
 ### Lane B · UI critical path: widgets → shell → E2E harness → every screen and its E2E suite
 
-Current step: B-17 (B-12 BLOCKED on OI-B1)
+Current step: B-18 (B-12 BLOCKED on OI-B1)
 Last completed: B-10 (2026-11-27; `cargo xtask ci` exit 0, 2676 tests pass, 0 fail)
-Next action: B-12 is BLOCKED on OI-B1; B-16 DONE; continue with B-17 · see §0.3 · its Check line
+Next action: B-12 is BLOCKED on OI-B1; B-17 DONE; continue with B-18 · see §0.3 · its Check line
 
 | Step | Status (TODO/DOING/DONE/BLOCKED) | Check result | Notes |
 |------|----------------------------------|--------------|-------|
@@ -1737,7 +1737,7 @@ Next action: B-12 is BLOCKED on OI-B1; B-16 DONE; continue with B-17 · see §0.
 | B-14 R5-12 | DONE | pass (2026-11-27): ci exit 0, 2865 tests; trace R5-12 36 ids 0 gaps; e2e pipeline_windows 2 pass | Only file-exists dialog opens end to end; other dialogs need queue questions + R5-13 fake (`handoffs/R5-12.md`) |
 | B-15 R5-19 | DONE | pass (2026-11-27): ci exit 0, 2884 tests; 120/120 cases ported, 18 pass, 102 ignored with owner steps | Owners: B-33, B-16, B-22, B-24, B-27, B-28, B-30, B-34, R7-13 (`handoffs/R5-19.md`) |
 | B-16 R5-13 | DONE | pass (2026-11-27): ci exit 0, ~2900+ tests; trace R5-13 9 ids 0 gaps; port-count 164; full e2e 252 results 0 failed; settings_window 7 pass | Gaps: folders editor Open/Browse, password export needs cipher, most runtime appliers no-op; 2 load-sensitive flakes noted (`handoffs/R5-13.md`) |
-| B-17 R5-14 | DOING | partial (2026-11-27): ci exit 0; settings-model lib, 80 shell kinds, workflows<->settings bridge, HotkeyStatus.outcomes | Hotkey settings window done (9 cases). Left: task settings window, action editor, 13 task cases, e2e (`handoffs/R5-14.md`) |
+| B-17 R5-14 | DONE | pass (2026-11-27): ci exit 0, 2994 tests; trace R5-14 9 ids 0 gaps; port-count 98 tagged; e2e settings_task_hotkey 4 pass | Gaps: external programs e2e needs tasks job to call actions run_all; no visual baselines; toolbar/destinations/effects pages show 'not built' (`handoffs/R5-14.md`) |
 | B-18 R5-15 | TODO | | |
 | B-19 R5-16b | TODO | | |
 | B-20 R5-17 | TODO | | |

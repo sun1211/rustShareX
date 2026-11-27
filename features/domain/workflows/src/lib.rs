@@ -9,11 +9,16 @@
 pub mod commands;
 pub mod rules;
 pub mod state;
+pub mod task;
 #[cfg(feature = "ui")]
 pub mod ui;
 
 /// The English catalog of the feature (commands and the hotkey and task settings windows).
-pub const WORKFLOWS_EN: &str = include_str!("../i18n/en.ftl");
+pub const WORKFLOWS_EN: &str = concat!(
+    include_str!("../i18n/en.ftl"),
+    "\n",
+    include_str!("../i18n/task.ftl")
+);
 
 pub use state::WorkflowsState;
 

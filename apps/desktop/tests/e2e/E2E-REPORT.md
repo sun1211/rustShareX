@@ -728,7 +728,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | puts the captured picture on the clipboard | F-PIPE-09, FS-06-01 | CopyImageToClipboard puts the captured picture on the clipboard | pass | not run | not run | 2026-11-27 |
 | puts the saved file not its pixels on the clipboard as a file reference | F-PIPE-16, FS-06-01 | CopyFileToClipboard puts the saved file (not its pixels) on the clipboard as a file reference | pass | not run | not run | 2026-11-27 |
 | reveals the saved file in the file manager | F-PIPE-19, FS-06-01 | ShowInExplorer reveals the saved file in the file manager | pass | not run | not run | 2026-11-27 |
-| runs an active external program on the saved file | F-PIPE-15, FS-06-01 | Ignored: the pipeline settings carry no external programs list: B-17 (task settings) owns it | not run | not run | not run | |
+| runs an active external program on the saved file | F-PIPE-15, FS-06-01 | Ignored: the tasks file job does not call `actions::run::run_all` yet, so PerformActions runs nothing (not B-17: the list editor is in settings-task-hotkey) | not run | not run | not run | |
 | saves the capture and opens the analyze image window | F-PIPE-20, FS-06-01 | Ignored: the Analyze image window is built by B-30 (tool windows) | not run | not run | not run | |
 | the sub folder pattern names the folder under the screenshots root | F-PIPE-28, FS-06-06 | `daily-%y` names the folder under the screenshots root (B-16) | pass | not run | not run | 2026-11-27 |
 | the thumbnail is a jpeg file | F-PIPE-30, FS-06-01 | thumbnails are JPEG 90: the thumbnail is a JPEG file | pass | not run | not run | 2026-11-27 |
@@ -1371,3 +1371,12 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 Flake root cause: debounced saves are kernel timers fired once per frame; an idle shell requested no repaint for the
 next timer deadline, so a save waited for some other event. Fixed in `Shell::schedule_repaint`; 4 consecutive green runs.
+
+## settings-task-hotkey  (Rust: apps/desktop/tests/e2e/settings_task_hotkey.rs · card R5-14 / B-17)
+
+| Test | Ids | Expectation | macOS | Windows | Linux | Last run |
+|---|---|---|---|---|---|---|
+| the navigation opens the hotkey settings window | S-SET-03, F-UI-19, F-HK-01 | window opens with the Add and Reset buttons | pass | not run | not run | 2026-11-27 |
+| adding a hotkey lists a new row | S-SET-03, F-UI-19, F-HK-01 | Add draws the new row's job button | pass | not run | not run | 2026-11-27 |
+| the navigation opens the task settings window | S-SET-02, F-UI-19, F-WF-04 | window opens with the page tree and its search box | pass | not run | not run | 2026-11-27 |
+| the action editor saves a program after approval | S-SET-02a, F-UI-19, F-ACT-01 | empty save keeps the editor open; valid save asks for approval (RF-24); ApplicationConfig.json holds the program | pass | not run | not run | 2026-11-27 |

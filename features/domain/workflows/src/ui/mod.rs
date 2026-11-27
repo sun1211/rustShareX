@@ -10,6 +10,11 @@ pub mod hotkey_state;
 pub mod hotkey_window;
 pub mod job_picker;
 pub mod keys;
+pub mod task_editors;
+pub mod task_render;
+pub mod task_state;
+pub mod task_window;
 
 pub use crate::WORKFLOWS_EN;
 pub use hotkey_window::HotkeySettingsWindow;
+pub use task_window::TaskSettingsWindow;

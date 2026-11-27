@@ -207,6 +207,7 @@ pub fn start(
         ViewportKind::Main,
         ViewportKind::Settings,
         ViewportKind::HotkeySettings,
+        ViewportKind::TaskSettings,
         ViewportKind::Toast,
         ViewportKind::QuickTaskMenu,
         ViewportKind::AfterCapture,
