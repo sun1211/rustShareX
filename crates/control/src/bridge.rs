@@ -1,0 +1,484 @@
+//! The UI side of the channel: the accessibility tree out, input events in (App. D §2).
+//!
+//! Original: none. Ported from: `spikes/rs5-control` and the Playwright calls of `$TS` `apps/desktop/e2e/support`.
+//! An egui plugin sees every pass: its input hook adds the events a control thread queued, its output hook keeps the
+//! newest AccessKit tree and the repaint delays. Targets are the stable `s-…` author ids of the widgets
+//! (`sx_ui_kit::a11y`), never pixel positions, unless the call is a position call.
+
+use eframe::egui::{self, accesskit};
+use serde_json::{Value, json};
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc;
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
+/// Name of the root viewport in the protocol.
+pub const MAIN: &str = "main";
+
+/// Events queued for one viewport, consumed by that viewport's next pass.
+struct Inject {
+    viewport: egui::ViewportId,
+    events: Vec<egui::Event>,
+}
+
+/// One viewport's AccessKit nodes: the node id and the node.
+type Nodes = Vec<(accesskit::NodeId, accesskit::Node)>;
+
+/// State shared between control threads and the UI thread.
+#[derive(Default)]
+struct Shared {
+    ctx: OnceLock<egui::Context>,
+    inject: Mutex<Vec<Inject>>,
+    tree: Mutex<HashMap<egui::ViewportId, Nodes>>,
+    // Repaint delay each viewport asked for in its latest pass; zero means busy
+    delays: Mutex<HashMap<egui::ViewportId, Duration>>,
+    names: Mutex<HashMap<String, egui::ViewportId>>,
+    passes: AtomicU64,
+    pending_screenshots: AtomicU64,
+}
+
+/// The handle control threads use.
+#[derive(Clone)]
+pub struct UiBridge {
+    shared: Arc<Shared>,
+}
+
+/// The plugin on the UI thread.
+struct Plugin {
+    shared: Arc<Shared>,
+    // The viewport whose pass is running
+    current: egui::ViewportId,
+}
+
+impl egui::Plugin for Plugin {
+    fn debug_name(&self) -> &'static str {
+        "sx-control-bridge"
+    }
+
+    fn input_hook(&mut self, _ctx: &egui::Context, input: &mut egui::RawInput) {
+        self.current = input.viewport_id;
+        // Take only the events addressed to the viewport that is about to run
+        if let Ok(mut queue) = self.shared.inject.lock() {
+            let mut keep = Vec::new();
+            // Each queued job is kept or consumed
+            for job in queue.drain(..) {
+                // Events for another viewport wait for its pass
+                if job.viewport == input.viewport_id {
+                    input.events.extend(job.events);
+                } else {
+                    keep.push(job);
+                }
+            }
+            *queue = keep;
+        }
+    }
+
+    fn output_hook(&mut self, _ctx: &egui::Context, output: &mut egui::FullOutput) {
+        // Keep the newest tree of the viewport that just ran
+        if let (Some(update), Ok(mut tree)) =
+            (&output.platform_output.accesskit_update, self.shared.tree.lock())
+        {
+            tree.insert(self.current, update.nodes.clone());
+        }
+        // Remember what every viewport asked for, to detect "settled"
+        if let Ok(mut delays) = self.shared.delays.lock() {
+            // One delay per viewport
+            for (id, out) in &output.viewport_output {
+                delays.insert(*id, out.repaint_delay);
+            }
+        }
+        self.shared.passes.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
+/// The egui id of a protocol viewport name.
+fn viewport_id(name: &str) -> egui::ViewportId {
+    // `main` is the root window
+    if name == MAIN {
+        return egui::ViewportId::ROOT;
+    }
+    egui::ViewportId::from_hash_of(name)
+}
+
+/// One node as JSON: stable id, role, label, value, bounds, state and children.
+fn node_json(id: &accesskit::NodeId, node: &accesskit::Node) -> Value {
+    json!({
+        "nodeId": id.0,
+        "id": node.author_id(),
+        "role": format!("{:?}", node.role()),
+        "label": node.label(),
+        "value": node.value(),
+        "bounds": node.bounds().map(|r| json!([r.x0, r.y0, r.x1, r.y1])),
+        "enabled": !node.is_disabled(),
+        "children": node.children().iter().map(|c| c.0).collect::<Vec<_>>(),
+    })
+}
+
+/// A number from a JSON value, or an error naming the field.
+fn number(params: &Value, field: &str) -> Result<f32, String> {
+    params[field]
+        .as_f64()
+        .map(|n| n as f32)
+        .ok_or_else(|| format!("`{field}` must be a number"))
+}
+
+/// A point from `{x, y}`.
+fn point(params: &Value) -> Result<egui::Pos2, String> {
+    Ok(egui::pos2(number(params, "x")?, number(params, "y")?))
+}
+
+/// The pointer events of a primary-button click at `pos`.
+fn click_events(pos: egui::Pos2) -> Vec<egui::Event> {
+    let button = |pressed| egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    vec![egui::Event::PointerMoved(pos), button(true), button(false)]
+}
+
+impl UiBridge {
+    /// A bridge plus the plugin to install: call [`UiBridge::install`] once on the egui context.
+    pub fn new() -> Self {
+        let bridge = Self {
+            shared: Arc::new(Shared::default()),
+        };
+        // The root window always has the protocol name `main`
+        if let Ok(mut names) = bridge.shared.names.lock() {
+            names.insert(MAIN.to_owned(), egui::ViewportId::ROOT);
+        }
+        bridge
+    }
+
+    /// Turns AccessKit output on (without a screen reader) and adds the plugin.
+    pub fn install(&self, ctx: &egui::Context) {
+        ctx.enable_accesskit();
+        ctx.add_plugin(Plugin {
+            shared: Arc::clone(&self.shared),
+            current: egui::ViewportId::ROOT,
+        });
+        // A second install keeps the first context
+        let _ = self.shared.ctx.set(ctx.clone());
+    }
+
+    /// Gives a window its protocol name (the `ViewportKind::id` of the shell).
+    pub fn name_viewport(&self, name: &str) {
+        if let Ok(mut names) = self.shared.names.lock() {
+            names.insert(name.to_owned(), viewport_id(name));
+        }
+    }
+
+    /// Passes run so far.
+    pub fn passes(&self) -> u64 {
+        self.shared.passes.load(Ordering::SeqCst)
+    }
+
+    /// The context, or an error when the UI has not started.
+    fn ctx(&self) -> Result<egui::Context, String> {
+        self.shared
+            .ctx
+            .get()
+            .cloned()
+            .ok_or_else(|| "ui not ready".to_owned())
+    }
+
+    /// The viewport a call addresses; `main` when not given.
+    fn viewport(&self, params: &Value) -> Result<(String, egui::ViewportId), String> {
+        let name = params["viewport"].as_str().unwrap_or(MAIN);
+        let names = self
+            .shared
+            .names
+            .lock()
+            .map_err(|_| "bridge poisoned".to_owned())?;
+        // Only windows the shell named are addressable
+        let id = names
+            .get(name)
+            .copied()
+            .ok_or_else(|| format!("unknown viewport `{name}`"))?;
+        Ok((name.to_owned(), id))
+    }
+
+    /// Whether every viewport is idle right now.
+    pub fn is_idle(&self) -> bool {
+        let queue_empty = self.shared.inject.lock().is_ok_and(|q| q.is_empty());
+        let delays_idle = self
+            .shared
+            .delays
+            .lock()
+            .is_ok_and(|d| d.values().all(|delay| *delay > Duration::from_millis(100)));
+        queue_empty && self.shared.pending_screenshots.load(Ordering::SeqCst) == 0 && delays_idle
+    }
+
+    /// Blocks until the UI is idle and the pass counter was still for two polls; `false` on timeout.
+    pub fn settle(&self, timeout: Duration) -> bool {
+        let start = Instant::now();
+        let mut last = self.passes();
+        let mut calm = 0;
+        // Poll until settled or out of time
+        while start.elapsed() < timeout {
+            std::thread::sleep(Duration::from_millis(5));
+            let now = self.passes();
+            // Two consecutive still polls with idle repaint delays count as settled
+            if now == last && self.is_idle() {
+                calm += 1;
+                // A still pass counter with idle delays is calm
+                if calm >= 2 {
+                    // Two calm polls in a row are settled
+                    return true;
+                }
+            } else {
+                calm = 0;
+            }
+            last = now;
+        }
+        false
+    }
+
+    /// Waits for the pass counter to move past `from`, so a following read sees an injection's effect.
+    fn wait_pass(&self, from: u64) {
+        let start = Instant::now();
+        // Poll until the counter moves or two seconds pass
+        while self.passes() <= from && start.elapsed() < Duration::from_secs(2) {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    /// Queues events for a viewport, wakes it and waits for the pass that consumes them.
+    fn inject(&self, viewport: egui::ViewportId, events: Vec<egui::Event>) -> Result<(), String> {
+        let ctx = self.ctx()?;
+        // The pass count before the events, so the wait below sees the pass that consumes them
+        let from = self.passes();
+        self.shared
+            .inject
+            .lock()
+            .map_err(|_| "bridge poisoned".to_owned())?
+            .push(Inject { viewport, events });
+        ctx.request_repaint_of(viewport);
+        self.wait_pass(from);
+        Ok(())
+    }
+
+    /// The centre of the node that `matches` selects, or an error naming what was asked for.
+    fn find(
+        &self,
+        viewport: egui::ViewportId,
+        what: &str,
+        matches: impl Fn(&accesskit::NodeId, &accesskit::Node) -> bool,
+    ) -> Result<egui::Pos2, String> {
+        let tree = self
+            .shared
+            .tree
+            .lock()
+            .map_err(|_| "bridge poisoned".to_owned())?;
+        // The newest tree of the viewport, then the first node the selector accepts
+        let nodes = tree.get(&viewport).ok_or_else(|| "no tree yet".to_owned())?;
+        let (_, node) = nodes
+            .iter()
+            .find(|(id, n)| matches(id, n))
+            .ok_or_else(|| format!("no node {what}"))?;
+        let r = node
+            .bounds()
+            .ok_or_else(|| format!("node {what} has no bounds"))?;
+        Ok(egui::pos2(
+            ((r.x0 + r.x1) / 2.0) as f32,
+            ((r.y0 + r.y1) / 2.0) as f32,
+        ))
+    }
+
+    /// Runs a `ui.*` method; `None` when the method is not one of them.
+    pub fn call(&self, method: &str, params: &Value) -> Option<Result<Value, String>> {
+        // Only `ui.*` methods belong here
+        if !method.starts_with("ui.") {
+            return None;
+        }
+        Some(self.dispatch(method, params))
+    }
+
+    fn dispatch(&self, method: &str, params: &Value) -> Result<Value, String> {
+        let (name, viewport) = self.viewport(params)?;
+        // One arm per ui method
+        match method {
+            "ui.inspect" => self.inspect(&name, viewport),
+            "ui.clickId" => {
+                let id = params["id"].as_str().ok_or("`id` must be a string")?;
+                let pos = self.find(viewport, &format!("with id `{id}`"), |_, n| {
+                    n.author_id() == Some(id)
+                })?;
+                self.inject(viewport, click_events(pos)).map(|()| json!("queued"))
+            }
+            "ui.clickText" => {
+                let text = params["text"].as_str().ok_or("`text` must be a string")?;
+                let pos = self.find(viewport, &format!("with text `{text}`"), |_, n| {
+                    n.label() == Some(text)
+                })?;
+                self.inject(viewport, click_events(pos)).map(|()| json!("queued"))
+            }
+            "ui.click" => self
+                .inject(viewport, click_events(point(params)?))
+                .map(|()| json!("queued")),
+            "ui.drag" => {
+                let from = egui::pos2(number(&params["from"], "x")?, number(&params["from"], "y")?);
+                let to = egui::pos2(number(&params["to"], "x")?, number(&params["to"], "y")?);
+                let button = |pos, pressed| egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: egui::Modifiers::NONE,
+                };
+                // Press at the start, move to the end in a later pass, then release
+                self.inject(
+                    viewport,
+                    vec![egui::Event::PointerMoved(from), button(from, true)],
+                )?;
+                self.inject(viewport, vec![egui::Event::PointerMoved(to)])?;
+                self.inject(viewport, vec![button(to, false)])
+                    .map(|()| json!("queued"))
+            }
+            "ui.key" => {
+                let key_name = params["key"].as_str().ok_or("`key` must be a string")?;
+                let key =
+                    egui::Key::from_name(key_name).ok_or_else(|| format!("unknown key `{key_name}`"))?;
+                let modifiers = modifiers_of(params);
+                let event = |pressed| egui::Event::Key {
+                    key,
+                    physical_key: Some(key),
+                    pressed,
+                    repeat: false,
+                    modifiers,
+                };
+                self.inject(viewport, vec![event(true), event(false)])
+                    .map(|()| json!("queued"))
+            }
+            "ui.text" => {
+                let text = params["text"]
+                    .as_str()
+                    .ok_or("`text` must be a string")?
+                    .to_owned();
+                // Focus the target first: focus only takes effect on the pass after the click
+                if let Some(id) = params["id"].as_str() {
+                    let pos = self.find(viewport, &format!("with id `{id}`"), |_, n| {
+                        n.author_id() == Some(id)
+                    })?;
+                    self.inject(viewport, click_events(pos))?;
+                    self.settle(Duration::from_secs(2));
+                }
+                self.inject(viewport, vec![egui::Event::Text(text)])
+                    .map(|()| json!("queued"))
+            }
+            "ui.wheel" => {
+                let pos = point(params)?;
+                let delta = egui::vec2(number(params, "dx").unwrap_or(0.0), number(params, "dy")?);
+                self.inject(
+                    viewport,
+                    vec![
+                        egui::Event::PointerMoved(pos),
+                        egui::Event::MouseWheel {
+                            unit: egui::MouseWheelUnit::Point,
+                            delta,
+                            phase: egui::TouchPhase::Move,
+                            source: egui::MouseWheelSource::Unknown,
+                            modifiers: egui::Modifiers::NONE,
+                        },
+                    ],
+                )
+                .map(|()| json!("queued"))
+            }
+            "ui.resize" => {
+                let size = egui::vec2(number(params, "width")?, number(params, "height")?);
+                self.ctx()?
+                    .send_viewport_cmd_to(viewport, egui::ViewportCommand::InnerSize(size));
+                self.ctx()?.request_repaint_of(viewport);
+                Ok(json!("ok"))
+            }
+            "ui.screenshot" => self.screenshot(viewport, params),
+            other => Err(format!("unknown method {other}")),
+        }
+    }
+
+    /// `ui.inspect`: the tree of the addressed viewport, or of every named one when none is given.
+    fn inspect(&self, name: &str, viewport: egui::ViewportId) -> Result<Value, String> {
+        // The newest trees of all viewports
+        let tree = self
+            .shared
+            .tree
+            .lock()
+            .map_err(|_| "bridge poisoned".to_owned())?;
+        let one = |id: &egui::ViewportId| {
+            tree.get(id)
+                .map(|nodes| Value::Array(nodes.iter().map(|(i, n)| node_json(i, n)).collect()))
+        };
+        let nodes = one(&viewport).ok_or_else(|| format!("no tree yet for `{name}`"))?;
+        Ok(json!({
+            "viewport": name,
+            "frame": self.passes(),
+            "settled": self.is_idle(),
+            "nodes": nodes,
+        }))
+    }
+
+    /// `ui.screenshot`: the viewport's pixels as a PNG, base64 in the reply (and written to `path` when given).
+    fn screenshot(&self, viewport: egui::ViewportId, params: &Value) -> Result<Value, String> {
+        let ctx = self.ctx()?;
+        let (tx, rx) = mpsc::channel();
+        self.shared.pending_screenshots.fetch_add(1, Ordering::SeqCst);
+        ctx.send_viewport_cmd_to(
+            viewport,
+            egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |image| {
+                let _ = tx.send(image);
+            })),
+        );
+        // The read-back completes during a later frame, so keep the viewport repainting until it arrives
+        let deadline = Instant::now() + Duration::from_secs(5);
+        // Wait for the read-back, repainting meanwhile
+        let image = loop {
+            // Got it, still waiting, or out of time
+            match rx.recv_timeout(Duration::from_millis(5)) {
+                Ok(image) => break Ok(image),
+                // Not there yet: ask for another frame while time remains
+                Err(_) if Instant::now() < deadline => ctx.request_repaint_of(viewport),
+                Err(error) => break Err(format!("screenshot timed out: {error}")),
+            }
+        };
+        self.shared.pending_screenshots.fetch_sub(1, Ordering::SeqCst);
+        let image = image?;
+        let [width, height] = image.size;
+        // Flat RGBA for the PNG encoder
+        let rgba: Vec<u8> = image.pixels.iter().flat_map(|p| p.to_array()).collect();
+        let bytes = crate::png_rgba(width as u32, height as u32, &rgba)?;
+        // An optional path keeps a copy on disk for the failure bundle
+        if let Some(path) = params["path"].as_str() {
+            std::fs::write(path, &bytes).map_err(|e| e.to_string())?;
+        }
+        Ok(json!({"width": width, "height": height, "png": crate::base64(&bytes)}))
+    }
+}
+
+impl Default for UiBridge {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// The modifier keys named in `params.modifiers` (`ctrl`, `shift`, `alt`, `command`).
+fn modifiers_of(params: &Value) -> egui::Modifiers {
+    let mut modifiers = egui::Modifiers::NONE;
+    // Each listed name switches one modifier on
+    for name in params["modifiers"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+    {
+        // Each name switches one modifier
+        match name {
+            "ctrl" => modifiers.ctrl = true,
+            "shift" => modifiers.shift = true,
+            "alt" => modifiers.alt = true,
+            "command" | "meta" => modifiers.command = true,
+            _ => {}
+        }
+    }
+    modifiers
+}

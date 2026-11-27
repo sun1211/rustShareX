@@ -125,8 +125,38 @@ fn ci() -> Result<(), String> {
     run("status", &["--check".to_owned()])?;
     run("fixtures", &["--check".to_owned()])?;
     run("fixtures", &["--check-oracle".to_owned()])?;
-    // 4. Unit, feature and fake-contract tests last.
+    // 4. The e2e build of the app (control channel, SHAREX_E2E_* fakes) is lint-clean and tested too.
+    cargo(&[
+        "clippy",
+        "-p",
+        "sharex-desktop",
+        "--all-targets",
+        "--features",
+        "e2e",
+        "--",
+        "-D",
+        "warnings",
+    ])?;
+    cargo(&["test", "-p", "sharex-desktop", "--features", "e2e"])?;
+    // 5. Invariant I14: a normal build of the app never links the control channel.
+    release_has_no_e2e()?;
+    // 6. Unit, feature and fake-contract tests last.
     cargo(&["test", "--workspace"])
+}
+
+/// Invariant I14: `cargo tree` of the app without features must not contain the control crate.
+fn release_has_no_e2e() -> Result<(), String> {
+    let output = Command::new("cargo")
+        .args(["tree", "-p", "sharex-desktop", "-e", "normal", "--prefix", "none"])
+        .output()
+        .map_err(|error| format!("cannot start cargo tree: {error}"))?;
+    let tree = String::from_utf8_lossy(&output.stdout);
+    // Any line naming the control crate means the e2e feature leaked into the default build
+    if tree.lines().any(|line| line.starts_with("sx-control ")) {
+        return Err("I14: `sharex-desktop` links `sx-control` without the `e2e` feature".to_owned());
+    }
+    println!("xtask i14: ok (no sx-control without --features e2e)");
+    Ok(())
 }
 
 /// Runs `cargo <args>` in the current directory and maps a non-zero exit to an error.

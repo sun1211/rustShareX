@@ -6,6 +6,7 @@ use crate::logging::Logger;
 use eframe::egui::{self, Context, ViewportCommand};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use sx_kernel::Dispatcher;
 use sx_platform::native::desktop::tray::{NativeTray, TrayHost};
 use sx_platform::tray::{Tray, TrayEvent, TrayMenuItem};
 use sx_shell::{QuitIntent, Shell};
@@ -88,6 +89,9 @@ pub fn tray_icon_rgba() -> Vec<u8> {
     rgba
 }
 
+/// A function run every frame with the dispatcher.
+pub type FrameHook = Box<dyn FnMut(&mut Dispatcher)>;
+
 /// What `eframe` runs.
 pub struct DesktopApp {
     shell: Shell,
@@ -98,6 +102,8 @@ pub struct DesktopApp {
     log: Arc<Logger>,
     // `-silent`: hide once eframe has shown the window after its first frame
     hide_after_first_frame: bool,
+    // Run on the UI thread after the shell's pump, every frame (the control channel answers its calls here)
+    frame_hooks: Vec<FrameHook>,
 }
 
 impl DesktopApp {
@@ -119,7 +125,13 @@ impl DesktopApp {
             log,
             // Without a tray the window is the only way in, so a silent start keeps it
             hide_after_first_frame: silent && has_host,
+            frame_hooks: Vec::new(),
         }
+    }
+
+    /// Adds a function that runs every frame with the dispatcher.
+    pub fn add_frame_hook(&mut self, hook: FrameHook) {
+        self.frame_hooks.push(hook);
     }
 
     /// The shell.
@@ -155,6 +167,10 @@ fn hide_window(ctx: &Context) {
 impl eframe::App for DesktopApp {
     fn logic(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
         self.shell.logic(ctx);
+        // Hooks see the state after this frame's pump
+        for hook in &mut self.frame_hooks {
+            hook(self.shell.dispatcher());
+        }
         // eframe shows the window after its first painted frame, so a silent start hides it right after that
         if self.hide_after_first_frame {
             self.hide_silent_start(ctx);

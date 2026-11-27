@@ -6356,6 +6356,7 @@ dependencies = [
  "sx-cli-args",
  "sx-config",
  "sx-contracts",
+ "sx-control",
  "sx-feature-auto-capture",
  "sx-feature-recording",
  "sx-feature-settings",
@@ -6832,6 +6833,17 @@ dependencies = [
  "bitflags 2.13.2",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "sx-control"
+version = "0.0.0"
+dependencies = [
+ "eframe",
+ "png 0.17.16",
+ "serde_json",
+ "sx-contracts",
+ "sx-kernel",
 ]
 
 [[package]]

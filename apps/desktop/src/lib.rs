@@ -6,6 +6,10 @@
 pub mod app;
 pub mod compose;
 pub mod config;
+#[cfg(feature = "e2e")]
+pub mod e2e;
+#[cfg(feature = "e2e")]
+pub mod e2e_fakes;
 pub mod logging;
 pub mod startup;
 
@@ -38,11 +42,21 @@ pub fn run(args: &[String]) -> i32 {
         .ok()
         .and_then(|p| p.parent().map(PathBuf::from))
         .unwrap_or_default();
+    let documents = paths.documents();
+    // The e2e build may relocate both folders so a test never touches the real ones
+    #[cfg(feature = "e2e")]
+    let (documents, exe_dir) = {
+        let fakes = e2e_fakes::E2eFakes::from_env(&env);
+        (
+            fakes.documents.unwrap_or(documents),
+            fakes.exe_dir.unwrap_or(exe_dir),
+        )
+    };
     let scratch = std::env::temp_dir().join(format!("sharex-sandbox-{}", std::process::id()));
     let personal = config::personal_folder(
         &options,
         env("SHAREX_PERSONAL_FOLDER").as_deref(),
-        &paths.documents(),
+        &documents,
         &exe_dir,
         &scratch,
     );
@@ -135,14 +149,20 @@ fn show(composed: compose::Composed, options: sx_cli_args::StartupOptions, log: 
                 wake.request();
                 wake_ctx.request_repaint();
             }));
-            Ok(Box::new(DesktopApp::new(
-                shell,
-                show,
-                tray,
-                host,
-                app_log,
-                options.silent,
-            )))
+            // Step 12: the control channel, only in an e2e build and only when both variables are set
+            #[cfg(feature = "e2e")]
+            let hook = e2e::start(&ctx, shell.quit_intent(), &app_log, &|key| {
+                std::env::var(key).ok()
+            });
+            #[cfg_attr(not(feature = "e2e"), allow(unused_mut))]
+            let mut app = DesktopApp::new(shell, show, tray, host, app_log, options.silent);
+            // The hook answers control calls on the UI thread
+            #[cfg(feature = "e2e")]
+            // Only an e2e build with both variables has a hook
+            if let Some(hook) = hook {
+                app.add_frame_hook(hook);
+            }
+            Ok(Box::new(app))
         }),
     );
     // Release the single-instance guard whatever way the loop ended

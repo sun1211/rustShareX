@@ -1,0 +1,148 @@
+//! The `SHAREX_E2E_*` switches of the e2e build (App. D §2 "Fakes switched by environment").
+//!
+//! Original: none. Ported from: `$TS` `apps/desktop/src/main/e2e-env.ts`. Compiled only with the cargo feature `e2e`,
+//! so a release build ignores every one of these variables (invariant I14). Each switch keeps its `$TS` name so the
+//! E2E ports keep their set-up lines. A switch is read here into a typed value; the card that builds the fake it names
+//! consumes it (display capture R5-13, shell stub R5-15, update feed R10, …). Folders apply from now on.
+
+use std::path::PathBuf;
+
+/// Every `SHAREX_E2E_*` switch.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct E2eFakes {
+    /// `SHAREX_E2E_FAKE_CAPTURE`: a display-layout fixture folder.
+    pub fake_capture: Option<PathBuf>,
+    /// `SHAREX_E2E_FAKE_WINDOWS`: the window list as JSON.
+    pub fake_windows: Option<String>,
+    /// `SHAREX_E2E_FAKE_CLOCK`: the scheduler clock is driven by `clock.advance`.
+    pub fake_clock: bool,
+    /// `SHAREX_E2E_SHELL_STUB`: launcher, explorer and browser record instead of opening.
+    pub shell_stub: bool,
+    /// `SHAREX_E2E_PERMISSIONS`: permission answers as JSON.
+    pub permissions: Option<String>,
+    /// `SHAREX_E2E_POLICIES`: policy source as JSON.
+    pub policies: Option<String>,
+    /// `SHAREX_E2E_UPLOAD_SERVER`: mock server URL; provider hosts are rewritten to it.
+    pub upload_server: Option<String>,
+    /// `SHAREX_E2E_FAKE_UPDATE`: the update feed as JSON.
+    pub fake_update: Option<String>,
+    /// `SHAREX_E2E_FAKE_INTEGRATION`: the OS integration registry is a fake.
+    pub fake_integration: bool,
+    /// `SHAREX_E2E_HOTKEY_PLATFORM`: which OS's hotkey defaults to use.
+    pub hotkey_platform: Option<String>,
+    /// `SHAREX_E2E_FAKE_SCROLL`: scrolling frames as JSON.
+    pub fake_scroll: Option<String>,
+    /// `SHAREX_E2E_LOGIN_LAUNCH`: the app was launched at login.
+    pub login_launch: bool,
+    /// `SHAREX_E2E_START_SCREEN`: the screen to open first.
+    pub start_screen: Option<String>,
+    /// `SHAREX_E2E_NO_OS_THUMBNAILS`: skip the OS thumbnail service.
+    pub no_os_thumbnails: bool,
+    /// `SHAREX_E2E_DOCUMENTS`: replaces the documents folder.
+    pub documents: Option<PathBuf>,
+    /// `SHAREX_E2E_TEMP`: replaces the temp folder.
+    pub temp: Option<PathBuf>,
+    /// `SHAREX_E2E_EXE_DIR`: replaces the folder of the executable.
+    pub exe_dir: Option<PathBuf>,
+    /// `SHAREX_E2E_RESOLVE_FOLDER`: a folder-resolution override.
+    pub resolve_folder: Option<String>,
+    /// `SHAREX_E2E_TOAST_REFRESH_MS`: toast refresh interval.
+    pub toast_refresh_ms: Option<u64>,
+    /// `SHAREX_E2E_OVERLAY_REFRESH_MS`: overlay refresh interval.
+    pub overlay_refresh_ms: Option<u64>,
+    /// `SHAREX_E2E_IMAGING_RECYCLE_MS`: imaging worker recycle interval.
+    pub imaging_recycle_ms: Option<u64>,
+    /// `SHAREX_E2E_FILE_TYPES_DELAY_MS`: file-types lookup delay.
+    pub file_types_delay_ms: Option<u64>,
+}
+
+/// A switch is on for `1` or `true`.
+fn flag(value: Option<String>) -> bool {
+    matches!(value.as_deref(), Some("1" | "true"))
+}
+
+/// A non-empty value.
+fn text(value: Option<String>) -> Option<String> {
+    value.filter(|v| !v.is_empty())
+}
+
+/// A non-empty path.
+fn path(value: Option<String>) -> Option<PathBuf> {
+    text(value).map(PathBuf::from)
+}
+
+/// A number of milliseconds; anything unparsable is ignored.
+fn millis(value: Option<String>) -> Option<u64> {
+    text(value)?.trim().parse().ok()
+}
+
+impl E2eFakes {
+    /// Reads every switch through `get`.
+    pub fn from_env(get: &dyn Fn(&str) -> Option<String>) -> Self {
+        Self {
+            fake_capture: path(get("SHAREX_E2E_FAKE_CAPTURE")),
+            fake_windows: text(get("SHAREX_E2E_FAKE_WINDOWS")),
+            fake_clock: flag(get("SHAREX_E2E_FAKE_CLOCK")),
+            shell_stub: flag(get("SHAREX_E2E_SHELL_STUB")),
+            permissions: text(get("SHAREX_E2E_PERMISSIONS")),
+            policies: text(get("SHAREX_E2E_POLICIES")),
+            upload_server: text(get("SHAREX_E2E_UPLOAD_SERVER")),
+            fake_update: text(get("SHAREX_E2E_FAKE_UPDATE")),
+            fake_integration: flag(get("SHAREX_E2E_FAKE_INTEGRATION")),
+            hotkey_platform: text(get("SHAREX_E2E_HOTKEY_PLATFORM")),
+            fake_scroll: text(get("SHAREX_E2E_FAKE_SCROLL")),
+            login_launch: flag(get("SHAREX_E2E_LOGIN_LAUNCH")),
+            start_screen: text(get("SHAREX_E2E_START_SCREEN")),
+            no_os_thumbnails: flag(get("SHAREX_E2E_NO_OS_THUMBNAILS")),
+            documents: path(get("SHAREX_E2E_DOCUMENTS")),
+            temp: path(get("SHAREX_E2E_TEMP")),
+            exe_dir: path(get("SHAREX_E2E_EXE_DIR")),
+            resolve_folder: text(get("SHAREX_E2E_RESOLVE_FOLDER")),
+            toast_refresh_ms: millis(get("SHAREX_E2E_TOAST_REFRESH_MS")),
+            overlay_refresh_ms: millis(get("SHAREX_E2E_OVERLAY_REFRESH_MS")),
+            imaging_recycle_ms: millis(get("SHAREX_E2E_IMAGING_RECYCLE_MS")),
+            file_types_delay_ms: millis(get("SHAREX_E2E_FILE_TYPES_DELAY_MS")),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A lookup over fixed pairs.
+    fn lookup(pairs: &'static [(&'static str, &'static str)]) -> impl Fn(&str) -> Option<String> {
+        move |name| {
+            pairs
+                .iter()
+                .find(|(k, _)| *k == name)
+                .map(|(_, v)| (*v).to_owned())
+        }
+    }
+
+    #[test]
+    fn nothing_set_means_every_real_service() {
+        // No variable: the default value of every switch
+        assert_eq!(E2eFakes::from_env(&lookup(&[])), E2eFakes::default());
+    }
+
+    #[test]
+    fn switches_parse_into_typed_values() {
+        let fakes = E2eFakes::from_env(&lookup(&[
+            ("SHAREX_E2E_FAKE_CLOCK", "1"),
+            ("SHAREX_E2E_SHELL_STUB", "true"),
+            ("SHAREX_E2E_LOGIN_LAUNCH", "0"),
+            ("SHAREX_E2E_DOCUMENTS", "/tmp/docs"),
+            ("SHAREX_E2E_TOAST_REFRESH_MS", "50"),
+            ("SHAREX_E2E_OVERLAY_REFRESH_MS", "soon"),
+            ("SHAREX_E2E_START_SCREEN", ""),
+        ]));
+        // `1` and `true` switch on; `0` stays off
+        assert!(fakes.fake_clock && fakes.shell_stub && !fakes.login_launch);
+        assert_eq!(fakes.documents, Some(PathBuf::from("/tmp/docs")));
+        // A number parses; a bad number and an empty text are ignored
+        assert_eq!(fakes.toast_refresh_ms, Some(50));
+        assert_eq!(fakes.overlay_refresh_ms, None);
+        assert_eq!(fakes.start_screen, None);
+    }
+}
