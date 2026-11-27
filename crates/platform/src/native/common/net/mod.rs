@@ -21,8 +21,6 @@ mod watch;
 #[cfg(all(test, feature = "native-tests"))]
 mod test_remote;
 #[cfg(all(test, feature = "native-tests"))]
-mod test_remote;
-#[cfg(all(test, feature = "native-tests"))]
 mod test_server;
 #[cfg(all(test, feature = "native-tests"))]
 mod tests;

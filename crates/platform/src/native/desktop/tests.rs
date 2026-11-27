@@ -2,6 +2,7 @@
 //! reporting against the real OS, and the tray model. The real tray icon needs the main thread (see the handoff).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+use super::HOTKEY_TESTS;
 use super::hotkeys::NativeHotkeys;
 use super::secure_store::NativeSecureStore;
 use super::tray::{NativeTray, clickable_ids};
@@ -14,10 +15,6 @@ use global_hotkey::GlobalHotKeyManager;
 use global_hotkey::hotkey::HotKey;
 use std::str::FromStr;
 use std::sync::{Arc, Mutex};
-
-/// Carbon installs its handler on one application event target: two managers (also from two test threads) cannot
-/// coexist in a process, so the hotkey tests run one at a time.
-static HOTKEY_TESTS: Mutex<()> = Mutex::new(());
 
 /// Covers: [F-SECURE-STORE-CONTRACT] against the OS credential store, under a service name of this run only.
 #[test]

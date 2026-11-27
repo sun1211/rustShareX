@@ -14,6 +14,8 @@ use sx_feature_recording::ffmpeg::source::Arch;
 use sx_feature_settings::SettingsDeps;
 use sx_kernel::{Dispatcher, KernelBuilder};
 use sx_platform::bundle::Platform;
+use sx_platform::fs::Paths;
+#[cfg(not(target_os = "macos"))]
 use sx_platform::native::shell::files::NativeFileSystem;
 use sx_platform::native::shell::paths::NativePaths;
 use sx_platform::time::SystemClock;
@@ -60,22 +62,40 @@ fn current_os() -> Os {
 }
 
 /// The personal folder: `SHAREX_PERSONAL_FOLDER`, else `<documents>/ShareX` (the desktop app's default).
-fn personal_folder(env: Env, platform: &Platform) -> PathBuf {
+fn personal_folder(env: Env, paths: &dyn Paths) -> PathBuf {
     // A non-empty override wins.
     match env("SHAREX_PERSONAL_FOLDER").filter(|v| !v.is_empty()) {
         Some(folder) => PathBuf::from(folder),
-        None => platform.paths.documents().join("ShareX"),
+        None => paths.documents().join("ShareX"),
     }
 }
 
-/// The platform of this program: the native files and paths, `Unsupported` for the rest until B-2.
-fn platform() -> Platform {
-    Platform::unsupported(Arc::new(NativeFileSystem), Arc::new(NativePaths::detect()))
+/// The platform of this program: the native macOS bundle there, native files and paths with `Unsupported` elsewhere.
+fn platform(env: Env) -> Result<Platform, String> {
+    #[cfg(target_os = "macos")]
+    {
+        let config = sx_platform::native::platform::NativeConfig {
+            user_name: env("USER").unwrap_or_default(),
+            secure_service: "ShareX".to_owned(),
+            instance_id: "sharex-cli".to_owned(),
+            // The command line keeps no history of its own.
+            history_db: None,
+        };
+        sx_platform::native::platform::platform(&config).map_err(|e| e.to_string())
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = env;
+        Ok(Platform::unsupported(
+            Arc::new(NativeFileSystem),
+            Arc::new(NativePaths::detect()),
+        ))
+    }
 }
 
 /// Builds the full catalog into a dispatcher (no start-up work runs: the command line only reads).
 fn dispatcher(env: Env, platform: &Platform) -> Result<Dispatcher, String> {
-    let personal = personal_folder(env, platform);
+    let personal = personal_folder(env, platform.paths.as_ref());
     let os = current_os();
     let clock = Arc::new(SystemClock);
     let config = CatalogConfig {
@@ -211,7 +231,7 @@ pub fn run(args: &[String], env: Env, out: &mut dyn Write, err: &mut dyn Write) 
 /// Builds the dispatcher and runs `f`; a build failure is exit code 1.
 fn with_dispatcher(env: Env, err: &mut dyn Write, f: impl FnOnce(&Dispatcher) -> i32) -> i32 {
     // A build failure is a failed run, not a panic.
-    match dispatcher(env, &platform()) {
+    match platform(env).and_then(|p| dispatcher(env, &p)) {
         Ok(d) => f(&d),
         Err(message) => {
             let _ = writeln!(err, "The catalog failed to build: {message}");
@@ -241,7 +261,8 @@ fn list_commands(d: &Dispatcher, json: bool, out: &mut dyn Write) -> i32 {
 
 /// `config path`: the personal folder, with whether it exists under `--json`.
 fn config_path(env: Env, json: bool, out: &mut dyn Write) -> i32 {
-    let folder = personal_folder(env, &platform());
+    // Only the paths are needed, so no other backend starts for this command.
+    let folder = personal_folder(env, &NativePaths::detect());
     // JSON adds whether the folder exists; text prints only the path.
     if json {
         let doc =

@@ -8,6 +8,8 @@ pub mod frame;
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 pub mod macos;
+#[cfg(all(target_os = "macos", feature = "native-shell", feature = "native-desktop"))]
+pub mod platform;
 #[cfg(feature = "native-shell")]
 pub mod shell;
 pub mod system_audio;

@@ -1,0 +1,139 @@
+//! The macOS `Platform`: every backend that exists, `Unsupported` for the rest (card R5-08a, gap K10).
+//!
+//! Ported from: architect §9.1 step 6 (the composition root builds one platform bundle). A backend that has no
+//! native implementation yet stays `Unsupported`; the card that adds one moves its field into `platform` and updates
+//! the `native_platform_lists_its_backends` test.
+
+use crate::bundle::Platform;
+use crate::error::{PlatformError, PlatformResult};
+use crate::native::common::net::{
+    NativeFtpClient, NativeFtpConfig, NativeHttpClient, NativeHttpConfig, NativeNetworkStats,
+    NativeOAuthConfig, NativeOAuthReceiver, NativeSftpClient, NativeSftpConfig, NativeSmtpClient,
+    NativeSmtpConfig,
+};
+use crate::native::desktop::hotkeys::NativeHotkeys;
+use crate::native::desktop::secure_store::NativeSecureStore;
+use crate::native::desktop::tray::NativeTray;
+use crate::native::macos::MacPlatform;
+use crate::native::shell::dialogs::NativeDialogs;
+use crate::native::shell::files::NativeFileSystem;
+use crate::native::shell::history_db::NativeHistoryDb;
+use crate::native::shell::launcher::NativeLauncher;
+use crate::native::shell::paths::NativePaths;
+use crate::native::shell::policy::NativePolicySource;
+use crate::native::shell::process::NativeProcessRunner;
+use crate::native::shell::single_instance::NativeSingleInstance;
+use crate::native::shell::sound::NativeSoundPlayer;
+use crate::native::shell::watcher::NativeFileWatcher;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+/// What the native bundle needs that is not discoverable from the OS.
+#[derive(Clone, Debug)]
+pub struct NativeConfig {
+    /// The login name (macOS per-user preferences, policies).
+    pub user_name: String,
+    /// The Keychain service name of the secure store.
+    pub secure_service: String,
+    /// The single-instance identity (lock file name); the lock lives in the temp folder.
+    pub instance_id: String,
+    /// The history database file; `None` keeps it in memory (`-sandbox`).
+    pub history_db: Option<PathBuf>,
+}
+
+/// Builds the macOS platform bundle.
+pub fn platform(config: &NativeConfig) -> PlatformResult<Platform> {
+    let paths = Arc::new(NativePaths::detect());
+    let fs = Arc::new(NativeFileSystem);
+    let mut bundle = Platform::unsupported(fs.clone(), paths.clone());
+    // The OS backends of R5-02 and R5-03 are one struct that implements every trait.
+    let mac = Arc::new(MacPlatform);
+    bundle.displays = mac.clone();
+    bundle.capturer = mac.clone();
+    bundle.windows = mac.clone();
+    bundle.window_controller = mac.clone();
+    bundle.cursor = mac.clone();
+    bundle.wallpaper = mac.clone();
+    bundle.input = mac.clone();
+    bundle.clipboard = mac.clone();
+    bundle.permissions = mac;
+    // The shell group of R5-01.
+    bundle.watcher = Arc::new(NativeFileWatcher);
+    bundle.launcher = Arc::new(NativeLauncher::new());
+    bundle.process = Arc::new(NativeProcessRunner);
+    bundle.dialogs = Arc::new(NativeDialogs);
+    bundle.sound = Arc::new(NativeSoundPlayer::new(paths_cache(&bundle), fs));
+    bundle.policy = Arc::new(NativePolicySource::new(&config.user_name));
+    bundle.single_instance = Arc::new(NativeSingleInstance::new(
+        &bundle.paths.temp(),
+        &config.instance_id,
+    ));
+    // A history file persists across runs; no path keeps it in memory.
+    bundle.history = match &config.history_db {
+        Some(path) => Arc::new(NativeHistoryDb::open(path)?),
+        None => Arc::new(NativeHistoryDb::open_in_memory()?),
+    };
+    // The desktop group of R5-04.
+    bundle.hotkeys = Arc::new(NativeHotkeys::new()?);
+    bundle.tray = Arc::new(NativeTray::new());
+    bundle.secure_store = Arc::new(NativeSecureStore::new(&config.secure_service));
+    // The network clients of R7-01, with their default configuration.
+    bundle.network_stats = Arc::new(NativeNetworkStats);
+    bundle.http = Arc::new(NativeHttpClient::new(NativeHttpConfig::default())?);
+    bundle.ftp = Arc::new(NativeFtpClient::new(NativeFtpConfig::default()));
+    bundle.sftp = Arc::new(NativeSftpClient::new(NativeSftpConfig::default()));
+    bundle.smtp = Arc::new(NativeSmtpClient::new(NativeSmtpConfig::default()));
+    bundle.oauth = Arc::new(NativeOAuthReceiver::new(NativeOAuthConfig::default()));
+    // hooks, printer, integration, updater, media, system_audio, ocr and ml keep their `Unsupported` answers.
+    Ok(bundle)
+}
+
+/// The cache folder the sound player stages built-in sounds in.
+fn paths_cache(bundle: &Platform) -> PathBuf {
+    bundle.paths.cache()
+}
+
+/// Whether an error is the `Unsupported` kind.
+pub fn is_unsupported(error: &PlatformError) -> bool {
+    matches!(error, PlatformError::Unsupported(_))
+}
+
+#[cfg(test)]
+#[allow(clippy::expect_used)]
+mod tests {
+    use super::*;
+
+    /// The config of a test: in-memory history, a test-only keychain service and instance id.
+    fn config() -> NativeConfig {
+        NativeConfig {
+            user_name: "tester".to_owned(),
+            secure_service: "ShareX-native-platform-test".to_owned(),
+            instance_id: "native-platform-test".to_owned(),
+            history_db: None,
+        }
+    }
+
+    /// Covers: [R5-08a] the native fields are native and the rest answer `Unsupported`; a card that adds a backend
+    /// moves its probe from the second list to the first.
+    #[test]
+    fn native_platform_lists_its_backends() {
+        // Only one hotkey manager can exist at a time in a process.
+        let _serial = crate::native::desktop::HOTKEY_TESTS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let p = platform(&config()).expect("the macOS platform builds");
+        // Native backends do not answer `Unsupported`.
+        assert!(p.displays.list().is_ok(), "displays are native");
+        assert!(p.network_stats.counters().is_ok(), "network stats are native");
+        assert!(!p.paths.config().as_os_str().is_empty(), "paths are native");
+        // These have no native implementation yet.
+        assert!(p.hooks.stop().is_err_and(|e| is_unsupported(&e)), "hooks");
+        assert!(p.updater.pending().is_err_and(|e| is_unsupported(&e)), "updater");
+        assert!(p.media.audio_inputs().is_err_and(|e| is_unsupported(&e)), "media");
+        assert!(
+            p.system_audio.start().is_err_and(|e| is_unsupported(&e)),
+            "system audio"
+        );
+        assert!(p.ocr.languages().is_err_and(|e| is_unsupported(&e)), "ocr");
+    }
+}

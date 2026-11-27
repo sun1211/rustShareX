@@ -7,3 +7,8 @@ pub mod tray;
 
 #[cfg(test)]
 mod tests;
+
+/// Carbon installs its handler on one application event target: two managers (also from two test threads) cannot
+/// coexist in a process, so every test that creates `NativeHotkeys` holds this lock.
+#[cfg(test)]
+pub(crate) static HOTKEY_TESTS: std::sync::Mutex<()> = std::sync::Mutex::new(());

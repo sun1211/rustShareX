@@ -14,7 +14,7 @@ sx-feature-auto-capture = { path = "../../features/domain/auto-capture", version
 sx-feature-recording = { path = "../../features/domain/recording", version = "0.0.0" }
 sx-feature-settings = { path = "../../features/core/settings", version = "0.0.0" }
 sx-kernel = { path = "../../crates/kernel", version = "0.0.0" }
-sx-platform = { path = "../../crates/platform", version = "0.0.0", features = ["native-shell"] }
+sx-platform = { path = "../../crates/platform", version = "0.0.0", features = ["native-shell", "native-desktop"] }
 
 [lints]
 workspace = true

@@ -312,8 +312,8 @@ compiling; `apps/` not created yet). `scripts/clean.sh` added for K7 (uncommitte
 | State | Items |
 |---|---|
 | DONE | lane A (A-1..A-10); C-16 (R3-18 benches); 50 cards (all L0–L3 headless: contracts, kernel, platform traits + macOS backends, 29 libs, 17 features, effects R3-05..R3-17, codecs) |
-| DOING | **B-2** (R5-08a, next); **C-5** (R2-08: Requester and replay transport done, exchange fixtures and destination modules empty) |
-| NEXT (in this order) | C-1..C-4 → B-2 → B-3 → B-4 (app runs, M1.5) → B-5 → B-6 → B-7 (first E2E, M2) → B-8a/B-8b → B-9..B-53; lane C C-5 → C-6 → C-7 … in parallel; lane D on owner machines |
+| DOING | **B-3** (R5-06a, next); **C-5** (R2-08: Requester and replay transport done, exchange fixtures and destination modules empty) |
+| NEXT (in this order) | C-1..C-4 → B-3 → B-4 (app runs, M1.5) → B-5 → B-6 → B-7 (first E2E, M2) → B-8a/B-8b → B-9..B-53; lane C C-5 → C-6 → C-7 … in parallel; lane D on owner machines |
 | NOT STARTED | every screen (0 of 115), every E2E file (0 of 182), all 78 destinations, fuzz, soak, Windows/Linux |
 
 | Layer | State |
@@ -1714,14 +1714,14 @@ Blockers: -
 
 ### Lane B · UI critical path: widgets → shell → E2E harness → every screen and its E2E suite
 
-Current step: B-2 (TODO)
-Last completed: B-1 (2026-11-27, commits `2e2266eb`, `9eb0c8ad`; `cargo xtask ci` exit 0, 2392 tests pass, 0 fail)
-Next action: B-2 (R5-08a) · `crates/platform/src/native/mod.rs` · add `native::platform(config) -> PlatformResult<Platform>` for macOS from the existing structs (see B-2 Do) · `cargo test -p sx-platform native_platform`; then switch `apps/cli/src/lib.rs` `platform()` to it.
+Current step: B-3 (TODO)
+Last completed: B-2 (2026-11-27; `cargo xtask ci` exit 0, 2400 tests pass, 0 fail)
+Next action: B-3 (R5-06a) · `Cargo.toml` `[workspace.dependencies]` · add `eframe` 0.37 (`default-features = false`, features `wgpu`, `accesskit`, `default_fonts`), update the `docs/dependencies.md` row, then create `crates/shell` (`sx-shell`) · `cargo deny check` and `cargo test -p sx-shell`.
 
 | Step | Status (TODO/DOING/DONE/BLOCKED) | Check result | Notes |
 |------|----------------------------------|--------------|-------|
 | B-1 R4-12 | DONE | pass (2026-11-27): `cargo test -p sx-catalog -p sharex-cli` green; `cargo run -p sharex-cli -- commands` prints 143 lines; `cargo xtask ci` exit 0 | `PENDING` lists 72 jobs with their owner cards; CLI tests use the built binary via `CARGO_BIN_EXE` (no `assert_cmd` dependency); `deny.toml` now allows BSL-1.0 (notify's `xxhash-rust`). C-1..C-4 are unblocked |
-| B-2 R5-08a native Platform | TODO | | |
+| B-2 R5-08a native Platform | DONE | pass (2026-11-27): `cargo test -p sx-platform --features native-tests native_platform` green; `sharex-cli commands` prints 143 on the native platform | `native::platform::platform(&NativeConfig)`; native: all R5-01..R5-04 and R7-01 backends; `Unsupported`: hooks, printer, integration, updater, media, system_audio, ocr, ml. Fixed a duplicate `mod test_remote` and shared the hotkey test lock |
 | B-3 R5-06a minimal shell | TODO | | |
 | B-4 R5-08b app runs | TODO | | M1.5 |
 | B-5 R5-07a control | TODO | | |
