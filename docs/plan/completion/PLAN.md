@@ -1714,9 +1714,9 @@ Blockers: -
 
 ### Lane B · UI critical path: widgets → shell → E2E harness → every screen and its E2E suite
 
-Current step: none; next in lane B: B-11 (waits for C-20) or B-12
+Current step: B-11 (R5-10 UI wiring; C-20 DONE)
 Last completed: B-10 (2026-11-27; `cargo xtask ci` exit 0, 2676 tests pass, 0 fail)
-Next action: per §0.3, B-11 waits for C-20; pick the next unblocked step (B-12 R5-11 or lane C C-5 R2-08) · read its spec in this file · run its check command
+Next action: B-11 (R5-10) · connect `features/domain/capture` to shell, tray and jobs; capture warm-up; capture-targets-cache · `cargo test -p sx-feature-capture` + `cargo xtask trace --card R5-10 --verbose`
 
 | Step | Status (TODO/DOING/DONE/BLOCKED) | Check result | Notes |
 |------|----------------------------------|--------------|-------|
@@ -1780,7 +1780,7 @@ Blockers: -
 
 ### Lane C · Headless: composition tests, uploads, benchmarks, process streaming, library tails, fuzz, oracle
 
-Current step: B-11 (R5-10 UI)
+Current step: C-8 (R7-06)
 Last completed: C-21 (2026-11-27; `cargo xtask ci` exit 0)
 Next action: C-8 (R7-06) · `libs/uploaders` / `features/domain/upload` destinations · per the C-8 spec · its check command; also extend `features/domain/upload/tests/robustness.rs` to the 12 account/MEGA commands
 
