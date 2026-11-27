@@ -42,25 +42,27 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a second launch forwards to the first instance and exits with zero | | | pass | not run | not run | 2026-11-27 |
-| arguments that arrive while the first instance is still starting run once it is ready exactly once | | | not run | not run | not run | |
-| default personal path cfg policy portable file and portable pick the folder in that order of precedence | | | not run | not run | not run | |
-| disable upload disable update check and disable logging policies | | | not run | not run | not run | |
-| exit saves the settings synchronously even though the async save has not run yet | | | not run | not run | not run | |
-| multi starts an independent instance next to a running one | | | pass | not run | not run | 2026-11-27 |
-| restart now relaunches with silent and leaves the running app | | | pass | not run | not run | 2026-11-27 |
-| sandbox creates no files and nothing is written to the settings folder | | | pass | not run | not run | 2026-11-27 |
-| silent starts hidden with tray and hotkeys a second launch forwards and quits | | | not run | not run | not run | |
-| silent with the tray icon off still shows the main window | | | not run | not run | not run | |
-| the app leaves by itself once the queue of the file given on the command line is idle | | | not run | not run | not run | |
-| the end of the os session runs the close sequence | | | not run | not run | not run | |
-| the log goes to logs sharex log yyyy mm txt one file per month | | | not run | not run | not run | |
+| sandbox creates no files and nothing is written to the settings folder | FS-01-02 F-APP-07 | -sandbox creates no files: nothing is written to the settings folder | pass | not run | not run | 2026-11-27 |
+| multi starts an independent instance next to a running one | F-APP-02 | -multi starts an independent instance next to a running one | pass | not run | not run | 2026-11-27 |
+| a second launch forwards to the first instance and exits with zero | F-APP-02 | Rust-only: a second launch of a single-instance app forwards its arguments and exits with 0 | pass | not run | not run | 2026-11-27 |
+| default personal path cfg policy portable file and portable pick the folder in that order of precedence | F-APP-05 | Ignored: PersonalPath.cfg, the PersonalPath policy and the Portable file are not read yet (config.rs) | not run | not run | not run | |
+| silent starts hidden with tray and hotkeys a second launch forwards and quits | FS-01-04 F-APP-02 F-APP-04 F-APP-10 | Ignored: needs the tray and window state fakes, the default hotkeys (B-18) and the region overlay | not run | not run | not run | |
+| arguments that arrive while the first instance is still starting run once it is ready exactly once | FS-01-04 F-APP-03 | Ignored: needs the region overlay and the job arguments of a forwarded launch | not run | not run | not run | |
+| silent with the tray icon off still shows the main window | FS-01-06 F-APP-11 | Ignored: needs the showTray setting and the window state fake | not run | not run | not run | |
+| exit saves the settings synchronously even though the async save has not run yet | FS-01-07 F-APP-15 | Ignored: needs the settings service wired into the app (B-18) | not run | not run | not run | |
+| the end of the os session runs the close sequence | FS-01-08 F-APP-18 | Ignored: needs the session-end fake (platform.fake.*) and the settings service | not run | not run | not run | |
+| restart now relaunches with silent and leaves the running app | FS-01-09 F-APP-19 | Restart now relaunches with -silent and leaves the running app | pass | not run | not run | 2026-11-27 |
+| the app leaves by itself once the queue of the file given on the command line is idle | F-APP-17 FS-07-04 | Ignored: needs -AutoClose and the task queue wired into the app | not run | not run | not run | |
+| disable upload disable update check and disable logging policies | FS-01-03 F-APP-08 F-SET-09 | Ignored: needs the policy source (SHAREX_E2E_POLICIES) and the settings screens | not run | not run | not run | |
+| the log goes to logs sharex log yyyy mm txt one file per month | F-APP-21 | Ignored: covered by the log_file suite for the file name; the month rollover needs the clock fake | not run | not run | not run | |
 
 ## app-windows  (Rust: apps/desktop/tests/e2e/app_windows.rs · card R5-16 · $TS: apps/desktop/e2e/app-windows.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| about opens from the navigation with the versions and links | S-SHELL-06 S-SHELL-07 S-SHELL-05 | About opens from the navigation with the versions and links | pass | not run | not run | 2026-11-27 |
+| debug show debug log opens the log a secret written to the log is redacted | S-SHELL-06 S-SHELL-07 S-SHELL-05 | Ignored: needs a control hook that writes a line to the app log (`app.log.write`): B-19 follow-up | not run | not run | not run | |
+| f app 09 fs 01 11 the start screen opens while showstartscreen is on get started closes it for good | F-APP-09 FS-01-11 | the start screen opens while ShowStartScreen is on; Get started closes it for good | pass | not run | not run | 2026-11-27 |
 
 ## auto-capture-timing  (Rust: apps/desktop/tests/e2e/auto_capture_timing.rs · card R8-10 · $TS: apps/desktop/e2e/auto-capture-timing.test.ts)
 
@@ -117,19 +119,31 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| the refresh button in the card heading reads the permissions again and spins while it does | S-NEW-02 S-SET-01 F-NEW-02 | Ignored: needs a permission fake that changes while the app runs (`platform.fake.permissions.set`): B-19 follow-up | not run | not run | not run | |
+| clicking the microphone or camera row which have no button opens its system settings pane | S-NEW-02 S-SET-01 F-NEW-02 | Ignored: needs the Microphone and Camera rows reached by id on the Checklist page: B-19 follow-up | not run | not run | not run | |
 
 ## common-dialogs  (Rust: apps/desktop/tests/e2e/common_dialogs.rs · card R5-16 · $TS: apps/desktop/e2e/common-dialogs.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| shows the message and details with open log file continue and quit continue and open log file keep the app | F-UI-20 | Ignored: needs a control hook that opens a prompt with a payload (`ui.askPrompt`): B-19 follow-up | not run | not run | not run | |
+| quit closes sharex | F-UI-20 | Ignored: needs a control hook that opens a prompt with a payload (`ui.askPrompt`): B-19 follow-up | not run | not run | not run | |
 
 ## common-windows  (Rust: apps/desktop/tests/e2e/common_windows.rs · card R5-16 · $TS: apps/desktop/e2e/common-windows.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| o1 c01 opens with every option allow enlarge and center depend on auto scale | S-COM-07 F-UI-13 F-UI-20 | Ignored: needs the print options window (S-COM-07): B-48 | not run | not run | not run | |
+| c02 the margin takes a number and the checkboxes keep their state | S-COM-07 F-UI-13 F-UI-20 | Ignored: needs the print options window (S-COM-07): B-48 | not run | not run | not run | |
+| c03 preview opens the preview window with the page canvas and close closes it | S-COM-07 F-UI-13 F-UI-20 | Ignored: needs the print preview window (S-COM-07a): B-48 | not run | not run | not run | |
+| c04 cancel closes the options window | S-COM-07 F-UI-13 F-UI-20 | Ignored: needs the print options window (S-COM-07): B-48 | not run | not run | not run | |
+| o1 c01 has the four tabs each opens its own panel | S-REC-03 F-REC-03 | Ignored: needs the screen recording options window (S-REC-03): B-36 | not run | not run | not run | |
+| c02 a custom ffmpeg path is only editable when its checkbox is on | S-REC-03 F-REC-03 | Ignored: needs the screen recording options window (S-REC-03): B-36 | not run | not run | not run | |
+| c03 the encoder choice shows its settings and a slow x264 preset warns | S-REC-03 F-REC-03 | Ignored: needs the screen recording options window (S-REC-03): B-36 | not run | not run | not run | |
+| c04 the advanced tab previews the generated command and custom commands make it editable | S-REC-03 F-REC-03 | Ignored: needs the screen recording options window (S-REC-03): B-36 | not run | not run | not run | |
+| c05 reset options asks first cancel keeps the choice and reset restores the encoding defaults but keeps the ffmpeg path | S-REC-03 F-REC-03 | Ignored: needs the screen recording options window (S-REC-03): B-36 | not run | not run | not run | |
+| s com 02 o1 c01 c02 asks with the default value selected ok sends the typed value cancel ends the upload | S-COM-02 S-COM-03 F-CU-06 F-UI-20 | Ignored: needs the custom uploader running against the mock host with the input box: B-29 | not run | not run | not run | |
+| s com 03 c01 c02 shows the text read only copy all puts it on the clipboard | S-COM-02 S-COM-03 F-CU-06 F-UI-20 | Ignored: needs the custom uploader running against the mock host with the output box: B-29 | not run | not run | not run | |
 
 ## cov-a-analyze  (Rust: apps/desktop/tests/e2e/cov_a_analyze.rs · card R9-13 · $TS: apps/desktop/e2e/cov-a-analyze.test.ts)
 
@@ -231,7 +245,9 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| an encrypted export with history imports back the form asks for the password offers the history and then asks for a restart | S-SET-01 F-SET-14 F-SET-15 | Ignored: needs a native file dialog answer hook and a password-encrypted export (R5-13 gap): B-19 follow-up | not run | not run | not run | |
+| restart now relaunches the app and quits it | S-SET-01 F-SET-14 F-SET-15 | Ignored: needs a native file dialog answer hook and a relaunch recorder (R5-13 gap): B-19 follow-up | not run | not run | not run | |
+| choosing a folder says to restart choosing the same folder again says it could not be saved | S-SET-01 F-APP-06 | Ignored: needs a native folder dialog answer hook (R5-13 gap): B-19 follow-up | not run | not run | not run | |
 
 ## cov-c-custom-uploader  (Rust: apps/desktop/tests/e2e/cov_c_custom_uploader.rs · card R7-16 · $TS: apps/desktop/e2e/cov-c-custom-uploader.test.ts)
 
@@ -267,7 +283,11 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| skip closes the window and writes the marker like continue | S-NEW-01 F-UI-18 | Ignored: needs the onboarding opened at start-up while a permission is missing (R5-15 gap): B-19 follow-up | not run | not run | not run | |
+| granting screen recording while it is open offers a restart restart relaunches and quits the app | S-NEW-01 F-UI-18 | Ignored: needs a permission fake that changes while the app runs and the start-up onboarding: B-19 follow-up | not run | not run | not run | |
+| opening the running app again dock icon brings the onboarding back while screen recording is denied and not once it is granted | S-NEW-01 F-UI-18 | Ignored: needs the reopen event of the Dock icon and the start-up onboarding: B-19 follow-up | not run | not run | not run | |
+| a second launch without arguments opens the onboarding again while a permission is missing one that runs a job does not | S-NEW-01 F-UI-18 | Ignored: needs the second-launch path to open the onboarding: B-19 follow-up | not run | not run | not run | |
+| the ffmpeg row names the program that was found | S-NEW-02 F-UI-18 | Ignored: needs an FFmpeg fixture the Checklist page can find (`SHAREX_E2E_FFMPEG`): B-36 | not run | not run | not run | |
 
 ## cov-c-pipeline  (Rust: apps/desktop/tests/e2e/cov_c_pipeline.rs · card R5-19 · $TS: apps/desktop/e2e/cov-c-pipeline.test.ts)
 
@@ -302,7 +322,16 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| shows the tile of the requested icon kind and none for a plain message | S-COM-01 F-COM-01 | Ignored: needs a control hook that opens a prompt with a payload (`ui.askPrompt`): B-19 follow-up | not run | not run | not run | |
+| shows the message above the field cancel answers nothing and closes the dialog | S-COM-02 F-COM-02 | Ignored: needs a control hook that opens a prompt with a payload (`ui.askPrompt`): B-19 follow-up | not run | not run | not run | |
+| without a message no message line is rendered | S-COM-02 F-COM-02 | Ignored: needs a control hook that opens a prompt with a payload (`ui.askPrompt`): B-19 follow-up | not run | not run | not run | |
+| lists one button per option selectbox id and an option answers and closes | S-COM-05 F-COM-05 | Ignored: needs a control hook that opens a prompt with a payload (`ui.askPrompt`): B-19 follow-up | not run | not run | not run | |
+| a first connection asks to compare the fingerprint a changed identity warns about interception | S-NEW-10 F-DST-022 | Ignored: needs the server trust window (S-NEW-10): B-30 | not run | not run | not run | |
+| the email message field starts with the default body is editable and send needs a recipient | S-DEST-03 S-DEST-04 F-DST-020 | Ignored: needs the email upload window (S-DEST-03): B-30 | not run | not run | not run | |
+| the youtube description field starts with the default text and keeps what is typed | S-DEST-03 S-DEST-04 F-DST-020 | Ignored: needs the YouTube upload window (S-DEST-04): B-30 | not run | not run | not run | |
+| a file list shows every path in the files preview | S-UPL-01 F-UP-07 | Ignored: needs the clipboard upload window (S-UPL-01): B-30 | not run | not run | not run | |
+| a clipboard picture is previewed in the image surface | S-UPL-01 F-UP-07 | Ignored: needs the clipboard upload window (S-UPL-01): B-30 | not run | not run | not run | |
+| shows the uploaded picture in the preview pane | S-PIPE-03 F-UP-31 | Ignored: needs the after-upload window (S-PIPE-03): B-30 | not run | not run | not run | |
 
 ## cov-d-empty-states  (Rust: apps/desktop/tests/e2e/cov_d_empty_states.rs · card R5-20 · $TS: apps/desktop/e2e/cov-d-empty-states.test.ts)
 
@@ -360,7 +389,9 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| the hero note names the platform | S-SHELL-05 F-APP-09 | the hero note names the platform | pass | not run | not run | 2026-11-27 |
+| theme and accent pickers save the choice the follow system switches lock them | S-SHELL-05 F-APP-09 | theme and accent pickers save the choice; the follow-system switches lock them | pass | not run | not run | 2026-11-27 |
+| the run at startup switch reads and changes the startup integration | S-SHELL-05 F-APP-09 | Ignored: the switch is disabled: the e2e build does not swap in the fake OS integration (`SHAREX_E2E_FAKE_INTEGRATION` is not consumed): B-51 | not run | not run | not run | |
 
 ## cov-d-toast-viewer  (Rust: apps/desktop/tests/e2e/cov_d_toast_viewer.rs · card R5-19 · $TS: apps/desktop/e2e/cov-d-toast-viewer.test.ts)
 
@@ -540,11 +571,11 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| reset() empties the clipboard and the logs | F-APP-01 | clipboard text and the toast, sound and shell logs are empty after a reset | not run | not run | not run | |
-| starts each test from a reset app | F-APP-01 | the clipboard is empty at the start of the next test | not run | not run | not run | |
-| reset() closes extra windows but keeps the main one | F-APP-01 | after a reset only the main window is left | not run | not run | not run | |
-| records requests, answers from the script and resets | F-APP-01 | scripted route answers, unscripted falls back to 200 {}, reset forgets both | pass | not run | not run | 2026-11-27 |
-| starts the app connects and resets between tests | F-APP-01 | Rust-only: `ui.inspect` finds `s-main-root`, engine lists more than 100 commands, reset keeps the app reachable | pass | not run | not run | 2026-11-27 |
+| starts the app connects and resets between tests | F-APP-01 | Rust-only: the client starts the real app, authenticates, and every test begins from a reset. | pass | not run | not run | 2026-11-27 |
+| reset empties the clipboard and the logs | F-APP-01 | Ignored: needs the clipboard and the shell, toast and sound logs (fakes of B-7 and later) | not run | not run | not run | |
+| starts each test from a reset app | F-APP-01 | Ignored: needs the clipboard fake (B-7 and later) | not run | not run | not run | |
+| reset closes extra windows but keeps the main one | F-APP-01 | Ignored: needs open_window and the editor window (R6-07) | not run | not run | not run | |
+| records requests answers from the script and resets | F-APP-01 | records requests, answers from the script and resets | pass | not run | not run | 2026-11-27 |
 
 ## history-actions  (Rust: apps/desktop/tests/e2e/history_actions.rs · card R7-17 · $TS: apps/desktop/e2e/history-actions.test.ts)
 
@@ -592,7 +623,11 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| after work and the idle delay the imaging process is a new one and the next capture is saved | F-PIPE-06 PERF-SOAK | Ignored: the Rust app has no imaging process to recycle; the soak check of the capture path is B-52 | not run | not run | not run | |
+| an idle process that never worked is kept | F-PIPE-06 PERF-SOAK | Ignored: the Rust app has no imaging process to recycle; the soak check of the capture path is B-52 | not run | not run | not run | |
+| an overlay that showed a frame is made again after the idle delay and the next region capture works on the new page | F-RGN-01 PERF-SOAK | Ignored: needs the region overlay: B-12 (blocked on OI-B1) | not run | not run | not run | |
+| without the hook an e2e run never refreshes the overlay | F-RGN-01 PERF-SOAK | Ignored: needs the region overlay: B-12 (blocked on OI-B1) | not run | not run | not run | |
+| after a toast and the idle delay the toast page is a new process and the next toast shows on it | F-TASK-10 PERF-SOAK | Ignored: the Rust toast is one egui window, not a web page to recreate; the soak check is B-52 | not run | not run | not run | |
 
 ## image-effects-operations  (Rust: apps/desktop/tests/e2e/image_effects_operations.rs · card R6-07 · $TS: apps/desktop/e2e/image-effects-operations.test.ts)
 
@@ -622,7 +657,9 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| lists the steps explains a folder without settings and an unreadable one and enables next only for a sharex folder | S-NEW-03 F-SET-20 | Ignored: needs a native folder dialog answer hook (R5-13 gap): B-19 follow-up | not run | not run | not run | |
+| import a sxb backup hands over to the backup import dialog | S-NEW-03 F-SET-20 | Ignored: needs the wizard opened by id from the Settings page and a native dialog hook (R5-13 gap): B-19 follow-up | not run | not run | not run | |
+| imports the ticked items with progress the report lists them and the accounts to reconnect reconnect opens the page | S-NEW-03 S-NEW-04 F-SET-20 FS-02-12 FS-10-10 | Ignored: needs a native folder dialog answer hook (R5-13 gap): B-19 follow-up | not run | not run | not run | |
 
 ## integration-cli  (Rust: apps/desktop/tests/e2e/integration_cli.rs · card R9-14 · $TS: apps/desktop/e2e/integration-cli.test.ts)
 
@@ -634,7 +671,10 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a preset replaces the flags for this run save writes the file cancel writes nothing | F-PIPE-01 FS-06-02 | Ignored: the pipeline does not ask the quick task question yet: B-14 follow-up | not run | not run | not run | |
+| continue with a new file name saves under that name cancel saves nothing | F-PIPE-02 FS-06-02 | Ignored: the pipeline does not ask the after-capture question yet: B-14 follow-up | not run | not run | not run | |
+| copy puts the image on the clipboard only no file | F-PIPE-02 FS-06-02 | Ignored: the pipeline does not ask the after-capture question yet: B-14 follow-up | not run | not run | not run | |
+| overwrite keeps one file unique name makes a second a new name uses it cancel skips the save | F-PIPE-29 FS-06-05 | Ignored: ported and run in pipeline_dialogs.rs (the file-exists dialog); not repeated here | not run | not run | not run | |
 
 ## jobs  (Rust: apps/desktop/tests/e2e/jobs.rs · card R5-17 · $TS: apps/desktop/e2e/jobs.test.ts)
 
@@ -646,14 +686,16 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the line of an uncaught exception is in the file while its window is still open | | | not run | not run | not run | |
-| the lines the app logs at start up reach the monthly file by themselves | | | pass | not run | not run | 2026-11-27 |
+| the lines the app logs at start up reach the monthly file by themselves | F-APP-21 PS-18 | the lines the app logs at start-up reach the monthly file by themselves | pass | not run | not run | 2026-11-27 |
+| the line of an uncaught exception is in the file while its window is still open | F-APP-21 PS-18 | Ignored: needs the error window and the panic hook of the app (not built yet) | not run | not run | not run | |
 
 ## login-launch  (Rust: apps/desktop/tests/e2e/login_launch.rs · card R5-16 · $TS: apps/desktop/e2e/login-launch.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a login launch comes up in the tray with the hotkeys and no main window like silent | F-INT-08 F-INT-01 PS-09 | Ignored: the start-up does not consume `SHAREX_E2E_LOGIN_LAUNCH` (login item start): B-51 | not run | not run | not run | |
+| a normal start no login item still shows the main window | F-INT-08 F-INT-01 PS-09 | Ignored: needs a control hook that reports whether the main window is shown: B-51 (with the login launch) | not run | not run | not run | |
+| a login launch with the tray icon off still shows the main window the app is never invisible | F-INT-08 F-INT-01 PS-09 | Ignored: the start-up does not consume `SHAREX_E2E_LOGIN_LAUNCH` (login item start): B-51 | not run | not run | not run | |
 
 ## main-window  (Rust: apps/desktop/tests/e2e/main_window.rs · card R5-20 · $TS: apps/desktop/e2e/main-window.test.ts)
 
@@ -679,13 +721,15 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| first run shows the onboarding with the denied permission continue closes it and writes the marker | S-NEW-01 S-NEW-02 | Ignored: needs the onboarding opened at start-up while a permission is missing (R5-15 gap): B-19 follow-up | not run | not run | not run | |
+| a permission that was ignored brings the onboarding back at the next start until it is granted | S-NEW-01 S-NEW-02 | Ignored: needs the onboarding opened at start-up while a permission is missing (R5-15 gap): B-19 follow-up | not run | not run | not run | |
+| the checklist page of the application settings lists permissions and hotkeys | S-NEW-01 S-NEW-02 | Ignored: needs the Checklist page reached by id from the Application settings window: B-19 follow-up | not run | not run | not run | |
 
 ## overlay-crash-recovery  (Rust: apps/desktop/tests/e2e/overlay_crash_recovery.rs · card R5-16 · $TS: apps/desktop/e2e/overlay-crash-recovery.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a crashed overlay ends its capture as cancelled gets a new window and the next capture works | F-RGN-01 | Ignored: needs the region overlay: B-12 (blocked on OI-B1) | not run | not run | not run | |
 
 ## overlay-lazy-annotation  (Rust: apps/desktop/tests/e2e/overlay_lazy_annotation.rs · card R5-18 · $TS: apps/desktop/e2e/overlay-lazy-annotation.test.ts)
 
@@ -697,7 +741,9 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a screenshot without screen recording says what is missing clicking the message opens the checklist and closes the toast | S-NEW-02 S-SHELL-08 F-CAP-02 | Ignored: needs the toast tree and click action of a failed capture: B-30 | not run | not run | not run | |
+| application settings that are open on another page come back on the checklist | S-NEW-02 S-SHELL-08 F-CAP-02 | Ignored: needs the toast click action of a failed capture: B-30 | not run | not run | not run | |
+| a screenshot with screen recording granted shows no such message | S-NEW-02 S-SHELL-08 F-CAP-02 | Ignored: needs the toast tree of the capture result: B-30 | not run | not run | not run | |
 
 ## picture-size  (Rust: apps/desktop/tests/e2e/picture_size.rs · card R5-19 · $TS: apps/desktop/e2e/picture-size.test.ts)
 
@@ -854,13 +900,24 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| fs 02 08 f set 01 f set 08 f hk 07 checkprereleaseupdates becomes updatechannel prerelease fs 02 11 hotkeyrepeatlimit 50 loads as 200 the save stamps the version | FS-02-08 F-SET-01 F-SET-08 F-HK-07 | CheckPreReleaseUpdates becomes UpdateChannel PreRelease; [FS-02-11] HotkeyRepeatLimit 50 loads as 200; the save stamps the version | pass | not run | not run | 2026-11-27 |
+| fs 02 09 no migration updatechannel stays release fs 02 11 the repeat limit floor still applies | FS-02-09 | no migration: UpdateChannel stays Release; [FS-02-11] the repeat limit floor still applies | pass | not run | not run | 2026-11-27 |
+| fs 02 13 path and device values written by windows survive the load save cycle untouched | FS-02-13 | path and device values written by Windows survive the load → save cycle untouched | pass | not run | not run | 2026-11-27 |
+| fs 02 02 the wrong typed playsoundaftercapture falls back to its default alone fs 02 14 unknown values are written back | FS-02-02 | the wrong-typed PlaySoundAfterCapture falls back to its default alone; [FS-02-14] unknown values are written back | pass | not run | not run | 2026-11-27 |
+| fs 02 12 the plaintext proxy password leaves the json for the secret store and is still in use | FS-02-12 | Ignored: needs a secret-store read hook: B-19 follow-up (control hook `platform.fake.secrets`) | not run | not run | not run | |
+| fs 02 05 f set 03 usemachinespecificuploadersconfig uploadersconfig machine json is created from the shared file | FS-02-05 F-SET-03 | Ignored: needs the machine name of the e2e platform: B-29 | not run | not run | not run | |
+| fs 02 10 f set 04 f set 02 the custom hotkeys folder is loaded and saved fs 02 04 a default using section is written as null | FS-02-10 F-SET-04 F-SET-02 | Ignored: needs the hotkey settings document written by the app: B-17 | not run | not run | not run | |
+| fs 02 03 f set 10 f set 11 saves go through a temp file and keep a per save backup and one weekly backup | FS-02-03 F-SET-10 F-SET-11 | Ignored: needs the backup naming of the settings store checked end to end: B-16 follow-up | not run | not run | not run | |
+| fs 02 06 f set 15 export writes the archive after a change import restores the exported file keeps the old one and asks for a restart | FS-02-06 F-SET-15 | Ignored: needs a native file dialog answer hook (R5-13 gap): B-19 follow-up | not run | not run | not run | |
+| fs 02 01 f set 06 a corrupt file falls back to temp then the per save backup then the newest weekly backup then defaults | FS-02-01 F-SET-06 | a corrupt file falls back to .temp, then the per-save backup, then the newest weekly backup, then defaults | pass | not run | not run | 2026-11-27 |
+| fs 02 07 f set 17 the temp folder is deleted and only the newest n backups and logs are kept | FS-02-07 F-SET-17 | Ignored: needs the start-up cleanup run on the seeded folder: B-16 follow-up | not run | not run | not run | |
+| f set 16 reset settings deletes the files and loads the defaults | F-SET-16 | Reset settings deletes the files and loads the defaults | pass | not run | not run | 2026-11-27 |
 
 ## settings-secrets  (Rust: apps/desktop/tests/e2e/settings_secrets.rs · card R5-16 · $TS: apps/desktop/e2e/settings-secrets.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| an unrelated change costs no encryption and no write of the secrets file a changed secret costs one encryption | F-SET-13 F-SET-19 PS-17 | Ignored: needs the secure store counters as a control hook (`platform.fake.secrets.counts`): B-19 follow-up | not run | not run | not run | |
 
 ## settings-task  (Rust: apps/desktop/tests/e2e/settings_task.rs · card R5-21 · $TS: apps/desktop/e2e/settings-task.test.ts)
 
@@ -974,18 +1031,19 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a drag on the overlay saves exactly the selected rectangle and the rectangle is remembered | | | not run | not run | not run | |
-| escape cancels the capture no task no file | | | not run | not run | not run | |
-| pressing a registered accelerator runs its workflow | | | not run | not run | not run | |
-| printscreen on one display saves the exact pixels of the fixture | | | not run | not run | not run | |
-| starts with an empty personal folder and shows the main window | | | pass | not run | not run | 2026-11-27 |
-| two displays with different scale factors are stitched into one virtual screen | | | not run | not run | not run | |
+| starts with an empty personal folder and shows the main window | F-APP-01 FS-01-01 | launch: starts with an empty personal folder and shows the main window (tray menu and default hotkeys: B-18) | pass | not run | not run | 2026-11-27 |
+| printscreen on one display saves the exact pixels of the fixture | F-CAP-01 FS-05-01 | Ignored: needs the display fake (SHAREX_E2E_FAKE_CAPTURE, R5-13) and the capture pipeline | not run | not run | not run | |
+| two displays with different scale factors are stitched into one virtual screen | F-CAP-01 FS-05-01 | Ignored: needs the display fake (SHAREX_E2E_FAKE_CAPTURE, R5-13) and the capture pipeline | not run | not run | not run | |
+| a drag on the overlay saves exactly the selected rectangle and the rectangle is remembered | F-RGN-02 FS-05-03 | Ignored: needs the region overlay (B-24) and the display fake | not run | not run | not run | |
+| escape cancels the capture no task no file | F-RGN-02 FS-05-03 | Ignored: needs the region overlay (B-24) and the display fake | not run | not run | not run | |
+| pressing a registered accelerator runs its workflow | F-HK-03 | Ignored: needs the default hotkeys wired to workflows (B-18) and the press_accelerator helper | not run | not run | not run | |
 
 ## startup-features  (Rust: apps/desktop/tests/e2e/startup_features.rs · card R5-16 · $TS: apps/desktop/e2e/startup-features.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| autoactivate starts the highlighting with sharex one overlay per display without it nothing starts | F-APP-12 | Ignored: needs the mouse highlighter overlay: B-44 | not run | not run | not run | |
+| an unwritable settings folder shows the failed to save settings toast with the antivirus folder access hint | F-APP-22 | Ignored: needs the toast tree of a settings save failure (hint `antivirus-or-folder-access`): B-30 | not run | not run | not run | |
 
 ## system-tools  (Rust: apps/desktop/tests/e2e/system_tools.rs · card R9-13 · $TS: apps/desktop/e2e/system-tools.test.ts)
 
@@ -1143,7 +1201,16 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| s com 01 message box | D20 | Ignored: needs a prompt hook (`ui.askPrompt`) and the baseline images: B-52 | not run | not run | not run | |
+| s com 02 input box | D20 | Ignored: needs a prompt hook (`ui.askPrompt`) and the baseline images: B-52 | not run | not run | not run | |
+| s com 03 output box | D20 | Ignored: needs a prompt hook (`ui.askPrompt`) and the baseline images: B-52 | not run | not run | not run | |
+| s com 04 error window | D20 | Ignored: needs a prompt hook (`ui.askPrompt`) and the baseline images: B-52 | not run | not run | not run | |
+| s com 05 select box | D20 | Ignored: needs a prompt hook (`ui.askPrompt`) and the baseline images: B-52 | not run | not run | not run | |
+| s new 06 ffmpeg missing prompt | D20 | Ignored: needs the FFmpeg missing prompt hook and the baseline images: B-52 | not run | not run | not run | |
+| s com 06 color picker | D20 | Ignored: needs the colour picker window (B-44) and the baseline images (B-52) | not run | not run | not run | |
+| s com 07 print options | D20 | Ignored: needs the print options window (B-48), the editor (B-22) and the baseline images (B-52) | not run | not run | not run | |
+| s com 08 update available | D20 | Ignored: needs the update window (B-51) and the baseline images (B-52) | not run | not run | not run | |
+| s new 01 s new 02 onboarding and checklist page | D20 | Ignored: needs the start-up onboarding (R5-15 gap) and the baseline images: B-52 | not run | not run | not run | |
 
 ## visual-destinations  (Rust: apps/desktop/tests/e2e/visual_destinations.rs · card R7-16 · $TS: apps/desktop/e2e/visual-destinations.test.ts)
 
@@ -1236,7 +1303,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| run once the reload ends exactly once and are dropped when it takes longer than 5 s | FS-18-09 | Ignored: needs a launch router pause / resume control hook and the forwarded `-PrintScreen` job: B-51 | not run | not run | not run | |
 
 ## w3-int-settings  (Rust: apps/desktop/tests/e2e/w3_int_settings.rs · card R5-21 · $TS: apps/desktop/e2e/w3-int-settings.test.ts)
 
@@ -1266,7 +1333,9 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a never asked permission shows as not granted the start opens the screen recording pane and each open system settings button opens its pane | S-NEW-01 S-NEW-02 F-UI-18 | Ignored: needs the start-up onboarding and the pane opened at start (R5-15 gap): B-19 follow-up | not run | not run | not run | |
+| the checklist settings page opens the same panes | S-NEW-01 S-NEW-02 F-UI-18 | Ignored: needs the Checklist page reached by id from the Application settings window: B-19 follow-up | not run | not run | not run | |
+| a granted screen recording permission opens no pane at the start even while accessibility is missing | S-NEW-01 S-NEW-02 F-UI-18 | Ignored: needs the start-up onboarding (R5-15 gap): B-19 follow-up | not run | not run | not run | |
 
 ## w3-tools-a-analyze-indexer  (Rust: apps/desktop/tests/e2e/w3_tools_a_analyze_indexer.rs · card R9-13 · $TS: apps/desktop/e2e/w3-tools-a-analyze-indexer.test.ts)
 
@@ -1350,7 +1419,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| f app 01 creating and destroying windows leaves the main process heap flat | F-APP-01 | Ignored: no Rust analogue: egui windows hold no protocol host; the open/close soak of windows is B-52 | not run | not run | not run | |
 
 ## Leak fix: the app ends with its launcher  (Rust: apps/desktop/tests/control.rs `the_app_ends_when_its_launcher_exits_without_closing_it` + unit `orphan_watch_fires_when_the_parent_changes`)
 

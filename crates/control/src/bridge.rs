@@ -127,6 +127,8 @@ fn node_json(id: &accesskit::NodeId, node: &accesskit::Node) -> Value {
         "role": format!("{:?}", node.role()),
         "label": node.label(),
         "value": node.value(),
+        // A switch or checkbox reports its state (`True`, `False`, `Mixed`); other widgets have none
+        "toggled": node.toggled().map(|t| format!("{t:?}")),
         "bounds": node.bounds().map(|r| json!([r.x0, r.y0, r.x1, r.y1])),
         "enabled": !node.is_disabled(),
         "children": node.children().iter().map(|c| c.0).collect::<Vec<_>>(),

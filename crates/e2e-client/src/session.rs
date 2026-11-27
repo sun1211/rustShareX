@@ -121,7 +121,12 @@ impl Session {
         std::fs::create_dir_all(&personal_folder).map_err(|e| e.to_string())?;
         // The settings the scenario needs are on disk before the app reads them
         for (name, content) in &options.seed {
-            std::fs::write(personal_folder.join(name), content).map_err(|e| e.to_string())?;
+            let path = personal_folder.join(name);
+            // A seeded file may sit in a sub-folder (`Backup/…`), which is created on the way
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+            }
+            std::fs::write(path, content).map_err(|e| e.to_string())?;
         }
         let (port, token) = (free_port()?, format!("t{}", std::process::id()));
         let log = personal_folder.join("app.log");

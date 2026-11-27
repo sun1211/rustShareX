@@ -217,3 +217,113 @@ required-features = ["e2e"]
 name = "settings_window"
 path = "tests/e2e/settings_window.rs"
 required-features = ["e2e"]
+
+[[test]]
+name = "settings_lifecycle"
+path = "tests/e2e/settings_lifecycle.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "app_windows"
+path = "tests/e2e/app_windows.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "cov_d_start_screen"
+path = "tests/e2e/cov_d_start_screen.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "checklist_page"
+path = "tests/e2e/checklist_page.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "common_dialogs"
+path = "tests/e2e/common_dialogs.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "common_windows"
+path = "tests/e2e/common_windows.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "cov_c_backup"
+path = "tests/e2e/cov_c_backup.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "cov_c_onboarding"
+path = "tests/e2e/cov_c_onboarding.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "cov_d_dialogs"
+path = "tests/e2e/cov_d_dialogs.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "idle_release"
+path = "tests/e2e/idle_release.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "import_wizard"
+path = "tests/e2e/import_wizard.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "interaction_dialogs"
+path = "tests/e2e/interaction_dialogs.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "login_launch"
+path = "tests/e2e/login_launch.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "onboarding"
+path = "tests/e2e/onboarding.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "overlay_crash_recovery"
+path = "tests/e2e/overlay_crash_recovery.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "permission_toast"
+path = "tests/e2e/permission_toast.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "settings_secrets"
+path = "tests/e2e/settings_secrets.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "startup_features"
+path = "tests/e2e/startup_features.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "visual_common"
+path = "tests/e2e/visual_common.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "w3_int_launch"
+path = "tests/e2e/w3_int_launch.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "w3_mac_permissions"
+path = "tests/e2e/w3_mac_permissions.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "window_host_release"
+path = "tests/e2e/window_host_release.rs"
+required-features = ["e2e"]

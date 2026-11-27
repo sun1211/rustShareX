@@ -39,7 +39,7 @@ Viewports are addressed by name (`viewport`, default `main`). Widgets are addres
 | `engine.commands` | – | list of `{id, feature, labelKey, shortcut, undoable, destructive, origins}` |
 | `engine.execute` | `{id, params}` (origin `Control`) | the command output, or the command error |
 | `state.inspect` | `{feature?, since?}` | `{version, slices, documents, active, blobs}`; `{version, slice}` with `feature`; `{unchanged: true, version}` when `since` is current |
-| `ui.inspect` | `{viewport?}` | `{viewport, frame, settled, nodes: [{nodeId, id, role, label, value, bounds, enabled, children}]}` |
+| `ui.inspect` | `{viewport?}` | `{viewport, frame, settled, nodes: [{nodeId, id, role, label, value, toggled, bounds, enabled, children}]}` |
 | `ui.clickId` / `ui.clickText` | `{id}` / `{text}` | `"queued"`; error `no node with id …` when absent |
 | `ui.click` | `{x, y}` | `"queued"` |
 | `ui.hoverId` / `ui.hover` | `{id}` / `{x, y}` (moves the pointer, no click) | `"queued"` |
