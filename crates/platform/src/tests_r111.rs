@@ -305,3 +305,38 @@ fn unsupported_platform_answers_unsupported_everywhere() {
     assert!(p.capturer.supports().is_empty());
     assert_eq!(p.paths.temp(), PathBuf::from("/r/temp"));
 }
+
+/// Covers: [F-CAP-06] the R5-02/R5-03 contract suites accept the fakes, so the same suites mean something when they run
+/// against the real macOS implementation.
+#[test]
+fn capture_window_cursor_and_input_suites_accept_the_fakes() {
+    use crate::fake::{FakeCursorAndWallpaper, FakeInputSynthesizer, ScriptedWindowInspector};
+    use crate::windows::WindowInfo;
+    let cap = fixture("two-mixed-dpi");
+    let list = contract::displays(&cap);
+    contract::screen_capturer(&cap, &list);
+    // Windows: one top-level window on the first display
+    let win = ScriptedWindowInspector::new();
+    win.set_windows(
+        vec![WindowInfo {
+            id: "w1".into(),
+            title: "t".into(),
+            process_name: "p".into(),
+            bounds: sx_geometry::Rect::new(10.0, 10.0, 100.0, 80.0),
+            is_minimized: false,
+            is_maximized: false,
+            parent_id: None,
+        }],
+        Some("w1"),
+    );
+    contract::window_inspector(&win);
+    contract::window_controller(&win);
+    // Cursor and wallpaper: unset gives None, which the suites accept
+    let cw = FakeCursorAndWallpaper::new();
+    contract::cursor_source(&cw, &list);
+    contract::wallpaper_reader(&cw);
+    contract::input_synthesizer_rejects_bad_input(
+        &FakeInputSynthesizer::new(),
+        contract::center_of(&list[0]),
+    );
+}

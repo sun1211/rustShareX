@@ -1,5 +1,12 @@
 //! Hostile input: stored values of any shape never panic the readers and an entry rewrites to what it read.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::wildcard_enum_match_arm,
+    clippy::print_stdout,
+    clippy::match_single_binding
+)]
 
 mod common;
 

@@ -1,0 +1,18 @@
+[package]
+name = "sx-editor-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sx-annotations = { path = "../annotations", version = "0.0.0" }
+sx-effects = { path = "../effects", version = "0.0.0" }
+sx-raster = { path = "../raster", version = "0.0.0" }
+sx-sharex-json = { path = "../sharex-json", version = "0.0.0" }
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

@@ -1,5 +1,12 @@
 //! Ports of `$TS packages/core/test/image-effects/package-assets.test.ts`, plus `.sxie` import/export of a preset.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::wildcard_enum_match_arm,
+    clippy::print_stdout,
+    clippy::match_single_binding
+)]
 
 mod common;
 

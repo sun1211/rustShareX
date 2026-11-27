@@ -6,11 +6,16 @@
 //! `packages/core/test/interfaces/`.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod capture;
 mod data;
 mod files;
 mod media;
 mod system;
 
+pub use capture::{
+    center_of, cursor_source, displays, input_synthesizer_rejects_bad_input, is_not_blank, screen_capturer,
+    wallpaper_reader, window_controller, window_inspector,
+};
 pub use data::{clipboard, history_db, http_client, secure_store};
 pub use files::{file_system, file_watcher};
 pub use media::{media_devices, system_audio};

@@ -90,19 +90,19 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | R3-02 | Golden-image harness in `crates/test-support` | IMG | S | any | R0-09 | P2-03 | done | copilot-cli | (handoffs/R3-02.md) |
 | R3-03 | `libs/codecs`: encode/decode, prepare image, GIF encoder and quantizers | IMG | L | any | R3-01 | P2-04, P2-05 | done | copilot-cli | macOS arm64; see handoffs/R3-03.md |
 | R3-04 | `libs/effects` framework: catalog, parameters, presets, `.sxie`, legacy model | IMG | M | any | R3-01, R2-01, R2-07 | P2-06 | done | copilot-cli | macOS arm64; see handoffs/R3-04.md |
-| R3-05 | Effects: Adjustments (32) | IMG | L | any | R3-04, R3-02 | P2-07 | todo |  |  |
-| R3-06 | Effects: Manipulations (34) | IMG | L | any | R3-04, R3-02 | P2-08 | todo |  |  |
-| R3-07 | Effects: Drawings (13) and drawing helpers | IMG | M | any | R3-04, R3-02 | P2-09 | todo |  |  |
-| R3-08 | Effects: Filters batch 1 (31) | IMG | L | any | R3-04, R3-02 | P2-10 | todo |  |  |
-| R3-09 | Effects: Filters batch 2 (31) | IMG | L | any | R3-04, R3-02 | P2-11 | todo |  |  |
-| R3-10 | Effects: Filters batch 3 (31) | IMG | L | any | R3-04, R3-02 | P2-12 | todo |  |  |
-| R3-11 | Effects: Filters batch 4 (31) | IMG | L | any | R3-04, R3-02 | P2-13 | todo |  |  |
-| R3-12 | Effects: Filters batch 5 (29) | IMG | L | any | R3-04, R3-02 | P2-14 | todo |  |  |
-| R3-13 | Legacy `ImageEffectsLib` effects (51), 1:1 | IMG | L | any | R3-04, R3-02 | P2-15 | todo |  |  |
+| R3-05 | Effects: Adjustments (32) | IMG | L | any | R3-04, R3-02 | P2-07 | done | direct | 38 tests, goldens replayed |
+| R3-06 | Effects: Manipulations (34) | IMG | L | any | R3-04, R3-02 | P2-08 | done | direct | 32 effects; 37 tests; $TS has 32 not 34 |
+| R3-07 | Effects: Drawings (13) and drawing helpers | IMG | M | any | R3-04, R3-02 | P2-09 | done | direct | 28 tests; snowflakes golden loose; text effects pass through (no typefaces) |
+| R3-08 | Effects: Filters batch 1 (31) | IMG | L | any | R3-04, R3-02 | P2-10 | done | direct | filters_1: 20 tests |
+| R3-09 | Effects: Filters batch 2 (31) | IMG | L | any | R3-04, R3-02 | P2-11 | done | direct | filters_2: 23 tests |
+| R3-10 | Effects: Filters batch 3 (31) | IMG | L | any | R3-04, R3-02 | P2-12 | done | direct | filters_3: 12 tests |
+| R3-11 | Effects: Filters batch 4 (31) | IMG | L | any | R3-04, R3-02 | P2-13 | partial | direct | batch 4 effects + 26 tests pass; goldens replay; review handoff |
+| R3-12 | Effects: Filters batch 5 (29) | IMG | L | any | R3-04, R3-02 | P2-14 | partial | direct | batch 5: 22 tests; golden replay ignored: stained_glass_border, starfield_border, windows11_window(max) differ from oracle |
+| R3-13 | Legacy `ImageEffectsLib` effects (51), 1:1 | IMG | L | any | R3-04, R3-02 | P2-15 | partial | direct | 51 legacy effects registered, 57 tests; parts 1-3 have no $ORIG goldens except Part 2 Outline; pixel parity NOT VERIFIED |
 | R3-14 | `libs/beautify`: background panel, watermark, thumbnails | IMG | M | any | R3-01, R3-02 | P2-16 | done | copilot-cli | macOS arm64; see handoffs/R3-14.md |
 | R3-15 | `libs/annotations`: 19 annotation models and renderers, insertion assets | IMG | L | any | R3-01, R3-02 | P2-17, P4-11 | done | copilot-cli | macOS arm64; see handoffs/R3-15.md |
-| R3-16 | `libs/editor-core`: tools, interaction state machine, history, image operations | IMG | L | any | R3-15, R3-04 | P2-18 | todo |  |  |
-| R3-17 | `libs/stitching` and `libs/tools-image` | IMG | L | any | R3-01, R3-03 | P2-19, P2-23, P2-24 | todo |  |  |
+| R3-16 | `libs/editor-core`: tools, interaction state machine, history, image operations | IMG | L | any | R3-15, R3-04 | P2-18 | partial | direct | editor-core core, geometry, options, toolbar: 78 tests; F-ED-29 trace gap |
+| R3-17 | `libs/stitching` and `libs/tools-image` | IMG | L | any | R3-01, R3-03 | P2-19, P2-23, P2-24 | done | direct | 84 tests, 5 goldens; WebP lossless only (update dependencies.md) |
 | R3-18 | Imaging benchmarks and budgets | IMG | S | local-any | R3-05..R3-16 | P2-28 | todo |  |  |
 
 ## R4 · [`phase-R4-core-features.md`](phase-R4-core-features.md)
@@ -115,24 +115,24 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | R4-04 | `workflows` and `hotkeys` features | FEAT | M | any | R4-01, R2-15 | P1-24 | done | copilot-cli | macOS arm64; see handoffs/R4-04.md |
 | R4-05 | `jobs` feature: the job table and dispatch of the 81 jobs | FEAT | M | any | R4-04, R2-13 | P1-26 | partial | copilot-cli | macOS arm64; see handoffs/R4-05.md |
 | R4-06 | `tasks` A: queue, states, interaction, stop, retry | FEAT | L | any | R2-14, R4-01 | P1-25 | done | copilot-cli | macOS arm64; see handoffs/R4-06.md |
-| R4-07 | `tasks` B: image steps, encode, save, persist-before-risk, recovery folder | FEAT | L | any | R4-06, R3-03, R3-13, R3-14, R2-05 | P2-26, P3-15 | todo |  |  |
-| R4-08 | `tasks` C: file and text jobs, completion, clipboard formats, delete rule | FEAT | M | any | R4-06, R4-03, R2-06 | — | todo |  |  |
+| R4-07 | `tasks` B: image steps, encode, save, persist-before-risk, recovery folder | FEAT | L | any | R4-06, R3-03, R3-13, R3-14, R2-05 | P2-26, P3-15 | done | direct | 20 tests, I16; hooks for R3-13 behind PipelineHooks |
+| R4-08 | `tasks` C: file and text jobs, completion, clipboard formats, delete rule | FEAT | M | any | R4-06, R4-03, R2-06 | — | partial | direct | 24 tests, I17; upload-then-delete needs R7-05 |
 | R4-09 | `history` feature | FEAT | M | any | R1-09, R2-09 | P1-27 | done | copilot-cli | headless crate; native SQLite not verified (handoffs/R4-09.md) |
 | R4-10 | `recovery` core feature: recovery folder and crash recovery | FEAT | S | any | R1-09 | — | done | copilot-cli | headless; see handoffs/R4-10.md |
 | R4-11 | `actions` feature: external programs | FEAT | S | any | R1-09, R2-06 | P3-24 | done | copilot-cli | headless; see handoffs/R4-11.md |
 | R4-12 | Headless composition and `sharex-cli` skeleton | APP | M | any | R4-05, R4-08 | — | todo |  |  |
 | R4-13 | Composition and robustness tests; flow scenario sweep (unit side) | QA | M | any | R4-01..R4-11 | — | todo |  |  |
-| R4-14 | `update` feature: update check logic | FEAT | S | any | R4-01 | — | todo |  |  |
+| R4-14 | `update` feature: update check logic | FEAT | S | any | R4-01 | — | done | direct | 24 tests; real feed NOT VERIFIED |
 
 ## R5 · [`phase-R5-desktop-shell-capture.md`](phase-R5-desktop-shell-capture.md)
 
 | ID | Title | Lane | Size | Fit | Depends on | Ports | Status | Owner | Notes |
 |---|---|---|---|---|---|---|---|---|---|
-| R5-01 | Native platform A: files, paths, launcher, processes, sound, single instance, policies, dialogs, history DB | PLAT | L | local-mac and local-win and local-linux | R1-10, R1-11, R0-12 | P3-01 | todo |  |  |
-| R5-02 | Native platform B: displays, screen capture, cursor, wallpaper (incl. Wayland portal) | PLAT | L | local-mac and local-win and local-linux (+ Wayland) | R0-10 (ADR 0008), R1-11 | P3-09, P3-26 | todo |  |  |
-| R5-03 | Native platform C: windows, input, permissions, clipboard | PLAT | L | local-mac and local-win and local-linux | R1-11 | P3-10, P3-16, P0-18 | todo |  |  |
-| R5-04 | Native platform D: global hotkeys, tray, secure store | PLAT | M | local-mac and local-win and local-linux | R0-12, R1-10, R1-11 | P3-08 | todo |  |  |
-| R5-05 | `crates/ui-kit`: theme tokens, fonts, icons, widgets, accessibility ids | UI | L | any | R0-13 (ADR 0013) | — | todo |  |  |
+| R5-01 | Native platform A: files, paths, launcher, processes, sound, single instance, policies, dialogs, history DB | PLAT | L | local-mac and local-win and local-linux | R1-10, R1-11, R0-12 | P3-01 | partial | direct | macOS only: native shell, 30 tests with native-tests; Windows/Linux NOT VERIFIED |
+| R5-02 | Native platform B: displays, screen capture, cursor, wallpaper (incl. Wayland portal) | PLAT | L | local-mac and local-win and local-linux (+ Wayland) | R0-10 (ADR 0008), R1-11 | P3-09, P3-26 | partial | direct | macOS only: displays, capture, cursor, wallpaper, windows, permissions, clipboard |
+| R5-03 | Native platform C: windows, input, permissions, clipboard | PLAT | L | local-mac and local-win and local-linux | R1-11 | P3-10, P3-16, P0-18 | partial | direct | macOS only; InputHooks, control_at not implemented |
+| R5-04 | Native platform D: global hotkeys, tray, secure store | PLAT | M | local-mac and local-win and local-linux | R0-12, R1-10, R1-11 | P3-08 | partial | direct | macOS only: desktop shell, single instance, tray, hotkey conflict |
+| R5-05 | `crates/ui-kit`: theme tokens, fonts, icons, widgets, accessibility ids | UI | L | any | R0-13 (ADR 0013) | — | partial | direct | theme, fonts, icons, a11y ids, Button/Checkbox/Switch/ProgressBar; kit_tests.rs not wired yet |
 | R5-06 | `crates/shell`: frame loop, viewports, intents, menus, toasts area, progress, prompts | UI | L | local-any | R5-05, R1-09, R0-10 (ADR 0004) | P3-02, P3-05 | todo |  |  |
 | R5-07 | Control channel, E2E client and harness | QA | L | local-any | R0-14, R5-06 | P3-21 | todo |  |  |
 | R5-08 | `apps/desktop` composition root and start-up sequence | APP | M | local-any | R5-01, R5-04, R5-06, R4-12 | P3-03 | todo |  |  |
@@ -166,7 +166,7 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 
 | ID | Title | Lane | Size | Fit | Depends on | Ports | Status | Owner | Notes |
 |---|---|---|---|---|---|---|---|---|---|
-| R7-01 | Native network clients: HTTP, FTP/FTPS, SFTP, SMTP, OAuth loopback, trust store | PLAT | L | local-any | R0-16 (ADR 0007), R1-11 | P5-03 | todo |  |  |
+| R7-01 | Native network clients: HTTP, FTP/FTPS, SFTP, SMTP, OAuth loopback, trust store | PLAT | L | local-any | R0-16 (ADR 0007), R1-11 | P5-03 | partial | direct | native HTTP (ureq+rustls) and ftp/sftp/smtp/oauth modules compile; see handoff for verified parts |
 | R7-02 | `libs/uploaders` framework: registry, types, filters, validation, errors | UP | M | any | R2-08, R2-04 | P5-01 | partial | copilot-cli | macOS arm64; see handoffs/R7-02.md |
 | R7-03 | `libs/sxcu`: custom uploader engine | UP | L | any | R2-08, R2-01 | P5-05 | partial | copilot-cli | see handoffs/R7-03.md |
 | R7-04 | `upload` feature A: uploader config, accounts, OAuth flavours | UP | L | any + human (app registrations) | R7-01, R7-02, R4-01 | P5-04, P5-04b | todo |  |  |

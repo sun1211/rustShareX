@@ -33,7 +33,7 @@ pub const PLAN_FILE: &str = "file-task";
 const ANY: &[Origin] = &Origin::ALL;
 
 /// Metadata of a command anyone, events included, may run.
-fn meta_any(label: &'static str) -> CommandMeta {
+pub(crate) fn meta_any(label: &'static str) -> CommandMeta {
     CommandMeta {
         origins: ANY,
         reaction_safe: true,
@@ -42,7 +42,7 @@ fn meta_any(label: &'static str) -> CommandMeta {
 }
 
 /// Metadata of a command any origin but events may run.
-fn meta_ui(label: &'static str) -> CommandMeta {
+pub(crate) fn meta_ui(label: &'static str) -> CommandMeta {
     CommandMeta::new(label)
 }
 

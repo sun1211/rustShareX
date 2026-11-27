@@ -1,0 +1,96 @@
+//! Registers the pipeline's step executors and planners on the step registry.
+
+use crate::commands::{PLAN_FILE, PLAN_IMAGE};
+use crate::model::{StepReport, StepSpec};
+use crate::pipeline::plan::{plan_file_steps, plan_image_steps, plan_text_steps};
+use crate::pipeline::store::{Pipeline, PipelineHooks};
+use crate::pipeline::{file_steps as f, image_steps as i};
+use crate::registry::{RegistryError, StepCx, StepExecutor, StepRegistry};
+use std::sync::Arc;
+
+/// Planner name of text tasks.
+pub const PLAN_TEXT: &str = "text-task";
+
+/// A step function of the pipeline.
+type StepFn = fn(&Pipeline, &StepSpec, &StepCx) -> StepReport;
+
+/// An executor that calls a step function with the pipeline handle.
+struct Step {
+    pipe: Arc<Pipeline>,
+    run: StepFn,
+}
+
+impl StepExecutor for Step {
+    fn run(&self, step: &StepSpec, cx: &StepCx) -> StepReport {
+        (self.run)(&self.pipe, step, cx)
+    }
+}
+
+/// Registers every step kind and the three planners; a kind already taken makes it fail.
+pub fn register(
+    reg: &StepRegistry,
+    pipe: &Arc<Pipeline>,
+    hooks: Arc<dyn PipelineHooks>,
+) -> Result<(), RegistryError> {
+    let steps: [(&str, StepFn); 21] = [
+        ("beautify", i::beautify),
+        ("image-effects", i::image_effects),
+        ("annotate", i::annotate),
+        ("copy-image", i::copy_image),
+        ("pin", i::pin),
+        ("print", i::print),
+        ("encode", i::encode),
+        ("save-file", i::save_file),
+        ("save-with-dialog", i::save_with_dialog),
+        ("save-thumbnail", i::save_thumbnail),
+        ("persist-recovery", i::persist_recovery),
+        ("ocr", i::ocr),
+        ("run-actions", f::run_actions),
+        ("copy-file", f::copy_file),
+        ("copy-file-path", f::copy_file_path),
+        ("copy-folder-path", f::copy_folder_path),
+        ("show-in-explorer", f::show_in_explorer),
+        ("analyze-image", f::analyze_image),
+        ("scan-qr-code", f::scan_qr_code),
+        ("clear-clipboard", f::clear_clipboard),
+        ("save-text", f::save_text),
+    ];
+    // One executor per kind.
+    for (kind, run) in steps {
+        reg.register(
+            kind,
+            Arc::new(Step {
+                pipe: Arc::clone(pipe),
+                run,
+            }),
+        )?;
+    }
+    // The planners read the settings when the task starts.
+    let p = Arc::clone(pipe);
+    reg.register_planner(
+        PLAN_IMAGE,
+        Arc::new(move |_| {
+            let s = p.settings();
+            plan_image_steps(s.flags(), s.has_active_actions)
+        }),
+    )?;
+    let p = Arc::clone(pipe);
+    reg.register_planner(
+        PLAN_FILE,
+        Arc::new(move |_| {
+            let s = p.settings();
+            plan_file_steps(s.flags(), s.has_active_actions, s.auto_clear_clipboard)
+        }),
+    )?;
+    let p = Arc::clone(pipe);
+    reg.register_planner(
+        PLAN_TEXT,
+        Arc::new(move |_| {
+            let s = p.settings();
+            plan_text_steps(s.text_task_save_as_file, s.auto_clear_clipboard)
+        }),
+    )?;
+    // Only now does the pipeline count as on: a failed registration leaves it off.
+    pipe.enable(hooks);
+    Ok(())
+}

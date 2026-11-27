@@ -9,6 +9,7 @@ pub mod commands;
 pub mod completion;
 pub mod interaction;
 pub mod model;
+pub mod pipeline;
 pub mod policy;
 pub mod queue;
 pub mod registry;
@@ -41,6 +42,12 @@ pub struct Tasks {
 impl Tasks {
     /// Tasks on the platform's launcher, clipboard and file system, timed by `clock`.
     pub fn new(platform: &Platform, clock: Arc<dyn Clock>) -> Self {
+        let pipeline = Arc::new(pipeline::Pipeline::new(
+            Arc::clone(&platform.fs),
+            Arc::clone(&platform.clipboard),
+            Arc::clone(&platform.launcher),
+            Arc::clone(&clock),
+        ));
         Self {
             deps: Arc::new(TasksDeps {
                 registry: StepRegistry::default(),
@@ -48,6 +55,7 @@ impl Tasks {
                 clipboard: Arc::clone(&platform.clipboard),
                 fs: Arc::clone(&platform.fs),
                 clock,
+                pipeline,
                 tokens: Mutex::new(HashMap::new()),
             }),
         }
@@ -56,6 +64,19 @@ impl Tasks {
     /// The handle other features register their step executors and planners on.
     pub fn registry(&self) -> StepRegistry {
         self.deps.registry.clone()
+    }
+
+    /// The capture pipeline: configure its settings, hand it pixels.
+    pub fn pipeline(&self) -> Arc<pipeline::Pipeline> {
+        Arc::clone(&self.deps.pipeline)
+    }
+
+    /// Registers the pipeline's steps and planners, calling `hooks` for work other features own.
+    pub fn register_pipeline(
+        &self,
+        hooks: Arc<dyn pipeline::PipelineHooks>,
+    ) -> Result<(), registry::RegistryError> {
+        pipeline::register(&self.deps.registry, &self.deps.pipeline, hooks)
     }
 }
 
@@ -79,13 +100,20 @@ impl Feature for Tasks {
         ins.slice(true, TasksState::default())?;
         ins.slice(true, TaskList::default())?;
         commands::install(ins)?;
+        ins.command::<pipeline::ConfigurePipeline>()?;
+        ins.command::<pipeline::Complete>()?;
+        let pipe = self.deps.pipeline.clone();
         // The `StopUploads` job of the original `HotkeyType` stops every task.
         ins.job_handler(JobHandler {
             job: JobKind::StopUploads,
             command: "tasks.stop_all",
         })?;
         // A finished capture becomes a task, with the id its capturer chose.
-        ins.subscribe::<ImageCaptured>(|e, _view, rx| {
+        ins.subscribe::<ImageCaptured>(move |e, view, rx| {
+            // The pixels move into the pipeline store, which the steps read (blobs are visible only here).
+            if pipe.enabled() {
+                pipeline::take_blob(&pipe, e.task, view.blob(e.blob));
+            }
             rx.enqueue(CommandRequest {
                 id: "tasks.start_image".into(),
                 params: serde_json::json!({ "task": e.task.0, "blob": e.blob.0 }),
@@ -99,6 +127,11 @@ impl Feature for Tasks {
         });
         // A completed task goes to the history (history decides by its own rules).
         ins.subscribe::<TaskFinished>(|e, view, rx| {
+            // Every ended task is announced (sound, toast, recent list, clipboard, delete rule).
+            rx.enqueue(CommandRequest {
+                id: "tasks.complete".into(),
+                params: serde_json::json!({ "task": e.task.0 }),
+            });
             // Failed and stopped tasks are not history.
             if e.status != "Completed" {
                 return;
@@ -111,6 +144,9 @@ impl Feature for Tasks {
                 params: completion::history_params(e, save, check),
             });
         });
+        // A removed task frees its pixels.
+        let pipe = self.deps.pipeline.clone();
+        ins.subscribe::<TaskRemoved>(move |e, _view, _rx| pipe.release(e.task));
         Ok(())
     }
 }

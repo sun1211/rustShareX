@@ -26,6 +26,8 @@ pub struct TasksDeps {
     pub fs: Arc<dyn FileSystem>,
     /// Time of task start and end, history date.
     pub clock: Arc<dyn Clock>,
+    /// The capture pipeline: settings, pixels and the step hooks.
+    pub pipeline: Arc<crate::pipeline::Pipeline>,
     /// Stop tokens of running steps, by task.
     pub tokens: Mutex<HashMap<u64, CancelToken>>,
 }

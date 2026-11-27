@@ -18,7 +18,7 @@ Seeded from architect §19.3 (SD1–SD6) and report §6. Status `planned` = chos
 | `tracing-subscriber` | Redacting log layer | MIT | kernel, apps | pure | R1-08 | in use |
 | `rayon` | Blocking worker pool | MIT/Apache-2.0 | kernel | pure | SD3 / ADR 0007 | in use |
 | `fluent-bundle`, `unic-langid` | i18n catalogs (Fluent, thread-safe bundles) | MIT/Apache-2.0 | kernel | pure | ADR 0012 / R1-08 | in use |
-| `egui`, `eframe` (wgpu) | UI | MIT/Apache-2.0 | ui-kit, shell, feature `ui` modules, apps/desktop | pure (GPU drivers at run time) | SD1 / ADR 0004 | planned |
+| `egui`, `eframe` (wgpu) | UI | MIT/Apache-2.0 | ui-kit, shell, feature `ui` modules, apps/desktop | pure (GPU drivers at run time) | SD1 / ADR 0004 | in use (ui-kit: egui 0.37, `egui_extras` svg) |
 | `winit`, `wgpu` | Windowing and rendering under eframe | Apache-2.0/MIT | shell, apps/desktop | pure | ADR 0004 | planned |
 | `accesskit` | UI inspection for E2E | MIT/Apache-2.0 | shell, control | pure | RS5 | planned |
 | `skia-safe` | Raster, effects, annotations, text (CPU raster surface; default features = prebuilt Skia binaries) | MIT (Skia: BSD-3-Clause) | libs/raster | **C/C++** (prebuilt Skia binaries, downloaded at build time; source build needs ninja) | SD2 / ADR 0006 | in use (`libs/raster`) |
@@ -31,19 +31,21 @@ Seeded from architect §19.3 (SD1–SD6) and report §6. Status `planned` = chos
 | `quick-xml` | XML (settings, XPath input); `libs/history-format` reads `History.xml` with it (no features) | MIT | libs | pure | SD5 / R2-09 | in use (`libs/history-format`) |
 | `sxd-xpath`, `sxd-document` | XPath 1.0 for custom uploaders (`sxd-document` parses the XML the expression runs on) | MIT/Apache-2.0 | libs/sxcu | pure | ADR 0016 | in use (`libs/sxcu`) |
 | `fancy-regex`, `regex` | .NET-compatible and plain regex (`regex` in use: contracts redaction, tools-data ping parsing; `fancy-regex` in use: `libs/sxcu` `{regex:}` with a backtrack limit) | MIT/Apache-2.0 | libs | pure | ADR 0016 | in use |
-| `rusqlite` (bundled) | History database | MIT | features/domain/history, platform | **C** (SQLite) | ADR 0011 | planned |
-| `global-hotkey`, `tray-icon`, `muda` | Hotkeys, tray, menus | MIT/Apache-2.0 | platform (`native`) | pure (Linux: GTK) | SD5 / RS3 | planned |
+| `rusqlite` (bundled) | History database | MIT | features/domain/history, platform | **C** (SQLite) | ADR 0011 | in use (platform `native/shell`, R5-01) |
+| `global-hotkey`, `tray-icon`, `muda` | Hotkeys, tray, menus | MIT/Apache-2.0 | platform (`native`) | pure (Linux: GTK) | SD5 / RS3 | in use (platform `native/desktop`, R5-04) |
 | `arboard` | Clipboard | MIT/Apache-2.0 | platform (`native`) | pure | SD5 | planned |
-| `keyring` | `SecureStore` | MIT/Apache-2.0 | platform (`native`) | pure (Linux: secret service) | SD5 / ADR 0010 | planned |
-| `rfd` | Native file dialogs | MIT | platform, shell | pure (Linux: GTK/portal) | SD5 | planned |
-| `notify` | Watch folders | CC0-1.0 | platform (`native`) | pure | SD5 | planned |
-| `rodio` | Sound playback | MIT/Apache-2.0 | platform (`native`) | pure (ALSA on Linux) | R5-01 | planned |
+| `keyring` | `SecureStore` | MIT/Apache-2.0 | platform (`native`) | pure (Linux: secret service) | SD5 / ADR 0010 | in use (R5-04) |
+| `rfd` | Native file dialogs | MIT | platform, shell | pure (Linux: GTK/portal) | SD5 | in use (platform, R5-01) |
+| `notify` | Watch folders | CC0-1.0 | platform (`native`) | pure | SD5 | in use (R5-01) |
+| `interprocess`, `fs4`, `rustix` | Single-instance local socket, file locks, process groups (unix) | MIT/Apache-2.0 | platform (`native/shell`) | pure | R5-01 | in use |
+| `rodio` | Sound playback: not used; built-in WAVs are embedded and played by a detached OS player | MIT/Apache-2.0 | platform (`native`) | pure (ALSA on Linux) | R5-01 | dropped |
 | `windows` | Win32/WinRT bindings | MIT/Apache-2.0 | platform (`native/windows`) | pure | SD6 | planned |
-| `objc2`, `objc2-*` | macOS bindings | MIT | platform (`native/macos`) | pure | SD6 | planned |
+| `objc2`, `objc2-*` | macOS bindings (`objc2`, `objc2-app-kit`, `objc2-foundation`, `objc2-core-foundation`, `objc2-core-graphics`) | MIT | platform (`native/macos`) | pure | SD6 | in use (R5-02, R5-03) |
 | `x11rb`, `ashpd` | X11 and XDG portals | MIT/Apache-2.0, MIT | platform (`native/linux`) | pure | SD4 | planned |
-| `ureq` or `reqwest` | HTTP client | MIT/Apache-2.0 | platform (`Network`) | pure (TLS: rustls) | RS7 / ADR 0007 | planned |
+| `ureq` (3, rustls + platform-verifier) | HTTP client | MIT/Apache-2.0 | platform (`native/common/net`) | pure (TLS: rustls, ring) | RS7 / ADR 0007 / R7-01 | in use |
+| `webpki-roots` (via `ureq`), `rcgen`, `rustls` | Bundled roots (CDLA-Permissive-2.0, allowed in `deny.toml`); test-only self-signed TLS server | CDLA-Permissive-2.0; MIT/Apache-2.0 | platform (dev-dependencies for `rcgen`, `rustls`) | pure | R7-01 | in use |
 | `suppaftp`, `russh` (or `ssh2`), `lettre` | FTP(S), SFTP, email | MIT/Apache-2.0 | platform (`Network`) | pure (`ssh2`: **C**) | RS7 | planned |
-| `tiny_http` | OAuth loopback redirect, mock servers | MIT/Apache-2.0 | platform, test-support | pure | ADR 0015 | planned |
+| `tiny_http` | OAuth loopback redirect, mock servers | MIT/Apache-2.0 | platform (dev-dependency for the R7-01 test server); OAuth receiver planned | pure | ADR 0015 / R7-01 | in use (tests) |
 | `rxing` | QR/barcode (ZXing port) | Apache-2.0 | libs/tools-data | pure | R2-17 | in use |
 | `ort` | ONNX runtime for OCR/ML | MIT/Apache-2.0 | platform (OCR) | **C++ / prebuilt** (downloaded on demand) | ADR 0014 | planned |
 | `syn`, `proc-macro2`, `walkdir` | xtask checkers | MIT/Apache-2.0 | xtask | pure | R0-03..R0-06 | planned |

@@ -266,7 +266,7 @@ design error, not an exception.
 | `codecs` | `raster`, `metadata` | R3-03 |
 | `effects` | `raster`, `codecs`, `sharex-json`, `zip-safe`, `color` | R3-04..R3-13 |
 | `annotations` | `raster`, `codecs`, `color` | R3-15 |
-| `editor-core` | `annotations`, `effects` | R3-16 |
+| `editor-core` | `annotations`, `effects`, `raster`, `sharex-json`, `color` | R3-16 |
 | `beautify` | `raster`, `codecs`, `color` | R3-14 |
 | `stitching`, `tools-image` | `raster`, `codecs` | R3-17 |
 | `uploaders` | `http-codec`, `config`, `tokens` | R7-02, R7-06..R7-11 |

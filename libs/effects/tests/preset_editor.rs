@@ -1,5 +1,12 @@
 //! Ports of `$TS packages/core/test/image-effects/preset-editor.test.ts`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::wildcard_enum_match_arm,
+    clippy::print_stdout,
+    clippy::match_single_binding
+)]
 
 mod common;
 

@@ -1,0 +1,91 @@
+//! Design tokens, light/dark palettes, accent derivation and the egui style they produce (card R5-05).
+//!
+//! Original: `ThemeManager` and the theme `.axaml` files. Ported from: `$TS tools/sync-design.mjs`.
+
+pub mod accent;
+#[cfg(test)]
+mod generator;
+#[rustfmt::skip]
+pub mod generated;
+mod style;
+
+pub use accent::Accent;
+pub use generated::{Palette, TEXT_TOKENS, TextToken};
+pub use style::{get_text_style, text_style_name};
+
+use egui::Color32;
+
+/// Light or dark.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Mode {
+    /// The default, dark theme.
+    #[default]
+    Dark,
+    /// The light theme.
+    Light,
+}
+
+/// The active theme: a palette plus the derived accent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Theme {
+    /// Light or dark.
+    pub mode: Mode,
+    /// The accent and its shades.
+    pub accent: Accent,
+}
+
+impl Default for Theme {
+    fn default() -> Self {
+        Self::new(Mode::Dark, Accent::default_accent())
+    }
+}
+
+impl Theme {
+    /// A theme of one mode and accent.
+    pub fn new(mode: Mode, accent: Accent) -> Self {
+        Self { mode, accent }
+    }
+
+    /// The same mode with a user-chosen accent colour.
+    pub fn with_accent_color(mode: Mode, accent: Color32) -> Self {
+        Self::new(mode, Accent::derive(accent))
+    }
+
+    /// The colour palette of the mode.
+    pub fn palette(&self) -> &'static Palette {
+        get_palette(self.mode)
+    }
+
+    /// Whether this is the dark theme.
+    pub fn is_dark(&self) -> bool {
+        self.mode == Mode::Dark
+    }
+
+    /// Installs the theme into the context: visuals, spacing, text styles. Widgets read it back with
+    /// [`Theme::current`].
+    pub fn apply(&self, ctx: &egui::Context) {
+        style::apply(ctx, self);
+        ctx.data_mut(|data| data.insert_temp(egui::Id::unique(THEME_KEY), *self));
+    }
+
+    /// The theme last passed to [`Theme::apply`] on this context (the default theme when none was).
+    pub fn current(ctx: &egui::Context) -> Self {
+        ctx.data(|data| data.get_temp::<Self>(egui::Id::unique(THEME_KEY)))
+            .unwrap_or_default()
+    }
+}
+
+/// Memory key of the installed theme.
+const THEME_KEY: &str = "sx-ui-kit-theme";
+
+/// The palette of one mode.
+pub fn get_palette(mode: Mode) -> &'static Palette {
+    // A static per mode keeps `Theme` `Copy` and cheap
+    match mode {
+        Mode::Dark => &generated::DARK,
+        Mode::Light => &generated::LIGHT,
+    }
+}
+
+#[cfg(test)]
+mod tests;

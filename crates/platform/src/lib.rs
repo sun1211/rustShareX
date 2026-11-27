@@ -4,7 +4,8 @@
 //! Every trait is `Send + Sync` with blocking methods (architect §7.11). What an OS cannot do is
 //! [`PlatformError::Unsupported`]; fakes live in [`fake`] and the generic contract suites in [`contract`], both
 //! available under the `fake` feature.
-#![forbid(unsafe_code)]
+// Only `native::macos` (and the other native OS modules) opt in to `unsafe`, each block with a SAFETY comment.
+#![deny(unsafe_code)]
 
 pub mod bundle;
 pub mod capture;

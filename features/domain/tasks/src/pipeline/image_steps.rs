@@ -1,0 +1,515 @@
+//! The image steps: beautify, effects, annotate, copy, pin, print, encode, save, thumbnail and the recovery copy.
+//!
+//! Ported from: `$TS image-pipeline-service.ts` (`registerImageStepExecutors`) and `image-task-service.ts`.
+
+use crate::model::{AwaitKind, Decision, Outcome, StepReport, StepSpec};
+use crate::pipeline::store::{Encoded, HookError, Pipeline};
+use crate::registry::StepCx;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use sx_beautify::{ThumbnailSettings, create_thumbnail};
+use sx_codecs::{JpegOptions, JpegSubsampling, PngOptions, encode_jpeg, encode_png, prepare_image};
+use sx_contracts::flags::FileExistAction;
+use sx_name_pattern::{NamePlatform, NamingClock, NamingEnv, NamingSettings, PatternRandom, get_file_name};
+use sx_pipeline_plan::{
+    FileExistsDecision, FileExistsOutcome, PathParts, THUMBNAIL_JPEG_QUALITY, resolve_existing_file,
+    thumbnail_file_name,
+};
+use sx_platform::time::Clock;
+use sx_raster::RgbaImage;
+
+/// The task has no pixels: it was never captured here, or it ended already.
+pub(crate) fn missing() -> StepReport {
+    StepReport::fail("The capture is no longer available")
+}
+
+/// A step whose work nobody provides: the task goes on.
+pub(crate) fn skipped(what: &str) -> StepReport {
+    StepReport {
+        status_text: Some(format!("{what} skipped")),
+        ..StepReport::done()
+    }
+}
+
+/// A hook result as a step report; `apply` takes the successful value.
+pub(crate) fn from_hook<T>(
+    what: &str,
+    result: Result<T, HookError>,
+    apply: impl FnOnce(T) -> StepReport,
+) -> StepReport {
+    // The three ways a hook can end.
+    match result {
+        Ok(value) => apply(value),
+        Err(HookError::Unavailable) => skipped(what),
+        Err(HookError::Failed(text)) => StepReport::fail(&text),
+    }
+}
+
+/// The clock of the file names.
+struct NameClock(Arc<dyn Clock>);
+
+impl NamingClock for NameClock {
+    fn now_ms(&self) -> i64 {
+        i64::try_from(self.0.now_ms()).unwrap_or(i64::MAX)
+    }
+
+    fn time_zone_offset_minutes(&self, _at_ms: i64, _zone: Option<&str>) -> i32 {
+        // Named zones need the OS database: the local offset is the best the clock knows.
+        self.0.utc_offset_minutes()
+    }
+}
+
+/// A small generator for the random name tokens (names need uniqueness, not secrecy).
+struct NameRandom(u64);
+
+impl NameRandom {
+    fn step(&mut self) -> u64 {
+        // xorshift64
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        self.0
+    }
+}
+
+impl PatternRandom for NameRandom {
+    fn next_int(&mut self, max: usize) -> usize {
+        // An empty range has only 0.
+        if max == 0 {
+            return 0;
+        }
+        (self.step() % max as u64) as usize
+    }
+
+    fn guid(&mut self) -> String {
+        let (a, b) = (self.step(), self.step());
+        let hex = format!("{a:016x}{b:016x}");
+        format!(
+            "{}-{}-{}-{}-{}",
+            &hex[..8],
+            &hex[8..12],
+            &hex[12..16],
+            &hex[16..20],
+            &hex[20..32]
+        )
+    }
+}
+
+/// Path operations on the host's separators.
+struct HostParts;
+
+impl PathParts for HostParts {
+    fn join(&self, dir: &str, name: &str) -> String {
+        Path::new(dir).join(name).to_string_lossy().into_owned()
+    }
+
+    fn dirname(&self, path: &str) -> String {
+        Path::new(path)
+            .parent()
+            .map(|p| p.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    }
+
+    fn basename(&self, path: &str) -> String {
+        Path::new(path)
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    }
+}
+
+/// The folder of a path.
+pub(crate) fn dir_name(path: &str) -> String {
+    HostParts.dirname(path)
+}
+
+impl Pipeline {
+    /// The pixels of the task, as the executors need them.
+    fn pixels(&self, task: sx_contracts::ids::TaskId) -> Option<Arc<RgbaImage>> {
+        self.slot(task).map(|s| s.image)
+    }
+
+    /// A name from the pattern with the extension `ext`.
+    pub(crate) fn file_name(&self, ext: &str) -> Result<String, String> {
+        let settings = self.settings();
+        // The file name is the only per-platform part of the environment.
+        let env = NamingEnv {
+            clock: &NameClock(Arc::clone(&self.clock)),
+            // The platform names the shell's path style.
+            platform: if cfg!(windows) {
+                NamePlatform::Windows
+            } else {
+                NamePlatform::Macos
+            },
+            user_name: None,
+            user_domain_name: None,
+            machine_name: None,
+            new_line: None,
+            read_random_line: None,
+        };
+        let naming = NamingSettings {
+            name_format_pattern: settings.name_pattern,
+            ..NamingSettings::default()
+        };
+        let mut random = NameRandom(self.clock.now_ms() | 1);
+        get_file_name(&env, &naming, self.next_counter(), Some(ext), None, &mut random)
+            .map(|r| r.file_name)
+            .map_err(|_| "The file name could not be built".to_owned())
+    }
+
+    /// Writes `bytes` to `path`, creating its folder; the write is atomic so a crash never leaves half a file.
+    pub(crate) fn write(&self, path: &Path, bytes: &[u8]) -> Result<(), String> {
+        // The folder may not exist yet.
+        if let Some(dir) = path.parent() {
+            self.fs
+                .create_dir_all(dir)
+                .map_err(|_| "The folder could not be created".to_owned())?;
+        }
+        self.fs
+            .write_atomic(path, bytes, false)
+            .map_err(|_| "The file could not be written".to_owned())
+    }
+
+    /// Writes a new file; a taken name gets the next free counter (the original tries five times).
+    pub(crate) fn write_new(&self, path: &Path, bytes: &[u8]) -> Result<PathBuf, String> {
+        let parts = HostParts;
+        let mut target = path.to_path_buf();
+        // Another writer may take the name between the check and the write.
+        for _ in 0..5 {
+            // The folder may not exist yet.
+            if let Some(dir) = target.parent() {
+                self.fs
+                    .create_dir_all(dir)
+                    .map_err(|_| "The folder could not be created".to_owned())?;
+            }
+            // The exclusive create says whether the name was free.
+            match self.fs.write_if_absent(&target, bytes) {
+                Ok(true) => return Ok(target),
+                Ok(false) => {
+                    let dir = parts.dirname(&target.to_string_lossy());
+                    let name = sx_pipeline_plan::unique_file_name(
+                        &parts.basename(&target.to_string_lossy()),
+                        &|n| self.fs.stat(&Path::new(&dir).join(n)).is_ok(),
+                    );
+                    target = Path::new(&dir).join(name);
+                }
+                // A real write failure stops the search.
+                Err(_) => return Err("The file could not be written".to_owned()),
+            }
+        }
+        Err("No free file name was found".to_owned())
+    }
+}
+
+/// `beautify` and `image-effects` share their shape: the hook gives new pixels.
+pub(crate) fn beautify(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
+    // No pixels, no step.
+    let Some(image) = p.pixels(cx.task) else {
+        return missing();
+    };
+    from_hook("Beautify", p.hooks().beautify(&image), |new| {
+        p.update(cx.task, |slot| slot.image = Arc::new(new));
+        StepReport::done()
+    })
+}
+
+/// Applies the image effects; an empty result stops the task quietly.
+pub(crate) fn image_effects(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
+    // A task without pixels has nothing to work on.
+    let Some(image) = p.pixels(cx.task) else {
+        return missing();
+    };
+    from_hook("Image effects", p.hooks().effects(&image), |new| {
+        // An effect that left nothing ends the task without an error.
+        let Some(new) = new else {
+            return StepReport::new(Outcome::Stop);
+        };
+        p.update(cx.task, |slot| slot.image = Arc::new(new));
+        StepReport::done()
+    })
+}
+
+/// Asks the editor, then continues with its picture.
+pub(crate) fn annotate(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
+    // The first run opens the editor; the capture was persisted before this step by the I16 guard.
+    match &cx.answer {
+        None => StepReport::new(Outcome::Await(AwaitKind::Editor)),
+        Some(Decision::Accept) => {
+            // The editor's picture replaces the capture; none means it was left as it was.
+            p.update(cx.task, |slot| {
+                // A new picture drops the encoding made from the old one.
+                if let Some(edited) = slot.edited.take() {
+                    slot.image = edited;
+                    slot.encoded = None;
+                }
+            });
+            StepReport::done()
+        }
+        // Closing the editor stops the task.
+        Some(_) => StepReport::new(Outcome::Stop),
+    }
+}
+
+/// Puts the picture on the clipboard as a PNG.
+pub(crate) fn copy_image(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
+    // A task without pixels has nothing to work on.
+    let Some(image) = p.pixels(cx.task) else {
+        return missing();
+    };
+    // The fast level: the clipboard picture is not kept.
+    let options = PngOptions {
+        compression_level: 1,
+        ..PngOptions::default()
+    };
+    // A failed encode fails the step.
+    let bytes = match encode_png(&image, &options) {
+        Ok(result) => result.bytes.unwrap_or_default(),
+        // The encoder's refusal.
+        Err(_) => return StepReport::fail("The picture could not be encoded"),
+    };
+    // A clipboard another program holds is an error of this step only.
+    match p.clipboard.write_image(&bytes) {
+        Ok(()) => StepReport::done(),
+        Err(_) => StepReport::fail("The picture could not be copied"),
+    }
+}
+
+/// Pins the picture to the screen.
+pub(crate) fn pin(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
+    // A task without pixels has nothing to work on.
+    let Some(image) = p.pixels(cx.task) else {
+        return missing();
+    };
+    from_hook("Pin to screen", p.hooks().pin(&image), |()| StepReport::done())
+}
+
+/// Prints the picture.
+pub(crate) fn print(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
+    // A task without pixels has nothing to work on.
+    let Some(image) = p.pixels(cx.task) else {
+        return missing();
+    };
+    from_hook("Print", p.hooks().print(&image), |()| StepReport::done())
+}
+
+/// Encodes the picture once for the file, the upload and the analysis.
+pub(crate) fn encode(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
+    // A task without pixels has nothing to work on.
+    let Some(image) = p.pixels(cx.task) else {
+        return missing();
+    };
+    // The settings decide format, quality and the switch to JPEG.
+    let prepared = match prepare_image(&image, &p.settings().prepare()) {
+        Ok(prepared) => prepared,
+        Err(_) => return StepReport::fail("The picture could not be encoded"),
+    };
+    // The name takes the extension of the final format.
+    let name = match p.file_name(prepared.extension) {
+        Ok(name) => name,
+        Err(text) => return StepReport::fail(&text),
+    };
+    let encoded = Encoded {
+        bytes: Arc::new(prepared.bytes),
+        name: name.clone(),
+    };
+    p.update(cx.task, |slot| slot.encoded = Some(encoded));
+    let mut report = StepReport::done();
+    report.patch.file_name = Some(name);
+    report
+}
+
+/// The encoded picture of the task.
+fn encoded(p: &Pipeline, cx: &StepCx) -> Option<Encoded> {
+    p.slot(cx.task).and_then(|s| s.encoded)
+}
+
+/// The report of a task whose picture was never encoded.
+fn not_encoded() -> StepReport {
+    StepReport::fail("The picture was not encoded")
+}
+
+/// A report for a saved file.
+fn saved(path: &Path) -> StepReport {
+    let mut report = StepReport::done();
+    report.patch.file_path = Some(path.to_string_lossy().into_owned());
+    report.patch.persisted = Some(true);
+    report
+}
+
+/// Saves the encoded picture into the save folder, honouring `FileExistAction`.
+pub(crate) fn save_file(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
+    // Without encoded bytes there is nothing to save.
+    let Some(enc) = encoded(p, cx) else {
+        return not_encoded();
+    };
+    let settings = p.settings();
+    let target = HostParts.join(&settings.save_dir, &enc.name);
+    let exists = |path: &str| p.fs.stat(Path::new(path)).is_ok();
+    let answer = cx.answer.clone();
+    // A free name needs no question and no resolution.
+    let taken = exists(&target);
+    // An existing target is questioned or counted up; a free one is used as it is.
+    let path = if taken {
+        let mut asked = false;
+        // The window runs only for `Ask`; its answer comes back with the next run of this step.
+        let outcome = resolve_existing_file(
+            settings.file_exist_action,
+            &target,
+            &exists,
+            &mut |_unique| {
+                asked = true;
+                // The user's pick, or a cancel while there is none yet.
+                match &answer {
+                    Some(Decision::Choice(c)) if c == "overwrite" => FileExistsDecision::Overwrite,
+                    Some(Decision::Choice(c)) if c == "unique" => FileExistsDecision::Unique,
+                    Some(Decision::Path(path)) => FileExistsDecision::Rename(path.clone()),
+                    _ => FileExistsDecision::Cancel,
+                }
+            },
+            &HostParts,
+        );
+        // The question is asked once; without an answer the task waits for it.
+        if asked && answer.is_none() {
+            return StepReport::new(Outcome::Await(AwaitKind::FileExists));
+        }
+        // A skipped save lets the task go on without a file.
+        match outcome {
+            FileExistsOutcome::Write(path) => path,
+            FileExistsOutcome::Skip => return skipped("Save"),
+        }
+    } else {
+        target.clone()
+    };
+    // Replacing is the one case that overwrites; everything else must not replace a file.
+    let replace = settings.file_exist_action == FileExistAction::Overwrite
+        || matches!(&answer, Some(Decision::Choice(c)) if c == "overwrite");
+    // Replace or write without clobbering.
+    let result = if replace {
+        p.write(Path::new(&path), &enc.bytes)
+            .map(|()| PathBuf::from(&path))
+    } else {
+        p.write_new(Path::new(&path), &enc.bytes)
+    };
+    // A failed write leaves the pixels in the store, so a retry can save them.
+    match result {
+        Ok(written) => saved(&written),
+        Err(text) => StepReport::fail(&text),
+    }
+}
+
+/// Saves the picture where the user chooses.
+pub(crate) fn save_with_dialog(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
+    // Without encoded bytes there is nothing to save.
+    let Some(enc) = encoded(p, cx) else {
+        return not_encoded();
+    };
+    // The first run asks for the path; a refusal skips the save and the task goes on.
+    match &cx.answer {
+        None => StepReport::new(Outcome::Await(AwaitKind::SavePath)),
+        // The chosen path is written as it is.
+        Some(Decision::Path(path)) => match p.write(Path::new(path), &enc.bytes) {
+            Ok(()) => saved(Path::new(path)),
+            Err(text) => StepReport::fail(&text),
+        },
+        Some(_) => skipped("Save as"),
+    }
+}
+
+/// Writes the JPEG thumbnail next to the saved file.
+pub(crate) fn save_thumbnail(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
+    // A task without a slot has no picture to thumbnail.
+    let Some(slot) = p.slot(cx.task) else {
+        return missing();
+    };
+    let settings = p.settings();
+    let wanted = ThumbnailSettings {
+        width: settings.thumbnail_width,
+        height: settings.thumbnail_height,
+        name: settings.thumbnail_name.clone(),
+        check_size: settings.thumbnail_check_size,
+    };
+    // The settings or the size check may ask for no thumbnail.
+    let thumb = match create_thumbnail(&slot.image, &wanted) {
+        Ok(Some(thumb)) => thumb,
+        Ok(None) => return skipped("Thumbnail"),
+        Err(_) => return StepReport::fail("The thumbnail could not be made"),
+    };
+    // Thumbnails are JPEG at quality 90 whatever the capture format.
+    let bytes = encode_jpeg(
+        &thumb,
+        &JpegOptions {
+            quality: i32::from(THUMBNAIL_JPEG_QUALITY),
+            subsampling: JpegSubsampling::default(),
+        },
+    );
+    // It sits next to the file, or in the save folder when the task has none.
+    let base = slot.encoded.map_or_else(|| "capture.jpg".to_owned(), |e| e.name);
+    let name = thumbnail_file_name(&base, &settings.thumbnail_name);
+    let dir = cx.file_path.map_or(settings.save_dir, dir_name);
+    let path = Path::new(&dir).join(name);
+    // The thumbnail is a convenience: a refused write fails the step but never touches the saved file.
+    match p.write(&path, &bytes) {
+        Ok(()) => {
+            let mut report = StepReport::done();
+            report.patch.thumbnail_path = Some(path.to_string_lossy().into_owned());
+            report
+        }
+        Err(text) => StepReport::fail(&text),
+    }
+}
+
+/// X2: writes the capture into the recovery folder unless a file already holds it.
+pub(crate) fn persist_recovery(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
+    // A saved file (or an earlier recovery copy) already holds the capture.
+    if cx.file_path.is_some() {
+        return skipped("Recovery copy");
+    }
+    // A task without pixels has nothing to keep.
+    let Some(image) = p.pixels(cx.task) else {
+        return missing();
+    };
+    // The fast level: the recovery copy is a safety net, not an archive.
+    let bytes = match encode_png(
+        &image,
+        &PngOptions {
+            compression_level: 1,
+            ..PngOptions::default()
+        },
+    ) {
+        Ok(result) => result.bytes.unwrap_or_default(),
+        // An encoder failure fails the step.
+        Err(_) => return StepReport::fail("The picture could not be encoded"),
+    };
+    let settings = p.settings();
+    let name = format!("capture-{}-{}.png", cx.task.0, p.clock.now_ms());
+    // A full disk fails here, before any risky step can run.
+    match p.write(&Path::new(&settings.recovery_dir).join(&name), &bytes) {
+        Ok(()) => {
+            let mut report = StepReport::done();
+            report.patch.persisted = Some(true);
+            report.patch.recovery_name = Some(name);
+            report
+        }
+        Err(text) => StepReport::fail(&text),
+    }
+}
+
+/// Recognises text in the picture.
+pub(crate) fn ocr(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
+    // A captured task has its pixels; a file task decodes its file.
+    let image = match p.pixels(cx.task) {
+        Some(image) => image,
+        None => {
+            let decoded = cx
+                .file_path
+                .and_then(|path| p.fs.read(Path::new(path)).ok())
+                .and_then(|bytes| sx_codecs::decode_image(&bytes, true).ok());
+            // An undecodable file has nothing to recognise.
+            match decoded {
+                Some(image) => Arc::new(image),
+                None => return skipped("OCR"),
+            }
+        }
+    };
+    from_hook("OCR", p.hooks().ocr(&image), |()| StepReport::done())
+}

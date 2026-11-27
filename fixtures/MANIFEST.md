@@ -23,6 +23,11 @@ Every file under `fixtures/` has a row (or a folder row ending in `/`). Checked 
 | `golden/annotations/shapes.png` | this branch: rendered by `libs/annotations` with `UPDATE_GOLDENS=1`, checked by eye | `libs/annotations/tests` (R3-15) | Rust-only golden; pixel parity with `$ORIG` NOT VERIFIED (R0-09 exports) |
 | `golden/annotations/effects.png` | same as above | `libs/annotations/tests` (R3-15) | Rust-only golden (shadow, glow, blur effects) |
 | `golden/beautify/gradient_card_shadow.png` | this branch: rendered by `libs/beautify` with `UPDATE_GOLDENS=1` after the pixel assertions passed | `libs/beautify/tests/render.rs` (R3-14) | Rust-only golden |
+| `golden/tools_image/combine_row_center.png` | this branch: rendered by `libs/tools-image` after the pixel assertions passed | `libs/tools-image/tests` (R3-17) | Rust-only golden; parity with `$ORIG` NOT VERIFIED |
+| `golden/tools_image/icon_256_letterbox.png` | same as above | `libs/tools-image/tests` (R3-17) | Rust-only golden |
+| `golden/tools_image/resize_fit_30.png` | same as above | `libs/tools-image/tests` (R3-17) | Rust-only golden |
+| `golden/tools_image/split_tile_4.png` | same as above | `libs/tools-image/tests` (R3-17) | Rust-only golden |
+| `golden/tools_image/thumbnail_cover_40x30.png` | same as above | `libs/tools-image/tests` (R3-17) | Rust-only golden |
 
 ## Known gaps (not fabricated)
 

@@ -1,0 +1,541 @@
+//! Native R5-01 tests: the shared contract suites run against the real implementations of this machine, plus the edge
+//! cases that only a real file system, socket, process or SQLite file can show. Headless: nothing opens, plays or
+//! asks (the launcher and the sound player record the argv they would run; their real GUI effect is verified by hand).
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use super::dialogs::{NativeDialogs, clean_extensions, parse_osascript_color};
+use super::files::NativeFileSystem;
+use super::history_db::{HISTORY_TABLE_SQL, NativeHistoryDb};
+use super::launcher::NativeLauncher;
+use super::os::{self, Argv, Os};
+use super::paths::NativePaths;
+use super::policy::{NativePolicySource, merge_layers, parse_policy_json, parse_reg_query};
+use super::process::NativeProcessRunner;
+use super::single_instance::NativeSingleInstance;
+use super::sound::NativeSoundPlayer;
+use super::watcher::NativeFileWatcher;
+use crate::contract;
+use crate::error::PlatformError;
+use crate::fs::{FileSystem, FileWatcher, Paths};
+use crate::history_db::{HistoryDb, HistoryFilter, HistoryItem, HistoryRecord};
+use crate::launcher::Launcher;
+use crate::process::{ProcessRunner, SpawnRequest};
+use crate::single_instance::{InstanceRole, SingleInstance};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
+
+/// A unique folder in the OS temp folder, removed on drop. The name is short: socket paths are limited to ~100 bytes.
+struct Scratch(PathBuf);
+
+impl Scratch {
+    fn new() -> Self {
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let dir = std::env::temp_dir().join(format!(
+            "sx{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::SeqCst)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        Self(dir)
+    }
+    fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn recorder() -> (Arc<Mutex<Vec<Argv>>>, Arc<super::launcher::OpenerRun>) {
+    // every argv handed to the runner is kept, and the run itself succeeds
+    let seen: Arc<Mutex<Vec<Argv>>> = Arc::default();
+    let sink = seen.clone();
+    (
+        seen,
+        Arc::new(move |a: &Argv| {
+            sink.lock().unwrap().push(a.clone());
+            Ok(())
+        }),
+    )
+}
+
+/// Covers: [F-FILE-SYSTEM-CONTRACT] on the real file system.
+#[test]
+fn file_system_contract_on_real_files() {
+    let dir = Scratch::new();
+    contract::file_system(&NativeFileSystem, dir.path());
+}
+
+/// A failed atomic write leaves the old file untouched and no temp sibling behind.
+#[test]
+fn atomic_write_failure_keeps_old_content() {
+    let dir = Scratch::new();
+    let target = dir.path().join("a.json");
+    NativeFileSystem.write_atomic(&target, b"old", false).unwrap();
+    // the target is a folder now: the rename must fail
+    let blocked = dir.path().join("b");
+    std::fs::create_dir(&blocked).unwrap();
+    assert!(NativeFileSystem.write_atomic(&blocked, b"new", true).is_err());
+    assert_eq!(std::fs::read(&target).unwrap(), b"old");
+    let names: Vec<_> = std::fs::read_dir(dir.path())
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(names.len(), 2, "no temp file left: {names:?}");
+}
+
+/// Covers: [F-FILE-WATCHER-CONTRACT] with real FSEvents/inotify events.
+#[test]
+fn file_watcher_contract_on_real_events() {
+    let dir = Scratch::new();
+    contract::file_watcher(&NativeFileWatcher, dir.path(), &|path| {
+        std::fs::write(path, b"x").unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(900));
+    });
+}
+
+#[test]
+fn file_watcher_rejects_a_missing_folder() {
+    let dir = Scratch::new();
+    let result = NativeFileWatcher.watch(&dir.path().join("none"), "", Box::new(|_| {}));
+    assert!(
+        matches!(result, Err(PlatformError::NotFound(_))),
+        "{:?}",
+        result.err()
+    );
+}
+
+/// Covers: [F-LAUNCHER-CONTRACT] with the opener recorded instead of run.
+#[test]
+fn launcher_contract_records_argv() {
+    let dir = Scratch::new();
+    let existing = dir.path().join("a.png");
+    std::fs::write(&existing, b"x").unwrap();
+    let (seen, run) = recorder();
+    let launcher = NativeLauncher::with_runner(Os::current(), run);
+    contract::launcher(&launcher, &existing, &dir.path().join("none.png"));
+    let seen = seen.lock().unwrap();
+    // only calls that passed validation started a program
+    assert!(!seen.is_empty() && seen.len() <= 4, "{seen:?}");
+}
+
+#[test]
+fn urls_are_validated_before_any_program_starts() {
+    // a bad URL is refused and no program is started for it
+    let (seen, run) = recorder();
+    let launcher = NativeLauncher::with_runner(Os::MacOs, run);
+    // each entry breaks one rule: scheme, whitespace, control character, empty rest
+    for bad in [
+        "",
+        "no scheme",
+        "javascript:alert(1)",
+        "file:///etc/passwd",
+        "x-app://run",
+        "https://a b",
+        "https:",
+        "https://a\nb",
+        "1http://a",
+    ] {
+        assert!(
+            matches!(launcher.open_url(bad), Err(PlatformError::Invalid(_))),
+            "{bad:?}"
+        );
+    }
+    assert!(seen.lock().unwrap().is_empty());
+    launcher.open_url("HTTPS://example.com/a?b=1&c=2").unwrap();
+    assert_eq!(seen.lock().unwrap()[0].args, ["HTTPS://example.com/a?b=1&c=2"]);
+}
+
+#[test]
+fn argv_builders_per_os() {
+    // macOS: one argument per value, a leading dash cannot become an option
+    let p = Path::new("/a b/-x.png");
+    assert_eq!(os::open_path(Os::MacOs, p).args, ["/a b/-x.png"]);
+    assert_eq!(os::open_path(Os::MacOs, Path::new("-x.png")).args, ["./-x.png"]);
+    assert_eq!(os::reveal(Os::MacOs, p).args, ["-R", "/a b/-x.png"]);
+    assert_eq!(os::reveal(Os::Linux, p).args, ["/a b"]);
+    assert_eq!(os::open_target(Os::Linux, "https://x").program, "xdg-open");
+    // Windows: no shell, so `&` in a URL stays data
+    let win = os::open_target(Os::Windows, "https://x?a=1&calc");
+    assert_eq!(
+        (win.program.as_str(), win.args[1].as_str()),
+        ("rundll32.exe", "https://x?a=1&calc")
+    );
+    assert_eq!(
+        os::reveal(Os::Windows, Path::new("C:\\a b\\c.png")).args,
+        ["/select,C:\\a b\\c.png"]
+    );
+    let sound = os::play_file(Os::Windows, Path::new("C:\\a'b.wav"));
+    assert!(
+        sound
+            .env
+            .contains(&("SX_SOUND_FILE".to_owned(), "C:\\a'b.wav".to_owned()))
+    );
+    assert!(!sound.args.iter().any(|a| a.contains("a'b")));
+    assert_eq!(os::play_file(Os::MacOs, Path::new("/x.wav")).program, "afplay");
+}
+
+fn sleeper(seconds: &str) -> SpawnRequest {
+    SpawnRequest {
+        program: "sleep".into(),
+        args: vec![seconds.into()],
+        ..SpawnRequest::default()
+    }
+}
+
+/// Covers: [F-PROCESS-RUNNER-CONTRACT] with real child processes.
+#[cfg(unix)]
+#[test]
+fn process_runner_contract_on_real_processes() {
+    contract::process_runner(&NativeProcessRunner, &sleeper("1"), "sx-no-such-program-xyz");
+}
+
+/// Output of both streams is captured; arguments with spaces and quotes arrive unchanged (no shell).
+#[cfg(unix)]
+#[test]
+fn process_runner_captures_output_without_a_shell() {
+    // `$HOME` and quotes in an argument must arrive literally
+    let request = SpawnRequest {
+        program: "sh".into(),
+        args: vec![
+            "-c".into(),
+            "printf '%s' \"$1\"; printf err >&2; exit 3".into(),
+            "sh".into(),
+            "a b; echo $HOME 'q'".into(),
+        ],
+        ..SpawnRequest::default()
+    };
+    let mut child = NativeProcessRunner.spawn(request).unwrap();
+    let out = child.wait().unwrap();
+    assert_eq!(out.code, Some(3));
+    assert_eq!(out.stdout, b"a b; echo $HOME 'q'");
+    assert_eq!(out.stderr, b"err");
+}
+
+/// kill_tree also stops grandchildren (a process group), checked through a pid file.
+#[cfg(unix)]
+#[test]
+fn kill_tree_stops_grandchildren() {
+    let dir = Scratch::new();
+    let pid_file = dir.path().join("pid");
+    let request = SpawnRequest {
+        program: "sh".into(),
+        args: vec![
+            "-c".into(),
+            format!("sleep 30 & echo $! > '{}'; wait", pid_file.display()),
+        ],
+        ..SpawnRequest::default()
+    };
+    let mut child = NativeProcessRunner.spawn(request).unwrap();
+    // wait for the grandchild's pid
+    let mut pid = String::new();
+    // poll up to 5 s
+    for _ in 0..100 {
+        pid = std::fs::read_to_string(&pid_file).unwrap_or_default();
+        // the newline marks a complete pid
+        if pid.ends_with('\n') {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    child.kill_tree().unwrap();
+    child.wait().unwrap();
+    // `kill -0` only asks whether the process still exists
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    let alive = std::process::Command::new("kill")
+        .args(["-0", pid.trim()])
+        .output()
+        .unwrap()
+        .status
+        .success();
+    assert!(!alive, "grandchild {pid} survived kill_tree");
+}
+
+/// Covers: [F-SOUND-PLAYER-CONTRACT]; the player command is recorded, never started.
+#[test]
+fn sound_player_contract_stages_built_ins() {
+    // the built-in is written to the cache and handed to the (recording) player
+    let dir = Scratch::new();
+    let (seen, start) = recorder();
+    let player = NativeSoundPlayer::with_starter(
+        Os::MacOs,
+        dir.path().join("cache"),
+        Arc::new(NativeFileSystem),
+        start,
+    );
+    contract::sound_player(&player, &dir.path().join("none.wav"));
+    let seen = seen.lock().unwrap();
+    assert_eq!(seen.len(), 1);
+    let staged = PathBuf::from(&seen[0].args[0]);
+    assert!(staged.starts_with(dir.path().join("cache")));
+    let bytes = std::fs::read(&staged).unwrap();
+    assert_eq!(&bytes[..4], b"RIFF", "a real WAV was staged");
+}
+
+/// Covers: [F-SINGLE-INSTANCE-CONTRACT] over real local sockets.
+#[test]
+fn single_instance_contract_over_sockets() {
+    let dir = Scratch::new();
+    let first = NativeSingleInstance::new(dir.path(), "a");
+    let second = NativeSingleInstance::new(dir.path(), "a");
+    contract::single_instance(&first, &second);
+}
+
+/// A socket file left by a crashed primary does not block the next start.
+#[cfg(unix)]
+#[test]
+fn single_instance_recovers_from_a_stale_socket() {
+    let dir = Scratch::new();
+    let stale = dir.path().join("b.sock");
+    // a bound-then-abandoned socket: the file stays but nobody listens
+    drop(std::os::unix::net::UnixListener::bind(&stale).unwrap());
+    assert!(stale.exists());
+    let instance = NativeSingleInstance::new(dir.path(), "b");
+    assert_eq!(instance.acquire().unwrap(), InstanceRole::Primary);
+    instance.release().unwrap();
+}
+
+/// Arguments forwarded before the receiver is set are delivered once it is.
+#[test]
+fn single_instance_queues_until_the_receiver_exists() {
+    // first is the primary, second only forwards
+    let dir = Scratch::new();
+    let first = NativeSingleInstance::new(dir.path(), "c");
+    let second = NativeSingleInstance::new(dir.path(), "c");
+    assert_eq!(first.acquire().unwrap(), InstanceRole::Primary);
+    assert_eq!(second.acquire().unwrap(), InstanceRole::Secondary);
+    second
+        .forward(vec!["early \"quoted\" é".into(), String::new()])
+        .unwrap();
+    let got: Arc<Mutex<Vec<Vec<String>>>> = Arc::default();
+    let sink = got.clone();
+    first
+        .set_receiver(Box::new(move |a| sink.lock().unwrap().push(a)))
+        .unwrap();
+    // delivery happens on another thread: poll up to 2.5 s
+    for _ in 0..50 {
+        // the first delivery ends the wait
+        if !got.lock().unwrap().is_empty() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    assert_eq!(
+        *got.lock().unwrap(),
+        [vec!["early \"quoted\" é".to_owned(), String::new()]]
+    );
+    first.release().unwrap();
+}
+
+/// Covers: [F-POLICY-SOURCE-CONTRACT] on the real machine (managed policies are usually absent).
+#[test]
+fn policy_source_contract_on_this_machine() {
+    contract::policy_source(&NativePolicySource::new("nobody-sx"));
+}
+
+#[test]
+fn policy_parsers() {
+    // JSON: only booleans (numbers only for MDM), non-empty path, no unknown keys
+    let json =
+        r#"{"DisableUpload":true,"DisableLogging":1,"DisableUpdateCheck":"yes","PersonalPath":"","Other":1}"#;
+    let strict = parse_policy_json(json, false);
+    assert_eq!(strict.keys().collect::<Vec<_>>(), ["DisableUpload"]);
+    let mdm = parse_policy_json(json, true);
+    assert_eq!(mdm["DisableLogging"], true);
+    assert!(parse_policy_json("not json", true).is_empty());
+    assert!(parse_policy_json("[1]", true).is_empty());
+    // registry: DWORD hex, quoted words, a path with a space
+    let reg = "HKEY_LOCAL_MACHINE\\SOFTWARE\\ShareX\r\n    DisableUpload    REG_DWORD    0x1\r\n    PersonalPath    REG_SZ    C:\\My Files\r\n    DisableLogging    REG_SZ    false\r\n";
+    let map = parse_reg_query(reg);
+    assert_eq!(map["DisableUpload"], true);
+    assert_eq!(map["DisableLogging"], false);
+    assert_eq!(map["PersonalPath"], "C:\\My Files");
+    // machine over user, key by key
+    let merged = merge_layers(
+        parse_policy_json(r#"{"DisableUpload":true}"#, false),
+        parse_policy_json(r#"{"DisableUpload":false,"DisableLogging":true}"#, false),
+    );
+    assert_eq!(merged["DisableUpload"], true);
+    assert_eq!(merged["DisableLogging"], true);
+}
+
+/// A managed-preferences file is read through `plutil` (real binary on macOS), machine over user.
+#[cfg(target_os = "macos")]
+#[test]
+fn policy_source_reads_a_real_plist() {
+    // an XML plist as MDM writes it, converted by the real `plutil`
+    let dir = Scratch::new();
+    let plist = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\"><plist version=\"1.0\"><dict><key>DisableUpload</key><true/><key>DisableLogging</key><integer>1</integer><key>PersonalPath</key><string>/Volumes/x</string></dict></plist>";
+    std::fs::write(dir.path().join("org.sharex.desktop.plist"), plist).unwrap();
+    let source = NativePolicySource::with_io(
+        Os::MacOs,
+        "nobody",
+        dir.path().to_path_buf(),
+        dir.path().join("none.json"),
+        Arc::new(super::policy::exec_text),
+        Arc::new(super::policy::read_text),
+    );
+    let map = crate::policy::PolicySource::read(&source).unwrap();
+    assert_eq!(map["DisableUpload"], true);
+    assert_eq!(map["DisableLogging"], true);
+    assert_eq!(map["PersonalPath"], "/Volumes/x");
+}
+
+#[test]
+fn paths_per_os() {
+    // the environment of a test user, one variable per line
+    let env = |k: &str| match k {
+        "HOME" => Some("/Users/u".to_owned()),
+        "USERPROFILE" => Some("C:\\Users\\u".to_owned()),
+        "APPDATA" => Some("C:\\Users\\u\\AppData\\Roaming".to_owned()),
+        "LOCALAPPDATA" => Some("C:\\Users\\u\\AppData\\Local".to_owned()),
+        _ => None,
+    };
+    let mac = NativePaths::resolve(Os::MacOs, &env, "/t".into(), "/bin".into());
+    assert_eq!(
+        mac.config(),
+        Path::new("/Users/u/Library/Application Support/ShareX")
+    );
+    assert_eq!(mac.cache(), Path::new("/Users/u/Library/Caches/ShareX"));
+    assert_eq!(mac.documents(), Path::new("/Users/u/Documents"));
+    let linux = NativePaths::resolve(Os::Linux, &env, "/t".into(), "/bin".into());
+    assert_eq!(linux.config(), Path::new("/Users/u/.config/ShareX"));
+    // no home: falls back to the temp folder, never empty
+    let none = NativePaths::resolve(Os::MacOs, &|_| Some(String::new()), "/t".into(), "/bin".into());
+    assert!(none.data().starts_with("/t"));
+    let real = NativePaths::detect();
+    assert!(real.config().is_absolute() && real.temp().is_absolute());
+}
+
+/// Covers: [F-HISTORY-DB-CONTRACT] on a real SQLite file.
+#[test]
+fn history_db_contract_on_a_sqlite_file() {
+    let dir = Scratch::new();
+    contract::history_db(&NativeHistoryDb::open(&dir.path().join("sub").join("History.db")).unwrap());
+}
+
+fn sample(name: &str) -> HistoryItem {
+    HistoryItem {
+        file_name: name.into(),
+        file_path: format!("/p/{name}"),
+        date_time: "2024-05-01T10:00:00".into(),
+        item_type: "Image".into(),
+        host: "imgur".into(),
+        url: format!("https://x/{name}"),
+        ..HistoryItem::default()
+    }
+}
+
+/// Rows survive closing and reopening; the table has the original columns; empty cells are NULL.
+#[test]
+fn history_db_persists_and_keeps_the_original_schema() {
+    // write with one connection, read back with a fresh one
+    let dir = Scratch::new();
+    let file = dir.path().join("History.db");
+    let mut item = sample("a.png");
+    item.tags.insert("Favorite".into(), None);
+    item.tags.insert("Project".into(), Some("Q\"1\"".into()));
+    let id = NativeHistoryDb::open(&file).unwrap().add(&item).unwrap();
+    let db = NativeHistoryDb::open(&file).unwrap();
+    let back = db.by_ids(&[id]).unwrap();
+    assert_eq!(back[0].item, item);
+    // read with a second, raw connection: columns, NULL for empty cells, compact JSON tags
+    let raw = rusqlite::Connection::open(&file).unwrap();
+    let columns: Vec<String> = raw
+        .prepare("SELECT name FROM pragma_table_info('History')")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    assert_eq!(
+        columns,
+        [
+            "Id",
+            "FileName",
+            "FilePath",
+            "DateTime",
+            "Type",
+            "Host",
+            "URL",
+            "ThumbnailURL",
+            "DeletionURL",
+            "ShortenedURL",
+            "Tags"
+        ]
+    );
+    let (thumb, tags): (Option<String>, String) = raw
+        .query_row("SELECT ThumbnailURL, Tags FROM History", [], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .unwrap();
+    assert_eq!(thumb, None);
+    assert_eq!(tags, r#"{"Favorite":null,"Project":"Q\"1\""}"#);
+    assert!(HISTORY_TABLE_SQL.contains("AUTOINCREMENT"));
+}
+
+/// A database written by the original app (NULL cells, bad Tags) opens; hostile text is data, never SQL.
+#[test]
+fn history_db_reads_foreign_rows_and_binds_parameters() {
+    // a row as the original app leaves it: most columns NULL, Tags not JSON
+    let dir = Scratch::new();
+    let file = dir.path().join("History.db");
+    {
+        let raw = rusqlite::Connection::open(&file).unwrap();
+        raw.execute_batch(HISTORY_TABLE_SQL).unwrap();
+        raw.execute(
+            "INSERT INTO History (FileName, Tags) VALUES ('only-name', '{broken')",
+            [],
+        )
+        .unwrap();
+    }
+    let db = NativeHistoryDb::open(&file).unwrap();
+    let rows = db.query(&HistoryFilter::default()).unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].item.file_name, "only-name");
+    assert!(rows[0].item.tags.is_empty() && rows[0].item.url.is_empty());
+    // SQL in a value is stored as text, the table survives
+    let evil = sample("x'); DROP TABLE History; --");
+    db.add(&evil).unwrap();
+    assert_eq!(db.query(&HistoryFilter::default()).unwrap().len(), 2);
+}
+
+#[test]
+fn history_db_update_missing_and_import_dedup() {
+    // updating an absent row fails; importing twice adds each row once
+    let db = NativeHistoryDb::open_in_memory().unwrap();
+    let ghost = HistoryRecord {
+        id: 99,
+        item: sample("g"),
+    };
+    assert!(matches!(db.update(&ghost), Err(PlatformError::NotFound(_))));
+    db.import_legacy(&[sample("a"), sample("a"), sample("b")])
+        .unwrap();
+    db.import_legacy(&[sample("b"), sample("c")]).unwrap();
+    assert_eq!(db.query(&HistoryFilter::default()).unwrap().len(), 3);
+    assert!(db.by_ids(&[12345]).unwrap().is_empty());
+    db.delete(&[1, 2, 777]).unwrap();
+    assert_eq!(db.query(&HistoryFilter::default()).unwrap().len(), 1);
+}
+
+#[test]
+fn dialog_helpers() {
+    assert_eq!(
+        clean_extensions(&[".png".into(), " jpg ".into(), String::new(), ".".into()]),
+        ["png", "jpg"]
+    );
+    assert_eq!(
+        parse_osascript_color("65535, 0, 32768\n"),
+        Some([255, 0, 128, 255])
+    );
+    // wrong count, non-numbers, out of range, negative
+    for bad in ["", "1,2", "1,2,3,4", "a,b,c", "70000,0,0", "-1,0,0"] {
+        assert_eq!(parse_osascript_color(bad), None, "{bad:?}");
+    }
+    // building the dialog objects needs no display; showing them does (verified by hand)
+    let _ = NativeDialogs;
+}

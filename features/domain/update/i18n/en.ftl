@@ -1,0 +1,9 @@
+cmd-update-configure = Apply update settings
+cmd-update-tick = Hourly update check
+cmd-update-check = Check for updates
+cmd-update-checked = Update check answered
+cmd-update-answer = Answer the update question
+cmd-update-staged = Update download finished
+cmd-update-probe = Look for an update (About)
+cmd-update-probed = Update probe answered
+cmd-update-offer_found = Offer the update found

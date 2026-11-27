@@ -38,6 +38,11 @@ fancy-regex = "0.20"
 sxd-document = "0.3"
 sxd-xpath = "0.4"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "webp", "tiff", "ico"] }
+objc2 = "0.6"
+objc2-app-kit = "0.3"
+objc2-core-foundation = "0.3"
+objc2-core-graphics = "0.3"
+objc2-foundation = "0.3"
 
 # Lint policy of convention §7; every crate opts in with `[lints] workspace = true`.
 [workspace.lints.rust]

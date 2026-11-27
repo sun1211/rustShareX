@@ -1,0 +1,39 @@
+//! Lucide icons (224 SVGs from `docs/design/v2/icons`), drawn through egui's SVG loader and tinted per use.
+
+mod generated;
+#[cfg(test)]
+mod generator;
+#[cfg(test)]
+mod tests;
+
+pub use generated::Icon;
+
+use egui::{Color32, Response, Ui, Vec2};
+
+impl Icon {
+    /// Cache key of the rasterised icon.
+    pub fn uri(self) -> String {
+        format!("bytes://sx-icon-{}.svg", self.name())
+    }
+
+    /// The SVG source with `currentColor` replaced by white, so the image tint is the final colour.
+    pub fn tintable_svg(self) -> String {
+        self.svg().replace("currentColor", "#FFFFFF")
+    }
+
+    /// The icon as an egui image of `size` points; tint it with `.tint(colour)`.
+    pub fn image(self, size: f32) -> egui::Image<'static> {
+        egui::Image::from_bytes(self.uri(), self.tintable_svg().into_bytes())
+            .fit_to_exact_size(Vec2::splat(size))
+    }
+}
+
+/// Installs the image loaders the icons need (call once at startup).
+pub fn install(ctx: &egui::Context) {
+    egui_extras::install_image_loaders(ctx);
+}
+
+/// Draws an icon of `size` points in `color` and returns its response.
+pub fn show(ui: &mut Ui, icon: Icon, size: f32, color: Color32) -> Response {
+    ui.add(icon.image(size).tint(color))
+}

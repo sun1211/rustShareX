@@ -1,0 +1,146 @@
+//! The settings the pipeline reads and the command that sets them.
+
+use crate::commands::meta_ui;
+use serde::{Deserialize, Serialize};
+use sx_codecs::PrepareSettings;
+use sx_contracts::flags::{AfterCaptureTasks, FileExistAction};
+use sx_kernel::{Command, CommandError, Ctx};
+
+use crate::state::TasksEnv;
+
+/// What the after-capture pipeline needs from the application and task settings (`TaskSettings`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PipelineSettings {
+    /// `AfterCaptureJob` bits.
+    pub after_capture: u32,
+    /// `AutoClearClipboard`.
+    pub auto_clear_clipboard: bool,
+    /// `UseAfterCaptureTasksDuringFileUpload`.
+    pub use_after_capture_tasks_during_file_upload: bool,
+    /// `TextTaskSaveAsFile`.
+    pub text_task_save_as_file: bool,
+    /// At least one external program is active.
+    pub has_active_actions: bool,
+    /// Folder the captures are saved into.
+    pub save_dir: String,
+    /// Folder of the recovery copies (X2).
+    pub recovery_dir: String,
+    /// `FileExistAction`.
+    pub file_exist_action: FileExistAction,
+    /// `NameFormatPattern`.
+    pub name_pattern: String,
+    /// `ImageFormat` as stored.
+    pub image_format: String,
+    /// PNG bit depth name.
+    pub png_bit_depth: String,
+    /// PNG zlib level.
+    pub png_compression_level: i32,
+    /// JPEG quality.
+    pub jpeg_quality: i32,
+    /// `ImageAutoUseJPEG`.
+    pub auto_use_jpeg: bool,
+    /// `ImageAutoUseJPEGSize` in KB.
+    pub auto_use_jpeg_size: u64,
+    /// `ImageAutoJPEGQuality`.
+    pub auto_jpeg_quality: bool,
+    /// `PNGStripColorSpaceInformation`.
+    pub strip_png_color_space: bool,
+    /// Thumbnail width.
+    pub thumbnail_width: i32,
+    /// Thumbnail height.
+    pub thumbnail_height: i32,
+    /// Thumbnail name suffix.
+    pub thumbnail_name: String,
+    /// Only thumbnail images larger than the box.
+    pub thumbnail_check_size: bool,
+    /// Add finished tasks to the recent list.
+    pub add_recent: bool,
+    /// Play the completion sounds.
+    pub play_sound: bool,
+    /// Show the completion toast.
+    pub show_toast: bool,
+    /// `BalloonTipContentFormat`; empty shows the result.
+    pub balloon_tip_content_format: String,
+    /// `ClipboardContentFormat`; empty copies the result.
+    pub clipboard_content_format: String,
+    /// `AfterUploadTasks.CopyURLToClipboard`.
+    pub copy_result_to_clipboard: bool,
+}
+
+impl Default for PipelineSettings {
+    /// The defaults of the settings schema; the folders are empty until the shell sets them.
+    fn default() -> Self {
+        let prepare = PrepareSettings::default();
+        Self {
+            after_capture: 0,
+            auto_clear_clipboard: true,
+            use_after_capture_tasks_during_file_upload: false,
+            text_task_save_as_file: false,
+            has_active_actions: false,
+            save_dir: String::new(),
+            recovery_dir: String::new(),
+            file_exist_action: FileExistAction::UniqueName,
+            name_pattern: "Screenshot_%y-%mo-%d_%h-%mi-%s".to_owned(),
+            image_format: prepare.image_format,
+            png_bit_depth: prepare.png_bit_depth,
+            png_compression_level: prepare.png_compression_level,
+            jpeg_quality: prepare.jpeg_quality,
+            auto_use_jpeg: prepare.auto_use_jpeg,
+            auto_use_jpeg_size: prepare.auto_use_jpeg_size,
+            auto_jpeg_quality: prepare.auto_jpeg_quality,
+            strip_png_color_space: prepare.strip_png_color_space,
+            thumbnail_width: 0,
+            thumbnail_height: 0,
+            thumbnail_name: "_thumbnail".to_owned(),
+            thumbnail_check_size: false,
+            add_recent: true,
+            play_sound: true,
+            show_toast: true,
+            balloon_tip_content_format: String::new(),
+            clipboard_content_format: String::new(),
+            copy_result_to_clipboard: false,
+        }
+    }
+}
+
+impl PipelineSettings {
+    /// The after-capture flags.
+    pub fn flags(&self) -> AfterCaptureTasks {
+        AfterCaptureTasks::from_bits_truncate(self.after_capture)
+    }
+
+    /// The encoder settings.
+    pub fn prepare(&self) -> PrepareSettings {
+        PrepareSettings {
+            image_format: self.image_format.clone(),
+            png_bit_depth: self.png_bit_depth.clone(),
+            png_compression_level: self.png_compression_level,
+            jpeg_quality: self.jpeg_quality,
+            auto_use_jpeg: self.auto_use_jpeg,
+            auto_use_jpeg_size: self.auto_use_jpeg_size,
+            auto_jpeg_quality: self.auto_jpeg_quality,
+            strip_png_color_space: self.strip_png_color_space,
+            ..PrepareSettings::default()
+        }
+    }
+}
+
+/// Replaces the pipeline settings.
+pub struct ConfigurePipeline;
+
+impl Command for ConfigurePipeline {
+    const ID: &'static str = "tasks.configure_pipeline";
+    type Params = PipelineSettings;
+    type Output = ();
+
+    fn metadata() -> sx_kernel::CommandMeta {
+        meta_ui("cmd.tasks.configure_pipeline")
+    }
+
+    fn run(ctx: &mut Ctx, p: PipelineSettings) -> Result<(), CommandError> {
+        // The handle the executors read; tasks planned later use the new values.
+        ctx.read::<TasksEnv>()?.0.pipeline.configure(p);
+        Ok(())
+    }
+}

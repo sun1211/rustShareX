@@ -1,6 +1,13 @@
 //! Every effect fixture under `fixtures/oracle/effects/**` (the `$TS` goldens of the batch cards) has an id and category the
 //! framework can register, look up and put in a preset that rewrites byte-identically.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::wildcard_enum_match_arm,
+    clippy::print_stdout,
+    clippy::match_single_binding
+)]
 
 mod common;
 

@@ -1,0 +1,21 @@
+//! The pipeline of the tasks feature (plan R4-07 image steps, R4-08 file/text jobs and completion): the settings it
+//! reads, the hooks it calls for work other features own, the pixels it holds while a task runs, and the planners
+//! and step executors it registers on the step registry.
+//!
+//! Original: `WorkerTask.DoAfterCaptureJobs`, `TaskHelpers.PrepareImage/CreateThumbnail/HandleExistsFile`. Ported
+//! from: `$TS packages/core/src/services/image-pipeline-service.ts`, `image-task-service.ts`, `task-completion`.
+
+mod complete;
+mod file_steps;
+mod image_steps;
+mod plan;
+mod register;
+mod settings;
+mod store;
+
+pub use complete::{Complete, copy_text_of, is_image_file, result_text};
+pub use plan::{plan_file_steps, plan_image_steps, plan_text_steps};
+pub use register::register;
+pub use settings::{ConfigurePipeline, PipelineSettings};
+pub(crate) use store::take_blob;
+pub use store::{HookError, Pipeline, PipelineHooks};

@@ -1,6 +1,13 @@
 //! Tests of the stored-value readers of the legacy `ImageEffectsLib` properties (`$TS legacy/values.ts`; the original had no
 //! test cases of its own for them, so these are written for the Rust port and checked against the TS reader's rules).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::wildcard_enum_match_arm,
+    clippy::print_stdout,
+    clippy::match_single_binding
+)]
 
 mod common;
 

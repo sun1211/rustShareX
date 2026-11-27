@@ -270,12 +270,17 @@ fn keys_in(text: &str) -> BTreeSet<String> {
             // A line may hold several calls.
             while let Some(at) = rest.find(call) {
                 let after = &rest[at + call.len()..];
+                // `from_str("x")` ends in `tr("`: a call must not continue an identifier
+                let continues_identifier = rest[..at]
+                    .chars()
+                    .next_back()
+                    .is_some_and(|c| c.is_ascii_alphanumeric() || c == '_');
                 let key: String = after
                     .chars()
                     .take_while(|c| c.is_ascii_alphanumeric() || *c == '.' || *c == '_')
                     .collect();
                 // Only a literal that closes right after the key is a key.
-                if !key.is_empty() && after[key.len()..].starts_with('"') {
+                if !continues_identifier && !key.is_empty() && after[key.len()..].starts_with('"') {
                     keys.insert(key);
                 }
                 rest = after;

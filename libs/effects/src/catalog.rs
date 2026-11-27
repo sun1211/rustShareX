@@ -55,15 +55,22 @@ pub fn create_effect_catalog(batches: Vec<Vec<Arc<dyn ImageEffect>>>) -> Result<
 pub fn built_in_batches() -> Vec<Vec<Arc<dyn ImageEffect>>> {
     vec![
         // === batch: adjustments ===
-        Vec::new(),
+        crate::adjustments::effects(),
         // === batch: manipulations ===
-        Vec::new(),
+        crate::manipulations::part1(),
+        crate::manipulations::part2(),
         // === batch: filters ===
-        Vec::new(),
+        crate::filters::batch1::effects(),
+        crate::filters::batch2::effects(),
+        crate::filters::batch3::effects(),
+        crate::filters::batch4::effects(),
+        crate::filters::batch5::effects(),
         // === batch: drawings ===
-        Vec::new(),
+        crate::drawings::effects(),
         // === batch: legacy ===
-        Vec::new(),
+        crate::legacy::part1(),
+        crate::legacy::part2(),
+        crate::legacy::part3(),
     ]
 }
 

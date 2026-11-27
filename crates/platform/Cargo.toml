@@ -8,16 +8,76 @@ publish.workspace = true
 [features]
 # Fakes and the generic contract suites, for the tests of other crates (they are always built for this crate's tests).
 fake = ["dep:png"]
+# Runs the contract suites against the real OS implementations of this OS (they need a desktop session; the ones that
+# need a permission say so when it is missing).
+native-tests = ["fake", "native-shell", "native-desktop"]
+# R5-01: files, paths, watcher, processes, launcher, sound, single instance, policies, dialogs, SQLite history.
+native-shell = ["dep:rusqlite", "dep:notify", "dep:interprocess", "dep:fs4", "dep:rfd", "dep:rustix"]
+# R5-04: global hotkeys, tray and menus, secure store (the Keychain, Credential Manager, Secret Service).
+native-desktop = ["dep:global-hotkey", "dep:tray-icon", "dep:muda", "dep:keyring"]
+# R7-01: the e2e build reads SHAREX_E2E_UPLOAD_SERVER and sends provider hosts to the mock host (never in a normal build).
+e2e = []
 
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 png = { workspace = true, optional = true }
+# R5-01 / R5-04 native crates (docs/dependencies.md), behind `native-shell` and `native-desktop`.
+rusqlite = { version = "0.43", features = ["bundled"], optional = true }
+notify = { version = "9", optional = true }
+interprocess = { version = "2", optional = true }
+fs4 = { version = "1", optional = true }
+rfd = { version = "0.18", optional = true }
+global-hotkey = { version = "0.10", optional = true }
+tray-icon = { version = "0.27", optional = true }
+muda = { version = "0.22", optional = true }
 sx-geometry = { path = "../../libs/geometry", version = "0.0.0" }
 sx-contracts = { path = "../contracts", version = "0.0.0" }
+# FTP(S), SMTP, SFTP, the OAuth loopback listener and interface counters of R7-01 (ADR 0007, ADR 0017). All blocking;
+# only the SFTP implementation owns a private single-thread tokio runtime (russh is async) and never exposes it.
+suppaftp = { version = "13", default-features = false, features = ["rustls-ring", "deprecated"] }
+lettre = { version = "0.11", default-features = false, features = ["smtp-transport", "builder", "rustls", "ring", "rustls-platform-verifier"] }
+russh = { version = "0.65", default-features = false, features = ["ring", "rsa", "flate2"] }
+russh-sftp = "4"
+tokio = { version = "1", default-features = false, features = ["rt", "rt-multi-thread", "time", "io-util", "net"] }
+tiny_http = "0.12"
+sha2 = "0.10"
+sysinfo = { version = "0.40", default-features = false, features = ["network"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["process"], optional = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2.workspace = true
+objc2-app-kit.workspace = true
+objc2-core-foundation.workspace = true
+objc2-core-graphics.workspace = true
+objc2-foundation.workspace = true
+keyring = { version = "3", default-features = false, features = ["apple-native"], optional = true }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+keyring = { version = "3", default-features = false, features = ["windows-native"], optional = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3", default-features = false, features = ["sync-secret-service", "crypto-rust"], optional = true }
+
+# Blocking HTTP client of R7-01 (ADR 0007): rustls with the OS trust store, SOCKS proxies, no async runtime.
+[dependencies.ureq]
+version = "3"
+default-features = false
+features = ["rustls", "platform-verifier", "socks-proxy"]
 
 [dev-dependencies]
+# Local servers of the native network tests (R7-01): plain HTTP, TLS with a throw-away certificate, a real FTP(S)
+# server (libunftp over the local file system).
+rcgen = "0.14"
+libunftp = "0.25"
+unftp-sbe-fs = "0.4"
+unftp-core = "0.1"
+async-trait = "0.1"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "time", "io-util"] }
 png.workspace = true
 
 [lints]

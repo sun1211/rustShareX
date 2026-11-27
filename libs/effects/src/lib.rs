@@ -3,11 +3,16 @@
 //! Original: ShareX.ImageEffectsLib. Ported from: `$TS packages/core/src/features/image-effects`.
 #![forbid(unsafe_code)]
 
+mod adjustments;
 mod catalog;
+pub mod drawings;
 mod editor;
 mod effect;
 mod error;
+mod filters;
 pub mod helpers;
+mod legacy;
+mod manipulations;
 mod package;
 mod params;
 mod preset;
@@ -19,6 +24,7 @@ pub use effect::{
     browser_label, define_effect, has_parameters,
 };
 pub use error::EffectError;
+pub use legacy::part2_with_host as legacy_part2_with_host;
 pub use package::{
     ImageDecoder, ImportedPackage, PackageAssetReader, export_preset_package, import_preset_package,
 };

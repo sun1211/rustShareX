@@ -1,0 +1,248 @@
+libs/editor-core/src/editor_core/crop.rs:90: [control-flow] in `crop`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/crop.rs:112: [control-flow] in `cut_out`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/crop.rs:134: [control-flow] in `cut_out`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/crop.rs:137: [control-flow] in `cut_out`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/crop.rs:156: [control-flow] in `after_image_change`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/crop.rs:201: [control-flow] in `commit_text_edit`: LetElse needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/crop.rs:202: [control-flow] in `commit_text_edit`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/keys.rs:61: [control-flow] in `key_down`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/keys.rs:64: [control-flow] in `key_down`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/keys.rs:69: [control-flow] in `key_down`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/keys.rs:79: [control-flow] in `key_down`: Match needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/keys.rs:106: [control-flow] in `key_down`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/keys.rs:116: [control-flow] in `key_down`: Match needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/keys.rs:121: [control-flow] in `key_down`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/ops.rs:107: [control-flow] in `resize_image`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/ops.rs:133: [density] in `resize_canvas`: 5 statements need 1 comment line(s), found 0
+libs/editor-core/src/editor_core/pointer.rs:174: [control-flow] in `press_for_selection`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:181: [control-flow] in `press_for_selection`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:197: [control-flow] in `press_for_selection`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:205: [control-flow] in `press_for_selection`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:208: [control-flow] in `press_for_selection`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:214: [control-flow] in `press_for_selection`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:224: [control-flow] in `start_creation`: Match needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:269: [density] in `base_annotation`: 5 statements need 1 comment line(s), found 0
+libs/editor-core/src/editor_core/pointer.rs:278: [density] in `with_shadow`: 8 statements need 1 comment line(s), found 0
+libs/editor-core/src/editor_core/pointer.rs:290: [density] in `create_text_draft`: 17 statements need 2 comment line(s), found 1
+libs/editor-core/src/editor_core/pointer.rs:298: [control-flow] in `create_text_draft`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:309: [control-flow] in `create_text_draft`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:334: [control-flow] in `create_for_tool`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:343: [control-flow] in `create_for_tool`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:344: [control-flow] in `create_for_tool`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:369: [control-flow] in `create_for_tool`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:478: [control-flow] in `create_for_tool`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:487: [density] in `create_cursor`: 8 statements need 1 comment line(s), found 0
+libs/editor-core/src/editor_core/pointer.rs:498: [control-flow] in `create_cursor`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:513: [control-flow] in `pointer_move`: Match needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:543: [control-flow] in `pointer_move`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:598: [control-flow] in `draw_move`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:609: [control-flow] in `draw_move`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:612: [control-flow] in `draw_move`: Match needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:627: [control-flow] in `draw_move`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:695: [control-flow] in `update_cut_out`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:700: [control-flow] in `update_cut_out`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:725: [control-flow] in `pointer_up`: Match needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:737: [control-flow] in `pointer_up`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:739: [control-flow] in `pointer_up`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:766: [control-flow] in `finish_drawing`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:774: [control-flow] in `finish_drawing`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:780: [control-flow] in `finish_drawing`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:785: [control-flow] in `finish_drawing`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:800: [control-flow] in `finish_drawing`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:842: [control-flow] in `resize_selected_from_corner`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:864: [control-flow] in `drag_handle`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:865: [control-flow] in `drag_handle`: Match needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:869: [control-flow] in `drag_handle`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:879: [control-flow] in `drag_handle`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:887: [control-flow] in `drag_handle`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:897: [control-flow] in `drag_handle`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:906: [control-flow] in `drag_handle`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:917: [control-flow] in `drag_handle`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:933: [control-flow] in `drag_handle`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:947: [control-flow] in `drag_handle`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core/pointer.rs:994: [control-flow] in `press_in_crop`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:452: [control-flow] in `without_edited_text`: Match needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:612: [control-flow] in `change_shadow`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:615: [control-flow] in `change_shadow`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:618: [control-flow] in `change_shadow`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:621: [control-flow] in `change_shadow`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:629: [control-flow] in `change_shadow`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:632: [control-flow] in `change_shadow`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:635: [control-flow] in `change_shadow`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:638: [control-flow] in `change_shadow`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:659: [density] in `change_background`: 25 statements need 3 comment line(s), found 2
+libs/editor-core/src/editor_core.rs:665: [control-flow] in `change_background`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:668: [control-flow] in `change_background`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:671: [control-flow] in `change_background`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:674: [control-flow] in `change_background`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:677: [control-flow] in `change_background`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:680: [control-flow] in `change_background`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:683: [control-flow] in `change_background`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:686: [control-flow] in `change_background`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:689: [control-flow] in `change_background`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:706: [control-flow] in `change_effect_lists`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:777: [control-flow] in `recalculate_number_counter`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:829: [control-flow] in `remove_annotation`: Match needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:835: [control-flow] in `remove_annotation`: For needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:836: [control-flow] in `remove_annotation`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:919: [control-flow] in `move_selected_to`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:920: [control-flow] in `move_selected_to`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:926: [control-flow] in `move_selected_to`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:927: [control-flow] in `move_selected_to`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:1026: [control-flow] in `refit_text`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:1030: [control-flow] in `refit_text`: LetElse needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:1034: [control-flow] in `refit_text`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:1042: [control-flow] in `refit_text`: LetElse needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:1043: [control-flow] in `refit_text`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:1057: [control-flow] in `grow_balloon`: LetElse needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:1058: [control-flow] in `grow_balloon`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:1088: [control-flow] in `refit_wrapped_text`: LetElse needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:1089: [control-flow] in `refit_wrapped_text`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:1091: [control-flow] in `refit_wrapped_text`: Match needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:1101: [control-flow] in `refit_wrapped_text`: LetElse needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:1103: [control-flow] in `refit_wrapped_text`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:1132: [control-flow] in `ensure_balloon_tail`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/editor_core.rs:1139: [control-flow] in `ensure_balloon_tail`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/effects_browser.rs:91: [control-flow] in `build_effect_browser`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/effects_browser.rs:92: [control-flow] in `build_effect_browser`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/effects_browser.rs:117: [control-flow] in `build_effect_browser`: For needs a comment on the line above or at the end of its line
+libs/editor-core/src/handles.rs:141: [control-flow] in `get_handles`: Match needs a comment on the line above or at the end of its line
+libs/editor-core/src/handles.rs:175: [control-flow] in `get_handles`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/handles.rs:196: [control-flow] in `get_handles`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/handles.rs:230: [control-flow] in `get_handles`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/handles.rs:259: [control-flow] in `handle_direction`: Match needs a comment on the line above or at the end of its line
+libs/editor-core/src/handles.rs:264: [control-flow] in `handle_direction`: Match needs a comment on the line above or at the end of its line
+libs/editor-core/src/handles.rs:367: [control-flow] in `drag_extent`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/handles.rs:395: [control-flow] in `resize_square`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/handles.rs:429: [control-flow] in `rotation_from_pointer`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/handles.rs:466: [control-flow] in `with_resized_bounds`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/handles.rs:473: [control-flow] in `clamp_safe`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/image_ops.rs:30: [control-flow] in `normalize_angle`: While needs a comment on the line above or at the end of its line
+libs/editor-core/src/image_ops.rs:116: [density] in `flip_annotations`: 14 statements need 2 comment line(s), found 1
+libs/editor-core/src/image_ops.rs:119: [control-flow] in `flip_annotations`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/image_ops.rs:120: [control-flow] in `flip_annotations`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/image_ops.rs:131: [control-flow] in `flip_annotations`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/image_ops.rs:142: [density] in `cut_out_image`: 26 statements need 3 comment line(s), found 2
+libs/editor-core/src/image_ops.rs:146: [control-flow] in `cut_out_image`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/image_ops.rs:151: [control-flow] in `cut_out_image`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/image_ops.rs:156: [control-flow] in `cut_out_image`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/image_ops.rs:165: [control-flow] in `cut_out_image`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/image_ops.rs:166: [control-flow] in `cut_out_image`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/image_ops.rs:231: [control-flow] in `crop_image`: Return needs a comment on the line above or at the end of its line
+libs/editor-core/src/image_ops.rs:266: [control-flow] in `auto_crop_region`: LetElse needs a comment on the line above or at the end of its line
+libs/editor-core/src/style.rs:89: [density] in `load_style_for_tool`: 56 statements need 5 comment line(s), found 3
+libs/editor-core/src/tool_options.rs:176: [density] in `save_style_for_tool`: 54 statements need 5 comment line(s), found 2
+libs/editor-core/src/tool_options.rs:290: [density] in `apply_to`: 42 statements need 4 comment line(s), found 1
+libs/editor-core/src/tool_options.rs:295: [control-flow] in `apply_to`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:298: [control-flow] in `apply_to`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:301: [control-flow] in `apply_to`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:304: [control-flow] in `apply_to`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:307: [control-flow] in `apply_to`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:310: [control-flow] in `apply_to`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:313: [control-flow] in `apply_to`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:316: [control-flow] in `apply_to`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:319: [control-flow] in `apply_to`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:322: [control-flow] in `apply_to`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:325: [control-flow] in `apply_to`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:328: [control-flow] in `apply_to`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:331: [control-flow] in `apply_to`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:334: [control-flow] in `apply_to`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:337: [control-flow] in `apply_to`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:340: [control-flow] in `apply_to`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:343: [control-flow] in `apply_to`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:346: [control-flow] in `apply_to`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:349: [control-flow] in `apply_to`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:352: [control-flow] in `apply_to`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:360: [control-flow] in `apply_text_fields`: Match needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:381: [control-flow] in `apply_text_fields`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:384: [control-flow] in `apply_text_fields`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:387: [control-flow] in `apply_text_fields`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:390: [control-flow] in `apply_text_fields`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:393: [control-flow] in `apply_text_fields`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:400: [control-flow] in `apply_text_fields`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:411: [control-flow] in `apply_text_fields`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:414: [control-flow] in `apply_text_fields`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:417: [control-flow] in `apply_text_fields`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:434: [control-flow] in `apply_style_to_annotation`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:437: [control-flow] in `apply_style_to_annotation`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:440: [control-flow] in `apply_style_to_annotation`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:444: [control-flow] in `apply_style_to_annotation`: Match needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:454: [control-flow] in `apply_style_to_annotation`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:457: [control-flow] in `apply_style_to_annotation`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:462: [control-flow] in `apply_style_to_annotation`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:471: [control-flow] in `apply_style_to_annotation`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:480: [control-flow] in `apply_style_to_annotation`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:485: [control-flow] in `apply_style_to_annotation`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:494: [control-flow] in `apply_style_to_annotation`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:497: [control-flow] in `apply_style_to_annotation`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:506: [control-flow] in `apply_style_to_annotation`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:509: [control-flow] in `apply_style_to_annotation`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:515: [control-flow] in `apply_style_to_annotation`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:518: [control-flow] in `apply_style_to_annotation`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:529: [control-flow] in `apply_style_to_annotation`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:534: [control-flow] in `apply_style_to_annotation`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tool_options.rs:537: [control-flow] in `apply_style_to_annotation`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tools.rs:306: [control-flow] in `create_toolbar_from_options`: LetElse needs a comment on the line above or at the end of its line
+libs/editor-core/src/tools.rs:322: [control-flow] in `create_toolbar_from_options`: If needs a comment on the line above or at the end of its line
+libs/editor-core/src/tools.rs:338: [control-flow] in `toolbar_to_options`: If needs a comment on the line above or at the end of its line
+libs/editor-core/tests/core.rs:62: [control-flow] in `matcher`: Match needs a comment on the line above or at the end of its line
+libs/editor-core/tests/core.rs:73: [density] in `editor`: 10 statements need 1 comment line(s), found 0
+libs/editor-core/tests/core.rs:165: [density] in `lines_snap_with_shift_and_freehand_is_not_selected`: 14 statements need 2 comment line(s), found 1
+libs/editor-core/tests/core.rs:176: [control-flow] in `lines_snap_with_shift_and_freehand_is_not_selected`: LetElse needs a comment on the line above or at the end of its line
+libs/editor-core/tests/core.rs:189: [control-flow] in `numbers`: If needs a comment on the line above or at the end of its line
+libs/editor-core/tests/core.rs:200: [density] in `steps_count_up_and_renumber_on_delete_and_undo_recalculates`: 11 statements need 1 comment line(s), found 0
+libs/editor-core/tests/core.rs:202: [control-flow] in `steps_count_up_and_renumber_on_delete_and_undo_recalculates`: For needs a comment on the line above or at the end of its line
+libs/editor-core/tests/core.rs:234: [control-flow] in `balloon_asks_for_text_and_blank_text_creates_nothing`: If needs a comment on the line above or at the end of its line
+libs/editor-core/tests/core.rs:260: [density] in `trailing_blank_lines_are_dropped_on_commit`: 11 statements need 1 comment line(s), found 0
+libs/editor-core/tests/core.rs:267: [control-flow] in `trailing_blank_lines_are_dropped_on_commit`: If needs a comment on the line above or at the end of its line
+libs/editor-core/tests/core.rs:277: [control-flow] in `trailing_blank_lines_are_dropped_on_commit`: Match needs a comment on the line above or at the end of its line
+libs/editor-core/tests/core.rs:303: [control-flow] in `balloon_grows_taller_when_text_needs_more_lines`: Match needs a comment on the line above or at the end of its line
+libs/editor-core/tests/core.rs:320: [density] in `narrowing_a_text_box_wraps_and_grows_taller`: 19 statements need 2 comment line(s), found 1
+libs/editor-core/tests/core.rs:327: [control-flow] in `narrowing_a_text_box_wraps_and_grows_taller`: If needs a comment on the line above or at the end of its line
+libs/editor-core/tests/core.rs:334: [control-flow] in `narrowing_a_text_box_wraps_and_grows_taller`: LetElse needs a comment on the line above or at the end of its line
+libs/editor-core/tests/core.rs:370: [density] in `style_change_refits_selected_text_box`: 15 statements need 2 comment line(s), found 1
+libs/editor-core/tests/core.rs:377: [control-flow] in `style_change_refits_selected_text_box`: If needs a comment on the line above or at the end of its line
+libs/editor-core/tests/core.rs:403: [density] in `balloon_click_places_font_sized_box_and_asks_for_text`: 16 statements need 2 comment line(s), found 0
+libs/editor-core/tests/core.rs:412: [control-flow] in `balloon_click_places_font_sized_box_and_asks_for_text`: LetElse needs a comment on the line above or at the end of its line
+libs/editor-core/tests/core.rs:423: [control-flow] in `balloon_click_places_font_sized_box_and_asks_for_text`: If needs a comment on the line above or at the end of its line
+libs/editor-core/tests/core.rs:435: [density] in `freehand_arrow_option_applies_to_new_strokes_only`: 6 statements need 1 comment line(s), found 0
+libs/editor-core/tests/core.rs:453: [density] in `smart_eraser_takes_color_under_start_and_spotlight_keeps_canvas_size`: 10 statements need 1 comment line(s), found 0
+libs/editor-core/tests/core.rs:461: [control-flow] in `smart_eraser_takes_color_under_start_and_spotlight_keeps_canvas_size`: LetElse needs a comment on the line above or at the end of its line
+libs/editor-core/tests/core.rs:524: [density] in `ctrl_with_a_drawing_tool_ignores_existing_annotations`: 6 statements need 1 comment line(s), found 0
+libs/editor-core/tests/core.rs:595: [density] in `right_click_selects_and_asks_for_context_menu`: 11 statements need 1 comment line(s), found 0
+libs/editor-core/tests/core.rs:608: [control-flow] in `right_click_selects_and_asks_for_context_menu`: If needs a comment on the line above or at the end of its line
+libs/editor-core/tests/core.rs:621: [density] in `line_handles_move_ends_and_bend_the_line`: 15 statements need 2 comment line(s), found 1
+libs/editor-core/tests/core.rs:637: [control-flow] in `line_handles_move_ends_and_bend_the_line`: LetElse needs a comment on the line above or at the end of its line
+libs/editor-core/tests/core.rs:655: [density] in `style_follows_the_tool_and_strength_is_clamped`: 10 statements need 1 comment line(s), found 0
+libs/editor-core/tests/core.rs:683: [density] in `toolbar_hotkeys_switch_tools_and_other_items_go_to_the_host`: 15 statements need 2 comment line(s), found 0
+libs/editor-core/tests/core.rs:709: [control-flow] in `toolbar_hotkeys_switch_tools_and_other_items_go_to_the_host`: If needs a comment on the line above or at the end of its line
+libs/editor-core/tests/core.rs:805: [density] in `quick_crop_discards_tiny_regions_and_right_click_cancels`: 16 statements need 2 comment line(s), found 1
+libs/editor-core/tests/core.rs:847: [density] in `cut_out_removes_the_dragged_strip`: 15 statements need 2 comment line(s), found 1
+libs/editor-core/tests/core.rs:883: [density] in `small_cut_out_drag_keeps_square_preview_and_cuts_nothing`: 7 statements need 1 comment line(s), found 0
+libs/editor-core/tests/core.rs:913: [density] in `resize_scales_annotations_and_canvas_resize_shifts_them`: 12 statements need 1 comment line(s), found 0
+libs/editor-core/tests/core.rs:939: [density] in `rotate_and_flip_turn_picture_and_annotations`: 18 statements need 2 comment line(s), found 0
+libs/editor-core/tests/core.rs:989: [density] in `custom_rotation_with_auto_resize_keeps_annotations_around_the_centre`: 7 statements need 1 comment line(s), found 0
+libs/editor-core/tests/core.rs:1046: [density] in `unknown_effect_id_changes_nothing`: 5 statements need 1 comment line(s), found 0
+libs/editor-core/tests/core.rs:1063: [density] in `host_images_and_emoji_are_inserted_with_history_and_selection`: 12 statements need 1 comment line(s), found 0
+libs/editor-core/tests/core.rs:1085: [density] in `history_keeps_at_most_fifty_mementos`: 13 statements need 2 comment line(s), found 1
+libs/editor-core/tests/core.rs:1087: [control-flow] in `history_keeps_at_most_fifty_mementos`: For needs a comment on the line above or at the end of its line
+libs/editor-core/tests/core.rs:1095: [control-flow] in `history_keeps_at_most_fifty_mementos`: While needs a comment on the line above or at the end of its line
+libs/editor-core/tests/core.rs:1106: [density] in `history_keeps_at_most_five_picture_mementos`: 10 statements need 1 comment line(s), found 0
+libs/editor-core/tests/core.rs:1108: [control-flow] in `history_keeps_at_most_five_picture_mementos`: For needs a comment on the line above or at the end of its line
+libs/editor-core/tests/core.rs:1113: [control-flow] in `history_keeps_at_most_five_picture_mementos`: While needs a comment on the line above or at the end of its line
+libs/editor-core/tests/core.rs:1123: [density] in `new_action_after_undo_drops_redo_and_loading_resets_history`: 9 statements need 1 comment line(s), found 0
+libs/editor-core/tests/core.rs:1137: [density] in `tool_option_changes_are_saved_and_announced`: 16 statements need 2 comment line(s), found 1
+libs/editor-core/tests/core.rs:1166: [density] in `cancel_interaction_drops_a_half_drawn_shape`: 8 statements need 1 comment line(s), found 0
+libs/editor-core/tests/editor.rs:48: [density] in `download_uses_the_sharex_user_agent_and_a_30_second_timeout`: 10 statements need 1 comment line(s), found 0
+libs/editor-core/tests/geometry.rs:217: [density] in `handles_of_each_annotation_kind`: 23 statements need 2 comment line(s), found 0
+libs/editor-core/tests/geometry.rs:264: [control-flow] in `handles_of_each_annotation_kind`: If needs a comment on the line above or at the end of its line
+libs/editor-core/tests/geometry.rs:276: [density] in `annotation_transforms_orthogonal_and_arbitrary_rotation_and_flips`: 10 statements need 1 comment line(s), found 0
+libs/editor-core/tests/geometry.rs:298: [density] in `content_bounds_and_the_auto_crop_region`: 6 statements need 1 comment line(s), found 0
+libs/editor-core/tests/options.rs:382: [density] in `the_strength_slider_and_ellipse_switch_belong_to_the_effect_tools`: 9 statements need 1 comment line(s), found 0
+libs/editor-core/tests/options.rs:419: [density] in `with_the_select_tool_the_selected_annotation_decides`: 5 statements need 1 comment line(s), found 0
+libs/editor-core/tests/options.rs:447: [control-flow] in `a_style_applies_only_to_the_annotation_types_it_fits`: LetElse needs a comment on the line above or at the end of its line
+libs/editor-core/tests/options.rs:480: [control-flow] in `a_style_applies_only_to_the_annotation_types_it_fits`: LetElse needs a comment on the line above or at the end of its line
+libs/editor-core/tests/options.rs:498: [control-flow] in `a_style_applies_only_to_the_annotation_types_it_fits`: LetElse needs a comment on the line above or at the end of its line
+libs/editor-core/tests/options.rs:511: [control-flow] in `underline_goes_to_text_and_speech_balloon_only`: LetElse needs a comment on the line above or at the end of its line
+libs/editor-core/tests/options.rs:517: [control-flow] in `underline_goes_to_text_and_speech_balloon_only`: LetElse needs a comment on the line above or at the end of its line
+libs/editor-core/tests/toolbar.rs:43: [density] in `default_toolbar_has_the_original_items_hotkeys_and_groups`: 8 statements need 1 comment line(s), found 0

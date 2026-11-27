@@ -1,0 +1,280 @@
+//! `SingleInstance`: one running app; later launches forward their argv to it over a local socket.
+//!
+//! Original: `SingleInstanceManager` / `ApplicationInstanceManager` (a named pipe in the original).
+//! Ported from: `$TS apps/desktop/src/main/single-instance.ts` and the RS3 spike (`interprocess` local socket,
+//! argv as one JSON line, an `ok` acknowledgement, a stale socket after `kill -9` is recovered). The primary owns a
+//! listener; every forward is delivered to the receiver before `forward` returns, so argv arrive in order.
+
+use super::io_error;
+use crate::error::{PlatformError, PlatformResult};
+use crate::single_instance::{ArgsSink, InstanceRole, SingleInstance};
+use interprocess::local_socket::traits::{Listener as _, Stream as _};
+use interprocess::local_socket::{
+    GenericFilePath, GenericNamespaced, Listener, ListenerNonblockingMode, ListenerOptions, Name, Stream,
+    ToFsName, ToNsName,
+};
+use std::io::{self, BufRead, BufReader, Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc;
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::thread::JoinHandle;
+use std::time::Duration;
+
+/// The longest forwarded line accepted (a command line, not a file transfer).
+const MAX_LINE_BYTES: u64 = 1024 * 1024;
+/// How long `forward` waits for the primary's acknowledgement.
+const ACK_TIMEOUT: Duration = Duration::from_secs(5);
+/// How often the accept loop looks at the stop flag.
+const ACCEPT_POLL: Duration = Duration::from_millis(20);
+
+type SharedSink = Arc<Mutex<Option<Arc<dyn Fn(Vec<String>) + Send + Sync>>>>;
+
+/// What the primary keeps while it runs.
+struct Primary {
+    stop: Arc<AtomicBool>,
+    thread: Option<JoinHandle<()>>,
+}
+
+#[derive(Default)]
+struct State {
+    /// `Some` while this value is the primary instance.
+    primary: Option<Primary>,
+    /// True after an `acquire` that lost to a primary.
+    secondary: bool,
+}
+
+/// The single-instance lock of one app id.
+pub struct NativeSingleInstance {
+    socket: PathBuf,
+    id: String,
+    state: Mutex<State>,
+    sink: SharedSink,
+    /// Argv that arrived before a receiver was set; delivered when it is.
+    pending: Arc<Mutex<Vec<Vec<String>>>>,
+}
+
+/// A poisoned lock still holds consistent data here (plain assignments), so it is used as is.
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+impl NativeSingleInstance {
+    /// `dir` is a folder only this user can write (the socket file lives there on Unix; Windows uses a pipe name
+    /// derived from `id`). `id` names the app (`sharex`).
+    pub fn new(dir: &Path, id: &str) -> Self {
+        Self {
+            socket: dir.join(format!("{id}.sock")),
+            id: id.to_owned(),
+            state: Mutex::default(),
+            sink: Arc::default(),
+            pending: Arc::default(),
+        }
+    }
+
+    /// The local-socket name: a file path on Unix, a named pipe on Windows.
+    fn name(&self) -> io::Result<Name<'static>> {
+        // Unix sockets are files, so the name is the path
+        if cfg!(unix) {
+            self.socket.clone().to_fs_name::<GenericFilePath>()
+        } else {
+            format!("sx-{}", self.id).to_ns_name::<GenericNamespaced>()
+        }
+    }
+
+    /// Makes the socket folder private to this user (Unix) before the socket appears in it.
+    fn prepare_dir(&self) -> PlatformResult<()> {
+        // Only a Unix socket lives in a folder
+        let Some(dir) = self.socket.parent().filter(|_| cfg!(unix)) else {
+            return Ok(());
+        };
+        let mut builder = std::fs::DirBuilder::new();
+        builder.recursive(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            builder.mode(0o700);
+        }
+        builder.create(dir).map_err(|e| io_error(&e, "socket folder"))
+    }
+
+    /// True when a primary answers on the socket.
+    fn primary_answers(&self) -> bool {
+        // A connection means a live primary
+        match self.name().and_then(Stream::connect) {
+            // The probe connection sends nothing; the primary's handler sees an empty line and ignores it
+            Ok(stream) => {
+                drop(stream);
+                true
+            }
+            Err(_) => false,
+        }
+    }
+
+    /// Creates the listener, recovering a stale socket left by a crashed primary.
+    fn listen(&self) -> PlatformResult<Option<Listener>> {
+        let create = || {
+            ListenerOptions::new()
+                .name(self.name()?)
+                .nonblocking(ListenerNonblockingMode::Accept)
+                .create_sync()
+        };
+        // Free name: this instance is primary; taken name: see below
+        match create() {
+            Ok(listener) => Ok(Some(listener)),
+            Err(e) if e.kind() == io::ErrorKind::AddrInUse => {
+                // A live primary owns the name: this instance is secondary
+                if self.primary_answers() {
+                    return Ok(None);
+                }
+                // Nobody answers: the file is a leftover of a killed primary, remove and retry once
+                let _ = std::fs::remove_file(&self.socket);
+                // The second attempt decides
+                match create() {
+                    Ok(listener) => Ok(Some(listener)),
+                    // Lost a race against another starting instance
+                    Err(e) if e.kind() == io::ErrorKind::AddrInUse => Ok(None),
+                    Err(e) => Err(io_error(&e, "single instance socket")),
+                }
+            }
+            Err(e) => Err(io_error(&e, "single instance socket")),
+        }
+    }
+}
+
+/// Reads one JSON line of argv from `stream`, hands it to the receiver (or keeps it), and acknowledges.
+fn serve(stream: Stream, sink: SharedSink, pending: Arc<Mutex<Vec<Vec<String>>>>) {
+    let mut line = String::new();
+    // The read is capped so a peer cannot make the primary buffer without limit
+    let read = BufReader::new((&stream).take(MAX_LINE_BYTES)).read_line(&mut line);
+    // A probe (empty read) or a broken peer carries no argv
+    if !matches!(read, Ok(n) if n > 0) {
+        return;
+    }
+    // Anything that is not a JSON array of strings is refused without an acknowledgement
+    let Ok(args) = serde_json::from_str::<Vec<String>>(line.trim_end()) else {
+        return;
+    };
+    // The sink is cloned out of the lock so it may call back into this type
+    let receiver = lock(&sink).clone();
+    // Delivered now, or kept until a receiver is set
+    match receiver {
+        Some(receive) => receive(args),
+        None => lock(&pending).push(args),
+    }
+    let _ = (&stream).write_all(b"ok\n");
+}
+
+impl SingleInstance for NativeSingleInstance {
+    fn acquire(&self) -> PlatformResult<InstanceRole> {
+        let mut state = lock(&self.state);
+        // Acquiring twice keeps the role
+        if state.primary.is_some() {
+            return Ok(InstanceRole::Primary);
+        }
+        self.prepare_dir()?;
+        // No listener means a live primary exists
+        let Some(listener) = self.listen()? else {
+            state.secondary = true;
+            // The caller forwards its argv to the primary
+            return Ok(InstanceRole::Secondary);
+        };
+        state.secondary = false;
+        let stop = Arc::new(AtomicBool::new(false));
+        let (flag, sink, pending) = (stop.clone(), self.sink.clone(), self.pending.clone());
+        // The accept loop polls so `release` can stop it; each peer is served on its own thread
+        let thread = std::thread::spawn(move || {
+            // Runs until the stop flag is set; the listener (and its socket file) drops with the loop
+            while !flag.load(Ordering::SeqCst) {
+                // A waiting peer is served, anything else is a pause
+                match listener.accept() {
+                    Ok(stream) => {
+                        let (sink, pending) = (sink.clone(), pending.clone());
+                        std::thread::spawn(move || serve(stream, sink, pending));
+                    }
+                    // Nothing waiting: look again shortly
+                    Err(_) => std::thread::sleep(ACCEPT_POLL),
+                }
+            }
+        });
+        state.primary = Some(Primary {
+            stop,
+            thread: Some(thread),
+        });
+        Ok(InstanceRole::Primary)
+    }
+
+    fn forward(&self, args: Vec<String>) -> PlatformResult<()> {
+        // The primary itself never forwards to itself through the socket
+        if lock(&self.state).primary.is_some() {
+            return Err(PlatformError::Invalid("this instance is the primary".to_owned()));
+        }
+        let stream = self
+            .name()
+            .and_then(Stream::connect)
+            .map_err(|_| PlatformError::NotFound("primary instance".to_owned()))?;
+        let mut line = serde_json::to_string(&args).map_err(|e| PlatformError::Invalid(e.to_string()))?;
+        line.push('\n');
+        (&stream)
+            .write_all(line.as_bytes())
+            .map_err(|e| io_error(&e, "forward"))?;
+        // The acknowledgement is read on a helper thread so a stuck primary cannot hang the caller
+        let (done, answer) = mpsc::channel();
+        std::thread::spawn(move || {
+            let mut ack = String::new();
+            let read = BufReader::new(&stream).read_line(&mut ack);
+            let _ = done.send(read.map(|_| ack));
+        });
+        // Only an `ok` line is success
+        match answer.recv_timeout(ACK_TIMEOUT) {
+            Ok(Ok(ack)) if ack.trim_end() == "ok" => Ok(()),
+            Ok(_) => Err(PlatformError::Io(
+                "the primary instance did not accept the arguments".to_owned(),
+            )),
+            Err(_) => Err(PlatformError::Io(
+                "the primary instance did not answer".to_owned(),
+            )),
+        }
+    }
+
+    fn set_receiver(&self, sink: ArgsSink) -> PlatformResult<()> {
+        // Only the primary receives
+        if lock(&self.state).primary.is_none() {
+            return Err(PlatformError::Invalid(
+                "only the primary instance receives".to_owned(),
+            ));
+        }
+        let sink: Arc<dyn Fn(Vec<String>) + Send + Sync> = Arc::from(sink);
+        *lock(&self.sink) = Some(sink.clone());
+        // Argv that came in before the receiver existed are delivered now, in order
+        let waiting: Vec<Vec<String>> = std::mem::take(&mut *lock(&self.pending));
+        // Delivery order is arrival order
+        for args in waiting {
+            sink(args);
+        }
+        Ok(())
+    }
+
+    fn release(&self) -> PlatformResult<()> {
+        let mut state = lock(&self.state);
+        state.secondary = false;
+        // Releasing twice (or without having acquired) is fine
+        let Some(mut primary) = state.primary.take() else {
+            return Ok(());
+        };
+        primary.stop.store(true, Ordering::SeqCst);
+        // The loop ends within one poll; joining makes the socket file gone when this returns
+        if let Some(thread) = primary.thread.take() {
+            let _ = thread.join();
+        }
+        *lock(&self.sink) = None;
+        Ok(())
+    }
+}
+
+impl Drop for NativeSingleInstance {
+    fn drop(&mut self) {
+        // A dropped primary frees the name like an explicit release
+        let _ = self.release();
+    }
+}
