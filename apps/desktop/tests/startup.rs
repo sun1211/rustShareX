@@ -45,7 +45,6 @@ fn startup_commands_run_in_the_documented_order_and_succeed() {
     // Settings load before hotkeys, pending marks before both
     assert!(position("jobs.mark_pending") < position("settings.load"));
     assert!(position("settings.load") < position("hotkeys.settings"));
-    assert!(position("hotkeys.settings") < position("hotkeys.update"));
     // The scan is last
     assert_eq!(ids.last().copied(), Some("recovery.scan"));
     // No step may fail on a fresh folder

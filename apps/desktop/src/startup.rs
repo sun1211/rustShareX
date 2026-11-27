@@ -30,11 +30,8 @@ pub fn run(dispatcher: &mut Dispatcher, options: &StartupOptions, log: &Logger) 
         Request::new("hotkeys.settings", Origin::Launch)
             .params(json!({ "ignoreWarning": options.no_hotkeys })),
     );
-    // No workflow owns a hotkey until the workflow screens exist (B-18); the manager still starts
-    requests.push(
-        Request::new("hotkeys.update", Origin::Launch)
-            .params(json!({ "entries": [], "showFailed": !options.no_hotkeys })),
-    );
+    // The registration follows `settings.load`: the settings feature hands the workflows to the workflows feature,
+    // which asks the hotkeys feature to register them (an empty update here would wipe them again)
     // Finished captures are kept in the history (the setting's default)
     requests
         .push(Request::new("tasks.configure", Origin::Launch).params(json!({ "historySaveTasks": true })));

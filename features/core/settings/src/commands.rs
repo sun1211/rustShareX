@@ -169,7 +169,26 @@ pub(crate) fn reload(ctx: &mut Ctx, deps: &SettingsDeps) -> Result<LoadOutput, C
             section: kind.section().to_owned(),
         });
     }
+    publish_workflows(ctx)?;
     Ok(out)
+}
+
+/// Asks the workflows feature (by command id) to take the workflow list and the default task settings from the
+/// documents, so the hotkey and task windows edit what was loaded.
+fn publish_workflows(ctx: &mut Ctx) -> Result<(), CommandError> {
+    let docs = ctx.read::<SettingsDocs>()?.clone();
+    let member = |doc: &Value, key: &str| doc.as_object().and_then(|o| o.get(key)).cloned();
+    // The list as the document stores it (sections that use the defaults are null)
+    let workflows = member(&docs.hotkeys, "Hotkeys").unwrap_or_else(|| Value::Array(Vec::new()));
+    ctx.enqueue(CommandRequest {
+        id: "workflows.load".into(),
+        params: json!({
+            "workflows": workflows,
+            "defaultTaskSettings": member(&docs.application, "DefaultTaskSettings"),
+            "onlyEdited": member(&docs.application, "WorkflowsOnlyShowEdited"),
+        }),
+    });
+    Ok(())
 }
 
 /// Params of `settings.load`: none.
@@ -457,6 +476,12 @@ impl Command for Set {
         ctx.emit(SettingsChanged {
             section: kind.section().to_owned(),
         });
+        // The workflows resolve their sections against the defaults, so a changed default reaches them
+        if kind == Kind::Application
+            && (p.path.starts_with("DefaultTaskSettings") || p.path == "WorkflowsOnlyShowEdited")
+        {
+            publish_workflows(ctx)?;
+        }
         // A burst of edits saves once, 500 ms after the last (F-SET-13).
         debounce(
             ctx,

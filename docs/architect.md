@@ -257,6 +257,7 @@ design error, not an exception.
 | `history-format` | `sharex-json` | R2-09 |
 | `ffmpeg` | `geometry` | R2-10, R2-11 |
 | `hotkeys-model` | — | R2-15 |
+| `settings-model` | `sharex-json` | R5-14 |
 | `pipeline-plan` | `config`, `tokens` | R2-14 |
 | `menu-model` | `config` | R2-18 |
 | `capture-math` | `geometry` | R2-16 |
@@ -1179,6 +1180,7 @@ tests/contract/  one contract suite per trait, run against the fake and the nati
 | `tools-data` | `features/tools/{hash,indexer,qr,color-picker,analyze-image,gif-*,video-*,network-monitor,monitor-test,ruler,mouse-highlighter}` | yes |
 | `cli-args`, `native-message` | `features/cli`, `features/native-messaging` | yes |
 | `hotkeys-model` | `features/hotkeys` (key model, per-OS defaults, conflicts) | yes |
+| `settings-model` | `features/settings`, `features/workflows` (the page model of the settings windows) | yes |
 | `menu-model` | `features/app-menu`, `features/tools/actions-toolbar` | yes |
 | `color` | `features/color` | yes |
 

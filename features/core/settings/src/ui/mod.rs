@@ -7,7 +7,6 @@
 pub mod backup;
 pub mod editors;
 pub mod events;
-pub mod model;
 pub mod pages;
 pub mod render;
 pub mod render_editors;
@@ -19,4 +18,6 @@ pub mod wizard;
 pub use crate::SETTINGS_EN;
 pub use events::Action;
 pub use pages::{application_pages, settings_pages};
+/// The page model lives in `sx-settings-model` so the workflows feature can reuse it.
+pub use sx_settings_model as model;
 pub use window::SettingsWindow;

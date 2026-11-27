@@ -10,7 +10,9 @@ use crate::state::{
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::sync::Arc;
+use sx_contracts::ids::WorkflowId;
 use sx_contracts::origin::Origin;
+use sx_contracts::shared::hotkey_status::{HotkeyOutcome, HotkeyStatus};
 use sx_hotkeys_model::{
     HotkeyBinding, HotkeyModifiers, HotkeyPlatform, display_binding, is_valid_binding, to_accelerator,
 };
@@ -153,6 +155,36 @@ impl Command for Update {
     }
 }
 
+/// Copies the registration outcome to the shared view the settings window reads.
+fn publish(ctx: &mut Ctx) -> Result<(), CommandError> {
+    let state = ctx.read::<HotkeysState>()?;
+    let enabled = !state.disabled;
+    // One outcome per workflow: only a real registration or a missing key is not a failure
+    let outcomes: Vec<HotkeyOutcome> = state
+        .statuses
+        .iter()
+        // Each status maps to one outcome
+        .map(|status| match status {
+            Status::Registered => HotkeyOutcome::Registered,
+            Status::NotConfigured => HotkeyOutcome::NotConfigured,
+            Status::InUse | Status::Invalid | Status::Unsupported | Status::Refused => HotkeyOutcome::Failed,
+        })
+        .collect();
+    // The failed ones are named by position
+    let failed = outcomes
+        .iter()
+        .enumerate()
+        .filter(|(_, outcome)| **outcome == HotkeyOutcome::Failed)
+        .map(|(index, _)| WorkflowId(index.to_string()))
+        .collect();
+    ctx.write::<HotkeyStatus, _>(|view| {
+        view.enabled = enabled;
+        view.failed = failed;
+        view.outcomes = outcomes;
+    })?;
+    Ok(())
+}
+
 /// Params of `hotkeys.registered`.
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -214,6 +246,7 @@ impl Command for Registered {
         }
         let statuses: Vec<Status> = p.results.iter().map(|(_, s)| *s).collect();
         ctx.write::<HotkeysState, _>(|s| s.statuses = statuses)?;
+        publish(ctx)?;
         // One warning for all failures, unless `-NoHotkeys` or the caller opted out.
         if p.show_failed && !labels.is_empty() && !ignore_warning {
             let notice = failed_message(
@@ -427,6 +460,7 @@ impl Command for Settings {
                 s.ignore_warning = v;
             }
         })?;
+        publish(ctx)?;
         // A changed DisableHotkeys changes which hotkeys are registered.
         if ctx.read::<HotkeysState>()?.disabled != was_disabled {
             register_all(ctx, false)?;
@@ -459,6 +493,7 @@ impl Command for ToggleDisabled {
     fn run(ctx: &mut Ctx, p: Option<ToggleParams>) -> Result<bool, CommandError> {
         let disabled = !ctx.read::<HotkeysState>()?.disabled;
         ctx.write::<HotkeysState, _>(|s| s.disabled = disabled)?;
+        publish(ctx)?;
         // Disabled keeps only the toggle hotkey; enabled restores all. No failure warning here.
         register_all(ctx, false)?;
         ctx.emit(Toggled {

@@ -8,7 +8,7 @@ use super::model::{MainData, TaskView};
 use crate::shortcuts::Shortcut;
 use serde_json::{Value, json};
 use sx_contracts::origin::Origin;
-use sx_menu_model::{MenuAction, MenuNode};
+use sx_menu_model::{MenuAction, MenuNode, SettingsWindow};
 use sx_shell::intents::{Intent, Intents};
 use sx_shell::kinds::ViewportKind;
 
@@ -176,7 +176,30 @@ fn run_request(id: &str, params: &Value) -> Intent {
 
 /// The intents of a menu action chosen outside the window (the tray), none for those another piece owns.
 pub fn menu_intents(action: &MenuAction) -> Vec<Intent> {
+    // A settings window row may need a command before the window opens
+    if let MenuAction::OpenWindow { window, workflow } = action {
+        return window_intents(*window, *workflow);
+    }
     menu_intent(action).into_iter().collect()
+}
+
+/// The intents that open a settings window: the workflow to edit is chosen first, then the window opens.
+fn window_intents(window: SettingsWindow, workflow: Option<usize>) -> Vec<Intent> {
+    let mut intents = Vec::new();
+    // Task settings of one workflow name it before the window reads which one to show
+    if window == SettingsWindow::TaskSettings {
+        intents.push(run_request("workflows.edit_task", &json!({ "index": workflow })));
+    }
+    // One window kind per settings screen; destination and custom-uploader screens are other cards' windows
+    let kind = match window {
+        SettingsWindow::TaskSettings => ViewportKind::TaskSettings,
+        SettingsWindow::HotkeySettings => ViewportKind::HotkeySettings,
+        SettingsWindow::ApplicationSettings
+        | SettingsWindow::DestinationSettings
+        | SettingsWindow::CustomUploaderSettings => ViewportKind::Settings,
+    };
+    intents.push(Intent::OpenViewport(kind));
+    intents
 }
 
 /// The intent of a menu action, `None` for those another piece owns (listed in the R5-09 handoff).
@@ -192,7 +215,8 @@ fn menu_intent(action: &MenuAction) -> Option<Intent> {
             &json!({ "workflow": index, "mainWindow": true }),
         )),
         MenuAction::ShowAbout => Some(Intent::OpenViewport(ViewportKind::About)),
-        MenuAction::OpenWindow { .. } => Some(Intent::OpenViewport(ViewportKind::Settings)),
+        // Settings windows go through `menu_intents`, which can add a command before the window
+        MenuAction::OpenWindow { .. } => None,
         MenuAction::Debug { .. } => Some(Intent::OpenViewport(ViewportKind::DebugLog)),
         MenuAction::ShowMainWindow => Some(Intent::OpenViewport(ViewportKind::Main)),
         // A window or monitor picked from the Capture menu; the capture feature supplies the default settings.
@@ -226,7 +250,7 @@ fn action_intents(action: &Action) -> Vec<Intent> {
     // One arm per action
     match action {
         Action::Command { id, params } => vec![run_request(id, params)],
-        Action::Menu(menu) => menu_intent(menu).into_iter().collect(),
+        Action::Menu(menu) => menu_intents(menu),
         Action::SetSetting { path, value } => vec![run_request(
             "settings.set",
             &json!({ "section": "application", "path": pascal_path(path), "value": value }),

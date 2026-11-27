@@ -7,6 +7,7 @@ cmd-workflows-set_job = Change the job of a workflow
 cmd-workflows-set_binding = Set the hotkey of a workflow
 cmd-workflows-clear_binding = Remove the hotkey of a workflow
 cmd-workflows-set_task_settings = Change the task settings of a workflow
+cmd-workflows-edit_task = Choose the task settings the task window edits
 cmd-workflows-reset_defaults = Reset the workflows to the defaults
 cmd-workflows-find = Find a workflow by description
 cmd-workflows-effective = Resolve the settings of a workflow

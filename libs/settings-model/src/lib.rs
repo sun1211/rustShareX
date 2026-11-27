@@ -4,6 +4,8 @@
 //! Original: `ApplicationSettingsWindow` (the controls of each tab). Ported from: `$TS packages/core/src/features/
 //! settings-ui/model.ts`. Pure data and decisions; nothing here draws.
 
+pub mod build;
+
 use sx_sharex_json::Value;
 
 /// A literal a condition compares with.

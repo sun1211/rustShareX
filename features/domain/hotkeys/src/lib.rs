@@ -12,6 +12,7 @@ pub use state::{Entry, HotkeysState, Pressed, RegistrationFailed, Status, Toggle
 use state::{HotkeysDeps, HotkeysEnv};
 use std::sync::Arc;
 use sx_contracts::origin::Origin;
+use sx_contracts::shared::hotkey_status::HotkeyStatus;
 use sx_hotkeys_model::HotkeyPlatform;
 use sx_kernel::inbox::{InboxItem, InboxSender};
 use sx_kernel::scheduler::Clock;
@@ -69,6 +70,14 @@ impl Feature for Hotkeys {
     fn install(&self, ins: &mut Installer) -> Result<(), InstallError> {
         // The status the settings page and the status bar read.
         ins.slice(true, HotkeysState::default())?;
+        // The outcome the hotkey settings window reads without knowing this feature.
+        ins.slice(
+            true,
+            HotkeyStatus {
+                enabled: true,
+                ..HotkeyStatus::default()
+            },
+        )?;
         // The platform handles; never written.
         ins.slice(false, HotkeysEnv(Arc::clone(&self.deps)))?;
         // A toggle plays the sound and shows the tip with the triggering workflow's settings (FS-03-07).

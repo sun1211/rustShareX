@@ -1737,7 +1737,7 @@ Next action: B-12 is BLOCKED on OI-B1; B-16 DONE; continue with B-17 · see §0.
 | B-14 R5-12 | DONE | pass (2026-11-27): ci exit 0, 2865 tests; trace R5-12 36 ids 0 gaps; e2e pipeline_windows 2 pass | Only file-exists dialog opens end to end; other dialogs need queue questions + R5-13 fake (`handoffs/R5-12.md`) |
 | B-15 R5-19 | DONE | pass (2026-11-27): ci exit 0, 2884 tests; 120/120 cases ported, 18 pass, 102 ignored with owner steps | Owners: B-33, B-16, B-22, B-24, B-27, B-28, B-30, B-34, R7-13 (`handoffs/R5-19.md`) |
 | B-16 R5-13 | DONE | pass (2026-11-27): ci exit 0, ~2900+ tests; trace R5-13 9 ids 0 gaps; port-count 164; full e2e 252 results 0 failed; settings_window 7 pass | Gaps: folders editor Open/Browse, password export needs cipher, most runtime appliers no-op; 2 load-sensitive flakes noted (`handoffs/R5-13.md`) |
-| B-17 R5-14 | TODO | | |
+| B-17 R5-14 | DOING | partial (2026-11-27): ci exit 0; settings-model lib, 80 shell kinds, workflows<->settings bridge, HotkeyStatus.outcomes | Left: hotkey + task settings windows, action editor, 22 $TS cases, e2e (`handoffs/R5-14.md`) |
 | B-18 R5-15 | TODO | | |
 | B-19 R5-16b | TODO | | |
 | B-20 R5-17 | TODO | | |

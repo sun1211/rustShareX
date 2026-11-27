@@ -31,3 +31,41 @@ fn a_picked_window_and_a_picked_monitor_start_their_capture_commands() {
     assert_eq!(id, "capture.monitor");
     assert_eq!(params, json!({ "monitorIndex": 1, "autoHideForm": true }));
 }
+
+/// Covers: [S-SET-02][S-SET-03] each settings window row opens its own window; a workflow row names the workflow first
+#[test]
+fn each_settings_window_row_opens_its_own_window() {
+    use sx_menu_model::SettingsWindow;
+    use sx_shell::kinds::ViewportKind;
+    // 1. The window kind follows the row
+    for (window, kind) in [
+        (SettingsWindow::ApplicationSettings, ViewportKind::Settings),
+        (SettingsWindow::TaskSettings, ViewportKind::TaskSettings),
+        (SettingsWindow::HotkeySettings, ViewportKind::HotkeySettings),
+    ] {
+        let intents = menu_intents(&MenuAction::OpenWindow {
+            window,
+            workflow: None,
+        });
+        assert!(
+            matches!(intents.last(), Some(Intent::OpenViewport(k)) if *k == kind),
+            "{window:?}"
+        );
+    }
+    // 2. Task settings of workflow 2 select it before the window opens
+    let intents = menu_intents(&MenuAction::OpenWindow {
+        window: SettingsWindow::TaskSettings,
+        workflow: Some(2),
+    });
+    // The first intent selects the workflow, the second opens the window
+    match intents.as_slice() {
+        [
+            Intent::Run(request),
+            Intent::OpenViewport(ViewportKind::TaskSettings),
+        ] => {
+            assert_eq!(request.id, "workflows.edit_task");
+            assert_eq!(request.params, json!({ "index": 2 }));
+        }
+        other => panic!("unexpected intents ({})", other.len()),
+    }
+}

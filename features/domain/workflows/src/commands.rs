@@ -1,7 +1,7 @@
 //! The commands of the workflows feature (architect §7.1). `install` registers them all.
 
 use crate::rules::{self, MenuEntry};
-use crate::state::WorkflowsState;
+use crate::state::{TaskTarget, WorkflowsState};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sx_config::workflows::{
@@ -23,7 +23,14 @@ fn list(ctx: &Ctx) -> Result<Vec<Value>, CommandError> {
 
 /// Stores a new list and asks the hotkeys feature to register it (by command id: features never call each other).
 fn apply(ctx: &mut Ctx, next: Vec<Value>) -> Result<(), CommandError> {
+    store(ctx, next, true)
+}
+
+/// Stores a list; `persist` also writes it to the `HotkeysConfig` (a list just loaded from it is not written back).
+fn store(ctx: &mut Ctx, next: Vec<Value>, persist: bool) -> Result<(), CommandError> {
     let entries = rules::hotkey_entries(&next);
+    // The document form: sections that use the defaults are written as null
+    let document = cleanup_workflows(&next);
     // The list, its size and the revision change together.
     ctx.write::<WorkflowsState, _>(|s| {
         s.count = next.len();
@@ -35,6 +42,13 @@ fn apply(ctx: &mut Ctx, next: Vec<Value>) -> Result<(), CommandError> {
         id: "hotkeys.update".into(),
         params: json!({ "entries": entries, "showFailed": true }),
     });
+    // The settings feature owns the file: the edit goes through its command, which saves after a pause
+    if persist {
+        ctx.enqueue(CommandRequest {
+            id: "settings.set".into(),
+            params: json!({ "section": "hotkeys", "path": "Hotkeys", "value": document }),
+        });
+    }
     Ok(())
 }
 
@@ -94,7 +108,8 @@ impl Command for Load {
                 s.only_edited = only_edited;
             }
         })?;
-        apply(ctx, p.workflows)
+        // The list came from the document, so it is not written back
+        store(ctx, p.workflows, false)
     }
 }
 
@@ -322,6 +337,34 @@ impl Command for SetTaskSettings {
             return Err(invalid("task settings must be an object"));
         }
         edit(ctx, p.index, |w| rules::set_task(w, p.task_settings.clone()))
+    }
+}
+
+/// Params of `workflows.edit_task`.
+#[derive(Deserialize, Serialize)]
+pub struct EditTaskParams {
+    /// The workflow whose task settings the window edits; `None` edits the application defaults.
+    pub index: Option<usize>,
+}
+
+/// Chooses the task settings the task window shows.
+pub struct EditTask;
+
+impl Command for EditTask {
+    const ID: &'static str = "workflows.edit_task";
+    type Params = EditTaskParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.workflows.edit_task")
+    }
+
+    fn run(ctx: &mut Ctx, p: EditTaskParams) -> Result<(), CommandError> {
+        let count = ctx.read::<WorkflowsState>()?.count;
+        // An index that is not in the list shows the defaults
+        let index = p.index.filter(|i| *i < count);
+        ctx.write::<TaskTarget, _>(|t| t.index = index)?;
+        Ok(())
     }
 }
 
@@ -559,6 +602,7 @@ pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     ins.command::<SetBinding>()?;
     ins.command::<ClearBinding>()?;
     ins.command::<SetTaskSettings>()?;
+    ins.command::<EditTask>()?;
     ins.command::<ResetDefaults>()?;
     // The queries.
     ins.command::<Find>()?;

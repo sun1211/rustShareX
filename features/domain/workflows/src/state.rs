@@ -39,3 +39,10 @@ impl WorkflowsState {
         }
     }
 }
+
+/// Which task settings the task window shows: a workflow's own, or the application defaults when `index` is `None`.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct TaskTarget {
+    /// The workflow being edited.
+    pub index: Option<usize>,
+}

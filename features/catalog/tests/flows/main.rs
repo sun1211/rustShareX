@@ -12,3 +12,4 @@ mod fs17_history;
 mod hotkeys_workflows_jobs;
 mod recovery_tasks;
 mod upload_settings_bridge;
+mod workflows_settings_bridge;

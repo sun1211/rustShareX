@@ -387,3 +387,27 @@ fn a_key_without_an_accelerator_is_invalid() {
     assert_eq!(r.state().statuses, [Status::Invalid]);
     assert_eq!(r.failed.lock().unwrap().len(), 1);
 }
+
+/// Covers: [F-HK-09][S-SET-03] the settings window reads the registration outcome from the shared view
+#[test]
+fn the_shared_view_reports_each_workflows_registration_and_the_disabled_switch() {
+    use sx_contracts::shared::hotkey_status::{HotkeyOutcome, HotkeyStatus};
+    let mut r = rig(HotkeyPlatform::Windows);
+    // 1. One bound workflow and one without a key
+    r.update(
+        vec![
+            entry(0, "PrintScreen", "PrintScreen", true),
+            entry(1, "OCR", "", false),
+        ],
+        false,
+    );
+    let view = r.k.view().get::<HotkeyStatus>().unwrap().clone();
+    assert!(view.enabled);
+    assert_eq!(
+        view.outcomes,
+        vec![HotkeyOutcome::Registered, HotkeyOutcome::NotConfigured]
+    );
+    // 2. Turning the hotkeys off shows in the view
+    r.run(Origin::Ui, "hotkeys.toggle_disabled", Value::Null).unwrap();
+    assert!(!r.k.view().get::<HotkeyStatus>().unwrap().enabled);
+}

@@ -1,4 +1,4 @@
-//! The viewport registry (plan B-8b, architect §7.10/§9.15): the 78 window kinds (the 69 of `$TS` plus the six pipeline dialogs, B-14, plus the three settings dialogs, B-16), the lazy lifecycle, bounds,
+//! The viewport registry (plan B-8b, architect §7.10/§9.15): the 80 window kinds (the 69 of `$TS` plus the six pipeline dialogs, B-14, plus the three settings dialogs, B-16, plus task and hotkey settings, B-17), the lazy lifecycle, bounds,
 //! window contents and the rule that a hidden window never draws.
 //!
 //! Covers: [F-APP-01] [I13]
@@ -19,16 +19,16 @@ use sx_shell::windows::{WindowContent, WindowCx, WindowRegistry, unknown_decls};
 use sx_shell::{ViewportClass, ViewportKind};
 use sx_ui_kit::a11y::is_valid_id;
 
-/// Covers: [F-APP-01] there are 78 window kinds with unique ids and unique, valid root ids.
+/// Covers: [F-APP-01] there are 80 window kinds with unique ids and unique, valid root ids.
 #[test]
-fn there_are_78_kinds_with_unique_ids() {
-    assert_eq!(ViewportKind::ALL.len(), 78);
+fn there_are_80_kinds_with_unique_ids() {
+    assert_eq!(ViewportKind::ALL.len(), 80);
     // Ids and root ids are each unique
     let ids: HashSet<_> = ViewportKind::ALL.iter().map(|k| k.id()).collect();
     let roots: HashSet<_> = ViewportKind::ALL.iter().map(|k| k.root_a11y_id()).collect();
-    assert_eq!(ids.len(), 78);
+    assert_eq!(ids.len(), 80);
     // The dialog window shares the root of S-COM-01 with nothing else except the message box it hosts
-    assert!(roots.len() >= 74, "{} distinct roots", roots.len());
+    assert!(roots.len() >= 76, "{} distinct roots", roots.len());
     // Every root id obeys the stable-id grammar, and every id round-trips
     for kind in ViewportKind::ALL {
         assert!(is_valid_id(kind.root_a11y_id()), "{}", kind.root_a11y_id());

@@ -42,6 +42,8 @@ impl Feature for Workflows {
     fn install(&self, ins: &mut Installer) -> Result<(), InstallError> {
         // The list the settings page and the menu read.
         ins.slice(true, WorkflowsState::new(self.platform))?;
+        // Which task settings the task window edits.
+        ins.slice(true, state::TaskTarget::default())?;
         commands::install(ins)
     }
 }

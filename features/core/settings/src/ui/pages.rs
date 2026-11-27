@@ -3,68 +3,11 @@
 //! Original: `ApplicationSettingsWindow`. Ported from: `$TS packages/core/src/features/settings-ui/application-pages.ts`.
 //! Labels are translation keys (`set-page-<id>`, `set-card-<id>`, `set-c-<id>`), never literals.
 
-use super::model::{Card, Choice, Condition, Control, ControlKind, Lit, Page};
+use super::model::build::{
+    action, card, check, control, custom, job, note, number, page, select_of, text, words,
+};
+use super::model::{Choice, Condition, Control, ControlKind, Lit, Page};
 use sx_contracts::contrib::settings_page::SettingsPage;
-
-/// Builds a control with no rules.
-fn control(id: &'static str, path: Option<&'static str>, kind: ControlKind) -> Control {
-    Control {
-        id,
-        kind,
-        path,
-        visible_when: None,
-        enabled_when: None,
-        feature: None,
-        platforms: &[],
-        restart: false,
-        hint: false,
-    }
-}
-
-fn check(id: &'static str, path: &'static str) -> Control {
-    control(id, Some(path), ControlKind::Check { invert: false })
-}
-
-fn number(id: &'static str, path: &'static str, min: f64, max: f64) -> Control {
-    control(id, Some(path), ControlKind::Number { min, max })
-}
-
-fn text(id: &'static str, path: &'static str) -> Control {
-    control(id, Some(path), ControlKind::Text { secret: false })
-}
-
-fn job(id: &'static str, path: &'static str) -> Control {
-    control(id, Some(path), ControlKind::Job)
-}
-
-fn action(id: &'static str, command: &'static str) -> Control {
-    control(id, None, ControlKind::Action { command })
-}
-
-fn note(id: &'static str) -> Control {
-    control(id, None, ControlKind::Note)
-}
-
-fn custom(id: &'static str, editor: &'static str, path: Option<&'static str>) -> Control {
-    control(id, path, ControlKind::Custom { editor })
-}
-
-/// `UnaccentedName` → `Unaccented name`, for choices that come straight from an enum member.
-fn words(member: &str) -> String {
-    let mut out = String::new();
-    let mut previous: Option<char> = None;
-    // A lower-case letter or digit followed by a capital starts a new word
-    for ch in member.chars() {
-        // Break the word here
-        if ch.is_uppercase() && previous.is_some_and(|p| p.is_lowercase() || p.is_ascii_digit()) {
-            out.push(' ');
-        }
-        // An underscore reads as a space
-        out.push(if ch == '_' { ' ' } else { ch });
-        previous = Some(ch);
-    }
-    out
-}
 
 /// A combo over the members of a settings enum.
 fn select(id: &'static str, path: &'static str, enum_name: &str) -> Control {
@@ -88,60 +31,6 @@ fn select(id: &'static str, path: &'static str, enum_name: &str) -> Control {
             numeric: false,
         },
     )
-}
-
-/// A combo over fixed members.
-fn select_of(id: &'static str, path: &'static str, members: &[&str]) -> Control {
-    let options = members
-        .iter()
-        .map(|m| Choice {
-            value: (*m).to_owned(),
-            label: words(m),
-        })
-        .collect();
-    control(
-        id,
-        Some(path),
-        ControlKind::Select {
-            options,
-            numeric: false,
-        },
-    )
-}
-
-impl Control {
-    fn visible(mut self, rule: Condition) -> Self {
-        self.visible_when = Some(rule);
-        self
-    }
-
-    fn enabled(mut self, rule: Condition) -> Self {
-        self.enabled_when = Some(rule);
-        self
-    }
-
-    fn needs(mut self, feature: &'static str) -> Self {
-        self.feature = Some(feature);
-        self
-    }
-
-    fn restarts(mut self) -> Self {
-        self.restart = true;
-        self
-    }
-
-    fn hinted(mut self) -> Self {
-        self.hint = true;
-        self
-    }
-}
-
-fn card(id: &'static str, controls: Vec<Control>) -> Card {
-    Card { id, controls }
-}
-
-fn page(id: &'static str, cards: Vec<Card>) -> Page {
-    Page { id, cards }
 }
 
 /// The stored value is the power of two: 1 KiB … 1024 KiB.

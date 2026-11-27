@@ -186,3 +186,23 @@ fn inspect_hides_user_content() {
     let text = serde_json::to_string(k.view().get::<WorkflowsState>().unwrap()).unwrap();
     assert!(text.contains("\"count\":1") && !text.contains("Job"));
 }
+
+/// Covers: [S-SET-02][F-WF-04] the task window edits the defaults until a workflow is chosen
+#[test]
+fn edit_task_chooses_which_settings_the_window_edits() {
+    use sx_feature_workflows::state::TaskTarget;
+    let mut k = rig();
+    ui(&mut k, "workflows.reset_defaults", json!(null)).unwrap();
+    // 1. Nothing chosen: the application defaults
+    assert_eq!(k.view().get::<TaskTarget>().unwrap().index, None);
+    // 2. A workflow in range is chosen
+    ui(&mut k, "workflows.edit_task", json!({ "index": 2 })).unwrap();
+    assert_eq!(k.view().get::<TaskTarget>().unwrap().index, Some(2));
+    // 3. An index that left the list falls back to the defaults
+    ui(&mut k, "workflows.edit_task", json!({ "index": 99 })).unwrap();
+    assert_eq!(k.view().get::<TaskTarget>().unwrap().index, None);
+    // 4. Null means the defaults again
+    ui(&mut k, "workflows.edit_task", json!({ "index": 1 })).unwrap();
+    ui(&mut k, "workflows.edit_task", json!({ "index": null })).unwrap();
+    assert_eq!(k.view().get::<TaskTarget>().unwrap().index, None);
+}

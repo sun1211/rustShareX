@@ -1,4 +1,4 @@
-//! The 78 window kinds of the shell and their static data (architect §7.10, App. B §3).
+//! The 80 window kinds of the shell and their static data (architect §7.10, App. B §3).
 //!
 //! Original: none (WinForms forms). Ported from: `$TS packages/ui-dom/src/windows/registry.ts` (`WINDOW_KINDS`,
 //! `windowKindFromSearch`). The ids are the `$TS` kinds, so an E2E `openWindow("<kind>")` maps one to one. The
@@ -67,6 +67,8 @@ macro_rules! window_kinds {
 window_kinds! {
     Main => ("main", "s-main-root", Normal, 1000, 700),
     Settings => ("settings", "s-set-01", Normal, 1000, 700),
+    TaskSettings => ("task-settings", "s-set-02", Normal, 950, 720),
+    HotkeySettings => ("hotkey-settings", "s-set-03", Normal, 950, 600),
     Onboarding => ("onboarding", "s-new-01", Normal, 720, 560),
     About => ("about", "s-shell-06", Tool, 520, 420),
     DebugLog => ("debug-log", "s-shell-07", Tool, 800, 500),
