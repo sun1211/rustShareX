@@ -8,8 +8,14 @@ publish.workspace = true
 [features]
 # Re-exports the kernel test kit for crates that test this feature (`sx_kernel::testing`).
 testing = ["sx-kernel/testing"]
+# The hotkey and task settings windows (S-SET-02, S-SET-03). Layer 4 crates are reached only through this feature.
+ui = ["dep:egui", "dep:sx-shell", "dep:sx-ui-kit"]
 
 [dependencies]
+egui = { version = "0.37", default-features = false, features = ["default_fonts"], optional = true }
+sx-shell = { path = "../../../crates/shell", version = "0.0.0", optional = true }
+sx-ui-kit = { path = "../../../crates/ui-kit", version = "0.0.0", optional = true }
+sx-hotkeys-model = { path = "../../../libs/hotkeys-model", version = "0.0.0" }
 serde.workspace = true
 serde_json.workspace = true
 sx-config = { path = "../../../libs/config", version = "0.0.0" }
@@ -18,6 +24,9 @@ sx-kernel = { path = "../../../crates/kernel", version = "0.0.0" }
 sx-sharex-json = { path = "../../../libs/sharex-json", version = "0.0.0" }
 
 [dev-dependencies]
+egui_kittest = { version = "0.37", default-features = false }
+# Turns the `ui` feature on for this crate's own tests.
+sx-feature-workflows = { path = ".", version = "0.0.0", features = ["ui"] }
 sx-kernel = { path = "../../../crates/kernel", version = "0.0.0", features = ["testing"] }
 sx-platform = { path = "../../../crates/platform", version = "0.0.0", features = ["fake"] }
 

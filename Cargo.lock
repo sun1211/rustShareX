@@ -6426,6 +6426,8 @@ dependencies = [
  "sx-feature-settings",
  "sx-feature-tasks",
  "sx-feature-tray",
+ "sx-feature-workflows",
+ "sx-hotkeys-model",
  "sx-kernel",
  "sx-menu-model",
  "sx-platform",
@@ -7233,13 +7235,19 @@ dependencies = [
 name = "sx-feature-workflows"
 version = "0.0.0"
 dependencies = [
+ "egui",
+ "egui_kittest",
  "serde",
  "serde_json",
  "sx-config",
  "sx-contracts",
+ "sx-feature-workflows",
+ "sx-hotkeys-model",
  "sx-kernel",
  "sx-platform",
  "sx-sharex-json",
+ "sx-shell",
+ "sx-ui-kit",
 ]
 
 [[package]]

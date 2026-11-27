@@ -3,11 +3,17 @@
 //! Original: `HotkeySettings`, `HotkeyManager` list handling, the workflows menu. Ported from:
 //! `$TS packages/core/src/services/workflow-service.ts`. The list is loaded from the `HotkeysConfig` by the settings
 //! feature (`workflows.load`); every change asks the hotkeys feature to register again by command id
-//! (`hotkeys.update`), because features never call each other. No UI here.
+//! (`hotkeys.update`), because features never call each other. The `ui` feature adds the hotkey window (S-SET-03) and
+//! the task settings window (S-SET-02) with its editors.
 
 pub mod commands;
 pub mod rules;
 pub mod state;
+#[cfg(feature = "ui")]
+pub mod ui;
+
+/// The English catalog of the feature (commands and the hotkey and task settings windows).
+pub const WORKFLOWS_EN: &str = include_str!("../i18n/en.ftl");
 
 pub use state::WorkflowsState;
 

@@ -21,6 +21,8 @@ use sx_feature_tasks::TASKS_EN;
 use sx_feature_tasks::ui::PipelineWindow;
 use sx_feature_tray::TRAY_EN;
 use sx_feature_tray::menu::{TrayRows, to_tray_rows};
+use sx_feature_workflows::WORKFLOWS_EN;
+use sx_feature_workflows::ui::HotkeySettingsWindow;
 use sx_kernel::Dispatcher;
 use sx_menu_model::{Capabilities, MenuAction, MenuContext, build_tray_menu};
 use sx_platform::native::desktop::tray::{NativeTray, TrayHost};
@@ -112,6 +114,7 @@ pub fn install_main_window(
         ("tasks", TASKS_EN),
         ("notifications", NOTIFICATIONS_EN),
         ("settings", SETTINGS_EN),
+        ("workflows", WORKFLOWS_EN),
     ] {
         // One catalog per feature
         if let Err(error) = shell.i18n_mut().add_resource("en", feature, ftl) {
@@ -126,8 +129,35 @@ pub fn install_main_window(
         log.info(&format!("main window content: {error}"));
     }
     install_state_windows(shell, log);
+    install_hotkey_window(shell, log, capabilities);
     install_settings_window(shell, log, capabilities, settings);
     tray_menu_for(shell, capabilities, targets, false)
+}
+
+/// Registers the hotkey settings window; a job whose platform feature is missing here cannot be chosen.
+fn install_hotkey_window(shell: &mut Shell, log: &Logger, capabilities: &Capabilities) {
+    let capabilities = capabilities.clone();
+    // A job name maps to its kind; an unknown name stays selectable (the model validates it)
+    let job_enabled = move |name: &str| {
+        // Only a known job can lack a platform feature
+        match serde_json::from_value::<sx_contracts::jobs::JobKind>(serde_json::Value::from(name)) {
+            Ok(job) => sx_menu_model::missing_feature(job, &capabilities).is_none(),
+            Err(_) => true,
+        }
+    };
+    // The label text follows the OS family
+    let platform = match std::env::consts::OS {
+        "windows" => sx_hotkeys_model::HotkeyPlatform::Windows,
+        "macos" => sx_hotkeys_model::HotkeyPlatform::Macos,
+        _ => sx_hotkeys_model::HotkeyPlatform::Linux,
+    };
+    // A duplicate registration is a wiring bug; say so
+    if let Err(error) = shell.windows_mut().register(
+        ViewportKind::HotkeySettings,
+        Box::new(HotkeySettingsWindow::new(platform, Box::new(job_enabled))),
+    ) {
+        log.info(&format!("hotkey settings content: {error}"));
+    }
 }
 
 /// Registers the application settings window; its controls follow what this machine supports.
