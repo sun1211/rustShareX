@@ -220,3 +220,27 @@ fn unknown_window_declarations_are_reported() {
     let registry = shell(&mut h).dispatcher().registry();
     assert_eq!(unknown_decls(registry), ["nope"]);
 }
+
+/// Covers: [F-APP-01] [S-SHELL-01] registered Main content is drawn in the root window instead of the placeholder.
+#[test]
+fn registered_main_content_replaces_the_placeholder() {
+    let mut h = harness(&FakeClock::new());
+    h.run();
+    // Without content the placeholder shows its root id
+    assert!(support::has_id(&h, ViewportKind::Main.root_a11y_id()));
+    let draws = Arc::new(AtomicUsize::new(0));
+    shell(&mut h)
+        .windows_mut()
+        .register(
+            ViewportKind::Main,
+            Box::new(Counting {
+                draws: draws.clone(),
+                close_self: false,
+            }),
+        )
+        .expect("register");
+    h.run();
+    // The content draws every frame and the placeholder's root is gone
+    assert!(draws.load(Ordering::SeqCst) > 0);
+    assert!(!support::has_id(&h, ViewportKind::Main.root_a11y_id()));
+}

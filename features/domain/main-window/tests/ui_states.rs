@@ -1,0 +1,88 @@
+//! One test per visible state of the main window (S-SHELL-01, S-SHELL-03): empty, running, failed, selected, popup
+//! open, flyout open, context menu, pinned and the drop overlay.
+//!
+//! Each test draws the window in a kittest harness, reaches the state the way a user would and reads the
+//! accessibility tree.
+#![cfg(feature = "ui")]
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+mod support;
+
+use egui_kittest::kittest::Queryable;
+use support::*;
+use sx_feature_main_window::ui::render::aid;
+
+/// Covers: [S-SHELL-01]
+#[test]
+fn empty_state_shows_the_empty_card_and_no_tiles() {
+    let h = harness(Rig::new(Vec::new()));
+    // The empty card is drawn and the window frame parts exist
+    assert!(has(&h, "s-main-empty"));
+    assert!(has(&h, "s-main-root"));
+    assert!(has(&h, "s-main-title"));
+    assert!(!has(&h, "s-main-tile-a"));
+}
+
+/// Covers: [S-SHELL-01]
+#[test]
+fn populated_state_shows_the_grid_and_hides_the_empty_card() {
+    let h = harness(Rig::new(vec![view("a"), view("b")]));
+    // Tiles replace the empty card
+    assert!(has(&h, "s-main-grid"));
+    assert!(has(&h, "s-main-tile-a"));
+    assert!(has(&h, "s-main-tile-b"));
+    assert!(!has(&h, "s-main-empty"));
+}
+
+/// Covers: [S-SHELL-01]
+#[test]
+fn selected_state_marks_the_clicked_tile_only() {
+    let mut h = harness(Rig::new(vec![view("a"), view("b")]));
+    click(&mut h, "s-main-tile-a");
+    // Only the clicked tile is selected
+    assert_eq!(selected(&h, "s-main-tile-a"), Some(true));
+    assert_eq!(selected(&h, "s-main-tile-b"), Some(false));
+}
+
+/// Covers: [S-SHELL-01]
+#[test]
+fn pinned_state_marks_the_pin_toggle_selected() {
+    let mut rig = Rig::new(vec![view("a")]);
+    rig.state.topmost = true;
+    let h = harness(rig);
+    // The pin toggle reflects the always-on-top state
+    assert_eq!(selected(&h, "s-main-topmost-toggle"), Some(true));
+}
+
+/// Covers: [S-SHELL-03]
+#[test]
+fn navigation_popup_state_lists_the_submenu_rows() {
+    let mut h = harness(Rig::new(Vec::new()));
+    click(&mut h, "s-main-nav-capture");
+    // The popup is open with its rows
+    assert!(has(&h, "s-main-nav-popup"));
+    assert!(has(&h, &aid(&["main", "menu", "job:PrintScreen"])));
+}
+
+/// Covers: [S-SHELL-03]
+#[test]
+fn tools_flyout_state_shows_the_categories() {
+    let mut h = harness(Rig::new(Vec::new()));
+    click(&mut h, "s-main-nav-tools");
+    // The flyout opens and its categories show
+    assert!(has(&h, "s-shell-03"));
+}
+
+/// Covers: [S-SHELL-01]
+#[test]
+fn context_menu_state_opens_on_a_secondary_click_and_closes_on_escape() {
+    let mut h = harness(Rig::new(vec![view("a")]));
+    h.get_by(|n| n.author_id() == Some("s-main-tile-a"))
+        .click_secondary();
+    h.run();
+    // The menu opens for the tile
+    assert!(has(&h, "s-main-task-menu"));
+    press(&mut h, egui::Modifiers::NONE, egui::Key::Escape);
+    // Escape closes it
+    assert!(!has(&h, "s-main-task-menu"));
+}

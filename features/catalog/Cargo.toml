@@ -20,6 +20,7 @@ sx-feature-history = { path = "../domain/history", version = "0.0.0" }
 sx-feature-hotkeys = { path = "../domain/hotkeys", version = "0.0.0" }
 sx-feature-jobs = { path = "../domain/jobs", version = "0.0.0" }
 sx-feature-logs = { path = "../core/logs", version = "0.0.0" }
+sx-feature-main-window = { path = "../domain/main-window", version = "0.0.0" }
 sx-feature-notifications = { path = "../core/notifications", version = "0.0.0" }
 sx-feature-permissions = { path = "../core/permissions", version = "0.0.0" }
 sx-feature-recent = { path = "../core/recent", version = "0.0.0" }

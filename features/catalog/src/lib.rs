@@ -21,6 +21,7 @@ use sx_feature_history::History;
 use sx_feature_hotkeys::Hotkeys;
 use sx_feature_jobs::{HandlerTable, Jobs};
 use sx_feature_logs::Logs;
+use sx_feature_main_window::MainWindowFeature;
 use sx_feature_notifications::Notifications;
 use sx_feature_permissions::Permissions;
 use sx_feature_recent::Recent;
@@ -127,7 +128,8 @@ pub fn all(builder: KernelBuilder, platform: &Platform, cfg: CatalogConfig) -> (
         .add(Actions::new(platform, cfg.os, cfg.search_path))
         .add(AutoCapture::new(platform, cfg.shot_sink))
         .add(Recording::new(platform, cfg.os, cfg.arch, cfg.path_env))
-        .add(Update::new(platform, &cfg.version));
+        .add(Update::new(platform, &cfg.version))
+        .add(MainWindowFeature);
     // The video tools join only when their adapters exist.
     let builder = match cfg.video {
         Some(video) => builder

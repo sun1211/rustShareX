@@ -1,0 +1,248 @@
+//! What the user asked for in the main window, and the commands and intents it becomes (S-SHELL-01).
+//!
+//! Original: `MainWindow` event handlers + `MainFormCommand`. Ported from: `$TS main-window.tsx` callbacks and
+//! `apps/desktop/src/main/main-window-commands.ts`. Drawing code only returns [`Action`]s; [`apply_actions`] turns them
+//! into shell intents, so the frame stays "read, draw, report".
+
+use super::model::{MainData, TaskView};
+use crate::shortcuts::Shortcut;
+use serde_json::{Value, json};
+use sx_contracts::origin::Origin;
+use sx_menu_model::{MenuAction, MenuNode};
+use sx_shell::intents::{Intent, Intents};
+use sx_shell::kinds::ViewportKind;
+
+/// One thing the user asked for.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Action {
+    /// Run a command (`tasks.action`, `jobs.run`).
+    Command {
+        /// Command id.
+        id: String,
+        /// JSON params.
+        params: Value,
+    },
+    /// A navigation or tools menu entry was chosen.
+    Menu(MenuAction),
+    /// A setting changes (`application` section, dotted path).
+    SetSetting {
+        /// Dotted path (`themeOptions.theme`).
+        path: String,
+        /// The value.
+        value: Value,
+    },
+    /// The always-on-top pin changed.
+    Topmost(bool),
+    /// Files were dropped on the window.
+    DropFiles(Vec<String>),
+    /// A popup opened whose lists must be read fresh (only the Capture menu does).
+    RefreshMenu(String),
+}
+
+/// A task id as JSON: numbers stay numbers (the command takes `u64`), anything else stays text.
+fn id_json(id: &str) -> Value {
+    // Real task ids are numeric
+    match id.parse::<u64>() {
+        Ok(n) => json!(n),
+        Err(_) => json!(id),
+    }
+}
+
+/// The `tasks.action` command of `action` on `ids`.
+pub fn task_action(action: &str, ids: &[String]) -> Action {
+    Action::Command {
+        id: "tasks.action".to_owned(),
+        params: json!({ "action": action, "ids": ids.iter().map(|i| id_json(i)).collect::<Vec<_>>() }),
+    }
+}
+
+/// The `jobs.run` command of the main window (`mainWindow` marks Upload menu entries).
+pub fn job_action(job: &str) -> Action {
+    Action::Command {
+        id: "jobs.run".to_owned(),
+        params: json!({ "job": job, "mainWindow": true }),
+    }
+}
+
+/// The copy action the default copy picks for a task: short URL, then URL, then the path.
+pub fn default_copy_action(task: Option<&TaskView>) -> &'static str {
+    // The first selected task decides
+    let Some(task) = task else {
+        return "copy-file-path";
+    };
+    // The most specific text first
+    if task.short_url.is_some() {
+        "copy-shortened-url"
+    } else if task.url.is_some() {
+        "copy-url"
+    } else {
+        "copy-file-path"
+    }
+}
+
+/// The action of a shortcut; `SelectAll` has none (it only changes the selection).
+pub fn shortcut_action(shortcut: &Shortcut, selected: &[String], data: &MainData) -> Option<Action> {
+    // Only the clipboard upload works without a selection
+    if selected.is_empty() && *shortcut != Shortcut::ClipboardUpload {
+        return None;
+    }
+    // One arm per shortcut
+    match shortcut {
+        Shortcut::DefaultOpen => Some(task_action("open-default", selected)),
+        Shortcut::DefaultCopy => {
+            let first = data
+                .tasks
+                .iter()
+                .find(|t| selected.first().is_some_and(|id| *id == t.tile.id));
+            Some(task_action(default_copy_action(first), selected))
+        }
+        Shortcut::ClipboardUpload => Some(job_action("ClipboardUpload")),
+        Shortcut::SelectAll => None,
+        Shortcut::Action(id) => Some(task_action(id, selected)),
+    }
+}
+
+/// A setting read in either casing (`ThumbnailClickAction` or `thumbnailClickAction`).
+fn setting<'a>(application: Option<&'a Value>, key: &str) -> Option<&'a Value> {
+    let doc = application?;
+    // The key as given, then with a lower-case first letter
+    doc.get(key).or_else(|| {
+        let mut chars = key.chars();
+        let first = chars.next()?.to_lowercase().collect::<String>();
+        doc.get(format!("{first}{}", chars.as_str()))
+    })
+}
+
+/// The task action a thumbnail click or double click runs, from the settings.
+pub fn thumbnail_action(application: Option<&Value>, double: bool) -> Option<&'static str> {
+    // The double-click setting has its own key
+    let key = if double {
+        "ThumbnailDoubleClickAction"
+    } else {
+        "ThumbnailClickAction"
+    };
+    let name = setting(application, key)
+        .and_then(Value::as_str)
+        .unwrap_or("Default");
+    // The original's click actions, one task action each; `Default` and `Select` only select
+    match name {
+        "OpenImageViewer" | "OpenFile" => Some("open-file"),
+        "OpenFolder" => Some("open-folder"),
+        "OpenURL" => Some("open-url"),
+        "CopyURL" => Some("copy-url"),
+        "CopyFilePath" => Some("copy-file-path"),
+        "Default" if double => Some("open-default"),
+        _ => None,
+    }
+}
+
+/// The action of the menu node `id` (items only; submenus and dividers have none).
+pub fn menu_action_of(nodes: &[MenuNode], id: &str) -> Option<Action> {
+    // Depth-first over the tree
+    for node in nodes {
+        // One arm per node kind
+        match node {
+            MenuNode::Item(item) if item.id == id => return Some(Action::Menu(item.action.clone())),
+            MenuNode::Item(_) | MenuNode::Separator { .. } => {}
+            MenuNode::Submenu(sub) => {
+                // A match deeper in the tree wins
+                if let Some(found) = menu_action_of(&sub.items, id) {
+                    return Some(found);
+                }
+            }
+        }
+    }
+    None
+}
+
+/// `themeOptions.useSystemTheme` → `ThemeOptions.UseSystemTheme` (the stored documents use the original's casing).
+fn pascal_path(path: &str) -> String {
+    path.split('.')
+        .map(|part| {
+            let mut chars = part.chars();
+            chars
+                .next()
+                .map(|c| c.to_uppercase().collect::<String>() + chars.as_str())
+                .unwrap_or_default()
+        })
+        .collect::<Vec<_>>()
+        .join(".")
+}
+
+/// The request a command action becomes.
+fn run_request(id: &str, params: &Value) -> Intent {
+    Intent::Run(sx_kernel::Request::new(id, Origin::Ui).params(params.clone()))
+}
+
+/// The intents of a menu action chosen outside the window (the tray), none for those another piece owns.
+pub fn menu_intents(action: &MenuAction) -> Vec<Intent> {
+    menu_intent(action).into_iter().collect()
+}
+
+/// The intent of a menu action, `None` for those another piece owns (listed in the R5-09 handoff).
+fn menu_intent(action: &MenuAction) -> Option<Intent> {
+    // One arm per action the window can run itself
+    match action {
+        MenuAction::Job { job, main_window } => Some(run_request(
+            "jobs.run",
+            &json!({ "job": serde_json::to_value(job).unwrap_or(Value::Null), "mainWindow": main_window }),
+        )),
+        MenuAction::Workflow { index } => Some(run_request(
+            "jobs.run",
+            &json!({ "workflow": index, "mainWindow": true }),
+        )),
+        MenuAction::ShowAbout => Some(Intent::OpenViewport(ViewportKind::About)),
+        MenuAction::OpenWindow { .. } => Some(Intent::OpenViewport(ViewportKind::Settings)),
+        MenuAction::Debug { .. } => Some(Intent::OpenViewport(ViewportKind::DebugLog)),
+        MenuAction::ShowMainWindow => Some(Intent::OpenViewport(ViewportKind::Main)),
+        MenuAction::ToggleHotkeys => Some(run_request("hotkeys.toggle", &Value::Null)),
+        MenuAction::ToggleAfterCapture { .. }
+        | MenuAction::ToggleAfterUpload { .. }
+        | MenuAction::Destination { .. }
+        | MenuAction::Recent { .. }
+        | MenuAction::Restart { .. }
+        | MenuAction::ToggleActionsToolbar
+        | MenuAction::ToggleShowCursor
+        | MenuAction::SetScreenshotDelay { .. }
+        | MenuAction::OpenLink { .. }
+        | MenuAction::CaptureWindow { .. }
+        | MenuAction::CaptureMonitor { .. }
+        | MenuAction::OpenTool { .. }
+        | MenuAction::SetImageEffectPreset { .. }
+        | MenuAction::SetToolVisible { .. }
+        | MenuAction::Exit => None,
+    }
+}
+
+/// The intents of one action.
+fn action_intents(action: &Action) -> Vec<Intent> {
+    // One arm per action
+    match action {
+        Action::Command { id, params } => vec![run_request(id, params)],
+        Action::Menu(menu) => menu_intent(menu).into_iter().collect(),
+        Action::SetSetting { path, value } => vec![run_request(
+            "settings.set",
+            &json!({ "section": "application", "path": pascal_path(path), "value": value }),
+        )],
+        Action::DropFiles(paths) => paths
+            .iter()
+            .map(|p| {
+                run_request(
+                    "jobs.run",
+                    &json!({ "job": "FileUpload", "file": p, "mainWindow": true }),
+                )
+            })
+            .collect(),
+        Action::Topmost(_) | Action::RefreshMenu(_) => Vec::new(),
+    }
+}
+
+/// Pushes the intents of `actions`.
+pub fn apply_actions(actions: &[Action], intents: &mut Intents) {
+    // Actions keep their order
+    for action in actions {
+        for intent in action_intents(action) {
+            intents.push(intent);
+        }
+    }
+}

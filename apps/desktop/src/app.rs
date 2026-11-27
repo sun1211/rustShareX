@@ -4,12 +4,18 @@
 
 use crate::logging::Logger;
 use eframe::egui::{self, Context, ViewportCommand};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use sx_feature_main_window::MAIN_WINDOW_EN;
+use sx_feature_main_window::ui::window::platform;
+use sx_feature_main_window::ui::{MainWindow, menu_intents};
+use sx_feature_tray::TRAY_EN;
+use sx_feature_tray::menu::{TrayRows, to_tray_rows};
 use sx_kernel::Dispatcher;
+use sx_menu_model::{Capabilities, MenuAction, MenuContext, build_tray_menu};
 use sx_platform::native::desktop::tray::{NativeTray, TrayHost};
 use sx_platform::tray::{Tray, TrayEvent, TrayMenuItem};
-use sx_shell::{QuitIntent, Shell};
+use sx_shell::{QuitIntent, Shell, ViewportKind};
 
 /// Tray menu id: show the main window.
 pub const MENU_SHOW: &str = "show";
@@ -49,6 +55,51 @@ pub fn tray_menu() -> Vec<TrayMenuItem> {
             children: Vec::new(),
         },
     ]
+}
+
+/// Menu rows the user chose in the tray, waiting for the UI thread (the tray callback runs elsewhere).
+#[derive(Clone, Default)]
+pub struct TrayPicks(Arc<Mutex<Vec<String>>>);
+
+impl TrayPicks {
+    /// Queues a chosen row id.
+    pub fn push(&self, id: String) {
+        // A poisoned queue only means another thread panicked; the ids inside are still plain text
+        if let Ok(mut ids) = self.0.lock() {
+            ids.push(id);
+        }
+    }
+
+    /// Takes every chosen id, oldest first.
+    pub fn take(&self) -> Vec<String> {
+        self.0
+            .lock()
+            .map(|mut ids| std::mem::take(&mut *ids))
+            .unwrap_or_default()
+    }
+}
+
+/// Registers the main-window content and the catalogs of the window and the tray, and builds the full tray menu.
+pub fn install_main_window(shell: &mut Shell, log: &Logger) -> (Vec<TrayMenuItem>, TrayRows) {
+    // A rejected catalog leaves the keys showing as themselves; say so
+    for (feature, ftl) in [("main-window", MAIN_WINDOW_EN), ("tray", TRAY_EN)] {
+        // One catalog per feature
+        if let Err(error) = shell.i18n_mut().add_resource("en", feature, ftl) {
+            log.info(&format!("i18n {feature}: {error}"));
+        }
+    }
+    // The window content draws the Main viewport
+    if let Err(error) = shell
+        .windows_mut()
+        .register(ViewportKind::Main, Box::new(MainWindow::new()))
+    {
+        log.info(&format!("main window content: {error}"));
+    }
+    // The tray menu is the menu model's tray tree with the shell's translations
+    let tree = build_tray_menu(&MenuContext::new(platform(), Capabilities::default()));
+    let i18n = shell.i18n();
+    let rows = to_tray_rows(&tree, &|label, _args| i18n.tr(label));
+    (rows.items.clone(), rows)
 }
 
 /// Routes tray events: a click or "Show" shows the window, "Quit" quits.
@@ -104,6 +155,9 @@ pub struct DesktopApp {
     hide_after_first_frame: bool,
     // Run on the UI thread after the shell's pump, every frame (the control channel answers its calls here)
     frame_hooks: Vec<FrameHook>,
+    // The tray menu actions and the rows the user chose
+    tray_rows: TrayRows,
+    picks: TrayPicks,
 }
 
 impl DesktopApp {
@@ -126,6 +180,36 @@ impl DesktopApp {
             // Without a tray the window is the only way in, so a silent start keeps it
             hide_after_first_frame: silent && has_host,
             frame_hooks: Vec::new(),
+            tray_rows: TrayRows::default(),
+            picks: TrayPicks::default(),
+        }
+    }
+
+    /// Sets the full tray menu's actions and the queue its chosen rows arrive in.
+    pub fn set_tray_menu(&mut self, rows: TrayRows, picks: TrayPicks) {
+        self.tray_rows = rows;
+        self.picks = picks;
+    }
+
+    /// Runs the tray rows chosen since the last frame.
+    fn run_tray_picks(&mut self) {
+        // Visit each chosen row
+        for id in self.picks.take() {
+            // Rows without an action (submenus) do nothing
+            let Some(action) = self.tray_rows.action_of(&id).cloned() else {
+                continue;
+            };
+            // Show and Exit are the window's own; the rest become intents
+            if action == MenuAction::ShowMainWindow {
+                self.show.request();
+            } else if action == MenuAction::Exit {
+                self.shell.quit_intent().request();
+            } else {
+                // The shell runs them with the frame's other intents
+                for intent in menu_intents(&action) {
+                    self.shell.push_intent(intent);
+                }
+            }
         }
     }
 
@@ -175,6 +259,8 @@ impl eframe::App for DesktopApp {
         if self.hide_after_first_frame {
             self.hide_silent_start(ctx);
         }
+        // Rows chosen in the tray menu
+        self.run_tray_picks();
         // A second launch, a tray click or "Show ShareX"
         if self.show.take() {
             self.log.info("main window: show");
@@ -196,14 +282,25 @@ impl eframe::App for DesktopApp {
 }
 
 /// Makes the tray state: visible, tooltip and menu, routed to the intents.
-pub fn prepare_tray(tray: &NativeTray, ctx: &Context, show: &ShowIntent, quit: &QuitIntent) {
+pub fn prepare_tray(
+    tray: &NativeTray,
+    ctx: &Context,
+    show: &ShowIntent,
+    quit: &QuitIntent,
+    menu: Vec<TrayMenuItem>,
+    picks: &TrayPicks,
+) {
     // Setters on `NativeTray` only fail on an invalid menu; ours is fixed and valid
     let _ = tray.set_visible(true);
     let _ = tray.set_tooltip("ShareX");
-    let _ = tray.set_menu(tray_menu());
-    let (show, quit, ctx) = (show.clone(), quit.clone(), ctx.clone());
+    let _ = tray.set_menu(menu);
+    let (show, quit, ctx, picks) = (show.clone(), quit.clone(), ctx.clone(), picks.clone());
     let _ = tray.set_sink(Box::new(move |event| {
-        route_tray_event(&event, &show, &quit);
+        // A chosen row waits for the UI thread; clicks show the window
+        match event {
+            TrayEvent::MenuItem(id) => picks.push(id),
+            TrayEvent::Click | TrayEvent::DoubleClick => route_tray_event(&event, &show, &quit),
+        }
         // The window may be hidden: the repaint makes the next frame act on the intent
         ctx.request_repaint();
     }));

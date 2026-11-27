@@ -23,6 +23,11 @@ paths = ["crates/test-support", "crates/e2e-client", "xtask", "fuzz", "spikes"]
 [headless]
 forbidden = ["egui", "eframe", "winit", "wgpu"]
 
+# Feature crates with an optional `ui` cargo feature: that feature may depend on the L4 UI crates (ui-kit, shell) and
+# egui; the headless build must not (`layers` skips their optional L4 edges, `boundaries` walks only the others).
+[ui_features]
+paths = ["features/domain/main-window", "features/domain/tray"]
+
 # Native OS crates that may only appear in `crates/platform` (name prefixes).
 [native_os]
 prefixes = ["windows", "objc2", "x11rb", "ashpd", "keyring", "core-foundation", "cocoa"]

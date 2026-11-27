@@ -13,7 +13,7 @@ pub mod e2e_fakes;
 pub mod logging;
 pub mod startup;
 
-use app::{DesktopApp, ShowIntent, prepare_tray, tray_icon_rgba};
+use app::{DesktopApp, ShowIntent, TrayPicks, install_main_window, prepare_tray, tray_icon_rgba};
 use eframe::egui;
 use logging::Logger;
 use std::path::PathBuf;
@@ -133,7 +133,9 @@ fn show(composed: compose::Composed, options: sx_cli_args::StartupOptions, log: 
             // Steps 8–10 before the tray and window: they only need the dispatcher
             startup::run(shell.dispatcher(), &options, &app_log);
             // Step 11: the tray; a failure leaves the window reachable (S-NEW-05)
-            prepare_tray(&tray, &ctx, &show, &shell.quit_intent());
+            let (menu, rows) = install_main_window(&mut shell, &app_log);
+            let picks = TrayPicks::default();
+            prepare_tray(&tray, &ctx, &show, &shell.quit_intent(), menu, &picks);
             // A missing icon leaves the window as the only way in
             let host = match TrayHost::new(&tray, tray_icon_rgba(), 32, 32) {
                 Ok(host) => Some(host),
@@ -156,6 +158,7 @@ fn show(composed: compose::Composed, options: sx_cli_args::StartupOptions, log: 
             });
             #[cfg_attr(not(feature = "e2e"), allow(unused_mut))]
             let mut app = DesktopApp::new(shell, show, tray, host, app_log, options.silent);
+            app.set_tray_menu(rows, picks);
             // The hook answers control calls on the UI thread
             #[cfg(feature = "e2e")]
             // Only an e2e build with both variables has a hook

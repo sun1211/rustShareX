@@ -15,6 +15,8 @@ struct Package {
     dir: String,
     /// Normal (non-dev) dependency names.
     deps: Vec<String>,
+    /// The subset of `deps` that is optional (behind a cargo feature).
+    optional: BTreeSet<String>,
 }
 
 /// The layer table of `xtask/layers.toml`.
@@ -23,6 +25,8 @@ struct Table {
     exempt: Vec<String>,
     headless: Vec<String>,
     native: Vec<String>,
+    /// Feature crates (directories) whose optional `ui` feature may reach the L4 UI crates.
+    ui_features: Vec<String>,
     libs: BTreeMap<String, Vec<String>>,
 }
 
@@ -78,6 +82,7 @@ fn load_table(root: &Path) -> Result<Table, String> {
         exempt: strings(section("exempt").and_then(|t| t.get("paths"))),
         headless: strings(section("headless").and_then(|t| t.get("forbidden"))),
         native: strings(section("native_os").and_then(|t| t.get("prefixes"))),
+        ui_features: strings(section("ui_features").and_then(|t| t.get("paths"))),
         libs,
     })
 }
@@ -118,18 +123,28 @@ fn metadata(root: &Path) -> Result<(Vec<Package>, Graph), String> {
         let manifest = pkg["manifest_path"].as_str().unwrap_or_default();
         let dir = Path::new(manifest).parent().unwrap_or(Path::new(""));
         let rel = dir.strip_prefix(&workspace_root).unwrap_or(dir);
-        let deps = pkg["dependencies"]
+        let normal: Vec<&serde_json::Value> = pkg["dependencies"]
             .as_array()
             .into_iter()
             .flatten()
             // Dev-dependencies (test support) are not part of the shipped layering.
             .filter(|d| d["kind"].is_null())
+            .collect();
+        let deps = normal
+            .iter()
+            .filter_map(|d| d["name"].as_str().map(str::to_owned))
+            .collect();
+        // Optional edges are what a `ui` cargo feature switches on.
+        let optional = normal
+            .iter()
+            .filter(|d| d["optional"].as_bool() == Some(true))
             .filter_map(|d| d["name"].as_str().map(str::to_owned))
             .collect();
         packages.push(Package {
             name,
             dir: rel.to_string_lossy().replace('\\', "/"),
             deps,
+            optional,
         });
     }
     let mut graph: HashMap<String, Vec<String>> = HashMap::new();
@@ -172,6 +187,14 @@ fn is_exempt(table: &Table, dir: &str) -> bool {
         .any(|p| dir == p || dir.starts_with(&format!("{p}/")))
 }
 
+/// True when `pkg` is a feature crate whose optional dependency `dep` is its `ui` feature reaching an L4 UI crate
+/// (architect §7.10: a feature's UI lives behind a cargo feature, so the headless build never links it).
+fn is_ui_feature_edge(table: &Table, pkg: &Package, dep: &Package) -> bool {
+    table.ui_features.contains(&pkg.dir)
+        && pkg.optional.contains(&dep.name)
+        && layer_of(table, &dep.dir) == Some(4)
+}
+
 /// Collects the `.rs` files below `dir` with the shared scanner.
 fn gather(dir: &Path) -> Result<Vec<PathBuf>, String> {
     let mut files = Vec::new();
@@ -208,6 +231,10 @@ pub fn layers(args: &[String]) -> Result<(), String> {
                     "{} -> {}: product crate depends on a tooling crate",
                     pkg.name, dep.name
                 ));
+                continue;
+            }
+            // The optional `ui` feature of a declared feature crate may use the L4 UI crates.
+            if is_ui_feature_edge(&table, pkg, dep) {
                 continue;
             }
             let dep_level = layer_of(&table, &dep.dir).unwrap_or(i64::MAX);
@@ -267,7 +294,17 @@ pub fn boundaries(args: &[String]) -> Result<(), String> {
         // Headless layers L0-L3 must not reach a UI crate, directly or transitively.
         if level.is_some_and(|l| l <= 3) {
             let mut seen = BTreeSet::new();
-            let mut stack = vec![pkg.name.clone()];
+            // A declared UI-feature crate is walked through its non-optional edges only
+            let mut stack = if table.ui_features.contains(&pkg.dir) {
+                seen.insert(pkg.name.clone());
+                pkg.deps
+                    .iter()
+                    .filter(|d| !pkg.optional.contains(*d))
+                    .cloned()
+                    .collect()
+            } else {
+                vec![pkg.name.clone()]
+            };
             // Depth-first walk over the resolved graph.
             while let Some(name) = stack.pop() {
                 // The first visit expands the node; repeats are skipped to stay linear.
@@ -578,5 +615,42 @@ mod tests {
         );
         std::fs::write(bad.join("features/b/src/contributions.rs"), src("x.z")).unwrap();
         assert!(duplicates(&args(&bad)).is_ok());
+    }
+
+    /// A package with the given optional dependencies.
+    fn package(name: &str, dir: &str, optional: &[&str]) -> Package {
+        Package {
+            name: name.to_owned(),
+            dir: dir.to_owned(),
+            deps: optional.iter().map(|d| (*d).to_owned()).collect(),
+            optional: optional.iter().map(|d| (*d).to_owned()).collect(),
+        }
+    }
+
+    #[test]
+    fn only_the_optional_ui_edge_of_a_declared_ui_feature_may_reach_l4() {
+        // Criterion: a declared feature's optional edge to the kit passes; the same edge elsewhere, or a
+        // non-optional one, does not.
+        let table = Table {
+            layers: vec![("features".into(), 3), ("crates/ui-kit".into(), 4)],
+            exempt: vec![],
+            headless: vec![],
+            native: vec![],
+            ui_features: vec!["features/domain/main-window".into()],
+            libs: BTreeMap::new(),
+        };
+        let kit = package("sx-ui-kit", "crates/ui-kit", &[]);
+        let declared = package("main-window", "features/domain/main-window", &["sx-ui-kit"]);
+        let other = package("history", "features/domain/history", &["sx-ui-kit"]);
+        let mut required = package("main-window", "features/domain/main-window", &[]);
+        required.deps.push("sx-ui-kit".into());
+        assert_eq!(
+            [
+                is_ui_feature_edge(&table, &declared, &kit),
+                is_ui_feature_edge(&table, &other, &kit),
+                is_ui_feature_edge(&table, &required, &kit)
+            ],
+            [true, false, false]
+        );
     }
 }

@@ -343,7 +343,7 @@ impl Shell {
 
     /// Draws the open windows' content into the root `ui`.
     pub fn ui(&mut self, ui: &mut egui::Ui) {
-        render_main(ui, &self.theme);
+        self.draw_main(ui);
         self.draw_areas(ui);
         self.draw_windows(ui.ctx());
         self.draw_dialog(ui.ctx());
@@ -393,6 +393,35 @@ impl Shell {
                 windows.show(kind, ui, &mut cx);
             });
         }
+    }
+
+    /// Draws the Main window: its registered content, or the placeholder until a feature registers one.
+    fn draw_main(&mut self, ui: &mut egui::Ui) {
+        // The registered content replaces the placeholder
+        if self.windows.has(ViewportKind::Main) {
+            self.draw_main_content(ui);
+        } else {
+            render_main(ui, &self.theme);
+        }
+    }
+
+    /// Draws the registered Main content with the same context the other windows get.
+    fn draw_main_content(&mut self, ui: &mut egui::Ui) {
+        let view = self.dispatcher.view();
+        let Self {
+            theme,
+            i18n,
+            intents,
+            windows,
+            ..
+        } = self;
+        let mut cx = WindowCx {
+            theme,
+            view: &view,
+            i18n,
+            intents,
+        };
+        windows.show(ViewportKind::Main, ui, &mut cx);
     }
 
     /// Draws the front prompt in the dialog window and queues the user's answer.

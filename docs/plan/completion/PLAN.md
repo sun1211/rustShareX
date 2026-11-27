@@ -1714,9 +1714,9 @@ Blockers: -
 
 ### Lane B · UI critical path: widgets → shell → E2E harness → every screen and its E2E suite
 
-Current step: B-9 (DOING: logic done, UI layout and wiring remain)
-Last completed: B-8b (2026-11-27; `cargo xtask ci` exit 0, 2611 tests pass, 0 fail)
-Next action: B-9 · `features/domain/main-window` `ui` feature · layout, thumbnail grid, flyout, register the Main viewport in `crates/shell`, wire catalog and desktop · `cargo test -p sx-feature-main-window` + `cargo run -p sharex-desktop`
+Current step: none; next in lane B: B-10
+Last completed: B-9 (2026-11-27; `cargo xtask ci` exit 0, 2652 tests pass, 0 fail)
+Next action: B-10 (R5-20) · `apps/desktop/tests/e2e/` · port the 11 main-window/tray/menu E2E files; fix the nav-disabled Capabilities gap first · `cargo xtask e2e --suite <file>`
 
 | Step | Status (TODO/DOING/DONE/BLOCKED) | Check result | Notes |
 |------|----------------------------------|--------------|-------|
@@ -1729,7 +1729,7 @@ Next action: B-9 · `features/domain/main-window` `ui` feature · layout, thumbn
 | B-7 R5-16a first E2E | DONE | `cargo xtask ci` exit 0, 2482 tests; `cargo xtask e2e --suite harness --suite smoke --suite app_lifecycle --suite log_file` ran 20/20 runs green, no leaked app; real tests: harness 2, smoke 1, app_lifecycle 3 (sandbox writes no files, `-multi` independent instance, Rust-only second launch forwards and exits 0), log_file 1 (start-up line reaches `Logs/ShareX-Log-yyyy-MM.txt` as JSON `{level,message,time}`); E2E-REPORT rows updated | M2 reached for what the app does today. Ported with `$TS` names but `#[ignore]` (reason on each): 3 harness, 5 smoke (display fake R5-13, overlay B-24, hotkeys B-18), 10 app_lifecycle (PersonalPath.cfg/policy/Portable, tray/window state, settings flush, `-AutoClose`, policies), 1 log_file (error window/panic hook). Logger changed to the original format (monthly file, JSON lines). Each ignored test must be un-ignored by the card named in its reason |
 | B-8a R5-05 widgets | DONE | pass (2026-11-27): `cargo xtask ci` exit 0, 2570 tests; `cargo test -p sx-ui-kit` 103; `gen-theme --check` exit 0; port-count R5-05 28 ported + 8 dropped + 5 deferred | All App. B §2 widgets + 38 kit tests wired. NOT VERIFIED: wgpu pixel tests, Win/Linux rendering, custom hover-hint overlay (`handoffs/R5-05.md`). |
 | B-8b R5-06b shell rest | DONE | pass (2026-11-27): `cargo xtask ci` exit 0, 2611 tests; `cargo test -p sx-shell` 44; port-count R5-06 ported 15 of 29 (rest belong to later cards) | 69 window kinds, registry, intents, menus, toasts, progress, prompts S-COM-01..05, e2e determinism. NOT BUILT: tray_model, per-screen sizes, bounds persistence (`handoffs/R5-06.md`). |
-| B-9 R5-09 | DOING | partial (2026-11-27): logic only; `cargo xtask ci` exit 0; 8 main-window + 2 tray tests; trace 0 unit gaps; port-count 8 of 26 | Layout, wiring, `ui` feature, kittests, E2E not built yet (`handoffs/R5-09.md`). |
+| B-9 R5-09 | DONE | pass (2026-11-27): `cargo xtask ci` exit 0, 2652 tests; trace R5-09 0 unit gaps; port-count 26 ported | Main window UI, tray rows, shell Main content wired; real app runs, no log errors. Gaps in `handoffs/R5-09.md` (nav disabled by default Capabilities, placeholder thumbnails, no E2E yet). |
 | B-10 R5-20 | TODO | | |
 | B-11 R5-10 | TODO | | waits for C-20 |
 | B-12 R5-11 | TODO | | OI-B1 |

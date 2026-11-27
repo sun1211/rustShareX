@@ -6359,9 +6359,12 @@ dependencies = [
  "sx-control",
  "sx-e2e-client",
  "sx-feature-auto-capture",
+ "sx-feature-main-window",
  "sx-feature-recording",
  "sx-feature-settings",
+ "sx-feature-tray",
  "sx-kernel",
+ "sx-menu-model",
  "sx-platform",
  "sx-shell",
 ]
@@ -6774,6 +6777,7 @@ dependencies = [
  "sx-feature-hotkeys",
  "sx-feature-jobs",
  "sx-feature-logs",
+ "sx-feature-main-window",
  "sx-feature-notifications",
  "sx-feature-permissions",
  "sx-feature-recent",
@@ -6974,7 +6978,15 @@ dependencies = [
 name = "sx-feature-main-window"
 version = "0.0.0"
 dependencies = [
+ "egui",
+ "egui_kittest",
  "serde_json",
+ "sx-contracts",
+ "sx-feature-main-window",
+ "sx-kernel",
+ "sx-menu-model",
+ "sx-shell",
+ "sx-ui-kit",
 ]
 
 [[package]]
@@ -7089,6 +7101,7 @@ version = "0.0.0"
 dependencies = [
  "sx-contracts",
  "sx-menu-model",
+ "sx-platform",
 ]
 
 [[package]]
