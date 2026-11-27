@@ -133,7 +133,7 @@ pub fn all(builder: KernelBuilder, platform: &Platform, cfg: CatalogConfig) -> (
         .add(AutoCapture::new(platform, cfg.shot_sink))
         .add(Recording::new(platform, cfg.os, cfg.arch, cfg.path_env))
         .add(Update::new(platform, &cfg.version))
-        .add(Upload::new(Arc::clone(&cfg.clock), &cfg.version))
+        .add(Upload::new(Arc::clone(&cfg.clock), &cfg.version).with_platform(platform))
         .add(MainWindowFeature);
     // The video tools join only when their adapters exist.
     let builder = match cfg.video {

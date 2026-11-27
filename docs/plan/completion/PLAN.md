@@ -1780,9 +1780,9 @@ Blockers: -
 
 ### Lane C · Headless: composition tests, uploads, benchmarks, process streaming, library tails, fuzz, oracle
 
-Current step: C-7 (R7-04)
-Last completed: C-6 (2026-11-27; `cargo xtask ci` exit 0)
-Next action: C-7 (R7-04) · `features/domain/upload` · settings-document bridge via `Upload::with_store`, HttpClient→Transport adapter, account/MEGA commands · `cargo test -p sx-feature-upload` + `cargo xtask trace --card R7-04 --verbose`
+Current step: C-8 (R7-06)
+Last completed: C-7 (2026-11-27; `cargo xtask ci` exit 0)
+Next action: C-8 (R7-06) · `libs/uploaders` / `features/domain/upload` destinations · per the C-8 spec · its check command; also extend `features/domain/upload/tests/robustness.rs` to the 12 account/MEGA commands
 
 | Step | Status (TODO/DOING/DONE/BLOCKED) | Check result | Notes |
 |------|----------------------------------|--------------|-------|
@@ -1792,7 +1792,7 @@ Next action: C-7 (R7-04) · `features/domain/upload` · settings-document bridge
 | C-4 R4-13d | DONE | pass | 58 `$TS` cases: 36 ported/covered, 10 dropped (Electron-only), 12 deferred to the cards that build those features (`handoffs/R4-13.md`). 3 bugs fixed: hotkeys toggle never reached notifications; 2 recorder jobs lacked `windows.detect`; ClipboardViewer wrongly needed `clipboard.alt-format`. `port-count` now checks `Ports:` tags. |
 | C-5 R2-08 | DONE | pass (2026-11-27): `cargo xtask ci` exit 0; AES (FIPS 197 vectors, mutation-checked) + OAuth registrations table (empty until ADR 0015); 3 http tests | Live MEGA/S3 runs NOT VERIFIED (need credentials). |
 | C-6 R7-02 | DONE | pass (2026-11-27): `cargo xtask ci` exit 0; `libs/uploaders/src/stream.rs`, 5 tests; trace R7-02 15 ids | FS-10-01..11 open until C-7. |
-| C-7 R7-04 | DOING | partial (2026-11-27): `cargo xtask ci` exit 0; `features/domain/upload` Feature (13 commands), config, accounts, MEGA, custom uploader, catalog wired; trace 20 ids 0 gaps | Remaining: settings-document bridge (`Upload::with_store`), account/MEGA commands (need HttpClient→Transport adapter), test-upload command, page status (`handoffs/R7-04.md`). |
+| C-7 R7-04 | DONE | pass (2026-11-27): `cargo xtask ci` exit 0; upload Feature (config, accounts, MEGA, custom, settings bridge, test command); trace R7-04 20 ids 0 gaps | Left to later cards: real custom-uploader engine, MEGA protocol (R7-10), provider logins (R7-06..11), `import_opened` dialog. Robustness test not yet extended to the 12 new commands. Live OAuth/MEGA NOT VERIFIED. |
 | C-8 R7-06 | TODO | | |
 | C-9 R7-07 | TODO | | |
 | C-10 R7-08 | TODO | | |

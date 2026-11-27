@@ -133,6 +133,8 @@ impl Session {
             .env("SHAREX_CONTROL_PORT", port.to_string())
             .env("SHAREX_CONTROL_TOKEN", &token)
             .env("SHAREX_E2E_SHELL_STUB", "1")
+            // The app ends itself when this test process exits without closing it.
+            .env("SHAREX_E2E_PARENT_PID", std::process::id().to_string())
             .stdout(Stdio::from(log_file.try_clone().map_err(|e| e.to_string())?))
             .stderr(Stdio::from(log_file));
         // Tests may run in parallel, so there is no single-instance forwarding unless asked for

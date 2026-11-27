@@ -5,3 +5,4 @@ pub mod capabilities;
 pub mod hotkey_status;
 pub mod task_list;
 pub mod uploaders_config_view;
+pub mod uploaders_document;

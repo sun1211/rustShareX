@@ -96,3 +96,55 @@ fn the_syntax_test_and_the_config_view_mask_secrets() {
     let inspected = serde_json::to_string(k.view().get::<UploadState>().unwrap()).unwrap();
     assert!(!inspected.contains("topsecretvalue"));
 }
+
+/// A destination for the Vgyme page that is ready once its user key is non-empty.
+struct VgymeReady;
+
+impl sx_uploaders::types::Destination for VgymeReady {
+    fn id(&self) -> &str {
+        "image:Vgyme"
+    }
+    fn check_config(&self, config: &dyn sx_uploaders::types::ConfigSource) -> bool {
+        // The same rule as the `$TS` Vgyme definition: a key must be set
+        config.text("vgymeUserKey").is_some_and(|k| !k.is_empty())
+    }
+    fn plan(
+        &self,
+        _input: &sx_uploaders::types::UploadInput<'_>,
+        _config: &dyn sx_uploaders::types::ConfigSource,
+    ) -> Result<Vec<sx_uploaders::types::Operation>, sx_uploaders::types::PlanError> {
+        Err(sx_uploaders::types::PlanError::Unsupported(
+            "not planned here".into(),
+        ))
+    }
+    fn map_results(
+        &self,
+        _results: &[sx_uploaders::types::OperationResult],
+    ) -> sx_uploaders::types::UploadResult {
+        sx_uploaders::types::UploadResult::default()
+    }
+}
+
+/// Covers: [F-CU-12][S-DEST-01]
+#[test]
+fn a_page_is_ready_once_its_destination_validates_the_document() {
+    // Criterion: `$status` follows the registry validator over the live document, not a constant
+    let mut registry = sx_uploaders::registry::Registry::new();
+    registry.register(Box::new(VgymeReady)).unwrap();
+    let feature = Upload::new(Arc::new(FakeClock::new(1, 0)), "21.0.0").with_registry(registry);
+    let mut k = TestKernel::with(KernelBuilder::new().add(feature))
+        .platform(fake_platform())
+        .start()
+        .unwrap();
+    let before = ui(&mut k, "upload.config.view", json!({}));
+    assert_eq!(before["$status"]["vgyme"], json!(false));
+    ui(
+        &mut k,
+        "upload.config.set",
+        json!({"path": "VgymeUserKey", "value": "abc"}),
+    );
+    let after = ui(&mut k, "upload.config.view", json!({}));
+    assert_eq!(after["$status"]["vgyme"], json!(true));
+    // A page whose destination is not registered stays not ready
+    assert_eq!(after["$status"]["imgur"], json!(false));
+}

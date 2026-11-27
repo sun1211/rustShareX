@@ -13,16 +13,17 @@ use serde_json::json;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
-use sx_contracts::events::settings::SettingsChanged;
+use sx_contracts::events::settings::{SettingsChanged, UploadersEdited};
 use sx_contracts::events::tasks::TaskCompleted;
 use sx_contracts::ids::DestinationId;
 use sx_contracts::shared::app_config_view::AppConfigView;
 use sx_contracts::shared::uploaders_config_view::UploadersConfigView;
+use sx_contracts::shared::uploaders_document::{UploadersDocument, UploadersDraft};
 use sx_kernel::message::message;
 use sx_kernel::persist::debounce;
 use sx_kernel::redact::redact;
 use sx_kernel::{Command, CommandError, CommandMeta, CommandRequest, Ctx, InstallError, Installer};
-use sx_sharex_json::{Value, read_json};
+use sx_sharex_json::{Value, WriteOptions, read_json, write_json};
 
 /// How long a burst of changes waits before one save (flow 02 §5).
 pub const SAVE_DEBOUNCE: Duration = Duration::from_millis(500);
@@ -116,6 +117,19 @@ fn refresh_views(ctx: &mut Ctx, deps: &SettingsDeps) -> Result<(), CommandError>
         };
     })?;
     ctx.write::<UploadersConfigView, _>(|v| *v = uploaders)?;
+    // The upload feature reads the document as text; an unloaded (null) document is published as empty.
+    let text = if docs.uploaders.is_null() {
+        String::new()
+    } else {
+        write_json(&docs.uploaders, WriteOptions::default()).unwrap_or_default()
+    };
+    ctx.write::<UploadersDocument, _>(|d| {
+        // Only a changed text moves the revision, so the upload feature reloads only when it must.
+        if d.text != text {
+            d.text = text;
+            d.revision += 1;
+        }
+    })?;
     Ok(())
 }
 
@@ -702,6 +716,14 @@ pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     ins.command::<Cleanup>()?;
     install_import::install(ins)?;
     ins.command::<TaskFinished>()?;
+    ins.command::<ApplyUploaders>()?;
+    // An edit made on the upload pages becomes the settings document and is saved like any other change.
+    ins.subscribe::<UploadersEdited>(|_event, _view, reactions| {
+        reactions.enqueue(CommandRequest {
+            id: ApplyUploaders::ID.into(),
+            params: json!({}),
+        });
+    });
     // F-TASK-08: a finished task asks for the save; the command decides by the setting.
     ins.subscribe::<TaskCompleted>(|_event, _view, reactions| {
         reactions.enqueue(CommandRequest {
@@ -743,6 +765,57 @@ impl Command for TaskFinished {
         if wanted {
             save_kinds(ctx, &deps, &Kind::ALL)?;
         }
+        Ok(())
+    }
+}
+
+/// Params of `settings.uploaders.apply`: none (the draft is a shared slice).
+#[derive(Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct ApplyUploadersParams {}
+
+/// Takes the upload feature's draft over as the uploaders document. Only the `UploadersEdited` reaction sends it.
+pub struct ApplyUploaders;
+
+impl Command for ApplyUploaders {
+    const ID: &'static str = "settings.uploaders.apply";
+    type Params = ApplyUploadersParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta {
+            origins: &[],
+            reaction_safe: true,
+            ..CommandMeta::new("cmd.settings.uploaders.apply")
+        }
+    }
+
+    fn run(ctx: &mut Ctx, _p: ApplyUploadersParams) -> Result<(), CommandError> {
+        let deps = env(ctx)?;
+        // Nothing can be applied before the first load.
+        if ctx.read::<SettingsDocs>()?.uploaders.is_null() {
+            return Err(CommandError::Disabled(message("settings.not_loaded")));
+        }
+        let text = ctx.read::<UploadersDraft>()?.text.clone();
+        let doc = read_json(&text).map_err(|_| CommandError::InvalidParams("draft".to_owned()))?;
+        // The schema must accept the whole document, as it does for `settings.set`.
+        sx_config::decode_class(Kind::Uploaders.class(), &doc)
+            .map_err(|_| CommandError::InvalidParams("draft".to_owned()))?;
+        ctx.write::<SettingsDocs, _>(|d| d.uploaders = doc)?;
+        refresh_views(ctx, &deps)?;
+        ctx.emit(SettingsChanged {
+            section: Kind::Uploaders.section().to_owned(),
+        });
+        // The same debounced save as a `settings.set` (F-SET-13).
+        debounce(
+            ctx,
+            "settings.save.uploaders",
+            SAVE_DEBOUNCE,
+            CommandRequest {
+                id: "settings.save".into(),
+                params: json!({ "kind": Kind::Uploaders.section() }),
+            },
+        );
         Ok(())
     }
 }

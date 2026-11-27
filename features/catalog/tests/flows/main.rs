@@ -10,3 +10,4 @@ mod fs16_notifications;
 mod fs17_history;
 mod hotkeys_workflows_jobs;
 mod recovery_tasks;
+mod upload_settings_bridge;

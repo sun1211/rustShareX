@@ -4,7 +4,9 @@
 //! `listDestinationChoices`. The services take their platform pieces (transport, launcher, receiver, clock, random) as injected
 //! parts, so tests drive them with the real code over scripted exchanges and the platform fakes.
 
+pub mod account_commands;
 pub mod accounts;
+pub mod bridge;
 pub mod choices;
 pub mod commands;
 pub mod config;
@@ -15,21 +17,30 @@ pub mod pages;
 pub mod prompts;
 pub mod providers;
 pub mod state;
+pub mod transport;
 
 pub use accounts::{AccountDeps, AccountService, CALLBACK_URL, FAILED_MESSAGE, NO_KEY_MESSAGE};
 pub use config::{MemoryStore, Refusal, SECRET_MASK, UploaderConfig, UploadersStore};
 pub use providers::Flavour;
 
 use custom::{CustomUploaderService, EngineResult, UploadEngine, UploadRequest};
+use mega::{DestinationActions, Folder, MegaClient, MegaError, MegaSession};
 pub use state::UploadState;
 use state::{UploadDeps, UploadEnv};
 use std::sync::{Arc, Mutex};
+use sx_contracts::shared::uploaders_document::UploadersDraft;
 use sx_kernel::{Feature, FeatureKind, InstallError, Installer};
 use sx_platform::time::{Clock, Random};
 use sx_sharex_json::Value;
+use sx_uploaders::registry::Registry;
+use sx_uploaders::types::MapConfig;
+use sx_uploaders::validate::validate_destination;
 
 /// The message of a test upload while the task pipeline has not registered its engine.
 const NO_ENGINE: &str = "The upload engine is not available yet.";
+
+/// The message of every MEGA call until the protocol is implemented (R7-10).
+const NO_MEGA: &str = "MEGA is not available in this build yet.";
 
 /// Entropy for the URL syntax test: a xorshift stream seeded from the clock (the syntax test needs no secure randomness).
 struct ClockRandom {
@@ -78,6 +89,75 @@ impl UploadEngine for NoEngine {
 /// The feature.
 pub struct Upload {
     env: UploadEnv,
+    /// What the builders need to make the services again.
+    parts: Parts,
+}
+
+/// The platform pieces the account flows use.
+#[derive(Clone)]
+struct Net {
+    http: Arc<dyn sx_platform::net::HttpClient>,
+    launcher: Arc<dyn sx_platform::launcher::Launcher>,
+    receiver: Arc<dyn sx_platform::net::OAuthRedirectReceiver>,
+}
+
+/// The inputs the services are built from.
+#[derive(Clone)]
+struct Parts {
+    store: Arc<dyn UploadersStore>,
+    bridge: Option<Arc<bridge::SyncedStore>>,
+    clock: Arc<dyn Clock>,
+    version: String,
+    registry: Arc<Registry>,
+    engine: Arc<dyn UploadEngine>,
+    mega: Arc<dyn MegaClient>,
+    net: Option<Net>,
+}
+
+/// The MEGA client until R7-10 implements the protocol: every call says so.
+struct UnavailableMega;
+
+impl MegaClient for UnavailableMega {
+    fn login(&self, _: &str, _: &str, _: Option<&str>) -> Result<MegaSession, MegaError> {
+        Err(MegaError {
+            code: -1,
+            message: NO_MEGA.to_owned(),
+        })
+    }
+
+    fn folders(&self, _: &MegaSession, _: &str) -> Result<Vec<Folder>, MegaError> {
+        Err(MegaError {
+            code: -1,
+            message: NO_MEGA.to_owned(),
+        })
+    }
+}
+
+/// The document as the validator's config: scalar members by their camelCase name (the `$TS` property names).
+fn doc_config(doc: &Value) -> MapConfig {
+    let mut pairs: Vec<(String, String)> = Vec::new();
+    // Only top-level scalars are settings a destination checks; accounts and lists are objects.
+    if let Some(object) = doc.as_object() {
+        // One pair per scalar member
+        for (key, value) in object.iter() {
+            // Only scalars become text; nested members are skipped
+            let text = match value {
+                Value::String(s) => s.clone(),
+                Value::Bool(b) => b.to_string(),
+                Value::Number(n) => n.to_string(),
+                // Null, lists and objects carry no plain text
+                Value::Null | Value::Array(_) | Value::Object(_) => continue,
+            };
+            let mut chars = key.chars();
+            let name: String = chars
+                .next()
+                .map(|c| c.to_lowercase().chain(chars).collect())
+                .unwrap_or_default();
+            pairs.push((name, text));
+        }
+    }
+    let refs: Vec<(&str, &str)> = pairs.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+    MapConfig::from_pairs(&refs)
 }
 
 impl Upload {
@@ -85,20 +165,106 @@ impl Upload {
     pub fn new(clock: Arc<dyn Clock>, version: &str) -> Self {
         let doc = sx_config::default_value("UploadersConfig")
             .unwrap_or(Value::Object(sx_sharex_json::Object::new()));
-        Self::with_store(Arc::new(MemoryStore::new(doc)), clock, version)
+        let store = Arc::new(bridge::SyncedStore::new(doc));
+        Self::build(Parts {
+            store: store.clone(),
+            bridge: Some(store),
+            clock,
+            version: version.to_owned(),
+            registry: Arc::new(Registry::new()),
+            engine: Arc::new(NoEngine),
+            mega: Arc::new(UnavailableMega),
+            net: None,
+        })
     }
 
-    /// The feature over the given document store (the settings feature's, once bridged).
+    /// The feature over the given document store (no link to the settings feature).
     pub fn with_store(store: Arc<dyn UploadersStore>, clock: Arc<dyn Clock>, version: &str) -> Self {
-        let random = Arc::new(ClockRandom {
+        Self::build(Parts {
+            store,
+            bridge: None,
             clock,
+            version: version.to_owned(),
+            registry: Arc::new(Registry::new()),
+            engine: Arc::new(NoEngine),
+            mega: Arc::new(UnavailableMega),
+            net: None,
+        })
+    }
+
+    /// The same feature validating pages against `registry` (the destinations register themselves into it).
+    pub fn with_registry(self, registry: Registry) -> Self {
+        Self::build(Parts {
+            registry: Arc::new(registry),
+            ..self.parts
+        })
+    }
+
+    /// The same feature running the custom uploader tests through `engine`.
+    pub fn with_engine(self, engine: Arc<dyn UploadEngine>) -> Self {
+        Self::build(Parts { engine, ..self.parts })
+    }
+
+    /// The same feature talking to MEGA through `mega`.
+    pub fn with_mega(self, mega: Arc<dyn MegaClient>) -> Self {
+        Self::build(Parts { mega, ..self.parts })
+    }
+
+    /// The same feature with the account flows running over the platform's HTTP client, launcher and loopback receiver.
+    pub fn with_platform(self, platform: &sx_platform::bundle::Platform) -> Self {
+        Self::build(Parts {
+            net: Some(Net {
+                http: Arc::clone(&platform.http),
+                launcher: Arc::clone(&platform.launcher),
+                receiver: Arc::clone(&platform.oauth),
+            }),
+            ..self.parts
+        })
+    }
+
+    /// The services over the parts.
+    fn build(parts: Parts) -> Self {
+        let random = Arc::new(ClockRandom {
+            clock: Arc::clone(&parts.clock),
             state: Mutex::new(0),
         });
-        // No destination is configured until the registry validator is wired
-        let config = UploaderConfig::new(store.clone(), Box::new(|_, _| false));
-        let custom = CustomUploaderService::new(store, Arc::new(NoEngine), random, version);
+        let registry = Arc::clone(&parts.registry);
+        // A page is ready when a destination of the registry accepts the document
+        let config = UploaderConfig::new(
+            parts.store.clone(),
+            Box::new(move |id, doc| validate_destination(&registry, id, &doc_config(doc))),
+        );
+        let custom = CustomUploaderService::new(
+            parts.store.clone(),
+            Arc::clone(&parts.engine),
+            random.clone(),
+            &parts.version,
+        );
+        // The account flows exist only with the platform pieces
+        let accounts = parts.net.as_ref().map(|net| {
+            Arc::new(AccountService::new(AccountDeps {
+                store: parts.store.clone(),
+                transport: Arc::new(transport::PlatformTransport::new(Arc::clone(&net.http))),
+                launcher: Arc::clone(&net.launcher),
+                clock: Arc::clone(&parts.clock),
+                random,
+                receiver: Arc::clone(&net.receiver),
+            }))
+        });
+        let actions = Arc::new(DestinationActions::new(
+            parts.store.clone(),
+            Arc::clone(&parts.mega),
+        ));
         Self {
-            env: UploadEnv(Arc::new(UploadDeps { config, custom })),
+            env: UploadEnv(Arc::new(UploadDeps {
+                config,
+                custom,
+                bridge: parts.bridge.clone(),
+                accounts,
+                actions,
+                folders: Mutex::new(Vec::new()),
+            })),
+            parts,
         }
     }
 }
@@ -121,6 +287,8 @@ impl Feature for Upload {
         ins.slice(false, self.env.clone())?;
         // Counts and indexes only
         ins.slice(true, UploadState::default())?;
+        // The edited document, for the settings feature to take over (serialises its revision only)
+        ins.slice(true, UploadersDraft::default())?;
         commands::install(ins)
     }
 }

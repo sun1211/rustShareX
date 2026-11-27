@@ -58,6 +58,33 @@ pub struct TrayProbe {
     pub picks: TrayPicks,
 }
 
+/// How often the watcher looks at its parent.
+const PARENT_POLL: std::time::Duration = std::time::Duration::from_millis(500);
+
+/// Blocks until `parent_id` stops returning `expected`; true once it changed (the launcher is gone).
+fn watch_parent(expected: u32, every: std::time::Duration, mut parent_id: impl FnMut() -> u32) -> bool {
+    // Poll until the parent id differs: a dead parent leaves the process adopted by init (pid 1 or a subreaper).
+    while parent_id() == expected {
+        std::thread::sleep(every);
+    }
+    true
+}
+
+/// Ends the app when the test process named by `SHAREX_E2E_PARENT_PID` exits without closing it (a per-file session
+/// lives in a static that never drops, so nothing else would stop the app).
+#[cfg(unix)]
+fn spawn_parent_watch(env: &dyn Fn(&str) -> Option<String>) {
+    // Without the variable (a manual run) the app lives on its own.
+    let Some(expected) = env("SHAREX_E2E_PARENT_PID").and_then(|v| v.parse::<u32>().ok()) else {
+        return;
+    };
+    std::thread::spawn(move || {
+        // Returns only once the launcher is gone, then the app exits at once.
+        watch_parent(expected, PARENT_POLL, std::os::unix::process::parent_id);
+        std::process::exit(0);
+    });
+}
+
 /// Starts the listener when both variables are set. The returned hook belongs in the frame loop: it answers the
 /// engine calls on the UI thread and keeps the server alive for as long as the app lives.
 pub fn start(
@@ -69,6 +96,8 @@ pub fn start(
 ) -> Option<crate::app::FrameHook> {
     // No variables, no listener
     let config = ControlConfig::from_env(env)?;
+    #[cfg(unix)]
+    spawn_parent_watch(env);
     let ui = UiBridge::new();
     ui.install(ctx);
     ui.name_viewport(ViewportKind::Main.id());
@@ -105,6 +134,24 @@ pub fn start(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The watcher ends the app once the test process that launched it is gone (the leak of a never-dropped session).
+    #[test]
+    fn orphan_watch_fires_when_the_parent_changes() {
+        let parent = std::sync::atomic::AtomicU32::new(42);
+        let mut polls = 0;
+        // The parent id changes on the third poll, as when the test binary exits and init adopts the app.
+        let fired = watch_parent(42, std::time::Duration::from_millis(1), || {
+            polls += 1;
+            // The third poll sees the parent change
+            if polls == 3 {
+                parent.store(1, std::sync::atomic::Ordering::SeqCst);
+            }
+            parent.load(std::sync::atomic::Ordering::SeqCst)
+        });
+        assert!(fired);
+        assert_eq!(polls, 3);
+    }
 
     /// Rows keep their nesting, enabled state and label; nothing else leaves the process.
     #[test]

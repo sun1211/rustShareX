@@ -3,7 +3,7 @@
 //! Params and outputs are JSON; the services work on the settings document's own value type, so each command converts at
 //! the edge. The commands hold no rules: `UploaderConfig` and `CustomUploaderService` do.
 
-use crate::custom::{ExportedFile, Library, SxcuFile};
+use crate::custom::{ExportedFile, Library, SxcuFile, TestInput};
 use crate::state::{UploadEnv, UploadState};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -75,7 +75,10 @@ macro_rules! command {
 
             fn run(ctx: &mut Ctx, $p: $params) -> Result<$out, CommandError> {
                 let $deps = ctx.read::<UploadEnv>()?.0.clone();
+                // The settings feature's newer document comes first, an edit goes back after the body
+                crate::bridge::pull(ctx, &$deps);
                 let result = $body;
+                crate::bridge::push(ctx, &$deps)?;
                 sync(ctx)?;
                 result
             }
@@ -138,6 +141,33 @@ pub struct FileParam {
     pub name: String,
     /// The text.
     pub text: String,
+}
+
+/// The params of a custom uploader test.
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TestParams {
+    /// The destination type name (`ImageUploader`, …).
+    pub kind: String,
+    /// The uploader's position in the list.
+    pub index: usize,
+    /// The text of a text test.
+    #[serde(default)]
+    pub text: Option<String>,
+    /// A file to send instead of the sample picture.
+    #[serde(default)]
+    pub file: Option<FileParam>,
+    /// A link for shortener and sharing tests.
+    #[serde(default)]
+    pub url: Option<String>,
+    /// The default task settings the test starts from.
+    #[serde(default = "empty_object")]
+    pub settings: Value,
+}
+
+/// `{}`.
+fn empty_object() -> Value {
+    json!({})
 }
 
 /// The syntax test input.
@@ -284,6 +314,35 @@ command!(
     }
 );
 command!(
+    Test,
+    "upload.custom.test",
+    "cmd.upload.custom.test",
+    TestParams,
+    Value,
+    |d, p| {
+        let flag = DestinationFlag::ALL
+            .iter()
+            .copied()
+            .find(|f| f.name() == p.kind)
+            .ok_or_else(|| CommandError::InvalidParams("unknown destination type".to_owned()))?;
+        let base = doc(&p.settings)?;
+        // A file or link replaces the samples
+        let input = TestInput {
+            file: p.file.map(|f| (f.text.into_bytes(), f.name)),
+            url: p.url.clone(),
+        };
+        let outcome = d
+            .custom
+            .test(flag, p.index, p.text.as_deref(), Some(&input), &base);
+        Ok(json!({
+            "status": format!("{:?}", outcome.status),
+            "url": outcome.url,
+            "errors": outcome.errors,
+            "responseText": outcome.response_text,
+        }))
+    }
+);
+command!(
     TestSyntax,
     "upload.custom.testSyntax",
     "cmd.upload.custom.testSyntax",
@@ -308,5 +367,7 @@ pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     ins.command::<Select>()?;
     ins.command::<Import>()?;
     ins.command::<Export>()?;
-    ins.command::<TestSyntax>()
+    ins.command::<Test>()?;
+    ins.command::<TestSyntax>()?;
+    crate::account_commands::install(ins)
 }

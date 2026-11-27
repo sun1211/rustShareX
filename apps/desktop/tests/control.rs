@@ -110,3 +110,38 @@ fn a_port_without_a_token_opens_nothing() {
     let _ = app.wait();
     assert!(refused);
 }
+
+/// Whether a process still exists (`kill -0` sends no signal).
+fn alive(pid: &str) -> bool {
+    Command::new("kill")
+        .args(["-0", pid])
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
+/// An app whose launching process exits without closing it ends itself (the leak of a never-dropped test session).
+#[cfg(unix)]
+#[test]
+fn the_app_ends_when_its_launcher_exits_without_closing_it() {
+    // The shell is the launcher: it names itself as the parent, starts the app in the background and exits.
+    let script = format!(
+        "SHAREX_E2E_PARENT_PID=$$ SHAREX_CONTROL_PORT={} SHAREX_CONTROL_TOKEN=orphan {} -sandbox -multi >/dev/null 2>&1 & echo $!",
+        free_port(),
+        env!("CARGO_BIN_EXE_sharex-desktop"),
+    );
+    let output = Command::new("sh").args(["-c", &script]).output().unwrap();
+    let pid = String::from_utf8(output.stdout).unwrap().trim().to_owned();
+    assert!(!pid.is_empty(), "the shell printed no pid");
+    let deadline = Instant::now() + Duration::from_secs(15);
+    // Wait for the watcher to notice the launcher is gone.
+    while alive(&pid) && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let still_alive = alive(&pid);
+    // A survivor would leak: stop it by pid before failing.
+    if still_alive {
+        let _ = Command::new("kill").arg(&pid).status();
+    }
+    assert!(!still_alive, "the app outlived its launcher");
+}

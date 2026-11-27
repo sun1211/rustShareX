@@ -20,3 +20,4 @@ settings-import_unreadable = The settings backup could not be read.
 settings-import_wrong_password = The password is wrong.
 settings-import_no_cipher = Secrets cannot be imported on this build.
 settings-hint-antivirus-or-folder-access = Antivirus or Controlled Folder Access may be blocking the settings folder.
+cmd-settings-uploaders-apply = Apply the edited uploader settings

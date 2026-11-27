@@ -1233,3 +1233,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
 | (not ported) | | | not ported | not ported | not ported | |
+
+## Leak fix: the app ends with its launcher  (Rust: apps/desktop/tests/control.rs `the_app_ends_when_its_launcher_exits_without_closing_it` + unit `orphan_watch_fires_when_the_parent_changes`)
+
+`Session` passes `SHAREX_E2E_PARENT_PID`; the app polls its parent every 500 ms and exits when it changes. macOS: pass (red without the env var). Windows: not implemented (unix only), NOT VERIFIED.

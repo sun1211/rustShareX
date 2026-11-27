@@ -212,7 +212,7 @@ impl ConfigSource for MapConfig {
 }
 
 /// An implementation of one destination. The registry holds these by id.
-pub trait Destination {
+pub trait Destination: Send + Sync {
     /// The registry id (`<kind>:<Name>`).
     fn id(&self) -> &str;
 

@@ -21,6 +21,7 @@ pub use state::{
 use std::sync::Arc;
 use sx_contracts::shared::app_config_view::AppConfigView;
 use sx_contracts::shared::uploaders_config_view::UploadersConfigView;
+use sx_contracts::shared::uploaders_document::UploadersDocument;
 use sx_kernel::{Feature, FeatureKind, InstallError, Installer};
 
 /// The feature. Holds what its commands need (the kernel's job environment does not carry the platform yet).
@@ -57,6 +58,8 @@ impl Feature for Settings {
         // The views other features read.
         ins.slice(true, AppConfigView::default())?;
         ins.slice(true, UploadersConfigView::default())?;
+        // The document as text for the upload feature (serialises its revision only).
+        ins.slice(true, UploadersDocument::default())?;
         commands::install(ins)
     }
 }
