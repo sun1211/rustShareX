@@ -1,0 +1,381 @@
+//! After-capture flags on the real app (flow 06; plan B-15, card R5-19; `$TS` `pipeline-capture-flags.test.ts`).
+//!
+//! Each case sets the pipeline settings, takes one full-screen capture of the 320 x 200 fixture display and checks where
+//! the result lands: the screenshots folder, the clipboard fake, the launcher fake and the generated file name.
+#![cfg(feature = "e2e")]
+#![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
+
+use serde_json::json;
+use std::path::PathBuf;
+use std::sync::OnceLock;
+use sx_e2e_client::harness::screenshot_files;
+use sx_e2e_client::pipeline::{capture_with, configure_pipeline, read_clipboard, saved_names, shell_log};
+use sx_e2e_client::session::{FileSession, SessionOptions, run_test};
+
+static APP: FileSession = OnceLock::new();
+
+/// A display-layout fixture folder of the repository.
+fn fixture(name: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/display-layouts")
+        .join(name)
+        .canonicalize()
+        .expect("the fixture folder exists")
+}
+
+/// The app with the one-display fixture as its screen.
+fn options() -> SessionOptions {
+    SessionOptions {
+        app: env!("CARGO_BIN_EXE_sharex-desktop").into(),
+        env: vec![(
+            "SHAREX_E2E_FAKE_CAPTURE".to_owned(),
+            fixture("single").to_string_lossy().into_owned(),
+        )],
+        ..SessionOptions::default()
+    }
+}
+
+/// The first bytes of a file.
+fn head(path: &std::path::Path, n: usize) -> Vec<u8> {
+    let bytes = std::fs::read(path).expect("the saved file is readable");
+    bytes[..n.min(bytes.len())].to_vec()
+}
+
+/// Covers: [F-PIPE-03][F-PIPE-12][FS-06-01] SaveImageToFile writes the capture to the screenshots folder under the name pattern
+#[test]
+fn writes_the_capture_to_the_screenshots_folder_under_the_name_pattern() {
+    run_test(&APP, &options(), "pipeline_capture_flags", "save", |s| {
+        // 1. Only the save flag acts
+        configure_pipeline(&mut s.client, &s.personal_folder, &json!({}))?;
+        capture_with(&mut s.client, "SaveImageToFile")?;
+        // 2. One file under the pattern name
+        assert_eq!(saved_names(&s.personal_folder), ["shot.png"]);
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Covers: [F-PIPE-09][FS-06-01] CopyImageToClipboard puts the captured picture on the clipboard
+#[test]
+fn puts_the_captured_picture_on_the_clipboard() {
+    run_test(&APP, &options(), "pipeline_capture_flags", "copy image", |s| {
+        configure_pipeline(&mut s.client, &s.personal_folder, &json!({}))?;
+        capture_with(&mut s.client, "CopyImageToClipboard")?;
+        let clip = read_clipboard(&mut s.client)?;
+        assert!(clip.has_image);
+        // The capture is the 320 x 200 fixture display
+        assert_eq!(clip.image_size, Some((320, 200)));
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Covers: [F-PIPE-17][FS-06-01] CopyFilePathToClipboard copies the saved file's full path as text
+#[test]
+fn copies_the_saved_files_full_path_as_text() {
+    run_test(&APP, &options(), "pipeline_capture_flags", "copy path", |s| {
+        // Save the file and copy its path, then the clipboard holds that path as text
+        configure_pipeline(&mut s.client, &s.personal_folder, &json!({}))?;
+        capture_with(&mut s.client, "SaveImageToFile, CopyFilePathToClipboard")?;
+        let saved = screenshot_files(&s.personal_folder);
+        assert_eq!(
+            read_clipboard(&mut s.client)?.text,
+            Some(saved[0].to_string_lossy().into_owned())
+        );
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Covers: [F-PIPE-18][FS-06-01] CopyFolderPathToClipboard copies the folder of the saved file as text
+#[test]
+fn copies_the_folder_of_the_saved_file_as_text() {
+    run_test(&APP, &options(), "pipeline_capture_flags", "copy folder", |s| {
+        // Save the file and copy its folder, then the clipboard holds the folder as text
+        configure_pipeline(&mut s.client, &s.personal_folder, &json!({}))?;
+        capture_with(&mut s.client, "SaveImageToFile, CopyFolderPathToClipboard")?;
+        let saved = screenshot_files(&s.personal_folder);
+        let folder = saved[0].parent().expect("the file has a folder");
+        assert_eq!(
+            read_clipboard(&mut s.client)?.text,
+            Some(folder.to_string_lossy().into_owned())
+        );
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Covers: [F-PIPE-19][FS-06-01] ShowInExplorer reveals the saved file in the file manager
+#[test]
+fn reveals_the_saved_file_in_the_file_manager() {
+    run_test(&APP, &options(), "pipeline_capture_flags", "reveal", |s| {
+        // Save the file and ask to reveal it, then the shell fake saw exactly that path
+        configure_pipeline(&mut s.client, &s.personal_folder, &json!({}))?;
+        capture_with(&mut s.client, "SaveImageToFile, ShowInExplorer")?;
+        let reveals: Vec<String> = shell_log(&mut s.client)?
+            .into_iter()
+            .filter(|e| e.kind == "reveal")
+            .map(|e| e.target)
+            .collect();
+        let saved: Vec<String> = screenshot_files(&s.personal_folder)
+            .iter()
+            .map(|p| p.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(reveals, saved);
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Covers: [F-PIPE-31][FS-06-11] custom time zone in the name pattern: %h reads the chosen zone when UseCustomTimeZone is on
+#[test]
+#[ignore = "the pipeline name pattern has no custom time zone setting yet: B-16 (settings window) owns UseCustomTimeZone"]
+fn h_reads_the_chosen_zone_when_use_custom_time_zone_is_on_and_the_local_clock_when_it_is_off() {
+    panic!("not ported yet: see the ignore reason");
+}
+
+/// Covers: [F-PIPE-14][FS-06-01] SaveThumbnailImageToFile writes a thumbnail next to the picture as a JPEG with the suffix on the name
+#[test]
+fn writes_a_thumbnail_next_to_the_picture_as_a_jpeg_with_the_suffix_on_the_name() {
+    run_test(&APP, &options(), "pipeline_capture_flags", "thumbnail", |s| {
+        configure_pipeline(
+            &mut s.client,
+            &s.personal_folder,
+            &json!({ "thumbnailWidth": 80, "thumbnailHeight": 0, "thumbnailName": "-small" }),
+        )?;
+        capture_with(&mut s.client, "SaveImageToFile, SaveThumbnailImageToFile")?;
+        // The picture and its thumbnail sit side by side
+        assert_eq!(saved_names(&s.personal_folder), ["shot-small.jpg", "shot.png"]);
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Covers: [F-PIPE-14][FS-06-01] with ThumbnailCheckSize a picture smaller than the thumbnail is not thumbnailed
+#[test]
+fn with_thumbnail_check_size_a_picture_smaller_than_the_thumbnail_is_not_thumbnailed() {
+    run_test(
+        &APP,
+        &options(),
+        "pipeline_capture_flags",
+        "thumbnail check",
+        |s| {
+            // The 320 x 200 capture is below the 400 px thumbnail width, so only the picture is written
+            configure_pipeline(
+                &mut s.client,
+                &s.personal_folder,
+                &json!({ "thumbnailWidth": 400, "thumbnailName": "-small", "thumbnailCheckSize": true }),
+            )?;
+            capture_with(&mut s.client, "SaveImageToFile, SaveThumbnailImageToFile")?;
+            assert_eq!(saved_names(&s.personal_folder), ["shot.png"]);
+            Ok(())
+        },
+    )
+    .unwrap();
+}
+
+/// Covers: [F-PIPE-15][FS-06-01] PerformActions runs an active external program on the saved file
+#[test]
+#[ignore = "the pipeline settings carry no external programs list: B-16 (settings window, actions tab) owns it"]
+fn runs_an_active_external_program_on_the_saved_file() {
+    panic!("not ported yet: see the ignore reason");
+}
+
+/// Covers: [F-PIPE-10][FS-06-01] PinToScreen opens a pin window with the captured picture
+#[test]
+#[ignore = "the pin window is built by B-27 (pin to screen)"]
+fn opens_a_pin_window_with_the_captured_picture() {
+    panic!("not ported yet: see the ignore reason");
+}
+
+/// Covers: [F-PIPE-16][FS-06-01] CopyFileToClipboard puts the saved file (not its pixels) on the clipboard as a file reference
+#[test]
+fn puts_the_saved_file_not_its_pixels_on_the_clipboard_as_a_file_reference() {
+    run_test(&APP, &options(), "pipeline_capture_flags", "copy file", |s| {
+        configure_pipeline(&mut s.client, &s.personal_folder, &json!({}))?;
+        capture_with(&mut s.client, "SaveImageToFile, CopyFileToClipboard")?;
+        let clip = read_clipboard(&mut s.client)?;
+        let saved = screenshot_files(&s.personal_folder);
+        // The clipboard holds the path, not a picture
+        assert_eq!(clip.files, [saved[0].to_string_lossy().into_owned()]);
+        assert!(!clip.has_image);
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Covers: [F-PIPE-20][FS-06-01] AnalyzeImage saves the capture and opens the Analyze image window
+#[test]
+#[ignore = "the Analyze image window is built by B-30 (tool windows)"]
+fn saves_the_capture_and_opens_the_analyze_image_window() {
+    panic!("not ported yet: see the ignore reason");
+}
+
+/// Covers: [F-PIPE-21][FS-06-01] ScanQRCode opens the QR code window scanning the saved picture
+#[test]
+#[ignore = "the QR code window is built by B-30 (tool windows)"]
+fn opens_the_qr_code_window_scanning_the_saved_picture() {
+    panic!("not ported yet: see the ignore reason");
+}
+
+/// Covers: [F-PIPE-22][FS-06-01] DoOCR opens the OCR window for the capture
+#[test]
+#[ignore = "the OCR window is built by B-30 (tool windows)"]
+fn opens_the_ocr_window_for_the_capture() {
+    panic!("not ported yet: see the ignore reason");
+}
+
+/// Covers: [F-PIPE-13][FS-06-01] SaveImageToFileWithDialog writes the picture to the path chosen in the save dialog; cancelling writes nothing
+#[test]
+#[ignore = "the dialogs fake cannot be answered over the control channel yet: B-14 follow-up (platform.fake.dialogs)"]
+fn writes_the_picture_to_the_path_chosen_in_the_save_dialog_cancelling_writes_nothing() {
+    panic!("not ported yet: see the ignore reason");
+}
+
+/// Covers: [F-PIPE-27][FS-06-03] auto JPEG over the size limit: a PNG above the limit is saved as JPEG, one below it stays PNG
+#[test]
+fn a_png_above_the_limit_is_saved_as_jpeg_one_below_it_stays_png() {
+    run_test(&APP, &options(), "pipeline_capture_flags", "auto jpeg", |s| {
+        // 1. Limit 0 KB: every PNG is above it
+        configure_pipeline(
+            &mut s.client,
+            &s.personal_folder,
+            &json!({ "autoUseJpeg": true, "autoUseJpegSize": 0 }),
+        )?;
+        capture_with(&mut s.client, "SaveImageToFile")?;
+        assert_eq!(saved_names(&s.personal_folder), ["shot.jpg"]);
+        // 2. A limit far above the picture: PNG
+        configure_pipeline(
+            &mut s.client,
+            &s.personal_folder,
+            &json!({ "autoUseJpeg": true, "autoUseJpegSize": 100_000 }),
+        )?;
+        capture_with(&mut s.client, "SaveImageToFile")?;
+        assert!(saved_names(&s.personal_folder).contains(&"shot.png".to_owned()));
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Covers: [F-PIPE-27][FS-06-03] with auto quality the JPEG quality is searched to fit the limit
+#[test]
+fn with_auto_quality_the_jpeg_quality_is_searched_to_fit_the_limit() {
+    run_test(&APP, &options(), "pipeline_capture_flags", "auto quality", |s| {
+        configure_pipeline(
+            &mut s.client,
+            &s.personal_folder,
+            &json!({ "autoUseJpeg": true, "autoUseJpegSize": 0, "autoJpegQuality": true }),
+        )?;
+        capture_with(&mut s.client, "SaveImageToFile")?;
+        let saved = screenshot_files(&s.personal_folder)
+            .into_iter()
+            .find(|f| f.extension().is_some_and(|e| e == "jpg"))
+            .expect("a jpg was saved");
+        // The JPEG signature
+        assert_eq!(head(&saved, 3), [0xff, 0xd8, 0xff]);
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Covers: [F-PIPE-26][FS-06-11] encoding by image format: JPEG, GIF, BMP and PNG are written with their own signature and extension
+#[test]
+fn jpeg_gif_bmp_and_png_are_written_with_their_own_signature_and_extension() {
+    run_test(&APP, &options(), "pipeline_capture_flags", "encoding", |s| {
+        let formats: [(&str, &str, &[u8]); 4] = [
+            ("JPEG", "jpg", &[0xff, 0xd8, 0xff]),
+            ("GIF", "gif", &[0x47, 0x49, 0x46]),
+            ("BMP", "bmp", &[0x42, 0x4d]),
+            ("PNG", "png", &[0x89, 0x50, 0x4e, 0x47]),
+        ];
+        // One capture per format; each file starts with the signature of its format
+        for (format, ext, magic) in formats {
+            configure_pipeline(
+                &mut s.client,
+                &s.personal_folder,
+                &json!({ "imageFormat": format }),
+            )?;
+            capture_with(&mut s.client, "SaveImageToFile")?;
+            let file = screenshot_files(&s.personal_folder)
+                .into_iter()
+                .find(|f| f.extension().is_some_and(|e| e == ext))
+                .unwrap_or_else(|| panic!("no .{ext} file for {format}"));
+            assert_eq!(head(&file, magic.len()), magic, "{format}");
+        }
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Covers: [F-PIPE-28][FS-06-06] screenshots folder: the sub-folder pattern names the folder under the screenshots root
+#[test]
+#[ignore = "the pipeline settings have no save sub-folder pattern yet: B-16 (settings window, paths tab) owns it"]
+fn the_sub_folder_pattern_names_the_folder_under_the_screenshots_root() {
+    panic!("not ported yet: see the ignore reason");
+}
+
+/// Covers: [F-PIPE-28][FS-06-06] screenshots folder: a custom path is used; when it is missing the secondary path takes over
+#[test]
+#[ignore = "the pipeline settings have no custom or secondary screenshots path yet: B-16 (settings window, paths tab) owns it"]
+fn a_custom_path_is_used_when_it_is_missing_the_secondary_path_takes_over() {
+    panic!("not ported yet: see the ignore reason");
+}
+
+/// Covers: [F-PIPE-30][FS-06-01] thumbnails are JPEG 90: the thumbnail is a JPEG file
+#[test]
+fn the_thumbnail_is_a_jpeg_file() {
+    run_test(
+        &APP,
+        &options(),
+        "pipeline_capture_flags",
+        "thumbnail jpeg",
+        |s| {
+            // Save the picture and its thumbnail, then the thumbnail is a JPEG file
+            configure_pipeline(&mut s.client, &s.personal_folder, &json!({}))?;
+            capture_with(&mut s.client, "SaveImageToFile, SaveThumbnailImageToFile")?;
+            let thumb = screenshot_files(&s.personal_folder)
+                .into_iter()
+                .find(|f| f.to_string_lossy().ends_with("-thumbnail.jpg"))
+                .expect("a thumbnail was saved");
+            assert_eq!(head(&thumb, 3), [0xff, 0xd8, 0xff]);
+            Ok(())
+        },
+    )
+    .unwrap();
+}
+
+/// Covers: [FS-06-04] file exists: Overwrite reuses the name, UniqueName appends a number, Cancel skips the save but the task finishes
+#[test]
+fn overwrite_reuses_the_name_unique_name_appends_a_number_cancel_skips_the_save_but_the_task_finishes() {
+    run_test(&APP, &options(), "pipeline_capture_flags", "file exists", |s| {
+        // 1. Seed shot.png
+        configure_pipeline(&mut s.client, &s.personal_folder, &json!({}))?;
+        capture_with(&mut s.client, "SaveImageToFile")?;
+        // 2. Overwrite: still one file
+        configure_pipeline(
+            &mut s.client,
+            &s.personal_folder,
+            &json!({ "fileExistAction": "Overwrite" }),
+        )?;
+        capture_with(&mut s.client, "SaveImageToFile")?;
+        assert_eq!(saved_names(&s.personal_folder), ["shot.png"]);
+        // 3. UniqueName: a second file with a number
+        configure_pipeline(
+            &mut s.client,
+            &s.personal_folder,
+            &json!({ "fileExistAction": "UniqueName" }),
+        )?;
+        capture_with(&mut s.client, "SaveImageToFile")?;
+        assert_eq!(saved_names(&s.personal_folder), ["shot (2).png", "shot.png"]);
+        // 4. Cancel: no new file, and the capture's task still ended (capture_with waited for the idle queue)
+        configure_pipeline(
+            &mut s.client,
+            &s.personal_folder,
+            &json!({ "fileExistAction": "Cancel" }),
+        )?;
+        capture_with(&mut s.client, "SaveImageToFile")?;
+        assert_eq!(saved_names(&s.personal_folder), ["shot (2).png", "shot.png"]);
+        Ok(())
+    })
+    .unwrap();
+}

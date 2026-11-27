@@ -59,6 +59,11 @@ impl RecordingLauncher {
         lock(&self.calls).clone()
     }
 
+    /// Forgets the calls so far (shared by clones).
+    pub fn clear(&self) {
+        lock(&self.calls).clear();
+    }
+
     fn check_path(&self, path: &Path) -> PlatformResult<()> {
         // Without a file system every path is accepted.
         match &self.fs {
@@ -392,6 +397,11 @@ impl RecordingSoundPlayer {
     /// The sounds played, oldest first.
     pub fn played(&self) -> Vec<Sound> {
         lock(&self.played).clone()
+    }
+
+    /// Forgets the sounds played so far (shared by clones).
+    pub fn clear(&self) {
+        lock(&self.played).clear();
     }
 }
 

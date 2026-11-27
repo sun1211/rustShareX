@@ -275,6 +275,12 @@ impl RecordingClipboard {
         lock(&self.writes).clone()
     }
 
+    /// Empties the clipboard and forgets the writes (shared by clones).
+    pub fn clear(&self) {
+        *lock(&self.held) = Held::Empty;
+        lock(&self.writes).clear();
+    }
+
     fn put(&self, kind: ClipboardKind, value: Held, name: &'static str) -> PlatformResult<()> {
         // A kind the platform cannot hold is Unsupported, never a silent no-op.
         if !self.kinds.contains(&kind) {

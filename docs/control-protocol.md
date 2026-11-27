@@ -55,9 +55,19 @@ Viewports are addressed by name (`viewport`, default `main`). Widgets are addres
 | `app.settle` | `{timeout_ms?}` (default 5000) | `"ok"` when the engine and UI are idle; otherwise error `settle timed out; still busy: jobs, ui` |
 | `app.quit` | `{force?}` | `{}`; the app exits 0 |
 
-Not built yet (reply `error: "unsupported: …"`, never a silent success): `platform.fake.*` and `app.reset`. They need
-the fakes behind the `SHAREX_E2E_*` switches, which the cards that own them add (`apps/desktop/src/e2e_fakes.rs`
-already reads every switch into a typed value; only the folder switches apply today).
+Answered by the desktop app's e2e extension (R5-19, `apps/desktop/src/e2e.rs`) with recording fakes for the clipboard,
+the shell launcher and the sound player:
+
+| Method | Params | Result |
+|---|---|---|
+| `platform.fake.clipboard.read` | `{}` | `{text, hasImage, imageSize: {width, height}, files}` |
+| `platform.fake.shell.log` | `{}` | `[{kind: "url"\|"path"\|"reveal", target}]` |
+| `platform.fake.sound.log` | `{}` | `["builtin:<name>"\|"file:<path>"]` |
+| `app.reset` | `{}` | `"reset"`; clears the three recorders |
+
+Other `platform.fake.*` methods are not built yet and reply `error: "unsupported: …"`, never a silent success; they
+need the fakes behind the `SHAREX_E2E_*` switches, which the cards that own them add (`apps/desktop/src/e2e_fakes.rs`).
+A `app.settle` timeout names the busy windows, e.g. `still busy: ui (main), ui (file-exists)`.
 
 `ui.*` calls queue egui input events and return after the pass that consumed them. Call `app.settle` before reading
 the result of a click when the effect is asynchronous.

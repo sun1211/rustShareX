@@ -47,8 +47,8 @@ pub struct UiBridge {
 /// The plugin on the UI thread.
 struct Plugin {
     shared: Arc<Shared>,
-    // The viewport whose pass is running
-    current: egui::ViewportId,
+    // The viewports whose passes are running, innermost last: an immediate viewport runs inside its parent's pass
+    running: Vec<egui::ViewportId>,
 }
 
 impl egui::Plugin for Plugin {
@@ -57,7 +57,7 @@ impl egui::Plugin for Plugin {
     }
 
     fn input_hook(&mut self, _ctx: &egui::Context, input: &mut egui::RawInput) {
-        self.current = input.viewport_id;
+        self.running.push(input.viewport_id);
         // Take only the events addressed to the viewport that is about to run
         if let Ok(mut queue) = self.shared.inject.lock() {
             let mut keep = Vec::new();
@@ -82,17 +82,23 @@ impl egui::Plugin for Plugin {
     }
 
     fn output_hook(&mut self, _ctx: &egui::Context, output: &mut egui::FullOutput) {
+        // The pass that ends is the innermost one that began, so a parent never overwrites its child's tree
+        let current = self.running.pop().unwrap_or(egui::ViewportId::ROOT);
         // Keep the newest tree of the viewport that just ran
         if let (Some(update), Ok(mut tree)) =
             (&output.platform_output.accesskit_update, self.shared.tree.lock())
         {
-            tree.insert(self.current, update.nodes.clone());
+            tree.insert(current, update.nodes.clone());
+        }
+        // A closed window's tree goes with it, so a wait for a dialog cannot read the previous one's
+        if let (true, Ok(mut tree)) = (current == egui::ViewportId::ROOT, self.shared.tree.lock()) {
+            tree.retain(|id, _| output.viewport_output.contains_key(id));
         }
         // Remember what every viewport asked for, to detect "settled"
         if let Ok(mut delays) = self.shared.delays.lock() {
             // The root pass lists every viewport still alive: a closed window must not keep the app "busy" with its
             // last delay
-            if self.current == egui::ViewportId::ROOT {
+            if current == egui::ViewportId::ROOT {
                 delays.retain(|id, _| output.viewport_output.contains_key(id));
             }
             // One delay per viewport
@@ -169,7 +175,7 @@ impl UiBridge {
         ctx.enable_accesskit();
         ctx.add_plugin(Plugin {
             shared: Arc::clone(&self.shared),
-            current: egui::ViewportId::ROOT,
+            running: Vec::new(),
         });
         // A second install keeps the first context
         let _ = self.shared.ctx.set(ctx.clone());
@@ -221,6 +227,23 @@ impl UiBridge {
             .lock()
             .is_ok_and(|d| d.values().all(|delay| *delay > Duration::from_millis(100)));
         queue_empty && self.shared.pending_screenshots.load(Ordering::SeqCst) == 0 && delays_idle
+    }
+
+    /// The viewports that still ask for a quick repaint, by protocol name (the id for an unnamed one).
+    pub fn busy_viewports(&self) -> Vec<String> {
+        let names = self.shared.names.lock().map(|n| n.clone()).unwrap_or_default();
+        let delays = self.shared.delays.lock().map(|d| d.clone()).unwrap_or_default();
+        // A viewport is busy while its delay is short
+        delays
+            .iter()
+            .filter(|(_, delay)| **delay <= Duration::from_millis(100))
+            .map(|(id, _)| {
+                names
+                    .iter()
+                    .find(|(_, named)| *named == id)
+                    .map_or_else(|| format!("{id:?}"), |(name, _)| name.clone())
+            })
+            .collect()
     }
 
     /// Blocks until the UI is idle and the pass counter was still for two polls; `false` on timeout.
@@ -511,4 +534,37 @@ fn modifiers_of(params: &Value) -> egui::Modifiers {
         }
     }
     modifiers
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui::Plugin as _;
+
+    /// A closed window's last tree must not stay answerable: a test that waits for a dialog would read the old one.
+    #[test]
+    fn the_tree_of_a_closed_viewport_is_forgotten() {
+        // 1. Two viewports have recorded a tree
+        let shared = Arc::new(Shared::default());
+        let dialog = egui::ViewportId::from_hash_of("dialog");
+        {
+            let mut tree = shared.tree.lock().unwrap();
+            tree.insert(egui::ViewportId::ROOT, Vec::new());
+            tree.insert(dialog, Vec::new());
+        }
+        // 2. A root pass that lists only the root: the dialog is gone
+        let mut plugin = Plugin {
+            shared: Arc::clone(&shared),
+            running: Vec::new(),
+        };
+        let ctx = egui::Context::default();
+        let mut output = ctx.run_ui(egui::RawInput::default(), |_| {});
+        assert_eq!(output.viewport_output.len(), 1);
+        plugin.output_hook(&ctx, &mut output);
+        output.textures_delta.clear();
+        // 3. Only the root keeps its tree
+        let tree = shared.tree.lock().unwrap();
+        assert!(tree.contains_key(&egui::ViewportId::ROOT));
+        assert!(!tree.contains_key(&dialog));
+    }
 }

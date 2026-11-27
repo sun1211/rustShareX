@@ -292,3 +292,25 @@ fn unsupported_answers_unsupported_and_never_succeeds() {
     });
     assert!(matches!(spawn, Err(PlatformError::Unsupported("process.spawn"))));
 }
+
+/// Covers: [F-APP-01] `clear` forgets what the launcher and the sound player recorded (the e2e `app.reset`).
+#[test]
+fn recorders_forget_their_calls_on_clear() {
+    // 1. Both record one call
+    let launcher = RecordingLauncher::new();
+    let sound = RecordingSoundPlayer::new();
+    crate::launcher::Launcher::open_url(&launcher, "https://example.com/").unwrap();
+    crate::sound::SoundPlayer::play(&sound, &Sound::Builtin("capture".into())).unwrap();
+    let clipboard = crate::fake::RecordingClipboard::new();
+    crate::clipboard::Clipboard::write_text(&clipboard, "x").unwrap();
+    assert_eq!((launcher.calls().len(), sound.played().len()), (1, 1));
+    // 2. Clearing empties both, and a clone shares the emptied log
+    let shared = launcher.clone();
+    launcher.clear();
+    sound.clear();
+    clipboard.clear();
+    assert_eq!(crate::clipboard::Clipboard::read_text(&clipboard).unwrap(), None);
+    assert!(clipboard.writes().is_empty());
+    assert!(shared.calls().is_empty());
+    assert!(sound.played().is_empty());
+}

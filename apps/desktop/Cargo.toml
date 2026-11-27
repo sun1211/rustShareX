@@ -131,3 +131,73 @@ required-features = ["e2e"]
 name = "visual_shell"
 path = "tests/e2e/visual_shell.rs"
 required-features = ["e2e"]
+
+[[test]]
+name = "cov_c_pipeline"
+path = "tests/e2e/cov_c_pipeline.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "cov_d_toast_viewer"
+path = "tests/e2e/cov_d_toast_viewer.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "picture_size"
+path = "tests/e2e/picture_size.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "pipeline_capture_flags"
+path = "tests/e2e/pipeline_capture_flags.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "pipeline_dialogs"
+path = "tests/e2e/pipeline_dialogs.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "pipeline_flows"
+path = "tests/e2e/pipeline_flows.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "shell_toast"
+path = "tests/e2e/shell_toast.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "task_actions"
+path = "tests/e2e/task_actions.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "task_completion"
+path = "tests/e2e/task_completion.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "task_drop_remove"
+path = "tests/e2e/task_drop_remove.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "task_grid_pictures"
+path = "tests/e2e/task_grid_pictures.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "task_tiles"
+path = "tests/e2e/task_tiles.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "task_toast_actions"
+path = "tests/e2e/task_toast_actions.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "visual_pipeline"
+path = "tests/e2e/visual_pipeline.rs"
+required-features = ["e2e"]

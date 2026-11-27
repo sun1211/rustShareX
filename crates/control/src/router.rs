@@ -52,7 +52,14 @@ impl Router {
             let mut busy = self.engine.busy()?;
             // The UI counts as busy until its repaint delays are long and no input is queued
             if !self.ui.settle(Duration::from_millis(50)) {
-                busy.push("ui".to_owned());
+                // Name the windows that keep repainting, so a stuck dialog is visible in the error
+                let windows = self.ui.busy_viewports();
+                // No named window: the root UI itself
+                busy.push(if windows.is_empty() {
+                    "ui".to_owned()
+                } else {
+                    format!("ui ({})", windows.join(" "))
+                });
             }
             // Idle on both sides is done
             if busy.is_empty() {
@@ -88,9 +95,15 @@ impl Handler for Router {
                 Ok(json!({}))
             }
             // The fakes behind these are built with the cards that own them (E2E env table, App. D §2)
-            m if m.starts_with("platform.fake.") || m == "app.reset" => Err(format!(
-                "unsupported: `{m}` needs the E2E fakes, which are not built yet"
-            )),
+            m if m.starts_with("platform.fake.") || m == "app.reset" => {
+                // The app answers the fakes it has built; the rest say so
+                if let Some(answer) = self.extension.as_ref().and_then(|ext| ext(m, params)) {
+                    return answer;
+                }
+                Err(format!(
+                    "unsupported: `{m}` needs the E2E fakes, which are not built yet"
+                ))
+            }
             other => {
                 // The app's own groups answer next; anything left is unknown
                 if let Some(answer) = self.extension.as_ref().and_then(|ext| ext(other, params)) {
@@ -120,5 +133,30 @@ mod tests {
             router.call("tray.other", &json!({})),
             Err("unknown method tray.other".to_owned())
         );
+    }
+
+    /// The app's fakes answer `platform.fake.*` and `app.reset`; the ones it does not build stay `unsupported`.
+    #[test]
+    fn the_extension_answers_fake_methods_before_they_are_unsupported() {
+        // An extension that builds the clipboard fake and the reset only
+        let queue = EngineQueue::new(Arc::new(|| {}));
+        let router =
+            Router::new(UiBridge::new(), queue, Arc::new(|_| {})).with_extension(Arc::new(|method, _| {
+                // Only the two fake methods are answered
+                match method {
+                    "platform.fake.clipboard.read" => Some(Ok(json!({"text": null}))),
+                    "app.reset" => Some(Ok(json!("ok"))),
+                    _ => None,
+                }
+            }));
+        assert_eq!(
+            router.call("platform.fake.clipboard.read", &json!({})),
+            Ok(json!({"text": null}))
+        );
+        assert_eq!(router.call("app.reset", &json!({})), Ok(json!("ok")));
+        let error = router
+            .call("platform.fake.clock.advance", &json!({}))
+            .unwrap_err();
+        assert!(error.starts_with("unsupported"), "{error}");
     }
 }

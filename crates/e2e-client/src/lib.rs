@@ -10,6 +10,7 @@ pub mod failure;
 pub mod harness;
 pub mod history_fixture;
 pub mod mock_http;
+pub mod pipeline;
 pub mod png;
 pub mod screens;
 pub mod session;

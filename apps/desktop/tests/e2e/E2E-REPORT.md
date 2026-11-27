@@ -273,7 +273,10 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a picture capture shows the image preview surface with its size badge | S-PIPE-02, F-PIPE-23 | Ignored: the pipeline does not ask the before-upload question yet and needs uploads: B-14 follow-up, B-33 | not run | not run | not run | |
+| lists the presets and cancel answers the window and the task ends | S-PIPE-01, FS-14-04 | Ignored: the image effects choice window is not asked by the pipeline yet: B-14 follow-up (effects: B-24) | not run | not run | not run | |
+| the capture tab lists the capture flags and the upload tab lists the upload flags | S-PIPE-01, F-PIPE-02 | Ignored: the pipeline does not ask the after-capture question yet: B-14 follow-up | not run | not run | not run | |
+| without presets the window says so | S-PIPE-01, FS-14-04 | Ignored: the image effects choice window is not asked by the pipeline yet: B-14 follow-up (effects: B-24) | not run | not run | not run | |
 
 ## cov-c-service-cards  (Rust: apps/desktop/tests/e2e/cov_c_service_cards.rs · card R5-21 · $TS: apps/desktop/e2e/cov-c-service-cards.test.ts)
 
@@ -363,7 +366,8 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| holds the picture the wheel over the stage steps to the next picture of the folder | S-VIEW-01, F-VIEW-01 | Ignored: the image viewer window is not built yet: B-28 | not run | not run | not run | |
+| the completion toast of an uploaded picture shows the picture as its thumbnail | S-SHELL-08, F-TASK-07 | Ignored: needs an uploaded picture: B-33 (mock host); the toast tree is also not inspectable: B-30 | not run | not run | not run | |
 
 ## cov-d-update  (Rust: apps/desktop/tests/e2e/cov_d_update.rs · card R9-14 · $TS: apps/desktop/e2e/cov-d-update.test.ts)
 
@@ -699,7 +703,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| opens sized to a 1280 x 720 capture without decoding it on the main thread | F-ED-03, S-ED-01, PS-13 | Ignored: the editor window is not built yet: B-22 | not run | not run | not run | |
 
 ## pin-to-screen  (Rust: apps/desktop/tests/e2e/pin_to_screen.rs · card R6-07 · $TS: apps/desktop/e2e/pin-to-screen.test.ts)
 
@@ -711,13 +715,58 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a custom path is used when it is missing the secondary path takes over | F-PIPE-28, FS-06-06 | Ignored: the pipeline settings have no custom or secondary screenshots path yet: B-16 (settings window, paths tab) owns it | not run | not run | not run | |
+| a png above the limit is saved as jpeg one below it stays png | F-PIPE-27, FS-06-03 | auto JPEG over the size limit: a PNG above the limit is saved as JPEG, one below it stays PNG | pass | not run | not run | 2026-11-27 |
+| copies the folder of the saved file as text | F-PIPE-18, FS-06-01 | CopyFolderPathToClipboard copies the folder of the saved file as text | pass | not run | not run | 2026-11-27 |
+| copies the saved files full path as text | F-PIPE-17, FS-06-01 | CopyFilePathToClipboard copies the saved file's full path as text | pass | not run | not run | 2026-11-27 |
+| h reads the chosen zone when use custom time zone is on and the local clock when it is off | F-PIPE-31, FS-06-11 | Ignored: the pipeline name pattern has no custom time zone setting yet: B-16 (settings window) owns UseCustomTimeZone | not run | not run | not run | |
+| jpeg gif bmp and png are written with their own signature and extension | F-PIPE-26, FS-06-11 | encoding by image format: JPEG, GIF, BMP and PNG are written with their own signature and extension | pass | not run | not run | 2026-11-27 |
+| opens a pin window with the captured picture | F-PIPE-10, FS-06-01 | Ignored: the pin window is built by B-27 (pin to screen) | not run | not run | not run | |
+| opens the ocr window for the capture | F-PIPE-22, FS-06-01 | Ignored: the OCR window is built by B-30 (tool windows) | not run | not run | not run | |
+| opens the qr code window scanning the saved picture | F-PIPE-21, FS-06-01 | Ignored: the QR code window is built by B-30 (tool windows) | not run | not run | not run | |
+| overwrite reuses the name unique name appends a number cancel skips the save but the task finishes | FS-06-04 | file exists: Overwrite reuses the name, UniqueName appends a number, Cancel skips the save but the task finishes | pass | not run | not run | 2026-11-27 |
+| puts the captured picture on the clipboard | F-PIPE-09, FS-06-01 | CopyImageToClipboard puts the captured picture on the clipboard | pass | not run | not run | 2026-11-27 |
+| puts the saved file not its pixels on the clipboard as a file reference | F-PIPE-16, FS-06-01 | CopyFileToClipboard puts the saved file (not its pixels) on the clipboard as a file reference | pass | not run | not run | 2026-11-27 |
+| reveals the saved file in the file manager | F-PIPE-19, FS-06-01 | ShowInExplorer reveals the saved file in the file manager | pass | not run | not run | 2026-11-27 |
+| runs an active external program on the saved file | F-PIPE-15, FS-06-01 | Ignored: the pipeline settings carry no external programs list: B-16 (settings window, actions tab) owns it | not run | not run | not run | |
+| saves the capture and opens the analyze image window | F-PIPE-20, FS-06-01 | Ignored: the Analyze image window is built by B-30 (tool windows) | not run | not run | not run | |
+| the sub folder pattern names the folder under the screenshots root | F-PIPE-28, FS-06-06 | Ignored: the pipeline settings have no save sub-folder pattern yet: B-16 (settings window, paths tab) owns it | not run | not run | not run | |
+| the thumbnail is a jpeg file | F-PIPE-30, FS-06-01 | thumbnails are JPEG 90: the thumbnail is a JPEG file | pass | not run | not run | 2026-11-27 |
+| with auto quality the jpeg quality is searched to fit the limit | F-PIPE-27, FS-06-03 | with auto quality the JPEG quality is searched to fit the limit | pass | not run | not run | 2026-11-27 |
+| with thumbnail check size a picture smaller than the thumbnail is not thumbnailed | F-PIPE-14, FS-06-01 | with ThumbnailCheckSize a picture smaller than the thumbnail is not thumbnailed | pass | not run | not run | 2026-11-27 |
+| writes a thumbnail next to the picture as a jpeg with the suffix on the name | F-PIPE-14, FS-06-01 | SaveThumbnailImageToFile writes a thumbnail next to the picture as a JPEG with the suffix on the name | pass | not run | not run | 2026-11-27 |
+| writes the capture to the screenshots folder under the name pattern | F-PIPE-03, F-PIPE-12, FS-06-01 | SaveImageToFile writes the capture to the screenshots folder under the name pattern | pass | not run | not run | 2026-11-27 |
+| writes the picture to the path chosen in the save dialog cancelling writes nothing | F-PIPE-13, FS-06-01 | Ignored: the dialogs fake cannot be answered over the control channel yet: B-14 follow-up (platform.fake.dialogs) | not run | not run | not run | |
 
 ## pipeline-dialogs  (Rust: apps/desktop/tests/e2e/pipeline_dialogs.rs · card R5-19 · $TS: apps/desktop/e2e/pipeline-dialogs.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a capture asks before uploading prompt checked current host picture with size | S-PIPE-02, F-PIPE-23, F-UP-21, FS-08-05, FS-08-11 | Ignored: the pipeline does not ask the before-upload question yet: B-14 follow-up; the upload itself is B-33 | not run | not run | not run | |
+| a file above the threshold asks first cancel uploads nothing | S-PIPE-05, F-UP-20, FS-08-05 | Ignored: the warning opens before an upload to the mock host: B-33 (E2E uploads) | not run | not run | not run | |
+| a file upload asks too a non picture shows its name instead of a preview enter uploads | S-PIPE-02, F-PIPE-23, F-UP-21, FS-08-05, FS-08-11 | Ignored: the pipeline does not ask the before-upload question yet: B-14 follow-up; the upload itself is B-33 | not run | not run | not run | |
+| an image url lists the image formats and the user s custom formats a non image url lists o | S-PIPE-03, F-UP-31, F-TASK-30, FS-07-07, FS-08-11, FS-16-06 | Ignored: the after-upload window opens after an upload: B-33 (E2E uploads) and the window follow-up of B-14 | not run | not run | not run | |
+| cancel skips the upload and keeps the file the task ends without a url | S-PIPE-02, F-PIPE-23, F-UP-21, FS-08-05, FS-08-11 | Ignored: the pipeline does not ask the before-upload question yet: B-14 follow-up; the upload itself is B-33 | not run | not run | not run | |
+| changed ticks apply to this run only the next capture shows the settings again | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | Ignored: the pipeline does not ask the after-capture question yet: B-14 follow-up (window exists, nothing opens it) | not run | not run | not run | |
+| close and esc close the window with the completion toast off the window does not open fs 0 | S-PIPE-03, F-UP-31, F-TASK-30, FS-07-07, FS-08-11 | Ignored: the after-upload window opens after an upload: B-33 (E2E uploads) and the window follow-up of B-14 | not run | not run | not run | |
+| copy is enabled for a picture and copies it instead of saving | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | Ignored: the pipeline does not ask the after-capture question yet: B-14 follow-up (window exists, nothing opens it) | not run | not run | not run | |
+| don t show this message again continue uploads and turns the warning off threshold 0 saved | S-PIPE-05, F-UP-20, FS-08-05 | Ignored: the warning opens before an upload to the mock host: B-33 (E2E uploads) | not run | not run | not run | |
+| don t show this message again upload sends every file and turns the warning off saved | S-PIPE-06, F-UP-03, FS-08-01 | Ignored: the warning opens before an upload to the mock host: B-33 (E2E uploads) | not run | not run | not run | |
+| enter continues esc cancels | S-PIPE-05, F-UP-20, FS-08-05 | Ignored: the warning opens before an upload to the mock host: B-33 (E2E uploads) | not run | not run | not run | |
+| enter uses the new name esc cancels the save | S-PIPE-04, F-PIPE-29, FS-06-10 | k01: Enter uses the new name; Esc cancels the save | pass | not run | not run | 2026-11-27 |
+| esc cancels enter uploads | S-PIPE-06, F-UP-03, FS-08-01 | Ignored: the warning opens before an upload to the mock host: B-33 (E2E uploads) | not run | not run | not run | |
+| esc cancels the radios form one named group | S-PIPE-02, F-PIPE-23, F-UP-21, FS-08-05, FS-08-11 | Ignored: the pipeline does not ask the before-upload question yet: B-14 follow-up; the upload itself is B-33 | not run | not run | not run | |
+| every control has a role and a name tab moves through them | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | Ignored: the pipeline does not ask the after-capture question yet: B-14 follow-up (window exists, nothing opens it) | not run | not run | not run | |
+| fixed topmost window header existing path name field and the four cards with their files | S-PIPE-04, F-PIPE-29, FS-06-10 | o1/w1/c01/c02/c03/c04: fixed topmost window; header, existing path, name field and the four cards with their files | pass | not run | not run | 2026-11-27 |
+| more than 10 files ask first cancel uploads none | S-PIPE-06, F-UP-03, FS-08-01 | Ignored: the warning opens before an upload to the mock host: B-33 (E2E uploads) | not run | not run | not run | |
+| opens after a successful upload title names the file not topmost minimum 760 460 header sh | S-PIPE-03, F-UP-31, F-TASK-30, FS-07-07, FS-08-11 | Ignored: the after-upload window opens after an upload: B-33 (E2E uploads) and the window follow-up of B-14 | not run | not run | not run | |
+| opens from the pipeline titled topmost and resizable with the minimum size | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | Ignored: the pipeline does not ask the after-capture question yet: B-14 follow-up (window exists, nothing opens it) | not run | not run | not run | |
+| the actions open the link the file and its folder copy image copies the picture the previe | S-PIPE-03, F-UP-31, F-TASK-30, FS-07-07, FS-08-11 | Ignored: the after-upload window opens after an upload: B-33 (E2E uploads) and the window follow-up of B-14 | not run | not run | not run | |
+| the destinations tab offers the configured hosts as radios the custom uploader by name the | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | Ignored: needs the after-capture question (B-14 follow-up) and an upload to the mock host (B-33) | not run | not run | not run | |
+| the format rows follow the original order double click enter and cmd c copy the selected r | S-PIPE-03, F-UP-31, F-TASK-30, FS-07-07, FS-08-11 | Ignored: the after-upload window opens after an upload: B-33 (E2E uploads) and the window follow-up of B-14 | not run | not run | not run | |
+| the name field is pre filled without extension enter continues with the new name esc cance | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | Ignored: the pipeline does not ask the after-capture question yet: B-14 follow-up (window exists, nothing opens it) | not run | not run | not run | |
+| the preview shows the capture with its size badge its context menu copies the picture | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | Ignored: the pipeline does not ask the after-capture question yet: B-14 follow-up (window exists, nothing opens it) | not run | not run | not run | |
+| three tabs the lists hold the flags of this run without the two that open windows | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | Ignored: the pipeline does not ask the after-capture question yet: B-14 follow-up (window exists, nothing opens it) | not run | not run | not run | |
 
 ## pipeline-windows  (Rust: apps/desktop/tests/e2e/pipeline_windows.rs · card R5-12 · $TS: none, Rust-only cases for the toast window and the pipeline dialogs)
 
@@ -732,7 +781,14 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| every file below the folder is uploaded on its own without a zip | F-UP-02, FS-08-08 | Ignored: needs uploads: B-33 (mock host) | not run | not run | not run | |
+| every upload entry refuses with the message and nothing reaches the host | F-UP-39, F-UP-40, FS-08-12 | Ignored: needs the upload entries and the mock host: B-33 | not run | not run | not run | |
+| file upload use name pattern renames the upload process images during file upload runs the image pipeline | F-UP-06, FS-08-09 | Ignored: needs uploads: B-33 (mock host) | not run | not run | not run | |
+| never more uploads at once than upload limit the next starts as one ends | F-TASK-02, F-TASK-03, FS-07-01 | Ignored: needs uploads: B-33 (mock host) | not run | not run | not run | |
+| off the clipboard picture is only uploaded on it runs the after capture tasks first | F-UP-08, FS-08-02 | Ignored: needs uploads: B-33 (mock host) | not run | not run | not run | |
+| stop uploads ends a running upload as stopped and keeps the file | F-TASK-06, FS-07-02 | Ignored: needs uploads: B-33 (mock host) | not run | not run | not run | |
+| the file is deleted after a successful upload and kept when the upload fails | F-PIPE-24, F-PIPE-25, F-PIPE-32, FS-06-07 | Ignored: needs uploads: B-33 (mock host) | not run | not run | not run | |
+| the output file replaces the captured file as the one that is uploaded | FS-06-08 | Ignored: needs uploads: B-33 (mock host); the action itself is B-16 | not run | not run | not run | |
 
 ## recorder-setup  (Rust: apps/desktop/tests/e2e/recorder_setup.rs · card R8-09 · $TS: apps/desktop/e2e/recorder-setup.test.ts)
 
@@ -881,7 +937,10 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a left click runs the configured action close notification closes the toast | S-SHELL-08, S-COM-10, F-CAP-02, F-TASK-12 | Ignored: the toast click actions are not wired to the shell yet and the toast log fake does not exist: B-30 (windows follow-up) | not run | not run | not run | |
+| ends by itself after the duration and the fade | S-SHELL-08, S-COM-10, F-CAP-02, F-TASK-12 | c02: ends by itself after the duration and the fade | pass | not run | not run | 2026-11-27 |
+| shows the title and text of the tip under both the toast and its alias root | S-SHELL-08, S-COM-10, F-CAP-02, F-TASK-12 | Ignored: the toast viewport exposes no widget tree to the control channel: B-30 (windows follow-up) must make it inspectable | not run | not run | not run | 2026-11-27 |
+| while the pointer is over the toast the timer is paused leaving restarts it | S-SHELL-08, S-COM-10, F-CAP-02, F-TASK-12 | Ignored: the toast's own hover cannot be addressed over the control channel yet: B-30 (windows follow-up) must add a toast pointer hook | not run | not run | not run | |
 
 ## shell-toolbar-drop  (Rust: apps/desktop/tests/e2e/shell_toolbar_drop.rs · card R5-20 · $TS: apps/desktop/e2e/shell-toolbar-drop.test.ts)
 
@@ -938,37 +997,75 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| copy html forum and markdown forms of the link the image and the linked image | F-TASK-26, FS-16-05 | Ignored: needs uploaded tasks: B-33 (mock host) | not run | not run | not run | |
+| copy the urls the file names and the dimensions | F-TASK-26, FS-16-05 | Ignored: needs uploaded tasks: B-33 (mock host) | not run | not run | not run | |
+| copying with several tasks selected joins one line per task | FS-16-05 | Ignored: needs uploaded tasks: B-33 (mock host) | not run | not run | not run | |
+| each thumbnail click action acts on a click of the tile | FS-16-04 | Ignored: needs finished tasks with a link and the tile click: B-33 (mock host), B-30 | not run | not run | not run | |
+| enter opens the shortened link first | F-TASK-25 | Ignored: needs uploaded tasks: B-33 (mock host) | not run | not run | not run | |
+| open each url variant the file its folder and the thumbnail file | F-TASK-25 | Ignored: needs uploaded tasks: B-33 (mock host) | not run | not run | not run | |
+| select only selects no window and no shell call | FS-16-04 | Ignored: needs finished tasks: B-33 (mock host) | not run | not run | not run | |
+| show most recent task first puts the newest tile first | FS-16-04 | Ignored: needs finished tasks: B-33 (mock host) | not run | not run | not run | |
+| the copy shortcut copies the shortened link | F-TASK-26, FS-16-05 | Ignored: needs uploaded tasks: B-33 (mock host) | not run | not run | not run | |
 
 ## task-completion  (Rust: apps/desktop/tests/e2e/task_completion.rs · card R5-19 · $TS: apps/desktop/e2e/task-completion.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a completed upload is appended to the history with its link | F-TASK-04 | Ignored: needs uploads: B-33 (mock host); history window: B-34 | not run | not run | not run | |
+| a custom file replaces the built in sound | F-TASK-10 | Ignored: needs uploads: B-33 (mock host) | not run | not run | not run | |
+| a failed upload shows an error toast with the first error and plays the error sound | FS-07-03 | Ignored: needs a failing upload: B-33 (mock host) | not run | not run | not run | |
+| history check url skips a task that has no link | F-TASK-04 | Ignored: needs uploads: B-33 (mock host); history window: B-34 | not run | not run | not run | |
+| history save tasks off keeps the task out of the history | F-TASK-04 | Ignored: needs uploads: B-33 (mock host); history window: B-34 | not run | not run | not run | |
+| recent tasks max count caps the list newest first by default | F-TASK-05 | Ignored: needs finished tasks and the tray recent list: B-33 (mock host), B-30 | not run | not run | not run | |
+| recent tasks save decides whether the list is kept in application config | FS-16-07 | Ignored: needs finished tasks: B-33 (mock host) | not run | not run | not run | |
+| recent tasks tray menu most recent first off lists the oldest first | FS-16-07 | Ignored: needs finished tasks and the tray recent list: B-33 (mock host), B-30 | not run | not run | not run | |
+| the changed settings reach the file only when save settings after task completed is on | F-TASK-08 | Ignored: needs finished tasks: B-33 (mock host) | not run | not run | not run | |
+| the error sound is gated by play sound after upload | FS-07-08 | Ignored: needs a failing upload: B-33 (mock host) | not run | not run | not run | |
+| the task completed sound plays after an upload and play sound after upload off silences it | F-TASK-10 | Ignored: needs uploads: B-33 (mock host) | not run | not run | not run | |
 
 ## task-drop-remove  (Rust: apps/desktop/tests/e2e/task_drop_remove.rs · card R5-19 · $TS: apps/desktop/e2e/task-drop-remove.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a task is working with its status text in the tile tooltip then completed | F-TASK-01 | Ignored: needs a held upload: B-33 (mock host) | not run | not run | not run | |
+| delete on a working tile stops its upload and takes it off the list | FS-07-10 | Ignored: needs a running upload: B-33 (mock host) | not run | not run | not run | |
+| dropped text uploads as text and a dropped picture goes through the image pipeline | F-UP-19 | Ignored: the OS drop cannot be driven over the control channel yet: R7-13; uploads: B-33 | not run | not run | not run | |
 
 ## task-grid-pictures  (Rust: apps/desktop/tests/e2e/task_grid_pictures.rs · card R5-19 · $TS: apps/desktop/e2e/task-grid-pictures.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| five hundred tasks only the tiles near the screen ask for their picture | F-TASK-28, F-UI-08, PS-19 | Ignored: the task grid has no thumbnail loading yet and no way to seed 500 tasks: B-34 (history/grid follow-up) | not run | not run | not run | |
 
 ## task-tiles  (Rust: apps/desktop/tests/e2e/task_tiles.rs · card R5-19 · $TS: apps/desktop/e2e/task-tiles.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a capture that saves a file draws its tile from the file scaled by the scaler | F-TASK-28, F-UI-08, PS-01, PS-02 | Ignored: the tile picture and the scaler counters are not exposed yet: B-34 (grid follow-up) | not run | not run | not run | |
+| a copy only capture shows a 320 x 180 tile made in the imaging process | F-TASK-28, F-UI-08, PS-01, PS-02 | Ignored: the tile picture and the imaging-process counters are not exposed yet: B-34 (grid follow-up) | not run | not run | not run | |
+| an editor cancelled capture keeps its tile | F-TASK-28, F-UI-08, PS-01, PS-02 | Ignored: the editor window is not built yet: B-22; the tile picture: B-34 | not run | not run | not run | |
 
 ## task-toast-actions  (Rust: apps/desktop/tests/e2e/task_toast_actions.rs · card R5-19 · $TS: apps/desktop/e2e/task-toast-actions.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a second toast replaces the first and its buttons show on hover | FS-16-02 | Ignored: the toast hover cannot be driven over the control channel: B-30 (windows follow-up) | not run | not run | not run | |
+| a text only tip offers no file buttons and a non image file offers no image actions | FS-16-03 | Ignored: the toast viewport exposes no widget tree: B-30 (windows follow-up) | not run | not run | not run | |
+| an informational tip is a toast with the default title | F-TASK-11 | Ignored: the toast viewport exposes no widget tree: B-30 (windows follow-up) | not run | not run | not run | |
+| annotate image opens the file in the editor | F-TASK-14 | Ignored: the toast click: B-30; the editor window: B-22 | not run | not run | not run | |
+| close notification closes the toast | F-TASK-13 | Ignored: the toast click cannot be driven over the control channel: B-30 (windows follow-up) | not run | not run | not run | |
+| copy file path copies the path as text | F-TASK-17 | Ignored: the toast click cannot be driven over the control channel: B-30 (windows follow-up) | not run | not run | not run | |
+| copy file puts the file on the clipboard | F-TASK-16 | Ignored: the toast click cannot be driven over the control channel: B-30 (windows follow-up) | not run | not run | not run | |
+| copy image to clipboard puts the picture on the clipboard | F-TASK-15 | Ignored: the toast click cannot be driven over the control channel: B-30 (windows follow-up) | not run | not run | not run | |
+| copy url copies the link | F-TASK-18 | Ignored: needs an uploaded link: B-33; the toast click: B-30 | not run | not run | not run | |
+| delete file asks first and deletes the file when confirmed | F-TASK-24 | Ignored: the toast click: B-30; the confirmation question is not asked by the pipeline: B-14 follow-up | not run | not run | not run | |
+| open file opens the file with the system | F-TASK-19 | Ignored: the toast click cannot be driven over the control channel: B-30 (windows follow-up) | not run | not run | not run | |
+| open folder reveals the file in its folder | F-TASK-20 | Ignored: the toast click cannot be driven over the control channel: B-30 (windows follow-up) | not run | not run | not run | |
+| open url opens the link in the browser | F-TASK-21 | Ignored: needs an uploaded link: B-33; the toast click: B-30 | not run | not run | not run | |
+| pin to screen opens a pin window with the picture | F-TASK-23 | Ignored: the pin window is not built yet: B-27; the toast click: B-30 | not run | not run | not run | |
+| the toast text is balloon tip content format applied to the result | F-TASK-07, FS-07-09 | Ignored: needs uploads: B-33 (mock host); toast tree: B-30 | not run | not run | not run | |
+| toast window auto hide closes the toast when a new capture starts | FS-16-01 | Ignored: needs the toast window to observe the capture start: B-30 (windows follow-up) | not run | not run | not run | |
+| upload queues a new upload task for the file | F-TASK-22 | Ignored: needs uploads: B-33 (mock host); the toast click: B-30 | not run | not run | not run | |
 
 ## tool-windows  (Rust: apps/desktop/tests/e2e/tool_windows.rs · card R9-13 · $TS: apps/desktop/e2e/tool-windows.test.ts)
 
@@ -1070,7 +1167,16 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| s pipe 01 after capture window | D20, S-PIPE-01 | Ignored: the pipeline does not ask the after-capture question yet: B-14 follow-up | not run | not run | not run | |
+| s pipe 02 before upload window | D20, S-PIPE-02 | Ignored: the pipeline does not ask the before-upload question yet and needs uploads: B-14 follow-up, B-33 | not run | not run | not run | |
+| s pipe 03 after upload window | D20, S-PIPE-03 | Ignored: needs a finished upload: B-33 (mock host) | not run | not run | not run | |
+| s pipe 04 file exists window | D20, S-PIPE-04 | Ignored: `ui.screenshot` of a child viewport times out (the read-back never arrives for the dialog window): B-30 (windows follow-up) must make dialog windows capturable | not run | not run | not run | 2026-11-27 |
+| s pipe 05 large file warning | D20, S-PIPE-05 | Ignored: the pipeline does not ask the large-file question yet: B-14 follow-up | not run | not run | not run | |
+| s pipe 06 multi file upload confirmation | D20, S-PIPE-06 | Ignored: the pipeline does not ask the multi-file question yet and needs uploads: B-14 follow-up, B-33 | not run | not run | not run | |
+| s upl 01 clipboard upload window | D20, S-UPL-01 | Ignored: the upload windows are not built yet: B-30 (windows follow-up) and B-33 | not run | not run | not run | |
+| s upl 02 url upload window | D20, S-UPL-02 | Ignored: the upload windows are not built yet: B-30 (windows follow-up) and B-33 | not run | not run | not run | |
+| s upl 03 shorten url window | D20, S-UPL-03 | Ignored: the upload windows are not built yet: B-30 (windows follow-up) and B-33 | not run | not run | not run | |
+| s upl 04 text upload window | D20, S-UPL-04 | Ignored: the upload windows are not built yet: B-30 (windows follow-up) and B-33 | not run | not run | not run | |
 
 ## visual-settings  (Rust: apps/desktop/tests/e2e/visual_settings.rs · card R5-21 · $TS: apps/desktop/e2e/visual-settings.test.ts)
 

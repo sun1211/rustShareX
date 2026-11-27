@@ -7,7 +7,7 @@ use crate::app::TrayPicks;
 use crate::logging::Logger;
 use eframe::egui::Context;
 use serde_json::{Value, json};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use sx_control::{ControlConfig, EngineQueue, Extension, Router, UiBridge};
 use sx_kernel::Dispatcher;
 use sx_platform::tray::TrayMenuItem;
@@ -48,6 +48,108 @@ fn tray_extension(menu: Value, picks: TrayPicks, ctx: Context) -> Extension {
         }),
         _ => None,
     })
+}
+
+/// The recording fakes the e2e build puts into the platform bundle; the `platform.fake.*` methods read them.
+#[derive(Clone)]
+pub struct Fakes {
+    /// The clipboard.
+    pub clipboard: sx_platform::fake::RecordingClipboard,
+    /// The launcher (URLs, paths, reveal).
+    pub launcher: sx_platform::fake::RecordingLauncher,
+    /// The sound player.
+    pub sound: sx_platform::fake::RecordingSoundPlayer,
+}
+
+/// The fakes of this process, set once before the platform is composed.
+static FAKES: OnceLock<Fakes> = OnceLock::new();
+
+/// Registers the fakes for the control channel.
+pub fn register_fakes(fakes: Fakes) {
+    // A second registration is ignored: the first bundle is the one in use
+    let _ = FAKES.set(fakes);
+}
+
+/// The width and height in a PNG's IHDR chunk.
+fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {
+    // Width and height are the two big-endian words at offsets 16 and 20
+    let word = |at: usize| {
+        bytes
+            .get(at..at + 4)
+            .map(|b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]))
+    };
+    Some((word(16)?, word(20)?))
+}
+
+/// `platform.fake.clipboard.read`, `platform.fake.shell.log`, `platform.fake.sound.log` and `app.reset`.
+fn fakes_extension(fakes: Fakes) -> Extension {
+    use sx_platform::clipboard::Clipboard;
+    use sx_platform::fake::LaunchCall;
+    use sx_platform::sound::Sound;
+    // One arm per fake method; anything else is not ours
+    Arc::new(move |method, _params| match method {
+        // What the clipboard holds, one kind at a time
+        "platform.fake.clipboard.read" => {
+            let image = fakes.clipboard.read_image().ok().flatten();
+            let size = image
+                .as_ref()
+                .and_then(|i| png_size(&i.bytes))
+                .map(|(width, height)| json!({ "width": width, "height": height }));
+            let files: Vec<String> = fakes
+                .clipboard
+                .read_files()
+                .unwrap_or_default()
+                .iter()
+                .map(|p| p.to_string_lossy().into_owned())
+                .collect();
+            Some(Ok(json!({
+                "text": fakes.clipboard.read_text().ok().flatten(),
+                "hasImage": image.is_some(),
+                "imageSize": size,
+                "files": files,
+            })))
+        }
+        // The launcher calls, oldest first
+        "platform.fake.shell.log" => Some(Ok(Value::Array(
+            fakes
+                .launcher
+                .calls()
+                .into_iter()
+                // Each recorded launch becomes one log entry
+                .map(|c| match c {
+                    LaunchCall::Url(u) => json!({ "kind": "url", "target": u }),
+                    LaunchCall::Path(p) => json!({ "kind": "path", "target": p.to_string_lossy() }),
+                    LaunchCall::Reveal(p) => json!({ "kind": "reveal", "target": p.to_string_lossy() }),
+                })
+                .collect(),
+        ))),
+        // The sounds played, oldest first
+        "platform.fake.sound.log" => Some(Ok(Value::Array(
+            fakes
+                .sound
+                .played()
+                .into_iter()
+                // A built-in tone is named, a file is a path
+                .map(|s| match s {
+                    Sound::Builtin(n) => json!(format!("builtin:{n}")),
+                    Sound::File(p) => json!(format!("file:{}", p.to_string_lossy())),
+                })
+                .collect(),
+        ))),
+        // A reset empties every recorder so a test starts clean
+        "app.reset" => {
+            fakes.clipboard.clear();
+            fakes.launcher.clear();
+            fakes.sound.clear();
+            Some(Ok(json!("reset")))
+        }
+        _ => None,
+    })
+}
+
+/// Chains two extensions: the first that answers wins.
+fn chain(first: Extension, second: Extension) -> Extension {
+    Arc::new(move |method, params| first(method, params).or_else(|| second(method, params)))
 }
 
 /// What the `tray.*` methods need: the rows built at start-up and the queue the tray callback feeds.
@@ -119,11 +221,13 @@ pub fn start(
         quit.request();
         quit_ctx.request_repaint();
     });
-    let router = Router::new(ui, Arc::clone(&queue), quit_fn).with_extension(tray_extension(
-        tray.menu,
-        tray.picks,
-        ctx.clone(),
-    ));
+    let tray_ext = tray_extension(tray.menu, tray.picks, ctx.clone());
+    // The fakes join the tray methods when the platform carries them
+    let extension = match FAKES.get() {
+        Some(fakes) => chain(tray_ext, fakes_extension(fakes.clone())),
+        None => tray_ext,
+    };
+    let router = Router::new(ui, Arc::clone(&queue), quit_fn).with_extension(extension);
     // A port that cannot be bound is logged; the app still runs
     let server = match sx_control::start(&config, router) {
         Ok(server) => server,

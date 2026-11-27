@@ -94,6 +94,16 @@ pub fn run(args: &[String]) -> i32 {
                 Err(error) => log.info(&format!("fake capture: {error}")),
             }
         }
+        // Recording fakes replace the clipboard, the launcher and the sound player so tests can read them
+        let fakes = e2e::Fakes {
+            clipboard: sx_platform::fake::RecordingClipboard::new(),
+            launcher: sx_platform::fake::RecordingLauncher::new(),
+            sound: sx_platform::fake::RecordingSoundPlayer::new(),
+        };
+        platform.clipboard = Arc::new(fakes.clipboard.clone());
+        platform.launcher = Arc::new(fakes.launcher.clone());
+        platform.sound = Arc::new(fakes.sound.clone());
+        e2e::register_fakes(fakes);
         platform
     };
     // Step 3: a second instance forwards its arguments and exits
