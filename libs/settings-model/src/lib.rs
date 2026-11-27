@@ -197,11 +197,17 @@ const SPELLED: [(&str, &str); 3] = [
 
 /// The configuration key of a model path: the document uses PascalCase names (`showTray` is `ShowTray`).
 pub fn document_path(path: &str) -> String {
-    // Each dotted segment starts with a capital
+    // Each dotted segment starts with a capital; the previous segment tells which class spells it
+    let mut parent = "";
     path.split('.')
         .map(|segment| {
+            let before = std::mem::replace(&mut parent, segment);
+            // ProxyInfo spells its user name `Username`, so the two-word spelling is not applied below it
+            let spelled = SPELLED.iter().find(|(model, _)| {
+                *model == segment && !(before == "proxySettings" && segment == "username")
+            });
             // The keys the original spells with an acronym or two words
-            if let Some((_, spelled)) = SPELLED.iter().find(|(model, _)| *model == segment) {
+            if let Some((_, spelled)) = spelled {
                 return (*spelled).to_owned();
             }
             let mut chars = segment.chars();

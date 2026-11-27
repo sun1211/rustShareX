@@ -1741,7 +1741,7 @@ Next action: B-12 is BLOCKED on OI-B1; B-20 DONE; continue with B-21 · see §0.
 | B-18 R5-15 | DONE | pass (2026-11-27): ci exit 0, 3032 tests; trace R5-15 10 ids 0 gaps; port-count 178 tagged; e2e shell_app_windows 9 pass 1 ignored | Gaps: no visual baselines, default-hotkeys tip is an R5-09 gap, About/debug-log sizes differ from $TS, unit tests not red-first (`handoffs/R5-15.md`) |
 | B-19 R5-16b | DONE | pass (2026-11-28): ci exit 0; trace R5-16 e2e 34 ids 0 gaps; 22 files ported: 10 pass, 81 ignored with owner steps | Ignored wait on hooks/wiring (dialog-answer, ui.askPrompt, log-write, secret counters, onboarding at startup) (`handoffs/R5-16.md`) |
 | B-20 R5-17 | DONE | pass (2026-11-28): ci exit 0, 3058 tests; trace R5-17 e2e 14 ids 0 gaps; 28 cases: 14 pass, 14 ignored | Fixed Reset params bug and missing hotkeys press_sink; some cases reduced vs $TS (`handoffs/R5-17.md`) |
-| B-21 R5-21 | TODO | | |
+| B-21 R5-21 | DOING | partial (2026-11-28): code + 82 e2e cases written (40 pass earlier, 42 ignored with owner steps); trace R5-21 e2e 6 ids 0 gaps; workspace tests 2934 pass; settings-model Username key bug fixed. `cargo xtask ci` NOT green: GUI e2e cannot start (macOS session idle/locked, app never renders a frame, even `control` test fails) | Re-run when screen is unlocked: `cargo xtask ci`, then `cargo xtask e2e --suite settings_task --suite settings_application` (`handoffs/R5-21.md`) |
 | B-22 R6-01 | TODO | | waits for C-21 |
 | B-23 R6-02 | TODO | | |
 | B-24 R6-03 | TODO | | |

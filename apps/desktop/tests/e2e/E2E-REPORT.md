@@ -239,7 +239,8 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a search without a match shows the empty message and clearing it brings the page back | S-SET-01 F-UI-18 | Ignored: the navigation search filters page titles only and has no empty message: B-16 follow-up (R5-13 application settings window) | not run | not run | not run |  |
+| rows select edit and the close button of the overlay the variable list and remove work | S-SET-01a F-SET-14 | rows select, Edit… and Cancel of the overlay, the variable buttons and Remove work | pass | not run | not run | 2026-11-27 |
 
 ## cov-c-backup  (Rust: apps/desktop/tests/e2e/cov_c_backup.rs · card R5-16 · $TS: apps/desktop/e2e/cov-c-backup.test.ts)
 
@@ -303,13 +304,26 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a refused login shows mega s message under the card | S-DEST-01 F-DST-027 | Ignored: the destination settings window with its service cards is not built: B-29 (destination settings) | not run | not run | not run |  |
+| a successful login stores the key reports it and clears the password field | S-DEST-01 F-DST-009 | Ignored: the destination settings window with its service cards is not built: B-29 (destination settings) | not run | not run | not run |  |
+| email and password fields enable log in a login without a key shows the failure text | S-DEST-01 F-DST-009 | Ignored: the destination settings window with its service cards is not built: B-29 (destination settings) | not run | not run | not run |  |
+| image shack log in needs both credentials a refused login shows the message the profile link opens | S-DEST-01 F-DST-009 F-DST-002 | Ignored: the destination settings window with its service cards is not built: B-29 (destination settings) | not run | not run | not run |  |
+| imgur without a connected account refresh albums is disabled and the picker is empty | S-DEST-01 F-DST-028 | Ignored: the destination settings window with its service cards is not built: B-29 (destination settings) | not run | not run | not run |  |
+| log in is disabled without credentials disconnect clears a saved session | S-DEST-01 F-DST-027 | Ignored: the destination settings window with its service cards is not built: B-29 (destination settings) | not run | not run | not run |  |
+| pastebin card is the page card and paste ee shows get user key that opens the authorization page | S-DEST-01 F-DST-009 F-DST-002 | Ignored: the destination settings window with its service cards is not built: B-29 (destination settings) | not run | not run | not run |  |
+| pushbullet the device picker lists the saved devices picking saves the position refresh loads the list | S-DEST-01 F-DST-028 | Ignored: the destination settings window with its service cards is not built: B-29 (destination settings) | not run | not run | not run |  |
+| shows the endpoint presets the console links and the preview a preset fills the endpoint | S-DEST-01 F-DST-002 | Ignored: the destination settings window with its service cards is not built: B-29 (destination settings) | not run | not run | not run |  |
 
 ## cov-c-task-editors  (Rust: apps/desktop/tests/e2e/cov_c_task_editors.rs · card R5-21 · $TS: apps/desktop/e2e/cov-c-task-editors.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a workflow s task page lists every after upload flag the override switch enables them and a flag is stored | S-SET-02 F-UI-19 | Ignored: the workflow Task page opens from a hotkey row's Edit task, which needs the workflow editing flow: B-15 (pipeline and tasks E2E) | not run | not run | not run |  |
+| add select update and remove rows with the uploader and extension boxes | S-SET-02 F-UI-19 | Add, select, Update and Remove rows with the uploader and extension boxes | pass | not run | not run | 2026-11-27 |
+| shows the summary the overlay lists the buttons adds from the menu moves up and down and shows the empty note | S-SET-02c F-UI-19 | the overlay lists the buttons, moves them up and down and removes them again | pass | not run | not run | 2026-11-27 |
+| the editor validates name and path saves a program toggles it duplicates edits and removes it | S-SET-02a F-UI-19 | Ignored: the Rust editor saves through the approval overlay and has no per-row Active box, error labels or Duplicate round trip port yet: B-17 follow-up (R5-14 task settings action editor) | not run | not run | not run |  |
+| the page shows the editor with its list and toolbar | S-SET-02b F-UI-19 | the page shows the editor with its list and toolbar | pass | not run | not run | 2026-11-27 |
+| the preview follows the pattern and the right click menu appends a variable | S-SET-02 F-UI-19 | Ignored: the name pattern editor (preview and variable menu) is still the 'not available yet' placeholder: B-17 follow-up (R5-14 task settings custom editors) | not run | not run | not run |  |
 
 ## cov-c-toolbar  (Rust: apps/desktop/tests/e2e/cov_c_toolbar.rs · card R5-20 · $TS: apps/desktop/e2e/cov-c-toolbar.test.ts)
 
@@ -869,31 +883,55 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a manual proxy entered in the settings is used by the next upload none goes direct again | FS-01-10 F-APP-14 | Ignored: needs a recorded upload request to see the proxy used: B-33 (E2E uploads) | not run | not run | not run |  |
+| a new tray left click action runs on the next click | FS-01-10 | Ignored: the control channel has no tray icon click: B-10 (tray and menus E2E) | not run | not run | not run |  |
+| disable hotkeys unregisters the workflow hotkeys and re enabling registers them again | FS-01-10 F-APP-14 | Ignored: the app does not re-register hotkeys after a DisableHotkeys edit (the saved flag changes, the registered set does not): B-9 (R5-09: the DisableHotkeys job is still pending in `jobs.mark_pending`) | not run | not run | not run |  |
+| show tray icon off hides the tray icon at once on brings it back | FS-01-10 S-SET-01 | Ignored: the control channel cannot tell whether the tray icon is shown: B-10 (tray and menus E2E) | not run | not run | not run |  |
 
 ## settings-appearance  (Rust: apps/desktop/tests/e2e/settings_appearance.rs · card R5-21 · $TS: apps/desktop/e2e/settings-appearance.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| choosing a language switches every open window at once right to left languages mirror automatic follows the os | F-L10N-01 | Ignored: the language switch of open windows and the right-to-left mirroring need the translations and themes E2E: B-51 | not run | not run | not run |  |
+| system light dark and the accent colour restyle every window | F-THEME-01 | Ignored: restyling every window needs the themes E2E and screenshots: B-51 | not run | not run | not run |  |
 
 ## settings-application  (Rust: apps/desktop/tests/e2e/settings_application.rs · card R5-21 · $TS: apps/desktop/e2e/settings-application.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a checkbox a number and a combo are saved to application config json | S-SET-01 F-UI-18 | a checkbox, a number and a combo are saved to ApplicationConfig.json | fail | not run | not run | 2026-11-27 |
+| a clipboard format is added through the overlay and saved | S-SET-01 F-UI-18 | a clipboard format is added through the overlay and saved | pass | not run | not run | 2026-11-27 |
+| language needs a restart the banner appears | S-SET-01 F-UI-18 | language needs a restart: the banner appears | pass | not run | not run | 2026-11-27 |
+| opens from the navigation with the design s pages and general selected | S-SET-01 F-UI-18 | opens from the navigation with the design's pages and General selected | pass | not run | not run | 2026-11-27 |
+| search finds the proxy page s controls | S-SET-01 F-UI-18 | Ignored: the navigation search filters page titles only, there is no control search result view: B-16 follow-up (R5-13 application settings window) | not run | not run | not run | |
 
 ## settings-application-sweep  (Rust: apps/desktop/tests/e2e/settings_application_sweep.rs · card R5-21 · $TS: apps/desktop/e2e/settings-application-sweep.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| general install dev build is shown and enabled | S-SET-01 F-UPD-04 | General ▸ Install dev build… is shown and enabled (it checks the Dev channel; not clicked: network) | pass | not run | not run | 2026-11-27 |
+| page advanced | P3-32 S-SET-01 F-UI-18 | page advanced: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-27 |
+| page checklist | P3-32 S-SET-01 F-UI-18 | page checklist: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-27 |
+| page clipboard formats | P3-32 S-SET-01 F-UI-18 | page clipboard-formats: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-27 |
+| page general | P3-32 S-SET-01 F-UI-18 | page general: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-27 |
+| page history | P3-32 S-SET-01 F-UI-18 | page history: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-27 |
+| page integration | P3-32 S-SET-01 F-UI-18 | page integration: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-27 |
+| page main window | P3-32 S-SET-01 F-UI-18 | page main-window: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-27 |
+| page paths | P3-32 S-SET-01 F-UI-18 | page paths: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-27 |
+| page print | P3-32 S-SET-01 F-UI-18 | page print: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-27 |
+| page proxy | P3-32 S-SET-01 F-UI-18 | page proxy: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-27 |
+| page settings | P3-32 S-SET-01 F-UI-18 | page settings: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-27 |
+| page theme | P3-32 S-SET-01 F-UI-18 | page theme: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-27 |
+| page upload | P3-32 S-SET-01 F-UI-18 | page upload: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-27 |
+| paths the personal folder previews the folder in use browse cancelled keeps it open opens both folders | S-SET-01 F-APP-06 | Ignored: needs a native folder dialog answer hook and a shell-open log (R5-13 gap): B-19 follow-up | not run | not run | not run |  |
+| settings export settings and history choices export is disabled with neither | S-SET-01 F-SET-14 | Settings ▸ Export…: Settings and History choices; Export is disabled with neither | pass | not run | not run | 2026-11-27 |
+| the proxy password is a secret typing it never writes it to application config json | S-SET-01 F-SET-13 | the proxy password is a secret: typing it never writes it to ApplicationConfig.json | pass | not run | not run | 2026-11-27 |
 
 ## settings-fanout  (Rust: apps/desktop/tests/e2e/settings_fanout.rs · card R5-21 · $TS: apps/desktop/e2e/settings-fanout.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| settings changes rebuild the menus from the last read and coming back to the app reads the windows again | F-UI-02 S-NEW-05 PS-03 | Ignored: needs a counter of the window listings the platform helper was asked for: B-53 (performance and soak) | not run | not run | not run | |
 
 ## settings-hotkeys  (Rust: apps/desktop/tests/e2e/settings_hotkeys.rs · card R5-17 · $TS: apps/desktop/e2e/settings-hotkeys.test.ts)
 
@@ -939,13 +977,37 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a workflow with overridden after capture tasks uses them when its hotkey is pressed | F-HK-02 FS-03-01 | Ignored: needs the workflow editing flow and a capture through the hotkey: B-15 (pipeline and tasks E2E) | not run | not run | not run | |
+| the default task settings open from the navigation and a change is saved | S-SET-02 F-UI-19 | the default task settings open from the navigation and a change is saved | fail | not run | not run | 2026-11-27 |
 
 ## settings-task-sweep  (Rust: apps/desktop/tests/e2e/settings_task_sweep.rs · card R5-21 · $TS: apps/desktop/e2e/settings-task-sweep.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| capture preconfigured region boxes save as a rectangle the shadow options are windows only | S-SET-02 F-UI-19 | Ignored: the region editor is still the 'not available yet' placeholder: B-17 follow-up (R5-14 task settings custom editors) | not run | not run | not run |  |
+| notifications configure edits the toast buttons in the overlay save writes them cancel does not | S-SET-02c | Notifications ▸ Configure… edits the toast buttons in the overlay; Save writes them, Cancel does not | pass | not run | not run | 2026-11-27 |
+| notifications toast options follow the toast switch browse fills a custom sound path | S-SET-02 F-UI-19 | Ignored: needs a native file dialog answer hook for Browse… (R5-14 gap): B-19 follow-up | not run | not run | not run |  |
+| ocr language and time zone are combos | S-SET-02 F-UI-19 | Ignored: the OCR language and time zone editors are still placeholders: B-42 (OCR languages) and B-17 follow-up | not run | not run | not run |  |
+| page t actions | P3-32 S-SET-02 F-UI-19 | page t-actions: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-27 |
+| page t advanced | P3-32 S-SET-02 F-UI-19 | page t-advanced: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-27 |
+| page t capture | P3-32 S-SET-02 F-UI-19 | Ignored: the ui-kit navigation selects the first leaf of a parent row, so the parent page cannot be opened: B-17 follow-up (R5-14 task settings window) | not run | not run | not run |  |
+| page t capture ocr | P3-32 S-SET-02 F-UI-19 | page t-capture-ocr: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-27 |
+| page t capture region | P3-32 S-SET-02 F-UI-19 | page t-capture-region: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-27 |
+| page t capture screen recorder | P3-32 S-SET-02 F-UI-19 | page t-capture-screen-recorder: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-27 |
+| page t general | P3-32 S-SET-02 F-UI-19 | Ignored: the ui-kit navigation selects the first leaf of a parent row, so the parent page cannot be opened: B-17 follow-up (R5-14 task settings window) | not run | not run | not run |  |
+| page t general notifications | P3-32 S-SET-02 F-UI-19 | page t-general-notifications: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-27 |
+| page t image | P3-32 S-SET-02 F-UI-19 | Ignored: the ui-kit navigation selects the first leaf of a parent row, so the parent page cannot be opened: B-17 follow-up (R5-14 task settings window) | not run | not run | not run |  |
+| page t image effects | P3-32 S-SET-02 F-UI-19 | page t-image-effects: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-27 |
+| page t image thumbnail | P3-32 S-SET-02 F-UI-19 | page t-image-thumbnail: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-27 |
+| page t tools | P3-32 S-SET-02 F-UI-19 | Ignored: the ui-kit navigation selects the first leaf of a parent row, so the parent page cannot be opened: B-17 follow-up (R5-14 task settings window) | not run | not run | not run |  |
+| page t tools image editor | P3-32 S-SET-02 F-UI-19 | page t-tools-image-editor: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-27 |
+| page t tools mouse highlighter | P3-32 S-SET-02 F-UI-19 | page t-tools-mouse-highlighter: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-27 |
+| page t upload | P3-32 S-SET-02 F-UI-19 | Ignored: the ui-kit navigation selects the first leaf of a parent row, so the parent page cannot be opened: B-17 follow-up (R5-14 task settings window) | not run | not run | not run |  |
+| page t upload clipboard | P3-32 S-SET-02 F-UI-19 | page t-upload-clipboard: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-27 |
+| page t upload file naming | P3-32 S-SET-02 F-UI-19 | page t-upload-file-naming: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-27 |
+| page t upload filters | P3-32 S-SET-02 F-UI-19 | page t-upload-filters: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-27 |
+| page t watch folders | P3-32 S-SET-02 F-UI-19 | page t-watch-folders: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-27 |
+| screen recorder device combos list default first mouse highlighter options opens its page | S-SET-02 F-UI-19 | Ignored: the recorder device combos need the device catalog: B-36 (screen recorder devices) | not run | not run | not run |  |
 
 ## settings-workflows  (Rust: apps/desktop/tests/e2e/settings_workflows.rs · card R5-17 · $TS: apps/desktop/e2e/settings-workflows.test.ts)
 
@@ -1267,7 +1329,15 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| action editor | P3-32 D20 S-SET-02a | Ignored: the settings baselines are produced by the visual comparison sheet: B-52 | not run | not run | not run |  |
+| application settings every page | P3-32 D20 S-SET-01 | Ignored: the settings baselines are produced by the visual comparison sheet: B-52 | not run | not run | not run |  |
+| clipboard format editor overlay | P3-32 D20 S-SET-01a | Ignored: the settings baselines are produced by the visual comparison sheet: B-52 | not run | not run | not run |  |
+| default task settings general page | P3-32 D20 S-SET-02 | Ignored: the settings baselines are produced by the visual comparison sheet: B-52 | not run | not run | not run |  |
+| hotkey settings with the macos defaults | P3-32 D20 S-SET-03 | Ignored: the settings baselines are produced by the visual comparison sheet: B-52 | not run | not run | not run |  |
+| image editor toolbar editor | P3-32 D20 S-SET-02d | Ignored: the settings baselines are produced by the visual comparison sheet: B-52 | not run | not run | not run |  |
+| notification buttons editor | P3-32 D20 S-SET-02c | Ignored: the settings baselines are produced by the visual comparison sheet: B-52 | not run | not run | not run |  |
+| task settings of a workflow every page | P3-32 D20 S-SET-02 | Ignored: the settings baselines are produced by the visual comparison sheet: B-52 | not run | not run | not run |  |
+| watch folder editor | P3-32 D20 S-SET-02b | Ignored: the settings baselines are produced by the visual comparison sheet: B-52 | not run | not run | not run |  |
 
 ## visual-shell  (Rust: apps/desktop/tests/e2e/visual_shell.rs · card R5-20 · $TS: apps/desktop/e2e/visual-shell.test.ts)
 
@@ -1328,7 +1398,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| an encrypted secret that cannot be decrypted here is blanked listed to re enter and not saved | F-SET-19 | Ignored: needs a native file dialog answer hook for the import wizard (R5-13 gap): B-19 follow-up | not run | not run | not run |  |
 
 ## w3-mac-frozen-tools  (Rust: apps/desktop/tests/e2e/w3_mac_frozen_tools.rs · card R9-13 · $TS: apps/desktop/e2e/w3-mac-frozen-tools.test.ts)
 

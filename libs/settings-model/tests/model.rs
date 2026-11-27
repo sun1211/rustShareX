@@ -15,3 +15,11 @@ fn model_paths_read_pascal_case_keys() {
     );
     assert_eq!(read_path(&doc, "general.missing"), None);
 }
+
+/// Covers: [S-SET-01][F-SET-13] the proxy user name is the document key `Username` (ProxyInfo), not `UserName`
+#[test]
+fn the_proxy_user_name_uses_the_proxy_info_spelling() {
+    // ProxyInfo spells it `Username`; other classes keep `UserName`
+    assert_eq!(document_path("proxySettings.username"), "ProxySettings.Username");
+    assert_eq!(document_path("general.username"), "General.UserName");
+}

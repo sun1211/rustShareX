@@ -6435,6 +6435,7 @@ dependencies = [
  "sx-kernel",
  "sx-menu-model",
  "sx-platform",
+ "sx-settings-model",
  "sx-sharex-json",
  "sx-shell",
 ]
