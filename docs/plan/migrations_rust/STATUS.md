@@ -96,8 +96,8 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | R3-08 | Effects: Filters batch 1 (31) | IMG | L | any | R3-04, R3-02 | P2-10 | done | direct | filters_1: 20 tests |
 | R3-09 | Effects: Filters batch 2 (31) | IMG | L | any | R3-04, R3-02 | P2-11 | done | direct | filters_2: 23 tests |
 | R3-10 | Effects: Filters batch 3 (31) | IMG | L | any | R3-04, R3-02 | P2-12 | done | direct | filters_3: 12 tests |
-| R3-11 | Effects: Filters batch 4 (31) | IMG | L | any | R3-04, R3-02 | P2-13 | partial | direct | batch 4 effects + 26 tests pass; goldens replay; review handoff |
-| R3-12 | Effects: Filters batch 5 (29) | IMG | L | any | R3-04, R3-02 | P2-14 | partial | direct | batch 5: 22 tests; golden replay ignored: stained_glass_border, starfield_border, windows11_window(max) differ from oracle |
+| R3-11 | Effects: Filters batch 4 (31) | IMG | L | any | R3-04, R3-02 | P2-13 | partial | direct | batch 4 effects + 26 tests pass; goldens replay; handoffs/R3-11.md MISSING (review 2026-11-27) |
+| R3-12 | Effects: Filters batch 5 (29) | IMG | L | any | R3-04, R3-02 | P2-14 | partial | direct | batch 5: 22 tests; golden replay ignored: stained_glass_border, starfield_border, windows11_window(max) differ from oracle; handoffs/R3-12.md MISSING |
 | R3-13 | Legacy `ImageEffectsLib` effects (51), 1:1 | IMG | L | any | R3-04, R3-02 | P2-15 | partial | direct | 51 legacy effects registered, 57 tests; parts 1-3 have no $ORIG goldens except Part 2 Outline; pixel parity NOT VERIFIED |
 | R3-14 | `libs/beautify`: background panel, watermark, thumbnails | IMG | M | any | R3-01, R3-02 | P2-16 | done | copilot-cli | macOS arm64; see handoffs/R3-14.md |
 | R3-15 | `libs/annotations`: 19 annotation models and renderers, insertion assets | IMG | L | any | R3-01, R3-02 | P2-17, P4-11 | done | copilot-cli | macOS arm64; see handoffs/R3-15.md |
@@ -221,3 +221,293 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | R9-16 | Performance soak and budgets vs `$TS` | QA | M | local-mac and local-win | R5–R8 gates | — | todo |  |  |
 | R9-17 | Parity audit, release verification, user guide | DOCS | L | any + human | R9-13..R9-16 | P7-23 | todo |  |  |
 | R9-18 | Cut-over: v2.0.0 release and merge into `main` | APP | M | human + local-any | R9-17, R9-12 | — | todo |  |  |
+
+---
+
+# Review 2026-11-27: migration completeness (branch `rust_migrate` @ `029beaaf`)
+
+Reviewer: Claude (owner-requested review). Checked the source tree, every handoff, the phase files and the `$TS` tree at
+`6f1119d1`. All numbers come from commands run on macOS arm64 that day. They are reproducible with the commands shown.
+Tables in this section do not start with a card id, so `cargo xtask status` leaves them alone.
+
+## 1. Verdict
+
+**Not fully migrated.** The headless half is far along, and the tests for it are real and green. The user-facing half
+has not started:
+
+- no application can be launched;
+- no screen or window exists;
+- no E2E or visual test exists;
+- no benchmark exists;
+- nothing has run on Windows or Linux.
+
+What a user of `$TS` can do today with the Rust branch: nothing directly. There is no `sharex` binary and no
+`sharex-cli` binary. What exists is the logic under every screen, ready to be composed.
+
+| Area | `$TS` (Electron, `main` @ `6f1119d1`) | Rust today | Migrated? |
+|---|---|---|---|
+| Unit / integration test cases | 3,675 (`packages` 3,157, `apps/desktop/test` 466, `apps/cli/test` 52) | 2,342 tests pass, 0 fail, 1 ignored | logic: mostly |
+| Traced ids, unit side | 788 ids (468 F, 205 FS, 115 S) | 490 covered, **298 gaps** (F 209, FS 89) | 62 % |
+| E2E cases | 1,019 `test(` calls in 182 files (1,199 entries) | **0** | 0 % |
+| Traced ids, E2E side | 788 | **770 gaps** (S screens: 111 of 115 missing E2E + visual) | 2 % |
+| Visual baselines | 348 PNGs (`e2e/visual/mac`) | 0 | 0 % |
+| Benchmarks | `canvaskit/bench` baseline + 11 `apps/desktop/bench` files | 0 (no `benches/`, no criterion, no `xtask/budgets`) | 0 % |
+| Fuzz targets | — (plan asks for them) | 0 (`fuzz/` does not exist; `fuzz.yml` has nothing to run) | 0 % |
+| Apps | `apps/desktop`, `apps/cli`, native-messaging host | none (`apps/` does not exist) | 0 % |
+| Screens / windows | ≈ 115 S-ids, 235 `ui-dom` source files | 0 (only `crates/ui-kit` with 3 widgets) | 0 % |
+| OS backends | macOS, Windows, Linux | macOS only (R5-01..R5-04, R7-01 partial) | ⅓ |
+
+Card states: **49 done, 40 partial, 63 todo** (of 152).
+
+## 2. Evidence (commands run)
+
+| Check | Command | Result |
+|---|---|---|
+| Full gate | `cargo xtask ci` | exit 0 in 33 s (warm cache). fmt, clippy `-D warnings`, orig-check, layers (52), boundaries (52), contracts (31), duplicates, comments (853 files, 0 exceptions), ui-rule (19 files), i18n (17 keys), deny: all pass |
+| Tests | same run | **2,342 passed, 0 failed, 1 ignored** (`every_effect_matches_the_oracle_goldens`: R3-12 open) |
+| Trace, unit | `cargo xtask trace --verbose` | 788 ids, 298 with gaps |
+| Trace, E2E | `cargo xtask trace --side e2e --verbose` | 788 ids, 770 with gaps |
+| Plan parsers | `cargo xtask status --check`, `cargo xtask trace --check-ports` | up to date; 217 `$TS` cards, 188 owned, 29 dropped |
+| `$TS` counts | `git grep -hE '^[[:space:]]*(it\|test)(\.each.*)?\(' 6f1119d1 -- <dir> \| wc -l` | values in the table above |
+| `cargo deny` | inside `xtask ci` | passes, with warnings: 4 unused licence allowances (GPL-3.0-or-later, LGPL-3.0-only, LGPL-3.0-or-later, MPL-2.0) and duplicate `base64` 0.22/0.23 |
+
+NOT VERIFIED (cannot be run from this Mac):
+
+- every Windows and Linux leg;
+- `cargo test -p sx-platform --features native-tests` (it touches the real pasteboard, so the owner should run it);
+- the GitHub Actions workflows.
+
+## 3. What exists, layer by layer
+
+| Layer | Planned (architect §3, module-map) | Exists | Missing |
+|---|---|---|---|
+| L0 contracts | `crates/contracts` | done (R1-01) | — |
+| L1 platform | traits, fakes, contract suites, native backends per OS | trait groups of R1-10 and R1-11, fakes, contract suites; native **macOS**: fs/paths/launcher/process/sound/single-instance/dialogs/history DB, displays/capture/cursor/wallpaper, windows/input/permissions/clipboard, hotkeys/tray/secure store, HTTP (ureq + rustls) | Windows and Linux backends (all); macOS `InputHooks`, `control_at`, ScreenCaptureKit window capture; FTP/FTPS/SFTP/SMTP/OAuth loopback/`NetworkStats` (R7-01); **streaming `Process` API** (live FFmpeg progress and kill, needed by R8-01/07/08) |
+| L1 libs | every lib in module-map | all 29 present (none missing), most of the 2,342 tests | tails listed in §5 |
+| L2 kernel | `crates/kernel` | done (R1-03..R1-09), test kit and robustness harness | — |
+| L3 features | every feature crate in module-map | 17: appearance, logs, notifications, permissions, recent, recovery, settings, actions, auto-capture, history, hotkeys, jobs, recording, tasks, tools-video, update, workflows | **capture, upload, integration, print, scrolling, tools-data, tools-image, tools-screen, editor/effects, pin/viewer** |
+| L4 UI | `crates/ui-kit`, `crates/shell`, `crates/control`, `crates/e2e-client` | `ui-kit` partial: theme, fonts, icons, a11y ids, `button`, `toggle`, `progress_bar`; `kit_tests.rs` (38 tests) not compiled | `shell`, `control`, `e2e-client` (none exist) |
+| L5 apps | `apps/desktop`, `apps/cli`, `apps/native-host` | none | all three |
+
+## 4. Screens, components and layout vs `$TS`
+
+Every `$TS` screen area, with the Rust logic that will drive it and the UI state. "Logic" means the library or feature
+crate is in place. "UI" means an egui window exists. No row has UI.
+
+| `$TS` area (`packages/ui-dom/src/…`) | Screen ids | Rust logic in place | UI | Owner cards |
+|---|---|---|---|---|
+| App shell: `main-window/*` (title bar, navigation, thumbnail grid, flyout, empty state, tiles, shortcuts), tray, app menus | S-SHELL ×13 | `menu-model`, `tasks` (queue rows), `recent`, `notifications` | ✗ | R5-06, R5-08, R5-09 |
+| Primitives (`primitives/*`: button, icon-button, fields, switch, collections, dialog, surfaces, hover-hint, misc) and `theme/*` | — | theme tokens, fonts, icons, a11y | 3 of ≈ 20 widgets | R5-05 |
+| Capture: `capture/region-overlay/*` (7 files), auto capture, scrolling | S-CAP ×5 | `capture-math`, `auto-capture` (headless), `stitching` | ✗ | R5-10, R5-11, R8-05, R8-06 |
+| Recording: `recording/recorder-bar`, `recorder-setup`, FFmpeg options | S-REC ×3 | `recording-model`, `ffmpeg`, `recording` feature (manager and devices, headless) | ✗ | R8-03, R8-04 |
+| Settings: `settings/{application,task,workflows,ffmpeg,import-report,kit}` | S-SET ×8 | `config`, `settings`, `workflows`, `hotkeys` features | ✗ | R5-13, R5-14 |
+| Destinations and custom uploaders: `settings/{destinations,custom-uploaders}` | S-DEST ×7, S-CU ×2 | `uploaders` framework (registry only), `sxcu` | ✗ | R7-04, R7-12 |
+| Pipeline dialogs: `pipeline/*` (after capture, before upload, file exists, quick task menu, upload confirm) | S-PIPE ×6 | `pipeline-plan`, `tasks` | ✗ | R5-12 |
+| Upload windows: `upload/*` (drop window, after upload, response, server trust) | S-UPL ×4 | — (no `upload` feature) | ✗ | R7-05, R7-13 |
+| Editor: `editor/{canvas,interactions,operations,options,pickers,session,toolbar,background,effects}` | S-ED ×8 | `annotations` done, `editor-core` partial | ✗ | R6-01..R6-04 |
+| Image effects window and packager | S-FX ×3 | `effects` (≈ 250 effects; batch 4/5 and legacy parity open) | ✗ | R6-05 |
+| History and image history | S-HIST ×2 | `history-format`, `history` feature | ✗ | R7-14 |
+| Pin, image viewer | S-PIN ×3, S-VIEW ×1 | `capture-math` (pin geometry not ported) | ✗ | R6-06 |
+| Tools: `tools/*` (24 tool folders) | S-TOOL ×29 | `tools-data`, `tools-image`, `tools-video` feature | ✗ | R8-07, R8-08, R9-01..R9-07 |
+| Common dialogs: `dialogs/*`, `app-windows/*` (about, debug log, start screen), onboarding, update message, print | S-COM ×11 | `logs`, `permissions`, `update` | ✗ | R5-15, R9-07, R9-11 |
+| Rebuild-only screens | S-NEW ×10 | — | ✗ | per `docs/design/screens/13-rebuild-only.md` |
+
+Layout parity cannot be judged yet, because nothing is drawn. The plan check is R9-15 (visual parity review against the
+348 `$TS` baselines). Before then, each screen card must port its `visual-*` cases (§7).
+
+## 5. What remains in the cards already started (partial)
+
+From the handoffs. The full list for each card is in `handoffs/<id>.md`.
+
+| # | Card(s) | What remains |
+|---|---|---|
+| 1 | R0-01, R0-07 | 3-OS CI runs (workflows exist, never run on GitHub) |
+| 2 | R0-02 | owner acceptance of ADRs; ADRs **0010, 0015, 0017 do not exist** (0017 is needed by R7-01) |
+| 3 | R0-08, R0-09 | original ShareX exports (Windows); oracle corpora other than naming / FFmpeg argv / effects |
+| 4 | R0-10, R0-12..R0-17 (spikes) | Windows and Linux legs; RS5 auth token + env gate and headless runner (needed by R5-07) |
+| 5 | R1-10, R1-11 | native implementations on Windows/Linux; contract suites for the remaining fakes |
+| 6 | R2-02..R2-04 | typed serde structs over the schema; fuzz `config_decode`; original fixture round trips; `ImageEffectPreset` default |
+| 7 | R2-05 | screenshot-folder functions |
+| 8 | R2-07 | fuzz `zip_safe`; real `.sxb`/`.sxie` re-write check |
+| 9 | R2-08 | AES (MEGA), OAuth registrations table, **Requester + fake-HTTP layer** (blocks every destination test) |
+| 10 | R2-16 | `recording/options-model`, `setup-bar`, `windows`, `mac-screen`, `recorder-tray`, `backend`, pin geometry, `capture/with-cursor` |
+| 11 | R3-11, R3-12, R3-13 | handoffs missing for R3-11/12; three goldens differ (stained_glass_border, starfield_border, windows11_window max); legacy effects pixel parity unverified |
+| 12 | R3-16 | tool state machine, tool options (14 cases), image operations, `EditorCore` (49 cases), effect browser, F-ED-29 |
+| 13 | R4-05 | composition wiring (`HandlerTable::fill_from`, `jobs.configure`), invariant I12 (unhandled list = 0) |
+| 14 | R4-08 | upload-then-delete (after R7-05) |
+| 15 | R5-01..R5-04 | Windows/Linux; macOS `InputHooks`, `control_at`, top-most/borderless/opacity; real hotkey press and tray (need the app's main thread) |
+| 16 | R5-05 | ≈ 15 widgets (IconButton, Radio, TextField, NumberField, Select, Slider, Tabs, Menu, Dialog, AutoComplete, ColorInput, virtual list, …); `kit_tests.rs`; `gen-theme`; OFL text for fonts; pixel tests |
+| 17 | R7-01 | FTP/FTPS, SFTP, SMTP, OAuth loopback, `NetworkStats`, E2E rewrite hook, proxy, trust store on Win/Linux |
+| 18 | R7-02, R7-03 | Requester/stream/progress cases; fuzz `sxcu`; E2E cases |
+| 19 | R8-01, R8-02, R8-06..R8-08 | streaming `Process`; real FFmpeg runs (fake-ffmpeg exists); GIF raster via R3-03; player decode; their windows |
+
+Unit trace gaps by owner (first owner, top items):
+
+- **F-DST** ×78 (R7-06..R7-11)
+- F-UP ×26 (R7-05)
+- F-RGN ×17 (R5-11)
+- F-APP ×12 (R5-08/R5-09)
+- F-CU ×11 (R7-03/R7-12)
+- F-CAP ×10 (R5-10)
+- F-REC ×9 (R8-03)
+- F-TASK ×8
+- F-INT ×7 (R9-09)
+- FS flows ×89
+
+## 6. Integration testing: review and next steps
+
+**State today.** All feature tests run on the real kernel (`TestKernel`) with the fake platform. That is good
+integration *inside* one feature. But:
+
+1. **No test composes two real features.** Every test is `KernelBuilder::new().add(<one feature>).add(<probe/stub>)`
+   (checked: no feature crate has another feature as a dependency, as designed). Event, slice and command contracts
+   *between* features are therefore untested. For example:
+   - tasks → history append;
+   - settings change → hotkeys re-register;
+   - settings → jobs table;
+   - recovery → tasks persist-before-risk;
+   - workflows → jobs → tasks.
+2. There is no headless composition root (R4-12 `todo`) and no flow sweep (R4-13 `todo`). So invariant I12 (every job
+   has a handler) and the 89 FS flow gaps cannot be closed.
+3. The `$TS` main-process integration tests in `apps/desktop/test` (466 cases) have no Rust port yet. Examples:
+   `startup-order`, `startup`, `deferred-start`, `event-routing`, `intents`, `intent-handlers`, `shell-jobs`,
+   `tool-jobs`, `pipeline-steps`, `crash-recovery`, `session-end`. So do `packages/core/test/stores/stores-wiring` and
+   `services/hotkey-workflow-services`. They belong to R4-12/R4-13/R5-08.
+4. Platform contract suites run on the fakes and macOS native only.
+5. The oracle covers only naming (2,112), FFmpeg argv (336) and effects (914 goldens).
+6. No HTTP exchange fixtures exist. The destination logic has nothing to replay.
+
+**Do next, in this order.** Each item is one PR. All of them fit `any` unless noted.
+
+| # | Card | Do | Done when |
+|---|---|---|---|
+| I1 | R4-12 | Create `crates/composition` (L5-allowed, no UI). Add `pub fn headless(platform: Platform) -> KernelBuilder` that adds all 17 existing features in install order, plus `HandlerTable::fill_from` and `jobs.configure` from settings. Skeleton `apps/cli` binary: `sharex-cli --version`, `config get/set`. | `composition/tests/build.rs`: builds; 0 contribution conflicts; the unhandled-job list equals an explicit allow-list in `composition/tests/i12_allow.txt` (jobs owned by features not yet written). The list may only shrink; a test fails if it grows. |
+| I2 | R4-13 | `composition/tests/robustness.rs`: `robustness::run` on the full composition (every command × every origin × junk). | 0 violations; `dispatched == commands × origins × junk` |
+| I3 | R4-13 | Cross-feature flow tests, one file per FS group, `/// Covers: [FS-…]`: `fs01_settings_lifecycle.rs` (FS-01-04..11: load → change → backup → restart → same state), `fs06_after_capture.rs` (FS-06-06/09), `fs16_notifications.rs` (FS-16-04/06), `fs17_history.rs` (FS-17-07/09/10). | `cargo xtask trace --card R4-13` green for these ids |
+| I4 | R4-13 | Restart round trip: start on `MemoryFileSystem`, change settings, history and recovery, drop the kernel, start again on the same fs. Assert `state.inspect()` is equal apart from volatile slices. Port the logic half of `$TS` `settings-lifecycle`, `history-append` and `overlay-crash-recovery`. | 3 tests green; mutation check: skip the debounced write and the test fails |
+| I5 | R4-13 | Port `$TS` `apps/desktop/test/{startup-order,deferred-start,event-routing,intents,intent-handlers,shell-jobs,tool-jobs,pipeline-steps,crash-recovery,session-end}.test.ts` and `packages/core/test/stores/stores-wiring.test.ts` to `composition/tests/` (same test names). | `cargo xtask port-count --card R4-13` equals the `$TS` count; anything left out is listed in the handoff with its reason |
+| I6 | R2-08 + R7-02 | Requester + `FakeHttp` replay. Add `fixtures/http/<destination>/<case>.json` (request matcher + canned response), copied from the inline exchanges in `$TS` `packages/core/test/uploaders/destinations/*.test.ts` and `helpers.ts`, with one MANIFEST row each. | the first destination (Imgur) passes from fixtures; this unblocks the 78 F-DST ids (R7-06..R7-11), which are pure work any machine can run |
+| I7 | R1-11 + platform | Streaming `Process` API (`spawn` → stdout/stderr line stream + `kill`) in `ProcessRunner`, with fake and macOS native. Contract: progress lines arrive before exit; kill ends the process within 2 s. | the R8-07 converter test sees progress `[25,50,100]` *before* exit against `fixtures` fake-ffmpeg |
+| I8 | R0-09 (local-any, Node 22) | Export the remaining oracle corpora on a `$TS` worktree: settings normalise/migrate, pipeline-plan, sxcu parse/run, http-codec (multipart/SigV4/OAuth1 signatures), hotkey defaults, tools-data (hash, indexer, QR). | each corpus has a replay test; `fixtures/MANIFEST.md` rows |
+| I9 | new `fuzz/` crate | `cargo fuzz` targets `zip_safe`, `sxcu`, `config_decode`, `sharex_json`, `history_format`, `native_message`. `fuzz.yml` runs each for 60 s. | `cargo +nightly fuzz run <t> -- -runs=100000` clean; closes the fuzz items in R2-02/R2-07/R7-03 |
+| I10 | R5-01..R5-04 (local-win, local-linux) | Run the existing contract suites on native Windows and Linux: `cargo test -p sx-platform --features native-tests`. | results in each handoff |
+
+## 7. E2E testing: review and next steps
+
+**State today.** No E2E exists:
+
+- `crates/control`, `crates/e2e-client`, `crates/shell` and `apps/desktop` do not exist.
+- `cargo xtask e2e` is a stub, and it names the wrong card (R5-16; it should be R5-07).
+- `.github/workflows/e2e.yml` skips itself until `apps/desktop/Cargo.toml` exists.
+- `apps/desktop/tests/e2e/E2E-REPORT.md`, which CLAUDE.md rule 10 requires, does not exist.
+- Spike RS5 (R0-14) proved the method on a real macOS window: inspect, click, type, settle and screenshot through a
+  control channel. Medians: ping 0.14 ms, inspect 0.5 ms, click 50 ms, screenshot 67 ms.
+- RS5 has no auth token, no env gate and no headless runner.
+
+**Critical path:** R5-05 (enough widgets) → R5-06 shell → R5-07 control + harness → R5-08 desktop root → R5-16 smoke.
+Nothing E2E can start before R5-07.
+
+| # | Card | Do | Done when |
+|---|---|---|---|
+| E1 | R5-06 | `crates/shell`: eframe frame loop, viewport registry (one per window kind), intents, toast area, prompts. All decisions in `render_*` (convention §8). | an `egui_kittest` test opens the main viewport and finds `main.root` in the AccessKit tree |
+| E2 | R5-07 | `crates/control` (in-app, compiled only with feature `e2e`): promote `spikes/rs5-control`. Gate: env `SHAREX_E2E=1` **and** a token from `SHAREX_E2E_TOKEN`; a missing token means no listener. Methods: `inspect`, `click(id)`, `type(id,text)`, `key(chord)`, `settle`, `screenshot(viewport)`, `state.inspect`, `dispatch(cmd,json)`, `clock.advance(ms)`, `http.route(match,response)`, `fs.seed(path,bytes)`, `reset`. | a negative test: without the token the port is closed; with a wrong token every call is refused |
+| E3 | R5-07 | `crates/e2e-client`: `Session::start()` (one app per test file, `reset` before each test, the same as `$TS` `useSession`). Port the `$TS` `e2e/support/*` helpers: `session.ts` → `session.rs`, `pipeline.ts` → `pipeline.rs`, `mock-server.ts` → `mock_http.rs` (via `http.route`), `settings-sweep.ts` → `settings_sweep.rs`, `visual.ts` → `visual.rs` (pixel diff with the R3-02 golden harness), `recording.ts`, `png.ts`. | `harness.test.ts` ported (proves the helpers themselves) |
+| E4 | R5-07 | Implement `cargo xtask e2e [--suite <file>] [--visual]`: build `--profile e2e`, run `apps/desktop/tests/e2e/*.rs` one file at a time, write `target/e2e/results.json`, then rewrite the result columns of `E2E-REPORT.md` (pass/fail, OS, date). Fix the stub's card number. | running it twice gives the same report; a failing case turns its row red |
+| E5 | R5-07 | Create `apps/desktop/tests/e2e/E2E-REPORT.md` now, with one row per `$TS` file (182) and its owning card from the table below, status "not ported". | `cargo xtask trace --side e2e` and the report agree on counts |
+| E6 | R5-08 + R5-16 | First vertical slice: `smoke`, `app-lifecycle`, `harness` and `log-file` on macOS, then `xvfb-run` on Linux CI. | `e2e.yml` green on `macos-14` and `ubuntu-22.04` |
+| E7 | every UI card | Write screen tests in the same PR as the screen. Each one ports its `visual-*` case with a Rust baseline under `apps/desktop/tests/e2e/visual/<os>/`; the `$TS` PNG is kept beside it for the R9-15 review. | the card's `trace --card <id> --side e2e` is green |
+
+**Port map: `$TS` E2E files → Rust E2E cards.** The table covers all 182 files and 1,019 cases (computed from
+`git ls-tree 6f1119d1 apps/desktop/e2e`):
+
+| Rust card | Files | Cases | `$TS` files (`apps/desktop/e2e/<name>.test.ts`) |
+|---|---|---|---|
+| R5-16 lifecycle, dialogs, onboarding | 26 | 115 | smoke, harness, app-lifecycle, app-windows, checklist-page, common-dialogs, common-windows, cov-c-backup, cov-c-onboarding, cov-d-dialogs, cov-d-start-screen, idle-release, import-wizard, interaction-dialogs, log-file, login-launch, onboarding, overlay-crash-recovery, permission-toast, settings-lifecycle, settings-secrets, startup-features, visual-common, w3-int-launch, w3-mac-permissions, window-host-release |
+| R5-17 hotkeys, workflows, jobs | 7 | 28 | cov-c-hotkeys, hotkeys-startup, jobs, settings-hotkeys, settings-workflows, w3-int-hotkeys, w3-mac-jobs |
+| R5-18 capture, overlay | 11 | 79 | capture-effect-presets, capture-flags, capture-kinds, capture-overlay, capture-warmup, capture-windows, overlay-lazy-annotation, region-capture-annotate, visual-capture, w3-int-capture, w3-tools-b-capture |
+| R5-19 pipeline, tasks, toasts | 14 | 120 | cov-c-pipeline, cov-d-toast-viewer, picture-size, pipeline-capture-flags, pipeline-dialogs, pipeline-flows, shell-toast, task-actions, task-completion, task-drop-remove, task-grid-pictures, task-tiles, task-toast-actions, visual-pipeline |
+| R5-20 main window, tray, menus | 11 | 88 | cov-c-toolbar, cov-d-empty-states, cov-d-main-window, cov-e-navigation, main-window, shell-app-windows, shell-main-window, shell-quick-windows, shell-toolbar-drop, shell-tray-menu, visual-shell |
+| R5-21 settings windows | 12 | 51 | cov-c-application-settings, cov-c-service-cards, cov-c-task-editors, runtime-settings, settings-appearance, settings-application(-sweep), settings-fanout, settings-task(-sweep), visual-settings, w3-int-settings |
+| R6-07 editor, effects, pin, viewer | 21 | 104 | editor-* (12), cov-e-editor-canvas, cov-e-editor-panels, cov-d-image-effects, image-effects-operations, image-effects-window, cov-d-pin-options, pin-to-screen, image-viewer, visual-editor |
+| R7-16 uploads, destinations | 18 | 105 | uploads, upload-after-flags, upload-entries, upload-entry-windows, destinations, destination-* (8), custom-uploader, cov-c-custom-uploader, cov-c-destination-editors, cov-d-response, visual-destinations |
+| R7-17 history, watch folders | 11 | 56 | history-actions, history-append, history-image, history-no-os-thumbnails, history-window, cov-d-history, watch-folders(-settings, -timing), cov-b-remote-storage, visual-history |
+| R8-09 recording | 7 | 43 | recording, recording-options, recorder-setup, cov-b-recorder, cov-c-ffmpeg-options, ffmpeg-missing, w3-tools-b-ffmpeg-download |
+| R8-10 scrolling, auto capture, video tools | 13 | 55 | capture-scrolling, cov-b-scrolling, auto-capture-timing, cov-b-auto-capture, tools-video, cov-b-video-{converter,player,thumbnailer,trimmer}, cov-b-gif-{maker,trimmer}, w3-tools-a-video, w3-tools-b-video |
+| R9-13 tool windows | 23 | 144 | tool-windows, tools-data, tools-scenarios, tools-background-remover, image-tools, system-tools, ocr, ocr-packs, cov-a-{analyze,color-picker,data-tools,image-tools,system-tools}, cov-d-print, visual-tools, visual-w3-tools-b, w3-mac-frozen-tools, w3-tools-a-{analyze-indexer,image-tools,ocr-color-metadata}, w3-tools-b-{actions,ruler,window-tools} |
+| R9-14 OS integration, CLI, updates | 8 | 31 | integration-cli, w3-int-integration, w3-mac-integration, cov-c-import-integrations, update-flow, update-real-updater, cov-d-update, host-impls |
+
+E2E rules carried over from `$TS` (see `IMPLEMENTATION_GUIDE.md` §4.9):
+
+- use fakes for the clock, HTTP, the capturer and the file chooser, never real network;
+- keep one app instance per file;
+- `settle` after every action, never `sleep`;
+- record the `$TS` "weak tests" listed in the `$TS` `E2E-REPORT.md` as weak, rather than copying their gaps.
+
+## 8. Benchmarks and performance
+
+None exist. R3-18 can start **now**, because the libraries it measures are done:
+
+- `libs/codecs/benches/encode.rs`: PNG 4K (`$TS` 1,512.85 ms), JPEG 4K q90 (530.85 ms), GIF 100 frames (9,676.75 ms).
+- `libs/editor-core/benches/render.rs` or `libs/annotations`: editor 4K with 50 annotations (565.08 ms).
+- `libs/effects/benches/catalog.rs`: one run per effect group on 1080p.
+- `xtask/budgets/imaging.toml` holds the limits. Implement `cargo xtask budget` and fix its card number (R3-18, not
+  R9-15). The rules: fail when more than 20 % slower than the last Rust baseline, or more than 2× slower than `$TS`.
+
+R9-16 (soak, start-up, memory vs `$TS` `apps/desktop/bench/*`) has to wait for `apps/desktop`. RS8 (R0-17) already has
+the macOS start-up and memory baseline to compare against.
+
+## 9. Housekeeping found by this review
+
+| Problem | Fix |
+|---|---|
+| `scratch_r316/` (7 files of `$TS` copies) and `scratch_v.txt` are **committed** at the repo root | `git rm -r scratch_r316 scratch_v.txt`; add `scratch*` to `.gitignore` |
+| `PROGRESS.md` stops at R1/R2: no entries for R2-02..R8, and duplicate entries (R1-06, R1-08, R1-10 ×3) | add one entry per card closed since then; remove the duplicates |
+| `handoffs/R3-11.md` and `R3-12.md` missing | write them from the code and tests (the rows above now say MISSING) |
+| ADRs 0010, 0015 and 0017 are listed in `docs/adr/README.md` but have no files | write 0017 before R7-01 continues; 0010 with R4-02; 0015 with R7-04 |
+| Commits `8dfa8e40` and `029beaaf` bundle 20+ cards each | one card per commit from now on (AGENT_PROTOCOL), so each can be reviewed and reverted |
+| `cargo deny` warnings (unused licence allowances, duplicate `base64`) | drop the unused allowances; the `base64` duplicate comes from `usvg` and is acceptable, record it in `docs/dependencies.md` |
+| `IMPLEMENTATION_GUIDE.md` §1 and §3 predate the spike and R3–R8 commits | refresh §1.1 counts and the §3 queue from this review |
+
+## 10. What next: the ordered queue
+
+Two lanes can run at the same time.
+
+**Lane UI (critical path, local-mac first).** This is what turns the branch into an app:
+
+1. **R5-05 finish:** the ≈ 15 missing widgets, compile `kit_tests.rs`, `gen-theme --check`.
+2. **R4-12:** headless composition and `sharex-cli` skeleton (I1). R5-08 needs it.
+3. **R5-06:** shell (E1).
+4. **R5-07:** control channel, e2e-client, `xtask e2e`, `E2E-REPORT.md` (E2–E5).
+5. **R5-08 + R5-16:** desktop composition root and the first E2E slice (E6). Turn `e2e.yml` on.
+6. **R5-09 → R5-20:** main window, tray, menus.
+7. **R5-10 + R5-11 → R5-18:** capture and overlay.
+8. **R5-12 → R5-19, R5-13/R5-14 → R5-21, R5-15:** the remaining R5 screens.
+9. **R6-01..R6-06 → R6-07:** the editor. First finish **R3-16** (EditorCore 49 cases, tool state machine).
+10. **R7-12..R7-15, R8-03/04/05, R9-01..R9-07:** then their E2E cards.
+
+**Lane headless (any machine, no display).** Keep agents busy while the UI lane is serial:
+
+1. **R4-13:** I2–I5 (composition robustness, FS flows, restart round trips, `$TS` desktop-test ports).
+2. **I6 then R7-04, R7-05, R7-06..R7-11:** Requester and fake HTTP, then the 78 F-DST ids. This is the biggest pure
+   block left (≈ 26 % of all unit gaps).
+3. **R3-18:** benchmarks and budgets (§8).
+4. **I7:** streaming `Process`. Then close R8-01/R8-07/R8-08 live progress, and R8-03 recording feature (headless).
+5. **R3-11/12/13:** write the missing handoffs, fix or record the three golden diffs, legacy parity.
+6. **R2 tails:** typed config structs (R2-02), `recording/options-model` and the other R2-16 gaps, AES (R2-08).
+7. **I8 + I9:** oracle corpora and the fuzz crate.
+8. **§9 housekeeping.**
+
+**Lane OS (owner machines).** Windows and Linux runs of R0-01/R0-07 CI, R0-10..R0-17 spike legs and R5-01..R5-04
+native backends (I10). Start them early. Every R5+ E2E card says "local-mac and local-win and local-linux", and none can
+close on macOS alone.
+
+**Milestones to track here.** Re-run the commands in §2 and update the numbers.
+
+| Milestone | Measure | Today |
+|---|---|---|
+| M1: headless app | `sharex-cli` runs; composition robustness 0 violations; I12 allow-list | none |
+| M2: first window | `cargo run -p sharex-desktop` opens the main window; `xtask e2e --suite smoke` green | none |
+| M3: E2E harness | E2E trace gaps < 700 of 788 | 770 |
+| M4: capture to history | capture → save → history row, E2E on mac + linux | none |
+| M5: unit parity | unit trace gaps 0 (today 298) | 298 |
+| M6: 3-OS | `ci.yml`, `native.yml` and `e2e.yml` green on all three OSes | not run |
