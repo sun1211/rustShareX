@@ -42,5 +42,20 @@ name = "harness"
 path = "tests/e2e/harness.rs"
 required-features = ["e2e"]
 
+[[test]]
+name = "smoke"
+path = "tests/e2e/smoke.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "app_lifecycle"
+path = "tests/e2e/app_lifecycle.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "log_file"
+path = "tests/e2e/log_file.rs"
+required-features = ["e2e"]
+
 [lints]
 workspace = true

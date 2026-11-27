@@ -4,9 +4,9 @@
 //! `sx_kernel::redact` before it is stored, so secrets and account names never reach the file or the memory copy.
 //! Nothing is printed to the terminal.
 
-use std::fs::{File, OpenOptions};
+use std::fs::OpenOptions;
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 use sx_kernel::redact::redact;
@@ -14,10 +14,31 @@ use sx_kernel::redact::redact;
 /// Lines kept in memory for the debug window and tests.
 const KEEP: usize = 500;
 
-/// The log: a file when a folder is given, always a bounded memory copy.
+/// The log: a monthly file when a folder is given, always a bounded memory copy.
 pub struct Logger {
-    file: Mutex<Option<File>>,
+    folder: Option<PathBuf>,
     lines: Mutex<Vec<String>>,
+}
+
+/// `(YYYY-MM-DD, HH:MM:SS)` in UTC for Unix seconds (Howard Hinnant's civil-from-days).
+fn civil_time(seconds: u64) -> (String, String) {
+    let days = i64::try_from(seconds / 86_400).unwrap_or(0);
+    let rest = seconds % 86_400;
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    // Year of era, then the day of the (March-based) year
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    // March-based years: January and February belong to the next civil year
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    (
+        format!("{year:04}-{month:02}-{day:02}"),
+        format!("{:02}:{:02}:{:02}", rest / 3600, rest % 3600 / 60, rest % 60),
+    )
 }
 
 /// Locks, ignoring poison (plain data).
@@ -26,32 +47,35 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Logger {
-    /// A logger writing `sharex.log` into `folder` (`None`: memory only, as `-sandbox` needs).
+    /// A logger writing `ShareX-Log-yyyy-MM.txt` into `folder` (`None`: memory only, as `-sandbox` needs).
     pub fn new(folder: Option<&Path>) -> Self {
-        // A folder that cannot be created leaves the log in memory only
-        let file = folder.and_then(|dir| {
-            std::fs::create_dir_all(dir).ok()?;
-            OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(dir.join("sharex.log"))
-                .ok()
-        });
         Self {
-            file: Mutex::new(file),
+            folder: folder.map(Path::to_path_buf),
             lines: Mutex::new(Vec::new()),
         }
     }
 
-    /// Records one line (redacted, time-stamped in Unix seconds).
+    /// Records one line (redacted): a JSON object `{level, message, time}` in the month's file (F-APP-21).
     pub fn info(&self, message: &str) {
         let seconds = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
-        let line = format!("{seconds} {}", redact(message));
-        // The file is best effort: a full disk must not stop the app
-        if let Some(file) = lock(&self.file).as_mut() {
-            let _ = writeln!(file, "{line}");
+        let message = redact(message);
+        let line = format!("{seconds} {message}");
+        // The file is best effort: a folder that cannot be made or a full disk must not stop the app
+        if let Some(dir) = &self.folder {
+            let (date, time) = civil_time(seconds);
+            let record = serde_json::json!({
+                "level": "info",
+                "message": message,
+                "time": format!("{date}T{time}Z"),
+            });
+            let _ = std::fs::create_dir_all(dir);
+            let name = format!("ShareX-Log-{}.txt", &date[..7]);
+            // A file that cannot be opened loses the line, never the app
+            if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(dir.join(name)) {
+                let _ = writeln!(file, "{record}");
+            }
         }
         let mut lines = lock(&self.lines);
         lines.push(line);
@@ -99,8 +123,32 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("sharex-log-test-{}", std::process::id()));
         Logger::new(Some(&dir)).info("hello");
         // Read it back and clean up before asserting
-        let text = std::fs::read_to_string(dir.join("sharex.log")).unwrap_or_default();
+        let text: String = std::fs::read_dir(&dir)
+            .map(|entries| {
+                entries
+                    .flatten()
+                    .filter_map(|e| std::fs::read_to_string(e.path()).ok())
+                    .collect()
+            })
+            .unwrap_or_default();
         let _ = std::fs::remove_dir_all(&dir);
         assert!(text.contains("hello"), "{text}");
+        // One JSON object per line with level, message and time
+        let line: serde_json::Value =
+            serde_json::from_str(text.lines().next().unwrap_or("")).unwrap_or_default();
+        assert_eq!(line["level"], "info");
+        assert_eq!(line["message"], "hello");
+    }
+
+    #[test]
+    fn civil_time_of_known_instants() {
+        // 2026-11-27 12:34:56 UTC and the epoch
+        assert_eq!(
+            civil_time(1_795_782_896),
+            ("2026-11-27".into(), "12:34:56".into())
+        );
+        assert_eq!(civil_time(0), ("1970-01-01".into(), "00:00:00".into()));
+        // A leap day
+        assert_eq!(civil_time(1_709_164_800).0, "2024-02-29");
     }
 }

@@ -42,7 +42,19 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a second launch forwards to the first instance and exits with zero | | | pass | not run | not run | 2026-11-27 |
+| arguments that arrive while the first instance is still starting run once it is ready exactly once | | | not run | not run | not run | |
+| default personal path cfg policy portable file and portable pick the folder in that order of precedence | | | not run | not run | not run | |
+| disable upload disable update check and disable logging policies | | | not run | not run | not run | |
+| exit saves the settings synchronously even though the async save has not run yet | | | not run | not run | not run | |
+| multi starts an independent instance next to a running one | | | pass | not run | not run | 2026-11-27 |
+| restart now relaunches with silent and leaves the running app | | | not run | not run | not run | |
+| sandbox creates no files and nothing is written to the settings folder | | | pass | not run | not run | 2026-11-27 |
+| silent starts hidden with tray and hotkeys a second launch forwards and quits | | | not run | not run | not run | |
+| silent with the tray icon off still shows the main window | | | not run | not run | not run | |
+| the app leaves by itself once the queue of the file given on the command line is idle | | | not run | not run | not run | |
+| the end of the os session runs the close sequence | | | not run | not run | not run | |
+| the log goes to logs sharex log yyyy mm txt one file per month | | | not run | not run | not run | |
 
 ## app-windows  (Rust: apps/desktop/tests/e2e/app_windows.rs · card R5-16 · $TS: apps/desktop/e2e/app-windows.test.ts)
 
@@ -610,7 +622,8 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| the line of an uncaught exception is in the file while its window is still open | | | not run | not run | not run | |
+| the lines the app logs at start up reach the monthly file by themselves | | | pass | not run | not run | 2026-11-27 |
 
 ## login-launch  (Rust: apps/desktop/tests/e2e/login_launch.rs · card R5-16 · $TS: apps/desktop/e2e/login-launch.test.ts)
 
@@ -820,7 +833,12 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a drag on the overlay saves exactly the selected rectangle and the rectangle is remembered | | | not run | not run | not run | |
+| escape cancels the capture no task no file | | | not run | not run | not run | |
+| pressing a registered accelerator runs its workflow | | | not run | not run | not run | |
+| printscreen on one display saves the exact pixels of the fixture | | | not run | not run | not run | |
+| starts with an empty personal folder and shows the main window | | | pass | not run | not run | 2026-11-27 |
+| two displays with different scale factors are stitched into one virtual screen | | | not run | not run | not run | |
 
 ## startup-features  (Rust: apps/desktop/tests/e2e/startup_features.rs · card R5-16 · $TS: apps/desktop/e2e/startup-features.test.ts)
 

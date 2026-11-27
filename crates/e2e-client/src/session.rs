@@ -169,6 +169,11 @@ impl Session {
         }
     }
 
+    /// The process id of the app.
+    pub fn pid(&self) -> u32 {
+        self.child.id()
+    }
+
     /// The last `lines` lines the app wrote.
     pub fn log_tail(&self, lines: usize) -> String {
         tail(&self.log, lines)
