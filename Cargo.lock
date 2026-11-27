@@ -7116,6 +7116,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "sx-feature-upload"
+version = "0.0.0"
+dependencies = [
+ "sx-config",
+ "sx-contracts",
+ "sx-http-codec",
+ "sx-platform",
+ "sx-sharex-json",
+ "sx-test-support",
+ "sx-uploaders",
+]
+
+[[package]]
 name = "sx-feature-workflows"
 version = "0.0.0"
 dependencies = [

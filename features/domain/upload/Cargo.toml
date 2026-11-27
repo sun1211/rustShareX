@@ -1,0 +1,21 @@
+[package]
+name = "sx-feature-upload"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sx-config = { path = "../../../libs/config", version = "0.0.0" }
+sx-contracts = { path = "../../../crates/contracts", version = "0.0.0" }
+sx-http-codec = { path = "../../../libs/http-codec", version = "0.0.0" }
+sx-platform = { path = "../../../crates/platform", version = "0.0.0" }
+sx-sharex-json = { path = "../../../libs/sharex-json", version = "0.0.0" }
+sx-uploaders = { path = "../../../libs/uploaders", version = "0.0.0" }
+
+[dev-dependencies]
+sx-platform = { path = "../../../crates/platform", version = "0.0.0", features = ["fake"] }
+sx-test-support = { path = "../../../crates/test-support", version = "0.0.0" }
+
+[lints]
+workspace = true

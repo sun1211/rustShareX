@@ -1792,7 +1792,7 @@ Next action: C-7 (R7-04) Â· `features/domain/upload` (new `sx-feature-upload`) Â
 | C-4 R4-13d | DONE | pass | 58 `$TS` cases: 36 ported/covered, 10 dropped (Electron-only), 12 deferred to the cards that build those features (`handoffs/R4-13.md`). 3 bugs fixed: hotkeys toggle never reached notifications; 2 recorder jobs lacked `windows.detect`; ClipboardViewer wrongly needed `clipboard.alt-format`. `port-count` now checks `Ports:` tags. |
 | C-5 R2-08 | DONE | pass (2026-11-27): `cargo xtask ci` exit 0; AES (FIPS 197 vectors, mutation-checked) + OAuth registrations table (empty until ADR 0015); 3 http tests | Live MEGA/S3 runs NOT VERIFIED (need credentials). |
 | C-6 R7-02 | DONE | pass (2026-11-27): `cargo xtask ci` exit 0; `libs/uploaders/src/stream.rs`, 5 tests; trace R7-02 15 ids | FS-10-01..11 open until C-7. |
-| C-7 R7-04 | TODO | | |
+| C-7 R7-04 | DOING | partial (2026-11-27): `cargo xtask ci` exit 0; `features/domain/upload` config, accounts (5 OAuth flavours), MEGA login, choices, prompts; 27 tests; trace 20 ids 0 gaps | Remaining: kernel Feature impl + commands, i18n, robustness test, catalog wiring, custom-uploader-service (`handoffs/R7-04.md`). |
 | C-8 R7-06 | TODO | | |
 | C-9 R7-07 | TODO | | |
 | C-10 R7-08 | TODO | | |

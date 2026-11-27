@@ -169,7 +169,7 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | R7-01 | Native network clients: HTTP, FTP/FTPS, SFTP, SMTP, OAuth loopback, trust store | PLAT | L | local-any | R0-16 (ADR 0007), R1-11 | P5-03 | partial | direct | native HTTP (ureq+rustls) and ftp/sftp/smtp/oauth modules compile; see handoff for verified parts |
 | R7-02 | `libs/uploaders` framework: registry, types, filters, validation, errors | UP | M | any | R2-08, R2-04 | P5-01 | partial | copilot-cli | macOS arm64; see handoffs/R7-02.md |
 | R7-03 | `libs/sxcu`: custom uploader engine | UP | L | any | R2-08, R2-01 | P5-05 | partial | copilot-cli | see handoffs/R7-03.md |
-| R7-04 | `upload` feature A: uploader config, accounts, OAuth flavours | UP | L | any + human (app registrations) | R7-01, R7-02, R4-01 | P5-04, P5-04b | todo |  |  |
+| R7-04 | `upload` feature A: uploader config, accounts, OAuth flavours | UP | L | any + human (app registrations) | R7-01, R7-02, R4-01 | P5-04, P5-04b | partial | copilot-cli | macOS arm64; see handoffs/R7-04.md |
 | R7-05 | `tasks` D: upload step and after-upload tasks | FEAT | L | any | R4-06, R4-08, R7-02, R7-03, R7-04 | P5-02 | todo |  |  |
 | R7-06 | Destinations: image uploaders | UP | L | any | R7-02 | P5-06 | todo |  |  |
 | R7-07 | Destinations: text uploaders | UP | M | any | R7-02 | P5-07 | todo |  |  |
