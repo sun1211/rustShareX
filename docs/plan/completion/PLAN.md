@@ -1780,9 +1780,9 @@ Blockers: -
 
 ### Lane C · Headless: composition tests, uploads, benchmarks, process streaming, library tails, fuzz, oracle
 
-Current step: C-5 (R2-08 partial)
-Last completed: C-4 (2026-11-27; `cargo xtask ci` exit 0, 2517 tests pass, 0 fail)
-Next action: C-5, finish R2-08 (read `handoffs/R2-08.md` NOT VERIFIED list); then C-6, C-7
+Current step: C-7 (R7-04)
+Last completed: C-6 (2026-11-27; `cargo xtask ci` exit 0)
+Next action: C-7 (R7-04) · `features/domain/upload` (new `sx-feature-upload`) · config service, OAuth flows, prompts bridge, port account-service/uploader-config-service/oauth tests · `cargo test -p sx-feature-upload` + `cargo xtask trace --card R7-04 --verbose`
 
 | Step | Status (TODO/DOING/DONE/BLOCKED) | Check result | Notes |
 |------|----------------------------------|--------------|-------|
@@ -1790,8 +1790,8 @@ Next action: C-5, finish R2-08 (read `handoffs/R2-08.md` NOT VERIFIED list); the
 | C-2 R4-13b | DONE | pass | `features/catalog/tests/flows/` (12 tests: fs01, fs06, fs16, fs17, hotkeys→workflows→jobs, recovery). Found and fixed 2 real seam bugs: `history.record` rejected the camelCase params tasks sends, and `notifications.show`/`play_sound` refused the Event origin so no toast or sound ever played. Covers ids cover the headless half only; the flow docs' FS-06-06/16-04/17-07 are UI. |
 | C-3 R4-13c | DONE | pass | `features/catalog/tests/restart.rs` (3 tests: settings, history, recovery). Mutation check: a fresh disk on restart turns all 3 red. |
 | C-4 R4-13d | DONE | pass | 58 `$TS` cases: 36 ported/covered, 10 dropped (Electron-only), 12 deferred to the cards that build those features (`handoffs/R4-13.md`). 3 bugs fixed: hotkeys toggle never reached notifications; 2 recorder jobs lacked `windows.detect`; ClipboardViewer wrongly needed `clipboard.alt-format`. `port-count` now checks `Ports:` tags. |
-| C-5 R2-08 | DOING | partial | `cae9c923`: Requester, replay transport, fixture loader, empty destination modules |
-| C-6 R7-02 | TODO | | |
+| C-5 R2-08 | DONE | pass (2026-11-27): `cargo xtask ci` exit 0; AES (FIPS 197 vectors, mutation-checked) + OAuth registrations table (empty until ADR 0015); 3 http tests | Live MEGA/S3 runs NOT VERIFIED (need credentials). |
+| C-6 R7-02 | DONE | pass (2026-11-27): `cargo xtask ci` exit 0; `libs/uploaders/src/stream.rs`, 5 tests; trace R7-02 15 ids | FS-10-01..11 open until C-7. |
 | C-7 R7-04 | TODO | | |
 | C-8 R7-06 | TODO | | |
 | C-9 R7-07 | TODO | | |

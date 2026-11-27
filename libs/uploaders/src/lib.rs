@@ -16,5 +16,6 @@ pub mod progress;
 pub mod registry;
 pub mod replay;
 pub mod request;
+pub mod stream;
 pub mod types;
 pub mod validate;

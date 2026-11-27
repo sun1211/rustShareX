@@ -24,6 +24,12 @@ pub enum CodecError {
     /// OAuth 1.0a cannot sign without consumer credentials.
     #[error("consumer credentials are empty")]
     ConsumerCredentialsEmpty,
+    /// An AES key is 16, 24 or 32 bytes.
+    #[error("an AES key is 16, 24 or 32 bytes")]
+    AesKeySize,
+    /// ECB and CBC without padding need a whole number of 16-byte blocks.
+    #[error("data must be a whole number of 16-byte blocks")]
+    AesBlockSize,
     /// The request token and secret of the first OAuth 1.0a step are missing.
     #[error("authorization information is missing")]
     AuthorizationInformationMissing,

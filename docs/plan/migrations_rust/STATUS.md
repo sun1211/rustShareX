@@ -70,7 +70,7 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | R2-05 | `libs/name-pattern` and file-name rules | LIB | M | any | R1-02 | P1-08, P1-06 | partial | copilot-cli | (handoffs/R2-05.md) |
 | R2-06 | `libs/tokens` and `libs/color` | LIB | M | any | R2-01 | P1-09 | done | copilot-cli | (handoffs/R2-06.md) |
 | R2-07 | `libs/zip-safe`: `.sxb` and `.sxie` containers | LIB | S | any | R0-08 | P1-10 | partial | copilot-cli | (handoffs/R2-07.md) |
-| R2-08 | `libs/http-codec`: multipart, query, SigV4, OAuth 1.0a, OAuth 2 + PKCE flows | UP | M | any | R1-12 | P1-11 | partial | copilot-cli | (handoffs/R2-08.md) |
+| R2-08 | `libs/http-codec`: multipart, query, SigV4, OAuth 1.0a, OAuth 2 + PKCE flows | UP | M | any | R1-12 | P1-11 | done | copilot-cli | (handoffs/R2-08.md) |
 | R2-09 | `libs/history-format`: legacy history readers, row mapping, filters | LIB | S | any | R2-01 | P1-12 | done | copilot-cli | (handoffs/R2-09.md) |
 | R2-10 | `libs/ffmpeg` A: `ArgumentBuilder` and every argv | LIB | L | any | R1-01 | P1-13 | done | copilot-cli | (handoffs/R2-10.md) |
 | R2-11 | `libs/ffmpeg` B: progress, device-list and version parsers | LIB | S | any | R0-08 | P1-14 | done | copilot-cli | (handoffs/R2-11.md) |

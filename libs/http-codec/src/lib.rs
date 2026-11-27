@@ -8,6 +8,7 @@
 //! feed the [`HttpResponse`] back. Time, randomness and emoji tables are inputs, so every function is deterministic.
 #![forbid(unsafe_code)]
 
+pub mod aes;
 pub mod base58;
 pub mod base64;
 pub mod content_types;
@@ -22,6 +23,7 @@ pub mod oauth1;
 pub mod oauth1_flow;
 pub mod oauth2;
 pub mod pkce;
+pub mod registrations;
 pub mod sigv4;
 pub mod time;
 pub mod url_encoding;
