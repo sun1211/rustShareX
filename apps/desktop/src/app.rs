@@ -7,12 +7,16 @@ use crate::logging::Logger;
 use eframe::egui::{self, Context, ViewportCommand};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use sx_contracts::capabilities::PlatformFeature;
 use sx_feature_main_window::MAIN_WINDOW_EN;
 use sx_feature_main_window::ui::popup::label_text;
 use sx_feature_main_window::ui::window::platform;
 use sx_feature_main_window::ui::{MainWindow, menu_intents};
 use sx_feature_notifications::NOTIFICATIONS_EN;
 use sx_feature_notifications::ui::ToastWindow;
+use sx_feature_settings::SETTINGS_EN;
+use sx_feature_settings::ui::SettingsWindow;
+use sx_feature_settings::ui::model::Support;
 use sx_feature_tasks::TASKS_EN;
 use sx_feature_tasks::ui::PipelineWindow;
 use sx_feature_tray::TRAY_EN;
@@ -98,6 +102,7 @@ pub fn install_main_window(
         ("tray", TRAY_EN),
         ("tasks", TASKS_EN),
         ("notifications", NOTIFICATIONS_EN),
+        ("settings", SETTINGS_EN),
     ] {
         // One catalog per feature
         if let Err(error) = shell.i18n_mut().add_resource("en", feature, ftl) {
@@ -112,7 +117,28 @@ pub fn install_main_window(
         log.info(&format!("main window content: {error}"));
     }
     install_state_windows(shell, log);
+    install_settings_window(shell, log, capabilities);
     tray_menu_for(shell, capabilities, targets, false)
+}
+
+/// Registers the application settings window; its controls follow what this machine supports.
+fn install_settings_window(shell: &mut Shell, log: &Logger, capabilities: &Capabilities) {
+    let capabilities = capabilities.clone();
+    // A control's feature name is a platform feature id; a name nobody knows is treated as unsupported
+    let support = move |name: &str| {
+        // Only a known and supported feature is shown as available
+        match serde_json::from_value::<PlatformFeature>(serde_json::Value::from(name)) {
+            Ok(feature) if capabilities.is_supported(feature) => Support::Yes,
+            _ => Support::No,
+        }
+    };
+    // A duplicate registration is a wiring bug; say so
+    if let Err(error) = shell.windows_mut().register(
+        ViewportKind::Settings,
+        Box::new(SettingsWindow::new(std::env::consts::OS, Box::new(support))),
+    ) {
+        log.info(&format!("settings content: {error}"));
+    }
 }
 
 /// The pipeline dialogs and the toast: windows the store opens and closes (a task waiting for an answer, a toast).

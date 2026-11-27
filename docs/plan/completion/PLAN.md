@@ -1736,7 +1736,7 @@ Next action: B-12 is BLOCKED on OI-B1; B-15 DONE; continue with B-16 · see §0.
 | B-13 R5-18 | TODO | | |
 | B-14 R5-12 | DONE | pass (2026-11-27): ci exit 0, 2865 tests; trace R5-12 36 ids 0 gaps; e2e pipeline_windows 2 pass | Only file-exists dialog opens end to end; other dialogs need queue questions + R5-13 fake (`handoffs/R5-12.md`) |
 | B-15 R5-19 | DONE | pass (2026-11-27): ci exit 0, 2884 tests; 120/120 cases ported, 18 pass, 102 ignored with owner steps | Owners: B-33, B-16, B-22, B-24, B-27, B-28, B-30, B-34, R7-13 (`handoffs/R5-19.md`) |
-| B-16 R5-13 | TODO | | |
+| B-16 R5-13 | DOING | partial (2026-11-27): ci exit 0, 2900 tests; 13 pages + window; trace R5-13 9 ids 0 gaps; e2e settings_window 2 pass (possible cold-start flake) | Left: backup dialogs, import wizard/report, editors, export/import actions, runtime-settings-host port (`handoffs/R5-13.md`) |
 | B-17 R5-14 | TODO | | |
 | B-18 R5-15 | TODO | | |
 | B-19 R5-16b | TODO | | |

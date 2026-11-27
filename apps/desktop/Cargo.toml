@@ -32,7 +32,7 @@ sx-feature-main-window = { path = "../../features/domain/main-window", version =
 sx-feature-recording = { path = "../../features/domain/recording", version = "0.0.0" }
 sx-feature-notifications = { path = "../../features/core/notifications", version = "0.0.0", features = ["ui"] }
 sx-feature-tasks = { path = "../../features/domain/tasks", version = "0.0.0", features = ["ui"] }
-sx-feature-settings = { path = "../../features/core/settings", version = "0.0.0" }
+sx-feature-settings = { path = "../../features/core/settings", version = "0.0.0", features = ["ui"] }
 sx-feature-tray = { path = "../../features/domain/tray", version = "0.0.0" }
 sx-menu-model = { path = "../../libs/menu-model", version = "0.0.0" }
 sx-kernel = { path = "../../crates/kernel", version = "0.0.0" }
@@ -200,4 +200,9 @@ required-features = ["e2e"]
 [[test]]
 name = "visual_pipeline"
 path = "tests/e2e/visual_pipeline.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "settings_window"
+path = "tests/e2e/settings_window.rs"
 required-features = ["e2e"]

@@ -12,6 +12,11 @@ pub mod commands;
 mod install_import;
 pub mod state;
 pub mod store;
+#[cfg(feature = "ui")]
+pub mod ui;
+
+/// The English catalog of the feature (commands, messages and the settings window).
+pub const SETTINGS_EN: &str = include_str!("../i18n/en.ftl");
 
 pub use install_import::INTEGRATIONS_TO_REAPPLY;
 pub use state::{

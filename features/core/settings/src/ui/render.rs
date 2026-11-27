@@ -1,0 +1,346 @@
+//! Draws the settings window: the page list on the left, the cards of the chosen page on the right.
+//!
+//! Original: `ApplicationSettingsWindow`. Ported from: `$TS packages/ui-dom/src/settings/application/`. Every `if` and
+//! `match` arm below is one `render_*` call; the rules are in `model`.
+
+use super::events::Action;
+use super::model::{
+    Card, Choice, Control, ControlKind, ControlState, Ctx, Page, Support, check_shown, clamp_number,
+    control_state, document_path, read_path, visible_controls,
+};
+use egui::Ui;
+use serde_json::Value as Json;
+use sx_kernel::i18n::I18n;
+use sx_sharex_json::Value;
+use sx_ui_kit::a11y;
+use sx_ui_kit::theme::Theme;
+use sx_ui_kit::widgets::{
+    ButtonVariant, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, TextFieldSpec, TextKind,
+    ToggleKind, TreeNode, button, card, number_field, select, settings_navigation, text_field, toggle,
+};
+
+/// What one frame of the window reads.
+pub struct Draw<'a> {
+    /// The theme.
+    pub theme: &'a Theme,
+    /// Translations.
+    pub i18n: &'a I18n,
+    /// Every page, in order.
+    pub pages: &'a [Page],
+    /// The application configuration.
+    pub config: &'a Value,
+    /// Platform support by feature name.
+    pub features: &'a dyn Fn(&str) -> Support,
+    /// The platform name.
+    pub platform: &'a str,
+    /// The page on show.
+    pub selected: &'a str,
+    /// The restart banner is up.
+    pub restart_required: bool,
+}
+
+impl Draw<'_> {
+    fn ctx(&self) -> Ctx<'_> {
+        Ctx {
+            config: self.config,
+            features: self.features,
+            platform: self.platform,
+        }
+    }
+}
+
+/// Draws the whole window body and returns what the user did.
+pub fn show_settings(ui: &mut Ui, draw: &Draw<'_>) -> Vec<Action> {
+    let mut actions = Vec::new();
+    egui::Panel::left("settings-nav")
+        .exact_size(220.0)
+        .show(ui, |ui| actions.extend(render_navigation(ui, draw)));
+    egui::CentralPanel::default().show(ui, |ui| actions.extend(render_page_area(ui, draw)));
+    actions
+}
+
+/// The page list with its search box.
+fn render_navigation(ui: &mut Ui, draw: &Draw<'_>) -> Option<Action> {
+    let nodes: Vec<TreeNode> = draw
+        .pages
+        .iter()
+        .map(|page| TreeNode::leaf(page.id, &draw.i18n.tr(&page.title_key())))
+        .collect();
+    let spec = SettingsNavSpec {
+        id: &a11y::make_id(&["settings", "nav"]),
+        search_label: &draw.i18n.tr("set-search"),
+        tree_label: &draw.i18n.tr("set-nav"),
+    };
+    settings_navigation(ui, draw.theme, &spec, &nodes, Some(draw.selected)).map(Action::Navigate)
+}
+
+/// The banner (when up) and the cards of the chosen page.
+fn render_page_area(ui: &mut Ui, draw: &Draw<'_>) -> Vec<Action> {
+    let mut actions = Vec::new();
+    // The banner sits above the page while a restart is pending
+    actions.extend(draw.restart_required.then(|| render_banner(ui, draw)).flatten());
+    egui::ScrollArea::vertical().show(ui, |ui| {
+        // An unknown page id draws nothing
+        for page in draw.pages.iter().filter(|p| p.id == draw.selected) {
+            for page_card in &page.cards {
+                actions.extend(render_card(ui, draw, page_card));
+            }
+        }
+    });
+    actions
+}
+
+/// The restart banner with its button.
+fn render_banner(ui: &mut Ui, draw: &Draw<'_>) -> Option<Action> {
+    let mut action = None;
+    // The message and the button share a row
+    ui.horizontal(|ui| {
+        ui.label(draw.i18n.tr("set-restart-banner"));
+        // The button's stable id
+        let id = a11y::make_id(&["restart", "now"]);
+        let pressed = button(
+            ui,
+            draw.theme,
+            &id,
+            &draw.i18n.tr("set-restart-now"),
+            ButtonVariant::Default,
+            true,
+            true,
+        );
+        action = pressed.clicked().then_some(Action::RestartNow);
+    });
+    action
+}
+
+/// One card: its heading and its visible controls.
+fn render_card(ui: &mut Ui, draw: &Draw<'_>, page_card: &Card) -> Vec<Action> {
+    let mut actions = Vec::new();
+    card(ui, draw.theme, |ui| {
+        // The card spans the page, headed by its title
+        ui.set_width(ui.available_width());
+        ui.heading(draw.i18n.tr(&page_card.heading_key()));
+        // Only the controls the rules leave visible
+        for control in visible_controls(page_card, &draw.ctx()) {
+            actions.extend(render_control(ui, draw, control));
+        }
+    });
+    actions
+}
+
+/// One control, by kind.
+fn render_control(ui: &mut Ui, draw: &Draw<'_>, control: &Control) -> Option<Action> {
+    let enabled = control_state(control, &draw.ctx()) == ControlState::Enabled;
+    // One drawing function per kind
+    let action = match &control.kind {
+        ControlKind::Check { invert } => render_check(ui, draw, control, *invert, enabled),
+        ControlKind::Number { min, max } => render_number(ui, draw, control, (*min, *max), enabled),
+        ControlKind::Text { secret } => render_text(ui, draw, control, *secret, enabled),
+        ControlKind::Folder | ControlKind::Color => render_text(ui, draw, control, false, enabled),
+        ControlKind::Select { options, numeric } => {
+            render_select(ui, draw, control, options, *numeric, enabled)
+        }
+        ControlKind::Note => render_note(ui, draw, control),
+        ControlKind::Action { command } => render_action(ui, draw, control, command, enabled),
+        ControlKind::Job | ControlKind::Size | ControlKind::Custom { .. } => {
+            render_pending(ui, draw, control)
+        }
+    };
+    render_hint(ui, draw, control);
+    action
+}
+
+/// The widget id of a control.
+fn control_id(control: &Control) -> String {
+    a11y::make_id(&["control", control.id])
+}
+
+/// The stored value of a control.
+fn stored<'a>(draw: &'a Draw<'_>, control: &Control) -> Option<&'a Value> {
+    control.path.and_then(|path| read_path(draw.config, path))
+}
+
+/// A `Set` action for the control's path.
+fn set_action(control: &Control, value: Json) -> Option<Action> {
+    control.path.map(|path| Action::Set {
+        path: document_path(path),
+        value,
+    })
+}
+
+fn render_check(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    control: &Control,
+    invert: bool,
+    enabled: bool,
+) -> Option<Action> {
+    let before = stored(draw, control).is_some_and(|v| check_shown(invert, v));
+    let mut shown = before;
+    toggle(
+        ui,
+        draw.theme,
+        &control_id(control),
+        &draw.i18n.tr(&control.label_key()),
+        &mut shown,
+        ToggleKind::Checkbox,
+        enabled,
+    );
+    // The stored flag is the opposite of an inverted check
+    let flag = shown != invert;
+    (shown != before)
+        .then(|| set_action(control, Json::Bool(flag)))
+        .flatten()
+}
+
+fn render_number(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    control: &Control,
+    (min, max): (f64, f64),
+    enabled: bool,
+) -> Option<Action> {
+    let before = stored(draw, control).and_then(Value::as_f64).unwrap_or(min);
+    let mut value = before;
+    let label = draw.i18n.tr(&control.label_key());
+    let spec = NumberFieldSpec {
+        id: &control_id(control),
+        label: &label,
+        min,
+        max,
+        step: 1.0,
+        enabled,
+        width: 120.0,
+    };
+    number_field(ui, draw.theme, &spec, &mut value);
+    let clamped = clamp_number(min, max, value);
+    // Whole numbers are stored as integers
+    (clamped != before)
+        .then(|| set_action(control, Json::from(clamped as i64)))
+        .flatten()
+}
+
+fn render_text(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    control: &Control,
+    secret: bool,
+    enabled: bool,
+) -> Option<Action> {
+    let before = stored(draw, control)
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    // The typed text lives in memory until the field loses focus
+    let draft_id = ui.make_persistent_id((control.id, "draft"));
+    let mut text = ui
+        .data(|d| d.get_temp::<String>(draft_id))
+        .unwrap_or_else(|| before.clone());
+    let label = draw.i18n.tr(&control.label_key());
+    // A secret hides its characters
+    let kind = if secret {
+        TextKind::Password
+    } else {
+        TextKind::Single
+    };
+    let spec = TextFieldSpec {
+        id: &control_id(control),
+        label: &label,
+        hint: "",
+        kind,
+        invalid: false,
+        enabled,
+        width: 320.0,
+    };
+    let response = text_field(ui, draw.theme, &spec, &mut text);
+    ui.data_mut(|d| d.insert_temp(draft_id, text.clone()));
+    // Leaving the field commits the text
+    let committed = response.lost_focus() && text != before;
+    committed
+        .then(|| set_action(control, Json::String(text)))
+        .flatten()
+}
+
+fn render_select(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    control: &Control,
+    options: &[Choice],
+    numeric: bool,
+    enabled: bool,
+) -> Option<Action> {
+    // The stored value (text or number) names the chosen option
+    let current = stored(draw, control).and_then(|v| {
+        v.as_str()
+            .map(str::to_owned)
+            .or_else(|| v.as_f64().map(|n| format!("{n}")))
+    });
+    let before = current.and_then(|c| options.iter().position(|o| o.value == c));
+    let mut chosen = before;
+    let label = draw.i18n.tr(&control.label_key());
+    let shown: Vec<SelectOption<'_>> = options
+        .iter()
+        .map(|o| SelectOption {
+            label: &o.label,
+            enabled: true,
+        })
+        .collect();
+    let spec = SelectSpec {
+        id: &control_id(control),
+        label: &label,
+        options: &shown,
+        placeholder: "",
+        enabled,
+        width: 240.0,
+    };
+    select(ui, draw.theme, &spec, &mut chosen);
+    let picked = chosen.filter(|_| chosen != before).and_then(|i| options.get(i));
+    picked.and_then(|o| set_action(control, choice_value(o, numeric)))
+}
+
+/// The JSON of a chosen option: a number for a numeric combo, its text otherwise.
+fn choice_value(choice: &Choice, numeric: bool) -> Json {
+    // A numeric combo stores its option as an integer
+    match (numeric, choice.value.parse::<i64>()) {
+        (true, Ok(number)) => Json::from(number),
+        _ => Json::String(choice.value.clone()),
+    }
+}
+
+fn render_note(ui: &mut Ui, draw: &Draw<'_>, control: &Control) -> Option<Action> {
+    ui.label(draw.i18n.tr(&control.label_key()));
+    None
+}
+
+fn render_action(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    control: &Control,
+    command: &'static str,
+    enabled: bool,
+) -> Option<Action> {
+    let pressed = button(
+        ui,
+        draw.theme,
+        &control_id(control),
+        &draw.i18n.tr(&control.label_key()),
+        ButtonVariant::Default,
+        false,
+        enabled,
+    );
+    pressed.clicked().then_some(Action::Run(command))
+}
+
+/// A control whose editor is not built yet: its label and a note saying so.
+fn render_pending(ui: &mut Ui, draw: &Draw<'_>, control: &Control) -> Option<Action> {
+    ui.label(draw.i18n.tr(&control.label_key()));
+    ui.weak(draw.i18n.tr("set-editor-pending"));
+    None
+}
+
+/// The fixed hint under a control, when it has one.
+fn render_hint(ui: &mut Ui, draw: &Draw<'_>, control: &Control) {
+    // Only controls flagged with a hint have a message
+    if control.hint {
+        ui.weak(draw.i18n.tr(&format!("set-h-{}", control.id)));
+    }
+}

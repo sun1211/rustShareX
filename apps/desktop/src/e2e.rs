@@ -202,9 +202,10 @@ pub fn start(
     spawn_parent_watch(env);
     let ui = UiBridge::new();
     ui.install(ctx);
-    // The windows a test can address: the main window and the R5-12 toast and pipeline dialogs
+    // The windows a test can address: the main window, the R5-12 toast and pipeline dialogs and the R5-13 settings
     for kind in [
         ViewportKind::Main,
+        ViewportKind::Settings,
         ViewportKind::Toast,
         ViewportKind::QuickTaskMenu,
         ViewportKind::AfterCapture,

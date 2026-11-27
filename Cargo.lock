@@ -7138,13 +7138,18 @@ dependencies = [
 name = "sx-feature-settings"
 version = "0.0.0"
 dependencies = [
+ "egui",
+ "egui_kittest",
  "serde",
  "serde_json",
  "sx-config",
  "sx-contracts",
+ "sx-feature-settings",
  "sx-kernel",
  "sx-platform",
  "sx-sharex-json",
+ "sx-shell",
+ "sx-ui-kit",
  "sx-zip-safe",
  "tracing",
 ]
