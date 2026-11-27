@@ -1,0 +1,13 @@
+[package]
+name = "sx-feature-tray"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sx-contracts = { path = "../../../crates/contracts", version = "0.0.0" }
+sx-menu-model = { path = "../../../libs/menu-model", version = "0.0.0" }
+
+[lints]
+workspace = true

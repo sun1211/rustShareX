@@ -6971,6 +6971,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sx-feature-main-window"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "sx-feature-notifications"
 version = "0.0.0"
 dependencies = [
@@ -7074,6 +7081,14 @@ dependencies = [
  "sx-kernel",
  "sx-platform",
  "sx-tools-data",
+]
+
+[[package]]
+name = "sx-feature-tray"
+version = "0.0.0"
+dependencies = [
+ "sx-contracts",
+ "sx-menu-model",
 ]
 
 [[package]]

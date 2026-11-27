@@ -164,7 +164,7 @@ R5-14 · 6 → R5-16..R5-21.
 - **Lane:** UI · **Size:** L · **Fit:** local-any
 - **Depends on:** R5-08, R2-18 · **Unblocks:** R5-20 · **Parallel-safe with:** R5-10..R5-15
 - **Ports:** P3-06, P3-07
-- **Port from:** `$TS ui-dom/src/main-window/*`, `apps/desktop/src/main/{tray-menu,menu-model,menu-actions,mac-menus,win-menus,app-menu-mac,app-menu-win,main-window,task-thumbnail,picture-size,picture-scaler-electron}.ts`; `docs/design/screens/01-app-shell.md` S-SHELL-01..04; `docs/flow/19-main-window-and-tray.md`
+- **Port from:** `$TS ui-dom/src/main-window/*`, `$TS packages/ui-dom/test/main-window.test.tsx`, `$TS packages/ui-dom/test/menu-view-submenus.test.tsx`, `$TS packages/ui-dom/test/thumbnail-grid.test.tsx`, `apps/desktop/src/main/{tray-menu,menu-model,menu-actions,mac-menus,win-menus,app-menu-mac,app-menu-win,main-window,task-thumbnail,picture-size,picture-scaler-electron}.ts`; `docs/design/screens/01-app-shell.md` S-SHELL-01..04; `docs/flow/19-main-window-and-tray.md`
 - **Creates / modifies:** `features/domain/{main-window,tray}/**`
 - **Covers:** S-SHELL-01..04, F-UI-*, FS-19-*; explicit ids: S-SHELL-04, S-NEW-05
 - **Steps:**
