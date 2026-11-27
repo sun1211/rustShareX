@@ -312,8 +312,8 @@ compiling; `apps/` not created yet). `scripts/clean.sh` added for K7 (uncommitte
 | State | Items |
 |---|---|
 | DONE | lane A (A-1..A-10); C-16 (R3-18 benches); 50 cards (all L0–L3 headless: contracts, kernel, platform traits + macOS backends, 29 libs, 17 features, effects R3-05..R3-17, codecs) |
-| DOING | **B-3** (R5-06a, next); **C-5** (R2-08: Requester and replay transport done, exchange fixtures and destination modules empty) |
-| NEXT (in this order) | C-1..C-4 → B-3 → B-4 (app runs, M1.5) → B-5 → B-6 → B-7 (first E2E, M2) → B-8a/B-8b → B-9..B-53; lane C C-5 → C-6 → C-7 … in parallel; lane D on owner machines |
+| DOING | **B-4** (R5-08b, next); **C-5** (R2-08: Requester and replay transport done, exchange fixtures and destination modules empty) |
+| NEXT (in this order) | C-1..C-4 → B-4 (app runs, M1.5) → B-5 → B-6 → B-7 (first E2E, M2) → B-8a/B-8b → B-9..B-53; lane C C-5 → C-6 → C-7 … in parallel; lane D on owner machines |
 | NOT STARTED | every screen (0 of 115), every E2E file (0 of 182), all 78 destinations, fuzz, soak, Windows/Linux |
 
 | Layer | State |
@@ -376,7 +376,7 @@ after the app runs, and every later screen card widens a running, E2E-tested app
 | K6 | The `xtask` stubs point at the wrong cards: `e2e` → R5-16 (should be R5-07), `budget` → R9-15 (should be R3-18) | fix them in `xtask/src/main.rs` when R5-07 and R3-18 implement the commands | fixed (lane A, `cae9c923`) |
 | K7 | The disk filled up: `target/` was 35 GB (`target/debug/build` 24 GB, `target/debug/incremental` 9.3 GB), the volume had 32 MiB free, and every crate failed with "No space left on device" | Before building: `df -h .` must show ≥ 15 GB free. Build with `CARGO_INCREMENTAL=0`. To free space, delete `target/debug/incremental` (cache), then `cargo clean -p <crate>` for big crates; keep `target/ts-oracle` and `target/fake-ffmpeg` | 9.3 GB freed on 2026-11-27 (incremental cache removed); recurring |
 | K8 | `[workspace] members` do not match `apps/*` or `features/catalog` | add both in B-1 | half: `features/catalog` added (uncommitted, members now `features/core/*`, `features/domain/*`, `features/catalog`); `apps/*` still missing |
-| K9 | `eframe` is not in `[workspace.dependencies]` | add it in B-3 (`docs/dependencies.md` row exists) | open |
+| K9 | `eframe` is not in `[workspace.dependencies]` | add it in B-3 (`docs/dependencies.md` row exists) | fixed (B-3) |
 | K10 | No native `Platform` assembly; `Platform::unsupported` is the only constructor outside tests | B-2 | open |
 
 ### 3.4 Critical path
@@ -1714,15 +1714,15 @@ Blockers: -
 
 ### Lane B · UI critical path: widgets → shell → E2E harness → every screen and its E2E suite
 
-Current step: B-3 (TODO)
-Last completed: B-2 (2026-11-27; `cargo xtask ci` exit 0, 2400 tests pass, 0 fail)
-Next action: B-3 (R5-06a) · `Cargo.toml` `[workspace.dependencies]` · add `eframe` 0.37 (`default-features = false`, features `wgpu`, `accesskit`, `default_fonts`), update the `docs/dependencies.md` row, then create `crates/shell` (`sx-shell`) · `cargo deny check` and `cargo test -p sx-shell`.
+Current step: B-4 (TODO)
+Last completed: B-3 (2026-11-27; `cargo xtask ci` exit 0, 2403 tests pass, 0 fail)
+Next action: B-4 (R5-08b) · `apps/desktop/Cargo.toml` + `src/{main,compose,config,logging}.rs` · create `sharex-desktop`: logging, `libs/cli-args`, single instance, personal folder, `native::platform::platform`, `sx_catalog::all`, `Shell::new(ctx, dispatcher, clock)` inside `eframe::run_native` with `ShellApp` · `cargo run -p sharex-desktop` shows a "ShareX" window.
 
 | Step | Status (TODO/DOING/DONE/BLOCKED) | Check result | Notes |
 |------|----------------------------------|--------------|-------|
 | B-1 R4-12 | DONE | pass (2026-11-27): `cargo test -p sx-catalog -p sharex-cli` green; `cargo run -p sharex-cli -- commands` prints 143 lines; `cargo xtask ci` exit 0 | `PENDING` lists 72 jobs with their owner cards; CLI tests use the built binary via `CARGO_BIN_EXE` (no `assert_cmd` dependency); `deny.toml` now allows BSL-1.0 (notify's `xxhash-rust`). C-1..C-4 are unblocked |
 | B-2 R5-08a native Platform | DONE | pass (2026-11-27): `cargo test -p sx-platform --features native-tests native_platform` green; `sharex-cli commands` prints 143 on the native platform | `native::platform::platform(&NativeConfig)`; native: all R5-01..R5-04 and R7-01 backends; `Unsupported`: hooks, printer, integration, updater, media, system_audio, ocr, ml. Fixed a duplicate `mod test_remote` and shared the hotkey test lock |
-| B-3 R5-06a minimal shell | TODO | | |
+| B-3 R5-06a minimal shell | DONE | pass (2026-11-27): `cargo test -p sx-shell` 3 kittests green; `cargo xtask ci` exit 0 (2403 tests) | `Shell` (`logic`/`ui`/`ui_frame`), `ShellApp` eframe adapter, `ViewportKind::Main`, `QuitIntent`; idle frame asks for no repaint within 2 s. `layers` allows `crates/shell` -> `crates/ui-kit` (architect A.12). eframe 0.37 added |
 | B-4 R5-08b app runs | TODO | | M1.5 |
 | B-5 R5-07a control | TODO | | |
 | B-6 R5-07b/c client + runner | TODO | | |

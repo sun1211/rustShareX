@@ -44,6 +44,8 @@ objc2-app-kit = "0.3"
 objc2-core-foundation = "0.3"
 objc2-core-graphics = "0.3"
 objc2-foundation = "0.3"
+# The frame loop of the app (ADR 0004; spike RS1 pinned these features). `wayland` and `x11` are for Linux (lane D).
+eframe = { version = "0.37", default-features = false, features = ["wgpu", "accesskit", "default_fonts", "wayland", "x11"] }
 
 # Lint policy of convention §7; every crate opts in with `[lints] workspace = true`.
 [workspace.lints.rust]

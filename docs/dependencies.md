@@ -18,7 +18,7 @@ Seeded from architect §19.3 (SD1–SD6) and report §6. Status `planned` = chos
 | `tracing-subscriber` | Redacting log layer | MIT | kernel, apps | pure | R1-08 | in use |
 | `rayon` | Blocking worker pool | MIT/Apache-2.0 | kernel | pure | SD3 / ADR 0007 | in use |
 | `fluent-bundle`, `unic-langid` | i18n catalogs (Fluent, thread-safe bundles) | MIT/Apache-2.0 | kernel | pure | ADR 0012 / R1-08 | in use |
-| `egui`, `eframe` (wgpu) | UI | MIT/Apache-2.0 | ui-kit, shell, feature `ui` modules, apps/desktop | pure (GPU drivers at run time) | SD1 / ADR 0004 | in use (ui-kit: egui 0.37, `egui_extras` svg) |
+| `egui`, `eframe` (wgpu) | UI | MIT/Apache-2.0 | ui-kit, shell, feature `ui` modules, apps/desktop | pure (GPU drivers at run time) | SD1 / ADR 0004 | in use (ui-kit: egui 0.37, `egui_extras` svg; shell: eframe 0.37 with wgpu, accesskit, default_fonts, wayland, x11) |
 | `winit`, `wgpu` | Windowing and rendering under eframe | Apache-2.0/MIT | shell, apps/desktop | pure | ADR 0004 | planned |
 | `accesskit` | UI inspection for E2E | MIT/Apache-2.0 | shell, control | pure | RS5 | planned |
 | `skia-safe` | Raster, effects, annotations, text (CPU raster surface; default features = prebuilt Skia binaries) | MIT (Skia: BSD-3-Clause) | libs/raster | **C/C++** (prebuilt Skia binaries, downloaded at build time; source build needs ninja) | SD2 / ADR 0006 | in use (`libs/raster`) |

@@ -224,8 +224,10 @@ pub fn layers(args: &[String]) -> Result<(), String> {
                     .is_some_and(|list| list.iter().any(|l| l == dep.dir.trim_start_matches("libs/")));
             // The one documented exception: platform traits speak in geometry types (architect §5.1 table, §A.12).
             let platform_geometry = pkg.dir == "crates/platform" && dep.dir == "libs/geometry";
+            // The shell draws with the kit's theme and widgets (architect §A.12 dependency table: shell -> ui-kit).
+            let shell_kit = pkg.dir == "crates/shell" && dep.dir == "crates/ui-kit";
             // Anything not explicitly allowed is a violation.
-            if !allowed && !platform_geometry {
+            if !allowed && !platform_geometry && !shell_kit {
                 errors.push(format!(
                     "{} (L{level}) -> {} (L{dep_level}): upward or sideways dependency",
                     pkg.name, dep.name
