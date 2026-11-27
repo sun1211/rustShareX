@@ -7,6 +7,7 @@ use eframe::egui::{self, Context, ViewportCommand};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use sx_feature_main_window::MAIN_WINDOW_EN;
+use sx_feature_main_window::ui::popup::label_text;
 use sx_feature_main_window::ui::window::platform;
 use sx_feature_main_window::ui::{MainWindow, menu_intents};
 use sx_feature_tray::TRAY_EN;
@@ -80,7 +81,11 @@ impl TrayPicks {
 }
 
 /// Registers the main-window content and the catalogs of the window and the tray, and builds the full tray menu.
-pub fn install_main_window(shell: &mut Shell, log: &Logger) -> (Vec<TrayMenuItem>, TrayRows) {
+pub fn install_main_window(
+    shell: &mut Shell,
+    log: &Logger,
+    capabilities: &Capabilities,
+) -> (Vec<TrayMenuItem>, TrayRows) {
     // A rejected catalog leaves the keys showing as themselves; say so
     for (feature, ftl) in [("main-window", MAIN_WINDOW_EN), ("tray", TRAY_EN)] {
         // One catalog per feature
@@ -89,16 +94,16 @@ pub fn install_main_window(shell: &mut Shell, log: &Logger) -> (Vec<TrayMenuItem
         }
     }
     // The window content draws the Main viewport
-    if let Err(error) = shell
-        .windows_mut()
-        .register(ViewportKind::Main, Box::new(MainWindow::new()))
-    {
+    if let Err(error) = shell.windows_mut().register(
+        ViewportKind::Main,
+        Box::new(MainWindow::with_capabilities(capabilities.clone())),
+    ) {
         log.info(&format!("main window content: {error}"));
     }
     // The tray menu is the menu model's tray tree with the shell's translations
-    let tree = build_tray_menu(&MenuContext::new(platform(), Capabilities::default()));
+    let tree = build_tray_menu(&MenuContext::new(platform(), capabilities.clone()));
     let i18n = shell.i18n();
-    let rows = to_tray_rows(&tree, &|label, _args| i18n.tr(label));
+    let rows = to_tray_rows(&tree, &|label, args| label_text(i18n, label, false, args));
     (rows.items.clone(), rows)
 }
 

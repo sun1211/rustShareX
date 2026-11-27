@@ -86,3 +86,20 @@ fn context_menu_state_opens_on_a_secondary_click_and_closes_on_escape() {
     // Escape closes it
     assert!(!has(&h, "s-main-task-menu"));
 }
+
+/// Covers: [S-SHELL-02] a Screenshot delay entry shows its seconds in the label (nav popup and tray share the text)
+#[test]
+fn the_screenshot_delay_label_carries_its_seconds() {
+    let mut i18n = sx_kernel::i18n::I18n::new();
+    i18n.add_resource("en", "main-window", sx_feature_main_window::MAIN_WINDOW_EN)
+        .unwrap();
+    let args = sx_menu_model::LabelArgs::Seconds(2.0);
+    let text =
+        sx_feature_main_window::ui::popup::label_text(&i18n, "menu.screenshotDelay", false, Some(&args));
+    // Fluent wraps placeables in isolation marks; the visible text is what counts
+    let visible: String = text
+        .chars()
+        .filter(|c| !matches!(c, '\u{2068}' | '\u{2069}'))
+        .collect();
+    assert_eq!(visible, "Screenshot delay: 2s");
+}

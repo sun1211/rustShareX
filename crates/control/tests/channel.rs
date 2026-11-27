@@ -363,6 +363,28 @@ fn clicking_by_id_and_by_text_reaches_the_widget() {
 }
 
 #[test]
+fn hovering_and_blurring_queue_input_without_clicking() {
+    let rig = Rig::start(Limits::default());
+    let mut client = rig.client();
+    client.call("app.settle", json!({})).expect("settle");
+    // A hover by id and by point, and a focus loss, are accepted
+    assert_eq!(
+        client.call("ui.hoverId", json!({"id": "s-test-increment"})),
+        Ok(json!("queued"))
+    );
+    assert_eq!(
+        client.call("ui.hover", json!({"x": 5.0, "y": 5.0})),
+        Ok(json!("queued"))
+    );
+    assert_eq!(client.call("ui.blur", json!({})), Ok(json!("queued")));
+    client.call("app.settle", json!({})).expect("settle");
+    // None of them pressed the button
+    assert_eq!(rig.clicks.load(Ordering::SeqCst), 0);
+    // An unknown id is an error, never a silent success
+    assert!(client.call("ui.hoverId", json!({"id": "s-missing"})).is_err());
+}
+
+#[test]
 fn typing_goes_to_the_focused_field() {
     let rig = Rig::start(Limits::default());
     let mut client = rig.client();

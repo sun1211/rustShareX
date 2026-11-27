@@ -62,3 +62,58 @@ required-features = ["e2e"]
 
 [lints]
 workspace = true
+
+[[test]]
+name = "main_window"
+path = "tests/e2e/main_window.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "shell_tray_menu"
+path = "tests/e2e/shell_tray_menu.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "shell_main_window"
+path = "tests/e2e/shell_main_window.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "cov_c_toolbar"
+path = "tests/e2e/cov_c_toolbar.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "cov_d_empty_states"
+path = "tests/e2e/cov_d_empty_states.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "cov_d_main_window"
+path = "tests/e2e/cov_d_main_window.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "cov_e_navigation"
+path = "tests/e2e/cov_e_navigation.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "shell_app_windows"
+path = "tests/e2e/shell_app_windows.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "shell_quick_windows"
+path = "tests/e2e/shell_quick_windows.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "shell_toolbar_drop"
+path = "tests/e2e/shell_toolbar_drop.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "visual_shell"
+path = "tests/e2e/visual_shell.rs"
+required-features = ["e2e"]

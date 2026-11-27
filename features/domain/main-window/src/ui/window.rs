@@ -26,9 +26,15 @@ pub struct MainWindow {
 }
 
 impl MainWindow {
-    /// A window reading the default data (task list and application config).
+    /// A window reading the default data (task list and application config) with every platform feature missing.
     pub fn new() -> Self {
-        Self::with_provider(Box::new(default_data))
+        Self::with_capabilities(Capabilities::default())
+    }
+
+    /// A window reading the default data; the navigation enables the entries `capabilities` supports.
+    pub fn with_capabilities(capabilities: Capabilities) -> Self {
+        // The provider keeps the host's table, so the menu is built from what the platform really offers
+        Self::with_provider(Box::new(move |view| default_data(view, &capabilities)))
     }
 
     /// A window reading `provider` (tests and hosts with richer data).
@@ -97,12 +103,12 @@ fn window_level(on: bool) -> egui::WindowLevel {
 }
 
 /// The data of the default provider: tasks, config and the main menu.
-fn default_data(view: &ReadView) -> MainData {
+fn default_data(view: &ReadView, capabilities: &Capabilities) -> MainData {
     // The parts of default data, in order
     let list = view.get::<TaskList>().cloned().unwrap_or_default();
     let config = view.get::<AppConfigView>().cloned();
     let platform = platform();
-    let menu = build_main_menu(&MenuContext::new(platform, Capabilities::default()));
+    let menu = build_main_menu(&MenuContext::new(platform, capabilities.clone()));
     let _ = config;
     MainData {
         tasks: list.rows.iter().map(task_view).collect(),

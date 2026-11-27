@@ -65,6 +65,13 @@ impl egui::Plugin for Plugin {
             for job in queue.drain(..) {
                 // Events for another viewport wait for its pass
                 if job.viewport == input.viewport_id {
+                    // egui takes the focus from `focused`, not from the event, so mirror a focus event there
+                    for event in &job.events {
+                        // Only a focus event changes the focus
+                        if let egui::Event::WindowFocused(focused) = event {
+                            input.focused = *focused;
+                        }
+                    }
                     input.events.extend(job.events);
                 } else {
                     keep.push(job);
@@ -318,6 +325,24 @@ impl UiBridge {
             "ui.click" => self
                 .inject(viewport, click_events(point(params)?))
                 .map(|()| json!("queued")),
+            "ui.hoverId" => {
+                let id = params["id"].as_str().ok_or("`id` must be a string")?;
+                let pos = self.find(viewport, &format!("with id `{id}`"), |_, n| {
+                    n.author_id() == Some(id)
+                })?;
+                // Moving the pointer onto the widget is all a hover is
+                self.inject(viewport, vec![egui::Event::PointerMoved(pos)])
+                    .map(|()| json!("queued"))
+            }
+            "ui.hover" => self
+                .inject(viewport, vec![egui::Event::PointerMoved(point(params)?)])
+                .map(|()| json!("queued")),
+            "ui.blur" => {
+                // The window loses the focus for one pass, then gets it back so later steps see a focused window
+                self.inject(viewport, vec![egui::Event::WindowFocused(false)])?;
+                self.inject(viewport, vec![egui::Event::WindowFocused(true)])
+                    .map(|()| json!("queued"))
+            }
             "ui.drag" => {
                 let from = egui::pos2(number(&params["from"], "x")?, number(&params["from"], "y")?);
                 let to = egui::pos2(number(&params["to"], "x")?, number(&params["to"], "y")?);

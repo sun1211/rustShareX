@@ -1714,9 +1714,9 @@ Blockers: -
 
 ### Lane B · UI critical path: widgets → shell → E2E harness → every screen and its E2E suite
 
-Current step: none; next in lane B: B-10
-Last completed: B-9 (2026-11-27; `cargo xtask ci` exit 0, 2652 tests pass, 0 fail)
-Next action: B-10 (R5-20) · `apps/desktop/tests/e2e/` · port the 11 main-window/tray/menu E2E files; fix the nav-disabled Capabilities gap first · `cargo xtask e2e --suite <file>`
+Current step: none; next in lane B: B-11 (waits for C-20) or B-12
+Last completed: B-10 (2026-11-27; `cargo xtask ci` exit 0, 2676 tests pass, 0 fail)
+Next action: per §0.3, B-11 waits for C-20; pick the next unblocked step (B-12 R5-11 or lane C C-5 R2-08) · read its spec in this file · run its check command
 
 | Step | Status (TODO/DOING/DONE/BLOCKED) | Check result | Notes |
 |------|----------------------------------|--------------|-------|
@@ -1730,7 +1730,7 @@ Next action: B-10 (R5-20) · `apps/desktop/tests/e2e/` · port the 11 main-windo
 | B-8a R5-05 widgets | DONE | pass (2026-11-27): `cargo xtask ci` exit 0, 2570 tests; `cargo test -p sx-ui-kit` 103; `gen-theme --check` exit 0; port-count R5-05 28 ported + 8 dropped + 5 deferred | All App. B §2 widgets + 38 kit tests wired. NOT VERIFIED: wgpu pixel tests, Win/Linux rendering, custom hover-hint overlay (`handoffs/R5-05.md`). |
 | B-8b R5-06b shell rest | DONE | pass (2026-11-27): `cargo xtask ci` exit 0, 2611 tests; `cargo test -p sx-shell` 44; port-count R5-06 ported 15 of 29 (rest belong to later cards) | 69 window kinds, registry, intents, menus, toasts, progress, prompts S-COM-01..05, e2e determinism. NOT BUILT: tray_model, per-screen sizes, bounds persistence (`handoffs/R5-06.md`). |
 | B-9 R5-09 | DONE | pass (2026-11-27): `cargo xtask ci` exit 0, 2652 tests; trace R5-09 0 unit gaps; port-count 26 ported | Main window UI, tray rows, shell Main content wired; real app runs, no log errors. Gaps in `handoffs/R5-09.md` (nav disabled by default Capabilities, placeholder thumbnails, no E2E yet). |
-| B-10 R5-20 | TODO | | |
+| B-10 R5-20 | DONE | pass (2026-11-27): `cargo xtask ci` exit 0, 2676 tests; 11 e2e files run 3x, 13 pass / 74 ignored (owner step on each) / 4 blocked on R7-13; trace R5-20 0 gaps | 3 bugs fixed (nav disabled, delay label, blur); hooks tray.menu/pick, ui.hover/blur; dark visual baselines. Gaps: theme toggle, pin state, DisableUpload, default hotkeys (`E2E-REPORT.md`). |
 | B-11 R5-10 | TODO | | waits for C-20 |
 | B-12 R5-11 | TODO | | OI-B1 |
 | B-13 R5-18 | TODO | | |

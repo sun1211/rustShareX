@@ -288,7 +288,9 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| lists one row per job of the toolbar in a list | S-SHELL-10, F-UI-15 | The toolbar editor lists one row per job. Ignored: editor not built (R9-07) | not run | not run | not run | |
+| shows drop to upload while something is dragged over the strip and hides it when the drag leaves | S-SHELL-09, F-UI-15 | "Drop to upload" shows during a drag and hides on leave. Ignored: toolbar not built (R9-07), no OS drag from the channel | not run | not run | not run | |
+| the list shows the quick tasks the dialog offers the upload tasks and close closes the window | S-SHELL-13, F-PIPE-01 | The quick task list, the add dialog and Close. Ignored: editor not built (R9-07) | not run | not run | not run | |
 
 ## cov-d-dialogs  (Rust: apps/desktop/tests/e2e/cov_d_dialogs.rs · card R5-16 · $TS: apps/desktop/e2e/cov-d-dialogs.test.ts)
 
@@ -300,7 +302,15 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a dialog window without a request is an empty placeholder | F-SHELL-01, S-NEW-06 | Empty placeholder. Ignored: dialog window not built (R5-12) | not run | not run | not run | |
+| a known kind without a registered screen renders the window missing notice carrying the kind | F-SHELL-01, S-NEW-06 | Window-missing notice names the kind. Ignored: no open-window control method (R5-07 follow-up) | not run | not run | not run | |
+| a pin window without an image shows the loading frame | F-SHELL-01, S-NEW-06 | Loading frame. Ignored: pin window not built (R5-12) | not run | not run | not run | |
+| a response window without a stored response is empty | F-SHELL-01, S-NEW-06 | Empty. Ignored: response window not built (R7-13) | not run | not run | not run | |
+| a toast window without a toast is an empty placeholder | F-SHELL-01, S-NEW-06 | Empty placeholder. Ignored: toast window not built (R5-12) | not run | not run | not run | |
+| an after upload window without a session is empty | F-SHELL-01, S-NEW-06 | Empty. Ignored: after-upload window not built (R5-12) | not run | not run | not run | |
+| an idle region overlay page is the empty placeholder | F-SHELL-01, S-NEW-06 | Empty placeholder. Ignored: region overlay not built (R5-11) | not run | not run | not run | |
+| the theme root wraps every window | F-SHELL-01, S-NEW-06 | Theme root around each window. Ignored: no open-window method, one inspectable viewport (R5-07 follow-up) | not run | not run | not run | |
+| the toast page hosts the sound player as a silent element there is no sound window any more | F-SHELL-01, S-NEW-06 | Silent sound element on the toast page. Ignored: toast window not built (R5-12) | not run | not run | not run | |
 
 ## cov-d-history  (Rust: apps/desktop/tests/e2e/cov_d_history.rs · card R7-17 · $TS: apps/desktop/e2e/cov-d-history.test.ts)
 
@@ -318,7 +328,9 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a running upload s tile has a progress bar that goes away when the task completes | S-SHELL-01, F-UI-01 | Progress bar while uploading, gone on completion. Ignored: needs capture fake (R5-10) and upload (R7-13) | not run | not run | not run | |
+| a video file s tile has the play badge and its right click opens the task menu | S-SHELL-01, F-UI-01 | Play badge and tile menu. Ignored: needs a video task (R5-10) and the tile menu (R5-09 follow-up) | not run | not run | not run | |
+| shows the title bar with the app name and with no tasks the configured hotkeys as tips | S-SHELL-01, F-UI-01 | Title "ShareX", empty state with its hint, no grid. PARTIAL: per-hotkey tip rows wait for default hotkeys (B-18) | pass | not run | not run | 2026-11-27 |
 
 ## cov-d-pin-options  (Rust: apps/desktop/tests/e2e/cov_d_pin_options.rs · card R6-07 · $TS: apps/desktop/e2e/cov-d-pin-options.test.ts)
 
@@ -372,7 +384,10 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a submenu s flyout lists its items opening another row replaces it escape closes | S-SHELL-02, F-UI-08 | Capture flyout lists its items; another row replaces it; Escape closes | pass | not run | not run | 2026-11-27 |
+| s shell 03 the tools grid has a cell per tool with its button clicking outside closes the grid | S-SHELL-03 | Tools grid cells with their buttons; an outside press closes it. PARTIAL: edit mode pending (R5-09 follow-up) | pass | not run | not run | 2026-11-27 |
+| with capture open hovering tools closes it and opens the tools grid hovering a plain row closes the popup | S-SHELL-02, F-UI-08 | Hover switches popups (`ui.hoverId`); a plain row closes the popup | pass | not run | not run | 2026-11-27 |
+| without an open popup hovering opens nothing the window blur closes an open popup | S-SHELL-02, F-UI-08 | Hover alone opens nothing; `ui.blur` closes an open popup | pass | not run | not run | 2026-11-27 |
 
 ## custom-uploader  (Rust: apps/desktop/tests/e2e/custom_uploader.rs · card R7-16 · $TS: apps/desktop/e2e/custom-uploader.test.ts)
 
@@ -635,7 +650,9 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a capture appears as a tile double click the context menu and shortcuts act on its file | F-UI-01 | Tile appears and acts. Ignored: needs capture fake (R5-10) and tile menu (R5-09 follow-up) | not run | not run | not run | |
+| opens with the navigation the hotkey tips and no tiles | F-UI-01 | Nav order capture…destinations, hint text, empty state, no tiles. PARTIAL: hotkey tip rows wait for B-18 | pass | not run | not run | 2026-11-27 |
+| the capture submenu offers the cursor toggle and the delay radios choosing a delay is saved and marked | F-UI-08 | Cursor toggle and delay radios saved and marked. Ignored: radios not driven yet (R5-09 follow-up) | not run | not run | not run | |
 
 ## ocr  (Rust: apps/desktop/tests/e2e/ocr.rs · card R9-13 · $TS: apps/desktop/e2e/ocr.test.ts)
 
@@ -797,19 +814,54 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| s new 02 o1 s new 02 c01 s new 02 p1 permission ffmpeg and hotkey rows open system settings opens the pane | S-NEW-02, F-NEW-02 | Permission rows and the Open System Settings URL (macOS). Ignored: checklist page not built (R5-15) | not run | not run | not run | |
+| s shell 06 a1 every link is a named button reachable with tab | S-SHELL-06 | Links are named buttons reachable by Tab. Ignored: About not built (R5-15) | not run | not run | not run | |
+| s shell 06 c02 s shell 06 c04 team and links sections each link goes to its page | S-SHELL-06 | Skipped in `$TS` too. Ignored: About not built (R5-15) | not run | not run | not run | |
+| s shell 06 c03 the update panel ends in one of the designed states with its text | S-SHELL-06 | Update panel final state. Ignored: About not built (R5-15) | not run | not run | not run | |
+| s shell 06 o1 s shell 06 w1 s shell 06 c01 opens from the navigation 920 540 min 650 500 brand panel with version and copyright | S-SHELL-06 | Opens at 920×540 (min 650×500) with brand panel. Ignored: About not built (R5-15) | not run | not run | not run | |
+| s shell 07 a1 esc on the confirmation cancels without uploading | S-SHELL-07 | Esc cancels the upload confirmation. Ignored: debug log not built (R5-15) | not run | not run | not run | |
+| s shell 07 c01 s shell 07 c02 loaded components appends the runtime versions copy all puts the whole log on the clipboard | S-SHELL-07 | Versions appended; Copy all fills the clipboard. Ignored: debug log (R5-15) and clipboard fake not built | not run | not run | not run | |
+| s shell 07 c03 s shell 07 c06 open log file opens the log the startup path link reveals the app | S-SHELL-07 | Open log file and Startup path link. Ignored: debug log (R5-15) and opener fake not built | not run | not run | not run | |
+| s shell 07 c04 s shell 07 c07 upload log asks first upload sends the log as a text task | S-SHELL-07 | Confirmation, then a text upload. Ignored: debug log (R5-15) and text upload (R7-13) | not run | not run | not run | |
+| s shell 07 o1 s shell 07 w1 s shell 07 c05 opens from debug show debug log 850 600 min 600 420 new lines arrive live | S-SHELL-07 | Opens at 850×600 (min 600×420), live lines. Ignored: debug log not built (R5-15) | not run | not run | not run | |
 
 ## shell-main-window  (Rust: apps/desktop/tests/e2e/shell_main_window.rs · card R5-20 · $TS: apps/desktop/e2e/shell-main-window.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| f app 20 fs 19 11 s shell 01 w1 closing hides to the tray the first time with the toast | F-APP-20, FS-19-11, S-SHELL-01 | Close hides to tray, first-time toast. Ignored: native window state and toast log not observable (R5-09 follow-up, R5-12) | not run | not run | not run | |
+| fs 19 02 fs 19 10 s shell 03 o1 s shell 03 c01 tools opens the grid by category edit mode hides a tool and finish editing keeps it hidden | FS-19-02, FS-19-10, S-SHELL-03 | Edit mode hides a tool. Ignored: Tools edit mode missing (R5-09 follow-up); the grid itself is in cov-e-navigation | not run | not run | not run | |
+| fs 19 02 s shell 02 c02 s shell 01 c04 with uploads disabled the upload entry is disabled not removed | FS-19-02, S-SHELL-02 | Upload entry disabled. Ignored: no DisableUpload in the menu data (R5-09 follow-up) | not run | not run | not run | |
+| fs 19 09 upload disabled gates upload after upload tasks destinations destination settings and custom uploader settings the rest stays enabled | FS-19-09 | Upload-related entries gated. Ignored: no DisableUpload in the menu data (R5-09 follow-up) | not run | not run | not run | |
+| s shell 01 c01 the theme toggle switches the theme the pin toggles always on top on the native window | S-SHELL-01 | Theme and pin. Ignored: BUG found: theme toggle's settings.set never reaches appearance (fixed dark theme); pin state not observable (R5-09 follow-up) | not run | not run | not run | |
+| s shell 01 c05 c11 s shell 01 k01 tiles have title picture and selection ctrl and shift click select | S-SHELL-01 | Tiles and selection. Ignored: needs capture fake (R5-10) and thumbnails (R5-09 follow-up) | not run | not run | not run | |
+| s shell 01 c12 s shell 01 s05 s shell 01 m25 dropping one image tile on another s vertical zone combines both into a new task | S-SHELL-01 | Tile drop combines. Ignored: needs capture fake (R5-10) and combine pipeline (R5-09 follow-up) | not run | not run | not run | |
+| s shell 01 c13 s shell 01 s01 the empty state lists the configured hotkeys with their status | S-SHELL-01 | Hotkey rows with status. Ignored: default hotkeys not registered (B-18); the empty state itself is in main-window | not run | not run | not run | |
+| s shell 01 c14 s shell 01 s04 dragging files over the window shows the drop overlay | S-SHELL-01 | Drop overlay while dragging. Ignored: channel cannot start an OS drag-enter (R5-07 follow-up) | not run | not run | not run | |
+| s shell 01 k02 k15 enter copy and command shortcuts act on the selection | S-SHELL-01 | Shortcuts on the selection. Ignored: needs capture fake (R5-10), clipboard and opener fakes | not run | not run | not run | |
+| s shell 01 m01 m28 the context menu of an image file lists the applicable entries in order the background menu clears | S-SHELL-01 | Tile menu order. Ignored: needs capture fake (R5-10) and thumbnails (R5-09 follow-up) | not run | not run | not run | |
+| s shell 01 m29 dragging a tile starts an os file drag of its file | S-SHELL-01 | OS file drag. Ignored: needs capture fake (R5-10) and an OS drag observation | not run | not run | not run | |
+| s shell 01 o1 s shell 01 w1 opens 900 720 at least 760 wide resizable titled sharex | S-SHELL-01 | Title "ShareX", content ≈892×712 (900×720 window). PARTIAL: the native min width 760 and resizability are not observable | pass | not run | not run | 2026-11-27 |
+| s shell 02 c07 an after capture checkbox is saved to the default task settings | S-SHELL-02 | Checkbox saved. Ignored: no intent writing default task settings (R5-09 follow-up) | not run | not run | not run | |
+| s shell 02 c16 s shell 02 c18 history opens s hist 01 about opens s shell 06 | S-SHELL-02 | History and About windows open. Ignored: windows not registered (R7-14, R5-15) | not run | not run | not run | |
+| s shell 02 o1 s shell 02 c01 c18 the navigation lists every entry submenus open with their items | S-SHELL-02 | Entries in order, entry ids, Capture items, Debug submenu opens (entries enabled: capabilities fix) | pass | not run | not run | 2026-11-27 |
 
 ## shell-quick-windows  (Rust: apps/desktop/tests/e2e/shell_quick_windows.rs · card R5-20 · $TS: apps/desktop/e2e/shell-quick-windows.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| c01 c02 a click on a button runs its job the separator entry draws a divider | S-SHELL-09 | Button runs its job; divider. Ignored: toolbar not built (R9-07) | not run | not run | not run | |
+| c01 text dropped on the window is uploaded as text | S-SHELL-11 | BLOCKED: waits for R7-13 (drop window) | not run | not run | not run | |
+| c02 an empty drop uploads nothing | S-SHELL-11 | BLOCKED: waits for R7-13 (drop window) | not run | not run | not run | |
+| c02 c03 c04 c05 c06 add creates a named item move reorders remove deletes reset restores the defaults | S-SHELL-13 | Item add/move/remove/reset. Ignored: editor not built (R9-07) | not run | not run | not run | |
+| c02 move down reorders and saves the list at once the strip follows | S-SHELL-10 | Move down saves at once. Ignored: toolbar editor not built (R9-07) | not run | not run | not run | |
+| c03 c04 add offers every job in a menu and inserts the chosen one after the selection remove and delete take rows out | S-SHELL-10 | Add menu, insert, remove, delete. Ignored: toolbar editor not built (R9-07) | not run | not run | not run | |
+| c03 the context menu has the lock stay on top run at start up edit and close entries | S-SHELL-09 | Context menu entries. Ignored: toolbar not built (R9-07) | not run | not run | not run | |
+| c05 close closes the editor window | S-SHELL-10 | Close closes the editor. Ignored: toolbar editor not built (R9-07) | not run | not run | not run | |
+| c07 the item dialog s cancel adds nothing | S-SHELL-13 | Cancel adds nothing. Ignored: editor not built (R9-07) | not run | not run | not run | |
+| o1 c01 c02 lists the presets as buttons plus continue and cancel continue keeps the configured flags | S-SHELL-12 | Preset buttons, Continue, Cancel. Ignored: quick task menu not built (R5-12) | not run | not run | not run | |
+| o1 c01 c06 lists the quick tasks reset asks first and cancel keeps the list | S-SHELL-13 | Reset asks first. Ignored: editor not built (R9-07) | not run | not run | not run | |
+| o1 c01 lists one row per entry move up and move down are enabled only where they can act | S-SHELL-10 | Row per entry, move buttons enabled where they can act. Ignored: toolbar editor not built (R9-07) | not run | not run | not run | |
 
 ## shell-toast  (Rust: apps/desktop/tests/e2e/shell_toast.rs · card R5-19 · $TS: apps/desktop/e2e/shell-toast.test.ts)
 
@@ -821,13 +873,29 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| is placed by dropsize dropoffset and dropalignment uses dropopacity and closes with escape | F-UI-16, FS-19-06 | BLOCKED: waits for R7-13 (drop window) | not run | not run | not run | |
+| opens the strip when actionstoolbarrunatstartup is on and stays closed when it is off | F-APP-13 | Strip opens at start-up per the setting. Ignored: toolbar not built (R9-07) | not run | not run | not run | |
+| remembers the position after a move unless the position is locked the editor shows the job list | F-UI-15, FS-19-05 | Position memory and lock. Ignored: toolbar not built (R9-07) | not run | not run | not run | |
+| shows one button per job and a separator the right click menu locks keeps on top and sets the startup option | F-UI-15, FS-19-05 | Buttons, separator, context menu. Ignored: toolbar not built (R9-07) | not run | not run | not run | |
 
 ## shell-tray-menu  (Rust: apps/desktop/tests/e2e/shell_tray_menu.rs · card R5-20 · $TS: apps/desktop/e2e/shell-tray-menu.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| f ui 06 s shell 04 m05 s shell 04 m07 a checkbox and a destination radio change the default task settings | F-UI-06, S-SHELL-04 | Tray checkbox/radio saved. Ignored: no intent writing default task settings (R5-09 follow-up) | not run | not run | not run | |
+| f ui 12 fs 19 08 f task 09 fs 07 06 s shell 04 c01 s shell 04 s02 the icon shows with tooltip sharex the white variant follows the setting progress shows while a task runs | F-UI-12, S-SHELL-04 | Tray icon state. Ignored: no tray-state observation method (R5-09 follow-up) | not run | not run | not run | |
+| f ui 13 s shell 04 c02 left click runs trayleftclickaction middle click traymiddleclickaction | F-UI-13, S-SHELL-04 | Click actions. Ignored: no middle click, TrayLeftClickAction unread (R5-09 follow-up) | not run | not run | not run | |
+| f ui 14 f ui 02 f ui 03 f ui 06 f hk 11 s shell 04 o1 s shell 04 n1 s shell 04 m01 m21 the tray menu lists every entry of the design in order | F-UI-14, S-SHELL-04 | Top-level order and the Capture/delay/Upload/Tools submenus via `tray.menu`. PARTIAL: no Recent items, no separators, wording differs, no monitor names | pass | not run | not run | 2026-11-27 |
+| fs 19 02 s shell 04 s01 with uploads disabled the upload entries are disabled not removed | FS-19-02, S-SHELL-04 | Upload rows disabled. Ignored: no DisableUpload in the menu data (R5-09 follow-up) | not run | not run | not run | |
+| s new 05 c01 a dock icon click activate shows the hidden main window | S-NEW-05 | Activate shows the window. Ignored: channel cannot send an activate event (R5-09 follow-up) | not run | not run | not run | |
+| s new 05 m01 s new 05 m07 about sharex opens the about window help items open the web pages | S-NEW-05 | macOS app menu About/Help. Ignored: menu model not installed on NSMenu (R5-09 follow-up), About R5-15 | not run | not run | not run | |
+| s new 05 m08 the dock menu offers the quick commands open history opens the history window | S-NEW-05 | Dock menu. Ignored: model only, not installed on the Dock (R5-09 follow-up) | not run | not run | not run | |
+| s new 05 o1 s new 05 m01 m07 s new 05 n1 the menu bar has sharex file edit capture tools window and help | S-NEW-05 | macOS menu bar. Ignored: model only, not installed on the NSMenu (R5-09 follow-up) | not run | not run | not run | |
+| s shell 04 m08 m16 s shell 04 m19 s shell 04 m20 commands open their windows the folder and the toolbar | S-SHELL-04 | Tray commands open windows. Ignored: windows not registered (R5-13, R5-14, R7-14, R9-07) | not run | not run | not run | |
+| s shell 04 m11 s shell 04 s03 disable hotkeys turns into enable hotkeys and back | S-SHELL-04 | Label toggles. Ignored: no intent, tray not rebuilt on hotkey state change (B-18) | not run | not run | not run | |
+| s shell 04 m18 recent items lists the last task with copy and open | S-SHELL-04 | Recent items. Ignored: no Recent items entry, no task (R5-10, R5-09 follow-up) | not run | not run | not run | |
+| s shell 04 m21 show sharex keeps the main window reachable | S-SHELL-04 | ADDITION (not a `$TS` case wording): `tray.pick show-sharex` keeps the main window drawn; tests the `tray.pick` hook | pass | not run | not run | 2026-11-27 |
+| s shell 04 p1 showtray off removes the icon the main window stays reachable | S-SHELL-04 | Icon removed. Ignored: no tray visibility observation (R5-09 follow-up) | not run | not run | not run | |
 
 ## smoke  (Rust: apps/desktop/tests/e2e/smoke.rs · card R5-16 · $TS: apps/desktop/e2e/smoke.test.ts)
 
@@ -1000,7 +1068,19 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| s shell 01 main window with its hotkey empty state | D20, S-SHELL-01 | Screenshot equals the dark baseline (light waits for theme follow-setting) | pass | not run | not run | 2026-11-27 |
+| s shell 01a main window with thumbnails | D20, S-SHELL-01a | Ignored: needs capture fake (R5-10) | not run | not run | not run | |
+| s shell 02 navigation rail | D20, S-SHELL-02 | Screenshot equals the dark baseline | pass | not run | not run | 2026-11-27 |
+| s shell 03 tools flyout | D20, S-SHELL-03 | Screenshot with the Tools grid open equals the dark baseline | pass | not run | not run | 2026-11-27 |
+| s shell 05 start screen | D20, S-SHELL-05 | Ignored: start screen not built (R5-15) | not run | not run | not run | |
+| s shell 06 about | D20, S-SHELL-06 | Ignored: About not built (R5-15) | not run | not run | not run | |
+| s shell 07 debug log | D20, S-SHELL-07 | Ignored: debug log not built (R5-15) | not run | not run | not run | |
+| s shell 08 s com 10 toast notification | D20, S-SHELL-08, S-COM-10 | Ignored: toast window not built (R5-12) | not run | not run | not run | |
+| s shell 09 actions toolbar | D20, S-SHELL-09 | Ignored: toolbar not built (R9-07) | not run | not run | not run | |
+| s shell 10 actions toolbar editor | D20, S-SHELL-10 | Ignored: toolbar editor not built (R9-07) | not run | not run | not run | |
+| s shell 11 drop window | D20, S-SHELL-11 | BLOCKED: waits for R7-13 (drop window) | not run | not run | not run | |
+| s shell 12 quick task menu | D20, S-SHELL-12 | Ignored: quick task menu not built (R5-12) | not run | not run | not run | |
+| s shell 13 quick task menu editor | D20, S-SHELL-13 | Ignored: editor not built (R9-07) | not run | not run | not run | |
 
 ## visual-tools  (Rust: apps/desktop/tests/e2e/visual_tools.rs · card R9-13 · $TS: apps/desktop/e2e/visual-tools.test.ts)
 

@@ -239,7 +239,7 @@ fn render_nav_item(
     item: &sx_menu_model::MenuItem,
     out: &mut Vec<Action>,
 ) {
-    let label = nav_label(d.i18n, &item.label, item.literal);
+    let label = nav_label(d.i18n, &item.label, item.literal, item.args.as_ref());
     let response = nav_button(ui, d, &item.id, &label, !item.disabled, false);
     // Hover over a plain entry closes an open popup
     if response.hovered() {
@@ -260,7 +260,7 @@ fn render_nav_submenu(
     rects: &mut Vec<(String, Rect)>,
     out: &mut Vec<Action>,
 ) {
-    let label = nav_label(d.i18n, &sub.label, sub.literal);
+    let label = nav_label(d.i18n, &sub.label, sub.literal, sub.args.as_ref());
     let before = state.nav.clone();
     let open = before.as_ref().is_some_and(|p| p.nav == sub.id);
     let response = nav_button(ui, d, &sub.id, &label, !sub.disabled, open);
@@ -358,12 +358,8 @@ fn theme_icon(dark: bool) -> Icon {
 }
 
 /// The label of a menu node.
-fn nav_label(i18n: &I18n, label: &str, literal: bool) -> String {
-    // Literal labels are text already
-    if literal {
-        return label.to_owned();
-    }
-    i18n.tr(label)
+fn nav_label(i18n: &I18n, label: &str, literal: bool, args: Option<&sx_menu_model::LabelArgs>) -> String {
+    super::popup::label_text(i18n, label, literal, args)
 }
 
 /// Queues the settings of a theme toggle.

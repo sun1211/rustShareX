@@ -13,7 +13,7 @@ pub mod wire;
 pub use bridge::UiBridge;
 pub use config::ControlConfig;
 pub use engine::{EngineHost, EngineQueue};
-pub use router::Router;
+pub use router::{Extension, Router};
 pub use wire::{Handler, Limits, Server};
 
 use std::sync::Arc;

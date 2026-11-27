@@ -82,6 +82,18 @@ impl Client {
         self.settle(Duration::from_secs(5))
     }
 
+    /// Moves the pointer onto the widget with this accessibility id, then settles.
+    pub fn hover_id(&mut self, id: &str) -> Result<(), String> {
+        self.call("ui.hoverId", json!({ "id": id }))?;
+        self.settle(Duration::from_secs(5))
+    }
+
+    /// Makes the window lose focus, then settles.
+    pub fn blur(&mut self) -> Result<(), String> {
+        self.call("ui.blur", json!({}))?;
+        self.settle(Duration::from_secs(5))
+    }
+
     /// A screenshot of a viewport as PNG bytes.
     pub fn screenshot(&mut self, viewport: &str) -> Result<Vec<u8>, String> {
         let reply = self.call("ui.screenshot", json!({ "viewport": viewport }))?;

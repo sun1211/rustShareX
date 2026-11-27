@@ -4,12 +4,14 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use sx_catalog::capabilities::{CapabilityTable, DesktopCapabilityInput, desktop_capabilities};
 use sx_catalog::{CatalogConfig, all};
 use sx_contracts::os::Os;
 use sx_feature_auto_capture::{Shot, ShotError, ShotSink};
 use sx_feature_recording::ffmpeg::source::Arch;
 use sx_feature_settings::SettingsDeps;
 use sx_kernel::{Dispatcher, KernelBuilder};
+use sx_menu_model::Capabilities;
 use sx_platform::bundle::Platform;
 use sx_platform::native::desktop::tray::NativeTray;
 use sx_platform::time::SystemClock;
@@ -25,6 +27,8 @@ pub struct Composed {
     pub platform: Platform,
     /// The tray state shared with [`Platform::tray`].
     pub tray: NativeTray,
+    /// What this machine supports; the menus enable their entries from it.
+    pub capabilities: Capabilities,
 }
 
 /// Delivers nothing: capture arrives with the screens that own it.
@@ -46,6 +50,31 @@ pub fn current_os() -> Os {
     } else {
         Os::Linux
     }
+}
+
+/// The capability table of the machine this binary runs on.
+///
+/// macOS has every native backend (`MacPlatform`), so its window, cursor and clipboard-file rows are on; the other
+/// systems only have the file and path services until lane D.
+pub fn machine_capabilities(os: Os, arch: Arch, env: &dyn Fn(&str) -> Option<String>) -> CapabilityTable {
+    let native = os == Os::Macos;
+    desktop_capabilities(DesktopCapabilityInput {
+        os,
+        helper_available: native,
+        // A Wayland session has no global hotkeys and no region overlay
+        wayland: os == Os::Linux && env("WAYLAND_DISPLAY").is_some_and(|v| !v.is_empty()),
+        clipboard_files: native,
+        cursor_image: native,
+        // The version is not probed yet: `None` assumes a new macOS
+        macos_major: None,
+        arch: Some(arch),
+    })
+}
+
+/// The table in the menus' terms.
+pub fn menu_capabilities(table: &CapabilityTable) -> Capabilities {
+    let pairs: Vec<_> = table.iter().map(|(f, l)| (*f, *l)).collect();
+    Capabilities::from_pairs(&pairs)
 }
 
 /// The native platform; other systems get native files and paths with `Unsupported` services until lane D.
@@ -83,14 +112,16 @@ pub fn compose(
     // One tray state, shared by the platform bundle and the host that draws the icon
     let tray = NativeTray::new();
     platform.tray = Arc::new(tray.clone());
+    // The CPU architecture selects the FFmpeg download
+    let arch = if cfg!(target_arch = "aarch64") {
+        Arch::Arm64
+    } else {
+        Arch::X64
+    };
+    let capabilities = menu_capabilities(&machine_capabilities(os, arch, env));
     let config = CatalogConfig {
         os,
-        // The CPU architecture selects the FFmpeg download
-        arch: if cfg!(target_arch = "aarch64") {
-            Arch::Arm64
-        } else {
-            Arch::X64
-        },
+        arch,
         version: VERSION.to_owned(),
         path_env: env("PATH").unwrap_or_default(),
         search_path: Vec::new(),
@@ -131,5 +162,41 @@ pub fn compose(
         dispatcher,
         platform,
         tray,
+        capabilities,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sx_contracts::capabilities::PlatformFeature;
+
+    /// Covers: [FS-19-02] the menus get the machine's real capabilities, not an empty table.
+    #[test]
+    fn the_macos_table_supports_what_the_native_backends_offer() {
+        let table = machine_capabilities(Os::Macos, Arch::Arm64, &|_| None);
+        let caps = menu_capabilities(&table);
+        // Capture, windows and the tray are on; an empty table would say no to all of them
+        for feature in [
+            PlatformFeature::CaptureDisplays,
+            PlatformFeature::CaptureWindow,
+            PlatformFeature::Tray,
+            PlatformFeature::RecordVideo,
+        ] {
+            assert!(caps.is_supported(feature), "{feature:?}");
+        }
+        assert!(!Capabilities::default().is_supported(PlatformFeature::CaptureDisplays));
+    }
+
+    /// Covers: [FS-19-02] a Wayland session loses the hotkeys and the region overlay.
+    #[test]
+    fn wayland_turns_off_hotkeys_and_the_region_overlay() {
+        let wayland = |key: &str| (key == "WAYLAND_DISPLAY").then(|| "wayland-0".to_owned());
+        let caps = menu_capabilities(&machine_capabilities(Os::Linux, Arch::X64, &wayland));
+        assert!(!caps.is_supported(PlatformFeature::HotkeysGlobal));
+        assert!(!caps.is_supported(PlatformFeature::CaptureRegionOverlay));
+        // The same table without the session variable keeps them
+        let x11 = menu_capabilities(&machine_capabilities(Os::Linux, Arch::X64, &|_| None));
+        assert!(x11.is_supported(PlatformFeature::HotkeysGlobal));
+    }
 }

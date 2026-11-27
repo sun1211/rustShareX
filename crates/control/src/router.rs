@@ -14,17 +14,33 @@ use std::time::{Duration, Instant};
 /// Default wait of `app.settle`.
 const SETTLE_DEFAULT_MS: u64 = 5_000;
 
+/// What the app adds to the channel: answers a method it owns, `None` for any other (used for `tray.*`).
+pub type Extension = Arc<dyn Fn(&str, &Value) -> Option<Result<Value, String>> + Send + Sync>;
+
 /// Routes authenticated requests.
 pub struct Router {
     ui: UiBridge,
     engine: Arc<EngineQueue>,
     quit: Arc<dyn Fn(bool) + Send + Sync>,
+    extension: Option<Extension>,
 }
 
 impl Router {
     /// `quit(force)` asks the app to end.
     pub fn new(ui: UiBridge, engine: Arc<EngineQueue>, quit: Arc<dyn Fn(bool) + Send + Sync>) -> Self {
-        Self { ui, engine, quit }
+        Self {
+            ui,
+            engine,
+            quit,
+            extension: None,
+        }
+    }
+
+    /// Lets the app answer the methods of its own groups (the tray menu), after the built-in groups.
+    #[must_use]
+    pub fn with_extension(mut self, extension: Extension) -> Self {
+        self.extension = Some(extension);
+        self
     }
 
     /// `app.settle`: waits until the engine and the UI are idle, or fails listing what is still busy.
@@ -75,7 +91,34 @@ impl Handler for Router {
             m if m.starts_with("platform.fake.") || m == "app.reset" => Err(format!(
                 "unsupported: `{m}` needs the E2E fakes, which are not built yet"
             )),
-            other => Err(format!("unknown method {other}")),
+            other => {
+                // The app's own groups answer next; anything left is unknown
+                if let Some(answer) = self.extension.as_ref().and_then(|ext| ext(other, params)) {
+                    return answer;
+                }
+                Err(format!("unknown method {other}"))
+            }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A router with the app extension answers its method and still rejects the others.
+    #[test]
+    fn the_extension_answers_its_methods_only() {
+        // A router whose extension knows only `tray.menu`
+        let queue = EngineQueue::new(Arc::new(|| {}));
+        let router =
+            Router::new(UiBridge::new(), queue, Arc::new(|_| {})).with_extension(Arc::new(|method, _| {
+                (method == "tray.menu").then(|| Ok(json!({"items": []})))
+            }));
+        assert_eq!(router.call("tray.menu", &json!({})), Ok(json!({"items": []})));
+        assert_eq!(
+            router.call("tray.other", &json!({})),
+            Err("unknown method tray.other".to_owned())
+        );
     }
 }

@@ -111,6 +111,7 @@ fn show(composed: compose::Composed, options: sx_cli_args::StartupOptions, log: 
         dispatcher,
         platform,
         tray,
+        capabilities,
     } = composed;
     let single = Arc::clone(&platform.single_instance);
     let native = eframe::NativeOptions {
@@ -133,7 +134,7 @@ fn show(composed: compose::Composed, options: sx_cli_args::StartupOptions, log: 
             // Steps 8–10 before the tray and window: they only need the dispatcher
             startup::run(shell.dispatcher(), &options, &app_log);
             // Step 11: the tray; a failure leaves the window reachable (S-NEW-05)
-            let (menu, rows) = install_main_window(&mut shell, &app_log);
+            let (menu, rows) = install_main_window(&mut shell, &app_log, &capabilities);
             let picks = TrayPicks::default();
             prepare_tray(&tray, &ctx, &show, &shell.quit_intent(), menu, &picks);
             // A missing icon leaves the window as the only way in
@@ -153,9 +154,16 @@ fn show(composed: compose::Composed, options: sx_cli_args::StartupOptions, log: 
             }));
             // Step 12: the control channel, only in an e2e build and only when both variables are set
             #[cfg(feature = "e2e")]
-            let hook = e2e::start(&ctx, shell.quit_intent(), &app_log, &|key| {
-                std::env::var(key).ok()
-            });
+            let hook = e2e::start(
+                &ctx,
+                shell.quit_intent(),
+                &app_log,
+                e2e::TrayProbe {
+                    menu: e2e::tray_rows_json(&rows.items),
+                    picks: picks.clone(),
+                },
+                &|key| std::env::var(key).ok(),
+            );
             #[cfg_attr(not(feature = "e2e"), allow(unused_mut))]
             let mut app = DesktopApp::new(shell, show, tray, host, app_log, options.silent);
             app.set_tray_menu(rows, picks);

@@ -4,8 +4,9 @@
 //! from the menu tree or the task menu, and the open path follows hover and click without touching egui.
 
 use super::model::TaskMenuNode;
+use sx_contracts::message::MessageArg;
 use sx_kernel::i18n::I18n;
-use sx_menu_model::MenuNode;
+use sx_menu_model::{LabelArgs, MenuNode};
 
 /// One row of a popup.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -33,13 +34,22 @@ impl PopupRow {
     }
 }
 
-/// The text of a menu label: literal text as is, else its translation.
-fn label_text(i18n: &I18n, label: &str, literal: bool) -> String {
+/// The text of a menu label: literal text as is, else its translation with the placeholder values of the entry.
+pub fn label_text(i18n: &I18n, label: &str, literal: bool, args: Option<&LabelArgs>) -> String {
     // Window titles and monitor names are already text
     if literal {
         return label.to_owned();
     }
-    i18n.tr(label)
+    // Choose by the placeholder values of the label
+    match args {
+        // The Screenshot delay entries carry their seconds ("0", "0.5", "3")
+        Some(LabelArgs::Seconds(seconds)) => i18n.tr_args(
+            label,
+            &[("seconds", MessageArg::Text(format!("{seconds}")))],
+            None,
+        ),
+        None => i18n.tr(label),
+    }
 }
 
 /// A row for one menu node; `None` for hidden items.
@@ -49,7 +59,7 @@ fn row_of_node(node: &MenuNode, i18n: &I18n) -> Option<PopupRow> {
         MenuNode::Item(item) if item.hidden => None,
         MenuNode::Item(item) => Some(PopupRow {
             id: item.id.clone(),
-            label: label_text(i18n, &item.label, item.literal),
+            label: label_text(i18n, &item.label, item.literal, item.args.as_ref()),
             enabled: !item.disabled,
             separator: false,
             checked: item.checked,
@@ -58,7 +68,7 @@ fn row_of_node(node: &MenuNode, i18n: &I18n) -> Option<PopupRow> {
         }),
         MenuNode::Submenu(sub) => Some(PopupRow {
             id: sub.id.clone(),
-            label: label_text(i18n, &sub.label, sub.literal),
+            label: label_text(i18n, &sub.label, sub.literal, sub.args.as_ref()),
             enabled: !sub.disabled,
             separator: false,
             checked: None,
