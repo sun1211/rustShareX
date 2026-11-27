@@ -50,6 +50,35 @@ fn tray_extension(menu: Value, picks: TrayPicks, ctx: Context) -> Extension {
     })
 }
 
+/// The permission inspector `SHAREX_E2E_PERMISSIONS` describes: a JSON object of `slug: "granted" | "denied" |
+/// "unknown"`; a slug it does not name stays undecided, and an undecided one is granted when asked.
+pub fn fake_permissions(json: &str) -> sx_platform::fake::FakePermissions {
+    use sx_platform::permissions::{PermissionKind, PermissionStatus};
+    let fake = sx_platform::fake::FakePermissions::new();
+    // A text that is not an object leaves every permission undecided
+    let Ok(Value::Object(answers)) = serde_json::from_str::<Value>(json) else {
+        return fake;
+    };
+    // One answer per known slug
+    for (kind, slug) in [
+        (PermissionKind::ScreenRecording, "screen-recording"),
+        (PermissionKind::Accessibility, "accessibility"),
+        (PermissionKind::InputMonitoring, "input-monitoring"),
+        (PermissionKind::Microphone, "microphone"),
+        (PermissionKind::Camera, "camera"),
+    ] {
+        // The named answer becomes the current status; anything else is undecided
+        match answers.get(slug).and_then(Value::as_str) {
+            Some("granted") => fake.set(kind, PermissionStatus::Granted),
+            Some("denied") => {
+                fake.set(kind, PermissionStatus::Denied);
+            }
+            _ => fake.set(kind, PermissionStatus::NotDetermined),
+        }
+    }
+    fake
+}
+
 /// The recording fakes the e2e build puts into the platform bundle; the `platform.fake.*` methods read them.
 #[derive(Clone)]
 pub struct Fakes {
@@ -205,6 +234,10 @@ pub fn start(
     // The windows a test can address: the main window, the R5-12 toast and pipeline dialogs and the R5-13 settings
     for kind in [
         ViewportKind::Main,
+        ViewportKind::Onboarding,
+        ViewportKind::About,
+        ViewportKind::DebugLog,
+        ViewportKind::StartScreen,
         ViewportKind::Settings,
         ViewportKind::HotkeySettings,
         ViewportKind::TaskSettings,

@@ -8,12 +8,17 @@ use eframe::egui::{self, Context, ViewportCommand};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use sx_contracts::capabilities::PlatformFeature;
+use sx_feature_logs::LOGS_EN;
+use sx_feature_logs::ui::window::DebugLogWindow;
 use sx_feature_main_window::MAIN_WINDOW_EN;
 use sx_feature_main_window::ui::popup::label_text;
 use sx_feature_main_window::ui::window::platform;
 use sx_feature_main_window::ui::{MainWindow, menu_intents};
 use sx_feature_notifications::NOTIFICATIONS_EN;
 use sx_feature_notifications::ui::ToastWindow;
+use sx_feature_permissions::PERMISSIONS_EN;
+use sx_feature_permissions::ui::panel::ChecklistPanel;
+use sx_feature_permissions::ui::window::OnboardingWindow;
 use sx_feature_settings::SETTINGS_EN;
 use sx_feature_settings::ui::SettingsWindow;
 use sx_feature_settings::ui::model::Support;
@@ -97,6 +102,8 @@ pub struct SettingsExtras {
     pub integrations: Arc<dyn sx_feature_settings::ui::editors::IntegrationList>,
     /// The personal folder in use.
     pub personal_folder: String,
+    /// The facts the About, start screen and debug log windows show.
+    pub host: Arc<dyn sx_shell::host::AppHost>,
 }
 
 /// Registers the main-window content and the catalogs of the window and the tray, and builds the full tray menu.
@@ -115,6 +122,8 @@ pub fn install_main_window(
         ("notifications", NOTIFICATIONS_EN),
         ("settings", SETTINGS_EN),
         ("workflows", WORKFLOWS_EN),
+        ("permissions", PERMISSIONS_EN),
+        ("logs", LOGS_EN),
     ] {
         // One catalog per feature
         if let Err(error) = shell.i18n_mut().add_resource("en", feature, ftl) {
@@ -131,8 +140,46 @@ pub fn install_main_window(
     install_state_windows(shell, log);
     install_hotkey_window(shell, log, capabilities);
     install_task_window(shell, log, capabilities);
+    install_app_windows(shell, log, &settings.host);
     install_settings_window(shell, log, capabilities, settings);
     tray_menu_for(shell, capabilities, targets, false)
+}
+
+/// The calendar year now (UTC), for the About copyright line.
+fn current_year() -> i32 {
+    // Seconds since 1970 over the mean Gregorian year
+    let seconds = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    1970 + (seconds / 31_556_952) as i32
+}
+
+/// Registers the onboarding, About, start screen and debug log windows.
+fn install_app_windows(shell: &mut Shell, log: &Logger, host: &Arc<dyn sx_shell::host::AppHost>) {
+    use sx_shell::app_windows::{about::AboutWindow, start_screen::StartScreenWindow};
+    // One content per window kind; a duplicate is a wiring bug
+    let contents: [(ViewportKind, Box<dyn sx_shell::windows::WindowContent>); 4] = [
+        (ViewportKind::Onboarding, Box::new(OnboardingWindow::default())),
+        (
+            ViewportKind::About,
+            Box::new(AboutWindow::new(Arc::clone(host), current_year())),
+        ),
+        (
+            ViewportKind::StartScreen,
+            Box::new(StartScreenWindow::new(Arc::clone(host))),
+        ),
+        (
+            ViewportKind::DebugLog,
+            Box::new(DebugLogWindow::new(Arc::clone(host))),
+        ),
+    ];
+    // Register each window
+    for (kind, content) in contents {
+        // A rejected registration is logged
+        if let Err(error) = shell.windows_mut().register(kind, content) {
+            log.info(&format!("{} content: {error}", kind.id()));
+        }
+    }
 }
 
 /// Registers the hotkey settings window; a job whose platform feature is missing here cannot be chosen.
@@ -208,7 +255,8 @@ fn install_settings_window(
         Box::new(
             SettingsWindow::new(std::env::consts::OS, Box::new(support))
                 .with_integrations(settings.integrations)
-                .with_personal_folder(&settings.personal_folder),
+                .with_personal_folder(&settings.personal_folder)
+                .with_checklist(Box::new(ChecklistPanel::default())),
         ),
     ) {
         log.info(&format!("settings content: {error}"));
@@ -329,6 +377,9 @@ pub fn tray_icon_rgba() -> Vec<u8> {
 /// A function run every frame with the dispatcher.
 pub type FrameHook = Box<dyn FnMut(&mut Dispatcher)>;
 
+/// Receives the text a window copied.
+type CopySink = Box<dyn Fn(&str)>;
+
 /// What `eframe` runs.
 pub struct DesktopApp {
     shell: Shell,
@@ -346,6 +397,9 @@ pub struct DesktopApp {
     picks: TrayPicks,
     // Capture's window and message requests, and the lists the tray menu is rebuilt from
     capture: Option<(CaptureBridge, Capabilities, MenuTargets)>,
+    // Where text the windows copied goes besides the OS clipboard, and the last text already sent there
+    copy_sink: Option<CopySink>,
+    forwarded: Option<String>,
 }
 
 impl DesktopApp {
@@ -371,6 +425,27 @@ impl DesktopApp {
             tray_rows: TrayRows::default(),
             picks: TrayPicks::default(),
             capture: None,
+            copy_sink: None,
+            forwarded: None,
+        }
+    }
+
+    /// Sends every text a window copies to `sink` as well (the e2e build records it on the platform clipboard).
+    pub fn set_copy_sink(&mut self, sink: Box<dyn Fn(&str)>) {
+        self.copy_sink = Some(sink);
+    }
+
+    /// Hands the text copied since the last frame to the sink.
+    fn forward_copies(&mut self) {
+        // Without a sink nothing is forwarded
+        let Some(sink) = &self.copy_sink else {
+            return;
+        };
+        let copied = self.shell.last_copied().map(str::to_owned);
+        // Only a new text is sent
+        if copied.is_some() && copied != self.forwarded {
+            sink(copied.as_deref().unwrap_or_default());
+            self.forwarded = copied;
         }
     }
 
@@ -486,6 +561,7 @@ impl eframe::App for DesktopApp {
         if self.hide_after_first_frame {
             self.hide_silent_start(ctx);
         }
+        self.forward_copies();
         // Rows chosen in the tray menu
         self.run_tray_picks();
         // What a capture on another thread asked of the window and the user

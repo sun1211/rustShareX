@@ -11,6 +11,8 @@ use super::events::{Action, FormatAction};
 use super::model::{Control, read_path};
 use super::render::Draw;
 use egui::Ui;
+use sx_kernel::ReadView;
+use sx_shell::panels::PagePanel;
 use sx_ui_kit::a11y;
 use sx_ui_kit::widgets::{
     ButtonVariant, NumberFieldSpec, TextFieldSpec, TextKind, ToggleKind, button, number_field, text_field,
@@ -27,6 +29,17 @@ pub struct EditorsView<'a> {
     pub integration_error: &'a str,
     /// The clipboard formats editor state.
     pub formats: &'a super::editors::FormatsEditor,
+    /// The permissions checklist the host supplies; without it the page shows a note.
+    pub checklist: Option<ChecklistHook<'a>>,
+}
+
+/// The panel that draws the checklist page and the view it reads.
+#[derive(Clone, Copy)]
+pub struct ChecklistHook<'a> {
+    /// The panel of the permissions feature.
+    pub panel: &'a dyn PagePanel,
+    /// The store the panel reads.
+    pub view: &'a ReadView,
 }
 
 /// A button with a stable id.
@@ -287,9 +300,27 @@ pub fn render_integrations(ui: &mut Ui, draw: &Draw<'_>, _control: &Control) -> 
     actions
 }
 
-/// The setup checklist: owned by the main window (R5-15); the settings page points to it.
-pub fn render_checklist(ui: &mut Ui, draw: &Draw<'_>, control: &Control) -> Option<Action> {
+/// The panel's own heading, intro and rows.
+fn render_checklist_panel(ui: &mut Ui, draw: &Draw<'_>, hook: &ChecklistHook<'_>) -> Vec<Action> {
+    hook.panel
+        .show(ui, draw.theme, draw.i18n, hook.view)
+        .into_iter()
+        .map(Action::Panel)
+        .collect()
+}
+
+/// The note shown where no checklist panel was supplied.
+fn render_checklist_note(ui: &mut Ui, draw: &Draw<'_>, control: &Control) -> Vec<Action> {
     ui.label(draw.i18n.tr(&control.label_key()));
     ui.weak(draw.i18n.tr("set-checklist-note"));
-    None
+    Vec::new()
+}
+
+/// The setup checklist: the permissions panel the host supplies, else a note.
+pub fn render_checklist(ui: &mut Ui, draw: &Draw<'_>, control: &Control) -> Vec<Action> {
+    // Without a host panel the page only points to the checklist
+    match &draw.editors.checklist {
+        Some(hook) => render_checklist_panel(ui, draw, hook),
+        None => render_checklist_note(ui, draw, control),
+    }
 }

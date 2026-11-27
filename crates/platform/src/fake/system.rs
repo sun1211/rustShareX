@@ -75,8 +75,12 @@ impl RecordingLauncher {
 
 impl Launcher for RecordingLauncher {
     fn open_url(&self, url: &str) -> PlatformResult<()> {
-        // A URL needs a scheme; `mailto:` has no `//`.
-        if !(url.contains("://") || url.starts_with("mailto:")) {
+        // A URL needs a scheme; `mailto:` and the macOS settings panes have no `//`.
+        if !(url.contains("://")
+            || url.starts_with("mailto:")
+            || url.starts_with("x-apple.systempreferences:"))
+        {
+            // Anything else is refused like the real launcher would
             return Err(PlatformError::Invalid(format!("not a URL: {url}")));
         }
         lock(&self.calls).push(LaunchCall::Url(url.to_owned()));

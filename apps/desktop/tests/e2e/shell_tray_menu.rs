@@ -216,7 +216,7 @@ fn s_new_05_o1_s_new_05_m01_m07_s_new_05_n1_the_menu_bar_has_sharex_file_edit_ca
 
 /// Covers: [S-NEW-05][FS-19-12] About ShareX opens the About window; Help items open the web pages
 #[test]
-#[ignore = "the macOS application menu is a model only and the About window is not registered yet (R5-09 follow-up, About window R5-15)"]
+#[ignore = "the macOS application menu is a model only (R5-09 follow-up); the About window itself exists (R5-15)"]
 fn s_new_05_m01_s_new_05_m07_about_sharex_opens_the_about_window_help_items_open_the_web_pages() {
     panic!("not ported yet: see the ignore reason");
 }

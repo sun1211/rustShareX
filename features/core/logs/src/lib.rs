@@ -7,9 +7,14 @@
 pub mod commands;
 pub mod format;
 pub mod state;
+#[cfg(feature = "ui")]
+pub mod ui;
 
 pub use format::{LogContext, LogLevel, format_log_line, iso_time};
 pub use state::{LogsEnv, LogsState};
+
+/// The English strings of this feature (commands and the debug log window).
+pub const LOGS_EN: &str = include_str!("../i18n/en.ftl");
 
 use std::sync::Arc;
 use sx_kernel::{Feature, FeatureKind, InstallError, Installer};

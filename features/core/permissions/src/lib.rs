@@ -7,6 +7,11 @@
 pub mod commands;
 pub mod rules;
 pub mod state;
+#[cfg(feature = "ui")]
+pub mod ui;
+
+/// The English catalog of the feature (commands, the checklist and the onboarding window).
+pub const PERMISSIONS_EN: &str = include_str!("../i18n/en.ftl");
 
 pub use state::{PermissionsEnv, PermissionsState};
 

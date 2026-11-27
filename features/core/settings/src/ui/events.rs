@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 use sx_contracts::origin::Origin;
 use sx_kernel::Request;
 use sx_shell::intents::{Intent, Intents};
+use sx_shell::panels::PanelEvent;
 
 /// One thing the user asked for.
 #[derive(Clone, Debug, PartialEq)]
@@ -26,6 +27,8 @@ pub enum Action {
     RestartNow,
     /// The clipboard formats editor was used.
     Format(FormatAction),
+    /// A page panel of another feature asked for something (the checklist's Refresh and Settings buttons).
+    Panel(PanelEvent),
     /// An integration switch was flipped.
     Integration {
         /// The row id.
@@ -69,10 +72,23 @@ pub fn action_intent(action: &Action) -> Option<Intent> {
             json!({ "section": "application", "path": path, "value": value }),
         ),
         Action::Run(name) => command_of(name)?,
+        // A panel's event is its feature's command or a window to open
+        Action::Panel(event) => return Some(panel_intent(event)),
         // The shell quits and the host starts the app again
         Action::RestartNow => return Some(Intent::Restart),
     };
     Some(Intent::Run(Request::new(command, Origin::Ui).params(params)))
+}
+
+/// The intent a page panel's event becomes.
+fn panel_intent(event: &PanelEvent) -> Intent {
+    // One intent per kind of event
+    match event {
+        PanelEvent::Run { id, params } => {
+            Intent::Run(Request::new(id.clone(), Origin::Ui).params(params.clone()))
+        }
+        PanelEvent::Open(kind) => Intent::OpenViewport(*kind),
+    }
 }
 
 /// The command and parameters a button name stands for; `None` when the window owns the button.

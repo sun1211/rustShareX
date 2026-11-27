@@ -332,6 +332,7 @@ fn harness(rig: Rig) -> Harness<'static, Rig> {
                     selected: &rig.selected,
                     restart_required: rig.restart,
                     editors: &sx_feature_settings::ui::render_editors::EditorsView {
+                        checklist: None,
                         personal: "/Users/me/Documents/ShareX",
                         integrations: &[],
                         integration_error: "",
@@ -450,5 +451,93 @@ fn the_paths_page_previews_the_personal_and_the_screenshots_folder() {
     assert!(
         h.query_by(|n| n.author_id() == Some("s-screenshots-folder-preview"))
             .is_some()
+    );
+}
+
+/// A page panel that draws one button and reports it.
+struct FakePanel;
+
+impl sx_shell::panels::PagePanel for FakePanel {
+    fn show(
+        &self,
+        ui: &mut egui::Ui,
+        _: &Theme,
+        _: &I18n,
+        _: &sx_kernel::ReadView,
+    ) -> Vec<sx_shell::panels::PanelEvent> {
+        let response = ui.button("panel button");
+        sx_ui_kit::a11y::annotate(ui.ctx(), &response, "s-fake-panel");
+        // A press is a command of the panel's feature
+        response
+            .clicked()
+            .then(|| sx_shell::panels::PanelEvent::Run {
+                id: "permissions.refresh".to_owned(),
+                params: serde_json::json!({}),
+            })
+            .into_iter()
+            .collect()
+    }
+}
+
+/// Draws one page with or without the checklist panel.
+fn panel_harness(selected: &str, with_panel: bool) -> Harness<'static, Rig> {
+    // The harness draws the settings page for `selected`, passing the fake panel only when asked
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(900.0, 640.0))
+        .build_ui_state(
+            move |ui, rig: &mut Rig| {
+                sx_ui_kit::icons::install(ui.ctx());
+                sx_ui_kit::fonts::install(ui.ctx());
+                let pages = application_pages();
+                let view = sx_kernel::ReadView::default();
+                let draw = Draw {
+                    theme: &rig.theme,
+                    i18n: &rig.i18n,
+                    pages: &pages,
+                    config: &rig.config,
+                    features: &all_supported,
+                    platform: "macos",
+                    selected: &rig.selected,
+                    restart_required: false,
+                    editors: &sx_feature_settings::ui::render_editors::EditorsView {
+                        checklist: with_panel.then_some(
+                            sx_feature_settings::ui::render_editors::ChecklistHook {
+                                panel: &FakePanel,
+                                view: &view,
+                            },
+                        ),
+                        personal: "",
+                        integrations: &[],
+                        integration_error: "",
+                        formats: &sx_feature_settings::ui::editors::FormatsEditor::default(),
+                    },
+                };
+                let actions = show_settings(ui, &draw);
+                rig.actions.borrow_mut().extend(actions);
+            },
+            rig(selected),
+        );
+    h.run();
+    h
+}
+
+/// Covers: [S-NEW-02]
+#[test]
+fn the_checklist_page_draws_the_hosts_panel_and_passes_its_events_on() {
+    // The checklist page shows the panel; a press becomes an action the window turns into a command
+    let mut h = panel_harness("checklist", true);
+    h.get_by(|n| n.author_id() == Some("s-fake-panel")).click();
+    h.run();
+    let actions = h.state().actions.borrow().clone();
+    assert!(matches!(actions.as_slice(), [Action::Panel(_)]));
+    // Without a panel the page keeps its note
+    let none = panel_harness("checklist", false);
+    assert!(none.query_by(|n| n.author_id() == Some("s-fake-panel")).is_none());
+    // Other pages never draw it
+    let other = panel_harness("general", true);
+    assert!(
+        other
+            .query_by(|n| n.author_id() == Some("s-fake-panel"))
+            .is_none()
     );
 }

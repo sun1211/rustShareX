@@ -166,7 +166,7 @@ fn render_custom(ui: &mut Ui, draw: &Draw<'_>, control: &Control, editor: &str) 
     match editor {
         "personal-folder" => listed(render_personal_folder(ui, draw, control)),
         "screenshots-folder" => listed(render_screenshots_folder(ui, draw, control)),
-        "checklist" => listed(render_checklist(ui, draw, control)),
+        "checklist" => render_checklist(ui, draw, control),
         "clipboard-formats" => render_clipboard_formats(ui, draw, control),
         "integrations" => render_integrations(ui, draw, control),
         _ => listed(render_pending(ui, draw, control)),

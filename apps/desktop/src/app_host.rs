@@ -1,0 +1,148 @@
+//! The host of the About, start screen and debug log windows (S-SHELL-05..07): the OS and store facts they show.
+//!
+//! Original: `AboutForm`, `StartupSettings` and `DebugForm` read these straight from the process. Ported from:
+//! `$TS apps/desktop/src/main/host-impls.ts` (`appInfo`, `openUrl`, `openLogFile`, `openStartupFolder`).
+
+use serde_json::Value;
+use std::path::PathBuf;
+use std::sync::Arc;
+use sx_feature_settings::state::SettingsDocs;
+use sx_feature_update::state::{Probe, UpdateState};
+use sx_kernel::ReadView;
+use sx_platform::integration::{Integration, IntegrationKind};
+use sx_platform::launcher::Launcher;
+use sx_shell::host::{AboutLink, AppHost, AppInfo, HostOs, StartupState};
+
+/// The build's commit, set by the release pipeline; a local build says so.
+const COMMIT: &str = match option_env!("SHAREX_COMMIT") {
+    Some(commit) => commit,
+    None => "dev",
+};
+
+/// What the windows need from the app.
+pub struct DesktopHost {
+    launcher: Arc<dyn Launcher>,
+    integration: Arc<dyn Integration>,
+    personal: PathBuf,
+}
+
+impl DesktopHost {
+    /// The host over the platform services; `personal` holds the `Logs` folder.
+    pub fn new(launcher: Arc<dyn Launcher>, integration: Arc<dyn Integration>, personal: PathBuf) -> Self {
+        Self {
+            launcher,
+            integration,
+            personal,
+        }
+    }
+}
+
+/// The address a link opens.
+pub fn link_url(link: AboutLink) -> &'static str {
+    // One address per link
+    match link {
+        AboutLink::Website => "https://getsharex.com",
+        AboutLink::Github => "https://github.com/ShareX/ShareX",
+        AboutLink::Changelog => "https://getsharex.com/changelog",
+        AboutLink::Privacy => "https://getsharex.com/privacy-policy",
+        AboutLink::Donate => "https://getsharex.com/donate",
+        AboutLink::X => "https://x.com/ShareX",
+        AboutLink::Discord => "https://discord.gg/ShareX",
+        AboutLink::Reddit => "https://www.reddit.com/r/ShareX",
+        AboutLink::Jaex => "https://github.com/Jaex",
+        AboutLink::McoreD => "https://github.com/McoreD",
+    }
+}
+
+/// The value at a dotted document path.
+fn at_path(root: &Value, path: &str) -> Option<Value> {
+    let mut node = root;
+    // Walk one key per segment; a missing key ends the lookup
+    for key in path.split('.') {
+        node = node.get(key)?;
+    }
+    Some(node.clone())
+}
+
+impl AppHost for DesktopHost {
+    fn info(&self) -> AppInfo {
+        // The OS family and the CPU architecture of this build
+        let os = match std::env::consts::OS {
+            "windows" => HostOs::Windows,
+            "macos" => HostOs::MacOs,
+            _ => HostOs::Linux,
+        };
+        AppInfo {
+            version: crate::compose::VERSION.to_owned(),
+            commit: COMMIT.to_owned(),
+            os,
+            arch: std::env::consts::ARCH.to_owned(),
+        }
+    }
+
+    fn update_status(&self, view: &ReadView) -> Option<&'static str> {
+        // No probe yet means the check is still running
+        let probe = view.get::<UpdateState>()?.probe?;
+        // One status word per probe result
+        Some(match probe {
+            Probe::Available => "update-available",
+            Probe::UpToDate => "up-to-date",
+            Probe::Failed => "failed",
+            Probe::Disabled => "disabled",
+        })
+    }
+
+    fn setting(&self, view: &ReadView, path: &str) -> Option<Value> {
+        let docs = view.get::<SettingsDocs>()?;
+        // The document is the sharex-json value; plain JSON is what the windows read
+        let root = serde_json::to_value(&docs.application).ok()?;
+        at_path(&root, path)
+    }
+
+    fn startup(&self) -> StartupState {
+        // The OS answers on or off; an error is shown as unknown
+        match self.integration.is_enabled(IntegrationKind::RunAtLogin) {
+            Ok(true) => StartupState::Enabled,
+            Ok(false) => StartupState::Disabled,
+            Err(_) => StartupState::Unknown,
+        }
+    }
+
+    fn set_startup(&self, on: bool) {
+        // A refusal leaves the switch as the OS reports it on the next frame
+        let _ = self.integration.set_enabled(IntegrationKind::RunAtLogin, on);
+    }
+
+    fn open_link(&self, link: AboutLink) {
+        // A launcher failure has nowhere to be shown
+        let _ = self.launcher.open_url(link_url(link));
+    }
+
+    fn open_log_file(&self) {
+        // The log folder is opened; the file name changes with the day
+        let _ = self.launcher.open_path(&self.personal.join("Logs"));
+    }
+
+    fn open_app_folder(&self) {
+        // The folder of the executable is shown, the executable itself selected
+        if let Ok(exe) = std::env::current_exe() {
+            let _ = self.launcher.reveal(&exe);
+        }
+    }
+
+    // The text uploader arrives with R7-13; until then the confirmed upload has nothing to hand the text to.
+    fn upload_log(&self, _text: &str) {}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A dotted path reads nested keys; a missing key is `None`.
+    #[test]
+    fn a_dotted_path_reads_nested_keys() {
+        let root = serde_json::json!({ "ThemeOptions": { "Theme": "Dark" } });
+        assert_eq!(at_path(&root, "ThemeOptions.Theme"), Some(Value::from("Dark")));
+        assert_eq!(at_path(&root, "ThemeOptions.Missing"), None);
+    }
+}

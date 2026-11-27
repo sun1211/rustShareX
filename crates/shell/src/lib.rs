@@ -5,12 +5,15 @@
 //! threads reach the dispatcher only through the [`InboxSender`]; the waker turns a post into one repaint, so an
 //! idle app draws nothing. The draw phase never changes state: it pushes [`Intent`]s that the next logic phase applies.
 
+pub mod app_windows;
 pub mod areas_view;
 pub mod determinism;
+pub mod host;
 pub mod intents;
 pub mod kinds;
 pub mod menus;
 pub mod menus_view;
+pub mod panels;
 pub mod progress;
 pub mod prompts;
 pub mod prompts_view;

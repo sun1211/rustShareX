@@ -4,12 +4,12 @@
 //! single instance, personal folder, platform, kernel and catalog, start-up commands, tray, main window, clean quit.
 
 pub mod app;
+pub mod app_host;
 pub mod capture_bridge;
 pub mod compose;
 pub mod config;
 #[cfg(feature = "e2e")]
 pub mod e2e;
-#[cfg(feature = "e2e")]
 pub mod e2e_fakes;
 pub mod logging;
 pub mod runtime_settings;
@@ -106,6 +106,10 @@ pub fn run(args: &[String]) -> i32 {
         platform.launcher = Arc::new(fakes.launcher.clone());
         platform.sound = Arc::new(fakes.sound.clone());
         e2e::register_fakes(fakes);
+        // Fixed permission answers let a test show a denied row
+        if let Some(json) = e2e_fakes::E2eFakes::from_env(&env).permissions {
+            platform.permissions = Arc::new(e2e::fake_permissions(&json));
+        }
         platform
     };
     // Step 3: a second instance forwards its arguments and exits
@@ -156,6 +160,9 @@ fn show(
     let single = Arc::clone(&platform.single_instance);
     let dialogs = Arc::clone(&platform.dialogs);
     let integration = Arc::clone(&platform.integration);
+    let launcher = Arc::clone(&platform.launcher);
+    #[cfg(feature = "e2e")]
+    let copy_clipboard = Arc::clone(&platform.clipboard);
     let (windows, displays) = (Arc::clone(&platform.windows), Arc::clone(&platform.displays));
     let native = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
@@ -179,6 +186,7 @@ fn show(
             let mut shell = Shell::new(&ctx, dispatcher, Arc::new(SystemClock::new()))?;
             // Steps 8–10 before the tray and window: they only need the dispatcher
             startup::run(shell.dispatcher(), &options, &app_log);
+            startup::read_permissions(shell.dispatcher(), &personal, &app_log);
             // Keep the quit handle for the relaunch decision after the loop; a poisoned slot only loses the restart
             if let Ok(mut slot) = quit_slot.lock() {
                 *slot = Some(shell.quit_intent());
@@ -195,6 +203,11 @@ fn show(
                         &integration,
                     ))),
                     personal_folder: personal.to_string_lossy().into_owned(),
+                    host: Arc::new(app_host::DesktopHost::new(
+                        Arc::clone(&launcher),
+                        Arc::clone(&integration),
+                        personal.clone(),
+                    )),
                 },
             );
             app::install_settings_dialogs(
@@ -202,6 +215,19 @@ fn show(
                 &app_log,
                 Arc::new(settings_host::NativeSettingsHost::new(Arc::clone(&dialogs))),
             );
+            // The start screen opens while the setting is on (an e2e run opens it only when a test asks)
+            #[cfg(feature = "e2e")]
+            let start_allowed = e2e_fakes::E2eFakes::from_env(&|key| std::env::var(key).ok())
+                .start_screen
+                .is_some();
+            #[cfg(not(feature = "e2e"))]
+            let start_allowed = true;
+            // Open it through the shell's own intent so it follows the normal window rules
+            if startup::start_screen_wanted(shell.dispatcher(), start_allowed) {
+                shell.push_intent(sx_shell::intents::Intent::OpenViewport(
+                    sx_shell::ViewportKind::StartScreen,
+                ));
+            }
             // The capture threads queue window changes and messages for this UI thread
             bridge.attach(&ctx);
             bridge.set_visible(!options.silent);
@@ -238,14 +264,32 @@ fn show(
             );
             #[cfg_attr(not(feature = "e2e"), allow(unused_mut))]
             let settings_log = Arc::clone(&app_log);
+            let marker_folder = personal.clone();
+            let marker_log = Arc::clone(&app_log);
+            let feed_log = Arc::clone(&app_log);
             let mut app = DesktopApp::new(shell, show, tray, host, app_log, options.silent);
             app.set_tray_menu(rows, picks);
+            // The e2e build records copied text on the platform clipboard too
+            #[cfg(feature = "e2e")]
+            {
+                let clipboard = Arc::clone(&copy_clipboard);
+                app.set_copy_sink(Box::new(move |text| {
+                    let _ = clipboard.write_text(text);
+                }));
+            }
             app.set_capture(bridge, capabilities, targets);
             // The runtime settings host keeps the pipeline save folder in step with the settings
             app.add_frame_hook(runtime_settings::frame_hook(
                 pipeline,
                 personal,
                 Box::new(move |message| settings_log.info(message)),
+            ));
+            // The debug log window shows what the app logs
+            app.add_frame_hook(startup::log_feed_hook(Arc::clone(&feed_log)));
+            // The onboarding marker is written once the user finishes
+            app.add_frame_hook(startup::onboarding_marker_hook(
+                marker_folder,
+                Arc::clone(&marker_log),
             ));
             // The hook answers control calls on the UI thread
             #[cfg(feature = "e2e")]

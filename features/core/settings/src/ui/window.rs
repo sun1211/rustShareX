@@ -7,10 +7,11 @@ use super::events::{Action, FormatAction, apply_actions};
 use super::model::Support;
 use super::pages::application_pages;
 use super::render::{Draw, show_settings};
-use super::render_editors::EditorsView;
+use super::render_editors::{ChecklistHook, EditorsView};
 use crate::state::{SettingsDocs, SettingsState};
 use std::sync::Arc;
 use sx_sharex_json::Value;
+use sx_shell::panels::PagePanel;
 use sx_shell::windows::{WindowContent, WindowCx};
 
 /// The window content registered for `ViewportKind::Settings`.
@@ -25,6 +26,7 @@ pub struct SettingsWindow {
     rows: Vec<IntegrationRow>,
     integration_error: String,
     personal: String,
+    checklist: Option<Box<dyn PagePanel>>,
 }
 
 impl SettingsWindow {
@@ -41,7 +43,14 @@ impl SettingsWindow {
             rows: Vec::new(),
             integration_error: String::new(),
             personal: String::new(),
+            checklist: None,
         }
+    }
+
+    /// Draws the Checklist page with `panel` (the permissions feature's checklist).
+    pub fn with_checklist(mut self, panel: Box<dyn PagePanel>) -> Self {
+        self.checklist = Some(panel);
+        self
     }
 
     /// Lists and switches the OS integrations through `list`.
@@ -137,7 +146,7 @@ impl SettingsWindow {
                 Action::Format(format) => produced.extend(self.format_set(format, config)),
                 Action::Integration { id, on } => self.switch_integration(id, *on),
                 // Every other action is handled by the intent mapping
-                Action::Run(_) | Action::RestartNow => {}
+                Action::Run(_) | Action::RestartNow | Action::Panel(_) => {}
             }
         }
         produced
@@ -175,6 +184,10 @@ impl WindowContent for SettingsWindow {
                 integrations: &self.rows,
                 integration_error: &self.integration_error,
                 formats: &self.formats,
+                checklist: self
+                    .checklist
+                    .as_deref()
+                    .map(|panel| ChecklistHook { panel, view: cx.view }),
             },
         };
         // Draw, then handle our own actions and send the rest on

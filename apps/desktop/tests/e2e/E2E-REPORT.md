@@ -884,16 +884,16 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| s new 02 o1 s new 02 c01 s new 02 p1 permission ffmpeg and hotkey rows open system settings opens the pane | S-NEW-02, F-NEW-02 | Permission rows and the Open System Settings URL (macOS). Ignored: checklist page not built (R5-15) | not run | not run | not run | |
-| s shell 06 a1 every link is a named button reachable with tab | S-SHELL-06 | Links are named buttons reachable by Tab. Ignored: About not built (R5-15) | not run | not run | not run | |
-| s shell 06 c02 s shell 06 c04 team and links sections each link goes to its page | S-SHELL-06 | Skipped in `$TS` too. Ignored: About not built (R5-15) | not run | not run | not run | |
-| s shell 06 c03 the update panel ends in one of the designed states with its text | S-SHELL-06 | Update panel final state. Ignored: About not built (R5-15) | not run | not run | not run | |
-| s shell 06 o1 s shell 06 w1 s shell 06 c01 opens from the navigation 920 540 min 650 500 brand panel with version and copyright | S-SHELL-06 | Opens at 920×540 (min 650×500) with brand panel. Ignored: About not built (R5-15) | not run | not run | not run | |
-| s shell 07 a1 esc on the confirmation cancels without uploading | S-SHELL-07 | Esc cancels the upload confirmation. Ignored: debug log not built (R5-15) | not run | not run | not run | |
-| s shell 07 c01 s shell 07 c02 loaded components appends the runtime versions copy all puts the whole log on the clipboard | S-SHELL-07 | Versions appended; Copy all fills the clipboard. Ignored: debug log (R5-15) and clipboard fake not built | not run | not run | not run | |
-| s shell 07 c03 s shell 07 c06 open log file opens the log the startup path link reveals the app | S-SHELL-07 | Open log file and Startup path link. Ignored: debug log (R5-15) and opener fake not built | not run | not run | not run | |
-| s shell 07 c04 s shell 07 c07 upload log asks first upload sends the log as a text task | S-SHELL-07 | Confirmation, then a text upload. Ignored: debug log (R5-15) and text upload (R7-13) | not run | not run | not run | |
-| s shell 07 o1 s shell 07 w1 s shell 07 c05 opens from debug show debug log 850 600 min 600 420 new lines arrive live | S-SHELL-07 | Opens at 850×600 (min 600×420), live lines. Ignored: debug log not built (R5-15) | not run | not run | not run | |
+| s new 02 o1 s new 02 c01 s new 02 p1 permission ffmpeg and hotkey rows open system settings opens the pane | S-NEW-02, F-NEW-02 | Settings > Checklist lists screen recording, accessibility, input monitoring (fake permissions); Open System Settings records the `x-apple.systempreferences:` ScreenCapture URL on the launcher fake (macOS only) | pass | not run | not run | 2026-11-27 |
+| s shell 06 a1 every link is a named button reachable with tab | S-SHELL-06 | Every About link is a named button; Tab reaches them | pass | not run | not run | 2026-11-27 |
+| s shell 06 c02 s shell 06 c04 team and links sections each link goes to its page | S-SHELL-06 | Website link reaches the launcher as a URL (skipped in `$TS`; run here because the launcher recorder exists) | pass | not run | not run | 2026-11-27 |
+| s shell 06 c03 the update panel ends in one of the designed states with its text | S-SHELL-06 | The probe ends in the status line or the update link, with text (real network in the e2e build until R10) | pass | not run | not run | 2026-11-27 |
+| s shell 06 o1 s shell 06 w1 s shell 06 c01 opens from the navigation brand panel with version and copyright | S-SHELL-06 | About opens from the navigation: version, commit, platform and copyright. The window is 520×420, not the `$TS` 920×540 (deviation, see handoff R5-15) | pass | not run | not run | 2026-11-27 |
+| s shell 07 a1 esc on the confirmation cancels without uploading | S-SHELL-07 | Upload asks first; Esc cancels the confirmation and nothing is uploaded | pass | not run | not run | 2026-11-27 |
+| s shell 07 c01 s shell 07 c02 loaded components appends the runtime versions copy all puts the whole log on the clipboard | S-SHELL-07 | Loaded components appends the build line; Copy all puts the whole log on the platform clipboard | pass | not run | not run | 2026-11-27 |
+| s shell 07 c03 s shell 07 c06 open log file opens the log the startup path link reveals the app | S-SHELL-07 | Open log file opens the Logs folder; the startup path link reveals the app (launcher fake) | pass | not run | not run | 2026-11-27 |
+| s shell 07 c04 s shell 07 c07 upload log asks first upload sends the log as a text task | S-SHELL-07 | Confirmation, then a text upload. Ignored: the text upload task arrives with R7-13 | not run | not run | not run | |
+| s shell 07 o1 s shell 07 w1 s shell 07 c05 opens from debug show debug log new lines arrive live | S-SHELL-07 | Debug > Show debug log opens the window (800×500, not the `$TS` 850×600); new lines arrive live | pass | not run | not run | 2026-11-27 |
 
 ## shell-main-window  (Rust: apps/desktop/tests/e2e/shell_main_window.rs · card R5-20 · $TS: apps/desktop/e2e/shell-main-window.test.ts)
 
@@ -906,14 +906,14 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | s shell 01 c01 the theme toggle switches the theme the pin toggles always on top on the native window | S-SHELL-01 | Theme and pin. Ignored: BUG found: theme toggle's settings.set never reaches appearance (fixed dark theme); pin state not observable (R5-09 follow-up) | not run | not run | not run | |
 | s shell 01 c05 c11 s shell 01 k01 tiles have title picture and selection ctrl and shift click select | S-SHELL-01 | Tiles and selection. Ignored: needs capture fake (R5-10) and thumbnails (R5-09 follow-up) | not run | not run | not run | |
 | s shell 01 c12 s shell 01 s05 s shell 01 m25 dropping one image tile on another s vertical zone combines both into a new task | S-SHELL-01 | Tile drop combines. Ignored: needs capture fake (R5-10) and combine pipeline (R5-09 follow-up) | not run | not run | not run | |
-| s shell 01 c13 s shell 01 s01 the empty state lists the configured hotkeys with their status | S-SHELL-01 | Hotkey rows with status. Ignored: default hotkeys not registered (B-18); the empty state itself is in main-window | not run | not run | not run | |
+| s shell 01 c13 s shell 01 s01 the empty state lists the configured hotkeys with their status | S-SHELL-01 | Hotkey rows with status. Ignored: the main window's default data supplies no workflows/hotkey statuses (R5-09 follow-up, checked in R5-15); the empty state itself is in main-window | not run | not run | not run | |
 | s shell 01 c14 s shell 01 s04 dragging files over the window shows the drop overlay | S-SHELL-01 | Drop overlay while dragging. Ignored: channel cannot start an OS drag-enter (R5-07 follow-up) | not run | not run | not run | |
 | s shell 01 k02 k15 enter copy and command shortcuts act on the selection | S-SHELL-01 | Shortcuts on the selection. Ignored: needs capture fake (R5-10), clipboard and opener fakes | not run | not run | not run | |
 | s shell 01 m01 m28 the context menu of an image file lists the applicable entries in order the background menu clears | S-SHELL-01 | Tile menu order. Ignored: needs capture fake (R5-10) and thumbnails (R5-09 follow-up) | not run | not run | not run | |
 | s shell 01 m29 dragging a tile starts an os file drag of its file | S-SHELL-01 | OS file drag. Ignored: needs capture fake (R5-10) and an OS drag observation | not run | not run | not run | |
 | s shell 01 o1 s shell 01 w1 opens 900 720 at least 760 wide resizable titled sharex | S-SHELL-01 | Title "ShareX", content ≈892×712 (900×720 window). PARTIAL: the native min width 760 and resizability are not observable | pass | not run | not run | 2026-11-27 |
 | s shell 02 c07 an after capture checkbox is saved to the default task settings | S-SHELL-02 | Checkbox saved. Ignored: no intent writing default task settings (R5-09 follow-up) | not run | not run | not run | |
-| s shell 02 c16 s shell 02 c18 history opens s hist 01 about opens s shell 06 | S-SHELL-02 | History and About windows open. Ignored: windows not registered (R7-14, R5-15) | not run | not run | not run | |
+| s shell 02 c16 s shell 02 c18 history opens s hist 01 about opens s shell 06 | S-SHELL-02 | History and About windows open. Ignored: History not registered (R7-14); About is covered in shell-app-windows | not run | not run | not run | |
 | s shell 02 o1 s shell 02 c01 c18 the navigation lists every entry submenus open with their items | S-SHELL-02 | Entries in order, entry ids, Capture items, Debug submenu opens (entries enabled: capabilities fix) | pass | not run | not run | 2026-11-27 |
 
 ## shell-quick-windows  (Rust: apps/desktop/tests/e2e/shell_quick_windows.rs · card R5-20 · $TS: apps/desktop/e2e/shell-quick-windows.test.ts)
@@ -1192,9 +1192,9 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | s shell 01a main window with thumbnails | D20, S-SHELL-01a | Ignored: needs capture fake (R5-10) | not run | not run | not run | |
 | s shell 02 navigation rail | D20, S-SHELL-02 | Screenshot equals the dark baseline | pass | not run | not run | 2026-11-27 |
 | s shell 03 tools flyout | D20, S-SHELL-03 | Screenshot with the Tools grid open equals the dark baseline | pass | not run | not run | 2026-11-27 |
-| s shell 05 start screen | D20, S-SHELL-05 | Ignored: start screen not built (R5-15) | not run | not run | not run | |
-| s shell 06 about | D20, S-SHELL-06 | Ignored: About not built (R5-15) | not run | not run | not run | |
-| s shell 07 debug log | D20, S-SHELL-07 | Ignored: debug log not built (R5-15) | not run | not run | not run | |
+| s shell 05 start screen | D20, S-SHELL-05 | Ignored: baseline not recorded; the window is covered by unit tests (R5-15) | not run | not run | not run | |
+| s shell 06 about | D20, S-SHELL-06 | Ignored: About baseline not recorded (R5-15) | not run | not run | not run | |
+| s shell 07 debug log | D20, S-SHELL-07 | Ignored: debug log baseline not recorded (R5-15) | not run | not run | not run | |
 | s shell 08 s com 10 toast notification | D20, S-SHELL-08, S-COM-10 | Ignored: toast window not built (R5-12) | not run | not run | not run | |
 | s shell 09 actions toolbar | D20, S-SHELL-09 | Ignored: toolbar not built (R9-07) | not run | not run | not run | |
 | s shell 10 actions toolbar editor | D20, S-SHELL-10 | Ignored: toolbar editor not built (R9-07) | not run | not run | not run | |

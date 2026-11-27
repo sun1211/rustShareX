@@ -127,7 +127,7 @@ fn f_app_20_fs_19_11_s_shell_01_w1_closing_hides_to_the_tray_the_first_time_with
 
 /// Covers: [S-SHELL-01] the empty state lists the configured hotkeys with their status
 #[test]
-#[ignore = "the default hotkeys are not registered yet, so the empty state shows no hotkey-tip rows (B-18)"]
+#[ignore = "the main window's default data provider supplies no workflows or hotkey statuses, so the empty state draws no hotkey-tip rows (R5-09 follow-up; checked in R5-15: s-main-hotkey-tip-* absent)"]
 fn s_shell_01_c13_s_shell_01_s01_the_empty_state_lists_the_configured_hotkeys_with_their_status() {
     panic!("not ported yet: see the ignore reason");
 }
@@ -163,7 +163,7 @@ fn fs_19_09_upload_disabled_gates_upload_after_upload_tasks_destinations_destina
 
 /// Covers: [S-SHELL-02] History opens S-HIST-01; About opens S-SHELL-06
 #[test]
-#[ignore = "the History window (R7-14) and the About window (R5-15) are not registered yet"]
+#[ignore = "the History window (R7-14) is not registered yet; the About window opens from the navigation (shell_app_windows, R5-15)"]
 fn s_shell_02_c16_s_shell_02_c18_history_opens_s_hist_01_about_opens_s_shell_06() {
     panic!("not ported yet: see the ignore reason");
 }

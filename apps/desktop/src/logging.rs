@@ -18,6 +18,8 @@ const KEEP: usize = 500;
 pub struct Logger {
     folder: Option<PathBuf>,
     lines: Mutex<Vec<String>>,
+    /// Redacted messages the debug log window has not been given yet.
+    fresh: Mutex<Vec<(u64, String)>>,
 }
 
 /// `(YYYY-MM-DD, HH:MM:SS)` in UTC for Unix seconds (Howard Hinnant's civil-from-days).
@@ -52,6 +54,7 @@ impl Logger {
         Self {
             folder: folder.map(Path::to_path_buf),
             lines: Mutex::new(Vec::new()),
+            fresh: Mutex::new(Vec::new()),
         }
     }
 
@@ -77,12 +80,18 @@ impl Logger {
                 let _ = writeln!(file, "{record}");
             }
         }
+        lock(&self.fresh).push((seconds, message));
         let mut lines = lock(&self.lines);
         lines.push(line);
         // Bounded: drop the oldest
         if lines.len() > KEEP {
             lines.remove(0);
         }
+    }
+
+    /// The `(unix seconds, message)` pairs written since the last call, oldest first.
+    pub fn take_fresh(&self) -> Vec<(u64, String)> {
+        std::mem::take(&mut *lock(&self.fresh))
     }
 
     /// The lines kept in memory.

@@ -79,14 +79,14 @@ fn s_shell_03_tools_flyout() {
 
 /// Covers: [D20][S-SHELL-06] about
 #[test]
-#[ignore = "the About window is not built yet (R5-15)"]
+#[ignore = "About baseline not recorded: needs the update probe faked (R10) so the panel is stable; the window itself is covered by shell_app_windows (R5-15)"]
 fn s_shell_06_about() {
     panic!("not ported yet: see the ignore reason");
 }
 
 /// Covers: [D20][S-SHELL-07] debug log
 #[test]
-#[ignore = "the debug log window is not built yet (R5-15)"]
+#[ignore = "debug log baseline not recorded: its lines carry times; the window is covered by shell_app_windows (R5-15)"]
 fn s_shell_07_debug_log() {
     panic!("not ported yet: see the ignore reason");
 }
@@ -135,7 +135,7 @@ fn s_shell_13_quick_task_menu_editor() {
 
 /// Covers: [D20][S-SHELL-05] start screen
 #[test]
-#[ignore = "the start screen is not built yet (R5-15)"]
+#[ignore = "start screen baseline not recorded; the window is covered by the shell app_windows unit tests (R5-15)"]
 fn s_shell_05_start_screen() {
     panic!("not ported yet: see the ignore reason");
 }
