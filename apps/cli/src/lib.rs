@@ -134,6 +134,7 @@ fn dispatcher(env: Env, platform: &Platform) -> Result<Dispatcher, String> {
         },
         clock,
         shot_sink: Arc::new(NoCapture),
+        capture: sx_feature_capture::CaptureAdapters::headless(),
         video: None,
         tasks: None,
     };

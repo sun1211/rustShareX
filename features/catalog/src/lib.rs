@@ -17,6 +17,7 @@ use sx_contracts::os::Os;
 use sx_feature_actions::Actions;
 use sx_feature_appearance::Appearance;
 use sx_feature_auto_capture::{AutoCapture, ShotSink};
+use sx_feature_capture::{Capture, CaptureAdapters};
 use sx_feature_history::History;
 use sx_feature_hotkeys::Hotkeys;
 use sx_feature_jobs::{HandlerTable, Jobs};
@@ -79,6 +80,8 @@ pub struct CatalogConfig {
     pub clock: Arc<dyn Clock>,
     /// Where auto capture delivers its shots (the capture pipeline once R5-10 lands).
     pub shot_sink: Arc<dyn ShotSink>,
+    /// The shell pieces of the capture flow (overlay, main-window hiding, desktop icons); R5-11 supplies real ones.
+    pub capture: CaptureAdapters,
     /// The video tools' adapters; `None` leaves the four video-tool features out.
     pub video: Option<VideoAdapters>,
     /// A tasks feature prepared by the caller (the capture pipeline registered on it); `None` builds a plain one.
@@ -131,6 +134,7 @@ pub fn all(builder: KernelBuilder, platform: &Platform, cfg: CatalogConfig) -> (
         .add(History::new(platform))
         .add(Actions::new(platform, cfg.os, cfg.search_path))
         .add(AutoCapture::new(platform, cfg.shot_sink))
+        .add(Capture::new(platform, cfg.capture))
         .add(Recording::new(platform, cfg.os, cfg.arch, cfg.path_env))
         .add(Update::new(platform, &cfg.version))
         .add(Upload::new(Arc::clone(&cfg.clock), &cfg.version).with_platform(platform))

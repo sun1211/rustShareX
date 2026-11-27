@@ -46,6 +46,7 @@ fn rect(id: &str, a: (f64, f64), b: (f64, f64)) -> sx_annotations::Annotation {
 }
 
 /// Covers: [F-ED-29]
+/// Ports: R3-16 editor-core#38
 #[test]
 fn resize_rect_moves_the_dragged_edges_and_respects_the_minimum() {
     let r = RectXywh {
@@ -86,6 +87,7 @@ fn resize_rect_moves_the_dragged_edges_and_respects_the_minimum() {
 }
 
 /// Covers: [F-ED-29]
+/// Ports: R3-16 editor-core#39
 #[test]
 fn rotated_resize_keeps_the_opposite_corner_fixed_and_emoji_stay_square() {
     let bounds = Bounds {
@@ -141,6 +143,7 @@ fn rotated_resize_keeps_the_opposite_corner_fixed_and_emoji_stay_square() {
 }
 
 /// Covers: [F-ED-29]
+/// Ports: R3-16 editor-core#40
 #[test]
 fn rotation_snaps_to_45_degrees_with_shift_and_snapping_a_drag_keeps_its_length() {
     assert!((rotation_from_pointer(pt(0.0, 0.0), pt(10.0, 0.0), false) - 90.0).abs() < 1e-9);
@@ -154,6 +157,7 @@ fn rotation_snaps_to_45_degrees_with_shift_and_snapping_a_drag_keeps_its_length(
 }
 
 /// Covers: [F-ED-29]
+/// Ports: R3-16 editor-core#41
 #[test]
 fn crop_handles_clamp_to_the_canvas_with_a_16_px_minimum() {
     let original = RectXywh {
@@ -213,6 +217,7 @@ fn crop_handles_clamp_to_the_canvas_with_a_16_px_minimum() {
 }
 
 /// Covers: [F-ED-29]
+/// Ports: R3-16 editor-core#42
 #[test]
 fn handles_of_each_annotation_kind() {
     let r = rect("r", (10.0, 10.0), (50.0, 30.0));
@@ -276,6 +281,7 @@ fn handles_of_each_annotation_kind() {
 }
 
 /// Covers: [F-ED-29]
+/// Ports: R3-16 editor-core#43
 #[test]
 fn annotation_transforms_orthogonal_and_arbitrary_rotation_and_flips() {
     let r = rect("r", (10.0, 20.0), (30.0, 40.0));
@@ -299,6 +305,7 @@ fn annotation_transforms_orthogonal_and_arbitrary_rotation_and_flips() {
 }
 
 /// Covers: [F-ED-29]
+/// Ports: R3-16 editor-core#44
 #[test]
 fn content_bounds_and_the_auto_crop_region() {
     let image = with_pixel(&solid(20, 10, 255, 255, 255), 5, 4, [0, 0, 0, 255]);
@@ -343,6 +350,7 @@ fn content_bounds_and_the_auto_crop_region() {
 }
 
 /// Covers: [F-ED-29]
+/// Ports: R3-16 editor-core#28
 #[test]
 fn cut_out_joins_the_rest_and_refuses_invalid_ranges() {
     let image = solid(10, 4, 1, 1, 1);

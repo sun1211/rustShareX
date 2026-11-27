@@ -44,6 +44,7 @@ impl HttpGet for FakeHttp {
 }
 
 /// Covers: [F-ED-02]
+/// Ports: R3-16 session#4
 #[test]
 fn download_uses_the_sharex_user_agent_and_a_30_second_timeout() {
     let http = FakeHttp::answering(200, &[9, 9]);
@@ -60,6 +61,7 @@ fn download_uses_the_sharex_user_agent_and_a_30_second_timeout() {
 }
 
 /// Covers: [F-ED-02]
+/// Ports: R3-16 session#5
 #[test]
 fn download_reports_an_invalid_url_without_any_request() {
     let http = FakeHttp::answering(200, &[1]);
@@ -72,6 +74,7 @@ fn download_reports_an_invalid_url_without_any_request() {
 }
 
 /// Covers: [F-ED-02]
+/// Ports: R3-16 session#6
 #[test]
 fn download_turns_a_bad_status_and_a_network_error_into_a_message() {
     let not_found = FakeHttp::answering(404, &[]);
@@ -128,6 +131,7 @@ impl SavePathSource for FakeSavePaths {
 }
 
 /// Covers: [FS-14-02]
+/// Ports: R3-16 session#11 session#12
 #[test]
 fn default_save_path_uses_the_folder_the_name_and_the_format_extension() {
     let png = FakeSavePaths {
@@ -160,6 +164,7 @@ fn default_save_path_uses_the_folder_the_name_and_the_format_extension() {
 }
 
 /// Covers: [F-ED-27][FS-14-12]
+/// Ports: R3-16 effects-browser#3
 #[test]
 fn recent_keeps_ten_newest_first_without_duplicates() {
     // Ported: eleven applications of different effects, then one again in another case
@@ -189,6 +194,7 @@ fn remove_recent_and_toggle_favorite_ignore_case() {
 }
 
 /// Covers: [F-ED-02]
+/// Ports: R3-16 session#1
 #[test]
 fn accepts_only_absolute_http_and_https_urls() {
     assert!(is_http_url("https://example.com/image.png"));
@@ -204,6 +210,7 @@ fn accepts_only_absolute_http_and_https_urls() {
 }
 
 /// Covers: [F-ED-02]
+/// Ports: R3-16 session#2 session#3
 #[test]
 fn start_screen_url_prefill_and_submit_rule() {
     // Prefill takes only http(s) text
@@ -219,6 +226,7 @@ fn start_screen_url_prefill_and_submit_rule() {
 }
 
 /// Covers: [F-ED-02][FS-14-14]
+/// Ports: R3-16 session#7 session#8
 #[test]
 fn recent_image_files_newest_first_capped_and_removable() {
     let mut files = RecentFiles {
@@ -259,6 +267,7 @@ fn recent_image_files_newest_first_capped_and_removable() {
 }
 
 /// Covers: [F-ED-04][FS-14-01]
+/// Ports: R3-16 session#9 session#10
 #[test]
 fn task_action_notifies_or_closes_and_auto_copy_needs_picture() {
     // Auto-close off: notify only

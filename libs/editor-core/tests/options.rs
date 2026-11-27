@@ -301,6 +301,7 @@ fn rows() -> Vec<Row> {
 }
 
 /// Covers: [F-ED-29]
+/// Ports: R3-16 tool-options#4 tool-options#5
 #[test]
 fn every_style_change_is_saved_into_its_key_and_loads_back() {
     let initial = EditorStyle::default();
@@ -320,6 +321,7 @@ fn every_style_change_is_saved_into_its_key_and_loads_back() {
 }
 
 /// Covers: [F-ED-29]
+/// Ports: R3-16 tool-options#13
 #[test]
 fn text_background_defaults_to_transparent_and_round_trips() {
     let options = ImageEditorOptions::default();
@@ -339,6 +341,7 @@ fn text_background_defaults_to_transparent_and_round_trips() {
 }
 
 /// Covers: [F-ED-29]
+/// Ports: R3-16 tool-options#1
 #[test]
 fn each_tool_shows_exactly_the_options_of_the_design() {
     use ToolOption::{
@@ -378,6 +381,7 @@ fn each_tool_shows_exactly_the_options_of_the_design() {
 }
 
 /// Covers: [F-ED-29]
+/// Ports: R3-16 tool-options#2
 #[test]
 fn the_strength_slider_and_ellipse_switch_belong_to_the_effect_tools() {
     // Effect tools and the plain rectangle are the ones that show these options
@@ -416,6 +420,7 @@ fn the_strength_slider_and_ellipse_switch_belong_to_the_effect_tools() {
 }
 
 /// Covers: [F-ED-29]
+/// Ports: R3-16 tool-options#3
 #[test]
 fn with_the_select_tool_the_selected_annotation_decides() {
     let ellipse = create_annotation(AnnotationType::Ellipse, "e");
@@ -436,6 +441,7 @@ fn with_the_select_tool_the_selected_annotation_decides() {
 }
 
 /// Covers: [F-ED-29]
+/// Ports: R3-16 tool-options#8
 #[test]
 fn a_style_applies_only_to_the_annotation_types_it_fits() {
     // Text-like annotations take font values
@@ -507,6 +513,7 @@ fn a_style_applies_only_to_the_annotation_types_it_fits() {
 }
 
 /// Covers: [F-ED-29]
+/// Ports: R3-16 tool-options#9
 #[test]
 fn underline_goes_to_text_and_speech_balloon_only() {
     let patch = StylePatch {

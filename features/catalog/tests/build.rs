@@ -9,7 +9,7 @@ use sx_kernel::testing::{SettleError, TestKernel, fake_platform};
 use sx_kernel::{BuildError, KernelBuilder};
 
 /// The feature ids every catalog build must contain (one per feature crate that has no missing adapter).
-const EXPECTED: [&str; 16] = [
+const EXPECTED: [&str; 17] = [
     "settings",
     "appearance",
     "logs",
@@ -24,6 +24,7 @@ const EXPECTED: [&str; 16] = [
     "history",
     "actions",
     "auto_capture",
+    "capture",
     "recording",
     "update",
 ];

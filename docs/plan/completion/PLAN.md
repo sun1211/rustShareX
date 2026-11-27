@@ -1780,8 +1780,8 @@ Blockers: -
 
 ### Lane C · Headless: composition tests, uploads, benchmarks, process streaming, library tails, fuzz, oracle
 
-Current step: C-8 (R7-06)
-Last completed: C-7 (2026-11-27; `cargo xtask ci` exit 0)
+Current step: B-11 (R5-10 UI)
+Last completed: C-21 (2026-11-27; `cargo xtask ci` exit 0)
 Next action: C-8 (R7-06) · `libs/uploaders` / `features/domain/upload` destinations · per the C-8 spec · its check command; also extend `features/domain/upload/tests/robustness.rs` to the 12 account/MEGA commands
 
 | Step | Status (TODO/DOING/DONE/BLOCKED) | Check result | Notes |
@@ -1805,8 +1805,8 @@ Next action: C-8 (R7-06) · `libs/uploaders` / `features/domain/upload` destinat
 | C-17 R1-11 | TODO | | |
 | C-18 R8-01/07/08 | TODO | | |
 | C-19 R8-03 | TODO | | |
-| C-20 R5-10 | TODO | | |
-| C-21 R3-16 | TODO | | |
+| C-20 R5-10 | DONE | pass (2026-11-27): `cargo xtask ci` exit 0; `features/domain/capture` 9 kinds, 45 tests; trace R5-10 28 ids 0 gaps; port-count 38/38 | Gaps: per-run after-capture flags, blob release, `region_shot` command; real overlay adapters in R5-11 (`handoffs/R5-10.md`). Unblocks B-11. |
+| C-21 R3-16 | DONE | pass (2026-11-27): `cargo xtask ci` exit 0; trace R3-16 18 ids 0 gaps; port-count 80 ported + 4 deferred of 97 | Fixed editor shadow defaults. Deferred: session#13..16 (save-as/upload host). Unblocks B-22. |
 | C-22 R3-11/12 | TODO | | OI-C1 |
 | C-23 R2-16 | TODO | | |
 | C-24 R2-02/03/04 | TODO | | |

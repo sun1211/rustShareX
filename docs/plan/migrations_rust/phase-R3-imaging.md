@@ -175,7 +175,7 @@ handoff. A card with a FAIL is not done; NOT VERIFIED makes it `partial`.
 - **Lane:** IMG · **Size:** L · **Fit:** any
 - **Depends on:** R3-15, R3-04 · **Unblocks:** R6-* · **Parallel-safe with:** R3-17
 - **Ports:** P2-18
-- **Port from:** `$TS packages/core/src/features/editor/{editor-core,tools,handles,history,image-operations,hotkeys,tool-options,session,effects-browser,events}.ts` + tests; `$ORIG ShareX.ImageEditor/Core/{Editor,History}`
+- **Port from:** `$TS packages/core/src/features/editor/{editor-core,tools,handles,history,image-operations,hotkeys,tool-options,session,effects-browser,events}.ts` + tests (`$TS packages/core/test/editor/editor-core.test.ts`, `$TS packages/core/test/editor/tool-options.test.ts`, `$TS packages/core/test/editor/effects-browser.test.ts`, `$TS packages/core/test/editor/session.test.ts`); `$ORIG ShareX.ImageEditor/Core/{Editor,History}`
 - **Creates / modifies:** `libs/editor-core/**`
 - **Covers:** F-ED-*, FS-14-* (editor logic) unit side
 - **Steps:**

@@ -1,0 +1,11 @@
+cmd-capture-fullscreen = Capture the whole screen
+cmd-capture-monitor = Capture a monitor
+cmd-capture-active_monitor = Capture the active monitor
+cmd-capture-window = Capture a window
+cmd-capture-active_window = Capture the active window
+cmd-capture-custom_window = Capture the custom window
+cmd-capture-custom_region = Capture the custom region
+cmd-capture-region = Capture a region
+cmd-capture-last_region = Capture the last region
+cmd-capture-done = Capture finished
+cmd-capture-failed = Capture failed

@@ -120,6 +120,7 @@ fn ids(core: &EditorCore) -> Vec<String> {
 }
 
 /// Covers: [F-ED-25]
+/// Ports: R3-16 editor-core#1
 #[test]
 fn rectangle_is_created_by_dragging_selected_and_undo_redo() {
     let mut core = editor(EditorTool::Rectangle);
@@ -141,6 +142,7 @@ fn rectangle_is_created_by_dragging_selected_and_undo_redo() {
 }
 
 /// Covers: [F-ED-25]
+/// Ports: R3-16 editor-core#2
 #[test]
 fn tiny_drag_creates_nothing_shift_squares_ctrl_moves() {
     let mut core = editor(EditorTool::Ellipse);
@@ -164,6 +166,7 @@ fn tiny_drag_creates_nothing_shift_squares_ctrl_moves() {
 }
 
 /// Covers: [F-ED-25]
+/// Ports: R3-16 editor-core#3
 #[test]
 fn lines_snap_with_shift_and_freehand_is_not_selected() {
     let mut core = editor(EditorTool::Line);
@@ -203,6 +206,7 @@ fn numbers(core: &EditorCore) -> Vec<i32> {
 }
 
 /// Covers: [F-ED-25]
+/// Ports: R3-16 editor-core#4
 #[test]
 fn steps_count_up_and_renumber_on_delete_and_undo_recalculates() {
     let mut core = editor(EditorTool::Step);
@@ -223,6 +227,7 @@ fn steps_count_up_and_renumber_on_delete_and_undo_recalculates() {
 }
 
 /// Covers: [F-ED-25]
+/// Ports: R3-16 editor-core#5
 #[test]
 fn balloon_asks_for_text_and_blank_text_creates_nothing() {
     let mut core = editor(EditorTool::SpeechBalloon);
@@ -267,6 +272,7 @@ fn balloon_asks_for_text_and_blank_text_creates_nothing() {
 }
 
 /// Covers: [F-ED-08]
+/// Ports: R3-16 editor-core#7
 #[test]
 fn trailing_blank_lines_are_dropped_on_commit() {
     let mut core = editor(EditorTool::Text);
@@ -310,6 +316,7 @@ fn wrapping_measurer() -> sx_editor_core::TextBoxMeasurer {
 }
 
 /// Covers: [F-ED-09]
+/// Ports: R3-16 editor-core#9
 #[test]
 fn balloon_grows_taller_when_text_needs_more_lines() {
     let mut core = editor(EditorTool::SpeechBalloon);
@@ -331,6 +338,7 @@ fn balloon_grows_taller_when_text_needs_more_lines() {
 }
 
 /// Covers: [F-ED-09]
+/// Ports: R3-16 editor-core#11
 #[test]
 fn narrowing_a_text_box_wraps_and_grows_taller() {
     let mut core = editor(EditorTool::Text);
@@ -385,6 +393,7 @@ fn narrowing_a_text_box_wraps_and_grows_taller() {
 }
 
 /// Covers: [F-ED-08]
+/// Ports: R3-16 editor-core#8
 #[test]
 fn style_change_refits_selected_text_box() {
     let mut core = editor(EditorTool::Text);
@@ -421,6 +430,7 @@ fn style_change_refits_selected_text_box() {
 }
 
 /// Covers: [F-ED-09]
+/// Ports: R3-16 editor-core#12
 #[test]
 fn balloon_click_places_font_sized_box_and_asks_for_text() {
     let mut core = editor(EditorTool::SpeechBalloon);
@@ -457,6 +467,7 @@ fn balloon_click_places_font_sized_box_and_asks_for_text() {
 }
 
 /// Covers: [F-ED-09]
+/// Ports: R3-16 editor-core#10
 #[test]
 fn freehand_arrow_option_applies_to_new_strokes_only() {
     let mut core = editor(EditorTool::Freehand);
@@ -477,6 +488,7 @@ fn freehand_arrow_option_applies_to_new_strokes_only() {
 }
 
 /// Covers: [F-ED-19][F-ED-24]
+/// Ports: R3-16 editor-core#13
 #[test]
 fn smart_eraser_takes_color_under_start_and_spotlight_keeps_canvas_size() {
     let mut core = editor(EditorTool::SmartEraser);
@@ -513,6 +525,7 @@ fn with_rectangles() -> EditorCore {
 }
 
 /// Covers: [F-ED-26]
+/// Ports: R3-16 editor-core#14
 #[test]
 fn select_picks_topmost_drag_moves_without_history_click_deselects() {
     let mut core = with_rectangles();
@@ -529,6 +542,7 @@ fn select_picks_topmost_drag_moves_without_history_click_deselects() {
 }
 
 /// Covers: [F-ED-26]
+/// Ports: R3-16 editor-core#15
 #[test]
 fn handles_resize_and_rotate_with_shift_snapping() {
     let mut core = with_rectangles();
@@ -550,6 +564,7 @@ fn handles_resize_and_rotate_with_shift_snapping() {
 }
 
 /// Covers: [F-ED-26]
+/// Ports: R3-16 editor-core#16
 #[test]
 fn ctrl_with_a_drawing_tool_ignores_existing_annotations() {
     let mut core = with_rectangles();
@@ -562,6 +577,7 @@ fn ctrl_with_a_drawing_tool_ignores_existing_annotations() {
 }
 
 /// Covers: [FS-14-07]
+/// Ports: R3-16 editor-core#17
 #[test]
 fn keys_delete_undo_redo_duplicate_arrows_zorder_escape() {
     let mut core = with_rectangles();
@@ -622,6 +638,7 @@ fn keys_delete_undo_redo_duplicate_arrows_zorder_escape() {
 }
 
 /// Covers: [F-ED-26]
+/// Ports: R3-16 editor-core#18
 #[test]
 fn right_click_selects_and_asks_for_context_menu() {
     let mut core = with_rectangles();
@@ -652,6 +669,7 @@ fn right_click_selects_and_asks_for_context_menu() {
 }
 
 /// Covers: [F-ED-26]
+/// Ports: R3-16 editor-core#19
 #[test]
 fn line_handles_move_ends_and_bend_the_line() {
     let mut core = editor(EditorTool::Line);
@@ -689,6 +707,7 @@ fn line_handles_move_ends_and_bend_the_line() {
 }
 
 /// Covers: [F-ED-26]
+/// Ports: R3-16 editor-core#20
 #[test]
 fn style_follows_the_tool_and_strength_is_clamped() {
     let mut core = editor(EditorTool::Rectangle);
@@ -721,6 +740,7 @@ fn style_follows_the_tool_and_strength_is_clamped() {
 }
 
 /// Covers: [FS-14-07]
+/// Ports: R3-16 editor-core#21
 #[test]
 fn toolbar_hotkeys_switch_tools_and_other_items_go_to_the_host() {
     let mut core = editor(EditorTool::Select);
@@ -766,6 +786,7 @@ fn toolbar_hotkeys_switch_tools_and_other_items_go_to_the_host() {
 }
 
 /// Covers: [F-ED-27]
+/// Ports: R3-16 editor-core#22
 #[test]
 fn quick_crop_crops_on_release_and_undo_restores() {
     let mut core = editor(EditorTool::Rectangle);
@@ -787,6 +808,7 @@ fn quick_crop_crops_on_release_and_undo_restores() {
 }
 
 /// Covers: [F-ED-27]
+/// Ports: R3-16 editor-core#23
 #[test]
 fn crop_session_handles_move_confirm_cancel_and_double_click() {
     let options = ImageEditorOptions {
@@ -848,6 +870,7 @@ fn crop_session_handles_move_confirm_cancel_and_double_click() {
 }
 
 /// Covers: [F-ED-27]
+/// Ports: R3-16 editor-core#24
 #[test]
 fn quick_crop_discards_tiny_regions_and_right_click_cancels() {
     let mut core = editor(EditorTool::Crop);
@@ -883,6 +906,7 @@ fn quick_crop_discards_tiny_regions_and_right_click_cancels() {
 }
 
 /// Covers: [F-ED-27]
+/// Ports: R3-16 editor-core#25
 #[test]
 fn cropping_to_the_full_picture_does_nothing() {
     let mut core = editor(EditorTool::Select);
@@ -892,6 +916,7 @@ fn cropping_to_the_full_picture_does_nothing() {
 }
 
 /// Covers: [F-ED-27]
+/// Ports: R3-16 editor-core#26
 #[test]
 fn cut_out_removes_the_dragged_strip() {
     let mut core = editor(EditorTool::Rectangle);
@@ -931,6 +956,7 @@ fn cut_out_removes_the_dragged_strip() {
 }
 
 /// Covers: [F-ED-27]
+/// Ports: R3-16 editor-core#27
 #[test]
 fn small_cut_out_drag_keeps_square_preview_and_cuts_nothing() {
     let mut core = editor(EditorTool::CutOut);
@@ -963,6 +989,7 @@ fn with_rectangle() -> EditorCore {
 }
 
 /// Covers: [F-ED-28]
+/// Ports: R3-16 editor-core#29
 #[test]
 fn resize_scales_annotations_and_canvas_resize_shifts_them() {
     let mut core = with_rectangle();
@@ -992,6 +1019,7 @@ fn resize_scales_annotations_and_canvas_resize_shifts_them() {
 }
 
 /// Covers: [FS-14-06]
+/// Ports: R3-16 editor-core#30
 #[test]
 fn rotate_and_flip_turn_picture_and_annotations() {
     let mut core = with_rectangle();
@@ -1046,6 +1074,7 @@ fn rotate_and_flip_turn_picture_and_annotations() {
 }
 
 /// Covers: [F-ED-28]
+/// Ports: R3-16 editor-core#31
 #[test]
 fn custom_rotation_with_auto_resize_keeps_annotations_around_the_centre() {
     let mut core = with_rectangle();
@@ -1059,6 +1088,7 @@ fn custom_rotation_with_auto_resize_keeps_annotations_around_the_centre() {
 }
 
 /// Covers: [F-ED-28]
+/// Ports: R3-16 editor-core#32
 #[test]
 fn auto_crop_trims_and_flatten_replaces_the_picture() {
     let mut core = editor(EditorTool::Rectangle);
@@ -1085,6 +1115,7 @@ fn auto_crop_trims_and_flatten_replaces_the_picture() {
 }
 
 /// Covers: [F-ED-28]
+/// Ports: R3-16 editor-core#33
 #[test]
 fn failing_operation_changes_nothing_and_same_picture_gets_a_copy() {
     let mut core = with_rectangle();
@@ -1122,6 +1153,7 @@ fn unknown_effect_id_changes_nothing() {
 }
 
 /// Covers: [F-ED-15]
+/// Ports: R3-16 editor-core#34
 #[test]
 fn host_images_and_emoji_are_inserted_with_history_and_selection() {
     let mut core = editor(EditorTool::Image);
@@ -1145,6 +1177,7 @@ fn host_images_and_emoji_are_inserted_with_history_and_selection() {
 }
 
 /// Covers: [F-ED-29]
+/// Ports: R3-16 editor-core#35
 #[test]
 fn history_keeps_at_most_fifty_mementos() {
     let mut core = editor(EditorTool::Select);
@@ -1169,6 +1202,7 @@ fn history_keeps_at_most_fifty_mementos() {
 }
 
 /// Covers: [F-ED-29]
+/// Ports: R3-16 editor-core#36
 #[test]
 fn history_keeps_at_most_five_picture_mementos() {
     let mut core = editor(EditorTool::Select);
@@ -1188,6 +1222,7 @@ fn history_keeps_at_most_five_picture_mementos() {
 }
 
 /// Covers: [F-ED-29]
+/// Ports: R3-16 editor-core#37
 #[test]
 fn new_action_after_undo_drops_redo_and_loading_resets_history() {
     let mut core = editor(EditorTool::Rectangle);
@@ -1233,6 +1268,7 @@ fn tool_option_changes_are_saved_and_announced() {
 }
 
 /// Covers: [F-ED-29]
+/// Ports: R3-16 tool-options#11
 #[test]
 fn cancel_interaction_drops_a_half_drawn_shape() {
     let mut core = editor(EditorTool::Rectangle);
@@ -1244,6 +1280,287 @@ fn cancel_interaction_drops_a_half_drawn_shape() {
     assert!(core.drawing_annotation().is_none());
     core.pointer_up(&PointerInput::at(pt(50.0, 50.0)));
     assert!(core.annotations().is_empty());
+}
+
+/// The options of the last `ToolOptionsChanged` event among `events`.
+fn last_saved(events: &[EditorEvent]) -> Option<ImageEditorOptions> {
+    // Walk from the newest event back to the first save
+    events.iter().rev().find_map(|e| match e {
+        EditorEvent::ToolOptionsChanged(o) => Some((**o).clone()),
+        _ => None,
+    })
+}
+
+/// A rectangle drawn with the Rectangle tool and selected with the Select tool.
+fn with_selected_rectangle() -> EditorCore {
+    let mut core = editor(EditorTool::Rectangle);
+    drag(&mut core, pt(10.0, 10.0), pt(90.0, 90.0));
+    // Switch to Select and pick the new rectangle by its id
+    core.set_active_tool(EditorTool::Select);
+    let id = core.annotations()[0].id.clone();
+    core.select(Some(&id));
+    core
+}
+
+/// Covers: [F-ED-29]
+/// Ports: R3-16 tool-options#6
+#[test]
+fn a_style_change_updates_the_selection_without_history_and_is_saved() {
+    let mut core = with_selected_rectangle();
+    core.take_events();
+    core.change_style(&StylePatch {
+        selected_color: Some("#00FF00".into()),
+        stroke_width: Some(10.0),
+        border_style: Some(sx_annotations::BorderStyle::Dash),
+        ..StylePatch::default()
+    });
+    // The selected rectangle takes the style
+    let rect = &core.annotations()[0];
+    assert_eq!((rect.stroke_color.as_str(), rect.stroke_width), ("#00FF00", 10.0));
+    // The options are saved with the same values
+    let saved = last_saved(&core.take_events()).unwrap();
+    assert_eq!(
+        (saved.border_color_hex.as_str(), saved.thickness),
+        ("#00FF00", 10.0)
+    );
+    assert_eq!(saved.border_style, sx_annotations::BorderStyle::Dash);
+    // The style edit made no step of its own: one undo removes the rectangle
+    core.undo();
+    assert!(core.annotations().is_empty());
+}
+
+/// Covers: [F-ED-29]
+/// Ports: R3-16 tool-options#7
+#[test]
+fn with_a_drawing_tool_and_no_selection_only_the_style_and_options_change() {
+    let mut core = editor(EditorTool::Blur);
+    core.take_events();
+    core.change_style(&StylePatch {
+        effect_strength: Some(120.0),
+        ..StylePatch::default()
+    });
+    // The strength lands in the blur option and the history stays empty
+    assert_eq!(last_saved(&core.take_events()).unwrap().blur_strength, 120.0);
+    assert!(!core.can_undo());
+}
+
+/// Covers: [F-ED-29]
+/// Ports: R3-16 tool-options#10
+#[test]
+fn shadow_changes_reach_the_selection_and_the_saved_options() {
+    let mut core = with_selected_rectangle();
+    core.take_events();
+    core.change_shadow(&sx_editor_core::ShadowPatch {
+        color: Some("#80112233".into()),
+        blur_radius: Some(20.0),
+        opacity: Some(0.5),
+        offset_x: Some(-5.0),
+        offset_y: Some(7.0),
+    });
+    let rect = &core.annotations()[0];
+    assert_eq!(
+        (
+            rect.shadow_color.as_str(),
+            rect.shadow_blur_radius,
+            rect.shadow_opacity,
+            rect.shadow_offset_x,
+            rect.shadow_offset_y
+        ),
+        ("#80112233", 20.0, 0.5, -5.0, 7.0)
+    );
+    // The same five values are saved
+    let o = last_saved(&core.take_events()).unwrap();
+    assert_eq!(
+        (
+            o.shadow_color_hex.as_str(),
+            o.shadow_blur_radius,
+            o.shadow_opacity,
+            o.shadow_offset_x,
+            o.shadow_offset_y
+        ),
+        ("#80112233", 20.0, 0.5, -5.0, 7.0)
+    );
+    // The toolbar items are exposed for the host to draw
+    let toolbar: Vec<String> = core
+        .toolbar_items()
+        .iter()
+        .take(3)
+        .map(|i| i.id.clone())
+        .collect();
+    assert_eq!(toolbar, ["File", "Select", "Rectangle"]);
+}
+
+/// Covers: [F-ED-29]
+/// Ports: R3-16 tool-options#12
+#[test]
+fn background_changes_save_their_keys_and_the_ratio_stays_in_the_editor() {
+    let mut core = EditorCore::new(ImageEditorOptions::default());
+    core.change_background(&sx_editor_core::BackgroundPatch {
+        margin: Some(10.0),
+        padding: Some(20.0),
+        smart_padding: Some(false),
+        rounded_corner: Some(5.0),
+        shadow_radius: Some(7.0),
+        background_type: Some("Gradient".into()),
+        gradient_color1_hex: Some("#FF112233".into()),
+        gradient_color2_hex: Some("#FF445566".into()),
+        color_hex: Some("#FF778899".into()),
+        image_path: Some("/bg.png".into()),
+        output_ratio: Some("16:9".into()),
+    });
+    let events = core.take_events();
+    let o = last_saved(&events).unwrap();
+    assert_eq!(
+        (
+            o.background_margin,
+            o.background_padding,
+            o.background_smart_padding,
+            o.background_rounded_corner,
+            o.background_shadow_radius
+        ),
+        (10.0, 20.0, false, 5.0, 7.0)
+    );
+    assert_eq!(
+        (
+            o.background_type.as_str(),
+            o.background_gradient_color1_hex.as_str(),
+            o.background_gradient_color2_hex.as_str()
+        ),
+        ("Gradient", "#FF112233", "#FF445566")
+    );
+    assert_eq!(
+        (o.background_color_hex.as_str(), o.background_image_path.as_str()),
+        ("#FF778899", "/bg.png")
+    );
+    assert_eq!(core.background_ratio(), "16:9");
+    // The ratio alone saves once more and leaves the margin as it was
+    core.change_background(&sx_editor_core::BackgroundPatch {
+        output_ratio: Some("1:1".into()),
+        ..sx_editor_core::BackgroundPatch::default()
+    });
+    let again = core.take_events();
+    assert_eq!(
+        again
+            .iter()
+            .filter(|e| matches!(e, EditorEvent::ToolOptionsChanged(_)))
+            .count(),
+        1
+    );
+    assert_eq!(last_saved(&again).unwrap().background_margin, 10.0);
+}
+
+/// Covers: [F-ED-27]
+/// Ports: R3-16 effects-browser#4
+#[test]
+fn quick_effects_and_operation_effects_exist_in_the_catalog() {
+    let catalog = sx_effects::effect_catalog();
+    // Every quick effect id resolves in the catalog
+    let missing_quick: Vec<&str> = sx_editor_core::QUICK_EFFECT_IDS
+        .iter()
+        .copied()
+        .filter(|id| catalog.get(id).is_none())
+        .collect();
+    assert!(missing_quick.is_empty(), "missing: {missing_quick:?}");
+    // So does every operation effect id
+    let missing_ops: Vec<&str> = sx_editor_core::OPERATION_EFFECTS
+        .iter()
+        .map(|(id, _)| *id)
+        .filter(|id| catalog.get(id).is_none())
+        .collect();
+    assert!(missing_ops.is_empty(), "missing: {missing_ops:?}");
+}
+
+/// Covers: [F-ED-27]
+/// Ports: R3-16 effects-browser#5
+#[test]
+fn apply_is_one_undoable_step_preview_changes_nothing_and_lists_are_saved() {
+    let mut core = EditorCore::new(ImageEditorOptions::default());
+    core.load_image(solid(4, 4, 200, 200, 200));
+    core.take_events();
+    let values = sx_sharex_json::Object::new();
+    // A preview returns the inverted picture and leaves the editor alone
+    let preview = core.preview_effect_by_id("invert", &values).unwrap();
+    assert_eq!(preview.data()[0], 55);
+    assert_eq!(core.source_image().unwrap().data()[0], 200);
+    assert!(!core.can_undo());
+    // Applying changes the picture as one undoable step
+    assert!(core.apply_effect_by_id("invert", &values));
+    assert_eq!(core.source_image().unwrap().data()[0], 55);
+    assert!(core.can_undo());
+    core.undo();
+    assert_eq!(core.source_image().unwrap().data()[0], 200);
+    // The recent and favourite lists are saved as options
+    core.take_events();
+    core.change_effect_lists(
+        Some(vec!["invert".into()]),
+        Some(vec!["sepia".into(), "invert".into()]),
+    );
+    let saved = last_saved(&core.take_events()).unwrap();
+    assert_eq!(saved.recent_effects, ["invert"]);
+    assert_eq!(saved.favorite_effects, ["sepia", "invert"]);
+    // New options favour the resize operation, and an empty editor previews nothing
+    assert!(
+        ImageEditorOptions::default()
+            .favorite_effects
+            .iter()
+            .any(|e| e == "resize_image")
+    );
+    assert!(
+        EditorCore::new(ImageEditorOptions::default())
+            .preview_effect_by_id("invert", &values)
+            .is_none()
+    );
+}
+
+/// The shadow numbers (blur, opacity, offset x, offset y) of a rectangle drawn with the shadow on and these saved options.
+fn drawn_shadow(
+    blur: Option<f64>,
+    opacity: Option<f64>,
+    x: Option<f64>,
+    y: Option<f64>,
+) -> (f64, f64, f64, f64) {
+    let mut options = ImageEditorOptions::default();
+    // Only the values a saved file carries override the defaults
+    if let (Some(b), Some(o), Some(x), Some(y)) = (blur, opacity, x, y) {
+        options.shadow_blur_radius = b;
+        options.shadow_opacity = o;
+        options.shadow_offset_x = x;
+        options.shadow_offset_y = y;
+    }
+    let mut core = EditorCore::new(options);
+    core.load_image(solid(200, 100, 255, 255, 255));
+    core.set_active_tool(EditorTool::Rectangle);
+    // New annotations get a shadow, then one is drawn
+    core.change_style(&StylePatch {
+        shadow_enabled: Some(true),
+        ..StylePatch::default()
+    });
+    drag(&mut core, pt(10.0, 10.0), pt(90.0, 90.0));
+    let a = &core.annotations()[0];
+    (
+        a.shadow_blur_radius,
+        a.shadow_opacity,
+        a.shadow_offset_x,
+        a.shadow_offset_y,
+    )
+}
+
+/// Covers: [F-ED-29]
+/// Ports: R3-16 tool-options#14
+#[test]
+fn new_settings_start_with_a_subtler_shadow_and_untouched_old_values_move_over() {
+    // 1. The defaults are the subtler look
+    assert_eq!(drawn_shadow(None, None, None, None), (2.0, 0.6, 1.0, 1.0));
+    // 2. A file saved with the original's untouched values takes the subtler look
+    assert_eq!(
+        drawn_shadow(Some(4.0), Some(1.0), Some(3.0), Some(3.0)),
+        (2.0, 0.6, 1.0, 1.0)
+    );
+    // 3. Any value the user changed is respected
+    assert_eq!(
+        drawn_shadow(Some(8.0), Some(1.0), Some(3.0), Some(3.0)),
+        (8.0, 1.0, 3.0, 3.0)
+    );
 }
 
 mod proptests {

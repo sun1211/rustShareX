@@ -217,6 +217,20 @@ impl EditorCore {
     /// An editor with the saved tool options and no picture.
     #[must_use]
     pub fn new(options: ImageEditorOptions) -> Self {
+        let mut options = options;
+        // Settings saved with the original's untouched shadow values move to the subtler defaults; any value the user changed is kept
+        if (
+            options.shadow_blur_radius,
+            options.shadow_opacity,
+            options.shadow_offset_x,
+            options.shadow_offset_y,
+        ) == crate::options::LEGACY_SHADOW
+        {
+            options.shadow_blur_radius = crate::options::DEFAULT_SHADOW_BLUR_RADIUS;
+            options.shadow_opacity = crate::options::DEFAULT_SHADOW_OPACITY;
+            options.shadow_offset_x = crate::options::DEFAULT_SHADOW_OFFSET_X;
+            options.shadow_offset_y = crate::options::DEFAULT_SHADOW_OFFSET_Y;
+        }
         let style = load_style_for_tool(&EditorStyle::default(), EditorTool::Select, &options);
         Self {
             events: Vec::new(),

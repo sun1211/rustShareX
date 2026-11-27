@@ -6,6 +6,17 @@
 use crate::tools::{EditorTool, ToolbarItemOptions};
 use sx_annotations::{ArrowStyle, BorderStyle, CursorType, StepType, TextHorizontalAlignment};
 
+/// Shadow blur radius of new settings: subtler than the original's 4 (`$TS` `DEFAULT_SHADOW_BLUR_RADIUS`).
+pub const DEFAULT_SHADOW_BLUR_RADIUS: f64 = 2.0;
+/// Shadow opacity of new settings (the original's is 1).
+pub const DEFAULT_SHADOW_OPACITY: f64 = 0.6;
+/// Shadow horizontal offset of new settings (the original's is 3).
+pub const DEFAULT_SHADOW_OFFSET_X: f64 = 1.0;
+/// Shadow vertical offset of new settings (the original's is 3).
+pub const DEFAULT_SHADOW_OFFSET_Y: f64 = 1.0;
+/// The original's shadow values (blur, opacity, offset x, offset y): settings still holding all four move to the new defaults.
+pub const LEGACY_SHADOW: (f64, f64, f64, f64) = (4.0, 1.0, 3.0, 3.0);
+
 /// The settings of the image editor.
 #[derive(Debug, Clone, PartialEq)]
 #[allow(missing_docs)]
@@ -93,10 +104,10 @@ impl Default for ImageEditorOptions {
             corner_radius: 4.0,
             shadow: false,
             shadow_color_hex: "#80000000".into(),
-            shadow_blur_radius: 4.0,
-            shadow_opacity: 1.0,
-            shadow_offset_x: 3.0,
-            shadow_offset_y: 3.0,
+            shadow_blur_radius: DEFAULT_SHADOW_BLUR_RADIUS,
+            shadow_opacity: DEFAULT_SHADOW_OPACITY,
+            shadow_offset_x: DEFAULT_SHADOW_OFFSET_X,
+            shadow_offset_y: DEFAULT_SHADOW_OFFSET_Y,
             border_style: BorderStyle::Solid,
             arrow_style: ArrowStyle::Classic,
             cursor_type: CursorType::Default,

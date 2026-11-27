@@ -291,6 +291,7 @@ fn text_helpers() {
 }
 
 /// Covers: [F-ED-08]
+/// Ports: R3-16 editor-core#49
 #[test]
 fn font_face_choice() {
     let face = |family: &str, style: &str| FontFaceInfo {

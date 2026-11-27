@@ -155,6 +155,7 @@ fn thick(l: f64, t: f64, r: f64, b: f64) -> Thickness {
 }
 
 /// Covers: [F-BEA-01]
+/// Ports: R3-16 editor-core#48
 #[test]
 fn adds_ratio_padding_on_two_sides_only() {
     // Ported: $TS beautifier.test.ts "adds ratio padding on two sides only and does not count the frame padding"

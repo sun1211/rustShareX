@@ -20,18 +20,6 @@ pub const PENDING: &[(&str, &[JobKind])] = &[
             JobKind::ShortenURL,
         ],
     ),
-    (
-        "R5-10",
-        &[
-            JobKind::PrintScreen,
-            JobKind::ActiveWindow,
-            JobKind::CustomWindow,
-            JobKind::ActiveMonitor,
-            JobKind::RectangleRegion,
-            JobKind::CustomRegion,
-            JobKind::LastRegion,
-        ],
-    ),
     ("R8-05", &[JobKind::ScrollingCapture]),
     (
         "R8-03",

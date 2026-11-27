@@ -5,6 +5,7 @@
 mod common;
 
 mod fs01_settings_lifecycle;
+mod fs05_capture;
 mod fs06_after_capture;
 mod fs16_notifications;
 mod fs17_history;

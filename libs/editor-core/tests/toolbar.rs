@@ -39,6 +39,7 @@ fn same_key(hotkey: &str, key: &str, _modifiers: ()) -> bool {
 }
 
 /// Covers: [F-ED-30]
+/// Ports: R3-16 editor-core#46
 #[test]
 fn default_toolbar_has_the_original_items_hotkeys_and_groups() {
     let items = create_default_toolbar();
@@ -112,6 +113,7 @@ fn tool_classification_matches_the_original() {
 }
 
 /// Covers: [F-ED-27][FS-14-12]
+/// Ports: R3-16 effects-browser#1
 #[test]
 fn browser_lists_recent_and_favourites_first_then_categories_and_hides_legacy() {
     let catalog = effect_catalog();
@@ -152,6 +154,7 @@ fn browser_lists_recent_and_favourites_first_then_categories_and_hides_legacy() 
 }
 
 /// Covers: [FS-14-12]
+/// Ports: R3-16 effects-browser#2
 #[test]
 fn search_keeps_matching_effects_hides_empty_groups_and_ignores_case() {
     let catalog = effect_catalog();

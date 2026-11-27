@@ -54,6 +54,7 @@ pub fn config(p: &Platform) -> CatalogConfig {
         },
         clock: Arc::new(FakeClock::new(T0, 0)),
         shot_sink: Arc::new(Refuse),
+        capture: sx_feature_capture::CaptureAdapters::headless(),
         video: None,
         tasks: None,
     }

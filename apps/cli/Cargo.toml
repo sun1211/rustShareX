@@ -11,6 +11,7 @@ sx-catalog = { path = "../../features/catalog", version = "0.0.0" }
 sx-config = { path = "../../libs/config", version = "0.0.0" }
 sx-contracts = { path = "../../crates/contracts", version = "0.0.0" }
 sx-feature-auto-capture = { path = "../../features/domain/auto-capture", version = "0.0.0" }
+sx-feature-capture = { path = "../../features/domain/capture", version = "0.0.0" }
 sx-feature-recording = { path = "../../features/domain/recording", version = "0.0.0" }
 sx-feature-settings = { path = "../../features/core/settings", version = "0.0.0" }
 sx-kernel = { path = "../../crates/kernel", version = "0.0.0" }

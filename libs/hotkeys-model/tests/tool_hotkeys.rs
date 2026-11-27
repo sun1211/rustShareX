@@ -26,6 +26,7 @@ fn item(id: &str, hotkey: &str, editable: bool) -> ToolHotkeyItem {
 }
 
 /// Covers: [F-ED-30]
+/// Ports: R3-16 editor-core#45
 #[test]
 fn parses_formats_and_normalizes_ctrl_shift_alt_win_meta_plus_key() {
     // Parse: modifiers, canonical key casing, unknown modifier
@@ -67,6 +68,7 @@ fn parses_formats_and_normalizes_ctrl_shift_alt_win_meta_plus_key() {
 }
 
 /// Covers: [F-ED-30] [FS-14-07]
+/// Ports: R3-16 editor-core#47
 #[test]
 fn rejects_invalid_and_duplicate_hotkeys_when_a_toolbar_is_saved() {
     // The default toolbar: Rectangle R, Ellipse E, Line L, Arrow A, plus File without a hotkey

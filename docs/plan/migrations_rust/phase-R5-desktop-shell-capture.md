@@ -181,7 +181,7 @@ R5-14 · 6 → R5-16..R5-21.
 - **Lane:** FEAT · **Size:** L · **Fit:** local-any
 - **Depends on:** R5-02, R5-03, R4-05, R2-16 · **Unblocks:** R5-11, R5-18 · **Parallel-safe with:** R5-09
 - **Ports:** P3-14
-- **Port from:** `$TS packages/core/src/services/{capture-service,screen-color-picker-service}.ts` (capture part), `apps/desktop/src/main/{capture-targets-cache,frozen-tool-windows}.ts`, tests; `docs/flow/05-capture.md`
+- **Port from:** `$TS packages/core/src/services/{capture-service,screen-color-picker-service}.ts` (capture part), `apps/desktop/src/main/{capture-targets-cache,frozen-tool-windows}.ts`, tests (`$TS packages/core/test/services/capture-service.test.ts`, `$TS packages/core/test/services/capture-desktop-icons.test.ts`, `$TS packages/core/test/services/capture-live-region.test.ts`, `$TS packages/core/test/services/capture-no-window-detection.test.ts`); `docs/flow/05-capture.md`
 - **Creates / modifies:** `features/domain/capture/**` (behaviour)
 - **Covers:** F-CAP-*, FS-05-* (non-overlay) unit side
 - **Steps:** 1. Fullscreen, monitor, active monitor, window, active window, custom region, last region, delay (scheduler), hide main window, metadata, cursor; 2. job handlers for the capture jobs; 3. `ImageCaptured` events; 4. transparent window capture where supported.

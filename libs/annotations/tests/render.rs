@@ -934,3 +934,36 @@ fn golden_effects() {
     ));
     golden("effects", &plain(&base, &[blur, pix, hi, mag]));
 }
+
+/// Covers: [F-ED-08]
+/// Ports: R3-16 editor-core#6
+#[test]
+fn letters_are_centered_in_the_text_box_with_equal_gaps_above_and_below() {
+    // No font installed: not verifiable here
+    let Some(face) = system_font() else { return };
+    let font = sx_raster::Font::new(&face, 48.0).unwrap();
+    // Gap above the first line's glyphs and below the last line's, for a text drawn in a box of `height`
+    let gaps = |text: &str, height: f64| -> (f64, f64) {
+        let layout = layout_text(text, &font, 0.0);
+        let top = ink_centered_top(&layout, &font, height);
+        // The glyph edges measured from the block top, like the layout places them
+        let first = font.ink_bounds(&layout.lines[0].text);
+        let last = font.ink_bounds(&layout.lines[layout.lines.len() - 1].text);
+        let ink_top = top + layout.ascent + first.y;
+        let ink_bottom = top
+            + (layout.lines.len() as f64 - 1.0) * layout.line_height
+            + layout.ascent
+            + last.y
+            + last.height;
+        (ink_top, height - ink_bottom)
+    };
+    // One line, two lines, and a last line with a descender: equal gaps every time
+    for (text, height) in [
+        ("Hello", 92.0),
+        ("Hello\nWorld", 152.0),
+        ("Hello\nWorld g", 152.0),
+    ] {
+        let (above, below) = gaps(text, height);
+        assert!((above - below).abs() < 1e-6, "{text:?}: {above} vs {below}");
+    }
+}

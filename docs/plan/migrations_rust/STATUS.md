@@ -101,7 +101,7 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | R3-13 | Legacy `ImageEffectsLib` effects (51), 1:1 | IMG | L | any | R3-04, R3-02 | P2-15 | partial | direct | 51 legacy effects registered, 57 tests; parts 1-3 have no $ORIG goldens except Part 2 Outline; pixel parity NOT VERIFIED |
 | R3-14 | `libs/beautify`: background panel, watermark, thumbnails | IMG | M | any | R3-01, R3-02 | P2-16 | done | copilot-cli | macOS arm64; see handoffs/R3-14.md |
 | R3-15 | `libs/annotations`: 19 annotation models and renderers, insertion assets | IMG | L | any | R3-01, R3-02 | P2-17, P4-11 | done | copilot-cli | macOS arm64; see handoffs/R3-15.md |
-| R3-16 | `libs/editor-core`: tools, interaction state machine, history, image operations | IMG | L | any | R3-15, R3-04 | P2-18 | partial | direct | editor-core core, geometry, options, toolbar: 78 tests; F-ED-29 trace gap |
+| R3-16 | `libs/editor-core`: tools, interaction state machine, history, image operations | IMG | L | any | R3-15, R3-04 | P2-18 | done | copilot-cli | 0 trace gaps; port-count 80 ported + 4 deferred; see handoffs/R3-16.md |
 | R3-17 | `libs/stitching` and `libs/tools-image` | IMG | L | any | R3-01, R3-03 | P2-19, P2-23, P2-24 | done | direct | 84 tests, 5 goldens; WebP lossless only (update dependencies.md) |
 | R3-18 | Imaging benchmarks and budgets | IMG | S | local-any | R3-05..R3-16 | P2-28 | done | copilot-cli | macOS arm64; 286 budget rows; see handoffs/R3-18.md |
 
@@ -137,7 +137,7 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | R5-07 | Control channel, E2E client and harness | QA | L | local-any | R0-14, R5-06 | P3-21 | todo |  |  |
 | R5-08 | `apps/desktop` composition root and start-up sequence | APP | M | local-any | R5-01, R5-04, R5-06, R4-12 | P3-03 | todo |  |  |
 | R5-09 | Tray, tray menu and main window | UI | L | local-any | R5-08, R2-18 | P3-06, P3-07 | todo |  |  |
-| R5-10 | `capture` feature: every capture kind | FEAT | L | local-any | R5-02, R5-03, R4-05, R2-16 | P3-14 | todo |  |  |
+| R5-10 | `capture` feature: every capture kind | FEAT | L | local-any | R5-02, R5-03, R4-05, R2-16 | P3-14 | done | copilot-cli | headless; see handoffs/R5-10.md |
 | R5-11 | Region capture overlay (and annotations during capture) | UI | L | local-mac and local-win and local-linux | R5-10, R5-06, R3-15 | P3-11, P3-12, P3-13 | todo |  |  |
 | R5-12 | Pipeline dialogs, toasts and sounds | UI | L | local-any | R5-06, R4-06, R4-03 | P3-17, P3-18 | todo |  |  |
 | R5-13 | Application settings window | UI | L | local-any | R5-06, R4-01, R4-02 | P3-19, P7-22 | todo |  |  |

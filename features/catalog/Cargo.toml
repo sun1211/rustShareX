@@ -16,6 +16,7 @@ sx-contracts = { path = "../../crates/contracts", version = "0.0.0" }
 sx-feature-actions = { path = "../domain/actions", version = "0.0.0" }
 sx-feature-appearance = { path = "../core/appearance", version = "0.0.0" }
 sx-feature-auto-capture = { path = "../domain/auto-capture", version = "0.0.0" }
+sx-feature-capture = { path = "../domain/capture", version = "0.0.0" }
 sx-feature-history = { path = "../domain/history", version = "0.0.0" }
 sx-feature-hotkeys = { path = "../domain/hotkeys", version = "0.0.0" }
 sx-feature-jobs = { path = "../domain/jobs", version = "0.0.0" }
