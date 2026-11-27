@@ -36,7 +36,7 @@ impl HotkeySettingsWindow {
 }
 
 /// The command and parameters of a change.
-fn request_of(command: &HotkeyCommand) -> (&'static str, Value) {
+pub fn request_of(command: &HotkeyCommand) -> (&'static str, Value) {
     // One command id per change
     match command {
         HotkeyCommand::Add => ("workflows.add", json!({ "job": null })),
@@ -56,7 +56,8 @@ fn request_of(command: &HotkeyCommand) -> (&'static str, Value) {
             }),
         ),
         HotkeyCommand::Clear(index) => ("workflows.clear_binding", json!({ "index": index })),
-        HotkeyCommand::Reset => ("workflows.reset_defaults", json!({})),
+        // The command takes no params: an empty map is refused, `null` is "none"
+        HotkeyCommand::Reset => ("workflows.reset_defaults", json!(null)),
         HotkeyCommand::Ignore(ignore) => ("hotkeys.set_ignore", json!({ "ignore": ignore })),
         HotkeyCommand::EditTask(index) => ("workflows.edit_task", json!({ "index": index })),
         HotkeyCommand::EnableHotkeys => ("hotkeys.toggle_disabled", json!(null)),

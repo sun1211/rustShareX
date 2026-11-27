@@ -28,6 +28,7 @@ sx-control = { path = "../../crates/control", version = "0.0.0", optional = true
 sx-contracts = { path = "../../crates/contracts", version = "0.0.0" }
 sx-feature-auto-capture = { path = "../../features/domain/auto-capture", version = "0.0.0" }
 sx-feature-capture = { path = "../../features/domain/capture", version = "0.0.0" }
+sx-feature-hotkeys = { path = "../../features/domain/hotkeys", version = "0.0.0" }
 sx-feature-logs = { path = "../../features/core/logs", version = "0.0.0", features = ["ui"] }
 sx-feature-permissions = { path = "../../features/core/permissions", version = "0.0.0", features = ["ui"] }
 sx-feature-update = { path = "../../features/domain/update", version = "0.0.0" }
@@ -211,6 +212,41 @@ required-features = ["e2e"]
 [[test]]
 name = "settings_task_hotkey"
 path = "tests/e2e/settings_task_hotkey.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "cov_c_hotkeys"
+path = "tests/e2e/cov_c_hotkeys.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "hotkeys_startup"
+path = "tests/e2e/hotkeys_startup.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "jobs"
+path = "tests/e2e/jobs.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "settings_hotkeys"
+path = "tests/e2e/settings_hotkeys.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "settings_workflows"
+path = "tests/e2e/settings_workflows.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "w3_int_hotkeys"
+path = "tests/e2e/w3_int_hotkeys.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "w3_mac_jobs"
+path = "tests/e2e/w3_mac_jobs.rs"
 required-features = ["e2e"]
 
 [[test]]

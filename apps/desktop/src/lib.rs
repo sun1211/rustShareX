@@ -101,10 +101,13 @@ pub fn run(args: &[String]) -> i32 {
             clipboard: sx_platform::fake::RecordingClipboard::new(),
             launcher: sx_platform::fake::RecordingLauncher::new(),
             sound: sx_platform::fake::RecordingSoundPlayer::new(),
+            hotkeys: sx_platform::fake::FakeGlobalHotkeys::new(),
         };
         platform.clipboard = Arc::new(fakes.clipboard.clone());
         platform.launcher = Arc::new(fakes.launcher.clone());
         platform.sound = Arc::new(fakes.sound.clone());
+        // Global hotkeys are faked too: the real ones would grab keys of the developer's machine
+        platform.hotkeys = Arc::new(fakes.hotkeys.clone());
         e2e::register_fakes(fakes);
         // Fixed permission answers let a test show a denied row
         if let Some(json) = e2e_fakes::E2eFakes::from_env(&env).permissions {
@@ -140,6 +143,17 @@ pub fn run(args: &[String]) -> i32 {
     code
 }
 
+/// Routes the presses of the OS hotkeys into the kernel's inbox; without it no registered hotkey does anything.
+fn install_hotkey_sink(shell: &mut Shell, hotkeys: &Arc<dyn sx_platform::input::GlobalHotkeys>) {
+    // The runtime exists once the shell is built; without one there is nobody to post to
+    let Some(runtime) = shell.dispatcher().runtime() else {
+        return;
+    };
+    let sink = sx_feature_hotkeys::press_sink(runtime.sender(), Arc::new(SystemClock::new()));
+    // A platform without global hotkeys refuses the sink; the registrations fail on their own then
+    let _ = hotkeys.set_sink(sink);
+}
+
 /// Steps 8–15: start-up commands, tray, main window, event loop.
 fn show(
     composed: compose::Composed,
@@ -161,6 +175,7 @@ fn show(
     let dialogs = Arc::clone(&platform.dialogs);
     let integration = Arc::clone(&platform.integration);
     let launcher = Arc::clone(&platform.launcher);
+    let hotkeys = Arc::clone(&platform.hotkeys);
     #[cfg(feature = "e2e")]
     let copy_clipboard = Arc::clone(&platform.clipboard);
     let (windows, displays) = (Arc::clone(&platform.windows), Arc::clone(&platform.displays));
@@ -184,6 +199,8 @@ fn show(
         Box::new(move |cc| {
             let ctx = cc.egui_ctx.clone();
             let mut shell = Shell::new(&ctx, dispatcher, Arc::new(SystemClock::new()))?;
+            // Presses of the OS hotkeys reach the kernel as `hotkeys.press`, stamped with the clock
+            install_hotkey_sink(&mut shell, &hotkeys);
             // Steps 8–10 before the tray and window: they only need the dispatcher
             startup::run(shell.dispatcher(), &options, &app_log);
             startup::read_permissions(shell.dispatcher(), &personal, &app_log);

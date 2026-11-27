@@ -1714,9 +1714,9 @@ Blockers: -
 
 ### Lane B · UI critical path: widgets → shell → E2E harness → every screen and its E2E suite
 
-Current step: B-20 (B-12 BLOCKED on OI-B1)
+Current step: B-21 (B-12 BLOCKED on OI-B1)
 Last completed: B-10 (2026-11-27; `cargo xtask ci` exit 0, 2676 tests pass, 0 fail)
-Next action: B-12 is BLOCKED on OI-B1; B-19 DONE; continue with B-20 · see §0.3 · its Check line
+Next action: B-12 is BLOCKED on OI-B1; B-20 DONE; continue with B-21 · see §0.3 · its Check line
 
 | Step | Status (TODO/DOING/DONE/BLOCKED) | Check result | Notes |
 |------|----------------------------------|--------------|-------|
@@ -1740,7 +1740,7 @@ Next action: B-12 is BLOCKED on OI-B1; B-19 DONE; continue with B-20 · see §0.
 | B-17 R5-14 | DONE | pass (2026-11-27): ci exit 0, 2994 tests; trace R5-14 9 ids 0 gaps; port-count 98 tagged; e2e settings_task_hotkey 4 pass | Gaps: external programs e2e needs tasks job to call actions run_all; no visual baselines; toolbar/destinations/effects pages show 'not built' (`handoffs/R5-14.md`) |
 | B-18 R5-15 | DONE | pass (2026-11-27): ci exit 0, 3032 tests; trace R5-15 10 ids 0 gaps; port-count 178 tagged; e2e shell_app_windows 9 pass 1 ignored | Gaps: no visual baselines, default-hotkeys tip is an R5-09 gap, About/debug-log sizes differ from $TS, unit tests not red-first (`handoffs/R5-15.md`) |
 | B-19 R5-16b | DONE | pass (2026-11-28): ci exit 0; trace R5-16 e2e 34 ids 0 gaps; 22 files ported: 10 pass, 81 ignored with owner steps | Ignored wait on hooks/wiring (dialog-answer, ui.askPrompt, log-write, secret counters, onboarding at startup) (`handoffs/R5-16.md`) |
-| B-20 R5-17 | TODO | | |
+| B-20 R5-17 | DONE | pass (2026-11-28): ci exit 0, 3058 tests; trace R5-17 e2e 14 ids 0 gaps; 28 cases: 14 pass, 14 ignored | Fixed Reset params bug and missing hotkeys press_sink; some cases reduced vs $TS (`handoffs/R5-17.md`) |
 | B-21 R5-21 | TODO | | |
 | B-22 R6-01 | TODO | | waits for C-21 |
 | B-23 R6-02 | TODO | | |

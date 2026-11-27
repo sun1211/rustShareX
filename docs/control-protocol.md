@@ -39,7 +39,7 @@ Viewports are addressed by name (`viewport`, default `main`). Widgets are addres
 | `engine.commands` | – | list of `{id, feature, labelKey, shortcut, undoable, destructive, origins}` |
 | `engine.execute` | `{id, params}` (origin `Control`) | the command output, or the command error |
 | `state.inspect` | `{feature?, since?}` | `{version, slices, documents, active, blobs}`; `{version, slice}` with `feature`; `{unchanged: true, version}` when `since` is current |
-| `ui.inspect` | `{viewport?}` | `{viewport, frame, settled, nodes: [{nodeId, id, role, label, value, toggled, bounds, enabled, children}]}` |
+| `ui.inspect` | `{viewport?}` | `{viewport, frame, settled, nodes: [{nodeId, id, role, label, value, toggled, bounds, enabled, selected, children}]}` |
 | `ui.clickId` / `ui.clickText` | `{id}` / `{text}` | `"queued"`; error `no node with id …` when absent |
 | `ui.click` | `{x, y}` | `"queued"` |
 | `ui.hoverId` / `ui.hover` | `{id}` / `{x, y}` (moves the pointer, no click) | `"queued"` |
@@ -47,7 +47,7 @@ Viewports are addressed by name (`viewport`, default `main`). Widgets are addres
 | `tray.menu` | – | `{items}`: the tray rows the app built (`id`, `label`, `enabled`, nested `children`) |
 | `tray.pick` | `{id}` (chooses that row as a tray click would) | `"queued"` |
 | `ui.drag` | `{from: {x, y}, to: {x, y}}` | `"queued"` |
-| `ui.key` | `{key, modifiers?: ["ctrl","shift","alt","command"]}` | `"queued"` |
+| `ui.key` | `{key, modifiers?: ["ctrl","shift","alt","command","mac_cmd"]}` | `"queued"` |
 | `ui.text` | `{text, id?}` (clicks `id` first to focus it) | `"queued"` |
 | `ui.wheel` | `{x, y, dx?, dy}` | `"queued"` |
 | `ui.resize` | `{width, height}` | `"ok"` |
@@ -63,6 +63,8 @@ the shell launcher and the sound player:
 | `platform.fake.clipboard.read` | `{}` | `{text, hasImage, imageSize: {width, height}, files}` |
 | `platform.fake.shell.log` | `{}` | `[{kind: "url"\|"path"\|"reveal", target}]` |
 | `platform.fake.sound.log` | `{}` | `["builtin:<name>"\|"file:<path>"]` |
+| `platform.fake.hotkeys.list` | `{}` | `["Control+Shift+K", …]` the registered accelerators, as registered |
+| `platform.fake.hotkeys.press` | `{accelerator}` | `{pressed}` presses the registered accelerator (false when none matches) |
 | `app.reset` | `{}` | `"reset"`; clears the three recorders |
 
 Other `platform.fake.*` methods are not built yet and reply `error: "unsupported: …"`, never a silent success; they

@@ -271,7 +271,8 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| reset asks first and an empty list shows its message | | | pass | not run | not run | 2026-11-27 |
+| the job menu opens from a row and an edited workflow has the marker | | | pass | not run | not run | 2026-11-27 |
 
 ## cov-c-import-integrations  (Rust: apps/desktop/tests/e2e/cov_c_import_integrations.rs · card R9-14 · $TS: apps/desktop/e2e/cov-c-import-integrations.test.ts)
 
@@ -617,7 +618,11 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a second press inside the repeat limit is ignored | | | pass | not run | not run | 2026-11-27 |
+| only failed hotkeys are listed in the one warning | | | not run | not run | not run | |
+| task before the bare file applies to it | | | not run | not run | not run | |
+| task uploads a bare file with the settings of the named workflow | | | not run | not run | not run | |
+| workflow runs the saved workflow with its own settings | | | not run | not run | not run | |
 
 ## idle-release  (Rust: apps/desktop/tests/e2e/idle_release.rs · card R5-16 · $TS: apps/desktop/e2e/idle-release.test.ts)
 
@@ -680,7 +685,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| every job passes the capability check of this os | | | not run | not run | not run | |
 
 ## log-file  (Rust: apps/desktop/tests/e2e/log_file.rs · card R5-16 · $TS: apps/desktop/e2e/log-file.test.ts)
 
@@ -894,7 +899,18 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a duplicate hotkey marks both rows and the second fails | | | pass | not run | not run | 2026-11-27 |
+| add job and record saves and registers | | | pass | not run | not run | 2026-11-27 |
+| command is the win flag and escape clears | | | pass | not run | not run | 2026-11-27 |
+| duplicate move and remove change the saved list | | | pass | not run | not run | 2026-11-27 |
+| edit task opens the task settings | | | pass | not run | not run | 2026-11-27 |
+| only edited workflows show in the tray menu | | | not run | not run | not run | |
+| recording ignores presses of other hotkeys | | | pass | not run | not run | 2026-11-27 |
+| the disable hotkeys workflow toggles off and on | | | not run | not run | not run | 2026-11-27 |
+| the job picker disables what this mac cannot run | | | not run | not run | not run | |
+| the macos defaults are registered | | | pass | not run | not run | 2026-11-27 |
+| the toolbar needs a selection | | | pass | not run | not run | 2026-11-27 |
+| the tray disables and the banner enables | | | not run | not run | not run | |
 
 ## settings-lifecycle  (Rust: apps/desktop/tests/e2e/settings_lifecycle.rs · card R5-16 · $TS: apps/desktop/e2e/settings-lifecycle.test.ts)
 
@@ -935,7 +951,9 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| add a workflow pick its job and record a hotkey | | | pass | not run | not run | 2026-11-27 |
+| lists the default workflows with statuses and the toolbar state | | | pass | not run | not run | 2026-11-27 |
+| reset asks for confirmation and restores the default list | | | pass | not run | not run | 2026-11-27 |
 
 ## shell-app-windows  (Rust: apps/desktop/tests/e2e/shell_app_windows.rs · card R5-20 · $TS: apps/desktop/e2e/shell-app-windows.test.ts)
 
@@ -1291,7 +1309,8 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a failed prtsc on windows names the snipping tool | | | not run | not run | not run | |
+| disable on fullscreen ignores hotkeys in front of a fullscreen app | | | not run | not run | not run | |
 
 ## w3-int-integration  (Rust: apps/desktop/tests/e2e/w3_int_integration.rs · card R9-14 · $TS: apps/desktop/e2e/w3-int-integration.test.ts)
 
@@ -1327,7 +1346,9 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| every job has its effect | | | not run | not run | not run | |
+| exit sharex quits the app | | | not run | not run | not run | |
+| the table covers every job but none | | | not run | not run | not run | |
 
 ## w3-mac-permissions  (Rust: apps/desktop/tests/e2e/w3_mac_permissions.rs · card R5-16 · $TS: apps/desktop/e2e/w3-mac-permissions.test.ts)
 

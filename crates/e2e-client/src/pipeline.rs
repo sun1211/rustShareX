@@ -79,6 +79,26 @@ pub fn sound_log(client: &mut Client) -> Result<Vec<String>, String> {
         .collect())
 }
 
+/// The accelerators registered with the OS fake, as spelled by the hotkeys feature (`$TS` `acceleratorsOf`).
+pub fn accelerators_of(client: &mut Client) -> Result<Vec<String>, String> {
+    let reply = client.call("platform.fake.hotkeys.list", json!({}))?;
+    Ok(reply
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|e| e.as_str().map(str::to_owned))
+        .collect())
+}
+
+/// Presses a registered accelerator on the OS fake; false when none matches (`$TS` `pressAccelerator`).
+pub fn press_accelerator(client: &mut Client, accelerator: &str) -> Result<bool, String> {
+    let reply = client.call(
+        "platform.fake.hotkeys.press",
+        json!({ "accelerator": accelerator }),
+    )?;
+    Ok(reply["pressed"].as_bool().unwrap_or(false))
+}
+
 /// The pipeline settings every test starts from: save only, a fixed capture name `shot`, nothing else acting.
 pub fn base_settings(personal: &Path) -> Value {
     json!({

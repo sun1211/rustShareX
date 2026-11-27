@@ -88,6 +88,8 @@ pub struct Fakes {
     pub launcher: sx_platform::fake::RecordingLauncher,
     /// The sound player.
     pub sound: sx_platform::fake::RecordingSoundPlayer,
+    /// The global hotkeys (registrations and injected presses).
+    pub hotkeys: sx_platform::fake::FakeGlobalHotkeys,
 }
 
 /// The fakes of this process, set once before the platform is composed.
@@ -116,7 +118,7 @@ fn fakes_extension(fakes: Fakes) -> Extension {
     use sx_platform::fake::LaunchCall;
     use sx_platform::sound::Sound;
     // One arm per fake method; anything else is not ours
-    Arc::new(move |method, _params| match method {
+    Arc::new(move |method, params| match method {
         // What the clipboard holds, one kind at a time
         "platform.fake.clipboard.read" => {
             let image = fakes.clipboard.read_image().ok().flatten();
@@ -165,6 +167,15 @@ fn fakes_extension(fakes: Fakes) -> Extension {
                 })
                 .collect(),
         ))),
+        // The accelerators registered with the OS, as spelled by the registering feature
+        "platform.fake.hotkeys.list" => Some(Ok(json!(fakes.hotkeys.accelerators()))),
+        // A press of the registered accelerator `params.accelerator`; `pressed` is false when none matches
+        "platform.fake.hotkeys.press" => {
+            let accelerator = params["accelerator"].as_str().unwrap_or_default();
+            Some(Ok(
+                json!({ "pressed": fakes.hotkeys.press_accelerator(accelerator) }),
+            ))
+        }
         // A reset empties every recorder so a test starts clean
         "app.reset" => {
             fakes.clipboard.clear();

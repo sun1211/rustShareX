@@ -131,6 +131,8 @@ fn node_json(id: &accesskit::NodeId, node: &accesskit::Node) -> Value {
         "toggled": node.toggled().map(|t| format!("{t:?}")),
         "bounds": node.bounds().map(|r| json!([r.x0, r.y0, r.x1, r.y1])),
         "enabled": !node.is_disabled(),
+        // A chooser button of a list reports whether its row is the selected one
+        "selected": node.is_selected(),
         "children": node.children().iter().map(|c| c.0).collect::<Vec<_>>(),
     })
 }
@@ -532,6 +534,11 @@ fn modifiers_of(params: &Value) -> egui::Modifiers {
             "shift" => modifiers.shift = true,
             "alt" => modifiers.alt = true,
             "command" | "meta" => modifiers.command = true,
+            // The Cmd key of a Mac: both the physical key and the logical command modifier
+            "mac_cmd" => {
+                modifiers.mac_cmd = true;
+                modifiers.command = true;
+            }
             _ => {}
         }
     }

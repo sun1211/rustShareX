@@ -181,6 +181,28 @@ fn hotkey_conflict_and_status() {
     assert_eq!(keys.status("ok"), HotkeyStatus::Unregistered);
 }
 
+/// Covers: [R5-17] the e2e control hooks list the registered accelerators as registered and press one by its text.
+#[test]
+fn hotkeys_list_their_accelerators_and_press_by_text() {
+    let keys = FakeGlobalHotkeys::new();
+    let pressed = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let seen = std::sync::Arc::clone(&pressed);
+    keys.set_sink(Box::new(move |id| seen.lock().unwrap().push(id.to_owned())))
+        .unwrap();
+    keys.register("workflow:0", "Control+Alt+1").unwrap();
+    keys.register("workflow:1", "Shift+Super+M").unwrap();
+    // The text comes back as it was registered, in id order
+    assert_eq!(keys.accelerators(), ["Control+Alt+1", "Shift+Super+M"]);
+    // A press by text (any case) reaches the sink with the id it was registered under
+    assert!(keys.press_accelerator("control+alt+1"));
+    assert_eq!(*pressed.lock().unwrap(), ["workflow:0"]);
+    // An accelerator nobody registered is not pressed
+    assert!(!keys.press_accelerator("Control+Alt+9"));
+    // An unregistered one disappears from the list
+    keys.unregister("workflow:0").unwrap();
+    assert_eq!(keys.accelerators(), ["Shift+Super+M"]);
+}
+
 #[test]
 fn sftp_host_key_is_trusted_on_first_use_then_pinned() {
     let servers = FakeRemoteServers::new();

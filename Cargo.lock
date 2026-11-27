@@ -6420,6 +6420,7 @@ dependencies = [
  "sx-e2e-client",
  "sx-feature-auto-capture",
  "sx-feature-capture",
+ "sx-feature-hotkeys",
  "sx-feature-logs",
  "sx-feature-main-window",
  "sx-feature-notifications",

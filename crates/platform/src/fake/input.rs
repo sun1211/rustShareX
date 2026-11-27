@@ -27,6 +27,8 @@ pub struct FakeGlobalHotkeys {
 struct HotkeyState {
     // id → normalised combination
     registered: BTreeMap<String, String>,
+    // id → the accelerator text as it was registered
+    spelled: BTreeMap<String, String>,
     occupied: Vec<String>,
     // ids whose last registration lost to another application
     conflicted: std::collections::BTreeSet<String>,
@@ -51,6 +53,23 @@ impl FakeGlobalHotkeys {
     /// Marks a combination as owned by another application: registering it reports a conflict.
     pub fn occupy(&self, accelerator: &str) {
         lock(&self.state).occupied.push(normalise(accelerator));
+    }
+
+    /// The registered accelerators as spelled at registration, in id order.
+    pub fn accelerators(&self) -> Vec<String> {
+        lock(&self.state).spelled.values().cloned().collect()
+    }
+
+    /// Presses the registered combination equal to `accelerator` (case and spacing ignored); false when none matches.
+    pub fn press_accelerator(&self, accelerator: &str) -> bool {
+        let key = normalise(accelerator);
+        // The id registered under this combination, if any
+        let id = lock(&self.state)
+            .registered
+            .iter()
+            .find(|(_, k)| **k == key)
+            .map(|(id, _)| id.clone());
+        id.is_some_and(|id| self.press(&id))
     }
 
     /// Presses the combination registered under `id`; false when `id` is not registered or has no sink.
@@ -89,6 +108,7 @@ impl GlobalHotkeys for FakeGlobalHotkeys {
         // Another application owning it is recorded as a conflict, not silently ignored.
         if s.occupied.contains(&key) {
             s.registered.remove(id);
+            s.spelled.remove(id);
             s.conflicted.insert(id.to_owned());
             // The caller learns about the conflict through the error.
             return Err(PlatformError::AlreadyExists(format!(
@@ -97,12 +117,15 @@ impl GlobalHotkeys for FakeGlobalHotkeys {
         }
         s.conflicted.remove(id);
         s.registered.insert(id.to_owned(), key);
+        s.spelled.insert(id.to_owned(), accelerator.to_owned());
         Ok(())
     }
 
     fn unregister(&self, id: &str) -> PlatformResult<()> {
         let mut s = lock(&self.state);
+        // Forget the key, its spelling and a conflict mark together
         s.registered.remove(id);
+        s.spelled.remove(id);
         s.conflicted.remove(id);
         Ok(())
     }

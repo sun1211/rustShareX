@@ -8,7 +8,7 @@ use super::job_picker::JobCategory;
 use egui::Ui;
 use sx_hotkeys_model::RecorderKeyEvent;
 use sx_kernel::i18n::I18n;
-use sx_ui_kit::a11y::make_id;
+use sx_ui_kit::a11y::{annotate, make_id, set_selected};
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::widgets::{
     ButtonVariant, DialogButton, MessageDialogSpec, MessageKind, button, card, message_dialog,
@@ -52,6 +52,8 @@ pub fn show_hotkeys(ui: &mut Ui, draw: &HotkeyDraw<'_>) -> Vec<HotkeyAction> {
             actions.extend(render_row(ui, draw, row));
         }
     });
+    // An empty list says how to start
+    draw.rows.is_empty().then(|| render_empty(ui, draw));
     actions.extend(
         draw.state
             .confirm_reset
@@ -59,6 +61,12 @@ pub fn show_hotkeys(ui: &mut Ui, draw: &HotkeyDraw<'_>) -> Vec<HotkeyAction> {
             .flatten(),
     );
     actions
+}
+
+/// The message of an empty list.
+fn render_empty(ui: &mut Ui, draw: &HotkeyDraw<'_>) {
+    let message = ui.label(draw.i18n.tr("wf-hk-empty"));
+    annotate(ui.ctx(), &message, &make_id(&["hotkeys", "empty"]));
 }
 
 /// A button the window draws; reports whether it was pressed.
@@ -138,6 +146,8 @@ fn render_chooser(ui: &mut Ui, draw: &HotkeyDraw<'_>, row: &HotkeyRow) -> Option
     let label = format!("{}", row.index + 1);
     let active = draw.state.selected == Some(row.index);
     let hit = button(ui, draw.theme, &id, &label, ButtonVariant::Picker, active, true);
+    // The chosen row is reported as selected
+    set_selected(ui.ctx(), &hit, active);
     hit.clicked().then_some(HotkeyAction::Select(row.index))
 }
 
@@ -192,24 +202,25 @@ fn render_key_button(ui: &mut Ui, draw: &HotkeyDraw<'_>, row: &HotkeyRow) -> Vec
 /// The status, custom and conflict marks of a row.
 fn render_markers(ui: &mut Ui, draw: &HotkeyDraw<'_>, row: &HotkeyRow) {
     // The status text follows the row status
-    let status = match row.status {
+    let text = match row.status {
         RowStatus::Registered => "wf-hk-status-registered",
         RowStatus::Failed => "wf-hk-status-failed",
         RowStatus::NotConfigured => "wf-hk-status-not-configured",
     };
-    ui.label(draw.i18n.tr(status));
-    // The marks that apply to this row
-    let custom = get_mark(draw, row.custom, "wf-hk-custom");
-    ui.weak(custom);
-    // A conflict mark shows only on a clashing row
-    let conflict = get_mark(draw, row.conflict, "wf-hk-conflict");
-    ui.weak(conflict);
+    let index = row.index.to_string();
+    let status = ui.label(draw.i18n.tr(text));
+    annotate(ui.ctx(), &status, &make_id(&["hotkeys", "status", &index]));
+    // The marks that apply to this row; one that does not apply is not drawn
+    row.custom
+        .then(|| render_mark(ui, draw, "custom", &index, "wf-hk-custom"));
+    row.conflict
+        .then(|| render_mark(ui, draw, "conflict", &index, "wf-hk-conflict"));
 }
 
-/// The text of a mark: its translation when it applies, nothing otherwise.
-fn get_mark(draw: &HotkeyDraw<'_>, applies: bool, key: &str) -> String {
-    // A mark that does not apply is empty
-    if applies { draw.i18n.tr(key) } else { String::new() }
+/// One mark of a row, named so a test or a screen reader finds it.
+fn render_mark(ui: &mut Ui, draw: &HotkeyDraw<'_>, kind: &str, index: &str, key: &str) {
+    let mark = ui.weak(draw.i18n.tr(key));
+    annotate(ui.ctx(), &mark, &make_id(&["hotkeys", kind, index]));
 }
 
 /// The category buttons and the jobs of the open category.

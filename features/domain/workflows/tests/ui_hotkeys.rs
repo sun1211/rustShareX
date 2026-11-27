@@ -371,3 +371,11 @@ fn the_banner_shows_only_while_hotkeys_are_off() {
     click(&mut h, "s-hotkeys-enable");
     assert_eq!(h.state().commands, [HotkeyCommand::EnableHotkeys]);
 }
+
+/// Covers: [S-SET-03][F-HK-09] Reset sends `null` params: the command takes none, and `{}` is refused as a map
+#[test]
+fn reset_is_sent_without_params() {
+    let (id, params) = sx_feature_workflows::ui::hotkey_window::request_of(&HotkeyCommand::Reset);
+    assert_eq!(id, "workflows.reset_defaults");
+    assert!(params.is_null(), "{params}");
+}

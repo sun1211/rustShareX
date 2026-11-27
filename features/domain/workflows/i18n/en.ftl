@@ -18,6 +18,7 @@ cmd-workflows-trigger_by_description = Run the workflow with this description
 
 wf-hk-disabled = Hotkeys are turned off.
 wf-hk-enable = Enable hotkeys
+wf-hk-empty = Add a hotkey to create a workflow
 wf-hk-add = Add
 wf-hk-remove = Remove
 wf-hk-edit = Edit task…
