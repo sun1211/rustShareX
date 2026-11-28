@@ -8,6 +8,8 @@ use eframe::egui::{self, Context, ViewportCommand};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use sx_contracts::capabilities::PlatformFeature;
+use sx_feature_editor::EDITOR_EN;
+use sx_feature_editor::ui::EditorWindow;
 use sx_feature_logs::LOGS_EN;
 use sx_feature_logs::ui::window::DebugLogWindow;
 use sx_feature_main_window::MAIN_WINDOW_EN;
@@ -124,6 +126,7 @@ pub fn install_main_window(
         ("workflows", WORKFLOWS_EN),
         ("permissions", PERMISSIONS_EN),
         ("logs", LOGS_EN),
+        ("editor", EDITOR_EN),
     ] {
         // One catalog per feature
         if let Err(error) = shell.i18n_mut().add_resource("en", feature, ftl) {
@@ -136,6 +139,13 @@ pub fn install_main_window(
         Box::new(MainWindow::with_capabilities(capabilities.clone())),
     ) {
         log.info(&format!("main window content: {error}"));
+    }
+    // The editor window draws the Editor viewport
+    if let Err(error) = shell.windows_mut().register(
+        ViewportKind::Editor,
+        Box::new(EditorWindow::new(std::env::consts::OS == "macos")),
+    ) {
+        log.info(&format!("editor content: {error}"));
     }
     install_state_windows(shell, log);
     install_hotkey_window(shell, log, capabilities);

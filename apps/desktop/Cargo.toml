@@ -32,6 +32,7 @@ sx-feature-hotkeys = { path = "../../features/domain/hotkeys", version = "0.0.0"
 sx-feature-logs = { path = "../../features/core/logs", version = "0.0.0", features = ["ui"] }
 sx-feature-permissions = { path = "../../features/core/permissions", version = "0.0.0", features = ["ui"] }
 sx-feature-update = { path = "../../features/domain/update", version = "0.0.0" }
+sx-feature-editor = { path = "../../features/domain/editor", version = "0.0.0", features = ["ui"] }
 sx-feature-main-window = { path = "../../features/domain/main-window", version = "0.0.0", features = ["ui"] }
 sx-feature-recording = { path = "../../features/domain/recording", version = "0.0.0" }
 sx-feature-notifications = { path = "../../features/core/notifications", version = "0.0.0", features = ["ui"] }

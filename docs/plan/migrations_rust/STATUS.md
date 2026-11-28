@@ -154,7 +154,7 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 
 | ID | Title | Lane | Size | Fit | Depends on | Ports | Status | Owner | Notes |
 |---|---|---|---|---|---|---|---|---|---|
-| R6-01 | Editor viewport host: canvas, render cache, interaction, document lifecycle | UI | L | local-any | R3-16, R5-06, R5-08 | P4-01, P4-03 | todo |  |  |
+| R6-01 | Editor viewport host: canvas, render cache, interaction, document lifecycle | UI | L | local-any | R3-16, R5-06, R5-08 | P4-01, P4-03 | done |  |  |
 | R6-02 | Editor toolbars, tool options, pickers, context menu, toolbar customisation | UI | L | local-any | R6-01 | P4-02 | todo |  |  |
 | R6-03 | Editor image operations and effects in the editor | UI | M | local-any | R6-01, R3-05..R3-12 | P4-04, P4-05 | todo |  |  |
 | R6-04 | Editor windows and entry points; Background panel | UI | M | local-any | R6-01, R3-14, R4-07 | P4-06, P4-08 | todo |  |  |

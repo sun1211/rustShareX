@@ -1726,7 +1726,7 @@ Blockers: -
 
 ### Lane B · UI critical path: widgets → shell → E2E harness → every screen and its E2E suite
 
-Current step: B-22 (B-12 unblocked by OI-B1)
+Current step: B-23 (B-22 done; B-12 unblocked by OI-B1)
 Last completed: B-21 (2026-11-28; `cargo xtask ci` exit 0, 75 e2e suites 457 results; trace R5-21 e2e 6 ids, 0 gaps)
 Next action: B-22 (R6-01, needs C-21 done) or B-12 (R5-11 region overlay, per-display `scaleDipRect`)
 
@@ -1754,7 +1754,7 @@ Next action: B-22 (R6-01, needs C-21 done) or B-12 (R5-11 region overlay, per-di
 | B-19 R5-16b | DONE | pass (2026-11-28): ci exit 0; trace R5-16 e2e 34 ids 0 gaps; 22 files ported: 10 pass, 81 ignored with owner steps | Ignored wait on hooks/wiring (dialog-answer, ui.askPrompt, log-write, secret counters, onboarding at startup) (`handoffs/R5-16.md`) |
 | B-20 R5-17 | DONE | pass (2026-11-28): ci exit 0, 3058 tests; trace R5-17 e2e 14 ids 0 gaps; 28 cases: 14 pass, 14 ignored | Fixed Reset params bug and missing hotkeys press_sink; some cases reduced vs $TS (`handoffs/R5-17.md`) |
 | B-21 R5-21 | DONE | 2026-11-28: `cargo xtask ci` exit 0 (control 3/3, 75 e2e suites, 457 results); `cargo xtask e2e --suite settings_task --suite settings_application` pass (4+1 pass, 2 ignored with owner steps); trace R5-21 e2e 6 ids, 0 gaps | fixed: e2e build used the real Keychain (startup blocked, "app never listened"), bridge `inject` waited on any viewport's pass (Tab beat typed text), `settings_sweep` registered as a test target |
-| B-22 R6-01 | TODO | | waits for C-21 |
+| B-22 R6-01 | DONE | pass (2026-11-29): `cargo xtask ci` exit 0; trace R6-01 24 ids 0 unit gaps; layers/ui-rule/i18n/comments ok | New `sx-feature-editor` + ui-kit canvas; Editor window registered. NOT VERIFIED: manual screenshot vs $TS, bench (`handoffs/R6-01.md`) |
 | B-23 R6-02 | TODO | | |
 | B-24 R6-03 | TODO | | |
 | B-25 R6-04 | TODO | | |

@@ -260,6 +260,7 @@ pub fn start(
         ViewportKind::BackupDialog,
         ViewportKind::ImportWizard,
         ViewportKind::ImportReport,
+        ViewportKind::Editor,
     ] {
         ui.name_viewport(kind.id());
     }

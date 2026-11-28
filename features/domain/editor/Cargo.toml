@@ -1,0 +1,29 @@
+[package]
+name = "sx-feature-editor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# The egui window content (S-ED-01). Layer 4 crates are reached only through this feature (xtask/layers.toml).
+ui = ["dep:egui", "dep:sx-ui-kit", "dep:sx-shell"]
+
+[dependencies]
+egui = { version = "0.37", default-features = false, features = ["default_fonts"], optional = true }
+sx-annotations = { path = "../../../libs/annotations", version = "0.0.0" }
+sx-codecs = { path = "../../../libs/codecs", version = "0.0.0" }
+sx-kernel = { path = "../../../crates/kernel", version = "0.0.0" }
+sx-editor-core = { path = "../../../libs/editor-core", version = "0.0.0" }
+sx-hotkeys-model = { path = "../../../libs/hotkeys-model", version = "0.0.0" }
+sx-raster = { path = "../../../libs/raster", version = "0.0.0" }
+sx-shell = { path = "../../../crates/shell", version = "0.0.0", optional = true }
+sx-ui-kit = { path = "../../../crates/ui-kit", version = "0.0.0", optional = true }
+
+[dev-dependencies]
+egui_kittest = { version = "0.37", default-features = false }
+# Turns the `ui` feature on for this crate's own tests.
+sx-feature-editor = { path = ".", version = "0.0.0", features = ["ui"] }
+
+[lints]
+workspace = true

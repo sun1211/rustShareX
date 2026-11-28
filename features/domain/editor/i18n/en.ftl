@@ -1,0 +1,25 @@
+# Editor strings (English source). Dotted keys use hyphens here: `editor.menu.undo` is `editor-menu-undo`.
+editor-canvas = Image canvas
+editor-start-title = No picture open
+editor-start-description = Create a new image to start drawing.
+editor-start-new = New image
+editor-exit-title = Unsaved changes
+editor-exit-message = The picture has unsaved changes. Keep them before closing?
+editor-exit-cancel = Cancel
+editor-exit-no = No
+editor-exit-yes = Yes
+editor-menu-undo = Undo
+editor-menu-redo = Redo
+editor-menu-delete = Delete
+editor-menu-deleteAll = Delete all
+editor-menu-flatten = Flatten
+editor-menu-cut = Cut
+editor-menu-copy = Copy
+editor-menu-paste = Paste
+editor-menu-duplicate = Duplicate
+editor-menu-bringToFront = Bring to front
+editor-menu-bringForward = Bring forward
+editor-menu-sendBackward = Send backward
+editor-menu-sendToBack = Send to back
+editor-menu-hideToolbars = Hide toolbars
+editor-menu-showToolbars = Show toolbars

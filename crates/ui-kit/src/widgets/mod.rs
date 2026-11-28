@@ -2,6 +2,8 @@
 //! from a pure look function and publishes a stable AccessKit id (convention §8: no decisions in the drawing code).
 
 #[cfg(test)]
+mod canvas_tests;
+#[cfg(test)]
 mod kit_tests;
 pub mod logic;
 #[cfg(test)]
@@ -20,12 +22,14 @@ use egui::{
 };
 pub use look::{ButtonVariant, Interaction};
 
+mod canvas;
 mod collections;
 mod dialog;
 mod fields;
 mod input;
 mod surfaces;
 
+pub use canvas::{CHECKER_CELL, ImageCanvasOut, ImageCanvasSpec, image_canvas};
 pub use collections::{
     ListItem, MenuEntry, MenuItem, MenuKind, SettingsNavSpec, TabSpec, ToolbarItem, context_menu, list_box,
     menu_list, settings_navigation, tabs, toolbar, tree, virtual_list,
