@@ -120,8 +120,8 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | R4-09 | `history` feature | FEAT | M | any | R1-09, R2-09 | P1-27 | done | copilot-cli | headless crate; native SQLite not verified (handoffs/R4-09.md) |
 | R4-10 | `recovery` core feature: recovery folder and crash recovery | FEAT | S | any | R1-09 | — | done | copilot-cli | headless; see handoffs/R4-10.md |
 | R4-11 | `actions` feature: external programs | FEAT | S | any | R1-09, R2-06 | P3-24 | done | copilot-cli | headless; see handoffs/R4-11.md |
-| R4-12 | Headless composition and `sharex-cli` skeleton | APP | M | any | R4-05, R4-08 | — | todo |  |  |
-| R4-13 | Composition and robustness tests; flow scenario sweep (unit side) | QA | M | any | R4-01..R4-11 | — | todo |  |  |
+| R4-12 | Headless composition and `sharex-cli` skeleton | APP | M | any | R4-05, R4-08 | — | partial | direct | 9eb0c8ad; PLAN B-1: sx-catalog and sharex-cli, 143 commands, ci green; handoff missing; remaining jobs listed in features/catalog/src/pending.rs |
+| R4-13 | Composition and robustness tests; flow scenario sweep (unit side) | QA | M | any | R4-01..R4-11 | — | done | direct | 428fc251, 1967a186; PLAN C-1..C-4: 143 commands robust, 12 flows, 3 restart tests, 58 TS cases reconciled (handoffs/R4-13.md) |
 | R4-14 | `update` feature: update check logic | FEAT | S | any | R4-01 | — | done | direct | 24 tests; real feed NOT VERIFIED |
 
 ## R5 · [`phase-R5-desktop-shell-capture.md`](phase-R5-desktop-shell-capture.md)
@@ -133,22 +133,22 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | R5-03 | Native platform C: windows, input, permissions, clipboard | PLAT | L | local-mac and local-win and local-linux | R1-11 | P3-10, P3-16, P0-18 | partial | direct | macOS only; InputHooks, control_at not implemented |
 | R5-04 | Native platform D: global hotkeys, tray, secure store | PLAT | M | local-mac and local-win and local-linux | R0-12, R1-10, R1-11 | P3-08 | partial | direct | macOS only: desktop shell, single instance, tray, hotkey conflict |
 | R5-05 | `crates/ui-kit`: theme tokens, fonts, icons, widgets, accessibility ids | UI | L | any | R0-13 (ADR 0013) | — | partial | direct | theme, fonts, icons, a11y ids, Button/Checkbox/Switch/ProgressBar; kit_tests.rs not wired yet |
-| R5-06 | `crates/shell`: frame loop, viewports, intents, menus, toasts area, progress, prompts | UI | L | local-any | R5-05, R1-09, R0-10 (ADR 0004) | P3-02, P3-05 | todo |  |  |
-| R5-07 | Control channel, E2E client and harness | QA | L | local-any | R0-14, R5-06 | P3-21 | todo |  |  |
-| R5-08 | `apps/desktop` composition root and start-up sequence | APP | M | local-any | R5-01, R5-04, R5-06, R4-12 | P3-03 | todo |  |  |
-| R5-09 | Tray, tray menu and main window | UI | L | local-any | R5-08, R2-18 | P3-06, P3-07 | todo |  |  |
+| R5-06 | `crates/shell`: frame loop, viewports, intents, menus, toasts area, progress, prompts | UI | L | local-any | R5-05, R1-09, R0-10 (ADR 0004) | P3-02, P3-05 | partial | direct | 9198b69e, a00bcfbe; PLAN B-3, B-8b; tray model, per-screen sizes and persisted bounds not built (handoffs/R5-06.md) |
+| R5-07 | Control channel, E2E client and harness | QA | L | local-any | R0-14, R5-06 | P3-21 | partial | direct | dc07c880, 01ff8992; PLAN B-5, B-6: control channel, e2e-client, xtask e2e; 3 harness rows ignored, helpers missing; handoff missing |
+| R5-08 | `apps/desktop` composition root and start-up sequence | APP | M | local-any | R5-01, R5-04, R5-06, R4-12 | P3-03 | partial | direct | ad7e4d23, 7b83392b; PLAN B-4: app runs on macOS; Windows and Linux NOT VERIFIED; handoff missing |
+| R5-09 | Tray, tray menu and main window | UI | L | local-any | R5-08, R2-18 | P3-06, P3-07 | done | direct | 09c15dd3, 2a761a8d; unit scope done, gaps in handoffs/R5-09.md |
 | R5-10 | `capture` feature: every capture kind | FEAT | L | local-any | R5-02, R5-03, R4-05, R2-16 | P3-14 | done | copilot-cli | headless; see handoffs/R5-10.md |
-| R5-11 | Region capture overlay (and annotations during capture) | UI | L | local-mac and local-win and local-linux | R5-10, R5-06, R3-15 | P3-11, P3-12, P3-13 | todo |  |  |
-| R5-12 | Pipeline dialogs, toasts and sounds | UI | L | local-any | R5-06, R4-06, R4-03 | P3-17, P3-18 | todo |  |  |
-| R5-13 | Application settings window | UI | L | local-any | R5-06, R4-01, R4-02 | P3-19, P7-22 | todo |  |  |
-| R5-14 | Task settings, hotkey (workflow) settings, action editor | UI | L | local-any | R5-13, R4-04, R4-11 | P3-20 | todo |  |  |
-| R5-15 | Onboarding and permissions checklist, start screen, about, debug log | UI | M | local-mac + local-any | R5-06, R4-03 | P3-22, P3-23 | todo |  |  |
-| R5-16 | E2E: lifecycle, single instance, settings files, common dialogs | QA | L | local-mac and local-win and local-linux | R5-07, R5-08, R5-13, R5-15, R4-10 | P3-27 | todo |  |  |
-| R5-17 | E2E: hotkeys, workflows and every job's entry path | QA | L | local-mac and local-win and local-linux | R5-07, R5-08, R5-14, R4-05 | P3-28 | todo |  |  |
+| R5-11 | Region capture overlay (and annotations during capture) | UI | L | local-mac and local-win and local-linux | R5-10, R5-06, R3-15 | P3-11, P3-12, P3-13 | blocked |  | PLAN B-12 waits on OI-B1 (mixed-DPI layout); the overlay selector cancels until then (features/domain/capture/src/ports.rs) |
+| R5-12 | Pipeline dialogs, toasts and sounds | UI | L | local-any | R5-06, R4-06, R4-03 | P3-17, P3-18 | done | direct | 1123dadb; unit scope done, only the file-exists dialog opens end to end (handoffs/R5-12.md) |
+| R5-13 | Application settings window | UI | L | local-any | R5-06, R4-01, R4-02 | P3-19, P7-22 | partial | direct | 6307f6de, fea8d7b3; 13 pages built; gaps: folders editor Open/Browse, password export, most runtime appliers (handoffs/R5-13.md) |
+| R5-14 | Task settings, hotkey (workflow) settings, action editor | UI | L | local-any | R5-13, R4-04, R4-11 | P3-20 | done | direct | f8766d24, 8e5fa93f, 04839154; ci green; gaps (some pages show not built) in handoffs/R5-14.md |
+| R5-15 | Onboarding and permissions checklist, start screen, about, debug log | UI | M | local-mac + local-any | R5-06, R4-03 | P3-22, P3-23 | done | direct | 95dd1417; ci green; no visual baselines yet (handoffs/R5-15.md) |
+| R5-16 | E2E: lifecycle, single instance, settings files, common dialogs | QA | L | local-mac and local-win and local-linux | R5-07, R5-08, R5-13, R5-15, R4-10 | P3-27 | done | direct | 67763e85, c081ee7a; E2E ported, 22 files added: 10 pass, 81 ignored with owner steps (handoffs/R5-16.md) |
+| R5-17 | E2E: hotkeys, workflows and every job's entry path | QA | L | local-mac and local-win and local-linux | R5-07, R5-08, R5-14, R4-05 | P3-28 | done | direct | 4f2e04e1; 28 E2E cases: 14 pass, 14 ignored with a reason (handoffs/R5-17.md) |
 | R5-18 | E2E: capture kinds and region overlay | QA | L | local-mac and local-win and local-linux | R5-07, R5-11 | P3-29 | todo |  |  |
-| R5-19 | E2E: after-capture pipeline, queue, notifications, task actions | QA | L | local-mac and local-win and local-linux | R5-07, R5-12, R4-07, R4-08 | P3-30 | todo |  |  |
-| R5-20 | E2E: main window, menus, tray (actions toolbar and drop window when they land) | QA | L | local-mac and local-win and local-linux | R5-07, R5-09 | P3-31 | todo |  |  |
-| R5-21 | E2E: application, task and workflow settings windows | QA | L | local-mac and local-win and local-linux | R5-07, R5-13, R5-14 | P3-32 | todo |  |  |
+| R5-19 | E2E: after-capture pipeline, queue, notifications, task actions | QA | L | local-mac and local-win and local-linux | R5-07, R5-12, R4-07, R4-08 | P3-30 | done | direct | 2587ef02; 120 E2E cases: 18 pass, 102 ignored with owner steps (handoffs/R5-19.md) |
+| R5-20 | E2E: main window, menus, tray (actions toolbar and drop window when they land) | QA | L | local-mac and local-win and local-linux | R5-07, R5-09 | P3-31 | partial | direct | dca3fb60; PLAN B-10: 13 pass, 74 ignored, 4 blocked on R7-13; handoff missing |
+| R5-21 | E2E: application, task and workflow settings windows | QA | L | local-mac and local-win and local-linux | R5-07, R5-13, R5-14 | P3-32 | partial | direct | 1443fd06; 82 cases (40 pass, 42 ignored); ci and settings suites re-run pending (handoffs/R5-21.md) |
 
 ## R6 · [`phase-R6-editor.md`](phase-R6-editor.md)
 

@@ -4,12 +4,12 @@ The one work plan for everything still missing in the Rust migration: cards, scr
 tests, integration tests, E2E and visual tests, benchmarks, fuzzing and performance. An AI agent can take a lane and
 work it to the end **without asking**, except where §7 or §10 says MUST ASK.
 
-- Snapshot: branch `rust_migrate` @ `cae9c923` **plus uncommitted B-1 work** (`features/catalog/`, workspace
-  `members`, `xtask/layers.toml`, `scripts/clean.sh`), **verified 2026-11-27** on macOS arm64 (commands and outputs
-  in §3.2). `$TS` = `main` @ `6f1119d1`.
+- Snapshot: branch `rust_migrate` @ `1443fd06` (clean tree), **verified 2026-11-28** on macOS arm64 (commands and
+  outputs in §3.2). `$TS` = `main` @ `6f1119d1`.
 - **Read first:** §0 (the autonomous run contract: how to work without asking), §3.2 (status), §3.2.1 (why the app
-  cannot start yet) and §3.2.2 (the next steps in order). The first goal is a **running app verified by E2E** (lane B
-  phase 1, B-1..B-7), before anything else is widened.
+  could not start; resolved) and §3.2.2 (the walking-skeleton steps, done, and what follows). The first goal, a
+  **running app verified by E2E** (lane B phase 1, B-1..B-7), was reached on 2026-11-27; the app is now widened
+  screen by screen.
 - **Mandate (owner, 2026-11-27):** implement everything this plan lists, end to end and without asking what to do
   next: all core functionality, every missing screen with its layout and components, and for each of them the unit,
   integration, E2E, visual, benchmark and long-running (soak) tests. Work continuously from one step to the next
@@ -205,8 +205,8 @@ asking:
   the same structure, every feature and destination, every `$TS` unit, integration, E2E and visual case ported and
   green, benchmarks within budget, on macOS, Windows and Linux.
 - Used by: ShareX users after cut-over (R9-18); the owner for the R9-15 visual review and the R9-17 parity audit.
-- Success signal: `cargo xtask trace --verbose` shows **0 unit gaps** (today 298) and `cargo xtask trace --side e2e
-  --verbose` shows **0 E2E gaps** (today 770); `cargo xtask e2e` and `cargo xtask budget` exit 0; CI, native and E2E
+- Success signal: `cargo xtask trace --verbose` shows **0 unit gaps** (today 229) and `cargo xtask trace --side e2e
+  --verbose` shows **0 E2E gaps** (today 484); `cargo xtask e2e` and `cargo xtask budget` exit 0; CI, native and E2E
   workflows are green on 3 OSes.
 
 | Lane | Result | Success signal |
@@ -270,63 +270,72 @@ asking:
   `git show 6f1119d1:docs/reseach/shareX_old/<path>`.
 - Layers: L0 `crates/contracts` · L1 `crates/platform` + `libs/*` · L2 `crates/kernel` · L3 `features/*` ·
   L4 `crates/ui-kit`, `shell`, `control`, `e2e-client` · L5 `apps/*` (architect A.7–A.10).
-- Everything below the UI exists and is green on macOS (2,361 tests at `cae9c923`). No window, app binary or E2E test
-  exists. The 78 upload destinations have no code; benchmarks exist for codecs, effects and annotations (R3-18) but
-  there are no fuzz targets; Windows and Linux return `Unsupported`.
+- Everything below the UI exists and is green on macOS (2,934 tests at `1443fd06`). The desktop app (`sharex`) and
+  `sharex-cli` exist, 17 window kinds draw content, and E2E cases are ported (357 of the 428 test lines are still
+  `#[ignore]`d with an owner step). The 78 upload destinations have no code; benchmarks exist for codecs, effects and
+  annotations (R3-18) but there are no fuzz targets; Windows and Linux return `Unsupported`.
 - The plan lives in `docs/plan/migrations_rust/` (card definitions) and this file (the work queue). Lane A fixed
   `xtask` for the move in `cae9c923`.
 
-**Verdict: not migrated, and not runnable.** The headless half (contracts, platform traits with macOS backends,
-kernel, 29 libs, 17 of 34 features) is substantial and green. There is **no program a user can start**: no
-`apps/` folder, no window, no tray, no E2E test.
+**Verdict (2026-11-28): partly migrated, and it runs on macOS.** The headless half (contracts, platform traits with
+macOS backends, kernel, 30 libs, 21 features plus the catalog) is substantial and green, and `sharex` starts with a
+tray, main window, settings, onboarding and the pipeline dialogs (B-4 manual run, 2026-11-27). What is missing is
+breadth: 63 of 80 window kinds draw nothing, no destination exists, 61 jobs have no handler, the region overlay is
+blocked on OI-B1, and nothing has run on Windows or Linux.
 
-### 3.2 Current status (verified 2026-11-27 @ `cae9c923`, macOS arm64)
+### 3.2 Current status (verified 2026-11-28 @ `1443fd06`, macOS arm64)
 
-Every number below comes from a command run on this date. Re-run them at each review.
+Every number below comes from a command run on this date, except the CI row, which is the recorded result of the last
+`cargo xtask ci`. Re-run them at each review.
 
 | Measure | `$TS` (Electron) | Rust today | Command (result) |
 |---|---|---|---|
-| Build | — | **passes** after freeing disk space (see K7) | `CARGO_INCREMENTAL=0 cargo build --workspace` (Finished) |
-| CI gate | — | **passes**: 2,361 passed, 0 failed, 1 ignored, 259 test binaries | `cargo xtask ci` (exit 0) |
-| Cards | 152 | **50 done, 40 partial, 62 todo** | `STATUS.md` (`cargo xtask status --check`: up to date) |
-| Unit / integration test cases | 3,675 (`packages` 3,157 · `apps/desktop/test` 466 · `apps/cli/test` 52) | 2,361 | `cargo xtask ci` |
-| Traced ids, unit side | 788 | **298 gaps** (62 % covered); 0 ids without an owner | `cargo xtask trace` |
-| Traced ids, E2E side | 788 | **770 gaps** (2 % covered) | `cargo xtask trace --side e2e` |
-| Tests that compose two or more real features | `apps/desktop/test` (91 files) | **0 passing**: `features/catalog` exists uncommitted (B-1 DOING: `src/{lib,pending}.rs`, `tests/{build,unhandled_jobs}.rs`, `tests/common/mod.rs`, 290 lines) but **does not compile** (2 errors, see PROGRESS lane B) | `cargo test -p sx-catalog` → `error: could not compile sx-catalog (lib) due to 2 previous errors` |
-| E2E cases / visual baselines | 1,019 in 182 files / 348 PNG | **0 / 0** | — |
-| Screens / window kinds | 115 S-ids / 69 | **0 / 0** | — |
+| Build | — | **passes** | `CARGO_INCREMENTAL=0 cargo test --workspace --no-fail-fast` (exit 0) |
+| CI gate | — | **red on one stage** since the GUI host is locked: `cargo test -p sharex-desktop --features e2e --test control` fails 2 of 3 (`the app never listened: Connection refused`). The other stages passed in the B-21 run (`handoffs/R5-21.md`) | `cargo xtask ci` (last recorded 2026-11-28 03:43, `target/ci.log`); re-run with an unlocked screen |
+| Cards | 152 | **61 done, 46 partial, 1 blocked, 44 todo** (16 rows synced from the handoffs on 2026-11-28) | `STATUS.md` (`cargo xtask status --check`: up to date) |
+| Unit / integration test cases | 3,675 (`packages` 3,157 · `apps/desktop/test` 466 · `apps/cli/test` 52) | **2,934 passed, 0 failed, 1 ignored** (276 test binaries, 62 doc-test runs) | `cargo test --workspace --no-fail-fast` |
+| Traced ids, unit side | 788 | **229 gaps** (71 % covered); 0 ids without an owner | `cargo xtask trace` |
+| Traced ids, E2E side | 788 | **484 gaps** (39 % covered) | `cargo xtask trace --side e2e` |
+| Tests that compose two or more real features | `apps/desktop/test` (91 files) | **passing**: `features/catalog/tests/` has `build`, `desktop_ports`, `robustness` (143 commands), `restart`, `unhandled_jobs` and 10 flow files | `cargo test -p sx-catalog` (in the workspace run) |
+| E2E cases / visual baselines | 1,019 in 182 files / 348 PNG | **428 `#[test]` lines in 75 files, 357 of them `#[ignore]`d** (each names its owner step; macro-generated tests make the count approximate) / **4 PNG** | `grep -h '#\[ignore' apps/desktop/tests/e2e/*.rs \| wc -l` |
+| Screens / window kinds | 115 S-ids / 69 (App. B §3) | **80 `ViewportKind`s defined, 17 draw content**: Main, Settings, TaskSettings, HotkeySettings, Onboarding, About, StartScreen, DebugLog, BackupDialog, ImportWizard, ImportReport, QuickTaskMenu, AfterCapture, FileExists, UploadConfirm, Toast, and the shell's own Dialog | `crates/shell/src/kinds.rs`, `apps/desktop/src/app.rs` |
+| Jobs without a handler | 81 job kinds | **61 listed as "not yet ported"** (uploads, recording, pin and viewer, editor, effects, every tool window) | `features/catalog/src/pending.rs` |
 | Benchmarks | canvaskit baseline | **286 budget rows**, Rust faster on every row above 1 ms | `cargo xtask budget` (R3-18 handoff) |
-| Destinations | 78 | **0** (R2-08 partial: Requester, replay transport, empty `destinations/{image,text,cloud,files,services}`) | — |
-| Fuzz targets | plan requires 6 | **0** | — |
-| Apps | desktop, cli, native-messaging host | **none** | `cargo run -p sharex-desktop` → `error: package(s) 'sharex-desktop' not found in workspace` |
-| Programs that open a window today | — | only the spikes `spikes/rs1-overlays` and `spikes/rs5-control` (own workspaces, prototypes, not ShareX) | `cd spikes/rs5-control && cargo run --release --bin rs5_app` |
-| OS | macOS · Windows · Linux | **macOS only** (Windows and Linux return `Unsupported`) | — |
+| Destinations | 78 | **0** (`libs/uploaders/src/destinations/` is 204 lines of empty module files; the upload command answers "The upload engine is not available yet.") | `cargo xtask trace --verbose \| grep -c F-DST` prints 77 |
+| Fuzz targets | plan requires 6 | **0** (no `fuzz/` directory; C-30) | — |
+| Apps | desktop, cli, native-messaging host | **`apps/desktop` (`sharex`) and `apps/cli` (`sharex-cli`)**; `apps/native-host` missing (R9-09) | `cargo run -p sharex-desktop`; `cargo run -p sharex-cli -- commands` |
+| OS | macOS · Windows · Linux | **macOS only** (Windows and Linux return `Unsupported`); lane D has not started | — |
 
-**Done since the previous review:** lane A (A-1..A-10, K1–K6 closed), R3-18 benchmarks (C-16), R2-08 started (C-5,
-partial). Lane B started B-1 (uncommitted: workspace `members` now list `features/core/*`, `features/domain/*`,
-`features/catalog`; `xtask/layers.toml` puts `features/catalog` at layer 4; `features/catalog` written but not
-compiling; `apps/` not created yet). `scripts/clean.sh` added for K7 (uncommitted). Lane D has not started.
+**Done since the previous review (2026-11-27 `cae9c923`):** lane B B-1..B-11 and B-14..B-20 (catalog and CLI, native
+`Platform`, shell, the app, control channel, e2e client and runner, widgets, main window and tray, capture wiring,
+pipeline dialogs, application settings, task and hotkey settings, onboarding, and the E2E ports for R5-16, R5-17,
+R5-19 and R5-20); lane C C-1..C-7, C-20 and C-21. B-21 is DOING. Lane D has not started.
 
 **Status at a glance (what is done, what is in progress, what is next):**
 
 | State | Items |
 |---|---|
-| DONE | lane A (A-1..A-10); C-16 (R3-18 benches); 50 cards (all L0–L3 headless: contracts, kernel, platform traits + macOS backends, 29 libs, 17 features, effects R3-05..R3-17, codecs) |
-| DOING | **C-1..C-4** (next); **C-5** (R2-08: Requester and replay transport done, exchange fixtures and destination modules empty) |
-| NEXT (in this order) | C-1..C-4 → B-8a/B-8b → B-9..B-53; lane C C-5 → C-6 → C-7 … in parallel; lane D on owner machines |
-| NOT STARTED | every screen (0 of 115), every E2E file (0 of 182), all 78 destinations, fuzz, soak, Windows/Linux |
+| DONE | lane A (A-1..A-10); lane B B-1..B-11, B-14..B-20; lane C C-1..C-7, C-16, C-20, C-21; 61 of 152 cards |
+| DOING | **B-21** (R5-21: code and 82 E2E cases committed; `cargo xtask ci` and the two settings suites must be re-run with an unlocked screen) |
+| BLOCKED | **B-12** (R5-11 region overlay) on OI-B1 (mixed-DPI layout). B-13 (E2E of the overlay) has nothing to drive until B-12 lands |
+| NEXT (in this order) | finish B-21 → B-22 (needs C-21, done) → B-23..; lane C C-8 → C-9 → … in parallel; lane D on owner machines |
+| NOT STARTED | B-13, B-22..B-53 (editor, upload and history windows, recording, tools, CLI parity, visual review, soak); C-8..C-15, C-17..C-19, C-22..C-32; all 78 destinations; fuzz; Windows and Linux |
 
 | Layer | State |
 |---|---|
 | L0 `crates/contracts` | done |
-| L1 `crates/platform` | traits + fakes + contract suites done. Native **macOS** structs exist for files, watcher, paths, shell, process, dialogs, sound, policy, single instance, history DB, capture/displays/windows/input/clipboard/permissions (`MacPlatform`), tray, hotkeys, secure store, HTTP/FTP/SFTP/SMTP/OAuth, network stats. **Missing:** a function that assembles them into one `Platform` (only `Platform::unsupported` and the test `fake_platform` exist); native input hooks, printer, integration, updater, media devices, system audio, OCR, ML; Windows; Linux; `Process::next_line` |
-| L1 `libs/*` | all 29 libs exist. Tails: destinations (0 of 78), typed config, R2-16 modules, editor-core state machine, 3 effect goldens |
+| L1 `crates/platform` | traits + fakes + contract suites done. The native macOS `Platform` is assembled (`native::platform`, B-2): files, watcher, paths, shell, process, dialogs, sound, policy, single instance, history DB, capture, displays, windows, input, clipboard, permissions, tray, hotkeys, secure store, HTTP/FTP/SFTP/SMTP/OAuth, network stats. `Unsupported` on macOS: input hooks, printer, integration, updater, media devices, system audio, OCR, ML. **Missing:** Windows; Linux; `Process::next_line` (C-17) |
+| L1 `libs/*` | all 30 libs exist. Tails: destinations (0 of 78), typed config (C-24), R2-16 modules (C-23), 3 effect goldens (C-22), oracle corpora (C-31) |
 | L2 `crates/kernel` | done: `KernelBuilder` → `Kernel`, `Dispatcher` + `Runtime` (pools, scheduler, effects, inbox with a waker for the shell), test kit, robustness harness |
-| L3 features | **17 of 34 exist** (7 core, 10 domain). Missing: capture, upload, editor, effects, pin, viewer, scrolling, watch-folders, tools-image, tools-data, tools-screen, remote-storage, integration, main-window, tray, actions-toolbar, print, and `features/catalog` |
-| L4 UI | `crates/ui-kit` partial (theme, fonts, icons, a11y, 3 widgets: button, toggle, progress bar; 37 + 38 tests). **Missing:** `crates/shell`, `crates/control`, `crates/e2e-client` |
-| L5 apps | **none**: `apps/desktop`, `apps/cli`, `apps/native-host` |
+| L3 features | **21 features plus `features/catalog`** (7 core, 14 domain; includes capture, upload, main-window, tray, workflows). Missing: editor, effects, pin, viewer, scrolling, watch-folders, tools-image, tools-data, tools-screen, remote-storage, integration, actions-toolbar, print |
+| L4 UI | `crates/ui-kit` (all App. B §2 widgets, 103 tests), `crates/shell` (80 window kinds, registry, intents, menus, toasts, progress, prompts), `crates/control` and `crates/e2e-client` exist. 17 window kinds draw content (see above) |
+| L5 apps | `apps/desktop` and `apps/cli` exist; **missing:** `apps/native-host` (R9-09) |
 
-#### 3.2.1 Why the app still cannot start (root causes, verified)
+#### 3.2.1 Why the app could not start (root causes, verified 2026-11-27; all resolved by B-1..B-4)
+
+History: kept so the order of the walking skeleton stays explained. Items 3 to 6 no longer hold (the workspace holds
+`apps/*` and `features/catalog`, the native `Platform` is assembled, the catalog composes the features, and disk
+space is checked by §0.2 step 1). The tense below is the one of the 2026-11-27 review.
 
 1. **The order puts the binary last.** Lane B started with the full widget backlog (27 widgets, B-1 old), then the full
    shell (69 window kinds), then the control channel, client and runner, and only then `apps/desktop` (step 7). The
@@ -350,7 +359,10 @@ platform → minimal shell → `sharex` binary with tray and main window → con
 first E2E slice. It uses only the 3 existing widgets. The full widget backlog and the full shell move to B-8a/B-8b,
 after the app runs, and every later screen card widens a running, E2E-tested app.
 
-#### 3.2.2 Next steps, in order (each is a §9 step with its own Check)
+#### 3.2.2 The walking-skeleton steps and what follows (each is a §9 step with its own Check)
+
+Rows 1 to 8 are DONE (B-1..B-7, C-1..C-4; results in the lane B and C blocks of PROGRESS). Row 9 is in progress: B-21 is
+DOING, B-12 is BLOCKED on OI-B1, and the next steps are listed under "Status at a glance" in §3.2.
 
 | # | Step | You can run after it | Verified by |
 |---|---|---|---|
@@ -375,9 +387,9 @@ after the app runs, and every later screen card widens a running, E2E-tested app
 | K5 | `PROGRESS.md` stops at R1/R2 and has duplicate entries; handoffs R3-11/R3-12 are missing; ADRs 0010/0015/0017 are missing | see the R0-02, R3-11 and R3-12 entries in App. A | fixed (lane A, `cae9c923`) |
 | K6 | The `xtask` stubs point at the wrong cards: `e2e` → R5-16 (should be R5-07), `budget` → R9-15 (should be R3-18) | fix them in `xtask/src/main.rs` when R5-07 and R3-18 implement the commands | fixed (lane A, `cae9c923`) |
 | K7 | The disk filled up: `target/` was 35 GB (`target/debug/build` 24 GB, `target/debug/incremental` 9.3 GB), the volume had 32 MiB free, and every crate failed with "No space left on device" | Before building: `df -h .` must show ≥ 15 GB free. Build with `CARGO_INCREMENTAL=0`. To free space, delete `target/debug/incremental` (cache), then `cargo clean -p <crate>` for big crates; keep `target/ts-oracle` and `target/fake-ffmpeg` | 9.3 GB freed on 2026-11-27 (incremental cache removed); recurring |
-| K8 | `[workspace] members` do not match `apps/*` or `features/catalog` | add both in B-1 | half: `features/catalog` added (uncommitted, members now `features/core/*`, `features/domain/*`, `features/catalog`); `apps/*` still missing |
+| K8 | `[workspace] members` do not match `apps/*` or `features/catalog` | add both in B-1 | fixed (B-1, B-4): `Cargo.toml` members now list `features/catalog` and `apps/*` |
 | K9 | `eframe` is not in `[workspace.dependencies]` | add it in B-3 (`docs/dependencies.md` row exists) | fixed (B-3) |
-| K10 | No native `Platform` assembly; `Platform::unsupported` is the only constructor outside tests | B-2 | open |
+| K10 | No native `Platform` assembly; `Platform::unsupported` is the only constructor outside tests | B-2 | fixed (B-2: `native::platform(&NativeConfig)`) |
 
 ### 3.4 Critical path
 
@@ -1652,13 +1664,13 @@ screen is checked in-process (kittest) and end to end (its E2E card).
 |----|----------|-------------|--------|
 | OI-A1 | Accept ADRs 0001, 0002, 0003, 0005 (Proposed since R0-02)? | none (R0-02 stays partial) |  |
 | OI-A2 | Accept or change the Proposed drafts 0010, 0015, 0017 after A-9? | none here; R7-01, R7-04 (lane C) |  |
-| OI-B1 | Mixed-DPI layout: keep the Rust physical layout (origin = points × primary scale) from the R5-02 handoff, or match `$TS` per-display `scaleDipRect`? | B-12 |  |
+| OI-B1 | Mixed-DPI layout: keep the Rust physical layout (origin = points × primary scale) from the R5-02 handoff, or match `$TS` per-display `scaleDipRect`? | B-12 | ANSWERED 2026-11-28: follow the `$TS` Electron approach (per-display `scaleDipRect`) |
 | OI-B2 | Video player decode pipeline (R8-08 handoff "needs ADR and a decoder"): which decoder (FFmpeg CLI frames as in the recorder, or a library)? | B-39 (player cases) |  |
 | OI-B3 | Who signs off the visual parity review (R9-15), and is "same structure, ≤ 0.2 % diff on unchanged areas" the bar? | B-52 |  |
 | OI-C1 | If `stained_glass_border`, `starfield_border` or `windows11_window(max)` still differ from the `$TS` goldens after 3 fix attempts, may they be recorded as accepted differences? | C-22 |  |
 | OI-C2 | Are there test accounts or credentials for live destination checks (OAuth apps per R7-04 "human (app registrations)")? Without them, live checks stay NOT VERIFIED | none (live checks only) |  |
 | OI-C3 | Is lossy WebP required (R3-17 ships lossless only)? | none (R3-17 is done) |  |
-| OI-D1 | May the agent push `rust_migrate` to the remote to run GitHub Actions? | D-2 |  |
+| OI-D1 | May the agent push `rust_migrate` to the remote to run GitHub Actions? | D-2 | ANSWERED 2026-11-28: NO, keep local only |
 | OI-D2 | Is there a Windows machine with original ShareX 21 that can be used for exports and goldens? | D-12, D-13 |  |
 | OI-D3 | Which Linux distribution and desktop count as "Linux" for parity (Ubuntu 22.04 GNOME Wayland + X11 assumed by `e2e.yml`)? | D-6, D-7 |  |
 
@@ -1671,14 +1683,14 @@ Update the "Today" column at every review. Re-run the §3.2 commands to get the 
 | Milestone | Done when | Cards | Today |
 |---|---|---|---|
 | M0 plan fixed | K1–K6 done; `cargo xtask status --check` passes | housekeeping | ✓ (`cae9c923`) |
-| M1 headless app (B-1, C-1..C-4) | `sharex-cli commands` lists every command; full-composition robustness has 0 violations; `jobs.status` reports 0 unhandled jobs (`features/catalog/tests/unhandled_jobs.rs`) | R4-12, R4-13 | ✗ |
-| M1.5 app runs (B-4) | `cargo run -p sharex-desktop` shows the tray and the main window, Quit exits 0, single instance and `-silent`/`-sandbox` behave | R4-12, R5-06a, R5-08a/b | ✗ |
-| M2 app tested end to end (B-7) | `cargo xtask e2e --suite harness --suite smoke --suite app_lifecycle --suite log_file` green 20/20 on macOS | R5-07, R5-16a | ✗ |
+| M1 headless app (B-1, C-1..C-4) | `sharex-cli commands` lists every command; full-composition robustness has 0 violations; `jobs.status` reports 0 unhandled jobs (`features/catalog/tests/unhandled_jobs.rs`) | R4-12, R4-13 | ✓ (B-1, C-1..C-4; `cargo test --workspace` green 2026-11-28) |
+| M1.5 app runs (B-4) | `cargo run -p sharex-desktop` shows the tray and the main window, Quit exits 0, single instance and `-silent`/`-sandbox` behave | R4-12, R5-06a, R5-08a/b | ✓ (B-4, manual run 2026-11-27, macOS) |
+| M2 app tested end to end (B-7) | `cargo xtask e2e --suite harness --suite smoke --suite app_lifecycle --suite log_file` green 20/20 on macOS | R5-07, R5-16a | ✓ 2026-11-27 (B-7, 20/20 runs). Not re-run since: the GUI host was locked on 2026-11-28 (`control` test fails), so re-run it when unlocked |
 | M3 capture to history | hotkey → region capture → save → history row, as E2E on mac + linux | R5-09..R5-12, R5-18, R5-19 | ✗ |
-| M4 all R5 screens | the R5 rows in App. B §5 are drawn; R5-16..R5-21 green on one OS | R5-* | ✗ |
+| M4 all R5 screens | the R5 rows in App. B §5 are drawn; R5-16..R5-21 green on one OS | R5-* | ✗ (R5-11 blocked on OI-B1, R5-18 not started, R5-21 re-run pending) |
 | M5 uploads | the 78 F-DST ids are covered; upload E2E against the mock server | R7-* | ✗ |
 | M6 editor, recording, tools | R6-07, R8-09, R8-10, R9-13 green | R6, R8, R9 | ✗ |
-| M7 parity | unit gaps 0 (today 298); E2E gaps 0 (today 770); visual review signed | R9-15, R9-17 | ✗ |
+| M7 parity | unit gaps 0 (today 229); E2E gaps 0 (today 484); visual review signed | R9-15, R9-17 | ✗ |
 | M8 3-OS + perf | all workflows green on 3 OSes; R9-16 budgets met | R9-16 | ✗ |
 
 ### Checklist
@@ -1715,8 +1727,8 @@ Blockers: -
 ### Lane B · UI critical path: widgets → shell → E2E harness → every screen and its E2E suite
 
 Current step: B-21 (B-12 BLOCKED on OI-B1)
-Last completed: B-10 (2026-11-27; `cargo xtask ci` exit 0, 2676 tests pass, 0 fail)
-Next action: B-12 is BLOCKED on OI-B1; B-20 DONE; continue with B-21 · see §0.3 · its Check line
+Last completed: B-20 (2026-11-28; `cargo xtask ci` exit 0, 3058 tests pass, 0 fail; trace R5-17 e2e 14 ids, 0 gaps)
+Next action: B-21 · `docs/plan/migrations_rust/handoffs/R5-21.md` · with the screen unlocked run `cargo xtask ci`, then `cargo xtask e2e --suite settings_task --suite settings_application` · both exit 0; then set B-21 DONE and take B-22 (B-12 stays BLOCKED on OI-B1)
 
 | Step | Status (TODO/DOING/DONE/BLOCKED) | Check result | Notes |
 |------|----------------------------------|--------------|-------|
