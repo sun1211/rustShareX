@@ -351,6 +351,11 @@ impl ScriptedDialogs {
     pub fn shown(&self) -> Vec<FileDialogOptions> {
         lock(&self.state).shown.clone()
     }
+
+    /// Forgets every scripted answer and every shown dialog (a test reset).
+    pub fn clear(&self) {
+        *lock(&self.state) = DialogState::default();
+    }
 }
 
 impl Dialogs for ScriptedDialogs {
@@ -445,6 +450,11 @@ impl RecordingPrinter {
     /// `(width, height, settings)` of each job.
     pub fn jobs(&self) -> Vec<(u32, u32, PrintSettings)> {
         lock(&self.jobs).clone()
+    }
+
+    /// Forgets every recorded job (a test reset).
+    pub fn clear(&self) {
+        lock(&self.jobs).clear();
     }
 }
 

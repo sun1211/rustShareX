@@ -128,5 +128,8 @@ fn unsafe_paths_are_refused() {
     );
     // A file that is no package imports nothing
     host.fs.seed(Path::new("/fx/bad.sxie"), b"not a zip");
-    assert!(host.files.import(Path::new("/fx/bad.sxie")).is_none());
+    assert_eq!(
+        host.files.import(Path::new("/fx/bad.sxie")).err(),
+        Some("not-a-zip")
+    );
 }

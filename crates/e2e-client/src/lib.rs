@@ -6,11 +6,14 @@
 #![forbid(unsafe_code)]
 
 pub mod client;
+pub mod editor;
+pub mod effects;
 pub mod failure;
 pub mod harness;
 pub mod history_fixture;
 pub mod hotkeys;
 pub mod mock_http;
+pub mod pin;
 pub mod pipeline;
 pub mod png;
 pub mod screens;

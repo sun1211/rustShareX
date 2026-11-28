@@ -294,7 +294,10 @@ impl EditorHost {
             .map_err(|e| DownloadError::Failed(e.to_string()))?;
         // A failing status is reported with its number
         if !(200..300).contains(&response.status) {
-            return Err(DownloadError::Failed(format!("HTTP {}", response.status)));
+            return Err(DownloadError::Failed(format!(
+                "Response status code does not indicate success: {}.",
+                response.status
+            )));
         }
         let image = sx_codecs::decode_image(&response.body, true).map_err(|_| DownloadError::NotAnImage)?;
         Ok(Opened { path: None, image })

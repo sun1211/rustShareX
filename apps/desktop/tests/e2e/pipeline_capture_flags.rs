@@ -183,9 +183,20 @@ fn runs_an_active_external_program_on_the_saved_file() {
 
 /// Covers: [F-PIPE-10][FS-06-01] PinToScreen opens a pin window with the captured picture
 #[test]
-#[ignore = "the pin window is built by B-27 (pin to screen)"]
 fn opens_a_pin_window_with_the_captured_picture() {
-    panic!("not ported yet: see the ignore reason");
+    run_test(&APP, &options(), "pipeline_capture_flags", "pin", |s| {
+        configure_pipeline(&mut s.client, &s.personal_folder, &json!({}))?;
+        // The capture is started without waiting: the open pin window keeps the UI from settling
+        sx_e2e_client::pipeline::start_capture(&mut s.client, "PinToScreen")?;
+        // The pin shows the 320 x 200 capture inside its frame (picture + 2 px border + 10 px shadow each side)
+        let state = sx_e2e_client::pin::wait_new_pin(&mut s.client, 0)?;
+        let size = sx_e2e_client::pin::size(&state);
+        // The pin window is closed before the assert: the app is shared and an open pin keeps the UI busy for later cases
+        trigger_job(&mut s.client, "pin.close_all", json!({}))?;
+        assert_eq!(size, (344, 224));
+        Ok(())
+    })
+    .unwrap();
 }
 
 /// Covers: [F-PIPE-16][FS-06-01] CopyFileToClipboard puts the saved file (not its pixels) on the clipboard as a file reference

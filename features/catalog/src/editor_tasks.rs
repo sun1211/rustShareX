@@ -50,11 +50,17 @@ impl EditorTasks {
             }
             // A task whose pixels are gone cannot be edited; the answer path ends it
             let image = self.pipeline.task_image(record.id).map(|i| (*i).clone());
+            // A beautify step opens the same editor with the Background panel already showing
+            let beautify = record
+                .steps
+                .as_ref()
+                .and_then(|steps| steps.get(record.cursor))
+                .is_some_and(|step| step.kind == "beautify");
             self.hub.open(SessionRequest {
                 task: Some(record.id.0),
                 image,
                 path: None,
-                beautify: false,
+                beautify,
             });
             count += 1;
         }

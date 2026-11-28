@@ -33,7 +33,8 @@ pub struct EditorWindow {
     preview_texture: Option<TextureHandle>,
     preview_version: u64,
     pub(super) exit_dialog: bool,
-    show_exit_confirmation: bool,
+    pub(super) show_exit_confirmation: bool,
+    pub(super) settings: crate::hub::EditorSettings,
     pub(super) mac: bool,
     pub(super) chrome: ChromeUi,
     saved_toolbar: Option<Vec<sx_editor_core::ToolbarItemOptions>>,
@@ -41,6 +42,8 @@ pub struct EditorWindow {
     pub(super) path: Option<String>,
     pub(super) start: crate::start::StartScreen,
     pub(super) new_image: Option<crate::start::NewImageDraft>,
+    pub(super) history_mark: (usize, usize),
+    pub(super) inline: Option<super::inline_text::InlineEdit>,
 }
 
 impl EditorWindow {
@@ -54,6 +57,7 @@ impl EditorWindow {
             preview_version: 0,
             exit_dialog: false,
             show_exit_confirmation: true,
+            settings: crate::hub::EditorSettings::default(),
             mac,
             chrome: ChromeUi::default(),
             saved_toolbar: None,
@@ -61,6 +65,8 @@ impl EditorWindow {
             path: None,
             start: crate::start::StartScreen::default(),
             new_image: None,
+            history_mark: (0, 0),
+            inline: None,
         }
     }
 
@@ -124,6 +130,9 @@ impl EditorWindow {
             // One effect per action
             match action {
                 Action::Start(action) => self.run_start(action, ctx, cx),
+                Action::Menu("flatten") => self.flatten(),
+                Action::Menu("toggleToolbars") => self.toggle_toolbars(),
+                Action::Menu("paste") if !self.state.clipboard.has_content() => self.paste_system_image(),
                 Action::Menu(id) => run_menu_command(&mut self.state, id),
                 Action::Exit(answer) => self.answer_exit(answer, cx),
             }
@@ -134,13 +143,22 @@ impl EditorWindow {
     fn apply_bars(&mut self, actions: Vec<BarAction>, cx: &mut WindowCx<'_>) {
         // One effect per action
         for action in actions {
+            // An insert that adds an annotation raises the "inserted" notice
+            let inserting = matches!(action, BarAction::Insert(_)) && self.chrome.incoming.is_some();
+            let before = self.state.core.annotations().len();
             // Only the host-owned results need more than the state
-            match apply_bar_action(&mut self.state, &mut self.chrome, action, self.mac) {
+            let host_call = apply_bar_action(&mut self.state, &mut self.chrome, action, self.mac);
+            // One effect per host call
+            match host_call {
                 Some(HostCall::ToolbarSaved(options)) => self.saved_toolbar = Some(options),
                 Some(HostCall::File(command)) => self.run_file(command, cx),
                 Some(HostCall::Bar(kind)) => self.run_bar(kind, cx),
                 Some(HostCall::Background(control)) => self.run_background(control),
                 None => {}
+            }
+            // The picture went in: say so
+            if inserting && self.state.core.annotations().len() > before {
+                self.chrome.notice = Some(cx.i18n.tr_or("editor-notice-inserted", "Image inserted."));
             }
         }
         // The panel's pixels live only while it is open
@@ -152,13 +170,24 @@ impl EditorWindow {
     }
 
     /// Opens the emoji picker when the emoji tool asked for it.
-    fn drain_host_events(&mut self) {
+    fn drain_host_events(&mut self, cx: &mut WindowCx<'_>) {
         let events = std::mem::take(&mut self.state.host_events);
         // Keep what this window does not handle for the next consumer
         for event in events {
-            // The emoji tool opens the picker
+            // The emoji tool opens the picker, the Image tool asks for its file
             if matches!(event, EditorEvent::EmojiRequested { .. }) {
                 open_emoji(&mut self.chrome);
+            } else if matches!(event, EditorEvent::ImageRequested { .. }) {
+                self.request_image(cx);
+            } else if let EditorEvent::TextCreationRequested { draft, point } = event {
+                self.open_text_creation(draft, point);
+            } else if let EditorEvent::EditAnnotation(annotation) = event {
+                self.open_text_edit(&annotation);
+            } else if let EditorEvent::ToolOptionsChanged(options) = event {
+                // The host saves the options the user just changed
+                if let Some(link) = self.link.as_ref() {
+                    link.hub.publish_options(*options);
+                }
             } else {
                 self.state.host_events.push(event);
             }
@@ -174,7 +203,12 @@ impl EditorWindow {
         let mut leave = false;
         // An Escape the editor did not use (no crop or text to cancel) leaves the editor
         for event in &events {
-            leave |= !self.state.handle(event, now) && is_escape(event);
+            let used = self.state.handle(event, now);
+            leave |= !used && is_escape(event);
+            // A key the canvas did not use may be a window shortcut (copy, save, hide the toolbars)
+            if let (false, CanvasEvent::KeyDown { code, mods }) = (used, event) {
+                self.window_key(code, *mods, cx);
+            }
         }
         // Escape asks when something is unsaved
         if leave {
@@ -237,6 +271,7 @@ impl WindowContent for EditorWindow {
 
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         self.sync_link(ui.ctx());
+        self.apply_probe_commands();
         self.handle_close_request(ui.ctx());
         self.upload(ui.ctx());
         // The effect dialog's preview is requested after its pause and replaces the picture while open
@@ -255,7 +290,8 @@ impl WindowContent for EditorWindow {
             i18n: cx.i18n,
             view: &view,
             texture: self.preview_texture.as_ref().or(self.texture.as_ref()),
-            bars: Some(&bars),
+            // Hidden toolbars take their dialogs with them: the canvas is drawn alone
+            bars: (!self.state.toolbars_hidden).then_some(&bars),
         };
         let frame = show_editor(ui, &draw);
         // The canvas decides what the input means; its size decides the viewport
@@ -264,6 +300,10 @@ impl WindowContent for EditorWindow {
         }
         self.apply(frame.actions, ui.ctx(), cx);
         self.apply_bars(frame.bar_actions, cx);
-        self.drain_host_events();
+        self.show_inline_text(ui.ctx(), frame.canvas.as_ref().map(|(rect, _)| *rect));
+        self.drain_host_events(cx);
+        self.auto_copy_on_history();
+        // The e2e probe sees the state after this frame's input
+        self.publish_probe(frame.canvas.as_ref().map(|(rect, _)| *rect));
     }
 }

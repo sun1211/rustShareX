@@ -5,6 +5,7 @@ use crate::model::{StepReport, StepSpec};
 use crate::pipeline::plan::{plan_file_steps, plan_image_steps, plan_text_steps};
 use crate::pipeline::store::{Pipeline, PipelineHooks};
 use crate::pipeline::{file_steps as f, image_steps as i};
+use crate::policy::ensure_persisted;
 use crate::registry::{RegistryError, StepCx, StepExecutor, StepRegistry};
 use std::sync::Arc;
 use sx_contracts::flags::AfterCaptureTasks;
@@ -80,7 +81,14 @@ pub fn register(
                     || s.flags(),
                     |bits| AfterCaptureTasks::from_bits_truncate(bits as u32),
                 );
-            plan_image_steps(flags, s.has_active_actions)
+            let mut steps = plan_image_steps(flags, s.has_active_actions);
+            // A capture uploads only when the flag asks and the upload step exists.
+            if p.upload_enabled() && flags.contains(AfterCaptureTasks::UPLOAD_IMAGE_TO_HOST) {
+                steps.push(StepSpec::new("upload"));
+                // Upload is risky: the capture reaches the disk before it.
+                steps = ensure_persisted(steps, true);
+            }
+            steps
         }),
     )?;
     let p = Arc::clone(pipe);
@@ -88,7 +96,12 @@ pub fn register(
         PLAN_FILE,
         Arc::new(move |_| {
             let s = p.settings();
-            plan_file_steps(s.flags(), s.has_active_actions, s.auto_clear_clipboard)
+            let mut steps = plan_file_steps(s.flags(), s.has_active_actions, s.auto_clear_clipboard);
+            // The file uploads only when the flag asks and the upload step exists.
+            if p.upload_enabled() && s.flags().contains(AfterCaptureTasks::UPLOAD_IMAGE_TO_HOST) {
+                steps.push(StepSpec::new("upload"));
+            }
+            steps
         }),
     )?;
     let p = Arc::clone(pipe);
@@ -96,7 +109,12 @@ pub fn register(
         PLAN_TEXT,
         Arc::new(move |_| {
             let s = p.settings();
-            plan_text_steps(s.text_task_save_as_file, s.auto_clear_clipboard)
+            let mut steps = plan_text_steps(s.text_task_save_as_file, s.auto_clear_clipboard);
+            // A text task exists to upload its text.
+            if p.upload_enabled() {
+                steps.push(StepSpec::new("upload"));
+            }
+            steps
         }),
     )?;
     // Only now does the pipeline count as on: a failed registration leaves it off.

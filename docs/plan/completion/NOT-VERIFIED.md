@@ -22,3 +22,10 @@ manual step and an owner. Remove a row only after it is run and the result is re
 | B-27 R6-06 | Several simultaneous pin windows (newest only today); task-menu "pin" action and the two toast e2e cases (still `#[ignore]`) | after the toast in B-30 | B-30 |
 | B-22..B-27 | Windows and Linux e2e runs | `cargo xtask e2e --suite <name>` on each OS | D lane |
 | B-22..B-27 | Red phase not captured for: `bars_ui`, `pickers`, `options_bar`, `fs14_editor`, effects headless code, viewer UI, `pin_pipeline`, `ui_states`, `clipboard_menu` | cannot be recovered; the later cases keep their own red phase | note only |
+
+## Visual parity with `$TS` (open, reported 2026-11-29)
+
+- Cause: baselines were generated from this app, never compared with `$TS` (`git show 6f1119d1:apps/desktop/e2e/visual/mac/<id>.dark.png`).
+- Fixed: the theme mode now overrides the OS preference (`Theme::apply`), so the app no longer paints light fills on a light-mode Mac.
+- Still different: editor floating toolbar/options/bottom pills and dotted-grid canvas (S-ED-01); main window hotkeys page, nav icons, spacing (S-SHELL-01); other screens unchecked.
+- Next: per-screen pass against the `$TS` PNGs, then a diff gate against them. Command: `cargo xtask e2e --suite visual_shell --suite visual_editor`.

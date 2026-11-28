@@ -6410,6 +6410,7 @@ name = "sharex-desktop"
 version = "0.0.0"
 dependencies = [
  "eframe",
+ "image",
  "png 0.17.16",
  "serde_json",
  "sx-beautify",
@@ -6420,6 +6421,8 @@ dependencies = [
  "sx-contracts",
  "sx-control",
  "sx-e2e-client",
+ "sx-editor-core",
+ "sx-effects",
  "sx-feature-auto-capture",
  "sx-feature-capture",
  "sx-feature-editor",
@@ -6445,6 +6448,7 @@ dependencies = [
  "sx-settings-model",
  "sx-sharex-json",
  "sx-shell",
+ "zip",
 ]
 
 [[package]]
@@ -6942,6 +6946,7 @@ dependencies = [
 name = "sx-e2e-client"
 version = "0.0.0"
 dependencies = [
+ "png 0.17.16",
  "serde_json",
  "sx-control",
  "sx-test-support",
@@ -7314,6 +7319,7 @@ dependencies = [
 name = "sx-feature-upload"
 version = "0.0.0"
 dependencies = [
+ "getrandom 0.4.3",
  "serde",
  "serde_json",
  "sx-config",
@@ -7652,10 +7658,13 @@ dependencies = [
 name = "sx-uploaders"
 version = "0.0.0"
 dependencies = [
+ "num-bigint 0.4.8",
  "serde_json",
  "sx-contracts",
  "sx-http-codec",
  "sx-test-support",
+ "sxd-document",
+ "sxd-xpath",
 ]
 
 [[package]]

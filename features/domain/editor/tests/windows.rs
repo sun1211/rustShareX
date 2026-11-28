@@ -248,5 +248,5 @@ fn windows_empty_clipboard_shows_the_error_line() {
     rig.hub.open(SessionRequest::default());
     let mut h = harness(rig);
     click(&mut h, "editor-start-clipboard");
-    assert!(h.query_by_label("The clipboard has no image.").is_some());
+    assert!(h.query_by_label("Clipboard does not contain an image.").is_some());
 }

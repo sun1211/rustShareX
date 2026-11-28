@@ -112,6 +112,32 @@ pub struct StartupState {
     pub pick_file: bool,
 }
 
+/// The bounds of `entry` for `state` with its settings: the window resizes around its centre when the options say so.
+fn resized_bounds(entry: &PinEntry, state: &PinState) -> Option<PinRect> {
+    let next = pin_window_size(state, entry.picture.size(), &entry.settings);
+    // Only a placed window has bounds to change
+    let b = entry.bounds?;
+    // Keep the centre fixed when the options ask for it, else keep the corner
+    let at = if entry.settings.keep_center_location {
+        pin_keep_center_position(
+            PinPoint { x: b.x, y: b.y },
+            PinSize {
+                width: b.width,
+                height: b.height,
+            },
+            next,
+        )
+    } else {
+        PinPoint { x: b.x, y: b.y }
+    };
+    Some(PinRect {
+        x: at.x,
+        y: at.y,
+        width: next.width,
+        height: next.height,
+    })
+}
+
 /// Everything behind the lock.
 struct Inner {
     stack: Vec<PinEntry>,
@@ -213,6 +239,8 @@ impl PinHub {
         // The pin that opened the dialog takes the new options too
         if let Some(entry) = pin.and_then(|id| inner.stack.iter_mut().find(|e| e.id == id)) {
             entry.settings = settings;
+            // A new border or shadow size changes the window around the same picture
+            entry.bounds = resized_bounds(entry, &entry.state);
         }
         self.changed(&mut inner);
         // The writer is infallible for plain trees; a failure leaves the settings untouched
@@ -349,28 +377,7 @@ impl PinHub {
             // Nothing to do for a closed pin
             return;
         };
-        let next = pin_window_size(&state, entry.picture.size(), &entry.settings);
-        // Only a placed window has bounds to change
-        if let Some(b) = entry.bounds {
-            let at = if entry.settings.keep_center_location {
-                pin_keep_center_position(
-                    PinPoint { x: b.x, y: b.y },
-                    PinSize {
-                        width: b.width,
-                        height: b.height,
-                    },
-                    next,
-                )
-            } else {
-                PinPoint { x: b.x, y: b.y }
-            };
-            entry.bounds = Some(PinRect {
-                x: at.x,
-                y: at.y,
-                width: next.width,
-                height: next.height,
-            });
-        }
+        entry.bounds = resized_bounds(entry, &state);
         entry.state = state;
         self.changed(&mut inner);
     }

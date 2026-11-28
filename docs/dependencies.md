@@ -29,7 +29,7 @@ Seeded from architect §19.3 (SD1–SD6) and report §6. Status `planned` = chos
 | `zune-jpeg`, `gif`, `webp` | Originally planned codec crates; not used (own GIF codec, `image` decodes the rest) | MIT/Apache-2.0 | libs/codecs | pure | R3-03 | dropped |
 | `zip` | Archives, `.sxcu` bundles, backups (`deflate-flate2-zlib-rs` only: no bzip2/zstd/lzma/AES, so no C code) | MIT | libs/zip-safe | pure | SD5 / R2-07 | in use |
 | `quick-xml` | XML (settings, XPath input); `libs/history-format` reads `History.xml` with it (no features) | MIT | libs | pure | SD5 / R2-09 | in use (`libs/history-format`) |
-| `sxd-xpath`, `sxd-document` | XPath 1.0 for custom uploaders (`sxd-document` parses the XML the expression runs on) | MIT/Apache-2.0 | libs/sxcu | pure | ADR 0016 | in use (`libs/sxcu`) |
+| `sxd-xpath`, `sxd-document` | XPath 1.0 for custom uploaders (`sxd-document` parses the XML the expression runs on) | MIT/Apache-2.0 | libs/sxcu, libs/uploaders | pure | ADR 0016 | in use (`libs/sxcu`, `libs/uploaders` destinations that answer XML) |
 | `fancy-regex`, `regex` | .NET-compatible and plain regex (`regex` in use: contracts redaction, tools-data ping parsing; `fancy-regex` in use: `libs/sxcu` `{regex:}` with a backtrack limit) | MIT/Apache-2.0 | libs | pure | ADR 0016 | in use |
 | `rusqlite` (bundled) | History database | MIT | features/domain/history, platform | **C** (SQLite) | ADR 0011 | in use (platform `native/shell`, R5-01) |
 | `global-hotkey`, `tray-icon`, `muda` | Hotkeys, tray, menus | MIT/Apache-2.0 | platform (`native`) | pure (Linux: GTK) | SD5 / RS3 | in use (platform `native/desktop`, R5-04) |

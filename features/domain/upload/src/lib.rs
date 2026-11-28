@@ -11,9 +11,11 @@ pub mod choices;
 pub mod commands;
 pub mod config;
 pub mod custom;
+pub mod custom_destinations;
 pub mod doc;
 pub mod mega;
 pub mod pages;
+pub mod platform_mega;
 pub mod prompts;
 pub mod providers;
 pub mod state;
@@ -39,8 +41,8 @@ use sx_uploaders::validate::validate_destination;
 /// The message of a test upload while the task pipeline has not registered its engine.
 const NO_ENGINE: &str = "The upload engine is not available yet.";
 
-/// The message of every MEGA call until the protocol is implemented (R7-10).
-const NO_MEGA: &str = "MEGA is not available in this build yet.";
+/// The message of every MEGA call without a platform HTTP client.
+const NO_MEGA: &str = "MEGA needs the network, which is not available here.";
 
 /// Entropy for the URL syntax test: a xorshift stream seeded from the clock (the syntax test needs no secure randomness).
 struct ClockRandom {
@@ -110,11 +112,11 @@ struct Parts {
     version: String,
     registry: Arc<Registry>,
     engine: Arc<dyn UploadEngine>,
-    mega: Arc<dyn MegaClient>,
+    mega: Option<Arc<dyn MegaClient>>,
     net: Option<Net>,
 }
 
-/// The MEGA client until R7-10 implements the protocol: every call says so.
+/// The MEGA client without a platform: every call says so.
 struct UnavailableMega;
 
 impl MegaClient for UnavailableMega {
@@ -173,7 +175,7 @@ impl Upload {
             version: version.to_owned(),
             registry: Arc::new(Registry::new()),
             engine: Arc::new(NoEngine),
-            mega: Arc::new(UnavailableMega),
+            mega: None,
             net: None,
         })
     }
@@ -187,7 +189,7 @@ impl Upload {
             version: version.to_owned(),
             registry: Arc::new(Registry::new()),
             engine: Arc::new(NoEngine),
-            mega: Arc::new(UnavailableMega),
+            mega: None,
             net: None,
         })
     }
@@ -207,7 +209,10 @@ impl Upload {
 
     /// The same feature talking to MEGA through `mega`.
     pub fn with_mega(self, mega: Arc<dyn MegaClient>) -> Self {
-        Self::build(Parts { mega, ..self.parts })
+        Self::build(Parts {
+            mega: Some(mega),
+            ..self.parts
+        })
     }
 
     /// The same feature with the account flows running over the platform's HTTP client, launcher and loopback receiver.
@@ -251,10 +256,17 @@ impl Upload {
                 receiver: Arc::clone(&net.receiver),
             }))
         });
-        let actions = Arc::new(DestinationActions::new(
-            parts.store.clone(),
-            Arc::clone(&parts.mega),
-        ));
+        // An injected client wins; with the platform the real protocol runs; otherwise every call says MEGA is unavailable
+        let mega: Arc<dyn MegaClient> = match (&parts.mega, &parts.net) {
+            (Some(injected), _) => Arc::clone(injected),
+            (None, Some(net)) => Arc::new(platform_mega::PlatformMega::new(
+                Arc::clone(&net.http),
+                Arc::clone(&parts.clock),
+                Arc::new(platform_mega::SystemEntropy),
+            )),
+            (None, None) => Arc::new(UnavailableMega),
+        };
+        let actions = Arc::new(DestinationActions::new(parts.store.clone(), mega));
         Self {
             env: UploadEnv(Arc::new(UploadDeps {
                 config,

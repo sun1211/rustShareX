@@ -64,6 +64,11 @@ impl Theme {
     /// Installs the theme into the context: visuals, spacing, text styles. Widgets read it back with
     /// [`Theme::current`].
     pub fn apply(&self, ctx: &egui::Context) {
+        // The mode wins over the OS preference, otherwise a light OS paints the dark palette's text on light fills
+        ctx.set_theme(match self.mode {
+            Mode::Dark => egui::ThemePreference::Dark,
+            Mode::Light => egui::ThemePreference::Light,
+        });
         style::apply(ctx, self);
         // A glyph no font has (a script the bundled fonts lack) draws a box instead of aborting the frame
         ctx.set_missing_glyph_policy(egui::MissingGlyphPolicy::Tofu);

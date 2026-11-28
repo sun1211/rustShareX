@@ -193,6 +193,8 @@ pub struct EffectsView {
     pub preview_millis: u64,
     /// The failure of the last render.
     pub preview_error: Option<String>,
+    /// Why the last dropped package was refused.
+    pub import_error: Option<String>,
     /// Opened with a picture.
     pub tool_mode: bool,
     /// The packager.
@@ -527,6 +529,7 @@ pub fn build_view(session: &EffectsSession) -> EffectsView {
         preview_size: session.preview.image.as_ref().map(|i| (i.width(), i.height())),
         preview_millis: session.preview.millis,
         preview_error: session.preview.error.clone(),
+        import_error: session.import_error.clone(),
         tool_mode: session.tool_mode,
         packager: get_packager(session),
         confirm: session.confirm.is_some(),

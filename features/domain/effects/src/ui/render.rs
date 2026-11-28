@@ -904,7 +904,22 @@ fn render_preview(ui: &mut Ui, draw: &Draw<'_>) {
     if let Some(message) = &draw.view.preview_error {
         render_preview_error(ui, draw, message);
     }
+    // A refused package says why, until the next import
+    if let Some(code) = &draw.view.import_error {
+        render_import_error(ui, draw, code);
+    }
     render_preview_canvas(ui, draw);
+}
+
+/// Why a dropped package was refused.
+fn render_import_error(ui: &mut Ui, draw: &Draw<'_>, code: &str) {
+    let text = draw.i18n.tr_args(
+        "fx-import-invalid",
+        &[("code", MessageArg::Text(code.to_owned()))],
+        None,
+    );
+    status_icon(ui, draw.theme, "s-fx-import-error", StatusKind::Error, &text);
+    ui.label(text);
 }
 
 /// The message of a failed render.

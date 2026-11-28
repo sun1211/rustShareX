@@ -240,15 +240,18 @@ fn render_toolbar_icon(
 
 /// The options window body.
 pub fn render_options(ui: &mut Ui, look: &Look<'_>, draft: &mut OptionsDraft) -> Option<OptionsAction> {
-    // Draws the three groups of the dialog and returns the footer action
-    ui.vertical(|ui| {
+    // The footer stays at the bottom of the window; the groups scroll above it when the window is short
+    let action = egui::Panel::bottom("pin-opt-footer")
+        .show(ui, |ui| render_options_buttons(ui, look))
+        .inner;
+    egui::ScrollArea::vertical().show(ui, |ui| {
         render_options_size(ui, look, draft);
         render_options_placement(ui, look, draft);
         render_options_appearance(ui, look, draft);
         render_options_minimize(ui, look, draft);
         ui.label(look.i18n.tr("pin-opt-hint"));
     });
-    render_options_buttons(ui, look)
+    action
 }
 
 /// One labelled number.

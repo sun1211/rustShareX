@@ -17,6 +17,11 @@ pub fn code_of(key: Key) -> Option<String> {
         Key::Plus | Key::Equals => "Equal".to_owned(),
         Key::Minus => "Minus".to_owned(),
         Key::Space => "Space".to_owned(),
+        // egui names the arrows `Up`; the web-style codes the editor's key table knows say `ArrowUp`
+        Key::ArrowUp => "ArrowUp".to_owned(),
+        Key::ArrowDown => "ArrowDown".to_owned(),
+        Key::ArrowLeft => "ArrowLeft".to_owned(),
+        Key::ArrowRight => "ArrowRight".to_owned(),
         Key::Num0
         | Key::Num1
         | Key::Num2
@@ -208,4 +213,24 @@ pub fn answer_exit(answer: ExitAnswer) -> bool {
         DocumentSession::answer_exit(answer),
         crate::session::ExitStep::Close { .. }
     )
+}
+
+#[cfg(test)]
+mod arrow_tests {
+    use super::code_of;
+    use egui::Key;
+
+    /// Covers: [F-ED-07] the arrow keys reach the editor's key table with the web-style codes it knows (the nudge)
+    #[test]
+    fn arrows_are_named_as_the_key_table_knows_them() {
+        // One iteration per arrow
+        for (key, code) in [
+            (Key::ArrowUp, "ArrowUp"),
+            (Key::ArrowDown, "ArrowDown"),
+            (Key::ArrowLeft, "ArrowLeft"),
+            (Key::ArrowRight, "ArrowRight"),
+        ] {
+            assert_eq!(code_of(key).as_deref(), Some(code));
+        }
+    }
 }

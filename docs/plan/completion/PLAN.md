@@ -1726,7 +1726,7 @@ Blockers: -
 
 ### Lane B · UI critical path: widgets → shell → E2E harness → every screen and its E2E suite
 
-Current step: B-28 (B-22..B-27 done; B-12 unblocked by OI-B1)
+Current step: B-29 (B-22..B-28 done; B-12 unblocked by OI-B1)
 Last completed: B-21 (2026-11-28; `cargo xtask ci` exit 0, 75 e2e suites 457 results; trace R5-21 e2e 6 ids, 0 gaps)
 Next action: B-22 (R6-01, needs C-21 done) or B-12 (R5-11 region overlay, per-display `scaleDipRect`)
 
@@ -1760,7 +1760,7 @@ Next action: B-22 (R6-01, needs C-21 done) or B-12 (R5-11 region overlay, per-di
 | B-25 R6-04 | DONE | pass (2026-11-28): `cargo xtask ci` exit 0; trace R6-04 32 ids 0 gaps; catalog flow fs14_editor; e2e editor_start 3/3; ImageEditor/ImageBeautifier out of pending (handoffs/R6-04.md) | NOT VERIFIED: manual screenshot vs $TS; Win/Linux e2e |
 | B-26 R6-05 | DONE | pass (2026-11-28): `cargo xtask ci` exit 0; trace R6-05 7 ids 0 gaps; e2e image_effects_window 3/3; ImageEffects out of pending (handoffs/R6-05.md) | NOT VERIFIED: manual screenshot vs $TS; Win/Linux e2e |
 | B-27 R6-06 | DONE | pass (2026-11-28): `cargo xtask ci` exit 0; trace R6-06 46 ids 0 gaps; pin geometry (C-23 pin part) ported; e2e pin_to_screen 2/2, image_viewer 1/1; 6 jobs out of pending (handoffs/R6-06.md) | NOT VERIFIED: manual screenshot vs $TS; Win/Linux e2e |
-| B-28 R6-07 | TODO | | |
+| B-28 R6-07 | DONE | trace 0 gaps; ~130 cases pass, 15 ignored with owners | handoffs/R6-07.md; NOT-VERIFIED.md |
 | B-29 R7-12 | TODO | | waits for C-7 |
 | B-30 R7-13 | TODO | | waits for C-15 |
 | B-31 R7-14 | TODO | | |
@@ -1792,7 +1792,7 @@ Blockers: -
 
 ### Lane C · Headless: composition tests, uploads, benchmarks, process streaming, library tails, fuzz, oracle
 
-Current step: C-8 (R7-06)
+Current step: C-17
 Last completed: C-21 (2026-11-27; `cargo xtask ci` exit 0)
 Next action: C-8 (R7-06) · `libs/uploaders` / `features/domain/upload` destinations · per the C-8 spec · its check command; also extend `features/domain/upload/tests/robustness.rs` to the 12 account/MEGA commands
 
@@ -1805,14 +1805,14 @@ Next action: C-8 (R7-06) · `libs/uploaders` / `features/domain/upload` destinat
 | C-5 R2-08 | DONE | pass (2026-11-27): `cargo xtask ci` exit 0; AES (FIPS 197 vectors, mutation-checked) + OAuth registrations table (empty until ADR 0015); 3 http tests | Live MEGA/S3 runs NOT VERIFIED (need credentials). |
 | C-6 R7-02 | DONE | pass (2026-11-27): `cargo xtask ci` exit 0; `libs/uploaders/src/stream.rs`, 5 tests; trace R7-02 15 ids | FS-10-01..11 open until C-7. |
 | C-7 R7-04 | DONE | pass (2026-11-27): `cargo xtask ci` exit 0; upload Feature (config, accounts, MEGA, custom, settings bridge, test command); trace R7-04 20 ids 0 gaps | Left to later cards: real custom-uploader engine, MEGA protocol (R7-10), provider logins (R7-06..11), `import_opened` dialog. Robustness test not yet extended to the 12 new commands. Live OAuth/MEGA NOT VERIFIED. |
-| C-8 R7-06 | TODO | | |
-| C-9 R7-07 | TODO | | |
-| C-10 R7-08 | TODO | | |
-| C-11 R7-09 | TODO | | |
-| C-12 R7-10 | TODO | | |
-| C-13 R7-11 | TODO | | |
-| C-14 R7-03 | TODO | | |
-| C-15 R7-05 | TODO | | |
+| C-8 R7-06 | DONE | trace 0 gaps | handoffs/R7-06.md |
+| C-9 R7-07 | DONE | trace 0 gaps | handoffs/R7-07.md |
+| C-10 R7-08 | DONE | trace 0 gaps | handoffs/R7-08.md |
+| C-11 R7-09 | DONE | trace 0 gaps | handoffs/R7-09.md |
+| C-12 R7-10 | DONE | trace 0 gaps | handoffs/R7-10.md |
+| C-13 R7-11 | DONE | trace 0 gaps | handoffs/R7-11.md |
+| C-14 R7-03 | DONE | trace 0 gaps | handoffs/R7-03.md |
+| C-15 R7-05 | DONE | trace 0 gaps | handoffs/R7-05.md |
 | C-16 R3-18 | DONE | pass | 286 budget rows: 3 encode, 281 effects at 1080p, 50 annotations on 4K (full and 512x512 region), `xtask budget`, `.github/workflows/bench.yml`. Rust is faster than `$TS` on every row above 1 ms (PNG 353 vs 1513, JPEG 110 vs 531, GIF 2053 vs 9677, editor 20.9 vs 565 ms); see handoffs/R3-18.md. No editor-core bench (no `$TS` key). |
 | C-17 R1-11 | TODO | | |
 | C-18 R8-01/07/08 | TODO | | |

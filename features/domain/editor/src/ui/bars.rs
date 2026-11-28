@@ -210,6 +210,12 @@ pub struct BarsView {
     pub customize: Option<CustomizeView>,
     /// The Image effects panel, the operation and effect dialogs and the notice.
     pub panels: Option<super::panels::PanelsView>,
+    /// A crop region waits for Apply or Cancel (quick crop off).
+    pub crop_bar: bool,
+    /// The shadow popup (right click on the shadow toggle) with the saved shadow values.
+    pub shadow: Option<ShadowView>,
+    /// The favourite effects as (id, name), listed by a right click on Image effects.
+    pub favorites: Vec<(String, String)>,
 }
 
 /// What the host must do (the handlers belong to the session and window cards).
@@ -264,6 +270,27 @@ pub enum BarAction {
     Panel(super::panels::PanelAction),
     /// A control of the Background panel.
     Background(crate::background::BackgroundControl),
+    /// The crop bar's Apply button.
+    CropApply,
+    /// The crop bar's Cancel button.
+    CropCancel,
+    /// A right click on the shadow toggle opens or closes the shadow popup.
+    ShadowPopup,
+}
+
+/// The shadow popup's values.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ShadowView {
+    /// Shadow colour as hex.
+    pub color: String,
+    /// Blur radius.
+    pub blur: f64,
+    /// Opacity 0..1.
+    pub opacity: f64,
+    /// Horizontal offset.
+    pub offset_x: f64,
+    /// Vertical offset.
+    pub offset_y: f64,
 }
 
 /// An action of the customisation dialog.
@@ -458,10 +485,11 @@ fn file_rows(recent: &[String], i18n: &I18n) -> Vec<FileRow> {
 pub fn build_bars(state: &EditorState, ui: &ChromeUi, mac: bool, task_mode: bool, i18n: &I18n) -> BarsView {
     let fonts = vec![state.core.style().font_family.clone()];
     let options = option_controls(&state.core, &fonts);
+    let shadow = shadow_view(state);
     BarsView {
         toolbar: toolbar_entries(&state.core, ui.background_open, ui.effects_open, mac, i18n),
         file_menu: file_rows(&ui.recent_files, i18n),
-        panel: panel_view(state, ui, &options),
+        panel: panel_view(state, ui, &with_shadow_color(&options, shadow.as_ref())),
         options,
         bottom: bottom_bar(
             state.viewport().zoom,
@@ -476,7 +504,51 @@ pub fn build_bars(state: &EditorState, ui: &ChromeUi, mac: bool, task_mode: bool
         insert: ui.incoming.as_ref().map(|image| insert_view(image, i18n)),
         customize: ui.customize.as_ref().map(|draft| customize_view(draft, i18n)),
         panels: super::panels::build_panels(state, ui),
+        // Quick crop applies on release; otherwise the open region waits for a button
+        crop_bar: !state.core.tool_options().quick_crop && state.core.crop_overlay().is_some(),
+        shadow,
+        favorites: favorite_rows(state, ui),
     }
+}
+
+/// The shadow popup's values, while it is open.
+fn shadow_view(state: &EditorState) -> Option<ShadowView> {
+    // Closed popup: nothing to draw
+    if !state.chrome.shadow_popup {
+        return None;
+    }
+    let o = state.core.tool_options();
+    Some(ShadowView {
+        color: o.shadow_color_hex.clone(),
+        blur: o.shadow_blur_radius,
+        opacity: o.shadow_opacity,
+        offset_x: o.shadow_offset_x,
+        offset_y: o.shadow_offset_y,
+    })
+}
+
+/// The bar's controls plus the shadow colour, so the colour panel can edit it.
+fn with_shadow_color(options: &[Control], shadow: Option<&ShadowView>) -> Vec<Control> {
+    let mut all = options.to_vec();
+    // The popup's colour is a colour control like the others
+    if let Some(shadow) = shadow {
+        all.push(Control::Color {
+            id: "shadow-color",
+            label: "Shadow color",
+            hex: shadow.color.clone(),
+        });
+    }
+    all
+}
+
+/// The favourite effects the Image effects button lists.
+fn favorite_rows(state: &EditorState, ui: &ChromeUi) -> Vec<(String, String)> {
+    ui.fx
+        .groups(&state.core)
+        .into_iter()
+        .find(|g| g.id == sx_editor_core::BrowserGroupId::Favorites)
+        .map(|g| g.effects.into_iter().map(|e| (e.id, e.name)).collect())
+        .unwrap_or_default()
 }
 
 /// A toolbar button's effect on the state.
@@ -639,6 +711,9 @@ fn run_emoji(state: &mut EditorState, ui: &mut ChromeUi, action: BarAction) {
         | BarAction::Opacity(_)
         | BarAction::Insert(_)
         | BarAction::InsertClose
+        | BarAction::CropApply
+        | BarAction::CropCancel
+        | BarAction::ShadowPopup
         | BarAction::Customize(_) => {}
     }
 }
@@ -676,6 +751,14 @@ pub fn apply_bar_action(
         BarAction::Customize(a) => return run_customize(state, ui, a, mac),
         BarAction::Panel(a) => super::panels::apply_panel_action(state, ui, a),
         BarAction::Background(c) => return Some(HostCall::Background(c)),
+        BarAction::CropApply => {
+            state.core.confirm_crop();
+            state.session.on_changed();
+        }
+        BarAction::CropCancel => {
+            state.core.cancel_crop();
+        }
+        BarAction::ShadowPopup => state.chrome.shadow_popup = !state.chrome.shadow_popup,
     }
     None
 }
@@ -683,8 +766,12 @@ pub fn apply_bar_action(
 /// The colour a control shows.
 fn option_hex(state: &EditorState, id: &str) -> String {
     let fonts = Vec::new();
-    option_controls(&state.core, &fonts)
+    let mut controls = option_controls(&state.core, &fonts);
+    // The shadow popup's colour is not a control of the bar
+    controls.extend(with_shadow_color(&[], shadow_view(state).as_ref()));
+    controls
         .into_iter()
+        // The colour control with this id gives its hex
         .find_map(|c| match c {
             Control::Color { id: cid, hex, .. } if cid == id => Some(hex),
             Control::Color { .. }

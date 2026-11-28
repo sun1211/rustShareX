@@ -8,7 +8,10 @@ publish.workspace = true
 [dependencies]
 sx-contracts = { path = "../../crates/contracts", version = "0.0.0" }
 sx-http-codec = { path = "../http-codec", version = "0.0.0" }
+sxd-document.workspace = true
+sxd-xpath.workspace = true
 serde_json.workspace = true
+num-bigint.workspace = true
 
 [dev-dependencies]
 sx-test-support = { path = "../../crates/test-support", version = "0.0.0" }

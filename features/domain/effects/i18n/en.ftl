@@ -40,6 +40,7 @@ fx-preview = Preview
 fx-preview-size = { $width } × { $height }
 fx-preview-time = { $millis } ms
 fx-preview-error = The preview failed: { $message }
+fx-import-invalid = The package is not valid ({ $code }).
 fx-preview-empty = No preview yet.
 fx-open-image = Open image
 fx-clipboard = Copy to clipboard

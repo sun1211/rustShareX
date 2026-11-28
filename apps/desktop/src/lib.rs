@@ -88,6 +88,7 @@ pub fn run(args: &[String]) -> i32 {
     #[cfg(feature = "e2e")]
     let platform = {
         let mut platform = platform;
+        e2e::register_screen(Arc::clone(&platform.capturer));
         // A fixture that cannot load is logged and the real screens stay
         if let Some(folder) = e2e_fakes::E2eFakes::from_env(&env).fake_capture {
             // The fixture's displays replace both the display list and the capturer
@@ -105,12 +106,17 @@ pub fn run(args: &[String]) -> i32 {
             launcher: sx_platform::fake::RecordingLauncher::new(),
             sound: sx_platform::fake::RecordingSoundPlayer::new(),
             hotkeys: sx_platform::fake::FakeGlobalHotkeys::new(),
+            dialogs: sx_platform::fake::ScriptedDialogs::new(),
+            printer: sx_platform::fake::RecordingPrinter::new(),
         };
         platform.clipboard = Arc::new(fakes.clipboard.clone());
         platform.launcher = Arc::new(fakes.launcher.clone());
         platform.sound = Arc::new(fakes.sound.clone());
         // Global hotkeys are faked too: the real ones would grab keys of the developer's machine
         platform.hotkeys = Arc::new(fakes.hotkeys.clone());
+        // Native pickers and the printer are scripted: a real dialog would block the test for ever
+        platform.dialogs = Arc::new(fakes.dialogs.clone());
+        platform.printer = Arc::new(fakes.printer.clone());
         // Secrets stay in memory: the real Keychain blocks startup on an unlock prompt and holds the developer's data
         platform.secure_store = Arc::new(sx_platform::fake::MemorySecureStore::new());
         e2e::register_fakes(fakes);
@@ -177,6 +183,7 @@ fn show(
         pin,
         viewer,
         editor,
+        presets,
     } = composed;
     let personal = personal.to_path_buf();
     let pipeline_for_editor = Arc::clone(&pipeline);
@@ -318,6 +325,12 @@ fn show(
             }));
             // Step 12: the control channel, only in an e2e build and only when both variables are set
             #[cfg(feature = "e2e")]
+            e2e::register_editor(editor.clone());
+            #[cfg(feature = "e2e")]
+            e2e::register_pin(pin.clone());
+            #[cfg(feature = "e2e")]
+            e2e::register_viewer(viewer.clone());
+            #[cfg(feature = "e2e")]
             let hook = e2e::start(
                 &ctx,
                 shell.quit_intent(),
@@ -350,6 +363,10 @@ fn show(
                 personal,
                 Box::new(move |message| settings_log.info(message)),
             ));
+            // The effect presets of the settings reach the after-capture effects step
+            app.add_frame_hook(presets.frame_hook());
+            // The editor options of the settings reach the window
+            app.add_frame_hook(editor_host::settings_hook(editor.clone()));
             // Tasks waiting for the editor get a session; finished sessions answer their task
             app.add_frame_hook(editor_host::frame_hook(
                 sx_catalog::editor_tasks::EditorTasks::new(editor.clone(), Arc::clone(&pipeline_for_editor)),

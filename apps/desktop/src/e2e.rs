@@ -90,6 +90,10 @@ pub struct Fakes {
     pub sound: sx_platform::fake::RecordingSoundPlayer,
     /// The global hotkeys (registrations and injected presses).
     pub hotkeys: sx_platform::fake::FakeGlobalHotkeys,
+    /// The file, folder and colour pickers: a test queues each answer, an empty queue is a cancel.
+    pub dialogs: sx_platform::fake::ScriptedDialogs,
+    /// The printer: the jobs it was given.
+    pub printer: sx_platform::fake::RecordingPrinter,
 }
 
 /// The fakes of this process, set once before the platform is composed.
@@ -99,6 +103,221 @@ static FAKES: OnceLock<Fakes> = OnceLock::new();
 pub fn register_fakes(fakes: Fakes) {
     // A second registration is ignored: the first bundle is the one in use
     let _ = FAKES.set(fakes);
+}
+
+/// The real screen capturer, kept for the screenshots of secondary windows.
+static SCREEN: OnceLock<Arc<dyn sx_platform::capture::ScreenCapturer>> = OnceLock::new();
+
+/// Registers the real screen capturer (before a capture fixture replaces it in the platform).
+pub fn register_screen(capturer: Arc<dyn sx_platform::capture::ScreenCapturer>) {
+    // A second registration is ignored: the first capturer is the one in use
+    let _ = SCREEN.set(capturer);
+}
+
+/// `app.windowshot` (the client's `screenshot` of a secondary window): eframe cannot read back an immediate viewport, so the window's
+/// content rectangle is cropped out of a real screen capture. `None` leaves the main window to the bridge.
+fn window_shot(ctx: Context, params: &Value) -> Option<Result<Value, String>> {
+    let name = params["viewport"].as_str().filter(|n| *n != "main")?;
+    // Without a capturer the bridge answers (and times out for an immediate viewport)
+    let capturer = SCREEN.get()?;
+    let id = eframe::egui::ViewportId::from_hash_of(name);
+    // The window's content rectangle in points, and the points-to-pixels factor
+    let (rect, ppp) = ctx.input_for(id, |i| {
+        let info = i.viewport();
+        (info.inner_rect, info.native_pixels_per_point.unwrap_or(1.0))
+    });
+    // A window not yet placed has no rectangle to crop to
+    let Some(rect) = rect else {
+        // Tell the caller which viewport is unplaced
+        return Some(Err(format!("viewport `{name}` has no window rectangle")));
+    };
+    // The shot is a crop of the screen, so any window on top of this one (an IDE, a terminal) would be in it:
+    // raise the window first and give the OS time to restack
+    ctx.send_viewport_cmd_to(id, eframe::egui::ViewportCommand::Focus);
+    std::thread::sleep(std::time::Duration::from_millis(400));
+    let request = sx_platform::capture::DisplayCaptureRequest::default();
+    // Capture every display, then crop the window out of the one that holds it
+    let frames = match capturer.capture_displays(&request, &sx_contracts::cancel::CancelToken::default()) {
+        Ok(frames) => frames,
+        // A failed capture is reported as is
+        Err(error) => return Some(Err(error.to_string())),
+    };
+    // The window's top-left corner and size in physical pixels
+    let (left, top) = (f64::from(rect.min.x * ppp), f64::from(rect.min.y * ppp));
+    let (width, height) = (
+        (rect.width() * ppp).round() as usize,
+        (rect.height() * ppp).round() as usize,
+    );
+    // The display that holds the window's corner
+    let Some(frame) = frames.iter().find(|f| {
+        left >= f.bounds.x
+            && top >= f.bounds.y
+            && left < f.bounds.x + f.bounds.width
+            && top < f.bounds.y + f.bounds.height
+    }) else {
+        // A window off every display cannot be captured
+        return Some(Err(format!("no display holds the window `{name}`")));
+    };
+    // The crop origin inside that display's picture
+    let (ox, oy) = (
+        (left - frame.bounds.x).round() as usize,
+        (top - frame.bounds.y).round() as usize,
+    );
+    let stride = frame.image.width as usize * 4;
+    let mut rgba = Vec::with_capacity(width * height * 4);
+    // Copy the window's rows, clipping at the display's edge
+    for row in oy..(oy + height).min(frame.image.height as usize) {
+        let start = row * stride + ox * 4;
+        let end = (start + width * 4).min((row + 1) * stride);
+        rgba.extend_from_slice(&frame.image.data[start..end]);
+    }
+    let rows = rgba.len() / (width * 4).max(1);
+    // Encoding failure is reported to the caller
+    let png = match sx_control::png_rgba(width as u32, rows as u32, &rgba) {
+        Ok(png) => png,
+        // Nothing to answer without a PNG
+        Err(error) => return Some(Err(error)),
+    };
+    // An optional path keeps a copy for the failure bundle
+    if let Some(path) = params["path"].as_str() {
+        // A failed copy only loses the bundle file
+        let _ = std::fs::write(path, &png);
+    }
+    Some(Ok(
+        json!({"width": width, "height": rows, "png": sx_control::base64(&png)}),
+    ))
+}
+
+/// The editor hub of this process, set once when the app is composed.
+static EDITOR: OnceLock<sx_feature_editor::EditorHub> = OnceLock::new();
+
+/// Registers the editor hub for `editor.probe` and `editor.pixel`.
+pub fn register_editor(hub: sx_feature_editor::EditorHub) {
+    // Switching the probe on makes the window publish its state every frame
+    hub.enable_probe();
+    // A second registration is ignored: the first hub is the one in use
+    let _ = EDITOR.set(hub);
+}
+
+/// The pin hub of this process, set once when the app is composed.
+static PIN: OnceLock<sx_feature_pin::PinHub> = OnceLock::new();
+
+/// Registers the pin hub for `pin.probe`.
+pub fn register_pin(hub: sx_feature_pin::PinHub) {
+    // A second registration is ignored: the first hub is the one in use
+    let _ = PIN.set(hub);
+}
+
+/// `pin.probe`: the pins (newest last) with scale, opacity, bounds and picture size, plus the start-up and options windows.
+fn pin_extension(hub: sx_feature_pin::PinHub) -> Extension {
+    // One method; anything else is not ours
+    Arc::new(move |method, _params| {
+        // Only `pin.probe` is answered here
+        if method != "pin.probe" {
+            return None;
+        }
+        // Geometry and state only: never the picture or any path
+        let pins: Vec<Value> = hub
+            .entries()
+            .iter()
+            .map(|e| {
+                json!({
+                    "id": e.id,
+                    "scale": e.state.scale,
+                    "opacity": e.state.opacity,
+                    "minimized": e.state.minimized,
+                    "imageWidth": e.picture.width(),
+                    "imageHeight": e.picture.height(),
+                    "bounds": e.bounds.map(|b| json!({"x": b.x, "y": b.y, "width": b.width, "height": b.height})),
+                })
+            })
+            .collect();
+        let startup = hub.startup();
+        let options = hub.options();
+        Some(Ok(json!({
+            "count": pins.len(),
+            "pins": pins,
+            "startupOpen": startup.open && !startup.hidden,
+            "startupError": startup.error.map(|m| m.key()),
+            "awaitingRegion": hub.is_awaiting_region(),
+            "optionsOpen": hub.options_open(),
+            "options": {
+                "initialScale": options.initial_scale,
+                "initialOpacity": options.initial_opacity,
+                "borderSize": options.border_size,
+                "border": options.border,
+                "shadow": options.shadow,
+            },
+        })))
+    })
+}
+
+/// The viewer hub of this process, set once when the app is composed.
+static VIEWER: OnceLock<sx_feature_viewer::ViewerHub> = OnceLock::new();
+
+/// Registers the viewer hub for `viewer.probe`.
+pub fn register_viewer(hub: sx_feature_viewer::ViewerHub) {
+    // A second registration is ignored: the first hub is the one in use
+    let _ = VIEWER.set(hub);
+}
+
+/// `viewer.probe`: the open sessions and what the window drew (zoom, window and monitor rectangles).
+fn viewer_extension(hub: sx_feature_viewer::ViewerHub) -> Extension {
+    Arc::new(move |method, _params| {
+        // Only `viewer.probe` is answered here
+        if method != "viewer.probe" {
+            return None;
+        }
+        let current = hub.current();
+        let session = current.and_then(|id| hub.session(id));
+        let probe = hub.probe();
+        // Counts and geometry only: never a path or a picture
+        Some(Ok(json!({
+            "open": current.is_some(),
+            "sessions": hub.count(),
+            "count": session.as_ref().map_or(0, |s| s.files.len()),
+            "index": session.as_ref().map_or(0, |s| s.index),
+            "zoom": probe.zoom,
+            "window": probe.window,
+            "monitor": probe.monitor,
+        })))
+    })
+}
+
+/// `editor.probe` (the window state of the last frame) and `editor.pixel` (one pixel of the document picture).
+fn editor_extension(hub: sx_feature_editor::EditorHub) -> Extension {
+    // One arm per editor method; anything else is not ours
+    Arc::new(move |method, params| match method {
+        // The state snapshot; null while no editor window has drawn
+        "editor.probe" => Some(Ok(hub.probe().map_or(Value::Null, |p| p.json))),
+        // A core command the window applies on its next frame (`{op: style|select|deselect, ...}`)
+        "editor.core" => {
+            hub.push_command(params.clone());
+            Some(Ok(json!("queued")))
+        }
+        // The RGBA of one pixel of the picture
+        "editor.pixel" => {
+            let at = |key: &str| params.get(key).and_then(Value::as_u64).unwrap_or(0);
+            let (x, y) = (at("x"), at("y"));
+            // No picture published yet means no pixel to answer
+            let Some(image) = hub.probe().and_then(|p| p.image) else {
+                // Answer null instead of failing the probe
+                return Some(Ok(Value::Null));
+            };
+            // Outside the picture there is no pixel
+            if x >= u64::from(image.width()) || y >= u64::from(image.height()) {
+                return Some(Ok(Value::Null));
+            }
+            // Four bytes per pixel, rows top to bottom
+            let offset = ((y * u64::from(image.width()) + x) * 4) as usize;
+            // A missing byte range (a short buffer) reads as null
+            Some(Ok(match image.data().get(offset..offset + 4) {
+                Some(px) => json!([px[0], px[1], px[2], px[3]]),
+                None => Value::Null,
+            }))
+        }
+        _ => None,
+    })
 }
 
 /// The width and height in a PNG's IHDR chunk.
@@ -118,7 +337,9 @@ fn fakes_extension(fakes: Fakes) -> Extension {
     use sx_platform::fake::LaunchCall;
     use sx_platform::sound::Sound;
     // One arm per fake method; anything else is not ours
-    Arc::new(move |method, params| match method {
+    Arc::new(move |method, params| {
+        // One arm per fake method of the platform
+        match method {
         // What the clipboard holds, one kind at a time
         "platform.fake.clipboard.read" => {
             let image = fakes.clipboard.read_image().ok().flatten();
@@ -139,6 +360,26 @@ fn fakes_extension(fakes: Fakes) -> Extension {
                 "imageSize": size,
                 "files": files,
             })))
+        }
+        // A test puts text, or the PNG at `file`, on the clipboard; no text and no file empties it
+        "platform.fake.clipboard.write" => {
+            // The clipboard source: text, a PNG file, or neither
+            let result: Result<(), String> = match (params.get("text").and_then(Value::as_str), params.get("file").and_then(Value::as_str)) {
+                // Text wins when both are given
+                (Some(text), _) => fakes.clipboard.write_text(text).map_err(|e| e.to_string()),
+                // A file that can be read becomes the clipboard image
+                (None, Some(file)) => match std::fs::read(file) {
+                    Ok(bytes) => fakes.clipboard.write_image(&bytes).map_err(|e| e.to_string()),
+                    // An unreadable file is the caller's mistake
+                    Err(error) => return Some(Err(error.to_string())),
+                },
+                // The inherent clear of the recording fake empties it
+                (None, None) => {
+                    fakes.clipboard.clear();
+                    Ok(())
+                }
+            };
+            Some(result.map(|()| json!("written")))
         }
         // The launcher calls, oldest first
         "platform.fake.shell.log" => Some(Ok(Value::Array(
@@ -176,14 +417,65 @@ fn fakes_extension(fakes: Fakes) -> Extension {
                 json!({ "pressed": fakes.hotkeys.press_accelerator(accelerator) }),
             ))
         }
+        // `{kind: open|save|folder|color, path | color}` queues the answer of the next picker; no path is a cancel
+        "platform.fake.dialogs.answer" => {
+            let path = params["path"].as_str().map(std::path::PathBuf::from);
+            // One queue per picker kind
+            match params["kind"].as_str().unwrap_or_default() {
+                "open" => fakes.dialogs.answer_open(path.into_iter().collect()),
+                "save" => fakes.dialogs.answer_save(path),
+                "folder" => fakes.dialogs.answer_folder(path),
+                "color" => {
+                    // A colour answer is four bytes; anything else is a cancel
+                    let bytes: Vec<u8> = params["color"]
+                        .as_array()
+                        .map(|a| a.iter().filter_map(|v| v.as_u64().map(|n| n as u8)).collect())
+                        .unwrap_or_default();
+                    fakes.dialogs.answer_color(<[u8; 4]>::try_from(bytes).ok());
+                }
+                // A dialog kind the fake does not script is the caller's mistake
+                other => return Some(Err(format!("unknown dialog kind `{other}`"))),
+            }
+            Some(Ok(json!("queued")))
+        }
+        // The titles of the pickers shown, oldest first
+        "platform.fake.dialogs.shown" => Some(Ok(Value::Array(
+            fakes
+                .dialogs
+                .shown()
+                .into_iter()
+                .map(|d| json!({ "title": d.title, "fileName": d.file_name, "extensions": d.extensions }))
+                .collect(),
+        ))),
+        // The print jobs: picture size and copies only, never pixels
+        "platform.fake.print.log" => Some(Ok(Value::Array(
+            fakes
+                .printer
+                .jobs()
+                .into_iter()
+                .map(|(width, height, settings)| {
+                    json!({ "width": width, "height": height, "copies": settings.copies })
+                })
+                .collect(),
+        ))),
         // A reset empties every recorder so a test starts clean
         "app.reset" => {
             fakes.clipboard.clear();
             fakes.launcher.clear();
             fakes.sound.clear();
+            fakes.dialogs.clear();
+            fakes.printer.clear();
+            // An editor session left over by the last test is cancelled, which closes its window
+            if let Some(hub) = EDITOR.get() {
+                // Nothing active means nothing to close
+                if let Some(active) = hub.active() {
+                    hub.finish(active.id, sx_feature_editor::hub::SessionOutcome::Cancelled);
+                }
+            }
             Some(Ok(json!("reset")))
         }
         _ => None,
+    }
     })
 }
 
@@ -283,6 +575,34 @@ pub fn start(
         Some(fakes) => chain(tray_ext, fakes_extension(fakes.clone())),
         None => tray_ext,
     };
+    // The editor probe joins when the app registered its hub
+    let extension = match EDITOR.get() {
+        Some(hub) => chain(extension, editor_extension(hub.clone())),
+        None => extension,
+    };
+    // The pin probe joins when the app registered its hub
+    let extension = match PIN.get() {
+        Some(hub) => chain(extension, pin_extension(hub.clone())),
+        None => extension,
+    };
+    // The viewer probe joins when the app registered its hub
+    let extension = match VIEWER.get() {
+        Some(hub) => chain(extension, viewer_extension(hub.clone())),
+        None => extension,
+    };
+    // Secondary windows are shot from the real screen
+    let shot_ctx = ctx.clone();
+    let extension = chain(
+        Arc::new(move |method, params| {
+            // Only `app.windowshot` is answered here
+            if method == "app.windowshot" {
+                window_shot(shot_ctx.clone(), params)
+            } else {
+                None
+            }
+        }),
+        extension,
+    );
     let router = Router::new(ui, Arc::clone(&queue), quit_fn).with_extension(extension);
     // A port that cannot be bound is logged; the app still runs
     let server = match sx_control::start(&config, router) {

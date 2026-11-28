@@ -99,13 +99,13 @@ fn first(h: &Harness<'_, Rig>) -> u8 {
     h.state().state.core.source_image().unwrap().data()[0]
 }
 
-/// Covers: [F-ED-26][S-ED-01] the operations list shows a button per operation
+/// Covers: [F-ED-26][S-ED-01] the old operations panel is not mounted: no operation button is drawn
 #[test]
-fn operations_state_lists_every_operation() {
+fn operations_state_has_no_separate_panel() {
     let h = harness(Rig::new());
-    // Every operation has its button
+    // No operation has a panel button; they run from the browser
     for op in sx_feature_editor::operations::IMAGE_OPERATIONS {
-        assert!(has(&h, &format!("op-{}-button", op.id.key())), "{}", op.id.key());
+        assert!(!has(&h, &format!("op-{}-button", op.id.key())), "{}", op.id.key());
     }
 }
 
@@ -113,7 +113,7 @@ fn operations_state_lists_every_operation() {
 #[test]
 fn operations_state_runs_a_parameterless_operation() {
     let mut h = harness(Rig::new());
-    click(&mut h, "op-rotate-cw-button");
+    click(&mut h, "fx-item-manipulations-rotate_90_clockwise");
     assert_eq!(h.state().state.core.canvas_size(), (300, 400));
     assert_eq!(
         h.state().chrome.notice.as_deref(),
@@ -125,7 +125,7 @@ fn operations_state_runs_a_parameterless_operation() {
 #[test]
 fn resize_image_state_keeps_the_ratio_and_applies() {
     let mut h = harness(Rig::new());
-    click(&mut h, "op-resize-image-button");
+    click(&mut h, "fx-item-manipulations-resize_image");
     assert!(
         has(&h, "op-resize-image") && has(&h, "op-width") && has(&h, "op-height") && has(&h, "op-keep-ratio")
     );
@@ -143,7 +143,7 @@ fn resize_image_state_keeps_the_ratio_and_applies() {
 fn resize_canvas_state_cancels() {
     // The four margins and the colour are there
     let mut h = harness(Rig::new());
-    click(&mut h, "op-resize-canvas-button");
+    click(&mut h, "fx-item-manipulations-resize_canvas");
     // Each field of the dialog
     for id in ["op-top", "op-right", "op-bottom", "op-left", "op-background"] {
         assert!(has(&h, id), "{id}");
@@ -157,7 +157,7 @@ fn resize_canvas_state_cancels() {
 #[test]
 fn rotate_state_shows_angle_and_auto_resize() {
     let mut h = harness(Rig::new());
-    click(&mut h, "op-rotate-custom-button");
+    click(&mut h, "fx-item-manipulations-rotate_custom_angle");
     assert!(has(&h, "op-angle") && has(&h, "op-auto-resize"));
     click(&mut h, "op-apply");
     // The default 15° with auto resize grows the canvas
@@ -168,7 +168,7 @@ fn rotate_state_shows_angle_and_auto_resize() {
 #[test]
 fn auto_crop_state_shows_the_tolerance() {
     let mut h = harness(Rig::new());
-    click(&mut h, "op-auto-crop-button");
+    click(&mut h, "fx-item-manipulations-auto_crop_image");
     assert!(has(&h, "op-tolerance") && has(&h, "op-apply"));
 }
 

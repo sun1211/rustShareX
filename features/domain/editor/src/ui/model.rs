@@ -79,8 +79,9 @@ pub fn build_view(
         can_redo: state.core.can_redo(),
         has_selection: state.core.selected_annotation().is_some(),
         has_annotations: !state.core.annotations().is_empty(),
-        can_paste: state.clipboard.has_content(),
-        toolbars_hidden: false,
+        // Paste also reads the system clipboard (Original: `OnPasteRequested` checks files and bitmaps first)
+        can_paste: true,
+        toolbars_hidden: state.toolbars_hidden,
     };
     EditorView {
         screen: state.session.screen(),

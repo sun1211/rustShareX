@@ -375,6 +375,11 @@ impl EditorCore {
             _ => {
                 // Number, shape and effect tools keep their own colours; shapes take the toolbar style
                 a.stroke_color.clone_from(&style.selected_color);
+                a.stroke_width = style.stroke_width;
+                // Lines, arrows and freehand strokes have no fill; the closed shapes, balloon and step do
+                if !matches!(tool, EditorTool::Line | EditorTool::Arrow | EditorTool::Freehand) {
+                    a.fill_color.clone_from(&style.fill_color);
+                }
             }
         }
         // A balloon's transparent fill would hide the text: pick black or white against the border colour

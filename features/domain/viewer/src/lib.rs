@@ -7,7 +7,7 @@ pub mod session;
 pub mod ui;
 
 pub use feature::{Viewer, ViewerDeps, ViewerEnv, ViewerState};
-pub use session::{ViewerHub, ViewerRequest, ViewerSession};
+pub use session::{ViewerHub, ViewerProbe, ViewerRequest, ViewerSession};
 
 /// The English strings of the viewer window (Fluent).
 pub const VIEWER_EN: &str = include_str!("../i18n/en.ftl");

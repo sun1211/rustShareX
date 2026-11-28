@@ -9,6 +9,7 @@
 //! this crate stays free of the operating system.
 
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use sx_http_codec::content_types::get_mime_type;
 use sx_http_codec::multipart::{File, FileBody, Part, create_multipart};
@@ -199,8 +200,10 @@ pub struct Requester<'a> {
     on_progress: Option<&'a (dyn Fn(u64, u64) + Sync)>,
     errors: Mutex<UploaderErrors>,
     last: Mutex<Option<ResponseInfo>>,
+    /// The raw body of the last answer (binary answers such as MEGA's completion token are not text).
+    last_bytes: Mutex<Vec<u8>>,
     /// Original: `ReturnResponseOnError`: a failed file upload still carries the response text.
-    pub return_response_on_error: bool,
+    return_response_on_error: AtomicBool,
 }
 
 impl<'a> Requester<'a> {
@@ -212,7 +215,8 @@ impl<'a> Requester<'a> {
             on_progress: None,
             errors: Mutex::new(UploaderErrors::new()),
             last: Mutex::new(None),
-            return_response_on_error: false,
+            last_bytes: Mutex::new(Vec::new()),
+            return_response_on_error: AtomicBool::new(false),
         }
     }
 
@@ -227,9 +231,40 @@ impl<'a> Requester<'a> {
         self.errors.lock().map(|e| e.clone()).unwrap_or_default()
     }
 
+    /// Original: `ReturnResponseOnError = value`: a failed file upload keeps the response text (Imgur reads its error from it).
+    pub fn set_return_response_on_error(&self, value: bool) {
+        self.return_response_on_error.store(value, Ordering::Relaxed);
+    }
+
+    /// Whether a failed file upload keeps the response text.
+    fn returns_response_on_error(&self) -> bool {
+        self.return_response_on_error.load(Ordering::Relaxed)
+    }
+
+    /// Original: `Errors.Add`: a destination's own error text goes to the end of the list.
+    pub fn add_error(&self, text: &str) {
+        // A poisoned lock means another thread panicked; the error is dropped rather than propagating the panic
+        if let Ok(mut errors) = self.errors.lock() {
+            errors.add(text, None);
+        }
+    }
+
+    /// Original: `Errors.AddFirst`: the destination's own error goes before the transport's.
+    pub fn add_error_first(&self, text: &str) {
+        // A poisoned lock means another thread panicked; the error is dropped rather than propagating the panic
+        if let Ok(mut errors) = self.errors.lock() {
+            errors.add_first(text, None);
+        }
+    }
+
     /// The last response, also after a failed request.
     pub fn last(&self) -> Option<ResponseInfo> {
         self.last.lock().ok().and_then(|l| l.clone())
+    }
+
+    /// The raw body of the last answer (empty before any answer).
+    pub fn last_bytes(&self) -> Vec<u8> {
+        self.last_bytes.lock().map(|b| b.clone()).unwrap_or_default()
     }
 
     /// The failed request's text goes to the errors (Original: `ProcessError`).
@@ -322,6 +357,10 @@ impl<'a> Requester<'a> {
                 // Remember the response, also a failing one
                 if let Ok(mut last) = self.last.lock() {
                     *last = Some(info.clone());
+                }
+                // The raw body stays available for binary answers
+                if let Ok(mut bytes) = self.last_bytes.lock() {
+                    *bytes = reply.response.body.clone();
                 }
                 // A status outside 2xx is an error unless the caller wants the response anyway
                 if !info.is_success && !options.allow_non_2xx {
@@ -458,7 +497,7 @@ impl<'a> Requester<'a> {
         // A response means the request itself worked; the destination decides whether the URL is there
         if let Some(info) = &info {
             result.is_success = !info.response_text.is_empty();
-        } else if self.return_response_on_error {
+        } else if self.returns_response_on_error() {
             // A failed upload keeps the response text when the caller asked for it
             result.response = self.last().map(|l| l.response_text);
         }
@@ -515,7 +554,7 @@ impl<'a> Requester<'a> {
         // 3. The original calls any answered request a success (the caller reads the body)
         result.is_success = info.is_some();
         // A failed request can still carry the response text when the caller asked for it
-        if info.is_none() && self.return_response_on_error {
+        if info.is_none() && self.returns_response_on_error() {
             result.response = self.last().map(|l| l.response_text);
         }
         result.errors = self.errors();

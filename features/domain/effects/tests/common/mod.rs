@@ -63,7 +63,7 @@ impl EffectsHost for FakeHost {
     fn package(&self, preset: &ImagePreset, assets: &str, output: &str, overwrite: bool) -> PackStatus {
         self.files.package(preset, assets, output, overwrite)
     }
-    fn import_package(&self, path: &str) -> Option<ImagePreset> {
+    fn import_package(&self, path: &str) -> Result<ImagePreset, &'static str> {
         self.files.import(Path::new(path))
     }
     fn browse(&self, kind: BrowseKind, _current: &str) -> Option<String> {

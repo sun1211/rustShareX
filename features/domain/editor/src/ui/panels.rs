@@ -61,7 +61,7 @@ pub struct FxDialogView {
 pub struct PanelsView {
     /// The side panel is shown (the toolbar's Image effects toggle).
     pub open: bool,
-    /// The operations, in order.
+    /// The operations, in order (the browser lists them; no separate panel draws them).
     pub ops: Vec<OperationRow>,
     /// The open operation dialog.
     pub op_dialog: Option<Draft>,

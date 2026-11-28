@@ -230,16 +230,10 @@ impl Pipeline {
     }
 }
 
-/// `beautify` and `image-effects` share their shape: the hook gives new pixels.
-pub(crate) fn beautify(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
-    // No pixels, no step.
-    let Some(image) = p.pixels(cx.task) else {
-        return missing();
-    };
-    from_hook("Beautify", p.hooks().beautify(&image), |new| {
-        p.update(cx.task, |slot| slot.image = Arc::new(new));
-        StepReport::done()
-    })
+/// `BeautifyImage`: the editor opens with the Background panel, then continues with its picture (as `annotate`).
+pub(crate) fn beautify(p: &Pipeline, s: &StepSpec, cx: &StepCx) -> StepReport {
+    // The framing is made in the editor, so the answer path is the annotate step's.
+    annotate(p, s, cx)
 }
 
 /// Applies the image effects; an empty result stops the task quietly.

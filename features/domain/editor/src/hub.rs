@@ -65,14 +65,60 @@ struct Inner {
     finished: u32,
 }
 
+/// What the e2e probe reads about the window: plain values, plus the picture the pixel questions are answered from.
+#[derive(Clone, Default)]
+pub struct ProbeData {
+    /// The window's counters, ids and geometry (no pixels).
+    pub json: serde_json::Value,
+    /// The picture of the document, shared with the editor core.
+    pub image: Option<Arc<RgbaImage>>,
+}
+
 /// Callback that wakes the UI after a change.
 type Waker = Arc<dyn Fn() + Send + Sync>;
+
+/// The `ImageEditorOptions` the window obeys while it runs; the host copies them from the settings.
+///
+/// Original: `ImageEditorOptions.ShowExitConfirmation`, `ShowInsertImageDialog`, `AutoCloseEditorOnTask` and
+/// `AutoCopyImageToClipboard`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EditorSettings {
+    /// A dirty editor asks before it closes.
+    pub show_exit_confirmation: bool,
+    /// The Image tool asks where to put the picture.
+    pub show_insert_image_dialog: bool,
+    /// A task action closes the editor instead of notifying.
+    pub auto_close_editor_on_task: bool,
+    /// A loaded picture is copied to the clipboard.
+    pub auto_copy_image_to_clipboard: bool,
+    /// A crop region applies when the mouse is released; off, the crop bar asks.
+    pub quick_crop: bool,
+}
+
+impl Default for EditorSettings {
+    fn default() -> Self {
+        // The original's defaults: both dialogs on, nothing automatic
+        Self {
+            show_exit_confirmation: true,
+            show_insert_image_dialog: true,
+            auto_close_editor_on_task: false,
+            auto_copy_image_to_clipboard: false,
+            quick_crop: true,
+        }
+    }
+}
 
 /// Shared editor state; cheap to clone.
 #[derive(Clone, Default)]
 pub struct EditorHub {
+    settings: Arc<Mutex<EditorSettings>>,
     inner: Arc<Mutex<Inner>>,
     waker: Arc<Mutex<Option<Waker>>>,
+    probe: Arc<Mutex<Option<ProbeData>>>,
+    probe_on: Arc<std::sync::atomic::AtomicBool>,
+    commands: Arc<Mutex<VecDeque<serde_json::Value>>>,
+    options_out: Arc<Mutex<Option<sx_editor_core::ImageEditorOptions>>>,
+    options_seed: Arc<Mutex<Option<sx_editor_core::ImageEditorOptions>>>,
 }
 
 /// Locks, ignoring poison.
@@ -81,6 +127,39 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl EditorHub {
+    /// The window announces the options the user just changed; the host saves them (the newest announcement wins).
+    pub fn publish_options(&self, options: sx_editor_core::ImageEditorOptions) {
+        *lock(&self.options_out) = Some(options);
+    }
+
+    /// The options announced since the last call, for the host to save.
+    #[must_use]
+    pub fn take_options(&self) -> Option<sx_editor_core::ImageEditorOptions> {
+        lock(&self.options_out).take()
+    }
+
+    /// The options of the settings file for the window to start from (taken once).
+    pub fn seed_options(&self, options: sx_editor_core::ImageEditorOptions) {
+        *lock(&self.options_seed) = Some(options);
+    }
+
+    /// The seed the host offered, handed out once.
+    #[must_use]
+    pub fn take_seed(&self) -> Option<sx_editor_core::ImageEditorOptions> {
+        lock(&self.options_seed).take()
+    }
+
+    /// The host's copy of the editor settings; the window reads them every frame.
+    pub fn set_settings(&self, settings: EditorSettings) {
+        *lock(&self.settings) = settings;
+    }
+
+    /// The editor settings in force.
+    #[must_use]
+    pub fn settings(&self) -> EditorSettings {
+        *lock(&self.settings)
+    }
+
     /// Registers the callback that repaints the window.
     pub fn set_waker(&self, waker: Waker) {
         *lock(&self.waker) = Some(waker);
@@ -94,6 +173,40 @@ impl EditorHub {
         if let Some(wake) = waker {
             wake();
         }
+    }
+
+    /// Switches the e2e probe on: the window publishes its state every frame from now on (an e2e build only).
+    pub fn enable_probe(&self) {
+        self.probe_on.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// True once a probe reader exists, so a normal run builds no snapshots.
+    #[must_use]
+    pub fn probe_enabled(&self) -> bool {
+        self.probe_on.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// The window publishes its state for the probe.
+    pub fn publish_probe(&self, data: ProbeData) {
+        *lock(&self.probe) = Some(data);
+    }
+
+    /// Queues a core command the window applies on its next frame (an e2e build only; see `editor.core`).
+    pub fn push_command(&self, command: serde_json::Value) {
+        lock(&self.commands).push_back(command);
+        self.wake();
+    }
+
+    /// The commands queued since the last frame.
+    #[must_use]
+    pub fn take_commands(&self) -> Vec<serde_json::Value> {
+        lock(&self.commands).drain(..).collect()
+    }
+
+    /// The window state as of its last frame; `None` while no editor window has drawn.
+    #[must_use]
+    pub fn probe(&self) -> Option<ProbeData> {
+        lock(&self.probe).clone()
     }
 
     /// Queues a session; the window opens for the first one.

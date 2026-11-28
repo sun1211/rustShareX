@@ -5,15 +5,13 @@ use super::bars::BarAction;
 use super::bars_render::BarDraw;
 use super::panels::{FxDialogView, GroupView, ItemView, PanelAction, PanelsView, ParamValue};
 use crate::effects_browser::ParamRow;
-use crate::operations::{
-    AutoCropDraft, Draft, OperationRow, ResizeCanvasDraft, ResizeImageDraft, RotateDraft,
-};
+use crate::operations::{AutoCropDraft, Draft, ResizeCanvasDraft, ResizeImageDraft, RotateDraft};
 use egui::{Context, Ui};
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::widgets::{
     ButtonVariant, DialogSpec, MenuEntry, MenuItem, MenuKind, NumberFieldSpec, SelectOption, SelectSpec,
     SliderSpec, TextFieldSpec, TextKind, ToggleKind, button, context_menu, dialog, number_field, select,
-    separator, slider, text_field, toggle,
+    slider, text_field, toggle,
 };
 
 /// A translation with its English fallback.
@@ -57,47 +55,16 @@ fn render_notice(ui: &mut Ui, notice: &str) {
     });
 }
 
-/// The right-hand panel: the operations, then the effect browser.
+/// The right-hand panel: the effect browser (the operations run from it, as in `$TS`).
 fn render_side(ui: &mut Ui, draw: &BarDraw<'_>, view: &PanelsView, out: &mut Vec<BarAction>) {
     // The panel scrolls so the long browser stays reachable
     egui::Panel::right("editor-effects")
         .default_size(300.0)
         .show(ui, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {
-                render_operations(ui, draw, &view.ops, out);
-                separator(ui, draw.theme, "editor-effects-divider", false);
                 render_browser(ui, draw, view, out);
             });
         });
-}
-
-/// The Manipulations list.
-fn render_operations(ui: &mut Ui, draw: &BarDraw<'_>, rows: &[OperationRow], out: &mut Vec<BarAction>) {
-    ui.strong(text(draw, "editor-ops-title", "Manipulations"));
-    // One button per operation
-    for row in rows {
-        render_operation(ui, draw, row, out);
-    }
-}
-
-/// One operation button.
-fn render_operation(ui: &mut Ui, draw: &BarDraw<'_>, row: &OperationRow, out: &mut Vec<BarAction>) {
-    let id = format!("op-{}-button", row.id.key());
-    let label = text(draw, &format!("editor-op-{}", row.id.key()), row.label);
-    // A click starts the operation
-    if button(
-        ui,
-        draw.theme,
-        &id,
-        &label,
-        ButtonVariant::Picker,
-        false,
-        row.enabled,
-    )
-    .clicked()
-    {
-        push(out, PanelAction::Start(row.id));
-    }
 }
 
 /// The search box and the groups.

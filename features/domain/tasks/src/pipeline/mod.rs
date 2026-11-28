@@ -12,6 +12,7 @@ mod plan;
 mod register;
 mod settings;
 mod store;
+pub mod upload;
 
 pub use complete::{Complete, copy_text_of, is_image_file, result_text};
 pub use plan::{plan_file_steps, plan_image_steps, plan_text_steps};

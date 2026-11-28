@@ -26,6 +26,7 @@ pub mod insert_image;
 pub mod keys;
 pub mod operations;
 pub mod option_bar;
+pub mod options_io;
 pub mod overlay;
 pub mod session;
 pub mod start;

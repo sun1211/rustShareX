@@ -113,7 +113,7 @@ fn error_state_shows_the_message() {
     let mut rig = Rig::new();
     rig.start.fail(StartError::ClipboardEmpty);
     let h = harness(rig);
-    assert!(h.query_by_label("The clipboard has no image.").is_some());
+    assert!(h.query_by_label("Clipboard does not contain an image.").is_some());
 }
 
 /// Covers: [F-ED-02][S-ED-02] Load image from URL shows the inline box; Load stays off until the URL is valid

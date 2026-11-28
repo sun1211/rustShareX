@@ -205,8 +205,8 @@ fn failed_file_upload_keeps_the_response_only_when_asked() {
         .unwrap();
     assert_eq!(plain.response, None);
     let second_script = Script::new(vec![Ok((400, "reason"))]);
-    let mut second = Requester::new(&second_script, || 0.0);
-    second.return_response_on_error = true;
+    let second = Requester::new(&second_script, || 0.0);
+    second.set_return_response_on_error(true);
     let kept = second
         .send_file("https://h/up", &[1], "a.bin", "f", &FileOptions::default())
         .unwrap();

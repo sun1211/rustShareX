@@ -219,13 +219,21 @@ pub fn number_field(ui: &mut Ui, theme: &Theme, spec: &NumberFieldSpec<'_>, valu
     let focused = ui.memory(|m| m.has_focus(edit_id));
     let key_steps = take_number_steps(ui, is_keyboard_active(focused, spec.enabled));
     let mut text = load_buffer(ui, buffer_key, focused, &shown);
-    let (edit, up, down) = number_row(ui, theme, spec, edit_id, &mut text);
+    let (mut edit, up, down) = number_row(ui, theme, spec, edit_id, &mut text);
+    let before = *value;
     // Leaving the field commits the typed text (junk keeps the old value)
     commit_on_blur(&edit, &text, value, spec);
     let steps = key_steps + i32::from(up.clicked()) - i32::from(down.clicked());
     // Arrows and buttons move the value by whole steps
     apply_steps(steps, value, &mut text, spec, decimals);
-    let next = get_buffer_to_keep(edit.has_focus(), &text, *value, decimals);
+    // A commit on blur or a spinner step changed the value without a keystroke: the caller must hear of it
+    if (*value - before).abs() > f64::EPSILON {
+        edit.mark_changed();
+    }
+    // The edit's own focus (not `Response::has_focus`, which is false while the OS window is unfocused) decides
+    // whether the typed text survives to the next frame
+    let editing = ui.memory(|m| m.has_focus(edit_id));
+    let next = get_buffer_to_keep(editing, &text, *value, decimals);
     ui.data_mut(|d| d.insert_temp(buffer_key, next));
     publish_number(ui, &edit, spec, *value);
     edit
@@ -423,8 +431,9 @@ fn take_select_move(ui: &Ui, active: bool, selected: Option<usize>, flags: &[boo
 pub fn select(ui: &mut Ui, theme: &Theme, spec: &SelectSpec<'_>, selected: &mut Option<usize>) -> Response {
     // The closed box shows the selected label or the placeholder
     let (text, has_value) = get_select_text(spec, *selected);
-    let response = select_button(ui, theme, spec, text, has_value);
+    let mut response = select_button(ui, theme, spec, text, has_value);
     response.widget_info(|| WidgetInfo::labeled(accesskit::Role::ComboBox, spec.enabled, spec.label));
+    let before = *selected;
     let popup_id = Popup::default_response_id(&response);
     let open = Popup::is_id_open(ui.ctx(), popup_id);
     let flags = get_option_flags(spec.options);
@@ -437,6 +446,10 @@ pub fn select(ui: &mut Ui, theme: &Theme, spec: &SelectSpec<'_>, selected: &mut 
         .and_then(|r| r.inner);
     // A click on an enabled option selects it (the popup closes itself)
     *selected = picked.or(*selected);
+    // Callers read `changed()` for a new choice, so report it
+    if *selected != before {
+        response.mark_changed();
+    }
     a11y::annotate(ui.ctx(), &response, spec.id);
     a11y::set_expanded(ui.ctx(), &response, open);
     a11y::set_value(ui.ctx(), &response, text);
@@ -609,7 +622,9 @@ pub fn color_input(ui: &mut Ui, theme: &Theme, spec: &ColorInputSpec<'_>, color:
     if let Some(parsed) = logic::parse_hex_color(&text) {
         *color = parsed;
     }
-    let keep = get_color_buffer(edit.has_focus(), &text, *color);
+    // Memory focus, not `has_focus`: the latter is false while the OS window is unfocused and would drop the text
+    let editing = ui.memory(|m| m.has_focus(edit_id));
+    let keep = get_color_buffer(editing, &text, *color);
     ui.data_mut(|d| d.insert_temp(buffer_key, keep));
     // The edit is a named text input with the author's id
     a11y::annotate(ui.ctx(), &edit, spec.id);
@@ -720,6 +735,7 @@ pub fn slider(ui: &mut Ui, theme: &Theme, spec: &SliderSpec<'_>, value: &mut f64
     let value_w = get_value_width(spec.show_value);
     let track_size = Vec2::new((spec.width - value_w).max(40.0), H_MD);
     let decimals = logic::decimals_for_step(spec.step);
+    let before = *value;
     let inner = ui.horizontal(|ui| {
         let (rect, response) = ui.allocate_exact_size(track_size, get_slider_sense(spec.enabled));
         // Pointer first, then keys; both snap to the step grid
@@ -728,7 +744,11 @@ pub fn slider(ui: &mut Ui, theme: &Theme, spec: &SliderSpec<'_>, value: &mut f64
         show_slider_value(ui, theme, spec, *value, decimals);
         response
     });
-    let response = inner.inner;
+    let mut response = inner.inner;
+    // Callers read `changed()`: a pointer or key move of the value must report it
+    if (*value - before).abs() > f64::EPSILON {
+        response.mark_changed();
+    }
     response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Slider, spec.enabled, spec.label));
     // The range is published sorted so an inverted slider still reads correctly
     a11y::annotate(ui.ctx(), &response, spec.id);

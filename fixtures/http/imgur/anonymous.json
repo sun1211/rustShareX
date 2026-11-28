@@ -1,0 +1,15 @@
+{
+  "source": "$TS packages/core/test/uploaders/destinations/imgur.test.ts › anonymous: posts the image with the client id and maps page link, thumbnail and deletion URL",
+  "request": {
+    "method": "POST",
+    "url": "https://api.imgur.com/3/upload",
+    "headers": { "Authorization": "Client-ID CID" },
+    "body": { "kind": "multipart", "fields": {}, "files": [{ "name": "image", "filename": "shot.png" }] }
+  },
+  "response": {
+    "status": 200,
+    "headers": { "content-type": "application/json" },
+    "body": "{\"data\":{\"id\":\"abc\",\"link\":\"https://i.imgur.com/abc.png\",\"deletehash\":\"DH\"},\"success\":true,\"status\":200}"
+  },
+  "expect": { "url": "https://imgur.com/abc", "thumbnail_url": "https://i.imgur.com/abcs.jpg", "deletion_url": "https://imgur.com/delete/DH" }
+}

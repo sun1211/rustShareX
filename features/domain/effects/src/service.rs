@@ -6,10 +6,10 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use sx_effects::{ImagePreset, export_preset_package, import_preset_package};
+use sx_effects::{EffectError, ImagePreset, export_preset_package, import_preset_package};
 use sx_platform::fs::FileSystem;
 use sx_sharex_json::Value;
-use sx_zip_safe::{SxieAsset, is_image_file_name, is_path_in_folder};
+use sx_zip_safe::{SxieAsset, SxieErrorCode, is_image_file_name, is_path_in_folder};
 
 /// The path properties of the legacy effects that read a picture or a folder; a package may only point inside the
 /// image effects folder.
@@ -156,9 +156,10 @@ impl EffectsFiles {
     }
 
     /// Reads a package: the preset with unsafe paths blanked; its assets are unpacked into the effects folder.
-    pub fn import(&self, package: &Path) -> Option<ImagePreset> {
-        let bytes = self.fs.read(package).ok()?;
-        let imported = import_preset_package(&bytes).ok()?;
+    pub fn import(&self, package: &Path) -> Result<ImagePreset, &'static str> {
+        // An unreadable file is reported like a file that is no archive
+        let bytes = self.fs.read(package).map_err(|_| "not-a-zip")?;
+        let imported = import_preset_package(&bytes).map_err(|error| reject_code(&error))?;
         // Assets land below the effects folder, never over an existing file and never outside it
         for asset in &imported.assets {
             let safe = !asset.name.split('/').any(|part| part == ".." || part.is_empty());
@@ -171,7 +172,7 @@ impl EffectsFiles {
         }
         let mut preset = imported.preset;
         self.sanitize(&mut preset);
-        Some(preset)
+        Ok(preset)
     }
 
     /// Blanks the picture and folder properties that point outside the image effects folder.
@@ -196,5 +197,27 @@ impl EffectsFiles {
                 }
             }
         }
+    }
+}
+
+/// The short code that names why a package was refused (shown to the user and used by the tests).
+fn reject_code(error: &EffectError) -> &'static str {
+    // One code per refusal; every variant is listed so a new one must choose its code
+    match error {
+        EffectError::Package(source) => match source.code {
+            SxieErrorCode::NotAZip => "not-a-zip",
+            SxieErrorCode::UnsafePath => "unsafe-path",
+            SxieErrorCode::TooLarge => "too-large",
+            SxieErrorCode::NonImageAsset => "non-image-asset",
+            SxieErrorCode::NoConfig => "no-config",
+            SxieErrorCode::InvalidConfig => "invalid-config",
+            SxieErrorCode::WriteFailed => "write-failed",
+        },
+        EffectError::PackageConfig(_) => "invalid-config",
+        EffectError::NoEffects => "no-effects",
+        EffectError::DuplicateId(_)
+        | EffectError::EnumDefaultMissing { .. }
+        | EffectError::Apply(_)
+        | EffectError::Raster(_) => "failed",
     }
 }

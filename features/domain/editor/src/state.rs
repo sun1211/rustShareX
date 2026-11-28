@@ -11,7 +11,7 @@ use crate::session::DocumentSession;
 use crate::viewport::{
     Pt, Size, Viewport, actual_size, fit_viewport, pan_by, screen_to_image, wheel_factor, zoom_at,
 };
-use sx_annotations::RenderContext;
+use sx_annotations::{RenderContext, TypefaceResolver};
 use sx_editor_core::{EditorCore, EditorEvent, ImageEditorOptions, PointerButton, PointerInput};
 use sx_hotkeys_model::{HotkeyModifiers, hotkey_matches};
 use sx_raster::RgbaImage;
@@ -82,6 +82,8 @@ pub struct EditorState {
     pub host_events: Vec<EditorEvent>,
     /// Colour panels and pickers that are open (not part of the document).
     pub chrome: Chrome,
+    /// The toolbars are hidden (Ctrl+H or the context menu).
+    pub toolbars_hidden: bool,
     viewport: Viewport,
     view: Size,
     mac: bool,
@@ -126,6 +128,7 @@ impl EditorState {
             composite: Composite::default(),
             host_events: Vec::new(),
             chrome: Chrome::default(),
+            toolbars_hidden: false,
             viewport: Viewport {
                 zoom: 1.0,
                 offset_x: 0.0,
@@ -233,7 +236,13 @@ impl EditorState {
 
     /// Brings the composite up to date with the core; says what changed on screen.
     pub fn sync(&mut self) -> SyncOutcome {
-        self.composite.sync(&self.core, &RenderContext::default())
+        self.composite.sync(
+            &self.core,
+            &RenderContext {
+                typefaces: Some(&SystemFaces),
+                ..RenderContext::default()
+            },
+        )
     }
 
     /// Handles one input event at `now` ms; returns whether the editor used it.
@@ -391,7 +400,7 @@ impl EditorState {
 
     /// Takes what the core raised: the context menu and dirty state are ours, the rest is for the host windows.
     #[allow(clippy::wildcard_enum_match_arm)] // every other event is the host's
-    fn drain_core_events(&mut self, now: f64) {
+    pub(crate) fn drain_core_events(&mut self, now: f64) {
         let _ = now;
         // Each core event is ours or the host windows'
         for event in self.core.take_events() {
@@ -415,5 +424,14 @@ impl EditorState {
     /// Whether the side panels follow the drag now (at most once per delay; a release always).
     pub fn panels_due(&mut self, now: f64, released: bool) -> bool {
         self.throttle.should_update(now, released)
+    }
+}
+
+/// Finds the installed face of a text annotation's family (text is skipped by the renderer without one).
+struct SystemFaces;
+
+impl TypefaceResolver for SystemFaces {
+    fn resolve(&self, family: &str, bold: bool, italic: bool) -> Option<sx_raster::Typeface> {
+        sx_raster::Typeface::from_system(family, bold, italic)
     }
 }

@@ -76,9 +76,24 @@ fn starts_each_test_from_a_reset_app() {
 
 /// Covers: [F-APP-01] reset() closes extra windows but keeps the main one
 #[test]
-#[ignore = "needs open_window and the editor window (R6-07)"]
 fn reset_closes_extra_windows_but_keeps_the_main_one() {
-    panic!("not ported yet: see the ignore reason");
+    run_test(&APP, &options(), "harness", "reset_closes_extra_windows", |s| {
+        // 1. An editor window is open
+        sx_e2e_client::harness::trigger_job(&mut s.client, "editor.open", serde_json::json!({}))?;
+        sx_e2e_client::editor::wait_id(&mut s.client, "editor-start-new")?;
+        // 2. A reset closes it
+        s.reset()?;
+        sx_e2e_client::editor::wait_no_id(&mut s.client, "editor-start-new")?;
+        // 3. The main window stays
+        let ids = sx_e2e_client::screens::test_ids_in(&s.client.inspect("main")?);
+        assert!(
+            ids.iter().any(|id| id == "s-main-root"),
+            "main window gone: {ids:?}"
+        );
+        // 4. Nothing is left busy once the editor is gone
+        sx_e2e_client::harness::when_idle(&mut s.client)
+    })
+    .unwrap();
 }
 
 /// Covers: [F-APP-01] records requests, answers from the script and resets

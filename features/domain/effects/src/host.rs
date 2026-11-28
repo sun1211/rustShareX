@@ -35,8 +35,8 @@ pub trait EffectsHost {
     /// Writes a package.
     fn package(&self, preset: &ImagePreset, assets_folder: &str, output: &str, overwrite: bool)
     -> PackStatus;
-    /// Reads a package into a preset.
-    fn import_package(&self, path: &str) -> Option<ImagePreset>;
+    /// Reads a package into a preset; the error is the short code of why it was refused.
+    fn import_package(&self, path: &str) -> Result<ImagePreset, &'static str>;
     /// Asks the user for a path; `None` when cancelled.
     fn browse(&self, kind: BrowseKind, current: &str) -> Option<String>;
     /// Shows a folder in the file manager.
@@ -107,7 +107,7 @@ impl EffectsHost for PlatformHost {
         self.files.package(preset, assets_folder, output, overwrite)
     }
 
-    fn import_package(&self, path: &str) -> Option<ImagePreset> {
+    fn import_package(&self, path: &str) -> Result<ImagePreset, &'static str> {
         self.files.import(Path::new(path))
     }
 
@@ -126,7 +126,9 @@ impl EffectsHost for PlatformHost {
         // Folder and file pickers answer differently
         let picked = match kind {
             BrowseKind::Folder => self.dialogs.pick_folder(&options).ok().flatten(),
-            BrowseKind::File | BrowseKind::Package => self
+            // The package file does not exist yet: the save dialog can name it
+            BrowseKind::Package => self.dialogs.save_file(&options).ok().flatten(),
+            BrowseKind::File => self
                 .dialogs
                 .open_files(&options)
                 .ok()

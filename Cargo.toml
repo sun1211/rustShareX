@@ -38,6 +38,7 @@ rxing = { version = "0.9", default-features = false, features = ["qrcode", "enco
 fancy-regex = "0.20"
 sxd-document = "0.3"
 sxd-xpath = "0.4"
+num-bigint = "0.4"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "webp", "tiff", "ico"] }
 objc2 = "0.6"
 objc2-app-kit = "0.3"

@@ -116,7 +116,7 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | R4-05 | `jobs` feature: the job table and dispatch of the 81 jobs | FEAT | M | any | R4-04, R2-13 | P1-26 | partial | copilot-cli | macOS arm64; see handoffs/R4-05.md |
 | R4-06 | `tasks` A: queue, states, interaction, stop, retry | FEAT | L | any | R2-14, R4-01 | P1-25 | done | copilot-cli | macOS arm64; see handoffs/R4-06.md |
 | R4-07 | `tasks` B: image steps, encode, save, persist-before-risk, recovery folder | FEAT | L | any | R4-06, R3-03, R3-13, R3-14, R2-05 | P2-26, P3-15 | done | direct | 20 tests, I16; hooks for R3-13 behind PipelineHooks |
-| R4-08 | `tasks` C: file and text jobs, completion, clipboard formats, delete rule | FEAT | M | any | R4-06, R4-03, R2-06 | — | partial | direct | 24 tests, I17; upload-then-delete needs R7-05 |
+| R4-08 | `tasks` C: file and text jobs, completion, clipboard formats, delete rule | FEAT | M | any | R4-06, R4-03, R2-06 | — | done | direct | 24 tests, I17; upload-then-delete via R7-05 (scripted UploadPort) |
 | R4-09 | `history` feature | FEAT | M | any | R1-09, R2-09 | P1-27 | done | copilot-cli | headless crate; native SQLite not verified (handoffs/R4-09.md) |
 | R4-10 | `recovery` core feature: recovery folder and crash recovery | FEAT | S | any | R1-09 | — | done | copilot-cli | headless; see handoffs/R4-10.md |
 | R4-11 | `actions` feature: external programs | FEAT | S | any | R1-09, R2-06 | P3-24 | done | copilot-cli | headless; see handoffs/R4-11.md |
@@ -160,7 +160,7 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | R6-04 | Editor windows and entry points; Background panel | UI | M | local-any | R6-01, R3-14, R4-07 | P4-06, P4-08 | done |  |  |
 | R6-05 | Image effects window and packager | UI | M | local-any | R3-04, R3-13, R5-06 | P4-07 | done |  |  |
 | R6-06 | Pin to screen and image viewer | UI | M | local-any | R5-06, R2-16 | P4-09, P4-10 | done |  |  |
-| R6-07 | E2E: editor, effects window, pin, viewer | QA | L | local-mac and local-win and local-linux | R6-01..R6-06, R5-07 | P4-12 | todo |  |  |
+| R6-07 | E2E: editor, effects window, pin, viewer | QA | L | local-mac and local-win and local-linux | R6-01..R6-06, R5-07 | P4-12 | done | direct | handoffs/R6-07.md; trace 0 gaps; NOT-VERIFIED.md |
 
 ## R7 · [`phase-R7-uploaders.md`](phase-R7-uploaders.md)
 
@@ -170,13 +170,13 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | R7-02 | `libs/uploaders` framework: registry, types, filters, validation, errors | UP | M | any | R2-08, R2-04 | P5-01 | partial | copilot-cli | macOS arm64; see handoffs/R7-02.md |
 | R7-03 | `libs/sxcu`: custom uploader engine | UP | L | any | R2-08, R2-01 | P5-05 | partial | copilot-cli | see handoffs/R7-03.md |
 | R7-04 | `upload` feature A: uploader config, accounts, OAuth flavours | UP | L | any + human (app registrations) | R7-01, R7-02, R4-01 | P5-04, P5-04b | partial | copilot-cli | macOS arm64; see handoffs/R7-04.md |
-| R7-05 | `tasks` D: upload step and after-upload tasks | FEAT | L | any | R4-06, R4-08, R7-02, R7-03, R7-04 | P5-02 | todo |  |  |
-| R7-06 | Destinations: image uploaders | UP | L | any | R7-02 | P5-06 | todo |  |  |
-| R7-07 | Destinations: text uploaders | UP | M | any | R7-02 | P5-07 | todo |  |  |
-| R7-08 | Destinations: cloud A (Dropbox, OneDrive, Google Drive, Box) | UP | M | any | R7-02 | P5-08 | todo |  |  |
-| R7-09 | Destinations: cloud B (S3 and compatible, GCS, Azure, Backblaze B2) | UP | M | any | R7-02 | P5-09 | todo |  |  |
-| R7-10 | Destinations: self-hosted, simple and account-based file hosts | UP | L | any | R7-02 | P5-10a, P5-10b | todo |  |  |
-| R7-11 | Destinations: FTP, email, shared folder, YouTube; URL shorteners; sharing services | UP | L | any | R7-02 | P5-11, P5-12, P5-13, P5-14 | todo |  |  |
+| R7-05 | `tasks` D: upload step and after-upload tasks | FEAT | L | any | R4-06, R4-08, R7-02, R7-03, R7-04 | P5-02 | done | direct | handoffs/R7-05.md; trace 0 gaps; NOT-VERIFIED.md |
+| R7-06 | Destinations: image uploaders | UP | L | any | R7-02 | P5-06 | done | direct | handoffs/R7-06.md; trace 0 gaps; NOT-VERIFIED.md |
+| R7-07 | Destinations: text uploaders | UP | M | any | R7-02 | P5-07 | done | direct | handoffs/R7-07.md; trace 0 gaps; NOT-VERIFIED.md |
+| R7-08 | Destinations: cloud A (Dropbox, OneDrive, Google Drive, Box) | UP | M | any | R7-02 | P5-08 | done | direct | handoffs/R7-08.md; trace 0 gaps; NOT-VERIFIED.md |
+| R7-09 | Destinations: cloud B (S3 and compatible, GCS, Azure, Backblaze B2) | UP | M | any | R7-02 | P5-09 | done | direct | handoffs/R7-09.md; trace 0 gaps; NOT-VERIFIED.md |
+| R7-10 | Destinations: self-hosted, simple and account-based file hosts | UP | L | any | R7-02 | P5-10a, P5-10b | done | direct | handoffs/R7-10.md; trace 0 gaps; NOT-VERIFIED.md |
+| R7-11 | Destinations: FTP, email, shared folder, YouTube; URL shorteners; sharing services | UP | L | any | R7-02 | P5-11, P5-12, P5-13, P5-14 | done | direct | handoffs/R7-11.md; trace 0 gaps; NOT-VERIFIED.md |
 | R7-12 | Destination settings window and custom uploader settings window | UI | L | local-any | R7-04, R7-03, R5-13 | P5-15, P5-16 | todo |  |  |
 | R7-13 | Upload windows and entry points | UI | L | local-any | R7-05, R5-12 | P5-17 | todo |  |  |
 | R7-14 | History window and image history window | UI | M | local-any | R4-09, R5-06 | P5-18 | todo |  |  |

@@ -56,6 +56,17 @@ struct Inner {
     generation: u64,
 }
 
+/// What the window last drew, for the e2e probe (no picture or path is kept).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ViewerProbe {
+    /// Zoom factor of the shown picture (1 = fit).
+    pub zoom: f64,
+    /// The window's outer rectangle: x, y, width, height in points.
+    pub window: Option<[f32; 4]>,
+    /// The monitor's size in points.
+    pub monitor: Option<[f32; 2]>,
+}
+
 /// Callback that wakes the UI after a state change.
 type Waker = Arc<dyn Fn() + Send + Sync>;
 
@@ -64,6 +75,8 @@ type Waker = Arc<dyn Fn() + Send + Sync>;
 pub struct ViewerHub {
     inner: Arc<Mutex<Inner>>,
     waker: Arc<Mutex<Option<Waker>>>,
+    // Written every frame by the window, so it is kept apart from the state that wakes the UI
+    probe: Arc<Mutex<ViewerProbe>>,
 }
 
 /// Locks, ignoring poison.
@@ -303,6 +316,16 @@ impl ViewerHub {
         // The window falls back to the newest remaining viewer
         inner.current = inner.sessions.keys().next_back().copied();
         self.changed(&mut inner);
+    }
+
+    /// Records what the window drew this frame.
+    pub fn publish(&self, probe: ViewerProbe) {
+        *lock(&self.probe) = probe;
+    }
+
+    /// What the window drew last.
+    pub fn probe(&self) -> ViewerProbe {
+        *lock(&self.probe)
     }
 
     /// How many viewers are open.

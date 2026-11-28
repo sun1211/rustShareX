@@ -4,7 +4,7 @@ use super::events::{ViewerInput, viewer_inputs};
 use super::model::{build_viewer_view, stage_local};
 use super::render::{Draw, show_viewer};
 use crate::rules::{IDENTITY_VIEWER_TRANSFORM, ViewerTransform, navigate_index, zoom_viewer_at};
-use crate::session::ViewerHub;
+use crate::session::{ViewerHub, ViewerProbe};
 use egui::{ColorImage, Context, TextureHandle, TextureOptions, Ui, ViewportBuilder, ViewportCommand};
 use serde_json::json;
 use std::sync::Arc;
@@ -33,6 +33,7 @@ pub struct ViewerWindow {
     transform: ViewerTransform,
     focused_once: bool,
     asked: Option<u64>,
+    placed: bool,
 }
 
 impl ViewerWindow {
@@ -46,6 +47,7 @@ impl ViewerWindow {
             transform: IDENTITY_VIEWER_TRANSFORM,
             focused_once: false,
             asked: None,
+            placed: false,
         }
     }
 
@@ -145,6 +147,27 @@ impl ViewerWindow {
         }
     }
 
+    /// Covers the monitor once it is known: the viewer is an overlay over the screen, as in the original.
+    fn cover_monitor(&mut self, ctx: &Context) {
+        // Placed already, or the window system has not told the monitor yet
+        let Some(monitor) = ctx.input(|i| i.viewport().monitor_size).filter(|_| !self.placed) else {
+            return;
+        };
+        self.placed = true;
+        ctx.send_viewport_cmd(ViewportCommand::OuterPosition(egui::pos2(0.0, 0.0)));
+        ctx.send_viewport_cmd(ViewportCommand::InnerSize(monitor));
+    }
+
+    /// Records the frame for the e2e probe.
+    fn publish(&self, ctx: &Context) {
+        let (outer, monitor) = ctx.input(|i| (i.viewport().outer_rect, i.viewport().monitor_size));
+        self.hub.publish(ViewerProbe {
+            zoom: self.transform.scale,
+            window: outer.map(|r| [r.min.x, r.min.y, r.width(), r.height()]),
+            monitor: monitor.map(|m| [m.x, m.y]),
+        });
+    }
+
     /// Zooms around the pointer.
     fn zoom(&mut self, ctx: &Context, stage: Option<egui::Rect>, notches: f64) {
         let pointer = ctx.input(|i| i.pointer.hover_pos());
@@ -193,6 +216,8 @@ impl WindowContent for ViewerWindow {
             .show(ui, |ui| show_viewer(ui, &draw))
             .inner;
         self.apply_frame(id, &ctx, &frame, cx);
+        self.cover_monitor(&ctx);
+        self.publish(&ctx);
     }
 
     fn wants_open(&self, _view: &ReadView) -> Option<bool> {
@@ -200,7 +225,7 @@ impl WindowContent for ViewerWindow {
     }
 
     fn configure(&self, builder: ViewportBuilder) -> ViewportBuilder {
-        builder.with_always_on_top()
+        builder.with_always_on_top().with_decorations(false)
     }
 }
 

@@ -1,0 +1,259 @@
+//! The upload step and the after-upload steps (plan R7-05): destination choice, the upload policies, retries and
+//! the URL rewrites, shorten, share, copy, open and QR that follow. The destinations themselves are behind
+//! [`UploadPort`], which the upload feature implements over the uploaders library.
+//!
+//! Original: `WorkerTask.DoUploadJob/DoUpload/ShortenURL/ShareURL/DoAfterUploadJobs`. Ported from:
+//! `$TS packages/core/src/services/upload-service.ts`, `upload-tasks-service.ts`.
+
+mod after;
+mod step;
+
+use crate::pipeline::store::Pipeline;
+use crate::registry::{RegistryError, StepRegistry};
+use std::sync::{Arc, PoisonError, RwLock};
+use sx_contracts::ids::TaskId;
+use sx_pipeline_plan::{
+    DataType, DestinationChoices, UploadServiceChoice, UploaderFilterRule, select_upload_service,
+};
+
+/// Why one upload attempt gave no result.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum UploadError {
+    /// The destination does not exist or lacks its settings; the destination settings are asked to open.
+    NotConfigured,
+    /// The upload was stopped.
+    Cancelled,
+}
+
+/// What one upload (or shorten, or share) attempt returned.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Attempt {
+    /// The link of the upload.
+    pub url: Option<String>,
+    /// The thumbnail link.
+    pub thumbnail_url: Option<String>,
+    /// The deletion link.
+    pub deletion_url: Option<String>,
+    /// The raw response text.
+    pub response: Option<String>,
+    /// Error texts; an attempt without any worked.
+    pub errors: Vec<String>,
+}
+
+/// One upload as the destination receives it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UploadRequest {
+    /// The task that uploads.
+    pub task: TaskId,
+    /// The destination id, `kind:Name`.
+    pub destination: String,
+    /// The cleaned file name.
+    pub file_name: String,
+    /// `image`, `text` or `file`.
+    pub data_type: String,
+    /// The bytes.
+    pub data: Vec<u8>,
+    /// The workflow's FTP account, when it overrides.
+    pub ftp_index: Option<i64>,
+    /// The workflow's custom uploader, when it overrides.
+    pub custom_uploader_index: Option<i64>,
+}
+
+/// The destinations and the windows around them, owned by the upload feature.
+pub trait UploadPort: Send + Sync {
+    /// Whether this destination id exists (an uploader filter naming an unknown one is skipped).
+    fn is_known(&self, _id: &str) -> bool {
+        true
+    }
+    /// One upload attempt.
+    fn upload(&self, request: &UploadRequest) -> Result<Attempt, UploadError>;
+    /// Shortens a URL at the destination.
+    fn shorten(&self, url: &str, destination: &str) -> Result<Attempt, UploadError>;
+    /// Shares a URL at the destination.
+    fn share(&self, url: &str, destination: &str) -> Result<Attempt, UploadError>;
+    /// The destinations the before-upload window offers for this data type.
+    fn offered(&self, _data_type: &str) -> Vec<String> {
+        Vec::new()
+    }
+    /// Opens the destination settings at a destination.
+    fn open_settings(&self, _id: &str) {}
+    /// Shows the QR code window.
+    fn show_qr(&self, _text: &str) {}
+}
+
+/// The settings the upload steps read (names follow the original's settings).
+#[derive(Clone, Debug)]
+pub struct UploadSettings {
+    /// Image, text and file destinations.
+    pub destinations: DestinationChoices,
+    /// `UploaderFilters`.
+    pub filters: Vec<UploaderFilterRule>,
+    /// System policy `DisableUpload`.
+    pub policy_disable_upload: bool,
+    /// `DisableUpload` of the application settings.
+    pub disable_upload: bool,
+    /// `MaxUploadFailRetry`.
+    pub max_upload_fail_retry: i64,
+    /// The pause between attempts; `None` is the original's one second.
+    pub retry_pause_ms: Option<u64>,
+    /// `ShowLargeFileSizeWarning` (MB or MiB); 0 is off.
+    pub show_large_file_size_warning: f64,
+    /// `BinaryUnits`.
+    pub binary_units: bool,
+    /// `FileUploadReplaceProblematicCharacters`.
+    pub replace_problematic: bool,
+    /// The after-upload flags (`AfterUploadTasks` bits).
+    pub after_upload: u32,
+    /// `URLRegexReplace`.
+    pub url_regex_replace: bool,
+    /// `URLRegexReplacePattern`.
+    pub url_regex_replace_pattern: String,
+    /// `URLRegexReplaceReplacement`.
+    pub url_regex_replace_replacement: String,
+    /// `ResultForceHTTPS`.
+    pub result_force_https: bool,
+    /// `AutoShortenURLLength`; 0 is off.
+    pub auto_shorten_url_length: usize,
+    /// The URL shortener destination name.
+    pub shortener_destination: String,
+    /// The URL sharing service destination name.
+    pub sharing_destination: String,
+    /// `OverrideCustomUploader`.
+    pub override_custom_uploader: bool,
+    /// `CustomUploaderIndex`.
+    pub custom_uploader_index: i64,
+    /// `OverrideFTP`.
+    pub override_ftp: bool,
+    /// `FTPIndex`.
+    pub ftp_index: i64,
+    /// `ShowBeforeUploadWindow`.
+    pub show_before_upload_window: bool,
+    /// The clipboard format (upload-info tokens); empty copies the URL.
+    pub clipboard_content_format: String,
+    /// The open format; empty opens the URL.
+    pub open_url_format: String,
+}
+
+impl Default for UploadSettings {
+    fn default() -> Self {
+        Self {
+            destinations: DestinationChoices {
+                image_destination: String::new(),
+                text_destination: String::new(),
+                image_file_destination: String::new(),
+                text_file_destination: String::new(),
+                file_destination: String::new(),
+            },
+            filters: Vec::new(),
+            policy_disable_upload: false,
+            disable_upload: false,
+            max_upload_fail_retry: 1,
+            retry_pause_ms: None,
+            show_large_file_size_warning: 0.0,
+            binary_units: false,
+            replace_problematic: false,
+            after_upload: 0,
+            url_regex_replace: false,
+            url_regex_replace_pattern: String::new(),
+            url_regex_replace_replacement: String::new(),
+            result_force_https: false,
+            auto_shorten_url_length: 0,
+            shortener_destination: "BITLY".to_owned(),
+            sharing_destination: "Twitter".to_owned(),
+            override_custom_uploader: false,
+            custom_uploader_index: 0,
+            override_ftp: false,
+            ftp_index: 0,
+            show_before_upload_window: false,
+            clipboard_content_format: String::new(),
+            open_url_format: String::new(),
+        }
+    }
+}
+
+/// The destination id an upload of this data would use: a filter of a known destination wins, then the data type's
+/// own destination, then the file destination (also behind "File uploader").
+pub fn destination_id_for(
+    settings: &UploadSettings,
+    data_type: DataType,
+    file_name: &str,
+    known: &dyn Fn(&str) -> bool,
+) -> String {
+    // A filter naming a destination that does not exist is skipped, as the original skips unknown names.
+    let filters: Vec<UploaderFilterRule> = settings
+        .filters
+        .iter()
+        .filter(|f| known(&filter_id(&f.service)))
+        .cloned()
+        .collect();
+    // The id by the kind of setting that chose.
+    match select_upload_service(data_type, file_name, &filters, &settings.destinations) {
+        UploadServiceChoice::Filter(name) => filter_id(&name),
+        UploadServiceChoice::Image(name) => format!("image:{name}"),
+        UploadServiceChoice::Text(name) => format!("text:{name}"),
+        UploadServiceChoice::File(name) => format!("file:{name}"),
+    }
+}
+
+/// A filter names a file destination, with or without the kind prefix.
+fn filter_id(service: &str) -> String {
+    // An id with a kind stays as it is.
+    if service.contains(':') {
+        service.to_owned()
+    } else {
+        format!("file:{service}")
+    }
+}
+
+/// The upload settings and port the registered steps use.
+pub struct UploadPipeline {
+    settings: RwLock<UploadSettings>,
+    port: Arc<dyn UploadPort>,
+}
+
+impl UploadPipeline {
+    /// Replaces the settings; steps that run later see them.
+    pub fn configure(&self, settings: UploadSettings) {
+        *self.settings.write().unwrap_or_else(PoisonError::into_inner) = settings;
+    }
+
+    /// A copy of the settings.
+    pub fn settings(&self) -> UploadSettings {
+        self.settings
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// The large-file dialog's "don't show again": the warning limit becomes 0 (off).
+    pub fn disable_large_file_warning(&self) {
+        self.settings
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .show_large_file_size_warning = 0.0;
+    }
+
+    /// The destinations.
+    pub(crate) fn port(&self) -> &dyn UploadPort {
+        self.port.as_ref()
+    }
+}
+
+/// Registers the `upload` step on the registry; the step also runs the after-upload steps on its result.
+pub fn register(
+    reg: &StepRegistry,
+    pipe: &Arc<Pipeline>,
+    port: Arc<dyn UploadPort>,
+) -> Result<Arc<UploadPipeline>, RegistryError> {
+    let up = Arc::new(UploadPipeline {
+        settings: RwLock::new(UploadSettings::default()),
+        port,
+    });
+    reg.register(
+        "upload",
+        Arc::new(step::UploadStep::new(Arc::clone(pipe), Arc::clone(&up))),
+    )?;
+    // Only now do the planners add the step to the plans of tasks that upload.
+    pipe.enable_upload();
+    Ok(up)
+}

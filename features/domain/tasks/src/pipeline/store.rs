@@ -90,6 +90,7 @@ pub struct Pipeline {
     slots: Mutex<HashMap<u64, Slot>>,
     run_flags: Mutex<HashMap<u64, u32>>,
     enabled: AtomicBool,
+    upload: AtomicBool,
     counter: AtomicI64,
     pub(crate) fs: Arc<dyn FileSystem>,
     pub(crate) clipboard: Arc<dyn Clipboard>,
@@ -111,6 +112,7 @@ impl Pipeline {
             slots: Mutex::new(HashMap::new()),
             run_flags: Mutex::new(HashMap::new()),
             enabled: AtomicBool::new(false),
+            upload: AtomicBool::new(false),
             counter: AtomicI64::new(0),
             fs,
             clipboard,
@@ -141,6 +143,16 @@ impl Pipeline {
     /// True once the executors are registered.
     pub fn enabled(&self) -> bool {
         self.enabled.load(Ordering::Acquire)
+    }
+
+    /// Turns the upload step on: planners append it to the plans of tasks that upload.
+    pub(crate) fn enable_upload(&self) {
+        self.upload.store(true, Ordering::Release);
+    }
+
+    /// True once the upload step is registered.
+    pub(crate) fn upload_enabled(&self) -> bool {
+        self.upload.load(Ordering::Acquire)
     }
 
     /// The hooks.

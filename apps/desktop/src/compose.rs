@@ -44,6 +44,8 @@ pub struct Composed {
     pub viewer: sx_feature_viewer::ViewerHub,
     /// The editor sessions the editor window draws.
     pub editor: sx_feature_editor::EditorHub,
+    /// The effect presets of the settings the pipeline's effects step applies.
+    pub presets: crate::effects_host::EffectPresets,
 }
 
 /// Delivers nothing: capture arrives with the screens that own it.
@@ -190,8 +192,12 @@ pub fn compose(
     config.editor = Some(editor.clone());
     // The capture pipeline: pixels in, files, clipboard and history rows out
     let tasks = Tasks::new(&platform, Arc::clone(&config.clock));
+    let presets = crate::effects_host::EffectPresets::default();
     tasks
-        .register_pipeline(Arc::new(crate::image_host::PinHooks::new(pin.clone())))
+        .register_pipeline(Arc::new(crate::image_host::PinHooks::new(
+            pin.clone(),
+            presets.clone(),
+        )))
         .map_err(|e| format!("{e:?}"))?;
     let pipeline = tasks.pipeline();
     pipeline.configure(pipeline_settings(personal));
@@ -233,6 +239,7 @@ pub fn compose(
         pin,
         viewer,
         editor,
+        presets,
     })
 }
 

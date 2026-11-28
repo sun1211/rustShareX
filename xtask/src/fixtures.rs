@@ -325,10 +325,12 @@ pub fn decode_png(bytes: &[u8]) -> Result<(u32, u32, Vec<u8>), String> {
 /// One fake display: id, bounds `(x, y, w, h)`, scale factor, primary flag.
 type Display = (&'static str, (i32, i32, u32, u32), u32, bool);
 
-/// The three layouts of the desktop E2E suites (testing README §4).
+/// The layouts of the desktop E2E suites (testing README §4).
 fn layouts() -> Vec<(&'static str, Vec<Display>)> {
     vec![
         ("single", vec![("1", (0, 0, 320, 200), 1, true)]),
+        // One 1280 x 720 screen for the editor's effects and picture-size E2E cases
+        ("720p", vec![("1", (0, 0, 1280, 720), 1, true)]),
         (
             "two-mixed-dpi",
             vec![

@@ -18,16 +18,22 @@ use sx_shell::{Shell, ViewportKind};
 /// Pipeline hooks of the desktop: the after-capture pin step opens a pinned window.
 pub struct PinHooks {
     hub: PinHub,
+    presets: crate::effects_host::EffectPresets,
 }
 
 impl PinHooks {
-    /// Hooks that pin into `hub`.
-    pub fn new(hub: PinHub) -> Self {
-        Self { hub }
+    /// Hooks that pin into `hub` and apply the selected effect preset of `presets`.
+    pub fn new(hub: PinHub, presets: crate::effects_host::EffectPresets) -> Self {
+        Self { hub, presets }
     }
 }
 
 impl PipelineHooks for PinHooks {
+    fn effects(&self, image: &RgbaImage) -> Result<Option<RgbaImage>, HookError> {
+        // The selected preset's result replaces the picture
+        self.presets.apply(image).map(Some).map_err(HookError::Failed)
+    }
+
     fn pin(&self, image: &RgbaImage) -> Result<(), HookError> {
         // A picture without pixels cannot be pinned
         let picture = PinPicture::new(image.width(), image.height(), Arc::new(image.data().to_vec()))

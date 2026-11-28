@@ -455,6 +455,33 @@ fn number_field_commit_clamps_and_reverts() {
     assert_eq!(*harness.state(), 10.0);
 }
 
+/// Covers: [F-WIDGETS-NUMBER] typed text survives the frames before Enter while the OS window is unfocused.
+#[test]
+fn number_field_keeps_typed_text_while_the_window_is_unfocused() {
+    // An editor window that the OS has not focused still receives the keys of a driver
+    let mut harness = Harness::new_ui_state(
+        |ui, v: &mut f64| {
+            let t = setup(ui);
+            number_field(ui, &t, &number_spec(true), v);
+        },
+        4.0,
+    );
+    harness.run();
+    by_id(&harness, "s-count").focus();
+    harness.run();
+    harness.input_mut().focused = false;
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, Key::A);
+    by_id(&harness, "s-count").type_text("7");
+    harness.run();
+    // A frame without input sits between typing and Enter: the text must still be there
+    harness.input_mut().focused = false;
+    harness.run();
+    harness.input_mut().focused = false;
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(*harness.state(), 7.0);
+}
+
 /// Covers: [F-WIDGETS-NUMBER] a NaN value shows an empty field, publishes no value, and steps from the minimum.
 #[test]
 fn number_field_nan() {
@@ -1210,4 +1237,74 @@ fn virtual_list_draws_only_visible_rows() {
         assert!(range.is_empty());
     });
     empty.run();
+}
+
+/// Covers: [F-WIDGETS-SLIDER] a key move of the value reports `changed()`, so a caller that reads it hears of the new value.
+#[test]
+fn slider_reports_a_key_move_as_changed() {
+    // The state holds the value and whether the response ever reported a change
+    let mut harness = Harness::new_ui_state(
+        |ui, state: &mut (f64, bool)| {
+            let t = setup(ui);
+            let response = slider(ui, &t, &slider_spec(true), &mut state.0);
+            // Remember a reported change across frames
+            state.1 |= response.changed();
+        },
+        (3.0, false),
+    );
+    harness.run();
+    // Nothing moved yet: nothing was reported
+    assert!(!harness.state().1);
+    by_id(&harness, "s-blur").focus();
+    harness.run();
+    harness.key_press(Key::ArrowRight);
+    harness.run();
+    // The value moved by one step and the move was reported
+    assert_eq!(*harness.state(), (4.0, true));
+}
+
+/// Covers: [F-WIDGETS-NUMBER] a spinner step reports `changed()` with the new value already in place.
+#[test]
+fn number_field_reports_a_spinner_step_as_changed() {
+    // The state holds the value and the value seen by the frame that reported the change
+    let mut harness = Harness::new_ui_state(
+        |ui, state: &mut (f64, Option<f64>)| {
+            let t = setup(ui);
+            let response = number_field(ui, &t, &number_spec(true), &mut state.0);
+            // A reported change records the value the caller would read
+            if response.changed() {
+                state.1 = Some(state.0);
+            }
+        },
+        (3.0, None),
+    );
+    harness.run();
+    by_id(&harness, "s-count-up").click();
+    harness.run();
+    // The step went 3 -> 4 and the caller heard of it with 4
+    assert_eq!(*harness.state(), (4.0, Some(4.0)));
+}
+
+/// Covers: [F-WIDGETS-SELECT] picking another option reports `changed()`.
+#[test]
+fn select_reports_a_new_choice_as_changed() {
+    // The state holds the selected row and whether a change was reported
+    let mut harness = Harness::new_ui_state(
+        |ui, state: &mut (Option<usize>, bool)| {
+            let t = setup(ui);
+            let response = select(ui, &t, &select_spec(&SELECT_OPTIONS, true), &mut state.0);
+            // Remember a reported change across frames
+            state.1 |= response.changed();
+        },
+        (Some(0), false),
+    );
+    harness.run();
+    assert!(!harness.state().1);
+    by_id(&harness, "s-dest").click();
+    harness.run();
+    // The second row is disabled, so the third is the next real choice
+    by_id(&harness, "s-dest-opt-2").click();
+    harness.run();
+    // The third option is selected and the change was reported
+    assert_eq!(*harness.state(), (Some(2), true));
 }

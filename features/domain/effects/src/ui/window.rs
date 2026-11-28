@@ -193,6 +193,17 @@ impl EffectsWindow {
         }
     }
 
+    /// The window shortcuts pressed this frame: (F5, Delete); Delete is left to a focused text field.
+    fn shortcuts(ctx: &egui::Context) -> (bool, bool) {
+        let typing = ctx.egui_wants_keyboard_input();
+        ctx.input(|i| {
+            (
+                i.key_pressed(egui::Key::F5),
+                !typing && i.key_pressed(egui::Key::Delete),
+            )
+        })
+    }
+
     /// Files dropped on the window are `.sxie` packages to import.
     fn dropped(ctx: &egui::Context) -> Vec<String> {
         ctx.input(|i| {
@@ -210,8 +221,12 @@ fn push_presets(state: &sx_effects::PresetsState, intents: &mut Intents) {
     let (list, selected) = presets_to_settings(state);
     // Visit each item in turn
     for (path, value) in [
-        ("ImageEffectPresets", list),
-        ("SelectedImageEffectPreset", json!(selected)),
+        // The presets belong to the default task settings' image group
+        ("DefaultTaskSettings.ImageSettings.ImageEffectPresets", list),
+        (
+            "DefaultTaskSettings.ImageSettings.SelectedImageEffectPreset",
+            json!(selected),
+        ),
     ] {
         intents
             .push(Intent::Run(Request::new("settings.set", Origin::Ui).params(
@@ -233,6 +248,16 @@ impl WindowContent for EffectsWindow {
         // Each dropped package becomes a preset
         for path in paths {
             session.apply(Action::Import(path), self.host.as_ref());
+        }
+        // F5 renders the preview again at once; Delete removes the selected effect unless a text field is being edited
+        let (refresh, delete) = Self::shortcuts(ui.ctx());
+        // F5: a fresh render of the preview
+        if refresh {
+            session.refresh();
+        }
+        // Delete outside a text field: the selected effect goes
+        if delete {
+            session.apply(Action::EffectRemove, self.host.as_ref());
         }
         self.update_preview(ui.ctx());
         // Without a value there is nothing to do

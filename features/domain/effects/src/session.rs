@@ -184,6 +184,8 @@ pub struct EffectsSession {
     pub dirty: bool,
     source: Option<RgbaImage>,
     last_saved: Option<String>,
+    /// The code of why the last dropped package was refused.
+    pub import_error: Option<String>,
     outbox: Vec<Outgoing>,
 }
 
@@ -209,6 +211,7 @@ impl EffectsSession {
             dirty: true,
             source,
             last_saved: None,
+            import_error: None,
             outbox: Vec::new(),
         }
     }
@@ -447,10 +450,16 @@ impl EffectsSession {
 
     /// Adds a dropped package as a new, selected preset.
     fn import(&mut self, path: &str, host: &dyn EffectsHost) {
-        // A file that is no package changes nothing
-        let Some(preset) = host.import_package(path) else {
-            return;
+        // A refused package changes nothing but says why
+        let preset = match host.import_package(path) {
+            Ok(preset) => preset,
+            Err(code) => {
+                self.import_error = Some(code.to_owned());
+                // A refused package adds no preset
+                return;
+            }
         };
+        self.import_error = None;
         let mut presets = self.presets.presets.clone();
         presets.push(preset);
         let selected = presets.len().saturating_sub(1);

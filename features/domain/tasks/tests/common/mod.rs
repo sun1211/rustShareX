@@ -143,6 +143,11 @@ pub struct Rig {
 
 /// A rig with the pipeline registered and these settings.
 pub fn rig(settings: PipelineSettings) -> Rig {
+    rig_with(settings, |_| {})
+}
+
+/// A rig whose feature is handed to `extra` before the kernel starts (to register more steps on it).
+pub fn rig_with(settings: PipelineSettings, extra: impl FnOnce(&Tasks)) -> Rig {
     // Fake platform with in-memory file system, clipboard and launcher.
     let mut p = fake_platform();
     let fs = MemoryFileSystem::new();
@@ -155,6 +160,8 @@ pub fn rig(settings: PipelineSettings) -> Rig {
     let tasks = Tasks::new(&p, Arc::new(FakeClock::new(T0, 0)));
     let hooks = Arc::new(TestHooks::default());
     tasks.register_pipeline(hooks.clone()).unwrap();
+    // The caller's own registrations.
+    extra(&tasks);
     let pipe = tasks.pipeline();
     pipe.configure(settings);
     let k = TestKernel::with(KernelBuilder::new().add(tasks).add(Probe))

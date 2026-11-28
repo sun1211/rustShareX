@@ -1,0 +1,626 @@
+//! The upload step and the after-upload steps (R7-05), through the real queue, planners and step registry; only the
+//! destinations behind the `UploadPort` are scripted. Ported from: `$TS upload-service.test.ts`.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+mod common;
+
+use common::{Rig, rig_with, settings, solid};
+use serde_json::{Value, json};
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+use sx_contracts::flags::{AfterCaptureTasks as F, AfterUploadTasks as U};
+use sx_contracts::origin::Origin;
+use sx_feature_tasks::TaskState;
+use sx_feature_tasks::pipeline::upload::{
+    Attempt, UploadError, UploadPipeline, UploadPort, UploadRequest, UploadSettings, destination_id_for,
+};
+use sx_pipeline_plan::{DataType, DestinationChoices, UploaderFilterRule};
+use sx_platform::fake::LaunchCall;
+
+/// One scripted attempt: the request and the attempt number to the result.
+type Script = Box<dyn Fn(&UploadRequest, usize) -> Result<Attempt, UploadError> + Send + Sync>;
+
+/// What the scripted destinations did.
+#[derive(Default)]
+struct Log {
+    uploads: Vec<UploadRequest>,
+    shortened: Vec<String>,
+    shared: Vec<String>,
+    settings_opened: Vec<String>,
+    qr: Vec<String>,
+}
+
+/// Destinations that answer from a script: attempt number to result.
+struct Port {
+    log: Mutex<Log>,
+    script: Script,
+    unconfigured: Vec<String>,
+    shorten_ok: bool,
+}
+
+impl UploadPort for Port {
+    fn is_known(&self, id: &str) -> bool {
+        // The filter test names a destination that does not exist.
+        id != "file:Nope"
+    }
+    fn upload(&self, req: &UploadRequest) -> Result<Attempt, UploadError> {
+        let mut log = self.log.lock().unwrap();
+        // A destination without complete settings cannot upload.
+        if self.unconfigured.contains(&req.destination) {
+            return Err(UploadError::NotConfigured);
+        }
+        let attempt = log.uploads.len();
+        log.uploads.push(req.clone());
+        (self.script)(req, attempt)
+    }
+    fn shorten(&self, url: &str, _destination: &str) -> Result<Attempt, UploadError> {
+        self.log.lock().unwrap().shortened.push(url.to_owned());
+        // A failing shortener adds its errors and gives no URL.
+        if !self.shorten_ok {
+            return Ok(Attempt {
+                errors: vec!["shortener down".to_owned()],
+                ..Attempt::default()
+            });
+        }
+        Ok(Attempt {
+            url: Some("http://s.h/1".to_owned()),
+            ..Attempt::default()
+        })
+    }
+    fn share(&self, url: &str, _destination: &str) -> Result<Attempt, UploadError> {
+        self.log.lock().unwrap().shared.push(url.to_owned());
+        Ok(Attempt::default())
+    }
+    fn offered(&self, _data_type: &str) -> Vec<String> {
+        vec!["image:Imgur".to_owned(), "file:Dropbox".to_owned()]
+    }
+    fn open_settings(&self, id: &str) {
+        self.log.lock().unwrap().settings_opened.push(id.to_owned());
+    }
+    fn show_qr(&self, text: &str) {
+        self.log.lock().unwrap().qr.push(text.to_owned());
+    }
+}
+
+/// An attempt that worked.
+fn good(url: &str) -> Result<Attempt, UploadError> {
+    Ok(Attempt {
+        url: Some(url.to_owned()),
+        ..Attempt::default()
+    })
+}
+
+/// An attempt that failed with this text.
+fn bad(text: &str) -> Result<Attempt, UploadError> {
+    Ok(Attempt {
+        errors: vec![text.to_owned()],
+        ..Attempt::default()
+    })
+}
+
+/// The destinations of the plan's table.
+fn base() -> UploadSettings {
+    UploadSettings {
+        destinations: DestinationChoices {
+            image_destination: "Imgur".to_owned(),
+            text_destination: "Pastebin".to_owned(),
+            image_file_destination: "Dropbox".to_owned(),
+            text_file_destination: "Dropbox".to_owned(),
+            file_destination: "Dropbox".to_owned(),
+        },
+        retry_pause_ms: Some(0),
+        ..UploadSettings::default()
+    }
+}
+
+/// A rig with the upload step registered on a scripted port.
+fn up_rig(
+    flags: F,
+    cfg: UploadSettings,
+    unconfigured: &[&str],
+    shorten_ok: bool,
+    script: impl Fn(&UploadRequest, usize) -> Result<Attempt, UploadError> + Send + Sync + 'static,
+    // The scripted destinations the step uploads to.
+) -> (Rig, Arc<Port>, Arc<UploadPipeline>) {
+    let port = Arc::new(Port {
+        log: Mutex::new(Log::default()),
+        script: Box::new(script),
+        unconfigured: unconfigured.iter().map(|s| (*s).to_owned()).collect(),
+        shorten_ok,
+    });
+    // The handle comes out of the registration closure, which runs before the kernel starts.
+    let handle = Arc::new(Mutex::new(None));
+    let (p2, h2) = (Arc::clone(&port), Arc::clone(&handle));
+    let r = rig_with(settings(flags), move |tasks| {
+        let up = tasks.register_upload(p2).unwrap();
+        up.configure(cfg);
+        *h2.lock().unwrap() = Some(up);
+    });
+    let up = handle.lock().unwrap().take().unwrap();
+    (r, port, up)
+}
+
+/// Starts a task that only uploads, with this payload and file.
+fn start(r: &mut Rig, id: u64, file: Option<&str>, payload: Value) {
+    r.k.dispatch_as(
+        Origin::Control,
+        "tasks.add",
+        json!({
+            "id": id, "job": payload["job"], "dataType": payload["dataType"], "fileName": "a.png",
+            "plan": { "fixed": [{ "kind": "upload" }] },
+            "filePath": file, "payload": payload,
+        }),
+    )
+    .unwrap();
+    r.pump();
+}
+
+/// Puts a file in the fake file system.
+fn seed(r: &Rig, path: &str, bytes: &[u8]) {
+    r.fs.seed(Path::new(path), bytes);
+}
+
+/// Covers: [F-UP-05] [F-UP-23] [F-DST-008] [F-DST-020] [FS-08-06]
+#[test]
+fn a_filter_wins_then_image_and_text_destinations_then_the_file_destination_also_for_file_uploader() {
+    let known = |id: &str| id != "file:Nope";
+    let b = base();
+    // 1. The plain table.
+    assert_eq!(
+        destination_id_for(&b, DataType::Image, "a.png", &known),
+        "image:Imgur"
+    );
+    assert_eq!(
+        destination_id_for(&b, DataType::Text, "a.txt", &known),
+        "text:Pastebin"
+    );
+    assert_eq!(
+        destination_id_for(&b, DataType::File, "a.zip", &known),
+        "file:Dropbox"
+    );
+    // 2. "File uploader" redirects an image or a text to the file destination (F-DST-008, F-DST-020).
+    let mut s = base();
+    s.destinations.image_destination = "FileUploader".to_owned();
+    s.destinations.image_file_destination = "Box".to_owned();
+    assert_eq!(
+        destination_id_for(&s, DataType::Image, "a.png", &known),
+        "file:Box"
+    );
+    let mut s = base();
+    s.destinations.text_destination = "FileUploader".to_owned();
+    s.destinations.text_file_destination = "Box".to_owned();
+    assert_eq!(
+        destination_id_for(&s, DataType::Text, "a.txt", &known),
+        "file:Box"
+    );
+    // 3. A filter wins by extension (any case); a filter naming no destination is skipped.
+    let mut s = base();
+    s.filters = vec![
+        UploaderFilterRule {
+            extensions: vec!["mkv".to_owned()],
+            service: "Dropbox".to_owned(),
+        },
+        UploaderFilterRule {
+            extensions: vec!["png".to_owned()],
+            service: "Nope".to_owned(),
+        },
+    ];
+    assert_eq!(
+        destination_id_for(&s, DataType::File, "clip.MKV", &known),
+        "file:Dropbox"
+    );
+    assert_eq!(
+        destination_id_for(&s, DataType::Image, "a.png", &known),
+        "image:Imgur"
+    );
+}
+
+/// Covers: [F-UP-06] [F-UP-08] [F-UP-09] [F-UP-28] [FS-08-06]
+#[test]
+// Replacing reserved characters is on; the destination answers with all three links.
+fn the_upload_gets_a_cleaned_name_and_the_task_records_url_thumbnail_deletion_and_destination() {
+    let mut cfg = base();
+    cfg.replace_problematic = true;
+    let (mut r, port, _up) = up_rig(F::empty(), cfg, &[], true, |_, _| {
+        Ok(Attempt {
+            url: Some("http://h/1".to_owned()),
+            thumbnail_url: Some("http://h/t".to_owned()),
+            deletion_url: Some("http://h/d".to_owned()),
+            ..Attempt::default()
+        })
+    });
+    // The name carries a right-to-left override and reserved characters.
+    seed(&r, "/in/a\u{202e}b c?.png", b"DATA");
+    start(
+        &mut r,
+        2,
+        Some("/in/a\u{202e}b c?.png"),
+        json!({ "job": "FileUpload", "dataType": "image" }),
+    );
+    // The first (only) request the destination got.
+    let up = port.log.lock().unwrap().uploads[0].clone();
+    // Bidi controls are gone and the reserved characters became underscores.
+    assert_eq!(
+        (up.file_name.as_str(), up.data.as_slice(), up.destination.as_str()),
+        ("ab_c_.png", &b"DATA"[..], "image:Imgur")
+    );
+    let t = r.task(2);
+    assert_eq!(t.state, TaskState::Completed);
+    assert_eq!(t.result.url.as_deref(), Some("http://h/1"));
+    assert_eq!(t.result.thumbnail_url.as_deref(), Some("http://h/t"));
+    assert_eq!(t.result.deletion_url.as_deref(), Some("http://h/d"));
+    assert_eq!(t.result.host.as_deref(), Some("image:Imgur"));
+}
+
+/// Covers: [F-UP-06] [FS-08-06]
+#[test]
+fn an_unconfigured_destination_gives_the_error_and_opens_the_destination_settings() {
+    let mut cfg = base();
+    cfg.destinations.file_destination = "Box".to_owned();
+    let (mut r, port, _up) = up_rig(F::empty(), cfg, &["file:Box"], true, |_, _| good("http://h/1"));
+    seed(&r, "/in/a.zip", b"Z");
+    start(
+        &mut r,
+        1,
+        Some("/in/a.zip"),
+        json!({ "job": "FileUpload", "dataType": "file" }),
+    );
+    let t = r.task(1);
+    // The original's text, and the settings window is asked for at that destination.
+    assert!(matches!(t.state, TaskState::Failed(_)));
+    assert_eq!(
+        t.errors,
+        vec![
+            "Box configuration is invalid or missing. Please check Destination settings window to configure it."
+        ]
+    );
+    assert_eq!(port.log.lock().unwrap().settings_opened, vec!["file:Box"]);
+}
+
+/// Covers: [F-UP-25] [FS-10-04]
+#[test]
+// Both overrides on, with their indexes.
+fn a_workflows_custom_uploader_and_ftp_overrides_reach_the_destination_only_when_switched_on() {
+    let mut cfg = base();
+    cfg.override_custom_uploader = true;
+    cfg.custom_uploader_index = 2;
+    cfg.override_ftp = true;
+    cfg.ftp_index = 3;
+    let (mut r, port, up) = up_rig(F::empty(), cfg.clone(), &[], true, |_, _| good("http://h/1"));
+    seed(&r, "/in/a.png", b"x");
+    start(
+        &mut r,
+        1,
+        Some("/in/a.png"),
+        json!({ "job": "FileUpload", "dataType": "image" }),
+    );
+    // The request of the first task.
+    let first = port.log.lock().unwrap().uploads[0].clone();
+    assert_eq!((first.custom_uploader_index, first.ftp_index), (Some(2), Some(3)));
+    // Switched off, the indexes do not ride along.
+    cfg.override_custom_uploader = false;
+    cfg.override_ftp = false;
+    up.configure(cfg);
+    start(
+        &mut r,
+        2,
+        Some("/in/a.png"),
+        json!({ "job": "FileUpload", "dataType": "image" }),
+    );
+    let second = port.log.lock().unwrap().uploads[1].clone();
+    assert_eq!((second.custom_uploader_index, second.ftp_index), (None, None));
+}
+
+/// Covers: [F-UP-29] [FS-08-06]
+#[test]
+fn failed_uploads_retry_max_upload_fail_retry_times_and_success_ends_the_loop() {
+    // Two failures then success with MaxUploadFailRetry 2: three attempts, no error left.
+    let mut cfg = base();
+    cfg.max_upload_fail_retry = 2;
+    let (mut r, port, _up) = up_rig(F::empty(), cfg, &[], true, |_, n| {
+        // Fail twice, then work.
+        if n < 2 {
+            bad("try again")
+        } else {
+            good("http://h/ok")
+        }
+    });
+    seed(&r, "/in/a.png", b"x");
+    start(
+        &mut r,
+        1,
+        Some("/in/a.png"),
+        json!({ "job": "FileUpload", "dataType": "image" }),
+    );
+    let t = r.task(1);
+    assert_eq!(
+        (port.log.lock().unwrap().uploads.len(), t.result.url.as_deref()),
+        (3, Some("http://h/ok"))
+    );
+    assert!(t.errors.is_empty());
+    // A permanent failure with MaxUploadFailRetry 1: two attempts, the last result's error stays.
+    let mut cfg = base();
+    cfg.max_upload_fail_retry = 1;
+    let (mut r, port, _up) = up_rig(F::empty(), cfg, &[], true, |_, _| bad("nope"));
+    seed(&r, "/in/a.png", b"x");
+    start(
+        &mut r,
+        1,
+        Some("/in/a.png"),
+        json!({ "job": "FileUpload", "dataType": "image" }),
+    );
+    let t = r.task(1);
+    assert_eq!(port.log.lock().unwrap().uploads.len(), 2);
+    assert_eq!(t.errors, vec!["nope"]);
+    assert!(matches!(t.state, TaskState::Failed(_)));
+    // A negative setting counts as no retry.
+    let mut cfg = base();
+    cfg.max_upload_fail_retry = -5;
+    let (mut r, port, _up) = up_rig(F::empty(), cfg, &[], true, |_, _| bad("nope"));
+    seed(&r, "/in/a.png", b"x");
+    start(
+        &mut r,
+        1,
+        Some("/in/a.png"),
+        json!({ "job": "FileUpload", "dataType": "image" }),
+    );
+    assert_eq!(port.log.lock().unwrap().uploads.len(), 1);
+}
+
+/// Covers: [F-UP-39] [FS-08-12]
+#[test]
+fn policy_or_setting_disable_upload_stops_with_the_message_and_expects_no_url() {
+    // The policy wins over the user's setting so the message names the real cause.
+    let mut cfg = base();
+    cfg.policy_disable_upload = true;
+    cfg.disable_upload = true;
+    let (mut r, port, _up) = up_rig(F::empty(), cfg, &[], true, |_, _| good("http://h/1"));
+    seed(&r, "/in/a.png", b"x");
+    start(
+        &mut r,
+        1,
+        Some("/in/a.png"),
+        json!({ "job": "FileUpload", "dataType": "image" }),
+    );
+    let t = r.task(1);
+    assert_eq!(t.state, TaskState::Stopped);
+    assert_eq!(t.status_text, "Upload is disabled by your administrator.");
+    assert!(!t.url_expected);
+    assert_eq!(port.log.lock().unwrap().uploads.len(), 0);
+    // Only the setting.
+    let mut cfg = base();
+    cfg.disable_upload = true;
+    let (mut r, port, _up) = up_rig(F::empty(), cfg, &[], true, |_, _| good("http://h/1"));
+    seed(&r, "/in/a.png", b"x");
+    start(
+        &mut r,
+        1,
+        Some("/in/a.png"),
+        json!({ "job": "FileUpload", "dataType": "image" }),
+    );
+    assert_eq!(
+        r.task(1).status_text,
+        "Upload is disabled in the application settings."
+    );
+    assert_eq!(port.log.lock().unwrap().uploads.len(), 0);
+}
+
+/// Covers: [FS-08-05]
+#[test]
+fn a_large_file_asks_first_cancel_stops_and_the_limit_counts_mb_or_mib() {
+    let big = vec![7u8; 1_500_000];
+    let mut cfg = base();
+    cfg.show_large_file_size_warning = 1.0;
+    // Cancel stops the task before any upload.
+    let (mut r, port, _up) = up_rig(F::empty(), cfg.clone(), &[], true, |_, _| good("http://h/1"));
+    seed(&r, "/in/big.png", &big);
+    start(
+        &mut r,
+        1,
+        Some("/in/big.png"),
+        json!({ "job": "FileUpload", "dataType": "image" }),
+    );
+    assert!(matches!(r.task(1).state, TaskState::AwaitingUser(_)));
+    r.answer(1, json!("cancel"));
+    assert_eq!(r.task(1).state, TaskState::Stopped);
+    assert_eq!(port.log.lock().unwrap().uploads.len(), 0);
+    // Accept proceeds; the dialog's "don't show again" switches the warning off through the handle.
+    let (mut r, port, up) = up_rig(F::empty(), cfg.clone(), &[], true, |_, _| good("http://h/1"));
+    seed(&r, "/in/big.png", &big);
+    start(
+        &mut r,
+        1,
+        Some("/in/big.png"),
+        json!({ "job": "FileUpload", "dataType": "image" }),
+    );
+    r.answer(1, json!("accept"));
+    up.disable_large_file_warning();
+    assert_eq!(r.task(1).result.url.as_deref(), Some("http://h/1"));
+    assert_eq!(
+        up.settings().show_large_file_size_warning.to_bits(),
+        0f64.to_bits()
+    );
+    assert_eq!(port.log.lock().unwrap().uploads.len(), 1);
+    // With MiB, 1,500,000 bytes is below a 2 MiB limit: no question.
+    let mut cfg = base();
+    cfg.show_large_file_size_warning = 2.0;
+    cfg.binary_units = true;
+    let (mut r, _port, _up) = up_rig(F::empty(), cfg, &[], true, |_, _| good("http://h/1"));
+    seed(&r, "/in/big.png", &big);
+    start(
+        &mut r,
+        1,
+        Some("/in/big.png"),
+        json!({ "job": "FileUpload", "dataType": "image" }),
+    );
+    assert_eq!(r.task(1).state, TaskState::Completed);
+}
+
+/// Covers: [FS-08-05]
+#[test]
+fn the_before_upload_window_picks_another_destination_or_cancels_without_a_url() {
+    let mut cfg = base();
+    cfg.show_before_upload_window = true;
+    let (mut r, port, _up) = up_rig(F::empty(), cfg.clone(), &[], true, |_, _| good("http://h/1"));
+    seed(&r, "/in/a.png", b"x");
+    start(
+        &mut r,
+        1,
+        Some("/in/a.png"),
+        json!({ "job": "FileUpload", "dataType": "image" }),
+    );
+    // The window offers what the port can serve; the choice is the destination.
+    assert!(matches!(r.task(1).state, TaskState::AwaitingUser(_)));
+    r.answer(1, json!({ "choice": "file:Dropbox" }));
+    assert_eq!(port.log.lock().unwrap().uploads[0].destination, "file:Dropbox");
+    // Cancel: nothing is uploaded and no URL is expected.
+    let (mut r, port, _up) = up_rig(F::empty(), cfg, &[], true, |_, _| good("http://h/1"));
+    seed(&r, "/in/a.png", b"x");
+    start(
+        &mut r,
+        1,
+        Some("/in/a.png"),
+        json!({ "job": "FileUpload", "dataType": "image" }),
+    );
+    r.answer(1, json!("cancel"));
+    let t = r.task(1);
+    assert_eq!(port.log.lock().unwrap().uploads.len(), 0);
+    assert!(!t.url_expected);
+    assert_eq!(t.state, TaskState::Stopped);
+}
+
+/// Covers: [F-UP-37] [F-UP-32] [F-UP-33] [F-UP-34] [F-UP-35] [F-UP-36]
+#[test]
+fn after_upload_steps_run_regex_https_shorten_share_copy_open_qr_in_order() {
+    let mut cfg = base();
+    cfg.after_upload =
+        (U::USE_URL_SHORTENER | U::SHARE_URL | U::COPY_URL_TO_CLIPBOARD | U::OPEN_URL | U::SHOW_QR_CODE)
+            .bits();
+    cfg.url_regex_replace = true;
+    cfg.url_regex_replace_pattern = "host".to_owned();
+    cfg.url_regex_replace_replacement = "cdn".to_owned();
+    cfg.result_force_https = true;
+    let (mut r, port, _up) = up_rig(F::empty(), cfg, &[], true, |_, _| good("http://host/a.png"));
+    seed(&r, "/in/a.png", b"x");
+    start(
+        &mut r,
+        1,
+        Some("/in/a.png"),
+        json!({ "job": "FileUpload", "dataType": "image" }),
+    );
+    let t = r.task(1);
+    // The regex and https rewrites come before the shortener, which sees the final URL.
+    assert_eq!(port.log.lock().unwrap().shortened, vec!["https://cdn/a.png"]);
+    assert_eq!(t.result.url.as_deref(), Some("https://cdn/a.png"));
+    assert_eq!(t.result.shortened_url.as_deref(), Some("http://s.h/1"));
+    // Sharing, copying, opening and the QR code use the shortened link.
+    assert_eq!(port.log.lock().unwrap().shared, vec!["http://s.h/1"]);
+    assert_eq!(r.clip_text().as_deref(), Some("http://s.h/1"));
+    assert_eq!(port.log.lock().unwrap().qr, vec!["http://s.h/1"]);
+    assert_eq!(
+        r.launcher.calls(),
+        vec![LaunchCall::Url("http://s.h/1".to_owned())]
+    );
+}
+
+/// Covers: [F-UP-37]
+#[test]
+fn auto_shorten_applies_only_to_urls_longer_than_the_limit_and_a_failing_shortener_keeps_the_url() {
+    let mut cfg = base();
+    cfg.auto_shorten_url_length = 10;
+    let (mut r, port, _up) = up_rig(F::empty(), cfg.clone(), &[], true, |_, n| {
+        // The first upload gives a short URL, the later ones a long one.
+        good(if n == 0 {
+            "http://h/1"
+        } else {
+            "http://host.example/a-long-one.png"
+        })
+    });
+    seed(&r, "/in/a.png", b"x");
+    // 10 characters exactly: no shortening.
+    start(
+        &mut r,
+        1,
+        Some("/in/a.png"),
+        json!({ "job": "FileUpload", "dataType": "image" }),
+    );
+    assert!(port.log.lock().unwrap().shortened.is_empty());
+    // Longer: shortened.
+    start(
+        &mut r,
+        2,
+        Some("/in/a.png"),
+        json!({ "job": "FileUpload", "dataType": "image" }),
+    );
+    assert_eq!(port.log.lock().unwrap().shortened.len(), 1);
+    // A failing shortener adds its error but the upload's URL stays.
+    let (mut r, _port, _up) = up_rig(F::empty(), cfg, &[], false, |_, _| {
+        good("http://host.example/a-long-one.png")
+    });
+    seed(&r, "/in/a.png", b"x");
+    start(
+        &mut r,
+        1,
+        Some("/in/a.png"),
+        json!({ "job": "FileUpload", "dataType": "image" }),
+    );
+    let t = r.task(1);
+    assert_eq!(
+        t.result.url.as_deref(),
+        Some("http://host.example/a-long-one.png")
+    );
+    assert!(t.errors.contains(&"shortener down".to_owned()));
+}
+
+/// Covers: [F-UP-16] [F-UP-20] [FS-08-07]
+#[test]
+fn shorten_and_share_tasks_use_the_given_url_and_a_share_task_expects_no_url() {
+    let (mut r, port, _up) = up_rig(F::empty(), base(), &[], true, |_, _| good("http://never"));
+    // A shorten task stores the shortened URL without uploading.
+    start(
+        &mut r,
+        1,
+        None,
+        json!({ "job": "ShortenUrl", "dataType": "text", "url": "http://long.example/x" }),
+    );
+    let t = r.task(1);
+    assert_eq!(t.result.shortened_url.as_deref(), Some("http://s.h/1"));
+    assert_eq!(port.log.lock().unwrap().uploads.len(), 0);
+    // A share task shares the URL and expects no URL back.
+    start(
+        &mut r,
+        2,
+        None,
+        json!({ "job": "ShareUrl", "dataType": "text", "url": "http://long.example/x" }),
+    );
+    let t = r.task(2);
+    assert_eq!(port.log.lock().unwrap().shared, vec!["http://long.example/x"]);
+    assert!(!t.url_expected);
+    // An empty URL shares nothing.
+    start(
+        &mut r,
+        3,
+        None,
+        json!({ "job": "ShareUrl", "dataType": "text", "url": "" }),
+    );
+    assert_eq!(port.log.lock().unwrap().shared.len(), 1);
+}
+
+/// Covers: [F-TASK-06] [FS-07-03]
+#[test]
+fn upload_then_delete_removes_the_saved_file_only_after_the_upload_succeeded() {
+    let flags = F::SAVE_IMAGE_TO_FILE | F::UPLOAD_IMAGE_TO_HOST | F::DELETE_FILE;
+    // Success: the saved copy goes, the URL stays on the task.
+    let (mut r, port, _up) = up_rig(flags, base(), &[], true, |_, _| good("http://h/1"));
+    r.capture(1, solid(4, 4));
+    let t = r.task(1);
+    let path = t.file_path.clone().unwrap();
+    assert_eq!(t.result.url.as_deref(), Some("http://h/1"));
+    assert!(!r.exists(&path));
+    assert_eq!(port.log.lock().unwrap().uploads.len(), 1);
+    // Failure: the only copy stays (invariant I17).
+    let (mut r, _port, _up) = up_rig(flags, base(), &[], true, |_, _| bad("down"));
+    r.capture(1, solid(4, 4));
+    let path = r.task(1).file_path.unwrap();
+    assert!(r.exists(&path));
+}

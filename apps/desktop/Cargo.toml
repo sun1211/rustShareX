@@ -33,6 +33,7 @@ sx-feature-logs = { path = "../../features/core/logs", version = "0.0.0", featur
 sx-feature-permissions = { path = "../../features/core/permissions", version = "0.0.0", features = ["ui"] }
 sx-feature-update = { path = "../../features/domain/update", version = "0.0.0" }
 sx-feature-editor = { path = "../../features/domain/editor", version = "0.0.0", features = ["ui"] }
+sx-effects = { path = "../../libs/effects", version = "0.0.0" }
 sx-feature-effects = { path = "../../features/domain/effects", version = "0.0.0", features = ["ui"] }
 sx-feature-pin = { path = "../../features/domain/pin", version = "0.0.0", features = ["ui"] }
 sx-feature-viewer = { path = "../../features/domain/viewer", version = "0.0.0", features = ["ui"] }
@@ -55,7 +56,10 @@ sx-shell = { path = "../../crates/shell", version = "0.0.0" }
 
 [dev-dependencies]
 sx-e2e-client = { path = "../../crates/e2e-client", version = "0.0.0" }
+sx-editor-core = { path = "../../libs/editor-core", version = "0.0.0" }
 png.workspace = true
+image.workspace = true
+zip.workspace = true
 sx-kernel = { path = "../../crates/kernel", version = "0.0.0", features = ["testing"] }
 sx-settings-model = { path = "../../libs/settings-model", version = "0.0.0" }
 sx-platform = { path = "../../crates/platform", version = "0.0.0", features = ["fake"] }
@@ -467,4 +471,104 @@ required-features = ["e2e"]
 [[test]]
 name = "w3_int_settings"
 path = "tests/e2e/w3_int_settings.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "editor_start_and_dialogs"
+path = "tests/e2e/editor_start_and_dialogs.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "editor_canvas"
+path = "tests/e2e/editor_canvas.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "editor_save_as"
+path = "tests/e2e/editor_save_as.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "cov_d_image_effects"
+path = "tests/e2e/cov_d_image_effects.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "cov_d_pin_options"
+path = "tests/e2e/cov_d_pin_options.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "cov_e_editor_canvas"
+path = "tests/e2e/cov_e_editor_canvas.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "cov_e_editor_panels"
+path = "tests/e2e/cov_e_editor_panels.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "editor_annotations"
+path = "tests/e2e/editor_annotations.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "editor_background"
+path = "tests/e2e/editor_background.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "editor_effects"
+path = "tests/e2e/editor_effects.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "editor_operations_cases"
+path = "tests/e2e/editor_operations_cases.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "editor_pickers"
+path = "tests/e2e/editor_pickers.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "editor_tool_matrix"
+path = "tests/e2e/editor_tool_matrix.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "editor_tools"
+path = "tests/e2e/editor_tools.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "editor_window"
+path = "tests/e2e/editor_window.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "image_effects_operations"
+path = "tests/e2e/image_effects_operations.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "image_effects_window_cases"
+path = "tests/e2e/image_effects_window_cases.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "image_viewer_cases"
+path = "tests/e2e/image_viewer_cases.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "pin_to_screen_cases"
+path = "tests/e2e/pin_to_screen_cases.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "visual_editor"
+path = "tests/e2e/visual_editor.rs"
 required-features = ["e2e"]

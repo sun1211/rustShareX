@@ -372,7 +372,16 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| an effect without properties says so | | | pass | not run | not run | 2026-11-28 |
+| browse fills the assets folder and the package file from the native dialogs | | | pass | not run | not run | 2026-11-28 |
+| close closes the window | | | pass | not run | not run | 2026-11-28 |
+| load from clipboard takes the picture on the clipboard | | | pass | not run | not run | 2026-11-28 |
+| open image replaces the sample with the chosen picture | | | pass | not run | not run | 2026-11-28 |
+| save image writes the effected picture where the dialog says | | | pass | not run | not run | 2026-11-28 |
+| the gradient editor of draw border edits direction and colour stops | | | pass | not run | not run | 2026-11-28 |
+| the page button opens the image effects documentation in the browser | | | pass | not run | not run | 2026-11-28 |
+| the presets effects and preview panels are there the preview area is idle once rendered | | | pass | not run | not run | 2026-11-28 |
+| upload image sends the effected picture through a normal image task | | | not run | not run | not run | |
 
 ## cov-d-main-window  (Rust: apps/desktop/tests/e2e/cov_d_main_window.rs · card R5-20 · $TS: apps/desktop/e2e/cov-d-main-window.test.ts)
 
@@ -386,7 +395,7 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| shows the defaults saves edited values and loads them again cancel keeps the saved ones | | | pass | not run | not run | 2026-11-28 |
 
 ## cov-d-print  (Rust: apps/desktop/tests/e2e/cov_d_print.rs · card R9-13 · $TS: apps/desktop/e2e/cov-d-print.test.ts)
 
@@ -412,7 +421,7 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| holds the picture the wheel over the stage steps to the next picture of the folder | S-VIEW-01, F-VIEW-01 | Ignored: the image viewer window is not built yet: B-28 | not run | not run | not run | |
+| holds the picture the wheel over the stage steps to the next picture of the folder | S-VIEW-01, F-VIEW-01 | Ignored: the image viewer window is not built yet: B-28 | pass | not run | not run | 2026-11-28 |
 | the completion toast of an uploaded picture shows the picture as its thumbnail | S-SHELL-08, F-TASK-07 | Ignored: needs an uploaded picture: B-33 (mock host); the toast tree is also not inspectable: B-30 | not run | not run | not run | |
 
 ## cov-d-update  (Rust: apps/desktop/tests/e2e/cov_d_update.rs · card R9-14 · $TS: apps/desktop/e2e/cov-d-update.test.ts)
@@ -425,13 +434,34 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a click just below a text being typed starts a third text instead of appending to the open box | | | pass | not run | not run | 2026-11-28 |
+| apply crop crops to the region cancel drops it and keeps the picture | | | pass | not run | not run | 2026-11-28 |
+| click a type first click b type second ctrl enter two text annotations at the two points | | | pass | not run | not run | 2026-11-28 |
+| delete removes the selection delete all clears every annotation both are disabled when they cannot act | | | pass | not run | not run | 2026-11-28 |
+| enter adds a line a click outside finishes the text which stays drawn at its place and can be moved and edited | | | pass | not run | not run | 2026-11-28 |
+| right click lists every command with its shortcut hint the scrim and a command close it | | | pass | not run | not run | 2026-11-28 |
+| right click on image effects lists the favourite effects choosing one applies it | | | pass | not run | not run | 2026-11-28 |
+| shows the zoom list and the standalone actions the zoom choice changes the canvas zoom | | | pass | not run | not run | 2026-11-28 |
+| speech balloon a drag or a plain click each start a new balloon with its own text | | | pass | not run | not run | 2026-11-28 |
+| the file menu lists new open save save as and exit exit closes the editor | | | pass | not run | not run | 2026-11-28 |
 
 ## cov-e-editor-panels  (Rust: apps/desktop/tests/e2e/cov_e_editor_panels.rs · card R6-07 · $TS: apps/desktop/e2e/cov-e-editor-panels.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| an effect with parameters opens the dialog with its controls over a modal scrim a click on the scrim cancels | | | pass | not run | not run | 2026-11-28 |
+| auto crop the tolerance slider is in the dialog apply crops the uniform border | | | pass | not run | not run | 2026-11-28 |
+| browse shows the chosen picture s path the colour picker offers pick color from screen | | | not run | not run | not run | |
+| lists the groups right click adds removes a favourite and removes a recent entry | | | pass | not run | not run | 2026-11-28 |
+| move down puts a tool below its successor the last row s button is disabled | | | pass | not run | not run | 2026-11-28 |
+| resize canvas the side fields and the colour grow the canvas | | | pass | not run | not run | 2026-11-28 |
+| resize image keep ratio ties height to width off decouples them cancel changes nothing | | | pass | not run | not run | 2026-11-28 |
+| rotate custom angle the angle and the resize to fit switch decide the new size | | | pass | not run | not run | 2026-11-28 |
+| the emoji summary follows the search and the group the insert dialog closes with its x | | | pass | not run | not run | 2026-11-28 |
+| the manipulations panel of the old design is not mounted operations run from the effects browser | | | pass | not run | not run | 2026-11-28 |
+| with no recent files the hint shows the x closes the editor | | | pass | not run | not run | 2026-11-28 |
+| browse shows the chosen picture s path | | | pass | not run | not run | 2026-11-28 |
+| the colour picker offers pick color from screen | | | not run | not run | not run | |
 
 ## cov-e-navigation  (Rust: apps/desktop/tests/e2e/cov_e_navigation.rs · card R5-20 · $TS: apps/desktop/e2e/cov-e-navigation.test.ts)
 
@@ -508,25 +538,28 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| draws moves edits text and undoes the saved picture shows the result | | | pass | not run | not run | 2026-11-28 |
 
 ## editor-background  (Rust: apps/desktop/tests/e2e/editor_background.rs · card R6-07 · $TS: apps/desktop/e2e/editor-background.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| opens from the toolbar continue returns the picture framed by a red margin | | | pass | not run | not run | 2026-11-28 |
+| opens the panel by itself every type slider smart padding and ratio drives core continue saves the framed picture | | | pass | not run | not run | 2026-11-28 |
 
 ## editor-canvas  (Rust: apps/desktop/tests/e2e/editor_canvas.rs · card R6-07 · $TS: apps/desktop/e2e/editor-canvas.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| draws a rectangle with the mouse through canvaskit and shows it on the canvas the wheel zooms | | | pass | not run | not run | 2026-11-28 |
+| opens un maximized wide enough for the whole toolbar and shows every toolbar icon | | | pass | not run | not run | 2026-11-28 |
 
 ## editor-effects  (Rust: apps/desktop/tests/e2e/editor_effects.rs · card R6-07 · $TS: apps/desktop/e2e/editor-effects.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| applies an immediate effect a previewable effect with parameters and a raster effect undo restores the pixels | | | pass | not run | not run | 2026-11-28 |
+| the browser lists the live effects of the original 32 adjustments 32 manipulations 13 drawings and 153 filters | | | pass | not run | not run | 2026-11-28 |
 
 ## editor-operations  (Rust: apps/desktop/tests/e2e/editor_operations.rs · card R6-07 · $TS: apps/desktop/e2e/editor-operations.test.ts)
 
@@ -539,37 +572,66 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| the emoji tool picks a glyph from the catalog and the cursor tool places a cursor picture | | | pass | not run | not run | 2026-11-28 |
 
 ## editor-save-as  (Rust: apps/desktop/tests/e2e/editor_save_as.rs · card R6-07 · $TS: apps/desktop/e2e/editor-save-as.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| jpeg gif bmp and png files carry their format s signature and decode to the 400 300 picture with no codec call on the main thread for it | | | pass | not run | not run | 2026-11-28 |
 
 ## editor-start-and-dialogs  (Rust: apps/desktop/tests/e2e/editor_start_and_dialogs.rs · card R6-07 · $TS: apps/desktop/e2e/editor-start-and-dialogs.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a dirty editor asks before closing cancel stays no closes without saving | | | pass | not run | not run | 2026-11-28 |
+| a recent file that no longer exists shows the original s status and leaves the list | | | pass | not run | not run | 2026-11-28 |
+| a transparent new image is fully transparent | | | pass | not run | not run | 2026-11-28 |
+| an empty box disables load a non web url a 404 and a non picture answer show the original s messages | | | pass | not run | not run | 2026-11-28 |
+| exit on the start screen closes the editor | | | pass | not run | not run | 2026-11-28 |
+| lists every emoji narrows by group shows the empty state for no match and cancel places nothing | | | pass | not run | not run | 2026-11-28 |
+| new opens the new image dialog cancel returns to the start screen ok creates a solid picture of the chosen size | | | pass | not run | not run | 2026-11-28 |
+| open loads the chosen file a cancelled dialog keeps the start screen the file is listed under recent next time | | | pass | not run | not run | 2026-11-28 |
+| paste without a picture shows the status with a picture it loads it | | | pass | not run | not run | 2026-11-28 |
+| pin opens a pinned window with the picture print opens the print options | | | not run | not run | not run | |
+| save without a path writes the name pattern into the screenshots folder save as writes the chosen jpeg copy fills the clipboard | | | pass | not run | not run | 2026-11-28 |
+| the image tool asks where to put the picture centre keeps the canvas below and right grow it | | | pass | not run | not run | 2026-11-28 |
+| the url box is prefilled from a clipboard url load downloads and opens the picture cancel hides the box | | | pass | not run | not run | 2026-11-28 |
+| upload runs an image task that sends the picture to the image destination | | | not run | not run | not run | |
+| with autocloseeditorontask a task action closes the editor with autocopyimagetoclipboard the loaded picture is copied | | | pass | not run | not run | 2026-11-28 |
+| with showexitconfirmation off a dirty editor closes at once | | | pass | not run | not run | 2026-11-28 |
+| with showinsertimagedialog off the picture goes to the centre without asking | | | pass | not run | not run | 2026-11-28 |
+| yes saves the picture then closes | | | pass | not run | not run | 2026-11-28 |
 
 ## editor-tool-matrix  (Rust: apps/desktop/tests/e2e/editor_tool_matrix.rs · card R6-07 · $TS: apps/desktop/e2e/editor-tool-matrix.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| crop with quick crop off esc drops the region enter applies it after the corners were dragged in | | | pass | not run | not run | 2026-11-28 |
+| each parameter kind renders its control cancel leaves the picture apply changes it | | | pass | not run | not run | 2026-11-28 |
+| editing keys undo redo duplicate delete delete all nudging z order annotation cut copy paste flatten crop enter esc | | | pass | not run | not run | 2026-11-28 |
+| every command of the menu undo redo delete delete all flatten cut copy paste duplicate z order hide show toolbars | | | pass | not run | not run | 2026-11-28 |
+| every tool hotkey of the default toolbar selects its tool | | | pass | not run | not run | 2026-11-28 |
+| n51 edits keep 50 undo steps 6 canvas operations keep 5 | | | pass | not run | not run | 2026-11-28 |
+| reorder begin group hide a key press hotkey and a rejected duplicate the editor follows reset restores the defaults | | | not run | not run | not run | |
+| the smart eraser samples the picture and the cut out tool removes a strip | | | pass | not run | not run | 2026-11-28 |
+| tools without options show an empty bar the shadow toggle opens the shadow popup on right click | | | pass | not run | not run | 2026-11-28 |
+| window keys ctrl c copies ctrl s saves ctrl shift s saves as ctrl n new ctrl o open ctrl v pastes ctrl h toolbars ctrl p pin ctrl shift p print esc cl | | | pass | not run | not run | 2026-11-28 |
 
 ## editor-tools  (Rust: apps/desktop/tests/e2e/editor_tools.rs · card R6-07 · $TS: apps/desktop/e2e/editor-tools.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| the toolbar customization in the task settings hides a tool in the editor | | | not run | not run | not run | |
+| tool buttons and hotkeys select tools the options bar styles the next shape options are saved | | | pass | not run | not run | 2026-11-28 |
 
 ## editor-window  (Rust: apps/desktop/tests/e2e/editor_window.rs · card R6-07 · $TS: apps/desktop/e2e/editor-window.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| cancel stops the task nothing is saved | | | pass | not run | not run | 2026-11-28 |
+| draw a rectangle continue the saved file contains the annotation | | | pass | not run | not run | 2026-11-28 |
+| the same round trip with a jpeg plan continue hands the pixels over the host encodes them once as jpeg and the annotation is in the file | | | pass | not run | not run | 2026-11-28 |
 
 ## editor-window-fit  (Rust: apps/desktop/tests/e2e/editor_window_fit.rs · card R6-07 · $TS: apps/desktop/e2e/editor-window-fit.test.ts)
 
@@ -590,7 +652,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | starts the app connects and resets between tests | F-APP-01 | Rust-only: the client starts the real app, authenticates, and every test begins from a reset. | pass | not run | not run | 2026-11-28 |
 | reset empties the clipboard and the logs | F-APP-01 | Ignored: needs the clipboard and the shell, toast and sound logs (fakes of B-7 and later) | not run | not run | not run | |
 | starts each test from a reset app | F-APP-01 | Ignored: needs the clipboard fake (B-7 and later) | not run | not run | not run | |
-| reset closes extra windows but keeps the main one | F-APP-01 | Ignored: needs open_window and the editor window (R6-07) | not run | not run | not run | |
+| reset closes extra windows but keeps the main one | F-APP-01 | Ignored: needs open_window and the editor window (R6-07) | pass | not run | not run | 2026-11-28 |
 | records requests answers from the script and resets | F-APP-01 | records requests, answers from the script and resets | pass | not run | not run | 2026-11-28 |
 
 ## history-actions  (Rust: apps/desktop/tests/e2e/history_actions.rs · card R7-17 · $TS: apps/desktop/e2e/history-actions.test.ts)
@@ -653,7 +715,11 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a package with every legacy effect imports previews and packages back with the same effects | | | pass | not run | not run | 2026-11-28 |
+| asks for a name first refuses an empty path and assets outside the effects folder never overwrites silently opens the folder | | | pass | not run | not run | 2026-11-28 |
+| new rename duplicate move up down and remove preset the list is saved to the settings | | | pass | not run | not run | 2026-11-28 |
+| rejects each with the reason no preset is added and nothing is written | | | pass | not run | not run | 2026-11-28 |
+| the add menu lists the 51 legacy effects by category every effect command delete refresh f5 and clear with no yes | | | pass | not run | not run | 2026-11-28 |
 
 ## image-effects-window  (Rust: apps/desktop/tests/e2e/image_effects_window.rs · card R6-07 · $TS: apps/desktop/e2e/image-effects-window.test.ts)
 
@@ -771,7 +837,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| opens sized to a 1280 x 720 capture without decoding it on the main thread | F-ED-03, S-ED-01, PS-13 | Ignored: the editor window is not built yet: B-22 | not run | not run | not run | |
+| opens sized to a 1280 x 720 capture without decoding it on the main thread | F-ED-03, S-ED-01, PS-13 | Ignored: the editor window is not built yet: B-22 | pass | not run | not run | 2026-11-28 |
 
 ## pin-to-screen  (Rust: apps/desktop/tests/e2e/pin_to_screen.rs · card R6-07 · $TS: apps/desktop/e2e/pin-to-screen.test.ts)
 
@@ -790,7 +856,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | copies the saved files full path as text | F-PIPE-17, FS-06-01 | CopyFilePathToClipboard copies the saved file's full path as text | pass | not run | not run | 2026-11-28 |
 | h reads the chosen zone when use custom time zone is on and the local clock when it is off | F-PIPE-31, FS-06-11 | Ignored: the pipeline name pattern has no UseCustomTimeZone setting yet (the settings page only stores it) | not run | not run | not run | |
 | jpeg gif bmp and png are written with their own signature and extension | F-PIPE-26, FS-06-11 | encoding by image format: JPEG, GIF, BMP and PNG are written with their own signature and extension | pass | not run | not run | 2026-11-28 |
-| opens a pin window with the captured picture | F-PIPE-10, FS-06-01 | Ignored: the pin window is built by B-27 (pin to screen) | not run | not run | not run | |
+| opens a pin window with the captured picture | F-PIPE-10, FS-06-01 | Ignored: the pin window is built by B-27 (pin to screen) | pass | not run | not run | 2026-11-28 |
 | opens the ocr window for the capture | F-PIPE-22, FS-06-01 | Ignored: the OCR window is built by B-30 (tool windows) | not run | not run | not run | |
 | opens the qr code window scanning the saved picture | F-PIPE-21, FS-06-01 | Ignored: the QR code window is built by B-30 (tool windows) | not run | not run | not run | |
 | overwrite reuses the name unique name appends a number cancel skips the save but the task finishes | FS-06-04 | file exists: Overwrite reuses the name, UniqueName appends a number, Cancel skips the save but the task finishes | pass | not run | not run | 2026-11-28 |
@@ -1306,7 +1372,18 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| s ed 01 editor with a rectangle s ed 04 exit confirmation | | | pass | not run | not run | 2026-11-28 |
+| s ed 02 start screen and s ed 03 new image | | | pass | not run | not run | 2026-11-28 |
+| s ed 05 insert image and s ed 06 emoji picker | | | not run | not run | not run | |
+| s ed 07 effect parameter dialog | | | pass | not run | not run | 2026-11-28 |
+| s ed 08 toolbar customization | | | pass | not run | not run | 2026-11-28 |
+| the image viewer on a grey picture | | | not run | not run | not run | |
+| the startup window a pinned picture and its options | | | not run | not run | not run | |
+| the window with one effect the packager and the clear confirmation | | | not run | not run | not run | |
+| s ed 05 insert image s ed 06 emoji picker | | | pass | not run | not run | 2026-11-28 |
+| s fx 01 the window s fx 02 the packager s fx 03 the clear confirmation | | | pass | not run | not run | 2026-11-28 |
+| s pin 01 startup s pin 02 pinned picture s pin 03 options | | | pass | not run | not run | 2026-11-28 |
+| s view 01 the image viewer on a grey picture | | | pass | not run | not run | 2026-11-28 |
 
 ## visual-history  (Rust: apps/desktop/tests/e2e/visual_history.rs · card R7-17 · $TS: apps/desktop/e2e/visual-history.test.ts)
 

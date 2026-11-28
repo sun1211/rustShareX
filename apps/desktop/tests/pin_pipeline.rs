@@ -23,7 +23,10 @@ fn capture(flags: AfterCaptureTasks, width: u32, height: u32) -> PinHub {
     let tasks = Tasks::new(&p, Arc::new(FakeClock::new(1_700_000_000_000, 0)));
     let hub = PinHub::new();
     tasks
-        .register_pipeline(Arc::new(PinHooks::new(hub.clone())))
+        .register_pipeline(Arc::new(PinHooks::new(
+            hub.clone(),
+            sharex_desktop::effects_host::EffectPresets::default(),
+        )))
         .unwrap();
     let pipe = tasks.pipeline();
     pipe.configure(PipelineSettings {

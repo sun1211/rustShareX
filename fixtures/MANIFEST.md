@@ -5,7 +5,7 @@ Every file under `fixtures/` has a row (or a folder row ending in `/`). Checked 
 
 | Path | Origin | Used by | Notes |
 |---|---|---|---|
-| `display-layouts/` | `$TS fixtures/display-layouts` (6f1119d1); regenerate with `cargo xtask fixtures gen-display-layouts` | capture, E2E (R5) | pixel `(x,y)` = `[(x*3)&255,(y*5)&255,100*index+50]` in virtual-screen coordinates; layouts single, two-mixed-dpi, negative-origin |
+| `display-layouts/` | `$TS fixtures/display-layouts` (6f1119d1); regenerate with `cargo xtask fixtures gen-display-layouts` | capture, E2E (R5) | pixel `(x,y)` = `[(x*3)&255,(y*5)&255,100*index+50]` in virtual-screen coordinates; layouts single, 720p, two-mixed-dpi, negative-origin |
 | `fake-ffmpeg/fake_ffmpeg.rs` | port of `$TS fixtures/fake-ffmpeg/ffmpeg` | recording E2E (R8) | built by `cargo xtask fixtures build-fake-ffmpeg` |
 | `fake-ffmpeg/BEHAVIOUR.md` | this branch | R1-11, R8 | behaviour table |
 | `models/tiny-mask.onnx` | `$TS packages/node/test/fixtures/tiny-mask.onnx` | background removal (R4) | 139 bytes |
@@ -19,6 +19,7 @@ Every file under `fixtures/` has a row (or a folder row ending in `/`). Checked 
 | `media-devices/avfoundation-blackhole.txt` | `$TS` `devices.test.ts` AVF literal, plus the FFmpeg error line | R8-02 | hand-written: camera, two screens, microphone and a BlackHole loopback driver |
 | `media-devices/dshow-old-layout.txt` | `$TS` `devices.test.ts` DSHOW literal, plus Alternative-name lines and a unicode/CJK device name | R8-02 | hand-written from the FFmpeg dshow format, not captured on Windows (NOT VERIFIED against a real machine) |
 | `http/framework/form-post.json` | built from the `$TS packages/core/test/uploaders/framework.test.ts` form-post literals | `libs/uploaders/tests/replay.rs` (R2-08) | recorded exchange for the replay transport; no secrets |
+| `http/imgur/anonymous.json` | `$TS packages/core/test/uploaders/destinations/imgur.test.ts` anonymous upload literals | `libs/uploaders/tests/image_hosts.rs` (R7-06) | golden request and answer for the replay transport; placeholder client id, no secrets |
 | `media-devices/dshow-new-layout.txt` | FFmpeg 7+ `[in#0 @ …] "name" (video\|audio)` layout (`$TS` `parsers.test.ts` literals) | R8-02 | hand-written, not captured on Windows |
 | `media-devices/pactl-short-sources.txt` | `pactl list short sources` format (`$TS` `devices.test.ts` PULSE literal), PipeWire and bluez names | R8-02 | hand-written, tab separated, not captured on Linux |
 | `golden/annotations/shapes.png` | this branch: rendered by `libs/annotations` with `UPDATE_GOLDENS=1`, checked by eye | `libs/annotations/tests` (R3-15) | Rust-only golden; pixel parity with `$ORIG` NOT VERIFIED (R0-09 exports) |

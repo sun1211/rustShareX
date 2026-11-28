@@ -20,6 +20,23 @@ pub const MAIN: &str = "main";
 struct Inject {
     viewport: egui::ViewportId,
     events: Vec<egui::Event>,
+    // Files the OS drops on the window: egui reports them in the raw input, not as events
+    dropped: Vec<std::path::PathBuf>,
+}
+
+/// A file the OS drops on a window, known by its path only.
+#[derive(Debug)]
+struct DroppedPath(std::path::PathBuf);
+
+impl egui::DroppedFile for DroppedPath {
+    fn path(&self) -> &std::path::Path {
+        &self.0
+    }
+
+    fn bytes(&self) -> Result<Vec<u8>, String> {
+        // The consumers read the path; the bytes are never asked for
+        Ok(Vec::new())
+    }
 }
 
 /// One viewport's AccessKit nodes: the node id and the node.
@@ -73,6 +90,12 @@ impl egui::Plugin for Plugin {
                         }
                     }
                     input.events.extend(job.events);
+                    // The non-Send file handles are made here, on the UI thread
+                    input.dropped_files.extend(
+                        job.dropped
+                            .into_iter()
+                            .map(|path| Arc::new(DroppedPath(path)) as _),
+                    );
                 } else {
                     keep.push(job);
                 }
@@ -133,6 +156,10 @@ fn node_json(id: &accesskit::NodeId, node: &accesskit::Node) -> Value {
         "enabled": !node.is_disabled(),
         // A chooser button of a list reports whether its row is the selected one
         "selected": node.is_selected(),
+        // A command's shortcut hint (menus publish it as the keyboard shortcut)
+        "shortcut": node.keyboard_shortcut(),
+        // A slider or spin button's numeric value
+        "numeric": node.numeric_value(),
         "children": node.children().iter().map(|c| c.0).collect::<Vec<_>>(),
     })
 }
@@ -152,13 +179,32 @@ fn point(params: &Value) -> Result<egui::Pos2, String> {
 
 /// The pointer events of a primary-button click at `pos`.
 fn click_events(pos: egui::Pos2) -> Vec<egui::Event> {
-    let button = |pressed| egui::Event::PointerButton {
+    click_events_with(pos, egui::PointerButton::Primary, egui::Modifiers::NONE)
+}
+
+/// The pointer events of a click of `button` at `pos` with `modifiers` held.
+fn click_events_with(
+    pos: egui::Pos2,
+    button: egui::PointerButton,
+    modifiers: egui::Modifiers,
+) -> Vec<egui::Event> {
+    let event = |pressed| egui::Event::PointerButton {
         pos,
-        button: egui::PointerButton::Primary,
+        button,
         pressed,
-        modifiers: egui::Modifiers::NONE,
+        modifiers,
     };
-    vec![egui::Event::PointerMoved(pos), button(true), button(false)]
+    vec![egui::Event::PointerMoved(pos), event(true), event(false)]
+}
+
+/// The pointer button a request names (`left` by default).
+fn button_of(params: &Value) -> egui::PointerButton {
+    // Only the right and middle buttons differ from the default
+    match params["button"].as_str() {
+        Some("right") => egui::PointerButton::Secondary,
+        Some("middle") => egui::PointerButton::Middle,
+        _ => egui::PointerButton::Primary,
+    }
 }
 
 impl UiBridge {
@@ -286,17 +332,33 @@ impl UiBridge {
 
     /// Queues events for a viewport, wakes it and waits until that viewport's own pass has consumed them.
     fn inject(&self, viewport: egui::ViewportId, events: Vec<egui::Event>) -> Result<(), String> {
-        self.queue_and_wait(viewport, events)
+        self.queue_and_wait(viewport, events, Vec::new())
     }
 
     /// Queues one job and waits until the viewport's pass took it and finished.
-    fn queue_and_wait(&self, viewport: egui::ViewportId, events: Vec<egui::Event>) -> Result<(), String> {
+    fn queue_and_wait(
+        &self,
+        viewport: egui::ViewportId,
+        events: Vec<egui::Event>,
+        dropped: Vec<std::path::PathBuf>,
+    ) -> Result<(), String> {
         let ctx = self.ctx()?;
+        // A job for a window that is closed would stay queued for ever and keep the UI "busy"
+        let alive = viewport == egui::ViewportId::ROOT
+            || self.shared.delays.lock().is_ok_and(|d| d.contains_key(&viewport));
+        // Nothing to wake: fail instead of queueing
+        if !alive {
+            return Err("the window is not open".to_owned());
+        }
         self.shared
             .inject
             .lock()
             .map_err(|_| "bridge poisoned".to_owned())?
-            .push(Inject { viewport, events });
+            .push(Inject {
+                viewport,
+                events,
+                dropped,
+            });
         ctx.request_repaint_of(viewport);
         let start = Instant::now();
         // Another viewport's pass does not count: wait until no job of this viewport is left in the queue
@@ -308,6 +370,10 @@ impl UiBridge {
                 .is_ok_and(|q| q.iter().any(|job| job.viewport == viewport))
         {
             std::thread::sleep(Duration::from_millis(1));
+        }
+        // A job nobody took (the window closed meanwhile) is dropped so the queue can empty
+        if let Ok(mut queue) = self.shared.inject.lock() {
+            queue.retain(|job| job.viewport != viewport);
         }
         // The consuming pass is running now: wait for it to end
         self.wait_pass(self.passes());
@@ -369,9 +435,19 @@ impl UiBridge {
                 })?;
                 self.inject(viewport, click_events(pos)).map(|()| json!("queued"))
             }
-            "ui.click" => self
-                .inject(viewport, click_events(point(params)?))
-                .map(|()| json!("queued")),
+            "ui.click" => {
+                let (pos, button, modifiers) = (point(params)?, button_of(params), modifiers_of(params));
+                // `double` clicks twice inside one pass, so the two presses are within any double click time
+                let clicks = if params["double"].as_bool().unwrap_or(false) {
+                    2
+                } else {
+                    1
+                };
+                let events = (0..clicks)
+                    .flat_map(|_| click_events_with(pos, button, modifiers))
+                    .collect();
+                self.inject(viewport, events).map(|()| json!("queued"))
+            }
             "ui.hoverId" => {
                 let id = params["id"].as_str().ok_or("`id` must be a string")?;
                 let pos = self.find(viewport, &format!("with id `{id}`"), |_, n| {
@@ -393,11 +469,12 @@ impl UiBridge {
             "ui.drag" => {
                 let from = egui::pos2(number(&params["from"], "x")?, number(&params["from"], "y")?);
                 let to = egui::pos2(number(&params["to"], "x")?, number(&params["to"], "y")?);
+                let modifiers = modifiers_of(params);
                 let button = |pos, pressed| egui::Event::PointerButton {
                     pos,
                     button: egui::PointerButton::Primary,
                     pressed,
-                    modifiers: egui::Modifiers::NONE,
+                    modifiers,
                 };
                 // Press at the start, move to the end in a later pass, then release
                 self.inject(
@@ -451,7 +528,7 @@ impl UiBridge {
                             delta,
                             phase: egui::TouchPhase::Move,
                             source: egui::MouseWheelSource::Unknown,
-                            modifiers: egui::Modifiers::NONE,
+                            modifiers: modifiers_of(params),
                         },
                     ],
                 )
@@ -463,6 +540,18 @@ impl UiBridge {
                     .send_viewport_cmd_to(viewport, egui::ViewportCommand::InnerSize(size));
                 self.ctx()?.request_repaint_of(viewport);
                 Ok(json!("ok"))
+            }
+            // Files dropped on the window, as the OS reports them
+            "ui.dropFiles" => {
+                let files = params["paths"]
+                    .as_array()
+                    .ok_or("`paths` must be an array")?
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .map(std::path::PathBuf::from)
+                    .collect();
+                self.queue_and_wait(viewport, Vec::new(), files)
+                    .map(|()| json!("queued"))
             }
             "ui.screenshot" => self.screenshot(viewport, params),
             other => Err(format!("unknown method {other}")),

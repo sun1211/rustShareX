@@ -335,6 +335,6 @@ fn a_download_that_is_not_an_http_url_a_picture_or_reachable_names_what_went_wro
         t.host
             .download_image("https://example.com/missing.png")
             .unwrap_err(),
-        DownloadError::Failed("HTTP 404".to_owned())
+        DownloadError::Failed("Response status code does not indicate success: 404.".to_owned())
     );
 }

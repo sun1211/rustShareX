@@ -164,3 +164,58 @@ pub fn frame_hook(bridge: sx_catalog::editor_tasks::EditorTasks) -> crate::app::
         }
     })
 }
+
+/// The `ImageEditorOptions` booleans the window obeys, read from the application settings.
+fn editor_settings(view: &sx_kernel::ReadView) -> sx_feature_editor::hub::EditorSettings {
+    let defaults = sx_feature_editor::hub::EditorSettings::default();
+    // Before the first load the defaults rule
+    let Some(docs) = view.get::<sx_feature_settings::SettingsDocs>() else {
+        return defaults;
+    };
+    // A settings document that cannot be serialised leaves the defaults
+    let Ok(root) = serde_json::to_value(&docs.application) else {
+        // Defaults stand in for the unreadable document
+        return defaults;
+    };
+    // The options sit three levels down; a missing level leaves every default
+    let options = &root["DefaultTaskSettings"]["ToolsSettings"]["ImageEditorOptions"];
+    let flag = |key: &str, default: bool| options[key].as_bool().unwrap_or(default);
+    sx_feature_editor::hub::EditorSettings {
+        show_exit_confirmation: flag("ShowExitConfirmation", defaults.show_exit_confirmation),
+        show_insert_image_dialog: flag("ShowInsertImageDialog", defaults.show_insert_image_dialog),
+        auto_close_editor_on_task: flag("AutoCloseEditorOnTask", defaults.auto_close_editor_on_task),
+        auto_copy_image_to_clipboard: flag("AutoCopyImageToClipboard", defaults.auto_copy_image_to_clipboard),
+        quick_crop: flag("QuickCrop", defaults.quick_crop),
+    }
+}
+
+/// Every frame: copies the editor options of the settings into the hub the window reads.
+pub fn settings_hook(hub: sx_feature_editor::EditorHub) -> crate::app::FrameHook {
+    let mut sync = sx_feature_editor::options_io::OptionsSync::default();
+    Box::new(move |dispatcher| {
+        let view = dispatcher.view();
+        hub.set_settings(editor_settings(&view));
+        // Before the first load there are no saved options to seed from
+        let Some(docs) = view.get::<sx_feature_settings::SettingsDocs>() else {
+            return;
+        };
+        // A document that cannot be serialised leaves the options alone
+        let Ok(root) = serde_json::to_value(&docs.application) else {
+            return;
+        };
+        let object = &root["DefaultTaskSettings"]["ToolsSettings"]["ImageEditorOptions"];
+        // Each option the user changed in the editor is written to the settings file
+        for (key, value) in sync.frame(&hub, object) {
+            // A refused write is logged by the dispatcher; the next change retries the key
+            let _ = dispatcher.dispatch(
+                sx_kernel::Request::new("settings.set", sx_contracts::origin::Origin::Ui).params(
+                    serde_json::json!({
+                        "section": "application",
+                        "path": format!("DefaultTaskSettings.ToolsSettings.ImageEditorOptions.{key}"),
+                        "value": value,
+                    }),
+                ),
+            );
+        }
+    })
+}

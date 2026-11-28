@@ -6,6 +6,7 @@ use super::window::EditorWindow;
 use crate::background::{BackgroundControl, BackgroundHost};
 use crate::host::{DownloadError, EditorHost, Opened, SaveRequest};
 use crate::hub::{EditorHub, SessionOutcome};
+use crate::insert_image::{InsertPlacement, place_incoming_image};
 use crate::session::{ExitAnswer, make_blank_image};
 use crate::start::{NewImageDraft, StartError, error_for_download, error_for_file};
 use crate::state::EditorState;
@@ -13,6 +14,7 @@ use crate::toolbar::{BarKind, FileCommand};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::Duration;
+use sx_editor_core::{should_auto_copy, task_action_outcome};
 use sx_raster::RgbaImage;
 use sx_shell::ViewportKind;
 use sx_shell::intents::Intent;
@@ -75,8 +77,28 @@ impl EditorWindow {
         self.chrome.can_upload = true;
         self.chrome.can_wallpaper = link.background.offers_wallpaper();
         self.chrome.recent_files = self.state.core.tool_options().recent_image_files.clone();
+        // The settings the host copied in rule the confirmation and the automatic actions
+        self.settings = link.hub.settings();
+        self.show_exit_confirmation = self.settings.show_exit_confirmation;
+        // The saved Quick crop option rules the crop tool
+        if self.state.core.tool_options().quick_crop != self.settings.quick_crop {
+            self.apply_quick_crop();
+        }
+        // The options of the settings file replace the defaults once, before any session starts
+        let seed = self.link.as_ref().and_then(|l| l.hub.take_seed());
+        // A seed on offer replaces the options
+        if let Some(seed) = seed {
+            self.state.core.set_tool_options(seed);
+        }
         self.begin_session();
         self.poll_download(ctx);
+    }
+
+    /// Copies the saved Quick crop option into the core's tool options.
+    fn apply_quick_crop(&mut self) {
+        let mut options = self.state.core.tool_options().clone();
+        options.quick_crop = self.settings.quick_crop;
+        self.state.core.set_tool_options(options);
     }
 
     /// Starts the hub's front session when none is on screen.
@@ -128,6 +150,9 @@ impl EditorWindow {
         }
         self.path = path;
         self.start.clear_error();
+        // A fresh picture is copied once when the option asks
+        self.history_mark = (self.state.core.undo_count(), self.state.core.redo_count());
+        self.auto_copy();
     }
 
     /// The picture to export: the composite, framed when the Background panel is open.
@@ -264,6 +289,25 @@ impl EditorWindow {
             Some(opened) => self.load(opened.image, None),
             None => self.start.fail(StartError::ClipboardEmpty),
         }
+    }
+
+    /// Paste with no copied annotation: a picture on the system clipboard lands in the middle of the canvas.
+    pub(super) fn paste_system_image(&mut self) {
+        let opened = self.link.as_ref().and_then(|l| l.host.read_clipboard_image());
+        // No picture on the clipboard: nothing to paste
+        let Some(opened) = opened else {
+            // Stop: nothing to do
+            return;
+        };
+        // The setting asks where the picture goes, as the Image tool does
+        if self.settings.show_insert_image_dialog && self.state.core.source_image().is_some() {
+            self.chrome.incoming = Some(opened.image);
+            return;
+        }
+        let (width, height) = self.state.core.canvas_size();
+        let centre = sx_annotations::pt(f64::from(width) / 2.0, f64::from(height) / 2.0);
+        self.state.core.insert_image(opened.image, centre, "");
+        self.state.session.on_changed();
     }
 
     /// Shows the URL box, pre-filled with a URL on the clipboard.
@@ -409,11 +453,76 @@ impl EditorWindow {
             // These are not outputs of this kind
             BarKind::Save | BarKind::SaveAs | BarKind::Cancel | BarKind::Continue => return,
         };
-        // The result becomes the notice line
-        self.chrome.notice = Some(match result {
-            Ok(()) => cx.i18n.tr_or(sent_key(kind), "Done"),
-            Err(detail) => failed_notice(cx.i18n, &detail),
-        });
+        // The result becomes the notice line; a success may also close the editor
+        match result {
+            Ok(()) => self.after_task_action(cx.i18n.tr_or(sent_key(kind), "Done"), cx),
+            Err(detail) => self.chrome.notice = Some(failed_notice(cx.i18n, &detail)),
+        }
+    }
+
+    /// Notifies, or closes without a notification when AutoCloseEditorOnTask is on (the original's
+    /// `CloseAfterTaskActionIfEnabled`).
+    fn after_task_action(&mut self, message: String, cx: &mut WindowCx<'_>) {
+        let outcome = task_action_outcome(self.settings.auto_close_editor_on_task, true);
+        // The notice is skipped when the editor closes anyway
+        if outcome.notify {
+            self.chrome.notice = Some(message);
+        }
+        // A closing editor answers its task as cancelled
+        if outcome.close {
+            self.leave(false, cx);
+        }
+    }
+
+    /// The Image tool asked for a picture: the file dialog opens, then the placement dialog (or the centre).
+    pub(super) fn request_image(&mut self, cx: &mut WindowCx<'_>) {
+        // Without a link there is no file dialog
+        let Some(link) = self.link.as_ref() else {
+            return;
+        };
+        // A cancelled or unreadable pick places nothing
+        let Some(opened) = link.host.open_file() else {
+            return;
+        };
+        // The setting off, or no canvas yet, places the picture in the centre without asking
+        if self.settings.show_insert_image_dialog && self.state.core.source_image().is_some() {
+            self.chrome.incoming = Some(opened.image);
+        } else if place_incoming_image(&mut self.state.core, opened.image, InsertPlacement::Center, "") {
+            self.state.session.on_changed();
+            self.chrome.notice = Some(cx.i18n.tr_or("editor-notice-inserted", "Image inserted."));
+        }
+    }
+
+    /// QueueAutoCopyImageToClipboard: with the option on, the picture goes to the clipboard after a load and after
+    /// every history change.
+    pub(super) fn auto_copy(&mut self) {
+        // The option is off, or there is no picture to copy
+        if !should_auto_copy(
+            self.settings.auto_copy_image_to_clipboard,
+            self.state.core.source_image().is_some(),
+        ) {
+            // The option is off or no picture: nothing to copy
+            return;
+        }
+        // Right after a load the composite has not drawn yet: the base picture stands in for it
+        let picture = self.picture().or_else(|| self.state.core.source_image().cloned());
+        // Without a hub or a picture the copy has no target
+        let (Some(link), Some(picture)) = (self.link.as_ref(), picture) else {
+            // Nothing to copy
+            return;
+        };
+        // A failed copy is not worth a notice: the user did not ask for it
+        let _ = link.host.copy_image(&picture);
+    }
+
+    /// Copies automatically when the history moved since the last frame.
+    pub(super) fn auto_copy_on_history(&mut self) {
+        let mark = (self.state.core.undo_count(), self.state.core.redo_count());
+        // Only a change of the history queues a copy
+        if mark != self.history_mark {
+            self.history_mark = mark;
+            self.auto_copy();
+        }
     }
 
     /// Saves the picture; true when it was written.
@@ -432,9 +541,11 @@ impl EditorWindow {
         match link.host.save_image(&request) {
             Ok(Some(path)) => {
                 self.state.core.add_recent_image_file(&path);
-                self.path = Some(path);
+                self.path = Some(path.clone());
                 self.state.session.mark_saved();
-                self.chrome.notice = Some(cx.i18n.tr_or("editor-notice-saved", "Saved"));
+                let args = [("detail", sx_contracts::message::MessageArg::Text(path.clone()))];
+                let message = cx.i18n.tr_args("editor-notice-saved", &args, Some(path.as_str()));
+                self.after_task_action(message, cx);
                 true
             }
             Ok(None) => false,

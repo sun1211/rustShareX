@@ -29,7 +29,7 @@ pub fn start(config: &ControlConfig, router: Router) -> std::io::Result<Server> 
 }
 
 /// Encodes RGBA pixels as a PNG.
-pub(crate) fn png_rgba(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>, String> {
+pub fn png_rgba(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>, String> {
     // 8-bit RGBA, no interlacing
     let mut out = Vec::new();
     let mut encoder = png::Encoder::new(&mut out, width, height);

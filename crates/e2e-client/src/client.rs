@@ -96,7 +96,13 @@ impl Client {
 
     /// A screenshot of a viewport as PNG bytes.
     pub fn screenshot(&mut self, viewport: &str) -> Result<Vec<u8>, String> {
-        let reply = self.call("ui.screenshot", json!({ "viewport": viewport }))?;
+        // eframe cannot read back an immediate viewport: the app crops a real screen capture for those
+        let method = if viewport == "main" {
+            "ui.screenshot"
+        } else {
+            "app.windowshot"
+        };
+        let reply = self.call(method, json!({ "viewport": viewport }))?;
         let text = reply["png"].as_str().ok_or("screenshot reply has no png")?;
         base64_decode(text)
     }

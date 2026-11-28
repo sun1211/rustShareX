@@ -233,9 +233,14 @@ pub fn toggle(
         .layout_no_wrap(label.to_owned(), get_label_font(), Color32::PLACEHOLDER);
     let box_size = get_toggle_size(kind);
     let size = Vec2::new(box_size.x + SPACE_8 + galley.size().x, H_MD);
-    let (rect, response) = ui.allocate_exact_size(size, look::get_sense(enabled));
+    let (rect, mut response) = ui.allocate_exact_size(size, look::get_sense(enabled));
     // A click flips the value (disabled controls get no clicks)
+    let before = *on;
     *on = look::get_toggled(*on, response.clicked());
+    // Callers read `changed()` for a flip, so report it
+    if *on != before {
+        response.mark_changed();
+    }
     let value = *on;
     // Accessible name and checked state
     response.widget_info(|| WidgetInfo::selected(accesskit::Role::CheckBox, enabled, value, label));

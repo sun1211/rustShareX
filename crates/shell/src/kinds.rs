@@ -139,7 +139,7 @@ window_kinds! {
     QuickTaskMenu => ("quick-task-menu", "s-shell-12", Tool, 320, 360),
     Pin => ("pin", "s-pin-02", Tool, 400, 300),
     PinStartup => ("pin-startup", "s-pin-01", Tool, 480, 320),
-    PinOptions => ("pin-options", "s-pin-03", Tool, 480, 360),
+    PinOptions => ("pin-options", "s-pin-03", Tool, 480, 960),
     Viewer => ("viewer", "s-view-01", Normal, 900, 700),
     ImageEffects => ("image-effects", "s-fx-01", Normal, 1000, 700),
     BackupDialog => ("backup-dialog", "s-new-02", Tool, 520, 360),

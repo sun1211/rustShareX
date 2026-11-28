@@ -280,14 +280,17 @@ fn render_new_body(ui: &mut Ui, draw: &Draw<'_>, view: &NewImageView, frame: &mu
     ) {
         push(frame, StartAction::NewSolid(chosen == 1));
     }
-    render_new_field(
-        ui,
-        draw,
-        ("editor-new-color", "Color"),
-        &d.color,
-        StartAction::NewColor,
-        frame,
-    );
+    // The colour box exists only for a solid background (the original shows its colour button then)
+    if d.solid {
+        render_new_field(
+            ui,
+            draw,
+            ("editor-new-color", "Color"),
+            &d.color,
+            StartAction::NewColor,
+            frame,
+        );
+    }
     render_new_footer(ui, draw, view.can_ok, frame);
 }
 

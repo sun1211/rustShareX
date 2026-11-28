@@ -340,6 +340,24 @@ impl EditorCore {
         self.image.as_deref()
     }
 
+    /// The base picture, shared (the e2e probe keeps it without copying).
+    #[must_use]
+    pub fn source_image_shared(&self) -> Option<Arc<RgbaImage>> {
+        self.image.clone()
+    }
+
+    /// Mementos waiting for undo.
+    #[must_use]
+    pub fn undo_count(&self) -> usize {
+        self.history.undo_count()
+    }
+
+    /// Mementos waiting for redo.
+    #[must_use]
+    pub fn redo_count(&self) -> usize {
+        self.history.redo_count()
+    }
+
     /// Width and height of the picture (0 x 0 without one).
     #[must_use]
     pub fn canvas_size(&self) -> (u32, u32) {

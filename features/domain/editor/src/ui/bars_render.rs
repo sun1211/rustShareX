@@ -84,6 +84,7 @@ fn render_toolbar_button(
     let response = icon_button(ui, draw.theme, &spec);
     // The File button opens the menu, the others report themselves
     render_file_menu(draw, &response, item.action, out);
+    render_favorites_menu(draw, &response, item.action, out);
     push_if_clicked(&response, item.action, out);
 }
 
@@ -118,6 +119,33 @@ fn render_file_menu(
     }
 }
 
+/// The favourite effects on a right click of the Image effects button; a pick runs the effect.
+fn render_favorites_menu(
+    draw: &BarDraw<'_>,
+    response: &egui::Response,
+    action: ToolbarAction,
+    out: &mut Vec<BarAction>,
+) {
+    // Only the Image effects button has the menu
+    if action != ToolbarAction::ImageEffects {
+        return;
+    }
+    let entries: Vec<MenuEntry<'_>> = draw
+        .view
+        .favorites
+        .iter()
+        .map(|(id, name)| menu_entry_of(id, name, false))
+        .collect();
+    // A picked row runs that effect as if chosen in the browser
+    if let Some(index) =
+        sx_ui_kit::widgets::context_menu(response, draw.theme, "editor-favorites-menu", &entries)
+    {
+        out.push(BarAction::Panel(super::panels::PanelAction::Choose(
+            draw.view.favorites[index].0.clone(),
+        )));
+    }
+}
+
 /// A row of the kit's menu.
 fn menu_entry_of<'a>(id: &'a str, label: &'a str, divider: bool) -> MenuEntry<'a> {
     // A divider or a command
@@ -142,9 +170,82 @@ pub fn render_options(ui: &mut Ui, draw: &BarDraw<'_>, out: &mut Vec<BarAction>)
             render_control(ui, draw, control, out);
         }
     });
+    // The shadow popup sits under the bar
+    if let Some(shadow) = &draw.view.shadow {
+        render_shadow_popup(ui, draw, shadow, out);
+    }
     // The open colour panel sits under the bar
     if let Some(panel) = &draw.view.panel {
         render_panel(ui, draw, panel, out);
+    }
+}
+
+/// The shadow popup: the colour swatch and one slider per number.
+fn render_shadow_popup(
+    ui: &mut Ui,
+    draw: &BarDraw<'_>,
+    shadow: &super::bars::ShadowView,
+    out: &mut Vec<BarAction>,
+) {
+    ui.horizontal_wrapped(|ui| {
+        ui.strong(text(draw, "editor-shadow-title", "Shadow"));
+        render_color_control(ui, draw, "shadow-color", "Shadow color", &shadow.color, out);
+        // One slider per number: blur, opacity in percent, offsets
+        render_shadow_slider(ui, draw, ("shadow-blur", "Blur"), (shadow.blur, 0.0, 200.0), out);
+        render_shadow_slider(
+            ui,
+            draw,
+            ("shadow-opacity", "Opacity"),
+            (shadow.opacity, 0.0, 1.0),
+            out,
+        );
+        render_shadow_slider(
+            ui,
+            draw,
+            ("shadow-offset-x", "Offset X"),
+            (shadow.offset_x, -200.0, 200.0),
+            out,
+        );
+        render_shadow_slider(
+            ui,
+            draw,
+            ("shadow-offset-y", "Offset Y"),
+            (shadow.offset_y, -200.0, 200.0),
+            out,
+        );
+    });
+}
+
+/// The step of a shadow slider: opacity (max 1) moves in hundredths, the others in whole pixels.
+fn shadow_step(max: f64) -> f64 {
+    // A unit-range slider is the opacity
+    if max <= 1.0 { 0.01 } else { 1.0 }
+}
+
+/// One slider of the shadow popup.
+fn render_shadow_slider(
+    ui: &mut Ui,
+    draw: &BarDraw<'_>,
+    (id, label): (&str, &str),
+    range: (f64, f64, f64),
+    out: &mut Vec<BarAction>,
+) {
+    let name = text(draw, &format!("editor-{id}"), label);
+    let spec = SliderSpec {
+        id,
+        label: &name,
+        min: range.1,
+        max: range.2,
+        step: shadow_step(range.2),
+        suffix: "",
+        show_value: true,
+        enabled: true,
+        width: 160.0,
+    };
+    let mut value = range.0;
+    // A moved thumb reports the number
+    if slider(ui, draw.theme, &spec, &mut value).changed() {
+        out.push(BarAction::Option(id.to_owned(), OptionValue::Number(value)));
     }
 }
 
@@ -250,10 +351,14 @@ fn render_toggle_control(
 ) {
     let name = text(draw, &format!("editor-opt-{id}"), label);
     let mut on = pressed;
-    toggle(ui, draw.theme, id, &name, &mut on, ToggleKind::Switch, true);
+    let response = toggle(ui, draw.theme, id, &name, &mut on, ToggleKind::Switch, true);
     // A flip reports the new state
     if on != pressed {
         out.push(BarAction::Option(id.to_owned(), OptionValue::Flag(on)));
+    }
+    // The shadow toggle's right click opens its popup (the shadow colour, blur, opacity and offsets)
+    if id == "opt-shadow" && response.secondary_clicked() {
+        out.push(BarAction::ShadowPopup);
     }
 }
 
@@ -458,6 +563,53 @@ pub fn render_dialogs(ctx: &Context, draw: &BarDraw<'_>, out: &mut Vec<BarAction
     if let Some(custom) = &draw.view.customize {
         render_customize(ctx, draw, custom, out);
     }
+    // `if draw.view.crop_bar`: decided here
+    if draw.view.crop_bar {
+        render_crop_bar(ctx, draw, out);
+    }
+}
+
+/// The Apply and Cancel buttons under the toolbar while a crop region waits.
+fn render_crop_bar(ctx: &Context, draw: &BarDraw<'_>, out: &mut Vec<BarAction>) {
+    egui::Area::new(egui::Id::unique("crop-bar"))
+        .order(egui::Order::Foreground)
+        .anchor(egui::Align2::CENTER_BOTTOM, egui::vec2(0.0, -64.0))
+        .show(ctx, |ui| {
+            ui.horizontal(|ui| {
+                let (apply, cancel) = (
+                    text(draw, "editor-crop-apply", "Apply crop"),
+                    text(draw, "editor-crop-cancel", "Cancel crop"),
+                );
+                // One button per answer
+                if button(
+                    ui,
+                    draw.theme,
+                    "crop-apply",
+                    &apply,
+                    ButtonVariant::Default,
+                    false,
+                    true,
+                )
+                .clicked()
+                {
+                    out.push(BarAction::CropApply);
+                }
+                // The second button drops the region
+                if button(
+                    ui,
+                    draw.theme,
+                    "crop-cancel",
+                    &cancel,
+                    ButtonVariant::Default,
+                    false,
+                    true,
+                )
+                .clicked()
+                {
+                    out.push(BarAction::CropCancel);
+                }
+            });
+        });
 }
 
 /// S-ED-06: search, group and grid of emojis.

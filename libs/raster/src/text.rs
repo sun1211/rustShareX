@@ -20,6 +20,33 @@ impl Typeface {
     }
 }
 
+impl Typeface {
+    /// An installed face of `family` in the requested weight and slant; an unknown family gets the system's default face.
+    pub fn from_system(family: &str, bold: bool, italic: bool) -> Option<Self> {
+        let style = skia_safe::FontStyle::new(
+            // Bold or regular weight
+            if bold {
+                skia_safe::font_style::Weight::BOLD
+            } else {
+                skia_safe::font_style::Weight::NORMAL
+            },
+            skia_safe::font_style::Width::NORMAL,
+            // Italic or upright slant
+            if italic {
+                skia_safe::font_style::Slant::Italic
+            } else {
+                skia_safe::font_style::Slant::Upright
+            },
+        );
+        let manager = FontMgr::default();
+        // The family by name first, then whatever the system calls its default face
+        manager
+            .match_family_style(family, style)
+            .or_else(|| manager.legacy_make_typeface(None, style))
+            .map(|inner| Self { inner })
+    }
+}
+
 /// A typeface at a size in pixels.
 #[derive(Clone)]
 pub struct Font {

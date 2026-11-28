@@ -75,9 +75,51 @@ pub fn hmac_sha1(key: &[u8], data: &[u8]) -> Vec<u8> {
     mac.finalize().into_bytes().to_vec()
 }
 
+/// PBKDF2 with HMAC-SHA-512 (RFC 8018), at most 64 output bytes (one block; MEGA needs 32).
+pub fn pbkdf2_hmac_sha512(password: &[u8], salt: &[u8], rounds: u32, length: usize) -> Vec<u8> {
+    // Only the first block is implemented; longer outputs are not needed
+    if length > 64 || rounds == 0 {
+        return Vec::new();
+    }
+    // U1 = HMAC(password, salt || INT_32_BE(1))
+    let mut first = salt.to_vec();
+    first.extend_from_slice(&1u32.to_be_bytes());
+    let mut u = hmac_sha512(password, &first);
+    let mut block = u.clone();
+    // Each further round hashes the previous output and XORs it into the block
+    for _ in 1..rounds {
+        u = hmac_sha512(password, &u);
+        // XOR the round output into the accumulated block
+        block.iter_mut().zip(&u).for_each(|(b, x)| *b ^= x);
+    }
+    block.truncate(length);
+    block
+}
+
+/// HMAC-SHA-512.
+pub fn hmac_sha512(key: &[u8], data: &[u8]) -> Vec<u8> {
+    // Same as above for SHA-512
+    let Ok(mut mac) = Hmac::<Sha512>::new_from_slice(key) else {
+        return Vec::new();
+    };
+    mac.update(data);
+    mac.finalize().into_bytes().to_vec()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Covers: [F-DST-027]
+    #[test]
+    fn pbkdf2_sha512_matches_the_reference_vector() {
+        // Fixture from python hashlib.pbkdf2_hmac('sha512', b'password', b'salt', 2, 32)
+        let got = pbkdf2_hmac_sha512(b"password", b"salt", 2, 32);
+        assert_eq!(
+            to_hex(&got),
+            "e1d9c16aa681708a45f5c7c4e215ceb66e011a2e9f0040713f18aefdb866d53c"
+        );
+    }
 
     /// Covers: [F-UP-01]
     #[test]

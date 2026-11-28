@@ -83,6 +83,14 @@ impl Tasks {
     ) -> Result<(), registry::RegistryError> {
         pipeline::register(&self.deps.registry, &self.deps.pipeline, hooks)
     }
+
+    /// Registers the `upload` step on `port`; the handle configures the upload settings.
+    pub fn register_upload(
+        &self,
+        port: Arc<dyn pipeline::upload::UploadPort>,
+    ) -> Result<Arc<pipeline::upload::UploadPipeline>, registry::RegistryError> {
+        pipeline::upload::register(&self.deps.registry, &self.deps.pipeline, port)
+    }
 }
 
 impl Feature for Tasks {
