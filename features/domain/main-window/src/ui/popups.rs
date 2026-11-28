@@ -7,6 +7,7 @@ use super::events::{Action, menu_action_of, task_action};
 use super::popup::{PopupRow, RowHover, rows_at, rows_of_menu};
 use super::render::{Draw, aid, task_menu_rows};
 use super::state::{ContextMenu, MainState, NavPopup};
+use super::tools::render_tools_flyout;
 use egui::{
     Align2, Area, Color32, Context, FontId, Frame, Id, Order, Pos2, Rect, Sense, Ui, UiBuilder, Vec2,
     WidgetInfo, accesskit,
@@ -14,7 +15,6 @@ use egui::{
 use sx_menu_model::{MenuNode, Submenu};
 use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
-use sx_ui_kit::widgets::tile;
 
 /// Width of a popup level.
 const POPUP_W: f32 = 240.0;
@@ -104,84 +104,6 @@ fn render_nav_list(
     }
     apply_hover(state, result.hover.as_ref());
     result.rects
-}
-
-/// The tools flyout: categories with a grid of tool buttons.
-fn render_tools_flyout(
-    ctx: &Context,
-    d: &Draw<'_>,
-    state: &mut MainState,
-    tools: &Submenu,
-    anchor: Pos2,
-    out: &mut Vec<Action>,
-) -> Vec<Rect> {
-    let mut picked: Option<String> = None;
-    let response = Area::new(Id::unique("main-tools-flyout"))
-        .order(Order::Foreground)
-        .fixed_pos(anchor)
-        .show(ctx, |ui| {
-            Frame::popup(ui.style()).show(ui, |ui| {
-                a11y::describe_unnamed_ui(ui, accesskit::Role::Menu, "s-shell-03");
-                // Visit each entry for render tools flyout
-                for category in &tools.items {
-                    render_tool_category(ui, d, category, &mut picked);
-                }
-            });
-        });
-    // A picked tool runs and closes the flyout
-    if let Some(id) = &picked {
-        pick_menu(state, out, menu_action_of(&d.data.menu, id));
-    }
-    vec![response.response.rect]
-}
-
-/// One category header and its tool buttons.
-fn render_tool_category(ui: &mut Ui, d: &Draw<'_>, category: &MenuNode, picked: &mut Option<String>) {
-    // Only categories (submenus) hold tools
-    let MenuNode::Submenu(sub) = category else {
-        return;
-    };
-    let title = d.i18n.tr(&sub.label);
-    let header = ui.strong(&title);
-    a11y::annotate(ui.ctx(), &header, &aid(&["main", "tool", "category", &sub.id]));
-    ui.horizontal_wrapped(|ui| {
-        // Visit each entry for render tool category
-        for tool in &sub.items {
-            render_tool_button(ui, d, tool, picked);
-        }
-    });
-}
-
-/// One tool button.
-fn render_tool_button(ui: &mut Ui, d: &Draw<'_>, tool: &MenuNode, picked: &mut Option<String>) {
-    // Hidden tools and non-items draw nothing
-    let MenuNode::Item(item) = tool else {
-        return;
-    };
-    // Choose by the condition for render tool button
-    if item.hidden {
-        // Nothing to do for render tool button
-        return;
-    }
-    // Choose by the condition for render tool button
-    let label = if item.literal {
-        item.label.clone()
-    } else {
-        d.i18n.tr(&item.label)
-    };
-    let response = tile(
-        ui,
-        d.theme,
-        &aid(&["main", "tool", &item.id]),
-        Icon::Wrench,
-        &label,
-        false,
-        !item.disabled,
-    );
-    // A click picks the tool
-    if response.clicked() {
-        *picked = Some(item.id.clone());
-    }
 }
 
 /// The context menu (task menu, or the empty-area menu for no ids).
@@ -403,7 +325,7 @@ fn apply_hover(state: &mut MainState, hover: Option<&RowHover>) {
 }
 
 /// A picked navigation item: its action runs and the popups close.
-fn pick_menu(state: &mut MainState, out: &mut Vec<Action>, action: Option<Action>) {
+pub(super) fn pick_menu(state: &mut MainState, out: &mut Vec<Action>, action: Option<Action>) {
     state.close_popups();
     out.extend(action);
 }

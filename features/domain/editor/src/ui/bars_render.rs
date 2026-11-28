@@ -351,7 +351,15 @@ fn render_toggle_control(
 ) {
     let name = text(draw, &format!("editor-opt-{id}"), label);
     let mut on = pressed;
-    let response = toggle(ui, draw.theme, id, &name, &mut on, ToggleKind::Switch, true);
+    // Only the first line is the visible label; the rest (a usage hint) is the tooltip
+    let (shown, hint) = name.split_once('\n').unwrap_or((name.as_str(), ""));
+    let response = toggle(ui, draw.theme, id, shown, &mut on, ToggleKind::Switch, true);
+    // A hint becomes the hover text
+    let response = if hint.is_empty() {
+        response
+    } else {
+        response.on_hover_text(hint)
+    };
     // A flip reports the new state
     if on != pressed {
         out.push(BarAction::Option(id.to_owned(), OptionValue::Flag(on)));

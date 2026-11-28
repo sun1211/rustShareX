@@ -29,3 +29,9 @@ manual step and an owner. Remove a row only after it is run and the result is re
 - Fixed: the theme mode now overrides the OS preference (`Theme::apply`), so the app no longer paints light fills on a light-mode Mac.
 - Still different: editor floating toolbar/options/bottom pills and dotted-grid canvas (S-ED-01); main window hotkeys page, nav icons, spacing (S-SHELL-01); other screens unchecked.
 - Next: per-screen pass against the `$TS` PNGs, then a diff gate against them. Command: `cargo xtask e2e --suite visual_shell --suite visual_editor`.
+
+### Design parity pass 1 (shell + editor chrome), 2026-11-29
+
+- Done: shell title bar/nav/hotkeys panel and Tools popover; editor floating bars and dotted canvas. See `handoffs/design-parity.md`.
+- NOT VERIFIED: the last full `cargo xtask ci` failed only in `visual_editor` (8 cases) because a macOS screen-recording permission prompt ("Visual Studio Code ... bypass the system private window picker") covered the app in the shots; `image_viewer_cases` passed on rerun. Dismiss the prompt yourself, then run `cargo xtask e2e --suite visual_editor --suite visual_shell` and `cargo xtask ci`.
+- Still different from `$TS`: editor options-bar controls and status bar, S-ED-02..08, S-FX, S-PIN, S-VIEW (baselines regenerated, not compared); hotkey chips show D1..D5 vs `$TS` D0.

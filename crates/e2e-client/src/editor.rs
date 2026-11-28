@@ -596,6 +596,10 @@ pub fn resize(client: &mut Client, viewport: &str, width: f64, height: f64) -> R
         json!({ "width": width, "height": height, "viewport": viewport }),
     )?;
     std::thread::sleep(Duration::from_millis(800));
+    // A pointer move off the window draws the frame that lays the centred bars out for the new size, so a click right after
+    // reads their final place
+    client.call("ui.hover", json!({ "x": -5.0, "y": -5.0, "viewport": viewport }))?;
+    std::thread::sleep(Duration::from_millis(300));
     Ok(())
 }
 

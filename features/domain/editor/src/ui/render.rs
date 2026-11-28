@@ -10,8 +10,17 @@ use sx_kernel::i18n::I18n;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::widgets::{
     DialogButton, ImageCanvasSpec, MenuEntry as KitEntry, MenuItem, MenuKind, MessageDialogSpec, MessageKind,
-    context_menu, image_canvas, message_dialog, status_bar,
+    context_menu, floating_bar, image_canvas, message_dialog, status_bar,
 };
+
+/// Gap between the canvas edge and a floating bar.
+const FLOAT_MARGIN: f32 = 12.0;
+
+/// Gap between the toolbar pill and the options pill.
+const FLOAT_GAP: f32 = 8.0;
+
+/// Height of the bottom pill (a 32 px row plus its margins and stroke).
+const BOTTOM_BAR_H: f32 = 46.0;
 
 /// What the user asked for this frame.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -73,33 +82,62 @@ fn render_start(ui: &mut Ui, draw: &Draw<'_>, frame: &mut Frame) {
     super::start_render::render_start_screen(ui, draw, &draw.view.start, frame);
 }
 
-/// S-ED-01: the canvas over a status bar.
+/// S-ED-01: the canvas with floating bars over a status bar.
 fn render_editor(ui: &mut Ui, draw: &Draw<'_>, frame: &mut Frame) {
     egui::Panel::bottom("editor-status").show(ui, |ui| render_status(ui, draw));
-    // The bars frame the canvas when the host supplies them
-    if let Some(bars) = draw.bars {
-        render_bars(ui, draw, bars, frame);
-    }
+    // The side panels take their space before the canvas fills the rest
+    render_side_panels(ui, draw, frame);
     render_canvas(ui, draw, frame);
+    render_floating_bars(ui, draw, frame);
 }
 
-/// The toolbar and options on top, the bottom bar above the status line, the dialogs floating.
-fn render_bars(ui: &mut Ui, draw: &Draw<'_>, bars: &BarsView, frame: &mut Frame) {
-    // Steps of `render_bars`, in order
-    let bar = BarDraw {
+/// The side panels, when the host supplies the bars and one is open.
+fn render_side_panels(ui: &mut Ui, draw: &Draw<'_>, frame: &mut Frame) {
+    // Without bars or an open panel there is nothing to draw
+    let Some((bars, panels)) = draw.bars.and_then(|bars| bars.panels.as_ref().map(|p| (bars, p))) else {
+        return;
+    };
+    render_panels(ui, &bar_draw(draw, bars), panels, &mut frame.bar_actions);
+}
+
+/// The bars float over the canvas when the host supplies them.
+fn render_floating_bars(ui: &mut Ui, draw: &Draw<'_>, frame: &mut Frame) {
+    // The canvas rectangle places them
+    let (Some(bars), Some((rect, _))) = (draw.bars, &frame.canvas) else {
+        return;
+    };
+    let rect = *rect;
+    render_bars(ui, draw, bars, rect, frame);
+}
+
+/// What the bars draw from.
+fn bar_draw<'a>(draw: &Draw<'a>, bars: &'a BarsView) -> BarDraw<'a> {
+    BarDraw {
         theme: draw.theme,
         i18n: draw.i18n,
         view: bars,
-    };
-    egui::Panel::top("editor-toolbar").show(ui, |ui| {
+    }
+}
+
+/// The toolbar and the options pill on top, the bottom pill, the dialogs floating.
+fn render_bars(ui: &mut Ui, draw: &Draw<'_>, bars: &BarsView, canvas: Rect, frame: &mut Frame) {
+    // Steps of `render_bars`, in order
+    let bar = bar_draw(draw, bars);
+    // The widest a bar may grow: the canvas less its margins
+    let width = canvas.width() - 2.0 * FLOAT_MARGIN;
+    let top = Pos2::new(canvas.center().x, canvas.min.y + FLOAT_MARGIN);
+    let toolbar = floating_bar(ui, draw.theme, "editor-toolbar", top, width, |ui| {
         render_toolbar(ui, &bar, &mut frame.bar_actions);
+    });
+    // The options pill sits under the toolbar pill
+    let options_top = Pos2::new(top.x, toolbar.max.y + FLOAT_GAP);
+    floating_bar(ui, draw.theme, "editor-options", options_top, width, |ui| {
         render_options(ui, &bar, &mut frame.bar_actions);
     });
-    egui::Panel::bottom("editor-bottom-bar").show(ui, |ui| render_bottom(ui, &bar, &mut frame.bar_actions));
-    // `if let Some(panels) = &bars.panels`: decided here
-    if let Some(panels) = &bars.panels {
-        render_panels(ui, &bar, panels, &mut frame.bar_actions);
-    }
+    let bottom = Pos2::new(canvas.center().x, canvas.max.y - FLOAT_MARGIN - BOTTOM_BAR_H);
+    floating_bar(ui, draw.theme, "editor-bottom-bar", bottom, width, |ui| {
+        render_bottom(ui, &bar, &mut frame.bar_actions);
+    });
     render_dialogs(ui.ctx(), &bar, &mut frame.bar_actions);
 }
 

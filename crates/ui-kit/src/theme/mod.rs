@@ -65,14 +65,20 @@ impl Theme {
     /// [`Theme::current`].
     pub fn apply(&self, ctx: &egui::Context) {
         // The mode wins over the OS preference, otherwise a light OS paints the dark palette's text on light fills
-        ctx.set_theme(match self.mode {
-            Mode::Dark => egui::ThemePreference::Dark,
-            Mode::Light => egui::ThemePreference::Light,
-        });
+        ctx.set_theme(self.get_preference());
         style::apply(ctx, self);
         // A glyph no font has (a script the bundled fonts lack) draws a box instead of aborting the frame
         ctx.set_missing_glyph_policy(egui::MissingGlyphPolicy::Tofu);
         ctx.data_mut(|data| data.insert_temp(egui::Id::unique(THEME_KEY), *self));
+    }
+
+    /// The egui theme preference that matches the mode.
+    fn get_preference(&self) -> egui::ThemePreference {
+        // One preference per mode
+        match self.mode {
+            Mode::Dark => egui::ThemePreference::Dark,
+            Mode::Light => egui::ThemePreference::Light,
+        }
     }
 
     /// The theme last passed to [`Theme::apply`] on this context (the default theme when none was).

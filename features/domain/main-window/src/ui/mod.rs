@@ -11,10 +11,11 @@ pub mod popup;
 pub mod popups;
 pub mod render;
 pub mod state;
+pub mod tools;
 pub mod visible;
 pub mod window;
 
 pub use events::{Action, apply_actions, menu_intents};
 pub use model::{MainData, TaskMenuNode, TaskView};
 pub use state::MainState;
-pub use window::MainWindow;
+pub use window::{HotkeySource, MainWindow};

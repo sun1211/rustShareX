@@ -250,3 +250,43 @@ fn windows_empty_clipboard_shows_the_error_line() {
     click(&mut h, "editor-start-clipboard");
     assert!(h.query_by_label("Clipboard does not contain an image.").is_some());
 }
+
+/// Covers: [F-BEA-01][FS-14-03] windows: a beautify task session opens with the Background panel, and Continue answers
+/// with the framed picture instead of the original
+#[test]
+fn windows_beautify_session_opens_the_panel_and_the_result_replaces_the_picture() {
+    let rig = Rig::new();
+    let hub = rig.hub.clone();
+    // The beautify after-capture task: a picture plus the panel-open flag, no toolbar click
+    let mut request = task_request(9);
+    request.beautify = true;
+    hub.open(request);
+    let mut h = harness(rig);
+    // The panel is open without any click
+    assert!(has(&h, "bg-margin") && has(&h, "bg-type"));
+    click(&mut h, "bb-continue");
+    let answers = hub.drain_results();
+    assert_eq!(answers.len(), 1);
+    // The default margin and padding frame the 40 x 30 picture, so the answer is a bigger, different picture
+    assert!(matches!(
+        &answers[0].outcome,
+        SessionOutcome::Finished(img) if img.width() > 40 && img.height() > 30
+    ));
+}
+
+/// Covers: [FS-14-03] windows: without the beautify flag the panel stays closed and the picture is answered as it is
+#[test]
+fn windows_plain_task_session_keeps_the_panel_closed_and_the_picture_unframed() {
+    let rig = Rig::new();
+    let hub = rig.hub.clone();
+    hub.open(task_request(10));
+    let mut h = harness(rig);
+    assert!(!has(&h, "bg-margin"));
+    click(&mut h, "bb-continue");
+    let answers = hub.drain_results();
+    // The picture goes back at its own size
+    assert!(matches!(
+        &answers[0].outcome,
+        SessionOutcome::Finished(img) if (img.width(), img.height()) == (40, 30)
+    ));
+}

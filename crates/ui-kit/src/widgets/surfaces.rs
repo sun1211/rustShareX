@@ -9,7 +9,7 @@ use crate::a11y;
 use crate::icons::Icon;
 use crate::theme::Theme;
 use crate::theme::generated::{
-    H_MD, ICON_MD, RADIUS_LG, RADIUS_PILL, SPACE_4, SPACE_8, SPACE_12, SPACE_16, TILE,
+    H_MD, ICON_MD, RADIUS_LG, RADIUS_PILL, SPACE_4, SPACE_6, SPACE_8, SPACE_12, SPACE_16, TILE,
 };
 use egui::{
     Color32, FontId, InnerResponse, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2,
@@ -37,7 +37,12 @@ pub struct IconButtonSpec<'a> {
 
 /// Draws a square icon button and returns its response.
 pub fn icon_button(ui: &mut Ui, theme: &Theme, spec: &IconButtonSpec<'_>) -> Response {
-    let (rect, response) = ui.allocate_exact_size(Vec2::splat(H_MD), look::get_sense(spec.enabled));
+    icon_button_sized(ui, theme, spec, H_MD)
+}
+
+/// Draws an icon button whose side is `side` points (title bars and floating bars use smaller buttons).
+pub fn icon_button_sized(ui: &mut Ui, theme: &Theme, spec: &IconButtonSpec<'_>, side: f32) -> Response {
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(side), look::get_sense(spec.enabled));
     response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Button, spec.enabled, spec.label));
     let look = look::get_button_look(
         theme,
@@ -392,14 +397,85 @@ pub fn empty_block(
     .response
 }
 
+/// A thick horizontal rule that separates the groups of a navigation list, inset `inset` points on both sides.
+pub fn rule(ui: &mut Ui, theme: &Theme, id: &str, inset: f32) -> Response {
+    // Above the line, the line, below the line
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(ui.available_width(), RULE_H), Sense::hover());
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Splitter, true, "Separator"));
+    let line = Rect::from_min_max(
+        Pos2::new(rect.left() + inset, rect.top() + RULE_GAP_TOP),
+        Pos2::new(rect.right() - inset, rect.top() + RULE_GAP_TOP + RULE_LINE),
+    );
+    ui.painter().rect_filled(line, 0.0, theme.palette().text);
+    a11y::annotate(ui.ctx(), &response, id);
+    response
+}
+
+/// Space above a rule's line.
+const RULE_GAP_TOP: f32 = 5.0;
+/// Thickness of a rule's line.
+const RULE_LINE: f32 = 2.0;
+/// Total height of a rule: space, line, space.
+const RULE_H: f32 = 13.0;
+
+/// A rounded square of the accent tint with an accent glyph (window headings, share logo background).
+pub fn icon_tile(ui: &mut Ui, theme: &Theme, icon: Icon, size: f32) -> Response {
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
+    // Tinted square, glyph at 40% of the side in the accent colour
+    ui.painter().rect_filled(rect, RADIUS_LG, theme.accent.subtle);
+    let glyph = Rect::from_center_size(rect.center(), Vec2::splat(size * 0.45));
+    icon.image(size * 0.45)
+        .tint(theme.accent.start)
+        .paint_at(ui, glyph);
+    response
+}
+
+/// A solid accent badge with a white glyph (the title bar's logo).
+pub fn logo_badge(ui: &mut Ui, theme: &Theme, icon: Icon, size: f32) -> Response {
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
+    // The badge, then a glyph at 70% of it in the middle
+    ui.painter().rect_filled(rect, 4.0, theme.accent.start);
+    let glyph = Rect::from_center_size(rect.center(), Vec2::splat(size * 0.7));
+    icon.image(size * 0.7).tint(Color32::WHITE).paint_at(ui, glyph);
+    response
+}
+
+/// A heading block: an accent icon tile on the left, a large title and a muted description beside it.
+pub fn heading_block(
+    ui: &mut Ui,
+    theme: &Theme,
+    id: &str,
+    icon: Icon,
+    title: &str,
+    description: &str,
+) -> Response {
+    let p = theme.palette();
+    // Tile on the left, the title over the description on the right
+    ui.horizontal_top(|ui| {
+        a11y::describe_ui(ui, accesskit::Role::Group, title, id);
+        icon_tile(ui, theme, icon, TILE);
+        ui.add_space(SPACE_4);
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = SPACE_8;
+            ui.label(egui::RichText::new(title).size(18.0).strong().color(p.text));
+            ui.label(
+                egui::RichText::new(description)
+                    .size(13.0)
+                    .color(p.text_secondary),
+            );
+        });
+    })
+    .response
+}
+
 /// A keyboard key cap (`Ctrl`, `S`) for shortcut hints.
 pub fn kbd(ui: &mut Ui, theme: &Theme, text: &str) -> Response {
     let p = theme.palette();
     let galley = ui
         .painter()
-        .layout_no_wrap(text.to_owned(), FontId::monospace(11.0), p.text_secondary);
+        .layout_no_wrap(text.to_owned(), FontId::proportional(12.0), p.text_secondary);
     let (rect, response) =
-        ui.allocate_exact_size(Vec2::new(galley.size().x + 2.0 * SPACE_8, 20.0), Sense::hover());
+        ui.allocate_exact_size(Vec2::new(galley.size().x + 2.0 * SPACE_6, 20.0), Sense::hover());
     response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Label, true, text));
     // Cap with a border, text centred
     ui.painter().rect(
@@ -418,4 +494,47 @@ pub fn kbd(ui: &mut Ui, theme: &Theme, text: &str) -> Response {
         p.text_secondary,
     );
     response
+}
+
+/// A rounded bar floating over the content, centred horizontally on `anchor`'s x with its top at `anchor`'s y and
+/// rows wrapping at `max_width`; returns its rectangle.
+pub fn floating_bar(
+    ui: &mut Ui,
+    theme: &Theme,
+    id: &str,
+    anchor: Pos2,
+    max_width: f32,
+    mut add_contents: impl FnMut(&mut Ui),
+) -> Rect {
+    let area = Rect::from_min_size(anchor, Vec2::new(max_width, ui.max_rect().height()));
+    // 1. A hidden pass measures the bar, so the first drawn frame already sits centred (a click may land on it at once)
+    let mut measure = ui.new_child(
+        UiBuilder::new()
+            .id_salt(("floating-bar-measure", id))
+            .max_rect(area)
+            .sizing_pass()
+            .invisible(),
+    );
+    let width = bar_frame(theme)
+        .show(&mut measure, &mut add_contents)
+        .response
+        .rect
+        .width();
+    // 2. The visible pass, inside the parent's layer after the content below it, so the bar wins the pointer
+    let left = anchor.x - width / 2.0;
+    let area = Rect::from_min_size(Pos2::new(left, anchor.y), area.size());
+    ui.scope_builder(UiBuilder::new().max_rect(area), |ui| {
+        bar_frame(theme).show(ui, &mut add_contents).response.rect
+    })
+    .inner
+}
+
+/// The rounded elevated frame of a floating bar.
+fn bar_frame(theme: &Theme) -> egui::Frame {
+    let palette = theme.palette();
+    egui::Frame::new()
+        .fill(palette.bg_elevated)
+        .stroke(Stroke::new(1.0, palette.border_strong))
+        .corner_radius(RADIUS_LG)
+        .inner_margin(SPACE_6)
 }

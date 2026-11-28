@@ -85,6 +85,22 @@ fn render_picture(painter: &egui::Painter, texture: &TextureHandle, target: Rect
     );
 }
 
+/// Side of one grid cell of the dotted surface in logical pixels.
+pub const DOT_CELL: f32 = 20.0;
+
+/// Paints one small dot in the middle of each grid cell of `area`.
+fn render_dots(painter: &egui::Painter, area: Rect, color: Color32) {
+    let columns = (area.width() / DOT_CELL).floor() as u32;
+    let rows = (area.height() / DOT_CELL).floor() as u32;
+    // Row by row, one dot per column
+    for row in 0..=rows {
+        for column in 0..=columns {
+            let at = area.min + Vec2::new(column as f32, row as f32) * DOT_CELL;
+            painter.circle_filled(at, 0.8, color);
+        }
+    }
+}
+
 /// Draws the canvas over all the space left and returns its response.
 pub fn image_canvas(ui: &mut Ui, theme: &Theme, id: &str, spec: &ImageCanvasSpec<'_>) -> ImageCanvasOut {
     let (rect, response) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
@@ -93,6 +109,8 @@ pub fn image_canvas(ui: &mut Ui, theme: &Theme, id: &str, spec: &ImageCanvasSpec
     let palette = theme.palette();
     // 1. The surface around the picture
     painter.rect_filled(rect, 0.0, palette.bg_inset);
+    // A dotted grid on the surface, one dot per cell
+    render_dots(&painter, rect, palette.border);
     let image = image_screen_rect(rect.min, spec.offset, spec.zoom, spec.image_size).intersect(rect);
     // 2. The checkerboard under the visible part of the picture
     for (cell, second) in checker_cells(image) {

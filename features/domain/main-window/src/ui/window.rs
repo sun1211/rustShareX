@@ -18,6 +18,9 @@ use sx_shell::windows::{WindowContent, WindowCx};
 /// Reads this frame's data from the store.
 pub type DataProvider = Box<dyn Fn(&ReadView) -> MainData>;
 
+/// Reads the workflows and the registration status of each (`registered`, `failed`, `not-configured`) for the hotkey tips.
+pub type HotkeySource = Box<dyn Fn(&ReadView) -> (Vec<serde_json::Value>, Vec<String>)>;
+
 /// The window content registered for `ViewportKind::Main`.
 pub struct MainWindow {
     state: MainState,
@@ -35,6 +38,18 @@ impl MainWindow {
     pub fn with_capabilities(capabilities: Capabilities) -> Self {
         // The provider keeps the host's table, so the menu is built from what the platform really offers
         Self::with_provider(Box::new(move |view| default_data(view, &capabilities)))
+    }
+
+    /// Like [`Self::with_capabilities`], and the empty state lists the hotkeys `source` reads.
+    pub fn with_hotkeys(capabilities: Capabilities, source: HotkeySource) -> Self {
+        Self::with_provider(Box::new(move |view| {
+            let (workflows, statuses) = source(view);
+            MainData {
+                workflows,
+                statuses,
+                ..default_data(view, &capabilities)
+            }
+        }))
     }
 
     /// A window reading `provider` (tests and hosts with richer data).

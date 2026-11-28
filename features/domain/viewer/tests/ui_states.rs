@@ -148,7 +148,7 @@ fn wheel(dy: f32, modifiers: Modifiers) -> Event {
     }
 }
 
-/// Covers: [S-VIEW-01] arrows step, Esc/Enter/Space close, the wheel steps and Ctrl+wheel zooms
+/// Covers: [S-VIEW-01][FS-14-13] arrows step, Esc/Enter/Space close, the wheel steps and Ctrl+wheel zooms
 #[test]
 fn keys_and_wheel_map_to_inputs() {
     // Keys and wheel turns map to their viewer inputs

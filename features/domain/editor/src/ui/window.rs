@@ -222,6 +222,14 @@ impl EditorWindow {
         if !events.is_empty() {
             ui.ctx().request_repaint();
         }
+        // A press, release or key changes what the bars enable (Delete, Undo): draw this frame again at once, so a click
+        // that follows never meets the buttons as they were before
+        if events
+            .iter()
+            .any(|e| !matches!(e, CanvasEvent::Move { .. } | CanvasEvent::Wheel { .. }))
+        {
+            ui.ctx().request_discard("editor input changed the bars");
+        }
     }
 
     /// Escape leaves: at once, or after the confirmation when there are unsaved changes.
@@ -297,6 +305,10 @@ impl WindowContent for EditorWindow {
         // The canvas decides what the input means; its size decides the viewport
         if let Some((rect, response)) = &frame.canvas {
             self.drive_input(ui, *rect, response.hovered(), cx);
+        }
+        // A bar or menu action changes what the next frame shows (a notice, a panel): draw it without waiting for input
+        if !frame.actions.is_empty() || !frame.bar_actions.is_empty() {
+            ui.ctx().request_discard("a bar action changed the bars");
         }
         self.apply(frame.actions, ui.ctx(), cx);
         self.apply_bars(frame.bar_actions, cx);

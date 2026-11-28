@@ -6,7 +6,7 @@ use sx_feature_viewer::rules::{
     can_navigate_right, is_viewer_image_path, navigate_index, viewer_status_text, zoom_viewer_at,
 };
 
-/// Covers: [F-VIEW-01][S-VIEW-01] Ctrl+wheel zooms by 1.2 per notch, clamps to 0.1-10 and keeps the pointer's point fixed
+/// Covers: [F-VIEW-01][S-VIEW-01][FS-14-13] Ctrl+wheel zooms by 1.2 per notch, clamps to 0.1-10 and keeps the pointer's point fixed
 #[test]
 fn zoom_is_1_2_per_notch_clamped_and_anchored_at_the_pointer() {
     // Zoom in one notch at (100, 50), check the anchor, then hit both limits

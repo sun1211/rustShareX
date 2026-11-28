@@ -45,6 +45,8 @@ pub struct MainState {
     pub context: Option<ContextMenu>,
     /// Always on top.
     pub topmost: bool,
+    /// The Tools flyout is in edit mode.
+    pub tools_editing: bool,
     /// The tile range the last frame drew.
     pub drawn: Range<usize>,
     /// The tiles whose picture may load now.
@@ -63,6 +65,7 @@ impl Default for MainState {
             hover_switched: None,
             context: None,
             topmost: false,
+            tools_editing: false,
             drawn: 0..0,
             near: 0..0,
             rects: HashMap::new(),
@@ -153,6 +156,7 @@ impl MainState {
     pub fn close_popups(&mut self) {
         self.nav = None;
         self.context = None;
+        self.tools_editing = false;
     }
 
     /// Whether a popup or menu is open.

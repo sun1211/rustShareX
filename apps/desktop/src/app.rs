@@ -135,7 +135,10 @@ pub fn install_main_window(
     // The window content draws the Main viewport
     if let Err(error) = shell.windows_mut().register(
         ViewportKind::Main,
-        Box::new(MainWindow::with_capabilities(capabilities.clone())),
+        Box::new(MainWindow::with_hotkeys(
+            capabilities.clone(),
+            Box::new(hotkey_tips_source),
+        )),
     ) {
         log.info(&format!("main window content: {error}"));
     }
@@ -145,6 +148,63 @@ pub fn install_main_window(
     install_app_windows(shell, log, &settings.host);
     install_settings_window(shell, log, capabilities, settings);
     tray_menu_for(shell, capabilities, targets, false)
+}
+
+/// The name the main window's tips use for a registration status.
+fn status_name(status: sx_feature_hotkeys::Status) -> &'static str {
+    use sx_feature_hotkeys::Status;
+    // Registered and unconfigured have their own icons; every failure shares one
+    match status {
+        Status::Registered => "registered",
+        Status::NotConfigured => "not-configured",
+        Status::InUse | Status::Invalid | Status::Unsupported | Status::Refused => "failed",
+    }
+}
+
+/// The workflows and the registration status of each, for the main window's hotkey tips.
+fn hotkey_tips_source(view: &sx_kernel::ReadView) -> (Vec<serde_json::Value>, Vec<String>) {
+    use sx_feature_hotkeys::HotkeysState;
+    // Only the three fields the tips read, in the camelCase shape the main window expects
+    let text = |workflow: &sx_sharex_json::Value, part: &str, key: &str| {
+        workflow
+            .as_object()
+            .and_then(|o| o.get(part))
+            .and_then(|v| v.as_object())
+            .and_then(|o| o.get(key))
+            .and_then(|v| v.as_str())
+            .unwrap_or_default()
+            .to_owned()
+    };
+    let workflows = view
+        .get::<sx_feature_workflows::WorkflowsState>()
+        .map(|state| {
+            state
+                .workflows
+                .iter()
+                .map(|w| {
+                    serde_json::json!({
+                        "hotkeyInfo": {"hotkey": text(w, "HotkeyInfo", "Hotkey")},
+                        "taskSettings": {
+                            "job": text(w, "TaskSettings", "Job"),
+                            "description": text(w, "TaskSettings", "Description"),
+                        },
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    // One status name per workflow: registered, unconfigured, or anything else is a failure
+    let statuses = view
+        .get::<HotkeysState>()
+        .map(|state| {
+            state
+                .statuses
+                .iter()
+                .map(|status| status_name(*status).to_owned())
+                .collect()
+        })
+        .unwrap_or_default();
+    (workflows, statuses)
 }
 
 /// The calendar year now (UTC), for the About copyright line.

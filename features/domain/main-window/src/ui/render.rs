@@ -13,18 +13,34 @@ use super::state::MainState;
 use crate::selection::ClickModifiers;
 use crate::shortcuts::{KeyInput, Shortcut, shortcut_for};
 use crate::theme::{is_dark_theme, next_theme_settings, theme_toggle_text};
-use egui::{Align, Context, Layout, Panel, Rect, Sense, Ui, Vec2, WidgetInfo, accesskit};
+use egui::{
+    Align, Context, Frame, Label, Layout, Panel, Pos2, Rect, RichText, Sense, Stroke, Ui, UiBuilder, Vec2,
+    WidgetInfo, accesskit,
+};
 use sx_kernel::i18n::I18n;
 use sx_menu_model::{MenuNode, Submenu};
 use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
-use sx_ui_kit::widgets::{ButtonVariant, IconButtonSpec, icon_button, separator};
+use sx_ui_kit::theme::generated::TITLEBAR_H;
+use sx_ui_kit::widgets::{ButtonVariant, IconButtonSpec, icon_button_sized, logo_badge, rule};
 
 /// Width of the navigation panel.
-const NAV_WIDTH: f32 = 220.0;
+const NAV_WIDTH: f32 = 236.0;
 /// Height of one navigation button.
-const NAV_ROW_H: f32 = 30.0;
+const NAV_ROW_H: f32 = 32.0;
+/// Space around the navigation list.
+const NAV_PAD: f32 = 8.0;
+/// Inset of the thick rules between navigation groups.
+const NAV_RULE_INSET: f32 = 6.0;
+/// Side of a title bar button.
+const TITLE_BUTTON: f32 = 28.0;
+/// Gap between the title bar buttons.
+const TITLE_BUTTON_GAP: f32 = 4.0;
+/// Space between the window edge and the title bar buttons or logo.
+const TITLE_PAD: f32 = 13.0;
+/// Side of the title bar logo.
+const LOGO_SIZE: f32 = 18.0;
 
 /// The task menu provider: the entries for the given task ids (empty ids: the empty-area menu).
 pub type TaskMenuFn<'a> = &'a dyn Fn(&[String]) -> Vec<TaskMenuNode>;
@@ -130,25 +146,72 @@ fn apply_key(key: &KeyInput, d: &Draw<'_>, state: &mut MainState, order: &[Strin
     out.extend(shortcut_action(&shortcut, &state.selection.selected, d.data));
 }
 
-/// The title bar: title, theme toggle and always-on-top pin (the window buttons are the OS's).
+/// The title bar: theme and pin on the left, the title centred, the logo on the right (the window buttons are the OS's).
 fn render_title_bar(ui: &mut Ui, d: &Draw<'_>, state: &mut MainState, out: &mut Vec<Action>) {
     // The parts of render title bar, in order
-    Panel::top("main-title-bar").show(ui, |ui| {
-        ui.horizontal(|ui| {
-            render_title_text(ui, d);
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                render_pin_toggle(ui, d, state, out);
-                render_theme_toggle(ui, d, out);
-            });
+    Panel::top("main-title-bar")
+        .exact_size(TITLEBAR_H)
+        .frame(Frame::new().fill(d.theme.palette().bg_toolbar))
+        .show(ui, |ui| {
+            let bar = ui.max_rect();
+            render_title_text(ui, d, bar);
+            render_title_buttons(ui, d, state, bar, out);
+            render_title_logo(ui, d, bar);
+            render_bottom_border(ui, d, bar);
         });
-    });
 }
 
-/// The window title text.
-fn render_title_text(ui: &mut Ui, d: &Draw<'_>) {
+/// A one-pixel line under the title bar.
+fn render_bottom_border(ui: &mut Ui, d: &Draw<'_>, bar: Rect) {
+    ui.painter().hline(
+        bar.x_range(),
+        bar.bottom() - 0.5,
+        Stroke::new(1.0, d.theme.palette().border),
+    );
+}
+
+/// The window title text, centred on the bar.
+fn render_title_text(ui: &mut Ui, d: &Draw<'_>, bar: Rect) {
     let title = window_title(d.data);
-    let label = ui.heading(&title);
+    let text = RichText::new(title)
+        .size(14.0)
+        .strong()
+        .color(d.theme.palette().text);
+    let label = ui.put(
+        Rect::from_center_size(bar.center(), Vec2::new(300.0, bar.height())),
+        Label::new(text),
+    );
     a11y::annotate(ui.ctx(), &label, "s-main-title");
+}
+
+/// The theme toggle and the pin, side by side at the left.
+fn render_title_buttons(ui: &mut Ui, d: &Draw<'_>, state: &mut MainState, bar: Rect, out: &mut Vec<Action>) {
+    // A strip at the left edge holds both buttons on one row
+    let area = Rect::from_min_size(
+        bar.min + Vec2::new(TITLE_PAD, 0.0),
+        Vec2::new(120.0, bar.height()),
+    );
+    ui.scope_builder(
+        UiBuilder::new()
+            .max_rect(area)
+            .layout(Layout::left_to_right(Align::Center)),
+        |ui| {
+            ui.spacing_mut().item_spacing.x = TITLE_BUTTON_GAP;
+            render_theme_toggle(ui, d, out);
+            render_pin_toggle(ui, d, state, out);
+        },
+    );
+}
+
+/// The accent share logo at the right edge.
+fn render_title_logo(ui: &mut Ui, d: &Draw<'_>, bar: Rect) {
+    let rect = Rect::from_center_size(
+        Pos2::new(bar.right() - TITLE_PAD - LOGO_SIZE / 2.0, bar.center().y),
+        Vec2::splat(LOGO_SIZE),
+    );
+    ui.put(rect, |ui: &mut Ui| {
+        logo_badge(ui, d.theme, Icon::Share2, LOGO_SIZE)
+    });
 }
 
 /// The theme toggle: its name is the theme shown now, a click writes the other theme.
@@ -163,7 +226,7 @@ fn render_theme_toggle(ui: &mut Ui, d: &Draw<'_>, out: &mut Vec<Action>) {
         active: false,
         enabled: true,
     };
-    let response = icon_button(ui, d.theme, &spec);
+    let response = icon_button_sized(ui, d.theme, &spec, TITLE_BUTTON);
     // The click writes follow-system off, then the other theme
     if response.clicked() {
         push_theme(out, dark);
@@ -182,7 +245,7 @@ fn render_pin_toggle(ui: &mut Ui, d: &Draw<'_>, state: &mut MainState, out: &mut
         active: state.topmost,
         enabled: true,
     };
-    let response = icon_button(ui, d.theme, &spec);
+    let response = icon_button_sized(ui, d.theme, &spec, TITLE_BUTTON);
     a11y::set_selected(ui.ctx(), &response, state.topmost);
     // The click flips the pin
     if response.clicked() {
@@ -202,7 +265,14 @@ fn render_nav_panel(
     Panel::left("main-nav")
         .exact_size(NAV_WIDTH)
         .resizable(false)
+        .frame(
+            Frame::new()
+                .fill(d.theme.palette().bg_panel)
+                .stroke(Stroke::new(1.0, d.theme.palette().border))
+                .inner_margin(NAV_PAD),
+        )
         .show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
             egui::ScrollArea::vertical().show(ui, |ui| {
                 // Visit each entry for render nav panel
                 for node in &d.data.menu {
@@ -227,7 +297,7 @@ fn render_nav_node(
         MenuNode::Item(item) if item.hidden => {}
         MenuNode::Item(item) => render_nav_item(ui, d, state, item, out),
         MenuNode::Submenu(sub) => render_nav_submenu(ui, d, state, sub, rects, out),
-        MenuNode::Separator { id } => drop(separator(ui, d.theme, &aid(&["main", "nav", id]), false)),
+        MenuNode::Separator { id } => drop(rule(ui, d.theme, &aid(&["main", "nav", id]), NAV_RULE_INSET)),
     }
 }
 
@@ -240,7 +310,7 @@ fn render_nav_item(
     out: &mut Vec<Action>,
 ) {
     let label = nav_label(d.i18n, &item.label, item.literal, item.args.as_ref());
-    let response = nav_button(ui, d, &item.id, &label, !item.disabled, false);
+    let response = nav_button(ui, d, &item.id, &label, NavLook::plain(!item.disabled));
     // Hover over a plain entry closes an open popup
     if response.hovered() {
         state.hover_nav(&item.id, false);
@@ -263,7 +333,7 @@ fn render_nav_submenu(
     let label = nav_label(d.i18n, &sub.label, sub.literal, sub.args.as_ref());
     let before = state.nav.clone();
     let open = before.as_ref().is_some_and(|p| p.nav == sub.id);
-    let response = nav_button(ui, d, &sub.id, &label, !sub.disabled, open);
+    let response = nav_button(ui, d, &sub.id, &label, NavLook::submenu(!sub.disabled, open));
     // A click toggles the popup; hover switches an already open one to this entry
     if response.clicked() {
         state.toggle_nav(&sub.id);
@@ -277,28 +347,68 @@ fn render_nav_submenu(
     rects.push((sub.id.clone(), response.rect));
 }
 
-/// One navigation button: icon and label across the panel.
-fn nav_button(ui: &mut Ui, d: &Draw<'_>, id: &str, label: &str, enabled: bool, open: bool) -> egui::Response {
+/// How a navigation button looks: enabled, open and whether it ends in a chevron.
+#[derive(Clone, Copy)]
+struct NavLook {
+    enabled: bool,
+    open: bool,
+    chevron: bool,
+}
+
+impl NavLook {
+    /// A command entry.
+    fn plain(enabled: bool) -> Self {
+        Self {
+            enabled,
+            open: false,
+            chevron: false,
+        }
+    }
+
+    /// An entry that opens a popup.
+    fn submenu(enabled: bool, open: bool) -> Self {
+        Self {
+            enabled,
+            open,
+            chevron: true,
+        }
+    }
+}
+
+/// One navigation button: icon, label and the chevron of a submenu across the panel.
+fn nav_button(ui: &mut Ui, d: &Draw<'_>, id: &str, label: &str, look: NavLook) -> egui::Response {
     let size = Vec2::new(ui.available_width(), NAV_ROW_H);
-    let (rect, response) = ui.allocate_exact_size(size, nav_sense(enabled));
-    let colors = nav_colors(d.theme, response.hovered(), open, enabled);
+    let (rect, response) = ui.allocate_exact_size(size, nav_sense(look.enabled));
+    let colors = nav_colors(d.theme, response.hovered(), look.open, look.enabled);
     // Background, icon and label
-    ui.painter().rect_filled(rect, 4.0, colors.fill);
+    ui.painter().rect_filled(rect, 6.0, colors.fill);
     nav_icon(id).image(16.0).tint(colors.text).paint_at(
         ui,
-        Rect::from_min_size(rect.min + Vec2::new(8.0, 7.0), Vec2::splat(16.0)),
+        Rect::from_min_size(rect.min + Vec2::new(10.0, 8.0), Vec2::splat(16.0)),
     );
     ui.painter().text(
-        rect.left_center() + Vec2::new(32.0, 0.0),
+        rect.left_center() + Vec2::new(38.0, 0.0),
         egui::Align2::LEFT_CENTER,
         label,
         egui::FontId::proportional(13.0),
         colors.text,
     );
-    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Button, enabled, label));
+    // Submenus end in a chevron
+    if look.chevron {
+        render_nav_chevron(ui, rect, colors.text);
+    }
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Button, look.enabled, label));
     a11y::annotate(ui.ctx(), &response, &aid(&["main", "nav", id]));
-    a11y::set_expanded(ui.ctx(), &response, open);
+    a11y::set_expanded(ui.ctx(), &response, look.open);
     response
+}
+
+/// The chevron at the right end of a submenu button.
+fn render_nav_chevron(ui: &mut Ui, rect: Rect, tint: egui::Color32) {
+    Icon::ChevronRight.image(16.0).tint(tint).paint_at(
+        ui,
+        Rect::from_center_size(rect.right_center() - Vec2::new(19.0, 0.0), Vec2::splat(16.0)),
+    );
 }
 
 /// Colours of a navigation button.
@@ -332,12 +442,20 @@ fn nav_icon(id: &str) -> Icon {
     // Known entries by id; every other entry is a settings-like command
     match id {
         "capture" => Icon::Camera,
-        "upload" => Icon::CloudUpload,
+        "upload" => Icon::Upload,
         "workflows" => Icon::ListChecks,
         "tools" => Icon::Wrench,
         "after-capture" => Icon::ImageUp,
         "after-upload" => Icon::CloudUpload,
         "destinations" => Icon::Server,
+        "window:application-settings" => Icon::Settings,
+        "window:task-settings" => Icon::SlidersHorizontal,
+        "window:hotkey-settings" => Icon::Keyboard,
+        "window:destination-settings" => Icon::CloudCog,
+        "window:custom-uploader-settings" => Icon::Cloud,
+        "job:OpenScreenshotsFolder" => Icon::FolderOpen,
+        "job:OpenHistory" => Icon::History,
+        "job:OpenImageHistory" => Icon::Images,
         "about" => Icon::Info,
         "debug" => Icon::Bug,
         _ => Icon::Settings,

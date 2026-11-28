@@ -48,11 +48,19 @@ pub fn render_panels(ui: &mut Ui, draw: &BarDraw<'_>, view: &PanelsView, out: &m
     }
 }
 
-/// The notice of the last finished operation, above the status line.
+/// How far above the window's bottom edge the notice floats (over the status line).
+const NOTICE_LIFT: f32 = 48.0;
+
+/// The notice of the last finished operation: a toast over the canvas corner, so it never moves the canvas or the bars.
 fn render_notice(ui: &mut Ui, notice: &str) {
-    egui::Panel::bottom("editor-notice").show(ui, |ui| {
-        ui.label(notice);
-    });
+    egui::Area::new(ui.make_persistent_id("editor-notice"))
+        .order(egui::Order::Foreground)
+        .anchor(egui::Align2::LEFT_BOTTOM, egui::vec2(12.0, -NOTICE_LIFT))
+        .show(ui.ctx(), |ui| {
+            egui::Frame::popup(ui.style()).show(ui, |ui| {
+                ui.label(notice);
+            });
+        });
 }
 
 /// The right-hand panel: the effect browser (the operations run from it, as in `$TS`).

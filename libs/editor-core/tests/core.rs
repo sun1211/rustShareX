@@ -1176,7 +1176,7 @@ fn host_images_and_emoji_are_inserted_with_history_and_selection() {
     assert_eq!(core.annotations().len(), 1);
 }
 
-/// Covers: [F-ED-29]
+/// Covers: [F-ED-29][FS-14-08]
 /// Ports: R3-16 editor-core#35
 #[test]
 fn history_keeps_at_most_fifty_mementos() {
@@ -1201,7 +1201,7 @@ fn history_keeps_at_most_fifty_mementos() {
     assert_eq!(ids(&core), ["r0"]);
 }
 
-/// Covers: [F-ED-29]
+/// Covers: [F-ED-29][FS-14-08]
 /// Ports: R3-16 editor-core#36
 #[test]
 fn history_keeps_at_most_five_picture_mementos() {

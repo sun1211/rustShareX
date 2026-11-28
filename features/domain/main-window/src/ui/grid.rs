@@ -14,16 +14,24 @@ use crate::tiles::{
     tile_tooltip,
 };
 use egui::{
-    Align2, CentralPanel, Context, FontId, Id, Pos2, Rect, Sense, Ui, UiBuilder, Vec2, WidgetInfo, accesskit,
+    Align, Align2, CentralPanel, Context, FontId, Frame, Id, Layout, Margin, Pos2, Rect, RichText, Sense, Ui,
+    UiBuilder, Vec2, WidgetInfo, accesskit,
 };
 use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
-use sx_ui_kit::widgets::{empty_block, kbd, progress_bar, virtual_list};
+use sx_ui_kit::theme::generated::{SPACE_4, SPACE_8, SPACE_12, SPACE_16};
+use sx_ui_kit::widgets::{empty_block, heading_block, kbd, progress_bar, virtual_list};
 
 /// Gap between tiles.
 const GAP: f32 = 8.0;
 /// Height of the title line of a tile.
 const TITLE_H: f32 = 20.0;
+/// Space above the empty state's heading.
+const EMPTY_TOP: f32 = 22.0;
+/// Space left and right of the empty state.
+const EMPTY_SIDE: i8 = 32;
+/// Height of one hotkey tip row.
+const TIP_ROW_H: f32 = 36.0;
 /// Padding inside a tile.
 const PAD: f32 = 8.0;
 
@@ -67,18 +75,26 @@ fn render_body(ui: &mut Ui, d: &Draw<'_>, state: &mut MainState, order: &[String
     }
 }
 
-/// The empty state: icon, text and the configured hotkeys.
+/// The empty state: the "ShareX hotkeys" heading and the configured hotkeys, left aligned.
 fn render_empty_state(ui: &mut Ui, d: &Draw<'_>) {
     let title = d.i18n.tr("main.empty.title");
     let description = d.i18n.tr("main.empty.description");
-    empty_block(ui, d.theme, "s-main-empty", Icon::Keyboard, &title, &description);
     let tips = hotkey_tips_of(&d.data.workflows, &d.data.statuses, &|job| {
         d.i18n.tr(&format!("job.{job}"))
     });
-    // Only configured hotkeys are listed
-    for (n, tip) in configured_tips(&tips).into_iter().enumerate() {
-        render_hotkey_tip(ui, d, n, tip);
-    }
+    ui.add_space(EMPTY_TOP);
+    Frame::new()
+        .inner_margin(Margin::symmetric(EMPTY_SIDE, 0))
+        .show(ui, |ui| {
+            heading_block(ui, d.theme, "s-main-empty", Icon::Keyboard, &title, &description);
+            // The tip rows sit on a fixed pitch with no extra row gap
+            ui.spacing_mut().item_spacing.y = 0.0;
+            ui.add_space(SPACE_16);
+            // Only configured hotkeys are listed
+            for (n, tip) in configured_tips(&tips).into_iter().enumerate() {
+                render_hotkey_tip(ui, d, n, tip);
+            }
+        });
 }
 
 /// One hotkey tip: status icon, keys and what the hotkey does.
@@ -86,26 +102,29 @@ fn render_hotkey_tip(ui: &mut Ui, d: &Draw<'_>, n: usize, tip: &HotkeyTip) {
     // The parts of render hotkey tip, in order
     let keys = tip_keys(tip);
     let label = format!("{} {}", keys.join("+"), tip.description);
-    ui.vertical_centered(|ui| {
-        ui.horizontal(|ui| {
-            a11y::describe_ui(
-                ui,
-                accesskit::Role::Group,
-                &label,
-                &aid(&["main", "hotkey", "tip", &n.to_string()]),
-            );
-            set_ui_value(ui, &tip.status);
-            ui.add(
-                tip_icon(&tip.status)
-                    .image(16.0)
-                    .tint(d.theme.palette().text_secondary),
-            );
-            // Visit each entry for render hotkey tip
-            for key in &keys {
-                kbd(ui, d.theme, key);
-            }
-            ui.label(&tip.description);
-        });
+    let size = Vec2::new(ui.available_width(), TIP_ROW_H);
+    ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
+        a11y::describe_ui(
+            ui,
+            accesskit::Role::Group,
+            &label,
+            &aid(&["main", "hotkey", "tip", &n.to_string()]),
+        );
+        set_ui_value(ui, &tip.status);
+        ui.spacing_mut().item_spacing.x = SPACE_4;
+        ui.add_space(SPACE_12);
+        ui.add(tip_icon(&tip.status).image(16.0).tint(tip_tint(d, &tip.status)));
+        ui.add_space(SPACE_8);
+        // Visit each entry for render hotkey tip
+        for key in &keys {
+            kbd(ui, d.theme, key);
+        }
+        ui.add_space(SPACE_8);
+        ui.label(
+            RichText::new(&tip.description)
+                .size(14.0)
+                .color(d.theme.palette().text_secondary),
+        );
     });
 }
 
@@ -540,6 +559,16 @@ fn tip_icon(status: &str) -> Icon {
         Icon::CircleCheck
     } else {
         Icon::CircleX
+    }
+}
+
+/// The status icon colour: green when registered, red otherwise.
+fn tip_tint(d: &Draw<'_>, status: &str) -> egui::Color32 {
+    // Registered is a success, anything else an error
+    if status == "registered" {
+        d.theme.palette().success
+    } else {
+        d.theme.palette().error
     }
 }
 
