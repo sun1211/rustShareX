@@ -291,7 +291,7 @@ Every number below comes from a command run on this date, except the CI row, whi
 | Measure | `$TS` (Electron) | Rust today | Command (result) |
 |---|---|---|---|
 | Build | — | **passes** | `CARGO_INCREMENTAL=0 cargo test --workspace --no-fail-fast` (exit 0) |
-| CI gate | — | **red on one stage** since the GUI host is locked: `cargo test -p sharex-desktop --features e2e --test control` fails 2 of 3 (`the app never listened: Connection refused`). The other stages passed in the B-21 run (`handoffs/R5-21.md`) | `cargo xtask ci` (last recorded 2026-11-28 03:43, `target/ci.log`); re-run with an unlocked screen |
+| CI gate | — | green (2026-11-28 08:40): `cargo xtask ci` exit 0; 75 e2e suites, 457 results; control test 3/3 | `cargo xtask ci` (`target/ci.log`) |
 | Cards | 152 | **61 done, 46 partial, 1 blocked, 44 todo** (16 rows synced from the handoffs on 2026-11-28) | `STATUS.md` (`cargo xtask status --check`: up to date) |
 | Unit / integration test cases | 3,675 (`packages` 3,157 · `apps/desktop/test` 466 · `apps/cli/test` 52) | **2,934 passed, 0 failed, 1 ignored** (276 test binaries, 62 doc-test runs) | `cargo test --workspace --no-fail-fast` |
 | Traced ids, unit side | 788 | **229 gaps** (71 % covered); 0 ids without an owner | `cargo xtask trace` |
@@ -315,10 +315,10 @@ R5-19 and R5-20); lane C C-1..C-7, C-20 and C-21. B-21 is DOING. Lane D has not 
 
 | State | Items |
 |---|---|
-| DONE | lane A (A-1..A-10); lane B B-1..B-11, B-14..B-20; lane C C-1..C-7, C-16, C-20, C-21; 61 of 152 cards |
-| DOING | **B-21** (R5-21: code and 82 E2E cases committed; `cargo xtask ci` and the two settings suites must be re-run with an unlocked screen) |
-| BLOCKED | **B-12** (R5-11 region overlay) on OI-B1 (mixed-DPI layout). B-13 (E2E of the overlay) has nothing to drive until B-12 lands |
-| NEXT (in this order) | finish B-21 → B-22 (needs C-21, done) → B-23..; lane C C-8 → C-9 → … in parallel; lane D on owner machines |
+| DONE | lane A (A-1..A-10); lane B B-1..B-11, B-14..B-21; lane C C-1..C-7, C-16, C-20, C-21; 61 of 152 cards |
+| DOING | none |
+| BLOCKED | none (B-12 was unblocked by OI-B1: follow the `$TS` per-display `scaleDipRect`; B-13 waits for B-12) |
+| NEXT (in this order) | B-12 → B-22 (needs C-21, done) → B-23..; lane C C-8 → C-9 → … in parallel; lane D on owner machines |
 | NOT STARTED | B-13, B-22..B-53 (editor, upload and history windows, recording, tools, CLI parity, visual review, soak); C-8..C-15, C-17..C-19, C-22..C-32; all 78 destinations; fuzz; Windows and Linux |
 
 | Layer | State |
@@ -362,7 +362,7 @@ after the app runs, and every later screen card widens a running, E2E-tested app
 #### 3.2.2 The walking-skeleton steps and what follows (each is a §9 step with its own Check)
 
 Rows 1 to 8 are DONE (B-1..B-7, C-1..C-4; results in the lane B and C blocks of PROGRESS). Row 9 is in progress: B-21 is
-DOING, B-12 is BLOCKED on OI-B1, and the next steps are listed under "Status at a glance" in §3.2.
+DONE, B-12 is unblocked (OI-B1 answered), and the next steps are listed under "Status at a glance" in §3.2.
 
 | # | Step | You can run after it | Verified by |
 |---|---|---|---|
@@ -1687,7 +1687,7 @@ Update the "Today" column at every review. Re-run the §3.2 commands to get the 
 | M1.5 app runs (B-4) | `cargo run -p sharex-desktop` shows the tray and the main window, Quit exits 0, single instance and `-silent`/`-sandbox` behave | R4-12, R5-06a, R5-08a/b | ✓ (B-4, manual run 2026-11-27, macOS) |
 | M2 app tested end to end (B-7) | `cargo xtask e2e --suite harness --suite smoke --suite app_lifecycle --suite log_file` green 20/20 on macOS | R5-07, R5-16a | ✓ 2026-11-27 (B-7, 20/20 runs). Not re-run since: the GUI host was locked on 2026-11-28 (`control` test fails), so re-run it when unlocked |
 | M3 capture to history | hotkey → region capture → save → history row, as E2E on mac + linux | R5-09..R5-12, R5-18, R5-19 | ✗ |
-| M4 all R5 screens | the R5 rows in App. B §5 are drawn; R5-16..R5-21 green on one OS | R5-* | ✗ (R5-11 blocked on OI-B1, R5-18 not started, R5-21 re-run pending) |
+| M4 all R5 screens | the R5 rows in App. B §5 are drawn; R5-16..R5-21 green on one OS | R5-* | ✗ (R5-11 blocked on OI-B1, R5-18 not started) |
 | M5 uploads | the 78 F-DST ids are covered; upload E2E against the mock server | R7-* | ✗ |
 | M6 editor, recording, tools | R6-07, R8-09, R8-10, R9-13 green | R6, R8, R9 | ✗ |
 | M7 parity | unit gaps 0 (today 229); E2E gaps 0 (today 484); visual review signed | R9-15, R9-17 | ✗ |
@@ -1726,9 +1726,9 @@ Blockers: -
 
 ### Lane B · UI critical path: widgets → shell → E2E harness → every screen and its E2E suite
 
-Current step: B-21 (B-12 BLOCKED on OI-B1)
-Last completed: B-20 (2026-11-28; `cargo xtask ci` exit 0, 3058 tests pass, 0 fail; trace R5-17 e2e 14 ids, 0 gaps)
-Next action: B-21 · `docs/plan/migrations_rust/handoffs/R5-21.md` · with the screen unlocked run `cargo xtask ci`, then `cargo xtask e2e --suite settings_task --suite settings_application` · both exit 0; then set B-21 DONE and take B-22 (B-12 stays BLOCKED on OI-B1)
+Current step: B-22 (B-12 unblocked by OI-B1)
+Last completed: B-21 (2026-11-28; `cargo xtask ci` exit 0, 75 e2e suites 457 results; trace R5-21 e2e 6 ids, 0 gaps)
+Next action: B-22 (R6-01, needs C-21 done) or B-12 (R5-11 region overlay, per-display `scaleDipRect`)
 
 | Step | Status (TODO/DOING/DONE/BLOCKED) | Check result | Notes |
 |------|----------------------------------|--------------|-------|
@@ -1744,7 +1744,7 @@ Next action: B-21 · `docs/plan/migrations_rust/handoffs/R5-21.md` · with the s
 | B-9 R5-09 | DONE | pass (2026-11-27): `cargo xtask ci` exit 0, 2652 tests; trace R5-09 0 unit gaps; port-count 26 ported | Main window UI, tray rows, shell Main content wired; real app runs, no log errors. Gaps in `handoffs/R5-09.md` (nav disabled by default Capabilities, placeholder thumbnails, no E2E yet). |
 | B-10 R5-20 | DONE | pass (2026-11-27): `cargo xtask ci` exit 0, 2676 tests; 11 e2e files run 3x, 13 pass / 74 ignored (owner step on each) / 4 blocked on R7-13; trace R5-20 0 gaps | 3 bugs fixed (nav disabled, delay label, blur); hooks tray.menu/pick, ui.hover/blur; dark visual baselines. Gaps: theme toggle, pin state, DisableUpload, default hotkeys (`E2E-REPORT.md`). |
 | B-11 R5-10 | DONE | pass (2026-11-27): ci exit 0, 2835 tests; trace R5-10 28 ids 0 gaps; port-count 59+11 dropped; e2e capture_kinds 3 pass (fake) + real capture pass on macOS | Region overlay cancels until B-12; no resume re-warm; task-id collision gap open (`handoffs/R5-10.md`) |
-| B-12 R5-11 | BLOCKED | | OI-B1 unanswered (mixed-DPI layout) |
+| B-12 R5-11 | TODO | | OI-B1 answered: follow `$TS` per-display `scaleDipRect` |
 | B-13 R5-18 | TODO | | |
 | B-14 R5-12 | DONE | pass (2026-11-27): ci exit 0, 2865 tests; trace R5-12 36 ids 0 gaps; e2e pipeline_windows 2 pass | Only file-exists dialog opens end to end; other dialogs need queue questions + R5-13 fake (`handoffs/R5-12.md`) |
 | B-15 R5-19 | DONE | pass (2026-11-27): ci exit 0, 2884 tests; 120/120 cases ported, 18 pass, 102 ignored with owner steps | Owners: B-33, B-16, B-22, B-24, B-27, B-28, B-30, B-34, R7-13 (`handoffs/R5-19.md`) |
@@ -1753,7 +1753,7 @@ Next action: B-21 · `docs/plan/migrations_rust/handoffs/R5-21.md` · with the s
 | B-18 R5-15 | DONE | pass (2026-11-27): ci exit 0, 3032 tests; trace R5-15 10 ids 0 gaps; port-count 178 tagged; e2e shell_app_windows 9 pass 1 ignored | Gaps: no visual baselines, default-hotkeys tip is an R5-09 gap, About/debug-log sizes differ from $TS, unit tests not red-first (`handoffs/R5-15.md`) |
 | B-19 R5-16b | DONE | pass (2026-11-28): ci exit 0; trace R5-16 e2e 34 ids 0 gaps; 22 files ported: 10 pass, 81 ignored with owner steps | Ignored wait on hooks/wiring (dialog-answer, ui.askPrompt, log-write, secret counters, onboarding at startup) (`handoffs/R5-16.md`) |
 | B-20 R5-17 | DONE | pass (2026-11-28): ci exit 0, 3058 tests; trace R5-17 e2e 14 ids 0 gaps; 28 cases: 14 pass, 14 ignored | Fixed Reset params bug and missing hotkeys press_sink; some cases reduced vs $TS (`handoffs/R5-17.md`) |
-| B-21 R5-21 | DOING | partial (2026-11-28): code + 82 e2e cases written (40 pass earlier, 42 ignored with owner steps); trace R5-21 e2e 6 ids 0 gaps; workspace tests 2934 pass; settings-model Username key bug fixed. `cargo xtask ci` NOT green: GUI e2e cannot start (macOS session idle/locked, app never renders a frame, even `control` test fails) | Re-run when screen is unlocked: `cargo xtask ci`, then `cargo xtask e2e --suite settings_task --suite settings_application` (`handoffs/R5-21.md`) |
+| B-21 R5-21 | DONE | 2026-11-28: `cargo xtask ci` exit 0 (control 3/3, 75 e2e suites, 457 results); `cargo xtask e2e --suite settings_task --suite settings_application` pass (4+1 pass, 2 ignored with owner steps); trace R5-21 e2e 6 ids, 0 gaps | fixed: e2e build used the real Keychain (startup blocked, "app never listened"), bridge `inject` waited on any viewport's pass (Tab beat typed text), `settings_sweep` registered as a test target |
 | B-22 R6-01 | TODO | | waits for C-21 |
 | B-23 R6-02 | TODO | | |
 | B-24 R6-03 | TODO | | |

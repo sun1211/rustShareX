@@ -284,18 +284,33 @@ impl UiBridge {
         }
     }
 
-    /// Queues events for a viewport, wakes it and waits for the pass that consumes them.
+    /// Queues events for a viewport, wakes it and waits until that viewport's own pass has consumed them.
     fn inject(&self, viewport: egui::ViewportId, events: Vec<egui::Event>) -> Result<(), String> {
+        self.queue_and_wait(viewport, events)
+    }
+
+    /// Queues one job and waits until the viewport's pass took it and finished.
+    fn queue_and_wait(&self, viewport: egui::ViewportId, events: Vec<egui::Event>) -> Result<(), String> {
         let ctx = self.ctx()?;
-        // The pass count before the events, so the wait below sees the pass that consumes them
-        let from = self.passes();
         self.shared
             .inject
             .lock()
             .map_err(|_| "bridge poisoned".to_owned())?
             .push(Inject { viewport, events });
         ctx.request_repaint_of(viewport);
-        self.wait_pass(from);
+        let start = Instant::now();
+        // Another viewport's pass does not count: wait until no job of this viewport is left in the queue
+        while start.elapsed() < Duration::from_secs(2)
+            && self
+                .shared
+                .inject
+                .lock()
+                .is_ok_and(|q| q.iter().any(|job| job.viewport == viewport))
+        {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        // The consuming pass is running now: wait for it to end
+        self.wait_pass(self.passes());
         Ok(())
     }
 

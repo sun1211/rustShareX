@@ -148,7 +148,7 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | R5-18 | E2E: capture kinds and region overlay | QA | L | local-mac and local-win and local-linux | R5-07, R5-11 | P3-29 | todo |  |  |
 | R5-19 | E2E: after-capture pipeline, queue, notifications, task actions | QA | L | local-mac and local-win and local-linux | R5-07, R5-12, R4-07, R4-08 | P3-30 | done | direct | 2587ef02; 120 E2E cases: 18 pass, 102 ignored with owner steps (handoffs/R5-19.md) |
 | R5-20 | E2E: main window, menus, tray (actions toolbar and drop window when they land) | QA | L | local-mac and local-win and local-linux | R5-07, R5-09 | P3-31 | partial | direct | dca3fb60; PLAN B-10: 13 pass, 74 ignored, 4 blocked on R7-13; handoff missing |
-| R5-21 | E2E: application, task and workflow settings windows | QA | L | local-mac and local-win and local-linux | R5-07, R5-13, R5-14 | P3-32 | partial | direct | 1443fd06; 82 cases (40 pass, 42 ignored); ci and settings suites re-run pending (handoffs/R5-21.md) |
+| R5-21 | E2E: application, task and workflow settings windows | QA | L | local-mac and local-win and local-linux | R5-07, R5-13, R5-14 | P3-32 | done | direct | 1443fd06; 82 cases (40 pass, 42 ignored with owner steps); ci exit 0 on macOS 2026-11-28 (handoffs/R5-21.md) |
 
 ## R6 · [`phase-R6-editor.md`](phase-R6-editor.md)
 

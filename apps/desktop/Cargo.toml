@@ -371,6 +371,11 @@ path = "tests/e2e/settings_application_sweep.rs"
 required-features = ["e2e"]
 
 [[test]]
+name = "settings_sweep"
+path = "tests/e2e/settings_sweep.rs"
+required-features = ["e2e"]
+
+[[test]]
 name = "settings_task_sweep"
 path = "tests/e2e/settings_task_sweep.rs"
 required-features = ["e2e"]

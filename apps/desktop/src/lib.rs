@@ -108,6 +108,8 @@ pub fn run(args: &[String]) -> i32 {
         platform.sound = Arc::new(fakes.sound.clone());
         // Global hotkeys are faked too: the real ones would grab keys of the developer's machine
         platform.hotkeys = Arc::new(fakes.hotkeys.clone());
+        // Secrets stay in memory: the real Keychain blocks startup on an unlock prompt and holds the developer's data
+        platform.secure_store = Arc::new(sx_platform::fake::MemorySecureStore::new());
         e2e::register_fakes(fakes);
         // Fixed permission answers let a test show a denied row
         if let Some(json) = e2e_fakes::E2eFakes::from_env(&env).permissions {
