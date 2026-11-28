@@ -240,8 +240,9 @@ impl Command for RegionShotDone {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(&p.capture);
-        // A cancel, an error or an unknown key: nothing to announce.
+        // A cancel, an error or an unknown key: no picture, but a waiting feature is told to stop waiting.
         let Some((image, bounds)) = parked else {
+            ctx.emit(sx_contracts::events::capture::RegionPickCancelled);
             return Ok(());
         };
         let blob = ctx.txn().blob_insert(BlobData::Rgba {

@@ -433,6 +433,8 @@ impl Shell {
             let builder = ViewportBuilder::default()
                 .with_title(kind.id())
                 .with_inner_size([w as f32, h as f32]);
+            // The content may ask for a borderless or always-on-top window
+            let builder = windows.configure(kind, builder);
             ctx.show_viewport_immediate(ViewportId::from_hash_of(kind.id()), builder, |ui, _class| {
                 let mut cx = WindowCx {
                     theme,

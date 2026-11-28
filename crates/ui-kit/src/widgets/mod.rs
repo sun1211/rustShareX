@@ -10,6 +10,8 @@ pub mod logic;
 mod logic_tests;
 pub mod look;
 #[cfg(test)]
+mod pickers_tests;
+#[cfg(test)]
 mod ported_tests;
 #[cfg(test)]
 mod tests;
@@ -27,6 +29,7 @@ mod collections;
 mod dialog;
 mod fields;
 mod input;
+mod pickers;
 mod surfaces;
 
 pub use canvas::{CHECKER_CELL, ImageCanvasOut, ImageCanvasSpec, image_canvas};
@@ -43,6 +46,10 @@ pub use fields::{
     TextFieldSpec, TextKind, autocomplete, color_input, number_field, select, slider, text_area, text_field,
 };
 pub use logic::TreeNode;
+pub use pickers::{
+    ChoiceCell, ColorPanelOut, ColorPanelSpec, SWATCH_SIZE, Swatch, choice_grid, click_menu, color_panel,
+    swatch_row,
+};
 pub use surfaces::{
     IconButtonSpec, RadioOption, StatusKind, capsule, card, empty_block, icon_button, kbd,
     labeled_switch_row, panel_head, radio, radio_group, separator, status_bar, status_icon, tile,

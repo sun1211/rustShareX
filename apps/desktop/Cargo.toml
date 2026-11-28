@@ -33,6 +33,9 @@ sx-feature-logs = { path = "../../features/core/logs", version = "0.0.0", featur
 sx-feature-permissions = { path = "../../features/core/permissions", version = "0.0.0", features = ["ui"] }
 sx-feature-update = { path = "../../features/domain/update", version = "0.0.0" }
 sx-feature-editor = { path = "../../features/domain/editor", version = "0.0.0", features = ["ui"] }
+sx-feature-effects = { path = "../../features/domain/effects", version = "0.0.0", features = ["ui"] }
+sx-feature-pin = { path = "../../features/domain/pin", version = "0.0.0", features = ["ui"] }
+sx-feature-viewer = { path = "../../features/domain/viewer", version = "0.0.0", features = ["ui"] }
 sx-feature-main-window = { path = "../../features/domain/main-window", version = "0.0.0", features = ["ui"] }
 sx-feature-recording = { path = "../../features/domain/recording", version = "0.0.0" }
 sx-feature-notifications = { path = "../../features/core/notifications", version = "0.0.0", features = ["ui"] }
@@ -44,13 +47,18 @@ sx-feature-tray = { path = "../../features/domain/tray", version = "0.0.0" }
 sx-menu-model = { path = "../../libs/menu-model", version = "0.0.0" }
 sx-kernel = { path = "../../crates/kernel", version = "0.0.0" }
 sx-platform = { path = "../../crates/platform", version = "0.0.0", features = ["native-shell", "native-desktop"] }
+sx-raster = { path = "../../libs/raster", version = "0.0.0" }
+sx-beautify = { path = "../../libs/beautify", version = "0.0.0" }
+sx-codecs = { path = "../../libs/codecs", version = "0.0.0" }
 sx-sharex-json = { path = "../../libs/sharex-json", version = "0.0.0" }
 sx-shell = { path = "../../crates/shell", version = "0.0.0" }
 
 [dev-dependencies]
 sx-e2e-client = { path = "../../crates/e2e-client", version = "0.0.0" }
 png.workspace = true
+sx-kernel = { path = "../../crates/kernel", version = "0.0.0", features = ["testing"] }
 sx-settings-model = { path = "../../libs/settings-model", version = "0.0.0" }
+sx-platform = { path = "../../crates/platform", version = "0.0.0", features = ["fake"] }
 
 # E2E suites: one file each in tests/e2e/, run by `cargo xtask e2e` (plan R5-07c, App. D §4).
 [[test]]
@@ -269,6 +277,36 @@ required-features = ["e2e"]
 [[test]]
 name = "cov_d_start_screen"
 path = "tests/e2e/cov_d_start_screen.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "pin_to_screen"
+path = "tests/e2e/pin_to_screen.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "image_viewer"
+path = "tests/e2e/image_viewer.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "editor_start"
+path = "tests/e2e/editor_start.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "editor_toolbars"
+path = "tests/e2e/editor_toolbars.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "editor_operations"
+path = "tests/e2e/editor_operations.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "image_effects_window"
+path = "tests/e2e/image_effects_window.rs"
 required-features = ["e2e"]
 
 [[test]]

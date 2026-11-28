@@ -59,6 +59,13 @@ impl Composite {
         self.shown.as_ref().map(|s| (s.width, s.height))
     }
 
+    /// The shown picture (annotations drawn in) as an image, for export.
+    #[must_use]
+    pub fn image(&self) -> Option<sx_raster::RgbaImage> {
+        let (width, height) = self.size()?;
+        sx_raster::RgbaImage::new(width, height, self.pixels()?.to_vec()).ok()
+    }
+
     /// The RGBA bytes of `rect` (row by row), for uploading a patch; `None` when the rect leaves the picture.
     #[must_use]
     pub fn region_rgba(&self, rect: PixelRect) -> Option<Vec<u8>> {

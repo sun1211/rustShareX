@@ -29,6 +29,10 @@ pub struct RegionPicked {
     pub height: f64,
 }
 
+/// A region pick ended without a picture (cancelled or failed), so a feature that waited for one can stop waiting.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RegionPickCancelled;
+
 /// A file entered the app (file capture, drop, watch folder).
 #[derive(Clone, Debug, PartialEq)]
 pub struct FileCaptured {
@@ -41,3 +45,4 @@ pub struct FileCaptured {
 impl Event for ImageCaptured {}
 impl Event for FileCaptured {}
 impl Event for RegionPicked {}
+impl Event for RegionPickCancelled {}

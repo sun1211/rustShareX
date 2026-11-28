@@ -7,6 +7,7 @@
 pub mod coordinates;
 pub mod info_text;
 pub mod magnifier;
+pub mod pin;
 pub mod region_actions;
 pub mod transparent;
 pub mod window_rects;

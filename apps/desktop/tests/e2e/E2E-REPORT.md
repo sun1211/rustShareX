@@ -532,7 +532,8 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| the beautifier job opens the background panel | F-BEA-01, FS-14-01 | editor.beautify opens the editor with the Background panel (margin slider drawn) | pass | not run | not run | 2026-11-28 |
+| the effects button opens the effects browser | F-ED-18, S-ED-05 | the Image effects toolbar button opens the browser with its search box | pass | not run | not run | 2026-11-28 |
 
 ## editor-pickers  (Rust: apps/desktop/tests/e2e/editor_pickers.rs · card R6-07 · $TS: apps/desktop/e2e/editor-pickers.test.ts)
 
@@ -658,7 +659,9 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| adding a preset lists it | S-FX-01, F-FX-03 | the preset-add button lists and selects a new preset | pass | not run | not run | 2026-11-28 |
+| the package button opens the packager | S-FX-02 | Package opens the packager dialog; its close button closes it | pass | not run | not run | 2026-11-28 |
+| the window opens with the preset and effect tools | S-FX-01 | the effects.open command opens the window with preset/effect tools and the manager footer | pass | not run | not run | 2026-11-28 |
 
 ## image-tools  (Rust: apps/desktop/tests/e2e/image_tools.rs · card R9-13 · $TS: apps/desktop/e2e/image-tools.test.ts)
 
@@ -670,7 +673,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a file opens with its folder and closes | | | pass | not run | not run | 2026-11-28 |
 
 ## import-wizard  (Rust: apps/desktop/tests/e2e/import_wizard.rs · card R5-16 · $TS: apps/desktop/e2e/import-wizard.test.ts)
 
@@ -774,7 +777,8 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a file pins into a window and close all removes it | | | pass | not run | not run | 2026-11-28 |
+| the startup window offers region clipboard and file | | | pass | not run | not run | 2026-11-28 |
 
 ## pipeline-capture-flags  (Rust: apps/desktop/tests/e2e/pipeline_capture_flags.rs · card R5-19 · $TS: apps/desktop/e2e/pipeline-capture-flags.test.ts)
 
@@ -1540,3 +1544,18 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 | adding a hotkey lists a new row | S-SET-03, F-UI-19, F-HK-01 | Add draws the new row's job button | pass | not run | not run | 2026-11-28 |
 | the navigation opens the task settings window | S-SET-02, F-UI-19, F-WF-04 | window opens with the page tree and its search box | pass | not run | not run | 2026-11-28 |
 | the action editor saves a program after approval | S-SET-02a, F-UI-19, F-ACT-01 | empty save keeps the editor open; valid save asks for approval (RF-24); ApplicationConfig.json holds the program | pass | not run | not run | 2026-11-28 |
+
+## editor-start  (Rust: apps/desktop/tests/e2e/editor_start.rs · card R6-04 · Rust-only: the $TS start cases live in editor-start-and-dialogs)
+
+| Test | Ids | Expectation | macOS | Windows | Linux | Last run |
+|---|---|---|---|---|---|---|
+| the editor job without a file shows the start screen | S-ED-01, F-ED-01 | the entries New, Open, Clipboard, URL and Exit are drawn; editor.close removes them | pass | not run | not run | 2026-11-28 |
+| new image opens the size dialog | S-ED-03, F-ED-01 | clicking New draws the width field of the dialog | pass | not run | not run | 2026-11-28 |
+| a text file is refused | F-ED-01 | editor.open on a .txt fails and no canvas is drawn | pass | not run | not run | 2026-11-28 |
+
+## editor-toolbars  (Rust: apps/desktop/tests/e2e/editor_toolbars.rs · card R6-02 · Rust-only: the $TS toolbar cases live in editor-canvas)
+
+| Test | Ids | Expectation | macOS | Windows | Linux | Last run |
+|---|---|---|---|---|---|---|
+| a file opens the canvas with its bars | S-ED-02, F-ED-04 | the canvas, the File button and the bottom bar's Save are drawn | pass | not run | not run | 2026-11-28 |
+| a tool button click keeps the editor responsive | S-ED-02, F-ED-05 | clicking the Rectangle button leaves the canvas drawn | pass | not run | not run | 2026-11-28 |

@@ -261,6 +261,11 @@ pub fn start(
         ViewportKind::ImportWizard,
         ViewportKind::ImportReport,
         ViewportKind::Editor,
+        ViewportKind::ImageEffects,
+        ViewportKind::Pin,
+        ViewportKind::PinStartup,
+        ViewportKind::PinOptions,
+        ViewportKind::Viewer,
     ] {
         ui.name_viewport(kind.id());
     }

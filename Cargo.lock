@@ -6412,8 +6412,10 @@ dependencies = [
  "eframe",
  "png 0.17.16",
  "serde_json",
+ "sx-beautify",
  "sx-catalog",
  "sx-cli-args",
+ "sx-codecs",
  "sx-config",
  "sx-contracts",
  "sx-control",
@@ -6421,21 +6423,25 @@ dependencies = [
  "sx-feature-auto-capture",
  "sx-feature-capture",
  "sx-feature-editor",
+ "sx-feature-effects",
  "sx-feature-hotkeys",
  "sx-feature-logs",
  "sx-feature-main-window",
  "sx-feature-notifications",
  "sx-feature-permissions",
+ "sx-feature-pin",
  "sx-feature-recording",
  "sx-feature-settings",
  "sx-feature-tasks",
  "sx-feature-tray",
  "sx-feature-update",
+ "sx-feature-viewer",
  "sx-feature-workflows",
  "sx-hotkeys-model",
  "sx-kernel",
  "sx-menu-model",
  "sx-platform",
+ "sx-raster",
  "sx-settings-model",
  "sx-sharex-json",
  "sx-shell",
@@ -6833,6 +6839,7 @@ name = "sx-capture-math"
 version = "0.0.0"
 dependencies = [
  "sx-geometry",
+ "sx-sharex-json",
 ]
 
 [[package]]
@@ -6846,6 +6853,8 @@ dependencies = [
  "sx-feature-appearance",
  "sx-feature-auto-capture",
  "sx-feature-capture",
+ "sx-feature-editor",
+ "sx-feature-effects",
  "sx-feature-history",
  "sx-feature-hotkeys",
  "sx-feature-jobs",
@@ -6853,6 +6862,7 @@ dependencies = [
  "sx-feature-main-window",
  "sx-feature-notifications",
  "sx-feature-permissions",
+ "sx-feature-pin",
  "sx-feature-recent",
  "sx-feature-recording",
  "sx-feature-recovery",
@@ -6861,6 +6871,7 @@ dependencies = [
  "sx-feature-tools-video",
  "sx-feature-update",
  "sx-feature-upload",
+ "sx-feature-viewer",
  "sx-feature-workflows",
  "sx-hotkeys-model",
  "sx-kernel",
@@ -7020,15 +7031,46 @@ version = "0.0.0"
 dependencies = [
  "egui",
  "egui_kittest",
+ "serde",
+ "serde_json",
  "sx-annotations",
+ "sx-beautify",
  "sx-codecs",
+ "sx-color",
+ "sx-contracts",
  "sx-editor-core",
+ "sx-effects",
  "sx-feature-editor",
+ "sx-geometry",
  "sx-hotkeys-model",
  "sx-kernel",
+ "sx-platform",
  "sx-raster",
+ "sx-sharex-json",
  "sx-shell",
  "sx-ui-kit",
+]
+
+[[package]]
+name = "sx-feature-effects"
+version = "0.0.0"
+dependencies = [
+ "egui",
+ "egui_kittest",
+ "serde",
+ "serde_json",
+ "sx-codecs",
+ "sx-color",
+ "sx-contracts",
+ "sx-effects",
+ "sx-feature-effects",
+ "sx-kernel",
+ "sx-platform",
+ "sx-raster",
+ "sx-sharex-json",
+ "sx-shell",
+ "sx-ui-kit",
+ "sx-zip-safe",
 ]
 
 [[package]]
@@ -7128,6 +7170,27 @@ dependencies = [
  "sx-feature-permissions",
  "sx-kernel",
  "sx-platform",
+ "sx-shell",
+ "sx-ui-kit",
+]
+
+[[package]]
+name = "sx-feature-pin"
+version = "0.0.0"
+dependencies = [
+ "egui",
+ "egui_kittest",
+ "serde",
+ "serde_json",
+ "sx-capture-math",
+ "sx-codecs",
+ "sx-contracts",
+ "sx-feature-pin",
+ "sx-kernel",
+ "sx-pipeline-plan",
+ "sx-platform",
+ "sx-raster",
+ "sx-sharex-json",
  "sx-shell",
  "sx-ui-kit",
 ]
@@ -7262,6 +7325,25 @@ dependencies = [
  "sx-sxcu",
  "sx-test-support",
  "sx-uploaders",
+]
+
+[[package]]
+name = "sx-feature-viewer"
+version = "0.0.0"
+dependencies = [
+ "egui",
+ "egui_kittest",
+ "serde",
+ "serde_json",
+ "sx-codecs",
+ "sx-contracts",
+ "sx-feature-viewer",
+ "sx-kernel",
+ "sx-pipeline-plan",
+ "sx-platform",
+ "sx-raster",
+ "sx-shell",
+ "sx-ui-kit",
 ]
 
 [[package]]

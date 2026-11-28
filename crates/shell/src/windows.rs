@@ -6,7 +6,7 @@
 
 use crate::intents::Intents;
 use crate::kinds::ViewportKind;
-use eframe::egui::Ui;
+use eframe::egui::{Ui, ViewportBuilder};
 use std::collections::HashMap;
 use sx_contracts::contrib::viewport::ViewportDecl;
 use sx_kernel::i18n::I18n;
@@ -34,6 +34,11 @@ pub trait WindowContent {
     /// user's own open and close requests.
     fn wants_open(&self, _view: &ReadView) -> Option<bool> {
         None
+    }
+
+    /// Adjusts the OS window the shell creates for this content (decorations, transparency, always on top).
+    fn configure(&self, builder: ViewportBuilder) -> ViewportBuilder {
+        builder
     }
 }
 
@@ -77,6 +82,14 @@ impl WindowRegistry {
             .iter()
             .filter_map(|(kind, content)| content.wants_open(view).map(|open| (*kind, open)))
             .collect()
+    }
+
+    /// The builder of `kind`'s OS window after its content adjusted it (unchanged without content).
+    pub fn configure(&self, kind: ViewportKind, builder: ViewportBuilder) -> ViewportBuilder {
+        match self.contents.get(&kind) {
+            Some(content) => content.configure(builder),
+            None => builder,
+        }
     }
 
     /// Draws the content of `kind`, if it has any.

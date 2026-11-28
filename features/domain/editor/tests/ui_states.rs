@@ -12,6 +12,7 @@ use sx_feature_editor::state::{EditorState, Mods};
 use sx_feature_editor::ui::events::canvas_events;
 use sx_feature_editor::ui::model::build_view;
 use sx_feature_editor::ui::render::{Action, Draw, show_editor};
+use sx_feature_editor::ui::start::StartAction;
 use sx_feature_editor::viewport::Size;
 use sx_kernel::i18n::{I18n, KERNEL_EN};
 use sx_raster::RgbaImage;
@@ -63,6 +64,7 @@ impl Rig {
             i18n: &self.i18n,
             view: &view,
             texture: None,
+            bars: None,
         };
         let frame = show_editor(ui, &draw);
         self.actions.extend(frame.actions);
@@ -93,13 +95,13 @@ fn has(h: &Harness<'_, Rig>, id: &str) -> bool {
 /// Covers: [F-ED-02][S-ED-02] no picture: the start screen offers a new image and the canvas is absent
 #[test]
 fn start_state_offers_a_new_image() {
-    // Clicking the one entry reports it
+    // Clicking New image opens the S-ED-03 dialog (R6-04 replaced the one-click stub)
     let mut h = harness(Rig::new(false));
     assert!(has(&h, "editor-start-new"));
     assert!(!has(&h, "editor-canvas"));
     h.get_by(|n| n.author_id() == Some("editor-start-new")).click();
     h.run();
-    assert!(h.state().actions.contains(&Action::NewImage));
+    assert!(h.state().actions.contains(&Action::Start(StartAction::NewDialog)));
 }
 
 /// Covers: [F-ED-28][S-ED-01] a picture is loaded: the canvas, the zoom and the size show

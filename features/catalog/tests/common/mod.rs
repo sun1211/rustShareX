@@ -58,6 +58,9 @@ pub fn config(p: &Platform) -> CatalogConfig {
         capture: sx_feature_capture::CaptureAdapters::headless(),
         video: None,
         tasks: None,
+        pin: None,
+        viewer: None,
+        editor: None,
     }
 }
 
@@ -117,8 +120,19 @@ pub fn app_with(
     settings: sx_feature_tasks::pipeline::PipelineSettings,
     hooks: Arc<dyn sx_feature_tasks::pipeline::PipelineHooks>,
 ) -> App {
+    app_editing(p, settings, hooks, None)
+}
+
+/// Like `app_with`, with the editor hub the test watches (`None` builds a private one).
+pub fn app_editing(
+    p: Platform,
+    settings: sx_feature_tasks::pipeline::PipelineSettings,
+    hooks: Arc<dyn sx_feature_tasks::pipeline::PipelineHooks>,
+    editor: Option<sx_feature_editor::EditorHub>,
+) -> App {
     // The Tasks feature is built here so the test keeps the pipeline handle
     let mut cfg = config(&p);
+    cfg.editor = editor;
     let tasks = sx_feature_tasks::Tasks::new(&p, Arc::clone(&cfg.clock));
     tasks.register_pipeline(hooks).expect("pipeline registers");
     // The hooks stand in for the editor, effects and actions

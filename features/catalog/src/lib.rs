@@ -9,6 +9,8 @@
 pub mod capabilities;
 mod pending;
 
+pub mod editor_tasks;
+
 pub use pending::{PENDING, pending_requests};
 
 use std::path::PathBuf;
@@ -18,6 +20,8 @@ use sx_feature_actions::Actions;
 use sx_feature_appearance::Appearance;
 use sx_feature_auto_capture::{AutoCapture, ShotSink};
 use sx_feature_capture::{Capture, CaptureAdapters};
+use sx_feature_editor::{Editor, EditorHub};
+use sx_feature_effects::Effects;
 use sx_feature_history::History;
 use sx_feature_hotkeys::Hotkeys;
 use sx_feature_jobs::{HandlerTable, Jobs};
@@ -25,6 +29,7 @@ use sx_feature_logs::Logs;
 use sx_feature_main_window::MainWindowFeature;
 use sx_feature_notifications::Notifications;
 use sx_feature_permissions::Permissions;
+use sx_feature_pin::{Pin, PinHub};
 use sx_feature_recent::Recent;
 use sx_feature_recording::Recording;
 use sx_feature_recording::ffmpeg::source::Arch;
@@ -38,6 +43,7 @@ use sx_feature_tools_video::trimmer::VideoTrimmer;
 use sx_feature_tools_video::video_tools::{VideoDeps, VideoTools};
 use sx_feature_update::Update;
 use sx_feature_upload::Upload;
+use sx_feature_viewer::{Viewer, ViewerHub};
 use sx_feature_workflows::Workflows;
 use sx_hotkeys_model::HotkeyPlatform;
 use sx_kernel::KernelBuilder;
@@ -86,6 +92,12 @@ pub struct CatalogConfig {
     pub video: Option<VideoAdapters>,
     /// A tasks feature prepared by the caller (the capture pipeline registered on it); `None` builds a plain one.
     pub tasks: Option<Tasks>,
+    /// The pin hub the pin windows read; `None` builds a private one (headless runs).
+    pub pin: Option<PinHub>,
+    /// The viewer hub the viewer window reads; `None` builds a private one.
+    pub viewer: Option<ViewerHub>,
+    /// The editor hub the editor window reads; `None` builds a private one.
+    pub editor: Option<EditorHub>,
 }
 
 /// Maps the contract OS onto the config crate's rule-target platform.
@@ -134,11 +146,15 @@ pub fn all(builder: KernelBuilder, platform: &Platform, cfg: CatalogConfig) -> (
         .add(History::new(platform))
         .add(Actions::new(platform, cfg.os, cfg.search_path))
         .add(AutoCapture::new(platform, cfg.shot_sink))
+        .add(Pin::new(platform, cfg.pin.unwrap_or_default()))
+        .add(Viewer::new(platform, cfg.viewer.unwrap_or_default()))
+        .add(Editor::new(platform, cfg.editor.unwrap_or_default()))
         .add(Capture::new(platform, cfg.capture))
         .add(Recording::new(platform, cfg.os, cfg.arch, cfg.path_env))
         .add(Update::new(platform, &cfg.version))
         .add(Upload::new(Arc::clone(&cfg.clock), &cfg.version).with_platform(platform))
-        .add(MainWindowFeature);
+        .add(MainWindowFeature)
+        .add(Effects);
     // The video tools join only when their adapters exist.
     let builder = match cfg.video {
         Some(video) => builder

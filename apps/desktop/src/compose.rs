@@ -2,7 +2,7 @@
 //!
 //! Original: `Program.Main` wiring. Ported from: `$TS apps/desktop/src/main/compose.ts`.
 
-use crate::capture_bridge::{CaptureBridge, DesktopWarmHost, NoHooks, pipeline_settings};
+use crate::capture_bridge::{CaptureBridge, DesktopWarmHost, pipeline_settings};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use sx_catalog::capabilities::{CapabilityTable, DesktopCapabilityInput, desktop_capabilities};
@@ -38,6 +38,12 @@ pub struct Composed {
     pub warmup: Arc<CaptureWarmup>,
     /// The capture pipeline, whose save folder follows the application settings.
     pub pipeline: Arc<sx_feature_tasks::pipeline::Pipeline>,
+    /// The pinned pictures the pin windows draw.
+    pub pin: sx_feature_pin::PinHub,
+    /// The viewer sessions the viewer window draws.
+    pub viewer: sx_feature_viewer::ViewerHub,
+    /// The editor sessions the editor window draws.
+    pub editor: sx_feature_editor::EditorHub,
 }
 
 /// Delivers nothing: capture arrives with the screens that own it.
@@ -172,11 +178,20 @@ pub fn compose(
         capture: sx_feature_capture::CaptureAdapters::headless(),
         video: None,
         tasks: None,
+        pin: None,
+        viewer: None,
+        editor: None,
     };
+    let pin = sx_feature_pin::PinHub::new();
+    let viewer = sx_feature_viewer::ViewerHub::new();
+    config.pin = Some(pin.clone());
+    config.viewer = Some(viewer.clone());
+    let editor = sx_feature_editor::EditorHub::default();
+    config.editor = Some(editor.clone());
     // The capture pipeline: pixels in, files, clipboard and history rows out
     let tasks = Tasks::new(&platform, Arc::clone(&config.clock));
     tasks
-        .register_pipeline(Arc::new(NoHooks))
+        .register_pipeline(Arc::new(crate::image_host::PinHooks::new(pin.clone())))
         .map_err(|e| format!("{e:?}"))?;
     let pipeline = tasks.pipeline();
     pipeline.configure(pipeline_settings(personal));
@@ -215,6 +230,9 @@ pub fn compose(
         bridge,
         warmup,
         pipeline,
+        pin,
+        viewer,
+        editor,
     })
 }
 

@@ -43,6 +43,8 @@ pub struct EditorView {
     pub menu: Vec<MenuRow>,
     /// The exit confirmation is open.
     pub exit_dialog: bool,
+    /// The start screen and the New image dialog.
+    pub start: super::start::StartView,
 }
 
 /// Builds the view of a state.
@@ -94,6 +96,7 @@ pub fn build_view(
             .map(menu_row)
             .collect(),
         exit_dialog,
+        start: super::start::StartView::default(),
     }
 }
 

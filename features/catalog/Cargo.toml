@@ -25,11 +25,15 @@ sx-feature-main-window = { path = "../domain/main-window", version = "0.0.0" }
 sx-feature-notifications = { path = "../core/notifications", version = "0.0.0" }
 sx-feature-permissions = { path = "../core/permissions", version = "0.0.0" }
 sx-feature-recent = { path = "../core/recent", version = "0.0.0" }
+sx-feature-effects = { path = "../domain/effects", version = "0.0.0" }
+sx-feature-pin = { path = "../domain/pin", version = "0.0.0" }
 sx-feature-recording = { path = "../domain/recording", version = "0.0.0" }
 sx-feature-recovery = { path = "../core/recovery", version = "0.0.0" }
 sx-feature-settings = { path = "../core/settings", version = "0.0.0" }
 sx-feature-tasks = { path = "../domain/tasks", version = "0.0.0" }
 sx-feature-tools-video = { path = "../domain/tools-video", version = "0.0.0" }
+sx-feature-viewer = { path = "../domain/viewer", version = "0.0.0" }
+sx-feature-editor = { path = "../domain/editor", version = "0.0.0" }
 sx-feature-update = { path = "../domain/update", version = "0.0.0" }
 sx-feature-upload = { path = "../domain/upload", version = "0.0.0" }
 sx-feature-workflows = { path = "../domain/workflows", version = "0.0.0" }

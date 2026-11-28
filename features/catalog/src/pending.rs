@@ -46,19 +46,6 @@ pub const PENDING: &[(&str, &[JobKind])] = &[
             JobKind::MouseHighlighter,
         ],
     ),
-    (
-        "R6-06",
-        &[
-            JobKind::PinToScreen,
-            JobKind::PinToScreenFromScreen,
-            JobKind::PinToScreenFromClipboard,
-            JobKind::PinToScreenFromFile,
-            JobKind::PinToScreenCloseAll,
-            JobKind::ImageViewer,
-        ],
-    ),
-    ("R6-04", &[JobKind::ImageEditor, JobKind::ImageBeautifier]),
-    ("R6-05", &[JobKind::ImageEffects]),
     ("R9-02", &[JobKind::BackgroundRemover, JobKind::AnalyzeImage]),
     (
         "R9-05",

@@ -26,7 +26,7 @@ forbidden = ["egui", "eframe", "winit", "wgpu"]
 # Feature crates with an optional `ui` cargo feature: that feature may depend on the L4 UI crates (ui-kit, shell) and
 # egui; the headless build must not (`layers` skips their optional L4 edges, `boundaries` walks only the others).
 [ui_features]
-paths = ["features/domain/main-window", "features/domain/tray", "features/domain/tasks", "features/core/notifications", "features/core/settings", "features/domain/workflows", "features/domain/hotkeys", "features/domain/actions", "features/core/permissions", "features/core/logs", "features/domain/editor"]
+paths = ["features/domain/main-window", "features/domain/tray", "features/domain/tasks", "features/core/notifications", "features/core/settings", "features/domain/workflows", "features/domain/hotkeys", "features/domain/actions", "features/core/permissions", "features/core/logs", "features/domain/editor", "features/domain/effects", "features/domain/pin", "features/domain/viewer"]
 
 # Native OS crates that may only appear in `crates/platform` (name prefixes).
 [native_os]
@@ -51,7 +51,7 @@ hotkeys-model = []
 settings-model = ["sharex-json"]
 pipeline-plan = ["config", "tokens"]
 menu-model = ["config"]
-capture-math = ["geometry"]
+capture-math = ["geometry", "sharex-json"]
 recording-model = ["geometry", "ffmpeg"]
 tools-data = ["tokens", "color", "http-codec", "ffmpeg"]
 raster = ["geometry", "color"]

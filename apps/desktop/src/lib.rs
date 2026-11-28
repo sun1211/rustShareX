@@ -11,6 +11,9 @@ pub mod config;
 #[cfg(feature = "e2e")]
 pub mod e2e;
 pub mod e2e_fakes;
+pub mod editor_host;
+pub mod effects_host;
+pub mod image_host;
 pub mod logging;
 pub mod runtime_settings;
 pub mod settings_host;
@@ -171,13 +174,29 @@ fn show(
         bridge,
         warmup,
         pipeline,
+        pin,
+        viewer,
+        editor,
     } = composed;
     let personal = personal.to_path_buf();
+    let pipeline_for_editor = Arc::clone(&pipeline);
+    let platform_for_editor = platform.clone();
     let single = Arc::clone(&platform.single_instance);
     let dialogs = Arc::clone(&platform.dialogs);
     let integration = Arc::clone(&platform.integration);
     let launcher = Arc::clone(&platform.launcher);
     let hotkeys = Arc::clone(&platform.hotkeys);
+    let image_platform = image_host::ImagePlatform {
+        fs: Arc::clone(&platform.fs),
+        dialogs: Arc::clone(&platform.dialogs),
+    };
+    let effects_platform = effects_host::EffectsPlatform {
+        fs: Arc::clone(&platform.fs),
+        dialogs: Arc::clone(&platform.dialogs),
+        clipboard: Arc::clone(&platform.clipboard),
+        launcher: Arc::clone(&platform.launcher),
+        temp: platform.paths.temp(),
+    };
     #[cfg(feature = "e2e")]
     let copy_clipboard = Arc::clone(&platform.clipboard);
     let (windows, displays) = (Arc::clone(&platform.windows), Arc::clone(&platform.displays));
@@ -229,6 +248,27 @@ fn show(
                     )),
                 },
             );
+            effects_host::install_effects_window(&mut shell, &app_log, effects_platform, &personal);
+            image_host::install_image_windows(
+                &mut shell,
+                &app_log,
+                image_platform,
+                pin.clone(),
+                viewer.clone(),
+            );
+            let services = Arc::new(editor_host::DesktopEditorServices::new(
+                Arc::clone(&pipeline_for_editor),
+                pin.clone(),
+                platform_for_editor.paths.documents(),
+                Arc::clone(&app_log),
+            ));
+            editor_host::install_editor_window(
+                &mut shell,
+                &app_log,
+                &platform_for_editor,
+                editor.clone(),
+                services,
+            );
             app::install_settings_dialogs(
                 &mut shell,
                 &app_log,
@@ -249,6 +289,13 @@ fn show(
             }
             // The capture threads queue window changes and messages for this UI thread
             bridge.attach(&ctx);
+            // A pin or viewer opened off the UI thread wakes it
+            let waker_ctx = ctx.clone();
+            pin.set_waker(Arc::new(move || waker_ctx.request_repaint()));
+            let waker_ctx = ctx.clone();
+            viewer.set_waker(Arc::new(move || waker_ctx.request_repaint()));
+            let waker_ctx = ctx.clone();
+            editor.set_waker(Arc::new(move || waker_ctx.request_repaint()));
             bridge.set_visible(!options.silent);
             // The native path is warmed once at start, off the UI thread, only with the permission granted
             std::thread::spawn(move || warmup.warm_started());
@@ -302,6 +349,10 @@ fn show(
                 pipeline,
                 personal,
                 Box::new(move |message| settings_log.info(message)),
+            ));
+            // Tasks waiting for the editor get a session; finished sessions answer their task
+            app.add_frame_hook(editor_host::frame_hook(
+                sx_catalog::editor_tasks::EditorTasks::new(editor.clone(), Arc::clone(&pipeline_for_editor)),
             ));
             // The debug log window shows what the app logs
             app.add_frame_hook(startup::log_feed_hook(Arc::clone(&feed_log)));

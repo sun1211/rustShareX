@@ -1,22 +1,23 @@
 //! Drawing of the editor screens. Every branch is one `render_*` call (convention §8); decisions are in `model`.
 
+use super::bars::{BarAction, BarsView};
+use super::bars_render::{BarDraw, render_bottom, render_dialogs, render_options, render_toolbar};
 use super::model::{EditorView, MenuRow};
+use super::panels_render::render_panels;
 use crate::session::{ExitAnswer, Screen};
 use egui::{Pos2, Rect, Response, TextureHandle, Ui, Vec2};
 use sx_kernel::i18n::I18n;
-use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::widgets::{
-    ButtonVariant, DialogButton, ImageCanvasSpec, MenuEntry as KitEntry, MenuItem, MenuKind,
-    MessageDialogSpec, MessageKind, button, context_menu, empty_block, image_canvas, message_dialog,
-    status_bar,
+    DialogButton, ImageCanvasSpec, MenuEntry as KitEntry, MenuItem, MenuKind, MessageDialogSpec, MessageKind,
+    context_menu, image_canvas, message_dialog, status_bar,
 };
 
 /// What the user asked for this frame.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Action {
-    /// Create the default blank picture (1920 × 1080, transparent).
-    NewImage,
+    /// An action of the start screen or the New image dialog.
+    Start(super::start::StartAction),
     /// A context menu command.
     Menu(&'static str),
     /// An answer of the exit confirmation.
@@ -28,6 +29,8 @@ pub enum Action {
 pub struct Frame {
     /// What the user asked for.
     pub actions: Vec<Action>,
+    /// What the user did on the bars and dialogs.
+    pub bar_actions: Vec<BarAction>,
     /// The canvas rectangle and its response, when the editor screen drew one.
     pub canvas: Option<(Rect, Response)>,
 }
@@ -42,6 +45,8 @@ pub struct Draw<'a> {
     pub view: &'a EditorView,
     /// The picture's texture, once uploaded.
     pub texture: Option<&'a TextureHandle>,
+    /// The toolbars and dialogs; `None` draws the canvas alone.
+    pub bars: Option<&'a BarsView>,
 }
 
 /// Draws the screen the view names.
@@ -52,6 +57,10 @@ pub fn show_editor(ui: &mut Ui, draw: &Draw<'_>) -> Frame {
         Screen::Start => render_start(ui, draw, &mut frame),
         Screen::Editor => render_editor(ui, draw, &mut frame),
     }
+    // `if let Some(new_image) = &draw.view.start.new_image`: decided here
+    if let Some(new_image) = &draw.view.start.new_image {
+        super::start_render::render_new_image(ui.ctx(), draw, new_image, &mut frame);
+    }
     // The exit confirmation floats above either screen
     if draw.view.exit_dialog {
         render_exit_dialog(ui, draw, &mut frame);
@@ -61,38 +70,37 @@ pub fn show_editor(ui: &mut Ui, draw: &Draw<'_>) -> Frame {
 
 /// S-ED-02: nothing opened yet.
 fn render_start(ui: &mut Ui, draw: &Draw<'_>, frame: &mut Frame) {
-    ui.vertical_centered(|ui| {
-        ui.add_space(ui.available_height() / 3.0);
-        empty_block(
-            ui,
-            draw.theme,
-            "editor-start",
-            Icon::ImagePlus,
-            &draw.i18n.tr("editor-start-title"),
-            &draw.i18n.tr("editor-start-description"),
-        );
-        let label = draw.i18n.tr("editor-start-new");
-        // New image is the one entry the card offers; open, clipboard and URL come with the session handlers
-        if button(
-            ui,
-            draw.theme,
-            "editor-start-new",
-            &label,
-            ButtonVariant::Default,
-            true,
-            true,
-        )
-        .clicked()
-        {
-            frame.actions.push(Action::NewImage);
-        }
-    });
+    super::start_render::render_start_screen(ui, draw, &draw.view.start, frame);
 }
 
 /// S-ED-01: the canvas over a status bar.
 fn render_editor(ui: &mut Ui, draw: &Draw<'_>, frame: &mut Frame) {
     egui::Panel::bottom("editor-status").show(ui, |ui| render_status(ui, draw));
+    // The bars frame the canvas when the host supplies them
+    if let Some(bars) = draw.bars {
+        render_bars(ui, draw, bars, frame);
+    }
     render_canvas(ui, draw, frame);
+}
+
+/// The toolbar and options on top, the bottom bar above the status line, the dialogs floating.
+fn render_bars(ui: &mut Ui, draw: &Draw<'_>, bars: &BarsView, frame: &mut Frame) {
+    // Steps of `render_bars`, in order
+    let bar = BarDraw {
+        theme: draw.theme,
+        i18n: draw.i18n,
+        view: bars,
+    };
+    egui::Panel::top("editor-toolbar").show(ui, |ui| {
+        render_toolbar(ui, &bar, &mut frame.bar_actions);
+        render_options(ui, &bar, &mut frame.bar_actions);
+    });
+    egui::Panel::bottom("editor-bottom-bar").show(ui, |ui| render_bottom(ui, &bar, &mut frame.bar_actions));
+    // `if let Some(panels) = &bars.panels`: decided here
+    if let Some(panels) = &bars.panels {
+        render_panels(ui, &bar, panels, &mut frame.bar_actions);
+    }
+    render_dialogs(ui.ctx(), &bar, &mut frame.bar_actions);
 }
 
 /// The zoom and the picture size.

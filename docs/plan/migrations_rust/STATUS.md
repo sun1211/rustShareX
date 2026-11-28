@@ -155,11 +155,11 @@ from the phase files by a one-off script). **Ports** = `$TS` cards whose ids the
 | ID | Title | Lane | Size | Fit | Depends on | Ports | Status | Owner | Notes |
 |---|---|---|---|---|---|---|---|---|---|
 | R6-01 | Editor viewport host: canvas, render cache, interaction, document lifecycle | UI | L | local-any | R3-16, R5-06, R5-08 | P4-01, P4-03 | done |  |  |
-| R6-02 | Editor toolbars, tool options, pickers, context menu, toolbar customisation | UI | L | local-any | R6-01 | P4-02 | todo |  |  |
-| R6-03 | Editor image operations and effects in the editor | UI | M | local-any | R6-01, R3-05..R3-12 | P4-04, P4-05 | todo |  |  |
-| R6-04 | Editor windows and entry points; Background panel | UI | M | local-any | R6-01, R3-14, R4-07 | P4-06, P4-08 | todo |  |  |
-| R6-05 | Image effects window and packager | UI | M | local-any | R3-04, R3-13, R5-06 | P4-07 | todo |  |  |
-| R6-06 | Pin to screen and image viewer | UI | M | local-any | R5-06, R2-16 | P4-09, P4-10 | todo |  |  |
+| R6-02 | Editor toolbars, tool options, pickers, context menu, toolbar customisation | UI | L | local-any | R6-01 | P4-02 | done |  |  |
+| R6-03 | Editor image operations and effects in the editor | UI | M | local-any | R6-01, R3-05..R3-12 | P4-04, P4-05 | done |  |  |
+| R6-04 | Editor windows and entry points; Background panel | UI | M | local-any | R6-01, R3-14, R4-07 | P4-06, P4-08 | done |  |  |
+| R6-05 | Image effects window and packager | UI | M | local-any | R3-04, R3-13, R5-06 | P4-07 | done |  |  |
+| R6-06 | Pin to screen and image viewer | UI | M | local-any | R5-06, R2-16 | P4-09, P4-10 | done |  |  |
 | R6-07 | E2E: editor, effects window, pin, viewer | QA | L | local-mac and local-win and local-linux | R6-01..R6-06, R5-07 | P4-12 | todo |  |  |
 
 ## R7 · [`phase-R7-uploaders.md`](phase-R7-uploaders.md)

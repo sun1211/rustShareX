@@ -6,6 +6,7 @@ use crate::annotation_clipboard::AnnotationClipboard;
 use crate::canvas::{ClickPress, LastPress, PanelThrottle, next_click_count, view_shortcut};
 use crate::composite::{Composite, SyncOutcome};
 use crate::keys::{KeyEvent, editor_key_name, editor_modifiers};
+use crate::option_bar::Chrome;
 use crate::session::DocumentSession;
 use crate::viewport::{
     Pt, Size, Viewport, actual_size, fit_viewport, pan_by, screen_to_image, wheel_factor, zoom_at,
@@ -79,6 +80,8 @@ pub struct EditorState {
     pub composite: Composite,
     /// Events the core raised that the host windows (text box, pickers) answer.
     pub host_events: Vec<EditorEvent>,
+    /// Colour panels and pickers that are open (not part of the document).
+    pub chrome: Chrome,
     viewport: Viewport,
     view: Size,
     mac: bool,
@@ -95,7 +98,17 @@ impl EditorState {
     /// An editor with no picture yet.
     #[must_use]
     pub fn new(mac: bool, pixel_ratio: f64, task_mode: bool) -> Self {
-        let mut core = EditorCore::new(ImageEditorOptions::default());
+        Self::with_options(mac, pixel_ratio, task_mode, ImageEditorOptions::default())
+    }
+
+    /// An editor with no picture yet that starts from the given saved options.
+    #[must_use]
+    pub fn with_options(mac: bool, pixel_ratio: f64, task_mode: bool, options: ImageEditorOptions) -> Self {
+        let mut core = EditorCore::new(options);
+        // The Cursor annotation draws the bundled vector glyphs
+        core.set_cursor_image(Some(Box::new(|kind| {
+            crate::cursor_glyphs::render_cursor_image(kind, 32)
+        })));
         // Toolbar hotkeys are matched with the shared hotkey rules (same key, exactly the same modifiers)
         core.set_hotkey_matcher(Box::new(|hotkey, key, m| {
             let held = HotkeyModifiers {
@@ -112,6 +125,7 @@ impl EditorState {
             session: DocumentSession::new(task_mode),
             composite: Composite::default(),
             host_events: Vec::new(),
+            chrome: Chrome::default(),
             viewport: Viewport {
                 zoom: 1.0,
                 offset_x: 0.0,

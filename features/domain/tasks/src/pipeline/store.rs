@@ -172,6 +172,11 @@ impl Pipeline {
         }
     }
 
+    /// The picture the task currently holds (the capture, or what the steps made of it).
+    pub fn task_image(&self, task: TaskId) -> Option<Arc<RgbaImage>> {
+        self.slot(task).map(|s| s.image)
+    }
+
     /// Frees what a finished or removed task held.
     pub fn release(&self, task: TaskId) {
         self.slots().remove(&task.0);

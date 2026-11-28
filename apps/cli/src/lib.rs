@@ -138,6 +138,9 @@ fn dispatcher(env: Env, platform: &Platform) -> Result<Dispatcher, String> {
         capture: sx_feature_capture::CaptureAdapters::headless(),
         video: None,
         tasks: None,
+        pin: None,
+        viewer: None,
+        editor: None,
     };
     let (builder, table) = all(KernelBuilder::new(), platform, config);
     let kernel = builder.build().map_err(|e| e.to_string())?;
