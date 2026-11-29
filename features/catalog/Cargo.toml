@@ -14,9 +14,12 @@ serde_json.workspace = true
 sx-config = { path = "../../libs/config", version = "0.0.0" }
 sx-contracts = { path = "../../crates/contracts", version = "0.0.0" }
 sx-feature-actions = { path = "../domain/actions", version = "0.0.0" }
+sx-feature-actions-toolbar = { path = "../domain/actions-toolbar", version = "0.0.0" }
+sx-feature-print = { path = "../domain/print", version = "0.0.0" }
 sx-feature-appearance = { path = "../core/appearance", version = "0.0.0" }
 sx-feature-auto-capture = { path = "../domain/auto-capture", version = "0.0.0" }
 sx-feature-capture = { path = "../domain/capture", version = "0.0.0" }
+sx-feature-remote-storage = { path = "../domain/remote-storage", version = "0.0.0" }
 sx-feature-history = { path = "../domain/history", version = "0.0.0" }
 sx-feature-integration = { path = "../domain/integration", version = "0.0.0" }
 sx-feature-tools-data = { path = "../domain/tools-data", version = "0.0.0" }
@@ -39,6 +42,7 @@ sx-feature-tasks = { path = "../domain/tasks", version = "0.0.0" }
 sx-feature-tools-video = { path = "../domain/tools-video", version = "0.0.0" }
 sx-feature-viewer = { path = "../domain/viewer", version = "0.0.0" }
 sx-feature-editor = { path = "../domain/editor", version = "0.0.0" }
+sx-feature-watch-folders = { path = "../domain/watch-folders", version = "0.0.0" }
 sx-feature-update = { path = "../domain/update", version = "0.0.0" }
 sx-feature-upload = { path = "../domain/upload", version = "0.0.0" }
 sx-feature-workflows = { path = "../domain/workflows", version = "0.0.0" }

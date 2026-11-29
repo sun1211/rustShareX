@@ -9,6 +9,7 @@ pub mod commands;
 pub mod host;
 pub mod models;
 pub mod real;
+pub mod tools;
 #[cfg(feature = "ui")]
 pub mod ui;
 

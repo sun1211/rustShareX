@@ -11,4 +11,14 @@ pub struct AppConfigView {
     pub screenshots_folder: String,
     /// True when the tray icon shows.
     pub show_tray: bool,
+    /// The history window keeps its search text (`HistorySettings.RememberSearchText`).
+    pub history_remember_search: bool,
+    /// The stored history search text (`HistorySettings.SearchText`).
+    pub history_search_text: String,
+    /// The history window starts with only favourites (`HistorySettings.Favorites`).
+    pub history_favorites: bool,
+    /// The image history window keeps its search text (`ImageHistorySettings.RememberSearchText`).
+    pub image_history_remember_search: bool,
+    /// The stored image history search text (`ImageHistorySettings.SearchText`).
+    pub image_history_search_text: String,
 }

@@ -348,13 +348,16 @@ fn render_result(ui: &mut Ui, look: Look<'_>, view: &IndexerView, out: &mut Vec<
 pub fn show_indexer(ui: &mut Ui, look: Look<'_>, view: &IndexerView) -> Vec<IndexerAction> {
     // The steps below run in order in `show_indexer`
     let mut out = Vec::new();
+    // Save as, Upload and the notice stay pinned so they are reachable however tall the options are
+    egui::Panel::bottom("s-ix-actions").show(ui, |ui| {
+        render_output_actions(ui, look, view, &mut out);
+        render_muted(ui, look, "s-ix-notice", &view.notice);
+    });
     egui::ScrollArea::vertical().show(ui, |ui| {
         render_folder(ui, look, view, &mut out);
         render_options(ui, look, view, &mut out);
         render_progress_state(ui, look, view);
         render_result(ui, look, view, &mut out);
-        render_output_actions(ui, look, view, &mut out);
-        render_muted(ui, look, "s-ix-notice", &view.notice);
     });
     out
 }

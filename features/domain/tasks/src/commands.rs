@@ -453,6 +453,7 @@ fn files_below(d: &TasksDeps, folder: &Path) -> Vec<String> {
     let mut files = Vec::new();
     // Folders still to read; the stack makes the walk iterative
     let mut pending = vec![folder.to_path_buf()];
+    // Walk the folder tree without recursion
     while let Some(dir) = pending.pop() {
         // An unreadable folder contributes nothing
         let Ok(mut entries) = d.fs.list(&dir) else {
@@ -462,6 +463,7 @@ fn files_below(d: &TasksDeps, folder: &Path) -> Vec<String> {
         // Sub-folders are walked later, files are taken now
         for entry in entries {
             let path = dir.join(&entry.name);
+            // A subfolder is queued, a file is collected
             if entry.is_dir {
                 pending.push(path);
             } else {
@@ -607,6 +609,7 @@ fn snapshot(d: &TasksDeps) -> ClipboardSnapshot {
     if let Ok(files) = d.clipboard.read_files()
         && !files.is_empty()
     {
+        // A clipboard holding files is a file list
         return ClipboardSnapshot::Files(files.iter().map(|f| f.to_string_lossy().into_owned()).collect());
     }
     // Then text
@@ -1157,6 +1160,7 @@ pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     ins.command::<JobClipboardViewer>()?;
     ins.command::<PromptAnswer>()?;
     ins.command::<ShowResponse>()?;
+    // Each file or folder job runs its own command
     for (job, command) in [
         (JobKind::FileUpload, "tasks.job_file"),
         (JobKind::DragDropUpload, "tasks.job_file"),

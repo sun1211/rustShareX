@@ -21,6 +21,8 @@ pub struct HistoryDeps {
     pub fs: Arc<dyn FileSystem>,
     /// Deletion-URL requests.
     pub http: Arc<dyn HttpClient>,
+    /// Opens a URL, a file or a folder for the item menu.
+    pub launcher: Arc<dyn sx_platform::launcher::Launcher>,
 }
 
 /// Holds [`HistoryDeps`] in a slice so a command can reach them (`Command::run` has no `self`). Never written.
@@ -49,6 +51,17 @@ pub enum ThumbStatus {
 pub struct HistoryState {
     /// Counts every change (query result, edit, delete, import) so a window knows when to refresh.
     pub revision: u64,
+    /// Counts the changes to the stored rows (add, edit, delete, import) but not query answers, so a window knows when its
+    /// list is stale.
+    pub changes: u64,
+    /// The history window is asked to be open.
+    pub history_open: bool,
+    /// The image history window is asked to be open.
+    pub image_open: bool,
+    /// Counts the requests to open or close the history window, so the window follows each request once.
+    pub history_seq: u64,
+    /// Counts the requests to open or close the image history window.
+    pub image_seq: u64,
     /// Rows added since start.
     pub added: u64,
     /// Id of the newest added row.

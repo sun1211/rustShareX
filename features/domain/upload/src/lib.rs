@@ -19,6 +19,7 @@ pub mod pages;
 pub mod platform_mega;
 pub mod prompts;
 pub mod providers;
+pub mod remote;
 pub mod state;
 pub mod transport;
 
@@ -228,7 +229,8 @@ impl Upload {
             Arc::clone(&platform.http),
             self.parts.store.clone(),
             Arc::clone(&self.parts.clock),
-        ));
+        )
+        .with_remote(Arc::clone(&platform.ftp), Arc::clone(&platform.sftp)));
         Self::build(Parts {
             engine: services.clone(),
             services: Some(services),

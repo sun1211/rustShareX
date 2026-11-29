@@ -409,11 +409,48 @@ impl RemoteSession for FtpSession {
                     out.push(RemoteEntry {
                         name: name.to_owned(),
                         is_directory: file.is_directory(),
+                        // Folders have no meaningful size
+                        size: (!file.is_directory()).then(|| file.size() as u64),
+                        modified_ms: file
+                            .modified()
+                            .duration_since(std::time::UNIX_EPOCH)
+                            .ok()
+                            .and_then(|d| u64::try_from(d.as_millis()).ok()),
                     });
                 }
             }
         }
         Ok(out)
+    }
+
+    fn download(&mut self, remote_path: &str) -> PlatformResult<Vec<u8>> {
+        self.usable()?;
+        check_path(remote_path)?;
+        // The file comes whole into memory (the browser downloads one file at a time)
+        match self.stream.retr_as_buffer(remote_path) {
+            Ok(cursor) => Ok(cursor.into_inner()),
+            // A server answer means the file is not there (or not readable)
+            Err(FtpError::UnexpectedResponse(_)) => Err(PlatformError::NotFound(remote_path.to_owned())),
+            Err(e) => {
+                self.note(&e);
+                Err(map_error(&e))
+            }
+        }
+    }
+
+    fn rename(&mut self, from: &str, to: &str) -> PlatformResult<()> {
+        self.usable()?;
+        check_path(from)?;
+        check_path(to)?;
+        // RNFR/RNTO; the server refuses when the source is missing
+        match self.stream.rename(from, to) {
+            Ok(()) => Ok(()),
+            Err(FtpError::UnexpectedResponse(_)) => Err(PlatformError::NotFound(from.to_owned())),
+            Err(e) => {
+                self.note(&e);
+                Err(map_error(&e))
+            }
+        }
     }
 
     fn mkdir(&mut self, remote_path: &str) -> PlatformResult<()> {

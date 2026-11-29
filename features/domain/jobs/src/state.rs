@@ -131,14 +131,7 @@ pub struct JobExecuting {
 
 impl Event for JobExecuting {}
 
-/// An app-shell job: the host (tray, windows, exit) acts on it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ShellJob {
-    /// The job.
-    pub job: JobKind,
-}
-
-impl Event for ShellJob {}
+pub use sx_contracts::events::app::ShellJob;
 
 /// The "other" jobs that only raise an app-shell event (flow 04).
 pub const SHELL_JOBS: [JobKind; 7] = [

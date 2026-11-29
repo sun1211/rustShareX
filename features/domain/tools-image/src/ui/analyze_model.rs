@@ -265,9 +265,9 @@ impl AnalyzeState {
             can_analyze: self.can_analyze(),
             busy: self.busy,
             has_result: !self.result.is_empty(),
-            elapsed: self.elapsed_ms.map(|ms| {
-                i18n.tr_args("ai-elapsed", &[("ms", MessageArg::Int(ms))], None)
-            }),
+            elapsed: self
+                .elapsed_ms
+                .map(|ms| i18n.tr_args("ai-elapsed", &[("ms", MessageArg::Int(ms))], None)),
             error: error.or_else(|| missing_key.then(|| i18n.tr("ai-error-key"))),
         }
     }

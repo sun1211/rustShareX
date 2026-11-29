@@ -29,6 +29,8 @@ fn apply(ctx: &mut Ctx, next: Vec<Value>) -> Result<(), CommandError> {
 /// Stores a list; `persist` also writes it to the `HotkeysConfig` (a list just loaded from it is not written back).
 fn store(ctx: &mut Ctx, next: Vec<Value>, persist: bool) -> Result<(), CommandError> {
     let entries = rules::hotkey_entries(&next);
+    // The watch-folders feature learns the owners with every change (it registers again only when it matters)
+    let watch = rules::watch_owners(&next, &ctx.read::<WorkflowsState>()?.defaults);
     // The document form: sections that use the defaults are written as null
     let document = cleanup_workflows(&next);
     // The list, its size and the revision change together.
@@ -41,6 +43,10 @@ fn store(ctx: &mut Ctx, next: Vec<Value>, persist: bool) -> Result<(), CommandEr
     ctx.enqueue(CommandRequest {
         id: "hotkeys.update".into(),
         params: json!({ "entries": entries, "showFailed": true }),
+    });
+    ctx.enqueue(CommandRequest {
+        id: "watch_folders.sync".into(),
+        params: json!({ "owners": watch }),
     });
     // The settings feature owns the file: the edit goes through its command, which saves after a pause
     if persist {

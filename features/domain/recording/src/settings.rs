@@ -134,3 +134,47 @@ fn after_capture_window(settings: &Value) -> bool {
         // Each flag is one comma-separated name
         .is_some_and(|flags| flags.split(',').any(|f| f.trim() == "ShowAfterCaptureWindow"))
 }
+
+/// The setup bar's draft read from the task settings: every key it commits, the defaults for what is absent.
+pub fn setup_capture(settings: &Value) -> sx_recording_model::setup_bar::SetupCapture {
+    let empty = Value::Null;
+    let capture = settings.get("CaptureSettings").unwrap_or(&empty);
+    let d = sx_recording_model::setup_bar::SetupCapture::default();
+    // A text key, or the default
+    let text = |key: &str, default: String| {
+        capture
+            .get(key)
+            .and_then(Value::as_str)
+            .map_or(default, str::to_owned)
+    };
+    // A whole number key, or the default
+    let int = |key: &str, default: i64| number(capture, key).map_or(default, |n| n as i64);
+    sx_recording_model::setup_bar::SetupCapture {
+        show_bar: flag(capture, "ScreenRecordShowBar", d.show_bar),
+        system_audio: flag(capture, "ScreenRecordSystemAudio", d.system_audio),
+        system_audio_device_id: text("ScreenRecordSystemAudioDeviceId", d.system_audio_device_id),
+        system_audio_gain: number(capture, "ScreenRecordSystemAudioGain").unwrap_or(d.system_audio_gain),
+        microphone: flag(capture, "ScreenRecordMicrophone", d.microphone),
+        microphone_device_id: text("ScreenRecordMicrophoneDeviceId", d.microphone_device_id),
+        microphone_gain: number(capture, "ScreenRecordMicrophoneGain").unwrap_or(d.microphone_gain),
+        camera: flag(capture, "ScreenRecordCamera", d.camera),
+        camera_device_id: text("ScreenRecordCameraDeviceId", d.camera_device_id),
+        camera_resolution: text("ScreenRecordCameraResolution", d.camera_resolution),
+        camera_fps: int("ScreenRecordCameraFPS", d.camera_fps),
+        camera_position: text("ScreenRecordCameraPosition", d.camera_position),
+        camera_shape: text("ScreenRecordCameraShape", d.camera_shape),
+        camera_width_percent: int("ScreenRecordCameraWidthPercent", d.camera_width_percent),
+        camera_margin: int("ScreenRecordCameraMargin", d.camera_margin),
+        require_hardware_encoder: flag(capture, "ScreenRecordRequireHardwareEncoder", d.require_hardware_encoder),
+        video_bitrate: int("ScreenRecordVideoBitrate", d.video_bitrate),
+        fps: int("ScreenRecordFPS", d.fps),
+        show_cursor: flag(capture, "ScreenRecordShowCursor", d.show_cursor),
+        mouse_highlighter: flag(capture, "ScreenRecordMouseHighlighter", d.mouse_highlighter),
+        show_timer: flag(capture, "ScreenRecordShowTimer", d.show_timer),
+        show_button_labels: flag(capture, "ScreenRecordShowButtonLabels", d.show_button_labels),
+        start_delay_enabled: flag(capture, "ScreenRecordStartDelayEnabled", d.start_delay_enabled),
+        start_delay: number(capture, "ScreenRecordStartDelay").unwrap_or(d.start_delay),
+        fixed_duration: flag(capture, "ScreenRecordFixedDuration", d.fixed_duration),
+        duration: number(capture, "ScreenRecordDuration").unwrap_or(d.duration),
+    }
+}

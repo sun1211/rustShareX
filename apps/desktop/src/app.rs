@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex};
 use sx_contracts::capabilities::PlatformFeature;
 use sx_feature_capture::ui::overlay::OverlayWindows;
 use sx_feature_editor::EDITOR_EN;
+use sx_feature_history::HISTORY_EN;
 use sx_feature_logs::LOGS_EN;
 use sx_feature_logs::ui::window::DebugLogWindow;
 use sx_feature_main_window::MAIN_WINDOW_EN;
@@ -127,6 +128,8 @@ pub fn install_main_window(
         ("permissions", PERMISSIONS_EN),
         ("logs", LOGS_EN),
         ("editor", EDITOR_EN),
+        ("history", HISTORY_EN),
+        ("remote_storage", sx_feature_remote_storage::REMOTE_STORAGE_EN),
     ] {
         // One catalog per feature
         if let Err(error) = shell.i18n_mut().add_resource("en", feature, ftl) {
@@ -382,18 +385,44 @@ fn install_state_windows(shell: &mut Shell, log: &Logger) {
     {
         use sx_feature_tasks::ui::upload_shell as u;
         let windows: [(ViewportKind, Box<dyn sx_shell::windows::WindowContent>); 5] = [
-            (ViewportKind::ClipboardUpload, Box::<u::ClipboardUploadWindow>::default()),
+            (
+                ViewportKind::ClipboardUpload,
+                Box::<u::ClipboardUploadWindow>::default(),
+            ),
             (ViewportKind::UrlUpload, Box::<u::UrlUploadWindow>::default()),
             (ViewportKind::TextUpload, Box::<u::TextUploadWindow>::default()),
             (ViewportKind::Response, Box::<u::ResponseWindow>::default()),
             (ViewportKind::Drop, Box::<u::DropWindow>::default()),
         ];
+        // One registration per window kind
         for (kind, content) in windows {
             // A duplicate registration is a wiring bug; say so
             if let Err(error) = shell.windows_mut().register(kind, content) {
                 log.info(&format!("{} content: {error}", kind.id()));
             }
         }
+    }
+    // The history windows list what the history feature stores
+    {
+        use sx_feature_history::ui::{HistoryWindow, ImageHistoryWindow};
+        let windows: [(ViewportKind, Box<dyn sx_shell::windows::WindowContent>); 2] = [
+            (ViewportKind::History, Box::<HistoryWindow>::default()),
+            (ViewportKind::ImageHistory, Box::<ImageHistoryWindow>::default()),
+        ];
+        // One registration per history window
+        for (kind, content) in windows {
+            // A duplicate registration is a wiring bug; say so
+            if let Err(error) = shell.windows_mut().register(kind, content) {
+                log.info(&format!("{} content: {error}", kind.id()));
+            }
+        }
+    }
+    // The remote storage browser lists and changes files on the accounts
+    if let Err(error) = shell.windows_mut().register(
+        ViewportKind::RemoteStorage,
+        Box::<sx_feature_remote_storage::ui::RemoteStorageWindow>::default(),
+    ) {
+        log.info(&format!("remote storage content: {error}"));
     }
     // The toast shows the notification the feature keeps as current
     if let Err(error) = shell

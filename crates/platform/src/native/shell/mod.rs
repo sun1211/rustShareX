@@ -16,6 +16,7 @@ pub mod launcher;
 pub mod os;
 pub mod paths;
 pub mod policy;
+pub mod print;
 pub mod process;
 pub mod single_instance;
 pub mod sound;

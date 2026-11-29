@@ -137,3 +137,47 @@ See handoffs/R9-03.md. Mouse highlighter success path and overlay click-through 
 
 - E2E for thumbnailer, trimmer, player, GIF maker/trimmer, scrolling and auto-capture windows: not written. Command once written: `cargo xtask e2e --suite video_tools`.
 - Real screen capture (recording, scrolling) needs the macOS screen-recording permission: `cargo xtask e2e --suite recording_bar` with a real capture source.
+
+## C-31 remainder (R0-09)
+Request shapes are replayed against a recording fake, not the real services: no destination was called over the network. Flickr (OAuth nonce/signature) and the random-dependent bodies of PrivateBin and Immich are not compared byte for byte. Command: `cargo test -p sx-uploaders --test oracle_requests`; live checks need each service's credentials.
+
+## B-39 update 2
+
+- Cancel / failure paths of the six video windows in e2e; run once written: `cargo xtask e2e --suite video_tools`.
+- Visual comparison of the six windows vs `$TS` shots: `cargo xtask e2e --suite video_tools` plus a manual diff.
+
+## B-45 (R9-04) QR, hash, metadata, indexer
+- QR screen and region scan on a real display: the region overlay is not wired (no region picker given to the tools), scan-screen reads the first display only. Command: `cargo run -p sharex-desktop`, Tools > QR code > Scan screen.
+- macOS screen-recording permission and Retina scale for QR scan: manual run on a real Mac.
+- Strip metadata on real JPEG/PNG with Exif from a camera: only fixture files were stripped. Command: `cargo test -p sx-feature-tools-data --test metadata_ui`, then a manual strip of a camera photo.
+- Windows and Linux e2e runs of `tools_data_windows`: `cargo test -p sharex-desktop --features e2e --test tools_data_windows`.
+
+## B-31 (R7-14) history windows
+- Job to window: FIXED. History subscribes to the `ShellJob` event (moved to `sx-contracts`) and enqueues `history.open_window`; e2e `history_windows` (4 cases, job and command paths) passes. A manual tray > History run is still NOT VERIFIED.
+- Real thumbnails (placeholders drawn), import / edit-item / image-settings overlays, drag-out, title-bar count, search suggestion popup (logic is tested), image batch paging: not built.
+- Visual comparison with `$TS` s-hist-01 / s-hist-02 shots: not done. Command: `cargo xtask e2e --suite history_windows` then view against `git show 6f1119d1:apps/desktop/e2e/visual/mac/s-hist-01.dark.png`.
+- The new `hist-*` keys exist only in `en.ftl`; other 28 locales untouched (run the i18n parity check).
+- `cargo xtask trace --card R7-14 --side e2e --verbose` still lists F-HIST e2e ids as missing: those cases belong to B-34 (R7-17 history e2e). Command: `cargo xtask trace --card R7-14 --side e2e --verbose`.
+
+## B-40 / B-41
+
+- B-40 e2e (7 files, 43 cases) not written: `cargo xtask e2e --suite <recording suites>` once ported; real recording needs the macOS screen-recording permission.
+- B-41 remainder (~45 of 55 cases), scroll loop with real window (Accessibility + Screen Recording): `cargo xtask e2e --suite scrolling`.
+- E2E-REPORT.md rows for the Rust suite names `auto_capture`, `scrolling`: run `cargo xtask e2e --suite auto_capture` / `scrolling` (the report names `auto_capture_timing.rs` etc. are not created).
+
+## B-48 (R9-07) actions toolbar, quick task editor, print
+
+- Real OS printing: the desktop uses `UnavailablePrinter` (every print reports "not available"); `DevicePrinter` is tested over a fake `PrintDevice`. Command on each OS once a device exists: `cargo test -p sx-feature-print` plus a manual print to a PDF printer.
+- `SendImageToPrinter` of the tasks pipeline still uses the platform `Printer`; the options window is not wired into it. Command: `cargo test -p sx-feature-tasks`, then a manual capture with that after-capture task.
+- Toolbar and quick task settings are in memory on the desktop (no persistence into the settings document; `ActionsToolbarPosition` is not stored). Command: `cargo test -p sharex-desktop --lib toolbar_host`, then change a flag, restart and check.
+- Real strip window behaviour (drag, always on top, saved position, OS file drop, the menu in the 480x64 viewport): only kittest-verified. Command: `cargo xtask e2e --suite shell_quick_windows` after the 20 R9-07 `#[ignore]` cases (`cov_c_toolbar`, `shell_quick_windows`, `shell_toolbar_drop`, `visual_shell`, `shell_tray_menu`) are ported to the channel; their ignore reasons and E2E-REPORT rows were updated to say so.
+- Strip job run and dropped-file upload reach the kernel as `jobs.run` through the shell inbox: not run end to end. Command: manual click on a strip button in the desktop app.
+- `cargo test -p sx-catalog --test desktop_ports` fails `runs_a_job_command_with_the_default_settings_and_an_existing_file` (`tasks.job_file` vs `job.FileUpload@R7-04`): not caused by B-48 (no toolbar or print feature is in that kernel), owned by whoever changed the FileUpload job handler.
+- The other 28 locales have no `toolbar-*`, `quick-*`, `print-*` keys (en only): run the i18n parity check when they are added.
+- Icons `LayoutDashboard` and `ClipboardCheck` are missing from the icon set and map to `AppWindow` and `ClipboardPaste`.
+- B-32 (R7-15): remote storage browser window, commands and the FTP/SFTP/S3 sessions are not built (model and service only); watch folders are not run on real files end to end (B-34). Details and commands: `docs/plan/migrations_rust/handoffs/R7-15.md`.
+
+- B-40 (2026-11-29): recorder setup bar, FFmpeg options window and FFmpeg-missing prompt have no e2e. Finding: `RecorderSetupWindow` and `FfmpegOptionsWindow` (features/domain/recording/src/ui/window.rs) define no `wants_open`, and no code path opens them (the recording job does not route through the setup bar when `ScreenRecordShowBar` is on), so a real e2e cannot reach them until an opener is wired. Command once wired: `cargo xtask e2e --suite recording_setup`.
+- B-40/B-41 flakiness (2026-11-29): one run of `cargo xtask e2e --suite video_tools` (gif maker) and `--suite recording_bar` (all 5) failed while other agents were rebuilding; reruns passed 6/6 and 5/5. Cause not diagnosed (artifacts in target/e2e/failures were empty of log text).
+
+- B-46 (R9-05, 2026-11-29): image batch tool e2e ran on macOS only. Windows/Linux: `cargo test -p sharex-desktop --features e2e --test tools_image_batch_windows -- --test-threads=1`. The combined picture's hand-over to the real after-capture workflow is only checked by the window message (FileCaptured emitted); the before/after preview slider of the comparer is not built (result-only preview).

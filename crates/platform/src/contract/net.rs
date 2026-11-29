@@ -54,7 +54,26 @@ pub fn remote_session(s: &mut dyn RemoteSession, root: &str) {
         entries.iter().any(|e| e.name == "a.txt" && !e.is_directory),
         "{entries:?}"
     );
+    // the listing carries the size of the file
+    assert!(
+        entries.iter().any(|e| e.name == "a.txt" && e.size == Some(10)),
+        "{entries:?}"
+    );
+    // the content reads back whole; a missing file is NotFound
+    assert_eq!(s.download(&file).unwrap(), data);
+    assert!(matches!(
+        s.download(&format!("{dir}/missing.txt")),
+        Err(PlatformError::NotFound(_))
+    ));
+    // rename moves the content to the new name and the old name is gone
+    let moved = format!("{dir}/b.txt");
+    s.rename(&file, &moved).unwrap();
+    assert_eq!(s.download(&moved).unwrap(), data);
+    assert!(matches!(s.download(&file), Err(PlatformError::NotFound(_))));
+    // renaming what is not there is NotFound
+    assert!(matches!(s.rename(&file, &moved), Err(PlatformError::NotFound(_))));
     // delete removes it; a second delete is NotFound
+    let file = moved;
     s.delete(&file).unwrap();
     assert!(matches!(s.delete(&file), Err(PlatformError::NotFound(_))));
     // the empty folder can go too

@@ -5,19 +5,24 @@ use super::analyze_model::{AnalyzeState, Followup as AnalyzeFollowup};
 use super::analyze_render::{Draw as AnalyzeDraw, show_analyze};
 use super::options_model::{Followup as OptionsFollowup, OptionsState};
 use super::options_render::{Draw as OptionsDraw, show_options};
-use super::remover_model::{RemoverState, NOTICE_LIFE};
+use super::remover_model::{NOTICE_LIFE, RemoverState};
 use super::remover_render::{Draw as RemoverDraw, show_remover};
+use super::tool_model::{ToolAction, ToolState};
+use super::tool_render::{Draw as ToolDraw, Values as ToolValues, show_tool};
 use super::widgets::{Look, upload};
 use crate::host::ImageToolsHost;
+use crate::tools::Tool;
 use egui::{Context, TextureHandle, Ui, ViewportCommand};
 use serde_json::json;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use sx_beautify::WatermarkType;
 use sx_contracts::origin::Origin;
 use sx_kernel::i18n::I18n;
 use sx_kernel::{ReadView, Request};
 use sx_shell::intents::Intent;
 use sx_shell::windows::{WindowContent, WindowCx};
+use sx_tools_image::ConverterFormat;
 use sx_ui_kit::theme::Theme;
 
 /// How often a busy window looks for a finished background job.
@@ -25,7 +30,8 @@ const BUSY_POLL: Duration = Duration::from_millis(50);
 
 /// Queues a command for the shell and asks for a frame, which is where the shell runs its intents.
 fn push_run(ctx: &Context, cx: &mut WindowCx<'_>, id: &str, params: serde_json::Value) {
-    cx.intents.push(Intent::Run(Request::new(id, Origin::Ui).params(params)));
+    cx.intents
+        .push(Intent::Run(Request::new(id, Origin::Ui).params(params)));
     ctx.request_repaint();
 }
 
@@ -96,7 +102,12 @@ pub fn run_analyze_frame(
 }
 
 /// One frame of the options window.
-pub fn run_options_frame(ui: &mut Ui, state: &mut OptionsState, theme: &Theme, i18n: &I18n) -> OptionsFollowup {
+pub fn run_options_frame(
+    ui: &mut Ui,
+    state: &mut OptionsState,
+    theme: &Theme,
+    i18n: &I18n,
+) -> OptionsFollowup {
     state.poll();
     let view = state.view(i18n);
     let draw = OptionsDraw {
@@ -182,7 +193,12 @@ impl WindowContent for AnalyzeWindow {
         let followup = run_analyze_frame(ui, &mut self.state, cx.theme, cx.i18n, self.shown.texture());
         // The options button opens the options window
         if followup == AnalyzeFollowup::OpenOptions {
-            push_run(&ctx, cx, "tools_image.analyze.options_window", json!({ "open": true }));
+            push_run(
+                &ctx,
+                cx,
+                "tools_image.analyze.options_window",
+                json!({ "open": true }),
+            );
         }
     }
 
@@ -259,6 +275,152 @@ impl WindowContent for RemoverWindow {
         self.result.sync(&ctx, "remover-result", self.state.result());
         let textures = (self.source.texture(), self.result.texture());
         run_remover_frame(ui, &mut self.state, cx.theme, cx.i18n, textures);
+    }
+
+    fn wants_open(&self, _view: &ReadView) -> Option<bool> {
+        Some(self.state.has_session())
+    }
+}
+
+/// The option values of a tool state, as the controls show them.
+fn tool_values(state: &ToolState) -> ToolValues {
+    let (orientation, alignment) = state.combiner_indices();
+    // The converter's format and GIF quantizer as list positions
+    let format = [
+        ConverterFormat::Png,
+        ConverterFormat::Jpeg,
+        ConverterFormat::Webp,
+        ConverterFormat::Gif,
+        ConverterFormat::Bmp,
+    ]
+    .iter()
+    .position(|f| *f == state.cv.format)
+    .unwrap_or(0);
+    let gif = ["Default", "Bit8", "Octree", "Adaptive"]
+        .iter()
+        .position(|g| *g == state.cv.gif_quality)
+        .unwrap_or(0);
+    ToolValues {
+        rs: (
+            state.rs_width,
+            state.rs_height,
+            state.rs_mode,
+            state.rs_format,
+            state.rs_quality,
+        ),
+        th: (state.th_width, state.th_height, state.th_quality),
+        cv: (
+            format,
+            f64::from(state.cv.quality),
+            f64::from(state.cv.png_compression_level),
+            state.cv.png_bit_depth_index,
+            state.cv.png_filter_index,
+            state.cv.bmp_bit_depth_index,
+            gif,
+            state.cv.jpeg_subsampling_index,
+        ),
+        cv_lossless: state.cv.webp_lossless,
+        cb: (
+            orientation,
+            alignment,
+            state.cb.space as f64,
+            state.cb.wrap_after as f64,
+        ),
+        cb_fill: state.cb.auto_fill_background,
+        wm: (
+            usize::from(state.wm.kind == WatermarkType::Image),
+            state.wm.text.clone(),
+            state.wm.text_size,
+            state.wm.margin,
+            state.wm.opacity,
+            state.wm.image_scale,
+            state.wm.rotation,
+        ),
+        wm_image: state.wm_image.clone(),
+        output: (state.folder.clone(), state.template.clone()),
+        sp: (state.sp_rows, state.sp_columns),
+        cp: (state.cp_slider, state.cp_mode),
+        ic_sizes: state.ic_sizes.clone(),
+        ic_depth: state.ic_depth,
+    }
+}
+
+/// One frame of an image tool window.
+pub fn run_tool_frame(
+    ui: &mut Ui,
+    state: &mut ToolState,
+    theme: &Theme,
+    i18n: &I18n,
+    texture: Option<&TextureHandle>,
+) {
+    state.sync();
+    state.poll();
+    // Files dropped on the window are added to the list
+    let dropped: Vec<String> = ui.ctx().input(|i| {
+        i.raw
+            .dropped_files
+            .iter()
+            .map(|f| f.path().to_string_lossy().into_owned())
+            .collect()
+    });
+    // Only act when something was dropped
+    if !dropped.is_empty() {
+        state.apply(ToolAction::Dropped(dropped));
+    }
+    let view = state.view(i18n);
+    let values = tool_values(state);
+    let draw = ToolDraw {
+        look: Look { theme, i18n },
+        view: &view,
+        texture,
+        values: &values,
+    };
+    // Each asked action is applied in order
+    for action in show_tool(ui, &draw) {
+        state.apply(action);
+    }
+    // A running job keeps the window polling
+    if state.is_busy() {
+        ui.ctx().request_repaint_after(BUSY_POLL);
+    }
+}
+
+/// One of the eight image tool windows (S-TOOL-01..08).
+pub struct ToolWindow {
+    state: ToolState,
+    shown: Shown,
+}
+
+impl ToolWindow {
+    /// The window of `tool` over `host`.
+    pub fn new(host: ImageToolsHost, tool: Tool) -> Self {
+        Self {
+            state: ToolState::new(host, tool),
+            shown: Shown::default(),
+        }
+    }
+}
+
+impl WindowContent for ToolWindow {
+    fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
+        let ctx = ui.ctx().clone();
+        ctx.send_viewport_cmd(ViewportCommand::Title(self.state.title(cx.i18n)));
+        // The OS close button closes the window
+        if ctx.input(|i| i.viewport().close_requested()) {
+            return push_run(
+                &ctx,
+                cx,
+                "tools_image.tool.close",
+                json!({ "tool": self.state.tool().id() }),
+            );
+        }
+        self.state.sync();
+        self.shown.sync(&ctx, "tool-preview", self.state.preview());
+        run_tool_frame(ui, &mut self.state, cx.theme, cx.i18n, self.shown.texture());
+        // A combined picture goes on to the after-capture workflow
+        if let Some(path) = self.state.take_delivery() {
+            push_run(&ctx, cx, "tools_image.combiner.deliver", json!({ "path": path }));
+        }
     }
 
     fn wants_open(&self, _view: &ReadView) -> Option<bool> {

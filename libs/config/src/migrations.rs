@@ -115,10 +115,27 @@ pub fn strip_upload_from_after_capture(task: &mut Value) {
     if !tokens.contains(&"UploadImageToHost") {
         return;
     }
-    let kept: Vec<&str> = tokens
+    let mut kept: Vec<&str> = tokens
         .into_iter()
         .filter(|token| *token != "UploadImageToHost")
         .collect();
+    // `Enum.ToString` writes the remaining flags in ascending value order; a name the enum does not know keeps the text
+    if let Some(def) = crate::enum_def("AfterCaptureTasks") {
+        let rank = |token: &str| {
+            def.members
+                .iter()
+                .position(|member| member.eq_ignore_ascii_case(token))
+                .and_then(|at| def.values.get(at).map(|value| (*value, def.members[at])))
+        };
+        // Only a fully known list can be put in canonical order
+        if kept.iter().all(|token| rank(token).is_some()) {
+            kept.sort_by_key(|token| rank(token).map(|(value, _)| value));
+            kept = kept
+                .iter()
+                .filter_map(|token| rank(token).map(|(_, name)| name))
+                .collect();
+        }
+    }
     // No flag left is `None`, never an empty string
     let joined = if kept.is_empty() {
         "None".to_owned()

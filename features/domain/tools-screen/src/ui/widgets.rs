@@ -180,3 +180,23 @@ pub fn render_area(ui: &mut Ui, look: &Look<'_>, field: &Field<'_>, rows: usize,
     };
     text_area(ui, look.theme, &spec, text);
 }
+
+/// A command a window asks the shell to run after drawing.
+pub struct Call {
+    /// The command id.
+    pub id: &'static str,
+    /// Its params.
+    pub params: serde_json::Value,
+}
+
+impl Call {
+    /// A call of `id` with `params`.
+    pub fn new(id: &'static str, params: serde_json::Value) -> Self {
+        Self { id, params }
+    }
+
+    /// A call without params.
+    pub fn bare(id: &'static str) -> Self {
+        Self::new(id, serde_json::json!({}))
+    }
+}

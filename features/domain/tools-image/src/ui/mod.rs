@@ -8,7 +8,9 @@ pub mod options_model;
 pub mod options_render;
 pub mod remover_model;
 pub mod remover_render;
+pub mod tool_model;
+pub mod tool_render;
 pub mod widgets;
 pub mod window;
 
-pub use window::{AnalyzeOptionsWindow, AnalyzeWindow, RemoverWindow};
+pub use window::{AnalyzeOptionsWindow, AnalyzeWindow, RemoverWindow, ToolWindow, run_tool_frame};

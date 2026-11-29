@@ -20,7 +20,9 @@ const INDEXER: &str = "directory-indexer";
 
 /// A folder of this test's own, empty.
 fn folder(name: &str) -> PathBuf {
-    let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("tools-data-e2e").join(name);
+    let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join("tools-data-e2e")
+        .join(name);
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).unwrap();
     folder
@@ -71,7 +73,7 @@ fn is_disabled(s: &mut Session, viewport: &str, id: &str) -> bool {
     nodes
         .iter()
         .find(|n| n["id"].as_str() == Some(id))
-        .is_some_and(|n| n["disabled"].as_bool().unwrap_or(false))
+        .is_some_and(|n| !n["enabled"].as_bool().unwrap_or(true))
 }
 
 /// Waits until the control `id` is (not) disabled.
@@ -111,8 +113,14 @@ fn solid_png() -> Vec<u8> {
     out
 }
 
-/// Opens a window through its command and waits for its root.
-fn open(s: &mut Session, command: &str, file: Option<&Path>, viewport: &str, root: &str) -> Result<(), String> {
+/// Opens a window through its command and waits until its `root` control is drawn.
+fn open(
+    s: &mut Session,
+    command: &str,
+    file: Option<&Path>,
+    viewport: &str,
+    root: &str,
+) -> Result<(), String> {
     let params = file.map_or(json!({}), |f| json!({ "file": f.to_string_lossy() }));
     trigger_job(&mut s.client, command, params)?;
     wait_id(s, viewport, root)
@@ -124,7 +132,7 @@ fn open(s: &mut Session, command: &str, file: Option<&Path>, viewport: &str, roo
 fn the_qr_window_starts_empty_and_copies_a_typed_code() {
     run(|s| {
         // Scenario: the TS o1/c01/c02 steps 1-4
-        open(s, "tools.qr.open", None, QR, "s-tool-11")?;
+        open(s, "tools.qr.open", None, QR, "s-qr-content")?;
         wait_id(s, QR, "s-qr-empty")?;
         for id in ["s-qr-copy", "s-qr-save", "s-qr-upload"] {
             wait_disabled(s, QR, id, true)?;
@@ -147,7 +155,7 @@ fn the_qr_window_saves_a_png_and_scans_it_back() {
     run(|s| {
         // Scenario: the TS c03 and c04
         let dir = folder("qr");
-        open(s, "tools.qr.open", None, QR, "s-tool-11")?;
+        open(s, "tools.qr.open", None, QR, "s-qr-content")?;
         fill(&mut s.client, QR, "s-qr-content", "round trip 42")?;
         wait_id(s, QR, "s-qr-preview")?;
         let target = dir.join("qr-saved.png");
@@ -170,9 +178,14 @@ fn the_metadata_window_starts_empty_and_opens_a_file() {
     run(|s| {
         // Scenario: the TS o1/c01/c02
         let dir = folder("metadata");
-        open(s, "tools.metadata.open", None, METADATA, "s-tool-12")?;
+        open(s, "tools.metadata.open", None, METADATA, "s-md-open")?;
         wait_text(s, METADATA, "s-md-name", "No file selected")?;
-        wait_text(s, METADATA, "s-md-message", "Open or drop a file to inspect its metadata")?;
+        wait_text(
+            s,
+            METADATA,
+            "s-md-message",
+            "Open or drop a file to inspect its metadata",
+        )?;
         wait_disabled(s, METADATA, "s-md-copy", true)?;
         wait_disabled(s, METADATA, "s-md-strip", true)?;
         let picture = dir.join("meta.png");
@@ -183,12 +196,13 @@ fn the_metadata_window_starts_empty_and_opens_a_file() {
         wait_text(s, METADATA, "s-md-path", &picture.to_string_lossy())?;
         // The count names exactly the rows listed
         let count = text_of(&mut s.client, METADATA, "s-md-count");
-        let want: usize = count.split(' ').next().and_then(|n| n.parse().ok()).ok_or(count.clone())?;
+        let want: usize = count
+            .split(' ')
+            .next()
+            .and_then(|n| n.parse().ok())
+            .ok_or(count.clone())?;
         let ids = test_ids_in(&s.client.inspect(METADATA).unwrap_or_default());
-        let rows = ids
-            .iter()
-            .filter(|i| i.starts_with("s-md-row-"))
-            .count();
+        let rows = ids.iter().filter(|i| i.starts_with("s-md-row-")).count();
         assert_eq!(rows, want, "rows drawn vs `{count}`");
         Ok(())
     });
@@ -201,7 +215,7 @@ fn the_metadata_window_reads_the_job_file() {
         // Scenario: the TS c03
         let picture = folder("metadata-job").join("job-meta.png");
         std::fs::write(&picture, solid_png()).unwrap();
-        open(s, "tools.metadata.open", Some(&picture), METADATA, "s-tool-12")?;
+        open(s, "tools.metadata.open", Some(&picture), METADATA, "s-md-open")?;
         wait_text(s, METADATA, "s-md-name", "job-meta.png")
     });
 }
@@ -214,7 +228,7 @@ fn the_hash_window_hashes_the_job_file_and_compares_the_target() {
         let file = folder("hash").join("hash-me.txt");
         std::fs::write(&file, "abc").unwrap();
         let expected = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
-        open(s, "tools.hash.open", Some(&file), HASH, "s-tool-20")?;
+        open(s, "tools.hash.open", Some(&file), HASH, "s-hc-check")?;
         wait_text(s, HASH, "s-hc-first", &file.to_string_lossy())?;
         click(&mut s.client, HASH, "s-hc-check")?;
         wait_where(s, HASH, "s-hc-result", |t| t.to_lowercase() == expected)?;
@@ -230,9 +244,12 @@ fn the_hash_window_hashes_the_job_file_and_compares_the_target() {
 fn the_hash_window_compare_adds_the_second_file() {
     run(|s| {
         // Scenario: the TS c02
-        open(s, "tools.hash.open", None, HASH, "s-tool-20")?;
+        open(s, "tools.hash.open", None, HASH, "s-hc-check")?;
         let ids = test_ids_in(&s.client.inspect(HASH).unwrap_or_default());
-        assert!(!ids.iter().any(|i| i == "s-hc-second"), "single-file mode has no second row");
+        assert!(
+            !ids.iter().any(|i| i == "s-hc-second"),
+            "single-file mode has no second row"
+        );
         click(&mut s.client, HASH, "s-hc-compare")?;
         wait_id(s, HASH, "s-hc-second")
     });
@@ -248,20 +265,25 @@ fn the_indexer_window_lists_the_folder_and_honours_the_depth() {
         std::fs::create_dir_all(tree.join("inner")).unwrap();
         std::fs::write(tree.join("alpha.txt"), "a").unwrap();
         std::fs::write(tree.join("inner").join("beta.txt"), "b").unwrap();
-        open(s, "tools.indexer.open", None, INDEXER, "s-tool-21")?;
+        open(s, "tools.indexer.open", None, INDEXER, "s-ix-generate")?;
         wait_disabled(s, INDEXER, "s-ix-generate", true)?;
         wait_disabled(s, INDEXER, "s-ix-save", true)?;
         click(&mut s.client, INDEXER, "s-ix-format-txt")?;
         fill(&mut s.client, INDEXER, "s-ix-folder", &tree.to_string_lossy())?;
         click(&mut s.client, INDEXER, "s-ix-generate")?;
-        wait_where(s, INDEXER, "s-ix-source", |t| t.contains("beta.txt") && t.contains("alpha.txt"))?;
+        wait_where(s, INDEXER, "s-ix-source", |t| {
+            t.contains("beta.txt") && t.contains("alpha.txt")
+        })?;
         wait_disabled(s, INDEXER, "s-ix-save", false)?;
         wait_disabled(s, INDEXER, "s-ix-upload", false)?;
         // Depth 1 leaves out the nested file
         fill(&mut s.client, INDEXER, "s-ix-depth", "1")?;
-        s.client.call("ui.key", json!({ "key": "Enter", "viewport": INDEXER }))?;
+        s.client
+            .call("ui.key", json!({ "key": "Enter", "viewport": INDEXER }))?;
         click(&mut s.client, INDEXER, "s-ix-generate")?;
-        wait_where(s, INDEXER, "s-ix-source", |t| t.contains("alpha.txt") && !t.contains("beta.txt"))
+        wait_where(s, INDEXER, "s-ix-source", |t| {
+            t.contains("alpha.txt") && !t.contains("beta.txt")
+        })
     });
 }
 
@@ -274,7 +296,7 @@ fn the_indexer_window_saves_the_listing() {
         let tree = dir.join("index-save");
         std::fs::create_dir_all(&tree).unwrap();
         std::fs::write(tree.join("gamma.txt"), "g").unwrap();
-        open(s, "tools.indexer.open", None, INDEXER, "s-tool-21")?;
+        open(s, "tools.indexer.open", None, INDEXER, "s-ix-generate")?;
         click(&mut s.client, INDEXER, "s-ix-format-txt")?;
         fill(&mut s.client, INDEXER, "s-ix-folder", &tree.to_string_lossy())?;
         click(&mut s.client, INDEXER, "s-ix-generate")?;

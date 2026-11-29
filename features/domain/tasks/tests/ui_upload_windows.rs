@@ -21,6 +21,7 @@ use sx_ui_kit::theme::{Accent, Mode, Theme};
 /// The English texts of the features a window reads.
 fn i18n() -> I18n {
     let mut i18n = I18n::new();
+    // The catalogs the windows draw their texts from
     for (feature, ftl) in [
         ("kernel", KERNEL_EN),
         ("shell", sx_shell::SHELL_EN),
@@ -40,6 +41,7 @@ fn rig<S: 'static>(
     state: S,
     body: impl FnMut(&mut egui::Ui, &mut S, &Draw<'_>) + 'static,
 ) -> Harness<'static, (S, I18n, Theme)> {
+    // Each frame installs icons and fonts, then draws the body over the state
     let mut body = body;
     Harness::builder()
         .with_size(egui::vec2(560.0, 520.0))
@@ -82,6 +84,7 @@ fn clip(content: ClipboardContent, offer: bool) -> Harness<'static, (Clip, I18n,
 /// Covers: [F-UP-07][F-UP-11][FS-08-11][S-UPL-01] each kind of content has its summary line
 #[test]
 fn clipboard_summaries_name_each_kind_of_content() {
+    // The summary line names the kind and the size of what the clipboard holds
     let (i, t) = (i18n(), theme());
     let draw = Draw { theme: &t, i18n: &i };
     assert_eq!(
@@ -114,6 +117,7 @@ fn clipboard_summaries_name_each_kind_of_content() {
 /// Covers: [F-UP-07][F-UP-11][FS-08-11][S-UPL-01] Upload and Cancel answer with the box; the text shows read-only
 #[test]
 fn clipboard_upload_and_cancel_return_the_box() {
+    // Ticking the box and pressing Upload answers with both; Cancel answers upload false
     let mut h = clip(ClipboardContent::Text("hello".into()), true);
     h.run();
     h.get_by_label("Don't show this window again").click();
@@ -195,6 +199,7 @@ fn urls_are_validated_and_trimmed() {
 /// Covers: [F-UP-15][S-UPL-02] a prefilled URL submits trimmed on the button; Cancel answers nothing
 #[test]
 fn url_upload_submits_the_trimmed_url_and_cancel_answers_nothing() {
+    // The typed URL is trimmed on Upload; Cancel answers cancel
     let mut h = url(UrlPurpose::Upload, "  ftp://example.com/f.zip  ");
     h.run();
     h.get_by_label("Upload").click();
@@ -234,6 +239,7 @@ fn url_error_shows_only_for_typed_unsupported_text() {
 /// Covers: [F-UP-17][S-UPL-03] Shorten URL has its own texts and returns the URL on Shorten
 #[test]
 fn shorten_url_has_its_own_action() {
+    // The shorten purpose has a Shorten button that submits the URL
     let mut h = url(UrlPurpose::Shorten, "https://example.com/very/long");
     h.run();
     h.get_by_label("Shorten").click();
@@ -267,6 +273,8 @@ fn text(value: &str) -> Harness<'static, (Text, I18n, Theme)> {
 /// Covers: [F-UP-13][S-UPL-04] the counter, the disabled Upload for empty text and the answers
 #[test]
 fn text_upload_counts_characters_and_answers() {
+    // The count follows the text, an empty text disables Upload
+    // Upload answers with the text as typed; Cancel answers cancel
     use egui_kittest::kittest::NodeT;
     let mut h = text("abc");
     h.run();
@@ -317,6 +325,7 @@ struct Resp {
 }
 
 fn response() -> Harness<'static, (Resp, I18n, Theme)> {
+    // The window over the response of the test upload
     let view = response_view_of(&source());
     let state = ResponseUiState::new(&view);
     rig(
@@ -335,6 +344,7 @@ fn response() -> Harness<'static, (Resp, I18n, Theme)> {
 /// Covers: [F-TASK-27][S-DEST-05] only the URLs that exist show, with copy buttons; Open URL asks for the task action
 #[test]
 fn the_result_panel_lists_only_existing_urls() {
+    // Only the URLs that exist have a copy button; Open URL answers its action
     let mut h = response();
     h.run();
     assert!(
@@ -360,6 +370,8 @@ fn the_result_panel_lists_only_existing_urls() {
 /// Covers: [F-TASK-27][S-DEST-05] the info panel carries the status and opens the response URL; the text panel formats JSON and reports XML failing
 #[test]
 fn the_info_and_text_panels_work() {
+    // The info panel shows the status code and offers the response URL
+    // The text panel formats JSON, reports an XML failure and answers Open response URL
     let mut h = response();
     h.run();
     h.get_by_label("Response info").click();
@@ -461,8 +473,10 @@ fn ftps() -> TrustRequest {
 /// Covers: [F-DST-022][S-NEW-10] a changed certificate shows host, port, both fingerprints and the certificate; Trust answers true
 #[test]
 fn a_changed_certificate_shows_its_rows_and_trust_answers_true() {
+    // The changed-certificate window shows every row, then Trust answers true
     let mut h = trust(ftps());
     h.run();
+    // Each expected row is on screen
     for text in [
         "The server's identity changed",
         "ftp.example.com",
@@ -483,6 +497,7 @@ fn a_changed_certificate_shows_its_rows_and_trust_answers_true() {
 /// Covers: [F-DST-022][S-NEW-10] an SSH host key has no certificate rows; Cancel and Esc answer false
 #[test]
 fn an_ssh_host_key_has_no_certificate_rows_and_cancel_answers_false() {
+    // An SSH host key shows no certificate rows; Cancel answers false
     let request = TrustRequest {
         kind: TrustKind::SshHostKey,
         host: "sftp.example.com".into(),
@@ -523,6 +538,7 @@ fn the_opacity_follows_idle_and_hover() {
 /// Covers: [F-UP-19][S-SHELL-11] the window shows "Drop here"; Esc closes it; nothing dropped does nothing
 #[test]
 fn the_drop_window_shows_its_text_and_esc_closes() {
+    // The drop window shows its text and closes on Esc
     let mut h = rig(Drop { events: Vec::new() }, |ui, d, draw| {
         let event = show_drop(ui, draw, 100, 255);
         d.events.extend(event);

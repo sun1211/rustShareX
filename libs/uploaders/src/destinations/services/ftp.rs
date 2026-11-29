@@ -193,7 +193,7 @@ pub fn ftp_uri_path(account: &FtpAccount, env: &Env<'_>, file_name: &str) -> Str
 }
 
 /// [`ftp_uri_path`] with the sub-folder already worked out.
-fn ftp_uri_with(account: &FtpAccount, env: &Env<'_>, file_name: &str, sub_folder: &str) -> String {
+pub fn ftp_uri_with(account: &FtpAccount, env: &Env<'_>, file_name: &str, sub_folder: &str) -> String {
     // Without a host there is no address
     if account.host.is_empty() {
         return String::new();

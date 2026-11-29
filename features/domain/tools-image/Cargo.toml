@@ -13,6 +13,9 @@ testing = ["sx-kernel/testing"]
 ui = ["dep:egui", "dep:sx-ui-kit", "dep:sx-shell"]
 
 [dependencies]
+sx-color = { path = "../../../libs/color", version = "0.0.0" }
+sx-beautify = { path = "../../../libs/beautify", version = "0.0.0" }
+sx-raster = { path = "../../../libs/raster", version = "0.0.0" }
 sx-codecs = { path = "../../../libs/codecs", version = "0.0.0" }
 egui = { version = "0.37", default-features = false, features = ["default_fonts"], optional = true }
 serde.workspace = true

@@ -131,9 +131,14 @@ fn starts_with_the_invitation_and_open_asks_the_picker_and_shows_the_video() {
     assert_eq!(h.state().cmds.last().unwrap().id, "video_player.open");
     // The kernel opened it: the video box and the loading hint show, the decoder reports the length
     h.state_mut().state = opened();
-    h.step();
-    h.step();
-    h.step();
+    // The probe runs on its own thread: step until its answer is sent
+    for _ in 0..200 {
+        h.step();
+        if h.state().cmds.iter().any(|c| c.id == "video_player.loaded") {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
     assert!(has(&h, "vp-video"));
     assert_eq!(label(&h, "vp-loading"), "Loading video...");
     assert!(

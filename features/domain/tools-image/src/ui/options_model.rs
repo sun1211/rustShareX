@@ -7,8 +7,8 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use sx_contracts::message::MessageArg;
 use sx_kernel::i18n::I18n;
 use sx_tools_data::analyze_image::{
-    AI_PROVIDERS, AiOptions, AiProvider, KeyUpdates, ModelsResult, OPENAI_REASONING_EFFORTS, OPENAI_VERBOSITIES,
-    api_key_page, suggested_models,
+    AI_PROVIDERS, AiOptions, AiProvider, KeyUpdates, ModelsResult, OPENAI_REASONING_EFFORTS,
+    OPENAI_VERBOSITIES, api_key_page, suggested_models,
 };
 
 /// The provider names in the order of `AI_PROVIDERS`.
@@ -258,7 +258,11 @@ impl OptionsState {
                 AiProvider::OpenAi | AiProvider::OpenAiLegacy => Family::OpenAi,
             },
             openai: self.card(Family::OpenAi, openai_list, &o.openai_model),
-            gemini: self.card(Family::Gemini, suggested_models(AiProvider::Gemini), &o.gemini_model),
+            gemini: self.card(
+                Family::Gemini,
+                suggested_models(AiProvider::Gemini),
+                &o.gemini_model,
+            ),
             openrouter: self.card(
                 Family::OpenRouter,
                 suggested_models(AiProvider::OpenRouter),
@@ -304,7 +308,8 @@ impl OptionsState {
                 self.options.openai_custom_url = Some(text).filter(|t| !t.is_empty());
             }
             OptionsAction::Reasoning(i) => {
-                self.options.openai_reasoning_effort = OPENAI_REASONING_EFFORTS.get(i).map(|s| (*s).to_owned());
+                self.options.openai_reasoning_effort =
+                    OPENAI_REASONING_EFFORTS.get(i).map(|s| (*s).to_owned());
             }
             OptionsAction::Verbosity(i) => {
                 // A verbosity outside the list keeps the current one
@@ -340,7 +345,9 @@ impl OptionsState {
         match family {
             Family::OpenAi => self.options.openai_model = view.0.get(index).cloned().unwrap_or_default(),
             Family::Gemini => self.options.gemini_model = view.1.get(index).cloned().unwrap_or_default(),
-            Family::OpenRouter => self.options.openrouter_model = view.2.get(index).cloned().unwrap_or_default(),
+            Family::OpenRouter => {
+                self.options.openrouter_model = view.2.get(index).cloned().unwrap_or_default()
+            }
         }
     }
 
@@ -357,7 +364,11 @@ impl OptionsState {
         (
             with_current(openai, &self.options.openai_model).0,
             with_current(suggested_models(AiProvider::Gemini), &self.options.gemini_model).0,
-            with_current(suggested_models(AiProvider::OpenRouter), &self.options.openrouter_model).0,
+            with_current(
+                suggested_models(AiProvider::OpenRouter),
+                &self.options.openrouter_model,
+            )
+            .0,
         )
     }
 

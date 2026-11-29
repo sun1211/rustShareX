@@ -7,19 +7,6 @@ use sx_kernel::Request;
 
 /// Each card with the jobs it will handle.
 pub const PENDING: &[(&str, &[JobKind])] = &[
-    (
-        "R9-05",
-        &[
-            JobKind::ImageComparer,
-            JobKind::IconConverter,
-            JobKind::ImageCombiner,
-            JobKind::ImageSplitter,
-            JobKind::ImageResizer,
-            JobKind::ImageConverter,
-            JobKind::ImageWatermark,
-            JobKind::ImageThumbnailer,
-        ],
-    ),
     // The video tools have handlers once a composition root passes `VideoAdapters` (the desktop does, B-39); the rows
     // stay for compositions without them (the catalog tests), where the jobs are still not wired.
     (
@@ -31,18 +18,6 @@ pub const PENDING: &[(&str, &[JobKind])] = &[
         ],
     ),
     ("R8-08", &[JobKind::AnimatedGifTrimmer]),
-    (
-        "R9-06",
-        &[
-            JobKind::ClipboardViewer,
-            JobKind::BorderlessWindow,
-            JobKind::ActiveWindowBorderless,
-            JobKind::ActiveWindowTopMost,
-            JobKind::InspectWindow,
-            JobKind::NetworkMonitor,
-            JobKind::MonitorTest,
-        ],
-    ),
     ("R5-09", &[JobKind::DisableHotkeys]),
 ];
 

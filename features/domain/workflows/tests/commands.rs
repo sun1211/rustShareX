@@ -206,3 +206,33 @@ fn edit_task_chooses_which_settings_the_window_edits() {
     ui(&mut k, "workflows.edit_task", json!({ "index": null })).unwrap();
     assert_eq!(k.view().get::<TaskTarget>().unwrap().index, None);
 }
+
+/// Covers: [F-HK-14][F-WF-01]
+#[test]
+fn watch_owners_list_the_defaults_and_every_workflow_with_its_folders() {
+    // The default list has workflows; the first one watches a folder
+    let mut k = rig();
+    ui(&mut k, "workflows.reset_defaults", json!(null)).unwrap();
+    let mut workflows = list(&k);
+    let defaults = sx_config::task::create_task_settings().unwrap();
+    let folder: sx_sharex_json::Value = sx_sharex_json::read_json(
+        r#"{"FolderPath":"/in","Filter":"*.png","IncludeSubdirectories":true,"MoveFilesToScreenshotsFolder":false}"#,
+    )
+    .unwrap();
+    workflows[0] = rules::with_task(&workflows[0], |task| {
+        let object = task.as_object_mut().unwrap();
+        object.insert("WatchFolderEnabled", sx_sharex_json::Value::from(true));
+        object.insert("WatchFolderList", sx_sharex_json::Value::from(vec![folder.clone()]));
+    });
+    let owners = rules::watch_owners(&workflows, &defaults);
+    // The defaults come first, then one owner per workflow with a section
+    assert_eq!(owners[0]["owner"], json!({ "kind": "default" }));
+    assert_eq!(owners[1]["owner"], json!({ "kind": "workflow", "index": 0 }));
+    assert_eq!(owners[1]["enabled"], json!(true));
+    assert_eq!(
+        owners[1]["folders"],
+        json!([{ "path": "/in", "filter": "*.png", "includeSubdirectories": true, "moveFilesToScreenshotsFolder": false }])
+    );
+    // Workflows that never enabled watching stay disabled
+    assert_eq!(owners[2]["enabled"], json!(false));
+}

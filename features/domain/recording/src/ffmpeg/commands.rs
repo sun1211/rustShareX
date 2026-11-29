@@ -163,6 +163,11 @@ impl Command for Check {
     }
 }
 
+/// Starts the check that opens the prompt when FFmpeg is missing (what `ffmpeg.ensure` does).
+pub(crate) fn ensure(ctx: &mut Ctx) -> Result<(), CommandError> {
+    start_check(ctx, true, false)
+}
+
 /// Finds FFmpeg or opens the prompt (download, choose a file, cancel).
 pub struct Ensure;
 

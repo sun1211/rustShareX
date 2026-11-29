@@ -2,7 +2,8 @@
 
 use super::options_model::{CardView, Family, OptionsAction, OptionsView};
 use super::widgets::{
-    Choice, Field, Look, render_button, render_field, render_primary, render_select, render_switch, render_text,
+    Choice, Field, Look, render_button, render_field, render_primary, render_select, render_switch,
+    render_text,
 };
 use egui::Ui;
 use sx_ui_kit::widgets::{TextKind, card};
@@ -34,7 +35,14 @@ fn render_provider(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<OptionsAction>) {
 }
 
 /// The key field of a family.
-fn render_key(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<OptionsAction>, id: &str, card: &CardView, make: fn(String) -> OptionsAction) {
+fn render_key(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    out: &mut Vec<OptionsAction>,
+    id: &str,
+    card: &CardView,
+    make: fn(String) -> OptionsAction,
+) {
     let label = draw.look.i18n.tr("aio-api-key");
     let field = Field {
         id,
@@ -48,7 +56,14 @@ fn render_key(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<OptionsAction>, id: &s
 }
 
 /// The model picker of a family.
-fn render_model(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<OptionsAction>, id: &str, card: &CardView, make: fn(usize) -> OptionsAction) {
+fn render_model(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    out: &mut Vec<OptionsAction>,
+    id: &str,
+    card: &CardView,
+    make: fn(usize) -> OptionsAction,
+) {
     let label = draw.look.i18n.tr("aio-model");
     let choice = Choice {
         id,
@@ -108,41 +123,90 @@ fn render_openai(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<OptionsAction>) {
     // The OpenAI card lists the key, the model, the loader, the URL and the tuning
     render_text(ui, &draw.look, "s-aio-openai", "OpenAI");
     let card_view = &draw.view.openai;
-    render_key(ui, draw, out, "s-aio-key-OpenAI", card_view, |t| OptionsAction::Key(Family::OpenAi, t));
-    render_model(ui, draw, out, "s-aio-openai-model", card_view, |i| OptionsAction::Model(Family::OpenAi, i));
+    render_key(ui, draw, out, "s-aio-key-OpenAI", card_view, |t| {
+        OptionsAction::Key(Family::OpenAi, t)
+    });
+    render_model(ui, draw, out, "s-aio-openai-model", card_view, |i| {
+        OptionsAction::Model(Family::OpenAi, i)
+    });
     let load = ("s-aio-load-models", "aio-load-models");
-    render_button(ui, &draw.look, out, load, OptionsAction::LoadModels, !draw.view.busy);
+    render_button(
+        ui,
+        &draw.look,
+        out,
+        load,
+        OptionsAction::LoadModels,
+        !draw.view.busy,
+    );
     render_url(ui, draw, out);
     render_tuning(ui, draw, out);
 }
 
 /// The Gemini card.
 fn render_gemini(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<OptionsAction>) {
+    // Card title, then the key box and the model picker of this family
     render_text(ui, &draw.look, "s-aio-gemini", "Gemini");
     let card_view = &draw.view.gemini;
-    render_key(ui, draw, out, "s-aio-key-Gemini", card_view, |t| OptionsAction::Key(Family::Gemini, t));
-    render_model(ui, draw, out, "s-aio-gemini-model", card_view, |i| OptionsAction::Model(Family::Gemini, i));
+    render_key(ui, draw, out, "s-aio-key-Gemini", card_view, |t| {
+        OptionsAction::Key(Family::Gemini, t)
+    });
+    render_model(ui, draw, out, "s-aio-gemini-model", card_view, |i| {
+        OptionsAction::Model(Family::Gemini, i)
+    });
 }
 
 /// The OpenRouter card.
 fn render_openrouter(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<OptionsAction>) {
+    // Card title, then the key box and the model picker of this family
     render_text(ui, &draw.look, "s-aio-openrouter", "OpenRouter");
     let card_view = &draw.view.openrouter;
-    render_key(ui, draw, out, "s-aio-key-OpenRouter", card_view, |t| OptionsAction::Key(Family::OpenRouter, t));
-    render_model(ui, draw, out, "s-aio-openrouter-model", card_view, |i| OptionsAction::Model(Family::OpenRouter, i));
+    render_key(ui, draw, out, "s-aio-key-OpenRouter", card_view, |t| {
+        OptionsAction::Key(Family::OpenRouter, t)
+    });
+    render_model(ui, draw, out, "s-aio-openrouter-model", card_view, |i| {
+        OptionsAction::Model(Family::OpenRouter, i)
+    });
 }
 
 /// The behaviour switches.
 fn render_behavior(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<OptionsAction>) {
     let b = draw.view.behavior;
-    render_switch(ui, &draw.look, out, ("s-aio-auto-region", "aio-auto-region"), b.auto_region, OptionsAction::AutoRegion);
-    render_switch(ui, &draw.look, out, ("s-aio-auto-analyze", "aio-auto-analyze"), b.auto_analyze, OptionsAction::AutoAnalyze);
-    render_switch(ui, &draw.look, out, ("s-aio-auto-copy", "aio-auto-copy"), b.auto_copy, OptionsAction::AutoCopy);
+    render_switch(
+        ui,
+        &draw.look,
+        out,
+        ("s-aio-auto-region", "aio-auto-region"),
+        b.auto_region,
+        OptionsAction::AutoRegion,
+    );
+    render_switch(
+        ui,
+        &draw.look,
+        out,
+        ("s-aio-auto-analyze", "aio-auto-analyze"),
+        b.auto_analyze,
+        OptionsAction::AutoAnalyze,
+    );
+    render_switch(
+        ui,
+        &draw.look,
+        out,
+        ("s-aio-auto-copy", "aio-auto-copy"),
+        b.auto_copy,
+        OptionsAction::AutoCopy,
+    );
 }
 
 /// The test button and its status line.
 fn render_test(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<OptionsAction>) {
-    render_button(ui, &draw.look, out, ("s-aio-test", "aio-test"), OptionsAction::Test, !draw.view.busy);
+    render_button(
+        ui,
+        &draw.look,
+        out,
+        ("s-aio-test", "aio-test"),
+        OptionsAction::Test,
+        !draw.view.busy,
+    );
     // The status line shows after a test or a load
     if let Some(status) = &draw.view.status {
         render_text(ui, &draw.look, "s-aio-status", status);
@@ -154,7 +218,9 @@ pub fn show_options(ui: &mut Ui, draw: &Draw<'_>) -> Vec<OptionsAction> {
     let mut out = Vec::new();
     // Keep room below the scroll area so the footer buttons never scroll away
     let room = (ui.available_height() - 44.0).max(80.0);
-    egui::ScrollArea::vertical().max_height(room).show(ui, |ui| render_body(ui, draw, &mut out));
+    egui::ScrollArea::vertical()
+        .max_height(room)
+        .show(ui, |ui| render_body(ui, draw, &mut out));
     render_footer(ui, draw, &mut out);
     out
 }
@@ -162,8 +228,22 @@ pub fn show_options(ui: &mut Ui, draw: &Draw<'_>) -> Vec<OptionsAction> {
 /// The Cancel and Save buttons, pinned under the scroll area.
 fn render_footer(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<OptionsAction>) {
     ui.horizontal(|ui| {
-        render_button(ui, &draw.look, out, ("s-aio-cancel", "aio-cancel"), OptionsAction::Cancel, true);
-        render_primary(ui, &draw.look, out, ("s-aio-save", "aio-save"), OptionsAction::Save, true);
+        render_button(
+            ui,
+            &draw.look,
+            out,
+            ("s-aio-cancel", "aio-cancel"),
+            OptionsAction::Cancel,
+            true,
+        );
+        render_primary(
+            ui,
+            &draw.look,
+            out,
+            ("s-aio-save", "aio-save"),
+            OptionsAction::Save,
+            true,
+        );
     });
 }
 

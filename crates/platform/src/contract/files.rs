@@ -1,7 +1,7 @@
 //! Contract suites for `FileSystem` and `FileWatcher`.
 
 use crate::error::PlatformError;
-use crate::fs::{FileSystem, FileWatcher, WatchEvent, WatchKind};
+use crate::fs::{FileSystem, FileWatcher, WatchEvent, WatchKind, WatchSpec};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -76,7 +76,7 @@ pub fn file_watcher(watcher: &dyn FileWatcher, folder: &Path, touch: &dyn Fn(&Pa
     let seen: Arc<Mutex<Vec<WatchEvent>>> = Arc::default();
     let sink = seen.clone();
     let handle = watcher
-        .watch(folder, ".png", Box::new(move |e| sink.lock().unwrap().push(e)))
+        .watch(folder, &WatchSpec::new("*.PNG"), Box::new(move |e| sink.lock().unwrap().push(e)))
         .unwrap();
 
     // a matching file is reported, a non-matching one is not
@@ -91,4 +91,27 @@ pub fn file_watcher(watcher: &dyn FileWatcher, folder: &Path, touch: &dyn Fn(&Pa
     drop(handle);
     touch(&folder.join("c.png"));
     assert_eq!(seen.lock().unwrap().len(), 1);
+}
+
+/// A recursive watch reports files in subfolders; a flat watch does not. `touch` creates the file and its parents.
+pub fn file_watcher_recursive(watcher: &dyn FileWatcher, folder: &Path, touch: &dyn Fn(&Path)) {
+    let deep = Arc::new(Mutex::new(Vec::<WatchEvent>::new()));
+    let flat = Arc::new(Mutex::new(Vec::<WatchEvent>::new()));
+    let (d, f) = (deep.clone(), flat.clone());
+    let spec = WatchSpec::new("shot?.png");
+    // one watch per mode over the same folder
+    let _deep = watcher
+        .watch(folder, &spec.clone().recursive(true), Box::new(move |e| d.lock().unwrap().push(e)))
+        .unwrap();
+    let _flat = watcher
+        .watch(folder, &spec, Box::new(move |e| f.lock().unwrap().push(e)))
+        .unwrap();
+
+    // a nested match and a nested non-match (`?` is exactly one char)
+    touch(&folder.join("sub").join("shot1.png"));
+    touch(&folder.join("sub").join("shot12.png"));
+    let deep_events = deep.lock().unwrap().clone();
+    assert_eq!(deep_events.len(), 1, "{deep_events:?}");
+    assert_eq!(deep_events[0].path, folder.join("sub").join("shot1.png"));
+    assert!(flat.lock().unwrap().is_empty(), "a flat watch ignores subfolders");
 }

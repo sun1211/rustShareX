@@ -392,8 +392,13 @@ pub fn plan_thumbnail_sheet(
     // The header takes space only when drawn
     let text_height = if shown_info.is_some() { info_height } else { 0 };
     let width = options.padding * 2 + first.width * columns + (columns - 1) * options.spacing;
-    let height =
-        options.padding * 3 + text_height + first.height * rows + rows.saturating_sub(1) * options.spacing;
+    let base = options.padding * 3 + text_height + first.height * rows;
+    // Without rows the `(rows - 1) * spacing` term is negative (`$TS` and the original subtract one spacing), never below zero
+    let height = if rows == 0 {
+        base.saturating_sub(options.spacing)
+    } else {
+        base + (rows - 1) * options.spacing
+    };
     let mut cells = Vec::new();
     let mut y = options.padding * 2 + text_height;
     // 3. Fill row by row, left to right

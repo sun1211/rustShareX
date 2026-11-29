@@ -143,3 +143,51 @@ pub fn hotkey_entries(list: &[Value]) -> Vec<serde_json::Value> {
         })
         .collect()
 }
+
+/// The watch folders of one task settings object as the watch-folders feature takes them.
+fn watch_owner(owner: serde_json::Value, own: &Value, effective: &Value) -> serde_json::Value {
+    // Each entry of the list becomes one folder; missing members read as empty or false
+    let folders: Vec<serde_json::Value> = member(own, "WatchFolderList")
+        .and_then(Value::as_array)
+        .unwrap_or(&[])
+        .iter()
+        .map(|folder| {
+            let text = |key: &str| member(folder, key).and_then(Value::as_str).unwrap_or("").to_owned();
+            let flag = |key: &str| member(folder, key).and_then(Value::as_bool).unwrap_or(false);
+            serde_json::json!({
+                "path": text("FolderPath"),
+                "filter": text("Filter"),
+                "includeSubdirectories": flag("IncludeSubdirectories"),
+                "moveFilesToScreenshotsFolder": flag("MoveFilesToScreenshotsFolder"),
+            })
+        })
+        .collect();
+    serde_json::json!({
+        "owner": owner,
+        "enabled": member(own, "WatchFolderEnabled").and_then(Value::as_bool).unwrap_or(false),
+        "folders": folders,
+        "settings": serde_json::to_value(effective).unwrap_or(serde_json::Value::Null),
+    })
+}
+
+/// The owners of watch folders: the default task settings first, then every workflow that has its own section.
+/// Each carries the effective settings its uploads run with (flow 13 §1).
+pub fn watch_owners(list: &[Value], defaults: &Value) -> Vec<serde_json::Value> {
+    let mut owners = vec![watch_owner(
+        serde_json::json!({ "kind": "default" }),
+        defaults,
+        defaults,
+    )];
+    // A workflow without its own section has no folders of its own
+    for (index, workflow) in list.iter().enumerate() {
+        // Only a workflow with a section can own folders
+        if let Some(task) = task_of(workflow) {
+            owners.push(watch_owner(
+                serde_json::json!({ "kind": "workflow", "index": index }),
+                task,
+                &effective(workflow, defaults),
+            ));
+        }
+    }
+    owners
+}

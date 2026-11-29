@@ -10,7 +10,7 @@ use crate::clipboard::{Clipboard, ClipboardKind};
 use crate::dialogs::{Dialogs, FileDialogOptions};
 use crate::displays::{DisplayInfo, Displays, DisplaysSink};
 use crate::error::{PlatformError, PlatformResult};
-use crate::fs::{DirEntry, FileStat, FileSystem, FileWatcher, WatchHandle, WatchSink};
+use crate::fs::{DirEntry, FileStat, FileSystem, FileWatcher, WatchHandle, WatchSink, WatchSpec};
 use crate::history_db::{HistoryDb, HistoryFilter, HistoryItem, HistoryRecord};
 use crate::input::{GlobalHotkeys, HotkeySink, HotkeyStatus, InputHooks, InputSynthesizer, MouseSink};
 use crate::integration::{Integration, IntegrationKind};
@@ -84,7 +84,7 @@ impl FileSystem for Unsupported {
 }
 
 impl FileWatcher for Unsupported {
-    fn watch(&self, _: &Path, _: &str, _: WatchSink) -> PlatformResult<Box<dyn WatchHandle>> {
+    fn watch(&self, _: &Path, _: &WatchSpec, _: WatchSink) -> PlatformResult<Box<dyn WatchHandle>> {
         no("fs.watch")
     }
 }

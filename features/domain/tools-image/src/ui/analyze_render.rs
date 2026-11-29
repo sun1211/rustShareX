@@ -2,7 +2,10 @@
 //! `analyze_model` (convention §8).
 
 use super::analyze_model::{AnalyzeAction, AnalyzeView};
-use super::widgets::{Choice, Field, Look, render_area, render_button, render_error, render_picture, render_primary, render_select, render_text};
+use super::widgets::{
+    Choice, Field, Look, render_area, render_button, render_error, render_picture, render_primary,
+    render_select, render_text,
+};
 use egui::{TextureHandle, Ui, Vec2};
 use sx_ui_kit::widgets::TextKind;
 
@@ -19,8 +22,22 @@ pub struct Draw<'a> {
 /// The two pick buttons.
 fn render_pickers(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<AnalyzeAction>) {
     let enabled = !draw.view.busy;
-    render_button(ui, &draw.look, out, ("s-ai-region", "ai-region"), AnalyzeAction::Region, enabled);
-    render_button(ui, &draw.look, out, ("s-ai-image", "ai-image"), AnalyzeAction::Image, enabled);
+    render_button(
+        ui,
+        &draw.look,
+        out,
+        ("s-ai-region", "ai-region"),
+        AnalyzeAction::Region,
+        enabled,
+    );
+    render_button(
+        ui,
+        &draw.look,
+        out,
+        ("s-ai-image", "ai-image"),
+        AnalyzeAction::Image,
+        enabled,
+    );
 }
 
 /// The empty-frame hint.
@@ -72,18 +89,51 @@ fn render_input(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<AnalyzeAction>, prom
     render_preset(ui, draw, out);
     render_prompt(ui, draw, prompt);
     let analyze = ("s-ai-analyze", "ai-analyze");
-    render_primary(ui, &draw.look, out, analyze, AnalyzeAction::Analyze, draw.view.can_analyze);
+    render_primary(
+        ui,
+        &draw.look,
+        out,
+        analyze,
+        AnalyzeAction::Analyze,
+        draw.view.can_analyze,
+    );
 }
 
 /// The result header with its buttons.
 fn render_header(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<AnalyzeAction>) {
     // The header is a row of buttons and the picture name
-    render_text(ui, &draw.look, "s-ai-result-title", &draw.look.i18n.tr("ai-result"));
+    render_text(
+        ui,
+        &draw.look,
+        "s-ai-result-title",
+        &draw.look.i18n.tr("ai-result"),
+    );
     let enabled = !draw.view.busy;
-    render_button(ui, &draw.look, out, ("s-ai-options", "ai-options"), AnalyzeAction::Options, enabled);
-    render_button(ui, &draw.look, out, ("s-ai-reload", "ai-reload"), AnalyzeAction::Reload, true);
+    render_button(
+        ui,
+        &draw.look,
+        out,
+        ("s-ai-options", "ai-options"),
+        AnalyzeAction::Options,
+        enabled,
+    );
+    render_button(
+        ui,
+        &draw.look,
+        out,
+        ("s-ai-reload", "ai-reload"),
+        AnalyzeAction::Reload,
+        true,
+    );
     let copy = ("s-ai-copy", "ai-copy");
-    render_button(ui, &draw.look, out, copy, AnalyzeAction::Copy, draw.view.has_result);
+    render_button(
+        ui,
+        &draw.look,
+        out,
+        copy,
+        AnalyzeAction::Copy,
+        draw.view.has_result,
+    );
 }
 
 /// The result box.
@@ -119,7 +169,12 @@ fn render_output(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<AnalyzeAction>, tex
 }
 
 /// The whole window; returns what the user asked for.
-pub fn show_analyze(ui: &mut Ui, draw: &Draw<'_>, prompt: &mut String, result: &mut String) -> Vec<AnalyzeAction> {
+pub fn show_analyze(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    prompt: &mut String,
+    result: &mut String,
+) -> Vec<AnalyzeAction> {
     // The header, the picture, the prompt and the answer are drawn in this order
     let mut out = Vec::new();
     ui.horizontal_top(|ui| {

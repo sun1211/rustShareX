@@ -799,6 +799,7 @@ fn the_url_and_text_jobs_ask_for_their_input_and_a_downloaded_file_is_what_uploa
 /// Covers: [F-UP-14]
 #[test]
 fn the_response_window_is_opened_for_a_task_and_the_response_text_is_kept() {
+    // The upload keeps the response text; show_response sets and clears the task of the window
     let (mut r, _port, _up) = up_rig(F::empty(), base(), &[], true, |_, _| {
         Ok(Attempt {
             url: Some("http://h/1".to_owned()),

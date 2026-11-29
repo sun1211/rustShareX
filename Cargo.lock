@@ -6423,17 +6423,21 @@ dependencies = [
  "sx-e2e-client",
  "sx-editor-core",
  "sx-effects",
+ "sx-feature-actions-toolbar",
  "sx-feature-auto-capture",
  "sx-feature-capture",
  "sx-feature-editor",
  "sx-feature-effects",
+ "sx-feature-history",
  "sx-feature-hotkeys",
  "sx-feature-logs",
  "sx-feature-main-window",
  "sx-feature-notifications",
  "sx-feature-permissions",
  "sx-feature-pin",
+ "sx-feature-print",
  "sx-feature-recording",
+ "sx-feature-remote-storage",
  "sx-feature-scrolling",
  "sx-feature-settings",
  "sx-feature-tasks",
@@ -6445,6 +6449,7 @@ dependencies = [
  "sx-feature-update",
  "sx-feature-upload",
  "sx-feature-viewer",
+ "sx-feature-watch-folders",
  "sx-feature-workflows",
  "sx-geometry",
  "sx-hotkeys-model",
@@ -6458,6 +6463,7 @@ dependencies = [
  "sx-shell",
  "sx-stitching",
  "sx-tools-data",
+ "sx-uploaders",
  "zip",
 ]
 
@@ -6872,6 +6878,7 @@ dependencies = [
  "sx-config",
  "sx-contracts",
  "sx-feature-actions",
+ "sx-feature-actions-toolbar",
  "sx-feature-appearance",
  "sx-feature-auto-capture",
  "sx-feature-capture",
@@ -6886,9 +6893,11 @@ dependencies = [
  "sx-feature-notifications",
  "sx-feature-permissions",
  "sx-feature-pin",
+ "sx-feature-print",
  "sx-feature-recent",
  "sx-feature-recording",
  "sx-feature-recovery",
+ "sx-feature-remote-storage",
  "sx-feature-scrolling",
  "sx-feature-settings",
  "sx-feature-tasks",
@@ -6899,6 +6908,7 @@ dependencies = [
  "sx-feature-update",
  "sx-feature-upload",
  "sx-feature-viewer",
+ "sx-feature-watch-folders",
  "sx-feature-workflows",
  "sx-hotkeys-model",
  "sx-kernel",
@@ -6943,6 +6953,8 @@ name = "sx-config"
 version = "0.0.0"
 dependencies = [
  "serde",
+ "serde_json",
+ "sha2 0.10.9",
  "sx-sharex-json",
  "thiserror 2.0.21",
 ]
@@ -7016,6 +7028,22 @@ dependencies = [
  "sx-kernel",
  "sx-platform",
  "sx-tokens",
+]
+
+[[package]]
+name = "sx-feature-actions-toolbar"
+version = "0.0.0"
+dependencies = [
+ "egui",
+ "egui_kittest",
+ "serde",
+ "serde_json",
+ "sx-contracts",
+ "sx-feature-actions-toolbar",
+ "sx-kernel",
+ "sx-menu-model",
+ "sx-shell",
+ "sx-ui-kit",
 ]
 
 [[package]]
@@ -7120,12 +7148,18 @@ dependencies = [
 name = "sx-feature-history"
 version = "0.0.0"
 dependencies = [
+ "egui",
+ "egui_kittest",
  "serde",
  "serde_json",
  "sx-contracts",
+ "sx-feature-history",
+ "sx-feature-jobs",
  "sx-history-format",
  "sx-kernel",
  "sx-platform",
+ "sx-shell",
+ "sx-ui-kit",
 ]
 
 [[package]]
@@ -7251,6 +7285,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "sx-feature-print"
+version = "0.0.0"
+dependencies = [
+ "egui",
+ "egui_kittest",
+ "serde",
+ "serde_json",
+ "sx-codecs",
+ "sx-contracts",
+ "sx-feature-print",
+ "sx-kernel",
+ "sx-platform",
+ "sx-shell",
+ "sx-ui-kit",
+]
+
+[[package]]
 name = "sx-feature-recent"
 version = "0.0.0"
 dependencies = [
@@ -7292,6 +7343,23 @@ dependencies = [
  "sx-kernel",
  "sx-platform",
  "tracing",
+]
+
+[[package]]
+name = "sx-feature-remote-storage"
+version = "0.0.0"
+dependencies = [
+ "egui",
+ "egui_kittest",
+ "serde",
+ "serde_json",
+ "sx-contracts",
+ "sx-feature-remote-storage",
+ "sx-kernel",
+ "sx-platform",
+ "sx-shell",
+ "sx-ui-kit",
+ "sx-uploaders",
 ]
 
 [[package]]
@@ -7385,11 +7453,14 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "sx-beautify",
  "sx-codecs",
+ "sx-color",
  "sx-contracts",
  "sx-feature-tools-image",
  "sx-kernel",
  "sx-platform",
+ "sx-raster",
  "sx-shell",
  "sx-tools-data",
  "sx-tools-image",
@@ -7402,11 +7473,14 @@ version = "0.0.0"
 dependencies = [
  "egui",
  "egui_kittest",
+ "png 0.17.16",
  "serde",
  "serde_json",
+ "sx-codecs",
  "sx-color",
  "sx-contracts",
  "sx-feature-tools-screen",
+ "sx-geometry",
  "sx-kernel",
  "sx-platform",
  "sx-sharex-json",
@@ -7489,6 +7563,18 @@ dependencies = [
  "sx-raster",
  "sx-shell",
  "sx-ui-kit",
+]
+
+[[package]]
+name = "sx-feature-watch-folders"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sx-config",
+ "sx-contracts",
+ "sx-kernel",
+ "sx-platform",
 ]
 
 [[package]]

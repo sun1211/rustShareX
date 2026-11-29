@@ -500,7 +500,7 @@ fn upload_path(env: &Env<'_>, s: &Settings, file_name: &str) -> String {
 }
 
 /// Original: `GenerateURL`.
-fn generate_url(s: &Settings, path: &str) -> String {
+pub fn generate_url(s: &Settings, path: &str) -> String {
     // No endpoint or bucket, no address
     if s.endpoint.is_empty() || s.bucket.is_empty() {
         return String::new();

@@ -6,8 +6,8 @@ use sx_kernel::i18n::I18n;
 use sx_ui_kit::a11y;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::widgets::{
-    ButtonVariant, SelectOption, SelectSpec, TextAreaSpec, TextFieldSpec, TextKind, ToggleKind, button, select,
-    text_area, text_field, toggle,
+    ButtonVariant, SelectOption, SelectSpec, TextAreaSpec, TextFieldSpec, TextKind, ToggleKind, button,
+    select, text_area, text_field, toggle,
 };
 
 /// The theme and the translations a window is drawn with.
@@ -72,7 +72,7 @@ pub fn render_switch<A>(
     out: &mut Vec<A>,
     (id, key): (&str, &str),
     value: bool,
-    make: fn(bool) -> A,
+    make: impl Fn(bool) -> A,
 ) {
     let label = look.i18n.tr(key);
     let mut on = value;
@@ -101,7 +101,13 @@ pub struct Choice<'a> {
 }
 
 /// A select box that reports the chosen index through `make`.
-pub fn render_select<A>(ui: &mut Ui, look: &Look<'_>, out: &mut Vec<A>, choice: &Choice<'_>, make: fn(usize) -> A) {
+pub fn render_select<A>(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    out: &mut Vec<A>,
+    choice: &Choice<'_>,
+    make: impl Fn(usize) -> A,
+) {
     let options: Vec<SelectOption<'_>> = choice
         .options
         .iter()
@@ -148,7 +154,7 @@ pub fn render_field<A>(
     out: &mut Vec<A>,
     field: &Field<'_>,
     value: &str,
-    make: fn(String) -> A,
+    make: impl Fn(String) -> A,
 ) {
     let spec = TextFieldSpec {
         id: field.id,
@@ -167,7 +173,14 @@ pub fn render_field<A>(
 }
 
 /// A multi-line text box over `text`.
-pub fn render_area(ui: &mut Ui, look: &Look<'_>, field: &Field<'_>, rows: usize, read_only: bool, text: &mut String) {
+pub fn render_area(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    field: &Field<'_>,
+    rows: usize,
+    read_only: bool,
+    text: &mut String,
+) {
     let spec = TextAreaSpec {
         id: field.id,
         label: field.label,
@@ -202,4 +215,103 @@ pub fn upload(ctx: &egui::Context, name: &str, bytes: &[u8]) -> Option<TextureHa
     let size = [image.width() as usize, image.height() as usize];
     let color = egui::ColorImage::from_rgba_unmultiplied(size, image.data());
     Some(ctx.load_texture(name, color, egui::TextureOptions::LINEAR))
+}
+
+/// A check box that reports the new value through `make`.
+pub fn render_check<A>(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    out: &mut Vec<A>,
+    (id, key): (&str, &str),
+    value: bool,
+    make: impl Fn(bool) -> A,
+) {
+    let label = look.i18n.tr(key);
+    let mut on = value;
+    // A flip reports the new value
+    if toggle(ui, look.theme, id, &label, &mut on, ToggleKind::Checkbox, true).changed() {
+        out.push(make(on));
+    }
+}
+
+/// A number box with spinner buttons that reports the edited value through `make`.
+pub fn render_number<A>(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    out: &mut Vec<A>,
+    (id, key): (&str, &str),
+    range: (f64, f64, f64),
+    value: f64,
+    make: impl Fn(f64) -> A,
+) {
+    let label = look.i18n.tr(key);
+    let spec = sx_ui_kit::widgets::NumberFieldSpec {
+        id,
+        label: &label,
+        min: range.0,
+        max: range.1,
+        step: range.2,
+        enabled: true,
+        width: 110.0,
+    };
+    let mut edited = value;
+    // An edit reports the new number
+    if sx_ui_kit::widgets::number_field(ui, look.theme, &spec, &mut edited).changed() {
+        out.push(make(edited));
+    }
+}
+
+/// A slider that reports the moved value through `make`.
+pub fn render_slider<A>(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    out: &mut Vec<A>,
+    (id, key): (&str, &str),
+    range: (f64, f64),
+    value: f64,
+    make: impl Fn(f64) -> A,
+) {
+    let label = look.i18n.tr(key);
+    let spec = sx_ui_kit::widgets::SliderSpec {
+        id,
+        label: &label,
+        min: range.0,
+        max: range.1,
+        step: 1.0,
+        suffix: "",
+        show_value: true,
+        enabled: true,
+        width: 300.0,
+    };
+    let mut moved = value;
+    // A move reports the new value
+    if sx_ui_kit::widgets::slider(ui, look.theme, &spec, &mut moved).changed() {
+        out.push(make(moved));
+    }
+}
+
+/// A radio group whose option ids are `<id>-<name>`; reports the picked index through `make`.
+pub fn render_radio<A>(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    out: &mut Vec<A>,
+    (id, key): (&str, &str),
+    options: &[(String, String)],
+    value: usize,
+    make: impl Fn(usize) -> A,
+) {
+    let label = look.i18n.tr(key);
+    let list: Vec<sx_ui_kit::widgets::RadioOption<'_>> = options
+        .iter()
+        .map(|(oid, text)| sx_ui_kit::widgets::RadioOption {
+            id: oid,
+            label: text,
+            enabled: true,
+        })
+        .collect();
+    let mut selected = value;
+    // A pick reports the new index
+    if sx_ui_kit::widgets::radio_group(ui, look.theme, id, &label, &list, &mut selected) {
+        out.push(make(selected));
+    }
 }

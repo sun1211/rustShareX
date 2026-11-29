@@ -389,6 +389,8 @@ impl RemoteSession for FakeRemoteSession {
                     out.push(RemoteEntry {
                         name: name.rsplit('/').next().unwrap_or(name).to_owned(),
                         is_directory,
+                        size: s.files.get(name).map(|f| f.len() as u64),
+                        modified_ms: None,
                     });
                 }
             }
@@ -434,6 +436,55 @@ impl RemoteSession for FakeRemoteSession {
             }
             // Neither a file nor a folder.
             Err(PlatformError::NotFound(remote_path.to_owned()))
+        })
+    }
+
+    fn download(&mut self, remote_path: &str) -> PlatformResult<Vec<u8>> {
+        absolute(remote_path)?;
+        self.with(|s| {
+            // Only files have content; anything else is not there
+            s.files
+                .get(remote_path)
+                .cloned()
+                .ok_or_else(|| PlatformError::NotFound(remote_path.to_owned()))
+        })
+    }
+
+    fn rename(&mut self, from: &str, to: &str) -> PlatformResult<()> {
+        absolute(from)?;
+        absolute(to)?;
+        self.with(|s| {
+            // The target folder must exist
+            if !s.dirs.contains(parent_of(to)) {
+                return Err(PlatformError::NotFound(parent_of(to).to_owned()));
+            }
+            // A file moves with its content
+            if let Some(bytes) = s.files.remove(from) {
+                s.files.insert(to.to_owned(), bytes);
+                return Ok(());
+            }
+            // A folder moves with everything below it
+            if s.dirs.remove(from) {
+                let prefix = format!("{from}/");
+                let moved: Vec<String> = s.files.keys().filter(|k| k.starts_with(&prefix)).cloned().collect();
+                // Every file below changes its prefix
+                for key in moved {
+                    // A key that was listed may have gone meanwhile; only live ones move
+                    if let Some(bytes) = s.files.remove(&key) {
+                        s.files.insert(format!("{to}/{}", &key[prefix.len()..]), bytes);
+                    }
+                }
+                let nested: Vec<String> = s.dirs.iter().filter(|d| d.starts_with(&prefix)).cloned().collect();
+                // Every folder below changes its prefix too
+                for dir in nested {
+                    s.dirs.remove(&dir);
+                    s.dirs.insert(format!("{to}/{}", &dir[prefix.len()..]));
+                }
+                s.dirs.insert(to.to_owned());
+                return Ok(()); // the whole folder is renamed
+            }
+            // Neither a file nor a folder
+            Err(PlatformError::NotFound(from.to_owned()))
         })
     }
 

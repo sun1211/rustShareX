@@ -19,6 +19,7 @@ const OPTIONS: &str = "analyze-options";
 
 /// Runs `body` on an app with one fixture picture in the personal folder.
 fn run(body: impl FnOnce(&mut Session, PathBuf) -> Result<(), String>) {
+    // Launch the app with mock providers so no network is touched
     let options = SessionOptions {
         app: env!("CARGO_BIN_EXE_sharex-desktop").into(),
         mock_providers: true,
@@ -87,6 +88,7 @@ fn the_remover_opens_empty_with_its_actions_disabled() {
         assert!(is_disabled(s, REMOVER, "s-bgr-save-as"));
         // The other controls exist
         let ids = test_ids_in(&s.client.inspect(REMOVER)?);
+        // Each remaining control must be present in the window tree
         for id in [
             "s-bgr-browse",
             "s-bgr-refresh",

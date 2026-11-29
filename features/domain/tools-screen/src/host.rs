@@ -170,6 +170,7 @@ pub struct ScreenToolsHost {
     picker: ScreenColorPickerService,
     ruler: RulerService,
     highlighter: Option<MouseHighlighterService>,
+    system: Option<crate::system::SystemTools>,
     hub: ScreenToolsHub,
 }
 
@@ -189,6 +190,7 @@ impl ScreenToolsHost {
             picker,
             ruler,
             highlighter: None,
+            system: None,
             hub: ScreenToolsHub::new(),
         }
     }
@@ -197,6 +199,21 @@ impl ScreenToolsHost {
     pub fn with_highlighter(mut self, highlighter: MouseHighlighterService) -> Self {
         self.highlighter = Some(highlighter);
         self
+    }
+
+    /// Adds the system tools (window tools, clipboard viewer, network monitor).
+    pub fn with_system(mut self, system: crate::system::SystemTools) -> Self {
+        let hub = self.hub.clone();
+        let wake = system.hub.clone();
+        // The windows redraw on the screen hub's wake as well as on the system hub's
+        wake.set_waker(Arc::new(move || hub.wake()));
+        self.system = Some(system);
+        self
+    }
+
+    /// The system tools, when the host has them.
+    pub fn system(&self) -> Option<&crate::system::SystemTools> {
+        self.system.as_ref()
     }
 
     /// The ruler service.
@@ -237,7 +254,7 @@ impl Serialize for WindowsEnv {
 }
 
 /// The host of the context.
-fn host(ctx: &Ctx) -> Result<ScreenToolsHost, CommandError> {
+pub(crate) fn host(ctx: &Ctx) -> Result<ScreenToolsHost, CommandError> {
     Ok(ctx.read::<WindowsEnv>()?.0.clone())
 }
 
@@ -541,6 +558,8 @@ impl Feature for ToolsScreenWindows {
         ins.command::<OpenHighlighter>()?;
         ins.command::<CloseHighlighter>()?;
         ins.command::<ToggleHighlighter>()?;
+        // The system tool commands answer with a failure on a host built without the tools
+        crate::system::commands::install(ins)?;
         ins.job_handler(JobHandler {
             job: JobKind::ColorPicker,
             command: "tools_screen.color.open",

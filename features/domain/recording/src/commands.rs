@@ -129,6 +129,8 @@ pub struct RecordingDeps {
     pending: Mutex<HashMap<u64, Outcome>>,
     next_run: AtomicU64,
     next_task: AtomicU64,
+    /// The start the setup bar waits to continue (method, output, task settings).
+    setup_pending: Mutex<Option<(StartMethod, RecordingOutput, Value)>>,
     /// What the recorder last told its listener; `recording.refresh` copies it into the state.
     live: Arc<Mutex<Live>>,
 }
@@ -194,6 +196,7 @@ impl RecordingDeps {
             pending: Mutex::default(),
             next_run: AtomicU64::new(1),
             next_task: AtomicU64::new(1),
+            setup_pending: Mutex::default(),
             live,
         }
     }
@@ -282,6 +285,13 @@ pub struct RecordingState {
     pub countdown: Option<u32>,
     /// How far the second pass of a GIF or two-pass recording is (0..=100).
     pub encoding_percent: Option<u8>,
+    /// How often the setup bar was asked for; the window opens when it grows.
+    pub setup_opens: u32,
+    /// How often the FFmpeg options window was asked for.
+    pub options_opens: u32,
+    /// The task settings the waiting setup bar edits (the window reads its draft from them).
+    #[serde(skip)]
+    pub setup_settings: Value,
     /// The text to show for the last failure or refusal (FFmpeg's own words, so it may name a path: not inspectable).
     #[serde(skip)]
     pub notice: Option<String>,
@@ -377,10 +387,41 @@ fn start(
     toggle: bool,
     p: StartParams,
 ) -> Result<Started, CommandError> {
+    start_inner(ctx, method, output, toggle, p, false)
+}
+
+/// Whether the task settings ask for the setup bar before the recording (`ScreenRecordShowBar` set explicitly).
+fn wants_setup_bar(settings: &Value) -> bool {
+    settings
+        .pointer("/CaptureSettings/ScreenRecordShowBar")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+}
+
+/// [`start`], where `skip_setup` is set once the setup bar has been answered.
+fn start_inner(
+    ctx: &mut Ctx,
+    method: StartMethod,
+    output: RecordingOutput,
+    toggle: bool,
+    p: StartParams,
+    skip_setup: bool,
+) -> Result<Started, CommandError> {
     let deps = Arc::clone(&ctx.read::<RecordingEnv>()?.0);
     // The second press of a toggle hotkey stops the running recording
     if toggle && is_recording_active(deps.recorder.state()) {
         deps.recorder.stop();
+        return Ok(Started { run: None });
+    }
+    // The setup bar comes first when the settings ask for it; Record continues the start
+    if !skip_setup && wants_setup_bar(&p.settings) && !is_recording_active(deps.recorder.state()) {
+        let shown = p.settings.clone();
+        *deps.setup_pending.lock().unwrap_or_else(PoisonError::into_inner) = Some((method, output, p.settings));
+        ctx.write::<RecordingState, _>(|s| {
+            s.setup_settings = shown;
+            s.setup_opens = s.setup_opens.saturating_add(1);
+        })?;
+        // The recording starts when the bar answers Record
         return Ok(Started { run: None });
     }
     let settings = RecordingSettings::from_json(&p.settings);
@@ -625,6 +666,80 @@ fn reason(why: &NotStarted) -> &'static str {
     }
 }
 
+/// Opens the setup bar's window.
+pub struct OpenSetup;
+
+impl Command for OpenSetup {
+    const ID: &'static str = "recording.open_setup";
+    type Params = NoParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.recording.open_setup")
+    }
+
+    fn run(ctx: &mut Ctx, _p: NoParams) -> Result<(), CommandError> {
+        ctx.write::<RecordingState, _>(|s| s.setup_opens = s.setup_opens.saturating_add(1))
+    }
+}
+
+/// Opens the FFmpeg options window.
+pub struct OpenOptions;
+
+impl Command for OpenOptions {
+    const ID: &'static str = "recording.open_options";
+    type Params = NoParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.recording.open_options")
+    }
+
+    fn run(ctx: &mut Ctx, _p: NoParams) -> Result<(), CommandError> {
+        ctx.write::<RecordingState, _>(|s| s.options_opens = s.options_opens.saturating_add(1))
+    }
+}
+
+/// The setup bar's Record: the waiting start continues.
+pub struct SetupRecord;
+
+impl Command for SetupRecord {
+    const ID: &'static str = "recording.setup_record";
+    type Params = NoParams;
+    type Output = Started;
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.recording.setup_record")
+    }
+
+    fn run(ctx: &mut Ctx, _p: NoParams) -> Result<Started, CommandError> {
+        let deps = Arc::clone(&ctx.read::<RecordingEnv>()?.0);
+        let pending = deps.setup_pending.lock().unwrap_or_else(PoisonError::into_inner).take();
+        // Nothing waits (the bar was opened by hand): the default region recording starts
+        let (method, output, settings) = pending.unwrap_or((StartMethod::Region, RecordingOutput::Video, Value::Null));
+        start_inner(ctx, method, output, false, StartParams { settings }, true)
+    }
+}
+
+/// The setup bar's Cancel (or Escape): the waiting start is dropped.
+pub struct SetupCancel;
+
+impl Command for SetupCancel {
+    const ID: &'static str = "recording.setup_cancel";
+    type Params = NoParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.recording.setup_cancel")
+    }
+
+    fn run(ctx: &mut Ctx, _p: NoParams) -> Result<(), CommandError> {
+        let deps = Arc::clone(&ctx.read::<RecordingEnv>()?.0);
+        *deps.setup_pending.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        Ok(())
+    }
+}
+
 /// The recording job ended: a delivered file becomes a `FileCaptured` event.
 pub struct RecordingDone;
 
@@ -695,6 +810,10 @@ impl Command for RecordingDone {
                 message: message.clone(),
             });
         }
+        // No FFmpeg: the prompt offers the download or a file (S-NEW-06)
+        if matches!(outcome, Outcome::NotStarted(NotStarted::Ffmpeg)) {
+            crate::ffmpeg::commands::ensure(ctx)?;
+        }
         ctx.write::<RecordingState, _>(|s| {
             s.running = false;
             s.notice = notice;
@@ -730,6 +849,10 @@ pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     ins.command::<Abort>()?;
     // The completion only the job may send
     ins.command::<RecordingDone>()?;
+    ins.command::<OpenSetup>()?;
+    ins.command::<OpenOptions>()?;
+    ins.command::<SetupRecord>()?;
+    ins.command::<SetupCancel>()?;
     ins.command::<Refresh>()?;
     Ok(())
 }

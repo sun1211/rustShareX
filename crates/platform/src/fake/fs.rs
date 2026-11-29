@@ -3,7 +3,7 @@
 use super::lock;
 use crate::error::{PlatformError, PlatformResult};
 use crate::fs::{
-    DirEntry, FileStat, FileSystem, FileWatcher, Paths, WatchEvent, WatchHandle, WatchKind, WatchSink,
+    DirEntry, FileStat, FileSystem, FileWatcher, Paths, WatchEvent, WatchHandle, WatchKind, WatchSink, WatchSpec,
 };
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -264,7 +264,7 @@ impl FileSystem for MemoryFileSystem {
     }
 }
 
-type Sinks = Vec<(PathBuf, String, WatchSink)>;
+type Sinks = Vec<(PathBuf, WatchSpec, WatchSink)>;
 
 /// A watcher the test drives with `emit`; dropping the handle stops delivery.
 #[derive(Clone, Default)]
@@ -294,20 +294,25 @@ impl ManualWatcher {
         Self::default()
     }
 
-    /// Reports a change to every live watch whose folder contains `path` and whose suffix matches.
+    /// Reports a change to every live watch whose folder contains `path` and whose filter matches (any depth when recursive).
     pub fn emit(&self, path: &Path, kind: WatchKind) {
         let sinks = lock(&self.sinks);
         let live = lock(&self.live).clone();
         let ids = lock(&self.ids).clone();
         // The index of a sink is its position; only live ones deliver.
-        for (i, (folder, suffix, sink)) in sinks.iter().enumerate() {
-            let inside = path.parent() == Some(folder.as_path());
+        for (i, (folder, spec, sink)) in sinks.iter().enumerate() {
+            // A recursive watch takes any depth below its folder, a flat one only the direct children
+            let inside = if spec.recursive {
+                path.starts_with(folder)
+            } else {
+                path.parent() == Some(folder.as_path())
+            };
             let name = path
                 .file_name()
                 .map(|f| f.to_string_lossy().into_owned())
                 .unwrap_or_default();
-            // Deliver only for live watches in the folder with a matching suffix.
-            if ids.get(i).is_some_and(|id| live.contains(id)) && inside && name.ends_with(suffix.as_str()) {
+            // Deliver only for live watches in the folder passing the filter.
+            if ids.get(i).is_some_and(|id| live.contains(id)) && inside && spec.matches(&name) {
                 sink(WatchEvent {
                     path: path.to_path_buf(),
                     kind,
@@ -318,14 +323,14 @@ impl ManualWatcher {
 }
 
 impl FileWatcher for ManualWatcher {
-    fn watch(&self, folder: &Path, suffix: &str, sink: WatchSink) -> PlatformResult<Box<dyn WatchHandle>> {
+    fn watch(&self, folder: &Path, spec: &WatchSpec, sink: WatchSink) -> PlatformResult<Box<dyn WatchHandle>> {
         // Ids and sinks stay in step so a handle can switch its watch off.
         let id = {
             let mut next = lock(&self.next);
             *next += 1;
             *next
         };
-        lock(&self.sinks).push((folder.to_path_buf(), suffix.to_owned(), sink));
+        lock(&self.sinks).push((folder.to_path_buf(), spec.clone(), sink));
         lock(&self.ids).push(id);
         lock(&self.live).push(id);
         Ok(Box::new(Handle {

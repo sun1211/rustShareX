@@ -100,14 +100,14 @@ fn s_shell_08_s_com_10_toast_notification() {
 
 /// Covers: [D20][S-SHELL-09] actions toolbar
 #[test]
-#[ignore = "the actions toolbar window is not built yet (R9-07)"]
+#[ignore = "the actions toolbar window is built (R9-07, kittest-verified) but this case is not ported to the channel yet"]
 fn s_shell_09_actions_toolbar() {
     panic!("not ported yet: see the ignore reason");
 }
 
 /// Covers: [D20][S-SHELL-10] actions toolbar editor
 #[test]
-#[ignore = "the actions toolbar editor is not built yet (R9-07)"]
+#[ignore = "the actions toolbar editor is built (R9-07, kittest-verified) but this case is not ported to the channel yet"]
 fn s_shell_10_actions_toolbar_editor() {
     panic!("not ported yet: see the ignore reason");
 }
@@ -128,7 +128,7 @@ fn s_shell_12_quick_task_menu() {
 
 /// Covers: [D20][S-SHELL-13] quick task menu editor
 #[test]
-#[ignore = "the quick task menu editor is not built yet (R9-07)"]
+#[ignore = "the quick task menu editor is built (R9-07, kittest-verified) but this case is not ported to the channel yet"]
 fn s_shell_13_quick_task_menu_editor() {
     panic!("not ported yet: see the ignore reason");
 }

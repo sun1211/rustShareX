@@ -170,7 +170,9 @@ fn start_with(s: &mut Session, task_settings: Value) -> Result<(), String> {
 #[test]
 fn stop_keeps_the_recorded_file_and_closes_the_bar() {
     // A failed case poisons the lock; the next one still runs
-    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _turn = ONE_AT_A_TIME
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     run_test(&APP, &options(), "recording_bar", "stop", |s| {
         let since = std::time::SystemTime::now();
         start(s)?;
@@ -205,7 +207,11 @@ fn wait_bar_state(s: &mut Session, text: &str) -> Result<(), String> {
 /// The accessible label of a bar control.
 fn bar_label(s: &mut Session, id: &str) -> Option<String> {
     let tree = s.client.inspect("recorder-bar").ok()?;
-    let node = tree["nodes"].as_array()?.iter().find(|n| n["id"].as_str() == Some(id))?.clone();
+    let node = tree["nodes"]
+        .as_array()?
+        .iter()
+        .find(|n| n["id"].as_str() == Some(id))?
+        .clone();
     node["label"].as_str().map(str::to_owned)
 }
 
@@ -214,18 +220,34 @@ fn bar_label(s: &mut Session, id: &str) -> Option<String> {
 #[test]
 fn controls_argv_pause_resume_and_a_joined_file() {
     // A failed case poisons the lock; the next one still runs
-    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _turn = ONE_AT_A_TIME
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     run_test(&APP, &options(), "recording_bar", "pause", |s| {
         let personal = s.personal_folder.clone();
         let since = std::time::SystemTime::now();
         let before = ffmpeg_runs(&personal).len();
         start(s)?;
         // 1. Every control of the design section is drawn
-        for id in ["rec-handle", "rec-indicator", "rec-state", "rec-timer", "rec-stop", "rec-pause", "rec-restart", "rec-abort"] {
+        for id in [
+            "rec-handle",
+            "rec-indicator",
+            "rec-state",
+            "rec-timer",
+            "rec-stop",
+            "rec-pause",
+            "rec-restart",
+            "rec-abort",
+        ] {
             assert!(bar_has(s, id), "the bar draws no {id}");
         }
         // 2. The argv records the region: macOS grabs the whole screen and crops it
-        let first = ffmpeg_runs(&personal).into_iter().skip(before).find(|a| a.iter().any(|x| x == "-i")).unwrap_or_default().join(" ");
+        let first = ffmpeg_runs(&personal)
+            .into_iter()
+            .skip(before)
+            .find(|a| a.iter().any(|x| x == "-i"))
+            .unwrap_or_default()
+            .join(" ");
         assert!(first.contains("crop=200:120:0:0"), "argv: {first}");
         // 3. Pause shows Paused and the button offers Resume
         click_bar(s, "rec-pause")?;
@@ -246,7 +268,9 @@ fn controls_argv_pause_resume_and_a_joined_file() {
                 .any(|argv| argv.iter().any(|a| a == "concat"));
             joined.then_some(())
         })?;
-        wait_for(Duration::from_secs(20), "the bar gone", || bar_state(s).is_none().then_some(()))?;
+        wait_for(Duration::from_secs(20), "the bar gone", || {
+            bar_state(s).is_none().then_some(())
+        })?;
         let files = media_files(&personal, since);
         assert_eq!(files.len(), 1, "files: {files:?}");
         Ok(())
@@ -258,7 +282,9 @@ fn controls_argv_pause_resume_and_a_joined_file() {
 #[test]
 fn abort_asks_inline_cancel_keeps_recording_abort_ends_it() {
     // A failed case poisons the lock; the next one still runs
-    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _turn = ONE_AT_A_TIME
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     run_test(&APP, &options(), "recording_bar", "confirm", |s| {
         let personal = s.personal_folder.clone();
         let since = std::time::SystemTime::now();
@@ -267,16 +293,25 @@ fn abort_asks_inline_cancel_keeps_recording_abort_ends_it() {
         start_with(s, task)?;
         // 1. Abort asks instead of ending the recording
         click_bar(s, "rec-abort")?;
-        wait_for(Duration::from_secs(10), "the confirmation", || bar_has(s, "rec-confirm").then_some(()))?;
+        wait_for(Duration::from_secs(10), "the confirmation", || {
+            bar_has(s, "rec-confirm").then_some(())
+        })?;
         // 2. Cancel keeps recording
         click_bar(s, "rec-confirm-cancel")?;
         wait_bar_state(s, "Recording")?;
         // 3. Abort and confirm ends it without a file
         click_bar(s, "rec-abort")?;
-        wait_for(Duration::from_secs(10), "the confirmation", || bar_has(s, "rec-confirm-abort").then_some(()))?;
+        wait_for(Duration::from_secs(10), "the confirmation", || {
+            bar_has(s, "rec-confirm-abort").then_some(())
+        })?;
         click_bar(s, "rec-confirm-abort")?;
-        wait_for(Duration::from_secs(15), "the bar gone", || bar_state(s).is_none().then_some(()))?;
-        assert!(media_files(&personal, since).is_empty(), "an aborted recording leaves a file");
+        wait_for(Duration::from_secs(15), "the bar gone", || {
+            bar_state(s).is_none().then_some(())
+        })?;
+        assert!(
+            media_files(&personal, since).is_empty(),
+            "an aborted recording leaves a file"
+        );
         Ok(())
     })
     .unwrap();
@@ -286,7 +321,9 @@ fn abort_asks_inline_cancel_keeps_recording_abort_ends_it() {
 #[test]
 fn restart_records_again_from_scratch() {
     // A failed case poisons the lock; the next one still runs
-    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _turn = ONE_AT_A_TIME
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     run_test(&APP, &options(), "recording_bar", "restart", |s| {
         let personal = s.personal_folder.clone();
         let since = std::time::SystemTime::now();
@@ -318,7 +355,9 @@ fn restart_records_again_from_scratch() {
 #[test]
 fn abort_removes_the_recording_and_closes_the_bar() {
     // A failed case poisons the lock; the next one still runs
-    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _turn = ONE_AT_A_TIME
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     run_test(&APP, &options(), "recording_bar", "abort", |s| {
         let personal = s.personal_folder.clone();
         let since = std::time::SystemTime::now();

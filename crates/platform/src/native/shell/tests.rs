@@ -99,10 +99,43 @@ fn file_watcher_contract_on_real_events() {
     });
 }
 
+/// Covers: [F-WF-01] recursive and flat watches with real events.
+#[test]
+fn file_watcher_recursive_on_real_events() {
+    // A file created in a sub folder arrives through the recursive watch
+    let dir = Scratch::new();
+    contract::file_watcher_recursive(&NativeFileWatcher, dir.path(), &|path| {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, b"x").unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(900));
+    });
+}
+
+/// Covers: [F-WF-01] a file written after the watch started arrives as Created, not only as Changed (watch folders upload on Created).
+#[test]
+fn a_fresh_file_arrives_as_created_on_real_events() {
+    // Collect the kinds the real backend reports for one new file
+    let dir = Scratch::new();
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let sink = std::sync::Arc::clone(&seen);
+    let _handle = NativeFileWatcher
+        .watch(
+            dir.path(),
+            &crate::fs::WatchSpec::default(),
+            Box::new(move |event| sink.lock().unwrap().push(event.kind)),
+        )
+        .unwrap();
+    std::fs::write(dir.path().join("fresh.png"), b"x").unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(900));
+    let kinds = seen.lock().unwrap().clone();
+    // At least one event must say Created
+    assert!(kinds.contains(&crate::fs::WatchKind::Created), "{kinds:?}");
+}
+
 #[test]
 fn file_watcher_rejects_a_missing_folder() {
     let dir = Scratch::new();
-    let result = NativeFileWatcher.watch(&dir.path().join("none"), "", Box::new(|_| {}));
+    let result = NativeFileWatcher.watch(&dir.path().join("none"), &crate::fs::WatchSpec::default(), Box::new(|_| {}));
     assert!(
         matches!(result, Err(PlatformError::NotFound(_))),
         "{:?}",

@@ -93,6 +93,15 @@ fn refresh_views(ctx: &mut Ctx, deps: &SettingsDeps) -> Result<(), CommandError>
         .and_then(|o| o.get("ShowTray"))
         .and_then(Value::as_bool)
         .unwrap_or(true);
+    // The two history windows keep their own search text and switches
+    let group = |key: &str| {
+        docs.application
+            .as_object()
+            .and_then(|o| o.get(key))
+            .cloned()
+            .unwrap_or(Value::Null)
+    };
+    let (history, image_history) = (group("HistorySettings"), group("ImageHistorySettings"));
     // The default destinations are part of the default task settings.
     let defaults = docs
         .application
@@ -114,6 +123,11 @@ fn refresh_views(ctx: &mut Ctx, deps: &SettingsDeps) -> Result<(), CommandError>
             language,
             screenshots_folder: screenshots,
             show_tray,
+            history_remember_search: flag_of(&history, "RememberSearchText"),
+            history_search_text: text_of(&history, "SearchText"),
+            history_favorites: flag_of(&history, "Favorites"),
+            image_history_remember_search: flag_of(&image_history, "RememberSearchText"),
+            image_history_search_text: text_of(&image_history, "SearchText"),
         };
     })?;
     ctx.write::<UploadersConfigView, _>(|v| *v = uploaders)?;

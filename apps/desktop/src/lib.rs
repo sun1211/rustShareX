@@ -22,6 +22,11 @@ pub mod runtime_settings;
 pub mod scrolling_host;
 pub mod settings_host;
 pub mod startup;
+pub mod toolbar_host;
+pub mod toolbar_settings;
+pub mod window_tool_host;
+pub mod window_tool_settings;
+pub mod remote_host;
 pub mod upload_host;
 pub mod video_host;
 
@@ -199,13 +204,16 @@ fn show(
         ocr,
         data_tools,
         image_tools,
+        toolbar,
         screen_tools,
+        window_options,
         editor,
         presets,
         overlay,
         recorder,
         scrolling,
         shot_sink,
+        watch_inbox,
     } = composed;
     let personal = personal.to_path_buf();
     let pipeline_for_editor = Arc::clone(&pipeline);
@@ -252,6 +260,10 @@ fn show(
             let mut shell = Shell::new(&ctx, dispatcher, Arc::new(SystemClock::new()))?;
             // Presses of the OS hotkeys reach the kernel as `hotkeys.press`, stamped with the clock
             install_hotkey_sink(&mut shell, &hotkeys);
+            // File events of the watched folders reach the kernel the same way
+            if let Some(runtime) = shell.dispatcher().runtime() {
+                watch_inbox.connect(runtime.sender());
+            }
             // Steps 8–10 before the tray and window: they only need the dispatcher
             startup::run(shell.dispatcher(), &options, &app_log);
             startup::read_permissions(shell.dispatcher(), &personal, &app_log);
@@ -290,6 +302,7 @@ fn show(
                 image_tools.clone(),
                 screen_tools.clone(),
             );
+            toolbar_host::install_toolbar_windows(&mut shell, &app_log, &toolbar);
             let services = Arc::new(editor_host::DesktopEditorServices::new(
                 Arc::clone(&pipeline_for_editor),
                 pin.clone(),
@@ -443,6 +456,10 @@ fn show(
             ));
             // The effect presets of the settings reach the after-capture effects step
             app.add_frame_hook(presets.frame_hook());
+            // The toolbar, quick task and print settings follow the settings document, and their edits are saved
+            app.add_frame_hook(toolbar.settings.frame_hook());
+            // The borderless tool's options follow the settings document
+            app.add_frame_hook(window_options.frame_hook());
             // The editor options of the settings reach the window
             app.add_frame_hook(editor_host::settings_hook(editor.clone()));
             // Tasks waiting for the editor get a session; finished sessions answer their task

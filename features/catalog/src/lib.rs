@@ -17,6 +17,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use sx_contracts::os::Os;
 use sx_feature_actions::Actions;
+use sx_feature_actions_toolbar::{ActionsToolbarFeature, ToolbarHub};
 use sx_feature_appearance::Appearance;
 use sx_feature_auto_capture::{AutoCapture, ShotSink};
 use sx_feature_capture::{Capture, CaptureAdapters};
@@ -31,6 +32,8 @@ use sx_feature_main_window::MainWindowFeature;
 use sx_feature_notifications::Notifications;
 use sx_feature_permissions::Permissions;
 use sx_feature_pin::{Pin, PinHub};
+use sx_feature_print::feature::Print;
+use sx_feature_print::service::PrintService;
 use sx_feature_recent::Recent;
 use sx_feature_recording::Recording;
 use sx_feature_recording::ffmpeg::source::Arch;
@@ -117,6 +120,10 @@ pub struct OptionalFeatures {
     /// The image-tool host the remover and Analyze windows draw (R9-02); `None` builds a private one on the platform
     /// adapters with no pickers. A root that passes one also gets the `tools_image.*` commands over its deps.
     pub image_host: Option<ImageToolsHost>,
+    /// The actions toolbar hub its windows draw (R9-07); `None` leaves `actions_toolbar.*` out.
+    pub toolbar: Option<Arc<ToolbarHub>>,
+    /// The print service its windows draw (R9-07); `None` leaves `print.*` out.
+    pub print: Option<Arc<PrintService>>,
     /// The OCR host the OCR windows draw (R9-01); `None` builds a private one.
     pub ocr: Option<OcrHost>,
     /// The QR, hash, metadata and indexer tools; `None` gives the feature a private set over the platform.
@@ -129,6 +136,10 @@ pub struct OptionalFeatures {
     pub scrolling: Option<Arc<ScrollingSignal>>,
     /// The upload feature the root built, when it needs the engine handle (the task pipeline uploads through it).
     pub upload: Option<Upload>,
+    /// The watch-folders feature the root built, whose inbox it connects once the kernel runs.
+    pub watch_folders: Option<sx_feature_watch_folders::WatchFolders>,
+    /// The remote storage browser, built by the root over the engine's connections; `None` leaves it out.
+    pub remote_storage: Option<sx_feature_remote_storage::RemoteStorage>,
 }
 
 /// Maps the contract OS onto the config crate's rule-target platform.
@@ -216,8 +227,21 @@ pub fn all_with(
             Some(upload) => upload,
             None => Upload::new(Arc::clone(&cfg.clock), &cfg.version).with_platform(platform),
         })
+        // Watch folders are the root's own (it connects the inbox) or a fresh one
+        .add(match optional.watch_folders.take() {
+            Some(watch) => watch,
+            None => sx_feature_watch_folders::WatchFolders::new(
+                platform,
+                Arc::new(sx_kernel::scheduler::SystemClock::new()),
+            ),
+        })
         .add(MainWindowFeature)
         .add(Effects);
+    // The remote storage browser needs the root's backend, so it joins only when given
+    let builder = match optional.remote_storage.take() {
+        Some(remote) => builder.add(remote),
+        None => builder,
+    };
     // The video tools join only when their adapters exist.
     let builder = match cfg.video {
         Some(video) => builder
@@ -250,6 +274,15 @@ pub fn all_with(
         None => builder,
     };
     let builder = builder.add(ToolsImageWindows::new(image_host));
+    // The toolbar and print features join when the root built their hub and service
+    let builder = match optional.toolbar {
+        Some(hub) => builder.add(ActionsToolbarFeature::new(hub)),
+        None => builder,
+    };
+    let builder = match optional.print {
+        Some(service) => builder.add(Print::new(service)),
+        None => builder,
+    };
     // OCR always joins: the root passes the host its windows draw, a headless run gets a private one
     let ocr = optional.ocr.unwrap_or_else(|| {
         let io = sx_feature_tools_data::ocr::real::PlatformOcrIo::new(

@@ -236,7 +236,11 @@ impl RemoverState {
             Notice::Saved(path) => format!(
                 "{}\n{}",
                 i18n.tr("bgr-saved"),
-                i18n.tr_args("bgr-saved-path", &[("path", MessageArg::Text(path.clone()))], None)
+                i18n.tr_args(
+                    "bgr-saved-path",
+                    &[("path", MessageArg::Text(path.clone()))],
+                    None
+                )
             ),
             Notice::Failed(m) => m.clone(),
         });
@@ -393,7 +397,9 @@ impl RemoverState {
     fn finish(&mut self, outcome: RemoveOutcome) {
         // Done keeps the picture and shows the time, a failure its message
         match outcome {
-            RemoveOutcome::Done { png, milliseconds, .. } => {
+            RemoveOutcome::Done {
+                png, milliseconds, ..
+            } => {
                 self.result = Some(Arc::new(png));
                 self.notice = Some((Notice::Removed(milliseconds), Instant::now()));
                 self.host.io().play_sound();

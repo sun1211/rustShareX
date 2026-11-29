@@ -92,6 +92,7 @@ impl WindowContent for UrlUploadWindow {
             theme: cx.theme,
             i18n: cx.i18n,
         };
+        // Shortening and uploading ask with different words
         let purpose = if shorten {
             UrlPurpose::Shorten
         } else {
@@ -104,10 +105,10 @@ impl WindowContent for UrlUploadWindow {
             None => None,
         };
         // The window is done with the typed value once it answered
-        if let Some(intent) = intent {
+        intent.into_iter().for_each(|intent| {
             self.value.clear();
             cx.intents.push(intent);
-        }
+        });
     }
 
     fn wants_open(&self, view: &ReadView) -> Option<bool> {
@@ -137,10 +138,10 @@ impl WindowContent for TextUploadWindow {
             Some(TextAnswer::Cancel) => Some(answer_request(true, None)),
             None => None,
         };
-        if let Some(intent) = intent {
+        intent.into_iter().for_each(|intent| {
             self.text.clear();
             cx.intents.push(intent);
-        }
+        });
     }
 
     fn wants_open(&self, view: &ReadView) -> Option<bool> {
@@ -194,6 +195,16 @@ fn response_intent(task: u64, answer: ResponseAnswer) -> Intent {
     }
 }
 
+/// The view and state of the response window for `task`, or nothing when the task is gone.
+fn fresh_response(view: &ReadView, task: u64) -> Option<(u64, ResponseView, ResponseUiState)> {
+    let record = view
+        .get::<TasksState>()
+        .and_then(|s| s.queue.get(sx_contracts::ids::TaskId(task)).cloned())?;
+    let view = response_view_of(&source_of(&record));
+    let state = ResponseUiState::new(&view);
+    Some((task, view, state))
+}
+
 impl WindowContent for ResponseWindow {
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         // Nothing asked for: nothing to draw
@@ -202,24 +213,18 @@ impl WindowContent for ResponseWindow {
         };
         // A different task starts a fresh view
         if self.shown.as_ref().is_none_or(|(t, ..)| *t != task) {
-            let record = cx
-                .view
-                .get::<TasksState>()
-                .and_then(|s| s.queue.get(sx_contracts::ids::TaskId(task)).cloned());
-            let Some(record) = record else {
-                return;
-            };
-            let view = response_view_of(&source_of(&record));
-            let state = ResponseUiState::new(&view);
-            self.shown = Some((task, view, state));
+            self.shown = fresh_response(cx.view, task);
         }
         let draw = Draw {
             theme: cx.theme,
             i18n: cx.i18n,
         };
+        // The view was just made above; this only guards the type
         let Some((_, view, state)) = self.shown.as_mut() else {
+            // Nothing to draw
             return;
         };
+        // Each answer of the window becomes one request
         for answer in show_response(ui, &draw, view, state) {
             cx.intents.push(response_intent(task, answer));
         }
@@ -255,6 +260,7 @@ impl WindowContent for DropWindow {
         // Each dropped file is a `DragDropUpload` job; Esc closes the window
         match show_drop(ui, &draw, self.idle, self.hovering) {
             Some(DropEvent::Dropped(data)) => {
+                // Every dropped file starts its own upload
                 for file in data.files {
                     cx.intents.push(Intent::Run(
                         Request::new("jobs.run", Origin::Ui)

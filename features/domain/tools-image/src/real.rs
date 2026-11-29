@@ -205,7 +205,13 @@ impl PlatformAnalysis {
 
     /// The service over the shared pieces.
     fn service(&self) -> ImageAnalysisService<'_> {
-        ImageAnalysisService::new(&self.http, &self.secrets, &self.options, &CodecConverter, &self.clock)
+        ImageAnalysisService::new(
+            &self.http,
+            &self.secrets,
+            &self.options,
+            &CodecConverter,
+            &self.clock,
+        )
     }
 }
 
@@ -243,7 +249,10 @@ pub fn platform_deps(
     personal: &Path,
 ) -> ToolsImageDeps {
     ToolsImageDeps {
-        files: Arc::new(PlatformRemoverFiles::new(Arc::clone(&fs), personal.join("Models"))),
+        files: Arc::new(PlatformRemoverFiles::new(
+            Arc::clone(&fs),
+            personal.join("Models"),
+        )),
         process: Arc::new(PlatformProcess),
         store: Arc::new(MemoryRemoverStore::default()),
         clock: Arc::new(SystemClock),

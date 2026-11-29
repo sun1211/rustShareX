@@ -12,7 +12,7 @@ fake = ["dep:png"]
 # need a permission say so when it is missing).
 native-tests = ["fake", "native-shell", "native-desktop"]
 # R5-01: files, paths, watcher, processes, launcher, sound, single instance, policies, dialogs, SQLite history.
-native-shell = ["dep:rusqlite", "dep:notify", "dep:interprocess", "dep:fs4", "dep:rfd", "dep:rustix"]
+native-shell = ["dep:rusqlite", "dep:notify", "dep:interprocess", "dep:fs4", "dep:rfd", "dep:rustix", "dep:png"]
 # R5-04: global hotkeys, tray and menus, secure store (the Keychain, Credential Manager, Secret Service).
 native-desktop = ["dep:global-hotkey", "dep:tray-icon", "dep:muda", "dep:keyring"]
 # R7-01: the e2e build reads SHAREX_E2E_UPLOAD_SERVER and sends provider hosts to the mock host (never in a normal build).

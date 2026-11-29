@@ -80,10 +80,79 @@ pub type WatchSink = Box<dyn Fn(WatchEvent) + Send + Sync>;
 /// Stops a watch when dropped.
 pub trait WatchHandle: Send {}
 
+/// What a watch reports: which file names, and whether subfolders count.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WatchSpec {
+    /// Wildcard on the file name only (`*` any run, `?` one char, case-insensitive); empty or `*.*` matches all.
+    pub filter: String,
+    /// Also report files in subfolders.
+    pub recursive: bool,
+}
+
+impl WatchSpec {
+    /// A spec for the direct children whose name matches `filter`.
+    pub fn new(filter: &str) -> Self {
+        Self {
+            filter: filter.to_owned(),
+            recursive: false,
+        }
+    }
+
+    /// The same spec, reporting subfolders too.
+    pub fn recursive(mut self, recursive: bool) -> Self {
+        self.recursive = recursive;
+        self
+    }
+
+    /// Whether a file called `name` passes the filter.
+    pub fn matches(&self, name: &str) -> bool {
+        name_matches(name, &self.filter)
+    }
+}
+
+/// Wildcard match of a bare file name: `*` any run, `?` one char, case-insensitive; empty or `*.*` matches all.
+/// Ported from: `$TS packages/core/src/features/watch-folders` `matchesWatchFilter` (F-WF-02).
+pub fn name_matches(name: &str, filter: &str) -> bool {
+    // An empty filter and the classic "all files" pattern match everything
+    if filter.is_empty() || filter == "*.*" {
+        return true;
+    }
+    let name: Vec<char> = name.to_lowercase().chars().collect();
+    let pattern: Vec<char> = filter.to_lowercase().chars().collect();
+    // Iterative wildcard match: remember the last `*` and the name position it covers up to
+    let (mut n, mut p) = (0, 0);
+    let mut star: Option<(usize, usize)> = None;
+    // Walk the name once, backing up to the last star on a mismatch
+    while n < name.len() {
+        // A `?` or an equal char consumes one char of each
+        if p < pattern.len() && (pattern[p] == '?' || pattern[p] == name[n]) {
+            n += 1;
+            p += 1;
+        // A `*` is remembered and first matches nothing
+        } else if p < pattern.len() && pattern[p] == '*' {
+            star = Some((p, n));
+            p += 1;
+        // A mismatch retries the last `*` one char further
+        } else if let Some((sp, sn)) = star {
+            p = sp + 1;
+            n = sn + 1;
+            star = Some((sp, sn + 1));
+        // No `*` to fall back on: no match
+        } else {
+            return false; // no star to retry: the name does not match
+        }
+    }
+    // Trailing `*`s match the empty rest
+    while p < pattern.len() && pattern[p] == '*' {
+        p += 1;
+    }
+    p == pattern.len()
+}
+
 /// Folder watching (the `watch-folders` feature).
 pub trait FileWatcher: Send + Sync {
-    /// Watches `folder` for files whose name ends with `suffix` (empty: all) and sends events to `sink`.
-    fn watch(&self, folder: &Path, suffix: &str, sink: WatchSink) -> PlatformResult<Box<dyn WatchHandle>>;
+    /// Watches `folder` for files that pass `spec` and sends events to `sink`.
+    fn watch(&self, folder: &Path, spec: &WatchSpec, sink: WatchSink) -> PlatformResult<Box<dyn WatchHandle>>;
 }
 
 /// Well-known folders.

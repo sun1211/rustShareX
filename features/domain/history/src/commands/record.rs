@@ -95,6 +95,7 @@ impl Command for RecordedDone {
                     s.last_added_row = Some(id);
                     s.last_error = None;
                     s.revision += 1;
+                    s.changes += 1;
                 })?;
                 // Windows and the notification refresh from this event.
                 ctx.emit(HistoryItemAdded { row: id });

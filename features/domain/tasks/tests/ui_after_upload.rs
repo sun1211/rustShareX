@@ -18,6 +18,7 @@ use sx_ui_kit::theme::{Accent, Mode, Theme};
 
 /// A completed upload of a picture.
 fn record(url: &str, file: Option<&str>) -> TaskRecord {
+    // A finished upload with a URL, a shortened URL and optionally a saved file
     let mut r = TaskRecord::blank(TaskId(1), "a.png");
     r.state = TaskState::Completed;
     r.file_path = file.map(str::to_owned);
@@ -42,6 +43,7 @@ fn harness(mut view: AfterUploadView) -> Harness<'static, Rig> {
     // The picture file does not exist here; the preview itself is covered by the pipeline dialog tests
     view.preview = None;
     let mut i18n = I18n::new();
+    // The windows read their texts from the catalogs of the kernel, the shell and the tasks feature
     for (feature, ftl) in [
         ("kernel", KERNEL_EN),
         ("shell", sx_shell::SHELL_EN),
@@ -123,6 +125,7 @@ fn buttons_follow_what_the_task_has() {
 /// Covers: [F-TASK-30][S-PIPE-03] the copy button copies the selected row; the first row is selected at once
 #[test]
 fn the_copy_button_copies_the_selected_row() {
+    // Copy sends the format that is selected on opening
     let mut h = harness(view_of(&record("https://i/a.png", Some("/s/a.png"))));
     h.run();
     h.get_by_label("Copy selected format").click();
@@ -136,6 +139,7 @@ fn the_copy_button_copies_the_selected_row() {
 /// Covers: [F-TASK-30][S-PIPE-03] clicking a row selects it; Enter copies it
 #[test]
 fn a_clicked_row_is_selected_and_enter_copies_it() {
+    // A click selects the row, Enter then copies that row's format
     let mut h = harness(view_of(&record("https://i/a.png", Some("/s/a.png"))));
     h.run();
     h.get_by_label_contains("Full Image as HTML").click();
@@ -153,6 +157,7 @@ fn a_clicked_row_is_selected_and_enter_copies_it() {
 /// Covers: [F-TASK-30][S-PIPE-03] the action buttons answer their task action; Close and Esc close
 #[test]
 fn actions_and_close_answer() {
+    // The buttons answer in the order they are clicked, then Esc closes too
     let mut h = harness(view_of(&record("https://i/a.png", Some("/s/a.png"))));
     h.run();
     h.get_by_label("Open link").click();

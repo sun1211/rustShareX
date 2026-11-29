@@ -69,12 +69,33 @@ fn render_guide_plain(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<RemoverAction>
 /// The top row: picture, models and device.
 fn render_top(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<RemoverAction>) {
     let browse = ("s-bgr-browse", "bgr-browse");
-    render_button(ui, &draw.look, out, browse, RemoverAction::Browse, !draw.view.busy);
+    render_button(
+        ui,
+        &draw.look,
+        out,
+        browse,
+        RemoverAction::Browse,
+        !draw.view.busy,
+    );
     render_model(ui, draw, out);
     let refresh = ("s-bgr-refresh", "bgr-refresh");
-    render_button(ui, &draw.look, out, refresh, RemoverAction::Refresh, !draw.view.busy);
+    render_button(
+        ui,
+        &draw.look,
+        out,
+        refresh,
+        RemoverAction::Refresh,
+        !draw.view.busy,
+    );
     let folder = ("s-bgr-folder", "bgr-folder");
-    render_button(ui, &draw.look, out, folder, RemoverAction::Folder, draw.view.can_open_folder);
+    render_button(
+        ui,
+        &draw.look,
+        out,
+        folder,
+        RemoverAction::Folder,
+        draw.view.can_open_folder,
+    );
     // The guide is highlighted while no model is installed
     if draw.view.guide_highlighted {
         render_guide(ui, draw, out);
@@ -86,12 +107,22 @@ fn render_top(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<RemoverAction>) {
 
 /// The placeholder of the empty preview.
 fn render_placeholder(ui: &mut Ui, draw: &Draw<'_>) {
-    render_text(ui, &draw.look, "s-bgr-placeholder", &draw.look.i18n.tr("bgr-placeholder"));
+    render_text(
+        ui,
+        &draw.look,
+        "s-bgr-placeholder",
+        &draw.look.i18n.tr("bgr-placeholder"),
+    );
 }
 
 /// The "no preview yet" state of a loaded picture.
 fn render_slider_empty(ui: &mut Ui, draw: &Draw<'_>) {
-    render_text(ui, &draw.look, "s-bgr-slider-empty", &draw.look.i18n.tr("bgr-slider-empty"));
+    render_text(
+        ui,
+        &draw.look,
+        "s-bgr-slider-empty",
+        &draw.look.i18n.tr("bgr-slider-empty"),
+    );
 }
 
 /// The source with the result revealed up to the slider position.
@@ -178,10 +209,31 @@ fn render_notice(ui: &mut Ui, draw: &Draw<'_>, text: &str) {
 fn render_actions(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<RemoverAction>) {
     // Remove is the primary action; the two saves follow
     let remove = ("s-bgr-remove", "bgr-remove");
-    render_primary(ui, &draw.look, out, remove, RemoverAction::Remove, draw.view.can_remove);
-    render_button(ui, &draw.look, out, ("s-bgr-save", "bgr-save"), RemoverAction::Save, draw.view.can_save);
+    render_primary(
+        ui,
+        &draw.look,
+        out,
+        remove,
+        RemoverAction::Remove,
+        draw.view.can_remove,
+    );
+    render_button(
+        ui,
+        &draw.look,
+        out,
+        ("s-bgr-save", "bgr-save"),
+        RemoverAction::Save,
+        draw.view.can_save,
+    );
     let save_as = ("s-bgr-save-as", "bgr-save-as");
-    render_button(ui, &draw.look, out, save_as, RemoverAction::SaveAs, draw.view.can_save);
+    render_button(
+        ui,
+        &draw.look,
+        out,
+        save_as,
+        RemoverAction::SaveAs,
+        draw.view.can_save,
+    );
 }
 
 /// The whole window; returns what the user asked for.

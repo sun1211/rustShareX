@@ -1015,7 +1015,7 @@ pub static CLASSES: &[Class] = &[
             Field { key: "MegaPassword", ty: Ty::Str, default: Def::Str(""), nullable: false, secret: true, kind: None, requires: None, inert: false, platform: "" },
             Field { key: "MegaSessionID", ty: Ty::Str, default: Def::Str(""), nullable: false, secret: true, kind: None, requires: None, inert: false, platform: "" },
             Field { key: "MegaMasterKey", ty: Ty::Str, default: Def::Str(""), nullable: false, secret: true, kind: None, requires: None, inert: false, platform: "" },
-            Field { key: "MegaSelectedFolder", ty: Ty::Object("MegaFolderInfo"), default: Def::Json(r#"{"id":"","name":""}"#), nullable: false, secret: false, kind: None, requires: None, inert: false, platform: "" },
+            Field { key: "MegaSelectedFolder", ty: Ty::Object("MegaFolderInfo"), default: Def::Json(r#"{"ID":"","Name":""}"#), nullable: false, secret: false, kind: None, requires: None, inert: false, platform: "" },
             Field { key: "LocalhostrEmail", ty: Ty::Str, default: Def::Str(""), nullable: false, secret: false, kind: None, requires: None, inert: false, platform: "" },
             Field { key: "LocalhostrPassword", ty: Ty::Str, default: Def::Str(""), nullable: false, secret: true, kind: None, requires: None, inert: false, platform: "" },
             Field { key: "LocalhostrDirectURL", ty: Ty::Bool, default: Def::Bool(true), nullable: false, secret: false, kind: None, requires: None, inert: false, platform: "" },

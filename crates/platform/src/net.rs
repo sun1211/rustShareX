@@ -62,6 +62,10 @@ pub struct RemoteEntry {
     pub name: String,
     /// True for directories.
     pub is_directory: bool,
+    /// Size in bytes, when the server tells.
+    pub size: Option<u64>,
+    /// Last modification as epoch milliseconds, when the server tells.
+    pub modified_ms: Option<u64>,
 }
 
 /// A connected FTP or SFTP session.
@@ -73,6 +77,10 @@ pub trait RemoteSession: Send {
     fn list(&mut self, remote_path: &str) -> PlatformResult<Vec<RemoteEntry>>;
     /// Creates a directory (and a missing parent is `NotFound`); an existing one is fine.
     fn mkdir(&mut self, remote_path: &str) -> PlatformResult<()>;
+    /// Reads a whole file; a missing one is `NotFound`.
+    fn download(&mut self, remote_path: &str) -> PlatformResult<Vec<u8>>;
+    /// Renames or moves a file or directory; a missing source is `NotFound`.
+    fn rename(&mut self, from: &str, to: &str) -> PlatformResult<()>;
     /// Deletes a file or empty directory; a missing one is `NotFound`.
     fn delete(&mut self, remote_path: &str) -> PlatformResult<()>;
     /// Closes the session; closing twice is fine, any other call afterwards is `Invalid`.

@@ -427,13 +427,49 @@ impl RemoteSession for Session {
                 let name = entry.file_name();
                 // Skip the dot entries
                 if name != "." && name != ".." {
+                    let meta = entry.metadata();
+                    let is_directory = entry.file_type().is_dir();
                     out.push(RemoteEntry {
                         name,
-                        is_directory: entry.file_type().is_dir(),
+                        is_directory,
+                        // Folders have no meaningful size
+                        size: if is_directory { None } else { meta.size },
+                        modified_ms: meta.mtime.map(|s| u64::from(s) * 1000),
                     });
                 }
             }
             Ok(out)
+        })
+    }
+
+    fn download(&mut self, remote_path: &str) -> PlatformResult<Vec<u8>> {
+        check_path(remote_path)?;
+        self.run(async |sftp| {
+            // The file comes whole into memory
+            sftp.read(remote_path).await.map_err(|e| {
+                // A missing file is its own error so callers can tell it from a failed read
+                if is_missing(&e) {
+                    PlatformError::NotFound(remote_path.to_owned())
+                } else {
+                    map_sftp(&e)
+                }
+            })
+        })
+    }
+
+    fn rename(&mut self, from: &str, to: &str) -> PlatformResult<()> {
+        // Both names are checked before the server is asked
+        check_path(from)?;
+        check_path(to)?;
+        self.run(async |sftp| {
+            sftp.rename(from, to).await.map_err(|e| {
+                // A missing source is reported by its own name
+                if is_missing(&e) {
+                    PlatformError::NotFound(from.to_owned())
+                } else {
+                    map_sftp(&e)
+                }
+            })
         })
     }
 

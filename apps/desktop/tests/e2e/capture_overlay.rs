@@ -268,6 +268,7 @@ fn field(s: &mut Session, id: &str, name: &str) -> Option<String> {
     let start = line.find(&format!("{name}="))? + name.len() + 1;
     let rest = &line[start..];
     Some(
+        // The info field is the whole rest; any other field ends at the next separator
         if name == "info" {
             rest
         } else {
@@ -480,6 +481,7 @@ fn dragging_a_resize_node_changes_the_size() {
 /// Covers: [F-RGN-06][FS-05-03] a double-click inside the selection confirms it
 #[test]
 fn a_double_click_inside_the_selection_confirms_it() {
+    // A second click inside a finished selection confirms it
     run_test(&APP, &options(), "capture_overlay", "double click", |s| {
         open2(s, json!({ "QuickCapture": false }))?;
         drag(s, (50.0, 40.0), (150.0, 120.0), &[])?;
@@ -494,6 +496,7 @@ fn a_double_click_inside_the_selection_confirms_it() {
 /// Covers: [F-RGN-07][FS-05-03] Space captures the whole virtual screen
 #[test]
 fn space_captures_the_whole_virtual_screen() {
+    // Space takes the whole virtual screen
     run_test(&APP, &options(), "capture_overlay", "space", |s| {
         open2(s, json!({}))?;
         key(s, "Space", &[])?;
@@ -507,6 +510,7 @@ fn space_captures_the_whole_virtual_screen() {
 /// Covers: [F-RGN-07][FS-05-03] Shift+~ captures the display under the pointer
 #[test]
 fn tilde_captures_the_display_under_the_pointer() {
+    // Shift+Backtick takes the display under the pointer
     run_test(&APP, &options(), "capture_overlay", "tilde", |s| {
         open2(s, json!({}))?;
         hover(s, (100.0, 100.0))?;
@@ -582,6 +586,7 @@ fn tab_selects_the_region_tool_and_ctrl_h_toggles_the_toolbar() {
 /// Covers: [F-RGN-11][FS-05-03] a right-click with nothing selected cancels the capture
 #[test]
 fn a_right_click_with_nothing_selected_cancels() {
+    // A right click without a selection closes the overlay and saves nothing
     run_test(&APP, &options(), "capture_overlay", "right click", |s| {
         open2(s, json!({}))?;
         click(s, "2", (100.0, 100.0), "right", false)?;
@@ -595,6 +600,7 @@ fn a_right_click_with_nothing_selected_cancels() {
 /// Covers: [F-RGN-12][FS-05-03] the middle button swaps the tool type
 #[test]
 fn the_middle_button_swaps_the_tool_type() {
+    // Each middle click flips the tool type
     run_test(&APP, &options(), "capture_overlay", "middle", |s| {
         open2(s, json!({}))?;
         click(s, "2", (100.0, 100.0), "middle", false)?;
@@ -609,6 +615,7 @@ fn the_middle_button_swaps_the_tool_type() {
 /// Covers: [F-RGN-13][FS-05-03] X1 (CaptureFullscreen) saves the whole virtual screen
 #[test]
 fn x1_saves_the_whole_virtual_screen() {
+    // The X1 button saves the whole virtual screen
     run_test(&APP, &options(), "capture_overlay", "x1", |s| {
         open2(s, json!({}))?;
         click(s, "2", (100.0, 100.0), "x1", false)?;
@@ -622,6 +629,7 @@ fn x1_saves_the_whole_virtual_screen() {
 /// Covers: [F-RGN-14][FS-05-03] X2 (CaptureActiveMonitor) saves the display of the overlay that was clicked
 #[test]
 fn x2_saves_the_clicked_display() {
+    // The X2 button saves the display that was clicked
     run_test(&APP, &options(), "capture_overlay", "x2", |s| {
         open2(s, json!({}))?;
         click(s, "2", (100.0, 100.0), "x2", false)?;
@@ -665,6 +673,7 @@ fn last_region_repeats_the_last_rectangle() {
 /// Covers: [F-RGN-15][FS-05-13] the mouse wheel changes the magnifier pixel count by 2
 #[test]
 fn the_wheel_changes_the_magnifier_pixel_count() {
+    // The magnifier starts at 15 pixels; the wheel changes the count
     run_test(&APP, &options(), "capture_overlay", "wheel", |s| {
         open2(s, json!({}))?;
         hover(s, (100.0, 100.0))?;
@@ -685,6 +694,7 @@ fn the_wheel_changes_the_magnifier_pixel_count() {
 /// Covers: [F-RGN-16][FS-05-13] the magnifier can be switched off by option
 #[test]
 fn the_magnifier_can_be_switched_off() {
+    // With the setting off the magnifier is not drawn
     run_test(&APP, &options(), "capture_overlay", "magnifier off", |s| {
         open2(s, json!({ "ShowMagnifier": false }))?;
         hover(s, (100.0, 100.0))?;
@@ -697,6 +707,7 @@ fn the_magnifier_can_be_switched_off() {
 /// Covers: [F-RGN-17][FS-05-13] the custom info text expands the colour tokens of the pixel under the pointer
 #[test]
 fn the_info_text_expands_a_custom_format() {
+    // A custom info text replaces its variables with the pointer position and the pixel colour
     run_test(&APP, &options(), "capture_overlay", "info", |s| {
         open2(
             s,
@@ -713,6 +724,7 @@ fn the_info_text_expands_a_custom_format() {
 /// Covers: [F-RGN-20][FS-05-13] the selection label shows the size
 #[test]
 fn the_selection_label_shows_the_size() {
+    // The label of a selection shows its width and height
     run_test(&APP, &options(), "capture_overlay", "label", |s| {
         open2(s, json!({ "QuickCapture": false }))?;
         drag(s, (50.0, 40.0), (150.0, 120.0), &[])?;
@@ -758,6 +770,7 @@ fn the_smallest_window_wins_and_a_click_captures_it() {
 /// Covers: [F-RGN-03][FS-05-10] with window detection off nothing is highlighted
 #[test]
 fn with_window_detection_off_nothing_is_highlighted() {
+    // With window detection off no window is highlighted
     run_test(&APP, &options(), "capture_overlay", "detect off", |s| {
         open2(s, json!({ "DetectWindows": false }))?;
         hover(s, (40.0, 50.0))?;
@@ -770,6 +783,7 @@ fn with_window_detection_off_nothing_is_highlighted() {
 /// Covers: [F-RGN-21][FS-05-10] with control detection off only the window is found
 #[test]
 fn with_control_detection_off_only_the_window_is_found() {
+    // With control detection off the window is highlighted instead of the control
     run_test(&APP, &options(), "capture_overlay", "controls off", |s| {
         open2(s, json!({ "DetectControls": false }))?;
         hover(s, (40.0, 50.0))?;

@@ -170,6 +170,7 @@ pub fn view_of(record: &TaskRecord) -> AfterUploadView {
     AfterUploadView {
         task: record.id.0,
         name: record.file_name.clone(),
+        // Without a URL the file name stands in for the result
         result_text: if url.is_empty() {
             record.file_name.clone()
         } else {
@@ -361,6 +362,7 @@ fn render_left(
     view: &AfterUploadView,
     state: &mut AfterUploadState,
 ) -> Vec<Option<AfterUploadAnswer>> {
+    // The left column shows the heading, the result text, the format list and the buttons
     let p = draw.theme.palette();
     ui.label(
         RichText::new(draw.i18n.tr("pipe.afterupload.heading"))
@@ -409,6 +411,7 @@ pub fn show_after_upload(
     view: &AfterUploadView,
     state: &mut AfterUploadState,
 ) -> Option<AfterUploadAnswer> {
+    // Keys answer first; otherwise the two columns are drawn and their answers joined
     let keys = key_answer(ui, view, state);
     let left_width = (ui.available_width() - 316.0).max(240.0);
     let mut answers = vec![keys];
@@ -464,6 +467,13 @@ pub struct AfterUploadWindow {
     dismissed: Option<u64>,
 }
 
+/// The view of an upload and the state of its list, the first row selected.
+fn fresh_view(record: &TaskRecord) -> (AfterUploadView, AfterUploadState) {
+    let view = view_of(record);
+    let state = AfterUploadState::new(&view);
+    (view, state)
+}
+
 impl WindowContent for AfterUploadWindow {
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         // Nothing pending: nothing to draw
@@ -472,15 +482,15 @@ impl WindowContent for AfterUploadWindow {
         };
         // A new upload starts a new list with its first row selected
         if self.shown.as_ref().is_none_or(|(v, _)| v.task != record.id.0) {
-            let view = view_of(&record);
-            let state = AfterUploadState::new(&view);
-            self.shown = Some((view, state));
+            self.shown = Some(fresh_view(&record));
         }
         let draw = Draw {
             theme: cx.theme,
             i18n: cx.i18n,
         };
+        // The view was just made above; this only guards the type
         let Some((view, state)) = self.shown.as_mut() else {
+            // Nothing to draw
             return;
         };
         let answer = show_after_upload(ui, &draw, view, state);

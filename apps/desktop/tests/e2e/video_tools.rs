@@ -24,10 +24,14 @@ fn options() -> SessionOptions {
 
 /// The FFmpeg of the machine, `None` when none runs.
 fn ffmpeg() -> Option<PathBuf> {
-    let found = ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg", "/usr/bin/ffmpeg"]
-        .iter()
-        .map(PathBuf::from)
-        .find(|p| p.exists());
+    let found = [
+        "/opt/homebrew/bin/ffmpeg",
+        "/usr/local/bin/ffmpeg",
+        "/usr/bin/ffmpeg",
+    ]
+    .iter()
+    .map(PathBuf::from)
+    .find(|p| p.exists());
     // A candidate that does not run is no FFmpeg
     found.filter(|p| {
         Command::new(p)
@@ -43,7 +47,17 @@ fn ffmpeg() -> Option<PathBuf> {
 fn make_video(program: &Path, folder: &Path, name: &str) -> PathBuf {
     let path = folder.join(name);
     let status = Command::new(program)
-        .args(["-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=64x48:rate=10", "-t", "2"])
+        .args([
+            "-y",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=size=64x48:rate=10",
+            "-t",
+            "2",
+        ])
         .args(["-pix_fmt", "yuv420p"])
         .arg(&path)
         .status()
@@ -62,24 +76,41 @@ fn nodes(s: &mut Session) -> Option<Vec<Value>> {
 fn text_of(s: &mut Session, id: &str) -> Option<String> {
     let all = nodes(s)?;
     let node = all.iter().find(|n| n["id"].as_str() == Some(id))?;
-    Some(node["value"].as_str().or_else(|| node["label"].as_str()).unwrap_or_default().to_owned())
+    Some(
+        node["value"]
+            .as_str()
+            .or_else(|| node["label"].as_str())
+            .unwrap_or_default()
+            .to_owned(),
+    )
 }
 
 /// Opens the converter through its job and waits until the window draws.
 fn open_converter(s: &mut Session) -> Result<(), String> {
+    // The job opens the window; its status line is the first widget drawn
     when_idle(&mut s.client)?;
     trigger_job(&mut s.client, "jobs.run", json!({ "job": "VideoConverter" }))?;
-    wait_for(Duration::from_secs(20), "the converter window", || text_of(s, "vc-status"))?;
+    wait_for(Duration::from_secs(20), "the converter window", || {
+        text_of(s, "vc-status")
+    })?;
     Ok(())
 }
 
 /// Replaces the text of a box of the window and commits with Tab.
 fn type_into(s: &mut Session, id: &str, text: &str) -> Result<(), String> {
     // Focus the box and select what it holds, so the typed text replaces it instead of landing inside it
-    s.client.call("ui.text", json!({ "id": id, "viewport": "video-converter", "text": "" }))?;
-    s.client.call("ui.key", json!({ "key": "A", "modifiers": ["command"], "viewport": "video-converter" }))?;
-    s.client.call("ui.text", json!({ "viewport": "video-converter", "text": text }))?;
-    s.client.call("ui.key", json!({ "key": "Tab", "viewport": "video-converter" }))?;
+    s.client.call(
+        "ui.text",
+        json!({ "id": id, "viewport": "video-converter", "text": "" }),
+    )?;
+    s.client.call(
+        "ui.key",
+        json!({ "key": "A", "modifiers": ["command"], "viewport": "video-converter" }),
+    )?;
+    s.client
+        .call("ui.text", json!({ "viewport": "video-converter", "text": text }))?;
+    s.client
+        .call("ui.key", json!({ "key": "Tab", "viewport": "video-converter" }))?;
     // The typed text reaches the state one frame later; a click right after would still see the old state
     std::thread::sleep(Duration::from_millis(300));
     Ok(())
@@ -108,25 +139,44 @@ fn the_idle_window_asks_for_a_video_and_a_conversion_reports_its_output() {
         .map_err(|e| format!("{e} (status: {:?})", text_of(s, "vc-status")))?;
         assert_eq!(status, "Choose a video to get started.");
         // 2. The default encoder offers the quality slider, not the no-quality hint
-        assert!(text_of(s, "vc-quality").is_some(), "no quality control for the default encoder");
-        assert!(text_of(s, "vc-no-quality").is_none(), "the no-quality hint shows for x264");
+        assert!(
+            text_of(s, "vc-quality").is_some(),
+            "no quality control for the default encoder"
+        );
+        assert!(
+            text_of(s, "vc-no-quality").is_none(),
+            "the no-quality hint shows for x264"
+        );
         // 3. The input is read-only: Browse answers with the file; then a folder and a name are typed
         s.client.call(
             "platform.fake.dialogs.answer",
             json!({ "kind": "open", "path": input.to_string_lossy() }),
         )?;
-        s.client.call("ui.clickId", json!({ "id": "vc-browse", "viewport": "video-converter" }))?;
+        s.client.call(
+            "ui.clickId",
+            json!({ "id": "vc-browse", "viewport": "video-converter" }),
+        )?;
         wait_for(Duration::from_secs(10), "the chosen input", || {
             text_of(s, "vc-status").filter(|t| t != "Choose a video to get started.")
         })?;
         type_into(s, "vc-folder", &out.to_string_lossy())?;
         type_into(s, "vc-name", "finished")?;
         // 4. Start encoding converts for real and the status names the file
-        s.client.call("ui.clickId", json!({ "id": "vc-start", "viewport": "video-converter" }))?;
+        s.client.call(
+            "ui.clickId",
+            json!({ "id": "vc-start", "viewport": "video-converter" }),
+        )?;
         let status = wait_for(Duration::from_secs(60), "the complete status", || {
             text_of(s, "vc-status").filter(|t| t.starts_with("Conversion complete"))
         })
-        .map_err(|e| format!("{e} (status: {:?}, output: {:?})\n{}", text_of(s, "vc-status"), text_of(s, "vc-output-path"), s.log_tail(30)))?;
+        .map_err(|e| {
+            format!(
+                "{e} (status: {:?}, output: {:?})\n{}",
+                text_of(s, "vc-status"),
+                text_of(s, "vc-output-path"),
+                s.log_tail(30)
+            )
+        })?;
         assert!(status.contains("finished.mp4"), "status: {status}");
         assert!(out.join("finished.mp4").exists(), "the converted file is missing");
         Ok(())
@@ -137,12 +187,23 @@ fn the_idle_window_asks_for_a_video_and_a_conversion_reports_its_output() {
 /// The text of a node (label or value) in a window, `None` until it is drawn.
 fn text_in(s: &mut Session, viewport: &str, id: &str) -> Option<String> {
     let tree = s.client.inspect(viewport).ok()?;
-    let node = tree["nodes"].as_array()?.iter().find(|n| n["id"].as_str() == Some(id))?.clone();
-    Some(node["value"].as_str().or_else(|| node["label"].as_str()).unwrap_or_default().to_owned())
+    let node = tree["nodes"]
+        .as_array()?
+        .iter()
+        .find(|n| n["id"].as_str() == Some(id))?
+        .clone();
+    Some(
+        node["value"]
+            .as_str()
+            .or_else(|| node["label"].as_str())
+            .unwrap_or_default()
+            .to_owned(),
+    )
 }
 
 /// Whether a widget of a window is drawn and enabled.
 fn enabled_in(s: &mut Session, viewport: &str, id: &str) -> bool {
+    // A window without a tree has no widget
     let Ok(tree) = s.client.inspect(viewport) else {
         // No tree, no widget
         return false;
@@ -155,34 +216,52 @@ fn enabled_in(s: &mut Session, viewport: &str, id: &str) -> bool {
 
 /// Waits until a widget is enabled.
 fn wait_enabled(s: &mut Session, viewport: &str, id: &str) -> Result<(), String> {
-    wait_for(Duration::from_secs(30), "the widget is enabled", || enabled_in(s, viewport, id).then_some(()))
-        .map_err(|e| format!("{e} ({viewport}/{id})"))
+    wait_for(Duration::from_secs(30), "the widget is enabled", || {
+        enabled_in(s, viewport, id).then_some(())
+    })
+    .map_err(|e| format!("{e} ({viewport}/{id})"))
 }
 
 /// Types into a box of a window and commits with Tab.
 fn type_into_in(s: &mut Session, viewport: &str, id: &str, text: &str) -> Result<(), String> {
-    s.client.call("ui.text", json!({ "id": id, "viewport": viewport, "text": text }))?;
-    s.client.call("ui.key", json!({ "key": "Tab", "viewport": viewport }))?;
+    // An empty text focuses the box; select-all makes the typed text replace the old one
+    s.client
+        .call("ui.text", json!({ "id": id, "viewport": viewport, "text": "" }))?;
+    s.client.call(
+        "ui.key",
+        json!({ "key": "A", "modifiers": ["command"], "viewport": viewport }),
+    )?;
+    s.client
+        .call("ui.text", json!({ "viewport": viewport, "text": text }))?;
+    s.client
+        .call("ui.key", json!({ "key": "Tab", "viewport": viewport }))?;
     Ok(())
 }
 
 /// Clicks a widget of a window.
 fn click_in(s: &mut Session, viewport: &str, id: &str) -> Result<(), String> {
-    s.client.call("ui.clickId", json!({ "id": id, "viewport": viewport }))?;
+    s.client
+        .call("ui.clickId", json!({ "id": id, "viewport": viewport }))?;
     Ok(())
 }
 
 /// Queues the answer of the next picker (`open`, `save` or `folder`).
 fn answer(s: &mut Session, kind: &str, path: &Path) -> Result<(), String> {
-    s.client.call("platform.fake.dialogs.answer", json!({ "kind": kind, "path": path.to_string_lossy() }))?;
+    s.client.call(
+        "platform.fake.dialogs.answer",
+        json!({ "kind": kind, "path": path.to_string_lossy() }),
+    )?;
     Ok(())
 }
 
 /// Opens a tool window through its job and waits until `probe` is drawn.
 fn open_job(s: &mut Session, job: &str, viewport: &str, probe: &str) -> Result<(), String> {
+    // Run the job, then wait for its probe widget
     when_idle(&mut s.client)?;
     trigger_job(&mut s.client, "jobs.run", json!({ "job": job }))?;
-    wait_for(Duration::from_secs(20), "the window", || text_in(s, viewport, probe))?;
+    wait_for(Duration::from_secs(20), "the window", || {
+        text_in(s, viewport, probe)
+    })?;
     Ok(())
 }
 
@@ -211,7 +290,10 @@ fn the_thumbnailer_creates_files_from_a_chosen_video() {
     run_test(&APP, &options(), "video_tools", "thumbnailer", |s| {
         let video = make_video(&program, &s.personal_folder.clone(), "thumb.mp4");
         open_job(s, "VideoThumbnailer", "video-thumbnailer", "vth-status")?;
-        s.client.call("ui.resize", json!({ "width": 800, "height": 1100, "viewport": "video-thumbnailer" }))?;
+        s.client.call(
+            "ui.resize",
+            json!({ "width": 800, "height": 1100, "viewport": "video-thumbnailer" }),
+        )?;
         s.client.settle(Duration::from_secs(5))?;
         // 1. Browse picks the video, Create writes the files
         answer(s, "open", &video)?;
@@ -223,9 +305,17 @@ fn the_thumbnailer_creates_files_from_a_chosen_video() {
             text_in(s, "video-thumbnailer", "vth-status").filter(|t| t.starts_with("Created"))
         })
         .map_err(|e| {
-            let tree = s.client.inspect("video-thumbnailer").unwrap_or_default().to_string();
+            let tree = s
+                .client
+                .inspect("video-thumbnailer")
+                .unwrap_or_default()
+                .to_string();
             let at = tree.find("vth-create").unwrap_or(0);
-            format!("{e}: {}\n{}", &tree[at.saturating_sub(300)..(at + 200).min(tree.len())], s.log_tail(30))
+            format!(
+                "{e}: {}\n{}",
+                &tree[at.saturating_sub(300)..(at + 200).min(tree.len())],
+                s.log_tail(30)
+            )
         })?;
         assert!(status.contains("file"), "status: {status}");
         Ok(())
@@ -275,9 +365,15 @@ fn the_player_opens_on_a_video_and_loads_its_length() {
     run_test(&APP, &options(), "video_tools", "player", |s| {
         let video = make_video(&program, &s.personal_folder.clone(), "play.mp4");
         when_idle(&mut s.client)?;
-        trigger_job(&mut s.client, "video_player.open", json!({ "path": video.to_string_lossy() }))?;
+        trigger_job(
+            &mut s.client,
+            "video_player.open",
+            json!({ "path": video.to_string_lossy() }),
+        )?;
         // 1. The window opens with the play button once the length is known
-        wait_for(Duration::from_secs(30), "the player window", || text_in(s, "video-player", "vp-play"))?;
+        wait_for(Duration::from_secs(30), "the player window", || {
+            text_in(s, "video-player", "vp-play")
+        })?;
         // 2. The loading hint goes once FFmpeg reported the length
         wait_for(Duration::from_secs(30), "the loading hint goes", || {
             text_in(s, "video-player", "vp-loading").is_none().then_some(())
@@ -303,8 +399,13 @@ fn the_gif_maker_creates_a_gif_from_two_pictures() {
         let out = folder.join("made.gif");
         when_idle(&mut s.client)?;
         trigger_job(&mut s.client, "gif_tools.open_maker", json!({}))?;
-        wait_for(Duration::from_secs(20), "the maker window", || text_in(s, "gif-maker", "gm-add"))?;
-        s.client.call("ui.resize", json!({ "width": 800, "height": 1100, "viewport": "gif-maker" }))?;
+        wait_for(Duration::from_secs(20), "the maker window", || {
+            text_in(s, "gif-maker", "gm-add")
+        })?;
+        s.client.call(
+            "ui.resize",
+            json!({ "width": 800, "height": 1100, "viewport": "gif-maker" }),
+        )?;
         s.client.settle(Duration::from_secs(5))?;
         // 1. Two pictures are added
         for picture in [&a, &b] {
@@ -315,17 +416,30 @@ fn the_gif_maker_creates_a_gif_from_two_pictures() {
             })?;
         }
         // 2. The output is chosen and the GIF made
-        type_into_in(s, "gif-maker", "gm-output", &out.to_string_lossy())?;
+        answer(s, "save", &out)?;
+        click_in(s, "gif-maker", "gm-browse")?;
         wait_for(Duration::from_secs(10), "the output path", || {
             text_in(s, "gif-maker", "gm-output").filter(|t| t.contains("made.gif"))
         })
-        .map_err(|e| format!("{e}: {:?} {:?}", text_in(s, "gif-maker", "gm-output"), s.client.inspect("gif-maker").map(|t| t.to_string().len())))?;
+        .map_err(|e| {
+            format!(
+                "{e}: {:?} {:?}",
+                text_in(s, "gif-maker", "gm-output"),
+                s.client.inspect("gif-maker").map(|t| t.to_string().len())
+            )
+        })?;
         wait_enabled(s, "gif-maker", "gm-create")?;
         click_in(s, "gif-maker", "gm-create")?;
         let status = wait_for(Duration::from_secs(60), "the created status", || {
             text_in(s, "gif-maker", "gm-status").filter(|t| t.starts_with("Animated GIF created"))
         })
-        .map_err(|e| format!("{e}\n{}", s.log_tail(30)))?;
+        .map_err(|e| {
+            format!(
+                "{e}: {:?}\n{}",
+                text_in(s, "gif-maker", "gm-status"),
+                s.log_tail(30)
+            )
+        })?;
         assert!(status.contains("created"), "status: {status}");
         assert!(out.exists(), "the GIF is missing");
         Ok(())
@@ -345,7 +459,17 @@ fn the_gif_trimmer_saves_a_cut_of_a_chosen_gif() {
         let folder = s.personal_folder.clone();
         let gif = folder.join("src.gif");
         let made = Command::new(&program)
-            .args(["-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=32x32:rate=10", "-t", "2"])
+            .args([
+                "-y",
+                "-loglevel",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc=size=32x32:rate=10",
+                "-t",
+                "2",
+            ])
             .arg(&gif)
             .status()
             .map_err(|e| e.to_string())?;

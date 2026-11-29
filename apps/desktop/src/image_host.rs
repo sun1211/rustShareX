@@ -8,19 +8,21 @@ use std::sync::Arc;
 use sx_feature_pin::ui::{PinOptionsWindow, PinStartupWindow, PinWindow};
 use sx_feature_pin::{PIN_EN, PinHub, PinPicture};
 use sx_feature_tasks::pipeline::{HookError, PipelineHooks};
-use sx_feature_tools_data::ocr::ui::{OcrPacksWindow, OcrWindow};
 use sx_feature_tools_data::hash::ui::HashWindow;
 use sx_feature_tools_data::indexer::ui::IndexerWindow;
 use sx_feature_tools_data::metadata::ui::MetadataWindow;
+use sx_feature_tools_data::ocr::ui::{OcrPacksWindow, OcrWindow};
 use sx_feature_tools_data::qr::ui::QrWindow;
 use sx_feature_tools_data::{DataTools, OcrHost, TOOLS_DATA_EN};
 use sx_feature_tools_image::TOOLS_IMAGE_EN;
 use sx_feature_tools_image::host::ImageToolsHost;
-use sx_feature_tools_image::ui::{AnalyzeOptionsWindow, AnalyzeWindow, RemoverWindow};
+use sx_feature_tools_image::tools::Tool;
+use sx_feature_tools_image::ui::{AnalyzeOptionsWindow, AnalyzeWindow, RemoverWindow, ToolWindow};
 use sx_feature_tools_screen::TOOLS_SCREEN_EN;
 use sx_feature_tools_screen::host::ScreenToolsHost;
 use sx_feature_tools_screen::ui::{
-    ColorWindow, MouseHighlighterWindow, MouseOverlayWindow, RulerWindow, ScreenPickerWindow,
+    BorderlessWindow, ClipboardViewerWindow, ColorWindow, InspectWindow, MonitorTestWindow, MouseHighlighterWindow,
+    MouseOverlayWindow, NetworkMonitorWindow, RulerWindow, ScreenPickerWindow,
 };
 use sx_feature_viewer::ui::ViewerWindow;
 use sx_feature_viewer::{VIEWER_EN, ViewerHub};
@@ -33,12 +35,21 @@ use sx_shell::{Shell, ViewportKind};
 pub struct PinHooks {
     hub: PinHub,
     presets: crate::effects_host::EffectPresets,
+    printer: Arc<dyn sx_platform::print::Printer>,
 }
 
 impl PinHooks {
-    /// Hooks that pin into `hub` and apply the selected effect preset of `presets`.
-    pub fn new(hub: PinHub, presets: crate::effects_host::EffectPresets) -> Self {
-        Self { hub, presets }
+    /// Hooks that pin into `hub`, apply the selected effect preset of `presets` and print through `printer`.
+    pub fn new(
+        hub: PinHub,
+        presets: crate::effects_host::EffectPresets,
+        printer: Arc<dyn sx_platform::print::Printer>,
+    ) -> Self {
+        Self {
+            hub,
+            presets,
+            printer,
+        }
     }
 }
 
@@ -54,6 +65,25 @@ impl PipelineHooks for PinHooks {
             .ok_or(HookError::Unavailable)?;
         self.hub.pin_picture(picture, None);
         Ok(())
+    }
+
+    fn print(&self, image: &RgbaImage) -> Result<(), HookError> {
+        // The OS printer takes straight pixels
+        let picture = sx_contracts::image::RgbaImage {
+            width: image.width(),
+            height: image.height(),
+            data: image.data().into(),
+        };
+        // The workflow prints without asking: default printer, one copy, fitted, turned to the page
+        let settings = sx_platform::print::PrintSettings {
+            printer: None,
+            copies: 1,
+            landscape: image.width() > image.height(),
+            fit_to_page: true,
+        };
+        self.printer
+            .print(&picture, &settings)
+            .map_err(|e| HookError::Failed(e.to_string()))
     }
 }
 
@@ -104,9 +134,18 @@ pub fn install_image_windows(
         (ViewportKind::Ocr, Box::new(OcrWindow::new(ocr.clone()))),
         (ViewportKind::OcrPacks, Box::new(OcrPacksWindow::new(ocr))),
         (ViewportKind::QrCode, Box::new(QrWindow::new(data_tools.clone()))),
-        (ViewportKind::HashChecker, Box::new(HashWindow::new(data_tools.clone()))),
-        (ViewportKind::MetadataTool, Box::new(MetadataWindow::new(data_tools.clone()))),
-        (ViewportKind::DirectoryIndexer, Box::new(IndexerWindow::new(data_tools))),
+        (
+            ViewportKind::HashChecker,
+            Box::new(HashWindow::new(data_tools.clone())),
+        ),
+        (
+            ViewportKind::MetadataTool,
+            Box::new(MetadataWindow::new(data_tools.clone())),
+        ),
+        (
+            ViewportKind::DirectoryIndexer,
+            Box::new(IndexerWindow::new(data_tools)),
+        ),
         (
             ViewportKind::AnalyzeImage,
             Box::new(AnalyzeWindow::new(tools_image.clone())),
@@ -117,7 +156,39 @@ pub fn install_image_windows(
         ),
         (
             ViewportKind::BackgroundRemover,
-            Box::new(RemoverWindow::new(tools_image)),
+            Box::new(RemoverWindow::new(tools_image.clone())),
+        ),
+        (
+            ViewportKind::ImageCombiner,
+            Box::new(ToolWindow::new(tools_image.clone(), Tool::Combiner)),
+        ),
+        (
+            ViewportKind::ImageSplitter,
+            Box::new(ToolWindow::new(tools_image.clone(), Tool::Splitter)),
+        ),
+        (
+            ViewportKind::ImageResizer,
+            Box::new(ToolWindow::new(tools_image.clone(), Tool::Resizer)),
+        ),
+        (
+            ViewportKind::ImageConverter,
+            Box::new(ToolWindow::new(tools_image.clone(), Tool::Converter)),
+        ),
+        (
+            ViewportKind::ImageWatermark,
+            Box::new(ToolWindow::new(tools_image.clone(), Tool::Watermark)),
+        ),
+        (
+            ViewportKind::ImageThumbnailer,
+            Box::new(ToolWindow::new(tools_image.clone(), Tool::Thumbnailer)),
+        ),
+        (
+            ViewportKind::ImageComparer,
+            Box::new(ToolWindow::new(tools_image.clone(), Tool::Comparer)),
+        ),
+        (
+            ViewportKind::IconConverter,
+            Box::new(ToolWindow::new(tools_image, Tool::Icon)),
         ),
         (
             ViewportKind::ColorPicker,
@@ -137,7 +208,27 @@ pub fn install_image_windows(
         ),
         (
             ViewportKind::MouseOverlay,
-            Box::new(MouseOverlayWindow::new(screen_tools)),
+            Box::new(MouseOverlayWindow::new(screen_tools.clone())),
+        ),
+        (
+            ViewportKind::BorderlessWindow,
+            Box::new(BorderlessWindow::new(screen_tools.clone())),
+        ),
+        (
+            ViewportKind::InspectWindow,
+            Box::new(InspectWindow::new(screen_tools.clone())),
+        ),
+        (
+            ViewportKind::ClipboardViewer,
+            Box::new(ClipboardViewerWindow::new(screen_tools.clone())),
+        ),
+        (
+            ViewportKind::MonitorTest,
+            Box::new(MonitorTestWindow::new(screen_tools.clone())),
+        ),
+        (
+            ViewportKind::NetworkMonitor,
+            Box::new(NetworkMonitorWindow::new(screen_tools)),
         ),
     ];
     // One content per viewport

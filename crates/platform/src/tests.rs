@@ -59,9 +59,13 @@ fn memory_file_system_moves_directories_with_their_children_and_refuses_file_in_
 
 #[test]
 fn manual_watcher_passes_the_watcher_contract() {
+    // The manual watcher is driven by hand and must follow the same contract
     let w = ManualWatcher::new();
     let emitter = w.clone();
     contract::file_watcher(&w, Path::new("/watch"), &|p| emitter.emit(p, WatchKind::Created));
+    let w2 = ManualWatcher::new();
+    let emitter2 = w2.clone();
+    contract::file_watcher_recursive(&w2, Path::new("/watch"), &|p| emitter2.emit(p, WatchKind::Created));
 }
 
 #[test]
@@ -406,4 +410,22 @@ fn recorders_forget_their_calls_on_clear() {
     assert!(clipboard.writes().is_empty());
     assert!(shared.calls().is_empty());
     assert!(sound.played().is_empty());
+}
+
+/// Covers: [F-WF-02] wildcard names: `*` and `?`, case-insensitive, empty and `*.*` match all, dots are literal.
+#[test]
+fn name_matches_wildcards() {
+    use crate::fs::name_matches;
+    let got = [
+        name_matches("a.PNG", "*.png"),
+        name_matches("a.jpg", "*.png"),
+        name_matches("shot1.png", "shot?.png"),
+        name_matches("shot12.png", "shot?.png"),
+        name_matches("x", ""),
+        name_matches("x", "*.*"),
+        name_matches("a.b.png", "*.png"),
+        name_matches("a+b.png", "a+b.*"),
+        name_matches("axb", "a.b"),
+    ];
+    assert_eq!(got, [true, false, true, false, true, true, true, true, false]);
 }

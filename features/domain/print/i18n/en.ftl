@@ -1,0 +1,17 @@
+print-options-title = Print options
+print-options-subtitle = Configure image placement and scaling.
+print-margin = Margin:
+print-auto-rotate = Auto rotate image
+print-auto-scale = Auto scale image
+print-allow-enlarge = Allow image to enlarge
+print-center = Center image position
+print-preview = Preview...
+print-print-dialog = Print...
+print-print = Print
+print-ok = OK
+print-cancel = Cancel
+print-unreadable = The image could not be read.
+print-preview-title = Print preview
+print-previous = Previous page
+print-next = Next page
+print-close = Close

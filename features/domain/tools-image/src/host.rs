@@ -6,10 +6,15 @@
 
 use crate::ToolsImageDeps;
 use crate::remover::RemoverService;
+use crate::tools::Tool;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use sx_contracts::contrib::job_handler::JobHandler;
+use sx_contracts::events::capture::FileCaptured;
+use sx_contracts::ids::TaskId;
 use sx_contracts::jobs::JobKind;
+use sx_contracts::shared::task_list::TaskList;
 use sx_kernel::{Command, CommandError, CommandMeta, Ctx, Feature, FeatureKind, InstallError, Installer};
 
 /// What the windows need from the outside.
@@ -28,6 +33,14 @@ pub trait ToolsImageIo: Send + Sync {
     fn copy_text(&self, text: &str);
     /// Plays the task-completed sound.
     fn play_sound(&self);
+    /// The native open dialog for several pictures; empty when cancelled.
+    fn pick_images(&self) -> Vec<String> {
+        self.pick_image().into_iter().collect()
+    }
+    /// The native folder dialog; `None` when cancelled.
+    fn pick_folder(&self) -> Option<String> {
+        None
+    }
 }
 
 /// The picture of the Analyze window.
@@ -52,6 +65,15 @@ pub struct RemoverSession {
     pub id: u64,
 }
 
+/// An open tool window: the files it was started with.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ToolSession {
+    /// The files the job handed over.
+    pub files: Vec<String>,
+    /// Counts sessions so a window recognises a new one.
+    pub id: u64,
+}
+
 /// What the window does on its own when it opens (Original: the three `AnalyzeImage` task settings).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Behavior {
@@ -69,7 +91,9 @@ struct Inner {
     analyze: Option<AnalyzeSession>,
     options_open: bool,
     remover: Option<RemoverSession>,
+    tools: HashMap<Tool, ToolSession>,
     next_id: u64,
+    next_task: u64,
 }
 
 /// Locks, treating a poisoned lock as still usable (the data is plain state).
@@ -105,6 +129,40 @@ impl ImageToolsHub {
         if let Some(wake) = waker {
             wake();
         }
+    }
+
+    /// The id of the next task this hub starts: above `listed` and every id given before.
+    pub fn next_task(&self, listed: Option<u64>) -> u64 {
+        let mut inner = lock(&self.inner);
+        let id = inner
+            .next_task
+            .max(listed.map_or(1, |m| m.saturating_add(1)))
+            .max(1);
+        inner.next_task = id.saturating_add(1);
+        id
+    }
+
+    /// Opens (or re-opens) the window of `tool` with `files`.
+    pub fn open_tool(&self, tool: Tool, files: Vec<String>) {
+        // The window takes the files over as a new session and wakes up
+        {
+            let mut inner = lock(&self.inner);
+            inner.next_id += 1;
+            let id = inner.next_id;
+            inner.tools.insert(tool, ToolSession { files, id });
+        }
+        self.wake();
+    }
+
+    /// The open session of `tool`.
+    pub fn tool(&self, tool: Tool) -> Option<ToolSession> {
+        lock(&self.inner).tools.get(&tool).cloned()
+    }
+
+    /// Closes the window of `tool`.
+    pub fn close_tool(&self, tool: Tool) {
+        lock(&self.inner).tools.remove(&tool);
+        self.wake();
     }
 
     /// Opens an Analyze session.
@@ -226,6 +284,40 @@ impl ImageToolsHost {
             &*self.deps.store,
             &*self.deps.clock,
         )
+    }
+
+    /// The file of the saved tool settings, `None` in sandbox mode.
+    fn settings_path(&self) -> Option<String> {
+        let models = self.deps.files.models_folder()?;
+        Some(sx_tools_image::combine_path(
+            &sx_tools_image::directory_of(&models),
+            "ImageTools.json",
+        ))
+    }
+
+    /// A saved tool setting (`combiner` holds the combiner's options).
+    pub fn load_setting(&self, key: &str) -> Option<serde_json::Value> {
+        let bytes = self.deps.files.read(&self.settings_path()?).ok()?;
+        let all: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+        all.get(key).cloned()
+    }
+
+    /// Saves a tool setting; a failed write loses only the setting.
+    pub fn save_setting(&self, key: &str, value: serde_json::Value) {
+        // Sandbox mode has no folder to save to
+        let Some(path) = self.settings_path() else {
+            return;
+        };
+        let mut all = self
+            .deps
+            .files
+            .read(&path)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+            .filter(serde_json::Value::is_object)
+            .unwrap_or_else(|| serde_json::json!({}));
+        all[key] = value;
+        let _ = self.deps.files.write(&path, all.to_string().as_bytes());
     }
 
     /// `AnalyzeImage` with a file: reads it; an unreadable file is refused.
@@ -384,6 +476,143 @@ impl Command for SetOptionsOpen {
     }
 }
 
+/// Starts one of the eight tool windows, with the file the job was started with.
+macro_rules! tool_start {
+    ($name:ident, $tool:expr, $id:literal, $meta:literal) => {
+        #[doc = concat!("Opens the ", $id, " window.")]
+        pub struct $name;
+
+        impl Command for $name {
+            const ID: &'static str = $id;
+            type Params = StartParams;
+            type Output = ();
+
+            fn metadata() -> CommandMeta {
+                CommandMeta::new($meta)
+            }
+
+            fn run(ctx: &mut Ctx, p: StartParams) -> Result<(), CommandError> {
+                // An empty file name means no file
+                let files = p.file.filter(|f| !f.is_empty()).into_iter().collect();
+                host(ctx)?.hub().open_tool($tool, files);
+                Ok(())
+            }
+        }
+    };
+}
+
+tool_start!(
+    StartCombiner,
+    Tool::Combiner,
+    "tools_image.combiner.start",
+    "cmd.tools_image.combiner.start"
+);
+tool_start!(
+    StartSplitter,
+    Tool::Splitter,
+    "tools_image.splitter.start",
+    "cmd.tools_image.splitter.start"
+);
+tool_start!(
+    StartResizer,
+    Tool::Resizer,
+    "tools_image.resizer.start",
+    "cmd.tools_image.resizer.start"
+);
+tool_start!(
+    StartConverter,
+    Tool::Converter,
+    "tools_image.converter.start",
+    "cmd.tools_image.converter.start"
+);
+tool_start!(
+    StartWatermark,
+    Tool::Watermark,
+    "tools_image.watermark.start",
+    "cmd.tools_image.watermark.start"
+);
+tool_start!(
+    StartThumbnailer,
+    Tool::Thumbnailer,
+    "tools_image.thumbnailer.start",
+    "cmd.tools_image.thumbnailer.start"
+);
+tool_start!(
+    StartComparer,
+    Tool::Comparer,
+    "tools_image.comparer.start",
+    "cmd.tools_image.comparer.start"
+);
+tool_start!(
+    StartIcon,
+    Tool::Icon,
+    "tools_image.icon.start",
+    "cmd.tools_image.icon.start"
+);
+
+/// Params of the close command.
+#[derive(Deserialize, Serialize, Default)]
+pub struct CloseToolParams {
+    /// The tool id (`resizer`, …).
+    pub tool: String,
+}
+
+/// Closes a tool window.
+pub struct CloseTool;
+
+impl Command for CloseTool {
+    const ID: &'static str = "tools_image.tool.close";
+    type Params = CloseToolParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.tools_image.tool.close")
+    }
+
+    fn run(ctx: &mut Ctx, p: CloseToolParams) -> Result<(), CommandError> {
+        // Only a known tool has a window to close
+        if let Some(tool) = Tool::from_id(&p.tool) {
+            host(ctx)?.hub().close_tool(tool);
+        }
+        Ok(())
+    }
+}
+
+/// Params of the combiner delivery.
+#[derive(Deserialize, Serialize, Default)]
+pub struct DeliverParams {
+    /// The saved combined picture.
+    pub path: String,
+}
+
+/// Hands the combined picture to the after-capture workflow as a captured file.
+pub struct DeliverCombined;
+
+impl Command for DeliverCombined {
+    const ID: &'static str = "tools_image.combiner.deliver";
+    type Params = DeliverParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.tools_image.combiner.deliver")
+    }
+
+    fn run(ctx: &mut Ctx, p: DeliverParams) -> Result<(), CommandError> {
+        let env = ctx.read::<WindowsEnv>()?.0.clone();
+        // Above every id the list shows and every id given before
+        let listed = ctx
+            .read::<TaskList>()
+            .ok()
+            .and_then(|l| l.rows.iter().map(|r| r.id.0).max());
+        let id = env.hub().next_task(listed);
+        ctx.emit(FileCaptured {
+            task: TaskId(id),
+            path: p.path,
+        });
+        Ok(())
+    }
+}
+
 /// The feature that opens the windows.
 pub struct ToolsImageWindows {
     host: ImageToolsHost,
@@ -417,6 +646,29 @@ impl Feature for ToolsImageWindows {
         ins.command::<StartAnalyze>()?;
         ins.command::<CloseAnalyze>()?;
         ins.command::<SetOptionsOpen>()?;
+        ins.command::<StartCombiner>()?;
+        ins.command::<StartSplitter>()?;
+        ins.command::<StartResizer>()?;
+        ins.command::<StartConverter>()?;
+        ins.command::<StartWatermark>()?;
+        ins.command::<StartThumbnailer>()?;
+        ins.command::<StartComparer>()?;
+        ins.command::<StartIcon>()?;
+        ins.command::<CloseTool>()?;
+        ins.command::<DeliverCombined>()?;
+        // One handler per tool job
+        for (job, command) in [
+            (JobKind::ImageCombiner, StartCombiner::ID),
+            (JobKind::ImageSplitter, StartSplitter::ID),
+            (JobKind::ImageResizer, StartResizer::ID),
+            (JobKind::ImageConverter, StartConverter::ID),
+            (JobKind::ImageWatermark, StartWatermark::ID),
+            (JobKind::ImageThumbnailer, StartThumbnailer::ID),
+            (JobKind::ImageComparer, StartComparer::ID),
+            (JobKind::IconConverter, StartIcon::ID),
+        ] {
+            ins.job_handler(JobHandler { job, command })?;
+        }
         ins.job_handler(JobHandler {
             job: JobKind::BackgroundRemover,
             command: "tools_image.remover.start",

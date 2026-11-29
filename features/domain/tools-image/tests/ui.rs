@@ -8,14 +8,16 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
+use sx_feature_tools_image::TOOLS_IMAGE_EN;
+use sx_feature_tools_image::analyze_host::Analysis;
 use sx_feature_tools_image::host::{Behavior, ImageToolsHost, ToolsImageIo};
 use sx_feature_tools_image::real::platform_deps;
 use sx_feature_tools_image::ui::analyze_model::{AnalyzeState, Followup as AnalyzeFollowup};
-use sx_feature_tools_image::ui::options_model::{Family, Followup as OptionsFollowup, OptionsAction, OptionsState};
+use sx_feature_tools_image::ui::options_model::{
+    Family, Followup as OptionsFollowup, OptionsAction, OptionsState,
+};
 use sx_feature_tools_image::ui::remover_model::RemoverState;
 use sx_feature_tools_image::ui::window::{run_analyze_frame, run_options_frame, run_remover_frame};
-use sx_feature_tools_image::TOOLS_IMAGE_EN;
-use sx_feature_tools_image::analyze_host::Analysis;
 use sx_kernel::i18n::{I18n, KERNEL_EN};
 use sx_kernel::testing::fake_platform;
 use sx_tools_data::analyze_image::{
@@ -113,7 +115,10 @@ impl Analysis for FakeAnalysis {
         self.view.lock().unwrap().clone()
     }
     fn save(&self, options: AiOptions, keys: &KeyUpdates) -> AnalysisOptionsView {
-        self.log.lock().unwrap().push(format!("save {:?} {:?}", options.provider, keys));
+        self.log
+            .lock()
+            .unwrap()
+            .push(format!("save {:?} {:?}", options.provider, keys));
         self.view.lock().unwrap().options = options;
         self.view()
     }
@@ -121,7 +126,10 @@ impl Analysis for FakeAnalysis {
         self.log.lock().unwrap().push(format!("prompt {prompt}"));
     }
     fn analyze(&self, image: &[u8], prompt: &str) -> AnalysisResult {
-        self.log.lock().unwrap().push(format!("analyze {} {prompt}", image.len()));
+        self.log
+            .lock()
+            .unwrap()
+            .push(format!("analyze {} {prompt}", image.len()));
         self.answer.lock().unwrap().clone()
     }
     fn test_connection(&self, _options: &AiOptions, keys: &KeyUpdates) -> ConnectionResult {
@@ -152,8 +160,10 @@ fn theme(ui: &egui::Ui) -> Theme {
 fn host(key: bool) -> (ImageToolsHost, Arc<FakeIo>, Arc<FakeAnalysis>) {
     // The fake platform holds one picture and one model file
     let p = fake_platform();
-    p.fs.write_atomic(Path::new("/pics/a.png"), &[1, 2, 3], false).unwrap();
-    p.fs.write_atomic(Path::new("/test/Models/u2net.onnx"), &[0], false).unwrap();
+    p.fs.write_atomic(Path::new("/pics/a.png"), &[1, 2, 3], false)
+        .unwrap();
+    p.fs.write_atomic(Path::new("/test/Models/u2net.onnx"), &[0], false)
+        .unwrap();
     let mut deps = platform_deps(
         Arc::clone(&p.fs),
         Arc::clone(&p.http),
@@ -214,7 +224,9 @@ fn has<S>(h: &Harness<'static, S>, id: &str) -> bool {
 }
 
 fn disabled<S>(h: &Harness<'static, S>, id: &str) -> bool {
-    h.get_by(|n| n.author_id() == Some(id)).accesskit_node().is_disabled()
+    h.get_by(|n| n.author_id() == Some(id))
+        .accesskit_node()
+        .is_disabled()
 }
 
 fn label<S>(h: &Harness<'static, S>, id: &str) -> String {
@@ -418,7 +430,12 @@ fn options_save_cancel_and_behaviour() {
     assert!(host.hub().behavior().auto_copy);
     click_options(&mut h, "s-aio-save");
     assert_eq!(h.state().followup, OptionsFollowup::Close);
-    assert!(analysis.log().iter().any(|c| c.starts_with("save OpenAi KeyUpdates { openai: None")));
+    assert!(
+        analysis
+            .log()
+            .iter()
+            .any(|c| c.starts_with("save OpenAi KeyUpdates { openai: None"))
+    );
     let mut again = options_window(&host);
     pump_options(&mut again);
     click_options(&mut again, "s-aio-cancel");
@@ -533,7 +550,11 @@ fn remover_without_models_and_host_calls() {
     click_remover(&mut h, "s-bgr-guide");
     let calls = io.calls();
     assert!(calls.iter().any(|c| c.starts_with("folder ")));
-    assert!(calls.iter().any(|c| c == "url https://getsharex.com/docs/background-remover"));
+    assert!(
+        calls
+            .iter()
+            .any(|c| c == "url https://getsharex.com/docs/background-remover")
+    );
 }
 
 /// Covers: [F-T-13][S-TOOL-13a] switching provider switches the section

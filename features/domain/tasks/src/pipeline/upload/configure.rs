@@ -48,46 +48,61 @@ pub struct UploadSettingsPatch {
 impl UploadSettingsPatch {
     /// The settings with every given member replaced.
     pub fn apply(self, mut s: UploadSettings) -> UploadSettings {
+        // Only the members the caller gave are touched
+        // Every other setting keeps its current value
         // Each given member replaces its setting
         if let Some(v) = self.image_destination {
             s.destinations.image_destination = v;
         }
+        // Text destination
         if let Some(v) = self.text_destination {
             s.destinations.text_destination = v;
         }
+        // Image file destination
         if let Some(v) = self.image_file_destination {
             s.destinations.image_file_destination = v;
         }
+        // Text file destination
         if let Some(v) = self.text_file_destination {
             s.destinations.text_file_destination = v;
         }
+        // File destination
         if let Some(v) = self.file_destination {
             s.destinations.file_destination = v;
         }
+        // Disable upload
         if let Some(v) = self.disable_upload {
             s.disable_upload = v;
         }
+        // Retry count after a failed upload
         if let Some(v) = self.max_upload_fail_retry {
             s.max_upload_fail_retry = v;
         }
+        // Pause between retries
         if let Some(v) = self.retry_pause_ms {
             s.retry_pause_ms = Some(v);
         }
+        // After-upload tasks
         if let Some(v) = self.after_upload {
             s.after_upload = v;
         }
+        // Force https in the result URL
         if let Some(v) = self.result_force_https {
             s.result_force_https = v;
         }
+        // URL shortener destination
         if let Some(v) = self.shortener_destination {
             s.shortener_destination = v;
         }
+        // Sharing destination
         if let Some(v) = self.sharing_destination {
             s.sharing_destination = v;
         }
+        // Clipboard content format
         if let Some(v) = self.clipboard_content_format {
             s.clipboard_content_format = v;
         }
+        // Open-URL format
         if let Some(v) = self.open_url_format {
             s.open_url_format = v;
         }

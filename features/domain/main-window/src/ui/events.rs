@@ -8,7 +8,7 @@ use super::model::{MainData, TaskView};
 use crate::shortcuts::Shortcut;
 use serde_json::{Value, json};
 use sx_contracts::origin::Origin;
-use sx_menu_model::{MenuAction, MenuNode, SettingsWindow};
+use sx_menu_model::{ExtraTool, MenuAction, MenuNode, SettingsWindow};
 use sx_shell::intents::{Intent, Intents};
 use sx_shell::kinds::ViewportKind;
 
@@ -229,6 +229,11 @@ fn menu_intent(action: &MenuAction) -> Option<Intent> {
             &json!({ "monitorIndex": index, "autoHideForm": true }),
         )),
         MenuAction::ToggleHotkeys => Some(run_request("hotkeys.toggle", &Value::Null)),
+        // The remote storage browser is the one tool this window opens itself; the others belong to their own cards
+        MenuAction::OpenTool {
+            tool: ExtraTool::RemoteStorageBrowser,
+        } => Some(run_request("remote_storage.open_window", &json!({ "open": true }))),
+        MenuAction::OpenTool { .. } => None,
         MenuAction::ToggleAfterCapture { .. }
         | MenuAction::ToggleAfterUpload { .. }
         | MenuAction::Destination { .. }
@@ -238,7 +243,6 @@ fn menu_intent(action: &MenuAction) -> Option<Intent> {
         | MenuAction::ToggleShowCursor
         | MenuAction::SetScreenshotDelay { .. }
         | MenuAction::OpenLink { .. }
-        | MenuAction::OpenTool { .. }
         | MenuAction::SetImageEffectPreset { .. }
         | MenuAction::SetToolVisible { .. }
         | MenuAction::Exit => None,

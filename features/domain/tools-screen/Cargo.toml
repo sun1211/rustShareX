@@ -8,12 +8,13 @@ publish.workspace = true
 [features]
 # The egui window contents (S-COM-06 colour picker, S-CAP-02 screen colour picker, S-TOOL-24 ruler, S-TOOL-25 mouse
 # highlighter, …). Layer 4 crates are reached only through this feature (xtask/layers.toml).
-ui = ["dep:egui", "dep:sx-ui-kit", "dep:sx-shell"]
+ui = ["dep:egui", "dep:sx-ui-kit", "dep:sx-shell", "dep:sx-codecs"]
 
 [dependencies]
 egui = { version = "0.37", default-features = false, features = ["default_fonts"], optional = true }
 serde.workspace = true
 serde_json.workspace = true
+sx-codecs = { path = "../../../libs/codecs", version = "0.0.0", optional = true }
 sx-color = { path = "../../../libs/color", version = "0.0.0" }
 sx-contracts = { path = "../../../crates/contracts", version = "0.0.0" }
 sx-kernel = { path = "../../../crates/kernel", version = "0.0.0" }
@@ -25,6 +26,8 @@ sx-tools-data = { path = "../../../libs/tools-data", version = "0.0.0" }
 sx-ui-kit = { path = "../../../crates/ui-kit", version = "0.0.0", optional = true }
 
 [dev-dependencies]
+png.workspace = true
+sx-geometry = { path = "../../../libs/geometry", version = "0.0.0" }
 egui_kittest = { version = "0.37", default-features = false }
 sx-kernel = { path = "../../../crates/kernel", version = "0.0.0", features = ["testing"] }
 sx-platform = { path = "../../../crates/platform", version = "0.0.0", features = ["fake"] }

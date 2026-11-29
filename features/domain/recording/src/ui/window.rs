@@ -15,6 +15,8 @@ use crate::hub::RecorderHub;
 use egui::{Color32, Context, Pos2, Stroke, StrokeKind, Ui, Vec2, ViewportBuilder, ViewportCommand};
 use serde_json::{Value, json};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use crate::commands::RecordingState;
 use sx_contracts::origin::Origin;
 use sx_contracts::os::Os;
 use sx_kernel::{ReadView, Request};
@@ -252,6 +254,12 @@ fn contracts_os() -> Os {
 /// The setup bar window (S-REC-02): edits a draft, stores it and starts the recording on Record.
 pub struct RecorderSetupWindow {
     state: SetupState,
+    /// Opens already answered, so one request opens the window once.
+    seen_opens: AtomicU32,
+    /// The bar was answered; the shell closes the window at its next frame.
+    answered: AtomicBool,
+    /// The open the draft was loaded for.
+    loaded_opens: u32,
 }
 
 impl RecorderSetupWindow {
@@ -259,6 +267,9 @@ impl RecorderSetupWindow {
     pub fn new() -> Self {
         Self {
             state: SetupState::new(Default::default(), None, false),
+            seen_opens: AtomicU32::new(0),
+            answered: AtomicBool::new(false),
+            loaded_opens: 0,
         }
     }
 }
@@ -271,6 +282,14 @@ impl Default for RecorderSetupWindow {
 
 impl WindowContent for RecorderSetupWindow {
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
+        // A new open starts from the task settings the recording was asked with
+        if let Some(rec) = cx.view.get::<RecordingState>() {
+            // Only a changed open count reloads the draft
+            if rec.setup_opens != self.loaded_opens {
+                self.loaded_opens = rec.setup_opens;
+                self.state = SetupState::new(crate::settings::setup_capture(&rec.setup_settings), None, false);
+            }
+        }
         let look = Look {
             theme: cx.theme,
             i18n: cx.i18n,
@@ -299,18 +318,34 @@ impl WindowContent for RecorderSetupWindow {
         for (key, value) in drafts {
             cx.intents.push(setting_intent(key, value));
         }
-        // Record starts the recording; both answers close the bar
-        if answer.record {
-            cx.intents
-                .push(Intent::Run(Request::new("recording.screen", Origin::Ui)));
+        // Record continues the waiting start, Cancel drops it; both answers close the bar
+        let next = if answer.record {
+            "recording.setup_record"
+        } else {
+            "recording.setup_cancel"
+        };
+        cx.intents.push(Intent::Run(Request::new(next, Origin::Ui)));
+        self.answered.store(true, Ordering::SeqCst);
+    }
+
+    fn wants_open(&self, view: &ReadView) -> Option<bool> {
+        let opens = view.get::<RecordingState>().map_or(0, |s| s.setup_opens);
+        // A new request opens the window once
+        if opens > self.seen_opens.swap(opens, Ordering::SeqCst) {
+            self.answered.store(false, Ordering::SeqCst);
+            // The window opens
+            return Some(true);
         }
-        ui.ctx().send_viewport_cmd(ViewportCommand::Close);
+        // An answered bar closes; otherwise the user decides
+        self.answered.swap(false, Ordering::SeqCst).then_some(false)
     }
 }
 
 /// The FFmpeg options window (S-REC-03): every edit is written into the default task settings.
 pub struct FfmpegOptionsWindow {
     state: OptionsState,
+    /// Opens already answered, so one request opens the window once.
+    seen_opens: AtomicU32,
 }
 
 impl FfmpegOptionsWindow {
@@ -318,6 +353,7 @@ impl FfmpegOptionsWindow {
     pub fn new() -> Self {
         Self {
             state: OptionsState::new(Default::default(), contracts_os()),
+            seen_opens: AtomicU32::new(0),
         }
     }
 }
@@ -353,6 +389,12 @@ impl WindowContent for FfmpegOptionsWindow {
                 OptionsEvent::Refresh | OptionsEvent::Browse => {}
             }
         }
+    }
+
+    fn wants_open(&self, view: &ReadView) -> Option<bool> {
+        let opens = view.get::<RecordingState>().map_or(0, |s| s.options_opens);
+        // A new request opens the window once; otherwise the user decides
+        (opens > self.seen_opens.swap(opens, Ordering::SeqCst)).then_some(true)
     }
 }
 

@@ -87,6 +87,7 @@ pub fn clipboard_summary(draw: &Draw<'_>, content: &ClipboardContent) -> String 
 /// The preview of the content: the text read-only, the file list, or the summary where there is nothing to show.
 fn render_clipboard_preview(ui: &mut Ui, draw: &Draw<'_>, content: &ClipboardContent, summary: &str) {
     let label = draw.i18n.tr("upl.clipboard.heading");
+    // Each kind of clipboard content has its own preview
     match content {
         ClipboardContent::Text(text) => render_clipboard_text(ui, draw, &label, text),
         ClipboardContent::Files(files) => render_clipboard_files(ui, files),
@@ -217,10 +218,12 @@ pub fn show_url_upload(
     purpose: UrlPurpose,
     value: &mut String,
 ) -> Option<UrlAnswer> {
+    // The keys of the window follow what the job does
     let key = match purpose {
         UrlPurpose::Upload => "upload",
         UrlPurpose::Shorten => "shorten",
     };
+    // The prompt text follows what the job does
     let subtitle = match purpose {
         UrlPurpose::Upload => draw.i18n.tr("upl.url.upload.prompt"),
         UrlPurpose::Shorten => String::new(),
@@ -305,6 +308,7 @@ pub fn grouped(n: usize) -> String {
     // Walk the digits from the left, a comma before every group of three counted from the right
     for (i, c) in digits.chars().enumerate() {
         let left = digits.len() - i;
+        // A comma goes before every group of three digits, counted from the right
         if i > 0 && left.is_multiple_of(3) {
             out.push(',');
         }
@@ -315,6 +319,7 @@ pub fn grouped(n: usize) -> String {
 
 /// Draws the text window: the area, the character count, Cancel and Upload (disabled while empty).
 pub fn show_text_upload(ui: &mut Ui, draw: &Draw<'_>, text: &mut String) -> Option<TextAnswer> {
+    // Heading, text area, character count and the two buttons, top to bottom
     render_heading(
         ui,
         draw,
@@ -442,11 +447,13 @@ pub fn is_sensitive_header(name: &str) -> bool {
 /// Builds the response window's content; credentials in the headers are redacted.
 #[must_use]
 pub fn response_view_of(source: &ResponseSource) -> ResponseView {
+    // The headers, the state and the panels shown follow what the upload returned
     // One "name: value" line per header, the value hidden when it is a credential
     let headers: Vec<String> = source
         .headers
         .iter()
         .map(|(name, value)| {
+            // Credentials never reach the screen
             let shown = if is_sensitive_header(name) {
                 "<redacted>"
             } else {
@@ -456,6 +463,7 @@ pub fn response_view_of(source: &ResponseSource) -> ResponseView {
         })
         .collect();
     let has_response = source.response_text.is_some() || source.status.is_some();
+    // Errors win over a response, a response over nothing
     let state = if !source.errors.is_empty() {
         ResponseState::Error
     } else if has_response {
@@ -507,6 +515,7 @@ pub fn format_xml_text(text: &str) -> Option<String> {
     // One token per step: a tag up to its `>`, or the text up to the next `<`
     while !rest.is_empty() {
         let is_tag = rest.starts_with('<');
+        // A tag runs to its closing bracket, text to the next tag
         let end = if is_tag {
             rest.find('>').map(|i| i + 1)?
         } else {
@@ -617,6 +626,7 @@ fn render_result_panel(ui: &mut Ui, draw: &Draw<'_>, view: &ResponseView) -> Vec
         render_copy_buttons(ui, draw, &copies, &mut answers);
         // Open URL only makes sense with a URL
         let has_url = !view.url.is_empty() || !view.shortened_url.is_empty();
+        // Open URL is offered only when there is a URL
         if has_url && response_button(ui, draw, "open-url", "resp.open.url", true) {
             answers.push(ResponseAnswer::OpenUrl);
         }
@@ -643,6 +653,7 @@ fn render_copy_buttons(
 ) {
     // Absent URLs have no button
     for (id, key, value) in copies {
+        // An empty value has nothing to copy
         if !value.is_empty() && response_button(ui, draw, &format!("copy-{id}"), key, true) {
             answers.push(ResponseAnswer::Copy((*value).clone()));
         }
@@ -664,6 +675,7 @@ fn render_response_error(ui: &mut Ui, draw: &Draw<'_>, error: &str) {
 fn render_info_panel(ui: &mut Ui, draw: &Draw<'_>, view: &ResponseView) -> Vec<ResponseAnswer> {
     let mut answers = Vec::new();
     ui.horizontal(|ui| {
+        // Copy puts the info text on the clipboard
         if response_button(ui, draw, "copy-info", "resp.copy.info", true) {
             answers.push(ResponseAnswer::Copy(view.info_text.clone()));
         }
@@ -695,15 +707,19 @@ fn render_info_panel(ui: &mut Ui, draw: &Draw<'_>, view: &ResponseView) -> Vec<R
 
 /// The text panel: the format buttons, Copy response and the editable body.
 fn render_text_panel(ui: &mut Ui, draw: &Draw<'_>, state: &mut ResponseUiState) -> Vec<ResponseAnswer> {
+    // The buttons come first, then the editable body
+    // Each button answers or reformats
     let mut answers = Vec::new();
     ui.horizontal_wrapped(|ui| {
         // A text the formatter rejects stays as it is and says so
         if response_button(ui, draw, "format-json", "resp.format.json", true) {
             apply_format(draw, state, format_json_text(&state.text));
         }
+        // Format as XML
         if response_button(ui, draw, "format-xml", "resp.format.xml", true) {
             apply_format(draw, state, format_xml_text(&state.text));
         }
+        // Copy the text as it stands
         if response_button(ui, draw, "copy-text", "resp.copy.response", true) {
             answers.push(ResponseAnswer::Copy(state.text.clone()));
         }
@@ -726,6 +742,7 @@ fn render_text_panel(ui: &mut Ui, draw: &Draw<'_>, state: &mut ResponseUiState) 
 
 /// Puts a formatted body in the state, or the failure message when the formatter refused.
 fn apply_format(draw: &Draw<'_>, state: &mut ResponseUiState, formatted: Option<String>) {
+    // A formatted text replaces the body; otherwise the user is told it could not be formatted
     match formatted {
         Some(text) => {
             state.message.clear();
@@ -742,6 +759,7 @@ pub fn show_response(
     view: &ResponseView,
     state: &mut ResponseUiState,
 ) -> Vec<ResponseAnswer> {
+    // Heading, tabs and the panel of the open tab, answers joined
     render_heading(
         ui,
         draw,
@@ -857,6 +875,7 @@ fn trust_rows(draw: &Draw<'_>, request: &TrustRequest) -> Vec<(&'static str, Str
 
 /// The title: a first connection or a change.
 fn trust_title(draw: &Draw<'_>, request: &TrustRequest) -> String {
+    // The first connection verifies, a changed one warns
     if request.pinned.is_none() {
         draw.i18n.tr("trust.verify.title")
     } else {
@@ -866,10 +885,13 @@ fn trust_title(draw: &Draw<'_>, request: &TrustRequest) -> String {
 
 /// The explanation, by first connection or change.
 fn trust_risk(draw: &Draw<'_>, request: &TrustRequest) -> String {
+    // The thing trusted depends on the kind of request
+    // The text names what is being trusted and why it is risky
     let what = match request.kind {
         TrustKind::FtpsCertificate => draw.i18n.tr("trust.certificate"),
         TrustKind::SshHostKey => draw.i18n.tr("trust.host.key"),
     };
+    // The risk differs for a first connection and for a change
     let key = if request.pinned.is_none() {
         "trust.first.risk"
     } else {
@@ -950,6 +972,7 @@ pub enum DropEvent {
 /// The opacity (0-1) of the window: the hover setting while something is dragged over it, the idle one otherwise.
 #[must_use]
 pub fn drop_opacity(hover: bool, idle: u8, hovering: u8) -> f32 {
+    // A hovered drop window is drawn brighter than an idle one
     let value = if hover { hovering } else { idle };
     f32::from(value) / 255.0
 }

@@ -114,7 +114,8 @@ const SYMBOLS: &[(&str, &str)] = &[
         "Box.RootFolder",
         r##"Def::Json(r#"{"type":"folder","id":"0","name":"Root folder"}"#)"##,
     ),
-    ("Mega.RootFolder", r##"Def::Json(r#"{"id":"","name":""}"#)"##),
+    // `$ORIG` Mega.cs `MegaFolderInfo`: the properties are `ID` and `Name` (upper case, unlike the OneDrive/Box DTOs)
+    ("Mega.RootFolder", r##"Def::Json(r#"{"ID":"","Name":""}"#)"##),
     // Original: ImageEffectPreset.GetDefaultPreset() (Canvas margin 0,0,0,30 and a gradient DrawText); the stored form
     // of `$TS` legacy/index.ts (`getDefaultPreset`). The effects' remaining properties are not written (NOT VERIFIED).
     (

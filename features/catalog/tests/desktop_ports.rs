@@ -66,10 +66,10 @@ fn runs_a_job_command_with_the_default_settings_and_an_existing_file() {
     fakes.fs.seed(Path::new("/a.png"), b"png");
     let mut k = start_on(p);
     let (out, ran) = launch(&mut k, &["-FileUpload", "/a.png", "-RectangleRegion"]);
-    // Both job commands start. The upload is planned for a later card, so its run names the card; the region
-    // capture (R5-10) now has its handler.
+    // Both job commands start. FileUpload has its real handler (the tasks feature's file job, B-30) and the region
+    // capture (R5-10) has its own.
     assert_eq!(out["started"], 2);
-    assert_eq!(job_runs(&ran), ["job.FileUpload@R7-04", "capture.region"]);
+    assert_eq!(job_runs(&ran), ["tasks.job_file", "capture.region"]);
 }
 
 /// Covers: [FS-18-02]

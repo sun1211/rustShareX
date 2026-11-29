@@ -10,5 +10,9 @@ sx-sharex-json = { path = "../sharex-json", version = "0.0.0" }
 serde.workspace = true
 thiserror.workspace = true
 
+[dev-dependencies]
+serde_json.workspace = true
+sha2.workspace = true
+
 [lints]
 workspace = true

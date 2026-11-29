@@ -47,8 +47,12 @@ pub struct Composed {
     pub data_tools: sx_feature_tools_data::DataTools,
     /// The image tools sessions the background remover and Analyze image windows draw.
     pub image_tools: sx_feature_tools_image::host::ImageToolsHost,
+    /// The actions toolbar hub and the print service its windows draw.
+    pub toolbar: crate::toolbar_host::ToolbarParts,
     /// The colour pickers, ruler and mouse highlighter.
     pub screen_tools: sx_feature_tools_screen::host::ScreenToolsHost,
+    /// The borderless tool's options in the settings document.
+    pub window_options: crate::window_tool_settings::WindowToolSettings,
     /// The editor sessions the editor window draws.
     pub editor: sx_feature_editor::EditorHub,
     /// The effect presets of the settings the pipeline's effects step applies.
@@ -61,6 +65,8 @@ pub struct Composed {
     pub scrolling: Arc<sx_feature_scrolling::ScrollingSignal>,
     /// The sink of the auto capture, set once the shell exists.
     pub shot_sink: Arc<crate::auto_capture_host::LateShotSink>,
+    /// The inbox the watch folders post their file events into; the shell connects it.
+    pub watch_inbox: Arc<sx_feature_watch_folders::WatchInbox>,
 }
 
 /// The OS this binary was built for, in the contract's terms.
@@ -211,6 +217,7 @@ pub fn compose(
         .register_pipeline(Arc::new(crate::image_host::PinHooks::new(
             pin.clone(),
             presets.clone(),
+            Arc::clone(&platform.printer),
         )))
         .map_err(|e| format!("{e:?}"))?;
     // The upload feature and its engine; the pipeline's upload step sends through the same engine and document
@@ -219,8 +226,12 @@ pub fn compose(
     let engine = upload
         .services()
         .ok_or_else(|| "the upload engine needs the platform".to_owned())?;
+    let engine_for_remote = Arc::clone(&engine);
     let uploads = tasks
-        .register_upload(Arc::new(crate::upload_host::DesktopUploads::new(engine, Arc::clone(&platform.http))))
+        .register_upload(Arc::new(crate::upload_host::DesktopUploads::new(
+            engine,
+            Arc::clone(&platform.http),
+        )))
         .map_err(|e| format!("{e:?}"))?;
     // The original's default destinations until the settings name others
     uploads.configure(crate::upload_host::default_upload_settings());
@@ -280,20 +291,49 @@ pub fn compose(
     // The image tools host: Models folder and provider access over the platform
     let image_tools = crate::image_tools_host::build(&platform, personal);
     // The screen tools: pickers and ruler over the platform capture, the highlighter over the global mouse hook
-    let screen_tools = sx_feature_tools_screen::real::platform_host(&platform, Box::new(|_text| {}));
+    let window_options = crate::window_tool_settings::WindowToolSettings::default();
+    let picker: Arc<dyn sx_feature_tools_screen::system::WindowPicker> =
+        Arc::new(crate::window_tool_host::OverlayWindowPicker::new(&platform, Arc::clone(&overlay)));
+    // The window, clipboard and network tools; the inspect pick goes through the overlay
+    let screen_tools = sx_feature_tools_screen::real::platform_host(&platform, Box::new(|_text| {})).with_system(
+        sx_feature_tools_screen::system::real::platform_system(
+            &platform,
+            Arc::new(window_options.clone()),
+            Some(picker),
+            personal.join("Logs"),
+        ),
+    );
     // The recorder's windows and questions meet in one hub; its region pick goes through the overlay
     let recorder = sx_feature_recording::hub::RecorderHub::new(Arc::new(
         crate::recorder_host::DesktopScreens::new(&platform, Arc::clone(&overlay)),
     ));
     let scrolling = sx_feature_scrolling::ScrollingSignal::new();
+    // The actions toolbar and print windows over the platform's displays
+    let toolbar = crate::toolbar_host::build(Arc::clone(&platform.displays), Arc::clone(&platform.printer));
+    // The watch folders post into the kernel once the shell connects the inbox
+    let watch_folders = sx_feature_watch_folders::WatchFolders::new(
+        &platform,
+        Arc::new(sx_kernel::scheduler::SystemClock::new()),
+    );
+    let watch_inbox = watch_folders.inbox();
+    // The remote storage browser lists and changes files through the engine's FTP, SFTP and S3 connections
+    let remote_storage = sx_feature_remote_storage::RemoteStorage::new(
+        Arc::new(crate::remote_host::DesktopRemoteBackend::new(Arc::clone(&engine_for_remote))),
+        Arc::clone(&platform.fs),
+        Arc::clone(&platform.launcher),
+    );
     let optional = sx_catalog::OptionalFeatures {
         scrolling: Some(Arc::clone(&scrolling)),
         ocr: Some(ocr.clone()),
         data_tools: Some(data_tools.clone()),
         image_host: Some(image_tools.clone()),
+        toolbar: Some(Arc::clone(&toolbar.hub)),
+        print: Some(Arc::clone(&toolbar.print)),
         screen_host: Some(screen_tools.clone()),
         recording_host: Some(recorder.clone()),
         upload: Some(upload),
+        watch_folders: Some(watch_folders),
+        remote_storage: Some(remote_storage),
         ..sx_catalog::OptionalFeatures::default()
     };
     let (builder, table) = all_with(KernelBuilder::new(), &platform, config, optional);
@@ -314,13 +354,16 @@ pub fn compose(
         ocr,
         data_tools,
         image_tools,
+        toolbar,
         screen_tools,
+        window_options,
         editor,
         presets,
         overlay,
         recorder,
         scrolling,
         shot_sink: late_sink,
+        watch_inbox,
     })
 }
 

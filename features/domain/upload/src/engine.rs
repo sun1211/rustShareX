@@ -8,13 +8,14 @@
 use crate::config::UploadersStore;
 use crate::custom::{EngineResult, UploadEngine, UploadRequest as CustomRequest};
 use crate::custom_destinations;
+use crate::remote::PlatformRemote;
 use crate::transport::PlatformTransport;
 use std::sync::{Arc, Mutex, PoisonError};
-use sx_platform::net::HttpClient;
+use sx_platform::net::{FtpClient, HttpClient, SftpClient};
 use sx_platform::time::Clock;
 use sx_sharex_json::{Value, WriteOptions, write_json};
 use sx_uploaders::destinations::api_keys::ApiKeys;
-use sx_uploaders::destinations::ports::Ports;
+use sx_uploaders::destinations::ports::{Ports, RemoteConnector};
 use sx_uploaders::destinations::{Action, Entry, Env, entries};
 use sx_uploaders::request::Requester;
 use sx_uploaders::types::{ConfigSource, MapConfig, UploadResult};
@@ -111,6 +112,8 @@ pub struct UploadServices {
     keys: ApiKeys,
     /// A refreshed token the destination wants saved, waiting for the document to take it.
     saved: Mutex<Vec<(String, String)>>,
+    /// FTP and SFTP connections, when the platform has them.
+    remote: Option<PlatformRemote>,
 }
 
 impl UploadServices {
@@ -122,7 +125,14 @@ impl UploadServices {
             clock,
             keys: ApiKeys::default(),
             saved: Mutex::new(Vec::new()),
+            remote: None,
         }
+    }
+
+    /// The same engine with FTP, FTPS and SFTP uploads over `ftp` and `sftp`.
+    pub fn with_remote(mut self, ftp: Arc<dyn FtpClient>, sftp: Arc<dyn SftpClient>) -> Self {
+        self.remote = Some(PlatformRemote::new(ftp, sftp));
+        self
     }
 
     /// The same engine with the application's API registrations.
@@ -205,6 +215,25 @@ impl UploadServices {
         if !(entry.check)(&config, &self.keys) {
             return Err(Refused::NotConfigured);
         }
+        // The destination answers with a result, or with a stop
+        match self.with_env(extra, |env| call(entry, env)) {
+            Some(Ok(result)) => Ok(outcome_of(&result)),
+            Some(Err(_)) => Err(Refused::Cancelled),
+            // A destination of the wrong shape is a setup mistake
+            None => Err(Refused::NotConfigured),
+        }
+    }
+
+    /// The FTP and SFTP connector, when the platform has one.
+    pub fn remote(&self) -> Option<&PlatformRemote> {
+        self.remote.as_ref()
+    }
+
+    /// Runs `work` with an env over the current settings (and `extra` on top), the platform HTTP client and the remote clients.
+    pub fn with_env<R>(&self, extra: &[(&str, String)], work: impl FnOnce(&Env<'_>) -> R) -> R {
+        // The env borrows every piece, so it lives only for the closure
+        let document = self.store.get();
+        let config = config_of(&document, extra);
         let now = self.clock.now_ms();
         let seed = Mutex::new(now | 1);
         // A xorshift stream is enough for boundaries and nonces; keys never come from it
@@ -234,15 +263,12 @@ impl UploadServices {
             save: &save,
             on_early_url: None,
             on_progress: None,
-            ports: Ports::default(),
+            ports: Ports {
+                remote: self.remote.as_ref().map(|r| r as &dyn RemoteConnector),
+                ..Ports::default()
+            },
         };
-        // The destination answers with a result, or with a stop
-        match call(entry, &env) {
-            Some(Ok(result)) => Ok(outcome_of(&result)),
-            Some(Err(_)) => Err(Refused::Cancelled),
-            // A destination of the wrong shape is a setup mistake
-            None => Err(Refused::NotConfigured),
-        }
+        work(&env)
     }
 }
 

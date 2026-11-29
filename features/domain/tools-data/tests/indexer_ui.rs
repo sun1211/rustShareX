@@ -21,7 +21,7 @@ fn window(name: &str) -> (Harness<'static, IndexerState>, Fixture) {
     f.mem_file("/root/alpha.txt", b"a");
     f.mem_file("/root/inner/beta.txt", b"b");
     f.tools.hub().open(Tool::Indexer, None);
-    let mut h = Harness::builder().with_size(vec2(820.0, 1100.0)).build_ui_state(
+    let mut h = Harness::builder().with_size(vec2(820.0, 640.0)).build_ui_state(
         |ui, s: &mut IndexerState| {
             let theme = theme(ui);
             run_frame(ui, s, &theme, &i18n());

@@ -12,3 +12,12 @@ pub struct AppExiting;
 
 impl Event for AppReady {}
 impl Event for AppExiting {}
+
+/// An app-shell job ran: the host (tray, windows, exit) or the feature that owns the window acts on it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ShellJob {
+    /// The job.
+    pub job: crate::jobs::JobKind,
+}
+
+impl Event for ShellJob {}

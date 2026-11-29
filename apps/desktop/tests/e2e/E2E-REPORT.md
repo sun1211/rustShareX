@@ -1671,18 +1671,69 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 | ruler drag, right-click remove and close | S-TOOL-24 | drag measures, right-click removes, Esc closes | pass | not run | not run | 2026-11-29 |
 | highlighter window opens and reports a refused start | S-TOOL-25 | macOS has no global mouse hook: refusal text shown | pass | not run | not run | 2026-11-29 |
 
-## video-tools  (Rust: apps/desktop/tests/e2e/video_tools.rs · card R8-10 · $TS: apps/desktop/e2e/cov-b-video-converter.test.ts)
+## tools-data-windows  (Rust: apps/desktop/tests/e2e/tools_data_windows.rs · card R9-04 · $TS: apps/desktop/e2e/tools-data.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| idle window asks for a video, then a real conversion reports its output (real FFmpeg, Browse via the fake dialog) | S-TOOL-14, F-T-16 | idle status, quality slider, input chosen, folder and name replaced, `finished.mp4` written, status `Conversion complete: …` | pass | not run | not run | 2026-11-29 |
-| the gif maker creates a gif from two pictures | | | fail | not run | not run | 2026-11-29 |
-| the gif trimmer saves a cut of a chosen gif | | | pass | not run | not run | 2026-11-29 |
-| the idle window asks for a video and a conversion reports its output | | | pass | not run | not run | 2026-11-29 |
-| the player opens on a video and loads its length | | | pass | not run | not run | 2026-11-29 |
-| the thumbnailer creates files from a chosen video | | | pass | not run | not run | 2026-11-29 |
-| the trimmer saves a cut of a chosen video | | | pass | not run | not run | 2026-11-29 |
+| QR starts empty, types a code, Copy, clear | S-TOOL-11 | hint, locked outputs, preview, image on the clipboard | pass | not run | not run | 2026-11-29 |
+| QR Save writes a PNG and Scan image reads it back | S-TOOL-11 | PNG on disk, "QR code saved.", decoded text in the box | pass | not run | not run | 2026-11-29 |
+| metadata starts empty and opens a file | S-TOOL-12 | empty hints, dialog file shows name, path, row count | pass | not run | not run | 2026-11-29 |
+| metadata reads the job file | S-TOOL-12 | the command's file is read on open | pass | not run | not run | 2026-11-29 |
+| hash of the job file, match and differ | S-TOOL-20 | SHA-256 of "abc", target match / differ | pass | not run | not run | 2026-11-29 |
+| hash compare adds the second file | S-TOOL-20 | second row appears | pass | not run | not run | 2026-11-29 |
+| indexer lists the folder, honours depth | S-TOOL-21 | locked until a folder, text lists both files, depth 1 drops the nested one | pass | not run | not run | 2026-11-29 |
+| indexer Save as writes the listing | S-TOOL-21 | file written, notice "Saved." | pass | not run | not run | 2026-11-29 |
+
+## tools-image-batch-windows  (Rust: apps/desktop/tests/e2e/tools_image_batch_windows.rs · card R9-05 · $TS: apps/desktop/e2e/tools-image.test.ts)
+
+| Test | Ids | Expectation | macOS | Windows | Linux | Last run |
+|---|---|---|---|---|---|---|
+| Resizer lists, shows options, resizes | S-TOOL-03 | options drawn, no JPEG card, file written | pass | not run | not run | 2026-11-29 |
+| Resizer Remove and disabled Resize | S-TOOL-03 | count follows, Resize off when empty | pass | not run | not run | 2026-11-29 |
+| Converter PNG options and convert | S-TOOL-04 | PNG rows first, file written | pass | not run | not run | 2026-11-29 |
+| Thumbnailer size and quality, writes JPEG | S-TOOL-06 | controls drawn, thumbnail on disk | pass | not run | not run | 2026-11-29 |
+| Watermark text/image card switch | S-TOOL-05 | image card replaces text card | pass | not run | not run | 2026-11-29 |
+| Combiner needs two pictures | S-TOOL-01 | Combine off with one, hand-over message with two | pass | not run | not run | 2026-11-29 |
+| Splitter grid and tiles | S-TOOL-02 | grid fields, tiles written | pass | not run | not run | 2026-11-29 |
+| Comparer two pictures and similarity | S-TOOL-07 | asks for two, then similarity | pass | not run | not run | 2026-11-29 |
+| Icon converter sizes, depths, saves | S-TOOL-08 | six sizes, two depths, icon on disk | pass | not run | not run | 2026-11-29 |
+
+## video-tools  (Rust: apps/desktop/tests/e2e/video_tools.rs · card R8-10 · $TS: cov-b-video-converter, cov-b-video-thumbnailer, cov-b-video-trimmer, cov-b-video-player, cov-b-gif-maker, cov-b-gif-trimmer; 6 of the $TS cases ported, the rest not run)
+
+| Test | Ids | Expectation | macOS | Windows | Linux | Last run |
+|---|---|---|---|---|---|---|
+| the thumbnailer creates files from a chosen video | S-TOOL-15 F-T-17 | Browse picks the video, Create ends with `Created N file(s).` | pass | not run | not run | 2026-11-29 |
+| the trimmer saves a cut of a chosen video | S-TOOL-16 F-T-18 | open, save dialog answer, status `Saved: …`, file exists | pass | not run | not run | 2026-11-29 |
+| the player opens on a video and loads its length | S-TOOL-17 F-T-25 | window opens on `video_player.open`, loading hint goes once FFmpeg reports the length | pass | not run | not run | 2026-11-29 |
+| the gif maker creates a gif from two pictures | S-TOOL-18 F-T-19 | two pictures added, output via Browse, `Animated GIF created.`, file exists | pass | not run | not run | 2026-11-29 |
+| the gif trimmer saves a cut of a chosen gif | S-TOOL-19 F-T-20 | open, save dialog answer, status `Saved: …`, file exists | pass | not run | not run | 2026-11-29 |
+| the idle window asks for a video and a conversion reports its output | S-TOOL-14 F-T-16 | idle status, Browse picks the video, real FFmpeg writes the file, status `Conversion complete` | pass | not run | not run | 2026-11-29 |
+
+## auto-capture  (Rust: apps/desktop/tests/e2e/auto_capture.rs · card R8-10 · $TS: cov-b-auto-capture; 1 case ported, the rest not run)
+
+| Test | Ids | Expectation | macOS | Windows | Linux | Last run |
+|---|---|---|---|---|---|---|
+| the timing options lock while the run is active and unlock on stop | S-CAP-05 F-AUTO-02 | Ready status; repeat, minimize, wait disabled while running, enabled after Stop | pass | not run | not run | 2026-11-29 |
+
+## scrolling  (Rust: apps/desktop/tests/e2e/scrolling.rs · card R8-10 · $TS: cov-b-scrolling; 1 case ported, the scroll loop is not run)
+
+| Test | Ids | Expectation | macOS | Windows | Linux | Last run |
+|---|---|---|---|---|---|---|
+| the scrolling job opens the window with capture and options | S-CAP-03 F-SCR-01 | window drawn with Capture, no preview before a capture | pass | not run | not run | 2026-11-29 |
 
 ## recording-bar  (Rust: apps/desktop/tests/e2e/recording_bar.rs · card R8-09 · $TS: apps/desktop/e2e/recording.test.ts)
 - 5 cases (stop, abort, controls/argv/pause-resume/concat, abort asks inline, restart): pass, macOS, 2026-11-29, `cargo test -p sharex-desktop --features e2e --test recording_bar -- --test-threads=1` = `5 passed; 0 failed` with the fake FFmpeg under the screen lock. A run beside another agent's load timed out once ("still busy: jobs"); the cases share one app and a failure cascades.
 - Not ported: start delay/countdown, GIF, recorder tray (no separate recorder tray in Rust), recording-options, recorder-setup, cov-b-recorder, cov-c-ffmpeg-options, ffmpeg-missing, w3-tools-b-ffmpeg-download.
+| abort asks inline cancel keeps recording abort ends it | | | fail | not run | not run | 2026-11-29 |
+| abort removes the recording and closes the bar | | | fail | not run | not run | 2026-11-29 |
+| controls argv pause resume and a joined file | | | pass | not run | not run | 2026-11-29 |
+| restart records again from scratch | | | pass | not run | not run | 2026-11-29 |
+| stop keeps the recorded file and closes the bar | | | pass | not run | not run | 2026-11-29 |
+| abort asks inline cancel keeps recording abort ends it | | | pass | not run | not run | 2026-11-29 |
+| abort removes the recording and closes the bar | | | pass | not run | not run | 2026-11-29 |
+
+## remote-storage-window  (Rust: apps/desktop/tests/e2e/remote_storage_window.rs · card R7-15 · $TS: apps/desktop/e2e/remote-storage.test.ts; 1 case ported, listing against a server is not run)
+
+| Test | Ids | Expectation | macOS | Windows | Linux | Last run |
+|---|---|---|---|---|---|---|
+| the browser opens and says that no account is configured | S-DEST-07 F-T-31 | window drawn with Upload and the empty text | pass | not run | not run | 2026-11-29 |

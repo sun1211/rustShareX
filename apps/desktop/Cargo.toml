@@ -30,15 +30,19 @@ sx-feature-auto-capture = { path = "../../features/domain/auto-capture", version
 sx-feature-capture = { path = "../../features/domain/capture", version = "0.0.0", features = ["ui"] }
 sx-recording-model = { path = "../../libs/recording-model", version = "0.0.0" }
 sx-geometry = { path = "../../libs/geometry", version = "0.0.0" }
+sx-feature-history = { path = "../../features/domain/history", version = "0.0.0", features = ["ui"] }
 sx-feature-hotkeys = { path = "../../features/domain/hotkeys", version = "0.0.0" }
 sx-feature-logs = { path = "../../features/core/logs", version = "0.0.0", features = ["ui"] }
 sx-feature-permissions = { path = "../../features/core/permissions", version = "0.0.0", features = ["ui"] }
+sx-feature-watch-folders = { path = "../../features/domain/watch-folders", version = "0.0.0" }
 sx-feature-update = { path = "../../features/domain/update", version = "0.0.0" }
 sx-feature-editor = { path = "../../features/domain/editor", version = "0.0.0", features = ["ui"] }
 sx-effects = { path = "../../libs/effects", version = "0.0.0" }
 sx-feature-effects = { path = "../../features/domain/effects", version = "0.0.0", features = ["ui"] }
 sx-feature-pin = { path = "../../features/domain/pin", version = "0.0.0", features = ["ui"] }
 sx-feature-tools-data = { path = "../../features/domain/tools-data", version = "0.0.0", features = ["ui"] }
+sx-feature-actions-toolbar = { path = "../../features/domain/actions-toolbar", version = "0.0.0", features = ["ui"] }
+sx-feature-print = { path = "../../features/domain/print", version = "0.0.0", features = ["ui"] }
 sx-feature-tools-image = { path = "../../features/domain/tools-image", version = "0.0.0", features = ["ui"] }
 sx-feature-tools-video = { path = "../../features/domain/tools-video", version = "0.0.0", features = ["ui"] }
 sx-tools-data = { path = "../../libs/tools-data", version = "0.0.0" }
@@ -51,6 +55,8 @@ sx-feature-recording = { path = "../../features/domain/recording", version = "0.
 sx-feature-notifications = { path = "../../features/core/notifications", version = "0.0.0", features = ["ui"] }
 sx-feature-tasks = { path = "../../features/domain/tasks", version = "0.0.0", features = ["ui"] }
 sx-feature-upload = { path = "../../features/domain/upload", version = "0.0.0" }
+sx-feature-remote-storage = { path = "../../features/domain/remote-storage", version = "0.0.0", features = ["ui"] }
+sx-uploaders = { path = "../../libs/uploaders", version = "0.0.0" }
 sx-feature-workflows = { path = "../../features/domain/workflows", version = "0.0.0", features = ["ui"] }
 sx-hotkeys-model = { path = "../../libs/hotkeys-model", version = "0.0.0" }
 sx-feature-settings = { path = "../../features/core/settings", version = "0.0.0", features = ["ui"] }
@@ -93,6 +99,21 @@ required-features = ["e2e"]
 [[test]]
 name = "capture_overlay"
 path = "tests/e2e/capture_overlay.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "scrolling"
+path = "tests/e2e/scrolling.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "recording_setup"
+path = "tests/e2e/recording_setup.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "auto_capture"
+path = "tests/e2e/auto_capture.rs"
 required-features = ["e2e"]
 
 [[test]]
@@ -624,8 +645,28 @@ path = "tests/e2e/tools_screen_windows.rs"
 required-features = ["e2e"]
 
 [[test]]
+name = "tools_image_batch_windows"
+path = "tests/e2e/tools_image_batch_windows.rs"
+required-features = ["e2e"]
+
+[[test]]
 name = "tools_data_windows"
 path = "tests/e2e/tools_data_windows.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "tools_system_windows"
+path = "tests/e2e/tools_system_windows.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "history_windows"
+path = "tests/e2e/history_windows.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "remote_storage_window"
+path = "tests/e2e/remote_storage_window.rs"
 required-features = ["e2e"]
 
 [[test]]

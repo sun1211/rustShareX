@@ -342,8 +342,10 @@ pub(crate) fn encode(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
     };
     // The name takes the extension of the final format.
     let window = p.slot(cx.task).and_then(|s| s.window);
+    // The file name comes from the pattern; a bad pattern fails the step
     let name = match p.file_name(prepared.extension, window) {
         Ok(name) => name,
+        // The failure text is the step result
         Err(text) => return StepReport::fail(&text),
     };
     let encoded = Encoded {

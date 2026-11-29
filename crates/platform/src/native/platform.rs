@@ -21,6 +21,7 @@ use crate::native::shell::history_db::NativeHistoryDb;
 use crate::native::shell::launcher::NativeLauncher;
 use crate::native::shell::paths::NativePaths;
 use crate::native::shell::policy::NativePolicySource;
+use crate::native::shell::print::LpPrinter;
 use crate::native::shell::process::NativeProcessRunner;
 use crate::native::shell::single_instance::NativeSingleInstance;
 use crate::native::shell::sound::NativeSoundPlayer;
@@ -60,7 +61,10 @@ pub fn platform(config: &NativeConfig) -> PlatformResult<Platform> {
     // The shell group of R5-01.
     bundle.watcher = Arc::new(NativeFileWatcher);
     bundle.launcher = Arc::new(NativeLauncher::new());
-    bundle.process = Arc::new(NativeProcessRunner);
+    let process = Arc::new(NativeProcessRunner);
+    bundle.process = process.clone();
+    // Printing goes through CUPS `lp`, staged in the temp folder
+    bundle.printer = Arc::new(LpPrinter::new(process, bundle.paths.temp()));
     bundle.dialogs = Arc::new(NativeDialogs);
     bundle.sound = Arc::new(NativeSoundPlayer::new(paths_cache(&bundle), fs));
     bundle.policy = Arc::new(NativePolicySource::new(&config.user_name));
@@ -88,7 +92,7 @@ pub fn platform(config: &NativeConfig) -> PlatformResult<Platform> {
     bundle.sftp = Arc::new(NativeSftpClient::new(NativeSftpConfig::default()));
     bundle.smtp = Arc::new(NativeSmtpClient::new(NativeSmtpConfig::default()));
     bundle.oauth = Arc::new(NativeOAuthReceiver::new(NativeOAuthConfig::default()));
-    // hooks, printer, integration, updater, media, system_audio, ocr and ml keep their `Unsupported` answers.
+    // hooks, integration, updater, media, system_audio, ocr and ml keep their `Unsupported` answers.
     Ok(bundle)
 }
 

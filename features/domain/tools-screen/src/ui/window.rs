@@ -26,7 +26,7 @@ use sx_ui_kit::theme::Theme;
 const BUSY_POLL: Duration = Duration::from_millis(50);
 
 /// Queues a command for the shell and asks for a frame, which is where the shell runs its intents.
-fn push_run(ctx: &Context, cx: &mut WindowCx<'_>, id: &str, params: serde_json::Value) {
+pub(super) fn push_run(ctx: &Context, cx: &mut WindowCx<'_>, id: &str, params: serde_json::Value) {
     cx.intents.push(Intent::Run(Request::new(id, Origin::Ui).params(params)));
     ctx.request_repaint();
 }

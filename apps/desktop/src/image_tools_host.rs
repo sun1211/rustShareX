@@ -43,11 +43,42 @@ impl ToolsImageIo for DesktopImageIo {
         picked.first().map(|p| p.to_string_lossy().into_owned())
     }
 
+    fn pick_images(&self) -> Vec<String> {
+        let options = FileDialogOptions {
+            title: "Select images".to_owned(),
+            directory: None,
+            extensions: ["png", "jpg", "jpeg", "bmp", "gif", "webp", "tif", "tiff"]
+                .map(str::to_owned)
+                .to_vec(),
+            file_name: None,
+        };
+        // A failed or cancelled dialog is a cancel
+        let picked = self.dialogs.open_files(&options).unwrap_or_default();
+        picked.iter().map(|p| p.to_string_lossy().into_owned()).collect()
+    }
+
+    fn pick_folder(&self) -> Option<String> {
+        let options = FileDialogOptions {
+            title: "Select folder".to_owned(),
+            directory: None,
+            extensions: Vec::new(),
+            file_name: None,
+        };
+        // A failed or cancelled dialog is a cancel
+        let picked: Option<PathBuf> = self.dialogs.pick_folder(&options).ok()?;
+        picked.map(|p| p.to_string_lossy().into_owned())
+    }
+
     fn pick_save_path(&self, suggested_name: &str) -> Option<String> {
         let options = FileDialogOptions {
             title: "Save image".to_owned(),
             directory: None,
-            extensions: vec!["png".to_owned()],
+            // The dialog offers the extension of the suggested name (an icon is saved as .ico)
+            extensions: vec![
+                Path::new(suggested_name)
+                    .extension()
+                    .map_or_else(|| "png".to_owned(), |e| e.to_string_lossy().into_owned()),
+            ],
             file_name: Some(suggested_name.to_owned()),
         };
         // A failed or cancelled dialog is a cancel

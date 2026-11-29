@@ -168,14 +168,26 @@ fn the_clipboard_upload_window_previews_the_clipboard_text() {
     run_test(&APP, &options(), "uploads", "clipboard_window", |s| {
         when_idle(&mut s.client)?;
         // 1. Text on the fake clipboard, then the job that opens the window
-        s.client.call("platform.fake.clipboard.write", json!({ "text": "hello from the clipboard" }))?;
-        trigger_job(&mut s.client, "jobs.run", json!({ "job": "ClipboardUploadWithContentViewer" }))?;
+        s.client.call(
+            "platform.fake.clipboard.write",
+            json!({ "text": "hello from the clipboard" }),
+        )?;
+        trigger_job(
+            &mut s.client,
+            "jobs.run",
+            json!({ "job": "ClipboardUploadWithContentViewer" }),
+        )?;
         // 2. The preview node shows that text
         let shown = wait_for(Duration::from_secs(20), "the clipboard preview", || {
             let tree = s.client.inspect("clipboard-upload").ok()?;
             let nodes = tree["nodes"].as_array()?.clone();
-            let node = nodes.iter().find(|n| n["id"].as_str() == Some("s-upl-clipboard-preview-text"))?;
-            node["value"].as_str().or_else(|| node["label"].as_str()).map(str::to_owned)
+            let node = nodes
+                .iter()
+                .find(|n| n["id"].as_str() == Some("s-upl-clipboard-preview-text"))?;
+            node["value"]
+                .as_str()
+                .or_else(|| node["label"].as_str())
+                .map(str::to_owned)
         })?;
         assert!(shown.contains("hello from the clipboard"), "preview: {shown}");
         Ok(())
@@ -184,12 +196,22 @@ fn the_clipboard_upload_window_previews_the_clipboard_text() {
 }
 
 /// Opens the window of `viewport` through `job` and waits for the node `id` to be drawn.
-fn open_window_node(s: &mut sx_e2e_client::session::Session, job: &str, viewport: &str, id: &str) -> Result<(), String> {
+fn open_window_node(
+    s: &mut sx_e2e_client::session::Session,
+    job: &str,
+    viewport: &str,
+    id: &str,
+) -> Result<(), String> {
+    // Run the job, then wait until the node is drawn
     when_idle(&mut s.client)?;
     trigger_job(&mut s.client, "jobs.run", json!({ "job": job }))?;
     wait_for(Duration::from_secs(20), id, || {
         let tree = s.client.inspect(viewport).ok()?;
-        tree["nodes"].as_array()?.iter().find(|n| n["id"].as_str() == Some(id)).map(|_| ())
+        tree["nodes"]
+            .as_array()?
+            .iter()
+            .find(|n| n["id"].as_str() == Some(id))
+            .map(|_| ())
     })
 }
 
@@ -216,7 +238,11 @@ fn has_node(s: &mut sx_e2e_client::session::Session, viewport: &str, id: &str) -
     s.client
         .inspect(viewport)
         .ok()
-        .and_then(|t| t["nodes"].as_array().map(|n| n.iter().any(|x| x["id"].as_str() == Some(id))))
+        .and_then(|t| {
+            t["nodes"]
+                .as_array()
+                .map(|n| n.iter().any(|x| x["id"].as_str() == Some(id)))
+        })
         .unwrap_or(false)
 }
 
@@ -227,17 +253,34 @@ fn upload_in_the_clipboard_window_sends_the_text() {
         when_idle(&mut s.client)?;
         s.server.reply(
             "POST /__host/uploads.example.test/upload",
-            MockReply { body: br#"{"link":"https://cdn.example.test/t.txt"}"#.to_vec(), ..MockReply::default() },
+            MockReply {
+                body: br#"{"link":"https://cdn.example.test/t.txt"}"#.to_vec(),
+                ..MockReply::default()
+            },
         );
         // 1. A text destination, text on the clipboard and the window open
-        trigger_job(&mut s.client, "tasks.configure_upload", json!({ "textDestination": "CustomTextUploader", "afterUpload": 8 }))?;
-        s.client.call("platform.fake.clipboard.write", json!({ "text": "hello clipboard" }))?;
-        trigger_job(&mut s.client, "jobs.run", json!({ "job": "ClipboardUploadWithContentViewer" }))?;
+        trigger_job(
+            &mut s.client,
+            "tasks.configure_upload",
+            json!({ "textDestination": "CustomTextUploader", "afterUpload": 8 }),
+        )?;
+        s.client.call(
+            "platform.fake.clipboard.write",
+            json!({ "text": "hello clipboard" }),
+        )?;
+        trigger_job(
+            &mut s.client,
+            "jobs.run",
+            json!({ "job": "ClipboardUploadWithContentViewer" }),
+        )?;
         wait_for(Duration::from_secs(20), "the upload button", || {
             has_node(s, "clipboard-upload", "s-upl-clipboard-upload").then_some(())
         })?;
         // 2. Upload sends the text to the host
-        s.client.call("ui.clickId", json!({ "id": "s-upl-clipboard-upload", "viewport": "clipboard-upload" }))?;
+        s.client.call(
+            "ui.clickId",
+            json!({ "id": "s-upl-clipboard-upload", "viewport": "clipboard-upload" }),
+        )?;
         wait_for(Duration::from_secs(20), "the text POST", || {
             s.server
                 .received()
@@ -257,7 +300,9 @@ fn the_shorten_url_window_opens_when_the_clipboard_holds_no_url() {
         // 1. Nothing to shorten on the clipboard: the window asks for the URL
         s.client.call("platform.fake.clipboard.write", json!({}))?;
         trigger_job(&mut s.client, "jobs.run", json!({ "job": "ShortenURL" }))?;
-        wait_for(Duration::from_secs(20), "the url box", || has_node(s, "url-upload", "s-upl-url-input").then_some(()))?;
+        wait_for(Duration::from_secs(20), "the url box", || {
+            has_node(s, "url-upload", "s-upl-url-input").then_some(())
+        })?;
         // 2. The submit button is drawn
         assert!(has_node(s, "url-upload", "s-upl-url-submit"), "no submit button");
         Ok(())

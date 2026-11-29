@@ -7,7 +7,7 @@
 
 use super::io_error;
 use crate::error::{PlatformError, PlatformResult};
-use crate::fs::{FileWatcher, WatchEvent, WatchHandle, WatchKind, WatchSink};
+use crate::fs::{FileWatcher, WatchEvent, WatchHandle, WatchKind, WatchSink, WatchSpec};
 use notify::{EventKind, RecursiveMode, Watcher};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -61,7 +61,7 @@ fn merge(pending: WatchKind, next: WatchKind) -> WatchKind {
 }
 
 impl FileWatcher for NativeFileWatcher {
-    fn watch(&self, folder: &Path, suffix: &str, sink: WatchSink) -> PlatformResult<Box<dyn WatchHandle>> {
+    fn watch(&self, folder: &Path, spec: &WatchSpec, sink: WatchSink) -> PlatformResult<Box<dyn WatchHandle>> {
         let subject = folder.display().to_string();
         // The OS reports canonical paths (`/private/var` on macOS): events are mapped back onto `folder`
         let canonical = std::fs::canonicalize(folder).map_err(|e| io_error(&e, &subject))?;
@@ -70,6 +70,12 @@ impl FileWatcher for NativeFileWatcher {
             return Err(PlatformError::Invalid(format!("{subject} is not a folder")));
         }
         let (events, incoming) = mpsc::channel::<(PathBuf, WatchKind)>();
+        // Subfolders only when asked
+        let mode = if spec.recursive {
+            RecursiveMode::Recursive
+        } else {
+            RecursiveMode::NonRecursive
+        };
         let mut watcher = notify::recommended_watcher(move |result: notify::Result<notify::Event>| {
             // A watcher error carries no path to report; the next event still arrives
             let Ok(event) = result else { return };
@@ -82,11 +88,11 @@ impl FileWatcher for NativeFileWatcher {
         })
         .map_err(|e| PlatformError::Io(format!("watch {subject}: {e}")))?;
         watcher
-            .watch(&canonical, RecursiveMode::NonRecursive)
+            .watch(&canonical, mode)
             .map_err(|e| PlatformError::Io(format!("watch {subject}: {e}")))?;
         let stopped = Arc::new(AtomicBool::new(false));
         let flag = stopped.clone();
-        let (root, folder, suffix) = (canonical, folder.to_path_buf(), suffix.to_lowercase());
+        let (root, folder, spec) = (canonical, folder.to_path_buf(), spec.clone());
         // The delivery thread ends when the watcher (the only sender) is dropped
         std::thread::spawn(move || {
             let mut pending: BTreeMap<PathBuf, WatchKind> = BTreeMap::new();
@@ -95,11 +101,16 @@ impl FileWatcher for NativeFileWatcher {
                 // A new event joins the batch; silence ends it
                 match incoming.recv_timeout(QUIET_WINDOW) {
                     Ok((path, kind)) => {
-                        // Direct children only, and only names with the wanted suffix
-                        let name = path.file_name().map(|n| n.to_string_lossy().to_lowercase());
-                        let direct = path.parent() == Some(root.as_path());
-                        // Other folders and other suffixes are not ours
-                        if direct && name.is_some_and(|n| n.ends_with(&suffix)) {
+                        // Direct children, or any depth when recursive, and only names passing the filter
+                        let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
+                        // A recursive watch accepts any depth, otherwise only the direct children
+                        let inside = if spec.recursive {
+                            path.starts_with(&root)
+                        } else {
+                            path.parent() == Some(root.as_path())
+                        };
+                        // Other folders and other names are not ours
+                        if inside && name.is_some_and(|n| spec.matches(&n)) {
                             let merged = pending.get(&path).map_or(kind, |old| merge(*old, kind));
                             pending.insert(path, merged);
                         }

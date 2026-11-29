@@ -226,6 +226,7 @@ impl UploadStep {
             let (name, bytes) = self.up.port().download(url).ok()?;
             let images = ["png", "jpg", "jpeg", "gif", "bmp", "webp", "tif", "tiff"].map(str::to_owned);
             let data_type = data_type_by_extension(&name, &images, &[]);
+            // The downloaded file is the data to upload
             return Some(Data {
                 name,
                 bytes,

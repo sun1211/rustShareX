@@ -881,3 +881,80 @@ fn commands_with_no_ids_or_too_many_ids_are_refused() {
         r.k.dispatch_as(Origin::Ui, "history.delete", json!({ "ids": many }));
     assert!(matches!(out, Err(CommandError::InvalidParams(_))));
 }
+
+/// Covers: [F-HIST-01] each open or close request moves the window wish and counts once
+#[test]
+fn open_window_sets_the_wish_and_counts_requests() {
+    // Each request moves only its own window wish and its own counter
+    let mut r = rig();
+    r.ui("history.open_window", json!({ "image": false, "open": true }))
+        .unwrap();
+    let s = r.state();
+    assert!(s.history_open && !s.image_open);
+    assert_eq!((s.history_seq, s.image_seq), (1, 0));
+    r.ui("history.open_window", json!({ "image": true, "open": true }))
+        .unwrap();
+    r.ui("history.open_window", json!({ "image": false, "open": false }))
+        .unwrap();
+    let s = r.state();
+    assert!(!s.history_open && s.image_open);
+    assert_eq!((s.history_seq, s.image_seq), (2, 1));
+}
+
+/// Covers: [F-HIST-05] launch opens a URL, a file or a folder through the launcher and refuses an unknown kind
+#[test]
+fn launch_opens_urls_files_and_folders() {
+    let launcher = sx_platform::fake::RecordingLauncher::new();
+    let mut r = rig_with(|p| p.launcher = Arc::new(launcher.clone()), false, false);
+    r.ui(
+        "history.launch",
+        json!({ "kind": "url", "target": "https://x.example/a" }),
+    )
+    .unwrap();
+    r.ui(
+        "history.launch",
+        json!({ "kind": "path", "target": "/pics/a.png" }),
+    )
+    .unwrap();
+    r.ui(
+        "history.launch",
+        json!({ "kind": "reveal", "target": "/pics/a.png" }),
+    )
+    .unwrap();
+    assert_eq!(launcher.calls().len(), 3);
+    // An unknown kind or an empty target changes nothing
+    assert!(
+        r.ui("history.launch", json!({ "kind": "run", "target": "x" }))
+            .is_err()
+    );
+    assert!(
+        r.ui("history.launch", json!({ "kind": "url", "target": "" }))
+            .is_err()
+    );
+    assert_eq!(launcher.calls().len(), 3);
+}
+
+/// Covers: [F-HIST-01] the OpenHistory and OpenImageHistory shell jobs open their windows
+#[test]
+fn the_history_shell_jobs_open_the_windows() {
+    use sx_feature_jobs::{HandlerTable, Jobs};
+    let p = fake_platform();
+    let table = HandlerTable::new();
+    let mut k = TestKernel::with(
+        KernelBuilder::new()
+            .add(Jobs::new(&p, table.clone()))
+            .add(History::new(&p)),
+    )
+    .platform(p)
+    .start()
+    .unwrap();
+    // Two history jobs and one that is not theirs
+    for job in ["OpenHistory", "OpenImageHistory", "ExitShareX"] {
+        k.dispatch_as(Origin::Ui, "jobs.shell", json!({ "job": job }))
+            .unwrap();
+        k.settle().unwrap();
+    }
+    let s = k.view().get::<HistoryState>().unwrap().clone();
+    assert!(s.history_open && s.image_open);
+    assert_eq!((s.history_seq, s.image_seq), (1, 1));
+}
