@@ -466,7 +466,12 @@ impl RemoteSession for FakeRemoteSession {
             // A folder moves with everything below it
             if s.dirs.remove(from) {
                 let prefix = format!("{from}/");
-                let moved: Vec<String> = s.files.keys().filter(|k| k.starts_with(&prefix)).cloned().collect();
+                let moved: Vec<String> = s
+                    .files
+                    .keys()
+                    .filter(|k| k.starts_with(&prefix))
+                    .cloned()
+                    .collect();
                 // Every file below changes its prefix
                 for key in moved {
                     // A key that was listed may have gone meanwhile; only live ones move
@@ -474,7 +479,12 @@ impl RemoteSession for FakeRemoteSession {
                         s.files.insert(format!("{to}/{}", &key[prefix.len()..]), bytes);
                     }
                 }
-                let nested: Vec<String> = s.dirs.iter().filter(|d| d.starts_with(&prefix)).cloned().collect();
+                let nested: Vec<String> = s
+                    .dirs
+                    .iter()
+                    .filter(|d| d.starts_with(&prefix))
+                    .cloned()
+                    .collect();
                 // Every folder below changes its prefix too
                 for dir in nested {
                     s.dirs.remove(&dir);

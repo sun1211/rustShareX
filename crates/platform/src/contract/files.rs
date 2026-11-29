@@ -76,7 +76,11 @@ pub fn file_watcher(watcher: &dyn FileWatcher, folder: &Path, touch: &dyn Fn(&Pa
     let seen: Arc<Mutex<Vec<WatchEvent>>> = Arc::default();
     let sink = seen.clone();
     let handle = watcher
-        .watch(folder, &WatchSpec::new("*.PNG"), Box::new(move |e| sink.lock().unwrap().push(e)))
+        .watch(
+            folder,
+            &WatchSpec::new("*.PNG"),
+            Box::new(move |e| sink.lock().unwrap().push(e)),
+        )
         .unwrap();
 
     // a matching file is reported, a non-matching one is not
@@ -101,7 +105,11 @@ pub fn file_watcher_recursive(watcher: &dyn FileWatcher, folder: &Path, touch: &
     let spec = WatchSpec::new("shot?.png");
     // one watch per mode over the same folder
     let _deep = watcher
-        .watch(folder, &spec.clone().recursive(true), Box::new(move |e| d.lock().unwrap().push(e)))
+        .watch(
+            folder,
+            &spec.clone().recursive(true),
+            Box::new(move |e| d.lock().unwrap().push(e)),
+        )
         .unwrap();
     let _flat = watcher
         .watch(folder, &spec, Box::new(move |e| f.lock().unwrap().push(e)))

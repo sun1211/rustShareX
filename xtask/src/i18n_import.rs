@@ -239,7 +239,11 @@ pub fn generate(
                     }
                 }
                 // `max_by_key` keeps the last maximum, so reverse to keep the first.
-                let best = counts.iter().rev().max_by_key(|(_, n)| *n).map(|(v, _)| v.clone());
+                let best = counts
+                    .iter()
+                    .rev()
+                    .max_by_key(|(_, n)| *n)
+                    .map(|(v, _)| v.clone());
                 // A translation equal to English (by the validator's rule) adds nothing: the fallback shows the same text.
                 if let Some(value) = best
                     && normalized(&value) != normalized(text)
@@ -249,7 +253,10 @@ pub fn generate(
             }
             // No translated message: no file.
             if !lines.is_empty() {
-                files.insert(feature.dir.join(format!("{code}.ftl")), format!("{HEADER}\n{}\n", lines.join("\n")));
+                files.insert(
+                    feature.dir.join(format!("{code}.ftl")),
+                    format!("{HEADER}\n{}\n", lines.join("\n")),
+                );
             }
         }
     }
@@ -264,7 +271,11 @@ fn git(args: &[&str]) -> Result<String, String> {
         .map_err(|e| format!("cannot run git: {e}"))?;
     // A failing git call means the pinned commit is not available.
     if !out.status.success() {
-        return Err(format!("git {} failed: {}", args.join(" "), String::from_utf8_lossy(&out.stderr).trim()));
+        return Err(format!(
+            "git {} failed: {}",
+            args.join(" "),
+            String::from_utf8_lossy(&out.stderr).trim()
+        ));
     }
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
@@ -275,8 +286,14 @@ fn read_original() -> Result<(Strings, BTreeMap<String, Strings>), String> {
     let mut english = Strings::new();
     let mut languages: BTreeMap<String, Strings> = BTreeMap::new();
     // Each `<Project>/Localization/Strings[.lang].resx` of the original.
-    for path in listing.lines().filter(|p| p.contains("/Localization/Strings") && p.ends_with(".resx")) {
-        let mut parts = path.trim_start_matches(ORIG_DIR).trim_start_matches('/').split('/');
+    for path in listing
+        .lines()
+        .filter(|p| p.contains("/Localization/Strings") && p.ends_with(".resx"))
+    {
+        let mut parts = path
+            .trim_start_matches(ORIG_DIR)
+            .trim_start_matches('/')
+            .split('/');
         let project = parts.next().unwrap_or("");
         let file = path.rsplit('/').next().unwrap_or("");
         let stem = file.strip_suffix(".resx").unwrap_or(file);
@@ -307,7 +324,10 @@ pub fn feature_catalogs() -> Vec<FeatureCatalog> {
             // A catalog folder is recorded; other folders are searched further.
             if path.is_dir() && path.file_name().is_some_and(|n| n == "i18n") {
                 if let Ok(text) = fs::read_to_string(path.join("en.ftl")) {
-                    out.push(FeatureCatalog { dir: path, messages: english_messages(&text) });
+                    out.push(FeatureCatalog {
+                        dir: path,
+                        messages: english_messages(&text),
+                    });
                 }
             } else if path.is_dir() {
                 stack.push(path);
@@ -372,7 +392,10 @@ pub fn run(args: &[String]) -> Result<(), String> {
     );
     // `--check` is the reproducibility gate: it must find nothing to change.
     if check && !changed.is_empty() {
-        return Err(format!("generated files are out of date:\n  {}", changed.join("\n  ")));
+        return Err(format!(
+            "generated files are out of date:\n  {}",
+            changed.join("\n  ")
+        ));
     }
     Ok(())
 }
@@ -391,7 +414,10 @@ mod tests {
 </root>"#;
 
     fn strings(pairs: &[(&str, &str)]) -> Strings {
-        pairs.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect()
+        pairs
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect()
     }
 
     fn feature() -> Vec<FeatureCatalog> {
@@ -406,17 +432,27 @@ mod tests {
     fn parses_resx_values_entities_and_skips_binary_resources() {
         let parsed = parse_resx("P", RESX);
         // Entities are decoded, the typed resource is skipped, the comment is ignored.
-        assert_eq!(parsed, strings(&[("P/Save", "&Speichern"), ("P/Quote", "\"Hi\" é")]));
+        assert_eq!(
+            parsed,
+            strings(&[("P/Save", "&Speichern"), ("P/Quote", "\"Hi\" é")])
+        );
     }
 
     /// Covers: [F-L10N-01]
     #[test]
     fn maps_by_english_text_and_drops_accelerators() {
         let english = strings(&[("P/Save", "&Save"), ("P/Ok", "OK"), ("P/Open", "Open")]);
-        let de = strings(&[("P/Save", "&Speichern"), ("P/Ok", "OK"), ("P/Open", "Öffnen (&O)")]);
+        let de = strings(&[
+            ("P/Save", "&Speichern"),
+            ("P/Ok", "OK"),
+            ("P/Open", "Öffnen (&O)"),
+        ]);
         let languages = BTreeMap::from([("de".to_owned(), de)]);
         let files = generate(&english, &languages, &feature());
-        let text = files.get(&PathBuf::from("f/i18n/de.ftl")).map(String::as_str).unwrap_or("");
+        let text = files
+            .get(&PathBuf::from("f/i18n/de.ftl"))
+            .map(String::as_str)
+            .unwrap_or("");
         // `OK` equals English and is left out; the placeholder message is never mapped; `(&O)` is removed whole.
         assert_eq!(text, format!("{HEADER}\na-open = Öffnen\na-save = Speichern\n"));
     }
@@ -425,7 +461,11 @@ mod tests {
     #[test]
     fn the_most_frequent_translation_wins_and_two_runs_are_identical() {
         let english = strings(&[("A/Save", "Save"), ("B/Save", "Save"), ("C/Save", "Save")]);
-        let fr = strings(&[("A/Save", "Sauver"), ("B/Save", "Enregistrer"), ("C/Save", "Enregistrer")]);
+        let fr = strings(&[
+            ("A/Save", "Sauver"),
+            ("B/Save", "Enregistrer"),
+            ("C/Save", "Enregistrer"),
+        ]);
         let languages = BTreeMap::from([("fr".to_owned(), fr)]);
         let first = generate(&english, &languages, &feature());
         let second = generate(&english, &languages, &feature());

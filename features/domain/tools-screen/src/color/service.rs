@@ -4,8 +4,9 @@
 
 use std::sync::{Arc, Mutex};
 use sx_color::{
-    ColorFormat, Rgba, STANDARD_COLORS, add_recent_color, brightness100, color_model_from_rgba, color_to_decimal,
-    color_to_hex, describe_color_model, hue360, parse_color, recent_color_to_text, saturation100,
+    ColorFormat, Rgba, STANDARD_COLORS, add_recent_color, brightness100, color_model_from_rgba,
+    color_to_decimal, color_to_hex, describe_color_model, hue360, parse_color, recent_color_to_text,
+    saturation100,
 };
 use sx_platform::clipboard::Clipboard;
 
@@ -207,7 +208,8 @@ impl ColorPickerService {
     /// The colour joins the front of the recent colours.
     pub fn add_recent(&self, color: Rgba) -> ColorPickerState {
         let next = add_recent_color(&self.recent_colors(), color);
-        self.settings.set_recent(next.iter().map(recent_color_to_text).collect());
+        self.settings
+            .set_recent(next.iter().map(recent_color_to_text).collect());
         self.state()
     }
 

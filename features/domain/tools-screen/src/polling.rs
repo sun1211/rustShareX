@@ -87,7 +87,10 @@ impl HighlighterEnv for PollingEnv {
 }
 
 /// A highlighter whose poll runs on a thread and whose frames go to `hub`.
-pub fn polling_highlighter(backend: Arc<dyn HighlighterBackend>, hub: ScreenToolsHub) -> MouseHighlighterService {
+pub fn polling_highlighter(
+    backend: Arc<dyn HighlighterBackend>,
+    hub: ScreenToolsHub,
+) -> MouseHighlighterService {
     hub.set_overlay_area(backend.area());
     let env = Arc::new(PollingEnv {
         backend,

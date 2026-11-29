@@ -24,10 +24,18 @@ pub enum ToggleKind {
 pub fn toggle_kind(state: &HighlighterState) -> ToggleKind {
     // During a recording the button decides what happens afterwards
     if state.recording {
-        return if state.manual { ToggleKind::StopAfter } else { ToggleKind::Keep };
+        return if state.manual {
+            ToggleKind::StopAfter
+        } else {
+            ToggleKind::Keep
+        };
     }
     // Outside a recording it starts or stops by hand
-    if state.manual { ToggleKind::Stop } else { ToggleKind::Start }
+    if state.manual {
+        ToggleKind::Stop
+    } else {
+        ToggleKind::Start
+    }
 }
 
 impl ToggleKind {
@@ -135,6 +143,9 @@ pub fn css_to_rgba(css: &str) -> Option<[u8; 4]> {
         return None;
     };
     let byte = |s: &str| s.parse::<f64>().ok().map(|v| v.round().clamp(0.0, 255.0) as u8);
-    let alpha = a.parse::<f64>().ok().map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)?;
+    let alpha = a
+        .parse::<f64>()
+        .ok()
+        .map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)?;
     Some([byte(r)?, byte(g)?, byte(b)?, alpha])
 }

@@ -6,8 +6,8 @@ use sx_kernel::i18n::I18n;
 use sx_ui_kit::a11y;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::widgets::{
-    ButtonVariant, SelectOption, SelectSpec, TextAreaSpec, TextFieldSpec, TextKind, ToggleKind, button, select,
-    text_area, text_field, toggle,
+    ButtonVariant, SelectOption, SelectSpec, TextAreaSpec, TextFieldSpec, TextKind, ToggleKind, button,
+    select, text_area, text_field, toggle,
 };
 
 /// The theme and the translations a window is drawn with.
@@ -101,7 +101,13 @@ pub struct Choice<'a> {
 }
 
 /// A select box that reports the chosen index through `make`.
-pub fn render_select<A>(ui: &mut Ui, look: &Look<'_>, out: &mut Vec<A>, choice: &Choice<'_>, make: fn(usize) -> A) {
+pub fn render_select<A>(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    out: &mut Vec<A>,
+    choice: &Choice<'_>,
+    make: fn(usize) -> A,
+) {
     let options: Vec<SelectOption<'_>> = choice
         .options
         .iter()
@@ -167,7 +173,14 @@ pub fn render_field<A>(
 }
 
 /// A multi-line text box over `text`.
-pub fn render_area(ui: &mut Ui, look: &Look<'_>, field: &Field<'_>, rows: usize, read_only: bool, text: &mut String) {
+pub fn render_area(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    field: &Field<'_>,
+    rows: usize,
+    read_only: bool,
+    text: &mut String,
+) {
     let spec = TextAreaSpec {
         id: field.id,
         label: field.label,

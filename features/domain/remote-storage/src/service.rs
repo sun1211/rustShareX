@@ -133,5 +133,9 @@ impl<B: RemoteBackend> RemoteStorageService<B> {
 /// A server message, or the generic text when it gave none.
 fn message_of(message: String) -> String {
     // A blank message tells the user nothing
-    if message.trim().is_empty() { FAILED.to_owned() } else { message }
+    if message.trim().is_empty() {
+        FAILED.to_owned()
+    } else {
+        message
+    }
 }

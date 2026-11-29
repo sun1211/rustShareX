@@ -72,7 +72,8 @@ impl WindowContent for AutoCaptureWindow {
             .show(ui, |ui| render_window(ui, &look, &view, &mut self.state))
             .inner;
         // The countdown is a timer in the kernel: keep reading it
-        ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(200));
         // Each action is a command, or the host's region pick
         for action in &actions {
             // The pick is not a command

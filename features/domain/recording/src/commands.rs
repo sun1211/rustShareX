@@ -416,7 +416,8 @@ fn start_inner(
     // The setup bar comes first when the settings ask for it; Record continues the start
     if !skip_setup && wants_setup_bar(&p.settings) && !is_recording_active(deps.recorder.state()) {
         let shown = p.settings.clone();
-        *deps.setup_pending.lock().unwrap_or_else(PoisonError::into_inner) = Some((method, output, p.settings));
+        *deps.setup_pending.lock().unwrap_or_else(PoisonError::into_inner) =
+            Some((method, output, p.settings));
         ctx.write::<RecordingState, _>(|s| {
             s.setup_settings = shown;
             s.setup_opens = s.setup_opens.saturating_add(1);
@@ -714,9 +715,14 @@ impl Command for SetupRecord {
 
     fn run(ctx: &mut Ctx, _p: NoParams) -> Result<Started, CommandError> {
         let deps = Arc::clone(&ctx.read::<RecordingEnv>()?.0);
-        let pending = deps.setup_pending.lock().unwrap_or_else(PoisonError::into_inner).take();
+        let pending = deps
+            .setup_pending
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
         // Nothing waits (the bar was opened by hand): the default region recording starts
-        let (method, output, settings) = pending.unwrap_or((StartMethod::Region, RecordingOutput::Video, Value::Null));
+        let (method, output, settings) =
+            pending.unwrap_or((StartMethod::Region, RecordingOutput::Video, Value::Null));
         start_inner(ctx, method, output, false, StartParams { settings }, true)
     }
 }

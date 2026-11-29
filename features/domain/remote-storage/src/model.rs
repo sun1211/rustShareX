@@ -63,7 +63,11 @@ pub fn sort_items(items: &[RemoteItem], column: BrowserColumn, ascending: bool) 
     sorted.sort_by(|a, b| {
         // Folders stay above files whatever the direction
         if a.is_directory != b.is_directory {
-            return if a.is_directory { Ordering::Less } else { Ordering::Greater };
+            return if a.is_directory {
+                Ordering::Less
+            } else {
+                Ordering::Greater
+            };
         }
         let order = compare(a, b);
         // The direction applies inside the group

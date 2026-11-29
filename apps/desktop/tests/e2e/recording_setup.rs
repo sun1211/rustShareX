@@ -43,7 +43,11 @@ fn no_ffmpeg_options() -> SessionOptions {
     SessionOptions {
         env: vec![(
             "PATH".to_owned(),
-            empty.canonicalize().expect("exists").to_string_lossy().into_owned(),
+            empty
+                .canonicalize()
+                .expect("exists")
+                .to_string_lossy()
+                .into_owned(),
         )],
         ..options()
     }
@@ -107,13 +111,20 @@ fn the_setup_bar_opens_first_and_cancel_records_nothing() {
         })?;
         assert!(has(s, "recorder-setup", "rec-setup-cancel"), "the bar has Cancel");
         // Nothing records while the bar is open
-        assert_eq!(ffmpeg_runs(s), before, "no FFmpeg run while the setup bar is open");
+        assert_eq!(
+            ffmpeg_runs(s),
+            before,
+            "no FFmpeg run while the setup bar is open"
+        );
         click(s, "recorder-setup", "rec-setup-cancel")?;
         // Cancel closes the bar and starts nothing
         wait_for(Duration::from_secs(10), "the setup bar gone", || {
             (!has(s, "recorder-setup", "rec-setup-record")).then_some(())
         })?;
-        assert!(!has(s, "recorder-bar", "rec-handle"), "no recorder bar after Cancel");
+        assert!(
+            !has(s, "recorder-bar", "rec-handle"),
+            "no recorder bar after Cancel"
+        );
         assert_eq!(ffmpeg_runs(s), before, "Cancel recorded nothing");
         Ok(())
     })
@@ -153,9 +164,18 @@ fn record_on_the_setup_bar_starts_the_recording() {
                         .collect()
                 })
                 .unwrap_or_default();
-            let bar = s.client.inspect("recorder-setup").map(|t| t["nodes"].to_string()).unwrap_or_default();
+            let bar = s
+                .client
+                .inspect("recorder-setup")
+                .map(|t| t["nodes"].to_string())
+                .unwrap_or_default();
             let err = bar.contains("rec-setup-error");
-            format!("{e}: {} runs={} setup_open={} error_node={err}", mine.join(" "), ffmpeg_runs(s), bar.contains("rec-setup-record"))
+            format!(
+                "{e}: {} runs={} setup_open={} error_node={err}",
+                mine.join(" "),
+                ffmpeg_runs(s),
+                bar.contains("rec-setup-record")
+            )
         })?;
         click(s, "recorder-bar", "rec-stop")?;
         // The bar closes with the recording

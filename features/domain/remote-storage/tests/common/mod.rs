@@ -24,12 +24,20 @@ pub fn item(path: &str, content: &Option<Vec<u8>>) -> RemoteItem {
 
 impl RemoteBackend for Backend {
     fn providers(&self) -> Vec<ProviderInfo> {
-        vec![ProviderInfo { id: "ftp:0".into(), label: "FTP: Home".into(), root: "/pics".into() }]
+        vec![ProviderInfo {
+            id: "ftp:0".into(),
+            label: "FTP: Home".into(),
+            root: "/pics".into(),
+        }]
     }
 
     fn open(&self, provider: &str) -> Result<Box<dyn RemoteSession>, String> {
         // Only the one account exists
-        if provider == "ftp:0" { Ok(Box::new(Session(self.0.clone()))) } else { Err(String::new()) }
+        if provider == "ftp:0" {
+            Ok(Box::new(Session(self.0.clone())))
+        } else {
+            Err(String::new())
+        }
     }
 }
 
@@ -48,10 +56,19 @@ impl RemoteSession for Session {
             .collect())
     }
     fn download(&mut self, path: &str) -> Result<Vec<u8>, String> {
-        self.0.lock().unwrap().get(path).cloned().flatten().ok_or_else(|| "missing".to_owned())
+        self.0
+            .lock()
+            .unwrap()
+            .get(path)
+            .cloned()
+            .flatten()
+            .ok_or_else(|| "missing".to_owned())
     }
     fn upload(&mut self, path: &str, bytes: &[u8]) -> Result<(), String> {
-        self.0.lock().unwrap().insert(path.to_owned(), Some(bytes.to_vec()));
+        self.0
+            .lock()
+            .unwrap()
+            .insert(path.to_owned(), Some(bytes.to_vec()));
         Ok(())
     }
     fn make_directory(&mut self, path: &str) -> Result<(), String> {
@@ -66,7 +83,10 @@ impl RemoteSession for Session {
     }
     fn remove(&mut self, path: &str, _is_directory: bool) -> Result<(), String> {
         let prefix = format!("{path}/");
-        self.0.lock().unwrap().retain(|p, _| p != path && !p.starts_with(&prefix));
+        self.0
+            .lock()
+            .unwrap()
+            .retain(|p, _| p != path && !p.starts_with(&prefix));
         Ok(())
     }
     fn url(&mut self, path: &str) -> Result<String, String> {
@@ -74,4 +94,3 @@ impl RemoteSession for Session {
     }
     fn close(&mut self) {}
 }
-

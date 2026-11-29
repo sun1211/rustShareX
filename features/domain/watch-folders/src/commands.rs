@@ -98,7 +98,10 @@ fn register(ctx: &mut Ctx, sig: String) -> Result<usize, CommandError> {
     let owners = ctx.read::<WatchState>()?.owners.clone();
     // 1. Drop every watch; a pending readiness check of the old generation gives up
     let generation = ctx.read::<WatchState>()?.generation + 1;
-    deps.handles.lock().unwrap_or_else(PoisonError::into_inner).clear();
+    deps.handles
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clear();
     deps.generation.store(generation, Ordering::SeqCst);
     let (mut active, mut missing) = (Vec::new(), Vec::new());
     // 2. Register again; only enabled owners are watched
@@ -123,7 +126,10 @@ fn register(ctx: &mut Ctx, sig: String) -> Result<usize, CommandError> {
             );
             // A folder that could not be watched is simply not listed
             if let Ok(handle) = deps.watcher.watch(Path::new(&root), &spec, on_event) {
-                deps.handles.lock().unwrap_or_else(PoisonError::into_inner).push(handle);
+                deps.handles
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .push(handle);
                 active.push(root);
             }
         }
@@ -143,7 +149,9 @@ fn register(ctx: &mut Ctx, sig: String) -> Result<usize, CommandError> {
 /// The signature of the stored owners.
 fn current_signature(ctx: &Ctx) -> Result<String, CommandError> {
     let deps = Arc::clone(&ctx.read::<WatchEnv>()?.0);
-    Ok(signature(&ctx.read::<WatchState>()?.owners, &|p| expand(&deps, p)))
+    Ok(signature(&ctx.read::<WatchState>()?.owners, &|p| {
+        expand(&deps, p)
+    }))
 }
 
 /// For commands without parameters; an empty object keeps the JSON shape `{}` callers send.
@@ -237,7 +245,10 @@ impl Command for Dispose {
     fn run(ctx: &mut Ctx, _p: NoParams) -> Result<(), CommandError> {
         let deps = Arc::clone(&ctx.read::<WatchEnv>()?.0);
         // Dropping the handles stops the OS watches; the new generation retires the jobs still waiting
-        deps.handles.lock().unwrap_or_else(PoisonError::into_inner).clear();
+        deps.handles
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clear();
         let generation = ctx.read::<WatchState>()?.generation + 1;
         deps.generation.store(generation, Ordering::SeqCst);
         ctx.write::<WatchState, _>(|s| {
@@ -370,7 +381,9 @@ impl Command for Created {
                 };
                 // The option moves the file into the screenshots folder first
                 match move_into(deps.fs.as_ref(), Path::new(&path), Path::new(&folder)) {
-                    Ok(Some(moved)) => ready_request(generation, owner, &moved.display().to_string(), "ready"),
+                    Ok(Some(moved)) => {
+                        ready_request(generation, owner, &moved.display().to_string(), "ready")
+                    }
                     // The target exists: the file stays, nothing uploads
                     Ok(None) => ready_request(generation, owner, &path, "skipped"),
                     Err(()) => ready_request(generation, owner, &path, "failed"),

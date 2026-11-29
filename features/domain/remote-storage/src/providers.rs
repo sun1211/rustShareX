@@ -32,17 +32,29 @@ pub fn providers_of(config: &dyn ConfigSource) -> Vec<ProviderInfo> {
             continue;
         }
         // An unnamed account shows its host
-        let shown = if account.name.is_empty() { &account.host } else { &account.name };
+        let shown = if account.name.is_empty() {
+            &account.host
+        } else {
+            &account.name
+        };
         found.push(ProviderInfo {
             id: format!("ftp:{index}"),
             label: format!("{}: {shown}", account.protocol),
             // Browsing starts in the account's sub folder, else at the server root
-            root: if account.sub_folder_path.is_empty() { "/".to_owned() } else { account.sub_folder_path.clone() },
+            root: if account.sub_folder_path.is_empty() {
+                "/".to_owned()
+            } else {
+                account.sub_folder_path.clone()
+            },
         });
     }
     // S3 is offered once its account settings are complete
     if amazon_s3::check_config(config) {
-        found.push(ProviderInfo { id: "s3".to_owned(), label: "Amazon S3".to_owned(), root: String::new() });
+        found.push(ProviderInfo {
+            id: "s3".to_owned(),
+            label: "Amazon S3".to_owned(),
+            root: String::new(),
+        });
     }
     found
 }

@@ -37,7 +37,11 @@ fn the_browser_opens_and_says_that_no_account_is_configured() {
     run_test(&APP, &options(), "remote_storage_window", "open", |s| {
         when_idle(&mut s.client)?;
         // The window command is what the Tools menu entry runs
-        trigger_job(&mut s.client, "remote_storage.open_window", json!({ "open": true }))?;
+        trigger_job(
+            &mut s.client,
+            "remote_storage.open_window",
+            json!({ "open": true }),
+        )?;
         find(s, "s-rs-upload")?;
         find(s, "s-rs-empty")
     })

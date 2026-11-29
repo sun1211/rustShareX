@@ -108,7 +108,13 @@ impl Command for Load {
     fn metadata() -> CommandMeta {
         CommandMeta {
             // The listing after a change is asked for by the completion job
-            origins: &[Origin::Ui, Origin::Control, Origin::Cli, Origin::Shortcut, Origin::Job],
+            origins: &[
+                Origin::Ui,
+                Origin::Control,
+                Origin::Cli,
+                Origin::Shortcut,
+                Origin::Job,
+            ],
             ..CommandMeta::new("cmd.remote_storage.load")
         }
     }
@@ -121,9 +127,13 @@ impl Command for Load {
             s.revision += 1;
         })?;
         // The window's own place is kept unless the caller names another
-        let provider = p.provider.or_else(|| Some(state.provider.clone()).filter(|v| !v.is_empty()));
+        let provider = p
+            .provider
+            .or_else(|| Some(state.provider.clone()).filter(|v| !v.is_empty()));
         let same = provider.as_deref() == Some(state.provider.as_str());
-        let folder = p.path.or_else(|| Some(state.path.clone()).filter(|v| same && !v.is_empty()));
+        let folder = p
+            .path
+            .or_else(|| Some(state.path.clone()).filter(|v| same && !v.is_empty()));
         let failure = loaded(&LoadedParams {
             providers: Vec::new(),
             provider: provider.clone().unwrap_or_default(),
@@ -139,17 +149,30 @@ impl Command for Load {
             run: Box::new(move |_env| {
                 let providers = deps.service.providers();
                 // The chosen provider, else the first on offer
-                let provider = provider.or_else(|| providers.first().map(|v| v.id.clone())).unwrap_or_default();
+                let provider = provider
+                    .or_else(|| providers.first().map(|v| v.id.clone()))
+                    .unwrap_or_default();
                 // The given folder, else the provider's root
                 let path = folder
-                    .or_else(|| providers.iter().find(|v| v.id == provider).map(|v| v.root.clone()))
+                    .or_else(|| {
+                        providers
+                            .iter()
+                            .find(|v| v.id == provider)
+                            .map(|v| v.root.clone())
+                    })
                     .unwrap_or_default();
                 // A failed listing keeps the server's text and shows an empty folder
                 let (items, error) = match deps.service.list(&provider, &path) {
                     Ok(items) => (items, None),
                     Err(text) => (Vec::new(), Some(text)),
                 };
-                loaded(&LoadedParams { providers, provider, path, items, error })
+                loaded(&LoadedParams {
+                    providers,
+                    provider,
+                    path,
+                    items,
+                    error,
+                })
             }),
             failure,
         });
@@ -261,9 +284,11 @@ fn perform(deps: &RemoteDeps, p: &ActParams) -> ActedParams {
             .map_err(|e| e.to_string())
             .and_then(|bytes| svc.upload(&p.provider, &p.path, &bytes)),
         // The server file is written whole to the local path
-        "download" => svc
-            .download(&p.provider, &p.path)
-            .and_then(|bytes| deps.fs.write_atomic(local, &bytes, false).map_err(|e| e.to_string())),
+        "download" => svc.download(&p.provider, &p.path).and_then(|bytes| {
+            deps.fs
+                .write_atomic(local, &bytes, false)
+                .map_err(|e| e.to_string())
+        }),
         other => Err(format!("Unknown operation: {other}")),
     };
     out.error = result.err();

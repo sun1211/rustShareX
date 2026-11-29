@@ -97,9 +97,18 @@ pub fn color_from_field(style: DrawStyle, color: Rgba, x: f64, y: f64, slider: b
             DrawStyle::Hue => color_from_hsv(1.0 - y, hsb.saturation, hsb.brightness, a),
             DrawStyle::Saturation => color_from_hsv(hsb.hue, 1.0 - y, hsb.brightness, a),
             DrawStyle::Brightness => color_from_hsv(hsb.hue, hsb.saturation, 1.0 - y, a),
-            DrawStyle::Red => Rgba { r: to_byte(1.0 - y), ..color },
-            DrawStyle::Green => Rgba { g: to_byte(1.0 - y), ..color },
-            DrawStyle::Blue => Rgba { b: to_byte(1.0 - y), ..color },
+            DrawStyle::Red => Rgba {
+                r: to_byte(1.0 - y),
+                ..color
+            },
+            DrawStyle::Green => Rgba {
+                g: to_byte(1.0 - y),
+                ..color
+            },
+            DrawStyle::Blue => Rgba {
+                b: to_byte(1.0 - y),
+                ..color
+            },
         };
     }
     // The field edits the two other axes
@@ -107,16 +116,35 @@ pub fn color_from_field(style: DrawStyle, color: Rgba, x: f64, y: f64, slider: b
         DrawStyle::Hue => color_from_hsv(hsb.hue, x, 1.0 - y, a),
         DrawStyle::Saturation => color_from_hsv(x, hsb.saturation, 1.0 - y, a),
         DrawStyle::Brightness => color_from_hsv(x, 1.0 - y, hsb.brightness, a),
-        DrawStyle::Red => Rgba { r: color.r, g: to_byte(1.0 - y), b: to_byte(x), a },
-        DrawStyle::Green => Rgba { r: to_byte(1.0 - y), g: color.g, b: to_byte(x), a },
-        DrawStyle::Blue => Rgba { r: to_byte(x), g: to_byte(1.0 - y), b: color.b, a },
+        DrawStyle::Red => Rgba {
+            r: color.r,
+            g: to_byte(1.0 - y),
+            b: to_byte(x),
+            a,
+        },
+        DrawStyle::Green => Rgba {
+            r: to_byte(1.0 - y),
+            g: color.g,
+            b: to_byte(x),
+            a,
+        },
+        DrawStyle::Blue => Rgba {
+            r: to_byte(x),
+            g: to_byte(1.0 - y),
+            b: color.b,
+            a,
+        },
     }
 }
 
 /// Original: `GetBoxPoint`: where the selected colour sits in the field.
 pub fn field_point(style: DrawStyle, color: Rgba) -> (f64, f64) {
     let hsb = color_to_hsb(&color);
-    let (r, g, b) = (f64::from(color.r) / 255.0, f64::from(color.g) / 255.0, f64::from(color.b) / 255.0);
+    let (r, g, b) = (
+        f64::from(color.r) / 255.0,
+        f64::from(color.g) / 255.0,
+        f64::from(color.b) / 255.0,
+    );
     // Each mode's field axes (x, y) and their direction
     match style {
         DrawStyle::Hue => (hsb.saturation, 1.0 - hsb.brightness),
@@ -152,9 +180,21 @@ pub fn field_pixel(style: DrawStyle, color: Rgba, x: f64, y: f64, slider: bool) 
             DrawStyle::Hue => color_from_hsv(1.0 - y, 1.0, 1.0, 255),
             DrawStyle::Saturation => color_from_hsv(hsb.hue, 1.0 - y, hsb.brightness, 255),
             DrawStyle::Brightness => color_from_hsv(hsb.hue, hsb.saturation, 1.0 - y, 255),
-            DrawStyle::Red => Rgba { r: to_byte(1.0 - y), a: 255, ..color },
-            DrawStyle::Green => Rgba { g: to_byte(1.0 - y), a: 255, ..color },
-            DrawStyle::Blue => Rgba { b: to_byte(1.0 - y), a: 255, ..color },
+            DrawStyle::Red => Rgba {
+                r: to_byte(1.0 - y),
+                a: 255,
+                ..color
+            },
+            DrawStyle::Green => Rgba {
+                g: to_byte(1.0 - y),
+                a: 255,
+                ..color
+            },
+            DrawStyle::Blue => Rgba {
+                b: to_byte(1.0 - y),
+                a: 255,
+                ..color
+            },
         };
     }
     // The field shows the two axes that are not the slider's
@@ -162,8 +202,23 @@ pub fn field_pixel(style: DrawStyle, color: Rgba, x: f64, y: f64, slider: bool) 
         DrawStyle::Hue => color_from_hsv(hsb.hue, x, 1.0 - y, 255),
         DrawStyle::Saturation => color_from_hsv(x, hsb.saturation, 1.0 - y, 255),
         DrawStyle::Brightness => color_from_hsv(x, 1.0 - y, hsb.brightness, 255),
-        DrawStyle::Red => Rgba { r: color.r, g: to_byte(1.0 - y), b: to_byte(x), a: 255 },
-        DrawStyle::Green => Rgba { r: to_byte(1.0 - y), g: color.g, b: to_byte(x), a: 255 },
-        DrawStyle::Blue => Rgba { r: to_byte(x), g: to_byte(1.0 - y), b: color.b, a: 255 },
+        DrawStyle::Red => Rgba {
+            r: color.r,
+            g: to_byte(1.0 - y),
+            b: to_byte(x),
+            a: 255,
+        },
+        DrawStyle::Green => Rgba {
+            r: to_byte(1.0 - y),
+            g: color.g,
+            b: to_byte(x),
+            a: 255,
+        },
+        DrawStyle::Blue => Rgba {
+            r: to_byte(x),
+            g: to_byte(1.0 - y),
+            b: color.b,
+            a: 255,
+        },
     }
 }

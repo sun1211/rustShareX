@@ -28,7 +28,12 @@ fn count_text(draw: &Draw<'_>) -> String {
 
 /// The format list.
 fn render_formats(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ClipboardAction>) {
-    let ids: Vec<String> = draw.view.formats.iter().map(|f| format!("cv-format-{}", f.0)).collect();
+    let ids: Vec<String> = draw
+        .view
+        .formats
+        .iter()
+        .map(|f| format!("cv-format-{}", f.0))
+        .collect();
     let items: Vec<ListItem<'_>> = draw
         .view
         .formats
@@ -37,7 +42,14 @@ fn render_formats(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ClipboardAction>) 
         .map(|(f, id)| ListItem { id, label: f.1 })
         .collect();
     let label = draw.look.i18n.tr("cv-formats");
-    let picked = list_box(ui, draw.look.theme, "cv-formats", &label, &items, draw.view.selected);
+    let picked = list_box(
+        ui,
+        draw.look.theme,
+        "cv-formats",
+        &label,
+        &items,
+        draw.view.selected,
+    );
     // A click on another format chooses it
     if let Some(index) = picked.filter(|i| Some(*i) != draw.view.selected) {
         out.push(ClipboardAction::Choose(index));
@@ -64,7 +76,10 @@ fn detail_text(draw: &Draw<'_>) -> String {
 
 /// The title and the detail.
 fn render_header(ui: &mut Ui, draw: &Draw<'_>) {
-    let title = draw.view.title.map_or_else(|| draw.look.i18n.tr("cv-heading"), str::to_owned);
+    let title = draw
+        .view
+        .title
+        .map_or_else(|| draw.look.i18n.tr("cv-heading"), str::to_owned);
     render_text(ui, &draw.look, "cv-title", &title);
     render_text(ui, &draw.look, "cv-detail", &detail_text(draw));
 }
@@ -127,8 +142,22 @@ pub fn show_clipboard(ui: &mut Ui, draw: &Draw<'_>) -> Vec<ClipboardAction> {
     render_formats(ui, draw, &mut out);
     render_none(ui, draw);
     render_header(ui, draw);
-    render_button(ui, &draw.look, &mut out, ("cv-refresh", "cv-refresh"), ClipboardAction::Refresh, true);
-    render_primary(ui, &draw.look, &mut out, ("cv-clear", "cv-clear"), ClipboardAction::Clear, true);
+    render_button(
+        ui,
+        &draw.look,
+        &mut out,
+        ("cv-refresh", "cv-refresh"),
+        ClipboardAction::Refresh,
+        true,
+    );
+    render_primary(
+        ui,
+        &draw.look,
+        &mut out,
+        ("cv-clear", "cv-clear"),
+        ClipboardAction::Clear,
+        true,
+    );
     render_body(ui, draw);
     out
 }

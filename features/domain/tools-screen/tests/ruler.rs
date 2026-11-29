@@ -26,7 +26,14 @@ impl ScreenFreezer for Freezer {
                 data.extend_from_slice(&[v, v, v, 255]);
             }
         }
-        vec![FrozenShot { width: 10, height: 4, rgba: Arc::new(data), scale_factor: 1.0, display: String::new(), origin: (0, 0) }]
+        vec![FrozenShot {
+            width: 10,
+            height: 4,
+            rgba: Arc::new(data),
+            scale_factor: 1.0,
+            display: String::new(),
+            origin: (0, 0),
+        }]
     }
 }
 
@@ -53,7 +60,10 @@ fn moving_shows_the_hover_run_and_the_wheel_changes_the_tolerance() {
     assert!(svc.begin());
     assert_eq!(svc.frame().unwrap().width, 10);
     let hover = svc.input(RulerInput::Move(2, 1)).unwrap().view.hover.unwrap();
-    assert_eq!((hover.kind, hover.bounds.x, hover.bounds.width), (MeasurementKind::Line, 0, 6));
+    assert_eq!(
+        (hover.kind, hover.bounds.x, hover.bounds.width),
+        (MeasurementKind::Line, 0, 6)
+    );
     // Scenario: wheel up raises the tolerance, down lowers it
     let up = svc.input(RulerInput::Wheel(1.0, 2, 1)).unwrap().view.tolerance;
     let down = svc.input(RulerInput::Wheel(-1.0, 2, 1)).unwrap().view.tolerance;
@@ -85,11 +95,23 @@ fn axis_keys_set_toggle_and_clear_and_close_ends_the_session() {
     // Scenario: the key inputs
     let (svc, _) = service();
     svc.begin();
-    assert_eq!(svc.input(RulerInput::Axis(RulerAxis::Vertical)).unwrap().view.axis, RulerAxis::Vertical);
-    assert_eq!(svc.input(RulerInput::ToggleAxis).unwrap().view.axis, RulerAxis::Horizontal);
+    assert_eq!(
+        svc.input(RulerInput::Axis(RulerAxis::Vertical))
+            .unwrap()
+            .view
+            .axis,
+        RulerAxis::Vertical
+    );
+    assert_eq!(
+        svc.input(RulerInput::ToggleAxis).unwrap().view.axis,
+        RulerAxis::Horizontal
+    );
     svc.input(RulerInput::Axis(RulerAxis::Horizontal));
     // A middle click flips the axis at the point
-    assert_eq!(svc.input(RulerInput::Middle(2, 1)).unwrap().view.axis, RulerAxis::Vertical);
+    assert_eq!(
+        svc.input(RulerInput::Middle(2, 1)).unwrap().view.axis,
+        RulerAxis::Vertical
+    );
     svc.input(RulerInput::Down(2, 1));
     svc.input(RulerInput::Up(2, 1));
     assert!(svc.input(RulerInput::Clear).unwrap().view.measurements.is_empty());

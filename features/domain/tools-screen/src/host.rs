@@ -12,8 +12,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use sx_color::{ColorFormat, Rgba, hex_to_color};
 use sx_contracts::contrib::job_handler::JobHandler;
 use sx_contracts::jobs::JobKind;
-use sx_tools_data::mouse_highlighter::DrawCommand;
 use sx_kernel::{Command, CommandError, CommandMeta, Ctx, Feature, FeatureKind, InstallError, Installer};
+use sx_tools_data::mouse_highlighter::DrawCommand;
 
 /// One colour picker session.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -149,7 +149,9 @@ impl ScreenToolsHub {
 
     /// Where the overlay sits: left, top, width, height in screen points.
     pub fn overlay_area(&self) -> (f32, f32, f32, f32) {
-        lock(&self.inner).overlay_area.unwrap_or((0.0, 0.0, 1280.0, 800.0))
+        lock(&self.inner)
+            .overlay_area
+            .unwrap_or((0.0, 0.0, 1280.0, 800.0))
     }
 
     /// The overlay's current frame.
@@ -279,7 +281,9 @@ impl Command for OpenColor {
     }
 
     fn run(ctx: &mut Ctx, p: OpenColorParams) -> Result<(), CommandError> {
-        host(ctx)?.hub().open_color(parse_dialog_request(p.initial.as_deref()));
+        host(ctx)?
+            .hub()
+            .open_color(parse_dialog_request(p.initial.as_deref()));
         Ok(())
     }
 }

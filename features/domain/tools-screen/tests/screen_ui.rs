@@ -8,7 +8,8 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use std::sync::{Arc, Mutex};
 use sx_feature_tools_screen::screen_picker::{
-    FrozenShot, PickMode, PickOutcome, PickerEnv, ScreenColorPickerService, ScreenFreezer, ScreenPickerOptions,
+    FrozenShot, PickMode, PickOutcome, PickerEnv, ScreenColorPickerService, ScreenFreezer,
+    ScreenPickerOptions,
 };
 use sx_feature_tools_screen::ui::screen_model::{Followup, ScreenState, preview_position};
 use sx_feature_tools_screen::ui::window::run_screen_frame;
@@ -75,7 +76,10 @@ fn overlay(env: &Arc<Env>) -> (Harness<'static, Rig>, ScreenColorPickerService) 
                 r.followups.push(next);
             }
         },
-        Rig { state: ScreenState::new(picker.clone()), followups: Vec::new() },
+        Rig {
+            state: ScreenState::new(picker.clone()),
+            followups: Vec::new(),
+        },
     );
     h.input_mut().focused = true;
     h.step();
@@ -95,11 +99,22 @@ fn send(h: &mut Harness<'static, Rig>, event: Event) {
 }
 
 fn button(pos: Pos2, which: PointerButton, pressed: bool, modifiers: Modifiers) -> Event {
-    Event::PointerButton { pos, button: which, pressed, modifiers }
+    Event::PointerButton {
+        pos,
+        button: which,
+        pressed,
+        modifiers,
+    }
 }
 
 fn key(key: egui::Key, modifiers: Modifiers) -> Event {
-    Event::Key { key, physical_key: Some(key), pressed: true, repeat: false, modifiers }
+    Event::Key {
+        key,
+        physical_key: Some(key),
+        pressed: true,
+        repeat: false,
+        modifiers,
+    }
 }
 
 fn info(h: &Harness<'static, Rig>) -> String {
@@ -154,7 +169,19 @@ fn a_left_click_copies_the_pressed_pixel_and_ctrl_picks_the_other_format() {
     let (mut h, _) = overlay(&env);
     send(&mut h, button(at, PointerButton::Primary, true, Modifiers::NONE));
     // Ctrl on the release selects the other format
-    send(&mut h, button(at, PointerButton::Primary, false, Modifiers { ctrl: true, command: true, ..Modifiers::NONE }));
+    send(
+        &mut h,
+        button(
+            at,
+            PointerButton::Primary,
+            false,
+            Modifiers {
+                ctrl: true,
+                command: true,
+                ..Modifiers::NONE
+            },
+        ),
+    );
     assert_eq!(env.copied.lock().unwrap().as_slice(), ["10, 20, 7"]);
 }
 
@@ -164,7 +191,10 @@ fn right_click_and_escape_cancel() {
     // Scenario: one cancel per route, nothing is copied
     let env = Arc::new(Env::default());
     let (mut h, picker) = overlay(&env);
-    send(&mut h, button(pos2(5.0, 5.0), PointerButton::Secondary, false, Modifiers::NONE));
+    send(
+        &mut h,
+        button(pos2(5.0, 5.0), PointerButton::Secondary, false, Modifiers::NONE),
+    );
     assert_eq!(picker.outcome(), PickOutcome::Cancelled);
     assert_eq!(h.state().followups, vec![Followup::Close]);
     let (mut h, picker) = overlay(&env);

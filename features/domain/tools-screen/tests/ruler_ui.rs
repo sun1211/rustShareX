@@ -29,7 +29,14 @@ impl ScreenFreezer for Freezer {
                 rgba.extend([v, v, v, 255]);
             }
         }
-        vec![FrozenShot { width: 100, height: 50, rgba: Arc::new(rgba), scale_factor: 1.0, display: String::new(), origin: (0, 0) }]
+        vec![FrozenShot {
+            width: 100,
+            height: 50,
+            rgba: Arc::new(rgba),
+            scale_factor: 1.0,
+            display: String::new(),
+            origin: (0, 0),
+        }]
     }
 }
 
@@ -50,16 +57,21 @@ fn ruler(width: f32) -> (Harness<'static, Rig>, RulerService, Arc<RecordingClipb
     let clipboard = Arc::new(RecordingClipboard::default());
     let service = RulerService::new(Arc::new(Freezer), clipboard.clone());
     assert!(service.begin());
-    let mut h = Harness::builder().with_size(vec2(width, width / 2.0)).build_ui_state(
-        |ui, r: &mut Rig| {
-            let next = run_ruler_frame(ui, &mut r.state, None, &i18n());
-            // Every close is kept for the test
-            if next != Followup::Stay {
-                r.followups.push(next);
-            }
-        },
-        Rig { state: RulerState::new(service.clone()), followups: Vec::new() },
-    );
+    let mut h = Harness::builder()
+        .with_size(vec2(width, width / 2.0))
+        .build_ui_state(
+            |ui, r: &mut Rig| {
+                let next = run_ruler_frame(ui, &mut r.state, None, &i18n());
+                // Every close is kept for the test
+                if next != Followup::Stay {
+                    r.followups.push(next);
+                }
+            },
+            Rig {
+                state: RulerState::new(service.clone()),
+                followups: Vec::new(),
+            },
+        );
     h.input_mut().focused = true;
     h.step();
     (h, service, clipboard)
@@ -70,7 +82,11 @@ fn has<S>(h: &Harness<'static, S>, id: &str) -> bool {
 }
 
 fn label(h: &Harness<'static, Rig>, id: &str) -> String {
-    h.get_by(|n| n.author_id() == Some(id)).accesskit_node().label().unwrap_or_default().to_owned()
+    h.get_by(|n| n.author_id() == Some(id))
+        .accesskit_node()
+        .label()
+        .unwrap_or_default()
+        .to_owned()
 }
 
 fn send(h: &mut Harness<'static, Rig>, event: Event) {
@@ -82,11 +98,22 @@ fn send(h: &mut Harness<'static, Rig>, event: Event) {
 }
 
 fn button(pos: Pos2, which: PointerButton, pressed: bool) -> Event {
-    Event::PointerButton { pos, button: which, pressed, modifiers: Modifiers::NONE }
+    Event::PointerButton {
+        pos,
+        button: which,
+        pressed,
+        modifiers: Modifiers::NONE,
+    }
 }
 
 fn key(key: egui::Key, modifiers: Modifiers) -> Event {
-    Event::Key { key, physical_key: Some(key), pressed: true, repeat: false, modifiers }
+    Event::Key {
+        key,
+        physical_key: Some(key),
+        pressed: true,
+        repeat: false,
+        modifiers,
+    }
 }
 
 /// Covers: [F-T-26][FS-15-11][S-TOOL-24] shows the frozen picture and the hover line under the pointer
@@ -119,7 +146,16 @@ fn the_wheel_changes_the_tolerance_and_shows_the_pill() {
     // Scenario: wheel up once
     let (mut h, service, _) = ruler(100.0);
     send(&mut h, Event::PointerMoved(pos2(10.5, 10.5)));
-    send(&mut h, Event::MouseWheel { unit: egui::MouseWheelUnit::Line, delta: vec2(0.0, 1.0), phase: egui::TouchPhase::Move, source: egui::MouseWheelSource::Wheel, modifiers: Modifiers::NONE });
+    send(
+        &mut h,
+        Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Line,
+            delta: vec2(0.0, 1.0),
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Wheel,
+            modifiers: Modifiers::NONE,
+        },
+    );
     assert_eq!(service.view().unwrap().tolerance, 1);
     assert_eq!(label(&h, "ruler-pill"), "Tolerance: 1%");
 }
@@ -139,9 +175,15 @@ fn each_key_maps_to_one_input_and_escape_closes() {
     assert_eq!(service.view().unwrap().measurements[0].sample.y, 1);
     // V and Space switch the axis
     send(&mut h, key(egui::Key::V, Modifiers::NONE));
-    assert_eq!(service.view().unwrap().axis, sx_tools_data::ruler::RulerAxis::Vertical);
+    assert_eq!(
+        service.view().unwrap().axis,
+        sx_tools_data::ruler::RulerAxis::Vertical
+    );
     send(&mut h, key(egui::Key::Space, Modifiers::NONE));
-    assert_eq!(service.view().unwrap().axis, sx_tools_data::ruler::RulerAxis::Horizontal);
+    assert_eq!(
+        service.view().unwrap().axis,
+        sx_tools_data::ruler::RulerAxis::Horizontal
+    );
     // Ctrl+C copies the measurement text
     send(&mut h, key(egui::Key::C, Modifiers::COMMAND));
     assert_eq!(clip.read_text().unwrap().as_deref(), Some("60 px"));

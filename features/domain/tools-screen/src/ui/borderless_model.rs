@@ -81,7 +81,9 @@ impl BorderlessState {
 
     /// Whether the tool is open.
     pub fn is_open(&self) -> bool {
-        self.host.system().is_some_and(|s| s.hub.is_open(SystemTool::Borderless))
+        self.host
+            .system()
+            .is_some_and(|s| s.hub.is_open(SystemTool::Borderless))
     }
 
     /// Takes over a new session: the options and the windows are read again.
@@ -170,7 +172,10 @@ impl BorderlessState {
                 self.options.exclude_taskbar_area = on;
                 Some(self.options_call())
             }
-            BorderlessAction::Toggle => Some(Call::new("tools_screen.borderless.toggle", json!({ "title": self.title }))),
+            BorderlessAction::Toggle => Some(Call::new(
+                "tools_screen.borderless.toggle",
+                json!({ "title": self.title }),
+            )),
         }
     }
 }

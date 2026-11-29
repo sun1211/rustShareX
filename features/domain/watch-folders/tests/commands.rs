@@ -10,7 +10,9 @@ use sx_contracts::shared::app_config_view::AppConfigView;
 use sx_feature_watch_folders::{Sleeper, WatchFolders, WatchState};
 use sx_kernel::scheduler::{Clock, FakeClock};
 use sx_kernel::testing::{TestKernel, fake_platform};
-use sx_kernel::{Command, CommandError, CommandMeta, Ctx, Feature, FeatureKind, InstallError, Installer, KernelBuilder};
+use sx_kernel::{
+    Command, CommandError, CommandMeta, Ctx, Feature, FeatureKind, InstallError, Installer, KernelBuilder,
+};
 use sx_platform::fake::ManualWatcher;
 use sx_platform::fs::{FileSystem, WatchKind};
 
@@ -83,7 +85,11 @@ impl Rig {
         let fs = Arc::clone(&platform.fs);
         fs.create_dir_all(Path::new("/watch")).unwrap();
         let clock = FakeClock::new();
-        let feature = WatchFolders::with_sleeper(&platform, Arc::new(clock.clone()) as Arc<dyn Clock>, Arc::new(Advance(clock)));
+        let feature = WatchFolders::with_sleeper(
+            &platform,
+            Arc::new(clock.clone()) as Arc<dyn Clock>,
+            Arc::new(Advance(clock)),
+        );
         let inbox = feature.inbox();
         let mut k = TestKernel::with(KernelBuilder::new().add(Stub).add(feature))
             .platform(platform)
@@ -110,7 +116,9 @@ impl Rig {
     }
 
     fn write(&self, path: &str, body: &str) {
-        self.fs.write_atomic(Path::new(path), body.as_bytes(), false).unwrap();
+        self.fs
+            .write_atomic(Path::new(path), body.as_bytes(), false)
+            .unwrap();
     }
 
     fn uploads(&self) -> Vec<Value> {
@@ -138,7 +146,10 @@ fn a_created_ready_file_uploads_with_the_workflows_settings_and_other_files_and_
     let mut r = Rig::new();
     let mut f = folder("/watch", "*.png");
     f["includeSubdirectories"] = json!(true);
-    assert_eq!(r.sync(json!([owner(0, true, f, json!({ "description": "Mine" }))])), 1);
+    assert_eq!(
+        r.sync(json!([owner(0, true, f, json!({ "description": "Mine" }))])),
+        1
+    );
     assert_eq!(r.state().active, vec!["/watch".to_owned()]);
     // Files exist before the events: the readiness wait reads their size
     r.write("/watch/a.png", "PIXELS");
@@ -219,9 +230,15 @@ fn an_existing_target_leaves_the_file_where_it_is_and_uploads_nothing() {
 fn disabled_missing_and_repeated_registrations_are_handled() {
     // A workflow without WatchFolderEnabled watches nothing
     let mut r = Rig::new();
-    assert_eq!(r.sync(json!([owner(0, false, folder("/watch", "*.png"), json!({}))])), 0);
+    assert_eq!(
+        r.sync(json!([owner(0, false, folder("/watch", "*.png"), json!({}))])),
+        0
+    );
     // A missing folder is not watched but remembered
-    assert_eq!(r.sync(json!([owner(0, true, folder("/nowhere", "*.png"), json!({}))])), 0);
+    assert_eq!(
+        r.sync(json!([owner(0, true, folder("/nowhere", "*.png"), json!({}))])),
+        0
+    );
     assert_eq!(r.state().missing, 1);
     // update() starts over: the old watch stops, so one event still makes one upload
     r.sync(json!([owner(0, true, folder("/watch", "*.png"), json!({}))]));
@@ -252,7 +269,11 @@ fn an_unrelated_change_keeps_the_watches_and_update_still_starts_over() {
     r.sync(owners);
     assert_eq!(r.state().generation, first);
     // The forced update registers again even with the same settings
-    r.call(Origin::Ui, "watch_folders.sync", json!({ "owners": [owner(0, true, folder("/watch", "*.png"), json!({}))], "force": true }));
+    r.call(
+        Origin::Ui,
+        "watch_folders.sync",
+        json!({ "owners": [owner(0, true, folder("/watch", "*.png"), json!({}))], "force": true }),
+    );
     assert_eq!(r.state().generation, first + 1);
 }
 
@@ -292,10 +313,20 @@ fn a_changed_path_filter_flag_or_enabled_state_registers_again_and_a_second_work
 #[test]
 fn a_file_after_an_unrelated_edit_uploads_with_the_edited_settings() {
     let mut r = Rig::new();
-    r.sync(json!([owner(0, true, folder("/watch", "*.png"), json!({ "description": "Old" }))]));
+    r.sync(json!([owner(
+        0,
+        true,
+        folder("/watch", "*.png"),
+        json!({ "description": "Old" })
+    )]));
     let g = r.state().generation;
     // The description changes; the watch is kept
-    r.sync(json!([owner(0, true, folder("/watch", "*.png"), json!({ "description": "Edited" }))]));
+    r.sync(json!([owner(
+        0,
+        true,
+        folder("/watch", "*.png"),
+        json!({ "description": "Edited" })
+    )]));
     assert_eq!(r.state().generation, g);
     r.write("/watch/a.png", "PIXELS");
     r.emit("/watch/a.png", WatchKind::Created);

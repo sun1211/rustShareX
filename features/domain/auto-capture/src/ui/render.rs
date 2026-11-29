@@ -48,7 +48,13 @@ fn render_pick_fullscreen(state: &mut WindowState, out: &mut Vec<AutoAction>) {
 }
 
 /// The two mode buttons (radio behaviour).
-fn render_modes(ui: &mut Ui, look: &Look<'_>, view: &AutoView, state: &mut WindowState, out: &mut Vec<AutoAction>) {
+fn render_modes(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    view: &AutoView,
+    state: &mut WindowState,
+    out: &mut Vec<AutoAction>,
+) {
     ui.horizontal(|ui| {
         let t = |key: &str| look.i18n.tr(key);
         let full = button(
@@ -174,7 +180,11 @@ fn render_status(ui: &mut Ui, look: &Look<'_>, view: &AutoView) {
         // Nothing runs
         Status::Ready => look.i18n.tr("auto-status-ready"),
         // The countdown to the next shot
-        Status::Running { seconds, percent, count } => look.i18n.tr_args(
+        Status::Running {
+            seconds,
+            percent,
+            count,
+        } => look.i18n.tr_args(
             "auto-status-running",
             &[
                 ("seconds", MessageArg::Text(seconds.to_string())),
@@ -216,7 +226,12 @@ fn render_start_stop(ui: &mut Ui, look: &Look<'_>, view: &AutoView, out: &mut Ve
 }
 
 /// The whole window; returns what the user did.
-pub fn render_window(ui: &mut Ui, look: &Look<'_>, view: &AutoView, state: &mut WindowState) -> Vec<AutoAction> {
+pub fn render_window(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    view: &AutoView,
+    state: &mut WindowState,
+) -> Vec<AutoAction> {
     // The window is one column of five parts
     let mut out = Vec::new();
     ui.vertical(|ui| {

@@ -152,7 +152,8 @@ pub fn name_matches(name: &str, filter: &str) -> bool {
 /// Folder watching (the `watch-folders` feature).
 pub trait FileWatcher: Send + Sync {
     /// Watches `folder` for files that pass `spec` and sends events to `sink`.
-    fn watch(&self, folder: &Path, spec: &WatchSpec, sink: WatchSink) -> PlatformResult<Box<dyn WatchHandle>>;
+    fn watch(&self, folder: &Path, spec: &WatchSpec, sink: WatchSink)
+    -> PlatformResult<Box<dyn WatchHandle>>;
 }
 
 /// Well-known folders.

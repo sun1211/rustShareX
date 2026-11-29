@@ -50,7 +50,9 @@ impl NetworkState {
 
     /// Whether the tool is open.
     pub fn is_open(&self) -> bool {
-        self.host.system().is_some_and(|s| s.hub.is_open(SystemTool::Network))
+        self.host
+            .system()
+            .is_some_and(|s| s.hub.is_open(SystemTool::Network))
     }
 
     /// The current view; `None` without the system tools.
@@ -64,9 +66,18 @@ impl NetworkState {
         match action {
             NetworkAction::Start => Some(Call::bare("tools_screen.network_monitor.start")),
             NetworkAction::Pause => Some(Call::bare("tools_screen.network_monitor.stop")),
-            NetworkAction::Target(i) => id_call("tools_screen.network_monitor.target", MONITOR_TARGETS.get(i).map(|t| t.id)),
-            NetworkAction::Interval(i) => id_call("tools_screen.network_monitor.interval", MONITOR_INTERVALS.get(i).map(|t| t.id)),
-            NetworkAction::Range(i) => id_call("tools_screen.network_monitor.range", MONITOR_RANGES.get(i).map(|t| t.id)),
+            NetworkAction::Target(i) => id_call(
+                "tools_screen.network_monitor.target",
+                MONITOR_TARGETS.get(i).map(|t| t.id),
+            ),
+            NetworkAction::Interval(i) => id_call(
+                "tools_screen.network_monitor.interval",
+                MONITOR_INTERVALS.get(i).map(|t| t.id),
+            ),
+            NetworkAction::Range(i) => id_call(
+                "tools_screen.network_monitor.range",
+                MONITOR_RANGES.get(i).map(|t| t.id),
+            ),
             NetworkAction::Copy => Some(Call::bare("tools_screen.network_monitor.copy")),
             NetworkAction::Clear => Some(Call::bare("tools_screen.network_monitor.clear")),
             NetworkAction::OpenLog => Some(Call::bare("tools_screen.network_monitor.open_log")),

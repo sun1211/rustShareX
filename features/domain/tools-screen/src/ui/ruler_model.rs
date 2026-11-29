@@ -120,7 +120,10 @@ impl RulerState {
         let Some(next) = self.service.frame() else {
             return;
         };
-        let same = self.frame.as_ref().is_some_and(|f| Arc::ptr_eq(&f.rgba, &next.rgba));
+        let same = self
+            .frame
+            .as_ref()
+            .is_some_and(|f| Arc::ptr_eq(&f.rgba, &next.rgba));
         // The same freeze keeps its view
         if same {
             return;
@@ -133,7 +136,9 @@ impl RulerState {
 
     /// Picture pixels per point: the frame is the whole display, the window covers it.
     pub fn scale(&self) -> f32 {
-        self.frame.as_ref().map_or(1.0, |f| f.width as f32 / self.window.0.max(1.0))
+        self.frame
+            .as_ref()
+            .map_or(1.0, |f| f.width as f32 / self.window.0.max(1.0))
     }
 
     /// The picture pixel under a window point.

@@ -222,7 +222,10 @@ fn watch_owners_list_the_defaults_and_every_workflow_with_its_folders() {
     workflows[0] = rules::with_task(&workflows[0], |task| {
         let object = task.as_object_mut().unwrap();
         object.insert("WatchFolderEnabled", sx_sharex_json::Value::from(true));
-        object.insert("WatchFolderList", sx_sharex_json::Value::from(vec![folder.clone()]));
+        object.insert(
+            "WatchFolderList",
+            sx_sharex_json::Value::from(vec![folder.clone()]),
+        );
     });
     let owners = rules::watch_owners(&workflows, &defaults);
     // The defaults come first, then one owner per workflow with a section

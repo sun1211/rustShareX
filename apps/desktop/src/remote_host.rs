@@ -39,7 +39,9 @@ impl RemoteBackend for DesktopRemoteBackend {
     fn open(&self, provider: &str) -> Result<Box<dyn RemoteSession>, String> {
         // `s3` signs requests on demand, so nothing connects yet
         if provider == "s3" {
-            return Ok(Box::new(S3Session { engine: Arc::clone(&self.engine) }));
+            return Ok(Box::new(S3Session {
+                engine: Arc::clone(&self.engine),
+            }));
         }
         // Anything else is `ftp:<index>`, the account's place in the list
         let index: usize = provider
@@ -48,7 +50,9 @@ impl RemoteBackend for DesktopRemoteBackend {
             .ok_or_else(|| format!("Unknown storage provider: {provider}"))?;
         let account = self
             .engine
-            .with_env(&[], |env| FtpAccount::parse_list(env.config.text("FTPAccountList").unwrap_or("")))
+            .with_env(&[], |env| {
+                FtpAccount::parse_list(env.config.text("FTPAccountList").unwrap_or(""))
+            })
             .into_iter()
             .nth(index)
             .ok_or_else(|| "The FTP account no longer exists.".to_owned())?;
@@ -65,7 +69,11 @@ impl RemoteBackend for DesktopRemoteBackend {
                 pinned: account.pinned.clone(),
             })
             .map_err(|e| text_of(&e))?;
-        Ok(Box::new(FtpSession { engine: Arc::clone(&self.engine), account, session }))
+        Ok(Box::new(FtpSession {
+            engine: Arc::clone(&self.engine),
+            account,
+            session,
+        }))
     }
 }
 
@@ -118,7 +126,9 @@ impl RemoteSession for FtpSession {
     }
 
     fn upload(&mut self, path: &str, bytes: &[u8]) -> Result<(), String> {
-        self.session.upload(path, bytes, &mut |_| {}).map_err(|e| text_of(&e))
+        self.session
+            .upload(path, bytes, &mut |_| {})
+            .map_err(|e| text_of(&e))
     }
 
     fn make_directory(&mut self, path: &str) -> Result<(), String> {
@@ -142,7 +152,9 @@ impl RemoteSession for FtpSession {
         let folder = sx_feature_remote_storage::model::parent_folder(path);
         let name = path.rsplit('/').next().unwrap_or(path);
         // The address is the account's own scheme for a file in this folder
-        Ok(self.engine.with_env(&[], |env| ftp_uri_with(&self.account, env, name, &folder)))
+        Ok(self
+            .engine
+            .with_env(&[], |env| ftp_uri_with(&self.account, env, name, &folder)))
     }
 
     fn close(&mut self) {
@@ -185,7 +197,11 @@ fn parse_iso_ms(text: &str) -> Option<u64> {
 fn prefix_of(path: &str) -> String {
     let key = path.trim_matches('/');
     // The root has no prefix
-    if key.is_empty() { String::new() } else { format!("{key}/") }
+    if key.is_empty() {
+        String::new()
+    } else {
+        format!("{key}/")
+    }
 }
 
 impl S3Session {
@@ -242,13 +258,19 @@ impl RemoteSession for S3Session {
     }
 
     fn upload(&mut self, path: &str, bytes: &[u8]) -> Result<(), String> {
-        Self::done(self.engine.with_env(&[], |env| amazon_s3::put_object(env, bytes, path)))
+        Self::done(
+            self.engine
+                .with_env(&[], |env| amazon_s3::put_object(env, bytes, path)),
+        )
     }
 
     fn make_directory(&mut self, path: &str) -> Result<(), String> {
         // A folder is a zero byte key ending in a slash
         let key = prefix_of(path);
-        Self::done(self.engine.with_env(&[], |env| amazon_s3::put_object(env, &[], &key)))
+        Self::done(
+            self.engine
+                .with_env(&[], |env| amazon_s3::put_object(env, &[], &key)),
+        )
     }
 
     fn rename(&mut self, from: &str, to: &str) -> Result<(), String> {
@@ -257,16 +279,32 @@ impl RemoteSession for S3Session {
         let mut moves: Vec<(String, String)> = Vec::new();
         // Every key below the old name is copied to its new name
         for object in self.keys_below(from)? {
-            moves.push((object.key.clone(), format!("{}{}", prefix_of(to), &object.key[source.len().min(object.key.len())..])));
+            moves.push((
+                object.key.clone(),
+                format!(
+                    "{}{}",
+                    prefix_of(to),
+                    &object.key[source.len().min(object.key.len())..]
+                ),
+            ));
         }
         // A single file has no children, so it moves as itself
         if moves.is_empty() {
-            moves.push((from.trim_start_matches('/').to_owned(), to.trim_start_matches('/').to_owned()));
+            moves.push((
+                from.trim_start_matches('/').to_owned(),
+                to.trim_start_matches('/').to_owned(),
+            ));
         }
         // The old keys go once all copies exist
         for (old, new) in moves {
-            Self::done(self.engine.with_env(&[], |env| amazon_s3::copy_object(env, &old, &new)))?;
-            Self::done(self.engine.with_env(&[], |env| amazon_s3::delete_object(env, &old)))?;
+            Self::done(
+                self.engine
+                    .with_env(&[], |env| amazon_s3::copy_object(env, &old, &new)),
+            )?;
+            Self::done(
+                self.engine
+                    .with_env(&[], |env| amazon_s3::delete_object(env, &old)),
+            )?;
         }
         Ok(())
     }
@@ -282,13 +320,18 @@ impl RemoteSession for S3Session {
         }
         // Every key below the folder is deleted
         for key in keys {
-            Self::done(self.engine.with_env(&[], |env| amazon_s3::delete_object(env, &key)))?;
+            Self::done(
+                self.engine
+                    .with_env(&[], |env| amazon_s3::delete_object(env, &key)),
+            )?;
         }
         Ok(())
     }
 
     fn url(&mut self, path: &str) -> Result<String, String> {
-        Ok(self.engine.with_env(&[], |env| amazon_s3::generate_url(&amazon_s3::settings(env.config), path.trim_start_matches('/'))))
+        Ok(self.engine.with_env(&[], |env| {
+            amazon_s3::generate_url(&amazon_s3::settings(env.config), path.trim_start_matches('/'))
+        }))
     }
 
     fn close(&mut self) {}

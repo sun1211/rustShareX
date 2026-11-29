@@ -23,9 +23,9 @@ pub mod remote;
 pub mod state;
 pub mod transport;
 
-pub use engine::{Outcome, Refused, UploadServices};
 pub use accounts::{AccountDeps, AccountService, CALLBACK_URL, FAILED_MESSAGE, NO_KEY_MESSAGE};
 pub use config::{MemoryStore, Refusal, SECRET_MASK, UploaderConfig, UploadersStore};
+pub use engine::{Outcome, Refused, UploadServices};
 pub use providers::Flavour;
 
 use custom::{CustomUploaderService, EngineResult, UploadEngine, UploadRequest};
@@ -225,12 +225,14 @@ impl Upload {
     /// The same feature with the account flows running over the platform's HTTP client, launcher and loopback receiver.
     pub fn with_platform(self, platform: &sx_platform::bundle::Platform) -> Self {
         // The real engine runs the destinations over the platform HTTP client and this feature's document
-        let services = Arc::new(UploadServices::new(
-            Arc::clone(&platform.http),
-            self.parts.store.clone(),
-            Arc::clone(&self.parts.clock),
-        )
-        .with_remote(Arc::clone(&platform.ftp), Arc::clone(&platform.sftp)));
+        let services = Arc::new(
+            UploadServices::new(
+                Arc::clone(&platform.http),
+                self.parts.store.clone(),
+                Arc::clone(&self.parts.clock),
+            )
+            .with_remote(Arc::clone(&platform.ftp), Arc::clone(&platform.sftp)),
+        );
         Self::build(Parts {
             engine: services.clone(),
             services: Some(services),

@@ -320,7 +320,11 @@ impl MouseHighlighterService {
             inner.options.fade_delay + inner.options.fade_duration
         };
         // The held highlights are tracked by identity across the removals below
-        let mut held: Vec<Option<MouseHighlight>> = inner.held.iter().map(|h| h.map(|i| inner.highlights[i].clone())).collect();
+        let mut held: Vec<Option<MouseHighlight>> = inner
+            .held
+            .iter()
+            .map(|h| h.map(|i| inner.highlights[i].clone()))
+            .collect();
         // 3. Finished highlights go away: Ripple after its duration, Circle after delay plus fade
         inner
             .highlights

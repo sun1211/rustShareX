@@ -5,7 +5,9 @@
 use std::sync::Arc;
 use sx_contracts::cancel::CancelToken;
 use sx_platform::PlatformError;
-use sx_platform::net::{FtpAccount, FtpClient, FtpSecurity, RemoteSession as PlatformSession, SftpAccount, SftpClient};
+use sx_platform::net::{
+    FtpAccount, FtpClient, FtpSecurity, RemoteSession as PlatformSession, SftpAccount, SftpClient,
+};
 use sx_uploaders::destinations::ports::{PortError, RemoteAccount, RemoteConnector, RemoteSession};
 
 /// Opens sessions on the platform's FTP and SFTP clients.
@@ -41,7 +43,9 @@ fn port_error(error: &PlatformError) -> PortError {
 
 impl RemoteSession for Session {
     fn upload(&mut self, path: &str, data: &[u8], progress: &dyn Fn(u64)) -> Result<(), PortError> {
-        self.0.upload(path, data, &mut |sent| progress(sent)).map_err(|e| port_error(&e))
+        self.0
+            .upload(path, data, &mut |sent| progress(sent))
+            .map_err(|e| port_error(&e))
     }
 
     fn make_directory(&mut self, path: &str) -> Result<(), PortError> {

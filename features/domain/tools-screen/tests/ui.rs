@@ -74,7 +74,11 @@ fn host(clip: Option<&str>) -> (ScreenToolsHost, Arc<RecordingClipboard>) {
         clipboard.write_text(text).unwrap();
     }
     let picker = ScreenColorPickerService::new(Arc::new(Freezer), Arc::new(Env));
-    let host = ScreenToolsHost::new(Arc::new(MemoryColorSettings::default()), clipboard.clone(), picker);
+    let host = ScreenToolsHost::new(
+        Arc::new(MemoryColorSettings::default()),
+        clipboard.clone(),
+        picker,
+    );
     (host, clipboard)
 }
 
@@ -121,7 +125,9 @@ fn click(h: &mut Harness<'static, Rig>, id: &str) {
 }
 
 fn value(h: &Harness<'static, Rig>, id: &str) -> String {
-    h.get_by(|n| n.author_id() == Some(id)).value().unwrap_or_default()
+    h.get_by(|n| n.author_id() == Some(id))
+        .value()
+        .unwrap_or_default()
 }
 
 fn current(h: &Harness<'static, Rig>) -> Rgba {
@@ -159,10 +165,32 @@ fn opens_on_red_with_every_box_and_no_previous_or_dialog_buttons() {
     steps(&mut h);
     // Every box and button must be present
     for id in [
-        "cp-field", "cp-slider", "cp-field-marker", "cp-slider-marker", "cp-mode", "cp-name", "cp-hex", "cp-decimal",
-        "cp-alpha", "cp-red", "cp-green", "cp-blue", "cp-hue", "cp-saturation", "cp-brightness", "cp-cyan",
-        "cp-magenta", "cp-yellow", "cp-key", "cp-current", "cp-copy", "cp-pick-screen", "cp-pick-clipboard", "cp-recent",
-        "cp-standard", "cp-palette",
+        "cp-field",
+        "cp-slider",
+        "cp-field-marker",
+        "cp-slider-marker",
+        "cp-mode",
+        "cp-name",
+        "cp-hex",
+        "cp-decimal",
+        "cp-alpha",
+        "cp-red",
+        "cp-green",
+        "cp-blue",
+        "cp-hue",
+        "cp-saturation",
+        "cp-brightness",
+        "cp-cyan",
+        "cp-magenta",
+        "cp-yellow",
+        "cp-key",
+        "cp-current",
+        "cp-copy",
+        "cp-pick-screen",
+        "cp-pick-clipboard",
+        "cp-recent",
+        "cp-standard",
+        "cp-palette",
     ] {
         assert!(has(&h, id), "missing {id}");
     }
@@ -175,7 +203,15 @@ fn opens_on_red_with_every_box_and_no_previous_or_dialog_buttons() {
     assert!(!has(&h, "cp-previous"));
     assert!(!has(&h, "cp-ok"));
     assert!(!has(&h, "cp-cancel"));
-    assert_eq!(current(&h), Rgba { r: 255, g: 0, b: 0, a: 255 });
+    assert_eq!(
+        current(&h),
+        Rgba {
+            r: 255,
+            g: 0,
+            b: 0,
+            a: 255
+        }
+    );
 }
 
 /// Covers: [F-T-03][FS-15-06][S-COM-06] typing in the hex box keeps half-typed text and takes the colour once complete
@@ -192,10 +228,23 @@ fn the_hex_box_keeps_half_typed_text_and_follows_once_complete() {
     steps(&mut h);
     // The text was typed after the old text, so the box holds it unchanged as typed
     assert!(value(&h, "cp-hex").contains('0'));
-    host.hub().open_color(Some(Rgba { r: 1, g: 2, b: 3, a: 255 }));
+    host.hub().open_color(Some(Rgba {
+        r: 1,
+        g: 2,
+        b: 3,
+        a: 255,
+    }));
     steps(&mut h);
     assert_eq!(value(&h, "cp-hex"), "#010203");
-    assert_eq!(current(&h), Rgba { r: 1, g: 2, b: 3, a: 255 });
+    assert_eq!(
+        current(&h),
+        Rgba {
+            r: 1,
+            g: 2,
+            b: 3,
+            a: 255
+        }
+    );
 }
 
 /// Covers: [F-T-03][FS-15-06][S-COM-06] dragging the field and the slider picks colours by the mode's axes
@@ -270,13 +319,29 @@ fn the_eyedropper_and_the_clipboard_tool_set_the_colour() {
     assert_eq!(current(&h), red);
     clipboard.write_text("#00FF00").unwrap();
     click(&mut h, "cp-pick-clipboard");
-    assert_eq!(current(&h), Rgba { r: 0, g: 255, b: 0, a: 255 });
+    assert_eq!(
+        current(&h),
+        Rgba {
+            r: 0,
+            g: 255,
+            b: 0,
+            a: 255
+        }
+    );
     // The eyedropper freezes the screen; a click on the first pixel returns orange
     click(&mut h, "cp-pick-screen");
     assert!(host.picker().active());
     host.picker().finish(0, 0, false, Some("d1"));
     steps(&mut h);
-    assert_eq!(current(&h), Rgba { r: 255, g: 128, b: 0, a: 255 });
+    assert_eq!(
+        current(&h),
+        Rgba {
+            r: 255,
+            g: 128,
+            b: 0,
+            a: 255
+        }
+    );
 }
 
 /// Covers: [F-T-03][FS-15-06][S-COM-06] a colour on the clipboard is taken when the window opens
@@ -287,7 +352,15 @@ fn a_clipboard_colour_is_taken_on_open() {
     host.hub().open_color(None);
     let (mut h, _) = window(&host);
     steps(&mut h);
-    assert_eq!(current(&h), Rgba { r: 0, g: 0, b: 255, a: 255 });
+    assert_eq!(
+        current(&h),
+        Rgba {
+            r: 0,
+            g: 0,
+            b: 255,
+            a: 255
+        }
+    );
     // The replaced red is the Previous swatch
     assert!(has(&h, "cp-previous"));
 }
@@ -306,7 +379,10 @@ fn dialog_mode_hands_the_colour_back_on_ok_and_nothing_on_cancel() {
     assert!(has(&h, "cp-previous") && has(&h, "cp-ok") && has(&h, "cp-cancel"));
     // OK hands the starting colour back
     click(&mut h, "cp-ok");
-    assert_eq!(followups.lock().unwrap().last().copied(), Some(Followup::Accept(start)));
+    assert_eq!(
+        followups.lock().unwrap().last().copied(),
+        Some(Followup::Accept(start))
+    );
     host.hub().open_color(Some(start));
     steps(&mut h);
     click(&mut h, "cp-cancel");

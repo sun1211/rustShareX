@@ -70,10 +70,18 @@ fn options(format: &str, info: &str, magnifier: bool) -> ScreenPickerOptions {
 fn setup(shots: Vec<FrozenShot>, o: ScreenPickerOptions) -> (ScreenColorPickerService, Arc<Env>) {
     let env = Arc::new(Env::default());
     *env.options.lock().unwrap() = Some(o);
-    (ScreenColorPickerService::new(Arc::new(Freezer(shots)), env.clone()), env)
+    (
+        ScreenColorPickerService::new(Arc::new(Freezer(shots)), env.clone()),
+        env,
+    )
 }
 
-const ORANGE: Rgba = Rgba { r: 255, g: 128, b: 0, a: 255 };
+const ORANGE: Rgba = Rgba {
+    r: 255,
+    g: 128,
+    b: 0,
+    a: 255,
+};
 
 /// Covers: [F-T-04][FS-15-07][S-CAP-02]
 #[test]
@@ -83,7 +91,15 @@ fn begin_freezes_the_screen_and_exposes_the_frame_a_failed_capture_reports_false
     assert!(t.frame(None).is_none());
     assert!(t.begin(PickMode::Copy));
     let frame = t.frame(None).unwrap();
-    assert_eq!((frame.width, frame.height, frame.scale_factor, frame.show_magnifier), (4, 2, 2.0, true));
+    assert_eq!(
+        (
+            frame.width,
+            frame.height,
+            frame.scale_factor,
+            frame.show_magnifier
+        ),
+        (4, 2, 2.0, true)
+    );
     let (off, _) = setup(vec![shot("", 1.0, (0, 0))], options("$HEX", "", false));
     assert!(off.begin(PickMode::Copy));
     assert!(!off.frame(None).unwrap().show_magnifier);
@@ -112,14 +128,28 @@ fn a_click_copies_format_ctrl_click_copies_format_ctrl_tells_the_user_and_settle
     t.begin(PickMode::Copy);
     assert_eq!(t.outcome(), PickOutcome::Pending);
     let pick = t.finish(0, 0, false, None).unwrap();
-    assert_eq!(pick, ScreenPick { color: ORANGE, x: 0, y: 0, ctrl: false });
+    assert_eq!(
+        pick,
+        ScreenPick {
+            color: ORANGE,
+            x: 0,
+            y: 0,
+            ctrl: false
+        }
+    );
     assert_eq!(t.outcome(), PickOutcome::Picked(pick));
     t.begin(PickMode::Copy);
     t.finish(0, 0, true, None);
-    assert_eq!(*env.copied.lock().unwrap(), vec!["FF8000".to_owned(), "255, 128, 0".to_owned()]);
+    assert_eq!(
+        *env.copied.lock().unwrap(),
+        vec!["FF8000".to_owned(), "255, 128, 0".to_owned()]
+    );
     assert_eq!(
         *env.toasts.lock().unwrap(),
-        vec!["Copied to clipboard: FF8000".to_owned(), "Copied to clipboard: 255, 128, 0".to_owned()]
+        vec![
+            "Copied to clipboard: FF8000".to_owned(),
+            "Copied to clipboard: 255, 128, 0".to_owned()
+        ]
     );
 }
 
@@ -158,6 +188,14 @@ fn every_display_is_frozen_and_picks_are_in_virtual_screen_pixels_of_their_displ
     assert_eq!(t.sample(1, 1, Some("external")).unwrap().info_text, "@2561,1");
     assert_eq!(t.sample(1, 1, None).unwrap().info_text, "@1,1");
     let pick = t.finish(0, 0, false, Some("external")).unwrap();
-    assert_eq!(pick, ScreenPick { color: ORANGE, x: 2560, y: 0, ctrl: false });
+    assert_eq!(
+        pick,
+        ScreenPick {
+            color: ORANGE,
+            x: 2560,
+            y: 0,
+            ctrl: false
+        }
+    );
     assert_eq!(*env.copied.lock().unwrap(), vec!["FF8000 2560,0".to_owned()]);
 }

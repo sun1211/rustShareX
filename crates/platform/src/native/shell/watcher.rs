@@ -61,7 +61,12 @@ fn merge(pending: WatchKind, next: WatchKind) -> WatchKind {
 }
 
 impl FileWatcher for NativeFileWatcher {
-    fn watch(&self, folder: &Path, spec: &WatchSpec, sink: WatchSink) -> PlatformResult<Box<dyn WatchHandle>> {
+    fn watch(
+        &self,
+        folder: &Path,
+        spec: &WatchSpec,
+        sink: WatchSink,
+    ) -> PlatformResult<Box<dyn WatchHandle>> {
         let subject = folder.display().to_string();
         // The OS reports canonical paths (`/private/var` on macOS): events are mapped back onto `folder`
         let canonical = std::fs::canonicalize(folder).map_err(|e| io_error(&e, &subject))?;

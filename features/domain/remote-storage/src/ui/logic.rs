@@ -76,7 +76,12 @@ pub fn actions_for(item: Option<&RemoteItem>) -> Vec<Action> {
     };
     // A folder has no file to download and no address to open
     if item.is_directory {
-        return vec![Action::Upload, Action::CreateFolder, Action::Rename, Action::Delete];
+        return vec![
+            Action::Upload,
+            Action::CreateFolder,
+            Action::Rename,
+            Action::Delete,
+        ];
     }
     vec![
         Action::Download,
@@ -194,7 +199,11 @@ pub fn status_of(busy: bool, error: Option<&str>, note: Option<&str>, items: &[R
         return Status::Note(text.to_owned()); // the server's text wins
     }
     let s = summary_of(items);
-    Status::Summary { files: s.files, folders: s.folders, total: format_size(s.total_bytes) }
+    Status::Summary {
+        files: s.files,
+        folders: s.folders,
+        total: format_size(s.total_bytes),
+    }
 }
 
 /// The modification time as `YYYY-MM-DD HH:MM` (UTC), or nothing when the server gave none.
@@ -217,5 +226,9 @@ pub fn date_text(ms: Option<u64>) -> String {
     // January and February belong to the previous civil year in this scheme
     let month = if mp < 10 { mp + 3 } else { mp - 9 };
     let year = yoe + era * 400 + i64::from(month <= 2);
-    format!("{year:04}-{month:02}-{day:02} {:02}:{:02}", rest / 3600, rest % 3600 / 60)
+    format!(
+        "{year:04}-{month:02}-{day:02} {:02}:{:02}",
+        rest / 3600,
+        rest % 3600 / 60
+    )
 }

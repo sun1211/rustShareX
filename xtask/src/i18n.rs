@@ -307,7 +307,9 @@ fn ftl_texts(text: &str) -> BTreeMap<String, String> {
             let id = id.trim().to_owned();
             out.insert(id.clone(), body.trim().to_owned());
             current = Some(id);
-        } else if (line.starts_with(' ') || line.starts_with('\t')) && let Some(id) = &current {
+        } else if (line.starts_with(' ') || line.starts_with('\t'))
+            && let Some(id) = &current
+        {
             // A continuation line extends the open message.
             if let Some(text) = out.get_mut(id) {
                 text.push('\n');
@@ -323,7 +325,11 @@ fn ftl_texts(text: &str) -> BTreeMap<String, String> {
 
 /// Runs the `$TS` validation (R9-08, F-L10N-02) on every language file next to an `en.ftl`.
 fn validate_languages(problems: &mut Vec<String>) {
-    let codes: Vec<&str> = LANGUAGES.iter().map(|(_, c, _)| *c).filter(|c| *c != "en").collect();
+    let codes: Vec<&str> = LANGUAGES
+        .iter()
+        .map(|(_, c, _)| *c)
+        .filter(|c| *c != "en")
+        .collect();
     // One catalog folder at a time; English is the source.
     for feature in feature_catalogs() {
         // A folder whose English file vanished is skipped.

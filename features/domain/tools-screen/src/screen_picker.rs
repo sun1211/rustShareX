@@ -161,7 +161,11 @@ fn pixel(shot: &FrozenShot, x: i32, y: i32) -> Option<Rgba> {
 
 /// A colour as the token formatter takes it.
 fn token_color(c: Rgba) -> PixelColor {
-    PixelColor { r: c.r, g: c.g, b: c.b }
+    PixelColor {
+        r: c.r,
+        g: c.g,
+        b: c.b,
+    }
 }
 
 impl ScreenColorPickerService {
@@ -270,8 +274,16 @@ impl ScreenColorPickerService {
     /// The colour and info text under a picture pixel; `None` outside the picture (the info text keeps its last value).
     pub fn sample(&self, x: i32, y: i32, display: Option<&str>) -> Option<ScreenSample> {
         let (color, position) = self.at(x, y, display)?;
-        let text = format_pixel_info(&self.env.options().info_text, &token_color(color), &position, "\n");
-        Some(ScreenSample { color, info_text: text })
+        let text = format_pixel_info(
+            &self.env.options().info_text,
+            &token_color(color),
+            &position,
+            "\n",
+        );
+        Some(ScreenSample {
+            color,
+            info_text: text,
+        })
     }
 
     /// A click: the pick at a picture pixel; `None` when the point is outside the picture.
@@ -290,7 +302,11 @@ impl ScreenColorPickerService {
         if self.with(|i| i.mode) == PickMode::Copy {
             let options = self.env.options();
             // Ctrl picks the second format
-            let template = if ctrl { &options.format_ctrl } else { &options.format };
+            let template = if ctrl {
+                &options.format_ctrl
+            } else {
+                &options.format
+            };
             let text = format_pixel_info(template, &token_color(color), &position, "\n");
             self.env.copy_text(&text);
             self.env.notify(&format!("Copied to clipboard: {text}"));

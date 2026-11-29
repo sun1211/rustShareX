@@ -87,7 +87,12 @@ fn pixel_at(frame: &ScreenPickerFrame, x: i32, y: i32) -> Option<Rgba> {
     }
     let i = (y as usize * frame.width as usize + x as usize) * 4;
     let px = frame.rgba.get(i..i + 3)?;
-    Some(Rgba { r: px[0], g: px[1], b: px[2], a: 255 })
+    Some(Rgba {
+        r: px[0],
+        g: px[1],
+        b: px[2],
+        a: 255,
+    })
 }
 
 /// The state of the overlay.
@@ -135,7 +140,10 @@ impl ScreenState {
         let Some(next) = self.picker.frame(None) else {
             return;
         };
-        let same = self.frame.as_ref().is_some_and(|f| Arc::ptr_eq(&f.rgba, &next.rgba));
+        let same = self
+            .frame
+            .as_ref()
+            .is_some_and(|f| Arc::ptr_eq(&f.rgba, &next.rgba));
         // The same freeze keeps its pointer state
         if same {
             return;
@@ -148,7 +156,9 @@ impl ScreenState {
 
     /// Picture pixels per point.
     fn scale(&self) -> f32 {
-        self.frame.as_ref().map_or(1.0, |f| f.width as f32 / self.window.0.max(1.0))
+        self.frame
+            .as_ref()
+            .map_or(1.0, |f| f.width as f32 / self.window.0.max(1.0))
     }
 
     /// The picture pixel under a window point.

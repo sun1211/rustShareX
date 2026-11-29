@@ -36,7 +36,11 @@ pub struct SystemTools {
 
 impl SystemTools {
     /// The tools over their services.
-    pub fn new(windows: WindowToolsService, clipboard: ClipboardViewerService, network: NetworkMonitorService) -> Self {
+    pub fn new(
+        windows: WindowToolsService,
+        clipboard: ClipboardViewerService,
+        network: NetworkMonitorService,
+    ) -> Self {
         let hub = SystemHub::new();
         let wake = hub.clone();
         // A change of the monitor wakes the windows

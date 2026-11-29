@@ -152,7 +152,12 @@ fn watch_owner(owner: serde_json::Value, own: &Value, effective: &Value) -> serd
         .unwrap_or(&[])
         .iter()
         .map(|folder| {
-            let text = |key: &str| member(folder, key).and_then(Value::as_str).unwrap_or("").to_owned();
+            let text = |key: &str| {
+                member(folder, key)
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_owned()
+            };
             let flag = |key: &str| member(folder, key).and_then(Value::as_bool).unwrap_or(false);
             serde_json::json!({
                 "path": text("FolderPath"),

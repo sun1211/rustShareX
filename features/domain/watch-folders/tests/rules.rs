@@ -74,7 +74,10 @@ fn a_stable_file_is_ready_one_second_after_the_event_plus_four_more_reads_250_ms
 #[test]
 fn an_empty_file_never_counts_a_growing_file_restarts_and_a_locked_file_resets() {
     // Zero size for 3 reads, then 50: the stable reads only start counting once the size is non-zero
-    let zero = script(vec![Box::new(|| 0), Box::new(|| 0), Box::new(|| 0), Box::new(|| 50)], vec![]);
+    let zero = script(
+        vec![Box::new(|| 0), Box::new(|| 0), Box::new(|| 0), Box::new(|| 50)],
+        vec![],
+    );
     assert!(wait_until_ready(Path::new("/f"), &zero));
     assert_eq!(
         *zero.checks.borrow(),
@@ -117,5 +120,8 @@ fn the_check_gives_up_five_seconds_after_the_first_read() {
     );
     assert!(!wait_until_ready(Path::new("/f"), &s));
     let checks = s.checks.borrow();
-    assert_eq!((checks[0], *checks.last().unwrap(), checks.len()), (1000, 6000, 21));
+    assert_eq!(
+        (checks[0], *checks.last().unwrap(), checks.len()),
+        (1000, 6000, 21)
+    );
 }

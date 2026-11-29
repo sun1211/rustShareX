@@ -103,7 +103,8 @@ fn is_identifier(text: &[char]) -> bool {
     let Some((first, rest)) = text.split_first() else {
         return false;
     };
-    (first.is_ascii_alphabetic() || *first == '_') && rest.iter().all(|c| c.is_ascii_alphanumeric() || *c == '_')
+    (first.is_ascii_alphabetic() || *first == '_')
+        && rest.iter().all(|c| c.is_ascii_alphanumeric() || *c == '_')
 }
 
 /// The placeholders of a text, sorted and unique (Original: Get-FormatPlaceholders + Get-CommandPlaceholders):
@@ -143,7 +144,10 @@ pub fn placeholders_of(text: &str) -> Vec<String> {
                 let indexed = inner.first().is_some_and(char::is_ascii_digit);
                 // A Fluent variable: `$name` possibly followed by a selector.
                 if let Some(var) = head.strip_prefix('$') {
-                    let name: String = var.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-').collect();
+                    let name: String = var
+                        .chars()
+                        .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
+                        .collect();
                     // `{ $ }` names nothing.
                     if !name.is_empty() {
                         found.insert(format!("{{${name}}}"));
@@ -162,7 +166,12 @@ pub fn placeholders_of(text: &str) -> Vec<String> {
             }
         } else if c == '$' {
             // `$command$`: lower-case letters and underscores between two dollars.
-            let word: String = chars.get(i + 1..).unwrap_or(&[]).iter().take_while(|c| c.is_ascii_lowercase() || **c == '_').collect();
+            let word: String = chars
+                .get(i + 1..)
+                .unwrap_or(&[])
+                .iter()
+                .take_while(|c| c.is_ascii_lowercase() || **c == '_')
+                .collect();
             let end = i + 1 + word.chars().count();
             // Both dollars and at least one letter are required.
             if !word.is_empty() && chars.get(end) == Some(&'$') {
@@ -177,7 +186,10 @@ pub fn placeholders_of(text: &str) -> Vec<String> {
 /// Original: Get-NormalizedTranslationValue: case, punctuation and spaces do not make a translation.
 pub fn normalized(text: &str) -> String {
     // Letters and digits only, lower-cased.
-    text.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
+    text.chars()
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
 }
 
 /// Validates every catalog; an empty list means the translations are fine.
@@ -196,7 +208,11 @@ pub fn validate(input: &Input<'_>) -> Vec<Issue> {
         };
         // 1. A catalog for a language ShareX does not offer.
         if input.languages.is_some_and(|l| !l.contains(&language.as_str())) {
-            add(IssueKind::UnknownLanguage, None, "is not a supported language.".to_owned());
+            add(
+                IssueKind::UnknownLanguage,
+                None,
+                "is not a supported language.".to_owned(),
+            );
         }
         // 2. English keys the catalog lacks, and the ones it has, compared one by one.
         for (key, english) in input.source {
@@ -222,8 +238,16 @@ pub fn validate(input: &Input<'_>) -> Vec<Issue> {
                     Some(key),
                     format!(
                         "'{key}' has different placeholders ({} instead of {}).",
-                        if got.is_empty() { "none".to_owned() } else { got.join(", ") },
-                        if want.is_empty() { "none".to_owned() } else { want.join(", ") }
+                        if got.is_empty() {
+                            "none".to_owned()
+                        } else {
+                            got.join(", ")
+                        },
+                        if want.is_empty() {
+                            "none".to_owned()
+                        } else {
+                            want.join(", ")
+                        }
                     ),
                 );
             }
@@ -254,7 +278,9 @@ pub fn validate(input: &Input<'_>) -> Vec<Issue> {
     for approval in input.approvals {
         for language in &approval.languages {
             // A language without a catalog is not checked (the catalog may come later).
-            if !input.catalogs.contains_key(language) || used.contains(&(approval.key.clone(), language.clone())) {
+            if !input.catalogs.contains_key(language)
+                || used.contains(&(approval.key.clone(), language.clone()))
+            {
                 continue;
             }
             issues.push(Issue {
@@ -283,7 +309,10 @@ mod tests {
     use super::*;
 
     fn map(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
-        pairs.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect()
+        pairs
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect()
     }
 
     fn source() -> BTreeMap<String, String> {
@@ -314,7 +343,10 @@ mod tests {
         let found = placeholders_of("{{n, number}} $t(a.b) {0:N2} {name} $cmd$ {{n}}");
         assert_eq!(found, ["$cmd$", "$t(a.b)", "{0:N2}", "{name}", "{{n}}"]);
         // Extension: the Fluent forms, with and without a selector.
-        assert_eq!(placeholders_of("{ $count } files { $n -> }"), ["{$count}", "{$n}"]);
+        assert_eq!(
+            placeholders_of("{ $count } files { $n -> }"),
+            ["{$count}", "{$n}"]
+        );
         // Edge: no placeholders, and braces that are not placeholders.
         assert!(placeholders_of("plain { } {} text").is_empty());
     }
@@ -372,7 +404,9 @@ mod tests {
         ];
         assert_eq!(summary(&issues), want);
         let report = format_issues(&issues);
-        assert!(report.contains("xx: 'app.title' has different placeholders ({{name}} instead of {{title}}).\n"));
+        assert!(
+            report.contains("xx: 'app.title' has different placeholders ({{name}} instead of {{title}}).\n")
+        );
         assert!(report.ends_with("6 translation issue(s).\n"));
         // Edge: without `report_missing` the missing key is not reported (the English text is the fallback).
         let lenient = validate(&Input {
@@ -409,7 +443,10 @@ mod tests {
             report_missing: true,
         });
         // Ported: the title approval is in use; the OK one is stale because French translates it.
-        assert_eq!(summary(&issues), [(IssueKind::StaleApproval, Some("app.ok".to_owned()))]);
+        assert_eq!(
+            summary(&issues),
+            [(IssueKind::StaleApproval, Some("app.ok".to_owned()))]
+        );
         // A changed English text needs a new approval.
         let mut changed_source = src.clone();
         changed_source.insert("app.title".to_owned(), "ShareX: {{title}}".to_owned());

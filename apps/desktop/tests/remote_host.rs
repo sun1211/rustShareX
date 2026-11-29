@@ -2,8 +2,8 @@
 //! Ported from: `$TS packages/core/test/remote-storage-service.test.ts`.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use std::sync::Arc;
 use sharex_desktop::remote_host::DesktopRemoteBackend;
+use std::sync::Arc;
 use sx_feature_remote_storage::RemoteStorageService;
 use sx_feature_upload::config::MemoryStore;
 use sx_feature_upload::engine::UploadServices;

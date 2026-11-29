@@ -53,10 +53,17 @@ impl HighlighterEnv for Env {
 fn build(options: Option<HighlighterOptions>) -> (MouseHighlighterService, Arc<Mutex<Script>>) {
     let script = Arc::new(Mutex::new(Script {
         options,
-        sample: Some(MouseSample { x: 0.0, y: 0.0, buttons: [false; 3] }),
+        sample: Some(MouseSample {
+            x: 0.0,
+            y: 0.0,
+            buttons: [false; 3],
+        }),
         ..Script::default()
     }));
-    (MouseHighlighterService::new(Arc::new(Env(script.clone()))), script)
+    (
+        MouseHighlighterService::new(Arc::new(Env(script.clone()))),
+        script,
+    )
 }
 
 fn press(s: &Arc<Mutex<Script>>, x: f64, y: f64, buttons: [bool; 3]) {
@@ -151,7 +158,10 @@ fn a_press_starts_a_highlight_a_release_starts_its_fade_and_it_ends_after_the_ri
 fn held_highlights_follow_the_cursor_or_stay_where_pressed() {
     // Scenario: move while held, both options
     for follow in [true, false] {
-        let (svc, s) = build(Some(HighlighterOptions { follow_cursor_while_held: follow, ..HighlighterOptions::default() }));
+        let (svc, s) = build(Some(HighlighterOptions {
+            follow_cursor_while_held: follow,
+            ..HighlighterOptions::default()
+        }));
         svc.set_active(true);
         press(&s, 10.0, 10.0, [true, false, false]);
         svc.tick(0.0);
@@ -168,13 +178,19 @@ fn held_highlights_follow_the_cursor_or_stay_where_pressed() {
 #[test]
 fn disabled_buttons_are_not_highlighted_and_ripple_adds_a_release_crosshair_when_asked() {
     // Scenario: secondary off
-    let (off, s) = build(Some(HighlighterOptions { highlight_secondary_clicks: false, ..HighlighterOptions::default() }));
+    let (off, s) = build(Some(HighlighterOptions {
+        highlight_secondary_clicks: false,
+        ..HighlighterOptions::default()
+    }));
     off.set_active(true);
     press(&s, 0.0, 0.0, [false, true, false]);
     off.tick(0.0);
     assert!(last(&s).is_empty());
     // Scenario: middle with crosshairs
-    let (cross, c) = build(Some(HighlighterOptions { show_middle_release_crosshairs: true, ..HighlighterOptions::default() }));
+    let (cross, c) = build(Some(HighlighterOptions {
+        show_middle_release_crosshairs: true,
+        ..HighlighterOptions::default()
+    }));
     cross.set_active(true);
     press(&c, 0.0, 0.0, [false, false, true]);
     cross.tick(0.0);
@@ -187,7 +203,10 @@ fn disabled_buttons_are_not_highlighted_and_ripple_adds_a_release_crosshair_when
 #[test]
 fn circle_mode_keeps_a_released_circle_through_the_fade_then_removes_it() {
     // Scenario: Circle, delay 500 + duration 250
-    let (svc, s) = build(Some(HighlighterOptions { mode: "Circle".into(), ..HighlighterOptions::default() }));
+    let (svc, s) = build(Some(HighlighterOptions {
+        mode: "Circle".into(),
+        ..HighlighterOptions::default()
+    }));
     svc.set_active(true);
     press(&s, 0.0, 0.0, [true, false, false]);
     svc.tick(0.0);
@@ -244,7 +263,10 @@ fn at_startup_it_turns_on_only_when_auto_activate_is_set() {
     off.activate_on_startup();
     assert!(!off.state().active);
     assert!(events(&s).is_empty());
-    let (on, s) = build(Some(HighlighterOptions { auto_activate: true, ..HighlighterOptions::default() }));
+    let (on, s) = build(Some(HighlighterOptions {
+        auto_activate: true,
+        ..HighlighterOptions::default()
+    }));
     on.activate_on_startup();
     assert!(on.state().active);
     assert_eq!(events(&s), ["start", "change"]);
@@ -253,7 +275,11 @@ fn at_startup_it_turns_on_only_when_auto_activate_is_set() {
 /// Covers: [F-APP-12][PS-03]
 #[test]
 fn refresh_keeps_fading_highlights_unless_the_options_changed() {
-    let circle = HighlighterOptions { mode: "Circle".into(), always_color: sx_tools_data::mouse_highlighter::StoredColor::Text("Transparent".into()), ..HighlighterOptions::default() };
+    let circle = HighlighterOptions {
+        mode: "Circle".into(),
+        always_color: sx_tools_data::mouse_highlighter::StoredColor::Text("Transparent".into()),
+        ..HighlighterOptions::default()
+    };
     // Scenario: unrelated settings change keeps a fading click
     let (svc, s) = build(Some(circle.clone()));
     svc.set_active(true);
@@ -277,7 +303,10 @@ fn refresh_keeps_fading_highlights_unless_the_options_changed() {
     press(&s, 10.0, 20.0, [false; 3]);
     svc.tick(10.0);
     // Change the radius behind the service's back
-    s.lock().unwrap().options = Some(HighlighterOptions { radius: 99.0, ..circle });
+    s.lock().unwrap().options = Some(HighlighterOptions {
+        radius: 99.0,
+        ..circle
+    });
     svc.refresh();
     svc.tick(16.0);
     assert!(last(&s).is_empty());

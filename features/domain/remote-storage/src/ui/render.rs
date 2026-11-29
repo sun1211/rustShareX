@@ -13,8 +13,9 @@ use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::widgets::{
-    ButtonVariant, DialogButton, DialogSpec, MenuEntry, MenuItem, MenuKind, MessageDialogSpec, MessageKind, SelectOption,
-    SelectSpec, TextFieldSpec, TextKind, button, context_menu, dialog, empty_block, message_dialog, select, text_field,
+    ButtonVariant, DialogButton, DialogSpec, MenuEntry, MenuItem, MenuKind, MessageDialogSpec, MessageKind,
+    SelectOption, SelectSpec, TextFieldSpec, TextKind, button, context_menu, dialog, empty_block,
+    message_dialog, select, text_field,
 };
 
 /// Height of one list row in points.
@@ -52,7 +53,16 @@ fn is_up_enabled(can_up: bool, busy: bool) -> bool {
 
 /// A plain button.
 fn press(ui: &mut Ui, draw: &Draw<'_>, parts: &[&str], key: &str, enabled: bool) -> bool {
-    button(ui, draw.theme, &wid(parts), &draw.i18n.tr(key), ButtonVariant::Default, false, enabled).clicked()
+    button(
+        ui,
+        draw.theme,
+        &wid(parts),
+        &draw.i18n.tr(key),
+        ButtonVariant::Default,
+        false,
+        enabled,
+    )
+    .clicked()
 }
 
 /// What the top rows asked for.
@@ -80,8 +90,13 @@ pub fn render_provider_row(
     events: &mut TopEvents,
 ) {
     ui.horizontal(|ui| {
-        let options: Vec<SelectOption<'_>> =
-            providers.iter().map(|p| SelectOption { label: &p.label, enabled: true }).collect();
+        let options: Vec<SelectOption<'_>> = providers
+            .iter()
+            .map(|p| SelectOption {
+                label: &p.label,
+                enabled: true,
+            })
+            .collect();
         let label = draw.i18n.tr("rs-provider");
         let spec = SelectSpec {
             id: &wid(&["provider"]),
@@ -146,16 +161,37 @@ pub fn render_header(ui: &mut Ui, draw: &Draw<'_>, sort: (BrowserColumn, bool)) 
     ui.horizontal(|ui| {
         // One button per column, with the direction arrow on the sorted one
         for (column, part, key, width) in [
-            (BrowserColumn::Name, "name", "rs-col-name", ui.available_width() - SIZE_WIDTH - DATE_WIDTH - 24.0),
+            (
+                BrowserColumn::Name,
+                "name",
+                "rs-col-name",
+                ui.available_width() - SIZE_WIDTH - DATE_WIDTH - 24.0,
+            ),
             (BrowserColumn::Size, "size", "rs-col-size", SIZE_WIDTH),
             (BrowserColumn::Modified, "modified", "rs-col-modified", DATE_WIDTH),
         ] {
             // The sorted column shows its direction
-            let arrow = if sort.0 != column { "" } else if sort.1 { " ▲" } else { " ▼" };
+            let arrow = if sort.0 != column {
+                ""
+            } else if sort.1 {
+                " ▲"
+            } else {
+                " ▼"
+            };
             let text = format!("{}{arrow}", draw.i18n.tr(key));
             ui.allocate_ui(Vec2::new(width.max(60.0), ROW_HEIGHT), |ui| {
                 // A click on a header reports the column
-                if button(ui, draw.theme, &wid(&["col", part]), &text, ButtonVariant::Default, false, true).clicked() {
+                if button(
+                    ui,
+                    draw.theme,
+                    &wid(&["col", part]),
+                    &text,
+                    ButtonVariant::Default,
+                    false,
+                    true,
+                )
+                .clicked()
+                {
                     clicked = Some(column);
                 }
             });
@@ -190,7 +226,14 @@ fn menu_entries<'a>(labels: &'a [(Action, String, String)]) -> (Vec<MenuEntry<'a
             map.push(None);
         }
         last = Some(action.group());
-        entries.push(MenuEntry::Item(MenuItem { id, label, icon: None, shortcut: None, kind: MenuKind::Normal, enabled: true }));
+        entries.push(MenuEntry::Item(MenuItem {
+            id,
+            label,
+            icon: None,
+            shortcut: None,
+            kind: MenuKind::Normal,
+            enabled: true,
+        }));
         map.push(Some(*action));
     }
     (entries, map)
@@ -198,7 +241,10 @@ fn menu_entries<'a>(labels: &'a [(Action, String, String)]) -> (Vec<MenuEntry<'a
 
 /// The translated menu of one row.
 pub fn menu_labels(draw: &Draw<'_>, actions: &[Action]) -> Vec<(Action, String, String)> {
-    actions.iter().map(|a| (*a, draw.i18n.tr(a.label_key()), wid(&["act", a.id()]))).collect()
+    actions
+        .iter()
+        .map(|a| (*a, draw.i18n.tr(a.label_key()), wid(&["act", a.id()])))
+        .collect()
 }
 
 /// The list of entries; `menu` gives the entries of a row (`None` is the empty area).
@@ -210,51 +256,72 @@ pub fn render_rows(
     menu: &dyn Fn(Option<usize>) -> Vec<(Action, String, String)>,
 ) -> RowEvents {
     let mut events = RowEvents::default();
-    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-        // One row per item
-        for (index, item) in items.iter().enumerate() {
-            let (rect, response) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ROW_HEIGHT), Sense::click());
-            let id = wid(&["row", &index.to_string()]);
-            a11y::annotate(ui.ctx(), &response, &id);
-            // The selected row has its own background
-            if selected == Some(index) {
-                ui.painter().rect_filled(rect, 2.0, draw.theme.palette().control_pressed);
+    egui::ScrollArea::vertical()
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            // One row per item
+            for (index, item) in items.iter().enumerate() {
+                let (rect, response) =
+                    ui.allocate_exact_size(Vec2::new(ui.available_width(), ROW_HEIGHT), Sense::click());
+                let id = wid(&["row", &index.to_string()]);
+                a11y::annotate(ui.ctx(), &response, &id);
+                // The selected row has its own background
+                if selected == Some(index) {
+                    ui.painter()
+                        .rect_filled(rect, 2.0, draw.theme.palette().control_pressed);
+                }
+                let mut inner = ui.new_child(
+                    egui::UiBuilder::new()
+                        .max_rect(rect)
+                        .layout(Layout::left_to_right(Align::Center)),
+                );
+                // A click selects the row
+                let icon = if item.is_directory {
+                    Icon::Folder
+                } else {
+                    Icon::File
+                };
+                sx_ui_kit::icons::show(&mut inner, icon, 16.0, draw.theme.palette().text_secondary);
+                inner.allocate_ui(
+                    Vec2::new(
+                        (rect.width() - SIZE_WIDTH - DATE_WIDTH - 40.0).max(60.0),
+                        ROW_HEIGHT,
+                    ),
+                    |ui| {
+                        ui.label(&item.name);
+                    },
+                );
+                inner.allocate_ui(Vec2::new(SIZE_WIDTH, ROW_HEIGHT), |ui| {
+                    ui.label(item.size.map(format_size).unwrap_or_default());
+                });
+                inner.label(date_text(item.modified_ms));
+                // The pointer's work on the row
+                if response.clicked() {
+                    events.clicked = Some(index);
+                }
+                // A double click opens a folder
+                if response.double_clicked() {
+                    events.opened = Some(index);
+                }
+                // A right click selects the row and opens its menu
+                if response.secondary_clicked() {
+                    events.secondary = Some(index);
+                }
+                let labels = menu(Some(index));
+                let (entries, map) = menu_entries(&labels);
+                let picked = context_menu(&response, draw.theme, &wid(&["menu"]), &entries);
+                events.menu = events.menu.or(picked.and_then(|i| map.get(i).copied().flatten()));
             }
-            let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(Layout::left_to_right(Align::Center)));
-            // A click selects the row
-            let icon = if item.is_directory { Icon::Folder } else { Icon::File };
-            sx_ui_kit::icons::show(&mut inner, icon, 16.0, draw.theme.palette().text_secondary);
-            inner.allocate_ui(Vec2::new((rect.width() - SIZE_WIDTH - DATE_WIDTH - 40.0).max(60.0), ROW_HEIGHT), |ui| {
-                ui.label(&item.name);
-            });
-            inner.allocate_ui(Vec2::new(SIZE_WIDTH, ROW_HEIGHT), |ui| {
-                ui.label(item.size.map(format_size).unwrap_or_default());
-            });
-            inner.label(date_text(item.modified_ms));
-            // The pointer's work on the row
-            if response.clicked() {
-                events.clicked = Some(index);
-            }
-            // A double click opens a folder
-            if response.double_clicked() {
-                events.opened = Some(index);
-            }
-            // A right click selects the row and opens its menu
-            if response.secondary_clicked() {
-                events.secondary = Some(index);
-            }
-            let labels = menu(Some(index));
+            // The empty area below the rows offers its own menu
+            let rest = ui.allocate_response(
+                Vec2::new(ui.available_width(), ui.available_height().max(1.0)),
+                Sense::click(),
+            );
+            let labels = menu(None);
             let (entries, map) = menu_entries(&labels);
-            let picked = context_menu(&response, draw.theme, &wid(&["menu"]), &entries);
+            let picked = context_menu(&rest, draw.theme, &wid(&["menu", "area"]), &entries);
             events.menu = events.menu.or(picked.and_then(|i| map.get(i).copied().flatten()));
-        }
-        // The empty area below the rows offers its own menu
-        let rest = ui.allocate_response(Vec2::new(ui.available_width(), ui.available_height().max(1.0)), Sense::click());
-        let labels = menu(None);
-        let (entries, map) = menu_entries(&labels);
-        let picked = context_menu(&rest, draw.theme, &wid(&["menu", "area"]), &entries);
-        events.menu = events.menu.or(picked.and_then(|i| map.get(i).copied().flatten()));
-    });
+        });
     events
 }
 
@@ -268,14 +335,25 @@ pub fn render_empty(ui: &mut Ui, draw: &Draw<'_>, filtered: bool, no_providers: 
     } else {
         "rs-empty"
     };
-    empty_block(ui, draw.theme, &wid(&["empty"]), Icon::Folder, &draw.i18n.tr(key), "");
+    empty_block(
+        ui,
+        draw.theme,
+        &wid(&["empty"]),
+        Icon::Folder,
+        &draw.i18n.tr(key),
+        "",
+    );
 }
 
 /// The drop overlay while files hover over the window.
 pub fn render_drop(ui: &mut Ui, draw: &Draw<'_>) {
     let rect = ui.max_rect();
-    ui.painter().rect_filled(rect, 4.0, draw.theme.palette().scrim_soft);
-    ui.put(rect, egui::Label::new(RichText::new(draw.i18n.tr("rs-drop")).strong().size(16.0)));
+    ui.painter()
+        .rect_filled(rect, 4.0, draw.theme.palette().scrim_soft);
+    ui.put(
+        rect,
+        egui::Label::new(RichText::new(draw.i18n.tr("rs-drop")).strong().size(16.0)),
+    );
 }
 
 /// The status bar.
@@ -284,7 +362,11 @@ pub fn render_status(ui: &mut Ui, draw: &Draw<'_>, status: &Status) {
     let text = match status {
         Status::Loading => draw.i18n.tr("rs-loading"),
         Status::Error(text) | Status::Note(text) => text.clone(),
-        Status::Summary { files, folders, total } => draw.i18n.tr_args(
+        Status::Summary {
+            files,
+            folders,
+            total,
+        } => draw.i18n.tr_args(
             "rs-summary",
             &[
                 ("files", MessageArg::Int(i64::try_from(*files).unwrap_or(0))),
@@ -295,12 +377,22 @@ pub fn render_status(ui: &mut Ui, draw: &Draw<'_>, status: &Status) {
         ),
     };
     // A failure is drawn in the error colour
-    let color = if matches!(status, Status::Error(_)) { draw.theme.palette().error } else { draw.theme.palette().text_secondary };
+    let color = if matches!(status, Status::Error(_)) {
+        draw.theme.palette().error
+    } else {
+        draw.theme.palette().text_secondary
+    };
     ui.label(RichText::new(text).color(color));
 }
 
 /// A prompt with one text box; `Some(true)` is OK, `Some(false)` cancel.
-pub fn render_text_prompt(ui: &mut Ui, draw: &Draw<'_>, part: &str, title_key: &str, text: &mut String) -> Option<bool> {
+pub fn render_text_prompt(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    part: &str,
+    title_key: &str,
+    text: &mut String,
+) -> Option<bool> {
     let title = draw.i18n.tr(title_key);
     let spec = DialogSpec {
         id: &wid(&["prompt", part]),
@@ -326,7 +418,9 @@ pub fn render_text_prompt(ui: &mut Ui, draw: &Draw<'_>, part: &str, title_key: &
         response.request_focus();
         let entered = response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
         let ok = ui
-            .with_layout(Layout::right_to_left(Align::Center), |ui| press(ui, draw, &["prompt", part, "ok"], "rs-ok", true))
+            .with_layout(Layout::right_to_left(Align::Center), |ui| {
+                press(ui, draw, &["prompt", part, "ok"], "rs-ok", true)
+            })
             .inner;
         ok || entered
     });
@@ -344,12 +438,22 @@ pub fn render_text_prompt(ui: &mut Ui, draw: &Draw<'_>, part: &str, title_key: &
 pub fn render_delete_prompt(ui: &mut Ui, draw: &Draw<'_>, key: &str, name: &str) -> Option<bool> {
     // The question has a title, a message and two buttons
     let title = draw.i18n.tr("rs-delete-title");
-    let message = draw.i18n.tr_args(key, &[("name", MessageArg::Text(name.to_owned()))], None);
+    let message = draw
+        .i18n
+        .tr_args(key, &[("name", MessageArg::Text(name.to_owned()))], None);
     let confirm = draw.i18n.tr("rs-delete-confirm");
     let cancel = draw.i18n.tr("rs-cancel");
     let buttons = [
-        DialogButton { id: &wid(&["prompt", "delete", "ok"]), label: &confirm, primary: true },
-        DialogButton { id: &wid(&["prompt", "delete", "cancel"]), label: &cancel, primary: false },
+        DialogButton {
+            id: &wid(&["prompt", "delete", "ok"]),
+            label: &confirm,
+            primary: true,
+        },
+        DialogButton {
+            id: &wid(&["prompt", "delete", "cancel"]),
+            label: &cancel,
+            primary: false,
+        },
     ];
     let spec = MessageDialogSpec {
         id: &wid(&["prompt", "delete"]),

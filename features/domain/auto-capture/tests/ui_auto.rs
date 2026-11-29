@@ -25,35 +25,39 @@ fn text<S>(h: &Harness<'_, S>, id: &str) -> String {
 }
 
 fn disabled<S>(h: &Harness<'_, S>, id: &str) -> bool {
-    h.get_by(|n| n.author_id() == Some(id)).accesskit_node().is_disabled()
+    h.get_by(|n| n.author_id() == Some(id))
+        .accesskit_node()
+        .is_disabled()
 }
 
 fn window(options: AutoCaptureOptions) -> Harness<'static, Rig> {
     // The window over a rig, stepped twice so the accessibility tree exists
-    let mut h = Harness::builder().with_size(egui::vec2(520.0, 420.0)).build_ui_state(
-        |ui, s: &mut Rig| {
-            let mut i18n = I18n::new();
-            i18n.add_resource("en", "kernel", KERNEL_EN).unwrap();
-            i18n.add_resource("en", "auto", AUTO_CAPTURE_EN).unwrap();
-            // The dark theme the app starts with
-            let theme = Theme::new(ThemeMode::Dark, Accent::default_accent());
-            theme.apply(ui.ctx());
-            let look = Look {
-                theme: &theme,
-                i18n: &i18n,
-            };
-            // The view comes from the rig, and the actions flow back into it
-            let view = build_view(&s.options, &s.state, s.window.picked);
-            let actions = render_window(ui, &look, &view, &mut s.window);
-            s.actions.extend(actions);
-        },
-        Rig {
-            options,
-            state: AutoCaptureState::default(),
-            window: WindowState::default(),
-            actions: Vec::new(),
-        },
-    );
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(520.0, 420.0))
+        .build_ui_state(
+            |ui, s: &mut Rig| {
+                let mut i18n = I18n::new();
+                i18n.add_resource("en", "kernel", KERNEL_EN).unwrap();
+                i18n.add_resource("en", "auto", AUTO_CAPTURE_EN).unwrap();
+                // The dark theme the app starts with
+                let theme = Theme::new(ThemeMode::Dark, Accent::default_accent());
+                theme.apply(ui.ctx());
+                let look = Look {
+                    theme: &theme,
+                    i18n: &i18n,
+                };
+                // The view comes from the rig, and the actions flow back into it
+                let view = build_view(&s.options, &s.state, s.window.picked);
+                let actions = render_window(ui, &look, &view, &mut s.window);
+                s.actions.extend(actions);
+            },
+            Rig {
+                options,
+                state: AutoCaptureState::default(),
+                window: WindowState::default(),
+                actions: Vec::new(),
+            },
+        );
     h.step();
     h.step();
     h
@@ -94,7 +98,10 @@ fn custom_region_mode_shows_the_region_and_fullscreen_forgets_it() {
     assert_eq!(text(&h, "auto-region-text"), "X: 1, Y: 2, Width: 30, Height: 40");
     click(&mut h, "auto-select-region");
     click(&mut h, "auto-mode-fullscreen");
-    assert_eq!(h.state().actions, vec![AutoAction::SelectRegion, AutoAction::Fullscreen]);
+    assert_eq!(
+        h.state().actions,
+        vec![AutoAction::SelectRegion, AutoAction::Fullscreen]
+    );
     // Back to the custom mode: the stored region still starts
     click(&mut h, "auto-mode-region");
     assert!(!disabled(&h, "auto-start-stop"));

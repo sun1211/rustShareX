@@ -3,9 +3,9 @@
 //! numbers and an edit in one box recomputes the colour, which refills all the others.
 
 use sx_color::{
-    ColorFormat, Rgba, brightness100, cmyk_to_color, color_to_cmyk, color_to_decimal, color_to_hex, color_to_hsb,
-    create_cmyk, create_rgba, decimal_to_color, find_closest_known_color, hex_to_color, hsb_from_display, hsb_to_color,
-    hue360, saturation100,
+    ColorFormat, Rgba, brightness100, cmyk_to_color, color_to_cmyk, color_to_decimal, color_to_hex,
+    color_to_hsb, create_cmyk, create_rgba, decimal_to_color, find_closest_known_color, hex_to_color,
+    hsb_from_display, hsb_to_color, hue360, saturation100,
 };
 
 /// What every box of the window shows.
@@ -76,7 +76,12 @@ pub fn color_from_rgb_boxes(r: i32, g: i32, b: i32, a: i32) -> Rgba {
 
 /// Original: `OnHsbValueChanged`: degrees and percents.
 pub fn color_from_hsb_boxes(hue: i32, saturation: i32, brightness: i32, alpha: i32) -> Rgba {
-    hsb_to_color(&hsb_from_display(f64::from(hue), f64::from(saturation), f64::from(brightness), alpha))
+    hsb_to_color(&hsb_from_display(
+        f64::from(hue),
+        f64::from(saturation),
+        f64::from(brightness),
+        alpha,
+    ))
 }
 
 /// Original: `OnCmykValueChanged`: percents.
@@ -97,7 +102,11 @@ pub fn color_from_hex_text(text: &str) -> Option<Rgba> {
     // Eight digits carry the alpha, anything else is read as RGB
     let digits = trimmed.strip_prefix('#').unwrap_or(trimmed).chars().count();
     // Alpha-carrying text is RGBA, the rest RGB
-    let format = if digits == 8 { ColorFormat::Rgba } else { ColorFormat::Rgb };
+    let format = if digits == 8 {
+        ColorFormat::Rgba
+    } else {
+        ColorFormat::Rgb
+    };
     hex_to_color(trimmed, format)
 }
 

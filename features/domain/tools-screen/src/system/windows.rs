@@ -202,9 +202,11 @@ impl WindowToolsService {
 
     /// Flips the border of a window.
     fn flip_borderless(&self, id: &str) -> Result<(), String> {
-        self.flip(id, |f| &mut f.borderless, |i, on| {
-            self.controller.set_borderless(i, on).map_err(|e| e.to_string())
-        })
+        self.flip(
+            id,
+            |f| &mut f.borderless,
+            |i, on| self.controller.set_borderless(i, on).map_err(|e| e.to_string()),
+        )
     }
 
     /// Toggles the border of the window with this title (exact match first, then containing, ignoring case).
@@ -253,9 +255,11 @@ impl WindowToolsService {
     /// `ActiveWindowTopMost`: flips the active window's always-on-top.
     pub fn toggle_active_top_most(&self) -> Result<(), String> {
         let id = self.active_id()?;
-        self.flip(&id, |f| &mut f.top_most, |i, on| {
-            self.controller.set_top_most(i, on).map_err(|e| e.to_string())
-        })
+        self.flip(
+            &id,
+            |f| &mut f.top_most,
+            |i, on| self.controller.set_top_most(i, on).map_err(|e| e.to_string()),
+        )
     }
 
     /// What the inspect window shows for a window; `None` when it has closed.
@@ -282,10 +286,16 @@ impl WindowToolsService {
         ];
         // The platform's own rows are a bonus: a failed read keeps the basic ones
         if info.parent_id.is_none() {
-            rows.extend(self.inspector.describe(id).unwrap_or_default().into_iter().map(|d| InspectRow {
-                name: d.name,
-                value: d.value,
-            }));
+            rows.extend(
+                self.inspector
+                    .describe(id)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|d| InspectRow {
+                        name: d.name,
+                        value: d.value,
+                    }),
+            );
         }
         let flips = lock(&self.flips);
         let text = rows
@@ -319,7 +329,9 @@ impl WindowToolsService {
     /// Sets the opacity in percent, clamped into 10..100 so a window never becomes invisible.
     pub fn set_opacity(&self, id: &str, percent: i32) -> Result<(), String> {
         let clamped = percent.clamp(10, 100) as u8;
-        self.controller.set_opacity(id, clamped).map_err(|e| e.to_string())?;
+        self.controller
+            .set_opacity(id, clamped)
+            .map_err(|e| e.to_string())?;
         lock(&self.flips).opacity.insert(id.to_owned(), clamped);
         Ok(())
     }

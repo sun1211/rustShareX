@@ -165,7 +165,11 @@ pub fn setup_capture(settings: &Value) -> sx_recording_model::setup_bar::SetupCa
         camera_shape: text("ScreenRecordCameraShape", d.camera_shape),
         camera_width_percent: int("ScreenRecordCameraWidthPercent", d.camera_width_percent),
         camera_margin: int("ScreenRecordCameraMargin", d.camera_margin),
-        require_hardware_encoder: flag(capture, "ScreenRecordRequireHardwareEncoder", d.require_hardware_encoder),
+        require_hardware_encoder: flag(
+            capture,
+            "ScreenRecordRequireHardwareEncoder",
+            d.require_hardware_encoder,
+        ),
         video_bitrate: int("ScreenRecordVideoBitrate", d.video_bitrate),
         fps: int("ScreenRecordFPS", d.fps),
         show_cursor: flag(capture, "ScreenRecordShowCursor", d.show_cursor),

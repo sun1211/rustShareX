@@ -159,6 +159,10 @@ impl RulerService {
         if let Some(text) = &copied {
             let _ = self.clipboard.write_text(text);
         }
-        Some(RulerReply { view, removed, copied })
+        Some(RulerReply {
+            view,
+            removed,
+            copied,
+        })
     }
 }

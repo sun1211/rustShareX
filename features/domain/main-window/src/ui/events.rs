@@ -232,7 +232,10 @@ fn menu_intent(action: &MenuAction) -> Option<Intent> {
         // The remote storage browser is the one tool this window opens itself; the others belong to their own cards
         MenuAction::OpenTool {
             tool: ExtraTool::RemoteStorageBrowser,
-        } => Some(run_request("remote_storage.open_window", &json!({ "open": true }))),
+        } => Some(run_request(
+            "remote_storage.open_window",
+            &json!({ "open": true }),
+        )),
         MenuAction::OpenTool { .. } => None,
         MenuAction::ToggleAfterCapture { .. }
         | MenuAction::ToggleAfterUpload { .. }

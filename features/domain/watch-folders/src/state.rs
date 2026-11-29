@@ -38,7 +38,10 @@ impl WatchInbox {
 
     /// The sender, once connected.
     pub fn sender(&self) -> Option<InboxSender> {
-        self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
     }
 }
 

@@ -49,11 +49,15 @@ impl Rig {
             Arc::clone(&platform.fs),
             Arc::clone(&platform.launcher),
         );
-        let k = TestKernel::with(KernelBuilder::new().add(feature)).platform(platform).start().unwrap();
+        let k = TestKernel::with(KernelBuilder::new().add(feature))
+            .platform(platform)
+            .start()
+            .unwrap();
         let mut i18n = I18n::new();
         i18n.add_resource("en", "kernel", KERNEL_EN).unwrap();
         i18n.add_resource("en", "shell", sx_shell::SHELL_EN).unwrap();
-        i18n.add_resource("en", "remote_storage", REMOTE_STORAGE_EN).unwrap();
+        i18n.add_resource("en", "remote_storage", REMOTE_STORAGE_EN)
+            .unwrap();
         Self {
             window: RemoteStorageWindow::default(),
             k,
@@ -71,7 +75,12 @@ impl Rig {
         sx_ui_kit::icons::install(ui.ctx());
         sx_ui_kit::fonts::install(ui.ctx());
         let view = self.k.view();
-        let mut cx = WindowCx { theme: &self.theme, view: &view, i18n: &self.i18n, intents: &mut self.intents };
+        let mut cx = WindowCx {
+            theme: &self.theme,
+            view: &view,
+            i18n: &self.i18n,
+            intents: &mut self.intents,
+        };
         self.window.show(ui, &mut cx);
         // Each intent is a command to run or text to copy
         for intent in self.intents.drain() {
@@ -149,11 +158,16 @@ fn the_create_prompt_makes_a_folder_and_refuses_a_taken_name() {
     assert_eq!(rows(&h), 5);
     // A name already in the folder is refused with the reason
     click(&mut h, "s-rs-create");
-    h.get_by(|n| n.author_id() == Some("s-rs-prompt-create-input")).focus();
-    h.get_by(|n| n.author_id() == Some("s-rs-prompt-create-input")).type_text(" ");
+    h.get_by(|n| n.author_id() == Some("s-rs-prompt-create-input"))
+        .focus();
+    h.get_by(|n| n.author_id() == Some("s-rs-prompt-create-input"))
+        .type_text(" ");
     h.run_steps(2);
     click(&mut h, "s-rs-prompt-create-ok");
-    assert!(h.query_by_label_contains("already exists in this folder").is_some());
+    assert!(
+        h.query_by_label_contains("already exists in this folder")
+            .is_some()
+    );
     assert_eq!(h.state().files.lock().unwrap().len(), 7);
 }
 
@@ -178,5 +192,8 @@ fn copy_url_copies_the_address() {
     // Row 2 is the file a.png
     secondary(&mut h, "s-rs-row-2");
     click(&mut h, "s-rs-act-copyurl");
-    assert_eq!(h.state().copied, vec!["https://cdn.example.com/pics/a.png".to_owned()]);
+    assert_eq!(
+        h.state().copied,
+        vec!["https://cdn.example.com/pics/a.png".to_owned()]
+    );
 }

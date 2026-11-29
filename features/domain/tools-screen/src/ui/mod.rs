@@ -24,5 +24,7 @@ pub mod system_window;
 pub mod widgets;
 pub mod window;
 
-pub use system_window::{BorderlessWindow, ClipboardViewerWindow, InspectWindow, MonitorTestWindow, NetworkMonitorWindow};
+pub use system_window::{
+    BorderlessWindow, ClipboardViewerWindow, InspectWindow, MonitorTestWindow, NetworkMonitorWindow,
+};
 pub use window::{ColorWindow, MouseHighlighterWindow, MouseOverlayWindow, RulerWindow, ScreenPickerWindow};

@@ -3,7 +3,9 @@
 //!
 //! Original: `RemoteStorageBrowserWindow`. Ported from: `$TS packages/ui-dom/src/tools/remote-storage/remote-storage-window.tsx`.
 
-use super::logic::{Action, NameError, actions_for, can_go_up, delete_key, next_sort, status_of, up_path, valid_name};
+use super::logic::{
+    Action, NameError, actions_for, can_go_up, delete_key, next_sort, status_of, up_path, valid_name,
+};
 use super::render::{
     Draw, RowEvents, TopEvents, menu_labels, render_delete_prompt, render_drop, render_empty, render_header,
     render_location_row, render_provider_row, render_rows, render_status, render_text_prompt,
@@ -109,7 +111,13 @@ impl RemoteStorageWindow {
     }
 
     /// Sends one operation on the provider on screen.
-    fn act(&mut self, cx: &mut WindowCx<'_>, state: &RemoteState, mut params: serde_json::Value, note: String) {
+    fn act(
+        &mut self,
+        cx: &mut WindowCx<'_>,
+        state: &RemoteState,
+        mut params: serde_json::Value,
+        note: String,
+    ) {
         params["provider"] = json!(state.provider);
         self.note = Some(note);
         self.problem = None;
@@ -117,7 +125,13 @@ impl RemoteStorageWindow {
     }
 
     /// Opens the prompt of an action, or runs the ones that answer at once.
-    fn start(&mut self, action: Action, item: Option<&RemoteItem>, cx: &mut WindowCx<'_>, state: &RemoteState) {
+    fn start(
+        &mut self,
+        action: Action,
+        item: Option<&RemoteItem>,
+        cx: &mut WindowCx<'_>,
+        state: &RemoteState,
+    ) {
         let provider = &state.provider;
         // Each action opens its prompt; the address ones answer at once
         match (action, item) {
@@ -156,7 +170,15 @@ impl RemoteStorageWindow {
                 json!({ "op": "url", "provider": provider, "path": item.path }),
             )),
             // An item action without an item has nothing to act on
-            (Action::Download | Action::Rename | Action::Delete | Action::View | Action::OpenUrl | Action::CopyUrl, None) => {}
+            (
+                Action::Download
+                | Action::Rename
+                | Action::Delete
+                | Action::View
+                | Action::OpenUrl
+                | Action::CopyUrl,
+                None,
+            ) => {}
         }
     }
 
@@ -227,7 +249,12 @@ impl RemoteStorageWindow {
                     None,
                 );
                 let target = child_path(&parent_folder(&item.path), &name);
-                self.act(cx, state, json!({ "op": "rename", "path": item.path, "to": target }), note);
+                self.act(
+                    cx,
+                    state,
+                    json!({ "op": "rename", "path": item.path, "to": target }),
+                    note,
+                );
             }
             Err(error) => self.problem = Some(Self::name_problem(cx, &error, text)),
         }
@@ -240,7 +267,9 @@ impl RemoteStorageWindow {
             return;
         }
         let name = local.rsplit(['/', '\\']).next().unwrap_or(local);
-        let note = cx.i18n.tr_args("rs-note-uploaded", &[("count", MessageArg::Int(1))], None);
+        let note = cx
+            .i18n
+            .tr_args("rs-note-uploaded", &[("count", MessageArg::Int(1))], None);
         let params = json!({ "op": "upload", "path": child_path(&state.path, name), "local": local });
         self.act(cx, state, params, note);
     }
@@ -257,13 +286,23 @@ impl RemoteStorageWindow {
     }
 
     /// Follows the clicks of the list.
-    fn apply_rows(&mut self, events: &RowEvents, items: &[RemoteItem], cx: &mut WindowCx<'_>, state: &RemoteState) {
+    fn apply_rows(
+        &mut self,
+        events: &RowEvents,
+        items: &[RemoteItem],
+        cx: &mut WindowCx<'_>,
+        state: &RemoteState,
+    ) {
         // A click or a right click selects the row
         if let Some(item) = events.clicked.or(events.secondary).and_then(|i| items.get(i)) {
             self.selected = Some(item.path.clone());
         }
         // A double click on a folder goes in
-        if let Some(item) = events.opened.and_then(|i| items.get(i)).filter(|i| i.is_directory) {
+        if let Some(item) = events
+            .opened
+            .and_then(|i| items.get(i))
+            .filter(|i| i.is_directory)
+        {
             let params = json!({ "provider": state.provider, "path": item.path });
             self.load(cx, params);
         }
@@ -288,7 +327,8 @@ impl RemoteStorageWindow {
         }
         // Up goes to the parent, never above the provider's root
         if events.up {
-            let params = json!({ "provider": state.provider, "path": up_path(&Self::root(state), &state.path) });
+            let params =
+                json!({ "provider": state.provider, "path": up_path(&Self::root(state), &state.path) });
             self.load(cx, params);
         }
         // Refresh lists the folder on screen again
@@ -308,7 +348,11 @@ impl RemoteStorageWindow {
 
     /// The delete question; a folder waits for the probe that says whether it holds anything.
     fn render_delete(ui: &mut Ui, draw: &Draw<'_>, item: &RemoteItem, state: &RemoteState) -> Option<bool> {
-        let probe = state.probe.as_ref().filter(|(path, _)| *path == item.path).map(|(_, full)| *full);
+        let probe = state
+            .probe
+            .as_ref()
+            .filter(|(path, _)| *path == item.path)
+            .map(|(_, full)| *full);
         // A folder is asked about only once the probe answered
         if item.is_directory && probe.is_none() {
             return None;
@@ -349,7 +393,11 @@ impl RemoteStorageWindow {
 impl WindowContent for RemoteStorageWindow {
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         // The state is copied out of the view so the frame reads one consistent snapshot
-        let state = cx.view.get::<RemoteState>().map(|s| (*s).clone()).unwrap_or_default();
+        let state = cx
+            .view
+            .get::<RemoteState>()
+            .map(|s| (*s).clone())
+            .unwrap_or_default();
         self.begin(cx);
         self.follow_store(cx, &state);
         let draw = Draw {
@@ -357,7 +405,11 @@ impl WindowContent for RemoteStorageWindow {
             i18n: cx.i18n,
         };
         let items = self.visible(&state);
-        let current = state.providers.iter().position(|p| p.id == state.provider).unwrap_or(0);
+        let current = state
+            .providers
+            .iter()
+            .position(|p| p.id == state.provider)
+            .unwrap_or(0);
         let mut top = TopEvents::default();
         render_provider_row(ui, &draw, &state.providers, current, state.busy, &mut top);
         let root = Self::root(&state);
@@ -371,9 +423,15 @@ impl WindowContent for RemoteStorageWindow {
         let selected = self.selected_index(&items);
         // An empty folder, or no account, shows its text instead of rows
         if items.is_empty() {
-            render_empty(ui, &draw, !self.search.trim().is_empty(), state.providers.is_empty());
+            render_empty(
+                ui,
+                &draw,
+                !self.search.trim().is_empty(),
+                state.providers.is_empty(),
+            );
         } else {
-            let menu = |index: Option<usize>| menu_labels(&draw, &actions_for(index.and_then(|i| items.get(i))));
+            let menu =
+                |index: Option<usize>| menu_labels(&draw, &actions_for(index.and_then(|i| items.get(i))));
             let events = render_rows(ui, &draw, &items, selected, &menu);
             self.apply_rows(&events, &items, cx, &state);
         }
@@ -386,7 +444,11 @@ impl WindowContent for RemoteStorageWindow {
             self.upload(cx, &state, &local);
         }
         let error = self.problem.as_deref().or(state.error.as_deref());
-        render_status(ui, &draw, &status_of(state.busy, error, self.note.as_deref(), &state.items));
+        render_status(
+            ui,
+            &draw,
+            &status_of(state.busy, error, self.note.as_deref(), &state.items),
+        );
         self.show_prompt(ui, &draw, cx, &state);
     }
 

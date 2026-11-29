@@ -5,7 +5,9 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 use sx_feature_remote_storage::providers::providers_of;
-use sx_feature_remote_storage::{FAILED, ProviderInfo, RemoteBackend, RemoteItem, RemoteSession, RemoteStorageService};
+use sx_feature_remote_storage::{
+    FAILED, ProviderInfo, RemoteBackend, RemoteItem, RemoteSession, RemoteStorageService,
+};
 use sx_uploaders::types::MapConfig;
 
 /// An in-memory server: a flat map of paths, folders marked by a trailing "/".
@@ -77,7 +79,10 @@ impl RemoteSession for Session {
         Ok(())
     }
     fn url(&mut self, path: &str) -> Result<String, String> {
-        Ok(format!("http://cdn.example.com/img/{}", path.rsplit('/').next().unwrap()))
+        Ok(format!(
+            "http://cdn.example.com/img/{}",
+            path.rsplit('/').next().unwrap()
+        ))
     }
     fn close(&mut self) {
         self.0.borrow_mut().calls.push("close".to_owned());
@@ -108,9 +113,18 @@ fn service(initial: &[(&str, &str)]) -> (RemoteStorageService<Backend>, Rc<RefCe
     let server = Rc::new(RefCell::new(Server::default()));
     // The scripted files exist before the first call
     for (path, text) in initial {
-        server.borrow_mut().files.insert((*path).to_owned(), text.as_bytes().to_vec());
+        server
+            .borrow_mut()
+            .files
+            .insert((*path).to_owned(), text.as_bytes().to_vec());
     }
-    (RemoteStorageService::new(Backend { server: Rc::clone(&server), failure: None }), server)
+    (
+        RemoteStorageService::new(Backend {
+            server: Rc::clone(&server),
+            failure: None,
+        }),
+        server,
+    )
 }
 
 /// Covers: [F-T-31][S-DEST-07]
@@ -126,7 +140,10 @@ fn offers_the_valid_ftp_accounts_and_s3_when_configured_as_providers() {
         ("AmazonS3Settings.Endpoint", "s3.example.com"),
         ("AmazonS3Settings.Bucket", "b"),
     ]);
-    let got: Vec<(String, String, String)> = providers_of(&config).into_iter().map(|p| (p.id, p.label, p.root)).collect();
+    let got: Vec<(String, String, String)> = providers_of(&config)
+        .into_iter()
+        .map(|p| (p.id, p.label, p.root))
+        .collect();
     assert_eq!(
         got,
         [
@@ -147,7 +164,10 @@ fn lists_creates_uploads_renames_and_deletes_closing_the_connection_each_time() 
     let (s, server) = service(&[("/pics/", ""), ("/pics/a.png", "AAA")]);
     let listed = s.list("ftp:0", "/pics").unwrap();
     assert_eq!(listed.len(), 1);
-    assert_eq!((listed[0].name.as_str(), listed[0].path.as_str(), listed[0].size), ("a.png", "/pics/a.png", Some(3)));
+    assert_eq!(
+        (listed[0].name.as_str(), listed[0].path.as_str(), listed[0].size),
+        ("a.png", "/pics/a.png", Some(3))
+    );
     // Create, upload and rename each succeed
     s.create_folder("ftp:0", "/pics/new").unwrap();
     s.upload("ftp:0", "/pics/b.txt", b"BBB").unwrap();
@@ -167,7 +187,10 @@ fn lists_creates_uploads_renames_and_deletes_closing_the_connection_each_time() 
 #[test]
 fn the_public_url_comes_from_the_session() {
     let (s, _) = service(&[]);
-    assert_eq!(s.url("ftp:0", "/pics/a.png").unwrap(), "http://cdn.example.com/img/a.png");
+    assert_eq!(
+        s.url("ftp:0", "/pics/a.png").unwrap(),
+        "http://cdn.example.com/img/a.png"
+    );
 }
 
 /// Covers: [F-T-31][S-DEST-07]
@@ -177,7 +200,10 @@ fn unknown_providers_and_server_failures_answer_a_message_instead_of_failing_har
     let (s, _) = service(&[]);
     // An unknown id and an empty message both give the generic text
     assert_eq!(s.list("nope", "/").unwrap_err(), FAILED);
-    let failing = RemoteStorageService::new(Backend { server: Rc::default(), failure: Some("530 Login incorrect".into()) });
+    let failing = RemoteStorageService::new(Backend {
+        server: Rc::default(),
+        failure: Some("530 Login incorrect".into()),
+    });
     assert_eq!(failing.list("ftp:0", "/").unwrap_err(), "530 Login incorrect");
     // A failed probe counts as empty
     assert!(!failing.is_not_empty("ftp:0", "/"));

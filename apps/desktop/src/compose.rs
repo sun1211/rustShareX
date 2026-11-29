@@ -292,17 +292,17 @@ pub fn compose(
     let image_tools = crate::image_tools_host::build(&platform, personal);
     // The screen tools: pickers and ruler over the platform capture, the highlighter over the global mouse hook
     let window_options = crate::window_tool_settings::WindowToolSettings::default();
-    let picker: Arc<dyn sx_feature_tools_screen::system::WindowPicker> =
-        Arc::new(crate::window_tool_host::OverlayWindowPicker::new(&platform, Arc::clone(&overlay)));
+    let picker: Arc<dyn sx_feature_tools_screen::system::WindowPicker> = Arc::new(
+        crate::window_tool_host::OverlayWindowPicker::new(&platform, Arc::clone(&overlay)),
+    );
     // The window, clipboard and network tools; the inspect pick goes through the overlay
-    let screen_tools = sx_feature_tools_screen::real::platform_host(&platform, Box::new(|_text| {})).with_system(
-        sx_feature_tools_screen::system::real::platform_system(
+    let screen_tools = sx_feature_tools_screen::real::platform_host(&platform, Box::new(|_text| {}))
+        .with_system(sx_feature_tools_screen::system::real::platform_system(
             &platform,
             Arc::new(window_options.clone()),
             Some(picker),
             personal.join("Logs"),
-        ),
-    );
+        ));
     // The recorder's windows and questions meet in one hub; its region pick goes through the overlay
     let recorder = sx_feature_recording::hub::RecorderHub::new(Arc::new(
         crate::recorder_host::DesktopScreens::new(&platform, Arc::clone(&overlay)),
@@ -318,7 +318,9 @@ pub fn compose(
     let watch_inbox = watch_folders.inbox();
     // The remote storage browser lists and changes files through the engine's FTP, SFTP and S3 connections
     let remote_storage = sx_feature_remote_storage::RemoteStorage::new(
-        Arc::new(crate::remote_host::DesktopRemoteBackend::new(Arc::clone(&engine_for_remote))),
+        Arc::new(crate::remote_host::DesktopRemoteBackend::new(Arc::clone(
+            &engine_for_remote,
+        ))),
         Arc::clone(&platform.fs),
         Arc::clone(&platform.launcher),
     );

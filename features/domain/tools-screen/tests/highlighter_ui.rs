@@ -54,7 +54,11 @@ impl HighlighterEnv for Env {
         HighlighterOptions::default()
     }
     fn read_mouse(&self) -> Option<MouseSample> {
-        Some(MouseSample { x: 0.0, y: 0.0, buttons: [false; 3] })
+        Some(MouseSample {
+            x: 0.0,
+            y: 0.0,
+            buttons: [false; 3],
+        })
     }
     fn has_buttons(&self) -> bool {
         self.buttons
@@ -70,8 +74,15 @@ impl HighlighterEnv for Env {
 
 fn host(buttons: bool) -> ScreenToolsHost {
     let picker = ScreenColorPickerService::new(Arc::new(Freezer), Arc::new(PEnv));
-    let host = ScreenToolsHost::new(Arc::new(MemoryColorSettings::default()), Arc::new(RecordingClipboard::default()), picker);
-    host.with_highlighter(MouseHighlighterService::new(Arc::new(Env { buttons, fail: Mutex::new(None) })))
+    let host = ScreenToolsHost::new(
+        Arc::new(MemoryColorSettings::default()),
+        Arc::new(RecordingClipboard::default()),
+        picker,
+    );
+    host.with_highlighter(MouseHighlighterService::new(Arc::new(Env {
+        buttons,
+        fail: Mutex::new(None),
+    })))
 }
 
 fn i18n() -> I18n {
@@ -95,10 +106,20 @@ fn window(host: &ScreenToolsHost) -> Harness<'static, Rig> {
             sx_ui_kit::icons::install(ui.ctx());
             let i18n = i18n();
             // Run one frame and keep what the user did
-            let actions = run_highlighter_frame(ui, &r.state, &Look { theme: &theme, i18n: &i18n });
+            let actions = run_highlighter_frame(
+                ui,
+                &r.state,
+                &Look {
+                    theme: &theme,
+                    i18n: &i18n,
+                },
+            );
             r.actions.extend(actions);
         },
-        Rig { state: HighlighterWindowState::new(host.clone()), actions: Vec::new() },
+        Rig {
+            state: HighlighterWindowState::new(host.clone()),
+            actions: Vec::new(),
+        },
     );
     h.input_mut().focused = true;
     h.step();
@@ -110,7 +131,11 @@ fn has<S>(h: &Harness<'static, S>, id: &str) -> bool {
 }
 
 fn label(h: &Harness<'static, Rig>, id: &str) -> String {
-    h.get_by(|n| n.author_id() == Some(id)).accesskit_node().label().unwrap_or_default().to_owned()
+    h.get_by(|n| n.author_id() == Some(id))
+        .accesskit_node()
+        .label()
+        .unwrap_or_default()
+        .to_owned()
 }
 
 /// Covers: [F-APP-12][S-TOOL-25] the window shows the start button, the tip and the settings hint
@@ -172,7 +197,10 @@ fn a_refused_start_shows_the_reason() {
     let host = host(true);
     host.hub().set_highlighter_error(Some("no access".to_owned()));
     let h = window(&host);
-    assert_eq!(label(&h, "mh-error"), "Could not start mouse highlighting. no access");
+    assert_eq!(
+        label(&h, "mh-error"),
+        "Could not start mouse highlighting. no access"
+    );
 }
 
 /// Covers: [F-APP-12][S-TOOL-25a] the overlay paints the latest frame and shows only while active
@@ -184,11 +212,18 @@ fn the_overlay_paints_the_frame_while_active() {
     assert!(!state.is_active());
     host.highlighter().unwrap().set_active(true);
     assert!(state.is_active());
-    host.hub().set_highlights(vec![DrawCommand::Circle { x: 120.0, y: 70.0, radius: 10.0, fill: "rgba(255, 0, 0, 0.5)".to_owned() }]);
+    host.hub().set_highlights(vec![DrawCommand::Circle {
+        x: 120.0,
+        y: 70.0,
+        radius: 10.0,
+        fill: "rgba(255, 0, 0, 0.5)".to_owned(),
+    }]);
     host.hub().set_overlay_area((100.0, 50.0, 300.0, 200.0));
     assert_eq!(state.area(), (100.0, 50.0, 300.0, 200.0));
     let commands = state.commands();
-    let mut h = Harness::builder().with_size(vec2(300.0, 200.0)).build_ui(move |ui| show_overlay(ui, egui::pos2(100.0, 50.0), &commands));
+    let mut h = Harness::builder()
+        .with_size(vec2(300.0, 200.0))
+        .build_ui(move |ui| show_overlay(ui, egui::pos2(100.0, 50.0), &commands));
     h.step();
     assert!(has(&h, "mouse-overlay"));
 }

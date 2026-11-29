@@ -49,7 +49,10 @@ impl WindowPicker for OverlayWindowPicker {
             include_cursor: false,
         };
         // No permission or a failed grab leaves nothing to pick on
-        let frames = self.capturer.capture_displays(&request, &CancelToken::default()).ok()?;
+        let frames = self
+            .capturer
+            .capture_displays(&request, &CancelToken::default())
+            .ok()?;
         let options = RegionCaptureOptions::default();
         let selection = self.overlay.select(&SelectRequest {
             frames: &frames,

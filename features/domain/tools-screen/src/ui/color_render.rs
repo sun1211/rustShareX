@@ -9,8 +9,8 @@ use egui::{Color32, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2}
 use sx_color::Rgba;
 use sx_ui_kit::a11y;
 use sx_ui_kit::widgets::{
-    MenuEntry, MenuItem, MenuKind, NumberFieldSpec, SelectOption, SelectSpec, Swatch, click_menu, number_field, select,
-    swatch_row,
+    MenuEntry, MenuItem, MenuKind, NumberFieldSpec, SelectOption, SelectSpec, Swatch, click_menu,
+    number_field, select, swatch_row,
 };
 
 /// The side of the colour field in points.
@@ -49,16 +49,22 @@ fn paint_cells(ui: &Ui, rect: Rect, draw: &Draw<'_>, slider: bool) {
             let x = (col as f64 + 0.5) / cols as f64;
             let y = (row as f64 + 0.5) / rows as f64;
             let color = field_pixel(draw.view.style, draw.view.color, x, y, slider);
-            let origin = pos2(rect.left() + col as f32 * cell.x, rect.top() + row as f32 * cell.y);
-            ui.painter().rect_filled(Rect::from_min_size(origin, cell), 0.0, paint_color(color));
+            let origin = pos2(
+                rect.left() + col as f32 * cell.x,
+                rect.top() + row as f32 * cell.y,
+            );
+            ui.painter()
+                .rect_filled(Rect::from_min_size(origin, cell), 0.0, paint_color(color));
         }
     }
 }
 
 /// A small ring marking the selected colour.
 fn paint_marker(ui: &Ui, centre: Pos2) {
-    ui.painter().circle_stroke(centre, 6.0, Stroke::new(2.0, Color32::WHITE));
-    ui.painter().circle_stroke(centre, 7.5, Stroke::new(1.0, Color32::BLACK));
+    ui.painter()
+        .circle_stroke(centre, 6.0, Stroke::new(2.0, Color32::WHITE));
+    ui.painter()
+        .circle_stroke(centre, 7.5, Stroke::new(1.0, Color32::BLACK));
 }
 
 /// A zero-size marker node so tests can find where the colour sits.
@@ -78,10 +84,16 @@ fn render_field_area(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ColorAction>) {
     let held = response.is_pointer_button_down_on() || response.clicked();
     let pos = response.interact_pointer_pos().filter(|_| held);
     out.extend(pos.map(|p| {
-        ColorAction::Field(fraction(p.x, rect.left(), rect.width()), fraction(p.y, rect.top(), rect.height()))
+        ColorAction::Field(
+            fraction(p.x, rect.left(), rect.width()),
+            fraction(p.y, rect.top(), rect.height()),
+        )
     }));
     let (fx, fy) = draw.view.field_point;
-    let centre = pos2(rect.left() + fx as f32 * rect.width(), rect.top() + fy as f32 * rect.height());
+    let centre = pos2(
+        rect.left() + fx as f32 * rect.width(),
+        rect.top() + fy as f32 * rect.height(),
+    );
     render_marker(ui, "cp-field-marker", centre);
 }
 
@@ -94,7 +106,10 @@ fn render_slider(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ColorAction>) {
     let held = response.is_pointer_button_down_on() || response.clicked();
     let pos = response.interact_pointer_pos().filter(|_| held);
     out.extend(pos.map(|p| ColorAction::Slider(fraction(p.y, rect.top(), rect.height()))));
-    let centre = pos2(rect.center().x, rect.top() + draw.view.slider_y as f32 * rect.height());
+    let centre = pos2(
+        rect.center().x,
+        rect.top() + draw.view.slider_y as f32 * rect.height(),
+    );
     render_marker(ui, "cp-slider-marker", centre);
 }
 
@@ -104,7 +119,13 @@ fn render_mode(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ColorAction>) {
         .iter()
         .map(|s| draw.look.i18n.tr(&format!("cp-mode-{}", s.id().to_lowercase())))
         .collect();
-    let options: Vec<SelectOption<'_>> = names.iter().map(|l| SelectOption { label: l, enabled: true }).collect();
+    let options: Vec<SelectOption<'_>> = names
+        .iter()
+        .map(|l| SelectOption {
+            label: l,
+            enabled: true,
+        })
+        .collect();
     let label = draw.look.i18n.tr("cp-mode");
     let spec = SelectSpec {
         id: "cp-mode",
@@ -125,7 +146,15 @@ fn render_mode(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ColorAction>) {
 fn render_number(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ColorAction>, spec: (&str, BoxId, i32, f64)) {
     let (id, which, value, max) = spec;
     let label = draw.look.i18n.tr(id);
-    let field = NumberFieldSpec { id, label: &label, min: 0.0, max, step: 1.0, enabled: true, width: 80.0 };
+    let field = NumberFieldSpec {
+        id,
+        label: &label,
+        min: 0.0,
+        max,
+        step: 1.0,
+        enabled: true,
+        width: 80.0,
+    };
     let mut shown = f64::from(value);
     // A committed edit is reported as a whole number
     if number_field(ui, draw.look.theme, &field, &mut shown).changed() {
@@ -134,7 +163,13 @@ fn render_number(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ColorAction>, spec:
 }
 
 /// One row: a caption and its box.
-fn render_row(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ColorAction>, caption: &str, spec: (&str, BoxId, i32, f64)) {
+fn render_row(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    out: &mut Vec<ColorAction>,
+    caption: &str,
+    spec: (&str, BoxId, i32, f64),
+) {
     ui.horizontal(|ui| {
         ui.label(caption);
         render_number(ui, draw, out, spec);
@@ -155,8 +190,20 @@ fn render_rgb(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ColorAction>) {
 fn render_hsb(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ColorAction>) {
     let b = &draw.view.boxes;
     render_row(ui, draw, out, "H", ("cp-hue", BoxId::Hue, b.hue, 360.0));
-    render_row(ui, draw, out, "S", ("cp-saturation", BoxId::Saturation, b.saturation, 100.0));
-    render_row(ui, draw, out, "B", ("cp-brightness", BoxId::Brightness, b.brightness, 100.0));
+    render_row(
+        ui,
+        draw,
+        out,
+        "S",
+        ("cp-saturation", BoxId::Saturation, b.saturation, 100.0),
+    );
+    render_row(
+        ui,
+        draw,
+        out,
+        "B",
+        ("cp-brightness", BoxId::Brightness, b.brightness, 100.0),
+    );
 }
 
 /// The CMYK boxes.
@@ -164,7 +211,13 @@ fn render_cmyk(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ColorAction>) {
     // The cyan, magenta, yellow and key rows share the model boxes
     let b = &draw.view.boxes;
     render_row(ui, draw, out, "C", ("cp-cyan", BoxId::Cyan, b.cyan, 100.0));
-    render_row(ui, draw, out, "M", ("cp-magenta", BoxId::Magenta, b.magenta, 100.0));
+    render_row(
+        ui,
+        draw,
+        out,
+        "M",
+        ("cp-magenta", BoxId::Magenta, b.magenta, 100.0),
+    );
     render_row(ui, draw, out, "Y", ("cp-yellow", BoxId::Yellow, b.yellow, 100.0));
     render_row(ui, draw, out, "K", ("cp-key", BoxId::Key, b.key, 100.0));
 }
@@ -185,7 +238,12 @@ fn render_hex(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ColorAction>) {
 
 /// The decimal box.
 fn render_decimal(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ColorAction>) {
-    let spec = ("cp-decimal", BoxId::Decimal, draw.view.boxes.decimal, 16_777_215.0);
+    let spec = (
+        "cp-decimal",
+        BoxId::Decimal,
+        draw.view.boxes.decimal,
+        16_777_215.0,
+    );
     render_number(ui, draw, out, spec);
 }
 
@@ -199,7 +257,8 @@ fn render_block(ui: &mut Ui, id: &str, color: Rgba) -> egui::Response {
     // A fixed-size clickable swatch filled with the colour
     let (rect, response) = ui.allocate_exact_size(vec2(48.0, 32.0), Sense::click());
     ui.painter().rect_filled(rect, 3.0, paint_color(color));
-    ui.painter().rect_stroke(rect, 3.0, Stroke::new(1.0, Color32::GRAY), StrokeKind::Inside);
+    ui.painter()
+        .rect_stroke(rect, 3.0, Stroke::new(1.0, Color32::GRAY), StrokeKind::Inside);
     a11y::annotate(ui.ctx(), &response, id);
     a11y::set_label(ui.ctx(), &response, id);
     response
@@ -239,22 +298,43 @@ fn render_copy(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ColorAction>) {
         .iter()
         .map(|k| draw.look.i18n.tr(&format!("cp-copy-{}", k.id())))
         .collect();
-    let ids: Vec<String> = ColorCopyKind::ALL.iter().map(|k| format!("cp-copy-menu-{}", k.id())).collect();
+    let ids: Vec<String> = ColorCopyKind::ALL
+        .iter()
+        .map(|k| format!("cp-copy-menu-{}", k.id()))
+        .collect();
     let entries: Vec<MenuEntry<'_>> = labels
         .iter()
         .zip(&ids)
         .map(|(label, id)| {
-            MenuEntry::Item(MenuItem { id, label, icon: None, shortcut: None, kind: MenuKind::Normal, enabled: true })
+            MenuEntry::Item(MenuItem {
+                id,
+                label,
+                icon: None,
+                shortcut: None,
+                kind: MenuKind::Normal,
+                enabled: true,
+            })
         })
         .collect();
     let picked = click_menu(&button, draw.look.theme, "cp-copy-menu", &entries);
-    out.extend(picked.and_then(|i| ColorCopyKind::ALL.get(i)).map(|k| ColorAction::Copy(*k)));
+    out.extend(
+        picked
+            .and_then(|i| ColorCopyKind::ALL.get(i))
+            .map(|k| ColorAction::Copy(*k)),
+    );
 }
 
 /// The eyedropper button.
 fn render_pick_screen(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ColorAction>) {
     let id = ("cp-pick-screen", "cp-pick-screen");
-    render_button(ui, &draw.look, out, id, ColorAction::PickScreen, !draw.view.picking);
+    render_button(
+        ui,
+        &draw.look,
+        out,
+        id,
+        ColorAction::PickScreen,
+        !draw.view.picking,
+    );
 }
 
 /// The clipboard button.
@@ -308,7 +388,12 @@ fn render_palette(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ColorAction>) {
         .swatches
         .iter()
         .enumerate()
-        .map(|(i, c)| Swatch { id: &ids[i], label: &labels[i], color: paint_color(*c), selected: false })
+        .map(|(i, c)| Swatch {
+            id: &ids[i],
+            label: &labels[i],
+            color: paint_color(*c),
+            selected: false,
+        })
         .collect();
     // The group role wraps the swatches for assistive tech
     let response = ui.scope(|ui| {
@@ -322,7 +407,14 @@ fn render_palette(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ColorAction>) {
 fn render_dialog_buttons(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ColorAction>) {
     ui.horizontal(|ui| {
         render_primary(ui, &draw.look, out, ("cp-ok", "cp-ok"), ColorAction::Ok, true);
-        render_button(ui, &draw.look, out, ("cp-cancel", "cp-cancel"), ColorAction::Cancel, true);
+        render_button(
+            ui,
+            &draw.look,
+            out,
+            ("cp-cancel", "cp-cancel"),
+            ColorAction::Cancel,
+            true,
+        );
     });
 }
 

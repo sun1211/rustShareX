@@ -27,7 +27,8 @@ const BUSY_POLL: Duration = Duration::from_millis(50);
 
 /// Queues a command for the shell and asks for a frame, which is where the shell runs its intents.
 pub(super) fn push_run(ctx: &Context, cx: &mut WindowCx<'_>, id: &str, params: serde_json::Value) {
-    cx.intents.push(Intent::Run(Request::new(id, Origin::Ui).params(params)));
+    cx.intents
+        .push(Intent::Run(Request::new(id, Origin::Ui).params(params)));
     ctx.request_repaint();
 }
 
@@ -83,7 +84,12 @@ impl WindowContent for ColorWindow {
             ColorFollowup::Stay => {}
             ColorFollowup::Close => push_run(&ctx, cx, "tools_screen.color.close", json!({})),
             ColorFollowup::Accept(c) => {
-                push_run(&ctx, cx, "tools_screen.color.accept", json!({ "r": c.r, "g": c.g, "b": c.b, "a": c.a }));
+                push_run(
+                    &ctx,
+                    cx,
+                    "tools_screen.color.accept",
+                    json!({ "r": c.r, "g": c.g, "b": c.b, "a": c.a }),
+                );
             }
         }
     }
@@ -94,7 +100,11 @@ impl WindowContent for ColorWindow {
 }
 
 /// One frame of the screen colour picker overlay: takes over the pick, draws and applies what the user did.
-pub fn run_screen_frame(ui: &mut Ui, state: &mut ScreenState, texture: Option<&TextureHandle>) -> ScreenFollowup {
+pub fn run_screen_frame(
+    ui: &mut Ui,
+    state: &mut ScreenState,
+    texture: Option<&TextureHandle>,
+) -> ScreenFollowup {
     // The overlay owns the whole window, margins included
     let size = ui.ctx().content_rect().size();
     state.sync((size.x, size.y));
@@ -138,7 +148,8 @@ impl Frozen {
         }
         self.rgba = current.map(|f| f.rgba.clone());
         self.texture = current.map(|f| {
-            let image = egui::ColorImage::from_rgba_unmultiplied([f.width as usize, f.height as usize], &f.rgba);
+            let image =
+                egui::ColorImage::from_rgba_unmultiplied([f.width as usize, f.height as usize], &f.rgba);
             ctx.load_texture("screen-picker-frame", image, egui::TextureOptions::NEAREST)
         });
     }
@@ -199,7 +210,11 @@ pub fn run_ruler_frame(
     state.sync((size.x, size.y));
     let now = Instant::now();
     let pill = state.pill(now, |percent| {
-        i18n.tr_args("ruler-tolerance", &[("percent", MessageArg::Int(i64::from(percent)))], None)
+        i18n.tr_args(
+            "ruler-tolerance",
+            &[("percent", MessageArg::Int(i64::from(percent)))],
+            None,
+        )
     });
     let draw = RulerDraw {
         view: state.view(),
@@ -248,7 +263,8 @@ impl RulerFrozen {
         }
         self.rgba = current.map(|f| f.rgba.clone());
         self.texture = current.map(|f| {
-            let image = egui::ColorImage::from_rgba_unmultiplied([f.width as usize, f.height as usize], &f.rgba);
+            let image =
+                egui::ColorImage::from_rgba_unmultiplied([f.width as usize, f.height as usize], &f.rgba);
             ctx.load_texture("ruler-frame", image, egui::TextureOptions::NEAREST)
         });
     }
@@ -283,7 +299,8 @@ impl WindowContent for RulerWindow {
         self.state.sync((size.x, size.y));
         self.frozen.sync(&ctx, &self.state);
         // Esc or an empty right click ends the session, which closes the window
-        if run_ruler_frame(ui, &mut self.state, self.frozen.texture.as_ref(), cx.i18n) == RulerFollowup::Close {
+        if run_ruler_frame(ui, &mut self.state, self.frozen.texture.as_ref(), cx.i18n) == RulerFollowup::Close
+        {
             push_run(&ctx, cx, "tools_screen.ruler.close", json!({}));
         }
     }
@@ -298,7 +315,11 @@ impl WindowContent for RulerWindow {
 }
 
 /// One frame of the mouse highlighter window: draws and applies what the user did.
-pub fn run_highlighter_frame(ui: &mut Ui, state: &HighlighterWindowState, look: &Look<'_>) -> Vec<HighlighterAction> {
+pub fn run_highlighter_frame(
+    ui: &mut Ui,
+    state: &HighlighterWindowState,
+    look: &Look<'_>,
+) -> Vec<HighlighterAction> {
     let view = state.view();
     show_highlighter(ui, look, view.as_ref())
 }
@@ -331,7 +352,10 @@ impl WindowContent for MouseHighlighterWindow {
         if ctx.input(|i| i.viewport().close_requested()) {
             return push_run(&ctx, cx, "tools_screen.highlighter.close", json!({}));
         }
-        let look = Look { theme: cx.theme, i18n: cx.i18n };
+        let look = Look {
+            theme: cx.theme,
+            i18n: cx.i18n,
+        };
         let actions = run_highlighter_frame(ui, &self.state, &look);
         // The toggle asks for the opposite of the manual state
         for action in actions {

@@ -25,7 +25,9 @@ impl VideoHost for FakeHost {
         // Video and folder pickers answer with fixed paths
         match kind {
             PickKind::Video => Some("/in/clip.mkv".into()),
-            PickKind::Folder | PickKind::Gif | PickKind::SaveVideo | PickKind::SaveGif => Some("/chosen".into()),
+            PickKind::Folder | PickKind::Gif | PickKind::SaveVideo | PickKind::SaveGif => {
+                Some("/chosen".into())
+            }
         }
     }
     fn output_for(&self, _input: &str) -> (String, String) {

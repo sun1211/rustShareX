@@ -31,7 +31,10 @@ fn an_ftp_upload_reaches_the_server_and_answers_the_web_address() {
     let out = s.upload("file:FTP", "a.png", b"PIXELS", None).unwrap();
     // The missing folder was created and the bytes arrived
     assert_eq!(servers.file("ftp.example.com", "/pics/a.png").unwrap(), b"PIXELS");
-    assert!(out.url.as_deref().unwrap_or_default().contains("a.png"), "{out:?}");
+    assert!(
+        out.url.as_deref().unwrap_or_default().contains("a.png"),
+        "{out:?}"
+    );
 }
 
 /// Covers: [F-DST-022]

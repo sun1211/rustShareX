@@ -47,7 +47,11 @@ fn render_settings(ui: &mut Ui, look: &Look<'_>) {
 }
 
 /// Draws the window and returns what the user did.
-pub fn show_highlighter(ui: &mut Ui, look: &Look<'_>, view: Option<&HighlighterView>) -> Vec<HighlighterAction> {
+pub fn show_highlighter(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    view: Option<&HighlighterView>,
+) -> Vec<HighlighterAction> {
     let mut out = Vec::new();
     // The window shows its own state through one root node
     let rect = ui.max_rect();
@@ -104,14 +108,48 @@ fn render_command(ui: &mut Ui, origin: Pos2, command: &DrawCommand) {
         DrawCommand::Circle { x, y, radius, fill } => {
             painter.circle_filled(at(origin, *x, *y), *radius as f32, paint_color(fill));
         }
-        DrawCommand::Glow { x, y, radius, fill, blur } => {
-            render_glow(painter, at(origin, *x, *y), (*radius as f32, *blur as f32), paint_color(fill));
+        DrawCommand::Glow {
+            x,
+            y,
+            radius,
+            fill,
+            blur,
+        } => {
+            render_glow(
+                painter,
+                at(origin, *x, *y),
+                (*radius as f32, *blur as f32),
+                paint_color(fill),
+            );
         }
-        DrawCommand::Ring { x, y, radius, stroke, width } => {
-            render_ring(painter, at(origin, *x, *y), (*radius as f32, *width as f32), paint_color(stroke));
+        DrawCommand::Ring {
+            x,
+            y,
+            radius,
+            stroke,
+            width,
+        } => {
+            render_ring(
+                painter,
+                at(origin, *x, *y),
+                (*radius as f32, *width as f32),
+                paint_color(stroke),
+            );
         }
-        DrawCommand::Line { x1, y1, x2, y2, stroke, width } => {
-            render_line(painter, [at(origin, *x1, *y1), at(origin, *x2, *y2)], *width as f32, paint_color(stroke));
+        DrawCommand::Line {
+            x1,
+            y1,
+            x2,
+            y2,
+            stroke,
+            width,
+        } => {
+            render_line(
+                painter,
+                [at(origin, *x1, *y1), at(origin, *x2, *y2)],
+                *width as f32,
+                paint_color(stroke),
+            );
         }
     }
 }

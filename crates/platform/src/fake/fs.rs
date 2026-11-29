@@ -3,7 +3,8 @@
 use super::lock;
 use crate::error::{PlatformError, PlatformResult};
 use crate::fs::{
-    DirEntry, FileStat, FileSystem, FileWatcher, Paths, WatchEvent, WatchHandle, WatchKind, WatchSink, WatchSpec,
+    DirEntry, FileStat, FileSystem, FileWatcher, Paths, WatchEvent, WatchHandle, WatchKind, WatchSink,
+    WatchSpec,
 };
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -323,7 +324,12 @@ impl ManualWatcher {
 }
 
 impl FileWatcher for ManualWatcher {
-    fn watch(&self, folder: &Path, spec: &WatchSpec, sink: WatchSink) -> PlatformResult<Box<dyn WatchHandle>> {
+    fn watch(
+        &self,
+        folder: &Path,
+        spec: &WatchSpec,
+        sink: WatchSink,
+    ) -> PlatformResult<Box<dyn WatchHandle>> {
         // Ids and sinks stay in step so a handle can switch its watch off.
         let id = {
             let mut next = lock(&self.next);
