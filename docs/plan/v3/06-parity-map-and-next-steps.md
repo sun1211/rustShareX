@@ -1,0 +1,500 @@
+# 06 · Electron vs Rust: core, layout, components, and the next steps
+
+Back to [README](README.md). Measured on `rust_migrate` @ `7f71eb2b` against `$TS` = `main` @ `6f1119d1`,
+2026-11-29. One place that lists, side by side, the core functionality, the screen layout, the shared components and
+the screen-specific components of both apps, then the step-by-step work to make the Rust app fully usable on macOS.
+
+## 1. At a glance
+
+| | Electron (`$TS`) | Rust | Gap |
+|---|---|---|---|
+| Core logic | `packages/core`: 60 services, 33 feature folders (352 files), 14 format folders (86 files) | 7 core + 27 domain features, 30 libs, kernel, contracts | 13 confirmed functional gaps (02 §1) |
+| OS adapters | `packages/node` (28 files) + `apps/desktop/src/main/adapters` | `crates/platform` (traits, macOS native, fakes) | Windows, Linux; 7 macOS services `Unsupported` |
+| Screens | 113 in scope, drawn by 123 `.tsx` files in `packages/ui-dom/src` | 77 built with real E2E, 25 built without, **10 missing**, 1 unclear | §4 |
+| Shared components | 37 primitives in `packages/ui-dom/src/primitives` (10 files) | ≈ 45 widgets in `crates/ui-kit/src/widgets` (50 public functions, 5 of them size/geometry helpers) | 1 not built (delayed hover hint), §5 |
+| Area kits | `settings/kit`, `tools/kit`, `image-tools/batch-kit`, `editor/options/pickers` | 5 copies of the same form helpers in 5 features (≈ 1,000 lines) | merge into one kit, §6 |
+| Reuse discipline | n/a | 739 `ui-kit` calls vs 3 raw egui controls in all feature UIs | good |
+
+## 2. Architecture side by side
+
+| Layer | Electron | Rust |
+|---|---|---|
+| Types and ids | `packages/core/src/domain` (enums, flags, ids, jobs, models, rules) | `crates/contracts` |
+| Orchestration | `packages/core/src/services/event-bus.ts`, `stores/*` (settings, tasks, workflows, recording, hotkey status), `wiring/` | `crates/kernel` (dispatcher, store slices, event bus, jobs, effects) |
+| Behaviour | `packages/core/src/services/*-service.ts` + `packages/core/src/features/*` | `features/core/*`, `features/domain/*` (one crate per feature, installed by `features/catalog`) |
+| Pure algorithms and formats | `packages/core/src/formats/*`, `features/imaging`, `features/image-effects`, `packages/canvaskit` | `libs/*` (raster, codecs, effects, annotations, editor-core, config, sharex-json, ffmpeg, uploaders, …) |
+| OS access | `packages/node/src/*` (file system, HTTP, FTP/SFTP/SMTP, SQLite history, FFmpeg runner, ONNX, OAuth loopback, policy) + Electron APIs in `apps/desktop/src/main/adapters` | `crates/platform` traits + `native/macos`, `native/common` |
+| UI process boundary | `packages/protocol` (IPC frames, schemas), `packages/react` (mirror store, hooks) | none needed: egui draws from the kernel's read view in-process (`crates/shell`) |
+| UI | `packages/ui-dom` (React), `packages/tokens` (design tokens), `packages/i18n` (English) | `crates/ui-kit` (widgets, theme tokens, icons, fonts), `crates/shell` (windows, menus, prompts, toasts), feature `ui` modules, Fluent `i18n/` (29 languages) |
+| Apps | `apps/desktop` (Electron main + renderer), `apps/cli` | `apps/desktop` (`sharex`), `apps/cli` (`sharex-cli`), `apps/native-host` |
+| Test control | Playwright + test hooks | `crates/control` (TCP control channel, e2e build only) + `crates/e2e-client` |
+
+## 3. Core functionality, domain by domain
+
+"Unit" and "Real E2E" are the F-ids of the inventory section that have a tagged unit test or an E2E test that runs
+(02 §2). Gap ids refer to 02 §1.
+
+| # | Domain | Electron | Rust | F-ids · unit · real E2E | Open gaps |
+|---|---|---|---|---|---|
+| 1 | App lifecycle, single instance, policies, logging | `app-service.ts`, `apps/desktop/src/main/index.ts`, `log/`, node `policy-source.ts`, `file-log-sink.ts` | `apps/desktop/src/{startup,logging}.rs`, `features/core/logs`, platform `policy`, `single_instance` | 22 · 15 · 7 | desktop flags (`-AutoClose` …), PersonalPath.cfg/Portable order |
+| 2 | Settings, backup, import | `settings-service.ts`, `settings-editor.ts`, `task-settings-editor.ts`, `backup-service.ts`, `import-service.ts`, `features/settings`, `features/settings-ui`, `formats/{sharex-json,zip}` | `features/core/settings`, `libs/{config,settings-model,sharex-json,zip-safe}` | 20 · 20 · 8 | G10 placeholders |
+| 3 | Workflows and hotkeys | `workflow-service.ts`, `hotkey-service.ts`, `hotkey-notices.ts`, `features/{workflows,hotkeys}` | `features/domain/{workflows,hotkeys}`, `libs/hotkeys-model` | 14 · 14 · 6 | — |
+| 4 | Job dispatch (81 jobs) | `job-service.ts`, `features/jobs`, `domain/jobs` | `features/domain/jobs`, `features/catalog` | (FS-04: 3 · 3 · 0) | G4, G5 |
+| 5 | Capture and region overlay | `capture-service.ts`, `features/{capture,imaging}` | `features/domain/capture`, `libs/capture-math`, platform `capture`, `displays`, `windows` | 42 · 41 · 25 | — |
+| 6 | After-capture pipeline and task queue | `image-pipeline-service.ts`, `image-task-service.ts`, `task-service/`, `task-completion.ts`, `task-actions-service.ts`, `recent-tasks-service.ts`, `features/{pipeline,task-actions,naming,thumbnails}` | `features/domain/tasks`, `features/core/recent`, `libs/{pipeline-plan,name-pattern}` | 62 · 62 · 23 | **G13** |
+| 7 | Upload, destinations, custom uploaders, OAuth | `upload-service.ts`, `upload-tasks-service.ts`, `upload-windows-service.ts`, `uploader-config-service.ts`, `account-service.ts`, `destination-actions.ts`, `custom-uploader-service.ts`, `features/{uploaders,custom-uploader,oauth}`, `formats/{http,crypto}` | `features/domain/upload`, `libs/{uploaders,http-codec,sxcu}`, platform `http`, `ftp`, `sftp`, `smtp`, `oauth`, `secure_store` | 137 · 132 · 10 | **G1, G2, G3**, G8 |
+| 8 | Notifications and toasts | `notification-service.ts` | `features/core/notifications`, `crates/shell/src/toasts.rs` | (in §11 below) | — |
+| 9 | History | `history-service.ts`, `history-actions-service.ts`, `history-migration.ts`, `formats/history`, node `sqlite-history-store.ts` | `features/domain/history`, `libs/history-format`, platform `history_db` | 12 · 12 · 2 | E2E |
+| 10 | Screen recording | `recording-service.ts`, `ffmpeg-service.ts`, `media-device-service.ts`, `features/recording`, `formats/ffmpeg`, node `ffmpeg-installer`, `node-ffmpeg-runner`, `media-device-sources`, `system-audio-source` | `features/domain/recording`, `libs/{ffmpeg,recording-model}`, platform `process` | 25 · 24 · 5 | G11 (devices, system audio), G12 |
+| 11 | Scrolling, auto capture, watch folders | `scrolling-capture-service.ts`, `auto-capture-service.ts`, `watch-folder-service.ts` | `features/domain/{scrolling,auto-capture,watch-folders}`, `libs/stitching`, platform `watcher` | 14 · 14 · 3 | E2E |
+| 12 | Image editor | `features/editor` (34 files), `packages/canvaskit` | `features/domain/editor`, `libs/{editor-core,annotations,raster,codecs}` | 30 · 30 · 30 | G9 |
+| 13 | Effects, beautifier, pin, viewer | `image-effects-service.ts`, `pin-service.ts`, `image-viewer-service.ts`, `features/{image-effects,beautifier,pin,image-viewer,watermark}`, `formats/sxie` | `features/domain/{effects,pin,viewer}`, `libs/{effects,beautify}` | 13 · 13 · 13 | — |
+| 14 | Tools (32) | `image-tools-service.ts`, `background-remover-service.ts`, `image-analysis-service.ts`, `ocr-service.ts`, `ocr-packs-service.ts`, `qr-tool-service.ts`, `metadata-service.ts`, `indexer-service.ts`, `video-tools-service.ts`, `video-thumbnailer-service.ts`, `gif-tools-service.ts`, `color-picker-service.ts`, `screen-color-picker-service.ts`, `ruler-service.ts`, `mouse-highlighter-service.ts`, `clipboard-viewer-service.ts`, `window-tools-service.ts`, `network-monitor-service.ts`, `features/tools` | `features/domain/{tools-image,tools-data,tools-video,tools-screen}`, `libs/{tools-image,tools-data,metadata,stitching}` | 32 · 32 · 25 | G4 (video jobs), G11 (OCR, ML, hooks) |
+| 15 | Remote storage | `remote-storage-service.ts`, node `remote-storage.ts` | `features/domain/remote-storage`, `apps/desktop/src/remote_host.rs` | (in §8) | E2E |
+| 16 | Integration, CLI, native messaging | `integration-service.ts`, `native-messaging-service.ts`, `features/{cli,integration,native-messaging}`, `packages/protocol` | `features/domain/integration` (not installed), `libs/{cli-args,native-message}`, `apps/cli`, `apps/native-host` | 13 · 11 · 1 | G6, CLI verbs |
+| 17 | Main window, tray, toolbars, actions, print | `features/app-menu`, `actions-service.ts`, `clipboard-service.ts`, `print-service.ts` | `features/domain/{main-window,tray,actions,actions-toolbar,print}`, `libs/menu-model` | 21 · 21 · 15 | — |
+| 18 | Permissions and onboarding | `permission-service.ts` | `features/core/permissions` | (in §1, §19) | — |
+| 19 | Localization, theme, updates | `packages/i18n`, `packages/tokens`, `update-service.ts` | `libs/{l10n,tokens,color}`, `crates/ui-kit/src/theme`, `features/core/appearance`, `features/domain/update` | 11 · 11 · 1 | G7 |
+
+## 4. Screen layout
+
+### 4.1 Window frames every screen uses
+
+| Frame | Electron | Rust | Note |
+|---|---|---|---|
+| Window shell (title, frame, close) | `primitives/dialog.tsx` `WindowFrame` | `ui-kit` `window_frame`, `crates/shell/src/viewports.rs` | |
+| Modal dialog | `primitives/dialog.tsx` `Dialog` | `ui-kit` `dialog`, `message_dialog` | |
+| Settings shell (left navigation + page) | `settings/kit/settings-shell.tsx` `SettingsShell`, `kit/control-view.tsx` `ControlView` | `ui-kit` `settings_navigation` + `features/core/settings/src/ui/render.rs` (one `render_*` per control kind) | workflows task settings repeats the same in `workflows/src/ui/task_render.rs` |
+| Tool window (rows, browse field, segmented control) | `tools/kit/tool-kit.tsx` `ToolRow`, `Seg`, `BrowseField` | the 5 local kits (§6) | no shared tool kit |
+| Batch image tool (file list, output card, comparison slider) | `tools/image-tools/batch-kit.tsx` `FileListPanel`, `OutputCard`, `ComparisonSlider` | `tools-image/src/ui/tool_render.rs` (comparison) | file list and output card drawn inline |
+| Window size | per kind in `apps/desktop/src/main/*.ts` `windows.open({… width, height})` | one size per kind in `crates/shell/src/kinds.rs` | 17 of 20 measured differ (01 §3); no per-mode sizes, no remembered bounds |
+
+### 4.2 Every screen: spec, Electron component, Rust component
+
+The layout of each screen (regions, controls, menus, states, keys) is specified once in `docs/design/screens/*.md`
+under its S-id; both apps implement that spec. "Spec size" is the `Window:` line of the spec; "Rust size" is the
+default in `crates/shell/src/kinds.rs`. Screens drawn inside another window have no size of their own.
+
+| S-id | Screen | Spec size | Electron component (`packages/ui-dom/src/…`) | Rust component | Rust size | Rust state |
+|---|---|---|---|---|---|---|
+| S-SHELL-01 | Main window | 900×720 | `main-window/empty-state.tsx`<br>`main-window/main-window.tsx` | `domain/main-window/ui/window.rs` | 1000×700 | built, E2E |
+| S-SHELL-02 | Main navigation menu and submenus | — | `main-window/menu-view.tsx`<br>`main-window/navigation.tsx` | `domain/main-window/ui/popups.rs` | inside parent | built, E2E |
+| S-SHELL-03 | Tools grid flyout | — | `main-window/navigation.tsx` | `domain/main-window/ui/tools.rs` | 520×420 | built, E2E |
+| S-SHELL-04 | Tray icon and tray menu | — | — | `domain/tray/menu.rs` | inside parent | built, E2E |
+| S-SHELL-05 | Start screen (welcome) | 1000×720 | `app-windows/start-screen.tsx` | `shell/app_windows/start_screen.rs` | 720×520 | built, E2E |
+| S-SHELL-06 | About | 920×540 | `app-windows/about.tsx` | `shell/app_windows/about.rs` | 520×420 | built, E2E |
+| S-SHELL-07 | Debug log | 850×600 | `app-windows/debug-log.tsx` | `core/logs/ui/window.rs` | 800×500 | built, E2E |
+| S-SHELL-08 | Toast notification | 400×300 | `notification/toast.tsx` | `core/notifications/ui/window.rs` | 320×96 | built, E2E |
+| S-SHELL-09 | Actions toolbar | see spec | `actions-toolbar/actions-toolbar-window.tsx` | `domain/actions-toolbar/controller.rs` | 480×64 | built, E2E |
+| S-SHELL-10 | Actions toolbar editor | 620×570 | `actions-toolbar/actions-toolbar-editor.tsx` | `domain/actions-toolbar/ui/window.rs` | 640×480 | built, E2E |
+| S-SHELL-11 | Drag-and-drop upload window | see spec | `upload/drop-window.tsx` | `domain/tasks/ui/upload_shell.rs` | 256×256 | built, no E2E |
+| S-SHELL-12 | Quick task menu (popup) | — | `pipeline/quick-task-menu.tsx` | — | 320×360 | built, E2E |
+| S-SHELL-13 | Quick task menu editor | 760×640 | `actions-toolbar/quick-task-editor.tsx` | `domain/actions-toolbar/ui/window.rs` | 640×480 | built, E2E |
+| S-CAP-01 | Region capture overlay | see spec | `capture/region-overlay/annotation-toolbar.tsx`<br>`capture/region-overlay/region-overlay.tsx` | `domain/capture/ui/overlay.rs` | inside parent | built, no E2E |
+| S-CAP-02 | Screen color picker overlay | see spec | `tools/color-picker/screen-color-picker-window.tsx` | `domain/tools-screen/ui/window.rs` | 800×600 | built, E2E |
+| S-CAP-03 | Scrolling capture window | 900×650 | `capture/scrolling/scrolling-capture-window.tsx` | `domain/scrolling/ui/window.rs` | 520×620 | built, E2E |
+| S-CAP-04 | Scrolling capture region border | — | — | `domain/scrolling/ui/window.rs` | 800×600 | built, no E2E |
+| S-CAP-05 | Auto capture window | 460×430 | `capture/auto-capture/auto-capture-window.tsx` | `domain/auto-capture/ui/window.rs` | 520×420 | built, E2E |
+| S-REC-01 | Screen recording window (recorder bar during recording) | see spec | `recording/recorder-bar.tsx` | `domain/recording/ui/window.rs` | 420×64 | built, E2E |
+| S-REC-02 | Recorder setup bar (built-in recorder) | see spec | `recording/recorder-setup.tsx` | `domain/recording/ui/window.rs` | 800×140 | built, no E2E |
+| S-REC-03 | Screen recording options (FFmpeg) | 940×720 | `settings/ffmpeg/ffmpeg-options-window.tsx` | `domain/recording/ui/window.rs` | 940×720 | built, E2E |
+| S-SET-01 | Application settings | 950×720 | `onboarding/checklist-list.tsx`<br>`settings/application/application-settings.tsx` | `core/settings/ui/window.rs` | 1000×700 | built, E2E |
+| S-SET-01a | Clipboard format editor overlay | — | `settings/application/clipboard-formats-editor.tsx` | `core/settings/ui/render_editors.rs` | inside parent | built, E2E |
+| S-SET-02 | Task settings (default task and per-workflow) | 950×720 | `settings/kit/settings-shell.tsx`<br>`settings/task/editors.tsx` | `domain/workflows/ui/task_window.rs` | 950×720 | built, E2E |
+| S-SET-02a | Action editor | — | `settings/task/editors.tsx` | `domain/workflows/ui/task_editors.rs` | inside parent | built, E2E |
+| S-SET-02b | Watch folder editor | — | `settings/task/editors.tsx` | `domain/workflows/ui/task_editors.rs` | inside parent | built, E2E |
+| S-SET-02c | Notification buttons editor | — | `settings/task/editors.tsx` | `domain/workflows/ui/task_editors.rs` | inside parent | built, E2E |
+| S-SET-02d | Image editor toolbar editor | — | `editor/toolbar/toolbar-customization.tsx` | — | inside parent | **missing** |
+| S-SET-03 | Hotkey settings | 680×600 | `settings/workflows/hotkey-settings.tsx` | `domain/workflows/ui/hotkey_window.rs` | 950×600 | built, E2E |
+| S-PIPE-01 | After capture | 1040×680 | `pipeline/after-capture.tsx`<br>`pipeline/preview-surface.tsx` | — | 1040×680 | built, E2E |
+| S-PIPE-02 | Before upload | 900×560 | `pipeline/before-upload.tsx` | `domain/tasks/ui/render.rs` | 900×560 | built, no E2E |
+| S-PIPE-03 | After upload (upload complete) | 940×580 | `upload/after-upload-window.tsx` | `domain/tasks/ui/after_upload.rs` | 560×420 | built, E2E |
+| S-PIPE-04 | File exists ("How should the file be saved?") | see spec | `pipeline/file-exists.tsx` | `domain/tasks/ui/window.rs` | 580×320 | built, E2E |
+| S-PIPE-05 | Large file upload warning | see spec | `pipeline/upload-confirm.tsx` | `domain/tasks/ui/window.rs` | 440×200 | built, no E2E |
+| S-PIPE-06 | Multi-file upload confirmation | see spec | `pipeline/upload-confirm.tsx` | `domain/tasks/ui/render.rs` | inside parent | built, no E2E |
+| S-UPL-01 | Clipboard upload (clipboard content viewer) | 620×500 | `upload/entry-windows.tsx` | `domain/tasks/ui/upload_shell.rs` | 620×500 | built, E2E |
+| S-UPL-02 | URL upload | see spec | `upload/entry-windows.tsx` | `domain/tasks/ui/upload_shell.rs` | 620×260 | built, no E2E |
+| S-UPL-03 | Shorten URL | see spec | `upload/entry-windows.tsx` | `domain/tasks/ui/upload_windows.rs` | inside parent | built, E2E |
+| S-UPL-04 | Text upload | 680×560 | `upload/entry-windows.tsx` | `domain/tasks/ui/upload_shell.rs` | 680×560 | built, no E2E |
+| S-DEST-01 | Destination settings | 1100×760 | `settings/destinations/destination-settings.tsx`<br>`settings/destinations/editors.tsx` | — | inside parent | **missing** |
+| S-DEST-02 | OAuth authorization (loopback listener) | see spec | `settings/destinations/editors.tsx` | — | inside parent | **missing** |
+| S-DEST-03 | Send email | 620×480 | `upload/option-windows.tsx` | — | inside parent | **missing** |
+| S-DEST-04 | YouTube video options | 600×460 | `upload/option-windows.tsx` | — | inside parent | **missing** |
+| S-DEST-05 | Upload response | 820×600 | `upload/response-window.tsx` | `domain/tasks/ui/upload_shell.rs` | 640×480 | built, E2E |
+| S-DEST-06 | Select (custom uploader `{select:…}` prompt) | see spec | `dialogs/parser-select.tsx` | — | inside parent | **missing** |
+| S-DEST-07 | Remote storage browser | 1000×650 | `tools/remote-storage/remote-storage-browser.tsx` | `domain/remote-storage/ui/window.rs` | 900×600 | built, no E2E |
+| S-CU-01 | Custom uploader settings | 1120×760 | `settings/custom-uploaders/custom-uploader-settings.tsx`<br>`settings/custom-uploaders/variable-field.tsx` | — | inside parent | **missing** |
+| S-CU-01a | Test URL syntax overlay | — | `settings/custom-uploaders/custom-uploader-settings.tsx` | — | inside parent | **missing** |
+| S-ED-01 | Editor window and editor view | see spec | `editor/background/background-panel.tsx`<br>`editor/canvas/editor-canvas.tsx` | — | 1200×800 | built, E2E |
+| S-ED-02 | Start screen (editor) | — | `editor/session/dialogs.tsx` | `domain/editor/ui/start.rs` | inside parent | built, E2E |
+| S-ED-03 | New image | — | `editor/session/dialogs.tsx` | `domain/editor/ui/start.rs` | inside parent | built, E2E |
+| S-ED-04 | Exit confirmation | — | `editor/session/dialogs.tsx` | `domain/editor/ui/panels.rs` | inside parent | built, E2E |
+| S-ED-05 | Insert image | — | `editor/pickers/insert-image.tsx` | `domain/editor/ui/panels.rs` | inside parent | built, E2E |
+| S-ED-06 | Emoji picker | — | `editor/pickers/emoji-picker.tsx` | `domain/editor/ui/panels.rs` | inside parent | built, E2E |
+| S-ED-07 | Effect browser panel and effect parameter dialog | — | `editor/effects/effect-parameters.tsx`<br>`editor/effects/effects-browser.tsx` | `domain/editor/ui/panels.rs` | inside parent | built, E2E |
+| S-ED-08 | Customize toolbar | — | `editor/toolbar/toolbar-customization.tsx` | `domain/editor/ui/bars.rs` | inside parent | built, E2E |
+| S-FX-01 | Image effects | 1180×760 | `image-effects/image-effects-window.tsx`<br>`image-effects/param-editors.tsx` | — | 1000×700 | built, E2E |
+| S-FX-02 | Package image effect | see spec | `image-effects/packager-dialog.tsx` | `domain/effects/ui/render.rs` | inside parent | built, E2E |
+| S-FX-03 | Confirmation (image effects) | see spec | `image-effects/packager-dialog.tsx` | `domain/effects/ui/render.rs` | inside parent | built, E2E |
+| S-HIST-01 | History | 1300×700 | `history/history-window.tsx`<br>`history/modals.tsx` | `domain/history/ui/window.rs` | 1000×700 | built, no E2E |
+| S-HIST-02 | Image history | 1100×720 | `history/image-history-window.tsx`<br>`history/modals.tsx` | `domain/history/ui/window.rs` | 1000×700 | built, no E2E |
+| S-TOOL-01 | Image combiner | 980×650 | `tools/image-tools/batch-tool-window.tsx`<br>`tools/image-tools/image-batch-windows.tsx` | `domain/tools-image/ui/window.rs` | 760×640 | built, E2E |
+| S-TOOL-02 | Image splitter | see spec | `tools/image-tools/image-single-windows.tsx` | `domain/tools-image/ui/window.rs` | 760×640 | built, E2E |
+| S-TOOL-03 | Image resizer | 1180×650 | `tools/image-tools/image-batch-windows.tsx` | `domain/tools-image/ui/window.rs` | 760×640 | built, E2E |
+| S-TOOL-04 | Image converter | 1180×650 | `tools/image-tools/image-batch-windows.tsx` | `domain/tools-image/ui/window.rs` | 760×640 | built, E2E |
+| S-TOOL-05 | Image watermark | 1220×700 | `tools/image-tools/image-batch-windows.tsx` | `domain/tools-image/ui/window.rs` | 760×640 | built, E2E |
+| S-TOOL-06 | Image thumbnailer | 900×590 | `tools/image-tools/image-batch-windows.tsx` | `domain/tools-image/ui/window.rs` | 760×640 | built, E2E |
+| S-TOOL-07 | Image comparer | 1180×760 | `tools/image-tools/image-single-windows.tsx` | `domain/tools-image/ui/window.rs` | 900×640 | built, E2E |
+| S-TOOL-08 | Icon converter | 860×570 | `tools/image-tools/image-single-windows.tsx` | `domain/tools-image/ui/window.rs` | 640×480 | built, E2E |
+| S-TOOL-09 | Background remover | 1080×720 | `tools/background-remover/background-remover-window.tsx` | `domain/tools-image/ui/window.rs` | 900×640 | built, E2E |
+| S-TOOL-10 | OCR | 940×600 | `tools/ocr/ocr-window.tsx` | `domain/tools-data/ocr/ui/window.rs` | 900×640 | built, E2E |
+| S-TOOL-11 | QR code | 940×610 | `tools/qr-code/qr-code-window.tsx` | `domain/tools-data/qr/ui/window.rs` | 760×560 | built, E2E |
+| S-TOOL-12 | Metadata | 900×650 | `tools/metadata/metadata-window.tsx` | `domain/tools-data/metadata/ui/window.rs` | 760×560 | built, E2E |
+| S-TOOL-13 | Analyze image | 1000×650 | `tools/analyze-image/analyze-image-windows.tsx` | `domain/tools-image/ui/window.rs` | 900×640 | built, E2E |
+| S-TOOL-13a | Analyze image options | — | `tools/analyze-image/analyze-image-windows.tsx` | `domain/tools-image/ui/analyze_render.rs` | 480×360 | built, E2E |
+| S-PIN-01 | Pin to screen — startup | see spec | `pin/pin-startup.tsx` | `domain/pin/ui/window.rs` | 480×320 | built, E2E |
+| S-PIN-02 | Pinned image window | see spec | `pin/pinned-window.tsx` | `domain/pin/ui/window.rs` | 400×300 | built, E2E |
+| S-PIN-03 | Pin to screen options | 760×560 | `pin/pin-options.tsx` | `domain/pin/ui/window.rs` | 480×960 | built, E2E |
+| S-VIEW-01 | Image viewer | see spec | `image-viewer/image-viewer-window.tsx` | `domain/viewer/ui/window.rs` | 900×700 | built, E2E |
+| S-TOOL-14 | Video converter | 850×475 | `tools/video-converter/video-converter-window.tsx` | `domain/tools-video/ui/converter.rs` | 760×640 | built, E2E |
+| S-TOOL-15 | Video trimmer | 900×720 | `tools/video-trimmer/video-trimmer-window.tsx` | `domain/tools-video/ui/trimmer.rs` | 900×640 | built, E2E |
+| S-TOOL-16 | Video thumbnailer | 900×650 | `tools/video-thumbnailer/video-thumbnailer-window.tsx` | `domain/tools-video/ui/thumbnailer.rs` | 760×640 | built, E2E |
+| S-TOOL-17 | Video player | 960×600 | `tools/video-player/video-player-window.tsx` | `domain/tools-video/ui/player.rs` | 900×600 | built, E2E |
+| S-TOOL-18 | Animated GIF maker | 1120×650 | `tools/gif-maker/gif-maker-window.tsx` | `domain/tools-video/ui/gif_maker.rs` | 760×640 | built, E2E |
+| S-TOOL-19 | Animated GIF trimmer | 900×720 | `tools/gif-trimmer/gif-trimmer-window.tsx` | `domain/tools-video/ui/gif_trimmer.rs` | 900×640 | built, E2E |
+| S-TOOL-20 | Hash checker | see spec | `tools/hash-checker/hash-checker-window.tsx` | `domain/tools-data/hash/ui/window.rs` | 760×560 | built, E2E |
+| S-TOOL-21 | Directory indexer | 980×680 | `tools/directory-indexer/directory-indexer-window.tsx` | `domain/tools-data/indexer/ui/window.rs` | 760×560 | built, E2E |
+| S-TOOL-22 | Borderless window | see spec | `tools/window-tools/window-tools-windows.tsx` | `domain/tools-screen/ui/system_window.rs` | 640×480 | built, E2E |
+| S-TOOL-23 | Inspect window (+ picker overlay) | 940×650 | `tools/window-tools/window-tools-windows.tsx` | `domain/tools-screen/ui/system_window.rs` | 760×560 | built, E2E |
+| S-TOOL-24 | Ruler | see spec | `tools/ruler/ruler-window.tsx` | `domain/tools-screen/ui/window.rs` | 600×100 | built, E2E |
+| S-TOOL-25 | Mouse highlighter | see spec | `tools/mouse-highlighter/mouse-highlighter-windows.tsx` | `domain/tools-screen/ui/window.rs` | 480×320 | built, E2E |
+| S-TOOL-26 | Clipboard viewer | 900×580 | `tools/clipboard-viewer/clipboard-viewer-window.tsx` | `domain/tools-screen/ui/system_window.rs` | 760×560 | built, E2E |
+| S-TOOL-27 | Monitor test | see spec | `tools/monitor-test/monitor-test-window.tsx` | `domain/tools-screen/ui/system_window.rs` | 640×480 | built, E2E |
+| S-TOOL-28 | Network monitor | 1080×760 | `tools/network-monitor/network-monitor-window.tsx` | `domain/tools-screen/ui/system_window.rs` | 760×520 | built, E2E |
+| S-COM-01 | Message box | see spec | `dialogs/message-box.tsx` | `shell/prompts_view.rs` | 480×180 | built, no E2E |
+| S-COM-02 | Input box | 520×120 | `dialogs/input-box.tsx` | `shell/prompts_view.rs` | inside parent | built, no E2E |
+| S-COM-03 | Output box | 900×650 | `dialogs/output-box.tsx` | `shell/prompts_view.rs` | inside parent | built, no E2E |
+| S-COM-04 | Error window | 760×560 | `dialogs/error-window.tsx` | `shell/prompts_view.rs` | inside parent | built, no E2E |
+| S-COM-05 | Select box | — | `dialogs/select-box.tsx` | `shell/prompts_view.rs` | inside parent | built, no E2E |
+| S-COM-06 | Color picker | see spec | `tools/color-picker/color-picker-window.tsx` | `domain/tools-screen/ui/window.rs` | 790×520 | built, E2E |
+| S-COM-07 | Print options | see spec | `print/print-windows.tsx` | `domain/print/ui/window.rs` | 470×360 | built, no E2E |
+| S-COM-07a | Print preview | — | `print/print-windows.tsx` | `domain/print/ui/preview_render.rs` | 850×900 | built, no E2E |
+| S-COM-08 | Update available | see spec | `update/update-message-window.tsx` | — | 400×240 | **missing** |
+| S-COM-09 | File downloader | 560×310 | `tools/ffmpeg/ffmpeg-windows.tsx` | `domain/recording/ui/window.rs` | 560×310 | built, no E2E |
+| S-COM-10 | Notification (toast) window | — | `notification/toast.tsx` | `core/notifications/ui/render.rs` | inside parent | unclear (toast?) |
+| S-NEW-01 | Permissions onboarding (first run) | — | `onboarding/checklist.tsx`<br>`onboarding/onboarding.tsx` | `core/permissions/ui/window.rs` | 720×560 | built, no E2E |
+| S-NEW-02 | Checklist page (application settings) | — | `onboarding/checklist-page.tsx`<br>`onboarding/checklist.tsx` | `core/permissions/ui/checklist.rs` | 520×360 | built, E2E |
+| S-NEW-03 | Import from an existing ShareX | — | `settings/import-report/import-wizard.tsx` | `core/settings/ui/windows.rs` | 640×520 | built, no E2E |
+| S-NEW-04 | Import report | — | `settings/import-report/import-report.tsx`<br>`settings/import-report/import-wizard.tsx` | `core/settings/ui/windows.rs` | 640×700 | built, no E2E |
+| S-NEW-05 | macOS application menu, Dock menu; Linux tray fallback | — | — | `domain/tray/app_menu.rs` | inside parent | built, no E2E |
+| S-NEW-06 | FFmpeg missing prompt | — | `tools/ffmpeg/ffmpeg-windows.tsx` | `domain/recording/ui/ffmpeg_prompt.rs` | inside parent | built, no E2E |
+| S-NEW-09 | OCR language packs | — | `tools/ocr/ocr-packs-window.tsx` | `domain/tools-data/ocr/ui/window.rs` | 640×480 | built, E2E |
+| S-NEW-10 | Server trust prompt (FTPS / SFTP) | — | `upload/server-trust-prompt.tsx` | — | inside parent | **missing** |
+
+## 5. Shared (reusable) components
+
+### 5.1 Electron primitives → Rust `ui-kit`
+
+| Electron (`packages/ui-dom/src/primitives`) | Rust (`crates/ui-kit/src/widgets`) | State |
+|---|---|---|
+| `button.tsx` `Button` | `mod.rs` `button` (`ButtonVariant`) | ✓ |
+| `icon-button.tsx` `IconButton` | `surfaces.rs` `icon_button`, `icon_button_sized` | ✓ |
+| `icon.tsx` `Icon` (+ `generated/icon-paths.ts`, `lucide-icon-paths.ts`) | `crates/ui-kit/src/icons` | ✓ |
+| `collections.tsx` `Tabs` | `collections.rs` `tabs` | ✓ |
+| `collections.tsx` `ListBox` | `collections.rs` `list_box`, `virtual_list` | ✓ |
+| `collections.tsx` `Tree` | `collections.rs` `tree` | ✓ |
+| `collections.tsx` `Toolbar` | `collections.rs` `toolbar` | ✓ |
+| `collections.tsx` `Menu` | `collections.rs` `menu_list`, `context_menu`; `pickers.rs` `click_menu` | ✓ |
+| `collections.tsx` `SettingsNavigation` | `collections.rs` `settings_navigation` | ✓ |
+| `dialog.tsx` `WindowFrame`, `Dialog` | `dialog.rs` `window_frame`, `dialog`, `message_dialog` | ✓ |
+| `fields.tsx` `TextField`, `TextArea`, `NumberField`, `Select` | `fields.rs` `text_field`, `text_area`, `number_field`, `select` | ✓ |
+| `fields.tsx` `Checkbox` | `mod.rs` `toggle` (`ToggleKind`) | ✓ |
+| `fields.tsx` `Radio` | `surfaces.rs` `radio`, `radio_group` | ✓ |
+| `switch.tsx` `Switch`, `LabeledSwitchRow` | `mod.rs` `toggle`; `surfaces.rs` `labeled_switch_row` | ✓ |
+| `misc.tsx` `Separator`, `Capsule`, `ProgressBar`, `Slider`, `ColorInput` | `surfaces.rs` `separator`, `capsule`; `mod.rs` `progress_bar`; `fields.rs` `slider`, `color_input` | ✓ |
+| `surfaces.tsx` `Tile`, `Card`, `PanelHead`, `StatusBar`, `StatusIcon`, `EmptyBlock`, `Kbd` | `surfaces.rs` `tile`, `card`, `panel_head`, `status_bar`, `status_icon`, `empty_block`, `kbd` | ✓ |
+| `surfaces.tsx` `HeadContent` | probably `surfaces.rs` `heading_block` | check against the `$TS` component |
+| `hover-hint.tsx` `HoverHints` (delayed custom hint overlay) | egui `on_hover_text` only | **not built** (`handoffs/R5-05.md` hover-hint#3, #4) |
+| `packages/tokens` (colours, spacing, radius, type) | `crates/ui-kit/src/theme` (generated by `cargo xtask gen-theme`) | ✓ (23 generated tokens are not used yet) |
+
+Rust-only widgets, which Electron drew inside screens: `autocomplete`, `virtual_list`, `choice_grid`, `swatch_row`,
+`color_panel` (editor pickers), `image_canvas` (editor, viewer, pin), `floating_bar` (editor bars), `icon_tile`,
+`logo_badge`, `rule`.
+
+### 5.2 Area kits
+
+| Electron kit | Components | Rust | State |
+|---|---|---|---|
+| `settings/kit/` | `SettingsShell`, `ControlView`, `CardAction`, `CardActionSlot` | `settings/src/ui/render.rs`, `render_editors.rs`; `workflows/src/ui/task_render.rs`, `task_editors.rs` | two renderers for the same control model; `CardAction` (service cards) **missing** with the destination settings |
+| `tools/kit/tool-kit.tsx` | `ToolRow`, `Seg`, `BrowseField` | `actions-toolbar/src/ui/widgets.rs`, `print/src/ui/widgets.rs`, `tools-data/src/data_tools/ui/kit.rs`, `tools-image/src/ui/widgets.rs`, `tools-screen/src/ui/widgets.rs` | **duplicated 5 times**: the same `render_text`, `render_button`, `render_check`, `render_select`, `render_field`, `render_number`, `render_radio` wrappers (92–317 lines each) |
+| `tools/image-tools/batch-kit.tsx` | `FileListPanel`, `OutputCard`, `ComparisonSlider` | `tools-image/src/ui/tool_render.rs` | inline, not a kit |
+| `editor/options/pickers.tsx` | `ChoicePicker`, `ToggleButton`, `StrengthSlider` | `ui-kit` `choice_grid`; editor `bars_render.rs` | ✓ |
+
+## 6. Screen-specific components, area by area
+
+| Electron `packages/ui-dom/src/…` (`.tsx` files) | Rust UI (files, lines) | Missing in Rust |
+|---|---|---|
+| `main-window/` (7): `main-window`, `navigation`, `menu-view`, `flyout`, `thumbnail-grid`, `title-bar`, `empty-state` | `main-window/src/ui` (11, 2,892): `window`, `grid`, `popups`, `tools`, `render`, … | real thumbnails, DisableUpload menu data |
+| `app-windows/` (3): `about`, `debug-log`, `start-screen` | `crates/shell/src/app_windows/{about,start_screen}.rs`; `logs/src/ui` (3, 317) | — |
+| `notification/` (1): `toast` | `notifications/src/ui` (5, 468), `crates/shell/src/toasts.rs` | toast click actions in E2E |
+| `onboarding/` (4): `onboarding`, `checklist`, `checklist-list`, `checklist-page` | `permissions/src/ui` (6, 866) | — |
+| `dialogs/` (6): `message-box`, `input-box`, `output-box`, `error-window`, `select-box`, `parser-select` | `crates/shell/src/prompts_view.rs` (416) | the upload feature's `DialogHost` (G3) |
+| `capture/` (4): `region-overlay`, `annotation-toolbar`, `auto-capture-window`, `scrolling-capture-window` | `capture/src/ui` (6, 1,677), `auto-capture/src/ui` (4, 442), `scrolling/src/ui` (4, 647) | — |
+| `pipeline/` (7): `after-capture`, `before-upload`, `file-exists`, `quick-task-menu`, `upload-confirm`, `image-effects-choice`, `preview-surface` | `tasks/src/ui` (10, 3,338) | the pipeline never opens quick task / after capture (G13) |
+| `upload/` (6): `after-upload-window`, `drop-window`, `entry-windows`, `option-windows`, `response-window`, `server-trust-prompt` | `tasks/src/ui/{after_upload,upload_shell,upload_windows}.rs` | `option-windows` (email, YouTube) and `server-trust-prompt` (G3) |
+| `settings/` (21): application, backup, import, task, hotkeys, ffmpeg options, **destinations (3)**, **custom-uploaders (3)** | `settings/src/ui` (11, 2,848), `workflows/src/ui` (11, 3,035), `recording/src/ui/ffmpeg_options.rs` | **`destinations/{destination-settings,editors,service-cards}`, `custom-uploaders/{custom-uploader-settings,key-value-editor,variable-field}`** (G1) |
+| `editor/` (20) | `editor/src/ui` (17, 5,766) | colour eyedropper; toolbar customisation saved (G9) |
+| `image-effects/` (3), `image-viewer/` (1), `pin/` (3) | `effects/src/ui` (4, 2,075), `viewer/src/ui` (5, 562), `pin/src/ui` (5, 1,107) | — |
+| `history/` (4): `history-window`, `image-history-window`, `modals`, `use-history-actions` | `history/src/ui` (4, 1,919) | E2E |
+| `recording/` (2): `recorder-bar`, `recorder-setup` | `recording/src/ui` (7, 3,068) | — |
+| `print/` (1) | `print/src/ui` (7, 819) | — |
+| `actions-toolbar/` (3) | `actions-toolbar/src/ui` (9, 1,681) | — |
+| `tools/` (29) | `tools-image/src/ui` (11, 5,063), `tools-data/src/*/ui` (4,122), `tools-screen/src/ui` (22, 4,485), `tools-video/src/ui` (8, 2,959), `remote-storage/src/ui` (4, 993) | inspect picker replaced (deviation) |
+| `update/` (1): `update-message-window` | — | **the whole window** (G7) |
+| `theme/` (1) | `crates/ui-kit/src/theme` | — |
+
+## 7. Step by step: what to implement next to make the app fully usable (macOS)
+
+Rules for every step: port the `$TS` tests of the step first and show them fail; reuse `ui-kit` widgets (add a
+widget there first if one is missing, never inside the screen); keep `render_*` functions free of decisions; one
+commit per step with `cargo xtask ci` green (convention §17.2). "Port from" names the `$TS` source on `6f1119d1`.
+
+### 7.0 The whole picture
+
+Legend used in every diagram below: `✓` works today · `~` built but not proven end to end · `✗` broken ·
+`[B1]` built or proven in that step.
+
+**Where each stage lands in the app** (top: what the user sees; bottom: the code layers under it):
+
+```
+                             ShareX (Rust) on macOS · where each stage lands
+┌─ WHAT THE USER SEES ───────────────────────────────────────────────────────────────────────────────────┐
+│                                                                                                        │
+│ ┌ Menu bar / tray / Dock ──┐   ┌ Main window ────────────────────────────────────────────────────────┐ │
+│ │ tray menu            ✓   │   │ nav: Capture ▸ Upload ▸ Workflows ▸ Tools ▸  ✓   thumbnails  [B4]   │ │
+│ │ disable hotkeys    [B3]  │   │ History… [B5]   Destination settings… [C1]   toasts      [B6]       │ │
+│ └──────────────────────────┘   └─────────────────────────────────────────────────────────────────────┘ │
+│                                                                                                        │
+│ ┌ Capture ───────────────┐    ┌ After capture ──────────┐    ┌ Upload ───────────────────────────────┐ │
+│ │ region overlay      ✓  │ ─► │ quick task menu    [B1] │ ─► │ destination settings          [C1]    │ │
+│ │ hotkey → job      [B2] │    │ after-capture win  [B1] │    │ custom uploader settings      [C2]    │ │
+│ │ scrolling / auto  [D3] │    │ file exists         ✓   │    │ OAuth sign-in                 [C3]    │ │
+│ │ screen recording  [D1] │    │ editor/effects/pin  ✓   │    │ prompts: input/email/YT/trust [C4]    │ │
+│ └────────────────────────┘    └─────────────────────────┘    │ 78 destinations: code ✓, E2E  [C5]    │ │
+│                                                              └───────────────────────────────────────┘ │
+│                                                                                                        │
+│ ┌ History ────────────┐   ┌ Tools (32) ──────────────────┐   ┌ Settings ────────────────────────────┐  │
+│ │ history        [B5] │   │ image ✓   data ✓   screen ✓  │   │ application     ~   editors [E1]     │  │
+│ │ image history  [B5] │   │ video windows ✓, jobs  [B3]  │   │ task settings   ~   editors [E1]     │  │
+│ └─────────────────────┘   │ OCR / bg remover       [D5]  │   │ hotkeys ✓       update window [E4]   │  │
+│                           │ all tools E2E          [D4]  │   └──────────────────────────────────────┘  │
+│                           └──────────────────────────────┘                                             │
+│                                                                                                        │
+├─ CORE: features + kernel ──────────────────────────────────────────────────────────────────────────────┤
+│ jobs + capabilities [B2,B3]    task pipeline [B1]    upload engine ✓ + DialogHost [C4]                 │
+│ OS integration [E5]            CLI verbs [E6]        shared form kit [E2]                              │
+├─ PLATFORM: crates/platform (macOS) ────────────────────────────────────────────────────────────────────┤
+│ capture ✓ hotkeys ✓ tray ✓ keychain ✓ http/ftp/sftp/smtp/oauth ✓  │ OCR ML hooks camera audio  [D5]    │
+│                                                                    │ updater [E4]  integration [E5]    │
+├─ QUALITY GATE ─────────────────────────────────────────────────────────────────────────────────────────┤
+│ [A] it compiles, gates green, coverage honest        [F] it looks like Electron: sizes + pixels        │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+**The road to release** (A–F are this section; 6 and 7 are the phases in [05](05-remaining-work.md)):
+
+```
+ TODAY
+   │
+   ├─[A] Baseline ──────── build compiles, gates green, honest numbers        (nothing new for the user)
+   │
+   ├─[B] Core loop ─────── hotkey → capture → ask → save → thumbnail → history   ══► milestone M3
+   │                                                       ── usable for local screenshots from here
+   ├─[C] Uploads ───────── set up a destination, sign in, upload, copy the URL   ══► milestone M5
+   │                                                       ── usable for daily ShareX work from here
+   ├─[D] Media + tools ─── recording, scrolling capture, video tools, OCR        ══► milestone M6
+   │
+   ├─[E] Complete ──────── settings editors, update, Finder integration, CLI     ══► feature-complete on macOS
+   │
+   ├─[F] Same look ─────── window sizes + pixel diff vs 286 Electron screenshots  ══► macOS parity (M7, R9-15)
+   │
+   ├─[6] Windows + Linux ─ backends, every E2E suite on 3 OSes                   ══► milestone M8
+   │
+   └─[7] Release ───────── installers, signing + notarization, soak, audit       ══► v2.0.0, merge to main
+```
+
+### Stage A · A trustworthy baseline (do first, ½ day)
+
+Stage A touches the developer pipeline, not the app:
+
+```
+┌──────┐    ┌ cargo test ────────────┐    ┌ xtask gates ────────────┐    ┌ xtask trace ──────────────┐
+│ code │ ─► │ ✗ toolbar_host.rs:306  │ ─► │ ✗ ui-rule      4        │ ─► │ ✗ counts 308 panic! stubs │
+└──────┘    │   missing import  [A1] │    │ ✗ comments    97   [A2] │    │   as coverage        [A3] │
+            └────────────────────────┘    └─────────────────────────┘    └───────────────────────────┘
+                                                                                      └──► numbers you can trust
+```
+
+| Step | Do | Port from / where | Done when | Result (2026-11-29, macOS) |
+|---|---|---|---|---|
+| A1 | Add the missing `use sx_contracts::flags::{AfterCaptureTasks, AfterUploadTasks};` to the test module | `apps/desktop/src/toolbar_host.rs:293` | `cargo test --workspace --no-fail-fast` exit 0 | **Done.** Exit 0: 509 test binaries, 4,072 passed, 0 failed, 8 ignored |
+| A2 | Fix the 4 `ui-rule` and 97 `comments` violations. `cargo xtask ci` runs `fmt` and `clippy` first, so also fix what they report: `cargo fmt --check` (103 files) and 8 clippy errors in 6 files | files listed by `cargo xtask ui-rule`, `comments`, `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings` (also with `-p sharex-desktop --features e2e`) | all four exit 0 | **Done.** `ui-rule` 0 (228 files), `comments` 0 (1,757 files, 0 baseline), `fmt` 0, clippy 0 on both builds. Formatting added 10 more comment findings, fixed too |
+| A3 | `trace` gives no coverage to `#[ignore]`d tests (`xtask/src/trace/tags.rs`, with tests); delete the `panic!` placeholders (their rows stay in `E2E-REPORT.md`); regenerate `docs/testing-matrix.md` | `xtask/src/trace/tags.rs`; `apps/desktop/tests/e2e/*.rs` | `cargo xtask trace --side e2e` shows the true number | **Done, but the number is 523 gaps, not ≈ 477** (was 333). 316 placeholders removed, not 308 (311 functions + a macro that made 5). Unit gaps 44 → 45 (`F-UP-26`, whose only tests are the loopback-socket suites run with `--ignored`); `trace --enforce` still 0. The committed matrix dated from 2026-11-26 and said 0 everywhere |
+| A4 | The E2E step of `cargo xtask ci` is red: triage or fix the 43 failing tests in 12 suites (list in `E2E-REPORT.md` "Known failures"). They fail the same way on a clean `7f71eb2b`, so they come from the commits of 2026-11-29 (one is a real bug: `-sandbox` creates a `Models` folder) | `apps/desktop/tests/e2e/E2E-REPORT.md` | `cargo xtask ci` exit 0 | **Open.** `ci` passes every step up to the E2E suites; I14 (no `sx-control` in a normal build) holds |
+
+How A2 and A3 were checked: `ui-rule` and `comments` were run before and after; the new `trace` rule has 6 unit tests (3 failed
+first); the +190 E2E gaps were reproduced by a second, independent script; the E2E failures were compared test by test with a
+clean `7f71eb2b` worktree (43 identical, 6 were a missing `cargo xtask fixtures build-fake-ffmpeg`, 8 were focus-dependent
+flakes that pass when their suite is re-run alone).
+
+### Stage B · Capture → save → history works like Electron
+
+What happens after the user presses a capture hotkey, and the main window at the end of stage B:
+
+```
+ hotkey ──► jobs ─────────────► capture ─────► ask the user ─────────────► save ──► main window ──► history
+            capabilities [B2]   region ✓       quick task menu      [B1]    ✓       thumbnail [B4]  windows [B5]
+            5 pending jobs [B3] overlay        after-capture window [B1]                │
+                                                                                        └──► toast + task actions [B6]
+
+┌ ShareX · main window (S-SHELL-01) after stage B ───────────────────────────────────────┐
+│ Capture ▸             │ ┌───────┐ ┌───────┐ ┌───────┐                                  │
+│ Upload ▸              │ │ thumb │ │ thumb │ │ thumb │   ← real task thumbnails [B4]    │
+│ Workflows ▸           │ └───────┘ └───────┘ └───────┘                                  │
+│ Tools ▸               │   right-click: open · copy · edit · pin · upload …  ✓          │
+│ History…        [B5]  │                                                                │
+│ Image history…  [B5]  │                                    ┌ toast ─────────────┐      │
+│ …                     │                                    │ ✓ Saved   [Open]   │ [B6] │
+│                       │                                    └────────────────────┘      │
+└────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+| Step | Do | Port from | Rust target | Reuse | Done when |
+|---|---|---|---|---|---|
+| B1 | Ask the quick task menu and the after-capture window before the task runs (G13) | `packages/core/src/services/image-pipeline-service.ts`, `features/pipeline` | `features/domain/tasks/src/pipeline/image_steps.rs` raising `AwaitKind::QuickTask` / `AfterCapture` through `libs/pipeline-plan/src/interactive.rs` | existing `tasks/src/ui/window.rs` | the 11 "after-capture question" E2E cases pass |
+| B2 | Send the capability table to `jobs.configure` at start-up (G5) | `apps/desktop/src/main/create-services.ts:274` (`createJobService({ settings, capabilities, log })`), `index.ts:1540` (`missingFeature`) | `apps/desktop/src/compose.rs` → `startup.rs` | `catalog::capabilities` | `apps/desktop/tests/e2e/jobs.rs` green |
+| B3 | Open the video windows from their jobs; DisableHotkeys (G4) | `video-tools-service.ts`, `gif-tools-service.ts`, `hotkey-service.ts` | job handlers in `features/domain/tools-video/src/{video_tools,trimmer,gif}/mod.rs` (the crate's `Feature` impls), `hotkeys/src/commands.rs`; empty `features/catalog/src/pending.rs` | — | `jobs.status` reports 0 pending |
+| B4 | Main window: real task thumbnails, DisableUpload in menu data | `main-window/thumbnail-grid.tsx`, `features/thumbnails` | `main-window/src/ui/grid.rs` | `tile`, `image_canvas` | the 28 R5-09 ignored cases pass |
+| B5 | History and image history proven | `history-window.tsx`, `image-history-window.tsx`, `history-actions-service.ts`; `$TS` E2E `history-actions` (18), `history-image` (9), `history-window` (8), `history-append` (3) | `history/src/ui/*`; new `apps/desktop/tests/e2e/history_*.rs` | `list_box`, `virtual_list`, `context_menu` | `cargo xtask e2e --suite history_*` green |
+| B6 | Task queue, toasts and task actions proven | `task-actions-service.ts`, `task-completion.ts`, `notification/toast.tsx`; E2E `task-toast-actions` (17), `task-completion` (11), `task-actions` (9) | `tasks`, `notifications`; add a control hook to click a toast | — | those suites green |
+
+### Stage C · Uploads work like Electron
+
+The two settings windows to build (layouts from `docs/design/screens/05-destinations-and-custom-uploaders.md`) and the
+upload path with the prompts it can raise:
+
+```
+main nav "Destination settings…" ──► settings window, destination mode · S-DEST-01 · 1100×760        [C1]
+┌ ShareX - Destination settings ────────────────────────────────────────────────────────────────────┐
+│ Image uploaders    │ ┌ Account ─────────────────────────────────────────────────┐                 │
+│   Imgur  ◄         │ │ Status: Not configured     [Open authorization page]     │   ─► OAuth [C3] │
+│   Flickr           │ │ Authorization code: [______]  [Complete authorization]   │                 │
+│   …                │ └──────────────────────────────────────────────────────────┘                 │
+│ Text uploaders     │ ┌ Albums ───────────┐ ┌ Settings (UploadersConfig members) ───┐              │
+│ File uploaders     │ │ Upload to album ▾ │ │ ☐ option  ☐ option  [text]  [combo ▾] │              │
+│ URL shorteners     │ └───────────────────┘ └───────────────────────────────────────┘              │
+│                    │                                                                              │
+└───────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+main nav "Custom uploader settings…" ──► S-CU-01 · 1120×760                                         [C2]
+┌ Uploader library · 12 uploaders      {} My host · i.example.com ─────────────────────────────────┐
+│ [search uploaders     ]            │ Overview │ Request │ Body │ Response │ Test                 │
+│ [+ New]  [Import…]                 │   section content       Test URL syntax overlay  [C2]       │
+│ {} My host   i.example.com         │                                                             │
+│ [copy] [up] [delete] [Export all…] │                                                             │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+ task ──► upload engine ✓ ──► destination code ✓ (78) ──► needs an answer? ──► prompt window          [C4]
+                                    │                      input · select · email · YouTube · server trust
+                                    └──► proven against the mock upload host (E2E)                     [C5]
+ debug log window: "Upload" button                                                                     [C6]
+```
+
+| Step | Do | Port from | Rust target | Reuse | Done when |
+|---|---|---|---|---|---|
+| C1 | Destination settings window: open the settings window in `destination-settings` mode at 1100×760 (min 880×620), as `$TS` does | `settings/destinations/{destination-settings,editors,service-cards}.tsx`, `uploader-config-service.ts`, `account-service.ts`; `apps/desktop/src/main/index.ts:175-182` | `features/domain/upload/src/ui/` (new: `window.rs`, `render.rs`) over the page specs in `upload/src/pages.rs`; a `DestinationSettings` kind or mode in `crates/shell/src/kinds.rs` | `settings_navigation`, the settings control renderer, **a new `ui-kit` `card_action` widget** (Electron `CardAction`) | the B-29 ignored cases pass |
+| C2 | Custom uploader settings window at 1120×760 (min 900×620) with the key-value editor, variable field and the Test URL syntax overlay | `settings/custom-uploaders/{custom-uploader-settings,key-value-editor,variable-field}.tsx`, `custom-uploader-service.ts` | `features/domain/upload/src/ui/custom.rs` over `upload/src/custom.rs` | `list_box`, `text_area`, `autocomplete` | `$TS` `custom-uploader.test.ts` (16) ported and green |
+| C3 | OAuth sign-in screen (loopback, PIN, paste code) | `features/oauth`, node `loopback-oauth-receiver.ts`, `destination-actions.ts` | `features/domain/upload/src/ui/oauth.rs`; platform `oauth` already native | `dialog`, `text_field` | sign-in E2E against the mock host |
+| C4 | Implement `DialogHost` over the shell prompts; add the email and YouTube option windows and the server-trust prompt | `upload/option-windows.tsx`, `upload/server-trust-prompt.tsx`, `dialogs/*` | `apps/desktop/src/upload_host.rs` (impl `DialogHost`), `crates/shell/src/prompts_view.rs` | `dialog`, `select`, `text_field` | prompts open from a custom uploader, e-mail, YouTube and FTPS |
+| C5 | Upload E2E against `SHAREX_E2E_UPLOAD_SERVER`: the 17 R7-16 files and the 60 B-33 cases | `$TS` `destinations` (18), `upload-entries` (13), `upload-entry-windows` (11), `destination-sharing` (8), `upload-after-flags` (8), … | `apps/desktop/tests/e2e/upload_*.rs`, `destinations*.rs` | `crates/e2e-client` | suites green; 78 destinations have a real E2E row |
+| C6 | Debug log "Upload" (G8) | `app-windows/debug-log.tsx` | `apps/desktop/src/app_host.rs:134` → `upload` text upload | — | debug-log upload case green |
+
+### Stage D · Recording, scrolling, video, tools
+
+The windows exist; stage D proves them end to end and adds the native macOS services they depend on:
+
+```
+┌ Recording ────────────┐ ┌ Scrolling / auto ────┐ ┌ Video tools ────────────┐ ┌ Tool windows (32) ───┐
+│ recorder bar+border ~ │ │ scrolling window   ~ │ │ converter · trimmer   ~ │ │ image ✓   data ✓     │
+│ FFmpeg options      ~ │ │ auto capture       ~ │ │ thumbnailer · player  ~ │ │ screen ✓             │
+│ E2E (7 files)   [D1]  │ │ E2E (13 files) [D3]  │ │ GIF maker · trimmer   ~ │ │ E2E (22 files) [D4]  │
+│ hw → sw encoder [D2]  │ └──────────────────────┘ │ E2E (13 files)  [D3]    │ └──────────────────────┘
+└───────────────────────┘                          └─────────────────────────┘
+          │ needs                                           │ needs
+          ▼                                                 ▼
+┌ crates/platform/src/native/macos ────────────────────────────────────────────────────────────────────┐
+│ camera · microphone · system audio  [D5]      OCR (Vision) · ML (Core ML / ONNX) · input hooks  [D5] │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+| Step | Do | Port from | Rust target | Done when |
+|---|---|---|---|---|
+| D1 | Recording E2E (R8-09: `recording-options` 17, `cov-c-ffmpeg-options` 11, `recording` 7, `ffmpeg-missing` 3, …) | `$TS` E2E files | `apps/desktop/tests/e2e/recording*.rs` | green with the screen-recording permission |
+| D2 | Hardware encoder falls back to software (G12) | `recording-service.ts` retry | `features/domain/recording/src/ffmpeg/supervise.rs` (where the first-frame failure is detected) | the `recording-service` retry case |
+| D3 | Scrolling, auto capture and video E2E (R8-10, 13 files) | `$TS` E2E files | `apps/desktop/tests/e2e/{scrolling,auto_capture,video}*.rs` | green |
+| D4 | Tool windows E2E (R9-13, 22 files) | `$TS` E2E files | `apps/desktop/tests/e2e/tools*.rs` | green |
+| D5 | macOS native OCR (Vision), ML (Core ML / ONNX), input hooks, media devices, system audio (G11) | node `onnx-ml-runtime.ts`, `media-device-sources.ts`, `system-audio-source.ts`; `spikes/rs6-ocr-ml` in git history | `crates/platform/src/native/macos/` | contract suites pass natively (`cargo test -p sx-platform --features native-tests`) |
+
+### Stage E · Settings, integration, updates, CLI
+
+The remaining pieces, spread over the app:
+
+```
+┌ Settings window ───────────────────────┐ ┌ Update ────────────────┐ ┌ macOS integration ───────────┐
+│ colour text box → colour picker  [E1]  │ │ "Update available"     │ │ Finder "Upload with ShareX"  │
+│ folder text box → [Browse…]      [E1]  │ │ window + updater  [E4] │ │ run at login · .sxcu files   │
+│ task settings: toolbar, destinations,  │ └────────────────────────┘ │ browser extension host  [E5] │
+│ image effects, OCR help editors  [E1]  │                            └──────────────────────────────┘
+└────────────────────────────────────────┘
+┌ Editor ───────────────────┐ ┌ Tool · print · toolbar windows ──────┐ ┌ Terminal ───────────────────────────┐
+│ customised toolbar kept   │ │ one shared form kit (sx_shell::form) │ │ sharex-cli upload / ocr / qr / hash │
+│ across restarts      [E3] │ │ instead of 5 copies           [E2]   │ │ … 14 verbs + desktop flags  [E6]    │
+└───────────────────────────┘ └──────────────────────────────────────┘ └─────────────────────────────────────┘
+ delayed hover hints on every icon button (ui-kit)                                               [E7]
+```
+
+| Step | Do | Port from | Rust target | Done when |
+|---|---|---|---|---|
+| E1 | Colour picker and folder Browse in application settings; the missing task-setting editors (toolbar, destinations, image effects, OCR help) (G10) | `settings/application/folder-editors.tsx`, `settings/task/editors.tsx` | `settings/src/ui/render.rs:144`, `workflows/src/ui/task_editors.rs:64` | no "not available yet" note on any page |
+| E2 | One shared form kit: move `Look` and the helpers of the 5 local `widgets.rs`/`kit.rs` into one module (Electron `tools/kit`: `ToolRow`, `Seg`, `BrowseField`) | `tools/kit/tool-kit.tsx` | `crates/shell/src/form.rs` (`sx_shell::form`; shell already depends on `sx-kernel` for `I18n`, and 22 features use shell) | 5 local kits and 10 `Look` copies deleted, kittests green |
+| E3 | Persist the customised editor toolbar (G9) | `editor/toolbar/toolbar-customization.tsx` | `editor/src/ui/window.rs:75` → settings | restart keeps it |
+| E4 | Update available window + updater (G7) | `update/update-message-window.tsx`, `update-service.ts` | `features/domain/update/src/ui/` (new); platform `updater` | `update-flow` (8) green |
+| E5 | Install the integration feature in the desktop app (G6) | `integration-service.ts`, `native-messaging-service.ts` | `apps/desktop/src/compose.rs` passes an `IntegrationService`; macOS login item, file types | `integration-cli`, `w3-int-integration` green |
+| E6 | The 14 `$TS` CLI verbs and the remaining desktop flags | `apps/cli/src/commands/*.ts` | `apps/cli/src/lib.rs` | the 52 `apps/cli/test` cases ported and green |
+| E7 | Delayed hover-hint overlay | `primitives/hover-hint.tsx` | `crates/ui-kit` | the deferred R5-05 cases |
+
+### Stage F · Same layout as Electron
+
+The same check repeated for every screen state that has an Electron baseline:
+
+```
+ Electron baseline (main @ 6f1119d1)    Rust screenshot, same state
+┌ s-shell-01.dark.png ───────┐     ┌ target/run/s-shell-01.png ──┐     ┌ diff ──────────┐
+│ ▒▒▒▒  ▒▒▒▒▒▒  ▒▒▒▒▒▒▒▒▒▒▒▒ │ ──► │ ▒▒▒▒  ▒▒▒▒▒▒  ▒▒▒▒▒▒▒▒▒▒▒   │ ──► │ ≤ 0.2 % pixels │
+│ ▒▒                  ▒▒▒▒▒  │     │ ▒▒                  ▒▒▒▒    │     │ threshold 8    │
+└────────────────────────────┘     └─────────────────────────────┘     └────────────────┘
+                                                                        ├─ pass → regenerate the Rust baseline
+                                                                        └─ fail → fix ui-kit first, then render_*  [F3]
+
+ window size: spec 900×720, min width 760 ──► Rust kinds.rs 1000×700 ──► align, remember bounds   [F1]
+ 286 baselines (dark + light) across 111 screens                                                  [F2]
+```
+
+| Step | Do | Done when |
+|---|---|---|
+| F1 | Per-kind default and minimum sizes from §4.2 "Spec size"; settings modes (hotkeys 680×600, destinations 1100×760, custom uploaders 1120×760); remembered bounds | a size test per kind |
+| F2 | For every screen state with a `$TS` baseline (286), screenshot the Rust screen and diff against `git show 6f1119d1:apps/desktop/e2e/visual/mac/<s-id>.<theme>.png` | ≤ 0.2 % different pixels at threshold 8 (OI-B3) |
+| F3 | Fix differences in `ui-kit` first (shared look), then the screen's `render_*` | visual suites green; owner sign-off (R9-15) |
+
+After stage F the app does on macOS what the Electron app does. Windows and Linux (lane D) and the release
+(installers, signing, soak) follow in 05 phases 6 and 7.
