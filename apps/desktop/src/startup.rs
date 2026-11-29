@@ -1,8 +1,9 @@
 //! Start-up commands after the kernel exists (architect §9.1 steps 8–10).
 //!
 //! Original: `Program.Main` after `SettingsManager.LoadAllSettings`. Ported from: `$TS apps/desktop/src/main/startup.ts`.
-//! Order: pending-job marks, settings load, hotkey options and registration, recovery scan. The tray and hotkeys exist
-//! before the main window opens, so a silent start still has both (`startup-order.test.ts`, F-APP-10).
+//! Order: capability table for the jobs, pending-job marks, settings load, hotkey options and registration, recovery
+//! scan. The tray and hotkeys exist before the main window opens, so a silent start still has both
+//! (`startup-order.test.ts`, F-APP-10).
 
 use crate::logging::Logger;
 use serde_json::json;
@@ -10,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use sx_catalog::pending_requests;
 use sx_cli_args::StartupOptions;
+use sx_contracts::capabilities::Capability;
 use sx_contracts::origin::Origin;
 use sx_kernel::{Dispatcher, Request};
 
@@ -23,9 +25,20 @@ pub struct StepResult {
 }
 
 /// Runs the start-up commands in order and logs each result. A failing step never stops the next one.
-pub fn run(dispatcher: &mut Dispatcher, options: &StartupOptions, log: &Logger) -> Vec<StepResult> {
-    // Jobs whose features are not built yet are marked pending first, so the job list is complete from the start
-    let mut requests = pending_requests(Origin::Launch);
+///
+/// `capabilities` is what this machine supports (`compose::Composed::capability_rows`).
+pub fn run(
+    dispatcher: &mut Dispatcher,
+    options: &StartupOptions,
+    capabilities: &[Capability],
+    log: &Logger,
+) -> Vec<StepResult> {
+    // The jobs feature learns what the platform can do before anything can run a job, so a hotkey registered later
+    // already refuses what the OS cannot do (Original: `createJobService({ settings, capabilities, log })`)
+    let mut requests =
+        vec![Request::new("jobs.configure", Origin::Launch).params(json!({ "capabilities": capabilities }))];
+    // Jobs whose features are not built yet are marked pending next, so the job list is complete from the start
+    requests.extend(pending_requests(Origin::Launch));
     requests.push(Request::new("settings.load", Origin::Launch).params(json!({})));
     // `-NoHotkeys` only silences the failed-hotkeys message
     requests.push(

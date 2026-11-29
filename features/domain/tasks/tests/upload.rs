@@ -8,6 +8,7 @@ use common::{Rig, rig_with, settings, solid};
 use serde_json::{Value, json};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
+use sx_contracts::cancel::Cancel;
 use sx_contracts::flags::{AfterCaptureTasks as F, AfterUploadTasks as U};
 use sx_contracts::origin::Origin;
 use sx_feature_tasks::TaskState;
@@ -36,6 +37,8 @@ struct Port {
     script: Script,
     unconfigured: Vec<String>,
     shorten_ok: bool,
+    /// Holds every upload until the task's stop token is set (a host that does not answer).
+    holds: bool,
 }
 
 impl UploadPort for Port {
@@ -43,7 +46,7 @@ impl UploadPort for Port {
         // The filter test names a destination that does not exist.
         id != "file:Nope"
     }
-    fn upload(&self, req: &UploadRequest) -> Result<Attempt, UploadError> {
+    fn upload(&self, req: &UploadRequest, cancel: &dyn Cancel) -> Result<Attempt, UploadError> {
         let mut log = self.log.lock().unwrap();
         // A destination without complete settings cannot upload.
         if self.unconfigured.contains(&req.destination) {
@@ -51,9 +54,21 @@ impl UploadPort for Port {
         }
         let attempt = log.uploads.len();
         log.uploads.push(req.clone());
+        drop(log);
+        // A host that never answers: the upload ends only when the task is stopped (or after 10 s, so a bug fails
+        // the test instead of hanging it)
+        if self.holds {
+            let held = std::time::Instant::now();
+            // Poll the stop token like the platform client does
+            while !cancel.is_cancelled() && held.elapsed() < std::time::Duration::from_secs(10) {
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+            // Out of the wait because the task stopped: the upload ends as a stop
+            return Err(UploadError::Cancelled);
+        }
         (self.script)(req, attempt)
     }
-    fn shorten(&self, url: &str, _destination: &str) -> Result<Attempt, UploadError> {
+    fn shorten(&self, url: &str, _destination: &str, _cancel: &dyn Cancel) -> Result<Attempt, UploadError> {
         self.log.lock().unwrap().shortened.push(url.to_owned());
         // A failing shortener adds its errors and gives no URL.
         if !self.shorten_ok {
@@ -67,7 +82,7 @@ impl UploadPort for Port {
             ..Attempt::default()
         })
     }
-    fn share(&self, url: &str, _destination: &str) -> Result<Attempt, UploadError> {
+    fn share(&self, url: &str, _destination: &str, _cancel: &dyn Cancel) -> Result<Attempt, UploadError> {
         self.log.lock().unwrap().shared.push(url.to_owned());
         Ok(Attempt::default())
     }
@@ -129,11 +144,24 @@ fn up_rig(
     script: impl Fn(&UploadRequest, usize) -> Result<Attempt, UploadError> + Send + Sync + 'static,
     // The scripted destinations the step uploads to.
 ) -> (Rig, Arc<Port>, Arc<UploadPipeline>) {
+    rig_on_port(flags, cfg, unconfigured, shorten_ok, false, script)
+}
+
+/// [`up_rig`] with the port's `holds` switch: `true` makes every upload wait for the stop token.
+fn rig_on_port(
+    flags: F,
+    cfg: UploadSettings,
+    unconfigured: &[&str],
+    shorten_ok: bool,
+    holds: bool,
+    script: impl Fn(&UploadRequest, usize) -> Result<Attempt, UploadError> + Send + Sync + 'static,
+) -> (Rig, Arc<Port>, Arc<UploadPipeline>) {
     let port = Arc::new(Port {
         log: Mutex::new(Log::default()),
         script: Box::new(script),
         unconfigured: unconfigured.iter().map(|s| (*s).to_owned()).collect(),
         shorten_ok,
+        holds,
     });
     // The handle comes out of the registration closure, which runs before the kernel starts.
     let handle = Arc::new(Mutex::new(None));
@@ -815,4 +843,39 @@ fn the_response_window_is_opened_for_a_task_and_the_response_text_is_kept() {
     assert_eq!(r.state().ui.response_task, Some(id));
     job(&mut r, "tasks.show_response", json!({ "task": null }));
     assert_eq!(r.state().ui.response_task, None);
+}
+
+/// Covers: [FS-04-01]
+/// Failure path: the destination does not answer; Stop (the `StopUploads` job) ends the task at once, because the port
+/// gets the task's stop token and the platform client watches it.
+#[test]
+fn a_stop_reaches_an_upload_that_is_still_in_flight() {
+    let (mut r, port, _up) = rig_on_port(F::empty(), base(), &[], true, true, |_, _| good("http://h/1"));
+    seed(&r, "/in/a.png", b"x");
+    // 1. The upload starts and the destination holds it (no pump: the step is still running)
+    r.k.dispatch_as(
+        Origin::Control,
+        "tasks.add",
+        json!({
+            "id": 1, "job": "FileUpload", "dataType": "image", "fileName": "a.png",
+            "plan": { "fixed": [{ "kind": "upload" }] },
+            "filePath": "/in/a.png", "payload": { "job": "FileUpload", "dataType": "image" },
+        }),
+    )
+    .unwrap();
+    r.wait("the upload to reach the destination", |_| {
+        port.log.lock().unwrap().uploads.len() == 1
+    });
+    // 2. Stop every task: the held upload ends and the task is Stopped well before the 10 s the port would hold
+    let stopped_at = std::time::Instant::now();
+    r.k.dispatch_as(Origin::Control, "tasks.stop_all", json!(null))
+        .unwrap();
+    r.wait("the task to stop", |r| r.task(1).state == TaskState::Stopped);
+    assert!(
+        stopped_at.elapsed() < std::time::Duration::from_secs(3),
+        "{:?}",
+        stopped_at.elapsed()
+    );
+    // 3. A stop is final: the step made no second attempt
+    assert_eq!(port.log.lock().unwrap().uploads.len(), 1);
 }

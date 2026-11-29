@@ -348,7 +348,7 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 |---|---|---|---|---|---|---|
 | a picture capture shows the image preview surface with its size badge | S-PIPE-02, F-PIPE-23 | Ignored: the pipeline does not ask the before-upload question yet and needs uploads: B-14 follow-up, B-33 | not run | not run | not run | |
 | lists the presets and cancel answers the window and the task ends | S-PIPE-01, FS-14-04 | Ignored: the image effects choice window is not asked by the pipeline yet: B-14 follow-up (effects: B-24) | not run | not run | not run | |
-| the capture tab lists the capture flags and the upload tab lists the upload flags | S-PIPE-01, F-PIPE-02 | Ignored: the pipeline does not ask the after-capture question yet: B-14 follow-up | not run | not run | not run | |
+| the capture tab lists the capture flags and the upload tab lists the upload flags | S-PIPE-01, F-PIPE-02 | The capture tab lists the capture flags (not the upload ones), the upload tab swaps to the upload flags (not the capture ones), each with its own list | pass | not run | not run | 2026-11-29 |
 | without presets the window says so | S-PIPE-01, FS-14-04 | Ignored: the image effects choice window is not asked by the pipeline yet: B-14 follow-up (effects: B-24) | not run | not run | not run | |
 
 ## cov-c-service-cards  (Rust: apps/desktop/tests/e2e/cov_c_service_cards.rs · card R5-21 · $TS: apps/desktop/e2e/cov-c-service-cards.test.ts)
@@ -439,7 +439,7 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
 | a running upload s tile has a progress bar that goes away when the task completes | S-SHELL-01, F-UI-01 | Progress bar while uploading, gone on completion. Ignored: needs capture fake (R5-10) and upload (R7-13) | not run | not run | not run | |
-| a video file s tile has the play badge and its right click opens the task menu | S-SHELL-01, F-UI-01 | Play badge and tile menu. Ignored: needs a video task (R5-10) and the tile menu (R5-09 follow-up) | not run | not run | not run | |
+| a video file s tile has the play badge and its right click opens the task menu | S-SHELL-01, F-UI-01 | Play badge and tile menu. Ignored: needs a video task (R5-10) and the tile menu (R5-09 follow-up) | fail | not run | not run | 2026-11-29 |
 | shows the title bar with the app name and with no tasks the configured hotkeys as tips | S-SHELL-01, F-UI-01 | Title "ShareX", empty state with its hint, no grid. PARTIAL: per-hotkey tip rows wait for default hotkeys (B-18) | pass | not run | not run | 2026-11-29 |
 
 ## cov-d-pin-options  (Rust: apps/desktop/tests/e2e/cov_d_pin_options.rs · card R6-07 · $TS: apps/desktop/e2e/cov-d-pin-options.test.ts)
@@ -810,16 +810,17 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a preset replaces the flags for this run save writes the file cancel writes nothing | F-PIPE-01 FS-06-02 | Ignored: the pipeline does not ask the quick task question yet: B-14 follow-up | not run | not run | not run | |
-| continue with a new file name saves under that name cancel saves nothing | F-PIPE-02 FS-06-02 | Ignored: the pipeline does not ask the after-capture question yet: B-14 follow-up | not run | not run | not run | |
-| copy puts the image on the clipboard only no file | F-PIPE-02 FS-06-02 | Ignored: the pipeline does not ask the after-capture question yet: B-14 follow-up | not run | not run | not run | |
+| a preset replaces the flags for this run save writes the file cancel writes nothing | F-PIPE-01 FS-06-02 | A preset replaces the flags for this run: Save writes the file; Cancel creates no task and writes nothing | pass | not run | not run | 2026-11-29 |
+| continue with a new file name saves under that name cancel saves nothing | F-PIPE-02 FS-06-02 | Continue with a new file name saves under that name; Cancel saves nothing | pass | not run | not run | 2026-11-29 |
+| copy puts the image on the clipboard only no file | F-PIPE-02 FS-06-02 | Copy puts the image on the clipboard only: no file | pass | not run | not run | 2026-11-29 |
 | overwrite keeps one file unique name makes a second a new name uses it cancel skips the save | F-PIPE-29 FS-06-05 | Ignored: ported and run in pipeline_dialogs.rs (the file-exists dialog); not repeated here | not run | not run | not run | |
 
 ## jobs  (Rust: apps/desktop/tests/e2e/jobs.rs · card R5-17 · $TS: apps/desktop/e2e/jobs.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| every job passes the capability check of this os | | | not run | not run | not run | |
+| every capture upload recording and tool job passes the capability check of this os | FS-04-01 FS-04-02 FS-04-03 | The jobs feature holds the capability table (`jobs.unsupported` says configured); on macOS the refused list is empty, on other systems no refused job is PrintScreen, FileUpload, ClipboardUpload or ShortenURL | pass | not run | not run | 2026-11-29 |
+| jobs status reports every job handled and none pending | FS-04-01 | Rust-only: `jobs.status` reports 81 handled, no job pending and none unhandled; the five jobs that had no handler (VideoConverter, VideoTrimmer, VideoThumbnailer, AnimatedGifTrimmer, DisableHotkeys) are dispatched | pass | not run | not run | 2026-11-29 |
 
 ## log-file  (Rust: apps/desktop/tests/e2e/log_file.rs · card R5-16 · $TS: apps/desktop/e2e/log-file.test.ts)
 
@@ -840,9 +841,9 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a capture appears as a tile double click the context menu and shortcuts act on its file | F-UI-01 | Tile appears and acts. Ignored: needs capture fake (R5-10) and tile menu (R5-09 follow-up) | not run | not run | not run | |
+| a capture appears as a tile double click the context menu and shortcuts act on its file | F-UI-01 | Tile appears and acts. Ignored: needs capture fake (R5-10) and tile menu (R5-09 follow-up) | fail | not run | not run | 2026-11-29 |
 | opens with the navigation the hotkey tips and no tiles | F-UI-01 | Nav order capture…destinations, hint text, empty state, no tiles. PARTIAL: hotkey tip rows wait for B-18 | pass | not run | not run | 2026-11-29 |
-| the capture submenu offers the cursor toggle and the delay radios choosing a delay is saved and marked | F-UI-08 | Cursor toggle and delay radios saved and marked. Ignored: radios not driven yet (R5-09 follow-up) | not run | not run | not run | |
+| the capture submenu offers the cursor toggle and the delay radios choosing a delay is saved and marked | F-UI-08 | Cursor toggle and delay radios saved and marked. Ignored: radios not driven yet (R5-09 follow-up) | fail | not run | not run | 2026-11-29 |
 
 ## ocr  (Rust: apps/desktop/tests/e2e/ocr.rs · card R9-13 · $TS: apps/desktop/e2e/ocr.test.ts)
 
@@ -937,26 +938,26 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | a file upload asks too a non picture shows its name instead of a preview enter uploads | S-PIPE-02, F-PIPE-23, F-UP-21, FS-08-05, FS-08-11 | Ignored: the pipeline does not ask the before-upload question yet: B-14 follow-up; the upload itself is B-33 | not run | not run | not run | |
 | an image url lists the image formats and the user s custom formats a non image url lists o | S-PIPE-03, F-UP-31, F-TASK-30, FS-07-07, FS-08-11, FS-16-06 | Ignored: the after-upload window opens after an upload: B-33 (E2E uploads) and the window follow-up of B-14 | not run | not run | not run | |
 | cancel skips the upload and keeps the file the task ends without a url | S-PIPE-02, F-PIPE-23, F-UP-21, FS-08-05, FS-08-11 | Ignored: the pipeline does not ask the before-upload question yet: B-14 follow-up; the upload itself is B-33 | not run | not run | not run | |
-| changed ticks apply to this run only the next capture shows the settings again | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | Ignored: the pipeline does not ask the after-capture question yet: B-14 follow-up (window exists, nothing opens it) | not run | not run | not run | |
+| changed ticks apply to this run only the next capture shows the settings again | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | c02/c07/r1: changed ticks apply to this run only (copy instead of save); the next capture shows the settings again | pass | not run | not run | 2026-11-29 |
 | close and esc close the window with the completion toast off the window does not open fs 0 | S-PIPE-03, F-UP-31, F-TASK-30, FS-07-07, FS-08-11 | Ignored: the after-upload window opens after an upload: B-33 (E2E uploads) and the window follow-up of B-14 | not run | not run | not run | |
-| copy is enabled for a picture and copies it instead of saving | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | Ignored: the pipeline does not ask the after-capture question yet: B-14 follow-up (window exists, nothing opens it) | not run | not run | not run | |
+| copy is enabled for a picture and copies it instead of saving | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | c06: Copy is enabled for a picture, named Copy image, and copies it instead of saving (the tooltip is not in the tree: not verified) | pass | not run | not run | 2026-11-29 |
 | don t show this message again continue uploads and turns the warning off threshold 0 saved | S-PIPE-05, F-UP-20, FS-08-05 | Ignored: the warning opens before an upload to the mock host: B-33 (E2E uploads) | not run | not run | not run | |
 | don t show this message again upload sends every file and turns the warning off saved | S-PIPE-06, F-UP-03, FS-08-01 | Ignored: the warning opens before an upload to the mock host: B-33 (E2E uploads) | not run | not run | not run | |
 | enter continues esc cancels | S-PIPE-05, F-UP-20, FS-08-05 | Ignored: the warning opens before an upload to the mock host: B-33 (E2E uploads) | not run | not run | not run | |
 | enter uses the new name esc cancels the save | S-PIPE-04, F-PIPE-29, FS-06-10 | k01: Enter uses the new name; Esc cancels the save | pass | not run | not run | 2026-11-29 |
 | esc cancels enter uploads | S-PIPE-06, F-UP-03, FS-08-01 | Ignored: the warning opens before an upload to the mock host: B-33 (E2E uploads) | not run | not run | not run | |
 | esc cancels the radios form one named group | S-PIPE-02, F-PIPE-23, F-UP-21, FS-08-05, FS-08-11 | Ignored: the pipeline does not ask the before-upload question yet: B-14 follow-up; the upload itself is B-33 | not run | not run | not run | |
-| every control has a role and a name tab moves through them | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | Ignored: the pipeline does not ask the after-capture question yet: B-14 follow-up (window exists, nothing opens it) | not run | not run | not run | |
+| every control has a role and a name tab moves through them | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | a1: Continue and Cancel are buttons, the flags are check boxes, the name is a text input named File name; Tab puts the focus on a control of the window | pass | not run | not run | 2026-11-29 |
 | fixed topmost window header existing path name field and the four cards with their files | S-PIPE-04, F-PIPE-29, FS-06-10 | o1/w1/c01/c02/c03/c04: fixed topmost window; header, existing path, name field and the four cards with their files | pass | not run | not run | 2026-11-29 |
 | more than 10 files ask first cancel uploads none | S-PIPE-06, F-UP-03, FS-08-01 | Ignored: the warning opens before an upload to the mock host: B-33 (E2E uploads) | not run | not run | not run | |
 | opens after a successful upload title names the file not topmost minimum 760 460 header sh | S-PIPE-03, F-UP-31, F-TASK-30, FS-07-07, FS-08-11 | Ignored: the after-upload window opens after an upload: B-33 (E2E uploads) and the window follow-up of B-14 | pass | not run | not run | 2026-11-29 |
-| opens from the pipeline titled topmost and resizable with the minimum size | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | Ignored: the pipeline does not ask the after-capture question yet: B-14 follow-up (window exists, nothing opens it) | not run | not run | not run | |
+| opens from the pipeline titled topmost and resizable with the minimum size | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | Ignored: the window opens from the pipeline now (plan B1); this case reads the native window title, minimum size, always-on-top and resizable state, which no control hook reads and the shell does not set per window kind | not run | not run | not run | |
 | the actions open the link the file and its folder copy image copies the picture the previe | S-PIPE-03, F-UP-31, F-TASK-30, FS-07-07, FS-08-11 | Ignored: the after-upload window opens after an upload: B-33 (E2E uploads) and the window follow-up of B-14 | not run | not run | not run | |
-| the destinations tab offers the configured hosts as radios the custom uploader by name the | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | Ignored: needs the after-capture question (B-14 follow-up) and an upload to the mock host (B-33) | not run | not run | not run | |
+| the destinations tab offers the configured hosts as radios the custom uploader by name the | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | Ignored: the window opens now (plan B1) but its Destinations tab lists none: the upload engine's destination choices (`list_destination_choices` has no caller) and a per-run destination in the upload step are the follow-up | not run | not run | not run | |
 | the format rows follow the original order double click enter and cmd c copy the selected r | S-PIPE-03, F-UP-31, F-TASK-30, FS-07-07, FS-08-11 | Ignored: the after-upload window opens after an upload: B-33 (E2E uploads) and the window follow-up of B-14 | pass | not run | not run | 2026-11-29 |
-| the name field is pre filled without extension enter continues with the new name esc cance | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | Ignored: the pipeline does not ask the after-capture question yet: B-14 follow-up (window exists, nothing opens it) | not run | not run | not run | |
-| the preview shows the capture with its size badge its context menu copies the picture | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | Ignored: the pipeline does not ask the after-capture question yet: B-14 follow-up (window exists, nothing opens it) | not run | not run | not run | |
-| three tabs the lists hold the flags of this run without the two that open windows | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | Ignored: the pipeline does not ask the after-capture question yet: B-14 follow-up (window exists, nothing opens it) | not run | not run | not run | |
+| the name field is pre filled without extension enter continues with the new name esc cance | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | c05/k01: the name field is pre-filled without extension; Enter continues with the new name; Esc cancels | pass | not run | not run | 2026-11-29 |
+| the preview shows the capture with its size badge its context menu copies the picture | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | c08: the preview shows the capture with its 320 × 200 badge; its context menu copies the picture to the clipboard | pass | not run | not run | 2026-11-29 |
+| three tabs the lists hold the flags of this run without the two that open windows | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | c01/c02/c04: three tabs, After capture selected first; the lists hold the flags of this run without the two that open windows; the upload tab holds the after-upload ticks | pass | not run | not run | 2026-11-29 |
 
 ## pipeline-windows  (Rust: apps/desktop/tests/e2e/pipeline_windows.rs · card R5-12 · $TS: none, Rust-only cases for the toast window and the pipeline dialogs)
 
@@ -965,7 +966,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | a notification opens the toast window which repaints until it closes | F-TASK-10, S-SHELL-08, S-COM-10 | `notifications.show` opens the toast viewport (the app stays busy while it counts down); closing it lets the app settle | pass | not run | not run | 2026-11-29 |
 | no pipeline dialog is open while no task waits | S-SHELL-12, F-PIPE-01, S-PIPE-01, S-PIPE-04 | An idle app has no dialog open and settles | pass | not run | not run | 2026-11-29 |
 | the toast window shows the title and the text of the notification | S-SHELL-08 | Ignored: the bridge records one tree for all immediate viewports | not run | not run | not run | |
-| a waiting quick task question opens the menu and continue answers it | S-SHELL-12, F-PIPE-01, FS-06-09 | Ignored: nothing asks the quick task question yet; display fake is R5-13 | not run | not run | not run | |
+| a waiting quick task question opens the menu and continue answers it | S-SHELL-12, F-PIPE-01, FS-06-09 | A capture whose flags name the menu opens it with Continue, the presets and Cancel; nothing runs while it is open; Continue answers it and the configured flags run | pass | not run | not run | 2026-11-29 |
 
 ## pipeline-flows  (Rust: apps/desktop/tests/e2e/pipeline_flows.rs · card R5-19 · $TS: apps/desktop/e2e/pipeline-flows.test.ts)
 
@@ -1010,7 +1011,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 |---|---|---|---|---|---|---|
 | a manual proxy entered in the settings is used by the next upload none goes direct again | FS-01-10 F-APP-14 | Ignored: needs a recorded upload request to see the proxy used: B-33 (E2E uploads) | not run | not run | not run | |
 | a new tray left click action runs on the next click | FS-01-10 | Ignored: the control channel has no tray icon click: B-10 (tray and menus E2E) | not run | not run | not run | |
-| disable hotkeys unregisters the workflow hotkeys and re enabling registers them again | FS-01-10 F-APP-14 | Ignored: the app does not re-register hotkeys after a DisableHotkeys edit (the saved flag changes, the registered set does not): B-9 (R5-09: the DisableHotkeys job is still pending in `jobs.mark_pending`) | not run | not run | not run | |
+| disable hotkeys unregisters the workflow hotkeys and re enabling registers them again | FS-01-10 F-APP-14 | Ignored: the app does not re-register hotkeys after a DisableHotkeys edit (the saved flag changes, the registered set does not): B-9 (the `DisableHotkeys` job itself is handled since plan step B3 and toggles the registered set, but nothing writes its result to ApplicationConfig or applies an edited flag at run time) | not run | not run | not run | |
 | show tray icon off hides the tray icon at once on brings it back | FS-01-10 S-SET-01 | Ignored: the control channel cannot tell whether the tray icon is shown: B-10 (tray and menus E2E) | not run | not run | not run | |
 
 ## settings-appearance  (Rust: apps/desktop/tests/e2e/settings_appearance.rs · card R5-21 · $TS: apps/desktop/e2e/settings-appearance.test.ts)
@@ -1163,20 +1164,20 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 |---|---|---|---|---|---|---|
 | f app 20 fs 19 11 s shell 01 w1 closing hides to the tray the first time with the toast | F-APP-20, FS-19-11, S-SHELL-01 | Close hides to tray, first-time toast. Ignored: native window state and toast log not observable (R5-09 follow-up, R5-12) | not run | not run | not run | |
 | fs 19 02 fs 19 10 s shell 03 o1 s shell 03 c01 tools opens the grid by category edit mode hides a tool and finish editing keeps it hidden | FS-19-02, FS-19-10, S-SHELL-03 | Edit mode hides a tool. Ignored: Tools edit mode missing (R5-09 follow-up); the grid itself is in cov-e-navigation | not run | not run | not run | |
-| fs 19 02 s shell 02 c02 s shell 01 c04 with uploads disabled the upload entry is disabled not removed | FS-19-02, S-SHELL-02 | Upload entry disabled. Ignored: no DisableUpload in the menu data (R5-09 follow-up) | not run | not run | not run | |
-| fs 19 09 upload disabled gates upload after upload tasks destinations destination settings and custom uploader settings the rest stays enabled | FS-19-09 | Upload-related entries gated. Ignored: no DisableUpload in the menu data (R5-09 follow-up) | not run | not run | not run | |
-| s shell 01 c01 the theme toggle switches the theme the pin toggles always on top on the native window | S-SHELL-01 | Theme and pin. Ignored: BUG found: theme toggle's settings.set never reaches appearance (fixed dark theme); pin state not observable (R5-09 follow-up) | not run | not run | not run | |
-| s shell 01 c05 c11 s shell 01 k01 tiles have title picture and selection ctrl and shift click select | S-SHELL-01 | Tiles and selection. Ignored: needs capture fake (R5-10) and thumbnails (R5-09 follow-up) | not run | not run | not run | |
+| fs 19 02 s shell 02 c02 s shell 01 c04 with uploads disabled the upload entry is disabled not removed | FS-19-02, S-SHELL-02 | Upload entry disabled. Ignored: no DisableUpload in the menu data (R5-09 follow-up) | fail | not run | not run | 2026-11-29 |
+| fs 19 09 upload disabled gates upload after upload tasks destinations destination settings and custom uploader settings the rest stays enabled | FS-19-09 | Upload-related entries gated. Ignored: no DisableUpload in the menu data (R5-09 follow-up) | fail | not run | not run | 2026-11-29 |
+| s shell 01 c01 the theme toggle switches the theme the pin toggles always on top on the native window | S-SHELL-01 | Theme and pin. Ignored: BUG found: theme toggle's settings.set never reaches appearance (fixed dark theme); pin state not observable (R5-09 follow-up) | fail | not run | not run | 2026-11-29 |
+| s shell 01 c05 c11 s shell 01 k01 tiles have title picture and selection ctrl and shift click select | S-SHELL-01 | Tiles and selection. Ignored: needs capture fake (R5-10) and thumbnails (R5-09 follow-up) | fail | not run | not run | 2026-11-29 |
 | s shell 01 c12 s shell 01 s05 s shell 01 m25 dropping one image tile on another s vertical zone combines both into a new task | S-SHELL-01 | Tile drop combines. Ignored: needs capture fake (R5-10) and combine pipeline (R5-09 follow-up) | not run | not run | not run | |
-| s shell 01 c13 s shell 01 s01 the empty state lists the configured hotkeys with their status | S-SHELL-01 | Hotkey rows with status. Ignored: the main window's default data supplies no workflows/hotkey statuses (R5-09 follow-up, checked in R5-15); the empty state itself is in main-window | not run | not run | not run | |
+| s shell 01 c13 s shell 01 s01 the empty state lists the configured hotkeys with their status | S-SHELL-01 | Hotkey rows with status. Ignored: the main window's default data supplies no workflows/hotkey statuses (R5-09 follow-up, checked in R5-15); the empty state itself is in main-window | pass | not run | not run | 2026-11-29 |
 | s shell 01 c14 s shell 01 s04 dragging files over the window shows the drop overlay | S-SHELL-01 | Drop overlay while dragging. Ignored: channel cannot start an OS drag-enter (R5-07 follow-up) | not run | not run | not run | |
 | s shell 01 k02 k15 enter copy and command shortcuts act on the selection | S-SHELL-01 | Shortcuts on the selection. Ignored: needs capture fake (R5-10), clipboard and opener fakes | not run | not run | not run | |
-| s shell 01 m01 m28 the context menu of an image file lists the applicable entries in order the background menu clears | S-SHELL-01 | Tile menu order. Ignored: needs capture fake (R5-10) and thumbnails (R5-09 follow-up) | not run | not run | not run | |
+| s shell 01 m01 m28 the context menu of an image file lists the applicable entries in order the background menu clears | S-SHELL-01 | Tile menu order. Ignored: needs capture fake (R5-10) and thumbnails (R5-09 follow-up) | fail | not run | not run | 2026-11-29 |
 | s shell 01 m29 dragging a tile starts an os file drag of its file | S-SHELL-01 | OS file drag. Ignored: needs capture fake (R5-10) and an OS drag observation | not run | not run | not run | |
 | s shell 01 o1 s shell 01 w1 opens 900 720 at least 760 wide resizable titled sharex | S-SHELL-01 | Title "ShareX", content ≈892×712 (900×720 window). PARTIAL: the native min width 760 and resizability are not observable | pass | not run | not run | 2026-11-29 |
-| s shell 02 c07 an after capture checkbox is saved to the default task settings | S-SHELL-02 | Checkbox saved. Ignored: no intent writing default task settings (R5-09 follow-up) | not run | not run | not run | |
+| s shell 02 c07 an after capture checkbox is saved to the default task settings | S-SHELL-02 | Checkbox saved. Ignored: no intent writing default task settings (R5-09 follow-up) | fail | not run | not run | 2026-11-29 |
 | s shell 02 c16 s shell 02 c18 history opens s hist 01 about opens s shell 06 | S-SHELL-02 | History and About windows open. Ignored: History not registered (R7-14); About is covered in shell-app-windows | not run | not run | not run | |
-| s shell 02 o1 s shell 02 c01 c18 the navigation lists every entry submenus open with their items | S-SHELL-02 | Entries in order, entry ids, Capture items, Debug submenu opens (entries enabled: capabilities fix) | pass | not run | not run | 2026-11-29 |
+| s shell 02 o1 s shell 02 c01 c18 the navigation lists every entry submenus open with their items | S-SHELL-02 | Entries in order, entry ids, Capture items, Debug submenu opens (entries enabled: capabilities fix) | fail | not run | not run | 2026-11-29 |
 
 ## shell-quick-windows  (Rust: apps/desktop/tests/e2e/shell_quick_windows.rs · card R5-20 · $TS: apps/desktop/e2e/shell-quick-windows.test.ts)
 
@@ -1191,7 +1192,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | c03 the context menu has the lock stay on top run at start up edit and close entries | S-SHELL-09 | Context menu entries. Ignored: toolbar not built (R9-07) | fail | not run | not run | 2026-11-29 |
 | c05 close closes the editor window | S-SHELL-10 | Close closes the editor. Ignored: toolbar editor not built (R9-07) | not run | not run | not run | |
 | c07 the item dialog s cancel adds nothing | S-SHELL-13 | Cancel adds nothing. Ignored: editor not built (R9-07) | fail | not run | not run | 2026-11-29 |
-| o1 c01 c02 lists the presets as buttons plus continue and cancel continue keeps the configured flags | S-SHELL-12 | Preset buttons, Continue, Cancel. Ignored: quick task menu not built (R5-12) | not run | not run | not run | |
+| o1 c01 c02 lists the presets as buttons plus continue and cancel continue keeps the configured flags | S-SHELL-12 | o1/c01/c02: the menu opens with preset buttons, Continue and Cancel; Continue runs the configured flags (the file is saved); the window root id `s-shell-12` is not published by any dialog window: not verified | pass | not run | not run | 2026-11-29 |
 | o1 c01 c06 lists the quick tasks reset asks first and cancel keeps the list | S-SHELL-13 | Reset asks first. Ignored: editor not built (R9-07) | fail | not run | not run | 2026-11-29 |
 | o1 c01 lists one row per entry move up and move down are enabled only where they can act | S-SHELL-10 | Row per entry, move buttons enabled where they can act. Ignored: toolbar editor not built (R9-07) | fail | not run | not run | 2026-11-29 |
 
@@ -1457,7 +1458,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| s pipe 01 after capture window | D20, S-PIPE-01 | Ignored: the pipeline does not ask the after-capture question yet: B-14 follow-up | not run | not run | not run | |
+| s pipe 01 after capture window | D20, S-PIPE-01 | Ignored: visual baseline of visual-pipeline; the window opens now (plan B1) but no baseline is made in B1 | not run | not run | not run | |
 | s pipe 02 before upload window | D20, S-PIPE-02 | Ignored: the pipeline does not ask the before-upload question yet and needs uploads: B-14 follow-up, B-33 | not run | not run | not run | |
 | s pipe 03 after upload window | D20, S-PIPE-03 | Ignored: needs a finished upload: B-33 (mock host) | not run | not run | not run | |
 | s pipe 04 file exists window | D20, S-PIPE-04 | Ignored: `ui.screenshot` of a child viewport times out (the read-back never arrives for the dialog window): B-30 (windows follow-up) must make dialog windows capturable | not run | not run | not run | 2026-11-27 |
@@ -1497,7 +1498,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | s shell 09 actions toolbar | D20, S-SHELL-09 | Ignored: toolbar not built (R9-07) | not run | not run | not run | |
 | s shell 10 actions toolbar editor | D20, S-SHELL-10 | Ignored: toolbar editor not built (R9-07) | not run | not run | not run | |
 | s shell 11 drop window | D20, S-SHELL-11 | BLOCKED: waits for R7-13 (drop window) | not run | not run | not run | |
-| s shell 12 quick task menu | D20, S-SHELL-12 | Ignored: quick task menu not built (R5-12) | not run | not run | not run | |
+| s shell 12 quick task menu | D20, S-SHELL-12 | Ignored: visual baseline of visual-shell; the menu opens now (plan B1) but no baseline is made in B1 | not run | not run | not run | |
 | s shell 13 quick task menu editor | D20, S-SHELL-13 | Ignored: editor not built (R9-07) | not run | not run | not run | |
 
 ## visual-tools  (Rust: apps/desktop/tests/e2e/visual_tools.rs · card R9-13 · $TS: apps/desktop/e2e/visual-tools.test.ts)
@@ -1557,11 +1558,93 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 ## w3-mac-jobs  (Rust: apps/desktop/tests/e2e/w3_mac_jobs.rs · card R5-17 · $TS: apps/desktop/e2e/w3-mac-jobs.test.ts)
 
+One app per job (see the file's header). "Ignored" rows have no Rust test: the job has no observable effect in the Rust app yet, or the check needs a fake that does not exist; each reason is a finding of the port.
+
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| every job has its effect | | | not run | not run | not run | |
-| exit sharex quits the app | | | not run | not run | not run | |
-| the table covers every job but none | | | not run | not run | not run | |
+| the table covers every job but none | MAC-39 | The ported jobs and the not-ported ones together are exactly the 81 jobs of the catalog (the `$TS` table of 81 entries) | pass | not run | not run | 2026-11-29 |
+| file upload | MAC-39 | FileUpload: The run carries the fixture picture (the shell's dialog answer); the upload task completes and the mock host got one upload | pass | not run | not run | 2026-11-29 |
+| folder upload | MAC-39 | FolderUpload: The run carries the fixture folder; its file's upload task completes and the mock host got one upload | pass | not run | not run | 2026-11-29 |
+| clipboard upload | MAC-39 | ClipboardUpload: The clipboard holds text; the text upload task completes against the mock host | pass | not run | not run | 2026-11-29 |
+| clipboard upload with content viewer | MAC-39 | ClipboardUploadWithContentViewer: The `clipboard-upload` window draws (the `$TS` `dialog`) | pass | not run | not run | 2026-11-29 |
+| upload text | MAC-39 | UploadText: The `text-upload` window draws (the `$TS` `dialog`) | pass | not run | not run | 2026-11-29 |
+| upload url | MAC-39 | UploadURL: The `url-upload` window draws (the `$TS` `dialog`) | pass | not run | not run | 2026-11-29 |
+| drag drop upload | MAC-39 | Ignored: DragDropUpload: opens no drop window: the job is the file upload, which needs a file the shell picks | not run | not run | not run | |
+| shorten url | MAC-39 | ShortenURL: The `url-upload` window draws (the `$TS` `dialog`) | pass | not run | not run | 2026-11-29 |
+| stop uploads | MAC-39 | StopUploads: An upload held 15 s by the mock host is running; the job stops it: the task ends cancelled, never completed, within 5 s of firing the job (measured about 0.1 s; before the upload engine handed the task's stop token to the HTTP client it ended 15.07 s after the stop, when the host answered) | pass | not run | not run | 2026-11-29 |
+| print screen | MAC-39 | PrintScreen: Full-screen capture saved: a task completes and one picture is on disk | pass | not run | not run | 2026-11-29 |
+| active window | MAC-39 | Ignored: ActiveWindow: the fake capture cannot capture a window: the capture ends with error.capture | not run | not run | not run | |
+| custom window | MAC-39 | Ignored: CustomWindow: the fake capture cannot capture a window: the capture ends with error.capture | not run | not run | not run | |
+| active monitor | MAC-39 | ActiveMonitor: Capture of the active monitor saved: a task completes and one picture is on disk | pass | not run | not run | 2026-11-29 |
+| rectangle region | MAC-39 | RectangleRegion: The region overlay shows; Escape cancels it and no task starts | pass | not run | not run | 2026-11-29 |
+| custom region | MAC-39 | CustomRegion: Capture of the configured custom region saved: a task completes and one picture is on disk | pass | not run | not run | 2026-11-29 |
+| last region | MAC-39 | LastRegion: The region overlay shows; Escape cancels it and no task starts | pass | not run | not run | 2026-11-29 |
+| scrolling capture | MAC-39 | ScrollingCapture: The `scrolling-capture` window draws | pass | not run | not run | 2026-11-29 |
+| auto capture | MAC-39 | AutoCapture: The `auto-capture` window draws | pass | not run | not run | 2026-11-29 |
+| start auto capture | MAC-39 | StartAutoCapture: Auto capture starts without its window (1 s interval, no minimise): a capture task completes; StopAutoCapture ends it | pass | not run | not run | 2026-11-29 |
+| stop auto capture | MAC-39 | StopAutoCapture: Auto capture started, first shot taken; after the job no further shot is taken in 3 intervals | pass | not run | not run | 2026-11-29 |
+| screen recorder | MAC-39 | ScreenRecorder: The region overlay shows; Escape cancels it and the recorder records nothing (the recorder bar stays on `Waiting...`: finding) | pass | not run | not run | 2026-11-29 |
+| screen recorder active window | MAC-39 | Ignored: ScreenRecorderActiveWindow: the recorder cannot record the fake active window: it answers not started | not run | not run | not run | |
+| screen recorder custom region | MAC-39 | ScreenRecorderCustomRegion: A recording of the custom region starts (fake FFmpeg): the bar reads Recording and the engine is running | pass | not run | not run | 2026-11-29 |
+| start screen recorder | MAC-39 | Ignored: StartScreenRecorder: without a last region the recorder answers not started; $TS falls back to the custom region | not run | not run | not run | |
+| screen recorder gif | MAC-39 | ScreenRecorderGIF: The region overlay shows; Escape cancels it and the recorder records nothing (the recorder bar stays on `Waiting...`: finding) | pass | not run | not run | 2026-11-29 |
+| screen recorder gif active window | MAC-39 | Ignored: ScreenRecorderGIFActiveWindow: the recorder cannot record the fake active window: it answers not started | not run | not run | not run | |
+| screen recorder gif custom region | MAC-39 | ScreenRecorderGIFCustomRegion: A GIF recording of the custom region starts (fake FFmpeg): the bar reads Recording and the engine is running | pass | not run | not run | 2026-11-29 |
+| start screen recorder gif | MAC-39 | Ignored: StartScreenRecorderGIF: without a last region the recorder answers not started; $TS falls back to the custom region | not run | not run | not run | |
+| stop screen recording | MAC-39 | StopScreenRecording: A custom-region recording is running; the job stops it, the bar goes and a video file is saved | pass | not run | not run | 2026-11-29 |
+| pause screen recording | MAC-39 | PauseScreenRecording: A recording is running; the job pauses it (bar reads Paused) and again resumes it (Recording) | pass | not run | not run | 2026-11-29 |
+| abort screen recording | MAC-39 | AbortScreenRecording: A recording is running; the job aborts it: the bar goes, no file is saved and the engine counts one abort | pass | not run | not run | 2026-11-29 |
+| color picker | MAC-39 | ColorPicker: The `color-picker` window draws | pass | not run | not run | 2026-11-29 |
+| screen color picker | MAC-39 | ScreenColorPicker: The `screen-color-picker` window draws | pass | not run | not run | 2026-11-29 |
+| ruler | MAC-39 | Ruler: The `ruler` window draws | pass | not run | not run | 2026-11-29 |
+| mouse highlighter | MAC-39 | MouseHighlighter: The `mouse-highlighter` window draws | pass | not run | not run | 2026-11-29 |
+| pin to screen | MAC-39 | PinToScreen: The `pin-startup` window draws | pass | not run | not run | 2026-11-29 |
+| pin to screen from screen | MAC-39 | Ignored: PinToScreenFromScreen: the app panics intermittently with the region overlay of this job (egui: the user callback was never called) | not run | not run | not run | |
+| pin to screen from clipboard | MAC-39 | PinToScreenFromClipboard: A picture is on the clipboard; a `pin` window draws | pass | not run | not run | 2026-11-29 |
+| pin to screen from file | MAC-39 | PinToScreenFromFile: The open dialog answers with the fixture picture; a `pin` window draws | pass | not run | not run | 2026-11-29 |
+| pin to screen close all | MAC-39 | PinToScreenCloseAll: A pin is open (from a file); the job closes every pin | pass | not run | not run | 2026-11-29 |
+| image editor | MAC-39 | ImageEditor: The open dialog answers with the fixture picture; the `editor` window draws | pass | not run | not run | 2026-11-29 |
+| image beautifier | MAC-39 | ImageBeautifier: The open dialog answers with the fixture picture; the `editor` window draws | pass | not run | not run | 2026-11-29 |
+| image effects | MAC-39 | ImageEffects: The open dialog answers with the fixture picture; the `image-effects` window draws | pass | not run | not run | 2026-11-29 |
+| image viewer | MAC-39 | ImageViewer: The open dialog answers with the fixture picture; the `viewer` window draws | pass | not run | not run | 2026-11-29 |
+| background remover | MAC-39 | BackgroundRemover: The `background-remover` window draws | pass | not run | not run | 2026-11-29 |
+| image comparer | MAC-39 | ImageComparer: The `image-comparer` window draws | pass | not run | not run | 2026-11-29 |
+| icon converter | MAC-39 | IconConverter: The `icon-converter` window draws | pass | not run | not run | 2026-11-29 |
+| image combiner | MAC-39 | ImageCombiner: The `image-combiner` window draws | pass | not run | not run | 2026-11-29 |
+| image splitter | MAC-39 | ImageSplitter: The `image-splitter` window draws | pass | not run | not run | 2026-11-29 |
+| image resizer | MAC-39 | ImageResizer: The `image-resizer` window draws | pass | not run | not run | 2026-11-29 |
+| image converter | MAC-39 | ImageConverter: The `image-converter` window draws | pass | not run | not run | 2026-11-29 |
+| image watermark | MAC-39 | ImageWatermark: The `image-watermark` window draws | pass | not run | not run | 2026-11-29 |
+| image thumbnailer | MAC-39 | ImageThumbnailer: The `image-thumbnailer` window draws | pass | not run | not run | 2026-11-29 |
+| video converter | MAC-39 | VideoConverter: The `video-converter` window draws | pass | not run | not run | 2026-11-29 |
+| video trimmer | MAC-39 | VideoTrimmer: The `video-trimmer` window draws | pass | not run | not run | 2026-11-29 |
+| video thumbnailer | MAC-39 | VideoThumbnailer: The `video-thumbnailer` window draws | pass | not run | not run | 2026-11-29 |
+| analyze image | MAC-39 | AnalyzeImage: The `analyze-image` window draws | pass | not run | not run | 2026-11-29 |
+| ocr | MAC-39 | Ignored: OCR: the OCR region source is not wired (NoRegion): the job opens nothing | not run | not run | not run | |
+| qr code | MAC-39 | QRCode: The `qr-code` window draws | pass | not run | not run | 2026-11-29 |
+| qr code decode from screen | MAC-39 | QRCodeDecodeFromScreen: The `qr-code` window draws | pass | not run | not run | 2026-11-29 |
+| qr code scan region | MAC-39 | QRCodeScanRegion: The `qr-code` window draws | pass | not run | not run | 2026-11-29 |
+| hash check | MAC-39 | HashCheck: The `hash-checker` window draws | pass | not run | not run | 2026-11-29 |
+| metadata | MAC-39 | Metadata: The `metadata-tool` window draws | pass | not run | not run | 2026-11-29 |
+| strip metadata | MAC-39 | Ignored: StripMetadata: the result message has no toast yet (the data tools' silent-mode sink is empty) | not run | not run | not run | |
+| index folder | MAC-39 | IndexFolder: The folder dialog answers with the fixture folder; the index file task completes | pass | not run | not run | 2026-11-29 |
+| clipboard viewer | MAC-39 | ClipboardViewer: The `clipboard-viewer` window draws | pass | not run | not run | 2026-11-29 |
+| borderless window | MAC-39 | BorderlessWindow: The `borderless-window` window draws | pass | not run | not run | 2026-11-29 |
+| active window borderless | MAC-39 | Ignored: ActiveWindowBorderless: the fake window controller keeps no call log to read | not run | not run | not run | |
+| active window top most | MAC-39 | Ignored: ActiveWindowTopMost: the fake window controller keeps no call log to read | not run | not run | not run | |
+| inspect window | MAC-39 | InspectWindow: The `inspect-window` window draws | pass | not run | not run | 2026-11-29 |
+| network monitor | MAC-39 | NetworkMonitor: The `network-monitor` window draws | pass | not run | not run | 2026-11-29 |
+| monitor test | MAC-39 | MonitorTest: The `monitor-test` window draws | pass | not run | not run | 2026-11-29 |
+| disable hotkeys | MAC-39 | DisableHotkeys: Registered accelerators drop to none with the tip `Hotkeys disabled.`; a second press restores them | pass | not run | not run | 2026-11-29 |
+| open main window | MAC-39 | Ignored: OpenMainWindow: the shell event of this job has no subscriber: nothing happens | not run | not run | not run | |
+| open screenshots folder | MAC-39 | Ignored: OpenScreenshotsFolder: the shell event of this job has no subscriber: nothing happens | not run | not run | not run | |
+| open history | MAC-39 | OpenHistory: The `history` window draws | pass | not run | not run | 2026-11-29 |
+| open image history | MAC-39 | OpenImageHistory: The `image-history` window draws | pass | not run | not run | 2026-11-29 |
+| toggle actions toolbar | MAC-39 | Ignored: ToggleActionsToolbar: the toolbar toggles, but the control channel does not know its viewport (`unknown viewport actions-toolbar`) | not run | not run | not run | |
+| toggle tray menu | MAC-39 | Ignored: ToggleTrayMenu: the shell event of this job has no subscriber: nothing happens | not run | not run | not run | |
+| exit share x | MAC-39 | Ignored: ExitShareX: the shell event of this job has no subscriber: the app keeps running | not run | not run | not run | |
+| animated gif trimmer | MAC-39 | AnimatedGifTrimmer: The `gif-trimmer` window draws | pass | not run | not run | 2026-11-29 |
+| exit sharex quits the app | MAC-39 | Ignored: the shell event of ExitShareX has no subscriber, so the app keeps running (see `exit share x`) | not run | not run | not run | |
 
 ## w3-mac-permissions  (Rust: apps/desktop/tests/e2e/w3_mac_permissions.rs · card R5-16 · $TS: apps/desktop/e2e/w3-mac-permissions.test.ts)
 

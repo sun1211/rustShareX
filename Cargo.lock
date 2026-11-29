@@ -7223,6 +7223,7 @@ dependencies = [
  "egui",
  "egui_kittest",
  "serde_json",
+ "sx-codecs",
  "sx-contracts",
  "sx-feature-main-window",
  "sx-kernel",
@@ -7391,6 +7392,7 @@ dependencies = [
  "sx-contracts",
  "sx-feature-settings",
  "sx-kernel",
+ "sx-menu-model",
  "sx-platform",
  "sx-settings-model",
  "sx-sharex-json",
@@ -7670,6 +7672,7 @@ version = "0.0.0"
 name = "sx-menu-model"
 version = "0.0.0"
 dependencies = [
+ "serde_json",
  "sx-contracts",
 ]
 

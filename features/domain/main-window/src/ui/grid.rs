@@ -132,6 +132,8 @@ fn render_hotkey_tip(ui: &mut Ui, d: &Draw<'_>, n: usize, tip: &HotkeyTip) {
 fn render_grid(ui: &mut Ui, d: &Draw<'_>, state: &mut MainState, order: &[String], out: &mut Vec<Action>) {
     let (tile_w, tile_h) = tile_size(d);
     let total = d.data.tasks.len();
+    // Pictures the workers finished since the last frame become textures
+    state.pictures.poll(ui.ctx());
     let columns = columns_for(ui.available_width(), tile_w, GAP);
     let rows = total.div_ceil(columns);
     let row_h = tile_h + GAP;
@@ -142,7 +144,11 @@ fn render_grid(ui: &mut Ui, d: &Draw<'_>, state: &mut MainState, order: &[String
     });
     // Remember what drew and which pictures may load
     state.drawn = tiles_of_rows(&visible, columns, total);
-    state.near = near_range(&visible, columns, total, row_h, ui.ctx().content_rect().height());
+    let near = near_range(&visible, columns, total, row_h, ui.ctx().content_rect().height());
+    // Tiles that just came near ask for their picture on the next frame
+    request_repaint_on_change(ui.ctx(), &state.near, &near);
+    state.near = near;
+    state.pictures.trim();
 }
 
 /// One row of tiles.
@@ -185,11 +191,13 @@ fn render_tile(
     let (rect, response) = ui.allocate_exact_size(Vec2::new(tile_w, tile_h), Sense::click_and_drag());
     state.rects.insert(id.to_owned(), rect);
     render_tile_frame(ui, d, rect, selected, response.hovered());
-    render_tile_parts(ui, d, view, rect);
+    render_tile_parts(ui, d, state, view, rect, index);
     response
         .widget_info(|| WidgetInfo::selected(accesskit::Role::Button, true, selected, &view.tile.file_name));
     a11y::annotate(ui.ctx(), &response, &aid(&["main", "tile", id]));
     a11y::set_selected(ui.ctx(), &response, selected);
+    // The kind of the tile (`image`, `video`, `text`, `file`) is its accessible value
+    a11y::set_value(ui.ctx(), &response, kind_name(tile_kind(&view.tile)));
     let mods = click_modifiers(ui.ctx());
     let response = response.on_hover_text(tile_tooltip(&view.tile, &view.status_text, view.url.as_deref()));
     handle_tile(&response, mods, d, state, order, out, id);
@@ -203,25 +211,119 @@ fn render_tile_frame(ui: &mut Ui, d: &Draw<'_>, rect: Rect, selected: bool, hove
         .rect(rect, 6.0, fill, stroke, egui::StrokeKind::Inside);
 }
 
-/// Picture placeholder, title and badges.
-fn render_tile_parts(ui: &mut Ui, d: &Draw<'_>, view: &TaskView, rect: Rect) {
+/// Picture, title and badges.
+fn render_tile_parts(
+    ui: &mut Ui,
+    d: &Draw<'_>,
+    state: &mut MainState,
+    view: &TaskView,
+    rect: Rect,
+    index: usize,
+) {
     let kind = tile_kind(&view.tile);
-    render_tile_picture(ui, d, rect, kind);
-    render_tile_title(ui, d, view, rect);
+    render_tile_picture(ui, d, state, view, rect, index, kind);
+    // The title shows unless ShowThumbnailTitle is off
+    if d.data.show_title {
+        render_tile_title(ui, d, view, rect);
+    }
     render_tile_badges(ui, d, view, rect, kind);
 }
 
-/// The picture area: the kind's glyph (pictures load into it once a loader exists).
-fn render_tile_picture(ui: &mut Ui, d: &Draw<'_>, rect: Rect, kind: TileKind) {
+/// The picture area: the real picture once it loaded, else the kind's glyph.
+fn render_tile_picture(
+    ui: &mut Ui,
+    d: &Draw<'_>,
+    state: &mut MainState,
+    view: &TaskView,
+    rect: Rect,
+    index: usize,
+    kind: TileKind,
+) {
     let area = Rect::from_min_size(
         rect.min + Vec2::new(PAD, PAD),
         Vec2::new(rect.width() - 2.0 * PAD, rect.height() - TITLE_H - 2.0 * PAD),
     );
+    let texture = tile_texture(ui.ctx(), d, state, view, index, kind);
+    // One call per branch
+    match texture {
+        Some((id, size)) => render_loaded_picture(ui, view, area, id, size),
+        None => render_glyph(ui, d, area, kind),
+    }
+}
+
+/// The glyph of a tile kind, centred in the picture area.
+fn render_glyph(ui: &mut Ui, d: &Draw<'_>, area: Rect, kind: TileKind) {
     let glyph = Rect::from_center_size(area.center(), Vec2::splat(40.0));
     kind_icon(kind)
         .image(40.0)
         .tint(d.theme.palette().text_tertiary)
         .paint_at(ui, glyph);
+}
+
+/// The loaded picture, fitted inside the picture area, and its accessibility node.
+fn render_loaded_picture(ui: &mut Ui, view: &TaskView, area: Rect, id: egui::TextureId, size: Vec2) {
+    let shown = fitted(area, size);
+    ui.painter().image(
+        id,
+        shown,
+        Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+        egui::Color32::WHITE,
+    );
+    node_of(
+        ui,
+        shown,
+        &aid(&["main", "tile", "image", &view.tile.id]),
+        accesskit::Role::Image,
+        &view.tile.file_name,
+    );
+}
+
+/// The texture of a tile's picture: only a picture file loads, and only once the tile is near the screen.
+fn tile_texture(
+    ctx: &Context,
+    d: &Draw<'_>,
+    state: &mut MainState,
+    view: &TaskView,
+    index: usize,
+    kind: TileKind,
+) -> Option<(egui::TextureId, Vec2)> {
+    // Videos, text and other files keep their glyph
+    if kind != TileKind::Image {
+        return None;
+    }
+    let path = view.tile.file_path.as_deref()?;
+    let near = state.near.contains(&index);
+    let (w, h) = d.data.thumbnail_size;
+    state.pictures.texture(ctx, path, (w as usize, h as usize), near)
+}
+
+/// `size` fitted inside `area` keeping its ratio and centred (the picture is never stretched).
+fn fitted(area: Rect, size: Vec2) -> Rect {
+    // A picture without a size fills nothing
+    if size.x <= 0.0 || size.y <= 0.0 {
+        return Rect::from_center_size(area.center(), Vec2::ZERO);
+    }
+    let factor = (area.width() / size.x).min(area.height() / size.y);
+    Rect::from_center_size(area.center(), size * factor)
+}
+
+/// Asks for another frame when the tiles near the screen changed.
+fn request_repaint_on_change(ctx: &Context, before: &std::ops::Range<usize>, after: &std::ops::Range<usize>) {
+    // A new range means pictures may start loading
+    if before != after {
+        ctx.request_repaint();
+    }
+}
+
+/// The accessible value of a tile: its kind.
+fn kind_name(kind: TileKind) -> &'static str {
+    // One name per kind
+    match kind {
+        TileKind::Image => "image",
+        TileKind::Video => "video",
+        TileKind::Text => "text",
+        TileKind::File => "file",
+    }
 }
 
 /// The title line (when titles show).

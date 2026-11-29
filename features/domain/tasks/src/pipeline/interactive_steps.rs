@@ -1,0 +1,206 @@
+//! The two questions in front of an image task's work: the quick task menu and the after-capture window (gap G13).
+//!
+//! Original: `UploadManager.RunImageTask` (`QuickTaskMenu`, `AfterCaptureWindow`). Ported from: `$TS
+//! image-task-service.ts` (`runImageTask`). `$TS` asks both before it adds the task; here the task exists from the
+//! capture on, so the questions are the first steps of its plan and the work behind them is planned only once they are
+//! answered (the answers change the flags of the run). Whatever the user changes applies to this task only: nothing is
+//! written to the settings. A question that is cancelled drops the task, as if the capture never ran (`$TS` returns
+//! before it creates a task).
+
+use crate::model::{AwaitKind, Decision, Outcome, StepReport, StepSpec};
+use crate::pipeline::plan::{plan_after_menu, plan_run};
+use crate::pipeline::store::Pipeline;
+use crate::registry::StepCx;
+use serde::Deserialize;
+use serde_json::{Value, json};
+use sx_codecs::{PngOptions, encode_png};
+use sx_contracts::flags::AfterUploadTasks;
+use sx_contracts::ids::TaskId;
+use sx_pipeline_plan::{
+    AfterCaptureWindowAction, MenuFlagSkips, QuickTaskInfo, RunSettings, apply_after_capture_window,
+    apply_quick_task, custom_file_name, decode_after_capture, decode_after_upload, encode_after_capture,
+    encode_after_upload, without_menu_flags,
+};
+use sx_raster::RgbaImage;
+
+/// The after-capture window's answer, as `tasks.answer` carries it (the camel-case JSON of the window).
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Reply {
+    /// The file name with its extension, as edited.
+    file_name: String,
+    /// The after-capture flags as text.
+    after_capture: String,
+    /// The after-upload flags as text.
+    after_upload: String,
+}
+
+/// The quick task menu: the user picks a preset or continues with the configured flags.
+pub(crate) fn quick_task(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
+    // The first run opens the menu; the answer comes back with the next run of this step
+    let Some(answer) = &cx.answer else {
+        return ask_quick_task(p);
+    };
+    let current = p.flags_for(cx.task);
+    // Continue keeps the run as it is, a preset replaces both flag sets, and any other answer ends the task
+    let (flags, upload) = match answer {
+        Decision::Accept => (current, None),
+        // A pick names a preset or says continue
+        Decision::Choice(pick) => match preset_of(p, pick) {
+            Some(info) => {
+                let run = RunSettings {
+                    after_capture: current,
+                    after_upload: AfterUploadTasks::empty(),
+                    file_name: None,
+                };
+                let applied = apply_quick_task(&run, &info);
+                (applied.after_capture, Some(applied.after_upload))
+            }
+            // "continue", or a pick that names no preset: the configured flags stay
+            None => (current, None),
+        },
+        // A refusal ends the task quietly (a close is answered by the queue itself)
+        Decision::Reject | Decision::Cancel | Decision::Path(_) => return StepReport::new(Outcome::Stop),
+    };
+    // The menu shows once per capture: its flag goes, the window's stays for the next question
+    let flags = without_menu_flags(
+        flags,
+        MenuFlagSkips {
+            skip_quick_task_menu: true,
+            skip_after_capture_window: false,
+        },
+    );
+    p.put_flags(cx.task, flags.bits());
+    p.put_run_changes(cx.task, upload, None);
+    let mut report = StepReport::done();
+    // The window follows when the flags still ask for it, else the work
+    report.patch.rest = Some(plan_after_menu(p, flags));
+    report
+}
+
+/// The pause that opens the menu with the presets of the settings.
+fn ask_quick_task(p: &Pipeline) -> StepReport {
+    // The presets in their stored order, a divider (a preset without tasks) included
+    let presets: Vec<Value> = p
+        .quick_task_presets()
+        .iter()
+        .map(|info| {
+            json!({
+                "name": info.name.clone().unwrap_or_default(),
+                "afterCaptureTasks": info.after_capture_tasks,
+                "afterUploadTasks": info.after_upload_tasks,
+            })
+        })
+        .collect();
+    let mut report = StepReport::new(Outcome::Await(AwaitKind::QuickTask));
+    report.patch.dialog = Some(json!({ "presets": presets }));
+    report
+}
+
+/// The preset a menu pick (`preset:<index>`) names.
+fn preset_of(p: &Pipeline, pick: &str) -> Option<QuickTaskInfo> {
+    let index = pick.strip_prefix("preset:")?.parse::<usize>().ok()?;
+    p.quick_task_presets().get(index).cloned()
+}
+
+/// The after-capture window: preview, file name and the flags of this run; Continue, Copy or Cancel.
+pub(crate) fn after_capture_window(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
+    // The first run opens the window; the answer comes back with the next run of this step
+    let Some(answer) = &cx.answer else {
+        return ask_after_capture(p, cx.task);
+    };
+    // The preview picture has done its job once the window is answered
+    let _ = p.fs.delete(&p.preview_path(cx.task));
+    // The window's choices; a plain yes (or an answer that cannot be read) keeps the run as it is
+    let reply = match answer {
+        Decision::Choice(text) => serde_json::from_str::<Reply>(text).ok(),
+        Decision::Accept => None,
+        // A refusal ends the task quietly (a close is answered by the queue itself)
+        Decision::Reject | Decision::Cancel | Decision::Path(_) => return StepReport::new(Outcome::Stop),
+    };
+    let run = RunSettings {
+        after_capture: p.flags_for(cx.task),
+        after_upload: p
+            .after_upload_for(cx.task)
+            .unwrap_or_else(|| p.default_after_upload()),
+        file_name: None,
+    };
+    // Continue takes the window's flags and name; Copy arrives as Continue with the copy-only flag, as in `$TS`
+    let answered = reply.is_some();
+    // Without a reading of the window nothing changes
+    let applied = match reply {
+        Some(r) => apply_after_capture_window(
+            &run,
+            AfterCaptureWindowAction::Continue {
+                file_name: r.file_name,
+                after_capture: decode_after_capture(&r.after_capture),
+                after_upload: decode_after_upload(&r.after_upload),
+            },
+        ),
+        None => Some(run),
+    };
+    // Only a cancel gives nothing, and a cancel never reaches here
+    let Some(applied) = applied else {
+        return StepReport::new(Outcome::Stop);
+    };
+    // The name counts only when it differs from the one the window showed
+    let generated = cx.payload.pointer("/dialog/fileName").and_then(Value::as_str);
+    let typed = applied
+        .file_name
+        .as_deref()
+        .and_then(|edited| custom_file_name(generated.unwrap_or_default(), edited));
+    // Neither question comes back: both flags are consumed
+    let flags = without_menu_flags(
+        applied.after_capture,
+        MenuFlagSkips {
+            skip_quick_task_menu: true,
+            skip_after_capture_window: true,
+        },
+    );
+    p.put_flags(cx.task, flags.bits());
+    p.put_run_changes(cx.task, answered.then_some(applied.after_upload), typed);
+    let mut report = StepReport::done();
+    // Now the flags are final: the work is planned
+    report.patch.rest = Some(plan_run(p, flags));
+    report
+}
+
+/// The pause that opens the window with the generated name, the flags of this run and the picture.
+fn ask_after_capture(p: &Pipeline, task: TaskId) -> StepReport {
+    let window = p.slot(task).and_then(|s| s.window);
+    // The generated name with the extension the picture shows (`$TS` always asks for "png")
+    let file_name = p.preview_file_name("png", window).unwrap_or_default();
+    let upload = p
+        .after_upload_for(task)
+        .unwrap_or_else(|| p.default_after_upload());
+    let image = p.pixels(task).and_then(|image| preview_of(p, task, &image));
+    let mut report = StepReport::new(Outcome::Await(AwaitKind::AfterCapture));
+    report.patch.dialog = Some(json!({
+        "image": image,
+        "fileName": file_name,
+        "afterCapture": encode_after_capture(p.flags_for(task)),
+        "afterUpload": encode_after_upload(upload),
+        "destinations": [],
+        "currentDestination": Value::Null,
+    }));
+    report
+}
+
+/// Writes the picture the window previews and describes it; none when it cannot be written (the window then says
+/// that no preview is available).
+fn preview_of(p: &Pipeline, task: TaskId, image: &RgbaImage) -> Option<Value> {
+    // The fast level: the preview is looked at once, not kept
+    let options = PngOptions {
+        compression_level: 1,
+        ..PngOptions::default()
+    };
+    let bytes = encode_png(image, &options).ok()?.bytes?;
+    let path = p.preview_path(task);
+    // A refused write leaves the window without a picture, never the task without its capture
+    p.write(&path, &bytes).ok()?;
+    Some(json!({
+        "path": path.to_string_lossy(),
+        "width": image.width(),
+        "height": image.height(),
+    }))
+}

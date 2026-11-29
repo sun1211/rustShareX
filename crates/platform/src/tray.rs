@@ -25,6 +25,8 @@ pub enum TrayEvent {
     Click,
     /// Double click.
     DoubleClick,
+    /// Middle click.
+    MiddleClick,
     /// A menu row was chosen.
     MenuItem(String),
 }

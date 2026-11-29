@@ -411,3 +411,90 @@ fn the_shared_view_reports_each_workflows_registration_and_the_disabled_switch()
     r.run(Origin::Ui, "hotkeys.toggle_disabled", Value::Null).unwrap();
     assert!(!r.k.view().get::<HotkeyStatus>().unwrap().enabled);
 }
+
+/// Covers: [FS-03-07][FS-04-01]
+/// Original: `HotkeyType.DisableHotkeys` runs `TaskHelpers.ToggleHotkeys(taskSettings)`.
+#[test]
+fn the_disable_hotkeys_job_has_a_handler() {
+    let mut r = rig(HotkeyPlatform::Windows);
+    // The jobs feature looks the handler up by job; without one the job answers "not handled".
+    assert_eq!(
+        r.k.dispatcher()
+            .registry()
+            .handler_for(sx_contracts::jobs::JobKind::DisableHotkeys),
+        Some("hotkeys.disable_job")
+    );
+}
+
+/// Covers: [FS-03-07][FS-04-01]
+/// Ports: `$TS apps/desktop/src/main/index.ts` `services.jobs.register("DisableHotkeys", …toggleDisabled(generalSettings))`
+#[test]
+fn the_disable_hotkeys_job_toggles_the_hotkeys_and_passes_the_workflows_general_settings() {
+    let mut r = rig(HotkeyPlatform::Windows);
+    let mut entries = defaults(HotkeyPlatform::Windows);
+    entries.push(entry(5, "DisableHotkeys", "F9", true));
+    r.update(entries, true);
+    assert_eq!(r.registered(6), [true; 6]);
+    // 1. What the jobs feature hands its handler: the job, the effective task settings and where it came from.
+    let params = json!({
+        "job": "DisableHotkeys",
+        "taskSettings": { "Job": "DisableHotkeys", "GeneralSettings": {
+            "PlaySoundAfterAction": false,
+            "ToastWindowDuration": 7.5,
+            "ToastWindowButtons": [{ "Action": "CloseNotification", "DismissNotification": false }],
+        } },
+        "file": null,
+        "workflow": { "index": 5, "description": "" },
+        "mainWindow": false,
+    });
+    // 2. Off: only the toggle workflow stays registered, and the job's own notification settings travel with the event.
+    r.run(Origin::Job, "hotkeys.disable_job", params.clone()).unwrap();
+    assert!(r.state().disabled);
+    assert_eq!(r.registered(6), [false, false, false, false, false, true]);
+    let seen = r.toggled.lock().unwrap().clone();
+    assert_eq!(seen.len(), 1);
+    assert_eq!(seen[0].text, "Hotkeys disabled.");
+    // The PascalCase file keys became the camelCase keys the notifications feature reads, nested ones too.
+    assert_eq!(
+        seen[0].settings,
+        Some(json!({
+            "playSoundAfterAction": false,
+            "toastWindowDuration": 7.5,
+            "toastWindowButtons": [{ "action": "CloseNotification", "dismissNotification": false }],
+        }))
+    );
+    // 3. A second press turns them on again: it is the same toggle as the tray's.
+    r.run(Origin::Job, "hotkeys.disable_job", params).unwrap();
+    assert!(!r.state().disabled);
+    assert_eq!(r.registered(6), [true; 6]);
+    assert_eq!(r.toggled.lock().unwrap()[1].text, "Hotkeys enabled.");
+}
+
+/// Edge cases: settings the job cannot read are no settings, never an error (the toggle still happens).
+#[test]
+fn the_disable_hotkeys_job_without_readable_general_settings_still_toggles() {
+    let mut r = rig(HotkeyPlatform::Windows);
+    r.update(defaults(HotkeyPlatform::Windows), true);
+    // Missing settings, a null section and a section that is not an object each mean "the defaults apply".
+    for task_settings in [
+        json!(null),
+        json!({}),
+        json!({ "GeneralSettings": null }),
+        json!({ "GeneralSettings": 5 }),
+    ] {
+        r.run(
+            Origin::Job,
+            "hotkeys.disable_job",
+            json!({ "job": "DisableHotkeys", "taskSettings": task_settings }),
+        )
+        .unwrap();
+        let last = r.toggled.lock().unwrap().last().cloned().unwrap();
+        assert_eq!(last.settings, None, "{task_settings}");
+    }
+    // Four runs, so the hotkeys are back on.
+    assert!(!r.state().disabled);
+    assert_eq!(r.toggled.lock().unwrap().len(), 4);
+    // A call with no params at all is also a toggle.
+    r.run(Origin::Job, "hotkeys.disable_job", json!({})).unwrap();
+    assert!(r.state().disabled);
+}

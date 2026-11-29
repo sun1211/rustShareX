@@ -5,8 +5,9 @@
 use crate::capture_bridge::{CaptureBridge, DesktopWarmHost, pipeline_settings};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use sx_catalog::capabilities::{CapabilityTable, DesktopCapabilityInput, desktop_capabilities};
+use sx_catalog::capabilities::{CapabilityTable, DesktopCapabilityInput, desktop_capabilities, rows};
 use sx_catalog::{CatalogConfig, all_with};
+use sx_contracts::capabilities::Capability;
 use sx_contracts::os::Os;
 use sx_feature_capture::warmup::{CaptureWarmup, WarmPlatform};
 use sx_feature_recording::ffmpeg::source::Arch;
@@ -31,6 +32,8 @@ pub struct Composed {
     pub tray: NativeTray,
     /// What this machine supports; the menus enable their entries from it.
     pub capabilities: Capabilities,
+    /// The same table as the rows `jobs.configure` takes: start-up sends them so jobs the OS cannot run are refused.
+    pub capability_rows: Vec<Capability>,
     /// The queue between the capture threads and the UI thread.
     pub bridge: CaptureBridge,
     /// The warm-up policy of the native capture path.
@@ -147,7 +150,10 @@ pub fn compose(
     } else {
         Arch::X64
     };
-    let capabilities = menu_capabilities(&machine_capabilities(os, arch, env));
+    // One table feeds the menus and the jobs feature, so a greyed-out entry and a refused job always agree
+    let table = machine_capabilities(os, arch, env);
+    let capabilities = menu_capabilities(&table);
+    let capability_rows = rows(&table);
     // The auto capture sink is wired once the shell exists
     let late_sink = Arc::new(crate::auto_capture_host::LateShotSink::default());
     let mut config = CatalogConfig {
@@ -348,6 +354,7 @@ pub fn compose(
         platform,
         tray,
         capabilities,
+        capability_rows,
         bridge,
         warmup,
         pipeline,

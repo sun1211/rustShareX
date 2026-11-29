@@ -215,6 +215,7 @@ fn render_row(ui: &mut Ui, d: &Draw<'_>, row: &PopupRow) -> RowOut {
     );
     response.widget_info(|| WidgetInfo::labeled(row_role(row), row.enabled, &row.label));
     a11y::annotate(ui.ctx(), &response, &aid(&["main", "menu", &row.id]));
+    publish_checked(ui.ctx(), &response, row);
     RowOut {
         id: row.id.clone(),
         enabled: row.enabled,
@@ -222,6 +223,14 @@ fn render_row(ui: &mut Ui, d: &Draw<'_>, row: &PopupRow) -> RowOut {
         clicked: response.clicked(),
         hovered: response.hovered(),
         rect,
+    }
+}
+
+/// A check or radio row publishes whether it is on, so the accessibility tree shows the mark the user sees.
+fn publish_checked(ctx: &Context, response: &egui::Response, row: &PopupRow) {
+    // Plain rows have no state
+    if let Some(checked) = row.checked {
+        a11y::set_selected(ctx, response, checked);
     }
 }
 

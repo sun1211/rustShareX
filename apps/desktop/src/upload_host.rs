@@ -4,6 +4,7 @@
 //! Original: `WorkerTask.DoUpload`'s call into `UploaderFactory`. Ported from: `$TS` `upload-service.ts` (`runUpload`).
 
 use std::sync::Arc;
+use sx_contracts::cancel::Cancel;
 use sx_feature_tasks::pipeline::upload::{
     Attempt, UploadError, UploadPort, UploadRequest, UploadSettings, UploadSettingsPatch,
 };
@@ -47,28 +48,30 @@ impl UploadPort for DesktopUploads {
         self.engine.is_known(id)
     }
 
-    fn upload(&self, request: &UploadRequest) -> Result<Attempt, UploadError> {
+    fn upload(&self, request: &UploadRequest, cancel: &dyn Cancel) -> Result<Attempt, UploadError> {
+        // The task's stop token goes down to the HTTP client, so Stop ends the request in flight
         self.engine
             .upload(
                 &request.destination,
                 &request.file_name,
                 &request.data,
                 request.custom_uploader_index,
+                cancel,
             )
             .map(attempt_of)
             .map_err(error_of)
     }
 
-    fn shorten(&self, url: &str, destination: &str) -> Result<Attempt, UploadError> {
+    fn shorten(&self, url: &str, destination: &str, cancel: &dyn Cancel) -> Result<Attempt, UploadError> {
         self.engine
-            .link(&format!("shortener:{destination}"), url)
+            .link(&format!("shortener:{destination}"), url, cancel)
             .map(attempt_of)
             .map_err(error_of)
     }
 
-    fn share(&self, url: &str, destination: &str) -> Result<Attempt, UploadError> {
+    fn share(&self, url: &str, destination: &str, cancel: &dyn Cancel) -> Result<Attempt, UploadError> {
         self.engine
-            .link(&format!("sharing:{destination}"), url)
+            .link(&format!("sharing:{destination}"), url, cancel)
             .map(attempt_of)
             .map_err(error_of)
     }

@@ -39,13 +39,17 @@ Viewports are addressed by name (`viewport`, default `main`). Widgets are addres
 | `engine.commands` | – | list of `{id, feature, labelKey, shortcut, undoable, destructive, origins}` |
 | `engine.execute` | `{id, params}` (origin `Control`) | the command output, or the command error |
 | `state.inspect` | `{feature?, since?}` | `{version, slices, documents, active, blobs}`; `{version, slice}` with `feature`; `{unchanged: true, version}` when `since` is current |
-| `ui.inspect` | `{viewport?}` | `{viewport, frame, settled, nodes: [{nodeId, id, role, label, value, toggled, bounds, enabled, selected, children}]}` |
+| `ui.inspect` | `{viewport?}` | `{viewport, frame, settled, focus, nodes: [{nodeId, id, role, label, value, toggled, bounds, enabled, selected, children}]}`; `focus` is the author id of the node that holds the keyboard focus, `null` when none or it has no id |
 | `ui.clickId` / `ui.clickText` | `{id}` / `{text}` | `"queued"`; error `no node with id …` when absent |
 | `ui.click` | `{x, y}` | `"queued"` |
 | `ui.hoverId` / `ui.hover` | `{id}` / `{x, y}` (moves the pointer, no click) | `"queued"` |
 | `ui.blur` | – (the window loses the focus for one pass, then gets it back) | `"queued"` |
-| `tray.menu` | – | `{items}`: the tray rows the app built (`id`, `label`, `enabled`, nested `children`) |
+| `tray.menu` | – | `{items}`: the tray rows the app shows now (`id`, `label`, `enabled`, nested `children`); a checked entry has `✓ ` in front of its label; the rows follow settings edits |
 | `tray.pick` | `{id}` (chooses that row as a tray click would) | `"queued"` |
+| `tray.state` | – | `{shown, tooltip, white, progress}`: the icon as the app last applied it (`ShowTray`, hover text, `UseWhiteShareXIcon`, the progress ring 0..=100 or `null`) |
+| `tray.click` | `{button: "click" \| "middle-click" \| "double-click"}` | `{delivered}`: the click goes through the tray's own sink like the OS callback; `delivered` is false (and nothing happens) while the icon is hidden |
+| `window.state` | – | `{visible, topmost, title}`: what the app last commanded the native main window (`ViewportCommand::Visible`, `WindowLevel`, `Title`); a window nobody commanded is visible, not on top, `title: null` |
+| `window.close` | – | `"queued"`: the main window gets the close request of its title bar on its next pass (the app hides it to the tray when it can) |
 | `ui.drag` | `{from: {x, y}, to: {x, y}}` | `"queued"` |
 | `ui.key` | `{key, modifiers?: ["ctrl","shift","alt","command","mac_cmd"]}` | `"queued"` |
 | `ui.text` | `{text, id?}` (clicks `id` first to focus it) | `"queued"` |

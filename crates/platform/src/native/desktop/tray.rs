@@ -6,12 +6,16 @@ use crate::error::{PlatformError, PlatformResult};
 use crate::tray::{Tray, TrayEvent, TrayMenuItem, TraySink};
 use std::sync::{Arc, Mutex, MutexGuard};
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, Submenu};
-use tray_icon::{TrayIcon, TrayIconBuilder, TrayIconEvent};
+use tray_icon::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
+
+/// The icon pixels: straight RGBA, width, height.
+type IconPixels = (Vec<u8>, u32, u32);
 
 #[derive(Default)]
 struct Model {
     visible: bool,
     tooltip: String,
+    icon: Option<IconPixels>,
     menu: Vec<TrayMenuItem>,
     sink: Option<Arc<dyn Fn(TrayEvent) + Send + Sync>>,
 }
@@ -61,6 +65,16 @@ impl NativeTray {
     /// Whether the icon should show.
     pub fn visible(&self) -> bool {
         lock(&self.model).visible
+    }
+
+    /// Replaces the icon pixels (straight RGBA, `width` x `height`); [`TrayHost::sync`] puts them on the real icon.
+    pub fn set_icon(&self, rgba: Vec<u8>, width: u32, height: u32) {
+        lock(&self.model).icon = Some((rgba, width, height));
+    }
+
+    /// The icon pixels set last, when any.
+    pub fn icon(&self) -> Option<(Vec<u8>, u32, u32)> {
+        lock(&self.model).icon.clone()
     }
 
     /// Posts an event to the sink (the host calls this from the OS callbacks).
@@ -171,7 +185,17 @@ impl TrayHost {
         #[allow(clippy::wildcard_enum_match_arm)]
         // Only clicks are part of the trait; hover and move events are dropped
         TrayIconEvent::set_event_handler(Some(move |event: TrayIconEvent| match event {
-            TrayIconEvent::Click { .. } => clicks.emit(TrayEvent::Click),
+            // A click is reported once, when the button is released: left and middle are the two actions the app binds
+            TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } => clicks.emit(TrayEvent::Click),
+            TrayIconEvent::Click {
+                button: MouseButton::Middle,
+                button_state: MouseButtonState::Up,
+                ..
+            } => clicks.emit(TrayEvent::MiddleClick),
             TrayIconEvent::DoubleClick { .. } => clicks.emit(TrayEvent::DoubleClick),
             _ => {}
         }));
@@ -185,9 +209,15 @@ impl TrayHost {
         })
     }
 
-    /// Pushes the current state (tooltip, menu, visibility) to the real icon.
+    /// Pushes the current state (icon, tooltip, menu, visibility) to the real icon.
     pub fn sync(&self) -> PlatformResult<()> {
         let io = |e: &dyn std::fmt::Display| PlatformError::Io(format!("tray icon: {e}"));
+        // The icon pixels, when the app set new ones (the white variant, the progress ring)
+        if let Some((rgba, width, height)) = self.state.icon() {
+            let icon = tray_icon::Icon::from_rgba(rgba, width, height)
+                .map_err(|e| PlatformError::Invalid(format!("tray icon: {e}")))?;
+            self.icon.set_icon(Some(icon)).map_err(|e| io(&e))?;
+        }
         // The tooltip first, then the menu is rebuilt from the model (muda menus are not edited in place)
         self.icon
             .set_tooltip(Some(self.state.tooltip()))

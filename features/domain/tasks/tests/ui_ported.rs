@@ -8,6 +8,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use sx_feature_tasks::TASKS_EN;
 use sx_feature_tasks::ui::Answer;
+use sx_feature_tasks::ui::events::is_decision;
 use sx_feature_tasks::ui::logic::{
     COPY_ONLY, Destination, QuickPreset, can_use_new_name, destination_label, is_separator_preset,
     quick_task_label, window_after_capture_flags,
@@ -633,4 +634,18 @@ fn the_queue_accepts_a_rename_path_for_file_exists() {
     // A path still answers no menu or confirmation
     assert!(!accepts(AwaitKind::Confirm, &path));
     assert!(!accepts(AwaitKind::QuickTask, &path));
+}
+
+/// Covers: [S-PIPE-01] [F-PIPE-02] a copy of the preview picture does not answer the question: the window stays open
+#[test]
+fn copying_the_preview_is_not_an_answer() {
+    // 1. Copy is a request of its own
+    assert!(!is_decision(&Answer::CopyPreview("/p.png".to_owned())));
+    // 2. Continue, Cancel and the menu picks decide
+    assert!(is_decision(&Answer::Cancel));
+    assert!(is_decision(&Answer::QuickContinue));
+    assert!(is_decision(&Answer::Confirm {
+        proceed: true,
+        dont_show_again: false,
+    }));
 }

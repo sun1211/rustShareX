@@ -1,3 +1,702 @@
-//! Every job has an effect on macOS (plan B-20, card R5-17; `$TS` `w3-mac-jobs.test.ts`).
+//! Every job on macOS (plan B-20, card R5-17; `$TS` `w3-mac-jobs.test.ts`, DR-44 / MAC-39): each job is triggered on the
+//! built app the way a hotkey press would (`jobs.run`, with the task settings of a workflow) and must show an observable
+//! effect: a window opens, a task saves or uploads a file, a recording starts, a state toggles, or a documented message
+//! explains why nothing could be done.
+//!
+//! **One app per job.** `$TS` shares one session and its reset closes every tool window. `app.reset` of the Rust app
+//! leaves tool windows open, so a shared app would let the window an earlier job opened pass for the next job's. Each
+//! test therefore starts its own app (a launch takes about half a second) with the one-display fixture as its screen,
+//! the fake window list, the fake FFmpeg and a mock upload host.
+//!
+//! **What differs from `$TS`** (the Rust app's own UI, the observable effect is the same job doing its work):
+//! the three upload windows are `clipboard-upload`, `text-upload` and `url-upload` (not one `dialog`); the recorder
+//! jobs show the recorder bar and the engine's `running` state (there is no recorder tray); the file and folder
+//! uploads take their file from the shell's dialog, so the run carries `file` as the main window and the CLI hand it
+//! over. `NOT_PORTED` lists the jobs that have no such check and why; `the_table_covers_every_job_but_none` keeps the
+//! two lists equal to the 81 jobs.
 #![cfg(feature = "e2e")]
 #![cfg(target_os = "macos")]
+#![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
+
+use serde_json::{Value, json};
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+use sx_contracts::jobs::JobKind;
+use sx_e2e_client::failure::save_failure;
+use sx_e2e_client::harness::{screenshot_files, trigger_job, wait_for, when_idle};
+use sx_e2e_client::history_fixture::{FixtureFolder, make_fixture_folder, solid_png};
+use sx_e2e_client::mock_http::MockReply;
+use sx_e2e_client::pipeline::{accelerators_of, read_clipboard};
+use sx_e2e_client::session::{Session, SessionOptions};
+
+/// One window the fake inspector reports as active, so the window jobs have a target.
+const FAKE_WINDOWS: &str = r#"{"windows":[
+  {"id":"101","title":"Notes - Editor","processName":"notes","bounds":{"x":20,"y":30,"width":200,"height":120}}],
+  "active":"101"}"#;
+
+/// The task list the shell and the tests read.
+const TASK_LIST: &str = "sx_contracts::shared::task_list::TaskList";
+
+/// The state of the recorder.
+const RECORDING: &str = "sx_feature_recording::commands::RecordingState";
+
+/// The state of the capture flow.
+const CAPTURE: &str = "sx_feature_capture::state::CaptureState";
+
+/// The fake FFmpeg built by `cargo xtask fixtures build-fake-ffmpeg`.
+fn fake_ffmpeg() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/fake-ffmpeg/ffmpeg")
+        .canonicalize()
+        .expect("run `cargo xtask fixtures build-fake-ffmpeg` first")
+}
+
+/// A display-layout fixture folder of the repository.
+fn display_fixture(name: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/display-layouts")
+        .join(name)
+        .canonicalize()
+        .expect("the fixture folder exists")
+}
+
+/// The custom uploader that posts any kind of file to the (rewritten) host.
+fn uploaders_document() -> String {
+    let list = json!([{
+        "Version": "17.0.0", "Name": "e2e", "DestinationType": "ImageUploader, TextUploader, FileUploader",
+        "RequestMethod": "POST", "RequestURL": "https://uploads.example.test/upload",
+        "Body": "MultipartFormData", "FileFormName": "file", "URL": "{json:link}"
+    }]);
+    json!({
+        "CustomUploadersList": list,
+        "CustomImageUploaderSelected": 0, "CustomTextUploaderSelected": 0, "CustomFileUploaderSelected": 0
+    })
+    .to_string()
+}
+
+/// The app of every job: the one-display screen, the fake window list, the custom uploader and the provider mock.
+fn options() -> SessionOptions {
+    SessionOptions {
+        app: env!("CARGO_BIN_EXE_sharex-desktop").into(),
+        env: vec![
+            (
+                "SHAREX_E2E_FAKE_CAPTURE".to_owned(),
+                display_fixture("single").to_string_lossy().into_owned(),
+            ),
+            ("SHAREX_E2E_FAKE_WINDOWS".to_owned(), FAKE_WINDOWS.to_owned()),
+        ],
+        seed: vec![("UploadersConfig.json".to_owned(), uploaders_document())],
+        mock_providers: true,
+        ..SessionOptions::default()
+    }
+}
+
+/// The task settings of the workflow that runs the job: captures are saved only, recordings use the fake FFmpeg over a
+/// custom region and never ask before an abort.
+fn task_settings() -> Value {
+    json!({
+        "UseDefaultAfterCaptureJob": false, "AfterCaptureJob": "SaveImageToFile",
+        "UseDefaultCaptureSettings": false,
+        "CaptureSettings": {
+            "CaptureCustomRegion": { "X": 20, "Y": 20, "Width": 200, "Height": 100 },
+            "ScreenRecordAskConfirmationOnAbort": false,
+            "FFmpegOptions": { "OverrideCLIPath": true, "CLIPath": fake_ffmpeg().to_string_lossy() }
+        }
+    })
+}
+
+/// What a job may need on disk: a picture and a folder with one file, in a folder removed when the test ends.
+struct Fixture {
+    /// The folder that holds everything (removed on drop).
+    _folder: FixtureFolder,
+    /// A PNG picture.
+    picture: PathBuf,
+    /// A folder with one file in it.
+    files: PathBuf,
+}
+
+/// Makes the fixture of one test.
+fn fixture() -> Fixture {
+    // A fresh folder per test, so nothing one job writes reaches the next
+    let folder = make_fixture_folder("mac-jobs").expect("a fixture folder");
+    let files = folder.folder.join("files");
+    std::fs::create_dir_all(&files).expect("the folder of files");
+    let png = solid_png(40, 30, [10, 200, 30, 255]).expect("a picture");
+    let picture = folder.folder.join("picture.png");
+    std::fs::write(&picture, &png).expect("the picture");
+    std::fs::write(files.join("picture.png"), &png).expect("the file in the folder");
+    Fixture {
+        _folder: folder,
+        picture,
+        files,
+    }
+}
+
+/// Runs one job's check in a fresh app and leaves the evidence of a failure behind.
+fn in_fresh_app(test: &str, check: impl FnOnce(&mut Session, &Fixture) -> Result<(), String>) {
+    let fixture = fixture();
+    let mut session = Session::start(&options()).expect("the app starts");
+    // Settled: the start-up commands (capability table, settings, hotkeys) are done
+    when_idle(&mut session.client).expect("the app is idle");
+    let outcome = catch_unwind(AssertUnwindSafe(|| check(&mut session, &fixture)));
+    // A failed or panicking check leaves its evidence, as `run_test` does
+    if !matches!(outcome, Ok(Ok(()))) {
+        let root = Path::new(
+            &std::env::var_os("SHAREX_E2E_FAILURES").unwrap_or_else(|| "target/e2e/failures".into()),
+        )
+        .to_path_buf();
+        let _ = save_failure(&root, "w3_mac_jobs", test, &mut session);
+    }
+    // A panic goes on to fail the test with its own message
+    match outcome {
+        Ok(result) => result.unwrap(),
+        Err(panic) => resume_unwind(panic),
+    }
+}
+
+/// Triggers `job` as a hotkey would (`jobs.run` with the workflow's task settings, and the file a shell hands over) and
+/// returns the answer of the jobs feature, which must be a dispatch.
+fn fire(s: &mut Session, job: &str, file: Option<&Path>) -> Result<Value, String> {
+    let mut params = json!({ "job": job, "taskSettings": task_settings() });
+    // A job that works on a file gets it the way the main window and the command line pass it
+    if let Some(file) = file {
+        params["file"] = json!(file.to_string_lossy());
+    }
+    let answer = trigger_job(&mut s.client, "jobs.run", params)?;
+    // A refused or unhandled job has no effect to look for
+    if answer["status"] != "dispatched" {
+        return Err(format!("{job} was not dispatched: {answer}"));
+    }
+    Ok(answer)
+}
+
+/// Queues the answer of the next file, folder or colour dialog.
+fn answer(s: &mut Session, kind: &str, path: &Path) -> Result<(), String> {
+    s.client
+        .call(
+            "platform.fake.dialogs.answer",
+            json!({ "kind": kind, "path": path.to_string_lossy() }),
+        )
+        .map(|_| ())
+}
+
+/// A slice of `state.inspect`.
+fn slice(s: &mut Session, key: &str) -> Value {
+    let state = s.client.call("state.inspect", json!({})).unwrap_or_default();
+    state["slices"][key].clone()
+}
+
+/// The rows of the task list.
+fn tasks(s: &mut Session) -> Vec<Value> {
+    slice(s, TASK_LIST)["rows"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+}
+
+/// A task row in the given phase, once there is one.
+fn task_in(s: &mut Session, phase: &str) -> Option<Value> {
+    tasks(s).into_iter().find(|t| t["phase"] == phase)
+}
+
+/// Whether the window of `kind` has drawn: its viewport has a tree with nodes.
+fn drawn(s: &mut Session, kind: &str) -> bool {
+    s.client
+        .inspect(kind)
+        .ok()
+        .and_then(|tree| tree["nodes"].as_array().map(|nodes| !nodes.is_empty()))
+        .unwrap_or(false)
+}
+
+/// Waits until the window of `kind` has drawn.
+fn wait_window(s: &mut Session, kind: &str) -> Result<(), String> {
+    wait_for(Duration::from_secs(20), &format!("the {kind} window"), || {
+        drawn(s, kind).then_some(())
+    })
+}
+
+/// A job that opens a window of its own.
+fn window(s: &mut Session, job: &str, kind: &str) -> Result<(), String> {
+    fire(s, job, None)?;
+    wait_window(s, kind)
+}
+
+/// A job that asks for a file first: the dialog answers with the fixture picture, then the window of `kind` opens.
+fn window_on_picture(s: &mut Session, f: &Fixture, job: &str, kind: &str) -> Result<(), String> {
+    answer(s, "open", &f.picture)?;
+    window(s, job, kind)
+}
+
+/// A job that ends in a completed task and a saved capture.
+fn capture_saved(s: &mut Session, job: &str) -> Result<(), String> {
+    fire(s, job, None)?;
+    // The job's task reaches Completed with a file name
+    let task = wait_for(Duration::from_secs(30), &format!("the {job} task"), || {
+        task_in(s, "completed")
+    })?;
+    assert!(
+        task["name"].as_str().is_some_and(|n| n.ends_with(".png")),
+        "{task}"
+    );
+    // And the picture is on disk
+    assert_eq!(screenshot_files(&s.personal_folder).len(), 1);
+    Ok(())
+}
+
+/// The overlay's state line (its root node `s-cap-01`), once the overlay of display 1 is drawn.
+fn overlay_state(s: &mut Session) -> Option<String> {
+    let tree = s.client.inspect("region-overlay-1").ok()?;
+    tree["nodes"]
+        .as_array()?
+        .iter()
+        .find(|n| n["id"].as_str() == Some("s-cap-01"))
+        .and_then(|n| n["value"].as_str().map(str::to_owned))
+}
+
+/// A job that opens the interactive region overlay: the overlay shows, Escape cancels it and no capture task starts.
+fn overlay_cancelled(s: &mut Session, job: &str) -> Result<(), String> {
+    fire(s, job, None)?;
+    // 1. The overlay of the (fake) display appears
+    wait_for(Duration::from_secs(15), "the overlay", || overlay_state(s))?;
+    // 2. Its keys are ignored for the first 500 ms
+    std::thread::sleep(Duration::from_millis(700));
+    s.client.call(
+        "ui.key",
+        json!({ "key": "Escape", "viewport": "region-overlay-1" }),
+    )?;
+    // 3. Escape closes it and nothing is captured
+    wait_for(Duration::from_secs(10), "the overlay gone", || {
+        overlay_state(s).is_none().then_some(())
+    })?;
+    assert!(tasks(s).is_empty(), "a task started: {:?}", tasks(s));
+    assert_eq!(slice(s, CAPTURE)["inFlight"], 0);
+    Ok(())
+}
+
+/// A recorder job that first asks for a region: the overlay shows, Escape cancels it and no recording starts.
+///
+/// The bar that waited for the region stays on screen reading `Waiting...` after the cancel (the Rust recorder never
+/// closes it); that is a finding of the port, not part of this check.
+fn recorder_overlay_cancelled(s: &mut Session, job: &str) -> Result<(), String> {
+    overlay_cancelled(s, job)?;
+    // The recorder answers "not started" and records nothing
+    wait_for(Duration::from_secs(10), "the recorder idle", || {
+        let state = slice(s, RECORDING);
+        (state["running"] == false && state["notStarted"] == 1).then_some(())
+    })?;
+    assert!(media_files(&s.personal_folder).is_empty());
+    Ok(())
+}
+
+/// The label of the recorder bar's state (`Recording`, `Paused`), once the bar is drawn.
+fn bar_state(s: &mut Session) -> Option<String> {
+    let tree = s.client.inspect("recorder-bar").ok()?;
+    let nodes = tree["nodes"].as_array()?;
+    let state = nodes.iter().find(|n| n["id"].as_str() == Some("rec-state"))?;
+    state["label"]
+        .as_str()
+        .or_else(|| state["value"].as_str())
+        .map(str::to_owned)
+}
+
+/// Waits until the recorder bar reads `text`.
+fn wait_bar(s: &mut Session, text: &str) -> Result<(), String> {
+    wait_for(
+        Duration::from_secs(20),
+        &format!("the bar reading {text}"),
+        || bar_state(s).filter(|t| t == text).map(|_| ()),
+    )
+}
+
+/// A job that starts a recording straight away: the engine records and the bar reads `Recording`.
+fn recording_starts(s: &mut Session, job: &str) -> Result<(), String> {
+    fire(s, job, None)?;
+    wait_bar(s, "Recording")?;
+    assert_eq!(slice(s, RECORDING)["running"], true);
+    Ok(())
+}
+
+/// The finished recordings below the personal folder.
+fn media_files(personal: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let mut pending = vec![personal.to_path_buf()];
+    // Walk every folder; the final media files are collected, not the `.partN` segments
+    while let Some(folder) = pending.pop() {
+        // An unreadable folder is skipped
+        let Ok(entries) = std::fs::read_dir(&folder) else {
+            continue;
+        };
+        // Each entry is a folder to walk later or a file to judge
+        for entry in entries.flatten() {
+            let path = entry.path();
+            // A sub-folder is walked later
+            if path.is_dir() {
+                pending.push(path);
+                continue;
+            }
+            let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+            // Only whole recordings count
+            if !name.contains(".part")
+                && [".mp4", ".gif", ".webm", ".mkv"]
+                    .iter()
+                    .any(|e| name.ends_with(e))
+            {
+                found.push(path);
+            }
+        }
+    }
+    found
+}
+
+/// Configures the upload step to send every kind of data to the custom uploader of the seeded document.
+fn upload_to_mock(s: &mut Session) -> Result<(), String> {
+    trigger_job(
+        &mut s.client,
+        "tasks.configure_upload",
+        json!({
+            "imageDestination": "CustomImageUploader",
+            "textDestination": "CustomTextUploader",
+            "fileDestination": "CustomFileUploader",
+        }),
+    )
+    .map(|_| ())
+}
+
+/// The mock host answers every upload with a link.
+fn mock_answers(s: &Session) {
+    s.server.reply(
+        "POST /__host/uploads.example.test/upload",
+        MockReply {
+            body: br#"{"link":"https://cdn.example.test/shot.png"}"#.to_vec(),
+            ..MockReply::default()
+        },
+    );
+}
+
+/// A job whose upload task completes against the mock host.
+fn upload_completes(s: &mut Session, job: &str, file: Option<&Path>) -> Result<(), String> {
+    // 1. The host answers with a link and the upload step sends to it
+    mock_answers(s);
+    upload_to_mock(s)?;
+    // 2. The job's upload task reaches Completed
+    fire(s, job, file)?;
+    wait_for(Duration::from_secs(30), &format!("the {job} upload"), || {
+        task_in(s, "completed")
+    })?;
+    // 3. The host received exactly one upload
+    let posts = s
+        .server
+        .received()
+        .into_iter()
+        .filter(|r| r.method == "POST")
+        .count();
+    assert_eq!(posts, 1, "one upload expected");
+    Ok(())
+}
+
+/// The jobs with a test in this file, and one test per job. Every job runs in its own app.
+macro_rules! ported {
+    ($($test:ident: $job:literal => $check:expr;)+) => {
+        /// The jobs that have a test below.
+        const PORTED: &[&str] = &[$($job),+];
+        $(
+            /// Covers: [MAC-39] the job has an observable effect on macOS
+            #[test]
+            fn $test() {
+                in_fresh_app(stringify!($test), |s, f| ($check)(s, f, $job));
+            }
+        )+
+    };
+}
+
+ported! {
+    // Upload
+    file_upload: "FileUpload" => |s: &mut Session, f: &Fixture, job| upload_completes(s, job, Some(&f.picture));
+    folder_upload: "FolderUpload" => |s: &mut Session, f: &Fixture, job| upload_completes(s, job, Some(&f.files));
+    clipboard_upload: "ClipboardUpload" => |s: &mut Session, _f: &Fixture, job| {
+        // The clipboard holds the text the job uploads
+        s.client.call("platform.fake.clipboard.write", json!({ "text": "mac jobs clipboard text" }))?;
+        upload_completes(s, job, None)
+    };
+    clipboard_upload_with_content_viewer: "ClipboardUploadWithContentViewer" => |s: &mut Session, _f: &Fixture, job| window(s, job, "clipboard-upload");
+    upload_text: "UploadText" => |s: &mut Session, _f: &Fixture, job| window(s, job, "text-upload");
+    upload_url: "UploadURL" => |s: &mut Session, _f: &Fixture, job| window(s, job, "url-upload");
+    shorten_url: "ShortenURL" => |s: &mut Session, _f: &Fixture, job| window(s, job, "url-upload");
+    stop_uploads: "StopUploads" => |s: &mut Session, f: &Fixture, job| {
+        // 1. The host holds the upload for 15 s, so the task stays running
+        s.server.reply(
+            "POST /__host/uploads.example.test/upload",
+            MockReply {
+                delay: Some(Duration::from_secs(15)),
+                body: br#"{"link":"https://cdn.example.test/slow.png"}"#.to_vec(),
+                ..MockReply::default()
+            },
+        );
+        upload_to_mock(s)?;
+        fire(s, "FileUpload", Some(&f.picture))?;
+        wait_for(Duration::from_secs(15), "the upload running", || task_in(s, "running"))?;
+        // 2. Stop every task: the stop must land while the request is still in flight, so it ends the task well before
+        // the host would have answered (not when the request returns)
+        let stopped_at = std::time::Instant::now();
+        fire(s, job, None)?;
+        wait_for(Duration::from_secs(15), "the upload stopped", || task_in(s, "cancelled"))?;
+        let latency = stopped_at.elapsed();
+        // The measured latency goes into the log of the run (`--nocapture`)
+        eprintln!("StopUploads: the upload ended {latency:?} after the stop");
+        assert!(
+            latency < Duration::from_secs(5),
+            "the stop took {latency:?}: it waited for the request in flight"
+        );
+        // The task ended cancelled, never completed
+        assert!(task_in(s, "completed").is_none(), "a stopped upload completed: {:?}", tasks(s));
+        Ok(())
+    };
+    // Capture
+    print_screen: "PrintScreen" => |s: &mut Session, _f: &Fixture, job| capture_saved(s, job);
+    active_monitor: "ActiveMonitor" => |s: &mut Session, _f: &Fixture, job| capture_saved(s, job);
+    rectangle_region: "RectangleRegion" => |s: &mut Session, _f: &Fixture, job| overlay_cancelled(s, job);
+    custom_region: "CustomRegion" => |s: &mut Session, _f: &Fixture, job| capture_saved(s, job);
+    last_region: "LastRegion" => |s: &mut Session, _f: &Fixture, job| overlay_cancelled(s, job);
+    scrolling_capture: "ScrollingCapture" => |s: &mut Session, _f: &Fixture, job| window(s, job, "scrolling-capture");
+    auto_capture: "AutoCapture" => |s: &mut Session, _f: &Fixture, job| window(s, job, "auto-capture");
+    start_auto_capture: "StartAutoCapture" => |s: &mut Session, _f: &Fixture, job| {
+        // Auto capture repeats every second and does not minimise the app, so the shot is observable
+        trigger_job(&mut s.client, "auto_capture.configure", json!({ "minimizeToTray": false }))?;
+        fire(s, job, None)?;
+        // The first shot comes after the first interval
+        wait_for(Duration::from_secs(20), "an auto capture shot", || task_in(s, "completed"))?;
+        fire(s, "StopAutoCapture", None)?;
+        Ok(())
+    };
+    stop_auto_capture: "StopAutoCapture" => |s: &mut Session, _f: &Fixture, job| {
+        trigger_job(&mut s.client, "auto_capture.configure", json!({ "minimizeToTray": false }))?;
+        fire(s, "StartAutoCapture", None)?;
+        wait_for(Duration::from_secs(20), "an auto capture shot", || task_in(s, "completed"))?;
+        // 1. Stop, then let any shot already under way finish
+        fire(s, job, None)?;
+        std::thread::sleep(Duration::from_millis(1500));
+        let stopped = tasks(s).len();
+        // 2. Three more intervals without a new shot
+        std::thread::sleep(Duration::from_secs(3));
+        assert_eq!(tasks(s).len(), stopped, "a shot was taken after the stop");
+        Ok(())
+    };
+    // Recording
+    screen_recorder: "ScreenRecorder" => |s: &mut Session, _f: &Fixture, job| recorder_overlay_cancelled(s, job);
+    screen_recorder_custom_region: "ScreenRecorderCustomRegion" => |s: &mut Session, _f: &Fixture, job| recording_starts(s, job);
+    screen_recorder_gif: "ScreenRecorderGIF" => |s: &mut Session, _f: &Fixture, job| recorder_overlay_cancelled(s, job);
+    screen_recorder_gif_custom_region: "ScreenRecorderGIFCustomRegion" => |s: &mut Session, _f: &Fixture, job| recording_starts(s, job);
+    stop_screen_recording: "StopScreenRecording" => |s: &mut Session, _f: &Fixture, job| {
+        recording_starts(s, "ScreenRecorderCustomRegion")?;
+        fire(s, job, None)?;
+        // The bar goes and the video file is written by the (fake) FFmpeg
+        wait_for(Duration::from_secs(20), "the bar gone", || bar_state(s).is_none().then_some(()))?;
+        let personal = s.personal_folder.clone();
+        wait_for(Duration::from_secs(20), "the video file", || {
+            Some(media_files(&personal)).filter(|f| !f.is_empty())
+        })?;
+        Ok(())
+    };
+    pause_screen_recording: "PauseScreenRecording" => |s: &mut Session, _f: &Fixture, job| {
+        recording_starts(s, "ScreenRecorderCustomRegion")?;
+        // 1. Pause
+        fire(s, job, None)?;
+        wait_bar(s, "Paused")?;
+        // 2. The same job resumes
+        fire(s, job, None)?;
+        wait_bar(s, "Recording")?;
+        Ok(())
+    };
+    abort_screen_recording: "AbortScreenRecording" => |s: &mut Session, _f: &Fixture, job| {
+        recording_starts(s, "ScreenRecorderCustomRegion")?;
+        fire(s, job, None)?;
+        // The bar goes and nothing is saved
+        wait_for(Duration::from_secs(20), "the bar gone", || bar_state(s).is_none().then_some(()))?;
+        std::thread::sleep(Duration::from_millis(1500));
+        assert!(media_files(&s.personal_folder).is_empty(), "{:?}", media_files(&s.personal_folder));
+        assert_eq!(slice(s, RECORDING)["aborted"], 1);
+        Ok(())
+    };
+    // Screen tools and pins
+    color_picker: "ColorPicker" => |s: &mut Session, _f: &Fixture, job| window(s, job, "color-picker");
+    screen_color_picker: "ScreenColorPicker" => |s: &mut Session, _f: &Fixture, job| window(s, job, "screen-color-picker");
+    ruler: "Ruler" => |s: &mut Session, _f: &Fixture, job| window(s, job, "ruler");
+    mouse_highlighter: "MouseHighlighter" => |s: &mut Session, _f: &Fixture, job| window(s, job, "mouse-highlighter");
+    pin_to_screen: "PinToScreen" => |s: &mut Session, _f: &Fixture, job| window(s, job, "pin-startup");
+    pin_to_screen_from_clipboard: "PinToScreenFromClipboard" => |s: &mut Session, f: &Fixture, job| {
+        // The clipboard holds a picture
+        s.client.call("platform.fake.clipboard.write", json!({ "file": f.picture.to_string_lossy() }))?;
+        assert!(read_clipboard(&mut s.client)?.has_image);
+        window(s, job, "pin")
+    };
+    pin_to_screen_from_file: "PinToScreenFromFile" => |s: &mut Session, f: &Fixture, job| window_on_picture(s, f, job, "pin");
+    pin_to_screen_close_all: "PinToScreenCloseAll" => |s: &mut Session, f: &Fixture, job| {
+        // 1. A pin to close
+        window_on_picture(s, f, "PinToScreenFromFile", "pin")?;
+        let pins = |s: &mut Session| s.client.call("pin.probe", json!({})).map(|p| p["count"].as_u64().unwrap_or(0));
+        wait_for(Duration::from_secs(10), "a pin", || (pins(s).ok()? == 1).then_some(()))?;
+        // 2. The job closes every pin
+        fire(s, job, None)?;
+        wait_for(Duration::from_secs(10), "no pin", || (pins(s).ok()? == 0).then_some(()))?;
+        Ok(())
+    };
+    // Image tools
+    image_editor: "ImageEditor" => |s: &mut Session, f: &Fixture, job| window_on_picture(s, f, job, "editor");
+    image_beautifier: "ImageBeautifier" => |s: &mut Session, f: &Fixture, job| window_on_picture(s, f, job, "editor");
+    image_effects: "ImageEffects" => |s: &mut Session, f: &Fixture, job| window_on_picture(s, f, job, "image-effects");
+    image_viewer: "ImageViewer" => |s: &mut Session, f: &Fixture, job| window_on_picture(s, f, job, "viewer");
+    background_remover: "BackgroundRemover" => |s: &mut Session, _f: &Fixture, job| window(s, job, "background-remover");
+    image_comparer: "ImageComparer" => |s: &mut Session, _f: &Fixture, job| window(s, job, "image-comparer");
+    icon_converter: "IconConverter" => |s: &mut Session, _f: &Fixture, job| window(s, job, "icon-converter");
+    image_combiner: "ImageCombiner" => |s: &mut Session, _f: &Fixture, job| window(s, job, "image-combiner");
+    image_splitter: "ImageSplitter" => |s: &mut Session, _f: &Fixture, job| window(s, job, "image-splitter");
+    image_resizer: "ImageResizer" => |s: &mut Session, _f: &Fixture, job| window(s, job, "image-resizer");
+    image_converter: "ImageConverter" => |s: &mut Session, _f: &Fixture, job| window(s, job, "image-converter");
+    image_watermark: "ImageWatermark" => |s: &mut Session, _f: &Fixture, job| window(s, job, "image-watermark");
+    image_thumbnailer: "ImageThumbnailer" => |s: &mut Session, _f: &Fixture, job| window(s, job, "image-thumbnailer");
+    // Video tools: the five jobs of plan gap G4 opened these windows from their handlers
+    video_converter: "VideoConverter" => |s: &mut Session, _f: &Fixture, job| window(s, job, "video-converter");
+    video_trimmer: "VideoTrimmer" => |s: &mut Session, _f: &Fixture, job| window(s, job, "video-trimmer");
+    video_thumbnailer: "VideoThumbnailer" => |s: &mut Session, _f: &Fixture, job| window(s, job, "video-thumbnailer");
+    animated_gif_trimmer: "AnimatedGifTrimmer" => |s: &mut Session, _f: &Fixture, job| window(s, job, "gif-trimmer");
+    // Analyze, QR and data tools
+    analyze_image: "AnalyzeImage" => |s: &mut Session, _f: &Fixture, job| window(s, job, "analyze-image");
+    qr_code: "QRCode" => |s: &mut Session, _f: &Fixture, job| window(s, job, "qr-code");
+    qr_code_decode_from_screen: "QRCodeDecodeFromScreen" => |s: &mut Session, _f: &Fixture, job| window(s, job, "qr-code");
+    qr_code_scan_region: "QRCodeScanRegion" => |s: &mut Session, _f: &Fixture, job| window(s, job, "qr-code");
+    hash_check: "HashCheck" => |s: &mut Session, _f: &Fixture, job| window(s, job, "hash-checker");
+    metadata: "Metadata" => |s: &mut Session, _f: &Fixture, job| window(s, job, "metadata-tool");
+    index_folder: "IndexFolder" => |s: &mut Session, f: &Fixture, job| {
+        // The folder dialog answers with the fixture folder; the index file task completes
+        answer(s, "folder", &f.files)?;
+        fire(s, job, None)?;
+        wait_for(Duration::from_secs(30), "the index task", || task_in(s, "completed"))?;
+        Ok(())
+    };
+    // Window tools
+    clipboard_viewer: "ClipboardViewer" => |s: &mut Session, _f: &Fixture, job| window(s, job, "clipboard-viewer");
+    borderless_window: "BorderlessWindow" => |s: &mut Session, _f: &Fixture, job| window(s, job, "borderless-window");
+    inspect_window: "InspectWindow" => |s: &mut Session, _f: &Fixture, job| window(s, job, "inspect-window");
+    network_monitor: "NetworkMonitor" => |s: &mut Session, _f: &Fixture, job| window(s, job, "network-monitor");
+    monitor_test: "MonitorTest" => |s: &mut Session, _f: &Fixture, job| window(s, job, "monitor-test");
+    // Hotkeys and the shell
+    disable_hotkeys: "DisableHotkeys" => |s: &mut Session, _f: &Fixture, job| {
+        // The defaults of macOS are registered with the OS (the fake)
+        let before = accelerators_of(&mut s.client)?;
+        assert!(!before.is_empty(), "no hotkeys are registered at start");
+        // 1. Off: no accelerator stays registered, and the tip says so
+        fire(s, job, None)?;
+        wait_for(Duration::from_secs(10), "hotkeys off", || {
+            accelerators_of(&mut s.client).ok().filter(|a| a.is_empty()).map(|_| ())
+        })?;
+        wait_for(Duration::from_secs(10), "the disabled tip", || {
+            let toast = s.client.inspect("toast").ok()?;
+            let texts = sx_e2e_client::screens::texts_in(&toast);
+            texts.iter().any(|t| t == "Hotkeys disabled.").then_some(())
+        })?;
+        // 2. On again: the same accelerators are back
+        fire(s, job, None)?;
+        wait_for(Duration::from_secs(10), "hotkeys on", || {
+            accelerators_of(&mut s.client).ok().filter(|a| *a == before).map(|_| ())
+        })?;
+        Ok(())
+    };
+    open_history: "OpenHistory" => |s: &mut Session, _f: &Fixture, job| window(s, job, "history");
+    open_image_history: "OpenImageHistory" => |s: &mut Session, _f: &Fixture, job| window(s, job, "image-history");
+}
+
+/// The jobs with no test in this file, each with the reason. Every one is a finding of the port, listed in
+/// `E2E-REPORT.md` with the same words: either the Rust app does not do what `$TS` does yet, or a fake the check needs
+/// does not exist.
+const NOT_PORTED: &[(&str, &str)] = &[
+    (
+        "DragDropUpload",
+        "opens no drop window: the job is the file upload, which needs a file the shell picks",
+    ),
+    (
+        "ActiveWindow",
+        "the fake capture cannot capture a window: the capture ends with error.capture",
+    ),
+    (
+        "CustomWindow",
+        "the fake capture cannot capture a window: the capture ends with error.capture",
+    ),
+    (
+        "ScreenRecorderActiveWindow",
+        "the recorder cannot record the fake active window: it answers not started",
+    ),
+    (
+        "StartScreenRecorder",
+        "without a last region the recorder answers not started; $TS falls back to the custom region",
+    ),
+    (
+        "ScreenRecorderGIFActiveWindow",
+        "the recorder cannot record the fake active window: it answers not started",
+    ),
+    (
+        "StartScreenRecorderGIF",
+        "without a last region the recorder answers not started; $TS falls back to the custom region",
+    ),
+    (
+        "PinToScreenFromScreen",
+        "the app panics intermittently with the region overlay of this job (egui: the user callback was never called)",
+    ),
+    (
+        "OCR",
+        "the OCR region source is not wired (NoRegion): the job opens nothing",
+    ),
+    (
+        "StripMetadata",
+        "the result message has no toast yet (the data tools' silent-mode sink is empty)",
+    ),
+    (
+        "ActiveWindowBorderless",
+        "the fake window controller keeps no call log to read",
+    ),
+    (
+        "ActiveWindowTopMost",
+        "the fake window controller keeps no call log to read",
+    ),
+    (
+        "OpenMainWindow",
+        "the shell event of this job has no subscriber: nothing happens",
+    ),
+    (
+        "OpenScreenshotsFolder",
+        "the shell event of this job has no subscriber: nothing happens",
+    ),
+    (
+        "ToggleActionsToolbar",
+        "the toolbar toggles, but the control channel does not know its viewport (`unknown viewport actions-toolbar`)",
+    ),
+    (
+        "ToggleTrayMenu",
+        "the shell event of this job has no subscriber: nothing happens",
+    ),
+    (
+        "ExitShareX",
+        "the shell event of this job has no subscriber: the app keeps running",
+    ),
+];
+
+/// Covers: [MAC-39] the table covers every job but none
+#[test]
+fn the_table_covers_every_job_but_none() {
+    // Scenario: the job catalog is the source of truth for the 81 jobs
+    let mut listed: Vec<&str> = PORTED
+        .iter()
+        .copied()
+        .chain(NOT_PORTED.iter().map(|(job, _)| *job))
+        .collect();
+    let mut expected: Vec<&str> = JobKind::ALL
+        .iter()
+        .filter(|job| **job != JobKind::None)
+        .map(|job| job.row().name)
+        .collect();
+    listed.sort_unstable();
+    expected.sort_unstable();
+    // A job in both lists, or in neither, shows up as a difference
+    assert_eq!(listed, expected);
+    assert_eq!(listed.len(), 81);
+}

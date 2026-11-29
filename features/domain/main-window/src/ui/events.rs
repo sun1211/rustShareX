@@ -8,7 +8,7 @@ use super::model::{MainData, TaskView};
 use crate::shortcuts::Shortcut;
 use serde_json::{Value, json};
 use sx_contracts::origin::Origin;
-use sx_menu_model::{ExtraTool, MenuAction, MenuNode, SettingsWindow};
+use sx_menu_model::{CatalogEntry, ExtraTool, MenuAction, MenuNode, SettingsWindow, setting_writes};
 use sx_shell::intents::{Intent, Intents};
 use sx_shell::kinds::ViewportKind;
 
@@ -174,13 +174,28 @@ fn run_request(id: &str, params: &Value) -> Intent {
     Intent::Run(sx_kernel::Request::new(id, Origin::Ui).params(params.clone()))
 }
 
-/// The intents of a menu action chosen outside the window (the tray), none for those another piece owns.
+/// The intents of a menu action chosen outside the window (the tray), none for those another piece owns. Entries that
+/// edit the default task settings need the current settings: see [`menu_intents_with`].
 pub fn menu_intents(action: &MenuAction) -> Vec<Intent> {
+    menu_intents_with(action, &Value::Null, &[])
+}
+
+/// Like [`menu_intents`], and the checkbox, radio and tool entries become `settings.set` edits computed from
+/// `settings` (the application document's menu members) and the destination `catalog`.
+pub fn menu_intents_with(action: &MenuAction, settings: &Value, catalog: &[CatalogEntry]) -> Vec<Intent> {
     // A settings window row may need a command before the window opens
     if let MenuAction::OpenWindow { window, workflow } = action {
         return window_intents(*window, *workflow);
     }
-    menu_intent(action).into_iter().collect()
+    let mut intents: Vec<Intent> = menu_intent(action).into_iter().collect();
+    // An entry that edits the settings writes each changed member
+    for write in setting_writes(action, settings, catalog) {
+        intents.push(run_request(
+            "settings.set",
+            &json!({ "section": "application", "path": write.path, "value": write.value }),
+        ));
+    }
+    intents
 }
 
 /// The intents that open a settings window: the workflow to edit is chosen first, then the window opens.
@@ -253,11 +268,11 @@ fn menu_intent(action: &MenuAction) -> Option<Intent> {
 }
 
 /// The intents of one action.
-fn action_intents(action: &Action) -> Vec<Intent> {
+fn action_intents(action: &Action, settings: &Value, catalog: &[CatalogEntry]) -> Vec<Intent> {
     // One arm per action
     match action {
         Action::Command { id, params } => vec![run_request(id, params)],
-        Action::Menu(menu) => menu_intents(menu),
+        Action::Menu(menu) => menu_intents_with(menu, settings, catalog),
         Action::SetSetting { path, value } => vec![run_request(
             "settings.set",
             &json!({ "section": "application", "path": pascal_path(path), "value": value }),
@@ -275,11 +290,21 @@ fn action_intents(action: &Action) -> Vec<Intent> {
     }
 }
 
-/// Pushes the intents of `actions`.
+/// Pushes the intents of `actions`; the menu entries that edit settings see no settings here.
 pub fn apply_actions(actions: &[Action], intents: &mut Intents) {
+    apply_actions_with(actions, intents, &Value::Null, &[]);
+}
+
+/// Pushes the intents of `actions`; `settings` and `catalog` give the checkbox and radio entries their current state.
+pub fn apply_actions_with(
+    actions: &[Action],
+    intents: &mut Intents,
+    settings: &Value,
+    catalog: &[CatalogEntry],
+) {
     // Actions keep their order
     for action in actions {
-        for intent in action_intents(action) {
+        for intent in action_intents(action, settings, catalog) {
             intents.push(intent);
         }
     }

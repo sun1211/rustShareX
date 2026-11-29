@@ -4,10 +4,11 @@ use crate::pipeline::settings::PipelineSettings;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
-use sx_contracts::flags::AfterCaptureTasks;
+use sx_contracts::flags::{AfterCaptureTasks, AfterUploadTasks};
 use sx_contracts::ids::TaskId;
+use sx_pipeline_plan::QuickTaskInfo;
 use sx_platform::clipboard::Clipboard;
-use sx_platform::fs::FileSystem;
+use sx_platform::fs::{FileSystem, Paths};
 use sx_platform::launcher::Launcher;
 use sx_platform::time::Clock;
 use sx_raster::RgbaImage;
@@ -85,12 +86,25 @@ pub(crate) struct Slot {
     pub window: Option<(String, String)>,
 }
 
+/// What one run changed of the settings: only this task sees it (`$TS` `runImageTask` writes it into the task's own
+/// settings copy, never into the defaults).
+#[derive(Clone, Debug, Default)]
+struct RunChanges {
+    /// The after-upload flags chosen in the quick task menu or the after-capture window.
+    after_upload: Option<u32>,
+    /// The file name the user typed in the after-capture window (only when it differs from the generated one).
+    file_name: Option<String>,
+}
+
 /// The shared pipeline handle.
 pub struct Pipeline {
     settings: RwLock<PipelineSettings>,
     hooks: RwLock<Arc<dyn PipelineHooks>>,
     slots: Mutex<HashMap<u64, Slot>>,
     run_flags: Mutex<HashMap<u64, u32>>,
+    run_changes: Mutex<HashMap<u64, RunChanges>>,
+    presets: RwLock<Vec<QuickTaskInfo>>,
+    upload_settings: RwLock<Option<Arc<crate::pipeline::upload::UploadPipeline>>>,
     enabled: AtomicBool,
     upload: AtomicBool,
     counter: AtomicI64,
@@ -98,6 +112,7 @@ pub struct Pipeline {
     pub(crate) clipboard: Arc<dyn Clipboard>,
     pub(crate) launcher: Arc<dyn Launcher>,
     pub(crate) clock: Arc<dyn Clock>,
+    paths: Arc<dyn Paths>,
 }
 
 impl Pipeline {
@@ -107,12 +122,16 @@ impl Pipeline {
         clipboard: Arc<dyn Clipboard>,
         launcher: Arc<dyn Launcher>,
         clock: Arc<dyn Clock>,
+        paths: Arc<dyn Paths>,
     ) -> Self {
         Self {
             settings: RwLock::new(PipelineSettings::default()),
             hooks: RwLock::new(Arc::new(NoHooks)),
             slots: Mutex::new(HashMap::new()),
             run_flags: Mutex::new(HashMap::new()),
+            run_changes: Mutex::new(HashMap::new()),
+            presets: RwLock::new(Vec::new()),
+            upload_settings: RwLock::new(None),
             enabled: AtomicBool::new(false),
             upload: AtomicBool::new(false),
             counter: AtomicI64::new(0),
@@ -120,6 +139,7 @@ impl Pipeline {
             clipboard,
             launcher,
             clock,
+            paths,
         }
     }
 
@@ -211,6 +231,12 @@ impl Pipeline {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .remove(&task.0);
+        self.run_changes
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&task.0);
+        // A task removed while its window was open leaves no preview picture behind (a missing file is no error)
+        let _ = self.fs.delete(&self.preview_path(task));
     }
 
     /// Remembers the after-capture flags (bit mask) chosen for one task's run.
@@ -233,6 +259,85 @@ impl Pipeline {
         own.map_or_else(|| self.settings().flags(), AfterCaptureTasks::from_bits_truncate)
     }
 
+    /// The quick task presets of the application settings, in their stored order (separators included).
+    pub fn quick_task_presets(&self) -> Vec<QuickTaskInfo> {
+        self.presets
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Replaces the quick task presets; the menu of the next capture lists them.
+    pub fn set_quick_task_presets(&self, presets: Vec<QuickTaskInfo>) {
+        *self.presets.write().unwrap_or_else(PoisonError::into_inner) = presets;
+    }
+
+    /// Remembers what the questions of one run changed: the after-upload flags (when it changed them) and the file
+    /// name the user typed (when it differs from the generated one). Nothing of it reaches the settings.
+    pub(crate) fn put_run_changes(
+        &self,
+        task: TaskId,
+        after_upload: Option<AfterUploadTasks>,
+        file_name: Option<String>,
+    ) {
+        let mut changes = self.run_changes.lock().unwrap_or_else(PoisonError::into_inner);
+        let entry = changes.entry(task.0).or_default();
+        // Only what the answer changed is replaced; an earlier answer's change stays
+        if let Some(flags) = after_upload {
+            entry.after_upload = Some(flags.bits());
+        }
+        // A name the user did not change leaves the pattern in charge
+        if file_name.is_some() {
+            entry.file_name = file_name;
+        }
+    }
+
+    /// The after-upload flags this run chose, `None` when it follows the settings.
+    pub fn after_upload_for(&self, task: TaskId) -> Option<AfterUploadTasks> {
+        self.run_changes
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&task.0)
+            .and_then(|c| c.after_upload)
+            .map(AfterUploadTasks::from_bits_truncate)
+    }
+
+    /// The file name the user typed for this run, `None` when the name pattern decides.
+    pub(crate) fn typed_name_for(&self, task: TaskId) -> Option<String> {
+        self.run_changes
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&task.0)
+            .and_then(|c| c.file_name.clone())
+    }
+
+    /// Keeps the upload step's settings, so the after-upload flags of the settings can be shown and followed.
+    pub(crate) fn attach_upload(&self, upload: Arc<crate::pipeline::upload::UploadPipeline>) {
+        *self
+            .upload_settings
+            .write()
+            .unwrap_or_else(PoisonError::into_inner) = Some(upload);
+    }
+
+    /// The after-upload flags of the settings (none while the upload step is not registered).
+    pub(crate) fn default_after_upload(&self) -> AfterUploadTasks {
+        self.upload_settings
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+            .map_or_else(AfterUploadTasks::empty, |up| {
+                AfterUploadTasks::from_bits_truncate(up.settings().after_upload)
+            })
+    }
+
+    /// Where the after-capture window's preview picture of `task` is kept while the window is open.
+    pub(crate) fn preview_path(&self, task: TaskId) -> std::path::PathBuf {
+        self.paths
+            .temp()
+            .join("sharex-preview")
+            .join(format!("capture-{}.png", task.0))
+    }
+
     /// A copy of the task's slot.
     pub(crate) fn slot(&self, task: TaskId) -> Option<Slot> {
         self.slots().get(&task.0).cloned()
@@ -253,6 +358,11 @@ impl Pipeline {
     /// The next `%i` value.
     pub(crate) fn next_counter(&self) -> i64 {
         self.counter.fetch_add(1, Ordering::AcqRel) + 1
+    }
+
+    /// The `%i` value the next name would get, without using it up.
+    pub(crate) fn peek_counter(&self) -> i64 {
+        self.counter.load(Ordering::Acquire) + 1
     }
 }
 

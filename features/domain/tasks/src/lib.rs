@@ -52,6 +52,7 @@ impl Tasks {
             Arc::clone(&platform.clipboard),
             Arc::clone(&platform.launcher),
             Arc::clone(&clock),
+            Arc::clone(&platform.paths),
         ));
         Self {
             deps: Arc::new(TasksDeps {

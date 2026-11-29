@@ -10,7 +10,9 @@ use crate::state::{
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::sync::Arc;
+use sx_contracts::contrib::job_handler::JobHandler;
 use sx_contracts::ids::WorkflowId;
+use sx_contracts::jobs::JobKind;
 use sx_contracts::origin::Origin;
 use sx_contracts::shared::hotkey_status::{HotkeyOutcome, HotkeyStatus};
 use sx_hotkeys_model::{
@@ -478,6 +480,22 @@ pub struct ToggleParams {
     pub settings: Option<serde_json::Value>,
 }
 
+/// Flips `DisableHotkeys`, registers again and announces it; `settings` are the triggering workflow's notification
+/// settings. Returns whether the hotkeys are disabled now.
+fn toggle(ctx: &mut Ctx, settings: Option<serde_json::Value>) -> Result<bool, CommandError> {
+    let disabled = !ctx.read::<HotkeysState>()?.disabled;
+    ctx.write::<HotkeysState, _>(|s| s.disabled = disabled)?;
+    publish(ctx)?;
+    // Disabled keeps only the toggle hotkey; enabled restores all. No failure warning here.
+    register_all(ctx, false)?;
+    ctx.emit(Toggled {
+        disabled,
+        text: toggled_text(disabled).to_owned(),
+        settings,
+    });
+    Ok(disabled)
+}
+
 /// Flips `DisableHotkeys`, registers again and announces it (Original: `ToggleHotkeys`).
 pub struct ToggleDisabled;
 
@@ -492,17 +510,66 @@ impl Command for ToggleDisabled {
     }
 
     fn run(ctx: &mut Ctx, p: Option<ToggleParams>) -> Result<bool, CommandError> {
-        let disabled = !ctx.read::<HotkeysState>()?.disabled;
-        ctx.write::<HotkeysState, _>(|s| s.disabled = disabled)?;
-        publish(ctx)?;
-        // Disabled keeps only the toggle hotkey; enabled restores all. No failure warning here.
-        register_all(ctx, false)?;
-        ctx.emit(Toggled {
-            disabled,
-            text: toggled_text(disabled).to_owned(),
-            settings: p.and_then(|p| p.settings),
-        });
-        Ok(disabled)
+        toggle(ctx, p.and_then(|p| p.settings))
+    }
+}
+
+/// A copy of `value` whose object keys start with a lower-case letter, at every depth: the task settings file spells
+/// `PlaySoundAfterAction`, the notification settings read `playSoundAfterAction`.
+fn camel_keys(value: &serde_json::Value) -> serde_json::Value {
+    use serde_json::Value;
+    // Objects get new keys, lists pass through their items, scalars stay.
+    match value {
+        Value::Object(map) => Value::Object(
+            map.iter()
+                .map(|(key, item)| {
+                    let mut chars = key.chars();
+                    // Only the first letter changes; an empty key stays empty.
+                    let camel = chars
+                        .next()
+                        .map_or_else(String::new, |first| first.to_lowercase().chain(chars).collect());
+                    (camel, camel_keys(item))
+                })
+                .collect(),
+        ),
+        Value::Array(items) => Value::Array(items.iter().map(camel_keys).collect()),
+        scalar @ (Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_)) => scalar.clone(),
+    }
+}
+
+/// What the jobs feature hands every job handler; only the effective task settings matter here.
+#[derive(Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JobParams {
+    /// The effective task settings of the run (the workflow's own sections, the rest from the defaults).
+    #[serde(default)]
+    pub task_settings: Option<serde_json::Value>,
+}
+
+/// Handler of the `DisableHotkeys` job: the same toggle as the tray's, announced with the workflow's own sound and tip
+/// settings (Original: `HotkeyType.DisableHotkeys` runs `TaskHelpers.ToggleHotkeys(taskSettings)`; `$TS`
+/// `services.jobs.register("DisableHotkeys", … toggleDisabled(request.taskSettings.generalSettings))`).
+pub struct DisableJob;
+
+impl Command for DisableJob {
+    const ID: &'static str = "hotkeys.disable_job";
+    type Params = JobParams;
+    type Output = bool;
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.hotkeys.disable_job")
+    }
+
+    fn run(ctx: &mut Ctx, p: JobParams) -> Result<bool, CommandError> {
+        // The General section carries the sound and toast switches; anything but an object is "no settings", so the
+        // notifications feature falls back to its defaults and the toggle still happens.
+        let general = p
+            .task_settings
+            .as_ref()
+            .and_then(|settings| settings.get("GeneralSettings"))
+            .filter(|general| general.is_object())
+            .map(camel_keys);
+        toggle(ctx, general)
     }
 }
 
@@ -518,5 +585,11 @@ pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     ins.command::<SetIgnore>()?;
     ins.command::<Settings>()?;
     ins.command::<ToggleDisabled>()?;
+    // The `DisableHotkeys` job is the toggle with the workflow's settings.
+    ins.command::<DisableJob>()?;
+    ins.job_handler(JobHandler {
+        job: JobKind::DisableHotkeys,
+        command: DisableJob::ID,
+    })?;
     Ok(())
 }

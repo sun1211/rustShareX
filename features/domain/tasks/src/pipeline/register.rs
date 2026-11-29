@@ -2,10 +2,10 @@
 
 use crate::commands::{PLAN_FILE, PLAN_IMAGE, PLAN_UPLOAD_FILE};
 use crate::model::{StepReport, StepSpec};
-use crate::pipeline::plan::{plan_file_steps, plan_image_steps, plan_text_steps};
+use crate::pipeline::plan::{plan_file_steps, plan_image, plan_text_steps};
 use crate::pipeline::store::{Pipeline, PipelineHooks};
-use crate::pipeline::{file_steps as f, image_steps as i};
-use crate::policy::ensure_persisted;
+use crate::pipeline::{file_steps as f, image_steps as i, interactive_steps as q};
+use crate::policy::{AFTER_CAPTURE_STEP, QUICK_TASK_STEP};
 use crate::registry::{RegistryError, StepCx, StepExecutor, StepRegistry};
 use std::sync::Arc;
 use sx_contracts::flags::AfterCaptureTasks;
@@ -34,7 +34,9 @@ pub fn register(
     pipe: &Arc<Pipeline>,
     hooks: Arc<dyn PipelineHooks>,
 ) -> Result<(), RegistryError> {
-    let steps: [(&str, StepFn); 21] = [
+    let steps: [(&str, StepFn); 23] = [
+        (QUICK_TASK_STEP, q::quick_task),
+        (AFTER_CAPTURE_STEP, q::after_capture_window),
         ("beautify", i::beautify),
         ("image-effects", i::image_effects),
         ("annotate", i::annotate),
@@ -81,14 +83,8 @@ pub fn register(
                     || s.flags(),
                     |bits| AfterCaptureTasks::from_bits_truncate(bits as u32),
                 );
-            let mut steps = plan_image_steps(flags, s.has_active_actions);
-            // A capture uploads only when the flag asks and the upload step exists.
-            if p.upload_enabled() && flags.contains(AfterCaptureTasks::UPLOAD_IMAGE_TO_HOST) {
-                steps.push(StepSpec::new("upload"));
-                // Upload is risky: the capture reaches the disk before it.
-                steps = ensure_persisted(steps, true);
-            }
-            steps
+            // The questions the flags ask come first; the work follows once they are answered
+            plan_image(&p, flags)
         }),
     )?;
     let p = Arc::clone(pipe);

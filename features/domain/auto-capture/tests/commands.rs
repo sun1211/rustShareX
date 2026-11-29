@@ -53,12 +53,7 @@ impl Command for SetBusy {
         ctx.write::<TaskList, _>(|l| {
             // Busy: one running upload; idle: none.
             l.rows = if busy {
-                vec![TaskRow {
-                    id: TaskId(1),
-                    name: "u".into(),
-                    phase: TaskPhase::Running,
-                    percent: 0,
-                }]
+                vec![TaskRow::new(TaskId(1), "u", TaskPhase::Running, 0)]
             } else {
                 Vec::new()
             };

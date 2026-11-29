@@ -463,7 +463,7 @@ fn nav_icon(id: &str) -> Icon {
 }
 
 /// The window title, with the average progress while uploads run.
-fn window_title(data: &MainData) -> String {
+pub fn window_title(data: &MainData) -> String {
     let progress: Vec<Option<f64>> = data.tasks.iter().map(|t| t.progress.map(f64::from)).collect();
     let average = sx_menu_model::average_progress(&progress);
     sx_menu_model::main_window_title(average.map(f64::from))

@@ -76,12 +76,7 @@ fn run_flags_remove_annotation_only() {
 #[test]
 fn busy_means_a_queued_or_running_task() {
     // Only queued and running tasks count as busy.
-    let row = |phase| TaskRow {
-        id: TaskId(1),
-        name: String::new(),
-        phase,
-        percent: 0,
-    };
+    let row = |phase| TaskRow::new(TaskId(1), "", phase, 0);
     assert!(!is_busy(&TaskList::default()));
     assert!(is_busy(&TaskList {
         rows: vec![row(TaskPhase::Queued)]

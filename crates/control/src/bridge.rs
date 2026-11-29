@@ -48,11 +48,35 @@ struct Shared {
     ctx: OnceLock<egui::Context>,
     inject: Mutex<Vec<Inject>>,
     tree: Mutex<HashMap<egui::ViewportId, Nodes>>,
+    // The node each viewport's latest pass gave the keyboard focus
+    focus: Mutex<HashMap<egui::ViewportId, accesskit::NodeId>>,
     // Repaint delay each viewport asked for in its latest pass; zero means busy
     delays: Mutex<HashMap<egui::ViewportId, Duration>>,
     names: Mutex<HashMap<String, egui::ViewportId>>,
+    // What the app told the native main window (visible, always on top, title), read back by `window.state`
+    native: Mutex<NativeWindow>,
+    // Title-bar close requests `window.close` queued for the main window's next pass
+    close_requests: AtomicU64,
     passes: AtomicU64,
     pending_screenshots: AtomicU64,
+}
+
+/// The native main window as the app last commanded it: a new window is visible, not on top, and has no title yet.
+#[derive(Clone, Debug)]
+struct NativeWindow {
+    visible: bool,
+    topmost: bool,
+    title: Option<String>,
+}
+
+impl Default for NativeWindow {
+    fn default() -> Self {
+        Self {
+            visible: true,
+            topmost: false,
+            title: None,
+        }
+    }
 }
 
 /// The handle control threads use.
@@ -75,6 +99,21 @@ impl egui::Plugin for Plugin {
 
     fn input_hook(&mut self, _ctx: &egui::Context, input: &mut egui::RawInput) {
         self.running.push(input.viewport_id);
+        // A queued title-bar close reaches the main window as the OS would send it
+        if input.viewport_id == egui::ViewportId::ROOT
+            && self
+                .shared
+                .close_requests
+                .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+                .is_ok()
+        {
+            input
+                .viewports
+                .entry(egui::ViewportId::ROOT)
+                .or_default()
+                .events
+                .push(egui::ViewportEvent::Close);
+        }
         // Take only the events addressed to the viewport that is about to run
         if let Ok(mut queue) = self.shared.inject.lock() {
             let mut keep = Vec::new();
@@ -112,10 +151,33 @@ impl egui::Plugin for Plugin {
             (&output.platform_output.accesskit_update, self.shared.tree.lock())
         {
             tree.insert(current, update.nodes.clone());
+            // The focused node of the same pass, so a test can ask which control a key reaches
+            if let Ok(mut focus) = self.shared.focus.lock() {
+                focus.insert(current, update.focus);
+            }
         }
         // A closed window's tree goes with it, so a wait for a dialog cannot read the previous one's
         if let (true, Ok(mut tree)) = (current == egui::ViewportId::ROOT, self.shared.tree.lock()) {
             tree.retain(|id, _| output.viewport_output.contains_key(id));
+        }
+        // The commands the app gave the main window show in `window.state`
+        if let (true, Some(out), Ok(mut native)) = (
+            current == egui::ViewportId::ROOT,
+            output.viewport_output.get(&egui::ViewportId::ROOT),
+            self.shared.native.lock(),
+        ) {
+            // Each command that changes a state `window.state` reports
+            for command in &out.commands {
+                // One arm per command that matters; the rest do not change what a test reads
+                match command {
+                    egui::ViewportCommand::Visible(visible) => native.visible = *visible,
+                    egui::ViewportCommand::WindowLevel(level) => {
+                        native.topmost = *level == egui::WindowLevel::AlwaysOnTop;
+                    }
+                    egui::ViewportCommand::Title(title) => native.title = Some(title.clone()),
+                    _ => {}
+                }
+            }
         }
         // Remember what every viewport asked for, to detect "settled"
         if let Ok(mut delays) = self.shared.delays.lock() {
@@ -412,8 +474,8 @@ impl UiBridge {
 
     /// Runs a `ui.*` method; `None` when the method is not one of them.
     pub fn call(&self, method: &str, params: &Value) -> Option<Result<Value, String>> {
-        // Only `ui.*` methods belong here
-        if !method.starts_with("ui.") {
+        // Only `ui.*` and `window.*` methods belong here
+        if !method.starts_with("ui.") && !method.starts_with("window.") {
             return None;
         }
         Some(self.dispatch(method, params))
@@ -423,6 +485,20 @@ impl UiBridge {
         let (name, viewport) = self.viewport(params)?;
         // One arm per ui method
         match method {
+            "window.state" => {
+                let native = self
+                    .shared
+                    .native
+                    .lock()
+                    .map_err(|_| "bridge poisoned".to_owned())?
+                    .clone();
+                Ok(json!({ "visible": native.visible, "topmost": native.topmost, "title": native.title }))
+            }
+            "window.close" => {
+                self.shared.close_requests.fetch_add(1, Ordering::SeqCst);
+                self.ctx()?.request_repaint();
+                Ok(json!("queued"))
+            }
             "ui.inspect" => self.inspect(&name, viewport),
             "ui.clickId" => {
                 let id = params["id"].as_str().ok_or("`id` must be a string")?;
@@ -595,10 +671,24 @@ impl UiBridge {
                 .map(|nodes| Value::Array(nodes.iter().map(|(i, n)| node_json(i, n)).collect()))
         };
         let nodes = one(&viewport).ok_or_else(|| format!("no tree yet for `{name}`"))?;
+        // The author id of the node that holds the keyboard focus, when it has one
+        let focused = self
+            .shared
+            .focus
+            .lock()
+            .ok()
+            .and_then(|focus| focus.get(&viewport).copied())
+            .and_then(|id| {
+                tree.get(&viewport)?
+                    .iter()
+                    .find(|(node_id, _)| *node_id == id)
+                    .and_then(|(_, node)| node.author_id().map(str::to_owned))
+            });
         Ok(json!({
             "viewport": name,
             "frame": self.passes(),
             "settled": self.is_idle(),
+            "focus": focused,
             "nodes": nodes,
         }))
     }

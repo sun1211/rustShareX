@@ -68,6 +68,17 @@ pub(crate) fn flag_of(doc: &Value, key: &str) -> bool {
         .unwrap_or(false)
 }
 
+/// The menu settings of the application document as plain JSON: the document goes through its text form, then only the
+/// members the menus read are copied; an unloaded or unreadable document gives `Null`.
+fn menu_settings_of(application: &Value) -> serde_json::Value {
+    // The sharex JSON value keeps the original's key order; the view needs the plain kind
+    let text = write_json(application, WriteOptions::default()).unwrap_or_default();
+    match serde_json::from_str::<serde_json::Value>(&text) {
+        Ok(plain) => sx_menu_model::pick_menu_settings(&plain),
+        Err(_) => serde_json::Value::Null,
+    }
+}
+
 /// Recomputes the shared views other features read.
 fn refresh_views(ctx: &mut Ctx, deps: &SettingsDeps) -> Result<(), CommandError> {
     let docs = ctx.read::<SettingsDocs>()?.clone();
@@ -128,6 +139,8 @@ fn refresh_views(ctx: &mut Ctx, deps: &SettingsDeps) -> Result<(), CommandError>
             history_favorites: flag_of(&history, "Favorites"),
             image_history_remember_search: flag_of(&image_history, "RememberSearchText"),
             image_history_search_text: text_of(&image_history, "SearchText"),
+            // The menus and the main window read their switches from this copy, so an edit reaches them next frame
+            menu_settings: menu_settings_of(&docs.application),
         };
     })?;
     ctx.write::<UploadersConfigView, _>(|v| *v = uploaders)?;

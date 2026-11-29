@@ -143,7 +143,7 @@ pub enum Decision {
 }
 
 /// One step of a task, run by the executor registered for `kind`.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StepSpec {
     /// Executor key (`save-file`, `upload`…).
     pub kind: String,
@@ -208,6 +208,12 @@ pub struct Patch {
     pub url_expected: Option<bool>,
     /// The file a paused step asks about (the file-exists question names the taken path).
     pub question: Option<String>,
+    /// What the window of a paused step shows (the quick task presets, the after-capture preview); it is kept in the
+    /// `dialog` member of the task payload, where the pipeline windows read it.
+    pub dialog: Option<Value>,
+    /// The steps that follow this one, when the step decided them: the answers of the interactive steps change the
+    /// flags of the run, so the work behind them is planned only once they are answered.
+    pub rest: Option<Vec<StepSpec>>,
 }
 
 /// Everything a finished step tells the queue.

@@ -7,6 +7,7 @@
 pub mod events;
 pub mod grid;
 pub mod model;
+pub mod pictures;
 pub mod popup;
 pub mod popups;
 pub mod render;
@@ -15,7 +16,8 @@ pub mod tools;
 pub mod visible;
 pub mod window;
 
-pub use events::{Action, apply_actions, menu_intents};
+pub use events::{Action, apply_actions, apply_actions_with, menu_intents, menu_intents_with};
 pub use model::{MainData, TaskMenuNode, TaskView};
+pub use pictures::Files;
 pub use state::MainState;
-pub use window::{HotkeySource, MainWindow};
+pub use window::{HostParts, HotkeySource, MainWindow};

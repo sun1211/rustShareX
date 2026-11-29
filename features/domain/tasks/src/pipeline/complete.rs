@@ -189,8 +189,16 @@ impl Command for Complete {
                 params: toast_params(title, &body, &rec, url.as_deref()),
             });
         }
-        // 4. The result to the clipboard, when the after-upload flag asks and the task produced one.
-        if decision.status == TaskStatus::Completed && s.copy_result_to_clipboard && !text.is_empty() {
+        // 4. The result to the clipboard, when the after-upload flag asks and the task produced one; the flags of this
+        //    run (menu, window) win over the settings'.
+        let copy_result = deps
+            .pipeline
+            .after_upload_for(TaskId(p.task))
+            .map_or(s.copy_result_to_clipboard, |flags| {
+                flags.contains(sx_contracts::flags::AfterUploadTasks::COPY_URL_TO_CLIPBOARD)
+            });
+        // Only a completed task with a result is copied
+        if decision.status == TaskStatus::Completed && copy_result && !text.is_empty() {
             let copy = copy_text_of(&s.clipboard_content_format, &rec);
             let d = std::sync::Arc::clone(&deps);
             ctx.effect(Effect {

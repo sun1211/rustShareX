@@ -177,3 +177,13 @@ pub fn wait_for_dialog(client: &mut Client, viewport: &str, id: &str) -> Result<
     })
     .map_err(|e| format!("{e} (last: {last})"))
 }
+
+/// Stops every task that waits at a dialog and forgets the ended ones, so a test that failed with a window open cannot
+/// leave it to the next test (`$TS` `closePipelineWindows`, run after each test there and before each one here).
+pub fn close_pipeline_windows(client: &mut Client) -> Result<(), String> {
+    // A stopped task closes the dialog it waited at
+    trigger_job(client, "tasks.stop_all", json!({}))?;
+    // The task list starts empty, so a count taken in the test is its own
+    trigger_job(client, "tasks.clear", json!({}))?;
+    when_idle(client)
+}

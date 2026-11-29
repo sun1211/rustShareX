@@ -8,10 +8,12 @@
 
 pub mod capabilities;
 mod pending;
+mod video;
 
 pub mod editor_tasks;
 
 pub use pending::{PENDING, pending_requests};
+pub use video::RecordingLocator;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -60,8 +62,8 @@ use sx_platform::bundle::Platform;
 use sx_platform::fs::FileSystem;
 use sx_platform::time::Clock;
 
-/// The adapters the video tools need. They have no production implementation yet (FFmpeg locator R8-01, sheet
-/// composer R8-07, GIF raster R3-03 wiring), so a composition root passes them only when it has them.
+/// The adapters the video tools need. A root with the real picture adapters (the desktop) passes them; any other
+/// root leaves `CatalogConfig::video` empty and gets [`VideoAdapters::headless`].
 pub struct VideoAdapters {
     /// Thumbnails and the contact sheet (`VideoTools`).
     pub tools: VideoDeps,
@@ -97,7 +99,8 @@ pub struct CatalogConfig {
     pub shot_sink: Arc<dyn ShotSink>,
     /// The shell pieces of the capture flow (overlay, main-window hiding, desktop icons); R5-11 supplies real ones.
     pub capture: CaptureAdapters,
-    /// The video tools' adapters; `None` leaves the four video-tool features out.
+    /// The video tools' adapters; `None` composes [`VideoAdapters::headless`], so the four video-tool features and their
+    /// jobs exist in every composition.
     pub video: Option<VideoAdapters>,
     /// A tasks feature prepared by the caller (the capture pipeline registered on it); `None` builds a plain one.
     pub tasks: Option<Tasks>,
@@ -176,6 +179,10 @@ pub fn all_with(
     mut optional: OptionalFeatures,
 ) -> (KernelBuilder, HandlerTable) {
     let table = HandlerTable::new();
+    // The video tools always join (their jobs are handled everywhere): the root's adapters, or the headless ones
+    let video = cfg
+        .video
+        .unwrap_or_else(|| VideoAdapters::headless(platform, cfg.os, cfg.arch, &cfg.path_env));
     let languages: Vec<&str> = cfg.languages.iter().map(String::as_str).collect();
     // A headless OCR keeps its packs beside the recovery folder, in the personal folder's Tessdata
     let personal = cfg
@@ -242,15 +249,12 @@ pub fn all_with(
         Some(remote) => builder.add(remote),
         None => builder,
     };
-    // The video tools join only when their adapters exist.
-    let builder = match cfg.video {
-        Some(video) => builder
-            .add(VideoTools::new(video.tools))
-            .add(VideoTrimmer::new(video.trimmer))
-            .add(VideoPlayer)
-            .add(GifTools::new(video.gif_fs, video.gif_raster)),
-        None => builder,
-    };
+    // The video tools: converter and thumbnailer, trimmer, player and GIF tools.
+    let builder = builder
+        .add(VideoTools::new(video.tools))
+        .add(VideoTrimmer::new(video.trimmer))
+        .add(VideoPlayer)
+        .add(GifTools::new(video.gif_fs, video.gif_raster));
     // OS integration and the image tools join only when the root built their adapters.
     let builder = match optional.integration {
         Some(service) => builder.add(Integration::new(service)),

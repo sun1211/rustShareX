@@ -8,8 +8,7 @@ publish.workspace = true
 [dependencies]
 bitflags.workspace = true
 serde.workspace = true
-
-[dev-dependencies]
+# The menu settings of the application document travel as JSON in `AppConfigView`.
 serde_json.workspace = true
 
 [lints]

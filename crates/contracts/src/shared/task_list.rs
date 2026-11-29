@@ -22,6 +22,7 @@ pub enum TaskPhase {
 
 /// One task row.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TaskRow {
     /// Task id.
     pub id: TaskId,
@@ -31,6 +32,54 @@ pub struct TaskRow {
     pub phase: TaskPhase,
     /// Progress 0..=100.
     pub percent: u8,
+    /// `image`, `text` or `file` (what the thumbnail grid draws).
+    #[serde(default)]
+    pub data_type: String,
+    /// The local file, when the task has one.
+    #[serde(default)]
+    pub file_path: Option<String>,
+    /// The local thumbnail file.
+    #[serde(default)]
+    pub thumbnail_path: Option<String>,
+    /// The result URL.
+    #[serde(default)]
+    pub url: Option<String>,
+    /// The shortened URL.
+    #[serde(default)]
+    pub short_url: Option<String>,
+    /// The thumbnail URL.
+    #[serde(default)]
+    pub thumbnail_url: Option<String>,
+    /// The deletion URL.
+    #[serde(default)]
+    pub deletion_url: Option<String>,
+    /// The status in words (the tile's tooltip).
+    #[serde(default)]
+    pub status_text: String,
+    /// How many errors the result has.
+    #[serde(default)]
+    pub error_count: usize,
+}
+
+impl TaskRow {
+    /// A row with only the fields every task has; the grid fields (file, URLs, status text) start empty.
+    pub fn new(id: TaskId, name: impl Into<String>, phase: TaskPhase, percent: u8) -> Self {
+        Self {
+            id,
+            name: name.into(),
+            phase,
+            percent,
+            data_type: String::new(),
+            file_path: None,
+            thumbnail_path: None,
+            url: None,
+            short_url: None,
+            thumbnail_url: None,
+            deletion_url: None,
+            status_text: String::new(),
+            error_count: 0,
+        }
+    }
 }
 
 /// All tasks, newest last.

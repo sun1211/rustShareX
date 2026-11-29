@@ -139,7 +139,7 @@ window_kinds! {
     FileExists => ("file-exists", "s-pipe-04", Tool, 580, 320),
     UploadConfirm => ("upload-confirm", "s-pipe-05", Tool, 440, 200),
     ImageEffectsChoice => ("image-effects-choice", "s-pipe-effects", Tool, 420, 360),
-    QuickTaskMenu => ("quick-task-menu", "s-shell-12", Tool, 320, 360),
+    QuickTaskMenu => ("quick-task-menu", "s-shell-12", Tool, 320, 460),
     Pin => ("pin", "s-pin-02", Tool, 400, 300),
     PinStartup => ("pin-startup", "s-pin-01", Tool, 480, 320),
     PinOptions => ("pin-options", "s-pin-03", Tool, 480, 960),

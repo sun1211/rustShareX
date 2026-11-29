@@ -17,6 +17,12 @@ pub struct TaskView {
     pub url: Option<String>,
     /// The shortened URL, when there is one.
     pub short_url: Option<String>,
+    /// The local thumbnail file, when there is one.
+    pub thumbnail_path: Option<String>,
+    /// The thumbnail URL, when there is one.
+    pub thumbnail_url: Option<String>,
+    /// The deletion URL, when there is one.
+    pub deletion_url: Option<String>,
     /// Upload progress 0..=100 while the task works.
     pub progress: Option<u8>,
 }

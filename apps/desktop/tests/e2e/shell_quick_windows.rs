@@ -1,9 +1,10 @@
 //! Port of `$TS` `apps/desktop/e2e/shell-quick-windows.test.ts` (S-SHELL-09..13, F-UI-15, F-UI-16, F-PIPE-01): the
 //! actions toolbar, its editor, the drag-and-drop window, the quick task menu and its editor.
 //!
-//! The toolbar, its editor and the quick task editor (R9-07) run on the live app. The editor's native close button
-//! cannot be pressed from the channel, the quick task menu waits for R5-12 and the drop window (S-SHELL-11) for
-//! R7-13: those cases have no test yet and are listed in `E2E-REPORT.md` with their `$TS` name and the reason.
+//! The toolbar, its editor, the quick task menu (asked by the pipeline since plan B1) and the quick task editor
+//! (R9-07) run on the live app. The editor's native close button cannot be pressed from the channel and the drop window
+//! (S-SHELL-11) waits for R7-13: those cases have no test yet and are listed in `E2E-REPORT.md` with their `$TS` name
+//! and the reason.
 #![cfg(feature = "e2e")]
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
@@ -13,9 +14,29 @@ use std::time::Duration;
 use sx_e2e_client::editor::{check, click, fill, node, nodes_with};
 use sx_e2e_client::harness::{read_application_config, trigger_job, wait_for};
 use sx_e2e_client::pin::key_in;
+use sx_e2e_client::pipeline::{
+    close_pipeline_windows, configure_pipeline, saved_names, start_capture, wait_for_dialog,
+};
 use sx_e2e_client::session::{FileSession, Session, SessionOptions, run_test};
 
 static APP: FileSession = OnceLock::new();
+
+static CAPTURE_APP: FileSession = OnceLock::new();
+
+/// The app with the one-display fixture as its screen (the menu opens from a capture).
+fn capture_options() -> SessionOptions {
+    let fixture = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/display-layouts/single")
+        .canonicalize()
+        .expect("the fixture folder exists");
+    SessionOptions {
+        env: vec![(
+            "SHAREX_E2E_FAKE_CAPTURE".to_owned(),
+            fixture.to_string_lossy().into_owned(),
+        )],
+        ..options()
+    }
+}
 
 /// The app with default settings.
 fn options() -> SessionOptions {
@@ -417,5 +438,47 @@ fn c07_the_item_dialog_s_cancel_adds_nothing() {
         // 2. The list is as before
         check(count(s, vp, "s-qt-row-") == rows, || "rows unchanged".into())
     })
+    .unwrap();
+}
+
+/// Covers: [S-SHELL-12][F-PIPE-01] o1/c01/c02: lists the presets as buttons plus Continue and Cancel; Continue keeps the configured flags
+#[test]
+fn o1_c01_c02_lists_the_presets_as_buttons_plus_continue_and_cancel_continue_keeps_the_configured_flags() {
+    run_test(
+        &CAPTURE_APP,
+        &capture_options(),
+        "shell_quick_windows",
+        "quick task menu",
+        |s| {
+            // 1. A capture with the menu flag and a save flag
+            close_pipeline_windows(&mut s.client)?;
+            configure_pipeline(
+                &mut s.client,
+                &s.personal_folder,
+                &json!({ "namePattern": "qt-shot" }),
+            )?;
+            let before = saved_names(&s.personal_folder).len();
+            start_capture(&mut s.client, "ShowQuickTaskMenu, SaveImageToFile")?;
+            let tree = wait_for_dialog(&mut s.client, "quick-task-menu", "s-pipe-quick-continue")?;
+            // The window root id (`s-shell-12`) is not published by any dialog window: not verified
+            let ids = sx_e2e_client::screens::test_ids_in(&tree);
+            // 2. At least one preset, then Continue and Cancel
+            let presets = ids
+                .iter()
+                .filter(|i| i.starts_with("s-pipe-quick-preset-"))
+                .count();
+            check(presets > 0, || "no preset button".into())?;
+            check(
+                ids.iter().filter(|i| *i == "s-pipe-quick-cancel").count() == 1,
+                || "no Cancel".into(),
+            )?;
+            // 3. Continue runs the flags of the settings: the file is saved
+            click(&mut s.client, "quick-task-menu", "s-pipe-quick-continue")?;
+            let folder = s.personal_folder.clone();
+            wait_for(Duration::from_secs(15), "file saved by Continue", || {
+                (saved_names(&folder).len() > before).then_some(())
+            })
+        },
+    )
     .unwrap();
 }

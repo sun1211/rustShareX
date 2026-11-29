@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use sx_codecs::PrepareSettings;
 use sx_contracts::flags::{AfterCaptureTasks, FileExistAction};
 use sx_kernel::{Command, CommandError, Ctx};
+use sx_pipeline_plan::QuickTaskInfo;
 
 use crate::state::TasksEnv;
 
@@ -149,4 +150,31 @@ impl Command for ConfigurePipeline {
         ctx.read::<TasksEnv>()?.0.pipeline.configure(p);
         Ok(())
     }
+}
+
+/// The quick task presets of the application settings (`QuickTaskPresets`), in their stored order with the dividers
+/// (presets without tasks) in place; a document without the list gives none.
+pub fn quick_task_presets_of(config: &serde_json::Value) -> Vec<QuickTaskInfo> {
+    // The text of one member of a preset, empty when missing
+    let text = |preset: &serde_json::Value, key: &str| {
+        preset
+            .get(key)
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    };
+    config
+        .get("QuickTaskPresets")
+        .and_then(serde_json::Value::as_array)
+        .map(|list| {
+            list.iter()
+                .map(|preset| QuickTaskInfo {
+                    // An empty name is no name: the menu then spells the tasks out
+                    name: Some(text(preset, "Name")).filter(|n| !n.is_empty()),
+                    after_capture_tasks: text(preset, "AfterCaptureTasks"),
+                    after_upload_tasks: text(preset, "AfterUploadTasks"),
+                })
+                .collect()
+        })
+        .unwrap_or_default()
 }

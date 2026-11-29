@@ -143,6 +143,24 @@ impl Shell {
         })
     }
 
+    /// Switches every window to the dark or the light palette (the accent stays); the mode already shown changes nothing.
+    pub fn set_dark(&mut self, dark: bool) {
+        // The mode of the request
+        let mode = if dark { Mode::Dark } else { Mode::Light };
+        // The style is applied only on a real change, so an idle app stays idle
+        if self.theme.mode == mode {
+            return;
+        }
+        self.theme = Theme::new(mode, self.theme.accent);
+        self.theme.apply(&self.ctx);
+        self.ctx.request_repaint();
+    }
+
+    /// Whether the windows draw in the dark palette.
+    pub fn is_dark(&self) -> bool {
+        self.theme.mode == Mode::Dark
+    }
+
     /// The dispatcher (reads and direct dispatch on the UI thread).
     pub fn dispatcher(&mut self) -> &mut Dispatcher {
         &mut self.dispatcher

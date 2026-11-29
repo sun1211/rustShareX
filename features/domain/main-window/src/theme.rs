@@ -7,10 +7,10 @@ use serde_json::Value;
 
 /// The theme shown: the OS preference when following the system, else the chosen theme (unset = Dark).
 pub fn is_dark_theme(application: Option<&Value>, system_prefers_dark: bool) -> bool {
-    let options = application.and_then(|a| a.get("themeOptions"));
+    let options = application.and_then(|a| member(a, "ThemeOptions"));
     // Following the system: the OS decides
     if options
-        .and_then(|o| o.get("useSystemTheme"))
+        .and_then(|o| member(o, "UseSystemTheme"))
         .and_then(Value::as_bool)
         == Some(true)
     {
@@ -19,10 +19,20 @@ pub fn is_dark_theme(application: Option<&Value>, system_prefers_dark: bool) -> 
     }
     // An unset theme is the original default, Dark
     options
-        .and_then(|o| o.get("theme"))
+        .and_then(|o| member(o, "Theme"))
         .and_then(Value::as_str)
         .unwrap_or("Dark")
         != "Light"
+}
+
+/// A member in either casing: the stored document spells it `ThemeOptions`, the ported tests `themeOptions`.
+fn member<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
+    // The key as given, then with a lower-case first letter
+    value.get(key).or_else(|| {
+        let mut chars = key.chars();
+        let first = chars.next()?.to_lowercase().collect::<String>();
+        value.get(format!("{first}{}", chars.as_str()))
+    })
 }
 
 /// The name of the theme shown now (tooltip and accessible name of the toggle).

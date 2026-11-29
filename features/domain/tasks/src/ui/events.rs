@@ -39,6 +39,12 @@ pub enum Answer {
     CopyPreview(String),
 }
 
+/// True when `answer` decides the question (the window is done); copying the preview picture only does something.
+pub fn is_decision(answer: &Answer) -> bool {
+    // A copy of the preview leaves the question open
+    !matches!(answer, Answer::CopyPreview(_))
+}
+
 /// The task decision `answer` stands for; `dir` is the folder of the taken path (file-exists renames).
 pub fn decision_of(answer: &Answer, dir: &str) -> Option<Decision> {
     match answer {

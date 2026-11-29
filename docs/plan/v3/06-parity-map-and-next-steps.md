@@ -378,6 +378,46 @@ What happens after the user presses a capture hotkey, and the main window at the
 | B5 | History and image history proven | `history-window.tsx`, `image-history-window.tsx`, `history-actions-service.ts`; `$TS` E2E `history-actions` (18), `history-image` (9), `history-window` (8), `history-append` (3) | `history/src/ui/*`; new `apps/desktop/tests/e2e/history_*.rs` | `list_box`, `virtual_list`, `context_menu` | `cargo xtask e2e --suite history_*` green |
 | B6 | Task queue, toasts and task actions proven | `task-actions-service.ts`, `task-completion.ts`, `notification/toast.tsx`; E2E `task-toast-actions` (17), `task-completion` (11), `task-actions` (9) | `tasks`, `notifications`; add a control hook to click a toast | — | those suites green |
 
+#### Status when work stopped (2026-11-29, macOS arm64)
+
+Work was stopped on the owner's request in the middle of B4. Each step was done by a Sonnet 5.5 agent and then
+re-checked by the parent: every command below was run again by the parent, not taken from the agent's report.
+
+| Step | State | Evidence (parent's own run) |
+|---|---|---|
+| A1–A3 | **Done, verified** | fmt, clippy (both builds), `ui-rule`, `comments` exit 0; `cargo test --workspace` 0 failed; trace counts no ignored test |
+| A4 | **Open** | 43 E2E tests in 12 suites still fail (list in `E2E-REPORT.md` "Known failures"), so `cargo xtask ci` is red at its E2E step |
+| B2 | **Done, verified** | start-up sends the capability table to `jobs.configure` first; `jobs` E2E 2/2 |
+| B3 | **Done, verified** | `PENDING` empty, `jobs.status` 81 handled; `w3_mac_jobs` 65/65. Also fixed: `StopUploads` now cancels the request in flight (15 s hold, stop lands in ≈ 0.1 s; was 15 s); `uploads` 8/8 |
+| B1 | **Done, verified** | quick task menu and after-capture window asked once per capture, choices apply to this run only, Cancel removes the task (as `$TS` `interactive.ts`); `cov_c_pipeline` 1/1, `interaction_dialogs` 3/3, `pipeline_dialogs` 10/10, `pipeline_windows` 3/3, `pipeline_capture_flags` 16/16 |
+| B4 | **Partial, NOT verified** | stopped mid-edit. The tree compiles (`cargo check --workspace --all-targets` and `-p sharex-desktop --features e2e` exit 0), but no test, gate or E2E was run on it. New files: `features/domain/main-window/src/{task_menu.rs,ui/pictures.rs}`, `libs/menu-model/src/settings.rs` (+ `tests/settings.rs`), `crates/e2e-client/src/main_window.rs`; edits in `apps/desktop`, `main-window`, `menu-model` |
+| B5, B6 | Not started | — |
+
+Numbers after B1–B3 (before the B4 edits): `cargo test --workspace` 4,107 passed, 0 failed, 8 ignored; trace gaps unit
+45, E2E 516 (was 523 after Stage A).
+
+**Test rule from the owner (applies from B4 on):** a test exists to prove the feature works, not to raise a count.
+Write the fewest tests that drive the real behaviour (E2E in the running app when the user can see it); unit tests only
+for logic with real branches; no `$TS` port just to tick a report row; every new test must be shown to **fail when the
+feature is broken** (bypass the implementation, run, see red, restore).
+
+**Found while doing B1–B3, not fixed:**
+- the video and GIF tool jobs ignore the job's file (`$TS` opens the window with it); trim-video / trim-gif task actions are still in `PENDING_ACTIONS`
+- DisableHotkeys is not saved to the settings, so it does not survive a restart
+- `jobs.configure` never gets `defaultTaskSettings`: a job without task settings uses the schema defaults
+- about 17 jobs have no E2E check (no effect in the Rust app, or no fake): listed in `E2E-REPORT.md` `w3-mac-jobs`
+- `PinToScreenFromScreen` crashes the app now and then ("the user callback was never called"), also before these changes
+- the `%i` file-name counter starts at 2 instead of 1 (`file_name_at` increments twice)
+- the before-upload question uses `AwaitKind::AfterCapture`, so it would open the after-capture window instead of its own
+- the after-capture window's Destinations tab lists no hosts (`list_destination_choices` has no caller)
+- the quick task menu is a 320×460 window, not a popup at the cursor as S-SHELL-12 says (Stage F)
+
+**Next, in order:**
+1. **Check B4 before going on.** Run the gates and `cargo xtask e2e --suite shell_main_window --suite shell_tray_menu --suite main_window --suite cov_d_main_window --suite task_tiles --suite task_grid_pictures --suite task_drop_remove --suite pipeline_dialogs --suite jobs --suite uploads`, read the diff, apply the break-it check to each new test; then finish B4 (order: tiles and thumbnails → DisableUpload → menu settings and the theme-toggle bug → tray state → macOS menu bar / Dock).
+2. Break-it audit of the B1–B3 tests: remove unit tests that only repeat an E2E test of the same behaviour.
+3. A4: triage and fix the 43 E2E failures so `cargo xtask ci` is green.
+4. B5 (history), then B6 (toasts, task actions).
+
 ### Stage C · Uploads work like Electron
 
 The two settings windows to build (layouts from `docs/design/screens/05-destinations-and-custom-uploaders.md`) and the

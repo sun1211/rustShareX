@@ -6,6 +6,7 @@
 use std::sync::Arc;
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::Duration;
+use sx_contracts::cancel::{Cancel, CancelSource, CancelToken};
 use sx_http_codec::{Body, HttpResponse as CodecResponse};
 use sx_platform::error::PlatformError;
 use sx_platform::net::{HttpClient, HttpOptions, HttpRequest as PlatformRequest};
@@ -26,11 +27,17 @@ impl PlatformTransport {
     }
 }
 
-impl Transport for PlatformTransport {
-    fn send(
+impl PlatformTransport {
+    /// Sends `request` like [`Transport::send`], and ends it as `Cancelled` soon after `cancel` is set: the platform
+    /// client answers a set token while the host is still silent, so a stopped upload does not wait for the host.
+    ///
+    /// `cancel` is read on the calling thread only (it need not be `Sync`); the client's worker sees a private token
+    /// that the calling thread sets.
+    pub fn send_cancellable(
         &self,
         request: &sx_http_codec::HttpRequest,
         progress: &mut dyn FnMut(u64, u64),
+        cancel: Option<&dyn Cancel>,
     ) -> Result<Reply, TransportError> {
         // The body kind decides how it is sent
         let body = match &request.body {
@@ -47,6 +54,12 @@ impl Transport for PlatformTransport {
             timeout_ms: None,
             follow_redirects: true,
         };
+        // The token the client's thread watches; this thread copies the caller's token into it
+        let stop = CancelToken::default();
+        // A token that is set before the first byte refuses the request without any I/O
+        if cancel.is_some_and(Cancel::is_cancelled) {
+            return Err(TransportError::Cancelled);
+        }
         let (tx, rx) = channel::<(u64, u64)>();
         let tx = std::sync::Mutex::new(tx);
         let report = move |sent: u64, total: u64| {
@@ -60,12 +73,17 @@ impl Transport for PlatformTransport {
             let worker = scope.spawn(|| {
                 let options = HttpOptions {
                     on_upload_progress: Some(&report),
+                    cancel: Some(&stop),
                     ..HttpOptions::default()
                 };
                 self.client.request(&wire, &options)
             });
             // Forward reports until the worker finishes.
             loop {
+                // The caller's stop reaches the client, which answers `Cancelled` within one poll of its own
+                if cancel.is_some_and(Cancel::is_cancelled) {
+                    stop.cancel();
+                }
                 // Wait briefly for a report, so a finished worker is noticed.
                 match rx.recv_timeout(POLL) {
                     Ok((sent, total)) => progress(sent, total),
@@ -97,5 +115,35 @@ impl Transport for PlatformTransport {
             // The platform's text carries no query string or secret.
             Err(other) => Err(TransportError::Failed(other.to_string())),
         }
+    }
+}
+
+impl Transport for PlatformTransport {
+    fn send(
+        &self,
+        request: &sx_http_codec::HttpRequest,
+        progress: &mut dyn FnMut(u64, u64),
+    ) -> Result<Reply, TransportError> {
+        // Nothing stops this request from outside
+        self.send_cancellable(request, progress, None)
+    }
+}
+
+/// The transport of one run that can be stopped: every request it sends watches the run's cancel token.
+pub struct StoppableTransport<'a> {
+    /// The platform transport the requests go through.
+    pub inner: &'a PlatformTransport,
+    /// The token of the run (the task's stop).
+    pub cancel: &'a dyn Cancel,
+}
+
+impl Transport for StoppableTransport<'_> {
+    fn send(
+        &self,
+        request: &sx_http_codec::HttpRequest,
+        progress: &mut dyn FnMut(u64, u64),
+    ) -> Result<Reply, TransportError> {
+        // Each request of the run stops with the run
+        self.inner.send_cancellable(request, progress, Some(self.cancel))
     }
 }

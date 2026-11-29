@@ -266,11 +266,19 @@ fn drive(ctx: &mut Ctx, d: &Arc<TasksDeps>, outs: Vec<Out>) -> Result<(), Comman
         let rows: Vec<TaskRow> = q
             .records
             .iter()
-            .map(|r| TaskRow {
-                id: r.id,
-                name: r.file_name.clone(),
-                phase: phase(r.state),
-                percent: r.progress,
+            .map(|r| {
+                // The grid draws a tile from the file and the result links of the task
+                let mut row = TaskRow::new(r.id, r.file_name.clone(), phase(r.state), r.progress);
+                row.data_type = r.data_type.clone();
+                row.file_path = r.file_path.clone();
+                row.thumbnail_path = r.result.thumbnail_path.clone();
+                row.url = r.result.url.clone();
+                row.short_url = r.result.shortened_url.clone();
+                row.thumbnail_url = r.result.thumbnail_url.clone();
+                row.deletion_url = r.result.deletion_url.clone();
+                row.status_text = r.status_text.clone();
+                row.error_count = r.errors.len();
+                row
             })
             .collect();
         (rows, q.records.len(), q.active_count(), q.limit)
@@ -949,6 +957,42 @@ fn copy_text(ctx: &mut Ctx, d: &Arc<TasksDeps>, text: String) {
     });
 }
 
+/// Params of `clipboard.copy_image`.
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CopyImageParams {
+    /// The picture file to put on the clipboard.
+    pub file_path: String,
+}
+
+command!(
+    CopyImage,
+    "clipboard.copy_image",
+    CopyImageParams,
+    meta_ui("cmd.clipboard.copy_image"),
+    |ctx, p| {
+        // A window without a picture file has nothing to copy
+        if p.file_path.is_empty() {
+            return Err(CommandError::InvalidParams(
+                "filePath must not be empty".to_owned(),
+            ));
+        }
+        let d = deps(ctx)?;
+        ctx.effect(Effect {
+            name: "tasks.copy_image",
+            run: Box::new(move |_env| {
+                // An unreadable file or a clipboard that refuses is a quiet no-op, as for the text copies
+                if let Ok(bytes) = d.fs.read(Path::new(&p.file_path)) {
+                    let _ = d.clipboard.write_image(&bytes);
+                }
+                None
+            }),
+            failure: None,
+        });
+        Ok(())
+    }
+);
+
 /// What a launch effect opens.
 enum Launch {
     Url(String),
@@ -1186,5 +1230,7 @@ pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     ins.command::<Clear>()?;
     ins.command::<Progress>()?;
     ins.command::<Configure>()?;
+    // The picture copies of the preview menu and the after-upload window
+    ins.command::<CopyImage>()?;
     ins.command::<Action>()
 }

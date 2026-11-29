@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::Arc;
 use sx_cli_args::{AppIntent, IntentEnv, build_intents, parse_command_line};
 use sx_config::task::resolve_effective_task_settings;
-use sx_contracts::capabilities::{Capability, SupportLevel};
+use sx_contracts::capabilities::{Capability, PlatformFeature, SupportLevel};
 use sx_contracts::jobs::JobKind;
 use sx_contracts::origin::Origin;
 use sx_kernel::{Command, CommandError, CommandMeta, CommandRequest, Ctx, InstallError, Installer};
@@ -28,6 +28,19 @@ fn invalid(reason: &str) -> CommandError {
 fn parse_job(name: &str) -> Result<JobKind, CommandError> {
     // Names come from the CLI and native messaging, so they are untrusted.
     serde_json::from_value::<JobKind>(json!(name)).map_err(|_| invalid("unknown job"))
+}
+
+/// The first feature `job` needs that the platform lacks; a feature the table does not list counts as lacking.
+///
+/// Original: none. Ported from: `$TS packages/core/src/features/jobs/requirements.ts` `missingFeature` (the Rust
+/// requirement list is flat: every listed feature is needed).
+fn missing_feature(job: JobKind, table: &BTreeMap<PlatformFeature, SupportLevel>) -> Option<PlatformFeature> {
+    job.row()
+        .requires
+        .iter()
+        .copied()
+        // The first required feature without any support is the one the refusal names.
+        .find(|f| table.get(f).copied().unwrap_or(SupportLevel::None) == SupportLevel::None)
 }
 
 /// Which workflow triggered a job.
@@ -94,13 +107,8 @@ impl Command for Run {
         let state = ctx.read::<JobsState>()?;
         // The platform gate: the first required feature the platform lacks refuses the job.
         if let Some(table) = &state.capabilities
-            && let Some(feature) = job
-                .row()
-                .requires
-                .iter()
-                .find(|f| table.get(f).copied().unwrap_or(SupportLevel::None) == SupportLevel::None)
+            && let Some(feature) = missing_feature(job, table)
         {
-            let feature = *feature;
             ctx.write::<JobsState, _>(|s| s.rejected += 1)?;
             ctx.emit(JobRejected { job, feature });
             // The refusal is a result, so the rejected event survives.
@@ -208,6 +216,68 @@ impl Command for Configure {
             }
         })?;
         Ok(())
+    }
+}
+
+/// One job the platform refuses, with the first feature it lacks.
+#[derive(Serialize)]
+pub struct Refused {
+    /// The job (original member name).
+    pub job: &'static str,
+    /// The first missing platform feature (`capture.displays`, …).
+    pub feature: PlatformFeature,
+}
+
+/// Answer of `jobs.unsupported`.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UnsupportedOutput {
+    /// The composition root pushed a capability table; without one the gate is off and nothing is refused.
+    pub configured: bool,
+    /// Every job `jobs.run` refuses on this platform.
+    pub unsupported: Vec<Refused>,
+}
+
+/// Lists the jobs the platform cannot run, as `jobs.run` would refuse them.
+///
+/// Original: none. Ported from: the test API `unsupportedJobs` of `$TS apps/desktop/src/main/index.ts` (it maps every
+/// job through `missingFeature`). Read-only; a test or a menu reads what the running jobs feature holds.
+pub struct Unsupported;
+
+impl Command for Unsupported {
+    const ID: &'static str = "jobs.unsupported";
+    type Params = ();
+    type Output = UnsupportedOutput;
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.jobs.unsupported")
+    }
+
+    fn run(ctx: &mut Ctx, _p: ()) -> Result<UnsupportedOutput, CommandError> {
+        let state = ctx.read::<JobsState>()?;
+        // Without a table the gate is off, so no job is refused.
+        let Some(table) = &state.capabilities else {
+            return Ok(UnsupportedOutput {
+                configured: false,
+                unsupported: Vec::new(),
+            });
+        };
+        let unsupported = JobKind::ALL
+            .into_iter()
+            // None is not a job that runs.
+            .filter(|job| *job != JobKind::None)
+            // Keep the jobs the same gate as `jobs.run` refuses, each with its first missing feature.
+            .filter_map(|job| {
+                missing_feature(job, table).map(|feature| Refused {
+                    job: job.row().name,
+                    feature,
+                })
+            })
+            .collect();
+        Ok(UnsupportedOutput {
+            configured: true,
+            unsupported,
+        })
     }
 }
 
@@ -450,6 +520,7 @@ pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     ins.command::<Launch>()?;
     // Configuration and the handler report.
     ins.command::<Configure>()?;
+    ins.command::<Unsupported>()?;
     ins.command::<MarkPending>()?;
     ins.command::<StatusCmd>()?;
     Ok(())

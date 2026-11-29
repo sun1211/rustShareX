@@ -1,7 +1,8 @@
 //! The planners: the worker-thread order of `pipeline-plan` flattened into step specs.
 
 use crate::model::StepSpec;
-use crate::policy::ensure_persisted;
+use crate::pipeline::store::Pipeline;
+use crate::policy::{AFTER_CAPTURE_STEP, QUICK_TASK_STEP, ensure_persisted};
 use sx_contracts::flags::AfterCaptureTasks;
 use sx_pipeline_plan::{
     AfterCaptureOptions, DataType, TaskJob, TaskThreadInput, TaskThreadStep, plan_file_jobs, plan_task_thread,
@@ -53,6 +54,37 @@ pub fn plan_image_steps(flags: AfterCaptureFlags, has_active_actions: bool) -> V
         has_active_actions,
     });
     ensure_persisted(steps, true)
+}
+
+/// The work of an image run with these flags, upload included; the two questions are not part of it.
+pub(crate) fn plan_run(p: &Pipeline, flags: AfterCaptureFlags) -> Vec<StepSpec> {
+    let mut steps = plan_image_steps(flags, p.settings().has_active_actions);
+    // A capture uploads only when the flag asks and the upload step exists.
+    if p.upload_enabled() && flags.contains(AfterCaptureTasks::UPLOAD_IMAGE_TO_HOST) {
+        steps.push(StepSpec::new("upload"));
+        // Upload is risky: the capture reaches the disk before it.
+        steps = ensure_persisted(steps, true);
+    }
+    steps
+}
+
+/// The steps behind the quick task menu: the after-capture window when the flags still ask for it, else the work.
+pub(crate) fn plan_after_menu(p: &Pipeline, flags: AfterCaptureFlags) -> Vec<StepSpec> {
+    // The window shows once per capture; the work is planned once it is answered
+    if flags.contains(AfterCaptureTasks::SHOW_AFTER_CAPTURE_WINDOW) {
+        return vec![StepSpec::new(AFTER_CAPTURE_STEP)];
+    }
+    plan_run(p, flags)
+}
+
+/// The steps of an image task as it starts: the first question the flags ask, whose answer plans the rest, else the
+/// work (`$TS runImageTask` asks the menu first, then the window, then plans).
+pub(crate) fn plan_image(p: &Pipeline, flags: AfterCaptureFlags) -> Vec<StepSpec> {
+    // The menu comes first and brings the window after it when the flags still ask
+    if flags.contains(AfterCaptureTasks::SHOW_QUICK_TASK_MENU) {
+        return vec![StepSpec::new(QUICK_TASK_STEP)];
+    }
+    plan_after_menu(p, flags)
 }
 
 /// The steps of a file task: the file jobs on the file that exists already.

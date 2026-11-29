@@ -121,6 +121,16 @@ impl PathParts for HostParts {
     }
 }
 
+/// `name` with the extension `ext` in place of its own (appended when it has none; a leading dot is no extension).
+fn with_encoded_extension(name: &str, ext: &str) -> String {
+    // The extension starts at the last dot that is not the first character
+    let stem = match name.rfind('.') {
+        Some(dot) if dot > 0 => &name[..dot],
+        _ => name,
+    };
+    format!("{stem}.{ext}")
+}
+
 /// The folder of a path.
 pub(crate) fn dir_name(path: &str) -> String {
     HostParts.dirname(path)
@@ -128,7 +138,7 @@ pub(crate) fn dir_name(path: &str) -> String {
 
 impl Pipeline {
     /// The pixels of the task, as the executors need them.
-    fn pixels(&self, task: sx_contracts::ids::TaskId) -> Option<Arc<RgbaImage>> {
+    pub(crate) fn pixels(&self, task: sx_contracts::ids::TaskId) -> Option<Arc<RgbaImage>> {
         self.slot(task).map(|s| s.image)
     }
 
@@ -158,8 +168,29 @@ impl Pipeline {
         }
     }
 
-    /// A name from the pattern with the extension `ext`.
+    /// A name from the pattern with the extension `ext`; the `%i` counter moves on.
     pub(crate) fn file_name(&self, ext: &str, window: Option<(String, String)>) -> Result<String, String> {
+        let counter = self.next_counter();
+        self.file_name_at(ext, window, counter)
+    }
+
+    /// The name the next capture would get, shown in a window: the `%i` counter does not move (`$TS` reads the counter
+    /// for the window's name and writes it back only when the task's own name is made).
+    pub(crate) fn preview_file_name(
+        &self,
+        ext: &str,
+        window: Option<(String, String)>,
+    ) -> Result<String, String> {
+        self.file_name_at(ext, window, self.peek_counter())
+    }
+
+    /// A name from the pattern with the extension `ext` and this `%i` value.
+    fn file_name_at(
+        &self,
+        ext: &str,
+        window: Option<(String, String)>,
+        counter: i64,
+    ) -> Result<String, String> {
         let settings = self.settings();
         // The file name is the only per-platform part of the environment.
         let env = NamingEnv {
@@ -188,16 +219,9 @@ impl Pipeline {
             process_name: Some(process),
             ..sx_name_pattern::NamingMetadata::default()
         });
-        get_file_name(
-            &env,
-            &naming,
-            self.next_counter(),
-            Some(ext),
-            metadata.as_ref(),
-            &mut random,
-        )
-        .map(|r| r.file_name)
-        .map_err(|_| "The file name could not be built".to_owned())
+        get_file_name(&env, &naming, counter, Some(ext), metadata.as_ref(), &mut random)
+            .map(|r| r.file_name)
+            .map_err(|_| "The file name could not be built".to_owned())
     }
 
     /// Writes `bytes` to `path`, creating its folder; the write is atomic so a crash never leaves half a file.
@@ -342,8 +366,13 @@ pub(crate) fn encode(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
     };
     // The name takes the extension of the final format.
     let window = p.slot(cx.task).and_then(|s| s.window);
+    // The name the user typed in the after-capture window wins over the pattern, and takes the final extension
+    let named = match p.typed_name_for(cx.task) {
+        Some(typed) => Ok(with_encoded_extension(&typed, prepared.extension)),
+        None => p.file_name(prepared.extension, window),
+    };
     // The file name comes from the pattern; a bad pattern fails the step
-    let name = match p.file_name(prepared.extension, window) {
+    let name = match named {
         Ok(name) => name,
         // The failure text is the step result
         Err(text) => return StepReport::fail(&text),

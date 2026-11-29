@@ -3,7 +3,7 @@
 //! Original: none. Ported from: `$TS` `apps/desktop/src/main/e2e-hooks.ts`. Both `SHAREX_CONTROL_PORT` and
 //! `SHAREX_CONTROL_TOKEN` must be set, otherwise nothing listens.
 
-use crate::app::TrayPicks;
+use crate::app::{TrayObserver, TrayPicks};
 use crate::logging::Logger;
 use eframe::egui::Context;
 use serde_json::{Value, json};
@@ -30,12 +30,46 @@ pub fn tray_rows_json(items: &[TrayMenuItem]) -> Value {
     )
 }
 
-/// The `tray.*` methods: `tray.menu` lists the rows the OS tray shows, `tray.pick {id}` chooses one as a click would.
-fn tray_extension(menu: Value, picks: TrayPicks, ctx: Context) -> Extension {
+/// The `tray.*` methods: `tray.menu` lists the rows the OS tray shows now, `tray.state` the icon (shown, tooltip, white
+/// variant, progress), `tray.pick {id}` chooses a row as a click would, `tray.click {button}` clicks the icon.
+fn tray_extension(probe: TrayProbe, ctx: Context) -> Extension {
+    let TrayProbe {
+        observer,
+        picks,
+        tray,
+    } = probe;
     // Each method is answered here, anything else falls through to the built-in methods
     Arc::new(move |method, params| match method {
-        // The menu snapshot taken when the tray was built
-        "tray.menu" => Some(Ok(json!({ "items": menu }))),
+        // The rows the app last gave the tray
+        "tray.menu" => Some(Ok(json!({ "items": tray_rows_json(&observer.snapshot().menu) }))),
+        // The icon as the app last applied it
+        "tray.state" => {
+            let snapshot = observer.snapshot();
+            Some(Ok(json!({
+                "shown": snapshot.shown,
+                "tooltip": snapshot.tooltip,
+                "white": snapshot.white,
+                "progress": snapshot.progress,
+            })))
+        }
+        // A click reaches the app through the tray's own sink, as the OS callback does; a hidden icon gets none
+        "tray.click" => Some(match params["button"].as_str() {
+            Some(name @ ("click" | "middle-click" | "double-click")) => {
+                // The button name picks the event the OS would send
+                let event = match name {
+                    "click" => sx_platform::tray::TrayEvent::Click,
+                    "middle-click" => sx_platform::tray::TrayEvent::MiddleClick,
+                    _ => sx_platform::tray::TrayEvent::DoubleClick,
+                };
+                let delivered = tray.visible();
+                // Only a shown icon can be clicked
+                if delivered {
+                    tray.emit(event);
+                }
+                Ok(json!({ "delivered": delivered }))
+            }
+            _ => Err("`button` must be click, middle-click or double-click".to_owned()),
+        }),
         // A pick needs a string id
         "tray.pick" => Some(match params["id"].as_str() {
             // The row id goes through the same queue as a native tray click
@@ -484,12 +518,14 @@ fn chain(first: Extension, second: Extension) -> Extension {
     Arc::new(move |method, params| first(method, params).or_else(|| second(method, params)))
 }
 
-/// What the `tray.*` methods need: the rows built at start-up and the queue the tray callback feeds.
+/// What the `tray.*` methods need: what the tray shows now, the queue the tray callback feeds and the tray itself.
 pub struct TrayProbe {
-    /// The rows as JSON (see [`tray_rows_json`]).
-    pub menu: Value,
+    /// The rows and the icon state the app keeps current.
+    pub observer: TrayObserver,
     /// The queue of chosen rows.
     pub picks: TrayPicks,
+    /// The tray state, to deliver a click through its sink.
+    pub tray: sx_platform::native::desktop::tray::NativeTray,
 }
 
 /// How often the watcher looks at its parent.
@@ -622,7 +658,7 @@ pub fn start(
         quit.request();
         quit_ctx.request_repaint();
     });
-    let tray_ext = tray_extension(tray.menu, tray.picks, ctx.clone());
+    let tray_ext = tray_extension(tray, ctx.clone());
     // The fakes join the tray methods when the platform carries them
     let extension = match FAKES.get() {
         Some(fakes) => chain(tray_ext, fakes_extension(fakes.clone())),
@@ -723,7 +759,14 @@ mod tests {
     fn tray_methods_queue_picks_and_answer_the_menu() {
         // The extension over an empty menu and a fresh pick queue
         let picks = TrayPicks::default();
-        let ext = tray_extension(json!([]), picks.clone(), Context::default());
+        let ext = tray_extension(
+            TrayProbe {
+                observer: TrayObserver::default(),
+                picks: picks.clone(),
+                tray: sx_platform::native::desktop::tray::NativeTray::new(),
+            },
+            Context::default(),
+        );
         assert_eq!(ext("tray.menu", &json!({})), Some(Ok(json!({"items": []}))));
         assert_eq!(ext("tray.pick", &json!({"id": "x"})), Some(Ok(json!("queued"))));
         assert_eq!(picks.take(), vec!["x".to_owned()]);

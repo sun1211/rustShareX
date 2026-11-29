@@ -120,6 +120,9 @@ pub fn view(id: &str) -> TaskView {
         status_text: "Completed".to_owned(),
         url: None,
         short_url: None,
+        thumbnail_path: None,
+        thumbnail_url: None,
+        deletion_url: None,
         progress: None,
     }
 }

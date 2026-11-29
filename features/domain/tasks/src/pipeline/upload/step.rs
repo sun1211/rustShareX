@@ -37,7 +37,11 @@ impl UploadStep {
 
 impl StepExecutor for UploadStep {
     fn run(&self, _step: &StepSpec, cx: &StepCx) -> StepReport {
-        let s = self.up.settings();
+        let mut s = self.up.settings();
+        // The after-upload flags the user chose for this run (quick task menu, after-capture window) win over the settings'
+        if let Some(flags) = self.pipe.after_upload_for(cx.task) {
+            s.after_upload = flags.bits();
+        }
         // 1. The policy wins over the setting, so the message names the real cause.
         if let UploadDecision::Blocked(reason) = is_upload_allowed(s.policy_disable_upload, s.disable_upload)
         {
@@ -108,6 +112,7 @@ impl StepExecutor for UploadStep {
                 file_name: &data.name,
                 file_path,
             },
+            cx.cancel,
         );
         let mut report = StepReport::done();
         report.errors = done.errors;
@@ -199,6 +204,7 @@ impl UploadStep {
                 file_name: "",
                 file_path: None,
             },
+            cx.cancel,
         );
         let mut report = StepReport::done();
         report.errors = done.errors;
@@ -314,7 +320,7 @@ impl UploadStep {
                 return Err(Ended::Stopped);
             }
             // A worked attempt ends the loop; a failed one is kept and tried again.
-            match self.up.port().upload(request) {
+            match self.up.port().upload(request, cx.cancel) {
                 Ok(attempt) => {
                     let worked = attempt.errors.is_empty();
                     last = attempt;

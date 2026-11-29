@@ -284,3 +284,69 @@ fn launch_turns_arguments_into_runs() {
     // The UI is not a launch origin.
     assert!(r.run("jobs.launch", json!({ "args": [] })).is_err());
 }
+
+/// Covers: [FS-04-03]
+/// Rust-only: the `$TS` test API `unsupportedJobs` (`apps/desktop/src/main/index.ts`) as a read-only command, so a
+/// test reads what the running jobs feature refuses instead of recomputing it from the catalog.
+#[test]
+fn unsupported_lists_what_the_table_refuses_and_says_when_there_is_no_table() {
+    let mut r = rig();
+    // 1. Without a table the gate is off: the answer says so and lists nothing.
+    let off = r.run("jobs.unsupported", json!(null)).unwrap();
+    assert_eq!(off["configured"], false);
+    assert_eq!(off["unsupported"], json!([]));
+    // 2. A table that lacks capture.displays refuses every job that needs it, each with its first missing feature.
+    let none = |feature| Capability {
+        feature,
+        level: SupportLevel::None,
+    };
+    r.run(
+        "jobs.configure",
+        json!({ "capabilities": [none(PlatformFeature::CaptureDisplays)] }),
+    )
+    .unwrap();
+    let on = r.run("jobs.unsupported", json!(null)).unwrap();
+    assert_eq!(on["configured"], true);
+    let refused: Vec<(&str, &str)> = on["unsupported"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| (e["job"].as_str().unwrap(), e["feature"].as_str().unwrap()))
+        .collect();
+    // PrintScreen needs only capture.displays; a job with no requirement is never listed.
+    assert!(
+        refused.contains(&("PrintScreen", "capture.displays")),
+        "{refused:?}"
+    );
+    assert!(
+        !refused.iter().any(|(job, _)| *job == "MonitorTest"),
+        "{refused:?}"
+    );
+    // 3. The list is exactly the jobs `jobs.run` refuses: the same gate answers both.
+    for job in JobKind::ALL {
+        // None is not a job that runs.
+        if job == JobKind::None {
+            continue;
+        }
+        let name = job.row().name;
+        let listed = refused.iter().any(|(j, _)| *j == name);
+        // A job the stand-in handles reaches `rejected` exactly when it is listed.
+        if job != JobKind::StopScreenRecording && !SHELL_JOBS.contains(&job) {
+            let status = r.run("jobs.run", json!({ "job": name })).unwrap()["status"].clone();
+            assert_eq!(status == "rejected", listed, "{name}");
+        }
+    }
+    // 4. A table that supports everything refuses nothing.
+    let full: Vec<Capability> = PlatformFeature::ALL
+        .iter()
+        .map(|feature| Capability {
+            feature: *feature,
+            level: SupportLevel::Full,
+        })
+        .collect();
+    r.run("jobs.configure", json!({ "capabilities": full })).unwrap();
+    assert_eq!(
+        r.run("jobs.unsupported", json!(null)).unwrap()["unsupported"],
+        json!([])
+    );
+}

@@ -18,6 +18,12 @@ const RISKY: [&str; 6] = [
     "analyze-image",
 ];
 
+/// Step kind of the quick task menu, the first question of an image run.
+pub const QUICK_TASK_STEP: &str = "quick-task";
+
+/// Step kind of the after-capture window.
+pub const AFTER_CAPTURE_STEP: &str = "after-capture-window";
+
 /// Steps that put the capture on the disk.
 const SAVING: [&str; 3] = ["save-file", "save-with-dialog", PERSIST_STEP];
 
@@ -57,4 +63,10 @@ pub fn may_run(kind: &str, volatile: bool, persisted: bool, has_file: bool) -> b
     }
     // Safe once the data is on the disk by any route.
     !volatile || persisted || has_file
+}
+
+/// True for the questions in front of a task's work: cancelling one drops the task as if the capture never ran, because
+/// nothing of it was accepted yet (the original returns from `RunImageTask` without creating a task).
+pub fn drops_on_cancel(kind: &str) -> bool {
+    kind == QUICK_TASK_STEP || kind == AFTER_CAPTURE_STEP
 }

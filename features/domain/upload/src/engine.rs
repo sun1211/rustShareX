@@ -9,8 +9,9 @@ use crate::config::UploadersStore;
 use crate::custom::{EngineResult, UploadEngine, UploadRequest as CustomRequest};
 use crate::custom_destinations;
 use crate::remote::PlatformRemote;
-use crate::transport::PlatformTransport;
+use crate::transport::{PlatformTransport, StoppableTransport};
 use std::sync::{Arc, Mutex, PoisonError};
+use sx_contracts::cancel::Cancel;
 use sx_platform::net::{FtpClient, HttpClient, SftpClient};
 use sx_platform::time::Clock;
 use sx_sharex_json::{Value, WriteOptions, write_json};
@@ -173,28 +174,29 @@ impl UploadServices {
             .collect()
     }
 
-    /// Uploads one file to the destination.
+    /// Uploads one file to the destination; a set `cancel` (the task's stop) ends the request in flight at once.
     pub fn upload(
         &self,
         id: &str,
         file_name: &str,
         bytes: &[u8],
         custom_index: Option<i64>,
+        cancel: &dyn Cancel,
     ) -> Result<Outcome, Refused> {
         let extra: Vec<(&str, String)> = custom_index
             .map(|i| ("CustomUploaderIndex", i.to_string()))
             .into_iter()
             .collect();
-        self.run(id, &extra, |entry, env| match entry.action {
+        self.run(id, &extra, cancel, |entry, env| match entry.action {
             Action::File(run) => Some(run(env, file_name, bytes)),
             // A link destination cannot take a file
             Action::Url(_) => None,
         })
     }
 
-    /// Runs a link destination (shortener or sharing service) on `url`.
-    pub fn link(&self, id: &str, url: &str) -> Result<Outcome, Refused> {
-        self.run(id, &[], |entry, env| match entry.action {
+    /// Runs a link destination (shortener or sharing service) on `url`; a set `cancel` ends the request in flight.
+    pub fn link(&self, id: &str, url: &str, cancel: &dyn Cancel) -> Result<Outcome, Refused> {
+        self.run(id, &[], cancel, |entry, env| match entry.action {
             Action::Url(run) => Some(run(env, url)),
             // A file destination cannot take a link
             Action::File(_) => None,
@@ -206,6 +208,7 @@ impl UploadServices {
         &self,
         id: &str,
         extra: &[(&str, String)],
+        cancel: &dyn Cancel,
         call: impl FnOnce(&Entry, &Env<'_>) -> Option<sx_uploaders::destinations::Uploaded>,
     ) -> Result<Outcome, Refused> {
         // An unknown destination cannot upload
@@ -216,8 +219,8 @@ impl UploadServices {
         if !(entry.check)(&config, &self.keys) {
             return Err(Refused::NotConfigured);
         }
-        // The destination answers with a result, or with a stop
-        match self.with_env(extra, |env| call(entry, env)) {
+        // The destination answers with a result, or with a stop; its requests watch the cancel token
+        match self.with_env_stoppable(extra, Some(cancel), |env| call(entry, env)) {
             Some(Ok(result)) => Ok(outcome_of(&result)),
             Some(Err(_)) => Err(Refused::Cancelled),
             // A destination of the wrong shape is a setup mistake
@@ -232,6 +235,17 @@ impl UploadServices {
 
     /// Runs `work` with an env over the current settings (and `extra` on top), the platform HTTP client and the remote clients.
     pub fn with_env<R>(&self, extra: &[(&str, String)], work: impl FnOnce(&Env<'_>) -> R) -> R {
+        // Nothing stops these requests from outside
+        self.with_env_stoppable(extra, None, work)
+    }
+
+    /// [`Self::with_env`] whose requests end as `Cancelled` soon after `cancel` is set.
+    pub fn with_env_stoppable<R>(
+        &self,
+        extra: &[(&str, String)],
+        cancel: Option<&dyn Cancel>,
+        work: impl FnOnce(&Env<'_>) -> R,
+    ) -> R {
         // The env borrows every piece, so it lives only for the closure
         let document = self.store.get();
         let config = config_of(&document, extra);
@@ -245,7 +259,17 @@ impl UploadServices {
             *state ^= *state << 17;
             (*state >> 11) as f64 / (1u64 << 53) as f64
         };
-        let requester = Requester::new(&self.transport, random);
+        // With a token, every request of the run watches it; without one the plain transport is used
+        let stoppable = cancel.map(|cancel| StoppableTransport {
+            inner: &self.transport,
+            cancel,
+        });
+        // The requester sends through the stoppable transport when there is a token, the plain one otherwise
+        let transport: &dyn sx_uploaders::request::Transport = match &stoppable {
+            Some(stoppable) => stoppable,
+            None => &self.transport,
+        };
+        let requester = Requester::new(transport, random);
         let sleep = |ms: u64| std::thread::sleep(std::time::Duration::from_millis(ms));
         let save = |key: &str, value: &str| {
             self.saved
@@ -287,6 +311,15 @@ fn outcome_of(result: &UploadResult) -> Outcome {
     }
 }
 
+/// A token nobody sets: the runs that have no Stop (the custom uploader test).
+struct NeverStopped;
+
+impl Cancel for NeverStopped {
+    fn is_cancelled(&self) -> bool {
+        false
+    }
+}
+
 impl UploadEngine for UploadServices {
     fn upload(&self, request: &CustomRequest<'_>) -> Result<EngineResult, String> {
         // The custom uploader test runs the custom destination of the data type with the item under test selected
@@ -301,19 +334,20 @@ impl UploadEngine for UploadServices {
             .and_then(|o| o.get("CustomUploaderIndex"))
             .and_then(Value::as_f64)
             .map(|n| n as i64);
-        self.upload(id, request.file_name, request.bytes, index)
+        // The test dialog has no Stop of its own: nothing cancels this run
+        self.upload(id, request.file_name, request.bytes, index, &NeverStopped)
             .map(engine_result)
             .map_err(refusal_text)
     }
 
     fn shorten(&self, url: &str, _settings: &Value) -> Result<EngineResult, String> {
-        self.link("shortener:CustomURLShortener", url)
+        self.link("shortener:CustomURLShortener", url, &NeverStopped)
             .map(engine_result)
             .map_err(refusal_text)
     }
 
     fn share(&self, url: &str, _settings: &Value) -> Result<EngineResult, String> {
-        self.link("sharing:CustomURLSharingService", url)
+        self.link("sharing:CustomURLSharingService", url, &NeverStopped)
             .map(engine_result)
             .map_err(refusal_text)
     }

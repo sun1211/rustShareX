@@ -10,6 +10,7 @@ pub const MAIN_WINDOW_EN: &str = include_str!("../i18n/en.ftl");
 
 pub mod selection;
 pub mod shortcuts;
+pub mod task_menu;
 pub mod theme;
 pub mod tiles;
 #[cfg(feature = "ui")]

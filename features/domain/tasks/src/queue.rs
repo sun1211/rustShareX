@@ -320,6 +320,21 @@ impl Queue {
         if let Some(v) = &p.question {
             rec.question = Some(v.clone());
         }
+        // What the window of a paused step shows travels in the payload, where the windows read it.
+        if let Some(v) = &p.dialog {
+            // A payload that is not an object (a task made by hand) becomes one so the dialog has a place.
+            if !rec.payload.is_object() {
+                rec.payload = Value::Object(serde_json::Map::new());
+            }
+            rec.payload["dialog"] = v.clone();
+        }
+        // The steps behind this one, decided by the step itself (the cursor still points at this step).
+        if let Some(rest) = &p.rest
+            && let Some(steps) = rec.steps.as_mut()
+        {
+            steps.truncate(rec.cursor + 1);
+            steps.extend(rest.iter().cloned());
+        }
         // The shortened link.
         if let Some(v) = &p.shortened_url {
             rec.result.shortened_url = Some(v.clone());
@@ -458,7 +473,13 @@ impl Queue {
         }
         let mut out = Vec::new();
         // Cancel ends the task; anything else resumes it.
-        if decision == Decision::Cancel {
+        if decision == Decision::Cancel && self.asks_before_start(i) {
+            // The capture was never accepted ($TS `runImageTask` returns before it adds a task): nothing is kept, the
+            // task list never shows it and nothing is announced as finished.
+            let id = self.records[i].id;
+            self.records.remove(i);
+            out.push(Out::Removed(id));
+        } else if decision == Decision::Cancel {
             // Closing the dialog stops the task.
             self.records[i].stop_requested = true;
             self.finalize(i, None, now, &mut out);
@@ -474,6 +495,16 @@ impl Queue {
         }
         self.settle(plan, now, &mut out);
         Ok(out)
+    }
+
+    /// True when the step the task waits at is one of the questions in front of the task's work.
+    fn asks_before_start(&self, i: usize) -> bool {
+        let rec = &self.records[i];
+        // The paused step is the one at the cursor
+        rec.steps
+            .as_ref()
+            .and_then(|steps| steps.get(rec.cursor))
+            .is_some_and(|step| policy::drops_on_cancel(&step.kind))
     }
 
     /// Stops one task.

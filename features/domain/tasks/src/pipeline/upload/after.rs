@@ -2,6 +2,7 @@
 
 use super::{Attempt, UploadPipeline, UploadSettings};
 use crate::pipeline::store::Pipeline;
+use sx_contracts::cancel::Cancel;
 use sx_contracts::flags::AfterUploadTasks;
 use sx_pipeline_plan::{
     AfterUploadOptions, AfterUploadStep, TaskJob, apply_url_regex, force_https_url, plan_after_upload,
@@ -26,7 +27,8 @@ pub(super) struct Context<'a> {
     pub file_path: Option<&'a str>,
 }
 
-/// Runs the steps the flags and the job ask for on `url`.
+/// Runs the steps the flags and the job ask for on `url`; `cancel` is the task's stop token, which the shortener and
+/// the sharing service watch while they wait for their host.
 pub(super) fn run(
     up: &UploadPipeline,
     pipe: &Pipeline,
@@ -34,6 +36,7 @@ pub(super) fn run(
     job: TaskJob,
     url: &str,
     ctx: &Context,
+    cancel: &dyn Cancel,
 ) -> Finished {
     let steps = plan_after_upload(
         AfterUploadTasks::from_bits_truncate(s.after_upload),
@@ -70,14 +73,14 @@ pub(super) fn run(
             AfterUploadStep::ForceHttps => done.url = force_https_url(&done.url),
             AfterUploadStep::ShortenUrl => {
                 // A shortener that fails adds its errors but keeps the URL.
-                match up.port().shorten(&done.url, &s.shortener_destination) {
+                match up.port().shorten(&done.url, &s.shortener_destination, cancel) {
                     Ok(a) => absorb_shortened(&mut done, a),
                     Err(e) => done.errors.push(port_error(&e, "URL shortener")),
                 }
             }
             AfterUploadStep::ShareUrl => {
                 // Sharing errors only add texts.
-                match up.port().share(&current, &s.sharing_destination) {
+                match up.port().share(&current, &s.sharing_destination, cancel) {
                     Ok(a) => done.errors.extend(a.errors),
                     Err(e) => done.errors.push(port_error(&e, "URL sharing service")),
                 }

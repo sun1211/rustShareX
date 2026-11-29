@@ -184,6 +184,17 @@ fn install_hotkey_sink(shell: &mut Shell, hotkeys: &Arc<dyn sx_platform::input::
     let _ = hotkeys.set_sink(sink);
 }
 
+/// The file system the thumbnail grid reads its pictures from and checks the task menu's files on.
+fn tile_files(fs: &Arc<dyn sx_platform::fs::FileSystem>) -> sx_feature_main_window::ui::Files {
+    let (reader, checker) = (Arc::clone(fs), Arc::clone(fs));
+    sx_feature_main_window::ui::Files {
+        // An unreadable file leaves the glyph on its tile
+        read: Arc::new(move |path| reader.read(std::path::Path::new(path)).ok()),
+        // `stat` answers `NotFound` for a file that is gone
+        exists: Arc::new(move |path| checker.stat(std::path::Path::new(path)).is_ok()),
+    }
+}
+
 /// Steps 8–15: start-up commands, tray, main window, event loop.
 fn show(
     composed: compose::Composed,
@@ -196,6 +207,7 @@ fn show(
         platform,
         tray,
         capabilities,
+        capability_rows,
         bridge,
         warmup,
         pipeline,
@@ -220,6 +232,7 @@ fn show(
     let platform_for_editor = platform.clone();
     let single = Arc::clone(&platform.single_instance);
     let dialogs = Arc::clone(&platform.dialogs);
+    let tile_fs = Arc::clone(&platform.fs);
     let integration = Arc::clone(&platform.integration);
     let launcher = Arc::clone(&platform.launcher);
     let hotkeys = Arc::clone(&platform.hotkeys);
@@ -265,7 +278,7 @@ fn show(
                 watch_inbox.connect(runtime.sender());
             }
             // Steps 8–10 before the tray and window: they only need the dispatcher
-            startup::run(shell.dispatcher(), &options, &app_log);
+            startup::run(shell.dispatcher(), &options, &capability_rows, &app_log);
             startup::read_permissions(shell.dispatcher(), &personal, &app_log);
             // Keep the quit handle for the relaunch decision after the loop; a poisoned slot only loses the restart
             if let Ok(mut slot) = quit_slot.lock() {
@@ -289,6 +302,7 @@ fn show(
                         personal.clone(),
                     )),
                 },
+                tile_files(&tile_fs),
             );
             effects_host::install_effects_window(&mut shell, &app_log, effects_platform, &personal);
             image_host::install_image_windows(
@@ -396,7 +410,9 @@ fn show(
             // The native path is warmed once at start, off the UI thread, only with the permission granted
             std::thread::spawn(move || warmup.warm_started());
             let picks = TrayPicks::default();
-            prepare_tray(&tray, &ctx, &show, &shell.quit_intent(), menu, &picks);
+            // What the tray shows, kept current by the app and read by the e2e control channel
+            let tray_observer = app::TrayObserver::default();
+            prepare_tray(&tray, &ctx, menu, &picks);
             // A missing icon leaves the window as the only way in
             let host = match TrayHost::new(&tray, tray_icon_rgba(), 32, 32) {
                 Ok(host) => Some(host),
@@ -425,8 +441,9 @@ fn show(
                 shell.quit_intent(),
                 &app_log,
                 e2e::TrayProbe {
-                    menu: e2e::tray_rows_json(&rows.items),
+                    observer: tray_observer.clone(),
                     picks: picks.clone(),
+                    tray: tray.clone(),
                 },
                 &|key| std::env::var(key).ok(),
             );
@@ -437,6 +454,7 @@ fn show(
             let feed_log = Arc::clone(&app_log);
             let mut app = DesktopApp::new(shell, show, tray, host, app_log, options.silent);
             app.set_tray_menu(rows, picks);
+            app.set_observer(tray_observer);
             // The e2e build records copied text on the platform clipboard too
             #[cfg(feature = "e2e")]
             {

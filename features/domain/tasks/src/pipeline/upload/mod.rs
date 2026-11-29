@@ -14,6 +14,7 @@ pub use configure::{ConfigureUpload, UploadSettingsPatch, follow_settings};
 use crate::pipeline::store::Pipeline;
 use crate::registry::{RegistryError, StepRegistry};
 use std::sync::{Arc, PoisonError, RwLock};
+use sx_contracts::cancel::Cancel;
 use sx_contracts::ids::TaskId;
 use sx_pipeline_plan::{
     DataType, DestinationChoices, UploadServiceChoice, UploaderFilterRule, select_upload_service,
@@ -68,12 +69,13 @@ pub trait UploadPort: Send + Sync {
     fn is_known(&self, _id: &str) -> bool {
         true
     }
-    /// One upload attempt.
-    fn upload(&self, request: &UploadRequest) -> Result<Attempt, UploadError>;
-    /// Shortens a URL at the destination.
-    fn shorten(&self, url: &str, destination: &str) -> Result<Attempt, UploadError>;
-    /// Shares a URL at the destination.
-    fn share(&self, url: &str, destination: &str) -> Result<Attempt, UploadError>;
+    /// One upload attempt. `cancel` is the task's stop token: once it is set the request in flight ends at once with
+    /// [`UploadError::Cancelled`] (the host is not waited for).
+    fn upload(&self, request: &UploadRequest, cancel: &dyn Cancel) -> Result<Attempt, UploadError>;
+    /// Shortens a URL at the destination; `cancel` stops it like an upload.
+    fn shorten(&self, url: &str, destination: &str, cancel: &dyn Cancel) -> Result<Attempt, UploadError>;
+    /// Shares a URL at the destination; `cancel` stops it like an upload.
+    fn share(&self, url: &str, destination: &str, cancel: &dyn Cancel) -> Result<Attempt, UploadError>;
     /// The destinations the before-upload window offers for this data type.
     fn offered(&self, _data_type: &str) -> Vec<String> {
         Vec::new()
@@ -262,5 +264,7 @@ pub fn register(
     )?;
     // Only now do the planners add the step to the plans of tasks that upload.
     pipe.enable_upload();
+    // The after-capture window shows the after-upload flags of these settings
+    pipe.attach_upload(Arc::clone(&up));
     Ok(up)
 }

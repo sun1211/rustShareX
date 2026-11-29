@@ -3,6 +3,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::sync::Arc;
+use sx_contracts::cancel::CancelToken;
 use sx_feature_upload::config::MemoryStore;
 use sx_feature_upload::engine::UploadServices;
 use sx_platform::fake::{FakeClock, FakeRemoteServers, ReplayHttpClient};
@@ -28,7 +29,9 @@ fn an_ftp_upload_reaches_the_server_and_answers_the_web_address() {
         &servers,
         r#"[{"Name":"Home","Host":"ftp.example.com","Port":21,"Username":"me","Password":"pw","SubFolderPath":"/pics"}]"#,
     );
-    let out = s.upload("file:FTP", "a.png", b"PIXELS", None).unwrap();
+    let out = s
+        .upload("file:FTP", "a.png", b"PIXELS", None, &CancelToken::default())
+        .unwrap();
     // The missing folder was created and the bytes arrived
     assert_eq!(servers.file("ftp.example.com", "/pics/a.png").unwrap(), b"PIXELS");
     assert!(
@@ -47,7 +50,9 @@ fn a_wrong_password_is_a_failed_upload_with_the_message() {
         &servers,
         r#"[{"Name":"Home","Host":"ftp.example.com","Port":21,"Username":"me","Password":"pw"}]"#,
     );
-    let out = s.upload("file:FTP", "a.png", b"PIXELS", None).unwrap();
+    let out = s
+        .upload("file:FTP", "a.png", b"PIXELS", None, &CancelToken::default())
+        .unwrap();
     // Nothing is sent and the outcome carries no URL
     assert!(out.url.is_none() && !out.errors.is_empty(), "{out:?}");
     assert!(servers.file("ftp.example.com", "/a.png").is_none());

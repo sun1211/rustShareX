@@ -4,6 +4,7 @@
 //! transitions; drawing code reads it and `events` changes it.
 
 use crate::selection::{ClickModifiers, EMPTY_SELECTION, Selection, select_on_click, select_on_context};
+use crate::ui::pictures::Pictures;
 use crate::ui::popup::{RowHover, path_after_hover};
 use std::collections::HashMap;
 use std::ops::Range;
@@ -53,6 +54,8 @@ pub struct MainState {
     pub near: Range<usize>,
     /// Where each drawn tile sits this frame.
     pub rects: HashMap<String, egui::Rect>,
+    /// The pictures of the tiles, loaded as the tiles come near the screen.
+    pub pictures: Pictures,
 }
 
 impl Default for MainState {
@@ -69,6 +72,7 @@ impl Default for MainState {
             drawn: 0..0,
             near: 0..0,
             rects: HashMap::new(),
+            pictures: Pictures::default(),
         }
     }
 }

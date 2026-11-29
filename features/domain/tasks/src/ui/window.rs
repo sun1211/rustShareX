@@ -5,7 +5,7 @@
 //! `apps/desktop/src/renderer`. The window opens while a task awaits the matching question and closes when it is
 //! answered.
 
-use super::events::answer_intent;
+use super::events::{answer_intent, is_decision};
 use super::logic::{QuickPreset, exists_view_of};
 use super::model::{AfterCaptureView, FileExistsView, UploadConfirmView};
 use super::render::{Draw, show_after_capture, show_file_exists, show_quick_task, show_upload_confirm};
@@ -154,9 +154,10 @@ impl WindowContent for PipelineWindow {
             .shown
             .as_mut()
             .and_then(|(_, open)| show_open(ui, &draw, open));
-        // One answer, one request
+        // One answer, one request; a copy of the preview is a request, not an answer: the window stays open
+        let decided = answer.as_ref().is_some_and(is_decision);
         let intent = answer.and_then(|a| answer_intent(record.id.0, &path, &a));
-        self.answered = self.answered_after(record.id.0, intent.is_some());
+        self.answered = self.answered_after(record.id.0, decided);
         intent.into_iter().for_each(|i| cx.intents.push(i));
     }
 

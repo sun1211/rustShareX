@@ -4,7 +4,8 @@
 //! Original: `ApplicationSettingsRuntime.ApplyCore`. Ported from: `$TS apps/desktop/src/main/runtime-settings-host.ts` and
 //! `packages/core/src/features/settings/runtime-apply.ts`. The proxy, URL encoding, clipboard, EXIF, browser, recent
 //! colours, dev mode and taskbar progress are read on every use and need no applier. Rust-only addition: the
-//! `screenshots` subsystem hands the pipeline its save folder (the original reads `ScreenshotsFolder` per capture).
+//! `screenshots` subsystem hands the pipeline its save folder (the original reads `ScreenshotsFolder` per capture) and
+//! the quick task presets of the menu the pipeline asks.
 
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -36,7 +37,7 @@ pub enum Subsystem {
     Taskbar,
     /// The update check.
     Updates,
-    /// The save folder of the capture pipeline (Rust-only).
+    /// The save folder and the quick task presets of the capture pipeline (Rust-only).
     Screenshots,
     /// The menus; every change reaches them.
     Menus,
@@ -118,6 +119,7 @@ impl Subsystem {
                 "CustomScreenshotsPath",
                 "CustomScreenshotsPath2",
                 "SaveImageSubFolderPattern",
+                "QuickTaskPresets",
             ],
             Self::Menus => &[],
         }
@@ -300,8 +302,8 @@ pub fn screenshots_root(config: &Value, personal: &Path, exists: &dyn Fn(&Path) 
 /// The frame hook that keeps the subsystems in step with the application settings document.
 ///
 /// It runs every frame, compares the document with the last one it applied, and applies the difference (everything on
-/// the first non-empty document). Only the pipeline save folder has a live applier so far; the tray, menus, updater,
-/// hotkey and recent-task appliers have no setting-driven state in this build yet.
+/// the first non-empty document). Only the pipeline's save folder and quick task presets have a live applier so far;
+/// the tray, menus, updater, hotkey and recent-task appliers have no setting-driven state in this build yet.
 pub fn frame_hook(
     pipeline: std::sync::Arc<sx_feature_tasks::pipeline::Pipeline>,
     personal: PathBuf,
@@ -321,6 +323,8 @@ pub fn frame_hook(
                 .into_owned();
             settings.save_sub_folder_pattern = text(config, "SaveImageSubFolderPattern").to_owned();
             pipeline.configure(settings);
+            // The quick task menu of the next capture lists the presets of the settings
+            pipeline.set_quick_task_presets(sx_feature_tasks::pipeline::quick_task_presets_of(config));
             Ok(())
         }),
         no_hotkeys: false,

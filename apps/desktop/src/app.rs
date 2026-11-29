@@ -14,9 +14,10 @@ use sx_feature_history::HISTORY_EN;
 use sx_feature_logs::LOGS_EN;
 use sx_feature_logs::ui::window::DebugLogWindow;
 use sx_feature_main_window::MAIN_WINDOW_EN;
+use sx_feature_main_window::theme::is_dark_theme;
 use sx_feature_main_window::ui::popup::label_text;
 use sx_feature_main_window::ui::window::platform;
-use sx_feature_main_window::ui::{MainWindow, menu_intents};
+use sx_feature_main_window::ui::{Files, HostParts, MainWindow, menu_intents_with};
 use sx_feature_notifications::NOTIFICATIONS_EN;
 use sx_feature_notifications::ui::ToastWindow;
 use sx_feature_permissions::PERMISSIONS_EN;
@@ -32,10 +33,16 @@ use sx_feature_tray::menu::{TrayRows, to_tray_rows};
 use sx_feature_workflows::WORKFLOWS_EN;
 use sx_feature_workflows::ui::{HotkeySettingsWindow, TaskSettingsWindow};
 use sx_kernel::Dispatcher;
-use sx_menu_model::{Capabilities, MenuAction, MenuContext, build_tray_menu};
+use sx_menu_model::{
+    Capabilities, CatalogEntry, DestinationKind, LeftClick, MenuAction, MenuContext, TrayClicks,
+    TrayIconOptions, TraySettings, apply_settings, average_progress, build_tray_menu, render_tray_icon,
+};
 use sx_platform::native::desktop::tray::{NativeTray, TrayHost};
 use sx_platform::tray::{Tray, TrayEvent, TrayMenuItem};
 use sx_shell::{QuitIntent, Shell, ViewportKind};
+
+/// The OS double-click interval the tray waits for a second click (the original asks the OS; 500 ms is its default).
+const DOUBLE_CLICK_MS: u32 = 500;
 
 /// Tray menu id: show the main window.
 pub const MENU_SHOW: &str = "show";
@@ -99,6 +106,79 @@ impl TrayPicks {
     }
 }
 
+/// The id the tray sink queues for a left click (the double-click timer and the action come from the settings).
+pub const PICK_CLICK: &str = "@click";
+/// The id the tray sink queues for a double click.
+pub const PICK_DOUBLE_CLICK: &str = "@double-click";
+/// The id the tray sink queues for a middle click.
+pub const PICK_MIDDLE_CLICK: &str = "@middle-click";
+
+/// What the tray shows now: the icon switches and the menu rows.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct TraySnapshot {
+    /// The icon is on screen (`ShowTray`).
+    pub shown: bool,
+    /// The hover text.
+    pub tooltip: String,
+    /// The white icon variant (`UseWhiteShareXIcon`).
+    pub white: bool,
+    /// The progress ring, 0..=100, while uploads run.
+    pub progress: Option<u32>,
+    /// The menu rows as the OS shows them.
+    pub menu: Vec<TrayMenuItem>,
+}
+
+/// A shared copy of [`TraySnapshot`] the app keeps current; the e2e build reads it (`tray.menu`, `tray.state`).
+#[derive(Clone, Default)]
+pub struct TrayObserver(Arc<Mutex<TraySnapshot>>);
+
+impl TrayObserver {
+    /// The tray as last applied.
+    pub fn snapshot(&self) -> TraySnapshot {
+        self.0.lock().map(|s| s.clone()).unwrap_or_default()
+    }
+
+    /// Replaces the snapshot.
+    fn set(&self, snapshot: TraySnapshot) {
+        // A poisoned copy only means a reader panicked; the new snapshot replaces it
+        if let Ok(mut current) = self.0.lock() {
+            *current = snapshot;
+        }
+    }
+}
+
+/// The destinations the Destinations lists offer: every live or unprobed uploader of the registry, by kind.
+pub fn destination_catalog() -> Vec<CatalogEntry> {
+    use sx_uploaders::registry::{UploaderStatus, uploaders_of_kind};
+    use sx_uploaders::types::UploaderKind;
+    let mut catalog = Vec::new();
+    // One list per kind, in the order of the menu
+    for (kind, menu_kind) in [
+        (UploaderKind::Image, DestinationKind::Image),
+        (UploaderKind::Text, DestinationKind::Text),
+        (UploaderKind::File, DestinationKind::File),
+        (UploaderKind::Shortener, DestinationKind::Shortener),
+        (UploaderKind::Sharing, DestinationKind::Sharing),
+    ] {
+        // A dead service stays out of the menu: it is kept only for imported settings
+        for meta in uploaders_of_kind(kind).filter(|m| m.status != UploaderStatus::Dead) {
+            catalog.push(CatalogEntry {
+                kind: menu_kind,
+                name: meta.name.to_owned(),
+                label: meta.label.to_owned(),
+            });
+        }
+    }
+    catalog
+}
+
+/// The menu members of the application document, as the settings feature last published them.
+fn menu_settings_of(view: &sx_kernel::ReadView) -> serde_json::Value {
+    view.get::<sx_contracts::shared::app_config_view::AppConfigView>()
+        .map(|c| c.menu_settings.clone())
+        .unwrap_or(serde_json::Value::Null)
+}
+
 /// What the settings window needs from the host beyond the capabilities.
 pub struct SettingsExtras {
     /// The OS integrations the Integration page lists.
@@ -116,6 +196,7 @@ pub fn install_main_window(
     capabilities: &Capabilities,
     targets: &MenuTargets,
     settings: SettingsExtras,
+    files: Files,
 ) -> (Vec<TrayMenuItem>, TrayRows) {
     // A rejected catalog leaves the keys showing as themselves; say so
     for (feature, ftl) in [
@@ -139,10 +220,12 @@ pub fn install_main_window(
     // The window content draws the Main viewport
     if let Err(error) = shell.windows_mut().register(
         ViewportKind::Main,
-        Box::new(MainWindow::with_hotkeys(
-            capabilities.clone(),
-            Box::new(hotkey_tips_source),
-        )),
+        Box::new(MainWindow::with_parts(HostParts {
+            capabilities: capabilities.clone(),
+            hotkeys: Some(Box::new(hotkey_tips_source)),
+            catalog: destination_catalog(),
+            files: Some(files),
+        })),
     ) {
         log.info(&format!("main window content: {error}"));
     }
@@ -151,7 +234,15 @@ pub fn install_main_window(
     install_task_window(shell, log, capabilities);
     install_app_windows(shell, log, &settings.host);
     install_settings_window(shell, log, capabilities, settings);
-    tray_menu_for(shell, capabilities, targets, false)
+    let current = menu_settings_of(&shell.dispatcher().view());
+    tray_menu_for(
+        shell,
+        capabilities,
+        targets,
+        false,
+        &current,
+        &destination_catalog(),
+    )
 }
 
 /// The name the main window's tips use for a registration status.
@@ -209,6 +300,29 @@ fn hotkey_tips_source(view: &sx_kernel::ReadView) -> (Vec<serde_json::Value>, Ve
         })
         .unwrap_or_default();
     (workflows, statuses)
+}
+
+/// The average progress of the running tasks as a whole percent, when the tray draws it (`TrayIconProgressEnabled`).
+fn tray_progress(view: &sx_kernel::ReadView, settings: &serde_json::Value) -> Option<u32> {
+    // The ring is a setting, on by default
+    let enabled = settings
+        .get("TrayIconProgressEnabled")
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(true);
+    // The ring is switched off: no progress is drawn
+    if !enabled {
+        return None;
+    }
+    // A task contributes its percent while it runs, and nothing while it waits or has ended
+    let list = view.get::<sx_contracts::shared::task_list::TaskList>()?;
+    let progress: Vec<Option<f64>> = list
+        .rows
+        .iter()
+        .map(|row| {
+            (row.phase == sx_contracts::shared::task_list::TaskPhase::Running).then(|| f64::from(row.percent))
+        })
+        .collect();
+    average_progress(&progress)
 }
 
 /// The calendar year now (UTC), for the About copyright line.
@@ -439,12 +553,16 @@ pub fn tray_menu_for(
     capabilities: &Capabilities,
     targets: &MenuTargets,
     fresh: bool,
+    settings: &serde_json::Value,
+    catalog: &[CatalogEntry],
 ) -> (Vec<TrayMenuItem>, TrayRows) {
     // The Capture ▸ Window and Monitor submenus list what is on screen now
     let (windows, monitors) = targets.get(fresh);
     let mut context = MenuContext::new(platform(), capabilities.clone());
     context.capture_windows = windows;
     context.monitors = monitors;
+    // The upload policy, the checked flags, the destinations and the capture options follow the settings
+    apply_settings(&mut context, settings, catalog);
     // The tray menu is the menu model's tray tree with the shell's translations
     let tree = build_tray_menu(&context);
     let i18n = shell.i18n();
@@ -456,7 +574,7 @@ pub fn tray_menu_for(
 pub fn route_tray_event(event: &TrayEvent, show: &ShowIntent, quit: &QuitIntent) {
     // One arm per event kind
     match event {
-        TrayEvent::Click | TrayEvent::DoubleClick => show.request(),
+        TrayEvent::Click | TrayEvent::DoubleClick | TrayEvent::MiddleClick => show.request(),
         TrayEvent::MenuItem(id) => route_menu(id, show, quit),
     }
 }
@@ -518,6 +636,15 @@ pub struct DesktopApp {
     forwarded: Option<String>,
     // The region overlay windows, drawn while a capture waits for a selection
     overlay: Option<OverlayWindows>,
+    // The uploaders of the Destinations lists, and the menu settings the tray menu was last built from
+    catalog: Vec<CatalogEntry>,
+    menu_settings: serde_json::Value,
+    // What the tray last showed, and what an observer (the e2e build) reads
+    tray_shown: Option<TraySnapshot>,
+    observer: TrayObserver,
+    // The left-click state machine, and when the double-click wait started
+    clicks: TrayClicks,
+    click_started: Option<std::time::Instant>,
 }
 
 impl DesktopApp {
@@ -546,7 +673,18 @@ impl DesktopApp {
             copy_sink: None,
             forwarded: None,
             overlay: None,
+            catalog: destination_catalog(),
+            menu_settings: serde_json::Value::Null,
+            tray_shown: None,
+            observer: TrayObserver::default(),
+            clicks: TrayClicks::default(),
+            click_started: None,
         }
+    }
+
+    /// The observer the app keeps current with the tray rows and the icon state (the e2e build reads it).
+    pub fn set_observer(&mut self, observer: TrayObserver) {
+        self.observer = observer;
     }
 
     /// Sends every text a window copies to `sink` as well (the e2e build records it on the platform clipboard).
@@ -604,11 +742,106 @@ impl DesktopApp {
             // Nothing to rebuild from
             return;
         };
-        let (menu, rows) = tray_menu_for(&self.shell, capabilities, targets, true);
+        let settings = menu_settings_of(&self.shell.dispatcher().view());
+        let (menu, rows) = tray_menu_for(&self.shell, capabilities, targets, true, &settings, &self.catalog);
         // A menu the tray rejects keeps the old one
         if self.tray.set_menu(menu).is_ok() {
             self.tray_rows = rows;
+            self.menu_settings = settings;
+            self.sync_tray();
         }
+    }
+
+    /// Rebuilds the tray menu from the cached window lists after a settings edit (the lists are not read again).
+    fn rebuild_tray_menu(&mut self, settings: serde_json::Value) {
+        // Without a capture connection the menu stays as it is
+        let Some((_, capabilities, targets)) = &self.capture else {
+            // Nothing to rebuild from
+            return;
+        };
+        let (menu, rows) = tray_menu_for(
+            &self.shell,
+            capabilities,
+            targets,
+            false,
+            &settings,
+            &self.catalog,
+        );
+        // A menu the tray rejects keeps the old one and the old settings
+        if self.tray.set_menu(menu).is_ok() {
+            self.tray_rows = rows;
+            self.menu_settings = settings;
+            self.sync_tray();
+        }
+    }
+
+    /// Pushes the tray state (icon, tooltip, menu, visibility) to the OS icon, when there is one.
+    fn sync_tray(&self) {
+        // Only the real icon needs the push; the state model is already current
+        if let Some(host) = &self.host {
+            // A refused update leaves the icon as it was
+            if let Err(error) = host.sync() {
+                self.log.info(&format!("tray sync: {error}"));
+            }
+        }
+    }
+
+    /// Follows the settings: the theme, the tray menu, the icon switches and the progress ring.
+    fn follow_settings(&mut self, ctx: &Context) {
+        let view = self.shell.dispatcher().view();
+        let settings = menu_settings_of(&view);
+        // 1. The theme toggle writes ThemeOptions; every window restyles from the shell's mode
+        let dark = is_dark_theme(Some(&settings), ctx.system_theme() == Some(egui::Theme::Dark));
+        self.shell.set_dark(dark);
+        // 2. A changed switch (upload policy, flags, destinations, cursor, hotkeys) rebuilds the tray menu
+        if settings != self.menu_settings {
+            self.rebuild_tray_menu(settings.clone());
+        }
+        // 3. The icon follows ShowTray, the white variant and the average progress of the running tasks
+        let progress = tray_progress(&view, &settings);
+        self.apply_tray_state(&settings, progress);
+    }
+
+    /// Applies the icon state when it changed, and tells the observer.
+    fn apply_tray_state(&mut self, settings: &serde_json::Value, progress: Option<u32>) {
+        let flag = |key: &str, default: bool| {
+            settings
+                .get(key)
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(default)
+        };
+        let next = TraySnapshot {
+            shown: flag("ShowTray", true),
+            tooltip: "ShareX".to_owned(),
+            white: flag("UseWhiteShareXIcon", false),
+            progress,
+            menu: self.tray.menu(),
+        };
+        // Nothing changed: the idle app does no work
+        if self.tray_shown.as_ref() == Some(&next) {
+            return;
+        }
+        // The pixels are redrawn only when the variant or the ring changed (the menu and visibility need no new icon)
+        let icon_changed = self
+            .tray_shown
+            .as_ref()
+            .is_none_or(|old| old.white != next.white || old.progress != next.progress);
+        // The OS icon: visibility and hover text always, the pixels when the variant or the ring changed
+        let _ = self.tray.set_visible(next.shown);
+        let _ = self.tray.set_tooltip(&next.tooltip);
+        // A new variant or ring needs fresh pixels
+        if icon_changed {
+            let image = render_tray_icon(&TrayIconOptions {
+                size: 32,
+                progress: next.progress.map(f64::from),
+                white: next.white,
+                template: false,
+            });
+            self.tray.set_icon(image.data.to_vec(), image.width, image.height);
+        }
+        self.sync_tray();
+        self.observer.set(next.clone());
+        self.tray_shown = Some(next);
     }
 }
 
@@ -620,9 +853,14 @@ impl DesktopApp {
     }
 
     /// Runs the tray rows chosen since the last frame.
-    fn run_tray_picks(&mut self) {
+    fn run_tray_picks(&mut self, ctx: &Context) {
         // Visit each chosen row
         for id in self.picks.take() {
+            // A click on the icon runs the action its setting names
+            if id.starts_with('@') {
+                self.run_tray_click(ctx, &id);
+                continue;
+            }
             // Rows without an action (submenus) do nothing
             let Some(action) = self.tray_rows.action_of(&id).cloned() else {
                 continue;
@@ -633,8 +871,89 @@ impl DesktopApp {
             } else if action == MenuAction::Exit {
                 self.shell.quit_intent().request();
             } else {
-                // The shell runs them with the frame's other intents
-                for intent in menu_intents(&action) {
+                // The shell runs them with the frame's other intents; the checkbox and radio rows edit the settings
+                for intent in menu_intents_with(&action, &self.menu_settings, &self.catalog) {
+                    self.shell.push_intent(intent);
+                }
+            }
+        }
+    }
+
+    /// The jobs bound to the tray clicks by the settings (`TrayLeftClickAction`, `TrayLeftDoubleClickAction`,
+    /// `TrayMiddleClickAction`); a name nobody knows falls back to the original's default.
+    fn tray_settings(&self) -> TraySettings {
+        use sx_contracts::jobs::JobKind;
+        let job = |key: &str, default: JobKind| {
+            self.menu_settings
+                .get(key)
+                .and_then(|v| serde_json::from_value::<JobKind>(v.clone()).ok())
+                .unwrap_or(default)
+        };
+        TraySettings {
+            left_click: job("TrayLeftClickAction", JobKind::RectangleRegion),
+            left_double_click: job("TrayLeftDoubleClickAction", JobKind::OpenMainWindow),
+            middle_click: job("TrayMiddleClickAction", JobKind::ClipboardUploadWithContentViewer),
+        }
+    }
+
+    /// Runs a tray click: left clicks wait out the double-click interval when a double-click action is set.
+    fn run_tray_click(&mut self, ctx: &Context, id: &str) {
+        let settings = self.tray_settings();
+        // One arm per click the sink queues
+        match id {
+            PICK_CLICK => match self.clicks.left(&settings, DOUBLE_CLICK_MS) {
+                // No double-click action: act at once
+                LeftClick::Run(job) => self.run_tray_job(job),
+                // The single click waits for a possible second click
+                LeftClick::Wait { ms } => {
+                    self.click_started = Some(std::time::Instant::now());
+                    ctx.request_repaint_after(std::time::Duration::from_millis(u64::from(ms)));
+                }
+            },
+            PICK_DOUBLE_CLICK => {
+                // The OS reports the double click after two clicks; the second one already ran the double action
+                self.click_started = None;
+                let _ = self.clicks.timer_elapsed();
+                self.run_tray_job(settings.left_double_click);
+            }
+            PICK_MIDDLE_CLICK => self.run_tray_job(self.clicks.middle(&settings)),
+            _ => {}
+        }
+    }
+
+    /// Runs the single-click job once the double-click wait has passed without a second click.
+    fn finish_click_wait(&mut self, ctx: &Context) {
+        // No waiting click, nothing to finish
+        let Some(started) = self.click_started else {
+            return;
+        };
+        let wait = std::time::Duration::from_millis(u64::from(DOUBLE_CLICK_MS));
+        // Still inside the interval: look again when it ends
+        if started.elapsed() < wait {
+            ctx.request_repaint_after(wait.saturating_sub(started.elapsed()));
+            return;
+        }
+        self.click_started = None;
+        // The single action runs unless a second click used it up
+        if let Some(job) = self.clicks.timer_elapsed() {
+            self.run_tray_job(job);
+        }
+    }
+
+    /// Runs a job named by a tray click: showing the main window is the window's own, `None` does nothing.
+    fn run_tray_job(&mut self, job: sx_contracts::jobs::JobKind) {
+        use sx_contracts::jobs::JobKind;
+        // One case per job the tray treats specially
+        match job {
+            JobKind::None => {}
+            JobKind::OpenMainWindow => self.show.request(),
+            other => {
+                let action = MenuAction::Job {
+                    job: other,
+                    main_window: false,
+                };
+                // The shell runs it with the frame's other intents
+                for intent in menu_intents_with(&action, &self.menu_settings, &self.catalog) {
                     self.shell.push_intent(intent);
                 }
             }
@@ -688,8 +1007,10 @@ impl eframe::App for DesktopApp {
             self.hide_silent_start(ctx);
         }
         self.forward_copies();
-        // Rows chosen in the tray menu
-        self.run_tray_picks();
+        // The theme, the tray menu and the icon follow the settings; clicks and rows chosen in the tray run
+        self.follow_settings(ctx);
+        self.run_tray_picks(ctx);
+        self.finish_click_wait(ctx);
         // What a capture on another thread asked of the window and the user
         // A finished capture changed the windows on screen, so the tray lists are read again
         if self.run_capture_requests(ctx) {
@@ -729,25 +1050,21 @@ impl eframe::App for DesktopApp {
     }
 }
 
-/// Makes the tray state: visible, tooltip and menu, routed to the intents.
-pub fn prepare_tray(
-    tray: &NativeTray,
-    ctx: &Context,
-    show: &ShowIntent,
-    quit: &QuitIntent,
-    menu: Vec<TrayMenuItem>,
-    picks: &TrayPicks,
-) {
+/// Makes the tray state: visible, tooltip and menu; its events wait in `picks` for the UI thread.
+pub fn prepare_tray(tray: &NativeTray, ctx: &Context, menu: Vec<TrayMenuItem>, picks: &TrayPicks) {
     // Setters on `NativeTray` only fail on an invalid menu; ours is fixed and valid
     let _ = tray.set_visible(true);
     let _ = tray.set_tooltip("ShareX");
     let _ = tray.set_menu(menu);
-    let (show, quit, ctx, picks) = (show.clone(), quit.clone(), ctx.clone(), picks.clone());
+    let (ctx, picks) = (ctx.clone(), picks.clone());
     let _ = tray.set_sink(Box::new(move |event| {
-        // A chosen row waits for the UI thread; clicks show the window
+        // A chosen row or a click waits for the UI thread
         match event {
             TrayEvent::MenuItem(id) => picks.push(id),
-            TrayEvent::Click | TrayEvent::DoubleClick => route_tray_event(&event, &show, &quit),
+            // A click runs the action the settings bind to it, which the UI thread decides
+            TrayEvent::Click => picks.push(PICK_CLICK.to_owned()),
+            TrayEvent::DoubleClick => picks.push(PICK_DOUBLE_CLICK.to_owned()),
+            TrayEvent::MiddleClick => picks.push(PICK_MIDDLE_CLICK.to_owned()),
         }
         // The window may be hidden: the repaint makes the next frame act on the intent
         ctx.request_repaint();

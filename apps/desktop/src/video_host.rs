@@ -7,14 +7,13 @@
 use crate::logging::Logger;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
-use sx_catalog::VideoAdapters;
+use sx_catalog::{RecordingLocator, VideoAdapters};
 use sx_codecs::gif::{
     AnimatedGifBuilder, AnimatedGifOptions, decode_gif, gif_frames_to_rgba, quantize_adaptive,
 };
 use sx_codecs::{JpegOptions, PngOptions, decode_image, encode_jpeg, encode_png};
 use sx_contracts::image::RgbaImage as ContractImage;
 use sx_contracts::os::Os;
-use sx_feature_recording::ffmpeg::locate::{FfmpegStatus, Locator};
 use sx_feature_recording::ffmpeg::source::Arch;
 use sx_feature_recording::ffmpeg::state::FfmpegDeps as RecordingFfmpeg;
 use sx_feature_tools_video::VIDEO_TOOLS_EN;
@@ -40,21 +39,6 @@ const PLAYER_FRAME_WIDTH: u32 = 960;
 
 /// The widest preview frame of the GIF maker.
 const PREVIEW_WIDTH: u32 = 320;
-
-/// Finds FFmpeg through the recording feature's locator (the app's copy, the PATH, the system folders).
-struct RecordingLocator {
-    locator: Locator,
-}
-
-impl FfmpegLocator for RecordingLocator {
-    fn ensure(&self) -> Option<String> {
-        // Only a working program counts; a missing one leaves the offer to the recorder's downloader
-        match self.locator.check(false, "") {
-            FfmpegStatus::Ready { path, .. } => Some(path),
-            FfmpegStatus::Missing | FfmpegStatus::Unusable { .. } => None,
-        }
-    }
-}
 
 /// The seconds in an FFmpeg banner line `Duration: HH:MM:SS.cc`.
 fn parse_duration(stderr: &str) -> Option<f64> {
