@@ -6,6 +6,7 @@
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 
 mod budget;
+mod clean;
 mod comments;
 mod e2e;
 mod fixtures;
@@ -67,6 +68,7 @@ fn run(command: &str, rest: &[String]) -> Result<(), String> {
     match command {
         "budget" => budget::run(rest),
         "ci" => ci(),
+        "clean" => clean::run(rest),
         "comments" => comments::run(rest),
         "i18n" => i18n::run(rest),
         "i18n-import" => i18n_import::run(rest),
@@ -101,6 +103,7 @@ fn command_list() -> String {
     names.extend([
         "budget",
         "ci",
+        "clean",
         "comments",
         "i18n",
         "i18n-import",
