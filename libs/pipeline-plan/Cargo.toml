@@ -11,6 +11,7 @@ sx-contracts = { path = "../../crates/contracts", version = "0.0.0" }
 
 [dev-dependencies]
 proptest.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

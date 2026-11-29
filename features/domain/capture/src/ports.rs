@@ -6,6 +6,7 @@
 //! `sleep`/`activateWindow`/`isForeground` deps of `capture-service.ts`. The desktop app implements them (the overlay
 //! is card R5-11); [`CaptureAdapters::headless`] is the no-UI default.
 
+use crate::overlay::options::RegionCaptureOptions;
 use std::sync::Arc;
 use std::time::Duration;
 use sx_contracts::image::RgbaImage;
@@ -57,6 +58,10 @@ pub struct SelectRequest<'a> {
     pub allow_annotation: bool,
     /// The overlay is drawn over the real screen (no frozen picture, so no annotation).
     pub live: bool,
+    /// What the overlay obeys (`CaptureSettings.RegionCaptureOptions`).
+    pub options: &'a RegionCaptureOptions,
+    /// The rectangle of the last region capture, for the last-region action.
+    pub last_region: Option<Rect<Physical>>,
 }
 
 /// What the user picked.

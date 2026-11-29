@@ -10,5 +10,8 @@ sx-contracts = { path = "../../crates/contracts", version = "0.0.0" }
 sx-ffmpeg = { path = "../ffmpeg", version = "0.0.0" }
 sx-geometry = { path = "../geometry", version = "0.0.0" }
 
+[dev-dependencies]
+sx-config = { path = "../config", version = "0.0.0" }
+
 [lints]
 workspace = true

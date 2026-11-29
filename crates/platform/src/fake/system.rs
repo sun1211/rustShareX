@@ -10,7 +10,9 @@ use crate::launcher::Launcher;
 use crate::permissions::{PermissionInspector, PermissionKind, PermissionStatus};
 use crate::policy::{PolicyMap, PolicySource};
 use crate::print::{PrintSettings, Printer};
-use crate::process::{Process, ProcessOutput, ProcessRunner, SpawnRequest};
+use crate::process::{
+    LineSplitter, OutputLine, OutputStream, Process, ProcessOutput, ProcessRunner, SpawnRequest,
+};
 use crate::single_instance::{ArgsSink, InstanceRole, SingleInstance};
 use crate::sound::{Sound, SoundPlayer};
 use crate::time::{Clock, Random};
@@ -20,6 +22,7 @@ use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use sx_contracts::image::RgbaImage;
 
 /// One call the launcher received.
@@ -172,6 +175,8 @@ impl FakeProcessRunner {
 struct FakeProcess {
     index: usize,
     output: ProcessOutput,
+    /// Lines `next_line` has not handed out yet (stdout first, then stderr).
+    lines: VecDeque<OutputLine>,
     state: Arc<Mutex<RunnerState>>,
     killed: bool,
 }
@@ -180,6 +185,15 @@ impl Process for FakeProcess {
     fn write_stdin(&mut self, bytes: &[u8]) -> PlatformResult<()> {
         lock(&self.state).stdin.push((self.index, bytes.to_vec()));
         Ok(())
+    }
+
+    fn next_line(&mut self, _timeout: Duration) -> PlatformResult<Option<OutputLine>> {
+        // A killed process prints nothing more
+        if self.killed {
+            self.lines.clear();
+        }
+        // The scripted output is already complete, so a wait never times out: a line or the end
+        Ok(self.lines.pop_front())
     }
 
     fn wait(&mut self) -> PlatformResult<ProcessOutput> {
@@ -227,9 +241,22 @@ impl ProcessRunner for FakeProcessRunner {
         }
         let index = s.spawned.len();
         s.spawned.push(request);
+        // The lines of both scripted streams, in the order a reader would see them here
+        let mut lines = VecDeque::new();
+        for (stream, bytes) in [
+            (OutputStream::Stdout, &rule.output.stdout),
+            (OutputStream::Stderr, &rule.output.stderr),
+        ] {
+            let mut splitter = LineSplitter::default();
+            // Every completed line, then the unterminated tail
+            for text in splitter.push(bytes).into_iter().chain(splitter.finish()) {
+                lines.push_back(OutputLine { stream, text });
+            }
+        }
         Ok(Box::new(FakeProcess {
             index,
             output: rule.output,
+            lines,
             state: self.state.clone(),
             killed: false,
         }))

@@ -8,8 +8,12 @@
 
 mod capture;
 mod data;
+mod engines;
 mod files;
+mod input;
 mod media;
+mod net;
+mod process;
 mod system;
 
 pub use capture::{
@@ -17,8 +21,12 @@ pub use capture::{
     wallpaper_reader, window_controller, window_inspector,
 };
 pub use data::{clipboard, history_db, http_client, secure_store};
+pub use engines::{ml_runtime, ocr_engine};
 pub use files::{file_system, file_watcher};
+pub use input::{global_hotkeys, input_hooks};
 pub use media::{media_devices, system_audio};
+pub use net::{Connect, remote_connect, remote_session, smtp_client};
+pub use process::process_streaming;
 pub use system::{
     UpdaterCase, clock, dialogs_cancel, integration, launcher, permissions, policy_source, printer,
     process_runner, random, single_instance, sound_player, tray, updater,

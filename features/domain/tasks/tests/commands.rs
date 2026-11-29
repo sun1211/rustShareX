@@ -88,6 +88,8 @@ impl Command for Capture {
             task: TaskId(p["task"].as_u64().unwrap_or(0)),
             blob: BlobId(1),
             after_capture: None,
+            window_title: None,
+            process_name: None,
         });
         Ok(())
     }

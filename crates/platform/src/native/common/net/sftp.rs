@@ -203,6 +203,10 @@ async fn connect(
     let mut accepted = false;
     // A key is tried first; the password follows when it was not enough
     if let Some(path) = &account.private_key_path {
+        // A file that is not there is a missing path, not a refused secret
+        if !std::path::Path::new(path).is_file() {
+            return Err(PlatformError::NotFound("SSH private key file".into()));
+        }
         let key = russh::keys::load_secret_key(path, account.passphrase.as_deref())
             .map_err(|_| PlatformError::Permission("SSH private key could not be read".into()))?;
         let result = handle

@@ -10,6 +10,7 @@ use serde_json::Value;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
+use sx_contracts::flags::AfterUploadTasks;
 use sx_pipeline_plan::{
     DataType, TaskJob, UploadBlockReason, UploadDecision, data_type_by_extension, is_upload_allowed,
     is_url_expected_after_upload, needs_large_file_warning, plan_retries, prepare_upload_file_name,
@@ -85,6 +86,8 @@ impl StepExecutor for UploadStep {
         // 6. A failed upload ends the task with the last attempt's errors.
         if let Some(first) = attempt.errors.first() {
             let mut report = StepReport::fail(first);
+            // The response of a failed upload is what the response window explains it with
+            report.patch.response = attempt.response.clone();
             report.errors = attempt.errors.iter().skip(1).cloned().collect();
             // Later errors travel in the report; the first one is the failure text.
             return report;
@@ -111,8 +114,12 @@ impl StepExecutor for UploadStep {
         report.patch.url = Some(done.url);
         report.patch.shortened_url = done.shortened;
         report.patch.thumbnail_url = attempt.thumbnail_url;
+        report.patch.response = attempt.response;
         report.patch.deletion_url = attempt.deletion_url;
         report.patch.host = Some(destination);
+        // The window opens when the settings ask for it
+        report.patch.show_window =
+            Some(s.after_upload & AfterUploadTasks::SHOW_AFTER_UPLOAD_WINDOW.bits() != 0);
         report.patch.url_expected = Some(is_url_expected_after_upload(job));
         report
     }
@@ -213,6 +220,18 @@ impl UploadStep {
             Some("file") => Some(DataType::File),
             _ => None,
         };
+        // 0. A URL to download: the file behind it is what uploads.
+        if let Some(url) = cx.payload.get("downloadUrl").and_then(Value::as_str) {
+            // A failed download leaves the task without data
+            let (name, bytes) = self.up.port().download(url).ok()?;
+            let images = ["png", "jpg", "jpeg", "gif", "bmp", "webp", "tif", "tiff"].map(str::to_owned);
+            let data_type = data_type_by_extension(&name, &images, &[]);
+            return Some(Data {
+                name,
+                bytes,
+                data_type,
+            });
+        }
         // 1. A file that exists is uploaded as it is.
         if let Some(path) = cx.file_path {
             // A vanished file falls through to the other sources.

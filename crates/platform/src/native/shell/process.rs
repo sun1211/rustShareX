@@ -7,22 +7,52 @@
 
 use super::io_error;
 use crate::error::{PlatformError, PlatformResult};
-use crate::process::{Process, ProcessOutput, ProcessRunner, SpawnRequest};
+use crate::process::{
+    LineSplitter, OutputLine, OutputStream, Process, ProcessOutput, ProcessRunner, SpawnRequest,
+};
 use std::io::{Read, Write};
 use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread::JoinHandle;
+use std::time::Duration;
 
 /// Starts real child processes.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct NativeProcessRunner;
 
-/// Reads a pipe to its end on its own thread so a chatty child never blocks on a full pipe.
-fn drain<R: Read + Send + 'static>(pipe: Option<R>) -> Option<JoinHandle<Vec<u8>>> {
+/// Reads a pipe to its end on its own thread so a chatty child never blocks on a full pipe. Every complete line is
+/// also sent to `lines` for `next_line`; the whole byte stream is still kept for `wait`.
+fn drain<R: Read + Send + 'static>(
+    pipe: Option<R>,
+    stream: OutputStream,
+    lines: Sender<OutputLine>,
+) -> Option<JoinHandle<Vec<u8>>> {
     let mut pipe = pipe?;
     Some(std::thread::spawn(move || {
         let mut bytes = Vec::new();
-        // A read error ends the capture; what arrived so far is kept
-        let _ = pipe.read_to_end(&mut bytes);
+        let mut splitter = LineSplitter::default();
+        // Nobody listens any more once the receiver is dropped (after `wait`): stop splitting then
+        let mut listening = true;
+        let mut chunk = [0_u8; 4096];
+        // A read error or end of file ends the capture; what arrived so far is kept
+        while let Ok(read) = pipe.read(&mut chunk) {
+            // Zero bytes is the end of the stream
+            if read == 0 {
+                break;
+            }
+            let part = &chunk[..read];
+            bytes.extend_from_slice(part);
+            // Hand the completed lines to the reader
+            if listening {
+                for text in splitter.push(part) {
+                    listening = lines.send(OutputLine { stream, text }).is_ok();
+                }
+            }
+        }
+        // An unterminated last line is a line too
+        if listening && let Some(text) = splitter.finish() {
+            let _ = lines.send(OutputLine { stream, text });
+        }
         bytes
     }))
 }
@@ -38,6 +68,8 @@ struct NativeProcess {
     stdin: Option<ChildStdin>,
     stdout: Option<JoinHandle<Vec<u8>>>,
     stderr: Option<JoinHandle<Vec<u8>>>,
+    /// Lines of both streams as the reader threads cut them; dropped by `wait`.
+    lines: Option<Receiver<OutputLine>>,
     /// Set once the child has been waited for; a second `wait` repeats it.
     finished: Option<ProcessOutput>,
 }
@@ -74,14 +106,17 @@ impl ProcessRunner for NativeProcessRunner {
         }
         configure_tree(&mut command);
         let mut child = command.spawn().map_err(|e| io_error(&e, &request.program))?;
-        let stdout = drain(child.stdout.take());
-        let stderr = drain(child.stderr.take());
+        // One channel, one sender per stream: it closes when both reader threads end
+        let (sender, lines) = mpsc::channel();
+        let stdout = drain(child.stdout.take(), OutputStream::Stdout, sender.clone());
+        let stderr = drain(child.stderr.take(), OutputStream::Stderr, sender);
         let stdin = child.stdin.take();
         Ok(Box::new(NativeProcess {
             child,
             stdin,
             stdout,
             stderr,
+            lines: Some(lines),
             finished: None,
         }))
     }
@@ -118,6 +153,20 @@ impl Process for NativeProcess {
             .map_err(|e| io_error(&e, "process stdin"))
     }
 
+    fn next_line(&mut self, timeout: Duration) -> PlatformResult<Option<OutputLine>> {
+        // After `wait` the lines are gone: both streams are closed for the reader
+        let Some(lines) = self.lines.as_ref() else {
+            return Ok(None);
+        };
+        match lines.recv_timeout(timeout) {
+            Ok(line) => Ok(Some(line)),
+            // Still running and quiet
+            Err(RecvTimeoutError::Timeout) => Err(PlatformError::TimedOut),
+            // Both reader threads ended: the streams are closed
+            Err(RecvTimeoutError::Disconnected) => Ok(None),
+        }
+    }
+
     fn wait(&mut self) -> PlatformResult<ProcessOutput> {
         // A second wait repeats the first answer
         if let Some(done) = &self.finished {
@@ -125,6 +174,8 @@ impl Process for NativeProcess {
         }
         // Closing stdin lets a child that reads until end of input finish
         self.stdin = None;
+        // The reader threads stop splitting lines nobody will read
+        self.lines = None;
         let status = self.child.wait().map_err(|e| io_error(&e, "process wait"))?;
         let output = ProcessOutput {
             // A child ended by a signal has no exit code

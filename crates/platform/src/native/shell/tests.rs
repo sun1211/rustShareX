@@ -19,11 +19,12 @@ use crate::error::PlatformError;
 use crate::fs::{FileSystem, FileWatcher, Paths};
 use crate::history_db::{HistoryDb, HistoryFilter, HistoryItem, HistoryRecord};
 use crate::launcher::Launcher;
-use crate::process::{ProcessRunner, SpawnRequest};
+use crate::process::{OutputLine, OutputStream, ProcessRunner, SpawnRequest};
 use crate::single_instance::{InstanceRole, SingleInstance};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 /// A unique folder in the OS temp folder, removed on drop. The name is short: socket paths are limited to ~100 bytes.
 struct Scratch(PathBuf);
@@ -253,6 +254,136 @@ fn kill_tree_stops_grandchildren() {
         .status
         .success();
     assert!(!alive, "grandchild {pid} survived kill_tree");
+}
+
+/// Compiles `fixtures/fake-ffmpeg` (std only) into `dir` and returns the binary, as `cargo xtask fixtures
+/// build-fake-ffmpeg` does.
+#[cfg(unix)]
+fn build_fake_ffmpeg(dir: &Path) -> PathBuf {
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/fake-ffmpeg/fake_ffmpeg.rs");
+    let exe = dir.join("ffmpeg");
+    let status = std::process::Command::new("rustc")
+        .args(["--edition", "2024", "-O"])
+        .arg(&source)
+        .arg("-o")
+        .arg(&exe)
+        .status()
+        .unwrap();
+    assert!(status.success(), "rustc failed on fake_ffmpeg.rs");
+    exe
+}
+
+/// Covers: [F-PROCESS-STREAM-CONTRACT] with the real fake FFmpeg binary and a real `sleep`.
+#[cfg(unix)]
+#[test]
+fn process_streaming_contract_on_real_processes() {
+    let dir = Scratch::new();
+    let ffmpeg = build_fake_ffmpeg(dir.path());
+    // a recording: progress every 100 ms until `q`
+    let recording = SpawnRequest {
+        program: ffmpeg.display().to_string(),
+        args: vec![
+            "-y".into(),
+            "-f".into(),
+            "avfoundation".into(),
+            dir.path().join("out.mp4").display().to_string(),
+        ],
+        ..SpawnRequest::default()
+    };
+    contract::process_streaming(
+        &NativeProcessRunner,
+        &recording,
+        &sleeper("30"),
+        "sx-no-such-program-xyz",
+    );
+}
+
+/// Lines of both streams arrive tagged while the child is still running; `\r` ends a line; an unterminated tail is a
+/// line; the end is `None`; `wait` still returns every byte.
+#[cfg(unix)]
+#[test]
+fn next_line_reads_both_streams_before_exit() {
+    let dir = Scratch::new();
+    let gate = dir.path().join("gate");
+    // the child prints, then waits for a gate file, so the lines must come before it exits
+    let script = format!(
+        "printf 'one\\ntwo\\r\\nthree'; printf 'p25\\rp50\\r' >&2; while [ ! -e '{}' ]; do sleep 0.05; done; printf ' tail'",
+        gate.display()
+    );
+    let request = SpawnRequest {
+        program: "sh".into(),
+        args: vec!["-c".into(), script],
+        ..SpawnRequest::default()
+    };
+    let mut child = NativeProcessRunner.spawn(request).unwrap();
+    let mut got = Vec::new();
+    // four lines are complete before the gate opens ("three" has no terminator yet)
+    while got.len() < 4 {
+        got.push(child.next_line(Duration::from_secs(5)).unwrap().unwrap());
+    }
+    // the process is alive: nothing more arrives, and the quiet wait is a timeout
+    assert_eq!(
+        child.next_line(Duration::from_millis(100)),
+        Err(PlatformError::TimedOut)
+    );
+    std::fs::write(&gate, b"").unwrap();
+    while let Some(line) = child.next_line(Duration::from_secs(5)).unwrap() {
+        got.push(line);
+    }
+    let line = |stream, text: &str| OutputLine {
+        stream,
+        text: text.into(),
+    };
+    let stdout: Vec<_> = got
+        .iter()
+        .filter(|l| l.stream == OutputStream::Stdout)
+        .cloned()
+        .collect();
+    let stderr: Vec<_> = got
+        .iter()
+        .filter(|l| l.stream == OutputStream::Stderr)
+        .cloned()
+        .collect();
+    assert_eq!(
+        stdout,
+        [
+            line(OutputStream::Stdout, "one"),
+            line(OutputStream::Stdout, "two"),
+            line(OutputStream::Stdout, "three tail"),
+        ]
+    );
+    assert_eq!(
+        stderr,
+        [
+            line(OutputStream::Stderr, "p25"),
+            line(OutputStream::Stderr, "p50")
+        ]
+    );
+    // the end of both streams stays the end
+    assert_eq!(child.next_line(Duration::from_millis(10)).unwrap(), None);
+    let out = child.wait().unwrap();
+    assert_eq!(out.code, Some(0));
+    assert_eq!(out.stdout, b"one\ntwo\r\nthree tail");
+    assert_eq!(out.stderr, b"p25\rp50\r");
+    // after wait there is nothing to read
+    assert_eq!(child.next_line(Duration::from_millis(10)).unwrap(), None);
+}
+
+/// A child that never prints and never exits: `next_line` times out and does not block; `kill_tree` ends it.
+#[cfg(unix)]
+#[test]
+fn next_line_on_a_silent_process_times_out_and_kill_ends_it() {
+    let mut child = NativeProcessRunner.spawn(sleeper("30")).unwrap();
+    let started = std::time::Instant::now();
+    assert_eq!(
+        child.next_line(Duration::from_millis(100)),
+        Err(PlatformError::TimedOut)
+    );
+    assert!(started.elapsed() < Duration::from_secs(2));
+    child.kill_tree().unwrap();
+    // a killed child closes its pipes, so the stream ends
+    assert_eq!(child.next_line(Duration::from_secs(2)).unwrap(), None);
+    assert_eq!(child.wait().unwrap().code, None);
 }
 
 /// Covers: [F-SOUND-PLAYER-CONTRACT]; the player command is recorded, never started.

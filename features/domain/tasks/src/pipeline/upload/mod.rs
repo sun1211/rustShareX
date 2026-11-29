@@ -6,7 +6,10 @@
 //! `$TS packages/core/src/services/upload-service.ts`, `upload-tasks-service.ts`.
 
 mod after;
+mod configure;
 mod step;
+
+pub use configure::{ConfigureUpload, UploadSettingsPatch, follow_settings};
 
 use crate::pipeline::store::Pipeline;
 use crate::registry::{RegistryError, StepRegistry};
@@ -79,6 +82,10 @@ pub trait UploadPort: Send + Sync {
     fn open_settings(&self, _id: &str) {}
     /// Shows the QR code window.
     fn show_qr(&self, _text: &str) {}
+    /// Downloads a URL for the URL upload: the file name and the bytes, or the reason it failed.
+    fn download(&self, _url: &str) -> Result<(String, Vec<u8>), String> {
+        Err("Downloading is not available.".to_owned())
+    }
 }
 
 /// The settings the upload steps read (names follow the original's settings).

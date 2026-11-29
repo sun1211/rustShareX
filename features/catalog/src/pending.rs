@@ -8,46 +8,6 @@ use sx_kernel::Request;
 /// Each card with the jobs it will handle.
 pub const PENDING: &[(&str, &[JobKind])] = &[
     (
-        "R7-04",
-        &[
-            JobKind::FileUpload,
-            JobKind::FolderUpload,
-            JobKind::ClipboardUpload,
-            JobKind::ClipboardUploadWithContentViewer,
-            JobKind::UploadText,
-            JobKind::UploadURL,
-            JobKind::DragDropUpload,
-            JobKind::ShortenURL,
-        ],
-    ),
-    ("R8-05", &[JobKind::ScrollingCapture]),
-    (
-        "R8-03",
-        &[
-            JobKind::ScreenRecorder,
-            JobKind::ScreenRecorderActiveWindow,
-            JobKind::ScreenRecorderCustomRegion,
-            JobKind::StartScreenRecorder,
-            JobKind::ScreenRecorderGIF,
-            JobKind::ScreenRecorderGIFActiveWindow,
-            JobKind::ScreenRecorderGIFCustomRegion,
-            JobKind::StartScreenRecorderGIF,
-            JobKind::StopScreenRecording,
-            JobKind::PauseScreenRecording,
-            JobKind::AbortScreenRecording,
-        ],
-    ),
-    (
-        "R9-03",
-        &[
-            JobKind::ColorPicker,
-            JobKind::ScreenColorPicker,
-            JobKind::Ruler,
-            JobKind::MouseHighlighter,
-        ],
-    ),
-    ("R9-02", &[JobKind::BackgroundRemover, JobKind::AnalyzeImage]),
-    (
         "R9-05",
         &[
             JobKind::ImageComparer,
@@ -60,6 +20,8 @@ pub const PENDING: &[(&str, &[JobKind])] = &[
             JobKind::ImageThumbnailer,
         ],
     ),
+    // The video tools have handlers once a composition root passes `VideoAdapters` (the desktop does, B-39); the rows
+    // stay for compositions without them (the catalog tests), where the jobs are still not wired.
     (
         "R8-07",
         &[
@@ -69,19 +31,6 @@ pub const PENDING: &[(&str, &[JobKind])] = &[
         ],
     ),
     ("R8-08", &[JobKind::AnimatedGifTrimmer]),
-    ("R9-01", &[JobKind::OCR]),
-    (
-        "R9-04",
-        &[
-            JobKind::QRCode,
-            JobKind::QRCodeDecodeFromScreen,
-            JobKind::QRCodeScanRegion,
-            JobKind::HashCheck,
-            JobKind::Metadata,
-            JobKind::StripMetadata,
-            JobKind::IndexFolder,
-        ],
-    ),
     (
         "R9-06",
         &[

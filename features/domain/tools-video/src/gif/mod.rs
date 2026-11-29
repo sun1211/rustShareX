@@ -187,6 +187,9 @@ pub struct GifState {
     /// Trimmer: where the cut goes.
     #[serde(skip)]
     pub trim_output: String,
+    /// Trimmer: start of every frame in centiseconds plus the total as the last entry.
+    #[serde(skip)]
+    pub starts: Vec<u32>,
     /// Trimmer: a GIF is open.
     pub opened: bool,
     /// Trimmer: frames in the GIF.
@@ -233,6 +236,8 @@ pub struct GifState {
     pub maker_status: MakerStatusView,
     /// How many times the trimmer window was asked to open (`AnimatedGifTrimmer` job).
     pub window_opens: u64,
+    /// How many times the maker window was asked to open (`gif_tools.open_maker`).
+    pub maker_opens: u64,
 }
 
 impl Default for GifState {
@@ -240,6 +245,7 @@ impl Default for GifState {
         Self {
             source: None,
             trim_output: String::new(),
+            starts: Vec::new(),
             opened: false,
             frame_count: 0,
             duration: 0.0,
@@ -263,6 +269,7 @@ impl Default for GifState {
             creating: false,
             maker_status: MakerStatusView::Idle,
             window_opens: 0,
+            maker_opens: 0,
         }
     }
 }

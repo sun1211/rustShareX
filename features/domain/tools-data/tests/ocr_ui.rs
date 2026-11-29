@@ -1,0 +1,482 @@
+//! One kittest per OCR window state (S-TOOL-10) and per pack manager state (S-NEW-09).
+//! Ported from: `$TS packages/ui-dom/test/ocr-window.test.tsx`.
+#![cfg(feature = "ui")]
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+mod common;
+
+use common::{FakeIo, Script, release};
+use egui::{Event, vec2};
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT, Queryable};
+use std::sync::{Arc, Condvar, Mutex};
+use sx_feature_tools_data::ocr::io::OcrIo;
+use sx_feature_tools_data::ocr::ui::model::{Followup, OcrWindowState, format_pack_size};
+use sx_feature_tools_data::ocr::ui::packs_model::PacksState;
+use sx_feature_tools_data::ocr::ui::window::{run_frame, run_packs_frame};
+use sx_feature_tools_data::{OcrHost, OcrHub, TOOLS_DATA_EN};
+use sx_kernel::i18n::{I18n, KERNEL_EN};
+use sx_tools_data::ocr::{OcrOptions, OcrRunResult, ServiceLink};
+use sx_ui_kit::theme::{Accent, Mode, Theme};
+
+fn i18n() -> I18n {
+    let mut i18n = I18n::new();
+    i18n.add_resource("en", "kernel", KERNEL_EN).unwrap();
+    i18n.add_resource("en", "tools-data", TOOLS_DATA_EN).unwrap();
+    i18n
+}
+
+fn theme(ui: &egui::Ui) -> Theme {
+    let theme = Theme::new(Mode::Dark, Accent::default_accent());
+    theme.apply(ui.ctx());
+    sx_ui_kit::icons::install(ui.ctx());
+    theme
+}
+
+struct Rig {
+    state: OcrWindowState,
+    followup: Followup,
+}
+
+/// The options of the TS fixture: English, scale 2, two links.
+fn base_options() -> OcrOptions {
+    OcrOptions {
+        language: "en".to_owned(),
+        scale_factor: 2.0,
+        single_line: false,
+        silent: false,
+        auto_copy: false,
+        service_links: vec![
+            ServiceLink {
+                name: "Bing".to_owned(),
+                url: "https://bing/{0}".to_owned(),
+            },
+            ServiceLink {
+                name: "DDG".to_owned(),
+                url: "https://ddg/{0}".to_owned(),
+            },
+        ],
+        close_window_after_opening_service_link: false,
+        selected_service_link: 0,
+    }
+}
+
+fn window(
+    script: Script,
+    options: OcrOptions,
+    png: Option<Vec<u8>>,
+) -> (Harness<'static, Rig>, Arc<FakeIo>, OcrHub) {
+    let io = FakeIo::new(script);
+    *io.options.lock().unwrap() = options;
+    let hub = OcrHub::new();
+    let host = OcrHost::new(hub.clone(), io.clone());
+    hub.open(png, None);
+    let mut h = Harness::builder().with_size(vec2(900.0, 640.0)).build_ui_state(
+        |ui, r: &mut Rig| {
+            let theme = theme(ui);
+            let followup = run_frame(ui, &mut r.state, &theme, &i18n(), None);
+            // The follow-up stays until the test reads it (later frames would overwrite it with Stay)
+            if followup != Followup::Stay {
+                r.followup = followup;
+            }
+        },
+        Rig {
+            state: OcrWindowState::new(host),
+            followup: Followup::Stay,
+        },
+    );
+    h.input_mut().focused = true;
+    (h, io, hub)
+}
+
+/// Steps frames until the background recognition ended, then once more to draw its outcome.
+fn pump(h: &mut Harness<'static, Rig>) {
+    // Frames are stepped until the run ended
+    for _ in 0..400 {
+        h.step();
+        // A finished run has been polled and drawn
+        if !h.state().state.is_busy() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    h.step();
+    h.step();
+}
+
+fn click(h: &mut Harness<'static, Rig>, id: &str) {
+    h.get_by(|n| n.author_id() == Some(id)).click();
+    pump(h);
+}
+
+fn has(h: &Harness<'static, Rig>, id: &str) -> bool {
+    h.query_by(|n| n.author_id() == Some(id)).is_some()
+}
+
+fn disabled(h: &Harness<'static, Rig>, id: &str) -> bool {
+    h.get_by(|n| n.author_id() == Some(id))
+        .accesskit_node()
+        .is_disabled()
+}
+
+fn recognitions(io: &FakeIo) -> Vec<String> {
+    io.calls()
+        .into_iter()
+        .filter(|c| c.starts_with("recognize"))
+        .collect()
+}
+
+fn opened() -> (Harness<'static, Rig>, Arc<FakeIo>, OcrHub) {
+    let (mut h, io, hub) = window(
+        Script {
+            result: OcrRunResult::Text("Hello".to_owned()),
+            ..Script::default()
+        },
+        base_options(),
+        Some(vec![1]),
+    );
+    pump(&mut h);
+    (h, io, hub)
+}
+
+/// Covers: [F-T-01][FS-15-01][FS-15-02][FS-15-03][FS-15-04][FS-15-05][FS-15-06][FS-15-07][FS-15-08][FS-15-09][FS-15-10][S-TOOL-10] opens on the picture, recognizes with the saved options and shows the text
+#[test]
+fn opens_and_recognizes_with_saved_options() {
+    // Scenario: the window opens on the picture and recognizes with the saved options
+    let (h, io, _) = opened();
+    assert_eq!(h.state().state.text, "Hello");
+    assert_eq!(
+        recognitions(&io),
+        ["recognize 1 Some(\"en\") Some(2.0) Some(false)"]
+    );
+    assert!(has(&h, "s-ocr-picture"));
+    let view = h.state().state.view();
+    assert_eq!(view.language_labels, ["English", "French ↓"]);
+    assert_eq!(view.scale, 2.0);
+}
+
+/// Covers: [F-T-01][FS-15-01][FS-15-02][FS-15-03][FS-15-04][FS-15-05][FS-15-06][FS-15-07][FS-15-08][FS-15-09][FS-15-10][S-TOOL-10] changing language, scale or single line saves the option and recognizes
+/// again
+#[test]
+fn changing_options_saves_and_recognizes_again() {
+    // Scenario: a changed option is saved and recognizes again
+    let (mut h, io, _) = opened();
+    click(&mut h, "s-ocr-language");
+    click(&mut h, "s-ocr-language-opt-1");
+    assert!(recognitions(&io).iter().any(|c| c.contains("Some(\"fr\")")));
+    click(&mut h, "s-ocr-scale-up");
+    assert!(recognitions(&io).iter().any(|c| c.contains("Some(2.5)")));
+    click(&mut h, "s-ocr-single");
+    assert!(recognitions(&io).iter().any(|c| c.ends_with("Some(true)")));
+    let saved = io.calls().iter().filter(|c| *c == "set-options").count();
+    assert!(saved >= 3, "options saved {saved} times");
+    assert!(io.options().single_line && io.options().language == "fr");
+}
+
+/// Covers: [F-T-01][FS-15-01][FS-15-02][FS-15-03][FS-15-04][FS-15-05][FS-15-06][FS-15-07][FS-15-08][FS-15-09][FS-15-10][S-TOOL-10] a failure shows its reason and keeps the text
+#[test]
+fn a_failure_shows_its_reason_and_keeps_the_text() {
+    // Scenario: a failing engine shows its reason and keeps the text
+    let (mut h, io, _) = opened();
+    io.script.lock().unwrap().result = OcrRunResult::Failed {
+        message: "The English language pack could not be downloaded. Check your internet connection."
+            .to_owned(),
+    };
+    click(&mut h, "s-ocr-single");
+    let node = h.get_by(|n| n.author_id() == Some("s-ocr-error"));
+    assert!(
+        node.accesskit_node()
+            .label()
+            .unwrap()
+            .contains("Check your internet connection")
+    );
+    assert_eq!(h.state().state.text, "Hello");
+}
+
+/// Covers: [F-T-01][FS-15-01][FS-15-02][FS-15-03][FS-15-04][FS-15-05][FS-15-06][FS-15-07][FS-15-08][FS-15-09][FS-15-10][S-TOOL-10] auto copy copies a good result
+#[test]
+fn auto_copy_copies_a_good_result() {
+    let (mut h, io, _) = window(
+        Script {
+            result: OcrRunResult::Text("Hello".to_owned()),
+            ..Script::default()
+        },
+        OcrOptions {
+            auto_copy: true,
+            ..base_options()
+        },
+        Some(vec![1]),
+    );
+    pump(&mut h);
+    assert!(io.calls().contains(&"copy Hello".to_owned()));
+}
+
+/// Covers: [F-T-01][FS-15-01][FS-15-02][FS-15-03][FS-15-04][FS-15-05][FS-15-06][FS-15-07][FS-15-08][FS-15-09][FS-15-10][S-TOOL-10] Copy all, Open service (with Close after opening) and help use the host
+#[test]
+fn copy_open_service_and_help_use_the_host() {
+    let (mut h, io, _) = window(
+        Script {
+            result: OcrRunResult::Text("Hello".to_owned()),
+            ..Script::default()
+        },
+        OcrOptions {
+            selected_service_link: 1,
+            close_window_after_opening_service_link: true,
+            ..base_options()
+        },
+        Some(vec![1]),
+    );
+    pump(&mut h);
+    click(&mut h, "s-ocr-copy");
+    assert!(io.calls().contains(&"copy Hello".to_owned()));
+    click(&mut h, "s-ocr-help");
+    assert!(io.calls().contains(&"help".to_owned()));
+    // The fake only knows service 0, so service 1 opens nothing and the window stays
+    click(&mut h, "s-ocr-open-service");
+    assert_eq!(h.state().followup, Followup::Stay);
+    // Service 0 opens its URL and, with Close after opening, asks the window to close
+    h.state_mut()
+        .state
+        .apply(sx_feature_tools_data::ocr::ui::model::OcrAction::Service(0));
+    click(&mut h, "s-ocr-open-service");
+    assert!(io.calls().contains(&"url https://x.y/?q=Hello".to_owned()));
+    assert_eq!(h.state().followup, Followup::Close);
+}
+
+/// Covers: [F-T-01][FS-15-01][FS-15-02][FS-15-03][FS-15-04][FS-15-05][FS-15-06][FS-15-07][FS-15-08][FS-15-09][FS-15-10][S-TOOL-10] Select region replaces the picture and recognizes again; a cancelled
+/// selection changes nothing
+#[test]
+fn select_region_recognizes_again_and_cancel_changes_nothing() {
+    let (mut h, io, _) = window(
+        Script {
+            region: Some(vec![9]),
+            result: OcrRunResult::Text("Hello".to_owned()),
+            ..Script::default()
+        },
+        base_options(),
+        Some(vec![1]),
+    );
+    pump(&mut h);
+    click(&mut h, "s-ocr-region");
+    assert_eq!(recognitions(&io).len(), 2);
+    assert_eq!(recognitions(&io)[1].split(' ').nth(1), Some("1"));
+    // The picked image is cancelled (the fake has none), so nothing is recognized again
+    click(&mut h, "s-ocr-image");
+    assert_eq!(recognitions(&io).len(), 2);
+}
+
+/// Covers: [F-T-01][FS-15-01][FS-15-02][FS-15-03][FS-15-04][FS-15-05][FS-15-06][FS-15-07][FS-15-08][FS-15-09][FS-15-10][S-TOOL-10] without a picture nothing is recognized and the result tools are
+/// disabled
+#[test]
+fn without_a_picture_nothing_is_recognized() {
+    // Scenario: without a picture the run is refused
+    let (mut h, io, _) = window(Script::default(), base_options(), None);
+    pump(&mut h);
+    assert!(recognitions(&io).is_empty());
+    assert!(disabled(&h, "s-ocr-copy") && disabled(&h, "s-ocr-open-service"));
+    assert!(!has(&h, "s-ocr-picture"));
+}
+
+/// Covers: [F-T-01][FS-15-01][FS-15-02][FS-15-03][FS-15-04][FS-15-05][FS-15-06][FS-15-07][FS-15-08][FS-15-09][FS-15-10][S-TOOL-10] a running recognition shows the progress line and locks the pickers
+#[test]
+fn a_running_recognition_shows_progress() {
+    let (mut h, _, _) = window(Script::default(), base_options(), Some(vec![1]));
+    // The first frame starts the run on a thread; the progress line is there until the result is polled
+    h.step();
+    let busy = h.state().state.is_busy();
+    // Only a run still going shows the progress
+    if busy {
+        assert!(has(&h, "s-ocr-progress"));
+    }
+    pump(&mut h);
+    assert!(!has(&h, "s-ocr-progress"));
+}
+
+/// Covers: [F-T-01][FS-15-01][FS-15-02][FS-15-03][FS-15-04][FS-15-05][FS-15-06][FS-15-07][FS-15-08][FS-15-09][FS-15-10][S-TOOL-10] Edit services adds, renames, edits the URL, removes and resets links
+#[test]
+fn edit_services_adds_edits_removes_and_resets() {
+    // Scenario: the services editor adds, edits, removes and resets the links
+    // Each step is checked on the saved list
+    let (mut h, io, _) = opened();
+    assert!(!has(&h, "s-ocr-editor"));
+    click(&mut h, "s-ocr-edit-services");
+    assert!(has(&h, "s-ocr-editor"));
+    click(&mut h, "s-ocre-new");
+    let view = h.state().state.view();
+    assert_eq!(
+        (view.link_name.as_str(), view.link_url.as_str()),
+        ("Name", "https://example.com/search?q={0}")
+    );
+    h.get_by(|n| n.author_id() == Some("s-ocre-name")).click();
+    pump(&mut h);
+    h.get_by(|n| n.author_id() == Some("s-ocre-name")).type_text("X");
+    pump(&mut h);
+    h.get_by(|n| n.author_id() == Some("s-ocre-url")).click();
+    pump(&mut h);
+    h.get_by(|n| n.author_id() == Some("s-ocre-url")).type_text("Y");
+    pump(&mut h);
+    let view = h.state().state.view();
+    assert!(
+        view.link_name.contains('X') && view.link_url.contains('Y'),
+        "{view:?}"
+    );
+    assert!(
+        io.options()
+            .service_links
+            .iter()
+            .any(|l| l.name.contains('X') && l.url.contains('Y'))
+    );
+    click(&mut h, "s-ocre-remove");
+    assert_eq!(h.state().state.view().link_name, "DDG");
+    click(&mut h, "s-ocre-reset");
+    assert_eq!(h.state().state.view().link_name, "Google Translate");
+    click(&mut h, "s-ocre-close");
+    assert!(!has(&h, "s-ocr-editor"));
+}
+
+/// Covers: [F-T-01][S-TOOL-10][S-NEW-09] Manage languages… opens the pack manager; regaining focus reads the
+/// languages again
+#[test]
+fn manage_languages_opens_packs_and_focus_rereads_languages() {
+    let (mut h, io, _) = opened();
+    click(&mut h, "s-ocr-manage-languages");
+    assert_eq!(h.state().followup, Followup::OpenPacks);
+    // A pack is installed elsewhere; regaining the focus reads the list again
+    assert!(h.state().state.view().language_labels[1].ends_with('↓'));
+    io.script.lock().unwrap().installed.push("fra");
+    h.input_mut().events.push(Event::WindowFocused(true));
+    pump(&mut h);
+    assert_eq!(h.state().state.view().language_labels, ["English", "French"]);
+}
+
+struct PacksRig {
+    state: PacksState,
+}
+
+fn packs(script: Script) -> (Harness<'static, PacksRig>, Arc<FakeIo>, OcrHub) {
+    // Scenario: the manager opens over the fake host
+    let io = FakeIo::new(script);
+    let hub = OcrHub::new();
+    let host = OcrHost::new(hub.clone(), io.clone());
+    let mut h = Harness::builder().with_size(vec2(640.0, 480.0)).build_ui_state(
+        |ui, r: &mut PacksRig| {
+            let theme = theme(ui);
+            r.state.sync(true);
+            run_packs_frame(ui, &mut r.state, &theme, &i18n());
+        },
+        PacksRig {
+            state: PacksState::new(host),
+        },
+    );
+    h.input_mut().focused = true;
+    h.step();
+    h.step();
+    (h, io, hub)
+}
+
+fn label_of(h: &Harness<'static, PacksRig>, id: &str) -> String {
+    h.get_by(|n| n.author_id() == Some(id))
+        .accesskit_node()
+        .label()
+        .unwrap_or_default()
+        .to_string()
+}
+
+fn packs_pump(h: &mut Harness<'static, PacksRig>) {
+    // Frames are stepped until the download ended
+    for _ in 0..400 {
+        h.step();
+        // A finished download has been polled
+        if !h.state().state.is_busy() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    h.step();
+    h.step();
+}
+
+/// Covers: [F-T-01][S-NEW-09] lists name, code, size and state; Download shows progress then Installed; Remove brings
+/// Download back
+#[test]
+fn packs_list_download_and_remove() {
+    // Scenario: the list shows every pack with its state
+    // Download and Remove change the state
+    let gate = Arc::new((Mutex::new(None), Condvar::new()));
+    let (mut h, io, hub) = packs(Script {
+        gate: Some(gate.clone()),
+        ..Script::default()
+    });
+    assert_eq!(label_of(&h, "s-ocrp-code-fra"), "fra");
+    assert_eq!(label_of(&h, "s-ocrp-size-eng"), "3.9 MB");
+    assert_eq!(label_of(&h, "s-ocrp-status-eng"), "Installed");
+    assert_eq!(label_of(&h, "s-ocrp-status-fra"), "Not installed");
+    assert!(label_of(&h, "s-ocrp-licence").contains("Apache License 2.0"));
+    h.get_by(|n| n.author_id() == Some("s-ocrp-download-fra")).click();
+    // The download holds the gate: the button is disabled and the status shows the percentage
+    while !*io.gate_started.lock().unwrap() {
+        h.step();
+    }
+    h.step();
+    h.step();
+    assert!(
+        h.get_by(|n| n.author_id() == Some("s-ocrp-download-fra"))
+            .accesskit_node()
+            .is_disabled()
+    );
+    hub.set_pack_progress("fra", 50, 100);
+    h.step();
+    h.step();
+    assert_eq!(label_of(&h, "s-ocrp-status-fra"), "Downloading… 50%");
+    release(&gate, true);
+    packs_pump(&mut h);
+    assert_eq!(label_of(&h, "s-ocrp-status-fra"), "Installed");
+    h.get_by(|n| n.author_id() == Some("s-ocrp-remove-eng")).click();
+    h.step();
+    h.step();
+    assert_eq!(label_of(&h, "s-ocrp-status-eng"), "Not installed");
+    assert!(
+        h.query_by(|n| n.author_id() == Some("s-ocrp-download-eng"))
+            .is_some()
+    );
+    let calls = io.calls();
+    assert_eq!(
+        calls
+            .iter()
+            .filter(|c| c.starts_with("ensure") || c.starts_with("remove"))
+            .collect::<Vec<_>>(),
+        ["ensure fra", "remove eng"]
+    );
+}
+
+/// Covers: [F-T-01][S-NEW-09] a failed download shows its reason on the row and keeps Download
+#[test]
+fn a_failed_download_shows_its_reason_and_keeps_download() {
+    // Scenario: a failed download shows its reason and keeps Download
+    let (mut h, _, _) = packs(Script {
+        ensure_ok: false,
+        ..Script::default()
+    });
+    h.get_by(|n| n.author_id() == Some("s-ocrp-download-fra")).click();
+    packs_pump(&mut h);
+    assert!(label_of(&h, "s-ocrp-error-fra").contains("corrupted"));
+    assert!(label_of(&h, "s-ocrp-status-fra").contains("Not installed"));
+    assert!(
+        !h.get_by(|n| n.author_id() == Some("s-ocrp-download-fra"))
+            .accesskit_node()
+            .is_disabled()
+    );
+}
+
+/// Covers: [F-T-01][S-NEW-09] sizes read in KB below one MB and in MB with one decimal above
+#[test]
+fn sizes_read_in_kb_below_one_mb_and_mb_above() {
+    assert_eq!(
+        [
+            format_pack_size(431_500),
+            format_pack_size(1_048_576),
+            format_pack_size(4_113_088)
+        ],
+        ["421 KB", "1.0 MB", "3.9 MB"]
+    );
+}

@@ -24,6 +24,7 @@ use sx_feature_editor::{Editor, EditorHub};
 use sx_feature_effects::Effects;
 use sx_feature_history::History;
 use sx_feature_hotkeys::Hotkeys;
+use sx_feature_integration::{Integration, IntegrationService};
 use sx_feature_jobs::{HandlerTable, Jobs};
 use sx_feature_logs::Logs;
 use sx_feature_main_window::MainWindowFeature;
@@ -34,8 +35,13 @@ use sx_feature_recent::Recent;
 use sx_feature_recording::Recording;
 use sx_feature_recording::ffmpeg::source::Arch;
 use sx_feature_recovery::Recovery;
+use sx_feature_scrolling::{Scrolling, ScrollingSignal};
 use sx_feature_settings::{Settings, SettingsDeps};
 use sx_feature_tasks::Tasks;
+use sx_feature_tools_data::{DataTools, DataToolsFeature, Ocr, OcrHost};
+use sx_feature_tools_image::host::{ImageToolsHost, ToolsImageWindows};
+use sx_feature_tools_image::{ToolsImage, ToolsImageDeps};
+use sx_feature_tools_screen::host::{ScreenToolsHost, ToolsScreenWindows};
 use sx_feature_tools_video::gif::GifTools;
 use sx_feature_tools_video::handles::{FfmpegDeps, GifRaster};
 use sx_feature_tools_video::player::VideoPlayer;
@@ -100,6 +106,31 @@ pub struct CatalogConfig {
     pub editor: Option<EditorHub>,
 }
 
+/// Features whose adapters only some composition roots have (OS integration needs the OS adapters, the image tools need
+/// the ML runtime and the Models folder). A root passes what it has; the rest stay out of the kernel.
+#[derive(Default)]
+pub struct OptionalFeatures {
+    /// OS integration over the adapters of the running OS; `None` leaves `integration.*` out.
+    pub integration: Option<IntegrationService>,
+    /// The background remover, model download and Analyze image; `None` leaves `tools_image.*` out.
+    pub tools_image: Option<ToolsImageDeps>,
+    /// The image-tool host the remover and Analyze windows draw (R9-02); `None` builds a private one on the platform
+    /// adapters with no pickers. A root that passes one also gets the `tools_image.*` commands over its deps.
+    pub image_host: Option<ImageToolsHost>,
+    /// The OCR host the OCR windows draw (R9-01); `None` builds a private one.
+    pub ocr: Option<OcrHost>,
+    /// The QR, hash, metadata and indexer tools; `None` gives the feature a private set over the platform.
+    pub data_tools: Option<DataTools>,
+    /// The colour pickers, ruler and mouse highlighter host; `None` builds one over the platform adapters.
+    pub screen_host: Option<ScreenToolsHost>,
+    /// The recorder's host (windows and questions); `None` records headless.
+    pub recording_host: Option<Arc<dyn sx_feature_recording::recorder::RecorderHost>>,
+    /// The signal the scrolling capture window reads; `None` builds a private one nobody listens to.
+    pub scrolling: Option<Arc<ScrollingSignal>>,
+    /// The upload feature the root built, when it needs the engine handle (the task pipeline uploads through it).
+    pub upload: Option<Upload>,
+}
+
 /// Maps the contract OS onto the config crate's rule-target platform.
 fn config_platform(os: Os) -> sx_config::platform::Platform {
     use sx_config::platform::Platform as P;
@@ -123,8 +154,23 @@ fn hotkey_platform(os: Os) -> HotkeyPlatform {
 /// Adds every headless feature to `builder`, core features first. Returns the builder and the job handler table the
 /// jobs feature dispatches with; fill the table from the built registry before the first job runs.
 pub fn all(builder: KernelBuilder, platform: &Platform, cfg: CatalogConfig) -> (KernelBuilder, HandlerTable) {
+    all_with(builder, platform, cfg, OptionalFeatures::default())
+}
+
+/// [`all`] plus the optional features the root has adapters for.
+pub fn all_with(
+    builder: KernelBuilder,
+    platform: &Platform,
+    cfg: CatalogConfig,
+    mut optional: OptionalFeatures,
+) -> (KernelBuilder, HandlerTable) {
     let table = HandlerTable::new();
     let languages: Vec<&str> = cfg.languages.iter().map(String::as_str).collect();
+    // A headless OCR keeps its packs beside the recovery folder, in the personal folder's Tessdata
+    let personal = cfg
+        .recovery_folder
+        .parent()
+        .map_or_else(|| cfg.recovery_folder.clone(), PathBuf::from);
     // Core features: nothing may require a domain feature, so they go first (architect §9.1, builder check).
     let builder = builder
         .add(Settings::new(cfg.settings))
@@ -150,9 +196,26 @@ pub fn all(builder: KernelBuilder, platform: &Platform, cfg: CatalogConfig) -> (
         .add(Viewer::new(platform, cfg.viewer.unwrap_or_default()))
         .add(Editor::new(platform, cfg.editor.unwrap_or_default()))
         .add(Capture::new(platform, cfg.capture))
-        .add(Recording::new(platform, cfg.os, cfg.arch, cfg.path_env))
+        // The recorder is built with the host's windows when a host was given
+        .add(match optional.recording_host.clone() {
+            // A host with windows answers the recorder's questions
+            Some(host) => {
+                let recording =
+                    Recording::with_host(platform, cfg.os, cfg.arch, cfg.path_env, Arc::clone(&host));
+                // The window host follows the recorder it serves
+                host.attach(&recording.recorder());
+                recording
+            }
+            None => Recording::new(platform, cfg.os, cfg.arch, cfg.path_env),
+        })
+        .add(Scrolling::new(optional.scrolling.clone().unwrap_or_default()))
         .add(Update::new(platform, &cfg.version))
-        .add(Upload::new(Arc::clone(&cfg.clock), &cfg.version).with_platform(platform))
+        // The upload feature is the root's own or a fresh one
+        .add(match optional.upload.take() {
+            // A root that built its own upload feature keeps the engine handle it gave the task pipeline
+            Some(upload) => upload,
+            None => Upload::new(Arc::clone(&cfg.clock), &cfg.version).with_platform(platform),
+        })
         .add(MainWindowFeature)
         .add(Effects);
     // The video tools join only when their adapters exist.
@@ -164,5 +227,54 @@ pub fn all(builder: KernelBuilder, platform: &Platform, cfg: CatalogConfig) -> (
             .add(GifTools::new(video.gif_fs, video.gif_raster)),
         None => builder,
     };
+    // OS integration and the image tools join only when the root built their adapters.
+    let builder = match optional.integration {
+        Some(service) => builder.add(Integration::new(service)),
+        None => builder,
+    };
+    // The image windows always join; their host is the root's or a private one over the platform adapters
+    let root_host = optional.image_host.is_some();
+    let image_host = optional.image_host.unwrap_or_else(|| {
+        let deps = sx_feature_tools_image::real::platform_deps(
+            Arc::clone(&platform.fs),
+            Arc::clone(&platform.http),
+            Arc::clone(&platform.secure_store),
+            &personal,
+        );
+        ImageToolsHost::new(Arc::new(deps), Arc::new(sx_feature_tools_image::real::NoIo))
+    });
+    // The `tools_image.*` commands join with passed deps, or over the root host's deps
+    let builder = match optional.tools_image {
+        Some(deps) => builder.add(ToolsImage::new(deps)),
+        None if root_host => builder.add(ToolsImage::shared(Arc::clone(image_host.deps()))),
+        None => builder,
+    };
+    let builder = builder.add(ToolsImageWindows::new(image_host));
+    // OCR always joins: the root passes the host its windows draw, a headless run gets a private one
+    let ocr = optional.ocr.unwrap_or_else(|| {
+        let io = sx_feature_tools_data::ocr::real::PlatformOcrIo::new(
+            platform,
+            &personal.join("Tessdata").to_string_lossy(),
+            Arc::new(sx_feature_tools_data::ocr::real::NoRegion),
+            Box::new(|_message| {}),
+        );
+        OcrHost::new(sx_feature_tools_data::OcrHub::new(), Arc::new(io))
+    });
+    let builder = builder.add(Ocr::new(ocr));
+    // The data tools always join: the root passes the set its windows draw, a headless run gets a private one
+    let data_tools = optional.data_tools.unwrap_or_else(|| {
+        sx_feature_tools_data::data_tools::real::platform_tools(
+            platform,
+            personal.join("Tools"),
+            Arc::new(sx_feature_tools_data::ocr::real::NoRegion),
+            Box::new(|_message| {}),
+        )
+    });
+    let builder = builder.add(DataToolsFeature::new(data_tools));
+    // The screen tools always join: the root passes the host its windows draw, a headless run gets a private one
+    let screen_host = optional
+        .screen_host
+        .unwrap_or_else(|| sx_feature_tools_screen::real::platform_host(platform, Box::new(|_text| {})));
+    let builder = builder.add(ToolsScreenWindows::new(screen_host));
     (builder, table)
 }

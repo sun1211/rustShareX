@@ -8,6 +8,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::i18n_import::feature_catalogs;
+use sx_l10n::{Input, LANGUAGES, validate};
+
 /// The calls whose first argument is a translation key.
 const KEY_CALLS: &[&str] = &[
     "message(\"",
@@ -57,6 +60,8 @@ pub fn run(_args: &[String]) -> Result<(), String> {
         keys_checked += keys.len();
         check_crate(&name, &keys, &i18n_dir, &mut problems);
     }
+    // The language rules of `$TS` over every catalog folder of crates and features.
+    validate_languages(&mut problems);
     // Report all problems at once so one run shows everything to fix.
     if problems.is_empty() {
         println!("xtask i18n: ok ({crates_checked} crate(s), {keys_checked} key(s))");
@@ -288,4 +293,63 @@ fn keys_in(text: &str) -> BTreeSet<String> {
         }
     }
     keys
+}
+
+/// Message id to its full text (continuation lines joined) of an `.ftl` text.
+fn ftl_texts(text: &str) -> BTreeMap<String, String> {
+    let mut out: BTreeMap<String, String> = BTreeMap::new();
+    let mut current: Option<String> = None;
+    // Column-0 identifiers start a message; indented lines continue it.
+    for line in text.lines() {
+        let starts = line.chars().next().is_some_and(|c| c.is_ascii_alphabetic());
+        // A new message opens here.
+        if starts && let Some((id, body)) = line.split_once('=') {
+            let id = id.trim().to_owned();
+            out.insert(id.clone(), body.trim().to_owned());
+            current = Some(id);
+        } else if (line.starts_with(' ') || line.starts_with('\t')) && let Some(id) = &current {
+            // A continuation line extends the open message.
+            if let Some(text) = out.get_mut(id) {
+                text.push('\n');
+                text.push_str(line.trim());
+            }
+        } else {
+            // Comments and blank lines close the message.
+            current = None;
+        }
+    }
+    out
+}
+
+/// Runs the `$TS` validation (R9-08, F-L10N-02) on every language file next to an `en.ftl`.
+fn validate_languages(problems: &mut Vec<String>) {
+    let codes: Vec<&str> = LANGUAGES.iter().map(|(_, c, _)| *c).filter(|c| *c != "en").collect();
+    // One catalog folder at a time; English is the source.
+    for feature in feature_catalogs() {
+        // A folder whose English file vanished is skipped.
+        let Ok(en_text) = fs::read_to_string(feature.dir.join("en.ftl")) else {
+            continue;
+        };
+        let source = ftl_texts(&en_text);
+        let mut catalogs = BTreeMap::new();
+        // Only files named after a language of the table are catalogs (`task.ftl` and friends are not).
+        for code in &codes {
+            // A language without a file simply has no catalog.
+            if let Ok(text) = fs::read_to_string(feature.dir.join(format!("{code}.ftl"))) {
+                catalogs.insert((*code).to_owned(), ftl_texts(&text));
+            }
+        }
+        let issues = validate(&Input {
+            source: &source,
+            catalogs: &catalogs,
+            approvals: &[],
+            languages: Some(&codes),
+            // Fluent falls back to English for a missing id (ADR 0012).
+            report_missing: false,
+        });
+        // The folder name keeps the message readable.
+        for issue in issues {
+            problems.push(format!("{}: {}", feature.dir.display(), issue.message));
+        }
+    }
 }

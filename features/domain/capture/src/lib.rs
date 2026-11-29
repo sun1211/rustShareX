@@ -8,11 +8,14 @@
 pub mod commands;
 pub mod flow;
 pub mod model;
+pub mod overlay;
 pub mod pixels;
 pub mod ports;
 pub mod settings;
 pub mod state;
 pub mod targets_cache;
+#[cfg(feature = "ui")]
+pub mod ui;
 pub mod warmup;
 
 pub use flow::CaptureFlow;

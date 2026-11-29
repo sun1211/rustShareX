@@ -34,6 +34,7 @@ pub mod time;
 pub mod tray;
 pub mod updater;
 pub mod windows;
+pub mod with_cursor;
 
 #[cfg(any(test, feature = "fake"))]
 pub mod contract;
@@ -44,6 +45,8 @@ pub use error::{PlatformError, PlatformResult};
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_c17;
 #[cfg(test)]
 mod tests_r111;
 #[cfg(test)]

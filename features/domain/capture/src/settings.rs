@@ -4,6 +4,7 @@
 //! `$TS` `parseCustomRegion` and the `TaskSettings` reads of `capture-service.ts`. The JSON keeps the original's
 //! PascalCase names; anything missing or of the wrong type falls back to the original default (convention §10).
 
+use crate::overlay::options::RegionCaptureOptions;
 use serde_json::Value;
 use sx_contracts::flags::AfterCaptureTasks;
 use sx_geometry::{Physical, Rect};
@@ -31,6 +32,8 @@ pub struct CaptureSettings {
     pub custom_window: String,
     /// `CaptureSettings.RegionCaptureOptions.ActiveMonitorMode`.
     pub active_monitor_mode: bool,
+    /// `CaptureSettings.RegionCaptureOptions`: what the region overlay obeys.
+    pub region: RegionCaptureOptions,
     /// `GeneralSettings.ToastWindowAutoHide`.
     pub toast_auto_hide: bool,
     /// `GeneralSettings.PlaySoundAfterCapture`.
@@ -54,6 +57,7 @@ impl Default for CaptureSettings {
             custom_region: None,
             custom_window: String::new(),
             active_monitor_mode: false,
+            region: RegionCaptureOptions::default(),
             toast_auto_hide: true,
             play_sound: true,
             image_effect_only_region: false,
@@ -127,6 +131,9 @@ impl CaptureSettings {
             active_monitor_mode: capture
                 .get("RegionCaptureOptions")
                 .is_some_and(|o| flag(o, "ActiveMonitorMode", false)),
+            region: capture
+                .get("RegionCaptureOptions")
+                .map_or_else(RegionCaptureOptions::default, RegionCaptureOptions::from_json),
             toast_auto_hide: flag(general, "ToastWindowAutoHide", d.toast_auto_hide),
             play_sound: flag(general, "PlaySoundAfterCapture", d.play_sound),
             image_effect_only_region: flag(image, "ImageEffectOnlyRegionCapture", d.image_effect_only_region),

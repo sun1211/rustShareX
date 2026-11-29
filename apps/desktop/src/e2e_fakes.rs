@@ -106,6 +106,59 @@ impl E2eFakes {
     }
 }
 
+/// The fake window list of `SHAREX_E2E_FAKE_WINDOWS` (`{"windows":[{id,title,processName,bounds,parentId?}],"active":id}`) as an
+/// inspector, so a test knows which rectangles the region overlay snaps to.
+#[cfg(feature = "e2e")]
+pub fn scripted_windows(json: &str) -> Result<sx_platform::fake::ScriptedWindowInspector, String> {
+    // Readers for numbers and text keep missing keys at their defaults
+    let value: serde_json::Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
+    let number =
+        |v: &serde_json::Value, key: &str| v.get(key).and_then(serde_json::Value::as_f64).unwrap_or(0.0);
+    let text = |v: &serde_json::Value, key: &str| {
+        v.get(key)
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    };
+    let windows = value
+        .get("windows")
+        .and_then(serde_json::Value::as_array)
+        .map(|list| {
+            list.iter()
+                .map(|w| {
+                    let b = w.get("bounds").cloned().unwrap_or_default();
+                    sx_platform::windows::WindowInfo {
+                        id: text(w, "id"),
+                        title: text(w, "title"),
+                        process_name: text(w, "processName"),
+                        bounds: sx_geometry::Rect::new(
+                            number(&b, "x"),
+                            number(&b, "y"),
+                            number(&b, "width"),
+                            number(&b, "height"),
+                        ),
+                        is_minimized: w
+                            .get("isMinimized")
+                            .and_then(serde_json::Value::as_bool)
+                            .unwrap_or(false),
+                        is_maximized: w
+                            .get("isMaximized")
+                            .and_then(serde_json::Value::as_bool)
+                            .unwrap_or(false),
+                        parent_id: w
+                            .get("parentId")
+                            .and_then(serde_json::Value::as_str)
+                            .map(str::to_owned),
+                    }
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let inspector = sx_platform::fake::ScriptedWindowInspector::new();
+    inspector.set_windows(windows, value.get("active").and_then(serde_json::Value::as_str));
+    Ok(inspector)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -144,5 +197,26 @@ mod tests {
         assert_eq!(fakes.toast_refresh_ms, Some(50));
         assert_eq!(fakes.overlay_refresh_ms, None);
         assert_eq!(fakes.start_screen, None);
+    }
+
+    #[cfg(feature = "e2e")]
+    /// Covers: [F-RGN-10] the fake window list keeps children, bounds and the active window
+    #[test]
+    fn fake_windows_parse_into_an_inspector() {
+        use sx_platform::windows::WindowInspector;
+        let json = r#"{"windows":[{"id":"101","title":"Notes","processName":"notes","bounds":{"x":20,"y":30,"width":120,"height":80}},{"id":"201","title":"Save","processName":"notes","bounds":{"x":30,"y":40,"width":40,"height":20},"parentId":"101"}],"active":"101"}"#;
+        // Parse the sample list, then check hierarchy and the active window
+        let inspector = scripted_windows(json).unwrap();
+        assert_eq!(inspector.list_windows(false).unwrap().len(), 1);
+        let all = inspector.list_windows(true).unwrap();
+        assert_eq!(
+            (all[1].parent_id.as_deref(), all[1].bounds.width),
+            (Some("101"), 40.0)
+        );
+        assert_eq!(
+            inspector.active_window().unwrap().map(|w| w.id),
+            Some("101".to_owned())
+        );
+        assert!(scripted_windows("not json").is_err());
     }
 }

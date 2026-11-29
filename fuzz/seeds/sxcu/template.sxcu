@@ -1,0 +1,1 @@
+{"Version":"20.0.0","Name":"T","RequestURL":"https://h/{filename}","Arguments":{"a":"{input}","b":"{prompt:Name|x}"},"URL":"{response}"}

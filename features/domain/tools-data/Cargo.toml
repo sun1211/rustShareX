@@ -1,0 +1,36 @@
+[package]
+name = "sx-feature-tools-data"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# The egui window contents (S-TOOL-10 OCR, S-NEW-09 language packs, …). Layer 4 crates are reached only through this
+# feature (xtask/layers.toml).
+ui = ["dep:egui", "dep:sx-ui-kit", "dep:sx-shell"]
+
+[dependencies]
+egui = { version = "0.37", default-features = false, features = ["default_fonts"], optional = true }
+serde.workspace = true
+serde_json.workspace = true
+sx-codecs = { path = "../../../libs/codecs", version = "0.0.0" }
+sx-contracts = { path = "../../../crates/contracts", version = "0.0.0" }
+sx-kernel = { path = "../../../crates/kernel", version = "0.0.0" }
+sx-metadata = { path = "../../../libs/metadata", version = "0.0.0" }
+sx-platform = { path = "../../../crates/platform", version = "0.0.0" }
+sx-raster = { path = "../../../libs/raster", version = "0.0.0" }
+sx-shell = { path = "../../../crates/shell", version = "0.0.0", optional = true }
+sx-tools-data = { path = "../../../libs/tools-data", version = "0.0.0" }
+sx-ui-kit = { path = "../../../crates/ui-kit", version = "0.0.0", optional = true }
+
+[dev-dependencies]
+miniz_oxide.workspace = true
+egui_kittest = { version = "0.37", default-features = false }
+sx-kernel = { path = "../../../crates/kernel", version = "0.0.0", features = ["testing"] }
+sx-platform = { path = "../../../crates/platform", version = "0.0.0", features = ["fake"] }
+# Turns the `ui` feature on for this crate's own tests.
+sx-feature-tools-data = { path = ".", version = "0.0.0", features = ["ui"] }
+
+[lints]
+workspace = true

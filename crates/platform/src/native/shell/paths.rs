@@ -29,12 +29,17 @@ impl NativePaths {
             .ok()
             .and_then(|p| p.parent().map(PathBuf::from))
             .unwrap_or_default();
-        Self::resolve(
+        let mut paths = Self::resolve(
             Os::current(),
             &|key| std::env::var(key).ok(),
             std::env::temp_dir(),
             exe,
-        )
+        );
+        // A test run keeps its recordings out of the user's real Documents folder
+        if let Some(folder) = std::env::var_os("SHAREX_DOCUMENTS_FOLDER").filter(|v| !v.is_empty()) {
+            paths.documents = PathBuf::from(folder);
+        }
+        paths
     }
 
     /// The layout of `os` computed from an environment lookup. A missing home falls back to the temp folder, so

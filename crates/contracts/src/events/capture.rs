@@ -12,6 +12,10 @@ pub struct ImageCaptured {
     pub blob: BlobId,
     /// The after-capture flags of this run (bit mask), when the capturer decided them; `None` uses the global ones.
     pub after_capture: Option<u32>,
+    /// Title of the captured window, when a window was captured (`%t` of the file name).
+    pub window_title: Option<String>,
+    /// Process of the captured window (`%pn` of the file name).
+    pub process_name: Option<String>,
 }
 
 /// A region was picked in the overlay as pixels, without an image task (pin to screen, ruler).

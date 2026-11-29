@@ -11,6 +11,8 @@ pub mod state;
 use crate::handles::FfmpegLocator;
 use state::{VideoEnv, VideoState};
 use std::sync::Arc;
+use sx_contracts::contrib::job_handler::JobHandler;
+use sx_contracts::jobs::JobKind;
 use sx_kernel::{Feature, FeatureKind, InstallError, Installer};
 use sx_platform::fs::FileSystem;
 use sx_platform::process::ProcessRunner;
@@ -111,6 +113,15 @@ impl Feature for VideoTools {
         ins.slice(false, VideoEnv::new(Arc::clone(&self.deps)))?;
         // The state the two windows read
         ins.slice(true, VideoState::default())?;
-        commands::install_commands(ins)
+        commands::install_commands(ins)?;
+        // The two jobs open their windows (the original's tool hotkeys)
+        ins.job_handler(JobHandler {
+            job: JobKind::VideoConverter,
+            command: "video_tools.open_converter",
+        })?;
+        ins.job_handler(JobHandler {
+            job: JobKind::VideoThumbnailer,
+            command: "video_tools.open_thumbnailer",
+        })
     }
 }

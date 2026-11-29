@@ -1,0 +1,247 @@
+//! Port of `$TS` `ocr-packs` e2e (S-NEW-09, F-T-01, FS-15-01): the OCR window's "Manage languages…" opens the manager,
+//! which lists every pack, downloads through the network client (sent to the mock host), shows the refusal reason and
+//! removes a pack from disk. The first OCR without a pack downloads it on its own.
+#![cfg(feature = "e2e")]
+#![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
+
+use serde_json::json;
+use std::path::PathBuf;
+use std::time::Duration;
+use sx_e2e_client::editor::{click, node, text_of};
+use sx_e2e_client::harness::{trigger_job, wait_for};
+use sx_e2e_client::mock_http::MockReply;
+use sx_e2e_client::screens::test_ids_in;
+use sx_e2e_client::session::{Session, SessionOptions};
+use sx_tools_data::ocr::OCR_LANGUAGE_PACKS;
+
+/// The window names of the shell.
+const OCR: &str = "ocr";
+const PACKS: &str = "ocr-packs";
+
+/// Where the mock host receives a pack request (provider hosts are rewritten to `/__host/<host><path>`).
+fn pack_path(code: &str) -> String {
+    format!("/__host/github.com/tesseract-ocr/tessdata_fast/raw/main/{code}.traineddata")
+}
+
+/// A reply with a body that is not a pack.
+fn broken(body: &str, delay: Option<Duration>) -> MockReply {
+    MockReply {
+        body: body.as_bytes().to_vec(),
+        delay,
+        ..MockReply::default()
+    }
+}
+
+/// Runs `body` on an app whose provider hosts go to the mock host, with German seeded as installed and a picture ready.
+fn run(body: impl FnOnce(&mut Session, PathBuf) -> Result<(), String>) {
+    let options = SessionOptions {
+        app: env!("CARGO_BIN_EXE_sharex-desktop").into(),
+        mock_providers: true,
+        ..SessionOptions::default()
+    };
+    let mut s = Session::start(&options).unwrap();
+    let outcome = (|| -> Result<(), String> {
+        // German counts as installed: the manager checks the file size against the catalogue
+        let tessdata = s.personal_folder.join("Tessdata");
+        std::fs::create_dir_all(&tessdata).map_err(|e| e.to_string())?;
+        let german = OCR_LANGUAGE_PACKS.iter().find(|p| p.tesseract == "deu").unwrap();
+        std::fs::write(tessdata.join("deu.traineddata"), vec![0u8; german.size as usize])
+            .map_err(|e| e.to_string())?;
+        let picture = s.personal_folder.join("ocr.png");
+        sx_e2e_client::editor::write_png(&picture, 80, 40, [200, 200, 200, 255])?;
+        let _ = picture;
+        body(&mut s, tessdata)
+    })();
+    s.close();
+    outcome.unwrap();
+}
+
+/// Scrolls the pack list until the widget `id` lies inside the window, then clicks it (rows past the first screen are clipped).
+fn click_row(s: &mut Session, id: &str) -> Result<(), String> {
+    // A bounded number of wheel notches brings any row into view
+    for _ in 0..30 {
+        let found = node(&mut s.client, PACKS, id);
+        // A row inside the visible band is clicked
+        if let Some(n) = &found {
+            let (y0, y1) = (
+                n["bounds"][1].as_f64().unwrap_or(0.0),
+                n["bounds"][3].as_f64().unwrap_or(0.0),
+            );
+            if y0 > 70.0 && y1 < 400.0 {
+                return click(&mut s.client, PACKS, id);
+            }
+        }
+        // Otherwise the list scrolls toward the end by one notch
+        s.client.call(
+            "ui.wheel",
+            json!({ "x": 320.0, "y": 250.0, "dy": -120.0, "viewport": PACKS }),
+        )?;
+        std::thread::sleep(Duration::from_millis(400));
+    }
+    Err(format!("could not scroll {id} into view"))
+}
+
+/// Opens the OCR window on the fixture picture and waits for the automatic first run to end with its reason.
+fn open_ocr(s: &mut Session) -> Result<String, String> {
+    let picture = s.personal_folder.join("ocr.png");
+    trigger_job(
+        &mut s.client,
+        "ocr.start",
+        json!({ "file": picture.to_string_lossy() }),
+    )?;
+    wait_for(Duration::from_secs(20), "the OCR error", || {
+        let text = text_of(&mut s.client, OCR, "s-ocr-error");
+        (!text.is_empty()).then_some(text)
+    })
+}
+
+/// Opens the manager from "Manage languages…" once its list arrived.
+fn open_manager(s: &mut Session) -> Result<(), String> {
+    open_ocr(s)?;
+    click(&mut s.client, OCR, "s-ocr-manage-languages")?;
+    wait_for(Duration::from_secs(15), "the pack list", || {
+        test_ids_in(&s.client.inspect(PACKS).unwrap_or_default())
+            .iter()
+            .any(|i| i == "s-ocrp-row-eng")
+            .then_some(())
+    })
+}
+
+/// Covers: [F-T-01][FS-15-01][S-TOOL-10][S-NEW-09] the first OCR without the English pack downloads it; a pack that fails the checksum is refused and nothing is kept
+#[test]
+fn the_first_ocr_without_the_english_pack_downloads_it_and_a_corrupt_pack_is_refused() {
+    run(|s, tessdata| {
+        // Scenario: the mock host answers the pack request with bytes that are not the pack
+        s.server.reply(
+            &format!("GET {}", pack_path("eng")),
+            broken("not a traineddata file", None),
+        );
+        let reason = open_ocr(s)?;
+        let seen: Vec<String> = s.server.received().into_iter().map(|r| r.url).collect();
+        assert_eq!(
+            reason, "The downloaded English language pack is corrupted and was discarded.",
+            "the mock host received {seen:?}"
+        );
+        assert!(s.server.received().iter().any(|r| r.url == pack_path("eng")));
+        // Nothing of the refused pack stays on disk
+        assert!(!tessdata.join("eng.traineddata").exists());
+        assert!(!tessdata.join("eng.traineddata.part").exists());
+        Ok(())
+    });
+}
+
+/// Covers: [F-T-01][FS-15-01][S-TOOL-10][S-NEW-09] Manage languages… lists every pack with its code, size and state, Download or Remove, and the licence
+#[test]
+fn manage_languages_lists_every_pack_with_its_code_size_and_state_and_the_licence() {
+    run(|s, _| {
+        s.server
+            .reply(&format!("GET {}", pack_path("eng")), broken("x", None));
+        open_manager(s)?;
+        let mut rows: Vec<String> = test_ids_in(&s.client.inspect(PACKS)?)
+            .into_iter()
+            .filter(|i| i.starts_with("s-ocrp-row-"))
+            .collect();
+        let mut expected: Vec<String> = OCR_LANGUAGE_PACKS
+            .iter()
+            .map(|p| format!("s-ocrp-row-{}", p.tesseract))
+            .collect();
+        // The tree lists ids in no fixed order
+        rows.sort();
+        expected.sort();
+        assert_eq!(rows, expected);
+        // German is on disk, English is not
+        let text = |s: &mut Session, id: &str| text_of(&mut s.client, PACKS, id);
+        assert_eq!(text(s, "s-ocrp-status-deu"), "Installed");
+        assert!(node(&mut s.client, PACKS, "s-ocrp-remove-deu").is_some());
+        assert_eq!(text(s, "s-ocrp-status-eng"), "Not installed");
+        assert!(node(&mut s.client, PACKS, "s-ocrp-download-eng").is_some());
+        assert_eq!(text(s, "s-ocrp-size-eng"), "3.9 MB");
+        assert_eq!(text(s, "s-ocrp-size-fas"), "421 KB");
+        assert_eq!(text(s, "s-ocrp-code-chi_sim"), "chi_sim");
+        assert!(text(s, "s-ocrp-licence").contains("Apache License 2.0"));
+        Ok(())
+    });
+}
+
+/// Covers: [F-T-01][FS-15-01][S-TOOL-10][S-NEW-09] Download shows its progress with the button disabled, then the refusal reason on the row
+#[test]
+fn download_shows_progress_with_the_button_disabled_then_the_refusal_reason() {
+    run(|s, _| {
+        // Scenario: a slow answer keeps the download running long enough to see it
+        s.server
+            .reply(&format!("GET {}", pack_path("eng")), broken("x", None));
+        s.server.reply(
+            &format!("GET {}", pack_path("fra")),
+            broken("broken", Some(Duration::from_millis(1500))),
+        );
+        open_manager(s)?;
+        click_row(s, "s-ocrp-download-fra")?;
+        wait_for(Duration::from_secs(5), "downloading", || {
+            text_of(&mut s.client, PACKS, "s-ocrp-status-fra")
+                .starts_with("Downloading…")
+                .then_some(())
+        })?;
+        let button = node(&mut s.client, PACKS, "s-ocrp-download-fra").ok_or("no download button")?;
+        assert_eq!(button["enabled"], false, "{button}");
+        let reason = wait_for(Duration::from_secs(10), "the refusal", || {
+            let text = text_of(&mut s.client, PACKS, "s-ocrp-error-fra");
+            (!text.is_empty()).then_some(text)
+        })?;
+        assert_eq!(
+            reason,
+            "The downloaded French language pack is corrupted and was discarded."
+        );
+        assert!(text_of(&mut s.client, PACKS, "s-ocrp-status-fra").contains("Not installed"));
+        let button = node(&mut s.client, PACKS, "s-ocrp-download-fra").ok_or("no download button")?;
+        assert_eq!(button["enabled"], true, "{button}");
+        Ok(())
+    });
+}
+
+/// Covers: [F-T-01][FS-15-01][S-TOOL-10][S-NEW-09] an HTTP error from the server is shown with its status
+#[test]
+fn an_http_error_from_the_server_is_shown_with_its_status() {
+    run(|s, _| {
+        // Scenario: the host is down for maintenance
+        s.server
+            .reply(&format!("GET {}", pack_path("eng")), broken("x", None));
+        s.server.reply(
+            &format!("GET {}", pack_path("ita")),
+            MockReply {
+                status: 503,
+                ..MockReply::default()
+            },
+        );
+        open_manager(s)?;
+        click_row(s, "s-ocrp-download-ita")?;
+        let reason = wait_for(Duration::from_secs(10), "the refusal", || {
+            let text = text_of(&mut s.client, PACKS, "s-ocrp-error-ita");
+            (!text.is_empty()).then_some(text)
+        })?;
+        assert_eq!(
+            reason,
+            "The Italian language pack could not be downloaded (HTTP 503)."
+        );
+        Ok(())
+    });
+}
+
+/// Covers: [F-T-01][FS-15-01][S-TOOL-10][S-NEW-09] Remove deletes the pack from the Tessdata folder and brings Download back
+#[test]
+fn remove_deletes_the_pack_from_the_tessdata_folder_and_brings_download_back() {
+    run(|s, tessdata| {
+        s.server
+            .reply(&format!("GET {}", pack_path("eng")), broken("x", None));
+        open_manager(s)?;
+        click_row(s, "s-ocrp-remove-deu")?;
+        wait_for(Duration::from_secs(10), "download is back", || {
+            node(&mut s.client, PACKS, "s-ocrp-download-deu").map(|_| ())
+        })?;
+        assert_eq!(
+            text_of(&mut s.client, PACKS, "s-ocrp-status-deu"),
+            "Not installed"
+        );
+        assert!(!tessdata.join("deu.traineddata").exists());
+        Ok(())
+    });
+}

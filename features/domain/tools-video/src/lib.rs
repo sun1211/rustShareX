@@ -9,3 +9,9 @@ pub mod run;
 pub mod thumbnailer;
 pub mod trimmer;
 pub mod video_tools;
+
+#[cfg(feature = "ui")]
+pub mod ui;
+
+/// The strings of the video tool windows.
+pub const VIDEO_TOOLS_EN: &str = include_str!("../i18n/en.ftl");

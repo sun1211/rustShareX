@@ -395,11 +395,20 @@ fn read_png_chunk(chunk_type: &str, data: &[u8], metadata: &mut MetadataCollecto
     }
 }
 
-/// zlib-inflate with the 32 MB cap; `None` on bad data or when the cap is hit.
+/// zlib-inflate with the 32 MB cap; `None` on bad data or when the cap is hit. Like `fflate` (`$TS`) the Adler-32 trailer is not checked.
 pub(crate) fn try_decompress(compressed: &[u8]) -> Option<Vec<u8>> {
-    // The limit stops a decompression bomb before it allocates the full output
-    miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(compressed, to_usize(MAXIMUM_METADATA_CHUNK_SIZE))
-        .ok()
+    // The two header bytes: method 8, window <= 32 KiB, a multiple of 31, no preset dictionary
+    let (&cmf, &flg) = (compressed.first()?, compressed.get(1)?);
+    // Anything else is not zlib data
+    if cmf & 15 != 8 || cmf >> 4 > 7 || (u32::from(cmf) * 256 + u32::from(flg)) % 31 != 0 || flg & 32 != 0 {
+        return None;
+    }
+    // The limit stops a decompression bomb before it allocates the full output; the deflate body is inflated raw
+    miniz_oxide::inflate::decompress_to_vec_with_limit(
+        compressed.get(2..)?,
+        to_usize(MAXIMUM_METADATA_CHUNK_SIZE),
+    )
+    .ok()
 }
 
 /// `tEXt` / `zTXt`: keyword NUL value (zTXt: compression method byte 0 then zlib data).

@@ -16,7 +16,7 @@ path = "src/main.rs"
 
 [features]
 # The control channel and the SHAREX_E2E_* fakes; a release build never has them (invariant I14).
-e2e = ["dep:sx-control", "sx-shell/e2e", "sx-platform/fake"]
+e2e = ["dep:sx-control", "sx-shell/e2e", "sx-platform/fake", "sx-platform/e2e"]
 
 [dependencies]
 eframe.workspace = true
@@ -26,8 +26,10 @@ sx-cli-args = { path = "../../libs/cli-args", version = "0.0.0" }
 sx-config = { path = "../../libs/config", version = "0.0.0" }
 sx-control = { path = "../../crates/control", version = "0.0.0", optional = true }
 sx-contracts = { path = "../../crates/contracts", version = "0.0.0" }
-sx-feature-auto-capture = { path = "../../features/domain/auto-capture", version = "0.0.0" }
-sx-feature-capture = { path = "../../features/domain/capture", version = "0.0.0" }
+sx-feature-auto-capture = { path = "../../features/domain/auto-capture", version = "0.0.0", features = ["ui"] }
+sx-feature-capture = { path = "../../features/domain/capture", version = "0.0.0", features = ["ui"] }
+sx-recording-model = { path = "../../libs/recording-model", version = "0.0.0" }
+sx-geometry = { path = "../../libs/geometry", version = "0.0.0" }
 sx-feature-hotkeys = { path = "../../features/domain/hotkeys", version = "0.0.0" }
 sx-feature-logs = { path = "../../features/core/logs", version = "0.0.0", features = ["ui"] }
 sx-feature-permissions = { path = "../../features/core/permissions", version = "0.0.0", features = ["ui"] }
@@ -36,11 +38,19 @@ sx-feature-editor = { path = "../../features/domain/editor", version = "0.0.0", 
 sx-effects = { path = "../../libs/effects", version = "0.0.0" }
 sx-feature-effects = { path = "../../features/domain/effects", version = "0.0.0", features = ["ui"] }
 sx-feature-pin = { path = "../../features/domain/pin", version = "0.0.0", features = ["ui"] }
+sx-feature-tools-data = { path = "../../features/domain/tools-data", version = "0.0.0", features = ["ui"] }
+sx-feature-tools-image = { path = "../../features/domain/tools-image", version = "0.0.0", features = ["ui"] }
+sx-feature-tools-video = { path = "../../features/domain/tools-video", version = "0.0.0", features = ["ui"] }
+sx-tools-data = { path = "../../libs/tools-data", version = "0.0.0" }
+sx-feature-tools-screen = { path = "../../features/domain/tools-screen", version = "0.0.0", features = ["ui"] }
 sx-feature-viewer = { path = "../../features/domain/viewer", version = "0.0.0", features = ["ui"] }
 sx-feature-main-window = { path = "../../features/domain/main-window", version = "0.0.0", features = ["ui"] }
-sx-feature-recording = { path = "../../features/domain/recording", version = "0.0.0" }
+sx-feature-scrolling = { path = "../../features/domain/scrolling", version = "0.0.0", features = ["ui"] }
+sx-stitching = { path = "../../libs/stitching", version = "0.0.0" }
+sx-feature-recording = { path = "../../features/domain/recording", version = "0.0.0", features = ["ui"] }
 sx-feature-notifications = { path = "../../features/core/notifications", version = "0.0.0", features = ["ui"] }
 sx-feature-tasks = { path = "../../features/domain/tasks", version = "0.0.0", features = ["ui"] }
+sx-feature-upload = { path = "../../features/domain/upload", version = "0.0.0" }
 sx-feature-workflows = { path = "../../features/domain/workflows", version = "0.0.0", features = ["ui"] }
 sx-hotkeys-model = { path = "../../libs/hotkeys-model", version = "0.0.0" }
 sx-feature-settings = { path = "../../features/core/settings", version = "0.0.0", features = ["ui"] }
@@ -73,6 +83,26 @@ required-features = ["e2e"]
 [[test]]
 name = "capture_kinds"
 path = "tests/e2e/capture_kinds.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "capture_hotkey"
+path = "tests/e2e/capture_hotkey.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "capture_overlay"
+path = "tests/e2e/capture_overlay.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "video_tools"
+path = "tests/e2e/video_tools.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "recording_bar"
+path = "tests/e2e/recording_bar.rs"
 required-features = ["e2e"]
 
 [[test]]
@@ -146,6 +176,11 @@ required-features = ["e2e"]
 [[test]]
 name = "shell_toolbar_drop"
 path = "tests/e2e/shell_toolbar_drop.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "visual_capture"
+path = "tests/e2e/visual_capture.rs"
 required-features = ["e2e"]
 
 [[test]]
@@ -571,4 +606,29 @@ required-features = ["e2e"]
 [[test]]
 name = "visual_editor"
 path = "tests/e2e/visual_editor.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "ocr_packs"
+path = "tests/e2e/ocr_packs.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "tools_image_windows"
+path = "tests/e2e/tools_image_windows.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "tools_screen_windows"
+path = "tests/e2e/tools_screen_windows.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "tools_data_windows"
+path = "tests/e2e/tools_data_windows.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "uploads"
+path = "tests/e2e/uploads.rs"
 required-features = ["e2e"]

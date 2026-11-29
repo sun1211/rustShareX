@@ -159,7 +159,7 @@ impl Pipeline {
     }
 
     /// A name from the pattern with the extension `ext`.
-    pub(crate) fn file_name(&self, ext: &str) -> Result<String, String> {
+    pub(crate) fn file_name(&self, ext: &str, window: Option<(String, String)>) -> Result<String, String> {
         let settings = self.settings();
         // The file name is the only per-platform part of the environment.
         let env = NamingEnv {
@@ -178,12 +178,26 @@ impl Pipeline {
         };
         let naming = NamingSettings {
             name_format_pattern: settings.name_pattern,
+            name_format_pattern_active_window: settings.name_pattern_active_window,
             ..NamingSettings::default()
         };
         let mut random = NameRandom(self.clock.now_ms() | 1);
-        get_file_name(&env, &naming, self.next_counter(), Some(ext), None, &mut random)
-            .map(|r| r.file_name)
-            .map_err(|_| "The file name could not be built".to_owned())
+        // A window capture names the file from its title and process
+        let metadata = window.map(|(title, process)| sx_name_pattern::NamingMetadata {
+            window_title: Some(title),
+            process_name: Some(process),
+            ..sx_name_pattern::NamingMetadata::default()
+        });
+        get_file_name(
+            &env,
+            &naming,
+            self.next_counter(),
+            Some(ext),
+            metadata.as_ref(),
+            &mut random,
+        )
+        .map(|r| r.file_name)
+        .map_err(|_| "The file name could not be built".to_owned())
     }
 
     /// Writes `bytes` to `path`, creating its folder; the write is atomic so a crash never leaves half a file.
@@ -327,7 +341,8 @@ pub(crate) fn encode(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
         Err(_) => return StepReport::fail("The picture could not be encoded"),
     };
     // The name takes the extension of the final format.
-    let name = match p.file_name(prepared.extension) {
+    let window = p.slot(cx.task).and_then(|s| s.window);
+    let name = match p.file_name(prepared.extension, window) {
         Ok(name) => name,
         Err(text) => return StepReport::fail(&text),
     };

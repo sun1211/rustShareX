@@ -57,11 +57,10 @@ pub fn combine_url(first: &str, second: &str) -> String {
     if second.is_empty() {
         return first.to_owned();
     }
-    format!(
-        "{}/{}",
-        first.trim_end_matches('/'),
-        second.trim_start_matches('/')
-    )
+    // One trailing slash of the first and one leading slash of the second are dropped, like the original and `$TS`
+    let first = first.strip_suffix('/').unwrap_or(first);
+    let second = second.strip_prefix('/').unwrap_or(second);
+    format!("{first}/{second}")
 }
 
 /// Original: `URLHelpers.GetFileName`: the last path segment of an address (query and fragment cut).

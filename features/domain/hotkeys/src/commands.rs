@@ -57,7 +57,8 @@ fn status_of(error: &PlatformError) -> Status {
         PlatformError::Permission(_)
         | PlatformError::NotFound(_)
         | PlatformError::Io(_)
-        | PlatformError::Cancelled => Status::Refused,
+        | PlatformError::Cancelled
+        | PlatformError::TimedOut => Status::Refused,
     }
 }
 

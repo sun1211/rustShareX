@@ -362,3 +362,29 @@ fn the_sub_folder_pattern_names_the_folder_under_the_save_root() {
         "{path}"
     );
 }
+
+/// Covers: [F-RGN-21][FS-05-10] a window capture takes the window pattern with the process name; a region keeps the plain pattern
+#[test]
+fn a_captured_window_names_the_file_with_the_window_pattern() {
+    let mut cfg = settings(F::SAVE_IMAGE_TO_FILE);
+    cfg.name_pattern_active_window = "win-%pn".to_owned();
+    let mut r = rig(cfg);
+    // 1. A picture that knows its window uses the window pattern
+    r.pipe.put_image(sx_contracts::ids::TaskId(1), solid(8, 8));
+    r.pipe.put_window(
+        sx_contracts::ids::TaskId(1),
+        Some("Notes - Editor".to_owned()),
+        Some("notes".to_owned()),
+    );
+    r.k.dispatch_as(
+        sx_contracts::origin::Origin::Control,
+        "tasks.start_image",
+        json!({ "task": 1, "blob": 0 }),
+    )
+    .unwrap();
+    r.pump();
+    assert_eq!(r.task(1).file_name, "win-notes.png");
+    // 2. A picture without a window keeps the plain pattern
+    r.capture(2, solid(8, 8));
+    assert_eq!(r.task(2).file_name, "shot.png");
+}

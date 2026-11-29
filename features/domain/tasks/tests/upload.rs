@@ -80,6 +80,13 @@ impl UploadPort for Port {
     fn show_qr(&self, text: &str) {
         self.log.lock().unwrap().qr.push(text.to_owned());
     }
+    fn download(&self, url: &str) -> Result<(String, Vec<u8>), String> {
+        // A URL on a dead host cannot be fetched
+        if url.contains("dead.example") {
+            return Err("unreachable".to_owned());
+        }
+        Ok(("pic.png".to_owned(), b"png-bytes".to_vec()))
+    }
 }
 
 /// An attempt that worked.
@@ -456,7 +463,7 @@ fn a_large_file_asks_first_cancel_stops_and_the_limit_counts_mb_or_mib() {
     assert_eq!(r.task(1).state, TaskState::Completed);
 }
 
-/// Covers: [FS-08-05]
+/// Covers: [FS-08-05] [F-UP-21]
 #[test]
 fn the_before_upload_window_picks_another_destination_or_cancels_without_a_url() {
     let mut cfg = base();
@@ -623,4 +630,188 @@ fn upload_then_delete_removes_the_saved_file_only_after_the_upload_succeeded() {
     r.capture(1, solid(4, 4));
     let path = r.task(1).file_path.unwrap();
     assert!(r.exists(&path));
+}
+
+/// Runs a job command and lets the queue settle.
+fn job(r: &mut Rig, command: &str, params: Value) {
+    r.k.dispatch_as(Origin::Control, command, params).unwrap();
+    r.pump();
+}
+
+/// Covers: [F-UP-02]
+#[test]
+fn a_folder_upload_sends_every_file_below_it_on_its_own_and_an_empty_folder_is_refused() {
+    let (mut r, port, _up) = up_rig(F::empty(), base(), &[], true, |_, _| good("http://h/1"));
+    seed(&r, "/f/a.txt", b"a");
+    seed(&r, "/f/sub/b.txt", b"b");
+    job(&mut r, "tasks.job_folder", json!({ "file": "/f" }));
+    // One request per file, nothing zipped.
+    let mut names: Vec<String> = port
+        .log
+        .lock()
+        .unwrap()
+        .uploads
+        .iter()
+        .map(|u| u.file_name.clone())
+        .collect();
+    names.sort();
+    assert_eq!(names, vec!["a.txt", "b.txt"]);
+    // A folder without files is an error and uploads nothing more.
+    let result =
+        r.k.dispatch_as(Origin::Control, "tasks.job_folder", json!({ "file": "/none" }));
+    assert!(result.is_err());
+    assert_eq!(port.log.lock().unwrap().uploads.len(), 2);
+}
+
+/// Covers: [F-UP-02]
+#[test]
+fn the_file_text_and_shorten_jobs_upload_what_they_are_given_and_refuse_bad_input() {
+    let (mut r, port, _up) = up_rig(F::empty(), base(), &[], true, |_, _| good("http://h/1"));
+    seed(&r, "/in/a.png", b"x");
+    job(&mut r, "tasks.job_file", json!({ "file": "/in/a.png" }));
+    assert_eq!(port.log.lock().unwrap().uploads[0].file_name, "a.png");
+    // The text job uploads the given text as text.
+    job(&mut r, "tasks.job_text", json!({ "file": "hello" }));
+    assert_eq!(port.log.lock().unwrap().uploads[1].data_type, "text");
+    // The shorten job shortens a URL and refuses anything else.
+    job(
+        &mut r,
+        "tasks.job_shorten",
+        json!({ "file": "http://long.example/x" }),
+    );
+    assert_eq!(port.log.lock().unwrap().shortened, vec!["http://long.example/x"]);
+    assert!(
+        r.k.dispatch_as(
+            Origin::Control,
+            "tasks.job_shorten",
+            json!({ "file": "not a url" })
+        )
+        .is_err()
+    );
+    // A file job without a file is refused.
+    assert!(
+        r.k.dispatch_as(Origin::Control, "tasks.job_file", json!({}))
+            .is_err()
+    );
+}
+
+/// Covers: [F-UP-04]
+#[test]
+fn configure_upload_changes_the_live_settings_and_a_disabled_upload_sends_nothing() {
+    let (mut r, port, _up) = up_rig(F::empty(), base(), &[], true, |_, _| good("http://h/1"));
+    seed(&r, "/in/a.png", b"x");
+    // The patch reaches the step: uploads are off now.
+    job(&mut r, "tasks.configure_upload", json!({ "disableUpload": true }));
+    job(&mut r, "tasks.job_file", json!({ "file": "/in/a.png" }));
+    assert!(port.log.lock().unwrap().uploads.is_empty());
+    // Switching it back on uploads again; absent members stay as they were.
+    job(
+        &mut r,
+        "tasks.configure_upload",
+        json!({ "disableUpload": false }),
+    );
+    job(&mut r, "tasks.job_file", json!({ "file": "/in/a.png" }));
+    assert_eq!(port.log.lock().unwrap().uploads.len(), 1);
+}
+
+/// Covers: [F-UP-13] [F-UP-15] [F-UP-17]
+#[test]
+fn the_clipboard_job_uploads_text_files_and_urls_and_the_viewer_variant_asks_first() {
+    use sx_platform::clipboard::Clipboard;
+    let (mut r, port, _up) = up_rig(F::empty(), base(), &[], true, |_, _| good("http://h/1"));
+    // Empty clipboard: nothing to upload, an error.
+    assert!(
+        r.k.dispatch_as(Origin::Control, "tasks.job_clipboard", json!({}))
+            .is_err()
+    );
+    // Plain text uploads as text.
+    r.clipboard.write_text("hello clip").unwrap();
+    job(&mut r, "tasks.job_clipboard", json!({}));
+    assert_eq!(port.log.lock().unwrap().uploads[0].data_type, "text");
+    // A URL on the clipboard is shortened instead.
+    r.clipboard.write_text("http://long.example/x").unwrap();
+    job(&mut r, "tasks.job_clipboard", json!({}));
+    assert_eq!(port.log.lock().unwrap().shortened, vec!["http://long.example/x"]);
+    // Files upload one by one.
+    seed(&r, "/in/a.png", b"x");
+    r.clipboard
+        .write_files(&[Path::new("/in/a.png").to_path_buf()])
+        .unwrap();
+    job(&mut r, "tasks.job_clipboard", json!({}));
+    assert_eq!(port.log.lock().unwrap().uploads[1].file_name, "a.png");
+    // The viewer variant uploads nothing until the window is answered.
+    r.clipboard.write_text("later").unwrap();
+    job(&mut r, "tasks.job_clipboard_viewer", json!({}));
+    assert_eq!(port.log.lock().unwrap().uploads.len(), 2);
+    assert!(matches!(
+        r.state().ui.prompt,
+        Some(sx_feature_tasks::state::Prompt::Clipboard(
+            sx_feature_tasks::state::ClipboardSnapshot::Text(_)
+        ))
+    ));
+    job(&mut r, "tasks.prompt_answer", json!({ "cancel": true }));
+    assert!(r.state().ui.prompt.is_none());
+    assert_eq!(port.log.lock().unwrap().uploads.len(), 2);
+    // Confirming uploads it.
+    job(&mut r, "tasks.job_clipboard_viewer", json!({}));
+    job(&mut r, "tasks.prompt_answer", json!({}));
+    assert_eq!(port.log.lock().unwrap().uploads.len(), 3);
+}
+
+/// Covers: [F-UP-15] [F-UP-17]
+#[test]
+fn the_url_and_text_jobs_ask_for_their_input_and_a_downloaded_file_is_what_uploads() {
+    let (mut r, port, _up) = up_rig(F::empty(), base(), &[], true, |_, _| good("http://h/1"));
+    // Text without input asks, then the answer uploads it.
+    job(&mut r, "tasks.job_text", json!({}));
+    assert_eq!(r.state().ui.prompt, Some(sx_feature_tasks::state::Prompt::Text));
+    job(&mut r, "tasks.prompt_answer", json!({ "value": "typed" }));
+    assert_eq!(port.log.lock().unwrap().uploads[0].data, b"typed");
+    // The URL window downloads the file and uploads it under its name.
+    job(&mut r, "tasks.job_url", json!({}));
+    job(
+        &mut r,
+        "tasks.prompt_answer",
+        json!({ "value": "http://x.example/a/pic.png" }),
+    );
+    let log = port.log.lock().unwrap();
+    assert_eq!(log.uploads[1].file_name, "pic.png");
+    assert_eq!(log.uploads[1].data, b"png-bytes");
+    drop(log);
+    // A bad URL is refused; a dead host fails the task and uploads nothing.
+    assert!(
+        r.k.dispatch_as(Origin::Control, "tasks.job_url", json!({ "file": "nope" }))
+            .is_err()
+    );
+    job(
+        &mut r,
+        "tasks.job_url",
+        json!({ "file": "http://dead.example/f.png" }),
+    );
+    assert_eq!(port.log.lock().unwrap().uploads.len(), 2);
+    // Answering with no prompt open is refused.
+    assert!(
+        r.k.dispatch_as(Origin::Control, "tasks.prompt_answer", json!({}))
+            .is_err()
+    );
+}
+
+/// Covers: [F-UP-14]
+#[test]
+fn the_response_window_is_opened_for_a_task_and_the_response_text_is_kept() {
+    let (mut r, _port, _up) = up_rig(F::empty(), base(), &[], true, |_, _| {
+        Ok(Attempt {
+            url: Some("http://h/1".to_owned()),
+            response: Some("{\"ok\":true}".to_owned()),
+            ..Attempt::default()
+        })
+    });
+    seed(&r, "/in/a.png", b"x");
+    job(&mut r, "tasks.job_file", json!({ "file": "/in/a.png" }));
+    let id = r.state().queue.records[0].id.0;
+    assert_eq!(r.task(id).result.response.as_deref(), Some("{\"ok\":true}"));
+    job(&mut r, "tasks.show_response", json!({ "task": id }));
+    assert_eq!(r.state().ui.response_task, Some(id));
+    job(&mut r, "tasks.show_response", json!({ "task": null }));
+    assert_eq!(r.state().ui.response_task, None);
 }

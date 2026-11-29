@@ -105,15 +105,93 @@ pub fn apply_url_regex(url: &str, pattern: &str, replacement: &str) -> UrlRegexR
             };
         }
     };
-    // `replace` changes the first match only, like the original default
-    match regex.try_replacen(url, 1, replacement) {
-        Ok(replaced) => UrlRegexResult {
-            url: replaced.into_owned(),
+    // The first match only, like the original default; no match leaves the URL as is
+    match regex.captures(url) {
+        Ok(None) => UrlRegexResult {
+            url: url.to_string(),
             error: None,
         },
+        Ok(Some(caps)) => {
+            // The whole match gives the span that the expanded replacement takes over
+            let whole = caps.get(0).map_or(0..0, |m| m.range());
+            let expanded = expand_js_replacement(replacement, url, &caps);
+            UrlRegexResult {
+                url: format!("{}{}{}", &url[..whole.start], expanded, &url[whole.end..]),
+                error: None,
+            }
+        }
         Err(error) => UrlRegexResult {
             url: url.to_string(),
             error: Some(error.to_string()),
         },
     }
+}
+
+/// Expands a JavaScript `String.replace` replacement: `$$`, `$&`, `` $` ``, `$'`, `$n` and `$nn` (a missing group stays literal).
+fn expand_js_replacement(replacement: &str, url: &str, caps: &fancy_regex::Captures<'_, str>) -> String {
+    let whole = caps.get(0).map_or(0..0, |m| m.range());
+    let chars: Vec<char> = replacement.chars().collect();
+    let mut out = String::new();
+    let mut i = 0;
+    // Walk the replacement; only a `$` starts a token
+    while i < chars.len() {
+        let c = chars[i];
+        let next = chars.get(i + 1).copied();
+        // Plain characters are copied as they are
+        if c != '$' {
+            out.push(c);
+            i += 1;
+            continue;
+        }
+        // Pick the token by the character after the `$`
+        match next {
+            // `$$` is one dollar
+            Some('$') => {
+                out.push('$');
+                i += 2;
+            }
+            // `$&` is the whole match
+            Some('&') => {
+                out.push_str(&url[whole.clone()]);
+                i += 2;
+            }
+            // `` $` `` is the text before the match
+            Some('`') => {
+                out.push_str(&url[..whole.start]);
+                i += 2;
+            }
+            // `$'` is the text after the match
+            Some('\'') => {
+                out.push_str(&url[whole.end..]);
+                i += 2;
+            }
+            // `$n` / `$nn` is a group when it exists (two digits win when valid)
+            Some(d) if d.is_ascii_digit() => {
+                let one = d.to_digit(10).map_or(0, |n| n as usize);
+                let two = chars
+                    .get(i + 2)
+                    .and_then(|t| t.to_digit(10))
+                    .map(|t| one * 10 + t as usize);
+                // The two-digit form needs an existing non-zero group
+                let (index, width) = match two {
+                    Some(n) if n >= 1 && n < caps.len() => (n, 3),
+                    _ => (one, 2),
+                };
+                // Group 0 and missing groups are literal text, like JavaScript
+                if index >= 1 && index < caps.len() {
+                    out.push_str(caps.get(index).map_or("", |m| m.as_str()));
+                    i += width;
+                } else {
+                    out.push('$');
+                    i += 1;
+                }
+            }
+            // Any other `$` is literal
+            _ => {
+                out.push('$');
+                i += 1;
+            }
+        }
+    }
+    out
 }

@@ -13,4 +13,7 @@ pub enum ConfigError {
     /// The text is not JSON (or is too large or too deep).
     #[error("settings text is not valid JSON: {0}")]
     Json(#[from] JsonError),
+    /// The normalised tree does not fit the typed struct (a schema and struct mismatch, not a data error).
+    #[error("settings do not fit the typed struct: {0}")]
+    Typed(String),
 }

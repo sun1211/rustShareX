@@ -1,0 +1,76 @@
+//! The shell's window content of the QR code tool (S-TOOL-11): it reads the hub through its state, draws, and closes
+//! through an intent.
+
+use super::model::QrState;
+use super::render::{Draw, show_qr};
+use crate::data_tools::DataTools;
+use crate::data_tools::ui::kit::Look;
+use crate::data_tools::ui::{push_run, push_uploads};
+use egui::{Ui, ViewportBuilder, ViewportCommand};
+use serde_json::json;
+use sx_contracts::origin::Origin;
+use sx_kernel::i18n::I18n;
+use sx_kernel::{ReadView, Request};
+use sx_shell::windows::{WindowContent, WindowCx};
+use sx_ui_kit::theme::Theme;
+
+/// One frame of the QR window: takes over the request, draws and applies what the user asked for. Shared by the
+/// window and the tests.
+pub fn run_frame(ui: &mut Ui, state: &mut QrState, theme: &Theme, i18n: &I18n) {
+    state.sync();
+    let texture = state.texture(ui.ctx()).cloned();
+    let view = state.view(i18n);
+    let draw = Draw {
+        look: Look { theme, i18n },
+        view: &view,
+        texture: texture.as_ref(),
+    };
+    // Each asked action is applied in order
+    for action in show_qr(ui, &draw) {
+        state.apply(action);
+    }
+}
+
+/// The QR code window.
+pub struct QrWindow {
+    tools: DataTools,
+    state: QrState,
+}
+
+impl QrWindow {
+    /// A window over `tools`.
+    pub fn new(tools: DataTools) -> Self {
+        Self {
+            state: QrState::new(tools.clone()),
+            tools,
+        }
+    }
+}
+
+impl WindowContent for QrWindow {
+    fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
+        let ctx = ui.ctx().clone();
+        ctx.send_viewport_cmd(ViewportCommand::Title(cx.i18n.tr("qr-title")));
+        // The OS close button closes the window
+        if ctx.input(|i| i.viewport().close_requested()) {
+            push_run(
+                &ctx,
+                cx,
+                Request::new("tools.qr.close", Origin::Ui).params(json!({})),
+            );
+            // A closing window draws nothing more
+            return;
+        }
+        run_frame(ui, &mut self.state, cx.theme, cx.i18n);
+        // Whatever the actions queued for upload starts as a task
+        push_uploads(&ctx, cx, self.tools.hub().take_uploads());
+    }
+
+    fn wants_open(&self, _view: &ReadView) -> Option<bool> {
+        Some(self.state.is_open())
+    }
+
+    fn configure(&self, builder: ViewportBuilder) -> ViewportBuilder {
+        builder
+    }
+}

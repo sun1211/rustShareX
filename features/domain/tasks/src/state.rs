@@ -28,6 +28,8 @@ pub struct TasksDeps {
     pub clock: Arc<dyn Clock>,
     /// The capture pipeline: settings, pixels and the step hooks.
     pub pipeline: Arc<crate::pipeline::Pipeline>,
+    /// The upload step's settings, once an upload port is registered.
+    pub upload: Mutex<Option<Arc<crate::pipeline::upload::UploadPipeline>>>,
     /// Stop tokens of running steps, by task.
     pub tokens: Mutex<HashMap<u64, CancelToken>>,
 }
@@ -50,6 +52,47 @@ impl Serialize for TasksEnv {
     }
 }
 
+/// What the clipboard held when a prompt opened.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ClipboardSnapshot {
+    /// A picture of this size.
+    Image {
+        /// Width in pixels.
+        width: u32,
+        /// Height in pixels.
+        height: u32,
+    },
+    /// Text.
+    Text(String),
+    /// File paths.
+    Files(Vec<String>),
+    /// Nothing usable.
+    Empty,
+}
+
+/// A question a job asks before it creates a task (the upload windows S-UPL-01..04).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Prompt {
+    /// Show the clipboard content and ask before uploading it.
+    Clipboard(ClipboardSnapshot),
+    /// Ask for a URL: to download and upload (false) or to shorten (true).
+    Url {
+        /// Shorten instead of upload.
+        shorten: bool,
+    },
+    /// Ask for the text to upload.
+    Text,
+}
+
+/// What the windows of the upload jobs are asked to show.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct UploadUi {
+    /// The open prompt.
+    pub prompt: Option<Prompt>,
+    /// The task whose response window is open.
+    pub response_task: Option<u64>,
+}
+
 /// The queue and what the feature last did.
 #[derive(Clone, Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -59,6 +102,9 @@ pub struct TasksState {
     pub queue: Queue,
     /// Counts every change so a window knows when to refresh.
     pub revision: u64,
+    /// The prompts and the response window; their content is user content, so inspect skips it.
+    #[serde(skip)]
+    pub ui: UploadUi,
     /// Tasks in the queue.
     pub total: usize,
     /// Tasks holding a slot.

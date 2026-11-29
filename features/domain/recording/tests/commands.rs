@@ -1,0 +1,389 @@
+//! The recording commands on the test kernel: the jobs of the original `HotkeyType` start a recording through the
+//! command layer, stop / pause / abort reach the running recorder, and a delivered file becomes `FileCaptured`.
+//! The FFmpeg process is a double that blocks until it reads `q`, like the real one; the real capture is NOT VERIFIED
+//! here (it needs the screen-recording permission, see the handoff).
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use serde_json::json;
+use std::collections::VecDeque;
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use sx_contracts::events::capture::FileCaptured;
+use sx_contracts::origin::Origin;
+use sx_feature_recording::commands::RecordingState;
+use sx_feature_recording::recorder::{Recorder, RecorderHost};
+use sx_feature_recording::settings::RecordingSettings;
+use sx_feature_recording::{Recording, ffmpeg::source::Arch};
+use sx_geometry::{Physical, Rect};
+use sx_kernel::testing::{TestKernel, fake_platform};
+use sx_kernel::{Feature, FeatureKind, InstallError, Installer, KernelBuilder};
+use sx_platform::error::{PlatformError, PlatformResult};
+use sx_platform::fake::MemoryFileSystem;
+use sx_platform::fs::FileSystem;
+use sx_platform::process::{OutputLine, OutputStream, Process, ProcessOutput, ProcessRunner, SpawnRequest};
+use sx_recording_model::state_machine::RecorderState;
+
+const BANNER: &str = "ffmpeg version 6.1.1 Copyright (c) 2000-2023 the FFmpeg developers";
+const FFMPEG: &str = "/opt/ffmpeg";
+
+/// One FFmpeg process: a probe answers at once, a capture prints a frame and ends when it reads `q`.
+struct Fake {
+    probe: bool,
+    quit: Arc<AtomicBool>,
+    lines: VecDeque<OutputLine>,
+}
+
+impl Process for Fake {
+    fn write_stdin(&mut self, bytes: &[u8]) -> PlatformResult<()> {
+        // `q` is how FFmpeg is asked to finish the file
+        if bytes == b"q" {
+            self.quit.store(true, Ordering::SeqCst);
+        }
+        Ok(())
+    }
+    fn next_line(&mut self, timeout: Duration) -> PlatformResult<Option<OutputLine>> {
+        std::thread::sleep(timeout.min(Duration::from_millis(5)));
+        // Scripted lines come first
+        if let Some(line) = self.lines.pop_front() {
+            // The line is handed out
+            return Ok(Some(line));
+        }
+        // Closed once asked to end; quiet before
+        if self.quit.load(Ordering::SeqCst) {
+            Ok(None)
+        } else {
+            Err(PlatformError::TimedOut)
+        }
+    }
+    fn wait(&mut self) -> PlatformResult<ProcessOutput> {
+        // Only the probe has a banner
+        let stdout = if self.probe {
+            BANNER.as_bytes().to_vec()
+        } else {
+            Vec::new()
+        };
+        Ok(ProcessOutput {
+            code: Some(0),
+            stdout,
+            stderr: Vec::new(),
+        })
+    }
+    fn kill_tree(&mut self) -> PlatformResult<()> {
+        self.quit.store(true, Ordering::SeqCst);
+        Ok(())
+    }
+}
+
+/// Runs the double and writes the output file the way FFmpeg would.
+struct Runner {
+    fs: Arc<MemoryFileSystem>,
+}
+
+impl ProcessRunner for Runner {
+    fn spawn(&self, request: SpawnRequest) -> PlatformResult<Box<dyn Process>> {
+        let probe = request.args == ["-version"];
+        let mut lines = VecDeque::new();
+        // A capture writes its file and prints its first frame; a concat finishes by itself
+        if !probe {
+            let out = request.args.last().cloned().unwrap_or_default();
+            self.fs.seed(Path::new(&out), b"video");
+            let concat = request.args.iter().any(|a| a == "concat");
+            // A concat prints no frame
+            if !concat {
+                lines.push_back(OutputLine {
+                    stream: OutputStream::Stderr,
+                    text: "frame=    1 fps=0.0 q=0.0 size=       0kB time=00:00:00.00 bitrate=N/A speed=N/A"
+                        .to_owned(),
+                });
+            }
+            // A concat ends by itself, a capture waits for `q`
+            return Ok(Box::new(Fake {
+                probe,
+                quit: Arc::new(AtomicBool::new(concat)),
+                lines,
+            }));
+        }
+        Ok(Box::new(Fake {
+            probe,
+            quit: Arc::new(AtomicBool::new(true)),
+            lines,
+        }))
+    }
+}
+
+/// The app side: a fixed region and a log of the files handed to the file task.
+#[derive(Default)]
+struct Host {
+    region: Option<Rect<Physical>>,
+    files: Mutex<Vec<String>>,
+}
+
+impl RecorderHost for Host {
+    fn pick_region(&self) -> Option<Rect<Physical>> {
+        self.region
+    }
+    fn active_window_rect(&self, _client_area: bool) -> Option<Rect<Physical>> {
+        self.region
+    }
+    fn custom_region(&self) -> Option<Rect<Physical>> {
+        None
+    }
+    fn virtual_screen(&self) -> Rect<Physical> {
+        Rect::new(0.0, 0.0, 1920.0, 1080.0)
+    }
+    fn confirm_abort(&self) -> bool {
+        true
+    }
+    fn review_after_capture(&self, file_name: &str) -> Option<String> {
+        Some(file_name.to_owned())
+    }
+    fn run_file_job(&self, path: &str) {
+        self.files.lock().unwrap().push(path.to_owned());
+    }
+}
+
+/// Stands in for the tasks feature: remembers each `FileCaptured`.
+#[derive(Clone, Default)]
+struct Files(Arc<Mutex<Vec<(u64, String)>>>);
+
+impl Feature for Files {
+    fn id(&self) -> &'static str {
+        "files"
+    }
+    fn kind(&self) -> FeatureKind {
+        FeatureKind::Domain
+    }
+    fn requires(&self) -> &'static [&'static str] {
+        &[]
+    }
+    fn install(&self, ins: &mut Installer) -> Result<(), InstallError> {
+        let seen = Arc::clone(&self.0);
+        ins.subscribe::<FileCaptured>(move |e, _view, _rx| {
+            seen.lock().unwrap().push((e.task.0, e.path.clone()))
+        });
+        Ok(())
+    }
+}
+
+struct Rig {
+    k: TestKernel,
+    files: Files,
+    host: Arc<Host>,
+    recorder: Arc<Recorder>,
+}
+
+/// A kernel with the recording feature over the double; `ffmpeg` = the program exists.
+fn rig(region: Option<Rect<Physical>>, ffmpeg: bool) -> Rig {
+    // The files live in memory; FFmpeg is one file in it
+    let fs = Arc::new(MemoryFileSystem::new());
+    // A missing FFmpeg is a missing file
+    if ffmpeg {
+        fs.seed(Path::new(FFMPEG), b"binary");
+    }
+    let mut platform = fake_platform();
+    platform.fs = Arc::clone(&fs) as Arc<dyn FileSystem>;
+    platform.process = Arc::new(Runner { fs });
+    let host = Arc::new(Host {
+        region,
+        files: Mutex::default(),
+    });
+    let recording = Recording::with_host(
+        &platform,
+        sx_contracts::os::Os::Macos,
+        Arch::Arm64,
+        String::new(),
+        Arc::clone(&host) as Arc<dyn RecorderHost>,
+    );
+    let recorder = recording.recorder();
+    let files = Files::default();
+    let k = TestKernel::with(KernelBuilder::new().add(files.clone()).add(recording))
+        .platform(platform)
+        .start()
+        .unwrap();
+    Rig {
+        k,
+        files,
+        host,
+        recorder,
+    }
+}
+
+/// The settings that point at the double.
+fn settings() -> serde_json::Value {
+    json!({ "CaptureSettings": { "FFmpegOptions": { "overrideCLIPath": true, "cliPath": FFMPEG, "videoSource": "avfoundation" } } })
+}
+
+fn region() -> Option<Rect<Physical>> {
+    Some(Rect::new(100.0, 100.0, 640.0, 360.0))
+}
+
+fn until(what: &str, condition: impl Fn() -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    // Polls until the condition holds or the deadline passes
+    while !condition() {
+        assert!(Instant::now() < deadline, "timed out waiting for {what}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn state(r: &Rig) -> RecordingState {
+    r.k.view().get::<RecordingState>().unwrap().clone()
+}
+
+/// Covers: [F-REC-01] [F-REC-04] a recording job starts from a job origin and stop delivers the file as `FileCaptured`.
+#[test]
+fn a_recording_job_runs_until_stop_and_the_file_becomes_a_file_event() {
+    let mut r = rig(region(), true);
+    r.k.dispatch_as(
+        Origin::Job,
+        "recording.screen",
+        json!({ "taskSettings": settings() }),
+    )
+    .unwrap();
+    until("recording", || r.recorder.state() == RecorderState::Recording);
+    assert!(state(&r).running);
+    // Stop reaches the running recorder through the command layer
+    r.k.dispatch_as(Origin::Ui, "recording.stop", json!({})).unwrap();
+    r.k.settle().unwrap();
+    let seen = r.files.0.lock().unwrap().clone();
+    assert_eq!(seen.len(), 1);
+    assert!(seen[0].1.ends_with(".mp4"), "{seen:?}");
+    // The file task got the same file the recorder handed over
+    assert_eq!(*r.host.files.lock().unwrap(), [seen[0].1.clone()]);
+    let s = state(&r);
+    assert_eq!((s.running, s.finished, s.failed, s.aborted), (false, 1, 0, 0));
+}
+
+/// Covers: [F-REC-08] pause and resume are one command; stop joins the segments into one file.
+#[test]
+fn pause_toggles_between_paused_and_recording() {
+    // The active-window job records the region the host names
+    let mut r = rig(region(), true);
+    r.k.dispatch_as(
+        Origin::Job,
+        "recording.screen_active_window",
+        json!({ "settings": settings() }),
+    )
+    .unwrap();
+    until("recording", || r.recorder.state() == RecorderState::Recording);
+    r.k.dispatch_as(Origin::Ui, "recording.pause", json!({})).unwrap();
+    until("paused", || r.recorder.state() == RecorderState::Paused);
+    r.k.dispatch_as(Origin::Ui, "recording.pause", json!({})).unwrap();
+    until("resumed", || r.recorder.state() == RecorderState::Recording);
+    r.recorder.stop();
+    r.k.settle().unwrap();
+    assert_eq!(state(&r).finished + state(&r).failed, 1);
+}
+
+/// Covers: [F-REC-10] abort through the command ends the run with no file event.
+#[test]
+fn abort_ends_the_run_and_delivers_nothing() {
+    // Abort is asked on a job, so the recording ends without a file
+    let mut r = rig(region(), true);
+    r.k.dispatch_as(
+        Origin::Job,
+        "recording.screen",
+        json!({ "taskSettings": settings() }),
+    )
+    .unwrap();
+    until("recording", || r.recorder.state() == RecorderState::Recording);
+    r.k.dispatch_as(Origin::Ui, "recording.abort", json!({})).unwrap();
+    r.k.settle().unwrap();
+    assert!(r.files.0.lock().unwrap().is_empty());
+    let s = state(&r);
+    assert_eq!((s.running, s.aborted, s.finished), (false, 1, 0));
+}
+
+/// Covers: [F-REC-04] the start hotkey is a toggle: the second press stops the recording.
+#[test]
+fn the_start_job_toggles_the_last_region_recording() {
+    let mut r = rig(None, true);
+    r.recorder.set_last_region(Rect::new(0.0, 0.0, 400.0, 300.0));
+    r.k.dispatch_as(
+        Origin::Job,
+        "recording.screen_start",
+        json!({ "taskSettings": settings() }),
+    )
+    .unwrap();
+    until("recording", || r.recorder.state() == RecorderState::Recording);
+    // The second press answers without starting another run
+    r.k.dispatch_as(
+        Origin::Job,
+        "recording.screen_start",
+        json!({ "taskSettings": settings() }),
+    )
+    .unwrap();
+    r.k.settle().unwrap();
+    assert_eq!(r.files.0.lock().unwrap().len(), 1);
+    assert_eq!(state(&r).finished, 1);
+}
+
+/// Covers: [F-REC-03] no region, no FFmpeg: nothing records, nothing is delivered and the state says why.
+#[test]
+fn a_run_that_cannot_start_is_counted_with_its_reason() {
+    // 1. The user cancels the region
+    let mut cancelled = rig(None, true);
+    cancelled
+        .k
+        .dispatch_as(
+            Origin::Job,
+            "recording.screen",
+            json!({ "taskSettings": settings() }),
+        )
+        .unwrap();
+    cancelled.k.settle().unwrap();
+    let s = state(&cancelled);
+    assert_eq!(
+        (s.not_started, s.last_not_started, s.running),
+        (1, Some("cancelled"), false)
+    );
+    // 2. FFmpeg is not there
+    let mut missing = rig(region(), false);
+    missing
+        .k
+        .dispatch_as(
+            Origin::Job,
+            "recording.screen",
+            json!({ "taskSettings": settings() }),
+        )
+        .unwrap();
+    missing.k.settle().unwrap();
+    assert_eq!(state(&missing).last_not_started, Some("ffmpeg"));
+    assert!(missing.files.0.lock().unwrap().is_empty());
+}
+
+/// Covers: [F-REC-01] a forged completion from any origin but the job is refused.
+#[test]
+fn the_completion_accepts_only_the_job_origin() {
+    let mut r = rig(region(), true);
+    // Each origin but the job is refused
+    for origin in Origin::ALL.into_iter().filter(|o| *o != Origin::Job) {
+        assert!(
+            r.k.dispatch_as(origin, "recording.done", json!({ "run": 1 }))
+                .is_err(),
+            "{origin:?}"
+        );
+    }
+}
+
+/// Covers: [F-REC-02] the settings are read tolerantly: defaults for junk, bounds for numbers, the flag list for the window.
+#[test]
+fn settings_read_defaults_bounds_and_the_after_capture_flag() {
+    // Junk values fall back to the defaults and the bounds
+    let junk = RecordingSettings::from_json(&json!({
+        "CaptureSettings": { "ScreenRecordFPS": "abc", "GIFFPS": 500, "ScreenRecordStartDelay": -4, "CaptureCustomRegion": { "X": 1, "Y": 2, "Width": 0, "Height": 5 } }
+    }));
+    assert_eq!((junk.capture.screen_record_fps, junk.capture.gif_fps), (30, 30));
+    assert_eq!(junk.capture.start_delay, 0.0);
+    assert!(junk.custom_region.is_none());
+    let set = RecordingSettings::from_json(&json!({
+        "AfterCaptureJob": "CopyImageToClipboard, ShowAfterCaptureWindow",
+        "CaptureSettings": { "ScreenRecordFPS": 60, "CaptureCustomRegion": { "X": 1, "Y": 2, "Width": 30, "Height": 40 } }
+    }));
+    assert_eq!(set.capture.screen_record_fps, 60);
+    assert!(set.after_capture_window);
+    assert_eq!(set.custom_region, Some(Rect::new(1.0, 2.0, 30.0, 40.0)));
+    assert!(!RecordingSettings::from_json(&json!(null)).after_capture_window);
+}

@@ -24,6 +24,8 @@ mod test_remote;
 mod test_server;
 #[cfg(all(test, feature = "native-tests"))]
 mod tests;
+#[cfg(all(test, feature = "native-tests"))]
+mod tests_clients;
 
 pub use e2e::{E2E_UPLOAD_SERVER_VAR, MockHostHttpClient, mock_host_from_env, mock_url_of};
 pub use ftp::{NativeFtpClient, NativeFtpConfig};

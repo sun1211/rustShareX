@@ -95,7 +95,9 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a quick drag saves exactly the dragged rectangle | | | pass | not run | not run | 2026-11-28 |
+| an annotation drawn in the overlay is flattened into the saved file | | | pass | not run | not run | 2026-11-28 |
+| the overlay appears within 150 ms of the request | | | pass | not run | not run | 2026-11-28 |
 
 ## capture-scrolling  (Rust: apps/desktop/tests/e2e/capture_scrolling.rs · card R8-10 · $TS: apps/desktop/e2e/capture-scrolling.test.ts)
 
@@ -142,6 +144,8 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 | c03 the encoder choice shows its settings and a slow x264 preset warns | S-REC-03 F-REC-03 | Ignored: needs the screen recording options window (S-REC-03): B-36 | not run | not run | not run | |
 | c04 the advanced tab previews the generated command and custom commands make it editable | S-REC-03 F-REC-03 | Ignored: needs the screen recording options window (S-REC-03): B-36 | not run | not run | not run | |
 | c05 reset options asks first cancel keeps the choice and reset restores the encoding defaults but keeps the ffmpeg path | S-REC-03 F-REC-03 | Ignored: needs the screen recording options window (S-REC-03): B-36 | not run | not run | not run | |
+| stop keeps the recorded file and closes the bar (`recording_bar`, fake FFmpeg) | S-REC-01 | A custom-region recording starts, the bar shows Recording, Stop keeps the file under `<Documents>/ShareX/Screenshots` and the bar closes | pass | not run | not run | 2026-11-29 |
+| abort removes the recording and closes the bar (`recording_bar`, fake FFmpeg) | S-REC-01 | Abort leaves no file and the bar closes | pass | not run | not run | 2026-11-29 |
 | s com 02 o1 c01 c02 asks with the default value selected ok sends the typed value cancel ends the upload | S-COM-02 S-COM-03 F-CU-06 F-UI-20 | Ignored: needs the custom uploader running against the mock host with the input box: B-29 | not run | not run | not run | |
 | s com 03 c01 c02 shows the text read only copy all puts it on the clipboard | S-COM-02 S-COM-03 F-CU-06 F-UI-20 | Ignored: needs the custom uploader running against the mock host with the output box: B-29 | not run | not run | not run | |
 
@@ -1345,7 +1349,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| s cap 01 region capture overlay | | | pass | not run | not run | 2026-11-28 |
 
 ## visual-common  (Rust: apps/desktop/tests/e2e/visual_common.rs · card R5-16 · $TS: apps/desktop/e2e/visual-common.test.ts)
 
@@ -1636,3 +1640,49 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 |---|---|---|---|---|---|---|
 | a file opens the canvas with its bars | S-ED-02, F-ED-04 | the canvas, the File button and the bottom bar's Save are drawn | pass | not run | not run | 2026-11-28 |
 | a tool button click keeps the editor responsive | S-ED-02, F-ED-05 | clicking the Rectangle button leaves the canvas drawn | pass | not run | not run | 2026-11-28 |
+
+## ocr-packs  (Rust: apps/desktop/tests/e2e/ocr_packs.rs · card R9-01 · port of $TS ocr-packs.test.ts)
+
+| Test | Ids | Expectation | macOS | Windows | Linux | Last run |
+|---|---|---|---|---|---|---|
+| the first OCR without the English pack downloads it and a corrupt pack is refused | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | the pack request reaches the mock host; the checksum failure reason is shown and nothing is kept | pass | not run | not run | 2026-11-29 |
+| Manage languages lists every pack with its code, size and state, and the licence | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | 27 rows, Installed/Not installed, Download or Remove, sizes, licence text | pass | not run | not run | 2026-11-29 |
+| Download shows progress with the button disabled, then the refusal reason | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | "Downloading…" with the button disabled, then the row's refusal and the button back | pass | not run | not run | 2026-11-29 |
+| an HTTP error from the server is shown with its status | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | 503 shows "could not be downloaded (HTTP 503)" | pass | not run | not run | 2026-11-29 |
+| Remove deletes the pack from the Tessdata folder and brings Download back | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | the file is gone and Download returns | pass | not run | not run | 2026-11-29 |
+
+## tools-image-windows  (Rust: apps/desktop/tests/e2e/tools_image_windows.rs · card R9-02 · $TS: apps/desktop/e2e/tools-background-remover.test.ts)
+
+| Test | Ids | Expectation | macOS | Windows | Linux | Last run |
+|---|---|---|---|---|---|---|
+| the remover opens empty with its actions disabled | S-TOOL-BGREMOVER | empty remover: Browse enabled, run/save disabled | pass | not run | not run | 2026-11-29 |
+| browse loads the chosen picture | S-TOOL-BGREMOVER | Browse answered by the open dialog loads the picture | pass | not run | not run | 2026-11-29 |
+| a picture handed over by the job loads at once | S-TOOL-BGREMOVER | job file shows in the remover | pass | not run | not run | 2026-11-29 |
+| analyze opens empty and with a file | S-TOOL-ANALYZE | analyze window empty and with a job file | pass | not run | not run | 2026-11-29 |
+| the options window opens and cancel closes it | S-TOOL-ANALYZE | options opens; Cancel (pinned footer) closes it | pass | not run | not run | 2026-11-29 |
+
+## tools-screen-windows  (Rust: apps/desktop/tests/e2e/tools_screen_windows.rs · card R9-03 · $TS: apps/desktop/e2e/tools-color-picker.test.ts, tools-ruler.test.ts)
+
+| Test | Ids | Expectation | macOS | Windows | Linux | Last run |
+|---|---|---|---|---|---|---|
+| colour picker hex to boxes | S-COM-06 | typed hex fills the RGB boxes | pass | not run | not run | 2026-11-29 |
+| screen picker copies FFFFFF | S-CAP-02 | click on a white pixel copies FFFFFF | pass | not run | not run | 2026-11-29 |
+| ruler measures the stripe and box | S-TOOL-24 | ruler reports stripe and box size | pass | not run | not run | 2026-11-29 |
+| ruler drag, right-click remove and close | S-TOOL-24 | drag measures, right-click removes, Esc closes | pass | not run | not run | 2026-11-29 |
+| highlighter window opens and reports a refused start | S-TOOL-25 | macOS has no global mouse hook: refusal text shown | pass | not run | not run | 2026-11-29 |
+
+## video-tools  (Rust: apps/desktop/tests/e2e/video_tools.rs · card R8-10 · $TS: apps/desktop/e2e/cov-b-video-converter.test.ts)
+
+| Test | Ids | Expectation | macOS | Windows | Linux | Last run |
+|---|---|---|---|---|---|---|
+| idle window asks for a video, then a real conversion reports its output (real FFmpeg, Browse via the fake dialog) | S-TOOL-14, F-T-16 | idle status, quality slider, input chosen, folder and name replaced, `finished.mp4` written, status `Conversion complete: …` | pass | not run | not run | 2026-11-29 |
+| the gif maker creates a gif from two pictures | | | fail | not run | not run | 2026-11-29 |
+| the gif trimmer saves a cut of a chosen gif | | | pass | not run | not run | 2026-11-29 |
+| the idle window asks for a video and a conversion reports its output | | | pass | not run | not run | 2026-11-29 |
+| the player opens on a video and loads its length | | | pass | not run | not run | 2026-11-29 |
+| the thumbnailer creates files from a chosen video | | | pass | not run | not run | 2026-11-29 |
+| the trimmer saves a cut of a chosen video | | | pass | not run | not run | 2026-11-29 |
+
+## recording-bar  (Rust: apps/desktop/tests/e2e/recording_bar.rs · card R8-09 · $TS: apps/desktop/e2e/recording.test.ts)
+- 5 cases (stop, abort, controls/argv/pause-resume/concat, abort asks inline, restart): pass, macOS, 2026-11-29, `cargo test -p sharex-desktop --features e2e --test recording_bar -- --test-threads=1` = `5 passed; 0 failed` with the fake FFmpeg under the screen lock. A run beside another agent's load timed out once ("still busy: jobs"); the cases share one app and a failure cascades.
+- Not ported: start delay/countdown, GIF, recorder tray (no separate recorder tray in Rust), recording-options, recorder-setup, cov-b-recorder, cov-c-ffmpeg-options, ffmpeg-missing, w3-tools-b-ffmpeg-download.

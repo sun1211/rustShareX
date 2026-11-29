@@ -9,6 +9,11 @@ pub mod model;
 pub mod rules;
 pub mod shot;
 pub mod state;
+#[cfg(feature = "ui")]
+pub mod ui;
+
+/// The English strings of the auto capture window (Fluent).
+pub const AUTO_CAPTURE_EN: &str = include_str!("../i18n/en.ftl");
 
 pub use model::{AutoCaptureOptions, Region, ShotKind};
 pub use shot::{Shot, ShotError, ShotSink};

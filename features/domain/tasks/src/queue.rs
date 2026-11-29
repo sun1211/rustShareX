@@ -340,6 +340,14 @@ impl Queue {
         if let Some(v) = &p.host {
             rec.result.host = Some(v.clone());
         }
+        // The destination's response text.
+        if let Some(v) = &p.response {
+            rec.result.response = Some(v.clone());
+        }
+        // Whether the after-upload window opens.
+        if let Some(v) = p.show_window {
+            rec.result.show_window = v;
+        }
         // Whether a URL is promised.
         if let Some(v) = p.url_expected {
             rec.url_expected = v;

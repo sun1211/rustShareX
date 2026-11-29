@@ -81,6 +81,8 @@ pub(crate) struct Slot {
     pub edited: Option<Arc<RgbaImage>>,
     /// The encoded picture, once the encode step ran.
     pub encoded: Option<Encoded>,
+    /// Title and process of the captured window, when the capture was a window.
+    pub window: Option<(String, String)>,
 }
 
 /// The shared pipeline handle.
@@ -172,8 +174,21 @@ impl Pipeline {
                 image: Arc::new(image),
                 edited: None,
                 encoded: None,
+                window: None,
             },
         );
+    }
+
+    /// The window a capture shows: it names the file.
+    pub fn put_window(&self, task: TaskId, title: Option<String>, process: Option<String>) {
+        // Only a capture of a window has a title or a process
+        if title.is_none() && process.is_none() {
+            return;
+        }
+        // Without pixels there is no task to name
+        if let Some(slot) = self.slots().get_mut(&task.0) {
+            slot.window = Some((title.unwrap_or_default(), process.unwrap_or_default()));
+        }
     }
 
     /// The editor's result for the annotate step of `task`.

@@ -6,7 +6,6 @@
 //! the `media-protocol` URL scheme are not here: they belong to the decoder card (see the R8-08 handoff).
 
 use serde::{Deserialize, Serialize};
-use sx_contracts::origin::Origin;
 use sx_kernel::{Command, CommandError, CommandMeta, Ctx, Feature, FeatureKind, InstallError, Installer};
 
 /// Seconds a left/right key seeks.
@@ -75,6 +74,8 @@ pub struct PlayerState {
     pub volume: f64,
     /// Fullscreen.
     pub fullscreen: bool,
+    /// How many times a video was opened; the window opens on each.
+    pub opens: u64,
 }
 
 impl Default for PlayerState {
@@ -89,6 +90,7 @@ impl Default for PlayerState {
             muted: false,
             volume: 1.0,
             fullscreen: false,
+            opens: 0,
         }
     }
 }
@@ -134,14 +136,6 @@ impl Feature for VideoPlayer {
 /// Metadata of a window command.
 fn meta(label: &'static str) -> CommandMeta {
     CommandMeta::new(label)
-}
-
-/// Metadata of a report only the decoder job sends.
-fn meta_job(label: &'static str) -> CommandMeta {
-    CommandMeta {
-        origins: &[Origin::Job],
-        ..CommandMeta::new(label)
-    }
 }
 
 /// For commands without parameters.
@@ -190,6 +184,7 @@ impl Command for Open {
             s.playing = false;
             s.time = 0.0;
             s.length = 0.0;
+            s.opens = s.opens.saturating_add(1);
         })
     }
 }
@@ -201,7 +196,7 @@ pub struct LoadedParams {
     pub length: f64,
 }
 
-/// The decoder knows the length: the loading hint goes.
+/// The decoder knows the length: the loading hint goes (the window's probe reports it, so the UI may send it).
 pub struct Loaded;
 
 impl Command for Loaded {
@@ -210,7 +205,7 @@ impl Command for Loaded {
     type Output = ();
 
     fn metadata() -> CommandMeta {
-        meta_job("cmd.video_player.loaded")
+        meta("cmd.video_player.loaded")
     }
 
     fn run(ctx: &mut Ctx, p: LoadedParams) -> Result<(), CommandError> {
@@ -260,7 +255,7 @@ impl Command for SetPlaying {
     type Output = ();
 
     fn metadata() -> CommandMeta {
-        meta_job("cmd.video_player.set_playing")
+        meta("cmd.video_player.set_playing")
     }
 
     fn run(ctx: &mut Ctx, p: PlayingParams) -> Result<(), CommandError> {

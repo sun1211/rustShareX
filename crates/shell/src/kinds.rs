@@ -1,4 +1,4 @@
-//! The 80 window kinds of the shell and their static data (architect §7.10, App. B §3).
+//! The 83 window kinds of the shell and their static data (architect §7.10, App. B §3).
 //!
 //! Original: none (WinForms forms). Ported from: `$TS packages/ui-dom/src/windows/registry.ts` (`WINDOW_KINDS`,
 //! `windowKindFromSearch`). The ids are the `$TS` kinds, so an E2E `openWindow("<kind>")` maps one to one. The
@@ -80,6 +80,9 @@ window_kinds! {
     AfterUpload => ("after-upload", "s-pipe-03", Tool, 560, 420),
     Response => ("response", "s-dest-05", Tool, 640, 480),
     Drop => ("drop", "s-shell-11", Tool, 256, 256),
+    ClipboardUpload => ("clipboard-upload", "s-upl-01", Tool, 620, 500),
+    UrlUpload => ("url-upload", "s-upl-02", Tool, 620, 260),
+    TextUpload => ("text-upload", "s-upl-04", Tool, 680, 560),
     RemoteStorage => ("remote-storage", "s-dest-07", Normal, 900, 600),
     VideoConverter => ("video-converter", "s-tool-14", Tool, 760, 640),
     VideoTrimmer => ("video-trimmer", "s-tool-15", Tool, 900, 640),
@@ -118,14 +121,14 @@ window_kinds! {
     DirectoryIndexer => ("directory-indexer", "s-tool-21", Tool, 760, 560),
     MetadataTool => ("metadata-tool", "s-tool-12", Tool, 760, 560),
     HashChecker => ("hash-checker", "s-tool-20", Tool, 760, 560),
-    ScrollingCapture => ("scrolling-capture", "s-cap-03", Tool, 520, 420),
+    ScrollingCapture => ("scrolling-capture", "s-cap-03", Tool, 520, 620),
     ScrollBorder => ("scroll-border", "s-cap-04", Overlay, 800, 600),
-    FfmpegOptions => ("ffmpeg-options", "s-rec-03", Tool, 720, 560),
+    FfmpegOptions => ("ffmpeg-options", "s-rec-03", Tool, 940, 720),
     GifMaker => ("gif-maker", "s-tool-18", Tool, 760, 640),
     GifTrimmer => ("gif-trimmer", "s-tool-19", Tool, 900, 640),
     RecorderBorder => ("recorder-border", "s-rec-01a", Overlay, 800, 600),
     RecorderBar => ("recorder-bar", "s-rec-01", Tool, 420, 64),
-    RecorderSetup => ("recorder-setup", "s-rec-02", Tool, 520, 140),
+    RecorderSetup => ("recorder-setup", "s-rec-02", Tool, 800, 140),
     InspectPicker => ("inspect-picker", "s-tool-23a", Overlay, 800, 600),
     AutoCapture => ("auto-capture", "s-cap-05", Tool, 520, 420),
     Downloader => ("downloader", "s-com-09", Tool, 560, 310),

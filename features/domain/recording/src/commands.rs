@@ -1,0 +1,735 @@
+//! The recording commands (architect §7.1): one start command per `HotkeyType` recording job, plus stop, pause and
+//! abort, and the job completion. A recording is one long job; its state lives in the [`Recorder`], the slice only
+//! tells what the last run did. The finished file becomes a `FileCaptured` event, which the tasks feature turns into
+//! `tasks.start_file` (never lost, convention §11.4).
+//!
+//! Original: `ScreenRecordManager` and the recording `HotkeyType` jobs. Ported from: `$TS packages/core/src/services/
+//! recording-service.ts` (`start`, `toggle`, `stop`, `pause`, `abort`) and the hotkey routing of `app-service.ts`.
+
+use crate::ffmpeg::state::{FfmpegDeps, FfmpegSettings};
+use crate::recorder::{NotStarted, Note, Outcome, Recorder, RecorderConfig, RecorderHost, StartMethod};
+use crate::settings::RecordingSettings;
+use serde::{Deserialize, Serialize, Serializer};
+use serde_json::{Value, json};
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+use sx_contracts::events::Event;
+use sx_contracts::events::capture::FileCaptured;
+use sx_contracts::ids::TaskId;
+use sx_contracts::origin::Origin;
+use sx_contracts::shared::task_list::TaskList;
+use sx_geometry::{Physical, Rect};
+use sx_kernel::jobs::{JobSpec, Pool};
+use sx_kernel::{Command, CommandError, CommandMeta, CommandRequest, Ctx, InstallError, Installer};
+use sx_recording_model::plan::RecordingOutput;
+use sx_recording_model::state_machine::{RecorderState, is_recording_active};
+
+/// What the recorder asks the app, plus the two things the commands need to see of a run: the rectangle of the
+/// settings' custom region and the file the recorder handed to the file task.
+pub struct Relay {
+    app: Arc<dyn RecorderHost>,
+    custom: Mutex<Option<Rect<Physical>>>,
+    delivered: Mutex<Option<String>>,
+}
+
+impl Relay {
+    /// A relay over the app's host.
+    pub fn new(app: Arc<dyn RecorderHost>) -> Self {
+        Self {
+            app,
+            custom: Mutex::default(),
+            delivered: Mutex::default(),
+        }
+    }
+
+    /// Sets the custom region of the run that starts now.
+    fn set_custom(&self, rect: Option<Rect<Physical>>) {
+        *self.custom.lock().unwrap_or_else(PoisonError::into_inner) = rect;
+    }
+
+    /// Takes the file the recorder delivered.
+    fn take_delivered(&self) -> Option<String> {
+        self.delivered
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
+    }
+}
+
+impl RecorderHost for Relay {
+    fn pick_region(&self) -> Option<Rect<Physical>> {
+        self.app.pick_region()
+    }
+    fn active_window_rect(&self, client_area: bool) -> Option<Rect<Physical>> {
+        self.app.active_window_rect(client_area)
+    }
+    fn custom_region(&self) -> Option<Rect<Physical>> {
+        // The task settings own the custom region; the app's own one is the fallback
+        let own = *self.custom.lock().unwrap_or_else(PoisonError::into_inner);
+        own.or_else(|| self.app.custom_region())
+    }
+    fn virtual_screen(&self) -> Rect<Physical> {
+        self.app.virtual_screen()
+    }
+    fn confirm_abort(&self) -> bool {
+        self.app.confirm_abort()
+    }
+    fn review_after_capture(&self, file_name: &str) -> Option<String> {
+        self.app.review_after_capture(file_name)
+    }
+    fn run_file_job(&self, path: &str) {
+        // The completion command starts the task; remembering the file is all that happens here
+        *self.delivered.lock().unwrap_or_else(PoisonError::into_inner) = Some(path.to_owned());
+        self.app.run_file_job(path);
+    }
+    fn displays(&self) -> Vec<sx_recording_model::mac_screen::RecordingDisplay> {
+        self.app.displays()
+    }
+    fn screens(&self) -> Vec<sx_recording_model::devices::CatalogDevice> {
+        self.app.screens()
+    }
+}
+
+/// The host of an app that has none (the CLI, tests of other features): nothing can be picked, nothing is asked.
+pub struct HeadlessHost;
+
+impl RecorderHost for HeadlessHost {
+    fn pick_region(&self) -> Option<Rect<Physical>> {
+        None
+    }
+    fn active_window_rect(&self, _client_area: bool) -> Option<Rect<Physical>> {
+        None
+    }
+    fn custom_region(&self) -> Option<Rect<Physical>> {
+        None
+    }
+    fn virtual_screen(&self) -> Rect<Physical> {
+        Rect::new(0.0, 0.0, 1920.0, 1080.0)
+    }
+    fn confirm_abort(&self) -> bool {
+        true
+    }
+    fn review_after_capture(&self, file_name: &str) -> Option<String> {
+        Some(file_name.to_owned())
+    }
+    fn run_file_job(&self, _path: &str) {}
+}
+
+/// Everything a recording command reaches. Built by the feature; never written.
+pub struct RecordingDeps {
+    /// The platform pieces of the FFmpeg flow (locator, files, folders).
+    pub ffmpeg: Arc<FfmpegDeps>,
+    /// The one recorder of the app.
+    pub recorder: Arc<Recorder>,
+    /// The host the recorder talks to.
+    pub relay: Arc<Relay>,
+    /// Outcomes of finished runs waiting for their completion command.
+    pending: Mutex<HashMap<u64, Outcome>>,
+    next_run: AtomicU64,
+    next_task: AtomicU64,
+    /// What the recorder last told its listener; `recording.refresh` copies it into the state.
+    live: Arc<Mutex<Live>>,
+}
+
+/// The newest state, countdown second and second-pass percentage the recorder reported.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Live {
+    phase: RecorderState,
+    countdown: Option<u32>,
+    encoding: Option<f64>,
+}
+
+/// The name of a recorder state, as the state view shows it.
+fn phase_name(state: RecorderState) -> &'static str {
+    // One name per state
+    match state {
+        RecorderState::Idle => "idle",
+        RecorderState::BeforeStart => "before-start",
+        RecorderState::Countdown => "countdown",
+        RecorderState::Recording => "recording",
+        RecorderState::Paused => "paused",
+        RecorderState::Stopping => "stopping",
+        RecorderState::Encoding => "encoding",
+        RecorderState::Done => "done",
+        RecorderState::Aborted => "aborted",
+        RecorderState::Failed => "failed",
+    }
+}
+
+impl RecordingDeps {
+    /// Deps over the FFmpeg deps and the app's host.
+    pub fn new(ffmpeg: Arc<FfmpegDeps>, host: Arc<dyn RecorderHost>) -> Self {
+        let relay = Arc::new(Relay::new(host));
+        let recorder = Recorder::new(
+            Arc::clone(&ffmpeg.process),
+            Arc::clone(&ffmpeg.fs),
+            Arc::clone(&relay) as Arc<dyn RecorderHost>,
+        );
+        let live = Arc::new(Mutex::new(Live {
+            phase: RecorderState::Idle,
+            countdown: None,
+            encoding: None,
+        }));
+        let sink = Arc::clone(&live);
+        // The recorder reports from its own thread; the newest report waits here for the next refresh
+        recorder.subscribe(Arc::new(move |note| {
+            let mut live = sink.lock().unwrap_or_else(PoisonError::into_inner);
+            // Each note updates its own field; a new state clears the countdown and the percentage of the last one
+            match note {
+                Note::State(state) => {
+                    live.phase = state;
+                    live.countdown = None;
+                    live.encoding = None;
+                }
+                Note::Countdown(left) => live.countdown = Some(left),
+                Note::Encoding(percent) => live.encoding = Some(percent),
+            }
+        }));
+        Self {
+            ffmpeg,
+            recorder,
+            relay,
+            pending: Mutex::default(),
+            next_run: AtomicU64::new(1),
+            next_task: AtomicU64::new(1),
+            live,
+        }
+    }
+
+    /// The first free `ScreenRecording-N` path in the recordings folder (the extension is the plan's).
+    fn output_path(&self) -> PathBuf {
+        let folder = self.ffmpeg.paths.documents().join("ShareX").join("Screenshots");
+        // The folder may not exist yet; a failure shows later as FFmpeg's own error
+        let _ = self.ffmpeg.fs.create_dir_all(&folder);
+        // The first number whose every possible extension is free
+        (1..)
+            .map(|n| folder.join(format!("ScreenRecording-{n}")))
+            .find(|base| {
+                [
+                    "mp4", "mkv", "webm", "gif", "mov", "m4a", "mp3", "ogg", "wav", "flac",
+                ]
+                .iter()
+                .all(|ext| self.ffmpeg.fs.stat(&base.with_extension(ext)).is_err())
+            })
+            .unwrap_or_else(|| folder.join("ScreenRecording"))
+    }
+
+    /// The encoders `ffmpeg -encoders` lists; `None` when it cannot be asked.
+    fn encoders(&self, ffmpeg: &str) -> Option<std::collections::HashSet<String>> {
+        let request = sx_platform::process::SpawnRequest {
+            program: ffmpeg.to_owned(),
+            args: vec!["-hide_banner".to_owned(), "-encoders".to_owned()],
+            env: Vec::new(),
+            cwd: None,
+        };
+        let output = self.ffmpeg.process.spawn(request).ok()?.wait().ok()?;
+        // The list is on standard output; a failed run has none
+        (output.code == Some(0)).then(|| {
+            sx_ffmpeg::parse::parse_encoders(&String::from_utf8_lossy(&output.stdout))
+                .into_iter()
+                .collect()
+        })
+    }
+
+    /// The recorder config of one run.
+    fn config(&self, ctx_settings: &RecordingSettings, ffmpeg: Option<String>) -> RecorderConfig {
+        RecorderConfig {
+            ffmpeg,
+            options: ctx_settings.options.clone(),
+            capture: ctx_settings.capture.clone(),
+            platform: self.ffmpeg.os,
+            output_path: self.output_path().to_string_lossy().into_owned(),
+            confirm_abort: ctx_settings.confirm_abort,
+            encoders: None,
+            after_capture_window: ctx_settings.after_capture_window,
+            client_area: ctx_settings.client_area,
+        }
+    }
+}
+
+/// Holds [`RecordingDeps`] in a slice so a command can reach them. Never written.
+#[derive(Clone)]
+pub struct RecordingEnv(pub Arc<RecordingDeps>);
+
+impl Serialize for RecordingEnv {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        // Nothing in the handles is worth showing
+        serializer.serialize_unit()
+    }
+}
+
+/// What the last run did; no path and no user content (convention §13).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecordingState {
+    /// A recording job is running.
+    pub running: bool,
+    /// Runs that delivered a file.
+    pub finished: u32,
+    /// Runs the user aborted.
+    pub aborted: u32,
+    /// Runs that failed.
+    pub failed: u32,
+    /// Runs that did not start (cancelled region, no FFmpeg, busy).
+    pub not_started: u32,
+    /// The reason of the last run that did not start: `busy`, `ffmpeg`, `cancelled` or `problem`.
+    pub last_not_started: Option<&'static str>,
+    /// The recorder's state: `idle`, `before-start`, `countdown`, `recording`, `paused`, `stopping`, `encoding`, ...
+    pub phase: &'static str,
+    /// Seconds left of the start delay.
+    pub countdown: Option<u32>,
+    /// How far the second pass of a GIF or two-pass recording is (0..=100).
+    pub encoding_percent: Option<u8>,
+    /// The text to show for the last failure or refusal (FFmpeg's own words, so it may name a path: not inspectable).
+    #[serde(skip)]
+    pub notice: Option<String>,
+}
+
+/// The state, countdown or second-pass percentage of the recording changed; the recorder bar redraws from it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RecordingProgress {
+    /// The recorder's state name.
+    pub phase: &'static str,
+    /// Seconds left of the start delay.
+    pub countdown: Option<u32>,
+    /// Second-pass percentage.
+    pub encoding_percent: Option<u8>,
+}
+
+impl Event for RecordingProgress {}
+
+/// A recording failed or was refused; the notifications feature shows the text (`showOutput` of the original).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecordingNotice {
+    /// What went wrong.
+    pub message: String,
+}
+
+impl Event for RecordingNotice {}
+
+/// Copies the recorder's newest report into the state and tells the listeners when it changed.
+pub struct Refresh;
+
+impl Command for Refresh {
+    const ID: &'static str = "recording.refresh";
+    type Params = NoParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.recording.refresh")
+    }
+
+    fn run(ctx: &mut Ctx, _p: NoParams) -> Result<(), CommandError> {
+        let deps = Arc::clone(&ctx.read::<RecordingEnv>()?.0);
+        let live = *deps.live.lock().unwrap_or_else(PoisonError::into_inner);
+        let percent = live.encoding.map(|p| p.clamp(0.0, 100.0).round() as u8);
+        let phase = phase_name(live.phase);
+        // Only a change is written and announced
+        let changed = ctx.write::<RecordingState, _>(|s| {
+            let same = s.phase == phase && s.countdown == live.countdown && s.encoding_percent == percent;
+            s.phase = phase;
+            s.countdown = live.countdown;
+            s.encoding_percent = percent;
+            !same
+        })?;
+        // The bar redraws from the event
+        if changed {
+            ctx.emit(RecordingProgress {
+                phase,
+                countdown: live.countdown,
+                encoding_percent: percent,
+            });
+        }
+        Ok(())
+    }
+}
+
+/// Origins of a completion command: only the job that ends.
+const JOB_ONLY: &[Origin] = &[Origin::Job];
+
+/// Parameters of every start command.
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StartParams {
+    /// The effective task settings; a job request names them `taskSettings`.
+    #[serde(default, alias = "taskSettings")]
+    pub settings: Value,
+}
+
+/// No parameters.
+#[derive(Deserialize, Serialize)]
+pub struct NoParams {}
+
+/// The answer of a start command.
+#[derive(Serialize)]
+pub struct Started {
+    /// Key of the run; `None` when a toggle only stopped the running recording.
+    pub run: Option<u64>,
+}
+
+/// Starts (or, for a toggle while recording, stops) one recording.
+fn start(
+    ctx: &mut Ctx,
+    method: StartMethod,
+    output: RecordingOutput,
+    toggle: bool,
+    p: StartParams,
+) -> Result<Started, CommandError> {
+    let deps = Arc::clone(&ctx.read::<RecordingEnv>()?.0);
+    // The second press of a toggle hotkey stops the running recording
+    if toggle && is_recording_active(deps.recorder.state()) {
+        deps.recorder.stop();
+        return Ok(Started { run: None });
+    }
+    let settings = RecordingSettings::from_json(&p.settings);
+    let fallback = ctx.read::<FfmpegSettings>().cloned().unwrap_or_default();
+    let run = deps.next_run.fetch_add(1, Ordering::Relaxed);
+    ctx.write::<RecordingState, _>(|s| s.running = true)?;
+    ctx.request_job(JobSpec {
+        pool: Pool::Io,
+        key: None,
+        group: None,
+        name: "recording.run",
+        run: Box::new(move |_env| {
+            // FFmpeg is found here, where the probe may take a moment: the settings' own path first
+            let status = deps.ffmpeg.locator().check(
+                settings.options.override_cli_path || fallback.override_path,
+                // // The settings' own path wins over the one the FFmpeg options window chose
+                // The settings' own path wins over the one the FFmpeg options window chose
+                if settings.options.override_cli_path {
+                    &settings.options.cli_path
+                } else {
+                    &fallback.cli_path
+                },
+            );
+            // Only a working FFmpeg is passed on; the recorder reports the rest as "no FFmpeg"
+            let path = match status {
+                crate::ffmpeg::locate::FfmpegStatus::Ready { path, .. } => Some(path),
+                crate::ffmpeg::locate::FfmpegStatus::Missing
+                | crate::ffmpeg::locate::FfmpegStatus::Unusable { .. } => None,
+            };
+            deps.relay.set_custom(settings.custom_region);
+            let mut config = deps.config(&settings, path);
+            // The hardware encoders this FFmpeg lists are only needed when the settings ask for one
+            if settings.capture.require_hardware_encoder {
+                config.encoders = config.ffmpeg.as_deref().and_then(|ffmpeg| deps.encoders(ffmpeg));
+            }
+            // Blocks until the recording ends
+            let outcome = deps.recorder.start(method, output, &config);
+            deps.pending
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .insert(run, outcome);
+            CommandRequest {
+                id: "recording.done".into(),
+                params: json!({ "run": run }),
+            }
+        }),
+        failure: CommandRequest {
+            id: "recording.done".into(),
+            params: json!({ "run": 0 }),
+        },
+    });
+    Ok(Started { run: Some(run) })
+}
+
+/// Declares the start command of one recording job.
+macro_rules! start_command {
+    ($name:ident, $id:literal, $label:literal, $method:expr, $output:expr, $toggle:expr) => {
+        #[doc = concat!("Records `", $id, "`.")]
+        pub struct $name;
+
+        impl Command for $name {
+            const ID: &'static str = $id;
+            type Params = StartParams;
+            type Output = Started;
+
+            fn metadata() -> CommandMeta {
+                CommandMeta::new($label)
+            }
+
+            fn run(ctx: &mut Ctx, p: StartParams) -> Result<Started, CommandError> {
+                start(ctx, $method, $output, $toggle, p)
+            }
+        }
+    };
+}
+
+start_command!(
+    Screen,
+    "recording.screen",
+    "cmd.recording.screen",
+    StartMethod::Region,
+    RecordingOutput::Video,
+    false
+);
+start_command!(
+    ScreenActiveWindow,
+    "recording.screen_active_window",
+    "cmd.recording.screen_active_window",
+    StartMethod::ActiveWindow,
+    RecordingOutput::Video,
+    false
+);
+start_command!(
+    ScreenCustomRegion,
+    "recording.screen_custom_region",
+    "cmd.recording.screen_custom_region",
+    StartMethod::CustomRegion,
+    RecordingOutput::Video,
+    false
+);
+start_command!(
+    ScreenStart,
+    "recording.screen_start",
+    "cmd.recording.screen_start",
+    StartMethod::LastRegion,
+    RecordingOutput::Video,
+    true
+);
+start_command!(
+    Gif,
+    "recording.gif",
+    "cmd.recording.gif",
+    StartMethod::Region,
+    RecordingOutput::Gif,
+    false
+);
+start_command!(
+    GifActiveWindow,
+    "recording.gif_active_window",
+    "cmd.recording.gif_active_window",
+    StartMethod::ActiveWindow,
+    RecordingOutput::Gif,
+    false
+);
+start_command!(
+    GifCustomRegion,
+    "recording.gif_custom_region",
+    "cmd.recording.gif_custom_region",
+    StartMethod::CustomRegion,
+    RecordingOutput::Gif,
+    false
+);
+start_command!(
+    GifStart,
+    "recording.gif_start",
+    "cmd.recording.gif_start",
+    StartMethod::LastRegion,
+    RecordingOutput::Gif,
+    true
+);
+
+/// Stops the running recording and keeps the file.
+pub struct Stop;
+
+impl Command for Stop {
+    const ID: &'static str = "recording.stop";
+    type Params = NoParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.recording.stop")
+    }
+
+    fn run(ctx: &mut Ctx, _p: NoParams) -> Result<(), CommandError> {
+        ctx.read::<RecordingEnv>()?.0.recorder.stop();
+        Ok(())
+    }
+}
+
+/// Pauses a recording, or resumes a paused one (the original hotkey is a toggle).
+pub struct Pause;
+
+impl Command for Pause {
+    const ID: &'static str = "recording.pause";
+    type Params = NoParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.recording.pause")
+    }
+
+    fn run(ctx: &mut Ctx, _p: NoParams) -> Result<(), CommandError> {
+        let recorder = Arc::clone(&ctx.read::<RecordingEnv>()?.0.recorder);
+        // One hotkey does both: a paused recording resumes, a recording one pauses
+        if recorder.state() == RecorderState::Paused {
+            recorder.resume();
+        } else {
+            recorder.pause();
+        }
+        Ok(())
+    }
+}
+
+/// Aborts the running recording and deletes every file; asks first when the setting says so.
+pub struct Abort;
+
+impl Command for Abort {
+    const ID: &'static str = "recording.abort";
+    type Params = NoParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.recording.abort")
+    }
+
+    fn run(ctx: &mut Ctx, _p: NoParams) -> Result<(), CommandError> {
+        let recorder = Arc::clone(&ctx.read::<RecordingEnv>()?.0.recorder);
+        // The question may stay open for a while, so it is asked on a job and not on the kernel's thread
+        ctx.request_job(JobSpec {
+            pool: Pool::Io,
+            key: None,
+            group: None,
+            name: "recording.abort",
+            run: Box::new(move |_env| {
+                recorder.abort(false);
+                // Run 0 never exists: the completion only closes the job
+                CommandRequest {
+                    id: "recording.done".into(),
+                    params: json!({ "run": 0 }),
+                }
+            }),
+            failure: CommandRequest {
+                id: "recording.done".into(),
+                params: json!({ "run": 0 }),
+            },
+        });
+        Ok(())
+    }
+}
+
+/// Parameters of the completion command.
+#[derive(Deserialize, Serialize)]
+pub struct DoneParams {
+    /// Key of the run.
+    pub run: u64,
+}
+
+/// The answer of `recording.done`.
+#[derive(Serialize)]
+pub struct Done {
+    /// The task the file became; `None` when nothing was delivered.
+    pub task: Option<u64>,
+}
+
+/// The reason text of a run that did not start.
+fn reason(why: &NotStarted) -> &'static str {
+    match why {
+        NotStarted::Busy => "busy",
+        NotStarted::Ffmpeg => "ffmpeg",
+        NotStarted::Cancelled => "cancelled",
+        NotStarted::Problem(_) => "problem",
+    }
+}
+
+/// The recording job ended: a delivered file becomes a `FileCaptured` event.
+pub struct RecordingDone;
+
+impl Command for RecordingDone {
+    const ID: &'static str = "recording.done";
+    type Params = DoneParams;
+    type Output = Done;
+
+    fn metadata() -> CommandMeta {
+        CommandMeta {
+            origins: JOB_ONLY,
+            ..CommandMeta::new("cmd.recording.done")
+        }
+    }
+
+    fn run(ctx: &mut Ctx, p: DoneParams) -> Result<Done, CommandError> {
+        let deps = Arc::clone(&ctx.read::<RecordingEnv>()?.0);
+        let outcome = deps
+            .pending
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&p.run);
+        // Run 0 (a closed control job) and a panicked job have no outcome: only the flag goes down
+        let Some(outcome) = outcome else {
+            // The flag stays up while a recording still runs (an abort job can end before it)
+            let idle = !is_recording_active(deps.recorder.state());
+            ctx.write::<RecordingState, _>(|s| s.running = s.running && !idle)?;
+            // Nothing to report for this key
+            return Ok(Done { task: None });
+        };
+        let delivered = deps.relay.take_delivered();
+        let mut task = None;
+        // Only a finished file starts a task; the other outcomes only count
+        match &outcome {
+            Outcome::Done { .. } => {
+                // The after-capture window's Cancel keeps the file but starts no task
+                if let Some(path) = delivered {
+                    // Above every id the list shows and every id given before
+                    let listed = ctx
+                        .read::<TaskList>()
+                        .ok()
+                        .and_then(|l| l.rows.iter().map(|r| r.id.0).max());
+                    let id = deps
+                        .next_task
+                        .load(Ordering::Relaxed)
+                        .max(listed.map_or(1, |m| m.saturating_add(1)))
+                        .max(1);
+                    deps.next_task.store(id.saturating_add(1), Ordering::Relaxed);
+                    ctx.emit(FileCaptured {
+                        task: TaskId(id),
+                        path,
+                    });
+                    task = Some(id);
+                }
+            }
+            Outcome::Aborted | Outcome::Failed { .. } | Outcome::NotStarted(_) => {}
+        }
+        // A failure or a refusal with a reason is shown to the user
+        let notice = match &outcome {
+            Outcome::Failed { message } | Outcome::NotStarted(NotStarted::Problem(message)) => {
+                Some(message.clone())
+            }
+            Outcome::Done { .. } | Outcome::Aborted | Outcome::NotStarted(_) => None,
+        };
+        // The text goes to the notifications feature
+        if let Some(message) = &notice {
+            ctx.emit(RecordingNotice {
+                message: message.clone(),
+            });
+        }
+        ctx.write::<RecordingState, _>(|s| {
+            s.running = false;
+            s.notice = notice;
+            // Each outcome has its own counter
+            match &outcome {
+                Outcome::Done { .. } => s.finished = s.finished.saturating_add(1),
+                Outcome::Aborted => s.aborted = s.aborted.saturating_add(1),
+                Outcome::Failed { .. } => s.failed = s.failed.saturating_add(1),
+                Outcome::NotStarted(why) => {
+                    s.not_started = s.not_started.saturating_add(1);
+                    s.last_not_started = Some(reason(why));
+                }
+            }
+        })?;
+        Ok(Done { task })
+    }
+}
+
+/// Registers every command of the recording runs.
+pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
+    // The eight start commands, one per recording job (video and GIF)
+    ins.command::<Screen>()?;
+    ins.command::<ScreenActiveWindow>()?;
+    ins.command::<ScreenCustomRegion>()?;
+    ins.command::<ScreenStart>()?;
+    ins.command::<Gif>()?;
+    ins.command::<GifActiveWindow>()?;
+    ins.command::<GifCustomRegion>()?;
+    ins.command::<GifStart>()?;
+    // The controls of the running recording
+    ins.command::<Stop>()?;
+    ins.command::<Pause>()?;
+    ins.command::<Abort>()?;
+    // The completion only the job may send
+    ins.command::<RecordingDone>()?;
+    ins.command::<Refresh>()?;
+    Ok(())
+}

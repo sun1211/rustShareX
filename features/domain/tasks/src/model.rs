@@ -63,6 +63,41 @@ pub enum TaskState {
     Completed,
 }
 
+impl TaskRecord {
+    /// A record with nothing done yet, for views and tests that fill in only what they read.
+    pub fn blank(id: TaskId, file_name: &str) -> Self {
+        Self {
+            id,
+            job: String::new(),
+            data_type: "image".to_owned(),
+            file_name: file_name.to_owned(),
+            plan: Plan::Fixed(Vec::new()),
+            steps: None,
+            cursor: 0,
+            state: TaskState::Queued,
+            epoch: 0,
+            in_flight: false,
+            retries: 0,
+            stop_requested: false,
+            errors: Vec::new(),
+            progress: 0,
+            status_text: String::new(),
+            file_path: None,
+            start_path: None,
+            volatile: false,
+            persisted: false,
+            recovery_name: None,
+            url_expected: false,
+            result: ResultInfo::default(),
+            answer: None,
+            question: None,
+            payload: Value::Null,
+            start_ms: None,
+            end_ms: None,
+        }
+    }
+}
+
 impl TaskState {
     /// The task ended; only retry (Failed/Stopped) or remove still apply.
     pub fn is_terminal(self) -> bool {
@@ -165,6 +200,10 @@ pub struct Patch {
     pub thumbnail_path: Option<String>,
     /// Uploader host.
     pub host: Option<String>,
+    /// The destination's raw response text (shown by the response window).
+    pub response: Option<String>,
+    /// The after-upload window is to open for this result.
+    pub show_window: Option<bool>,
     /// A URL was promised (errors are then forgiven when it exists).
     pub url_expected: Option<bool>,
     /// The file a paused step asks about (the file-exists question names the taken path).
@@ -244,6 +283,10 @@ pub struct ResultInfo {
     pub thumbnail_path: Option<String>,
     /// Uploader host.
     pub host: Option<String>,
+    /// The destination's raw response text.
+    pub response: Option<String>,
+    /// The after-upload window is to open for this result (`AfterUploadTasks.ShowAfterUploadWindow`).
+    pub show_window: bool,
 }
 
 /// What `tasks.add` needs to create a task.

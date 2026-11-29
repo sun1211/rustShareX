@@ -1,6 +1,6 @@
 //! Registers the pipeline's step executors and planners on the step registry.
 
-use crate::commands::{PLAN_FILE, PLAN_IMAGE};
+use crate::commands::{PLAN_FILE, PLAN_IMAGE, PLAN_UPLOAD_FILE};
 use crate::model::{StepReport, StepSpec};
 use crate::pipeline::plan::{plan_file_steps, plan_image_steps, plan_text_steps};
 use crate::pipeline::store::{Pipeline, PipelineHooks};
@@ -101,6 +101,21 @@ pub fn register(
             if p.upload_enabled() && s.flags().contains(AfterCaptureTasks::UPLOAD_IMAGE_TO_HOST) {
                 steps.push(StepSpec::new("upload"));
             }
+            steps
+        }),
+    )?;
+    let p = Arc::clone(pipe);
+    reg.register_planner(
+        PLAN_UPLOAD_FILE,
+        Arc::new(move |_| {
+            let s = p.settings();
+            let mut steps = Vec::new();
+            // A stale clipboard value must not look like the new result
+            if s.auto_clear_clipboard {
+                steps.push(StepSpec::new("clear-clipboard"));
+            }
+            // The user asked for the upload; nothing else runs
+            steps.push(StepSpec::new("upload"));
             steps
         }),
     )?;

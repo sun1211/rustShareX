@@ -1,0 +1,981 @@
+//! The upload windows that only ask or show: the manual uploads (S-UPL-01 clipboard, S-UPL-02 URL, S-UPL-03 Shorten URL,
+//! S-UPL-04 text), the response window (S-DEST-05), the server trust prompt (S-NEW-10) and the drop window (S-SHELL-11).
+//!
+//! Original: `ClipboardUploadWindow`, `UploadResponseForm`, `DropForm`. Ported from: `$TS
+//! packages/ui-dom/src/upload/{entry-windows,response-window,server-trust-prompt,drop-window}.tsx` and
+//! `packages/core/src/services/upload-windows.ts` (`responseViewOf`, `formatJsonText`, `formatXmlText`). Each window is a
+//! pure function from its view and state to the answer the user gave; none uploads by itself.
+
+use super::render::{Draw, render_heading};
+use egui::{Key, RichText, Ui};
+use sx_contracts::message::MessageArg;
+use sx_name_pattern::is_supported_input_url;
+use sx_ui_kit::a11y;
+use sx_ui_kit::widgets::{
+    ButtonVariant, TabSpec, TextAreaSpec, TextFieldSpec, TextKind, ToggleKind, button, tabs, text_area,
+    text_field, toggle,
+};
+
+/// The id of a widget of the window `window`: `s-upl-<window>-<parts…>`.
+fn wid(window: &str, parts: &[&str]) -> String {
+    let mut all = vec!["upl", window];
+    all.extend_from_slice(parts);
+    a11y::make_id(&all)
+}
+
+/// Cancel when Esc was pressed this frame.
+fn escape(ui: &Ui) -> bool {
+    ui.input(|i| i.key_pressed(Key::Escape))
+}
+
+// ---------------------------------------------------------------- clipboard upload (S-UPL-01)
+
+/// What the clipboard holds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ClipboardContent {
+    /// A picture of this size.
+    Image {
+        /// Width in pixels.
+        width: u32,
+        /// Height in pixels.
+        height: u32,
+    },
+    /// Text.
+    Text(String),
+    /// File paths.
+    Files(Vec<String>),
+    /// Nothing usable.
+    Empty,
+}
+
+/// How the clipboard window was answered.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ClipboardAnswer {
+    /// Upload (true) or cancel (false).
+    pub upload: bool,
+    /// The "don't show again" box.
+    pub dont_show_again: bool,
+}
+
+/// The summary line of the clipboard content.
+#[must_use]
+pub fn clipboard_summary(draw: &Draw<'_>, content: &ClipboardContent) -> String {
+    match content {
+        ClipboardContent::Image { width, height } => draw.i18n.tr_args(
+            "upl.clipboard.image",
+            &[
+                ("width", MessageArg::Text(width.to_string())),
+                ("height", MessageArg::Text(height.to_string())),
+            ],
+            None,
+        ),
+        // The original shows the plain length, with no digit grouping
+        ClipboardContent::Text(text) => draw.i18n.tr_args(
+            "upl.clipboard.text",
+            &[("length", MessageArg::Text(text.chars().count().to_string()))],
+            None,
+        ),
+        ClipboardContent::Files(files) => draw.i18n.tr_args(
+            "upl.clipboard.files",
+            &[("count", MessageArg::Text(files.len().to_string()))],
+            None,
+        ),
+        ClipboardContent::Empty => draw.i18n.tr("upl.clipboard.empty"),
+    }
+}
+
+/// The preview of the content: the text read-only, the file list, or the summary where there is nothing to show.
+fn render_clipboard_preview(ui: &mut Ui, draw: &Draw<'_>, content: &ClipboardContent, summary: &str) {
+    let label = draw.i18n.tr("upl.clipboard.heading");
+    match content {
+        ClipboardContent::Text(text) => render_clipboard_text(ui, draw, &label, text),
+        ClipboardContent::Files(files) => render_clipboard_files(ui, files),
+        ClipboardContent::Image { .. } | ClipboardContent::Empty => {
+            ui.label(RichText::new(summary).color(draw.theme.palette().text_secondary));
+        }
+    }
+}
+
+/// The clipboard text in a read-only area.
+fn render_clipboard_text(ui: &mut Ui, draw: &Draw<'_>, label: &str, text: &str) {
+    let spec = TextAreaSpec {
+        id: &wid("clipboard", &["preview", "text"]),
+        label,
+        hint: "",
+        rows: 10,
+        read_only: true,
+        mono: true,
+        enabled: true,
+        width: 460.0,
+    };
+    text_area(ui, draw.theme, &spec, &mut text.to_owned());
+}
+
+/// One line per file.
+fn render_clipboard_files(ui: &mut Ui, files: &[String]) {
+    // A file name per line
+    for file in files {
+        ui.label(file);
+    }
+}
+
+/// Draws the clipboard upload window; `dont_show` is the state of the box (only offered when `offer_box`).
+pub fn show_clipboard_upload(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    content: &ClipboardContent,
+    offer_box: bool,
+    dont_show: &mut bool,
+) -> Option<ClipboardAnswer> {
+    let summary = clipboard_summary(draw, content);
+    render_heading(ui, draw, &draw.i18n.tr("upl.clipboard.heading"), &summary);
+    render_clipboard_preview(ui, draw, content, &summary);
+    render_dont_show(ui, draw, offer_box, dont_show);
+    let upload = ui
+        .horizontal(|ui| {
+            let cancel = button(
+                ui,
+                draw.theme,
+                &wid("clipboard", &["cancel"]),
+                &draw.i18n.tr("upl.cancel"),
+                ButtonVariant::Default,
+                false,
+                true,
+            );
+            let upload = button(
+                ui,
+                draw.theme,
+                &wid("clipboard", &["upload"]),
+                &draw.i18n.tr("upl.upload"),
+                ButtonVariant::Default,
+                true,
+                *content != ClipboardContent::Empty,
+            );
+            (cancel.clicked(), upload.clicked())
+        })
+        .inner;
+    // Esc is a cancel
+    let cancelled = upload.0 || escape(ui);
+    let uploaded = upload.1;
+    let answer = |upload: bool| ClipboardAnswer {
+        upload,
+        dont_show_again: *dont_show,
+    };
+    uploaded
+        .then(|| answer(true))
+        .or_else(|| cancelled.then(|| answer(false)))
+}
+
+/// The "don't show this window again" box, offered by the main window's variant only.
+fn render_dont_show(ui: &mut Ui, draw: &Draw<'_>, offer: bool, on: &mut bool) {
+    // The other variants have no box
+    if offer {
+        toggle(
+            ui,
+            draw.theme,
+            &wid("clipboard", &["dontshow"]),
+            &draw.i18n.tr("upl.dontshow"),
+            on,
+            ToggleKind::Checkbox,
+            true,
+        );
+    }
+}
+
+// ---------------------------------------------------------------- URL upload and Shorten URL (S-UPL-02/03)
+
+/// What the URL window is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UrlPurpose {
+    /// Download the URL and upload the file (S-UPL-02).
+    Upload,
+    /// Shorten the URL (S-UPL-03).
+    Shorten,
+}
+
+/// How the URL window was answered.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum UrlAnswer {
+    /// The trimmed URL to use.
+    Submit(String),
+    /// Nothing.
+    Cancel,
+}
+
+/// The trimmed URL and whether it can be submitted.
+#[must_use]
+pub fn url_check(value: &str) -> (String, bool) {
+    let url = value.trim().to_owned();
+    let valid = is_supported_input_url(&url);
+    (url, valid)
+}
+
+/// Draws the URL window: the field, the error for typed unsupported text, Cancel and the action.
+pub fn show_url_upload(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    purpose: UrlPurpose,
+    value: &mut String,
+) -> Option<UrlAnswer> {
+    let key = match purpose {
+        UrlPurpose::Upload => "upload",
+        UrlPurpose::Shorten => "shorten",
+    };
+    let subtitle = match purpose {
+        UrlPurpose::Upload => draw.i18n.tr("upl.url.upload.prompt"),
+        UrlPurpose::Shorten => String::new(),
+    };
+    render_heading(
+        ui,
+        draw,
+        &draw.i18n.tr(&format!("upl.url.{key}.heading")),
+        &subtitle,
+    );
+    let (url, valid) = url_check(value);
+    // An empty field is not flagged; only typed, unsupported text is
+    let invalid = !url.is_empty() && !valid;
+    let label = draw.i18n.tr(&format!("upl.url.{key}.heading"));
+    let hint = draw.i18n.tr(&format!("upl.url.{key}.hint"));
+    let spec = TextFieldSpec {
+        id: &wid("url", &["input"]),
+        label: &label,
+        hint: &hint,
+        kind: TextKind::Single,
+        invalid,
+        enabled: true,
+        width: 460.0,
+    };
+    let field = text_field(ui, draw.theme, &spec, value);
+    // Enter submits a supported URL and does nothing for an unsupported one
+    let entered = field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) && valid;
+    render_url_error(ui, draw, invalid);
+    let (cancel, submit) = ui
+        .horizontal(|ui| {
+            let cancel = button(
+                ui,
+                draw.theme,
+                &wid("url", &["cancel"]),
+                &draw.i18n.tr("upl.cancel"),
+                ButtonVariant::Default,
+                false,
+                true,
+            );
+            let submit = button(
+                ui,
+                draw.theme,
+                &wid("url", &["submit"]),
+                &draw.i18n.tr(&format!("upl.url.{key}.action")),
+                ButtonVariant::Default,
+                true,
+                valid,
+            );
+            (cancel.clicked(), submit.clicked())
+        })
+        .inner;
+    // A submit wins over a cancel of the same frame
+    (submit || entered)
+        .then_some(UrlAnswer::Submit(url))
+        .or_else(|| (cancel || escape(ui)).then_some(UrlAnswer::Cancel))
+}
+
+/// The validation line under the field.
+fn render_url_error(ui: &mut Ui, draw: &Draw<'_>, invalid: bool) {
+    // Nothing to say about a valid or empty field
+    if invalid {
+        ui.label(RichText::new(draw.i18n.tr("upl.url.invalid")).color(draw.theme.palette().error));
+    }
+}
+
+// ---------------------------------------------------------------- text upload (S-UPL-04)
+
+/// How the text window was answered.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TextAnswer {
+    /// The text as typed.
+    Submit(String),
+    /// Nothing.
+    Cancel,
+}
+
+/// The digits of `n` grouped by thousands with commas (the original's `{0:N0}` in English).
+#[must_use]
+pub fn grouped(n: usize) -> String {
+    let digits = n.to_string();
+    let mut out = String::new();
+    // Walk the digits from the left, a comma before every group of three counted from the right
+    for (i, c) in digits.chars().enumerate() {
+        let left = digits.len() - i;
+        if i > 0 && left.is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// Draws the text window: the area, the character count, Cancel and Upload (disabled while empty).
+pub fn show_text_upload(ui: &mut Ui, draw: &Draw<'_>, text: &mut String) -> Option<TextAnswer> {
+    render_heading(
+        ui,
+        draw,
+        &draw.i18n.tr("upl.text.heading"),
+        &draw.i18n.tr("upl.text.prompt"),
+    );
+    let label = draw.i18n.tr("upl.text.heading");
+    let spec = TextAreaSpec {
+        id: &wid("text", &["input"]),
+        label: &label,
+        hint: "",
+        rows: 14,
+        read_only: false,
+        mono: true,
+        enabled: true,
+        width: 460.0,
+    };
+    text_area(ui, draw.theme, &spec, text);
+    ui.label(
+        RichText::new(draw.i18n.tr_args(
+            "upl.text.count",
+            &[("n", MessageArg::Text(grouped(text.chars().count())))],
+            None,
+        ))
+        .color(draw.theme.palette().text_secondary),
+    );
+    let (cancel, upload) = ui
+        .horizontal(|ui| {
+            let cancel = button(
+                ui,
+                draw.theme,
+                &wid("text", &["cancel"]),
+                &draw.i18n.tr("upl.cancel"),
+                ButtonVariant::Default,
+                false,
+                true,
+            );
+            let upload = button(
+                ui,
+                draw.theme,
+                &wid("text", &["upload"]),
+                &draw.i18n.tr("upl.upload"),
+                ButtonVariant::Default,
+                true,
+                !text.is_empty(),
+            );
+            (cancel.clicked(), upload.clicked())
+        })
+        .inner;
+    upload
+        .then(|| TextAnswer::Submit(text.clone()))
+        .or_else(|| (cancel || escape(ui)).then_some(TextAnswer::Cancel))
+}
+
+// ---------------------------------------------------------------- response window (S-DEST-05)
+
+/// What a response window shows, from whichever source recorded it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ResponseSource {
+    /// Shortened URL.
+    pub shortened_url: Option<String>,
+    /// Result URL.
+    pub url: Option<String>,
+    /// Thumbnail URL.
+    pub thumbnail_url: Option<String>,
+    /// Deletion URL.
+    pub deletion_url: Option<String>,
+    /// The errors of the task.
+    pub errors: Vec<String>,
+    /// HTTP status.
+    pub status: Option<u16>,
+    /// The URL the response came from.
+    pub response_url: Option<String>,
+    /// Response headers in order.
+    pub headers: Vec<(String, String)>,
+    /// Response body.
+    pub response_text: Option<String>,
+}
+
+/// The state of a response: ok, error, none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ResponseState {
+    /// A response came back.
+    Ok,
+    /// The task failed.
+    Error,
+    /// Nothing was recorded.
+    None,
+}
+
+/// The content of the response window.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ResponseView {
+    /// Which summary line applies.
+    pub state: ResponseState,
+    /// Shortened URL, empty when absent.
+    pub shortened_url: String,
+    /// Result URL.
+    pub url: String,
+    /// Thumbnail URL.
+    pub thumbnail_url: String,
+    /// Deletion URL.
+    pub deletion_url: String,
+    /// The error text.
+    pub error: String,
+    /// The URL the response came from.
+    pub response_url: String,
+    /// Status, URL, headers (redacted) and text as one block.
+    pub info_text: String,
+    /// The body.
+    pub response_text: String,
+}
+
+/// Whether a header carries credentials or a session (shown as `<redacted>`, convention §13).
+#[must_use]
+pub fn is_sensitive_header(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    // The fixed names, or an `x-` header that names a token, key or secret
+    matches!(
+        lower.as_str(),
+        "set-cookie" | "authorization" | "proxy-authenticate" | "www-authenticate"
+    ) || (lower.starts_with("x-") && ["token", "key", "secret"].iter().any(|word| lower.contains(word)))
+}
+
+/// Builds the response window's content; credentials in the headers are redacted.
+#[must_use]
+pub fn response_view_of(source: &ResponseSource) -> ResponseView {
+    // One "name: value" line per header, the value hidden when it is a credential
+    let headers: Vec<String> = source
+        .headers
+        .iter()
+        .map(|(name, value)| {
+            let shown = if is_sensitive_header(name) {
+                "<redacted>"
+            } else {
+                value
+            };
+            format!("{name}: {shown}")
+        })
+        .collect();
+    let has_response = source.response_text.is_some() || source.status.is_some();
+    let state = if !source.errors.is_empty() {
+        ResponseState::Error
+    } else if has_response {
+        ResponseState::Ok
+    } else {
+        ResponseState::None
+    };
+    let text = source.response_text.clone().unwrap_or_default();
+    let response_url = source.response_url.clone().unwrap_or_default();
+    let status = source.status.map(|s| s.to_string()).unwrap_or_default();
+    let mut info = vec![
+        format!("Status code: {status}"),
+        format!("Response URL: {response_url}"),
+        "Headers:".to_owned(),
+    ];
+    info.extend(headers);
+    info.extend([String::new(), "Response text:".to_owned(), text.clone()]);
+    ResponseView {
+        state,
+        shortened_url: source.shortened_url.clone().unwrap_or_default(),
+        url: source.url.clone().unwrap_or_default(),
+        thumbnail_url: source.thumbnail_url.clone().unwrap_or_default(),
+        deletion_url: source.deletion_url.clone().unwrap_or_default(),
+        error: source.errors.join("\n"),
+        response_url,
+        info_text: info.join("\n"),
+        response_text: text,
+    }
+}
+
+/// Pretty-prints JSON with two-space indents; `None` when the text is not JSON.
+#[must_use]
+pub fn format_json_text(text: &str) -> Option<String> {
+    let value: serde_json::Value = serde_json::from_str(text).ok()?;
+    serde_json::to_string_pretty(&value).ok()
+}
+
+/// Pretty-prints XML with two-space indents; `None` when the text cannot be split into balanced tags.
+#[must_use]
+pub fn format_xml_text(text: &str) -> Option<String> {
+    let trimmed = text.trim();
+    // Text that does not start with a tag is no markup
+    if !trimmed.starts_with('<') {
+        return None;
+    }
+    let mut lines: Vec<String> = Vec::new();
+    let mut depth: usize = 0;
+    let mut rest = trimmed;
+    // One token per step: a tag up to its `>`, or the text up to the next `<`
+    while !rest.is_empty() {
+        let is_tag = rest.starts_with('<');
+        let end = if is_tag {
+            rest.find('>').map(|i| i + 1)?
+        } else {
+            rest.find('<').unwrap_or(rest.len())
+        };
+        let token = &rest[..end];
+        rest = &rest[end..];
+        let closing = token.starts_with("</");
+        let self_contained = token.ends_with("/>") || token.starts_with("<?") || token.starts_with("<!");
+        // A closing tag with nothing open is not well-formed
+        if closing && depth == 0 {
+            return None;
+        }
+        // Closing tags outdent before they print
+        if closing {
+            depth -= 1;
+        }
+        let piece = token.trim();
+        // Whitespace between tags carries nothing
+        if !piece.is_empty() {
+            lines.push(format!("{}{piece}", "  ".repeat(depth)));
+        }
+        // Opening tags indent what follows
+        if is_tag && !closing && !self_contained {
+            depth += 1;
+        }
+    }
+    // Tags left open are not well-formed
+    (depth == 0).then(|| lines.join("\n"))
+}
+
+/// The open section and the editable body of the response window.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ResponseUiState {
+    /// 0 Result, 1 Response info, 2 Response text.
+    pub section: usize,
+    /// The body as shown (formatting replaces it).
+    pub text: String,
+    /// "Formatting failed." after a rejected format.
+    pub message: String,
+}
+
+impl ResponseUiState {
+    /// A fresh state on the Result section.
+    #[must_use]
+    pub fn new(view: &ResponseView) -> Self {
+        Self {
+            section: 0,
+            text: view.response_text.clone(),
+            message: String::new(),
+        }
+    }
+}
+
+/// What the user asked of the response window.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ResponseAnswer {
+    /// Copy this text.
+    Copy(String),
+    /// Open the task's URL (`tasks.action open-url`).
+    OpenUrl,
+    /// Open the URL the response came from.
+    OpenResponseUrl,
+}
+
+/// The summary under the heading.
+fn response_summary(draw: &Draw<'_>, state: ResponseState) -> String {
+    match state {
+        ResponseState::Ok => draw.i18n.tr("resp.summary.ok"),
+        ResponseState::Error => draw.i18n.tr("resp.summary.error"),
+        ResponseState::None => draw.i18n.tr("resp.summary.none"),
+    }
+}
+
+/// One small button of the response window; true when clicked.
+fn response_button(ui: &mut Ui, draw: &Draw<'_>, id: &str, key: &str, enabled: bool) -> bool {
+    button(
+        ui,
+        draw.theme,
+        &wid("response", &[id]),
+        &draw.i18n.tr(key),
+        ButtonVariant::Default,
+        false,
+        enabled,
+    )
+    .clicked()
+}
+
+/// One URL of the Result panel: its label and value, nothing when absent. True when its Copy button was clicked.
+fn render_response_url(ui: &mut Ui, draw: &Draw<'_>, label_key: &str, value: &str) {
+    // The original shows only the values that exist
+    if value.is_empty() {
+        return;
+    }
+    ui.label(RichText::new(draw.i18n.tr(label_key)).color(draw.theme.palette().text_secondary));
+    ui.label(RichText::new(value).monospace());
+}
+
+/// The Result panel: the copy row, the URLs and the error.
+fn render_result_panel(ui: &mut Ui, draw: &Draw<'_>, view: &ResponseView) -> Vec<ResponseAnswer> {
+    let mut answers = Vec::new();
+    // The design's action row: Copy URL, Copy shortened URL, Open URL, Copy thumbnail URL, Copy deletion URL
+    ui.horizontal_wrapped(|ui| {
+        let copies = [
+            ("url", "resp.copy.url", &view.url),
+            ("shortenedurl", "resp.copy.shortened", &view.shortened_url),
+        ];
+        render_copy_buttons(ui, draw, &copies, &mut answers);
+        // Open URL only makes sense with a URL
+        let has_url = !view.url.is_empty() || !view.shortened_url.is_empty();
+        if has_url && response_button(ui, draw, "open-url", "resp.open.url", true) {
+            answers.push(ResponseAnswer::OpenUrl);
+        }
+        let more = [
+            ("thumbnailurl", "resp.copy.thumbnail", &view.thumbnail_url),
+            ("deletionurl", "resp.copy.deletion", &view.deletion_url),
+        ];
+        render_copy_buttons(ui, draw, &more, &mut answers);
+    });
+    render_response_url(ui, draw, "resp.shortened.url", &view.shortened_url);
+    render_response_url(ui, draw, "resp.url", &view.url);
+    render_response_url(ui, draw, "resp.thumbnail.url", &view.thumbnail_url);
+    render_response_url(ui, draw, "resp.deletion.url", &view.deletion_url);
+    render_response_error(ui, draw, &view.error);
+    answers
+}
+
+/// The Copy buttons of the URLs that exist.
+fn render_copy_buttons(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    copies: &[(&str, &str, &String)],
+    answers: &mut Vec<ResponseAnswer>,
+) {
+    // Absent URLs have no button
+    for (id, key, value) in copies {
+        if !value.is_empty() && response_button(ui, draw, &format!("copy-{id}"), key, true) {
+            answers.push(ResponseAnswer::Copy((*value).clone()));
+        }
+    }
+}
+
+/// The error line; only a failed task has one.
+fn render_response_error(ui: &mut Ui, draw: &Draw<'_>, error: &str) {
+    // No error, no line
+    if !error.is_empty() {
+        ui.label(
+            RichText::new(format!("{} {error}", draw.i18n.tr("resp.error")))
+                .color(draw.theme.palette().error),
+        );
+    }
+}
+
+/// The info panel: Copy response info, Open response URL and the read-only text.
+fn render_info_panel(ui: &mut Ui, draw: &Draw<'_>, view: &ResponseView) -> Vec<ResponseAnswer> {
+    let mut answers = Vec::new();
+    ui.horizontal(|ui| {
+        if response_button(ui, draw, "copy-info", "resp.copy.info", true) {
+            answers.push(ResponseAnswer::Copy(view.info_text.clone()));
+        }
+        // The response URL may be unknown
+        if response_button(
+            ui,
+            draw,
+            "open-response-url",
+            "resp.open.response.url",
+            !view.response_url.is_empty(),
+        ) {
+            answers.push(ResponseAnswer::OpenResponseUrl);
+        }
+    });
+    let label = draw.i18n.tr("resp.section.info");
+    let spec = TextAreaSpec {
+        id: &wid("response", &["info", "text"]),
+        label: &label,
+        hint: "",
+        rows: 16,
+        read_only: true,
+        mono: true,
+        enabled: true,
+        width: 520.0,
+    };
+    text_area(ui, draw.theme, &spec, &mut view.info_text.clone());
+    answers
+}
+
+/// The text panel: the format buttons, Copy response and the editable body.
+fn render_text_panel(ui: &mut Ui, draw: &Draw<'_>, state: &mut ResponseUiState) -> Vec<ResponseAnswer> {
+    let mut answers = Vec::new();
+    ui.horizontal_wrapped(|ui| {
+        // A text the formatter rejects stays as it is and says so
+        if response_button(ui, draw, "format-json", "resp.format.json", true) {
+            apply_format(draw, state, format_json_text(&state.text));
+        }
+        if response_button(ui, draw, "format-xml", "resp.format.xml", true) {
+            apply_format(draw, state, format_xml_text(&state.text));
+        }
+        if response_button(ui, draw, "copy-text", "resp.copy.response", true) {
+            answers.push(ResponseAnswer::Copy(state.text.clone()));
+        }
+        ui.label(RichText::new(&state.message).color(draw.theme.palette().error));
+    });
+    let label = draw.i18n.tr("resp.section.text");
+    let spec = TextAreaSpec {
+        id: &wid("response", &["text"]),
+        label: &label,
+        hint: "",
+        rows: 18,
+        read_only: false,
+        mono: true,
+        enabled: true,
+        width: 520.0,
+    };
+    text_area(ui, draw.theme, &spec, &mut state.text);
+    answers
+}
+
+/// Puts a formatted body in the state, or the failure message when the formatter refused.
+fn apply_format(draw: &Draw<'_>, state: &mut ResponseUiState, formatted: Option<String>) {
+    match formatted {
+        Some(text) => {
+            state.message.clear();
+            state.text = text;
+        }
+        None => state.message = draw.i18n.tr("resp.format.failed"),
+    }
+}
+
+/// Draws the response window; returns what the user asked for.
+pub fn show_response(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    view: &ResponseView,
+    state: &mut ResponseUiState,
+) -> Vec<ResponseAnswer> {
+    render_heading(
+        ui,
+        draw,
+        &draw.i18n.tr("resp.heading"),
+        &response_summary(draw, view.state),
+    );
+    let labels = ["result", "info", "text"].map(|s| draw.i18n.tr(&format!("resp.section.{s}")));
+    let ids = ["result", "info", "text"].map(|s| wid("response", &["nav", s]));
+    let specs: Vec<TabSpec<'_>> = ids
+        .iter()
+        .zip(&labels)
+        .map(|(id, label)| TabSpec {
+            id,
+            label,
+            enabled: true,
+        })
+        .collect();
+    tabs(
+        ui,
+        draw.theme,
+        &wid("response", &["nav"]),
+        &draw.i18n.tr("resp.heading"),
+        &specs,
+        &mut state.section,
+    );
+    render_response_panel(ui, draw, view, state)
+}
+
+/// The panel of the open section.
+fn render_response_panel(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    view: &ResponseView,
+    state: &mut ResponseUiState,
+) -> Vec<ResponseAnswer> {
+    match state.section {
+        0 => render_result_panel(ui, draw, view),
+        1 => render_info_panel(ui, draw, view),
+        _ => render_text_panel(ui, draw, state),
+    }
+}
+
+// ---------------------------------------------------------------- server trust prompt (S-NEW-10)
+
+/// Which identity differs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TrustKind {
+    /// An FTPS certificate.
+    FtpsCertificate,
+    /// An SSH host key.
+    SshHostKey,
+}
+
+/// What the trust prompt shows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TrustRequest {
+    /// Certificate or host key.
+    pub kind: TrustKind,
+    /// Server host.
+    pub host: String,
+    /// Server port.
+    pub port: u16,
+    /// SHA-256 fingerprint presented now.
+    pub fingerprint: String,
+    /// The fingerprint trusted before; `None` on a first connection.
+    pub pinned: Option<String>,
+    /// Certificate subject.
+    pub subject: Option<String>,
+    /// Certificate issuer.
+    pub issuer: Option<String>,
+    /// Certificate valid from.
+    pub valid_from: Option<String>,
+    /// Certificate valid to.
+    pub valid_to: Option<String>,
+}
+
+/// The rows of the prompt as (id, translated label, value); absent fields are skipped.
+fn trust_rows(draw: &Draw<'_>, request: &TrustRequest) -> Vec<(&'static str, String, String)> {
+    // Both dates are needed for a validity range
+    let validity = match (&request.valid_from, &request.valid_to) {
+        (Some(from), Some(to)) => Some(draw.i18n.tr_args(
+            "trust.valid.range",
+            &[
+                ("from", MessageArg::Text(from.clone())),
+                ("to", MessageArg::Text(to.clone())),
+            ],
+            None,
+        )),
+        (Some(_), None) | (None, Some(_)) | (None, None) => None,
+    };
+    let rows = [
+        ("host", "trust.host", Some(request.host.clone())),
+        ("port", "trust.port", Some(request.port.to_string())),
+        (
+            "fingerprint",
+            "trust.fingerprint",
+            Some(request.fingerprint.clone()),
+        ),
+        ("pinned", "trust.pinned", request.pinned.clone()),
+        ("subject", "trust.subject", request.subject.clone()),
+        ("issuer", "trust.issuer", request.issuer.clone()),
+        ("validity", "trust.validity", validity),
+    ];
+    // Only the fields the server presented show
+    rows.into_iter()
+        .filter_map(|(id, key, value)| {
+            value
+                .filter(|v| !v.is_empty())
+                .map(|v| (id, draw.i18n.tr(key), v))
+        })
+        .collect()
+}
+
+/// The title: a first connection or a change.
+fn trust_title(draw: &Draw<'_>, request: &TrustRequest) -> String {
+    if request.pinned.is_none() {
+        draw.i18n.tr("trust.verify.title")
+    } else {
+        draw.i18n.tr("trust.changed.title")
+    }
+}
+
+/// The explanation, by first connection or change.
+fn trust_risk(draw: &Draw<'_>, request: &TrustRequest) -> String {
+    let what = match request.kind {
+        TrustKind::FtpsCertificate => draw.i18n.tr("trust.certificate"),
+        TrustKind::SshHostKey => draw.i18n.tr("trust.host.key"),
+    };
+    let key = if request.pinned.is_none() {
+        "trust.first.risk"
+    } else {
+        "trust.changed.risk"
+    };
+    draw.i18n.tr_args(key, &[("what", MessageArg::Text(what))], None)
+}
+
+/// Draws the trust prompt: `Some(true)` trusts and continues, `Some(false)` cancels the upload (also Esc).
+pub fn show_trust_prompt(ui: &mut Ui, draw: &Draw<'_>, request: &TrustRequest) -> Option<bool> {
+    render_heading(ui, draw, &trust_title(draw, request), &trust_risk(draw, request));
+    // One "label: value" line per row
+    for (id, label, value) in trust_rows(draw, request) {
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(label).color(draw.theme.palette().text_secondary));
+            let line = ui.label(RichText::new(value).monospace());
+            a11y::annotate(ui.ctx(), &line, &a11y::make_id(&["trust", id]));
+        });
+    }
+    let (cancel, trust) = ui
+        .horizontal(|ui| {
+            let cancel = button(
+                ui,
+                draw.theme,
+                &a11y::make_id(&["trust", "cancel"]),
+                &draw.i18n.tr("trust.cancel"),
+                ButtonVariant::Default,
+                false,
+                true,
+            );
+            // Cancel is the default: it takes the focus
+            cancel.request_focus();
+            let trust = button(
+                ui,
+                draw.theme,
+                &a11y::make_id(&["trust", "continue"]),
+                &draw.i18n.tr("trust.continue"),
+                ButtonVariant::Default,
+                true,
+                true,
+            );
+            (cancel.clicked(), trust.clicked())
+        })
+        .inner;
+    trust
+        .then_some(true)
+        .or_else(|| (cancel || escape(ui)).then_some(false))
+}
+
+// ---------------------------------------------------------------- drop window (S-SHELL-11)
+
+/// What was dropped on the window.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DroppedData {
+    /// File paths.
+    pub files: Vec<String>,
+    /// Plain text.
+    pub text: Option<String>,
+}
+
+impl DroppedData {
+    /// Whether the drop holds anything to upload.
+    #[must_use]
+    pub fn has_data(&self) -> bool {
+        !self.files.is_empty() || self.text.as_deref().is_some_and(|t| !t.is_empty())
+    }
+}
+
+/// What the drop window reported this frame.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DropEvent {
+    /// Something usable was dropped.
+    Dropped(DroppedData),
+    /// Esc closes the window.
+    Close,
+}
+
+/// The opacity (0-1) of the window: the hover setting while something is dragged over it, the idle one otherwise.
+#[must_use]
+pub fn drop_opacity(hover: bool, idle: u8, hovering: u8) -> f32 {
+    let value = if hover { hovering } else { idle };
+    f32::from(value) / 255.0
+}
+
+/// Draws the drop window and returns what happened. `idle` and `hovering` are the 0-255 settings.
+pub fn show_drop(ui: &mut Ui, draw: &Draw<'_>, idle: u8, hovering: u8) -> Option<DropEvent> {
+    let hover = ui.input(|i| !i.raw.hovered_files.is_empty());
+    let p = draw.theme.palette();
+    // Idle shows muted; something dragged over it shows the accent
+    let tone = if hover { p.text_link } else { p.text_tertiary };
+    let opacity = drop_opacity(hover, idle, hovering);
+    ui.set_opacity(opacity);
+    let label = ui.label(RichText::new(draw.i18n.tr("upl.drop.text")).color(tone));
+    a11y::annotate(ui.ctx(), &label, &a11y::make_id(&["upl", "drop", "label"]));
+    let dropped = ui.input(|i| DroppedData {
+        files: i
+            .raw
+            .dropped_files
+            .iter()
+            .map(|f| f.path().to_string_lossy().into_owned())
+            .collect(),
+        text: None,
+    });
+    // Esc closes; a drop without data does nothing
+    if escape(ui) {
+        return Some(DropEvent::Close);
+    }
+    dropped.has_data().then_some(DropEvent::Dropped(dropped))
+}

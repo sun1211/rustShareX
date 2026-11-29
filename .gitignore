@@ -32,3 +32,5 @@ spikes/*/fixtures/*.png
 fixtures/sxcu-public/
 .DS_Store
 scratch*
+.oracle-out/
+.ts-oracle-wt/

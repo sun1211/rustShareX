@@ -5,11 +5,14 @@
 //! are in `logic`, the data in `model`, the drawing in `render`, the commands in `events`; `window` connects them to
 //! the shell (answers go through `tasks.answer`).
 
+pub mod after_upload;
 pub mod events;
 pub mod logic;
 pub mod model;
 pub mod render;
 pub mod state;
+pub mod upload_shell;
+pub mod upload_windows;
 pub mod window;
 
 pub use crate::TASKS_EN;

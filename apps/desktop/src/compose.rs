@@ -6,9 +6,8 @@ use crate::capture_bridge::{CaptureBridge, DesktopWarmHost, pipeline_settings};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use sx_catalog::capabilities::{CapabilityTable, DesktopCapabilityInput, desktop_capabilities};
-use sx_catalog::{CatalogConfig, all};
+use sx_catalog::{CatalogConfig, all_with};
 use sx_contracts::os::Os;
-use sx_feature_auto_capture::{Shot, ShotError, ShotSink};
 use sx_feature_capture::warmup::{CaptureWarmup, WarmPlatform};
 use sx_feature_recording::ffmpeg::source::Arch;
 use sx_feature_settings::SettingsDeps;
@@ -42,19 +41,26 @@ pub struct Composed {
     pub pin: sx_feature_pin::PinHub,
     /// The viewer sessions the viewer window draws.
     pub viewer: sx_feature_viewer::ViewerHub,
+    /// The OCR sessions the OCR windows draw.
+    pub ocr: sx_feature_tools_data::OcrHost,
+    /// The QR, hash, metadata and indexer sessions their windows draw.
+    pub data_tools: sx_feature_tools_data::DataTools,
+    /// The image tools sessions the background remover and Analyze image windows draw.
+    pub image_tools: sx_feature_tools_image::host::ImageToolsHost,
+    /// The colour pickers, ruler and mouse highlighter.
+    pub screen_tools: sx_feature_tools_screen::host::ScreenToolsHost,
     /// The editor sessions the editor window draws.
     pub editor: sx_feature_editor::EditorHub,
     /// The effect presets of the settings the pipeline's effects step applies.
     pub presets: crate::effects_host::EffectPresets,
-}
-
-/// Delivers nothing: capture arrives with the screens that own it.
-struct NoCapture;
-
-impl ShotSink for NoCapture {
-    fn deliver(&self, _shot: Shot) -> Result<(), ShotError> {
-        Err(ShotError::Deliver)
-    }
+    /// The region overlay's meeting point: the capture flow waits on it, the overlay windows answer it.
+    pub overlay: Arc<sx_feature_capture::overlay::hub::OverlayHub>,
+    /// What the recorder windows draw and answer.
+    pub recorder: Arc<sx_feature_recording::hub::RecorderHub>,
+    /// What the `ScrollingCapture` job tells the scrolling window.
+    pub scrolling: Arc<sx_feature_scrolling::ScrollingSignal>,
+    /// The sink of the auto capture, set once the shell exists.
+    pub shot_sink: Arc<crate::auto_capture_host::LateShotSink>,
 }
 
 /// The OS this binary was built for, in the contract's terms.
@@ -136,6 +142,8 @@ pub fn compose(
         Arch::X64
     };
     let capabilities = menu_capabilities(&machine_capabilities(os, arch, env));
+    // The auto capture sink is wired once the shell exists
+    let late_sink = Arc::new(crate::auto_capture_host::LateShotSink::default());
     let mut config = CatalogConfig {
         os,
         arch,
@@ -176,9 +184,15 @@ pub fn compose(
             personal_config: Some(personal.join("PersonalPath.cfg").to_string_lossy().into_owned()),
         },
         clock,
-        shot_sink: Arc::new(NoCapture),
+        shot_sink: late_sink.clone(),
         capture: sx_feature_capture::CaptureAdapters::headless(),
-        video: None,
+        // The FFmpeg-driven tools run on the real adapters
+        video: Some(crate::video_host::video_adapters(
+            &platform,
+            os,
+            arch,
+            env("PATH").unwrap_or_default(),
+        )),
         tasks: None,
         pin: None,
         viewer: None,
@@ -199,13 +213,35 @@ pub fn compose(
             presets.clone(),
         )))
         .map_err(|e| format!("{e:?}"))?;
+    // The upload feature and its engine; the pipeline's upload step sends through the same engine and document
+    let upload = sx_feature_upload::Upload::new(Arc::clone(&config.clock), VERSION).with_platform(&platform);
+    // A feature without a platform cannot happen here: `with_platform` always builds the engine
+    let engine = upload
+        .services()
+        .ok_or_else(|| "the upload engine needs the platform".to_owned())?;
+    let uploads = tasks
+        .register_upload(Arc::new(crate::upload_host::DesktopUploads::new(engine, Arc::clone(&platform.http))))
+        .map_err(|e| format!("{e:?}"))?;
+    // The original's default destinations until the settings name others
+    uploads.configure(crate::upload_host::default_upload_settings());
     let pipeline = tasks.pipeline();
     pipeline.configure(pipeline_settings(personal));
     config.tasks = Some(tasks);
     // The window starts hidden under `-silent`; `show` corrects this when the tray is missing
     let bridge = CaptureBridge::new(true);
+    // The region overlay snaps to the windows the platform lists
+    let overlay = Arc::new(sx_feature_capture::overlay::hub::OverlayHub::new(Some(
+        Arc::clone(&platform.windows),
+    )));
+    // The arrow keys of the overlay warp the OS cursor through the window controller
+    let controller = Arc::clone(&platform.window_controller);
+    overlay.set_warp(Arc::new(move |p| {
+        // A refused warp (no permission) leaves the cursor; the crosshair follows the next pointer event
+        let _ = controller.set_cursor_position(sx_geometry::Point::new(p.x.round(), p.y.round()));
+    }));
     config.capture = sx_feature_capture::CaptureAdapters {
         shell: Arc::new(bridge.clone()),
+        selector: overlay.clone(),
         ..sx_feature_capture::CaptureAdapters::headless()
     };
     // The warm-up policy follows the OS family
@@ -223,7 +259,44 @@ pub fn compose(
             clock: Arc::new(move || started.elapsed().as_millis() as u64),
         }),
     ));
-    let (builder, table) = all(KernelBuilder::new(), &platform, config);
+    // The OCR edge: packs live in the personal Tessdata folder; regions arrive with the capture hook
+    let ocr = sx_feature_tools_data::OcrHub::new();
+    let ocr_io = sx_feature_tools_data::ocr::real::PlatformOcrIo::new(
+        &platform,
+        &personal.join("Tessdata").to_string_lossy(),
+        Arc::new(sx_feature_tools_data::ocr::real::NoRegion),
+        // Silent-mode messages have no toast yet (listed in the R9-01 handoff)
+        Box::new(|_message| {}),
+    );
+    let ocr = sx_feature_tools_data::OcrHost::new(ocr, Arc::new(ocr_io));
+    // The QR, hash, metadata and indexer tools: generated files for upload go to the personal Tools folder
+    let data_tools = sx_feature_tools_data::data_tools::real::platform_tools(
+        &platform,
+        personal.join("Tools"),
+        Arc::new(sx_feature_tools_data::ocr::real::NoRegion),
+        // Silent-mode messages have no toast yet (listed in the R9-04 handoff)
+        Box::new(|_message| {}),
+    );
+    // The image tools host: Models folder and provider access over the platform
+    let image_tools = crate::image_tools_host::build(&platform, personal);
+    // The screen tools: pickers and ruler over the platform capture, the highlighter over the global mouse hook
+    let screen_tools = sx_feature_tools_screen::real::platform_host(&platform, Box::new(|_text| {}));
+    // The recorder's windows and questions meet in one hub; its region pick goes through the overlay
+    let recorder = sx_feature_recording::hub::RecorderHub::new(Arc::new(
+        crate::recorder_host::DesktopScreens::new(&platform, Arc::clone(&overlay)),
+    ));
+    let scrolling = sx_feature_scrolling::ScrollingSignal::new();
+    let optional = sx_catalog::OptionalFeatures {
+        scrolling: Some(Arc::clone(&scrolling)),
+        ocr: Some(ocr.clone()),
+        data_tools: Some(data_tools.clone()),
+        image_host: Some(image_tools.clone()),
+        screen_host: Some(screen_tools.clone()),
+        recording_host: Some(recorder.clone()),
+        upload: Some(upload),
+        ..sx_catalog::OptionalFeatures::default()
+    };
+    let (builder, table) = all_with(KernelBuilder::new(), &platform, config, optional);
     let kernel = builder.build().map_err(|e| e.to_string())?;
     let dispatcher = Dispatcher::new(kernel.registry, kernel.store);
     // Fill the job handler table from the registry
@@ -238,8 +311,16 @@ pub fn compose(
         pipeline,
         pin,
         viewer,
+        ocr,
+        data_tools,
+        image_tools,
+        screen_tools,
         editor,
         presets,
+        overlay,
+        recorder,
+        scrolling,
+        shot_sink: late_sink,
     })
 }
 

@@ -84,7 +84,7 @@ fn render_answer_button(
 }
 
 /// A heading and its subtitle.
-fn render_heading(ui: &mut Ui, draw: &Draw<'_>, title: &str, subtitle: &str) {
+pub(super) fn render_heading(ui: &mut Ui, draw: &Draw<'_>, title: &str, subtitle: &str) {
     let p = draw.theme.palette();
     ui.label(RichText::new(title).strong().size(16.0).color(p.text));
     ui.label(RichText::new(subtitle).color(p.text_secondary));

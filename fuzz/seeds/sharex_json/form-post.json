@@ -1,0 +1,12 @@
+{
+  "source": "$TS packages/core/test/uploaders/framework.test.ts › a successful request returns the response text",
+  "request": {
+    "method": "POST",
+    "url": "https://h/f",
+    "query": "a=1&b=2",
+    "headers": { "Content-Type": "application/x-www-form-urlencoded" },
+    "body": "a=1&b=x+y"
+  },
+  "response": { "status": 200, "headers": { "content-type": "text/plain" }, "body": "ok" },
+  "expect": { "text": "ok" }
+}

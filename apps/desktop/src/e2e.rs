@@ -548,7 +548,13 @@ pub fn start(
         ViewportKind::QuickTaskMenu,
         ViewportKind::AfterCapture,
         ViewportKind::FileExists,
+        ViewportKind::AfterUpload,
         ViewportKind::UploadConfirm,
+        ViewportKind::ClipboardUpload,
+        ViewportKind::UrlUpload,
+        ViewportKind::TextUpload,
+        ViewportKind::Response,
+        ViewportKind::Drop,
         ViewportKind::BackupDialog,
         ViewportKind::ImportWizard,
         ViewportKind::ImportReport,
@@ -558,8 +564,36 @@ pub fn start(
         ViewportKind::PinStartup,
         ViewportKind::PinOptions,
         ViewportKind::Viewer,
+        ViewportKind::Ocr,
+        ViewportKind::OcrPacks,
+        ViewportKind::QrCode,
+        ViewportKind::HashChecker,
+        ViewportKind::MetadataTool,
+        ViewportKind::DirectoryIndexer,
+        ViewportKind::AnalyzeImage,
+        ViewportKind::AnalyzeOptions,
+        ViewportKind::BackgroundRemover,
+        ViewportKind::ColorPicker,
+        ViewportKind::ScreenColorPicker,
+        ViewportKind::Ruler,
+        ViewportKind::MouseHighlighter,
+        ViewportKind::MouseOverlay,
+        ViewportKind::RecorderBar,
+        ViewportKind::RecorderBorder,
+        ViewportKind::VideoConverter,
+        ViewportKind::VideoThumbnailer,
+        ViewportKind::VideoTrimmer,
+        ViewportKind::VideoPlayer,
+        ViewportKind::GifMaker,
+        ViewportKind::GifTrimmer,
+        ViewportKind::ScrollingCapture,
+        ViewportKind::AutoCapture,
     ] {
         ui.name_viewport(kind.id());
+    }
+    // The region overlay has one window per display; a test addresses them by display index
+    for index in 1..=8 {
+        ui.name_viewport(&sx_feature_capture::ui::overlay::window_name(&index.to_string()));
     }
     let wake_ctx = ctx.clone();
     let queue = EngineQueue::new(Arc::new(move || wake_ctx.request_repaint()));

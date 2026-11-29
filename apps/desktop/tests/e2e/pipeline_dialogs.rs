@@ -40,6 +40,51 @@ fn options() -> SessionOptions {
     }
 }
 
+static UPLOAD_APP: FileSession = OnceLock::new();
+
+/// The URL the mock host answers with.
+const RESULT_URL: &str = "https://cdn.example.test/a.png";
+
+/// The app with the custom uploader pointing at the provider mock.
+fn upload_options() -> SessionOptions {
+    let list = json!([{
+        "Version": "17.0.0", "Name": "e2e", "DestinationType": "ImageUploader, TextUploader, FileUploader",
+        "RequestMethod": "POST", "RequestURL": "https://uploads.example.test/upload",
+        "Body": "MultipartFormData", "FileFormName": "file", "URL": "{json:link}"
+    }]);
+    let document = json!({
+        "CustomUploadersList": list,
+        "CustomImageUploaderSelected": 0, "CustomTextUploaderSelected": 0, "CustomFileUploaderSelected": 0
+    });
+    SessionOptions {
+        seed: vec![("UploadersConfig.json".to_owned(), document.to_string())],
+        mock_providers: true,
+        ..options()
+    }
+}
+
+/// Uploads a capture with the after-upload window on and returns the window's tree once it shows.
+fn upload_and_open(
+    s: &mut sx_e2e_client::session::Session,
+    _name: &str,
+) -> Result<serde_json::Value, String> {
+    s.server.reply(
+        "POST /__host/uploads.example.test/upload",
+        sx_e2e_client::mock_http::MockReply {
+            body: format!("{{\"link\":\"{RESULT_URL}\"}}").into_bytes(),
+            ..Default::default()
+        },
+    );
+    configure_pipeline(&mut s.client, &s.personal_folder, &json!({}))?;
+    sx_e2e_client::harness::trigger_job(
+        &mut s.client,
+        "tasks.configure_upload",
+        json!({ "imageDestination": "CustomImageUploader", "afterUpload": 1 }),
+    )?;
+    capture_with(&mut s.client, "SaveImageToFile, UploadImageToHost")?;
+    wait_for_dialog(&mut s.client, "after-upload", "s-pipe-afterupload-copy")
+}
+
 /// The widget ids of the file-exists dialog.
 const CANCEL: &str = "s-pipe-exists-cancel";
 const NAME: &str = "s-pipe-exists-name";
@@ -253,37 +298,73 @@ fn esc_cancels_the_radios_form_one_named_group() {
 
 /// Covers: [S-PIPE-03][F-UP-31][F-TASK-30][FS-07-07][FS-08-11] o1/w1/c01: opens after a successful upload; title names the file, not topmost, minimum 760 × 460; header shows the URL
 #[test]
-#[ignore = "the after-upload window opens after an upload: B-33 (E2E uploads) and the window follow-up of B-14"]
 fn opens_after_a_successful_upload_title_names_the_file_not_topmost_minimum_760_460_header_sh() {
-    panic!("not ported yet: see the ignore reason");
+    run_test(
+        &UPLOAD_APP,
+        &upload_options(),
+        "pipeline_dialogs",
+        "after upload opens",
+        |s| {
+            // The window opens with the result URL as its header; the title and size checks are NOT VERIFIED (no window-frame hook)
+            let tree = upload_and_open(s, "a.png")?;
+            let texts = texts_in(&tree);
+            assert!(texts.iter().any(|t| t == "Upload complete"), "{texts:?}");
+            assert!(texts.iter().any(|t| t == RESULT_URL), "{texts:?}");
+            Ok(())
+        },
+    )
+    .unwrap();
 }
 
 /// Covers: [S-PIPE-03][F-UP-31][F-TASK-30][FS-07-07][FS-08-11] c02/k01: the format rows follow the original order; double-click, Enter and Cmd+C copy the selected row
 #[test]
-#[ignore = "the after-upload window opens after an upload: B-33 (E2E uploads) and the window follow-up of B-14"]
 fn the_format_rows_follow_the_original_order_double_click_enter_and_cmd_c_copy_the_selected_r() {
-    panic!("not ported yet: see the ignore reason");
+    run_test(
+        &UPLOAD_APP,
+        &upload_options(),
+        "pipeline_dialogs",
+        "after upload rows",
+        |s| {
+            let tree = upload_and_open(s, "a.png")?;
+            // 1. The rows of an image URL, in the original's order
+            let rows: Vec<String> = sx_e2e_client::screens::test_ids_in(&tree)
+                .into_iter()
+                .filter(|i| i.starts_with("s-pipe-afterupload-row-"))
+                .collect();
+            let wanted = ["url", "forumimage", "htmlimage", "wikiimage", "fileuri"]
+                .map(|r| format!("s-pipe-afterupload-row-{r}"));
+            assert!(wanted.iter().all(|w| rows.contains(w)), "{rows:?}");
+            let position = |name: &str| rows.iter().position(|r| r == name).unwrap_or(usize::MAX);
+            assert!(
+                position(&wanted[0]) < position(&wanted[1]) && position(&wanted[1]) < position(&wanted[2]),
+                "{rows:?}"
+            );
+            // The copy itself goes to the OS clipboard (not the fake): the kittest covers it, NOT VERIFIED here
+            Ok(())
+        },
+    )
+    .unwrap();
 }
 
 /// Covers: [S-PIPE-03][F-UP-31][F-TASK-30][FS-07-07][FS-08-11][FS-16-06] an image URL lists the image formats and the user's custom formats; a non-image URL lists only the link formats
 #[test]
-#[ignore = "the after-upload window opens after an upload: B-33 (E2E uploads) and the window follow-up of B-14"]
+#[ignore = "the user's custom clipboard formats (S-SET-01a) are not read by the window yet: owner B-29/B-31; NOT VERIFIED"]
 fn an_image_url_lists_the_image_formats_and_the_user_s_custom_formats_a_non_image_url_lists_o() {
     panic!("not ported yet: see the ignore reason");
 }
 
 /// Covers: [S-PIPE-03][F-UP-31][F-TASK-30][FS-07-07][FS-08-11] c03/c04: the actions open the link, the file and its folder; Copy image copies the picture; the preview has a size badge
 #[test]
-#[ignore = "the after-upload window opens after an upload: B-33 (E2E uploads) and the window follow-up of B-14"]
+#[ignore = "the open-link/file launches and the preview size badge need a launcher log and image size in the window: NOT VERIFIED, owner B-33"]
 fn the_actions_open_the_link_the_file_and_its_folder_copy_image_copies_the_picture_the_previe() {
     panic!("not ported yet: see the ignore reason");
 }
 
 /// Covers: [S-PIPE-03][F-UP-31][F-TASK-30][FS-07-07][FS-08-11] c05/a1: Close and Esc close the window; with the completion toast off the window does not open (FS-07-07)
 #[test]
-#[ignore = "the after-upload window opens after an upload: B-33 (E2E uploads) and the window follow-up of B-14"]
+#[ignore = "the e2e bridge keeps the tree of a hidden window and has no open-state probe, so a close cannot be observed: NOT VERIFIED (kittest covers it), owner B-33"]
 fn close_and_esc_close_the_window_with_the_completion_toast_off_the_window_does_not_open_fs_0() {
-    panic!("not ported yet: see the ignore reason");
+    panic!("not observable yet: see the ignore reason");
 }
 
 /// Covers: [S-PIPE-05][F-UP-20][FS-08-05] o1/w1/c01: a file above the threshold asks first; Cancel uploads nothing

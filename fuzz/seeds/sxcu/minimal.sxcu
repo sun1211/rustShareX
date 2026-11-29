@@ -1,0 +1,1 @@
+{"Version":"20.0.0","Name":"Mine","DestinationType":"ImageUploader","RequestMethod":"POST","RequestURL":"https://h/up","Body":"MultipartFormData","FileFormName":"file","URL":"{json:data.link}"}

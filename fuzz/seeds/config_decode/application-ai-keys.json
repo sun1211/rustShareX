@@ -1,0 +1,5 @@
+{
+  "DefaultTaskSettings": {
+    "ToolsSettings": { "AIOptions": { "OpenAIAPIKey": "PLACEHOLDER_OPENAI_KEY", "GeminiAPIKey": "PLACEHOLDER_GEMINI_KEY" } }
+  }
+}

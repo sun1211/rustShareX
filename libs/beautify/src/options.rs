@@ -167,8 +167,8 @@ pub fn parse_background_color(hex: &str, fallback: Rgba) -> Rgba {
 
 /// Original: `ParseBackgroundMode` — case-insensitive; unknown names are Transparent.
 pub fn parse_background_type(name: &str) -> BackgroundType {
-    // Compare without case against every known name
-    match name.trim().to_ascii_lowercase().as_str() {
+    // Compare without case against every known name (no trimming, like `$TS`: " Color" is unknown)
+    match name.to_ascii_lowercase().as_str() {
         "gradient" => BackgroundType::Gradient,
         "color" => BackgroundType::Color,
         "image" => BackgroundType::Image,

@@ -10,7 +10,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use sx_contracts::events::settings::UploadersEdited;
 use sx_contracts::shared::uploaders_document::{UploadersDocument, UploadersDraft};
-use sx_kernel::{CommandError, Ctx};
+use sx_kernel::{CommandError, Ctx, ReadView};
 use sx_sharex_json::{Value, WriteOptions, read_json, write_json};
 
 /// The document store of the feature, with the bookkeeping the bridge needs.
@@ -81,6 +81,19 @@ pub fn pull(ctx: &Ctx, deps: &UploadDeps) {
     let Ok(shared) = ctx.read::<UploadersDocument>() else {
         return;
     };
+    take_over(store, shared);
+}
+
+/// The same takeover from an event handler's view (a new document announced by `SettingsChanged`).
+pub fn pull_view(view: &ReadView, store: &SyncedStore) {
+    // Settings may not be installed: the feature then keeps its own document.
+    if let Some(shared) = view.get::<UploadersDocument>() {
+        take_over(store, shared);
+    }
+}
+
+/// Loads `shared` into the store when it is newer and no edit is waiting.
+fn take_over(store: &SyncedStore, shared: &UploadersDocument) {
     // An unloaded or unchanged document leaves ours alone, and so does one with edits not handed over yet.
     if shared.text.is_empty() || shared.revision == store.seen.load(Ordering::SeqCst) || store.dirty() {
         return;

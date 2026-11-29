@@ -70,6 +70,7 @@ pub struct NoParams {}
 pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     // The trimmer: open, select, cut, stop.
     ins.command::<OpenWindow>()?;
+    ins.command::<OpenMaker>()?;
     ins.command::<Open>()?;
     ins.command::<Opened>()?;
     ins.command::<SelectFrames>()?;
@@ -192,6 +193,23 @@ impl Command for OpenWindow {
     }
 }
 
+/// Counts a request to open the maker window (the AnimatedGifMaker tool).
+pub struct OpenMaker;
+
+impl Command for OpenMaker {
+    const ID: &'static str = "gif_tools.open_maker";
+    type Params = NoParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        meta("cmd.gif_tools.open_maker")
+    }
+
+    fn run(ctx: &mut Ctx, _p: NoParams) -> Result<(), CommandError> {
+        ctx.write::<GifState, _>(|s| s.maker_opens = s.maker_opens.saturating_add(1))
+    }
+}
+
 /// Parameters of `gif_tools.open`.
 #[derive(Deserialize, Serialize)]
 pub struct OpenParams {
@@ -279,6 +297,7 @@ impl Command for Opened {
                 s.source = Some(p.path.clone());
                 s.trim_output = String::new();
                 s.opened = true;
+                s.starts.clone_from(&o.timeline.starts);
                 s.frame_count = o.timeline.frame_count;
                 s.duration = o.timeline.duration;
                 s.width = o.width;

@@ -5,6 +5,7 @@
 
 pub mod app;
 pub mod app_host;
+pub mod auto_capture_host;
 pub mod capture_bridge;
 pub mod compose;
 pub mod config;
@@ -14,10 +15,15 @@ pub mod e2e_fakes;
 pub mod editor_host;
 pub mod effects_host;
 pub mod image_host;
+pub mod image_tools_host;
 pub mod logging;
+pub mod recorder_host;
 pub mod runtime_settings;
+pub mod scrolling_host;
 pub mod settings_host;
 pub mod startup;
+pub mod upload_host;
+pub mod video_host;
 
 use app::{DesktopApp, ShowIntent, TrayPicks, install_main_window, prepare_tray, tray_icon_rgba};
 use capture_bridge::MenuTargets;
@@ -98,6 +104,14 @@ pub fn run(args: &[String]) -> i32 {
                     platform.capturer = Arc::new(fixture);
                 }
                 Err(error) => log.info(&format!("fake capture: {error}")),
+            }
+        }
+        // A fake window list replaces the real one so the overlay snaps to known rectangles
+        if let Some(json) = e2e_fakes::E2eFakes::from_env(&env).fake_windows {
+            // A bad list is logged and the real windows stay
+            match e2e_fakes::scripted_windows(&json) {
+                Ok(inspector) => platform.windows = Arc::new(inspector),
+                Err(error) => log.info(&format!("fake windows: {error}")),
             }
         }
         // Recording fakes replace the clipboard, the launcher and the sound player so tests can read them
@@ -182,8 +196,16 @@ fn show(
         pipeline,
         pin,
         viewer,
+        ocr,
+        data_tools,
+        image_tools,
+        screen_tools,
         editor,
         presets,
+        overlay,
+        recorder,
+        scrolling,
+        shot_sink,
     } = composed;
     let personal = personal.to_path_buf();
     let pipeline_for_editor = Arc::clone(&pipeline);
@@ -206,6 +228,7 @@ fn show(
     };
     #[cfg(feature = "e2e")]
     let copy_clipboard = Arc::clone(&platform.clipboard);
+    let video_host_slot = video_host::native_host(&platform, std::env::var("PATH").unwrap_or_default());
     let (windows, displays) = (Arc::clone(&platform.windows), Arc::clone(&platform.displays));
     let native = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
@@ -262,6 +285,10 @@ fn show(
                 image_platform,
                 pin.clone(),
                 viewer.clone(),
+                ocr.clone(),
+                data_tools.clone(),
+                image_tools.clone(),
+                screen_tools.clone(),
             );
             let services = Arc::new(editor_host::DesktopEditorServices::new(
                 Arc::clone(&pipeline_for_editor),
@@ -276,6 +303,39 @@ fn show(
                 editor.clone(),
                 services,
             );
+            recorder_host::install_recorder_windows(
+                &mut shell,
+                &app_log,
+                recorder.clone(),
+                Arc::clone(&dialogs),
+            );
+            let _scrolling = scrolling_host::install_scrolling_window(
+                &mut shell,
+                &app_log,
+                &platform_for_editor,
+                Arc::clone(recorder.services()),
+                Arc::clone(&scrolling),
+                platform_for_editor
+                    .paths
+                    .documents()
+                    .join("ShareX")
+                    .join("Screenshots"),
+            );
+            auto_capture_host::install_auto_capture(
+                &mut shell,
+                &app_log,
+                Arc::clone(recorder.services()),
+                &shot_sink,
+                platform_for_editor
+                    .paths
+                    .documents()
+                    .join("ShareX")
+                    .join("Screenshots"),
+            );
+            video_host::install_video_windows(&mut shell, &app_log, video_host_slot.clone());
+            // A recorder note off the UI thread wakes it
+            let waker_ctx = ctx.clone();
+            recorder.set_waker(Arc::new(move || waker_ctx.request_repaint()));
             app::install_settings_dialogs(
                 &mut shell,
                 &app_log,
@@ -303,6 +363,20 @@ fn show(
             viewer.set_waker(Arc::new(move || waker_ctx.request_repaint()));
             let waker_ctx = ctx.clone();
             editor.set_waker(Arc::new(move || waker_ctx.request_repaint()));
+            let waker_ctx = ctx.clone();
+            ocr.hub().set_waker(Arc::new(move || waker_ctx.request_repaint()));
+            let waker_ctx = ctx.clone();
+            data_tools
+                .hub()
+                .set_waker(Arc::new(move || waker_ctx.request_repaint()));
+            let waker_ctx = ctx.clone();
+            image_tools
+                .hub()
+                .set_waker(Arc::new(move || waker_ctx.request_repaint()));
+            let waker_ctx = ctx.clone();
+            screen_tools
+                .hub()
+                .set_waker(Arc::new(move || waker_ctx.request_repaint()));
             bridge.set_visible(!options.silent);
             // The native path is warmed once at start, off the UI thread, only with the permission granted
             std::thread::spawn(move || warmup.warm_started());
@@ -357,6 +431,10 @@ fn show(
                 }));
             }
             app.set_capture(bridge, capabilities, targets);
+            // The region overlay windows answer the capture flow waiting on the hub
+            app.set_overlay(overlay.clone(), cc.egui_ctx.clone());
+            // A minimized auto capture run hides the main window
+            app.add_frame_hook(auto_capture_host::minimize_hook(cc.egui_ctx.clone()));
             // The runtime settings host keeps the pipeline save folder in step with the settings
             app.add_frame_hook(runtime_settings::frame_hook(
                 pipeline,

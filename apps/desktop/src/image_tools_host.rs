@@ -1,0 +1,92 @@
+//! The desktop edge of the image tools windows (S-TOOL-09, S-TOOL-13): pickers, launcher, clipboard and sound over the
+//! platform traits, and the host the windows and the job handlers share.
+//!
+//! Original: `BackgroundRemoverForm`, `AnalyzeImageForm`. Ported from:
+//! `$TS apps/desktop/src/main/{background-remover-host,analyze-host}.ts`.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use sx_feature_tools_data::ocr::real::{NoRegion, RegionPng};
+use sx_feature_tools_image::host::{ImageToolsHost, ToolsImageIo};
+use sx_feature_tools_image::real::platform_deps;
+use sx_platform::bundle::Platform;
+use sx_platform::clipboard::Clipboard;
+use sx_platform::dialogs::{Dialogs, FileDialogOptions};
+use sx_platform::launcher::Launcher;
+use sx_platform::sound::{Sound, SoundPlayer};
+
+/// The pickers and system services of the image tools windows.
+struct DesktopImageIo {
+    region: Arc<dyn RegionPng>,
+    dialogs: Arc<dyn Dialogs>,
+    launcher: Arc<dyn Launcher>,
+    clipboard: Arc<dyn Clipboard>,
+    sound: Arc<dyn SoundPlayer>,
+}
+
+impl ToolsImageIo for DesktopImageIo {
+    fn region_png(&self) -> Option<Vec<u8>> {
+        self.region.region_png()
+    }
+
+    fn pick_image(&self) -> Option<String> {
+        let options = FileDialogOptions {
+            title: "Select image".to_owned(),
+            directory: None,
+            extensions: ["png", "jpg", "jpeg", "bmp", "gif", "webp", "tif", "tiff"]
+                .map(str::to_owned)
+                .to_vec(),
+            file_name: None,
+        };
+        // A failed or cancelled dialog is a cancel
+        let picked = self.dialogs.open_files(&options).ok()?;
+        picked.first().map(|p| p.to_string_lossy().into_owned())
+    }
+
+    fn pick_save_path(&self, suggested_name: &str) -> Option<String> {
+        let options = FileDialogOptions {
+            title: "Save image".to_owned(),
+            directory: None,
+            extensions: vec!["png".to_owned()],
+            file_name: Some(suggested_name.to_owned()),
+        };
+        // A failed or cancelled dialog is a cancel
+        let picked: Option<PathBuf> = self.dialogs.save_file(&options).ok()?;
+        picked.map(|p| p.to_string_lossy().into_owned())
+    }
+
+    fn open_url(&self, url: &str) {
+        let _ = self.launcher.open_url(url);
+    }
+
+    fn open_folder(&self, path: &str) {
+        let _ = self.launcher.open_path(Path::new(path));
+    }
+
+    fn copy_text(&self, text: &str) {
+        let _ = self.clipboard.write_text(text);
+    }
+
+    fn play_sound(&self) {
+        let _ = self.sound.play(&Sound::Builtin("taskCompleted".to_owned()));
+    }
+}
+
+/// The image tools host over the real platform; regions arrive with the capture hook (`NoRegion` until then, listed
+/// in the R9-02 handoff). Models live in `<personal>/Models`.
+pub fn build(platform: &Platform, personal: &Path) -> ImageToolsHost {
+    let io = DesktopImageIo {
+        region: Arc::new(NoRegion),
+        dialogs: Arc::clone(&platform.dialogs),
+        launcher: Arc::clone(&platform.launcher),
+        clipboard: Arc::clone(&platform.clipboard),
+        sound: Arc::clone(&platform.sound),
+    };
+    let deps = platform_deps(
+        Arc::clone(&platform.fs),
+        Arc::clone(&platform.http),
+        Arc::clone(&platform.secure_store),
+        personal,
+    );
+    ImageToolsHost::new(Arc::new(deps), Arc::new(io))
+}

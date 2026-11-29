@@ -18,6 +18,10 @@ sx-feature-appearance = { path = "../core/appearance", version = "0.0.0" }
 sx-feature-auto-capture = { path = "../domain/auto-capture", version = "0.0.0" }
 sx-feature-capture = { path = "../domain/capture", version = "0.0.0" }
 sx-feature-history = { path = "../domain/history", version = "0.0.0" }
+sx-feature-integration = { path = "../domain/integration", version = "0.0.0" }
+sx-feature-tools-data = { path = "../domain/tools-data", version = "0.0.0" }
+sx-feature-tools-image = { path = "../domain/tools-image", version = "0.0.0" }
+sx-feature-tools-screen = { path = "../domain/tools-screen", version = "0.0.0" }
 sx-feature-hotkeys = { path = "../domain/hotkeys", version = "0.0.0" }
 sx-feature-jobs = { path = "../domain/jobs", version = "0.0.0" }
 sx-feature-logs = { path = "../core/logs", version = "0.0.0" }
@@ -27,6 +31,7 @@ sx-feature-permissions = { path = "../core/permissions", version = "0.0.0" }
 sx-feature-recent = { path = "../core/recent", version = "0.0.0" }
 sx-feature-effects = { path = "../domain/effects", version = "0.0.0" }
 sx-feature-pin = { path = "../domain/pin", version = "0.0.0" }
+sx-feature-scrolling = { path = "../domain/scrolling", version = "0.0.0" }
 sx-feature-recording = { path = "../domain/recording", version = "0.0.0" }
 sx-feature-recovery = { path = "../core/recovery", version = "0.0.0" }
 sx-feature-settings = { path = "../core/settings", version = "0.0.0" }
@@ -42,6 +47,7 @@ sx-kernel = { path = "../../crates/kernel", version = "0.0.0" }
 sx-platform = { path = "../../crates/platform", version = "0.0.0" }
 
 [dev-dependencies]
+sx-tools-data = { path = "../../libs/tools-data", version = "0.0.0" }
 sx-menu-model = { path = "../../libs/menu-model", version = "0.0.0" }
 sx-raster = { path = "../../libs/raster", version = "0.0.0" }
 sx-kernel = { path = "../../crates/kernel", version = "0.0.0", features = ["testing"] }

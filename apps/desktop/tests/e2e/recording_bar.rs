@@ -1,0 +1,342 @@
+//! E2E of the recorder bar on the real app (plan B-36/B-40, card R8-04; flow FS-REC, screen S-REC-01).
+//!
+//! Original: `ScreenRecordForm`. Ported from: `$TS` `apps/desktop/e2e/recording-bar.e2e.ts`. The fake FFmpeg
+//! (`fixtures/fake-ffmpeg`) stands for the encoder; the region is the custom region of the task settings, so no real
+//! screen is grabbed.
+#![cfg(feature = "e2e")]
+#![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
+
+use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+use std::time::Duration;
+use sx_e2e_client::harness::{trigger_job, wait_for, when_idle};
+use sx_e2e_client::session::{FileSession, Session, SessionOptions, run_test};
+
+static APP: FileSession = OnceLock::new();
+
+/// One recording at a time: the cases share one app, and a second job would wait for the first.
+static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// The fake FFmpeg built by `cargo xtask fixtures build-fake-ffmpeg`.
+fn fake_ffmpeg() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/fake-ffmpeg/ffmpeg")
+        .canonicalize()
+        .expect("run `cargo xtask fixtures build-fake-ffmpeg` first")
+}
+
+fn options() -> SessionOptions {
+    SessionOptions {
+        app: env!("CARGO_BIN_EXE_sharex-desktop").into(),
+        ..SessionOptions::default()
+    }
+}
+
+/// Task settings: the fake FFmpeg, a fixed custom region and no after-capture work.
+fn settings() -> Value {
+    json!({
+        "UseDefaultAfterCaptureJob": false, "AfterCaptureJob": "SaveImageToFile",
+        "CaptureSettings": {
+            "CaptureCustomRegion": { "X": 0, "Y": 0, "Width": 200, "Height": 120 },
+            "FFmpegOptions": { "OverrideCLIPath": true, "CLIPath": fake_ffmpeg().to_string_lossy() }
+        }
+    })
+}
+
+/// The text the bar's state label shows, once the bar is drawn (its handle is the first node).
+fn bar_state(s: &mut Session) -> Option<String> {
+    let tree = s.client.inspect("recorder-bar").ok()?;
+    let nodes = tree["nodes"].as_array()?;
+    // Not drawn until the handle exists
+    nodes.iter().find(|n| n["id"].as_str() == Some("rec-handle"))?;
+    let state = nodes.iter().find(|n| n["id"].as_str() == Some("rec-state"));
+    Some(
+        state
+            .and_then(|n| n["label"].as_str().or_else(|| n["value"].as_str()))
+            .unwrap_or_default()
+            .to_owned(),
+    )
+}
+
+/// Clicks a widget of the bar (no settle: the recording keeps the engine busy).
+fn click_bar(s: &mut Session, id: &str) -> Result<(), String> {
+    s.client
+        .call("ui.clickId", json!({ "id": id, "viewport": "recorder-bar" }))
+        .map(|_| ())
+}
+
+/// Whether the bar draws a widget with this id.
+fn bar_has(s: &mut Session, id: &str) -> bool {
+    s.client
+        .inspect("recorder-bar")
+        .ok()
+        .and_then(|t| {
+            t["nodes"]
+                .as_array()
+                .map(|n| n.iter().any(|x| x["id"].as_str() == Some(id)))
+        })
+        .unwrap_or(false)
+}
+
+/// Media files written since `since` below the recordings folder (the app keeps them under the personal folder's Documents).
+fn media_files(personal: &Path, since: std::time::SystemTime) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let mut pending = vec![personal.join("Documents")];
+    // Walk every folder; media files are collected
+    while let Some(folder) = pending.pop() {
+        // An unreadable folder is skipped
+        let Ok(entries) = std::fs::read_dir(&folder) else {
+            continue;
+        };
+        // Each entry is a file or a sub-folder
+        for entry in entries.flatten() {
+            let path = entry.path();
+            // A sub-folder is walked later
+            if path.is_dir() {
+                pending.push(path);
+                continue;
+            }
+            let ext = path.extension().and_then(|e| e.to_str()).map(str::to_lowercase);
+            // The final recording extensions, not the `.partN` segments
+            let fresh = entry
+                .metadata()
+                .and_then(|m| m.modified())
+                .map(|t| t >= since)
+                .unwrap_or(false);
+            // Only files this test run produced count
+            if fresh && matches!(ext.as_deref(), Some("mp4" | "gif" | "webm" | "mkv")) {
+                found.push(path);
+            }
+        }
+    }
+    found
+}
+
+/// Every FFmpeg run the fake logged in the personal folder, one argv per run.
+fn ffmpeg_runs(personal: &Path) -> Vec<Vec<String>> {
+    let text = std::fs::read_to_string(personal.join("fake-ffmpeg.log")).unwrap_or_default();
+    // One JSON array per line; a line that is not one is skipped
+    text.lines()
+        .filter_map(|l| serde_json::from_str::<Vec<String>>(l).ok())
+        .collect()
+}
+
+/// Starts a custom-region recording and waits until the bar draws.
+fn start(s: &mut Session) -> Result<(), String> {
+    start_with(s, settings())
+}
+
+/// Starts a custom-region recording with these task settings and waits until the bar draws.
+fn start_with(s: &mut Session, task_settings: Value) -> Result<(), String> {
+    when_idle(&mut s.client)?;
+    let started = trigger_job(
+        &mut s.client,
+        "recording.screen_custom_region",
+        json!({ "settings": task_settings }),
+    )?;
+    // The log of the app says why a bar never showed
+    wait_for(Duration::from_secs(20), "the recorder bar", || bar_state(s)).map_err(|e| {
+        let state = s.client.call("state.inspect", json!({})).unwrap_or_default();
+        let mine: Vec<String> = state["slices"]
+            .as_object()
+            .map(|m| {
+                m.iter()
+                    .filter(|(k, _)| k.contains("recording"))
+                    .map(|(k, v)| format!("{k}={v}"))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let tree = s
+            .client
+            .inspect("recorder-bar")
+            .map(|v| v.to_string())
+            .unwrap_or_else(|e| e);
+        format!(
+            "{e}: {started}\n{}\n{}\n{}",
+            mine.join("\n"),
+            &tree[..tree.len().min(1500)],
+            s.log_tail(30)
+        )
+    })?;
+    // The buttons act only once FFmpeg delivered its first frame
+    wait_for(Duration::from_secs(20), "the recording state", || {
+        bar_state(s).filter(|t| t == "Recording")
+    })?;
+    Ok(())
+}
+
+/// Covers: [S-REC-01] the bar opens for a recording and Stop closes it and keeps the file
+#[test]
+fn stop_keeps_the_recorded_file_and_closes_the_bar() {
+    // A failed case poisons the lock; the next one still runs
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    run_test(&APP, &options(), "recording_bar", "stop", |s| {
+        let since = std::time::SystemTime::now();
+        start(s)?;
+        click_bar(s, "rec-stop")?;
+        let personal = s.personal_folder.clone();
+        // The file task keeps the recording
+        wait_for(Duration::from_secs(20), "the recorded file", || {
+            Some(media_files(&personal, since)).filter(|f| !f.is_empty())
+        })
+        .map_err(|e| {
+            let log = std::fs::read_to_string(personal.join("fake-ffmpeg.log")).unwrap_or_default();
+            format!("{e}\n{}\n{log}", s.log_tail(20))
+        })?;
+        // The bar closes with the recording
+        wait_for(Duration::from_secs(15), "the bar gone", || {
+            bar_state(s).is_none().then_some(())
+        })
+        .map_err(|e| format!("{e}: bar says {:?}\n{}", bar_state(s), s.log_tail(15)))?;
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Waits for the state label of the bar to read `text`.
+fn wait_bar_state(s: &mut Session, text: &str) -> Result<(), String> {
+    wait_for(Duration::from_secs(20), &format!("the bar state {text}"), || {
+        bar_state(s).filter(|t| t == text)
+    })
+    .map(|_| ())
+}
+
+/// The accessible label of a bar control.
+fn bar_label(s: &mut Session, id: &str) -> Option<String> {
+    let tree = s.client.inspect("recorder-bar").ok()?;
+    let node = tree["nodes"].as_array()?.iter().find(|n| n["id"].as_str() == Some(id))?.clone();
+    node["label"].as_str().map(str::to_owned)
+}
+
+/// Covers: [F-REC-01][F-REC-04][F-REC-08][FS-11-01][S-REC-01] the bar has every control, the argv records the region,
+/// pause and resume make two segments and Stop joins them into one file
+#[test]
+fn controls_argv_pause_resume_and_a_joined_file() {
+    // A failed case poisons the lock; the next one still runs
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    run_test(&APP, &options(), "recording_bar", "pause", |s| {
+        let personal = s.personal_folder.clone();
+        let since = std::time::SystemTime::now();
+        let before = ffmpeg_runs(&personal).len();
+        start(s)?;
+        // 1. Every control of the design section is drawn
+        for id in ["rec-handle", "rec-indicator", "rec-state", "rec-timer", "rec-stop", "rec-pause", "rec-restart", "rec-abort"] {
+            assert!(bar_has(s, id), "the bar draws no {id}");
+        }
+        // 2. The argv records the region: macOS grabs the whole screen and crops it
+        let first = ffmpeg_runs(&personal).into_iter().skip(before).find(|a| a.iter().any(|x| x == "-i")).unwrap_or_default().join(" ");
+        assert!(first.contains("crop=200:120:0:0"), "argv: {first}");
+        // 3. Pause shows Paused and the button offers Resume
+        click_bar(s, "rec-pause")?;
+        wait_bar_state(s, "Paused")?;
+        assert_eq!(bar_label(s, "rec-pause").as_deref(), Some("Resume"));
+        // 4. Resume records a second segment
+        click_bar(s, "rec-pause")?;
+        wait_bar_state(s, "Recording")?;
+        wait_for(Duration::from_secs(10), "the second segment", || {
+            Some(()).filter(|()| ffmpeg_runs(&personal).len() >= before + 2)
+        })?;
+        // 5. Stop joins the two parts into one file
+        click_bar(s, "rec-stop")?;
+        wait_for(Duration::from_secs(20), "the concat run", || {
+            let joined = ffmpeg_runs(&personal)
+                .into_iter()
+                .skip(before)
+                .any(|argv| argv.iter().any(|a| a == "concat"));
+            joined.then_some(())
+        })?;
+        wait_for(Duration::from_secs(20), "the bar gone", || bar_state(s).is_none().then_some(()))?;
+        let files = media_files(&personal, since);
+        assert_eq!(files.len(), 1, "files: {files:?}");
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Covers: [F-REC-10][S-REC-01] with the confirmation setting Abort asks inline: Cancel keeps recording, Abort ends it
+#[test]
+fn abort_asks_inline_cancel_keeps_recording_abort_ends_it() {
+    // A failed case poisons the lock; the next one still runs
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    run_test(&APP, &options(), "recording_bar", "confirm", |s| {
+        let personal = s.personal_folder.clone();
+        let since = std::time::SystemTime::now();
+        let mut task = settings();
+        task["CaptureSettings"]["ScreenRecordAskConfirmationOnAbort"] = json!(true);
+        start_with(s, task)?;
+        // 1. Abort asks instead of ending the recording
+        click_bar(s, "rec-abort")?;
+        wait_for(Duration::from_secs(10), "the confirmation", || bar_has(s, "rec-confirm").then_some(()))?;
+        // 2. Cancel keeps recording
+        click_bar(s, "rec-confirm-cancel")?;
+        wait_bar_state(s, "Recording")?;
+        // 3. Abort and confirm ends it without a file
+        click_bar(s, "rec-abort")?;
+        wait_for(Duration::from_secs(10), "the confirmation", || bar_has(s, "rec-confirm-abort").then_some(()))?;
+        click_bar(s, "rec-confirm-abort")?;
+        wait_for(Duration::from_secs(15), "the bar gone", || bar_state(s).is_none().then_some(()))?;
+        assert!(media_files(&personal, since).is_empty(), "an aborted recording leaves a file");
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Covers: [F-REC-09][FS-11-09][S-REC-01] Restart throws the recording away and records again from scratch
+#[test]
+fn restart_records_again_from_scratch() {
+    // A failed case poisons the lock; the next one still runs
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    run_test(&APP, &options(), "recording_bar", "restart", |s| {
+        let personal = s.personal_folder.clone();
+        let since = std::time::SystemTime::now();
+        let before = ffmpeg_runs(&personal).len();
+        start(s)?;
+        click_bar(s, "rec-restart")?;
+        // 1. A second FFmpeg run starts and the bar records again
+        wait_for(Duration::from_secs(10), "the restarted run", || {
+            Some(()).filter(|()| ffmpeg_runs(&personal).len() >= before + 2)
+        })?;
+        wait_bar_state(s, "Recording")?;
+        // 2. Stop keeps one file and needs no join
+        click_bar(s, "rec-stop")?;
+        let files = wait_for(Duration::from_secs(20), "the recorded file", || {
+            Some(media_files(&personal, since)).filter(|f| !f.is_empty())
+        })?;
+        assert_eq!(files.len(), 1, "files: {files:?}");
+        let joined = ffmpeg_runs(&personal)
+            .into_iter()
+            .skip(before)
+            .any(|argv| argv.iter().any(|a| a == "concat"));
+        assert!(!joined, "a restart needs no join");
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Covers: [S-REC-01] Abort throws the recording away and closes the bar
+#[test]
+fn abort_removes_the_recording_and_closes_the_bar() {
+    // A failed case poisons the lock; the next one still runs
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    run_test(&APP, &options(), "recording_bar", "abort", |s| {
+        let personal = s.personal_folder.clone();
+        let since = std::time::SystemTime::now();
+        start(s)?;
+        click_bar(s, "rec-abort")?;
+        // The bar may ask first; the answer is Abort
+        if bar_has(s, "rec-confirm-abort") {
+            click_bar(s, "rec-confirm-abort")?;
+        }
+        wait_for(Duration::from_secs(15), "the bar gone", || {
+            bar_state(s).is_none().then_some(())
+        })
+        .map_err(|e| format!("{e}: bar says {:?}\n{}", bar_state(s), s.log_tail(15)))?;
+        assert!(
+            media_files(&personal, since).is_empty(),
+            "an aborted recording leaves a file"
+        );
+        Ok(())
+    })
+    .unwrap();
+}

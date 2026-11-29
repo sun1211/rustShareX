@@ -41,6 +41,40 @@ fn meta_job(label: &'static str) -> CommandMeta {
     }
 }
 
+/// Counts a request to open the converter window (`VideoConverter` job).
+pub struct OpenConverter;
+
+impl Command for OpenConverter {
+    const ID: &'static str = "video_tools.open_converter";
+    type Params = NoParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.video_tools.open_converter")
+    }
+
+    fn run(ctx: &mut Ctx, _p: NoParams) -> Result<(), CommandError> {
+        ctx.write::<VideoState, _>(|s| s.converter_opens = s.converter_opens.saturating_add(1))
+    }
+}
+
+/// Counts a request to open the thumbnailer window (`VideoThumbnailer` job).
+pub struct OpenThumbnailer;
+
+impl Command for OpenThumbnailer {
+    const ID: &'static str = "video_tools.open_thumbnailer";
+    type Params = NoParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.video_tools.open_thumbnailer")
+    }
+
+    fn run(ctx: &mut Ctx, _p: NoParams) -> Result<(), CommandError> {
+        ctx.write::<VideoState, _>(|s| s.thumbnailer_opens = s.thumbnailer_opens.saturating_add(1))
+    }
+}
+
 /// The deps, from the never-written env slice.
 fn env(ctx: &Ctx) -> Result<VideoEnv, CommandError> {
     Ok(ctx.read::<VideoEnv>()?.clone())
@@ -465,6 +499,9 @@ impl Command for StopThumbnails {
 
 /// Registers the commands.
 pub fn install_commands(ins: &mut Installer) -> Result<(), InstallError> {
+    // The window openers of the two jobs
+    ins.command::<OpenConverter>()?;
+    ins.command::<OpenThumbnailer>()?;
     // The converter
     ins.command::<Convert>()?;
     ins.command::<Converted>()?;

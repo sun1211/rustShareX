@@ -30,7 +30,7 @@ pub use state::{
 };
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use sx_contracts::contrib::job_handler::JobHandler;
 use sx_contracts::events::capture::{FileCaptured, ImageCaptured};
 use sx_contracts::jobs::JobKind;
@@ -61,6 +61,7 @@ impl Tasks {
                 fs: Arc::clone(&platform.fs),
                 clock,
                 pipeline,
+                upload: Mutex::new(None),
                 tokens: Mutex::new(HashMap::new()),
             }),
         }
@@ -89,7 +90,10 @@ impl Tasks {
         &self,
         port: Arc<dyn pipeline::upload::UploadPort>,
     ) -> Result<Arc<pipeline::upload::UploadPipeline>, registry::RegistryError> {
-        pipeline::upload::register(&self.deps.registry, &self.deps.pipeline, port)
+        let up = pipeline::upload::register(&self.deps.registry, &self.deps.pipeline, port)?;
+        // The command and the settings subscription reach the step's settings through the deps
+        *self.deps.upload.lock().unwrap_or_else(PoisonError::into_inner) = Some(Arc::clone(&up));
+        Ok(up)
     }
 }
 
@@ -114,6 +118,12 @@ impl Feature for Tasks {
         ins.slice(true, TaskList::default())?;
         commands::install(ins)?;
         ins.command::<pipeline::ConfigurePipeline>()?;
+        ins.command::<pipeline::upload::ConfigureUpload>()?;
+        // The destinations chosen in the settings reach the upload step when a document loads or changes
+        let up_deps = Arc::clone(&self.deps);
+        ins.subscribe::<sx_contracts::events::settings::SettingsChanged>(move |_e, view, _rx| {
+            pipeline::upload::follow_settings(&up_deps, view);
+        });
         ins.command::<pipeline::Complete>()?;
         let pipe = self.deps.pipeline.clone();
         // The `StopUploads` job of the original `HotkeyType` stops every task.
@@ -126,6 +136,7 @@ impl Feature for Tasks {
             // The pixels move into the pipeline store, which the steps read (blobs are visible only here).
             if pipe.enabled() {
                 pipeline::take_blob(&pipe, e.task, view.blob(e.blob));
+                pipe.put_window(e.task, e.window_title.clone(), e.process_name.clone());
                 // The flags of this run decide the task's steps and its completion.
                 if let Some(bits) = e.after_capture {
                     pipe.put_flags(e.task, bits);

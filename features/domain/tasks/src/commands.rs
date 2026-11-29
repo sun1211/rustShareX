@@ -7,16 +7,18 @@ use crate::model::{Decision, FailKind, NewTask, Outcome, Plan, StepReport, TaskR
 use crate::queue::{Out, PlanFn, Queue, QueueError};
 use crate::registry::StepCx;
 use crate::state::{
-    QueueIdle, TaskAdded, TaskFinished, TaskProgress, TaskRemoved, TaskStatusChanged, TasksDeps, TasksEnv,
-    TasksState,
+    ClipboardSnapshot, Prompt, QueueIdle, TaskAdded, TaskFinished, TaskProgress, TaskRemoved,
+    TaskStatusChanged, TasksDeps, TasksEnv, TasksState,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::path::Path;
 use std::sync::Arc;
 use sx_contracts::cancel::{Cancel, CancelSource, CancelToken};
+use sx_contracts::contrib::job_handler::JobHandler;
 use sx_contracts::events::tasks::TaskCompleted;
 use sx_contracts::ids::TaskId;
+use sx_contracts::jobs::JobKind;
 use sx_contracts::origin::Origin;
 use sx_contracts::shared::task_list::{TaskList, TaskPhase, TaskRow};
 use sx_kernel::effects::Effect;
@@ -28,6 +30,8 @@ use sx_kernel::{Command, CommandError, CommandMeta, CommandRequest, Ctx, Install
 pub const PLAN_IMAGE: &str = "image-task";
 /// Planner name of a file task (registered by the pipeline feature, R4-07).
 pub const PLAN_FILE: &str = "file-task";
+/// Planner name of a file the user asked to upload (the `FileUpload` job): the upload is its only step.
+pub const PLAN_UPLOAD_FILE: &str = "upload-file-task";
 
 /// Every origin; the start commands are also reactions to capture events.
 const ANY: &[Origin] = &Origin::ALL;
@@ -369,9 +373,12 @@ pub struct StartFileParams {
     pub task: Option<u64>,
     /// The file.
     pub path: String,
-    /// The file is a recovered capture from the recovery folder.
+    /// The file is recovered from the recovery folder.
     #[serde(default)]
     pub recovered: bool,
+    /// The user asked to upload this file (the `FileUpload` job), whatever the after-capture flags say.
+    #[serde(default)]
+    pub upload: bool,
 }
 
 command!(
@@ -393,7 +400,8 @@ command!(
                     data_type: "file".to_owned(),
                     file_name: name.clone(),
                     plan: Plan::Named {
-                        name: PLAN_FILE.to_owned(),
+                        // An uploaded file runs the upload alone; a captured file follows the flags
+                        name: if p.upload { PLAN_UPLOAD_FILE } else { PLAN_FILE }.to_owned(),
                         input: json!({ "path": p.path }),
                     },
                     file_path: Some(p.path.clone()),
@@ -406,6 +414,336 @@ command!(
                 now,
             )
         })
+    }
+);
+
+/// What a job handler of the upload jobs receives from `jobs.run`.
+#[derive(Deserialize, Serialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UploadJobParams {
+    /// The file, folder or URL the job works on.
+    pub file: Option<String>,
+}
+
+/// Starts the upload of one file: a task whose only step is the upload.
+fn upload_file_request(path: &str) -> CommandRequest {
+    CommandRequest {
+        id: "tasks.start_file".into(),
+        params: json!({ "path": path, "upload": true }),
+    }
+}
+
+command!(
+    JobFile,
+    "tasks.job_file",
+    UploadJobParams,
+    meta_any("cmd.tasks.job_file"),
+    |ctx, p| {
+        // The job needs a file; the file dialog of a bare `FileUpload` belongs to the shell
+        let Some(path) = p.file.filter(|f| !f.is_empty()) else {
+            return Err(CommandError::InvalidParams("no file to upload".to_owned()));
+        };
+        ctx.enqueue(upload_file_request(&path));
+        Ok(())
+    }
+);
+
+/// Every file below `folder`, in name order (the original uploads each one on its own, without a zip).
+fn files_below(d: &TasksDeps, folder: &Path) -> Vec<String> {
+    let mut files = Vec::new();
+    // Folders still to read; the stack makes the walk iterative
+    let mut pending = vec![folder.to_path_buf()];
+    while let Some(dir) = pending.pop() {
+        // An unreadable folder contributes nothing
+        let Ok(mut entries) = d.fs.list(&dir) else {
+            continue;
+        };
+        entries.sort_by(|a, b| a.name.cmp(&b.name));
+        // Sub-folders are walked later, files are taken now
+        for entry in entries {
+            let path = dir.join(&entry.name);
+            if entry.is_dir {
+                pending.push(path);
+            } else {
+                files.push(path.to_string_lossy().into_owned());
+            }
+        }
+    }
+    files.sort();
+    files
+}
+
+command!(
+    JobFolder,
+    "tasks.job_folder",
+    UploadJobParams,
+    meta_any("cmd.tasks.job_folder"),
+    |ctx, p| {
+        let Some(folder) = p.file.filter(|f| !f.is_empty()) else {
+            return Err(CommandError::InvalidParams("no folder to upload".to_owned()));
+        };
+        let d = deps(ctx)?;
+        let files = files_below(&d, Path::new(&folder));
+        // A folder without files has nothing to upload
+        if files.is_empty() {
+            return Err(CommandError::InvalidParams("the folder has no files".to_owned()));
+        }
+        // One task per file
+        for file in files {
+            ctx.enqueue(upload_file_request(&file));
+        }
+        Ok(())
+    }
+);
+
+/// The clipboard text, when it holds any.
+fn clipboard_text(d: &TasksDeps) -> Option<String> {
+    // A clipboard that cannot be read holds nothing for the job
+    d.clipboard.read_text().ok().flatten().filter(|t| !t.is_empty())
+}
+
+/// Opens a prompt window.
+fn open_prompt(ctx: &mut Ctx, prompt: Prompt) -> Result<(), CommandError> {
+    ctx.write::<TasksState, _>(|s| {
+        s.ui.prompt = Some(prompt);
+        s.revision += 1;
+    })?;
+    Ok(())
+}
+
+command!(
+    JobText,
+    "tasks.job_text",
+    UploadJobParams,
+    meta_any("cmd.tasks.job_text"),
+    |ctx, p| {
+        // Without text the original's text window asks for it
+        let Some(text) = p.file.filter(|t| !t.is_empty()) else {
+            return open_prompt(ctx, Prompt::Text);
+        };
+        ctx.enqueue(CommandRequest {
+            id: "tasks.add".into(),
+            params: json!({
+                "job": "TextUpload", "dataType": "text", "fileName": "text",
+                "plan": { "named": { "name": crate::pipeline::PLAN_TEXT, "input": null } },
+                "payload": { "text": text },
+            }),
+        });
+        Ok(())
+    }
+);
+
+command!(
+    JobShorten,
+    "tasks.job_shorten",
+    UploadJobParams,
+    meta_any("cmd.tasks.job_shorten"),
+    |ctx, p| {
+        let d = deps(ctx)?;
+        // A given URL wins, then a URL on the clipboard; otherwise the URL window asks
+        let given = p
+            .file
+            .filter(|f| !f.is_empty())
+            .or_else(|| clipboard_text(&d).filter(|t| sx_name_pattern::is_supported_input_url(t.trim())));
+        let Some(url) = given else {
+            return open_prompt(ctx, Prompt::Url { shorten: true });
+        };
+        // Only a web or FTP address can be shortened
+        if !sx_name_pattern::is_supported_input_url(url.trim()) {
+            return Err(CommandError::InvalidParams("not a supported URL".to_owned()));
+        }
+        ctx.enqueue(CommandRequest {
+            id: "tasks.add".into(),
+            params: json!({
+                "job": "ShortenUrl", "dataType": "text", "fileName": "url",
+                "plan": { "fixed": [{ "kind": "upload", "args": null }] },
+                "payload": { "job": "ShortenUrl", "url": url.trim() },
+            }),
+        });
+        Ok(())
+    }
+);
+
+command!(
+    JobUrl,
+    "tasks.job_url",
+    UploadJobParams,
+    meta_any("cmd.tasks.job_url"),
+    |ctx, p| {
+        // Without a URL the window asks for it
+        let Some(url) = p.file.filter(|f| !f.is_empty()) else {
+            return open_prompt(ctx, Prompt::Url { shorten: false });
+        };
+        // Only a web or FTP address can be downloaded
+        if !sx_name_pattern::is_supported_input_url(url.trim()) {
+            return Err(CommandError::InvalidParams("not a supported URL".to_owned()));
+        }
+        // The upload step downloads the URL and sends the file
+        ctx.enqueue(CommandRequest {
+            id: "tasks.add".into(),
+            params: json!({
+                "job": "FileUpload", "dataType": "file", "fileName": "download",
+                "plan": { "fixed": [{ "kind": "upload", "args": null }] },
+                "payload": { "job": "FileUpload", "dataType": "file", "downloadUrl": url.trim() },
+            }),
+        });
+        Ok(())
+    }
+);
+
+/// What the clipboard holds, in the original's order: picture, files, text.
+fn snapshot(d: &TasksDeps) -> ClipboardSnapshot {
+    // A picture first
+    if let Ok(Some(png)) = d.clipboard.read_image() {
+        // A picture that does not decode counts as nothing usable
+        if let Ok(img) = sx_codecs::decode_image_raw(&png.bytes) {
+            return ClipboardSnapshot::Image {
+                width: img.width(),
+                height: img.height(),
+            };
+        }
+    }
+    // Then files
+    if let Ok(files) = d.clipboard.read_files()
+        && !files.is_empty()
+    {
+        return ClipboardSnapshot::Files(files.iter().map(|f| f.to_string_lossy().into_owned()).collect());
+    }
+    // Then text
+    clipboard_text(d).map_or(ClipboardSnapshot::Empty, ClipboardSnapshot::Text)
+}
+
+command!(
+    JobClipboard,
+    "tasks.job_clipboard",
+    UploadJobParams,
+    meta_any("cmd.tasks.job_clipboard"),
+    |ctx, _p| {
+        let d = deps(ctx)?;
+        // One task per kind of content
+        match snapshot(&d) {
+            ClipboardSnapshot::Image { .. } => {
+                // The pixels go to the pipeline's slot; the task encodes and uploads them
+                let png =
+                    d.clipboard.read_image().ok().flatten().ok_or_else(|| {
+                        CommandError::InvalidParams("the clipboard has no picture".to_owned())
+                    })?;
+                let image = sx_codecs::decode_image_raw(&png.bytes)
+                    .map_err(|e| CommandError::InvalidParams(format!("{e:?}")))?;
+                let id = ctx.read::<TasksState>()?.queue.next_id;
+                d.pipeline.put_image(TaskId(id), image);
+                ctx.enqueue(CommandRequest {
+                    id: "tasks.add".into(),
+                    params: json!({
+                        "id": id, "job": "ClipboardUpload", "dataType": "image", "fileName": "clipboard",
+                        "volatile": true,
+                        "plan": { "fixed": [{ "kind": "encode", "args": null }, { "kind": "upload", "args": null }] },
+                    }),
+                });
+            }
+            ClipboardSnapshot::Files(files) => {
+                // Each file uploads on its own
+                for file in files {
+                    ctx.enqueue(upload_file_request(&file));
+                }
+            }
+            ClipboardSnapshot::Text(text) => {
+                // A URL on the clipboard is shortened, any other text uploads as text
+                let id = if sx_name_pattern::is_supported_input_url(text.trim()) {
+                    "tasks.job_shorten"
+                } else {
+                    "tasks.job_text"
+                };
+                ctx.enqueue(CommandRequest {
+                    id: id.into(),
+                    params: json!({ "file": text.trim() }),
+                });
+            }
+            ClipboardSnapshot::Empty => {
+                // Nothing to upload
+                return Err(CommandError::InvalidParams(
+                    "the clipboard has nothing to upload".to_owned(),
+                ));
+            }
+        }
+        Ok(())
+    }
+);
+
+command!(
+    JobClipboardViewer,
+    "tasks.job_clipboard_viewer",
+    UploadJobParams,
+    meta_any("cmd.tasks.job_clipboard_viewer"),
+    |ctx, _p| {
+        let d = deps(ctx)?;
+        // The window shows what would upload and asks first
+        open_prompt(ctx, Prompt::Clipboard(snapshot(&d)))
+    }
+);
+
+/// Params of `tasks.prompt_answer`.
+#[derive(Deserialize, Serialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PromptAnswerParams {
+    /// The user cancelled.
+    pub cancel: bool,
+    /// The typed URL or text.
+    pub value: Option<String>,
+}
+
+command!(
+    PromptAnswer,
+    "tasks.prompt_answer",
+    PromptAnswerParams,
+    meta_ui("cmd.tasks.prompt_answer"),
+    |ctx, p| {
+        // The prompt closes whatever the answer is
+        let prompt = ctx.write::<TasksState, _>(|s| {
+            s.revision += 1;
+            s.ui.prompt.take()
+        })?;
+        let Some(prompt) = prompt else {
+            return Err(CommandError::InvalidParams("no prompt is open".to_owned()));
+        };
+        // A cancel starts nothing
+        if p.cancel {
+            return Ok(());
+        }
+        let value = json!({ "file": p.value });
+        // The answer starts the job the prompt stood for
+        let id = match prompt {
+            Prompt::Clipboard(_) => "tasks.job_clipboard",
+            Prompt::Url { shorten: true } => "tasks.job_shorten",
+            Prompt::Url { shorten: false } => "tasks.job_url",
+            Prompt::Text => "tasks.job_text",
+        };
+        ctx.enqueue(CommandRequest {
+            id: id.into(),
+            params: value,
+        });
+        Ok(())
+    }
+);
+
+/// Params of `tasks.show_response`.
+#[derive(Deserialize, Serialize)]
+pub struct ShowResponseParams {
+    /// The task whose response to show; none closes the window.
+    pub task: Option<u64>,
+}
+
+command!(
+    ShowResponse,
+    "tasks.show_response",
+    ShowResponseParams,
+    meta_ui("cmd.tasks.show_response"),
+    |ctx, p| {
+        ctx.write::<TasksState, _>(|s| {
+            s.ui.response_task = p.task;
+            s.revision += 1;
+        })?;
+        Ok(())
     }
 );
 
@@ -809,6 +1147,31 @@ pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     ins.command::<Add>()?;
     ins.command::<StartImage>()?;
     ins.command::<StartFile>()?;
+    // The upload jobs of the original's `HotkeyType`
+    ins.command::<JobFile>()?;
+    ins.command::<JobFolder>()?;
+    ins.command::<JobText>()?;
+    ins.command::<JobShorten>()?;
+    ins.command::<JobUrl>()?;
+    ins.command::<JobClipboard>()?;
+    ins.command::<JobClipboardViewer>()?;
+    ins.command::<PromptAnswer>()?;
+    ins.command::<ShowResponse>()?;
+    for (job, command) in [
+        (JobKind::FileUpload, "tasks.job_file"),
+        (JobKind::DragDropUpload, "tasks.job_file"),
+        (JobKind::FolderUpload, "tasks.job_folder"),
+        (JobKind::UploadText, "tasks.job_text"),
+        (JobKind::ShortenURL, "tasks.job_shorten"),
+        (JobKind::UploadURL, "tasks.job_url"),
+        (JobKind::ClipboardUpload, "tasks.job_clipboard"),
+        (
+            JobKind::ClipboardUploadWithContentViewer,
+            "tasks.job_clipboard_viewer",
+        ),
+    ] {
+        ins.job_handler(JobHandler { job, command })?;
+    }
     // The step completion and the user's controls.
     ins.command::<StepDone>()?;
     ins.command::<Answer>()?;

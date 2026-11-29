@@ -80,6 +80,16 @@ fn hotkeys_register_conflict_and_release() {
     hotkeys.unregister("capture").unwrap();
 }
 
+/// Covers: [F-HOTKEYS-CONTRACT] on the real hotkey manager (rare combinations; nothing is pressed).
+#[test]
+fn hotkeys_pass_the_generic_contract() {
+    let _serial = HOTKEY_TESTS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let hotkeys = NativeHotkeys::new().unwrap();
+    crate::contract::global_hotkeys(&hotkeys, "Ctrl+Alt+Shift+F16", "Ctrl+Alt+Shift+F17");
+}
+
 /// The "other application": a child process (this test binary, started on `hotkey_holder_child`) that owns the
 /// combination until its stdin closes. macOS allows one hotkey manager per process, so a rival cannot live in-process.
 #[test]

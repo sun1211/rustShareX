@@ -10,6 +10,7 @@ mod file_steps;
 mod image_steps;
 mod plan;
 mod register;
+pub use register::PLAN_TEXT;
 mod settings;
 mod store;
 pub mod upload;

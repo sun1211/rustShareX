@@ -95,4 +95,8 @@ pub struct VideoState {
     pub converter: JobView,
     /// The thumbnailer window.
     pub thumbnailer: JobView,
+    /// How often the converter window was asked to open (a job or the menu).
+    pub converter_opens: u64,
+    /// How often the thumbnailer window was asked to open.
+    pub thumbnailer_opens: u64,
 }

@@ -8,6 +8,7 @@ use eframe::egui::{self, Context, ViewportCommand};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use sx_contracts::capabilities::PlatformFeature;
+use sx_feature_capture::ui::overlay::OverlayWindows;
 use sx_feature_editor::EDITOR_EN;
 use sx_feature_logs::LOGS_EN;
 use sx_feature_logs::ui::window::DebugLogWindow;
@@ -370,6 +371,30 @@ fn install_state_windows(shell: &mut Shell, log: &Logger) {
             log.info(&format!("{} content: {error}", kind.id()));
         }
     }
+    // The after-upload window opens for a finished upload that asks for it
+    if let Err(error) = shell.windows_mut().register(
+        ViewportKind::AfterUpload,
+        Box::new(sx_feature_tasks::ui::after_upload::AfterUploadWindow::default()),
+    ) {
+        log.info(&format!("after-upload content: {error}"));
+    }
+    // The manual upload prompts, the response window and the drop window of the upload jobs
+    {
+        use sx_feature_tasks::ui::upload_shell as u;
+        let windows: [(ViewportKind, Box<dyn sx_shell::windows::WindowContent>); 5] = [
+            (ViewportKind::ClipboardUpload, Box::<u::ClipboardUploadWindow>::default()),
+            (ViewportKind::UrlUpload, Box::<u::UrlUploadWindow>::default()),
+            (ViewportKind::TextUpload, Box::<u::TextUploadWindow>::default()),
+            (ViewportKind::Response, Box::<u::ResponseWindow>::default()),
+            (ViewportKind::Drop, Box::<u::DropWindow>::default()),
+        ];
+        for (kind, content) in windows {
+            // A duplicate registration is a wiring bug; say so
+            if let Err(error) = shell.windows_mut().register(kind, content) {
+                log.info(&format!("{} content: {error}", kind.id()));
+            }
+        }
+    }
     // The toast shows the notification the feature keeps as current
     if let Err(error) = shell
         .windows_mut()
@@ -462,6 +487,8 @@ pub struct DesktopApp {
     // Where text the windows copied goes besides the OS clipboard, and the last text already sent there
     copy_sink: Option<CopySink>,
     forwarded: Option<String>,
+    // The region overlay windows, drawn while a capture waits for a selection
+    overlay: Option<OverlayWindows>,
 }
 
 impl DesktopApp {
@@ -489,6 +516,7 @@ impl DesktopApp {
             capture: None,
             copy_sink: None,
             forwarded: None,
+            overlay: None,
         }
     }
 
@@ -534,6 +562,13 @@ impl DesktopApp {
     }
 
     /// Rebuilds the tray menu with fresh window and monitor lists.
+    /// Gives the app the region overlay: its windows draw while the hub holds a request, and the hub repaints `ctx` when one arrives.
+    pub fn set_overlay(&mut self, hub: Arc<sx_feature_capture::overlay::hub::OverlayHub>, ctx: Context) {
+        hub.set_wake(Arc::new(move || ctx.request_repaint()));
+        // The control protocol names the windows up front, so nothing is told here
+        self.overlay = Some(OverlayWindows::new(hub, Box::new(|_| {})));
+    }
+
     fn refresh_tray_menu(&mut self) {
         // Without a capture connection the menu stays as it is
         let Some((_, capabilities, targets)) = &self.capture else {
@@ -658,6 +693,10 @@ impl eframe::App for DesktopApp {
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.shell.ui(ui);
+        // The region overlay windows, while a capture waits for a selection
+        if let Some(overlay) = &mut self.overlay {
+            overlay.show(&ui.ctx().clone());
+        }
     }
 }
 

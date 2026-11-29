@@ -13,6 +13,8 @@ const REFERENCE: &str = "docs/review/sharex-settings-reference.md";
 const ENUMS: &str = "libs/config/data/enums.toml";
 /// The generated file.
 const OUTPUT: &str = "libs/config/src/generated.rs";
+/// The generated typed structs.
+const TYPED_OUTPUT: &str = "libs/config/src/typed_generated.rs";
 
 /// Types whose JSON shape is not fixed (`System.Drawing` values, gradients, fonts): kept untouched.
 const OPAQUE: &[&str] = &[
@@ -113,14 +115,14 @@ const SYMBOLS: &[(&str, &str)] = &[
         r##"Def::Json(r#"{"type":"folder","id":"0","name":"Root folder"}"#)"##,
     ),
     ("Mega.RootFolder", r##"Def::Json(r#"{"id":"","name":""}"#)"##),
-    // The legacy effects of the default preset belong to R2-15; the list starts empty until then
+    // Original: ImageEffectPreset.GetDefaultPreset() (Canvas margin 0,0,0,30 and a gradient DrawText); the stored form
+    // of `$TS` legacy/index.ts (`getDefaultPreset`). The effects' remaining properties are not written (NOT VERIFIED).
     (
         "new List<ImageEffectPreset>() { ImageEffectPreset.GetDefaultPreset() }",
-        "Def::Json(\"[]\")",
+        r##"Def::Json(r#"[{"Name":"","Effects":[{"$type":"ShareX.ImageEffectsLib.Canvas, ShareX.ImageEffectsLib","Margin":"0, 0, 0, 30"},{"$type":"ShareX.ImageEffectsLib.DrawText, ShareX.ImageEffectsLib","Offset":"0, 0","UseGradient":true,"Gradient":{"Type":"Vertical","Colors":[{"Color":"68, 120, 194","Location":0},{"Color":"13, 58, 122","Location":50},{"Color":"6, 36, 78","Location":50},{"Color":"23, 89, 174","Location":100}]}}]}]"#)"##,
     ),
     // The workflows feature (R2-04) fills the per-OS default hotkey list
     ("HotkeyManager.GetDefaultHotkeyList()", "Def::Json(\"[]\")"),
-    ("ImageEffectPreset.GetDefaultPreset()", "Def::Json(\"[]\")"),
     ("ColorToHex(PrimaryColor)", "Def::Str(\"#FFF23C3C\")"),
     ("ColorToHex(SecondaryColor)", "Def::Str(\"#FFFAFAFA\")"),
     ("ColorToHex(Colors.Transparent)", "Def::Str(\"#00FFFFFF\")"),
@@ -169,26 +171,30 @@ struct Class {
 /// Runs the sub-command; `--check` compares instead of writing.
 pub(crate) fn run(args: &[String]) -> Result<(), String> {
     // 1. Generate in memory from the two inputs
-    let text = generate()?;
-    // 2. `--check` fails on any difference between the committed file and a fresh generation
+    let (text, typed) = generate()?;
+    // 2. `--check` fails on any difference between the committed files and a fresh generation
     if args.iter().any(|arg| arg == "--check") {
-        let current = std::fs::read_to_string(OUTPUT).unwrap_or_default();
-        // A stale file is the failure the check exists for
-        if current != text {
-            return Err(format!("{OUTPUT} is out of date: run `cargo xtask gen-config`"));
+        // Both outputs are compared
+        for (path, fresh) in [(OUTPUT, &text), (TYPED_OUTPUT, &typed)] {
+            let current = std::fs::read_to_string(path).unwrap_or_default();
+            // A stale file is the failure the check exists for
+            if &current != fresh {
+                return Err(format!("{path} is out of date: run `cargo xtask gen-config`"));
+            }
         }
-        println!("xtask gen-config --check: {OUTPUT} is up to date");
+        println!("xtask gen-config --check: {OUTPUT} and {TYPED_OUTPUT} are up to date");
         // Nothing is written in check mode
         return Ok(());
     }
-    // 3. Otherwise write the file
+    // 3. Otherwise write both files
+    std::fs::write(TYPED_OUTPUT, typed).map_err(|error| format!("cannot write {TYPED_OUTPUT}: {error}"))?;
     std::fs::write(OUTPUT, text).map_err(|error| format!("cannot write {OUTPUT}: {error}"))?;
     println!("xtask gen-config: wrote {OUTPUT}");
     Ok(())
 }
 
 /// Builds the text of `generated.rs`.
-fn generate() -> Result<String, String> {
+fn generate() -> Result<(String, String), String> {
     let enums = load_enums(Path::new(ENUMS))?;
     let (class_names, tables) = load_reference_tables()?;
     let mut classes: Vec<(String, Class)> = Vec::new();
@@ -219,7 +225,8 @@ fn generate() -> Result<String, String> {
             unresolved.join("\n  ")
         ));
     }
-    Ok(out)
+    let typed = emit_typed(&classes, &enums)?;
+    Ok((out, typed))
 }
 
 /// Reads `enums.toml` into name → members and values.
@@ -883,4 +890,159 @@ fn object_default(text: &str, ty: &Ty) -> Option<String> {
         overrides.push(format!("({:?}, {expr})", key.trim()));
     }
     Some(format!("Def::NewWith({class:?}, &[{}])", overrides.join(", ")))
+}
+
+/// Rust keywords a field name must not collide with.
+const KEYWORDS: &[&str] = &[
+    "as", "break", "const", "continue", "crate", "else", "enum", "extern", "false", "fn", "for", "if", "impl", "in",
+    "let", "loop", "match", "mod", "move", "mut", "pub", "ref", "return", "self", "static", "struct", "super",
+    "trait", "true", "type", "unsafe", "use", "where", "while", "async", "await", "dyn", "abstract", "become", "box",
+    "do", "final", "macro", "override", "priv", "typeof", "unsized", "virtual", "yield", "try", "extra",
+];
+
+/// `PascalCase`/`camelCase`/`URLValue` to `snake_case` (an acronym stays one word).
+fn snake_case(name: &str) -> String {
+    let chars: Vec<char> = name.chars().collect();
+    let mut out = String::new();
+    // Word breaks go before an upper-case letter that follows a lower-case letter or digit, or that ends an acronym
+    for (index, &c) in chars.iter().enumerate() {
+        // Anything that is not alphanumeric becomes a separator
+        if !c.is_ascii_alphanumeric() {
+            out.push('_');
+            continue;
+        }
+        let prev = index.checked_sub(1).and_then(|i| chars.get(i)).copied();
+        let next = chars.get(index + 1).copied();
+        // The break rule described above
+        let breaks = c.is_ascii_uppercase()
+            && prev.is_some_and(|p| {
+                p.is_ascii_lowercase() || p.is_ascii_digit() || (p.is_ascii_uppercase() && next.is_some_and(|n| n.is_ascii_lowercase()))
+            });
+        // A break adds one underscore (never two in a row)
+        if breaks && !out.ends_with('_') {
+            out.push('_');
+        }
+        out.push(c.to_ascii_lowercase());
+    }
+    // A leading digit is not an identifier
+    if out.chars().next().is_some_and(|c| c.is_ascii_digit()) {
+        out.insert(0, 'n');
+    }
+    out
+}
+
+/// A unique Rust identifier for `name`, remembering it in `used`.
+fn unique_ident(base: String, used: &mut BTreeSet<String>) -> String {
+    let mut candidate = base.clone();
+    // Keywords and repeats get a trailing underscore
+    while KEYWORDS.contains(&candidate.as_str()) || !used.insert(candidate.clone()) {
+        candidate.push('_');
+    }
+    candidate
+}
+
+/// An enum member name as a Rust variant (lower-case and digit starts are legal: the module allows them).
+fn variant_ident(member: &str, used: &mut BTreeSet<String>) -> String {
+    // Replace every non-alphanumeric character so the name is an identifier
+    let mut base: String = member.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
+    // A leading digit is not an identifier
+    if base.chars().next().is_none_or(|c| c.is_ascii_digit()) {
+        base.insert(0, 'V');
+    }
+    let mut candidate = base;
+    // Members that differ only by punctuation or `Self` stay distinct
+    while candidate == "Self" || !used.insert(candidate.clone()) {
+        candidate.push('_');
+    }
+    candidate
+}
+
+/// The Rust type of a field and whether serde may default it when the key is missing.
+fn rust_type(ty: &Ty, slot: bool) -> (String, bool) {
+    // Map the schema type to its Rust type and whether serde may default it
+    let (base, defaultable) = match ty {
+        Ty::Bool => ("bool".to_owned(), true),
+        Ty::Int => ("i64".to_owned(), true),
+        Ty::Float => ("f64".to_owned(), true),
+        Ty::Str | Ty::Flags(_) => ("String".to_owned(), true),
+        Ty::Opaque => ("Value".to_owned(), true),
+        Ty::Enum(name) => (format!("KnownOrRaw<enums::{name}>"), false),
+        Ty::Object(name) => (name.clone(), false),
+        Ty::List(inner) => (format!("Vec<{}>", rust_type(inner, false).0), true),
+        Ty::Dict(inner) => (format!("Map<{}>", rust_type(inner, false).0), true),
+    };
+    // A nullable key, or one without a default, is a Slot: missing, null or a value (so nothing is lost or added)
+    if slot {
+        // An optional class may contain itself (a folder in a folder), so it is boxed
+        let inner = if matches!(ty, Ty::Object(_)) { format!("Box<{base}>") } else { base };
+        return (format!("Slot<{inner}>"), true);
+    }
+    (base, defaultable)
+}
+
+/// The typed structs and enums of every settings class (`libs/config/src/typed_generated.rs`).
+fn emit_typed(classes: &[(String, Class)], enums: &BTreeMap<String, EnumInfo>) -> Result<String, String> {
+    let mut out = String::from(
+        "// @generated by `cargo xtask gen-config` from docs/review/sharex-settings-reference.md and\n\
+         // libs/config/data/enums.toml. Do not edit; run `cargo xtask gen-config` after changing either input.\n\
+         //! Typed serde structs of every settings class and the plain enums (generated).\n\n\
+         #![allow(missing_docs, non_camel_case_types, unused_imports, clippy::all)]\n\n\
+         use crate::typed::{Config, Map, Slot};\n\
+         use serde::{Deserialize, Serialize};\n\
+         use sx_sharex_json::{KnownOrRaw, NamedEnum, Value};\n\n\
+         /// The plain enums of the settings (`[Flags]` enums stay names in a `String`).\n\
+         pub mod enums {\n    use super::{NamedEnum};\n\n",
+    );
+    // One Rust enum per plain enum
+    for (name, info) in enums.iter().filter(|(_, info)| !info.flags) {
+        let mut used = BTreeSet::new();
+        let variants: Vec<String> = info.members.iter().map(|m| variant_ident(m, &mut used)).collect();
+        let _ = writeln!(out, "    #[derive(Clone, Copy, Debug, PartialEq, Eq)]\n    pub enum {name} {{");
+        // One variant per member
+        for variant in &variants {
+            let _ = writeln!(out, "        {variant},");
+        }
+        let _ = writeln!(out, "    }}\n\n    impl NamedEnum for {name} {{\n        const MEMBERS: &'static [(&'static str, i64, Self)] = &[");
+        // The member table: JSON name, numeric value, variant
+        for ((member, value), variant) in info.members.iter().zip(&info.values).zip(&variants) {
+            let _ = writeln!(out, "            ({member:?}, {value}, Self::{variant}),");
+        }
+        let _ = writeln!(out, "        ];\n\n        fn name(self) -> &'static str {{\n            match self {{");
+        // The reverse lookup
+        for (member, variant) in info.members.iter().zip(&variants) {
+            let _ = writeln!(out, "                Self::{variant} => {member:?},");
+        }
+        out.push_str("            }\n        }\n    }\n\n");
+    }
+    out.push_str("}\n\n");
+    let mut checks = String::new();
+    // One struct per class, fields in the order the original writes them
+    for (name, class) in classes {
+        let _ = writeln!(out, "#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]\npub struct {name} {{");
+        let mut used = BTreeSet::new();
+        // One field per persisted key
+        for row in &class.rows {
+            let ident = unique_ident(snake_case(&row.key), &mut used);
+            // A key without a default (null or no key) and a nullable key keep all three states
+            let slot = row.nullable || translate_default(name, row, enums, &mut Vec::new()) == "Def::Absent";
+            let (ty, defaultable) = rust_type(&row.ty, slot);
+            // Fields with a schema default may be omitted from the input
+            let mut default = if defaultable { ", default".to_owned() } else { String::new() };
+            // A slot that is missing is not written
+            if slot {
+                default.push_str(", skip_serializing_if = \"Slot::is_missing\"");
+            }
+            let _ = writeln!(out, "    #[serde(rename = {:?}{default})]\n    pub {ident}: {ty},", row.key);
+        }
+        let _ = writeln!(
+            out,
+            "    #[serde(flatten)]\n    pub extra: Map<Value>,\n}}\n\nimpl Config for {name} {{\n    const CLASS: &'static str = {name:?};\n}}\n"
+        );
+        let _ = writeln!(checks, "        crate::typed::check_defaults::<{name}>(),");
+    }
+    let _ = write!(
+        out,
+        "/// For every class: the typed defaults written back equal the schema defaults; the classes that differ.\npub fn defaults_mismatches() -> Vec<&'static str> {{\n    [\n{checks}    ]\n    .into_iter()\n    .flatten()\n    .collect()\n}}\n"
+    );
+    Ok(out)
 }

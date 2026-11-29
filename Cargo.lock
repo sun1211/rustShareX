@@ -6434,21 +6434,38 @@ dependencies = [
  "sx-feature-permissions",
  "sx-feature-pin",
  "sx-feature-recording",
+ "sx-feature-scrolling",
  "sx-feature-settings",
  "sx-feature-tasks",
+ "sx-feature-tools-data",
+ "sx-feature-tools-image",
+ "sx-feature-tools-screen",
+ "sx-feature-tools-video",
  "sx-feature-tray",
  "sx-feature-update",
+ "sx-feature-upload",
  "sx-feature-viewer",
  "sx-feature-workflows",
+ "sx-geometry",
  "sx-hotkeys-model",
  "sx-kernel",
  "sx-menu-model",
  "sx-platform",
  "sx-raster",
+ "sx-recording-model",
  "sx-settings-model",
  "sx-sharex-json",
  "sx-shell",
+ "sx-stitching",
+ "sx-tools-data",
  "zip",
+]
+
+[[package]]
+name = "sharex-native-host"
+version = "0.0.0"
+dependencies = [
+ "sx-native-message",
 ]
 
 [[package]]
@@ -6832,6 +6849,7 @@ dependencies = [
 name = "sx-beautify"
 version = "0.0.0"
 dependencies = [
+ "serde_json",
  "sx-color",
  "sx-geometry",
  "sx-raster",
@@ -6861,6 +6879,7 @@ dependencies = [
  "sx-feature-effects",
  "sx-feature-history",
  "sx-feature-hotkeys",
+ "sx-feature-integration",
  "sx-feature-jobs",
  "sx-feature-logs",
  "sx-feature-main-window",
@@ -6870,8 +6889,12 @@ dependencies = [
  "sx-feature-recent",
  "sx-feature-recording",
  "sx-feature-recovery",
+ "sx-feature-scrolling",
  "sx-feature-settings",
  "sx-feature-tasks",
+ "sx-feature-tools-data",
+ "sx-feature-tools-image",
+ "sx-feature-tools-screen",
  "sx-feature-tools-video",
  "sx-feature-update",
  "sx-feature-upload",
@@ -6882,6 +6905,7 @@ dependencies = [
  "sx-menu-model",
  "sx-platform",
  "sx-raster",
+ "sx-tools-data",
 ]
 
 [[package]]
@@ -6918,6 +6942,7 @@ dependencies = [
 name = "sx-config"
 version = "0.0.0"
 dependencies = [
+ "serde",
  "sx-sharex-json",
  "thiserror 2.0.21",
 ]
@@ -7007,27 +7032,40 @@ dependencies = [
 name = "sx-feature-auto-capture"
 version = "0.0.0"
 dependencies = [
+ "egui",
+ "egui_kittest",
  "serde",
  "serde_json",
  "sx-contracts",
+ "sx-feature-auto-capture",
  "sx-geometry",
  "sx-kernel",
  "sx-platform",
+ "sx-shell",
+ "sx-ui-kit",
 ]
 
 [[package]]
 name = "sx-feature-capture"
 version = "0.0.0"
 dependencies = [
+ "egui",
+ "egui_kittest",
  "serde",
  "serde_json",
+ "sx-annotations",
  "sx-capture-math",
  "sx-config",
  "sx-contracts",
+ "sx-editor-core",
+ "sx-feature-capture",
  "sx-geometry",
  "sx-kernel",
  "sx-pipeline-plan",
  "sx-platform",
+ "sx-raster",
+ "sx-tokens",
+ "sx-ui-kit",
 ]
 
 [[package]]
@@ -7099,6 +7137,18 @@ dependencies = [
  "sx-contracts",
  "sx-hotkeys-model",
  "sx-kernel",
+ "sx-platform",
+]
+
+[[package]]
+name = "sx-feature-integration"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sx-contracts",
+ "sx-kernel",
+ "sx-native-message",
  "sx-platform",
 ]
 
@@ -7215,14 +7265,20 @@ dependencies = [
 name = "sx-feature-recording"
 version = "0.0.0"
 dependencies = [
+ "egui",
+ "egui_kittest",
  "serde",
  "serde_json",
  "sx-contracts",
+ "sx-feature-recording",
  "sx-ffmpeg",
+ "sx-geometry",
  "sx-http-codec",
  "sx-kernel",
  "sx-platform",
  "sx-recording-model",
+ "sx-shell",
+ "sx-ui-kit",
  "sx-zip-safe",
 ]
 
@@ -7236,6 +7292,23 @@ dependencies = [
  "sx-kernel",
  "sx-platform",
  "tracing",
+]
+
+[[package]]
+name = "sx-feature-scrolling"
+version = "0.0.0"
+dependencies = [
+ "egui",
+ "egui_kittest",
+ "serde",
+ "serde_json",
+ "sx-codecs",
+ "sx-contracts",
+ "sx-feature-scrolling",
+ "sx-kernel",
+ "sx-shell",
+ "sx-stitching",
+ "sx-ui-kit",
 ]
 
 [[package]]
@@ -7283,16 +7356,82 @@ dependencies = [
 ]
 
 [[package]]
+name = "sx-feature-tools-data"
+version = "0.0.0"
+dependencies = [
+ "egui",
+ "egui_kittest",
+ "miniz_oxide 0.8.9",
+ "serde",
+ "serde_json",
+ "sx-codecs",
+ "sx-contracts",
+ "sx-feature-tools-data",
+ "sx-kernel",
+ "sx-metadata",
+ "sx-platform",
+ "sx-raster",
+ "sx-shell",
+ "sx-tools-data",
+ "sx-ui-kit",
+]
+
+[[package]]
+name = "sx-feature-tools-image"
+version = "0.0.0"
+dependencies = [
+ "egui",
+ "egui_kittest",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sx-codecs",
+ "sx-contracts",
+ "sx-feature-tools-image",
+ "sx-kernel",
+ "sx-platform",
+ "sx-shell",
+ "sx-tools-data",
+ "sx-tools-image",
+ "sx-ui-kit",
+]
+
+[[package]]
+name = "sx-feature-tools-screen"
+version = "0.0.0"
+dependencies = [
+ "egui",
+ "egui_kittest",
+ "serde",
+ "serde_json",
+ "sx-color",
+ "sx-contracts",
+ "sx-feature-tools-screen",
+ "sx-kernel",
+ "sx-platform",
+ "sx-sharex-json",
+ "sx-shell",
+ "sx-tokens",
+ "sx-tools-data",
+ "sx-ui-kit",
+]
+
+[[package]]
 name = "sx-feature-tools-video"
 version = "0.0.0"
 dependencies = [
+ "egui",
+ "egui_kittest",
  "serde",
  "serde_json",
  "sx-contracts",
+ "sx-feature-tools-video",
  "sx-ffmpeg",
  "sx-kernel",
  "sx-platform",
+ "sx-shell",
  "sx-tools-data",
+ "sx-ui-kit",
 ]
 
 [[package]]
@@ -7438,6 +7577,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "sx-l10n"
+version = "0.0.0"
+
+[[package]]
 name = "sx-menu-model"
 version = "0.0.0"
 dependencies = [
@@ -7450,6 +7593,7 @@ version = "0.0.0"
 dependencies = [
  "miniz_oxide 0.8.9",
  "proptest",
+ "serde_json",
  "thiserror 2.0.21",
 ]
 
@@ -7459,6 +7603,7 @@ version = "0.0.0"
 dependencies = [
  "proptest",
  "serde_json",
+ "sx-config",
  "sx-geometry",
  "thiserror 2.0.21",
 ]
@@ -7477,6 +7622,7 @@ version = "0.0.0"
 dependencies = [
  "fancy-regex",
  "proptest",
+ "serde_json",
  "sx-contracts",
 ]
 
@@ -7537,6 +7683,7 @@ dependencies = [
 name = "sx-recording-model"
 version = "0.0.0"
 dependencies = [
+ "sx-config",
  "sx-contracts",
  "sx-ffmpeg",
  "sx-geometry",
@@ -9445,6 +9592,7 @@ dependencies = [
  "miniz_oxide 0.8.9",
  "proc-macro2",
  "serde_json",
+ "sx-l10n",
  "syn 2.0.119",
  "toml 0.8.23",
 ]

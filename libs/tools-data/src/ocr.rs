@@ -785,7 +785,7 @@ impl<'a> OcrService<'a> {
 }
 
 /// `<dir>/<name without its last extension>.txt` of a picture path (either separator style).
-fn text_path_for(path: &str) -> String {
+pub fn text_path_for(path: &str) -> String {
     // The directory ends at the last separator of either style
     let split = path.rfind(['/', '\\']);
     // A leading separator makes the root the folder; no separator means no folder

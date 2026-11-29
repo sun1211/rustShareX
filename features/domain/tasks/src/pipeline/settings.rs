@@ -32,6 +32,8 @@ pub struct PipelineSettings {
     pub file_exist_action: FileExistAction,
     /// `NameFormatPattern`.
     pub name_pattern: String,
+    /// `NameFormatPatternActiveWindow`: the name pattern of a captured window.
+    pub name_pattern_active_window: String,
     /// `ImageFormat` as stored.
     pub image_format: String,
     /// PNG bit depth name.
@@ -85,6 +87,7 @@ impl Default for PipelineSettings {
             recovery_dir: String::new(),
             file_exist_action: FileExistAction::UniqueName,
             name_pattern: "Screenshot_%y-%mo-%d_%h-%mi-%s".to_owned(),
+            name_pattern_active_window: "%pn_%y-%mo-%d_%h-%mi-%s".to_owned(),
             image_format: prepare.image_format,
             png_bit_depth: prepare.png_bit_depth,
             png_compression_level: prepare.png_compression_level,

@@ -1,0 +1,58 @@
+[package]
+name = "sx-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+# Its own workspace: fuzzing needs the nightly toolchain and stays out of the main workspace.
+[workspace]
+members = ["."]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+serde_json = "1"
+sx-zip-safe = { path = "../libs/zip-safe" }
+sx-sxcu = { path = "../libs/sxcu" }
+sx-config = { path = "../libs/config" }
+sx-sharex-json = { path = "../libs/sharex-json" }
+sx-history-format = { path = "../libs/history-format" }
+sx-native-message = { path = "../libs/native-message" }
+
+[[bin]]
+name = "zip_safe"
+path = "fuzz_targets/zip_safe.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "sxcu"
+path = "fuzz_targets/sxcu.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "config_decode"
+path = "fuzz_targets/config_decode.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "sharex_json"
+path = "fuzz_targets/sharex_json.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "history_format"
+path = "fuzz_targets/history_format.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "native_message"
+path = "fuzz_targets/native_message.rs"
+test = false
+doc = false

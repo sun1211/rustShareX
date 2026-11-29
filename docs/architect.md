@@ -251,6 +251,7 @@ design error, not an exception.
 |---|---|---|
 | `geometry`, `sharex-json`, `http-codec`, `metadata`, `cli-args`, `native-message` | — | R1-02, R2-01, R2-08, R2-12, R2-13 |
 | `zip-safe` | — | R2-07 |
+| `l10n` (language table, translation validation) | — | R9-08 |
 | `config` | `sharex-json` | R2-02..R2-04 |
 | `name-pattern` | `geometry` | R2-05 |
 | `tokens`, `color` | `sharex-json` | R2-06 |

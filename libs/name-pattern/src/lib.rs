@@ -10,6 +10,7 @@ mod file_names;
 mod naming;
 mod random;
 mod regions;
+pub mod screenshots;
 mod tokens;
 mod urls;
 mod word_lists;

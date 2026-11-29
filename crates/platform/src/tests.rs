@@ -10,12 +10,13 @@ use crate::fake::{
 use crate::fs::{FileSystem, Paths, WatchKind};
 use crate::native::unsupported::Unsupported;
 use crate::permissions::PermissionKind;
-use crate::process::{ProcessOutput, ProcessRunner, SpawnRequest};
+use crate::process::{OutputLine, OutputStream, ProcessOutput, ProcessRunner, SpawnRequest};
 use crate::sound::Sound;
 use crate::time::{Clock, Random};
 use crate::tray::TrayEvent;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 #[test]
 fn memory_file_system_passes_the_file_system_contract() {
@@ -142,6 +143,98 @@ fn fake_process_runner_follows_the_behaviour_table_and_records_argv() {
     assert_eq!(r.spawned()[1], record);
     assert_eq!(r.stdin_of(1), b"q");
     assert_eq!(r.killed(), Vec::<usize>::new());
+}
+
+/// A runner scripted like `fixtures/fake-ffmpeg`: a recording prints progress on stderr, a sleeper prints nothing.
+fn streaming_runner() -> FakeProcessRunner {
+    let r = FakeProcessRunner::new();
+    r.rule(ProcessRule {
+        program: Some("ffmpeg".into()),
+        arg: None,
+        output: ProcessOutput {
+            code: Some(0),
+            stdout: vec![],
+            stderr: b"frame=   3\rframe=   6\r\nframe=   9".to_vec(),
+        },
+        writes_last_arg: None,
+    });
+    r.rule(ProcessRule {
+        program: Some("mixed".into()),
+        arg: None,
+        output: ProcessOutput {
+            code: Some(0),
+            stdout: b"banner\n".to_vec(),
+            stderr: b"frame=   3\rframe=   6\r\nframe=   9".to_vec(),
+        },
+        writes_last_arg: None,
+    });
+    r.rule(ProcessRule {
+        program: Some("sleeper".into()),
+        arg: None,
+        output: ProcessOutput::default(),
+        writes_last_arg: None,
+    });
+    r
+}
+
+/// Covers: [F-PROCESS-STREAM-CONTRACT] on the fake runner.
+#[test]
+fn fake_process_streams_lines_and_passes_its_contract() {
+    let r = streaming_runner();
+    let request = |program: &str| SpawnRequest {
+        program: program.into(),
+        ..SpawnRequest::default()
+    };
+    contract::process_streaming(&r, &request("ffmpeg"), &request("sleeper"), "no-such-program");
+}
+
+/// The fake cuts both scripted streams into lines (`\n`, `\r`, `\r\n`, an unterminated tail) and ends with `None`.
+#[test]
+fn fake_process_next_line_tags_streams_and_ends() {
+    let r = streaming_runner();
+    let mut p = r
+        .spawn(SpawnRequest {
+            program: "mixed".into(),
+            ..SpawnRequest::default()
+        })
+        .unwrap();
+    let wait = Duration::from_millis(10);
+    let line = |stream, text: &str| {
+        Some(OutputLine {
+            stream,
+            text: text.into(),
+        })
+    };
+    assert_eq!(p.next_line(wait).unwrap(), line(OutputStream::Stdout, "banner"));
+    assert_eq!(
+        p.next_line(wait).unwrap(),
+        line(OutputStream::Stderr, "frame=   3")
+    );
+    assert_eq!(
+        p.next_line(wait).unwrap(),
+        line(OutputStream::Stderr, "frame=   6")
+    );
+    assert_eq!(
+        p.next_line(wait).unwrap(),
+        line(OutputStream::Stderr, "frame=   9")
+    );
+    assert_eq!(p.next_line(wait).unwrap(), None);
+    // the full output is still there for wait
+    assert_eq!(p.wait().unwrap().stdout, b"banner\n");
+}
+
+/// A killed fake process prints nothing more.
+#[test]
+fn fake_process_next_line_after_kill_is_the_end() {
+    let r = streaming_runner();
+    let mut p = r
+        .spawn(SpawnRequest {
+            program: "ffmpeg".into(),
+            ..SpawnRequest::default()
+        })
+        .unwrap();
+    p.kill_tree().unwrap();
+    assert_eq!(p.next_line(Duration::from_millis(10)).unwrap(), None);
 }
 
 #[test]

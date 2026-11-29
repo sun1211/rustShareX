@@ -555,7 +555,8 @@ pub fn hint_for(error: &PlatformError) -> Option<&'static str> {
         | PlatformError::Invalid(_)
         | PlatformError::Unsupported(_)
         | PlatformError::AlreadyExists(_)
-        | PlatformError::Cancelled => {
+        | PlatformError::Cancelled
+        | PlatformError::TimedOut => {
             let text = error.to_string().to_lowercase();
             ["eacces", "eperm", "access", "denied", "not found"]
                 .iter()

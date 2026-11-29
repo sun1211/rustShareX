@@ -1,0 +1,302 @@
+//! E2E: a capture whose after-capture tasks upload goes through the real engine to the (mock) host, and the URL reaches
+//! the clipboard and the history. Ported from `$TS apps/desktop/e2e/uploads.test.ts`.
+
+use serde_json::json;
+use std::path::PathBuf;
+use std::sync::OnceLock;
+use std::time::Duration;
+use sx_e2e_client::harness::{screenshot_files, trigger_job, wait_for, when_idle};
+use sx_e2e_client::mock_http::MockReply;
+use sx_e2e_client::pipeline::{configure_pipeline, read_clipboard};
+use sx_e2e_client::session::{FileSession, SessionOptions, run_test};
+
+static APP: FileSession = OnceLock::new();
+
+/// The custom uploader that posts the file to the (rewritten) host.
+fn uploaders_document() -> String {
+    let list = json!([{
+        "Version": "17.0.0", "Name": "e2e", "DestinationType": "ImageUploader, TextUploader, FileUploader",
+        "RequestMethod": "POST", "RequestURL": "https://uploads.example.test/upload",
+        "Headers": { "Authorization": "Bearer test-token" },
+        "Body": "MultipartFormData", "FileFormName": "file", "URL": "{json:link}"
+    }]);
+    json!({
+        "CustomUploadersList": list,
+        "CustomImageUploaderSelected": 0, "CustomTextUploaderSelected": 0, "CustomFileUploaderSelected": 0
+    })
+    .to_string()
+}
+
+/// The app with the one-display screen, the custom uploader and the provider mock.
+fn options() -> SessionOptions {
+    let layout = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/display-layouts/single")
+        .canonicalize()
+        .expect("the fixture folder exists");
+    SessionOptions {
+        app: env!("CARGO_BIN_EXE_sharex-desktop").into(),
+        env: vec![(
+            "SHAREX_E2E_FAKE_CAPTURE".to_owned(),
+            layout.to_string_lossy().into_owned(),
+        )],
+        seed: vec![("UploadersConfig.json".to_owned(), uploaders_document())],
+        mock_providers: true,
+        ..SessionOptions::default()
+    }
+}
+
+/// Covers: [F-UP-01][F-UP-02] a capture uploads to the custom host, copies the URL and records it in the history
+#[test]
+fn a_capture_uploads_and_the_url_reaches_clipboard_and_history() {
+    run_test(&APP, &options(), "uploads", "upload", |s| {
+        when_idle(&mut s.client)?;
+        s.server.reply(
+            "POST /__host/uploads.example.test/upload",
+            MockReply {
+                body: br#"{"link":"https://cdn.example.test/a.png"}"#.to_vec(),
+                ..MockReply::default()
+            },
+        );
+        // 1. Save then upload, with the URL copied after the upload
+        configure_pipeline(
+            &mut s.client,
+            &s.personal_folder,
+            &json!({ "afterCapture": (1 << 8) | (1 << 20) }),
+        )?;
+        trigger_job(
+            &mut s.client,
+            "tasks.configure_upload",
+            json!({ "imageDestination": "CustomImageUploader", "afterUpload": 8 }),
+        )?;
+        // 2. A fullscreen capture whose job names the tasks, as in the original's test
+        trigger_job(
+            &mut s.client,
+            "capture.fullscreen",
+            json!({ "settings": { "UseDefaultAfterCaptureJob": false,
+                "AfterCaptureJob": "SaveImageToFile, UploadImageToHost, CopyURLToClipboard" } }),
+        )?;
+        let clipboard = wait_for(Duration::from_secs(20), "the URL on the clipboard", || {
+            read_clipboard(&mut s.client)
+                .ok()
+                .filter(|c| c.text.as_deref() == Some("https://cdn.example.test/a.png"))
+        })?;
+        when_idle(&mut s.client)?;
+        // 3. The host got an authorised multipart POST with a PNG
+        let posts: Vec<_> = s
+            .server
+            .received()
+            .into_iter()
+            .filter(|r| r.method == "POST")
+            .collect();
+        assert_eq!(posts.len(), 1, "one upload expected");
+        assert_eq!(
+            posts[0].headers.get("authorization").map(String::as_str),
+            Some("Bearer test-token")
+        );
+        assert!(
+            posts[0]
+                .headers
+                .get("content-type")
+                .is_some_and(|c| c.starts_with("multipart/form-data")),
+            "not multipart"
+        );
+        assert!(
+            posts[0].body.windows(4).any(|w| w == b"\x89PNG"),
+            "no PNG in the body"
+        );
+        // 4. The file is kept, and the clipboard holds the URL
+        assert_eq!(screenshot_files(&s.personal_folder).len(), 1);
+        assert_eq!(clipboard.text.as_deref(), Some("https://cdn.example.test/a.png"));
+        // 5. The history counted the finished task
+        wait_for(Duration::from_secs(15), "the history entry", || {
+            let state = s.client.call("state.inspect", json!({})).ok()?;
+            let slice = &state["slices"]["sx_feature_history::state::HistoryState"];
+            (slice["added"].as_u64().unwrap_or(0) >= 1).then_some(())
+        })?;
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Covers: [F-UP-03] a host that answers 500 fails the upload, nothing is copied and the saved file stays
+#[test]
+fn a_failing_upload_keeps_the_file_and_copies_nothing() {
+    run_test(&APP, &options(), "uploads", "failure", |s| {
+        when_idle(&mut s.client)?;
+        s.server.reply(
+            "POST /__host/uploads.example.test/upload",
+            MockReply {
+                status: 500,
+                ..MockReply::default()
+            },
+        );
+        configure_pipeline(
+            &mut s.client,
+            &s.personal_folder,
+            &json!({ "afterCapture": (1 << 8) | (1 << 20) }),
+        )?;
+        trigger_job(
+            &mut s.client,
+            "tasks.configure_upload",
+            json!({ "imageDestination": "CustomImageUploader", "afterUpload": 8, "maxUploadFailRetry": 1 }),
+        )?;
+        trigger_job(
+            &mut s.client,
+            "capture.fullscreen",
+            json!({ "settings": { "UseDefaultAfterCaptureJob": false,
+                "AfterCaptureJob": "SaveImageToFile, UploadImageToHost, CopyURLToClipboard" } }),
+        )?;
+        wait_for(Duration::from_secs(20), "the upload attempt", || {
+            s.server
+                .received()
+                .iter()
+                .any(|r| r.method == "POST")
+                .then_some(())
+        })?;
+        when_idle(&mut s.client)?;
+        // The file stays and no URL was copied
+        assert_eq!(screenshot_files(&s.personal_folder).len(), 1);
+        assert!(read_clipboard(&mut s.client)?.text.is_none());
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Covers: [F-UP-07][S-UPL-01] the clipboard upload window previews the text on the clipboard
+#[test]
+fn the_clipboard_upload_window_previews_the_clipboard_text() {
+    run_test(&APP, &options(), "uploads", "clipboard_window", |s| {
+        when_idle(&mut s.client)?;
+        // 1. Text on the fake clipboard, then the job that opens the window
+        s.client.call("platform.fake.clipboard.write", json!({ "text": "hello from the clipboard" }))?;
+        trigger_job(&mut s.client, "jobs.run", json!({ "job": "ClipboardUploadWithContentViewer" }))?;
+        // 2. The preview node shows that text
+        let shown = wait_for(Duration::from_secs(20), "the clipboard preview", || {
+            let tree = s.client.inspect("clipboard-upload").ok()?;
+            let nodes = tree["nodes"].as_array()?.clone();
+            let node = nodes.iter().find(|n| n["id"].as_str() == Some("s-upl-clipboard-preview-text"))?;
+            node["value"].as_str().or_else(|| node["label"].as_str()).map(str::to_owned)
+        })?;
+        assert!(shown.contains("hello from the clipboard"), "preview: {shown}");
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Opens the window of `viewport` through `job` and waits for the node `id` to be drawn.
+fn open_window_node(s: &mut sx_e2e_client::session::Session, job: &str, viewport: &str, id: &str) -> Result<(), String> {
+    when_idle(&mut s.client)?;
+    trigger_job(&mut s.client, "jobs.run", json!({ "job": job }))?;
+    wait_for(Duration::from_secs(20), id, || {
+        let tree = s.client.inspect(viewport).ok()?;
+        tree["nodes"].as_array()?.iter().find(|n| n["id"].as_str() == Some(id)).map(|_| ())
+    })
+}
+
+/// Covers: [F-UP-13] the upload URL job without a URL asks for one in its own window
+#[test]
+fn the_url_upload_job_without_a_url_opens_the_url_window() {
+    run_test(&APP, &options(), "uploads", "url_window", |s| {
+        open_window_node(s, "UploadURL", "url-upload", "s-upl-url-input")
+    })
+    .unwrap();
+}
+
+/// Covers: [F-UP-15] the upload text job without text asks for it in its own window
+#[test]
+fn the_text_upload_job_without_text_opens_the_text_window() {
+    run_test(&APP, &options(), "uploads", "text_window", |s| {
+        open_window_node(s, "UploadText", "text-upload", "s-upl-text-input")
+    })
+    .unwrap();
+}
+
+/// Whether the viewport draws the node `id`.
+fn has_node(s: &mut sx_e2e_client::session::Session, viewport: &str, id: &str) -> bool {
+    s.client
+        .inspect(viewport)
+        .ok()
+        .and_then(|t| t["nodes"].as_array().map(|n| n.iter().any(|x| x["id"].as_str() == Some(id))))
+        .unwrap_or(false)
+}
+
+/// Covers: [S-UPL-01][F-UP-11] Upload in the clipboard window sends the clipboard text to the text host
+#[test]
+fn upload_in_the_clipboard_window_sends_the_text() {
+    run_test(&APP, &options(), "uploads", "clipboard_upload", |s| {
+        when_idle(&mut s.client)?;
+        s.server.reply(
+            "POST /__host/uploads.example.test/upload",
+            MockReply { body: br#"{"link":"https://cdn.example.test/t.txt"}"#.to_vec(), ..MockReply::default() },
+        );
+        // 1. A text destination, text on the clipboard and the window open
+        trigger_job(&mut s.client, "tasks.configure_upload", json!({ "textDestination": "CustomTextUploader", "afterUpload": 8 }))?;
+        s.client.call("platform.fake.clipboard.write", json!({ "text": "hello clipboard" }))?;
+        trigger_job(&mut s.client, "jobs.run", json!({ "job": "ClipboardUploadWithContentViewer" }))?;
+        wait_for(Duration::from_secs(20), "the upload button", || {
+            has_node(s, "clipboard-upload", "s-upl-clipboard-upload").then_some(())
+        })?;
+        // 2. Upload sends the text to the host
+        s.client.call("ui.clickId", json!({ "id": "s-upl-clipboard-upload", "viewport": "clipboard-upload" }))?;
+        wait_for(Duration::from_secs(20), "the text POST", || {
+            s.server
+                .received()
+                .into_iter()
+                .find(|r| r.method == "POST" && r.body.windows(15).any(|w| w == b"hello clipboard"))
+        })?;
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Covers: [S-UPL-03][F-UP-17] the shorten URL window opens when the clipboard holds no URL and offers Shorten
+#[test]
+fn the_shorten_url_window_opens_when_the_clipboard_holds_no_url() {
+    run_test(&APP, &options(), "uploads", "shorten_window", |s| {
+        when_idle(&mut s.client)?;
+        // 1. Nothing to shorten on the clipboard: the window asks for the URL
+        s.client.call("platform.fake.clipboard.write", json!({}))?;
+        trigger_job(&mut s.client, "jobs.run", json!({ "job": "ShortenURL" }))?;
+        wait_for(Duration::from_secs(20), "the url box", || has_node(s, "url-upload", "s-upl-url-input").then_some(()))?;
+        // 2. The submit button is drawn
+        assert!(has_node(s, "url-upload", "s-upl-url-submit"), "no submit button");
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Covers: [S-DEST-05][F-TASK-27] the response window shows the host's answer for a finished upload
+#[test]
+fn the_response_window_shows_the_host_answer_of_a_finished_upload() {
+    run_test(&APP, &options(), "uploads", "response_window", |s| {
+        when_idle(&mut s.client)?;
+        s.server.reply(
+            "POST /__host/uploads.example.test/upload",
+            MockReply { body: br#"{"link":"https://cdn.example.test/r.png"}"#.to_vec(), ..MockReply::default() },
+        );
+        trigger_job(&mut s.client, "tasks.configure_upload", json!({ "imageDestination": "CustomImageUploader", "afterUpload": 8 }))?;
+        trigger_job(
+            &mut s.client,
+            "capture.fullscreen",
+            json!({ "settings": { "UseDefaultAfterCaptureJob": false, "AfterCaptureJob": "UploadImageToHost" } }),
+        )?;
+        wait_for(Duration::from_secs(20), "the upload", || {
+            s.server.received().into_iter().find(|r| r.method == "POST")
+        })?;
+        when_idle(&mut s.client)?;
+        // 1. Show the response of the first task
+        trigger_job(&mut s.client, "tasks.show_response", json!({ "task": 1 }))?;
+        // 2. The Response text section holds the host's body
+        wait_for(Duration::from_secs(20), "the section tabs", || has_node(s, "response", "s-upl-response-nav-text").then_some(()))?;
+        s.client.call("ui.clickId", json!({ "id": "s-upl-response-nav-text", "viewport": "response" }))?;
+        let body = wait_for(Duration::from_secs(20), "the response text", || {
+            let tree = s.client.inspect("response").ok()?;
+            let node = tree["nodes"].as_array()?.iter().find(|n| n["id"].as_str() == Some("s-upl-response-text"))?.clone();
+            node["value"].as_str().map(str::to_owned)
+        })?;
+        // The shared mock keeps its first reply, so only the host and the field are compared
+        assert!(body.contains("\"link\":\"https://cdn.example.test/"), "response: {body}");
+        Ok(())
+    })
+    .unwrap();
+}

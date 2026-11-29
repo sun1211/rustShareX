@@ -345,6 +345,9 @@ impl Command for CaptureDone {
             blob,
             // The flags of this run, adjusted by the flow, travel with the picture.
             after_capture: Some(shot.after_capture.bits()),
+            // The window of a window capture names the file (`%t`, `%pn`)
+            window_title: shot.metadata.window_title.clone(),
+            process_name: shot.metadata.process_name.clone(),
         });
         ctx.write::<CaptureState, _>(|s| {
             s.in_flight = s.in_flight.saturating_sub(1);

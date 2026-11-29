@@ -203,6 +203,9 @@ fn button_of(params: &Value) -> egui::PointerButton {
     match params["button"].as_str() {
         Some("right") => egui::PointerButton::Secondary,
         Some("middle") => egui::PointerButton::Middle,
+        // The back and forward buttons of a mouse
+        Some("x1") => egui::PointerButton::Extra1,
+        Some("x2") => egui::PointerButton::Extra2,
         _ => egui::PointerButton::Primary,
     }
 }
@@ -484,6 +487,26 @@ impl UiBridge {
                 self.inject(viewport, vec![egui::Event::PointerMoved(to)])?;
                 self.inject(viewport, vec![button(to, false)])
                     .map(|()| json!("queued"))
+            }
+            // One raw pointer step (`action`: down, move or up) so a test can interleave keys and moves
+            "ui.pointer" => {
+                let (pos, button, modifiers) = (point(params)?, button_of(params), modifiers_of(params));
+                let press = |pressed| egui::Event::PointerButton {
+                    pos,
+                    button,
+                    pressed,
+                    modifiers,
+                };
+                // Each action maps to its events; moving always reports the position first
+                let mut events = vec![egui::Event::ModifiersChanged(modifiers)];
+                // The modifier state egui keeps stays until a later step changes it
+                match params["action"].as_str() {
+                    Some("down") => events.extend([egui::Event::PointerMoved(pos), press(true)]),
+                    Some("up") => events.push(press(false)),
+                    Some("move") => events.push(egui::Event::PointerMoved(pos)),
+                    other => return Err(format!("unknown pointer action {other:?}")),
+                }
+                self.inject(viewport, events).map(|()| json!("queued"))
             }
             "ui.key" => {
                 let key_name = params["key"].as_str().ok_or("`key` must be a string")?;

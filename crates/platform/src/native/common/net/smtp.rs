@@ -10,8 +10,8 @@
 use super::watch::run_cancellable;
 use crate::error::{PlatformError, PlatformResult};
 use crate::net::{MailMessage, SmtpAccount, SmtpClient, SmtpSecurity};
-use lettre::message::header::ContentType;
-use lettre::message::{Attachment, Mailbox, MultiPart, SinglePart};
+use lettre::message::header::{ContentTransferEncoding, ContentType};
+use lettre::message::{Attachment, Body, Mailbox, MultiPart, SinglePart};
 use lettre::transport::smtp::Error as SmtpError;
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::transport::smtp::client::{Certificate, CertificateStore, Tls, TlsParameters};
@@ -77,7 +77,10 @@ fn build_message(mail: &MailMessage) -> PlatformResult<Message> {
     for file in &mail.attachments {
         let kind = ContentType::parse("application/octet-stream")
             .map_err(|_| PlatformError::Invalid("attachment type".into()))?;
-        body = body.singlepart(Attachment::new(file.file_name.clone()).body(file.data.clone(), kind));
+        // Base64 always: the automatic choice can send control bytes as 7bit, which a relay may alter
+        let encoded = Body::new_with_encoding(file.data.clone(), ContentTransferEncoding::Base64)
+            .map_err(|_| PlatformError::Invalid("attachment encoding".into()))?;
+        body = body.singlepart(Attachment::new(file.file_name.clone()).body(encoded, kind));
     }
     builder
         .multipart(body)

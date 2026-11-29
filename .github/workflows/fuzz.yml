@@ -15,13 +15,14 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Install cargo-fuzz
         run: cargo install cargo-fuzz --locked
-      # Each target runs for a bounded time; no targets yet means nothing to do.
+      # Each target runs for a bounded time over the committed seeds (`fuzz/seeds/<target>`). The ASan quarantine is capped so
+      # the 256 MiB RSS limit measures the parser, not the sanitizer.
       - name: Run every fuzz target for 60 seconds
+        working-directory: fuzz
+        env:
+          ASAN_OPTIONS: quarantine_size_mb=16:detect_odr_violation=0
         run: |
-          if [ -d fuzz/fuzz_targets ]; then
-            for target in $(cargo fuzz list); do
-              cargo fuzz run "$target" -- -max_total_time=60
-            done
-          else
-            echo "no fuzz targets yet"
-          fi
+          for target in $(cargo fuzz list); do
+            mkdir -p "corpus/$target"
+            cargo fuzz run "$target" "corpus/$target" "seeds/$target" -- -max_total_time=60 -rss_limit_mb=256 -malloc_limit_mb=256 -timeout=1
+          done

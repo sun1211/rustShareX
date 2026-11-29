@@ -27,6 +27,9 @@ pub enum PlatformError {
     /// The caller's cancel token was set.
     #[error("cancelled")]
     Cancelled,
+    /// A bounded wait ended with nothing to report (`Process::next_line`); the operation may be retried.
+    #[error("timed out")]
+    TimedOut,
 }
 
 /// Result of a platform call.

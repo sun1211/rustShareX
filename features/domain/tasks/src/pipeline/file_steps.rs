@@ -119,7 +119,7 @@ pub(crate) fn save_text(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport 
         return StepReport::fail("The task has no text");
     };
     // A name that cannot be built fails the task.
-    let name = match p.file_name("txt") {
+    let name = match p.file_name("txt", None) {
         Ok(name) => name,
         // The pattern error is the task's error.
         Err(error) => return StepReport::fail(&error),

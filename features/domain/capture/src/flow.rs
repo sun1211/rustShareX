@@ -538,6 +538,8 @@ impl CaptureFlow {
             mode: SelectMode::Rectangle,
             allow_annotation: !s.disable_annotation && !live,
             live,
+            options: &s.region,
+            last_region: self.last_region(),
         }) else {
             // Cancelled: no capture and the last region stays as it was.
             return Ok(None);

@@ -12,6 +12,7 @@ mod fixtures;
 mod gen_config;
 mod gen_theme;
 mod i18n;
+mod i18n_import;
 mod orig_check;
 mod port_count;
 mod status;
@@ -22,7 +23,7 @@ mod ui_rule;
 use std::process::{Command, ExitCode};
 
 /// A sub-command that is not implemented yet: its name and the card that makes it real.
-const STUBS: &[(&str, &str)] = &[("i18n-import", "R9-08")];
+const STUBS: &[(&str, &str)] = &[];
 
 /// Checks `ci` runs after fmt and clippy and before the tests, in the order of plan README §8.
 const CI_CHECKS: &[&str] = &[
@@ -68,6 +69,7 @@ fn run(command: &str, rest: &[String]) -> Result<(), String> {
         "ci" => ci(),
         "comments" => comments::run(rest),
         "i18n" => i18n::run(rest),
+        "i18n-import" => i18n_import::run(rest),
         "orig-check" => orig_check::run(rest),
         "ui-rule" => ui_rule::run(rest),
         "layers" => structure::layers(rest),
@@ -101,6 +103,7 @@ fn command_list() -> String {
         "ci",
         "comments",
         "i18n",
+        "i18n-import",
         "orig-check",
         "ui-rule",
         "layers",

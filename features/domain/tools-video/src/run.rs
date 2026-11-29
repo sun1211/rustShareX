@@ -2,12 +2,20 @@
 //!
 //! Original: `FFmpegCLIManager` (`Run`, `Close`). Ported from: `$TS packages/node/src/node-ffmpeg-runner.ts` and
 //! `video-tools-service.ts` (`lastErrorLine`). This is a small copy of the recording feature's supervisor (a
-//! feature cannot use another feature); it should move into a shared lib, see the R8-07 handoff. The process API
-//! blocks in `wait`, so progress is replayed after the run.
+//! feature cannot use another feature); it should move into a shared lib, see the R8-07 handoff. Progress is read live with
+//! `Process::next_line`; a stop writes `q`, then kills the tree.
 
+use std::time::{Duration, Instant};
 use sx_contracts::cancel::Cancel;
 use sx_ffmpeg::parse::{ProgressStreamParser, encode_percentage};
-use sx_platform::process::{ProcessRunner, SpawnRequest};
+use sx_platform::error::PlatformError;
+use sx_platform::process::{OutputStream, ProcessRunner, SpawnRequest};
+
+/// How long one wait for output lasts before the stop flag is looked at again.
+const POLL: Duration = Duration::from_millis(100);
+
+/// How long FFmpeg gets to finish after `q` before its tree is killed.
+const STOP_GRACE: Duration = Duration::from_millis(1500);
 
 /// Most bytes of log kept; the tail is what explains a failure.
 const MAX_LOG_BYTES: usize = 64 * 1024;
@@ -51,22 +59,55 @@ pub fn run(
         // Stopped before it did anything
         return Err(RunError::Cancelled);
     }
+    // Live loop: each line is handled as it arrives, so progress is reported while FFmpeg runs
+    let mut parser = ProgressStreamParser::new();
+    let mut stop_sent: Option<Instant> = None;
+    // One pass per line or poll timeout until the streams close
+    loop {
+        // A stop asks FFmpeg to finish with `q` on stdin, then kills the tree when it ignores the request
+        if cancel.is_cancelled() {
+            // First sight of the stop sends `q`; once the grace is over the tree is killed
+            match stop_sent {
+                None => {
+                    let _ = process.write_stdin(b"q");
+                    stop_sent = Some(Instant::now());
+                }
+                Some(at) if at.elapsed() >= STOP_GRACE => {
+                    let _ = process.kill_tree();
+                    break;
+                }
+                Some(_) => {}
+            }
+        }
+        // What the next read brought
+        match process.next_line(POLL) {
+            // Standard output carries the `-progress pipe:1` blocks, one callback per finished block
+            Ok(Some(line)) if line.stream == OutputStream::Stdout => {
+                // Every block this line finished
+                for block in parser.push(&format!("{}\n", line.text)) {
+                    // Only blocks with a time and a known duration give a percentage
+                    if let Some(percent) = block
+                        .out_time_ms
+                        .and_then(|ms| encode_percentage(ms, duration_ms))
+                    {
+                        on_progress(percent);
+                    }
+                }
+            }
+            // Standard error lines are collected by `wait` into the log
+            Ok(Some(_)) => {}
+            // Nothing printed in time: look at the stop flag again
+            Err(PlatformError::TimedOut) => {}
+            // Both streams closed: the process is ending
+            Ok(None) => break,
+            // A broken pipe is a failed run
+            Err(_) => return Err(RunError::StartFailed),
+        }
+    }
     let output = process.wait().map_err(|_| RunError::StartFailed)?;
     // A stop during the run discards the result
     if cancel.is_cancelled() {
         return Err(RunError::Cancelled);
-    }
-    // Replay the `-progress pipe:1` stream, one callback per finished block
-    let mut parser = ProgressStreamParser::new();
-    // Every finished block
-    for block in parser.push(&String::from_utf8_lossy(&output.stdout)) {
-        // Only blocks with a time and a known duration give a percentage
-        if let Some(percent) = block
-            .out_time_ms
-            .and_then(|ms| encode_percentage(ms, duration_ms))
-        {
-            on_progress(percent);
-        }
     }
     Ok(Run {
         code: output.code,

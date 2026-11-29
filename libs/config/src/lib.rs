@@ -14,11 +14,17 @@ pub mod error;
 #[rustfmt::skip]
 pub mod generated;
 pub mod backup;
+pub mod import_report;
 pub mod migrations;
 pub mod paths;
 pub mod platform;
+pub mod runtime_apply;
 pub mod schema;
 pub mod task;
+pub mod typed;
+#[rustfmt::skip]
+#[allow(missing_docs)]
+mod typed_generated;
 pub mod uploaders;
 pub mod versions;
 pub mod workflows;

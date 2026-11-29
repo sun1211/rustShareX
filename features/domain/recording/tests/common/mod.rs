@@ -17,6 +17,25 @@ impl Process for Done {
     fn write_stdin(&mut self, _bytes: &[u8]) -> PlatformResult<()> {
         Ok(())
     }
+    fn next_line(
+        &mut self,
+        _timeout: std::time::Duration,
+    ) -> PlatformResult<Option<sx_platform::process::OutputLine>> {
+        // The scripted output is handed out line by line, standard output first like a live read
+        let text = String::from_utf8_lossy(&self.0.stdout).into_owned();
+        let lines: Vec<&str> = text.lines().collect();
+        // Lines already handed out are cut from the front of the scripted output
+        let Some(first) = lines.first() else {
+            return Ok(None);
+        };
+        let rest = lines[1..].join("\n");
+        let line = sx_platform::process::OutputLine {
+            stream: sx_platform::process::OutputStream::Stdout,
+            text: (*first).to_owned(),
+        };
+        self.0.stdout = rest.into_bytes();
+        Ok(Some(line))
+    }
     fn wait(&mut self) -> PlatformResult<ProcessOutput> {
         Ok(self.0.clone())
     }

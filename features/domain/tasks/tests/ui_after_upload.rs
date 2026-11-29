@@ -1,0 +1,184 @@
+//! The after-upload window (S-PIPE-03), ported from `$TS packages/ui-dom/test/upload-windows.test.tsx` (the
+//! "after-upload window" cases). Every test names the `$TS` case it ports.
+
+#![allow(dead_code, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![cfg(feature = "ui")]
+
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT, Queryable};
+use sx_contracts::ids::TaskId;
+use sx_feature_tasks::TASKS_EN;
+use sx_feature_tasks::model::{ResultInfo, TaskRecord, TaskState};
+use sx_feature_tasks::ui::after_upload::{
+    AfterUploadAnswer, AfterUploadState, AfterUploadView, show_after_upload, view_of,
+};
+use sx_feature_tasks::ui::render::Draw;
+use sx_kernel::i18n::{I18n, KERNEL_EN};
+use sx_ui_kit::theme::{Accent, Mode, Theme};
+
+/// A completed upload of a picture.
+fn record(url: &str, file: Option<&str>) -> TaskRecord {
+    let mut r = TaskRecord::blank(TaskId(1), "a.png");
+    r.state = TaskState::Completed;
+    r.file_path = file.map(str::to_owned);
+    r.result = ResultInfo {
+        url: Some(url.to_owned()),
+        shortened_url: Some("https://s/x".to_owned()),
+        show_window: true,
+        ..ResultInfo::default()
+    };
+    r
+}
+
+struct Rig {
+    view: AfterUploadView,
+    state: AfterUploadState,
+    i18n: I18n,
+    theme: Theme,
+    answers: Vec<AfterUploadAnswer>,
+}
+
+fn harness(mut view: AfterUploadView) -> Harness<'static, Rig> {
+    // The picture file does not exist here; the preview itself is covered by the pipeline dialog tests
+    view.preview = None;
+    let mut i18n = I18n::new();
+    for (feature, ftl) in [
+        ("kernel", KERNEL_EN),
+        ("shell", sx_shell::SHELL_EN),
+        ("tasks", TASKS_EN),
+    ] {
+        i18n.add_resource("en", feature, ftl).unwrap();
+    }
+    let rig = Rig {
+        state: AfterUploadState::new(&view),
+        view,
+        i18n,
+        theme: Theme::new(Mode::Dark, Accent::default_accent()),
+        answers: Vec::new(),
+    };
+    Harness::builder()
+        .with_size(egui::vec2(760.0, 460.0))
+        .with_step_dt(0.01)
+        .build_ui_state(
+            |ui, rig: &mut Rig| {
+                sx_ui_kit::icons::install(ui.ctx());
+                sx_ui_kit::fonts::install(ui.ctx());
+                let draw = Draw {
+                    theme: &rig.theme,
+                    i18n: &rig.i18n,
+                };
+                let answer = show_after_upload(ui, &draw, &rig.view, &mut rig.state);
+                rig.answers.extend(answer);
+            },
+            rig,
+        )
+}
+
+/// Covers: [F-TASK-30][F-UP-38][S-PIPE-03] the rows keep the original's order, built-in ones only when they have text
+#[test]
+fn rows_follow_the_original_order_and_skip_empty_formats() {
+    // Scenario: an image URL with a short URL, no thumbnail, a local file
+    let v = view_of(&record("https://i/a.png", Some("/s/a.png")));
+    let ids: Vec<&str> = v.rows.iter().map(|r| r.id.as_str()).collect();
+    assert_eq!(
+        ids,
+        [
+            "url",
+            "forumImage",
+            "htmlImage",
+            "wikiImage",
+            "shortUrl",
+            "filePath",
+            "fileUri"
+        ]
+    );
+    assert_eq!(v.rows[2].value, "<img src=\"https://i/a.png\">");
+    assert_eq!(v.rows[6].value, "file:///s/a.png");
+}
+
+/// Covers: [F-TASK-30][S-PIPE-03] a non-image URL lists only the link formats
+#[test]
+fn a_non_image_url_lists_only_link_formats() {
+    let v = view_of(&record("https://i/a.zip", None));
+    let ids: Vec<&str> = v.rows.iter().map(|r| r.id.as_str()).collect();
+    assert_eq!(ids, ["url", "shortUrl"]);
+    // Edge: no file means the file actions do not apply
+    assert!(v.can_open_link && !v.can_open_file && !v.can_open_folder && !v.can_copy_image);
+}
+
+/// Covers: [F-TASK-30][S-PIPE-03] the buttons apply by what the task has; a text upload has no preview
+#[test]
+fn buttons_follow_what_the_task_has() {
+    let v = view_of(&record("https://i/a.png", Some("/s/a.png")));
+    assert!(v.can_open_link && v.can_open_file && v.can_open_folder && v.can_copy_image);
+    assert_eq!(v.result_text, "https://i/a.png");
+    // Edge: a task without URL shows its file name as the header
+    let mut none = record("", None);
+    none.result.url = None;
+    let v = view_of(&none);
+    assert_eq!(v.result_text, "a.png");
+    assert!(!v.can_open_link);
+}
+
+/// Covers: [F-TASK-30][S-PIPE-03] the copy button copies the selected row; the first row is selected at once
+#[test]
+fn the_copy_button_copies_the_selected_row() {
+    let mut h = harness(view_of(&record("https://i/a.png", Some("/s/a.png"))));
+    h.run();
+    h.get_by_label("Copy selected format").click();
+    h.run();
+    assert_eq!(
+        h.state().answers,
+        [AfterUploadAnswer::Copy("https://i/a.png".to_owned())]
+    );
+}
+
+/// Covers: [F-TASK-30][S-PIPE-03] clicking a row selects it; Enter copies it
+#[test]
+fn a_clicked_row_is_selected_and_enter_copies_it() {
+    let mut h = harness(view_of(&record("https://i/a.png", Some("/s/a.png"))));
+    h.run();
+    h.get_by_label_contains("Full Image as HTML").click();
+    h.run();
+    h.key_press(egui::Key::Enter);
+    h.run();
+    assert_eq!(
+        h.state().answers,
+        [AfterUploadAnswer::Copy(
+            "<img src=\"https://i/a.png\">".to_owned()
+        )]
+    );
+}
+
+/// Covers: [F-TASK-30][S-PIPE-03] the action buttons answer their task action; Close and Esc close
+#[test]
+fn actions_and_close_answer() {
+    let mut h = harness(view_of(&record("https://i/a.png", Some("/s/a.png"))));
+    h.run();
+    h.get_by_label("Open link").click();
+    h.run();
+    h.get_by_label("Open containing folder").click();
+    h.run();
+    h.get_by_label("Close").click();
+    h.run();
+    assert_eq!(
+        h.state().answers,
+        [
+            AfterUploadAnswer::Action("open-url"),
+            AfterUploadAnswer::Action("open-folder"),
+            AfterUploadAnswer::Close
+        ]
+    );
+    h.key_press(egui::Key::Escape);
+    h.run();
+    assert_eq!(h.state().answers.last(), Some(&AfterUploadAnswer::Close));
+}
+
+/// Covers: [F-TASK-30][S-PIPE-03] a task without a file shows the empty preview and disabled file buttons
+#[test]
+fn a_task_without_a_file_shows_the_empty_preview() {
+    let mut h = harness(view_of(&record("https://i/a.zip", None)));
+    h.run();
+    assert!(h.query_by_label("No image preview available").is_some());
+    assert!(h.get_by_label("Open file").accesskit_node().is_disabled());
+}

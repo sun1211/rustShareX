@@ -13,6 +13,7 @@ pub mod config;
 pub mod custom;
 pub mod custom_destinations;
 pub mod doc;
+pub mod engine;
 pub mod mega;
 pub mod pages;
 pub mod platform_mega;
@@ -21,6 +22,7 @@ pub mod providers;
 pub mod state;
 pub mod transport;
 
+pub use engine::{Outcome, Refused, UploadServices};
 pub use accounts::{AccountDeps, AccountService, CALLBACK_URL, FAILED_MESSAGE, NO_KEY_MESSAGE};
 pub use config::{MemoryStore, Refusal, SECRET_MASK, UploaderConfig, UploadersStore};
 pub use providers::Flavour;
@@ -112,6 +114,8 @@ struct Parts {
     version: String,
     registry: Arc<Registry>,
     engine: Arc<dyn UploadEngine>,
+    /// The engine the task pipeline uploads through (present with a platform).
+    services: Option<Arc<UploadServices>>,
     mega: Option<Arc<dyn MegaClient>>,
     net: Option<Net>,
 }
@@ -175,6 +179,7 @@ impl Upload {
             version: version.to_owned(),
             registry: Arc::new(Registry::new()),
             engine: Arc::new(NoEngine),
+            services: None,
             mega: None,
             net: None,
         })
@@ -189,6 +194,7 @@ impl Upload {
             version: version.to_owned(),
             registry: Arc::new(Registry::new()),
             engine: Arc::new(NoEngine),
+            services: None,
             mega: None,
             net: None,
         })
@@ -217,7 +223,15 @@ impl Upload {
 
     /// The same feature with the account flows running over the platform's HTTP client, launcher and loopback receiver.
     pub fn with_platform(self, platform: &sx_platform::bundle::Platform) -> Self {
+        // The real engine runs the destinations over the platform HTTP client and this feature's document
+        let services = Arc::new(UploadServices::new(
+            Arc::clone(&platform.http),
+            self.parts.store.clone(),
+            Arc::clone(&self.parts.clock),
+        ));
         Self::build(Parts {
+            engine: services.clone(),
+            services: Some(services),
             net: Some(Net {
                 http: Arc::clone(&platform.http),
                 launcher: Arc::clone(&platform.launcher),
@@ -225,6 +239,11 @@ impl Upload {
             }),
             ..self.parts
         })
+    }
+
+    /// The engine of the task pipeline; `None` until the feature has a platform.
+    pub fn services(&self) -> Option<Arc<UploadServices>> {
+        self.parts.services.clone()
     }
 
     /// The services over the parts.
@@ -301,6 +320,12 @@ impl Feature for Upload {
         ins.slice(true, UploadState::default())?;
         // The edited document, for the settings feature to take over (serialises its revision only)
         ins.slice(true, UploadersDraft::default())?;
+        // A document the settings feature loads or changes reaches the engine before the next upload
+        if let Some(store) = self.parts.bridge.clone() {
+            ins.subscribe::<sx_contracts::events::settings::SettingsChanged>(move |_event, view, _rx| {
+                bridge::pull_view(view, &store);
+            });
+        }
         commands::install(ins)
     }
 }

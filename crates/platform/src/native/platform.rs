@@ -79,7 +79,11 @@ pub fn platform(config: &NativeConfig) -> PlatformResult<Platform> {
     bundle.secure_store = Arc::new(NativeSecureStore::new(&config.secure_service));
     // The network clients of R7-01, with their default configuration.
     bundle.network_stats = Arc::new(NativeNetworkStats);
-    bundle.http = Arc::new(NativeHttpClient::new(NativeHttpConfig::default())?);
+    // An e2e build sends provider hosts to its mock host (`SHAREX_E2E_UPLOAD_SERVER`); other runs forward unchanged
+    bundle.http = Arc::new(super::common::net::MockHostHttpClient::new(
+        NativeHttpClient::new(NativeHttpConfig::default())?,
+        super::common::net::mock_host_from_env(),
+    ));
     bundle.ftp = Arc::new(NativeFtpClient::new(NativeFtpConfig::default()));
     bundle.sftp = Arc::new(NativeSftpClient::new(NativeSftpConfig::default()));
     bundle.smtp = Arc::new(NativeSmtpClient::new(NativeSmtpConfig::default()));
