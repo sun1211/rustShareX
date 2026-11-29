@@ -81,6 +81,7 @@ impl LineSplitter {
     /// Feeds a chunk and returns the lines it completed.
     pub fn push(&mut self, chunk: &[u8]) -> Vec<String> {
         let mut lines = Vec::new();
+        // Byte by byte, because a chunk can end in the middle of a line or of a `\r\n` pair
         for &byte in chunk {
             // A terminator closes the pending line; an empty one (from `\r\n`) is not a line
             if byte == b'\n' || byte == b'\r' {

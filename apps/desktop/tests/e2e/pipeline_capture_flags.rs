@@ -127,13 +127,6 @@ fn reveals_the_saved_file_in_the_file_manager() {
     .unwrap();
 }
 
-/// Covers: [F-PIPE-31][FS-06-11] custom time zone in the name pattern: %h reads the chosen zone when UseCustomTimeZone is on
-#[test]
-#[ignore = "the pipeline name pattern has no custom time zone setting yet: UseCustomTimeZone is an application setting B-16 shows, but the name pattern clock does not read it yet (R5-19 follow-up)"]
-fn h_reads_the_chosen_zone_when_use_custom_time_zone_is_on_and_the_local_clock_when_it_is_off() {
-    panic!("not ported yet: see the ignore reason");
-}
-
 /// Covers: [F-PIPE-14][FS-06-01] SaveThumbnailImageToFile writes a thumbnail next to the picture as a JPEG with the suffix on the name
 #[test]
 fn writes_a_thumbnail_next_to_the_picture_as_a_jpeg_with_the_suffix_on_the_name() {
@@ -174,13 +167,6 @@ fn with_thumbnail_check_size_a_picture_smaller_than_the_thumbnail_is_not_thumbna
     .unwrap();
 }
 
-/// Covers: [F-PIPE-15][FS-06-01] PerformActions runs an active external program on the saved file
-#[test]
-#[ignore = "the tasks feature does not run the actions list yet: PerformActions needs the tasks file job to call actions::run::run_all (card R5-08 follow-up); the list editor itself is covered by settings_task_hotkey::the_action_editor_saves_a_program_after_approval"]
-fn runs_an_active_external_program_on_the_saved_file() {
-    panic!("not ported yet: see the ignore reason");
-}
-
 /// Covers: [F-PIPE-10][FS-06-01] PinToScreen opens a pin window with the captured picture
 #[test]
 fn opens_a_pin_window_with_the_captured_picture() {
@@ -213,34 +199,6 @@ fn puts_the_saved_file_not_its_pixels_on_the_clipboard_as_a_file_reference() {
         Ok(())
     })
     .unwrap();
-}
-
-/// Covers: [F-PIPE-20][FS-06-01] AnalyzeImage saves the capture and opens the Analyze image window
-#[test]
-#[ignore = "the Analyze image window is built by B-30 (tool windows)"]
-fn saves_the_capture_and_opens_the_analyze_image_window() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [F-PIPE-21][FS-06-01] ScanQRCode opens the QR code window scanning the saved picture
-#[test]
-#[ignore = "the QR code window is built by B-30 (tool windows)"]
-fn opens_the_qr_code_window_scanning_the_saved_picture() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [F-PIPE-22][FS-06-01] DoOCR opens the OCR window for the capture
-#[test]
-#[ignore = "the OCR window is built by B-30 (tool windows)"]
-fn opens_the_ocr_window_for_the_capture() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [F-PIPE-13][FS-06-01] SaveImageToFileWithDialog writes the picture to the path chosen in the save dialog; cancelling writes nothing
-#[test]
-#[ignore = "the dialogs fake cannot be answered over the control channel yet: B-14 follow-up (platform.fake.dialogs)"]
-fn writes_the_picture_to_the_path_chosen_in_the_save_dialog_cancelling_writes_nothing() {
-    panic!("not ported yet: see the ignore reason");
 }
 
 /// Covers: [F-PIPE-27][FS-06-03] auto JPEG over the size limit: a PNG above the limit is saved as JPEG, one below it stays PNG

@@ -1,6 +1,7 @@
 //! Port of `$TS` `apps/desktop/e2e/visual-capture.test.ts` (D20): baselines of the capture windows. The region overlay
 //! (S-CAP-01) is drawn over the frozen fake display, so light and dark look the same and both baselines are compared.
-//! The other windows of the `$TS` file wait for their own cards and stay `#[ignore]`d with their reason.
+//! The other windows of the `$TS` file wait for their own cards; they have no test yet and are listed in
+//! `E2E-REPORT.md` with their reason.
 #![cfg(feature = "e2e")]
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 

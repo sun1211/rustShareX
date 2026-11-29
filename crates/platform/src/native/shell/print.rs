@@ -52,7 +52,13 @@ pub fn lp_args(settings: &PrintSettings, file: &Path) -> Vec<String> {
     // Fit scales down to the page; otherwise the picture keeps its own size
     args.extend([
         "-o".to_owned(),
-        if settings.fit_to_page { "fit-to-page" } else { "scaling=100" }.to_owned(),
+        // `fit-to-page` is the CUPS option for scaling down; `scaling=100` prints at the picture's own size
+        if settings.fit_to_page {
+            "fit-to-page"
+        } else {
+            "scaling=100"
+        }
+        .to_owned(),
     ]);
     args.push(file.to_string_lossy().into_owned());
     args
@@ -62,9 +68,12 @@ pub fn lp_args(settings: &PrintSettings, file: &Path) -> Vec<String> {
 fn encode(image: &RgbaImage) -> PlatformResult<Vec<u8>> {
     let mut bytes = Vec::new();
     let mut encoder = png::Encoder::new(&mut bytes, image.width, image.height);
+    // 8-bit straight RGBA, the layout `RgbaImage` holds, so the pixels are written as they are
     encoder.set_color(png::ColorType::Rgba);
     encoder.set_depth(png::BitDepth::Eight);
-    let mut writer = encoder.write_header().map_err(|e| PlatformError::Io(e.to_string()))?;
+    let mut writer = encoder
+        .write_header()
+        .map_err(|e| PlatformError::Io(e.to_string()))?;
     writer
         .write_image_data(&image.data)
         .map_err(|e| PlatformError::Io(e.to_string()))?;
@@ -79,11 +88,20 @@ impl Printer for LpPrinter {
             return Err(PlatformError::Invalid("nothing to print".into()));
         }
         // A printer name that starts with `-` would read as an option
-        if settings.printer.as_deref().is_some_and(|name| name.starts_with('-')) {
+        if settings
+            .printer
+            .as_deref()
+            .is_some_and(|name| name.starts_with('-'))
+        {
+            // Refused before anything is staged or spawned
             return Err(PlatformError::Invalid("printer name".into()));
         }
         let bytes = encode(image)?;
-        let name = format!("sharex-print-{}-{}.png", std::process::id(), JOB.fetch_add(1, Ordering::SeqCst));
+        let name = format!(
+            "sharex-print-{}-{}.png",
+            std::process::id(),
+            JOB.fetch_add(1, Ordering::SeqCst)
+        );
         let file = self.temp.join(name);
         std::fs::write(&file, bytes).map_err(|e| PlatformError::Io(e.to_string()))?;
         let result = self.run(settings, &file);
@@ -124,6 +142,7 @@ mod tests {
     fn fake_lp(dir: &Path, code: i32, message: &str) -> String {
         let log = dir.join("lp.log");
         let script = dir.join("lp");
+        // The script logs its argv, then the byte size of its last argument (the staged file), then fails or not
         let text = format!(
             "#!/bin/sh\nfor last; do :; done\necho \"$@\" >> '{}'\nwc -c < \"$last\" >> '{}'\necho '{}' >&2\nexit {}\n",
             log.display(),
@@ -172,13 +191,20 @@ mod tests {
         let log = std::fs::read_to_string(d.join("lp.log")).expect("log");
         let first = log.lines().next().expect("argv line");
         // Every option arrived as its own argument, the picture last
-        assert!(first.starts_with("-d Office -n 2 -o orientation-requested=4 -o fit-to-page "), "{first}");
+        assert!(
+            first.starts_with("-d Office -n 2 -o orientation-requested=4 -o fit-to-page "),
+            "{first}"
+        );
         assert!(first.ends_with(".png"), "{first}");
         // The file lp read was a real PNG (more than the 16 raw bytes)
         let size: u64 = log.lines().nth(1).expect("size").trim().parse().expect("number");
         assert!(size > 16);
         // The staged picture is gone
-        let leftovers = std::fs::read_dir(&d).unwrap().filter_map(Result::ok).filter(|e| e.file_name().to_string_lossy().ends_with(".png")).count();
+        let leftovers = std::fs::read_dir(&d)
+            .unwrap()
+            .filter_map(Result::ok)
+            .filter(|e| e.file_name().to_string_lossy().ends_with(".png"))
+            .count();
         assert_eq!(leftovers, 0);
     }
 
@@ -189,8 +215,14 @@ mod tests {
         let program = fake_lp(&d, 1, "lp: The printer or class does not exist.");
         let p = LpPrinter::with_program(Arc::new(NativeProcessRunner), &program, d.clone());
         let error = p.print(&picture(), &settings()).expect_err("fails");
+        // lp's own message reaches the caller
         assert!(error.to_string().contains("does not exist"), "{error}");
-        let leftovers = std::fs::read_dir(&d).unwrap().filter_map(Result::ok).filter(|e| e.file_name().to_string_lossy().ends_with(".png")).count();
+        // The staged picture is removed even though the job failed
+        let leftovers = std::fs::read_dir(&d)
+            .unwrap()
+            .filter_map(Result::ok)
+            .filter(|e| e.file_name().to_string_lossy().ends_with(".png"))
+            .count();
         assert_eq!(leftovers, 0);
     }
 
@@ -200,23 +232,50 @@ mod tests {
         let d = dir("bad");
         let p = LpPrinter::with_program(Arc::new(NativeProcessRunner), "/no/such/lp", d.clone());
         // Zero copies
-        let zero = PrintSettings { copies: 0, ..settings() };
-        assert!(matches!(p.print(&picture(), &zero), Err(PlatformError::Invalid(_))));
+        let zero = PrintSettings {
+            copies: 0,
+            ..settings()
+        };
+        assert!(matches!(
+            p.print(&picture(), &zero),
+            Err(PlatformError::Invalid(_))
+        ));
         // An empty picture
-        let empty = RgbaImage { width: 0, height: 0, data: Vec::new().into() };
-        assert!(matches!(p.print(&empty, &settings()), Err(PlatformError::Invalid(_))));
+        let empty = RgbaImage {
+            width: 0,
+            height: 0,
+            data: Vec::new().into(),
+        };
+        assert!(matches!(
+            p.print(&empty, &settings()),
+            Err(PlatformError::Invalid(_))
+        ));
         // A printer name that looks like an option
-        let option = PrintSettings { printer: Some("-o".into()), ..settings() };
-        assert!(matches!(p.print(&picture(), &option), Err(PlatformError::Invalid(_))));
+        let option = PrintSettings {
+            printer: Some("-o".into()),
+            ..settings()
+        };
+        assert!(matches!(
+            p.print(&picture(), &option),
+            Err(PlatformError::Invalid(_))
+        ));
         // The program does not exist
-        assert!(matches!(p.print(&picture(), &settings()), Err(PlatformError::NotFound(_))));
+        assert!(matches!(
+            p.print(&picture(), &settings()),
+            Err(PlatformError::NotFound(_))
+        ));
     }
 
     /// Covers: [S-COM-07] no printer name means the default destination; no fit keeps the size
     #[test]
     fn the_default_printer_and_no_fit_change_the_argv() {
         let args = lp_args(
-            &PrintSettings { printer: None, copies: 1, landscape: false, fit_to_page: false },
+            &PrintSettings {
+                printer: None,
+                copies: 1,
+                landscape: false,
+                fit_to_page: false,
+            },
             Path::new("/t/a.png"),
         );
         assert_eq!(args, ["-n", "1", "-o", "scaling=100", "/t/a.png"]);

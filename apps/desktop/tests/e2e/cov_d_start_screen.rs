@@ -119,10 +119,3 @@ fn theme_and_accent_pickers_save_the_choice_the_follow_system_switches_lock_them
     s.close();
     outcome.unwrap();
 }
-
-/// Covers: [S-SHELL-05][F-APP-09] the run-at-startup switch reads and changes the startup integration
-#[test]
-#[ignore = "the switch is disabled: the e2e build does not swap in the fake OS integration (`SHAREX_E2E_FAKE_INTEGRATION` is not consumed): B-51"]
-fn the_run_at_startup_switch_reads_and_changes_the_startup_integration() {
-    panic!("not ported yet: see the ignore reason");
-}

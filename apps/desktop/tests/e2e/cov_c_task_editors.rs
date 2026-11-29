@@ -53,13 +53,6 @@ fn saved_task(s: &Session) -> Option<Value> {
         .cloned()
 }
 
-/// Covers: [S-SET-02][F-UI-19] the preview follows the pattern and the right-click menu appends a variable
-#[test]
-#[ignore = "the name pattern editor (preview and variable menu) is still the 'not available yet' placeholder: B-17 follow-up (R5-14 task settings custom editors)"]
-fn the_preview_follows_the_pattern_and_the_right_click_menu_appends_a_variable() {
-    panic!("not ported yet: see the ignore reason");
-}
-
 /// Covers: [S-SET-02c][F-UI-19] the overlay lists the buttons, moves them up and down and removes them again
 #[test]
 fn shows_the_summary_the_overlay_lists_the_buttons_adds_from_the_menu_moves_up_and_down_and_shows_the_empty_note()
@@ -167,13 +160,6 @@ fn add_select_update_and_remove_rows_with_the_uploader_and_extension_boxes() {
     .unwrap();
 }
 
-/// Covers: [S-SET-02a][F-UI-19] the editor validates name and path, saves a program, toggles it, duplicates, edits and removes it
-#[test]
-#[ignore = "the Rust editor saves through the approval overlay and has no per-row Active box, error labels or Duplicate round trip port yet: B-17 follow-up (R5-14 task settings action editor)"]
-fn the_editor_validates_name_and_path_saves_a_program_toggles_it_duplicates_edits_and_removes_it() {
-    panic!("not ported yet: see the ignore reason");
-}
-
 /// Covers: [S-SET-02b][F-UI-19] the page shows the editor with its list and toolbar
 #[test]
 fn the_page_shows_the_editor_with_its_list_and_toolbar() {
@@ -188,12 +174,4 @@ fn the_page_shows_the_editor_with_its_list_and_toolbar() {
         Ok(())
     })
     .unwrap();
-}
-
-/// Covers: [S-SET-02][F-UI-19] a workflow's Task page lists every after-upload flag; the override switch enables them and a flag is stored
-#[test]
-#[ignore = "the workflow Task page opens from a hotkey row's Edit task, which needs the workflow editing flow: B-15 (pipeline and tasks E2E)"]
-fn a_workflow_s_task_page_lists_every_after_upload_flag_the_override_switch_enables_them_and_a_flag_is_stored()
- {
-    panic!("not ported yet: see the ignore reason");
 }

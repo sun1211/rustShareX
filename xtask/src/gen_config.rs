@@ -895,10 +895,11 @@ fn object_default(text: &str, ty: &Ty) -> Option<String> {
 
 /// Rust keywords a field name must not collide with.
 const KEYWORDS: &[&str] = &[
-    "as", "break", "const", "continue", "crate", "else", "enum", "extern", "false", "fn", "for", "if", "impl", "in",
-    "let", "loop", "match", "mod", "move", "mut", "pub", "ref", "return", "self", "static", "struct", "super",
-    "trait", "true", "type", "unsafe", "use", "where", "while", "async", "await", "dyn", "abstract", "become", "box",
-    "do", "final", "macro", "override", "priv", "typeof", "unsized", "virtual", "yield", "try", "extra",
+    "as", "break", "const", "continue", "crate", "else", "enum", "extern", "false", "fn", "for", "if",
+    "impl", "in", "let", "loop", "match", "mod", "move", "mut", "pub", "ref", "return", "self", "static",
+    "struct", "super", "trait", "true", "type", "unsafe", "use", "where", "while", "async", "await", "dyn",
+    "abstract", "become", "box", "do", "final", "macro", "override", "priv", "typeof", "unsized", "virtual",
+    "yield", "try", "extra",
 ];
 
 /// `PascalCase`/`camelCase`/`URLValue` to `snake_case` (an acronym stays one word).
@@ -917,7 +918,9 @@ fn snake_case(name: &str) -> String {
         // The break rule described above
         let breaks = c.is_ascii_uppercase()
             && prev.is_some_and(|p| {
-                p.is_ascii_lowercase() || p.is_ascii_digit() || (p.is_ascii_uppercase() && next.is_some_and(|n| n.is_ascii_lowercase()))
+                p.is_ascii_lowercase()
+                    || p.is_ascii_digit()
+                    || (p.is_ascii_uppercase() && next.is_some_and(|n| n.is_ascii_lowercase()))
             });
         // A break adds one underscore (never two in a row)
         if breaks && !out.ends_with('_') {
@@ -945,7 +948,11 @@ fn unique_ident(base: String, used: &mut BTreeSet<String>) -> String {
 /// An enum member name as a Rust variant (lower-case and digit starts are legal: the module allows them).
 fn variant_ident(member: &str, used: &mut BTreeSet<String>) -> String {
     // Replace every non-alphanumeric character so the name is an identifier
-    let mut base: String = member.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
+    let mut base: String = member
+        .chars()
+        // Letters and digits stay; every other character becomes an underscore
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+        .collect();
     // A leading digit is not an identifier
     if base.chars().next().is_none_or(|c| c.is_ascii_digit()) {
         base.insert(0, 'V');
@@ -975,7 +982,12 @@ fn rust_type(ty: &Ty, slot: bool) -> (String, bool) {
     // A nullable key, or one without a default, is a Slot: missing, null or a value (so nothing is lost or added)
     if slot {
         // An optional class may contain itself (a folder in a folder), so it is boxed
-        let inner = if matches!(ty, Ty::Object(_)) { format!("Box<{base}>") } else { base };
+        let inner = if matches!(ty, Ty::Object(_)) {
+            format!("Box<{base}>")
+        } else {
+            base
+        };
+        // A slot always has a default (missing), so the field is defaultable
         return (format!("Slot<{inner}>"), true);
     }
     (base, defaultable)
@@ -998,17 +1010,26 @@ fn emit_typed(classes: &[(String, Class)], enums: &BTreeMap<String, EnumInfo>) -
     for (name, info) in enums.iter().filter(|(_, info)| !info.flags) {
         let mut used = BTreeSet::new();
         let variants: Vec<String> = info.members.iter().map(|m| variant_ident(m, &mut used)).collect();
-        let _ = writeln!(out, "    #[derive(Clone, Copy, Debug, PartialEq, Eq)]\n    pub enum {name} {{");
+        let _ = writeln!(
+            out,
+            "    #[derive(Clone, Copy, Debug, PartialEq, Eq)]\n    pub enum {name} {{"
+        );
         // One variant per member
         for variant in &variants {
             let _ = writeln!(out, "        {variant},");
         }
-        let _ = writeln!(out, "    }}\n\n    impl NamedEnum for {name} {{\n        const MEMBERS: &'static [(&'static str, i64, Self)] = &[");
+        let _ = writeln!(
+            out,
+            "    }}\n\n    impl NamedEnum for {name} {{\n        const MEMBERS: &'static [(&'static str, i64, Self)] = &["
+        );
         // The member table: JSON name, numeric value, variant
         for ((member, value), variant) in info.members.iter().zip(&info.values).zip(&variants) {
             let _ = writeln!(out, "            ({member:?}, {value}, Self::{variant}),");
         }
-        let _ = writeln!(out, "        ];\n\n        fn name(self) -> &'static str {{\n            match self {{");
+        let _ = writeln!(
+            out,
+            "        ];\n\n        fn name(self) -> &'static str {{\n            match self {{"
+        );
         // The reverse lookup
         for (member, variant) in info.members.iter().zip(&variants) {
             let _ = writeln!(out, "                Self::{variant} => {member:?},");
@@ -1019,7 +1040,10 @@ fn emit_typed(classes: &[(String, Class)], enums: &BTreeMap<String, EnumInfo>) -
     let mut checks = String::new();
     // One struct per class, fields in the order the original writes them
     for (name, class) in classes {
-        let _ = writeln!(out, "#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]\npub struct {name} {{");
+        let _ = writeln!(
+            out,
+            "#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]\npub struct {name} {{"
+        );
         let mut used = BTreeSet::new();
         // One field per persisted key
         for row in &class.rows {
@@ -1028,12 +1052,20 @@ fn emit_typed(classes: &[(String, Class)], enums: &BTreeMap<String, EnumInfo>) -
             let slot = row.nullable || translate_default(name, row, enums, &mut Vec::new()) == "Def::Absent";
             let (ty, defaultable) = rust_type(&row.ty, slot);
             // Fields with a schema default may be omitted from the input
-            let mut default = if defaultable { ", default".to_owned() } else { String::new() };
+            let mut default = if defaultable {
+                ", default".to_owned()
+            } else {
+                String::new()
+            };
             // A slot that is missing is not written
             if slot {
                 default.push_str(", skip_serializing_if = \"Slot::is_missing\"");
             }
-            let _ = writeln!(out, "    #[serde(rename = {:?}{default})]\n    pub {ident}: {ty},", row.key);
+            let _ = writeln!(
+                out,
+                "    #[serde(rename = {:?}{default})]\n    pub {ident}: {ty},",
+                row.key
+            );
         }
         let _ = writeln!(
             out,

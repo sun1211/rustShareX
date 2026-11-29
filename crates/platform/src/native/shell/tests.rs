@@ -135,7 +135,11 @@ fn a_fresh_file_arrives_as_created_on_real_events() {
 #[test]
 fn file_watcher_rejects_a_missing_folder() {
     let dir = Scratch::new();
-    let result = NativeFileWatcher.watch(&dir.path().join("none"), &crate::fs::WatchSpec::default(), Box::new(|_| {}));
+    let result = NativeFileWatcher.watch(
+        &dir.path().join("none"),
+        &crate::fs::WatchSpec::default(),
+        Box::new(|_| {}),
+    );
     assert!(
         matches!(result, Err(PlatformError::NotFound(_))),
         "{:?}",
@@ -293,8 +297,10 @@ fn kill_tree_stops_grandchildren() {
 /// build-fake-ffmpeg` does.
 #[cfg(unix)]
 fn build_fake_ffmpeg(dir: &Path) -> PathBuf {
+    // The fixture source lives at the repository root, two levels above this crate
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/fake-ffmpeg/fake_ffmpeg.rs");
     let exe = dir.join("ffmpeg");
+    // Plain `rustc` (no cargo, no dependencies): the fixture is std-only, so this is quick and hermetic
     let status = std::process::Command::new("rustc")
         .args(["--edition", "2024", "-O"])
         .arg(&source)
@@ -360,6 +366,7 @@ fn next_line_reads_both_streams_before_exit() {
         Err(PlatformError::TimedOut)
     );
     std::fs::write(&gate, b"").unwrap();
+    // The gate is open: read until both streams close (`None`), collecting the tail lines too
     while let Some(line) = child.next_line(Duration::from_secs(5)).unwrap() {
         got.push(line);
     }

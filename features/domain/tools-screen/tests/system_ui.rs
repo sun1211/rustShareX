@@ -12,7 +12,9 @@ use std::time::Instant;
 use sx_feature_tools_screen::TOOLS_SCREEN_EN;
 use sx_feature_tools_screen::color::service::MemoryColorSettings;
 use sx_feature_tools_screen::host::ScreenToolsHost;
-use sx_feature_tools_screen::screen_picker::{FrozenShot, PickerEnv, ScreenColorPickerService, ScreenFreezer, ScreenPickerOptions};
+use sx_feature_tools_screen::screen_picker::{
+    FrozenShot, PickerEnv, ScreenColorPickerService, ScreenFreezer, ScreenPickerOptions,
+};
 use sx_feature_tools_screen::system::clipboard::ClipboardViewerService;
 use sx_feature_tools_screen::system::hub::SystemTool;
 use sx_feature_tools_screen::system::network::{NetworkMonitorService, Probe, ProbeResult};
@@ -21,10 +23,13 @@ use sx_feature_tools_screen::system::{SystemTools, WindowPicker};
 use sx_feature_tools_screen::ui::borderless_model::{BorderlessAction, BorderlessState};
 use sx_feature_tools_screen::ui::clipboard_model::{ClipboardAction, ClipboardState};
 use sx_feature_tools_screen::ui::inspect_model::{InspectAction, InspectState};
-use sx_feature_tools_screen::ui::monitor_test_model::{Keys, MonitorTestAction, MonitorTestModel, key_actions};
+use sx_feature_tools_screen::ui::monitor_test_model::{
+    Keys, MonitorTestAction, MonitorTestModel, key_actions,
+};
 use sx_feature_tools_screen::ui::network_model::NetworkState;
 use sx_feature_tools_screen::ui::system_window::{
-    Preview, run_borderless_frame, run_clipboard_frame, run_inspect_frame, run_monitor_test_frame, run_network_frame,
+    Preview, run_borderless_frame, run_clipboard_frame, run_inspect_frame, run_monitor_test_frame,
+    run_network_frame,
 };
 use sx_feature_tools_screen::ui::widgets::{Call, Look};
 use sx_geometry::Rect;
@@ -60,7 +65,11 @@ impl Probe for Scripted {
     fn check(&self, _target: &str, _timeout_ms: u64) -> ProbeResult {
         let mut answers = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         // The last answer repeats
-        if answers.len() > 1 { answers.remove(0) } else { answers[0] }
+        if answers.len() > 1 {
+            answers.remove(0)
+        } else {
+            answers[0]
+        }
     }
 }
 
@@ -93,24 +102,39 @@ struct World {
 }
 
 fn ok(ms: f64) -> ProbeResult {
-    ProbeResult { ok: true, latency_ms: Some(ms) }
+    ProbeResult {
+        ok: true,
+        latency_ms: Some(ms),
+    }
 }
 
 fn down() -> ProbeResult {
-    ProbeResult { ok: false, latency_ms: None }
+    ProbeResult {
+        ok: false,
+        latency_ms: None,
+    }
 }
 
 /// A desktop of Notepad (with an Edit control) and a titleless ghost, an empty clipboard and a scripted probe.
 fn world(answers: Vec<ProbeResult>, picker: bool) -> World {
     let desktop = ScriptedWindowInspector::new();
     desktop.set_windows(
-        vec![win("1", "Notepad", "notepad", None), win("2", "", "ghost", None), win("4", "Edit", "notepad", Some("1"))],
+        vec![
+            win("1", "Notepad", "notepad", None),
+            win("2", "", "ghost", None),
+            win("4", "Edit", "notepad", Some("1")),
+        ],
         Some("1"),
     );
     let options = Arc::new(MemoryOptions::default());
-    let windows = WindowToolsService::new(Arc::new(desktop.clone()), Arc::new(desktop), Arc::clone(&options) as Arc<dyn OptionsStore>);
+    let windows = WindowToolsService::new(
+        Arc::new(desktop.clone()),
+        Arc::new(desktop),
+        Arc::clone(&options) as Arc<dyn OptionsStore>,
+    );
     let clipboard = Arc::new(RecordingClipboard::new());
     let viewer = ClipboardViewerService::new(Arc::clone(&clipboard) as Arc<dyn Clipboard>);
+    // The clock starts at 2026-01-02 03:04 UTC and moves one second per read, so event times are predictable
     let ticks = Arc::new(Mutex::new(1_767_323_040_000_i64));
     let network = NetworkMonitorService::new(
         Arc::new(Scripted(Mutex::new(answers))),
@@ -127,9 +151,18 @@ fn world(answers: Vec<ProbeResult>, picker: bool) -> World {
         system = system.with_picker(Arc::new(FixedPicker));
     }
     let screen = ScreenColorPickerService::new(Arc::new(Freezer), Arc::new(PEnv));
-    let host = ScreenToolsHost::new(Arc::new(MemoryColorSettings::default()), Arc::new(RecordingClipboard::default()), screen)
-        .with_system(system.clone());
-    World { host, system, clipboard, options }
+    let host = ScreenToolsHost::new(
+        Arc::new(MemoryColorSettings::default()),
+        Arc::new(RecordingClipboard::default()),
+        screen,
+    )
+    .with_system(system.clone());
+    World {
+        host,
+        system,
+        clipboard,
+        options,
+    }
 }
 
 fn i18n() -> I18n {
@@ -148,15 +181,25 @@ fn count<S>(h: &Harness<'static, S>, id: &str) -> usize {
 }
 
 fn label<S>(h: &Harness<'static, S>, id: &str) -> String {
-    h.get_by(|n| n.author_id() == Some(id)).accesskit_node().label().unwrap_or_default().to_owned()
+    h.get_by(|n| n.author_id() == Some(id))
+        .accesskit_node()
+        .label()
+        .unwrap_or_default()
+        .to_owned()
 }
 
 fn value<S>(h: &Harness<'static, S>, id: &str) -> String {
-    h.get_by(|n| n.author_id() == Some(id)).accesskit_node().value().unwrap_or_default().to_owned()
+    h.get_by(|n| n.author_id() == Some(id))
+        .accesskit_node()
+        .value()
+        .unwrap_or_default()
+        .to_owned()
 }
 
 fn disabled<S>(h: &Harness<'static, S>, id: &str) -> bool {
-    h.get_by(|n| n.author_id() == Some(id)).accesskit_node().is_disabled()
+    h.get_by(|n| n.author_id() == Some(id))
+        .accesskit_node()
+        .is_disabled()
 }
 
 fn click<S>(h: &mut Harness<'static, S>, id: &str) {
@@ -189,6 +232,7 @@ struct BRig {
 }
 
 fn borderless(w: &World) -> Harness<'static, BRig> {
+    // Open the tool, then draw it through the same frame function the shell window calls
     w.system.hub.set_open(SystemTool::Borderless, true);
     let mut h = Harness::builder().with_size(vec2(520.0, 520.0)).build_ui_state(
         |ui, r: &mut BRig| {
@@ -196,10 +240,20 @@ fn borderless(w: &World) -> Harness<'static, BRig> {
             theme.apply(ui.ctx());
             sx_ui_kit::icons::install(ui.ctx());
             let i18n = i18n();
-            let calls = run_borderless_frame(ui, &mut r.state, &Look { theme: &theme, i18n: &i18n });
+            let calls = run_borderless_frame(
+                ui,
+                &mut r.state,
+                &Look {
+                    theme: &theme,
+                    i18n: &i18n,
+                },
+            );
             r.calls.extend(calls);
         },
-        BRig { state: BorderlessState::new(w.host.clone()), calls: Vec::new() },
+        BRig {
+            state: BorderlessState::new(w.host.clone()),
+            calls: Vec::new(),
+        },
     );
     h.input_mut().focused = true;
     h.step();
@@ -211,7 +265,17 @@ fn borderless(w: &World) -> Harness<'static, BRig> {
 fn the_borderless_window_starts_empty_with_toggle_disabled() {
     // Scenario: a fresh window with no remembered title
     let h = borderless(&world(vec![ok(1.0)], false));
-    for id in ["s-tool-22", "bw-list", "bw-title", "bw-remember", "bw-close", "bw-taskbar", "bw-toggle", "bw-hint"] {
+    // Every control of the spec is on screen
+    for id in [
+        "s-tool-22",
+        "bw-list",
+        "bw-title",
+        "bw-remember",
+        "bw-close",
+        "bw-taskbar",
+        "bw-toggle",
+        "bw-hint",
+    ] {
         assert!(has(&h, id), "{id}");
     }
     assert!(disabled(&h, "bw-toggle"));
@@ -247,7 +311,14 @@ fn an_option_change_is_saved() {
     click(&mut h, "bw-taskbar");
     assert_eq!(ids(&h.state().calls), ["tools_screen.borderless.options"; 3]);
     let last = &h.state().calls[2].params;
-    assert_eq!((last["remember_window_title"].as_bool(), last["auto_close_window"].as_bool(), last["exclude_taskbar_area"].as_bool()), (Some(true), Some(true), Some(true)));
+    assert_eq!(
+        (
+            last["remember_window_title"].as_bool(),
+            last["auto_close_window"].as_bool(),
+            last["exclude_taskbar_area"].as_bool()
+        ),
+        (Some(true), Some(true), Some(true))
+    );
 }
 
 /// Covers: [F-T-24][FS-15-11][S-TOOL-22] a refused toggle shows its reason and editing the title clears it
@@ -256,9 +327,14 @@ fn a_refusal_is_shown_until_the_title_changes() {
     // Scenario: the hub holds an error; typing into the title removes it
     let w = world(vec![ok(1.0)], false);
     let mut h = borderless(&w);
-    w.system.hub.set_error(Some("Unable to find a window with the specified title.".to_owned()));
+    w.system.hub.set_error(Some(
+        "Unable to find a window with the specified title.".to_owned(),
+    ));
     settle(&mut h);
-    assert_eq!(label(&h, "bw-error"), "Unable to find a window with the specified title.");
+    assert_eq!(
+        label(&h, "bw-error"),
+        "Unable to find a window with the specified title."
+    );
     h.state_mut().state.apply(BorderlessAction::Title("x".to_owned()));
     settle(&mut h);
     assert!(!has(&h, "bw-error"));
@@ -269,11 +345,12 @@ fn a_refusal_is_shown_until_the_title_changes() {
 fn a_stored_title_is_shown_when_remembering() {
     // Scenario: remember is on with the title "Calc"
     let w = world(vec![ok(1.0)], false);
-    w.options.set(sx_feature_tools_screen::system::windows::BorderlessOptions {
-        remember_window_title: true,
-        window_title: "Calc".to_owned(),
-        ..Default::default()
-    });
+    w.options
+        .set(sx_feature_tools_screen::system::windows::BorderlessOptions {
+            remember_window_title: true,
+            window_title: "Calc".to_owned(),
+            ..Default::default()
+        });
     let h = borderless(&w);
     assert_eq!(value(&h, "bw-title"), "Calc");
 }
@@ -286,6 +363,7 @@ struct IRig {
 }
 
 fn inspect(w: &World) -> Harness<'static, IRig> {
+    // Open the tool, then draw it through the same frame function the shell window calls
     w.system.hub.set_open(SystemTool::Inspect, true);
     let mut h = Harness::builder().with_size(vec2(640.0, 620.0)).build_ui_state(
         |ui, r: &mut IRig| {
@@ -293,10 +371,20 @@ fn inspect(w: &World) -> Harness<'static, IRig> {
             theme.apply(ui.ctx());
             sx_ui_kit::icons::install(ui.ctx());
             let i18n = i18n();
-            let calls = run_inspect_frame(ui, &mut r.state, &Look { theme: &theme, i18n: &i18n });
+            let calls = run_inspect_frame(
+                ui,
+                &mut r.state,
+                &Look {
+                    theme: &theme,
+                    i18n: &i18n,
+                },
+            );
             r.calls.extend(calls);
         },
-        IRig { state: InspectState::new(w.host.clone()), calls: Vec::new() },
+        IRig {
+            state: InspectState::new(w.host.clone()),
+            calls: Vec::new(),
+        },
     );
     h.input_mut().focused = true;
     h.step();
@@ -309,7 +397,10 @@ fn the_inspect_window_starts_empty() {
     // Scenario: no target and no picker
     let h = inspect(&world(vec![ok(1.0)], false));
     assert_eq!(label(&h, "iw-title"), "No target selected");
-    assert_eq!(label(&h, "iw-subtitle"), "Pick a window or control to inspect its properties");
+    assert_eq!(
+        label(&h, "iw-subtitle"),
+        "Pick a window or control to inspect its properties"
+    );
     assert!(has(&h, "iw-empty") && has(&h, "s-tool-23") && has(&h, "iw-list"));
     assert!(disabled(&h, "iw-pick-window") && disabled(&h, "iw-pick-control") && disabled(&h, "iw-copy"));
     assert!(!has(&h, "iw-topmost"));
@@ -328,9 +419,20 @@ fn a_window_target_shows_rows_and_settings() {
     assert_eq!(label(&h, "iw-type"), "Window");
     assert!(has(&h, "iw-topmost") && has(&h, "iw-opacity") && has(&h, "iw-row-window-title"));
     assert!(!has(&h, "iw-empty"));
+    // Copy all sends the property rows as one text
     click(&mut h, "iw-copy");
-    let copy = h.state().calls.iter().find(|c| c.id == "tools_screen.inspect.copy").expect("a copy");
-    assert!(copy.params["text"].as_str().unwrap().contains("Window title: Notepad"));
+    let copy = h
+        .state()
+        .calls
+        .iter()
+        .find(|c| c.id == "tools_screen.inspect.copy")
+        .expect("a copy");
+    assert!(
+        copy.params["text"]
+            .as_str()
+            .unwrap()
+            .contains("Window title: Notepad")
+    );
     click(&mut h, "iw-pick-window");
     assert!(ids(&h.state().calls).contains(&"tools_screen.inspect.pick"));
 }
@@ -362,11 +464,20 @@ fn the_inspect_actions_become_commands() {
     let mut h = inspect(&w);
     let state = &mut h.state_mut().state;
     let select = state.apply(InspectAction::Select(1)).unwrap();
-    assert_eq!((select.id, select.params["id"].as_str()), ("tools_screen.inspect.target", Some("1")));
+    assert_eq!(
+        (select.id, select.params["id"].as_str()),
+        ("tools_screen.inspect.target", Some("1"))
+    );
     let top = state.apply(InspectAction::TopMost(true)).unwrap();
-    assert_eq!((top.id, top.params["on"].as_bool()), ("tools_screen.inspect.top_most", Some(true)));
+    assert_eq!(
+        (top.id, top.params["on"].as_bool()),
+        ("tools_screen.inspect.top_most", Some(true))
+    );
     let opacity = state.apply(InspectAction::Opacity(55.4)).unwrap();
-    assert_eq!((opacity.id, opacity.params["percent"].as_i64()), ("tools_screen.inspect.opacity", Some(55)));
+    assert_eq!(
+        (opacity.id, opacity.params["percent"].as_i64()),
+        ("tools_screen.inspect.opacity", Some(55))
+    );
 }
 
 // ----------------------------------------------------------------- clipboard
@@ -378,6 +489,7 @@ struct CRig {
 }
 
 fn clipboard(w: &World) -> Harness<'static, CRig> {
+    // Open the tool, then draw it through the same frame function the shell window calls
     w.system.hub.set_open(SystemTool::Clipboard, true);
     let mut h = Harness::builder().with_size(vec2(760.0, 520.0)).build_ui_state(
         |ui, r: &mut CRig| {
@@ -385,10 +497,22 @@ fn clipboard(w: &World) -> Harness<'static, CRig> {
             theme.apply(ui.ctx());
             sx_ui_kit::icons::install(ui.ctx());
             let i18n = i18n();
-            let calls = run_clipboard_frame(ui, &mut r.state, &mut r.preview, &Look { theme: &theme, i18n: &i18n });
+            let calls = run_clipboard_frame(
+                ui,
+                &mut r.state,
+                &mut r.preview,
+                &Look {
+                    theme: &theme,
+                    i18n: &i18n,
+                },
+            );
             r.calls.extend(calls);
         },
-        CRig { state: ClipboardState::new(w.host.clone()), preview: Preview::default(), calls: Vec::new() },
+        CRig {
+            state: ClipboardState::new(w.host.clone()),
+            preview: Preview::default(),
+            calls: Vec::new(),
+        },
     );
     h.input_mut().focused = true;
     h.step();
@@ -398,10 +522,13 @@ fn clipboard(w: &World) -> Harness<'static, CRig> {
 fn png(width: u32, height: u32) -> Vec<u8> {
     let mut out = Vec::new();
     let mut encoder = png::Encoder::new(&mut out, width, height);
+    // 8-bit RGBA, all white: the content does not matter, only that the preview can decode it
     encoder.set_color(png::ColorType::Rgba);
     encoder.set_depth(png::BitDepth::Eight);
     let mut writer = encoder.write_header().unwrap();
-    writer.write_image_data(&vec![255u8; (width * height * 4) as usize]).unwrap();
+    writer
+        .write_image_data(&vec![255u8; (width * height * 4) as usize])
+        .unwrap();
     drop(writer);
     out
 }
@@ -470,15 +597,28 @@ struct MRig {
 }
 
 fn monitor_test() -> Harness<'static, MRig> {
+    // The frame function gets the rig's own clock, so a test decides when time moves
     let mut h = Harness::builder().with_size(vec2(640.0, 480.0)).build_ui_state(
         |ui, r: &mut MRig| {
             let theme = theme();
             theme.apply(ui.ctx());
             sx_ui_kit::icons::install(ui.ctx());
             let i18n = i18n();
-            r.closed |= run_monitor_test_frame(ui, &mut r.model, &Look { theme: &theme, i18n: &i18n }, r.now);
+            r.closed |= run_monitor_test_frame(
+                ui,
+                &mut r.model,
+                &Look {
+                    theme: &theme,
+                    i18n: &i18n,
+                },
+                r.now,
+            );
         },
-        MRig { model: MonitorTestModel::new(Instant::now()), now: Instant::now(), closed: false },
+        MRig {
+            model: MonitorTestModel::new(Instant::now()),
+            now: Instant::now(),
+            closed: false,
+        },
     );
     h.input_mut().focused = true;
     h.step();
@@ -490,11 +630,26 @@ fn monitor_test() -> Harness<'static, MRig> {
 fn the_monitor_test_starts_in_grayscale_with_the_panel() {
     // Scenario: a fresh window
     let h = monitor_test();
-    for id in ["s-tool-27", "mt-panel", "mt-title", "mt-close", "mt-gray", "mt-mode-grayscale", "mt-mode-rgb", "mt-mode-gradient", "mt-mode-pattern", "mt-mode-motion"] {
+    // The root node, the panel, its title and close button, the Grayscale box and the five mode buttons
+    for id in [
+        "s-tool-27",
+        "mt-panel",
+        "mt-title",
+        "mt-close",
+        "mt-gray",
+        "mt-mode-grayscale",
+        "mt-mode-rgb",
+        "mt-mode-gradient",
+        "mt-mode-pattern",
+        "mt-mode-motion",
+    ] {
         assert!(has(&h, id), "{id}");
     }
     assert_eq!(label(&h, "mt-title"), "Monitor test");
-    assert_eq!(label(&h, "mt-subtitle"), "Choose a test pattern and adjust its properties");
+    assert_eq!(
+        label(&h, "mt-subtitle"),
+        "Choose a test pattern and adjust its properties"
+    );
     assert_eq!(h.state().model.state().gray, 255);
 }
 
@@ -504,9 +659,21 @@ fn a_mode_button_shows_its_controls() {
     // Scenario: RGB, Gradient, Pattern and Motion in turn
     let mut h = monitor_test();
     click(&mut h, "mt-mode-rgb");
-    assert!(has(&h, "mt-rgb") && has(&h, "mt-color") && has(&h, "mt-red") && has(&h, "mt-green") && has(&h, "mt-blue") && !has(&h, "mt-gray"));
+    assert!(
+        has(&h, "mt-rgb")
+            && has(&h, "mt-color")
+            && has(&h, "mt-red")
+            && has(&h, "mt-green")
+            && has(&h, "mt-blue")
+            && !has(&h, "mt-gray")
+    );
     click(&mut h, "mt-mode-gradient");
-    assert!(has(&h, "mt-gradient") && has(&h, "mt-gradient-direction") && has(&h, "mt-gradient-start") && has(&h, "mt-gradient-end"));
+    assert!(
+        has(&h, "mt-gradient")
+            && has(&h, "mt-gradient-direction")
+            && has(&h, "mt-gradient-start")
+            && has(&h, "mt-gradient-end")
+    );
     click(&mut h, "mt-mode-pattern");
     assert!(has(&h, "mt-pattern") && has(&h, "mt-cell") && has(&h, "mt-pattern-kind"));
     click(&mut h, "mt-mode-motion");
@@ -519,18 +686,21 @@ fn a_mode_button_shows_its_controls() {
 fn the_keys_drive_the_window() {
     // Scenario: right arrow, left arrow, Space twice, Esc
     let mut h = monitor_test();
+    // Right moves Grayscale → Rgb, Left moves back
     h.key_press(egui::Key::ArrowRight);
     settle(&mut h);
     assert_eq!(h.state().model.state().mode, MonitorTestMode::Rgb);
     h.key_press(egui::Key::ArrowLeft);
     settle(&mut h);
     assert_eq!(h.state().model.state().mode, MonitorTestMode::Grayscale);
+    // Space hides the panel, the second Space shows it again
     h.key_press(egui::Key::Space);
     settle(&mut h);
     assert!(!has(&h, "mt-panel"));
     h.key_press(egui::Key::Space);
     settle(&mut h);
     assert!(has(&h, "mt-panel"));
+    // The window stays open until Esc
     assert!(!h.state().closed);
     h.key_press(egui::Key::Escape);
     settle(&mut h);
@@ -559,8 +729,20 @@ fn the_wheel_and_the_cell_size_are_clamped() {
     model.apply(MonitorTestAction::Cell(500.0));
     assert_eq!(model.state().pattern_size, 100);
     // Keys map to actions in a fixed order
-    let actions = key_actions(Keys { escape: true, left: true, wheel: 1.0, ..Keys::default() });
-    assert_eq!(actions, [MonitorTestAction::Close, MonitorTestAction::Step(-1), MonitorTestAction::Wheel(1.0)]);
+    let actions = key_actions(Keys {
+        escape: true,
+        left: true,
+        wheel: 1.0,
+        ..Keys::default()
+    });
+    assert_eq!(
+        actions,
+        [
+            MonitorTestAction::Close,
+            MonitorTestAction::Step(-1),
+            MonitorTestAction::Wheel(1.0)
+        ]
+    );
 }
 
 /// Covers: [F-T-24][FS-15-11][S-TOOL-27] the panel hides after three idle seconds and returns on movement
@@ -585,6 +767,7 @@ struct NRig {
 }
 
 fn network(w: &World) -> Harness<'static, NRig> {
+    // Open the tool, then draw it through the same frame function the shell window calls
     w.system.hub.set_open(SystemTool::Network, true);
     let mut h = Harness::builder().with_size(vec2(760.0, 900.0)).build_ui_state(
         |ui, r: &mut NRig| {
@@ -592,10 +775,20 @@ fn network(w: &World) -> Harness<'static, NRig> {
             theme.apply(ui.ctx());
             sx_ui_kit::icons::install(ui.ctx());
             let i18n = i18n();
-            let calls = run_network_frame(ui, &r.state, &Look { theme: &theme, i18n: &i18n });
+            let calls = run_network_frame(
+                ui,
+                &r.state,
+                &Look {
+                    theme: &theme,
+                    i18n: &i18n,
+                },
+            );
             r.calls.extend(calls);
         },
-        NRig { state: NetworkState::new(w.host.clone()), calls: Vec::new() },
+        NRig {
+            state: NetworkState::new(w.host.clone()),
+            calls: Vec::new(),
+        },
     );
     h.input_mut().focused = true;
     h.step();
@@ -608,7 +801,13 @@ fn a_new_monitor_shows_checking_and_no_events() {
     // Scenario: nothing checked yet
     let h = network(&world(vec![ok(1.0)], false));
     assert_eq!(label(&h, "nm-status"), "Checking...");
-    assert!(has(&h, "s-tool-28") && has(&h, "nm-target") && has(&h, "nm-interval") && has(&h, "nm-range") && has(&h, "nm-start"));
+    assert!(
+        has(&h, "s-tool-28")
+            && has(&h, "nm-target")
+            && has(&h, "nm-interval")
+            && has(&h, "nm-range")
+            && has(&h, "nm-start")
+    );
     assert_eq!(label(&h, "nm-no-events"), "No connection changes recorded yet.");
     assert!(disabled(&h, "nm-copy") && disabled(&h, "nm-clear") && !disabled(&h, "nm-open-log"));
     assert_eq!(label(&h, "nm-disconnects"), "0");
@@ -619,6 +818,7 @@ fn a_new_monitor_shows_checking_and_no_events() {
 fn checks_fill_the_tiles_chart_and_events() {
     // Scenario: two good checks, then an outage of two failures
     let w = world(vec![ok(10.0), ok(20.0), down(), down()], false);
+    // One round per scripted answer
     for _ in 0..4 {
         w.system.network.round();
     }
@@ -641,7 +841,10 @@ fn an_event_row_shows_the_date_and_status() {
     w.system.network.round();
     let h = network(&w);
     let row = label(&h, "nm-event");
-    assert!(row.starts_with("2026-01-02 03:04:") && row.ends_with("Connected."), "{row}");
+    assert!(
+        row.starts_with("2026-01-02 03:04:") && row.ends_with("Connected."),
+        "{row}"
+    );
 }
 
 /// Covers: [F-T-30][FS-15-11][S-TOOL-28] Start and Pause follow the monitoring state and the buttons send commands
@@ -665,7 +868,13 @@ fn the_buttons_send_their_commands() {
         ]
     );
     // Choices map the index to the stable id
-    let target = h.state_mut().state.apply(sx_feature_tools_screen::ui::network_model::NetworkAction::Target(1)).unwrap();
+    let target = h
+        .state_mut()
+        .state
+        .apply(sx_feature_tools_screen::ui::network_model::NetworkAction::Target(
+            1,
+        ))
+        .unwrap();
     assert_eq!(target.id, "tools_screen.network_monitor.target");
     assert!(target.params["id"].is_string());
 }

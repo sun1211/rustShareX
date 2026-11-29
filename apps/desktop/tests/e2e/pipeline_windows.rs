@@ -63,17 +63,3 @@ fn no_pipeline_dialog_is_open_while_no_task_waits() {
     })
     .unwrap();
 }
-
-/// Covers: [S-SHELL-08] the toast window shows the title and the text of the notification
-#[test]
-#[ignore = "the bridge records one tree for all immediate viewports, so a toast's own widgets cannot be inspected yet"]
-fn the_toast_window_shows_the_title_and_the_text_of_the_notification() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [S-SHELL-12][F-PIPE-01][FS-06-09] a waiting quick task question opens the menu; Continue answers it
-#[test]
-#[ignore = "needs a task that waits for the quick task menu: the pipeline does not ask it yet and the display fake is R5-13"]
-fn a_waiting_quick_task_question_opens_the_menu_and_continue_answers_it() {
-    panic!("not ported yet: see the ignore reason");
-}

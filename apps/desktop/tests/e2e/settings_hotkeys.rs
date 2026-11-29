@@ -257,13 +257,6 @@ fn edit_task_opens_the_task_settings() {
     .unwrap();
 }
 
-/// Covers: [S-SET-03] the job picker lists every category; a job this Mac cannot run is disabled with its reason
-#[test]
-#[ignore = "the capability readout (unsupportedJobs) and the reason text of a disabled job: owner step"]
-fn the_job_picker_disables_what_this_mac_cannot_run() {
-    panic!("not ported yet: see the ignore reason");
-}
-
 /// Covers: [FS-03-05][F-HK-08] while a hotkey is being recorded, pressing an existing workflow's hotkey does not run it
 #[test]
 fn recording_ignores_presses_of_other_hotkeys() {
@@ -291,25 +284,4 @@ fn recording_ignores_presses_of_other_hotkeys() {
         Ok(())
     })
     .unwrap();
-}
-
-/// Covers: [FS-03-02][FS-03-07][F-HK-05] the DisableHotkeys workflow stays registered, toggles off and on with the sound and the toast
-#[test]
-#[ignore = "the DisableHotkeys job has no handler yet (jobs.mark_pending R5-09) and the toast fake is missing: owner step"]
-fn the_disable_hotkeys_workflow_toggles_off_and_on() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [S-SET-03][FS-03-07] the tray's Disable hotkeys shows the banner; the banner's Enable button switches them back on
-#[test]
-#[ignore = "the toast fake (\"Hotkeys disabled.\") and the tray row for Disable hotkeys: owner step"]
-fn the_tray_disables_and_the_banner_enables() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [FS-03-06][F-HK-11] WorkflowsOnlyShowEdited hides the workflows still at their defaults from the tray's Workflows menu
-#[test]
-#[ignore = "the tray Workflows submenu built from the workflow list: owner step"]
-fn only_edited_workflows_show_in_the_tray_menu() {
-    panic!("not ported yet: see the ignore reason");
 }

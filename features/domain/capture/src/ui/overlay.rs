@@ -709,6 +709,7 @@ fn paint_window(ui: &mut egui::Ui, window: &mut DisplayWindow, origin: Pos2) {
     // Remember the drawn text lines so the summary can publish them
     window.texts = ops
         .iter()
+        // Only a text op carries a line; every other op draws no text (listed so a new op must be placed here)
         .filter_map(|op| match op {
             Op::Text { text, .. } => Some(text.clone()),
             Op::Frame

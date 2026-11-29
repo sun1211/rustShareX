@@ -44,6 +44,7 @@ fn picture() -> Vec<u8> {
 fn layout() -> PathBuf {
     let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("tools-screen-layout");
     std::fs::create_dir_all(&folder).unwrap();
+    // The display's picture: the fixture drawn as an 8-bit RGBA PNG
     let file = std::fs::File::create(folder.join("display-1.png")).unwrap();
     let mut encoder = png::Encoder::new(file, WIDTH, HEIGHT);
     encoder.set_color(png::ColorType::Rgba);
@@ -53,6 +54,7 @@ fn layout() -> PathBuf {
         .unwrap()
         .write_image_data(&picture())
         .unwrap();
+    // The layout file tells the fake capture backend: one primary display, 1:1 scale, that picture
     let layout = json!({ "displays": [{
         "id": "1", "name": "Ruler fixture",
         "bounds": { "x": 0, "y": 0, "width": WIDTH, "height": HEIGHT },
@@ -65,6 +67,7 @@ fn layout() -> PathBuf {
 
 /// Runs `body` on an app whose display is the fixture picture.
 fn run(body: impl FnOnce(&mut Session) -> Result<(), String>) {
+    // The fake capture backend reads the layout folder named in the environment
     let options = SessionOptions {
         app: env!("CARGO_BIN_EXE_sharex-desktop").into(),
         mock_providers: true,
@@ -218,6 +221,7 @@ fn the_ruler_measures_the_stripe_and_the_box() {
         // 2. Two wheel notches up raise the tolerance to 2 %: the next line spans both halves
         hover(s, 60.0, 45.0)?;
         let (px, py) = point(s, 60.0, 45.0)?;
+        // One notch per iteration, each settled before the next
         for _ in 0..2 {
             s.client.call(
                 "ui.wheel",

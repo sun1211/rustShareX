@@ -23,6 +23,7 @@ pub fn ocr_engine(e: &dyn OcrEngine, image: &EncodedImage, language: &str) {
     };
     // a known language gives a result; a reported confidence is within 0..=1
     let result = e.recognize(image, &options, &CancelToken::default()).unwrap();
+    // Confidence is optional; an engine that reports one reports a probability
     if let Some(confidence) = result.confidence {
         assert!((0.0..=1.0).contains(&confidence), "{confidence}");
     }

@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use sx_contracts::flags::{AfterCaptureTasks, AfterUploadTasks};
 use sx_contracts::origin::Origin;
-use sx_feature_actions_toolbar::{OptionsPatch, QuickTaskServices, ToolbarServices};
+use sx_feature_actions_toolbar::OptionsPatch;
 use sx_feature_print::service::PrintOptions;
 use sx_kernel::Request;
 use sx_menu_model::build_quick_task;
@@ -64,7 +64,11 @@ fn the_toolbar_quick_task_and_print_settings_survive_a_restart() {
     services.set_options(OptionsPatch::RunAtStartup(true));
     services.save_position(120.4, 140.0);
     first.toolbar.hub.quick.save(vec![
-        build_quick_task("Mine", AfterCaptureTasks::SAVE_IMAGE_TO_FILE | AfterCaptureTasks::SEND_IMAGE_TO_PRINTER, AfterUploadTasks::COPY_URL_TO_CLIPBOARD),
+        build_quick_task(
+            "Mine",
+            AfterCaptureTasks::SAVE_IMAGE_TO_FILE | AfterCaptureTasks::SEND_IMAGE_TO_PRINTER,
+            AfterUploadTasks::COPY_URL_TO_CLIPBOARD,
+        ),
         build_quick_task("", AfterCaptureTasks::empty(), AfterUploadTasks::empty()),
     ]);
     let options = PrintOptions {
@@ -110,6 +114,7 @@ fn a_fresh_install_shows_the_default_strip_and_quick_tasks() {
     let personal = scratch("fresh");
     let mut composed = app(&personal);
     let mut hook = composed.toolbar.settings.frame_hook();
+    // One frame loads the (empty) settings, so nothing saved means the defaults stay
     frame(&mut composed, &mut hook);
     let state = composed.toolbar.hub.services.state();
     assert_eq!(state.list.len(), 6);
@@ -149,9 +154,10 @@ fn a_garbled_position_reads_as_never_moved() {
     // A position that is not a point reads as "never moved"
     composed
         .dispatcher
-        .dispatch(Request::new("settings.set", Origin::Ui).params(
-            json!({ "section": "application", "path": "ActionsToolbarPosition", "value": "x" }),
-        ))
+        .dispatch(
+            Request::new("settings.set", Origin::Ui)
+                .params(json!({ "section": "application", "path": "ActionsToolbarPosition", "value": "x" })),
+        )
         .expect("set");
     frame(&mut composed, &mut hook);
     assert_eq!(composed.toolbar.hub.services.saved_position(), None);

@@ -7,8 +7,8 @@ use super::monitor_test_model::{GRADIENTS, Keys, MOTIONS, MonitorTestAction, PAT
 use super::widgets::{Choice, Look, render_button, render_primary, render_select, render_text};
 use egui::{Color32, Mesh, Pos2, Rect, Sense, Shape, Ui, pos2, vec2};
 use sx_tools_data::monitor_test::{
-    GradientDirection, MONITOR_TEST_MODES, MonitorPattern, MonitorTestMode, MonitorTestState, MotionDirection, PaintCommand,
-    Rgb, gradient_line, hex_of, monitor_test_commands, to_byte,
+    GradientDirection, MONITOR_TEST_MODES, MonitorPattern, MonitorTestMode, MonitorTestState,
+    MotionDirection, PaintCommand, Rgb, gradient_line, hex_of, monitor_test_commands, to_byte,
 };
 use sx_ui_kit::a11y;
 use sx_ui_kit::widgets::{ColorInputSpec, NumberFieldSpec, color_input, number_field};
@@ -34,7 +34,11 @@ struct NumberBox {
 
 /// The egui colour of a `rgb(r, g, b)` CSS colour; unreadable colours are transparent.
 fn css_color(css: &str) -> Color32 {
-    let inner = css.trim().strip_prefix("rgb(").and_then(|s| s.strip_suffix(')')).unwrap_or("");
+    let inner = css
+        .trim()
+        .strip_prefix("rgb(")
+        .and_then(|s| s.strip_suffix(')'))
+        .unwrap_or("");
     let parts: Vec<u8> = inner.split(',').filter_map(|p| p.trim().parse().ok()).collect();
     // Three bytes make a colour
     match parts.as_slice() {
@@ -69,21 +73,63 @@ fn paint_gradient(ui: &Ui, rect: Rect, line: [f32; 4], colors: (Color32, Color32
 fn render_command(ui: &Ui, rect: Rect, command: &PaintCommand) {
     // Rectangles are filled; a gradient fills the whole surface
     match command {
-        PaintCommand::Rect { x, y, width, height, fill } => {
-            let area = Rect::from_min_size(rect.min + vec2(*x as f32, *y as f32), vec2(*width as f32, *height as f32));
-            ui.painter().rect_filled(area.intersect(rect), 0.0, css_color(fill));
-        }
-        PaintCommand::Gradient { x0, y0, x1, y1, from, to, width, height } => {
-            let line = [(*x0 / width) as f32, (*y0 / height) as f32, (*x1 / width) as f32, (*y1 / height) as f32];
-            paint_gradient(ui, rect, line, (css_color(from), css_color(to)));
-        }
+        PaintCommand::Rect {
+            x,
+            y,
+            width,
+            height,
+            fill,
+        } => render_fill_rect(ui, rect, [*x, *y, *width, *height], fill),
+        PaintCommand::Gradient {
+            x0,
+            y0,
+            x1,
+            y1,
+            from,
+            to,
+            width,
+            height,
+        } => render_fill_gradient(ui, rect, ([*x0, *y0, *x1, *y1], [*width, *height]), (from, to)),
     }
+}
+
+/// A filled rectangle given as `[x, y, width, height]` in window units, kept inside the window.
+fn render_fill_rect(ui: &Ui, rect: Rect, [x, y, width, height]: [f64; 4], fill: &str) {
+    // Window units → screen points: offset by the window's top-left corner
+    let area = Rect::from_min_size(
+        rect.min + vec2(x as f32, y as f32),
+        vec2(width as f32, height as f32),
+    );
+    ui.painter()
+        .rect_filled(area.intersect(rect), 0.0, css_color(fill));
+}
+
+/// A gradient whose line `[x0, y0, x1, y1]` is given in surface units; `([line], [width, height])` scales it to 0..1.
+fn render_fill_gradient(
+    ui: &Ui,
+    rect: Rect,
+    (line, [width, height]): ([f64; 4], [f64; 2]),
+    (from, to): (&str, &str),
+) {
+    // Divide by the surface size so the line is relative to the rectangle that is painted
+    let unit = [
+        (line[0] / width) as f32,
+        (line[1] / height) as f32,
+        (line[2] / width) as f32,
+        (line[3] / height) as f32,
+    ];
+    paint_gradient(ui, rect, unit, (css_color(from), css_color(to)));
 }
 
 /// The pattern over the whole window.
 fn render_surface(ui: &mut Ui, draw: &Draw<'_>) {
     let rect = ui.ctx().content_rect();
-    let commands = monitor_test_commands(draw.state, f64::from(rect.width()), f64::from(rect.height()), draw.offset);
+    let commands = monitor_test_commands(
+        draw.state,
+        f64::from(rect.width()),
+        f64::from(rect.height()),
+        draw.offset,
+    );
     // One command at a time, in order
     for command in &commands {
         render_command(ui, rect, command);
@@ -115,7 +161,13 @@ fn render_mode(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<MonitorTestAction>, m
 }
 
 /// A number box that reports the new value through `make`.
-fn render_number(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<MonitorTestAction>, nb: &NumberBox, (value, make): (f64, fn(f64) -> MonitorTestAction)) {
+fn render_number(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    out: &mut Vec<MonitorTestAction>,
+    nb: &NumberBox,
+    (value, make): (f64, fn(f64) -> MonitorTestAction),
+) {
     let label = draw.look.i18n.tr(nb.key);
     let spec = NumberFieldSpec {
         id: nb.id,
@@ -134,9 +186,19 @@ fn render_number(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<MonitorTestAction>,
 }
 
 /// A colour box that reports the new colour through `make`.
-fn render_color(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<MonitorTestAction>, (id, key): (&str, &str), (rgb, make): (&Rgb, fn([u8; 3]) -> MonitorTestAction)) {
+fn render_color(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    out: &mut Vec<MonitorTestAction>,
+    (id, key): (&str, &str),
+    (rgb, make): (&Rgb, fn([u8; 3]) -> MonitorTestAction),
+) {
     let label = draw.look.i18n.tr(key);
-    let spec = ColorInputSpec { id, label: &label, enabled: true };
+    let spec = ColorInputSpec {
+        id,
+        label: &label,
+        enabled: true,
+    };
     let mut color = paint_rgb(rgb);
     // A change reports the new bytes
     if color_input(ui, draw.look.theme, &spec, &mut color).changed() {
@@ -145,26 +207,73 @@ fn render_color(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<MonitorTestAction>, 
 }
 
 /// A list of labelled options as a select box.
-fn render_options(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<MonitorTestAction>, (id, key): (&str, &str), (labels, selected, make): (Vec<String>, usize, fn(usize) -> MonitorTestAction)) {
+fn render_options(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    out: &mut Vec<MonitorTestAction>,
+    (id, key): (&str, &str),
+    (labels, selected, make): (Vec<String>, usize, fn(usize) -> MonitorTestAction),
+) {
     let label = draw.look.i18n.tr(key);
-    let choice = Choice { id, label: &label, options: &labels, selected: Some(selected), placeholder: "", enabled: true, width: 200.0 };
+    let choice = Choice {
+        id,
+        label: &label,
+        options: &labels,
+        selected: Some(selected),
+        placeholder: "",
+        enabled: true,
+        width: 200.0,
+    };
     render_select(ui, &draw.look, out, &choice, make);
 }
 
 /// The brightness of Grayscale.
 fn render_grayscale(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<MonitorTestAction>) {
-    let nb = NumberBox { id: "mt-gray", key: "mt-brightness", min: 0.0, max: 255.0, step: 1.0 };
-    render_number(ui, draw, out, &nb, (f64::from(draw.state.gray), MonitorTestAction::Gray));
+    let nb = NumberBox {
+        id: "mt-gray",
+        key: "mt-brightness",
+        min: 0.0,
+        max: 255.0,
+        step: 1.0,
+    };
+    render_number(
+        ui,
+        draw,
+        out,
+        &nb,
+        (f64::from(draw.state.gray), MonitorTestAction::Gray),
+    );
 }
 
 /// The channels of Rgb.
 fn render_rgb(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<MonitorTestAction>) {
     render_text(ui, &draw.look, "mt-rgb", &hex_of(&draw.state.rgb));
-    render_color(ui, draw, out, ("mt-color", "mt-color"), (&draw.state.rgb, MonitorTestAction::Color));
-    let channels = [("mt-red", "mt-red", draw.state.rgb.r, MonitorTestAction::Red as fn(f64) -> MonitorTestAction), ("mt-green", "mt-green", draw.state.rgb.g, MonitorTestAction::Green), ("mt-blue", "mt-blue", draw.state.rgb.b, MonitorTestAction::Blue)];
+    render_color(
+        ui,
+        draw,
+        out,
+        ("mt-color", "mt-color"),
+        (&draw.state.rgb, MonitorTestAction::Color),
+    );
+    let channels = [
+        (
+            "mt-red",
+            "mt-red",
+            draw.state.rgb.r,
+            MonitorTestAction::Red as fn(f64) -> MonitorTestAction,
+        ),
+        ("mt-green", "mt-green", draw.state.rgb.g, MonitorTestAction::Green),
+        ("mt-blue", "mt-blue", draw.state.rgb.b, MonitorTestAction::Blue),
+    ];
     // One box per channel
     for (id, key, value, make) in channels {
-        let nb = NumberBox { id, key, min: 0.0, max: 255.0, step: 1.0 };
+        let nb = NumberBox {
+            id,
+            key,
+            min: 0.0,
+            max: 255.0,
+            step: 1.0,
+        };
         render_number(ui, draw, out, &nb, (value, make));
     }
 }
@@ -176,11 +285,39 @@ fn gradient_index(direction: GradientDirection) -> usize {
 
 /// The direction and colours of Gradient.
 fn render_gradient(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<MonitorTestAction>) {
-    render_text(ui, &draw.look, "mt-gradient", &format!("{:?}", gradient_line(draw.state.gradient_direction)));
+    // The line the gradient runs along is shown as text, the way the original panel lists it
+    render_text(
+        ui,
+        &draw.look,
+        "mt-gradient",
+        &format!("{:?}", gradient_line(draw.state.gradient_direction)),
+    );
     let labels = GRADIENTS.iter().map(|g| g.1.to_owned()).collect();
-    render_options(ui, draw, out, ("mt-gradient-direction", "mt-direction"), (labels, gradient_index(draw.state.gradient_direction), MonitorTestAction::Direction));
-    render_color(ui, draw, out, ("mt-gradient-start", "mt-start-color"), (&draw.state.gradient_start, MonitorTestAction::Start));
-    render_color(ui, draw, out, ("mt-gradient-end", "mt-end-color"), (&draw.state.gradient_end, MonitorTestAction::End));
+    render_options(
+        ui,
+        draw,
+        out,
+        ("mt-gradient-direction", "mt-direction"),
+        (
+            labels,
+            gradient_index(draw.state.gradient_direction),
+            MonitorTestAction::Direction,
+        ),
+    );
+    render_color(
+        ui,
+        draw,
+        out,
+        ("mt-gradient-start", "mt-start-color"),
+        (&draw.state.gradient_start, MonitorTestAction::Start),
+    );
+    render_color(
+        ui,
+        draw,
+        out,
+        ("mt-gradient-end", "mt-end-color"),
+        (&draw.state.gradient_end, MonitorTestAction::End),
+    );
 }
 
 /// The index of the pattern.
@@ -190,11 +327,39 @@ fn pattern_index(pattern: MonitorPattern) -> usize {
 
 /// The pattern and cell size of Pattern.
 fn render_pattern(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<MonitorTestAction>) {
-    render_text(ui, &draw.look, "mt-pattern", &draw.look.i18n.tr("mt-pattern-label"));
+    // Heading of the pattern controls, then the kind select and the cell size (1..=100 px)
+    render_text(
+        ui,
+        &draw.look,
+        "mt-pattern",
+        &draw.look.i18n.tr("mt-pattern-label"),
+    );
     let labels = PATTERNS.iter().map(|p| p.1.to_owned()).collect();
-    render_options(ui, draw, out, ("mt-pattern-kind", "mt-pattern-label"), (labels, pattern_index(draw.state.pattern), MonitorTestAction::Pattern));
-    let nb = NumberBox { id: "mt-cell", key: "mt-cell-label", min: 1.0, max: 100.0, step: 1.0 };
-    render_number(ui, draw, out, &nb, (f64::from(draw.state.pattern_size), MonitorTestAction::Cell));
+    render_options(
+        ui,
+        draw,
+        out,
+        ("mt-pattern-kind", "mt-pattern-label"),
+        (
+            labels,
+            pattern_index(draw.state.pattern),
+            MonitorTestAction::Pattern,
+        ),
+    );
+    let nb = NumberBox {
+        id: "mt-cell",
+        key: "mt-cell-label",
+        min: 1.0,
+        max: 100.0,
+        step: 1.0,
+    };
+    render_number(
+        ui,
+        draw,
+        out,
+        &nb,
+        (f64::from(draw.state.pattern_size), MonitorTestAction::Cell),
+    );
 }
 
 /// The index of the motion direction.
@@ -204,11 +369,34 @@ fn motion_index(direction: MotionDirection) -> usize {
 
 /// The direction and speed of Motion.
 fn render_motion(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<MonitorTestAction>) {
+    // Heading of the motion controls, then the direction select and the speed (100..=2000 px/s)
     render_text(ui, &draw.look, "mt-motion", &draw.look.i18n.tr("mt-mode-motion"));
     let labels = MOTIONS.iter().map(|m| m.1.to_owned()).collect();
-    render_options(ui, draw, out, ("mt-motion-direction", "mt-direction"), (labels, motion_index(draw.state.motion_direction), MonitorTestAction::Motion));
-    let nb = NumberBox { id: "mt-speed", key: "mt-speed-label", min: 100.0, max: 2000.0, step: 50.0 };
-    render_number(ui, draw, out, &nb, (draw.state.motion_speed, MonitorTestAction::Speed));
+    render_options(
+        ui,
+        draw,
+        out,
+        ("mt-motion-direction", "mt-direction"),
+        (
+            labels,
+            motion_index(draw.state.motion_direction),
+            MonitorTestAction::Motion,
+        ),
+    );
+    let nb = NumberBox {
+        id: "mt-speed",
+        key: "mt-speed-label",
+        min: 100.0,
+        max: 2000.0,
+        step: 50.0,
+    };
+    render_number(
+        ui,
+        draw,
+        out,
+        &nb,
+        (draw.state.motion_speed, MonitorTestAction::Speed),
+    );
 }
 
 /// The controls of the current mode.
@@ -227,7 +415,14 @@ fn render_mode_controls(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<MonitorTestA
 fn render_panel_body(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<MonitorTestAction>) {
     render_text(ui, &draw.look, "mt-title", &draw.look.i18n.tr("mt-title"));
     render_text(ui, &draw.look, "mt-subtitle", &draw.look.i18n.tr("mt-subtitle"));
-    render_button(ui, &draw.look, out, ("mt-close", "mt-close"), MonitorTestAction::Close, true);
+    render_button(
+        ui,
+        &draw.look,
+        out,
+        ("mt-close", "mt-close"),
+        MonitorTestAction::Close,
+        true,
+    );
     // One button per mode
     for mode in MONITOR_TEST_MODES {
         render_mode(ui, draw, out, mode);

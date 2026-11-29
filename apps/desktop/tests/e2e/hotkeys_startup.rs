@@ -32,13 +32,6 @@ fn dispatched(s: &mut Session) -> Result<u64, String> {
         .unwrap_or(0))
 }
 
-/// Covers: [FS-03-04][F-HK-04] only the hotkeys that failed are listed in the one warning; -NoHotkeys suppresses it
-#[test]
-#[ignore = "the toast log fake and a start-up warning for failed hotkeys: owner step"]
-fn only_failed_hotkeys_are_listed_in_the_one_warning() {
-    panic!("not ported yet: see the ignore reason");
-}
-
 /// Covers: [FS-03-03][F-HK-07] a second press inside HotkeyRepeatLimit is ignored; after the limit it runs again
 #[test]
 fn a_second_press_inside_the_repeat_limit_is_ignored() {
@@ -68,25 +61,4 @@ fn a_second_press_inside_the_repeat_limit_is_ignored() {
         Ok(())
     })
     .unwrap();
-}
-
-/// Covers: [F-HK-12] -workflow runs the saved workflow whose description matches exactly, with that workflow's own settings
-#[test]
-#[ignore = "the clipboard-driven capture of a -workflow launch and the display fake: owner step"]
-fn workflow_runs_the_saved_workflow_with_its_own_settings() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [F-HK-13] -task uploads a bare file with the settings of the named workflow
-#[test]
-#[ignore = "the mock upload with the workflow's settings (uploads, B-33): owner step"]
-fn task_uploads_a_bare_file_with_the_settings_of_the_named_workflow() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [F-INT-02][FS-18-01][FS-18-07] -task before the bare file applies to it; a different case of the description does not match
-#[test]
-#[ignore = "the mock upload with the workflow's settings (uploads, B-33): owner step"]
-fn task_before_the_bare_file_applies_to_it() {
-    panic!("not ported yet: see the ignore reason");
 }

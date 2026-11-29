@@ -22,7 +22,9 @@ const FAKE_WINDOWS: &str = r#"{"windows":[
 
 /// A folder of this test's own, empty.
 fn folder(name: &str) -> PathBuf {
-    let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("tools-system-e2e").join(name);
+    let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join("tools-system-e2e")
+        .join(name);
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).unwrap();
     folder
@@ -40,6 +42,7 @@ fn layout() -> String {
 
 /// Runs `body` on a fresh app with the fake window list, the fake display layout and `extra` environment.
 fn run(extra: Vec<(String, String)>, body: impl FnOnce(&mut Session) -> Result<(), String>) {
+    // The fake capture layout and the fake window list stand in for the OS; a test adds its own variables
     let mut env = vec![
         ("SHAREX_E2E_FAKE_CAPTURE".to_owned(), layout()),
         ("SHAREX_E2E_FAKE_WINDOWS".to_owned(), FAKE_WINDOWS.to_owned()),
@@ -58,17 +61,23 @@ fn run(extra: Vec<(String, String)>, body: impl FnOnce(&mut Session) -> Result<(
 
 /// Whether `viewport` draws the widget `id`.
 fn drawn(s: &mut Session, viewport: &str, id: &str) -> bool {
-    test_ids_in(&s.client.inspect(viewport).unwrap_or_default()).iter().any(|i| i == id)
+    test_ids_in(&s.client.inspect(viewport).unwrap_or_default())
+        .iter()
+        .any(|i| i == id)
 }
 
 /// Waits until `viewport` draws the widget `id`.
 fn wait_id(s: &mut Session, viewport: &str, id: &str) -> Result<(), String> {
-    wait_for(Duration::from_secs(20), id, || drawn(s, viewport, id).then_some(()))
+    wait_for(Duration::from_secs(20), id, || {
+        drawn(s, viewport, id).then_some(())
+    })
 }
 
 /// Waits until `viewport` no longer draws the widget `id`.
 fn wait_gone(s: &mut Session, viewport: &str, id: &str) -> Result<(), String> {
-    wait_for(Duration::from_secs(15), id, || (!drawn(s, viewport, id)).then_some(()))
+    wait_for(Duration::from_secs(15), id, || {
+        (!drawn(s, viewport, id)).then_some(())
+    })
 }
 
 /// Waits until the text of `id` equals `want`.
@@ -81,9 +90,9 @@ fn wait_text(s: &mut Session, viewport: &str, id: &str, want: &str) -> Result<()
 /// How many nodes of `viewport` carry the id `id`.
 fn count(s: &mut Session, viewport: &str, id: &str) -> usize {
     let tree = s.client.inspect(viewport).unwrap_or_default();
-    tree["nodes"]
-        .as_array()
-        .map_or(0, |nodes| nodes.iter().filter(|n| n["id"].as_str() == Some(id)).count())
+    tree["nodes"].as_array().map_or(0, |nodes| {
+        nodes.iter().filter(|n| n["id"].as_str() == Some(id)).count()
+    })
 }
 
 /// Opens a tool through its job and waits for its root control.
@@ -101,16 +110,23 @@ fn wait_clipboard(s: &mut Session, ok: impl Fn(&str) -> bool) -> Result<String, 
 
 /// Puts text on the fake clipboard.
 fn put_text(s: &mut Session, text: &str) -> Result<(), String> {
-    s.client.call("platform.fake.clipboard.write", json!({ "text": text })).map(|_| ())
+    s.client
+        .call("platform.fake.clipboard.write", json!({ "text": text }))
+        .map(|_| ())
 }
 
 /// A tiny opaque picture.
 fn solid_png() -> Vec<u8> {
     let mut out = Vec::new();
     let mut encoder = png::Encoder::new(&mut out, 8, 8);
+    // 8 × 8 pixels, 8-bit RGBA, one flat grey: only that a tool can decode it matters
     encoder.set_color(png::ColorType::Rgba);
     encoder.set_depth(png::BitDepth::Eight);
-    encoder.write_header().unwrap().write_image_data(&[200u8; 8 * 8 * 4]).unwrap();
+    encoder
+        .write_header()
+        .unwrap()
+        .write_image_data(&[200u8; 8 * 8 * 4])
+        .unwrap();
     out
 }
 
@@ -143,7 +159,10 @@ fn the_inspect_window_picks_a_window_and_a_control_and_copies_them() {
         put_text(s, "sentinel")?;
         click(&mut s.client, "inspect-window", "iw-copy")?;
         let text = wait_clipboard(s, |t| t != "sentinel")?;
-        assert!(text.contains("Notes - Editor") && text.contains("notes") && text.contains("120"), "{text}");
+        assert!(
+            text.contains("Notes - Editor") && text.contains("notes") && text.contains("120"),
+            "{text}"
+        );
         // 3. Pick control: a click at (50, 50) is inside the Save button, which has no window settings
         click(&mut s.client, "inspect-window", "iw-pick-control")?;
         pick_at(s, 50.0, 50.0)?;
@@ -168,14 +187,20 @@ fn the_clipboard_viewer_lists_text_and_an_image_and_clears() {
         // An image on the clipboard: the picture preview replaces the text
         let picture = folder("clipboard").join("clip.png");
         std::fs::write(&picture, solid_png()).unwrap();
-        s.client.call("platform.fake.clipboard.write", json!({ "file": picture.to_string_lossy() }))?;
+        s.client.call(
+            "platform.fake.clipboard.write",
+            json!({ "file": picture.to_string_lossy() }),
+        )?;
         click(&mut s.client, "clipboard-viewer", "cv-refresh")?;
         wait_id(s, "clipboard-viewer", "cv-image")?;
         // Clear empties the clipboard and the list
         click(&mut s.client, "clipboard-viewer", "cv-clear")?;
         wait_id(s, "clipboard-viewer", "cv-none")?;
         let held = read_clipboard(&mut s.client)?;
-        assert!(held.text.is_none() && !held.has_image, "the clipboard still holds something");
+        assert!(
+            held.text.is_none() && !held.has_image,
+            "the clipboard still holds something"
+        );
         Ok(())
     });
 }
@@ -213,7 +238,8 @@ fn the_borderless_window_lists_windows_and_saves_its_options() {
         let file = s.personal_folder.join("ApplicationConfig.json");
         wait_for(Duration::from_secs(20), "the saved options", || {
             let text = std::fs::read_to_string(&file).ok()?;
-            (text.contains("BorderlessWindowSettings") && text.contains("\"WindowTitle\": \"Notes\"")).then_some(())
+            (text.contains("BorderlessWindowSettings") && text.contains("\"WindowTitle\": \"Notes\""))
+                .then_some(())
         })
     });
 }
@@ -221,8 +247,10 @@ fn the_borderless_window_lists_windows_and_saves_its_options() {
 /// A fake `ping` first on PATH: a 12.5 ms reply while the flag file exists, a failure otherwise.
 fn fake_ping(dir: &Path, flag: &Path) -> String {
     use std::os::unix::fs::PermissionsExt;
+    // The script lives in its own `bin` folder, which is put first on PATH below
     let bin = dir.join("bin");
     std::fs::create_dir_all(&bin).unwrap();
+    // Exit 0 with a reply line while the flag file exists (line up), exit 1 once it is removed (line down)
     let script = format!(
         "#!/bin/sh\nif [ -f \"{}\" ]; then echo \"64 bytes from 1.1.1.1: icmp_seq=0 ttl=57 time=12.5 ms\"; exit 0; fi\nexit 1\n",
         flag.display()
@@ -259,7 +287,11 @@ fn the_network_monitor_shows_events_and_writes_the_log() {
         let log = s.personal_folder.join("Logs").join("NetworkMonitor.log");
         let lines = wait_for(Duration::from_secs(10), "the log lines", || {
             let text = std::fs::read_to_string(&log).ok()?;
-            let lines: Vec<String> = text.lines().filter(|l| !l.is_empty()).map(str::to_owned).collect();
+            let lines: Vec<String> = text
+                .lines()
+                .filter(|l| !l.is_empty())
+                .map(str::to_owned)
+                .collect();
             (lines.len() >= 2).then_some(lines)
         })?;
         let words: Vec<&str> = lines.iter().filter_map(|l| l.split(" - ").nth(1)).collect();
@@ -270,12 +302,17 @@ fn the_network_monitor_shows_events_and_writes_the_log() {
         put_text(s, "sentinel")?;
         click(&mut s.client, "network-monitor", "nm-copy")?;
         let copied = wait_clipboard(s, |t| t != "sentinel")?;
-        assert!(copied.contains("- Connected.") && copied.contains("- Disconnected."), "{copied}");
+        assert!(
+            copied.contains("- Connected.") && copied.contains("- Disconnected."),
+            "{copied}"
+        );
         // 5. Clear empties the list and the file
         click(&mut s.client, "network-monitor", "nm-clear")?;
         wait_id(s, "network-monitor", "nm-no-events")?;
         wait_for(Duration::from_secs(10), "the log is cleared", || {
-            std::fs::read_to_string(&log).is_ok_and(|t| t.trim().is_empty()).then_some(())
+            std::fs::read_to_string(&log)
+                .is_ok_and(|t| t.trim().is_empty())
+                .then_some(())
         })
     });
 }

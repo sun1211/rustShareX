@@ -5,8 +5,8 @@
 
 use std::time::{Duration, Instant};
 use sx_tools_data::monitor_test::{
-    GradientDirection, MonitorPattern, MonitorTestMode, MonitorTestState, MotionDirection, Rgb, clamp_motion_speed,
-    clamp_pattern_size, step_mode, to_byte, wheel_speed,
+    GradientDirection, MonitorPattern, MonitorTestMode, MonitorTestState, MotionDirection, Rgb,
+    clamp_motion_speed, clamp_pattern_size, step_mode, to_byte, wheel_speed,
 };
 
 /// How long the panel stays after the last mouse movement.
@@ -94,12 +94,15 @@ pub fn key_actions(keys: Keys) -> Vec<MonitorTestAction> {
     if keys.escape {
         out.push(MonitorTestAction::Close);
     }
+    // Space shows or hides the control panel
     if keys.space {
         out.push(MonitorTestAction::TogglePanel);
     }
+    // Left steps the current setting back by one
     if keys.left {
         out.push(MonitorTestAction::Step(-1));
     }
+    // Right steps the current setting forward by one
     if keys.right {
         out.push(MonitorTestAction::Step(1));
     }
@@ -173,6 +176,7 @@ impl MonitorTestModel {
         if moved {
             self.state.controls_visible = true;
             self.last_move = now;
+            // A moving pointer is never idle, so the hide check below is skipped
             return;
         }
         // The panel hides after the idle time
@@ -194,12 +198,18 @@ impl MonitorTestModel {
             MonitorTestAction::Red(v) => self.state.rgb.r = f64::from(to_byte(v)),
             MonitorTestAction::Green(v) => self.state.rgb.g = f64::from(to_byte(v)),
             MonitorTestAction::Blue(v) => self.state.rgb.b = f64::from(to_byte(v)),
-            MonitorTestAction::Direction(i) => self.state.gradient_direction = pick(&GRADIENTS, i).unwrap_or(self.state.gradient_direction),
+            MonitorTestAction::Direction(i) => {
+                self.state.gradient_direction = pick(&GRADIENTS, i).unwrap_or(self.state.gradient_direction)
+            }
             MonitorTestAction::Start(c) => self.state.gradient_start = rgb_of(c),
             MonitorTestAction::End(c) => self.state.gradient_end = rgb_of(c),
-            MonitorTestAction::Pattern(i) => self.state.pattern = pick(&PATTERNS, i).unwrap_or(self.state.pattern),
+            MonitorTestAction::Pattern(i) => {
+                self.state.pattern = pick(&PATTERNS, i).unwrap_or(self.state.pattern)
+            }
             MonitorTestAction::Cell(v) => self.state.pattern_size = clamp_pattern_size(v),
-            MonitorTestAction::Motion(i) => self.state.motion_direction = pick(&MOTIONS, i).unwrap_or(self.state.motion_direction),
+            MonitorTestAction::Motion(i) => {
+                self.state.motion_direction = pick(&MOTIONS, i).unwrap_or(self.state.motion_direction)
+            }
             MonitorTestAction::Speed(v) => self.state.motion_speed = clamp_motion_speed(v),
             MonitorTestAction::Step(by) => self.state = step_mode(&self.state, by),
             MonitorTestAction::Wheel(dy) => self.state = wheel_speed(&self.state, dy),

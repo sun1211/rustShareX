@@ -1,6 +1,6 @@
 //! Port of `$TS` `cov-d-toast-viewer.test.ts` (plan B-15, card R5-19): the toast thumbnail and the viewer stage.
-//! The toast case needs an uploaded picture, so it stays `#[ignore]`d with its owner; the viewer case drives the real
-//! viewer window (B-28).
+//! The toast case needs an uploaded picture, so it has no test yet (listed in `E2E-REPORT.md` with its owner); the
+//! viewer case drives the real viewer window (B-28).
 #![cfg(feature = "e2e")]
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
@@ -11,13 +11,6 @@ use sx_e2e_client::harness::{trigger_job, wait_for};
 
 /// The app under test.
 const APP: &str = env!("CARGO_BIN_EXE_sharex-desktop");
-
-/// Covers: [S-SHELL-08][F-TASK-07] the completion toast of an uploaded picture shows the picture as its thumbnail
-#[test]
-#[ignore = "needs an uploaded picture: B-33 (mock host); the toast tree is also not inspectable: B-30"]
-fn the_completion_toast_of_an_uploaded_picture_shows_the_picture_as_its_thumbnail() {
-    panic!("not ported yet: see the ignore reason");
-}
 
 /// Covers: [S-VIEW-01][F-VIEW-01] holds the picture; the wheel over the stage steps to the next picture of the folder
 #[test]

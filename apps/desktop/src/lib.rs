@@ -18,17 +18,17 @@ pub mod image_host;
 pub mod image_tools_host;
 pub mod logging;
 pub mod recorder_host;
+pub mod remote_host;
 pub mod runtime_settings;
 pub mod scrolling_host;
 pub mod settings_host;
 pub mod startup;
 pub mod toolbar_host;
 pub mod toolbar_settings;
-pub mod window_tool_host;
-pub mod window_tool_settings;
-pub mod remote_host;
 pub mod upload_host;
 pub mod video_host;
+pub mod window_tool_host;
+pub mod window_tool_settings;
 
 use app::{DesktopApp, ShowIntent, TrayPicks, install_main_window, prepare_tray, tray_icon_rgba};
 use capture_bridge::MenuTargets;
@@ -295,12 +295,14 @@ fn show(
                 &mut shell,
                 &app_log,
                 image_platform,
-                pin.clone(),
-                viewer.clone(),
-                ocr.clone(),
-                data_tools.clone(),
-                image_tools.clone(),
-                screen_tools.clone(),
+                image_host::ImageHubs {
+                    pin: pin.clone(),
+                    viewer: viewer.clone(),
+                    ocr: ocr.clone(),
+                    data_tools: data_tools.clone(),
+                    tools_image: image_tools.clone(),
+                    screen_tools: screen_tools.clone(),
+                },
             );
             toolbar_host::install_toolbar_windows(&mut shell, &app_log, &toolbar);
             let services = Arc::new(editor_host::DesktopEditorServices::new(

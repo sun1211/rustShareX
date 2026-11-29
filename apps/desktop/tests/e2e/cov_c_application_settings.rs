@@ -99,10 +99,3 @@ fn rows_select_edit_and_the_close_button_of_the_overlay_the_variable_list_and_re
     })
     .unwrap();
 }
-
-/// Covers: [S-SET-01][F-UI-18] a search without a match shows the empty message and clearing it brings the page back
-#[test]
-#[ignore = "the navigation search filters page titles only and has no empty message: B-16 follow-up (R5-13 application settings window)"]
-fn a_search_without_a_match_shows_the_empty_message_and_clearing_it_brings_the_page_back() {
-    panic!("not ported yet: see the ignore reason");
-}

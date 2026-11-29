@@ -31,6 +31,7 @@ fn capture(flags: AfterCaptureTasks, width: u32, height: u32) -> (PinHub, Record
         )))
         .unwrap();
     let pipe = tasks.pipeline();
+    // The task saves into a fake folder with a fixed name, so the test can find the file it made
     pipe.configure(PipelineSettings {
         after_capture: flags.bits(),
         save_dir: "/shots".to_owned(),
@@ -79,7 +80,10 @@ fn send_image_to_printer_prints_the_captured_picture() {
     // One job with the picture's size; wider than tall prints landscape
     assert_eq!(jobs.len(), 1);
     assert_eq!((jobs[0].0, jobs[0].1), (30, 20));
-    assert_eq!((jobs[0].2.copies, jobs[0].2.landscape, jobs[0].2.fit_to_page), (1, true, true));
+    assert_eq!(
+        (jobs[0].2.copies, jobs[0].2.landscape, jobs[0].2.fit_to_page),
+        (1, true, true)
+    );
     assert_eq!(jobs[0].2.printer, None);
     // A tall picture prints portrait
     let (_, tall) = capture(AfterCaptureTasks::SEND_IMAGE_TO_PRINTER, 20, 30);

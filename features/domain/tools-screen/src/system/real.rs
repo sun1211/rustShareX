@@ -18,7 +18,7 @@ use sx_platform::fs::FileSystem;
 use sx_platform::launcher::Launcher;
 use sx_platform::process::{ProcessRunner, SpawnRequest};
 use sx_platform::time::{Clock, SystemClock};
-use sx_tools_data::network_monitor::{MONITOR_TARGETS, PingPlatform, ping_args, parse_ping_latency};
+use sx_tools_data::network_monitor::{MONITOR_TARGETS, PingPlatform, parse_ping_latency, ping_args};
 
 /// How `ping` spells its options on this OS.
 fn ping_platform() -> PingPlatform {
@@ -78,8 +78,9 @@ impl Probe for PingProbe {
             });
         }
         drop(tx);
-        // The first answer wins; the check fails when every endpoint failed or the wait ran out
+        // Each answer may take the probe timeout plus a grace period for the thread to report
         let wait = Duration::from_millis(timeout_ms + 1500);
+        // The first answer wins; the check fails when every endpoint failed or the wait ran out
         for _ in target.endpoints {
             // A closed channel or a timeout ends the wait
             let Ok(answer) = rx.recv_timeout(wait) else {
@@ -167,6 +168,7 @@ pub fn local_offset_minutes(runner: &dyn ProcessRunner) -> i64 {
     let (sign, digits) = match text.split_at_checked(1) {
         Some(("+", rest)) => (1, rest),
         Some(("-", rest)) => (-1, rest),
+        // No sign (empty output, `date` missing): the offset is unknown, so UTC
         _ => return 0,
     };
     // Anything else than four digits is not an offset
@@ -192,15 +194,20 @@ pub fn platform_system(
     );
     let clipboard = ClipboardViewerService::new(Arc::clone(&platform.clipboard));
     let clock = SystemClock;
-    let now: Arc<dyn Fn() -> i64 + Send + Sync> = Arc::new(move || i64::try_from(clock.now_ms()).unwrap_or(i64::MAX));
+    let now: Arc<dyn Fn() -> i64 + Send + Sync> =
+        Arc::new(move || i64::try_from(clock.now_ms()).unwrap_or(i64::MAX));
     let offset = local_offset_minutes(platform.process.as_ref());
     let log = FileEventLog::new(
         Arc::clone(&platform.fs),
         Arc::clone(&platform.launcher),
         logs_dir.join("NetworkMonitor.log"),
     );
-    let network = NetworkMonitorService::new(Arc::new(PingProbe::new(Arc::clone(&platform.process))), now, offset)
-        .with_log(Arc::new(log));
+    let network = NetworkMonitorService::new(
+        Arc::new(PingProbe::new(Arc::clone(&platform.process))),
+        now,
+        offset,
+    )
+    .with_log(Arc::new(log));
     let tools = SystemTools::new(windows, clipboard, network);
     // The pick is optional: the desktop supplies the capture overlay
     match picker {

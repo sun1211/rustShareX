@@ -31,8 +31,11 @@ impl PlatformFreezer {
 impl ScreenFreezer for PlatformFreezer {
     fn capture(&self) -> Vec<FrozenShot> {
         // A refused capture (no permission) leaves the tool with nothing to pick from
-        let Ok(frames) = self.capturer.capture_displays(&DisplayCaptureRequest::default(), &CancelToken::default())
+        let Ok(frames) = self
+            .capturer
+            .capture_displays(&DisplayCaptureRequest::default(), &CancelToken::default())
         else {
+            // No frames at all: the tool opens with nothing to pick from
             return Vec::new();
         };
         let at = self.cursor.snapshot().ok().flatten().map(|c| c.position);
@@ -41,7 +44,10 @@ impl ScreenFreezer for PlatformFreezer {
             .map(|f| {
                 // The frame that holds the pointer comes first
                 let under = at.is_some_and(|p| {
-                    p.x >= f.bounds.x && p.x < f.bounds.x + f.bounds.width && p.y >= f.bounds.y && p.y < f.bounds.y + f.bounds.height
+                    p.x >= f.bounds.x
+                        && p.x < f.bounds.x + f.bounds.width
+                        && p.y >= f.bounds.y
+                        && p.y < f.bounds.y + f.bounds.height
                 });
                 let shot = FrozenShot {
                     width: f.image.width,
@@ -101,7 +107,11 @@ impl PlatformMouse {
         Self {
             hooks,
             displays,
-            latest: Arc::new(Mutex::new(MouseSample { x: 0.0, y: 0.0, buttons: [false; 3] })),
+            latest: Arc::new(Mutex::new(MouseSample {
+                x: 0.0,
+                y: 0.0,
+                buttons: [false; 3],
+            })),
         }
     }
 
@@ -109,7 +119,13 @@ impl PlatformMouse {
     fn primary(&self) -> Option<(f64, f64, f64, f64, f64)> {
         let list = self.displays.list().ok()?;
         let d = list.iter().find(|d| d.is_primary).or_else(|| list.first())?;
-        Some((d.bounds.x, d.bounds.y, d.bounds.width, d.bounds.height, d.scale_factor.max(1.0)))
+        Some((
+            d.bounds.x,
+            d.bounds.y,
+            d.bounds.width,
+            d.bounds.height,
+            d.scale_factor.max(1.0),
+        ))
     }
 }
 
@@ -131,7 +147,12 @@ impl HighlighterBackend for PlatformMouse {
         let Some((x, y, w, h, scale)) = self.primary() else {
             return (0.0, 0.0, 1280.0, 800.0);
         };
-        ((x / scale) as f32, (y / scale) as f32, (w / scale) as f32, (h / scale) as f32)
+        (
+            (x / scale) as f32,
+            (y / scale) as f32,
+            (w / scale) as f32,
+            (h / scale) as f32,
+        )
     }
 
     fn check(&self) -> Result<(), String> {
@@ -170,8 +191,14 @@ impl HighlighterBackend for PlatformMouse {
 
 /// The host over the real platform: frozen screen, clipboard, global mouse; the colour window keeps its settings in
 /// memory until the settings store is reachable from here (listed in the R9-03 handoff).
-pub fn platform_host(platform: &sx_platform::bundle::Platform, notice: Box<dyn Fn(&str) + Send + Sync>) -> crate::host::ScreenToolsHost {
-    let freezer = Arc::new(PlatformFreezer::new(Arc::clone(&platform.capturer), Arc::clone(&platform.cursor)));
+pub fn platform_host(
+    platform: &sx_platform::bundle::Platform,
+    notice: Box<dyn Fn(&str) + Send + Sync>,
+) -> crate::host::ScreenToolsHost {
+    let freezer = Arc::new(PlatformFreezer::new(
+        Arc::clone(&platform.capturer),
+        Arc::clone(&platform.cursor),
+    ));
     let env = Arc::new(PlatformPickerEnv::new(Arc::clone(&platform.clipboard), notice));
     let picker = crate::screen_picker::ScreenColorPickerService::new(freezer, env);
     let host = crate::host::ScreenToolsHost::new(
@@ -179,7 +206,10 @@ pub fn platform_host(platform: &sx_platform::bundle::Platform, notice: Box<dyn F
         Arc::clone(&platform.clipboard),
         picker,
     );
-    let mouse = Arc::new(PlatformMouse::new(Arc::clone(&platform.hooks), Arc::clone(&platform.displays)));
+    let mouse = Arc::new(PlatformMouse::new(
+        Arc::clone(&platform.hooks),
+        Arc::clone(&platform.displays),
+    ));
     // The highlighter's frames go to this host's hub
     let highlighter = crate::polling::polling_highlighter(mouse, host.hub().clone());
     host.with_highlighter(highlighter)

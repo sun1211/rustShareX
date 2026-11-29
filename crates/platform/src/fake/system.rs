@@ -243,6 +243,7 @@ impl ProcessRunner for FakeProcessRunner {
         s.spawned.push(request);
         // The lines of both scripted streams, in the order a reader would see them here
         let mut lines = VecDeque::new();
+        // Stdout is queued before stderr; each stream is split on its own
         for (stream, bytes) in [
             (OutputStream::Stdout, &rule.output.stdout),
             (OutputStream::Stderr, &rule.output.stderr),

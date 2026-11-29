@@ -16,7 +16,10 @@ use sx_kernel::{Command, CommandError, CommandMeta, Ctx, InstallError, Installer
 /// The system tools of the context; a host without them cannot run these commands.
 fn system(ctx: &Ctx) -> Result<SystemTools, CommandError> {
     // The host must have been built with the system tools
-    host(ctx)?.system().cloned().ok_or_else(|| failed("tools-screen-system", String::new()))
+    host(ctx)?
+        .system()
+        .cloned()
+        .ok_or_else(|| failed("tools-screen-system", String::new()))
 }
 
 /// A failed command with its reason.
@@ -114,7 +117,9 @@ pub struct TextParams {
 
 system_command!(
     /// `BorderlessWindow`: opens the tool.
-    OpenBorderless, "tools_screen.borderless.open", NoParams,
+    OpenBorderless,
+    "tools_screen.borderless.open",
+    NoParams,
     |sys, _p| {
         sys.hub.set_open(SystemTool::Borderless, true);
         Ok(())
@@ -123,7 +128,9 @@ system_command!(
 
 system_command!(
     /// Closes the borderless tool.
-    CloseBorderless, "tools_screen.borderless.close", NoParams,
+    CloseBorderless,
+    "tools_screen.borderless.close",
+    NoParams,
     |sys, _p| {
         sys.hub.set_open(SystemTool::Borderless, false);
         Ok(())
@@ -132,7 +139,9 @@ system_command!(
 
 system_command!(
     /// Saves the borderless options.
-    SetBorderlessOptions, "tools_screen.borderless.options", OptionsParams,
+    SetBorderlessOptions,
+    "tools_screen.borderless.options",
+    OptionsParams,
     |sys, p| {
         sys.windows.set_options(BorderlessOptions {
             remember_window_title: p.remember_window_title,
@@ -146,7 +155,9 @@ system_command!(
 
 system_command!(
     /// The tool's Toggle: a refusal is shown in the window, a success closes it when asked to.
-    ToggleBorderless, "tools_screen.borderless.toggle", TitleParams,
+    ToggleBorderless,
+    "tools_screen.borderless.toggle",
+    TitleParams,
     |sys, p| {
         // The reason of a refusal goes to the window's error line
         match sys.windows.toggle_borderless(&p.title) {
@@ -165,23 +176,33 @@ system_command!(
 
 system_command!(
     /// `ActiveWindowBorderless`: flips the border of the foreground window.
-    ToggleActiveBorderless, "tools_screen.active_borderless.toggle", NoParams,
+    ToggleActiveBorderless,
+    "tools_screen.active_borderless.toggle",
+    NoParams,
     |sys, _p| {
-        sys.windows.toggle_active_borderless().map_err(|e| failed("tools-screen-window", e))
+        sys.windows
+            .toggle_active_borderless()
+            .map_err(|e| failed("tools-screen-window", e))
     }
 );
 
 system_command!(
     /// `ActiveWindowTopMost`: flips always-on-top of the foreground window.
-    ToggleActiveTopMost, "tools_screen.active_top_most.toggle", NoParams,
+    ToggleActiveTopMost,
+    "tools_screen.active_top_most.toggle",
+    NoParams,
     |sys, _p| {
-        sys.windows.toggle_active_top_most().map_err(|e| failed("tools-screen-window", e))
+        sys.windows
+            .toggle_active_top_most()
+            .map_err(|e| failed("tools-screen-window", e))
     }
 );
 
 system_command!(
     /// `InspectWindow`: opens the tool.
-    OpenInspect, "tools_screen.inspect.open", NoParams,
+    OpenInspect,
+    "tools_screen.inspect.open",
+    NoParams,
     |sys, _p| {
         sys.hub.set_open(SystemTool::Inspect, true);
         Ok(())
@@ -190,7 +211,9 @@ system_command!(
 
 system_command!(
     /// Closes the inspect tool.
-    CloseInspect, "tools_screen.inspect.close", NoParams,
+    CloseInspect,
+    "tools_screen.inspect.close",
+    NoParams,
     |sys, _p| {
         sys.hub.set_open(SystemTool::Inspect, false);
         Ok(())
@@ -199,7 +222,9 @@ system_command!(
 
 system_command!(
     /// Chooses the window to inspect.
-    SetInspectTarget, "tools_screen.inspect.target", TargetParams,
+    SetInspectTarget,
+    "tools_screen.inspect.target",
+    TargetParams,
     |sys, p| {
         sys.hub.set_error(None);
         sys.hub.set_target(p.id);
@@ -209,7 +234,9 @@ system_command!(
 
 system_command!(
     /// Points at a window or a control on the screen; the target follows when the user clicked one.
-    PickInspectTarget, "tools_screen.inspect.pick", PickParams,
+    PickInspectTarget,
+    "tools_screen.inspect.pick",
+    PickParams,
     |sys, p| {
         // Without a pick adapter there is nothing to point with
         let Some(picker) = sys.picker.clone() else {
@@ -235,7 +262,9 @@ system_command!(
 
 system_command!(
     /// The Always on top switch of the inspect tool; a refusal is shown in the window.
-    SetInspectTopMost, "tools_screen.inspect.top_most", TopMostParams,
+    SetInspectTopMost,
+    "tools_screen.inspect.top_most",
+    TopMostParams,
     |sys, p| {
         // Without a target there is nothing to change
         let Some(id) = sys.hub.target() else {
@@ -248,7 +277,9 @@ system_command!(
 
 system_command!(
     /// The opacity slider of the inspect tool.
-    SetInspectOpacity, "tools_screen.inspect.opacity", OpacityParams,
+    SetInspectOpacity,
+    "tools_screen.inspect.opacity",
+    OpacityParams,
     |sys, p| {
         // Without a target there is nothing to change
         let Some(id) = sys.hub.target() else {
@@ -261,7 +292,9 @@ system_command!(
 
 system_command!(
     /// Copy all of the inspect tool.
-    CopyInspect, "tools_screen.inspect.copy", TextParams,
+    CopyInspect,
+    "tools_screen.inspect.copy",
+    TextParams,
     |sys, p| {
         sys.clipboard.copy_text(&p.text);
         Ok(())
@@ -270,7 +303,9 @@ system_command!(
 
 system_command!(
     /// `ClipboardViewer`: opens the tool.
-    OpenClipboardViewer, "tools_screen.clipboard_viewer.open", NoParams,
+    OpenClipboardViewer,
+    "tools_screen.clipboard_viewer.open",
+    NoParams,
     |sys, _p| {
         sys.hub.set_open(SystemTool::Clipboard, true);
         Ok(())
@@ -279,7 +314,9 @@ system_command!(
 
 system_command!(
     /// Closes the clipboard viewer.
-    CloseClipboardViewer, "tools_screen.clipboard_viewer.close", NoParams,
+    CloseClipboardViewer,
+    "tools_screen.clipboard_viewer.close",
+    NoParams,
     |sys, _p| {
         sys.hub.set_open(SystemTool::Clipboard, false);
         Ok(())
@@ -288,7 +325,9 @@ system_command!(
 
 system_command!(
     /// Empties the clipboard.
-    ClearClipboard, "tools_screen.clipboard_viewer.clear", NoParams,
+    ClearClipboard,
+    "tools_screen.clipboard_viewer.clear",
+    NoParams,
     |sys, _p| {
         sys.clipboard.clear();
         sys.hub.wake();
@@ -298,7 +337,9 @@ system_command!(
 
 system_command!(
     /// `MonitorTest`: opens the tool.
-    OpenMonitorTest, "tools_screen.monitor_test.open", NoParams,
+    OpenMonitorTest,
+    "tools_screen.monitor_test.open",
+    NoParams,
     |sys, _p| {
         sys.hub.set_open(SystemTool::MonitorTest, true);
         Ok(())
@@ -307,7 +348,9 @@ system_command!(
 
 system_command!(
     /// Closes the monitor test.
-    CloseMonitorTest, "tools_screen.monitor_test.close", NoParams,
+    CloseMonitorTest,
+    "tools_screen.monitor_test.close",
+    NoParams,
     |sys, _p| {
         sys.hub.set_open(SystemTool::MonitorTest, false);
         Ok(())
@@ -316,7 +359,9 @@ system_command!(
 
 system_command!(
     /// `NetworkMonitor`: opens the tool, which starts checking.
-    OpenNetworkMonitor, "tools_screen.network_monitor.open", NoParams,
+    OpenNetworkMonitor,
+    "tools_screen.network_monitor.open",
+    NoParams,
     |sys, _p| {
         sys.hub.set_open(SystemTool::Network, true);
         sys.network.start();
@@ -326,7 +371,9 @@ system_command!(
 
 system_command!(
     /// Closes the network monitor and stops its checks.
-    CloseNetworkMonitor, "tools_screen.network_monitor.close", NoParams,
+    CloseNetworkMonitor,
+    "tools_screen.network_monitor.close",
+    NoParams,
     |sys, _p| {
         sys.network.stop();
         sys.hub.set_open(SystemTool::Network, false);
@@ -336,7 +383,9 @@ system_command!(
 
 system_command!(
     /// Starts the checks again.
-    StartNetworkMonitor, "tools_screen.network_monitor.start", NoParams,
+    StartNetworkMonitor,
+    "tools_screen.network_monitor.start",
+    NoParams,
     |sys, _p| {
         sys.network.start();
         Ok(())
@@ -345,7 +394,9 @@ system_command!(
 
 system_command!(
     /// Pauses the checks.
-    StopNetworkMonitor, "tools_screen.network_monitor.stop", NoParams,
+    StopNetworkMonitor,
+    "tools_screen.network_monitor.stop",
+    NoParams,
     |sys, _p| {
         sys.network.stop();
         Ok(())
@@ -354,7 +405,9 @@ system_command!(
 
 system_command!(
     /// Chooses what is checked.
-    SetNetworkTarget, "tools_screen.network_monitor.target", IdParams,
+    SetNetworkTarget,
+    "tools_screen.network_monitor.target",
+    IdParams,
     |sys, p| {
         sys.network.set_target(&p.id);
         Ok(())
@@ -363,7 +416,9 @@ system_command!(
 
 system_command!(
     /// Chooses how often it is checked.
-    SetNetworkInterval, "tools_screen.network_monitor.interval", IdParams,
+    SetNetworkInterval,
+    "tools_screen.network_monitor.interval",
+    IdParams,
     |sys, p| {
         sys.network.set_interval(&p.id);
         Ok(())
@@ -372,7 +427,9 @@ system_command!(
 
 system_command!(
     /// Chooses the chart range.
-    SetNetworkRange, "tools_screen.network_monitor.range", IdParams,
+    SetNetworkRange,
+    "tools_screen.network_monitor.range",
+    IdParams,
     |sys, p| {
         sys.network.set_range(&p.id);
         Ok(())
@@ -381,7 +438,9 @@ system_command!(
 
 system_command!(
     /// Copy all of the event list.
-    CopyNetworkEvents, "tools_screen.network_monitor.copy", NoParams,
+    CopyNetworkEvents,
+    "tools_screen.network_monitor.copy",
+    NoParams,
     |sys, _p| {
         // Nothing is copied without events
         if let Some(text) = sys.network.copy_text() {
@@ -393,7 +452,9 @@ system_command!(
 
 system_command!(
     /// Empties the event list and the log.
-    ClearNetworkEvents, "tools_screen.network_monitor.clear", NoParams,
+    ClearNetworkEvents,
+    "tools_screen.network_monitor.clear",
+    NoParams,
     |sys, _p| {
         sys.network.clear_events();
         Ok(())
@@ -402,7 +463,9 @@ system_command!(
 
 system_command!(
     /// Opens the log file.
-    OpenNetworkLog, "tools_screen.network_monitor.open_log", NoParams,
+    OpenNetworkLog,
+    "tools_screen.network_monitor.open_log",
+    NoParams,
     |sys, _p| {
         // A monitor without a log has no file to open
         if sys.network.open_log() {
@@ -414,12 +477,14 @@ system_command!(
 
 /// Registers every command and the job handlers of the seven tools.
 pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
+    // Borderless window: the tool window, its options and the two active-window toggles
     ins.command::<OpenBorderless>()?;
     ins.command::<CloseBorderless>()?;
     ins.command::<SetBorderlessOptions>()?;
     ins.command::<ToggleBorderless>()?;
     ins.command::<ToggleActiveBorderless>()?;
     ins.command::<ToggleActiveTopMost>()?;
+    // Inspect window: open, pick a target, the two window options and the copy action
     ins.command::<OpenInspect>()?;
     ins.command::<CloseInspect>()?;
     ins.command::<SetInspectTarget>()?;
@@ -427,11 +492,13 @@ pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     ins.command::<SetInspectTopMost>()?;
     ins.command::<SetInspectOpacity>()?;
     ins.command::<CopyInspect>()?;
+    // Clipboard viewer and monitor test: open, close and (viewer only) clear
     ins.command::<OpenClipboardViewer>()?;
     ins.command::<CloseClipboardViewer>()?;
     ins.command::<ClearClipboard>()?;
     ins.command::<OpenMonitorTest>()?;
     ins.command::<CloseMonitorTest>()?;
+    // Network monitor: window, start/stop, target, interval, range, event list and log file
     ins.command::<OpenNetworkMonitor>()?;
     ins.command::<CloseNetworkMonitor>()?;
     ins.command::<StartNetworkMonitor>()?;

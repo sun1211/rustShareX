@@ -85,7 +85,9 @@ impl ClipboardState {
 
     /// Whether the tool is open.
     pub fn is_open(&self) -> bool {
-        self.host.system().is_some_and(|s| s.hub.is_open(SystemTool::Clipboard))
+        self.host
+            .system()
+            .is_some_and(|s| s.hub.is_open(SystemTool::Clipboard))
     }
 
     /// Reads the clipboard again when a session started or the hub changed.
@@ -110,13 +112,16 @@ impl ClipboardState {
 
     /// Chooses the format at `index` and reads its preview.
     fn choose(&mut self, index: usize) {
+        // Without the system tools there is nothing to read a preview from
         let Some(system) = self.host.system() else {
+            // Keep the current choice as it is
             return;
         };
         // A missing format clears the choice
         let Some(format) = self.snapshot.formats.get(index) else {
             self.selected = None;
             self.preview = None;
+            // Nothing is chosen, so there is no preview to read
             return;
         };
         self.selected = Some(index);

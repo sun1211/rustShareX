@@ -46,10 +46,3 @@ fn the_default_task_settings_open_from_the_navigation_and_a_change_is_saved() {
     })
     .unwrap();
 }
-
-/// Covers: [F-HK-02][FS-03-01] a workflow with overridden after-capture tasks uses them when its hotkey is pressed
-#[test]
-#[ignore = "needs the workflow editing flow and a capture through the hotkey: B-15 (pipeline and tasks E2E)"]
-fn a_workflow_with_overridden_after_capture_tasks_uses_them_when_its_hotkey_is_pressed() {
-    panic!("not ported yet: see the ignore reason");
-}

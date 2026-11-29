@@ -12,7 +12,12 @@ use crate::host::ScreenToolsHost;
 use sx_color::Rgba;
 
 /// The colour the standalone window opens on.
-pub const RED: Rgba = Rgba { r: 255, g: 0, b: 0, a: 255 };
+pub const RED: Rgba = Rgba {
+    r: 255,
+    g: 0,
+    b: 0,
+    a: 255,
+};
 
 /// One of the numeric boxes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -246,7 +251,10 @@ impl ColorState {
             BoxId::Magenta => color_from_cmyk_boxes(b.cyan, value, b.yellow, b.key, b.alpha),
             BoxId::Yellow => color_from_cmyk_boxes(b.cyan, b.magenta, value, b.key, b.alpha),
             BoxId::Key => color_from_cmyk_boxes(b.cyan, b.magenta, b.yellow, value, b.alpha),
-            BoxId::Decimal => Rgba { a: self.color.a, ..color_from_decimal_box(value) },
+            BoxId::Decimal => Rgba {
+                a: self.color.a,
+                ..color_from_decimal_box(value)
+            },
         }
     }
 
@@ -254,8 +262,12 @@ impl ColorState {
     pub fn apply(&mut self, action: ColorAction) -> Followup {
         // One arm per action
         match action {
-            ColorAction::Field(x, y) => self.choose(color_from_field(self.style, self.color, x, y, false), false),
-            ColorAction::Slider(y) => self.choose(color_from_field(self.style, self.color, 0.0, y, true), false),
+            ColorAction::Field(x, y) => {
+                self.choose(color_from_field(self.style, self.color, x, y, false), false)
+            }
+            ColorAction::Slider(y) => {
+                self.choose(color_from_field(self.style, self.color, 0.0, y, true), false)
+            }
             ColorAction::Mode(index) => self.style = DrawStyle::ALL.get(index).copied().unwrap_or(self.style),
             ColorAction::Hex(text) => self.apply_hex(text),
             ColorAction::Box(id, value) => self.choose(self.rgba_for_box(id, value), false),
@@ -265,7 +277,9 @@ impl ColorState {
             ColorAction::Swatch(index) => self.apply_swatch(index),
             ColorAction::Palette(recent) => self.apply_palette(recent),
             ColorAction::SwapPrevious => self.apply_swap(),
+            // OK hands the chosen colour back and closes the window
             ColorAction::Ok => return Followup::Accept(self.color),
+            // Cancel closes the window without a colour
             ColorAction::Cancel => return Followup::Close,
         }
         Followup::Stay

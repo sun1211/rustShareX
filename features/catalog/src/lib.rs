@@ -279,6 +279,7 @@ pub fn all_with(
         Some(hub) => builder.add(ActionsToolbarFeature::new(hub)),
         None => builder,
     };
+    // Print joins with the service the root built; without one the print commands are not registered
     let builder = match optional.print {
         Some(service) => builder.add(Print::new(service)),
         None => builder,

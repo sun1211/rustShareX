@@ -7,9 +7,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 use sx_tools_data::network_monitor::{
-    DISCONNECT_CONFIRMATION_MS, MONITOR_INTERVALS, MONITOR_RANGES, MONITOR_TARGETS, MonitorEvent, MonitorSample,
-    MonitorStatus, MonitorSummary, PROBE_TIMEOUT_MS, add_event, disconnect_count, event_log_text, events_as_text,
-    summarize_samples, trim_samples,
+    DISCONNECT_CONFIRMATION_MS, MONITOR_INTERVALS, MONITOR_RANGES, MONITOR_TARGETS, MonitorEvent,
+    MonitorSample, MonitorStatus, MonitorSummary, PROBE_TIMEOUT_MS, add_event, disconnect_count,
+    event_log_text, events_as_text, summarize_samples, trim_samples,
 };
 
 /// The answer of one check.
@@ -158,7 +158,10 @@ impl NetworkMonitorService {
 
     /// The range's length in milliseconds; `None` for the session.
     fn range_ms(range_id: &str) -> Option<i64> {
-        MONITOR_RANGES.iter().find(|r| r.id == range_id).and_then(|r| r.ms)
+        MONITOR_RANGES
+            .iter()
+            .find(|r| r.id == range_id)
+            .and_then(|r| r.ms)
     }
 
     /// The current view.
@@ -182,14 +185,17 @@ impl NetworkMonitorService {
 
     /// One check; the result is recorded as a sample.
     fn check_once(&self) -> ProbeResult {
+        // The probe runs without the state lock held, so the window can still read the numbers meanwhile
         let target = lock(&self.inner.state).target_id.clone();
         let result = self.inner.probe.check(&target, PROBE_TIMEOUT_MS);
         let time = (self.inner.now)();
+        // A failed check has no latency, whatever the probe reported
         let sample = MonitorSample {
             time,
             ok: result.ok,
             latency_ms: result.latency_ms.filter(|_| result.ok),
         };
+        // Record the sample and drop the ones older than the longest chart range
         let mut s = lock(&self.inner.state);
         s.samples.push(sample.clone());
         s.samples = trim_samples(&s.samples, time);
@@ -200,6 +206,7 @@ impl NetworkMonitorService {
     /// Records a state change and writes it to the log.
     fn transition(&self, connected: bool) {
         let time = (self.inner.now)();
+        // The event carries the new state for the log and the event list
         let status = if connected {
             MonitorStatus::Connected
         } else {
@@ -209,6 +216,7 @@ impl NetworkMonitorService {
         {
             let mut s = lock(&self.inner.state);
             s.connected = Some(connected);
+            // The window's status line follows the connection state
             s.status = if connected { "connected" } else { "disconnected" };
             s.events = add_event(&s.events, event.clone());
         }
@@ -291,6 +299,7 @@ impl NetworkMonitorService {
             while me.alive(generation) {
                 me.round();
                 let mut waited = 0;
+                // 100 ms steps; the interval is read again each step so a changed interval applies at once
                 while waited < me.interval_ms() && me.alive(generation) {
                     std::thread::sleep(Duration::from_millis(100));
                     waited += 100;

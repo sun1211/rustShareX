@@ -21,8 +21,8 @@ use sx_feature_tools_image::ui::{AnalyzeOptionsWindow, AnalyzeWindow, RemoverWin
 use sx_feature_tools_screen::TOOLS_SCREEN_EN;
 use sx_feature_tools_screen::host::ScreenToolsHost;
 use sx_feature_tools_screen::ui::{
-    BorderlessWindow, ClipboardViewerWindow, ColorWindow, InspectWindow, MonitorTestWindow, MouseHighlighterWindow,
-    MouseOverlayWindow, NetworkMonitorWindow, RulerWindow, ScreenPickerWindow,
+    BorderlessWindow, ClipboardViewerWindow, ColorWindow, InspectWindow, MonitorTestWindow,
+    MouseHighlighterWindow, MouseOverlayWindow, NetworkMonitorWindow, RulerWindow, ScreenPickerWindow,
 };
 use sx_feature_viewer::ui::ViewerWindow;
 use sx_feature_viewer::{VIEWER_EN, ViewerHub};
@@ -95,18 +95,33 @@ pub struct ImagePlatform {
     pub dialogs: Arc<dyn Dialogs>,
 }
 
+/// The feature hubs and hosts the image, pin, viewer and tool windows draw from.
+pub struct ImageHubs {
+    /// The pinned pictures.
+    pub pin: PinHub,
+    /// The image viewer.
+    pub viewer: ViewerHub,
+    /// The OCR tool.
+    pub ocr: OcrHost,
+    /// The QR, hash, metadata and indexer tools.
+    pub data_tools: DataTools,
+    /// The image tools (combiner, splitter, resizer, analyzer, …).
+    pub tools_image: ImageToolsHost,
+    /// The screen tools (colour picker, ruler, …).
+    pub screen_tools: ScreenToolsHost,
+}
+
 /// Adds the catalogs and the contents of the pin and viewer viewports.
-pub fn install_image_windows(
-    shell: &mut Shell,
-    log: &Logger,
-    platform: ImagePlatform,
-    pin: PinHub,
-    viewer: ViewerHub,
-    ocr: OcrHost,
-    data_tools: DataTools,
-    tools_image: ImageToolsHost,
-    screen_tools: ScreenToolsHost,
-) {
+pub fn install_image_windows(shell: &mut Shell, log: &Logger, platform: ImagePlatform, hubs: ImageHubs) {
+    // Take the hubs apart once; every window below owns the clone it needs
+    let ImageHubs {
+        pin,
+        viewer,
+        ocr,
+        data_tools,
+        tools_image,
+        screen_tools,
+    } = hubs;
     // A rejected catalog leaves the keys showing as themselves; say so
     for (name, text) in [
         ("pin", PIN_EN),

@@ -69,10 +69,3 @@ fn the_lines_the_app_logs_at_start_up_reach_the_monthly_file_by_themselves() {
     })
     .unwrap();
 }
-
-/// Covers: [F-APP-21][PS-18] the line of an uncaught exception is in the file while its window is still open
-#[test]
-#[ignore = "needs the error window and the panic hook of the app (not built yet)"]
-fn the_line_of_an_uncaught_exception_is_in_the_file_while_its_window_is_still_open() {
-    panic!("not ported yet: see the ignore reason");
-}

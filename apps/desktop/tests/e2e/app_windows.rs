@@ -46,13 +46,6 @@ fn about_opens_from_the_navigation_with_the_versions_and_links() {
     outcome.unwrap();
 }
 
-/// Covers: [S-SHELL-06][S-SHELL-07][S-SHELL-05] Debug ▸ Show debug log opens the log; a secret written to the log is redacted
-#[test]
-#[ignore = "needs a control hook that writes a line to the app log (`app.log.write`): B-19 follow-up"]
-fn debug_show_debug_log_opens_the_log_a_secret_written_to_the_log_is_redacted() {
-    panic!("not ported yet: see the ignore reason");
-}
-
 /// Covers: [F-APP-09][FS-01-11] the start screen opens while ShowStartScreen is on; Get started closes it for good
 #[test]
 fn f_app_09_fs_01_11_the_start_screen_opens_while_showstartscreen_is_on_get_started_closes_it_for_good() {

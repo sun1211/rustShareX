@@ -82,6 +82,7 @@ fn flatten(path: &str, value: &Value, out: &mut Vec<(String, String)>) {
             }
             // Members join with a dot
             for (name, member) in members.iter() {
+                // A top-level member has no prefix, so the path does not start with a dot
                 let child = if path.is_empty() {
                     name.to_owned()
                 } else {

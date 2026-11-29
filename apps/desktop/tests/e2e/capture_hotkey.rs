@@ -34,8 +34,8 @@ fn options() -> SessionOptions {
 fn the_fullscreen_hotkey_saves_a_file_and_lands_in_the_history() {
     run_test(&APP, &options(), "capture_hotkey", "hotkey", |s| {
         when_idle(&mut s.client)?;
-        // 1. The hotkey of the fullscreen job is registered with the OS
-        let accelerators = wait_for(Duration::from_secs(15), "registered hotkeys", || {
+        // 1. The hotkey of the fullscreen job is registered with the OS (the wait itself is the check)
+        wait_for(Duration::from_secs(15), "registered hotkeys", || {
             accelerators_of(&mut s.client).ok().filter(|a| !a.is_empty())
         })?;
         // 2. Nothing is saved before the press
@@ -43,9 +43,9 @@ fn the_fullscreen_hotkey_saves_a_file_and_lands_in_the_history() {
         // 3. Pressing the first accelerator runs its job; the OS fake reports it matched
         assert!(press_accelerator(&mut s.client, "Control+Alt+2")?);
         when_idle(&mut s.client)?;
-        // 4. The capture is saved as a file
+        // 4. The capture is saved as a file (the wait itself is the check)
         let personal = s.personal_folder.clone();
-        let files = wait_for(Duration::from_secs(15), "the captured file", || {
+        wait_for(Duration::from_secs(15), "the captured file", || {
             Some(screenshot_files(&personal)).filter(|f| !f.is_empty())
         })?;
         // 5. The history counted one added row once the record landed

@@ -504,6 +504,7 @@ impl UiBridge {
                     Some("down") => events.extend([egui::Event::PointerMoved(pos), press(true)]),
                     Some("up") => events.push(press(false)),
                     Some("move") => events.push(egui::Event::PointerMoved(pos)),
+                    // A missing or unknown action is the caller's mistake; nothing is injected
                     other => return Err(format!("unknown pointer action {other:?}")),
                 }
                 self.inject(viewport, events).map(|()| json!("queued"))

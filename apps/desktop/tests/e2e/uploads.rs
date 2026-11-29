@@ -1,5 +1,6 @@
 //! E2E: a capture whose after-capture tasks upload goes through the real engine to the (mock) host, and the URL reaches
 //! the clipboard and the history. Ported from `$TS apps/desktop/e2e/uploads.test.ts`.
+#![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
 use serde_json::json;
 use std::path::PathBuf;

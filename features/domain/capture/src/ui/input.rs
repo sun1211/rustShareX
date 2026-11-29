@@ -231,7 +231,7 @@ mod tests {
         };
         let moved = egui::Event::PointerMoved(Pos2::new(1.0, 2.0));
         // Shift held: the move is a shift move
-        let out = map_events(&[moved.clone()], &virt, 0.0, Modifiers::SHIFT);
+        let out = map_events(std::slice::from_ref(&moved), &virt, 0.0, Modifiers::SHIFT);
         assert!(matches!(
             &out[0],
             Event::Move {

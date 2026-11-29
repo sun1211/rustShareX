@@ -135,13 +135,6 @@ fn language_needs_a_restart_the_banner_appears() {
     .unwrap();
 }
 
-/// Covers: [S-SET-01][F-UI-18] search finds the proxy page's controls
-#[test]
-#[ignore = "the navigation search filters page titles only, there is no control search result view: B-16 follow-up (R5-13 application settings window)"]
-fn search_finds_the_proxy_page_s_controls() {
-    panic!("not ported yet: see the ignore reason");
-}
-
 /// Covers: [S-SET-01][F-UI-18] a clipboard format is added through the overlay and saved
 #[test]
 fn a_clipboard_format_is_added_through_the_overlay_and_saved() {

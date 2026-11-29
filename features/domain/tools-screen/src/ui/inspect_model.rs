@@ -77,7 +77,9 @@ impl InspectState {
 
     /// Whether the tool is open.
     pub fn is_open(&self) -> bool {
-        self.host.system().is_some_and(|s| s.hub.is_open(SystemTool::Inspect))
+        self.host
+            .system()
+            .is_some_and(|s| s.hub.is_open(SystemTool::Inspect))
     }
 
     /// Whether a pick is waiting (the window keeps polling while it is).
@@ -105,9 +107,11 @@ impl InspectState {
 
     /// What to show.
     pub fn view(&self) -> InspectView {
+        // The first entry is the empty "no target" choice, then one entry per window
         let mut entries = vec![String::new()];
         entries.extend(self.windows.iter().map(entry_text));
         let target = self.inspection.as_ref();
+        // The select shows the inspected window, shifted by one for the empty first entry
         let selected = target
             .and_then(|i| self.windows.iter().position(|w| w.id == i.window.id))
             .map_or(0, |p| p + 1);
@@ -119,7 +123,9 @@ impl InspectState {
             title: target.map(|i| i.window.title.clone()),
             process: target.map(|i| i.window.process_name.clone()),
             is_control: target.is_some_and(|i| i.is_control),
-            rows: target.map_or_else(Vec::new, |i| i.rows.iter().map(|r| (r.name.clone(), r.value.clone())).collect()),
+            rows: target.map_or_else(Vec::new, |i| {
+                i.rows.iter().map(|r| (r.name.clone(), r.value.clone())).collect()
+            }),
             top_most: target.is_some_and(|i| i.top_most),
             opacity: target.map_or(100.0, |i| f64::from(i.opacity)),
             error: self.host.system().and_then(|s| s.hub.error()),
@@ -130,21 +136,36 @@ impl InspectState {
     pub fn apply(&mut self, action: InspectAction) -> Option<Call> {
         // Each action maps to one command or one local refresh
         match action {
-            InspectAction::Pick(controls) => Some(Call::new("tools_screen.inspect.pick", json!({ "controls": controls }))),
+            InspectAction::Pick(controls) => Some(Call::new(
+                "tools_screen.inspect.pick",
+                json!({ "controls": controls }),
+            )),
             InspectAction::Select(index) => {
-                let id = index.checked_sub(1).and_then(|i| self.windows.get(i)).map(|w| w.id.clone());
+                let id = index
+                    .checked_sub(1)
+                    .and_then(|i| self.windows.get(i))
+                    .map(|w| w.id.clone());
                 Some(Call::new("tools_screen.inspect.target", json!({ "id": id })))
             }
             InspectAction::Copy => {
-                let text = self.inspection.as_ref().map(|i| i.text.clone()).unwrap_or_default();
+                let text = self
+                    .inspection
+                    .as_ref()
+                    .map(|i| i.text.clone())
+                    .unwrap_or_default();
                 Some(Call::new("tools_screen.inspect.copy", json!({ "text": text })))
             }
             InspectAction::Refresh => {
                 self.revision = u64::MAX;
                 None
             }
-            InspectAction::TopMost(on) => Some(Call::new("tools_screen.inspect.top_most", json!({ "on": on }))),
-            InspectAction::Opacity(percent) => Some(Call::new("tools_screen.inspect.opacity", json!({ "percent": percent.round() as i32 }))),
+            InspectAction::TopMost(on) => {
+                Some(Call::new("tools_screen.inspect.top_most", json!({ "on": on })))
+            }
+            InspectAction::Opacity(percent) => Some(Call::new(
+                "tools_screen.inspect.opacity",
+                json!({ "percent": percent.round() as i32 }),
+            )),
         }
     }
 }

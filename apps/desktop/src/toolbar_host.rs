@@ -292,6 +292,8 @@ pub fn install_toolbar_windows(shell: &mut Shell, log: &Logger, parts: &ToolbarP
 #[cfg(test)]
 mod tests {
     use super::*;
+    // The two flag sets the nine original quick tasks are compared against
+    use sx_contracts::flags::{AfterCaptureTasks, AfterUploadTasks};
 
     /// Covers: [FS-19-05] the quick task editor starts with the nine original tasks, read from the defaults
     #[test]

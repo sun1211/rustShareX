@@ -68,6 +68,7 @@ fn upload_and_open(
     s: &mut sx_e2e_client::session::Session,
     _name: &str,
 ) -> Result<serde_json::Value, String> {
+    // The mock upload host answers with the link the after-upload window must show
     s.server.reply(
         "POST /__host/uploads.example.test/upload",
         sx_e2e_client::mock_http::MockReply {
@@ -212,90 +213,6 @@ fn enter_uses_the_new_name_esc_cancels_the_save() {
     .unwrap();
 }
 
-/// Covers: [S-PIPE-01][F-PIPE-02][F-PIPE-05][FS-06-09] o1/w1: opens from the pipeline, titled, topmost and resizable with the minimum size
-#[test]
-#[ignore = "the pipeline does not ask the after-capture question yet: B-14 follow-up (window exists, nothing opens it)"]
-fn opens_from_the_pipeline_titled_topmost_and_resizable_with_the_minimum_size() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [S-PIPE-01][F-PIPE-02][F-PIPE-05][FS-06-09] c01/c02/c04: three tabs; the lists hold the flags of this run without the two that open windows
-#[test]
-#[ignore = "the pipeline does not ask the after-capture question yet: B-14 follow-up (window exists, nothing opens it)"]
-fn three_tabs_the_lists_hold_the_flags_of_this_run_without_the_two_that_open_windows() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [S-PIPE-01][F-PIPE-02][F-PIPE-05][FS-06-09] c02/c07/r1: changed ticks apply to this run only; the next capture shows the settings again
-#[test]
-#[ignore = "the pipeline does not ask the after-capture question yet: B-14 follow-up (window exists, nothing opens it)"]
-fn changed_ticks_apply_to_this_run_only_the_next_capture_shows_the_settings_again() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [S-PIPE-01][F-PIPE-02][F-PIPE-05][FS-06-09] c03: the destinations tab offers the configured hosts as radios, the custom uploader by name; the pick is uploaded to
-#[test]
-#[ignore = "needs the after-capture question (B-14 follow-up) and an upload to the mock host (B-33)"]
-fn the_destinations_tab_offers_the_configured_hosts_as_radios_the_custom_uploader_by_name_the() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [S-PIPE-01][F-PIPE-02][F-PIPE-05][FS-06-09] c05/k01: the name field is pre-filled without extension; Enter continues with the new name, Esc cancels
-#[test]
-#[ignore = "the pipeline does not ask the after-capture question yet: B-14 follow-up (window exists, nothing opens it)"]
-fn the_name_field_is_pre_filled_without_extension_enter_continues_with_the_new_name_esc_cance() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [S-PIPE-01][F-PIPE-02][F-PIPE-05][FS-06-09] c06: Copy is enabled for a picture and copies it instead of saving
-#[test]
-#[ignore = "the pipeline does not ask the after-capture question yet: B-14 follow-up (window exists, nothing opens it)"]
-fn copy_is_enabled_for_a_picture_and_copies_it_instead_of_saving() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [S-PIPE-01][F-PIPE-02][F-PIPE-05][FS-06-09] c08: the preview shows the capture with its size badge; its context menu copies the picture
-#[test]
-#[ignore = "the pipeline does not ask the after-capture question yet: B-14 follow-up (window exists, nothing opens it)"]
-fn the_preview_shows_the_capture_with_its_size_badge_its_context_menu_copies_the_picture() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [S-PIPE-01][F-PIPE-02][F-PIPE-05][FS-06-09] a1: every control has a role and a name; Tab moves through them
-#[test]
-#[ignore = "the pipeline does not ask the after-capture question yet: B-14 follow-up (window exists, nothing opens it)"]
-fn every_control_has_a_role_and_a_name_tab_moves_through_them() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [S-PIPE-02][F-PIPE-23][F-UP-21][FS-08-05][FS-08-11] o1/w1/c01/c02/c03/c04: a capture asks before uploading; prompt, checked current host, picture with size
-#[test]
-#[ignore = "the pipeline does not ask the before-upload question yet: B-14 follow-up; the upload itself is B-33"]
-fn a_capture_asks_before_uploading_prompt_checked_current_host_picture_with_size() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [S-PIPE-02][F-PIPE-23][F-UP-21][FS-08-05][FS-08-11] c06: Cancel skips the upload and keeps the file; the task ends without a URL
-#[test]
-#[ignore = "the pipeline does not ask the before-upload question yet: B-14 follow-up; the upload itself is B-33"]
-fn cancel_skips_the_upload_and_keeps_the_file_the_task_ends_without_a_url() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [S-PIPE-02][F-PIPE-23][F-UP-21][FS-08-05][FS-08-11] o1/c03: a file upload asks too; a non-picture shows its name instead of a preview, Enter uploads
-#[test]
-#[ignore = "the pipeline does not ask the before-upload question yet: B-14 follow-up; the upload itself is B-33"]
-fn a_file_upload_asks_too_a_non_picture_shows_its_name_instead_of_a_preview_enter_uploads() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [S-PIPE-02][F-PIPE-23][F-UP-21][FS-08-05][FS-08-11] a1: Esc cancels; the radios form one named group
-#[test]
-#[ignore = "the pipeline does not ask the before-upload question yet: B-14 follow-up; the upload itself is B-33"]
-fn esc_cancels_the_radios_form_one_named_group() {
-    panic!("not ported yet: see the ignore reason");
-}
-
 /// Covers: [S-PIPE-03][F-UP-31][F-TASK-30][FS-07-07][FS-08-11] o1/w1/c01: opens after a successful upload; title names the file, not topmost, minimum 760 × 460; header shows the URL
 #[test]
 fn opens_after_a_successful_upload_title_names_the_file_not_topmost_minimum_760_460_header_sh() {
@@ -344,67 +261,4 @@ fn the_format_rows_follow_the_original_order_double_click_enter_and_cmd_c_copy_t
         },
     )
     .unwrap();
-}
-
-/// Covers: [S-PIPE-03][F-UP-31][F-TASK-30][FS-07-07][FS-08-11][FS-16-06] an image URL lists the image formats and the user's custom formats; a non-image URL lists only the link formats
-#[test]
-#[ignore = "the user's custom clipboard formats (S-SET-01a) are not read by the window yet: owner B-29/B-31; NOT VERIFIED"]
-fn an_image_url_lists_the_image_formats_and_the_user_s_custom_formats_a_non_image_url_lists_o() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [S-PIPE-03][F-UP-31][F-TASK-30][FS-07-07][FS-08-11] c03/c04: the actions open the link, the file and its folder; Copy image copies the picture; the preview has a size badge
-#[test]
-#[ignore = "the open-link/file launches and the preview size badge need a launcher log and image size in the window: NOT VERIFIED, owner B-33"]
-fn the_actions_open_the_link_the_file_and_its_folder_copy_image_copies_the_picture_the_previe() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [S-PIPE-03][F-UP-31][F-TASK-30][FS-07-07][FS-08-11] c05/a1: Close and Esc close the window; with the completion toast off the window does not open (FS-07-07)
-#[test]
-#[ignore = "the e2e bridge keeps the tree of a hidden window and has no open-state probe, so a close cannot be observed: NOT VERIFIED (kittest covers it), owner B-33"]
-fn close_and_esc_close_the_window_with_the_completion_toast_off_the_window_does_not_open_fs_0() {
-    panic!("not observable yet: see the ignore reason");
-}
-
-/// Covers: [S-PIPE-05][F-UP-20][FS-08-05] o1/w1/c01: a file above the threshold asks first; Cancel uploads nothing
-#[test]
-#[ignore = "the warning opens before an upload to the mock host: B-33 (E2E uploads)"]
-fn a_file_above_the_threshold_asks_first_cancel_uploads_nothing() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [S-PIPE-05][F-UP-20][FS-08-05] c01: "Don't show this message again" + Continue uploads and turns the warning off (threshold 0, saved)
-#[test]
-#[ignore = "the warning opens before an upload to the mock host: B-33 (E2E uploads)"]
-fn don_t_show_this_message_again_continue_uploads_and_turns_the_warning_off_threshold_0_saved() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [S-PIPE-05][F-UP-20][FS-08-05] a1: Enter continues, Esc cancels
-#[test]
-#[ignore = "the warning opens before an upload to the mock host: B-33 (E2E uploads)"]
-fn enter_continues_esc_cancels() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [S-PIPE-06][F-UP-03][FS-08-01] o1/w1/c01: more than 10 files ask first; Cancel uploads none
-#[test]
-#[ignore = "the warning opens before an upload to the mock host: B-33 (E2E uploads)"]
-fn more_than_10_files_ask_first_cancel_uploads_none() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [S-PIPE-06][F-UP-03][FS-08-01] c01: "Don't show this message again" + Upload sends every file and turns the warning off (saved)
-#[test]
-#[ignore = "the warning opens before an upload to the mock host: B-33 (E2E uploads)"]
-fn don_t_show_this_message_again_upload_sends_every_file_and_turns_the_warning_off_saved() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [S-PIPE-06][F-UP-03][FS-08-01] a1: Esc cancels, Enter uploads
-#[test]
-#[ignore = "the warning opens before an upload to the mock host: B-33 (E2E uploads)"]
-fn esc_cancels_enter_uploads() {
-    panic!("not ported yet: see the ignore reason");
 }

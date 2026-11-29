@@ -2,7 +2,8 @@
 //!
 //! The launch test runs with what the app has today: an empty personal folder, the main window and the registered
 //! engine commands (the tray menu and the default hotkeys come with B-18). The capture, overlay and hotkey tests need
-//! the display fake (R5-13), the overlay and the hotkey wiring; they keep their `$TS` names and stay `#[ignore]`.
+//! the display fake (R5-13), the overlay and the hotkey wiring; they have no test yet and are listed in
+//! `E2E-REPORT.md` with their `$TS` names.
 #![cfg(feature = "e2e")]
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
@@ -41,39 +42,4 @@ fn starts_with_an_empty_personal_folder_and_shows_the_main_window() {
         Ok(())
     })
     .unwrap();
-}
-
-/// Covers: [F-CAP-01][FS-05-01] PrintScreen on one display saves the exact pixels of the fixture
-#[test]
-#[ignore = "needs the display fake (SHAREX_E2E_FAKE_CAPTURE, R5-13) and the capture pipeline"]
-fn printscreen_on_one_display_saves_the_exact_pixels_of_the_fixture() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [F-CAP-01][FS-05-01] two displays with different scale factors are stitched into one virtual screen
-#[test]
-#[ignore = "needs the display fake (SHAREX_E2E_FAKE_CAPTURE, R5-13) and the capture pipeline"]
-fn two_displays_with_different_scale_factors_are_stitched_into_one_virtual_screen() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [F-RGN-02][FS-05-03] a drag on the overlay saves exactly the selected rectangle and the rectangle is remembered
-#[test]
-#[ignore = "needs the region overlay (B-24) and the display fake"]
-fn a_drag_on_the_overlay_saves_exactly_the_selected_rectangle_and_the_rectangle_is_remembered() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [F-RGN-02][FS-05-03] Escape cancels the capture: no task, no file
-#[test]
-#[ignore = "needs the region overlay (B-24) and the display fake"]
-fn escape_cancels_the_capture_no_task_no_file() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [F-HK-03] pressing a registered accelerator runs its workflow
-#[test]
-#[ignore = "needs the default hotkeys wired to workflows (B-18) and the press_accelerator helper"]
-fn pressing_a_registered_accelerator_runs_its_workflow() {
-    panic!("not ported yet: see the ignore reason");
 }

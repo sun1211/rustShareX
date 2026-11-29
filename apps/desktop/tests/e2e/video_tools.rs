@@ -222,22 +222,6 @@ fn wait_enabled(s: &mut Session, viewport: &str, id: &str) -> Result<(), String>
     .map_err(|e| format!("{e} ({viewport}/{id})"))
 }
 
-/// Types into a box of a window and commits with Tab.
-fn type_into_in(s: &mut Session, viewport: &str, id: &str, text: &str) -> Result<(), String> {
-    // An empty text focuses the box; select-all makes the typed text replace the old one
-    s.client
-        .call("ui.text", json!({ "id": id, "viewport": viewport, "text": "" }))?;
-    s.client.call(
-        "ui.key",
-        json!({ "key": "A", "modifiers": ["command"], "viewport": viewport }),
-    )?;
-    s.client
-        .call("ui.text", json!({ "viewport": viewport, "text": text }))?;
-    s.client
-        .call("ui.key", json!({ "key": "Tab", "viewport": viewport }))?;
-    Ok(())
-}
-
 /// Clicks a widget of a window.
 fn click_in(s: &mut Session, viewport: &str, id: &str) -> Result<(), String> {
     s.client

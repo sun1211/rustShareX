@@ -134,6 +134,7 @@ fn starts_with_the_invitation_and_open_asks_the_picker_and_shows_the_video() {
     // The probe runs on its own thread: step until its answer is sent
     for _ in 0..200 {
         h.step();
+        // The loaded command is the probe's answer; stop waiting as soon as it is in
         if h.state().cmds.iter().any(|c| c.id == "video_player.loaded") {
             break;
         }

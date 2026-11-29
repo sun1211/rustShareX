@@ -3,7 +3,8 @@
 //! changed, saved and put back (`settings_sweep.rs`).
 //!
 //! The navigation selects the first leaf when a parent row is clicked, so a parent page (General, Image, Capture, Upload,
-//! Tools) cannot be opened in the Rust window; those five cases are ignored with their owner step.
+//! Tools) cannot be opened in the Rust window; those five cases have no test yet and are listed in `E2E-REPORT.md`
+//! as "Ignored" rows with their owner step (B-17 follow-up, R5-14).
 #![cfg(feature = "e2e")]
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
@@ -59,32 +60,16 @@ macro_rules! page_sweep {
     };
 }
 
-/// One ignored case per parent page.
-macro_rules! parent_sweep {
-    ($name:ident) => {
-        /// Covers: [P3-32][S-SET-02][F-UI-19] every control's state, and every change saves to DefaultTaskSettings and reverts
-        #[test]
-        #[ignore = "the ui-kit navigation selects the first leaf of a parent row, so the parent page cannot be opened: B-17 follow-up (R5-14 task settings window)"]
-        fn $name() {
-            panic!("not ported yet: see the ignore reason");
-        }
-    };
-}
-
-parent_sweep!(page_t_general);
+// The five parent pages (General, Image, Capture, Upload, Tools) have no case here; see the module doc.
 page_sweep!(page_t_general_notifications, "t-general-notifications");
-parent_sweep!(page_t_image);
 page_sweep!(page_t_image_effects, "t-image-effects");
 page_sweep!(page_t_image_thumbnail, "t-image-thumbnail");
-parent_sweep!(page_t_capture);
 page_sweep!(page_t_capture_region, "t-capture-region");
 page_sweep!(page_t_capture_screen_recorder, "t-capture-screen-recorder");
 page_sweep!(page_t_capture_ocr, "t-capture-ocr");
-parent_sweep!(page_t_upload);
 page_sweep!(page_t_upload_file_naming, "t-upload-file-naming");
 page_sweep!(page_t_upload_clipboard, "t-upload-clipboard");
 page_sweep!(page_t_upload_filters, "t-upload-filters");
-parent_sweep!(page_t_tools);
 page_sweep!(page_t_tools_image_editor, "t-tools-image-editor");
 page_sweep!(page_t_tools_mouse_highlighter, "t-tools-mouse-highlighter");
 page_sweep!(page_t_actions, "t-actions");
@@ -163,32 +148,4 @@ fn notifications_configure_edits_the_toast_buttons_in_the_overlay_save_writes_th
         Ok(())
     })
     .unwrap();
-}
-
-/// Covers: [S-SET-02][F-UI-19] Notifications: toast options follow the toast switch; Browse… fills a custom sound path
-#[test]
-#[ignore = "needs a native file dialog answer hook for Browse… (R5-14 gap): B-19 follow-up"]
-fn notifications_toast_options_follow_the_toast_switch_browse_fills_a_custom_sound_path() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [S-SET-02][F-UI-19] Capture: preconfigured region boxes save as a rectangle; the shadow options are Windows-only
-#[test]
-#[ignore = "the region editor is still the 'not available yet' placeholder: B-17 follow-up (R5-14 task settings custom editors)"]
-fn capture_preconfigured_region_boxes_save_as_a_rectangle_the_shadow_options_are_windows_only() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [S-SET-02][F-UI-19] Screen recorder: device combos list Default first; Mouse highlighter options… opens its page
-#[test]
-#[ignore = "the recorder device combos need the device catalog: B-36 (screen recorder devices)"]
-fn screen_recorder_device_combos_list_default_first_mouse_highlighter_options_opens_its_page() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [S-SET-02][F-UI-19] OCR language and time zone are combos
-#[test]
-#[ignore = "the OCR language and time zone editors are still placeholders: B-42 (OCR languages) and B-17 follow-up"]
-fn ocr_language_and_time_zone_are_combos() {
-    panic!("not ported yet: see the ignore reason");
 }

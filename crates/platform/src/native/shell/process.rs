@@ -44,6 +44,7 @@ fn drain<R: Read + Send + 'static>(
             bytes.extend_from_slice(part);
             // Hand the completed lines to the reader
             if listening {
+                // A closed receiver stops the sending, but the bytes are still collected for `wait`
                 for text in splitter.push(part) {
                     listening = lines.send(OutputLine { stream, text }).is_ok();
                 }
@@ -158,6 +159,7 @@ impl Process for NativeProcess {
         let Some(lines) = self.lines.as_ref() else {
             return Ok(None);
         };
+        // Wait up to `timeout` for the next line of either stream
         match lines.recv_timeout(timeout) {
             Ok(line) => Ok(Some(line)),
             // Still running and quiet

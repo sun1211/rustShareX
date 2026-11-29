@@ -395,13 +395,6 @@ fn browse_shows_the_chosen_picture_s_path() {
     });
 }
 
-/// Covers: [F-ED-16][S-ED-01] the colour picker offers Pick color from screen
-#[test]
-#[ignore = "owner: unbuilt parity gap (plan D18): the Rust Background colour is a hex field with no picker popup and no screen eyedropper; needs a card"]
-fn the_colour_picker_offers_pick_color_from_screen() {
-    panic!("the Background colour has no eyedropper yet");
-}
-
 /// Covers: [F-ED-30][S-ED-08] Move down puts a tool below its successor; the last row's button is disabled
 #[test]
 fn move_down_puts_a_tool_below_its_successor_the_last_row_s_button_is_disabled() {

@@ -52,6 +52,7 @@ pub enum Preview {
 fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {
     // The signature, then the IHDR chunk with the width and the height
     let header = bytes.get(..24)?;
+    // Any other signature is not a PNG, so its size is unknown
     if header.get(..8)? != b"\x89PNG\r\n\x1a\n" {
         return None;
     }
@@ -99,6 +100,7 @@ impl ClipboardViewerService {
         let image = self.clipboard.read_image().map_err(|e| e.to_string())?;
         // An image shows its size when it can be read
         if let Some(image) = image {
+            // Only PNG headers are read; any other encoding shows the bare name
             let detail = match png_size(&image.bytes) {
                 Some((w, h)) => format!("Image / {w} × {h} px"),
                 None => "Image".to_owned(),

@@ -65,7 +65,9 @@ fn manual_watcher_passes_the_watcher_contract() {
     contract::file_watcher(&w, Path::new("/watch"), &|p| emitter.emit(p, WatchKind::Created));
     let w2 = ManualWatcher::new();
     let emitter2 = w2.clone();
-    contract::file_watcher_recursive(&w2, Path::new("/watch"), &|p| emitter2.emit(p, WatchKind::Created));
+    contract::file_watcher_recursive(&w2, Path::new("/watch"), &|p| {
+        emitter2.emit(p, WatchKind::Created)
+    });
 }
 
 #[test]
@@ -152,6 +154,7 @@ fn fake_process_runner_follows_the_behaviour_table_and_records_argv() {
 /// A runner scripted like `fixtures/fake-ffmpeg`: a recording prints progress on stderr, a sleeper prints nothing.
 fn streaming_runner() -> FakeProcessRunner {
     let r = FakeProcessRunner::new();
+    // `ffmpeg`: progress on stderr only, with `\r`, `\r\n` and an unterminated last line
     r.rule(ProcessRule {
         program: Some("ffmpeg".into()),
         arg: None,
@@ -162,6 +165,7 @@ fn streaming_runner() -> FakeProcessRunner {
         },
         writes_last_arg: None,
     });
+    // `mixed`: a banner on stdout as well, to prove both streams arrive tagged
     r.rule(ProcessRule {
         program: Some("mixed".into()),
         arg: None,

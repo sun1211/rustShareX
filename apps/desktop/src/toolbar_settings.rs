@@ -33,18 +33,28 @@ pub(crate) fn task_of(preset: &Value) -> QuickTask {
         .and_then(Value::as_str)
         .unwrap_or_default();
     // A flag name is its position in the bit order
-    let capture = tasks.after_capture.iter().fold(AfterCaptureTasks::empty(), |all, n| {
-        all | AFTER_CAPTURE_NAMES
-            .iter()
-            .position(|known| known == n)
-            .map_or(AfterCaptureTasks::empty(), |bit| AfterCaptureTasks::from_bits_truncate(1 << bit))
-    });
-    let upload = tasks.after_upload.iter().fold(AfterUploadTasks::empty(), |all, n| {
-        all | AFTER_UPLOAD_NAMES
-            .iter()
-            .position(|known| known == n)
-            .map_or(AfterUploadTasks::empty(), |bit| AfterUploadTasks::from_bits_truncate(1 << bit))
-    });
+    let capture = tasks
+        .after_capture
+        .iter()
+        .fold(AfterCaptureTasks::empty(), |all, n| {
+            all | AFTER_CAPTURE_NAMES
+                .iter()
+                .position(|known| known == n)
+                .map_or(AfterCaptureTasks::empty(), |bit| {
+                    AfterCaptureTasks::from_bits_truncate(1 << bit)
+                })
+        });
+    let upload = tasks
+        .after_upload
+        .iter()
+        .fold(AfterUploadTasks::empty(), |all, n| {
+            all | AFTER_UPLOAD_NAMES
+                .iter()
+                .position(|known| known == n)
+                .map_or(AfterUploadTasks::empty(), |bit| {
+                    AfterUploadTasks::from_bits_truncate(1 << bit)
+                })
+        });
     build_quick_task(name, capture, upload)
 }
 
@@ -122,7 +132,10 @@ impl ToolbarSettings {
     /// Changes the strip's state and saves the three flags and the list.
     pub fn set_state(&self, state: ToolbarState) {
         let mut inner = self.lock();
-        inner.writes.push(("ActionsToolbarList".into(), json!(state.list)));
+        // One queued write per setting: the list first, then the three flags
+        inner
+            .writes
+            .push(("ActionsToolbarList".into(), json!(state.list)));
         inner
             .writes
             .push(("ActionsToolbarLockPosition".into(), json!(state.lock_position)));
@@ -177,7 +190,10 @@ impl ToolbarSettings {
             ("PrintSettings.Margin", json!(options.margin.round() as i64)),
             ("PrintSettings.AutoRotateImage", json!(options.auto_rotate_image)),
             ("PrintSettings.AutoScaleImage", json!(options.auto_scale_image)),
-            ("PrintSettings.AllowEnlargeImage", json!(options.allow_enlarge_image)),
+            (
+                "PrintSettings.AllowEnlargeImage",
+                json!(options.allow_enlarge_image),
+            ),
             ("PrintSettings.CenterImage", json!(options.center_image)),
             ("PrintSettings.ShowPrintDialog", json!(options.show_print_dialog)),
             (
@@ -216,9 +232,11 @@ impl ToolbarSettings {
         if let Some(on) = object.get("ActionsToolbarLockPosition").and_then(Value::as_bool) {
             inner.state.lock_position = on;
         }
+        // Stay on top: absent or non-boolean keeps the copy's value
         if let Some(on) = object.get("ActionsToolbarStayTopMost").and_then(Value::as_bool) {
             inner.state.stay_top_most = on;
         }
+        // Run at startup: absent or non-boolean keeps the copy's value
         if let Some(on) = object.get("ActionsToolbarRunAtStartup").and_then(Value::as_bool) {
             inner.state.run_at_startup = on;
         }
@@ -234,7 +252,10 @@ impl ToolbarSettings {
             let defaults = PrintOptions::default();
             let flag = |key: &str, default: bool| print.get(key).and_then(Value::as_bool).unwrap_or(default);
             inner.print = PrintOptions {
-                margin: print.get("Margin").and_then(Value::as_f64).unwrap_or(defaults.margin),
+                margin: print
+                    .get("Margin")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(defaults.margin),
                 auto_rotate_image: flag("AutoRotateImage", defaults.auto_rotate_image),
                 auto_scale_image: flag("AutoScaleImage", defaults.auto_scale_image),
                 allow_enlarge_image: flag("AllowEnlargeImage", defaults.allow_enlarge_image),
@@ -263,6 +284,7 @@ impl ToolbarSettings {
                 .get::<sx_feature_settings::SettingsDocs>()
                 .is_some_and(|docs| docs.application.as_object().is_some())
             {
+                // Leave the queued edits in place; the next frame tries again
                 return;
             }
             // Each edit is its own command; the settings feature debounces the save
@@ -275,6 +297,7 @@ impl ToolbarSettings {
             }
             // The document now holds every edit, so reading it back cannot undo one
             let view = dispatcher.view();
+            // The document can vanish between frames (settings reload); then the copy simply stays as it is
             if let Some(docs) = view.get::<sx_feature_settings::SettingsDocs>() {
                 kept.load(&docs.application);
             }

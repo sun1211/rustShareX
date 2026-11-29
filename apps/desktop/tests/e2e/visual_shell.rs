@@ -4,7 +4,7 @@
 //! `apps/desktop/tests/e2e/visual/<os>/` (`UPDATE_BASELINES=1` writes a missing one). The shell draws a fixed dark
 //! theme today, so only the dark picture exists; the light one waits for the theme to follow the setting (R5-09
 //! follow-up). The thumbnails case needs captured tasks (capture fake R5-10) and the other windows are not built yet;
-//! they keep their `$TS` names and stay `#[ignore]`.
+//! they have no test yet and are listed in `E2E-REPORT.md` with their `$TS` names.
 #![cfg(feature = "e2e")]
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
@@ -48,13 +48,6 @@ fn s_shell_01_main_window_with_its_hotkey_empty_state() {
     .unwrap();
 }
 
-/// Covers: [D20][S-SHELL-01a] main window with thumbnails
-#[test]
-#[ignore = "needs captured tasks (capture fake R5-10) and real thumbnails (R5-09 follow-up)"]
-fn s_shell_01a_main_window_with_thumbnails() {
-    panic!("not ported yet: see the ignore reason");
-}
-
 /// Covers: [D20][S-SHELL-02] navigation rail (dark only)
 #[test]
 fn s_shell_02_navigation_rail() {
@@ -75,67 +68,4 @@ fn s_shell_03_tools_flyout() {
         expect_baseline(&mut s.client, "s-shell-03")
     })
     .unwrap();
-}
-
-/// Covers: [D20][S-SHELL-06] about
-#[test]
-#[ignore = "About baseline not recorded: needs the update probe faked (R10) so the panel is stable; the window itself is covered by shell_app_windows (R5-15)"]
-fn s_shell_06_about() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [D20][S-SHELL-07] debug log
-#[test]
-#[ignore = "debug log baseline not recorded: its lines carry times; the window is covered by shell_app_windows (R5-15)"]
-fn s_shell_07_debug_log() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [D20][S-SHELL-08][S-COM-10] toast notification
-#[test]
-#[ignore = "the toast window is not built yet (R5-12)"]
-fn s_shell_08_s_com_10_toast_notification() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [D20][S-SHELL-09] actions toolbar
-#[test]
-#[ignore = "the actions toolbar window is built (R9-07, kittest-verified) but this case is not ported to the channel yet"]
-fn s_shell_09_actions_toolbar() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [D20][S-SHELL-10] actions toolbar editor
-#[test]
-#[ignore = "the actions toolbar editor is built (R9-07, kittest-verified) but this case is not ported to the channel yet"]
-fn s_shell_10_actions_toolbar_editor() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [D20][S-SHELL-11] drop window
-#[test]
-#[ignore = "BLOCKED: waits for R7-13 (drop window)"]
-fn s_shell_11_drop_window() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [D20][S-SHELL-12] quick task menu
-#[test]
-#[ignore = "the quick task menu is not built yet (R5-12)"]
-fn s_shell_12_quick_task_menu() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [D20][S-SHELL-13] quick task menu editor
-#[test]
-#[ignore = "the quick task menu editor is built (R9-07, kittest-verified) but this case is not ported to the channel yet"]
-fn s_shell_13_quick_task_menu_editor() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [D20][S-SHELL-05] start screen
-#[test]
-#[ignore = "start screen baseline not recorded; the window is covered by the shell app_windows unit tests (R5-15)"]
-fn s_shell_05_start_screen() {
-    panic!("not ported yet: see the ignore reason");
 }

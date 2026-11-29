@@ -26,8 +26,26 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 - **Files:** 182, one section each (`## <name>`). Cards and files: App. D §7 of `docs/plan/completion/PLAN.md`.
 - **Test cases in `$TS`:** 1,019 `test(`/`it(` calls (1,199 entries with the `.each` rows expanded).
-- **Ported:** see the sections below; a file that has real rows is ported (an `#[ignore]` row is listed and says
-  "not run" until its fake exists).
+- **Ported:** see the sections below; a file that has real rows is ported. A row whose expectation starts with
+  "Ignored:" has **no Rust test yet**: it is listed with its reason and says "not run" until the missing fake or
+  window exists, and then the case is ported and the row fills at the first run.
+- **Placeholders removed (Stage A, `docs/plan/v3/06`):** 316 `#[ignore]` + `panic!("not ported yet…")` tests (311
+  functions and the `parent_sweep!` macro of `settings_task_sweep`, which made 5) were deleted. A placeholder is not a
+  test, and `cargo xtask trace` now gives no coverage to any `#[ignore]`d test, so the E2E coverage numbers count only
+  tests that run. Their rows stay in this report. Eight `#[ignore]`d tests remain: four real cases that need a display
+  or an OS permission (`capture_kinds`, `capture_overlay`, `editor_start_and_dialogs` ×2) and four empty-body
+  placeholders (`cov_d_image_effects`, `editor_tool_matrix`, `image_viewer_cases`, `pin_to_screen_cases`).
+- **Known failures (macOS, 2026-11-29, Stage A run of all 118 suites):** 43 tests in 12 suites fail, and they fail
+  the same way on a clean checkout of `7f71eb2b` (the `rust_migrate` commit before Stage A), so they come from the
+  commits of 2026-11-29 and not from Stage A: `visual_editor` 8, `shell_quick_windows` 8, `cov_d_image_effects` 8,
+  `tools_system_windows` 5, `image_effects_operations` 5, `editor_tool_matrix` 3, and 1 each in `visual_shell`,
+  `visual_capture`, `recording_setup`, `image_effects_window_cases`, `editor_background` and `app_lifecycle` (the
+  sandbox start creates a `Models` folder: `tools-image` `list_models` ignores `-sandbox`).
+- **Flaky and set-up notes:** `resize_image_keep_ratio…` (`cov_e_editor_panels`) fails in some full-suite runs on both
+  the clean checkout and this branch and passes alone; a long `cargo xtask ci` run also made 7 window-focus tests fail
+  once (`cov_e_navigation` ×4, `image_viewer_cases`, `settings_task_sweep`, `tools_image_batch_windows`), and all passed
+  when their suites were re-run alone. The `recording_*` suites need `cargo xtask fixtures build-fake-ffmpeg` first;
+  the runner does not build it.
 - **Weak tests to review:** a weak `$TS` test is ported strong (assert what its name says) and noted here.
   - Some names say more than the body checks, e.g. "Cancel ends the upload" never presses Cancel, and "repeat time" /
     "info text" are not asserted.
@@ -42,16 +60,16 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| sandbox creates no files and nothing is written to the settings folder | FS-01-02 F-APP-07 | -sandbox creates no files: nothing is written to the settings folder | pass | not run | not run | 2026-11-28 |
-| multi starts an independent instance next to a running one | F-APP-02 | -multi starts an independent instance next to a running one | pass | not run | not run | 2026-11-28 |
-| a second launch forwards to the first instance and exits with zero | F-APP-02 | Rust-only: a second launch of a single-instance app forwards its arguments and exits with 0 | pass | not run | not run | 2026-11-28 |
+| sandbox creates no files and nothing is written to the settings folder | FS-01-02 F-APP-07 | -sandbox creates no files: nothing is written to the settings folder | fail | not run | not run | 2026-11-29 |
+| multi starts an independent instance next to a running one | F-APP-02 | -multi starts an independent instance next to a running one | pass | not run | not run | 2026-11-29 |
+| a second launch forwards to the first instance and exits with zero | F-APP-02 | Rust-only: a second launch of a single-instance app forwards its arguments and exits with 0 | pass | not run | not run | 2026-11-29 |
 | default personal path cfg policy portable file and portable pick the folder in that order of precedence | F-APP-05 | Ignored: PersonalPath.cfg, the PersonalPath policy and the Portable file are not read yet (config.rs) | not run | not run | not run | |
 | silent starts hidden with tray and hotkeys a second launch forwards and quits | FS-01-04 F-APP-02 F-APP-04 F-APP-10 | Ignored: needs the tray and window state fakes, the default hotkeys (B-18) and the region overlay | not run | not run | not run | |
 | arguments that arrive while the first instance is still starting run once it is ready exactly once | FS-01-04 F-APP-03 | Ignored: needs the region overlay and the job arguments of a forwarded launch | not run | not run | not run | |
 | silent with the tray icon off still shows the main window | FS-01-06 F-APP-11 | Ignored: needs the showTray setting and the window state fake | not run | not run | not run | |
 | exit saves the settings synchronously even though the async save has not run yet | FS-01-07 F-APP-15 | Ignored: needs the settings service wired into the app (B-18) | not run | not run | not run | |
 | the end of the os session runs the close sequence | FS-01-08 F-APP-18 | Ignored: needs the session-end fake (platform.fake.*) and the settings service | not run | not run | not run | |
-| restart now relaunches with silent and leaves the running app | FS-01-09 F-APP-19 | Restart now relaunches with -silent and leaves the running app | pass | not run | not run | 2026-11-28 |
+| restart now relaunches with silent and leaves the running app | FS-01-09 F-APP-19 | Restart now relaunches with -silent and leaves the running app | pass | not run | not run | 2026-11-29 |
 | the app leaves by itself once the queue of the file given on the command line is idle | F-APP-17 FS-07-04 | Ignored: needs -AutoClose and the task queue wired into the app | not run | not run | not run | |
 | disable upload disable update check and disable logging policies | FS-01-03 F-APP-08 F-SET-09 | Ignored: needs the policy source (SHAREX_E2E_POLICIES) and the settings screens | not run | not run | not run | |
 | the log goes to logs sharex log yyyy mm txt one file per month | F-APP-21 | Ignored: covered by the log_file suite for the file name; the month rollover needs the clock fake | not run | not run | not run | |
@@ -60,9 +78,9 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| about opens from the navigation with the versions and links | S-SHELL-06 S-SHELL-07 S-SHELL-05 | About opens from the navigation with the versions and links | pass | not run | not run | 2026-11-28 |
+| about opens from the navigation with the versions and links | S-SHELL-06 S-SHELL-07 S-SHELL-05 | About opens from the navigation with the versions and links | pass | not run | not run | 2026-11-29 |
 | debug show debug log opens the log a secret written to the log is redacted | S-SHELL-06 S-SHELL-07 S-SHELL-05 | Ignored: needs a control hook that writes a line to the app log (`app.log.write`): B-19 follow-up | not run | not run | not run | |
-| f app 09 fs 01 11 the start screen opens while showstartscreen is on get started closes it for good | F-APP-09 FS-01-11 | the start screen opens while ShowStartScreen is on; Get started closes it for good | pass | not run | not run | 2026-11-28 |
+| f app 09 fs 01 11 the start screen opens while showstartscreen is on get started closes it for good | F-APP-09 FS-01-11 | the start screen opens while ShowStartScreen is on; Get started closes it for good | pass | not run | not run | 2026-11-29 |
 
 ## auto-capture-timing  (Rust: apps/desktop/tests/e2e/auto_capture_timing.rs · card R8-10 · $TS: apps/desktop/e2e/auto-capture-timing.test.ts)
 
@@ -86,18 +104,47 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a fullscreen capture saves the exact pixels of the fixture and adds a task | F-CAP-01 FS-05-01 | `capture.fullscreen` via control with the one-display fixture: one PNG in Screenshots with the fixture's exact pixels and the file named in the state (task) | pass | not run | not run | 2026-11-28 |
-| a monitor capture and a second fullscreen each save a file | F-CAP-02 FS-05-02 | `capture.monitor` index 0 then `capture.fullscreen`: two distinct files | pass | not run | not run | 2026-11-28 |
+| a fullscreen capture saves the exact pixels of the fixture and adds a task | F-CAP-01 FS-05-01 | `capture.fullscreen` via control with the one-display fixture: one PNG in Screenshots with the fixture's exact pixels and the file named in the state (task) | pass | not run | not run | 2026-11-29 |
+| a monitor capture and a second fullscreen each save a file | F-CAP-02 FS-05-02 | `capture.monitor` index 0 then `capture.fullscreen`: two distinct files | pass | not run | not run | 2026-11-29 |
 | a real fullscreen capture saves a file or reports the missing permission | F-CAP-01 FS-05-01 | Real macOS capture, no fake: a file is saved (Screen Recording granted) or the permission toast shows. Ignored by default: `cargo test -p sharex-desktop --features e2e --test capture_kinds -- --ignored --nocapture`. Run here: GRANTED, a JPG was saved | not run | not run | not run | 2026-11-27 |
-| the tray capture menu lists the monitors and has every capture row | F-CAP-03 FS-05-04 | `tray.menu` has `1. 320x200`, Window submenu, PrintScreen, Region and Last region rows (windows are the real desktop's) | pass | not run | not run | 2026-11-28 |
+| the tray capture menu lists the monitors and has every capture row | F-CAP-03 FS-05-04 | `tray.menu` has `1. 320x200`, Window submenu, PrintScreen, Region and Last region rows (windows are the real desktop's) | pass | not run | not run | 2026-11-29 |
 
 ## capture-overlay  (Rust: apps/desktop/tests/e2e/capture_overlay.rs · card R5-18 · $TS: apps/desktop/e2e/capture-overlay.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a quick drag saves exactly the dragged rectangle | | | pass | not run | not run | 2026-11-28 |
-| an annotation drawn in the overlay is flattened into the saved file | | | pass | not run | not run | 2026-11-28 |
-| the overlay appears within 150 ms of the request | | | pass | not run | not run | 2026-11-28 |
+| a quick drag saves exactly the dragged rectangle | | | pass | not run | not run | 2026-11-29 |
+| an annotation drawn in the overlay is flattened into the saved file | | | pass | not run | not run | 2026-11-29 |
+| the overlay appears within 150 ms of the request | | | pass | not run | not run | 2026-11-29 |
+| a double click inside the selection confirms it | | | pass | not run | not run | 2026-11-29 |
+| a right click with nothing selected cancels | | | pass | not run | not run | 2026-11-29 |
+| a right press while creating cancels only the creation | | | pass | not run | not run | 2026-11-29 |
+| a tiny drag on a window captures the window | | | pass | not run | not run | 2026-11-29 |
+| active monitor mode shows one overlay | | | not run | not run | not run | |
+| adjust mode moves the selection and enter saves it | | | pass | not run | not run | 2026-11-29 |
+| arrow keys warp the cursor | | | pass | not run | not run | 2026-11-29 |
+| ctrl moves the selection while it is created | | | pass | not run | not run | 2026-11-29 |
+| delete and escape clear then cancel | | | pass | not run | not run | 2026-11-29 |
+| dragging a resize node changes the size | | | pass | not run | not run | 2026-11-29 |
+| keys in the first 500 ms are ignored | | | pass | not run | not run | 2026-11-29 |
+| last region repeats the last rectangle | | | pass | not run | not run | 2026-11-29 |
+| last region without a memory opens the overlay | | | pass | not run | not run | 2026-11-29 |
+| shift makes the selection square | | | pass | not run | not run | 2026-11-29 |
+| space captures the whole virtual screen | | | pass | not run | not run | 2026-11-29 |
+| tab selects the region tool and ctrl h toggles the toolbar | | | pass | not run | not run | 2026-11-29 |
+| the crosshair draws lines through the pointer | | | pass | not run | not run | 2026-11-29 |
+| the dim strength darkens the frame | | | pass | not run | not run | 2026-11-29 |
+| the info text expands a custom format | | | pass | not run | not run | 2026-11-29 |
+| the magnifier can be switched off | | | pass | not run | not run | 2026-11-29 |
+| the middle button swaps the tool type | | | pass | not run | not run | 2026-11-29 |
+| the selection label shows the size | | | pass | not run | not run | 2026-11-29 |
+| the smallest window wins and a click captures it | | | pass | not run | not run | 2026-11-29 |
+| the wheel changes the magnifier pixel count | | | pass | not run | not run | 2026-11-29 |
+| tilde captures the display under the pointer | | | pass | not run | not run | 2026-11-29 |
+| with control detection off only the window is found | | | pass | not run | not run | 2026-11-29 |
+| with window detection off nothing is highlighted | | | pass | not run | not run | 2026-11-29 |
+| x1 saves the whole virtual screen | | | pass | not run | not run | 2026-11-29 |
+| x2 saves the clicked display | | | pass | not run | not run | 2026-11-29 |
 
 ## capture-scrolling  (Rust: apps/desktop/tests/e2e/capture_scrolling.rs · card R8-10 · $TS: apps/desktop/e2e/capture-scrolling.test.ts)
 
@@ -244,7 +291,7 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
 | a search without a match shows the empty message and clearing it brings the page back | S-SET-01 F-UI-18 | Ignored: the navigation search filters page titles only and has no empty message: B-16 follow-up (R5-13 application settings window) | not run | not run | not run | |
-| rows select edit and the close button of the overlay the variable list and remove work | S-SET-01a F-SET-14 | rows select, Edit… and Cancel of the overlay, the variable buttons and Remove work | pass | not run | not run | 2026-11-28 |
+| rows select edit and the close button of the overlay the variable list and remove work | S-SET-01a F-SET-14 | rows select, Edit… and Cancel of the overlay, the variable buttons and Remove work | pass | not run | not run | 2026-11-29 |
 
 ## cov-c-backup  (Rust: apps/desktop/tests/e2e/cov_c_backup.rs · card R5-16 · $TS: apps/desktop/e2e/cov-c-backup.test.ts)
 
@@ -276,8 +323,8 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| reset asks first and an empty list shows its message | | | pass | not run | not run | 2026-11-28 |
-| the job menu opens from a row and an edited workflow has the marker | | | pass | not run | not run | 2026-11-28 |
+| reset asks first and an empty list shows its message | | | pass | not run | not run | 2026-11-29 |
+| the job menu opens from a row and an edited workflow has the marker | | | pass | not run | not run | 2026-11-29 |
 
 ## cov-c-import-integrations  (Rust: apps/desktop/tests/e2e/cov_c_import_integrations.rs · card R9-14 · $TS: apps/desktop/e2e/cov-c-import-integrations.test.ts)
 
@@ -323,10 +370,10 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
 | a workflow s task page lists every after upload flag the override switch enables them and a flag is stored | S-SET-02 F-UI-19 | Ignored: the workflow Task page opens from a hotkey row's Edit task, which needs the workflow editing flow: B-15 (pipeline and tasks E2E) | not run | not run | not run | |
-| add select update and remove rows with the uploader and extension boxes | S-SET-02 F-UI-19 | Add, select, Update and Remove rows with the uploader and extension boxes | pass | not run | not run | 2026-11-28 |
-| shows the summary the overlay lists the buttons adds from the menu moves up and down and shows the empty note | S-SET-02c F-UI-19 | the overlay lists the buttons, moves them up and down and removes them again | pass | not run | not run | 2026-11-28 |
+| add select update and remove rows with the uploader and extension boxes | S-SET-02 F-UI-19 | Add, select, Update and Remove rows with the uploader and extension boxes | pass | not run | not run | 2026-11-29 |
+| shows the summary the overlay lists the buttons adds from the menu moves up and down and shows the empty note | S-SET-02c F-UI-19 | the overlay lists the buttons, moves them up and down and removes them again | pass | not run | not run | 2026-11-29 |
 | the editor validates name and path saves a program toggles it duplicates edits and removes it | S-SET-02a F-UI-19 | Ignored: the Rust editor saves through the approval overlay and has no per-row Active box, error labels or Duplicate round trip port yet: B-17 follow-up (R5-14 task settings action editor) | not run | not run | not run | |
-| the page shows the editor with its list and toolbar | S-SET-02b F-UI-19 | the page shows the editor with its list and toolbar | pass | not run | not run | 2026-11-28 |
+| the page shows the editor with its list and toolbar | S-SET-02b F-UI-19 | the page shows the editor with its list and toolbar | pass | not run | not run | 2026-11-29 |
 | the preview follows the pattern and the right click menu appends a variable | S-SET-02 F-UI-19 | Ignored: the name pattern editor (preview and variable menu) is still the 'not available yet' placeholder: B-17 follow-up (R5-14 task settings custom editors) | not run | not run | not run | |
 
 ## cov-c-toolbar  (Rust: apps/desktop/tests/e2e/cov_c_toolbar.rs · card R5-20 · $TS: apps/desktop/e2e/cov-c-toolbar.test.ts)
@@ -376,15 +423,15 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| an effect without properties says so | | | pass | not run | not run | 2026-11-28 |
-| browse fills the assets folder and the package file from the native dialogs | | | pass | not run | not run | 2026-11-28 |
-| close closes the window | | | pass | not run | not run | 2026-11-28 |
-| load from clipboard takes the picture on the clipboard | | | pass | not run | not run | 2026-11-28 |
-| open image replaces the sample with the chosen picture | | | pass | not run | not run | 2026-11-28 |
-| save image writes the effected picture where the dialog says | | | pass | not run | not run | 2026-11-28 |
-| the gradient editor of draw border edits direction and colour stops | | | pass | not run | not run | 2026-11-28 |
-| the page button opens the image effects documentation in the browser | | | pass | not run | not run | 2026-11-28 |
-| the presets effects and preview panels are there the preview area is idle once rendered | | | pass | not run | not run | 2026-11-28 |
+| an effect without properties says so | | | fail | not run | not run | 2026-11-29 |
+| browse fills the assets folder and the package file from the native dialogs | | | fail | not run | not run | 2026-11-29 |
+| close closes the window | | | fail | not run | not run | 2026-11-29 |
+| load from clipboard takes the picture on the clipboard | | | fail | not run | not run | 2026-11-29 |
+| open image replaces the sample with the chosen picture | | | fail | not run | not run | 2026-11-29 |
+| save image writes the effected picture where the dialog says | | | fail | not run | not run | 2026-11-29 |
+| the gradient editor of draw border edits direction and colour stops | | | pass | not run | not run | 2026-11-29 |
+| the page button opens the image effects documentation in the browser | | | fail | not run | not run | 2026-11-29 |
+| the presets effects and preview panels are there the preview area is idle once rendered | | | fail | not run | not run | 2026-11-29 |
 | upload image sends the effected picture through a normal image task | | | not run | not run | not run | |
 
 ## cov-d-main-window  (Rust: apps/desktop/tests/e2e/cov_d_main_window.rs · card R5-20 · $TS: apps/desktop/e2e/cov-d-main-window.test.ts)
@@ -393,13 +440,13 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 |---|---|---|---|---|---|---|
 | a running upload s tile has a progress bar that goes away when the task completes | S-SHELL-01, F-UI-01 | Progress bar while uploading, gone on completion. Ignored: needs capture fake (R5-10) and upload (R7-13) | not run | not run | not run | |
 | a video file s tile has the play badge and its right click opens the task menu | S-SHELL-01, F-UI-01 | Play badge and tile menu. Ignored: needs a video task (R5-10) and the tile menu (R5-09 follow-up) | not run | not run | not run | |
-| shows the title bar with the app name and with no tasks the configured hotkeys as tips | S-SHELL-01, F-UI-01 | Title "ShareX", empty state with its hint, no grid. PARTIAL: per-hotkey tip rows wait for default hotkeys (B-18) | pass | not run | not run | 2026-11-28 |
+| shows the title bar with the app name and with no tasks the configured hotkeys as tips | S-SHELL-01, F-UI-01 | Title "ShareX", empty state with its hint, no grid. PARTIAL: per-hotkey tip rows wait for default hotkeys (B-18) | pass | not run | not run | 2026-11-29 |
 
 ## cov-d-pin-options  (Rust: apps/desktop/tests/e2e/cov_d_pin_options.rs · card R6-07 · $TS: apps/desktop/e2e/cov-d-pin-options.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| shows the defaults saves edited values and loads them again cancel keeps the saved ones | | | pass | not run | not run | 2026-11-28 |
+| shows the defaults saves edited values and loads them again cancel keeps the saved ones | | | pass | not run | not run | 2026-11-29 |
 
 ## cov-d-print  (Rust: apps/desktop/tests/e2e/cov_d_print.rs · card R9-13 · $TS: apps/desktop/e2e/cov-d-print.test.ts)
 
@@ -417,15 +464,15 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the hero note names the platform | S-SHELL-05 F-APP-09 | the hero note names the platform | pass | not run | not run | 2026-11-28 |
-| theme and accent pickers save the choice the follow system switches lock them | S-SHELL-05 F-APP-09 | theme and accent pickers save the choice; the follow-system switches lock them | pass | not run | not run | 2026-11-28 |
+| the hero note names the platform | S-SHELL-05 F-APP-09 | the hero note names the platform | pass | not run | not run | 2026-11-29 |
+| theme and accent pickers save the choice the follow system switches lock them | S-SHELL-05 F-APP-09 | theme and accent pickers save the choice; the follow-system switches lock them | pass | not run | not run | 2026-11-29 |
 | the run at startup switch reads and changes the startup integration | S-SHELL-05 F-APP-09 | Ignored: the switch is disabled: the e2e build does not swap in the fake OS integration (`SHAREX_E2E_FAKE_INTEGRATION` is not consumed): B-51 | not run | not run | not run | |
 
 ## cov-d-toast-viewer  (Rust: apps/desktop/tests/e2e/cov_d_toast_viewer.rs · card R5-19 · $TS: apps/desktop/e2e/cov-d-toast-viewer.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| holds the picture the wheel over the stage steps to the next picture of the folder | S-VIEW-01, F-VIEW-01 | Ignored: the image viewer window is not built yet: B-28 | pass | not run | not run | 2026-11-28 |
+| holds the picture the wheel over the stage steps to the next picture of the folder | S-VIEW-01, F-VIEW-01 | Ignored: the image viewer window is not built yet: B-28 | pass | not run | not run | 2026-11-29 |
 | the completion toast of an uploaded picture shows the picture as its thumbnail | S-SHELL-08, F-TASK-07 | Ignored: needs an uploaded picture: B-33 (mock host); the toast tree is also not inspectable: B-30 | not run | not run | not run | |
 
 ## cov-d-update  (Rust: apps/desktop/tests/e2e/cov_d_update.rs · card R9-14 · $TS: apps/desktop/e2e/cov-d-update.test.ts)
@@ -438,43 +485,43 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a click just below a text being typed starts a third text instead of appending to the open box | | | pass | not run | not run | 2026-11-28 |
-| apply crop crops to the region cancel drops it and keeps the picture | | | pass | not run | not run | 2026-11-28 |
-| click a type first click b type second ctrl enter two text annotations at the two points | | | pass | not run | not run | 2026-11-28 |
-| delete removes the selection delete all clears every annotation both are disabled when they cannot act | | | pass | not run | not run | 2026-11-28 |
-| enter adds a line a click outside finishes the text which stays drawn at its place and can be moved and edited | | | pass | not run | not run | 2026-11-28 |
-| right click lists every command with its shortcut hint the scrim and a command close it | | | pass | not run | not run | 2026-11-28 |
-| right click on image effects lists the favourite effects choosing one applies it | | | pass | not run | not run | 2026-11-28 |
-| shows the zoom list and the standalone actions the zoom choice changes the canvas zoom | | | pass | not run | not run | 2026-11-28 |
-| speech balloon a drag or a plain click each start a new balloon with its own text | | | pass | not run | not run | 2026-11-28 |
-| the file menu lists new open save save as and exit exit closes the editor | | | pass | not run | not run | 2026-11-28 |
+| a click just below a text being typed starts a third text instead of appending to the open box | | | pass | not run | not run | 2026-11-29 |
+| apply crop crops to the region cancel drops it and keeps the picture | | | pass | not run | not run | 2026-11-29 |
+| click a type first click b type second ctrl enter two text annotations at the two points | | | pass | not run | not run | 2026-11-29 |
+| delete removes the selection delete all clears every annotation both are disabled when they cannot act | | | pass | not run | not run | 2026-11-29 |
+| enter adds a line a click outside finishes the text which stays drawn at its place and can be moved and edited | | | pass | not run | not run | 2026-11-29 |
+| right click lists every command with its shortcut hint the scrim and a command close it | | | pass | not run | not run | 2026-11-29 |
+| right click on image effects lists the favourite effects choosing one applies it | | | pass | not run | not run | 2026-11-29 |
+| shows the zoom list and the standalone actions the zoom choice changes the canvas zoom | | | pass | not run | not run | 2026-11-29 |
+| speech balloon a drag or a plain click each start a new balloon with its own text | | | pass | not run | not run | 2026-11-29 |
+| the file menu lists new open save save as and exit exit closes the editor | | | pass | not run | not run | 2026-11-29 |
 
 ## cov-e-editor-panels  (Rust: apps/desktop/tests/e2e/cov_e_editor_panels.rs · card R6-07 · $TS: apps/desktop/e2e/cov-e-editor-panels.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| an effect with parameters opens the dialog with its controls over a modal scrim a click on the scrim cancels | | | pass | not run | not run | 2026-11-28 |
-| auto crop the tolerance slider is in the dialog apply crops the uniform border | | | pass | not run | not run | 2026-11-28 |
+| an effect with parameters opens the dialog with its controls over a modal scrim a click on the scrim cancels | | | pass | not run | not run | 2026-11-29 |
+| auto crop the tolerance slider is in the dialog apply crops the uniform border | | | pass | not run | not run | 2026-11-29 |
 | browse shows the chosen picture s path the colour picker offers pick color from screen | | | not run | not run | not run | |
-| lists the groups right click adds removes a favourite and removes a recent entry | | | pass | not run | not run | 2026-11-28 |
-| move down puts a tool below its successor the last row s button is disabled | | | pass | not run | not run | 2026-11-28 |
-| resize canvas the side fields and the colour grow the canvas | | | pass | not run | not run | 2026-11-28 |
-| resize image keep ratio ties height to width off decouples them cancel changes nothing | | | pass | not run | not run | 2026-11-28 |
-| rotate custom angle the angle and the resize to fit switch decide the new size | | | pass | not run | not run | 2026-11-28 |
-| the emoji summary follows the search and the group the insert dialog closes with its x | | | pass | not run | not run | 2026-11-28 |
-| the manipulations panel of the old design is not mounted operations run from the effects browser | | | pass | not run | not run | 2026-11-28 |
-| with no recent files the hint shows the x closes the editor | | | pass | not run | not run | 2026-11-28 |
-| browse shows the chosen picture s path | | | pass | not run | not run | 2026-11-28 |
+| lists the groups right click adds removes a favourite and removes a recent entry | | | pass | not run | not run | 2026-11-29 |
+| move down puts a tool below its successor the last row s button is disabled | | | pass | not run | not run | 2026-11-29 |
+| resize canvas the side fields and the colour grow the canvas | | | pass | not run | not run | 2026-11-29 |
+| resize image keep ratio ties height to width off decouples them cancel changes nothing | | | pass | not run | not run | 2026-11-29 |
+| rotate custom angle the angle and the resize to fit switch decide the new size | | | pass | not run | not run | 2026-11-29 |
+| the emoji summary follows the search and the group the insert dialog closes with its x | | | pass | not run | not run | 2026-11-29 |
+| the manipulations panel of the old design is not mounted operations run from the effects browser | | | pass | not run | not run | 2026-11-29 |
+| with no recent files the hint shows the x closes the editor | | | pass | not run | not run | 2026-11-29 |
+| browse shows the chosen picture s path | | | pass | not run | not run | 2026-11-29 |
 | the colour picker offers pick color from screen | | | not run | not run | not run | |
 
 ## cov-e-navigation  (Rust: apps/desktop/tests/e2e/cov_e_navigation.rs · card R5-20 · $TS: apps/desktop/e2e/cov-e-navigation.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a submenu s flyout lists its items opening another row replaces it escape closes | S-SHELL-02, F-UI-08 | Capture flyout lists its items; another row replaces it; Escape closes | pass | not run | not run | 2026-11-28 |
-| s shell 03 the tools grid has a cell per tool with its button clicking outside closes the grid | S-SHELL-03 | Tools grid cells with their buttons; an outside press closes it. PARTIAL: edit mode pending (R5-09 follow-up) | pass | not run | not run | 2026-11-28 |
-| with capture open hovering tools closes it and opens the tools grid hovering a plain row closes the popup | S-SHELL-02, F-UI-08 | Hover switches popups (`ui.hoverId`); a plain row closes the popup | pass | not run | not run | 2026-11-28 |
-| without an open popup hovering opens nothing the window blur closes an open popup | S-SHELL-02, F-UI-08 | Hover alone opens nothing; `ui.blur` closes an open popup | pass | not run | not run | 2026-11-28 |
+| a submenu s flyout lists its items opening another row replaces it escape closes | S-SHELL-02, F-UI-08 | Capture flyout lists its items; another row replaces it; Escape closes | pass | not run | not run | 2026-11-29 |
+| s shell 03 the tools grid has a cell per tool with its button clicking outside closes the grid | S-SHELL-03 | Tools grid cells with their buttons; an outside press closes it. PARTIAL: edit mode pending (R5-09 follow-up) | pass | not run | not run | 2026-11-29 |
+| with capture open hovering tools closes it and opens the tools grid hovering a plain row closes the popup | S-SHELL-02, F-UI-08 | Hover switches popups (`ui.hoverId`); a plain row closes the popup | pass | not run | not run | 2026-11-29 |
+| without an open popup hovering opens nothing the window blur closes an open popup | S-SHELL-02, F-UI-08 | Hover alone opens nothing; `ui.blur` closes an open popup | pass | not run | not run | 2026-11-29 |
 
 Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests of a file launched two apps at once; their window focus fights closed the popups under test. `run_test` now serialises the launch (`sx-e2e-client` `parallel_first_uses_launch_one_session`); 8 parallel runs of this file and `shell_main_window` passed, 4/4 each.
 
@@ -542,100 +589,100 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| draws moves edits text and undoes the saved picture shows the result | | | pass | not run | not run | 2026-11-28 |
+| draws moves edits text and undoes the saved picture shows the result | | | pass | not run | not run | 2026-11-29 |
 
 ## editor-background  (Rust: apps/desktop/tests/e2e/editor_background.rs · card R6-07 · $TS: apps/desktop/e2e/editor-background.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| opens from the toolbar continue returns the picture framed by a red margin | | | pass | not run | not run | 2026-11-28 |
-| opens the panel by itself every type slider smart padding and ratio drives core continue saves the framed picture | | | pass | not run | not run | 2026-11-28 |
+| opens from the toolbar continue returns the picture framed by a red margin | | | pass | not run | not run | 2026-11-29 |
+| opens the panel by itself every type slider smart padding and ratio drives core continue saves the framed picture | | | fail | not run | not run | 2026-11-29 |
 
 ## editor-canvas  (Rust: apps/desktop/tests/e2e/editor_canvas.rs · card R6-07 · $TS: apps/desktop/e2e/editor-canvas.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| draws a rectangle with the mouse through canvaskit and shows it on the canvas the wheel zooms | | | pass | not run | not run | 2026-11-28 |
-| opens un maximized wide enough for the whole toolbar and shows every toolbar icon | | | pass | not run | not run | 2026-11-28 |
+| draws a rectangle with the mouse through canvaskit and shows it on the canvas the wheel zooms | | | pass | not run | not run | 2026-11-29 |
+| opens un maximized wide enough for the whole toolbar and shows every toolbar icon | | | pass | not run | not run | 2026-11-29 |
 
 ## editor-effects  (Rust: apps/desktop/tests/e2e/editor_effects.rs · card R6-07 · $TS: apps/desktop/e2e/editor-effects.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| applies an immediate effect a previewable effect with parameters and a raster effect undo restores the pixels | | | pass | not run | not run | 2026-11-28 |
-| the browser lists the live effects of the original 32 adjustments 32 manipulations 13 drawings and 153 filters | | | pass | not run | not run | 2026-11-28 |
+| applies an immediate effect a previewable effect with parameters and a raster effect undo restores the pixels | | | pass | not run | not run | 2026-11-29 |
+| the browser lists the live effects of the original 32 adjustments 32 manipulations 13 drawings and 153 filters | | | pass | not run | not run | 2026-11-29 |
 
 ## editor-operations  (Rust: apps/desktop/tests/e2e/editor_operations.rs · card R6-07 · $TS: apps/desktop/e2e/editor-operations.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the beautifier job opens the background panel | F-BEA-01, FS-14-01 | editor.beautify opens the editor with the Background panel (margin slider drawn) | pass | not run | not run | 2026-11-28 |
-| the effects button opens the effects browser | F-ED-18, S-ED-05 | the Image effects toolbar button opens the browser with its search box | pass | not run | not run | 2026-11-28 |
+| the beautifier job opens the background panel | F-BEA-01, FS-14-01 | editor.beautify opens the editor with the Background panel (margin slider drawn) | pass | not run | not run | 2026-11-29 |
+| the effects button opens the effects browser | F-ED-18, S-ED-05 | the Image effects toolbar button opens the browser with its search box | pass | not run | not run | 2026-11-29 |
 
 ## editor-pickers  (Rust: apps/desktop/tests/e2e/editor_pickers.rs · card R6-07 · $TS: apps/desktop/e2e/editor-pickers.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the emoji tool picks a glyph from the catalog and the cursor tool places a cursor picture | | | pass | not run | not run | 2026-11-28 |
+| the emoji tool picks a glyph from the catalog and the cursor tool places a cursor picture | | | pass | not run | not run | 2026-11-29 |
 
 ## editor-save-as  (Rust: apps/desktop/tests/e2e/editor_save_as.rs · card R6-07 · $TS: apps/desktop/e2e/editor-save-as.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| jpeg gif bmp and png files carry their format s signature and decode to the 400 300 picture with no codec call on the main thread for it | | | pass | not run | not run | 2026-11-28 |
+| jpeg gif bmp and png files carry their format s signature and decode to the 400 300 picture with no codec call on the main thread for it | | | pass | not run | not run | 2026-11-29 |
 
 ## editor-start-and-dialogs  (Rust: apps/desktop/tests/e2e/editor_start_and_dialogs.rs · card R6-07 · $TS: apps/desktop/e2e/editor-start-and-dialogs.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a dirty editor asks before closing cancel stays no closes without saving | | | pass | not run | not run | 2026-11-28 |
-| a recent file that no longer exists shows the original s status and leaves the list | | | pass | not run | not run | 2026-11-28 |
-| a transparent new image is fully transparent | | | pass | not run | not run | 2026-11-28 |
-| an empty box disables load a non web url a 404 and a non picture answer show the original s messages | | | pass | not run | not run | 2026-11-28 |
-| exit on the start screen closes the editor | | | pass | not run | not run | 2026-11-28 |
-| lists every emoji narrows by group shows the empty state for no match and cancel places nothing | | | pass | not run | not run | 2026-11-28 |
-| new opens the new image dialog cancel returns to the start screen ok creates a solid picture of the chosen size | | | pass | not run | not run | 2026-11-28 |
-| open loads the chosen file a cancelled dialog keeps the start screen the file is listed under recent next time | | | pass | not run | not run | 2026-11-28 |
-| paste without a picture shows the status with a picture it loads it | | | pass | not run | not run | 2026-11-28 |
+| a dirty editor asks before closing cancel stays no closes without saving | | | pass | not run | not run | 2026-11-29 |
+| a recent file that no longer exists shows the original s status and leaves the list | | | pass | not run | not run | 2026-11-29 |
+| a transparent new image is fully transparent | | | pass | not run | not run | 2026-11-29 |
+| an empty box disables load a non web url a 404 and a non picture answer show the original s messages | | | pass | not run | not run | 2026-11-29 |
+| exit on the start screen closes the editor | | | pass | not run | not run | 2026-11-29 |
+| lists every emoji narrows by group shows the empty state for no match and cancel places nothing | | | pass | not run | not run | 2026-11-29 |
+| new opens the new image dialog cancel returns to the start screen ok creates a solid picture of the chosen size | | | pass | not run | not run | 2026-11-29 |
+| open loads the chosen file a cancelled dialog keeps the start screen the file is listed under recent next time | | | pass | not run | not run | 2026-11-29 |
+| paste without a picture shows the status with a picture it loads it | | | pass | not run | not run | 2026-11-29 |
 | pin opens a pinned window with the picture print opens the print options | | | not run | not run | not run | |
-| save without a path writes the name pattern into the screenshots folder save as writes the chosen jpeg copy fills the clipboard | | | pass | not run | not run | 2026-11-28 |
-| the image tool asks where to put the picture centre keeps the canvas below and right grow it | | | pass | not run | not run | 2026-11-28 |
-| the url box is prefilled from a clipboard url load downloads and opens the picture cancel hides the box | | | pass | not run | not run | 2026-11-28 |
+| save without a path writes the name pattern into the screenshots folder save as writes the chosen jpeg copy fills the clipboard | | | pass | not run | not run | 2026-11-29 |
+| the image tool asks where to put the picture centre keeps the canvas below and right grow it | | | pass | not run | not run | 2026-11-29 |
+| the url box is prefilled from a clipboard url load downloads and opens the picture cancel hides the box | | | pass | not run | not run | 2026-11-29 |
 | upload runs an image task that sends the picture to the image destination | | | not run | not run | not run | |
-| with autocloseeditorontask a task action closes the editor with autocopyimagetoclipboard the loaded picture is copied | | | pass | not run | not run | 2026-11-28 |
-| with showexitconfirmation off a dirty editor closes at once | | | pass | not run | not run | 2026-11-28 |
-| with showinsertimagedialog off the picture goes to the centre without asking | | | pass | not run | not run | 2026-11-28 |
-| yes saves the picture then closes | | | pass | not run | not run | 2026-11-28 |
+| with autocloseeditorontask a task action closes the editor with autocopyimagetoclipboard the loaded picture is copied | | | pass | not run | not run | 2026-11-29 |
+| with showexitconfirmation off a dirty editor closes at once | | | pass | not run | not run | 2026-11-29 |
+| with showinsertimagedialog off the picture goes to the centre without asking | | | pass | not run | not run | 2026-11-29 |
+| yes saves the picture then closes | | | pass | not run | not run | 2026-11-29 |
 
 ## editor-tool-matrix  (Rust: apps/desktop/tests/e2e/editor_tool_matrix.rs · card R6-07 · $TS: apps/desktop/e2e/editor-tool-matrix.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| crop with quick crop off esc drops the region enter applies it after the corners were dragged in | | | pass | not run | not run | 2026-11-28 |
-| each parameter kind renders its control cancel leaves the picture apply changes it | | | pass | not run | not run | 2026-11-28 |
-| editing keys undo redo duplicate delete delete all nudging z order annotation cut copy paste flatten crop enter esc | | | pass | not run | not run | 2026-11-28 |
-| every command of the menu undo redo delete delete all flatten cut copy paste duplicate z order hide show toolbars | | | pass | not run | not run | 2026-11-28 |
-| every tool hotkey of the default toolbar selects its tool | | | pass | not run | not run | 2026-11-28 |
-| n51 edits keep 50 undo steps 6 canvas operations keep 5 | | | pass | not run | not run | 2026-11-28 |
+| crop with quick crop off esc drops the region enter applies it after the corners were dragged in | | | pass | not run | not run | 2026-11-29 |
+| each parameter kind renders its control cancel leaves the picture apply changes it | | | fail | not run | not run | 2026-11-29 |
+| editing keys undo redo duplicate delete delete all nudging z order annotation cut copy paste flatten crop enter esc | | | pass | not run | not run | 2026-11-29 |
+| every command of the menu undo redo delete delete all flatten cut copy paste duplicate z order hide show toolbars | | | fail | not run | not run | 2026-11-29 |
+| every tool hotkey of the default toolbar selects its tool | | | pass | not run | not run | 2026-11-29 |
+| n51 edits keep 50 undo steps 6 canvas operations keep 5 | | | fail | not run | not run | 2026-11-29 |
 | reorder begin group hide a key press hotkey and a rejected duplicate the editor follows reset restores the defaults | | | not run | not run | not run | |
-| the smart eraser samples the picture and the cut out tool removes a strip | | | pass | not run | not run | 2026-11-28 |
-| tools without options show an empty bar the shadow toggle opens the shadow popup on right click | | | pass | not run | not run | 2026-11-28 |
-| window keys ctrl c copies ctrl s saves ctrl shift s saves as ctrl n new ctrl o open ctrl v pastes ctrl h toolbars ctrl p pin ctrl shift p print esc cl | | | pass | not run | not run | 2026-11-28 |
+| the smart eraser samples the picture and the cut out tool removes a strip | | | pass | not run | not run | 2026-11-29 |
+| tools without options show an empty bar the shadow toggle opens the shadow popup on right click | | | pass | not run | not run | 2026-11-29 |
+| window keys ctrl c copies ctrl s saves ctrl shift s saves as ctrl n new ctrl o open ctrl v pastes ctrl h toolbars ctrl p pin ctrl shift p print esc cl | | | pass | not run | not run | 2026-11-29 |
 
 ## editor-tools  (Rust: apps/desktop/tests/e2e/editor_tools.rs · card R6-07 · $TS: apps/desktop/e2e/editor-tools.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
 | the toolbar customization in the task settings hides a tool in the editor | | | not run | not run | not run | |
-| tool buttons and hotkeys select tools the options bar styles the next shape options are saved | | | pass | not run | not run | 2026-11-28 |
+| tool buttons and hotkeys select tools the options bar styles the next shape options are saved | | | pass | not run | not run | 2026-11-29 |
 
 ## editor-window  (Rust: apps/desktop/tests/e2e/editor_window.rs · card R6-07 · $TS: apps/desktop/e2e/editor-window.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| cancel stops the task nothing is saved | | | pass | not run | not run | 2026-11-28 |
-| draw a rectangle continue the saved file contains the annotation | | | pass | not run | not run | 2026-11-28 |
-| the same round trip with a jpeg plan continue hands the pixels over the host encodes them once as jpeg and the annotation is in the file | | | pass | not run | not run | 2026-11-28 |
+| cancel stops the task nothing is saved | | | pass | not run | not run | 2026-11-29 |
+| draw a rectangle continue the saved file contains the annotation | | | pass | not run | not run | 2026-11-29 |
+| the same round trip with a jpeg plan continue hands the pixels over the host encodes them once as jpeg and the annotation is in the file | | | pass | not run | not run | 2026-11-29 |
 
 ## editor-window-fit  (Rust: apps/desktop/tests/e2e/editor_window_fit.rs · card R6-07 · $TS: apps/desktop/e2e/editor-window-fit.test.ts)
 
@@ -653,11 +700,11 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| starts the app connects and resets between tests | F-APP-01 | Rust-only: the client starts the real app, authenticates, and every test begins from a reset. | pass | not run | not run | 2026-11-28 |
+| starts the app connects and resets between tests | F-APP-01 | Rust-only: the client starts the real app, authenticates, and every test begins from a reset. | pass | not run | not run | 2026-11-29 |
 | reset empties the clipboard and the logs | F-APP-01 | Ignored: needs the clipboard and the shell, toast and sound logs (fakes of B-7 and later) | not run | not run | not run | |
 | starts each test from a reset app | F-APP-01 | Ignored: needs the clipboard fake (B-7 and later) | not run | not run | not run | |
-| reset closes extra windows but keeps the main one | F-APP-01 | Ignored: needs open_window and the editor window (R6-07) | pass | not run | not run | 2026-11-28 |
-| records requests answers from the script and resets | F-APP-01 | records requests, answers from the script and resets | pass | not run | not run | 2026-11-28 |
+| reset closes extra windows but keeps the main one | F-APP-01 | Ignored: needs open_window and the editor window (R6-07) | pass | not run | not run | 2026-11-29 |
+| records requests answers from the script and resets | F-APP-01 | records requests, answers from the script and resets | pass | not run | not run | 2026-11-29 |
 
 ## history-actions  (Rust: apps/desktop/tests/e2e/history_actions.rs · card R7-17 · $TS: apps/desktop/e2e/history-actions.test.ts)
 
@@ -699,7 +746,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a second press inside the repeat limit is ignored | | | pass | not run | not run | 2026-11-28 |
+| a second press inside the repeat limit is ignored | | | pass | not run | not run | 2026-11-29 |
 | only failed hotkeys are listed in the one warning | | | not run | not run | not run | |
 | task before the bare file applies to it | | | not run | not run | not run | |
 | task uploads a bare file with the settings of the named workflow | | | not run | not run | not run | |
@@ -719,19 +766,19 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a package with every legacy effect imports previews and packages back with the same effects | | | pass | not run | not run | 2026-11-28 |
-| asks for a name first refuses an empty path and assets outside the effects folder never overwrites silently opens the folder | | | pass | not run | not run | 2026-11-28 |
-| new rename duplicate move up down and remove preset the list is saved to the settings | | | pass | not run | not run | 2026-11-28 |
-| rejects each with the reason no preset is added and nothing is written | | | pass | not run | not run | 2026-11-28 |
-| the add menu lists the 51 legacy effects by category every effect command delete refresh f5 and clear with no yes | | | pass | not run | not run | 2026-11-28 |
+| a package with every legacy effect imports previews and packages back with the same effects | | | fail | not run | not run | 2026-11-29 |
+| asks for a name first refuses an empty path and assets outside the effects folder never overwrites silently opens the folder | | | fail | not run | not run | 2026-11-29 |
+| new rename duplicate move up down and remove preset the list is saved to the settings | | | fail | not run | not run | 2026-11-29 |
+| rejects each with the reason no preset is added and nothing is written | | | fail | not run | not run | 2026-11-29 |
+| the add menu lists the 51 legacy effects by category every effect command delete refresh f5 and clear with no yes | | | fail | not run | not run | 2026-11-29 |
 
 ## image-effects-window  (Rust: apps/desktop/tests/e2e/image_effects_window.rs · card R6-07 · $TS: apps/desktop/e2e/image-effects-window.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| adding a preset lists it | S-FX-01, F-FX-03 | the preset-add button lists and selects a new preset | pass | not run | not run | 2026-11-28 |
-| the package button opens the packager | S-FX-02 | Package opens the packager dialog; its close button closes it | pass | not run | not run | 2026-11-28 |
-| the window opens with the preset and effect tools | S-FX-01 | the effects.open command opens the window with preset/effect tools and the manager footer | pass | not run | not run | 2026-11-28 |
+| adding a preset lists it | S-FX-01, F-FX-03 | the preset-add button lists and selects a new preset | pass | not run | not run | 2026-11-29 |
+| the package button opens the packager | S-FX-02 | Package opens the packager dialog; its close button closes it | pass | not run | not run | 2026-11-29 |
+| the window opens with the preset and effect tools | S-FX-01 | the effects.open command opens the window with preset/effect tools and the manager footer | pass | not run | not run | 2026-11-29 |
 
 ## image-tools  (Rust: apps/desktop/tests/e2e/image_tools.rs · card R9-13 · $TS: apps/desktop/e2e/image-tools.test.ts)
 
@@ -743,7 +790,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a file opens with its folder and closes | | | pass | not run | not run | 2026-11-28 |
+| a file opens with its folder and closes | | | pass | not run | not run | 2026-11-29 |
 
 ## import-wizard  (Rust: apps/desktop/tests/e2e/import_wizard.rs · card R5-16 · $TS: apps/desktop/e2e/import-wizard.test.ts)
 
@@ -778,7 +825,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the lines the app logs at start up reach the monthly file by themselves | F-APP-21 PS-18 | the lines the app logs at start-up reach the monthly file by themselves | pass | not run | not run | 2026-11-28 |
+| the lines the app logs at start up reach the monthly file by themselves | F-APP-21 PS-18 | the lines the app logs at start-up reach the monthly file by themselves | pass | not run | not run | 2026-11-29 |
 | the line of an uncaught exception is in the file while its window is still open | F-APP-21 PS-18 | Ignored: needs the error window and the panic hook of the app (not built yet) | not run | not run | not run | |
 
 ## login-launch  (Rust: apps/desktop/tests/e2e/login_launch.rs · card R5-16 · $TS: apps/desktop/e2e/login-launch.test.ts)
@@ -794,7 +841,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
 | a capture appears as a tile double click the context menu and shortcuts act on its file | F-UI-01 | Tile appears and acts. Ignored: needs capture fake (R5-10) and tile menu (R5-09 follow-up) | not run | not run | not run | |
-| opens with the navigation the hotkey tips and no tiles | F-UI-01 | Nav order capture…destinations, hint text, empty state, no tiles. PARTIAL: hotkey tip rows wait for B-18 | pass | not run | not run | 2026-11-28 |
+| opens with the navigation the hotkey tips and no tiles | F-UI-01 | Nav order capture…destinations, hint text, empty state, no tiles. PARTIAL: hotkey tip rows wait for B-18 | pass | not run | not run | 2026-11-29 |
 | the capture submenu offers the cursor toggle and the delay radios choosing a delay is saved and marked | F-UI-08 | Cursor toggle and delay radios saved and marked. Ignored: radios not driven yet (R5-09 follow-up) | not run | not run | not run | |
 
 ## ocr  (Rust: apps/desktop/tests/e2e/ocr.rs · card R9-13 · $TS: apps/desktop/e2e/ocr.test.ts)
@@ -807,7 +854,11 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| an http error from the server is shown with its status | | | pass | not run | not run | 2026-11-29 |
+| download shows progress with the button disabled then the refusal reason | | | pass | not run | not run | 2026-11-29 |
+| manage languages lists every pack with its code size and state and the licence | | | pass | not run | not run | 2026-11-29 |
+| remove deletes the pack from the tessdata folder and brings download back | | | pass | not run | not run | 2026-11-29 |
+| the first ocr without the english pack downloads it and a corrupt pack is refused | | | pass | not run | not run | 2026-11-29 |
 
 ## onboarding  (Rust: apps/desktop/tests/e2e/onboarding.rs · card R5-16 · $TS: apps/desktop/e2e/onboarding.test.ts)
 
@@ -841,40 +892,40 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| opens sized to a 1280 x 720 capture without decoding it on the main thread | F-ED-03, S-ED-01, PS-13 | Ignored: the editor window is not built yet: B-22 | pass | not run | not run | 2026-11-28 |
+| opens sized to a 1280 x 720 capture without decoding it on the main thread | F-ED-03, S-ED-01, PS-13 | Ignored: the editor window is not built yet: B-22 | pass | not run | not run | 2026-11-29 |
 
 ## pin-to-screen  (Rust: apps/desktop/tests/e2e/pin_to_screen.rs · card R6-07 · $TS: apps/desktop/e2e/pin-to-screen.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a file pins into a window and close all removes it | | | pass | not run | not run | 2026-11-28 |
-| the startup window offers region clipboard and file | | | pass | not run | not run | 2026-11-28 |
+| a file pins into a window and close all removes it | | | pass | not run | not run | 2026-11-29 |
+| the startup window offers region clipboard and file | | | pass | not run | not run | 2026-11-29 |
 
 ## pipeline-capture-flags  (Rust: apps/desktop/tests/e2e/pipeline_capture_flags.rs · card R5-19 · $TS: apps/desktop/e2e/pipeline-capture-flags.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a custom path is used when it is missing the secondary path takes over | F-PIPE-28, FS-06-06 | Custom path missing: the pipeline saves under the secondary path (B-16: the pipeline reads the folder from the application settings) | pass | not run | not run | 2026-11-28 |
-| a png above the limit is saved as jpeg one below it stays png | F-PIPE-27, FS-06-03 | auto JPEG over the size limit: a PNG above the limit is saved as JPEG, one below it stays PNG | pass | not run | not run | 2026-11-28 |
-| copies the folder of the saved file as text | F-PIPE-18, FS-06-01 | CopyFolderPathToClipboard copies the folder of the saved file as text | pass | not run | not run | 2026-11-28 |
-| copies the saved files full path as text | F-PIPE-17, FS-06-01 | CopyFilePathToClipboard copies the saved file's full path as text | pass | not run | not run | 2026-11-28 |
+| a custom path is used when it is missing the secondary path takes over | F-PIPE-28, FS-06-06 | Custom path missing: the pipeline saves under the secondary path (B-16: the pipeline reads the folder from the application settings) | pass | not run | not run | 2026-11-29 |
+| a png above the limit is saved as jpeg one below it stays png | F-PIPE-27, FS-06-03 | auto JPEG over the size limit: a PNG above the limit is saved as JPEG, one below it stays PNG | pass | not run | not run | 2026-11-29 |
+| copies the folder of the saved file as text | F-PIPE-18, FS-06-01 | CopyFolderPathToClipboard copies the folder of the saved file as text | pass | not run | not run | 2026-11-29 |
+| copies the saved files full path as text | F-PIPE-17, FS-06-01 | CopyFilePathToClipboard copies the saved file's full path as text | pass | not run | not run | 2026-11-29 |
 | h reads the chosen zone when use custom time zone is on and the local clock when it is off | F-PIPE-31, FS-06-11 | Ignored: the pipeline name pattern has no UseCustomTimeZone setting yet (the settings page only stores it) | not run | not run | not run | |
-| jpeg gif bmp and png are written with their own signature and extension | F-PIPE-26, FS-06-11 | encoding by image format: JPEG, GIF, BMP and PNG are written with their own signature and extension | pass | not run | not run | 2026-11-28 |
-| opens a pin window with the captured picture | F-PIPE-10, FS-06-01 | Ignored: the pin window is built by B-27 (pin to screen) | pass | not run | not run | 2026-11-28 |
+| jpeg gif bmp and png are written with their own signature and extension | F-PIPE-26, FS-06-11 | encoding by image format: JPEG, GIF, BMP and PNG are written with their own signature and extension | pass | not run | not run | 2026-11-29 |
+| opens a pin window with the captured picture | F-PIPE-10, FS-06-01 | Ignored: the pin window is built by B-27 (pin to screen) | pass | not run | not run | 2026-11-29 |
 | opens the ocr window for the capture | F-PIPE-22, FS-06-01 | Ignored: the OCR window is built by B-30 (tool windows) | not run | not run | not run | |
 | opens the qr code window scanning the saved picture | F-PIPE-21, FS-06-01 | Ignored: the QR code window is built by B-30 (tool windows) | not run | not run | not run | |
-| overwrite reuses the name unique name appends a number cancel skips the save but the task finishes | FS-06-04 | file exists: Overwrite reuses the name, UniqueName appends a number, Cancel skips the save but the task finishes | pass | not run | not run | 2026-11-28 |
-| puts the captured picture on the clipboard | F-PIPE-09, FS-06-01 | CopyImageToClipboard puts the captured picture on the clipboard | pass | not run | not run | 2026-11-28 |
-| puts the saved file not its pixels on the clipboard as a file reference | F-PIPE-16, FS-06-01 | CopyFileToClipboard puts the saved file (not its pixels) on the clipboard as a file reference | pass | not run | not run | 2026-11-28 |
-| reveals the saved file in the file manager | F-PIPE-19, FS-06-01 | ShowInExplorer reveals the saved file in the file manager | pass | not run | not run | 2026-11-28 |
+| overwrite reuses the name unique name appends a number cancel skips the save but the task finishes | FS-06-04 | file exists: Overwrite reuses the name, UniqueName appends a number, Cancel skips the save but the task finishes | pass | not run | not run | 2026-11-29 |
+| puts the captured picture on the clipboard | F-PIPE-09, FS-06-01 | CopyImageToClipboard puts the captured picture on the clipboard | pass | not run | not run | 2026-11-29 |
+| puts the saved file not its pixels on the clipboard as a file reference | F-PIPE-16, FS-06-01 | CopyFileToClipboard puts the saved file (not its pixels) on the clipboard as a file reference | pass | not run | not run | 2026-11-29 |
+| reveals the saved file in the file manager | F-PIPE-19, FS-06-01 | ShowInExplorer reveals the saved file in the file manager | pass | not run | not run | 2026-11-29 |
 | runs an active external program on the saved file | F-PIPE-15, FS-06-01 | Ignored: the tasks file job does not call `actions::run::run_all` yet, so PerformActions runs nothing (not B-17: the list editor is in settings-task-hotkey) | not run | not run | not run | |
 | saves the capture and opens the analyze image window | F-PIPE-20, FS-06-01 | Ignored: the Analyze image window is built by B-30 (tool windows) | not run | not run | not run | |
-| the sub folder pattern names the folder under the screenshots root | F-PIPE-28, FS-06-06 | `daily-%y` names the folder under the screenshots root (B-16) | pass | not run | not run | 2026-11-28 |
-| the thumbnail is a jpeg file | F-PIPE-30, FS-06-01 | thumbnails are JPEG 90: the thumbnail is a JPEG file | pass | not run | not run | 2026-11-28 |
-| with auto quality the jpeg quality is searched to fit the limit | F-PIPE-27, FS-06-03 | with auto quality the JPEG quality is searched to fit the limit | pass | not run | not run | 2026-11-28 |
-| with thumbnail check size a picture smaller than the thumbnail is not thumbnailed | F-PIPE-14, FS-06-01 | with ThumbnailCheckSize a picture smaller than the thumbnail is not thumbnailed | pass | not run | not run | 2026-11-28 |
-| writes a thumbnail next to the picture as a jpeg with the suffix on the name | F-PIPE-14, FS-06-01 | SaveThumbnailImageToFile writes a thumbnail next to the picture as a JPEG with the suffix on the name | pass | not run | not run | 2026-11-28 |
-| writes the capture to the screenshots folder under the name pattern | F-PIPE-03, F-PIPE-12, FS-06-01 | SaveImageToFile writes the capture to the screenshots folder under the name pattern | pass | not run | not run | 2026-11-28 |
+| the sub folder pattern names the folder under the screenshots root | F-PIPE-28, FS-06-06 | `daily-%y` names the folder under the screenshots root (B-16) | pass | not run | not run | 2026-11-29 |
+| the thumbnail is a jpeg file | F-PIPE-30, FS-06-01 | thumbnails are JPEG 90: the thumbnail is a JPEG file | pass | not run | not run | 2026-11-29 |
+| with auto quality the jpeg quality is searched to fit the limit | F-PIPE-27, FS-06-03 | with auto quality the JPEG quality is searched to fit the limit | pass | not run | not run | 2026-11-29 |
+| with thumbnail check size a picture smaller than the thumbnail is not thumbnailed | F-PIPE-14, FS-06-01 | with ThumbnailCheckSize a picture smaller than the thumbnail is not thumbnailed | pass | not run | not run | 2026-11-29 |
+| writes a thumbnail next to the picture as a jpeg with the suffix on the name | F-PIPE-14, FS-06-01 | SaveThumbnailImageToFile writes a thumbnail next to the picture as a JPEG with the suffix on the name | pass | not run | not run | 2026-11-29 |
+| writes the capture to the screenshots folder under the name pattern | F-PIPE-03, F-PIPE-12, FS-06-01 | SaveImageToFile writes the capture to the screenshots folder under the name pattern | pass | not run | not run | 2026-11-29 |
 | writes the picture to the path chosen in the save dialog cancelling writes nothing | F-PIPE-13, FS-06-01 | Ignored: the dialogs fake cannot be answered over the control channel yet: B-14 follow-up (platform.fake.dialogs) | not run | not run | not run | |
 
 ## pipeline-dialogs  (Rust: apps/desktop/tests/e2e/pipeline_dialogs.rs · card R5-19 · $TS: apps/desktop/e2e/pipeline-dialogs.test.ts)
@@ -892,17 +943,17 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | don t show this message again continue uploads and turns the warning off threshold 0 saved | S-PIPE-05, F-UP-20, FS-08-05 | Ignored: the warning opens before an upload to the mock host: B-33 (E2E uploads) | not run | not run | not run | |
 | don t show this message again upload sends every file and turns the warning off saved | S-PIPE-06, F-UP-03, FS-08-01 | Ignored: the warning opens before an upload to the mock host: B-33 (E2E uploads) | not run | not run | not run | |
 | enter continues esc cancels | S-PIPE-05, F-UP-20, FS-08-05 | Ignored: the warning opens before an upload to the mock host: B-33 (E2E uploads) | not run | not run | not run | |
-| enter uses the new name esc cancels the save | S-PIPE-04, F-PIPE-29, FS-06-10 | k01: Enter uses the new name; Esc cancels the save | pass | not run | not run | 2026-11-28 |
+| enter uses the new name esc cancels the save | S-PIPE-04, F-PIPE-29, FS-06-10 | k01: Enter uses the new name; Esc cancels the save | pass | not run | not run | 2026-11-29 |
 | esc cancels enter uploads | S-PIPE-06, F-UP-03, FS-08-01 | Ignored: the warning opens before an upload to the mock host: B-33 (E2E uploads) | not run | not run | not run | |
 | esc cancels the radios form one named group | S-PIPE-02, F-PIPE-23, F-UP-21, FS-08-05, FS-08-11 | Ignored: the pipeline does not ask the before-upload question yet: B-14 follow-up; the upload itself is B-33 | not run | not run | not run | |
 | every control has a role and a name tab moves through them | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | Ignored: the pipeline does not ask the after-capture question yet: B-14 follow-up (window exists, nothing opens it) | not run | not run | not run | |
-| fixed topmost window header existing path name field and the four cards with their files | S-PIPE-04, F-PIPE-29, FS-06-10 | o1/w1/c01/c02/c03/c04: fixed topmost window; header, existing path, name field and the four cards with their files | pass | not run | not run | 2026-11-28 |
+| fixed topmost window header existing path name field and the four cards with their files | S-PIPE-04, F-PIPE-29, FS-06-10 | o1/w1/c01/c02/c03/c04: fixed topmost window; header, existing path, name field and the four cards with their files | pass | not run | not run | 2026-11-29 |
 | more than 10 files ask first cancel uploads none | S-PIPE-06, F-UP-03, FS-08-01 | Ignored: the warning opens before an upload to the mock host: B-33 (E2E uploads) | not run | not run | not run | |
-| opens after a successful upload title names the file not topmost minimum 760 460 header sh | S-PIPE-03, F-UP-31, F-TASK-30, FS-07-07, FS-08-11 | Ignored: the after-upload window opens after an upload: B-33 (E2E uploads) and the window follow-up of B-14 | not run | not run | not run | |
+| opens after a successful upload title names the file not topmost minimum 760 460 header sh | S-PIPE-03, F-UP-31, F-TASK-30, FS-07-07, FS-08-11 | Ignored: the after-upload window opens after an upload: B-33 (E2E uploads) and the window follow-up of B-14 | pass | not run | not run | 2026-11-29 |
 | opens from the pipeline titled topmost and resizable with the minimum size | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | Ignored: the pipeline does not ask the after-capture question yet: B-14 follow-up (window exists, nothing opens it) | not run | not run | not run | |
 | the actions open the link the file and its folder copy image copies the picture the previe | S-PIPE-03, F-UP-31, F-TASK-30, FS-07-07, FS-08-11 | Ignored: the after-upload window opens after an upload: B-33 (E2E uploads) and the window follow-up of B-14 | not run | not run | not run | |
 | the destinations tab offers the configured hosts as radios the custom uploader by name the | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | Ignored: needs the after-capture question (B-14 follow-up) and an upload to the mock host (B-33) | not run | not run | not run | |
-| the format rows follow the original order double click enter and cmd c copy the selected r | S-PIPE-03, F-UP-31, F-TASK-30, FS-07-07, FS-08-11 | Ignored: the after-upload window opens after an upload: B-33 (E2E uploads) and the window follow-up of B-14 | not run | not run | not run | |
+| the format rows follow the original order double click enter and cmd c copy the selected r | S-PIPE-03, F-UP-31, F-TASK-30, FS-07-07, FS-08-11 | Ignored: the after-upload window opens after an upload: B-33 (E2E uploads) and the window follow-up of B-14 | pass | not run | not run | 2026-11-29 |
 | the name field is pre filled without extension enter continues with the new name esc cance | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | Ignored: the pipeline does not ask the after-capture question yet: B-14 follow-up (window exists, nothing opens it) | not run | not run | not run | |
 | the preview shows the capture with its size badge its context menu copies the picture | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | Ignored: the pipeline does not ask the after-capture question yet: B-14 follow-up (window exists, nothing opens it) | not run | not run | not run | |
 | three tabs the lists hold the flags of this run without the two that open windows | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | Ignored: the pipeline does not ask the after-capture question yet: B-14 follow-up (window exists, nothing opens it) | not run | not run | not run | |
@@ -911,8 +962,8 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a notification opens the toast window which repaints until it closes | F-TASK-10, S-SHELL-08, S-COM-10 | `notifications.show` opens the toast viewport (the app stays busy while it counts down); closing it lets the app settle | pass | not run | not run | 2026-11-28 |
-| no pipeline dialog is open while no task waits | S-SHELL-12, F-PIPE-01, S-PIPE-01, S-PIPE-04 | An idle app has no dialog open and settles | pass | not run | not run | 2026-11-28 |
+| a notification opens the toast window which repaints until it closes | F-TASK-10, S-SHELL-08, S-COM-10 | `notifications.show` opens the toast viewport (the app stays busy while it counts down); closing it lets the app settle | pass | not run | not run | 2026-11-29 |
+| no pipeline dialog is open while no task waits | S-SHELL-12, F-PIPE-01, S-PIPE-01, S-PIPE-04 | An idle app has no dialog open and settles | pass | not run | not run | 2026-11-29 |
 | the toast window shows the title and the text of the notification | S-SHELL-08 | Ignored: the bridge records one tree for all immediate viewports | not run | not run | not run | |
 | a waiting quick task question opens the menu and continue answers it | S-SHELL-12, F-PIPE-01, FS-06-09 | Ignored: nothing asks the quick task question yet; display fake is R5-13 | not run | not run | not run | |
 
@@ -973,33 +1024,33 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a checkbox a number and a combo are saved to application config json | S-SET-01 F-UI-18 | a checkbox, a number and a combo are saved to ApplicationConfig.json | pass | not run | not run | 2026-11-28 |
-| a clipboard format is added through the overlay and saved | S-SET-01 F-UI-18 | a clipboard format is added through the overlay and saved | pass | not run | not run | 2026-11-28 |
-| language needs a restart the banner appears | S-SET-01 F-UI-18 | language needs a restart: the banner appears | pass | not run | not run | 2026-11-28 |
-| opens from the navigation with the design s pages and general selected | S-SET-01 F-UI-18 | opens from the navigation with the design's pages and General selected | pass | not run | not run | 2026-11-28 |
+| a checkbox a number and a combo are saved to application config json | S-SET-01 F-UI-18 | a checkbox, a number and a combo are saved to ApplicationConfig.json | pass | not run | not run | 2026-11-29 |
+| a clipboard format is added through the overlay and saved | S-SET-01 F-UI-18 | a clipboard format is added through the overlay and saved | pass | not run | not run | 2026-11-29 |
+| language needs a restart the banner appears | S-SET-01 F-UI-18 | language needs a restart: the banner appears | pass | not run | not run | 2026-11-29 |
+| opens from the navigation with the design s pages and general selected | S-SET-01 F-UI-18 | opens from the navigation with the design's pages and General selected | pass | not run | not run | 2026-11-29 |
 | search finds the proxy page s controls | S-SET-01 F-UI-18 | Ignored: the navigation search filters page titles only, there is no control search result view: B-16 follow-up (R5-13 application settings window) | not run | not run | not run | |
 
 ## settings-application-sweep  (Rust: apps/desktop/tests/e2e/settings_application_sweep.rs · card R5-21 · $TS: apps/desktop/e2e/settings-application-sweep.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| general install dev build is shown and enabled | S-SET-01 F-UPD-04 | General ▸ Install dev build… is shown and enabled (it checks the Dev channel; not clicked: network) | pass | not run | not run | 2026-11-28 |
-| page advanced | P3-32 S-SET-01 F-UI-18 | page advanced: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-28 |
-| page checklist | P3-32 S-SET-01 F-UI-18 | page checklist: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-28 |
-| page clipboard formats | P3-32 S-SET-01 F-UI-18 | page clipboard-formats: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-28 |
-| page general | P3-32 S-SET-01 F-UI-18 | page general: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-28 |
-| page history | P3-32 S-SET-01 F-UI-18 | page history: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-28 |
-| page integration | P3-32 S-SET-01 F-UI-18 | page integration: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-28 |
-| page main window | P3-32 S-SET-01 F-UI-18 | page main-window: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-28 |
-| page paths | P3-32 S-SET-01 F-UI-18 | page paths: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-28 |
-| page print | P3-32 S-SET-01 F-UI-18 | page print: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-28 |
-| page proxy | P3-32 S-SET-01 F-UI-18 | page proxy: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-28 |
-| page settings | P3-32 S-SET-01 F-UI-18 | page settings: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-28 |
-| page theme | P3-32 S-SET-01 F-UI-18 | page theme: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-28 |
-| page upload | P3-32 S-SET-01 F-UI-18 | page upload: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-28 |
+| general install dev build is shown and enabled | S-SET-01 F-UPD-04 | General ▸ Install dev build… is shown and enabled (it checks the Dev channel; not clicked: network) | pass | not run | not run | 2026-11-29 |
+| page advanced | P3-32 S-SET-01 F-UI-18 | page advanced: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-29 |
+| page checklist | P3-32 S-SET-01 F-UI-18 | page checklist: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-29 |
+| page clipboard formats | P3-32 S-SET-01 F-UI-18 | page clipboard-formats: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-29 |
+| page general | P3-32 S-SET-01 F-UI-18 | page general: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-29 |
+| page history | P3-32 S-SET-01 F-UI-18 | page history: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-29 |
+| page integration | P3-32 S-SET-01 F-UI-18 | page integration: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-29 |
+| page main window | P3-32 S-SET-01 F-UI-18 | page main-window: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-29 |
+| page paths | P3-32 S-SET-01 F-UI-18 | page paths: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-29 |
+| page print | P3-32 S-SET-01 F-UI-18 | page print: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-29 |
+| page proxy | P3-32 S-SET-01 F-UI-18 | page proxy: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-29 |
+| page settings | P3-32 S-SET-01 F-UI-18 | page settings: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-29 |
+| page theme | P3-32 S-SET-01 F-UI-18 | page theme: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-29 |
+| page upload | P3-32 S-SET-01 F-UI-18 | page upload: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-11-29 |
 | paths the personal folder previews the folder in use browse cancelled keeps it open opens both folders | S-SET-01 F-APP-06 | Ignored: needs a native folder dialog answer hook and a shell-open log (R5-13 gap): B-19 follow-up | not run | not run | not run | |
-| settings export settings and history choices export is disabled with neither | S-SET-01 F-SET-14 | Settings ▸ Export…: Settings and History choices; Export is disabled with neither | pass | not run | not run | 2026-11-28 |
-| the proxy password is a secret typing it never writes it to application config json | S-SET-01 F-SET-13 | the proxy password is a secret: typing it never writes it to ApplicationConfig.json | pass | not run | not run | 2026-11-28 |
+| settings export settings and history choices export is disabled with neither | S-SET-01 F-SET-14 | Settings ▸ Export…: Settings and History choices; Export is disabled with neither | pass | not run | not run | 2026-11-29 |
+| the proxy password is a secret typing it never writes it to application config json | S-SET-01 F-SET-13 | the proxy password is a secret: typing it never writes it to ApplicationConfig.json | pass | not run | not run | 2026-11-29 |
 
 ## settings-fanout  (Rust: apps/desktop/tests/e2e/settings_fanout.rs · card R5-21 · $TS: apps/desktop/e2e/settings-fanout.test.ts)
 
@@ -1011,35 +1062,35 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a duplicate hotkey marks both rows and the second fails | | | pass | not run | not run | 2026-11-28 |
-| add job and record saves and registers | | | pass | not run | not run | 2026-11-28 |
-| command is the win flag and escape clears | | | pass | not run | not run | 2026-11-28 |
-| duplicate move and remove change the saved list | | | pass | not run | not run | 2026-11-28 |
-| edit task opens the task settings | | | pass | not run | not run | 2026-11-28 |
+| a duplicate hotkey marks both rows and the second fails | | | pass | not run | not run | 2026-11-29 |
+| add job and record saves and registers | | | pass | not run | not run | 2026-11-29 |
+| command is the win flag and escape clears | | | pass | not run | not run | 2026-11-29 |
+| duplicate move and remove change the saved list | | | pass | not run | not run | 2026-11-29 |
+| edit task opens the task settings | | | pass | not run | not run | 2026-11-29 |
 | only edited workflows show in the tray menu | | | not run | not run | not run | |
-| recording ignores presses of other hotkeys | | | pass | not run | not run | 2026-11-28 |
+| recording ignores presses of other hotkeys | | | pass | not run | not run | 2026-11-29 |
 | the disable hotkeys workflow toggles off and on | | | not run | not run | not run | 2026-11-27 |
 | the job picker disables what this mac cannot run | | | not run | not run | not run | |
-| the macos defaults are registered | | | pass | not run | not run | 2026-11-28 |
-| the toolbar needs a selection | | | pass | not run | not run | 2026-11-28 |
+| the macos defaults are registered | | | pass | not run | not run | 2026-11-29 |
+| the toolbar needs a selection | | | pass | not run | not run | 2026-11-29 |
 | the tray disables and the banner enables | | | not run | not run | not run | |
 
 ## settings-lifecycle  (Rust: apps/desktop/tests/e2e/settings_lifecycle.rs · card R5-16 · $TS: apps/desktop/e2e/settings-lifecycle.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| fs 02 08 f set 01 f set 08 f hk 07 checkprereleaseupdates becomes updatechannel prerelease fs 02 11 hotkeyrepeatlimit 50 loads as 200 the save stamps the version | FS-02-08 F-SET-01 F-SET-08 F-HK-07 | CheckPreReleaseUpdates becomes UpdateChannel PreRelease; [FS-02-11] HotkeyRepeatLimit 50 loads as 200; the save stamps the version | pass | not run | not run | 2026-11-28 |
-| fs 02 09 no migration updatechannel stays release fs 02 11 the repeat limit floor still applies | FS-02-09 | no migration: UpdateChannel stays Release; [FS-02-11] the repeat limit floor still applies | pass | not run | not run | 2026-11-28 |
-| fs 02 13 path and device values written by windows survive the load save cycle untouched | FS-02-13 | path and device values written by Windows survive the load → save cycle untouched | pass | not run | not run | 2026-11-28 |
-| fs 02 02 the wrong typed playsoundaftercapture falls back to its default alone fs 02 14 unknown values are written back | FS-02-02 | the wrong-typed PlaySoundAfterCapture falls back to its default alone; [FS-02-14] unknown values are written back | pass | not run | not run | 2026-11-28 |
+| fs 02 08 f set 01 f set 08 f hk 07 checkprereleaseupdates becomes updatechannel prerelease fs 02 11 hotkeyrepeatlimit 50 loads as 200 the save stamps the version | FS-02-08 F-SET-01 F-SET-08 F-HK-07 | CheckPreReleaseUpdates becomes UpdateChannel PreRelease; [FS-02-11] HotkeyRepeatLimit 50 loads as 200; the save stamps the version | pass | not run | not run | 2026-11-29 |
+| fs 02 09 no migration updatechannel stays release fs 02 11 the repeat limit floor still applies | FS-02-09 | no migration: UpdateChannel stays Release; [FS-02-11] the repeat limit floor still applies | pass | not run | not run | 2026-11-29 |
+| fs 02 13 path and device values written by windows survive the load save cycle untouched | FS-02-13 | path and device values written by Windows survive the load → save cycle untouched | pass | not run | not run | 2026-11-29 |
+| fs 02 02 the wrong typed playsoundaftercapture falls back to its default alone fs 02 14 unknown values are written back | FS-02-02 | the wrong-typed PlaySoundAfterCapture falls back to its default alone; [FS-02-14] unknown values are written back | pass | not run | not run | 2026-11-29 |
 | fs 02 12 the plaintext proxy password leaves the json for the secret store and is still in use | FS-02-12 | Ignored: needs a secret-store read hook: B-19 follow-up (control hook `platform.fake.secrets`) | not run | not run | not run | |
 | fs 02 05 f set 03 usemachinespecificuploadersconfig uploadersconfig machine json is created from the shared file | FS-02-05 F-SET-03 | Ignored: needs the machine name of the e2e platform: B-29 | not run | not run | not run | |
 | fs 02 10 f set 04 f set 02 the custom hotkeys folder is loaded and saved fs 02 04 a default using section is written as null | FS-02-10 F-SET-04 F-SET-02 | Ignored: needs the hotkey settings document written by the app: B-17 | not run | not run | not run | |
 | fs 02 03 f set 10 f set 11 saves go through a temp file and keep a per save backup and one weekly backup | FS-02-03 F-SET-10 F-SET-11 | Ignored: needs the backup naming of the settings store checked end to end: B-16 follow-up | not run | not run | not run | |
 | fs 02 06 f set 15 export writes the archive after a change import restores the exported file keeps the old one and asks for a restart | FS-02-06 F-SET-15 | Ignored: needs a native file dialog answer hook (R5-13 gap): B-19 follow-up | not run | not run | not run | |
-| fs 02 01 f set 06 a corrupt file falls back to temp then the per save backup then the newest weekly backup then defaults | FS-02-01 F-SET-06 | a corrupt file falls back to .temp, then the per-save backup, then the newest weekly backup, then defaults | pass | not run | not run | 2026-11-28 |
+| fs 02 01 f set 06 a corrupt file falls back to temp then the per save backup then the newest weekly backup then defaults | FS-02-01 F-SET-06 | a corrupt file falls back to .temp, then the per-save backup, then the newest weekly backup, then defaults | pass | not run | not run | 2026-11-29 |
 | fs 02 07 f set 17 the temp folder is deleted and only the newest n backups and logs are kept | FS-02-07 F-SET-17 | Ignored: needs the start-up cleanup run on the seeded folder: B-16 follow-up | not run | not run | not run | |
-| f set 16 reset settings deletes the files and loads the defaults | F-SET-16 | Reset settings deletes the files and loads the defaults | pass | not run | not run | 2026-11-28 |
+| f set 16 reset settings deletes the files and loads the defaults | F-SET-16 | Reset settings deletes the files and loads the defaults | pass | not run | not run | 2026-11-29 |
 
 ## settings-secrets  (Rust: apps/desktop/tests/e2e/settings_secrets.rs · card R5-16 · $TS: apps/desktop/e2e/settings-secrets.test.ts)
 
@@ -1052,59 +1103,59 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
 | a workflow with overridden after capture tasks uses them when its hotkey is pressed | F-HK-02 FS-03-01 | Ignored: needs the workflow editing flow and a capture through the hotkey: B-15 (pipeline and tasks E2E) | not run | not run | not run | |
-| the default task settings open from the navigation and a change is saved | S-SET-02 F-UI-19 | the default task settings open from the navigation and a change is saved | pass | not run | not run | 2026-11-28 |
+| the default task settings open from the navigation and a change is saved | S-SET-02 F-UI-19 | the default task settings open from the navigation and a change is saved | pass | not run | not run | 2026-11-29 |
 
 ## settings-task-sweep  (Rust: apps/desktop/tests/e2e/settings_task_sweep.rs · card R5-21 · $TS: apps/desktop/e2e/settings-task-sweep.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
 | capture preconfigured region boxes save as a rectangle the shadow options are windows only | S-SET-02 F-UI-19 | Ignored: the region editor is still the 'not available yet' placeholder: B-17 follow-up (R5-14 task settings custom editors) | not run | not run | not run | |
-| notifications configure edits the toast buttons in the overlay save writes them cancel does not | S-SET-02c | Notifications ▸ Configure… edits the toast buttons in the overlay; Save writes them, Cancel does not | pass | not run | not run | 2026-11-28 |
+| notifications configure edits the toast buttons in the overlay save writes them cancel does not | S-SET-02c | Notifications ▸ Configure… edits the toast buttons in the overlay; Save writes them, Cancel does not | pass | not run | not run | 2026-11-29 |
 | notifications toast options follow the toast switch browse fills a custom sound path | S-SET-02 F-UI-19 | Ignored: needs a native file dialog answer hook for Browse… (R5-14 gap): B-19 follow-up | not run | not run | not run | |
 | ocr language and time zone are combos | S-SET-02 F-UI-19 | Ignored: the OCR language and time zone editors are still placeholders: B-42 (OCR languages) and B-17 follow-up | not run | not run | not run | |
-| page t actions | P3-32 S-SET-02 F-UI-19 | page t-actions: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-28 |
-| page t advanced | P3-32 S-SET-02 F-UI-19 | page t-advanced: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-28 |
+| page t actions | P3-32 S-SET-02 F-UI-19 | page t-actions: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-29 |
+| page t advanced | P3-32 S-SET-02 F-UI-19 | page t-advanced: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-29 |
 | page t capture | P3-32 S-SET-02 F-UI-19 | Ignored: the ui-kit navigation selects the first leaf of a parent row, so the parent page cannot be opened: B-17 follow-up (R5-14 task settings window) | not run | not run | not run | |
-| page t capture ocr | P3-32 S-SET-02 F-UI-19 | page t-capture-ocr: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-28 |
-| page t capture region | P3-32 S-SET-02 F-UI-19 | page t-capture-region: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-28 |
-| page t capture screen recorder | P3-32 S-SET-02 F-UI-19 | page t-capture-screen-recorder: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-28 |
+| page t capture ocr | P3-32 S-SET-02 F-UI-19 | page t-capture-ocr: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-29 |
+| page t capture region | P3-32 S-SET-02 F-UI-19 | page t-capture-region: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-29 |
+| page t capture screen recorder | P3-32 S-SET-02 F-UI-19 | page t-capture-screen-recorder: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-29 |
 | page t general | P3-32 S-SET-02 F-UI-19 | Ignored: the ui-kit navigation selects the first leaf of a parent row, so the parent page cannot be opened: B-17 follow-up (R5-14 task settings window) | not run | not run | not run | |
-| page t general notifications | P3-32 S-SET-02 F-UI-19 | page t-general-notifications: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-28 |
+| page t general notifications | P3-32 S-SET-02 F-UI-19 | page t-general-notifications: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-29 |
 | page t image | P3-32 S-SET-02 F-UI-19 | Ignored: the ui-kit navigation selects the first leaf of a parent row, so the parent page cannot be opened: B-17 follow-up (R5-14 task settings window) | not run | not run | not run | |
-| page t image effects | P3-32 S-SET-02 F-UI-19 | page t-image-effects: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-28 |
-| page t image thumbnail | P3-32 S-SET-02 F-UI-19 | page t-image-thumbnail: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-28 |
+| page t image effects | P3-32 S-SET-02 F-UI-19 | page t-image-effects: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-29 |
+| page t image thumbnail | P3-32 S-SET-02 F-UI-19 | page t-image-thumbnail: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-29 |
 | page t tools | P3-32 S-SET-02 F-UI-19 | Ignored: the ui-kit navigation selects the first leaf of a parent row, so the parent page cannot be opened: B-17 follow-up (R5-14 task settings window) | not run | not run | not run | |
-| page t tools image editor | P3-32 S-SET-02 F-UI-19 | page t-tools-image-editor: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-28 |
-| page t tools mouse highlighter | P3-32 S-SET-02 F-UI-19 | page t-tools-mouse-highlighter: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-28 |
+| page t tools image editor | P3-32 S-SET-02 F-UI-19 | page t-tools-image-editor: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-29 |
+| page t tools mouse highlighter | P3-32 S-SET-02 F-UI-19 | page t-tools-mouse-highlighter: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-29 |
 | page t upload | P3-32 S-SET-02 F-UI-19 | Ignored: the ui-kit navigation selects the first leaf of a parent row, so the parent page cannot be opened: B-17 follow-up (R5-14 task settings window) | not run | not run | not run | |
-| page t upload clipboard | P3-32 S-SET-02 F-UI-19 | page t-upload-clipboard: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-28 |
-| page t upload file naming | P3-32 S-SET-02 F-UI-19 | page t-upload-file-naming: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-28 |
-| page t upload filters | P3-32 S-SET-02 F-UI-19 | page t-upload-filters: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-28 |
-| page t watch folders | P3-32 S-SET-02 F-UI-19 | page t-watch-folders: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-28 |
+| page t upload clipboard | P3-32 S-SET-02 F-UI-19 | page t-upload-clipboard: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-29 |
+| page t upload file naming | P3-32 S-SET-02 F-UI-19 | page t-upload-file-naming: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-29 |
+| page t upload filters | P3-32 S-SET-02 F-UI-19 | page t-upload-filters: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-29 |
+| page t watch folders | P3-32 S-SET-02 F-UI-19 | page t-watch-folders: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-11-29 |
 | screen recorder device combos list default first mouse highlighter options opens its page | S-SET-02 F-UI-19 | Ignored: the recorder device combos need the device catalog: B-36 (screen recorder devices) | not run | not run | not run | |
 
 ## settings-workflows  (Rust: apps/desktop/tests/e2e/settings_workflows.rs · card R5-17 · $TS: apps/desktop/e2e/settings-workflows.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| add a workflow pick its job and record a hotkey | | | pass | not run | not run | 2026-11-28 |
-| lists the default workflows with statuses and the toolbar state | | | pass | not run | not run | 2026-11-28 |
-| reset asks for confirmation and restores the default list | | | pass | not run | not run | 2026-11-28 |
+| add a workflow pick its job and record a hotkey | | | pass | not run | not run | 2026-11-29 |
+| lists the default workflows with statuses and the toolbar state | | | pass | not run | not run | 2026-11-29 |
+| reset asks for confirmation and restores the default list | | | pass | not run | not run | 2026-11-29 |
 
 ## shell-app-windows  (Rust: apps/desktop/tests/e2e/shell_app_windows.rs · card R5-20 · $TS: apps/desktop/e2e/shell-app-windows.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| s new 02 o1 s new 02 c01 s new 02 p1 permission ffmpeg and hotkey rows open system settings opens the pane | S-NEW-02, F-NEW-02 | Settings > Checklist lists screen recording, accessibility, input monitoring (fake permissions); Open System Settings records the `x-apple.systempreferences:` ScreenCapture URL on the launcher fake (macOS only) | pass | not run | not run | 2026-11-28 |
-| s shell 06 a1 every link is a named button reachable with tab | S-SHELL-06 | Every About link is a named button; Tab reaches them | pass | not run | not run | 2026-11-28 |
-| s shell 06 c02 s shell 06 c04 team and links sections each link goes to its page | S-SHELL-06 | Website link reaches the launcher as a URL (skipped in `$TS`; run here because the launcher recorder exists) | pass | not run | not run | 2026-11-28 |
-| s shell 06 c03 the update panel ends in one of the designed states with its text | S-SHELL-06 | The probe ends in the status line or the update link, with text (real network in the e2e build until R10) | pass | not run | not run | 2026-11-28 |
-| s shell 06 o1 s shell 06 w1 s shell 06 c01 opens from the navigation brand panel with version and copyright | S-SHELL-06 | About opens from the navigation: version, commit, platform and copyright. The window is 520×420, not the `$TS` 920×540 (deviation, see handoff R5-15) | pass | not run | not run | 2026-11-28 |
-| s shell 07 a1 esc on the confirmation cancels without uploading | S-SHELL-07 | Upload asks first; Esc cancels the confirmation and nothing is uploaded | pass | not run | not run | 2026-11-28 |
-| s shell 07 c01 s shell 07 c02 loaded components appends the runtime versions copy all puts the whole log on the clipboard | S-SHELL-07 | Loaded components appends the build line; Copy all puts the whole log on the platform clipboard | pass | not run | not run | 2026-11-28 |
-| s shell 07 c03 s shell 07 c06 open log file opens the log the startup path link reveals the app | S-SHELL-07 | Open log file opens the Logs folder; the startup path link reveals the app (launcher fake) | pass | not run | not run | 2026-11-28 |
+| s new 02 o1 s new 02 c01 s new 02 p1 permission ffmpeg and hotkey rows open system settings opens the pane | S-NEW-02, F-NEW-02 | Settings > Checklist lists screen recording, accessibility, input monitoring (fake permissions); Open System Settings records the `x-apple.systempreferences:` ScreenCapture URL on the launcher fake (macOS only) | pass | not run | not run | 2026-11-29 |
+| s shell 06 a1 every link is a named button reachable with tab | S-SHELL-06 | Every About link is a named button; Tab reaches them | pass | not run | not run | 2026-11-29 |
+| s shell 06 c02 s shell 06 c04 team and links sections each link goes to its page | S-SHELL-06 | Website link reaches the launcher as a URL (skipped in `$TS`; run here because the launcher recorder exists) | pass | not run | not run | 2026-11-29 |
+| s shell 06 c03 the update panel ends in one of the designed states with its text | S-SHELL-06 | The probe ends in the status line or the update link, with text (real network in the e2e build until R10) | pass | not run | not run | 2026-11-29 |
+| s shell 06 o1 s shell 06 w1 s shell 06 c01 opens from the navigation brand panel with version and copyright | S-SHELL-06 | About opens from the navigation: version, commit, platform and copyright. The window is 520×420, not the `$TS` 920×540 (deviation, see handoff R5-15) | pass | not run | not run | 2026-11-29 |
+| s shell 07 a1 esc on the confirmation cancels without uploading | S-SHELL-07 | Upload asks first; Esc cancels the confirmation and nothing is uploaded | pass | not run | not run | 2026-11-29 |
+| s shell 07 c01 s shell 07 c02 loaded components appends the runtime versions copy all puts the whole log on the clipboard | S-SHELL-07 | Loaded components appends the build line; Copy all puts the whole log on the platform clipboard | pass | not run | not run | 2026-11-29 |
+| s shell 07 c03 s shell 07 c06 open log file opens the log the startup path link reveals the app | S-SHELL-07 | Open log file opens the Logs folder; the startup path link reveals the app (launcher fake) | pass | not run | not run | 2026-11-29 |
 | s shell 07 c04 s shell 07 c07 upload log asks first upload sends the log as a text task | S-SHELL-07 | Confirmation, then a text upload. Ignored: the text upload task arrives with R7-13 | not run | not run | not run | |
-| s shell 07 o1 s shell 07 w1 s shell 07 c05 opens from debug show debug log new lines arrive live | S-SHELL-07 | Debug > Show debug log opens the window (800×500, not the `$TS` 850×600); new lines arrive live | pass | not run | not run | 2026-11-28 |
+| s shell 07 o1 s shell 07 w1 s shell 07 c05 opens from debug show debug log new lines arrive live | S-SHELL-07 | Debug > Show debug log opens the window (800×500, not the `$TS` 850×600); new lines arrive live | pass | not run | not run | 2026-11-29 |
 
 ## shell-main-window  (Rust: apps/desktop/tests/e2e/shell_main_window.rs · card R5-20 · $TS: apps/desktop/e2e/shell-main-window.test.ts)
 
@@ -1122,34 +1173,34 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | s shell 01 k02 k15 enter copy and command shortcuts act on the selection | S-SHELL-01 | Shortcuts on the selection. Ignored: needs capture fake (R5-10), clipboard and opener fakes | not run | not run | not run | |
 | s shell 01 m01 m28 the context menu of an image file lists the applicable entries in order the background menu clears | S-SHELL-01 | Tile menu order. Ignored: needs capture fake (R5-10) and thumbnails (R5-09 follow-up) | not run | not run | not run | |
 | s shell 01 m29 dragging a tile starts an os file drag of its file | S-SHELL-01 | OS file drag. Ignored: needs capture fake (R5-10) and an OS drag observation | not run | not run | not run | |
-| s shell 01 o1 s shell 01 w1 opens 900 720 at least 760 wide resizable titled sharex | S-SHELL-01 | Title "ShareX", content ≈892×712 (900×720 window). PARTIAL: the native min width 760 and resizability are not observable | pass | not run | not run | 2026-11-28 |
+| s shell 01 o1 s shell 01 w1 opens 900 720 at least 760 wide resizable titled sharex | S-SHELL-01 | Title "ShareX", content ≈892×712 (900×720 window). PARTIAL: the native min width 760 and resizability are not observable | pass | not run | not run | 2026-11-29 |
 | s shell 02 c07 an after capture checkbox is saved to the default task settings | S-SHELL-02 | Checkbox saved. Ignored: no intent writing default task settings (R5-09 follow-up) | not run | not run | not run | |
 | s shell 02 c16 s shell 02 c18 history opens s hist 01 about opens s shell 06 | S-SHELL-02 | History and About windows open. Ignored: History not registered (R7-14); About is covered in shell-app-windows | not run | not run | not run | |
-| s shell 02 o1 s shell 02 c01 c18 the navigation lists every entry submenus open with their items | S-SHELL-02 | Entries in order, entry ids, Capture items, Debug submenu opens (entries enabled: capabilities fix) | pass | not run | not run | 2026-11-28 |
+| s shell 02 o1 s shell 02 c01 c18 the navigation lists every entry submenus open with their items | S-SHELL-02 | Entries in order, entry ids, Capture items, Debug submenu opens (entries enabled: capabilities fix) | pass | not run | not run | 2026-11-29 |
 
 ## shell-quick-windows  (Rust: apps/desktop/tests/e2e/shell_quick_windows.rs · card R5-20 · $TS: apps/desktop/e2e/shell-quick-windows.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| c01 c02 a click on a button runs its job the separator entry draws a divider | S-SHELL-09 | Button runs its job; divider. Ignored: toolbar not built (R9-07) | not run | not run | not run | |
+| c01 c02 a click on a button runs its job the separator entry draws a divider | S-SHELL-09 | Button runs its job; divider. Ignored: toolbar not built (R9-07) | fail | not run | not run | 2026-11-29 |
 | c01 text dropped on the window is uploaded as text | S-SHELL-11 | BLOCKED: waits for R7-13 (drop window) | not run | not run | not run | |
 | c02 an empty drop uploads nothing | S-SHELL-11 | BLOCKED: waits for R7-13 (drop window) | not run | not run | not run | |
-| c02 c03 c04 c05 c06 add creates a named item move reorders remove deletes reset restores the defaults | S-SHELL-13 | Item add/move/remove/reset. Ignored: editor not built (R9-07) | not run | not run | not run | |
-| c02 move down reorders and saves the list at once the strip follows | S-SHELL-10 | Move down saves at once. Ignored: toolbar editor not built (R9-07) | not run | not run | not run | |
-| c03 c04 add offers every job in a menu and inserts the chosen one after the selection remove and delete take rows out | S-SHELL-10 | Add menu, insert, remove, delete. Ignored: toolbar editor not built (R9-07) | not run | not run | not run | |
-| c03 the context menu has the lock stay on top run at start up edit and close entries | S-SHELL-09 | Context menu entries. Ignored: toolbar not built (R9-07) | not run | not run | not run | |
+| c02 c03 c04 c05 c06 add creates a named item move reorders remove deletes reset restores the defaults | S-SHELL-13 | Item add/move/remove/reset. Ignored: editor not built (R9-07) | fail | not run | not run | 2026-11-29 |
+| c02 move down reorders and saves the list at once the strip follows | S-SHELL-10 | Move down saves at once. Ignored: toolbar editor not built (R9-07) | fail | not run | not run | 2026-11-29 |
+| c03 c04 add offers every job in a menu and inserts the chosen one after the selection remove and delete take rows out | S-SHELL-10 | Add menu, insert, remove, delete. Ignored: toolbar editor not built (R9-07) | fail | not run | not run | 2026-11-29 |
+| c03 the context menu has the lock stay on top run at start up edit and close entries | S-SHELL-09 | Context menu entries. Ignored: toolbar not built (R9-07) | fail | not run | not run | 2026-11-29 |
 | c05 close closes the editor window | S-SHELL-10 | Close closes the editor. Ignored: toolbar editor not built (R9-07) | not run | not run | not run | |
-| c07 the item dialog s cancel adds nothing | S-SHELL-13 | Cancel adds nothing. Ignored: editor not built (R9-07) | not run | not run | not run | |
+| c07 the item dialog s cancel adds nothing | S-SHELL-13 | Cancel adds nothing. Ignored: editor not built (R9-07) | fail | not run | not run | 2026-11-29 |
 | o1 c01 c02 lists the presets as buttons plus continue and cancel continue keeps the configured flags | S-SHELL-12 | Preset buttons, Continue, Cancel. Ignored: quick task menu not built (R5-12) | not run | not run | not run | |
-| o1 c01 c06 lists the quick tasks reset asks first and cancel keeps the list | S-SHELL-13 | Reset asks first. Ignored: editor not built (R9-07) | not run | not run | not run | |
-| o1 c01 lists one row per entry move up and move down are enabled only where they can act | S-SHELL-10 | Row per entry, move buttons enabled where they can act. Ignored: toolbar editor not built (R9-07) | not run | not run | not run | |
+| o1 c01 c06 lists the quick tasks reset asks first and cancel keeps the list | S-SHELL-13 | Reset asks first. Ignored: editor not built (R9-07) | fail | not run | not run | 2026-11-29 |
+| o1 c01 lists one row per entry move up and move down are enabled only where they can act | S-SHELL-10 | Row per entry, move buttons enabled where they can act. Ignored: toolbar editor not built (R9-07) | fail | not run | not run | 2026-11-29 |
 
 ## shell-toast  (Rust: apps/desktop/tests/e2e/shell_toast.rs · card R5-19 · $TS: apps/desktop/e2e/shell-toast.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
 | a left click runs the configured action close notification closes the toast | S-SHELL-08, S-COM-10, F-CAP-02, F-TASK-12 | Ignored: the toast click actions are not wired to the shell yet and the toast log fake does not exist: B-30 (windows follow-up) | not run | not run | not run | |
-| ends by itself after the duration and the fade | S-SHELL-08, S-COM-10, F-CAP-02, F-TASK-12 | c02: ends by itself after the duration and the fade | pass | not run | not run | 2026-11-28 |
+| ends by itself after the duration and the fade | S-SHELL-08, S-COM-10, F-CAP-02, F-TASK-12 | c02: ends by itself after the duration and the fade | pass | not run | not run | 2026-11-29 |
 | shows the title and text of the tip under both the toast and its alias root | S-SHELL-08, S-COM-10, F-CAP-02, F-TASK-12 | Ignored: the toast viewport exposes no widget tree to the control channel: B-30 (windows follow-up) must make it inspectable | not run | not run | not run | 2026-11-27 |
 | while the pointer is over the toast the timer is paused leaving restarts it | S-SHELL-08, S-COM-10, F-CAP-02, F-TASK-12 | Ignored: the toast's own hover cannot be addressed over the control channel yet: B-30 (windows follow-up) must add a toast pointer hook | not run | not run | not run | |
 
@@ -1169,7 +1220,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | f ui 06 s shell 04 m05 s shell 04 m07 a checkbox and a destination radio change the default task settings | F-UI-06, S-SHELL-04 | Tray checkbox/radio saved. Ignored: no intent writing default task settings (R5-09 follow-up) | not run | not run | not run | |
 | f ui 12 fs 19 08 f task 09 fs 07 06 s shell 04 c01 s shell 04 s02 the icon shows with tooltip sharex the white variant follows the setting progress shows while a task runs | F-UI-12, S-SHELL-04 | Tray icon state. Ignored: no tray-state observation method (R5-09 follow-up) | not run | not run | not run | |
 | f ui 13 s shell 04 c02 left click runs trayleftclickaction middle click traymiddleclickaction | F-UI-13, S-SHELL-04 | Click actions. Ignored: no middle click, TrayLeftClickAction unread (R5-09 follow-up) | not run | not run | not run | |
-| f ui 14 f ui 02 f ui 03 f ui 06 f hk 11 s shell 04 o1 s shell 04 n1 s shell 04 m01 m21 the tray menu lists every entry of the design in order | F-UI-14, S-SHELL-04 | Top-level order and the Capture/delay/Upload/Tools submenus via `tray.menu`. PARTIAL: no Recent items, no separators, wording differs, no monitor names | pass | not run | not run | 2026-11-28 |
+| f ui 14 f ui 02 f ui 03 f ui 06 f hk 11 s shell 04 o1 s shell 04 n1 s shell 04 m01 m21 the tray menu lists every entry of the design in order | F-UI-14, S-SHELL-04 | Top-level order and the Capture/delay/Upload/Tools submenus via `tray.menu`. PARTIAL: no Recent items, no separators, wording differs, no monitor names | pass | not run | not run | 2026-11-29 |
 | fs 19 02 s shell 04 s01 with uploads disabled the upload entries are disabled not removed | FS-19-02, S-SHELL-04 | Upload rows disabled. Ignored: no DisableUpload in the menu data (R5-09 follow-up) | not run | not run | not run | |
 | s new 05 c01 a dock icon click activate shows the hidden main window | S-NEW-05 | Activate shows the window. Ignored: channel cannot send an activate event (R5-09 follow-up) | not run | not run | not run | |
 | s new 05 m01 s new 05 m07 about sharex opens the about window help items open the web pages | S-NEW-05 | macOS app menu About/Help. Ignored: menu model not installed on NSMenu (R5-09 follow-up), About R5-15 | not run | not run | not run | |
@@ -1178,14 +1229,14 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | s shell 04 m08 m16 s shell 04 m19 s shell 04 m20 commands open their windows the folder and the toolbar | S-SHELL-04 | Tray commands open windows. Ignored: windows not registered (R5-13, R5-14, R7-14, R9-07) | not run | not run | not run | |
 | s shell 04 m11 s shell 04 s03 disable hotkeys turns into enable hotkeys and back | S-SHELL-04 | Label toggles. Ignored: no intent, tray not rebuilt on hotkey state change (B-18) | not run | not run | not run | |
 | s shell 04 m18 recent items lists the last task with copy and open | S-SHELL-04 | Recent items. Ignored: no Recent items entry, no task (R5-10, R5-09 follow-up) | not run | not run | not run | |
-| s shell 04 m21 show sharex keeps the main window reachable | S-SHELL-04 | ADDITION (not a `$TS` case wording): `tray.pick show-sharex` keeps the main window drawn; tests the `tray.pick` hook | pass | not run | not run | 2026-11-28 |
+| s shell 04 m21 show sharex keeps the main window reachable | S-SHELL-04 | ADDITION (not a `$TS` case wording): `tray.pick show-sharex` keeps the main window drawn; tests the `tray.pick` hook | pass | not run | not run | 2026-11-29 |
 | s shell 04 p1 showtray off removes the icon the main window stays reachable | S-SHELL-04 | Icon removed. Ignored: no tray visibility observation (R5-09 follow-up) | not run | not run | not run | |
 
 ## smoke  (Rust: apps/desktop/tests/e2e/smoke.rs · card R5-16 · $TS: apps/desktop/e2e/smoke.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| starts with an empty personal folder and shows the main window | F-APP-01 FS-01-01 | launch: starts with an empty personal folder and shows the main window (tray menu and default hotkeys: B-18) | pass | not run | not run | 2026-11-28 |
+| starts with an empty personal folder and shows the main window | F-APP-01 FS-01-01 | launch: starts with an empty personal folder and shows the main window (tray menu and default hotkeys: B-18) | pass | not run | not run | 2026-11-29 |
 | printscreen on one display saves the exact pixels of the fixture | F-CAP-01 FS-05-01 | Ignored: needs the display fake (SHAREX_E2E_FAKE_CAPTURE, R5-13) and the capture pipeline | not run | not run | not run | |
 | two displays with different scale factors are stitched into one virtual screen | F-CAP-01 FS-05-01 | Ignored: needs the display fake (SHAREX_E2E_FAKE_CAPTURE, R5-13) and the capture pipeline | not run | not run | not run | |
 | a drag on the overlay saves exactly the selected rectangle and the rectangle is remembered | F-RGN-02 FS-05-03 | Ignored: needs the region overlay (B-24) and the display fake | not run | not run | not run | |
@@ -1343,13 +1394,20 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a capture uploads and the url reaches clipboard and history | | | pass | not run | not run | 2026-11-29 |
+| a failing upload keeps the file and copies nothing | | | pass | not run | not run | 2026-11-29 |
+| the clipboard upload window previews the clipboard text | | | pass | not run | not run | 2026-11-29 |
+| the response window shows the host answer of a finished upload | | | pass | not run | not run | 2026-11-29 |
+| the shorten url window opens when the clipboard holds no url | | | pass | not run | not run | 2026-11-29 |
+| the text upload job without text opens the text window | | | pass | not run | not run | 2026-11-29 |
+| the url upload job without a url opens the url window | | | pass | not run | not run | 2026-11-29 |
+| upload in the clipboard window sends the text | | | pass | not run | not run | 2026-11-29 |
 
 ## visual-capture  (Rust: apps/desktop/tests/e2e/visual_capture.rs · card R5-18 · $TS: apps/desktop/e2e/visual-capture.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| s cap 01 region capture overlay | | | pass | not run | not run | 2026-11-28 |
+| s cap 01 region capture overlay | | | fail | not run | not run | 2026-11-29 |
 
 ## visual-common  (Rust: apps/desktop/tests/e2e/visual_common.rs · card R5-16 · $TS: apps/desktop/e2e/visual-common.test.ts)
 
@@ -1376,18 +1434,18 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| s ed 01 editor with a rectangle s ed 04 exit confirmation | | | fail | not run | not run | 2026-11-28 |
-| s ed 02 start screen and s ed 03 new image | | | fail | not run | not run | 2026-11-28 |
+| s ed 01 editor with a rectangle s ed 04 exit confirmation | | | fail | not run | not run | 2026-11-29 |
+| s ed 02 start screen and s ed 03 new image | | | fail | not run | not run | 2026-11-29 |
 | s ed 05 insert image and s ed 06 emoji picker | | | not run | not run | not run | |
-| s ed 07 effect parameter dialog | | | fail | not run | not run | 2026-11-28 |
-| s ed 08 toolbar customization | | | fail | not run | not run | 2026-11-28 |
+| s ed 07 effect parameter dialog | | | fail | not run | not run | 2026-11-29 |
+| s ed 08 toolbar customization | | | fail | not run | not run | 2026-11-29 |
 | the image viewer on a grey picture | | | not run | not run | not run | |
 | the startup window a pinned picture and its options | | | not run | not run | not run | |
 | the window with one effect the packager and the clear confirmation | | | not run | not run | not run | |
-| s ed 05 insert image s ed 06 emoji picker | | | fail | not run | not run | 2026-11-28 |
-| s fx 01 the window s fx 02 the packager s fx 03 the clear confirmation | | | fail | not run | not run | 2026-11-28 |
-| s pin 01 startup s pin 02 pinned picture s pin 03 options | | | fail | not run | not run | 2026-11-28 |
-| s view 01 the image viewer on a grey picture | | | fail | not run | not run | 2026-11-28 |
+| s ed 05 insert image s ed 06 emoji picker | | | fail | not run | not run | 2026-11-29 |
+| s fx 01 the window s fx 02 the packager s fx 03 the clear confirmation | | | fail | not run | not run | 2026-11-29 |
+| s pin 01 startup s pin 02 pinned picture s pin 03 options | | | fail | not run | not run | 2026-11-29 |
+| s view 01 the image viewer on a grey picture | | | fail | not run | not run | 2026-11-29 |
 
 ## visual-history  (Rust: apps/desktop/tests/e2e/visual_history.rs · card R7-17 · $TS: apps/desktop/e2e/visual-history.test.ts)
 
@@ -1428,10 +1486,10 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| s shell 01 main window with its hotkey empty state | D20, S-SHELL-01 | Screenshot equals the dark baseline (light waits for theme follow-setting) | pass | not run | not run | 2026-11-28 |
+| s shell 01 main window with its hotkey empty state | D20, S-SHELL-01 | Screenshot equals the dark baseline (light waits for theme follow-setting) | pass | not run | not run | 2026-11-29 |
 | s shell 01a main window with thumbnails | D20, S-SHELL-01a | Ignored: needs capture fake (R5-10) | not run | not run | not run | |
-| s shell 02 navigation rail | D20, S-SHELL-02 | Screenshot equals the dark baseline | pass | not run | not run | 2026-11-28 |
-| s shell 03 tools flyout | D20, S-SHELL-03 | Screenshot with the Tools grid open equals the dark baseline | pass | not run | not run | 2026-11-28 |
+| s shell 02 navigation rail | D20, S-SHELL-02 | Screenshot equals the dark baseline | pass | not run | not run | 2026-11-29 |
+| s shell 03 tools flyout | D20, S-SHELL-03 | Screenshot with the Tools grid open equals the dark baseline | fail | not run | not run | 2026-11-29 |
 | s shell 05 start screen | D20, S-SHELL-05 | Ignored: baseline not recorded; the window is covered by unit tests (R5-15) | not run | not run | not run | |
 | s shell 06 about | D20, S-SHELL-06 | Ignored: About baseline not recorded (R5-15) | not run | not run | not run | |
 | s shell 07 debug log | D20, S-SHELL-07 | Ignored: debug log baseline not recorded (R5-15) | not run | not run | not run | |
@@ -1605,13 +1663,13 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the tray row opens the settings window on the general page | S-SET-01 | window opens on General | pass | not run | not run | 2026-11-28 |
-| a checkbox change is saved to the application config | S-SET-01 | ApplicationConfig.json holds the new value | pass | not run | not run | 2026-11-28 |
-| the export button opens the backup dialog and close closes it | S-NEW-03 | dialog viewport opens and closes | pass | not run | not run | 2026-11-28 |
-| the import existing button opens the wizard | S-NEW-03 | wizard viewport opens | pass | not run | not run | 2026-11-28 |
-| the integration page lists the os integrations | F-SET-14 | five toggles present | pass | not run | not run | 2026-11-28 |
-| the thumbnail size editor is shown and its value is saved | F-SET-14 | boxes and Reset shown, object saved | pass | not run | not run | 2026-11-28 |
-| a clipboard format is added with a variable and removed | F-SET-14 | row saved as `$url`, then removed | pass | not run | not run | 2026-11-28 |
+| the tray row opens the settings window on the general page | S-SET-01 | window opens on General | pass | not run | not run | 2026-11-29 |
+| a checkbox change is saved to the application config | S-SET-01 | ApplicationConfig.json holds the new value | pass | not run | not run | 2026-11-29 |
+| the export button opens the backup dialog and close closes it | S-NEW-03 | dialog viewport opens and closes | pass | not run | not run | 2026-11-29 |
+| the import existing button opens the wizard | S-NEW-03 | wizard viewport opens | pass | not run | not run | 2026-11-29 |
+| the integration page lists the os integrations | F-SET-14 | five toggles present | pass | not run | not run | 2026-11-29 |
+| the thumbnail size editor is shown and its value is saved | F-SET-14 | boxes and Reset shown, object saved | pass | not run | not run | 2026-11-29 |
+| a clipboard format is added with a variable and removed | F-SET-14 | row saved as `$url`, then removed | pass | not run | not run | 2026-11-29 |
 | restart now relaunches (app_lifecycle) | S-SET-01 | quit with relaunch request | pass | not run | not run | 2026-11-27 |
 
 Flake root cause: debounced saves are kernel timers fired once per frame; an idle shell requested no repaint for the
@@ -1621,25 +1679,25 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the navigation opens the hotkey settings window | S-SET-03, F-UI-19, F-HK-01 | window opens with the Add and Reset buttons | pass | not run | not run | 2026-11-28 |
-| adding a hotkey lists a new row | S-SET-03, F-UI-19, F-HK-01 | Add draws the new row's job button | pass | not run | not run | 2026-11-28 |
-| the navigation opens the task settings window | S-SET-02, F-UI-19, F-WF-04 | window opens with the page tree and its search box | pass | not run | not run | 2026-11-28 |
-| the action editor saves a program after approval | S-SET-02a, F-UI-19, F-ACT-01 | empty save keeps the editor open; valid save asks for approval (RF-24); ApplicationConfig.json holds the program | pass | not run | not run | 2026-11-28 |
+| the navigation opens the hotkey settings window | S-SET-03, F-UI-19, F-HK-01 | window opens with the Add and Reset buttons | pass | not run | not run | 2026-11-29 |
+| adding a hotkey lists a new row | S-SET-03, F-UI-19, F-HK-01 | Add draws the new row's job button | pass | not run | not run | 2026-11-29 |
+| the navigation opens the task settings window | S-SET-02, F-UI-19, F-WF-04 | window opens with the page tree and its search box | pass | not run | not run | 2026-11-29 |
+| the action editor saves a program after approval | S-SET-02a, F-UI-19, F-ACT-01 | empty save keeps the editor open; valid save asks for approval (RF-24); ApplicationConfig.json holds the program | pass | not run | not run | 2026-11-29 |
 
 ## editor-start  (Rust: apps/desktop/tests/e2e/editor_start.rs · card R6-04 · Rust-only: the $TS start cases live in editor-start-and-dialogs)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the editor job without a file shows the start screen | S-ED-01, F-ED-01 | the entries New, Open, Clipboard, URL and Exit are drawn; editor.close removes them | pass | not run | not run | 2026-11-28 |
-| new image opens the size dialog | S-ED-03, F-ED-01 | clicking New draws the width field of the dialog | pass | not run | not run | 2026-11-28 |
-| a text file is refused | F-ED-01 | editor.open on a .txt fails and no canvas is drawn | pass | not run | not run | 2026-11-28 |
+| the editor job without a file shows the start screen | S-ED-01, F-ED-01 | the entries New, Open, Clipboard, URL and Exit are drawn; editor.close removes them | pass | not run | not run | 2026-11-29 |
+| new image opens the size dialog | S-ED-03, F-ED-01 | clicking New draws the width field of the dialog | pass | not run | not run | 2026-11-29 |
+| a text file is refused | F-ED-01 | editor.open on a .txt fails and no canvas is drawn | pass | not run | not run | 2026-11-29 |
 
 ## editor-toolbars  (Rust: apps/desktop/tests/e2e/editor_toolbars.rs · card R6-02 · Rust-only: the $TS toolbar cases live in editor-canvas)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a file opens the canvas with its bars | S-ED-02, F-ED-04 | the canvas, the File button and the bottom bar's Save are drawn | pass | not run | not run | 2026-11-28 |
-| a tool button click keeps the editor responsive | S-ED-02, F-ED-05 | clicking the Rectangle button leaves the canvas drawn | pass | not run | not run | 2026-11-28 |
+| a file opens the canvas with its bars | S-ED-02, F-ED-04 | the canvas, the File button and the bottom bar's Save are drawn | pass | not run | not run | 2026-11-29 |
+| a tool button click keeps the editor responsive | S-ED-02, F-ED-05 | clicking the Rectangle button leaves the canvas drawn | pass | not run | not run | 2026-11-29 |
 
 ## ocr-packs  (Rust: apps/desktop/tests/e2e/ocr_packs.rs · card R9-01 · port of $TS ocr-packs.test.ts)
 
@@ -1670,6 +1728,11 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 | ruler measures the stripe and box | S-TOOL-24 | ruler reports stripe and box size | pass | not run | not run | 2026-11-29 |
 | ruler drag, right-click remove and close | S-TOOL-24 | drag measures, right-click removes, Esc closes | pass | not run | not run | 2026-11-29 |
 | highlighter window opens and reports a refused start | S-TOOL-25 | macOS has no global mouse hook: refusal text shown | pass | not run | not run | 2026-11-29 |
+| the colour picker starts on red and hex fills the boxes | | | pass | not run | not run | 2026-11-29 |
+| the highlighter window opens and reports a refused start | | | pass | not run | not run | 2026-11-29 |
+| the ruler drag snaps and right click removes or closes | | | pass | not run | not run | 2026-11-29 |
+| the ruler measures the stripe and the box | | | pass | not run | not run | 2026-11-29 |
+| the screen picker copies the pixel under the pointer | | | pass | not run | not run | 2026-11-29 |
 
 ## tools-data-windows  (Rust: apps/desktop/tests/e2e/tools_data_windows.rs · card R9-04 · $TS: apps/desktop/e2e/tools-data.test.ts)
 
@@ -1683,6 +1746,14 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 | hash compare adds the second file | S-TOOL-20 | second row appears | pass | not run | not run | 2026-11-29 |
 | indexer lists the folder, honours depth | S-TOOL-21 | locked until a folder, text lists both files, depth 1 drops the nested one | pass | not run | not run | 2026-11-29 |
 | indexer Save as writes the listing | S-TOOL-21 | file written, notice "Saved." | pass | not run | not run | 2026-11-29 |
+| the hash window compare adds the second file | | | pass | not run | not run | 2026-11-29 |
+| the hash window hashes the job file and compares the target | | | pass | not run | not run | 2026-11-29 |
+| the indexer window lists the folder and honours the depth | | | pass | not run | not run | 2026-11-29 |
+| the indexer window saves the listing | | | pass | not run | not run | 2026-11-29 |
+| the metadata window reads the job file | | | pass | not run | not run | 2026-11-29 |
+| the metadata window starts empty and opens a file | | | pass | not run | not run | 2026-11-29 |
+| the qr window saves a png and scans it back | | | pass | not run | not run | 2026-11-29 |
+| the qr window starts empty and copies a typed code | | | pass | not run | not run | 2026-11-29 |
 
 ## tools-image-batch-windows  (Rust: apps/desktop/tests/e2e/tools_image_batch_windows.rs · card R9-05 · $TS: apps/desktop/e2e/tools-image.test.ts)
 
@@ -1697,6 +1768,15 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 | Splitter grid and tiles | S-TOOL-02 | grid fields, tiles written | pass | not run | not run | 2026-11-29 |
 | Comparer two pictures and similarity | S-TOOL-07 | asks for two, then similarity | pass | not run | not run | 2026-11-29 |
 | Icon converter sizes, depths, saves | S-TOOL-08 | six sizes, two depths, icon on disk | pass | not run | not run | 2026-11-29 |
+| the combiner needs two pictures | | | pass | not run | not run | 2026-11-29 |
+| the comparer shows the similarity | | | pass | not run | not run | 2026-11-29 |
+| the converter shows png options and converts | | | pass | not run | not run | 2026-11-29 |
+| the icon converter saves an icon | | | pass | not run | not run | 2026-11-29 |
+| the resizer removes the selected row | | | pass | not run | not run | 2026-11-29 |
+| the resizer resizes the listed picture | | | pass | not run | not run | 2026-11-29 |
+| the splitter splits into tiles | | | pass | not run | not run | 2026-11-29 |
+| the thumbnailer writes a thumbnail | | | pass | not run | not run | 2026-11-29 |
+| the watermark switches cards | | | pass | not run | not run | 2026-11-29 |
 
 ## video-tools  (Rust: apps/desktop/tests/e2e/video_tools.rs · card R8-10 · $TS: cov-b-video-converter, cov-b-video-thumbnailer, cov-b-video-trimmer, cov-b-video-player, cov-b-gif-maker, cov-b-gif-trimmer; 6 of the $TS cases ported, the rest not run)
 

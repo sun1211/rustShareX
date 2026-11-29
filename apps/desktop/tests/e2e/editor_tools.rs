@@ -1,5 +1,6 @@
 //! Port of `$TS` `editor-tools` e2e (plan P4-02): tool buttons and hotkeys, the options bar writing the style and the saved
-//! options, undo and redo. The toolbar customization of the task settings window is ignored with its owner named.
+//! options, undo and redo. The toolbar customization of the task settings window has no test yet; it is listed in
+//! `E2E-REPORT.md` with its owner.
 #![cfg(feature = "e2e")]
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
@@ -72,11 +73,4 @@ fn tool_buttons_and_hotkeys_select_tools_the_options_bar_styles_the_next_shape_o
         })?;
         wait_id(&mut s.client, "tb-Rectangle")
     });
-}
-
-/// Covers: [F-ED-05][F-ED-06][F-ED-07][S-ED-01] the toolbar customization in the task settings hides a tool in the editor
-#[test]
-#[ignore = "owner: task-settings toolbar entry point (workflows t-toolbarItems custom row has no handler); the editor's dialog is covered by features/domain/editor/tests/bars_ui.rs"]
-fn the_toolbar_customization_in_the_task_settings_hides_a_tool_in_the_editor() {
-    panic!("the task settings window cannot open the toolbar dialog yet");
 }

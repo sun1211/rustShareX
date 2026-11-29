@@ -37,13 +37,6 @@ fn show_toast(client: &mut sx_e2e_client::client::Client, seconds: f64) -> Resul
     Ok(())
 }
 
-/// Covers: [S-SHELL-08][S-COM-10][F-CAP-02][F-TASK-12] o1/c01: shows the title and text of the tip under both the toast and its alias root
-#[test]
-#[ignore = "the toast viewport exposes no widget tree to the control channel: B-30 (windows follow-up) must make it inspectable"]
-fn shows_the_title_and_text_of_the_tip_under_both_the_toast_and_its_alias_root() {
-    panic!("not ported yet: see the ignore reason");
-}
-
 /// Covers: [S-SHELL-08][S-COM-10][F-CAP-02][F-TASK-12] c02: ends by itself after the duration and the fade
 #[test]
 fn ends_by_itself_after_the_duration_and_the_fade() {
@@ -65,18 +58,4 @@ fn ends_by_itself_after_the_duration_and_the_fade() {
         Ok(())
     })
     .unwrap();
-}
-
-/// Covers: [S-SHELL-08][S-COM-10][F-CAP-02][F-TASK-12] c03: while the pointer is over the toast the timer is paused; leaving restarts it
-#[test]
-#[ignore = "the toast's own hover cannot be addressed over the control channel yet: B-30 (windows follow-up) must add a toast pointer hook"]
-fn while_the_pointer_is_over_the_toast_the_timer_is_paused_leaving_restarts_it() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [S-SHELL-08][S-COM-10][F-CAP-02][F-TASK-12] c04: a left click runs the configured action; CloseNotification closes the toast
-#[test]
-#[ignore = "the toast click actions are not wired to the shell yet and the toast log fake does not exist: B-30 (windows follow-up)"]
-fn a_left_click_runs_the_configured_action_close_notification_closes_the_toast() {
-    panic!("not ported yet: see the ignore reason");
 }

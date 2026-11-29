@@ -3,7 +3,7 @@
 //!
 //! The toolbar, its editor and the quick task editor (R9-07) run on the live app. The editor's native close button
 //! cannot be pressed from the channel, the quick task menu waits for R5-12 and the drop window (S-SHELL-11) for
-//! R7-13: those cases keep their `$TS` name and stay `#[ignore]` with the reason.
+//! R7-13: those cases have no test yet and are listed in `E2E-REPORT.md` with their `$TS` name and the reason.
 #![cfg(feature = "e2e")]
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
@@ -32,7 +32,11 @@ fn command(s: &mut Session, id: &str, params: Value) -> Result<(), String> {
 
 /// Sets one application setting through the settings command.
 fn set(s: &mut Session, path: &str, value: Value) -> Result<(), String> {
-    command(s, "settings.set", json!({ "section": "application", "path": path, "value": value }))
+    command(
+        s,
+        "settings.set",
+        json!({ "section": "application", "path": path, "value": value }),
+    )
 }
 
 /// Waits until the node `id` of `viewport` is drawn.
@@ -40,8 +44,28 @@ fn wait_node(s: &mut Session, viewport: &str, id: &str) -> Result<Value, String>
     let found = wait_for(Duration::from_secs(20), id, || node(&mut s.client, viewport, id));
     // A miss reports the other drawn nodes to show what the window holds
     found.map_err(|e| {
-        let ids: Vec<String> = nodes_with(&mut s.client, viewport, "s-").iter().filter_map(|n| n["id"].as_str().map(str::to_owned)).collect();
-        let state = s.client.call("state.inspect", json!({})).map(|v| v["slices"].as_object().map(|m| m.iter().filter(|(k, _)| k.contains("oolbar") || k.contains("indow") || k.contains("hell")).map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join(" | ")).unwrap_or_default()).unwrap_or_default();
+        let ids: Vec<String> = nodes_with(&mut s.client, viewport, "s-")
+            .iter()
+            .filter_map(|n| n["id"].as_str().map(str::to_owned))
+            .collect();
+        let state = s
+            .client
+            .call("state.inspect", json!({}))
+            .map(|v| {
+                v["slices"]
+                    .as_object()
+                    .map(|m| {
+                        m.iter()
+                            .filter(|(k, _)| {
+                                k.contains("oolbar") || k.contains("indow") || k.contains("hell")
+                            })
+                            .map(|(k, v)| format!("{k}={v}"))
+                            .collect::<Vec<_>>()
+                            .join(" | ")
+                    })
+                    .unwrap_or_default()
+            })
+            .unwrap_or_default();
         format!("{e}; ids {ids:?}; state {state}")
     })
 }
@@ -82,7 +106,11 @@ fn open_strip(s: &mut Session) -> Result<(), String> {
 /// Opens the strip and then the editor through the strip's own context menu.
 fn open_editor(s: &mut Session) -> Result<(), String> {
     // 1. A short known list, 2. the strip, 3. the Edit… entry of the handle's context menu
-    set(s, "ActionsToolbarList", json!(["RectangleRegion", "PrintScreen", "None"]))?;
+    set(
+        s,
+        "ActionsToolbarList",
+        json!(["RectangleRegion", "PrintScreen", "None"]),
+    )?;
     open_strip(s)?;
     wait_node(s, "actions-toolbar", "s-at-handle")?;
     right_click(s, "actions-toolbar", "s-at-handle")?;
@@ -112,17 +140,27 @@ fn c01_c02_a_click_on_a_button_runs_its_job_the_separator_entry_draws_a_divider(
         set(s, "ActionsToolbarList", json!(["QRCode", "None", "HashCheck"]))?;
         open_strip(s)?;
         wait_node(s, "actions-toolbar", "s-at-job-QRCode")?;
-        check(count(s, "actions-toolbar", "s-at-job-") == 2, || "two job buttons".into())?;
-        check(count(s, "actions-toolbar", "s-at-separator-") == 1, || "one separator".into())?;
+        check(count(s, "actions-toolbar", "s-at-job-") == 2, || {
+            "two job buttons".into()
+        })?;
+        check(count(s, "actions-toolbar", "s-at-separator-") == 1, || {
+            "one separator".into()
+        })?;
         // 2. Clicking a button opens the tool window like the hotkey job
         click(&mut s.client, "actions-toolbar", "s-at-job-QRCode")?;
         wait_for(Duration::from_secs(20), "qr-code window", || {
-            s.client.inspect("qr-code").ok().filter(|t| t["nodes"].as_array().is_some_and(|n| !n.is_empty()))
+            s.client
+                .inspect("qr-code")
+                .ok()
+                .filter(|t| t["nodes"].as_array().is_some_and(|n| !n.is_empty()))
         })?;
         // 3. The second button runs its own job
         click(&mut s.client, "actions-toolbar", "s-at-job-HashCheck")?;
         wait_for(Duration::from_secs(20), "hash-checker window", || {
-            s.client.inspect("hash-checker").ok().filter(|t| t["nodes"].as_array().is_some_and(|n| !n.is_empty()))
+            s.client
+                .inspect("hash-checker")
+                .ok()
+                .filter(|t| t["nodes"].as_array().is_some_and(|n| !n.is_empty()))
         })
         .map(|_| ())
     })
@@ -138,8 +176,16 @@ fn c03_the_context_menu_has_the_lock_stay_on_top_run_at_start_up_edit_and_close_
         right_click(s, "actions-toolbar", "s-at-handle")?;
         wait_node(s, "actions-toolbar", "s-at-menu")?;
         // 2. Every entry of the design is present
-        for id in ["s-at-lock", "s-at-topmost", "s-at-startup", "s-at-edit", "s-at-close"] {
-            check(node(&mut s.client, "actions-toolbar", id).is_some(), || format!("entry {id}"))?;
+        for id in [
+            "s-at-lock",
+            "s-at-topmost",
+            "s-at-startup",
+            "s-at-edit",
+            "s-at-close",
+        ] {
+            check(node(&mut s.client, "actions-toolbar", id).is_some(), || {
+                format!("entry {id}")
+            })?;
         }
         Ok(())
     })
@@ -153,17 +199,30 @@ fn o1_c01_lists_one_row_per_entry_move_up_and_move_down_are_enabled_only_where_t
         open_editor(s)?;
         // 1. Three rows; nothing selected yet, so every row action is off
         wait_node(s, "actions-toolbar-editor", "s-te-row-2")?;
-        check(count(s, "actions-toolbar-editor", "s-te-row-") == 3, || "three rows".into())?;
+        check(count(s, "actions-toolbar-editor", "s-te-row-") == 3, || {
+            "three rows".into()
+        })?;
+        // Remove, Up and Down all need a selected row
         for id in ["s-te-remove", "s-te-up", "s-te-down"] {
-            check(!enabled(s, "actions-toolbar-editor", id), || format!("{id} off without a selection"))?;
+            check(!enabled(s, "actions-toolbar-editor", id), || {
+                format!("{id} off without a selection")
+            })?;
         }
         // 2. The first row cannot move up, the last cannot move down
         click(&mut s.client, "actions-toolbar-editor", "s-te-row-0")?;
-        wait_for(Duration::from_secs(10), "down on", || enabled(s, "actions-toolbar-editor", "s-te-down").then_some(()))?;
-        check(!enabled(s, "actions-toolbar-editor", "s-te-up"), || "first row cannot move up".into())?;
+        wait_for(Duration::from_secs(10), "down on", || {
+            enabled(s, "actions-toolbar-editor", "s-te-down").then_some(())
+        })?;
+        check(!enabled(s, "actions-toolbar-editor", "s-te-up"), || {
+            "first row cannot move up".into()
+        })?;
         click(&mut s.client, "actions-toolbar-editor", "s-te-row-2")?;
-        wait_for(Duration::from_secs(10), "up on", || enabled(s, "actions-toolbar-editor", "s-te-up").then_some(()))?;
-        check(!enabled(s, "actions-toolbar-editor", "s-te-down"), || "last row cannot move down".into())
+        wait_for(Duration::from_secs(10), "up on", || {
+            enabled(s, "actions-toolbar-editor", "s-te-up").then_some(())
+        })?;
+        check(!enabled(s, "actions-toolbar-editor", "s-te-down"), || {
+            "last row cannot move down".into()
+        })
     })
     .unwrap();
 }
@@ -176,10 +235,16 @@ fn c02_move_down_reorders_and_saves_the_list_at_once_the_strip_follows() {
         // 1. Move the first entry down by one
         wait_node(s, "actions-toolbar-editor", "s-te-row-0")?;
         click(&mut s.client, "actions-toolbar-editor", "s-te-row-0")?;
-        wait_for(Duration::from_secs(10), "down on", || enabled(s, "actions-toolbar-editor", "s-te-down").then_some(()))?;
+        wait_for(Duration::from_secs(10), "down on", || {
+            enabled(s, "actions-toolbar-editor", "s-te-down").then_some(())
+        })?;
         click(&mut s.client, "actions-toolbar-editor", "s-te-down")?;
         // 2. The saved list has the swapped order
-        saved(s, "ActionsToolbarList", &json!(["PrintScreen", "RectangleRegion", "None"]))?;
+        saved(
+            s,
+            "ActionsToolbarList",
+            &json!(["PrintScreen", "RectangleRegion", "None"]),
+        )?;
         // 3. The strip follows: its first button is the swapped one
         wait_for(Duration::from_secs(10), "strip order", || {
             let jobs = nodes_with(&mut s.client, "actions-toolbar", "s-at-job-");
@@ -187,7 +252,11 @@ fn c02_move_down_reorders_and_saves_the_list_at_once_the_strip_follows() {
         })?;
         // 4. Moving back up restores the order (the moved row stays selected)
         click(&mut s.client, "actions-toolbar-editor", "s-te-up")?;
-        saved(s, "ActionsToolbarList", &json!(["RectangleRegion", "PrintScreen", "None"]))
+        saved(
+            s,
+            "ActionsToolbarList",
+            &json!(["RectangleRegion", "PrintScreen", "None"]),
+        )
     })
     .unwrap();
 }
@@ -196,62 +265,42 @@ fn c02_move_down_reorders_and_saves_the_list_at_once_the_strip_follows() {
 #[test]
 fn c03_c04_add_offers_every_job_in_a_menu_and_inserts_the_chosen_one_after_the_selection_remove_and_delete_take_rows_out()
  {
-     run_test(&APP, &options(), "shell_quick_windows", "c03_c04", |s| {
-         open_editor(s)?;
-         let vp = "actions-toolbar-editor";
-         // 1. Add with the second row selected puts the chosen job right after it
-         wait_node(s, vp, "s-te-row-1")?;
-         click(&mut s.client, vp, "s-te-row-1")?;
-         click(&mut s.client, vp, "s-te-add")?;
-         wait_node(s, vp, "s-te-menu")?;
-         let choices = nodes_with(&mut s.client, vp, "s-te-choice-");
-         // The first choice that is not the separator
-         let job = choices
-             .iter()
-             .filter_map(|n| n["id"].as_str())
-             .map(|id| id.trim_start_matches("s-te-choice-").to_owned())
-             .find(|j| j != "None")
-             .ok_or("no job in the add menu")?;
-         click(&mut s.client, vp, &format!("s-te-choice-{job}"))?;
-         saved(s, "ActionsToolbarList", &json!(["RectangleRegion", "PrintScreen", job, "None"]))?;
-         check(count(s, vp, "s-te-row-") == 4, || "four rows after Add".into())?;
-         // 2. The new row is selected: Remove takes it out again
-         click(&mut s.client, vp, "s-te-remove")?;
-         saved(s, "ActionsToolbarList", &json!(["RectangleRegion", "PrintScreen", "None"]))?;
-         // 3. The Delete key removes the selected row too
-         click(&mut s.client, vp, "s-te-row-0")?;
-         key_in(&mut s.client, vp, "Delete", &[])?;
-         saved(s, "ActionsToolbarList", &json!(["PrintScreen", "None"]))
-     })
-     .unwrap();
-}
-
-/// Covers: [S-SHELL-10][F-UI-15] Close closes the editor window
-#[test]
-#[ignore = "the design has no in-page Close button and the channel cannot press the native window close button"]
-fn c05_close_closes_the_editor_window() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [S-SHELL-11][F-UI-16] text dropped on the window is uploaded as text
-#[test]
-#[ignore = "BLOCKED: waits for R7-13 (drop window)"]
-fn c01_text_dropped_on_the_window_is_uploaded_as_text() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [S-SHELL-11][F-UI-16] an empty drop uploads nothing
-#[test]
-#[ignore = "BLOCKED: waits for R7-13 (drop window)"]
-fn c02_an_empty_drop_uploads_nothing() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [S-SHELL-12][F-PIPE-01] lists the presets as buttons plus Continue and Cancel; Continue keeps the configured flags
-#[test]
-#[ignore = "the quick task menu is not built yet (R5-12)"]
-fn o1_c01_c02_lists_the_presets_as_buttons_plus_continue_and_cancel_continue_keeps_the_configured_flags() {
-    panic!("not ported yet: see the ignore reason");
+    run_test(&APP, &options(), "shell_quick_windows", "c03_c04", |s| {
+        open_editor(s)?;
+        let vp = "actions-toolbar-editor";
+        // 1. Add with the second row selected puts the chosen job right after it
+        wait_node(s, vp, "s-te-row-1")?;
+        click(&mut s.client, vp, "s-te-row-1")?;
+        click(&mut s.client, vp, "s-te-add")?;
+        wait_node(s, vp, "s-te-menu")?;
+        let choices = nodes_with(&mut s.client, vp, "s-te-choice-");
+        // The first choice that is not the separator
+        let job = choices
+            .iter()
+            .filter_map(|n| n["id"].as_str())
+            .map(|id| id.trim_start_matches("s-te-choice-").to_owned())
+            .find(|j| j != "None")
+            .ok_or("no job in the add menu")?;
+        click(&mut s.client, vp, &format!("s-te-choice-{job}"))?;
+        saved(
+            s,
+            "ActionsToolbarList",
+            &json!(["RectangleRegion", "PrintScreen", job, "None"]),
+        )?;
+        check(count(s, vp, "s-te-row-") == 4, || "four rows after Add".into())?;
+        // 2. The new row is selected: Remove takes it out again
+        click(&mut s.client, vp, "s-te-remove")?;
+        saved(
+            s,
+            "ActionsToolbarList",
+            &json!(["RectangleRegion", "PrintScreen", "None"]),
+        )?;
+        // 3. The Delete key removes the selected row too
+        click(&mut s.client, vp, "s-te-row-0")?;
+        key_in(&mut s.client, vp, "Delete", &[])?;
+        saved(s, "ActionsToolbarList", &json!(["PrintScreen", "None"]))
+    })
+    .unwrap();
 }
 
 /// Covers: [S-SHELL-13][F-PIPE-01] lists the quick tasks; Reset asks first and Cancel keeps the list
@@ -264,6 +313,7 @@ fn o1_c01_c06_lists_the_quick_tasks_reset_asks_first_and_cancel_keeps_the_list()
         wait_node(s, vp, "s-qt-row-0")?;
         let rows = count(s, vp, "s-qt-row-");
         check(rows > 0, || "the default list has rows".into())?;
+        // Edit, Remove, Up and Down all need a selected row
         for id in ["s-qt-edit", "s-qt-remove", "s-qt-up", "s-qt-down"] {
             check(!enabled(s, vp, id), || format!("{id} off without a selection"))?;
         }
@@ -271,7 +321,9 @@ fn o1_c01_c06_lists_the_quick_tasks_reset_asks_first_and_cancel_keeps_the_list()
         click(&mut s.client, vp, "s-qt-reset")?;
         wait_node(s, vp, "s-qt-confirm")?;
         click(&mut s.client, vp, "s-qt-confirm-cancel")?;
-        wait_for(Duration::from_secs(10), "confirm gone", || node(&mut s.client, vp, "s-qt-confirm").is_none().then_some(()))?;
+        wait_for(Duration::from_secs(10), "confirm gone", || {
+            node(&mut s.client, vp, "s-qt-confirm").is_none().then_some(())
+        })?;
         check(count(s, vp, "s-qt-row-") == rows, || "rows unchanged".into())
     })
     .unwrap();
@@ -298,15 +350,24 @@ fn c02_c03_c04_c05_c06_add_creates_a_named_item_move_reorders_remove_deletes_res
             .to_owned();
         click(&mut s.client, vp, &first)?;
         click(&mut s.client, vp, "s-qt-save")?;
-        wait_for(Duration::from_secs(10), "dialog closed", || node(&mut s.client, vp, "s-qt-dialog").is_none().then_some(()))?;
+        wait_for(Duration::from_secs(10), "dialog closed", || {
+            node(&mut s.client, vp, "s-qt-dialog").is_none().then_some(())
+        })?;
         wait_node(s, vp, &format!("s-qt-row-{defaults}"))?;
-        check(label(s, vp, &format!("s-qt-row-{defaults}")).contains("My quick save"), || "the new row names the task".into())?;
+        check(
+            label(s, vp, &format!("s-qt-row-{defaults}")).contains("My quick save"),
+            || "the new row names the task".into(),
+        )?;
         // 2. Move up puts the new item one row higher
         click(&mut s.client, vp, &format!("s-qt-row-{defaults}"))?;
-        wait_for(Duration::from_secs(10), "up on", || enabled(s, vp, "s-qt-up").then_some(()))?;
+        wait_for(Duration::from_secs(10), "up on", || {
+            enabled(s, vp, "s-qt-up").then_some(())
+        })?;
         click(&mut s.client, vp, "s-qt-up")?;
         wait_for(Duration::from_secs(10), "moved up", || {
-            label(s, vp, &format!("s-qt-row-{}", defaults - 1)).contains("My quick save").then_some(())
+            label(s, vp, &format!("s-qt-row-{}", defaults - 1))
+                .contains("My quick save")
+                .then_some(())
         })?;
         // 3. Edit renames it
         click(&mut s.client, vp, "s-qt-edit")?;
@@ -314,11 +375,15 @@ fn c02_c03_c04_c05_c06_add_creates_a_named_item_move_reorders_remove_deletes_res
         fill(&mut s.client, vp, "s-qt-name", "Renamed task")?;
         click(&mut s.client, vp, "s-qt-save")?;
         wait_for(Duration::from_secs(10), "renamed", || {
-            label(s, vp, &format!("s-qt-row-{}", defaults - 1)).contains("Renamed task").then_some(())
+            label(s, vp, &format!("s-qt-row-{}", defaults - 1))
+                .contains("Renamed task")
+                .then_some(())
         })?;
         // 4. Remove deletes it
         click(&mut s.client, vp, "s-qt-remove")?;
-        wait_for(Duration::from_secs(10), "removed", || (count(s, vp, "s-qt-row-") == defaults).then_some(()))?;
+        wait_for(Duration::from_secs(10), "removed", || {
+            (count(s, vp, "s-qt-row-") == defaults).then_some(())
+        })?;
         // 5. Add again then cancel, then Reset restores the default list
         click(&mut s.client, vp, "s-qt-add")?;
         wait_node(s, vp, "s-qt-dialog")?;
@@ -326,7 +391,9 @@ fn c02_c03_c04_c05_c06_add_creates_a_named_item_move_reorders_remove_deletes_res
         click(&mut s.client, vp, "s-qt-reset")?;
         wait_node(s, vp, "s-qt-confirm")?;
         click(&mut s.client, vp, "s-qt-confirm-reset")?;
-        wait_for(Duration::from_secs(10), "reset", || (count(s, vp, "s-qt-row-") == defaults).then_some(()))
+        wait_for(Duration::from_secs(10), "reset", || {
+            (count(s, vp, "s-qt-row-") == defaults).then_some(())
+        })
     })
     .unwrap();
 }
@@ -344,7 +411,9 @@ fn c07_the_item_dialog_s_cancel_adds_nothing() {
         wait_node(s, vp, "s-qt-dialog")?;
         fill(&mut s.client, vp, "s-qt-name", "Never saved")?;
         click(&mut s.client, vp, "s-qt-cancel")?;
-        wait_for(Duration::from_secs(10), "dialog closed", || node(&mut s.client, vp, "s-qt-dialog").is_none().then_some(()))?;
+        wait_for(Duration::from_secs(10), "dialog closed", || {
+            node(&mut s.client, vp, "s-qt-dialog").is_none().then_some(())
+        })?;
         // 2. The list is as before
         check(count(s, vp, "s-qt-row-") == rows, || "rows unchanged".into())
     })

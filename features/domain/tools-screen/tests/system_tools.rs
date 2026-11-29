@@ -30,6 +30,7 @@ fn win(id: &str, title: &str, process: &str, parent: Option<&str>) -> WindowInfo
 /// A service over a scripted desktop of Notepad, a titleless ghost and a minimised window.
 fn tools() -> (WindowToolsService, ScriptedWindowInspector, Arc<MemoryOptions>) {
     let desktop = ScriptedWindowInspector::new();
+    // Window 3 is minimised, so the borderless list must leave it out
     let mut minimized = win("3", "Hidden", "hidden", None);
     minimized.is_minimized = true;
     desktop.set_windows(
@@ -41,6 +42,7 @@ fn tools() -> (WindowToolsService, ScriptedWindowInspector, Arc<MemoryOptions>) 
         ],
         Some("1"),
     );
+    // The options store is shared with the caller so a test can read what the service saved
     let options = Arc::new(MemoryOptions::default());
     let service = WindowToolsService::new(
         Arc::new(desktop.clone()),
@@ -117,10 +119,14 @@ fn a_platform_refusal_carries_its_reason() {
         Arc::new(controller),
         Arc::new(MemoryOptions::default()),
     );
+    // The controller refuses, so the toggle must come back as an error with the reason
     let Err(message) = service.toggle_borderless("Notepad") else {
         panic!("the toggle must be refused");
     };
-    assert!(message.starts_with("Unable to toggle the selected window. "), "{message}");
+    assert!(
+        message.starts_with("Unable to toggle the selected window. "),
+        "{message}"
+    );
 }
 
 /// Covers: [F-T-24][FS-15-11][S-TOOL-22] a successful toggle remembers the title only when asked
@@ -170,10 +176,20 @@ fn an_inspection_lists_the_rows_and_copies_as_text() {
     let names: Vec<&str> = inspection.rows.iter().map(|r| r.name.as_str()).collect();
     assert_eq!(
         names,
-        ["Window handle", "Window title", "Process name", "Window rectangle", "Class name"]
+        [
+            "Window handle",
+            "Window title",
+            "Process name",
+            "Window rectangle",
+            "Class name"
+        ]
     );
     assert_eq!(inspection.rows[3].value, "X: 10 Y: 20 / Width: 300 Height: 200");
-    assert!(inspection.text.starts_with("Window handle: 1\nWindow title: Notepad"));
+    assert!(
+        inspection
+            .text
+            .starts_with("Window handle: 1\nWindow title: Notepad")
+    );
     assert!(!inspection.is_control);
     assert!(service.inspect("4").expect("the child exists").is_control);
     assert!(service.inspect("99").is_none());
@@ -216,6 +232,7 @@ fn viewer() -> (ClipboardViewerService, Arc<RecordingClipboard>) {
 fn png(width: u32, height: u32) -> Vec<u8> {
     let mut out = Vec::new();
     let mut encoder = png::Encoder::new(&mut out, width, height);
+    // 8-bit RGBA, all white: the content does not matter, only the header size the service reads
     encoder.set_color(png::ColorType::Rgba);
     encoder.set_depth(png::BitDepth::Eight);
     let mut writer = encoder.write_header().unwrap();
@@ -249,6 +266,7 @@ fn an_image_is_a_format_with_its_size() {
     let snapshot = service.snapshot();
     assert_eq!(snapshot.formats[0].id, "image");
     assert_eq!(snapshot.formats[0].detail, "Image / 2 × 3 px");
+    // The preview of an image format carries the picture's size
     let Preview::Image { width, height, .. } = service.preview("image") else {
         panic!("an image preview");
     };
@@ -323,6 +341,7 @@ fn monitor(probe: Arc<Scripted>) -> NetworkMonitorService {
         probe,
         Arc::new(move || {
             let mut t = ticks.lock().unwrap_or_else(PoisonError::into_inner);
+            // Each read of the clock is one second later than the last, so samples have distinct times
             *t += 1000;
             *t
         }),
@@ -405,7 +424,11 @@ fn choices_are_stored_and_pause_before_an_answer_says_paused() {
     service.set_range("session");
     let view = service.view();
     assert_eq!(
-        (view.target_id.as_str(), view.interval_id.as_str(), view.range_id.as_str()),
+        (
+            view.target_id.as_str(),
+            view.interval_id.as_str(),
+            view.range_id.as_str()
+        ),
         ("google", "10", "session")
     );
     // Begin marks the monitor running without starting the worker, so the answer cannot race

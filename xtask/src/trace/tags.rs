@@ -79,7 +79,43 @@ fn bracket_ids(line: &str) -> Vec<(String, bool)> {
     out
 }
 
+/// Ids read from `Covers:` comments that wait for the item they document.
+#[derive(Default)]
+struct Pending {
+    /// Exact ids queued since the last item.
+    ids: Vec<String>,
+    /// An `#[ignore]` attribute was seen since the last item: the test does not run, so it covers nothing.
+    ignored: bool,
+}
+
+/// Records the queued ids of one item for `rel`, unless the item is ignored; always empties the queue.
+fn commit(scan: &mut Scan, rel: &str, side: Side, pending: &mut Pending, ids_here: &mut Vec<String>) {
+    let queued = std::mem::take(&mut pending.ids);
+    let ignored = std::mem::take(&mut pending.ignored);
+    // An ignored test never runs, so a panic! stub or a placeholder body must not count as coverage.
+    if ignored {
+        return;
+    }
+    // Record each queued id under the side of the file.
+    for id in queued {
+        let entry = scan.tags.entry(id.clone()).or_default();
+        // Pick the list of the file side.
+        let list = match side {
+            Side::Unit => &mut entry.unit,
+            Side::E2e => &mut entry.e2e,
+            Side::Visual => &mut entry.visual,
+        };
+        // One file counts once per id.
+        if !list.iter().any(|f| f == rel) {
+            list.push(rel.to_owned());
+        }
+        ids_here.push(id);
+    }
+}
+
 /// Scans every `.rs` file below `root` (fixtures, target and spikes are skipped by the shared walker).
+///
+/// A tag on an `#[ignore]`d test earns no coverage: that test does not run in `cargo test` or `cargo xtask e2e`.
 pub fn scan(root: &Path) -> Result<Scan, String> {
     let mut files = Vec::new();
     collect_files(root, &mut files)?;
@@ -99,38 +135,44 @@ pub fn scan(root: &Path) -> Result<Scan, String> {
         let side = side_of(&rel);
         let mut tests = 0;
         let mut ids_here = Vec::new();
-        // Check each line for test items and tags.
+        let mut pending = Pending::default();
+        // Check each line for test items, attributes and tags.
         for line in text.lines() {
             let trimmed = line.trim_start();
-            // Count test items for `port-count`.
+            // Count test items for `port-count` (ignored ones too: only coverage is discounted).
             if trimmed.starts_with("#[test]") || trimmed.starts_with("#[test_case") {
                 tests += 1;
             }
-            // Only doc/line comments that say `Covers:` carry tags.
-            if !trimmed.starts_with("//") || !trimmed.contains("Covers:") {
+            // Comment lines sit above the item; only `Covers:` ones carry tags.
+            if trimmed.starts_with("//") {
+                // Queue the ids until the item below the comment shows whether it is ignored.
+                for (id, is_range) in bracket_ids(trimmed)
+                    .into_iter()
+                    .filter(|_| trimmed.contains("Covers:"))
+                {
+                    // A range tag claims many ids and earns none; it is refused even on an ignored test.
+                    if is_range {
+                        scan.ranges.push(format!("{rel}: [{id}]"));
+                    } else {
+                        pending.ids.push(id);
+                    }
+                }
                 continue;
             }
-            // Record each tagged id of the line.
-            for (id, is_range) in bracket_ids(trimmed) {
-                // A range tag claims many ids and earns none.
-                if is_range {
-                    scan.ranges.push(format!("{rel}: [{id}]"));
+            // Attributes sit between the comment and the item.
+            if trimmed.starts_with("#[") {
+                // `#[ignore]` and `#[ignore = "reason"]` mark the item below as not running.
+                pending.ignored |= trimmed.starts_with("#[ignore");
+                // A plain attribute keeps waiting for its item; a one-line item (`#[test] fn t() {}`) ends here.
+                if !trimmed.contains("fn ") {
                     continue;
                 }
-                let entry = scan.tags.entry(id.clone()).or_default();
-                // Pick the list of the file side.
-                let list = match side {
-                    Side::Unit => &mut entry.unit,
-                    Side::E2e => &mut entry.e2e,
-                    Side::Visual => &mut entry.visual,
-                };
-                // One file counts once per id.
-                if !list.contains(&rel) {
-                    list.push(rel.clone());
-                }
-                ids_here.push(id);
             }
+            // Any other line is the item (or code) the queued tags belong to.
+            commit(&mut scan, &rel, side, &mut pending, &mut ids_here);
         }
+        // Tags at the very end of a file belong to no item and count as before.
+        commit(&mut scan, &rel, side, &mut pending, &mut ids_here);
         // Remember per-file counts only for files that carry tags.
         if !ids_here.is_empty() {
             scan.test_counts.insert(rel.clone(), tests);
@@ -150,6 +192,74 @@ mod tests {
         assert_eq!(side_of("apps/desktop/tests/e2e/capture.rs"), Side::E2e);
         assert_eq!(side_of("apps/desktop/tests/e2e/visual/shell.rs"), Side::Visual);
         assert_eq!(side_of("features/capture/src/lib.rs"), Side::Unit);
+    }
+
+    /// Writes `text` as `rel` below a fresh temp root and scans it.
+    fn scan_text(tag: &str, rel: &str, text: &str) -> Scan {
+        // One folder per test so parallel tests never see each other's files
+        let root = std::env::temp_dir().join(format!("xtask-tags-{}-{tag}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let path = root.join(rel);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, text).unwrap();
+        let scan = scan(&root).unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+        scan
+    }
+
+    /// The ids that earned coverage, sorted.
+    fn covered(scan: &Scan) -> Vec<&str> {
+        scan.tags.keys().map(String::as_str).collect()
+    }
+
+    #[test]
+    fn an_ignored_test_earns_no_coverage() {
+        // Criterion (Stage A3): a `Covers:` tag on an `#[ignore]`d test does not count, whatever its body is.
+        let text = "/// Covers: [F-AAA-01]\n#[test]\n#[ignore = \"needs a hook\"]\nfn t() {\n    panic!(\"not ported yet\");\n}\n";
+        let scan = scan_text("ignored", "apps/desktop/tests/e2e/a.rs", text);
+        assert!(covered(&scan).is_empty(), "{:?}", covered(&scan));
+    }
+
+    #[test]
+    fn a_running_test_still_earns_coverage() {
+        // Criterion: the same test without `#[ignore]` keeps earning its E2E coverage.
+        let text = "/// Covers: [F-AAA-01]\n#[test]\nfn t() {}\n";
+        let scan = scan_text("running", "apps/desktop/tests/e2e/a.rs", text);
+        assert_eq!(covered(&scan), ["F-AAA-01"]);
+        assert_eq!(scan.tags["F-AAA-01"].e2e.len(), 1);
+    }
+
+    #[test]
+    fn ignore_is_found_before_test_and_across_a_wrapped_reason() {
+        // Criterion: attribute order and a reason wrapped over lines do not hide the `#[ignore]`.
+        let text =
+            "/// Covers: [F-AAA-01]\n#[ignore = \"a long reason \\\n    that wraps\"]\n#[test]\nfn t() {}\n";
+        let scan = scan_text("wrapped", "apps/desktop/tests/e2e/a.rs", text);
+        assert!(covered(&scan).is_empty(), "{:?}", covered(&scan));
+    }
+
+    #[test]
+    fn an_ignored_test_does_not_hide_its_neighbours() {
+        // Criterion: only the ignored test loses its tags; the tests before and after keep theirs, even one-liners.
+        let text = "/// Covers: [F-AAA-01]\n#[test] fn first() {}\n\n/// Covers: [F-AAA-02]\n#[test]\n#[ignore]\nfn second() {}\n\n/// Covers: [F-AAA-03]\n#[test]\nfn third() {}\n";
+        let scan = scan_text("neighbours", "crates/x/src/lib.rs", text);
+        assert_eq!(covered(&scan), ["F-AAA-01", "F-AAA-03"]);
+    }
+
+    #[test]
+    fn tags_outside_a_test_item_still_count() {
+        // Criterion: a file header or a comment above ordinary code keeps counting as before.
+        let text = "//! Covers: [F-AAA-01]\n\nuse std::fmt;\n\n// Covers: [F-AAA-02]\nconst X: u8 = 1;\n";
+        let scan = scan_text("header", "crates/x/src/lib.rs", text);
+        assert_eq!(covered(&scan), ["F-AAA-01", "F-AAA-02"]);
+    }
+
+    #[test]
+    fn ignored_tests_are_still_counted_as_tests() {
+        // Criterion: `port-count` keeps counting every `#[test]` item; only coverage is discounted.
+        let text = "/// Covers: [F-AAA-01]\n#[test]\nfn a() {}\n\n/// Covers: [F-AAA-02]\n#[test]\n#[ignore]\nfn b() {}\n";
+        let scan = scan_text("counts", "crates/x/src/lib.rs", text);
+        assert_eq!(scan.test_counts["crates/x/src/lib.rs"], 2);
     }
 
     #[test]

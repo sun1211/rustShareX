@@ -2,7 +2,7 @@
 //!
 //! The navigation and hotkey-tip case runs against the real window (its entries are enabled since the real
 //! capabilities feed the menu context). The settings and capture cases need the Capture submenu settings round trip
-//! and the capture fake (R5-10); they keep their `$TS` names and stay `#[ignore]`.
+//! and the capture fake (R5-10); they have no test yet and are listed in `E2E-REPORT.md` with their `$TS` names.
 #![cfg(feature = "e2e")]
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
@@ -56,18 +56,4 @@ fn opens_with_the_navigation_the_hotkey_tips_and_no_tiles() {
         Ok(())
     })
     .unwrap();
-}
-
-/// Covers: [S-SHELL-01][F-UI-08] the Capture submenu offers the cursor toggle and the delay radios; choosing a delay is saved and marked
-#[test]
-#[ignore = "the Capture submenu's cursor and delay choices have no settings round trip yet (R5-09 follow-up, task settings R5-14)"]
-fn the_capture_submenu_offers_the_cursor_toggle_and_the_delay_radios_choosing_a_delay_is_saved_and_marked() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [S-SHELL-01][F-UI-08] a capture appears as a tile; double click, the context menu and shortcuts act on its file
-#[test]
-#[ignore = "needs the display fake (SHAREX_E2E_FAKE_CAPTURE, R5-10), real thumbnails and the tile actions (R5-09 gaps)"]
-fn a_capture_appears_as_a_tile_double_click_the_context_menu_and_shortcuts_act_on_its_file() {
-    panic!("not ported yet: see the ignore reason");
 }

@@ -30,12 +30,14 @@ fn folder(name: &str) -> PathBuf {
 
 /// Runs `body` on a fresh app with mock providers.
 fn run(body: impl FnOnce(&mut Session) -> Result<(), String>) {
+    // Provider hosts are answered by the mock host the session starts
     let options = SessionOptions {
         app: env!("CARGO_BIN_EXE_sharex-desktop").into(),
         mock_providers: true,
         ..SessionOptions::default()
     };
     let mut s = Session::start(&options).unwrap();
+    // The app is closed whether the body passed or failed; the failure is reported after
     let outcome = body(&mut s);
     s.close();
     outcome.unwrap();
@@ -103,6 +105,7 @@ fn wait_file(path: &Path, ok: impl Fn(&[u8]) -> bool) -> Result<(), String> {
 fn solid_png() -> Vec<u8> {
     let mut out = Vec::new();
     let mut encoder = png::Encoder::new(&mut out, 8, 8);
+    // 8 × 8 pixels, 8-bit RGBA, one flat grey: only that a tool can decode it matters
     encoder.set_color(png::ColorType::Rgba);
     encoder.set_depth(png::BitDepth::Eight);
     encoder
@@ -134,9 +137,11 @@ fn the_qr_window_starts_empty_and_copies_a_typed_code() {
         // Scenario: the TS o1/c01/c02 steps 1-4
         open(s, "tools.qr.open", None, QR, "s-qr-content")?;
         wait_id(s, QR, "s-qr-empty")?;
+        // Without content the three outputs are locked
         for id in ["s-qr-copy", "s-qr-save", "s-qr-upload"] {
             wait_disabled(s, QR, id, true)?;
         }
+        // Typing makes a code, which unlocks Copy
         fill(&mut s.client, QR, "s-qr-content", "https://getsharex.com")?;
         wait_id(s, QR, "s-qr-preview")?;
         wait_disabled(s, QR, "s-qr-copy", false)?;
@@ -293,14 +298,17 @@ fn the_indexer_window_saves_the_listing() {
     run(|s| {
         // Scenario: the TS c02
         let dir = folder("indexer-save");
+        // A folder holding one known file is what the indexer lists
         let tree = dir.join("index-save");
         std::fs::create_dir_all(&tree).unwrap();
         std::fs::write(tree.join("gamma.txt"), "g").unwrap();
+        // Generate the plain-text listing and wait until it shows the file
         open(s, "tools.indexer.open", None, INDEXER, "s-ix-generate")?;
         click(&mut s.client, INDEXER, "s-ix-format-txt")?;
         fill(&mut s.client, INDEXER, "s-ix-folder", &tree.to_string_lossy())?;
         click(&mut s.client, INDEXER, "s-ix-generate")?;
         wait_where(s, INDEXER, "s-ix-source", |t| t.contains("gamma.txt"))?;
+        // Save as: the file dialog is answered with the target, then the file must hold the listing
         let target = dir.join("index-out.txt");
         answer(s, "save", &target)?;
         click(&mut s.client, INDEXER, "s-ix-save")?;

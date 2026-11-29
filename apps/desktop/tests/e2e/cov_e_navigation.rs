@@ -1,8 +1,8 @@
 //! Port of `$TS` `apps/desktop/e2e/cov-e-navigation.test.ts` (S-SHELL-02, S-SHELL-03, F-UI-08): the navigation flyouts.
 //!
 //! Opening, replacing, hovering, the window blur and closing (Escape, a press outside) run against the real window,
-//! driven by the channel's `ui.hoverId` and `ui.blur`. The Tools edit mode is a gap of R5-09; that case keeps its `$TS`
-//! name and stays `#[ignore]`.
+//! driven by the channel's `ui.hoverId` and `ui.blur`. The Tools edit mode is a gap of R5-09; that case has no test
+//! yet and is listed in `E2E-REPORT.md` with its `$TS` name.
 #![cfg(feature = "e2e")]
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 

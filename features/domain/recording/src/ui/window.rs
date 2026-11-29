@@ -10,13 +10,13 @@ use super::ffmpeg_prompt::{
 use super::model::{BarClock, BarInput, BarSettings, build_bar_view, build_border_view};
 use super::render::{BarAction, Look, render_bar, render_border};
 use super::setup::{SetupState, render_setup};
+use crate::commands::RecordingState;
 use crate::ffmpeg::state::{FfmpegState, Phase};
 use crate::hub::RecorderHub;
 use egui::{Color32, Context, Pos2, Stroke, StrokeKind, Ui, Vec2, ViewportBuilder, ViewportCommand};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use crate::commands::RecordingState;
 use sx_contracts::origin::Origin;
 use sx_contracts::os::Os;
 use sx_kernel::{ReadView, Request};
@@ -272,6 +272,16 @@ impl RecorderSetupWindow {
             loaded_opens: 0,
         }
     }
+
+    /// Starts the draft over from the recording's task settings when the bar was opened again.
+    fn reload_if_reopened(&mut self, rec: &RecordingState) {
+        // Only a changed open count reloads the draft; the user's edits survive every other frame
+        if rec.setup_opens == self.loaded_opens {
+            return;
+        }
+        self.loaded_opens = rec.setup_opens;
+        self.state = SetupState::new(crate::settings::setup_capture(&rec.setup_settings), None, false);
+    }
 }
 
 impl Default for RecorderSetupWindow {
@@ -284,11 +294,7 @@ impl WindowContent for RecorderSetupWindow {
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         // A new open starts from the task settings the recording was asked with
         if let Some(rec) = cx.view.get::<RecordingState>() {
-            // Only a changed open count reloads the draft
-            if rec.setup_opens != self.loaded_opens {
-                self.loaded_opens = rec.setup_opens;
-                self.state = SetupState::new(crate::settings::setup_capture(&rec.setup_settings), None, false);
-            }
+            self.reload_if_reopened(rec);
         }
         let look = Look {
             theme: cx.theme,

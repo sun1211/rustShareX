@@ -166,45 +166,6 @@ fn fs_02_02_the_wrong_typed_playsoundaftercapture_falls_back_to_its_default_alon
     outcome.unwrap();
 }
 
-/// Covers: [FS-02-12] the plaintext proxy password leaves the JSON for the secret store and is still in use
-#[test]
-#[ignore = "needs a secret-store read hook: B-19 follow-up (control hook `platform.fake.secrets`)"]
-fn fs_02_12_the_plaintext_proxy_password_leaves_the_json_for_the_secret_store_and_is_still_in_use() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [FS-02-05][F-SET-03] UseMachineSpecificUploadersConfig: UploadersConfig-<machine>.json is created from the shared file
-#[test]
-#[ignore = "needs the machine name of the e2e platform: B-29"]
-fn fs_02_05_f_set_03_usemachinespecificuploadersconfig_uploadersconfig_machine_json_is_created_from_the_shared_file()
- {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [FS-02-10][F-SET-04][F-SET-02] the custom hotkeys folder is loaded and saved; [FS-02-04] a default-using section is written as null
-#[test]
-#[ignore = "needs the hotkey settings document written by the app: B-17"]
-fn fs_02_10_f_set_04_f_set_02_the_custom_hotkeys_folder_is_loaded_and_saved_fs_02_04_a_default_using_section_is_written_as_null()
- {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [FS-02-03][F-SET-10][F-SET-11] saves go through a temp file and keep a per-save backup and one weekly backup
-#[test]
-#[ignore = "needs the backup naming of the settings store checked end to end: B-16 follow-up"]
-fn fs_02_03_f_set_10_f_set_11_saves_go_through_a_temp_file_and_keep_a_per_save_backup_and_one_weekly_backup()
-{
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [FS-02-06][F-SET-15] Export writes the archive; after a change, Import restores the exported file, keeps the old one and asks for a restart
-#[test]
-#[ignore = "needs a native file dialog answer hook (R5-13 gap): B-19 follow-up"]
-fn fs_02_06_f_set_15_export_writes_the_archive_after_a_change_import_restores_the_exported_file_keeps_the_old_one_and_asks_for_a_restart()
- {
-    panic!("not ported yet: see the ignore reason");
-}
-
 /// Covers: [FS-02-01][F-SET-06] a corrupt file falls back to .temp, then the per-save backup, then the newest weekly backup, then defaults
 #[test]
 fn fs_02_01_f_set_06_a_corrupt_file_falls_back_to_temp_then_the_per_save_backup_then_the_newest_weekly_backup_then_defaults()
@@ -267,13 +228,6 @@ fn fs_02_01_f_set_06_a_corrupt_file_falls_back_to_temp_then_the_per_save_backup_
         s.close();
         saved.unwrap();
     }
-}
-
-/// Covers: [FS-02-07][F-SET-17] the temp folder is deleted and only the newest N backups and logs are kept
-#[test]
-#[ignore = "needs the start-up cleanup run on the seeded folder: B-16 follow-up"]
-fn fs_02_07_f_set_17_the_temp_folder_is_deleted_and_only_the_newest_n_backups_and_logs_are_kept() {
-    panic!("not ported yet: see the ignore reason");
 }
 
 /// Covers: [F-SET-16] Reset settings deletes the files and loads the defaults

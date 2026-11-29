@@ -34,12 +34,14 @@ fn broken(body: &str, delay: Option<Duration>) -> MockReply {
 
 /// Runs `body` on an app whose provider hosts go to the mock host, with German seeded as installed and a picture ready.
 fn run(body: impl FnOnce(&mut Session, PathBuf) -> Result<(), String>) {
+    // Provider hosts (the pack downloads) are answered by the mock host the session starts
     let options = SessionOptions {
         app: env!("CARGO_BIN_EXE_sharex-desktop").into(),
         mock_providers: true,
         ..SessionOptions::default()
     };
     let mut s = Session::start(&options).unwrap();
+    // The body runs in a closure so the app is closed even when it fails, then the failure is reported
     let outcome = (|| -> Result<(), String> {
         // German counts as installed: the manager checks the file size against the catalogue
         let tessdata = s.personal_folder.join("Tessdata");
@@ -67,6 +69,7 @@ fn click_row(s: &mut Session, id: &str) -> Result<(), String> {
                 n["bounds"][1].as_f64().unwrap_or(0.0),
                 n["bounds"][3].as_f64().unwrap_or(0.0),
             );
+            // Fully between the header (70) and the bottom edge of the list (400): the click lands on the row
             if y0 > 70.0 && y1 < 400.0 {
                 return click(&mut s.client, PACKS, id);
             }
@@ -83,6 +86,7 @@ fn click_row(s: &mut Session, id: &str) -> Result<(), String> {
 
 /// Opens the OCR window on the fixture picture and waits for the automatic first run to end with its reason.
 fn open_ocr(s: &mut Session) -> Result<String, String> {
+    // `run` wrote this picture; the job starts OCR on it
     let picture = s.personal_folder.join("ocr.png");
     trigger_job(
         &mut s.client,
@@ -181,8 +185,10 @@ fn download_shows_progress_with_the_button_disabled_then_the_refusal_reason() {
                 .starts_with("Downloading…")
                 .then_some(())
         })?;
+        // While the download runs its button is disabled, so it cannot be started twice
         let button = node(&mut s.client, PACKS, "s-ocrp-download-fra").ok_or("no download button")?;
         assert_eq!(button["enabled"], false, "{button}");
+        // The corrupted answer is refused and the reason appears on the row
         let reason = wait_for(Duration::from_secs(10), "the refusal", || {
             let text = text_of(&mut s.client, PACKS, "s-ocrp-error-fra");
             (!text.is_empty()).then_some(text)
@@ -192,6 +198,7 @@ fn download_shows_progress_with_the_button_disabled_then_the_refusal_reason() {
             "The downloaded French language pack is corrupted and was discarded."
         );
         assert!(text_of(&mut s.client, PACKS, "s-ocrp-status-fra").contains("Not installed"));
+        // After the refusal the button is enabled again so the user can retry
         let button = node(&mut s.client, PACKS, "s-ocrp-download-fra").ok_or("no download button")?;
         assert_eq!(button["enabled"], true, "{button}");
         Ok(())
@@ -230,10 +237,12 @@ fn an_http_error_from_the_server_is_shown_with_its_status() {
 #[test]
 fn remove_deletes_the_pack_from_the_tessdata_folder_and_brings_download_back() {
     run(|s, tessdata| {
+        // English is fetched when the manager opens; German (seeded by `run`) is the pack to remove
         s.server
             .reply(&format!("GET {}", pack_path("eng")), broken("x", None));
         open_manager(s)?;
         click_row(s, "s-ocrp-remove-deu")?;
+        // The row flips back to Download and the file is gone from the Tessdata folder
         wait_for(Duration::from_secs(10), "download is back", || {
             node(&mut s.client, PACKS, "s-ocrp-download-deu").map(|_| ())
         })?;

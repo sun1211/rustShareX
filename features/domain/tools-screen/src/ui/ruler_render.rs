@@ -4,8 +4,12 @@
 //! Original: `RulerOverlayControl.OnPaint`. Ported from `paintRuler` of `$TS ruler-window.tsx`.
 
 use super::ruler_model::{AxisKey, RulerAction};
-use egui::{Color32, Event, FontId, Key, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, TextureHandle, Ui, pos2, vec2};
-use sx_tools_data::ruler::{MeasurementKind, PixelRect, RulerAxis, RulerMeasurement, RulerView, measurement_text};
+use egui::{
+    Color32, Event, FontId, Key, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, TextureHandle, Ui, pos2, vec2,
+};
+use sx_tools_data::ruler::{
+    MeasurementKind, PixelRect, RulerAxis, RulerMeasurement, RulerView, measurement_text,
+};
 use sx_ui_kit::a11y;
 
 /// Original: `AccentColor` default (#3E83F2).
@@ -53,7 +57,11 @@ fn map_event(event: &Event, pointer: Pos2) -> Option<RulerAction> {
         return Some(RulerAction::Move(pos.x, pos.y));
     }
     // A button changed
-    if let Event::PointerButton { pos, button, pressed, .. } = event {
+    if let Event::PointerButton {
+        pos, button, pressed, ..
+    } = event
+    {
+        // Left measures, middle flips the axis, right removes; other buttons map to nothing
         return map_button(*pos, *button, *pressed);
     }
     // The wheel turned: up (positive) raises the tolerance
@@ -61,7 +69,14 @@ fn map_event(event: &Event, pointer: Pos2) -> Option<RulerAction> {
         return map_wheel(delta.y, pointer);
     }
     // A key went down
-    if let Event::Key { key, pressed: true, modifiers, .. } = event {
+    if let Event::Key {
+        key,
+        pressed: true,
+        modifiers,
+        ..
+    } = event
+    {
+        // Shift widens a nudge to ten pixels; Ctrl/Command turns C into Copy and stops V flipping the axis
         return map_key(*key, modifiers.shift, modifiers.command || modifiers.ctrl);
     }
     None
@@ -106,7 +121,10 @@ fn map_key(key: Key, shift: bool, command: bool) -> Option<RulerAction> {
         (Key::C, command, Some(RulerAction::Copy)),
     ];
     // The first row for this key whose condition holds
-    table.into_iter().find(|(k, when, _)| *k == key && *when).and_then(|(_, _, action)| action)
+    table
+        .into_iter()
+        .find(|(k, when, _)| *k == key && *when)
+        .and_then(|(_, _, action)| action)
 }
 
 /// The frozen screen, filling the window.
@@ -134,7 +152,8 @@ fn render_label(ui: &mut Ui, id: &str, text: &str, centre: Pos2, window: Rect) {
     let min = (centre - size / 2.0).max(window.min + margin).min(max);
     let rect = Rect::from_min_size(min, size);
     ui.painter().rect_filled(rect, size.y / 2.0, ACCENT);
-    ui.painter().galley(rect.center() - galley.size() / 2.0, galley, Color32::WHITE);
+    ui.painter()
+        .galley(rect.center() - galley.size() / 2.0, galley, Color32::WHITE);
     let node = ui.interact(rect, ui.scope_id().with(id), Sense::hover());
     a11y::annotate(ui.ctx(), &node, id);
     a11y::set_label(ui.ctx(), &node, text);
@@ -160,7 +179,8 @@ fn line_ends(m: &RulerMeasurement) -> (Pos2, Pos2) {
 fn render_line(ui: &mut Ui, m: &RulerMeasurement, id: &str, unit: f32, window: Rect) {
     let (a, b) = line_ends(m);
     let (a, b) = (a * unit, b * unit);
-    ui.painter().line_segment([a, b], Stroke::new(4.0, Color32::from_black_alpha(128)));
+    ui.painter()
+        .line_segment([a, b], Stroke::new(4.0, Color32::from_black_alpha(128)));
     ui.painter().line_segment([a, b], Stroke::new(2.0, ACCENT));
     // The caps are perpendicular ticks
     let tick = if m.axis == RulerAxis::Horizontal {
@@ -170,29 +190,45 @@ fn render_line(ui: &mut Ui, m: &RulerMeasurement, id: &str, unit: f32, window: R
     };
     // Both ends get a cap
     for end in [a, b] {
-        ui.painter().line_segment([end - tick, end + tick], Stroke::new(2.0, ACCENT));
+        ui.painter()
+            .line_segment([end - tick, end + tick], Stroke::new(2.0, ACCENT));
     }
     render_label(ui, id, &measurement_text(m), a.lerp(b, 0.5), window);
 }
 
 /// The rectangle of picture pixels in window points.
 fn scaled(r: &PixelRect, unit: f32) -> Rect {
-    Rect::from_min_size(pos2(r.x as f32, r.y as f32) * unit, vec2(r.width as f32, r.height as f32) * unit)
+    Rect::from_min_size(
+        pos2(r.x as f32, r.y as f32) * unit,
+        vec2(r.width as f32, r.height as f32) * unit,
+    )
 }
 
 /// A rectangle: a tinted fill, the outline and a cross; the label below (above when there is no room).
 fn render_rectangle(ui: &mut Ui, m: &RulerMeasurement, id: &str, unit: f32, window: Rect) {
     let rect = scaled(&m.bounds, unit);
-    ui.painter().rect_filled(rect, 0.0, Color32::from_rgba_unmultiplied(62, 131, 242, 28));
-    ui.painter().rect_stroke(rect, 0.0, Stroke::new(2.0, ACCENT), StrokeKind::Inside);
+    ui.painter()
+        .rect_filled(rect, 0.0, Color32::from_rgba_unmultiplied(62, 131, 242, 28));
+    ui.painter()
+        .rect_stroke(rect, 0.0, Stroke::new(2.0, ACCENT), StrokeKind::Inside);
     let c = rect.center();
-    ui.painter().line_segment([c - vec2(10.0, 0.0), c + vec2(10.0, 0.0)], Stroke::new(2.0, ACCENT));
-    ui.painter().line_segment([c - vec2(0.0, 10.0), c + vec2(0.0, 10.0)], Stroke::new(2.0, ACCENT));
+    ui.painter().line_segment(
+        [c - vec2(10.0, 0.0), c + vec2(10.0, 0.0)],
+        Stroke::new(2.0, ACCENT),
+    );
+    ui.painter().line_segment(
+        [c - vec2(0.0, 10.0), c + vec2(0.0, 10.0)],
+        Stroke::new(2.0, ACCENT),
+    );
     // Below the rectangle when the capsule fits, else above it
     // Capsule height plus its gap must fit under the rectangle
     let room = rect.bottom() + 10.0 + 23.0 <= window.bottom();
     // Pick the side that has room
-    let y = if room { rect.bottom() + 21.5 } else { rect.top() - 21.5 };
+    let y = if room {
+        rect.bottom() + 21.5
+    } else {
+        rect.top() - 21.5
+    };
     render_label(ui, id, &measurement_text(m), pos2(c.x, y), window);
 }
 
@@ -209,9 +245,17 @@ fn render_measurement(ui: &mut Ui, m: &RulerMeasurement, id: &str, unit: f32, wi
 fn render_drag(ui: &mut Ui, drag: &PixelRect, unit: f32) {
     // The drag rectangle is tinted, dashed and exposed to accessibility
     let rect = scaled(drag, unit);
-    ui.painter().rect_filled(rect, 0.0, Color32::from_rgba_unmultiplied(62, 131, 242, 23));
-    let corners = [rect.left_top(), rect.right_top(), rect.right_bottom(), rect.left_bottom(), rect.left_top()];
-    ui.painter().extend(Shape::dashed_line(&corners, Stroke::new(1.0, ACCENT), 5.0, 4.0));
+    ui.painter()
+        .rect_filled(rect, 0.0, Color32::from_rgba_unmultiplied(62, 131, 242, 23));
+    let corners = [
+        rect.left_top(),
+        rect.right_top(),
+        rect.right_bottom(),
+        rect.left_bottom(),
+        rect.left_top(),
+    ];
+    ui.painter()
+        .extend(Shape::dashed_line(&corners, Stroke::new(1.0, ACCENT), 5.0, 4.0));
     let node = ui.interact(rect, ui.scope_id().with("ruler-drag"), Sense::hover());
     a11y::annotate(ui.ctx(), &node, "ruler-drag");
 }
@@ -229,9 +273,17 @@ fn render_live(ui: &mut Ui, view: &RulerView, unit: f32, window: Rect) {
 /// Where the pill sits: next to the pointer, flipped to the other side near the edges (Original: `DrawStatus`).
 fn pill_centre(p: (f32, f32), window: Rect) -> Pos2 {
     // Flip horizontally near the right edge
-    let x = if p.0 + 76.0 > window.right() { p.0 - 76.0 } else { p.0 + 76.0 };
+    let x = if p.0 + 76.0 > window.right() {
+        p.0 - 76.0
+    } else {
+        p.0 + 76.0
+    };
     // Flip vertically near the bottom edge
-    let y = if p.1 + 39.0 > window.bottom() { p.1 - 27.5 } else { p.1 + 27.5 };
+    let y = if p.1 + 39.0 > window.bottom() {
+        p.1 - 27.5
+    } else {
+        p.1 + 27.5
+    };
     pos2(x, y)
 }
 

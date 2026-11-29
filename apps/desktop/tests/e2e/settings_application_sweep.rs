@@ -109,13 +109,6 @@ fn the_proxy_password_is_a_secret_typing_it_never_writes_it_to_application_confi
     .unwrap();
 }
 
-/// Covers: [S-SET-01][F-APP-06] Paths: the personal folder previews the folder in use; Browse… cancelled keeps it; Open… opens both folders
-#[test]
-#[ignore = "needs a native folder dialog answer hook and a shell-open log (R5-13 gap): B-19 follow-up"]
-fn paths_the_personal_folder_previews_the_folder_in_use_browse_cancelled_keeps_it_open_opens_both_folders() {
-    panic!("not ported yet: see the ignore reason");
-}
-
 /// Covers: [S-SET-01][F-SET-14] Settings ▸ Export…: Settings and History choices; Export is disabled with neither
 #[test]
 fn settings_export_settings_and_history_choices_export_is_disabled_with_neither() {

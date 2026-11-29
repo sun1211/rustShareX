@@ -1,7 +1,8 @@
 //! Port of `$TS` `apps/desktop/e2e/harness.test.ts` (flow 01). One app per file; reset before each test.
 //!
 //! The mock-host test is ported in full. The three session tests need the clipboard, the shell/toast/sound logs and
-//! extra windows, which the fakes of B-7 and later add, so they stay `#[ignore]` with their `$TS` names (E2E-REPORT).
+//! extra windows, which the fakes of B-7 and later add, so they have no test yet and are listed with their `$TS`
+//! names in `E2E-REPORT.md`.
 //! `starts_the_app_connects_and_resets_between_tests` is Rust-only: it proves the client reaches the real app.
 #![cfg(feature = "e2e")]
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
@@ -58,20 +59,6 @@ fn starts_the_app_connects_and_resets_between_tests() {
         sx_e2e_client::harness::when_idle(&mut s.client)
     })
     .unwrap();
-}
-
-/// Covers: [F-APP-01] reset() empties the clipboard and the logs
-#[test]
-#[ignore = "needs the clipboard and the shell, toast and sound logs (fakes of B-7 and later)"]
-fn reset_empties_the_clipboard_and_the_logs() {
-    panic!("not ported yet: see the ignore reason");
-}
-
-/// Covers: [F-APP-01] starts each test from a reset app
-#[test]
-#[ignore = "needs the clipboard fake (B-7 and later)"]
-fn starts_each_test_from_a_reset_app() {
-    panic!("not ported yet: see the ignore reason");
 }
 
 /// Covers: [F-APP-01] reset() closes extra windows but keeps the main one

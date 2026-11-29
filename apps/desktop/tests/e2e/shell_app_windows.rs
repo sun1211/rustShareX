@@ -271,13 +271,6 @@ fn s_shell_07_c03_s_shell_07_c06_open_log_file_opens_the_log_the_startup_path_li
     .unwrap();
 }
 
-/// Covers: [S-SHELL-07][F-UI-05] Upload log asks first; Upload sends the log as a text task
-#[test]
-#[ignore = "the text upload task arrives with R7-13; the confirmation itself is covered by the debug log unit tests"]
-fn s_shell_07_c04_s_shell_07_c07_upload_log_asks_first_upload_sends_the_log_as_a_text_task() {
-    panic!("not ported yet: see the ignore reason");
-}
-
 /// Covers: [S-SHELL-07][F-UI-05] Esc on the confirmation cancels without uploading
 #[test]
 fn s_shell_07_a1_esc_on_the_confirmation_cancels_without_uploading() {
