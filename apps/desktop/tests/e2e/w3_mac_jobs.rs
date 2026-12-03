@@ -27,7 +27,7 @@ use sx_e2e_client::failure::save_failure;
 use sx_e2e_client::harness::{screenshot_files, trigger_job, wait_for, when_idle};
 use sx_e2e_client::history_fixture::{FixtureFolder, make_fixture_folder, solid_png};
 use sx_e2e_client::mock_http::MockReply;
-use sx_e2e_client::pipeline::{accelerators_of, read_clipboard};
+use sx_e2e_client::pipeline::{accelerators_of, read_clipboard, shell_log};
 use sx_e2e_client::session::{Session, SessionOptions};
 
 /// One window the fake inspector reports as active, so the window jobs have a target.
@@ -461,8 +461,13 @@ ported! {
     scrolling_capture: "ScrollingCapture" => |s: &mut Session, _f: &Fixture, job| window(s, job, "scrolling-capture");
     auto_capture: "AutoCapture" => |s: &mut Session, _f: &Fixture, job| window(s, job, "auto-capture");
     start_auto_capture: "StartAutoCapture" => |s: &mut Session, _f: &Fixture, job| {
-        // Auto capture repeats every second and does not minimise the app, so the shot is observable
-        trigger_job(&mut s.client, "auto_capture.configure", json!({ "minimizeToTray": false }))?;
+        // Auto capture repeats every second, does not wait for uploads and does not minimise the app, so the shot is
+        // observable (`$TS` `autoCaptureRepeatTime: 1, autoCaptureMinimizeToTray: false, autoCaptureWaitUpload: false`)
+        trigger_job(
+            &mut s.client,
+            "auto_capture.configure",
+            json!({ "repeatTime": 1, "minimizeToTray": false, "waitUpload": false }),
+        )?;
         fire(s, job, None)?;
         // The first shot comes after the first interval
         wait_for(Duration::from_secs(20), "an auto capture shot", || task_in(s, "completed"))?;
@@ -470,7 +475,13 @@ ported! {
         Ok(())
     };
     stop_auto_capture: "StopAutoCapture" => |s: &mut Session, _f: &Fixture, job| {
-        trigger_job(&mut s.client, "auto_capture.configure", json!({ "minimizeToTray": false }))?;
+        // One second between shots, as in `$TS`: with the 60 s default a missed stop would show no shot in the 4.5 s the
+        // check waits, and the check could never fail
+        trigger_job(
+            &mut s.client,
+            "auto_capture.configure",
+            json!({ "repeatTime": 1, "minimizeToTray": false, "waitUpload": false }),
+        )?;
         fire(s, "StartAutoCapture", None)?;
         wait_for(Duration::from_secs(20), "an auto capture shot", || task_in(s, "completed"))?;
         // 1. Stop, then let any shot already under way finish
@@ -602,6 +613,23 @@ ported! {
         })?;
         Ok(())
     };
+    open_screenshots_folder: "OpenScreenshotsFolder" => |s: &mut Session, _f: &Fixture, job| {
+        // 1. The shell is asked to open the screenshots folder: here the default one below the personal folder
+        fire(s, job, None)?;
+        let folder = s.personal_folder.join("Screenshots").to_string_lossy().into_owned();
+        let calls = wait_for(Duration::from_secs(10), "folder opened", || {
+            shell_log(&mut s.client).ok().filter(|calls| !calls.is_empty())
+        })?;
+        // The one call opens exactly that folder as a path
+        assert_eq!(
+            calls
+                .iter()
+                .map(|c| (c.kind.as_str(), c.target.as_str()))
+                .collect::<Vec<_>>(),
+            [("path", folder.as_str())]
+        );
+        Ok(())
+    };
     open_history: "OpenHistory" => |s: &mut Session, _f: &Fixture, job| window(s, job, "history");
     open_image_history: "OpenImageHistory" => |s: &mut Session, _f: &Fixture, job| window(s, job, "image-history");
 }
@@ -660,10 +688,6 @@ const NOT_PORTED: &[(&str, &str)] = &[
     ),
     (
         "OpenMainWindow",
-        "the shell event of this job has no subscriber: nothing happens",
-    ),
-    (
-        "OpenScreenshotsFolder",
         "the shell event of this job has no subscriber: nothing happens",
     ),
     (

@@ -61,6 +61,7 @@ sx-feature-workflows = { path = "../../features/domain/workflows", version = "0.
 sx-hotkeys-model = { path = "../../libs/hotkeys-model", version = "0.0.0" }
 sx-feature-settings = { path = "../../features/core/settings", version = "0.0.0", features = ["ui"] }
 sx-feature-tray = { path = "../../features/domain/tray", version = "0.0.0" }
+sx-feature-recent = { path = "../../features/core/recent", version = "0.0.0" }
 sx-menu-model = { path = "../../libs/menu-model", version = "0.0.0" }
 sx-kernel = { path = "../../crates/kernel", version = "0.0.0" }
 sx-platform = { path = "../../crates/platform", version = "0.0.0", features = ["native-shell", "native-desktop"] }
@@ -672,4 +673,24 @@ required-features = ["e2e"]
 [[test]]
 name = "uploads"
 path = "tests/e2e/uploads.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "history_window"
+path = "tests/e2e/history_window.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "history_actions"
+path = "tests/e2e/history_actions.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "history_append"
+path = "tests/e2e/history_append.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "history_image"
+path = "tests/e2e/history_image.rs"
 required-features = ["e2e"]

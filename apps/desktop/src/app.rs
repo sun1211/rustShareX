@@ -34,8 +34,9 @@ use sx_feature_workflows::WORKFLOWS_EN;
 use sx_feature_workflows::ui::{HotkeySettingsWindow, TaskSettingsWindow};
 use sx_kernel::Dispatcher;
 use sx_menu_model::{
-    Capabilities, CatalogEntry, DestinationKind, LeftClick, MenuAction, MenuContext, TrayClicks,
-    TrayIconOptions, TraySettings, apply_settings, average_progress, build_tray_menu, render_tray_icon,
+    Capabilities, CatalogEntry, CloseAction, CloseSettings, DestinationKind, LeftClick, MenuAction,
+    MenuContext, TrayClicks, TrayIconOptions, TraySettings, apply_settings, average_progress,
+    build_tray_menu, plan_main_window_close, render_tray_icon,
 };
 use sx_platform::native::desktop::tray::{NativeTray, TrayHost};
 use sx_platform::tray::{Tray, TrayEvent, TrayMenuItem};
@@ -179,6 +180,19 @@ fn menu_settings_of(view: &sx_kernel::ReadView) -> serde_json::Value {
         .unwrap_or(serde_json::Value::Null)
 }
 
+/// What the tray's Recent items shows, in the order the menu lists it (`RecentTasksTrayMenuMostRecentFirst`).
+fn recent_labels_of(view: &sx_kernel::ReadView) -> Vec<String> {
+    view.get::<sx_feature_recent::RecentState>()
+        .map(|state| {
+            state
+                .tray_items()
+                .iter()
+                .map(sx_feature_recent::RecentTask::label)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// What the settings window needs from the host beyond the capabilities.
 pub struct SettingsExtras {
     /// The OS integrations the Integration page lists.
@@ -235,6 +249,7 @@ pub fn install_main_window(
     install_app_windows(shell, log, &settings.host);
     install_settings_window(shell, log, capabilities, settings);
     let current = menu_settings_of(&shell.dispatcher().view());
+    let recent = recent_labels_of(&shell.dispatcher().view());
     tray_menu_for(
         shell,
         capabilities,
@@ -242,6 +257,7 @@ pub fn install_main_window(
         false,
         &current,
         &destination_catalog(),
+        &recent,
     )
 }
 
@@ -555,6 +571,7 @@ pub fn tray_menu_for(
     fresh: bool,
     settings: &serde_json::Value,
     catalog: &[CatalogEntry],
+    recent: &[String],
 ) -> (Vec<TrayMenuItem>, TrayRows) {
     // The Capture ▸ Window and Monitor submenus list what is on screen now
     let (windows, monitors) = targets.get(fresh);
@@ -563,6 +580,8 @@ pub fn tray_menu_for(
     context.monitors = monitors;
     // The upload policy, the checked flags, the destinations and the capture options follow the settings
     apply_settings(&mut context, settings, catalog);
+    // Recent items lists the finished tasks the recent feature keeps
+    context.recent = recent.to_vec();
     // The tray menu is the menu model's tray tree with the shell's translations
     let tree = build_tray_menu(&context);
     let i18n = shell.i18n();
@@ -608,6 +627,9 @@ pub fn tray_icon_rgba() -> Vec<u8> {
     rgba
 }
 
+/// How long the first close waits for the hint's window before the main window hides without it.
+const HINT_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
+
 /// A function run every frame with the dispatcher.
 pub type FrameHook = Box<dyn FnMut(&mut Dispatcher)>;
 
@@ -639,12 +661,16 @@ pub struct DesktopApp {
     // The uploaders of the Destinations lists, and the menu settings the tray menu was last built from
     catalog: Vec<CatalogEntry>,
     menu_settings: serde_json::Value,
+    // The Recent items labels the tray menu was built with
+    tray_recent: Vec<String>,
     // What the tray last showed, and what an observer (the e2e build) reads
     tray_shown: Option<TraySnapshot>,
     observer: TrayObserver,
     // The left-click state machine, and when the double-click wait started
     clicks: TrayClicks,
     click_started: Option<std::time::Instant>,
+    // When the first close asked for the hint: the main window hides once the hint's window is open
+    hide_after_hint: Option<std::time::Instant>,
 }
 
 impl DesktopApp {
@@ -675,10 +701,12 @@ impl DesktopApp {
             overlay: None,
             catalog: destination_catalog(),
             menu_settings: serde_json::Value::Null,
+            tray_recent: Vec::new(),
             tray_shown: None,
             observer: TrayObserver::default(),
             clicks: TrayClicks::default(),
             click_started: None,
+            hide_after_hint: None,
         }
     }
 
@@ -719,7 +747,16 @@ impl DesktopApp {
             return false;
         };
         let (messages, restored) = bridge.apply(ctx);
-        let any = restored || !messages.is_empty();
+        // A capture that starts closes the toast on screen, so the toast is not in the picture
+        let close_toast = bridge.take_close_toast();
+        // The close goes through the command, so the notifications feature ends the toast and its timer
+        if close_toast {
+            self.shell.push_intent(run_intent(
+                "notifications.close_active",
+                &serde_json::json!({ "autoHide": true }),
+            ));
+        }
+        let any = restored || close_toast || !messages.is_empty();
         // A message becomes a toast with the permission or window text
         for message in &messages {
             self.shell
@@ -728,7 +765,6 @@ impl DesktopApp {
         any
     }
 
-    /// Rebuilds the tray menu with fresh window and monitor lists.
     /// Gives the app the region overlay: its windows draw while the hub holds a request, and the hub repaints `ctx` when one arrives.
     pub fn set_overlay(&mut self, hub: Arc<sx_feature_capture::overlay::hub::OverlayHub>, ctx: Context) {
         hub.set_wake(Arc::new(move || ctx.request_repaint()));
@@ -736,6 +772,7 @@ impl DesktopApp {
         self.overlay = Some(OverlayWindows::new(hub, Box::new(|_| {})));
     }
 
+    /// Rebuilds the tray menu with fresh window and monitor lists.
     fn refresh_tray_menu(&mut self) {
         // Without a capture connection the menu stays as it is
         let Some((_, capabilities, targets)) = &self.capture else {
@@ -743,17 +780,28 @@ impl DesktopApp {
             return;
         };
         let settings = menu_settings_of(&self.shell.dispatcher().view());
-        let (menu, rows) = tray_menu_for(&self.shell, capabilities, targets, true, &settings, &self.catalog);
+        let recent = recent_labels_of(&self.shell.dispatcher().view());
+        let (menu, rows) = tray_menu_for(
+            &self.shell,
+            capabilities,
+            targets,
+            true,
+            &settings,
+            &self.catalog,
+            &recent,
+        );
         // A menu the tray rejects keeps the old one
         if self.tray.set_menu(menu).is_ok() {
             self.tray_rows = rows;
             self.menu_settings = settings;
+            self.tray_recent = recent;
             self.sync_tray();
         }
     }
 
-    /// Rebuilds the tray menu from the cached window lists after a settings edit (the lists are not read again).
-    fn rebuild_tray_menu(&mut self, settings: serde_json::Value) {
+    /// Rebuilds the tray menu from the cached window lists after a settings edit or a change of the recent tasks (the
+    /// lists are not read again).
+    fn rebuild_tray_menu(&mut self, settings: serde_json::Value, recent: Vec<String>) {
         // Without a capture connection the menu stays as it is
         let Some((_, capabilities, targets)) = &self.capture else {
             // Nothing to rebuild from
@@ -766,11 +814,13 @@ impl DesktopApp {
             false,
             &settings,
             &self.catalog,
+            &recent,
         );
         // A menu the tray rejects keeps the old one and the old settings
         if self.tray.set_menu(menu).is_ok() {
             self.tray_rows = rows;
             self.menu_settings = settings;
+            self.tray_recent = recent;
             self.sync_tray();
         }
     }
@@ -793,9 +843,11 @@ impl DesktopApp {
         // 1. The theme toggle writes ThemeOptions; every window restyles from the shell's mode
         let dark = is_dark_theme(Some(&settings), ctx.system_theme() == Some(egui::Theme::Dark));
         self.shell.set_dark(dark);
-        // 2. A changed switch (upload policy, flags, destinations, cursor, hotkeys) rebuilds the tray menu
-        if settings != self.menu_settings {
-            self.rebuild_tray_menu(settings.clone());
+        // 2. A changed switch (upload policy, flags, destinations, cursor, hotkeys) or recent list rebuilds the tray menu
+        let recent = recent_labels_of(&view);
+        // Either one changed since the last rebuild
+        if settings != self.menu_settings || recent != self.tray_recent {
+            self.rebuild_tray_menu(settings.clone(), recent);
         }
         // 3. The icon follows ShowTray, the white variant and the average progress of the running tasks
         let progress = tray_progress(&view, &settings);
@@ -921,6 +973,86 @@ impl DesktopApp {
         }
     }
 
+    /// The close button of the main window: with a tray icon the window hides to it, the first time with a hint and the
+    /// flag that remembers it was given; with no tray icon, or while the app quits, the close goes on (flow 19 section 2).
+    fn close_main_window(&mut self, ctx: &Context) {
+        // A first close is still waiting for its hint to open: the window stays until then
+        if self.hide_after_hint.is_some() {
+            ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+            return;
+        }
+        let settings = menu_settings_of(&self.shell.dispatcher().view());
+        let plan = plan_main_window_close(&CloseSettings {
+            show_tray: self.tray.visible(),
+            // An absent flag is the original's default: the hint has not been shown
+            first_time_minimize_to_tray: settings
+                .get("FirstTimeMinimizeToTray")
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(true),
+            exiting: self.shell.quit_intent().is_requested(),
+            tray_available: self.host.is_some(),
+        });
+        // Only a hide is done here; any other plan lets the close through
+        if plan.action != CloseAction::Hide {
+            return;
+        }
+        // Without the hint the window hides at once
+        if !plan.show_tray_hint {
+            self.hide_main_window(ctx);
+            return;
+        }
+        // The one-time hint, 8 s, with no buttons. Its window is made while the main window is still shown: eframe cannot
+        // make a new window once the main one is hidden, so the main window hides when the toast is on screen
+        ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+        self.hide_after_hint = Some(std::time::Instant::now());
+        self.shell.push_intent(run_intent(
+            "notifications.show_tip",
+            &serde_json::json!({
+                "text": "ShareX is minimized to the system tray.",
+                "settings": {
+                    "toastWindowDuration": 8.0,
+                    "toastWindowFadeDuration": 1.0,
+                    "toastWindowButtons": [],
+                    "toastWindowAutoHide": true,
+                },
+            }),
+        ));
+        // The hint is given once: the flag stays cleared from now on
+        if plan.clear_first_time_flag {
+            self.shell.push_intent(run_intent(
+                "settings.set",
+                &serde_json::json!({ "section": "application", "path": "FirstTimeMinimizeToTray", "value": false }),
+            ));
+        }
+    }
+
+    /// Hides the main window to the tray and tells the capture it is not on screen.
+    fn hide_main_window(&mut self, ctx: &Context) {
+        self.log.info("main window: hidden to tray");
+        // The capture must know the window is not on screen
+        if let Some((bridge, _, _)) = &self.capture {
+            bridge.set_visible(false);
+        }
+        hide_window(ctx);
+    }
+
+    /// Hides the main window once the first-close hint has its window, or after [`HINT_WAIT`] when it never gets one.
+    fn finish_hint_wait(&mut self, ctx: &Context, hint_window_open: bool) {
+        // No first close is waiting
+        let Some(started) = self.hide_after_hint else {
+            return;
+        };
+        // The hint is on screen, or it is not coming: the window hides now
+        if hint_window_open || started.elapsed() >= HINT_WAIT {
+            self.hide_after_hint = None;
+            self.hide_main_window(ctx);
+            // Nothing more to wait for
+            return;
+        }
+        // Look again soon; the toast window opens within a frame or two
+        ctx.request_repaint_after(std::time::Duration::from_millis(50));
+    }
+
     /// Runs the single-click job once the double-click wait has passed without a second click.
     fn finish_click_wait(&mut self, ctx: &Context) {
         // No waiting click, nothing to finish
@@ -943,20 +1075,22 @@ impl DesktopApp {
     /// Runs a job named by a tray click: showing the main window is the window's own, `None` does nothing.
     fn run_tray_job(&mut self, job: sx_contracts::jobs::JobKind) {
         use sx_contracts::jobs::JobKind;
-        // One case per job the tray treats specially
-        match job {
-            JobKind::None => {}
-            JobKind::OpenMainWindow => self.show.request(),
-            other => {
-                let action = MenuAction::Job {
-                    job: other,
-                    main_window: false,
-                };
-                // The shell runs it with the frame's other intents
-                for intent in menu_intents_with(&action, &self.menu_settings, &self.catalog) {
-                    self.shell.push_intent(intent);
-                }
-            }
+        // `None` does nothing
+        if matches!(job, JobKind::None) {
+            return;
+        }
+        // Showing the main window is the window's own business, not a job
+        if matches!(job, JobKind::OpenMainWindow) {
+            self.show.request();
+            return;
+        }
+        let action = MenuAction::Job {
+            job,
+            main_window: false,
+        };
+        // The shell runs every other job with the frame's other intents
+        for intent in menu_intents_with(&action, &self.menu_settings, &self.catalog) {
+            self.shell.push_intent(intent);
         }
     }
 
@@ -989,6 +1123,13 @@ fn show_window(ctx: &Context) {
     ctx.send_viewport_cmd(ViewportCommand::Focus);
 }
 
+/// The intent that runs the command `id` as the UI would.
+fn run_intent(id: &str, params: &serde_json::Value) -> sx_shell::intents::Intent {
+    sx_shell::intents::Intent::Run(
+        sx_kernel::Request::new(id, sx_contracts::origin::Origin::Ui).params(params.clone()),
+    )
+}
+
 /// Hides the main window instead of closing it.
 fn hide_window(ctx: &Context) {
     ctx.send_viewport_cmd(ViewportCommand::CancelClose);
@@ -997,6 +1138,8 @@ fn hide_window(ctx: &Context) {
 
 impl eframe::App for DesktopApp {
     fn logic(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
+        // A toast window open before this frame's logic was drawn by the last frame, so it exists
+        let hint_window_open = self.shell.viewports().is_open(ViewportKind::Toast);
         self.shell.logic(ctx);
         // Hooks see the state after this frame's pump
         for hook in &mut self.frame_hooks {
@@ -1027,18 +1170,11 @@ impl eframe::App for DesktopApp {
             }
             self.refresh_tray_menu();
         }
-        // Close hides to the tray (S-SHELL-01) unless the app is quitting or has no tray
-        let closing = ctx.input(|i| i.viewport().close_requested());
-        let can_hide = self.host.is_some() && self.tray.visible();
-        // Hide only when a quit is not under way
-        if closing && can_hide && !self.shell.quit_intent().is_requested() {
-            self.log.info("main window: hidden to tray");
-            // The capture must know the window is not on screen
-            if let Some((bridge, _, _)) = &self.capture {
-                bridge.set_visible(false);
-            }
-            hide_window(ctx);
+        // The close button hides to the tray (S-SHELL-01) unless the app is quitting or has no tray
+        if ctx.input(|i| i.viewport().close_requested()) {
+            self.close_main_window(ctx);
         }
+        self.finish_hint_wait(ctx, hint_window_open);
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {

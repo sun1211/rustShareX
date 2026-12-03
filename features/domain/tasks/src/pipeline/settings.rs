@@ -71,6 +71,9 @@ pub struct PipelineSettings {
     pub clipboard_content_format: String,
     /// `AfterUploadTasks.CopyURLToClipboard`.
     pub copy_result_to_clipboard: bool,
+    /// The notification part of the task settings (`GeneralSettings`, camelCase) the completion hands to the toast and
+    /// the sounds; an empty object gives the original's defaults.
+    pub notification: serde_json::Value,
 }
 
 impl Default for PipelineSettings {
@@ -107,6 +110,7 @@ impl Default for PipelineSettings {
             balloon_tip_content_format: String::new(),
             clipboard_content_format: String::new(),
             copy_result_to_clipboard: false,
+            notification: serde_json::json!({}),
         }
     }
 }
@@ -149,6 +153,51 @@ impl Command for ConfigurePipeline {
         // The handle the executors read; tasks planned later use the new values.
         ctx.read::<TasksEnv>()?.0.pipeline.configure(p);
         Ok(())
+    }
+}
+
+/// A copy of `value` whose object keys start with a lower-case letter, at every depth: the task settings file spells
+/// `ToastWindowDuration`, the notification settings read `toastWindowDuration`.
+fn camel_keys(value: &serde_json::Value) -> serde_json::Value {
+    use serde_json::Value;
+    // Objects get new keys, lists pass through their items, scalars stay
+    match value {
+        Value::Object(map) => Value::Object(
+            map.iter()
+                .map(|(key, item)| {
+                    let mut chars = key.chars();
+                    // Only the first letter changes; an empty key stays empty
+                    let camel = chars
+                        .next()
+                        .map_or_else(String::new, |first| first.to_lowercase().chain(chars).collect());
+                    (camel, camel_keys(item))
+                })
+                .collect(),
+        ),
+        Value::Array(items) => Value::Array(items.iter().map(camel_keys).collect()),
+        scalar @ (Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_)) => scalar.clone(),
+    }
+}
+
+/// Takes what a finished task announces from the application settings: the toast, sound and button members of
+/// `DefaultTaskSettings.GeneralSettings` and the toast text format of `AdvancedSettings`. A document without them
+/// leaves `settings` as it is.
+pub fn apply_completion_settings(settings: &mut PipelineSettings, config: &serde_json::Value) {
+    let defaults = config.get("DefaultTaskSettings");
+    // The general settings hold the notification members the toast and the sounds read
+    if let Some(general) = defaults
+        .and_then(|d| d.get("GeneralSettings"))
+        .filter(|g| g.is_object())
+    {
+        settings.notification = camel_keys(general);
+    }
+    // The toast text format of the advanced settings
+    if let Some(format) = defaults
+        .and_then(|d| d.get("AdvancedSettings"))
+        .and_then(|a| a.get("BalloonTipContentFormat"))
+        .and_then(serde_json::Value::as_str)
+    {
+        settings.balloon_tip_content_format = format.to_owned();
     }
 }
 

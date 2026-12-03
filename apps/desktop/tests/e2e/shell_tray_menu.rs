@@ -4,7 +4,7 @@
 //! row, a checked entry has the check mark in its label) and chosen through `tray.pick`; the icon is read through
 //! `tray.state` and clicked through `tray.click`. Covered: the entries and their order, the upload-disabled gating,
 //! the checkbox and radio edits of the default task settings, the icon state (tooltip, white variant, progress), the
-//! click actions and ShowTray. The macOS application menu and Dock menu, Recent items and the windows the commands
+//! click actions, Recent items and ShowTray. The macOS application menu and Dock menu and the windows the commands
 //! open have no test yet; they are listed in `E2E-REPORT.md` with their `$TS` names and what they need.
 #![cfg(feature = "e2e")]
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
@@ -14,9 +14,9 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::time::Duration;
 use sx_e2e_client::harness::{trigger_job, wait_for, when_idle};
-use sx_e2e_client::main_window::{node_in, patch_application};
+use sx_e2e_client::main_window::{capture_tiles, node_in, patch_application, tasks_of};
 use sx_e2e_client::mock_http::MockReply;
-use sx_e2e_client::pipeline::{shell_log, start_capture};
+use sx_e2e_client::pipeline::{read_clipboard, shell_log, start_capture};
 use sx_e2e_client::session::{FileSession, SessionOptions, run_test};
 
 static APP: FileSession = OnceLock::new();
@@ -54,7 +54,7 @@ fn row<'a>(rows: &'a Value, label: &str) -> &'a Value {
         .unwrap_or_else(|| panic!("no row {label}"))
 }
 
-/// Covers: [F-UI-14][F-UI-02][F-UI-03][F-UI-06][F-HK-11][S-SHELL-04][F-UI-01][FS-19-01] the tray menu lists every entry of the design in order (Recent items, "..." labels and separators: see the report)
+/// Covers: [F-UI-14][F-UI-02][F-UI-03][F-UI-06][F-HK-11][S-SHELL-04][F-UI-01][FS-19-01] the tray menu lists every entry of the design in order ("..." labels and separators: see the report)
 #[test]
 fn f_ui_14_f_ui_02_f_ui_03_f_ui_06_f_hk_11_s_shell_04_o1_s_shell_04_n1_s_shell_04_m01_m21_the_tray_menu_lists_every_entry_of_the_design_in_order()
  {
@@ -82,17 +82,18 @@ fn f_ui_14_f_ui_02_f_ui_03_f_ui_06_f_hk_11_s_shell_04_o1_s_shell_04_n1_s_shell_0
                 "Screenshots folder...",
                 "History...",
                 "Image history...",
+                "Recent items",
                 "Actions toolbar",
                 "Show ShareX",
                 "Exit",
             ]
         );
-        // 2. Capture ▸ ends with the cursor toggle and the delay radio list
+        // 2. Capture ▸ ends with the cursor toggle (checked: the original shows the cursor by default) and the delay radio list
         let capture = &row(items, "Capture")["children"];
         let names = labels(capture);
         assert_eq!(
             &names[names.len() - 2..],
-            ["Show cursor", "Screenshot delay: 0s"],
+            ["\u{2713} Show cursor", "Screenshot delay: 0s"],
             "{names:?}"
         );
         // 3. The delay list has one radio per delay, each with its seconds; the first is checked
@@ -120,8 +121,14 @@ fn f_ui_14_f_ui_02_f_ui_03_f_ui_06_f_hk_11_s_shell_04_o1_s_shell_04_n1_s_shell_0
             labels(&row(items, "Tools")["children"]),
             ["Screen", "Images", "Video", "Data", "System"]
         );
-        // 5. Every row is enabled with uploads allowed
-        assert!(items.as_array().unwrap().iter().all(|r| r["enabled"] == true));
+        // 5. Every row is enabled with uploads allowed, except Recent items while no task finished
+        assert!(
+            items
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|r| r["enabled"] == (r["label"] != "Recent items"))
+        );
         Ok(())
     })
     .unwrap();
@@ -259,7 +266,13 @@ fn f_ui_06_s_shell_04_m05_m07_a_checkbox_and_a_destination_radio_change_the_defa
     .unwrap();
 }
 
-/// Covers: [F-UI-13][S-SHELL-04] left click runs TrayLeftClickAction, middle click TrayMiddleClickAction
+/// Whether the viewport `viewport` draws the node `id`.
+fn draws(s: &mut sx_e2e_client::session::Session, viewport: &str, id: &str) -> Option<()> {
+    let tree = s.client.inspect(viewport).ok()?;
+    node_in(&tree, id).map(|_| ())
+}
+
+/// Covers: [F-UI-13][S-SHELL-04] left click runs TrayLeftClickAction (OpenScreenshotsFolder opens the screenshots folder of the settings), middle click TrayMiddleClickAction (OpenHistory opens the history window)
 #[test]
 fn f_ui_13_s_shell_04_c02_left_click_runs_trayleftclickaction_middle_click_traymiddleclickaction() {
     run_test(&APP, &options(), "shell_tray_menu", "click actions", |s| {
@@ -269,16 +282,164 @@ fn f_ui_13_s_shell_04_c02_left_click_runs_trayleftclickaction_middle_click_traym
             &mut s.client,
             &json!({ "TrayLeftClickAction": "OpenScreenshotsFolder", "TrayLeftDoubleClickAction": "None", "TrayMiddleClickAction": "OpenHistory" }),
         )?;
+        wait_for(Duration::from_secs(10), "tray shown", || {
+            (s.client.call("tray.state", json!({})).ok()?["shown"] == true).then_some(())
+        })?;
+        s.client.call("app.reset", json!({}))?;
         let click = s.client.call("tray.click", json!({ "button": "click" }))?;
         assert_eq!(click["delivered"], true);
-        wait_for(Duration::from_secs(10), "left click action", || {
-            shell_log(&mut s.client).ok()?.iter().any(|e| e.kind == "path").then_some(())
+        // The folder is the default one below the personal folder: the dated sub-folder does not exist yet
+        let default_folder = s.personal_folder.join("Screenshots").to_string_lossy().into_owned();
+        let calls = wait_for(Duration::from_secs(10), "left click action", || {
+            shell_log(&mut s.client).ok().filter(|c| !c.is_empty())
         })?;
-        // 2. Middle click opens the history window
+        assert_eq!(
+            calls
+                .iter()
+                .map(|c| (c.kind.as_str(), c.target.as_str()))
+                .collect::<Vec<_>>(),
+            [("path", default_folder.as_str())]
+        );
+        // 2. A custom screenshots folder from the settings is the one opened
+        let custom = s.personal_folder.join("MyShots");
+        std::fs::create_dir_all(&custom).map_err(|e| e.to_string())?;
+        let custom_text = custom.to_string_lossy().into_owned();
+        patch_application(
+            &mut s.client,
+            &json!({ "UseCustomScreenshotsPath": true, "CustomScreenshotsPath": custom_text }),
+        )?;
+        s.client.call("app.reset", json!({}))?;
+        s.client.call("tray.click", json!({ "button": "click" }))?;
+        let calls = wait_for(Duration::from_secs(10), "left click on the custom folder", || {
+            shell_log(&mut s.client).ok().filter(|c| !c.is_empty())
+        })?;
+        assert_eq!(
+            calls
+                .iter()
+                .map(|c| (c.kind.as_str(), c.target.as_str()))
+                .collect::<Vec<_>>(),
+            [("path", custom_text.as_str())]
+        );
+        // 3. Today's folder below it is the one opened once it exists (the sub-folder pattern names it)
+        let today = custom.join("today");
+        std::fs::create_dir_all(&today).map_err(|e| e.to_string())?;
+        let today_text = today.to_string_lossy().into_owned();
+        patch_application(&mut s.client, &json!({ "SaveImageSubFolderPattern": "today" }))?;
+        s.client.call("app.reset", json!({}))?;
+        s.client.call("tray.click", json!({ "button": "click" }))?;
+        let calls = wait_for(Duration::from_secs(10), "left click on today's folder", || {
+            shell_log(&mut s.client).ok().filter(|c| !c.is_empty())
+        })?;
+        assert_eq!(
+            calls
+                .iter()
+                .map(|c| (c.kind.as_str(), c.target.as_str()))
+                .collect::<Vec<_>>(),
+            [("path", today_text.as_str())]
+        );
+        // 4. Middle click opens the history window
         s.client.call("tray.click", json!({ "button": "middle-click" }))?;
-        wait_for(Duration::from_secs(10), "history window", || s.client.inspect("history").ok())?;
+        wait_for(Duration::from_secs(10), "history window", || {
+            draws(s, "history", "s-hist-01")
+        })?;
         Ok(())
     })
+    .unwrap();
+}
+
+/// Covers: [F-UI-13][F-APP-20][FS-19-11][S-SHELL-01] closing the main window hides it to the tray; a double click on the icon runs TrayLeftDoubleClickAction (OpenMainWindow by default) and shows it again
+#[test]
+fn closing_hides_the_main_window_to_the_tray_and_a_double_click_on_the_icon_shows_it_again() {
+    run_test(
+        &APP,
+        &options(),
+        "shell_tray_menu",
+        "close and double click",
+        |s| {
+            when_idle(&mut s.client)?;
+            patch_application(
+                &mut s.client,
+                &json!({ "TrayLeftDoubleClickAction": "OpenMainWindow", "ShowTray": true }),
+            )?;
+            // 1. The title bar's close button hides the window instead of ending the app
+            assert_eq!(s.client.call("window.state", json!({}))?["visible"], true);
+            s.client.call("window.close", json!({}))?;
+            wait_for(Duration::from_secs(10), "hidden to tray", || {
+                (s.client.call("window.state", json!({})).ok()?["visible"] == false).then_some(())
+            })?;
+            // 2. The double click on the icon brings it back
+            let click = s.client.call("tray.click", json!({ "button": "double-click" }))?;
+            assert_eq!(click["delivered"], true);
+            wait_for(Duration::from_secs(10), "shown again", || {
+                (s.client.call("window.state", json!({})).ok()?["visible"] == true).then_some(())
+            })?;
+            Ok(())
+        },
+    )
+    .unwrap();
+}
+
+/// Covers: [S-SHELL-04][FS-16-07][F-UI-14] Recent items is disabled while no task finished, then lists the last task by its file name with Copy and Open; Open launches the file and Copy puts its path on the clipboard; RecentTasksShowInTrayMenu off removes the entry
+#[test]
+fn s_shell_04_m18_recent_items_lists_the_last_task_with_copy_and_open() {
+    run_test(
+        &RECENT_APP,
+        &upload_options(),
+        "shell_tray_menu",
+        "recent items",
+        |s| {
+            when_idle(&mut s.client)?;
+            patch_application(&mut s.client, &json!({ "RecentTasksShowInTrayMenu": true }))?;
+            // 1. No finished task: the entry is listed and disabled
+            assert_eq!(row(&tray_rows(s)?, "Recent items")["enabled"], false);
+            // 2. A capture finishes: the entry is enabled and holds the file's name with Copy and Open
+            capture_tiles(&mut s.client, &s.personal_folder, 1)?;
+            let file = tasks_of(&mut s.client)?[0]["filePath"]
+                .as_str()
+                .expect("the file path")
+                .to_owned();
+            let name = file.rsplit('/').next().expect("a file name").to_owned();
+            let entry = wait_for(Duration::from_secs(10), "the recent entry", || {
+                let rows = tray_rows(s).ok()?;
+                let recent = row(&rows, "Recent items");
+                (recent["enabled"] == true).then(|| recent["children"].clone())
+            })?;
+            assert_eq!(labels(&entry), std::slice::from_ref(&name));
+            let task = row(&entry, &name);
+            assert_eq!(labels(&task["children"]), ["Copy", "Open"]);
+            let (copy, open) = (
+                task["children"][0]["id"].clone(),
+                task["children"][1]["id"].clone(),
+            );
+            // 3. Open launches the file through the shell
+            s.client.call("tray.pick", json!({ "id": open }))?;
+            let calls = wait_for(Duration::from_secs(10), "the launcher call", || {
+                shell_log(&mut s.client).ok().filter(|c| !c.is_empty())
+            })?;
+            assert_eq!(
+                calls
+                    .iter()
+                    .map(|c| (c.kind.as_str(), c.target.as_str()))
+                    .collect::<Vec<_>>(),
+                [("path", file.as_str())]
+            );
+            // 4. Copy puts the file's path on the clipboard
+            s.client.call("tray.pick", json!({ "id": copy }))?;
+            wait_for(Duration::from_secs(10), "the copied path", || {
+                read_clipboard(&mut s.client)
+                    .ok()
+                    .and_then(|c| c.text)
+                    .filter(|t| *t == file)
+            })?;
+            // 5. Switching the setting off removes the entry
+            patch_application(&mut s.client, &json!({ "RecentTasksShowInTrayMenu": false }))?;
+            wait_for(Duration::from_secs(10), "no recent entry", || {
+                let rows = tray_rows(s).ok()?;
+                (!labels(&rows).contains(&"Recent items".to_owned())).then_some(())
+            })?;
+            Ok(())
+        },
+    )
     .unwrap();
 }
 
@@ -310,6 +471,8 @@ fn s_shell_04_p1_showtray_off_removes_the_icon_the_main_window_stays_reachable()
 }
 
 static UPLOAD_APP: FileSession = OnceLock::new();
+/// A launch of its own for the Recent items case: the list must start empty, and the other captures of this file fill it.
+static RECENT_APP: FileSession = OnceLock::new();
 
 /// The app with the one-display fixture, a custom image uploader on the provider mock.
 fn upload_options() -> SessionOptions {

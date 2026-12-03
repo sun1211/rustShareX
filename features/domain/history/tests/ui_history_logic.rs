@@ -7,7 +7,7 @@ use egui::Key;
 use sx_feature_history::model::{ItemDto, RowDto};
 use sx_feature_history::ui::logic::{
     Action, Filters, Selection, action_for_key, actions_for, copy_text, date_text, distinct, grouped,
-    launch_of, suggestions,
+    launch_of, suggestion_pool,
 };
 
 fn row(id: i64, name: &str, url: &str) -> RowDto {
@@ -83,18 +83,24 @@ fn filters_turn_into_query_params() {
     );
 }
 
-/// Covers: [F-HIST-01] suggestions start with the typed text, skip the text itself and repeats
+/// Covers: [F-HIST-04] the search box draws its suggestions from the file names and the tag values, once each, blanks left out
 #[test]
-fn suggestions_start_with_the_text() {
+fn the_suggestion_pool_lists_names_then_tag_values_once() {
+    let mut tagged = row(1, "shot_1.png", "");
+    tagged
+        .item
+        .tags
+        .insert("WindowTitle".into(), Some("Notes".into()));
+    tagged.item.tags.insert("Favorite".into(), None);
     let rows = [
-        row(1, "shot_1.png", ""),
+        tagged,
         row(2, "shot_2.png", ""),
-        row(3, "other.png", ""),
-        row(4, "shot_1.png", ""),
+        // A repeated name and a nameless row add nothing
+        row(3, "shot_1.png", ""),
+        row(4, "", ""),
     ];
-    assert_eq!(suggestions(&rows, "SHOT_"), vec!["shot_1.png", "shot_2.png"]);
-    assert!(suggestions(&rows, "").is_empty());
-    assert!(suggestions(&rows, "shot_1.png").is_empty());
+    assert_eq!(suggestion_pool(&rows), vec!["shot_1.png", "Notes", "shot_2.png"]);
+    assert!(suggestion_pool(&[]).is_empty());
 }
 
 /// Covers: [F-HIST-05] the menu offers only what the row has; tag and rename need one row
@@ -104,15 +110,23 @@ fn actions_follow_the_row() {
     // A selection of two rows loses the single-row actions
     let with_url = row(1, "a.png", "https://x/a.png");
     let bare = row(2, "b.png", "");
-    let one = actions_for(&[&with_url]);
+    let one = actions_for(&[&with_url], false);
     assert!(one.contains(&Action::OpenUrl) && one.contains(&Action::Rename));
-    let none = actions_for(&[&bare]);
+    let none = actions_for(&[&bare], false);
     assert!(!none.contains(&Action::OpenUrl) && !none.contains(&Action::CopyUrl));
-    let two = actions_for(&[&with_url, &bare]);
+    let two = actions_for(&[&with_url, &bare], false);
     assert!(!two.contains(&Action::Rename) && !two.contains(&Action::EditTag));
-    assert!(actions_for(&[]).is_empty());
-    assert_eq!(copy_text(Action::CopyName, &with_url).as_deref(), Some("a.png"));
-    assert_eq!(copy_text(Action::CopyFolder, &with_url).as_deref(), Some("/pics"));
+    assert!(actions_for(&[], false).is_empty());
+    // "Copy file name" has no extension, "with extension" keeps it, the folder is the parent path
+    assert_eq!(copy_text(Action::CopyName, &[&with_url]).as_deref(), Some("a"));
+    assert_eq!(
+        copy_text(Action::CopyNameExt, &[&with_url]).as_deref(),
+        Some("a.png")
+    );
+    assert_eq!(
+        copy_text(Action::CopyFolder, &[&with_url]).as_deref(),
+        Some("/pics")
+    );
     assert_eq!(
         launch_of(Action::OpenFolder, &with_url),
         Some(("reveal", "/pics/a.png".to_owned()))
@@ -124,11 +138,36 @@ fn actions_follow_the_row() {
 #[test]
 fn keys_map_to_actions() {
     // The shortcuts of the menu; an unmapped key does nothing
-    assert_eq!(action_for_key(Key::Enter, false, false), Some(Action::OpenUrl));
-    assert_eq!(action_for_key(Key::Enter, true, false), Some(Action::OpenFile));
-    assert_eq!(action_for_key(Key::C, true, true), Some(Action::CopyPath));
-    assert_eq!(action_for_key(Key::Delete, false, true), Some(Action::DeleteFile));
-    assert_eq!(action_for_key(Key::A, false, false), None);
+    assert_eq!(
+        action_for_key(Key::Enter, false, false, false),
+        Some(Action::OpenUrl)
+    );
+    assert_eq!(
+        action_for_key(Key::Enter, true, false, false),
+        Some(Action::OpenFile)
+    );
+    assert_eq!(
+        action_for_key(Key::Enter, false, true, false),
+        Some(Action::OpenFolder)
+    );
+    // Alt+Enter is not a shortcut
+    assert_eq!(action_for_key(Key::Enter, false, false, true), None);
+    assert_eq!(action_for_key(Key::C, true, true, false), Some(Action::CopyPath));
+    assert_eq!(action_for_key(Key::C, true, false, false), Some(Action::CopyUrl));
+    assert_eq!(action_for_key(Key::C, false, true, false), Some(Action::CopyFile));
+    assert_eq!(
+        action_for_key(Key::C, false, false, true),
+        Some(Action::CopyImage)
+    );
+    assert_eq!(
+        action_for_key(Key::Delete, false, false, false),
+        Some(Action::Delete)
+    );
+    assert_eq!(
+        action_for_key(Key::Delete, false, true, false),
+        Some(Action::DeleteFile)
+    );
+    assert_eq!(action_for_key(Key::A, false, false, false), None);
 }
 
 /// Covers: [F-HIST-01] the title counts with thousands separators; the date column shows minutes

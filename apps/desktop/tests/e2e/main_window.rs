@@ -11,9 +11,10 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 use sx_e2e_client::harness::{screenshot_files, wait_for, when_idle};
 use sx_e2e_client::main_window::{
-    capture_tiles, click_node, node_in, tasks_of, tile_ids, wait_no_node, wait_node,
+    capture_tiles, click_node, double_click_node, node_in, patch_application, tasks_of, tile_ids,
+    wait_no_node, wait_node,
 };
-use sx_e2e_client::pipeline::read_clipboard;
+use sx_e2e_client::pipeline::{read_clipboard, shell_log};
 use sx_e2e_client::screens::{test_ids_in, texts_in, top_of};
 use sx_e2e_client::session::{FileSession, SessionOptions, run_test};
 
@@ -152,7 +153,7 @@ fn a_capture_appears_as_a_tile_double_click_the_context_menu_and_shortcuts_act_o
                 .to_string_lossy()
                 .into_owned();
             let tree = s.client.inspect("main")?;
-            assert_eq!(tile_ids(&tree), [id.clone()]);
+            assert_eq!(tile_ids(&tree), std::slice::from_ref(&id));
             assert!(node_in(&tree, &format!("s-main-tile-title-{id}")).is_some());
             assert!(node_in(&tree, &format!("s-main-tile-image-{id}")).is_some());
             assert_eq!(tasks_of(&mut s.client)?[0]["filePath"], file.as_str());
@@ -178,6 +179,58 @@ fn a_capture_appears_as_a_tile_double_click_the_context_menu_and_shortcuts_act_o
             assert!(std::path::Path::new(&file).exists());
             // 5. The test_ids stay sorted out: the grid is gone with its last tile
             assert!(!test_ids_in(&s.client.inspect("main")?).contains(&"s-main-grid".to_owned()));
+            Ok(())
+        },
+    )
+    .unwrap();
+}
+
+/// Covers: [FS-19-07][F-UI-01] a double click opens the tile's file (ThumbnailClickAction Default: a click only selects); OpenFolder makes one click reveal the file (flow 16 section 2)
+#[test]
+fn a_double_click_on_a_tile_opens_its_file_and_the_click_action_setting_picks_what_a_click_does() {
+    run_test(
+        &CAPTURE_APP,
+        &capture_options(),
+        "main_window",
+        "tile double click",
+        |s| {
+            let ids = capture_tiles(&mut s.client, &s.personal_folder, 1)?;
+            let id = ids.first().expect("one tile").clone();
+            let file = tasks_of(&mut s.client)?[0]["filePath"]
+                .as_str()
+                .expect("the file path")
+                .to_owned();
+            let tile = format!("s-main-tile-{id}");
+            patch_application(&mut s.client, &json!({ "ThumbnailClickAction": "Default" }))?;
+            // 1. A double click opens the file once
+            double_click_node(&mut s.client, &tile)?;
+            let calls = wait_for(std::time::Duration::from_secs(10), "the open call", || {
+                shell_log(&mut s.client).ok().filter(|c| !c.is_empty())
+            })?;
+            assert_eq!(
+                calls
+                    .iter()
+                    .map(|c| (c.kind.as_str(), c.target.as_str()))
+                    .collect::<Vec<_>>(),
+                [("path", file.as_str())]
+            );
+            // 2. With the action Default one single click only selects: nothing is launched
+            s.client.call("app.reset", json!({}))?;
+            click_node(&mut s.client, &tile, "left", &[])?;
+            assert!(shell_log(&mut s.client)?.is_empty());
+            // 3. ThumbnailClickAction OpenFolder: one single click reveals the file in its folder
+            patch_application(&mut s.client, &json!({ "ThumbnailClickAction": "OpenFolder" }))?;
+            click_node(&mut s.client, &tile, "left", &[])?;
+            let calls = wait_for(std::time::Duration::from_secs(10), "the reveal call", || {
+                shell_log(&mut s.client).ok().filter(|c| !c.is_empty())
+            })?;
+            assert_eq!(
+                calls
+                    .iter()
+                    .map(|c| (c.kind.as_str(), c.target.as_str()))
+                    .collect::<Vec<_>>(),
+                [("reveal", file.as_str())]
+            );
             Ok(())
         },
     )

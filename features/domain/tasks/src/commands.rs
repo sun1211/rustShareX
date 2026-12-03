@@ -59,7 +59,7 @@ fn meta_job(label: &'static str) -> CommandMeta {
 }
 
 /// The platform pieces and handles.
-fn deps(ctx: &Ctx) -> Result<Arc<TasksDeps>, CommandError> {
+pub(crate) fn deps(ctx: &Ctx) -> Result<Arc<TasksDeps>, CommandError> {
     Ok(Arc::clone(&ctx.read::<TasksEnv>()?.0))
 }
 
@@ -944,7 +944,7 @@ impl ActionOutput {
 }
 
 /// Sends text to the clipboard as a recorded effect.
-fn copy_text(ctx: &mut Ctx, d: &Arc<TasksDeps>, text: String) {
+pub(crate) fn copy_text(ctx: &mut Ctx, d: &Arc<TasksDeps>, text: String) {
     let d = Arc::clone(d);
     ctx.effect(Effect {
         name: "tasks.copy",
@@ -994,14 +994,14 @@ command!(
 );
 
 /// What a launch effect opens.
-enum Launch {
+pub(crate) enum Launch {
     Url(String),
     Path(String),
     Reveal(String),
 }
 
 /// Hands a URL or path to the OS as a recorded effect.
-fn launch(ctx: &mut Ctx, d: &Arc<TasksDeps>, what: Launch) {
+pub(crate) fn launch(ctx: &mut Ctx, d: &Arc<TasksDeps>, what: Launch) {
     let d = Arc::clone(d);
     ctx.effect(Effect {
         name: "tasks.open",
@@ -1072,6 +1072,13 @@ fn act(
                 .map(Launch::Url)
                 .or_else(|| some(&first.file_path).map(Launch::Path)),
         ),
+        // The thumbnail click `OpenURL` opens the result text: the short URL, else the URL (no file fallback).
+        "open-result-url" => open(
+            ctx,
+            some(&first.result.shortened_url)
+                .or_else(|| some(&first.result.url))
+                .map(Launch::Url),
+        ),
         "copy-url" => copy(ctx, texts(&|r| some(&r.result.url))),
         "copy-shortened-url" => copy(ctx, texts(&|r| some(&r.result.shortened_url))),
         "copy-thumbnail-url" => copy(ctx, texts(&|r| some(&r.result.thumbnail_url))),
@@ -1132,7 +1139,45 @@ fn act(
             });
             ActionOutput::ok()
         }
-        // Upload, editors and the other actions belong to later cards.
+        // The picture's size as text, width first (`$TS` `copy-image-dimensions`)
+        "copy-image-dimensions" => {
+            // Without a file there is no picture
+            let Some(path) = some(&first.file_path) else {
+                return ActionOutput::no("not-applicable");
+            };
+            let d = Arc::clone(d);
+            ctx.effect(Effect {
+                name: "tasks.copy_image_dimensions",
+                run: Box::new(move |_env| {
+                    // A file that is not a picture, or a clipboard that refuses, copies nothing
+                    if let Some(image) =
+                        d.fs.read(Path::new(&path))
+                            .ok()
+                            .and_then(|bytes| sx_codecs::decode_image(&bytes, false).ok())
+                    {
+                        let _ = d
+                            .clipboard
+                            .write_text(&format!("{} x {}", image.width(), image.height()));
+                    }
+                    None
+                }),
+                failure: None,
+            });
+            ActionOutput::ok()
+        }
+        // The editor opens the task's picture (`$TS` `edit-image`)
+        "edit-image" => {
+            // Without a file there is no picture
+            let Some(path) = some(&first.file_path) else {
+                return ActionOutput::no("not-applicable");
+            };
+            ctx.enqueue(CommandRequest {
+                id: "editor.open".into(),
+                params: json!({ "file": path }),
+            });
+            ActionOutput::ok()
+        }
+        // Upload and the other actions belong to later cards.
         _ => ActionOutput::no("not-available-yet"),
     }
 }
@@ -1204,6 +1249,8 @@ pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     ins.command::<JobClipboardViewer>()?;
     ins.command::<PromptAnswer>()?;
     ins.command::<ShowResponse>()?;
+    // The buttons of the completion toast
+    crate::toast_actions::install(ins)?;
     // Each file or folder job runs its own command
     for (job, command) in [
         (JobKind::FileUpload, "tasks.job_file"),

@@ -581,6 +581,8 @@ pub fn start(
         ViewportKind::HotkeySettings,
         ViewportKind::TaskSettings,
         ViewportKind::Toast,
+        // The shell's message box (S-COM-01): a test answers a question such as the delete confirmation
+        ViewportKind::Dialog,
         ViewportKind::QuickTaskMenu,
         ViewportKind::AfterCapture,
         ViewportKind::FileExists,

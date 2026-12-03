@@ -413,20 +413,6 @@ fn the_shared_view_reports_each_workflows_registration_and_the_disabled_switch()
 }
 
 /// Covers: [FS-03-07][FS-04-01]
-/// Original: `HotkeyType.DisableHotkeys` runs `TaskHelpers.ToggleHotkeys(taskSettings)`.
-#[test]
-fn the_disable_hotkeys_job_has_a_handler() {
-    let mut r = rig(HotkeyPlatform::Windows);
-    // The jobs feature looks the handler up by job; without one the job answers "not handled".
-    assert_eq!(
-        r.k.dispatcher()
-            .registry()
-            .handler_for(sx_contracts::jobs::JobKind::DisableHotkeys),
-        Some("hotkeys.disable_job")
-    );
-}
-
-/// Covers: [FS-03-07][FS-04-01]
 /// Ports: `$TS apps/desktop/src/main/index.ts` `services.jobs.register("DisableHotkeys", …toggleDisabled(generalSettings))`
 #[test]
 fn the_disable_hotkeys_job_toggles_the_hotkeys_and_passes_the_workflows_general_settings() {

@@ -4,7 +4,8 @@ use crate::jobs::STORAGE_ERROR;
 use crate::state::HistoryState;
 use serde::{Deserialize, Serialize};
 use sx_contracts::origin::Origin;
-use sx_kernel::{Command, CommandError, CommandMeta, Ctx, InstallError, Installer};
+use sx_kernel::effects::Effect;
+use sx_kernel::{Command, CommandError, CommandMeta, CommandRequest, Ctx, InstallError, Installer};
 
 pub mod edit;
 pub mod import;
@@ -72,6 +73,8 @@ impl Command for Mutated {
             s.last_count = p.count;
             // A failure shows a key; a success clears the previous one.
             s.last_error = p.failed.then(|| STORAGE_ERROR.to_owned());
+            // The outcome also stays where a refresh does not clear it
+            s.last_failed = p.failed;
             // Windows refresh on every outcome, so a failed change also reloads.
             s.revision += 1;
             s.changes += 1;
@@ -160,6 +163,121 @@ impl Command for Launch {
     }
 }
 
+/// Params of `history.copy`.
+#[derive(Deserialize, Serialize)]
+pub struct CopyParams {
+    /// `file` (the files themselves) or `text` (the content of the first text file).
+    pub kind: String,
+    /// The files.
+    pub paths: Vec<String>,
+}
+
+/// Puts a file, or the content of a text file, on the clipboard (the item menu's Copy file and Copy text).
+pub struct Copy;
+
+impl Command for Copy {
+    const ID: &'static str = "history.copy";
+    type Params = CopyParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        meta("cmd.history.copy")
+    }
+
+    fn run(ctx: &mut Ctx, p: CopyParams) -> Result<(), CommandError> {
+        let env = ctx.read::<crate::state::HistoryEnv>()?;
+        let paths: Vec<std::path::PathBuf> = p.paths.iter().map(std::path::PathBuf::from).collect();
+        // One clipboard write per kind; anything else is a caller mistake
+        let result = match (p.kind.as_str(), paths.first()) {
+            ("file", Some(_)) => env.0.clipboard.write_files(&paths),
+            ("text", Some(first)) => env
+                .0
+                .fs
+                .read(first)
+                .and_then(|bytes| env.0.clipboard.write_text(&String::from_utf8_lossy(&bytes))),
+            // Nothing to copy is a caller mistake too
+            (_, None) => {
+                // Refused before any clipboard write
+                return Err(CommandError::InvalidParams("paths must not be empty".to_owned()));
+            }
+            (other, _) => {
+                // An unknown kind is a caller mistake and changes nothing
+                return Err(CommandError::InvalidParams(format!(
+                    "unknown copy kind `{other}`"
+                )));
+            }
+        };
+        result.map_err(|e| CommandError::InvalidParams(e.to_string()))
+    }
+}
+
+/// Asks for the import folder with the native folder picker; the answer arrives as `history.browsed`.
+pub struct Browse;
+
+impl Command for Browse {
+    const ID: &'static str = "history.browse_folder";
+    type Params = query::NoParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        meta("cmd.history.browse_folder")
+    }
+
+    fn run(ctx: &mut Ctx, _p: query::NoParams) -> Result<(), CommandError> {
+        let dialogs = std::sync::Arc::clone(&ctx.read::<crate::state::HistoryEnv>()?.0.dialogs);
+        // The picker runs as an effect so the engine is not held while it is open
+        ctx.effect(Effect {
+            name: "history.browse",
+            run: Box::new(move |_env| {
+                let options = sx_platform::dialogs::FileDialogOptions {
+                    title: "Select folder to import".to_owned(),
+                    directory: None,
+                    extensions: Vec::new(),
+                    file_name: None,
+                };
+                // A cancelled or failed picker answers with no folder
+                let folder = dialogs.pick_folder(&options).ok().flatten();
+                Some(CommandRequest {
+                    id: "history.browsed".into(),
+                    params: serde_json::json!({ "folder": folder.map(|f| f.to_string_lossy().into_owned()) }),
+                })
+            }),
+            failure: None,
+        });
+        Ok(())
+    }
+}
+
+/// The answer of the folder picker.
+#[derive(Deserialize, Serialize)]
+pub struct BrowsedParams {
+    /// The picked folder; none when the picker was cancelled.
+    pub folder: Option<String>,
+}
+
+/// Keeps the picked folder for the import overlay.
+pub struct Browsed;
+
+impl Command for Browsed {
+    const ID: &'static str = "history.browsed";
+    type Params = BrowsedParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        meta_job("cmd.history.browsed")
+    }
+
+    fn run(ctx: &mut Ctx, p: BrowsedParams) -> Result<(), CommandError> {
+        ctx.write::<HistoryState, _>(|s| {
+            // A cancelled picker leaves the overlay's folder as it was
+            if p.folder.is_some() {
+                s.browsed_folder = p.folder;
+                s.browse_seq += 1;
+            }
+        })
+    }
+}
+
 /// Registers every command.
 pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     // The task completion pair.
@@ -178,6 +296,9 @@ pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     // The window wishes.
     ins.command::<OpenWindow>()?;
     ins.command::<Launch>()?;
+    ins.command::<Copy>()?;
+    ins.command::<Browse>()?;
+    ins.command::<Browsed>()?;
     ins.command::<edit::ToggleFavorite>()?;
     ins.command::<edit::SetTag>()?;
     ins.command::<edit::Update>()?;

@@ -427,6 +427,21 @@ fn take_select_move(ui: &Ui, active: bool, selected: Option<usize>, flags: &[boo
     logic::step_enabled(selected, flags, delta)
 }
 
+/// Keeps an open popup above the modal it was opened in. A popup layer that was used before the dialog was closed
+/// stays in egui's layer order below the dialog when the dialog is shown again, and egui then blocks every click on
+/// it (the History settings' header select ignored its second pick).
+fn keep_popup_on_top(ctx: &egui::Context, popup_id: egui::Id, open: bool) {
+    // A closed popup has no layer to raise
+    if !open {
+        return;
+    }
+    // Moving the layer to the top puts it back above the dialog
+    ctx.memory_mut(|m| {
+        m.areas_mut()
+            .move_to_top(egui::LayerId::new(egui::Order::Foreground, popup_id));
+    });
+}
+
 /// Draws a select box; returns the response of the closed box.
 pub fn select(ui: &mut Ui, theme: &Theme, spec: &SelectSpec<'_>, selected: &mut Option<usize>) -> Response {
     // The closed box shows the selected label or the placeholder
@@ -436,6 +451,7 @@ pub fn select(ui: &mut Ui, theme: &Theme, spec: &SelectSpec<'_>, selected: &mut 
     let before = *selected;
     let popup_id = Popup::default_response_id(&response);
     let open = Popup::is_id_open(ui.ctx(), popup_id);
+    keep_popup_on_top(ui.ctx(), popup_id, open);
     let flags = get_option_flags(spec.options);
     // Arrows change the value only while the box is focused and closed
     let active = is_select_keyboard_active(response.has_focus(), spec.enabled, open);

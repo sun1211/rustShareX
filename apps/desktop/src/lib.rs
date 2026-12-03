@@ -17,6 +17,7 @@ pub mod effects_host;
 pub mod image_host;
 pub mod image_tools_host;
 pub mod logging;
+pub mod recent_settings;
 pub mod recorder_host;
 pub mod remote_host;
 pub mod runtime_settings;
@@ -100,24 +101,40 @@ pub fn run(args: &[String]) -> i32 {
     let platform = {
         let mut platform = platform;
         e2e::register_screen(Arc::clone(&platform.capturer));
+        // The fake window list is read first: the fixture capturer needs it to capture a window, the inspector to list one
+        let scripted = e2e_fakes::E2eFakes::from_env(&env)
+            .fake_windows
+            // A readable list becomes the scripted inspector
+            .and_then(|json| match e2e_fakes::scripted_windows(&json) {
+                Ok(inspector) => Some(inspector),
+                // A bad list is logged and the real windows stay
+                Err(error) => {
+                    log.info(&format!("fake windows: {error}"));
+                    None
+                }
+            });
         // A fixture that cannot load is logged and the real screens stay
         if let Some(folder) = e2e_fakes::E2eFakes::from_env(&env).fake_capture {
             // The fixture's displays replace both the display list and the capturer
             match sx_platform::fake::FixtureScreenCapturer::from_folder(&folder) {
                 Ok(fixture) => {
+                    // The listed windows can be captured too, cut out of the display they sit on
+                    let fixture = match &scripted {
+                        Some(inspector) => {
+                            use sx_platform::windows::WindowInspector;
+                            fixture.with_windows(inspector.list_windows(true).unwrap_or_default())
+                        }
+                        None => fixture,
+                    };
                     platform.displays = Arc::new(fixture.clone());
                     platform.capturer = Arc::new(fixture);
                 }
                 Err(error) => log.info(&format!("fake capture: {error}")),
             }
         }
-        // A fake window list replaces the real one so the overlay snaps to known rectangles
-        if let Some(json) = e2e_fakes::E2eFakes::from_env(&env).fake_windows {
-            // A bad list is logged and the real windows stay
-            match e2e_fakes::scripted_windows(&json) {
-                Ok(inspector) => platform.windows = Arc::new(inspector),
-                Err(error) => log.info(&format!("fake windows: {error}")),
-            }
+        // The fake window list replaces the real one so the overlay snaps to known rectangles
+        if let Some(inspector) = scripted {
+            platform.windows = Arc::new(inspector);
         }
         // Recording fakes replace the clipboard, the launcher and the sound player so tests can read them
         let fakes = e2e::Fakes {
@@ -156,7 +173,7 @@ pub fn run(args: &[String]) -> i32 {
         }
     }
     // Steps 6–7: kernel and catalog; a failure here is a bug in the composition
-    let composed = match compose::compose(platform, &personal, &env) {
+    let composed = match compose::compose_in(platform, &personal, &env, options.sandbox) {
         Ok(composed) => composed,
         Err(error) => {
             log.info(&format!("compose failed: {error}"));
@@ -474,6 +491,8 @@ fn show(
                 personal,
                 Box::new(move |message| settings_log.info(message)),
             ));
+            // The recent tasks follow the RecentTasks settings, and the list is stored in the document when saving is on
+            app.add_frame_hook(recent_settings::frame_hook());
             // The effect presets of the settings reach the after-capture effects step
             app.add_frame_hook(presets.frame_hook());
             // The toolbar, quick task and print settings follow the settings document, and their edits are saved

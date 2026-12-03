@@ -44,6 +44,16 @@ impl RecentTask {
             .unwrap_or("")
     }
 
+    /// What the tray menu shows for the task: the file name for a file, the whole link for a link (`$TS recentLabel`).
+    pub fn label(&self) -> String {
+        let source = self.primary();
+        // A file with no URL shows its name only; either kind of separator ends the folder part
+        match (&self.file_path, &self.url) {
+            (Some(path), None) => path.rsplit(['/', '\\']).next().unwrap_or(source).to_owned(),
+            _ => source.to_owned(),
+        }
+    }
+
     /// True when `primary` is a link rather than a file.
     pub fn primary_is_link(&self) -> bool {
         // A file is only the answer when neither URL exists.

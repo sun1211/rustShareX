@@ -773,6 +773,130 @@ fn kernel_actions_open_copy_and_delete() {
     assert!(r.state().queue.records.is_empty());
 }
 
+/// Covers: [F-TASK-26]
+/// Ports: `$TS` `task-actions-service.ts` `copy-image-dimensions`: "width x height" of the picture file
+#[test]
+fn kernel_copy_image_dimensions_puts_width_x_height_of_the_picture_on_the_clipboard() {
+    let mut r = rig();
+    // A 3 x 2 picture and a task that wrote it; a second task with no file at all
+    let picture = sx_raster::RgbaImage::new(3, 2, vec![255; 3 * 2 * 4]).unwrap();
+    let png = sx_codecs::encode_png(&picture, &sx_codecs::PngOptions::default())
+        .unwrap()
+        .bytes
+        .unwrap();
+    exec(&r.reg, "picture", |_, _| {
+        let mut rep = StepReport::done();
+        rep.patch.file_path = Some("/s/p.png".to_owned());
+        rep
+    });
+    exec(&r.reg, "no-file", |_, _| StepReport::done());
+    r.fs.write_atomic(std::path::Path::new("/s/p.png"), &png, false)
+        .unwrap();
+    let with_file = r.add(&["picture"]);
+    let without_file = r.add(&["no-file"]);
+    r.k.settle().unwrap();
+    let act = |r: &mut Rig, id: u64| -> Value {
+        let out =
+            r.k.dispatch_as(
+                Origin::Ui,
+                "tasks.action",
+                json!({ "action": "copy-image-dimensions", "ids": [id], "confirmed": false }),
+            )
+            .unwrap()
+            .output;
+        r.k.settle().unwrap();
+        out
+    };
+    // The picture's size, width first
+    assert_eq!(act(&mut r, with_file)["done"], true);
+    assert_eq!(r.k.platform().clipboard.read_text().unwrap().unwrap(), "3 x 2");
+    // A task without a file has no picture: nothing is copied and the answer says why
+    r.k.platform().clipboard.write_text("kept").unwrap();
+    assert_eq!(act(&mut r, without_file)["reason"], "not-applicable");
+    assert_eq!(r.k.platform().clipboard.read_text().unwrap().unwrap(), "kept");
+}
+
+/// Covers: [F-TASK-25] [FS-16-04]
+/// Ports: `$TS` `task-actions-service.ts` thumbnail click `OpenURL`: "the result text, shortened URL else URL"
+#[test]
+fn kernel_open_result_url_opens_the_short_link_else_the_link_and_nothing_without_one() {
+    let mut r = rig();
+    // A task with both links, one with the link only, one with neither
+    exec(&r.reg, "both", |_, _| {
+        let mut rep = StepReport::done();
+        rep.patch.url = Some("https://x/a.png".to_owned());
+        rep.patch.shortened_url = Some("https://s/1".to_owned());
+        rep
+    });
+    exec(&r.reg, "url-only", |_, _| {
+        let mut rep = StepReport::done();
+        rep.patch.url = Some("https://x/2".to_owned());
+        rep
+    });
+    exec(&r.reg, "no-link", |_, _| StepReport::done());
+    let both = r.add(&["both"]);
+    let url_only = r.add(&["url-only"]);
+    let no_link = r.add(&["no-link"]);
+    r.k.settle().unwrap();
+    let act = |r: &mut Rig, id: u64| -> Value {
+        let out =
+            r.k.dispatch_as(
+                Origin::Ui,
+                "tasks.action",
+                json!({ "action": "open-result-url", "ids": [id], "confirmed": false }),
+            )
+            .unwrap()
+            .output;
+        r.k.settle().unwrap();
+        out
+    };
+    // The short link wins, the link is the fallback
+    act(&mut r, both);
+    act(&mut r, url_only);
+    // Without a link nothing opens and the answer says why
+    assert_eq!(act(&mut r, no_link)["reason"], "not-applicable");
+    assert_eq!(
+        r.launcher.calls(),
+        [
+            LaunchCall::Url("https://s/1".into()),
+            LaunchCall::Url("https://x/2".into()),
+        ]
+    );
+}
+
+/// Covers: [F-TASK-24] [FS-16-01]
+/// Ports: `$TS` `index.ts` `deleteFile`: the toast's file is removed once the host has asked the user
+#[test]
+fn kernel_toast_delete_file_removes_the_file_of_the_toast_and_refuses_a_toast_without_one() {
+    let mut r = rig();
+    r.fs.write_atomic(std::path::Path::new("/s/a.png"), b"x", false)
+        .unwrap();
+    r.fs.write_atomic(std::path::Path::new("/s/keep.png"), b"y", false)
+        .unwrap();
+    // A toast with no file has nothing to delete: the call is refused and every file stays
+    let refused = r.k.dispatch_as(
+        Origin::Ui,
+        "toast.delete_file",
+        json!({ "url": "https://x/a.png" }),
+    );
+    assert!(
+        matches!(refused, Err(CommandError::InvalidParams(_))),
+        "{refused:?}"
+    );
+    r.k.settle().unwrap();
+    assert!(r.fs.exists(std::path::Path::new("/s/a.png")));
+    // The toast's file goes, and only that one
+    r.k.dispatch_as(
+        Origin::Ui,
+        "toast.delete_file",
+        json!({ "filePath": "/s/a.png", "url": null }),
+    )
+    .unwrap();
+    r.k.settle().unwrap();
+    assert!(!r.fs.exists(std::path::Path::new("/s/a.png")));
+    assert!(r.fs.exists(std::path::Path::new("/s/keep.png")));
+}
+
 /// Covers: [F-TASK-25] [FS-16-05]
 #[test]
 fn kernel_show_errors_returns_the_error_text() {

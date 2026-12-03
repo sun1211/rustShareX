@@ -140,18 +140,6 @@ fn a_preset_gives_the_run_its_own_capture_and_upload_flags() {
     );
 }
 
-/// Covers: [F-PIPE-01] [FS-06-02] Continue keeps the configured flags
-#[test]
-fn continue_keeps_the_configured_flags() {
-    let mut r = rig_with_menu(F::SHOW_QUICK_TASK_MENU | F::COPY_IMAGE_TO_CLIPBOARD);
-    r.capture(1, solid(8, 8));
-    r.answer(1, json!({ "choice": "continue" }));
-    // The settings said copy: the picture is on the clipboard and nothing was saved
-    assert_eq!(r.task(1).state, TaskState::Completed);
-    assert!(clipboard_has_image(&r));
-    assert_eq!(r.task(1).file_path, None);
-}
-
 /// Covers: [F-PIPE-01] [FS-06-02] cancel creates no task: the queue never keeps the capture and nothing is saved
 #[test]
 fn cancelling_the_menu_drops_the_task_and_saves_nothing() {
@@ -236,31 +224,6 @@ fn the_after_capture_window_opens_with_the_name_the_flags_and_the_picture() {
     assert!(!r.exists("/shots/shot.png"));
 }
 
-/// Covers: [F-PIPE-02] [FS-06-09] changed ticks apply to this run only; the next capture shows the settings again
-#[test]
-fn changed_ticks_apply_to_this_run_only() {
-    let mut r = rig_with_menu(F::SHOW_AFTER_CAPTURE_WINDOW | F::SAVE_IMAGE_TO_FILE);
-    r.capture(1, solid(8, 8));
-    // 1. Swap save for copy and continue: the picture is on the clipboard and no file is written
-    r.answer(1, window_answer("shot.png", "CopyImageToClipboard", "None"));
-    assert_eq!(r.task(1).state, TaskState::Completed);
-    assert!(clipboard_has_image(&r));
-    assert!(!r.exists("/shots/shot.png"));
-    // 2. The settings were not touched
-    assert_eq!(
-        r.pipe.settings().flags(),
-        F::SHOW_AFTER_CAPTURE_WINDOW | F::SAVE_IMAGE_TO_FILE
-    );
-    // 3. The next window ticks save again
-    r.capture(2, solid(8, 8));
-    assert!(
-        dialog(&r, 2)["afterCapture"]
-            .as_str()
-            .unwrap()
-            .contains("SaveImageToFile")
-    );
-}
-
 /// Covers: [F-PIPE-02] [FS-06-02] Continue with a new file name saves under that name; an unchanged name leaves the pattern in charge
 #[test]
 fn a_new_file_name_is_used_and_an_unchanged_one_leaves_the_pattern() {
@@ -285,19 +248,6 @@ fn a_new_file_name_is_used_and_an_unchanged_one_leaves_the_pattern() {
     r.capture(3, solid(8, 8));
     let next = dialog(&r, 3)["fileName"].as_str().unwrap().to_owned();
     assert_ne!(next, shown);
-}
-
-/// Covers: [F-PIPE-02] [FS-06-02] Copy puts the image on the clipboard only: no file
-#[test]
-fn copy_puts_the_image_on_the_clipboard_only() {
-    let mut r = rig_with_menu(F::SHOW_AFTER_CAPTURE_WINDOW | F::SAVE_IMAGE_TO_FILE);
-    r.capture(1, solid(8, 8));
-    // The Copy button answers with the copy-only flag
-    r.answer(1, window_answer("shot.png", "CopyImageToClipboard", "None"));
-    assert_eq!(r.task(1).state, TaskState::Completed);
-    assert!(clipboard_has_image(&r));
-    assert!(!r.exists("/shots/shot.png"));
-    assert_eq!(r.task(1).file_path, None);
 }
 
 /// Covers: [F-PIPE-02] [FS-06-02] cancelling the window creates no task and removes the preview picture

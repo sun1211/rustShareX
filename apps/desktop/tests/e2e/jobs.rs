@@ -3,7 +3,7 @@
 //! the jobs feature, or a missing capability declaration, shows up here instead of as a silently dead hotkey.
 //!
 //! `jobs_status_reports_every_job_handled_and_none_pending` is Rust-only: it proves the five jobs that had no handler
-//! (plan gap G4) are handled in the running app.
+//! (plan gap G4) are handled in the running app. What each of them then does is checked in `w3_mac_jobs`.
 #![cfg(feature = "e2e")]
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
@@ -82,19 +82,6 @@ fn jobs_status_reports_every_job_handled_and_none_pending() {
         assert_eq!(status["unhandled"], json!([]), "{status}");
         // 3. All 81 jobs (the 82 members of the enum without `None`) have a handler
         assert_eq!(status["handled"], json!(81), "{status}");
-        // 4. The five that had none are among them: asking for each reaches a handler, never `job.not-handled`
-        // (DisableHotkeys twice, so the hotkeys are back on for whatever test runs next)
-        for job in [
-            "VideoConverter",
-            "VideoTrimmer",
-            "VideoThumbnailer",
-            "AnimatedGifTrimmer",
-            "DisableHotkeys",
-            "DisableHotkeys",
-        ] {
-            let out = trigger_job(&mut s.client, "jobs.run", json!({ "job": job }))?;
-            assert_eq!(out["status"], "dispatched", "{job}: {out}");
-        }
         Ok(())
     })
     .unwrap();

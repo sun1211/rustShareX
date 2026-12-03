@@ -454,7 +454,10 @@ pub fn toolbar(
                         active: item.active,
                         enabled: item.enabled,
                     };
-                    icon_button(ui, theme, &spec)
+                    let response = icon_button(ui, theme, &spec);
+                    // The pressed state is published too, so a tool that is on can be told from one that is off
+                    a11y::set_selected(ui.ctx(), &response, item.active);
+                    response
                 })
                 .collect::<Vec<_>>()
         })

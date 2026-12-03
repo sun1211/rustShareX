@@ -134,6 +134,21 @@ pub struct RowHover {
     pub submenu: bool,
 }
 
+/// The opening a popup level is in, with the pass it was last drawn on: the same opening while the level was drawn on
+/// the pass before, a new one after a gap (it closed and opens again). A level that was scrolled starts at its top
+/// again on every new opening.
+pub fn opening_after(previous: Option<(u64, u64)>, pass: u64) -> (u64, u64) {
+    // Choose by what the last drawing was
+    match previous {
+        // Drawn on this pass or the one before: the opening goes on
+        Some((opening, drawn)) if drawn + 1 >= pass => (opening, pass),
+        // Drawn before a gap: it closed in between, so this is the next opening
+        Some((opening, _)) => (opening + 1, pass),
+        // Never drawn: the first opening
+        None => (0, pass),
+    }
+}
+
 /// The open path after the pointer entered a row: the deeper popups close, a submenu row opens its popup.
 pub fn path_after_hover(path: &[String], hover: &RowHover) -> Vec<String> {
     // Everything deeper than the hovered row's own level closes

@@ -10,18 +10,18 @@ use egui::{
     Align, Align2, Area, Frame, Id, Layout, Margin, Order, Pos2, Rect, RichText, ScrollArea, Sense, Stroke,
     Ui, Vec2, WidgetInfo, accesskit,
 };
-use sx_menu_model::{MenuItem, MenuNode, Submenu};
+use sx_menu_model::{MenuAction, MenuItem, MenuNode, Submenu, tool_of_item_id};
 use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::generated::{RADIUS_LG, SPACE_8, SPACE_16};
-use sx_ui_kit::widgets::{ButtonVariant, button};
+use sx_ui_kit::widgets::{ButtonVariant, ToggleKind, button, toggle};
 
 /// Width of the flyout.
 const FLYOUT_W: f32 = 640.0;
 /// Height of one tool row.
 const TOOL_ROW_H: f32 = 36.0;
 /// Space between the flyout and the window edges.
-const EDGE: f32 = 8.0;
+pub(super) const EDGE: f32 = 8.0;
 /// Left space of a tool row before its icon.
 const TOOL_ICON_X: f32 = 16.0;
 /// Left space of a tool row before its label.
@@ -122,7 +122,7 @@ pub fn render_tools_flyout(
                             render_tools_header(ui, d, state);
                             // Visit each entry for render tools flyout
                             for category in &tools.items {
-                                render_tool_category(ui, d, category, &mut picked);
+                                render_tool_category(ui, d, category, state.tools_editing, &mut picked, out);
                             }
                         });
                 });
@@ -171,7 +171,14 @@ fn render_tools_header(ui: &mut Ui, d: &Draw<'_>, state: &mut MainState) {
 }
 
 /// One category caption and its tools in two columns.
-fn render_tool_category(ui: &mut Ui, d: &Draw<'_>, category: &MenuNode, picked: &mut Option<String>) {
+fn render_tool_category(
+    ui: &mut Ui,
+    d: &Draw<'_>,
+    category: &MenuNode,
+    editing: bool,
+    picked: &mut Option<String>,
+    out: &mut Vec<Action>,
+) {
     // Only categories (submenus) hold tools
     let MenuNode::Submenu(sub) = category else {
         return;
@@ -188,9 +195,9 @@ fn render_tool_category(ui: &mut Ui, d: &Draw<'_>, category: &MenuNode, picked: 
     let tools: Vec<&MenuItem> = sub
         .items
         .iter()
-        // Only visible items are tools; submenus and separators are skipped
+        // Only listed items are tools; submenus and separators are skipped
         .filter_map(|node| match node {
-            MenuNode::Item(item) if !item.hidden => Some(item),
+            MenuNode::Item(item) if is_listed(item, editing) => Some(item),
             MenuNode::Item(_) | MenuNode::Submenu(_) | MenuNode::Separator { .. } => None,
         })
         .collect();
@@ -200,11 +207,64 @@ fn render_tool_category(ui: &mut Ui, d: &Draw<'_>, category: &MenuNode, picked: 
             ui.spacing_mut().item_spacing.x = 0.0;
             // Visit each entry for render tool category
             for tool in pair {
-                render_tool_button(ui, d, tool, picked);
+                render_tool(ui, d, tool, editing, picked, out);
             }
         });
     }
     ui.add_space(SPACE_8);
+}
+
+/// Whether the flyout lists `item`: a hidden tool shows only while the tools are being edited.
+fn is_listed(item: &MenuItem, editing: bool) -> bool {
+    // Hidden tools stay out of the grid unless the edit mode offers them back
+    editing || !item.hidden
+}
+
+/// One tool: a switch while editing, the plain button otherwise.
+fn render_tool(
+    ui: &mut Ui,
+    d: &Draw<'_>,
+    item: &MenuItem,
+    editing: bool,
+    picked: &mut Option<String>,
+    out: &mut Vec<Action>,
+) {
+    // Editing swaps the button for its switch
+    if editing {
+        render_tool_switch(ui, d, item, out);
+    } else {
+        render_tool_button(ui, d, item, picked);
+    }
+}
+
+/// The edit-mode row of a tool: a switch that shows or hides it; the flyout stays open.
+fn render_tool_switch(ui: &mut Ui, d: &Draw<'_>, item: &MenuItem, out: &mut Vec<Action>) {
+    let label = super::popup::label_text(d.i18n, &item.label, item.literal, item.args.as_ref());
+    let width = ui.available_width().min((FLYOUT_W - 2.0 * SPACE_16) / 2.0 - 1.0);
+    let mut visible = !item.hidden;
+    ui.allocate_ui_with_layout(
+        Vec2::new(width, TOOL_ROW_H),
+        Layout::left_to_right(Align::Center),
+        |ui| {
+            ui.add_space(TOOL_ICON_X);
+            // The tool keeps its glyph so the grid reads the same while editing
+            ui.add(tool_icon(&item.id).image(16.0).tint(d.theme.accent.start));
+            ui.add_space(SPACE_8);
+            let response = toggle(
+                ui,
+                d.theme,
+                &aid(&["main", "tool", "switch", &item.id]),
+                &label,
+                &mut visible,
+                ToggleKind::Switch,
+                true,
+            );
+            // A flip asks the settings to hide or show the tool
+            if let (true, Some(tool)) = (response.changed(), tool_of_item_id(&item.id)) {
+                out.push(Action::Menu(MenuAction::SetToolVisible { tool, visible }));
+            }
+        },
+    );
 }
 
 /// Disabled tools only hover; the others click.

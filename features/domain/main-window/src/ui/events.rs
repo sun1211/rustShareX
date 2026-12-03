@@ -113,25 +113,24 @@ fn setting<'a>(application: Option<&'a Value>, key: &str) -> Option<&'a Value> {
     })
 }
 
-/// The task action a thumbnail click or double click runs, from the settings.
+/// The task action a thumbnail click or double click runs, from `ThumbnailClickAction` (flow 16 section 2): `Default`
+/// selects on a click and opens on a double click, `Select` only selects, every other value is the action of a click.
 pub fn thumbnail_action(application: Option<&Value>, double: bool) -> Option<&'static str> {
-    // The double-click setting has its own key
-    let key = if double {
-        "ThumbnailDoubleClickAction"
-    } else {
-        "ThumbnailClickAction"
-    };
-    let name = setting(application, key)
+    let name = setting(application, "ThumbnailClickAction")
         .and_then(Value::as_str)
         .unwrap_or("Default");
-    // The original's click actions, one task action each; `Default` and `Select` only select
-    match name {
-        "OpenImageViewer" | "OpenFile" => Some("open-file"),
-        "OpenFolder" => Some("open-folder"),
-        "OpenURL" => Some("open-url"),
-        "CopyURL" => Some("copy-url"),
-        "CopyFilePath" => Some("copy-file-path"),
-        "Default" if double => Some("open-default"),
+    // One case per member of the original's `ThumbnailViewClickAction`, by single or double click
+    match (name, double) {
+        // The default opens on a double click only
+        ("Default", true) => Some("open-default"),
+        // Any other action is the click's; the double click adds nothing to it
+        (_, true) => None,
+        ("OpenImageViewer" | "OpenFile", false) => Some("open-file"),
+        ("OpenFolder", false) => Some("open-folder"),
+        // The result text of the task: the short link, else the link
+        ("OpenURL", false) => Some("open-result-url"),
+        ("EditImage", false) => Some("edit-image"),
+        // `Default`, `Select` and anything unknown only select
         _ => None,
     }
 }
@@ -244,6 +243,12 @@ fn menu_intent(action: &MenuAction) -> Option<Intent> {
             &json!({ "monitorIndex": index, "autoHideForm": true }),
         )),
         MenuAction::ToggleHotkeys => Some(run_request("hotkeys.toggle", &Value::Null)),
+        // A recent item copies or opens the task at its tray position
+        MenuAction::Recent { index, open } => {
+            // Open launches the file, Copy puts its path on the clipboard
+            let command = if *open { "recent.open" } else { "recent.copy" };
+            Some(run_request(command, &json!({ "index": index })))
+        }
         // The remote storage browser is the one tool this window opens itself; the others belong to their own cards
         MenuAction::OpenTool {
             tool: ExtraTool::RemoteStorageBrowser,
@@ -255,7 +260,6 @@ fn menu_intent(action: &MenuAction) -> Option<Intent> {
         MenuAction::ToggleAfterCapture { .. }
         | MenuAction::ToggleAfterUpload { .. }
         | MenuAction::Destination { .. }
-        | MenuAction::Recent { .. }
         | MenuAction::Restart { .. }
         | MenuAction::ToggleActionsToolbar
         | MenuAction::ToggleShowCursor

@@ -4,20 +4,30 @@
 //! Original: `HistoryForm`, `ImageHistoryForm`. Ported from: `$TS packages/ui-dom/src/history/history-window.tsx`,
 //! `image-history-window.tsx`, `use-history-actions.tsx`.
 
-use super::logic::{Action, Filters, Selection, actions_for, copy_text, is_favorite, launch_of, name_of};
+use super::logic::{
+    Action, EditDraft, Filters, ImageOpen, ImageSettings, ImportDraft, Selection, action_for_key,
+    actions_for, copy_text, default_open, image_open, import_status, is_favorite, is_picture, launch_of,
+    name_of, size_text, suggestion_pool,
+};
+use super::overlays::{
+    EditAnswer, ImportEvent, SettingsOutcome, render_edit_item, render_import, render_open_prompt,
+    render_settings,
+};
 use super::render::{
-    ConfirmAnswer, Draw, ListEvents, PromptAnswer, ToolbarEvent, menu_labels, render_advanced,
-    render_delete_prompt, render_empty, render_heading, render_list, render_loading, render_preview,
-    render_search, render_settings, render_stats, render_text_prompt, render_tiles, render_toolbar,
+    ConfirmAnswer, Draw, ListEvents, PreviewSpec, PromptAnswer, TileLook, ToolbarEvent, menu_labels,
+    render_advanced, render_delete_prompt, render_heading, render_list, render_placeholder, render_preview,
+    render_root_id, render_search, render_stats, render_text_prompt, render_tiles, render_toolbar,
 };
 use crate::commands::query::QueryParams;
 use crate::model::{ImagePaging, RowDto};
-use crate::state::HistoryState;
+use crate::state::{HistoryState, ThumbStatus};
 use egui::{Key, Ui};
 use serde_json::json;
 use std::cell::Cell;
+use std::collections::{BTreeMap, HashSet};
 use sx_contracts::origin::Origin;
 use sx_contracts::shared::app_config_view::AppConfigView;
+use sx_history_format::image_history_visible_count;
 use sx_kernel::{ReadView, Request};
 use sx_shell::intents::Intent;
 use sx_shell::windows::{WindowContent, WindowCx};
@@ -31,6 +41,8 @@ enum Prompt {
     Rename(i64),
     /// Delete these rows, and their files when `files`.
     Delete { ids: Vec<i64>, files: bool },
+    /// Ask before opening this file (the image window, for a file it cannot show).
+    Open { id: i64, path: String },
 }
 
 /// What the store holds for the window this frame.
@@ -40,12 +52,120 @@ struct Snapshot {
     loading: bool,
     changes: u64,
     statistics: Option<String>,
+    /// How the last mutation ended: whether it failed and how many rows it touched.
+    failed: bool,
+    touched: usize,
+    /// The answers of the import overlay's folder picker.
+    browse_seq: u64,
+    browsed: Option<String>,
+    /// The name of the last mutation.
+    op: Option<String>,
+    /// Which thumbnail sources were checked, by file path.
+    thumbs: BTreeMap<String, ThumbStatus>,
+}
+
+/// What the body of the window draws this frame.
+struct Pane<'a> {
+    rows: &'a [RowDto],
+    selection: &'a Selection,
+    preview: &'a PreviewSpec<'a>,
+    /// Rows are left that the next batch would load.
+    more_rows: bool,
+    /// Whether a row's file is missing (`None` while it is still being checked).
+    missing: &'a dyn Fn(&RowDto) -> Option<bool>,
+}
+
+/// The grid of tiles and the preview beside it; the events and whether the preview picture was clicked.
+fn render_grid_pane(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    pane: &Pane<'_>,
+    s: &ImageSettings,
+    menu: &dyn Fn(usize) -> Vec<super::render::MenuLabel>,
+) -> (ListEvents, bool) {
+    let look = TileLook {
+        size: egui::vec2(s.width as f32, s.height as f32),
+        header: &s.header,
+        watch_end: s.autoload && pane.more_rows,
+        missing: pane.missing,
+    };
+    let events = render_tiles(ui, draw, pane.rows, pane.selection, menu, &look);
+    let clicked = ui.vertical(|ui| render_preview(ui, draw, pane.preview)).inner;
+    (events, clicked)
+}
+
+/// The table of rows and the preview beside it; the events and whether the preview picture was clicked.
+fn render_list_pane(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    pane: &Pane<'_>,
+    menu: &dyn Fn(usize) -> Vec<super::render::MenuLabel>,
+) -> (ListEvents, bool) {
+    // The table leaves room for the preview on its right
+    let events = ui
+        .vertical(|ui| {
+            ui.set_max_width(ui.available_width() - 300.0);
+            render_list(ui, draw, pane.rows, pane.selection, menu)
+        })
+        .inner;
+    // The preview sits beside it
+    let clicked = ui.vertical(|ui| render_preview(ui, draw, pane.preview)).inner;
+    (events, clicked)
+}
+
+/// A shortcut that was pressed this frame.
+struct Shortcut {
+    /// The action it stands for.
+    action: Action,
+    /// Enter alone (the default open, not the action the table lists for it).
+    plain_enter: bool,
+}
+
+/// The first key event of this frame that is one of the item shortcuts. A copy that the OS turned into `Event::Copy`
+/// counts as Ctrl+C; modifiers come from the event, which a control-channel key carries.
+#[allow(clippy::wildcard_enum_match_arm)] // only key presses and the OS copy can be shortcuts; egui's other events are ignored
+fn pressed_shortcut(ui: &Ui) -> Option<Shortcut> {
+    ui.input(|i| {
+        i.events.iter().find_map(|e| {
+            // Only a key going down, or the OS copy, can be a shortcut
+            let (key, m) = match e {
+                egui::Event::Key {
+                    key,
+                    pressed: true,
+                    modifiers,
+                    ..
+                } => (*key, *modifiers),
+                egui::Event::Copy => (Key::C, egui::Modifiers::COMMAND),
+                // Any other event is no shortcut
+                _ => return None,
+            };
+            let ctrl = m.command || m.ctrl;
+            action_for_key(key, ctrl, m.shift, m.alt).map(|action| Shortcut {
+                action,
+                plain_enter: key == Key::Enter && !ctrl && !m.shift && !m.alt,
+            })
+        })
+    })
+}
+
+/// Queues several intents in order.
+fn push_all<const N: usize>(cx: &mut WindowCx<'_>, intents: [Intent; N]) {
+    // Oldest first, as the window asked for them
+    for intent in intents {
+        cx.intents.push(intent);
+    }
 }
 
 /// A request to the kernel.
 fn run(cmd: &str, params: serde_json::Value) -> Intent {
     Intent::Run(Request::new(cmd, Origin::Ui).params(params))
 }
+
+/// The loading settings that start the batches again when they change: images only, hide missing, batch size, auto-load.
+type PagingKey = (bool, bool, usize, bool);
+
+/// What the last query was asked with: the filters, the stored rows' change counter, the batches and the loading settings.
+type Asked = (Filters, u64, usize, Option<PagingKey>);
 
 /// The shared behaviour of the two windows.
 struct Core {
@@ -58,9 +178,23 @@ struct Core {
     restored: bool,
     prompt: Option<Prompt>,
     input: String,
-    asked: Option<(Filters, u64)>,
+    asked: Option<Asked>,
+    /// Batches of tiles loaded so far (the image window).
+    pages: usize,
+    /// The filters and loading settings the batches started from: a change starts again at one batch.
+    paging_base: Option<(Filters, Option<PagingKey>)>,
+    /// Files whose thumbnail source was asked for already.
+    thumbs_asked: HashSet<String>,
     seen_seq: Cell<u64>,
     was_closed: Cell<bool>,
+    /// The window was closed (or asked to close): its content starts again when it opens.
+    fresh: Cell<bool>,
+    /// How many times the content started again; it salts the body's ids so the scroll position starts at the top too.
+    lives: u64,
+    /// The import overlay, while open.
+    import: Option<ImportDraft>,
+    /// The edit-item overlay, while open.
+    edit: Option<EditDraft>,
 }
 
 impl Core {
@@ -76,9 +210,34 @@ impl Core {
             prompt: None,
             input: String::new(),
             asked: None,
+            pages: 1,
+            paging_base: None,
+            thumbs_asked: HashSet::new(),
             seen_seq: Cell::new(0),
             was_closed: Cell::new(true),
+            fresh: Cell::new(false),
+            lives: 0,
+            import: None,
+            edit: None,
         }
+    }
+
+    /// Starts the content again, as a window opened new: no search, no panels, no selection (a remembered search returns).
+    fn start_fresh(&mut self) {
+        // Every input and panel goes back to its first state
+        self.filters = Filters::default();
+        self.selection = Selection::default();
+        // A new life gets new ids, so the list and the grid forget how far they were scrolled
+        self.lives += 1;
+        self.advanced = false;
+        self.stats = false;
+        self.settings = false;
+        self.restored = false;
+        self.prompt = None;
+        self.input.clear();
+        self.import = None;
+        self.edit = None;
+        self.asked = None;
     }
 
     /// The store's wish for this window: each open or close request is followed once.
@@ -96,6 +255,10 @@ impl Core {
         }
         self.seen_seq.set(seq);
         self.was_closed.set(!open);
+        // A closed window forgets what it showed; the next one starts again
+        if !open {
+            self.fresh.set(true);
+        }
         Some(open)
     }
 
@@ -107,13 +270,35 @@ impl Core {
             total: state.as_ref().map_or(0, |s| s.total),
             loading: state.as_ref().is_some_and(|s| s.loading),
             changes: state.as_ref().map_or(0, |s| s.changes),
+            failed: state.as_ref().is_some_and(|s| s.last_failed),
+            touched: state.as_ref().map_or(0, |s| s.last_count),
+            browse_seq: state.as_ref().map_or(0, |s| s.browse_seq),
+            browsed: state.as_ref().and_then(|s| s.browsed_folder.clone()),
+            op: state.as_ref().and_then(|s| s.last_op.clone()),
+            thumbs: state.as_ref().map(|s| s.thumbnails.clone()).unwrap_or_default(),
             statistics: state.and_then(|s| s.statistics.clone()),
         }
     }
 
+    /// The image window's settings from the shared settings view (the original's defaults until it loads).
+    fn image_settings(view: &ReadView) -> ImageSettings {
+        let group = view
+            .get::<AppConfigView>()
+            .map_or(serde_json::Value::Null, |c| c.image_history_settings.clone());
+        ImageSettings::from_value(&group)
+    }
+
     /// Asks the store again when the inputs or the stored rows changed since the last ask.
-    fn refresh(&mut self, snap: &Snapshot, cx: &mut WindowCx<'_>) {
-        let key = (self.filters.clone(), snap.changes);
+    fn refresh(&mut self, snap: &Snapshot, settings: Option<&ImageSettings>, cx: &mut WindowCx<'_>) {
+        // A new filter or a changed loading setting starts again at one batch
+        let paging_key = settings.map(|s| (s.image_only, s.hide_missing, s.batch as usize, s.autoload));
+        let base = (self.filters.clone(), paging_key);
+        // Changed inputs reset the batches
+        if self.paging_base.as_ref() != Some(&base) {
+            self.pages = 1;
+            self.paging_base = Some(base);
+        }
+        let key = (self.filters.clone(), snap.changes, self.pages, paging_key);
         // A window that was closed starts from a fresh query
         if self.was_closed.replace(false) {
             self.asked = None;
@@ -122,11 +307,11 @@ impl Core {
         if self.asked.as_ref() == Some(&key) {
             return;
         }
-        let image = self.image.then_some(ImagePaging {
-            image_only: true,
-            hide_missing: false,
-            batch_size: 0,
-            pages: 1,
+        let image = settings.map(|s| ImagePaging {
+            image_only: s.image_only,
+            hide_missing: s.hide_missing,
+            batch_size: s.batch as usize,
+            pages: self.pages,
         });
         let params = QueryParams {
             filter: self.filters.params(),
@@ -134,6 +319,27 @@ impl Core {
         };
         cx.intents.push(run("history.query", json!(params)));
         self.asked = Some(key);
+    }
+
+    /// Asks for the thumbnail source status of every shown file not asked about yet.
+    fn check_thumbnails(&mut self, rows: &[RowDto], cx: &mut WindowCx<'_>) {
+        // One check per file path; the store keeps the answer
+        for row in rows.iter().filter(|r| !r.item.file_path.is_empty()) {
+            // A path asked once is not asked again
+            if self.thumbs_asked.insert(row.item.file_path.clone()) {
+                cx.intents
+                    .push(run("history.thumbnail", json!({ "path": row.item.file_path })));
+            }
+        }
+    }
+
+    /// The next batch is due near the end of the grid, once the rows of the current batches have arrived.
+    fn load_more(&mut self, snap: &Snapshot, settings: &ImageSettings) {
+        let expected = image_history_visible_count(snap.total, settings.batch as usize, self.pages);
+        // Only when auto-load is on, rows are left and the current batches are all in
+        if settings.autoload && snap.rows.len() == expected && snap.rows.len() < snap.total && !snap.loading {
+            self.pages += 1;
+        }
     }
 
     /// Does what the user did in the list this frame.
@@ -157,7 +363,7 @@ impl Core {
         }
     }
 
-    /// The double click: the URL when the row has one, else the file.
+    /// The double click and Enter (`TryOpen`): the shortened URL, else the URL, else the file.
     fn double_click(&mut self, rows: &[RowDto], cx: &mut WindowCx<'_>) {
         // A double click acts on the selected row
         let selected = self.selected(rows);
@@ -166,13 +372,35 @@ impl Core {
             // No row, no action
             return;
         };
-        // A row with a URL opens it, any other row opens its file
-        let action = if row.item.url.is_empty() {
-            Action::OpenFile
-        } else {
-            Action::OpenUrl
+        // The image window opens by the file kind: picture in the viewer, text and video at once, others after a question
+        if self.image {
+            self.open_by_kind(row, rows, cx);
+            return;
+        }
+        // A row with nothing to open does nothing
+        if let Some(action) = default_open(row) {
+            self.perform(action, rows, cx);
+        }
+    }
+
+    /// The image window's open (`OpenSelectedItem`): by the extension of the row's file.
+    fn open_by_kind(&mut self, row: &RowDto, rows: &[RowDto], cx: &mut WindowCx<'_>) {
+        // A row without a file has nothing to open
+        let Some(kind) = image_open(row) else {
+            // No file, no action
+            return;
         };
-        self.perform(action, rows, cx);
+        // A picture goes to the viewer, text and video open in their app, anything else asks first
+        match kind {
+            ImageOpen::Viewer => self.perform(Action::OpenImage, rows, cx),
+            ImageOpen::Open => self.perform(Action::OpenFile, rows, cx),
+            ImageOpen::Ask => {
+                self.prompt = Some(Prompt::Open {
+                    id: row.id,
+                    path: row.item.file_path.clone(),
+                });
+            }
+        }
     }
 
     /// The selected rows.
@@ -181,6 +409,7 @@ impl Core {
     }
 
     /// Performs `action` on the selection.
+    #[allow(clippy::wildcard_enum_match_arm)] // the handled actions are listed above; the others were dealt with before the match
     fn perform(&mut self, action: Action, rows: &[RowDto], cx: &mut WindowCx<'_>) {
         let selected = self.selected(rows);
         let ids = self.selection.ids(rows);
@@ -197,11 +426,17 @@ impl Core {
             return;
         }
         // A copy action puts text on the clipboard
-        if let Some(text) = copy_text(action, first) {
+        if let Some(text) = copy_text(action, &selected) {
             cx.intents.push(Intent::CopyText(text));
             // Copying ends the action
             return;
         }
+        let paths: Vec<&str> = selected
+            .iter()
+            .map(|r| r.item.file_path.as_str())
+            .filter(|p| !p.is_empty())
+            .collect();
+        let file = first.item.file_path.clone();
         // Each remaining action opens, edits, tags or deletes
         match action {
             Action::ToggleFavorite => cx
@@ -214,20 +449,44 @@ impl Core {
             }
             Action::Delete => self.prompt = Some(Prompt::Delete { ids, files: false }),
             Action::DeleteFile => self.prompt = Some(Prompt::Delete { ids, files: true }),
-            // The open and copy actions were handled above
-            Action::OpenUrl
-            | Action::OpenShortUrl
-            | Action::OpenThumbnailUrl
-            | Action::OpenDeletionUrl
-            | Action::OpenFile
-            | Action::OpenFolder
-            | Action::CopyUrl
-            | Action::CopyShortUrl
-            | Action::CopyThumbnailUrl
-            | Action::CopyDeletionUrl
-            | Action::CopyPath
-            | Action::CopyName
-            | Action::CopyFolder => {}
+            Action::EditItem => self.edit = Some(EditDraft::of(first)),
+            // The files and the content of a text file go to the clipboard through the feature
+            Action::CopyFile => cx
+                .intents
+                .push(run("history.copy", json!({ "kind": "file", "paths": paths }))),
+            Action::CopyText => cx
+                .intents
+                .push(run("history.copy", json!({ "kind": "text", "paths": paths }))),
+            Action::CopyImage => cx
+                .intents
+                .push(run("clipboard.copy_image", json!({ "filePath": file }))),
+            // The tools take the row's file
+            Action::OpenImage | Action::ShowImagePreview => {
+                cx.intents.push(run("viewer.open", json!({ "file": file })))
+            }
+            Action::EditImage => cx.intents.push(run("editor.open", json!({ "file": file }))),
+            Action::Pin => cx.intents.push(run("pin.from_file", json!({ "file": file }))),
+            Action::Upload => cx.intents.push(run("tasks.job_file", json!({ "file": file }))),
+            Action::AnalyzeImage => cx
+                .intents
+                .push(run("tools_image.analyze.start", json!({ "file": file }))),
+            // The trimmers open their window, then load the row's file
+            Action::TrimVideo => push_all(
+                cx,
+                [
+                    run("video_trimmer.open_window", json!({})),
+                    run("video_trimmer.open", json!({ "path": file })),
+                ],
+            ),
+            Action::TrimGif => push_all(
+                cx,
+                [
+                    run("gif_tools.open_window", json!({})),
+                    run("gif_tools.open", json!({ "path": file })),
+                ],
+            ),
+            // The other actions were handled above
+            _ => {}
         }
         // A tag prompt starts from the row's current value
         if matches!(self.prompt, Some(Prompt::Tag(_))) {
@@ -241,36 +500,53 @@ impl Core {
         }
     }
 
+    /// Whether a box, an overlay or a prompt owns the keys.
+    fn is_typing(&self, ui: &Ui) -> bool {
+        self.prompt.is_some()
+            || self.edit.is_some()
+            || self.import.is_some()
+            || self.settings
+            || self.stats
+            || ui.ctx().egui_wants_keyboard_input()
+    }
+
+    /// Arrow keys move the selection: up and down by a row, left and right too in the image grid.
+    fn move_selection(&mut self, ui: &Ui, len: usize) {
+        let pressed = |key: Key| isize::from(ui.input(|i| i.key_pressed(key)));
+        // Left and right only count in the grid
+        let sideways = isize::from(self.image) * (pressed(Key::ArrowRight) - pressed(Key::ArrowLeft));
+        let delta = pressed(Key::ArrowDown) - pressed(Key::ArrowUp) + sideways;
+        // No arrow, no move
+        if delta != 0 {
+            self.selection.step(delta, len);
+        }
+    }
+
     /// Keys of the window: arrows move the selection, the item shortcuts act on it.
     fn handle_keys(&mut self, ui: &Ui, rows: &[RowDto], cx: &mut WindowCx<'_>) {
-        // Typing in a box or a prompt owns the keys
-        if self.prompt.is_some() || ui.ctx().egui_wants_keyboard_input() {
+        // Typing in a box and the open overlays and prompts own the keys
+        if self.is_typing(ui) {
+            // Nothing for the window to do
             return;
         }
-        let (down, up, modifiers) = ui.input(|i| {
-            (
-                i.key_pressed(Key::ArrowDown),
-                i.key_pressed(Key::ArrowUp),
-                i.modifiers,
-            )
-        });
-        // Arrows step one row
-        if down {
-            self.selection.step(1, rows.len());
-        }
-        // Up and down arrows move the selection
-        if up {
-            self.selection.step(-1, rows.len());
-        }
-        let ctrl = modifiers.command || modifiers.ctrl;
-        // The first key pressed this frame that maps to an action wins
-        let action = [Key::Enter, Key::C, Key::Delete].into_iter().find_map(|key| {
-            let pressed = ui.input(|i| i.key_pressed(key));
-            super::logic::action_for_key(key, ctrl, modifiers.shift).filter(|_| pressed)
-        });
+        self.move_selection(ui, rows.len());
         // A mapped key runs its action once
-        if let Some(action) = action {
-            self.perform(action, rows, cx);
+        if let Some(pressed) = pressed_shortcut(ui) {
+            self.run_shortcut(pressed, rows, cx);
+        }
+        // F5 asks the store again
+        if ui.input(|i| i.key_pressed(Key::F5)) {
+            self.asked = None;
+        }
+    }
+
+    /// Runs the action of a shortcut; plain Enter is the default open, which acts like a double click.
+    fn run_shortcut(&mut self, pressed: Shortcut, rows: &[RowDto], cx: &mut WindowCx<'_>) {
+        // Enter without modifiers opens the way a double click does
+        if pressed.plain_enter {
+            self.double_click(rows, cx);
+        } else {
+            self.perform(pressed.action, rows, cx);
         }
     }
 
@@ -286,6 +562,7 @@ impl Core {
             Prompt::Tag(id) => self.show_text_prompt(ui, draw, id, false, cx),
             Prompt::Rename(id) => self.show_text_prompt(ui, draw, id, true, cx),
             Prompt::Delete { ids, files } => self.show_delete_prompt(ui, draw, &ids, files, cx),
+            Prompt::Open { path, .. } => self.show_open_prompt(ui, draw, &path, cx),
         }
     }
 
@@ -322,6 +599,22 @@ impl Core {
     ) {
         let answer = render_delete_prompt(ui, draw, ids.len(), files);
         self.finish_delete(answer, ids, files, cx);
+    }
+
+    /// The "Open file?" question of the image window: Open launches the file.
+    fn show_open_prompt(&mut self, ui: &mut Ui, draw: &Draw<'_>, path: &str, cx: &mut WindowCx<'_>) {
+        let answer = render_open_prompt(ui, draw, path);
+        // No answer yet: the question stays
+        let Some(answer) = answer else {
+            // Keep the question until it is answered
+            return;
+        };
+        self.prompt = None;
+        // Cancel only closes; Open launches the file
+        if answer == ConfirmAnswer::Confirm {
+            cx.intents
+                .push(run("history.launch", json!({ "kind": "path", "target": path })));
+        }
     }
 
     /// Closes a text prompt and sends its text when it was saved.
@@ -440,36 +733,45 @@ impl Core {
 
     /// Draws the whole window.
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
+        // A window that was closed shows no trace of what it showed before
+        if self.fresh.replace(false) {
+            self.start_fresh();
+        }
         // The window asks for its rows, draws the chrome and then the body
         self.restore(cx.view);
         let snap = Self::snapshot(cx.view);
-        self.refresh(&snap, cx);
+        let settings = self.image.then(|| Self::image_settings(cx.view));
+        self.refresh(&snap, settings.as_ref(), cx);
         self.selection.retain_below(snap.rows.len());
         self.handle_keys(ui, &snap.rows, cx);
         let draw = Draw {
             theme: cx.theme,
             i18n: cx.i18n,
+            image: self.image,
         };
+        render_root_id(ui, self.image);
         render_heading(ui, &draw, self.image, snap.total);
         self.show_controls(ui, &draw, &snap, cx);
-        self.show_body(ui, &draw, &snap, cx);
+        // The body's ids carry the life of the window, so a reopened window shows its rows from the top
+        ui.push_id(self.lives, |ui| {
+            self.show_body(ui, &draw, &snap, settings.as_ref(), cx)
+        });
         self.show_overlays(ui, &draw, &snap, cx);
     }
 
     /// The search box and the toolbar.
     fn show_controls(&mut self, ui: &mut Ui, draw: &Draw<'_>, snap: &Snapshot, cx: &mut WindowCx<'_>) {
         ui.horizontal(|ui| {
+            // The suggestions are filtered from the names and tag values of the rows on screen
+            let options = suggestion_pool(&snap.rows);
             // A changed search text is stored while the switch is on
-            if render_search(ui, draw, &mut self.filters.search) {
+            if render_search(ui, draw, &mut self.filters.search, &options) {
                 self.remember_inputs(cx);
             }
-            // The image window has the search box only
-            if !self.image {
-                self.apply_toolbar(
-                    render_toolbar(ui, draw, self.advanced, self.filters.favorites),
-                    cx,
-                );
-            }
+            self.apply_toolbar(
+                render_toolbar(ui, draw, self.advanced, self.filters.favorites),
+                cx,
+            );
         });
         // The advanced panel sits under the toolbar while it is on
         if self.advanced && !self.image {
@@ -479,7 +781,6 @@ impl Core {
 
     /// Follows a toolbar press.
     fn apply_toolbar(&mut self, event: Option<ToolbarEvent>, cx: &mut WindowCx<'_>) {
-        // Which button was pressed
         // Each toolbar button toggles its panel or opens an overlay
         match event {
             Some(ToolbarEvent::Advanced) => self.advanced = !self.advanced,
@@ -488,6 +789,12 @@ impl Core {
                 self.remember_inputs(cx);
             }
             Some(ToolbarEvent::Settings) => self.settings = true,
+            Some(ToolbarEvent::Import) => {
+                // The overlay starts from the window's own "images only" setting
+                let only_images = self.image && Self::image_settings(cx.view).image_only;
+                let seen = cx.view.get::<HistoryState>().map_or(0, |s| s.browse_seq);
+                self.import = Some(ImportDraft::new(only_images, seen));
+            }
             Some(ToolbarEvent::Statistics) => {
                 self.stats = true;
                 cx.intents.push(run("history.statistics", json!({})));
@@ -497,22 +804,38 @@ impl Core {
     }
 
     /// The list (or grid) and the preview.
-    fn show_body(&mut self, ui: &mut Ui, draw: &Draw<'_>, snap: &Snapshot, cx: &mut WindowCx<'_>) {
+    fn show_body(
+        &mut self,
+        ui: &mut Ui,
+        draw: &Draw<'_>,
+        snap: &Snapshot,
+        settings: Option<&ImageSettings>,
+        cx: &mut WindowCx<'_>,
+    ) {
         // An empty or loading list shows its text instead
         if snap.rows.is_empty() {
             self.show_placeholder(ui, draw, snap);
         } else {
-            self.show_rows(ui, draw, snap, cx);
+            self.show_rows(ui, draw, snap, settings, cx);
         }
     }
 
     /// The rows with their menu and the preview of the selection.
-    fn show_rows(&mut self, ui: &mut Ui, draw: &Draw<'_>, snap: &Snapshot, cx: &mut WindowCx<'_>) {
+    fn show_rows(
+        &mut self,
+        ui: &mut Ui,
+        draw: &Draw<'_>,
+        snap: &Snapshot,
+        settings: Option<&ImageSettings>,
+        cx: &mut WindowCx<'_>,
+    ) {
+        self.check_thumbnails(&snap.rows, cx);
         // The menu shows the actions the clicked rows allow
         // The rows and the preview share one horizontal block
         let selected = self.selected(&snap.rows);
         let selection = &self.selection;
         let rows = &snap.rows;
+        let image = self.image;
         // A selected row offers the menu of the whole selection, any other row its own
         let menu = |index: usize| {
             // A selected row offers the menu of the whole selection
@@ -522,71 +845,223 @@ impl Core {
                 rows.get(index).into_iter().collect()
             };
             let favorite = targets.first().is_some_and(|r| is_favorite(r));
-            menu_labels(draw, &actions_for(&targets), favorite)
+            menu_labels(draw, &actions_for(&targets, image), favorite)
         };
+        // The preview shows a picture frame for a picture whose file exists
         let preview_row = selected.first().map(|r| (*r).clone());
+        let thumbs = &snap.thumbs;
+        let missing = |row: &RowDto| -> Option<bool> {
+            // No file path is no file; otherwise the status tells, once it was checked
+            if row.item.file_path.is_empty() {
+                return Some(true);
+            }
+            thumbs
+                .get(&row.item.file_path)
+                .map(|t| matches!(t, ThumbStatus::Missing))
+        };
+        let preview = PreviewSpec {
+            picture: preview_row
+                .as_ref()
+                .is_some_and(|r| is_picture(r) && missing(r) == Some(false)),
+            row: preview_row.as_ref(),
+        };
+        let pane = Pane {
+            rows: &snap.rows,
+            selection: &self.selection,
+            preview: &preview,
+            more_rows: snap.rows.len() < snap.total,
+            missing: &missing,
+        };
+        // The image window shows tiles, the list window a table
         let events = ui
-            .horizontal_top(|ui| {
-                // The image window shows tiles, the list window a table
-                let events = if self.image {
-                    render_tiles(ui, draw, &snap.rows, &self.selection, &menu)
-                } else {
-                    ui.vertical(|ui| {
-                        ui.set_max_width(ui.available_width() - 300.0);
-                        render_list(ui, draw, &snap.rows, &self.selection, &menu)
-                    })
-                    .inner
-                };
-                ui.vertical(|ui| render_preview(ui, draw, preview_row.as_ref()));
-                events
+            // The settings tell which window this is
+            .horizontal_top(|ui| match settings {
+                Some(s) => render_grid_pane(ui, draw, &pane, s, &menu),
+                None => render_list_pane(ui, draw, &pane, &menu),
             })
             .inner;
+        let (events, preview_clicked) = events;
+        // A click on the preview picture opens the viewer on the selected row
+        if preview_clicked {
+            self.perform(Action::ShowImagePreview, &snap.rows, cx);
+        }
+        // Near the end of the grid the next batch is due
+        if let Some(s) = settings.filter(|_| events.near_end) {
+            self.load_more(snap, s);
+        }
         self.apply_events(events, &snap.rows, cx);
     }
 
-    /// The loading text or the empty block.
+    /// The container with the loading text or the empty block, and the preview pane beside it.
     fn show_placeholder(&self, ui: &mut Ui, draw: &Draw<'_>, snap: &Snapshot) {
-        // While the first answer is on its way the list says so
-        if snap.loading {
-            render_loading(ui, draw);
-        } else {
-            render_empty(ui, draw, self.image, self.filters.is_active());
-        }
+        let none = PreviewSpec {
+            row: None,
+            picture: false,
+        };
+        // The list (or grid) and the preview exist even without rows
+        ui.horizontal_top(|ui| {
+            ui.vertical(|ui| {
+                ui.set_max_width(ui.available_width() - 300.0);
+                render_placeholder(ui, draw, snap.loading, self.filters.is_active());
+            });
+            ui.vertical(|ui| render_preview(ui, draw, &none));
+        });
     }
 
-    /// The statistics and the prompts.
+    /// The statistics, the import and edit overlays, the settings and the prompts.
     fn show_overlays(&mut self, ui: &mut Ui, draw: &Draw<'_>, snap: &Snapshot, cx: &mut WindowCx<'_>) {
         // The statistics close when asked
         if self.stats && render_stats(ui, draw, snap.statistics.as_deref()) {
             self.stats = false;
         }
+        self.show_import(ui, draw, snap, cx);
+        self.show_edit(ui, draw, snap, cx);
         self.show_settings(ui, draw, cx);
         self.show_prompt(ui, draw, cx);
     }
 
-    /// The settings overlay writes the switch at once; turning it on also stores the text on screen.
+    /// The import overlay: Browse asks the folder picker, Import runs the job, Cancel closes.
+    fn show_import(&mut self, ui: &mut Ui, draw: &Draw<'_>, snap: &Snapshot, cx: &mut WindowCx<'_>) {
+        // Nothing to draw while the overlay is closed
+        let Some(mut draft) = self.import.take() else {
+            // No overlay open
+            return;
+        };
+        // A folder the picker answered fills the box, once per answer
+        self.take_browsed(&mut draft, snap);
+        let status = import_status(
+            draft.started_at,
+            snap.changes,
+            snap.op.as_deref(),
+            snap.failed,
+            snap.touched,
+        );
+        let event = render_import(ui, draw, &mut draft, status);
+        self.follow_import(event, &mut draft, snap, cx);
+        // Cancel closes; anything else keeps the overlay
+        if event != Some(ImportEvent::Cancel) {
+            self.import = Some(draft);
+        }
+    }
+
+    /// Puts the folder the picker answered into the overlay, once per answer.
+    fn take_browsed(&self, draft: &mut ImportDraft, snap: &Snapshot) {
+        // A new answer fills the box; an old one leaves what the user typed
+        if snap.browse_seq != draft.seen_browse {
+            draft.seen_browse = snap.browse_seq;
+            draft.folder = snap.browsed.clone().unwrap_or_default();
+        }
+    }
+
+    /// Browse asks the picker, Import starts the job.
+    fn follow_import(
+        &self,
+        event: Option<ImportEvent>,
+        draft: &mut ImportDraft,
+        snap: &Snapshot,
+        cx: &mut WindowCx<'_>,
+    ) {
+        // What the user pressed this frame
+        match event {
+            Some(ImportEvent::Browse) => cx.intents.push(run("history.browse_folder", json!({}))),
+            Some(ImportEvent::Run) => self.start_import(draft, snap, cx),
+            _ => {}
+        }
+    }
+
+    /// Starts the import job; the status waits for the store's counter to move past `snap.changes`.
+    fn start_import(&self, draft: &mut ImportDraft, snap: &Snapshot, cx: &mut WindowCx<'_>) {
+        draft.started_at = Some(snap.changes);
+        cx.intents.push(run(
+            "history.import_folder",
+            json!({ "folder": draft.folder, "only_images": draft.only_images, "skip_duplicates": draft.skip_duplicates }),
+        ));
+    }
+
+    /// The edit-item overlay: Save stores the fields, Cancel keeps the row.
+    fn show_edit(&mut self, ui: &mut Ui, draw: &Draw<'_>, _snap: &Snapshot, cx: &mut WindowCx<'_>) {
+        // Nothing to draw while the overlay is closed
+        let Some(mut draft) = self.edit.take() else {
+            // No overlay open
+            return;
+        };
+        let answer = render_edit_item(ui, draw, &mut draft);
+        // Save sends the row; the overlay closes on either answer
+        if answer == Some(EditAnswer::Save) {
+            cx.intents.push(run(
+                "history.update",
+                json!({ "id": draft.id, "item": draft.item() }),
+            ));
+        }
+        // No answer yet keeps the overlay
+        if answer.is_none() {
+            self.edit = Some(draft);
+        }
+    }
+
+    /// The settings overlay writes each change at once; turning remember on also stores the text on screen.
     fn show_settings(&mut self, ui: &mut Ui, draw: &Draw<'_>, cx: &mut WindowCx<'_>) {
         // Nothing to draw while the overlay is closed
         if !self.settings {
             return;
         }
         let mut remember = self.remembered(cx.view).is_some_and(|(on, ..)| on);
-        let (changed, closed) = render_settings(ui, draw, &mut remember);
-        self.write_remember(changed, remember, cx);
+        let before = self.image.then(|| Self::image_settings(cx.view));
+        let mut after = before.clone();
+        let SettingsOutcome {
+            remember_changed,
+            closed,
+        } = render_settings(ui, draw, &mut remember, after.as_mut());
+        self.write_remember(remember_changed, remember, cx);
+        // Each changed image setting is stored
+        if let (Some(before), Some(after)) = (before, after) {
+            self.write_image_settings(&before, &after, cx);
+        }
         self.settings = !closed;
     }
 
-    /// A switch that changed is written; the stored text follows when it turned on.
+    /// Writes the image settings that differ.
+    fn write_image_settings(&self, before: &ImageSettings, after: &ImageSettings, cx: &mut WindowCx<'_>) {
+        // The size is stored as the text `w, h`
+        if (before.width, before.height) != (after.width, after.height) {
+            self.write_setting("ThumbnailSize", json!(size_text(after.width, after.height)), cx);
+        }
+        // The header position is a name
+        if before.header != after.header {
+            self.write_setting("ThumbnailHeaderPosition", json!(after.header), cx);
+        }
+        // The batch size is a whole number
+        if before.batch != after.batch {
+            self.write_setting("MaxItemCount", json!(after.batch.round() as i64), cx);
+        }
+        // The three switches
+        for (key, was, now) in [
+            ("AutoLoadMoreItems", before.autoload, after.autoload),
+            ("FilterMissingFiles", before.hide_missing, after.hide_missing),
+            ("ImageOnly", before.image_only, after.image_only),
+        ] {
+            // Only a flipped switch is written
+            if was != now {
+                self.write_setting(key, json!(now), cx);
+            }
+        }
+    }
+
+    /// A switch that changed is written, and the stored text follows it: the text on screen when it turned on, none when
+    /// it turned off (Original: `OnSaveSettingsClick`, `SearchText = RememberSearchText ? SearchTextBox.Text : ""`).
     fn write_remember(&mut self, changed: bool, remember: bool, cx: &mut WindowCx<'_>) {
         // Nothing changed, nothing to write
         if !changed {
             return;
         }
         self.write_setting("RememberSearchText", json!(remember), cx);
-        // Turning it on also stores the text on screen
-        if remember {
-            self.write_setting("SearchText", json!(self.filters.search), cx);
-        }
+        // The text on screen is kept only while the switch is on
+        let stored = if remember {
+            self.filters.search.clone()
+        } else {
+            String::new()
+        };
+        self.write_setting("SearchText", json!(stored), cx);
     }
 }
 

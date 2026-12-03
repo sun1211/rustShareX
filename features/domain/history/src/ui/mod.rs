@@ -2,6 +2,7 @@
 //! prompts. `logic` holds the decisions, `render` draws, `window` connects them to the shell.
 
 pub mod logic;
+pub mod overlays;
 pub mod render;
 pub mod window;
 

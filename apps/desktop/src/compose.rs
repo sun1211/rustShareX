@@ -135,9 +135,19 @@ pub fn native_platform(user: &str, history_db: Option<PathBuf>) -> Result<Platfo
 
 /// Builds the kernel with the whole catalog on `platform`; `personal` is the personal folder.
 pub fn compose(
+    platform: Platform,
+    personal: &Path,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> Result<Composed, String> {
+    compose_in(platform, personal, env, false)
+}
+
+/// [`compose`], with `sandbox` on for `-sandbox` runs: the history feature is off there (no database, nothing recorded).
+pub fn compose_in(
     mut platform: Platform,
     personal: &Path,
     env: &dyn Fn(&str) -> Option<String>,
+    sandbox: bool,
 ) -> Result<Composed, String> {
     let os = current_os();
     let clock = Arc::new(SystemClock);
@@ -342,6 +352,8 @@ pub fn compose(
         upload: Some(upload),
         watch_folders: Some(watch_folders),
         remote_storage: Some(remote_storage),
+        // A sandbox run has no history; any other run keeps it on the platform's database
+        history: sandbox.then(|| sx_feature_history::History::sandboxed(&platform)),
         ..sx_catalog::OptionalFeatures::default()
     };
     let (builder, table) = all_with(KernelBuilder::new(), &platform, config, optional);

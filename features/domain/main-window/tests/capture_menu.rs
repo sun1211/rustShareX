@@ -69,3 +69,17 @@ fn each_settings_window_row_opens_its_own_window() {
         other => panic!("unexpected intents ({})", other.len()),
     }
 }
+
+/// Covers: [S-SHELL-04] a recent item's Copy and Open run `recent.copy` and `recent.open` with the tray position
+#[test]
+fn a_recent_item_copy_and_open_run_their_commands_with_the_position() {
+    // 1. Copy is the first of the two entries
+    let (id, params) = command_of(&MenuAction::Recent {
+        index: 2,
+        open: false,
+    });
+    assert_eq!((id.as_str(), params), ("recent.copy", json!({ "index": 2 })));
+    // 2. Open is the second
+    let (id, params) = command_of(&MenuAction::Recent { index: 0, open: true });
+    assert_eq!((id.as_str(), params), ("recent.open", json!({ "index": 0 })));
+}

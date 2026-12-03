@@ -168,6 +168,20 @@ impl Pipeline {
         }
     }
 
+    /// Opens today's screenshots folder, or the root it sits in while no capture made it yet (Original:
+    /// `TaskHelpers.OpenScreenshotsFolder`).
+    pub(crate) fn open_screenshots_folder(&self) {
+        let today = self.save_folder();
+        // The dated folder only exists after the first capture of the day: then the root is shown
+        let folder = if Path::new(&today).is_dir() {
+            today
+        } else {
+            self.settings().save_dir
+        };
+        // The file manager failing leaves nothing to report
+        let _ = self.launcher.open_path(Path::new(&folder));
+    }
+
     /// A name from the pattern with the extension `ext`; the `%i` counter moves on.
     pub(crate) fn file_name(&self, ext: &str, window: Option<(String, String)>) -> Result<String, String> {
         let counter = self.next_counter();

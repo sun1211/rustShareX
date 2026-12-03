@@ -13,7 +13,7 @@ use sx_contracts::flags::{AFTER_CAPTURE_NAMES, AFTER_UPLOAD_NAMES, AfterCaptureT
 
 /// Top-level keys of the application document that the menus and the main window read, copied by
 /// [`pick_menu_settings`]. None holds a secret or a path: they are switches, names and numbers.
-pub const MENU_SETTING_KEYS: [&str; 17] = [
+pub const MENU_SETTING_KEYS: [&str; 19] = [
     "DisableUpload",
     "DisableHotkeys",
     "HiddenTools",
@@ -22,7 +22,7 @@ pub const MENU_SETTING_KEYS: [&str; 17] = [
     "ThumbnailTitleLocation",
     "ThumbnailSize",
     "ThumbnailClickAction",
-    "ThumbnailDoubleClickAction",
+    "ShowMostRecentTaskFirst",
     "ShowTray",
     "UseWhiteShareXIcon",
     "TrayIconProgressEnabled",
@@ -31,6 +31,8 @@ pub const MENU_SETTING_KEYS: [&str; 17] = [
     "TrayMiddleClickAction",
     "FirstTimeMinimizeToTray",
     "RecentTasksShowInTrayMenu",
+    "HistorySaveTasks",
+    "HistoryCheckURL",
 ];
 
 /// The destination members of `DefaultTaskSettings`, by menu category.
@@ -191,6 +193,11 @@ pub fn apply_settings(ctx: &mut MenuContext, settings: &Value, catalog: &[Catalo
         .and_then(Value::as_bool)
         .unwrap_or(false);
     ctx.hidden_tools = hidden_tools_of(settings);
+    // Recent items shows unless the setting is off (the original's default is on)
+    ctx.show_recent = settings
+        .get("RecentTasksShowInTrayMenu")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
     // The flag strings of the default task settings
     ctx.after_capture = AfterCaptureTasks::from_bits_truncate(bits_of(
         &default_text(settings, "AfterCaptureJob"),

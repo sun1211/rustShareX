@@ -7,6 +7,7 @@ mod common;
 use common::{Rig, rig_with, settings, solid};
 use serde_json::{Value, json};
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use sx_contracts::cancel::Cancel;
 use sx_contracts::flags::{AfterCaptureTasks as F, AfterUploadTasks as U};
@@ -39,6 +40,25 @@ struct Port {
     shorten_ok: bool,
     /// Holds every upload until the task's stop token is set (a host that does not answer).
     holds: bool,
+    /// Holds every shortener and sharing request until the task's stop token is set.
+    links_hold: AtomicBool,
+}
+
+impl Port {
+    /// With `links_hold` set, waits for the stop token (or 10 s, so a bug fails the test instead of hanging it) and
+    /// answers as a stop; otherwise returns at once.
+    fn hold_link(&self, cancel: &dyn Cancel) -> Result<(), UploadError> {
+        // Nothing holds the request
+        if !self.links_hold.load(Ordering::SeqCst) {
+            return Ok(());
+        }
+        let held = std::time::Instant::now();
+        // Poll the stop token like the platform client does
+        while !cancel.is_cancelled() && held.elapsed() < std::time::Duration::from_secs(10) {
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        Err(UploadError::Cancelled)
+    }
 }
 
 impl UploadPort for Port {
@@ -68,8 +88,10 @@ impl UploadPort for Port {
         }
         (self.script)(req, attempt)
     }
-    fn shorten(&self, url: &str, _destination: &str, _cancel: &dyn Cancel) -> Result<Attempt, UploadError> {
+    fn shorten(&self, url: &str, _destination: &str, cancel: &dyn Cancel) -> Result<Attempt, UploadError> {
         self.log.lock().unwrap().shortened.push(url.to_owned());
+        // A shortener that never answers ends only when the task is stopped
+        self.hold_link(cancel)?;
         // A failing shortener adds its errors and gives no URL.
         if !self.shorten_ok {
             return Ok(Attempt {
@@ -82,8 +104,10 @@ impl UploadPort for Port {
             ..Attempt::default()
         })
     }
-    fn share(&self, url: &str, _destination: &str, _cancel: &dyn Cancel) -> Result<Attempt, UploadError> {
+    fn share(&self, url: &str, _destination: &str, cancel: &dyn Cancel) -> Result<Attempt, UploadError> {
         self.log.lock().unwrap().shared.push(url.to_owned());
+        // A sharing service that never answers ends only when the task is stopped
+        self.hold_link(cancel)?;
         Ok(Attempt::default())
     }
     fn offered(&self, _data_type: &str) -> Vec<String> {
@@ -162,6 +186,7 @@ fn rig_on_port(
         unconfigured: unconfigured.iter().map(|s| (*s).to_owned()).collect(),
         shorten_ok,
         holds,
+        links_hold: AtomicBool::new(false),
     });
     // The handle comes out of the registration closure, which runs before the kernel starts.
     let handle = Arc::new(Mutex::new(None));
@@ -878,4 +903,52 @@ fn a_stop_reaches_an_upload_that_is_still_in_flight() {
     );
     // 3. A stop is final: the step made no second attempt
     assert_eq!(port.log.lock().unwrap().uploads.len(), 1);
+}
+
+/// Covers: [FS-04-01]
+/// Failure path: a shortener or a sharing service does not answer; Stop ends the task at once, because the after-upload
+/// step hands the task's stop token to the port (`$TS` `service.shorten(url, settings, ctx.signal)` and `service.share`).
+#[test]
+fn a_stop_reaches_a_shortener_or_sharing_service_that_is_still_in_flight() {
+    // One run per way into the services: the shorten task, the share task, and a file upload that shortens its link
+    for (job, data_type, file) in [
+        ("ShortenUrl", "text", None),
+        ("ShareUrl", "text", None),
+        ("FileUpload", "image", Some("/in/a.png")),
+    ] {
+        let mut cfg = base();
+        // The file upload shortens the link it got (the upload itself answers at once)
+        if file.is_some() {
+            cfg.after_upload = U::USE_URL_SHORTENER.bits();
+        }
+        let (mut r, port, _up) = up_rig(F::empty(), cfg, &[], true, |_, _| good("http://h/1"));
+        seed(&r, "/in/a.png", b"x");
+        port.links_hold.store(true, Ordering::SeqCst);
+        // 1. The task reaches the service and the service holds it (no pump: the step is still running)
+        r.k.dispatch_as(
+            Origin::Control,
+            "tasks.add",
+            json!({
+                "id": 1, "job": job, "dataType": data_type, "fileName": "a.png",
+                "plan": { "fixed": [{ "kind": "upload" }] },
+                "filePath": file,
+                "payload": { "job": job, "dataType": data_type, "url": "http://long.example/x" },
+            }),
+        )
+        .unwrap();
+        r.wait("the service to be asked", |_| {
+            let log = port.log.lock().unwrap();
+            log.shortened.len() + log.shared.len() == 1
+        });
+        // 2. Stop every task: the held request ends and the task is Stopped well before the 10 s the port would hold
+        let stopped_at = std::time::Instant::now();
+        r.k.dispatch_as(Origin::Control, "tasks.stop_all", json!(null))
+            .unwrap();
+        r.wait("the task to stop", |r| r.task(1).state == TaskState::Stopped);
+        assert!(
+            stopped_at.elapsed() < std::time::Duration::from_secs(3),
+            "{job}: {:?}",
+            stopped_at.elapsed()
+        );
+    }
 }

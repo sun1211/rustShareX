@@ -62,7 +62,7 @@ impl WindowContent for ToastWindow {
         if hovered != was_hovered {
             actions.push(Action::Hover(hovered));
         }
-        apply_actions(toast.id, &actions, cx.intents);
+        apply_actions(&toast, &actions, cx.intents, cx.i18n);
         // The countdown needs frames while the toast lives
         if phase != ToastPhase::Closed {
             ui.ctx().request_repaint();

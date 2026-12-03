@@ -14,6 +14,7 @@ pub mod policy;
 pub mod queue;
 pub mod registry;
 pub mod state;
+pub mod toast_actions;
 #[cfg(feature = "ui")]
 pub mod ui;
 
@@ -34,6 +35,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use sx_contracts::contrib::job_handler::JobHandler;
 use sx_contracts::events::capture::{FileCaptured, ImageCaptured};
 use sx_contracts::jobs::JobKind;
+use sx_contracts::shared::app_config_view::AppConfigView;
 use sx_contracts::shared::task_list::TaskList;
 use sx_kernel::{CommandRequest, Feature, FeatureKind, InstallError, Installer};
 use sx_platform::bundle::Platform;
@@ -159,7 +161,8 @@ impl Feature for Tasks {
             });
         });
         // A completed task goes to the history (history decides by its own rules).
-        ins.subscribe::<TaskFinished>(|e, view, rx| {
+        let pipe = self.deps.pipeline.clone();
+        ins.subscribe::<TaskFinished>(move |e, view, rx| {
             // Every ended task is announced (sound, toast, recent list, clipboard, delete rule).
             rx.enqueue(CommandRequest {
                 id: "tasks.complete".into(),
@@ -172,14 +175,34 @@ impl Feature for Tasks {
             let (save, check) = view
                 .get::<TasksState>()
                 .map_or((false, false), |s| (s.history_save_tasks, s.history_check_url));
+            // The two switches of the settings document win over the queue's own copy; a missing member keeps the copy
+            let document = view
+                .get::<AppConfigView>()
+                .map_or(serde_json::Value::Null, |c| c.menu_settings.clone());
+            let flag = |key: &str, fallback: bool| {
+                document
+                    .get(key)
+                    .and_then(serde_json::Value::as_bool)
+                    .unwrap_or(fallback)
+            };
+            let (save, check) = (flag("HistorySaveTasks", save), flag("HistoryCheckURL", check));
             rx.enqueue(CommandRequest {
                 id: "history.record".into(),
-                params: completion::history_params(e, save, check),
+                // The window of a window capture becomes the row's tags
+                params: completion::history_params(e, save, check, pipe.slot(e.task).and_then(|s| s.window)),
             });
         });
         // A removed task frees its pixels.
         let pipe = self.deps.pipeline.clone();
         ins.subscribe::<TaskRemoved>(move |e, _view, _rx| pipe.release(e.task));
+        // The `OpenScreenshotsFolder` shell job opens the folder the captures are saved into
+        let pipe = self.deps.pipeline.clone();
+        ins.subscribe::<sx_contracts::events::app::ShellJob>(move |e, _view, _rx| {
+            // The other shell jobs belong to other features
+            if e.job == JobKind::OpenScreenshotsFolder {
+                pipe.open_screenshots_folder();
+            }
+        });
         Ok(())
     }
 }

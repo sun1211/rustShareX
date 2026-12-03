@@ -43,7 +43,7 @@ Viewports are addressed by name (`viewport`, default `main`). Widgets are addres
 | `ui.clickId` / `ui.clickText` | `{id}` / `{text}` | `"queued"`; error `no node with id …` when absent |
 | `ui.click` | `{x, y}` | `"queued"` |
 | `ui.hoverId` / `ui.hover` | `{id}` / `{x, y}` (moves the pointer, no click) | `"queued"` |
-| `ui.blur` | – (the window loses the focus for one pass, then gets it back) | `"queued"` |
+| `ui.blur` | – (the window loses the focus for one pass, then gets it back; every other pass the e2e build reports the window as focused, whatever the OS says, so popups do not close for a focus the machine gave to another app) | `"queued"` |
 | `tray.menu` | – | `{items}`: the tray rows the app shows now (`id`, `label`, `enabled`, nested `children`); a checked entry has `✓ ` in front of its label; the rows follow settings edits |
 | `tray.pick` | `{id}` (chooses that row as a tray click would) | `"queued"` |
 | `tray.state` | – | `{shown, tooltip, white, progress}`: the icon as the app last applied it (`ShowTray`, hover text, `UseWhiteShareXIcon`, the progress ring 0..=100 or `null`) |

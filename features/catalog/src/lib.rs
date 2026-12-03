@@ -143,6 +143,8 @@ pub struct OptionalFeatures {
     pub watch_folders: Option<sx_feature_watch_folders::WatchFolders>,
     /// The remote storage browser, built by the root over the engine's connections; `None` leaves it out.
     pub remote_storage: Option<sx_feature_remote_storage::RemoteStorage>,
+    /// The history feature the root built (a sandboxed one has no database); `None` builds one on the platform's database.
+    pub history: Option<History>,
 }
 
 /// Maps the contract OS onto the config crate's rule-target platform.
@@ -207,7 +209,7 @@ pub fn all_with(
             cfg.tasks
                 .unwrap_or_else(|| Tasks::new(platform, Arc::clone(&cfg.clock))),
         )
-        .add(History::new(platform))
+        .add(optional.history.take().unwrap_or_else(|| History::new(platform)))
         .add(Actions::new(platform, cfg.os, cfg.search_path))
         .add(AutoCapture::new(platform, cfg.shot_sink))
         .add(Pin::new(platform, cfg.pin.unwrap_or_default()))

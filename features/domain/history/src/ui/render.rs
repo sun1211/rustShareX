@@ -4,7 +4,8 @@
 //! Original: `HistoryForm`, `ImageHistoryForm`. Ported from: `$TS packages/ui-dom/src/history/*.tsx`.
 
 use super::logic::{
-    Action, Filters, Selection, apply_pick, date_text, distinct, is_favorite, is_video, name_of,
+    Action, Filters, MenuPage, Selection, apply_pick, date_text, distinct, is_favorite, is_video, name_of,
+    reopen_suggestions,
 };
 use crate::model::RowDto;
 use egui::{Align, Key, Layout, RichText, Sense, Ui, Vec2};
@@ -14,9 +15,10 @@ use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::widgets::{
-    ButtonVariant, DialogButton, DialogSpec, MenuEntry, MenuItem, MenuKind, MessageDialogSpec, MessageKind,
-    SelectOption, SelectSpec, TextFieldSpec, TextKind, ToggleKind, ToolbarItem, button, context_menu, dialog,
-    empty_block, message_dialog, select, text_field, toggle, toolbar,
+    AutoCompleteSpec, ButtonVariant, DialogButton, DialogSpec, MenuEntry, MenuItem, MenuKind,
+    MessageDialogSpec, MessageKind, SelectOption, SelectSpec, TextFieldSpec, TextKind, ToggleKind,
+    ToolbarItem, autocomplete, button, dialog, empty_block, message_dialog, select, text_field, toggle,
+    toolbar,
 };
 
 /// Height of one list row in points.
@@ -34,10 +36,12 @@ pub struct Draw<'a> {
     pub theme: &'a Theme,
     /// Translations.
     pub i18n: &'a I18n,
+    /// Drawing the image history window (its menu and toolbar differ).
+    pub image: bool,
 }
 
 /// The id of a widget: `s-hist-<parts…>`.
-fn wid(parts: &[&str]) -> String {
+pub(super) fn wid(parts: &[&str]) -> String {
     let mut all = vec!["hist"];
     all.extend_from_slice(parts);
     a11y::make_id(&all)
@@ -54,6 +58,8 @@ pub struct ListEvents {
     pub menu: Option<Action>,
     /// A double click opened the row.
     pub opened: Option<usize>,
+    /// The grid was scrolled to within one tile of its end (or does not fill its window).
+    pub near_end: bool,
 }
 
 /// What the toolbar asked for.
@@ -65,8 +71,17 @@ pub enum ToolbarEvent {
     Favorites,
     /// Open the statistics.
     Statistics,
+    /// Open the import overlay.
+    Import,
     /// Open the settings overlay.
     Settings,
+}
+
+/// The root marker of the window: `s-hist-01` for the history, `s-hist-02` for the image history (the root ids of the design).
+pub fn render_root_id(ui: &Ui, image: bool) {
+    // The two windows have their own root ids
+    let id = if image { "s-hist-02" } else { "s-hist-01" };
+    a11y::describe_unnamed_ui(ui, egui::accesskit::Role::Group, id);
 }
 
 /// The heading with the item count.
@@ -91,68 +106,77 @@ pub fn render_heading(ui: &mut Ui, draw: &Draw<'_>, image: bool, count: usize) {
     );
 }
 
-/// The search box; true when its text changed.
-pub fn render_search(ui: &mut Ui, draw: &Draw<'_>, text: &mut String) -> bool {
+/// The search box with its suggestions (`options`: the names and tag values the typed text starts); true when its text changed.
+pub fn render_search(ui: &mut Ui, draw: &Draw<'_>, text: &mut String, options: &[String]) -> bool {
     let label = draw.i18n.tr("hist.search");
-    let spec = TextFieldSpec {
+    let spec = AutoCompleteSpec {
         id: &wid(&["search"]),
         label: &label,
         hint: &label,
-        kind: TextKind::Single,
-        invalid: false,
+        options,
+        limit: 8,
         enabled: true,
         width: 260.0,
     };
-    text_field(ui, draw.theme, &spec, text).changed()
+    // A picked suggestion rewrites the text, so a changed text is told by comparing
+    let before = text.clone();
+    let response = autocomplete(ui, draw.theme, &spec, text);
+    // The rows behind the suggestions arrive after the typing: the list follows them while the field has the focus
+    let pool_key = response.id.with("pool");
+    let last: Option<Vec<String>> = ui.data(|d| d.get_temp(pool_key));
+    ui.data_mut(|d| d.insert_temp(pool_key, options.to_vec()));
+    // One call per arm: the list opens again when the candidates changed under a focused field
+    if reopen_suggestions(last.as_deref(), options, text, response.has_focus()) {
+        render_open_suggestions(ui, &response);
+    }
+    *text != before
 }
 
-/// The toolbar of the plain window.
+/// Opens the suggestion list of the search box.
+fn render_open_suggestions(ui: &Ui, response: &egui::Response) {
+    egui::Popup::open_id(ui.ctx(), egui::Popup::default_response_id(response));
+}
+
+/// The toolbar: Advanced (history window only), Favorites, Statistics, Import and Settings.
 pub fn render_toolbar(ui: &mut Ui, draw: &Draw<'_>, advanced: bool, favorites: bool) -> Option<ToolbarEvent> {
     // The toolbar is a row of switches and buttons, each one reported as an event
-    let adv = draw.i18n.tr("hist.tool.advanced");
-    let fav = draw.i18n.tr("hist.tool.favorites");
-    let stats = draw.i18n.tr("hist.tool.stats");
-    let settings = draw.i18n.tr("hist.tool.settings");
-    let items = [
-        ToolbarItem {
-            id: &wid(&["tool", "advanced"]),
-            icon: Icon::Filter,
-            label: &adv,
-            shortcut: None,
-            active: advanced,
-            enabled: true,
-        },
-        ToolbarItem {
-            id: &wid(&["tool", "favorites"]),
-            icon: Icon::Star,
-            label: &fav,
-            shortcut: None,
-            active: favorites,
-            enabled: true,
-        },
-        ToolbarItem {
-            id: &wid(&["tool", "stats"]),
-            icon: Icon::BarChart3,
-            label: &stats,
-            shortcut: None,
-            active: false,
-            enabled: true,
-        },
-        ToolbarItem {
-            id: &wid(&["tool", "settings"]),
-            icon: Icon::Settings,
-            label: &settings,
-            shortcut: None,
-            active: false,
-            enabled: true,
-        },
+    let labels = [
+        draw.i18n.tr("hist.tool.advanced"),
+        draw.i18n.tr("hist.tool.favorites"),
+        draw.i18n.tr("hist.tool.stats"),
+        draw.i18n.tr("hist.tool.import"),
+        draw.i18n.tr("hist.tool.settings"),
     ];
-    let events = [
-        ToolbarEvent::Advanced,
-        ToolbarEvent::Favorites,
-        ToolbarEvent::Statistics,
-        ToolbarEvent::Settings,
+    let ids = [
+        wid(&["tool", "advanced"]),
+        wid(&["tool", "favorites"]),
+        wid(&["tool", "stats"]),
+        wid(&["tool", "import"]),
+        wid(&["tool", "settings"]),
     ];
+    // (event, icon, active) of each button, in toolbar order
+    let kinds = [
+        (ToolbarEvent::Advanced, Icon::Filter, advanced),
+        (ToolbarEvent::Favorites, Icon::Star, favorites),
+        (ToolbarEvent::Statistics, Icon::BarChart3, false),
+        (ToolbarEvent::Import, Icon::Download, false),
+        (ToolbarEvent::Settings, Icon::Settings, false),
+    ];
+    // The image history window has no advanced filter, so its button is left out
+    let shown: Vec<usize> = (0..kinds.len())
+        .filter(|i| !(draw.image && kinds[*i].0 == ToolbarEvent::Advanced))
+        .collect();
+    let items: Vec<ToolbarItem<'_>> = shown
+        .iter()
+        .map(|&i| ToolbarItem {
+            id: &ids[i],
+            icon: kinds[i].1,
+            label: &labels[i],
+            shortcut: None,
+            active: kinds[i].2,
+            enabled: true,
+        })
+        .collect();
     toolbar(
         ui,
         draw.theme,
@@ -160,7 +184,7 @@ pub fn render_toolbar(ui: &mut Ui, draw: &Draw<'_>, advanced: bool, favorites: b
         &draw.i18n.tr("hist.toolbar"),
         &items,
     )
-    .map(|i| events[i])
+    .map(|i| kinds[shown[i]].0)
 }
 
 /// The advanced filter panel; true when any input changed.
@@ -173,8 +197,16 @@ pub fn render_advanced(ui: &mut Ui, draw: &Draw<'_>, filters: &mut Filters, rows
         "name",
         &draw.i18n.tr("hist.col.name"),
         &mut filters.name,
+        true,
     );
-    changed |= render_text_filter(ui, draw, "url", &draw.i18n.tr("hist.col.url"), &mut filters.url);
+    changed |= render_text_filter(
+        ui,
+        draw,
+        "url",
+        &draw.i18n.tr("hist.col.url"),
+        &mut filters.url,
+        true,
+    );
     changed |= render_choice_filter(
         ui,
         draw,
@@ -209,14 +241,21 @@ pub fn render_advanced(ui: &mut Ui, draw: &Draw<'_>, filters: &mut Filters, rows
 }
 
 /// One advanced text input.
-fn render_text_filter(ui: &mut Ui, draw: &Draw<'_>, part: &str, label: &str, text: &mut String) -> bool {
+fn render_text_filter(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    part: &str,
+    label: &str,
+    text: &mut String,
+    enabled: bool,
+) -> bool {
     let spec = TextFieldSpec {
         id: &wid(&["adv", part]),
         label,
         hint: label,
         kind: TextKind::Single,
         invalid: false,
-        enabled: true,
+        enabled,
         width: 240.0,
     };
     text_field(ui, draw.theme, &spec, text).changed()
@@ -276,8 +315,10 @@ fn render_date_filter(ui: &mut Ui, draw: &Draw<'_>, filters: &mut Filters) -> bo
         true,
     )
     .changed();
-    changed |= render_text_filter(ui, draw, "from", "YYYY-MM-DD", &mut filters.from);
-    changed |= render_text_filter(ui, draw, "to", "YYYY-MM-DD", &mut filters.to);
+    // The two days only take input while the date range is on
+    let on = filters.date_on;
+    changed |= render_text_filter(ui, draw, "from", "YYYY-MM-DD", &mut filters.from, on);
+    changed |= render_text_filter(ui, draw, "to", "YYYY-MM-DD", &mut filters.to, on);
     changed
 }
 
@@ -287,28 +328,75 @@ pub type MenuFor<'a> = dyn Fn(usize) -> Vec<MenuLabel> + 'a;
 /// An action with its translated label and widget id.
 pub type MenuLabel = (Action, String, String);
 
-/// The menu entries of the actions and which action each entry stands for (`None` for a divider).
-fn menu_of(labels: &[MenuLabel]) -> (Vec<MenuEntry<'_>>, Vec<Option<Action>>) {
+/// What an entry of the item menu stands for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Pick {
+    /// Run this action.
+    Act(Action),
+    /// Show this list instead of the top level.
+    Page(MenuPage),
+}
+
+/// The group an action has on `page`: the Open and Copy entries of the top level count as one group, so only the item's
+/// own groups are told apart by dividers.
+fn page_group(action: Action, page: MenuPage, image: bool) -> u8 {
+    // On the top level the Open and Copy parents sit together at the head
+    if page == MenuPage::Top && action.page() != MenuPage::Top {
+        0
+    } else {
+        action.group(image)
+    }
+}
+
+/// The label of the entry that opens `list`: the translated Open or Copy.
+fn parent_label<'a>(list: MenuPage, text: (&'a str, &'a str)) -> &'a str {
+    // Open comes first in the pair, Copy second
+    match list {
+        MenuPage::Open => text.0,
+        MenuPage::Top | MenuPage::Copy => text.1,
+    }
+}
+
+/// The menu entries of `page` and what each stands for (`None` for a divider).
+fn menu_of<'a>(
+    labels: &'a [MenuLabel],
+    image: bool,
+    page: MenuPage,
+    parents_text: (&'a str, &'a str),
+) -> (Vec<MenuEntry<'a>>, Vec<Option<Pick>>) {
     let mut entries = Vec::new();
     let mut map = Vec::new();
     let mut last_group = None;
-    // One entry per action, in menu order
+    let mut parents: Vec<MenuPage> = Vec::new();
+    // One entry per action of the page, in menu order; the top level gets one parent per list that has an action
     for (action, label, id) in labels {
+        let own = action.page();
+        // Another list's action shows on the top level as its list's parent entry, once
+        if own != page && (page != MenuPage::Top || own == MenuPage::Top || parents.contains(&own)) {
+            continue;
+        }
         // A divider goes between two groups
-        if last_group.is_some_and(|g| g != action.group()) {
+        if last_group.is_some_and(|g| g != page_group(*action, page, image)) {
             entries.push(MenuEntry::Separator);
             map.push(None);
         }
-        last_group = Some(action.group());
+        last_group = Some(page_group(*action, page, image));
+        // A parent entry opens its list; a plain one runs its action
+        let (item_id, item_label, pick) = if own == page {
+            (id.as_str(), label.as_str(), Pick::Act(*action))
+        } else {
+            parents.push(own);
+            (own.entry_id(), parent_label(own, parents_text), Pick::Page(own))
+        };
         entries.push(MenuEntry::Item(MenuItem {
-            id,
-            label,
-            icon: None,
-            shortcut: action.shortcut(),
+            id: item_id,
+            label: item_label,
+            icon: (own != page).then_some(Icon::ChevronRight),
+            shortcut: (own == page).then(|| action.shortcut()).flatten(),
             kind: MenuKind::Normal,
             enabled: true,
         }));
-        map.push(Some(*action));
+        map.push(Some(pick));
     }
     (entries, map)
 }
@@ -317,7 +405,13 @@ fn menu_of(labels: &[MenuLabel]) -> (Vec<MenuEntry<'_>>, Vec<Option<Action>>) {
 pub fn menu_labels(draw: &Draw<'_>, actions: &[Action], favorite: bool) -> Vec<MenuLabel> {
     actions
         .iter()
-        .map(|a| (*a, draw.i18n.tr(a.label_key(favorite)), wid(&["act", a.id()])))
+        .map(|a| {
+            (
+                *a,
+                draw.i18n.tr(a.label_key(favorite, draw.image)),
+                wid(&["act", a.id()]),
+            )
+        })
         .collect()
 }
 
@@ -355,13 +449,20 @@ fn render_row(
     a11y::annotate(ui.ctx(), &response, &id);
     a11y::set_label(ui.ctx(), &response, &name_of(row));
     a11y::set_selected(ui.ctx(), &response, selected);
+    // The row says what it shows: the date, the name (starred for a favourite) and the URL
+    let star = if is_favorite(row) { "★ " } else { "" };
+    let shown = format!(
+        "{} | {star}{} | {}",
+        date_text(&row.item.date_time),
+        name_of(row),
+        row.item.url
+    );
+    a11y::set_value(ui.ctx(), &response, &shown);
     // The selected row is filled with the accent colour
     if selected {
         ui.painter().rect_filled(rect, 3.0, draw.theme.accent.subtle);
     }
     let font = egui::FontId::proportional(13.0);
-    // A favourite row starts with a star
-    let star = if is_favorite(row) { "★ " } else { "" };
     let columns = [
         (rect.left() + 6.0, date_text(&row.item.date_time)),
         (rect.left() + 6.0 + DATE_WIDTH, format!("{star}{}", name_of(row))),
@@ -382,21 +483,77 @@ fn render_row(
     render_item_menu(draw, &response, &menu(index), events);
 }
 
-/// The item menu of a row; a picked entry is written into `events`.
+/// The item menu of a row; a picked entry is written into `events`. Open and Copy are lists one click below the top level.
 fn render_item_menu(
     draw: &Draw<'_>,
     response: &egui::Response,
     labels: &[MenuLabel],
     events: &mut ListEvents,
 ) {
-    let (entries, map) = menu_of(labels);
-    let picked = context_menu(response, draw.theme, &wid(&["menu"]), &entries);
-    events.menu = events.menu.or(picked.and_then(|i| map.get(i).copied().flatten()));
+    let ctx = &response.ctx;
+    let popup = egui::Popup::default_response_id(response);
+    let key = popup.with("hist-menu-page");
+    // A menu that is not open starts on the top level
+    if !egui::Popup::is_id_open(ctx, popup) {
+        ctx.data_mut(|d| d.insert_temp(key, MenuPage::Top));
+    }
+    let page: MenuPage = ctx.data(|d| d.get_temp(key)).unwrap_or_default();
+    let (open, copy) = (draw.i18n.tr("hist.menu.open"), draw.i18n.tr("hist.menu.copy"));
+    let (entries, map) = menu_of(labels, draw.image, page, (&open, &copy));
+    // A click inside the menu keeps it open (a list entry only switches the list); an action closes it below
+    let shown = egui::Popup::context_menu(response)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .show(|ui| render_menu_list(ui, draw.theme, page.menu_id(), &entries));
+    let picked = shown
+        .and_then(|r| r.inner)
+        .and_then(|i| map.get(i).copied().flatten());
+    // A list entry opens its list and keeps the menu; an action closes it
+    match picked {
+        Some(Pick::Page(next)) => {
+            ctx.data_mut(|d| d.insert_temp(key, next));
+        }
+        Some(Pick::Act(action)) => {
+            events.menu = events.menu.or(Some(action));
+            egui::Popup::close_id(ctx, popup);
+        }
+        None => {}
+    }
+}
+
+/// The entries of a menu page, packed without gaps so the longest list (Copy, 20 entries) fits the 700 point window.
+fn render_menu_list(
+    ui: &mut Ui,
+    theme: &Theme,
+    id: &str,
+    entries: &[sx_ui_kit::widgets::MenuEntry<'_>],
+) -> Option<usize> {
+    // The entries are 28 points high: without the gap between them 20 of them are 560 points
+    ui.spacing_mut().item_spacing.y = 0.0;
+    sx_ui_kit::widgets::menu_list(ui, theme, id, entries)
+}
+
+/// The modifiers the newest pointer or key event carried: they win over the frame's keyboard state, which an event
+/// injected by the control channel does not change.
+#[allow(clippy::wildcard_enum_match_arm)] // only button and key events carry the held modifiers; egui's other events are ignored
+pub fn event_modifiers(ui: &Ui) -> egui::Modifiers {
+    ui.input(|i| {
+        i.events
+            .iter()
+            .rev()
+            // The newest button or key event tells what was held
+            .find_map(|e| match e {
+                egui::Event::PointerButton { modifiers, .. } | egui::Event::Key { modifiers, .. } => {
+                    Some(*modifiers)
+                }
+                _ => None,
+            })
+            .unwrap_or(i.modifiers)
+    })
 }
 
 /// Writes what the pointer did on a row into `events`.
 fn record_row_events(ui: &Ui, response: &egui::Response, index: usize, events: &mut ListEvents) {
-    let modifiers = ui.input(|i| i.modifiers);
+    let modifiers = event_modifiers(ui);
     // A click reports the modifiers it carried
     if response.clicked() {
         events.clicked = Some((index, modifiers.command || modifiers.ctrl, modifiers.shift));
@@ -457,27 +614,127 @@ pub fn render_empty(ui: &mut Ui, draw: &Draw<'_>, image: bool, filtered: bool) {
     );
 }
 
+/// The list (or grid) container while it has no rows: it still exists, and holds the loading text or the empty state.
+pub fn render_placeholder(ui: &mut Ui, draw: &Draw<'_>, loading: bool, filtered: bool) {
+    a11y::describe_ui(
+        ui,
+        egui::accesskit::Role::List,
+        &draw.i18n.tr("hist.heading.list"),
+        &container_id(draw.image),
+    );
+    // While the first answer is on its way the container says so
+    if loading {
+        render_loading(ui, draw);
+    } else {
+        render_empty(ui, draw, draw.image, filtered);
+    }
+}
+
+/// The id of the list container of the history window or the grid of the image window.
+fn container_id(image: bool) -> String {
+    // The two windows name their container differently
+    wid(&[if image { "grid" } else { "list" }])
+}
+
 /// The loading text.
 pub fn render_loading(ui: &mut Ui, draw: &Draw<'_>) {
     ui.label(RichText::new(draw.i18n.tr("hist.loading")).color(draw.theme.palette().text_secondary));
 }
 
-/// The preview pane of the selected row.
-pub fn render_preview(ui: &mut Ui, draw: &Draw<'_>, row: Option<&RowDto>) {
+/// What the preview pane shows of the selected row.
+pub struct PreviewSpec<'a> {
+    /// The selected row; none shows the "select an item" text.
+    pub row: Option<&'a RowDto>,
+    /// The row's file is a picture that exists (so it has a preview).
+    pub picture: bool,
+}
+
+/// The preview pane of the selected row; true when its picture was clicked.
+pub fn render_preview(ui: &mut Ui, draw: &Draw<'_>, preview: &PreviewSpec<'_>) -> bool {
     ui.set_width(PREVIEW_WIDTH);
+    // The pane exists with or without a selection
+    a11y::describe_ui(
+        ui,
+        egui::accesskit::Role::Group,
+        &draw.i18n.tr("hist.preview.pane"),
+        &wid(&["preview"]),
+    );
     let p = draw.theme.palette();
     // Nothing selected: the preview stays blank
-    let Some(row) = row else {
+    let Some(row) = preview.row else {
         ui.label(RichText::new(draw.i18n.tr("hist.preview.none")).color(p.text_secondary));
         // No row, no preview
-        return;
+        return false;
     };
     ui.label(RichText::new(name_of(row)).strong().color(p.text));
     ui.label(RichText::new(date_text(&row.item.date_time)).color(p.text_secondary));
     ui.label(RichText::new(&row.item.url).color(p.text_secondary));
-    // The picture itself arrives with the thumbnail pipeline; the pane shows the stand-in
-    ui.label(RichText::new(draw.i18n.tr("hist.preview.noimage")).color(p.text_secondary));
+    // A picture that exists shows as a frame that opens the viewer; anything else says it has no preview
+    if preview.picture {
+        render_preview_picture(ui, draw)
+    } else {
+        render_preview_none(ui, draw)
+    }
 }
+
+/// The text of a row that has no picture to preview; never clicked.
+fn render_preview_none(ui: &mut Ui, draw: &Draw<'_>) -> bool {
+    ui.label(RichText::new(draw.i18n.tr("hist.preview.noimage")).color(draw.theme.palette().text_secondary));
+    false
+}
+
+/// The picture frame of the preview; true when it was clicked.
+fn render_preview_picture(ui: &mut Ui, draw: &Draw<'_>) -> bool {
+    let size = Vec2::new(PREVIEW_WIDTH, PREVIEW_WIDTH * 0.6);
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    let label = draw.i18n.tr("hist.preview.image");
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Image, true, &label));
+    a11y::annotate(ui.ctx(), &response, &wid(&["preview", "image"]));
+    // The frame carries the picture icon until the decoded thumbnail arrives with the image library
+    paint_frame(ui, draw, rect, false);
+    Icon::Image
+        .image(32.0)
+        .tint(draw.theme.palette().text_secondary)
+        .paint_at(ui, egui::Rect::from_center_size(rect.center(), Vec2::splat(32.0)));
+    response.clicked()
+}
+
+/// A rounded frame behind a tile or a preview.
+fn paint_frame(ui: &Ui, draw: &Draw<'_>, rect: egui::Rect, selected: bool) {
+    let p = draw.theme.palette();
+    ui.painter().rect(
+        rect,
+        6.0,
+        p.bg_card,
+        frame_stroke(draw.theme.palette(), selected),
+        egui::StrokeKind::Inside,
+    );
+}
+
+/// The border of a frame: the accent and thicker while selected.
+fn frame_stroke(p: &sx_ui_kit::theme::Palette, selected: bool) -> egui::Stroke {
+    // The selected tile has the accent border
+    if selected {
+        egui::Stroke::new(2.0, p.text_link)
+    } else {
+        egui::Stroke::new(1.0, p.border)
+    }
+}
+
+/// How the tiles look: the settings of the image window.
+pub struct TileLook<'a> {
+    /// Picture width and height in points.
+    pub size: Vec2,
+    /// `None`, `Top` or `Bottom`: where the file name sits.
+    pub header: &'a str,
+    /// Whether to check the grid for its end (auto-load on and more rows left).
+    pub watch_end: bool,
+    /// Per row: whether its file is missing (`None` while it is still being checked).
+    pub missing: &'a dyn Fn(&RowDto) -> Option<bool>,
+}
+
+/// Height of a tile's header in points.
+const HEADER_HEIGHT: f32 = 24.0;
 
 /// The grid of tiles of the image window.
 pub fn render_tiles(
@@ -486,21 +743,77 @@ pub fn render_tiles(
     rows: &[RowDto],
     selection: &Selection,
     menu: &MenuFor<'_>,
+    look: &TileLook<'_>,
 ) -> ListEvents {
     // The grid scrolls; each tile is drawn and reports its clicks
     let mut events = ListEvents::default();
-    egui::ScrollArea::vertical().show(ui, |ui| {
-        ui.horizontal_wrapped(|ui| {
+    let area = egui::ScrollArea::vertical().id_salt("hist-grid").show(ui, |ui| {
+        // The grid has its own id for the scroll wheel and the load check
+        let grid = ui.horizontal_wrapped(|ui| {
             // One tile per row
             for (i, row) in rows.iter().enumerate() {
-                render_tile(ui, draw, i, row, selection.items.contains(&i), menu, &mut events);
+                render_tile(
+                    ui,
+                    draw,
+                    i,
+                    row,
+                    selection.items.contains(&i),
+                    menu,
+                    &mut events,
+                    look,
+                );
             }
         });
+        grid.response
     });
+    // The grid's node covers the visible part, where the control channel scrolls it
+    publish_grid(ui, area.inner_rect, &draw.i18n.tr("hist.heading.grid"));
+    // Within one tile (at least 120 points) of the end the next batch is due
+    let rest = area.content_size.y - (area.state.clamped_offset().y + area.inner_rect.height());
+    events.near_end = look.watch_end && rest <= look.size.y.max(120.0);
     events
 }
 
-/// One tile of the grid.
+/// The height of a tile: the picture and, unless the header is off, the header band.
+fn tile_height(header: &str, picture: Vec2) -> f32 {
+    // No header leaves the picture alone
+    if header == "None" {
+        picture.y
+    } else {
+        picture.y + HEADER_HEIGHT
+    }
+}
+
+/// Publishes the grid's node over its visible rectangle.
+fn publish_grid(ui: &Ui, rect: egui::Rect, label: &str) {
+    let response = ui.interact(rect, egui::Id::unique("hist-grid-node"), Sense::hover());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Grid, true, label));
+    a11y::annotate(ui.ctx(), &response, &container_id(true));
+}
+
+/// The rectangles of a tile: its header (when it has one) and its picture.
+fn tile_parts(rect: egui::Rect, header: &str, picture: Vec2) -> (Option<egui::Rect>, egui::Rect) {
+    let band = Vec2::new(rect.width(), HEADER_HEIGHT);
+    let pic = |top: f32| egui::Rect::from_min_size(egui::pos2(rect.left(), top), picture);
+    // The header sits above or below the picture, or is left out
+    match header {
+        "None" => (None, pic(rect.top())),
+        "Bottom" => (
+            Some(egui::Rect::from_min_size(
+                egui::pos2(rect.left(), rect.top() + picture.y),
+                band,
+            )),
+            pic(rect.top()),
+        ),
+        _ => (
+            Some(egui::Rect::from_min_size(rect.min, band)),
+            pic(rect.top() + HEADER_HEIGHT),
+        ),
+    }
+}
+
+/// One tile of the grid: header, picture frame and the badges.
+#[allow(clippy::too_many_arguments)]
 fn render_tile(
     ui: &mut Ui,
     draw: &Draw<'_>,
@@ -509,21 +822,114 @@ fn render_tile(
     selected: bool,
     menu: &MenuFor<'_>,
     events: &mut ListEvents,
+    look: &TileLook<'_>,
 ) {
-    // A video gets the play icon, anything else the picture icon
-    // A tile shows the kind icon and the file name
-    let icon = if is_video(row) { Icon::Play } else { Icon::Image };
-    let response = sx_ui_kit::widgets::tile(
-        ui,
-        draw.theme,
-        &wid(&["tile", &index.to_string()]),
-        icon,
-        &name_of(row),
-        selected,
-        true,
+    let id = wid(&["tile", &index.to_string()]);
+    let name = name_of(row);
+    let (rect, response) = ui.allocate_exact_size(
+        Vec2::new(look.size.x, tile_height(look.header, look.size)),
+        Sense::click(),
     );
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::GridCell, true, &name));
+    a11y::annotate(ui.ctx(), &response, &id);
+    // The selection is published as `selected`, like the rows of the list window
+    a11y::set_selected(ui.ctx(), &response, selected);
+    let (title, picture) = tile_parts(rect, look.header, look.size);
+    paint_frame(ui, draw, rect, selected);
+    // The header shows the file name
+    if let Some(title) = title {
+        render_tile_title(ui, draw, &format!("{id}-title"), title, &name);
+    }
+    // The picture frame is always there
+    render_tile_picture(
+        ui,
+        draw,
+        &format!("{id}-picture"),
+        picture,
+        &name,
+        picture_icon(row),
+    );
+    render_tile_badges(ui, draw, &id, picture, row, (look.missing)(row));
     record_row_events(ui, &response, index, events);
     render_item_menu(draw, &response, &menu(index), events);
+}
+
+/// The icon a tile's picture frame shows until the decoded thumbnail arrives.
+fn picture_icon(row: &RowDto) -> Icon {
+    // A video gets the play icon, anything else the picture icon
+    if is_video(row) { Icon::Play } else { Icon::Image }
+}
+
+/// Publishes a named node with a stable id over `rect`.
+fn publish_part(ui: &Ui, id: &str, rect: egui::Rect, name: &str) {
+    let response = ui.interact(rect, egui::Id::unique(id), Sense::hover());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Label, true, name));
+    a11y::annotate(ui.ctx(), &response, id);
+}
+
+/// The header of a tile: the file name as text.
+fn render_tile_title(ui: &mut Ui, draw: &Draw<'_>, id: &str, rect: egui::Rect, name: &str) {
+    publish_part(ui, id, rect, name);
+    ui.painter().text(
+        rect.left_center() + Vec2::new(8.0, 0.0),
+        egui::Align2::LEFT_CENTER,
+        name,
+        egui::FontId::proportional(12.0),
+        draw.theme.palette().text,
+    );
+}
+
+/// The picture frame of a tile: its icon until the decoded thumbnail arrives with the image library.
+fn render_tile_picture(ui: &mut Ui, draw: &Draw<'_>, id: &str, rect: egui::Rect, name: &str, icon: Icon) {
+    publish_part(ui, id, rect, name);
+    icon.image(32.0)
+        .tint(draw.theme.palette().text_secondary)
+        .paint_at(ui, egui::Rect::from_center_size(rect.center(), Vec2::splat(32.0)));
+}
+
+/// The badges of a tile: a play badge on videos, a star on favourites, a placeholder when the file is missing.
+fn render_tile_badges(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    id: &str,
+    picture: egui::Rect,
+    row: &RowDto,
+    missing: Option<bool>,
+) {
+    let corner = |slot: f32| {
+        egui::Rect::from_min_size(
+            picture.left_top() + Vec2::new(4.0 + slot * 22.0, 4.0),
+            Vec2::splat(18.0),
+        )
+    };
+    // A video says so
+    if is_video(row) {
+        render_badge(ui, draw, &format!("{id}-play"), corner(0.0), Icon::Play);
+    }
+    // A favourite carries a star
+    if is_favorite(row) {
+        render_badge(ui, draw, &format!("{id}-star"), corner(1.0), Icon::Star);
+    }
+    // A file that is gone shows the placeholder
+    if missing == Some(true) {
+        render_badge(
+            ui,
+            draw,
+            &format!("{id}-missing"),
+            egui::Rect::from_center_size(picture.center(), Vec2::splat(36.0)),
+            Icon::ImageOff,
+        );
+    }
+}
+
+/// One badge: an icon with a node of its own.
+fn render_badge(ui: &mut Ui, draw: &Draw<'_>, id: &str, rect: egui::Rect, icon: Icon) {
+    let response = ui.interact(rect, egui::Id::unique(id), Sense::hover());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Image, true, id));
+    a11y::annotate(ui.ctx(), &response, id);
+    icon.image(rect.width())
+        .tint(draw.theme.palette().text)
+        .paint_at(ui, rect);
 }
 
 /// The statistics overlay; true when Close was pressed.
@@ -695,43 +1101,4 @@ pub fn render_delete_prompt(
             ConfirmAnswer::Cancel
         }
     })
-}
-
-/// The settings overlay: the remember-search switch. Returns `(switch changed, closed)`.
-pub fn render_settings(ui: &mut Ui, draw: &Draw<'_>, remember: &mut bool) -> (bool, bool) {
-    // The overlay holds one switch and a Done button
-    let title = draw.i18n.tr("hist.settings.title");
-    let spec = DialogSpec {
-        id: &wid(&["settings"]),
-        title: &title,
-        width: 380.0,
-        dismissable: true,
-        role: egui::accesskit::Role::Dialog,
-        child_focus: false,
-    };
-    let outcome = dialog(ui.ctx(), draw.theme, &spec, |ui| {
-        ui.label(RichText::new(&title).strong());
-        let changed = toggle(
-            ui,
-            draw.theme,
-            &wid(&["settings", "remember"]),
-            &draw.i18n.tr("hist.settings.remember"),
-            remember,
-            ToggleKind::Switch,
-            true,
-        )
-        .changed();
-        let done = button(
-            ui,
-            draw.theme,
-            &wid(&["settings", "done"]),
-            &draw.i18n.tr("hist.close"),
-            ButtonVariant::Default,
-            false,
-            true,
-        )
-        .clicked();
-        (changed, done)
-    });
-    (outcome.inner.0, outcome.inner.1 || outcome.cancelled)
 }

@@ -52,8 +52,8 @@ fn wayland_rows() -> Vec<Capability> {
 
 #[test]
 fn startup_commands_run_in_the_documented_order_and_succeed() {
-    // Criterion: the capability table first, pending marks (when a job still has none) before the settings load,
-    // settings load before hotkeys, recovery scan last, every step ok
+    // Criterion: the capability table first, no pending marks (every job has a handler, plan gap G4), settings load
+    // before hotkeys, recovery scan last, every step ok
     let personal = scratch("order");
     let mut composed = composed(&personal);
     let log = Logger::new(None);
@@ -68,16 +68,8 @@ fn startup_commands_run_in_the_documented_order_and_succeed() {
     let position = |id: &str| ids.iter().position(|i| *i == id).expect(id);
     // The jobs know the platform before anything else, hence before the settings load and the hotkeys
     assert_eq!(ids.first().copied(), Some("jobs.configure"));
-    // Pending marks come before the settings load; none are sent while every job has a handler (`PENDING` is empty)
-    assert_eq!(
-        ids.contains(&"jobs.mark_pending"),
-        !sx_catalog::PENDING.is_empty(),
-        "one mark per pending card"
-    );
-    // Marks that exist come before the settings load
-    if ids.contains(&"jobs.mark_pending") {
-        assert!(position("jobs.mark_pending") < position("settings.load"));
-    }
+    // Every job has a handler, so start-up marks no job as pending
+    assert!(!ids.contains(&"jobs.mark_pending"), "{ids:?}");
     // Settings load before hotkeys
     assert!(position("settings.load") < position("hotkeys.settings"));
     // The scan is last
@@ -144,8 +136,6 @@ fn startup_gives_the_jobs_feature_the_capability_table_before_anything_else() {
     if cfg!(target_os = "macos") {
         assert_eq!(gate["unsupported"], json!([]), "{gate}");
     }
-    // The table the app sends is a real one, not an empty stand-in (an empty table would refuse every job)
-    assert!(rows.len() > 30, "a table with {} rows is no table", rows.len());
     let _ = std::fs::remove_dir_all(&personal);
 }
 

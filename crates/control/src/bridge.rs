@@ -99,6 +99,9 @@ impl egui::Plugin for Plugin {
 
     fn input_hook(&mut self, _ctx: &egui::Context, input: &mut egui::RawInput) {
         self.running.push(input.viewport_id);
+        // The window counts as focused unless a test blurred it (`ui.blur`): the real OS focus belongs to whichever app
+        // the machine gave it to, and a window without it closes its popups at once, so the runs would not repeat
+        input.focused = true;
         // A queued title-bar close reaches the main window as the OS would send it
         if input.viewport_id == egui::ViewportId::ROOT
             && self
@@ -168,14 +171,13 @@ impl egui::Plugin for Plugin {
         ) {
             // Each command that changes a state `window.state` reports
             for command in &out.commands {
-                // One arm per command that matters; the rest do not change what a test reads
-                match command {
-                    egui::ViewportCommand::Visible(visible) => native.visible = *visible,
-                    egui::ViewportCommand::WindowLevel(level) => {
-                        native.topmost = *level == egui::WindowLevel::AlwaysOnTop;
-                    }
-                    egui::ViewportCommand::Title(title) => native.title = Some(title.clone()),
-                    _ => {}
+                // Only these three commands change what a test reads; every other command is skipped
+                if let egui::ViewportCommand::Visible(visible) = command {
+                    native.visible = *visible;
+                } else if let egui::ViewportCommand::WindowLevel(level) = command {
+                    native.topmost = *level == egui::WindowLevel::AlwaysOnTop;
+                } else if let egui::ViewportCommand::Title(title) = command {
+                    native.title = Some(title.clone());
                 }
             }
         }

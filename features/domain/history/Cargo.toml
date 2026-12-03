@@ -9,7 +9,7 @@ publish.workspace = true
 # Re-exports the kernel test kit for crates that test this feature (`sx_kernel::testing`).
 testing = ["sx-kernel/testing"]
 # The history windows (S-HIST-01/02). Layer 4 crates are reached only through this feature.
-ui = ["dep:egui", "dep:sx-ui-kit", "dep:sx-shell"]
+ui = ["dep:egui", "dep:sx-ui-kit", "dep:sx-shell", "dep:sx-tokens", "dep:sx-uploaders"]
 
 [dependencies]
 egui = { version = "0.37", default-features = false, features = ["default_fonts"], optional = true }
@@ -21,6 +21,8 @@ sx-contracts = { path = "../../../crates/contracts", version = "0.0.0" }
 sx-history-format = { path = "../../../libs/history-format", version = "0.0.0" }
 sx-kernel = { path = "../../../crates/kernel", version = "0.0.0" }
 sx-platform = { path = "../../../crates/platform", version = "0.0.0" }
+sx-tokens = { path = "../../../libs/tokens", version = "0.0.0", optional = true }
+sx-uploaders = { path = "../../../libs/uploaders", version = "0.0.0", optional = true }
 
 [dev-dependencies]
 sx-feature-jobs = { path = "../jobs", version = "0.0.0" }

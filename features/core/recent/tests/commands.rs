@@ -211,3 +211,29 @@ fn a_stale_index_is_refused_and_launches_nothing() {
     r.k.settle().unwrap();
     assert!(r.launcher.calls().is_empty());
 }
+
+/// Covers: [S-SHELL-04][FS-16-07] the tray names a recent item by its file name, a link by the link (`$TS recentLabel`)
+#[test]
+fn a_recent_item_is_labelled_by_its_file_name_or_by_its_link() {
+    use sx_feature_recent::RecentTask;
+    let task = |file: Option<&str>, url: Option<&str>, short: Option<&str>| RecentTask {
+        file_path: file.map(str::to_owned),
+        url: url.map(str::to_owned),
+        shortened_url: short.map(str::to_owned),
+        ..RecentTask::default()
+    };
+    // A file alone shows its name, with either kind of separator
+    assert_eq!(task(Some("/s/a.png"), None, None).label(), "a.png");
+    assert_eq!(task(Some("C:\\s\\b.png"), None, None).label(), "b.png");
+    // A link shows whole, the shortened one first, even when a file exists
+    assert_eq!(
+        task(Some("/s/a.png"), Some("https://x/a"), None).label(),
+        "https://x/a"
+    );
+    assert_eq!(
+        task(Some("/s/a.png"), Some("https://x/a"), Some("https://s/1")).label(),
+        "https://s/1"
+    );
+    // Nothing to show is the empty text
+    assert_eq!(task(None, None, None).label(), "");
+}

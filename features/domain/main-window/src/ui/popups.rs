@@ -4,20 +4,24 @@
 //! One `render_*` call per branch; which row is open and what a pick means is decided in `popup`, `state`, `events`.
 
 use super::events::{Action, menu_action_of, task_action};
-use super::popup::{PopupRow, RowHover, rows_at, rows_of_menu};
+use super::popup::{PopupRow, RowHover, opening_after, rows_at, rows_of_menu};
 use super::render::{Draw, aid, task_menu_rows};
 use super::state::{ContextMenu, MainState, NavPopup};
-use super::tools::render_tools_flyout;
+use super::tools::{EDGE, render_tools_flyout};
 use egui::{
-    Align2, Area, Color32, Context, FontId, Frame, Id, Order, Pos2, Rect, Sense, Ui, UiBuilder, Vec2,
-    WidgetInfo, accesskit,
+    Align2, Area, Color32, Context, FontId, Frame, Id, Order, Pos2, Rect, ScrollArea, Sense, Ui, UiBuilder,
+    Vec2, WidgetInfo, accesskit,
 };
 use sx_menu_model::{MenuNode, Submenu};
 use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
 
-/// Width of a popup level.
+/// Width of a popup level, at least.
 const POPUP_W: f32 = 240.0;
+/// Room left of a row's label for the check or radio mark.
+const LABEL_INSET: f32 = 26.0;
+/// Room right of a row's label for the submenu chevron.
+const CHEVRON_ROOM: f32 = 28.0;
 /// Height of one popup row.
 const ROW_H: f32 = 26.0;
 
@@ -165,32 +169,94 @@ fn render_level(
     // The parts of render level, in order
     let mut outs = Vec::new();
     let level_id = level_id(root, depth);
+    let width = level_width(ctx, rows);
     let area = Area::new(Id::unique((root, depth)))
         .order(Order::Foreground)
         .fixed_pos(pos)
         .show(ctx, |ui| {
-            Frame::popup(ui.style()).show(ui, |ui| {
-                render_level_rows(ui, d, &level_id, rows, &mut outs);
+            let frame = Frame::popup(ui.style());
+            // The rows get the height the window allows, less the frame around them
+            let rows_height = level_max_height(ctx) - frame.total_margin().sum().y;
+            let opening = opening_of(ctx, root, depth);
+            frame.show(ui, |ui| {
+                render_level_rows(ui, d, &level_id, width, (rows_height, opening), rows, &mut outs);
             });
         });
     fold_level(result, depth, &outs, area.response.rect);
     outs
 }
 
+/// The tallest one level of a popup gets: the window's height less the edge kept free above and below it. A menu with
+/// more rows scrolls inside it instead of running past the window.
+fn level_max_height(ctx: &Context) -> f32 {
+    ctx.content_rect().height() - 2.0 * EDGE
+}
+
+/// The opening the level is in now (see `opening_after`): remembered across frames in the context's temporary memory.
+fn opening_of(ctx: &Context, root: &str, depth: usize) -> u64 {
+    // One memory slot per level of each popup
+    let key = Id::unique(("popup-opening", root, depth));
+    // The pass counts up by one for every frame drawn, so a level drawn on every frame has no gap
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data_mut(|data| {
+        // The opening follows from the pass the level was last drawn on
+        let (opening, drawn) = opening_after(data.get_temp(key), pass);
+        // Remember this drawing for the next frame
+        data.insert_temp(key, (opening, drawn));
+        opening
+    })
+}
+
+/// The width of one level: the minimum, or the widest label with the room its mark and chevron need. An area has the
+/// rest of the screen to grow into, so without this the rows run to the window edge and the next level opens on top of
+/// its parent.
+fn level_width(ctx: &Context, rows: &[PopupRow]) -> f32 {
+    let widest = rows
+        .iter()
+        .map(|row| {
+            // The label as the row paints it, on one line
+            ctx.fonts_mut(|fonts| {
+                fonts
+                    .layout_no_wrap(row.label.clone(), FontId::proportional(13.0), Color32::WHITE)
+                    .size()
+                    .x
+            })
+        })
+        .fold(0.0, f32::max);
+    (widest + LABEL_INSET + CHEVRON_ROOM).max(POPUP_W)
+}
+
 /// The rows of one level.
-fn render_level_rows(ui: &mut Ui, d: &Draw<'_>, level_id: &str, rows: &[PopupRow], outs: &mut Vec<RowOut>) {
+fn render_level_rows(
+    ui: &mut Ui,
+    d: &Draw<'_>,
+    level_id: &str,
+    width: f32,
+    (max_height, opening): (f32, u64),
+    rows: &[PopupRow],
+    outs: &mut Vec<RowOut>,
+) {
     // The parts of render level rows, in order
-    ui.set_min_width(POPUP_W);
+    ui.set_width(width);
+    // The room is the window's, not what the area had last frame, so the level has its final size at once
+    ui.set_max_height(max_height);
     ui.scope_builder(
         UiBuilder::new()
             .sense(Sense::focusable_noninteractive())
             .accessibility_role(accesskit::Role::Menu),
         |ui| {
             a11y::describe_unnamed_ui(ui, accesskit::Role::Menu, level_id);
-            // Visit each entry for render level rows
-            for row in rows {
-                outs.push(render_row(ui, d, row));
-            }
+            // A menu taller than `max_height` scrolls; a shorter menu keeps its own height. Each opening has its own
+            // scroll state, so a menu that was scrolled starts at its top when it opens again.
+            ScrollArea::vertical()
+                .id_salt(opening)
+                .max_height(max_height)
+                .show(ui, |ui| {
+                    // Visit each entry for render level rows
+                    for row in rows {
+                        outs.push(render_row(ui, d, row));
+                    }
+                });
         },
     );
 }
@@ -207,7 +273,7 @@ fn render_row(ui: &mut Ui, d: &Draw<'_>, row: &PopupRow) -> RowOut {
         .rect_filled(rect, 4.0, row_fill(d, response.hovered(), row.enabled));
     render_row_marks(ui, d, row, rect);
     ui.painter().text(
-        rect.left_center() + Vec2::new(26.0, 0.0),
+        rect.left_center() + Vec2::new(LABEL_INSET, 0.0),
         Align2::LEFT_CENTER,
         &row.label,
         FontId::proportional(13.0),

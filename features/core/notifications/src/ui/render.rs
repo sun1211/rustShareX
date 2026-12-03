@@ -4,15 +4,22 @@
 //! one `render_*` call.
 
 use super::events::Action;
-use super::logic::{ClickButton, action_for_click, closes_toast, picture_uri};
+use super::logic::{ClickButton, action_for_click, button_share, closes_toast, picture_uri};
 use crate::rules::TOAST_ACTIONS;
 use crate::settings::ToastButton;
 use crate::state::Toast;
-use egui::{PointerButton, Sense, Ui};
+use egui::text::LayoutJob;
+use egui::{Color32, FontId, PointerButton, Response, Sense, Ui, WidgetInfo};
 use sx_kernel::i18n::I18n;
 use sx_ui_kit::a11y;
-use sx_ui_kit::theme::Theme;
-use sx_ui_kit::widgets::{ButtonVariant, button};
+use sx_ui_kit::theme::generated::H_MD;
+use sx_ui_kit::theme::{Palette, Theme};
+
+/// The size of a button label (`$TS` `.toast .actions button { font-size: 11px }`).
+const LABEL_SIZE: f32 = 11.0;
+
+/// The room kept free left and right of a label inside its button (`padding: 8px 4px`).
+const LABEL_PAD: f32 = 4.0;
 
 /// What a frame of the toast reads.
 pub struct Draw<'a> {
@@ -110,33 +117,79 @@ fn render_content(ui: &mut Ui, draw: &Draw<'_>) {
     });
 }
 
-/// The button row, drawn only while hovered.
+/// The button row, drawn only while hovered: the buttons sit side by side and share the width of the toast equally, so
+/// the row ends inside the window however many buttons there are (`$TS` `.toast .actions button { flex: 1 }`).
 fn render_buttons(ui: &mut Ui, draw: &Draw<'_>) -> Vec<Action> {
     // Not hovered: no buttons
     if !draw.hovered {
         return Vec::new();
     }
+    // Every button gets the same share of the row
+    let share = button_share(ui.available_width(), draw.toast.buttons.len());
     ui.horizontal(|ui| {
+        // The buttons touch each other, as the cells of a flex row do
+        ui.spacing_mut().item_spacing.x = 0.0;
         draw.toast
             .buttons
             .iter()
-            .flat_map(|b| render_button(ui, draw, b))
+            .flat_map(|b| render_button(ui, draw, b, share))
             .collect()
     })
     .inner
 }
 
-/// One button; its press runs only its own action.
-fn render_button(ui: &mut Ui, draw: &Draw<'_>, spec: &ToastButton) -> Vec<Action> {
+/// One button, `width` points wide; its press runs only its own action.
+fn render_button(ui: &mut Ui, draw: &Draw<'_>, spec: &ToastButton, width: f32) -> Vec<Action> {
     // The action name keys the id and the click result
     let name = format!("{:?}", spec.action);
     let id = a11y::make_id(&["shell", "08", "button", &name]);
     let label = button_label(draw.i18n, spec);
-    let response = button(ui, draw.theme, &id, &label, ButtonVariant::Default, false, true);
+    let response = render_cell(ui, draw.theme, &id, &label, width);
     // A press reports its action; no press reports nothing
     if response.clicked() {
         click_actions(&name, spec.dismiss_notification)
     } else {
         Vec::new()
     }
+}
+
+/// The cell of one button: `width` wide and as high as a control, the label small and centred.
+fn render_cell(ui: &mut Ui, theme: &Theme, id: &str, label: &str, width: f32) -> Response {
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, H_MD), Sense::click());
+    response.widget_info(|| WidgetInfo::labeled(egui::accesskit::Role::Button, true, label));
+    let (fill, text) = cell_colors(theme.palette(), response.hovered());
+    ui.painter().rect_filled(rect, 0.0, fill);
+    let galley = ui
+        .painter()
+        .layout_job(label_job(label, width - 2.0 * LABEL_PAD, text));
+    // The label is centred in the cell
+    ui.painter()
+        .galley(rect.center() - galley.size() / 2.0, galley, text);
+    a11y::annotate(ui.ctx(), &response, id);
+    response
+}
+
+/// The fill and the label colour of a cell: the hovered one is lit (`.toast .actions button:hover`).
+fn cell_colors(palette: &Palette, hovered: bool) -> (Color32, Color32) {
+    // A hovered cell has the hover fill and the full text colour
+    if hovered {
+        (palette.control_hover, palette.text)
+    } else {
+        (Color32::TRANSPARENT, palette.text_secondary)
+    }
+}
+
+/// The label on one line, cut with an ellipsis where it would pass `max_width`.
+fn label_job(label: &str, max_width: f32, color: Color32) -> LayoutJob {
+    let mut job = LayoutJob::simple(
+        label.to_owned(),
+        FontId::proportional(LABEL_SIZE),
+        color,
+        max_width,
+    );
+    // One row only: what does not fit is replaced by the ellipsis
+    job.wrap.max_rows = 1;
+    job.wrap.break_anywhere = true;
+    job.wrap.overflow_character = Some('\u{2026}');
+    job
 }

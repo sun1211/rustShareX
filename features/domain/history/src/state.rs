@@ -23,6 +23,10 @@ pub struct HistoryDeps {
     pub http: Arc<dyn HttpClient>,
     /// Opens a URL, a file or a folder for the item menu.
     pub launcher: Arc<dyn sx_platform::launcher::Launcher>,
+    /// Receives the file, picture or text the item menu copies.
+    pub clipboard: Arc<dyn sx_platform::clipboard::Clipboard>,
+    /// The folder picker of the import overlay.
+    pub dialogs: Arc<dyn sx_platform::dialogs::Dialogs>,
 }
 
 /// Holds [`HistoryDeps`] in a slice so a command can reach them (`Command::run` has no `self`). Never written.
@@ -80,12 +84,20 @@ pub struct HistoryState {
     pub last_count: usize,
     /// Translation key of the last failure, cleared by the next success.
     pub last_error: Option<String>,
+    /// The last mutation failed. Unlike `last_error` a list query does not clear it, so a window that refreshes after the
+    /// mutation still sees how it ended (the import status line).
+    pub last_failed: bool,
     /// The current page (newest first).
     #[serde(skip)]
     pub rows: Vec<RowDto>,
     /// The last statistics text.
     #[serde(skip)]
     pub statistics: Option<String>,
+    /// The folder the import overlay's Browse picked (a path: user content, so not inspected).
+    #[serde(skip)]
+    pub browsed_folder: Option<String>,
+    /// Counts the answers of the folder picker, so the overlay takes each one once.
+    pub browse_seq: u64,
     /// Thumbnail source status by file path.
     #[serde(skip)]
     pub thumbnails: BTreeMap<String, ThumbStatus>,

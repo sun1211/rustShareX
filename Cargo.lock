@@ -6436,6 +6436,7 @@ dependencies = [
  "sx-feature-permissions",
  "sx-feature-pin",
  "sx-feature-print",
+ "sx-feature-recent",
  "sx-feature-recording",
  "sx-feature-remote-storage",
  "sx-feature-scrolling",
@@ -7159,7 +7160,9 @@ dependencies = [
  "sx-kernel",
  "sx-platform",
  "sx-shell",
+ "sx-tokens",
  "sx-ui-kit",
+ "sx-uploaders",
 ]
 
 [[package]]

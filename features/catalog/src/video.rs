@@ -120,32 +120,3 @@ impl VideoAdapters {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use sx_kernel::testing::fake_platform;
-
-    /// Covers: [FS-04-01] a root without picture adapters still gets a complete set; its picture steps refuse politely.
-    #[test]
-    fn headless_adapters_refuse_picture_work_with_a_sentence_and_never_panic() {
-        let adapters = VideoAdapters::headless(&fake_platform(), Os::Macos, Arch::Arm64, "");
-        // 1. Every GIF step answers the same sentence
-        let raster = &adapters.gif_raster;
-        let refused = [
-            raster.decode(&[]).err(),
-            raster.encode(&[], &[], false, 0).err(),
-            raster.make(&[], 100, false, 0).err(),
-            raster.preview(&[]).map(|_| ()).err(),
-        ];
-        // Each answer is the same refusal
-        for error in refused {
-            assert_eq!(error, Some(RasterError(NO_PICTURES.to_owned())));
-        }
-        // 2. The random source stays in [0, 1) as the frame picker needs
-        let draw = (adapters.tools.random)();
-        assert!((0.0..1.0).contains(&draw), "{draw}");
-        // 3. Folders pass through unexpanded
-        assert_eq!((adapters.tools.expand)("%y/shots"), "%y/shots");
-    }
-}

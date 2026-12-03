@@ -5,7 +5,7 @@
 //! `packages/core/src/features/settings/runtime-apply.ts`. The proxy, URL encoding, clipboard, EXIF, browser, recent
 //! colours, dev mode and taskbar progress are read on every use and need no applier. Rust-only addition: the
 //! `screenshots` subsystem hands the pipeline its save folder (the original reads `ScreenshotsFolder` per capture) and
-//! the quick task presets of the menu the pipeline asks.
+//! the quick task presets of the menu the pipeline asks, and the toast, sound and toast-text settings of a finished task.
 
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -37,7 +37,7 @@ pub enum Subsystem {
     Taskbar,
     /// The update check.
     Updates,
-    /// The save folder and the quick task presets of the capture pipeline (Rust-only).
+    /// The save folder, the quick task presets and the completion settings of the capture pipeline (Rust-only).
     Screenshots,
     /// The menus; every change reaches them.
     Menus,
@@ -120,6 +120,7 @@ impl Subsystem {
                 "CustomScreenshotsPath2",
                 "SaveImageSubFolderPattern",
                 "QuickTaskPresets",
+                "DefaultTaskSettings",
             ],
             Self::Menus => &[],
         }
@@ -316,12 +317,14 @@ pub fn frame_hook(
         hotkeys: Box::new(|_| {}),
         recent_tasks: Box::new(|| {}),
         screenshots: Box::new(move |config| {
-            // Only the folder settings change; the rest of the pipeline settings stay as composed
+            // Only the folder and completion settings change; the rest of the pipeline settings stay as composed
             let mut settings = pipeline.settings();
             settings.save_dir = screenshots_root(config, &personal, &|p| p.is_dir())
                 .to_string_lossy()
                 .into_owned();
             settings.save_sub_folder_pattern = text(config, "SaveImageSubFolderPattern").to_owned();
+            // The toast, sounds and toast text of a finished task follow the default task settings
+            sx_feature_tasks::pipeline::apply_completion_settings(&mut settings, config);
             pipeline.configure(settings);
             // The quick task menu of the next capture lists the presets of the settings
             pipeline.set_quick_task_presets(sx_feature_tasks::pipeline::quick_task_presets_of(config));

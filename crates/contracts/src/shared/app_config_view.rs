@@ -21,6 +21,10 @@ pub struct AppConfigView {
     pub image_history_remember_search: bool,
     /// The stored image history search text (`ImageHistorySettings.SearchText`).
     pub image_history_search_text: String,
+    /// The `ImageHistorySettings` group (thumbnail size, header, batch size and the switches), in the document's casing;
+    /// `Null` until the settings load.
+    #[serde(default)]
+    pub image_history_settings: serde_json::Value,
     /// The members of the application document the menus and the main window read (`DisableUpload`,
     /// `DefaultTaskSettings.AfterCaptureJob`, `ThemeOptions`...), in the document's own casing; switches, names and
     /// numbers only. `Null` until the settings load.

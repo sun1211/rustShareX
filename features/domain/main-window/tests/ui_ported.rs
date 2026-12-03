@@ -540,3 +540,102 @@ fn a_picture_loads_when_its_tile_is_near_the_screen_and_a_screens_height_is_the_
     // Far rows stay unloaded
     assert!(!near.contains(&29));
 }
+
+/// The bottom edge of the node `id`, or none while it is not drawn.
+fn bottom_of(h: &egui_kittest::Harness<'static, Rig>, id: &str) -> Option<f32> {
+    h.query_by(|n| n.author_id() == Some(id))
+        .map(|n| n.rect().bottom())
+}
+
+/// A window whose empty-area menu has a Copy submenu of forty entries ("c0".."c39"), taller than the 700 point window.
+fn tall_submenu_harness() -> egui_kittest::Harness<'static, Rig> {
+    let mut rig = Rig::new(vec![view("a")]);
+    // Forty entries of 26 points are taller than the 700 point window
+    let entries = (0..40)
+        .map(|n| sx_feature_main_window::ui::TaskMenuNode::item(&format!("c{n}"), &format!("Entry {n}")))
+        .collect();
+    rig.task_menu = vec![sx_feature_main_window::ui::TaskMenuNode::submenu(
+        "copy", "Copy", entries,
+    )];
+    harness(rig)
+}
+
+/// Opens the menu of the empty area and its Copy submenu.
+fn open_copy_submenu(h: &mut egui_kittest::Harness<'static, Rig>) {
+    h.get_by(|n| n.author_id() == Some("s-main-background"))
+        .click_secondary();
+    h.run_steps(3);
+    // The popup is placed within a few frames (the area measures itself first), and a scroll may still be moving
+    h.get_by(|n| n.author_id() == Some(aid(&["main", "menu", "copy"]).as_str()))
+        .hover();
+    h.run_steps(3);
+}
+
+/// Turns the wheel over the entry `over` far enough to reach the end of the submenu.
+fn scroll_submenu_to_its_end(h: &mut egui_kittest::Harness<'static, Rig>, over: &str) {
+    h.get_by(|n| n.author_id() == Some(over)).hover();
+    h.input_mut().events.push(egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: egui::vec2(0.0, -2000.0),
+        phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Unknown,
+        modifiers: Modifiers::NONE,
+    });
+    h.run_steps(3);
+}
+
+/// Ported: the owner's rule for menus ("for too height, should have max height and use scroll, not display fully height").
+/// Covers: [S-SHELL-01][F-UI-08] a submenu taller than the window shows its first entries and scrolls: the wheel brings
+/// the last entry inside the window (so the menu is no taller than the window) and a click on it runs it.
+#[test]
+fn a_submenu_taller_than_the_window_ends_inside_it_and_scrolls_to_its_last_entry() {
+    let mut h = tall_submenu_harness();
+    open_copy_submenu(&mut h);
+    let first = aid(&["main", "menu", "c0"]);
+    let last = aid(&["main", "menu", "c39"]);
+    // 1. The first entry is in view and the last one is not
+    assert!(bottom_of(&h, &first).is_some_and(|b| b <= 700.0));
+    assert!(
+        bottom_of(&h, &last).is_none_or(|b| b > 700.0),
+        "the last entry is in view before any scrolling"
+    );
+    // 2. The wheel over the submenu scrolls it until the last entry is in view
+    scroll_submenu_to_its_end(&mut h, &first);
+    let seen = bottom_of(&h, &last);
+    assert!(
+        seen.is_some_and(|b| b <= 700.0),
+        "the last entry is at {seen:?} after the wheel"
+    );
+    // 3. A click on it runs it
+    h.get_by(|n| n.author_id() == Some(last.as_str())).click();
+    h.run_steps(3);
+    assert_eq!(task_commands(h.state()), vec![("c39".to_owned(), json!([]))]);
+}
+
+/// Covers: [S-SHELL-01][F-UI-08] a menu that was scrolled starts at its top again the next time it opens
+#[test]
+fn a_submenu_that_was_scrolled_starts_at_its_first_entry_when_it_opens_again() {
+    let mut h = tall_submenu_harness();
+    let first = aid(&["main", "menu", "c0"]);
+    // 1. Open the submenu and scroll it to its end: the first entry is above the window
+    open_copy_submenu(&mut h);
+    scroll_submenu_to_its_end(&mut h, &first);
+    assert!(
+        bottom_of(&h, &first).is_some_and(|b| b < 0.0),
+        "the first entry is still in view after the wheel"
+    );
+    // 2. Escape closes the menu
+    h.key_press(Key::Escape);
+    h.run_steps(3);
+    assert!(
+        bottom_of(&h, &first).is_none(),
+        "the menu is still open after Escape"
+    );
+    // 3. Opening it again shows the first entry, not the place where the menu was left
+    open_copy_submenu(&mut h);
+    let seen = bottom_of(&h, &first);
+    assert!(
+        seen.is_some_and(|b| (0.0..=700.0).contains(&b)),
+        "the first entry is at {seen:?} when the menu opens again"
+    );
+}

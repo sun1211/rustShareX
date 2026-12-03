@@ -632,6 +632,49 @@ fn importing_again_with_skip_duplicates_off_adds_the_same_files_again() {
     assert_eq!(r.db().len(), 2);
 }
 
+/// Covers: [F-HIST-09][FS-17-05] Browse asks the folder picker with the `{}` the window sends and keeps the answer; a cancel changes nothing
+#[test]
+fn browse_folder_keeps_the_picked_folder_and_a_cancel_changes_nothing() {
+    // Two scripted answers: a folder, then a cancel
+    let dialogs = sx_platform::fake::ScriptedDialogs::new();
+    dialogs.answer_folder(Some("/picked".into()));
+    dialogs.answer_folder(None);
+    let mut r = rig_with(|p| p.dialogs = Arc::new(dialogs.clone()), false, false);
+    // 1. The picked folder is kept and counted
+    r.ui("history.browse_folder", json!({})).unwrap();
+    let s = r.state();
+    assert_eq!((s.browsed_folder.as_deref(), s.browse_seq), (Some("/picked"), 1));
+    // 2. A cancelled picker leaves both as they were
+    r.ui("history.browse_folder", json!({})).unwrap();
+    let s = r.state();
+    assert_eq!((s.browsed_folder.as_deref(), s.browse_seq), (Some("/picked"), 1));
+}
+
+/// Covers: [F-HIST-09][FS-17-05] a failed import still reads as failed after the list refreshes, until the next success
+#[test]
+fn a_failed_import_stays_failed_when_the_list_refreshes() {
+    let mut r = rig();
+    // 1. A missing folder fails: the key and the flag are both set
+    r.ui(
+        "history.import_folder",
+        json!({ "folder": "/nope", "only_images": false }),
+    )
+    .unwrap();
+    assert!(r.state().last_failed);
+    // 2. A refreshed list clears the key, as before, but not the flag the import status line reads
+    r.ui("history.query", json!({ "filter": {} })).unwrap();
+    let s = r.state();
+    assert_eq!((s.last_error, s.last_failed), (None, true));
+    // 3. The next mutation that works clears the flag
+    r.file("/ok/a.png", b"1");
+    r.ui(
+        "history.import_folder",
+        json!({ "folder": "/ok", "only_images": false }),
+    )
+    .unwrap();
+    assert!(!r.state().last_failed);
+}
+
 /// Covers: [F-HIST-09][FS-17-05]
 #[test]
 fn import_edge_cases_an_empty_or_missing_folder_and_images_only() {

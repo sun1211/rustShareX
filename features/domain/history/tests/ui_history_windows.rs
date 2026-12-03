@@ -291,8 +291,11 @@ fn favorites_filter_shows_only_favorites() {
 fn the_context_menu_runs_a_chosen_action() {
     let mut h = harness(false);
     secondary_click(&mut h, "s-hist-row-0");
+    // Open and Copy are lists one click below the top level (the original's submenus)
+    assert!(has(&h, "s-hist-menu-open") && has(&h, "s-hist-menu-copy"));
+    assert!(!has(&h, "s-hist-act-openurl"));
+    click(&mut h, "s-hist-menu-open");
     assert!(has(&h, "s-hist-act-openurl"));
-    assert!(has(&h, "s-hist-act-copyurl"));
     click(&mut h, "s-hist-act-openurl");
     // The launcher got the row's URL
     let calls = h.state().launcher.calls();
@@ -303,6 +306,8 @@ fn the_context_menu_runs_a_chosen_action() {
     );
     // Copy URL puts the URL on the clipboard
     secondary_click(&mut h, "s-hist-row-0");
+    click(&mut h, "s-hist-menu-copy");
+    assert!(has(&h, "s-hist-act-copyurl"));
     click(&mut h, "s-hist-act-copyurl");
     assert_eq!(h.state().copied, vec!["https://c.example/notes.txt".to_owned()]);
 }

@@ -10,6 +10,7 @@ use std::cell::RefCell;
 use sx_contracts::flags::ToastClickAction;
 use sx_feature_notifications::settings::{ToastButton, ToastPlacement};
 use sx_feature_notifications::state::Toast;
+use sx_feature_notifications::ui::events::action_intent;
 use sx_feature_notifications::ui::logic::{
     ClickButton, ToastClock, ToastPhase, WorkArea, action_for_click, built_in_tones, closes_toast,
     mime_of_sound, toast_position,
@@ -17,6 +18,8 @@ use sx_feature_notifications::ui::logic::{
 use sx_feature_notifications::ui::render::{Draw, show_toast};
 use sx_feature_notifications::ui::{Action, NOTIFICATIONS_EN};
 use sx_kernel::i18n::{I18n, KERNEL_EN};
+use sx_shell::intents::Intent;
+use sx_shell::prompts::{MessageBoxButtons, PromptKind};
 use sx_ui_kit::theme::{Accent, Mode, Theme};
 
 /// The toast every test starts from (the `$TS` fixture).
@@ -80,25 +83,28 @@ fn rig(toast: Toast) -> Rig {
 }
 
 fn harness(rig: Rig) -> Harness<'static, Rig> {
+    harness_sized(rig, egui::vec2(400.0, 160.0))
+}
+
+/// The toast drawn in a window of `size`.
+fn harness_sized(rig: Rig, size: egui::Vec2) -> Harness<'static, Rig> {
     // Steps: set up, act, then check the result as the ported case does
-    let mut h = Harness::builder()
-        .with_size(egui::vec2(400.0, 160.0))
-        .build_ui_state(
-            |ui, rig: &mut Rig| {
-                sx_ui_kit::icons::install(ui.ctx());
-                sx_ui_kit::fonts::install(ui.ctx());
-                let draw = Draw {
-                    theme: &rig.theme,
-                    i18n: &rig.i18n,
-                    toast: &rig.toast,
-                    hovered: rig.hovered,
-                    opacity: 1.0,
-                };
-                let out = show_toast(ui, &draw);
-                rig.actions.borrow_mut().extend(out);
-            },
-            rig,
-        );
+    let mut h = Harness::builder().with_size(size).build_ui_state(
+        |ui, rig: &mut Rig| {
+            sx_ui_kit::icons::install(ui.ctx());
+            sx_ui_kit::fonts::install(ui.ctx());
+            let draw = Draw {
+                theme: &rig.theme,
+                i18n: &rig.i18n,
+                toast: &rig.toast,
+                hovered: rig.hovered,
+                opacity: 1.0,
+            };
+            let out = show_toast(ui, &draw);
+            rig.actions.borrow_mut().extend(out);
+        },
+        rig,
+    );
     h.run();
     h
 }
@@ -345,4 +351,119 @@ fn built_in_sounds_have_tones() {
         assert!(!built_in_tones(name).is_empty(), "{name}");
     }
     assert!(built_in_tones("nope").is_empty());
+}
+
+/// Ported: `notification-service.ts` `runToastAction` ("DeleteFile: asks first, then deletes") and the original's
+/// `NotificationWindow.ExecuteAction` message box "Do you really want to delete this file?".
+/// Covers: [F-TASK-24][FS-16-01] a click on DeleteFile becomes the Yes/No question whose Yes runs the delete; every other click, and a
+/// toast with no file, run the click command at once.
+#[test]
+fn a_click_on_delete_file_asks_first_and_every_other_click_runs_at_once() {
+    let mut i18n = I18n::new();
+    // The catalogs the window loads: the kernel's, the shell's (the app name) and this feature's
+    for (feature, ftl) in [
+        ("kernel", KERNEL_EN),
+        ("shell", sx_shell::SHELL_EN),
+        ("notifications", NOTIFICATIONS_EN),
+    ] {
+        i18n.add_resource("en", feature, ftl).unwrap();
+    }
+    let t = toast();
+    // 1. DeleteFile on a toast with a file: the message box of the original, and the delete only behind its Yes
+    let Intent::ShowPrompt {
+        kind: PromptKind::Message(question),
+        force_on_yes: Some(on_yes),
+    } = action_intent(&t, &Action::Click("DeleteFile".into()), &i18n)
+    else {
+        panic!("DeleteFile did not become a question");
+    };
+    assert_eq!(question.message, "Do you really want to delete this file?");
+    assert_eq!(
+        question.caption.as_deref(),
+        Some("ShareX - File delete confirmation")
+    );
+    assert_eq!(question.buttons, MessageBoxButtons::YesNo);
+    assert_eq!(on_yes.id, "toast.delete_file");
+    assert_eq!(on_yes.params["filePath"], "/p/a.png");
+    // 2. Any other click is the click command, as before
+    let Intent::Run(copy) = action_intent(&t, &Action::Click("CopyUrl".into()), &i18n) else {
+        panic!("CopyUrl did not run at once");
+    };
+    assert_eq!(copy.id, "notifications.click");
+    assert_eq!(copy.params["action"], "CopyUrl");
+    // 3. A toast with no file has nothing to delete: the click command answers it (it does nothing)
+    let mut bare = toast();
+    bare.file_path = None;
+    // Anything but a request that runs at once fails the test
+    let Intent::Run(none) = action_intent(&bare, &Action::Click("DeleteFile".into()), &i18n) else {
+        panic!("a toast without a file asked to delete");
+    };
+    assert_eq!(none.id, "notifications.click");
+    // 4. Closing and hovering are what they were
+    let Intent::Run(close) = action_intent(&t, &Action::Close, &i18n) else {
+        panic!("Close did not run at once");
+    };
+    assert_eq!(close.id, "notifications.close");
+}
+
+/// Ported: `shell-styles.ts` `.toast .actions button { flex: 1 }` (the buttons share one row of the toast) and the e2e
+/// case `fs_16_04_the_default_buttons_fit_inside_the_toast_window`.
+/// Covers: [FS-16-01][F-TASK-12] in the 320 point toast window every button ends inside it, for the four defaults and for all
+/// twelve actions, and a press on the last one still reports its own action.
+#[test]
+fn the_buttons_share_the_toast_width_so_each_ends_inside_it() {
+    let button = |action| ToastButton {
+        action,
+        label: None,
+        icon: None,
+        dismiss_notification: false,
+    };
+    let defaults = vec![
+        ToastClickAction::CopyImageToClipboard,
+        ToastClickAction::AnnotateImage,
+        ToastClickAction::PinToScreen,
+        ToastClickAction::Upload,
+    ];
+    let every = vec![
+        ToastClickAction::CloseNotification,
+        ToastClickAction::AnnotateImage,
+        ToastClickAction::CopyImageToClipboard,
+        ToastClickAction::CopyFile,
+        ToastClickAction::CopyFilePath,
+        ToastClickAction::CopyUrl,
+        ToastClickAction::OpenFile,
+        ToastClickAction::OpenFolder,
+        ToastClickAction::OpenUrl,
+        ToastClickAction::Upload,
+        ToastClickAction::PinToScreen,
+        ToastClickAction::DeleteFile,
+    ];
+    // Each list of buttons is drawn in its own toast window
+    for actions in [defaults, every] {
+        let mut t = toast();
+        t.buttons = actions.iter().copied().map(button).collect();
+        let mut r = rig(t);
+        r.hovered = true;
+        let mut h = harness_sized(r, egui::vec2(320.0, 96.0));
+        h.run();
+        // Each button is drawn, inside the window
+        for action in &actions {
+            let id = sx_ui_kit::a11y::make_id(&["shell", "08", "button", &format!("{action:?}")]);
+            let right = h.get_by(|n| n.author_id() == Some(id.as_str())).rect().right();
+            assert!(
+                right <= 320.0,
+                "{id} ends at {right}, the window at 320 ({} buttons)",
+                actions.len()
+            );
+        }
+        // The last button is pressable where it is drawn
+        let last = actions.last().copied().unwrap();
+        let id = sx_ui_kit::a11y::make_id(&["shell", "08", "button", &format!("{last:?}")]);
+        h.get_by(|n| n.author_id() == Some(id.as_str())).click();
+        h.run();
+        assert_eq!(
+            h.state().actions.borrow().clone(),
+            vec![Action::Click(format!("{last:?}"))]
+        );
+    }
 }

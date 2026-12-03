@@ -198,8 +198,17 @@ fn default_data(view: &ReadView, capabilities: &Capabilities, catalog: &[Catalog
     let mut context = MenuContext::new(platform, capabilities.clone());
     apply_settings(&mut context, &settings, catalog);
     let menu = build_main_menu(&context);
+    let mut tasks: Vec<TaskView> = list.rows.iter().map(task_view).collect();
+    // `ShowMostRecentTaskFirst` shows the newest tile first; the list itself is in the order the tasks ran
+    if settings
+        .get("ShowMostRecentTaskFirst")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+    {
+        tasks.reverse();
+    }
     MainData {
-        tasks: list.rows.iter().map(task_view).collect(),
+        tasks,
         menu,
         thumbnail_size: thumbnail_size_of(settings.get("ThumbnailSize").unwrap_or(&Value::Null)),
         // Titles show unless the setting turns them off

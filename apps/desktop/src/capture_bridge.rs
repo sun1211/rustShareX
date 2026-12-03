@@ -31,6 +31,7 @@ struct Requests {
     hide: AtomicBool,
     show: AtomicBool,
     visible: AtomicBool,
+    close_toast: AtomicBool,
     messages: Mutex<Vec<Message>>,
     ctx: Mutex<Option<Context>>,
 }
@@ -65,6 +66,11 @@ impl CaptureBridge {
         }
     }
 
+    /// UI thread: true once after a capture asked to close the toast still on screen (`ToastWindowAutoHide`).
+    pub fn take_close_toast(&self) -> bool {
+        self.0.close_toast.swap(false, Ordering::SeqCst)
+    }
+
     /// UI thread: applies the queued hide and show, and returns the messages to show.
     pub fn apply(&self, ctx: &Context) -> (Vec<Message>, bool) {
         // A hide asked for and not yet applied
@@ -84,7 +90,11 @@ impl CaptureBridge {
 }
 
 impl CaptureShell for CaptureBridge {
-    fn close_toast(&self) {}
+    fn close_toast(&self) {
+        // The toast belongs to the UI thread: the request is queued and the next frame closes it
+        self.0.close_toast.store(true, Ordering::SeqCst);
+        self.wake();
+    }
 
     fn hide_main_window(&self) -> Option<Restore> {
         // A window that is not visible is not hidden again, so it is not shown afterwards either

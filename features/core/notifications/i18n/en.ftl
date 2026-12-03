@@ -21,3 +21,5 @@ toast-action-upload = Upload
 toast-action-pin = Pin to screen
 toast-action-delete_file = Delete file
 toast-window = Notification
+toast-confirm-delete_file-title = File delete confirmation
+toast-confirm-delete_file-message = Do you really want to delete this file?

@@ -38,6 +38,20 @@ pub fn closes_toast(action: &str, dismiss: bool) -> bool {
     dismiss || action == "CloseNotification"
 }
 
+/// The width each of `count` buttons gets in a row `row` points wide: equal shares, so the row ends where the toast does
+/// (`$TS` `.toast .actions button { flex: 1 }`).
+pub fn button_share(row: f32, count: usize) -> f32 {
+    // A row without buttons has no share to give; one button is never divided by zero
+    row / count.max(1) as f32
+}
+
+/// Whether a click on `name` asks the user first: `DeleteFile` is irreversible, so a toast with a file asks before it
+/// deletes (flow 16 §1). Without a file the action is unavailable and does nothing, so it asks nothing.
+pub fn asks_first(name: &str, toast: &Toast) -> bool {
+    // Only the delete asks, and only when there is a file to delete
+    name == "DeleteFile" && toast.file_path.as_deref().is_some_and(|file| !file.is_empty())
+}
+
 /// The file URI egui loads the picture from (no bytes are kept by the window, so nothing leaks per capture).
 pub fn picture_uri(toast: &Toast) -> Option<String> {
     toast.image_path.as_ref().map(|path| format!("file://{path}"))

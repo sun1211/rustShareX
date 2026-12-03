@@ -79,6 +79,13 @@ fn menu_settings_of(application: &Value) -> serde_json::Value {
     }
 }
 
+/// A document member as the plain JSON kind (the view's own type), `Null` when it cannot be written.
+fn plain_of(value: &Value) -> serde_json::Value {
+    // The sharex JSON value keeps the original's key order; the view needs the plain kind
+    let text = write_json(value, WriteOptions::default()).unwrap_or_default();
+    serde_json::from_str(&text).unwrap_or(serde_json::Value::Null)
+}
+
 /// Recomputes the shared views other features read.
 fn refresh_views(ctx: &mut Ctx, deps: &SettingsDeps) -> Result<(), CommandError> {
     let docs = ctx.read::<SettingsDocs>()?.clone();
@@ -139,6 +146,7 @@ fn refresh_views(ctx: &mut Ctx, deps: &SettingsDeps) -> Result<(), CommandError>
             history_favorites: flag_of(&history, "Favorites"),
             image_history_remember_search: flag_of(&image_history, "RememberSearchText"),
             image_history_search_text: text_of(&image_history, "SearchText"),
+            image_history_settings: plain_of(&image_history),
             // The menus and the main window read their switches from this copy, so an edit reaches them next frame
             menu_settings: menu_settings_of(&docs.application),
         };

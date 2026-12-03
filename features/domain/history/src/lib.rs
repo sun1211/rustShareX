@@ -39,6 +39,8 @@ impl History {
                 fs: Arc::clone(&platform.fs),
                 http: Arc::clone(&platform.http),
                 launcher: Arc::clone(&platform.launcher),
+                clipboard: Arc::clone(&platform.clipboard),
+                dialogs: Arc::clone(&platform.dialogs),
             }),
         }
     }
@@ -51,6 +53,8 @@ impl History {
                 fs: Arc::clone(&platform.fs),
                 http: Arc::clone(&platform.http),
                 launcher: Arc::clone(&platform.launcher),
+                clipboard: Arc::clone(&platform.clipboard),
+                dialogs: Arc::clone(&platform.dialogs),
             }),
         }
     }

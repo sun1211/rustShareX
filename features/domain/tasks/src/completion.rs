@@ -32,9 +32,18 @@ pub fn iso_local(ms: u64, offset_minutes: i32) -> String {
     )
 }
 
-/// The params of `history.record` for a finished task.
-pub fn history_params(e: &TaskFinished, save_tasks: bool, check_url: bool) -> Value {
+/// The params of `history.record` for a finished task; `window` is the title and process of the captured window.
+pub fn history_params(
+    e: &TaskFinished,
+    save_tasks: bool,
+    check_url: bool,
+    window: Option<(String, String)>,
+) -> Value {
+    // A window capture stores its title and process as tags; any other capture has none
+    let (window_title, process_name) = window.unzip();
     json!({
+        "windowTitle": window_title,
+        "processName": process_name,
         "fileName": e.file_name,
         "filePath": e.file_path,
         "dataType": e.data_type,

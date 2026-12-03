@@ -156,11 +156,6 @@ impl Shell {
         self.ctx.request_repaint();
     }
 
-    /// Whether the windows draw in the dark palette.
-    pub fn is_dark(&self) -> bool {
-        self.theme.mode == Mode::Dark
-    }
-
     /// The dispatcher (reads and direct dispatch on the UI thread).
     pub fn dispatcher(&mut self) -> &mut Dispatcher {
         &mut self.dispatcher

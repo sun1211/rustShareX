@@ -166,7 +166,7 @@ impl Command for Complete {
             };
             ctx.enqueue(CommandRequest {
                 id: "notifications.play_sound".into(),
-                params: json!({ "sound": name, "settings": {} }),
+                params: json!({ "sound": name, "settings": s.notification }),
             });
         }
         // 3. The toast: a failure shows its first error, a success the format or the result.
@@ -186,7 +186,7 @@ impl Command for Complete {
             };
             ctx.enqueue(CommandRequest {
                 id: "notifications.show".into(),
-                params: toast_params(title, &body, &rec, url.as_deref()),
+                params: toast_params(title, &body, &rec, url.as_deref(), &s.notification),
             });
         }
         // 4. The result to the clipboard, when the after-upload flag asks and the task produced one; the flags of this
@@ -233,7 +233,7 @@ impl Command for Complete {
 }
 
 /// The params of `notifications.show` for a finished task.
-fn toast_params(title: &str, body: &str, rec: &TaskRecord, url: Option<&str>) -> Value {
+fn toast_params(title: &str, body: &str, rec: &TaskRecord, url: Option<&str>, notification: &Value) -> Value {
     let image = rec.file_path.as_deref().filter(|p| is_image_file(p));
     json!({
         "context": {
@@ -244,7 +244,7 @@ fn toast_params(title: &str, body: &str, rec: &TaskRecord, url: Option<&str>) ->
             "isImageFile": image.is_some(),
             "imagePath": image,
         },
-        "settings": {},
+        "settings": notification,
         "fullscreenActive": false,
     })
 }

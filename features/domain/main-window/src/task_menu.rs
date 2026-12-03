@@ -15,10 +15,9 @@ const TEXT_EXTENSIONS: [&str; 15] = [
 
 /// Actions the `tasks.action` command cannot run yet: the menu lists them, disabled (`$TS` `PENDING_ACTIONS` plus the
 /// copy entries that need a clipboard picture or file the command does not write yet).
-pub const UNAVAILABLE_ACTIONS: [&str; 26] = [
+pub const UNAVAILABLE_ACTIONS: [&str; 24] = [
     "upload",
     "download",
-    "edit-image",
     "resize-image",
     "trim-video",
     "trim-gif",
@@ -38,7 +37,6 @@ pub const UNAVAILABLE_ACTIONS: [&str; 26] = [
     "show-response",
     "copy-file",
     "copy-image",
-    "copy-image-dimensions",
     "copy-text",
     "copy-thumbnail-file",
     "copy-thumbnail-image",
@@ -205,12 +203,17 @@ fn sep(id: &str) -> TaskMenuEntry {
 
 /// An entry; it is disabled when its action (the part before `:`) is unavailable.
 fn item(id: &str, label: &str, ctx: &TaskMenuContext) -> TaskMenuEntry {
+    item_with(id, label, ctx, false)
+}
+
+/// Like [`item`]; `literal` says the label is text as it is (an external program's name), not a key.
+fn item_with(id: &str, label: &str, ctx: &TaskMenuContext, literal: bool) -> TaskMenuEntry {
     let action = id.split(':').next().unwrap_or(id);
     TaskMenuEntry::Item {
         id: id.to_owned(),
         label: label.to_owned(),
         disabled: ctx.unavailable.iter().any(|u| u == action),
-        literal: false,
+        literal,
     }
 }
 
@@ -353,21 +356,7 @@ fn tool_entries(
             .action_names
             .iter()
             .enumerate()
-            // The program's name is the label as it is
-            .map(
-                // An item is marked literal; any other entry passes unchanged
-                |(index, name)| match item(&format!("run-action:{index}"), name, ctx) {
-                    TaskMenuEntry::Item {
-                        id, label, disabled, ..
-                    } => TaskMenuEntry::Item {
-                        id,
-                        label,
-                        disabled,
-                        literal: true,
-                    },
-                    other => other,
-                },
-            )
+            .map(|(index, name)| item_with(&format!("run-action:{index}"), name, ctx, true))
             .collect();
         entries.push(TaskMenuEntry::Submenu {
             id: "run-action".to_owned(),

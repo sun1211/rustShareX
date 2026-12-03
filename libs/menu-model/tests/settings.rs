@@ -6,7 +6,10 @@
 use serde_json::json;
 use sx_contracts::flags::{AfterCaptureTasks, AfterUploadTasks};
 use sx_contracts::jobs::JobKind;
-use sx_menu_model::{CatalogEntry, DestinationKind, MenuAction, ToolId, pick_menu_settings, setting_writes};
+use sx_menu_model::{
+    CatalogEntry, DestinationKind, MenuAction, MenuContext, Platform, ToolId, apply_settings,
+    build_tray_menu, pick_menu_settings, setting_writes,
+};
 
 /// The catalog of two text uploaders.
 fn catalog() -> Vec<CatalogEntry> {
@@ -123,4 +126,76 @@ fn the_shared_view_copies_only_the_menu_members() {
         defaults["ImageSettings"]["ImageEffectPresets"],
         json!([{ "Name": "A" }])
     );
+}
+
+/// Covers: [FS-16-04] the task order switch reaches the shared view, so the main window can order its tiles by it
+#[test]
+fn the_shared_view_carries_the_task_order_switch() {
+    // On and off are both copied as they are; a document without the member leaves it out
+    assert_eq!(
+        pick_menu_settings(&json!({ "ShowMostRecentTaskFirst": true }))["ShowMostRecentTaskFirst"],
+        true
+    );
+    assert_eq!(
+        pick_menu_settings(&json!({ "ShowMostRecentTaskFirst": false }))["ShowMostRecentTaskFirst"],
+        false
+    );
+    assert!(
+        pick_menu_settings(&json!({}))
+            .get("ShowMostRecentTaskFirst")
+            .is_none()
+    );
+}
+
+/// The ids of the top-level rows of the tray menu the settings give.
+fn tray_ids(settings: &serde_json::Value, recent: &[&str]) -> Vec<String> {
+    let mut ctx = MenuContext::new(Platform::Macos, sx_menu_model::Capabilities::default());
+    apply_settings(&mut ctx, settings, &[]);
+    ctx.recent = recent.iter().map(|s| (*s).to_owned()).collect();
+    build_tray_menu(&ctx).iter().map(|n| n.id().to_owned()).collect()
+}
+
+/// Covers: [S-SHELL-04][FS-19-01] Recent items is a tray row when RecentTasksShowInTrayMenu is on (the default), disabled while the list is empty, and gone when the setting is off
+#[test]
+fn recent_items_follow_the_tray_setting_and_are_disabled_while_empty() {
+    // 1. Absent setting: the original shows the submenu (default true), between Image history and Actions toolbar
+    let ids = tray_ids(&json!({}), &[]);
+    let at = ids
+        .iter()
+        .position(|i| i == "recent")
+        .expect("a Recent items row");
+    assert_eq!(ids[at + 1], "actions-toolbar");
+    // 2. Explicitly on, with one task: the submenu lists it with Copy and Open
+    let mut ctx = MenuContext::new(Platform::Macos, sx_menu_model::Capabilities::default());
+    apply_settings(&mut ctx, &json!({ "RecentTasksShowInTrayMenu": true }), &[]);
+    ctx.recent = vec!["a.png".to_owned()];
+    let tree = build_tray_menu(&ctx);
+    let recent = tree.iter().find(|n| n.id() == "recent").expect("Recent items");
+    // Recent items must be a submenu, not an item
+    let sx_menu_model::MenuNode::Submenu(recent) = recent else {
+        panic!("a submenu")
+    };
+    assert!(!recent.disabled);
+    assert_eq!(recent.items.len(), 1);
+    // 3. Off: no row at all
+    assert!(
+        !tray_ids(&json!({ "RecentTasksShowInTrayMenu": false }), &["a.png"]).contains(&"recent".to_owned())
+    );
+}
+
+/// Covers: [F-UI-08] with no stored capture options the menus show the original's defaults: the cursor shown and no delay; stored values win
+#[test]
+fn the_capture_options_default_to_cursor_shown_and_no_delay_and_stored_values_win() {
+    // 1. An empty document: Show cursor is checked and Delay is 0 s
+    let mut empty = MenuContext::new(Platform::Macos, sx_menu_model::Capabilities::default());
+    apply_settings(&mut empty, &json!({}), &[]);
+    assert_eq!(
+        (empty.show_cursor, empty.screenshot_delay),
+        (Some(true), Some(0.0))
+    );
+    // 2. Stored values: the cursor hidden and a delay of 3 s
+    let stored = json!({ "DefaultTaskSettings": { "CaptureSettings": { "ShowCursor": false, "ScreenshotDelay": 3.0 } } });
+    let mut set = MenuContext::new(Platform::Macos, sx_menu_model::Capabilities::default());
+    apply_settings(&mut set, &stored, &[]);
+    assert_eq!((set.show_cursor, set.screenshot_delay), (Some(false), Some(3.0)));
 }

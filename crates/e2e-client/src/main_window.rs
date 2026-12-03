@@ -6,7 +6,7 @@
 
 use crate::client::Client;
 use crate::harness::{trigger_job, wait_for};
-use crate::pipeline::{capture_with, configure_pipeline};
+use crate::pipeline::{capture_with, close_pipeline_windows, configure_pipeline};
 use serde_json::{Value, json};
 use std::path::Path;
 use std::time::Duration;
@@ -49,6 +49,33 @@ pub fn selected_ids(tree: &Value) -> Vec<String> {
         .collect()
 }
 
+/// The rows of the first popup column of the main window, top to bottom, without the `s-main-menu-` prefix and without
+/// the dividers: what the user reads down the menu. The rows of a nested popup sit in a column to the right of it.
+pub fn menu_rows(tree: &Value) -> Vec<String> {
+    // Each row with its left and top edge
+    let rows: Vec<(f64, f64, String)> = tree["nodes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|n| {
+            let id = n["id"].as_str()?.strip_prefix("s-main-menu-")?;
+            // A divider has no label to read
+            (!id.starts_with("sep")).then(|| {
+                (
+                    n["bounds"][0].as_f64().unwrap_or(0.0),
+                    n["bounds"][1].as_f64().unwrap_or(0.0),
+                    id.to_owned(),
+                )
+            })
+        })
+        .collect();
+    // The first column is the leftmost one
+    let left = rows.iter().map(|r| r.0).fold(f64::INFINITY, f64::min);
+    let mut first: Vec<(f64, f64, String)> = rows.into_iter().filter(|r| (r.0 - left).abs() < 1.0).collect();
+    first.sort_by(|a, b| a.1.total_cmp(&b.1));
+    first.into_iter().map(|r| r.2).collect()
+}
+
 /// The centre of a node's bounds, or an error naming the id.
 pub fn center_of(tree: &Value, id: &str) -> Result<(f64, f64), String> {
     let node = node_in(tree, id).ok_or_else(|| format!("no node with id `{id}`"))?;
@@ -69,6 +96,19 @@ pub fn click_node(client: &mut Client, id: &str, button: &str, modifiers: &[&str
     client.call(
         "ui.click",
         json!({ "x": x, "y": y, "button": button, "modifiers": modifiers }),
+    )?;
+    client.settle(Duration::from_secs(5))
+}
+
+/// Double-clicks the middle of the node `id` of the main window with the left button, then waits for the app to settle
+/// (Playwright `locator.dblclick()`). egui counts presses that follow each other within 0.3 s as a double and then a
+/// triple click, and a triple click is no double click, so the pointer first stays quiet for twice that time.
+pub fn double_click_node(client: &mut Client, id: &str) -> Result<(), String> {
+    std::thread::sleep(Duration::from_millis(700));
+    let (x, y) = center_of(&client.inspect("main")?, id)?;
+    client.call(
+        "ui.click",
+        json!({ "x": x, "y": y, "button": "left", "double": true }),
     )?;
     client.settle(Duration::from_secs(5))
 }
@@ -108,6 +148,8 @@ pub fn patch_application(client: &mut Client, patch: &Value) -> Result<(), Strin
 /// Captures the screen `count` times (the fake display of the session) and returns the task ids in capture order, once
 /// every task completed and its tile is in the grid (`$TS` `capture(count)` of the shell-main-window suite).
 pub fn capture_tiles(client: &mut Client, personal: &Path, count: usize) -> Result<Vec<String>, String> {
+    // The tiles of an earlier test are gone (`$TS` clears the grid before each test), so the count is this test's own
+    close_pipeline_windows(client)?;
     configure_pipeline(client, personal, &json!({}))?;
     // One capture at a time so the order is stable
     for _ in 0..count {

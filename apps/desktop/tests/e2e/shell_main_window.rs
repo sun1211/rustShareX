@@ -2,9 +2,9 @@
 //!
 //! The chrome (size, title), the theme toggle and the pin, the navigation list and its submenus, the upload-disabled
 //! gating, the after-capture checkbox, the tiles (title, picture, selection) and the tile context menu run against the
-//! real window; captures come from the fake display fixture. What still has no test (the Tools edit mode, the drop
-//! overlay and OS drag, the tile combine, the shortcuts that open the editor and pin windows, the close-to-tray toast)
-//! is listed in `E2E-REPORT.md` with its `$TS` name and the step that adds it.
+//! real window; captures come from the fake display fixture. The Tools edit mode, the empty-state hotkey rows and the
+//! close-to-tray hint run too. What still has no test (the drop overlay and OS drag, the tile combine, the shortcuts
+//! that open the editor and pin windows) is listed in `E2E-REPORT.md` with its `$TS` name and what it waits for.
 #![cfg(feature = "e2e")]
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
@@ -15,8 +15,8 @@ use std::sync::OnceLock;
 use std::time::Duration;
 use sx_e2e_client::harness::{wait_for, when_idle};
 use sx_e2e_client::main_window::{
-    capture_tiles, click_node, node_in, patch_application, selected_ids, tasks_of, tile_ids, wait_no_node,
-    wait_node,
+    capture_tiles, click_node, menu_rows, node_in, patch_application, selected_ids, tasks_of, tile_ids,
+    wait_no_node, wait_node,
 };
 use sx_e2e_client::pipeline::read_clipboard;
 use sx_e2e_client::png::{decode_png, pixel_at};
@@ -34,6 +34,7 @@ fn options() -> SessionOptions {
 }
 
 static CAPTURE_APP: FileSession = OnceLock::new();
+static HIDDEN_TOAST_APP: FileSession = OnceLock::new();
 
 /// The app with the one-display fixture as its screen (the tile cases).
 fn capture_options() -> SessionOptions {
@@ -142,23 +143,23 @@ fn s_shell_02_o1_s_shell_02_c01_c18_the_navigation_lists_every_entry_submenus_op
             assert!(ids.contains(&format!("s-main-nav-{id}")), "{id} in {ids:?}");
         }
         // 3. Capture opens with Fullscreen (PrintScreen) in it; Escape closes it
-        s.client.click_id("s-main-nav-capture")?;
-        assert!(test_ids_in(&s.client.inspect("main")?).contains(&"s-main-menu-job-printscreen".to_owned()));
+        click_node(&mut s.client, "s-main-nav-capture", "left", &[])?;
+        wait_node(&mut s.client, "s-main-menu-job-printscreen")?;
         s.client.call("ui.key", json!({"key": "Escape"}))?;
-        s.client.settle(std::time::Duration::from_secs(5))?;
+        wait_no_node(&mut s.client, "s-main-menu-job-printscreen")?;
         // 4. Debug lists the log and the five test uploads: at least six entries
         let before: BTreeSet<String> = test_ids_in(&s.client.inspect("main")?).into_iter().collect();
-        s.client.click_id("s-main-nav-debug")?;
-        let after: BTreeSet<String> = test_ids_in(&s.client.inspect("main")?).into_iter().collect();
-        let opened = after
-            .difference(&before)
-            .filter(|id| id.starts_with("s-main-menu-"))
-            .count();
-        assert!(
-            opened >= 6,
-            "{opened} debug entries: {:?}",
-            after.difference(&before)
-        );
+        click_node(&mut s.client, "s-main-nav-debug", "left", &[])?;
+        let opened = wait_for(Duration::from_secs(15), "debug entries", || {
+            let after: BTreeSet<String> = test_ids_in(&s.client.inspect("main").ok()?).into_iter().collect();
+            let new: Vec<String> = after
+                .difference(&before)
+                .filter(|id| id.starts_with("s-main-menu-"))
+                .cloned()
+                .collect();
+            (new.len() >= 6).then_some(new)
+        })?;
+        assert!(opened.len() >= 6, "{} debug entries: {opened:?}", opened.len());
         Ok(())
     })
     .unwrap();
@@ -304,6 +305,15 @@ fn s_shell_02_c07_an_after_capture_checkbox_is_saved_to_the_default_task_setting
                     .to_owned();
                 flags.contains("PinToScreen").then_some(())
             })?;
+            // 2. The same checkbox again turns the flag off (a toggle, not a set)
+            click_node(&mut s.client, pin, "left", &[])?;
+            wait_for(Duration::from_secs(10), "flag cleared on disk", || {
+                let config = sx_e2e_client::harness::read_application_config(&personal).ok()??;
+                let flags = config["DefaultTaskSettings"]["AfterCaptureJob"]
+                    .as_str()?
+                    .to_owned();
+                (!flags.contains("PinToScreen")).then_some(())
+            })?;
             Ok(())
         },
     )
@@ -330,7 +340,7 @@ fn s_shell_01_c05_c11_s_shell_01_k01_tiles_have_title_picture_and_selection_ctrl
             assert_eq!(node_in(&tree, &tile(&a)).unwrap()["value"], "image");
             // 2. A plain click selects one; the modifier adds; Shift selects the range
             click_node(&mut s.client, &tile(&a), "left", &[])?;
-            assert_eq!(selected_ids(&s.client.inspect("main")?), [a.clone()]);
+            assert_eq!(selected_ids(&s.client.inspect("main")?), std::slice::from_ref(&a));
             click_node(&mut s.client, &tile(&b), "left", &["command"])?;
             let both: BTreeSet<String> = selected_ids(&s.client.inspect("main")?).into_iter().collect();
             assert_eq!(both, BTreeSet::from([a.clone(), b.clone()]));
@@ -363,17 +373,8 @@ fn s_shell_01_m01_m28_the_context_menu_of_an_image_file_lists_the_applicable_ent
             let a = ids[0].clone();
             click_node(&mut s.client, &format!("s-main-tile-{a}"), "right", &[])?;
             let tree = wait_node(&mut s.client, "s-main-task-menu")?;
-            // 1. The top level, in the order of `$TS` (dividers have no row)
-            let top: Vec<String> = tree["nodes"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .filter_map(|n| n["id"].as_str())
-                .filter_map(|id| id.strip_prefix("s-main-menu-"))
-                .filter(|id| !id.starts_with("sep"))
-                // The nested rows of Open and Copy are not drawn until their submenu opens
-                .map(str::to_owned)
-                .collect();
+            // 1. The top level, in the order of `$TS` (dividers have no row; the Open and Copy rows are nested)
+            let top = menu_rows(&tree);
             assert_eq!(
                 top,
                 [
@@ -419,5 +420,227 @@ fn s_shell_01_m01_m28_the_context_menu_of_an_image_file_lists_the_applicable_ent
             Ok(())
         },
     )
+    .unwrap();
+}
+
+/// The `FirstTimeMinimizeToTray` member of the application document as the app shares it, `None` before it is read.
+fn first_time_flag(s: &mut sx_e2e_client::session::Session) -> Result<Option<bool>, String> {
+    let state = s.client.call("state.inspect", json!({}))?;
+    Ok(
+        state["slices"]["sx_contracts::shared::app_config_view::AppConfigView"]["menu_settings"]
+            ["FirstTimeMinimizeToTray"]
+            .as_bool(),
+    )
+}
+
+/// Whether the toast window shows the tray hint now.
+fn tray_hint_shown(s: &mut sx_e2e_client::session::Session) -> bool {
+    s.client.inspect("toast").is_ok_and(|tree| {
+        texts_in(&tree)
+            .iter()
+            .any(|t| t == "ShareX is minimized to the system tray.")
+    })
+}
+
+/// Covers: [F-APP-20][FS-19-11][S-SHELL-01] closing hides to the tray, the first time with the toast "ShareX is minimized to the system tray." and FirstTimeMinimizeToTray cleared; the second close shows no toast
+#[test]
+fn f_app_20_fs_19_11_s_shell_01_w1_closing_hides_to_the_tray_the_first_time_with_the_toast() {
+    run_test(&APP, &options(), "shell_main_window", "close to tray", |s| {
+        when_idle(&mut s.client)?;
+        patch_application(&mut s.client, &json!({ "ShowTray": true }))?;
+        // 1. The hint has not been shown yet
+        assert_eq!(first_time_flag(s)?, Some(true));
+        // 2. The first close hides the window, shows the toast and clears the flag
+        s.client.call("window.close", json!({}))?;
+        wait_for(Duration::from_secs(10), "hidden to tray", || {
+            (s.client.call("window.state", json!({})).ok()?["visible"] == false).then_some(())
+        })?;
+        wait_for(Duration::from_secs(10), "tray hint toast", || {
+            tray_hint_shown(s).then_some(())
+        })?;
+        wait_for(Duration::from_secs(10), "the flag cleared", || {
+            (first_time_flag(s).ok()? == Some(false)).then_some(())
+        })?;
+        // 3. The window comes back; the toast is closed; the second close hides without a hint
+        s.client.call("tray.click", json!({ "button": "double-click" }))?;
+        wait_for(Duration::from_secs(10), "shown again", || {
+            (s.client.call("window.state", json!({})).ok()?["visible"] == true).then_some(())
+        })?;
+        sx_e2e_client::harness::trigger_job(
+            &mut s.client,
+            "notifications.close_active",
+            json!({ "autoHide": true }),
+        )?;
+        wait_for(Duration::from_secs(10), "toast closed", || {
+            (!tray_hint_shown(s)).then_some(())
+        })?;
+        s.client.call("window.close", json!({}))?;
+        wait_for(Duration::from_secs(10), "hidden again", || {
+            (s.client.call("window.state", json!({})).ok()?["visible"] == false).then_some(())
+        })?;
+        // A hidden window never settles (eframe repaints it on a timer), so the absence is polled for a second: the
+        // hint of step 2 showed within a few frames of the close
+        for _ in 0..10 {
+            assert!(!tray_hint_shown(s), "the second close showed the hint again");
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        // 4. Leave the window shown for the next case of this file
+        s.client.call("tray.click", json!({ "button": "double-click" }))?;
+        wait_for(Duration::from_secs(10), "shown at the end", || {
+            (s.client.call("window.state", json!({})).ok()?["visible"] == true).then_some(())
+        })?;
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Covers: [F-APP-20][FS-19-11][S-SHELL-01] a toast raised while the main window is hidden to the tray shows and the app keeps running (BUG found in B4: eframe cannot make a new window while the main one is hidden, so the app ends)
+#[test]
+fn a_toast_raised_while_the_main_window_is_hidden_to_the_tray_shows_and_the_app_keeps_running() {
+    // An app of its own: the bug ends the app, which must not take the other cases of this file with it
+    run_test(
+        &HIDDEN_TOAST_APP,
+        &options(),
+        "shell_main_window",
+        "toast while hidden",
+        |s| {
+            when_idle(&mut s.client)?;
+            // The first-close hint is out of the way, so the only toast is the one this case raises
+            patch_application(
+                &mut s.client,
+                &json!({ "ShowTray": true, "FirstTimeMinimizeToTray": false }),
+            )?;
+            s.client.call("window.close", json!({}))?;
+            wait_for(Duration::from_secs(10), "hidden to tray", || {
+                (s.client.call("window.state", json!({})).ok()?["visible"] == false).then_some(())
+            })?;
+            // 1. A tip, as the task completion toast is, shows its text
+            sx_e2e_client::harness::trigger_job(
+                &mut s.client,
+                "notifications.show_tip",
+                json!({ "text": "Raised while hidden" }),
+            )?;
+            wait_for(Duration::from_secs(10), "the toast", || {
+                let tree = s.client.inspect("toast").ok()?;
+                texts_in(&tree)
+                    .iter()
+                    .any(|t| t == "Raised while hidden")
+                    .then_some(())
+            })?;
+            // 2. The app still answers, and the window is still hidden
+            assert_eq!(s.client.call("window.state", json!({}))?["visible"], false);
+            // 3. Leave the window shown for the next case of this file
+            sx_e2e_client::harness::trigger_job(
+                &mut s.client,
+                "notifications.close_active",
+                json!({ "autoHide": true }),
+            )?;
+            s.client.call("tray.click", json!({ "button": "double-click" }))?;
+            wait_for(Duration::from_secs(10), "shown at the end", || {
+                (s.client.call("window.state", json!({})).ok()?["visible"] == true).then_some(())
+            })?;
+            Ok(())
+        },
+    )
+    .unwrap();
+}
+
+/// Covers: [S-SHELL-01] the empty state lists the configured hotkeys, each with the status of its registration ("registered" or "failed")
+#[test]
+fn s_shell_01_c13_s_shell_01_s01_the_empty_state_lists_the_configured_hotkeys_with_their_status() {
+    run_test(
+        &APP,
+        &options(),
+        "shell_main_window",
+        "empty state hotkeys",
+        |s| {
+            when_idle(&mut s.client)?;
+            // 1. The hint text of the empty state
+            let tree = wait_node(&mut s.client, "s-main-empty")?;
+            assert!(
+                texts_in(&tree).iter().any(|t| t.contains(
+                    "Use a hotkey to capture or upload. Your results will appear here as thumbnails."
+                )),
+                "{:?}",
+                texts_in(&tree)
+            );
+            // 2. Every configured hotkey is a row with a status
+            let tips = wait_for(Duration::from_secs(10), "hotkey tips", || {
+                let tree = s.client.inspect("main").ok()?;
+                let rows: Vec<String> = tree["nodes"]
+                    .as_array()?
+                    .iter()
+                    .filter(|n| {
+                        n["id"]
+                            .as_str()
+                            .is_some_and(|id| id.starts_with("s-main-hotkey-tip-"))
+                    })
+                    .map(|n| n["value"].as_str().unwrap_or_default().to_owned())
+                    .collect();
+                (!rows.is_empty()).then_some(rows)
+            })?;
+            assert!(
+                tips.iter()
+                    .all(|status| status == "registered" || status == "failed"),
+                "{tips:?}"
+            );
+            Ok(())
+        },
+    )
+    .unwrap();
+}
+
+/// Covers: [FS-19-02][FS-19-10][S-SHELL-03] Tools opens the grid by category; edit mode hides a tool and Finish editing keeps it hidden; switching it back on shows it again
+#[test]
+fn fs_19_02_fs_19_10_s_shell_03_o1_s_shell_03_c01_tools_opens_the_grid_by_category_edit_mode_hides_a_tool_and_finish_editing_keeps_it_hidden()
+ {
+    run_test(&APP, &options(), "shell_main_window", "tools edit mode", |s| {
+        when_idle(&mut s.client)?;
+        default_display(s)?;
+        click_node(&mut s.client, "s-main-nav-tools", "left", &[])?;
+        // 1. The flyout lists the five categories and the Ruler as a tool without a switch
+        let tree = wait_node(&mut s.client, "s-shell-03")?;
+        let categories = test_ids_in(&tree)
+            .iter()
+            .filter(|id| id.starts_with("s-main-tool-category-"))
+            .count();
+        assert_eq!(categories, 5);
+        assert!(node_in(&tree, "s-main-tool-job-ruler").is_some());
+        assert!(node_in(&tree, "s-main-tool-switch-job-ruler").is_none());
+        // 2. Edit tools: each tool gets a switch; switching the Ruler off and finishing removes it from the grid
+        click_node(&mut s.client, "s-main-tools-edit", "left", &[])?;
+        let tree = wait_node(&mut s.client, "s-main-tool-switch-job-ruler")?;
+        // A visible tool's switch is on
+        assert_eq!(
+            node_in(&tree, "s-main-tool-switch-job-ruler").unwrap()["toggled"],
+            "True"
+        );
+        click_node(&mut s.client, "s-main-tool-switch-job-ruler", "left", &[])?;
+        click_node(&mut s.client, "s-main-tools-edit", "left", &[])?;
+        wait_no_node(&mut s.client, "s-main-tool-job-ruler")?;
+        // The choice is saved under the original's id
+        let personal = s.personal_folder.clone();
+        wait_for(Duration::from_secs(10), "Ruler hidden on disk", || {
+            let config = sx_e2e_client::harness::read_application_config(&personal).ok()??;
+            let hidden = config["HiddenTools"].as_array()?.clone();
+            hidden.contains(&json!("MainMenuBuilder_Ruler")).then_some(())
+        })?;
+        // 3. Back on: the switch of a hidden tool is on its off side, and the tool returns after finishing
+        click_node(&mut s.client, "s-main-tools-edit", "left", &[])?;
+        let tree = wait_node(&mut s.client, "s-main-tool-switch-job-ruler")?;
+        assert_eq!(
+            node_in(&tree, "s-main-tool-switch-job-ruler").unwrap()["toggled"],
+            "False"
+        );
+        click_node(&mut s.client, "s-main-tool-switch-job-ruler", "left", &[])?;
+        click_node(&mut s.client, "s-main-tools-edit", "left", &[])?;
+        wait_node(&mut s.client, "s-main-tool-job-ruler")?;
+        wait_for(Duration::from_secs(10), "Ruler shown on disk", || {
+            let config = sx_e2e_client::harness::read_application_config(&personal).ok()??;
+            let hidden = config["HiddenTools"].as_array()?.clone();
+            (!hidden.contains(&json!("MainMenuBuilder_Ruler"))).then_some(())
+        })?;
+        Ok(())
+    })
     .unwrap();
 }
