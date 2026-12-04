@@ -351,6 +351,26 @@ flakes that pass when their suite is re-run alone).
 
 #### Stage A4 result (2026-12-05, macOS arm64)
 
+##### Final report
+
+| Sub-task | Roles / agents | Verdict | Rounds | Evidence (command) | Notes |
+|---|---|---|---|---|---|
+| A4-1 capture + editor | IMPL (Sonnet 5.5) | PASS (5 tests) | 1 | `cargo xtask e2e --suite editor_tool_matrix --suite editor_background --suite editor_effects`, re-run by the parent | editor re-read the HEIC wallpaper every frame (531 ms per call, 3 ms after); the other 25 were test-side or environment |
+| A4-2 settings sweeps, quick windows, runner, sandbox | IMPL | PASS (test-side items passed on) | 1 | parent re-run: `settings_application_sweep` 16/16, `settings_task_sweep` 15/15 | the 28 sweep failures were the locked screen |
+| A4-3 control bridge, toast, click scroll | IMPL | PASS | 2 (stopped once by the screen lock) | its 8-suite run green except `visual_editor` | toast while hidden, stale-frame clicks |
+| A4-4 test-side fixes | TEST | PASS (2 cases passed to IMPL) | 1 | 7-suite run + red check per item | tests do what the `$TS` tests do; no expected value relaxed |
+| A4-5 network monitor size, fake window controller | IMPL | PASS | 1 | `cargo xtask e2e --suite tools_system_windows` 5/5, break-it per fix | |
+| A4-6 `contracts` + `i18n` gates | IMPL (+2 test call sites, parent's decision) | PASS | 2 | `cargo xtask contracts`, `cargo xtask i18n` exit 0 | 172 translations kept as `taskMenu-*` |
+| A4-DOC | DOC | PASS | 1 | parent read the diff | this file and the `E2E-REPORT.md` notes |
+
+- Integration vs baseline: E2E 441 passed / 100 failed (2026-12-04, `a94b2981`) → 533 passed / 8 failed / 8 ignored
+  (2026-12-05, `cargo xtask ci`); 92 fixed, 0 new; `cargo test --workspace` 4,125 passed, 0 failed; I14 `sx-control`
+  count 0. `cargo xtask ci` still exits 1 at its E2E step because of the 8 `visual_editor` tests.
+- Surviving mutants: none known. Every fix was reverted once and its test turned red; no mutation tool was run.
+- Assumption: the 28 settings-sweep failures, the lock-screen screenshots and some focus failures came from the
+  environment (lock-screen captures; passing re-runs on an unlocked screen).
+- Committed as `b5db4cf7` (`Refs: A4`).
+
 **Method.** The parent ran the baseline and every final run itself. Six Sonnet 5.5 agents (A4-1 … A4-6) made the fixes.
 Each fix was reverted once on purpose to show that its test goes red (break-it check), then restored.
 
@@ -382,7 +402,7 @@ To verify: connect a display at least 1200 px wide, keep the screen unlocked, th
 | 1 | The editor re-read the macOS wallpaper (HEIC re-encode, about 0.5 s) on every frame | Ask once per editor session | `features/domain/editor/src/ui/window_host.rs` | `editor_tool_matrix` 3, `editor_background` 1, `editor_effects` 1 |
 | 2 | The runner ran helper modules as suites and did not build the fake FFmpeg | Run only `[[test]]` targets; build `target/fake-ffmpeg` before the suites that use it | `xtask/src/e2e.rs` | `history_support`, `task_support`, `recording_bar` 5 |
 | 3 | `-sandbox` created a `Models` folder | The sandboxed models folder returns none | `features/domain/tools-image/src/real.rs`, `apps/desktop/src/{image_tools_host.rs,compose.rs}` | `app_lifecycle` 1 |
-| 4 | Toolbar windows had no control-channel name; the quick task editor was 640×480 instead of the spec 760×640; the strip menu was clipped in the 48 pt strip (the strip now grows to 240 pt while the menu is open, owner decision pending: keep or separate popup); the editor showed the default list instead of the saved one | Give the windows control-channel names; use the spec size; grow the strip while the menu is open; load the saved list | `apps/desktop/src/e2e.rs`, `crates/shell/src/kinds.rs`, `features/domain/actions-toolbar/src/ui/window.rs` | `shell_quick_windows` 8 |
+| 4 | Toolbar windows had no control-channel name; the quick task editor was 640×480 instead of the spec 760×640; the strip menu was clipped in the 48 pt strip (the strip now grows to 240 pt while the menu is open, owner decided 2026-12-05: keep the 240 pt grow); the editor showed the default list instead of the saved one | Give the windows control-channel names; use the spec size; grow the strip while the menu is open; load the saved list | `apps/desktop/src/e2e.rs`, `crates/shell/src/kinds.rs`, `features/domain/actions-toolbar/src/ui/window.rs` | `shell_quick_windows` 8 |
 | 5 | Record and Cancel on the recorder setup bar, and Cancel in the downloader, sent `null` to `NoParams` commands (the click did nothing) | Send `{}` | `features/domain/recording/src/ui/window.rs` | `recording_setup` |
 | 6 | The control bridge answered clicks and inspect from a tree one frame old; `engine.execute` replied before the window effects ran; `ui.blur` failed when the window closed on blur; root shown/hidden was not reported | Wait for a stable pass, wait for the command effects, treat "closed" as success, report visibility | `crates/control/src/{bridge.rs,router.rs}`, `apps/desktop/src/{app.rs,e2e.rs}` | `recording_bar` (failed about 1 run in 3), `shell_main_window`, `image_viewer_cases` |
 | 7 | A toast opened while the main window was hidden to the tray ended the app (eframe cannot create a window while the root is hidden; egui panic at `context.rs:4714`) | Toast windows are created once, parked invisible, and only shown or hidden later | `crates/shell/src/lib.rs` | `shell_main_window` toast case |
@@ -416,7 +436,7 @@ To verify: connect a display at least 1200 px wide, keep the screen unlocked, th
 **Open, not fixed.**
 
 - (a) The 8 `visual_editor` tests above.
-- (b) Toolbar strip menu: the strip grows to 240 pt, or the menu moves to a separate popup. Owner decision.
+- (b) Toolbar strip menu: the strip grows to 240 pt, or the menu moves to a separate popup. Owner decided 2026-12-05: keep the 240 pt grow.
 - (c) Minimum window sizes (for example network monitor min 840×620) are not supported by `ViewportSpec`: Stage F (F1).
 - (d) `image_viewer_cases` still waits a fixed 1.5 s for OS focus. It needs a bring-to-front control command (`$TS` uses
   `page.bringToFront()`).
