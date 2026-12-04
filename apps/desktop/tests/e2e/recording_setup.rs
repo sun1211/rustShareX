@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::time::Duration;
+use sx_e2e_client::editor::text_of;
 use sx_e2e_client::harness::{trigger_job, wait_for, when_idle};
 use sx_e2e_client::session::{FileSession, Session, SessionOptions, run_test};
 
@@ -176,6 +177,11 @@ fn record_on_the_setup_bar_starts_the_recording() {
                 ffmpeg_runs(s),
                 bar.contains("rec-setup-record")
             )
+        })?;
+        // Stop is disabled while the bar says "Waiting..." (FFmpeg has not delivered its first frame): wait for the Recording
+        // state first, as `$TS` recorder-setup.test.ts does (`waitState(bar, "recording")`)
+        wait_for(Duration::from_secs(20), "the recording state", || {
+            (text_of(&mut s.client, "recorder-bar", "rec-state") == "Recording").then_some(())
         })?;
         click(s, "recorder-bar", "rec-stop")?;
         // The bar closes with the recording

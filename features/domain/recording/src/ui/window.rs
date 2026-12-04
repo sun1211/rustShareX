@@ -330,7 +330,9 @@ impl WindowContent for RecorderSetupWindow {
         } else {
             "recording.setup_cancel"
         };
-        cx.intents.push(Intent::Run(Request::new(next, Origin::Ui)));
+        // Both commands take the empty `NoParams` struct, which does not accept a missing (null) params value
+        cx.intents
+            .push(Intent::Run(Request::new(next, Origin::Ui).params(json!({}))));
         self.answered.store(true, Ordering::SeqCst);
     }
 
@@ -455,10 +457,12 @@ impl FfmpegDownloaderWindow {
         let cancel = egui::CentralPanel::default()
             .show(ui, |ui| render_downloader(ui, look, &view, 0.0))
             .inner;
-        // The cancel button stops the download job
+        // The cancel button stops the download job; the command takes the empty `NoParams` struct, which does not
+        // accept a missing (null) params value
         if cancel {
-            cx.intents
-                .push(Intent::Run(Request::new("ffmpeg.cancel_download", Origin::Ui)));
+            cx.intents.push(Intent::Run(
+                Request::new("ffmpeg.cancel_download", Origin::Ui).params(json!({})),
+            ));
         }
     }
 }

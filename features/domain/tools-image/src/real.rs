@@ -21,33 +21,44 @@ use sx_tools_data::analyze_image::{
 /// The Models folder and pictures over the platform file system.
 pub struct PlatformRemoverFiles {
     fs: Arc<dyn FileSystem>,
-    models: PathBuf,
+    /// The Models folder; `None` in sandbox mode, which has no folder to read or create.
+    models: Option<PathBuf>,
 }
 
 impl PlatformRemoverFiles {
     /// Files over `fs` with the Models folder at `models`.
     pub fn new(fs: Arc<dyn FileSystem>, models: PathBuf) -> Self {
-        Self { fs, models }
+        Self {
+            fs,
+            models: Some(models),
+        }
+    }
+
+    /// Files over `fs` for a `-sandbox` run: no Models folder, so nothing is created or read there (F-APP-07).
+    pub fn sandboxed(fs: Arc<dyn FileSystem>) -> Self {
+        Self { fs, models: None }
     }
 }
 
 impl RemoverFiles for PlatformRemoverFiles {
     fn models_folder(&self) -> Option<String> {
-        Some(self.models.to_string_lossy().into_owned())
+        self.models
+            .as_ref()
+            .map(|models| models.to_string_lossy().into_owned())
     }
 
     fn list_models(&self) -> Vec<ModelFile> {
+        // Sandbox mode has no folder, and none is created for it
+        let Some(models) = self.models.as_ref() else {
+            return Vec::new();
+        };
         // The folder is created when missing so the user has a place to drop models
-        let _ = self.fs.create_dir_all(&self.models);
-        let entries = self.fs.list(&self.models).unwrap_or_default();
+        let _ = self.fs.create_dir_all(models);
+        let entries = self.fs.list(models).unwrap_or_default();
         entries
             .into_iter()
             .map(|e| {
-                let size = self
-                    .fs
-                    .stat(&self.models.join(&e.name))
-                    .map(|s| s.size)
-                    .unwrap_or(0);
+                let size = self.fs.stat(&models.join(&e.name)).map(|s| s.size).unwrap_or(0);
                 ModelFile {
                     name: e.name,
                     size,

@@ -1114,6 +1114,9 @@ impl DesktopApp {
         self.hide_after_first_frame = false;
         self.log.info("main window: silent start, hidden");
         ctx.send_viewport_cmd(ViewportCommand::Visible(false));
+        // The control channel is told here as well, for the same reason as in `show_window`
+        #[cfg(feature = "e2e")]
+        crate::e2e::note_main_window_visible(false);
     }
 }
 
@@ -1121,6 +1124,9 @@ impl DesktopApp {
 fn show_window(ctx: &Context) {
     ctx.send_viewport_cmd(ViewportCommand::Visible(true));
     ctx.send_viewport_cmd(ViewportCommand::Focus);
+    // A hidden window runs only the app's logic, so the control channel is told here and not by a pass
+    #[cfg(feature = "e2e")]
+    crate::e2e::note_main_window_visible(true);
 }
 
 /// The intent that runs the command `id` as the UI would.
@@ -1134,6 +1140,9 @@ fn run_intent(id: &str, params: &serde_json::Value) -> sx_shell::intents::Intent
 fn hide_window(ctx: &Context) {
     ctx.send_viewport_cmd(ViewportCommand::CancelClose);
     ctx.send_viewport_cmd(ViewportCommand::Visible(false));
+    // The control channel is told here as well, for the same reason as in `show_window`
+    #[cfg(feature = "e2e")]
+    crate::e2e::note_main_window_visible(false);
 }
 
 impl eframe::App for DesktopApp {

@@ -159,6 +159,21 @@ fn click<S>(h: &mut Harness<'_, S>, id: &str) {
     h.run();
 }
 
+/// Scrolls the node `id` into view the way a screen reader does (the AccessKit scroll-into-view action: every scroll area
+/// around the node moves until it shows), then checks that its centre lies inside the window, where a click can reach it.
+fn scroll_into_view<S>(h: &mut Harness<'_, S>, id: &str) {
+    let node = h.query_by(|n| n.author_id() == Some(id));
+    assert!(node.is_some(), "no node {id}");
+    node.unwrap().scroll_to_me();
+    h.run();
+    // A row that is still outside the window would swallow the click: fail here with the position instead
+    let centre = h.get_by(|n| n.author_id() == Some(id)).rect().center();
+    assert!(
+        h.ctx.content_rect().contains(centre),
+        "{id} is still outside the window, centre at {centre:?}"
+    );
+}
+
 fn strip(hub: &Arc<ToolbarHub>) -> Harness<'static, StripState> {
     // The strip in a viewport tall enough for its menu
     let mut h = Harness::builder().with_size(vec2(480.0, 300.0)).build_ui_state(
@@ -291,6 +306,8 @@ fn the_editor_adds_moves_and_removes_and_saves_every_edit() {
     click(&mut h, "s-te-row-0");
     click(&mut h, "s-te-add");
     assert_eq!(label(&h, "s-te-choice-None"), "Separator");
+    // The Add menu is capped to the room below the buttons and scrolls: Print screen lies further down, so scroll to it first
+    scroll_into_view(&mut h, "s-te-choice-PrintScreen");
     click(&mut h, "s-te-choice-PrintScreen");
     assert_eq!(
         fake.calls().last().unwrap(),

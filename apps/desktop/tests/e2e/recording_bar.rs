@@ -122,6 +122,18 @@ fn ffmpeg_runs(personal: &Path) -> Vec<Vec<String>> {
         .collect()
 }
 
+/// How many recording runs the fake logged after the first `before` runs. A recording reads its input with `-i`; the
+/// `-version` probe and the device listing (`-list_devices ... -i ""`) are runs too, so the plain run count says nothing
+/// about how many recordings started.
+fn recording_runs(personal: &Path, before: usize) -> usize {
+    ffmpeg_runs(personal)
+        .into_iter()
+        .skip(before)
+        // Keep the runs that read an input and are no device listing
+        .filter(|argv| argv.iter().any(|a| a == "-i") && !argv.iter().any(|a| a == "-list_devices"))
+        .count()
+}
+
 /// Starts a custom-region recording and waits until the bar draws.
 fn start(s: &mut Session) -> Result<(), String> {
     start_with(s, settings())
@@ -329,11 +341,19 @@ fn restart_records_again_from_scratch() {
         let since = std::time::SystemTime::now();
         let before = ffmpeg_runs(&personal).len();
         start(s)?;
+        // The first recording is the only recording run so far
+        assert_eq!(
+            recording_runs(&personal, before),
+            1,
+            "one recording before the restart"
+        );
         click_bar(s, "rec-restart")?;
-        // 1. A second FFmpeg run starts and the bar records again
+        // 1. A second recording run starts: the restart sets the bar to "Waiting..." before FFmpeg is spawned again. (The plain
+        // run count is no proof: the `-version` and `-encoders` probes plus the first recording already make `before + 3`.)
         wait_for(Duration::from_secs(10), "the restarted run", || {
-            Some(()).filter(|()| ffmpeg_runs(&personal).len() >= before + 2)
+            Some(()).filter(|()| recording_runs(&personal, before) >= 2)
         })?;
+        // The bar records again once the restarted run delivered its first frame (Stop acts only then)
         wait_bar_state(s, "Recording")?;
         // 2. Stop keeps one file and needs no join
         click_bar(s, "rec-stop")?;

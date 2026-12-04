@@ -84,7 +84,10 @@ impl Handler for Router {
             "engine.commands" => self.engine.commands(),
             "engine.execute" => {
                 let id = params["id"].as_str().ok_or("`id` must be a string")?;
-                self.engine.execute(id, params["params"].clone())
+                let answer = self.engine.execute(id, params["params"].clone());
+                // The windows the command opened or closed are drawn before the caller looks at them
+                self.ui.wait_command_effects();
+                answer
             }
             "state.inspect" => self
                 .engine

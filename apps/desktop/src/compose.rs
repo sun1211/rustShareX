@@ -305,7 +305,7 @@ pub fn compose_in(
         Box::new(|_message| {}),
     );
     // The image tools host: Models folder and provider access over the platform
-    let image_tools = crate::image_tools_host::build(&platform, personal);
+    let image_tools = crate::image_tools_host::build(&platform, personal, sandbox);
     // The screen tools: pickers and ruler over the platform capture, the highlighter over the global mouse hook
     let window_options = crate::window_tool_settings::WindowToolSettings::default();
     let picker: Arc<dyn sx_feature_tools_screen::system::WindowPicker> = Arc::new(

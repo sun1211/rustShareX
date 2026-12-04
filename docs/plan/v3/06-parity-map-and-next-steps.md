@@ -325,6 +325,8 @@ Legend used in every diagram below: `✓` works today · `~` built but not prove
 
 ### Stage A · A trustworthy baseline (do first, ½ day)
 
+Status 2026-12-05: A1–A4 done (A4: 8 visual tests not verified), B1–B6 done; C–F not started.
+
 Stage A touches the developer pipeline, not the app:
 
 ```
@@ -340,12 +342,93 @@ Stage A touches the developer pipeline, not the app:
 | A1 | Add the missing `use sx_contracts::flags::{AfterCaptureTasks, AfterUploadTasks};` to the test module | `apps/desktop/src/toolbar_host.rs:293` | `cargo test --workspace --no-fail-fast` exit 0 | **Done.** Exit 0: 509 test binaries, 4,072 passed, 0 failed, 8 ignored |
 | A2 | Fix the 4 `ui-rule` and 97 `comments` violations. `cargo xtask ci` runs `fmt` and `clippy` first, so also fix what they report: `cargo fmt --check` (103 files) and 8 clippy errors in 6 files | files listed by `cargo xtask ui-rule`, `comments`, `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings` (also with `-p sharex-desktop --features e2e`) | all four exit 0 | **Done.** `ui-rule` 0 (228 files), `comments` 0 (1,757 files, 0 baseline), `fmt` 0, clippy 0 on both builds. Formatting added 10 more comment findings, fixed too |
 | A3 | `trace` gives no coverage to `#[ignore]`d tests (`xtask/src/trace/tags.rs`, with tests); delete the `panic!` placeholders (their rows stay in `E2E-REPORT.md`); regenerate `docs/testing-matrix.md` | `xtask/src/trace/tags.rs`; `apps/desktop/tests/e2e/*.rs` | `cargo xtask trace --side e2e` shows the true number | **Done, but the number is 523 gaps, not ≈ 477** (was 333). 316 placeholders removed, not 308 (311 functions + a macro that made 5). Unit gaps 44 → 45 (`F-UP-26`, whose only tests are the loopback-socket suites run with `--ignored`); `trace --enforce` still 0. The committed matrix dated from 2026-11-26 and said 0 everywhere |
-| A4 | The E2E step of `cargo xtask ci` is red: triage or fix the 43 failing tests in 12 suites (list in `E2E-REPORT.md` "Known failures"). They fail the same way on a clean `7f71eb2b`, so they come from the commits of 2026-11-29 (one is a real bug: `-sandbox` creates a `Models` folder) | `apps/desktop/tests/e2e/E2E-REPORT.md` | `cargo xtask ci` exit 0 | **Open.** `ci` passes every step up to the E2E suites; I14 (no `sx-control` in a normal build) holds |
+| A4 | The E2E step of `cargo xtask ci` is red: triage or fix the 43 failing tests in 12 suites (list in `E2E-REPORT.md` "Known failures"). They fail the same way on a clean `7f71eb2b`, so they come from the commits of 2026-11-29 (one is a real bug: `-sandbox` creates a `Models` folder) | `apps/desktop/tests/e2e/E2E-REPORT.md` | `cargo xtask ci` exit 0 | **Done except 8 visual tests (NOT VERIFIED, needs a display ≥ 1200 px wide).** The 43 failures had grown to 100 by 2026-12-04; the final run (2026-12-05) has 549 E2E results: 533 passed, 8 failed (all `visual_editor`), 8 ignored. 92 of the 100 are fixed, 0 new failures. Every `ci` step before E2E passes. `cargo test --workspace` 4,125 passed, 0 failed, 8 ignored; I14 (no `sx-control` in a normal build) holds (count 0). `cargo xtask ci` is still red at its E2E step until those 8 are verified. Details: "Stage A4 result" below |
 
 How A2 and A3 were checked: `ui-rule` and `comments` were run before and after; the new `trace` rule has 6 unit tests (3 failed
 first); the +190 E2E gaps were reproduced by a second, independent script; the E2E failures were compared test by test with a
 clean `7f71eb2b` worktree (43 identical, 6 were a missing `cargo xtask fixtures build-fake-ffmpeg`, 8 were focus-dependent
 flakes that pass when their suite is re-run alone).
+
+#### Stage A4 result (2026-12-05, macOS arm64)
+
+**Method.** The parent ran the baseline and every final run itself. Six Sonnet 5.5 agents (A4-1 … A4-6) made the fixes.
+Each fix was reverted once on purpose to show that its test goes red (break-it check), then restored.
+
+**Baseline** (2026-12-04, HEAD `a94b2981`, `cargo xtask e2e`, 1 h 05 min): 549 results, 441 passed, 100 failed, 8 ignored,
+in 22 suites (plus 2 helper files that the runner ran as suites by mistake). The old note said 43 failures in 12 suites
+(2026-11-29). The number grew because of the commits `e57aa6a7` and `a94b2981` and the environment problems below.
+
+**Final** (2026-12-05, `cargo xtask ci`, 34 min):
+
+- Every step before E2E passes: fmt, clippy (workspace and `--features e2e`), orig-check, layers, boundaries, contracts
+  (32 scanned), duplicates, comments (1,778 files, 0 exceptions), ui-rule (230 files), i18n (2 crates, 32 keys), deny,
+  `trace --check-ports`, `trace --enforce` (788 ids, 0 gaps), status, fixtures, `fixtures --check-oracle`.
+- E2E: 549 results, 533 passed, 8 failed, 8 ignored. 92 of the 100 baseline failures are fixed, 0 new failures.
+- `ci` stops at the E2E step, so its last two steps did not run inside `ci`. They were run separately:
+  `cargo test --workspace` 4,125 passed, 0 failed, 8 ignored; I14
+  `cargo tree -p sharex-desktop -e normal --prefix none | grep -c sx-control` = 0.
+
+**Still failing (8, all `visual_editor`), NOT VERIFIED.** Only one display was online (DELL P2319H, 1080×1920 portrait).
+Five tests (`s-ed-01` … `s-ed-08`) fail with "wrong data size, expected 2763216 got 2764800": the 1200 pt editor window
+is wider than the display. Three differ from their baselines: `s-fx-01` 19.26 %, `s-pin-01` 53.96 %, `s-view-01` 100 %.
+To verify: connect a display at least 1200 px wide, keep the screen unlocked, then run
+`caffeinate -d cargo xtask e2e --suite visual_editor --suite visual_capture --suite capture_overlay`.
+`s-fx-01` now starts with an empty preset list (the reset added in A4-4), so its baseline may need a look.
+
+**Root causes fixed** (the first 10 are app or runner bugs, 11 and 12 are `ci` gates):
+
+| # | Cause | Fix | Where | Tests it fixed |
+|---|---|---|---|---|
+| 1 | The editor re-read the macOS wallpaper (HEIC re-encode, about 0.5 s) on every frame | Ask once per editor session | `features/domain/editor/src/ui/window_host.rs` | `editor_tool_matrix` 3, `editor_background` 1, `editor_effects` 1 |
+| 2 | The runner ran helper modules as suites and did not build the fake FFmpeg | Run only `[[test]]` targets; build `target/fake-ffmpeg` before the suites that use it | `xtask/src/e2e.rs` | `history_support`, `task_support`, `recording_bar` 5 |
+| 3 | `-sandbox` created a `Models` folder | The sandboxed models folder returns none | `features/domain/tools-image/src/real.rs`, `apps/desktop/src/{image_tools_host.rs,compose.rs}` | `app_lifecycle` 1 |
+| 4 | Toolbar windows had no control-channel name; the quick task editor was 640×480 instead of the spec 760×640; the strip menu was clipped in the 48 pt strip (the strip now grows to 240 pt while the menu is open, owner decision pending: keep or separate popup); the editor showed the default list instead of the saved one | Give the windows control-channel names; use the spec size; grow the strip while the menu is open; load the saved list | `apps/desktop/src/e2e.rs`, `crates/shell/src/kinds.rs`, `features/domain/actions-toolbar/src/ui/window.rs` | `shell_quick_windows` 8 |
+| 5 | Record and Cancel on the recorder setup bar, and Cancel in the downloader, sent `null` to `NoParams` commands (the click did nothing) | Send `{}` | `features/domain/recording/src/ui/window.rs` | `recording_setup` |
+| 6 | The control bridge answered clicks and inspect from a tree one frame old; `engine.execute` replied before the window effects ran; `ui.blur` failed when the window closed on blur; root shown/hidden was not reported | Wait for a stable pass, wait for the command effects, treat "closed" as success, report visibility | `crates/control/src/{bridge.rs,router.rs}`, `apps/desktop/src/{app.rs,e2e.rs}` | `recording_bar` (failed about 1 run in 3), `shell_main_window`, `image_viewer_cases` |
+| 7 | A toast opened while the main window was hidden to the tray ended the app (eframe cannot create a window while the root is hidden; egui panic at `context.rs:4714`) | Toast windows are created once, parked invisible, and only shown or hidden later | `crates/shell/src/lib.rs` | `shell_main_window` toast case |
+| 8 | Rows below the fold could not be clicked; the toolbar editor's Add menu was drawn at full height | `ui.clickId` scrolls the node into view (AccessKit ScrollIntoView); the Add menu gets a max height and scrolls (owner menu policy) | `crates/control/src/bridge.rs`, `features/domain/actions-toolbar/src/ui/editor_render.rs` | `shell_quick_windows` c03_c04 |
+| 9 | Borderless options were never saved (wrong settings path `BorderlessWindowSettings.*` instead of `DefaultTaskSettings.ToolsSettings.BorderlessWindowSettings.*`, error swallowed); the e2e build used the real macOS window controller with fake window ids | Correct path; the e2e composition uses the scripted fake for `window_controller` | `apps/desktop/src/{window_tool_settings.rs,lib.rs}` | `tools_system_windows` borderless |
+| 10 | Network monitor window was 760×520 and its buttons were below the window | Spec size 1080×760 (`11-system-tools.md:82`) | `crates/shell/src/kinds.rs` | `tools_system_windows` network monitor |
+| 11 | `cargo xtask contracts`: `TaskRow::new` was not a `const fn` | `const fn new(.., name: String, ..)` | `crates/contracts/src/shared/task_list.rs` (and 2 test call sites) | `ci` gate |
+| 12 | `cargo xtask i18n`: 172 problems. 7 `main-menu-*` keys were removed from `en.ftl` in `e57aa6a7` but kept in 28 locales | The translations are kept under their `taskMenu-*` twin keys | `features/domain/main-window/i18n/*.ftl` | `ci` gate |
+
+**Test-side fixes.** The tests now do what the `$TS` test does; no expected value was relaxed.
+
+- Image effects presets are reset before each test (`$TS` `cov-d-image-effects.test.ts:22`): `cov_d_image_effects` 8,
+  `image_effects_operations` 5, `image_effects_window_cases` 1.
+- Tools jobs are started with `jobs.run`, and the borderless case clicks Toggle before it checks the saved title (as `$TS`
+  and the original do): `tools_system_windows` 5.
+- The recorder setup waits for "Recording" before Stop: `recording_setup` 3.
+- The `recording_bar` restart test waited for nothing and passed with Restart removed. It now counts the real recording
+  runs.
+- The actions-toolbar unit test scrolls to the row before it clicks.
+- Files: `crates/e2e-client/src/effects.rs`, `apps/desktop/tests/e2e/{tools_system_windows,recording_setup,recording_bar}.rs`,
+  `features/domain/actions-toolbar/tests/ui.rs`.
+
+**Environment findings.**
+
+- A sleeping or locked screen breaks every real-window test. The 28 failures in the settings sweeps and the 100 %-diff
+  screenshots were the lock screen. Run E2E under `caffeinate -d` with the screen unlocked.
+- A person using the Mac during a run makes the focus and pointer tests fail.
+- The "suites fail only after other suites" problem of `a94b2981` did not reproduce after fix 6: `shell_main_window`
+  11/11 and `uploads` 8/8, run after `task_toast_actions` and `history_actions`.
+
+**Open, not fixed.**
+
+- (a) The 8 `visual_editor` tests above.
+- (b) Toolbar strip menu: the strip grows to 240 pt, or the menu moves to a separate popup. Owner decision.
+- (c) Minimum window sizes (for example network monitor min 840×620) are not supported by `ViewportSpec`: Stage F (F1).
+- (d) `image_viewer_cases` still waits a fixed 1.5 s for OS focus. It needs a bring-to-front control command (`$TS` uses
+  `page.bringToFront()`).
+- (e) The locale files say "generated by `cargo xtask i18n-import`, do not edit". The importer must learn the
+  `taskMenu-*` names, or the next import undoes fix 12.
+- (f) Flaky unit test `sx-platform native::shell::tests::file_watcher_recursive_on_real_events`: it saw `Created` twice
+  once and passed in the full runs.
+- (g) ActionsToolbarEditor is 640×480, spec S-SHELL-10 says 620×570: Stage F.
+- (h) Two existing `#[ignore]` tests: `cov_d_image_effects` B-30 upload pipeline, and the `image_viewer_cases` thumbnail
+  click.
+- (i) The downloader Cancel button fix has no E2E case.
+- (j) Nothing is committed yet.
 
 ### Stage B · Capture → save → history works like Electron
 
@@ -378,23 +461,28 @@ What happens after the user presses a capture hotkey, and the main window at the
 | B5 | History and image history proven | `history-window.tsx`, `image-history-window.tsx`, `history-actions-service.ts`; `$TS` E2E `history-actions` (18), `history-image` (9), `history-window` (8), `history-append` (3) | `history/src/ui/*`; new `apps/desktop/tests/e2e/history_*.rs` | `list_box`, `virtual_list`, `context_menu` | `cargo xtask e2e --suite history_*` green |
 | B6 | Task queue, toasts and task actions proven | `task-actions-service.ts`, `task-completion.ts`, `notification/toast.tsx`; E2E `task-toast-actions` (17), `task-completion` (11), `task-actions` (9) | `tasks`, `notifications`; add a control hook to click a toast | — | those suites green |
 
-#### Status when work stopped (2026-11-29, macOS arm64)
+#### Status of Stages A and B (written 2026-11-29 when work stopped, updated 2026-12-05, macOS arm64)
 
-Work was stopped on the owner's request in the middle of B4. Each step was done by a Sonnet 5.5 agent and then
-re-checked by the parent: every command below was run again by the parent, not taken from the agent's report.
+On 2026-11-29 work was stopped on the owner's request in the middle of B4. It was resumed and B4–B6 were finished in
+commit `a94b2981` (B1–B3 are in `e57aa6a7`). Each step was done by a Sonnet 5.5 agent and then re-checked by the
+parent: every command below was run again by the parent, not taken from the agent's report.
 
 | Step | State | Evidence (parent's own run) |
 |---|---|---|
 | A1–A3 | **Done, verified** | fmt, clippy (both builds), `ui-rule`, `comments` exit 0; `cargo test --workspace` 0 failed; trace counts no ignored test |
-| A4 | **Open** | 43 E2E tests in 12 suites still fail (list in `E2E-REPORT.md` "Known failures"), so `cargo xtask ci` is red at its E2E step |
-| B2 | **Done, verified** | start-up sends the capability table to `jobs.configure` first; `jobs` E2E 2/2 |
-| B3 | **Done, verified** | `PENDING` empty, `jobs.status` 81 handled; `w3_mac_jobs` 65/65. Also fixed: `StopUploads` now cancels the request in flight (15 s hold, stop lands in ≈ 0.1 s; was 15 s); `uploads` 8/8 |
-| B1 | **Done, verified** | quick task menu and after-capture window asked once per capture, choices apply to this run only, Cancel removes the task (as `$TS` `interactive.ts`); `cov_c_pipeline` 1/1, `interaction_dialogs` 3/3, `pipeline_dialogs` 10/10, `pipeline_windows` 3/3, `pipeline_capture_flags` 16/16 |
-| B4 | **Partial, NOT verified** | stopped mid-edit. The tree compiles (`cargo check --workspace --all-targets` and `-p sharex-desktop --features e2e` exit 0), but no test, gate or E2E was run on it. New files: `features/domain/main-window/src/{task_menu.rs,ui/pictures.rs}`, `libs/menu-model/src/settings.rs` (+ `tests/settings.rs`), `crates/e2e-client/src/main_window.rs`; edits in `apps/desktop`, `main-window`, `menu-model` |
-| B5, B6 | Not started | — |
+| A4 | **Done except 8 visual tests (NOT VERIFIED, needs a display ≥ 1200 px wide)** | final run 2026-12-05: 549 E2E results, 533 passed, 8 failed (all `visual_editor`), 8 ignored; 92 of the 100 baseline failures fixed, 0 new; every `ci` step before E2E passes; `cargo test --workspace` 4,125 passed, 0 failed, 8 ignored. See "Stage A4 result" |
+| B2 | **Done, verified** (`e57aa6a7`; test audit in `a94b2981`) | start-up sends the capability table to `jobs.configure` first; `jobs` E2E 2/2 (2/2 again in the 2026-12-05 run) |
+| B3 | **Done, verified** (`e57aa6a7`; test audit in `a94b2981`) | `PENDING` empty, `jobs.status` 81 handled; `w3_mac_jobs` 65/65 (66 now: `open screenshots folder` was added in B4). Also fixed: `StopUploads` now cancels the request in flight (15 s hold, stop lands in ≈ 0.1 s; was 15 s); `uploads` 8/8 (8/8 again in the 2026-12-05 run) |
+| B1 | **Done, verified** (`e57aa6a7`; test audit in `a94b2981`) | quick task menu and after-capture window asked once per capture, choices apply to this run only, Cancel removes the task (as `$TS` `interactive.ts`); `cov_c_pipeline` 1/1, `interaction_dialogs` 3/3, `pipeline_dialogs` 10/10, `pipeline_windows` 3/3, `pipeline_capture_flags` 16/16 (same counts, all pass, in the 2026-12-05 run) |
+| B4 | **Done, verified (commit `a94b2981`)** | was "Partial, NOT verified" on 2026-11-29. Finished: thumbnail click actions, DisableUpload gate, tray theme follow, `OpenScreenshotsFolder` job (it had no handler), popup widths made level. E2E at the commit: `main_window` 4/4, `shell_tray_menu` 9/9, `shell_main_window` 10/11 (the one failure was the toast-while-hidden bug, fixed in A4 fix 7; 11/11 in the 2026-12-05 run). Gates at the commit: fmt, both clippy builds, `ui-rule`, `comments`, `layers` exit 0 |
+| B5 | **Done, verified (commit `a94b2981`)** | 49 E2E tests ported from the Electron history tests (`history_window` 9, `history_actions` 27, `history_image` 10, `history_append` 3); 7 bugs fixed test-first: a failed import was reported as success, Browse never answered, Remember search off kept the text, suggestions did not reopen, a dropdown in a dialog ignored the choice, scroll was kept on reopen, windows had no ids. `history_actions` 27/27 at the commit; all 53 tests of the 5 `history_*` suites pass in the 2026-12-05 run |
+| B6 | **Done, verified (commit `a94b2981`)** | completion settings reach the toast and the sounds; ten `toast.*` control commands; DeleteFile asks first through the shell Yes/No box; toast buttons share the 320 px width; menus and submenus are capped at the window height and scroll; the recent-tasks list follows the RecentTasks settings and is stored through `recent.persist`; open-result-url, copy-image-dimensions and edit-image actions; ShowMostRecentTaskFirst. E2E at the commit: `task_toast_actions` 20/20, `task_actions` 10/10, `task_completion` 11/11 (same, all pass, in the 2026-12-05 run) |
 
 Numbers after B1–B3 (before the B4 edits): `cargo test --workspace` 4,107 passed, 0 failed, 8 ignored; trace gaps unit
 45, E2E 516 (was 523 after Stage A).
+
+Numbers at `a94b2981` (B4–B6 done, 2026-12-04, from its commit message): `cargo test --workspace` 4,125 passed, 0 failed,
+8 ignored; `trace` e2e 788 ids, 458 with gaps.
 
 **Test rule from the owner (applies from B4 on):** a test exists to prove the feature works, not to raise a count.
 Write the fewest tests that drive the real behaviour (E2E in the running app when the user can see it); unit tests only
@@ -402,21 +490,32 @@ for logic with real branches; no `$TS` port just to tick a report row; every new
 feature is broken** (bypass the implementation, run, see red, restore).
 
 **Found while doing B1–B3, not fixed:**
-- the video and GIF tool jobs ignore the job's file (`$TS` opens the window with it); trim-video / trim-gif task actions are still in `PENDING_ACTIONS`
+- the video and GIF tool jobs ignore the job's file (`$TS` opens the window with it); trim-video / trim-gif task actions are still in `PENDING_ACTIONS`. Still open after B4–B6; belongs to Stage D
 - DisableHotkeys is not saved to the settings, so it does not survive a restart
 - `jobs.configure` never gets `defaultTaskSettings`: a job without task settings uses the schema defaults
 - about 17 jobs have no E2E check (no effect in the Rust app, or no fake): listed in `E2E-REPORT.md` `w3-mac-jobs`
 - `PinToScreenFromScreen` crashes the app now and then ("the user callback was never called"), also before these changes
 - the `%i` file-name counter starts at 2 instead of 1 (`file_name_at` increments twice)
 - the before-upload question uses `AwaitKind::AfterCapture`, so it would open the after-capture window instead of its own
-- the after-capture window's Destinations tab lists no hosts (`list_destination_choices` has no caller)
+- the after-capture window's Destinations tab lists no hosts (`list_destination_choices` has no caller). Still open after B4–B6; C1 needs it
 - the quick task menu is a 320×460 window, not a popup at the cursor as S-SHELL-12 says (Stage F)
 
+**Found while doing B4–B6** (from the `a94b2981` message; the A4 changes do not touch the first three):
+
+- Still open: no test covers the start-up load of the recent-tasks list.
+- Still open: the toast button labels were not seen on a real screenshot.
+- Still open: Delete from a toast deletes the file for good (no Recycle Bin).
+- Closed by A4: "a toast raised while the main window is hidden in the tray quits the app" (A4 fix 7, `shell_main_window` 11/11).
+- Not reproduced after A4: "`shell_main_window` and `uploads` fail when run after other suites" (after A4 fix 6 they pass:
+  11/11 and 8/8).
+
 **Next, in order:**
-1. **Check B4 before going on.** Run the gates and `cargo xtask e2e --suite shell_main_window --suite shell_tray_menu --suite main_window --suite cov_d_main_window --suite task_tiles --suite task_grid_pictures --suite task_drop_remove --suite pipeline_dialogs --suite jobs --suite uploads`, read the diff, apply the break-it check to each new test; then finish B4 (order: tiles and thumbnails → DisableUpload → menu settings and the theme-toggle bug → tray state → macOS menu bar / Dock).
-2. Break-it audit of the B1–B3 tests: remove unit tests that only repeat an E2E test of the same behaviour.
-3. A4: triage and fix the 43 E2E failures so `cargo xtask ci` is green.
-4. B5 (history), then B6 (toasts, task actions).
+1. ~~Check B4 before going on.~~ Done in `a94b2981`.
+2. ~~Break-it audit of the B1–B3 tests.~~ Done in `a94b2981` (test audit).
+3. ~~A4: fix the E2E failures.~~ Done except the 8 visual tests (see "Stage A4 result"); verify those on a display of at least 1200 px.
+4. ~~B5 (history), then B6 (toasts, task actions).~~ Done in `a94b2981`.
+5. Stage C (uploads). The owner decides when to start it.
+6. Then D, E and F.
 
 ### Stage C · Uploads work like Electron
 

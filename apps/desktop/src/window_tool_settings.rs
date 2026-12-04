@@ -10,6 +10,10 @@ use sx_contracts::origin::Origin;
 use sx_feature_tools_screen::system::windows::{BorderlessOptions, OptionsStore};
 use sx_sharex_json::Value;
 
+/// Where the settings document keeps the tools' options (`TaskSettingsTools` of the default task settings); the paths of
+/// the edits and the object `load` reads are relative to it.
+const TOOLS_PATH: &str = "DefaultTaskSettings.ToolsSettings";
+
 /// What the tool reads and the edits not yet sent.
 struct Inner {
     options: BorderlessOptions,
@@ -43,7 +47,8 @@ impl WindowToolSettings {
         std::mem::take(&mut self.lock().writes)
     }
 
-    /// Reads the settings document into the copy; a missing member keeps what the copy has.
+    /// Reads the tools' settings object (`root`, the object at [`TOOLS_PATH`]) into the copy; a missing member keeps
+    /// what the copy has.
     pub fn load(&self, root: &Value) {
         let mut inner = self.lock();
         // Without the options object there is nothing to read
@@ -88,6 +93,8 @@ impl WindowToolSettings {
             }
             // Each edit is its own command; the settings feature debounces the save
             for (path, value) in kept.take_writes() {
+                // The settings feature knows the options only below the tools' settings; a path from the root is refused
+                let path = format!("{TOOLS_PATH}.{path}");
                 // A refused edit is logged by the dispatcher and the document keeps its old value
                 let _ = dispatcher.dispatch(
                     sx_kernel::Request::new("settings.set", Origin::Ui)
@@ -98,7 +105,17 @@ impl WindowToolSettings {
             let view = dispatcher.view();
             // The document can vanish between frames (settings reload); then the copy simply stays as it is
             if let Some(docs) = view.get::<sx_feature_settings::SettingsDocs>() {
-                kept.load(&docs.application);
+                // The tools' settings object, when the document has one (it is nullable): the copy reads its options from it
+                let tools = docs
+                    .application
+                    .as_object()
+                    .and_then(|o| o.get("DefaultTaskSettings"))
+                    .and_then(Value::as_object)
+                    .and_then(|o| o.get("ToolsSettings"));
+                // Without it the copy keeps what it has
+                if let Some(tools) = tools {
+                    kept.load(tools);
+                }
             }
         })
     }

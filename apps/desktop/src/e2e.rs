@@ -233,6 +233,26 @@ pub fn register_editor(hub: sx_feature_editor::EditorHub) {
     let _ = EDITOR.set(hub);
 }
 
+/// The control bridge of this process, set once when the control channel starts.
+static BRIDGE: OnceLock<UiBridge> = OnceLock::new();
+
+/// Tells the control channel the main window was shown or hidden, for `window.state`.
+pub fn note_main_window_visible(visible: bool) {
+    // Without a control channel nothing is told
+    if let Some(bridge) = BRIDGE.get() {
+        bridge.note_main_window_visible(visible);
+    }
+}
+
+/// The toolbar hub of this process, set once when the app is composed.
+static TOOLBAR: OnceLock<Arc<sx_feature_actions_toolbar::ToolbarHub>> = OnceLock::new();
+
+/// Registers the toolbar hub so `app.reset` can close the editors a test left open.
+pub fn register_toolbar(hub: Arc<sx_feature_actions_toolbar::ToolbarHub>) {
+    // A second registration is ignored: the first hub is the one in use
+    let _ = TOOLBAR.set(hub);
+}
+
 /// The pin hub of this process, set once when the app is composed.
 static PIN: OnceLock<sx_feature_pin::PinHub> = OnceLock::new();
 
@@ -506,6 +526,11 @@ fn fakes_extension(fakes: Fakes) -> Extension {
                     hub.finish(active.id, sx_feature_editor::hub::SessionOutcome::Cancelled);
                 }
             }
+            // The toolbar editors a test left open go too: a test that opens one expects the saved list in it
+            if let Some(hub) = TOOLBAR.get() {
+                hub.set_editor(false);
+                hub.set_quick_editor(false);
+            }
             Some(Ok(json!("reset")))
         }
         _ => None,
@@ -570,6 +595,8 @@ pub fn start(
     spawn_parent_watch(env);
     let ui = UiBridge::new();
     ui.install(ctx);
+    // The app tells the bridge when it shows or hides the main window (see `note_main_window_visible`)
+    let _ = BRIDGE.set(ui.clone());
     // The windows a test can address: the main window, the R5-12 toast and pipeline dialogs and the R5-13 settings
     for kind in [
         ViewportKind::Main,
@@ -645,6 +672,10 @@ pub fn start(
         ViewportKind::GifTrimmer,
         ViewportKind::ScrollingCapture,
         ViewportKind::AutoCapture,
+        // The toolbar windows (S-SHELL-09, S-SHELL-10, S-SHELL-13): the strip, its editor and the quick task editor
+        ViewportKind::ActionsToolbar,
+        ViewportKind::ActionsToolbarEditor,
+        ViewportKind::QuickTaskEditor,
     ] {
         ui.name_viewport(kind.id());
     }

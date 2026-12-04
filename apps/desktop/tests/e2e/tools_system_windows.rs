@@ -8,7 +8,7 @@
 use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use sx_e2e_client::editor::{click, fill, text_of};
+use sx_e2e_client::editor::{click, fill, node, text_of};
 use sx_e2e_client::harness::{trigger_job, wait_for};
 use sx_e2e_client::pipeline::read_clipboard;
 use sx_e2e_client::screens::test_ids_in;
@@ -97,7 +97,8 @@ fn count(s: &mut Session, viewport: &str, id: &str) -> usize {
 
 /// Opens a tool through its job and waits for its root control.
 fn open(s: &mut Session, job: &str, viewport: &str, root: &str) -> Result<(), String> {
-    trigger_job(&mut s.client, job, json!({}))?;
+    // A job runs through the jobs feature (`jobs.run`, as a hotkey press does); the engine has no command named after a job
+    trigger_job(&mut s.client, "jobs.run", json!({ "job": job }))?;
     wait_id(s, viewport, root)
 }
 
@@ -233,13 +234,29 @@ fn the_borderless_window_lists_windows_and_saves_its_options() {
         open(s, "BorderlessWindow", "borderless-window", "s-tool-22")?;
         wait_id(s, "borderless-window", "bw-list")?;
         fill(&mut s.client, "borderless-window", "bw-title", "Notes")?;
+        // 1. The Close-after switch is saved at once (Original: BorderlessWindowViewModel.OnAutoCloseWindowChanged -> SaveOptions)
         click(&mut s.client, "borderless-window", "bw-close")?;
+        // 2. The title is saved only by a successful Toggle (Original: BorderlessWindowViewModel.Toggle; `$TS`
+        // window-tools-service.test.ts "remembers the title"): "Notes" matches the window "Notes - Editor". Toggle is
+        // disabled while the title is empty, so wait until the typed title enabled it
+        wait_for(Duration::from_secs(10), "Toggle enabled", || {
+            let toggle = node(&mut s.client, "borderless-window", "bw-toggle")?;
+            (toggle["enabled"] == true).then_some(())
+        })?;
+        click(&mut s.client, "borderless-window", "bw-toggle")?;
         // The options reach ApplicationConfig.json through the settings feature
         let file = s.personal_folder.join("ApplicationConfig.json");
         wait_for(Duration::from_secs(20), "the saved options", || {
             let text = std::fs::read_to_string(&file).ok()?;
-            (text.contains("BorderlessWindowSettings") && text.contains("\"WindowTitle\": \"Notes\""))
-                .then_some(())
+            (text.contains("BorderlessWindowSettings")
+                && text.contains("\"AutoCloseWindow\": true")
+                && text.contains("\"WindowTitle\": \"Notes\""))
+            .then_some(())
+        })
+        // A refused Toggle shows its reason on the error line: name it, it says why the title was not saved
+        .map_err(|e| {
+            let said = text_of(&mut s.client, "borderless-window", "bw-error");
+            format!("{e}; the window's error line says {said:?}")
         })
     });
 }

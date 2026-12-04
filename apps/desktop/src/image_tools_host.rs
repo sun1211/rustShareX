@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use sx_feature_tools_data::ocr::real::{NoRegion, RegionPng};
 use sx_feature_tools_image::host::{ImageToolsHost, ToolsImageIo};
-use sx_feature_tools_image::real::platform_deps;
+use sx_feature_tools_image::real::{PlatformRemoverFiles, platform_deps};
 use sx_platform::bundle::Platform;
 use sx_platform::clipboard::Clipboard;
 use sx_platform::dialogs::{Dialogs, FileDialogOptions};
@@ -104,8 +104,8 @@ impl ToolsImageIo for DesktopImageIo {
 }
 
 /// The image tools host over the real platform; regions arrive with the capture hook (`NoRegion` until then, listed
-/// in the R9-02 handoff). Models live in `<personal>/Models`.
-pub fn build(platform: &Platform, personal: &Path) -> ImageToolsHost {
+/// in the R9-02 handoff). Models live in `<personal>/Models`; a `-sandbox` run (`sandbox`) has no Models folder.
+pub fn build(platform: &Platform, personal: &Path, sandbox: bool) -> ImageToolsHost {
     let io = DesktopImageIo {
         region: Arc::new(NoRegion),
         dialogs: Arc::clone(&platform.dialogs),
@@ -113,11 +113,15 @@ pub fn build(platform: &Platform, personal: &Path) -> ImageToolsHost {
         clipboard: Arc::clone(&platform.clipboard),
         sound: Arc::clone(&platform.sound),
     };
-    let deps = platform_deps(
+    let mut deps = platform_deps(
         Arc::clone(&platform.fs),
         Arc::clone(&platform.http),
         Arc::clone(&platform.secure_store),
         personal,
     );
+    // A sandbox run writes nothing: the Models folder is neither read nor created
+    if sandbox {
+        deps.files = Arc::new(PlatformRemoverFiles::sandboxed(Arc::clone(&platform.fs)));
+    }
     ImageToolsHost::new(Arc::new(deps), Arc::new(io))
 }

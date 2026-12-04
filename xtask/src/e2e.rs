@@ -12,6 +12,10 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 const SUITES: &str = "apps/desktop/tests/e2e";
 /// The report the runner keeps in sync.
 const REPORT: &str = "apps/desktop/tests/e2e/E2E-REPORT.md";
+/// The manifest whose `[[test]]` tables declare the suites.
+const MANIFEST: &str = "apps/desktop/Cargo.toml";
+/// The path a suite uses to find the fake FFmpeg (`cargo xtask fixtures build-fake-ffmpeg` writes it).
+const FAKE_FFMPEG: &str = "target/fake-ffmpeg";
 /// Marker of a row nobody has ported yet.
 const PLACEHOLDER: &str = "(not ported)";
 
@@ -288,14 +292,35 @@ pub fn select(options: &Options, available: &[String]) -> Result<Vec<String>, St
     Ok(chosen)
 }
 
-/// The suite names: every `*.rs` file of the suite folder, sorted.
-fn available_suites() -> Result<Vec<String>, String> {
+/// The names of the `[[test]]` targets of `manifest` whose file is in the suite folder, sorted.
+/// Only these can run with `cargo test --test <name>`; the other files of the folder are helper modules.
+pub fn declared_suites(manifest: &str) -> Result<Vec<String>, String> {
+    let doc: toml::Table = manifest.parse().map_err(|e| format!("{MANIFEST}: {e}"))?;
+    let mut names: Vec<String> = doc
+        .get("test")
+        .and_then(toml::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|target| {
+            // A target without a name or a path is not a suite
+            let name = target.get("name")?.as_str()?;
+            let path = target.get("path")?.as_str()?;
+            // Only the files of the suite folder are suites (`tests/e2e/x.rs` is in `apps/desktop/tests/e2e`)
+            path.starts_with("tests/e2e/").then(|| name.to_owned())
+        })
+        .collect();
+    names.sort();
+    Ok(names)
+}
+
+/// The file stems of the folder's `*.rs` files, sorted.
+fn suite_files() -> Result<Vec<String>, String> {
     let entries = std::fs::read_dir(SUITES).map_err(|e| format!("{SUITES}: {e}"))?;
     let mut names: Vec<String> = entries
         .flatten()
         .filter_map(|e| {
             let path = e.path();
-            // Only Rust files are suites
+            // Only Rust files are candidates
             (path.extension().and_then(|x| x.to_str()) == Some("rs"))
                 .then(|| path.file_stem().and_then(|s| s.to_str()).map(str::to_owned))
                 .flatten()
@@ -303,6 +328,33 @@ fn available_suites() -> Result<Vec<String>, String> {
         .collect();
     names.sort();
     Ok(names)
+}
+
+/// The suites that can run: the `[[test]]` targets of the desktop manifest. A file of the folder that no target
+/// names (`history_support`, `task_support`: modules the suites `mod`) is said once and never run, because
+/// `cargo test --test <it>` can only answer "no test target named".
+fn available_suites() -> Result<Vec<String>, String> {
+    let manifest = std::fs::read_to_string(MANIFEST).map_err(|e| format!("{MANIFEST}: {e}"))?;
+    let declared = declared_suites(&manifest)?;
+    // Files without a target are listed so a forgotten `[[test]]` is not invisible
+    let skipped: Vec<String> = suite_files()?
+        .into_iter()
+        .filter(|name| !declared.contains(name))
+        .collect();
+    // Say it only when there is something to say
+    if !skipped.is_empty() {
+        println!(
+            "xtask e2e: not a [[test]] target of {MANIFEST}, not run: {}",
+            skipped.join(", ")
+        );
+    }
+    Ok(declared)
+}
+
+/// Whether the suite's file names the fake FFmpeg, so the run has to build it first.
+fn needs_fake_ffmpeg(suite: &str) -> bool {
+    // An unreadable file is not a reason to build anything; cargo reports it when it compiles the suite
+    std::fs::read_to_string(format!("{SUITES}/{suite}.rs")).is_ok_and(|text| text.contains(FAKE_FFMPEG))
 }
 
 /// Stops every app a suite left behind (its sessions write their pid into `dir`).
@@ -354,6 +406,10 @@ pub fn run(args: &[String]) -> Result<(), String> {
     // No app, no run
     if !built.success() {
         return Err("the e2e build failed".to_owned());
+    }
+    // 1b. The recording suites spawn the fake FFmpeg, which no cargo build makes: build it from its source
+    if suites.iter().any(|suite| needs_fake_ffmpeg(suite)) {
+        crate::fixtures::build_fake_ffmpeg(Path::new("."))?;
     }
     // Absolute, because the test process runs in the package folder
     let out: PathBuf = std::env::current_dir()

@@ -63,10 +63,10 @@ pub struct TaskRow {
 
 impl TaskRow {
     /// A row with only the fields every task has; the grid fields (file, URLs, status text) start empty.
-    pub fn new(id: TaskId, name: impl Into<String>, phase: TaskPhase, percent: u8) -> Self {
+    pub const fn new(id: TaskId, name: String, phase: TaskPhase, percent: u8) -> Self {
         Self {
             id,
-            name: name.into(),
+            name,
             phase,
             percent,
             data_type: String::new(),

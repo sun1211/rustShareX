@@ -16,6 +16,12 @@ use std::time::{Duration, Instant};
 /// Name of the root viewport in the protocol.
 pub const MAIN: &str = "main";
 
+/// What a request to a window that is not open is answered with.
+const NOT_OPEN: &str = "the window is not open";
+
+/// The longest a lookup waits for a window to draw the pass its last input asked for (a few frames at 60 Hz).
+const STABLE_WAIT: Duration = Duration::from_millis(250);
+
 /// Events queued for one viewport, consumed by that viewport's next pass.
 struct Inject {
     viewport: egui::ViewportId,
@@ -58,6 +64,8 @@ struct Shared {
     // Title-bar close requests `window.close` queued for the main window's next pass
     close_requests: AtomicU64,
     passes: AtomicU64,
+    // Passes of the root window only: the pass that ends is where a closed window leaves the trees
+    root_passes: AtomicU64,
     pending_screenshots: AtomicU64,
 }
 
@@ -149,10 +157,23 @@ impl egui::Plugin for Plugin {
     fn output_hook(&mut self, _ctx: &egui::Context, output: &mut egui::FullOutput) {
         // The pass that ends is the innermost one that began, so a parent never overwrites its child's tree
         let current = self.running.pop().unwrap_or(egui::ViewportId::ROOT);
+        // A window other than the root that is shown as hidden (a parked toast window) is not on screen, so it publishes
+        // no tree and a test sees it as absent
+        let hides_itself = current != egui::ViewportId::ROOT
+            && output
+                .viewport_output
+                .get(&current)
+                .is_some_and(|out| out.builder.visible == Some(false));
+        // The tree the window had while it was shown goes with it
+        if let (true, Ok(mut tree)) = (hides_itself, self.shared.tree.lock()) {
+            tree.remove(&current);
+        }
         // Keep the newest tree of the viewport that just ran
-        if let (Some(update), Ok(mut tree)) =
-            (&output.platform_output.accesskit_update, self.shared.tree.lock())
-        {
+        if let (false, Some(update), Ok(mut tree)) = (
+            hides_itself,
+            &output.platform_output.accesskit_update,
+            self.shared.tree.lock(),
+        ) {
             tree.insert(current, update.nodes.clone());
             // The focused node of the same pass, so a test can ask which control a key reaches
             if let Ok(mut focus) = self.shared.focus.lock() {
@@ -194,6 +215,10 @@ impl egui::Plugin for Plugin {
             }
         }
         self.shared.passes.fetch_add(1, Ordering::SeqCst);
+        // The root pass is over: the windows it did not list are gone from the trees
+        if current == egui::ViewportId::ROOT {
+            self.shared.root_passes.fetch_add(1, Ordering::SeqCst);
+        }
     }
 }
 
@@ -305,6 +330,18 @@ impl UiBridge {
         }
     }
 
+    /// Records that the app showed or hid the native main window.
+    ///
+    /// The app calls it where it sends the command: while the window is hidden eframe runs only the app's logic and
+    /// hands its viewport commands to the OS window without the plugin seeing them, so `window.state` would keep the
+    /// state from before the window was shown again.
+    pub fn note_main_window_visible(&self, visible: bool) {
+        // A poisoned lock keeps the older state
+        if let Ok(mut native) = self.shared.native.lock() {
+            native.visible = visible;
+        }
+    }
+
     /// Passes run so far.
     pub fn passes(&self) -> u64 {
         self.shared.passes.load(Ordering::SeqCst)
@@ -388,6 +425,29 @@ impl UiBridge {
         false
     }
 
+    /// Waits until the root window has ended the pass that follows a command's reply.
+    ///
+    /// The app answers `engine.execute` from the start of a frame and draws the windows later in that frame, so a window
+    /// the command closed is still in the trees until the root pass ends. A lookup right after the reply would find the
+    /// closing window's widgets, and a click on them would be lost. Nothing is waited for while the root window is hidden
+    /// (no pass comes) and the wait is bounded.
+    pub fn wait_command_effects(&self) {
+        // A hidden root window draws nothing, so no pass would end
+        if !self.shared.native.lock().is_ok_and(|n| n.visible) {
+            return;
+        }
+        let from = self.shared.root_passes.load(Ordering::SeqCst);
+        // Make sure a pass comes even when the app is otherwise idle
+        if let Ok(ctx) = self.ctx() {
+            ctx.request_repaint();
+        }
+        let start = Instant::now();
+        // Poll until the root window ended a pass or the bound passes
+        while self.shared.root_passes.load(Ordering::SeqCst) <= from && start.elapsed() < STABLE_WAIT {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
     /// Waits for the pass counter to move past `from`, so a following read sees an injection's effect.
     fn wait_pass(&self, from: u64) {
         let start = Instant::now();
@@ -415,7 +475,7 @@ impl UiBridge {
             || self.shared.delays.lock().is_ok_and(|d| d.contains_key(&viewport));
         // Nothing to wake: fail instead of queueing
         if !alive {
-            return Err("the window is not open".to_owned());
+            return Err(NOT_OPEN.to_owned());
         }
         self.shared
             .inject
@@ -447,13 +507,33 @@ impl UiBridge {
         Ok(())
     }
 
-    /// The centre of the node that `matches` selects, or an error naming what was asked for.
-    fn find(
+    /// Waits until the viewport has drawn the pass its last input asked for.
+    ///
+    /// egui asks for one more pass (a repaint delay of zero) after every pass that had input, and what the app did in
+    /// reaction (a confirmation opening, a menu closing) shows in that pass only. Playwright waits for an element to be
+    /// stable before it acts on it; a lookup that read the tree of the input's own pass would act on the layout from
+    /// before the reaction. The wait is bounded, so a window that animates for ever is still found by its newest tree.
+    fn wait_stable(&self, viewport: egui::ViewportId) {
+        let start = Instant::now();
+        // Poll while the viewport still has a pass queued
+        while start.elapsed() < STABLE_WAIT
+            && self
+                .shared
+                .delays
+                .lock()
+                .is_ok_and(|d| d.get(&viewport).is_some_and(Duration::is_zero))
+        {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    /// The id and the bounds of the node that `matches` selects in the newest tree, or an error naming what was asked for.
+    fn locate(
         &self,
         viewport: egui::ViewportId,
         what: &str,
-        matches: impl Fn(&accesskit::NodeId, &accesskit::Node) -> bool,
-    ) -> Result<egui::Pos2, String> {
+        matches: &impl Fn(&accesskit::NodeId, &accesskit::Node) -> bool,
+    ) -> Result<(accesskit::NodeId, egui::Rect), String> {
         let tree = self
             .shared
             .tree
@@ -461,17 +541,75 @@ impl UiBridge {
             .map_err(|_| "bridge poisoned".to_owned())?;
         // The newest tree of the viewport, then the first node the selector accepts
         let nodes = tree.get(&viewport).ok_or_else(|| "no tree yet".to_owned())?;
-        let (_, node) = nodes
+        let (id, node) = nodes
             .iter()
             .find(|(id, n)| matches(id, n))
             .ok_or_else(|| format!("no node {what}"))?;
         let r = node
             .bounds()
             .ok_or_else(|| format!("node {what} has no bounds"))?;
-        Ok(egui::pos2(
-            ((r.x0 + r.x1) / 2.0) as f32,
-            ((r.y0 + r.y1) / 2.0) as f32,
+        Ok((
+            *id,
+            egui::Rect::from_min_max(
+                egui::pos2(r.x0 as f32, r.y0 as f32),
+                egui::pos2(r.x1 as f32, r.y1 as f32),
+            ),
         ))
+    }
+
+    /// Whether a click at `centre` reaches the widget `id` of the viewport: inside the window, and inside what the
+    /// clip rectangles of its parents (a scroll area, a capped menu) leave of the widget in the last completed pass.
+    fn is_reachable(&self, viewport: egui::ViewportId, id: accesskit::NodeId, centre: egui::Pos2) -> bool {
+        // Without a context there is nothing to scroll
+        let Ok(ctx) = self.ctx() else {
+            return true;
+        };
+        // A point outside the window is reached by no click
+        if !ctx.input_for(viewport, |i| i.content_rect()).contains(centre) {
+            return false;
+        }
+        // The widget is found by the id egui gave its node; a node that is no widget (a label, a group) is clipped by
+        // nothing we can see, so it counts as reachable
+        ctx.viewport_for(viewport, |state| {
+            state
+                .prev_pass
+                .widgets
+                .layers()
+                .flat_map(|(_, rects)| rects.iter())
+                .find(|w| w.id.value() == id.0)
+                .is_none_or(|w| w.interact_rect.contains(centre))
+        })
+    }
+
+    /// The point to click on for the node that `matches` selects, or an error naming what was asked for.
+    ///
+    /// Like Playwright's click: the window is given the time to draw the reaction to the last input, and a node that
+    /// lies below the fold of a scroll area or a capped menu is scrolled into view first.
+    fn find(
+        &self,
+        viewport: egui::ViewportId,
+        what: &str,
+        matches: impl Fn(&accesskit::NodeId, &accesskit::Node) -> bool,
+    ) -> Result<egui::Pos2, String> {
+        self.wait_stable(viewport);
+        let (id, rect) = self.locate(viewport, what, &matches)?;
+        // A node the click can reach is acted on where it is
+        if self.is_reachable(viewport, id, rect.center()) {
+            return Ok(rect.center());
+        }
+        // Otherwise egui scrolls every scroll area around the widget until it shows (the AccessKit action every screen
+        // reader uses), then the lookup runs again on the layout that results
+        self.inject(
+            viewport,
+            vec![egui::Event::AccessKitActionRequest(accesskit::ActionRequest {
+                action: accesskit::Action::ScrollIntoView,
+                target_tree: accesskit::TreeId::ROOT,
+                target_node: id,
+                data: None,
+            })],
+        )?;
+        self.wait_stable(viewport);
+        Ok(self.locate(viewport, what, &matches)?.1.center())
     }
 
     /// Runs a `ui.*` method; `None` when the method is not one of them.
@@ -544,8 +682,12 @@ impl UiBridge {
             "ui.blur" => {
                 // The window loses the focus for one pass, then gets it back so later steps see a focused window
                 self.inject(viewport, vec![egui::Event::WindowFocused(false)])?;
-                self.inject(viewport, vec![egui::Event::WindowFocused(true)])
-                    .map(|()| json!("queued"))
+                // Giving the focus back can find the window gone
+                match self.inject(viewport, vec![egui::Event::WindowFocused(true)]) {
+                    // A window that closed on the blur (the viewer does) has nothing to give the focus back to
+                    Err(error) if error == NOT_OPEN => Ok(json!("queued")),
+                    other => other.map(|()| json!("queued")),
+                }
             }
             "ui.drag" => {
                 let from = egui::pos2(number(&params["from"], "x")?, number(&params["from"], "y")?);
@@ -662,6 +804,9 @@ impl UiBridge {
 
     /// `ui.inspect`: the tree of the addressed viewport, or of every named one when none is given.
     fn inspect(&self, name: &str, viewport: egui::ViewportId) -> Result<Value, String> {
+        // A window that is still drawing the passes its last input asked for (a menu that has just opened is placed on
+        // its second pass) would give coordinates that move before a click on them lands
+        self.wait_stable(viewport);
         // The newest trees of all viewports
         let tree = self
             .shared

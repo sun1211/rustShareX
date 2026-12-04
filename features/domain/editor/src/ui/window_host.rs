@@ -28,6 +28,9 @@ pub struct Link {
     pub host: Arc<EditorHost>,
     /// The wallpaper and the background picture.
     pub background: Arc<dyn BackgroundHost>,
+    /// Whether the host offers the wallpaper, asked once per session: answering reads the wallpaper file, and a
+    /// HEIC one is decoded and re-encoded by the OS (about half a second), which must not happen every frame.
+    pub wallpaper: Option<bool>,
     /// The session on screen.
     pub id: Option<u64>,
     /// The task that waits for it.
@@ -50,6 +53,7 @@ impl EditorWindow {
             hub,
             host,
             background,
+            wallpaper: None,
             id: None,
             task: None,
             download: None,
@@ -70,12 +74,15 @@ impl EditorWindow {
     /// Per frame: sets what the host offers and picks up a waiting session.
     pub(super) fn sync_link(&mut self, ctx: &egui::Context) {
         // An unconnected window has no host to offer
-        let Some(link) = self.link.as_ref() else {
+        let Some(link) = self.link.as_mut() else {
             return;
         };
         self.chrome.can_print = true;
         self.chrome.can_upload = true;
-        self.chrome.can_wallpaper = link.background.offers_wallpaper();
+        // The host is asked once per session; every other frame reuses the answer
+        self.chrome.can_wallpaper = *link
+            .wallpaper
+            .get_or_insert_with(|| link.background.offers_wallpaper());
         self.chrome.recent_files = self.state.core.tool_options().recent_image_files.clone();
         // The settings the host copied in rule the confirmation and the automatic actions
         self.settings = link.hub.settings();
@@ -114,6 +121,8 @@ impl EditorWindow {
         };
         link.id = Some(active.id);
         link.task = active.task;
+        // A new session asks the host about the wallpaper again, so a changed desktop picture is noticed
+        link.wallpaper = None;
         let host = Arc::clone(&link.host);
         // A fresh document keeps the user's tool options
         let options = self.state.core.tool_options().clone();

@@ -8,9 +8,10 @@ use super::quick_render::{Draw as QuickDraw, show_quick};
 use super::strip_model::{Followup, StripState};
 use super::strip_render::{Draw as StripDraw, show_strip};
 use super::widgets::Look;
-use crate::controller::OpenSpec;
+use crate::controller::{OpenSpec, TOOLBAR_HEIGHT, toolbar_width};
 use crate::services::ToolbarHub;
 use egui::{Ui, ViewportCommand, WindowLevel};
+use std::cell::Cell;
 use std::sync::Arc;
 use sx_kernel::ReadView;
 use sx_kernel::i18n::I18n;
@@ -64,11 +65,18 @@ pub fn run_quick_frame(ui: &mut Ui, state: &mut QuickState, theme: &Theme, i18n:
     closed
 }
 
+/// Height of the strip window while the handle's menu is open, in points: the five entries and two dividers of the menu
+/// are drawn inside the window, and the 48-point strip alone would clip them (the original's context menu is a window of
+/// its own).
+const MENU_OPEN_HEIGHT: f32 = 240.0;
+
 /// The actions toolbar strip (S-SHELL-09).
 pub struct ActionsToolbarWindow {
     hub: Arc<ToolbarHub>,
     state: StripState,
     last_pos: Option<(f64, f64)>,
+    /// Whether the window is currently grown to hold the open menu.
+    menu_open: bool,
 }
 
 impl ActionsToolbarWindow {
@@ -78,7 +86,26 @@ impl ActionsToolbarWindow {
             state: StripState::new(Arc::clone(&hub)),
             hub,
             last_pos: None,
+            menu_open: false,
         }
+    }
+
+    /// Grows the window while the handle's menu is open and shrinks it back when the menu closes.
+    fn follow_menu(&mut self, ctx: &egui::Context) {
+        let open = egui::Popup::is_any_open(ctx);
+        // Only a change of the menu's state resizes the window
+        if open == self.menu_open {
+            return;
+        }
+        self.menu_open = open;
+        // The strip keeps its width; only the height changes
+        let height = if open {
+            MENU_OPEN_HEIGHT
+        } else {
+            TOOLBAR_HEIGHT as f32
+        };
+        let width = toolbar_width(&self.hub.strip_state().list) as f32;
+        ctx.send_viewport_cmd(ViewportCommand::InnerSize(egui::vec2(width, height)));
     }
 
     /// Applies what the controller asked of the OS window.
@@ -169,6 +196,8 @@ impl WindowContent for ActionsToolbarWindow {
         if run_strip_frame(ui, &mut self.state, cx.theme, cx.i18n) == Followup::StartDrag {
             ctx.send_viewport_cmd(ViewportCommand::StartDrag);
         }
+        // The menu opened or closed in this frame: the window changes height to fit it
+        self.follow_menu(&ctx);
     }
 
     fn wants_open(&self, _view: &ReadView) -> Option<bool> {
@@ -180,20 +209,21 @@ impl WindowContent for ActionsToolbarWindow {
 pub struct ActionsToolbarEditorWindow {
     hub: Arc<ToolbarHub>,
     state: EditorState,
-    fresh: bool,
+    // Whether the list on show is the saved one; cleared while the window is closed, whoever closed it
+    fresh: Cell<bool>,
 }
 
 impl ActionsToolbarEditorWindow {
     /// Shows the saved list again after a close.
     fn refresh(&mut self) {
         self.state.reload();
-        self.fresh = true;
+        self.fresh.set(true);
     }
 
     /// Closes the editor and marks the next show as a reopen.
     fn finish(&mut self) {
         self.state.close();
-        self.fresh = false;
+        self.fresh.set(false);
     }
 
     /// A window over `hub`.
@@ -201,7 +231,8 @@ impl ActionsToolbarEditorWindow {
         Self {
             state: EditorState::new(Arc::clone(&hub)),
             hub,
-            fresh: true,
+            // The list read here is the one before the settings document loaded: the first opening reads it again
+            fresh: Cell::new(false),
         }
     }
 }
@@ -211,7 +242,7 @@ impl WindowContent for ActionsToolbarEditorWindow {
         let ctx = ui.ctx().clone();
         ctx.send_viewport_cmd(ViewportCommand::Title(cx.i18n.tr("toolbar-editor-title")));
         // A window opened anew shows the saved list
-        if !self.fresh {
+        if !self.fresh.get() {
             self.refresh();
         }
         // The OS close button closes the editor
@@ -222,7 +253,13 @@ impl WindowContent for ActionsToolbarEditorWindow {
     }
 
     fn wants_open(&self, _view: &ReadView) -> Option<bool> {
-        Some(self.hub.editor_open())
+        let open = self.hub.editor_open();
+        // A closed editor forgets its list, so the next opening reads the saved one whoever closed this one (the
+        // Close button, the title bar or a command)
+        if !open {
+            self.fresh.set(false);
+        }
+        Some(open)
     }
 }
 

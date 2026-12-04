@@ -134,7 +134,10 @@ pub fn run(args: &[String]) -> i32 {
         }
         // The fake window list replaces the real one so the overlay snaps to known rectangles
         if let Some(inspector) = scripted {
-            platform.windows = Arc::new(inspector);
+            // One shared instance: the controller must know the same windows the list shows ("window 101"), not the real OS ones
+            let inspector = Arc::new(inspector);
+            platform.windows = inspector.clone();
+            platform.window_controller = inspector;
         }
         // Recording fakes replace the clipboard, the launcher and the sound player so tests can read them
         let fakes = e2e::Fakes {
@@ -450,6 +453,8 @@ fn show(
             e2e::register_editor(editor.clone());
             #[cfg(feature = "e2e")]
             e2e::register_pin(pin.clone());
+            #[cfg(feature = "e2e")]
+            e2e::register_toolbar(Arc::clone(&toolbar.hub));
             #[cfg(feature = "e2e")]
             e2e::register_viewer(viewer.clone());
             #[cfg(feature = "e2e")]

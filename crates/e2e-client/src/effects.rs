@@ -49,8 +49,25 @@ pub fn wait_no_id(client: &mut Client, id: &str) -> Result<(), String> {
     }
 }
 
+/// Resets the stored presets to one empty preset (`$TS` cov-d-image-effects `beforeEach`: `imageEffectPresets: []`,
+/// `selectedImageEffectPreset: 0`). A fresh profile holds the original ShareX preset, whose effects change the size of the preview.
+pub fn reset_presets(client: &mut Client) -> Result<(), String> {
+    // An empty list is read as one empty preset, so the preview of the sample keeps its own size
+    set_presets(client, json!([]))?;
+    // The first preset is the selected one
+    crate::editor::set_setting(
+        client,
+        "DefaultTaskSettings.ImageSettings.SelectedImageEffectPreset",
+        json!(0),
+    )
+}
+
 /// Opens the tool on a generated 720 × 480 picture (the Rust window has no built-in sample) and waits for its first preview.
+/// The presets are reset first, so the first preview is the plain 720 × 480.
 pub fn open_tool(s: &mut Session) -> Result<(), String> {
+    // 1. One empty preset (see `reset_presets`); the window reads the presets when it opens
+    reset_presets(&mut s.client)?;
+    // 2. Open the window on the sample
     open_tool_sized(s, "720", "480")
 }
 
