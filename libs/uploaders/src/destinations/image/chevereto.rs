@@ -4,7 +4,7 @@
 
 use serde_json::Value;
 
-use crate::destinations::common::{flag, force_prefix, non_empty, setting, try_parse_json};
+use crate::destinations::common::{fix_url_prefix, flag, non_empty, setting, try_parse_json};
 use crate::destinations::{Env, Uploaded};
 use crate::request::FileOptions;
 use crate::types::ConfigSource;
@@ -17,8 +17,8 @@ pub fn check_config(config: &dyn ConfigSource) -> bool {
 
 /// Original: `Upload`.
 pub fn upload(env: &Env<'_>, file_name: &str, data: &[u8]) -> Uploaded {
-    // The address may be typed without a scheme
-    let url = force_prefix(setting(env.config, "CheveretoUploader.UploadURL"), "https://");
+    // Original `Chevereto.cs:69` `URLHelpers.FixPrefix`: a known scheme the user typed stays, only a missing one gets `https://`
+    let url = fix_url_prefix(setting(env.config, "CheveretoUploader.UploadURL"));
     let args = vec![
         (
             "key".to_owned(),
