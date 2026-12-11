@@ -257,6 +257,27 @@ fn follow_name_patterns(pipe: &Pipeline, previous: Option<&Value>, config: &Valu
     pipe.configure(settings);
 }
 
+/// The stored `%i` counter of the document (`NameParserAutoIncrementNumber`), `None` when the document lacks it or it is not a
+/// whole number.
+fn name_counter(root: &Value) -> Option<i64> {
+    root.get("NameParserAutoIncrementNumber").and_then(Value::as_i64)
+}
+
+/// Takes the `%i` counter of the document over into the pipeline that names the captures (original: `TaskHelpers.GetFileName`
+/// seeds the `NameParser` with `NameParserAutoIncrementNumber`; `$TS` `nameFor`). Like the patterns, it is read at the first
+/// document and when it differs from the last one followed; the pipeline itself saves every number it uses back into the
+/// document, and takes no change of the document that is only that.
+fn follow_name_counter(pipe: &Pipeline, previous: Option<&Value>, config: &Value) {
+    // A document without the counter keeps the one the pipeline holds
+    let Some(number) = name_counter(config) else {
+        return;
+    };
+    // A first reading, or a number that differs from the last document's
+    if previous.and_then(name_counter) != Some(number) {
+        pipe.follow_counter(number);
+    }
+}
+
 /// Takes the members of the application document `config` over into the upload step. A member that differs from the one
 /// in `previous` (the document the last call followed) is set; with no `previous` every member is. A member that did
 /// not change keeps the value the step holds, so a command that set it (`tasks.configure_upload`) stays in force until
@@ -264,6 +285,7 @@ fn follow_name_patterns(pipe: &Pipeline, previous: Option<&Value>, config: &Valu
 pub fn follow_document(pipe: &Pipeline, previous: Option<&Value>, config: &Value) {
     // The capture names do not depend on the upload step
     follow_name_patterns(pipe, previous, config);
+    follow_name_counter(pipe, previous, config);
     // Without the upload step there is nothing to set
     let Some(up) = pipe.upload_pipeline() else {
         return;

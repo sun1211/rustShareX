@@ -1190,6 +1190,19 @@ command!(
                 params: json!({ "file": link }),
             });
         }
+        // The `%i` counter a name of this step moved on goes into the application settings, which the settings feature saves
+        // after a pause (Original: `TaskHelpers.GetFileName` writes `NameParser.AutoIncrementNumber` to
+        // `NameParserAutoIncrementNumber`; `$TS` `image-task-service.ts`). A step that made no name leaves it alone.
+        if let Some(number) = deps(ctx)?.pipeline.counter_to_save() {
+            ctx.enqueue(CommandRequest {
+                id: "settings.set".into(),
+                params: json!({
+                    "section": "application",
+                    "path": "NameParserAutoIncrementNumber",
+                    "value": number,
+                }),
+            });
+        }
         // The accepted question of a batch (S-PIPE-06) starts the other files, one upload task each
         for file in p.report.patch.start_files.iter().flatten() {
             ctx.enqueue(upload_file_request(file, &[]));

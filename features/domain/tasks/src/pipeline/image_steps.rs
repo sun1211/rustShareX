@@ -11,8 +11,8 @@ use sx_beautify::{ThumbnailSettings, create_thumbnail};
 use sx_codecs::{JpegOptions, JpegSubsampling, PngOptions, encode_jpeg, encode_png, prepare_image};
 use sx_contracts::flags::FileExistAction;
 use sx_name_pattern::{
-    NameParserContext, NameParserType, NamePlatform, NamingClock, NamingEnv, NamingSettings, PatternRandom,
-    get_file_name, name_clock_at, parse_name_pattern,
+    FileNameResult, NameParserContext, NameParserType, NamePlatform, NamingClock, NamingEnv, NamingSettings,
+    PatternRandom, get_file_name, name_clock_at, parse_name_pattern,
 };
 use sx_pipeline_plan::{
     FileExistsDecision, FileExistsOutcome, PathParts, THUMBNAIL_JPEG_QUALITY, resolve_existing_file,
@@ -182,10 +182,9 @@ impl Pipeline {
         let _ = self.launcher.open_path(Path::new(&folder));
     }
 
-    /// A name from the pattern with the extension `ext`; the `%i` counter moves on.
+    /// A name from the pattern with the extension `ext`; the `%i` counter moves on when the pattern holds an increment token.
     pub(crate) fn file_name(&self, ext: &str, window: Option<(String, String)>) -> Result<String, String> {
-        let counter = self.next_counter();
-        self.file_name_at(ext, window, counter)
+        self.name_with_counter(|counter| self.file_name_at(ext, window, counter))
     }
 
     /// The name the next capture would get, shown in a window: the `%i` counter does not move (`$TS` reads the counter
@@ -195,16 +194,19 @@ impl Pipeline {
         ext: &str,
         window: Option<(String, String)>,
     ) -> Result<String, String> {
+        // The number the parser returns is dropped: looking at a name does not use it up
         self.file_name_at(ext, window, self.peek_counter())
+            .map(|named| named.file_name)
     }
 
-    /// A name from the pattern with the extension `ext`; the parser numbers it one past `counter`, the stored counter.
+    /// A name from the pattern with the extension `ext`; the parser numbers it one past `counter`, the stored counter, and
+    /// returns the counter to store.
     fn file_name_at(
         &self,
         ext: &str,
         window: Option<(String, String)>,
         counter: i64,
-    ) -> Result<String, String> {
+    ) -> Result<FileNameResult, String> {
         let settings = self.settings();
         self.file_name_of(
             settings.name_pattern,
@@ -215,15 +217,16 @@ impl Pipeline {
         )
     }
 
-    /// A name from `pattern` (no window pattern) with the extension `ext`; the `%i` counter moves on. The upload of a file
-    /// under `FileUploadUseNamePattern` is named like this.
+    /// A name from `pattern` (no window pattern) with the extension `ext`; the `%i` counter moves on when the pattern holds
+    /// an increment token. The upload of a file under `FileUploadUseNamePattern` is named like this.
     pub(crate) fn pattern_file_name(&self, pattern: &str, ext: &str) -> Result<String, String> {
-        let counter = self.next_counter();
-        self.file_name_of(pattern.to_owned(), String::new(), ext, None, counter)
+        self.name_with_counter(|counter| {
+            self.file_name_of(pattern.to_owned(), String::new(), ext, None, counter)
+        })
     }
 
     /// A name from the two patterns (the second is for a captured window) with the extension `ext`; the parser numbers it
-    /// one past `counter`, the stored counter.
+    /// one past `counter`, the stored counter, and returns the counter to store.
     fn file_name_of(
         &self,
         pattern: String,
@@ -231,7 +234,7 @@ impl Pipeline {
         ext: &str,
         window: Option<(String, String)>,
         counter: i64,
-    ) -> Result<String, String> {
+    ) -> Result<FileNameResult, String> {
         // The file name is the only per-platform part of the environment.
         let env = NamingEnv {
             clock: &NameClock(Arc::clone(&self.clock)),
@@ -260,7 +263,6 @@ impl Pipeline {
             ..sx_name_pattern::NamingMetadata::default()
         });
         get_file_name(&env, &naming, counter, Some(ext), metadata.as_ref(), &mut random)
-            .map(|r| r.file_name)
             .map_err(|_| "The file name could not be built".to_owned())
     }
 
