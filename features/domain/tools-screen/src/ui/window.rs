@@ -74,7 +74,7 @@ impl ColorWindow {
 impl WindowContent for ColorWindow {
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         let ctx = ui.ctx().clone();
-        ctx.send_viewport_cmd(ViewportCommand::Title(cx.i18n.tr("cp-title")));
+        send_title(&ctx, cx.i18n.tr("cp-title"));
         // The OS close button closes the window (a dialog answers Cancel)
         if ctx.input(|i| i.viewport().close_requested()) {
             return push_run(&ctx, cx, "tools_screen.color.close", json!({}));
@@ -347,7 +347,7 @@ impl MouseHighlighterWindow {
 impl WindowContent for MouseHighlighterWindow {
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         let ctx = ui.ctx().clone();
-        ctx.send_viewport_cmd(ViewportCommand::Title(cx.i18n.tr("mh-window-title")));
+        send_title(&ctx, cx.i18n.tr("mh-window-title"));
         // The OS close only closes the window; the highlighting keeps running
         if ctx.input(|i| i.viewport().close_requested()) {
             return push_run(&ctx, cx, "tools_screen.highlighter.close", json!({}));
@@ -418,4 +418,16 @@ fn cover_display(builder: ViewportBuilder, host: &ScreenToolsHost) -> ViewportBu
         .with_resizable(false)
         .with_position(egui::pos2(left, top))
         .with_inner_size(egui::vec2(width, height))
+}
+
+/// Sends the window title only when the OS window does not show it yet: every viewport command asks egui for another
+/// frame, so a title sent on every frame would keep the window from ever going idle.
+fn send_title(ctx: &egui::Context, title: String) {
+    // The title the OS window had when this pass began (also right after a window was reopened)
+    let shown = ctx.input(|i| i.viewport().title.clone());
+    // A window that already shows the title needs no command
+    if shown.as_deref() == Some(title.as_str()) {
+        return;
+    }
+    ctx.send_viewport_cmd(ViewportCommand::Title(title));
 }

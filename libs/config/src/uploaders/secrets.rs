@@ -2,7 +2,9 @@
 //!
 //! Secrets never go into the settings JSON; they are stored in the `SecureStore` under `<scope>.<path>` keys. Paths
 //! use the JSON keys, list items are `[i]` (`uploaders.FTPAccountList[0].Password`). Only non-empty secrets are stored.
-//! Ported from: `$TS packages/core/src/features/settings/secrets.ts`.
+//! In a dictionary secret (the headers, parameters and arguments of a custom uploader) only the entries whose name looks
+//! like a credential are stored; every other entry stays in the JSON with its value.
+//! Ported from: `$TS packages/core/src/features/settings/secrets.ts` and `custom-uploader/secrets.ts`.
 use crate::class;
 use crate::codec::{decode_class, default_value};
 use crate::error::ConfigError;
@@ -13,7 +15,7 @@ use sx_sharex_json::{Object, Value, WriteOptions, read_json, write_json};
 /// The settings tree without its secrets, and the secrets by store key.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Split {
-    /// The tree with every stored secret blanked (empty text, default object, empty dictionary).
+    /// The tree with every stored secret blanked (empty text, default object, a dictionary without its secret entries).
     pub public: Value,
     /// Store key → secret (text, or JSON text for object and dictionary secrets).
     pub secrets: BTreeMap<String, String>,
@@ -22,6 +24,17 @@ pub struct Split {
 /// The class of a name, or the error for an unknown one.
 fn class_of(name: &str) -> Result<&'static Class, ConfigError> {
     class(name).ok_or_else(|| ConfigError::UnknownClass(name.to_owned()))
+}
+
+/// Whether a dictionary entry name looks like a credential: `Authorization`, `*token*`, `*key*`, `*secret*`,
+/// `*password*`, case-insensitive.
+// Ported: $TS custom-uploader/secrets.ts `isSecretName`; a private copy of `sx_sxcu::secrets::is_secret_name`
+// because `libs/config` may not depend on `libs/sxcu` (xtask/layers.toml).
+fn is_secret_name(name: &str) -> bool {
+    let lower = name.to_lowercase();
+    ["authorization", "token", "key", "secret", "password"]
+        .iter()
+        .any(|word| lower.contains(word))
 }
 
 /// The settings class a list or object type refers to.
@@ -148,10 +161,32 @@ fn split_secret_field(
             secrets.insert(key_path.to_owned(), write_json(object, WriteOptions::default())?);
             Some(default_value(name)?)
         }
-        // A dictionary secret (headers, parameters) is stored as JSON unless empty
-        (Ty::Dict(_), Value::Object(entries)) if entries.iter().next().is_some() => {
-            secrets.insert(key_path.to_owned(), write_json(member, WriteOptions::default())?);
-            Some(Value::Object(Object::new()))
+        // A dictionary secret (headers, parameters, arguments): only the credential-named entries with a text value are
+        // stored (as JSON); the other entries stay in the public dictionary ($TS custom-uploader/secrets.ts)
+        (Ty::Dict(_), Value::Object(entries)) => {
+            let mut stored = Object::new();
+            let mut kept = Object::new();
+            // Each entry goes to the store or stays public
+            for (name, value) in entries.iter() {
+                // A credential name with a non-empty text value is secret
+                let secret = matches!(value, Value::String(text) if !text.is_empty()) && is_secret_name(name);
+                // Other names, empty values and non-text values stay public
+                if secret {
+                    stored.insert(name, value.clone());
+                } else {
+                    kept.insert(name, value.clone());
+                }
+            }
+            // Nothing secret in the dictionary leaves it as it is
+            if stored.is_empty() {
+                None
+            } else {
+                secrets.insert(
+                    key_path.to_owned(),
+                    write_json(&Value::Object(stored), WriteOptions::default())?,
+                );
+                Some(Value::Object(kept))
+            }
         }
         // Nothing secret in it
         _ => None,
@@ -173,6 +208,23 @@ pub fn join_secrets(
     let mut value = public.clone();
     join_into(class_of(class_name)?, &mut value, scope, secrets)?;
     Ok(value)
+}
+
+/// The public dictionary plus the stored secret entries (a stored entry wins over a plain one of the same name).
+fn merge_entries(public: Option<&Value>, stored: Value) -> Value {
+    // The plain entries are the base; a missing or non-object public member starts empty
+    let mut merged = match public {
+        Some(Value::Object(plain)) => plain.clone(),
+        _ => Object::new(),
+    };
+    // The stored entries are added after the plain ones
+    if let Value::Object(entries) = &stored {
+        // A stored entry replaces a plain one of the same name
+        for (name, value) in entries.iter() {
+            merged.insert(name, value.clone());
+        }
+    }
+    Value::Object(merged)
 }
 
 /// Restores the secrets of one object, descending into nested classes.
@@ -197,8 +249,8 @@ fn join_into(
                 let restored = match &field.ty {
                     // Object secrets were stored as JSON and are normalised on the way back
                     Ty::Object(name) => decode_class(name, &read_json(text)?)?.value,
-                    // Dictionary secrets are plain JSON
-                    Ty::Dict(_) => read_json(text)?,
+                    // Dictionary secrets are JSON holding only the secret entries: they join the public dictionary
+                    Ty::Dict(_) => merge_entries(object.get(field.key), read_json(text)?),
                     // Everything else is text
                     Ty::Bool
                     | Ty::Int

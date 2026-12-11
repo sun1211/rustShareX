@@ -233,6 +233,89 @@ fn a_missing_secret_leaves_the_empty_public_value_and_empty_dict_and_object_secr
     );
 }
 
+/// The `(name, value)` entries of a dictionary member of the first custom uploader, by name.
+fn custom_entries(config: &Value, group: &str) -> BTreeMap<String, String> {
+    let item = &at(config, "CustomUploadersList").as_array().unwrap()[0];
+    // Text values only: the test dictionaries hold nothing else
+    at(item, group)
+        .as_object()
+        .unwrap()
+        .iter()
+        .map(|(name, value)| (name.to_owned(), value.as_str().unwrap().to_owned()))
+        .collect()
+}
+
+/// Covers: [FS-09-08] [F-SET-19]
+#[test]
+fn custom_uploader_dictionaries_keep_ordinary_entries_in_the_json_and_move_only_credential_names() {
+    // Ported: $TS custom-uploader/secrets.ts `isSecretName` = /authorization|token|key|secret|password/i, non-empty only
+    // Flow: docs/flow/09-custom-uploader.md "Secrets in .sxcu": all other values stay in the JSON
+    let mut item = default_value("CustomUploaderItem").unwrap();
+    let mut headers = sx_sharex_json::Object::new();
+    headers.insert("Authorization", Value::from("Bearer a"));
+    headers.insert("X-Client", Value::from("c"));
+    // A credential name with an empty value is not secret (nothing to protect)
+    headers.insert("X-Api-Key", Value::from(""));
+    set(&mut item, "Headers", Value::Object(headers));
+    let mut parameters = sx_sharex_json::Object::new();
+    parameters.insert("my_token", Value::from("t"));
+    parameters.insert("album", Value::from("e2e"));
+    set(&mut item, "Parameters", Value::Object(parameters));
+    let mut config = default_value("UploadersConfig").unwrap();
+    set(&mut config, "CustomUploadersList", Value::Array(vec![item]));
+
+    let split = split_secrets("UploadersConfig", &config, "uploaders").unwrap();
+
+    // The public JSON keeps the ordinary and the empty entries, and holds neither credential value
+    let text = encode_text(&split.public).unwrap();
+    assert!(!text.contains("Bearer a"), "{text}");
+    assert!(!text.contains("\"t\""), "{text}");
+    assert_eq!(
+        custom_entries(&split.public, "Headers"),
+        BTreeMap::from([
+            ("X-Api-Key".to_owned(), String::new()),
+            ("X-Client".to_owned(), "c".to_owned()),
+        ])
+    );
+    assert_eq!(
+        custom_entries(&split.public, "Parameters"),
+        BTreeMap::from([("album".to_owned(), "e2e".to_owned())])
+    );
+    // Only the credential entries are stored, one JSON text per dictionary
+    assert_eq!(
+        split.secrets.keys().map(String::as_str).collect::<Vec<_>>(),
+        [
+            "uploaders.CustomUploadersList[0].Headers",
+            "uploaders.CustomUploadersList[0].Parameters",
+        ]
+    );
+    // The stored header text holds the credential and nothing ordinary
+    let stored_headers = &split.secrets["uploaders.CustomUploadersList[0].Headers"];
+    assert!(
+        stored_headers.contains("Authorization") && stored_headers.contains("Bearer a"),
+        "{stored_headers}"
+    );
+    assert!(!stored_headers.contains("X-Client"), "{stored_headers}");
+
+    // Joining restores all five entries with their values
+    let joined = join_secrets("UploadersConfig", &split.public, "uploaders", &split.secrets).unwrap();
+    assert_eq!(
+        custom_entries(&joined, "Headers"),
+        BTreeMap::from([
+            ("Authorization".to_owned(), "Bearer a".to_owned()),
+            ("X-Api-Key".to_owned(), String::new()),
+            ("X-Client".to_owned(), "c".to_owned()),
+        ])
+    );
+    assert_eq!(
+        custom_entries(&joined, "Parameters"),
+        BTreeMap::from([
+            ("album".to_owned(), "e2e".to_owned()),
+            ("my_token".to_owned(), "t".to_owned()),
+        ])
+    );
+}
+
 /// Covers: [F-SET-19]
 #[test]
 fn an_unknown_class_is_an_error_and_a_split_value_still_decodes_cleanly() {

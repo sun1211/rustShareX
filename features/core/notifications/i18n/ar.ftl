@@ -9,3 +9,5 @@ toast-action-open_folder = فتح مجلد
 toast-action-open_url = فتح URL
 toast-action-pin = تثيبت على الشاشة
 toast-action-upload = رفع
+toast-confirm-delete_file-message = هل تريد حذف هذا الملف؟
+toast-confirm-delete_file-title = تأكيد حذف ملف

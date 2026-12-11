@@ -9,3 +9,5 @@ toast-action-open_folder = เปิดโฟลเดอร์
 toast-action-open_url = เปิด URL
 toast-action-pin = ปักหมุดบนหน้าจอ
 toast-action-upload = อัปโหลด
+toast-confirm-delete_file-message = คุณต้องการลบไฟล์นี้จริงหรือไม่
+toast-confirm-delete_file-title = ไฟล์ ลบ การยืนยัน

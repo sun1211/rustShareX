@@ -2,18 +2,23 @@
 //! cache a setting are told to re-read it.
 //!
 //! Original: `ApplicationSettingsRuntime.ApplyCore`. Ported from: `$TS apps/desktop/src/main/runtime-settings-host.ts` and
-//! `packages/core/src/features/settings/runtime-apply.ts`. The proxy, URL encoding, clipboard, EXIF, browser, recent
-//! colours, dev mode and taskbar progress are read on every use and need no applier. Rust-only addition: the
+//! `packages/core/src/features/settings/runtime-apply.ts`. The URL encoding, clipboard, EXIF, browser, recent
+//! colours, dev mode and taskbar progress are read on every use and need no applier. The proxy is read by the HTTP client
+//! on every request in the original; here the client is rebuilt when the proxy changes ([`proxy_url`], [`frame_hook`]), and
+//! the simultaneous upload limit goes to the task queue the same way. Rust-only addition: the
 //! `screenshots` subsystem hands the pipeline its save folder (the original reads `ScreenshotsFolder` per capture) and
 //! the quick task presets of the menu the pipeline asks, and the toast, sound and toast-text settings of a finished task.
 
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
+use sx_contracts::origin::Origin;
+use sx_feature_tasks::pipeline::upload::follow_document;
+use sx_kernel::Request;
 
 /// The subsystems an edit can touch, in the order `ApplyCore` runs them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Subsystem {
-    /// `ProxySettings` (read per request).
+    /// `ProxySettings` (the frame hook hands them to the HTTP client).
     Proxy,
     /// `UrlEncodeIgnoreEmoji` (read per use).
     UrlEncoding,
@@ -274,6 +279,67 @@ fn text<'a>(config: &'a Value, key: &str) -> &'a str {
     config.get(key).and_then(Value::as_str).unwrap_or_default()
 }
 
+/// `text` as the user-info part of a URL: letters, digits and `-._~` stay, every other UTF-8 byte becomes `%XX` (the HTTP client
+/// decodes it once, so a `:` or `@` in a password cannot end the user-info early).
+fn escape_userinfo(text: &str) -> String {
+    let mut out = String::new();
+    // One byte at a time: the unreserved ones pass, the others are written in hex
+    for byte in text.bytes() {
+        // An unreserved byte is written as it is, any other as `%` and two hex digits
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
+            out.push(char::from(byte));
+        } else {
+            out.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    out
+}
+
+/// The proxy the document's `ProxySettings` name as a URL (`http://[user[:password]@]host:port`); `None` for no proxy: the
+/// method is not `Manual`, the host is empty or the port is not 1 to 65535 (original: `ProxyInfo.IsValidProxy`; `$TS`
+/// `proxyFor`). The method `Automatic` (the system's choice) has no producer yet and goes direct. The URL can hold the
+/// password: it is handed to the HTTP client and never logged (convention §13).
+pub fn proxy_url(config: &Value) -> Option<String> {
+    let proxy = config.get("ProxySettings")?;
+    // Only a hand-written proxy is used here
+    if text(proxy, "ProxyMethod") != "Manual" {
+        return None;
+    }
+    let host = text(proxy, "Host").trim();
+    // A proxy needs a host and a port that exists
+    let port = proxy
+        .get("Port")
+        .and_then(Value::as_u64)
+        .filter(|port| (1..=65535).contains(port))?;
+    // Without a host there is no proxy
+    if host.is_empty() {
+        // Going direct
+        return None;
+    }
+    // Only a user name makes the proxy ask for credentials (`$TS`: the Basic header needs a name); the password may be empty
+    let user = text(proxy, "Username");
+    // No user name: no credentials in the URL
+    let credentials = if user.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "{}:{}@",
+            escape_userinfo(user),
+            escape_userinfo(text(proxy, "Password"))
+        )
+    };
+    Some(format!("http://{credentials}{host}:{port}"))
+}
+
+/// The most tasks that run at once (`UploadLimit`; 0 is no limit): a missing, negative or non-number setting is no limit.
+fn upload_limit(config: &Value) -> usize {
+    config
+        .get("UploadLimit")
+        .and_then(Value::as_i64)
+        .and_then(|limit| usize::try_from(limit).ok())
+        .unwrap_or(0)
+}
+
 /// The screenshots root (original: `AppPaths.ScreenshotsParentFolder`): the custom path, the secondary one when the
 /// primary is missing, else `<personal>/Screenshots`.
 pub fn screenshots_root(config: &Value, personal: &Path, exists: &dyn Fn(&Path) -> bool) -> PathBuf {
@@ -305,11 +371,27 @@ pub fn screenshots_root(config: &Value, personal: &Path, exists: &dyn Fn(&Path) 
 /// It runs every frame, compares the document with the last one it applied, and applies the difference (everything on
 /// the first non-empty document). Only the pipeline's save folder and quick task presets have a live applier so far;
 /// the tray, menus, updater, hotkey and recent-task appliers have no setting-driven state in this build yet.
+///
+/// The same change also hands the upload members of the document (after-upload flags, URL rewrites, the shortener and
+/// sharing choices, the extension lists, filters, retries, name pattern and early copy) to the upload step, together
+/// with the previous document, so a member that did not change keeps what `tasks.configure_upload` set.
+///
+/// Two more settings reach their holders the same way: `UploadLimit` goes to the task queue (`tasks.configure`, which also
+/// starts the queued tasks a raised limit lets through) and `ProxySettings` to the HTTP client `http` that every feature
+/// sends through.
+///
+/// Original: `WorkerTask` reads `TaskSettings` when it starts. Ported from: `$TS upload-service.ts` (`taskSettings.*`).
 pub fn frame_hook(
     pipeline: std::sync::Arc<sx_feature_tasks::pipeline::Pipeline>,
     personal: PathBuf,
-    mut log: Box<dyn FnMut(&str)>,
+    http: std::sync::Arc<crate::upload_host::ProxiedHttp>,
+    log: Box<dyn FnMut(&str)>,
 ) -> crate::app::FrameHook {
+    // The host's log and the hook's own reports (a proxy that cannot be used) are the same sink
+    let log = std::rc::Rc::new(std::cell::RefCell::new(log));
+    let host_log = std::rc::Rc::clone(&log);
+    // The upload step follows the document through this handle; the screenshots applier below owns the other one
+    let upload_pipeline = std::sync::Arc::clone(&pipeline);
     let deps = Deps {
         tray: Box::new(|| {}),
         menus: Box::new(|| {}),
@@ -331,10 +413,13 @@ pub fn frame_hook(
             Ok(())
         }),
         no_hotkeys: false,
-        log: Box::new(move |message| log(message)),
+        log: Box::new(move |message| (host_log.borrow_mut())(message)),
     };
     let mut host = RuntimeSettingsHost::new(deps, Value::Null);
     let mut applied: Option<Value> = None;
+    // What the hook last handed to the HTTP client and to the task queue; nothing before the first document
+    let mut proxy_sent: Option<Option<String>> = None;
+    let mut limit_sent: Option<usize> = None;
     Box::new(move |dispatcher| {
         // The settings slice is absent until the catalog loads
         let view = dispatcher.view();
@@ -355,10 +440,37 @@ pub fn frame_hook(
         match &applied {
             // Unchanged since the last frame
             Some(last) if *last == config => {}
-            // The first document: apply everything
-            None => host.apply_all(&config),
-            // An edit: apply what differs
-            Some(_) => host.on_edit(Edit::Application, &config),
+            // The first document: apply everything, and the upload step takes every member
+            None => {
+                follow_document(&upload_pipeline, None, &config);
+                host.apply_all(&config);
+            }
+            // An edit: apply what differs, and the upload step takes the members that differ from the last document
+            Some(last) => {
+                follow_document(&upload_pipeline, Some(last), &config);
+                host.on_edit(Edit::Application, &config);
+            }
+        }
+        // The proxy goes to the HTTP client at the first document and whenever the URL it names changes (an edit of the
+        // method, the host or the port gives a new URL; one that names none, like a half-typed host, keeps going direct)
+        let proxy = proxy_url(&config);
+        // Only a URL that differs from the one the client got is handed over
+        if proxy_sent.as_ref() != Some(&proxy) {
+            // A proxy the client cannot use is reported (without its URL) and the client stays as it was
+            if let Err(error) = http.set_proxy(proxy.as_deref()) {
+                (log.borrow_mut())(&format!("Applying runtime settings failed (proxy): {error}"));
+            }
+            proxy_sent = Some(proxy);
+        }
+        // The upload limit goes to the task queue at the first document and whenever it changes
+        let limit = upload_limit(&config);
+        // Only a limit that differs from the one the queue got is handed over
+        if limit_sent != Some(limit) {
+            let request = Request::new("tasks.configure", Origin::Ui).params(json!({ "uploadLimit": limit }));
+            // A refusal is logged by the dispatcher and the next frame tries again
+            if dispatcher.dispatch(request).is_ok() {
+                limit_sent = Some(limit);
+            }
         }
         applied = Some(config);
     })

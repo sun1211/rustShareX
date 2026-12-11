@@ -9,3 +9,5 @@ toast-action-open_folder = Deschideți folderul
 toast-action-open_url = Deschideți URL-ul
 toast-action-pin = Fixează pe ecran
 toast-action-upload = Încarcă
+toast-confirm-delete_file-message = Sigur ștergeți acest fișier?
+toast-confirm-delete_file-title = Confirmare ștergere fișier

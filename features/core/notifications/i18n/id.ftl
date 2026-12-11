@@ -9,3 +9,5 @@ toast-action-open_folder = Buka folder
 toast-action-open_url = Buka URL
 toast-action-pin = Sematkan ke layar
 toast-action-upload = Unggah
+toast-confirm-delete_file-message = Anda yakin ingin menghapus file ini?
+toast-confirm-delete_file-title = Konfirmasi penghapusan file

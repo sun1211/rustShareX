@@ -9,3 +9,5 @@ toast-action-open_folder = 열기 폴더
 toast-action-open_url = URL 열기
 toast-action-pin = 화면에 고정
 toast-action-upload = 업로드
+toast-confirm-delete_file-message = 정말로 이 파일을 제거할까요?
+toast-confirm-delete_file-title = 파일 제거 확인

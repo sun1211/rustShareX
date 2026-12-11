@@ -8,3 +8,5 @@ toast-action-open_file = Åbn fil
 toast-action-open_folder = Åbn mappe
 toast-action-open_url = Åbn URL
 toast-action-pin = Fastgør på skærmen
+toast-confirm-delete_file-message = Vil du virkelig fjern denne filen?
+toast-confirm-delete_file-title = Bekræftelse af filsletning

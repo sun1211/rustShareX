@@ -9,3 +9,5 @@ toast-action-open_folder = Klasör aç
 toast-action-open_url = Adresi aç
 toast-action-pin = Ekrana sabitle
 toast-action-upload = Yükle
+toast-confirm-delete_file-message = Bu dosyayı gerçekten silmek istiyor musunuz?
+toast-confirm-delete_file-title = Dosya silme onayı

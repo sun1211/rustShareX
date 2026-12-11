@@ -2,27 +2,38 @@
 //! document, and maps the result for the task pipeline and the custom uploader test.
 //!
 //! Original: `UploaderFactory` + `GenericUploader.Upload` as called by `WorkerTask.DoUpload`. Ported from: `$TS` `upload-service.ts`
-//! (`runUpload`). The windows a destination may ask for (email, YouTube options, trust prompt) are not wired here: they answer
+//! (`runUpload`). The windows a destination may ask for (email, YouTube options, trust prompt, a custom uploader's select and
+//! input boxes) go through the [`DialogHost`] the desktop sets with [`UploadServices::set_dialogs`]; without one they answer
 //! "unavailable", which the destinations treat as "no window on this host".
 
+use crate::choices::{CustomUploaders, DataKind, DestinationChoice, Overrides, destination_choices};
 use crate::config::UploadersStore;
 use crate::custom::{EngineResult, UploadEngine, UploadRequest as CustomRequest};
 use crate::custom_destinations;
+use crate::prompts::{DialogHost, UploaderPrompts};
 use crate::remote::PlatformRemote;
 use crate::transport::{PlatformTransport, StoppableTransport};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::path::Path;
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use sx_contracts::cancel::Cancel;
-use sx_platform::net::{FtpClient, HttpClient, SftpClient};
+use sx_platform::fs::FileSystem;
+use sx_platform::launcher::Launcher;
+use sx_platform::net::{
+    FtpClient, HttpClient, MailAttachment, MailMessage, SftpClient, SmtpAccount, SmtpClient, SmtpSecurity,
+};
 use sx_platform::time::Clock;
 use sx_sharex_json::{Value, WriteOptions, write_json};
 use sx_uploaders::destinations::api_keys::ApiKeys;
-use sx_uploaders::destinations::ports::{Ports, RemoteConnector};
+use sx_uploaders::destinations::ports::{
+    LocalFiles, Mail, Mailer, PortError, Ports, Prompts, RemoteConnector, SmtpServer,
+};
 use sx_uploaders::destinations::{Action, Entry, Env, entries};
+use sx_uploaders::registry::uploader_meta;
 use sx_uploaders::request::Requester;
 use sx_uploaders::types::{ConfigSource, MapConfig, UploadResult};
 
 /// What one run of a destination gave back.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Outcome {
     /// The link of the upload (the shortened one for shorteners).
     pub url: Option<String>,
@@ -34,6 +45,8 @@ pub struct Outcome {
     pub response: Option<String>,
     /// The error texts; an outcome without any worked.
     pub errors: Vec<String>,
+    /// Whether the destination promises a link (`IsURLExpected`); the pipeline forgives errors beside a link only when it does.
+    pub url_expected: bool,
 }
 
 /// Why a destination did not run.
@@ -116,6 +129,14 @@ pub struct UploadServices {
     saved: Mutex<Vec<(String, String)>>,
     /// FTP and SFTP connections, when the platform has them.
     remote: Option<PlatformRemote>,
+    /// SMTP for the email destination, when the platform has it.
+    mail: Option<PlatformMailer>,
+    /// The browser the sharing services open their pages in, when the platform has a launcher.
+    launcher: Option<Arc<dyn Launcher>>,
+    /// The local files the shared folder writes to, when the platform has a file system.
+    files: Option<PlatformFiles>,
+    /// The windows a destination may ask for; set once by the host that has windows (the engine is built before they exist).
+    dialogs: OnceLock<Arc<dyn DialogHost + Send + Sync>>,
 }
 
 impl UploadServices {
@@ -128,12 +149,42 @@ impl UploadServices {
             keys: ApiKeys::default(),
             saved: Mutex::new(Vec::new()),
             remote: None,
+            mail: None,
+            launcher: None,
+            files: None,
+            dialogs: OnceLock::new(),
         }
+    }
+
+    /// Lets destinations ask the user: their email, YouTube, server trust, `{select:}` and `{inputbox:}` questions are shown by
+    /// `host`, and the upload that asked waits for the answer. Only the first host counts (the engine has one UI).
+    pub fn set_dialogs(&self, host: Arc<dyn DialogHost + Send + Sync>) {
+        // A second host is ignored: the first one is the app's window host and stays
+        let _ = self.dialogs.set(host);
     }
 
     /// The same engine with FTP, FTPS and SFTP uploads over `ftp` and `sftp`.
     pub fn with_remote(mut self, ftp: Arc<dyn FtpClient>, sftp: Arc<dyn SftpClient>) -> Self {
         self.remote = Some(PlatformRemote::new(ftp, sftp));
+        self
+    }
+
+    /// The same engine with the email destination sending over `smtp` (C4: without it a sent mail failed after its window).
+    pub fn with_mail(mut self, smtp: Arc<dyn SmtpClient>) -> Self {
+        self.mail = Some(PlatformMailer(smtp));
+        self
+    }
+
+    /// The same engine with the sharing services opening their pages through `launcher` (`$TS` `upload-service.ts`:
+    /// `openUrl: (url) => deps.launcher.launch({ kind: "open-url", url })`).
+    pub fn with_browser(mut self, launcher: Arc<dyn Launcher>) -> Self {
+        self.launcher = Some(launcher);
+        self
+    }
+
+    /// The same engine with the shared folder writing through `fs` (`$TS` `upload-service.ts`: `fileSystem: deps.fs`).
+    pub fn with_files(mut self, fs: Arc<dyn FileSystem>) -> Self {
+        self.files = Some(PlatformFiles(fs));
         self
     }
 
@@ -154,6 +205,45 @@ impl UploadServices {
     /// Whether the destination exists.
     pub fn is_known(&self, id: &str) -> bool {
         self.entry(id).is_some()
+    }
+
+    /// Whether the destination `id` has what it needs under the settings of `document` (Original: `UploadersConfigValidator.Validate`;
+    /// `$TS validateDestination`): the same check the upload runs, over the same flat settings map.
+    pub fn is_configured(&self, id: &str, document: &Value) -> bool {
+        self.ready(id, &config_of(document, &[]))
+    }
+
+    /// [`Self::is_configured`] over settings that were flattened already.
+    fn ready(&self, id: &str, config: &Flat) -> bool {
+        // Not a destination at all
+        let Some(meta) = uploader_meta(id) else {
+            return false;
+        };
+        // The redirects to the file destination need no settings of their own
+        if meta.redirect {
+            return true;
+        }
+        // A destination without an implementation is not ready
+        self.entry(id)
+            .is_some_and(|entry| (entry.check)(config, &self.keys))
+    }
+
+    /// The destinations the before-upload window lists for this kind of data: the ones whose settings are complete, with their
+    /// names (`custom_index`: the custom uploader a task overrides with).
+    pub fn choices(&self, data: DataKind, custom_index: Option<i64>) -> Vec<DestinationChoice> {
+        let document = self.store.get();
+        let config = config_of(&document, &[]);
+        let over = custom_index.map(|custom_index| Overrides {
+            custom: true,
+            custom_index,
+            ..Overrides::default()
+        });
+        destination_choices(
+            &|id| self.ready(id, &config),
+            &CustomUploaders::from_doc(&document),
+            data,
+            over.as_ref(),
+        )
     }
 
     /// The ids of the destinations that take this data type (`image`, `text`, `file`) and have complete settings.
@@ -183,11 +273,26 @@ impl UploadServices {
         custom_index: Option<i64>,
         cancel: &dyn Cancel,
     ) -> Result<Outcome, Refused> {
+        // No one waits for the early link
+        self.upload_early(id, file_name, bytes, custom_index, cancel, None)
+    }
+
+    /// [`Self::upload`] that tells `early` the link as soon as the destination knows it (S3, Azure, Google Cloud and FTP
+    /// know it before their request ends: `EarlyCopyURL`).
+    pub fn upload_early(
+        &self,
+        id: &str,
+        file_name: &str,
+        bytes: &[u8],
+        custom_index: Option<i64>,
+        cancel: &dyn Cancel,
+        early: Option<&dyn Fn(&str)>,
+    ) -> Result<Outcome, Refused> {
         let extra: Vec<(&str, String)> = custom_index
             .map(|i| ("CustomUploaderIndex", i.to_string()))
             .into_iter()
             .collect();
-        self.run(id, &extra, cancel, |entry, env| match entry.action {
+        self.run(id, &extra, cancel, early, |entry, env| match entry.action {
             Action::File(run) => Some(run(env, file_name, bytes)),
             // A link destination cannot take a file
             Action::Url(_) => None,
@@ -196,7 +301,7 @@ impl UploadServices {
 
     /// Runs a link destination (shortener or sharing service) on `url`; a set `cancel` ends the request in flight.
     pub fn link(&self, id: &str, url: &str, cancel: &dyn Cancel) -> Result<Outcome, Refused> {
-        self.run(id, &[], cancel, |entry, env| match entry.action {
+        self.run(id, &[], cancel, None, |entry, env| match entry.action {
             Action::Url(run) => Some(run(env, url)),
             // A file destination cannot take a link
             Action::File(_) => None,
@@ -209,6 +314,7 @@ impl UploadServices {
         id: &str,
         extra: &[(&str, String)],
         cancel: &dyn Cancel,
+        early: Option<&dyn Fn(&str)>,
         call: impl FnOnce(&Entry, &Env<'_>) -> Option<sx_uploaders::destinations::Uploaded>,
     ) -> Result<Outcome, Refused> {
         // An unknown destination cannot upload
@@ -220,7 +326,7 @@ impl UploadServices {
             return Err(Refused::NotConfigured);
         }
         // The destination answers with a result, or with a stop; its requests watch the cancel token
-        match self.with_env_stoppable(extra, Some(cancel), |env| call(entry, env)) {
+        match self.with_env_early(extra, Some(cancel), early, |env| call(entry, env)) {
             Some(Ok(result)) => Ok(outcome_of(&result)),
             Some(Err(_)) => Err(Refused::Cancelled),
             // A destination of the wrong shape is a setup mistake
@@ -246,6 +352,18 @@ impl UploadServices {
         cancel: Option<&dyn Cancel>,
         work: impl FnOnce(&Env<'_>) -> R,
     ) -> R {
+        // These runs have no one waiting for an early link
+        self.with_env_early(extra, cancel, None, work)
+    }
+
+    /// [`Self::with_env_stoppable`] whose destinations tell `early` their link before the request ends.
+    fn with_env_early<R>(
+        &self,
+        extra: &[(&str, String)],
+        cancel: Option<&dyn Cancel>,
+        early: Option<&dyn Fn(&str)>,
+        work: impl FnOnce(&Env<'_>) -> R,
+    ) -> R {
         // The env borrows every piece, so it lives only for the closure
         let document = self.store.get();
         let config = config_of(&document, extra);
@@ -259,6 +377,8 @@ impl UploadServices {
             *state ^= *state << 17;
             (*state >> 11) as f64 / (1u64 << 53) as f64
         };
+        // The user's windows, when the host has them: a destination that asks waits inside `ask` on this thread only
+        let prompts = self.dialogs.get().map(|host| UploaderPrompts::new(host.as_ref()));
         // With a token, every request of the run watches it; without one the plain transport is used
         let stoppable = cancel.map(|cancel| StoppableTransport {
             inner: &self.transport,
@@ -278,6 +398,17 @@ impl UploadServices {
                 .push((key.to_owned(), value.to_owned()));
         };
         let unit = || 0.5_f64;
+        // The sharing services open their page through the launcher; a launcher that refuses is an error of the run, as the
+        // rejected `openUrl` promise is one in `$TS`
+        let open = self.launcher.as_ref().map(|launcher| {
+            let requester = &requester;
+            move |url: &str| {
+                // The platform's error names what was wrong and never echoes the address (user content, convention §13)
+                if let Err(error) = launcher.open_url(url) {
+                    requester.add_error(&error.to_string());
+                }
+            }
+        });
         let env = Env {
             requester: &requester,
             config: &config,
@@ -286,14 +417,91 @@ impl UploadServices {
             random: &unit,
             sleep: &sleep,
             save: &save,
-            on_early_url: None,
+            on_early_url: early,
             on_progress: None,
             ports: Ports {
+                open_url: open.as_ref().map(|f| f as &dyn Fn(&str)),
                 remote: self.remote.as_ref().map(|r| r as &dyn RemoteConnector),
-                ..Ports::default()
+                mail: self.mail.as_ref().map(|m| m as &dyn Mailer),
+                files: self.files.as_ref().map(|f| f as &dyn LocalFiles),
+                prompts: prompts.as_ref().map(|p| p as &dyn Prompts),
             },
         };
-        work(&env)
+        let result = work(&env);
+        // What the run asked to keep (a refreshed token, a pinned fingerprint) goes into the document before anyone looks at it again
+        self.write_saved();
+        result
+    }
+
+    /// Writes the settings the last runs asked to save into the document and asks for the save (FS-10-03, FS-10-07: a token
+    /// refreshed before or during an upload must outlive the upload).
+    fn write_saved(&self) {
+        // Take the queue so a setting is written once, and release the lock before the document is touched
+        let saved = std::mem::take(&mut *self.saved.lock().unwrap_or_else(PoisonError::into_inner));
+        // A run that saved nothing leaves the document and the save alone
+        if saved.is_empty() {
+            return;
+        }
+        let mut document = self.store.get();
+        // Each setting in the order the destination saved it
+        for (key, value) in &saved {
+            crate::doc::apply_saved(&mut document, key, value);
+        }
+        self.store.replace(document);
+        self.store.save_soon();
+    }
+}
+
+/// Sends the email destination's messages over the platform's SMTP client.
+struct PlatformMailer(Arc<dyn SmtpClient>);
+
+impl Mailer for PlatformMailer {
+    fn send(&self, mail: &Mail, server: &SmtpServer) -> Result<(), PortError> {
+        // The file goes along as the one attachment
+        let message = MailMessage {
+            from: mail.from.clone(),
+            to: vec![mail.to.clone()],
+            subject: mail.subject.clone(),
+            text: mail.text.clone(),
+            attachments: mail
+                .attachment
+                .iter()
+                .map(|(file_name, data)| MailAttachment {
+                    file_name: file_name.clone(),
+                    data: data.clone(),
+                })
+                .collect(),
+        };
+        // `tls` is implicit TLS (port 465), `starttls` upgrades; the server needs a login only when a user is set
+        let secure = match server.secure.as_str() {
+            "tls" => SmtpSecurity::Tls,
+            "starttls" => SmtpSecurity::StartTls,
+            _ => SmtpSecurity::None,
+        };
+        let account = SmtpAccount {
+            host: server.host.clone(),
+            port: server.port,
+            username: Some(server.username.clone()).filter(|u| !u.is_empty()),
+            password: Some(server.password.clone()).filter(|p| !p.is_empty()),
+            secure,
+        };
+        // The mail port has no stop of its own: the send ends with the SMTP client's timeout
+        self.0
+            .send(&message, &account, &NeverStopped)
+            .map_err(|e| PortError::new(&e.to_string()))
+    }
+}
+
+/// Writes the shared folder's files on the platform's file system.
+struct PlatformFiles(Arc<dyn FileSystem>);
+
+impl LocalFiles for PlatformFiles {
+    fn write_file(&self, path: &str, data: &[u8]) -> Result<(), PortError> {
+        // The file replaces one of the same name and the missing folders are created (`$TS` `fs.writeFile`); the write goes
+        // through a temporary file, so a reader of the folder never sees half a file
+        self.0
+            .write_atomic(Path::new(path), data, false)
+            .map_err(|e| PortError::new(&e.to_string()))
     }
 }
 
@@ -308,6 +516,7 @@ fn outcome_of(result: &UploadResult) -> Outcome {
         deletion_url: result.deletion_url.clone().filter(|u| !u.is_empty()),
         response: result.response.clone(),
         errors,
+        url_expected: result.is_url_expected,
     }
 }
 

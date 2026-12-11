@@ -5,8 +5,8 @@
 
 use super::events::{Answer, copy_only};
 use super::logic::{
-    Destination, EnterRule, QuickPreset, can_use_new_name, destination_label, enter_rule, file_uri,
-    is_separator_preset, is_window_flag, join_flags, quick_task_label, size_mb, size_text,
+    Destination, EnterRule, QuickPreset, before_prompt, can_use_new_name, destination_label, enter_rule,
+    file_uri, is_separator_preset, is_window_flag, join_flags, quick_task_label, size_mb, size_text,
 };
 use super::model::{
     AfterCaptureAnswer, AfterCaptureView, BeforeUploadView, EffectsView, FileExistsChoice, FileExistsView,
@@ -17,6 +17,7 @@ use egui::{Key, RichText, Sense, Ui, UiBuilder};
 use sx_contracts::flags::{AFTER_CAPTURE_NAMES, AFTER_UPLOAD_NAMES};
 use sx_contracts::message::MessageArg;
 use sx_kernel::i18n::I18n;
+use sx_shell::kinds::ViewportKind;
 use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
@@ -80,6 +81,19 @@ fn render_answer_button(
         primary,
         enabled,
     );
+    r.clicked().then_some(answer)
+}
+
+/// The default button of a window: it holds the focus while nothing else does, so Enter answers `answer`.
+fn render_default_button(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    id: &str,
+    label: &str,
+    answer: Answer,
+) -> Option<Answer> {
+    let r = button(ui, draw.theme, id, label, ButtonVariant::Default, true, true);
+    focus_if_idle(&r);
     r.clicked().then_some(answer)
 }
 
@@ -648,40 +662,62 @@ fn effects_label(i18n: &I18n, index: usize, name: &str) -> String {
 
 // ---------------------------------------------------------------- before upload (S-PIPE-02)
 
-/// Draws the before-upload window: the file, the destination radios and Upload / Cancel.
+/// The width of the left pane of the before-upload window (`$TS` `SIDE_PANE_STYLE`): prompt, destinations and buttons.
+const BEFORE_SIDE_WIDTH: f32 = 400.0;
+
+/// Draws the before-upload window: the prompt, the destination radios and Cancel / Upload on the left, the picture (or
+/// the file's name) on the right.
 pub fn show_before_upload(
     ui: &mut Ui,
     draw: &Draw<'_>,
     view: &BeforeUploadView,
     state: &mut BeforeUploadState,
 ) -> Option<Answer> {
-    // Steps: build the widgets in order and collect their answers
-    let escape = escape_answer(ui);
+    // Steps: mark the window's root, then draw the two panes and collect their answers
+    // The root marker of the window (S-PIPE-02), so a test can tell the question is on screen
+    a11y::describe_unnamed_ui(
+        ui,
+        egui::accesskit::Role::Group,
+        ViewportKind::BeforeUpload.root_a11y_id(),
+    );
+    let mut answers = vec![escape_answer(ui)];
+    ui.horizontal_top(|ui| {
+        ui.vertical(|ui| {
+            ui.set_width(BEFORE_SIDE_WIDTH);
+            answers.extend(render_before_side(ui, draw, view, state));
+        });
+        ui.vertical(|ui| answers.push(render_before_preview(ui, draw, view)));
+    });
+    first_answer(answers)
+}
+
+/// The left pane: the heading with the prompt, the destinations and the buttons.
+fn render_before_side(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    view: &BeforeUploadView,
+    state: &mut BeforeUploadState,
+) -> Vec<Option<Answer>> {
+    // Steps: heading and prompt, the radios, then the footer
     render_heading(
         ui,
         draw,
         &draw.i18n.tr("pipe.before.heading"),
-        &draw.i18n.tr("pipe.before.choose"),
+        &before_prompt(draw.i18n, view),
     );
-    render_note(ui, draw, &view.file_name);
     render_destinations(ui, draw, &view.destinations, &mut state.selected, "before");
-    let empty = draw.i18n.tr("pipe.before.no.preview");
-    let copied = show_preview(ui, draw, view.image.as_ref(), &empty);
-    let upload = view
-        .destinations
-        .get(state.selected)
-        .map(|d| Answer::BeforeUpload(d.id.clone()))
-        .and_then(|answer| {
-            render_answer_button(
-                ui,
-                draw,
-                &wid("before", &["upload"]),
-                &draw.i18n.tr("pipe.before.upload"),
-                true,
-                true,
-                answer,
-            )
-        });
+    ui.add_space(8.0);
+    ui.horizontal(|ui| render_before_buttons(ui, draw, view, state))
+        .inner
+}
+
+/// Cancel and Upload; Upload sends to the selected destination.
+fn render_before_buttons(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    view: &BeforeUploadView,
+    state: &BeforeUploadState,
+) -> Vec<Option<Answer>> {
     let cancel = render_answer_button(
         ui,
         draw,
@@ -691,7 +727,37 @@ pub fn show_before_upload(
         true,
         Answer::Cancel,
     );
-    first_answer(vec![escape, copied, upload, cancel])
+    // Nothing to choose from: Upload answers nothing
+    let upload = view
+        .destinations
+        .get(state.selected)
+        .map(|d| Answer::BeforeUpload(d.id.clone()))
+        .and_then(|answer| {
+            render_default_button(
+                ui,
+                draw,
+                &wid("before", &["upload"]),
+                &draw.i18n.tr("pipe.before.upload"),
+                answer,
+            )
+        });
+    vec![cancel, upload]
+}
+
+/// The right pane: the picture with its size, or the empty text over the file's name.
+fn render_before_preview(ui: &mut Ui, draw: &Draw<'_>, view: &BeforeUploadView) -> Option<Answer> {
+    let empty = draw.i18n.tr("pipe.before.no.preview");
+    // A picture previews; anything else shows its name under the empty text
+    match &view.image {
+        Some(_) => show_preview(ui, draw, view.image.as_ref(), &empty),
+        None => render_no_preview(ui, draw, &empty, &view.file_name),
+    }
+}
+
+/// The empty text with the file's name under it; it answers nothing.
+fn render_no_preview(ui: &mut Ui, draw: &Draw<'_>, empty: &str, name: &str) -> Option<Answer> {
+    render_heading(ui, draw, empty, name);
+    None
 }
 
 // ---------------------------------------------------------------- upload confirmations (S-PIPE-05/06)
@@ -742,7 +808,13 @@ pub fn show_upload_confirm(
     view: &UploadConfirmView,
     state: &mut ConfirmState,
 ) -> Option<Answer> {
-    // Steps: build the widgets in order and collect their answers
+    // Steps: mark the window's root, build the widgets in order and collect their answers
+    // The root marker of the window (S-PIPE-05, also the multi-file question S-PIPE-06), so a test can tell it is on screen
+    a11y::describe_unnamed_ui(
+        ui,
+        egui::accesskit::Role::Group,
+        ViewportKind::UploadConfirm.root_a11y_id(),
+    );
     let escape = escape_answer(ui);
     let (message, extra) = confirm_texts(draw.i18n, view);
     ui.label(RichText::new(message).color(draw.theme.palette().text));

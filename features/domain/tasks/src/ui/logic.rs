@@ -1,6 +1,7 @@
 //! The rules of the dialogs, free of drawing (ported from `$TS pipeline-dialogs.tsx` helpers and the original's
 //! `OnWindowKeyDown` of the file-exists form).
 
+use super::model::BeforeUploadView;
 use serde::Deserialize;
 use sx_contracts::flags::{AFTER_CAPTURE_NAMES, AFTER_UPLOAD_NAMES};
 use sx_contracts::message::MessageArg;
@@ -216,9 +217,33 @@ pub fn exists_view_of(path: &str) -> super::model::FileExistsView {
     }
 }
 
-/// The text of a byte count in MB with one decimal.
+/// The text of a byte count in MB (10^6 bytes, as `$TS` `megabytesText` writes it) with one decimal.
 pub fn size_mb(bytes: u64) -> String {
     // Tenths of a MB, integer arithmetic only
-    let tenths = bytes.saturating_mul(10) / (1024 * 1024);
+    let tenths = bytes.saturating_mul(10) / 1_000_000;
     format!("{}.{} MB", tenths / 10, tenths % 10)
+}
+
+/// The prompt line of the before-upload window: it names the file and the destination the upload would use, or asks to
+/// choose one when that destination is not among the choices (`$TS` `getPrompt`).
+pub fn before_prompt(i18n: &I18n, view: &BeforeUploadView) -> String {
+    // The destination the upload would use now, when it is one of the choices
+    let current = view
+        .current
+        .as_ref()
+        .and_then(|id| view.destinations.iter().find(|d| &d.id == id));
+    match current {
+        Some(destination) => i18n.tr_args(
+            "pipe.before.prompt",
+            &[
+                ("name", MessageArg::Text(view.file_name.clone())),
+                (
+                    "destination",
+                    MessageArg::Text(destination_label(i18n, destination)),
+                ),
+            ],
+            None,
+        ),
+        None => i18n.tr("pipe.before.choose"),
+    }
 }

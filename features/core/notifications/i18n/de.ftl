@@ -9,3 +9,5 @@ toast-action-open_folder = Ordner öffnen
 toast-action-open_url = URL öffnen
 toast-action-pin = An Bildschirm anheften
 toast-action-upload = Hochladen
+toast-confirm-delete_file-message = Willst du diese Datei sicher löschen?
+toast-confirm-delete_file-title = Dateilöschung bestätigen

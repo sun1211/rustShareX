@@ -17,6 +17,8 @@ pub(super) struct Finished {
     pub shortened: Option<String>,
     /// Errors the steps added; the upload itself stays a success.
     pub errors: Vec<String>,
+    /// The link the QR code window is to show, when the QR step ran.
+    pub qr: Option<String>,
 }
 
 /// What the formats may expand besides the URLs.
@@ -54,6 +56,7 @@ pub(super) fn run(
         url: url.to_owned(),
         shortened: None,
         errors: Vec::new(),
+        qr: None,
     };
     // Each planned step changes the URL, adds errors or acts on the system.
     for step in steps {
@@ -95,7 +98,12 @@ pub(super) fn run(
                 // A launcher that refuses the URL is not a failed upload.
                 let _ = pipe.launcher.open_url(&text);
             }
-            AfterUploadStep::ShowQrCode => up.port().show_qr(&current),
+            AfterUploadStep::ShowQrCode => {
+                // The port may show the window itself; the step also reports the link, which the step-done command
+                // hands to the QR tool (the desktop port does not show it)
+                up.port().show_qr(&current);
+                done.qr = Some(current);
+            }
         }
     }
     done

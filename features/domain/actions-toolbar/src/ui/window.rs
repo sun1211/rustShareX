@@ -240,7 +240,7 @@ impl ActionsToolbarEditorWindow {
 impl WindowContent for ActionsToolbarEditorWindow {
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         let ctx = ui.ctx().clone();
-        ctx.send_viewport_cmd(ViewportCommand::Title(cx.i18n.tr("toolbar-editor-title")));
+        send_title(&ctx, cx.i18n.tr("toolbar-editor-title"));
         // A window opened anew shows the saved list
         if !self.fresh.get() {
             self.refresh();
@@ -296,7 +296,7 @@ impl QuickTaskEditorWindow {
 impl WindowContent for QuickTaskEditorWindow {
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         let ctx = ui.ctx().clone();
-        ctx.send_viewport_cmd(ViewportCommand::Title(cx.i18n.tr("quick-title")));
+        send_title(&ctx, cx.i18n.tr("quick-title"));
         // A window opened anew shows the saved tasks
         if !self.fresh {
             self.refresh();
@@ -313,4 +313,16 @@ impl WindowContent for QuickTaskEditorWindow {
     fn wants_open(&self, _view: &ReadView) -> Option<bool> {
         Some(self.hub.quick_editor_open())
     }
+}
+
+/// Sends the window title only when the OS window does not show it yet: every viewport command asks egui for another
+/// frame, so a title sent on every frame would keep the window from ever going idle.
+fn send_title(ctx: &egui::Context, title: String) {
+    // The title the OS window had when this pass began (also right after a window was reopened)
+    let shown = ctx.input(|i| i.viewport().title.clone());
+    // A window that already shows the title needs no command
+    if shown.as_deref() == Some(title.as_str()) {
+        return;
+    }
+    ctx.send_viewport_cmd(ViewportCommand::Title(title));
 }

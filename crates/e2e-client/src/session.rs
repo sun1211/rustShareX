@@ -147,6 +147,11 @@ impl Session {
         if !options.single_instance {
             command.arg("-multi");
         }
+        // WORKAROUND: macOS App Nap throttles an app whose windows another app covers. After about 30 s the UI thread
+        // wakes up in ~170 ms instead of ~26 ms and `app.settle` never finds the UI idle. The `NSUserDefaults` argument
+        // domain (`-key value`) switches App Nap off for this launch only; the app ignores the pair as an unknown flag.
+        #[cfg(target_os = "macos")]
+        command.args(["-NSAppSleepDisabled", "YES"]);
         // Provider hosts are rewritten to the mock host
         if options.mock_providers {
             command.env("SHAREX_E2E_UPLOAD_SERVER", server.url());

@@ -5,11 +5,16 @@
 //! `apps/desktop/src/renderer`. The window opens while a task awaits the matching question and closes when it is
 //! answered.
 
-use super::events::{answer_intent, is_decision};
+use super::events::{Answer, answer_intent, dont_show_intent, is_decision, skip_upload_intent};
 use super::logic::{QuickPreset, exists_view_of};
-use super::model::{AfterCaptureView, FileExistsView, UploadConfirmView};
-use super::render::{Draw, show_after_capture, show_file_exists, show_quick_task, show_upload_confirm};
-use super::state::{AfterCaptureState, ConfirmState, FileExistsState};
+use super::model::{
+    AfterCaptureView, BeforeUploadView, FileExistsView, UploadConfirmKind, UploadConfirmView,
+};
+use super::render::{
+    Draw, show_after_capture, show_before_upload, show_file_exists, show_quick_task, show_upload_confirm,
+};
+use super::state::{AfterCaptureState, BeforeUploadState, ConfirmState, FileExistsState};
+use super::upload_shell::send_title;
 use crate::model::{AwaitKind, TaskRecord};
 use crate::queue::awaiting;
 use crate::state::TasksState;
@@ -22,6 +27,7 @@ use sx_shell::windows::{WindowContent, WindowCx};
 enum Open {
     Quick(Vec<QuickPreset>),
     After(AfterCaptureView, AfterCaptureState),
+    Before(BeforeUploadView, BeforeUploadState),
     Exists(FileExistsView, FileExistsState),
     Confirm(UploadConfirmView, ConfirmState),
 }
@@ -33,11 +39,11 @@ pub struct PipelineWindow {
     answered: Option<u64>,
 }
 
-/// The windows of this module and the question each one shows (before upload and the effects choice have no
-/// question in the queue yet).
-const QUESTIONS: [(ViewportKind, AwaitKind); 4] = [
+/// The windows of this module and the question each one shows (the effects choice has no question in the queue yet).
+const QUESTIONS: [(ViewportKind, AwaitKind); 5] = [
     (ViewportKind::QuickTaskMenu, AwaitKind::QuickTask),
     (ViewportKind::AfterCapture, AwaitKind::AfterCapture),
+    (ViewportKind::BeforeUpload, AwaitKind::BeforeUpload),
     (ViewportKind::FileExists, AwaitKind::FileExists),
     (ViewportKind::UploadConfirm, AwaitKind::Confirm),
 ];
@@ -74,6 +80,7 @@ fn open_of(kind: ViewportKind, record: &TaskRecord) -> Option<Open> {
             serde_json::from_value(dialog.get("presets").cloned().unwrap_or(Value::Null)).unwrap_or_default(),
         )),
         AwaitKind::AfterCapture => Some(after_open(&dialog, record)),
+        AwaitKind::BeforeUpload => Some(before_open(&dialog, record)),
         AwaitKind::FileExists => {
             let view = exists_view_of(record.question.as_deref().unwrap_or(&record.file_name));
             let state = FileExistsState::new(&view);
@@ -97,6 +104,18 @@ fn after_open(dialog: &Value, record: &TaskRecord) -> Open {
     });
     let state = AfterCaptureState::new(&view);
     Open::After(view, state)
+}
+
+/// The before-upload dialog; a payload without data falls back to the task's file name and no destinations.
+fn before_open(dialog: &Value, record: &TaskRecord) -> Open {
+    let view = serde_json::from_value(dialog.clone()).unwrap_or_else(|_| BeforeUploadView {
+        file_name: record.file_name.clone(),
+        destinations: Vec::new(),
+        current: None,
+        image: None,
+    });
+    let state = BeforeUploadState::new(&view);
+    Open::Before(view, state)
 }
 
 /// The confirmation dialog, when the payload says which.
@@ -127,6 +146,23 @@ impl PipelineWindow {
 }
 
 impl PipelineWindow {
+    /// The request `answer` stands for; the before-upload window's Cancel skips the upload instead of stopping the task.
+    fn intent_of(&self, task: u64, path: &str, answer: &Answer) -> Option<sx_shell::intents::Intent> {
+        match (&self.shown, answer) {
+            (Some((_, Open::Before(..))), Answer::Cancel) => Some(skip_upload_intent(task)),
+            _ => answer_intent(task, path, answer),
+        }
+    }
+
+    /// The request that saves "Don't show this message again" for `answer` of the confirmation on screen.
+    fn dont_show_of(&self, answer: Option<&Answer>) -> Option<sx_shell::intents::Intent> {
+        // Only a confirmation has the box
+        let (_, Open::Confirm(view, _)) = self.shown.as_ref()? else {
+            return None;
+        };
+        dont_show_intent(view.kind, answer?)
+    }
+
     /// The answered task after this frame: `id` once an answer left, otherwise what it was.
     fn answered_after(&self, id: u64, answered: bool) -> Option<u64> {
         // An answer was sent this frame
@@ -145,6 +181,10 @@ impl WindowContent for PipelineWindow {
             return;
         }
         self.sync(&record);
+        // The title bar names the window the dialog is in (the other dialogs keep the kind's own title)
+        if let Some(key) = self.shown.as_ref().and_then(|(_, open)| title_key_of(open)) {
+            send_title(ui.ctx(), cx.i18n.tr(key));
+        }
         let draw = Draw {
             theme: cx.theme,
             i18n: cx.i18n,
@@ -156,13 +196,28 @@ impl WindowContent for PipelineWindow {
             .and_then(|(_, open)| show_open(ui, &draw, open));
         // One answer, one request; a copy of the preview is a request, not an answer: the window stays open
         let decided = answer.as_ref().is_some_and(is_decision);
-        let intent = answer.and_then(|a| answer_intent(record.id.0, &path, &a));
+        // A ticked "Don't show this message again" saves its setting beside the answer
+        let saved = self.dont_show_of(answer.as_ref());
+        let intent = answer.and_then(|a| self.intent_of(record.id.0, &path, &a));
         self.answered = self.answered_after(record.id.0, decided);
-        intent.into_iter().for_each(|i| cx.intents.push(i));
+        saved.into_iter().chain(intent).for_each(|i| cx.intents.push(i));
     }
 
     fn wants_open(&self, view: &ReadView) -> Option<bool> {
         Some(waiting(view, self.kind).is_some_and(|r| self.answered != Some(r.id.0)))
+    }
+}
+
+/// The key of the title of the window that shows `open`, `None` for the dialogs that keep the kind's own title.
+fn title_key_of(open: &Open) -> Option<&'static str> {
+    match open {
+        Open::Before(..) => Some("pipe.before.title"),
+        // The two confirmations have a title each (S-PIPE-05, S-PIPE-06)
+        Open::Confirm(view, _) => Some(match view.kind {
+            UploadConfirmKind::LargeFile => "pipe.confirm.large.title",
+            UploadConfirmKind::MultiUpload => "pipe.confirm.multi.title",
+        }),
+        Open::Quick(_) | Open::After(..) | Open::Exists(..) => None,
     }
 }
 
@@ -171,6 +226,7 @@ fn show_open(ui: &mut egui::Ui, draw: &Draw<'_>, open: &mut Open) -> Option<supe
     match open {
         Open::Quick(presets) => show_quick_task(ui, draw, presets),
         Open::After(view, state) => show_after_capture(ui, draw, view, state),
+        Open::Before(view, state) => show_before_upload(ui, draw, view, state),
         Open::Exists(view, state) => show_file_exists(ui, draw, view, state),
         Open::Confirm(view, state) => show_upload_confirm(ui, draw, view, state),
     }

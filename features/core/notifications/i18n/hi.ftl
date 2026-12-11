@@ -9,3 +9,5 @@ toast-action-open_folder = फ़ोल्डर खोलें
 toast-action-open_url = URL खोलें
 toast-action-pin = स्क्रीन पर पिन करें
 toast-action-upload = अपलोड करें
+toast-confirm-delete_file-message = क्या आप वास्तव में यह फ़ाइल हटाना चाहते हैं?
+toast-confirm-delete_file-title = फ़ाइल हटाने की पुष्टि

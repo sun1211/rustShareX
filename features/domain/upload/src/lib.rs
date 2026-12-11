@@ -12,9 +12,12 @@ pub mod commands;
 pub mod config;
 pub mod custom;
 pub mod custom_destinations;
+pub mod destination_actions;
+pub mod destination_commands;
 pub mod doc;
 pub mod engine;
 pub mod mega;
+pub mod page_model;
 pub mod pages;
 pub mod platform_mega;
 pub mod prompts;
@@ -22,6 +25,11 @@ pub mod providers;
 pub mod remote;
 pub mod state;
 pub mod transport;
+#[cfg(feature = "ui")]
+pub mod ui;
+
+/// The English catalog of this feature's window and commands.
+pub const UPLOAD_EN: &str = include_str!("../i18n/en.ftl");
 
 pub use accounts::{AccountDeps, AccountService, CALLBACK_URL, FAILED_MESSAGE, NO_KEY_MESSAGE};
 pub use config::{MemoryStore, Refusal, SECRET_MASK, UploaderConfig, UploadersStore};
@@ -29,6 +37,7 @@ pub use engine::{Outcome, Refused, UploadServices};
 pub use providers::Flavour;
 
 use custom::{CustomUploaderService, EngineResult, UploadEngine, UploadRequest};
+use destination_actions::HostActions;
 use mega::{DestinationActions, Folder, MegaClient, MegaError, MegaSession};
 pub use state::UploadState;
 use state::{UploadDeps, UploadEnv};
@@ -104,6 +113,10 @@ struct Net {
     http: Arc<dyn sx_platform::net::HttpClient>,
     launcher: Arc<dyn sx_platform::launcher::Launcher>,
     receiver: Arc<dyn sx_platform::net::OAuthRedirectReceiver>,
+    /// The pickers of the custom uploader window.
+    dialogs: Arc<dyn sx_platform::dialogs::Dialogs>,
+    /// The files the custom uploader window reads and writes.
+    fs: Arc<dyn sx_platform::fs::FileSystem>,
 }
 
 /// The inputs the services are built from.
@@ -231,7 +244,10 @@ impl Upload {
                 self.parts.store.clone(),
                 Arc::clone(&self.parts.clock),
             )
-            .with_remote(Arc::clone(&platform.ftp), Arc::clone(&platform.sftp)),
+            .with_remote(Arc::clone(&platform.ftp), Arc::clone(&platform.sftp))
+            .with_mail(Arc::clone(&platform.smtp))
+            .with_browser(Arc::clone(&platform.launcher))
+            .with_files(Arc::clone(&platform.fs)),
         );
         Self::build(Parts {
             engine: services.clone(),
@@ -240,6 +256,8 @@ impl Upload {
                 http: Arc::clone(&platform.http),
                 launcher: Arc::clone(&platform.launcher),
                 receiver: Arc::clone(&platform.oauth),
+                dialogs: Arc::clone(&platform.dialogs),
+                fs: Arc::clone(&platform.fs),
             }),
             ..self.parts
         })
@@ -257,10 +275,16 @@ impl Upload {
             state: Mutex::new(0),
         });
         let registry = Arc::clone(&parts.registry);
-        // A page is ready when a destination of the registry accepts the document
+        let engine = parts.services.clone();
+        // A page is ready when a destination accepts the document: the real destinations of the engine when there is one (the
+        // keys they read are the document's own, nested members joined by dots), else the registry (the tests' destinations)
         let config = UploaderConfig::new(
             parts.store.clone(),
-            Box::new(move |id, doc| validate_destination(&registry, id, &doc_config(doc))),
+            // The engine decides when there is one, the registry otherwise
+            Box::new(move |id, doc| match &engine {
+                Some(engine) => engine.is_configured(id, doc),
+                None => validate_destination(&registry, id, &doc_config(doc)),
+            }),
         );
         let custom = CustomUploaderService::new(
             parts.store.clone(),
@@ -290,6 +314,24 @@ impl Upload {
             (None, None) => Arc::new(UnavailableMega),
         };
         let actions = Arc::new(DestinationActions::new(parts.store.clone(), mega));
+        // The logins, lists and links of the destination pages need the engine and the launcher, so only a platform build has them
+        let hosts = match (&parts.services, &parts.net) {
+            (Some(services), Some(net)) => Some(Arc::new(HostActions::new(
+                parts.store.clone(),
+                Arc::clone(services),
+                Arc::clone(&actions),
+                Arc::clone(&net.launcher),
+            ))),
+            (Some(_), None) | (None, Some(_)) | (None, None) => None,
+        };
+        // The custom uploader window's pickers, files and browser need the platform pieces too
+        let desktop = parts.net.as_ref().map(|net| {
+            Arc::new(custom::CustomHost::new(
+                Arc::clone(&net.dialogs),
+                Arc::clone(&net.fs),
+                Arc::clone(&net.launcher),
+            ))
+        });
         Self {
             env: UploadEnv(Arc::new(UploadDeps {
                 config,
@@ -297,7 +339,11 @@ impl Upload {
                 bridge: parts.bridge.clone(),
                 accounts,
                 actions,
+                hosts,
                 folders: Mutex::new(Vec::new()),
+                desktop,
+                custom_last: Mutex::new(state::CustomLast::default()),
+                services: parts.services.clone(),
             })),
             parts,
         }
@@ -330,6 +376,13 @@ impl Feature for Upload {
                 bridge::pull_view(view, &store);
             });
         }
+        // A finished task hands over what its upload saved (a refreshed token): the upload job has no command context to do it
+        ins.subscribe::<sx_contracts::events::tasks::TaskCompleted>(|_event, _view, reactions| {
+            reactions.enqueue(sx_kernel::CommandRequest {
+                id: <account_commands::HandOver as sx_kernel::Command>::ID.into(),
+                params: serde_json::Value::Null,
+            });
+        });
         commands::install(ins)
     }
 }

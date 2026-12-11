@@ -7537,6 +7537,7 @@ dependencies = [
 name = "sx-feature-upload"
 version = "0.0.0"
 dependencies = [
+ "egui",
  "getrandom 0.4.3",
  "serde",
  "serde_json",
@@ -7546,8 +7547,10 @@ dependencies = [
  "sx-kernel",
  "sx-platform",
  "sx-sharex-json",
+ "sx-shell",
  "sx-sxcu",
  "sx-test-support",
+ "sx-ui-kit",
  "sx-uploaders",
 ]
 

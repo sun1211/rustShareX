@@ -209,7 +209,7 @@ pub(crate) fn reload(ctx: &mut Ctx, deps: &SettingsDeps) -> Result<LoadOutput, C
 }
 
 /// Asks the workflows feature (by command id) to take the workflow list and the default task settings from the
-/// documents, so the hotkey and task windows edit what was loaded.
+/// documents, so the hotkey and task windows edit what was loaded; the jobs feature takes the same defaults.
 fn publish_workflows(ctx: &mut Ctx) -> Result<(), CommandError> {
     let docs = ctx.read::<SettingsDocs>()?.clone();
     let member = |doc: &Value, key: &str| doc.as_object().and_then(|o| o.get(key)).cloned();
@@ -223,6 +223,29 @@ fn publish_workflows(ctx: &mut Ctx) -> Result<(), CommandError> {
             "onlyEdited": member(&docs.application, "WorkflowsOnlyShowEdited"),
         }),
     });
+    publish_job_defaults(ctx)
+}
+
+/// Asks the jobs feature (by command id) to run every job with the application's default task settings from the
+/// document, so a job started without a workflow of its own (menu, tray, toolbar, `-<Job>`) follows what the user set.
+///
+/// Original: `TaskHelpers.ExecuteJob` reads `Program.DefaultTaskSettings` at each run. Ported from: `$TS
+/// packages/core/src/services/job-service.ts` `execute` (`resolveEffectiveTaskSettings(options.taskSettings ??
+/// app.defaultTaskSettings, app.defaultTaskSettings)` with `app = settings.getApplication()` read per job).
+pub(crate) fn publish_job_defaults(ctx: &mut Ctx) -> Result<(), CommandError> {
+    let defaults = ctx
+        .read::<SettingsDocs>()?
+        .application
+        .as_object()
+        .and_then(|o| o.get("DefaultTaskSettings"))
+        .cloned();
+    // Only an object can carry task settings; a missing or null member keeps what the jobs feature holds
+    if let Some(defaults) = defaults.filter(|d| d.as_object().is_some()) {
+        ctx.enqueue(CommandRequest {
+            id: "jobs.configure".into(),
+            params: json!({ "defaultTaskSettings": defaults }),
+        });
+    }
     Ok(())
 }
 
@@ -592,6 +615,8 @@ impl Command for Reset {
                 section: kind.section().to_owned(),
             });
         }
+        // The jobs run with the restored defaults from now on, not only after the restart
+        publish_job_defaults(ctx)?;
         ctx.write::<SettingsState, _>(|s| s.restart_required = true)?;
         Ok(RestartOutput {
             restart_required: true,

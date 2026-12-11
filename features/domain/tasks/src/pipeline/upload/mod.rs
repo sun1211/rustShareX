@@ -7,9 +7,11 @@
 
 mod after;
 mod configure;
+mod document;
 mod step;
 
 pub use configure::{ConfigureUpload, UploadSettingsPatch, follow_settings};
+pub use document::follow_document;
 
 use crate::pipeline::store::Pipeline;
 use crate::registry::{RegistryError, StepRegistry};
@@ -30,7 +32,7 @@ pub enum UploadError {
 }
 
 /// What one upload (or shorten, or share) attempt returned.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Attempt {
     /// The link of the upload.
     pub url: Option<String>,
@@ -42,6 +44,36 @@ pub struct Attempt {
     pub response: Option<String>,
     /// Error texts; an attempt without any worked.
     pub errors: Vec<String>,
+    /// Whether the destination promises a link (`IsURLExpected`); email, a Dropbox without sharing and the like do not.
+    pub url_expected: bool,
+}
+
+impl Default for Attempt {
+    /// An empty attempt that expects a link, like a fresh `UploadResult` (`$TS createUploadResult`: `isUrlExpected: true`).
+    fn default() -> Self {
+        Self {
+            url: None,
+            thumbnail_url: None,
+            deletion_url: None,
+            response: None,
+            errors: Vec::new(),
+            url_expected: true,
+        }
+    }
+}
+
+impl Attempt {
+    /// Whether the attempt failed (Original: `UploadResult.IsError`; `$TS isResultError`): errors were collected and either no
+    /// link is expected or none came back. Errors beside a link (Imgur keeps its first refusal after its own token refresh
+    /// and retry) are warnings, not a failure.
+    pub fn is_error(&self) -> bool {
+        // No error at all: the attempt worked
+        if self.errors.is_empty() {
+            return false;
+        }
+        // Errors with a link are forgiven when a link was promised
+        !self.url_expected || self.url.as_deref().is_none_or(str::is_empty)
+    }
 }
 
 /// One upload as the destination receives it.
@@ -63,6 +95,18 @@ pub struct UploadRequest {
     pub custom_uploader_index: Option<i64>,
 }
 
+/// One destination the before-upload window offers.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Choice {
+    /// The destination id, `kind:Name`.
+    pub id: String,
+    /// The host's name.
+    pub host: String,
+    /// The custom uploader's name, when the destination is the custom uploader.
+    pub custom_name: Option<String>,
+}
+
 /// The destinations and the windows around them, owned by the upload feature.
 pub trait UploadPort: Send + Sync {
     /// Whether this destination id exists (an uploader filter naming an unknown one is skipped).
@@ -80,10 +124,35 @@ pub trait UploadPort: Send + Sync {
     fn offered(&self, _data_type: &str) -> Vec<String> {
         Vec::new()
     }
+    /// The destinations the before-upload window lists for this data type, with their names (`custom_index`: the custom uploader
+    /// a task overrides with). Without an answer of its own a port names each offered destination by the text after its kind.
+    fn choices(&self, data_type: &str, _custom_index: Option<i64>) -> Vec<Choice> {
+        self.offered(data_type)
+            .into_iter()
+            .map(|id| Choice {
+                host: id
+                    .split_once(':')
+                    .map_or(id.as_str(), |(_, name)| name)
+                    .to_owned(),
+                id,
+                custom_name: None,
+            })
+            .collect()
+    }
     /// Opens the destination settings at a destination.
     fn open_settings(&self, _id: &str) {}
     /// Shows the QR code window.
     fn show_qr(&self, _text: &str) {}
+    /// [`Self::upload`] that also tells `early` the link as soon as the destination knows it, before the upload ends
+    /// (`EarlyCopyURL`). A port whose destinations have no early link just uploads.
+    fn upload_early(
+        &self,
+        request: &UploadRequest,
+        cancel: &dyn Cancel,
+        _early: &dyn Fn(&str),
+    ) -> Result<Attempt, UploadError> {
+        self.upload(request, cancel)
+    }
     /// Downloads a URL for the URL upload: the file name and the bytes, or the reason it failed.
     fn download(&self, _url: &str) -> Result<(String, Vec<u8>), String> {
         Err("Downloading is not available.".to_owned())
@@ -91,7 +160,7 @@ pub trait UploadPort: Send + Sync {
 }
 
 /// The settings the upload steps read (names follow the original's settings).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct UploadSettings {
     /// Image, text and file destinations.
     pub destinations: DestinationChoices,
@@ -107,6 +176,8 @@ pub struct UploadSettings {
     pub retry_pause_ms: Option<u64>,
     /// `ShowLargeFileSizeWarning` (MB or MiB); 0 is off.
     pub show_large_file_size_warning: f64,
+    /// `ShowMultiUploadWarning`: more than ten files ask first (S-PIPE-06).
+    pub show_multi_upload_warning: bool,
     /// `BinaryUnits`.
     pub binary_units: bool,
     /// `FileUploadReplaceProblematicCharacters`.
@@ -141,6 +212,22 @@ pub struct UploadSettings {
     pub clipboard_content_format: String,
     /// The open format; empty opens the URL.
     pub open_url_format: String,
+    /// `AdvancedSettings.ImageExtensions`: the extensions that make a file an image (any case, with or without the dot).
+    pub image_extensions: Vec<String>,
+    /// `AdvancedSettings.TextExtensions`: the extensions that make a file text.
+    pub text_extensions: Vec<String>,
+    /// `FileUploadUseNamePattern`: a file uploads under a name from the name pattern, with its own extension.
+    pub use_name_pattern: bool,
+    /// `NameFormatPattern`: the pattern `use_name_pattern` names the upload with.
+    pub name_pattern: String,
+    /// `EarlyCopyURL`: the link goes to the clipboard as soon as the destination knows it (with the copy-URL flag).
+    pub early_copy_url: bool,
+    /// `FileUploadDefaultDirectory`: the folder the file picker of the `FileUpload` job starts in; empty is the dialog's own.
+    pub file_dialog_folder: String,
+    /// `ShowClipboardContentViewer`: the Upload menu's clipboard entry asks first (the original's default is on).
+    pub show_clipboard_viewer: bool,
+    /// `ClipboardContentFormats`: the user's formats (description, format) the after-upload window lists as Custom rows.
+    pub clipboard_formats: Vec<(String, String)>,
 }
 
 impl Default for UploadSettings {
@@ -159,6 +246,7 @@ impl Default for UploadSettings {
             max_upload_fail_retry: 1,
             retry_pause_ms: None,
             show_large_file_size_warning: 0.0,
+            show_multi_upload_warning: true,
             binary_units: false,
             replace_problematic: false,
             after_upload: 0,
@@ -176,6 +264,18 @@ impl Default for UploadSettings {
             show_before_upload_window: false,
             clipboard_content_format: String::new(),
             open_url_format: String::new(),
+            // The lists a step falls back to when no document gave its own: the extensions it always treated as pictures
+            image_extensions: ["png", "jpg", "jpeg", "gif", "bmp", "webp", "tif", "tiff"]
+                .map(str::to_owned)
+                .to_vec(),
+            text_extensions: Vec::new(),
+            use_name_pattern: false,
+            // The document's own default pattern (a random name)
+            name_pattern: "%ra{10}".to_owned(),
+            early_copy_url: false,
+            file_dialog_folder: String::new(),
+            show_clipboard_viewer: true,
+            clipboard_formats: Vec::new(),
         }
     }
 }

@@ -24,6 +24,13 @@ pub const QUICK_TASK_STEP: &str = "quick-task";
 /// Step kind of the after-capture window.
 pub const AFTER_CAPTURE_STEP: &str = "after-capture-window";
 
+/// The answer of the before-upload window that skips the upload: the task completes without one and expects no URL
+/// (S-PIPE-02 Cancel; `$TS` completes the task, it does not stop it).
+pub const SKIP_UPLOAD: &str = "skip-upload";
+
+/// Step kind of the multi-file question (S-PIPE-06), the first step of the file that leads a batch of more than ten uploads.
+pub const MULTI_UPLOAD_STEP: &str = "confirm-multi-upload";
+
 /// Steps that put the capture on the disk.
 const SAVING: [&str; 3] = ["save-file", "save-with-dialog", PERSIST_STEP];
 
@@ -66,7 +73,8 @@ pub fn may_run(kind: &str, volatile: bool, persisted: bool, has_file: bool) -> b
 }
 
 /// True for the questions in front of a task's work: cancelling one drops the task as if the capture never ran, because
-/// nothing of it was accepted yet (the original returns from `RunImageTask` without creating a task).
+/// nothing of it was accepted yet (the original returns from `RunImageTask` without creating a task, and from
+/// `UploadFile(files)` without creating any of the files' tasks).
 pub fn drops_on_cancel(kind: &str) -> bool {
-    kind == QUICK_TASK_STEP || kind == AFTER_CAPTURE_STEP
+    kind == QUICK_TASK_STEP || kind == AFTER_CAPTURE_STEP || kind == MULTI_UPLOAD_STEP
 }

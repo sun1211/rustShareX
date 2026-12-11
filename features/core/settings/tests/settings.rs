@@ -4,13 +4,18 @@
 
 mod common;
 
-use common::{Options, PERSONAL, Rig, VERSION};
-use serde_json::json;
+use common::{FakeCipher, FixedClock, Options, PERSONAL, Rig, VERSION};
+use serde_json::{Value, json};
+use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 use sx_contracts::origin::Origin;
 use sx_contracts::shared::app_config_view::AppConfigView;
-use sx_kernel::CommandError;
+use sx_feature_settings::{SecretsCipher, Settings, SettingsDeps, SettingsDocs};
+use sx_kernel::testing::{TestKernel, fake_platform};
+use sx_kernel::{
+    Command, CommandError, CommandMeta, Ctx, Feature, FeatureKind, InstallError, Installer, KernelBuilder,
+};
 
 const APP: &str = "/test/ShareX/ApplicationConfig.json";
 const WEEKLY: &str = "/test/ShareX/Backup/ApplicationConfig-2024-03-W10.json";
@@ -720,4 +725,148 @@ fn a_load_answers_only_when_all_three_documents_are_ready() {
     assert!(docs.uploaders.as_object().is_some());
     assert!(docs.hotkeys.as_object().is_some());
     assert!(workflows(&r) > 0);
+}
+
+/// What the stand-in `jobs.configure` received, oldest first (the jobs feature is not part of this rig).
+#[derive(Clone, Default, serde::Serialize)]
+struct JobsConfigured {
+    calls: Vec<Value>,
+}
+
+/// A `jobs.configure` that only records its params.
+struct RecordJobsConfigure;
+
+impl Command for RecordJobsConfigure {
+    const ID: &'static str = "jobs.configure";
+    type Params = Value;
+    type Output = ();
+    fn metadata() -> CommandMeta {
+        CommandMeta {
+            origins: &Origin::ALL,
+            reaction_safe: true,
+            ..CommandMeta::new("cmd.jobs.configure")
+        }
+    }
+    fn run(ctx: &mut Ctx, p: Value) -> Result<(), CommandError> {
+        ctx.write::<JobsConfigured, _>(|j| j.calls.push(p))
+    }
+}
+
+/// Installs the recording `jobs.configure` and its slice.
+struct JobsProbe;
+
+impl Feature for JobsProbe {
+    fn id(&self) -> &'static str {
+        "jobs-probe"
+    }
+    fn kind(&self) -> FeatureKind {
+        FeatureKind::Domain
+    }
+    fn requires(&self) -> &'static [&'static str] {
+        &[]
+    }
+    fn install(&self, ins: &mut Installer) -> Result<(), InstallError> {
+        ins.slice(true, JobsConfigured::default())?;
+        ins.command::<RecordJobsConfigure>()
+    }
+}
+
+/// The settings feature on an empty fake file system next to the recording `jobs.configure`.
+fn kernel_with_recording_jobs() -> TestKernel {
+    let p = fake_platform();
+    let deps = SettingsDeps {
+        fs: Arc::clone(&p.fs),
+        secrets: Arc::clone(&p.secure_store),
+        policy: Arc::clone(&p.policy),
+        clock: Arc::new(FixedClock),
+        personal: Some(PERSONAL.to_owned()),
+        os: sx_config::platform::Platform::Macos,
+        application_version: VERSION.to_owned(),
+        machine_name: "MYPC".to_owned(),
+        is_64_bit: true,
+        cipher: Some(Arc::new(FakeCipher) as Arc<dyn SecretsCipher>),
+        legacy_decryptor: None,
+        install_candidates: vec!["/home/Documents/ShareX".to_owned()],
+        personal_config: Some("/home/Documents/ShareX/PersonalPath.cfg".to_owned()),
+    };
+    TestKernel::with(KernelBuilder::new().add(Settings::new(deps)).add(JobsProbe))
+        .platform(p)
+        .start()
+        .unwrap()
+}
+
+/// Dispatches as the UI and waits for what follows, like `Rig::ui`.
+fn ui(k: &mut TestKernel, id: &str, params: Value) -> Result<Value, CommandError> {
+    let out = k.dispatch_as(Origin::Ui, id, params)?.output;
+    k.settle().unwrap();
+    Ok(out)
+}
+
+/// The `DefaultTaskSettings` of the in-memory application document.
+fn document_defaults(k: &TestKernel) -> Value {
+    // The document's own value type, as plain JSON
+    let member = k
+        .view()
+        .get::<SettingsDocs>()
+        .unwrap()
+        .application
+        .as_object()
+        .and_then(|o| o.get("DefaultTaskSettings"))
+        .cloned()
+        .unwrap();
+    serde_json::to_value(member).unwrap()
+}
+
+/// The `defaultTaskSettings` of the newest `jobs.configure` the settings feature sent.
+fn last_jobs_defaults(k: &TestKernel) -> Value {
+    let view = k.view();
+    let calls = &view.get::<JobsConfigured>().unwrap().calls;
+    calls.last().unwrap()["defaultTaskSettings"].clone()
+}
+
+/// Covers: [FS-04-01] [F-SET-16]
+#[test]
+// Ported: $TS job-service.ts `execute` reads `app.defaultTaskSettings` per job, so the jobs must hold the document's
+// DefaultTaskSettings after a load, after an edit of that member and after a reset (original: `Program.DefaultTaskSettings`).
+fn the_jobs_get_the_documents_default_task_settings_after_load_set_and_reset() {
+    let mut k = kernel_with_recording_jobs();
+    // 1. Nothing is sent before the first load.
+    assert!(k.view().get::<JobsConfigured>().unwrap().calls.is_empty());
+    // 2. A load sends the document's defaults; the share switch starts off.
+    ui(&mut k, "settings.load", json!({})).unwrap();
+    assert_eq!(k.view().get::<JobsConfigured>().unwrap().calls.len(), 1);
+    assert_eq!(last_jobs_defaults(&k), document_defaults(&k));
+    assert_eq!(
+        last_jobs_defaults(&k)["UploadSettings"]["ClipboardUploadShareURL"],
+        json!(false)
+    );
+    // 3. Editing a member of the defaults sends them again with the new value.
+    ui(
+        &mut k,
+        "settings.set",
+        json!({"section": "application", "path": "DefaultTaskSettings.UploadSettings.ClipboardUploadShareURL", "value": true}),
+    )
+    .unwrap();
+    assert_eq!(k.view().get::<JobsConfigured>().unwrap().calls.len(), 2);
+    assert_eq!(
+        last_jobs_defaults(&k)["UploadSettings"]["ClipboardUploadShareURL"],
+        json!(true)
+    );
+    assert_eq!(last_jobs_defaults(&k), document_defaults(&k));
+    // 4. A member outside the defaults sends nothing.
+    ui(
+        &mut k,
+        "settings.set",
+        json!({"section": "application", "path": "ShowTray", "value": false}),
+    )
+    .unwrap();
+    assert_eq!(k.view().get::<JobsConfigured>().unwrap().calls.len(), 2);
+    // 5. A reset sends the restored defaults: the switch is off again.
+    ui(&mut k, "settings.reset", json!({})).unwrap();
+    assert_eq!(k.view().get::<JobsConfigured>().unwrap().calls.len(), 3);
+    assert_eq!(
+        last_jobs_defaults(&k)["UploadSettings"]["ClipboardUploadShareURL"],
+        json!(false)
+    );
+    assert_eq!(last_jobs_defaults(&k), document_defaults(&k));
 }

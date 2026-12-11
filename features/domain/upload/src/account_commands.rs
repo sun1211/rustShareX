@@ -15,7 +15,7 @@ use sx_kernel::message::message;
 use sx_kernel::{Command, CommandError, CommandMeta, CommandRequest, Ctx, InstallError, Installer};
 
 /// The shared deps.
-fn deps(ctx: &Ctx) -> Result<Arc<UploadDeps>, CommandError> {
+pub(crate) fn deps(ctx: &Ctx) -> Result<Arc<UploadDeps>, CommandError> {
     Ok(Arc::clone(&ctx.read::<UploadEnv>()?.0))
 }
 
@@ -35,7 +35,7 @@ fn request(id: &'static str, params: Value) -> CommandRequest {
 }
 
 /// Metadata of a command only the job that ended may send.
-fn meta_job(label: &'static str) -> CommandMeta {
+pub(crate) fn meta_job(label: &'static str) -> CommandMeta {
     CommandMeta {
         origins: &[Origin::Job],
         ..CommandMeta::new(label)
@@ -43,7 +43,7 @@ fn meta_job(label: &'static str) -> CommandMeta {
 }
 
 /// Runs `work` on the IO pool and posts its answer to `done`; a panic posts `failure`.
-fn spawn(
+pub(crate) fn spawn(
     ctx: &mut Ctx,
     name: &'static str,
     done: &'static str,
@@ -92,6 +92,15 @@ pub struct MegaListParams {
     pub parent_id: String,
 }
 
+/// Marks a browser sign-in as running, so the S-DEST-02 window opens; the other steps have no wait.
+fn begin(ctx: &mut Ctx, action: &str, member: &str) -> Result<(), CommandError> {
+    // Only the loopback flow waits for the browser
+    if action == "connect" {
+        ctx.write::<UploadState, _>(|s| s.authorizing = Some(member.to_owned()))?;
+    }
+    Ok(())
+}
+
 /// Declares an account step that runs on a job.
 macro_rules! account_step {
     ($ty:ident, $id:literal, $label:literal, $action:literal, $params:ty, |$svc:ident, $p:ident| $call:expr) => {
@@ -112,6 +121,8 @@ macro_rules! account_step {
                 let $svc = accounts(&d)?;
                 let member = $p.member.clone();
                 let failed_member = member.clone();
+                // A browser sign-in opens the waiting window until its step ends
+                begin(ctx, $action, &member)?;
                 spawn(
                     ctx,
                     $id,
@@ -177,6 +188,8 @@ impl Command for Cancel {
 
     fn run(ctx: &mut Ctx, _p: Value) -> Result<(), CommandError> {
         accounts(&*deps(ctx)?)?.cancel();
+        // The waiting window closes with the press; the step itself ends a poll later with its "cancelled" outcome
+        ctx.write::<UploadState, _>(|s| s.authorizing = None)?;
         Ok(())
     }
 }
@@ -212,7 +225,13 @@ impl Command for AccountDone {
         // The job edited the document: hand it over like any other edit
         crate::bridge::push(ctx, &d)?;
         ctx.write::<UploadState, _>(|s| {
+            // A sign-in that ended (success, failure or cancel) closes its waiting window, never another account's
+            if p.action == "connect" && s.authorizing.as_deref() == Some(p.member.as_str()) {
+                s.authorizing = None;
+            }
+            s.done_seq += 1;
             s.account = Some(AccountOutcome {
+                seq: s.done_seq,
                 action: p.action,
                 member: p.member,
                 ok: p.ok,
@@ -220,6 +239,30 @@ impl Command for AccountDone {
             });
         })?;
         Ok(())
+    }
+}
+
+/// Hands the settings a destination saved during a run (a refreshed token) to the settings feature. Only the reaction to a
+/// finished task sends it: the upload job has no command context of its own to do it with.
+pub struct HandOver;
+
+impl Command for HandOver {
+    const ID: &'static str = "upload.sync";
+    type Params = Value;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta {
+            origins: &[],
+            reaction_safe: true,
+            ..CommandMeta::new("cmd.upload.sync")
+        }
+    }
+
+    fn run(ctx: &mut Ctx, _p: Value) -> Result<(), CommandError> {
+        let d = deps(ctx)?;
+        // Nothing waits when the run saved nothing: `push` leaves a clean document alone
+        crate::bridge::push(ctx, &d)
     }
 }
 
@@ -406,6 +449,7 @@ pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     ins.command::<Connect>()?;
     ins.command::<Cancel>()?;
     ins.command::<AccountDone>()?;
+    ins.command::<HandOver>()?;
     ins.command::<MegaLogin>()?;
     ins.command::<MegaList>()?;
     ins.command::<MegaDone>()?;

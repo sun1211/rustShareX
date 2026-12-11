@@ -9,3 +9,5 @@ toast-action-open_folder = Openen map
 toast-action-open_url = Open link
 toast-action-pin = Pin to scherm
 toast-action-upload = Uploaden
+toast-confirm-delete_file-message = Ben je zeker dat je dit bestand wilt verwijderen?
+toast-confirm-delete_file-title = Bevestiging van verwijderen bestand

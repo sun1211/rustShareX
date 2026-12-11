@@ -1,7 +1,9 @@
-//! Shell prompts: the data and logic of S-COM-01..05 and S-DEST-06 (architect §9.12, plan R5-06).
+//! Shell prompts: the data and logic of S-COM-01..05, S-DEST-03, S-DEST-04, S-DEST-06 and S-NEW-10 (architect §9.12,
+//! plan R5-06, C4).
 //!
-//! Original: `MessageBox`, `InputBoxWindow`, `OutputBoxWindow`, `ErrorWindow`, `ParserSelectWindow`. Ported from:
-//! `$TS packages/ui-dom/src/dialogs/*`. Nothing here draws: a [`PromptQueue`] holds the requests, the draw phase
+//! Original: `MessageBox`, `InputBoxWindow`, `OutputBoxWindow`, `ErrorWindow`, `ParserSelectWindow`, `EmailWindow`,
+//! `YouTubeVideoOptionsWindow`. Ported from: `$TS packages/ui-dom/src/dialogs/*`, `upload/option-windows.tsx`,
+//! `upload/server-trust-prompt.tsx`. Nothing here draws: a [`PromptQueue`] holds the requests, the draw phase
 //! shows the front one (see `prompts_view`) and pushes the answer back as an intent.
 
 use std::collections::VecDeque;
@@ -320,6 +322,92 @@ pub fn get_parser_select_rows(count: usize) -> usize {
     count.clamp(1, PARSER_SELECT_COLUMN_SIZE)
 }
 
+/// S-DEST-03: what the Send email window opens with, and what it answers.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct EmailValues {
+    /// The recipient.
+    pub to: String,
+    /// The subject line.
+    pub subject: String,
+    /// The message text.
+    pub body: String,
+}
+
+/// Whether Send is enabled: the window needs an address (`$TS` `values.to.trim() === ""` disables it).
+pub fn can_send_email(values: &EmailValues) -> bool {
+    !values.to.trim().is_empty()
+}
+
+/// S-DEST-04: what the YouTube options window opens with, and what it answers.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct YoutubeValues {
+    /// The video title.
+    pub title: String,
+    /// The description.
+    pub description: String,
+    /// `Public`, `Unlisted` or `Private` (the values the YouTube API takes).
+    pub visibility: String,
+}
+
+/// The visibilities of the select, in order; the value is what the upload sends.
+pub const YOUTUBE_VISIBILITIES: [&str; 3] = ["Public", "Unlisted", "Private"];
+
+/// The position of `visibility` in the select, `None` for a value the window does not list.
+pub fn get_visibility_index(visibility: &str) -> Option<usize> {
+    YOUTUBE_VISIBILITIES.iter().position(|v| *v == visibility)
+}
+
+/// The visibility after the select picked `index`; an index outside the list keeps `current`.
+pub fn get_visibility_after(current: &str, index: Option<usize>) -> String {
+    index
+        .and_then(|i| YOUTUBE_VISIBILITIES.get(i))
+        .map_or_else(|| current.to_owned(), |v| (*v).to_owned())
+}
+
+/// Which identity of a server changed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TrustKind {
+    /// The TLS certificate of an FTPS server.
+    FtpsCertificate,
+    /// The SSH host key of an SFTP server.
+    SshHostKey,
+}
+
+impl TrustKind {
+    /// The kind named in an uploader's request (`ftps-certificate`, anything else is a host key, like `$TS`).
+    pub fn from_name(name: &str) -> Self {
+        // Only the certificate has a name of its own
+        if name == "ftps-certificate" {
+            Self::FtpsCertificate
+        } else {
+            Self::SshHostKey
+        }
+    }
+}
+
+/// S-NEW-10: the identity of a server the user is asked to trust.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ServerTrustRequest {
+    /// Which identity is shown.
+    pub kind: TrustKind,
+    /// The server.
+    pub host: String,
+    /// Its port, when known.
+    pub port: Option<u16>,
+    /// The SHA-256 fingerprint it shows now.
+    pub fingerprint: String,
+    /// The fingerprint trusted before; `None` on a first connection.
+    pub pinned: Option<String>,
+    /// FTPS only: the certificate subject.
+    pub subject: Option<String>,
+    /// FTPS only: the certificate issuer.
+    pub issuer: Option<String>,
+    /// FTPS only: the start of the validity.
+    pub valid_from: Option<String>,
+    /// FTPS only: the end of the validity.
+    pub valid_to: Option<String>,
+}
+
 /// What a prompt asks.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PromptKind {
@@ -335,6 +423,12 @@ pub enum PromptKind {
     Select(SelectBoxRequest),
     /// S-DEST-06.
     ParserSelect(ParserSelectRequest),
+    /// S-DEST-03: the defaults of the email.
+    Email(EmailValues),
+    /// S-DEST-04: the defaults of the video.
+    Youtube(YoutubeValues),
+    /// S-NEW-10.
+    ServerTrust(ServerTrustRequest),
 }
 
 impl PromptKind {
@@ -348,6 +442,9 @@ impl PromptKind {
             Self::Error(_) => "s-com-04",
             Self::Select(_) => "s-com-05",
             Self::ParserSelect(_) => "s-dest-06",
+            Self::Email(_) => "s-dest-03",
+            Self::Youtube(_) => "s-dest-04",
+            Self::ServerTrust(_) => "s-new-10",
         }
     }
 }
@@ -367,6 +464,12 @@ pub enum PromptAnswer {
     Select(Option<String>),
     /// The chosen option text, or `None` when dismissed.
     ParserSelect(Option<String>),
+    /// The edited email, or `None` when cancelled.
+    Email(Option<EmailValues>),
+    /// The edited video details, or `None` when cancelled.
+    Youtube(Option<YoutubeValues>),
+    /// True only for Trust and continue; Cancel upload, Esc and a closed window answer false.
+    ServerTrust(bool),
 }
 
 /// The answer Esc (or the window's close button) gives, or `None` when the prompt must be answered with a button.
@@ -379,6 +482,9 @@ pub fn get_escape_answer(kind: &PromptKind) -> Option<PromptAnswer> {
         PromptKind::Error(r) => get_error_escape(r).map(PromptAnswer::Error),
         PromptKind::Select(_) => Some(PromptAnswer::Select(None)),
         PromptKind::ParserSelect(_) => Some(PromptAnswer::ParserSelect(None)),
+        PromptKind::Email(_) => Some(PromptAnswer::Email(None)),
+        PromptKind::Youtube(_) => Some(PromptAnswer::Youtube(None)),
+        PromptKind::ServerTrust(_) => Some(PromptAnswer::ServerTrust(false)),
     }
 }
 
@@ -395,6 +501,8 @@ pub struct Prompt {
     pub kind: PromptKind,
     /// A command to run again with `force` when a message box is answered Yes (the §9.12 quit/unsaved prompt).
     pub force_on_yes: Option<Request>,
+    /// The size of the window in points (width, height); `None` keeps the shell's default dialog size.
+    pub size: Option<(u32, u32)>,
 }
 
 /// The prompts waiting for the user, one shown at a time, and the answers nobody has taken yet.
@@ -408,12 +516,23 @@ pub struct PromptQueue {
 impl PromptQueue {
     /// Queues a prompt behind the ones already waiting.
     pub fn push(&mut self, kind: PromptKind, force_on_yes: Option<Request>) -> PromptId {
+        self.push_sized(kind, force_on_yes, None)
+    }
+
+    /// Queues a prompt whose window has its own size (an uploader's question: the size the upload feature names).
+    pub fn push_sized(
+        &mut self,
+        kind: PromptKind,
+        force_on_yes: Option<Request>,
+        size: Option<(u32, u32)>,
+    ) -> PromptId {
         let id = PromptId(self.next);
         self.next += 1;
         self.queue.push_back(Prompt {
             id,
             kind,
             force_on_yes,
+            size,
         });
         id
     }
@@ -465,6 +584,9 @@ pub fn get_follow_up(prompt: &Prompt, answer: &PromptAnswer) -> Option<Request> 
         | PromptAnswer::Output
         | PromptAnswer::Error(_)
         | PromptAnswer::Select(_)
-        | PromptAnswer::ParserSelect(_) => None,
+        | PromptAnswer::ParserSelect(_)
+        | PromptAnswer::Email(_)
+        | PromptAnswer::Youtube(_)
+        | PromptAnswer::ServerTrust(_) => None,
     }
 }

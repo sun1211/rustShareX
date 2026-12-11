@@ -417,6 +417,8 @@ pub struct LaunchOutput {
     pub started: usize,
     /// Intents that belong to another feature (imports, uploads, native messaging); the caller routes them.
     pub deferred: Vec<&'static str>,
+    /// The `.sxcu` files of `-CustomUploader <file>` (absolute paths): the caller asks the user about each one and imports it.
+    pub custom_uploaders: Vec<String>,
     /// Commands that were understood but skipped.
     pub skipped: usize,
 }
@@ -467,15 +469,14 @@ impl Command for Launch {
     fn run(ctx: &mut Ctx, p: LaunchParams) -> Result<LaunchOutput, CommandError> {
         let env = deps(ctx)?;
         let parsed = parse_command_line(&p.args);
-        let result = build_intents(
-            &parsed.commands,
-            &LaunchEnv {
-                deps: &env,
-                cwd: &p.cwd,
-            },
-        );
+        let launch_env = LaunchEnv {
+            deps: &env,
+            cwd: &p.cwd,
+        };
+        let result = build_intents(&parsed.commands, &launch_env);
         let mut started = 0;
         let mut deferred = Vec::new();
+        let mut custom_uploaders = Vec::new();
         // Each intent starts a job, runs a workflow, or belongs to another feature.
         for intent in result.intents {
             // Every intent kind has its own branch.
@@ -496,7 +497,11 @@ impl Command for Launch {
                     });
                     started += 1;
                 }
-                AppIntent::ImportCustomUploader { .. } => deferred.push("import-custom-uploader"),
+                // The question needs the window layer, so the caller gets the file (relative to the launch's folder) to ask about
+                AppIntent::ImportCustomUploader { file } => {
+                    deferred.push("import-custom-uploader");
+                    custom_uploaders.push(launch_env.absolute_path(&file));
+                }
                 AppIntent::ImportImageEffect { .. } => deferred.push("import-image-effect"),
                 AppIntent::NativeMessagingInput { .. } => deferred.push("native-messaging-input"),
                 AppIntent::UploadUrl { .. } => deferred.push("upload-url"),
@@ -506,6 +511,7 @@ impl Command for Launch {
         Ok(LaunchOutput {
             started,
             deferred,
+            custom_uploaders,
             skipped: result.skipped.len(),
         })
     }

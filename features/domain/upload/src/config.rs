@@ -12,6 +12,33 @@ use sx_sharex_json::{Number, Object, Value};
 /// What a stored secret looks like in the window; typing replaces it, leaving it alone keeps the stored value.
 pub const SECRET_MASK: &str = "••••••••";
 
+/// The mask of a secret inside a list item: the mask, `#`, and the position the item had in the stored list when the view was
+/// made. Deviation from `$TS restoreMasked` (security): `$TS` compares the lists by position of the SENT list, so after Remove
+/// of the first account the second one is read as "the first" and gets its password, and a Duplicate loses its password. Here
+/// the secret follows the item it was masked from, however the window reorders, removes or copies the items.
+fn item_mask(position: usize) -> String {
+    format!("{SECRET_MASK}#{position}")
+}
+
+/// The position in the stored list that a masked list-item secret names (`None` for a text that is no item mask).
+fn mask_reference(text: &str) -> Option<usize> {
+    // The mask, then `#`, then the position
+    text.strip_prefix(SECRET_MASK)?.strip_prefix('#')?.parse().ok()
+}
+
+/// Whether a text is a mask: the plain one, or the one of a list item.
+fn is_mask(text: &str) -> bool {
+    text == SECRET_MASK || mask_reference(text).is_some()
+}
+
+/// The stored position a list item was masked from: the one its first masked secret names.
+fn origin_of(item: &Value) -> Option<usize> {
+    // Every masked secret of the item names the same position
+    item.as_object()?
+        .iter()
+        .find_map(|(_, member)| member.as_str().and_then(mask_reference))
+}
+
 /// Why a write or a disconnect was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
@@ -131,8 +158,9 @@ fn account_state(cls: &str, value: &Value) -> Value {
     Value::Object(out)
 }
 
-/// Replaces secrets by the mask and accounts by their state, following the schema.
-fn mask_object(cls: &Class, value: &Object) -> Object {
+/// Replaces secrets by the mask and accounts by their state, following the schema (`position`: the place of the list item
+/// that holds `value`, `None` outside lists).
+fn mask_object(cls: &Class, value: &Object, position: Option<usize>) -> Object {
     let mut out = Object::new();
     // Keep the member order of the document
     for (key, current) in value.iter() {
@@ -141,33 +169,41 @@ fn mask_object(cls: &Class, value: &Object) -> Object {
         let masked = match field {
             // Unknown members pass through unchanged
             None => current.clone(),
-            Some(f) => mask_field(f.ty, f.secret, current),
+            Some(f) => mask_field(f.ty, f.secret, current, position),
         };
         out.insert(key, masked);
     }
     out
 }
 
-/// One field's masked value.
-fn mask_field(ty: Ty, secret: bool, current: &Value) -> Value {
+/// One field's masked value (`position`: as in `mask_object`).
+fn mask_field(ty: Ty, secret: bool, current: &Value, position: Option<usize>) -> Value {
     // One arm per kind of field that needs masking
     match ty {
         // Accounts show their state only
         Ty::Object(name) if is_account(name) => account_state(name, current),
         // A nested object is masked by its own class
         Ty::Object(name) => match (class(name), current.as_object()) {
-            (Some(inner), Some(obj)) => Value::Object(mask_object(inner, obj)),
+            (Some(inner), Some(obj)) => Value::Object(mask_object(inner, obj, position)),
             (None, _) | (_, None) => current.clone(),
         },
         // A list masks each item
         Ty::List(inner) => match current.as_array() {
-            Some(items) => Value::Array(items.iter().map(|i| mask_field(*inner, false, i)).collect()),
+            // Each item knows its own place in the stored list, so its secrets can find it again
+            Some(items) => Value::Array(
+                items
+                    .iter()
+                    .enumerate()
+                    .map(|(at, item)| mask_field(*inner, false, item, Some(at)))
+                    .collect(),
+            ),
             None => current.clone(),
         },
-        // A stored secret shows as the mask; an empty one stays empty so the box looks empty
-        Ty::Str if secret => match current.as_str() {
-            Some("") | None => current.clone(),
-            Some(_) => Value::String(SECRET_MASK.to_owned()),
+        // A stored secret shows as the mask (in a list item, the mask of that item); an empty one stays empty so the box looks empty
+        Ty::Str if secret => match (current.as_str(), position) {
+            (Some("") | None, _) => current.clone(),
+            (Some(_), Some(at)) => Value::String(item_mask(at)),
+            (Some(_), None) => Value::String(SECRET_MASK.to_owned()),
         },
         Ty::Bool | Ty::Int | Ty::Float | Ty::Str | Ty::Opaque | Ty::Enum(_) | Ty::Flags(_) | Ty::Dict(_) => {
             current.clone()
@@ -175,7 +211,8 @@ fn mask_field(ty: Ty, secret: bool, current: &Value) -> Value {
     }
 }
 
-/// Puts the stored secret back wherever the window sent the mask (lists compare by position).
+/// Puts the stored secret back wherever the window sent the mask (a list item finds its stored item by the position its mask
+/// names; an item with the plain mask is compared by its own position, as `$TS` does).
 fn restore_masked(ty: Ty, next: &mut Value, old: Option<&Value>) {
     // One arm per shape that can hold secrets
     match ty {
@@ -193,22 +230,23 @@ fn restore_masked(ty: Ty, next: &mut Value, old: Option<&Value>) {
                 let Some(current) = obj.get_mut(f.key) else {
                     continue;
                 };
-                // A secret that came back masked is replaced by the stored one
-                if f.secret && current.as_str() == Some(SECRET_MASK) {
+                // A secret that came back masked (plain or as a list item's) is replaced by the stored one
+                if f.secret && current.as_str().is_some_and(is_mask) {
                     *current = stored.cloned().unwrap_or_else(|| Value::String(String::new()));
                 } else {
                     restore_masked(f.ty, current, stored);
                 }
             }
         }
-        // A list editor sends the whole list: each item is restored against the item at the same position
+        // A list editor sends the whole list: each item is restored against the stored item its mask names
         Ty::List(inner) => {
             // Only arrays are lists
             if let Value::Array(items) = next {
                 let before = old.and_then(Value::as_array);
-                // Each item against the stored item at its index
+                // Each item against its stored item; without a masked secret of its own, against the one at its position
                 for (i, item) in items.iter_mut().enumerate() {
-                    restore_masked(*inner, item, before.and_then(|b| b.get(i)));
+                    let stored = origin_of(item).unwrap_or(i);
+                    restore_masked(*inner, item, before.and_then(|b| b.get(stored)));
                 }
             }
         }
@@ -409,7 +447,7 @@ impl UploaderConfig {
         let doc = self.store.get();
         // One arm per case
         let mut out = match (class("UploadersConfig"), doc.as_object()) {
-            (Some(cls), Some(obj)) => mask_object(cls, obj),
+            (Some(cls), Some(obj)) => mask_object(cls, obj, None),
             (None, _) | (_, None) => Object::new(),
         };
         let mut status = Object::new();

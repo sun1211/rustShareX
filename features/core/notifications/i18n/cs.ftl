@@ -9,3 +9,5 @@ toast-action-open_folder = Otevřít složku
 toast-action-open_url = Otevřít adresu URL
 toast-action-pin = Připnout na obrazovku
 toast-action-upload = Nahrát
+toast-confirm-delete_file-message = Opravdu chcete tento soubor odstranit?
+toast-confirm-delete_file-title = Potvrzení odstranění souboru

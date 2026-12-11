@@ -94,6 +94,8 @@ struct RunChanges {
     after_upload: Option<u32>,
     /// The file name the user typed in the after-capture window (only when it differs from the generated one).
     file_name: Option<String>,
+    /// The link the upload copied to the clipboard before it ended (`EarlyCopyURL`), so a failed task can take it off again.
+    early_url: Option<String>,
 }
 
 /// The shared pipeline handle.
@@ -247,16 +249,22 @@ impl Pipeline {
             .insert(task.0, bits);
     }
 
-    /// The after-capture flags of `task`: its own run's, else the global settings'.
-    pub fn flags_for(&self, task: TaskId) -> AfterCaptureTasks {
-        let own = self
-            .run_flags
+    /// The after-capture flags `task`'s own run chose (a capture, or a task whose questions changed them); `None` for a
+    /// task that follows the settings, like a file the user asked to upload.
+    pub(crate) fn run_flags_for(&self, task: TaskId) -> Option<AfterCaptureTasks> {
+        self.run_flags
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .get(&task.0)
-            .copied();
+            .copied()
+            .map(AfterCaptureTasks::from_bits_truncate)
+    }
+
+    /// The after-capture flags of `task`: its own run's, else the global settings'.
+    pub fn flags_for(&self, task: TaskId) -> AfterCaptureTasks {
         // A task without flags of its own follows the global settings.
-        own.map_or_else(|| self.settings().flags(), AfterCaptureTasks::from_bits_truncate)
+        self.run_flags_for(task)
+            .unwrap_or_else(|| self.settings().flags())
     }
 
     /// The quick task presets of the application settings, in their stored order (separators included).
@@ -302,6 +310,25 @@ impl Pipeline {
             .map(AfterUploadTasks::from_bits_truncate)
     }
 
+    /// Remembers the link the upload copied early, so the completion can take it off the clipboard when the task fails.
+    pub(crate) fn put_early_url(&self, task: TaskId, url: &str) {
+        self.run_changes
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .entry(task.0)
+            .or_default()
+            .early_url = Some(url.to_owned());
+    }
+
+    /// Takes the link this run copied early, `None` when it copied none (the completion asks once per finish).
+    pub(crate) fn take_early_url(&self, task: TaskId) -> Option<String> {
+        self.run_changes
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get_mut(&task.0)
+            .and_then(|c| c.early_url.take())
+    }
+
     /// The file name the user typed for this run, `None` when the name pattern decides.
     pub(crate) fn typed_name_for(&self, task: TaskId) -> Option<String> {
         self.run_changes
@@ -317,6 +344,14 @@ impl Pipeline {
             .upload_settings
             .write()
             .unwrap_or_else(PoisonError::into_inner) = Some(upload);
+    }
+
+    /// The upload step's settings handle (none while the upload step is not registered).
+    pub(crate) fn upload_pipeline(&self) -> Option<Arc<crate::pipeline::upload::UploadPipeline>> {
+        self.upload_settings
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
     }
 
     /// The after-upload flags of the settings (none while the upload step is not registered).

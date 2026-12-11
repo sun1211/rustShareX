@@ -9,3 +9,5 @@ toast-action-open_folder = פתח תיקייה
 toast-action-open_url = פתח קישור
 toast-action-pin = הצמד למסך
 toast-action-upload = העלאה
+toast-confirm-delete_file-message = האם אתה באמת רוצה למחוק את הקובץ הזה?
+toast-confirm-delete_file-title = אישור מחיקת הקובץ

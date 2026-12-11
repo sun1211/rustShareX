@@ -10,6 +10,7 @@ use sx_contracts::cancel::CancelToken;
 use sx_contracts::events::Event;
 use sx_contracts::ids::TaskId;
 use sx_platform::clipboard::Clipboard;
+use sx_platform::dialogs::Dialogs;
 use sx_platform::fs::FileSystem;
 use sx_platform::launcher::Launcher;
 use sx_platform::time::Clock;
@@ -24,6 +25,8 @@ pub struct TasksDeps {
     pub clipboard: Arc<dyn Clipboard>,
     /// Deletes result files.
     pub fs: Arc<dyn FileSystem>,
+    /// The file dialog of the `FileUpload` job.
+    pub dialogs: Arc<dyn Dialogs>,
     /// Time of task start and end, history date.
     pub clock: Arc<dyn Clock>,
     /// The capture pipeline: settings, pixels and the step hooks.
@@ -61,6 +64,8 @@ pub enum ClipboardSnapshot {
         width: u32,
         /// Height in pixels.
         height: u32,
+        /// The PNG the clipboard held, which the window previews.
+        png: Arc<[u8]>,
     },
     /// Text.
     Text(String),
@@ -79,6 +84,8 @@ pub enum Prompt {
     Url {
         /// Shorten instead of upload.
         shorten: bool,
+        /// The text the field starts with: the clipboard URL, empty when the clipboard holds none.
+        initial: String,
     },
     /// Ask for the text to upload.
     Text,
@@ -89,6 +96,16 @@ pub enum Prompt {
 pub struct UploadUi {
     /// The open prompt.
     pub prompt: Option<Prompt>,
+    /// The effective task settings of the job that opened the prompt, handed back to the job when the prompt is
+    /// answered (the clipboard viewer asks first, then uploads by `UploadSettings.ClipboardUpload*`).
+    pub prompt_task_settings: Option<serde_json::Value>,
+    /// Counts the prompts opened, so a window can tell a new question that replaces the open one from the same one.
+    pub prompt_seq: u64,
+    /// The text the text window starts with: the clipboard text, empty when it holds none (the URL window's own
+    /// prefill rides in `Prompt::Url`).
+    pub prompt_text: String,
+    /// Whether the clipboard window offers "Don't show this window again": only the Upload menu's variant does.
+    pub prompt_offer_dont_show: bool,
     /// The task whose response window is open.
     pub response_task: Option<u64>,
 }

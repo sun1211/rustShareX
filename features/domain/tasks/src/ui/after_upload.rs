@@ -8,10 +8,13 @@
 use super::logic::file_uri;
 use super::model::PreviewImage;
 use super::render::{Draw, show_preview};
+use super::upload_shell::send_title;
 use crate::model::{TaskRecord, TaskState};
 use crate::pipeline::is_image_file;
 use egui::{Key, RichText, Ui};
 use serde_json::json;
+use std::collections::HashSet;
+use sx_contracts::message::MessageArg;
 use sx_contracts::origin::Origin;
 use sx_kernel::{ReadView, Request};
 use sx_shell::intents::Intent;
@@ -32,10 +35,12 @@ pub struct Row {
     pub id: String,
     /// The translation key part of its group (`links`, `html`…).
     pub group: &'static str,
-    /// The translation key part of its description.
+    /// The translation key part of its description; the user's own text for a custom row.
     pub description: String,
     /// The text copied.
     pub value: String,
+    /// A row of the user's clipboard formats (`ClipboardContentFormats`): its description is the user's own text.
+    pub custom: bool,
 }
 
 /// What the window shows for one finished upload.
@@ -151,18 +156,35 @@ pub fn view_of(record: &TaskRecord) -> AfterUploadView {
         upload_duration_ms: None,
     };
     let image_url = is_image_url(&url);
-    // Every format with text; the picture ones only for a picture URL
-    let rows = LINK_FORMATS
+    // Every format with text; the picture ones only for a picture URL (a linked thumbnail without a thumbnail URL still
+    // has its markup, as in the original)
+    let built_in = LINK_FORMATS
         .iter()
         .filter(|(_, _, image_only)| image_url || !image_only)
-        // The linked thumbnails need a thumbnail URL
-        .filter(|(id, _, _)| !id.contains("Linked") || record.result.thumbnail_url.is_some())
         .map(|(id, group, _)| Row {
             id: (*id).to_owned(),
             group,
             description: id.to_ascii_lowercase(),
             value: value_of(id, record, &info),
-        })
+            custom: false,
+        });
+    // The user's clipboard formats follow, again only for a picture URL
+    let custom = record
+        .result
+        .custom_formats
+        .iter()
+        .enumerate()
+        .filter(|_| image_url)
+        .map(|(index, (description, format))| Row {
+            id: format!("custom-{index}"),
+            group: "custom",
+            description: description.clone(),
+            value: format_upload_info(format, &info),
+            custom: true,
+        });
+    // Rows without text are skipped
+    let rows = built_in
+        .chain(custom)
         .filter(|row| !row.value.is_empty())
         .collect();
     let has_file = record.file_path.is_some();
@@ -187,8 +209,8 @@ pub fn view_of(record: &TaskRecord) -> AfterUploadView {
             .filter(|p| is_image_file(p))
             .map(|path| PreviewImage {
                 path,
-                width: None,
-                height: None,
+                width: record.result.image_size.map(|(width, _)| width),
+                height: record.result.image_size.map(|(_, height)| height),
             }),
         file_path: record.file_path.clone(),
     }
@@ -204,9 +226,17 @@ fn row_label(draw: &Draw<'_>, row: &Row) -> String {
     format!(
         "{}   {}   {}",
         draw.i18n.tr(&group_key(row.group)),
-        draw.i18n.tr(&format!("pipe.afterupload.row.{}", row.description)),
+        row_description(draw, row),
         row.value
     )
+}
+
+/// The description of a row: the user's own text for a custom row, else the translated name of the format.
+fn row_description(draw: &Draw<'_>, row: &Row) -> String {
+    match row.custom {
+        true => row.description.clone(),
+        false => draw.i18n.tr(&format!("pipe.afterupload.row.{}", row.description)),
+    }
 }
 
 /// The id of a widget of this window.
@@ -238,6 +268,18 @@ fn render_action(
     r.clicked().then_some(answer)
 }
 
+/// The room the column keeps under the list for the buttons (up to three lines when they wrap), Close and the gaps.
+const FOOTER_RESERVE: f32 = 170.0;
+
+/// The least height the list keeps, however small the window is.
+const MIN_LIST_HEIGHT: f32 = 120.0;
+
+/// The height of the list: what the column has left above its footer, so the buttons and Close stay inside the window
+/// while the list scrolls.
+fn get_list_height(available: f32) -> f32 {
+    (available - FOOTER_RESERVE).max(MIN_LIST_HEIGHT)
+}
+
 /// The list of formats; a click selects, a double click copies. Returns the copied row, if any.
 fn render_rows(
     ui: &mut Ui,
@@ -246,32 +288,38 @@ fn render_rows(
     state: &mut AfterUploadState,
 ) -> Option<usize> {
     let labels: Vec<String> = view.rows.iter().map(|r| row_label(draw, r)).collect();
-    let ids: Vec<String> = view.rows.iter().map(|r| wid(&["row", &r.id])).collect();
+    // An id such as `custom-0` is two words of the widget id (`row-custom-0`)
+    let ids: Vec<String> = view
+        .rows
+        .iter()
+        .map(|r| wid(&std::iter::once("row").chain(r.id.split('-')).collect::<Vec<_>>()))
+        .collect();
     let items: Vec<ListItem<'_>> = labels
         .iter()
         .zip(&ids)
         .map(|(label, id)| ListItem { id, label })
         .collect();
-    let top = ui.cursor().min.y;
-    let picked = list_box(
-        ui,
-        draw.theme,
-        &wid(&["formats"]),
-        &draw.i18n.tr("pipe.afterupload.formats"),
-        &items,
-        Some(state.selected),
-    );
+    // The list scrolls inside the room above the footer
+    let shown = egui::ScrollArea::vertical()
+        .max_height(get_list_height(ui.available_height()))
+        .auto_shrink([false, true])
+        .show(ui, |ui| {
+            list_box(
+                ui,
+                draw.theme,
+                &wid(&["formats"]),
+                &draw.i18n.tr("pipe.afterupload.formats"),
+                &items,
+                Some(state.selected),
+            )
+        });
     // A click or key moves the selection
-    if let Some(i) = picked {
+    if let Some(i) = shown.inner {
         state.selected = i;
     }
-    let area = egui::Rect::from_min_max(
-        egui::pos2(ui.min_rect().left(), top),
-        egui::pos2(ui.min_rect().right(), ui.cursor().min.y),
-    );
-    // A double click inside the list copies the selected row
+    // A double click inside the visible list copies the selected row
     let double = ui.input(|i| i.pointer.button_double_clicked(egui::PointerButton::Primary))
-        && ui.rect_contains_pointer(area);
+        && ui.rect_contains_pointer(shown.inner_rect);
     double.then_some(state.selected)
 }
 
@@ -447,15 +495,16 @@ pub fn intent_of(view: &AfterUploadView, answer: &AfterUploadAnswer) -> Intent {
     }
 }
 
-/// The task whose upload asks for the window: the newest finished one that has a URL and is not dismissed.
-fn pending(view: &ReadView, dismissed: Option<u64>) -> Option<TaskRecord> {
+/// The task whose upload asks for the window: the newest finished one that has a URL and was not dismissed (every
+/// dismissed upload stays dismissed, not only the last one).
+fn pending(view: &ReadView, dismissed: &HashSet<u64>) -> Option<TaskRecord> {
     let state = view.get::<crate::state::TasksState>()?;
     state
         .queue
         .records
         .iter()
         .filter(|r| r.state == TaskState::Completed && r.result.show_window && r.result.url.is_some())
-        .filter(|r| Some(r.id.0) != dismissed)
+        .filter(|r| !dismissed.contains(&r.id.0))
         .max_by_key(|r| r.id.0)
         .cloned()
 }
@@ -464,7 +513,7 @@ fn pending(view: &ReadView, dismissed: Option<u64>) -> Option<TaskRecord> {
 #[derive(Default)]
 pub struct AfterUploadWindow {
     shown: Option<(AfterUploadView, AfterUploadState)>,
-    dismissed: Option<u64>,
+    dismissed: HashSet<u64>,
 }
 
 /// The view of an upload and the state of its list, the first row selected.
@@ -477,7 +526,7 @@ fn fresh_view(record: &TaskRecord) -> (AfterUploadView, AfterUploadState) {
 impl WindowContent for AfterUploadWindow {
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         // Nothing pending: nothing to draw
-        let Some(record) = pending(cx.view, self.dismissed) else {
+        let Some(record) = pending(cx.view, &self.dismissed) else {
             return;
         };
         // A new upload starts a new list with its first row selected
@@ -493,15 +542,24 @@ impl WindowContent for AfterUploadWindow {
             // Nothing to draw
             return;
         };
+        // The title bar names the file (S-PIPE-03)
+        send_title(
+            ui.ctx(),
+            cx.i18n.tr_args(
+                "pipe.afterupload.title",
+                &[("name", MessageArg::Text(view.name.clone()))],
+                None,
+            ),
+        );
         let answer = show_after_upload(ui, &draw, view, state);
         // Closing dismisses this upload so the window does not come back for it
         if answer == Some(AfterUploadAnswer::Close) {
-            self.dismissed = Some(view.task);
+            self.dismissed.insert(view.task);
         }
         answer.iter().for_each(|a| cx.intents.push(intent_of(view, a)));
     }
 
     fn wants_open(&self, view: &ReadView) -> Option<bool> {
-        Some(pending(view, self.dismissed).is_some())
+        Some(pending(view, &self.dismissed).is_some())
     }
 }

@@ -332,6 +332,15 @@ fn take_list_key(ui: &Ui, active: bool) -> ListKey {
     get_list_key(down, up, home, end)
 }
 
+/// What a list box reports in one frame.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ListBoxOut {
+    /// The newly selected index (a click, or an arrow, Home or End move).
+    pub selected: Option<usize>,
+    /// The index of the row a double click opened.
+    pub opened: Option<usize>,
+}
+
 /// Draws a single-selection list box; click and arrows/Home/End select. Returns the newly selected index.
 pub fn list_box(
     ui: &mut Ui,
@@ -341,6 +350,18 @@ pub fn list_box(
     items: &[ListItem<'_>],
     selected: Option<usize>,
 ) -> Option<usize> {
+    list_box_opening(ui, theme, id, label, items, selected).selected
+}
+
+/// [`list_box`] that also reports the row a double click opened (a double click selects the row as well).
+pub fn list_box_opening(
+    ui: &mut Ui,
+    theme: &Theme,
+    id: &str,
+    label: &str,
+    items: &[ListItem<'_>],
+    selected: Option<usize>,
+) -> ListBoxOut {
     let scope = ui.scope_builder(
         UiBuilder::new()
             .sense(Sense::focusable_noninteractive())
@@ -359,6 +380,8 @@ pub fn list_box(
         },
     );
     let clicked = scope.inner.iter().position(Response::clicked);
+    // The row a double click landed on
+    let opened = scope.inner.iter().position(Response::double_clicked);
     // A pointer or assistive click puts the focus in the list so the arrows work next
     if let Some(n) = clicked {
         focus_response(&scope.inner, n);
@@ -366,7 +389,11 @@ pub fn list_box(
     let active = scope.response.has_focus() || scope.inner.iter().any(Response::has_focus);
     let key = take_list_key(ui, active);
     // A click wins over a key move
-    clicked.or_else(|| logic::next_index(key, selected, items.len()).filter(|&n| Some(n) != selected))
+    ListBoxOut {
+        selected: clicked
+            .or_else(|| logic::next_index(key, selected, items.len()).filter(|&n| Some(n) != selected)),
+        opened,
+    }
 }
 
 /// Draws one tree node and its children; returns the id a click selected.

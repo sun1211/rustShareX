@@ -157,6 +157,23 @@ pub fn list_destination_choices(
     data: DataKind,
     over: Option<&Overrides>,
 ) -> Vec<DestinationChoice> {
+    // A destination of the registry is ready when its own check accepts the settings
+    destination_choices(
+        &|id| registry.get(id).is_some_and(|d| d.check_config(config)),
+        custom,
+        data,
+        over,
+    )
+}
+
+/// The same list for any readiness rule `is_ready` (the real destinations of the engine check themselves, the registry holds
+/// none of them).
+pub fn destination_choices(
+    is_ready: &dyn Fn(&str) -> bool,
+    custom: &CustomUploaders,
+    data: DataKind,
+    over: Option<&Overrides>,
+) -> Vec<DestinationChoice> {
     // One arm per case
     let kinds: &[UploaderKind] = match data {
         DataKind::Image => &[UploaderKind::Image, UploaderKind::File],
@@ -173,7 +190,7 @@ pub fn list_destination_choices(
                 continue;
             }
             // Only destinations whose settings pass their check are offered
-            if !registry.get(meta.id).is_some_and(|d| d.check_config(config)) {
+            if !is_ready(meta.id) {
                 continue;
             }
             found.push(DestinationChoice {

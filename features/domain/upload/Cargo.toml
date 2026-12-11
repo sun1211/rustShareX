@@ -5,8 +5,15 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# The destination settings window (S-DEST-01). Layer 4 crates are reached only through this feature.
+ui = ["dep:egui", "dep:sx-ui-kit", "dep:sx-shell"]
+
 [dependencies]
+egui = { version = "0.37", default-features = false, features = ["default_fonts"], optional = true }
 getrandom = "0.4"
+sx-shell = { path = "../../../crates/shell", version = "0.0.0", optional = true }
+sx-ui-kit = { path = "../../../crates/ui-kit", version = "0.0.0", optional = true }
 serde.workspace = true
 serde_json.workspace = true
 sx-config = { path = "../../../libs/config", version = "0.0.0" }

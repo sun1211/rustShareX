@@ -15,6 +15,8 @@ pub enum AwaitKind {
     QuickTask,
     /// The after-capture window.
     AfterCapture,
+    /// The before-upload window (S-PIPE-02): which destination to upload to.
+    BeforeUpload,
     /// The image editor.
     Editor,
     /// A file with this name exists.
@@ -214,6 +216,17 @@ pub struct Patch {
     /// The steps that follow this one, when the step decided them: the answers of the interactive steps change the
     /// flags of the run, so the work behind them is planned only once they are answered.
     pub rest: Option<Vec<StepSpec>>,
+    /// The link the QR code window is to show (`AfterUploadTasks.ShowQRCode`); the queue does not keep it, the step-done
+    /// command asks the QR tool to open with it.
+    pub qr_code: Option<String>,
+    /// The uploaded picture's size in pixels, for the size badge of the after-upload window.
+    pub image_size: Option<(u32, u32)>,
+    /// The user's clipboard formats (`ClipboardContentFormats`: description and format), for the Custom rows of the
+    /// after-upload window.
+    pub custom_formats: Option<Vec<(String, String)>>,
+    /// The other files of an upload batch; the queue does not keep them, the step-done command starts one upload task
+    /// for each once the batch's question (S-PIPE-06) was accepted.
+    pub start_files: Option<Vec<String>>,
 }
 
 /// Everything a finished step tells the queue.
@@ -293,6 +306,10 @@ pub struct ResultInfo {
     pub response: Option<String>,
     /// The after-upload window is to open for this result (`AfterUploadTasks.ShowAfterUploadWindow`).
     pub show_window: bool,
+    /// The uploaded picture's size in pixels, when the after-upload window is to open for a picture.
+    pub image_size: Option<(u32, u32)>,
+    /// The user's clipboard formats (description, format) the after-upload window lists as Custom rows.
+    pub custom_formats: Vec<(String, String)>,
 }
 
 /// What `tasks.add` needs to create a task.

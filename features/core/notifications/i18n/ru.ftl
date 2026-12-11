@@ -9,3 +9,5 @@ toast-action-open_folder = Открыть папку
 toast-action-open_url = Открыть ссылку
 toast-action-pin = Закрепить на экране
 toast-action-upload = Загрузить
+toast-confirm-delete_file-message = Вы действительно хотите удалить этот файл?
+toast-confirm-delete_file-title = Подтверждение удаления фала

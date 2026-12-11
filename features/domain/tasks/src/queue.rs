@@ -9,9 +9,11 @@ use crate::model::{
     AwaitKind, Decision, FailKind, NewTask, Outcome, Patch, Plan, ResultInfo, StepReport, StepSpec,
     TaskRecord, TaskState,
 };
+use crate::pipeline::plan_job;
 use crate::policy;
 use serde_json::Value;
 use sx_contracts::ids::TaskId;
+use sx_pipeline_plan::TaskJob;
 
 /// Translation key of the error added when the persist-before-risk guard refuses a step.
 pub const PERSIST_FIRST_KEY: &str = "tasks.persist_first";
@@ -19,6 +21,11 @@ pub const PERSIST_FIRST_KEY: &str = "tasks.persist_first";
 pub const MISSING_EXECUTOR_KEY: &str = "tasks.missing_executor";
 /// Translation key of the error added when no planner exists for a plan.
 pub const MISSING_PLANNER_KEY: &str = "tasks.missing_planner";
+
+/// The status text of a task that is preparing (a capture or a text task).
+const STATUS_PREPARING: &str = "Preparing";
+/// The status text of a task that is starting (a file, URL or download upload).
+const STATUS_STARTING: &str = "Starting";
 
 /// What the queue asks its driver to do or announce.
 #[derive(Clone, Debug, PartialEq)]
@@ -198,6 +205,18 @@ impl Queue {
     fn start(&mut self, i: usize, plan: &mut PlanFn, now: u64, out: &mut Vec<Out>) {
         self.set_state(i, TaskState::Preparing, out);
         self.records[i].start_ms.get_or_insert(now);
+        // The first status text is the original's (`$TS` task-service `run`): "Preparing" for jobs and text uploads,
+        // "Starting" for every other upload; a step that reports its own text replaces it
+        self.records[i].status_text = match plan_job(&self.records[i]) {
+            TaskJob::Job | TaskJob::TextUpload => STATUS_PREPARING,
+            TaskJob::DataUpload
+            | TaskJob::FileUpload
+            | TaskJob::ShortenUrl
+            | TaskJob::ShareUrl
+            | TaskJob::Download
+            | TaskJob::DownloadUpload => STATUS_STARTING,
+        }
+        .to_owned();
         // Steps are evaluated now, not when the task was added.
         // A retried task keeps its steps; a fresh one asks the planner.
         let evaluated = match self.records[i].steps.clone() {
@@ -267,6 +286,10 @@ impl Queue {
         let rec = &mut self.records[i];
         rec.in_flight = false;
         rec.end_ms = Some(now);
+        // The start text says nothing about a task that ended: the row then shows its state (a text a step reported stays)
+        if rec.status_text == STATUS_PREPARING || rec.status_text == STATUS_STARTING {
+            rec.status_text.clear();
+        }
         // A promised URL forgives the other errors, as in the original.
         let has_url = rec.result.url.as_deref().is_some_and(|u| !u.is_empty());
         let soft_error = !rec.errors.is_empty() && !(rec.url_expected && has_url);
@@ -362,6 +385,14 @@ impl Queue {
         // Whether the after-upload window opens.
         if let Some(v) = p.show_window {
             rec.result.show_window = v;
+        }
+        // What the after-upload window draws beside the URL: the picture's size and the user's clipboard formats.
+        if let Some(v) = p.image_size {
+            rec.result.image_size = Some(v);
+        }
+        // The Custom rows' formats.
+        if let Some(v) = &p.custom_formats {
+            rec.result.custom_formats = v.clone();
         }
         // Whether a URL is promised.
         if let Some(v) = p.url_expected {

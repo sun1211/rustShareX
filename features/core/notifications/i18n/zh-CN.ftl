@@ -9,3 +9,5 @@ toast-action-open_folder = 打开文件夹
 toast-action-open_url = 打开网址
 toast-action-pin = 固定到屏幕
 toast-action-upload = 上传
+toast-confirm-delete_file-message = 你真的要删除这个文件吗?
+toast-confirm-delete_file-title = 文件删除确认

@@ -9,3 +9,5 @@ toast-action-open_folder = Otwórz folder
 toast-action-open_url = Otwórz link
 toast-action-pin = Przypnij do ekranu
 toast-action-upload = Prześlij
+toast-confirm-delete_file-message = Czy naprawdę chcesz usunąć ten plik?
+toast-confirm-delete_file-title = Potwierdzenie usunięcia pliku

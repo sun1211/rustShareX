@@ -9,3 +9,5 @@ toast-action-open_folder = Mở thư mục
 toast-action-open_url = Mở URL
 toast-action-pin = Ghim vào màn hình
 toast-action-upload = Tải lên
+toast-confirm-delete_file-message = Bạn có thật sự muốn xóa tệp này không?
+toast-confirm-delete_file-title = Xác nhận xóa tệp tin

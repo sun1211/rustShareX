@@ -64,7 +64,7 @@ pub struct ActionOutcome {
 
 impl ActionOutcome {
     /// A success.
-    fn ok() -> Self {
+    pub(crate) fn ok() -> Self {
         Self {
             ok: true,
             ..Self::default()
@@ -72,7 +72,7 @@ impl ActionOutcome {
     }
 
     /// A failure with a text.
-    fn failed(message: impl Into<String>) -> Self {
+    pub(crate) fn failed(message: impl Into<String>) -> Self {
         Self {
             message: Some(message.into()),
             ..Self::default()
@@ -169,7 +169,8 @@ impl DestinationActions {
     /// Forgets the session and puts the picked folder back to the root (Original: Disconnect).
     pub fn mega_logout(&self) {
         let mut root = Object::new();
-        root.insert("Id", Value::String(String::new()));
+        // The schema's members are `ID` and `Name` (`MegaFolderInfo`), the key the uploader reads as `MegaSelectedFolder.ID`
+        root.insert("ID", Value::String(String::new()));
         root.insert("Name", Value::String(String::new()));
         self.update(&[
             ("MegaSessionID", Value::String(String::new())),

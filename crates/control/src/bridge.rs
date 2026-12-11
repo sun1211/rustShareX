@@ -61,6 +61,8 @@ struct Shared {
     names: Mutex<HashMap<String, egui::ViewportId>>,
     // What the app told the native main window (visible, always on top, title), read back by `window.state`
     native: Mutex<NativeWindow>,
+    // The OS title and inner size every window had at its latest pass, read back by `window.state` with a `viewport`
+    windows: Mutex<HashMap<egui::ViewportId, WindowInfo>>,
     // Title-bar close requests `window.close` queued for the main window's next pass
     close_requests: AtomicU64,
     passes: AtomicU64,
@@ -75,6 +77,14 @@ struct NativeWindow {
     visible: bool,
     topmost: bool,
     title: Option<String>,
+}
+
+/// A window as the OS reports it to egui at the start of a pass.
+#[derive(Clone, Debug)]
+struct WindowInfo {
+    title: Option<String>,
+    /// The inner (content) size in points, when the OS gave one.
+    size: Option<egui::Vec2>,
 }
 
 impl Default for NativeWindow {
@@ -110,6 +120,19 @@ impl egui::Plugin for Plugin {
         // The window counts as focused unless a test blurred it (`ui.blur`): the real OS focus belongs to whichever app
         // the machine gave it to, and a window without it closes its popups at once, so the runs would not repeat
         input.focused = true;
+        // What the OS reports about this window now: its title and the size of its content area
+        if let (Some(info), Ok(mut windows)) = (
+            input.viewports.get(&input.viewport_id),
+            self.shared.windows.lock(),
+        ) {
+            windows.insert(
+                input.viewport_id,
+                WindowInfo {
+                    title: info.title.clone(),
+                    size: info.inner_rect.map(|rect| rect.size()),
+                },
+            );
+        }
         // A queued title-bar close reaches the main window as the OS would send it
         if input.viewport_id == egui::ViewportId::ROOT
             && self
@@ -208,6 +231,10 @@ impl egui::Plugin for Plugin {
             // last delay
             if current == egui::ViewportId::ROOT {
                 delays.retain(|id, _| output.viewport_output.contains_key(id));
+                // A closed window's title and size go with it
+                if let Ok(mut windows) = self.shared.windows.lock() {
+                    windows.retain(|id, _| output.viewport_output.contains_key(id));
+                }
             }
             // One delay per viewport
             for (id, out) in &output.viewport_output {
@@ -625,6 +652,20 @@ impl UiBridge {
         let (name, viewport) = self.viewport(params)?;
         // One arm per ui method
         match method {
+            // A window other than the main one: its title and the size of its content, as the OS reports them
+            "window.state" if viewport != egui::ViewportId::ROOT => {
+                let windows = self
+                    .shared
+                    .windows
+                    .lock()
+                    .map_err(|_| "bridge poisoned".to_owned())?;
+                let info = windows.get(&viewport).ok_or_else(|| NOT_OPEN.to_owned())?;
+                Ok(json!({
+                    "title": info.title,
+                    "width": info.size.map(|size| size.x),
+                    "height": info.size.map(|size| size.y),
+                }))
+            }
             "window.state" => {
                 let native = self
                     .shared

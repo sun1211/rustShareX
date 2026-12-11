@@ -1,14 +1,17 @@
 //! The host of the About, start screen and debug log windows (S-SHELL-05..07): the OS and store facts they show.
 //!
 //! Original: `AboutForm`, `StartupSettings` and `DebugForm` read these straight from the process. Ported from:
-//! `$TS apps/desktop/src/main/host-impls.ts` (`appInfo`, `openUrl`, `openLogFile`, `openStartupFolder`).
+//! `$TS apps/desktop/src/main/host-impls.ts` (`appInfo`, `openUrl`, `openLogFile`, `openStartupFolder`) and
+//! `apps/desktop/src/main/index.ts` (`uploadDebugLog`).
 
 use serde_json::Value;
 use std::path::PathBuf;
 use std::sync::Arc;
+use sx_contracts::origin::Origin;
 use sx_feature_settings::state::SettingsDocs;
 use sx_feature_update::state::{Probe, UpdateState};
-use sx_kernel::ReadView;
+use sx_kernel::inbox::{InboxItem, InboxSender};
+use sx_kernel::{CommandRequest, ReadView};
 use sx_platform::integration::{Integration, IntegrationKind};
 use sx_platform::launcher::Launcher;
 use sx_shell::host::{AboutLink, AppHost, AppInfo, HostOs, StartupState};
@@ -24,15 +27,23 @@ pub struct DesktopHost {
     launcher: Arc<dyn Launcher>,
     integration: Arc<dyn Integration>,
     personal: PathBuf,
+    /// Where the confirmed log upload goes: the kernel's inbox, as a command like any other UI request.
+    inbox: InboxSender,
 }
 
 impl DesktopHost {
-    /// The host over the platform services; `personal` holds the `Logs` folder.
-    pub fn new(launcher: Arc<dyn Launcher>, integration: Arc<dyn Integration>, personal: PathBuf) -> Self {
+    /// The host over the platform services; `personal` holds the `Logs` folder and `inbox` reaches the kernel.
+    pub fn new(
+        launcher: Arc<dyn Launcher>,
+        integration: Arc<dyn Integration>,
+        personal: PathBuf,
+        inbox: InboxSender,
+    ) -> Self {
         Self {
             launcher,
             integration,
             personal,
+            inbox,
         }
     }
 }
@@ -130,8 +141,22 @@ impl AppHost for DesktopHost {
         }
     }
 
-    // The text uploader arrives with R7-13; until then the confirmed upload has nothing to hand the text to.
-    fn upload_log(&self, _text: &str) {}
+    fn upload_log(&self, text: &str) {
+        // Ported: $TS UploadTasks.uploadText: empty text creates no task (the text job would open the text window)
+        if text.is_empty() {
+            return;
+        }
+        // Ported: $TS uploadDebugLog = uploadTasks.uploadText(text). `tasks.job_text` with a text starts the text
+        // task over the task settings (text destination, after-upload tasks), as the text window's answer does
+        self.inbox.post(InboxItem {
+            request: CommandRequest {
+                id: "tasks.job_text".into(),
+                params: serde_json::json!({ "file": text }),
+            },
+            origin: Origin::Ui,
+            stamp: None,
+        });
+    }
 }
 
 #[cfg(test)]

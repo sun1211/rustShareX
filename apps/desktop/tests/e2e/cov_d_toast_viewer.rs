@@ -1,13 +1,19 @@
 //! Port of `$TS` `cov-d-toast-viewer.test.ts` (plan B-15, card R5-19): the toast thumbnail and the viewer stage.
-//! The toast case needs an uploaded picture, so it has no test yet (listed in `E2E-REPORT.md` with its owner); the
+//! The toast case uploads a picture to the mock host (`SHAREX_E2E_UPLOAD_SERVER`, C5) and reads the toast window's tree; the
 //! viewer case drives the real viewer window (B-28).
 #![cfg(feature = "e2e")]
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
-use serde_json::json;
+use serde_json::{Value, json};
+use std::sync::OnceLock;
 use std::time::Duration;
 use sx_e2e_client::editor::{run, text_of, write_png};
-use sx_e2e_client::harness::{trigger_job, wait_for};
+use sx_e2e_client::harness::{trigger_job, wait_for, when_idle};
+use sx_e2e_client::main_window::tasks_of;
+use sx_e2e_client::pipeline::configure_pipeline;
+use sx_e2e_client::service_hosts::set_application;
+use sx_e2e_client::session::FileSession;
+use sx_e2e_client::upload_suites::{run_upload_case, trigger_job_on_file, use_mock_uploader};
 
 /// The app under test.
 const APP: &str = env!("CARGO_BIN_EXE_sharex-desktop");
@@ -45,4 +51,101 @@ fn holds_the_picture_the_wheel_over_the_stage_steps_to_the_next_picture_of_the_f
         )?;
         wait_status(s, "2 / 2  |  b.png  |  60 × 30")
     });
+}
+
+/// The upload case's app: the mock host answers the uploads.
+static UPLOADS: FileSession = OnceLock::new();
+
+/// The size of the picture the toast window draws: its node of the role Image (`[x0, y0, x1, y1]` bounds), `None` while none is drawn.
+fn toast_picture_size(tree: &Value) -> Option<(f64, f64)> {
+    tree["nodes"].as_array()?.iter().find_map(|n| {
+        let bounds = n["bounds"].as_array()?;
+        // Only the picture of the toast is a node of this role
+        (n["role"] == "Image").then_some((
+            bounds[2].as_f64()? - bounds[0].as_f64()?,
+            bounds[3].as_f64()? - bounds[1].as_f64()?,
+        ))
+    })
+}
+
+/// Covers: [S-SHELL-08][F-TASK-07] the completion toast of an uploaded picture shows the picture as its thumbnail
+/// Ported: $TS cov-d-toast-viewer.test.ts:42
+/// NOT VERIFIED: the decoded size 64 x 32 of the thumbnail (the toast tree gives the picture node's size on screen, not the decoded
+/// pixels); the 2:1 shape of the picture is checked instead
+#[test]
+fn the_completion_toast_of_an_uploaded_picture_shows_the_picture_as_its_thumbnail() {
+    run_upload_case(
+        &UPLOADS,
+        APP,
+        true,
+        "cov_d_toast_viewer",
+        "toast thumbnail",
+        |s| {
+            // 1. `$TS` `beforeEach`: the upload answers with a link; a long toast that stays for the test
+            when_idle(&mut s.client)?;
+            use_mock_uploader(&mut s.client, &s.server)?;
+            configure_pipeline(&mut s.client, &s.personal_folder, &json!({ "showToast": true }))?;
+            set_application(
+                &mut s.client,
+                &[
+                    ("ShowLargeFileSizeWarning", json!(0)),
+                    ("ShowMultiUploadWarning", json!(false)),
+                    ("DisableUpload", json!(false)),
+                    (
+                        "DefaultTaskSettings.AfterCaptureJob",
+                        json!("SaveImageToFile, UploadImageToHost"),
+                    ),
+                    ("DefaultTaskSettings.AfterUploadJob", json!("None")),
+                    (
+                        "DefaultTaskSettings.GeneralSettings.ShowToastNotificationAfterTaskCompleted",
+                        json!(true),
+                    ),
+                    (
+                        "DefaultTaskSettings.GeneralSettings.ToastWindowDuration",
+                        json!(60),
+                    ),
+                    (
+                        "DefaultTaskSettings.GeneralSettings.ToastWindowFadeDuration",
+                        json!(0),
+                    ),
+                    (
+                        "DefaultTaskSettings.GeneralSettings.ToastWindowAutoHide",
+                        json!(false),
+                    ),
+                    (
+                        "DefaultTaskSettings.GeneralSettings.DisableNotificationsOnFullscreen",
+                        json!(false),
+                    ),
+                ],
+            )?;
+            // 2. Upload a real picture
+            let file = s.personal_folder.join("toast-inputs").join("thumb.png");
+            write_png(&file, 64, 32, [0x90, 0x90, 0x90, 0xff])?;
+            trigger_job_on_file(&mut s.client, "FileUpload", &file)?;
+            // The app is never idle while the toast stays (it repaints for its image), so the task's end is what is awaited
+            wait_for(Duration::from_secs(30), "the upload to complete", || {
+                let tasks = tasks_of(&mut s.client).ok()?;
+                (tasks.len() == 1 && tasks[0]["phase"] == "completed").then_some(())
+            })?;
+            // 3. The toast loads the thumbnail after it shows; it ends up drawn as a picture with the 2:1 shape of the 64 x 32 file
+            let shape = |tree: &Value| toast_picture_size(tree).map(|(w, h)| w / h);
+            let drawn = wait_for(Duration::from_secs(15), "the toast's picture", || {
+                let tree = s.client.inspect("toast").ok()?;
+                shape(&tree).filter(|ratio| (ratio - 2.0).abs() < 0.01)
+            });
+            assert!(
+                drawn.is_ok(),
+                "the toast's picture is not drawn with the shape 2:1, picture {:?}, toast texts {:?}",
+                s.client
+                    .inspect("toast")
+                    .ok()
+                    .and_then(|t| toast_picture_size(&t)),
+                s.client
+                    .inspect("toast")
+                    .map(|t| sx_e2e_client::screens::texts_in(&t))
+            );
+            Ok(())
+        },
+    )
+    .unwrap();
 }

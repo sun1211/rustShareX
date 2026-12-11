@@ -9,3 +9,5 @@ toast-action-open_folder = Öppna mapp
 toast-action-open_url = Öppna URL
 toast-action-pin = Fäst på skärmen
 toast-action-upload = Ladda upp
+toast-confirm-delete_file-message = Vill du verkligen ta bort den här filen?
+toast-confirm-delete_file-title = Bekräftelse av filborttagning

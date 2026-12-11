@@ -6,6 +6,8 @@
 #![forbid(unsafe_code)]
 
 pub mod client;
+pub mod custom_uploaders;
+pub mod destinations;
 pub mod editor;
 pub mod effects;
 pub mod failure;
@@ -18,7 +20,9 @@ pub mod pin;
 pub mod pipeline;
 pub mod png;
 pub mod screens;
+pub mod service_hosts;
 pub mod session;
+pub mod upload_suites;
 pub mod visual;
 
 pub use client::{Client, base64_decode};

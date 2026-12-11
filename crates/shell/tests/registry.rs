@@ -1,4 +1,4 @@
-//! The viewport registry (plan B-8b, architect §7.10/§9.15): the 83 window kinds (the 69 of `$TS` plus the three manual upload prompts, R7-13, plus the six pipeline dialogs, B-14, plus the three settings dialogs, B-16, plus task and hotkey settings, B-17), the lazy lifecycle, bounds,
+//! The viewport registry (plan B-8b, architect §7.10/§9.15): the 86 window kinds (the 69 of `$TS` plus the three manual upload prompts, R7-13, plus the six pipeline dialogs, B-14, plus the three settings dialogs, B-16, plus task and hotkey settings, B-17, plus the destination settings window, C1, plus the authorization window, C3, plus the custom uploader settings window, C2), the lazy lifecycle, bounds,
 //! window contents and the rule that a hidden window never draws.
 //!
 //! Covers: [F-APP-01] [I13]
@@ -19,14 +19,14 @@ use sx_shell::windows::{WindowContent, WindowCx, WindowRegistry, unknown_decls};
 use sx_shell::{ViewportClass, ViewportKind};
 use sx_ui_kit::a11y::is_valid_id;
 
-/// Covers: [F-APP-01] there are 83 window kinds with unique ids and unique, valid root ids.
+/// Covers: [F-APP-01] there are 86 window kinds with unique ids and unique, valid root ids.
 #[test]
-fn there_are_83_kinds_with_unique_ids() {
-    assert_eq!(ViewportKind::ALL.len(), 83);
+fn there_are_86_kinds_with_unique_ids() {
+    assert_eq!(ViewportKind::ALL.len(), 86);
     // Ids and root ids are each unique
     let ids: HashSet<_> = ViewportKind::ALL.iter().map(|k| k.id()).collect();
     let roots: HashSet<_> = ViewportKind::ALL.iter().map(|k| k.root_a11y_id()).collect();
-    assert_eq!(ids.len(), 83);
+    assert_eq!(ids.len(), 86);
     // The dialog window shares the root of S-COM-01 with nothing else except the message box it hosts
     assert!(roots.len() >= 76, "{} distinct roots", roots.len());
     // Every root id obeys the stable-id grammar, and every id round-trips
@@ -38,6 +38,37 @@ fn there_are_83_kinds_with_unique_ids() {
     }
     // The main window keeps the id the E2E suites anchor on
     assert_eq!(ViewportKind::Main.root_a11y_id(), "s-main-root");
+}
+
+/// Covers: [S-DEST-01][F-APP-01] the destination settings window is the kind `destination-settings`: root `s-dest-01`, opens 1100 × 760.
+#[test]
+fn the_destination_settings_window_is_a_kind_with_its_root_and_size() {
+    // Spec: S-DEST-01 "Window": "ShareX - Destination settings", 1100 × 760 (the minimum 880 × 620 is Stage F)
+    let kind = ViewportKind::from_id("destination-settings").expect("the kind is registered");
+    assert_eq!(kind.id(), "destination-settings");
+    assert_eq!(kind.root_a11y_id(), "s-dest-01");
+    assert_eq!(kind.default_size(), (1100, 760));
+}
+
+/// Covers: [S-DEST-02][F-APP-01] the authorization window is the kind `oauth-listener`: root `s-dest-02`, opens 500 wide.
+#[test]
+fn the_authorization_window_is_a_kind_with_its_root_and_width() {
+    // Spec: S-DEST-02 "Window": "ShareX - Authorization", 500 wide, height to content (the spec gives no height)
+    let kind = ViewportKind::from_id("oauth-listener").expect("the kind is registered");
+    assert_eq!(kind.id(), "oauth-listener");
+    assert_eq!(kind.root_a11y_id(), "s-dest-02");
+    assert_eq!(kind.default_size().0, 500);
+}
+
+/// Covers: [S-CU-01][F-APP-01] the custom uploader settings window is the kind `custom-uploader-settings`: root `s-cu-01`, a normal window that opens 1120 × 760.
+#[test]
+fn the_custom_uploader_settings_window_is_a_kind_with_its_root_class_and_size() {
+    // Spec: S-CU-01 "Window": "ShareX - Custom uploader settings", 1120 × 760 (the minimum 900 × 620 is Stage F F1: no minimum size yet)
+    let kind = ViewportKind::from_id("custom-uploader-settings").expect("the kind is registered");
+    assert_eq!(kind.id(), "custom-uploader-settings");
+    assert_eq!(kind.root_a11y_id(), "s-cu-01");
+    assert_eq!(kind.class(), ViewportClass::Normal);
+    assert_eq!(kind.default_size(), (1120, 760));
 }
 
 /// Covers: [F-APP-01] `?window=<kind>` picks the kind; anything else is the main window.

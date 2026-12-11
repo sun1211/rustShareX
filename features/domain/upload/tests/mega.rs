@@ -109,7 +109,7 @@ fn asks_for_the_two_factor_code_on_minus_26_logs_in_with_it_keeps_the_session_an
     assert_eq!(member(&store, "MegaMasterKey").as_str(), Some(""));
     let folder = member(&store, "MegaSelectedFolder");
     assert_eq!(
-        folder.as_object().unwrap().get("Id").and_then(Value::as_str),
+        folder.as_object().unwrap().get("ID").and_then(Value::as_str),
         Some("")
     );
 }

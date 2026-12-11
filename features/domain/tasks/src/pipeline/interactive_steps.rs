@@ -165,6 +165,47 @@ pub(crate) fn after_capture_window(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> 
     report
 }
 
+/// The multi-file question (S-PIPE-06): "Are you sure you want to upload {n} files?", asked before the first file of a batch
+/// of more than ten uploads. Accepting starts the other files; a refusal ends this task and the others never start.
+///
+/// Original: `UploadManager.UploadFile(files[])` (`MultiUploadConfirmationWindow`). Ported from: `$TS`
+/// `upload-tasks-service.ts` (`uploadFiles`).
+pub(crate) fn confirm_multi_upload(_p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
+    // The other files of the batch travel in the leader's payload
+    let others: Vec<String> = cx
+        .payload
+        .get("batch")
+        .and_then(Value::as_array)
+        .map(|files| {
+            files
+                .iter()
+                .filter_map(|f| f.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default();
+    // The first run opens the question; the answer comes back with the next run of this step
+    let Some(answer) = &cx.answer else {
+        let mut report = StepReport::new(Outcome::Await(AwaitKind::Confirm));
+        // The count includes the leader itself
+        report.patch.dialog = Some(json!({ "kind": "multiUpload", "count": others.len() + 1 }));
+        // The task waits at the question
+        return report;
+    };
+    // The answer decides whether the batch goes on
+    match answer {
+        // Yes: the leader goes on to upload and the others start now
+        Decision::Accept => {
+            let mut report = StepReport::done();
+            report.patch.start_files = Some(others);
+            report
+        }
+        // A refusal ends the task quietly (a close is answered by the queue itself); the others never start
+        Decision::Reject | Decision::Cancel | Decision::Choice(_) | Decision::Path(_) => {
+            StepReport::new(Outcome::Stop)
+        }
+    }
+}
+
 /// The pause that opens the window with the generated name, the flags of this run and the picture.
 fn ask_after_capture(p: &Pipeline, task: TaskId) -> StepReport {
     let window = p.slot(task).and_then(|s| s.window);
@@ -188,7 +229,7 @@ fn ask_after_capture(p: &Pipeline, task: TaskId) -> StepReport {
 
 /// Writes the picture the window previews and describes it; none when it cannot be written (the window then says
 /// that no preview is available).
-fn preview_of(p: &Pipeline, task: TaskId, image: &RgbaImage) -> Option<Value> {
+pub(crate) fn preview_of(p: &Pipeline, task: TaskId, image: &RgbaImage) -> Option<Value> {
     // The fast level: the preview is looked at once, not kept
     let options = PngOptions {
         compression_level: 1,

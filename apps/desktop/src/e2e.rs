@@ -253,6 +253,84 @@ pub fn register_toolbar(hub: Arc<sx_feature_actions_toolbar::ToolbarHub>) {
     let _ = TOOLBAR.set(hub);
 }
 
+/// The uploaders' window host of this process, set once when the app is composed.
+static UPLOAD_DIALOGS: OnceLock<Arc<crate::upload_host::UploadDialogs>> = OnceLock::new();
+
+/// Registers the uploaders' window host for `upload.dialog.ask` and `upload.dialog.result`.
+pub fn register_upload_dialogs(dialogs: Arc<crate::upload_host::UploadDialogs>) {
+    // A second registration is ignored: the first host is the one in use
+    let _ = UPLOAD_DIALOGS.set(dialogs);
+}
+
+/// The `upload.dialog.*` methods: `upload.dialog.ask {kind, payload}` asks one of the uploaders' questions exactly as an upload
+/// thread does (the window opens, the asking thread waits) and answers `{id}` at once; `upload.dialog.result {id}` answers
+/// `{done, answer}`, where `answer` is `null` for a cancelled question. Test infrastructure with no `$TS` counterpart: the mock
+/// host serves HTTP only, so the server trust prompt of an FTPS or SFTP upload cannot be reached by a real upload here.
+fn upload_dialogs_extension(dialogs: Arc<crate::upload_host::UploadDialogs>) -> Extension {
+    use std::sync::Mutex;
+    use sx_feature_upload::prompts::{DialogHost, dialog_size, parser_select_size};
+    // One slot per question: `None` while it waits, the answer (itself optional) once it ended
+    let slots: Arc<Mutex<Vec<Option<Option<Value>>>>> = Arc::default();
+    // One arm per method of this extension; every other method belongs to the other extensions
+    Arc::new(move |method, params| match method {
+        "upload.dialog.ask" => {
+            // The kind picks the window size, like the engine's own table
+            let kind = params["kind"].as_str().unwrap_or_default().to_owned();
+            let options: Vec<String> = params["payload"]["options"]
+                .as_array()
+                .map(|o| o.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect())
+                .unwrap_or_default();
+            let refs: Vec<&str> = options.iter().map(String::as_str).collect();
+            // The select sizes itself to its options, every other kind has a fixed size
+            let size = if kind == "parser-select" {
+                Some(parser_select_size(&refs))
+            } else {
+                dialog_size(&kind)
+            };
+            // A kind the engine has no window size for is the caller's mistake
+            let Some(size) = size else {
+                // Stop here: nothing is asked
+                return Some(Err(format!("unknown dialog kind `{kind}`")));
+            };
+            // The payload travels as the uploaders' own JSON value type
+            let Ok(payload) = sx_sharex_json::to_value(&params["payload"]) else {
+                // Stop here: nothing is asked
+                return Some(Err("the payload is not JSON".to_owned()));
+            };
+            // The slot exists before the thread starts, so a result can be asked at once
+            let id = {
+                let mut slots = slots.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                slots.push(None);
+                slots.len() - 1
+            };
+            let (host, store) = (Arc::clone(&dialogs), Arc::clone(&slots));
+            // The asking thread waits for the user, like an upload thread does
+            std::thread::spawn(move || {
+                let answer = host
+                    .ask(&kind, payload, size)
+                    .and_then(|v| sx_sharex_json::from_value::<Value>(&v).ok());
+                let mut slots = store.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                // The slot of this question gets the answer
+                if let Some(slot) = slots.get_mut(id) {
+                    *slot = Some(answer);
+                }
+            });
+            Some(Ok(json!({ "id": id })))
+        }
+        "upload.dialog.result" => {
+            let id = params["id"].as_u64().and_then(|i| usize::try_from(i).ok());
+            let slots = slots.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            // An unknown id is the caller's mistake; a waiting question is not done yet
+            match id.and_then(|i| slots.get(i)) {
+                None => Some(Err("unknown question id".to_owned())),
+                Some(None) => Some(Ok(json!({ "done": false, "answer": null }))),
+                Some(Some(answer)) => Some(Ok(json!({ "done": true, "answer": answer }))),
+            }
+        }
+        _ => None,
+    })
+}
+
 /// The pin hub of this process, set once when the app is composed.
 static PIN: OnceLock<sx_feature_pin::PinHub> = OnceLock::new();
 
@@ -385,8 +463,9 @@ fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {
     Some((word(16)?, word(20)?))
 }
 
-/// `platform.fake.clipboard.read`, `platform.fake.shell.log`, `platform.fake.sound.log` and `app.reset`.
-fn fakes_extension(fakes: Fakes) -> Extension {
+/// `platform.fake.clipboard.read`, `platform.fake.shell.log`, `platform.fake.sound.log` and `app.reset` (`queue` runs the commands
+/// the reset needs on the UI thread).
+fn fakes_extension(fakes: Fakes, queue: Arc<EngineQueue>) -> Extension {
     use sx_platform::clipboard::Clipboard;
     use sx_platform::fake::LaunchCall;
     use sx_platform::sound::Sound;
@@ -531,6 +610,13 @@ fn fakes_extension(fakes: Fakes) -> Extension {
                 hub.set_editor(false);
                 hub.set_quick_editor(false);
             }
+            // A browser sign-in a test left waiting is cancelled like the window's Cancel button does, which closes its window and
+            // lets its job end (a failed run of the command, say with no upload feature, leaves nothing waiting)
+            let _ = queue.execute("upload.account.cancel", Value::Null);
+            // The window closes in the pass after the command, so a lookup right after the reset does not find it
+            if let Some(bridge) = BRIDGE.get() {
+                bridge.wait_command_effects();
+            }
             Some(Ok(json!("reset")))
         }
         _ => None,
@@ -612,6 +698,7 @@ pub fn start(
         ViewportKind::Dialog,
         ViewportKind::QuickTaskMenu,
         ViewportKind::AfterCapture,
+        ViewportKind::BeforeUpload,
         ViewportKind::FileExists,
         ViewportKind::AfterUpload,
         ViewportKind::UploadConfirm,
@@ -623,6 +710,9 @@ pub fn start(
         ViewportKind::History,
         ViewportKind::ImageHistory,
         ViewportKind::RemoteStorage,
+        ViewportKind::DestinationSettings,
+        ViewportKind::CustomUploaderSettings,
+        ViewportKind::OauthListener,
         ViewportKind::BackupDialog,
         ViewportKind::ImportWizard,
         ViewportKind::ImportReport,
@@ -694,12 +784,17 @@ pub fn start(
     let tray_ext = tray_extension(tray, ctx.clone());
     // The fakes join the tray methods when the platform carries them
     let extension = match FAKES.get() {
-        Some(fakes) => chain(tray_ext, fakes_extension(fakes.clone())),
+        Some(fakes) => chain(tray_ext, fakes_extension(fakes.clone(), Arc::clone(&queue))),
         None => tray_ext,
     };
     // The editor probe joins when the app registered its hub
     let extension = match EDITOR.get() {
         Some(hub) => chain(extension, editor_extension(hub.clone())),
+        None => extension,
+    };
+    // The uploaders' questions can be asked by a test when the app registered its window host
+    let extension = match UPLOAD_DIALOGS.get() {
+        Some(dialogs) => chain(extension, upload_dialogs_extension(Arc::clone(dialogs))),
         None => extension,
     };
     // The pin probe joins when the app registered its hub

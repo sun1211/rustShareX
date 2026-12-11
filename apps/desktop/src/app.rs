@@ -8,6 +8,7 @@ use eframe::egui::{self, Context, ViewportCommand};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use sx_contracts::capabilities::PlatformFeature;
+use sx_contracts::origin::Origin;
 use sx_feature_capture::ui::overlay::OverlayWindows;
 use sx_feature_editor::EDITOR_EN;
 use sx_feature_history::HISTORY_EN;
@@ -32,7 +33,7 @@ use sx_feature_tray::TRAY_EN;
 use sx_feature_tray::menu::{TrayRows, to_tray_rows};
 use sx_feature_workflows::WORKFLOWS_EN;
 use sx_feature_workflows::ui::{HotkeySettingsWindow, TaskSettingsWindow};
-use sx_kernel::Dispatcher;
+use sx_kernel::{Dispatcher, Request};
 use sx_menu_model::{
     Capabilities, CatalogEntry, CloseAction, CloseSettings, DestinationKind, LeftClick, MenuAction,
     MenuContext, TrayClicks, TrayIconOptions, TraySettings, apply_settings, average_progress,
@@ -40,6 +41,9 @@ use sx_menu_model::{
 };
 use sx_platform::native::desktop::tray::{NativeTray, TrayHost};
 use sx_platform::tray::{Tray, TrayEvent, TrayMenuItem};
+use sx_shell::prompts::{
+    MessageBoxButtons, MessageBoxIcon, MessageBoxRequest, PromptAnswer, PromptId, PromptKind,
+};
 use sx_shell::{QuitIntent, Shell, ViewportKind};
 
 /// The OS double-click interval the tray waits for a second click (the original asks the OS; 500 ms is its default).
@@ -50,20 +54,42 @@ pub const MENU_SHOW: &str = "show";
 /// Tray menu id: quit.
 pub const MENU_QUIT: &str = "quit";
 
-/// Requests other threads make of the UI thread besides quitting.
+/// Requests other threads make of the UI thread besides quitting, and what the app tells them back: whether the main
+/// window is on screen.
 #[derive(Clone, Default)]
-pub struct ShowIntent(Arc<AtomicBool>);
+pub struct ShowIntent {
+    requested: Arc<AtomicBool>,
+    // Kept current by the app on every show and hide; the single-instance receiver (another thread) reads it
+    visible: Arc<AtomicBool>,
+}
 
 impl ShowIntent {
     /// Asks for the main window to be shown and focused.
     pub fn request(&self) {
-        self.0.store(true, Ordering::SeqCst);
+        self.requested.store(true, Ordering::SeqCst);
     }
 
     /// Takes the request (true once per request).
     fn take(&self) -> bool {
-        self.0.swap(false, Ordering::SeqCst)
+        self.requested.swap(false, Ordering::SeqCst)
     }
+
+    /// Records whether the main window is on screen.
+    fn note_visible(&self, visible: bool) {
+        self.visible.store(visible, Ordering::SeqCst);
+    }
+
+    /// Whether the main window is on screen.
+    pub fn is_visible(&self) -> bool {
+        self.visible.load(Ordering::SeqCst)
+    }
+}
+
+/// Whether a second launch shows and focuses the main window.
+// Ported: $TS packages/core/src/services/app-service.ts `planSecondLaunch` (`activateWindow`; the tray refresh stays out)
+pub fn should_activate_for_second_launch(has_arguments: bool, main_window_visible: bool) -> bool {
+    // Without arguments always activate; with arguments only an already visible window is brought forward
+    !has_arguments || main_window_visible
 }
 
 /// The tray menu of this step: Show and Quit (the full menu comes with S-SHELL-04).
@@ -103,6 +129,29 @@ impl TrayPicks {
         self.0
             .lock()
             .map(|mut ids| std::mem::take(&mut *ids))
+            .unwrap_or_default()
+    }
+}
+
+/// Command lines waiting for the UI thread: this launch's own and each later launch's, which the single-instance
+/// receiver (another thread) forwards.
+#[derive(Clone, Default)]
+pub struct LaunchQueue(Arc<Mutex<Vec<Vec<String>>>>);
+
+impl LaunchQueue {
+    /// Queues one command line (without the program name).
+    pub fn push(&self, args: Vec<String>) {
+        // A poisoned queue only means another thread panicked; the lines inside are still plain text
+        if let Ok(mut lines) = self.0.lock() {
+            lines.push(args);
+        }
+    }
+
+    /// Takes every queued command line, oldest first.
+    fn take(&self) -> Vec<Vec<String>> {
+        self.0
+            .lock()
+            .map(|mut lines| std::mem::take(&mut *lines))
             .unwrap_or_default()
     }
 }
@@ -225,6 +274,7 @@ pub fn install_main_window(
         ("editor", EDITOR_EN),
         ("history", HISTORY_EN),
         ("remote_storage", sx_feature_remote_storage::REMOTE_STORAGE_EN),
+        ("upload", sx_feature_upload::UPLOAD_EN),
     ] {
         // One catalog per feature
         if let Err(error) = shell.i18n_mut().add_resource("en", feature, ftl) {
@@ -489,10 +539,11 @@ pub fn install_settings_dialogs(
 
 /// The pipeline dialogs and the toast: windows the store opens and closes (a task waiting for an answer, a toast).
 fn install_state_windows(shell: &mut Shell, log: &Logger) {
-    // The four dialogs a queue question opens
+    // The five dialogs a queue question opens
     for kind in [
         ViewportKind::QuickTaskMenu,
         ViewportKind::AfterCapture,
+        ViewportKind::BeforeUpload,
         ViewportKind::FileExists,
         ViewportKind::UploadConfirm,
     ] {
@@ -553,6 +604,27 @@ fn install_state_windows(shell: &mut Shell, log: &Logger) {
         Box::<sx_feature_remote_storage::ui::RemoteStorageWindow>::default(),
     ) {
         log.info(&format!("remote storage content: {error}"));
+    }
+    // The destination settings window: every built-in uploader's account and options
+    if let Err(error) = shell.windows_mut().register(
+        ViewportKind::DestinationSettings,
+        Box::<sx_feature_upload::ui::DestinationSettingsWindow>::default(),
+    ) {
+        log.info(&format!("destination settings content: {error}"));
+    }
+    // The custom uploader settings window: the library, its editor and the tests (S-CU-01)
+    if let Err(error) = shell.windows_mut().register(
+        ViewportKind::CustomUploaderSettings,
+        Box::<sx_feature_upload::ui::CustomUploaderSettingsWindow>::default(),
+    ) {
+        log.info(&format!("custom uploader settings content: {error}"));
+    }
+    // The authorization window opens while a browser sign-in waits (S-DEST-02)
+    if let Err(error) = shell.windows_mut().register(
+        ViewportKind::OauthListener,
+        Box::<sx_feature_upload::ui::OAuthListenerWindow>::default(),
+    ) {
+        log.info(&format!("authorization window content: {error}"));
     }
     // The toast shows the notification the feature keeps as current
     if let Err(error) = shell
@@ -636,6 +708,14 @@ pub type FrameHook = Box<dyn FnMut(&mut Dispatcher)>;
 /// Receives the text a window copied.
 type CopySink = Box<dyn Fn(&str)>;
 
+/// A question about a `.sxcu` file opened from the OS, shown as a message box and waiting for its answer.
+struct OpenedQuestion {
+    // The message box that shows the question
+    prompt: PromptId,
+    // The file the question is about
+    file: String,
+}
+
 /// What `eframe` runs.
 pub struct DesktopApp {
     shell: Shell,
@@ -671,6 +751,12 @@ pub struct DesktopApp {
     click_started: Option<std::time::Instant>,
     // When the first close asked for the hint: the main window hides once the hint's window is open
     hide_after_hint: Option<std::time::Instant>,
+    // The command lines (this launch's and forwarded ones) that the next frame runs
+    launches: LaunchQueue,
+    // The questions about opened `.sxcu` files that wait for an answer
+    opened: Vec<OpenedQuestion>,
+    // The questions uploaders ask (email, YouTube, server trust, a custom uploader's select); absent until the app wires it
+    upload_dialogs: Option<crate::upload_host::DialogPump>,
 }
 
 impl DesktopApp {
@@ -682,8 +768,11 @@ impl DesktopApp {
         host: Option<TrayHost>,
         log: Arc<Logger>,
         silent: bool,
+        launches: LaunchQueue,
     ) -> Self {
         let has_host = host.is_some();
+        // Without a tray the window is the only way in, so a silent start keeps it: it is on screen unless it hides itself
+        show.note_visible(!(silent && has_host));
         Self {
             shell,
             show,
@@ -707,7 +796,15 @@ impl DesktopApp {
             clicks: TrayClicks::default(),
             click_started: None,
             hide_after_hint: None,
+            launches,
+            opened: Vec::new(),
+            upload_dialogs: None,
         }
+    }
+
+    /// Connects the questions the uploaders ask: each is shown in the dialog window and its answer goes back to the upload.
+    pub fn set_upload_dialogs(&mut self, pump: crate::upload_host::DialogPump) {
+        self.upload_dialogs = Some(pump);
     }
 
     /// The observer the app keeps current with the tray rows and the icon state (the e2e build reads it).
@@ -731,6 +828,100 @@ impl DesktopApp {
         if copied.is_some() && copied != self.forwarded {
             sink(copied.as_deref().unwrap_or_default());
             self.forwarded = copied;
+        }
+    }
+
+    /// Runs the command lines queued since the last frame, oldest first: this launch's own, then each later launch's
+    /// (a second instance forwards its arguments, `$TS` `second-instance`).
+    fn run_launch(&mut self) {
+        // Both sources go through the same function below
+        for args in self.launches.take() {
+            self.run_command_line(args);
+        }
+    }
+
+    /// Runs one command line: each `-CustomUploader <file>` asks its question (S-COM-01).
+    // Ported: $TS apps/desktop/src/main/intent-handlers.ts `import-custom-uploader` (the other launch intents stay deferred)
+    fn run_command_line(&mut self, args: Vec<String>) {
+        // Relative paths of the command line resolve against the folder the app was started in (a forwarded line
+        // carries no folder of its own, like `$TS`, which ignores the second instance's working directory)
+        let cwd = std::env::current_dir()
+            .map(|folder| folder.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let request = Request::new("jobs.launch", Origin::Launch)
+            .params(serde_json::json!({ "args": args, "cwd": cwd }));
+        // A command line the jobs feature refuses runs nothing
+        let Ok(done) = self.shell.dispatcher().dispatch(request) else {
+            self.log.info("launch: the command line was refused");
+            return;
+        };
+        // Each opened `.sxcu` file asks whether to add it
+        let files = done.output["custom_uploaders"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        // One question per file, in the order of the command line
+        for file in files.iter().filter_map(serde_json::Value::as_str) {
+            self.ask_opened(file);
+        }
+    }
+
+    /// Shows the question about one opened `.sxcu` file, or the reason the file is refused.
+    fn ask_opened(&mut self, file: &str) {
+        let request =
+            Request::new("upload.custom.open", Origin::Launch).params(serde_json::json!({ "file": file }));
+        // A feature that cannot be asked leaves the file alone
+        let Ok(done) = self.shell.dispatcher().dispatch(request) else {
+            self.log.info("launch: the custom uploader question failed");
+            return;
+        };
+        let out = &done.output;
+        let message = out["message"].as_str().unwrap_or_default().to_owned();
+        // A file that asks waits for its answer; a refused one shows why as an error
+        if out["status"] == "ask" {
+            let buttons = get_message_buttons(out["buttons"].as_str().unwrap_or_default());
+            let caption = out["caption"].as_str().map(str::to_owned);
+            let prompt = self.shell.prompt(PromptKind::Message(MessageBoxRequest {
+                caption,
+                message,
+                buttons,
+                icon: MessageBoxIcon::Question,
+                default_button: 0,
+            }));
+            self.opened.push(OpenedQuestion {
+                prompt,
+                file: file.to_owned(),
+            });
+        } else {
+            self.shell.prompt(PromptKind::Message(MessageBoxRequest {
+                caption: None,
+                message,
+                buttons: MessageBoxButtons::Ok,
+                icon: MessageBoxIcon::Error,
+                default_button: 0,
+            }));
+        }
+    }
+
+    /// Imports the opened files whose question was answered; the others keep waiting.
+    fn answer_opened(&mut self) {
+        // Questions are taken out so each one is put back or finished
+        let waiting = std::mem::take(&mut self.opened);
+        // Each question is answered, or goes back to wait
+        for question in waiting {
+            // No answer yet: the box is still on screen
+            let Some(answer) = self.shell.take_answer(question.prompt) else {
+                self.opened.push(question);
+                continue;
+            };
+            // The button's name tells the upload feature what to do; closing the box has none
+            let button = get_button_name(&answer);
+            let request = Request::new("upload.custom.open", Origin::Ui)
+                .params(serde_json::json!({ "file": question.file, "answer": button }));
+            // The result is only logged by its status: the import itself shows in the library
+            if self.shell.dispatcher().dispatch(request).is_err() {
+                self.log.info("launch: the custom uploader import failed");
+            }
         }
     }
 
@@ -1029,6 +1220,8 @@ impl DesktopApp {
     /// Hides the main window to the tray and tells the capture it is not on screen.
     fn hide_main_window(&mut self, ctx: &Context) {
         self.log.info("main window: hidden to tray");
+        // The receiver of a second launch reads this
+        self.show.note_visible(false);
         // The capture must know the window is not on screen
         if let Some((bridge, _, _)) = &self.capture {
             bridge.set_visible(false);
@@ -1113,6 +1306,8 @@ impl DesktopApp {
         }
         self.hide_after_first_frame = false;
         self.log.info("main window: silent start, hidden");
+        // The receiver of a second launch reads this
+        self.show.note_visible(false);
         ctx.send_viewport_cmd(ViewportCommand::Visible(false));
         // The control channel is told here as well, for the same reason as in `show_window`
         #[cfg(feature = "e2e")]
@@ -1127,6 +1322,32 @@ fn show_window(ctx: &Context) {
     // A hidden window runs only the app's logic, so the control channel is told here and not by a pass
     #[cfg(feature = "e2e")]
     crate::e2e::note_main_window_visible(true);
+}
+
+/// The button set of a question the upload feature names (`YesNo`, `YesNoCancel`); anything else is a plain OK box.
+fn get_message_buttons(name: &str) -> MessageBoxButtons {
+    // The names are the original `MessageBoxButtons` members
+    match name {
+        "YesNo" => MessageBoxButtons::YesNo,
+        "YesNoCancel" => MessageBoxButtons::YesNoCancel,
+        _ => MessageBoxButtons::Ok,
+    }
+}
+
+/// The name of the button an answer pressed (`yes`, `no`, `cancel`); an answer that is not a message box button has none.
+fn get_button_name(answer: &PromptAnswer) -> &'static str {
+    // Only a message box answers with a button
+    match answer {
+        PromptAnswer::Message(result) => result.slug(),
+        PromptAnswer::Input(_)
+        | PromptAnswer::Output
+        | PromptAnswer::Error(_)
+        | PromptAnswer::Select(_)
+        | PromptAnswer::ParserSelect(_)
+        | PromptAnswer::Email(_)
+        | PromptAnswer::Youtube(_)
+        | PromptAnswer::ServerTrust(_) => "",
+    }
 }
 
 /// The intent that runs the command `id` as the UI would.
@@ -1150,6 +1371,13 @@ impl eframe::App for DesktopApp {
         // A toast window open before this frame's logic was drawn by the last frame, so it exists
         let hint_window_open = self.shell.viewports().is_open(ViewportKind::Toast);
         self.shell.logic(ctx);
+        // The command lines of this launch and of later launches run here; an answered question imports its file
+        self.run_launch();
+        self.answer_opened();
+        // The uploaders' questions are shown and answered here, on the UI thread; the uploads wait on their own threads
+        if let Some(pump) = &mut self.upload_dialogs {
+            pump.pump(&mut self.shell);
+        }
         // Hooks see the state after this frame's pump
         for hook in &mut self.frame_hooks {
             hook(self.shell.dispatcher());
@@ -1172,6 +1400,8 @@ impl eframe::App for DesktopApp {
         if self.show.take() {
             self.log.info("main window: show");
             show_window(ctx);
+            // The receiver of a second launch reads this
+            self.show.note_visible(true);
             // The user sees the window again: the capture queue and the menu lists follow
             // (a `show` of a hidden window is when the visible flag flips)
             if let Some((bridge, _, _)) = &self.capture {

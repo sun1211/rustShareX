@@ -31,7 +31,9 @@ pub mod video_host;
 pub mod window_tool_host;
 pub mod window_tool_settings;
 
-use app::{DesktopApp, ShowIntent, TrayPicks, install_main_window, prepare_tray, tray_icon_rgba};
+use app::{
+    DesktopApp, LaunchQueue, ShowIntent, TrayPicks, install_main_window, prepare_tray, tray_icon_rgba,
+};
 use capture_bridge::MenuTargets;
 use eframe::egui;
 use logging::Logger;
@@ -175,6 +177,13 @@ pub fn run(args: &[String]) -> i32 {
             return if forwarded.is_ok() { EXIT_OK } else { EXIT_FAILED };
         }
     }
+    // Every feature takes `platform.http` when it is built, so the client they share is the one that follows the proxy settings
+    let proxy_http = Arc::new(upload_host::ProxiedHttp::new(Arc::clone(&platform.http)));
+    let platform = {
+        let mut platform = platform;
+        platform.http = proxy_http.clone();
+        platform
+    };
     // Steps 6–7: kernel and catalog; a failure here is a bug in the composition
     let composed = match compose::compose_in(platform, &personal, &env, options.sandbox) {
         Ok(composed) => composed,
@@ -184,7 +193,14 @@ pub fn run(args: &[String]) -> i32 {
             return EXIT_FAILED;
         }
     };
-    let code = show(composed, startup.options, &log, &personal);
+    let code = show(
+        composed,
+        startup.options,
+        startup.args,
+        &log,
+        &personal,
+        proxy_http,
+    );
     // Clean quit: release the guard, drop the sandbox
     if options.sandbox {
         let _ = std::fs::remove_dir_all(&scratch);
@@ -215,12 +231,15 @@ fn tile_files(fs: &Arc<dyn sx_platform::fs::FileSystem>) -> sx_feature_main_wind
     }
 }
 
-/// Steps 8–15: start-up commands, tray, main window, event loop.
+/// Steps 8–15: start-up commands, tray, main window, event loop. `launch_args` is this launch's command line
+/// (without the program name); the first frame runs it like the lines later launches forward.
 fn show(
     composed: compose::Composed,
     options: sx_cli_args::StartupOptions,
+    launch_args: Vec<String>,
     log: &Arc<Logger>,
     personal: &std::path::Path,
+    proxy_http: Arc<upload_host::ProxiedHttp>,
 ) -> i32 {
     let compose::Composed {
         dispatcher,
@@ -306,6 +325,8 @@ fn show(
             }
             // Step 11: the tray; a failure leaves the window reachable (S-NEW-05)
             let targets = MenuTargets::new(Arc::clone(&windows), Arc::clone(&displays));
+            // The host posts the debug log upload to the kernel's inbox; taken before the shell is lent to the install
+            let host_inbox = shell.sender();
             let (menu, rows) = install_main_window(
                 &mut shell,
                 &app_log,
@@ -320,6 +341,7 @@ fn show(
                         Arc::clone(&launcher),
                         Arc::clone(&integration),
                         personal.clone(),
+                        host_inbox,
                     )),
                 },
                 tile_files(&tile_fs),
@@ -441,13 +463,42 @@ fn show(
                     None
                 }
             };
-            // A second launch shows this window
+            // This launch's command line goes first; a second launch's follows through the same queue
+            let launches = LaunchQueue::default();
+            launches.push(launch_args);
+            // A second launch queues its command line; whether it also shows this window is `$TS` `planSecondLaunch`
             let wake = show.clone();
             let wake_ctx = ctx.clone();
-            let _ = single.set_receiver(Box::new(move |_args| {
-                wake.request();
+            let forwarded = launches.clone();
+            let _ = single.set_receiver(Box::new(move |args| {
+                // Decided before the arguments move into the queue
+                let activate = app::should_activate_for_second_launch(!args.is_empty(), wake.is_visible());
+                forwarded.push(args);
+                // A launch with arguments never shows a window that is hidden in the tray
+                if activate {
+                    wake.request();
+                }
+                // The queue is read by a frame either way: the arguments run without the window
                 wake_ctx.request_repaint();
             }));
+            // An uploader that needs an answer (email, YouTube, server trust, a custom uploader's select) asks through the dialog
+            // window: the engine, read from the upload feature's slice, gets the host, and the pump below shows the questions
+            let upload_engine = shell
+                .dispatcher()
+                .view()
+                .get::<sx_feature_upload::state::UploadEnv>()
+                .and_then(|env| env.0.services.clone());
+            let waker_ctx = ctx.clone();
+            let upload_dialogs = Arc::new(upload_host::UploadDialogs::new(Arc::new(move || {
+                waker_ctx.request_repaint();
+            })));
+            // A build without the upload engine has no uploader to ask
+            if let Some(engine) = &upload_engine {
+                engine.set_dialogs(upload_dialogs.clone());
+            }
+            // A test can ask the same questions through the control channel (the mock host has no FTPS or SFTP server)
+            #[cfg(feature = "e2e")]
+            e2e::register_upload_dialogs(Arc::clone(&upload_dialogs));
             // Step 12: the control channel, only in an e2e build and only when both variables are set
             #[cfg(feature = "e2e")]
             e2e::register_editor(editor.clone());
@@ -474,7 +525,8 @@ fn show(
             let marker_folder = personal.clone();
             let marker_log = Arc::clone(&app_log);
             let feed_log = Arc::clone(&app_log);
-            let mut app = DesktopApp::new(shell, show, tray, host, app_log, options.silent);
+            let mut app = DesktopApp::new(shell, show, tray, host, app_log, options.silent, launches);
+            app.set_upload_dialogs(upload_host::DialogPump::new(upload_dialogs));
             app.set_tray_menu(rows, picks);
             app.set_observer(tray_observer);
             // The e2e build records copied text on the platform clipboard too
@@ -490,10 +542,11 @@ fn show(
             app.set_overlay(overlay.clone(), cc.egui_ctx.clone());
             // A minimized auto capture run hides the main window
             app.add_frame_hook(auto_capture_host::minimize_hook(cc.egui_ctx.clone()));
-            // The runtime settings host keeps the pipeline save folder in step with the settings
+            // The runtime settings host keeps the pipeline save folder and the upload step in step with the settings
             app.add_frame_hook(runtime_settings::frame_hook(
                 pipeline,
                 personal,
+                proxy_http,
                 Box::new(move |message| settings_log.info(message)),
             ));
             // The recent tasks follow the RecentTasks settings, and the list is stored in the document when saving is on

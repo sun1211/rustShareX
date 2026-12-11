@@ -18,6 +18,35 @@ pub struct PageSpec {
     pub uploaders: &'static [&'static str],
 }
 
+/// One navigation category of the window (a parent row in the page tree).
+#[derive(Clone, Copy, Debug)]
+pub struct Category {
+    /// Stable category id (the `PageSpec::category` of its pages).
+    pub id: &'static str,
+    /// The icon name of the design (`image`, `file-text`, `file-up`, `link-2`).
+    pub icon: &'static str,
+}
+
+/// The four categories in the original's order (URL sharing services have no page of their own).
+pub const CATEGORIES: &[Category] = &[
+    Category {
+        id: "image-uploaders",
+        icon: "image",
+    },
+    Category {
+        id: "text-uploaders",
+        icon: "file-text",
+    },
+    Category {
+        id: "file-uploaders",
+        icon: "file-up",
+    },
+    Category {
+        id: "url-shorteners",
+        icon: "link-2",
+    },
+];
+
 /// A table row.
 const fn page(
     id: &'static str,
@@ -494,6 +523,21 @@ pub const PAGES: &[PageSpec] = &[
         &["shortener:ZeroWidthShortener"],
     ),
 ];
+
+/// The page with this id, for a deep link (`NavigateTo(pageId)`).
+pub fn page_by_id(id: &str) -> Option<&'static PageSpec> {
+    PAGES.iter().find(|p| p.id == id)
+}
+
+/// The first page of a category: selecting a category selects it.
+pub fn first_page_of(category: &str) -> Option<&'static PageSpec> {
+    PAGES.iter().find(|p| p.category == category)
+}
+
+/// The page that configures a registry id (`file:Dropbox` gives `dropbox`); `None` for ids without a page.
+pub fn page_of_uploader(uploader_id: &str) -> Option<&'static PageSpec> {
+    PAGES.iter().find(|p| p.uploaders.contains(&uploader_id))
+}
 
 /// Whether `member` is shown on some page.
 pub fn is_page_member(member: &str) -> bool {

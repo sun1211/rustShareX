@@ -5,7 +5,11 @@
 //! rule lives here. Items are the settings document's own values (`Name`, `RequestURL`, …), so patches use the schema names.
 
 use crate::config::UploadersStore;
+use std::path::Path;
 use std::sync::{Arc, Mutex};
+use sx_platform::dialogs::{Dialogs, FileDialogOptions};
+use sx_platform::fs::FileSystem;
+use sx_platform::launcher::Launcher;
 use sx_platform::time::Random;
 use sx_sharex_json::{Eol, Number, Object, Value, WriteOptions, read_json, write_json};
 use sx_sxcu::{
@@ -46,6 +50,16 @@ const BODIES: [&str; 6] = [
     "XML",
     "Binary",
 ];
+
+/// The refusal of an opened `.sxcu` file that cannot be read.
+// Ported: $TS apps/desktop/src/main/intent-handlers.ts `import-custom-uploader`
+pub const OPEN_UNREADABLE: &str = "The custom uploader file could not be read.";
+/// The refusal of an export without a selected uploader (the original's first check).
+pub const EXPORT_NO_SELECTION: &str = "Select a custom uploader to export.";
+/// The refusal of an export without a request URL (the original's second check).
+pub const EXPORT_NO_URL: &str = "Request URL must be configured before exporting.";
+/// The refusal of an export without a destination type (the original's third check).
+pub const EXPORT_NO_TYPE: &str = "At least one destination type must be selected before exporting.";
 
 /// One destination type: the flag, the key of its selected index, and the task-settings member and value that make it the default.
 struct Kind {
@@ -713,16 +727,16 @@ impl CustomUploaderService {
     pub fn export_item(&self, index: usize) -> Result<ExportedFile, String> {
         // 1. The original's three checks, in its order
         let Some(item) = self.get(index).as_ref().and_then(item_of) else {
-            return Err("Select a custom uploader to export.".to_owned());
+            return Err(EXPORT_NO_SELECTION.to_owned());
         };
         // Only this case takes the branch
         if item.request_url.trim().is_empty() {
             // Stop here: the rest does not apply
-            return Err("Request URL must be configured before exporting.".to_owned());
+            return Err(EXPORT_NO_URL.to_owned());
         }
         // A file without destination types could not be used
         if item.destination_type == 0 {
-            return Err("At least one destination type must be selected before exporting.".to_owned());
+            return Err(EXPORT_NO_TYPE.to_owned());
         }
         Self::file_of(&item).ok_or_else(|| "The file could not be written.".to_owned())
     }
@@ -893,4 +907,130 @@ impl CustomUploaderService {
 /// The text of an item member (for callers that show items).
 pub fn member_text(item: &Value, key: &str) -> String {
     text_member(item, key)
+}
+
+/// How a save to disk ended.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Written {
+    /// The user closed the picker: nothing was written.
+    Cancelled,
+    /// This many files were written.
+    Saved(usize),
+    /// A file could not be written.
+    Failed,
+}
+
+/// What the custom uploader window needs from the OS: the pickers of Import, Export and Export all, the files they read and write,
+/// and the browser the guide opens in. Everything goes through the platform traits.
+pub struct CustomHost {
+    dialogs: Arc<dyn Dialogs>,
+    fs: Arc<dyn FileSystem>,
+    launcher: Arc<dyn Launcher>,
+}
+
+/// The last name of a path, as text (the name of an imported file).
+fn name_of(path: &Path) -> String {
+    path.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+/// A `.sxcu` file from its path and bytes: the name and the text.
+fn sxcu_file(path: &Path, bytes: &[u8]) -> SxcuFile {
+    let text = String::from_utf8_lossy(bytes);
+    SxcuFile {
+        name: name_of(path),
+        // Addition to `$TS` (its browser decodes the file itself): Windows editors save `.sxcu` files with a byte order
+        // mark, which the JSON reader does not take
+        text: text.trim_start_matches('\u{feff}').to_owned(),
+    }
+}
+
+impl CustomHost {
+    /// A host over the platform's dialogs, files and launcher.
+    pub fn new(dialogs: Arc<dyn Dialogs>, fs: Arc<dyn FileSystem>, launcher: Arc<dyn Launcher>) -> Self {
+        Self {
+            dialogs,
+            fs,
+            launcher,
+        }
+    }
+
+    /// "Import...": the multi-file picker of `.sxcu` files and the text of each file; empty when the picker was closed.
+    pub fn pick_import(&self) -> Vec<SxcuFile> {
+        let options = FileDialogOptions {
+            title: "Import custom uploaders".to_owned(),
+            directory: None,
+            extensions: vec!["sxcu".to_owned()],
+            file_name: None,
+        };
+        // A picker that fails is a picker that was closed
+        let paths = self.dialogs.open_files(&options).unwrap_or_default();
+        paths
+            .iter()
+            .map(|path| {
+                // An unreadable file reaches the import as an empty text, which the import refuses with its own reason
+                let bytes = self.fs.read(path).unwrap_or_default();
+                sxcu_file(path, &bytes)
+            })
+            .collect()
+    }
+
+    /// The `.sxcu` file a launch names (`-CustomUploader <file>`); `None` when it cannot be read.
+    pub fn read_opened(&self, path: &Path) -> Option<SxcuFile> {
+        // Ported: $TS intent-handlers.ts: an unreadable file imports nothing and says so (the caller shows `OPEN_UNREADABLE`)
+        let bytes = self.fs.read(path).ok()?;
+        Some(sxcu_file(path, &bytes))
+    }
+
+    /// "Export selected...": asks where to save `file` and writes it there.
+    pub fn save_export(&self, file: &ExportedFile) -> Written {
+        let options = FileDialogOptions {
+            title: "Export custom uploader".to_owned(),
+            directory: None,
+            extensions: vec!["sxcu".to_owned()],
+            file_name: Some(file.file_name.clone()),
+        };
+        // Closing the picker (or a picker that fails) writes nothing
+        let Ok(Some(path)) = self.dialogs.save_file(&options) else {
+            return Written::Cancelled;
+        };
+        // The user may have renamed the file in the picker; the status bar names what was written
+        match self.fs.write_atomic(&path, file.text.as_bytes(), false) {
+            Ok(()) => Written::Saved(1),
+            Err(_) => Written::Failed,
+        }
+    }
+
+    /// "Export all...": asks for a folder and writes every file into it (a file of the same name is replaced, as in `$TS`).
+    pub fn save_all(&self, files: &[ExportedFile]) -> Written {
+        let options = FileDialogOptions {
+            title: "Export all custom uploaders".to_owned(),
+            directory: None,
+            extensions: Vec::new(),
+            file_name: None,
+        };
+        // Closing the picker (or a picker that fails) writes nothing
+        let Ok(Some(folder)) = self.dialogs.pick_folder(&options) else {
+            return Written::Cancelled;
+        };
+        // Each uploader is its own file in the folder
+        for file in files {
+            // One failed write ends the export: the status says it failed rather than counting a partial set
+            let written = self
+                .fs
+                .write_atomic(&folder.join(&file.file_name), file.text.as_bytes(), false);
+            // Stop at the first file that cannot be written
+            if written.is_err() {
+                return Written::Failed;
+            }
+        }
+        Written::Saved(files.len())
+    }
+
+    /// Opens a link in the browser (the guide); a launcher that fails leaves the window as it is.
+    pub fn open_url(&self, url: &str) {
+        // Nothing to report to the user: the browser either opens or not
+        let _ = self.launcher.open_url(url);
+    }
 }

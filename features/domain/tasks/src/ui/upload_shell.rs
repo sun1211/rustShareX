@@ -8,14 +8,15 @@
 
 use super::render::Draw;
 use super::upload_windows::{
-    ClipboardAnswer, ClipboardContent, DropEvent, ResponseAnswer, ResponseSource, ResponseUiState,
-    ResponseView, TextAnswer, UrlAnswer, UrlPurpose, response_view_of, show_clipboard_upload, show_drop,
-    show_response, show_text_upload, show_url_upload,
+    CLIPBOARD_PICTURE_URI, ClipboardAnswer, ClipboardContent, DropEvent, ResponseAnswer, ResponseSource,
+    ResponseUiState, ResponseView, TextAnswer, UrlAnswer, UrlPurpose, response_view_of,
+    show_clipboard_upload, show_drop, show_response, show_text_upload, show_url_upload,
 };
 use crate::model::{TaskRecord, TaskState};
 use crate::state::{ClipboardSnapshot, Prompt, TasksState};
-use egui::Ui;
+use egui::{Ui, ViewportCommand};
 use serde_json::json;
+use std::sync::Arc;
 use sx_contracts::origin::Origin;
 use sx_kernel::{ReadView, Request};
 use sx_shell::intents::Intent;
@@ -27,6 +28,24 @@ fn open_prompt(view: &ReadView) -> Option<Prompt> {
     view.get::<TasksState>().and_then(|s| s.ui.prompt.clone())
 }
 
+/// Which opening the open prompt is (see `UploadUi::prompt_seq`).
+fn open_prompt_seq(view: &ReadView) -> u64 {
+    view.get::<TasksState>().map_or(0, |s| s.ui.prompt_seq)
+}
+
+/// What the open text prompt starts with: the clipboard text.
+fn open_prompt_text(view: &ReadView) -> String {
+    view.get::<TasksState>()
+        .map(|s| s.ui.prompt_text.clone())
+        .unwrap_or_default()
+}
+
+/// Whether the open clipboard prompt offers "Don't show this window again".
+fn is_box_offered(view: &ReadView) -> bool {
+    view.get::<TasksState>()
+        .is_some_and(|s| s.ui.prompt_offer_dont_show)
+}
+
 /// The request that answers the open prompt.
 fn answer_request(cancel: bool, value: Option<String>) -> Intent {
     Intent::Run(
@@ -34,11 +53,31 @@ fn answer_request(cancel: bool, value: Option<String>) -> Intent {
     )
 }
 
+/// The request that answers the clipboard prompt: Upload or Cancel, with the state of the box.
+fn clipboard_answer_request(answer: &ClipboardAnswer) -> Intent {
+    Intent::Run(Request::new("tasks.prompt_answer", Origin::Ui).params(json!({
+        "cancel": !answer.upload,
+        "dontShowAgain": answer.dont_show_again,
+    })))
+}
+
+/// Sends the window title only when the OS window does not show it yet: every viewport command asks egui for another
+/// frame, so a title sent on every frame would keep the window from ever going idle.
+pub(super) fn send_title(ctx: &egui::Context, title: String) {
+    // The title the OS window had when this pass began (also right after a window was reopened)
+    let shown = ctx.input(|i| i.viewport().title.clone());
+    // A window that already shows the title needs no command
+    if shown.as_deref() == Some(title.as_str()) {
+        return;
+    }
+    ctx.send_viewport_cmd(ViewportCommand::Title(title));
+}
+
 /// The window's view of what the clipboard held.
 fn content_of(snapshot: &ClipboardSnapshot) -> ClipboardContent {
     // One shape per kind of content
     match snapshot {
-        ClipboardSnapshot::Image { width, height } => ClipboardContent::Image {
+        ClipboardSnapshot::Image { width, height, .. } => ClipboardContent::Image {
             width: *width,
             height: *height,
         },
@@ -52,6 +91,26 @@ fn content_of(snapshot: &ClipboardSnapshot) -> ClipboardContent {
 #[derive(Default)]
 pub struct ClipboardUploadWindow {
     dont_show: bool,
+    // The opening of the prompt whose picture is loaded under `CLIPBOARD_PICTURE_URI`
+    picture_for: Option<u64>,
+}
+
+impl ClipboardUploadWindow {
+    /// Hands the clipboard picture to egui's image loaders on the first frame of each opening of the prompt.
+    fn load_picture(&mut self, ctx: &egui::Context, opening: u64, snapshot: &ClipboardSnapshot) {
+        // Later frames of the same opening keep the picture that is loaded
+        if self.picture_for == Some(opening) {
+            return;
+        }
+        self.picture_for = Some(opening);
+        // Only a picture has bytes to hand over
+        let ClipboardSnapshot::Image { png, .. } = snapshot else {
+            return;
+        };
+        // Every opening uses the same name, so the previous picture's decoded copy goes before the new bytes
+        ctx.forget_image(CLIPBOARD_PICTURE_URI);
+        ctx.include_bytes(CLIPBOARD_PICTURE_URI, Arc::clone(png));
+    }
 }
 
 impl WindowContent for ClipboardUploadWindow {
@@ -64,11 +123,19 @@ impl WindowContent for ClipboardUploadWindow {
             theme: cx.theme,
             i18n: cx.i18n,
         };
-        let answer = show_clipboard_upload(ui, &draw, &content_of(&snapshot), false, &mut self.dont_show);
-        // Upload starts the job, Cancel only closes
-        if let Some(ClipboardAnswer { upload, .. }) = answer {
-            cx.intents.push(answer_request(!upload, None));
-        }
+        send_title(ui.ctx(), cx.i18n.tr("upl.clipboard.title"));
+        self.load_picture(ui.ctx(), open_prompt_seq(cx.view), &snapshot);
+        // Only the Upload menu's variant offers the box
+        let offer_box = is_box_offered(cx.view);
+        let answer = show_clipboard_upload(ui, &draw, &content_of(&snapshot), offer_box, &mut self.dont_show);
+        // Upload starts the job, Cancel only closes; both carry the box, which starts unticked the next time
+        let intent = answer.map(|answer| clipboard_answer_request(&answer));
+        intent.into_iter().for_each(|intent| {
+            self.dont_show = false;
+            // The prompt is answered and the window closes: the picture's bytes and its decoded copy go with it
+            ui.ctx().forget_image(CLIPBOARD_PICTURE_URI);
+            cx.intents.push(intent);
+        });
     }
 
     fn wants_open(&self, view: &ReadView) -> Option<bool> {
@@ -76,18 +143,47 @@ impl WindowContent for ClipboardUploadWindow {
     }
 }
 
+/// The i18n key of the URL window's title: it is titled by what it does.
+fn get_url_title_key(purpose: UrlPurpose) -> &'static str {
+    match purpose {
+        UrlPurpose::Upload => "upl.url.upload.title",
+        UrlPurpose::Shorten => "upl.url.shorten.title",
+    }
+}
+
 /// The URL window: S-UPL-02 to upload, S-UPL-03 to shorten.
 #[derive(Default)]
 pub struct UrlUploadWindow {
     value: String,
+    // The opening of the prompt the field took its prefill from: what the user types afterwards is never overwritten,
+    // but a new prompt, even one that replaces the open window's, starts from its own prefill
+    seeded_for: Option<u64>,
+}
+
+impl UrlUploadWindow {
+    /// Puts the prompt's prefill (the clipboard URL) into the field on the first frame of each opening of the prompt.
+    fn seed(&mut self, opening: u64, initial: String) {
+        // Later frames of the same opening keep what the user typed
+        if self.seeded_for != Some(opening) {
+            self.value = initial;
+            self.seeded_for = Some(opening);
+        }
+    }
+
+    /// Forgets the typed value once the window answered.
+    fn reset(&mut self) {
+        self.value.clear();
+        self.seeded_for = None;
+    }
 }
 
 impl WindowContent for UrlUploadWindow {
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         // Only a URL prompt draws here
-        let Some(Prompt::Url { shorten }) = open_prompt(cx.view) else {
+        let Some(Prompt::Url { shorten, initial }) = open_prompt(cx.view) else {
             return;
         };
+        self.seed(open_prompt_seq(cx.view), initial);
         let draw = Draw {
             theme: cx.theme,
             i18n: cx.i18n,
@@ -98,6 +194,7 @@ impl WindowContent for UrlUploadWindow {
         } else {
             UrlPurpose::Upload
         };
+        send_title(ui.ctx(), cx.i18n.tr(get_url_title_key(purpose)));
         // A submitted URL starts the job, a cancel only closes; the field starts empty the next time
         let intent = match show_url_upload(ui, &draw, purpose, &mut self.value) {
             Some(UrlAnswer::Submit(url)) => Some(answer_request(false, Some(url))),
@@ -106,7 +203,7 @@ impl WindowContent for UrlUploadWindow {
         };
         // The window is done with the typed value once it answered
         intent.into_iter().for_each(|intent| {
-            self.value.clear();
+            self.reset();
             cx.intents.push(intent);
         });
     }
@@ -120,6 +217,19 @@ impl WindowContent for UrlUploadWindow {
 #[derive(Default)]
 pub struct TextUploadWindow {
     text: String,
+    // The opening of the prompt the area took its prefill from (same rule as `UrlUploadWindow`)
+    seeded_for: Option<u64>,
+}
+
+impl TextUploadWindow {
+    /// Puts the prompt's prefill (the clipboard text) into the area on the first frame of each opening of the prompt.
+    fn seed(&mut self, opening: u64, initial: String) {
+        // Later frames of the same opening keep what the user typed
+        if self.seeded_for != Some(opening) {
+            self.text = initial;
+            self.seeded_for = Some(opening);
+        }
+    }
 }
 
 impl WindowContent for TextUploadWindow {
@@ -128,11 +238,13 @@ impl WindowContent for TextUploadWindow {
         if !matches!(open_prompt(cx.view), Some(Prompt::Text)) {
             return;
         }
+        self.seed(open_prompt_seq(cx.view), open_prompt_text(cx.view));
         let draw = Draw {
             theme: cx.theme,
             i18n: cx.i18n,
         };
-        // Submit starts the upload with the typed text; the area starts empty the next time
+        send_title(ui.ctx(), cx.i18n.tr("upl.text.title"));
+        // Submit starts the upload with the typed text; the next opening starts from its own prefill
         let intent = match show_text_upload(ui, &draw, &mut self.text) {
             Some(TextAnswer::Submit(text)) => Some(answer_request(false, Some(text))),
             Some(TextAnswer::Cancel) => Some(answer_request(true, None)),
@@ -140,6 +252,7 @@ impl WindowContent for TextUploadWindow {
         };
         intent.into_iter().for_each(|intent| {
             self.text.clear();
+            self.seeded_for = None;
             cx.intents.push(intent);
         });
     }

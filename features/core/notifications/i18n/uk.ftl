@@ -9,3 +9,5 @@ toast-action-open_folder = Відкрити теку
 toast-action-open_url = Відкрити посилання
 toast-action-pin = Закріпити на екрані
 toast-action-upload = Завантажити
+toast-confirm-delete_file-message = Ви дійсно хочете вилучити файл?
+toast-confirm-delete_file-title = Підтвердження видалення файла

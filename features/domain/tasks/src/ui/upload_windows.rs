@@ -10,6 +10,7 @@ use super::render::{Draw, render_heading};
 use egui::{Key, RichText, Ui};
 use sx_contracts::message::MessageArg;
 use sx_name_pattern::is_supported_input_url;
+use sx_shell::kinds::ViewportKind;
 use sx_ui_kit::a11y;
 use sx_ui_kit::widgets::{
     ButtonVariant, TabSpec, TextAreaSpec, TextFieldSpec, TextKind, ToggleKind, button, tabs, text_area,
@@ -26,6 +27,11 @@ fn wid(window: &str, parts: &[&str]) -> String {
 /// Cancel when Esc was pressed this frame.
 fn escape(ui: &Ui) -> bool {
     ui.input(|i| i.key_pressed(Key::Escape))
+}
+
+/// Publishes the screen id (`s-upl-01`..) as the window's root, so a test can tell which window is on screen.
+fn render_root(ui: &Ui, id: &str) {
+    a11y::describe_unnamed_ui(ui, egui::accesskit::Role::Group, id);
 }
 
 // ---------------------------------------------------------------- clipboard upload (S-UPL-01)
@@ -84,17 +90,35 @@ pub fn clipboard_summary(draw: &Draw<'_>, content: &ClipboardContent) -> String 
     }
 }
 
-/// The preview of the content: the text read-only, the file list, or the summary where there is nothing to show.
+/// The URI the clipboard picture is loaded under: the window hands the PNG to egui's loaders once per opening, the preview
+/// draws it by this name.
+pub const CLIPBOARD_PICTURE_URI: &str = "bytes://sx-upl-clipboard-preview.png";
+
+/// The largest area the picture preview takes: as wide as the text preview, 260 high like the `$TS` preview box.
+const PICTURE_MAX: egui::Vec2 = egui::vec2(460.0, 260.0);
+
+/// The preview of the content: the picture, the text read-only, the file list, or the summary where there is nothing to show.
 fn render_clipboard_preview(ui: &mut Ui, draw: &Draw<'_>, content: &ClipboardContent, summary: &str) {
     let label = draw.i18n.tr("upl.clipboard.heading");
     // Each kind of clipboard content has its own preview
     match content {
+        ClipboardContent::Image { .. } => render_clipboard_picture(ui),
         ClipboardContent::Text(text) => render_clipboard_text(ui, draw, &label, text),
         ClipboardContent::Files(files) => render_clipboard_files(ui, files),
-        ClipboardContent::Image { .. } | ClipboardContent::Empty => {
-            ui.label(RichText::new(summary).color(draw.theme.palette().text_secondary));
-        }
+        ClipboardContent::Empty => render_clipboard_empty(ui, draw, summary),
     }
+}
+
+/// The clipboard picture, shrunk to the preview area and never enlarged.
+fn render_clipboard_picture(ui: &mut Ui) {
+    // The window loaded the bytes under this name when the prompt opened
+    let response = ui.add(egui::Image::new(CLIPBOARD_PICTURE_URI).max_size(PICTURE_MAX));
+    a11y::annotate(ui.ctx(), &response, &wid("clipboard", &["preview", "image"]));
+}
+
+/// The text that says there is nothing to preview.
+fn render_clipboard_empty(ui: &mut Ui, draw: &Draw<'_>, summary: &str) {
+    ui.label(RichText::new(summary).color(draw.theme.palette().text_secondary));
 }
 
 /// The clipboard text in a read-only area.
@@ -128,6 +152,8 @@ pub fn show_clipboard_upload(
     offer_box: bool,
     dont_show: &mut bool,
 ) -> Option<ClipboardAnswer> {
+    // The root marker of the window (S-UPL-01)
+    render_root(ui, ViewportKind::ClipboardUpload.root_a11y_id());
     let summary = clipboard_summary(draw, content);
     render_heading(ui, draw, &draw.i18n.tr("upl.clipboard.heading"), &summary);
     render_clipboard_preview(ui, draw, content, &summary);
@@ -203,6 +229,17 @@ pub enum UrlAnswer {
     Cancel,
 }
 
+/// The screen id of the Shorten URL window; it has no window kind of its own, the URL window is shown for it.
+const SHORTEN_ROOT: &str = "s-upl-03";
+
+/// The screen id of the URL window: S-UPL-02 uploads, S-UPL-03 shortens.
+fn get_url_root(purpose: UrlPurpose) -> &'static str {
+    match purpose {
+        UrlPurpose::Upload => ViewportKind::UrlUpload.root_a11y_id(),
+        UrlPurpose::Shorten => SHORTEN_ROOT,
+    }
+}
+
 /// The trimmed URL and whether it can be submitted.
 #[must_use]
 pub fn url_check(value: &str) -> (String, bool) {
@@ -218,6 +255,8 @@ pub fn show_url_upload(
     purpose: UrlPurpose,
     value: &mut String,
 ) -> Option<UrlAnswer> {
+    // The root marker of the window (S-UPL-02 or S-UPL-03)
+    render_root(ui, get_url_root(purpose));
     // The keys of the window follow what the job does
     let key = match purpose {
         UrlPurpose::Upload => "upload",
@@ -319,6 +358,8 @@ pub fn grouped(n: usize) -> String {
 
 /// Draws the text window: the area, the character count, Cancel and Upload (disabled while empty).
 pub fn show_text_upload(ui: &mut Ui, draw: &Draw<'_>, text: &mut String) -> Option<TextAnswer> {
+    // The root marker of the window (S-UPL-04)
+    render_root(ui, ViewportKind::TextUpload.root_a11y_id());
     // Heading, text area, character count and the two buttons, top to bottom
     render_heading(
         ui,

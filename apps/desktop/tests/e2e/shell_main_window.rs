@@ -13,15 +13,15 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::time::Duration;
-use sx_e2e_client::harness::{wait_for, when_idle};
+use sx_e2e_client::harness::{trigger_job, wait_for, when_idle};
 use sx_e2e_client::main_window::{
     capture_tiles, click_node, menu_rows, node_in, patch_application, selected_ids, tasks_of, tile_ids,
     wait_no_node, wait_node,
 };
-use sx_e2e_client::pipeline::read_clipboard;
+use sx_e2e_client::pipeline::{configure_pipeline, read_clipboard, saved_names, start_capture};
 use sx_e2e_client::png::{decode_png, pixel_at};
 use sx_e2e_client::screens::{test_ids_in, texts_in, top_of};
-use sx_e2e_client::session::{FileSession, SessionOptions, run_test};
+use sx_e2e_client::session::{FileSession, Session, SessionOptions, run_test};
 
 static APP: FileSession = OnceLock::new();
 
@@ -643,4 +643,139 @@ fn fs_19_02_fs_19_10_s_shell_03_o1_s_shell_03_c01_tools_opens_the_grid_by_catego
         Ok(())
     })
     .unwrap();
+}
+
+/// Hides the main window of `s` to the tray (closing hides when the tray is on), waits until it is hidden and sets the
+/// pipeline to the base settings (save only, the name `shot`, no toast or sound).
+fn hide_to_tray(s: &mut Session) -> Result<(), String> {
+    when_idle(&mut s.client)?;
+    // The first-close hint toast is off: a toast would open a window of its own over the hidden main window
+    patch_application(
+        &mut s.client,
+        &json!({ "ShowTray": true, "FirstTimeMinimizeToTray": false }),
+    )?;
+    s.client.call("window.close", json!({}))?;
+    wait_for(Duration::from_secs(10), "the main window to hide", || {
+        (s.client.call("window.state", json!({})).ok()?["visible"] == false).then_some(())
+    })?;
+    configure_pipeline(&mut s.client, &s.personal_folder, &json!({}))
+}
+
+/// Waits until `ready` holds for the app, and fails at once when the app stops answering (it ended): a hidden main window
+/// never settles (eframe repaints it on a timer), so `when_idle` cannot tell "done" here and the app is polled instead.
+fn wait_unsettled(
+    s: &mut Session,
+    what: &str,
+    mut ready: impl FnMut(&mut Session) -> bool,
+) -> Result<(), String> {
+    let deadline = std::time::Instant::now() + Duration::from_secs(20);
+    // Poll until the wanted state, the end of the app or the deadline
+    loop {
+        // The app must still answer; a dead one closes the connection
+        s.client
+            .call("window.state", json!({}))
+            .map_err(|e| format!("the app stopped answering while waiting for {what}: {e}"))?;
+        // The wanted state is there
+        if ready(s) {
+            return Ok(());
+        }
+        // Out of time
+        if std::time::Instant::now() > deadline {
+            return Err(format!("Timed out waiting for {what}"));
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+/// Waits until the capture of this step is on disk.
+fn wait_saved_capture(s: &mut Session) -> Result<(), String> {
+    wait_unsettled(s, "the saved capture", |s| {
+        !saved_names(&s.personal_folder).is_empty()
+    })
+}
+
+/// One capture with the main window hidden to the tray, on an app of its own: a step that ends the app must not take the
+/// next one with it. `capture` runs the capture and waits for what it shows; afterwards the app must still answer and the
+/// capture must be on disk as `shot.png`. A failure carries the last lines of the app's log (how the app ended).
+fn capture_from_the_tray(capture: impl FnOnce(&mut Session) -> Result<(), String>) -> Result<(), String> {
+    let mut s = Session::start(&capture_options())?;
+    let outcome = hide_to_tray(&mut s)
+        .and_then(|()| capture(&mut s))
+        .and_then(|()| {
+            // The app still answers
+            s.client.call("window.state", json!({}))?;
+            // The capture is on disk, exactly the one of this step
+            let saved = saved_names(&s.personal_folder);
+            // Anything else (no file, or a second one) is a failure of the step
+            if saved == ["shot.png"] {
+                Ok(())
+            } else {
+                Err(format!("the saved files are {saved:?}, not [\"shot.png\"]"))
+            }
+        });
+    // A step that ended the app says how in the log
+    outcome.map_err(|error| format!("{error}\n--- app log (tail) ---\n{}", s.log_tail(6)))
+}
+
+/// Captures the first display with the region overlay: opens it, drags a rectangle and waits for the saved file.
+fn region_capture_with_a_drag(s: &mut Session) -> Result<(), String> {
+    let overlay = "region-overlay-1";
+    let settings = json!({ "UseDefaultAfterCaptureJob": false, "AfterCaptureJob": "SaveImageToFile" });
+    trigger_job(&mut s.client, "capture.region", json!({ "settings": settings }))?;
+    // The overlay publishes its state as the root node `s-cap-01` once it is drawn
+    wait_unsettled(s, "the region overlay", |s| {
+        s.client
+            .inspect(overlay)
+            .is_ok_and(|tree| test_ids_in(&tree).iter().any(|i| i == "s-cap-01"))
+    })?;
+    // The first 500 ms after the overlay appears ignore input
+    std::thread::sleep(Duration::from_millis(700));
+    // A quick drag saves the dragged rectangle on release
+    s.client.call(
+        "ui.drag",
+        json!({ "from": { "x": 50.0, "y": 40.0 }, "to": { "x": 150.0, "y": 120.0 }, "viewport": overlay }),
+    )?;
+    wait_saved_capture(s)
+}
+
+/// Covers: [F-CAP-01][FS-05-01][F-RGN-04][FS-05-03][F-APP-20][FS-19-11][S-SHELL-01] a capture taken while the main window is hidden to the tray saves the file and the app keeps running
+/// Ported: new case (the main use of ShareX is a hotkey capture while the app sits in the tray; `$TS` captures from the tray;
+/// CLAUDE.md core rule 2: never lose a capture)
+/// BUG (red until fixed): the app exits with code 101 ("egui backend is implemented incorrectly - the user callback was never
+/// called") when a capture opens a window of its own while the main window is hidden. Each step runs on its own app, so
+/// every step reports its own result instead of the first death hiding the others.
+#[test]
+fn a_capture_while_the_main_window_is_hidden_to_the_tray_saves_the_file_and_the_app_keeps_running() {
+    let mut problems: Vec<String> = Vec::new();
+    // 1. Fullscreen, Save only: the capture opens no window of its own
+    if let Err(error) = capture_from_the_tray(|s| {
+        start_capture(&mut s.client, "SaveImageToFile")?;
+        wait_saved_capture(s)
+    }) {
+        problems.push(format!("1. fullscreen, SaveImageToFile: {error}"));
+    }
+    // 2. Fullscreen with the after-capture window: it opens, Continue saves
+    if let Err(error) = capture_from_the_tray(|s| {
+        start_capture(&mut s.client, "ShowAfterCaptureWindow, SaveImageToFile")?;
+        // The window opens over the hidden main window
+        wait_unsettled(s, "the after-capture window", |s| {
+            s.client
+                .inspect("after-capture")
+                .is_ok_and(|tree| test_ids_in(&tree).iter().any(|i| i == "s-pipe-after-continue"))
+        })?;
+        s.client.call(
+            "ui.clickId",
+            json!({ "viewport": "after-capture", "id": "s-pipe-after-continue" }),
+        )?;
+        wait_saved_capture(s)
+    }) {
+        problems.push(format!(
+            "2. fullscreen, ShowAfterCaptureWindow + SaveImageToFile: {error}"
+        ));
+    }
+    // 3. Region: the overlay opens over the hidden main window and a drag saves the rectangle
+    if let Err(error) = capture_from_the_tray(region_capture_with_a_drag) {
+        problems.push(format!("3. region with a drag: {error}"));
+    }
+    assert!(problems.is_empty(), "{problems:#?}");
 }

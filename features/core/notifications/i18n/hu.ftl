@@ -9,3 +9,5 @@ toast-action-open_folder = Megnyitás mappa
 toast-action-open_url = Megnyitás URL
 toast-action-pin = Pin to képernyő
 toast-action-upload = Feltöltés
+toast-confirm-delete_file-message = Biztosan törölni szeretnéd ezt a fájlt?
+toast-confirm-delete_file-title = Fájl törlési megerősítés

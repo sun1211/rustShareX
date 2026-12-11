@@ -62,6 +62,7 @@ impl Tasks {
                 launcher: Arc::clone(&platform.launcher),
                 clipboard: Arc::clone(&platform.clipboard),
                 fs: Arc::clone(&platform.fs),
+                dialogs: Arc::clone(&platform.dialogs),
                 clock,
                 pipeline,
                 upload: Mutex::new(None),

@@ -183,7 +183,7 @@ impl AnalyzeWindow {
 impl WindowContent for AnalyzeWindow {
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         let ctx = ui.ctx().clone();
-        ctx.send_viewport_cmd(ViewportCommand::Title(cx.i18n.tr("analyze-title")));
+        send_title(&ctx, cx.i18n.tr("analyze-title"));
         // The OS close button closes the window and its options
         if ctx.input(|i| i.viewport().close_requested()) {
             return push_run(&ctx, cx, "tools_image.analyze.close", json!({}));
@@ -226,7 +226,7 @@ impl AnalyzeOptionsWindow {
 impl WindowContent for AnalyzeOptionsWindow {
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         let ctx = ui.ctx().clone();
-        ctx.send_viewport_cmd(ViewportCommand::Title(cx.i18n.tr("analyze-options-title")));
+        send_title(&ctx, cx.i18n.tr("analyze-options-title"));
         let close = || json!({ "open": false });
         // The OS close button closes the options
         if ctx.input(|i| i.viewport().close_requested()) {
@@ -265,7 +265,7 @@ impl RemoverWindow {
 impl WindowContent for RemoverWindow {
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         let ctx = ui.ctx().clone();
-        ctx.send_viewport_cmd(ViewportCommand::Title(cx.i18n.tr("remover-title")));
+        send_title(&ctx, cx.i18n.tr("remover-title"));
         // The OS close button closes the window
         if ctx.input(|i| i.viewport().close_requested()) {
             return push_run(&ctx, cx, "tools_image.remover.close", json!({}));
@@ -404,7 +404,7 @@ impl ToolWindow {
 impl WindowContent for ToolWindow {
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         let ctx = ui.ctx().clone();
-        ctx.send_viewport_cmd(ViewportCommand::Title(self.state.title(cx.i18n)));
+        send_title(&ctx, self.state.title(cx.i18n));
         // The OS close button closes the window
         if ctx.input(|i| i.viewport().close_requested()) {
             return push_run(
@@ -426,4 +426,16 @@ impl WindowContent for ToolWindow {
     fn wants_open(&self, _view: &ReadView) -> Option<bool> {
         Some(self.state.has_session())
     }
+}
+
+/// Sends the window title only when the OS window does not show it yet: every viewport command asks egui for another
+/// frame, so a title sent on every frame would keep the window from ever going idle.
+fn send_title(ctx: &egui::Context, title: String) {
+    // The title the OS window had when this pass began (also right after a window was reopened)
+    let shown = ctx.input(|i| i.viewport().title.clone());
+    // A window that already shows the title needs no command
+    if shown.as_deref() == Some(title.as_str()) {
+        return;
+    }
+    ctx.send_viewport_cmd(ViewportCommand::Title(title));
 }

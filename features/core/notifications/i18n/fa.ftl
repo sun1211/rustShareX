@@ -9,3 +9,5 @@ toast-action-open_folder = باز کردن پوشه
 toast-action-open_url = باز کردن URL
 toast-action-pin = سنجاق به صفحه
 toast-action-upload = بارگذاری
+toast-confirm-delete_file-message = آیا مایل به حذف این فایل هستید؟
+toast-confirm-delete_file-title = تاییدیه حذف فایل

@@ -206,6 +206,31 @@ impl Pipeline {
         counter: i64,
     ) -> Result<String, String> {
         let settings = self.settings();
+        self.file_name_of(
+            settings.name_pattern,
+            settings.name_pattern_active_window,
+            ext,
+            window,
+            counter,
+        )
+    }
+
+    /// A name from `pattern` (no window pattern) with the extension `ext`; the `%i` counter moves on. The upload of a file
+    /// under `FileUploadUseNamePattern` is named like this.
+    pub(crate) fn pattern_file_name(&self, pattern: &str, ext: &str) -> Result<String, String> {
+        let counter = self.next_counter();
+        self.file_name_of(pattern.to_owned(), String::new(), ext, None, counter)
+    }
+
+    /// A name from the two patterns (the second is for a captured window) with the extension `ext` and this `%i` value.
+    fn file_name_of(
+        &self,
+        pattern: String,
+        active_window_pattern: String,
+        ext: &str,
+        window: Option<(String, String)>,
+        counter: i64,
+    ) -> Result<String, String> {
         // The file name is the only per-platform part of the environment.
         let env = NamingEnv {
             clock: &NameClock(Arc::clone(&self.clock)),
@@ -222,8 +247,8 @@ impl Pipeline {
             read_random_line: None,
         };
         let naming = NamingSettings {
-            name_format_pattern: settings.name_pattern,
-            name_format_pattern_active_window: settings.name_pattern_active_window,
+            name_format_pattern: pattern,
+            name_format_pattern_active_window: active_window_pattern,
             ..NamingSettings::default()
         };
         let mut random = NameRandom(self.clock.now_ms() | 1);

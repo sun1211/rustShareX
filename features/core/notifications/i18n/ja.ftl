@@ -9,3 +9,5 @@ toast-action-open_folder = フォルダを開く
 toast-action-open_url = URLを開く
 toast-action-pin = 最前面に固定
 toast-action-upload = アップロード
+toast-confirm-delete_file-message = 本当にこのファイルを削除しますか？
+toast-confirm-delete_file-title = ファイル削除の確認

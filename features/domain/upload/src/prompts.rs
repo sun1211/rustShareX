@@ -2,8 +2,11 @@
 //!
 //! Ported from: `$TS apps/desktop/src/main/adapters/uploader-prompts.ts` and the dialog sizes of `dialogs.ts`. The window host is
 //! the UI layer's; here it is the [`DialogHost`] trait, so the mapping of each prompt to a dialog kind and payload is testable.
+//! [`UploaderPrompts`] is also the [`Prompts`] the destinations ask (the engine hands it to every run), so an upload thread
+//! that needs an answer waits inside [`DialogHost::ask`] until the user gave one.
 
-use sx_sharex_json::{Object, Value};
+use sx_sharex_json::{Number, Object, Value};
+use sx_uploaders::destinations::ports::{Asked, EmailDetails, Prompts, TrustRequest, VideoDetails};
 
 /// A dialog window's size and title.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -155,5 +158,96 @@ impl<'a> UploaderPrompts<'a> {
     pub fn youtube_options(&self, request: Value) -> Option<Value> {
         self.host
             .ask("youtube-options", request, dialog_size("youtube-options")?)
+    }
+}
+
+/// The text member `key` of an answer object, `None` when the answer is not an object or lacks a text member.
+fn text_of(value: &Value, key: &str) -> Option<String> {
+    value.as_object()?.get(key)?.as_str().map(str::to_owned)
+}
+
+/// The prompts as the destinations ask them: each maps the destination's data to the payload of a dialog kind and the answer back.
+///
+/// The names of the inherent methods above are the same as these, so each body names `Self::` to take the inherent one.
+impl Prompts for UploaderPrompts<'_> {
+    fn email_window(&self, defaults: &EmailDetails) -> Asked<EmailDetails> {
+        let request = object(&[
+            ("to", Value::String(defaults.to.clone())),
+            ("subject", Value::String(defaults.subject.clone())),
+            ("body", Value::String(defaults.body.clone())),
+        ]);
+        // A closed window, and an answer that lacks a field, stop the upload
+        let Some(answer) = Self::email_window(self, request) else {
+            // Stop here: nothing was sent, the file stays
+            return Asked::Closed;
+        };
+        // Every field of the answer is needed; a missing one is not an answer
+        match (
+            text_of(&answer, "to"),
+            text_of(&answer, "subject"),
+            text_of(&answer, "body"),
+        ) {
+            (Some(to), Some(subject), Some(body)) => Asked::Given(EmailDetails { to, subject, body }),
+            _ => Asked::Closed,
+        }
+    }
+
+    fn youtube_options(&self, defaults: &VideoDetails) -> Asked<VideoDetails> {
+        let request = object(&[
+            ("title", Value::String(defaults.title.clone())),
+            ("description", Value::String(defaults.description.clone())),
+            ("visibility", Value::String(defaults.visibility.clone())),
+        ]);
+        // A closed window, and an answer that lacks a field, stop the upload
+        let Some(answer) = Self::youtube_options(self, request) else {
+            // Stop here: nothing was sent, the file stays
+            return Asked::Closed;
+        };
+        // Every field of the answer is needed; a missing one is not an answer
+        match (
+            text_of(&answer, "title"),
+            text_of(&answer, "description"),
+            text_of(&answer, "visibility"),
+        ) {
+            (Some(title), Some(description), Some(visibility)) => Asked::Given(VideoDetails {
+                title,
+                description,
+                visibility,
+            }),
+            _ => Asked::Closed,
+        }
+    }
+
+    fn trust_server(&self, request: &TrustRequest) -> Asked<bool> {
+        let payload = object(&[
+            ("kind", Value::String(request.kind.clone())),
+            ("host", Value::String(request.host.clone())),
+            ("port", Value::Number(Number::from_u64(u64::from(request.port)))),
+            ("fingerprint", Value::String(request.fingerprint.clone())),
+            ("pinned", Value::String(request.pinned.clone())),
+        ]);
+        // Only Trust and continue answers yes; Cancel upload and a closed window both leave the server untrusted
+        if Self::trust_server(self, payload) {
+            Asked::Given(true)
+        } else {
+            Asked::Closed
+        }
+    }
+
+    fn confirm(&self, title: &str, text: &str) -> Asked<bool> {
+        Asked::Given(Self::confirm(self, title, text))
+    }
+
+    fn select(&self, values: &[String]) -> Option<String> {
+        let options: Vec<&str> = values.iter().map(String::as_str).collect();
+        Self::select(self, &options)
+    }
+
+    fn input_box(&self, title: &str, text: &str) -> Option<String> {
+        Self::input_box(self, title, text)
+    }
+
+    fn output_box(&self, title: &str, text: &str) {
+        Self::output_box(self, title, text);
     }
 }

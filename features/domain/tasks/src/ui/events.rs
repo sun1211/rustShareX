@@ -4,8 +4,9 @@
 //! report".
 
 use super::logic::{COPY_ONLY, dir_of};
-use super::model::{AfterCaptureAnswer, FileExistsChoice};
+use super::model::{AfterCaptureAnswer, FileExistsChoice, UploadConfirmKind};
 use crate::model::Decision;
+use crate::policy::SKIP_UPLOAD;
 use serde_json::json;
 use sx_contracts::origin::Origin;
 use sx_kernel::Request;
@@ -103,6 +104,38 @@ pub fn answer_intent(task: u64, path: &str, answer: &Answer) -> Option<Intent> {
     Some(Intent::Run(
         Request::new("tasks.answer", Origin::Ui).params(json!({ "task": task, "decision": decision })),
     ))
+}
+
+/// The request that answers the before-upload window's Cancel (button, Esc or close): it skips the upload and the task
+/// completes without a URL, where Cancel in any other window stops the task.
+pub fn skip_upload_intent(task: u64) -> Intent {
+    Intent::Run(
+        Request::new("tasks.answer", Origin::Ui)
+            .params(json!({ "task": task, "decision": Decision::Choice(SKIP_UPLOAD.to_owned()) })),
+    )
+}
+
+/// The request that saves the ticked "Don't show this message again" of a confirmation, whatever the answer was: the
+/// large-file warning goes to 0 and the multi-file warning goes off (`$TS` `upload-service.ts` and
+/// `upload-tasks-service.ts`); `None` when the box is not ticked.
+pub fn dont_show_intent(kind: UploadConfirmKind, answer: &Answer) -> Option<Intent> {
+    // Only a ticked box saves anything
+    let Answer::Confirm {
+        dont_show_again: true,
+        ..
+    } = answer
+    else {
+        // The box is off: nothing to save
+        return None;
+    };
+    // The setting each question owns, and the value that switches it off
+    let (path, value) = match kind {
+        UploadConfirmKind::LargeFile => ("ShowLargeFileSizeWarning", json!(0)),
+        UploadConfirmKind::MultiUpload => ("ShowMultiUploadWarning", json!(false)),
+    };
+    Some(Intent::Run(Request::new("settings.set", Origin::Ui).params(
+        json!({ "section": "application", "path": path, "value": value }),
+    )))
 }
 
 /// The after-capture answer for Copy: this run only copies the picture.

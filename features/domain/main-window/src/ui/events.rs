@@ -204,13 +204,13 @@ fn window_intents(window: SettingsWindow, workflow: Option<usize>) -> Vec<Intent
     if window == SettingsWindow::TaskSettings {
         intents.push(run_request("workflows.edit_task", &json!({ "index": workflow })));
     }
-    // One window kind per settings screen; destination and custom-uploader screens are other cards' windows
+    // One window kind per settings screen
     let kind = match window {
         SettingsWindow::TaskSettings => ViewportKind::TaskSettings,
         SettingsWindow::HotkeySettings => ViewportKind::HotkeySettings,
-        SettingsWindow::ApplicationSettings
-        | SettingsWindow::DestinationSettings
-        | SettingsWindow::CustomUploaderSettings => ViewportKind::Settings,
+        SettingsWindow::DestinationSettings => ViewportKind::DestinationSettings,
+        SettingsWindow::CustomUploaderSettings => ViewportKind::CustomUploaderSettings,
+        SettingsWindow::ApplicationSettings => ViewportKind::Settings,
     };
     intents.push(Intent::OpenViewport(kind));
     intents

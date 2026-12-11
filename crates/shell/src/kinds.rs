@@ -1,4 +1,4 @@
-//! The 83 window kinds of the shell and their static data (architect §7.10, App. B §3).
+//! The 86 window kinds of the shell and their static data (architect §7.10, App. B §3).
 //!
 //! Original: none (WinForms forms). Ported from: `$TS packages/ui-dom/src/windows/registry.ts` (`WINDOW_KINDS`,
 //! `windowKindFromSearch`). The ids are the `$TS` kinds, so an E2E `openWindow("<kind>")` maps one to one. The
@@ -77,13 +77,18 @@ window_kinds! {
     Tools => ("tools", "s-shell-03", Tool, 520, 420),
     History => ("history", "s-hist-01", Normal, 1000, 700),
     ImageHistory => ("image-history", "s-hist-02", Normal, 1000, 700),
-    AfterUpload => ("after-upload", "s-pipe-03", Tool, 560, 420),
+    // S-PIPE-03: 940 x 580; the design's minimum size 760 x 460 has no field in `ViewportSpec` yet (plan Stage F, F1)
+    AfterUpload => ("after-upload", "s-pipe-03", Tool, 940, 580),
     Response => ("response", "s-dest-05", Tool, 640, 480),
     Drop => ("drop", "s-shell-11", Tool, 256, 256),
     ClipboardUpload => ("clipboard-upload", "s-upl-01", Tool, 620, 500),
     UrlUpload => ("url-upload", "s-upl-02", Tool, 620, 260),
     TextUpload => ("text-upload", "s-upl-04", Tool, 680, 560),
     RemoteStorage => ("remote-storage", "s-dest-07", Normal, 900, 600),
+    DestinationSettings => ("destination-settings", "s-dest-01", Normal, 1100, 760),
+    // C2: the design's minimum size 900 x 620 has no field in `ViewportSpec`; it follows with plan Stage F (F1)
+    CustomUploaderSettings => ("custom-uploader-settings", "s-cu-01", Normal, 1120, 760),
+    OauthListener => ("oauth-listener", "s-dest-02", Tool, 500, 120),
     VideoConverter => ("video-converter", "s-tool-14", Tool, 760, 640),
     VideoTrimmer => ("video-trimmer", "s-tool-15", Tool, 900, 640),
     VideoPlayer => ("video-player", "s-tool-17", Tool, 900, 600),
@@ -137,7 +142,8 @@ window_kinds! {
     AfterCapture => ("after-capture", "s-pipe-01", Tool, 1040, 680),
     BeforeUpload => ("before-upload", "s-pipe-02", Tool, 900, 560),
     FileExists => ("file-exists", "s-pipe-04", Tool, 580, 320),
-    UploadConfirm => ("upload-confirm", "s-pipe-05", Tool, 440, 200),
+    // S-PIPE-05/06: 440 wide and fixed; 260 high is the `$TS` size (`DIALOG_SIZES["upload-confirm"]`)
+    UploadConfirm => ("upload-confirm", "s-pipe-05", Tool, 440, 260),
     ImageEffectsChoice => ("image-effects-choice", "s-pipe-effects", Tool, 420, 360),
     QuickTaskMenu => ("quick-task-menu", "s-shell-12", Tool, 320, 460),
     Pin => ("pin", "s-pin-02", Tool, 400, 300),

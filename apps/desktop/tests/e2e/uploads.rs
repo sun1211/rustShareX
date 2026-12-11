@@ -225,6 +225,97 @@ fn the_url_upload_job_without_a_url_opens_the_url_window() {
     .unwrap();
 }
 
+/// The text in the URL field of the `url-upload` window once it is drawn (an empty field has no text).
+fn url_field_text(s: &mut sx_e2e_client::session::Session) -> Result<String, String> {
+    // Wait until the field is drawn, then read its value
+    wait_for(Duration::from_secs(20), "the URL field", || {
+        let tree = s.client.inspect("url-upload").ok()?;
+        let node = tree["nodes"]
+            .as_array()?
+            .iter()
+            .find(|n| n["id"].as_str() == Some("s-upl-url-input"))?
+            .clone();
+        // A field without text publishes no value
+        Some(node["value"].as_str().unwrap_or_default().to_owned())
+    })
+}
+
+/// Answers the open URL window with Cancel and waits until it is gone, so the next job opens a window of its own.
+fn cancel_url_window(s: &mut sx_e2e_client::session::Session) -> Result<(), String> {
+    s.client.call(
+        "ui.clickId",
+        json!({ "id": "s-upl-url-cancel", "viewport": "url-upload" }),
+    )?;
+    wait_for(Duration::from_secs(20), "the window to close", || {
+        (!has_node(s, "url-upload", "s-upl-url-input")).then_some(())
+    })?;
+    when_idle(&mut s.client)
+}
+
+/// Starts a case from a URL window that was answered once: an earlier case may have left the window closed by the app
+/// reset instead of an answer, and the window then keeps that case's text (the bug of the case below).
+fn answer_a_url_window_once(s: &mut sx_e2e_client::session::Session) -> Result<(), String> {
+    when_idle(&mut s.client)?;
+    trigger_job(&mut s.client, "jobs.run", json!({ "job": "UploadURL" }))?;
+    url_field_text(s)?;
+    cancel_url_window(s)
+}
+
+/// Covers: [F-UP-13] the upload URL job without a URL opens the window prefilled with the clipboard URL; a clipboard that is no URL leaves it empty
+/// Ported: $TS upload-tasks-service.ts `uploadUrlDialog` (`askUploadUrl({ purpose, initial: await clipboardUrl() })`)
+#[test]
+fn the_url_upload_window_is_prefilled_with_a_clipboard_url_and_empty_for_other_text() {
+    run_test(&APP, &options(), "uploads", "url_prefill", |s| {
+        answer_a_url_window_once(s)?;
+        // 1. A URL on the fake clipboard: the window opens with it in the field
+        s.client.call(
+            "platform.fake.clipboard.write",
+            json!({ "text": "https://example.com/a.png" }),
+        )?;
+        trigger_job(&mut s.client, "jobs.run", json!({ "job": "UploadURL" }))?;
+        assert_eq!(url_field_text(s)?, "https://example.com/a.png");
+        // 2. Cancel closes the window, so the next opening starts fresh
+        cancel_url_window(s)?;
+        // 3. Boundary: clipboard text that is no URL opens the window with an empty field
+        s.client
+            .call("platform.fake.clipboard.write", json!({ "text": "not a url" }))?;
+        trigger_job(&mut s.client, "jobs.run", json!({ "job": "UploadURL" }))?;
+        assert_eq!(url_field_text(s)?, "");
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Covers: [F-UP-13][F-UP-17] a URL job that opens while the URL window is open prefills it with the clipboard URL of that moment
+/// Ported: $TS upload-tasks-service.ts `shortenUrlDialog` (every opening asks `askUploadUrl({ initial: await clipboardUrl() })`)
+/// BUG (red until fixed): `UrlUploadWindow` (features/domain/tasks/src/ui/upload_shell.rs) seeds its field once and only
+/// forgets that when the window itself answers, so a prompt that replaces the open one (or an app reset) keeps the old text.
+#[test]
+fn a_url_job_that_replaces_the_open_url_window_prefills_it_with_the_current_clipboard_url() {
+    run_test(&APP, &options(), "uploads", "url_replace", |s| {
+        answer_a_url_window_once(s)?;
+        // 1. The first URL on the clipboard: the upload window shows it
+        s.client.call(
+            "platform.fake.clipboard.write",
+            json!({ "text": "https://example.com/first.png" }),
+        )?;
+        trigger_job(&mut s.client, "jobs.run", json!({ "job": "UploadURL" }))?;
+        assert_eq!(url_field_text(s)?, "https://example.com/first.png");
+        // 2. Another URL on the clipboard and the shorten job while that window is open: its prompt replaces the first
+        s.client.call(
+            "platform.fake.clipboard.write",
+            json!({ "text": "https://example.com/second.png" }),
+        )?;
+        trigger_job(&mut s.client, "jobs.run", json!({ "job": "ShortenURL" }))?;
+        when_idle(&mut s.client)?;
+        // 3. The window shows the second URL, not the first one
+        assert_eq!(url_field_text(s)?, "https://example.com/second.png");
+        cancel_url_window(s)?;
+        Ok(())
+    })
+    .unwrap();
+}
+
 /// Covers: [F-UP-15] the upload text job without text asks for it in its own window
 #[test]
 fn the_text_upload_job_without_text_opens_the_text_window() {

@@ -70,7 +70,7 @@ impl BorderlessWindow {
 impl WindowContent for BorderlessWindow {
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         let ctx = ui.ctx().clone();
-        ctx.send_viewport_cmd(ViewportCommand::Title(cx.i18n.tr("bw-window-title")));
+        send_title(&ctx, cx.i18n.tr("bw-window-title"));
         // The OS close button closes the tool
         if ctx.input(|i| i.viewport().close_requested()) {
             return push_run(&ctx, cx, "tools_screen.borderless.close", json!({}));
@@ -124,7 +124,7 @@ impl InspectWindow {
 impl WindowContent for InspectWindow {
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         let ctx = ui.ctx().clone();
-        ctx.send_viewport_cmd(ViewportCommand::Title(cx.i18n.tr("iw-window-title")));
+        send_title(&ctx, cx.i18n.tr("iw-window-title"));
         // The OS close button closes the tool
         if ctx.input(|i| i.viewport().close_requested()) {
             return push_run(&ctx, cx, "tools_screen.inspect.close", json!({}));
@@ -216,7 +216,7 @@ impl ClipboardViewerWindow {
 impl WindowContent for ClipboardViewerWindow {
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         let ctx = ui.ctx().clone();
-        ctx.send_viewport_cmd(ViewportCommand::Title(cx.i18n.tr("cv-window-title")));
+        send_title(&ctx, cx.i18n.tr("cv-window-title"));
         // The OS close button closes the tool
         if ctx.input(|i| i.viewport().close_requested()) {
             return push_run(&ctx, cx, "tools_screen.clipboard_viewer.close", json!({}));
@@ -300,7 +300,7 @@ impl MonitorTestWindow {
 impl WindowContent for MonitorTestWindow {
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         let ctx = ui.ctx().clone();
-        ctx.send_viewport_cmd(ViewportCommand::Title(cx.i18n.tr("mt-window-title")));
+        send_title(&ctx, cx.i18n.tr("mt-window-title"));
         // The OS close button closes the tool
         if ctx.input(|i| i.viewport().close_requested()) {
             return push_run(&ctx, cx, "tools_screen.monitor_test.close", json!({}));
@@ -365,7 +365,7 @@ impl NetworkMonitorWindow {
 impl WindowContent for NetworkMonitorWindow {
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         let ctx = ui.ctx().clone();
-        ctx.send_viewport_cmd(ViewportCommand::Title(cx.i18n.tr("nm-window-title")));
+        send_title(&ctx, cx.i18n.tr("nm-window-title"));
         // The OS close button closes the tool and stops its checks
         if ctx.input(|i| i.viewport().close_requested()) {
             return push_run(&ctx, cx, "tools_screen.network_monitor.close", json!({}));
@@ -381,4 +381,16 @@ impl WindowContent for NetworkMonitorWindow {
     fn wants_open(&self, _view: &ReadView) -> Option<bool> {
         Some(self.state.is_open())
     }
+}
+
+/// Sends the window title only when the OS window does not show it yet: every viewport command asks egui for another
+/// frame, so a title sent on every frame would keep the window from ever going idle.
+fn send_title(ctx: &egui::Context, title: String) {
+    // The title the OS window had when this pass began (also right after a window was reopened)
+    let shown = ctx.input(|i| i.viewport().title.clone());
+    // A window that already shows the title needs no command
+    if shown.as_deref() == Some(title.as_str()) {
+        return;
+    }
+    ctx.send_viewport_cmd(ViewportCommand::Title(title));
 }

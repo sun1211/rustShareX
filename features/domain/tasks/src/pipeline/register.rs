@@ -5,7 +5,7 @@ use crate::model::{StepReport, StepSpec};
 use crate::pipeline::plan::{plan_file_steps, plan_image, plan_text_steps};
 use crate::pipeline::store::{Pipeline, PipelineHooks};
 use crate::pipeline::{file_steps as f, image_steps as i, interactive_steps as q};
-use crate::policy::{AFTER_CAPTURE_STEP, QUICK_TASK_STEP};
+use crate::policy::{AFTER_CAPTURE_STEP, MULTI_UPLOAD_STEP, QUICK_TASK_STEP};
 use crate::registry::{RegistryError, StepCx, StepExecutor, StepRegistry};
 use std::sync::Arc;
 use sx_contracts::flags::AfterCaptureTasks;
@@ -34,9 +34,10 @@ pub fn register(
     pipe: &Arc<Pipeline>,
     hooks: Arc<dyn PipelineHooks>,
 ) -> Result<(), RegistryError> {
-    let steps: [(&str, StepFn); 23] = [
+    let steps: [(&str, StepFn); 24] = [
         (QUICK_TASK_STEP, q::quick_task),
         (AFTER_CAPTURE_STEP, q::after_capture_window),
+        (MULTI_UPLOAD_STEP, q::confirm_multi_upload),
         ("beautify", i::beautify),
         ("image-effects", i::image_effects),
         ("annotate", i::annotate),
@@ -103,9 +104,17 @@ pub fn register(
     let p = Arc::clone(pipe);
     reg.register_planner(
         PLAN_UPLOAD_FILE,
-        Arc::new(move |_| {
+        Arc::new(move |input| {
             let s = p.settings();
             let mut steps = Vec::new();
+            // The file that leads a batch of more than ten uploads asks about the whole batch first (S-PIPE-06)
+            if input
+                .get("batch")
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(false)
+            {
+                steps.push(StepSpec::new(MULTI_UPLOAD_STEP));
+            }
             // A stale clipboard value must not look like the new result
             if s.auto_clear_clipboard {
                 steps.push(StepSpec::new("clear-clipboard"));

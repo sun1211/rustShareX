@@ -9,3 +9,5 @@ toast-action-open_folder = Abrir pasta
 toast-action-open_url = Abrir URL
 toast-action-pin = Fixar na tela
 toast-action-upload = Enviar
+toast-confirm-delete_file-message = Você tem certeza que quer deletar este arquivo?
+toast-confirm-delete_file-title = Confirmação para excluir arquivo

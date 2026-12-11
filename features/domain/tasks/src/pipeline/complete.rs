@@ -118,6 +118,15 @@ impl Command for Complete {
         let flags = deps.pipeline.flags_for(TaskId(p.task));
         let url = rec.result.url.clone().filter(|u| !u.is_empty());
         let text = result_text(&rec);
+        // The link the upload copied before it ended (`EarlyCopyURL`), and whether the clipboard still holds a text
+        let early = deps.pipeline.take_early_url(TaskId(p.task));
+        let holds_text = early.is_some()
+            && deps
+                .clipboard
+                .read_text()
+                .ok()
+                .flatten()
+                .is_some_and(|t| !t.is_empty());
         let decision = decide_completion(&CompletionInput {
             job: plan_job(&rec),
             stop_requested: rec.state == TaskState::Stopped,
@@ -129,8 +138,8 @@ impl Command for Complete {
             file_path_exists: rec.file_path.is_some(),
             upload_requested: flags.contains(AfterCaptureTasks::UPLOAD_IMAGE_TO_HOST),
             upload_succeeded: url.is_some(),
-            url_copied_early: false,
-            clipboard_holds_text: false,
+            url_copied_early: early.is_some(),
+            clipboard_holds_text: holds_text,
             history_save_tasks: save_history,
             history_check_url: check_url,
             show_toast: s.show_toast,
@@ -206,6 +215,22 @@ impl Command for Complete {
                 run: Box::new(move |_env| {
                     // A busy clipboard loses only the copy.
                     let _ = d.clipboard.write_text(&copy);
+                    None
+                }),
+                failure: None,
+            });
+        }
+        // 4b. A stopped or failed upload takes its early link off the clipboard again, when the clipboard still holds it
+        if let (true, Some(copied)) = (decision.clear_early_url_from_clipboard, early) {
+            let d = std::sync::Arc::clone(&deps);
+            ctx.effect(Effect {
+                name: "tasks.clear_early_url",
+                run: Box::new(move |_env| {
+                    // Only the link this task put there is removed, never something the user copied since
+                    if d.clipboard.read_text().ok().flatten().as_deref() == Some(copied.as_str()) {
+                        // A busy clipboard keeps the link; nothing else can be done
+                        let _ = d.clipboard.clear();
+                    }
                     None
                 }),
                 failure: None,

@@ -178,6 +178,38 @@ pub fn wait_for_dialog(client: &mut Client, viewport: &str, id: &str) -> Result<
     .map_err(|e| format!("{e} (last: {last})"))
 }
 
+/// The button that ends each question window of an upload without answering it: Cancel of the input box (S-COM-02), Close of
+/// the output box (S-COM-03), Cancel of the email (S-DEST-03) and YouTube (S-DEST-04) windows and of the server trust prompt
+/// (S-NEW-10).
+const QUESTION_CLOSERS: [&str; 5] = [
+    "s-com-02-cancel",
+    "s-com-03-close",
+    "s-dest-03-cancel",
+    "s-dest-04-cancel",
+    "s-new-10-cancel",
+];
+
+/// Ends every question an upload still waits at, by pressing the closing button of the one that shows (a case that failed
+/// half-way leaves one open). `tasks.stop_all` does not do this: the upload thread stays parked until its question is answered,
+/// so the app is never idle again and every later case of the file fails at its first settle.
+pub fn dismiss_questions(client: &mut Client) {
+    // A few rounds: the next question of the queue opens when the shown one is answered
+    for _ in 0..6 {
+        // No tree: no question window is open
+        let Ok(tree) = client.inspect("dialog") else {
+            return;
+        };
+        let ids = crate::screens::test_ids_in(&tree);
+        // The closing button of the question that shows; none means nothing to end
+        let Some(closer) = QUESTION_CLOSERS.iter().find(|c| ids.iter().any(|i| i == *c)) else {
+            return;
+        };
+        // Pressed once; a window that closes under us is not an error
+        let _ = client.call("ui.clickId", json!({ "id": closer, "viewport": "dialog" }));
+        let _ = client.settle(std::time::Duration::from_secs(3));
+    }
+}
+
 /// Stops every task that waits at a dialog and forgets the ended ones, so a test that failed with a window open cannot
 /// leave it to the next test (`$TS` `closePipelineWindows`, run after each test there and before each one here).
 pub fn close_pipeline_windows(client: &mut Client) -> Result<(), String> {

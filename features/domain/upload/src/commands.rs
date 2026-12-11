@@ -3,11 +3,17 @@
 //! Params and outputs are JSON; the services work on the settings document's own value type, so each command converts at
 //! the edge. The commands hold no rules: `UploaderConfig` and `CustomUploaderService` do.
 
-use crate::custom::{ExportedFile, Library, SxcuFile, TestInput};
-use crate::state::{UploadEnv, UploadState};
+use crate::account_commands::{deps, meta_job, spawn};
+use crate::custom::{
+    Answer, ExportedFile, ImportReport, Library, OPEN_UNREADABLE, OpenedImport, SxcuFile, TestInput,
+    TestStatus,
+};
+use crate::state::{CustomOutcome, UploadDeps, UploadEnv, UploadState};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use sx_kernel::{Command, CommandError, CommandMeta, Ctx, InstallError, Installer};
+use std::path::Path;
+use std::sync::Arc;
+use sx_kernel::{Command, CommandError, CommandMeta, CommandRequest, Ctx, InstallError, Installer};
 use sx_sxcu::DestinationFlag;
 
 /// The kernel value as the document value.
@@ -281,13 +287,22 @@ command!(
         Ok(d.custom.set_selected(flag, p.index))
     }
 );
-command!(
-    Import,
-    "upload.custom.import",
-    "cmd.upload.custom.import",
-    ImportParams,
-    Value,
-    |d, p| {
+/// `upload.custom.import`: adds the `.sxcu` files, and leaves how it went in the state for the window (S-CU-01).
+pub struct Import;
+
+impl Command for Import {
+    const ID: &'static str = "upload.custom.import";
+    type Params = ImportParams;
+    type Output = Value;
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.upload.custom.import")
+    }
+
+    fn run(ctx: &mut Ctx, p: ImportParams) -> Result<Value, CommandError> {
+        let d = ctx.read::<UploadEnv>()?.0.clone();
+        // The settings feature's newer document comes first, the edit goes back after the import
+        crate::bridge::pull(ctx, &d);
         let files: Vec<SxcuFile> = p
             .files
             .into_iter()
@@ -297,9 +312,132 @@ command!(
             })
             .collect();
         let report = d.custom.import_files(&files);
+        crate::bridge::push(ctx, &d)?;
+        sync(ctx)?;
+        record_import(ctx, &d, &report)?;
         Ok(json!({"imported": report.imported, "errors": report.errors}))
     }
-);
+}
+
+/// Params of `upload.custom.open`.
+#[derive(Deserialize, Serialize)]
+pub struct OpenParams {
+    /// The `.sxcu` file a launch names (`-CustomUploader <file>`).
+    pub file: String,
+    /// The button the user pressed (`yes`, `no` or `cancel`); without one the command only reads the file and asks.
+    #[serde(default)]
+    pub answer: Option<String>,
+}
+
+/// The answer a button name stands for; any other name counts as closing the box.
+fn answer_of(name: &str) -> Option<Answer> {
+    // The names are the message box's button slugs
+    match name {
+        "yes" => Some(Answer::Yes),
+        "no" => Some(Answer::No),
+        "cancel" => Some(Answer::Cancel),
+        _ => None,
+    }
+}
+
+/// What importing an opened file did, as the caller reads it.
+fn opened_json(opened: &OpenedImport) -> Value {
+    json!({ "status": opened.status, "message": opened.message })
+}
+
+/// `upload.custom.open`: a `.sxcu` opened from the OS (S-COM-01). Without an answer it returns the question to show
+/// (`status` `ask`, with `caption`, `message` and `buttons`) or the reason the file is refused; with the button the user
+/// pressed it imports the file as the answer says (Original: `TaskHelpers.ImportCustomUploader`).
+pub struct Open;
+
+impl Command for Open {
+    const ID: &'static str = "upload.custom.open";
+    type Params = OpenParams;
+    type Output = Value;
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.upload.custom.open")
+    }
+
+    fn run(ctx: &mut Ctx, p: OpenParams) -> Result<Value, CommandError> {
+        let d = ctx.read::<UploadEnv>()?.0.clone();
+        // 1. An unreadable file (or a build without the platform pieces) imports nothing and says so
+        let Some(file) = d
+            .desktop
+            .as_ref()
+            .and_then(|host| host.read_opened(Path::new(&p.file)))
+        else {
+            // Stop here: the caller shows the reason
+            return Ok(json!({ "status": "refused", "message": OPEN_UNREADABLE }));
+        };
+        // 2. The settings feature's newer document comes first, so the import adds to the saved library
+        crate::bridge::pull(ctx, &d);
+        // 3. Without an answer: let the import ask its question and answer it with nothing, which adds nothing
+        let Some(answer) = p.answer else {
+            let mut asked = None;
+            let opened = d.custom.import_opened(&file, &mut |question| {
+                asked = Some(question.clone());
+                None
+            });
+            // The question when there is one; otherwise the file was refused
+            return Ok(match asked {
+                Some(q) => {
+                    json!({ "status": "ask", "caption": q.caption, "message": q.message, "buttons": q.buttons })
+                }
+                None => opened_json(&opened),
+            });
+        };
+        // 4. With the answer: the import adds (and activates) or imports nothing, and the edit goes back to settings
+        let opened = d.custom.import_opened(&file, &mut |_| answer_of(&answer));
+        crate::bridge::push(ctx, &d)?;
+        sync(ctx)?;
+        // 5. An activation also makes the custom uploader the default destination of its types
+        // Ported: $TS custom-uploader-service.ts `importOpened` (`defaultTaskSettings` update, saved soon)
+        for (member, uploader) in &opened.task_settings {
+            ctx.enqueue(CommandRequest {
+                id: "settings.set".into(),
+                params: json!({
+                    "section": "application",
+                    "path": format!("DefaultTaskSettings.{member}"),
+                    "value": uploader,
+                }),
+            });
+        }
+        Ok(opened_json(&opened))
+    }
+}
+
+/// Leaves the outcome of an import where the window finds it: the count in the state, the reason of the last refusal beside it.
+fn record_import(ctx: &mut Ctx, d: &UploadDeps, report: &ImportReport) -> Result<(), CommandError> {
+    // The reason may quote the file, so it stays out of the inspected state; a poisoned lock drops it
+    if let Ok(mut last) = d.custom_last.lock() {
+        last.import_error = report.errors.last().cloned();
+    }
+    // Files added win; otherwise a refusal says why; no `.sxcu` among the files is a plain nothing
+    let status = if report.imported > 0 {
+        "imported"
+    } else if report.errors.is_empty() {
+        "nothing"
+    } else {
+        "refused"
+    };
+    record_outcome(ctx, "import", status, report.imported)
+}
+
+/// Writes the next outcome of the custom uploader window into the state.
+fn record_outcome(ctx: &mut Ctx, action: &str, status: &str, count: usize) -> Result<(), CommandError> {
+    let seq = ctx.read::<UploadState>()?.custom.as_ref().map_or(0, |c| c.seq) + 1;
+    ctx.write::<UploadState, _>(|s| {
+        s.custom = Some(CustomOutcome {
+            seq,
+            action: action.to_owned(),
+            status: status.to_owned(),
+            count,
+        });
+    })?;
+    Ok(())
+}
+
 command!(
     Export,
     "upload.custom.export",
@@ -351,6 +489,100 @@ command!(
     |d, p| { Ok(d.custom.test_syntax(&p.response_text, &p.expression)) }
 );
 
+/// The destination type a command names.
+fn flag_named(kind: &str) -> Result<DestinationFlag, CommandError> {
+    DestinationFlag::ALL
+        .iter()
+        .copied()
+        .find(|f| f.name() == kind)
+        .ok_or_else(|| CommandError::InvalidParams("unknown destination type".to_owned()))
+}
+
+/// The word of a test status in the state (`completed`, `failed`, `cancelled`).
+fn status_word(status: TestStatus) -> &'static str {
+    // One word per status
+    match status {
+        TestStatus::Completed => "completed",
+        TestStatus::Failed => "failed",
+        TestStatus::Cancelled => "cancelled",
+    }
+}
+
+/// `upload.custom.runTest`: the test of `upload.custom.test` on the IO pool, so the window stays alive while the host answers
+/// ("Testing {0}..."); the answer comes through `upload.custom.tested`.
+pub struct RunTest;
+
+impl Command for RunTest {
+    const ID: &'static str = "upload.custom.runTest";
+    type Params = TestParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.upload.custom.runTest")
+    }
+
+    fn run(ctx: &mut Ctx, p: TestParams) -> Result<(), CommandError> {
+        let d = deps(ctx)?;
+        let flag = flag_named(&p.kind)?;
+        let base = doc(&p.settings)?;
+        // The settings feature's newer document comes first: the test runs over what the window shows
+        crate::bridge::pull(ctx, &d);
+        // The answer of an earlier test must not be taken for this one's if its job fails
+        if let Ok(mut last) = d.custom_last.lock() {
+            last.test = None;
+        }
+        let worker = Arc::clone(&d);
+        spawn(
+            ctx,
+            Self::ID,
+            Tested::ID,
+            move || {
+                // A file or link replaces the samples, as in `upload.custom.test`
+                let input = TestInput {
+                    file: p.file.map(|f| (f.text.into_bytes(), f.name)),
+                    url: p.url,
+                };
+                let outcome = worker
+                    .custom
+                    .test(flag, p.index, p.text.as_deref(), Some(&input), &base);
+                let status = status_word(outcome.status);
+                // The answer stays beside the state (it holds the host's text); the job reports only its status word
+                if let Ok(mut last) = worker.custom_last.lock() {
+                    last.test = Some(outcome);
+                }
+                json!({ "status": status })
+            },
+            // A panicking test ends as a failed one
+            json!({ "status": "failed" }),
+        );
+        Ok(())
+    }
+}
+
+/// How a test ended; only its job sends it.
+#[derive(Deserialize, Serialize)]
+pub struct TestedParams {
+    /// `completed`, `failed` or `cancelled`.
+    pub status: String,
+}
+
+/// `upload.custom.tested`: the test of the window ended; the state says how, the answer waits beside it.
+pub struct Tested;
+
+impl Command for Tested {
+    const ID: &'static str = "upload.custom.tested";
+    type Params = TestedParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        meta_job("cmd.upload.custom.tested")
+    }
+
+    fn run(ctx: &mut Ctx, p: TestedParams) -> Result<(), CommandError> {
+        record_outcome(ctx, "test", &p.status, 0)
+    }
+}
+
 /// Registers the commands.
 pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     // The settings pages
@@ -366,8 +598,13 @@ pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     ins.command::<Clear>()?;
     ins.command::<Select>()?;
     ins.command::<Import>()?;
+    ins.command::<Open>()?;
     ins.command::<Export>()?;
     ins.command::<Test>()?;
+    ins.command::<RunTest>()?;
+    ins.command::<Tested>()?;
     ins.command::<TestSyntax>()?;
-    crate::account_commands::install(ins)
+    crate::account_commands::install(ins)?;
+    // The destination settings window's buttons
+    crate::destination_commands::install(ins)
 }

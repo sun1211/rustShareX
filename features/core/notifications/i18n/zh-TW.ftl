@@ -9,3 +9,5 @@ toast-action-open_folder = 開啟資料夾
 toast-action-open_url = 開啟網址
 toast-action-pin = 釘選至螢幕
 toast-action-upload = 上傳
+toast-confirm-delete_file-message = 確定要刪除此檔案嗎？
+toast-confirm-delete_file-title = 檔案刪除確認

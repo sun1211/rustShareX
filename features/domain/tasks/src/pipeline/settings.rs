@@ -179,9 +179,9 @@ fn camel_keys(value: &serde_json::Value) -> serde_json::Value {
     }
 }
 
-/// Takes what a finished task announces from the application settings: the toast, sound and button members of
-/// `DefaultTaskSettings.GeneralSettings` and the toast text format of `AdvancedSettings`. A document without them
-/// leaves `settings` as it is.
+/// Takes what a task announces and clears from the application settings: the toast, sound and button members of
+/// `DefaultTaskSettings.GeneralSettings`, and the toast text format and `AutoClearClipboard` of `AdvancedSettings`. A
+/// document without them leaves `settings` as it is.
 pub fn apply_completion_settings(settings: &mut PipelineSettings, config: &serde_json::Value) {
     let defaults = config.get("DefaultTaskSettings");
     // The general settings hold the notification members the toast and the sounds read
@@ -198,6 +198,14 @@ pub fn apply_completion_settings(settings: &mut PipelineSettings, config: &serde
         .and_then(serde_json::Value::as_str)
     {
         settings.balloon_tip_content_format = format.to_owned();
+    }
+    // Whether a task that uploads empties the clipboard when it starts (`AutoClearClipboard`)
+    if let Some(clear) = defaults
+        .and_then(|d| d.get("AdvancedSettings"))
+        .and_then(|a| a.get("AutoClearClipboard"))
+        .and_then(serde_json::Value::as_bool)
+    {
+        settings.auto_clear_clipboard = clear;
     }
 }
 

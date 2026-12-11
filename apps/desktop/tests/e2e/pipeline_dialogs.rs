@@ -1,10 +1,14 @@
 //! The pipeline dialogs on the real app (plan B-15, card R5-19; `$TS` `pipeline-dialogs.test.ts`).
 //!
 //! The file-exists window opens end to end (a save with `fileExistAction` Ask finds the name taken), and so does the
-//! after-capture window (a capture whose flags name `ShowAfterCaptureWindow`, plan B1). The before-upload, large-file
-//! and multi-file windows exist as widgets, but nothing in the pipeline asks their question yet, and the destinations
-//! of the after-capture window need the upload engine's choices: those cases have no test yet and are listed in
-//! `E2E-REPORT.md` with their reason. Their answers are unit-tested in `features/domain/tasks/tests/ui_ported.rs`.
+//! after-capture window (a capture whose flags name `ShowAfterCaptureWindow`, plan B1). The before-upload window opens when the
+//! flags name `ShowBeforeUploadWindow` and the after-upload window after an upload to the mock host (`SHAREX_E2E_UPLOAD_SERVER`,
+//! C5), the large-file and multi-file questions are the `$TS` cases that ask before an upload. The destinations tab of the
+//! after-capture window needs the upload engine's choices and has no test yet (listed in `E2E-REPORT.md` with its reason).
+//!
+//! The window facts the control channel cannot read are NOT VERIFIED where a case names them: `window.state` reports the main
+//! window only, so the title, minimum size, `alwaysOnTop` and `resizable` of the `$TS` `nativeWindow` have no read path for a
+//! secondary window. The settings are the application document's own (`DefaultTaskSettings` of `ApplicationConfig.json`).
 #![cfg(feature = "e2e")]
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
@@ -12,13 +16,19 @@ use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::time::Duration;
-use sx_e2e_client::harness::{wait_for, when_idle};
+use sx_e2e_client::harness::{read_application_config, wait_for, when_idle};
+use sx_e2e_client::main_window::{center_of, tasks_of};
 use sx_e2e_client::pipeline::{
-    capture_with, close_pipeline_windows, configure_pipeline, read_clipboard, saved_names, start_capture,
-    wait_for_dialog,
+    capture_with, close_pipeline_windows, configure_pipeline, read_clipboard, saved_names, shell_log,
+    start_capture, wait_for_dialog,
 };
 use sx_e2e_client::screens::texts_in;
-use sx_e2e_client::session::{FileSession, SessionOptions, run_test};
+use sx_e2e_client::service_hosts::{set_application, status_reply};
+use sx_e2e_client::session::{FileSession, Session, SessionOptions, run_test};
+use sx_e2e_client::upload_suites::{
+    Checks, clear_clipboard, run_upload_case, trigger_hotkey_job, trigger_job_on_file, uploads_of,
+    use_mock_uploader,
+};
 
 static APP: FileSession = OnceLock::new();
 
@@ -41,53 +51,6 @@ fn options() -> SessionOptions {
         )],
         ..SessionOptions::default()
     }
-}
-
-static UPLOAD_APP: FileSession = OnceLock::new();
-
-/// The URL the mock host answers with.
-const RESULT_URL: &str = "https://cdn.example.test/a.png";
-
-/// The app with the custom uploader pointing at the provider mock.
-fn upload_options() -> SessionOptions {
-    let list = json!([{
-        "Version": "17.0.0", "Name": "e2e", "DestinationType": "ImageUploader, TextUploader, FileUploader",
-        "RequestMethod": "POST", "RequestURL": "https://uploads.example.test/upload",
-        "Body": "MultipartFormData", "FileFormName": "file", "URL": "{json:link}"
-    }]);
-    let document = json!({
-        "CustomUploadersList": list,
-        "CustomImageUploaderSelected": 0, "CustomTextUploaderSelected": 0, "CustomFileUploaderSelected": 0
-    });
-    SessionOptions {
-        seed: vec![("UploadersConfig.json".to_owned(), document.to_string())],
-        mock_providers: true,
-        ..options()
-    }
-}
-
-/// Uploads a capture with the after-upload window on and returns the window's tree once it shows.
-fn upload_and_open(
-    s: &mut sx_e2e_client::session::Session,
-    _name: &str,
-) -> Result<serde_json::Value, String> {
-    // The mock upload host answers with the link the after-upload window must show
-    s.server.reply(
-        "POST /__host/uploads.example.test/upload",
-        sx_e2e_client::mock_http::MockReply {
-            body: format!("{{\"link\":\"{RESULT_URL}\"}}").into_bytes(),
-            ..Default::default()
-        },
-    );
-    close_pipeline_windows(&mut s.client)?;
-    configure_pipeline(&mut s.client, &s.personal_folder, &json!({}))?;
-    sx_e2e_client::harness::trigger_job(
-        &mut s.client,
-        "tasks.configure_upload",
-        json!({ "imageDestination": "CustomImageUploader", "afterUpload": 1 }),
-    )?;
-    capture_with(&mut s.client, "SaveImageToFile, UploadImageToHost")?;
-    wait_for_dialog(&mut s.client, "after-upload", "s-pipe-afterupload-copy")
 }
 
 /// The widget ids of the file-exists dialog.
@@ -214,56 +177,6 @@ fn enter_uses_the_new_name_esc_cancels_the_save() {
         assert_eq!(saved_names(&s.personal_folder), ["shot.png", "typed.png"]);
         Ok(())
     })
-    .unwrap();
-}
-
-/// Covers: [S-PIPE-03][F-UP-31][F-TASK-30][FS-07-07][FS-08-11] o1/w1/c01: opens after a successful upload; title names the file, not topmost, minimum 760 × 460; header shows the URL
-#[test]
-fn opens_after_a_successful_upload_title_names_the_file_not_topmost_minimum_760_460_header_sh() {
-    run_test(
-        &UPLOAD_APP,
-        &upload_options(),
-        "pipeline_dialogs",
-        "after upload opens",
-        |s| {
-            // The window opens with the result URL as its header; the title and size checks are NOT VERIFIED (no window-frame hook)
-            let tree = upload_and_open(s, "a.png")?;
-            let texts = texts_in(&tree);
-            assert!(texts.iter().any(|t| t == "Upload complete"), "{texts:?}");
-            assert!(texts.iter().any(|t| t == RESULT_URL), "{texts:?}");
-            Ok(())
-        },
-    )
-    .unwrap();
-}
-
-/// Covers: [S-PIPE-03][F-UP-31][F-TASK-30][FS-07-07][FS-08-11] c02/k01: the format rows follow the original order; double-click, Enter and Cmd+C copy the selected row
-#[test]
-fn the_format_rows_follow_the_original_order_double_click_enter_and_cmd_c_copy_the_selected_r() {
-    run_test(
-        &UPLOAD_APP,
-        &upload_options(),
-        "pipeline_dialogs",
-        "after upload rows",
-        |s| {
-            let tree = upload_and_open(s, "a.png")?;
-            // 1. The rows of an image URL, in the original's order
-            let rows: Vec<String> = sx_e2e_client::screens::test_ids_in(&tree)
-                .into_iter()
-                .filter(|i| i.starts_with("s-pipe-afterupload-row-"))
-                .collect();
-            let wanted = ["url", "forumimage", "htmlimage", "wikiimage", "fileuri"]
-                .map(|r| format!("s-pipe-afterupload-row-{r}"));
-            assert!(wanted.iter().all(|w| rows.contains(w)), "{rows:?}");
-            let position = |name: &str| rows.iter().position(|r| r == name).unwrap_or(usize::MAX);
-            assert!(
-                position(&wanted[0]) < position(&wanted[1]) && position(&wanted[1]) < position(&wanted[2]),
-                "{rows:?}"
-            );
-            // The copy itself goes to the OS clipboard (not the fake): the kittest covers it, NOT VERIFIED here
-            Ok(())
-        },
-    )
     .unwrap();
 }
 
@@ -552,4 +465,923 @@ fn every_control_has_a_role_and_a_name_tab_moves_through_them() {
         Ok(())
     })
     .unwrap();
+}
+
+// ---------------------------------------------------------------- the questions and windows around an upload (mock host)
+
+static UPLOADS: FileSession = OnceLock::new();
+
+/// The defaults of `$TS` `beforeEach`: the mock host is the destination of every data type, a fixed capture name, no large-file
+/// warning, the multi-file warning on and the link copied after the upload.
+fn begin(s: &mut Session) -> Result<(), String> {
+    when_idle(&mut s.client)?;
+    use_mock_uploader(&mut s.client, &s.server)?;
+    // The capture's file name goes by the pipeline's own command: the document's `NameFormatPattern` set below does not reach the
+    // pipeline's save step (see `pipeline_flows::the_capture_is_named_by_the_name_format_pattern_of_the_document`)
+    configure_pipeline(&mut s.client, &s.personal_folder, &json!({}))?;
+    set_application(
+        &mut s.client,
+        &[
+            ("ShowLargeFileSizeWarning", json!(0)),
+            ("ShowMultiUploadWarning", json!(true)),
+            ("DisableUpload", json!(false)),
+            ("ShowClipboardContentViewer", json!(false)),
+            // No custom clipboard format of an earlier case stays
+            ("ClipboardContentFormats", json!([])),
+            ("DefaultTaskSettings.AfterUploadJob", json!("CopyURLToClipboard")),
+            (
+                "DefaultTaskSettings.UploadSettings.NameFormatPattern",
+                json!("shot"),
+            ),
+            (
+                "DefaultTaskSettings.UploadSettings.NameFormatPatternActiveWindow",
+                json!(""),
+            ),
+            (
+                "DefaultTaskSettings.ImageSettings.FileExistAction",
+                json!("UniqueName"),
+            ),
+        ],
+    )
+}
+
+/// Runs one case after `begin`, on the app with the one-display screen and the mock host.
+fn run(test: &str, body: impl FnOnce(&mut Session) -> Result<(), String>) {
+    run_upload_case(
+        &UPLOADS,
+        env!("CARGO_BIN_EXE_sharex-desktop"),
+        true,
+        "pipeline_dialogs",
+        test,
+        |s: &mut Session| {
+            begin(s)?;
+            body(s)
+        },
+    )
+    .unwrap();
+}
+
+/// Runs one case on an app of its own, after `begin`. The after-upload window remembers the one task it was dismissed for, and the
+/// task numbers start again after `app.reset`, so a window dismissed (Close, Esc) by an earlier case would not open for the next
+/// case's first upload on the file's shared app (the window is its own state, which a reset does not reach).
+fn run_alone(test: &str, body: impl FnOnce(&mut Session) -> Result<(), String>) {
+    let options = sx_e2e_client::upload_suites::options(env!("CARGO_BIN_EXE_sharex-desktop"), true)
+        .expect("the options");
+    let mut app = Session::start(&options).expect("the app starts");
+    // A failed or panicking body still ends the app (the session stops its app when dropped)
+    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        begin(&mut app)?;
+        body(&mut app)
+    }));
+    drop(app);
+    // A panic goes on to fail the test with its own message
+    match outcome {
+        Ok(result) => result.unwrap_or_else(|e| panic!("{test}: {e}")),
+        Err(panic) => std::panic::resume_unwind(panic),
+    }
+}
+
+/// The after-capture and after-upload flags of the next run (`$TS` `withFlags`).
+fn with_flags(s: &mut Session, after_capture: &str, after_upload: &str) -> Result<(), String> {
+    set_application(
+        &mut s.client,
+        &[
+            ("DefaultTaskSettings.AfterCaptureJob", json!(after_capture)),
+            ("DefaultTaskSettings.AfterUploadJob", json!(after_upload)),
+        ],
+    )
+}
+
+/// A capture that stops at a dialog: returns the tree of the window `viewport` once it draws `id` (`$TS` `captureToDialog`).
+fn capture_to_dialog(s: &mut Session, viewport: &str, id: &str) -> Result<Value, String> {
+    trigger_hotkey_job(&mut s.client, "PrintScreen")?;
+    wait_for_dialog(&mut s.client, viewport, id)
+}
+
+/// A folder of input files outside the screenshots folder, emptied first (`$TS` `inputFolder`).
+fn input_folder(s: &Session, name: &str) -> PathBuf {
+    let folder = s.personal_folder.join("e2e-input").join(name);
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).expect("the input folder");
+    folder
+}
+
+/// Clicks the widget `id` of the window `viewport` and waits for the app to settle.
+fn click_in(s: &mut Session, viewport: &str, id: &str) -> Result<(), String> {
+    s.client
+        .call("ui.clickId", json!({ "viewport": viewport, "id": id }))?;
+    s.client.settle(Duration::from_secs(5))
+}
+
+/// Presses `key` (with `modifiers`) in the window `viewport`.
+fn press_in(s: &mut Session, viewport: &str, key: &str, modifiers: &[&str]) -> Result<(), String> {
+    s.client.call(
+        "ui.key",
+        json!({ "viewport": viewport, "key": key, "modifiers": modifiers }),
+    )?;
+    s.client.settle(Duration::from_secs(5))
+}
+
+/// Gives the widget `id` of the window `viewport` the keyboard focus with Tab, then presses Enter on it (`$TS`
+/// `locator.press("Enter")` focuses the element first).
+fn press_enter_on(s: &mut Session, viewport: &str, id: &str) -> Result<(), String> {
+    // Tab walks the window's controls; at most a dozen stops
+    for _ in 0..12 {
+        // The focused control is named by its id
+        if s.client.inspect(viewport)?["focus"].as_str() == Some(id) {
+            return press_in(s, viewport, "Enter", &[]);
+        }
+        press_in(s, viewport, "Tab", &[])?;
+    }
+    Err(format!("Tab never focused `{id}` in `{viewport}`"))
+}
+
+/// The title and content size of the window `viewport` as the OS reports them (`$TS` `nativeWindow(app)`), `None` once it is closed.
+fn window_of(s: &mut Session, viewport: &str) -> Option<Value> {
+    s.client
+        .call("window.state", json!({ "viewport": viewport }))
+        .ok()
+}
+
+/// The title of the window `viewport`.
+fn title_of(s: &mut Session, viewport: &str) -> String {
+    window_of(s, viewport)
+        .and_then(|state| state["title"].as_str().map(str::to_owned))
+        .unwrap_or_default()
+}
+
+/// Whether the button `id` lies inside the window `viewport` (a click on a button below the window's bottom edge cannot land).
+fn button_in_view(s: &mut Session, viewport: &str, tree: &Value, id: &str) -> Result<(), String> {
+    let height = window_of(s, viewport).and_then(|state| state["height"].as_f64());
+    let bottom = node_of(tree, id).and_then(|n| n["bounds"][3].as_f64());
+    // The button is reachable when both numbers are known and its bottom edge is not below the window's
+    match (bottom, height) {
+        (Some(bottom), Some(height)) if bottom <= height => Ok(()),
+        _ => Err(format!(
+            "`{id}` ends at y {bottom:?}, the window is {height:?} high"
+        )),
+    }
+}
+
+/// The ids of the nodes of `tree` whose role is `role`, in top-to-bottom order.
+fn ids_with_role(tree: &Value, role: &str) -> Vec<String> {
+    let mut found: Vec<(f64, String)> = tree["nodes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|n| n["role"] == role)
+        .filter_map(|n| Some((n["bounds"][1].as_f64()?, n["id"].as_str()?.to_owned())))
+        .collect();
+    found.sort_by(|a, b| a.0.total_cmp(&b.0));
+    found.into_iter().map(|(_, id)| id).collect()
+}
+
+/// The phase of the newest task (`$TS` `(await tasksOf(app)).at(-1)?.status`).
+fn last_phase(s: &mut Session) -> Result<Value, String> {
+    Ok(tasks_of(&mut s.client)?
+        .last()
+        .map_or(Value::Null, |t| t["phase"].clone()))
+}
+
+/// Covers: [S-PIPE-02][F-PIPE-23][F-UP-21][FS-08-05][FS-08-11] o1/w1/c01/c02/c03/c04: a capture asks before uploading; prompt, checked current host, picture with size
+/// Ported: $TS pipeline-dialogs.test.ts:179
+/// NOT VERIFIED: the minimum size 720 x 460, `alwaysOnTop` and `resizable` (no read path for a secondary window's frame)
+#[test]
+fn a_capture_asks_before_uploading_prompt_checked_current_host_picture_with_size() {
+    run("before_upload_capture", |s| {
+        with_flags(
+            s,
+            "SaveImageToFile, UploadImageToHost, ShowBeforeUploadWindow",
+            "CopyURLToClipboard",
+        )?;
+        let tree = capture_to_dialog(s, "before-upload", "s-pipe-before-upload")?;
+        let texts = texts_in(&tree);
+        let mut checks = Checks::default();
+        // 1. The window root (S-PIPE-02) is drawn and the window is titled "ShareX - Before upload"
+        checks.is(
+            "the window root s-pipe-02",
+            node_of(&tree, "s-pipe-02").is_some(),
+            || format!("ids {:?}", sx_e2e_client::screens::test_ids_in(&tree)),
+        );
+        let title = title_of(s, "before-upload");
+        checks.eq("window title", title.as_str(), "ShareX - Before upload");
+        // 2. The prompt names the file and the custom uploader in use
+        checks.is(
+            "the prompt",
+            texts.iter().any(|t| {
+                t == "shot.png is about to be uploaded to Custom [Mock host]. You may choose a different destination."
+            }),
+            || format!("texts {texts:?}"),
+        );
+        // 3. The current host is preselected (a checked radio reads `toggled` True)
+        checks.is(
+            "the custom image uploader is the checked radio",
+            node_of(&tree, "s-pipe-before-dest-imagecustomimageuploader")
+                .is_some_and(|n| n["toggled"] == "True"),
+            || format!("radios {:?}", ids_with_role(&tree, "RadioButton")),
+        );
+        // 4. The preview shows the picture with its size badge
+        checks.is(
+            "the size badge 320 × 200",
+            texts.iter().any(|t| t == "320 × 200"),
+            || format!("texts {texts:?}"),
+        );
+        // 5. Upload sends the picture: the button has to lie inside the window for a click to land on it
+        checks.is(
+            "the Upload button is inside the window",
+            button_in_view(s, "before-upload", &tree, "s-pipe-before-upload").is_ok(),
+            || button_in_view(s, "before-upload", &tree, "s-pipe-before-upload").unwrap_err(),
+        );
+        click_in(s, "before-upload", "s-pipe-before-upload")?;
+        when_idle(&mut s.client)?;
+        checks.eq("uploads at the host", uploads_of(&s.server).len(), 1);
+        checks.finish();
+        Ok(())
+    });
+}
+
+/// Covers: [S-PIPE-02][F-PIPE-23][F-UP-21][FS-08-05][FS-08-11] c06: Cancel skips the upload and keeps the file; the task ends without a URL
+/// Ported: $TS pipeline-dialogs.test.ts:194
+#[test]
+fn cancel_skips_the_upload_and_keeps_the_file_the_task_ends_without_a_url() {
+    run("before_upload_cancel", |s| {
+        with_flags(
+            s,
+            "SaveImageToFile, UploadImageToHost, ShowBeforeUploadWindow",
+            "CopyURLToClipboard",
+        )?;
+        let tree = capture_to_dialog(s, "before-upload", "s-pipe-before-upload")?;
+        // The button has to lie inside the window for the click to land on it
+        button_in_view(s, "before-upload", &tree, "s-pipe-before-cancel")?;
+        click_in(s, "before-upload", "s-pipe-before-cancel")?;
+        when_idle(&mut s.client)?;
+        // Nothing reached the host, the capture is on disk and the task did not fail
+        assert_eq!(
+            (
+                uploads_of(&s.server).len(),
+                saved_names(&s.personal_folder),
+                last_phase(s)?
+            ),
+            (0, vec!["shot.png".to_owned()], json!("completed"))
+        );
+        Ok(())
+    });
+}
+
+/// Covers: [S-PIPE-02][F-PIPE-23][F-UP-21][FS-08-05][FS-08-11] o1/c03: a file upload asks too; a non-picture shows its name instead of a preview, Enter uploads
+/// Ported: $TS pipeline-dialogs.test.ts:204
+#[test]
+fn a_file_upload_asks_too_a_non_picture_shows_its_name_instead_of_a_preview_enter_uploads() {
+    run("before_upload_file", |s| {
+        with_flags(s, "ShowBeforeUploadWindow", "CopyURLToClipboard")?;
+        let file = input_folder(s, "before").join("notes.txt");
+        std::fs::write(&file, "hello").expect("notes.txt");
+        trigger_job_on_file(&mut s.client, "FileUpload", &file)?;
+        let tree = wait_for_dialog(&mut s.client, "before-upload", "s-pipe-before-upload")?;
+        let texts = texts_in(&tree);
+        let mut checks = Checks::default();
+        // 1. The no-preview pane and the file name (the window draws the name as its own label above the pane)
+        checks.is(
+            "the no-preview pane",
+            texts.iter().any(|t| t == "No preview available"),
+            || format!("texts {texts:?}"),
+        );
+        checks.is(
+            "the file name notes.txt",
+            texts.iter().any(|t| t == "notes.txt"),
+            || format!("texts {texts:?}"),
+        );
+        checks.is(
+            "the prompt names notes.txt and the custom uploader",
+            texts
+                .iter()
+                .any(|t| t.contains("notes.txt is about to be uploaded to Custom [Mock host]")),
+            || format!("texts {texts:?}"),
+        );
+        // 2. Enter on the default button uploads
+        press_enter_on(s, "before-upload", "s-pipe-before-upload")?;
+        when_idle(&mut s.client)?;
+        checks.eq("uploads at the host", uploads_of(&s.server).len(), 1);
+        checks.finish();
+        Ok(())
+    });
+}
+
+/// Covers: [S-PIPE-02][F-PIPE-23][F-UP-21][FS-08-05][FS-08-11] a1: Esc cancels; the radios form one named group
+/// Ported: $TS pipeline-dialogs.test.ts:219
+#[test]
+fn esc_cancels_the_radios_form_one_named_group() {
+    run("before_upload_escape", |s| {
+        // 1. Show-before-upload is on, so the capture opens the destination dialog
+        with_flags(
+            s,
+            "SaveImageToFile, UploadImageToHost, ShowBeforeUploadWindow",
+            "CopyURLToClipboard",
+        )?;
+        let tree = capture_to_dialog(s, "before-upload", "s-pipe-before-upload")?;
+        let mut checks = Checks::default();
+        checks.is(
+            "the destinations are radios",
+            !ids_with_role(&tree, "RadioButton").is_empty(),
+            || "no radio button".to_owned(),
+        );
+        let groups: Vec<&Value> = tree["nodes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            // Playwright matches `name: "Destination"` as a case-insensitive substring
+            .filter(|n| {
+                n["role"] == "RadioGroup"
+                    && n["label"]
+                        .as_str()
+                        .is_some_and(|l| l.to_lowercase().contains("destination"))
+            })
+            .collect();
+        checks.eq("radio groups named Destination", groups.len(), 1);
+        // 2. Esc cancels: nothing is uploaded, and the task is no longer waiting at the window (the case is named "Esc cancels", so
+        //    a task still waiting at an open window is no cancel)
+        press_in(s, "before-upload", "Escape", &[])?;
+        when_idle(&mut s.client)?;
+        checks.eq("uploads at the host", uploads_of(&s.server).len(), 0);
+        checks.is(
+            "the task left the window",
+            last_phase(s)? != json!("running"),
+            || format!("the task is {:?}", last_phase(s)),
+        );
+        checks.finish();
+        Ok(())
+    });
+}
+
+/// The link the mock host answers an upload with (`$TS` `${session.server().url}/i/shot.png`).
+fn result_url(s: &Session) -> String {
+    format!("{}/i/shot.png", s.server.url())
+}
+
+/// Waits (10 s) until the window `viewport` is open and draws the widget `id` and the text `text`; a closed window keeps its last tree,
+/// so the OS window list says whether the tree is current and the text says whether it is this upload's.
+fn wait_window_showing(s: &mut Session, viewport: &str, id: &str, text: &str) -> Result<Value, String> {
+    wait_for(
+        Duration::from_secs(10),
+        &format!("{viewport} showing `{text}`"),
+        || {
+            // Closed: the tree left is an old one
+            window_of(s, viewport)?;
+            let tree = s.client.inspect(viewport).ok()?;
+            (node_of(&tree, id).is_some() && texts_in(&tree).iter().any(|t| t == text)).then_some(tree)
+        },
+    )
+    // What the window and the queue show when it does not come is the evidence
+    .map_err(|error| {
+        let tasks: Vec<(Value, Value)> = tasks_of(&mut s.client)
+            .unwrap_or_default()
+            .iter()
+            .map(|t| (t["id"].clone(), t["phase"].clone()))
+            .collect();
+        format!(
+            "{error}: window {:?}, tasks (id, phase) {tasks:?}",
+            window_of(s, viewport)
+        )
+    })
+}
+
+/// Uploads a capture with the after-upload window on and returns the window's tree once it shows (`$TS` `uploadAndOpen`).
+fn upload_and_open(s: &mut Session) -> Result<Value, String> {
+    // The flags that upload the capture and show the window afterwards, then one capture
+    with_flags(
+        s,
+        "SaveImageToFile, UploadImageToHost",
+        "CopyURLToClipboard, ShowAfterUploadWindow",
+    )?;
+    trigger_hotkey_job(&mut s.client, "PrintScreen")?;
+    when_idle(&mut s.client)?;
+    let url = result_url(s);
+    wait_window_showing(s, "after-upload", "s-pipe-afterupload-copy", &url)
+}
+
+/// Covers: [S-PIPE-03][F-UP-31][F-TASK-30][FS-07-07][FS-08-11] o1/w1/c01: opens after a successful upload; title names the file, not topmost, minimum 760 × 460; header shows the URL
+/// Ported: $TS pipeline-dialogs.test.ts:240
+/// NOT VERIFIED: `alwaysOnTop` false and the minimum size 760 x 460 as window properties (no read path for a secondary window's
+/// frame); the content size is checked instead, which a window with that minimum size cannot be smaller than
+#[test]
+fn opens_after_a_successful_upload_title_names_the_file_not_topmost_minimum_760_460_header_sh() {
+    run_alone("after_upload_opens", |s| {
+        let tree = upload_and_open(s)?;
+        let mut checks = Checks::default();
+        // 1. The header shows the URL
+        let texts = texts_in(&tree);
+        let url = result_url(s);
+        checks.is("the header shows the URL", texts.contains(&url), || {
+            format!("texts {texts:?}")
+        });
+        // 2. The title names the file (`/^ShareX - After upload - .*shot\.png$/`)
+        let title = title_of(s, "after-upload");
+        checks.is(
+            "the title names the file",
+            title.starts_with("ShareX - After upload - ") && title.ends_with("shot.png"),
+            || format!("title `{title}`"),
+        );
+        // 3. A window with the minimum size 760 x 460 is at least that big
+        let size =
+            window_of(s, "after-upload").map(|state| (state["width"].as_f64(), state["height"].as_f64()));
+        checks.is(
+            "the content is at least 760 x 460",
+            size.is_some_and(|(w, h)| w >= Some(760.0) && h >= Some(460.0)),
+            || format!("size {size:?}"),
+        );
+        click_in(s, "after-upload", "s-pipe-afterupload-close")?;
+        checks.finish();
+        Ok(())
+    });
+}
+
+/// The ids of the format rows of the after-upload window, top to bottom.
+fn format_rows(tree: &Value) -> Vec<String> {
+    let mut rows: Vec<(f64, String)> = tree["nodes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|n| Some((n["bounds"][1].as_f64()?, n["id"].as_str()?.to_owned())))
+        .filter(|(_, id)| id.starts_with("s-pipe-afterupload-row-"))
+        .collect();
+    rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+    rows.into_iter()
+        .map(|(_, id)| id.trim_start_matches("s-pipe-afterupload-row-").to_owned())
+        .collect()
+}
+
+/// Waits (5 s) until the clipboard fake holds `want` as text.
+fn wait_clipboard_text(s: &mut Session, what: &str, want: &str) -> Result<(), String> {
+    wait_for(Duration::from_secs(5), what, || {
+        (read_clipboard(&mut s.client).ok()?.text.as_deref() == Some(want)).then_some(())
+    })
+    .map_err(|e| {
+        let held = read_clipboard(&mut s.client).map(|c| c.text);
+        format!("{e}: the clipboard holds {held:?}, wanted {want:?}")
+    })
+}
+
+/// Covers: [S-PIPE-03][F-UP-31][F-TASK-30][FS-07-07][FS-08-11] c02/k01: the format rows follow the original order; double-click, Enter and Cmd+C copy the selected row
+/// Ported: $TS pipeline-dialogs.test.ts:254
+/// NOT VERIFIED: Cmd+C on the selected row (the control channel cannot make egui's copy event; see step 4)
+#[test]
+fn the_format_rows_follow_the_original_order_double_click_enter_and_cmd_c_copy_the_selected_r() {
+    run_alone("after_upload_rows", |s| {
+        let tree = upload_and_open(s)?;
+        let url = result_url(s);
+        let mut checks = Checks::default();
+        // 1. The image URL rows in the original LinkFormatEnum order (no short or thumbnail URL from this host); the ids are
+        //    lower case here
+        let want: Vec<String> = [
+            "url",
+            "forumimage",
+            "htmlimage",
+            "wikiimage",
+            "forumlinkedimage",
+            "htmllinkedimage",
+            "wikilinkedimage",
+            "filepath",
+            "fileuri",
+        ]
+        .map(str::to_owned)
+        .to_vec();
+        checks.eq("the rows in the original order", format_rows(&tree), want);
+        // 2. Double-click copies a row
+        double_click_row(s, "s-pipe-afterupload-row-forumimage")?;
+        wait_clipboard_text(s, "the forum format copied", &format!("[img]{url}[/img]"))?;
+        // 3. Enter on the selected row copies it
+        click_in(s, "after-upload", "s-pipe-afterupload-row-htmlimage")?;
+        press_in(s, "after-upload", "Enter", &[])?;
+        wait_clipboard_text(s, "the HTML format copied", &format!("<img src=\"{url}\">"))?;
+        // 4. Cmd+C is NOT VERIFIED: the window reads egui's copy event, which the OS integration makes of Cmd+C and the control
+        //    channel's `ui.key` does not (it injects the key event only; run, the clipboard kept the HTML text); the button that
+        //    copies the same selection stands in for it so the URL row's text is still checked
+        click_in(s, "after-upload", "s-pipe-afterupload-row-url")?;
+        click_in(s, "after-upload", "s-pipe-afterupload-copy")?;
+        wait_clipboard_text(s, "the URL copied", &url)?;
+        // 5. "Copy selected format" copies the selected row too
+        click_in(s, "after-upload", "s-pipe-afterupload-row-filepath")?;
+        click_in(s, "after-upload", "s-pipe-afterupload-copy")?;
+        wait_for(Duration::from_secs(5), "the file path copied", || {
+            read_clipboard(&mut s.client)
+                .ok()?
+                .text
+                .filter(|t| t.ends_with("shot.png"))
+                .map(|_| ())
+        })?;
+        click_in(s, "after-upload", "s-pipe-afterupload-close")?;
+        checks.finish();
+        Ok(())
+    });
+}
+
+/// Double-clicks the row `id` of the after-upload window with the real pointer.
+fn double_click_row(s: &mut Session, id: &str) -> Result<(), String> {
+    // egui counts presses within 0.3 s as a double and then a triple click, so the pointer is quiet for a moment first
+    std::thread::sleep(Duration::from_millis(700));
+    let (x, y) = center_of(&s.client.inspect("after-upload")?, id)?;
+    s.client.call(
+        "ui.click",
+        json!({ "viewport": "after-upload", "x": x, "y": y, "button": "left", "double": true }),
+    )?;
+    s.client.settle(Duration::from_secs(5))
+}
+
+/// Covers: [S-PIPE-03][F-UP-31][F-TASK-30][FS-07-07][FS-08-11][FS-16-06] an image URL lists the image formats and the user's custom formats; a non-image URL lists only the link formats
+/// Ported: $TS pipeline-dialogs.test.ts:277
+#[test]
+fn an_image_url_lists_the_image_formats_and_the_user_s_custom_formats_a_non_image_url_lists_o() {
+    run_alone("after_upload_custom_formats", |s| {
+        let mut checks = Checks::default();
+        // 1. A custom clipboard format shows as a Custom row for an image URL
+        set_application(
+            &mut s.client,
+            &[(
+                "ClipboardContentFormats",
+                json!([{ "Description": "Mine", "Format": "<<$url>>" }]),
+            )],
+        )?;
+        let tree = upload_and_open(s)?;
+        let url = result_url(s);
+        let custom = node_of(&tree, "s-pipe-afterupload-row-custom-0")
+            .and_then(|n| n["label"].as_str().map(str::to_owned))
+            .unwrap_or_default();
+        checks.is(
+            "the custom row holds the formatted URL",
+            custom.contains(&format!("<<{url}>>")),
+            || format!("the custom row reads `{custom}`, rows {:?}", format_rows(&tree)),
+        );
+        click_in(s, "after-upload", "s-pipe-afterupload-close")?;
+        // 2. A text file's URL is not an image: no image rows and no custom rows
+        let file = input_folder(s, "fmt").join("plain.txt");
+        std::fs::write(&file, "plain").expect("plain.txt");
+        let text_link = json!({ "link": format!("{}/f/plain.txt", s.server.url()) }).to_string();
+        s.server.reply("POST /upload", status_reply(200, &text_link));
+        trigger_job_on_file(&mut s.client, "FileUpload", &file)?;
+        let text_url = format!("{}/f/plain.txt", s.server.url());
+        let tree = wait_window_showing(s, "after-upload", "s-pipe-afterupload-copy", &text_url)?;
+        let rows = format_rows(&tree);
+        checks.is("the url row is listed", rows.contains(&"url".to_owned()), || {
+            format!("rows {rows:?}")
+        });
+        // Matches the image-only row ids and the custom rows
+        checks.is(
+            "no image rows and no custom rows",
+            !rows.iter().any(|id| {
+                ["forumimage", "htmlimage", "wikiimage"].contains(&id.as_str()) || id.starts_with("custom-")
+            }),
+            || format!("rows {rows:?}"),
+        );
+        click_in(s, "after-upload", "s-pipe-afterupload-close")?;
+        set_application(&mut s.client, &[("ClipboardContentFormats", json!([]))])?;
+        checks.finish();
+        Ok(())
+    });
+}
+
+/// Covers: [S-PIPE-03][F-UP-31][F-TASK-30][FS-07-07][FS-08-11] c03/c04: the actions open the link, the file and its folder; Copy image copies the picture; the preview has a size badge
+/// Ported: $TS pipeline-dialogs.test.ts:298
+#[test]
+fn the_actions_open_the_link_the_file_and_its_folder_copy_image_copies_the_picture_the_previe() {
+    run_alone("after_upload_actions", |s| {
+        let tree = upload_and_open(s)?;
+        let mut checks = Checks::default();
+        // 1. Everything applies to an uploaded picture on disk
+        for id in [
+            "s-pipe-afterupload-copyimage",
+            "s-pipe-afterupload-openlink",
+            "s-pipe-afterupload-openfile",
+            "s-pipe-afterupload-openfolder",
+        ] {
+            checks.eq(&format!("{id} is enabled"), enabled(&tree, id), Some(true));
+        }
+        // 2. The preview has a size badge
+        let texts = texts_in(&tree);
+        checks.is(
+            "the size badge 320 × 200",
+            texts.iter().any(|t| t == "320 × 200"),
+            || format!("texts {texts:?}"),
+        );
+        // 3. The open buttons reach the OS (the launcher fake records them); a click lands only on a button inside the window
+        for id in [
+            "s-pipe-afterupload-openlink",
+            "s-pipe-afterupload-openfile",
+            "s-pipe-afterupload-openfolder",
+            "s-pipe-afterupload-close",
+        ] {
+            checks.is(
+                &format!("{id} is inside the window"),
+                button_in_view(s, "after-upload", &tree, id).is_ok(),
+                || button_in_view(s, "after-upload", &tree, id).unwrap_err(),
+            );
+        }
+        // The three open actions, each clicked once
+        for id in [
+            "s-pipe-afterupload-openlink",
+            "s-pipe-afterupload-openfile",
+            "s-pipe-afterupload-openfolder",
+        ] {
+            click_in(s, "after-upload", id)?;
+        }
+        // Three requests are made; what the log holds when they do not come is the evidence
+        let log = wait_for(Duration::from_secs(5), "three shell requests", || {
+            Some(shell_log(&mut s.client).ok()?).filter(|entries| entries.len() >= 3)
+        })
+        .unwrap_or_else(|_| shell_log(&mut s.client).unwrap_or_default());
+        checks.is("three shell requests", log.len() >= 3, || format!("{log:?}"));
+        checks.is(
+            "the link was opened",
+            log.iter().any(|e| e.target == result_url(s)),
+            || format!("{log:?}"),
+        );
+        checks.is(
+            "the file or its folder was opened",
+            log.iter()
+                .any(|e| e.target.ends_with("shot.png") && e.kind != "url"),
+            || format!("{log:?}"),
+        );
+        // 4. Copy image puts the picture on the clipboard
+        clear_clipboard(&mut s.client)?;
+        click_in(s, "after-upload", "s-pipe-afterupload-copyimage")?;
+        let size = wait_for(Duration::from_secs(5), "the clipboard image", || {
+            read_clipboard(&mut s.client).ok()?.image_size
+        })?;
+        checks.eq("the copied picture", size, (320, 200));
+        // Esc closes this window for the next case (the Close button may lie outside it, see above)
+        press_in(s, "after-upload", "Escape", &[])?;
+        checks.finish();
+        Ok(())
+    });
+}
+
+/// Whether the window `viewport` is open (a closed window keeps its last tree, so the OS window list tells).
+fn window_open(s: &mut Session, viewport: &str) -> bool {
+    window_of(s, viewport).is_some()
+}
+
+/// Covers: [S-PIPE-03][F-UP-31][F-TASK-30][FS-07-07][FS-08-11] c05/a1: Close and Esc close the window; with the completion toast off the window does not open (FS-07-07)
+/// Ported: $TS pipeline-dialogs.test.ts:326
+#[test]
+fn close_and_esc_close_the_window_with_the_completion_toast_off_the_window_does_not_open_fs_0() {
+    run_alone("after_upload_close", |s| {
+        let mut checks = Checks::default();
+        // 1. Close
+        let tree = upload_and_open(s)?;
+        checks.is(
+            "the Close button is inside the window",
+            button_in_view(s, "after-upload", &tree, "s-pipe-afterupload-close").is_ok(),
+            || button_in_view(s, "after-upload", &tree, "s-pipe-afterupload-close").unwrap_err(),
+        );
+        click_in(s, "after-upload", "s-pipe-afterupload-close")?;
+        let closed_by_close = wait_for(Duration::from_secs(5), "closed by Close", || {
+            (!window_open(s, "after-upload")).then_some(())
+        })
+        .is_ok();
+        checks.is("closed by Close", closed_by_close, || {
+            "the window is still open".to_owned()
+        });
+        // A window the click did not close is closed by Esc here, so that step 2 starts from the state `$TS` has
+        if !closed_by_close {
+            press_in(s, "after-upload", "Escape", &[])?;
+        }
+        // 2. Esc
+        trigger_hotkey_job(&mut s.client, "PrintScreen")?;
+        when_idle(&mut s.client)?;
+        let url = result_url(s);
+        wait_window_showing(s, "after-upload", "s-pipe-afterupload-copy", &url)?;
+        press_in(s, "after-upload", "Escape", &[])?;
+        let closed_by_esc = wait_for(Duration::from_secs(5), "closed by Esc", || {
+            (!window_open(s, "after-upload")).then_some(())
+        })
+        .is_ok();
+        checks.is("closed by Esc", closed_by_esc, || {
+            "the window is still open".to_owned()
+        });
+        // 3. No toast: no window, although the upload succeeded; only judged when the window of step 2 is gone, else its leftover
+        //    would read as an opened window
+        if closed_by_esc {
+            let toast = "DefaultTaskSettings.GeneralSettings.ShowToastNotificationAfterTaskCompleted";
+            set_application(&mut s.client, &[(toast, json!(false))])?;
+            trigger_hotkey_job(&mut s.client, "PrintScreen")?;
+            when_idle(&mut s.client)?;
+            // The third upload is done and the app idle: the window would have opened by now
+            let opened = window_open(s, "after-upload");
+            set_application(&mut s.client, &[(toast, json!(true))])?;
+            checks.eq("the window opened", opened, false);
+            checks.eq("uploads at the host", uploads_of(&s.server).len(), 3);
+        }
+        checks.finish();
+        Ok(())
+    });
+}
+
+/// The widget ids of the upload confirmation windows (S-PIPE-05 large file, S-PIPE-06 several files).
+const CONFIRM: &str = "upload-confirm";
+const CONFIRM_ROOT: &str = "s-pipe-05";
+const CONFIRM_OK: &str = "s-pipe-confirm-ok";
+const CONFIRM_CANCEL: &str = "s-pipe-confirm-cancel";
+const CONFIRM_DONT_SHOW: &str = "s-pipe-confirm-dontshow";
+
+/// A 1.5 MB file and a 1 MB threshold (`$TS` `bigFile`).
+fn big_file(s: &mut Session) -> Result<PathBuf, String> {
+    // Threshold is 1 MB, so the 1.5 MB file triggers the warning
+    with_flags(s, "None", "CopyURLToClipboard")?;
+    set_application(
+        &mut s.client,
+        &[
+            ("ShowLargeFileSizeWarning", json!(1)),
+            ("BinaryUnits", json!(false)),
+        ],
+    )?;
+    let file = input_folder(s, "large").join("big.bin");
+    std::fs::write(&file, vec![1u8; 1_500_000]).expect("big.bin");
+    Ok(file)
+}
+
+/// Covers: [S-PIPE-05][F-UP-20][FS-08-05] o1/w1/c01: a file above the threshold asks first; Cancel uploads nothing
+/// Ported: $TS pipeline-dialogs.test.ts:409
+#[test]
+fn a_file_above_the_threshold_asks_first_cancel_uploads_nothing() {
+    run("large_file_cancel", |s| {
+        // 1. Start the upload without waiting: it blocks on the confirmation dialog
+        let file = big_file(s)?;
+        trigger_job_on_file(&mut s.client, "FileUpload", &file)?;
+        let tree = wait_for_dialog(&mut s.client, CONFIRM, CONFIRM_ROOT)?;
+        let texts = texts_in(&tree);
+        // The title "ShareX - Large file upload", always on top and not resizable are NOT VERIFIED (no window-frame read)
+        let mut checks = Checks::default();
+        checks.is(
+            "the message",
+            texts
+                .iter()
+                .any(|t| t == "You are attempting to upload a large file."),
+            || format!("texts {texts:?}"),
+        );
+        checks.is(
+            "the size line",
+            texts
+                .iter()
+                .any(|t| t == "File size: 1.5 MB (warning limit: 1 MB)"),
+            || format!("texts {texts:?}"),
+        );
+        checks.is(
+            "the do-not-show-again box is off",
+            node_of(&tree, CONFIRM_DONT_SHOW).is_some_and(|n| n["toggled"] == "False"),
+            || format!("node {:?}", node_of(&tree, CONFIRM_DONT_SHOW)),
+        );
+        checks.is(
+            "the proceed button reads Continue",
+            node_of(&tree, CONFIRM_OK).is_some_and(|n| n["label"] == "Continue"),
+            || format!("node {:?}", node_of(&tree, CONFIRM_OK)),
+        );
+        click_in(s, CONFIRM, CONFIRM_CANCEL)?;
+        when_idle(&mut s.client)?;
+        checks.eq("uploads at the host", uploads_of(&s.server).len(), 0);
+        checks.finish();
+        Ok(())
+    });
+}
+
+/// Covers: [S-PIPE-05][F-UP-20][FS-08-05] c01: "Don't show this message again" + Continue uploads and turns the warning off (threshold 0, saved)
+/// Ported: $TS pipeline-dialogs.test.ts:425
+#[test]
+fn don_t_show_this_message_again_continue_uploads_and_turns_the_warning_off_threshold_0_saved() {
+    run("large_file_dont_show", |s| {
+        let file = big_file(s)?;
+        trigger_job_on_file(&mut s.client, "FileUpload", &file)?;
+        wait_for_dialog(&mut s.client, CONFIRM, CONFIRM_ROOT)?;
+        click_in(s, CONFIRM, CONFIRM_DONT_SHOW)?;
+        click_in(s, CONFIRM, CONFIRM_OK)?;
+        when_idle(&mut s.client)?;
+        assert_eq!(uploads_of(&s.server).len(), 1);
+        // The setting is saved with the threshold 0
+        wait_for(Duration::from_secs(10), "the threshold saved", || {
+            let saved = read_application_config(&s.personal_folder).ok().flatten()?;
+            (saved["ShowLargeFileSizeWarning"] == json!(0)).then_some(())
+        })?;
+        // The next large file uploads without asking
+        trigger_job_on_file(&mut s.client, "FileUpload", &file)?;
+        when_idle(&mut s.client)?;
+        assert_eq!(uploads_of(&s.server).len(), 2);
+        Ok(())
+    });
+}
+
+/// Covers: [S-PIPE-05][F-UP-20][FS-08-05] a1: Enter continues, Esc cancels
+/// Ported: $TS pipeline-dialogs.test.ts:441
+#[test]
+fn enter_continues_esc_cancels() {
+    run("large_file_keys", |s| {
+        let file = big_file(s)?;
+        // 1. Esc
+        trigger_job_on_file(&mut s.client, "FileUpload", &file)?;
+        wait_for_dialog(&mut s.client, CONFIRM, CONFIRM_ROOT)?;
+        press_in(s, CONFIRM, "Escape", &[])?;
+        when_idle(&mut s.client)?;
+        // 2. Enter on the default button
+        trigger_job_on_file(&mut s.client, "FileUpload", &file)?;
+        wait_for_dialog(&mut s.client, CONFIRM, CONFIRM_ROOT)?;
+        press_enter_on(s, CONFIRM, CONFIRM_OK)?;
+        when_idle(&mut s.client)?;
+        assert_eq!(uploads_of(&s.server).len(), 1);
+        Ok(())
+    });
+}
+
+/// A folder of 11 small files (`$TS` `elevenFiles`).
+fn eleven_files(s: &mut Session) -> Result<PathBuf, String> {
+    with_flags(s, "None", "CopyURLToClipboard")?;
+    let folder = input_folder(s, "many");
+    // Eleven files: one above the 10-file warning limit
+    for i in 0..11 {
+        std::fs::write(folder.join(format!("f{i}.txt")), format!("file {i}")).expect("an input file");
+    }
+    Ok(folder)
+}
+
+/// Covers: [S-PIPE-06][F-UP-03][FS-08-01] o1/w1/c01: more than 10 files ask first; Cancel uploads none
+/// Ported: $TS pipeline-dialogs.test.ts:467
+#[test]
+fn more_than_10_files_ask_first_cancel_uploads_none() {
+    run("multi_cancel", |s| {
+        // 1. Start the folder upload without waiting: it blocks on the confirmation dialog
+        let folder = eleven_files(s)?;
+        trigger_job_on_file(&mut s.client, "FileUpload", &folder)?;
+        let tree = wait_for_dialog(&mut s.client, CONFIRM, CONFIRM_ROOT)?;
+        let texts = texts_in(&tree);
+        // The title "ShareX - Upload files", always on top and not resizable are NOT VERIFIED (no window-frame read)
+        let mut checks = Checks::default();
+        checks.is(
+            "the message",
+            texts
+                .iter()
+                .any(|t| t == "Are you sure you want to upload 11 files?"),
+            || format!("texts {texts:?}"),
+        );
+        checks.is(
+            "the proceed button reads Upload",
+            node_of(&tree, CONFIRM_OK).is_some_and(|n| n["label"] == "Upload"),
+            || format!("node {:?}", node_of(&tree, CONFIRM_OK)),
+        );
+        checks.is(
+            "no file size line",
+            !texts.iter().any(|t| t.starts_with("File size:")),
+            || format!("texts {texts:?}"),
+        );
+        click_in(s, CONFIRM, CONFIRM_CANCEL)?;
+        when_idle(&mut s.client)?;
+        checks.eq("uploads at the host", uploads_of(&s.server).len(), 0);
+        checks.finish();
+        Ok(())
+    });
+}
+
+/// Covers: [S-PIPE-06][F-UP-03][FS-08-01] c01: "Don't show this message again" + Upload sends every file and turns the warning off (saved)
+/// Ported: $TS pipeline-dialogs.test.ts:482
+#[test]
+fn don_t_show_this_message_again_upload_sends_every_file_and_turns_the_warning_off_saved() {
+    run("multi_dont_show", |s| {
+        // 1. Start the upload; the dialog opens before any file is sent
+        let folder = eleven_files(s)?;
+        trigger_job_on_file(&mut s.client, "FileUpload", &folder)?;
+        wait_for_dialog(&mut s.client, CONFIRM, CONFIRM_ROOT)?;
+        // 2. Tick "Don't show this message again" and Upload: every file reaches the host
+        click_in(s, CONFIRM, CONFIRM_DONT_SHOW)?;
+        click_in(s, CONFIRM, CONFIRM_OK)?;
+        wait_for(Duration::from_secs(20), "11 uploads", || {
+            (uploads_of(&s.server).len() >= 11).then_some(())
+        })?;
+        when_idle(&mut s.client)?;
+        // 3. The warning is saved off in the document (then turned on again for the next case)
+        wait_for(Duration::from_secs(10), "the warning saved off", || {
+            let saved = read_application_config(&s.personal_folder).ok().flatten()?;
+            (saved["ShowMultiUploadWarning"] == json!(false)).then_some(())
+        })?;
+        set_application(&mut s.client, &[("ShowMultiUploadWarning", json!(true))])?;
+        Ok(())
+    });
+}
+
+/// Covers: [S-PIPE-06][F-UP-03][FS-08-01] a1: Esc cancels, Enter uploads
+/// Ported: $TS pipeline-dialogs.test.ts:495
+#[test]
+fn esc_cancels_enter_uploads() {
+    run("multi_keys", |s| {
+        // 1. Esc cancels first, then the same job is run again so Enter can confirm
+        let folder = eleven_files(s)?;
+        trigger_job_on_file(&mut s.client, "FileUpload", &folder)?;
+        wait_for_dialog(&mut s.client, CONFIRM, CONFIRM_ROOT)?;
+        press_in(s, CONFIRM, "Escape", &[])?;
+        when_idle(&mut s.client)?;
+        assert_eq!(uploads_of(&s.server).len(), 0);
+        // 2. The second run: Enter on the focused Upload button sends every file
+        trigger_job_on_file(&mut s.client, "FileUpload", &folder)?;
+        wait_for_dialog(&mut s.client, CONFIRM, CONFIRM_ROOT)?;
+        press_enter_on(s, CONFIRM, CONFIRM_OK)?;
+        wait_for(Duration::from_secs(20), "11 uploads", || {
+            (uploads_of(&s.server).len() >= 11).then_some(())
+        })?;
+        when_idle(&mut s.client)?;
+        Ok(())
+    });
 }

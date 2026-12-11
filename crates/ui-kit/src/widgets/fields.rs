@@ -488,18 +488,27 @@ fn select_options(
     let ids: Vec<String> = (0..spec.options.len())
         .map(|i| format!("{}-opt-{i}", spec.id))
         .collect();
-    spec.options
-        .iter()
-        .enumerate()
-        .map(|(i, o)| {
-            let mut row_spec = RowSpec::new(&ids[i], o.label, accesskit::Role::ListBoxOption);
-            row_spec.selected = selected == Some(i);
-            row_spec.enabled = o.enabled;
-            row(ui, theme, &row_spec)
+    // UI policy: a popup is never taller than the window; more options than fit scroll inside it (the same cap the main
+    // window's menus get). The room is the window's, so the popup has its final height on its first frame.
+    let max_height = ui.ctx().content_rect().height() - 2.0 * SPACE_8;
+    ui.set_max_height(max_height);
+    egui::ScrollArea::vertical()
+        .max_height(max_height)
+        .show(ui, |ui| {
+            spec.options
+                .iter()
+                .enumerate()
+                .map(|(i, o)| {
+                    let mut row_spec = RowSpec::new(&ids[i], o.label, accesskit::Role::ListBoxOption);
+                    row_spec.selected = selected == Some(i);
+                    row_spec.enabled = o.enabled;
+                    row(ui, theme, &row_spec)
+                })
+                .collect::<Vec<_>>()
+                .iter()
+                .position(Response::clicked)
         })
-        .collect::<Vec<_>>()
-        .iter()
-        .position(Response::clicked)
+        .inner
 }
 
 /// An edit box with a suggestion list.

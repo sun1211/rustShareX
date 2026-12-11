@@ -54,7 +54,7 @@ sx-stitching = { path = "../../libs/stitching", version = "0.0.0" }
 sx-feature-recording = { path = "../../features/domain/recording", version = "0.0.0", features = ["ui"] }
 sx-feature-notifications = { path = "../../features/core/notifications", version = "0.0.0", features = ["ui"] }
 sx-feature-tasks = { path = "../../features/domain/tasks", version = "0.0.0", features = ["ui"] }
-sx-feature-upload = { path = "../../features/domain/upload", version = "0.0.0" }
+sx-feature-upload = { path = "../../features/domain/upload", version = "0.0.0", features = ["ui"] }
 sx-feature-remote-storage = { path = "../../features/domain/remote-storage", version = "0.0.0", features = ["ui"] }
 sx-uploaders = { path = "../../libs/uploaders", version = "0.0.0" }
 sx-feature-workflows = { path = "../../features/domain/workflows", version = "0.0.0", features = ["ui"] }
@@ -501,6 +501,22 @@ path = "tests/e2e/cov_c_service_cards.rs"
 required-features = ["e2e"]
 
 [[test]]
+name = "cov_c_destination_editors"
+path = "tests/e2e/cov_c_destination_editors.rs"
+required-features = ["e2e"]
+
+
+[[test]]
+name = "custom_uploader"
+path = "tests/e2e/custom_uploader.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "cov_c_custom_uploader"
+path = "tests/e2e/cov_c_custom_uploader.rs"
+required-features = ["e2e"]
+
+[[test]]
 name = "runtime_settings"
 path = "tests/e2e/runtime_settings.rs"
 required-features = ["e2e"]
@@ -693,4 +709,55 @@ required-features = ["e2e"]
 [[test]]
 name = "history_image"
 path = "tests/e2e/history_image.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "destination_image_hosts"
+path = "tests/e2e/destination_image_hosts.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "destination_text_hosts"
+path = "tests/e2e/destination_text_hosts.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "destination_file_hosts"
+path = "tests/e2e/destination_file_hosts.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "destination_hosted_files"
+path = "tests/e2e/destination_hosted_files.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "destination_cloud_files"
+path = "tests/e2e/destination_cloud_files.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "destination_account_files"
+path = "tests/e2e/destination_account_files.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "destination_shorteners"
+path = "tests/e2e/destination_shorteners.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "destination_sharing"
+path = "tests/e2e/destination_sharing.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "upload_after_flags"
+path = "tests/e2e/upload_after_flags.rs"
+required-features = ["e2e"]
+
+
+[[test]]
+name = "upload_entries"
+path = "tests/e2e/upload_entries.rs"
 required-features = ["e2e"]

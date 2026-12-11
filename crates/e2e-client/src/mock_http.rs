@@ -135,6 +135,11 @@ impl MockServer {
         self.with(|s| s.sequences.insert(route.to_owned(), replies));
     }
 
+    /// Forgets the recorded requests only and keeps the scripted replies (`$TS` `forgetRequests`: `received.splice(0)`).
+    pub fn forget_requests(&self) {
+        self.with(|s| s.received.clear());
+    }
+
     /// Forgets recorded requests and scripted replies (between tests).
     pub fn reset(&self) {
         self.with(|s| *s = Script::default());

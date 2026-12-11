@@ -4,7 +4,7 @@
 //!
 //! Original: none (rebuild feature). Ported from: `$TS packages/core/src/services/import-service.ts`.
 
-use crate::commands::{enabled, env, failed, reload, save_kinds};
+use crate::commands::{enabled, env, failed, publish_job_defaults, reload, save_kinds};
 use crate::state::{LegacySecretDecryptor, SettingsDeps, SettingsDocs};
 use crate::store::{self, Kind};
 use serde::{Deserialize, Serialize};
@@ -482,6 +482,10 @@ impl Command for ImportInstall {
                 ctx.emit(SettingsChanged {
                     section: kind.section().to_owned(),
                 });
+            }
+            // Imported application settings carry their own default task settings, which the jobs run with from now on
+            if changed.contains(&Kind::Application) {
+                publish_job_defaults(ctx)?;
             }
             let out = save_kinds(ctx, &deps, &changed)?;
             // A failed save leaves the old files and is reported.

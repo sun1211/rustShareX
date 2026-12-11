@@ -79,9 +79,11 @@ fn harness(mut view: AfterUploadView) -> Harness<'static, Rig> {
 /// Covers: [F-TASK-30][F-UP-38][S-PIPE-03] the rows keep the original's order, built-in ones only when they have text
 #[test]
 fn rows_follow_the_original_order_and_skip_empty_formats() {
-    // Scenario: an image URL with a short URL, no thumbnail, a local file
+    // Scenario: an image URL with a short URL, no thumbnail, a local file ($TS upload-windows.ts: a row stays when
+    // `(isImageUrl || !imageOnly) && value !== ""`)
     let v = view_of(&record("https://i/a.png", Some("/s/a.png")));
     let ids: Vec<&str> = v.rows.iter().map(|r| r.id.as_str()).collect();
+    // The Linked rows keep their markup around an empty `$thumbnailurl`, so they stay; only `thumbnailUrl` has no text
     assert_eq!(
         ids,
         [
@@ -90,12 +92,56 @@ fn rows_follow_the_original_order_and_skip_empty_formats() {
             "htmlImage",
             "wikiImage",
             "shortUrl",
+            "forumLinkedImage",
+            "htmlLinkedImage",
+            "wikiLinkedImage",
             "filePath",
             "fileUri"
         ]
     );
     assert_eq!(v.rows[2].value, "<img src=\"https://i/a.png\">");
-    assert_eq!(v.rows[6].value, "file:///s/a.png");
+    // Boundary: an empty thumbnail URL fills the Linked patterns with nothing, it does not hide them
+    assert_eq!(v.rows[5].value, "[url=https://i/a.png][img][/img][/url]");
+    assert_eq!(v.rows[6].value, "<a href=\"https://i/a.png\"><img src=\"\"></a>");
+    assert_eq!(v.rows[7].value, "[https://i/a.png ]");
+    assert_eq!(v.rows[9].value, "file:///s/a.png");
+}
+
+/// Covers: [F-TASK-30][F-UP-38][S-PIPE-03] a format with text is listed, so a thumbnail URL adds its own row in place
+#[test]
+fn a_thumbnail_url_adds_its_row_and_fills_the_linked_formats() {
+    // Scenario: the same upload with a thumbnail URL ($TS upload-windows.test.ts, the `LinkFormatEnum` order case)
+    let mut r = record("https://i/a.png", Some("/s/a.png"));
+    r.result.thumbnail_url = Some("https://i/t.png".to_owned());
+    let v = view_of(&r);
+    let ids: Vec<&str> = v.rows.iter().map(|r| r.id.as_str()).collect();
+    // `thumbnailUrl` sits between the Linked rows and the local ones, as in `LinkFormatEnum`
+    assert_eq!(
+        ids,
+        [
+            "url",
+            "forumImage",
+            "htmlImage",
+            "wikiImage",
+            "shortUrl",
+            "forumLinkedImage",
+            "htmlLinkedImage",
+            "wikiLinkedImage",
+            "thumbnailUrl",
+            "filePath",
+            "fileUri"
+        ]
+    );
+    assert_eq!(
+        v.rows[5].value,
+        "[url=https://i/a.png][img]https://i/t.png[/img][/url]"
+    );
+    assert_eq!(
+        v.rows[6].value,
+        "<a href=\"https://i/a.png\"><img src=\"https://i/t.png\"></a>"
+    );
+    assert_eq!(v.rows[7].value, "[https://i/a.png https://i/t.png]");
+    assert_eq!(v.rows[8].value, "https://i/t.png");
 }
 
 /// Covers: [F-TASK-30][S-PIPE-03] a non-image URL lists only the link formats

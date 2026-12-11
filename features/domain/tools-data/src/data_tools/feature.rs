@@ -48,9 +48,11 @@ pub struct NoParams {}
 fn start_uploads(ctx: &mut Ctx, tools: &DataTools) {
     // One file task per queued file
     for path in tools.hub().take_uploads() {
+        // The index is text the user asked to upload: it uploads whatever the after-capture flags say, and as text
+        // whatever the extension lists say (`$TS` `uploadText(index.text)`)
         ctx.enqueue(CommandRequest {
             id: "tasks.start_file".into(),
-            params: serde_json::json!({ "path": path }),
+            params: serde_json::json!({ "path": path, "upload": true, "dataType": "text" }),
         });
     }
 }
