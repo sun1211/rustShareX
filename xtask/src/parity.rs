@@ -406,6 +406,7 @@ pub fn verdict_json(v: &Verdict) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sx_e2e_client::png::Rgba;
 
     /// A page suffix or a letter suffix falls back to the parent section; an id with no parent has none.
     #[test]
@@ -458,5 +459,81 @@ mod tests {
         assert_eq!(kinds["about"].size, (520, 420));
         assert_eq!(kinds.len(), 2);
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A PNG of `w` x `h` with a panel colour left of `divider` and a page colour right of it: one full-height boundary at
+    /// x = `divider` (a step of 14 to 20 levels per channel, over the edge threshold 10).
+    fn divided_png(w: u32, h: u32, divider: u32) -> Vec<u8> {
+        let mut data = Vec::new();
+        // Row by row, every pixel as RGBA
+        for _y in 0..h {
+            for x in 0..w {
+                // Panel left of the divider, page right of it
+                let [r, g, b] = if x < divider { [34, 38, 48] } else { [20, 22, 28] };
+                data.extend_from_slice(&[r, g, b, 255]);
+            }
+        }
+        encode_png(&Rgba::new(w, h, data).expect("a pixel buffer")).expect("a PNG")
+    }
+
+    /// R4 (Stage F: the tool compares Rust against Electron): `measure_one` reads the Electron baseline and the Rust picture
+    /// of a state from their own folders and measures the one against the other. Two different pictures must show their
+    /// differences, in the right order (Electron first); a picture compared with itself (or the pair swapped) would not.
+    #[test]
+    fn r4_measure_one_compares_the_rust_picture_with_the_electron_picture() {
+        // A temp workspace holding an already extracted Electron baseline (so git is not asked) and a Rust picture with its sidecar
+        let root = std::env::temp_dir().join(format!("parity-measure-one-{}", std::process::id()));
+        let (electron_dir, rust_dir) = (root.join(OUT).join("electron"), root.join(OUT).join("rust"));
+        std::fs::create_dir_all(&electron_dir).expect("an electron folder");
+        std::fs::create_dir_all(&rust_dir).expect("a rust folder");
+        // Electron: 900x690 with its divider at x=236; Rust: 1000x690 with its divider at x=300
+        std::fs::write(
+            electron_dir.join("s-test-01.dark.png"),
+            divided_png(900, 690, 236),
+        )
+        .expect("the baseline");
+        std::fs::write(rust_dir.join("s-test-01.dark.png"), divided_png(1000, 690, 300))
+            .expect("the Rust picture");
+        std::fs::write(rust_dir.join("s-test-01.dark.json"), r#"{"scale": 1}"#).expect("the sidecar");
+        let state = State {
+            id: "s-test-01".to_owned(),
+            kind: String::new(),
+            ts_open: String::new(),
+            rust_open: String::new(),
+            capture: true,
+            note: String::new(),
+        };
+        let entry = measure_one(&root, &state, "dark", &Params::default()).expect("a measured entry");
+        std::fs::remove_dir_all(&root).ok();
+        // The Electron size is the baseline's own
+        assert_eq!(entry.electron, (900, 690));
+        let (_, verdict) = entry.rust.expect("a Rust picture was found");
+        let v = verdict.expect("the picture is measured");
+        // Electron first, Rust second, and the two sizes are the two pictures' own
+        assert_eq!(v.sizes, ((900, 690), (1000, 690)));
+        assert!(!v.size_ok);
+        assert!(!v.layout_ok, "differences: {:?}", v.differences);
+        // The sentences name each picture's own divider under its own name
+        assert!(
+            v.differences
+                .iter()
+                .any(|d| d == "size: Electron 900x690, Rust 1000x690"),
+            "{:?}",
+            v.differences
+        );
+        assert!(
+            v.differences
+                .iter()
+                .any(|d| d.starts_with("vertical boundary x=236 (y 0-690) in Electron")),
+            "{:?}",
+            v.differences
+        );
+        assert!(
+            v.differences
+                .iter()
+                .any(|d| d.starts_with("vertical boundary x=300 (y 0-690) in Rust")),
+            "{:?}",
+            v.differences
+        );
     }
 }

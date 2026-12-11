@@ -399,7 +399,9 @@ pub fn regions(b: &Boundaries, w: usize, h: usize, p: &Params) -> Vec<(usize, us
         .map(|s| s.pos)
         .collect();
     xs.sort_unstable();
-    xs.dedup_by(|a, b| a.abs_diff(*b) <= p.merge + 1);
+    // Splits within the boundary tolerance of the previous one are the same divider (a scrollbar edge next to it, or the
+    // divider itself 4 px off): the same distance at which two boundaries match, so a match never changes the columns
+    xs.dedup_by(|a, b| a.abs_diff(*b) <= p.tol);
     let mut out = Vec::new();
     let mut start = 0;
     // Each split closes the region before it
@@ -690,6 +692,17 @@ pub fn measure(e: &Pic, r: &Pic, p: &Params) -> (Verdict, Boundaries, Boundaries
     }
     differences.extend(boundary.missing.iter().cloned());
     differences.extend(boundary.extra.iter().cloned());
+    // Both shares of the boundary length (by recall and by precision) must reach 90 %
+    let shares_ok = boundary.recall >= 0.9 && boundary.precision >= 0.9;
+    // Minor boundaries (field and button edges, each under `major`) that differ can add up to under 90 % without being listed
+    // one by one: the verdict then says the shares, so it always has a reason
+    if !shares_ok {
+        differences.push(format!(
+            "boundary length: {:.0} % of Electron's is in Rust, {:.0} % of Rust's is in Electron (each must be at least 90 %)",
+            boundary.recall * 100.0,
+            boundary.precision * 100.0
+        ));
+    }
     differences.extend(rows.moved.iter().cloned());
     differences.extend(rows.missing.iter().cloned());
     differences.extend(rows.extra.iter().cloned());
@@ -709,15 +722,12 @@ pub fn measure(e: &Pic, r: &Pic, p: &Params) -> (Verdict, Boundaries, Boundaries
         ));
     }
     // The layout agrees when nearly all boundary length matches both ways, no major boundary is lost, the rows line up and the
-    // columns agree. 90 % (not 100 %): a boundary seen in one picture and missed in the other by a few levels of contrast is
-    // noise, which the control (one screen in its two themes) shows
-    let rows_total = rows.counts.0.max(rows.counts.1).max(1);
+    // columns agree. 90 % (not 100 %) of the boundary length: a boundary seen in one picture and missed in the other by a few
+    // levels of contrast is noise, which the control (one screen in its two themes) shows. Rows get no such allowance: a
+    // control row that only one picture has (or that sits further off than the row tolerance) is a control not in its place
     let unpaired = rows.moved.len() + rows.missing.len() + rows.extra.len();
-    let rows_ok = unpaired * 100 <= rows_total * 15
-        && rows.same_columns
-        && rows.shifted_sideways * 4 <= rows.matched.max(1);
-    let layout_ok = boundary.recall >= 0.9
-        && boundary.precision >= 0.9
+    let rows_ok = unpaired == 0 && rows.same_columns && rows.shifted_sideways * 4 <= rows.matched.max(1);
+    let layout_ok = shares_ok
         && boundary.missing.is_empty()
         && boundary.extra.is_empty()
         && rows_ok
@@ -898,5 +908,239 @@ mod tests {
         let pic = Pic::from_rgba(&big, 2);
         assert_eq!((pic.w, pic.h), (2, 2));
         assert_eq!(pic.at(1, 1), [100, 100, 100]);
+    }
+
+    /// A fill whose edges are boundaries (a step of 12-14, at least the edge threshold 10) and that is not detail (below 32).
+    const FIELD: [u8; 3] = [32, 35, 42];
+    /// The fill of a strip next to the divider (a scrollbar track): it adds a second full-height edge.
+    const STRIP: [u8; 3] = [48, 54, 66];
+
+    /// A 900x690 screen for the Stage F pass-rule tests (R1-R5):
+    /// - a sidebar panel left of `divider`, then (when `strip_to > divider`) a strip up to `strip_to`: full-height edges;
+    /// - a control row n sits at y = 40 n, 10 px tall, as 3 px glyph bars every 8 px over x 276..496: a band of detail that
+    ///   has no long edge, so it is a row and never a boundary;
+    /// - the first `fields` boxes of a 3 x 12 grid of low-contrast 80x30 boxes (x from 520 and y from 20, 100 px and 50 px
+    ///   apart): each has 220 px of boundary in pieces of 30 and 80 px (never "major") and no detail, so it is never a row.
+    fn screen(rows: &[usize], divider: usize, strip_to: usize, fields: usize) -> Pic {
+        Pic::from_fn(900, 690, |x, y| {
+            // The sidebar panel is left of the divider
+            if x < divider {
+                return PANEL;
+            }
+            // The strip (a second edge) follows it up to `strip_to`
+            if x < strip_to {
+                return STRIP;
+            }
+            // The offset of (x, y) from the grid origin
+            let (fx, fy) = (x.wrapping_sub(520), y.wrapping_sub(20));
+            // The grid cell under it is column `fx / 100` of 3, row `fy / 50`; a box is drawn while its index is in `fields`
+            let in_box = x >= 520
+                && y >= 20
+                && fx / 100 < 3
+                && fx % 100 < 80
+                && fy % 50 < 30
+                && fy / 50 * 3 + fx / 100 < fields;
+            // Inside a drawn box
+            if in_box {
+                return FIELD;
+            }
+            // A control row: the 10 px of line y / 40, drawn when that line is listed
+            if y % 40 < 10 && rows.contains(&(y / 40)) && (276..496).contains(&x) && x % 8 < 3 {
+                return INK;
+            }
+            BG
+        })
+    }
+
+    /// R1 (Stage F pass rule: the controls are in the same place and order): a control row that Electron has and Rust lacks,
+    /// away from the picture's top and bottom edge, is not "layout ok". One row of 16 (6 %) used to pass the 15 % allowance.
+    #[test]
+    fn r1_a_control_row_only_in_electron_is_not_layout_ok() {
+        let p = Params::default();
+        let all: Vec<usize> = (1..=16).collect();
+        // Rust lacks row 8 (y 320-330), 320 px from the top edge and 360 px from the bottom edge
+        let lacking: Vec<usize> = all.iter().copied().filter(|n| *n != 8).collect();
+        let (v, _, _) = measure(&screen(&all, 236, 236, 0), &screen(&lacking, 236, 236, 0), &p);
+        // The row is the only difference: same size, same boundaries
+        assert!(v.size_ok);
+        assert!(v.boundaries.missing.is_empty() && v.boundaries.extra.is_empty());
+        // The row is listed ...
+        assert!(
+            v.differences
+                .iter()
+                .any(|d| d.contains("Electron row y=320-") && d.contains("has no Rust row near it")),
+            "{:?}",
+            v.differences
+        );
+        // ... and the controls are not in the same place, so the layout is not ok
+        assert!(!v.layout_ok, "differences: {:?}", v.differences);
+    }
+
+    /// R1, the reverse: a control row that only Rust has (Electron lacks it) is not "layout ok" either.
+    #[test]
+    fn r1_a_control_row_only_in_rust_is_not_layout_ok() {
+        let p = Params::default();
+        let all: Vec<usize> = (1..=16).collect();
+        // Electron lacks row 8 (y 320-330); Rust has it
+        let lacking: Vec<usize> = all.iter().copied().filter(|n| *n != 8).collect();
+        let (v, _, _) = measure(&screen(&lacking, 236, 236, 0), &screen(&all, 236, 236, 0), &p);
+        // The row is the only difference: same size, same boundaries
+        assert!(v.size_ok);
+        assert!(v.boundaries.missing.is_empty() && v.boundaries.extra.is_empty());
+        // The row is listed ...
+        assert!(
+            v.differences
+                .iter()
+                .any(|d| d.contains("Rust row y=320-") && d.contains("has no Electron row near it")),
+            "{:?}",
+            v.differences
+        );
+        // ... and the layout is not ok
+        assert!(!v.layout_ok, "differences: {:?}", v.differences);
+    }
+
+    /// R1, the boundary: a row that touches the picture's top or bottom edge (a window corner, content cut by the picture)
+    /// is ignored as before, so Electron rows at y 0-10 and y 680-690 that Rust lacks do not change the verdict.
+    #[test]
+    fn r1_a_row_touching_the_picture_edge_is_ignored() {
+        let p = Params::default();
+        let inner: Vec<usize> = (1..=16).collect();
+        // Electron also has line 0 (y 0-10, the top edge) and line 17 (y 680-690, the bottom edge of the 690 px picture)
+        let with_edges: Vec<usize> = (0..=17).collect();
+        let (v, _, _) = measure(
+            &screen(&with_edges, 236, 236, 0),
+            &screen(&inner, 236, 236, 0),
+            &p,
+        );
+        assert!(v.size_ok);
+        assert!(v.layout_ok, "differences: {:?}", v.differences);
+        assert!(v.differences.is_empty(), "{:?}", v.differences);
+    }
+
+    /// R2 (Stage F pass rule, boundary tolerance 4 px): a full-height divider moved by up to 4 px is within the tolerance and
+    /// the layout stays ok; 5 px is outside it. The column split used to merge edges only up to 3 px apart.
+    #[test]
+    fn r2_a_divider_moved_by_up_to_four_px_stays_layout_ok() {
+        let p = Params::default();
+        let rows: Vec<usize> = (1..=16).collect();
+        // (Electron divider, Electron strip end, Rust divider, Rust strip end, expected layout_ok, case)
+        let cases = [
+            (236, 236, 240, 240, true, "the only divider moved 4 px"),
+            (
+                236,
+                236,
+                236,
+                240,
+                true,
+                "Rust has a second full-height edge 4 px from the divider",
+            ),
+            (
+                236,
+                239,
+                236,
+                240,
+                true,
+                "a scrollbar edge 3 px from the divider in Electron, 4 px in Rust",
+            ),
+            (236, 236, 241, 241, false, "the only divider moved 5 px"),
+            (
+                236,
+                236,
+                236,
+                241,
+                false,
+                "Rust has a second full-height edge 5 px from the divider",
+            ),
+        ];
+        let mut wrong = Vec::new();
+        // Each case is measured on its own, its expected verdict written down here; every wrong one is reported
+        for (e_div, e_strip, r_div, r_strip, expected, case) in cases {
+            let (v, _, _) = measure(
+                &screen(&rows, e_div, e_strip, 0),
+                &screen(&rows, r_div, r_strip, 0),
+                &p,
+            );
+            // A verdict other than the expected one is noted with its reasons
+            if v.layout_ok != expected {
+                wrong.push(format!(
+                    "{case}: expected layout_ok={expected}, differences {:?}",
+                    v.differences
+                ));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    /// R3 (Stage F): any verdict other than "layout ok" carries at least one difference sentence. Here only the share of
+    /// boundary length is off (minor 30 and 80 px edges of 6 boxes of 36 are lost or gained, 15 %): no row, no major
+    /// boundary, so no other sentence exists, and the verdict used to say "layout differs" with an empty list.
+    #[test]
+    fn r3_a_verdict_other_than_layout_ok_says_why() {
+        let p = Params::default();
+        let rows: Vec<usize> = (1..=16).collect();
+        // (Electron boxes, Rust boxes, case): recall below 90 % in the first, precision below 90 % in the second
+        let cases = [
+            (36, 30, "Rust lacks 6 of 36 boxes (recall 85 %)"),
+            (
+                30,
+                36,
+                "Rust has 6 boxes more than Electron's 30 (precision 85 %)",
+            ),
+        ];
+        let mut wrong = Vec::new();
+        // Each case is measured on its own; every wrong one is reported
+        for (e_fields, r_fields, case) in cases {
+            let (v, _, _) = measure(
+                &screen(&rows, 236, 236, e_fields),
+                &screen(&rows, 236, 236, r_fields),
+                &p,
+            );
+            // Not ok: more than 10 % of the boundary length has no counterpart
+            assert!(!v.layout_ok, "{case}: the layout should not be ok");
+            // R3: the verdict says why; a case with no sentence is noted with its shares
+            if !v.differences.iter().any(|d| !d.trim().is_empty()) {
+                wrong.push(format!(
+                    "{case}: layout is not ok but no sentence says why (recall {:.3}, precision {:.3})",
+                    v.boundaries.recall, v.boundaries.precision
+                ));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    /// R5 (Stage F, boundary recall threshold 0.90): every row kept and 15 % of the boundary length lost (6 of 36 boxes,
+    /// recall 0.847) is not "layout ok"; 5 % lost (2 boxes, recall 0.949) is still ok, as the method documents.
+    #[test]
+    fn r5_losing_more_than_ten_percent_of_the_boundary_length_is_not_layout_ok() {
+        let p = Params::default();
+        let rows: Vec<usize> = (1..=16).collect();
+        let electron = screen(&rows, 236, 236, 36);
+        // 15 % lost: every row and every major boundary kept
+        let (lost, _, _) = measure(&electron, &screen(&rows, 236, 236, 30), &p);
+        assert!(lost.size_ok);
+        assert!(
+            lost.boundaries.recall > 0.80 && lost.boundaries.recall < 0.90,
+            "{}",
+            lost.boundaries.recall
+        );
+        assert!(lost.boundaries.precision > 0.99, "{}", lost.boundaries.precision);
+        assert!(
+            lost.boundaries.missing.is_empty()
+                && lost.bands.missing.is_empty()
+                && lost.bands.moved.is_empty()
+        );
+        assert!(
+            !lost.layout_ok,
+            "15 % of the boundary length lost, differences: {:?}",
+            lost.differences
+        );
+        // 5 % lost: within the 90 % the method allows
+        let (kept, _, _) = measure(&electron, &screen(&rows, 236, 236, 34), &p);
+        assert!(
+            kept.boundaries.recall > 0.90 && kept.boundaries.recall < 1.0,
+            "{}",
+            kept.boundaries.recall
+        );
+        assert!(kept.layout_ok, "5 % lost, differences: {:?}", kept.differences);
     }
 }
