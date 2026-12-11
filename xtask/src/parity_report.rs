@@ -375,11 +375,14 @@ size, and the remark says when it is not the designed size.
    right/bottom edge, and their spans overlap by 60 %. Recall (Electron boundaries Rust has) and precision (Rust boundaries
    Electron has) are by length; every unmatched boundary of 100 px or more is listed with its nearest counterpart.
 3. *Content rows*: pixels off any boundary with a contrast of at least 32 form detail; detail rows inside one column region
-   (regions are cut by full-height boundaries) form bands (one line of text or one row of controls). Bands pair in order when their
-   vertical centres are within **6 px**; unpaired bands are listed, and the offset of paired ones is reported.
-4. *Verdict*: layout ok when recall and precision are at least 90 %, no major boundary (100 px or longer) is unmatched, at most 15 %
-   of the rows are unpaired, the column count agrees and no paired row is more than 6 px off; \"close\" when recall and precision
-   are at least 90 % but one of the other rules fails. Bands touching the picture's top or bottom edge are ignored (window
+   (regions are cut by full-height boundaries; full-height boundaries within **4 px** of each other are one cut) form bands (one
+   line of text or one row of controls). Bands pair in order when their vertical centres are within **6 px**; unpaired bands
+   are listed, and the offset of paired ones is reported.
+4. *Verdict*: layout ok when recall and precision are at least 90 %, no major boundary (100 px or longer) is unmatched, **no row
+   is unpaired** (a control row that only Electron or only Rust has, or that is more than 6 px off, fails the screen), the column
+   count agrees and no paired row is more than 6 px off; \"close\" when recall and precision are at least 90 % but one of the
+   other rules fails. Every verdict other than layout ok lists at least one sentence saying why (when only the boundary-length
+   shares are under 90 %, the sentence gives both shares). Bands touching the picture's top or bottom edge are ignored (window
    corners, content cut by the picture). A control (the same screen in its two themes, same layout) is measured for every captured
    state and listed in `report.json` under `controls`; a method that is right must call each control a match.
 

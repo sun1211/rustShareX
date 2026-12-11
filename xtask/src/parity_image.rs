@@ -399,7 +399,9 @@ pub fn regions(b: &Boundaries, w: usize, h: usize, p: &Params) -> Vec<(usize, us
         .map(|s| s.pos)
         .collect();
     xs.sort_unstable();
-    xs.dedup_by(|a, b| a.abs_diff(*b) <= p.merge + 1);
+    // Splits within the boundary tolerance of the previous one are the same divider (a scrollbar edge next to it, or the
+    // divider itself 4 px off): the same distance at which two boundaries match, so a match never changes the columns
+    xs.dedup_by(|a, b| a.abs_diff(*b) <= p.tol);
     let mut out = Vec::new();
     let mut start = 0;
     // Each split closes the region before it
@@ -690,6 +692,17 @@ pub fn measure(e: &Pic, r: &Pic, p: &Params) -> (Verdict, Boundaries, Boundaries
     }
     differences.extend(boundary.missing.iter().cloned());
     differences.extend(boundary.extra.iter().cloned());
+    // Both shares of the boundary length (by recall and by precision) must reach 90 %
+    let shares_ok = boundary.recall >= 0.9 && boundary.precision >= 0.9;
+    // Minor boundaries (field and button edges, each under `major`) that differ can add up to under 90 % without being listed
+    // one by one: the verdict then says the shares, so it always has a reason
+    if !shares_ok {
+        differences.push(format!(
+            "boundary length: {:.0} % of Electron's is in Rust, {:.0} % of Rust's is in Electron (each must be at least 90 %)",
+            boundary.recall * 100.0,
+            boundary.precision * 100.0
+        ));
+    }
     differences.extend(rows.moved.iter().cloned());
     differences.extend(rows.missing.iter().cloned());
     differences.extend(rows.extra.iter().cloned());
@@ -709,15 +722,12 @@ pub fn measure(e: &Pic, r: &Pic, p: &Params) -> (Verdict, Boundaries, Boundaries
         ));
     }
     // The layout agrees when nearly all boundary length matches both ways, no major boundary is lost, the rows line up and the
-    // columns agree. 90 % (not 100 %): a boundary seen in one picture and missed in the other by a few levels of contrast is
-    // noise, which the control (one screen in its two themes) shows
-    let rows_total = rows.counts.0.max(rows.counts.1).max(1);
+    // columns agree. 90 % (not 100 %) of the boundary length: a boundary seen in one picture and missed in the other by a few
+    // levels of contrast is noise, which the control (one screen in its two themes) shows. Rows get no such allowance: a
+    // control row that only one picture has (or that sits further off than the row tolerance) is a control not in its place
     let unpaired = rows.moved.len() + rows.missing.len() + rows.extra.len();
-    let rows_ok = unpaired * 100 <= rows_total * 15
-        && rows.same_columns
-        && rows.shifted_sideways * 4 <= rows.matched.max(1);
-    let layout_ok = boundary.recall >= 0.9
-        && boundary.precision >= 0.9
+    let rows_ok = unpaired == 0 && rows.same_columns && rows.shifted_sideways * 4 <= rows.matched.max(1);
+    let layout_ok = shares_ok
         && boundary.missing.is_empty()
         && boundary.extra.is_empty()
         && rows_ok
