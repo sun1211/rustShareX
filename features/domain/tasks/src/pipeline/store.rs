@@ -2,10 +2,11 @@
 
 use crate::pipeline::settings::PipelineSettings;
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 use sx_contracts::flags::{AfterCaptureTasks, AfterUploadTasks};
 use sx_contracts::ids::TaskId;
+use sx_name_pattern::FileNameResult;
 use sx_pipeline_plan::QuickTaskInfo;
 use sx_platform::clipboard::Clipboard;
 use sx_platform::fs::{FileSystem, Paths};
@@ -98,6 +99,16 @@ struct RunChanges {
     early_url: Option<String>,
 }
 
+/// The `%i` counter of the file names: the number the last name used, and the number the application settings were last
+/// told (or gave).
+#[derive(Clone, Copy, Debug, Default)]
+struct NameCounter {
+    /// The number the last generated name used; the next name is numbered from it.
+    used: i64,
+    /// The number the settings document holds as far as the pipeline knows (sent to it, or read from it).
+    saved: i64,
+}
+
 /// The shared pipeline handle.
 pub struct Pipeline {
     settings: RwLock<PipelineSettings>,
@@ -109,7 +120,7 @@ pub struct Pipeline {
     upload_settings: RwLock<Option<Arc<crate::pipeline::upload::UploadPipeline>>>,
     enabled: AtomicBool,
     upload: AtomicBool,
-    counter: AtomicI64,
+    counter: Mutex<NameCounter>,
     pub(crate) fs: Arc<dyn FileSystem>,
     pub(crate) clipboard: Arc<dyn Clipboard>,
     pub(crate) launcher: Arc<dyn Launcher>,
@@ -136,7 +147,7 @@ impl Pipeline {
             upload_settings: RwLock::new(None),
             enabled: AtomicBool::new(false),
             upload: AtomicBool::new(false),
-            counter: AtomicI64::new(0),
+            counter: Mutex::new(NameCounter::default()),
             fs,
             clipboard,
             launcher,
@@ -390,16 +401,50 @@ impl Pipeline {
         }
     }
 
-    /// The stored `%i` counter (the last number used) before this name, which moves it on by one; the name parser adds
-    /// that one itself when it reads a `%i` (Original: `NameParser.Parse` does `AutoIncrementNumber++`).
-    pub(crate) fn next_counter(&self) -> i64 {
-        // The previous value is the parser's input: the parser makes it the next number
-        self.counter.fetch_add(1, Ordering::AcqRel)
+    /// Builds one name from the stored `%i` counter (the last number used) and stores the number the name parser returns:
+    /// the parser moves it on by one only when the pattern holds an increment token, so a pattern without one leaves the
+    /// counter alone and a failed name does not use a number. The lock is held while the name is built, so two tasks never
+    /// get the same number.
+    /// Original: `TaskHelpers.GetFileName` (`AutoIncrementNumber` in, `NameParser.AutoIncrementNumber` back).
+    pub(crate) fn name_with_counter(
+        &self,
+        build: impl FnOnce(i64) -> Result<FileNameResult, String>,
+    ) -> Result<String, String> {
+        let mut counter = self.counter.lock().unwrap_or_else(PoisonError::into_inner);
+        let named = build(counter.used)?;
+        // The parser's number is the new counter
+        counter.used = named.auto_increment_number;
+        Ok(named.file_name)
     }
 
     /// The stored `%i` counter (the last number used), without using the next number up.
     pub(crate) fn peek_counter(&self) -> i64 {
-        self.counter.load(Ordering::Acquire)
+        self.counter.lock().unwrap_or_else(PoisonError::into_inner).used
+    }
+
+    /// The counter to write into the application settings, `None` while the settings already hold it. The caller sends it,
+    /// so it is handed out once per change.
+    pub(crate) fn counter_to_save(&self) -> Option<i64> {
+        let mut counter = self.counter.lock().unwrap_or_else(PoisonError::into_inner);
+        // Nothing moved since the settings last got or gave the number
+        if counter.used == counter.saved {
+            return None;
+        }
+        counter.saved = counter.used;
+        Some(counter.used)
+    }
+
+    /// Takes the counter `number` the application settings hold, unless it is the one the pipeline itself just saved
+    /// there (a name made since then is further on and must not be set back).
+    pub(crate) fn follow_counter(&self, number: i64) {
+        let mut counter = self.counter.lock().unwrap_or_else(PoisonError::into_inner);
+        // Only a number that is not the saved one is a change made elsewhere (a load, a reset, an import, an edit)
+        if counter.saved != number {
+            *counter = NameCounter {
+                used: number,
+                saved: number,
+            };
+        }
     }
 }
 
