@@ -4,6 +4,14 @@
 //! `apps/cli/src/commands/config.ts`. Everything that touches the world arrives through `run`'s arguments, so a
 //! command runs the same under test and in a terminal.
 
+mod hash;
+mod history;
+mod index;
+mod metadata;
+mod name;
+mod qr;
+mod usage;
+
 use std::io::Write;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -31,9 +39,19 @@ pub const EXIT_USAGE: i32 = 2;
 const VERSION: &str = "17.0.0";
 
 /// The commands of this program: name, one-line summary.
-const COMMANDS: [(&str, &str); 3] = [
+const COMMANDS: &[(&str, &str)] = &[
     ("commands", "List every registered command"),
     ("inspect", "Print the redacted state document"),
+    // The local verbs, in the order of `$TS` `COMMANDS`
+    ("hash", "Calculate the checksum of a file, or compare it"),
+    ("name", "Expand a file name pattern"),
+    (
+        "qr",
+        "Encode text as a QR code, or decode a QR code from an image",
+    ),
+    ("index", "Create a listing of a folder (HTML, text, XML or JSON)"),
+    ("metadata", "Show or remove the metadata of a file"),
+    ("history", "List or search the upload and capture history"),
     ("config", "Show where the settings are kept"),
 ];
 
@@ -165,6 +183,13 @@ fn help_text() -> String {
 /// The usage text of one command.
 fn usage(name: &str) -> &'static str {
     match name {
+        // The local verbs keep their usage text with their code
+        "hash" => hash::USAGE,
+        "name" => name::USAGE,
+        "qr" => qr::USAGE,
+        "index" => index::USAGE,
+        "metadata" => metadata::USAGE,
+        "history" => history::USAGE,
         "commands" => "Usage: sharex commands [--json]\n\nOne line per registered command (id).",
         "inspect" => "Usage: sharex inspect\n\nPrints the `state.inspect` document as JSON.",
         _ => {
@@ -197,6 +222,20 @@ pub fn run(args: &[String], env: Env, out: &mut dyn Write, err: &mut dyn Write) 
     if rest.iter().any(|a| a == "--help" || a == "-h") {
         let _ = writeln!(out, "{}", usage(name));
         return EXIT_OK;
+    }
+    // The local verbs parse their own flags and report through `CliError` (usage 2, failed 1, missing input 3)
+    let local = match name {
+        "hash" => Some(hash::run(rest, out)),
+        "name" => Some(name::run(rest, out)),
+        "qr" => Some(qr::run(rest, out)),
+        "index" => Some(index::run(rest, out)),
+        "metadata" => Some(metadata::run(rest, out)),
+        "history" => Some(history::run(rest, env, out)),
+        _ => None,
+    };
+    // A local verb has run: map its result to the exit code
+    if let Some(result) = local {
+        return usage::report(result, usage(name), err);
     }
     // `--json` is the only flag; every other flag is a usage error with the command's usage.
     let json = rest.iter().any(|a| a == "--json");
