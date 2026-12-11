@@ -6408,14 +6408,18 @@ dependencies = [
  "sx-feature-settings",
  "sx-feature-tools-data",
  "sx-feature-upload",
+ "sx-http-codec",
  "sx-kernel",
  "sx-name-pattern",
+ "sx-pipeline-plan",
  "sx-platform",
  "sx-raster",
  "sx-sharex-json",
+ "sx-sxcu",
  "sx-tokens",
  "sx-tools-data",
  "sx-tools-image",
+ "sx-uploaders",
 ]
 
 [[package]]

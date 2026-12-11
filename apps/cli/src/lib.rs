@@ -5,6 +5,7 @@
 //! command runs the same under test and in a terminal.
 
 mod action;
+mod destinations;
 mod effects;
 mod hash;
 mod history;
@@ -14,6 +15,12 @@ mod metadata;
 mod name;
 mod ocr;
 mod qr;
+mod secrets;
+mod services;
+mod share;
+mod shorten;
+mod sxcu;
+mod upload;
 mod usage;
 
 use std::io::Write;
@@ -65,6 +72,22 @@ const COMMANDS: &[(&str, &str)] = &[
     ("effects", "Apply an image effect preset (.sxie) to a picture"),
     ("action", "Run a configured action (external program) on a file"),
     ("ocr", "Recognize the text of an image"),
+    (
+        "upload",
+        "Upload a file, text or the file behind a URL (custom uploader, destination or workflow)",
+    ),
+    (
+        "shorten",
+        "Shorten a URL (configured shortener, --service or a .sxcu)",
+    ),
+    (
+        "share",
+        "Share a URL (social share page, Email, Pushbullet or a .sxcu)",
+    ),
+    (
+        "sxcu",
+        "Test a custom uploader (.sxcu) like the window's test button",
+    ),
 ];
 
 /// Looks up an environment variable.
@@ -204,6 +227,10 @@ fn usage(name: &str) -> &'static str {
         "history" => history::USAGE,
         "commands" => "Usage: sharex commands [--json]\n\nOne line per registered command (id).",
         "inspect" => "Usage: sharex inspect\n\nPrints the `state.inspect` document as JSON.",
+        "upload" => upload::USAGE,
+        "shorten" => shorten::USAGE,
+        "share" => share::USAGE,
+        "sxcu" => sxcu::USAGE,
         _ => {
             "Usage: sharex config path [--json]\n\nThe folder comes from SHAREX_PERSONAL_FOLDER, else <documents>/ShareX."
         }
@@ -256,6 +283,14 @@ pub fn run(args: &[String], env: Env, out: &mut dyn Write, err: &mut dyn Write) 
     // A local verb has run: map its result to the exit code
     if let Some(result) = local {
         return usage::report(result, usage(name), err);
+    }
+    // The network verbs take flags with values, so each one reads its own command line.
+    match name {
+        "upload" => return upload::run(rest, env, out, err),
+        "shorten" => return shorten::run(rest, env, out, err),
+        "share" => return share::run(rest, env, out, err),
+        "sxcu" => return sxcu::run(rest, env, out, err),
+        _ => {}
     }
     // `--json` is the only flag; every other flag is a usage error with the command's usage.
     let json = rest.iter().any(|a| a == "--json");
