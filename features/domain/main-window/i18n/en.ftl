@@ -150,6 +150,7 @@ menu-debug-test-url-shortener = Test URL shortener
 menu-destination-settings = Destination settings...
 menu-destinations = Destinations
 menu-disableHotkeys = Disable hotkeys
+menu-enableHotkeys = Enable hotkeys
 menu-exit = Exit
 menu-hotkey-settings = Hotkey settings...
 menu-imageEffectPresets = Image effect presets
