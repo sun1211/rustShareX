@@ -6394,16 +6394,26 @@ name = "sharex-cli"
 version = "0.0.0"
 dependencies = [
  "serde_json",
+ "sx-beautify",
  "sx-catalog",
+ "sx-codecs",
  "sx-config",
  "sx-contracts",
  "sx-e2e-client",
+ "sx-effects",
+ "sx-feature-actions",
  "sx-feature-auto-capture",
  "sx-feature-capture",
  "sx-feature-recording",
  "sx-feature-settings",
+ "sx-feature-tools-data",
  "sx-kernel",
  "sx-platform",
+ "sx-raster",
+ "sx-sharex-json",
+ "sx-tokens",
+ "sx-tools-data",
+ "sx-tools-image",
 ]
 
 [[package]]

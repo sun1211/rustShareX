@@ -4,6 +4,12 @@
 //! `apps/cli/src/commands/config.ts`. Everything that touches the world arrives through `run`'s arguments, so a
 //! command runs the same under test and in a terminal.
 
+// E6-B: the picture verbs, each in its own file.
+mod action;
+mod effects;
+mod image;
+mod ocr;
+
 use std::io::Write;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -31,10 +37,18 @@ pub const EXIT_USAGE: i32 = 2;
 const VERSION: &str = "17.0.0";
 
 /// The commands of this program: name, one-line summary.
-const COMMANDS: [(&str, &str); 3] = [
+const COMMANDS: [(&str, &str); 7] = [
     ("commands", "List every registered command"),
     ("inspect", "Print the redacted state document"),
     ("config", "Show where the settings are kept"),
+    // E6-B: the picture verbs.
+    (
+        "image",
+        "Combine, split, resize, convert, watermark, thumbnail, compare or make icons from images",
+    ),
+    ("effects", "Apply an image effect preset (.sxie) to a picture"),
+    ("action", "Run a configured action (external program) on a file"),
+    ("ocr", "Recognize the text of an image"),
 ];
 
 /// Looks up an environment variable.
@@ -193,6 +207,14 @@ pub fn run(args: &[String], env: Env, out: &mut dyn Write, err: &mut dyn Write) 
         return EXIT_USAGE;
     }
     let rest = &args[1..];
+    // E6-B: the picture verbs parse their own flags and print their own usage, so they leave before the generic handling.
+    match name {
+        "image" => return image::run(rest, out, err),
+        "effects" => return effects::run(rest, out, err),
+        "action" => return action::run(rest, env, out, err),
+        "ocr" => return ocr::run(rest, env, out, err),
+        _ => {}
+    }
     // Per-command help prints its usage.
     if rest.iter().any(|a| a == "--help" || a == "-h") {
         let _ = writeln!(out, "{}", usage(name));
