@@ -57,6 +57,8 @@ pub fn platform(config: &NativeConfig) -> PlatformResult<Platform> {
     bundle.wallpaper = mac.clone();
     bundle.input = mac.clone();
     bundle.clipboard = mac.clone();
+    // OCR is Apple Vision (D5, ADR 0014)
+    bundle.ocr = mac.clone();
     bundle.permissions = mac;
     // The shell group of R5-01.
     bundle.watcher = Arc::new(NativeFileWatcher);
@@ -92,7 +94,7 @@ pub fn platform(config: &NativeConfig) -> PlatformResult<Platform> {
     bundle.sftp = Arc::new(NativeSftpClient::new(NativeSftpConfig::default()));
     bundle.smtp = Arc::new(NativeSmtpClient::new(NativeSmtpConfig::default()));
     bundle.oauth = Arc::new(NativeOAuthReceiver::new(NativeOAuthConfig::default()));
-    // hooks, integration, updater, media, system_audio, ocr and ml keep their `Unsupported` answers.
+    // hooks, integration, updater, media, system_audio and ml keep their `Unsupported` answers.
     Ok(bundle)
 }
 
@@ -134,6 +136,8 @@ mod tests {
         assert!(p.displays.list().is_ok(), "displays are native");
         assert!(p.network_stats.counters().is_ok(), "network stats are native");
         assert!(!p.paths.config().as_os_str().is_empty(), "paths are native");
+        // OCR is Apple Vision (D5): it lists languages instead of answering `Unsupported`.
+        assert!(p.ocr.languages().is_ok_and(|l| !l.is_empty()), "ocr is native");
         // These have no native implementation yet.
         assert!(p.hooks.stop().is_err_and(|e| is_unsupported(&e)), "hooks");
         assert!(p.updater.pending().is_err_and(|e| is_unsupported(&e)), "updater");
@@ -142,6 +146,5 @@ mod tests {
             p.system_audio.start().is_err_and(|e| is_unsupported(&e)),
             "system audio"
         );
-        assert!(p.ocr.languages().is_err_and(|e| is_unsupported(&e)), "ocr");
     }
 }

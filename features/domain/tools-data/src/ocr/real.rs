@@ -5,6 +5,7 @@
 
 use super::io::OcrIo;
 use serde_json::Value;
+use std::cell::OnceCell;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 use sx_contracts::cancel::Cancel;
@@ -15,13 +16,14 @@ use sx_platform::dialogs::{Dialogs, FileDialogOptions};
 use sx_platform::fs::FileSystem;
 use sx_platform::launcher::Launcher;
 use sx_platform::net::{HttpClient, HttpOptions, HttpRequest};
-use sx_platform::ocr::OcrEngine as PlatformEngine;
+use sx_platform::ocr::{OcrEngine as PlatformEngine, OcrLanguage};
 use sx_platform::sound::{Sound, SoundPlayer};
 use sx_tools_data::hash::{HashType, digest_bytes};
 use sx_tools_data::ocr::{
-    EngineOptions, OcrClipboard, OcrEngine, OcrLanguageChoice, OcrLanguagePack, OcrOptions, OcrOptionsStore,
-    OcrOverrides, OcrPackService, OcrPackState, OcrPackStatus, OcrRunResult, OcrService, OcrSound,
-    PackDownload, PackFs, PackHasher, PackHttp, ServiceLink, TextFileWriter,
+    EngineOptions, OCR_LANGUAGE_PACKS, OcrClipboard, OcrEngine, OcrLanguageChoice, OcrLanguagePack,
+    OcrOptions, OcrOptionsStore, OcrOverrides, OcrPackService, OcrPackState, OcrPackStatus, OcrPacks,
+    OcrRunResult, OcrService, OcrSound, PackDownload, PackFs, PackHasher, PackHttp, ServiceLink,
+    TextFileWriter,
 };
 
 /// Where a region comes from (the overlay in the app; nothing in a headless build).
@@ -56,8 +58,67 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+/// The code `listed` spells for a language tag of the pack catalogue (`en`, `zh-CN`), `None` when the engine does not
+/// list the language. The same order as the catalogue's own match: an exact tag, the Chinese script, the base language
+/// (`en` finds `en-US`).
+fn listed_code<'a>(listed: &'a [OcrLanguage], tag: &str) -> Option<&'a str> {
+    let tag = tag.replacen('_', "-", 1).to_lowercase();
+    // The code of a listed language, lower case
+    let lower = |l: &OcrLanguage| l.code.replacen('_', "-", 1).to_lowercase();
+    // 1. An exact tag needs no further matching
+    if let Some(exact) = listed.iter().find(|l| lower(l) == tag) {
+        return Some(&exact.code);
+    }
+    let base = tag.split('-').next().unwrap_or("");
+    // 2. Chinese: the script or region picks the traditional or the simplified code, as the pack catalogue does
+    if base == "zh" {
+        let traditional = ["zh-hant", "zh-tw", "zh-hk", "zh-mo"]
+            .iter()
+            .any(|prefix| tag.starts_with(prefix));
+        // The script the engine writes in its codes (`zh-Hant`, `zh-Hans`)
+        let script = if traditional { "zh-hant" } else { "zh-hans" };
+        return listed
+            .iter()
+            .find(|l| lower(l).starts_with(script))
+            .map(|l| l.code.as_str());
+    }
+    // 3. The base language: the first listed code with the same primary subtag
+    listed
+        .iter()
+        .find(|l| lower(l).split('-').next() == Some(base))
+        .map(|l| l.code.as_str())
+}
+
+/// The languages the platform engine lists (ADR 0014: those need no pack), asked on first use because only a
+/// recognition needs them.
+struct EngineLanguages<'a> {
+    engine: &'a dyn PlatformEngine,
+    listed: OnceCell<Vec<OcrLanguage>>,
+}
+
+impl<'a> EngineLanguages<'a> {
+    fn new(engine: &'a dyn PlatformEngine) -> Self {
+        Self {
+            engine,
+            listed: OnceCell::new(),
+        }
+    }
+
+    /// The engine's own code for a catalogue tag; `None` when it does not list the language.
+    fn code_for(&self, tag: &str) -> Option<String> {
+        // An engine that cannot list (no native engine on this OS yet) lists nothing
+        let listed = self
+            .listed
+            .get_or_init(|| self.engine.languages().unwrap_or_default());
+        listed_code(listed, tag).map(str::to_owned)
+    }
+}
+
 /// The recognition engine of the platform behind the library's engine trait.
-struct EngineAdapter<'a>(&'a dyn PlatformEngine);
+struct EngineAdapter<'a> {
+    engine: &'a dyn PlatformEngine,
+    languages: &'a EngineLanguages<'a>,
+}
 
 impl OcrEngine for EngineAdapter<'_> {
     fn recognize(&self, png: &[u8], options: &EngineOptions) -> Result<String, String> {
@@ -65,16 +126,48 @@ impl OcrEngine for EngineAdapter<'_> {
             bytes: Arc::from(png),
             format: ImageFormat::Png,
         };
+        // The service names the language by its Tesseract code (`eng`); an engine that lists the language reads it
+        // under its own code (`en-US`), any other language keeps the Tesseract code
+        let language = OCR_LANGUAGE_PACKS
+            .iter()
+            .find(|pack| pack.tesseract == options.language)
+            .and_then(|pack| self.languages.code_for(pack.tag))
+            .unwrap_or_else(|| options.language.clone());
         let asked = sx_platform::ocr::OcrOptions {
-            language: options.language.clone(),
+            language,
             scale_factor: Some(options.scale_factor),
             single_line: options.single_line,
         };
         // The platform's failure is the window's message
-        self.0
+        self.engine
             .recognize(&image, &asked, &NeverCancel)
             .map(|r| r.text)
             .map_err(|e| e.to_string())
+    }
+}
+
+/// The pack service for a recognition: a language the platform engine lists needs no pack (ADR 0014), every other
+/// language keeps its download-once pack.
+struct NativeFirstPacks<'a> {
+    packs: &'a OcrPackService<'a>,
+    languages: &'a EngineLanguages<'a>,
+    folder: &'a str,
+}
+
+impl OcrPacks for NativeFirstPacks<'_> {
+    fn installed(&self, pack: &OcrLanguagePack) -> bool {
+        self.packs.installed(pack)
+    }
+
+    fn ensure(&self, pack: &OcrLanguagePack, on_progress: &mut dyn FnMut(u64, u64)) -> OcrPackStatus {
+        // The engine reads this language itself: nothing to download
+        if self.languages.code_for(pack.tag).is_some() {
+            return OcrPackStatus::Ready {
+                folder: self.folder.to_owned(),
+            };
+        }
+        // Otherwise the pack is downloaded on first use
+        self.packs.ensure(pack, on_progress)
     }
 }
 
@@ -288,11 +381,21 @@ impl PlatformOcrIo {
             HashAdapter,
         );
         let packs = OcrPackService::new(&self.tessdata, &fs, &http, &hasher);
-        let engine = EngineAdapter(self.engine.as_ref());
+        // The engine's own languages decide which languages need a pack and under which code it reads them
+        let languages = EngineLanguages::new(self.engine.as_ref());
+        let native_first = NativeFirstPacks {
+            packs: &packs,
+            languages: &languages,
+            folder: &self.tessdata,
+        };
+        let engine = EngineAdapter {
+            engine: self.engine.as_ref(),
+            languages: &languages,
+        };
         let clipboard = ClipAdapter(self.clipboard.as_ref());
         let files = TextAdapter(self.fs.as_ref());
         let sound = SoundAdapter(self.sound.as_ref());
-        let service = OcrService::new(&engine, &packs, &self.options, &clipboard, &files, &sound);
+        let service = OcrService::new(&engine, &native_first, &self.options, &clipboard, &files, &sound);
         f(&service)
     }
 

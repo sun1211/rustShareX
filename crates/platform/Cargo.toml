@@ -55,6 +55,9 @@ objc2-app-kit.workspace = true
 objc2-core-foundation.workspace = true
 objc2-core-graphics.workspace = true
 objc2-foundation.workspace = true
+# D5 / ADR 0014: Apple Vision text recognition (macOS OCR, accurate level, no packs). Only the request, handler and
+# observation types are enabled; `objc2-core-foundation` is for the `CGRect` of a recognised line.
+objc2-vision = { version = "0.3", default-features = false, features = ["std", "VNRecognizeTextRequest", "VNRequest", "VNRequestHandler", "VNObservation", "VNTypes", "objc2-core-foundation"] }
 keyring = { version = "3", default-features = false, features = ["apple-native"], optional = true }
 
 [target.'cfg(target_os = "windows")'.dependencies]
