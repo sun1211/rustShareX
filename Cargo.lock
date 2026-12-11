@@ -6397,6 +6397,7 @@ dependencies = [
  "sx-catalog",
  "sx-config",
  "sx-contracts",
+ "sx-e2e-client",
  "sx-feature-auto-capture",
  "sx-feature-capture",
  "sx-feature-recording",
