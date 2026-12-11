@@ -4,6 +4,14 @@
 //! `apps/cli/src/commands/config.ts`. Everything that touches the world arrives through `run`'s arguments, so a
 //! command runs the same under test and in a terminal.
 
+mod destinations;
+mod secrets;
+mod services;
+mod share;
+mod shorten;
+mod sxcu;
+mod upload;
+
 use std::io::Write;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -31,10 +39,26 @@ pub const EXIT_USAGE: i32 = 2;
 const VERSION: &str = "17.0.0";
 
 /// The commands of this program: name, one-line summary.
-const COMMANDS: [(&str, &str); 3] = [
+const COMMANDS: [(&str, &str); 7] = [
     ("commands", "List every registered command"),
     ("inspect", "Print the redacted state document"),
     ("config", "Show where the settings are kept"),
+    (
+        "upload",
+        "Upload a file, text or the file behind a URL (custom uploader, destination or workflow)",
+    ),
+    (
+        "shorten",
+        "Shorten a URL (configured shortener, --service or a .sxcu)",
+    ),
+    (
+        "share",
+        "Share a URL (social share page, Email, Pushbullet or a .sxcu)",
+    ),
+    (
+        "sxcu",
+        "Test a custom uploader (.sxcu) like the window's test button",
+    ),
 ];
 
 /// Looks up an environment variable.
@@ -167,6 +191,10 @@ fn usage(name: &str) -> &'static str {
     match name {
         "commands" => "Usage: sharex commands [--json]\n\nOne line per registered command (id).",
         "inspect" => "Usage: sharex inspect\n\nPrints the `state.inspect` document as JSON.",
+        "upload" => upload::USAGE,
+        "shorten" => shorten::USAGE,
+        "share" => share::USAGE,
+        "sxcu" => sxcu::USAGE,
         _ => {
             "Usage: sharex config path [--json]\n\nThe folder comes from SHAREX_PERSONAL_FOLDER, else <documents>/ShareX."
         }
@@ -197,6 +225,14 @@ pub fn run(args: &[String], env: Env, out: &mut dyn Write, err: &mut dyn Write) 
     if rest.iter().any(|a| a == "--help" || a == "-h") {
         let _ = writeln!(out, "{}", usage(name));
         return EXIT_OK;
+    }
+    // The network verbs take flags with values, so each one reads its own command line.
+    match name {
+        "upload" => return upload::run(rest, env, out, err),
+        "shorten" => return shorten::run(rest, env, out, err),
+        "share" => return share::run(rest, env, out, err),
+        "sxcu" => return sxcu::run(rest, env, out, err),
+        _ => {}
     }
     // `--json` is the only flag; every other flag is a usage error with the command's usage.
     let json = rest.iter().any(|a| a == "--json");

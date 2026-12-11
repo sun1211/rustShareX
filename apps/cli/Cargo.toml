@@ -14,8 +14,15 @@ sx-feature-auto-capture = { path = "../../features/domain/auto-capture", version
 sx-feature-capture = { path = "../../features/domain/capture", version = "0.0.0" }
 sx-feature-recording = { path = "../../features/domain/recording", version = "0.0.0" }
 sx-feature-settings = { path = "../../features/core/settings", version = "0.0.0" }
+sx-feature-upload = { path = "../../features/domain/upload", version = "0.0.0" }
+sx-http-codec = { path = "../../libs/http-codec", version = "0.0.0" }
 sx-kernel = { path = "../../crates/kernel", version = "0.0.0" }
+sx-name-pattern = { path = "../../libs/name-pattern", version = "0.0.0" }
+sx-pipeline-plan = { path = "../../libs/pipeline-plan", version = "0.0.0" }
 sx-platform = { path = "../../crates/platform", version = "0.0.0", features = ["native-shell", "native-desktop"] }
+sx-sharex-json = { path = "../../libs/sharex-json", version = "0.0.0" }
+sx-sxcu = { path = "../../libs/sxcu", version = "0.0.0" }
+sx-uploaders = { path = "../../libs/uploaders", version = "0.0.0" }
 
 [dev-dependencies]
 # The shared mock HTTP host of the E2E suites (`$TS` `support/mock-server.ts`) and its PNG helpers: the only network boundary the ported CLI tests fake.

@@ -6402,8 +6402,15 @@ dependencies = [
  "sx-feature-capture",
  "sx-feature-recording",
  "sx-feature-settings",
+ "sx-feature-upload",
+ "sx-http-codec",
  "sx-kernel",
+ "sx-name-pattern",
+ "sx-pipeline-plan",
  "sx-platform",
+ "sx-sharex-json",
+ "sx-sxcu",
+ "sx-uploaders",
 ]
 
 [[package]]
