@@ -390,14 +390,16 @@ impl Pipeline {
         }
     }
 
-    /// The next `%i` value.
+    /// The stored `%i` counter (the last number used) before this name, which moves it on by one; the name parser adds
+    /// that one itself when it reads a `%i` (Original: `NameParser.Parse` does `AutoIncrementNumber++`).
     pub(crate) fn next_counter(&self) -> i64 {
-        self.counter.fetch_add(1, Ordering::AcqRel) + 1
+        // The previous value is the parser's input: the parser makes it the next number
+        self.counter.fetch_add(1, Ordering::AcqRel)
     }
 
-    /// The `%i` value the next name would get, without using it up.
+    /// The stored `%i` counter (the last number used), without using the next number up.
     pub(crate) fn peek_counter(&self) -> i64 {
-        self.counter.load(Ordering::Acquire) + 1
+        self.counter.load(Ordering::Acquire)
     }
 }
 

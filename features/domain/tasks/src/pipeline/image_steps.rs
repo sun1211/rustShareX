@@ -198,7 +198,7 @@ impl Pipeline {
         self.file_name_at(ext, window, self.peek_counter())
     }
 
-    /// A name from the pattern with the extension `ext` and this `%i` value.
+    /// A name from the pattern with the extension `ext`; the parser numbers it one past `counter`, the stored counter.
     fn file_name_at(
         &self,
         ext: &str,
@@ -222,7 +222,8 @@ impl Pipeline {
         self.file_name_of(pattern.to_owned(), String::new(), ext, None, counter)
     }
 
-    /// A name from the two patterns (the second is for a captured window) with the extension `ext` and this `%i` value.
+    /// A name from the two patterns (the second is for a captured window) with the extension `ext`; the parser numbers it
+    /// one past `counter`, the stored counter.
     fn file_name_of(
         &self,
         pattern: String,
