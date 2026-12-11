@@ -440,7 +440,11 @@ impl Command for Settings {
     type Output = ();
 
     fn metadata() -> CommandMeta {
-        CommandMeta::new("cmd.hotkeys.settings")
+        // The `SettingsChanged` reaction sends it, so it must be allowed to run from an event handler.
+        CommandMeta {
+            reaction_safe: true,
+            ..CommandMeta::new("cmd.hotkeys.settings")
+        }
     }
 
     fn run(ctx: &mut Ctx, p: SettingsParams) -> Result<(), CommandError> {
@@ -488,6 +492,13 @@ fn toggle(ctx: &mut Ctx, settings: Option<serde_json::Value>) -> Result<bool, Co
     publish(ctx)?;
     // Disabled keeps only the toggle hotkey; enabled restores all. No failure warning here.
     register_all(ctx, false)?;
+    // The flag is part of the application settings: the settings feature (by command id) puts it into the document and
+    // saves it after a pause, so the next start keeps it (Original: `Program.Settings.DisableHotkeys = disableHotkeys`;
+    // `$TS` `updateApplication(...)` + `saveSoon("application")`).
+    ctx.enqueue(CommandRequest {
+        id: "settings.set".into(),
+        params: json!({ "section": "application", "path": "DisableHotkeys", "value": disabled }),
+    });
     ctx.emit(Toggled {
         disabled,
         text: toggled_text(disabled).to_owned(),

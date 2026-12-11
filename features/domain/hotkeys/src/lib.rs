@@ -11,12 +11,14 @@ pub mod state;
 pub use state::{Entry, HotkeysState, Pressed, RegistrationFailed, Status, Toggled};
 use state::{HotkeysDeps, HotkeysEnv};
 use std::sync::Arc;
+use sx_contracts::events::settings::SettingsChanged;
 use sx_contracts::origin::Origin;
+use sx_contracts::shared::app_config_view::AppConfigView;
 use sx_contracts::shared::hotkey_status::HotkeyStatus;
 use sx_hotkeys_model::HotkeyPlatform;
 use sx_kernel::inbox::{InboxItem, InboxSender};
 use sx_kernel::scheduler::Clock;
-use sx_kernel::{CommandRequest, Feature, FeatureKind, InstallError, Installer};
+use sx_kernel::{Command, CommandRequest, Feature, FeatureKind, InstallError, Installer};
 use sx_platform::bundle::Platform;
 use sx_platform::input::HotkeySink;
 
@@ -85,6 +87,31 @@ impl Feature for Hotkeys {
             rx.enqueue(CommandRequest {
                 id: "notifications.hotkeys_toggled".into(),
                 params: serde_json::json!({ "disabled": e.disabled, "settings": e.settings }),
+            });
+        });
+        // The saved `DisableHotkeys` decides what is registered: it is applied when the application document loads or
+        // changes (Original: `HotkeyManager.RegisterHotkey` reads `Settings.DisableHotkeys`; `$TS` `disabled()` reads it live).
+        ins.subscribe::<SettingsChanged>(|e, view, rx| {
+            // Only the application document holds the flag.
+            if e.section != "application" {
+                return;
+            }
+            // The shared config view carries the document's switches; without it nothing can be applied.
+            let Some(menu) = view.get::<AppConfigView>().map(|v| &v.menu_settings) else {
+                return;
+            };
+            // `menu_settings` is `Null` until the settings load: there is no saved flag to apply yet.
+            if !menu.is_object() {
+                return;
+            }
+            // A document without the member means enabled (the original's default).
+            let disabled = menu
+                .get("DisableHotkeys")
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(false);
+            rx.enqueue(CommandRequest {
+                id: commands::Settings::ID.into(),
+                params: serde_json::json!({ "disableHotkeys": disabled }),
             });
         });
         commands::install(ins)
