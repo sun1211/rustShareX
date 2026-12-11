@@ -6395,6 +6395,7 @@ version = "0.0.0"
 dependencies = [
  "serde_json",
  "sx-catalog",
+ "sx-codecs",
  "sx-config",
  "sx-contracts",
  "sx-e2e-client",
@@ -6402,8 +6403,13 @@ dependencies = [
  "sx-feature-capture",
  "sx-feature-recording",
  "sx-feature-settings",
+ "sx-feature-tools-data",
+ "sx-feature-upload",
  "sx-kernel",
+ "sx-name-pattern",
  "sx-platform",
+ "sx-raster",
+ "sx-tools-data",
 ]
 
 [[package]]
