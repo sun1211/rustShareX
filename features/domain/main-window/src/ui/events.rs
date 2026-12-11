@@ -244,7 +244,8 @@ fn menu_intent(action: &MenuAction) -> Option<Intent> {
             "capture.monitor",
             &json!({ "monitorIndex": index, "autoHideForm": true }),
         )),
-        MenuAction::ToggleHotkeys => Some(run_request("hotkeys.toggle", &Value::Null)),
+        // The hotkeys feature owns the toggle; a null parameter means "no workflow settings" (the tray item)
+        MenuAction::ToggleHotkeys => Some(run_request("hotkeys.toggle_disabled", &Value::Null)),
         // A recent item copies or opens the task at its tray position
         MenuAction::Recent { index, open } => {
             // Open launches the file, Copy puts its path on the clipboard
