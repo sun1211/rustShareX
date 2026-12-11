@@ -4,11 +4,15 @@
 //! `apps/cli/src/commands/config.ts`. Everything that touches the world arrives through `run`'s arguments, so a
 //! command runs the same under test and in a terminal.
 
+mod action;
+mod effects;
 mod hash;
 mod history;
+mod image;
 mod index;
 mod metadata;
 mod name;
+mod ocr;
 mod qr;
 mod usage;
 
@@ -53,6 +57,14 @@ const COMMANDS: &[(&str, &str)] = &[
     ("metadata", "Show or remove the metadata of a file"),
     ("history", "List or search the upload and capture history"),
     ("config", "Show where the settings are kept"),
+    // E6-B: the picture verbs.
+    (
+        "image",
+        "Combine, split, resize, convert, watermark, thumbnail, compare or make icons from images",
+    ),
+    ("effects", "Apply an image effect preset (.sxie) to a picture"),
+    ("action", "Run a configured action (external program) on a file"),
+    ("ocr", "Recognize the text of an image"),
 ];
 
 /// Looks up an environment variable.
@@ -218,6 +230,14 @@ pub fn run(args: &[String], env: Env, out: &mut dyn Write, err: &mut dyn Write) 
         return EXIT_USAGE;
     }
     let rest = &args[1..];
+    // E6-B: the picture verbs parse their own flags and print their own usage, so they leave before the generic handling.
+    match name {
+        "image" => return image::run(rest, out, err),
+        "effects" => return effects::run(rest, out, err),
+        "action" => return action::run(rest, env, out, err),
+        "ocr" => return ocr::run(rest, env, out, err),
+        _ => {}
+    }
     // Per-command help prints its usage.
     if rest.iter().any(|a| a == "--help" || a == "-h") {
         let _ = writeln!(out, "{}", usage(name));

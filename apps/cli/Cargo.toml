@@ -7,10 +7,13 @@ publish.workspace = true
 
 [dependencies]
 serde_json.workspace = true
+sx-beautify = { path = "../../libs/beautify", version = "0.0.0" }
 sx-catalog = { path = "../../features/catalog", version = "0.0.0" }
 sx-codecs = { path = "../../libs/codecs", version = "0.0.0" }
 sx-config = { path = "../../libs/config", version = "0.0.0" }
 sx-contracts = { path = "../../crates/contracts", version = "0.0.0" }
+sx-effects = { path = "../../libs/effects", version = "0.0.0" }
+sx-feature-actions = { path = "../../features/domain/actions", version = "0.0.0" }
 sx-feature-auto-capture = { path = "../../features/domain/auto-capture", version = "0.0.0" }
 sx-feature-capture = { path = "../../features/domain/capture", version = "0.0.0" }
 sx-feature-recording = { path = "../../features/domain/recording", version = "0.0.0" }
@@ -21,7 +24,10 @@ sx-kernel = { path = "../../crates/kernel", version = "0.0.0" }
 sx-name-pattern = { path = "../../libs/name-pattern", version = "0.0.0" }
 sx-platform = { path = "../../crates/platform", version = "0.0.0", features = ["native-shell", "native-desktop"] }
 sx-raster = { path = "../../libs/raster", version = "0.0.0" }
+sx-sharex-json = { path = "../../libs/sharex-json", version = "0.0.0" }
+sx-tokens = { path = "../../libs/tokens", version = "0.0.0" }
 sx-tools-data = { path = "../../libs/tools-data", version = "0.0.0" }
+sx-tools-image = { path = "../../libs/tools-image", version = "0.0.0" }
 
 [dev-dependencies]
 # The shared mock HTTP host of the E2E suites (`$TS` `support/mock-server.ts`) and its PNG helpers: the only network boundary the ported CLI tests fake.
