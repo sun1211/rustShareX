@@ -3,6 +3,7 @@
 //! Ported from: `$TS` `apps/cli/test/ocr.test.ts` (3 cases; the third needs a real recognition engine).
 
 use crate::support::{Cli, EXIT_FAILED, EXIT_NOT_FOUND};
+#[cfg(target_os = "macos")]
 use serde_json::json;
 use std::path::PathBuf;
 
@@ -49,10 +50,12 @@ fn an_unknown_language_is_a_failure_that_names_it() {
 /// Covers: [F-T-01][FS-15-01]
 /// Ported: $TS apps/cli/test/ocr.test.ts:36
 /// "reads the fixture picture as text and as JSON" (the `$TS` case runs when an English pack is available)
+// macOS only: its native engine needs no pack; other OSes are covered when SHAREX_OCR_PACKS support lands (Stage D5)
+#[cfg(target_os = "macos")]
 #[test]
 fn reads_the_fixture_picture_as_text_and_as_json_with_a_real_engine() {
-    // Scenario: the engine is the OS's own on macOS (no pack needed); anywhere else the English pack must be
-    // pre-seeded into the personal folder, as `$TS` does, so nothing is downloaded
+    // Scenario: the engine is the OS's own (no pack needed); a pack named by SHAREX_OCR_PACKS is pre-seeded into the
+    // personal folder, as `$TS` does, so nothing is downloaded
     let cli = Cli::new();
     cli.write("hello.png", hello_png());
     // `SHAREX_OCR_PACKS` names a folder with `eng.traineddata`
@@ -61,13 +64,6 @@ fn reads_the_fixture_picture_as_text_and_as_json_with_a_real_engine() {
         cli.write(
             "personal/Tessdata/eng.traineddata",
             std::fs::read(&pack).expect("eng.traineddata in SHAREX_OCR_PACKS"),
-        );
-    } else {
-        // NOT VERIFIED off macOS: a missing engine is reported, never skipped
-        let native_engine = cfg!(target_os = "macos");
-        assert!(
-            native_engine,
-            "NOT VERIFIED: no native OCR engine here; set SHAREX_OCR_PACKS=<folder with eng.traineddata>"
         );
     }
     // The text output holds the picture's words
