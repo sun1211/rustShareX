@@ -125,7 +125,13 @@ impl Feature for Tasks {
         ins.command::<pipeline::upload::ConfigureUpload>()?;
         // The destinations chosen in the settings reach the upload step when a document loads or changes
         let up_deps = Arc::clone(&self.deps);
-        ins.subscribe::<sx_contracts::events::settings::SettingsChanged>(move |_e, view, _rx| {
+        ins.subscribe::<sx_contracts::events::settings::SettingsChanged>(move |e, view, _rx| {
+            // 1. The destinations come only from the application document (`DefaultTaskSettings`), so a save of the uploaders
+            // document (a pinned server key, a refreshed token) must not re-apply them over what a command set for the step
+            if e.section == "uploaders" {
+                return;
+            }
+            // 2. Any other section (the application document, a reset) follows the destinations
             pipeline::upload::follow_settings(&up_deps, view);
         });
         ins.command::<pipeline::Complete>()?;

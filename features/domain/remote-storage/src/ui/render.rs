@@ -3,7 +3,7 @@
 //!
 //! Original: `RemoteStorageBrowserWindow.axaml`. Ported from: `$TS packages/ui-dom/src/tools/remote-storage/*.tsx`.
 
-use super::logic::{Action, Status, date_text};
+use super::logic::{Action, Status, date_text, is_enabled};
 use crate::model::{BrowserColumn, RemoteItem, format_size};
 use crate::service::ProviderInfo;
 use egui::{Align, Layout, RichText, Sense, Ui, Vec2};
@@ -213,13 +213,16 @@ pub struct RowEvents {
     pub menu: Option<Action>,
 }
 
+/// One menu entry as the list draws it: the action, its translated text, its widget id and whether it works on the row.
+pub type MenuLabel = (Action, String, String, bool);
+
 /// The menu entries with the translated text.
-fn menu_entries<'a>(labels: &'a [(Action, String, String)]) -> (Vec<MenuEntry<'a>>, Vec<Option<Action>>) {
+fn menu_entries<'a>(labels: &'a [MenuLabel]) -> (Vec<MenuEntry<'a>>, Vec<Option<Action>>) {
     let mut entries = Vec::new();
     let mut map = Vec::new();
     let mut last = None;
     // A divider goes between two groups
-    for (action, label, id) in labels {
+    for (action, label, id, enabled) in labels {
         // A new group starts after a divider
         if last.is_some_and(|g| g != action.group()) {
             entries.push(MenuEntry::Separator);
@@ -232,18 +235,26 @@ fn menu_entries<'a>(labels: &'a [(Action, String, String)]) -> (Vec<MenuEntry<'a
             icon: None,
             shortcut: None,
             kind: MenuKind::Normal,
-            enabled: true,
+            // An entry the row cannot use (View on a text file) is listed but greyed out
+            enabled: *enabled,
         }));
         map.push(Some(*action));
     }
     (entries, map)
 }
 
-/// The translated menu of one row.
-pub fn menu_labels(draw: &Draw<'_>, actions: &[Action]) -> Vec<(Action, String, String)> {
+/// The translated menu of one row (`None` is the empty area).
+pub fn menu_labels(draw: &Draw<'_>, actions: &[Action], item: Option<&RemoteItem>) -> Vec<MenuLabel> {
     actions
         .iter()
-        .map(|a| (*a, draw.i18n.tr(a.label_key()), wid(&["act", a.id()])))
+        .map(|a| {
+            (
+                *a,
+                draw.i18n.tr(a.label_key()),
+                wid(&["act", a.id()]),
+                is_enabled(*a, item),
+            )
+        })
         .collect()
 }
 
@@ -253,7 +264,7 @@ pub fn render_rows(
     draw: &Draw<'_>,
     items: &[RemoteItem],
     selected: Option<usize>,
-    menu: &dyn Fn(Option<usize>) -> Vec<(Action, String, String)>,
+    menu: &dyn Fn(Option<usize>) -> Vec<MenuLabel>,
 ) -> RowEvents {
     let mut events = RowEvents::default();
     egui::ScrollArea::vertical()
@@ -288,13 +299,16 @@ pub fn render_rows(
                         ROW_HEIGHT,
                     ),
                     |ui| {
-                        ui.label(&item.name);
+                        // A selectable label (egui's default) would take the clicks meant for the row
+                        ui.add(egui::Label::new(&item.name).selectable(false));
                     },
                 );
                 inner.allocate_ui(Vec2::new(SIZE_WIDTH, ROW_HEIGHT), |ui| {
-                    ui.label(item.size.map(format_size).unwrap_or_default());
+                    ui.add(
+                        egui::Label::new(item.size.map(format_size).unwrap_or_default()).selectable(false),
+                    );
                 });
-                inner.label(date_text(item.modified_ms));
+                inner.add(egui::Label::new(date_text(item.modified_ms)).selectable(false));
                 // The pointer's work on the row
                 if response.clicked() {
                     events.clicked = Some(index);
@@ -414,9 +428,11 @@ pub fn render_text_prompt(
             width: 380.0,
         };
         let response = text_field(ui, draw.theme, &field, text);
+        // Enter ends the line edit and takes its focus; this is read before the focus request below, which would give the
+        // focus back at once and hide that the box lost it
+        let entered = response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
         // The box takes the focus on open
         response.request_focus();
-        let entered = response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
         let ok = ui
             .with_layout(Layout::right_to_left(Align::Center), |ui| {
                 press(ui, draw, &["prompt", part, "ok"], "rs-ok", true)

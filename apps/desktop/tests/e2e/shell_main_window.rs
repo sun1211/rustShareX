@@ -43,10 +43,18 @@ fn capture_options() -> SessionOptions {
         .canonicalize()
         .expect("the fixture folder exists");
     SessionOptions {
-        env: vec![(
-            "SHAREX_E2E_FAKE_CAPTURE".to_owned(),
-            layout.to_string_lossy().into_owned(),
-        )],
+        env: vec![
+            (
+                "SHAREX_E2E_FAKE_CAPTURE".to_owned(),
+                layout.to_string_lossy().into_owned(),
+            ),
+            // No desktop windows: a real window under the region (an IDE) would name the capture after its app
+            // (`NameFormatPatternActiveWindow`) instead of the `shot` pattern these tests expect
+            (
+                "SHAREX_E2E_FAKE_WINDOWS".to_owned(),
+                r#"{"windows":[],"active":""}"#.to_owned(),
+            ),
+        ],
         ..options()
     }
 }
@@ -741,9 +749,10 @@ fn region_capture_with_a_drag(s: &mut Session) -> Result<(), String> {
 /// Covers: [F-CAP-01][FS-05-01][F-RGN-04][FS-05-03][F-APP-20][FS-19-11][S-SHELL-01] a capture taken while the main window is hidden to the tray saves the file and the app keeps running
 /// Ported: new case (the main use of ShareX is a hotkey capture while the app sits in the tray; `$TS` captures from the tray;
 /// CLAUDE.md core rule 2: never lose a capture)
-/// BUG (red until fixed): the app exits with code 101 ("egui backend is implemented incorrectly - the user callback was never
-/// called") when a capture opens a window of its own while the main window is hidden. Each step runs on its own app, so
-/// every step reports its own result instead of the first death hiding the others.
+/// Was red until fixed: the app exited with code 101 ("egui backend is implemented incorrectly - the user callback was never
+/// called") when a capture opened a window of its own while the main window was hidden (fixed 2026-12-11 with
+/// `sx_ui_kit::viewport::show_immediate`). Each step runs on its own app, so every step reports its own result instead of the
+/// first death hiding the others.
 #[test]
 fn a_capture_while_the_main_window_is_hidden_to_the_tray_saves_the_file_and_the_app_keeps_running() {
     let mut problems: Vec<String> = Vec::new();

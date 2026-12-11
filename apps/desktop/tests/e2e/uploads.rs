@@ -288,8 +288,8 @@ fn the_url_upload_window_is_prefilled_with_a_clipboard_url_and_empty_for_other_t
 
 /// Covers: [F-UP-13][F-UP-17] a URL job that opens while the URL window is open prefills it with the clipboard URL of that moment
 /// Ported: $TS upload-tasks-service.ts `shortenUrlDialog` (every opening asks `askUploadUrl({ initial: await clipboardUrl() })`)
-/// BUG (red until fixed): `UrlUploadWindow` (features/domain/tasks/src/ui/upload_shell.rs) seeds its field once and only
-/// forgets that when the window itself answers, so a prompt that replaces the open one (or an app reset) keeps the old text.
+/// Was red until fixed: `UrlUploadWindow` (features/domain/tasks/src/ui/upload_shell.rs) seeded its field once and only
+/// forgot that when the window itself answered, so a prompt that replaced the open one (or an app reset) kept the old text.
 #[test]
 fn a_url_job_that_replaces_the_open_url_window_prefills_it_with_the_current_clipboard_url() {
     run_test(&APP, &options(), "uploads", "url_replace", |s| {

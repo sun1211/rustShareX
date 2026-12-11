@@ -79,12 +79,14 @@ window_kinds! {
     ImageHistory => ("image-history", "s-hist-02", Normal, 1000, 700),
     // S-PIPE-03: 940 x 580; the design's minimum size 760 x 460 has no field in `ViewportSpec` yet (plan Stage F, F1)
     AfterUpload => ("after-upload", "s-pipe-03", Tool, 940, 580),
-    Response => ("response", "s-dest-05", Tool, 640, 480),
+    // S-DEST-05: 820 x 600; the design's minimum size 620 x 440 has no field in `ViewportSpec` yet (plan Stage F, F1)
+    Response => ("response", "s-dest-05", Tool, 820, 600),
     Drop => ("drop", "s-shell-11", Tool, 256, 256),
     ClipboardUpload => ("clipboard-upload", "s-upl-01", Tool, 620, 500),
     UrlUpload => ("url-upload", "s-upl-02", Tool, 620, 260),
     TextUpload => ("text-upload", "s-upl-04", Tool, 680, 560),
-    RemoteStorage => ("remote-storage", "s-dest-07", Normal, 900, 600),
+    // S-DEST-07: 1000 x 650; the design's minimum size 760 x 480 has no field in `ViewportSpec` yet (plan Stage F, F1)
+    RemoteStorage => ("remote-storage", "s-dest-07", Normal, 1000, 650),
     DestinationSettings => ("destination-settings", "s-dest-01", Normal, 1100, 760),
     // C2: the design's minimum size 900 x 620 has no field in `ViewportSpec`; it follows with plan Stage F (F1)
     CustomUploaderSettings => ("custom-uploader-settings", "s-cu-01", Normal, 1120, 760),

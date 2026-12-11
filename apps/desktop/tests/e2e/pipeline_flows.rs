@@ -412,10 +412,9 @@ fn the_output_file_replaces_the_captured_file_as_the_one_that_is_uploaded() {
 
 /// Covers: [F-UP-05][FS-08-09] Rust-only finding: the capture's file name follows the document's `NameFormatPattern`
 /// Ported: none, `$TS` `pipeline-flows.test.ts` sets `uploadSettings.nameFormatPattern: "shot"` in `beforeEach` and every case reads `shot.png`
-/// BUG (red until fixed): `runtime_settings::frame_hook` hands the pipeline only the save folder and the completion settings
-/// (apps/desktop/src/runtime_settings.rs:325-338), so `DefaultTaskSettings.UploadSettings.NameFormatPattern` never becomes
-/// `PipelineSettings.name_pattern` (features/domain/tasks/src/pipeline/image_steps.rs:210) and a capture keeps the default
-/// `Screenshot_<date>` name.
+/// Was red until fixed: `runtime_settings::frame_hook` handed the pipeline only the save folder and the completion settings, so
+/// `DefaultTaskSettings.UploadSettings.NameFormatPattern` never became `PipelineSettings.name_pattern` and a capture kept the
+/// default `Screenshot_<date>` name.
 #[test]
 fn the_capture_is_named_by_the_name_format_pattern_of_the_document() {
     run("capture_name", |s| {

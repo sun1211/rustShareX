@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 use sx_http_codec::url_encoding::url_encode;
 
 use crate::destinations::cloud::dropbox::expand_folder_pattern;
-use crate::destinations::common::{combine_url, number, setting, try_parse_json};
+use crate::destinations::common::{combine_url, non_empty, number, setting, try_parse_json};
 use crate::destinations::ports::{Asked, RemoteAccount, TrustRequest};
 use crate::destinations::{Env, Uploaded};
 use crate::file_types::file_name_without_extension;
@@ -484,11 +484,15 @@ pub fn upload_to(env: &Env<'_>, index: usize, file_name: &str, data: &[u8]) -> U
     })
 }
 
-/// Original: the registry's file upload: the account selected for files.
+/// Original: `FTPFileUploaderService.CreateUploader`: the account of a workflow that overrides it (`OverrideFTP`, `FTPIndex`),
+/// else the one selected for files. The host sets `FTPIndex` in the run's settings only for a task with `OverrideFTP` (as it
+/// sets `CustomUploaderIndex` for a custom uploader), so a number there is the override.
 pub fn upload(env: &Env<'_>, file_name: &str, data: &[u8]) -> Uploaded {
+    // The workflow's own account; `account_index` clamps it into the list
+    let override_index = non_empty(env.config, "FTPIndex").and_then(|text| text.trim().parse::<i64>().ok());
     upload_to(
         env,
-        account_index(env.config, Some("file"), None),
+        account_index(env.config, Some("file"), override_index),
         file_name,
         data,
     )

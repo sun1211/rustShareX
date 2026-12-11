@@ -159,6 +159,7 @@ upl-text-heading = Text upload
 upl-text-prompt = Enter or paste the text you want to upload.
 upl-text-count = { $n } character(s)
 upl-drop-text = Drop here
+resp-title = ShareX - Response
 resp-heading = Upload response
 resp-summary-ok = Inspect the URLs and response returned by the destination.
 resp-summary-error = The upload completed with an error.

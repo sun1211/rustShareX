@@ -16,7 +16,7 @@ path = "src/main.rs"
 
 [features]
 # The control channel and the SHAREX_E2E_* fakes; a release build never has them (invariant I14).
-e2e = ["dep:sx-control", "sx-shell/e2e", "sx-platform/fake", "sx-platform/e2e"]
+e2e = ["dep:sx-control", "sx-shell/e2e", "sx-platform/fake", "sx-platform/e2e", "dep:winit"]
 
 [dependencies]
 eframe.workspace = true
@@ -70,6 +70,11 @@ sx-beautify = { path = "../../libs/beautify", version = "0.0.0" }
 sx-codecs = { path = "../../libs/codecs", version = "0.0.0" }
 sx-sharex-json = { path = "../../libs/sharex-json", version = "0.0.0" }
 sx-shell = { path = "../../crates/shell", version = "0.0.0" }
+
+# The e2e app on macOS starts without activating itself (`EventLoopBuilderExtMacOS`, see `e2e::launch_without_activation`).
+# Same version and features as eframe pulls in, so the lockfile gains no new package.
+[target.'cfg(target_os = "macos")'.dependencies]
+winit = { version = "0.30.13", default-features = false, features = ["rwh_06"], optional = true }
 
 [dev-dependencies]
 sx-e2e-client = { path = "../../crates/e2e-client", version = "0.0.0" }
@@ -505,6 +510,10 @@ name = "cov_c_destination_editors"
 path = "tests/e2e/cov_c_destination_editors.rs"
 required-features = ["e2e"]
 
+[[test]]
+name = "destinations"
+path = "tests/e2e/destinations.rs"
+required-features = ["e2e"]
 
 [[test]]
 name = "custom_uploader"
@@ -756,6 +765,10 @@ name = "upload_after_flags"
 path = "tests/e2e/upload_after_flags.rs"
 required-features = ["e2e"]
 
+[[test]]
+name = "upload_entry_windows"
+path = "tests/e2e/upload_entry_windows.rs"
+required-features = ["e2e"]
 
 [[test]]
 name = "upload_entries"

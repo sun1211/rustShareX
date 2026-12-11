@@ -64,13 +64,19 @@ impl NativeSftpClient {
         account: &SftpAccount,
         cancel: SharedCancel,
     ) -> PlatformResult<Box<dyn RemoteSession>> {
-        let mut session = self.open(account, &*cancel)?;
+        let mut session = self.open(account, None, &*cancel)?;
         session.cancel = Some(cancel);
         Ok(Box::new(session))
     }
 
-    /// Opens the session on its own runtime.
-    fn open(&self, account: &SftpAccount, cancel: &dyn Cancel) -> PlatformResult<Session> {
+    /// Opens the session on its own runtime; `approved` is the host key fingerprint the user accepted, `None` leaves the
+    /// check to the client's own trust-on-first-use store.
+    fn open(
+        &self,
+        account: &SftpAccount,
+        approved: Option<&str>,
+        cancel: &dyn Cancel,
+    ) -> PlatformResult<Session> {
         // Fail on a malformed account before any I/O
         if account.host.trim().is_empty() || account.port == 0 || account.username.is_empty() {
             return Err(PlatformError::Invalid("SFTP host, port or user".into()));
@@ -81,16 +87,12 @@ impl NativeSftpClient {
                 "SFTP needs a password or a private key".into(),
             ));
         }
-        let runtime = tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(1)
-            .enable_all()
-            .build()
-            .map_err(|_| PlatformError::Io("cannot start the SFTP runtime".into()))?;
+        let runtime = new_runtime()?;
         let io_timeout = self.config.io_timeout;
         let opened = runtime.block_on(guarded(
             Some(cancel),
             self.config.connect_timeout,
-            connect(account, &self.config),
+            connect(account, &self.config, approved),
         ));
         // Connected, or the failure is mapped below
         match opened {
@@ -111,10 +113,45 @@ impl NativeSftpClient {
     }
 }
 
+/// A runtime of one worker thread, private to one SFTP connection.
+fn new_runtime() -> PlatformResult<Runtime> {
+    tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(1)
+        .enable_all()
+        .build()
+        .map_err(|_| PlatformError::Io("cannot start the SFTP runtime".into()))
+}
+
 impl SftpClient for NativeSftpClient {
     fn connect(&self, account: &SftpAccount, cancel: &dyn Cancel) -> PlatformResult<Box<dyn RemoteSession>> {
         // The trait only lends the token, so only the connect can be cancelled through it
-        Ok(Box::new(self.open(account, cancel)?))
+        Ok(Box::new(self.open(account, None, cancel)?))
+    }
+
+    fn host_key(&self, account: &SftpAccount, cancel: &dyn Cancel) -> PlatformResult<String> {
+        // Fail on a malformed address before any I/O (no user or secret: nothing is sent to the server)
+        if account.host.trim().is_empty() || account.port == 0 {
+            return Err(PlatformError::Invalid("SFTP host or port".into()));
+        }
+        let runtime = new_runtime()?;
+        let seen = runtime.block_on(guarded(
+            Some(cancel),
+            self.config.connect_timeout,
+            look_at_host_key(account),
+        ));
+        // Nothing of the attempt is kept: the key exchange is all it did
+        runtime.shutdown_background();
+        seen
+    }
+
+    fn connect_trusting(
+        &self,
+        account: &SftpAccount,
+        trusted: &str,
+        cancel: &dyn Cancel,
+    ) -> PlatformResult<Box<dyn RemoteSession>> {
+        // Only the approved key passes; the client's own store is not asked
+        Ok(Box::new(self.open(account, Some(trusted), cancel)?))
     }
 }
 
@@ -146,10 +183,22 @@ async fn guarded<T>(
     }
 }
 
-/// The host key check: pins on first use and records why it refused.
+/// What the host key check does with the key the server shows.
+enum KeyPolicy {
+    /// The first key is pinned in the platform's store, a later one must match the pin (ADR 0017).
+    FirstUse(Arc<dyn TrustStore>),
+    /// Exactly this fingerprint, the one the user approved; the store is not asked.
+    Approved(String),
+    /// No key passes: the caller only wants to see the fingerprint, so the key exchange ends before any login.
+    Look,
+}
+
+/// The host key check: applies its policy and records what the server showed and why it refused.
 struct Tofu {
-    store: Arc<dyn TrustStore>,
+    policy: KeyPolicy,
     id: String,
+    /// The fingerprint the server showed.
+    seen: Arc<Mutex<Option<String>>>,
     verdict: Arc<Mutex<Option<PlatformError>>>,
 }
 
@@ -163,8 +212,25 @@ impl Handler for Tofu {
             return Ok(false);
         };
         let fingerprint = key.fingerprint(HashAlg::Sha256).to_string();
-        // Pin the key or compare it with the pinned one
-        match tofu(&*self.store, &self.id, &fingerprint) {
+        // A poisoned lock only loses what the caller wanted to see
+        if let Ok(mut slot) = self.seen.lock() {
+            *slot = Some(fingerprint.clone());
+        }
+        // Pin the key, compare it with the pinned or approved one, or refuse it to only look
+        let checked = match &self.policy {
+            KeyPolicy::FirstUse(store) => tofu(&**store, &self.id, &fingerprint),
+            // The key must be the one the user approved
+            KeyPolicy::Approved(approved) if *approved == fingerprint => Ok(()),
+            // Another key than the approved one: a swap between the question and the connection
+            KeyPolicy::Approved(_) => Err(PlatformError::Permission(format!(
+                "host key of {} changed",
+                self.id
+            ))),
+            // Nothing is accepted, and nothing is sent: the fingerprint is already noted
+            KeyPolicy::Look => return Ok(false),
+        };
+        // An accepted key goes on to the login, a refused one ends the handshake
+        match checked {
             Ok(()) => Ok(true),
             // Refused before any credential is sent; the reason survives for the caller
             Err(e) => {
@@ -178,15 +244,54 @@ impl Handler for Tofu {
     }
 }
 
+/// The pin id of a server, per scheme, host and port.
+fn server_id(account: &SftpAccount) -> String {
+    format!("ssh://{}:{}", account.host, account.port)
+}
+
+/// Runs the key exchange with `account`'s server and returns the fingerprint it showed; no login is attempted.
+async fn look_at_host_key(account: &SftpAccount) -> PlatformResult<String> {
+    let seen = Arc::new(Mutex::new(None));
+    let handler = Tofu {
+        policy: KeyPolicy::Look,
+        id: server_id(account),
+        seen: Arc::clone(&seen),
+        verdict: Arc::default(),
+    };
+    let ssh = Arc::new(client::Config::default());
+    // The handler refuses the key on purpose, so the connect itself ends in an error whenever the key was seen
+    let attempt = client::connect(ssh, (account.host.as_str(), account.port), handler).await;
+    let fingerprint = seen.lock().ok().and_then(|mut slot| slot.take());
+    // What the server showed decides, whatever the refused connect says
+    match (fingerprint, attempt) {
+        // The server showed its key: that is the answer
+        (Some(fingerprint), _) => Ok(fingerprint),
+        // The key exchange never got that far: the network or the protocol failed
+        (None, Err(e)) => Err(PlatformError::Io(format!(
+            "SSH connection failed: {}",
+            ssh_kind(&e)
+        ))),
+        // A server that completes the exchange without showing a key cannot be trusted
+        (None, Ok(_)) => Err(PlatformError::Io("SSH server showed no host key".into())),
+    }
+}
+
 /// Connects, authenticates and opens the `sftp` subsystem.
 async fn connect(
     account: &SftpAccount,
     config: &NativeSftpConfig,
+    approved: Option<&str>,
 ) -> PlatformResult<(client::Handle<Tofu>, RawSftp)> {
     let verdict = Arc::new(Mutex::new(None));
+    // The key the user approved wins over the client's own store
+    let policy = match approved {
+        Some(fingerprint) => KeyPolicy::Approved(fingerprint.to_owned()),
+        None => KeyPolicy::FirstUse(Arc::clone(&config.trust)),
+    };
     let handler = Tofu {
-        store: Arc::clone(&config.trust),
-        id: format!("ssh://{}:{}", account.host, account.port),
+        policy,
+        id: server_id(account),
+        seen: Arc::default(),
         verdict: Arc::clone(&verdict),
     };
     let ssh = Arc::new(client::Config::default());

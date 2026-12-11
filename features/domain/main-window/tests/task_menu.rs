@@ -224,6 +224,40 @@ fn unavailable_entries_are_listed_but_disabled_and_no_selection_gives_only_clear
     );
 }
 
+/// Covers: [F-TASK-25][F-TASK-27][S-DEST-05]
+/// Ports: `$TS` `buildTaskContextMenu`: Show response is listed for a task with a URL or with errors, and runs (the window exists)
+#[test]
+fn show_response_is_listed_and_enabled_for_a_task_with_a_url_and_for_one_with_errors() {
+    // The unavailable list the app draws its menu with
+    let ctx = TaskMenuContext {
+        unavailable: UNAVAILABLE_ACTIONS.iter().map(|a| (*a).to_owned()).collect(),
+        ..TaskMenuContext::default()
+    };
+    // The task of a custom uploader answered with a link, and one that failed
+    let with_url = TaskFacts {
+        url: Some("https://x/a.png".to_owned()),
+        status: "Completed".to_owned(),
+        ..TaskFacts::default()
+    };
+    let failed = TaskFacts {
+        status: "Failed".to_owned(),
+        error_count: 1,
+        ..TaskFacts::default()
+    };
+    // Each is listed and enabled
+    for task in [with_url, failed] {
+        let menu = build_task_context_menu(&[status(&task)], &ctx);
+        // The flag of the Show response entry, whichever other entry comes first
+        let entry = menu.iter().find_map(|e| match e {
+            TaskMenuEntry::Item { id, disabled, .. } if id == "show-response" => Some(*disabled),
+            TaskMenuEntry::Item { .. } | TaskMenuEntry::Submenu { .. } | TaskMenuEntry::Separator { .. } => {
+                None
+            }
+        });
+        assert_eq!(entry, Some(false), "{task:?}");
+    }
+}
+
 /// Covers: [F-TASK-25][FS-16-05]
 /// Ports: `$TS` `statusOf` (a file without an extension is no file; a URL query is not part of the extension)
 #[test]

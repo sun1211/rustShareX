@@ -58,24 +58,26 @@ impl RemoteSession for Session {
     }
 }
 
+/// The platform's SFTP account of an upload account; an empty secret is no secret.
+fn sftp_account(account: &RemoteAccount) -> SftpAccount {
+    let non_empty = |text: &str| Some(text.to_owned()).filter(|t| !t.is_empty());
+    SftpAccount {
+        host: account.host.clone(),
+        port: account.port,
+        username: account.username.clone(),
+        password: non_empty(&account.password),
+        private_key_path: non_empty(&account.key_path),
+        passphrase: non_empty(&account.passphrase),
+    }
+}
+
 impl PlatformRemote {
     /// Connects to the account on the client of its protocol; the session is the platform's own (list, download, rename).
     pub fn open(&self, account: &RemoteAccount) -> Result<Box<dyn PlatformSession>, PlatformError> {
         let cancel = CancelToken::default();
         // The platform clients pin the server identity themselves (X9)
         if account.protocol.eq_ignore_ascii_case("SFTP") {
-            let non_empty = |text: &str| Some(text.to_owned()).filter(|t| !t.is_empty());
-            self.sftp.connect(
-                &SftpAccount {
-                    host: account.host.clone(),
-                    port: account.port,
-                    username: account.username.clone(),
-                    password: non_empty(&account.password),
-                    private_key_path: non_empty(&account.key_path),
-                    passphrase: non_empty(&account.passphrase),
-                },
-                &cancel,
-            )
+            self.sftp.connect(&sftp_account(account), &cancel)
         } else {
             // FTPS is explicit TLS; plain FTP has none
             let secure = if account.protocol.eq_ignore_ascii_case("FTPS") {
@@ -96,16 +98,42 @@ impl PlatformRemote {
             )
         }
     }
+
+    /// Connects to an SFTP account the way an upload does: the server's host key is shown to `trust` before any login, and
+    /// only the key it accepts is connected to (Original: none, rebuild deviation X9; `$TS` `sftp-client.ts` `hostVerifier`).
+    fn open_trusted(
+        &self,
+        account: &RemoteAccount,
+        trust: &dyn Fn(&str, &str) -> bool,
+    ) -> Result<Box<dyn PlatformSession>, PortError> {
+        let cancel = CancelToken::default();
+        let sftp = sftp_account(account);
+        // 1. The key exchange alone: nothing but the host key is learnt, and no credential is sent
+        let fingerprint = self.sftp.host_key(&sftp, &cancel).map_err(|e| port_error(&e))?;
+        // 2. The account decides: a pinned key passes, a new or changed one is put to the user
+        if !trust("ssh-host-key", &fingerprint) {
+            // Original text of `$TS` `trust-rejected`; the upload fails and the file stays
+            return Err(PortError::new("The SSH host key was not trusted."));
+        }
+        // 3. Only that key is connected to, so a key swapped in between the question and the login is refused
+        self.sftp
+            .connect_trusting(&sftp, &fingerprint, &cancel)
+            .map_err(|e| port_error(&e))
+    }
 }
 
 impl RemoteConnector for PlatformRemote {
     fn connect(
         &self,
         account: &RemoteAccount,
-        _trust: &dyn Fn(&str, &str) -> bool,
+        trust: &dyn Fn(&str, &str) -> bool,
     ) -> Result<Box<dyn RemoteSession + '_>, PortError> {
-        self.open(account)
-            .map(|s| Box::new(Session(s)) as Box<dyn RemoteSession>)
-            .map_err(|e| port_error(&e))
+        // SFTP asks about the host key first; FTP and FTPS keep the platform client's own certificate pinning
+        let session = if account.protocol.eq_ignore_ascii_case("SFTP") {
+            self.open_trusted(account, trust)?
+        } else {
+            self.open(account).map_err(|e| port_error(&e))?
+        };
+        Ok(Box::new(Session(session)))
     }
 }

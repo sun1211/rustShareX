@@ -277,7 +277,10 @@ fn source_of(record: &TaskRecord) -> ResponseSource {
         deletion_url: record.result.deletion_url.clone(),
         errors,
         response_text: record.result.response.clone(),
-        ..ResponseSource::default()
+        // The status line, the address and the headers of the destination's last response (`$TS` `responseView`)
+        status: record.result.response_status,
+        response_url: record.result.response_url.clone(),
+        headers: record.result.response_headers.clone(),
     }
 }
 
@@ -303,8 +306,8 @@ fn response_intent(task: u64, answer: ResponseAnswer) -> Intent {
     match answer {
         ResponseAnswer::Copy(text) => Intent::CopyText(text),
         ResponseAnswer::OpenUrl => task_action(task, "open-url"),
-        // The response URL is the task's URL in this build; no separate action exists
-        ResponseAnswer::OpenResponseUrl => task_action(task, "open-url"),
+        // The URL the destination answered from is the task's own `open-response-url` action, not its result URL
+        ResponseAnswer::OpenResponseUrl => task_action(task, "open-response-url"),
     }
 }
 
@@ -332,6 +335,8 @@ impl WindowContent for ResponseWindow {
             theme: cx.theme,
             i18n: cx.i18n,
         };
+        // The window carries the design's title (S-DEST-05), not its kind id
+        send_title(ui.ctx(), cx.i18n.tr("resp.title"));
         // The view was just made above; this only guards the type
         let Some((_, view, state)) = self.shown.as_mut() else {
             // Nothing to draw

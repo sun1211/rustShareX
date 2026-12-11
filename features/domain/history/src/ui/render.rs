@@ -1008,9 +1008,11 @@ pub fn render_text_prompt(
             width: 340.0,
         };
         let response = text_field(ui, draw.theme, &field, text);
+        // Enter ends the line edit and takes its focus; this is read before the focus request below, which would give the
+        // focus back at once and hide that the box lost it
+        let entered = response.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
         // The box takes the focus on open
         response.request_focus();
-        let entered = response.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
         let ok = ui
             .with_layout(Layout::right_to_left(Align::Center), |ui| {
                 button(

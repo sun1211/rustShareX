@@ -120,18 +120,33 @@ impl egui::Plugin for Plugin {
         // The window counts as focused unless a test blurred it (`ui.blur`): the real OS focus belongs to whichever app
         // the machine gave it to, and a window without it closes its popups at once, so the runs would not repeat
         input.focused = true;
+        // The focus events of the OS are dropped: no window has the OS focus, so they are only noise (AppKit reports a
+        // blur to the windows of an inactive app, a few passes after each one is created), and a blur the app sees must
+        // be one a test queued with `ui.blur`. The events queued below and the one for a new window are added after this
+        input
+            .events
+            .retain(|event| !matches!(event, egui::Event::WindowFocused(_)));
         // What the OS reports about this window now: its title and the size of its content area
         if let (Some(info), Ok(mut windows)) = (
             input.viewports.get(&input.viewport_id),
             self.shared.windows.lock(),
         ) {
-            windows.insert(
-                input.viewport_id,
-                WindowInfo {
-                    title: info.title.clone(),
-                    size: info.inner_rect.map(|rect| rect.size()),
-                },
-            );
+            let seen_before = windows
+                .insert(
+                    input.viewport_id,
+                    WindowInfo {
+                        title: info.title.clone(),
+                        size: info.inner_rect.map(|rect| rect.size()),
+                    },
+                )
+                .is_some();
+            // A window the bridge has not seen yet (new, or opened again after its entry left with the closed window)
+            // gets the focus event a real OS delivers to a window it shows. The bridge reports every window focused
+            // but no e2e window ever gets the OS focus, so without this event a window that reacts to a blur only after
+            // it was focused (the viewer) would never close. A queued `ui.blur` is added below, so it comes after it
+            if !seen_before {
+                input.events.push(egui::Event::WindowFocused(true));
+            }
         }
         // A queued title-bar close reaches the main window as the OS would send it
         if input.viewport_id == egui::ViewportId::ROOT
@@ -178,6 +193,9 @@ impl egui::Plugin for Plugin {
     }
 
     fn output_hook(&mut self, _ctx: &egui::Context, output: &mut egui::FullOutput) {
+        // The window system must never see a request for the OS focus: this hook runs before eframe applies the
+        // commands, so a dropped `Focus` never reaches `NSApplication.activate…` and the developer's app keeps the keys
+        drop_focus_commands(output);
         // The pass that ends is the innermost one that began, so a parent never overwrites its child's tree
         let current = self.running.pop().unwrap_or(egui::ViewportId::ROOT);
         // A window other than the root that is shown as hidden (a parked toast window) is not on screen, so it publishes
@@ -246,6 +264,23 @@ impl egui::Plugin for Plugin {
         if current == egui::ViewportId::ROOT {
             self.shared.root_passes.fetch_add(1, Ordering::SeqCst);
         }
+    }
+}
+
+/// Removes every `ViewportCommand::Focus` the pass queued, for every viewport.
+///
+/// On macOS winit answers `Focus` with `activateIgnoringOtherApps(true)` (winit `window_delegate.rs`), which makes the
+/// test app the active app and takes the keyboard from the machine's owner. The e2e build does not need the OS focus:
+/// `input_hook` reports every window as focused and `ui.blur` simulates a blur. The outermost pass lists the commands
+/// of all viewports (`Context::end_pass` hands the children's commands to the last pass), so one filter here covers
+/// every call site of `Focus`.
+fn drop_focus_commands(output: &mut egui::FullOutput) {
+    // Each viewport carries the commands the app queued for its own window
+    for viewport in output.viewport_output.values_mut() {
+        // Only `Focus` is dropped; show, hide, title, level and the other commands are applied as before
+        viewport
+            .commands
+            .retain(|command| !matches!(command, egui::ViewportCommand::Focus));
     }
 }
 
@@ -981,5 +1016,115 @@ mod tests {
         let tree = shared.tree.lock().unwrap();
         assert!(tree.contains_key(&egui::ViewportId::ROOT));
         assert!(!tree.contains_key(&dialog));
+    }
+
+    /// The e2e app must never ask the OS for the keyboard focus (on macOS that activates the app and takes the keys
+    /// from the developer's own app), while the other window commands still reach the window.
+    #[test]
+    fn a_focus_command_never_leaves_the_pass_but_the_other_commands_do() {
+        // 1. A root pass whose root and a second window both queued `Focus` between other commands
+        let shared = Arc::new(Shared::default());
+        let mut plugin = Plugin {
+            shared: Arc::clone(&shared),
+            running: Vec::new(),
+        };
+        let ctx = egui::Context::default();
+        let mut output = ctx.run_ui(egui::RawInput::default(), |_| {});
+        let dialog = egui::ViewportId::from_hash_of("dialog");
+        let mut dialog_output = output.viewport_output[&egui::ViewportId::ROOT].clone();
+        output
+            .viewport_output
+            .get_mut(&egui::ViewportId::ROOT)
+            .unwrap()
+            .commands = vec![
+            egui::ViewportCommand::Visible(false),
+            egui::ViewportCommand::Focus,
+            egui::ViewportCommand::Title("ShareX".to_owned()),
+        ];
+        dialog_output.commands = vec![
+            egui::ViewportCommand::Focus,
+            egui::ViewportCommand::WindowLevel(egui::WindowLevel::AlwaysOnTop),
+        ];
+        output.viewport_output.insert(dialog, dialog_output);
+        plugin.running.push(egui::ViewportId::ROOT);
+        // 2. The hook runs before eframe would apply the commands
+        plugin.output_hook(&ctx, &mut output);
+        output.textures_delta.clear();
+        // 3. No `Focus` is left in any window; every other command is, in order
+        assert_eq!(
+            output.viewport_output[&egui::ViewportId::ROOT].commands,
+            vec![
+                egui::ViewportCommand::Visible(false),
+                egui::ViewportCommand::Title("ShareX".to_owned())
+            ]
+        );
+        assert_eq!(
+            output.viewport_output[&dialog].commands,
+            vec![egui::ViewportCommand::WindowLevel(egui::WindowLevel::AlwaysOnTop)]
+        );
+        // 4. `window.state` still sees the commands that stayed
+        assert!(!shared.native.lock().unwrap().visible);
+    }
+
+    /// The bridge reports every window as focused, so a window must also get the focus event a real OS delivers when it
+    /// is shown, and the OS's own focus events (an inactive app's windows report a blur) must not reach the app: the
+    /// viewer closes on a blur once it has seen the focus, and no e2e window gets the OS focus.
+    #[test]
+    fn a_window_gets_one_focus_event_when_it_is_first_shown_and_again_when_it_is_reopened() {
+        // 1. A plugin and a helper that runs the input hook of one viewport's pass (with the focus events the OS gave
+        // that pass), then ends the pass
+        let shared = Arc::new(Shared::default());
+        let mut plugin = Plugin {
+            shared: Arc::clone(&shared),
+            running: Vec::new(),
+        };
+        let ctx = egui::Context::default();
+        let dialog = egui::ViewportId::from_hash_of("dialog");
+        let pass = |plugin: &mut Plugin, id: egui::ViewportId, os_events: Vec<egui::Event>| {
+            // egui-winit always lists the viewport that is about to run in `viewports`
+            let mut input = egui::RawInput {
+                viewport_id: id,
+                events: os_events,
+                ..Default::default()
+            };
+            input.viewports.insert(id, egui::ViewportInfo::default());
+            plugin.input_hook(&ctx, &mut input);
+            // The pass ends with an output that lists only the root window
+            let mut output = ctx.run_ui(egui::RawInput::default(), |_| {});
+            plugin.output_hook(&ctx, &mut output);
+            output.textures_delta.clear();
+            input
+        };
+        let os_blur = || vec![egui::Event::WindowFocused(false)];
+        // 2. The first pass of the window carries exactly one focus event, even when the OS reports a blur in it
+        let first = pass(&mut plugin, dialog, os_blur());
+        assert_eq!(first.events, vec![egui::Event::WindowFocused(true)]);
+        assert!(first.focused);
+        // 3. Its later passes carry none, and a blur the OS reports later (AppKit does so a few passes after a window of
+        // an inactive app is created) does not reach the app
+        assert!(pass(&mut plugin, dialog, os_blur()).events.is_empty());
+        // 4. The root pass that does not list the window ends: the window is closed
+        pass(&mut plugin, egui::ViewportId::ROOT, Vec::new());
+        // 5. The window opened again is a new OS window: it gets the focus event again
+        assert_eq!(
+            pass(&mut plugin, dialog, Vec::new()).events,
+            vec![egui::Event::WindowFocused(true)]
+        );
+        // 6. A blur a test queued for a window that is not shown yet comes after the focus and wins
+        pass(&mut plugin, egui::ViewportId::ROOT, Vec::new());
+        shared.inject.lock().unwrap().push(Inject {
+            viewport: dialog,
+            events: os_blur(),
+            dropped: Vec::new(),
+        });
+        let blurred = pass(&mut plugin, dialog, Vec::new());
+        assert_eq!(
+            blurred.events,
+            vec![
+                egui::Event::WindowFocused(true),
+                egui::Event::WindowFocused(false)
+            ]
+        );
+        assert!(!blurred.focused);
     }
 }

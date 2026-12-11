@@ -42,6 +42,8 @@ struct Port {
     holds: bool,
     /// Holds every shortener and sharing request until the task's stop token is set.
     links_hold: AtomicBool,
+    /// Makes the shortener answer with a link and an error together (a warning beside a link).
+    shorten_warns: AtomicBool,
 }
 
 impl Port {
@@ -92,6 +94,14 @@ impl UploadPort for Port {
         self.log.lock().unwrap().shortened.push(url.to_owned());
         // A shortener that never answers ends only when the task is stopped
         self.hold_link(cancel)?;
+        // A shortener that gives its link together with an error text
+        if self.shorten_warns.load(Ordering::SeqCst) {
+            return Ok(Attempt {
+                url: Some("http://s.h/warn".to_owned()),
+                errors: vec!["shortener warning".to_owned()],
+                ..Attempt::default()
+            });
+        }
         // A failing shortener adds its errors and gives no URL.
         if !self.shorten_ok {
             return Ok(Attempt {
@@ -187,6 +197,7 @@ fn rig_on_port(
         shorten_ok,
         holds,
         links_hold: AtomicBool::new(false),
+        shorten_warns: AtomicBool::new(false),
     });
     // The handle comes out of the registration closure, which runs before the kernel starts.
     let handle = Arc::new(Mutex::new(None));
@@ -781,9 +792,20 @@ fn the_clipboard_job_uploads_text_files_and_urls_and_the_viewer_variant_asks_fir
     r.clipboard.write_text("hello clip").unwrap();
     job(&mut r, "tasks.job_clipboard", json!({}));
     assert_eq!(port.log.lock().unwrap().uploads[0].data_type, "text");
-    // A URL on the clipboard is shortened instead.
+    // A URL on the clipboard with no task settings uploads as text: all four ClipboardUpload* switches default off
+    // ($TS upload-tasks-service.ts `processText`, original `UploadManager.ProcessTextUpload`).
     r.clipboard.write_text("http://long.example/x").unwrap();
     job(&mut r, "tasks.job_clipboard", json!({}));
+    assert_eq!(port.log.lock().unwrap().uploads[1].data_type, "text");
+    assert!(port.log.lock().unwrap().shortened.is_empty());
+    // With `UploadSettings.ClipboardUploadShortenURL` on, the same URL is shortened instead (the text upload cleared
+    // the clipboard, so the URL goes back first).
+    r.clipboard.write_text("http://long.example/x").unwrap();
+    job(
+        &mut r,
+        "tasks.job_clipboard",
+        json!({ "taskSettings": { "UploadSettings": { "ClipboardUploadShortenURL": true } } }),
+    );
     assert_eq!(port.log.lock().unwrap().shortened, vec!["http://long.example/x"]);
     // Files upload one by one.
     seed(&r, "/in/a.png", b"x");
@@ -791,11 +813,11 @@ fn the_clipboard_job_uploads_text_files_and_urls_and_the_viewer_variant_asks_fir
         .write_files(&[Path::new("/in/a.png").to_path_buf()])
         .unwrap();
     job(&mut r, "tasks.job_clipboard", json!({}));
-    assert_eq!(port.log.lock().unwrap().uploads[1].file_name, "a.png");
+    assert_eq!(port.log.lock().unwrap().uploads[2].file_name, "a.png");
     // The viewer variant uploads nothing until the window is answered.
     r.clipboard.write_text("later").unwrap();
     job(&mut r, "tasks.job_clipboard_viewer", json!({}));
-    assert_eq!(port.log.lock().unwrap().uploads.len(), 2);
+    assert_eq!(port.log.lock().unwrap().uploads.len(), 3);
     assert!(matches!(
         r.state().ui.prompt,
         Some(sx_feature_tasks::state::Prompt::Clipboard(
@@ -804,11 +826,43 @@ fn the_clipboard_job_uploads_text_files_and_urls_and_the_viewer_variant_asks_fir
     ));
     job(&mut r, "tasks.prompt_answer", json!({ "cancel": true }));
     assert!(r.state().ui.prompt.is_none());
-    assert_eq!(port.log.lock().unwrap().uploads.len(), 2);
+    assert_eq!(port.log.lock().unwrap().uploads.len(), 3);
     // Confirming uploads it.
     job(&mut r, "tasks.job_clipboard_viewer", json!({}));
     job(&mut r, "tasks.prompt_answer", json!({}));
-    assert_eq!(port.log.lock().unwrap().uploads.len(), 3);
+    assert_eq!(port.log.lock().unwrap().uploads.len(), 4);
+}
+
+/// Covers: [F-UP-13] [F-UP-17]
+#[test]
+// Ported: $TS upload-tasks-service.ts `showClipboardViewer(taskSettings, …)` runs `clipboardUpload(taskSettings)` with the
+// settings of the job that opened the window; original `UploadManager.ClipboardUploadWithContentViewer(taskSettings)`.
+fn the_clipboard_viewer_answer_uses_the_settings_of_the_job_that_opened_it_and_the_next_viewer_does_not_inherit_them()
+ {
+    use sx_platform::clipboard::Clipboard;
+    let (mut r, port, _up) = up_rig(F::empty(), base(), &[], true, |_, _| good("http://h/1"));
+    // The viewer opens for a job whose settings shorten a clipboard URL.
+    r.clipboard.write_text("http://long.example/x").unwrap();
+    job(
+        &mut r,
+        "tasks.job_clipboard_viewer",
+        json!({ "taskSettings": { "UploadSettings": { "ClipboardUploadShortenURL": true } } }),
+    );
+    // Nothing happens before the window is answered.
+    assert!(port.log.lock().unwrap().shortened.is_empty());
+    // The answer starts the clipboard job with those settings: the URL is shortened, not uploaded.
+    job(&mut r, "tasks.prompt_answer", json!({}));
+    assert_eq!(port.log.lock().unwrap().shortened, vec!["http://long.example/x"]);
+    assert!(port.log.lock().unwrap().uploads.is_empty());
+    // A second viewer without settings starts from the defaults (all off): the same URL uploads as text.
+    r.clipboard.write_text("http://long.example/x").unwrap();
+    job(&mut r, "tasks.job_clipboard_viewer", json!({}));
+    job(&mut r, "tasks.prompt_answer", json!({}));
+    assert_eq!(port.log.lock().unwrap().shortened.len(), 1);
+    let log = port.log.lock().unwrap();
+    assert_eq!(log.uploads.len(), 1);
+    assert_eq!(log.uploads[0].data_type, "text");
+    assert_eq!(log.uploads[0].data, b"http://long.example/x");
 }
 
 /// Covers: [F-UP-15] [F-UP-17]
@@ -868,6 +922,39 @@ fn the_response_window_is_opened_for_a_task_and_the_response_text_is_kept() {
     assert_eq!(r.state().ui.response_task, Some(id));
     job(&mut r, "tasks.show_response", json!({ "task": null }));
     assert_eq!(r.state().ui.response_task, None);
+}
+
+/// Covers: [F-UP-14] [S-DEST-05]
+/// Ports: `$TS` `upload-service.ts` (`responseStatus`, `responseUrl` and `responseHeaders` of the last attempt stay on the task)
+#[test]
+fn the_status_address_and_headers_of_the_last_response_stay_on_the_task_with_its_text() {
+    // A destination that answers with all four parts of its response
+    let (mut r, _port, _up) = up_rig(F::empty(), base(), &[], true, |_, _| {
+        Ok(Attempt {
+            url: Some("http://h/1".to_owned()),
+            response: Some("{\"ok\":true}".to_owned()),
+            response_status: Some(201),
+            response_url: Some("http://api.example/upload".to_owned()),
+            response_headers: vec![("content-type".to_owned(), "application/json".to_owned())],
+            ..Attempt::default()
+        })
+    });
+    seed(&r, "/in/a.png", b"x");
+    job(&mut r, "tasks.job_file", json!({ "file": "/in/a.png" }));
+    let id = r.state().queue.records[0].id.0;
+    let result = r.task(id).result.clone();
+    assert_eq!(
+        (
+            result.response_status,
+            result.response_url.as_deref(),
+            result.response_headers
+        ),
+        (
+            Some(201),
+            Some("http://api.example/upload"),
+            vec![("content-type".to_owned(), "application/json".to_owned())]
+        )
+    );
 }
 
 /// Covers: [FS-04-01]
@@ -949,6 +1036,178 @@ fn a_stop_reaches_a_shortener_or_sharing_service_that_is_still_in_flight() {
             stopped_at.elapsed() < std::time::Duration::from_secs(3),
             "{job}: {:?}",
             stopped_at.elapsed()
+        );
+    }
+}
+
+/// Covers: [FS-08-07]
+/// Ported: the after-upload gate of `$TS upload-service.ts` (`after-upload-gate`, lines 349-364) and `WorkerTask.ThreadDoWork` of the
+/// original: `IsURLExpected && !IsError && URL is empty` is the only way into "URL is empty."; a destination that promises no
+/// link (`IsURLExpected = false`: Email, a Dropbox without sharing) ends quietly, without the error and without the after-upload steps.
+#[test]
+fn a_destination_that_expects_no_url_completes_quietly_without_the_url_is_empty_error() {
+    // The task copies the link and opens it when it has one: neither may happen here
+    let mut cfg = base();
+    cfg.after_upload = (U::COPY_URL_TO_CLIPBOARD | U::OPEN_URL).bits();
+    // The destination worked, sent the message and has no link to give back (`IsURLExpected = false`)
+    let (mut r, port, _up) = up_rig(F::empty(), cfg, &[], true, |_, _| {
+        Ok(Attempt {
+            url: None,
+            url_expected: false,
+            ..Attempt::default()
+        })
+    });
+    seed(&r, "/in/a.png", b"x");
+    start(
+        &mut r,
+        1,
+        Some("/in/a.png"),
+        json!({ "job": "FileUpload", "dataType": "image" }),
+    );
+    let t = r.task(1);
+    // The destination was reached once and the task ended as a success with nothing to show
+    assert_eq!(port.log.lock().unwrap().uploads.len(), 1);
+    assert_eq!(
+        (t.state, t.errors.clone(), t.result.url.clone()),
+        (TaskState::Completed, Vec::<String>::new(), None),
+        "status text: {:?}",
+        t.status_text
+    );
+    // The closed gate skips the after-upload steps: nothing copied, nothing opened
+    assert_eq!((r.clip_text(), r.launcher.calls()), (None, Vec::new()));
+}
+
+/// Covers: [FS-08-07]
+/// Ported: the same gate, the failure branch (`$TS upload-service.ts:357-361`; original `WorkerTask.cs:345-348`): a destination that
+/// promises a link and returns none, without any error, fails the task with the text "URL is empty.".
+#[test]
+fn a_destination_that_expects_a_url_and_returns_none_fails_with_url_is_empty() {
+    // The destination worked (no error) but promises a link and gives none
+    let (mut r, _port, _up) = up_rig(F::empty(), base(), &[], true, |_, _| {
+        Ok(Attempt {
+            url: None,
+            url_expected: true,
+            ..Attempt::default()
+        })
+    });
+    seed(&r, "/in/a.png", b"x");
+    // One file upload job runs to its end
+    start(
+        &mut r,
+        1,
+        Some("/in/a.png"),
+        json!({ "job": "FileUpload", "dataType": "image" }),
+    );
+    // The task fails with the one message of a missing link
+    let t = r.task(1);
+    assert!(matches!(t.state, TaskState::Failed(_)), "{:?}", t.state);
+    assert_eq!(t.errors, vec!["URL is empty."]);
+}
+
+/// Covers: [F-UP-16] [FS-08-07]
+/// Ported: `WorkerTask.DoAfterUploadJobs` of the original and `shorten-url` of `$TS upload-service.ts:399-406`: a shortener that
+/// fails adds its error to the task and leaves `ShortenedURL` empty, so the upload's own link stays the result and is what the
+/// share, copy, open and QR steps use (`Result.ToString()` is the short link only when there is one).
+#[test]
+fn a_failing_shortener_keeps_the_original_url_for_the_result_and_for_every_later_step() {
+    let mut cfg = base();
+    cfg.after_upload =
+        (U::USE_URL_SHORTENER | U::SHARE_URL | U::COPY_URL_TO_CLIPBOARD | U::OPEN_URL | U::SHOW_QR_CODE)
+            .bits();
+    // The shortener answers with an error and no link
+    let (mut r, port, _up) = up_rig(F::empty(), cfg, &[], false, |_, _| good("http://h/orig.png"));
+    seed(&r, "/in/a.png", b"x");
+    start(
+        &mut r,
+        1,
+        Some("/in/a.png"),
+        json!({ "job": "FileUpload", "dataType": "image" }),
+    );
+    let t = r.task(1);
+    // 1. The shortener was asked with the upload's link and its error joined the task
+    assert_eq!(port.log.lock().unwrap().shortened, vec!["http://h/orig.png"]);
+    assert_eq!(t.errors, vec!["shortener down"]);
+    // 2. No short link was recorded; the upload's link is still the result
+    assert_eq!(
+        (t.result.url.as_deref(), t.result.shortened_url.as_deref()),
+        (Some("http://h/orig.png"), None)
+    );
+    // 3. Sharing, copying, opening and the QR code got the original link
+    assert_eq!(port.log.lock().unwrap().shared, vec!["http://h/orig.png"]);
+    assert_eq!(r.clip_text().as_deref(), Some("http://h/orig.png"));
+    assert_eq!(
+        r.launcher.calls(),
+        vec![LaunchCall::Url("http://h/orig.png".to_owned())]
+    );
+    assert_eq!(port.log.lock().unwrap().qr, vec!["http://h/orig.png"]);
+    // 4. The error sits beside a link that was promised, so the task still completes
+    assert_eq!(t.state, TaskState::Completed);
+}
+
+/// Covers: [F-UP-16] [FS-08-07]
+/// Ported: the same step, the boundary: `Info.Result.ShortenedURL = result.ShortenedURL; Info.Result.Errors.Add(result.Errors)` of the
+/// original and `$TS upload-service.ts:403-405` take the short link of a shortener that also reported an error text and add the
+/// error; the error does not throw the link away.
+#[test]
+fn a_shortener_that_reports_an_error_beside_its_link_still_gives_the_short_link() {
+    let mut cfg = base();
+    cfg.after_upload = (U::USE_URL_SHORTENER | U::COPY_URL_TO_CLIPBOARD).bits();
+    let (mut r, port, _up) = up_rig(F::empty(), cfg, &[], true, |_, _| good("http://h/orig.png"));
+    port.shorten_warns.store(true, Ordering::SeqCst);
+    seed(&r, "/in/a.png", b"x");
+    start(
+        &mut r,
+        1,
+        Some("/in/a.png"),
+        json!({ "job": "FileUpload", "dataType": "image" }),
+    );
+    let t = r.task(1);
+    // The short link is recorded and copied, and the warning is the task's error text
+    assert_eq!(
+        (t.result.shortened_url.as_deref(), t.errors.clone(), r.clip_text()),
+        (
+            Some("http://s.h/warn"),
+            vec!["shortener warning".to_owned()],
+            Some("http://s.h/warn".to_owned())
+        )
+    );
+}
+
+/// Covers: [FS-08-07]
+/// Ported: `UploadResult.IsError` of the original (`Errors.Count > 0 && (!IsURLExpected || string.IsNullOrEmpty(URL))`) and
+/// `isResultError` of `$TS upload-service.ts:455`, over the whole table of its inputs.
+#[test]
+fn an_attempt_is_an_error_only_with_errors_and_either_no_link_expected_or_no_link_given() {
+    // (errors, link, link expected) -> is an error
+    let cases: [(&[&str], Option<&str>, bool, bool); 10] = [
+        // No error: never an error, whatever the link (one of them has no link at all)
+        (&[], None, true, false),
+        (&[], Some("http://h/1"), true, false),
+        (&[], None, false, false),
+        (&[], Some("http://h/1"), false, false),
+        // Errors beside a promised link are warnings
+        (&["w"], Some("http://h/1"), true, false),
+        // Errors and no link, or an empty one, are an error
+        (&["e"], None, true, true),
+        (&["e"], Some(""), true, true),
+        // Errors where no link was promised are an error even beside a link
+        (&["e"], Some("http://h/1"), false, true),
+        (&["e"], None, false, true),
+        // Several errors count like one
+        (&["e1", "e2"], None, true, true),
+    ];
+    // Each row is one attempt and what `is_error` must say about it
+    for (errors, url, url_expected, want) in cases {
+        let attempt = Attempt {
+            url: url.map(str::to_owned),
+            errors: errors.iter().map(|e| (*e).to_owned()).collect(),
+            url_expected,
+            ..Attempt::default()
+        };
+        assert_eq!(
+            attempt.is_error(),
+            want,
+            "errors {errors:?}, link {url:?}, link expected {url_expected}"
         );
     }
 }

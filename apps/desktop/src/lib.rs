@@ -299,6 +299,9 @@ fn show(
         centered: true,
         ..Default::default()
     };
+    // The e2e app on macOS must not take the keyboard from the developer's app when a test launches it
+    #[cfg(all(feature = "e2e", target_os = "macos"))]
+    let native = e2e::launch_without_activation(native);
     let show = ShowIntent::default();
     let app_log = Arc::clone(log);
     // The shell is built inside the window loop; its quit handle comes back here to tell a restart from a quit

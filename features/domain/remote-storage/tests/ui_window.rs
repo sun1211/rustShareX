@@ -7,8 +7,10 @@ mod common;
 
 use common::{Backend, Files};
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
+use serde_json::json;
 use std::sync::Arc;
+use sx_contracts::origin::Origin;
 use sx_feature_remote_storage::ui::RemoteStorageWindow;
 use sx_feature_remote_storage::{REMOTE_STORAGE_EN, RemoteStorage};
 use sx_kernel::KernelBuilder;
@@ -196,4 +198,93 @@ fn copy_url_copies_the_address() {
         h.state().copied,
         vec!["https://cdn.example.com/pics/a.png".to_owned()]
     );
+}
+
+/// Sends one request to the kernel behind the window, as a button elsewhere in the app would.
+fn request(h: &mut Harness<'_, Rig>, command: &str, params: serde_json::Value) {
+    let k = &mut h.state_mut().k;
+    k.dispatch_as(Origin::Ui, command, params).unwrap();
+    k.settle().unwrap();
+}
+
+/// Whether the widget `id` is enabled in the accessibility tree.
+fn is_enabled(h: &Harness<'_, Rig>, id: &str) -> bool {
+    !h.get_by(|n| n.author_id() == Some(id))
+        .accesskit_node()
+        .is_disabled()
+}
+
+/// Covers: [S-DEST-07][F-T-31] a window opened again lists the folder again, so what changed on the server while it was closed shows
+/// Ports: `$TS` `remote-storage-browser.tsx` (the window lists the providers each time it mounts)
+#[test]
+fn a_window_opened_again_lists_the_folder_again() {
+    let mut h = harness();
+    // 1. Opened by a request: the folder is listed
+    request(&mut h, "remote_storage.open_window", json!({ "open": true }));
+    h.run_steps(8);
+    assert_eq!(rows(&h), 4);
+    // 2. Closed, and a file arrives on the server meanwhile
+    request(&mut h, "remote_storage.open_window", json!({ "open": false }));
+    h.state()
+        .files
+        .lock()
+        .unwrap()
+        .insert("/pics/new.txt".into(), Some(b"N".to_vec()));
+    // 3. Opened again: the new file is listed
+    request(&mut h, "remote_storage.open_window", json!({ "open": true }));
+    h.run_steps(8);
+    assert_eq!(rows(&h), 5, "the listing of the first opening is still shown");
+}
+
+/// Covers: [S-DEST-07][F-T-31] the row menu lists View for every file but enables it for pictures only
+/// Ports: `$TS` `renderMenu` (View is enabled for `!isDirectory && isImageName`)
+#[test]
+fn view_is_enabled_for_a_picture_and_disabled_for_a_text_file() {
+    // Row 2 is the picture a.png: View works, as do the other entries of a file
+    let mut picture = harness();
+    secondary(&mut picture, "s-rs-row-2");
+    assert!(has(&picture, "s-rs-act-view") && is_enabled(&picture, "s-rs-act-view"));
+    assert!(is_enabled(&picture, "s-rs-act-download"));
+    // Row 3 is the text file z.txt: View is listed but greyed out (a fresh window, the first menu would cover this row)
+    let mut text = harness();
+    secondary(&mut text, "s-rs-row-3");
+    assert!(has(&text, "s-rs-act-view") && !is_enabled(&text, "s-rs-act-view"));
+    assert!(is_enabled(&text, "s-rs-act-copyurl"));
+}
+
+/// Covers: [S-DEST-07][F-T-31] a double click on the name of a folder opens it
+/// Ports: `$TS` `remote-storage-browser.tsx` (`onDoubleClick` of the row opens a folder)
+#[test]
+fn a_double_click_on_the_name_of_a_folder_opens_it() {
+    // The harness runs one frame per event; a short frame keeps the two clicks inside egui's double click delay (0.3 s)
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(900.0, 600.0))
+        .with_step_dt(0.02)
+        .build_ui_state(|ui, rig: &mut Rig| rig.frame(ui), Rig::new());
+    h.input_mut().focused = true;
+    h.run_steps(8);
+    // The pointer rests on the name text itself, as the E2E case does, then clicks it twice
+    h.get_by_label("old").hover();
+    h.run_steps(2);
+    let name = h.get_by_label("old");
+    name.click();
+    name.click();
+    h.run_steps(8);
+    // The folder `old` holds b.png only
+    assert!(h.query_by_label("b.png").is_some());
+    assert_eq!(rows(&h), 1);
+}
+
+/// Covers: [S-DEST-07][F-T-31] Enter in the create prompt makes the folder like OK does
+/// Ports: `$TS` `cov` case "Create folder: Enter in the prompt" (`destinations.test.ts` :338)
+#[test]
+fn enter_in_the_create_prompt_makes_the_folder() {
+    let mut h = harness();
+    click(&mut h, "s-rs-create");
+    assert!(has(&h, "s-rs-prompt-create-input"));
+    // The box has the focus on open, so Enter reaches it
+    h.key_press(egui::Key::Enter);
+    h.run_steps(8);
+    assert!(h.state().files.lock().unwrap().contains_key("/pics/New folder"));
+    assert!(!has(&h, "s-rs-prompt-create-input"), "the prompt is still open");
 }

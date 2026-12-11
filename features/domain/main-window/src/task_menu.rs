@@ -15,7 +15,7 @@ const TEXT_EXTENSIONS: [&str; 15] = [
 
 /// Actions the `tasks.action` command cannot run yet: the menu lists them, disabled (`$TS` `PENDING_ACTIONS` plus the
 /// copy entries that need a clipboard picture or file the command does not write yet).
-pub const UNAVAILABLE_ACTIONS: [&str; 24] = [
+pub const UNAVAILABLE_ACTIONS: [&str; 23] = [
     "upload",
     "download",
     "resize-image",
@@ -34,7 +34,6 @@ pub const UNAVAILABLE_ACTIONS: [&str; 24] = [
     "ocr",
     "combine-horizontal",
     "combine-vertical",
-    "show-response",
     "copy-file",
     "copy-image",
     "copy-text",

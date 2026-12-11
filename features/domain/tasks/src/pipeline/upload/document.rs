@@ -5,7 +5,9 @@
 //! `upload-tasks-service.ts` (`taskSettings.uploadSettings`, `taskSettings.advancedSettings`, `application.*`), read here
 //! from the application document in its own spelling (`DefaultTaskSettings.UploadSettings.URLRegexReplace`).
 //!
-//! The destinations (image, text, file) are not read here: [`super::follow_settings`] follows them. The capture file name
+//! The destinations (image, text, file) are not read here, except the image and text file destinations:
+//! [`super::follow_settings`] follows the others. The workflow overrides (`OverrideFTP`, `FTPIndex`,
+//! `OverrideCustomUploader`, `CustomUploaderIndex`) are read here as the task settings' own members. The capture file name
 //! patterns (`NameFormatPattern`, `NameFormatPatternActiveWindow`) belong to the pipeline that names the captures and are
 //! followed here too, and so is the application's `DisableUpload`.
 
@@ -118,6 +120,11 @@ fn clipboard_formats(root: &Value, fallback: &[(String, String)]) -> Vec<(String
         )
 }
 
+/// The path of a member of the task settings themselves (`DefaultTaskSettings`).
+fn task_of(name: &str) -> [&str; 2] {
+    ["DefaultTaskSettings", name]
+}
+
 /// The path of a member of the task settings' upload settings.
 fn upload_of(name: &str) -> [&str; 3] {
     ["DefaultTaskSettings", "UploadSettings", name]
@@ -168,6 +175,16 @@ fn read(root: &Value) -> UploadSettings {
             &["DefaultTaskSettings", "URLSharingServiceDestination"],
             &d.sharing_destination,
         ),
+        // Original: `TaskSettings.OverrideCustomUploader` / `CustomUploaderIndex` / `OverrideFTP` / `FTPIndex` sit on the task
+        // settings themselves, not in the upload or advanced groups; a workflow that overrides picks that uploader and account
+        override_custom_uploader: flag(
+            root,
+            &task_of("OverrideCustomUploader"),
+            d.override_custom_uploader,
+        ),
+        custom_uploader_index: number(root, &task_of("CustomUploaderIndex"), d.custom_uploader_index),
+        override_ftp: flag(root, &task_of("OverrideFTP"), d.override_ftp),
+        ftp_index: number(root, &task_of("FTPIndex"), d.ftp_index),
         use_name_pattern: flag(root, &upload_of("FileUploadUseNamePattern"), d.use_name_pattern),
         name_pattern: text(root, &upload_of("NameFormatPattern"), &d.name_pattern),
         image_extensions: texts(root, &advanced_of("ImageExtensions"), &d.image_extensions),
@@ -195,6 +212,25 @@ fn name_patterns(root: &Value) -> [Option<String>; 2] {
             .and_then(Value::as_str)
             .map(str::to_owned)
     })
+}
+
+/// The file destination of a data type (`ImageFileDestination` or `TextFileDestination`, the one behind "File uploader"),
+/// `None` when the document lacks it.
+fn file_destination_of(root: &Value, member: &str) -> Option<String> {
+    at(root, &task_of(member))
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+}
+
+/// Takes the file destination `member` of the document over into `live` when the document has it and it differs from the last
+/// one followed (a document without it keeps the destination the step holds).
+fn follow_file_destination(config: &Value, previous: Option<&Value>, member: &str, live: &mut String) {
+    // Only a member the document has, and only when it changed since the last reading
+    if let Some(name) = file_destination_of(config, member)
+        && previous.and_then(|p| file_destination_of(p, member)).as_ref() != Some(&name)
+    {
+        *live = name;
+    }
 }
 
 /// Takes the file name patterns of the document over into the pipeline that names the captures (original:
@@ -257,6 +293,10 @@ pub fn follow_document(pipe: &Pipeline, previous: Option<&Value>, config: &Value
         auto_shorten_url_length,
         shortener_destination,
         sharing_destination,
+        override_custom_uploader,
+        custom_uploader_index,
+        override_ftp,
+        ftp_index,
         use_name_pattern,
         name_pattern,
         image_extensions,
@@ -269,6 +309,21 @@ pub fn follow_document(pipe: &Pipeline, previous: Option<&Value>, config: &Value
         show_multi_upload_warning,
         show_before_upload_window,
         clipboard_formats,
+    );
+    // Original: `TaskSettings.GetFileDestinationByDataType` reads `ImageFileDestination` for a picture and `TextFileDestination`
+    // for a text sent through the file uploader. They live inside `destinations`, whose other members the settings view owns,
+    // so only these two follow
+    follow_file_destination(
+        config,
+        previous,
+        "ImageFileDestination",
+        &mut live.destinations.image_file_destination,
+    );
+    follow_file_destination(
+        config,
+        previous,
+        "TextFileDestination",
+        &mut live.destinations.text_file_destination,
     );
     up.configure(live);
 }

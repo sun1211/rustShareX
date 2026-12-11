@@ -14,7 +14,7 @@ use crate::overlay::draw::{DrawInput, build_scene};
 use crate::overlay::hub::{DisplayView, OverlayHub, Session};
 use crate::overlay::layout::{OverlaySpec, pointer_to_virtual, window_rect_points};
 use crate::overlay::state::{
-    Button, Effect, Event, OverlayContext, OverlayState, Phase, Pt, WindowHit, initial_state, reduce,
+    Button, Effect, Event, Mode, OverlayContext, OverlayState, Phase, Pt, WindowHit, initial_state, reduce,
 };
 use crate::ports::Selection;
 use egui::{
@@ -292,7 +292,8 @@ fn show_display(ctx: &Context, window: &mut DisplayWindow, session: &Session, no
         .with_always_on_top();
     let id = ViewportId::from_hash_of(window.name.as_str());
     let mut effects = Vec::new();
-    ctx.show_viewport_immediate(id, builder, |ui, _class| {
+    // Created through `show_immediate`: the overlay opens while the main window is hidden (a capture from the tray)
+    sx_ui_kit::viewport::show_immediate(ctx, id, builder, |ui, _class| {
         // The first frame takes the keyboard focus so keys reach the overlay
         if !window.focused {
             render_focus(ctx, id, window);
@@ -314,7 +315,11 @@ fn run_frame(ui: &mut egui::Ui, window: &mut DisplayWindow, now: f64) -> Vec<Eff
     let spec = window.view.spec.clone();
     let raw = ui.input(|i| i.events.clone());
     // The open text box and the toolbar own the events that are meant for them
-    let kept = events_for_overlay(&raw, window.text.is_some(), window.toolbar_rect);
+    let kept = events_for_overlay(
+        &raw,
+        window.text.is_some(),
+        get_blocking_toolbar(window.state.mode, window.toolbar_rect),
+    );
     let events = map_events(
         &kept,
         &|p| to_virtual(&spec, origin, p),
@@ -343,6 +348,16 @@ fn run_frame(ui: &mut egui::Ui, window: &mut DisplayWindow, now: f64) -> Vec<Eff
 /// Whether `p` is on the toolbar drawn last frame.
 fn over_toolbar(rect: Option<egui::Rect>, p: Pos2) -> bool {
     rect.is_some_and(|r| r.contains(p))
+}
+
+/// The toolbar rectangle that holds pointer buttons back from the overlay: none while a selection is being dragged.
+fn get_blocking_toolbar(mode: Mode, toolbar: Option<egui::Rect>) -> Option<egui::Rect> {
+    // Ported: $TS `region-overlay.tsx` `passThrough={mode !== "idle"}`. A drag that ends over the bar lets the pointer through,
+    // so its release still ends the drag; without this a selection released over the bar is never completed
+    if mode != Mode::Idle {
+        return None;
+    }
+    toolbar
 }
 
 /// The events the overlay itself sees: none while the text box is open, and no pointer button over the toolbar.
@@ -825,6 +840,40 @@ mod tests {
         assert_eq!(events_for_overlay(&raw, false, None).len(), 3);
         // An open text box takes them all
         assert!(events_for_overlay(&raw, true, bar).is_empty());
+    }
+
+    /// Covers: [F-RGN-04] a drag that ends over the toolbar still ends: the bar lets the pointer through while a drag is on
+    #[test]
+    fn a_release_over_the_toolbar_ends_a_drag_in_progress() {
+        let release = egui::Event::PointerButton {
+            pos: pos2(10.0, 110.0),
+            button: egui::PointerButton::Primary,
+            pressed: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let bar = Some(egui::Rect::from_min_max(pos2(0.0, 100.0), pos2(50.0, 130.0)));
+        // Nothing pressed: the bar owns a button over it
+        assert!(
+            events_for_overlay(
+                std::slice::from_ref(&release),
+                false,
+                get_blocking_toolbar(Mode::Idle, bar)
+            )
+            .is_empty()
+        );
+        // A selection or a window press in progress: the release reaches the overlay, whatever it is over
+        for mode in [Mode::Creating, Mode::Moving, Mode::Resizing, Mode::PendingHover] {
+            assert_eq!(
+                events_for_overlay(
+                    std::slice::from_ref(&release),
+                    false,
+                    get_blocking_toolbar(mode, bar)
+                )
+                .len(),
+                1,
+                "{mode:?}"
+            );
+        }
     }
 
     /// Covers: [F-RGN-01] the published state line names the selection, pointer, mode and hovered window

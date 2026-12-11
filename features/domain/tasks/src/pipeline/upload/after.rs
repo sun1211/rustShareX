@@ -111,11 +111,13 @@ pub(super) fn run(
 
 /// Takes the shortener's URL; its errors are the task's errors.
 fn absorb_shortened(done: &mut Finished, attempt: Attempt) {
-    // Only a worked attempt with a URL replaces the link.
-    match attempt.url.filter(|u| !u.is_empty()) {
-        Some(url) if attempt.errors.is_empty() => done.shortened = Some(url),
-        _ => done.errors.extend(attempt.errors),
+    // Original: `Info.Result.ShortenedURL = result.ShortenedURL; Info.Result.Errors.Add(result.Errors)` (`$TS` "shorten-url"):
+    // a link the shortener gave is kept even when it reported an error beside it; an empty one never replaces the field
+    if let Some(url) = attempt.url.filter(|u| !u.is_empty()) {
+        done.shortened = Some(url);
     }
+    // The shortener's errors always join the task's
+    done.errors.extend(attempt.errors);
 }
 
 /// The text for a port failure of a kind of destination.

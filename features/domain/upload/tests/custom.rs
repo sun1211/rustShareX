@@ -506,3 +506,80 @@ fn the_syntax_test_applies_the_expression_to_the_response_and_shows_engine_error
     // 3. An empty expression shows nothing
     assert_eq!(s.test_syntax("{}", ""), "");
 }
+
+/// An engine whose answers carry a link together with an error text (a warning beside a link, as Imgur's kept first refusal
+/// after its own token refresh and retry), or an error without any link.
+struct WarningEngine {
+    /// The link of the answers.
+    url: &'static str,
+}
+
+impl UploadEngine for WarningEngine {
+    fn upload(&self, _request: &UploadRequest<'_>) -> Result<EngineResult, String> {
+        Ok(EngineResult {
+            url: self.url.into(),
+            errors: vec!["token refreshed after a refusal".into()],
+            response_text: "R".into(),
+        })
+    }
+    fn shorten(&self, _url: &str, _settings: &Value) -> Result<EngineResult, String> {
+        self.upload(&UploadRequest {
+            data_type: "text",
+            file_name: "",
+            bytes: &[],
+            settings: &Value::Null,
+        })
+    }
+    fn share(&self, _url: &str, _settings: &Value) -> Result<EngineResult, String> {
+        self.shorten("", &Value::Null)
+    }
+}
+
+/// The service over a default uploaders document and [`WarningEngine`] with this link, with the one uploader of [`SXCU`].
+fn warning_service(url: &'static str) -> CustomUploaderService {
+    let store = Arc::new(MemoryStore::new(
+        sx_config::default_value("UploadersConfig").unwrap(),
+    ));
+    let service = CustomUploaderService::new(
+        store,
+        Arc::new(WarningEngine { url }),
+        Arc::new(SeededRandom::new(1)),
+        "21.0.0",
+    );
+    service.import_files(&[file("a.sxcu", SXCU)]);
+    service
+}
+
+/// Covers: [F-CU-11][S-CU-01]
+/// Ported: `CustomUploaderSettingsViewModel.TestAsync` of the original (`result.IsError ? "Test failed." : "Test completed."`, with
+/// `UploadResult.IsError` = errors and (no link expected or no link)): errors beside a link are a warning, the test completed.
+/// The `$TS` `outcomeOf` (`errors.length > 0 ? "failed" : "completed"`) fails any error; the original wins (RD6).
+#[test]
+fn a_test_with_errors_beside_a_link_completes() {
+    let outcome =
+        warning_service("https://host/x.png").test(DestinationFlag::ImageUploader, 0, None, None, &base());
+    // The link and the warning are both shown, and the status is the original's "Test completed."
+    assert_eq!(
+        (outcome.status, outcome.url.as_str(), outcome.errors),
+        (
+            TestStatus::Completed,
+            "https://host/x.png",
+            vec!["token refreshed after a refusal".to_owned()]
+        )
+    );
+}
+
+/// Covers: [F-CU-11][S-CU-01]
+/// Ported: the same original rule, the failure branch: an error and no link back is an error, "Test failed.".
+#[test]
+fn a_test_with_errors_and_no_link_fails() {
+    let outcome = warning_service("").test(DestinationFlag::ImageUploader, 0, None, None, &base());
+    assert_eq!(
+        (outcome.status, outcome.url.as_str(), outcome.errors),
+        (
+            TestStatus::Failed,
+            "",
+            vec!["token refreshed after a refusal".to_owned()]
+        )
+    );
+}

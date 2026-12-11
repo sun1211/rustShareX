@@ -18,7 +18,7 @@ use sx_kernel::{
     Command, CommandError, CommandMeta, Ctx, Feature, FeatureKind, InstallError, Installer, KernelBuilder,
 };
 use sx_platform::fake::{LaunchCall, RecordingLauncher};
-use sx_platform::history_db::HistoryItem;
+use sx_platform::history_db::{HistoryDb, HistoryFilter, HistoryItem};
 use sx_shell::intents::{Intent, Intents};
 use sx_shell::windows::{WindowContent, WindowCx};
 use sx_ui_kit::theme::{Accent, Mode, Theme};
@@ -80,6 +80,8 @@ struct Rig {
     window: Box<dyn WindowContent>,
     k: TestKernel,
     launcher: RecordingLauncher,
+    /// The history database the kernel writes to, kept to read back what a prompt saved.
+    db: Arc<dyn HistoryDb>,
     copied: Vec<String>,
     theme: Theme,
     i18n: I18n,
@@ -135,6 +137,7 @@ impl Rig {
         ] {
             p.history.add(&row).unwrap();
         }
+        let db = Arc::clone(&p.history);
         let k = TestKernel::with(KernelBuilder::new().add(Settings(config)).add(History::new(&p)))
             .platform(p)
             .start()
@@ -153,6 +156,7 @@ impl Rig {
             window,
             k,
             launcher,
+            db,
             copied: Vec::new(),
             theme: Theme::new(Mode::Dark, Accent::default_accent()),
             i18n,
@@ -333,6 +337,28 @@ fn tag_rename_and_delete_ask_first() {
     click(&mut h, "s-hist-act-delete");
     click(&mut h, "s-hist-prompt-delete-ok");
     assert_eq!(rows(&h), 2);
+}
+
+/// Covers: [F-HIST-06] Enter in the tag prompt saves the tag like Save does (`$TS` `PromptModal`: `onEnter={confirm}`)
+#[test]
+fn enter_in_the_tag_prompt_saves_the_tag() {
+    let mut h = harness(false);
+    secondary_click(&mut h, "s-hist-row-0");
+    click(&mut h, "s-hist-act-edittag");
+    assert!(has(&h, "s-hist-prompt-tag-input"));
+    type_into(&mut h, "s-hist-prompt-tag-input", "work");
+    // Enter, not the Save button
+    h.key_press(Key::Enter);
+    h.run_steps(8);
+    assert!(!has(&h, "s-hist-prompt-tag-input"), "the prompt is still open");
+    // The row (notes.txt, newest first) carries the typed tag in the database
+    let rows = h.state().db.query(&HistoryFilter::default()).unwrap();
+    let tagged: Vec<_> = rows
+        .iter()
+        .filter(|r| r.item.tags.get("Tag") == Some(&Some("work".to_owned())))
+        .map(|r| r.item.file_name.as_str())
+        .collect();
+    assert_eq!(tagged, ["notes.txt"]);
 }
 
 /// Covers: [F-HIST-01] keys act on the selection; typing in the search box does not trigger them

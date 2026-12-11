@@ -68,6 +68,37 @@ impl Action {
     }
 }
 
+/// Extensions of the pictures View can open (`$TS` `IMAGE_EXTENSIONS`).
+const IMAGE_EXTENSIONS: [&str; 6] = ["png", "jpg", "jpeg", "gif", "bmp", "webp"];
+
+/// Whether `item` is a picture: a file whose last extension is one of [`IMAGE_EXTENSIONS`] (`$TS` `isImageName`).
+fn is_image(item: &RemoteItem) -> bool {
+    // A folder is never a picture, whatever its name ends with
+    if item.is_directory {
+        return false;
+    }
+    // The text after the last dot, compared without regard to case; a name without a dot has no extension
+    item.name
+        .rsplit_once('.')
+        .is_some_and(|(_, extension)| IMAGE_EXTENSIONS.contains(&extension.to_lowercase().as_str()))
+}
+
+/// Whether the menu entry `action` works on `item` (`None` is the empty area): View opens pictures only, the other
+/// entries `actions_for` lists always work (`$TS` `renderMenu`).
+pub fn is_enabled(action: Action, item: Option<&RemoteItem>) -> bool {
+    // One rule per entry that has a condition
+    match action {
+        Action::View => item.is_some_and(is_image),
+        Action::Download
+        | Action::Upload
+        | Action::CreateFolder
+        | Action::Rename
+        | Action::Delete
+        | Action::OpenUrl
+        | Action::CopyUrl => true,
+    }
+}
+
 /// The menu entries of a click on `item` (`None` is the empty area).
 pub fn actions_for(item: Option<&RemoteItem>) -> Vec<Action> {
     // The empty area only adds things

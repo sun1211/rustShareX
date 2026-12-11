@@ -773,6 +773,62 @@ fn kernel_actions_open_copy_and_delete() {
     assert!(r.state().queue.records.is_empty());
 }
 
+/// Covers: [F-TASK-27] [S-DEST-05]
+/// Ports: `$TS` `task-actions-service.test.ts` "opens the response window of the task" and `response-window.tsx` (`onOpenResponseUrl`
+/// opens the URL the response came from, not the task's result URL)
+#[test]
+fn kernel_show_response_opens_the_window_of_the_task_and_open_response_url_opens_the_address_it_answered_from()
+ {
+    let mut r = rig();
+    // One task whose destination answered (status, address, headers), one that has no response at all
+    exec(&r.reg, "answered", |_, _| {
+        let mut rep = StepReport::done();
+        rep.patch.url = Some("https://x/a.png".to_owned());
+        rep.patch.response_status = Some(200);
+        rep.patch.response_url = Some("https://api.example/upload".to_owned());
+        rep.patch.response_headers = vec![("content-type".to_owned(), "application/json".to_owned())];
+        rep
+    });
+    exec(&r.reg, "bare", |_, _| StepReport::done());
+    let answered = r.add(&["answered"]);
+    let bare = r.add(&["bare"]);
+    r.k.settle().unwrap();
+    let act = |r: &mut Rig, action: &str, id: u64| -> Value {
+        let out =
+            r.k.dispatch_as(
+                Origin::Ui,
+                "tasks.action",
+                json!({ "action": action, "ids": [id] }),
+            )
+            .unwrap()
+            .output;
+        r.k.settle().unwrap();
+        out
+    };
+    // 1. The patch reached the task
+    let record = r.state().queue.get(TaskId(answered)).unwrap().clone();
+    assert_eq!(
+        (
+            record.result.response_status,
+            record.result.response_url.as_deref(),
+            record.result.response_headers.len()
+        ),
+        (Some(200), Some("https://api.example/upload"), 1)
+    );
+    // 2. Show response opens the window for the task, also for a task that has no response (the window says so)
+    assert_eq!(act(&mut r, "show-response", answered)["done"], true);
+    assert_eq!(r.state().ui.response_task, Some(answered));
+    assert_eq!(act(&mut r, "show-response", bare)["done"], true);
+    assert_eq!(r.state().ui.response_task, Some(bare));
+    // 3. Open response URL goes to the OS with the address the response came from; a task without one opens nothing
+    assert_eq!(act(&mut r, "open-response-url", answered)["done"], true);
+    assert_eq!(act(&mut r, "open-response-url", bare)["reason"], "not-applicable");
+    assert_eq!(
+        r.launcher.calls(),
+        [LaunchCall::Url("https://api.example/upload".into())]
+    );
+}
+
 /// Covers: [F-TASK-26]
 /// Ports: `$TS` `task-actions-service.ts` `copy-image-dimensions`: "width x height" of the picture file
 #[test]

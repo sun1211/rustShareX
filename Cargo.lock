@@ -6465,6 +6465,7 @@ dependencies = [
  "sx-stitching",
  "sx-tools-data",
  "sx-uploaders",
+ "winit",
  "zip",
 ]
 
@@ -7538,11 +7539,13 @@ name = "sx-feature-upload"
 version = "0.0.0"
 dependencies = [
  "egui",
+ "egui_kittest",
  "getrandom 0.4.3",
  "serde",
  "serde_json",
  "sx-config",
  "sx-contracts",
+ "sx-feature-upload",
  "sx-http-codec",
  "sx-kernel",
  "sx-platform",

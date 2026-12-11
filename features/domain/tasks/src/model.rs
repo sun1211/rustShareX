@@ -204,6 +204,12 @@ pub struct Patch {
     pub host: Option<String>,
     /// The destination's raw response text (shown by the response window).
     pub response: Option<String>,
+    /// The HTTP status of the destination's last response (the response window's status line).
+    pub response_status: Option<u16>,
+    /// The URL that response came from.
+    pub response_url: Option<String>,
+    /// That response's headers in order (the response window redacts the credentials when it shows them).
+    pub response_headers: Vec<(String, String)>,
     /// The after-upload window is to open for this result.
     pub show_window: Option<bool>,
     /// A URL was promised (errors are then forgiven when it exists).
@@ -304,6 +310,12 @@ pub struct ResultInfo {
     pub host: Option<String>,
     /// The destination's raw response text.
     pub response: Option<String>,
+    /// The HTTP status of the destination's last response.
+    pub response_status: Option<u16>,
+    /// The URL that response came from.
+    pub response_url: Option<String>,
+    /// That response's headers in order.
+    pub response_headers: Vec<(String, String)>,
     /// The after-upload window is to open for this result (`AfterUploadTasks.ShowAfterUploadWindow`).
     pub show_window: bool,
     /// The uploaded picture's size in pixels, when the after-upload window is to open for a picture.

@@ -221,7 +221,7 @@ fn hide_main_window(first: &mut Session) {
 
 /// Covers: [F-APP-02][FS-01-04] a second launch WITH arguments only brings forward a main window that is already visible
 /// Ported: $TS app-service.ts `planSecondLaunch` (`activateWindow: !hasArguments || state.mainWindowVisible`)
-/// BUG (red until fixed): the Rust receiver (apps/desktop/src/lib.rs) asks to show the main window on every second launch.
+/// Was red until fixed: the Rust receiver (apps/desktop/src/lib.rs) asked to show the main window on every second launch.
 /// The argument is a job that opens no window (`-StopUploads`), so only the window rule is under test.
 /// Not covered: the tray refresh of `planSecondLaunch` (`refreshTray: !hasArguments && state.showTray`).
 #[test]
@@ -255,8 +255,9 @@ fn a_second_launch_with_arguments_leaves_a_hidden_main_window_hidden() {
 
 /// Covers: [F-APP-02][FS-01-04][FS-09-13] a second launch with an uploader file over a hidden main window asks its question and the app keeps running
 /// Ported: $TS single-instance.ts `second-instance` + app-service.ts `planSecondLaunch` (the question box is its own window in `$TS`)
-/// BUG (red until fixed): the first instance panics ("egui backend is implemented incorrectly - the user callback was never
-/// called", exit code 101) when the question window opens while the main window is hidden.
+/// Was red until fixed: the first instance panicked ("egui backend is implemented incorrectly - the user callback was never
+/// called", exit code 101) when the question window opened while the main window was hidden. The window now opens through
+/// `sx_ui_kit::viewport::show_immediate`.
 #[test]
 fn a_second_launch_with_an_uploader_file_over_a_hidden_main_window_asks_its_question_and_the_app_keeps_running()
  {

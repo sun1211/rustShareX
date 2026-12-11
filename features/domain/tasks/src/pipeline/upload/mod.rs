@@ -42,6 +42,12 @@ pub struct Attempt {
     pub deletion_url: Option<String>,
     /// The raw response text.
     pub response: Option<String>,
+    /// The HTTP status of the response (`$TS` `responseInfo.statusCode`).
+    pub response_status: Option<u16>,
+    /// The URL the response came from.
+    pub response_url: Option<String>,
+    /// The headers of the response in order.
+    pub response_headers: Vec<(String, String)>,
     /// Error texts; an attempt without any worked.
     pub errors: Vec<String>,
     /// Whether the destination promises a link (`IsURLExpected`); email, a Dropbox without sharing and the like do not.
@@ -56,6 +62,9 @@ impl Default for Attempt {
             thumbnail_url: None,
             deletion_url: None,
             response: None,
+            response_status: None,
+            response_url: None,
+            response_headers: Vec::new(),
             errors: Vec::new(),
             url_expected: true,
         }

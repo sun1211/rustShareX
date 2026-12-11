@@ -3,6 +3,7 @@ cmd-remote_storage-load = Load a remote folder
 cmd-remote_storage-loaded = Remote folder loaded
 cmd-remote_storage-act = Change a remote file
 cmd-remote_storage-acted = Remote change finished
+rs-title = ShareX - Remote Storage Browser
 rs-provider = Provider
 rs-create-folder = Create folder
 rs-upload = Upload

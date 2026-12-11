@@ -12,7 +12,7 @@ use super::render::{
 };
 use crate::model::{BrowserColumn, RemoteItem, child_path, filter_items, parent_folder, sort_items};
 use crate::state::RemoteState;
-use egui::Ui;
+use egui::{Ui, ViewportCommand};
 use serde_json::json;
 use sx_contracts::message::MessageArg;
 use sx_contracts::origin::Origin;
@@ -49,6 +49,18 @@ impl Prompt {
     }
 }
 
+/// Sends the window title only when the OS window does not show it yet: every viewport command asks egui for another
+/// frame, so a title sent on every frame would keep the window from ever going idle.
+fn send_title(ctx: &egui::Context, title: String) {
+    // The title the OS window had when this pass began (also right after a window was reopened)
+    let shown = ctx.input(|i| i.viewport().title.clone());
+    // A window that already shows the title needs no command
+    if shown.as_deref() == Some(title.as_str()) {
+        return;
+    }
+    ctx.send_viewport_cmd(ViewportCommand::Title(title));
+}
+
 /// A request to the kernel.
 fn run(cmd: &str, params: serde_json::Value) -> Intent {
     Intent::Run(Request::new(cmd, Origin::Ui).params(params))
@@ -69,7 +81,8 @@ pub struct RemoteStorageWindow {
     input: String,
     note: Option<String>,
     problem: Option<String>,
-    started: bool,
+    // The open request (`RemoteState::seq`) the folder was last listed for; none before the first listing
+    listed_for: Option<u64>,
     seen_seq: u64,
     seen_url: u64,
 }
@@ -360,11 +373,12 @@ impl RemoteStorageWindow {
         render_delete_prompt(ui, draw, delete_key(item, probe), &item.name)
     }
 
-    /// Lists the folder on the first frame after the window opened.
-    fn begin(&mut self, cx: &mut WindowCx<'_>) {
-        // Only the first frame asks
-        if !self.started {
-            self.started = true;
+    /// Lists the folder on the first frame after each opening of the window: the window's content outlives its OS window,
+    /// so a reopening (a new open request, counted by `seq`) must list again, as `$TS` does when the window mounts.
+    fn begin(&mut self, cx: &mut WindowCx<'_>, state: &RemoteState) {
+        // Only a frame of an opening that was not listed yet asks
+        if self.listed_for != Some(state.seq) {
+            self.listed_for = Some(state.seq);
             self.load(cx, json!({}));
         }
     }
@@ -398,12 +412,14 @@ impl WindowContent for RemoteStorageWindow {
             .get::<RemoteState>()
             .map(|s| (*s).clone())
             .unwrap_or_default();
-        self.begin(cx);
+        self.begin(cx, &state);
         self.follow_store(cx, &state);
         let draw = Draw {
             theme: cx.theme,
             i18n: cx.i18n,
         };
+        // The window carries the design's title (S-DEST-07), not its kind id
+        send_title(ui.ctx(), cx.i18n.tr("rs.title"));
         let items = self.visible(&state);
         let current = state
             .providers
@@ -430,8 +446,10 @@ impl WindowContent for RemoteStorageWindow {
                 state.providers.is_empty(),
             );
         } else {
-            let menu =
-                |index: Option<usize>| menu_labels(&draw, &actions_for(index.and_then(|i| items.get(i))));
+            let menu = |index: Option<usize>| {
+                let item = index.and_then(|i| items.get(i));
+                menu_labels(&draw, &actions_for(item), item)
+            };
             let events = render_rows(ui, &draw, &items, selected, &menu);
             self.apply_rows(&events, &items, cx, &state);
         }

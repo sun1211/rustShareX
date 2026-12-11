@@ -540,9 +540,11 @@ fn render_two_factor_dialog(ui: &mut Ui, draw: &Draw<'_>, code: &mut String) -> 
             width: 380.0,
         };
         let response = text_field(ui, draw.theme, &field, code);
+        // Enter ends the line edit and takes its focus; this is read before the focus request below, which would give the
+        // focus back at once and hide that the box lost it
+        let entered = response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
         // The box takes the focus on open
         response.request_focus();
-        let entered = response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
         let filled = !code.trim().is_empty();
         // Enter in the box sends the code like OK does
         let sent = entered && filled;

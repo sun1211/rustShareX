@@ -382,6 +382,18 @@ impl Queue {
         if let Some(v) = &p.response {
             rec.result.response = Some(v.clone());
         }
+        // The status, the address and the headers of that response (a patch without them leaves the earlier ones).
+        if p.response_status.is_some() {
+            rec.result.response_status = p.response_status;
+        }
+        // The address the response came from.
+        if let Some(v) = &p.response_url {
+            rec.result.response_url = Some(v.clone());
+        }
+        // The headers of the response.
+        if !p.response_headers.is_empty() {
+            rec.result.response_headers.clone_from(&p.response_headers);
+        }
         // Whether the after-upload window opens.
         if let Some(v) = p.show_window {
             rec.result.show_window = v;

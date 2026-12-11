@@ -22,6 +22,7 @@ pub mod png;
 pub mod screens;
 pub mod service_hosts;
 pub mod session;
+pub mod sftp_host;
 pub mod upload_suites;
 pub mod visual;
 

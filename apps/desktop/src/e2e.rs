@@ -13,6 +13,22 @@ use sx_kernel::Dispatcher;
 use sx_platform::tray::TrayMenuItem;
 use sx_shell::{QuitIntent, ViewportKind};
 
+/// Launch options of the e2e app on macOS: the app does not make itself the active app when it starts.
+///
+/// winit calls `activateIgnoringOtherApps(true)` once the event loop is up (`app_state.rs`, default of
+/// `activate_ignoring_other_apps`), which takes the keyboard from the developer's own app on every test launch. The tests
+/// drive the app over the control channel, so it never needs the OS focus; its windows still open on screen.
+#[cfg(target_os = "macos")]
+pub fn launch_without_activation(mut options: eframe::NativeOptions) -> eframe::NativeOptions {
+    use winit::platform::macos::EventLoopBuilderExtMacOS as _;
+    // eframe hands the event loop builder to this hook before it builds the loop
+    options.event_loop_builder = Some(Box::new(|builder| {
+        // `false` leaves the app inactive when another app is the active one
+        builder.with_activate_ignoring_other_apps(false);
+    }));
+    options
+}
+
 /// A tray row as JSON: id, translated label, enabled and the nested rows (no actions, nothing user-supplied).
 pub fn tray_rows_json(items: &[TrayMenuItem]) -> Value {
     Value::Array(
@@ -165,13 +181,28 @@ fn window_shot(ctx: Context, params: &Value) -> Option<Result<Value, String>> {
         // Tell the caller which viewport is unplaced
         return Some(Err(format!("viewport `{name}` has no window rectangle")));
     };
+    // The level the app gave the window, to put it back after the shot
+    let level = ctx.viewport_for(id, |viewport| viewport.builder.window_level);
     // The shot is a crop of the screen, so any window on top of this one (an IDE, a terminal) would be in it:
-    // raise the window first and give the OS time to restack
-    ctx.send_viewport_cmd_to(id, eframe::egui::ViewportCommand::Focus);
+    // float the window above the other apps' windows and give the OS time to restack. `Focus` would do the same but
+    // also make the test app the active app, which takes the keyboard from the developer's own app (and the e2e build
+    // drops every `Focus`, see `sx_control::bridge`); a floating level does not activate anything
+    ctx.send_viewport_cmd_to(
+        id,
+        eframe::egui::ViewportCommand::WindowLevel(eframe::egui::WindowLevel::AlwaysOnTop),
+    );
     std::thread::sleep(std::time::Duration::from_millis(400));
     let request = sx_platform::capture::DisplayCaptureRequest::default();
     // Capture every display, then crop the window out of the one that holds it
-    let frames = match capturer.capture_displays(&request, &sx_contracts::cancel::CancelToken::default()) {
+    let captured = capturer.capture_displays(&request, &sx_contracts::cancel::CancelToken::default());
+    // The picture is taken (or failed): the window goes back to the level the app gave it, so a window that floats by
+    // design (a pin, the viewer) keeps floating and every other one stops
+    ctx.send_viewport_cmd_to(
+        id,
+        eframe::egui::ViewportCommand::WindowLevel(level.unwrap_or(eframe::egui::WindowLevel::Normal)),
+    );
+    // Only a successful capture has frames to crop from
+    let frames = match captured {
         Ok(frames) => frames,
         // A failed capture is reported as is
         Err(error) => return Some(Err(error.to_string())),

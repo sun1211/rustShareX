@@ -71,6 +71,19 @@ fn the_custom_uploader_settings_window_is_a_kind_with_its_root_class_and_size() 
     assert_eq!(kind.default_size(), (1120, 760));
 }
 
+/// Covers: [S-DEST-05][S-DEST-07][F-APP-01] the response window opens 820 × 600 and the remote storage browser 1000 × 650.
+#[test]
+fn the_response_window_and_the_remote_storage_browser_open_at_their_designed_sizes() {
+    // Spec: S-DEST-05 "Window": "ShareX - Response", 820 × 600 (the minimum 620 × 440 is Stage F F1)
+    let response = ViewportKind::from_id("response").expect("the kind is registered");
+    assert_eq!(response.root_a11y_id(), "s-dest-05");
+    assert_eq!(response.default_size(), (820, 600));
+    // Spec: S-DEST-07 "Window": "ShareX - Remote Storage Browser", 1000 × 650 (the minimum 760 × 480 is Stage F F1)
+    let browser = ViewportKind::from_id("remote-storage").expect("the kind is registered");
+    assert_eq!(browser.root_a11y_id(), "s-dest-07");
+    assert_eq!(browser.default_size(), (1000, 650));
+}
+
 /// Covers: [F-APP-01] `?window=<kind>` picks the kind; anything else is the main window.
 #[test]
 fn search_string_picks_the_kind() {

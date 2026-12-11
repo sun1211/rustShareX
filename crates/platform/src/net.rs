@@ -142,6 +142,20 @@ pub struct SftpAccount {
 pub trait SftpClient: Send + Sync {
     /// Connects; a host whose key differs from the remembered one is `Permission`.
     fn connect(&self, account: &SftpAccount, cancel: &dyn Cancel) -> PlatformResult<Box<dyn RemoteSession>>;
+
+    /// The fingerprint of the host key the server shows (`SHA256:` and the unpadded base64, as `ssh-keygen -l` prints it),
+    /// from the key exchange alone: the connection is refused before any login, so no credential is sent. An unreachable
+    /// host is `Io`; the host and port are checked first (`Invalid`).
+    fn host_key(&self, account: &SftpAccount, cancel: &dyn Cancel) -> PlatformResult<String>;
+
+    /// Connects accepting exactly the host key `trusted` (a fingerprint the user approved, as [`Self::host_key`] returns it)
+    /// and not the client's own remembered key; a server that shows another key is `Permission` before any login.
+    fn connect_trusting(
+        &self,
+        account: &SftpAccount,
+        trusted: &str,
+        cancel: &dyn Cancel,
+    ) -> PlatformResult<Box<dyn RemoteSession>>;
 }
 
 /// A file attached to a mail.

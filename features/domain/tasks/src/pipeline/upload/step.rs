@@ -15,8 +15,9 @@ use std::time::Duration;
 use sx_contracts::flags::{AfterCaptureTasks, AfterUploadTasks};
 use sx_contracts::ids::TaskId;
 use sx_pipeline_plan::{
-    DataType, TaskJob, UploadBlockReason, UploadDecision, data_type_by_extension, is_upload_allowed,
-    is_url_expected_after_upload, needs_large_file_warning, plan_retries, prepare_upload_file_name,
+    DataType, FILE_UPLOADER, TaskJob, UploadBlockReason, UploadDecision, data_type_by_extension,
+    is_upload_allowed, is_url_expected_after_upload, needs_large_file_warning, plan_retries,
+    prepare_upload_file_name,
 };
 
 /// The step executor.
@@ -44,6 +45,18 @@ impl StepExecutor for UploadStep {
         // The after-upload flags the user chose for this run (quick task menu, after-capture window) win over the settings'
         if let Some(flags) = self.pipe.after_upload_for(cx.task) {
             s.after_upload = flags.bits();
+        }
+        // Debug ▸ Test file upload: the picture goes through the file uploader to the file destination of the defaults
+        // (Original: `UploadImage(Logo, ImageDestination.FileUploader, DefaultTaskSettings.FileDestination)`; `$TS`
+        // `testImageSettings(defaults, true)`). Only this run's copy of the settings changes.
+        if cx
+            .payload
+            .get("viaFileDestination")
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+        {
+            s.destinations.image_destination = FILE_UPLOADER.to_owned();
+            s.destinations.image_file_destination = s.destinations.file_destination.clone();
         }
         // The after-capture flag of this run asks for the destination window (`$TS` `decodeAfterCaptureFlags(..).has("ShowBeforeUploadWindow")`)
         match self.pipe.run_flags_for(cx.task) {
@@ -123,15 +136,27 @@ impl StepExecutor for UploadStep {
             let mut report = StepReport::fail(first);
             // The response of a failed upload is what the response window explains it with
             report.patch.response = attempt.response.clone();
+            // With the status, the address and the headers it came with
+            report.patch.response_status = attempt.response_status;
+            report.patch.response_url.clone_from(&attempt.response_url);
+            report
+                .patch
+                .response_headers
+                .clone_from(&attempt.response_headers);
             report.errors = attempt.errors.iter().skip(1).cloned().collect();
             // Later errors travel in the report; the first one is the failure text.
             return report;
         }
-        // 7. A worked upload without a URL is a failure of its own.
+        // 7. Original: `WorkerTask.ThreadDoWork` runs the after-upload steps only when `IsURLExpected && !IsError`. A destination
+        // that promises no link (Email, a Dropbox without sharing) ends quietly: no "URL is empty." and no after-upload step.
+        if !attempt.url_expected {
+            return without_link(destination, attempt);
+        }
+        // 8. A worked upload that promised a link and gave none is a failure of its own.
         let Some(url) = attempt.url.clone().filter(|u| !u.is_empty()) else {
             return StepReport::fail("URL is empty.");
         };
-        // 8. The after-upload steps on the URL.
+        // 9. The after-upload steps on the URL.
         let file_path = cx.file_path;
         let done = after::run(
             &self.up,
@@ -153,6 +178,10 @@ impl StepExecutor for UploadStep {
         report.patch.shortened_url = done.shortened;
         report.patch.thumbnail_url = attempt.thumbnail_url;
         report.patch.response = attempt.response;
+        // The response window's status line, address and headers
+        report.patch.response_status = attempt.response_status;
+        report.patch.response_url = attempt.response_url;
+        report.patch.response_headers = attempt.response_headers;
         report.patch.deletion_url = attempt.deletion_url;
         report.patch.host = Some(destination);
         // A file named by the pattern shows that name in the task list, as `$TS` `info.fileName` does
@@ -219,6 +248,25 @@ fn stopped(message: &str) -> StepReport {
     if !message.is_empty() {
         report.status_text = Some(message.to_owned());
     }
+    report
+}
+
+/// The end of an upload whose destination promises no link: what it returned stays on the task, nothing follows it, and the
+/// missing link is no error (Original: `UploadResult.IsURLExpected = false`; `$TS` `info.result.urlExpected = false`).
+fn without_link(destination: String, attempt: Attempt) -> StepReport {
+    let mut report = StepReport::done();
+    // Whatever the destination did return is recorded as it came (a link that was not promised may still be there)
+    report.patch.url = attempt.url;
+    report.patch.thumbnail_url = attempt.thumbnail_url;
+    report.patch.response = attempt.response;
+    // The response window's status line, address and headers
+    report.patch.response_status = attempt.response_status;
+    report.patch.response_url = attempt.response_url;
+    report.patch.response_headers = attempt.response_headers;
+    report.patch.deletion_url = attempt.deletion_url;
+    report.patch.host = Some(destination);
+    // The task shows no link and expects none
+    report.patch.url_expected = Some(false);
     report
 }
 

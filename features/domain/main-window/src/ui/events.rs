@@ -8,7 +8,9 @@ use super::model::{MainData, TaskView};
 use crate::shortcuts::Shortcut;
 use serde_json::{Value, json};
 use sx_contracts::origin::Origin;
-use sx_menu_model::{CatalogEntry, ExtraTool, MenuAction, MenuNode, SettingsWindow, setting_writes};
+use sx_menu_model::{
+    CatalogEntry, DebugCommand, ExtraTool, MenuAction, MenuNode, SettingsWindow, setting_writes,
+};
 use sx_shell::intents::{Intent, Intents};
 use sx_shell::kinds::ViewportKind;
 
@@ -231,7 +233,7 @@ fn menu_intent(action: &MenuAction) -> Option<Intent> {
         MenuAction::ShowAbout => Some(Intent::OpenViewport(ViewportKind::About)),
         // Settings windows go through `menu_intents`, which can add a command before the window
         MenuAction::OpenWindow { .. } => None,
-        MenuAction::Debug { .. } => Some(Intent::OpenViewport(ViewportKind::DebugLog)),
+        MenuAction::Debug { command } => Some(debug_intent(*command)),
         MenuAction::ShowMainWindow => Some(Intent::OpenViewport(ViewportKind::Main)),
         // A window or monitor picked from the Capture menu; the capture feature supplies the default settings.
         MenuAction::CaptureWindow { window_id } => Some(run_request(
@@ -268,6 +270,22 @@ fn menu_intent(action: &MenuAction) -> Option<Intent> {
         | MenuAction::SetImageEffectPreset { .. }
         | MenuAction::SetToolVisible { .. }
         | MenuAction::Exit => None,
+    }
+}
+
+/// The intent of a Debug entry: the log opens its window, every test sends through the tasks feature's own command.
+fn debug_intent(command: DebugCommand) -> Intent {
+    // One arm per entry of the Debug menu
+    match command {
+        DebugCommand::ShowLog => Intent::OpenViewport(ViewportKind::DebugLog),
+        // Original: `MainWindowIntegration.Execute` TestImageUpload ... TestUrlSharing, named as the menu names them
+        DebugCommand::TestImageUpload
+        | DebugCommand::TestTextUpload
+        | DebugCommand::TestFileUpload
+        | DebugCommand::TestUrlShortener
+        | DebugCommand::TestUrlSharing => {
+            run_request("tasks.debug_test", &json!({ "command": command.name() }))
+        }
     }
 }
 

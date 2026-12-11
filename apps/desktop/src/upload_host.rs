@@ -106,6 +106,9 @@ fn attempt_of(outcome: Outcome) -> Attempt {
         thumbnail_url: outcome.thumbnail_url,
         deletion_url: outcome.deletion_url,
         response: outcome.response,
+        response_status: outcome.response_status,
+        response_url: outcome.response_url,
+        response_headers: outcome.response_headers,
         errors: outcome.errors,
         url_expected: outcome.url_expected,
     }
@@ -128,12 +131,13 @@ impl UploadPort for DesktopUploads {
     fn upload(&self, request: &UploadRequest, cancel: &dyn Cancel) -> Result<Attempt, UploadError> {
         // The task's stop token goes down to the HTTP client, so Stop ends the request in flight
         self.engine
-            .upload(
+            .upload_overriding(
                 &request.destination,
                 &request.file_name,
                 &request.data,
-                request.custom_uploader_index,
+                (request.custom_uploader_index, request.ftp_index),
                 cancel,
+                None,
             )
             .map(attempt_of)
             .map_err(error_of)
@@ -147,11 +151,11 @@ impl UploadPort for DesktopUploads {
     ) -> Result<Attempt, UploadError> {
         // The destination tells its link through `early` as soon as it knows it, while the request is still running
         self.engine
-            .upload_early(
+            .upload_overriding(
                 &request.destination,
                 &request.file_name,
                 &request.data,
-                request.custom_uploader_index,
+                (request.custom_uploader_index, request.ftp_index),
                 cancel,
                 Some(early),
             )

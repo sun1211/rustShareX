@@ -527,15 +527,21 @@ impl Shell {
                 .with_inner_size([w as f32, h as f32]);
             // The content may ask for a borderless or always-on-top window
             let builder = windows.configure(kind, builder);
-            ctx.show_viewport_immediate(ViewportId::from_hash_of(kind.id()), builder, |ui, _class| {
-                let mut cx = WindowCx {
-                    theme,
-                    view: &view,
-                    i18n,
-                    intents,
-                };
-                windows.show(kind, ui, &mut cx);
-            });
+            // The window is created through `show_immediate`, which also works while the main window is hidden
+            sx_ui_kit::viewport::show_immediate(
+                ctx,
+                ViewportId::from_hash_of(kind.id()),
+                builder,
+                |ui, _class| {
+                    let mut cx = WindowCx {
+                        theme,
+                        view: &view,
+                        i18n,
+                        intents,
+                    };
+                    windows.show(kind, ui, &mut cx);
+                },
+            );
         }
     }
 
@@ -580,13 +586,19 @@ impl Shell {
             .with_title(prompts_view::get_prompt_title(&self.i18n, &prompt.kind))
             .with_inner_size(get_prompt_size(prompt.size));
         let (theme, i18n, intents) = (&self.theme, &self.i18n, &mut self.intents);
-        ctx.show_viewport_immediate(ViewportId::from_hash_of("dialog"), builder, |ui, _class| {
-            let event = prompts_view::render_prompt(ui, theme, i18n, &prompt);
-            // The user's answer is applied by the next logic phase
-            if let Some(event) = event {
-                intents.push(get_prompt_intent(prompt.id, event));
-            }
-        });
+        // The dialog window is created through `show_immediate` too, so a question can open while the main window is hidden
+        sx_ui_kit::viewport::show_immediate(
+            ctx,
+            ViewportId::from_hash_of("dialog"),
+            builder,
+            |ui, _class| {
+                let event = prompts_view::render_prompt(ui, theme, i18n, &prompt);
+                // The user's answer is applied by the next logic phase
+                if let Some(event) = event {
+                    intents.push(get_prompt_intent(prompt.id, event));
+                }
+            },
+        );
     }
 
     /// One whole frame outside eframe (tests and the control channel's headless mode).

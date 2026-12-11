@@ -196,6 +196,17 @@ struct Server {
     dirs: BTreeSet<String>,
 }
 
+/// How a connect judges the host key the server shows.
+#[derive(Clone, Copy)]
+enum HostKeyCheck<'a> {
+    /// FTP: no host key.
+    None,
+    /// SFTP: the first key is remembered, a later different one is refused (X9).
+    FirstUse,
+    /// SFTP: exactly the fingerprint the user approved.
+    Approved(&'a str),
+}
+
 /// Fake FTP and SFTP servers sharing one directory tree per host; SFTP trusts host keys on first use (X9).
 #[derive(Clone, Default)]
 pub struct FakeRemoteServers {
@@ -243,7 +254,7 @@ impl FakeRemoteServers {
         host: &str,
         password: &str,
         cancel: &dyn Cancel,
-        sftp: bool,
+        check: HostKeyCheck<'_>,
     ) -> PlatformResult<Box<dyn RemoteSession>> {
         // A cancelled connect never reaches the server.
         if cancel.is_cancelled() {
@@ -254,18 +265,30 @@ impl FakeRemoteServers {
         let server = servers
             .get(host)
             .ok_or_else(|| PlatformError::Io(format!("cannot reach {host}")))?;
-        // SFTP: remember the key the first time, refuse a different one later.
-        if sftp {
-            let mut known = lock(&self.known_hosts);
-            // Compare the shown key with the remembered one.
-            match known.get(host) {
-                Some(key) if *key != server.host_key => {
-                    // A changed key is treated as a possible man-in-the-middle.
-                    return Err(PlatformError::Permission(format!("host key of {host} changed")));
+        // The key check of the handshake, by the way the caller wants it done.
+        match check {
+            // FTP shows no host key.
+            HostKeyCheck::None => {}
+            // SFTP: remember the key the first time, refuse a different one later.
+            HostKeyCheck::FirstUse => {
+                let mut known = lock(&self.known_hosts);
+                // Compare the shown key with the remembered one.
+                match known.get(host) {
+                    Some(key) if *key != server.host_key => {
+                        // A changed key is treated as a possible man-in-the-middle.
+                        return Err(PlatformError::Permission(format!("host key of {host} changed")));
+                    }
+                    Some(_) => {}
+                    None => {
+                        known.insert(host.to_owned(), server.host_key.clone());
+                    }
                 }
-                Some(_) => {}
-                None => {
-                    known.insert(host.to_owned(), server.host_key.clone());
+            }
+            // SFTP after the user approved a key: only that key passes and the remembered one is not asked.
+            HostKeyCheck::Approved(approved) => {
+                // Another key than the approved one is refused before any login.
+                if approved != server.host_key {
+                    return Err(PlatformError::Permission(format!("host key of {host} changed")));
                 }
             }
         }
@@ -284,7 +307,7 @@ impl FakeRemoteServers {
 
 impl FtpClient for FakeRemoteServers {
     fn connect(&self, account: &FtpAccount, cancel: &dyn Cancel) -> PlatformResult<Box<dyn RemoteSession>> {
-        self.open(&account.host, &account.password, cancel, false)
+        self.open(&account.host, &account.password, cancel, HostKeyCheck::None)
     }
 }
 
@@ -294,7 +317,34 @@ impl SftpClient for FakeRemoteServers {
             &account.host,
             account.password.as_deref().unwrap_or_default(),
             cancel,
-            true,
+            HostKeyCheck::FirstUse,
+        )
+    }
+
+    fn host_key(&self, account: &SftpAccount, cancel: &dyn Cancel) -> PlatformResult<String> {
+        // A cancelled look never reaches the server.
+        if cancel.is_cancelled() {
+            // Stop before the key exchange.
+            return Err(PlatformError::Cancelled);
+        }
+        // The key the server shows; the remembered key is neither read nor changed and no login is tried.
+        lock(&self.servers)
+            .get(&account.host)
+            .map(|server| server.host_key.clone())
+            .ok_or_else(|| PlatformError::Io(format!("cannot reach {}", account.host)))
+    }
+
+    fn connect_trusting(
+        &self,
+        account: &SftpAccount,
+        trusted: &str,
+        cancel: &dyn Cancel,
+    ) -> PlatformResult<Box<dyn RemoteSession>> {
+        self.open(
+            &account.host,
+            account.password.as_deref().unwrap_or_default(),
+            cancel,
+            HostKeyCheck::Approved(trusted),
         )
     }
 }

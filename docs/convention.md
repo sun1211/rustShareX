@@ -508,6 +508,12 @@ architect §13 lists the Contracts. Rules:
   personal folder.
 - Bug fixes add a regression test in the lowest layer where the bug lives, starting with a comment naming the bug.
 - Test hooks are env vars read only in the composition root of the **e2e build**; release builds do not contain them.
+- **E2E runs must not take the developer's keyboard.** The e2e app launches without activating itself (macOS: winit's
+  `activate_ignoring_other_apps(false)`, set in `e2e::launch_without_activation`), and the control bridge drops every
+  `ViewportCommand::Focus` before eframe applies it, because winit turns `Focus` into an app activation. The tests never
+  need the OS focus: the bridge reports every window as focused and `ui.blur` simulates a blur. Windows may still appear
+  on screen. A visual crop that needs a window above the other apps' windows raises it with the always-on-top level, not
+  with `Focus`. The normal build is unchanged: it activates and focuses as before.
 - Keep `apps/desktop/tests/e2e/E2E-REPORT.md` in sync: when an E2E or visual case is added, changed, removed or re-run,
   update its entry and the latest result (pass/fail, date).
 

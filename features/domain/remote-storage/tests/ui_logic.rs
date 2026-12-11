@@ -5,8 +5,8 @@
 
 use sx_feature_remote_storage::model::{BrowserColumn, RemoteItem};
 use sx_feature_remote_storage::ui::logic::{
-    Action, NameError, Status, actions_for, can_go_up, date_text, delete_key, next_sort, status_of, up_path,
-    valid_name,
+    Action, NameError, Status, actions_for, can_go_up, date_text, delete_key, is_enabled, next_sort,
+    status_of, up_path, valid_name,
 };
 
 fn file(name: &str) -> RemoteItem {
@@ -42,6 +42,25 @@ fn the_menu_offers_what_the_clicked_row_allows() {
     assert!(on_folder.contains(&Action::Rename) && on_folder.contains(&Action::Delete));
     // The empty area only creates and uploads
     assert_eq!(actions_for(None), vec![Action::Upload, Action::CreateFolder]);
+}
+
+/// Covers: [F-T-31]
+/// Ports: `$TS` `renderMenu`: View is enabled for `!isDirectory && isImageName(name)`, every other entry listed is enabled
+#[test]
+fn view_is_enabled_for_pictures_only() {
+    // The six picture extensions, in any case, enable View
+    for name in ["a.png", "a.JPG", "a.jpeg", "a.gif", "a.bmp", "A.WebP"] {
+        assert!(is_enabled(Action::View, Some(&file(name))), "{name}");
+    }
+    // A text file, a name without an extension and a folder named like a picture do not
+    for item in [file("a.txt"), file("png"), file("a.png.bak"), folder("x.png")] {
+        assert!(!is_enabled(Action::View, Some(&item)), "{}", item.name);
+    }
+    // The empty area has no file to view
+    assert!(!is_enabled(Action::View, None));
+    // The other entries do not depend on the file's name
+    assert!(is_enabled(Action::Download, Some(&file("a.txt"))));
+    assert!(is_enabled(Action::CopyUrl, Some(&file("a.txt"))));
 }
 
 /// Covers: [F-T-31]

@@ -778,8 +778,10 @@ impl CustomUploaderService {
         // One arm per case
         match result {
             Ok(r) => TestOutcome {
-                // Any error makes the test fail
-                status: if r.errors.is_empty() {
+                // Original: `result.IsError ? "Test failed." : "Test completed."`, `IsError` = errors and no link back: errors
+                // beside a link are a warning. DEVIATION: `EngineResult` has no `IsURLExpected`, so a result that promised no
+                // link is judged as one that did (a link beside its errors completes)
+                status: if r.errors.is_empty() || !r.url.is_empty() {
                     TestStatus::Completed
                 } else {
                     TestStatus::Failed

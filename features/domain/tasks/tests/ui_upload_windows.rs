@@ -236,6 +236,39 @@ fn url_error_shows_only_for_typed_unsupported_text() {
     assert!(h.get_by_label("Upload").accesskit_node().is_disabled());
 }
 
+/// Types `text` into the URL field (it takes the focus first, as a click does) and presses Enter.
+fn type_url_and_press_enter(h: &mut Harness<'static, (Url, I18n, Theme)>, text: &str) {
+    // Focus the field and type, then press Enter and let the window answer
+    h.get_by(|n| n.author_id() == Some("s-upl-url-input")).focus();
+    h.get_by(|n| n.author_id() == Some("s-upl-url-input"))
+        .type_text(text);
+    h.run();
+    h.key_press(egui::Key::Enter);
+    h.run();
+}
+
+/// Covers: [F-UP-15][S-UPL-02] Enter in the URL field submits a supported URL like Upload does
+/// Ports: `$TS` `UrlUploadWindow` (`onEnter={submit}`, `submit` answers only when the URL is valid)
+#[test]
+fn enter_in_the_url_field_submits_a_supported_url() {
+    let mut h = url(UrlPurpose::Upload, "");
+    h.run();
+    type_url_and_press_enter(&mut h, "https://example.com/a.png");
+    assert_eq!(
+        h.state().0.answers,
+        [UrlAnswer::Submit("https://example.com/a.png".into())]
+    );
+}
+
+/// Covers: [F-UP-15][S-UPL-02] Enter does nothing for an unsupported URL (`$TS`: "Enter does nothing")
+#[test]
+fn enter_in_the_url_field_does_nothing_for_an_unsupported_url() {
+    let mut h = url(UrlPurpose::Upload, "");
+    h.run();
+    type_url_and_press_enter(&mut h, "not a url");
+    assert_eq!(h.state().0.answers, []);
+}
+
 /// Covers: [F-UP-17][S-UPL-03] Shorten URL has its own texts and returns the URL on Shorten
 #[test]
 fn shorten_url_has_its_own_action() {

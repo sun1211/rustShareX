@@ -120,9 +120,9 @@ default in `crates/shell/src/kinds.rs`. Screens drawn inside another window have
 | S-DEST-02 | OAuth authorization (loopback listener) | see spec | `settings/destinations/editors.tsx` | — | inside parent | **missing** |
 | S-DEST-03 | Send email | 620×480 | `upload/option-windows.tsx` | — | inside parent | **missing** |
 | S-DEST-04 | YouTube video options | 600×460 | `upload/option-windows.tsx` | — | inside parent | **missing** |
-| S-DEST-05 | Upload response | 820×600 | `upload/response-window.tsx` | `domain/tasks/ui/upload_shell.rs` | 640×480 | built, E2E |
+| S-DEST-05 | Upload response | 820×600 | `upload/response-window.tsx` | `domain/tasks/ui/upload_shell.rs` | 820×600 | built, E2E |
 | S-DEST-06 | Select (custom uploader `{select:…}` prompt) | see spec | `dialogs/parser-select.tsx` | — | inside parent | **missing** |
-| S-DEST-07 | Remote storage browser | 1000×650 | `tools/remote-storage/remote-storage-browser.tsx` | `domain/remote-storage/ui/window.rs` | 900×600 | built, no E2E |
+| S-DEST-07 | Remote storage browser | 1000×650 | `tools/remote-storage/remote-storage-browser.tsx` | `domain/remote-storage/ui/window.rs` | 1000×650 | built, no E2E |
 | S-CU-01 | Custom uploader settings | 1120×760 | `settings/custom-uploaders/custom-uploader-settings.tsx`<br>`settings/custom-uploaders/variable-field.tsx` | — | inside parent | **missing** |
 | S-CU-01a | Test URL syntax overlay | — | `settings/custom-uploaders/custom-uploader-settings.tsx` | — | inside parent | **missing** |
 | S-ED-01 | Editor window and editor view | see spec | `editor/background/background-panel.tsx`<br>`editor/canvas/editor-canvas.tsx` | — | 1200×800 | built, E2E |
@@ -326,6 +326,11 @@ Legend used in every diagram below: `✓` works today · `~` built but not prove
 ### Stage A · A trustworthy baseline (do first, ½ day)
 
 Status 2026-12-05: A1–A4 done (A4: 8 visual tests not verified), B1–B6 done; C–F not started.
+
+Status 2026-12-11: C1–C6 done (`cargo xtask ci`: every gate green; E2E 747 results, the only failures are 4 visual
+tests that compare against Rust's own baselines on this display: `s_cap_01`, `s_ed_07`, `s_pin_01`, `s_view_01`).
+Owner decision: Stage F (layout matches Electron / `docs/design/v2/sharex-design.html`, judged by window size and
+region placement plus an owner-signed side-by-side sheet, not the 0.2 % pixel rule) runs next, before Stage D.
 
 Stage A touches the developer pipeline, not the app:
 

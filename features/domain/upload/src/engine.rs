@@ -43,6 +43,12 @@ pub struct Outcome {
     pub deletion_url: Option<String>,
     /// The raw response text.
     pub response: Option<String>,
+    /// The HTTP status of the last response (`ResponseInfo.StatusCode`).
+    pub response_status: Option<u16>,
+    /// The URL the last response came from (`ResponseInfo.ResponseURL`).
+    pub response_url: Option<String>,
+    /// The headers of the last response in order.
+    pub response_headers: Vec<(String, String)>,
     /// The error texts; an outcome without any worked.
     pub errors: Vec<String>,
     /// Whether the destination promises a link (`IsURLExpected`); the pipeline forgives errors beside a link only when it does.
@@ -288,10 +294,33 @@ impl UploadServices {
         cancel: &dyn Cancel,
         early: Option<&dyn Fn(&str)>,
     ) -> Result<Outcome, Refused> {
-        let extra: Vec<(&str, String)> = custom_index
+        // No FTP override: the account selected in the settings is used
+        self.upload_overriding(id, file_name, bytes, (custom_index, None), cancel, early)
+    }
+
+    /// [`Self::upload_early`] for a task that overrides the custom uploader (`OverrideCustomUploader`, `CustomUploaderIndex`)
+    /// and/or the FTP account (`OverrideFTP`, `FTPIndex`); `overrides` is `(custom uploader index, FTP account index)`.
+    pub fn upload_overriding(
+        &self,
+        id: &str,
+        file_name: &str,
+        bytes: &[u8],
+        overrides: (Option<i64>, Option<i64>),
+        cancel: &dyn Cancel,
+        early: Option<&dyn Fn(&str)>,
+    ) -> Result<Outcome, Refused> {
+        let (custom_index, ftp_index) = overrides;
+        // The settings this run reads on top of the document
+        let mut extra: Vec<(&str, String)> = custom_index
             .map(|i| ("CustomUploaderIndex", i.to_string()))
             .into_iter()
             .collect();
+        // Original: `FTPFileUploaderService`: `OverrideFTP` takes the account `FTPIndex` instead of the selected one; the FTP
+        // destination reads `FTPIndex` and clamps it into the list
+        if let Some(index) = ftp_index {
+            extra.push(("FTPIndex", index.to_string()));
+        }
+        // A file destination takes the bytes, a link destination cannot
         self.run(id, &extra, cancel, early, |entry, env| match entry.action {
             Action::File(run) => Some(run(env, file_name, bytes)),
             // A link destination cannot take a file
@@ -515,6 +544,17 @@ fn outcome_of(result: &UploadResult) -> Outcome {
         thumbnail_url: result.thumbnail_url.clone().filter(|u| !u.is_empty()),
         deletion_url: result.deletion_url.clone().filter(|u| !u.is_empty()),
         response: result.response.clone(),
+        // The status line, the address and the headers come from the last response, when the destination got one
+        response_status: result.response_info.as_ref().map(|info| info.status_code),
+        response_url: result
+            .response_info
+            .as_ref()
+            .map(|info| info.response_url.clone()),
+        response_headers: result
+            .response_info
+            .as_ref()
+            .map(|info| info.headers.clone())
+            .unwrap_or_default(),
         errors,
         url_expected: result.is_url_expected,
     }

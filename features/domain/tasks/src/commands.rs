@@ -2,6 +2,7 @@
 //! effects.
 
 pub mod clipboard_text;
+pub mod debug_test;
 pub mod image_upload;
 
 use crate::actions;
@@ -14,6 +15,7 @@ use crate::state::{
     TaskStatusChanged, TasksDeps, TasksEnv, TasksState,
 };
 use clipboard_text::{ClipboardTextSettings, TextAction, text_action, wrap_custom_text};
+use debug_test::{DebugTest, TEST_TEXT, TEST_URL};
 use image_upload::{after_capture_of, processes_images};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -488,13 +490,15 @@ fn reserve_task_id(ctx: &mut Ctx) -> Result<u64, CommandError> {
 
 /// Starts an image task on a picture the user asked to upload. With `process` (the job's task settings, when it asks for the
 /// image pipeline) the picture runs the after-capture tasks of those settings like a capture does (original: `RunImageTask`;
-/// `$TS` `runImageTask`); without it only the upload runs (encode, then upload).
+/// `$TS` `runImageTask`); without it only the upload runs (encode, then upload). `payload` is what the steps read of the
+/// task (`Null` for none).
 fn start_picture_task(
     ctx: &mut Ctx,
     d: &TasksDeps,
     image: RgbaImage,
     (job, file_name): (&str, &str),
     process: Option<&Value>,
+    payload: Value,
 ) -> Result<(), CommandError> {
     // The pixels go to the pipeline's slot under the task's id before the task exists
     let id = reserve_task_id(ctx)?;
@@ -517,6 +521,7 @@ fn start_picture_task(
         id: "tasks.add".into(),
         params: json!({
             "id": id, "job": job, "dataType": "image", "fileName": file_name, "volatile": true, "plan": plan,
+            "payload": payload,
         }),
     });
     Ok(())
@@ -552,7 +557,14 @@ fn upload_file(
             .and_then(|bytes| sx_codecs::decode_image(&bytes, true).ok())
     {
         // The picture runs the image pipeline instead of the file upload
-        return start_picture_task(ctx, d, image, ("", actions::base_name(path)), Some(settings));
+        return start_picture_task(
+            ctx,
+            d,
+            image,
+            ("", actions::base_name(path)),
+            Some(settings),
+            Value::Null,
+        );
     }
     ctx.enqueue(upload_file_request(path, batch));
     Ok(())
@@ -867,6 +879,18 @@ command!(
     }
 );
 
+/// The task that shares `url` with the URL sharing service: it uploads nothing and ends without a toast.
+fn share_url_request(url: &str) -> CommandRequest {
+    CommandRequest {
+        id: "tasks.add".into(),
+        params: json!({
+            "job": "ShareUrl", "dataType": "text", "fileName": "url",
+            "plan": { "fixed": [{ "kind": "upload", "args": null }] },
+            "payload": { "job": "ShareUrl", "url": url },
+        }),
+    }
+}
+
 /// What the clipboard holds, in the original's order: picture, files, text.
 fn snapshot(d: &TasksDeps) -> ClipboardSnapshot {
     // A picture first
@@ -921,7 +945,14 @@ command!(
                     .task_settings
                     .as_ref()
                     .filter(|s| processes_images(s, "ProcessImagesDuringClipboardUpload"));
-                start_picture_task(ctx, &d, image, ("ClipboardUpload", "clipboard"), process)?;
+                start_picture_task(
+                    ctx,
+                    &d,
+                    image,
+                    ("ClipboardUpload", "clipboard"),
+                    process,
+                    Value::Null,
+                )?;
             }
             ClipboardSnapshot::Files(files) => {
                 // Each file uploads on its own
@@ -947,14 +978,7 @@ command!(
                         params: json!({ "file": text.trim() }),
                     },
                     // The URL goes to the sharing service: a share task uploads nothing and ends without a toast
-                    TextAction::ShareUrl => CommandRequest {
-                        id: "tasks.add".into(),
-                        params: json!({
-                            "job": "ShareUrl", "dataType": "text", "fileName": "url",
-                            "plan": { "fixed": [{ "kind": "upload", "args": null }] },
-                            "payload": { "job": "ShareUrl", "url": text.trim() },
-                        }),
-                    },
+                    TextAction::ShareUrl => share_url_request(text.trim()),
                     // The folder is indexed by the indexer and its text uploaded
                     TextAction::IndexFolder => CommandRequest {
                         id: "tools.indexer.index".into(),
@@ -975,6 +999,52 @@ command!(
                 return Err(CommandError::InvalidParams(
                     "the clipboard has nothing to upload".to_owned(),
                 ));
+            }
+        }
+        Ok(())
+    }
+);
+
+/// Params of `tasks.debug_test`.
+#[derive(Deserialize, Serialize)]
+pub struct DebugTestParams {
+    /// The Debug ▸ Test entry.
+    pub command: DebugTest,
+}
+
+command!(
+    DebugTestUpload,
+    "tasks.debug_test",
+    DebugTestParams,
+    meta_ui("cmd.tasks.debug_test"),
+    |ctx, p| {
+        // Original: `MainWindowIntegration.Execute`; the tests send through the normal upload tasks, so the chosen
+        // destinations are what the user checks
+        match p.command {
+            // The fixed text goes through the text job
+            DebugTest::TestTextUpload => ctx.enqueue(CommandRequest {
+                id: "tasks.job_text".into(),
+                params: json!({ "file": TEST_TEXT }),
+            }),
+            // The website link goes through the shorten job
+            DebugTest::TestUrlShortener => ctx.enqueue(CommandRequest {
+                id: "tasks.job_shorten".into(),
+                params: json!({ "file": TEST_URL }),
+            }),
+            // The website link goes to the sharing service
+            DebugTest::TestUrlSharing => ctx.enqueue(share_url_request(TEST_URL)),
+            DebugTest::TestImageUpload | DebugTest::TestFileUpload => {
+                let d = deps(ctx)?;
+                let logo = debug_test::logo().map_err(|e| CommandError::InvalidParams(format!("{e:?}")))?;
+                // Only "Upload image to host" runs: no save, no copy, no windows (`$TS` `testImageSettings`)
+                let only_upload = json!({ "AfterCaptureJob": "UploadImageToHost" });
+                // The file test sends the same picture through the file uploader (the upload step reads this member)
+                let payload = if p.command == DebugTest::TestFileUpload {
+                    json!({ "viaFileDestination": true })
+                } else {
+                    Value::Null
+                };
+                start_picture_task(ctx, &d, logo, ("", "logo"), Some(&only_upload), payload)?;
             }
         }
         Ok(())
@@ -1410,6 +1480,17 @@ fn act(
         "open-shortened-url" => open(ctx, some(&first.result.shortened_url).map(Launch::Url)),
         "open-thumbnail-url" => open(ctx, some(&first.result.thumbnail_url).map(Launch::Url)),
         "open-deletion-url" => open(ctx, some(&first.result.deletion_url).map(Launch::Url)),
+        // The response window's "Open response URL": the URL the destination's last response came from
+        "open-response-url" => open(ctx, some(&first.result.response_url).map(Launch::Url)),
+        // The response window opens for the task, also when it has no response (the window says so; `$TS` `showResponse`)
+        "show-response" => match ctx.write::<TasksState, _>(|s| {
+            s.ui.response_task = Some(first.id.0);
+            s.revision += 1;
+        }) {
+            Ok(()) => ActionOutput::ok(),
+            // Without the tasks state the host has no response window, the answer of a host without the hook
+            Err(_) => ActionOutput::no("not-available-yet"),
+        },
         "open-file" => open(ctx, some(&first.file_path).map(Launch::Path)),
         "open-thumbnail-file" => open(ctx, some(&first.result.thumbnail_path).map(Launch::Path)),
         "open-folder" => open(ctx, some(&first.file_path).map(Launch::Reveal)),
@@ -1597,6 +1678,7 @@ pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     ins.command::<JobUrl>()?;
     ins.command::<JobClipboard>()?;
     ins.command::<JobClipboardViewer>()?;
+    ins.command::<DebugTestUpload>()?;
     ins.command::<PromptAnswer>()?;
     ins.command::<ShowResponse>()?;
     // The buttons of the completion toast

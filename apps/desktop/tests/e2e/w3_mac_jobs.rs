@@ -581,6 +581,10 @@ ported! {
     index_folder: "IndexFolder" => |s: &mut Session, f: &Fixture, job| {
         // The folder dialog answers with the fixture folder; the index file task completes
         answer(s, "folder", &f.files)?;
+        // The index is uploaded as text (original `UploadManager.IndexFolder`): the destinations go to the mock host, as
+        // the `$TS` suite's `beforeAll` (`useMockUploader`) sets them for every check
+        mock_answers(s);
+        upload_to_mock(s)?;
         fire(s, job, None)?;
         wait_for(Duration::from_secs(30), "the index task", || task_in(s, "completed"))?;
         Ok(())

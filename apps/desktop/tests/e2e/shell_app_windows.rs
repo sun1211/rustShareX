@@ -10,7 +10,10 @@
 use serde_json::{Value, json};
 use std::sync::OnceLock;
 use std::time::Duration;
-use sx_e2e_client::harness::{wait_for, when_idle};
+use sx_e2e_client::destinations::text_of;
+use sx_e2e_client::harness::{trigger_job, wait_for, when_idle};
+use sx_e2e_client::main_window::tasks_of;
+use sx_e2e_client::mock_http::MockReply;
 use sx_e2e_client::pipeline::{read_clipboard, shell_log};
 use sx_e2e_client::screens::{test_ids_in, texts_in};
 use sx_e2e_client::session::{FileSession, Session, SessionOptions, run_test};
@@ -20,6 +23,10 @@ static APP: FileSession = OnceLock::new();
 /// A second app for the debug log cases: the Debug menu closes when the main window is not focused, and a window opened
 /// by an earlier case (About, Settings) keeps the focus, so these cases never share an app with them.
 static DEBUG_APP: FileSession = OnceLock::new();
+
+/// A third app for the upload case: its uploader library is seeded and the provider hosts answer from the mock host, which
+/// the other cases must not see (a request that reached the host would count against their "nothing is sent").
+static UPLOAD_APP: FileSession = OnceLock::new();
 
 /// The cases share one app and its windows and menus, so they run one at a time.
 static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -33,6 +40,31 @@ fn options() -> SessionOptions {
         app: env!("CARGO_BIN_EXE_sharex-desktop").into(),
         env: vec![("SHAREX_E2E_PERMISSIONS".to_owned(), STUB.to_owned())],
         ..SessionOptions::default()
+    }
+}
+
+/// The host the seeded custom uploader posts to; the app rewrites it to the mock host (`SHAREX_E2E_UPLOAD_SERVER`).
+const UPLOAD_ROUTE: &str = "/__host/uploads.example.test/upload";
+
+/// The line the upload case writes to the log and looks for in the box and in the uploaded text.
+const UPLOAD_LINE: &str = "shell-e2e upload line";
+
+/// The app launch of the upload case: the launch of this file plus a custom text uploader and the provider mock.
+fn upload_options() -> SessionOptions {
+    // The one uploader takes text (the others are listed so the document is a complete one) and is selected for each type
+    let list = json!([{
+        "Version": "17.0.0", "Name": "e2e", "DestinationType": "ImageUploader, TextUploader, FileUploader",
+        "RequestMethod": "POST", "RequestURL": "https://uploads.example.test/upload",
+        "Body": "MultipartFormData", "FileFormName": "file", "URL": "{json:link}"
+    }]);
+    let document = json!({
+        "CustomUploadersList": list,
+        "CustomImageUploaderSelected": 0, "CustomTextUploaderSelected": 0, "CustomFileUploaderSelected": 0
+    });
+    SessionOptions {
+        seed: vec![("UploadersConfig.json".to_owned(), document.to_string())],
+        mock_providers: true,
+        ..options()
     }
 }
 
@@ -268,6 +300,115 @@ fn s_shell_07_c03_s_shell_07_c06_open_log_file_opens_the_log_the_startup_path_li
             Ok(())
         },
     )
+    .unwrap();
+}
+
+/// Covers: [S-SHELL-07][F-UI-05] Upload log asks first (c04); Upload sends the log as a text task (c07)
+/// Ported: $TS shell-app-windows.test.ts "S-SHELL-07.c04 S-SHELL-07.c07". Stronger than the `$TS` case in three places: nothing
+/// reaches the host while the question is open, exactly one request reaches it afterwards and its body holds the logged line,
+/// and the task is a text task in the phase `completed` (the `$TS` case only looks for any completed task). Escape on the
+/// question (S-SHELL-07 a1) is answered with no: no request reaches the host and no task exists afterwards; the upload that
+/// follows on the same window proves the host would have received it.
+#[test]
+fn s_shell_07_c04_s_shell_07_c07_upload_log_asks_first_upload_sends_the_log_as_a_text_task() {
+    run_test(&UPLOAD_APP, &upload_options(), "shell_app_windows", "debug_upload", |s| {
+        let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+        // 1. The mock host is the text uploader: it answers the link, and the text destination is the custom text uploader
+        s.server.reply(
+            &format!("POST {UPLOAD_ROUTE}"),
+            MockReply {
+                body: br#"{"link":"https://cdn.example.test/log.txt"}"#.to_vec(),
+                ..MockReply::default()
+            },
+        );
+        trigger_job(
+            &mut s.client,
+            "settings.set",
+            json!({ "section": "application", "path": "DefaultTaskSettings.TextDestination", "value": "CustomTextUploader" }),
+        )?;
+        // 2. Log a line and open the debug log on it: the box shows the line before the case goes on
+        trigger_job(
+            &mut s.client,
+            "logs.write",
+            json!({ "level": "info", "message": UPLOAD_LINE, "timeMs": 1_765_000_000_000_i64 }),
+        )?;
+        open_debug_log(s)?;
+        wait_for(Duration::from_secs(15), "the logged line in the box", || {
+            let tree = s.client.inspect("debug-log").ok()?;
+            text_of(&tree, "s-debuglog-text")
+                .filter(|shown| shown.contains(UPLOAD_LINE))
+                .map(|_| ())
+        })?;
+        // 3. Upload log… asks first: the confirmation names the risk and nothing has reached the host
+        click(s, "debug-log", "s-debuglog-upload")?;
+        let dialog = drawn(s, "debug-log", "s-debuglog-upload-dialog")?;
+        assert_eq!(
+            text_of(&dialog, "s-debuglog-upload-dialog").as_deref(),
+            Some("Upload debug log?")
+        );
+        // The warning is an unnamed label inside the dialog, so it is found among the texts of the tree
+        let warning = "The debug log can contain sensitive information. Are you sure you want to proceed?";
+        assert!(
+            texts_in(&dialog).iter().any(|text| text == warning),
+            "the warning in {:?}",
+            texts_in(&dialog)
+        );
+        let uploads = |s: &Session| {
+            s.server
+                .received()
+                .into_iter()
+                .filter(|r| r.method == "POST" && r.url == UPLOAD_ROUTE)
+                .collect::<Vec<_>>()
+        };
+        assert!(uploads(s).is_empty(), "an upload reached the host before the answer");
+        // 3b. Escape answers the question with no: the confirmation closes, no request reaches the host and no task is made
+        s.client
+            .call("ui.key", json!({ "key": "Escape", "viewport": "debug-log" }))?;
+        s.client.settle(Duration::from_secs(5))?;
+        wait_for(Duration::from_secs(10), "the confirmation to close on Escape", || {
+            s.client
+                .inspect("debug-log")
+                .ok()
+                .filter(|tree| !test_ids_in(tree).iter().any(|i| i == "s-debuglog-upload-dialog"))
+        })?;
+        when_idle(&mut s.client)?;
+        assert!(
+            uploads(s).is_empty(),
+            "Escape sent the log: {} request(s) reached the host",
+            uploads(s).len()
+        );
+        assert!(
+            tasks_of(&mut s.client)?.is_empty(),
+            "Escape made a task: {:?}",
+            tasks_of(&mut s.client)?
+        );
+        // The same window asks again: the control that the host and the uploader of this case do take an upload (step 4)
+        click(s, "debug-log", "s-debuglog-upload")?;
+        drawn(s, "debug-log", "s-debuglog-upload-dialog")?;
+        // 4. Upload closes the confirmation and a text upload reaches the host
+        click(s, "debug-log", "s-debuglog-upload-confirm")?;
+        wait_for(Duration::from_secs(10), "the confirmation to close", || {
+            s.client
+                .inspect("debug-log")
+                .ok()
+                .filter(|tree| !test_ids_in(tree).iter().any(|i| i == "s-debuglog-upload-dialog"))
+        })?;
+        wait_for(Duration::from_secs(20), "the log upload", || {
+            (!uploads(s).is_empty()).then_some(())
+        })?;
+        when_idle(&mut s.client)?;
+        // 5. Exactly one request reached the host, and its body holds the line the case logged
+        let sent = uploads(s);
+        assert_eq!(sent.len(), 1, "one upload expected: {sent:?}");
+        let body = String::from_utf8_lossy(&sent[0].body).into_owned();
+        assert!(body.contains(UPLOAD_LINE), "the logged line in the body: {body}");
+        // 6. The one task is a text task and it ended completed
+        let tasks = tasks_of(&mut s.client)?;
+        assert_eq!(tasks.len(), 1, "one task expected: {tasks:?}");
+        assert_eq!(tasks[0]["dataType"], json!("text"), "{tasks:?}");
+        assert_eq!(tasks[0]["phase"], json!("completed"), "{tasks:?}");
+        Ok(())
+    })
     .unwrap();
 }
 

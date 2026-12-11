@@ -363,6 +363,19 @@ impl SftpClient for Unsupported {
     fn connect(&self, _: &SftpAccount, _: &dyn Cancel) -> PlatformResult<Box<dyn RemoteSession>> {
         no("upload.sftp")
     }
+
+    fn host_key(&self, _: &SftpAccount, _: &dyn Cancel) -> PlatformResult<String> {
+        no("upload.sftp")
+    }
+
+    fn connect_trusting(
+        &self,
+        _: &SftpAccount,
+        _: &str,
+        _: &dyn Cancel,
+    ) -> PlatformResult<Box<dyn RemoteSession>> {
+        no("upload.sftp")
+    }
 }
 
 impl SmtpClient for Unsupported {
