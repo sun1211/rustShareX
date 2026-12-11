@@ -473,6 +473,85 @@ mod small_hosts {
         )])));
     }
 
+    /// The address the Chevereto upload is sent to when the user configured `upload_url` (one request, answered empty).
+    fn chevereto_request_url(upload_url: &str) -> String {
+        let host = Harness::new(
+            vec![ok("{}")],
+            &[
+                ("CheveretoUploader.UploadURL", upload_url),
+                ("CheveretoUploader.APIKey", "K"),
+            ],
+        );
+        // The answer is not under test here: only the address the request went to
+        let _ = host.run(|env| chevereto::upload(env, "shot.png", b"P"));
+        let sent = host.script.sent();
+        // Exactly one request leaves, so the first record is the upload
+        assert_eq!(sent.len(), 1);
+        sent[0].url.clone()
+    }
+
+    /// Covers: [F-DST-005]
+    #[test]
+    fn chevereto_keeps_the_http_scheme_the_user_typed() {
+        // Original `Chevereto.cs:69` `URLHelpers.FixPrefix(Uploader.UploadURL)`: `http://` is a known prefix (`URLHelpers.cs:47`),
+        // so `FixPrefix` (`URLHelpers.cs:434-437`) leaves the address alone; the address must not be turned into https
+        assert_eq!(
+            chevereto_request_url("http://c.example/api/1/upload"),
+            "http://c.example/api/1/upload"
+        );
+    }
+
+    /// Covers: [F-DST-005]
+    #[test]
+    fn chevereto_keeps_the_https_scheme_the_user_typed() {
+        // `https://` is a known prefix (`URLHelpers.cs:47`): `FixPrefix` returns the address unchanged
+        assert_eq!(
+            chevereto_request_url("https://c.example/api/1/upload"),
+            "https://c.example/api/1/upload"
+        );
+    }
+
+    /// Covers: [F-DST-005]
+    #[test]
+    fn chevereto_adds_https_to_an_address_without_a_scheme() {
+        // `FixPrefix(string url, string prefix = "https://")` (`URLHelpers.cs:434`) adds the default `https://` when `HasPrefix` is false
+        assert_eq!(
+            chevereto_request_url("c.example/api/1/upload"),
+            "https://c.example/api/1/upload"
+        );
+    }
+
+    /// Covers: [F-DST-005]
+    #[test]
+    fn chevereto_recognises_a_known_scheme_whatever_its_letter_case_and_leaves_the_address_as_typed() {
+        // `HasPrefix` compares with `StringComparison.OrdinalIgnoreCase` (`URLHelpers.cs:426`), and `FixPrefix` returns the
+        // original text, so `HTTP://` is neither re-prefixed nor lower-cased
+        assert_eq!(
+            chevereto_request_url("HTTP://c.example/api/1/upload"),
+            "HTTP://c.example/api/1/upload"
+        );
+    }
+
+    /// Covers: [F-DST-005]
+    #[test]
+    fn chevereto_leaves_an_ftp_scheme_as_typed() {
+        // `URLPrefixes` (`URLHelpers.cs:47`) also lists `ftp://`: `FixPrefix` adds nothing to it
+        assert_eq!(
+            chevereto_request_url("ftp://c.example/api/1/upload"),
+            "ftp://c.example/api/1/upload"
+        );
+    }
+
+    /// Covers: [F-DST-005]
+    #[test]
+    fn chevereto_leaves_a_protocol_relative_address_as_typed() {
+        // `URLPrefixes` (`URLHelpers.cs:47`) also lists `//`: `FixPrefix` adds nothing to it
+        assert_eq!(
+            chevereto_request_url("//c.example/api/1/upload"),
+            "//c.example/api/1/upload"
+        );
+    }
+
     /// Covers: [F-DST-002]
     #[test]
     fn imageshack_maps_the_image_and_thumbnail_addresses_an_error_answer_is_reported_with_its_code() {
