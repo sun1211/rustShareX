@@ -7,10 +7,11 @@
 
 use crate::Env;
 use crate::destinations::{
-    ANSWER, EMAIL_FLAGS, Failure, Flag, answers_of, apply_window_flags, destination_of_kind, email_of,
-    exit_code, finish, outputs_json, parse_flags, print_json, read_uploader, run_report, task_settings_of,
+    ANSWER, EMAIL_FLAGS, answers_of, apply_window_flags, destination_of_kind, email_of, exit_code,
+    outputs_json, read_uploader, run_report, task_settings_of,
 };
 use crate::services::{Options, Services};
+use crate::usage::{CliError, CliResult, Flag, parse, print_json};
 use std::io::Write;
 use sx_uploaders::types::UploaderKind;
 
@@ -24,14 +25,8 @@ pub const USAGE: &str = concat!(
     "instead of opened; Email needs --to (or a remembered recipient) and sends the URL. Exit 1 on failure.",
 );
 
-/// Runs the command; the exit code of the finished run.
-pub fn run(args: &[String], env: Env, out: &mut dyn Write, err: &mut dyn Write) -> i32 {
-    let result = execute(args, env, out, err);
-    finish(result, USAGE, err)
-}
-
 /// The steps of one share.
-fn execute(args: &[String], env: Env, out: &mut dyn Write, err: &mut dyn Write) -> Result<i32, Failure> {
+pub fn run(args: &[String], env: Env, out: &mut dyn Write, err: &mut dyn Write) -> CliResult {
     let mut spec = vec![
         Flag::value("service", Some('s')),
         Flag::value("uploader", Some('u')),
@@ -39,17 +34,17 @@ fn execute(args: &[String], env: Env, out: &mut dyn Write, err: &mut dyn Write) 
         ANSWER,
     ];
     spec.extend(EMAIL_FLAGS);
-    let flags = parse_flags(args, &spec)?;
-    let service = flags.text("service");
-    let uploader = flags.text("uploader");
-    let workflow = flags.text("workflow");
+    let flags = parse(args, &spec)?;
+    let service = flags.value("service");
+    let uploader = flags.value("uploader");
+    let workflow = flags.value("workflow");
     // A URL is required (Original: ShareURL ignores an empty one)
     let Some(url) = flags.positionals.first().filter(|url| !url.trim().is_empty()) else {
-        return Err(Failure::Usage("Give the URL to share.".to_owned()));
+        return Err(CliError::Usage("Give the URL to share.".to_owned()));
     };
     // A .sxcu runs without the desktop's settings: it cannot be combined with the settings' choices
     if uploader.is_some() && (service.is_some() || workflow.is_some()) {
-        return Err(Failure::Usage(
+        return Err(CliError::Usage(
             "--uploader cannot be combined with --service or --workflow.".to_owned(),
         ));
     }
@@ -80,12 +75,12 @@ fn execute(args: &[String], env: Env, out: &mut dyn Write, err: &mut dyn Write) 
     let report = run_report(&services, &id, result);
     let opened = services.opened.pages();
     // JSON: the report, the pages to open and the extras
-    if flags.json {
+    if flags.json() {
         let mut document = report.to_json();
         document.insert("opened".to_owned(), opened.into());
         document.insert("service".to_owned(), name.into());
         document.insert("outputs".to_owned(), outputs_json(&services.dialogs.outputs()));
-        print_json(out, document);
+        print_json(out, &serde_json::Value::Object(document));
     } else {
         // The pages a browser would have opened, one per line; the errors go to standard error
         for page in &opened {
@@ -100,7 +95,7 @@ fn execute(args: &[String], env: Env, out: &mut dyn Write, err: &mut dyn Write) 
 }
 
 /// The URL sharing service of the settings' task settings (the default ones, or those of the workflow).
-fn sharing_service_of(services: &Services, workflow: Option<&str>) -> Result<String, Failure> {
+fn sharing_service_of(services: &Services, workflow: Option<&str>) -> Result<String, CliError> {
     let settings = task_settings_of(services, workflow)?;
     Ok(settings
         .as_object()

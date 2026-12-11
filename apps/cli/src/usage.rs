@@ -5,7 +5,7 @@
 
 use crate::{EXIT_FAILED, EXIT_USAGE};
 use std::io::{IsTerminal, Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use sx_platform::fs::FileSystem;
 
 /// Exit code: a named input (file, folder, database) does not exist (`$TS` `EXIT.notFound`).
@@ -116,9 +116,37 @@ impl Args {
             .and_then(|(_, value)| value.as_deref())
     }
 
+    /// Every value of a repeatable flag (`--answer` given twice), in the order given.
+    pub(crate) fn all(&self, name: &str) -> Vec<&str> {
+        self.flags
+            .iter()
+            .filter(|(flag, _)| *flag == name)
+            .filter_map(|(_, value)| value.as_deref())
+            .collect()
+    }
+
     /// True when the flag or switch was given.
     pub(crate) fn has(&self, name: &str) -> bool {
         self.flags.iter().any(|(flag, _)| *flag == name)
+    }
+
+    /// A numeric flag (`$TS` `numberFlag`): the fallback when absent, a usage error when the text is no number.
+    pub(crate) fn number(&self, name: &str, fallback: f64) -> Result<f64, CliError> {
+        // Not given keeps the default
+        let Some(raw) = self.value(name) else {
+            return Ok(fallback);
+        };
+        // JavaScript's `Number("")` is 0; any other text must parse and be finite
+        let value = if raw.trim().is_empty() {
+            Some(0.0)
+        } else {
+            raw.trim().parse::<f64>().ok()
+        };
+        // Infinity and NaN are no numbers either
+        match value {
+            Some(number) if number.is_finite() => Ok(number),
+            Some(_) | None => Err(CliError::usage(format!("--{name} needs a number."))),
+        }
     }
 
     /// True when `--json` was given.
@@ -238,4 +266,25 @@ pub(crate) fn read_input(fs: &dyn FileSystem, argument: &str) -> Result<Vec<u8>,
         return Err(CliError::not_found(format!("File not found: {argument}")));
     }
     fs.read(path).map_err(|e| CliError::failed(e.to_string()))
+}
+
+/// The absolute path of an argument, relative to the working directory (`$TS` `context.resolve`).
+pub(crate) fn resolve(path: &str) -> PathBuf {
+    let given = Path::new(path);
+    // An absolute path stays; a relative one starts at the working directory
+    match std::env::current_dir() {
+        Ok(cwd) if !given.is_absolute() => cwd.join(given),
+        Ok(_) | Err(_) => given.to_path_buf(),
+    }
+}
+
+/// Whether something exists at the path.
+pub(crate) fn exists(fs: &dyn FileSystem, path: &Path) -> bool {
+    fs.stat(path).is_ok()
+}
+
+/// Writes a result file (missing folders are made); a failure names the file.
+pub(crate) fn write_output(fs: &dyn FileSystem, path: &Path, bytes: &[u8]) -> Result<(), CliError> {
+    fs.write_atomic(path, bytes, false)
+        .map_err(|e| CliError::failed(format!("{}: {e}", path.display())))
 }

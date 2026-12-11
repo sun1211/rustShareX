@@ -12,8 +12,9 @@
 //! Original: none. Ported from: `$TS` `apps/cli/src/services.ts` and `custom-uploader/answers.ts` (`createAnsweredPrompts`).
 
 use crate::Env;
-use crate::destinations::{Answer, EmailAnswers, Failure, Function, YouTubeAnswers};
+use crate::destinations::{Answer, EmailAnswers, Function, YouTubeAnswers};
 use crate::secrets::EnvSecrets;
+use crate::usage::CliError;
 use std::io::{BufRead, IsTerminal, Write};
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -417,20 +418,20 @@ pub struct Services {
 }
 
 /// A settings file loaded, or the failure as a message.
-fn load_document(deps: &SettingsDeps, kind: Kind, application: &Value) -> Result<Value, Failure> {
+fn load_document(deps: &SettingsDeps, kind: Kind, application: &Value) -> Result<Value, CliError> {
     load(deps, kind, application)
         .map(|loaded| loaded.value)
-        .map_err(|error| Failure::failed(format!("The settings could not be read: {error}")))
+        .map_err(|error| CliError::failed(format!("The settings could not be read: {error}")))
 }
 
 impl Services {
     /// The services over the desktop's settings, read only, with the secrets of the environment.
-    pub fn personal(env: Env, options: Options) -> Result<Self, Failure> {
+    pub fn personal(env: Env, options: Options) -> Result<Self, CliError> {
         // 1. Files and folders; the policies of the bundle answer nothing on the command line
         let paths = Arc::new(NativePaths::detect());
         let platform = Platform::unsupported(Arc::new(NativeFileSystem), paths.clone());
         // 2. The secrets come from the environment only (a broken value fails here, without being printed)
-        let secrets = EnvSecrets::from_env(env, platform.fs.as_ref()).map_err(Failure::failed)?;
+        let secrets = EnvSecrets::from_env(env, platform.fs.as_ref()).map_err(CliError::failed)?;
         // 3. The settings files through a read-only view: loading can never change them
         let personal = crate::personal_folder(env, paths.as_ref());
         let deps = SettingsDeps {
@@ -457,8 +458,8 @@ impl Services {
     }
 
     /// The services over empty settings; the `.sxcu` text joins the uploaders list in memory (never saved).
-    pub fn sandbox(options: Options, uploader: &str) -> Result<Self, Failure> {
-        let settings = |error: sx_config::ConfigError| Failure::failed(error.to_string());
+    pub fn sandbox(options: Options, uploader: &str) -> Result<Self, CliError> {
+        let settings = |error: sx_config::ConfigError| CliError::failed(error.to_string());
         let document = sx_config::default_value("UploadersConfig").map_err(settings)?;
         let application = sx_config::application::create().map_err(settings)?;
         let services = Self::assemble(document, application, options, None)?;
@@ -475,7 +476,7 @@ impl Services {
         }]);
         // A refused file stops the command with the reason
         if let Some(reason) = report.errors.first() {
-            return Err(Failure::failed(reason.clone()));
+            return Err(CliError::failed(reason.clone()));
         }
         Ok(services)
     }
@@ -486,14 +487,14 @@ impl Services {
         application: Value,
         options: Options,
         deps: Option<SettingsDeps>,
-    ) -> Result<Self, Failure> {
+    ) -> Result<Self, CliError> {
         // 1. The network clients of the platform (the command line sends as "ShareX")
         let http: Arc<dyn HttpClient> = Arc::new(
             NativeHttpClient::new(NativeHttpConfig {
                 user_agent: "ShareX".to_owned(),
                 ..NativeHttpConfig::default()
             })
-            .map_err(|error| Failure::failed(error.to_string()))?,
+            .map_err(|error| CliError::failed(error.to_string()))?,
         );
         // 2. The prompts and the browser stand-in that records the pages
         let cancel = CancelToken::default();
@@ -525,7 +526,7 @@ impl Services {
     }
 
     /// The desktop's workflows (`HotkeysConfig`); a sandbox has none.
-    pub fn hotkeys(&self) -> Result<Value, Failure> {
+    pub fn hotkeys(&self) -> Result<Value, CliError> {
         // Only the desktop's settings have a hotkeys file
         match &self.deps {
             Some(deps) => load_document(deps, Kind::Hotkeys, &self.application),

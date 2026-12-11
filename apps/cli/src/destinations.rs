@@ -1,14 +1,15 @@
-//! What the network verbs (`upload`, `shorten`, `share`, `sxcu test`) share: the flag parser, the answers of the custom
-//! uploader prompts and of the email and YouTube windows, the choice of the destination, and how a result is printed.
+//! What the network verbs (`upload`, `shorten`, `share`, `sxcu test`) share: the answers of the custom uploader prompts
+//! and of the email and YouTube windows, the choice of the destination, and how a result is printed. The flag parser,
+//! the errors and the exit codes are the shared `usage` module's.
 //!
-//! Original: none. Ported from: `$TS` `apps/cli/src/destinations.ts` and the parser and exit codes of `apps/cli/src/cli.ts`.
+//! Original: none. Ported from: `$TS` `apps/cli/src/destinations.ts`.
 //! The choices themselves are the libraries': the registry (`sx_uploaders::registry`), the effective task settings
 //! (`sx_config::task::effective`) and the destination selection (`sx_pipeline_plan`).
 
 use crate::services::Services;
-use crate::{EXIT_FAILED, EXIT_OK, EXIT_USAGE};
-use std::io::{IsTerminal, Read, Write};
-use std::path::Path;
+use crate::usage::{Args, CliError, Flag, print_json, read_input};
+use crate::{EXIT_FAILED, EXIT_OK};
+use std::io::Write;
 use sx_config::task::effective::resolve_effective_task_settings;
 use sx_config::workflows::hotkey::workflows_of;
 use sx_config::workflows::list::find_workflow_by_description;
@@ -16,78 +17,10 @@ use sx_feature_upload::{Outcome, Refused};
 use sx_pipeline_plan::{
     DataType, DestinationChoices, UploadServiceChoice, UploaderFilterRule, select_upload_service,
 };
-use sx_platform::error::PlatformError;
-use sx_platform::fs::FileSystem;
 use sx_platform::native::shell::files::NativeFileSystem;
 use sx_sharex_json::Value;
 use sx_uploaders::registry::{UPLOADER_META, UploaderMeta, resolve_filter_destination, uploader_meta};
 use sx_uploaders::types::UploaderKind;
-
-/// Exit code: an input the command needs does not exist.
-pub const EXIT_NOT_FOUND: i32 = 3;
-
-/// Why a command did not finish: a wrong command line (printed with the usage), or a message with its exit code.
-pub enum Failure {
-    /// A mistake in the command line itself: exit code 2 and the command's usage.
-    Usage(String),
-    /// A failure the user reads as it is, with its own exit code.
-    Message(i32, String),
-}
-
-impl Failure {
-    /// A failed run (exit code 1).
-    pub fn failed(message: impl Into<String>) -> Self {
-        Failure::Message(EXIT_FAILED, message.into())
-    }
-}
-
-/// Prints a failure for the command with `usage` and returns the exit code of a finished run.
-pub fn finish(result: Result<i32, Failure>, usage: &str, err: &mut dyn Write) -> i32 {
-    // One arm per way a command ends
-    match result {
-        Ok(code) => code,
-        // The usage follows the message, so a person sees how the command is meant to be called
-        Err(Failure::Usage(message)) => {
-            let _ = write!(err, "{message}\n\n{usage}\n");
-            EXIT_USAGE
-        }
-        Err(Failure::Message(code, message)) => {
-            let _ = writeln!(err, "{message}");
-            code
-        }
-    }
-}
-
-/// One flag a verb accepts.
-#[derive(Clone, Copy)]
-pub struct Flag {
-    /// The long name, without the dashes.
-    name: &'static str,
-    /// The one-letter form, when it has one.
-    short: Option<char>,
-    /// Whether a value follows.
-    takes_value: bool,
-}
-
-impl Flag {
-    /// A flag with a value (`--name <value>`).
-    pub const fn value(name: &'static str, short: Option<char>) -> Self {
-        Self {
-            name,
-            short,
-            takes_value: true,
-        }
-    }
-
-    /// A switch (`--name`).
-    pub const fn switch(name: &'static str) -> Self {
-        Self {
-            name,
-            short: None,
-            takes_value: false,
-        }
-    }
-}
 
 /// `--answer <function>:<n>=<value>`, repeatable: the answers of `{select}` and `{inputbox}`.
 pub const ANSWER: Flag = Flag::value("answer", Some('a'));
@@ -101,122 +34,6 @@ pub const YOUTUBE_FLAGS: [Flag; 3] = [
     Flag::value("description", None),
     Flag::value("privacy", None),
 ];
-
-/// What the command line held.
-#[derive(Default)]
-pub struct Flags {
-    /// Every `--name value` in the order given.
-    values: Vec<(&'static str, String)>,
-    /// The switches that were given.
-    switches: Vec<&'static str>,
-    /// The words that are no flag: the input of the command.
-    pub positionals: Vec<String>,
-    /// `--json`, accepted by every command.
-    pub json: bool,
-}
-
-impl Flags {
-    /// The last value of a flag.
-    pub fn text(&self, name: &str) -> Option<&str> {
-        self.values
-            .iter()
-            .rev()
-            .find(|(flag, _)| *flag == name)
-            .map(|(_, value)| value.as_str())
-    }
-
-    /// Every value of a repeatable flag, in order.
-    pub fn all(&self, name: &str) -> Vec<&str> {
-        self.values
-            .iter()
-            .filter(|(flag, _)| *flag == name)
-            .map(|(_, value)| value.as_str())
-            .collect()
-    }
-
-    /// Whether a switch was given.
-    pub fn switch(&self, name: &str) -> bool {
-        self.switches.contains(&name)
-    }
-}
-
-/// Parses a command line against `spec` (and the shared `--json`); an unknown flag or a missing value is a usage error.
-pub fn parse_flags(args: &[String], spec: &[Flag]) -> Result<Flags, Failure> {
-    let mut flags = Flags::default();
-    let mut rest = args.iter();
-    let mut only_words = false;
-    // One word at a time; a flag may take the next word as its value
-    while let Some(arg) = rest.next() {
-        // A lone `-` (the piped input) and everything after `--` are words, as are words that start with no dash
-        if only_words || arg == "-" || !arg.starts_with('-') {
-            flags.positionals.push(arg.clone());
-            continue;
-        }
-        // `--` ends the flags
-        if arg == "--" {
-            only_words = true;
-            continue;
-        }
-        // `--name=value` gives the value inline
-        let (head, inline) = match arg.split_once('=') {
-            Some((head, value)) if arg.starts_with("--") => (head, Some(value.to_owned())),
-            _ => (arg.as_str(), None),
-        };
-        // `--json` is accepted by every command
-        if head == "--json" && inline.is_none() {
-            flags.json = true;
-            continue;
-        }
-        // The flag by its long name, or its one-letter form
-        let known = spec.iter().find(|flag| match head.strip_prefix("--") {
-            Some(long) => flag.name == long,
-            None => flag.short.is_some_and(|short| head.chars().eq(['-', short])),
-        });
-        // A flag the command does not know is a usage error
-        let Some(flag) = known else {
-            // The name stays as typed
-            return Err(Failure::Usage(format!("Unknown option '{head}'.")));
-        };
-        // A switch takes no value
-        if !flag.takes_value {
-            if inline.is_some() {
-                return Err(Failure::Usage(format!(
-                    "Option '--{}' does not take an argument.",
-                    flag.name
-                )));
-            }
-            flags.switches.push(flag.name);
-            continue;
-        }
-        // The value: inline, or the next word (which may not look like another flag)
-        // Each way the value can be given or missing
-        let value = match inline {
-            Some(value) => value,
-            // No inline value: the next word is the value, if there is one
-            None => match rest.next() {
-                // Another flag where the value belongs is almost always a forgotten value
-                Some(next) if next.starts_with('-') && next.len() > 1 => {
-                    // A usage error that names the way out
-                    return Err(Failure::Usage(format!(
-                        "Option '--{} <value>' argument is ambiguous; write --{}=<value> for a value that starts with a dash.",
-                        flag.name, flag.name
-                    )));
-                }
-                Some(next) => next.clone(),
-                // The command line ended after the flag
-                None => {
-                    // A usage error: the flag needs its value
-                    return Err(Failure::Usage(format!(
-                        "Option '--{} <value>' argument missing.",
-                        flag.name
-                    )));
-                }
-            },
-        };
-        flags.values.push((flag.name, value));
-    }
-    Ok(flags)
-}
 
 /// The interactive functions an answer can be given for.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -284,14 +101,14 @@ fn parse_answer(flag: &str) -> Option<Answer> {
 }
 
 /// Parses every `--answer`; a malformed one is a usage error naming it.
-pub fn answers_of(flags: &Flags) -> Result<Vec<Answer>, Failure> {
+pub fn answers_of(flags: &Args) -> Result<Vec<Answer>, CliError> {
     flags
         .all("answer")
         .into_iter()
         .map(|flag| {
             // Not `<function>:<n>=<value>` for select / inputbox / prompt
             parse_answer(flag).ok_or_else(|| {
-                Failure::Usage(format!(
+                CliError::Usage(format!(
                     "Invalid --answer \"{flag}\": use select:<n>=<value> or inputbox:<n>=<value>."
                 ))
             })
@@ -308,10 +125,10 @@ pub struct EmailAnswers {
 }
 
 /// The email window answered from the flags.
-pub fn email_of(flags: &Flags) -> EmailAnswers {
+pub fn email_of(flags: &Args) -> EmailAnswers {
     EmailAnswers {
-        to: flags.text("to").map(str::to_owned),
-        subject: flags.text("subject").map(str::to_owned),
+        to: flags.value("to").map(str::to_owned),
+        subject: flags.value("subject").map(str::to_owned),
     }
 }
 
@@ -333,10 +150,10 @@ pub fn parse_youtube_privacy(value: &str) -> Option<&'static str> {
 }
 
 /// The YouTube window answered from the flags; `None` when no YouTube flag is given (the saved settings are used as they are).
-pub fn youtube_of(flags: &Flags) -> Result<Option<YouTubeAnswers>, Failure> {
-    let title = flags.text("title");
-    let description = flags.text("description");
-    let privacy = flags.text("privacy");
+pub fn youtube_of(flags: &Args) -> Result<Option<YouTubeAnswers>, CliError> {
+    let title = flags.value("title");
+    let description = flags.value("description");
+    let privacy = flags.value("privacy");
     // No YouTube flag: the upload uses the saved YouTube settings as they are
     if title.is_none() && description.is_none() && privacy.is_none() {
         return Ok(None);
@@ -345,7 +162,7 @@ pub fn youtube_of(flags: &Flags) -> Result<Option<YouTubeAnswers>, Failure> {
     let privacy = match privacy {
         None => None,
         Some(given) => Some(parse_youtube_privacy(given).ok_or_else(|| {
-            Failure::Usage(format!(
+            CliError::Usage(format!(
                 "Invalid --privacy \"{given}\": use Public, Unlisted or Private."
             ))
         })?),
@@ -357,52 +174,18 @@ pub fn youtube_of(flags: &Flags) -> Result<Option<YouTubeAnswers>, Failure> {
     }))
 }
 
-/// Reads an input argument: a path, or `-` for standard input.
-pub fn read_input(argument: &str) -> Result<Vec<u8>, Failure> {
-    // `-` means the piped bytes
-    if argument == "-" {
-        let stdin = std::io::stdin();
-        // A terminal has nothing piped in
-        if stdin.is_terminal() {
-            return Err(Failure::Message(
-                EXIT_USAGE,
-                "Nothing was piped to standard input.".to_owned(),
-            ));
-        }
-        let mut bytes = Vec::new();
-        stdin
-            .lock()
-            .read_to_end(&mut bytes)
-            .map_err(|_| Failure::failed("Standard input could not be read."))?;
-        // The piped bytes are the input
-        return Ok(bytes);
-    }
-    // A missing file is exit code 3
-    NativeFileSystem
-        .read(Path::new(argument))
-        // A file that does not exist is its own exit code, any other failure names the file
-        .map_err(|error| {
-            // Only the missing file has its own code
-            if matches!(error, PlatformError::NotFound(_)) {
-                Failure::Message(EXIT_NOT_FOUND, format!("File not found: {argument}"))
-            } else {
-                Failure::failed(format!("{argument}: {error}"))
-            }
-        })
-}
-
 /// Reads and checks a `.sxcu` named on the command line (Original: the same checks as the import); its text.
-pub fn read_uploader(path: &str) -> Result<String, Failure> {
-    let text = String::from_utf8_lossy(&read_input(path)?).into_owned();
+pub fn read_uploader(path: &str) -> Result<String, CliError> {
+    let text = String::from_utf8_lossy(&read_input(&NativeFileSystem, path)?).into_owned();
     // Not JSON, or a file the original refuses
     sx_sxcu::prepare_import(&text, crate::VERSION)
-        .map_err(|error| Failure::failed(format!("{path}: {error}")))?;
+        .map_err(|error| CliError::failed(format!("{path}: {error}")))?;
     Ok(text)
 }
 
 /// The task settings of the run: the named workflow's (with the default sections filled in, Original: GetSafeTaskSettings),
 /// else the application's default task settings.
-pub fn task_settings_of(services: &Services, workflow: Option<&str>) -> Result<Value, Failure> {
+pub fn task_settings_of(services: &Services, workflow: Option<&str>) -> Result<Value, CliError> {
     let defaults = services
         .application
         .as_object()
@@ -421,7 +204,9 @@ pub fn task_settings_of(services: &Services, workflow: Option<&str>) -> Result<V
     // The description must match a workflow exactly, as the hotkey list shows it
     match found {
         Some(task) => Ok(resolve_effective_task_settings(task, &defaults)),
-        None => Err(Failure::Usage(format!("No workflow is named \"{description}\"."))),
+        None => Err(CliError::Usage(format!(
+            "No workflow is named \"{description}\"."
+        ))),
     }
 }
 
@@ -431,7 +216,7 @@ fn is_named(meta: &UploaderMeta, name: &str) -> bool {
 }
 
 /// The destination of one kind (shortener or sharing service) with this name, or a usage error listing the names of the kind.
-pub fn destination_of_kind(kind: UploaderKind, name: &str) -> Result<&'static UploaderMeta, Failure> {
+pub fn destination_of_kind(kind: UploaderKind, name: &str) -> Result<&'static UploaderMeta, CliError> {
     // An unknown name lists the valid ones
     UPLOADER_META
         .iter()
@@ -442,7 +227,7 @@ pub fn destination_of_kind(kind: UploaderKind, name: &str) -> Result<&'static Up
                 .filter(|meta| meta.kind == kind)
                 .map(|meta| meta.name)
                 .collect();
-            Failure::Usage(format!(
+            CliError::Usage(format!(
                 "Unknown {} destination \"{name}\". Use one of: {}.",
                 kind.name(),
                 valid.join(", ")
@@ -460,7 +245,7 @@ fn kind_of(data_type: DataType) -> UploaderKind {
 }
 
 /// `--destination` of an upload: a host of the data type's own kind, else a file host (Original: the destination menus of the task settings).
-pub fn upload_destination_of(data_type: DataType, name: &str) -> Result<&'static UploaderMeta, Failure> {
+pub fn upload_destination_of(data_type: DataType, name: &str) -> Result<&'static UploaderMeta, CliError> {
     let own_kind = kind_of(data_type);
     // The data type's own kind wins ("Pastebin" for text); the "FileUploader" redirects are not destinations
     let own = UPLOADER_META
@@ -477,7 +262,7 @@ pub fn upload_destination_of(data_type: DataType, name: &str) -> Result<&'static
             .filter(|meta| (meta.kind == own_kind && !meta.redirect) || meta.kind == UploaderKind::File)
             .map(|meta| meta.name)
             .collect();
-        Failure::Usage(format!(
+        CliError::Usage(format!(
             "Unknown {} destination \"{name}\". Use one of: {}.",
             own_kind.name(),
             valid.join(", ")
@@ -678,15 +463,6 @@ pub fn outputs_json(outputs: &[(String, String)]) -> serde_json::Value {
         .collect()
 }
 
-/// Prints one JSON document (one document, trailing newline).
-pub fn print_json(out: &mut dyn Write, document: serde_json::Map<String, serde_json::Value>) {
-    let _ = writeln!(
-        out,
-        "{}",
-        serde_json::to_string_pretty(&serde_json::Value::Object(document)).unwrap_or_default()
-    );
-}
-
 /// Prints a result: one JSON document with `extra` joined in, or the URL on standard output and the errors on standard error.
 pub fn print_report(
     out: &mut dyn Write,
@@ -702,7 +478,7 @@ pub fn print_report(
         for (key, value) in extra {
             document.insert(key.to_owned(), value);
         }
-        print_json(out, document);
+        print_json(out, &serde_json::Value::Object(document));
     } else {
         // The URL goes to standard output; errors (or the warnings beside a URL) to standard error
         if report.ok && !report.url.is_empty() {
@@ -725,15 +501,15 @@ pub fn exit_code(ok: bool) -> i32 {
 
 /// Makes the windows answer from the flags (in memory only, never saved): `--to` must win over the automatic recipient
 /// (Original: EmailAutomaticSend skips the window), and a YouTube flag must reach the options window (Original: YouTubeShowDialog).
-pub fn apply_window_flags(services: &Services, flags: &Flags) {
+pub fn apply_window_flags(services: &Services, flags: &Args) {
     // A recipient on the command line replaces the automatic one
-    if flags.text("to").is_some() {
+    if flags.value("to").is_some() {
         services.set_uploader_switch("EmailAutomaticSend", false);
     }
     // Any YouTube flag opens the (answered) options window
     if ["title", "description", "privacy"]
         .iter()
-        .any(|name| flags.text(name).is_some())
+        .any(|name| flags.value(name).is_some())
     {
         services.set_uploader_switch("YouTubeShowDialog", true);
     }

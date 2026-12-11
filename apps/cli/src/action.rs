@@ -4,7 +4,7 @@
 //! The actions are read from the desktop's settings (never written); the program runs through `sx-feature-actions`
 //! (`run_program`: argv built by `sx-tokens`, started by the platform's `ProcessRunner`, never a shell).
 
-use crate::image::args::{self, Flags, Opt, Stop};
+use crate::usage::{Args, CliError, CliResult, Flag, exists, parse, print_json, resolve};
 use serde_json::json;
 use std::io::Write;
 use std::path::Path;
@@ -25,19 +25,14 @@ use sx_sharex_json::Value;
 use sx_tokens::matches_action_extension;
 
 /// The usage text of `action` (and of every usage error of it).
-const USAGE: &str = "Usage: sharex action run <name> <file> [--workflow <name>] [--json]
+pub(crate) const USAGE: &str = "Usage: sharex action run <name> <file> [--workflow <name>] [--json]
        sharex action list [--workflow <name>] [--json]
 
 The actions are the desktop's (Task settings > Actions), from the default task settings or from --workflow. <name> is the action's
 name; the file must pass its extension filter. Prints the file the action produced (or the input when it produced none).";
 
 /// The options of `action` (`--json` is implicit).
-const OPTIONS: &[Opt] = &[Opt::text("workflow", Some('w'))];
-
-/// Runs `sharex action ...` and returns the exit code.
-pub(crate) fn run(args: &[String], env: crate::Env, out: &mut dyn Write, err: &mut dyn Write) -> i32 {
-    args::drive(args, USAGE, out, err, |out, _err| action(args, env, out))
-}
+const OPTIONS: &[Flag] = &[Flag::value("workflow", Some('w'))];
 
 /// The settings the actions are read from: the desktop's files of the personal folder, nothing else.
 fn settings_deps(env: crate::Env) -> SettingsDeps {
@@ -75,11 +70,11 @@ fn member<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
 /// The actions of the default task settings, or of the named workflow (its own, or the defaults where it uses them).
 ///
 /// Ported from: `$TS` `taskSettingsOf` and `GetSafeTaskSettings`.
-fn programs_of(env: crate::Env, workflow: Option<&str>) -> Result<Vec<ExternalProgram>, Stop> {
+fn programs_of(env: crate::Env, workflow: Option<&str>) -> Result<Vec<ExternalProgram>, CliError> {
     let deps = settings_deps(env);
     // 1. The application settings, tolerant of a missing or damaged file like the desktop's own start
     let application = store::load(&deps, Kind::Application, &Value::Null)
-        .map_err(|e| Stop::failed(format!("The settings could not be read: {e}")))?
+        .map_err(|e| CliError::failed(format!("The settings could not be read: {e}")))?
         .value;
     let defaults = member(&application, "DefaultTaskSettings")
         .cloned()
@@ -89,13 +84,13 @@ fn programs_of(env: crate::Env, workflow: Option<&str>) -> Result<Vec<ExternalPr
         None => defaults,
         Some(name) => {
             let hotkeys = store::load(&deps, Kind::Hotkeys, &application)
-                .map_err(|e| Stop::failed(format!("The settings could not be read: {e}")))?
+                .map_err(|e| CliError::failed(format!("The settings could not be read: {e}")))?
                 .value;
             // The description must match a workflow exactly, as the hotkey list shows it
             let found = find_workflow_by_description(workflows_of(&hotkeys), name)
                 .and_then(|found| member(found, "TaskSettings"))
                 .filter(|task| !task.is_null())
-                .ok_or_else(|| Stop::usage(format!("No workflow is named \"{name}\".")))?;
+                .ok_or_else(|| CliError::usage(format!("No workflow is named \"{name}\".")))?;
             resolve_effective_task_settings(found, &defaults)
         }
     };
@@ -107,26 +102,26 @@ fn programs_of(env: crate::Env, workflow: Option<&str>) -> Result<Vec<ExternalPr
     };
     serde_json::to_value(&listed)
         .and_then(serde_json::from_value::<Vec<ExternalProgram>>)
-        .map_err(|_| Stop::failed("The actions of the settings could not be read."))
+        .map_err(|_| CliError::failed("The actions of the settings could not be read."))
 }
 
-/// The command: `run` or `list`.
-fn action(args: &[String], env: crate::Env, out: &mut dyn Write) -> Result<i32, Stop> {
-    let flags = Flags::parse(args, OPTIONS)?;
+/// Runs `sharex action ...`: the sub-command `run` or `list`.
+pub(crate) fn run(args: &[String], env: crate::Env, out: &mut dyn Write) -> CliResult {
+    let flags = parse(args, OPTIONS)?;
     // `run` and `list` are the sub-commands
     let verb = match flags.positionals.first().map(String::as_str) {
         Some(verb @ ("run" | "list")) => verb,
-        Some(other) => return Err(Stop::usage(format!("Unknown sub-command: {other}."))),
-        None => return Err(Stop::usage("Give a sub-command: run or list.")),
+        Some(other) => return Err(CliError::usage(format!("Unknown sub-command: {other}."))),
+        None => return Err(CliError::usage("Give a sub-command: run or list.")),
     };
     let (name, file) = (flags.positionals.get(1), flags.positionals.get(2));
     // `run` needs the action and the file
     if verb == "run" && (name.is_none() || file.is_none()) {
         // Nothing is read before the command line is right
-        return Err(Stop::usage("Give the action name and the file."));
+        return Err(CliError::usage("Give the action name and the file."));
     }
     // 1. The actions of the desktop's settings (read only)
-    let programs = programs_of(env, flags.text("workflow"))?;
+    let programs = programs_of(env, flags.value("workflow"))?;
     // `list`: the names, active state and filters
     if verb == "list" {
         return list(&flags, &programs, out);
@@ -141,9 +136,9 @@ fn action(args: &[String], env: crate::Env, out: &mut dyn Write) -> Result<i32, 
 }
 
 /// `list`: one action per line, or one JSON array.
-fn list(flags: &Flags, programs: &[ExternalProgram], out: &mut dyn Write) -> Result<i32, Stop> {
+fn list(flags: &Args, programs: &[ExternalProgram], out: &mut dyn Write) -> CliResult {
     // JSON: one array; text: one action per line
-    if flags.json {
+    if flags.json() {
         let rows: Vec<serde_json::Value> = programs
             .iter()
             .map(|p| {
@@ -155,7 +150,7 @@ fn list(flags: &Flags, programs: &[ExternalProgram], out: &mut dyn Write) -> Res
                 })
             })
             .collect();
-        args::print_json(out, &serde_json::Value::Array(rows));
+        print_json(out, &serde_json::Value::Array(rows));
     } else {
         // Name, program and, when there is a filter, the extensions in brackets
         for p in programs {
@@ -180,27 +175,27 @@ fn list(flags: &Flags, programs: &[ExternalProgram], out: &mut dyn Write) -> Res
 
 /// `run`: the named action on the file; prints the file it produced.
 fn run_action(
-    flags: &Flags,
+    flags: &Args,
     programs: &[ExternalProgram],
     name: &str,
     file: &str,
     out: &mut dyn Write,
-) -> Result<i32, Stop> {
+) -> CliResult {
     let fs = NativeFileSystem;
     // 2. The action, by its exact name like the menu (an inactive one runs too: the menu lists every action)
     let program = programs
         .iter()
         .find(|p| p.name == name)
-        .ok_or_else(|| Stop::not_found(format!("No action is named \"{name}\".")))?;
-    let input = args::resolve(file);
+        .ok_or_else(|| CliError::not_found(format!("No action is named \"{name}\".")))?;
+    let input = resolve(file);
     // 3. The input must exist and pass the action's extension filter (Original: ExternalProgram.CheckExtension)
-    if !args::exists(&fs, &input) {
-        return Err(Stop::not_found(format!("File not found: {file}")));
+    if !exists(&fs, &input) {
+        return Err(CliError::not_found(format!("File not found: {file}")));
     }
     let input_text = input.to_string_lossy().into_owned();
     // A file the filter refuses is reported instead of silently skipped
     if !matches_action_extension(&input_text, program.extensions.as_deref()) {
-        return Err(Stop::failed(format!(
+        return Err(CliError::failed(format!(
             "The action \"{name}\" does not take this file (extensions: {}).",
             program.extensions.as_deref().unwrap_or_default()
         )));
@@ -218,7 +213,7 @@ fn run_action(
         RunOutcome::Ran(ran) => ran,
         RunOutcome::Skipped(_) | RunOutcome::StartFailed => {
             // The message names the program so a wrong path is easy to see
-            return Err(Stop::failed(format!(
+            return Err(CliError::failed(format!(
                 "The action \"{name}\" could not run (is {} installed?).",
                 program.path.as_deref().unwrap_or_default()
             )));
@@ -227,11 +222,11 @@ fn run_action(
     // 5. DeleteInputFile: the input goes only once the new file exists (the run said so), never on failure
     if let Some(old) = &ran.delete_input {
         sx_platform::fs::FileSystem::delete(&fs, Path::new(old))
-            .map_err(|e| Stop::failed(format!("{old}: {e}")))?;
+            .map_err(|e| CliError::failed(format!("{old}: {e}")))?;
     }
     // JSON: the files; text: the file to continue with
-    if flags.json {
-        args::print_json(
+    if flags.json() {
+        print_json(
             out,
             &json!({
                 "ok": true,

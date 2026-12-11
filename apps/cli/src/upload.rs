@@ -13,16 +13,17 @@
 
 use crate::Env;
 use crate::destinations::{
-    ANSWER, EMAIL_FLAGS, Failure, Flag, Flags, YOUTUBE_FLAGS, answers_of, apply_window_flags,
-    destination_id_for, email_of, finish, override_index, parse_flags, print_report, read_input,
-    read_uploader, replaces_problematic_characters, run_report, task_settings_of, upload_destination_of,
-    with_destination_id, youtube_of,
+    ANSWER, EMAIL_FLAGS, YOUTUBE_FLAGS, answers_of, apply_window_flags, destination_id_for, email_of,
+    override_index, print_report, read_uploader, replaces_problematic_characters, run_report,
+    task_settings_of, upload_destination_of, with_destination_id, youtube_of,
 };
 use crate::services::{Options, Services};
+use crate::usage::{Args, CliError, CliResult, Flag, parse, read_input};
 use std::io::Write;
 use std::path::Path;
 use sx_name_pattern::is_supported_input_url;
 use sx_pipeline_plan::{DataType, data_type_by_extension, prepare_upload_file_name};
+use sx_platform::native::shell::files::NativeFileSystem;
 use sx_platform::net::{HttpClient, HttpOptions, HttpRequest};
 use sx_sharex_json::Value;
 
@@ -59,12 +60,6 @@ struct Target {
     replace_problematic: bool,
 }
 
-/// Runs the command; the exit code of the finished run.
-pub fn run(args: &[String], env: Env, out: &mut dyn Write, err: &mut dyn Write) -> i32 {
-    let result = execute(args, env, out, err);
-    finish(result, USAGE, err)
-}
-
 /// The flags of the command.
 fn spec() -> Vec<Flag> {
     let mut spec = vec![
@@ -80,18 +75,20 @@ fn spec() -> Vec<Flag> {
 }
 
 /// The steps of one upload.
-fn execute(args: &[String], env: Env, out: &mut dyn Write, err: &mut dyn Write) -> Result<i32, Failure> {
-    let flags = parse_flags(args, &spec())?;
-    let uploader = flags.text("uploader");
-    let destination = flags.text("destination");
-    let workflow = flags.text("workflow");
+pub fn run(args: &[String], env: Env, out: &mut dyn Write, err: &mut dyn Write) -> CliResult {
+    let flags = parse(args, &spec())?;
+    let uploader = flags.value("uploader");
+    let destination = flags.value("destination");
+    let workflow = flags.value("workflow");
     // An input is required
     let Some(input) = flags.positionals.first() else {
-        return Err(Failure::Usage("Give the file, URL or text to upload.".to_owned()));
+        return Err(CliError::Usage(
+            "Give the file, URL or text to upload.".to_owned(),
+        ));
     };
     // A .sxcu is the destination itself and runs without the desktop's settings: it cannot be combined with the settings' choices
     if uploader.is_some() && (destination.is_some() || workflow.is_some()) {
-        return Err(Failure::Usage(
+        return Err(CliError::Usage(
             "--uploader cannot be combined with --destination or --workflow.".to_owned(),
         ));
     }
@@ -110,7 +107,7 @@ fn execute(args: &[String], env: Env, out: &mut dyn Write, err: &mut dyn Write) 
     };
     apply_window_flags(&services, &flags);
     // 4. The payload and where it goes
-    let payload = payload_of(input, flags.switch("text"), services.http.as_ref())?;
+    let payload = payload_of(input, flags.has("text"), services.http.as_ref())?;
     let target = target_of(&services, &flags, item.is_some(), &payload)?;
     // 5. The upload through the engine
     let file_name = prepare_upload_file_name(&payload.file_name, target.replace_problematic);
@@ -126,7 +123,7 @@ fn execute(args: &[String], env: Env, out: &mut dyn Write, err: &mut dyn Write) 
     let report = run_report(&services, &target.id, result);
     let outputs = services.dialogs.outputs();
     // Text mode prints each output box before the URL; JSON keeps them for the single document
-    if !flags.json {
+    if !flags.json() {
         // One line per output box
         for (_, text) in &outputs {
             let _ = writeln!(out, "{text}");
@@ -136,7 +133,7 @@ fn execute(args: &[String], env: Env, out: &mut dyn Write, err: &mut dyn Write) 
         out,
         err,
         &report,
-        flags.json,
+        flags.json(),
         vec![
             ("destination", target.id.into()),
             ("outputs", crate::destinations::outputs_json(&outputs)),
@@ -147,10 +144,10 @@ fn execute(args: &[String], env: Env, out: &mut dyn Write, err: &mut dyn Write) 
 /// The destination of the payload: the sandbox's custom uploader, or the one the settings (and the flags) choose.
 fn target_of(
     services: &Services,
-    flags: &Flags,
+    flags: &Args,
     sandbox: bool,
     payload: &Payload,
-) -> Result<Target, Failure> {
+) -> Result<Target, CliError> {
     // A .sxcu joins the uploaders list in memory (index 0) and the data type points at it
     if sandbox {
         // The custom uploader of the payload's data type
@@ -167,9 +164,9 @@ fn target_of(
             replace_problematic: false,
         });
     }
-    let mut settings = task_settings_of(services, flags.text("workflow"))?;
+    let mut settings = task_settings_of(services, flags.value("workflow"))?;
     // --destination replaces the data type's destination of those settings
-    if let Some(name) = flags.text("destination") {
+    if let Some(name) = flags.value("destination") {
         let meta = upload_destination_of(payload.data_type, name)?;
         with_destination_id(&mut settings, payload.data_type, meta.id);
     }
@@ -182,17 +179,17 @@ fn target_of(
 }
 
 /// Reads what to upload: text (`--text` or `-`), a URL to download, or a file.
-fn payload_of(input: &str, is_text: bool, http: &dyn HttpClient) -> Result<Payload, Failure> {
+fn payload_of(input: &str, is_text: bool, http: &dyn HttpClient) -> Result<Payload, CliError> {
     // 1. --text: the argument is the text (`-` reads it from standard input)
     if is_text || input == "-" {
         let text = if is_text && input != "-" {
             input.to_owned()
         } else {
-            String::from_utf8_lossy(&read_input("-")?).into_owned()
+            String::from_utf8_lossy(&read_input(&NativeFileSystem, "-")?).into_owned()
         };
         // Empty text has nothing to upload (Original: UploadText creates no task)
         if text.is_empty() {
-            return Err(Failure::failed("There is no text to upload."));
+            return Err(CliError::failed("There is no text to upload."));
         }
         return Ok(Payload {
             bytes: text.into_bytes(),
@@ -211,7 +208,7 @@ fn payload_of(input: &str, is_text: bool, http: &dyn HttpClient) -> Result<Paylo
         .unwrap_or(input)
         .to_owned();
     Ok(Payload {
-        bytes: read_input(input)?,
+        bytes: read_input(&NativeFileSystem, input)?,
         data_type: data_type_of(&file_name),
         file_name,
     })
@@ -236,7 +233,7 @@ fn data_type_of(file_name: &str) -> DataType {
 }
 
 /// Downloads the file behind a URL; the name is the server's (`Content-Disposition`), else the last segment of the path.
-fn download_of(url: &str, http: &dyn HttpClient) -> Result<Payload, Failure> {
+fn download_of(url: &str, http: &dyn HttpClient) -> Result<Payload, CliError> {
     let request = HttpRequest {
         method: "GET".to_owned(),
         url: url.to_owned(),
@@ -248,10 +245,10 @@ fn download_of(url: &str, http: &dyn HttpClient) -> Result<Payload, Failure> {
     // A transport failure is reported like the desktop's "Download failed"
     let response = http
         .request(&request, &HttpOptions::default())
-        .map_err(|error| Failure::failed(format!("Download failed: {error}")))?;
+        .map_err(|error| CliError::failed(format!("Download failed: {error}")))?;
     // A failed download stops with the original's message
     if !(200..300).contains(&response.status) {
-        return Err(Failure::failed(format!(
+        return Err(CliError::failed(format!(
             "Download failed: Response status code does not indicate success: {}.",
             response.status
         )));

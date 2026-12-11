@@ -49,29 +49,11 @@ pub const EXIT_USAGE: i32 = 2;
 /// The version this build reports.
 const VERSION: &str = "17.0.0";
 
-/// The commands of this program: name, one-line summary.
+/// The commands of this program: name, one-line summary. `commands` and `inspect` come first; the verbs follow in the
+/// order `sharex help` lists them in `$TS` (`apps/cli/src/commands/index.ts` `COMMANDS`).
 const COMMANDS: &[(&str, &str)] = &[
     ("commands", "List every registered command"),
     ("inspect", "Print the redacted state document"),
-    // The local verbs, in the order of `$TS` `COMMANDS`
-    ("hash", "Calculate the checksum of a file, or compare it"),
-    ("name", "Expand a file name pattern"),
-    (
-        "qr",
-        "Encode text as a QR code, or decode a QR code from an image",
-    ),
-    ("index", "Create a listing of a folder (HTML, text, XML or JSON)"),
-    ("metadata", "Show or remove the metadata of a file"),
-    ("history", "List or search the upload and capture history"),
-    ("config", "Show where the settings are kept"),
-    // E6-B: the picture verbs.
-    (
-        "image",
-        "Combine, split, resize, convert, watermark, thumbnail, compare or make icons from images",
-    ),
-    ("effects", "Apply an image effect preset (.sxie) to a picture"),
-    ("action", "Run a configured action (external program) on a file"),
-    ("ocr", "Recognize the text of an image"),
     (
         "upload",
         "Upload a file, text or the file behind a URL (custom uploader, destination or workflow)",
@@ -88,6 +70,23 @@ const COMMANDS: &[(&str, &str)] = &[
         "sxcu",
         "Test a custom uploader (.sxcu) like the window's test button",
     ),
+    ("action", "Run a configured action (external program) on a file"),
+    ("hash", "Calculate the checksum of a file, or compare it"),
+    ("name", "Expand a file name pattern"),
+    ("effects", "Apply an image effect preset (.sxie) to a picture"),
+    (
+        "qr",
+        "Encode text as a QR code, or decode a QR code from an image",
+    ),
+    (
+        "image",
+        "Combine, split, resize, convert, watermark, thumbnail, compare or make icons from images",
+    ),
+    ("index", "Create a listing of a folder (HTML, text, XML or JSON)"),
+    ("metadata", "Show or remove the metadata of a file"),
+    ("history", "List or search the upload and capture history"),
+    ("ocr", "Recognize the text of an image"),
+    ("config", "Show where the settings are kept"),
 ];
 
 /// Looks up an environment variable.
@@ -218,19 +217,23 @@ fn help_text() -> String {
 /// The usage text of one command.
 fn usage(name: &str) -> &'static str {
     match name {
-        // The local verbs keep their usage text with their code
-        "hash" => hash::USAGE,
-        "name" => name::USAGE,
-        "qr" => qr::USAGE,
-        "index" => index::USAGE,
-        "metadata" => metadata::USAGE,
-        "history" => history::USAGE,
-        "commands" => "Usage: sharex commands [--json]\n\nOne line per registered command (id).",
-        "inspect" => "Usage: sharex inspect\n\nPrints the `state.inspect` document as JSON.",
+        // The verbs keep their usage text with their code
         "upload" => upload::USAGE,
         "shorten" => shorten::USAGE,
         "share" => share::USAGE,
         "sxcu" => sxcu::USAGE,
+        "action" => action::USAGE,
+        "hash" => hash::USAGE,
+        "name" => name::USAGE,
+        "effects" => effects::USAGE,
+        "qr" => qr::USAGE,
+        "image" => image::USAGE,
+        "index" => index::USAGE,
+        "metadata" => metadata::USAGE,
+        "history" => history::USAGE,
+        "ocr" => ocr::USAGE,
+        "commands" => "Usage: sharex commands [--json]\n\nOne line per registered command (id).",
+        "inspect" => "Usage: sharex inspect\n\nPrints the `state.inspect` document as JSON.",
         _ => {
             "Usage: sharex config path [--json]\n\nThe folder comes from SHAREX_PERSONAL_FOLDER, else <documents>/ShareX."
         }
@@ -257,40 +260,32 @@ pub fn run(args: &[String], env: Env, out: &mut dyn Write, err: &mut dyn Write) 
         return EXIT_USAGE;
     }
     let rest = &args[1..];
-    // E6-B: the picture verbs parse their own flags and print their own usage, so they leave before the generic handling.
-    match name {
-        "image" => return image::run(rest, out, err),
-        "effects" => return effects::run(rest, out, err),
-        "action" => return action::run(rest, env, out, err),
-        "ocr" => return ocr::run(rest, env, out, err),
-        _ => {}
-    }
     // Per-command help prints its usage.
     if rest.iter().any(|a| a == "--help" || a == "-h") {
         let _ = writeln!(out, "{}", usage(name));
         return EXIT_OK;
     }
-    // The local verbs parse their own flags and report through `CliError` (usage 2, failed 1, missing input 3)
-    let local = match name {
+    // Every verb parses its own flags and returns its outcome as a `CliResult` (usage 2, failed 1, missing input 3)
+    let verb = match name {
+        "upload" => Some(upload::run(rest, env, out, err)),
+        "shorten" => Some(shorten::run(rest, env, out, err)),
+        "share" => Some(share::run(rest, env, out, err)),
+        "sxcu" => Some(sxcu::run(rest, out, err)),
+        "action" => Some(action::run(rest, env, out)),
         "hash" => Some(hash::run(rest, out)),
         "name" => Some(name::run(rest, out)),
+        "effects" => Some(effects::run(rest, out)),
         "qr" => Some(qr::run(rest, out)),
+        "image" => Some(image::run(rest, out)),
         "index" => Some(index::run(rest, out)),
         "metadata" => Some(metadata::run(rest, out)),
         "history" => Some(history::run(rest, env, out)),
+        "ocr" => Some(ocr::run(rest, env, out, err)),
         _ => None,
     };
-    // A local verb has run: map its result to the exit code
-    if let Some(result) = local {
+    // A verb has run: the one mapping from its outcome to the exit code and the message on standard error
+    if let Some(result) = verb {
         return usage::report(result, usage(name), err);
-    }
-    // The network verbs take flags with values, so each one reads its own command line.
-    match name {
-        "upload" => return upload::run(rest, env, out, err),
-        "shorten" => return shorten::run(rest, env, out, err),
-        "share" => return share::run(rest, env, out, err),
-        "sxcu" => return sxcu::run(rest, env, out, err),
-        _ => {}
     }
     // `--json` is the only flag; every other flag is a usage error with the command's usage.
     let json = rest.iter().any(|a| a == "--json");

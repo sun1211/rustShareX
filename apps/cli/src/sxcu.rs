@@ -6,12 +6,9 @@
 //! Original: `CustomUploaderSettingsForm.TestUploader`. Ported from: `$TS` `apps/cli/src/commands/sxcu.ts` (F-CU-18, FS-09-09, P10-01),
 //! over the custom uploader service of the upload feature (`CustomUploaderService::test`).
 
-use crate::Env;
-use crate::destinations::{
-    ANSWER, Failure, Flag, Flags, answers_of, email_of, exit_code, finish, outputs_json, parse_flags,
-    print_json, read_input, read_uploader,
-};
+use crate::destinations::{ANSWER, answers_of, email_of, exit_code, outputs_json, read_uploader};
 use crate::services::{Dialogs, Options, Services};
+use crate::usage::{Args, CliError, CliResult, Flag, parse, print_json, read_input};
 use std::io::Write;
 use std::path::Path;
 use std::sync::Arc;
@@ -21,6 +18,7 @@ use sx_feature_upload::custom::{
 };
 use sx_feature_upload::platform_mega::SystemEntropy;
 use sx_feature_upload::{Outcome, Refused, UploadServices};
+use sx_platform::native::shell::files::NativeFileSystem;
 use sx_sharex_json::Value;
 use sx_sxcu::DestinationFlag;
 
@@ -42,24 +40,18 @@ const TYPES: [(&str, DestinationFlag); 5] = [
     ("sharing", DestinationFlag::UrlSharingService),
 ];
 
-/// Runs the command; the exit code of the finished run.
-pub fn run(args: &[String], _env: Env, out: &mut dyn Write, err: &mut dyn Write) -> i32 {
-    let result = execute(args, out, err);
-    finish(result, USAGE, err)
-}
-
 /// The steps of one test.
-fn execute(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Result<i32, Failure> {
-    let flags = parse_flags(args, &[Flag::value("type", Some('t')), ANSWER])?;
+pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> CliResult {
+    let flags = parse(args, &[Flag::value("type", Some('t')), ANSWER])?;
     // `test` is the only sub-command
     match flags.positionals.first().map(String::as_str) {
         Some("test") => {}
-        Some(other) => return Err(Failure::Usage(format!("Unknown sub-command: {other}."))),
-        None => return Err(Failure::Usage("Give a sub-command: test.".to_owned())),
+        Some(other) => return Err(CliError::Usage(format!("Unknown sub-command: {other}."))),
+        None => return Err(CliError::Usage("Give a sub-command: test.".to_owned())),
     }
     // The .sxcu is required
     let Some(path) = flags.positionals.get(1) else {
-        return Err(Failure::Usage("Give the .sxcu file to test.".to_owned()));
+        return Err(CliError::Usage("Give the .sxcu file to test.".to_owned()));
     };
     let input = flags.positionals.get(2).map(String::as_str);
     // 1. Answers, the uploader and the kind to test, all checked before anything is sent
@@ -70,12 +62,12 @@ fn execute(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Result<
     };
     let text = read_uploader(path)?;
     let declared = sx_sxcu::prepare_import(&text, crate::VERSION)
-        .map_err(|error| Failure::failed(format!("{path}: {error}")))?
+        .map_err(|error| CliError::failed(format!("{path}: {error}")))?
         .destinations;
-    let kind = kind_of(flags.text("type"), declared)?;
+    let kind = kind_of(flags.value("type"), declared)?;
     // The text test needs text, as the window asks for it
     if kind == DestinationFlag::TextUploader && input.is_none_or(str::is_empty) {
-        return Err(Failure::Usage(
+        return Err(CliError::Usage(
             "The text test needs the text to upload (or `-` for standard input).".to_owned(),
         ));
     }
@@ -94,13 +86,13 @@ fn execute(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Result<
     // 3. The input of the kind, 4. the test through the service, 5. the report
     let (typed, test_input) = input_of(kind, input)?;
     let base =
-        sx_config::default_value("TaskSettings").map_err(|error| Failure::failed(error.to_string()))?;
+        sx_config::default_value("TaskSettings").map_err(|error| CliError::failed(error.to_string()))?;
     let outcome = custom.test(kind, 0, typed.as_deref(), Some(&test_input), &base);
     Ok(report(&flags, kind, &outcome, &services, out, err))
 }
 
 /// The destination to test: `--type`, else the first flag of the file (Original: the order of the test buttons).
-fn kind_of(type_flag: Option<&str>, declared: u8) -> Result<DestinationFlag, Failure> {
+fn kind_of(type_flag: Option<&str>, declared: u8) -> Result<DestinationFlag, CliError> {
     // No --type: the first destination the file declares
     let Some(wanted) = type_flag else {
         return DestinationFlag::ALL
@@ -108,7 +100,7 @@ fn kind_of(type_flag: Option<&str>, declared: u8) -> Result<DestinationFlag, Fai
             .find(|flag| declared & flag.bit() != 0)
             // A file that declares no destination has nothing to test
             .ok_or_else(|| {
-                Failure::Usage("The .sxcu declares no destination type; give --type.".to_owned())
+                CliError::Usage("The .sxcu declares no destination type; give --type.".to_owned())
             });
     };
     // An unknown --type lists the valid ones
@@ -118,12 +110,12 @@ fn kind_of(type_flag: Option<&str>, declared: u8) -> Result<DestinationFlag, Fai
         .map(|(_, flag)| *flag)
         .ok_or_else(|| {
             let names: Vec<&str> = TYPES.iter().map(|(name, _)| *name).collect();
-            Failure::Usage(format!("Unknown --type \"{wanted}\": use {}.", names.join(", ")))
+            CliError::Usage(format!("Unknown --type \"{wanted}\": use {}.", names.join(", ")))
         })
 }
 
 /// Reads the test input: a file for image / file tests, text (or `-`) for the text test, a link for URL tests.
-fn input_of(kind: DestinationFlag, input: Option<&str>) -> Result<(Option<String>, TestInput), Failure> {
+fn input_of(kind: DestinationFlag, input: Option<&str>) -> Result<(Option<String>, TestInput), CliError> {
     // No input: the service uses its sample picture or link
     let Some(input) = input else {
         return Ok((None, TestInput::default()));
@@ -145,7 +137,7 @@ fn input_of(kind: DestinationFlag, input: Option<&str>) -> Result<(Option<String
             Ok((
                 None,
                 TestInput {
-                    file: Some((read_input(input)?, name)),
+                    file: Some((read_input(&NativeFileSystem, input)?, name)),
                     url: None,
                 },
             ))
@@ -154,7 +146,7 @@ fn input_of(kind: DestinationFlag, input: Option<&str>) -> Result<(Option<String
         DestinationFlag::TextUploader => {
             // `-` reads the piped text
             let text = if input == "-" {
-                String::from_utf8_lossy(&read_input("-")?).into_owned()
+                String::from_utf8_lossy(&read_input(&NativeFileSystem, "-")?).into_owned()
             } else {
                 input.to_owned()
             };
@@ -173,7 +165,7 @@ fn input_of(kind: DestinationFlag, input: Option<&str>) -> Result<(Option<String
 
 /// Prints the URL (text) or the outcome as one JSON document; errors go to standard error.
 fn report(
-    flags: &Flags,
+    flags: &Args,
     kind: DestinationFlag,
     outcome: &sx_feature_upload::custom::TestOutcome,
     services: &Services,
@@ -187,7 +179,7 @@ fn report(
         TestStatus::Cancelled => ("cancelled", false),
     };
     // JSON: what the test window shows (status, URL, errors, the raw response)
-    if flags.json {
+    if flags.json() {
         let mut document = serde_json::Map::new();
         document.insert("ok".to_owned(), ok.into());
         document.insert("kind".to_owned(), kind.name().into());
@@ -196,7 +188,7 @@ fn report(
         document.insert("errors".to_owned(), outcome.errors.clone().into());
         document.insert("responseText".to_owned(), outcome.response_text.clone().into());
         document.insert("outputs".to_owned(), outputs_json(&services.dialogs.outputs()));
-        print_json(out, document);
+        print_json(out, &serde_json::Value::Object(document));
     } else {
         // The URL on standard output; errors for a person to read
         if !outcome.url.is_empty() {

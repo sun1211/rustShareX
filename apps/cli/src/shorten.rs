@@ -7,10 +7,11 @@
 
 use crate::Env;
 use crate::destinations::{
-    ANSWER, Failure, Flag, answers_of, destination_of_kind, email_of, finish, outputs_json, parse_flags,
-    print_report, read_uploader, run_report, task_settings_of,
+    ANSWER, answers_of, destination_of_kind, email_of, outputs_json, print_report, read_uploader, run_report,
+    task_settings_of,
 };
 use crate::services::{Options, Services};
+use crate::usage::{CliError, CliResult, Flag, parse};
 use std::io::Write;
 use sx_uploaders::types::UploaderKind;
 
@@ -22,31 +23,25 @@ pub const USAGE: &str = concat!(
     "or the URL shortener of a .sxcu (--uploader, the desktop's settings are then not read). The short URL is printed (exit 1 on failure).",
 );
 
-/// Runs the command; the exit code of the finished run.
-pub fn run(args: &[String], env: Env, out: &mut dyn Write, err: &mut dyn Write) -> i32 {
-    let result = execute(args, env, out, err);
-    finish(result, USAGE, err)
-}
-
 /// The steps of one shortening.
-fn execute(args: &[String], env: Env, out: &mut dyn Write, err: &mut dyn Write) -> Result<i32, Failure> {
+pub fn run(args: &[String], env: Env, out: &mut dyn Write, err: &mut dyn Write) -> CliResult {
     let spec = [
         Flag::value("service", Some('s')),
         Flag::value("uploader", Some('u')),
         Flag::value("workflow", Some('w')),
         ANSWER,
     ];
-    let flags = parse_flags(args, &spec)?;
-    let service = flags.text("service");
-    let uploader = flags.text("uploader");
-    let workflow = flags.text("workflow");
+    let flags = parse(args, &spec)?;
+    let service = flags.value("service");
+    let uploader = flags.value("uploader");
+    let workflow = flags.value("workflow");
     // A URL is required (Original: ShortenURL ignores an empty one)
     let Some(url) = flags.positionals.first().filter(|url| !url.trim().is_empty()) else {
-        return Err(Failure::Usage("Give the URL to shorten.".to_owned()));
+        return Err(CliError::Usage("Give the URL to shorten.".to_owned()));
     };
     // A .sxcu runs without the desktop's settings: it cannot be combined with the settings' choices
     if uploader.is_some() && (service.is_some() || workflow.is_some()) {
-        return Err(Failure::Usage(
+        return Err(CliError::Usage(
             "--uploader cannot be combined with --service or --workflow.".to_owned(),
         ));
     }
@@ -78,7 +73,7 @@ fn execute(args: &[String], env: Env, out: &mut dyn Write, err: &mut dyn Write) 
         out,
         err,
         &report,
-        flags.json,
+        flags.json(),
         vec![
             ("service", name.into()),
             ("outputs", outputs_json(&services.dialogs.outputs())),
@@ -87,7 +82,7 @@ fn execute(args: &[String], env: Env, out: &mut dyn Write, err: &mut dyn Write) 
 }
 
 /// The URL shortener of the settings' task settings (the default ones, or those of the workflow).
-fn shortener_of(services: &Services, workflow: Option<&str>) -> Result<String, Failure> {
+fn shortener_of(services: &Services, workflow: Option<&str>) -> Result<String, CliError> {
     let settings = task_settings_of(services, workflow)?;
     Ok(settings
         .as_object()
