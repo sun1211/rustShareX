@@ -8,13 +8,23 @@
 //!   increment per parse); `"%i{4}"` at counter 7 gives `"0007"`.
 //! - `$TS packages/core/src/services/image-task-service.ts`: a typed file name does not run the parser, so the stored
 //!   counter stays where it was.
+//! - one counter for every kind of name: `GetFileName` reads and writes the one setting
+//!   `ApplicationState.Settings.NameParserAutoIncrementNumber`, and the original names a file upload
+//!   (`WorkerTask.CreateFileJobTask`, `FileUploadUseNamePattern`), a text task (`WorkerTask.CreateTextUploaderTask`)
+//!   and a capture (`TaskHelpers.SaveImageAsFile`) through that one function. `$TS` does the same: `nameFor` in
+//!   `upload-tasks-service.ts` (lines 135-137) and `image-task-service.ts` (lines 452-454) both store the number back.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod common;
 
 use common::{Rig, rig, settings, solid};
 use serde_json::{Value, json};
+use std::sync::{Arc, Mutex};
+use sx_contracts::cancel::Cancel;
 use sx_contracts::flags::AfterCaptureTasks as F;
+use sx_contracts::origin::Origin;
+use sx_feature_tasks::pipeline::upload::{Attempt, UploadError, UploadPort, UploadRequest, UploadSettings};
+use sx_pipeline_plan::DestinationChoices;
 
 /// Settings that save into `/shots` under `pattern`, with a fresh counter.
 fn saving(pattern: &str) -> sx_feature_tasks::pipeline::PipelineSettings {
@@ -122,4 +132,146 @@ fn a_padded_token_starts_at_0001() {
     // 2. The second capture
     r.capture(2, solid(4, 4));
     assert_eq!(r.task(2).file_path.as_deref(), Some("/shots/shot_0002.png"));
+}
+
+/// An upload destination that records the file name of every request and answers with a link.
+#[derive(Default)]
+struct NamedPort {
+    names: Mutex<Vec<String>>,
+}
+
+impl UploadPort for NamedPort {
+    fn upload(&self, request: &UploadRequest, _cancel: &dyn Cancel) -> Result<Attempt, UploadError> {
+        // The name the destination received is what the tests read
+        self.names.lock().unwrap().push(request.file_name.clone());
+        Ok(Attempt {
+            url: Some("http://h/1".to_owned()),
+            ..Attempt::default()
+        })
+    }
+    fn shorten(&self, _url: &str, _destination: &str, _cancel: &dyn Cancel) -> Result<Attempt, UploadError> {
+        // No test shortens a link
+        Ok(Attempt::default())
+    }
+    fn share(&self, _url: &str, _destination: &str, _cancel: &dyn Cancel) -> Result<Attempt, UploadError> {
+        // No test shares a link
+        Ok(Attempt::default())
+    }
+}
+
+/// A rig whose images upload to a [`NamedPort`], with `FileUploadUseNamePattern` on and the upload name pattern `up_%i`.
+fn rig_uploading_by_pattern(pipeline: sx_feature_tasks::pipeline::PipelineSettings) -> (Rig, Arc<NamedPort>) {
+    let port = Arc::new(NamedPort::default());
+    let handed = Arc::clone(&port);
+    let r = common::rig_with(pipeline, move |tasks| {
+        // The upload step on the recording destination
+        let up = tasks.register_upload(handed).unwrap();
+        up.configure(UploadSettings {
+            destinations: DestinationChoices {
+                image_destination: "Imgur".to_owned(),
+                text_destination: String::new(),
+                image_file_destination: String::new(),
+                text_file_destination: String::new(),
+                file_destination: String::new(),
+            },
+            use_name_pattern: true,
+            name_pattern: "up_%i".to_owned(),
+            ..UploadSettings::default()
+        });
+    });
+    (r, port)
+}
+
+/// Starts a task that only uploads the file at `path` (it must exist in the fake file system).
+fn start_upload(r: &mut Rig, task: u64, path: &str) {
+    r.k.dispatch_as(
+        Origin::Control,
+        "tasks.add",
+        json!({
+            "id": task, "job": "FileUpload", "dataType": "image", "fileName": "ignored.png",
+            "plan": { "fixed": [{ "kind": "upload" }] },
+            "filePath": path, "payload": { "job": "FileUpload", "dataType": "image" },
+        }),
+    )
+    .unwrap();
+    r.pump();
+}
+
+/// Starts a text task whose text is saved as a file.
+fn start_text(r: &mut Rig, task: u64, text: &str) {
+    r.k.dispatch_as(
+        Origin::Control,
+        "tasks.add",
+        json!({
+            "id": task, "job": "TextUpload", "dataType": "text", "fileName": "text",
+            "plan": { "named": { "name": "text-task", "input": null } },
+            "payload": { "text": text },
+        }),
+    )
+    .unwrap();
+    r.pump();
+}
+
+/// Covers: [F-PIPE-31] [F-UP-06] a file uploaded under the name pattern takes one number per file, the first being 1.
+/// Spec: original `WorkerTask.CreateFileJobTask` (`else if (task.Info.TaskSettings.UploadSettings.FileUploadUseNamePattern)`)
+/// names the upload with `TaskHelpers.GetFileName(task.Info.TaskSettings, ext)`, which stores
+/// `ApplicationState.Settings.NameParserAutoIncrementNumber = nameParser.AutoIncrementNumber;` after every name;
+/// `$TS upload-tasks-service.ts` `nameFor`: "The counter moves on after each generated name".
+#[test]
+fn consecutive_name_pattern_uploads_are_numbered_from_1() {
+    let (mut r, port) = rig_uploading_by_pattern(settings(F::empty()));
+    r.fs.seed(std::path::Path::new("/in/a.png"), b"A");
+    r.fs.seed(std::path::Path::new("/in/b.png"), b"B");
+    // 1. The first upload with a fresh counter takes number 1 and keeps its own extension
+    start_upload(&mut r, 1, "/in/a.png");
+    // 2. The second upload takes the next number
+    start_upload(&mut r, 2, "/in/b.png");
+    // 3. The destination got exactly these two names, in this order, with no number skipped or repeated
+    assert_eq!(*port.names.lock().unwrap(), ["up_1.png", "up_2.png"]);
+}
+
+/// Covers: [F-PIPE-31] [F-PIPE-20] a text saved as a file takes one number per file, the first being 1.
+/// Spec: original `WorkerTask.CreateTextUploaderTask` names the text with
+/// `TaskHelpers.GetFileName(taskSettings, taskSettings.AdvancedSettings.TextFileExtension)` (the same function that
+/// seeds `AutoIncrementNumber` from the settings and stores it back); `$TS upload-tasks-service.ts`: "const fileName =
+/// nameFor(taskSettings, textOf(taskSettings));".
+#[test]
+fn consecutive_text_saves_are_numbered_from_1() {
+    let mut s = settings(F::empty());
+    s.name_pattern = "note_%i".to_owned();
+    s.text_task_save_as_file = true;
+    let mut r = rig(s);
+    // 1. The first text with a fresh counter
+    start_text(&mut r, 1, "first");
+    assert_eq!(r.task(1).file_path.as_deref(), Some("/shots/note_1.txt"));
+    // 2. The second text takes the next number
+    start_text(&mut r, 2, "second");
+    assert_eq!(r.task(2).file_path.as_deref(), Some("/shots/note_2.txt"));
+    // 3. Each file holds its own text and no third file exists
+    assert_eq!(r.file("/shots/note_1.txt"), b"first");
+    assert_eq!(r.file("/shots/note_2.txt"), b"second");
+    assert!(!r.exists("/shots/note_3.txt"));
+}
+
+/// Covers: [F-PIPE-31] captures and uploads draw from one counter.
+/// Spec: `TaskHelpers.GetFileName` seeds `AutoIncrementNumber = ApplicationState.Settings.NameParserAutoIncrementNumber`
+/// and writes it back, and it is the one function that names a capture (`SaveImageAsFile`) and a file upload
+/// (`CreateFileJobTask`); `$TS` reads `app.nameParserAutoIncrementNumber` in both `image-task-service.ts:452` and
+/// `upload-tasks-service.ts:135`. So the number a capture used is not offered again to the upload, nor the upload's
+/// number to the next capture.
+#[test]
+fn uploads_and_captures_share_one_counter() {
+    let mut pipeline = settings(F::SAVE_IMAGE_TO_FILE);
+    pipeline.name_pattern = "shot_%i".to_owned();
+    let (mut r, port) = rig_uploading_by_pattern(pipeline);
+    r.fs.seed(std::path::Path::new("/in/a.png"), b"A");
+    // 1. The capture takes the first number
+    r.capture(1, solid(4, 4));
+    assert_eq!(r.task(1).file_path.as_deref(), Some("/shots/shot_1.png"));
+    // 2. The upload that follows takes the second, not the first again
+    start_upload(&mut r, 2, "/in/a.png");
+    assert_eq!(*port.names.lock().unwrap(), ["up_2.png"]);
+    // 3. The upload used its number up: the next capture takes the third, not the second again
+    r.capture(3, solid(4, 4));
+    assert_eq!(r.task(3).file_path.as_deref(), Some("/shots/shot_3.png"));
 }
