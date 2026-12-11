@@ -1,0 +1,1016 @@
+[
+  {
+    "id": "s-cap-01",
+    "kind": "",
+    "ts_open": "`RectangleRegion` job on the fake two-display layout (negative origin), pointer at (121, 91): the overlay of display 2.",
+    "capture": true,
+    "rust_open": "`capture.region` on the negative-origin fake display, pointer at (121, 91)",
+    "note": "Overlay drawn over the frozen 400x300 fake display; same picture in both themes."
+  },
+  {
+    "id": "s-cap-02",
+    "kind": "screen-color-picker",
+    "ts_open": "`ScreenColorPicker` job, pointer at (41, 31) on the frozen fake screen.",
+    "capture": false,
+    "rust_open": "`jobs.run ScreenColorPicker` on the fake display (`capture_overlay.rs`); opener not written"
+  },
+  {
+    "id": "s-cap-03",
+    "kind": "scrolling-capture",
+    "ts_open": "Window `scrolling-capture` opened and resized to 900x650 (setSize: the picture is the 900x618 content).",
+    "capture": true,
+    "rust_open": "`jobs.run ScrollingCapture`; $TS resized the window to 900x650",
+    "note": "$TS forced the outer size 900x650."
+  },
+  {
+    "id": "s-cap-04",
+    "kind": "scroll-border",
+    "ts_open": "Window `scroll-border` resized to 300x200 (a bare native frame, no theme).",
+    "capture": false,
+    "rust_open": "`scroll-border` is an overlay window; opener not written",
+    "note": "$TS forced 300x200."
+  },
+  {
+    "id": "s-cap-05",
+    "kind": "auto-capture",
+    "ts_open": "Window `auto-capture` opened and resized to 460x530 (the picture is the 460x498 content).",
+    "capture": true,
+    "rust_open": "`jobs.run AutoCapture`; $TS resized the window to 460x530",
+    "note": "$TS forced the outer size 460x530."
+  },
+  {
+    "id": "s-com-01",
+    "kind": "dialog",
+    "ts_open": "Test hook `askDialog(message-box)`: Yes/No/Cancel question with the question icon.",
+    "capture": false,
+    "rust_open": "`upload.dialog.ask {kind: message-box}` opens it; opener not written"
+  },
+  {
+    "id": "s-com-02",
+    "kind": "dialog",
+    "ts_open": "`askDialog(input-box)` with a default value `Bob`.",
+    "capture": false,
+    "rust_open": "`upload.dialog.ask {kind: input-box}` opens it; opener not written"
+  },
+  {
+    "id": "s-com-03",
+    "kind": "dialog",
+    "ts_open": "`askDialog(output-box)` with a read-only result text.",
+    "capture": false,
+    "rust_open": "`upload.dialog.ask {kind: output-box}` opens it; opener not written"
+  },
+  {
+    "id": "s-com-04",
+    "kind": "dialog",
+    "ts_open": "`askDialog(error)` with details, log file and bug report buttons.",
+    "capture": false,
+    "rust_open": "the error dialog has no `upload.dialog.ask` kind; no way to open it from the control channel yet"
+  },
+  {
+    "id": "s-com-05",
+    "kind": "dialog",
+    "ts_open": "`askDialog(select-box)` with three options.",
+    "capture": false,
+    "rust_open": "`upload.dialog.ask {kind: parser-select}` opens it; opener not written"
+  },
+  {
+    "id": "s-com-06",
+    "kind": "color-picker",
+    "ts_open": "`ColorPicker` job: the colour picker window in its start state.",
+    "capture": true,
+    "rust_open": "`jobs.run ColorPicker`"
+  },
+  {
+    "id": "s-com-07",
+    "kind": "print-options",
+    "ts_open": "A 120x80 grey picture in the editor, then the Print button: print options.",
+    "capture": false,
+    "rust_open": "needs a picture in the editor then Print; opener not written"
+  },
+  {
+    "id": "s-com-08",
+    "kind": "update-message",
+    "ts_open": "Fake update feed offers a newer version; the fake clock advances 60 s: the update question.",
+    "capture": false,
+    "rust_open": "needs the fake update feed; opener not written (Stage F also lists the update window as missing, 06 section 4.2)"
+  },
+  {
+    "id": "s-com-09",
+    "kind": "downloader",
+    "ts_open": "No FFmpeg: the prompt's Download opens the downloader while the mock host holds the answer.",
+    "capture": false,
+    "rust_open": "needs no FFmpeg and a held download; opener not written"
+  },
+  {
+    "id": "s-com-10",
+    "kind": "toast",
+    "ts_open": "Same window as `s-shell-08` (the toast) under another root.",
+    "capture": false,
+    "rust_open": "toast: `notifications.show_tip` shows it; opener not written"
+  },
+  {
+    "id": "s-cu-01",
+    "kind": "custom-uploader-settings",
+    "ts_open": "Custom uploader settings, one uploader selected, Request tab (window content size forced to 1000x700).",
+    "capture": true,
+    "rust_open": "`custom_uploaders::open_window` (empty library; $TS had one uploader selected)",
+    "note": "$TS forced the content size 1000x700; the design size is 1120x760."
+  },
+  {
+    "id": "s-cu-01a",
+    "kind": "",
+    "ts_open": "Response tab > Test URL syntax: the overlay.",
+    "capture": false,
+    "rust_open": "an overlay of the custom uploader window (Response tab); opener not written"
+  },
+  {
+    "id": "s-dest-01",
+    "kind": "destination-settings",
+    "ts_open": "Destination settings on the Imgur page (window content size forced to 1000x700).",
+    "capture": true,
+    "rust_open": "`destinations::open_page(imgur)`",
+    "note": "$TS forced the content size 1000x700; the design size is 1100x760."
+  },
+  {
+    "id": "s-dest-02",
+    "kind": "oauth-listener",
+    "ts_open": "Google Drive page > Connect: the loopback waiting dialog (element `s-dest-02`).",
+    "capture": false,
+    "rust_open": "needs Google Drive > Connect with a held loopback; opener not written"
+  },
+  {
+    "id": "s-dest-03",
+    "kind": "dialog",
+    "ts_open": "A capture uploaded to the Email destination: the send-email window.",
+    "capture": false,
+    "rust_open": "`upload.dialog.ask {kind: email-upload}` opens it; opener not written"
+  },
+  {
+    "id": "s-dest-04",
+    "kind": "dialog",
+    "ts_open": "A file upload to YouTube with the options dialog on.",
+    "capture": false,
+    "rust_open": "`upload.dialog.ask {kind: youtube-options}` opens it; opener not written"
+  },
+  {
+    "id": "s-dest-05",
+    "kind": "response",
+    "ts_open": "A finished custom-uploader task, Task menu > Show response.",
+    "capture": false,
+    "rust_open": "needs a finished custom-uploader task, Task menu > Show response; opener not written"
+  },
+  {
+    "id": "s-dest-06",
+    "kind": "dialog",
+    "ts_open": "A `{select:alpha|beta|gamma}` in the request URL: the parser select question.",
+    "capture": false,
+    "rust_open": "`upload.dialog.ask {kind: parser-select}` opens it; opener not written"
+  },
+  {
+    "id": "s-dest-07",
+    "kind": "remote-storage",
+    "ts_open": "FTP page > Browse on a mock SFTP server listing `up/`.",
+    "capture": false,
+    "rust_open": "needs a mock SFTP server (`cov_b_remote_storage.rs` has one); opener not written"
+  },
+  {
+    "id": "s-ed-01",
+    "kind": "editor",
+    "ts_open": "Editor window 1238x640 with a white 400x300 picture, one rectangle drawn (visual-editor).",
+    "capture": true,
+    "rust_open": "`editor::blank(400, 300)`, resized to 1238x640, Rectangle tool, drag",
+    "note": "$TS set the content size 1238x640."
+  },
+  {
+    "id": "s-ed-02",
+    "kind": "editor",
+    "ts_open": "Editor opened without a picture: the start screen.",
+    "capture": false,
+    "rust_open": "an element of the editor window; needs the editor helpers (`editor.rs`, `effects.rs`) and element crops; opener not written"
+  },
+  {
+    "id": "s-ed-03",
+    "kind": "editor",
+    "ts_open": "Start screen > New: the New image dialog, 1280x720 solid (element `s-ed-03`).",
+    "capture": false,
+    "rust_open": "an element of the editor window; needs the editor helpers (`editor.rs`, `effects.rs`) and element crops; opener not written"
+  },
+  {
+    "id": "s-ed-04",
+    "kind": "editor",
+    "ts_open": "File > Exit on a changed picture: the exit confirmation (element `s-ed-04`).",
+    "capture": false,
+    "rust_open": "an element of the editor window; needs the editor helpers (`editor.rs`, `effects.rs`) and element crops; opener not written"
+  },
+  {
+    "id": "s-ed-05",
+    "kind": "editor",
+    "ts_open": "Image tool picks a 100x50 file: the insert dialog (element `s-ed-05`).",
+    "capture": false,
+    "rust_open": "an element of the editor window; needs the editor helpers (`editor.rs`, `effects.rs`) and element crops; opener not written"
+  },
+  {
+    "id": "s-ed-06",
+    "kind": "editor",
+    "ts_open": "Emoji tool click: the emoji picker in browse state (element `s-ed-06`).",
+    "capture": false,
+    "rust_open": "an element of the editor window; needs the editor helpers (`editor.rs`, `effects.rs`) and element crops; opener not written"
+  },
+  {
+    "id": "s-ed-07",
+    "kind": "editor",
+    "ts_open": "Effects toolbar button: the effect browser panel (element `effects-browser`).",
+    "capture": false,
+    "rust_open": "an element of the editor window; needs the editor helpers (`editor.rs`, `effects.rs`) and element crops; opener not written"
+  },
+  {
+    "id": "s-ed-07a",
+    "kind": "editor",
+    "ts_open": "First effect with parameters clicked: the parameter dialog.",
+    "capture": false,
+    "rust_open": "an element of the editor window; needs the editor helpers (`editor.rs`, `effects.rs`) and element crops; opener not written"
+  },
+  {
+    "id": "s-ed-08",
+    "kind": "editor",
+    "ts_open": "Task settings > Image editor > Customize toolbar: the toolbar customisation dialog.",
+    "capture": false,
+    "rust_open": "an element of the editor window; needs the editor helpers (`editor.rs`, `effects.rs`) and element crops; opener not written"
+  },
+  {
+    "id": "s-fx-01",
+    "kind": "image-effects",
+    "ts_open": "`ImageEffects` job, preset `Visual` with the Canvas effect added and rendered.",
+    "capture": false,
+    "rust_open": "needs the `Visual` preset with the Canvas effect (`effects.rs` helpers); opener not written"
+  },
+  {
+    "id": "s-fx-02",
+    "kind": "image-effects",
+    "ts_open": "Package button: the packager dialog (element `s-fx-02`).",
+    "capture": false,
+    "rust_open": "needs the `Visual` preset with the Canvas effect (`effects.rs` helpers); opener not written"
+  },
+  {
+    "id": "s-fx-03",
+    "kind": "image-effects",
+    "ts_open": "Clear effects: the confirmation (element `s-fx-03`).",
+    "capture": false,
+    "rust_open": "needs the `Visual` preset with the Canvas effect (`effects.rs` helpers); opener not written"
+  },
+  {
+    "id": "s-hist-01",
+    "kind": "history",
+    "ts_open": "`OpenHistory` job on a seeded History.db (6 pictures, a video, a text, a link, a favourite).",
+    "capture": false,
+    "rust_open": "needs the seeded History.db of `$TS` (`history_support.rs` has a seeder); opener not written"
+  },
+  {
+    "id": "s-hist-02",
+    "kind": "image-history",
+    "ts_open": "`OpenImageHistory` job on the same seeded History.db.",
+    "capture": false,
+    "rust_open": "needs the seeded History.db of `$TS` (`history_support.rs` has a seeder); opener not written"
+  },
+  {
+    "id": "s-new-01",
+    "kind": "onboarding",
+    "ts_open": "Launch with a denied Screen Recording permission (`SHAREX_E2E_PERMISSIONS`): the onboarding window.",
+    "capture": false,
+    "rust_open": "needs a launch with a denied Screen Recording permission (`cov_c_onboarding.rs`); opener not written"
+  },
+  {
+    "id": "s-new-02",
+    "kind": "backup-dialog",
+    "ts_open": "Application settings > Checklist: the whole card `card-checklist` (element, not the window).",
+    "capture": false,
+    "rust_open": "an element (`card-checklist`) of the settings window; element crop not wired; opener not written",
+    "note": "Electron picture is the checklist card only."
+  },
+  {
+    "id": "s-new-03",
+    "kind": "import-wizard",
+    "ts_open": "Application settings > Settings > Import from an existing ShareX: the items step of the wizard.",
+    "capture": false,
+    "rust_open": "import wizard; opener not written (`cov_c_import_integrations.rs` has the flow)"
+  },
+  {
+    "id": "s-new-04",
+    "kind": "import-report",
+    "ts_open": "Only destinations selected, Import: the import report.",
+    "capture": false,
+    "rust_open": "import wizard; opener not written (`cov_c_import_integrations.rs` has the flow)"
+  },
+  {
+    "id": "s-new-06",
+    "kind": "dialog",
+    "ts_open": "`askDialog(ffmpeg-missing)`: the first prompt offering the download.",
+    "capture": false,
+    "rust_open": "the ffmpeg-missing prompt has no `upload.dialog.ask` kind; opener not written"
+  },
+  {
+    "id": "s-new-09",
+    "kind": "ocr-packs",
+    "ts_open": "OCR window > Manage languages: the language pack manager.",
+    "capture": false,
+    "rust_open": "OCR window > Manage languages; opener not written"
+  },
+  {
+    "id": "s-new-10",
+    "kind": "dialog",
+    "ts_open": "A capture uploaded over SFTP with an unknown server key: the trust prompt.",
+    "capture": false,
+    "rust_open": "`upload.dialog.ask {kind: server-trust}` opens it; opener not written"
+  },
+  {
+    "id": "s-pin-01",
+    "kind": "pin-startup",
+    "ts_open": "`PinToScreen` job: the startup window with the three sources.",
+    "capture": true,
+    "rust_open": "`jobs.run PinToScreen`"
+  },
+  {
+    "id": "s-pin-02",
+    "kind": "pin",
+    "ts_open": "A grey 200x100 clipboard picture pinned (no hover toolbar).",
+    "capture": false,
+    "rust_open": "needs a pinned picture (`pin.rs` helpers); opener not written"
+  },
+  {
+    "id": "s-pin-03",
+    "kind": "pin-options",
+    "ts_open": "Hover the pinned window, click Options: the pin options window.",
+    "capture": false,
+    "rust_open": "needs a pinned picture (`pin.rs` helpers); opener not written"
+  },
+  {
+    "id": "s-pipe-01",
+    "kind": "after-capture",
+    "ts_open": "`PrintScreen` with flag `ShowAfterCaptureWindow`: the after-capture window.",
+    "capture": true,
+    "rust_open": "`PrintScreen` with `ShowAfterCaptureWindow` against the mock host"
+  },
+  {
+    "id": "s-pipe-02",
+    "kind": "before-upload",
+    "ts_open": "`PrintScreen` with flags `UploadImageToHost, ShowBeforeUploadWindow`: the before-upload window.",
+    "capture": true,
+    "rust_open": "`PrintScreen` with `UploadImageToHost, ShowBeforeUploadWindow` against the mock host"
+  },
+  {
+    "id": "s-pipe-03",
+    "kind": "after-upload",
+    "ts_open": "`PrintScreen` uploaded with `ShowAfterUploadWindow`: the after-upload window.",
+    "capture": true,
+    "rust_open": "`PrintScreen` uploaded to the mock host with `ShowAfterUploadWindow`"
+  },
+  {
+    "id": "s-pipe-04",
+    "kind": "file-exists",
+    "ts_open": "Second capture with the same name and `FileExistAction=Ask`, a new name typed.",
+    "capture": false,
+    "rust_open": "needs a first capture, then a colliding one (`pipeline_dialogs.rs`); opener not written"
+  },
+  {
+    "id": "s-pipe-05",
+    "kind": "upload-confirm",
+    "ts_open": "`FileUpload` of a 1.5 MB file above the 1 MB warning threshold.",
+    "capture": false,
+    "rust_open": "needs a file or folder upload above the warning limit (`pipeline_dialogs.rs`); opener not written"
+  },
+  {
+    "id": "s-pipe-06",
+    "kind": "upload-confirm",
+    "ts_open": "`FileUpload` of a folder with eleven files (one above the warning limit).",
+    "capture": false,
+    "rust_open": "needs a file or folder upload above the warning limit (`pipeline_dialogs.rs`); opener not written"
+  },
+  {
+    "id": "s-rec-01",
+    "kind": "recorder-bar",
+    "ts_open": "`ScreenRecorderCustomRegion` job on the fake FFmpeg, state `recording`: the recorder bar.",
+    "capture": false,
+    "rust_open": "needs the fake FFmpeg and a recorder state; opener not written"
+  },
+  {
+    "id": "s-rec-02",
+    "kind": "recorder-setup",
+    "ts_open": "`ScreenRecorderCustomRegion` with the setup bar on: the recorder setup bar, ready.",
+    "capture": false,
+    "rust_open": "needs the fake FFmpeg and a recorder state; opener not written"
+  },
+  {
+    "id": "s-rec-03",
+    "kind": "ffmpeg-options",
+    "ts_open": "Window `ffmpeg-options` resized to 940x720 (the picture is the 940x688 content), first tab.",
+    "capture": false,
+    "rust_open": "needs the fake FFmpeg and a recorder state; opener not written",
+    "note": "$TS forced the outer size 940x720."
+  },
+  {
+    "id": "s-set-01",
+    "kind": "settings",
+    "ts_open": "Main rail > Application settings; General page (the first), every page is one baseline.",
+    "capture": true,
+    "rust_open": "main rail > Application settings (`settings_sweep::open_window`), General page"
+  },
+  {
+    "id": "s-set-01-advanced",
+    "kind": "settings",
+    "ts_open": "Application settings, page `advanced` (visual-settings `baselineEveryPage`).",
+    "capture": true,
+    "rust_open": "Application settings, nav row `advanced` (`settings_sweep::goto_page`)"
+  },
+  {
+    "id": "s-set-01-checklist",
+    "kind": "settings",
+    "ts_open": "Application settings, page `checklist` (visual-settings `baselineEveryPage`).",
+    "capture": true,
+    "rust_open": "Application settings, nav row `checklist` (`settings_sweep::goto_page`)"
+  },
+  {
+    "id": "s-set-01-clipboard-formats",
+    "kind": "settings",
+    "ts_open": "Application settings, page `clipboard-formats` (visual-settings `baselineEveryPage`).",
+    "capture": true,
+    "rust_open": "Application settings, nav row `clipboard-formats` (`settings_sweep::goto_page`)"
+  },
+  {
+    "id": "s-set-01-history",
+    "kind": "settings",
+    "ts_open": "Application settings, page `history` (visual-settings `baselineEveryPage`).",
+    "capture": true,
+    "rust_open": "Application settings, nav row `history` (`settings_sweep::goto_page`)"
+  },
+  {
+    "id": "s-set-01-integration",
+    "kind": "settings",
+    "ts_open": "Application settings, page `integration` (visual-settings `baselineEveryPage`).",
+    "capture": true,
+    "rust_open": "Application settings, nav row `integration` (`settings_sweep::goto_page`)"
+  },
+  {
+    "id": "s-set-01-main-window",
+    "kind": "settings",
+    "ts_open": "Application settings, page `main-window` (visual-settings `baselineEveryPage`).",
+    "capture": true,
+    "rust_open": "Application settings, nav row `main-window` (`settings_sweep::goto_page`)"
+  },
+  {
+    "id": "s-set-01-paths",
+    "kind": "settings",
+    "ts_open": "Application settings, page `paths` (visual-settings `baselineEveryPage`).",
+    "capture": true,
+    "rust_open": "Application settings, nav row `paths` (`settings_sweep::goto_page`)"
+  },
+  {
+    "id": "s-set-01-print",
+    "kind": "settings",
+    "ts_open": "Application settings, page `print` (visual-settings `baselineEveryPage`).",
+    "capture": true,
+    "rust_open": "Application settings, nav row `print` (`settings_sweep::goto_page`)"
+  },
+  {
+    "id": "s-set-01-proxy",
+    "kind": "settings",
+    "ts_open": "Application settings, page `proxy` (visual-settings `baselineEveryPage`).",
+    "capture": true,
+    "rust_open": "Application settings, nav row `proxy` (`settings_sweep::goto_page`)"
+  },
+  {
+    "id": "s-set-01-settings",
+    "kind": "settings",
+    "ts_open": "Application settings, page `settings` (visual-settings `baselineEveryPage`).",
+    "capture": true,
+    "rust_open": "Application settings, nav row `settings` (`settings_sweep::goto_page`)"
+  },
+  {
+    "id": "s-set-01-theme",
+    "kind": "settings",
+    "ts_open": "Application settings, page `theme` (visual-settings `baselineEveryPage`).",
+    "capture": true,
+    "rust_open": "Application settings, nav row `theme` (`settings_sweep::goto_page`)"
+  },
+  {
+    "id": "s-set-01-upload",
+    "kind": "settings",
+    "ts_open": "Application settings, page `upload` (visual-settings `baselineEveryPage`).",
+    "capture": true,
+    "rust_open": "Application settings, nav row `upload` (`settings_sweep::goto_page`)"
+  },
+  {
+    "id": "s-set-01a",
+    "kind": "settings",
+    "ts_open": "Clipboard formats page > Add: the empty format editor overlay (element `s-set-01a`).",
+    "capture": false,
+    "rust_open": "an element (overlay editor) of the settings window; element crop not wired; opener not written"
+  },
+  {
+    "id": "s-set-02",
+    "kind": "task-settings",
+    "ts_open": "Hotkey settings > first workflow > Edit task settings; the Task page (the first page of a workflow's window).",
+    "capture": false,
+    "rust_open": "the Task page of a workflow's own window (Hotkey settings > Edit task settings); opener not written"
+  },
+  {
+    "id": "s-set-02-actions",
+    "kind": "task-settings",
+    "ts_open": "Task settings of a workflow (Hotkey settings > Edit task settings), page `actions`.",
+    "capture": true,
+    "rust_open": "Default task settings window (`settings_sweep::TASK`), nav row `t-actions`; $TS opens a workflow's own window"
+  },
+  {
+    "id": "s-set-02-advanced",
+    "kind": "task-settings",
+    "ts_open": "Task settings of a workflow (Hotkey settings > Edit task settings), page `advanced`.",
+    "capture": true,
+    "rust_open": "Default task settings window (`settings_sweep::TASK`), nav row `t-advanced`; $TS opens a workflow's own window"
+  },
+  {
+    "id": "s-set-02-capture",
+    "kind": "task-settings",
+    "ts_open": "Task settings of a workflow (Hotkey settings > Edit task settings), page `capture`.",
+    "capture": true,
+    "rust_open": "Default task settings window (`settings_sweep::TASK`), nav row `t-capture`; $TS opens a workflow's own window"
+  },
+  {
+    "id": "s-set-02-capture-ocr",
+    "kind": "task-settings",
+    "ts_open": "Task settings of a workflow (Hotkey settings > Edit task settings), page `capture-ocr`.",
+    "capture": true,
+    "rust_open": "Default task settings window (`settings_sweep::TASK`), nav row `t-capture-ocr`; $TS opens a workflow's own window"
+  },
+  {
+    "id": "s-set-02-capture-region",
+    "kind": "task-settings",
+    "ts_open": "Task settings of a workflow (Hotkey settings > Edit task settings), page `capture-region`.",
+    "capture": true,
+    "rust_open": "Default task settings window (`settings_sweep::TASK`), nav row `t-capture-region`; $TS opens a workflow's own window"
+  },
+  {
+    "id": "s-set-02-capture-screen-recorder",
+    "kind": "task-settings",
+    "ts_open": "Task settings of a workflow (Hotkey settings > Edit task settings), page `capture-screen-recorder`.",
+    "capture": true,
+    "rust_open": "Default task settings window (`settings_sweep::TASK`), nav row `t-capture-screen-recorder`; $TS opens a workflow's own window"
+  },
+  {
+    "id": "s-set-02-defaults",
+    "kind": "task-settings",
+    "ts_open": "Main rail > Task settings (the default task settings), General page.",
+    "capture": true,
+    "rust_open": "Default task settings window, first page (nav row `t-general`)"
+  },
+  {
+    "id": "s-set-02-general",
+    "kind": "task-settings",
+    "ts_open": "Task settings of a workflow (Hotkey settings > Edit task settings), page `general`.",
+    "capture": true,
+    "rust_open": "Default task settings window (`settings_sweep::TASK`), nav row `t-general`; $TS opens a workflow's own window"
+  },
+  {
+    "id": "s-set-02-general-notifications",
+    "kind": "task-settings",
+    "ts_open": "Task settings of a workflow (Hotkey settings > Edit task settings), page `general-notifications`.",
+    "capture": true,
+    "rust_open": "Default task settings window (`settings_sweep::TASK`), nav row `t-general-notifications`; $TS opens a workflow's own window"
+  },
+  {
+    "id": "s-set-02-image",
+    "kind": "task-settings",
+    "ts_open": "Task settings of a workflow (Hotkey settings > Edit task settings), page `image`.",
+    "capture": true,
+    "rust_open": "Default task settings window (`settings_sweep::TASK`), nav row `t-image`; $TS opens a workflow's own window"
+  },
+  {
+    "id": "s-set-02-image-effects",
+    "kind": "task-settings",
+    "ts_open": "Task settings of a workflow (Hotkey settings > Edit task settings), page `image-effects`.",
+    "capture": true,
+    "rust_open": "Default task settings window (`settings_sweep::TASK`), nav row `t-image-effects`; $TS opens a workflow's own window"
+  },
+  {
+    "id": "s-set-02-image-thumbnail",
+    "kind": "task-settings",
+    "ts_open": "Task settings of a workflow (Hotkey settings > Edit task settings), page `image-thumbnail`.",
+    "capture": true,
+    "rust_open": "Default task settings window (`settings_sweep::TASK`), nav row `t-image-thumbnail`; $TS opens a workflow's own window"
+  },
+  {
+    "id": "s-set-02-tools",
+    "kind": "task-settings",
+    "ts_open": "Task settings of a workflow (Hotkey settings > Edit task settings), page `tools`.",
+    "capture": true,
+    "rust_open": "Default task settings window (`settings_sweep::TASK`), nav row `t-tools`; $TS opens a workflow's own window"
+  },
+  {
+    "id": "s-set-02-tools-image-editor",
+    "kind": "task-settings",
+    "ts_open": "Task settings of a workflow (Hotkey settings > Edit task settings), page `tools-image-editor`.",
+    "capture": true,
+    "rust_open": "Default task settings window (`settings_sweep::TASK`), nav row `t-tools-image-editor`; $TS opens a workflow's own window"
+  },
+  {
+    "id": "s-set-02-tools-mouse-highlighter",
+    "kind": "task-settings",
+    "ts_open": "Task settings of a workflow (Hotkey settings > Edit task settings), page `tools-mouse-highlighter`.",
+    "capture": true,
+    "rust_open": "Default task settings window (`settings_sweep::TASK`), nav row `t-tools-mouse-highlighter`; $TS opens a workflow's own window"
+  },
+  {
+    "id": "s-set-02-upload",
+    "kind": "task-settings",
+    "ts_open": "Task settings of a workflow (Hotkey settings > Edit task settings), page `upload`.",
+    "capture": true,
+    "rust_open": "Default task settings window (`settings_sweep::TASK`), nav row `t-upload`; $TS opens a workflow's own window"
+  },
+  {
+    "id": "s-set-02-upload-clipboard",
+    "kind": "task-settings",
+    "ts_open": "Task settings of a workflow (Hotkey settings > Edit task settings), page `upload-clipboard`.",
+    "capture": true,
+    "rust_open": "Default task settings window (`settings_sweep::TASK`), nav row `t-upload-clipboard`; $TS opens a workflow's own window"
+  },
+  {
+    "id": "s-set-02-upload-file-naming",
+    "kind": "task-settings",
+    "ts_open": "Task settings of a workflow (Hotkey settings > Edit task settings), page `upload-file-naming`.",
+    "capture": true,
+    "rust_open": "Default task settings window (`settings_sweep::TASK`), nav row `t-upload-file-naming`; $TS opens a workflow's own window"
+  },
+  {
+    "id": "s-set-02-upload-filters",
+    "kind": "task-settings",
+    "ts_open": "Task settings of a workflow (Hotkey settings > Edit task settings), page `upload-filters`.",
+    "capture": true,
+    "rust_open": "Default task settings window (`settings_sweep::TASK`), nav row `t-upload-filters`; $TS opens a workflow's own window"
+  },
+  {
+    "id": "s-set-02-watch-folders",
+    "kind": "task-settings",
+    "ts_open": "Task settings of a workflow (Hotkey settings > Edit task settings), page `watch-folders`.",
+    "capture": true,
+    "rust_open": "Default task settings window (`settings_sweep::TASK`), nav row `t-watch-folders`; $TS opens a workflow's own window"
+  },
+  {
+    "id": "s-set-02a",
+    "kind": "task-settings",
+    "ts_open": "Actions page > Add: the empty action editor (element `s-set-02a`).",
+    "capture": false,
+    "rust_open": "an element (overlay editor) of the settings window; element crop not wired; opener not written"
+  },
+  {
+    "id": "s-set-02b",
+    "kind": "task-settings",
+    "ts_open": "Watch folders page > Add: the empty watch folder editor (element `s-set-02b`).",
+    "capture": false,
+    "rust_open": "an element (overlay editor) of the settings window; element crop not wired; opener not written"
+  },
+  {
+    "id": "s-set-02c",
+    "kind": "task-settings",
+    "ts_open": "Notifications page > Configure...: the notification buttons editor (element `s-set-02c`).",
+    "capture": false,
+    "rust_open": "an element (overlay editor) of the settings window; element crop not wired; opener not written"
+  },
+  {
+    "id": "s-set-02d",
+    "kind": "task-settings",
+    "ts_open": "Image editor page > Customize toolbar...: the editor's toolbar dialog (element `s-ed-08`).",
+    "capture": false,
+    "rust_open": "an element (overlay editor) of the settings window; element crop not wired; opener not written"
+  },
+  {
+    "id": "s-set-03",
+    "kind": "hotkey-settings",
+    "ts_open": "Hotkey settings after Reset to the macOS defaults, first row selected.",
+    "capture": false,
+    "rust_open": "`hotkey-settings` window; opener not written"
+  },
+  {
+    "id": "s-shell-01",
+    "kind": "main",
+    "ts_open": "Fresh profile, empty hotkey state: the screen root `s-shell-01` of the main window (visual-shell).",
+    "capture": true,
+    "rust_open": "main window at start (`Plain` launch)"
+  },
+  {
+    "id": "s-shell-01a",
+    "kind": "main",
+    "ts_open": "Two `PrintScreen` captures (name `shot`) fill the grid with thumbnails (visual-shell).",
+    "capture": false,
+    "rust_open": "needs two captures in the tile grid (helper `main_window::capture_tiles` exists); opener not written"
+  },
+  {
+    "id": "s-shell-02",
+    "kind": "main",
+    "ts_open": "Navigation rail, nothing expanded: element `s-shell-02` of the main window.",
+    "capture": false,
+    "rust_open": "an element of `main` (the rail) with no accessibility bounds of its own; a region crop is not built; `s-shell-01` shows the rail inside the whole window",
+    "note": "Electron picture is the rail element only."
+  },
+  {
+    "id": "s-shell-03",
+    "kind": "tools",
+    "ts_open": "Click Tools in the rail: element `s-shell-03`, the tools flyout.",
+    "capture": false,
+    "rust_open": "the flyout is a menu node with no bounds (`s-shell-03` in the `main` tree), so it cannot be cropped; click Tools in the rail opens it",
+    "note": "Electron picture is the flyout element only."
+  },
+  {
+    "id": "s-shell-05",
+    "kind": "start-screen",
+    "ts_open": "App launched with `SHAREX_E2E_START_SCREEN=1`: the welcome window.",
+    "capture": false,
+    "rust_open": "needs a launch with the start screen on (`cov_d_start_screen.rs` has it); opener not written"
+  },
+  {
+    "id": "s-shell-06",
+    "kind": "about",
+    "ts_open": "Click About in the rail once the update probe left `checking` (fake feed: up to date).",
+    "capture": true,
+    "rust_open": "main rail > About (`s-main-nav-about`)"
+  },
+  {
+    "id": "s-shell-07",
+    "kind": "debug-log",
+    "ts_open": "Debug > Show debug log; the log text is pinned to three fixed lines.",
+    "capture": false,
+    "rust_open": "Debug > Show debug log (`shell_app_windows.rs` `open_debug_log` has it); opener not written"
+  },
+  {
+    "id": "s-shell-08",
+    "kind": "toast",
+    "ts_open": "A failed `CustomWindow` capture shows the tip toast, kept on screen.",
+    "capture": false,
+    "rust_open": "toast: `notifications.show_tip` shows it; opener not written"
+  },
+  {
+    "id": "s-shell-09",
+    "kind": "actions-toolbar",
+    "ts_open": "`ToggleActionsToolbar` job with a fixed 5-entry list: the strip.",
+    "capture": true,
+    "rust_open": "`jobs.run ToggleActionsToolbar` (default list; $TS fixed a 5-entry list)"
+  },
+  {
+    "id": "s-shell-10",
+    "kind": "actions-toolbar-editor",
+    "ts_open": "Right-click the strip handle > Edit: the toolbar editor of a fixed list.",
+    "capture": false,
+    "rust_open": "right-click the strip handle > Edit; opener not written"
+  },
+  {
+    "id": "s-shell-11",
+    "kind": "drop",
+    "ts_open": "`DragDropUpload` job: the drop window, idle.",
+    "capture": false,
+    "rust_open": "`jobs.run DragDropUpload` draws no `drop` window with bounds within 20 s (tried; timed out)"
+  },
+  {
+    "id": "s-shell-12",
+    "kind": "quick-task-menu",
+    "ts_open": "`PrintScreen` with flag `ShowQuickTaskMenu`: the popup listing the presets.",
+    "capture": false,
+    "rust_open": "PrintScreen with `ShowQuickTaskMenu`; opener not written (Rust draws a 320x460 window, the spec a popup at the cursor)"
+  },
+  {
+    "id": "s-shell-13",
+    "kind": "quick-task-editor",
+    "ts_open": "Open window `quick-task-editor` with the default list.",
+    "capture": false,
+    "rust_open": "`quick-task-editor` window; opener not written"
+  },
+  {
+    "id": "s-tool-01",
+    "kind": "image-combiner",
+    "ts_open": "`ImageCombiner` job: the empty list.",
+    "capture": true,
+    "rust_open": "`jobs.run ImageCombiner`"
+  },
+  {
+    "id": "s-tool-02",
+    "kind": "image-splitter",
+    "ts_open": "`ImageSplitter` job: no picture.",
+    "capture": true,
+    "rust_open": "`jobs.run ImageSplitter`"
+  },
+  {
+    "id": "s-tool-03",
+    "kind": "image-resizer",
+    "ts_open": "`ImageResizer` job: the empty list with default options.",
+    "capture": true,
+    "rust_open": "`jobs.run ImageResizer`"
+  },
+  {
+    "id": "s-tool-04",
+    "kind": "image-converter",
+    "ts_open": "`ImageConverter` job: the empty list with default options.",
+    "capture": true,
+    "rust_open": "`jobs.run ImageConverter`"
+  },
+  {
+    "id": "s-tool-05",
+    "kind": "image-watermark",
+    "ts_open": "`ImageWatermark` job: the empty list with default options.",
+    "capture": true,
+    "rust_open": "`jobs.run ImageWatermark`"
+  },
+  {
+    "id": "s-tool-06",
+    "kind": "image-thumbnailer",
+    "ts_open": "`ImageThumbnailer` job: the empty list with default options.",
+    "capture": true,
+    "rust_open": "`jobs.run ImageThumbnailer`"
+  },
+  {
+    "id": "s-tool-07",
+    "kind": "image-comparer",
+    "ts_open": "`ImageComparer` job: no pictures.",
+    "capture": true,
+    "rust_open": "`jobs.run ImageComparer`"
+  },
+  {
+    "id": "s-tool-08",
+    "kind": "icon-converter",
+    "ts_open": "`IconConverter` job: no picture.",
+    "capture": true,
+    "rust_open": "`jobs.run IconConverter`"
+  },
+  {
+    "id": "s-tool-09",
+    "kind": "background-remover",
+    "ts_open": "`BackgroundRemover` job: no picture, the model list as settings have it.",
+    "capture": true,
+    "rust_open": "`jobs.run BackgroundRemover`"
+  },
+  {
+    "id": "s-tool-10",
+    "kind": "ocr",
+    "ts_open": "`OCR` job on an 80x40 picture; the pack download fails its checksum, so the window ends on its fixed error.",
+    "capture": false,
+    "rust_open": "needs a picture and a failing pack download; opener not written"
+  },
+  {
+    "id": "s-tool-11",
+    "kind": "qr-code",
+    "ts_open": "`QRCode` job: the empty QR window.",
+    "capture": true,
+    "rust_open": "`jobs.run QRCode`"
+  },
+  {
+    "id": "s-tool-12",
+    "kind": "metadata-tool",
+    "ts_open": "`Metadata` job: no file chosen.",
+    "capture": true,
+    "rust_open": "`jobs.run Metadata`"
+  },
+  {
+    "id": "s-tool-13",
+    "kind": "analyze-image",
+    "ts_open": "`AnalyzeImage` job on an 80x40 picture, no key configured.",
+    "capture": false,
+    "rust_open": "needs a picture; opener not written"
+  },
+  {
+    "id": "s-tool-14",
+    "kind": "video-converter",
+    "ts_open": "`VideoConverter` job on the fake FFmpeg: default options.",
+    "capture": false,
+    "rust_open": "needs the fake FFmpeg (without it the downloader prompt opens); opener not written"
+  },
+  {
+    "id": "s-tool-15",
+    "kind": "video-trimmer",
+    "ts_open": "`VideoTrimmer` job: no video.",
+    "capture": false,
+    "rust_open": "needs the fake FFmpeg (without it the downloader prompt opens); opener not written"
+  },
+  {
+    "id": "s-tool-16",
+    "kind": "video-thumbnailer",
+    "ts_open": "`VideoThumbnailer` job: no video.",
+    "capture": false,
+    "rust_open": "needs the fake FFmpeg (without it the downloader prompt opens); opener not written"
+  },
+  {
+    "id": "s-tool-17",
+    "kind": "video-player",
+    "ts_open": "Tools flyout > Video player.",
+    "capture": false,
+    "rust_open": "opened from the Tools flyout (no hotkey job); opener not written"
+  },
+  {
+    "id": "s-tool-18",
+    "kind": "gif-maker",
+    "ts_open": "Tools flyout > Animated GIF maker.",
+    "capture": false,
+    "rust_open": "opened from the Tools flyout (no hotkey job); opener not written"
+  },
+  {
+    "id": "s-tool-19",
+    "kind": "gif-trimmer",
+    "ts_open": "`AnimatedGifTrimmer` job: no animation.",
+    "capture": true,
+    "rust_open": "`jobs.run AnimatedGifTrimmer`"
+  },
+  {
+    "id": "s-tool-20",
+    "kind": "hash-checker",
+    "ts_open": "`HashCheck` job: the empty file comparison.",
+    "capture": true,
+    "rust_open": "`jobs.run HashCheck`"
+  },
+  {
+    "id": "s-tool-21",
+    "kind": "directory-indexer",
+    "ts_open": "Tools flyout > Index folder: the directory indexer window.",
+    "capture": false,
+    "rust_open": "`jobs.run IndexFolder` asks for a folder first; no window to photograph"
+  },
+  {
+    "id": "s-tool-22",
+    "kind": "borderless-window",
+    "ts_open": "`BorderlessWindow` job: the window list of the fake window set.",
+    "capture": false,
+    "rust_open": "lists the real windows of the Mac running the test (needs the fake window set and the overlay launch); opener not written"
+  },
+  {
+    "id": "s-tool-23",
+    "kind": "inspect-window",
+    "ts_open": "`InspectWindow` job: nothing picked yet.",
+    "capture": false,
+    "rust_open": "lists the real windows of the Mac running the test (needs the fake window set and the overlay launch); opener not written"
+  },
+  {
+    "id": "s-tool-24",
+    "kind": "ruler",
+    "ts_open": "`Ruler` job: the frozen fake display with the ruler frame at its start position.",
+    "capture": true,
+    "rust_open": "`jobs.run Ruler` on the fake display"
+  },
+  {
+    "id": "s-tool-25",
+    "kind": "mouse-highlighter",
+    "ts_open": "`MouseHighlighter` job: the options window with the default highlight.",
+    "capture": true,
+    "rust_open": "`jobs.run MouseHighlighter`"
+  },
+  {
+    "id": "s-tool-26",
+    "kind": "clipboard-viewer",
+    "ts_open": "Fixed text on the clipboard, `ClipboardViewer` job.",
+    "capture": false,
+    "rust_open": "shows the clipboard (needs a fixed clipboard so the user's content is never photographed); opener not written"
+  },
+  {
+    "id": "s-tool-27",
+    "kind": "monitor-test",
+    "ts_open": "`MonitorTest` job: only the control panel `mt-panel` (the window goes full screen).",
+    "capture": false,
+    "rust_open": "the window goes full screen; only the control panel is compared; element crop not wired",
+    "note": "Electron picture is the control panel only."
+  },
+  {
+    "id": "s-tool-28",
+    "kind": "network-monitor",
+    "ts_open": "`NetworkMonitor` job: idle, not started.",
+    "capture": true,
+    "rust_open": "`jobs.run NetworkMonitor`"
+  },
+  {
+    "id": "s-upl-01",
+    "kind": "clipboard-upload",
+    "ts_open": "Text `hello clipboard` on the clipboard, `ClipboardUploadWithContentViewer` job.",
+    "capture": false,
+    "rust_open": "needs a fixed clipboard (text or URL); opener not written"
+  },
+  {
+    "id": "s-upl-02",
+    "kind": "url-upload",
+    "ts_open": "URL on the clipboard, `UploadURL` job.",
+    "capture": false,
+    "rust_open": "needs a fixed clipboard (text or URL); opener not written"
+  },
+  {
+    "id": "s-upl-03",
+    "kind": "dialog",
+    "ts_open": "URL on the clipboard, `ShortenURL` job.",
+    "capture": false,
+    "rust_open": "needs a fixed clipboard (text or URL); opener not written"
+  },
+  {
+    "id": "s-upl-04",
+    "kind": "text-upload",
+    "ts_open": "`UploadText` job: an empty editor.",
+    "capture": true,
+    "rust_open": "`jobs.run UploadText`"
+  },
+  {
+    "id": "s-view-01",
+    "kind": "viewer",
+    "ts_open": "`ImageViewer` job on a 320x200 grey file.",
+    "capture": false,
+    "rust_open": "needs a 320x200 file and the viewer job; the picture is the whole 2560x1440 display; opener not written",
+    "note": "The Electron picture is 2560x1440: the viewer filled the display."
+  }
+]

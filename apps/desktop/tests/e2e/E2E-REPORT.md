@@ -2147,3 +2147,79 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 | the browser opens and says that no account is configured | S-DEST-07 F-T-31 | window drawn with Upload and the empty text | pass | not run | not run | 2026-12-11 |
 | the browser controls provider location refresh upload drop and the row context menu work on the sftp account | S-DEST-07 F-T-31 | `$TS` cov-b-remote-storage.test.ts:35 on a real SFTP server (own app): the provider combo shows "SFTP: Mock SFTP" with one option and the location shows the account's folder; re-choosing lists `keep.txt` again; Refresh shows a file added on the server; the Upload prompt (a local path, no file chooser) sends `from-chooser.txt` and `via-input.txt` with their content; a dropped file lands on the server and no overlay stays; the row menu offers download, upload, create, rename, delete, view, openurl and copyurl once each, Download enabled and View disabled for a file that is not an image; a click elsewhere closes it. NOT VERIFIED: the drop overlay while files hover (the control channel only drops). | pass | not run | not run | 2026-12-11 |
 | the browser opened again after an account is added lists the account | S-DEST-07 F-T-31 | Rust-only case found while porting cov-b: the browser opened with no account ("No remote storage account is configured."), closed, an SFTP account added, opened again: it lists the account's `keep.txt`. | pass | not run | not run | 2026-12-11 |
+
+## layout-parity  (Rust: apps/desktop/tests/e2e/layout_parity.rs · plan v3 Stage F, `docs/plan/v3/07-layout-audit.md` · no `$TS` counterpart)
+
+Capture tool of the layout audit, not a check of how a screen looks: each row opens one Rust screen in the same state as the `$TS`
+visual spec of the same id and photographs it in both themes into `target/parity/rust/` (never into a baseline folder). A row
+passes when the screen opened and could be photographed (it fails on a locked screen). `cargo xtask parity` then measures the
+pictures against the Electron baselines; the result per state is in `target/parity/report.json` and the sheet
+`target/parity/sheet.html`. Needs an unlocked, awake display and screen-recording permission (`app.windowshot`).
+
+| Test | Ids | Expectation | macOS | Windows | Linux | Last run |
+|---|---|---|---|---|---|---|
+| every opened id is an electron state | | | pass | not run | not run | 2026-12-11 |
+| s cap 01 | | | pass | not run | not run | 2026-12-11 |
+| s cap 03 | | | pass | not run | not run | 2026-12-11 |
+| s cap 05 | | | pass | not run | not run | 2026-12-11 |
+| s com 06 | | | pass | not run | not run | 2026-12-11 |
+| s cu 01 | | | pass | not run | not run | 2026-12-11 |
+| s dest 01 | | | pass | not run | not run | 2026-12-11 |
+| s ed 01 | | | pass | not run | not run | 2026-12-11 |
+| s pin 01 | | | pass | not run | not run | 2026-12-11 |
+| s pipe 01 | | | pass | not run | not run | 2026-12-11 |
+| s pipe 02 | | | pass | not run | not run | 2026-12-11 |
+| s pipe 03 | | | pass | not run | not run | 2026-12-11 |
+| s set 01 | | | pass | not run | not run | 2026-12-11 |
+| s set 01 advanced | | | pass | not run | not run | 2026-12-11 |
+| s set 01 checklist | | | pass | not run | not run | 2026-12-11 |
+| s set 01 clipboard formats | | | pass | not run | not run | 2026-12-11 |
+| s set 01 history | | | pass | not run | not run | 2026-12-11 |
+| s set 01 integration | | | pass | not run | not run | 2026-12-11 |
+| s set 01 main window | | | pass | not run | not run | 2026-12-11 |
+| s set 01 paths | | | pass | not run | not run | 2026-12-11 |
+| s set 01 print | | | pass | not run | not run | 2026-12-11 |
+| s set 01 proxy | | | pass | not run | not run | 2026-12-11 |
+| s set 01 settings | | | pass | not run | not run | 2026-12-11 |
+| s set 01 theme | | | pass | not run | not run | 2026-12-11 |
+| s set 01 upload | | | pass | not run | not run | 2026-12-11 |
+| s set 02 actions | | | pass | not run | not run | 2026-12-11 |
+| s set 02 advanced | | | pass | not run | not run | 2026-12-11 |
+| s set 02 capture | | | pass | not run | not run | 2026-12-11 |
+| s set 02 capture ocr | | | pass | not run | not run | 2026-12-11 |
+| s set 02 capture region | | | pass | not run | not run | 2026-12-11 |
+| s set 02 capture screen recorder | | | pass | not run | not run | 2026-12-11 |
+| s set 02 defaults | | | pass | not run | not run | 2026-12-11 |
+| s set 02 general | | | pass | not run | not run | 2026-12-11 |
+| s set 02 general notifications | | | pass | not run | not run | 2026-12-11 |
+| s set 02 image | | | pass | not run | not run | 2026-12-11 |
+| s set 02 image effects | | | pass | not run | not run | 2026-12-11 |
+| s set 02 image thumbnail | | | pass | not run | not run | 2026-12-11 |
+| s set 02 tools | | | pass | not run | not run | 2026-12-11 |
+| s set 02 tools image editor | | | pass | not run | not run | 2026-12-11 |
+| s set 02 tools mouse highlighter | | | pass | not run | not run | 2026-12-11 |
+| s set 02 upload | | | pass | not run | not run | 2026-12-11 |
+| s set 02 upload clipboard | | | pass | not run | not run | 2026-12-11 |
+| s set 02 upload file naming | | | pass | not run | not run | 2026-12-11 |
+| s set 02 upload filters | | | pass | not run | not run | 2026-12-11 |
+| s set 02 watch folders | | | pass | not run | not run | 2026-12-11 |
+| s shell 01 | | | pass | not run | not run | 2026-12-11 |
+| s shell 06 | | | pass | not run | not run | 2026-12-11 |
+| s shell 09 | | | pass | not run | not run | 2026-12-11 |
+| s tool 01 | | | pass | not run | not run | 2026-12-11 |
+| s tool 02 | | | pass | not run | not run | 2026-12-11 |
+| s tool 03 | | | pass | not run | not run | 2026-12-11 |
+| s tool 04 | | | pass | not run | not run | 2026-12-11 |
+| s tool 05 | | | pass | not run | not run | 2026-12-11 |
+| s tool 06 | | | pass | not run | not run | 2026-12-11 |
+| s tool 07 | | | pass | not run | not run | 2026-12-11 |
+| s tool 08 | | | pass | not run | not run | 2026-12-11 |
+| s tool 09 | | | pass | not run | not run | 2026-12-11 |
+| s tool 11 | | | pass | not run | not run | 2026-12-11 |
+| s tool 12 | | | pass | not run | not run | 2026-12-11 |
+| s tool 19 | | | pass | not run | not run | 2026-12-11 |
+| s tool 20 | | | pass | not run | not run | 2026-12-11 |
+| s tool 24 | | | pass | not run | not run | 2026-12-11 |
+| s tool 25 | | | pass | not run | not run | 2026-12-11 |
+| s tool 28 | | | pass | not run | not run | 2026-12-11 |
+| s upl 04 | | | pass | not run | not run | 2026-12-11 |

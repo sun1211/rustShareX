@@ -9690,6 +9690,7 @@ dependencies = [
  "miniz_oxide 0.8.9",
  "proc-macro2",
  "serde_json",
+ "sx-e2e-client",
  "sx-l10n",
  "syn 2.0.119",
  "toml 0.8.23",

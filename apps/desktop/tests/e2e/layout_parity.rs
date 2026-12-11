@@ -1,0 +1,388 @@
+//! Capture tool of the layout audit (plan v3 Stage F, `docs/plan/v3/07-layout-audit.md`): opens each Rust screen that has an
+//! Electron baseline in `$TS` (`apps/desktop/e2e/visual/mac/<id>.<theme>.png`), in the same state and both themes, and writes
+//! `target/parity/rust/<id>.<theme>.png` plus a sidecar `<id>.<theme>.json`. `cargo xtask parity` measures them against the
+//! Electron pictures.
+//!
+//! This is a capture tool, not a test of the layout: a case fails only when its screen could not be opened or
+//! photographed, never because of how the screen looks. It never writes into a baseline folder. The state each case opens
+//! is the one the `$TS` visual specs (`visual-*.test.ts`) open; where the Rust app cannot reach it the same way, the
+//! inventory (`07-layout-audit.md`) says so in its "How Rust opens it" column.
+//!
+//! Run all: `cargo xtask e2e --suite layout_parity` (about 6 minutes); one state: `cargo test --profile e2e -p sharex-desktop
+//! --features e2e --test layout_parity -- s_set_01`.
+#![cfg(feature = "e2e")]
+#![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
+
+use serde_json::json;
+use std::path::PathBuf;
+use std::time::Duration;
+use sx_e2e_client::editor::{blank, drag_image, resize, select_tool};
+use sx_e2e_client::harness::{trigger_job, wait_for, when_idle};
+use sx_e2e_client::parity::{Shot, capture, rust_dir};
+use sx_e2e_client::pipeline::wait_for_dialog;
+use sx_e2e_client::screens::Theme;
+use sx_e2e_client::session::{Session, SessionOptions};
+use sx_e2e_client::upload_suites::trigger_hotkey_job;
+
+/// The settings window helpers the settings suites share (`open_window`, `goto_page`).
+#[path = "settings_sweep.rs"]
+mod settings_sweep;
+
+/// How the app is started for a state.
+#[derive(Clone, Copy)]
+enum Launch {
+    /// The app as it starts: no fake screen, no mock host.
+    Plain,
+    /// The one-display fake screen (captures return a fixed picture) and provider hosts answering from the mock host.
+    Mock,
+    /// The fake screen of two displays, the second at a negative origin, with one fake desktop window (the region overlay).
+    Overlay,
+}
+
+/// The fake desktop window of the overlay state, in physical virtual-screen pixels (`$TS` `visual-capture.test.ts`).
+const FAKE_WINDOWS: &str = r#"{"windows":[
+  {"id":"101","title":"Notes - Editor","processName":"notes","bounds":{"x":20,"y":30,"width":200,"height":120}}],
+  "active":"101"}"#;
+
+/// The launch options of a state.
+fn options(launch: Launch) -> SessionOptions {
+    let app = env!("CARGO_BIN_EXE_sharex-desktop");
+    // The fixture folder of a fake display layout
+    let layout = |name: &str| {
+        sx_e2e_client::editor::layout(name)
+            .canonicalize()
+            .expect("the display fixture exists")
+            .to_string_lossy()
+            .into_owned()
+    };
+    // One launch per kind of state
+    match launch {
+        Launch::Plain => SessionOptions {
+            app: app.into(),
+            ..SessionOptions::default()
+        },
+        // The same launch the upload suites use, so the pipeline states match their E2E suites
+        Launch::Mock => sx_e2e_client::upload_suites::options(app, true).expect("the options"),
+        Launch::Overlay => SessionOptions {
+            app: app.into(),
+            env: vec![
+                ("SHAREX_E2E_FAKE_CAPTURE".to_owned(), layout("negative-origin")),
+                ("SHAREX_E2E_FAKE_WINDOWS".to_owned(), FAKE_WINDOWS.to_owned()),
+            ],
+            ..SessionOptions::default()
+        },
+    }
+}
+
+/// Opens one state on its own app launch and captures it in both themes; the case fails only when the screen did not open
+/// or could not be photographed.
+fn run_state(id: &str, launch: Launch, open: impl FnOnce(&mut Session) -> Result<Shot, String>) {
+    let mut s =
+        Session::start(&options(launch)).unwrap_or_else(|e| panic!("{id}: the app did not start: {e}"));
+    let dir = rust_dir(&PathBuf::from(env!("CARGO_MANIFEST_DIR")));
+    let outcome = (|| -> Result<(), String> {
+        when_idle(&mut s.client)?;
+        let shot = open(&mut s)?;
+        // Both themes of the one open window, as `$TS` `expectBaselines` does
+        for theme in [Theme::Dark, Theme::Light] {
+            capture(&mut s.client, &dir, id, theme, &shot)?;
+        }
+        Ok(())
+    })();
+    s.close();
+    // A screen that did not open fails its case with the reason
+    if let Err(message) = outcome {
+        panic!("{id}: the screen did not open or could not be photographed: {message}");
+    }
+}
+
+/// Waits until the window `viewport` has drawn: its tree has elements with bounds. Then lets it settle.
+fn wait_drawn(s: &mut Session, viewport: &str) -> Result<(), String> {
+    wait_for(Duration::from_secs(20), &format!("the {viewport} window"), || {
+        let tree = s.client.inspect(viewport).ok()?;
+        // Drawn: at least one element has a rectangle (the smallest windows have only a handful of elements)
+        let placed = tree["nodes"]
+            .as_array()?
+            .iter()
+            .filter(|n| n["bounds"].is_array())
+            .count();
+        (placed >= 1).then_some(())
+    })?;
+    // A window that keeps repainting (the actions strip) never settles: the picture is taken anyway
+    let _ = s.client.settle(Duration::from_secs(5));
+    // The window lays out over a few frames
+    std::thread::sleep(Duration::from_millis(500));
+    Ok(())
+}
+
+/// The window of a job (`$TS` `triggerJob` + `windowPage`).
+fn open_job(s: &mut Session, job: &str, viewport: &str) -> Result<Shot, String> {
+    trigger_job(&mut s.client, "jobs.run", json!({ "job": job }))?;
+    wait_drawn(s, viewport)?;
+    Ok(Shot::window(viewport))
+}
+
+/// The main window as it starts: the empty hotkey state.
+fn open_main(s: &mut Session) -> Result<Shot, String> {
+    wait_drawn(s, "main")?;
+    Ok(Shot::window("main"))
+}
+
+/// The custom uploader window (`$TS` `nav-custom-uploaders`), with the empty library.
+fn open_custom_uploaders(s: &mut Session) -> Result<Shot, String> {
+    sx_e2e_client::custom_uploaders::open_window(&mut s.client)?;
+    wait_drawn(s, sx_e2e_client::custom_uploaders::VIEWPORT)?;
+    Ok(Shot::window(sx_e2e_client::custom_uploaders::VIEWPORT))
+}
+
+/// The About window, opened from the main window's rail (`$TS` `visual-shell.test.ts`).
+fn open_about(s: &mut Session) -> Result<Shot, String> {
+    wait_drawn(s, "main")?;
+    s.client.click_id("s-main-nav-about")?;
+    wait_drawn(s, "about")?;
+    Ok(Shot::window("about"))
+}
+
+/// A page of the application settings window (`$TS` `openWindow("application-settings", …, page)`).
+fn open_application_page(s: &mut Session, page: &str) -> Result<Shot, String> {
+    settings_sweep::open_window(s, &settings_sweep::APPLICATION)?;
+    // General is the page the window opens on
+    if page != "general" {
+        settings_sweep::goto_page(s, &settings_sweep::APPLICATION, page)?;
+    }
+    wait_drawn(s, "settings")?;
+    Ok(Shot::window("settings"))
+}
+
+/// A page of the default task settings window.
+fn open_task_page(s: &mut Session, page: &str) -> Result<Shot, String> {
+    settings_sweep::open_window(s, &settings_sweep::TASK)?;
+    // The page is reached by its navigation row, `t-<page>`
+    settings_sweep::goto_page(s, &settings_sweep::TASK, &format!("t-{page}"))?;
+    wait_drawn(s, "task-settings")?;
+    Ok(Shot::window("task-settings"))
+}
+
+/// The destination settings window on one page (`$TS` `nav-imgur`).
+fn open_destination_page(s: &mut Session, page: &str) -> Result<Shot, String> {
+    sx_e2e_client::destinations::open_page(&mut s.client, page)?;
+    wait_drawn(s, sx_e2e_client::destinations::VIEWPORT)?;
+    Ok(Shot::window(sx_e2e_client::destinations::VIEWPORT))
+}
+
+/// The region overlay on the frozen fake display with the pointer over the fake window (`$TS` `visual-capture.test.ts`).
+fn open_region_overlay(s: &mut Session) -> Result<Shot, String> {
+    let settings = json!({ "UseDefaultAfterCaptureJob": false, "AfterCaptureJob": "SaveImageToFile" });
+    trigger_job(&mut s.client, "capture.region", json!({ "settings": settings }))?;
+    wait_for(Duration::from_secs(15), "the overlay", || {
+        s.client
+            .inspect("region-overlay-2")
+            .ok()
+            .filter(|t| t["nodes"].as_array().is_some_and(|n| !n.is_empty()))
+    })?;
+    // Keys and the first clicks are ignored for 500 ms after the overlay appears
+    std::thread::sleep(Duration::from_millis(700));
+    // The pointer ends on (121, 91), over the fake window
+    for (x, y) in [(120.0, 90.0), (121.0, 91.0)] {
+        s.client.call(
+            "ui.hover",
+            json!({ "x": x, "y": y, "viewport": "region-overlay-2" }),
+        )?;
+    }
+    std::thread::sleep(Duration::from_millis(500));
+    Ok(Shot::window("region-overlay-2"))
+}
+
+/// The defaults of `$TS` `beforeEach` of `visual-pipeline.test.ts`: the mock host is every destination, the capture name is
+/// fixed, no large-file warning, the multi-file warning on and the link copied after the upload.
+fn pipeline_defaults(s: &mut Session) -> Result<(), String> {
+    use sx_e2e_client::service_hosts::set_application;
+    use sx_e2e_client::upload_suites::use_mock_uploader;
+    when_idle(&mut s.client)?;
+    use_mock_uploader(&mut s.client, &s.server)?;
+    // The capture's file name goes by the pipeline's own command
+    sx_e2e_client::pipeline::configure_pipeline(&mut s.client, &s.personal_folder, &json!({}))?;
+    set_application(
+        &mut s.client,
+        &[
+            ("ShowLargeFileSizeWarning", json!(0)),
+            ("ShowMultiUploadWarning", json!(true)),
+            ("DisableUpload", json!(false)),
+            ("DefaultTaskSettings.AfterUploadJob", json!("CopyURLToClipboard")),
+            (
+                "DefaultTaskSettings.UploadSettings.NameFormatPattern",
+                json!("shot"),
+            ),
+            (
+                "DefaultTaskSettings.UploadSettings.NameFormatPatternActiveWindow",
+                json!(""),
+            ),
+            (
+                "DefaultTaskSettings.ImageSettings.FileExistAction",
+                json!("UniqueName"),
+            ),
+        ],
+    )
+}
+
+/// The after-capture and after-upload flags of the next run (`$TS` `withFlags`).
+fn with_flags(s: &mut Session, after_capture: &str, after_upload: &str) -> Result<(), String> {
+    sx_e2e_client::service_hosts::set_application(
+        &mut s.client,
+        &[
+            ("DefaultTaskSettings.AfterCaptureJob", json!(after_capture)),
+            ("DefaultTaskSettings.AfterUploadJob", json!(after_upload)),
+        ],
+    )
+}
+
+/// A capture that stops at a dialog: the window `viewport` once it draws `marker` (`$TS` `captureToDialog`).
+fn open_capture_dialog(
+    s: &mut Session,
+    (after_capture, after_upload): (&str, &str),
+    viewport: &str,
+    marker: &str,
+) -> Result<Shot, String> {
+    // 1. The mock host is every destination and the flags of this state are set
+    pipeline_defaults(s)?;
+    with_flags(s, after_capture, after_upload)?;
+    // 2. One capture; it stops at the dialog this state shows
+    trigger_hotkey_job(&mut s.client, "PrintScreen")?;
+    wait_for_dialog(&mut s.client, viewport, marker)?;
+    wait_drawn(s, viewport)?;
+    Ok(Shot::window(viewport))
+}
+
+/// The window of an upload that finished with the after-upload window on (`$TS` S-PIPE-03).
+fn open_after_upload(s: &mut Session) -> Result<Shot, String> {
+    // 1. The mock host is every destination; the upload is followed by the result window
+    pipeline_defaults(s)?;
+    with_flags(
+        s,
+        "SaveImageToFile, UploadImageToHost",
+        "CopyURLToClipboard, ShowAfterUploadWindow",
+    )?;
+    // 2. One capture, uploaded to the mock host; the queue is idle when the link is ready
+    trigger_hotkey_job(&mut s.client, "PrintScreen")?;
+    when_idle(&mut s.client)?;
+    wait_for_dialog(&mut s.client, "after-upload", "s-pipe-afterupload-copy")?;
+    wait_drawn(s, "after-upload")?;
+    Ok(Shot::window("after-upload"))
+}
+
+/// A standalone editor with a white 400 x 300 picture and one rectangle, at the design's window size (`$TS` S-ED-01).
+fn open_editor_rectangle(s: &mut Session) -> Result<Shot, String> {
+    blank(s, 400, 300)?;
+    // The design's window size, so the toolbar fits on one row
+    resize(&mut s.client, "editor", 1238.0, 640.0)?;
+    select_tool(&mut s.client, "Rectangle")?;
+    drag_image(&mut s.client, (60.0, 60.0), (220.0, 180.0))?;
+    wait_drawn(s, "editor")?;
+    Ok(Shot::window("editor"))
+}
+
+/// Declares one case per state and the list of the ids the suite opens (checked against the inventory by a test).
+macro_rules! states {
+    ($(($name:ident, $id:literal, $launch:ident, $open:expr)),+ $(,)?) => {
+        $(
+            #[doc = concat!("Captures `", $id, "` in both themes (a capture tool: no layout assertion).")]
+            #[test]
+            fn $name() {
+                run_state($id, Launch::$launch, $open);
+            }
+        )+
+
+        /// Every state id this suite opens.
+        const OPENED: &[&str] = &[$($id),+];
+    };
+}
+
+states! {
+    (s_shell_01, "s-shell-01", Plain, open_main),
+    (s_shell_06, "s-shell-06", Plain, open_about),
+    (s_shell_09, "s-shell-09", Plain, |s| open_job(s, "ToggleActionsToolbar", "actions-toolbar")),
+    (s_set_01, "s-set-01", Plain, |s| open_application_page(s, "general")),
+    (s_set_01_advanced, "s-set-01-advanced", Plain, |s| open_application_page(s, "advanced")),
+    (s_set_01_checklist, "s-set-01-checklist", Plain, |s| open_application_page(s, "checklist")),
+    (s_set_01_clipboard_formats, "s-set-01-clipboard-formats", Plain, |s| open_application_page(s, "clipboard-formats")),
+    (s_set_01_history, "s-set-01-history", Plain, |s| open_application_page(s, "history")),
+    (s_set_01_integration, "s-set-01-integration", Plain, |s| open_application_page(s, "integration")),
+    (s_set_01_main_window, "s-set-01-main-window", Plain, |s| open_application_page(s, "main-window")),
+    (s_set_01_paths, "s-set-01-paths", Plain, |s| open_application_page(s, "paths")),
+    (s_set_01_print, "s-set-01-print", Plain, |s| open_application_page(s, "print")),
+    (s_set_01_proxy, "s-set-01-proxy", Plain, |s| open_application_page(s, "proxy")),
+    (s_set_01_settings, "s-set-01-settings", Plain, |s| open_application_page(s, "settings")),
+    (s_set_01_theme, "s-set-01-theme", Plain, |s| open_application_page(s, "theme")),
+    (s_set_01_upload, "s-set-01-upload", Plain, |s| open_application_page(s, "upload")),
+    (s_set_02_actions, "s-set-02-actions", Plain, |s| open_task_page(s, "actions")),
+    (s_set_02_advanced, "s-set-02-advanced", Plain, |s| open_task_page(s, "advanced")),
+    (s_set_02_capture_ocr, "s-set-02-capture-ocr", Plain, |s| open_task_page(s, "capture-ocr")),
+    (s_set_02_capture_region, "s-set-02-capture-region", Plain, |s| open_task_page(s, "capture-region")),
+    (s_set_02_capture_screen_recorder, "s-set-02-capture-screen-recorder", Plain, |s| open_task_page(s, "capture-screen-recorder")),
+    (s_set_02_capture, "s-set-02-capture", Plain, |s| open_task_page(s, "capture")),
+    (s_set_02_general_notifications, "s-set-02-general-notifications", Plain, |s| open_task_page(s, "general-notifications")),
+    (s_set_02_general, "s-set-02-general", Plain, |s| open_task_page(s, "general")),
+    (s_set_02_image_effects, "s-set-02-image-effects", Plain, |s| open_task_page(s, "image-effects")),
+    (s_set_02_image_thumbnail, "s-set-02-image-thumbnail", Plain, |s| open_task_page(s, "image-thumbnail")),
+    (s_set_02_image, "s-set-02-image", Plain, |s| open_task_page(s, "image")),
+    (s_set_02_tools_image_editor, "s-set-02-tools-image-editor", Plain, |s| open_task_page(s, "tools-image-editor")),
+    (s_set_02_tools_mouse_highlighter, "s-set-02-tools-mouse-highlighter", Plain, |s| open_task_page(s, "tools-mouse-highlighter")),
+    (s_set_02_tools, "s-set-02-tools", Plain, |s| open_task_page(s, "tools")),
+    (s_set_02_upload_clipboard, "s-set-02-upload-clipboard", Plain, |s| open_task_page(s, "upload-clipboard")),
+    (s_set_02_upload_file_naming, "s-set-02-upload-file-naming", Plain, |s| open_task_page(s, "upload-file-naming")),
+    (s_set_02_upload_filters, "s-set-02-upload-filters", Plain, |s| open_task_page(s, "upload-filters")),
+    (s_set_02_upload, "s-set-02-upload", Plain, |s| open_task_page(s, "upload")),
+    (s_set_02_watch_folders, "s-set-02-watch-folders", Plain, |s| open_task_page(s, "watch-folders")),
+    (s_set_02_defaults, "s-set-02-defaults", Plain, |s| open_task_page(s, "general")),
+    (s_dest_01, "s-dest-01", Mock, |s| open_destination_page(s, "imgur")),
+    (s_cap_01, "s-cap-01", Overlay, open_region_overlay),
+    (s_pipe_01, "s-pipe-01", Mock, |s| open_capture_dialog(s, ("SaveImageToFile, ShowAfterCaptureWindow", "CopyURLToClipboard"), "after-capture", "s-pipe-after-continue")),
+    (s_pipe_02, "s-pipe-02", Mock, |s| open_capture_dialog(s, ("SaveImageToFile, UploadImageToHost, ShowBeforeUploadWindow", "CopyURLToClipboard"), "before-upload", "s-pipe-before-upload")),
+    (s_pipe_03, "s-pipe-03", Mock, open_after_upload),
+    (s_tool_02, "s-tool-02", Plain, |s| open_job(s, "ImageSplitter", "image-splitter")),
+    (s_tool_03, "s-tool-03", Plain, |s| open_job(s, "ImageResizer", "image-resizer")),
+    (s_tool_04, "s-tool-04", Plain, |s| open_job(s, "ImageConverter", "image-converter")),
+    (s_tool_05, "s-tool-05", Plain, |s| open_job(s, "ImageWatermark", "image-watermark")),
+    (s_tool_06, "s-tool-06", Plain, |s| open_job(s, "ImageThumbnailer", "image-thumbnailer")),
+    (s_tool_07, "s-tool-07", Plain, |s| open_job(s, "ImageComparer", "image-comparer")),
+    (s_tool_08, "s-tool-08", Plain, |s| open_job(s, "IconConverter", "icon-converter")),
+    (s_tool_09, "s-tool-09", Plain, |s| open_job(s, "BackgroundRemover", "background-remover")),
+    (s_tool_11, "s-tool-11", Plain, |s| open_job(s, "QRCode", "qr-code")),
+    (s_tool_12, "s-tool-12", Plain, |s| open_job(s, "Metadata", "metadata-tool")),
+    (s_tool_19, "s-tool-19", Plain, |s| open_job(s, "AnimatedGifTrimmer", "gif-trimmer")),
+    (s_tool_20, "s-tool-20", Plain, |s| open_job(s, "HashCheck", "hash-checker")),
+    (s_tool_25, "s-tool-25", Plain, |s| open_job(s, "MouseHighlighter", "mouse-highlighter")),
+    (s_tool_28, "s-tool-28", Plain, |s| open_job(s, "NetworkMonitor", "network-monitor")),
+    (s_tool_01, "s-tool-01", Plain, |s| open_job(s, "ImageCombiner", "image-combiner")),
+    (s_upl_04, "s-upl-04", Plain, |s| open_job(s, "UploadText", "text-upload")),
+    (s_com_06, "s-com-06", Plain, |s| open_job(s, "ColorPicker", "color-picker")),
+    (s_pin_01, "s-pin-01", Plain, |s| open_job(s, "PinToScreen", "pin-startup")),
+    (s_cap_03, "s-cap-03", Plain, |s| open_job(s, "ScrollingCapture", "scrolling-capture")),
+    (s_cap_05, "s-cap-05", Plain, |s| open_job(s, "AutoCapture", "auto-capture")),
+    (s_tool_24, "s-tool-24", Overlay, |s| open_job(s, "Ruler", "ruler")),
+    (s_cu_01, "s-cu-01", Plain, open_custom_uploaders),
+    (s_ed_01, "s-ed-01", Mock, open_editor_rectangle),
+}
+
+/// The ids the suite opens are real Electron states (a typo would capture a picture nothing compares).
+#[test]
+fn every_opened_id_is_an_electron_state() {
+    let manifest = std::fs::read_to_string(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/e2e/layout_parity/states.json"),
+    )
+    .expect("the state inventory");
+    let states: serde_json::Value = serde_json::from_str(&manifest).expect("valid JSON");
+    // Every id the suite opens must be one row of the inventory with a capture opener
+    for id in OPENED {
+        let row = states
+            .as_array()
+            .expect("an array")
+            .iter()
+            .find(|r| r["id"] == *id)
+            .unwrap_or_else(|| panic!("{id} is not in the inventory"));
+        assert_eq!(
+            row["capture"], true,
+            "{id} is in the suite but the inventory says it is not captured"
+        );
+    }
+}

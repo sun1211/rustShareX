@@ -774,3 +774,8 @@ required-features = ["e2e"]
 name = "upload_entries"
 path = "tests/e2e/upload_entries.rs"
 required-features = ["e2e"]
+
+[[test]]
+name = "layout_parity"
+path = "tests/e2e/layout_parity.rs"
+required-features = ["e2e"]

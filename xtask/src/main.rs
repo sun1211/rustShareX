@@ -15,6 +15,9 @@ mod gen_theme;
 mod i18n;
 mod i18n_import;
 mod orig_check;
+mod parity;
+mod parity_image;
+mod parity_report;
 mod port_count;
 mod status;
 mod structure;
@@ -73,6 +76,7 @@ fn run(command: &str, rest: &[String]) -> Result<(), String> {
         "i18n" => i18n::run(rest),
         "i18n-import" => i18n_import::run(rest),
         "orig-check" => orig_check::run(rest),
+        "parity" => parity::run(rest),
         "ui-rule" => ui_rule::run(rest),
         "layers" => structure::layers(rest),
         "boundaries" => structure::boundaries(rest),
@@ -108,6 +112,7 @@ fn command_list() -> String {
         "i18n",
         "i18n-import",
         "orig-check",
+        "parity",
         "ui-rule",
         "layers",
         "boundaries",

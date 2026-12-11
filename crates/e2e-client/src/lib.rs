@@ -16,6 +16,7 @@ pub mod history_fixture;
 pub mod hotkeys;
 pub mod main_window;
 pub mod mock_http;
+pub mod parity;
 pub mod pin;
 pub mod pipeline;
 pub mod png;
