@@ -1,28 +1,19 @@
-//! The command line of ShareX: `commands`, `inspect` and `config path` over the full catalog.
+//! The command line of ShareX: `commands`, `inspect`, `config path` over the full catalog, and the verbs of
+//! `commands/`.
 //!
 //! Ported from: `$TS` `apps/cli/src/{cli,main,context}.ts` (exit codes, `--json`, usage errors) and
 //! `apps/cli/src/commands/config.ts`. Everything that touches the world arrives through `run`'s arguments, so a
 //! command runs the same under test and in a terminal.
 
-mod action;
+mod commands;
 mod destinations;
-mod effects;
-mod hash;
-mod history;
-mod image;
-mod index;
-mod metadata;
-mod name;
-mod ocr;
-mod qr;
 mod secrets;
 mod services;
-mod share;
-mod shorten;
-mod sxcu;
-mod upload;
 mod usage;
 
+use commands::{
+    action, effects, hash, history, image, index, metadata, name, ocr, qr, share, shorten, sxcu, upload,
+};
 use std::io::Write;
 use std::path::PathBuf;
 use std::sync::Arc;
