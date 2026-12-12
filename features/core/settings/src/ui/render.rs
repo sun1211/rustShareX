@@ -9,8 +9,8 @@ use super::model::{
     control_state, document_path, read_path, visible_controls,
 };
 use super::render_editors::{
-    EditorsView, render_checklist, render_clipboard_formats, render_integrations, render_personal_folder,
-    render_screenshots_folder, render_size,
+    EditorsView, render_browse, render_checklist, render_clipboard_formats, render_integrations,
+    render_personal_folder, render_screenshots_folder, render_size,
 };
 use egui::{Color32, Ui};
 use serde_json::Value as Json;
@@ -146,7 +146,7 @@ fn render_control(ui: &mut Ui, draw: &Draw<'_>, control: &Control) -> Vec<Action
         ControlKind::Check { invert } => listed(render_check(ui, draw, control, *invert, enabled)),
         ControlKind::Number { min, max } => listed(render_number(ui, draw, control, (*min, *max), enabled)),
         ControlKind::Text { secret } => listed(render_text(ui, draw, control, *secret, enabled)),
-        ControlKind::Folder => listed(render_text(ui, draw, control, false, enabled)),
+        ControlKind::Folder => render_folder(ui, draw, control, enabled),
         ControlKind::Color => listed(render_color(ui, draw, control, enabled)),
         ControlKind::Select { options, numeric } => {
             listed(render_select(ui, draw, control, options, *numeric, enabled))
@@ -261,7 +261,7 @@ fn render_text(
         .unwrap_or_default()
         .to_owned();
     // The typed text lives in memory until the field loses focus
-    let draft_id = ui.make_persistent_id((control.id, "draft"));
+    let draft_id = draft_id(ui, control);
     let mut text = ui
         .data(|d| d.get_temp::<String>(draft_id))
         .unwrap_or_else(|| before.clone());
@@ -288,6 +288,22 @@ fn render_text(
     committed
         .then(|| set_action(control, Json::String(text)))
         .flatten()
+}
+
+/// Where a text row keeps the text typed into its box.
+pub(super) fn draft_id(ui: &Ui, control: &Control) -> egui::Id {
+    ui.make_persistent_id((control.id, "draft"))
+}
+
+/// A folder row: the path box with its Browse… button (off with the row, `$TS` `isPickLocked`).
+fn render_folder(ui: &mut Ui, draw: &Draw<'_>, control: &Control, enabled: bool) -> Vec<Action> {
+    // The box and the button share a row; the box's commit and the button's request are both reported
+    ui.horizontal(|ui| {
+        let typed = render_text(ui, draw, control, false, enabled);
+        let browse = render_browse(ui, draw, control, enabled);
+        typed.into_iter().chain(browse).collect()
+    })
+    .inner
 }
 
 fn render_select(

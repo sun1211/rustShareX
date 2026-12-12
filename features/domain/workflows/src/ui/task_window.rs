@@ -11,8 +11,10 @@ use crate::task::edit::{Change, Refusal, Target, get, read_doc, set, set_checked
 use crate::task::pages::{Mode, pages};
 use crate::task::values::{ListEntry, time_zone_entries};
 use serde_json::json;
+use std::sync::Arc;
 use sx_contracts::origin::Origin;
 use sx_kernel::Request;
+use sx_platform::dialogs::{Dialogs, FileDialogOptions};
 use sx_settings_model::{Page, Support};
 use sx_sharex_json::Value;
 use sx_shell::intents::{Intent, Intents};
@@ -30,6 +32,7 @@ pub struct TaskSettingsWindow {
     features: Box<dyn Fn(&str) -> Support>,
     lists: ListSource,
     last_target: Option<Option<usize>>,
+    dialogs: Option<Arc<dyn Dialogs>>,
 }
 
 impl TaskSettingsWindow {
@@ -43,7 +46,32 @@ impl TaskSettingsWindow {
             features,
             lists,
             last_target: None,
+            dialogs: None,
         }
+    }
+
+    /// Picks the files of the Browse… buttons through `dialogs`; without them a press does nothing.
+    #[must_use]
+    pub fn with_dialogs(mut self, dialogs: Arc<dyn Dialogs>) -> Self {
+        self.dialogs = Some(dialogs);
+        self
+    }
+
+    /// Asks the file dialog for a sound file; the picked file is an ordinary edit of the setting at `path`, a
+    /// cancelled dialog changes nothing.
+    fn pick_file(&self, path: &str) -> Option<TaskAction> {
+        let dialogs = self.dialogs.as_ref()?;
+        // The sounds are WAV files (`$TS` `DIALOGS.sound`)
+        let options = FileDialogOptions {
+            extensions: vec!["wav".to_owned()],
+            ..FileDialogOptions::default()
+        };
+        // A failed or cancelled dialog is "nothing chosen"
+        let file = dialogs.open_files(&options).ok()?.into_iter().next()?;
+        Some(TaskAction::Set {
+            path: sx_settings_model::document_path(path),
+            value: Value::from(file.to_string_lossy().into_owned()),
+        })
     }
 }
 
@@ -214,8 +242,10 @@ impl WindowContent for TaskSettingsWindow {
         let actions = show_task(ui, &draw, &mut self.state);
         let defaults = store.defaults.clone();
         let workflows = store.workflows.clone();
+        // A Browse… press is answered by the file dialog; the picked file goes through the same checked edit
+        let picked = self.state.pick.take().and_then(|path| self.pick_file(&path));
         // Each action goes through the checked edit
-        for action in actions {
+        for action in actions.into_iter().chain(picked) {
             self.apply(action, (target, &defaults, &workflows), cx.intents);
         }
     }

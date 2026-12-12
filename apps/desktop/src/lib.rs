@@ -340,6 +340,7 @@ fn show(
                         &integration,
                     ))),
                     personal_folder: personal.to_string_lossy().into_owned(),
+                    dialogs: Arc::clone(&dialogs),
                     host: Arc::new(app_host::DesktopHost::new(
                         Arc::clone(&launcher),
                         Arc::clone(&integration),

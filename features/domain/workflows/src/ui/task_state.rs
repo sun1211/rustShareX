@@ -64,6 +64,8 @@ pub struct TaskState {
     pub filter_uploader: String,
     /// The extensions box of the filters editor.
     pub filter_extensions: String,
+    /// The path of the setting whose Browse… button was pressed; the window answers it with a file dialog.
+    pub pick: Option<String>,
 }
 
 impl TaskState {

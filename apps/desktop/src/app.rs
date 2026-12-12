@@ -250,6 +250,8 @@ pub struct SettingsExtras {
     pub personal_folder: String,
     /// The facts the About, start screen and debug log windows show.
     pub host: Arc<dyn sx_shell::host::AppHost>,
+    /// The native pickers of the Browse… buttons of the settings windows.
+    pub dialogs: Arc<dyn sx_platform::dialogs::Dialogs>,
 }
 
 /// Registers the main-window content and the catalogs of the window and the tray, and builds the full tray menu.
@@ -295,7 +297,7 @@ pub fn install_main_window(
     }
     install_state_windows(shell, log);
     install_hotkey_window(shell, log, capabilities);
-    install_task_window(shell, log, capabilities);
+    install_task_window(shell, log, capabilities, &settings.dialogs);
     install_app_windows(shell, log, &settings.host);
     install_settings_window(shell, log, capabilities, settings);
     let current = menu_settings_of(&shell.dispatcher().view());
@@ -456,7 +458,12 @@ fn install_hotkey_window(shell: &mut Shell, log: &Logger, capabilities: &Capabil
 
 /// Registers the task settings window; its controls follow what this machine supports. The device and OCR lists are
 /// not provided by the host yet, so those combos show their empty-list text.
-fn install_task_window(shell: &mut Shell, log: &Logger, capabilities: &Capabilities) {
+fn install_task_window(
+    shell: &mut Shell,
+    log: &Logger,
+    capabilities: &Capabilities,
+    dialogs: &Arc<dyn sx_platform::dialogs::Dialogs>,
+) {
     let capabilities = capabilities.clone();
     // A control's feature name is a platform feature id; a name nobody knows is treated as unsupported
     let support = move |name: &str| {
@@ -469,11 +476,11 @@ fn install_task_window(shell: &mut Shell, log: &Logger, capabilities: &Capabilit
     // A duplicate registration is a wiring bug; say so
     if let Err(error) = shell.windows_mut().register(
         ViewportKind::TaskSettings,
-        Box::new(TaskSettingsWindow::new(
-            std::env::consts::OS,
-            Box::new(support),
-            Box::new(|_| Vec::new()),
-        )),
+        Box::new(
+            TaskSettingsWindow::new(std::env::consts::OS, Box::new(support), Box::new(|_| Vec::new()))
+                // The Browse… buttons of the sound rows pick files through the native dialog
+                .with_dialogs(Arc::clone(dialogs)),
+        ),
     ) {
         log.info(&format!("task settings content: {error}"));
     }
@@ -502,6 +509,10 @@ fn install_settings_window(
             SettingsWindow::new(std::env::consts::OS, Box::new(support))
                 .with_integrations(settings.integrations)
                 .with_personal_folder(&settings.personal_folder)
+                // The Browse… button of the custom screenshots folder picks through the native dialog
+                .with_host(Arc::new(crate::settings_host::NativeSettingsHost::new(
+                    Arc::clone(&settings.dialogs),
+                )))
                 .with_checklist(Box::new(ChecklistPanel::default())),
         ),
     ) {

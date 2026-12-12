@@ -222,6 +222,7 @@ set-h-uploadLimit = 0 disables the limit
 set-h-personalFolder = Changes to the personal folder are stored immediately and take effect after restart.
 set-editor-pending = This editor is not available yet.
 set-job-pending = Choose in the hotkey settings.
+set-browse = Browse…
 set-size-width = Width
 set-size-height = Height
 set-size-reset = Reset

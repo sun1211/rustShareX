@@ -46,6 +46,7 @@ wf-task-search = Search settings
 wf-task-nav = Task settings pages
 wf-task-editor-pending = This editor is not available yet.
 wf-task-alpha = Opacity
+wf-task-browse = Browse…
 wf-task-field-X = X
 wf-task-field-Y = Y
 wf-task-field-Width = Width
