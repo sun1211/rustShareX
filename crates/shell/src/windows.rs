@@ -96,11 +96,16 @@ impl WindowRegistry {
     pub fn show(&mut self, kind: ViewportKind, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         // A kind with no content has no window to fill
         if let Some(content) = self.contents.get_mut(&kind) {
-            // The background goes down first, so the content draws on it and not on the clear colour
-            render_window_background(ui, cx.theme);
-            content.show(ui, cx);
+            render_content(ui, content.as_mut(), cx);
         }
     }
+}
+
+/// Draws one window's content on the window background.
+fn render_content(ui: &mut Ui, content: &mut dyn WindowContent, cx: &mut WindowCx<'_>) {
+    // The background goes down first, so the content draws on it and not on the clear colour
+    render_window_background(ui, cx.theme);
+    content.show(ui, cx);
 }
 
 /// Fills the whole window with the theme's background (`.win { background: var(--sx-color-bg-app) }`), under whatever
