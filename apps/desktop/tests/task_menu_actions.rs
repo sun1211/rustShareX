@@ -1,7 +1,7 @@
-//! The actions of the right-click menu of a finished task work (BUG-11): `upload`, `trim-video`, `trim-gif`,
+//! The actions of the right-click menu of a finished task work (BUG-11): `trim-video`, `trim-gif`,
 //! `beautify-image`, `add-effects`, `pin`, `analyze-image`, `combine-horizontal`, `combine-vertical`, `copy-file`,
 //! `copy-image`, `copy-text`, `copy-thumbnail-file` and `copy-thumbnail-image` were greyed out (`UNAVAILABLE_ACTIONS`)
-//! and `tasks.action` answered `not-available-yet` for each of them.
+//! and `tasks.action` answered `not-available-yet` for each of them. `upload` stays greyed out as in the `$TS` app.
 //!
 //! Spec (`$TS` = commit `6f1119d1`, read with `git show 6f1119d1:<path>`; the original is `UploadInfoManager` and
 //! `UploadInfoStatus`):
@@ -9,8 +9,7 @@
 //!   put the file (thumbnail file) on the clipboard as a file drop list; `copy-image` and `copy-thumbnail-image` put the
 //!   picture of the (thumbnail) file on it; `copy-text` puts the text of a text file on it; each needs its file to exist
 //!   (and to be a picture / a text file) and answers `not-applicable` otherwise.
-//! - `task-actions-service.ts:261-311` upload (an existing file is sent again), edit/beautify/effects/pin (the first
-//!   image file), trim video / trim GIF / analyze image (a video / a GIF / a picture), combine (the existing pictures of
+//! - `task-actions-service.ts:279-311` edit/beautify/effects/pin (the first image file), trim video / trim GIF / analyze image (a video / a GIF / a picture), combine (the existing pictures of
 //!   the selection in selection order; fewer than two is `not-applicable`); `:192` a selection that vanished is
 //!   `unknown-task`; `:55` the answer is `{ done: true }` or `{ done: false, reason }`.
 //! - `apps/desktop/src/main/index.ts:539-550` what each hook does: beautify opens the editor on the file with the
@@ -18,19 +17,19 @@
 //!   (`index.ts:512-515`) open the video trimmer, the GIF trimmer and the Analyze image window on the file, combine
 //!   (`:544-548`) joins the pictures with the default combiner options (`Vertical`, `LeftOrTop`, no space, no wrap) and the
 //!   chosen orientation and "runs it as an image task" (`packages/core/src/services/image-tools-service.ts:107-120`).
-//!   Upload: the same handler is wired for the History window (`index.ts:1093`) and the toast (`index.ts:528`); the
-//!   original enables it in the main window (`UploadInfoManager.Upload`). The `$TS` main window does not wire it
-//!   (`index.ts:536-559`, no `uploadFile`), so it is the one borderline case of this file (see the report).
 //! - `packages/core/src/features/task-actions/model.ts:104-156` `buildTaskContextMenu`: an entry that does not apply is
-//!   not listed; `:139-142` upload needs the file, resize/trim/beautify/effects/pin/analyze need the picture, trim video
+//!   not listed; `:139-142` resize/trim/beautify/effects/pin/analyze need the picture, trim video
 //!   needs a video, trim GIF a GIF; `:150-153` combine needs two picture files in the selection.
-//! - Actions that `$TS` itself keeps disabled (`task-actions-service.ts:82-84` `PENDING_ACTIONS` with no handler:
-//!   `download`, `resize-image`, `delete-remote`, `shorten-url`, `share-url`, `lens-search`, `bing-search`, `show-qr`,
-//!   `ocr`) are out of scope: the last test pins that they stay as `$TS` has them.
+//! - Actions that `$TS` itself keeps disabled are out of scope: `download`, `resize-image`, `delete-remote`,
+//!   `shorten-url`, `share-url`, `lens-search`, `bing-search`, `show-qr` and `ocr` (`task-actions-service.ts:82-84`
+//!   `PENDING_ACTIONS` with no handler), and `upload` (in `PENDING_ACTIONS` too; its hook is wired for the History
+//!   window, `index.ts:1093`, and the toast, `index.ts:528`, but not for the main window, `index.ts:536-559`). The last
+//!   test pins that all ten stay as `$TS` has them.
 //!
 //! Real: `compose()`, the real `tasks.action` command, the real menu builder with the production `UNAVAILABLE_ACTIONS`
 //! list. Faked, at the OS boundary only: the file system (in memory), the clipboard, the launcher, the network (a host
-//! that records what it was sent) and the process runner (an FFmpeg that prints a banner).
+//! that refuses and records every request, since none of these actions may send one) and the process runner (an FFmpeg
+//! that prints a banner).
 //!
 //! Covers: [F-TASK-25] [F-TASK-27] [F-TASK-29] [FS-16-05] [FS-19-07]
 
@@ -71,10 +70,6 @@ use sx_raster::RgbaImage;
 
 /// The personal folder of the fake machine.
 const PERSONAL: &str = "/root/personal";
-/// The address of the custom uploader the settings name (the fake host answers it).
-const UPLOAD_URL: &str = "https://uploads.example.test/upload";
-/// The link the fake host answers (`{json:link}` of the uploader).
-const LINK: &str = "https://uploads.example.test/f/1";
 /// A green picture colour.
 const GREEN: [u8; 4] = [10, 200, 30, 255];
 /// A red picture colour.
@@ -149,86 +144,40 @@ fn three_frame_gif() -> Vec<u8> {
     out
 }
 
-/// The uploaders document: one custom uploader that posts the file as multipart form data to [`UPLOAD_URL`].
-fn uploaders_document() -> String {
-    json!({
-        "CustomUploadersList": [{
-            "Version": "17.0.0", "Name": "e2e", "DestinationType": "ImageUploader, TextUploader, FileUploader",
-            "RequestMethod": "POST", "RequestURL": UPLOAD_URL,
-            "Body": "MultipartFormData", "FileFormName": "file", "URL": "{json:link}"
-        }],
-        "CustomImageUploaderSelected": 0, "CustomTextUploaderSelected": 0, "CustomFileUploaderSelected": 0
-    })
-    .to_string()
-}
-
-/// The application document: pictures, texts and other files go to the custom uploader.
-fn application_document() -> String {
-    json!({ "DefaultTaskSettings": {
-        "ImageDestination": "CustomImageUploader", "TextDestination": "CustomTextUploader",
-        "ImageFileDestination": "CustomFileUploader", "TextFileDestination": "CustomFileUploader",
-        "FileDestination": "CustomFileUploader"
-    } })
-    .to_string()
-}
-
 // ---------------------------------------------------------------------------------------------------------------------
 // The fake network host
 // ---------------------------------------------------------------------------------------------------------------------
 
-/// The fake upload host: records every request it is sent and answers with the status it was told.
+/// The fake network host: none of the actions of this file may send a request, so it records every request it is sent
+/// (the tests count them) and refuses it.
 #[derive(Clone)]
 struct Host {
     seen: Arc<Mutex<Vec<HttpRequest>>>,
-    status: Arc<Mutex<u16>>,
 }
 
 impl Host {
-    /// A host that answers 200 with the link.
+    /// A host that has seen nothing.
     fn new() -> Self {
-        Self {
-            seen: Arc::default(),
-            status: Arc::new(Mutex::new(200)),
-        }
+        Self { seen: Arc::default() }
     }
 
     /// The requests so far, oldest first.
     fn requests(&self) -> Vec<HttpRequest> {
         self.seen.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
-
-    /// The status the next answers carry.
-    fn answer_with(&self, status: u16) {
-        *self.status.lock().unwrap_or_else(PoisonError::into_inner) = status;
-    }
 }
 
 impl HttpClient for Host {
     fn request(&self, request: &HttpRequest, _options: &HttpOptions<'_>) -> PlatformResult<HttpResponse> {
-        // A request to anything but the uploader's address is a bug of the code under test
-        if !request.url.starts_with("https://uploads.example.test/") {
-            return Err(PlatformError::Invalid(format!(
-                "unexpected host: {}",
-                request.url
-            )));
-        }
+        // The request is kept so that a test can see that one was sent
         self.seen
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push(request.clone());
-        let status = *self.status.lock().unwrap_or_else(PoisonError::into_inner);
-        // 200 carries the link in JSON, anything else an error body
-        let body = if status == 200 {
-            json!({ "link": LINK }).to_string()
-        } else {
-            json!({ "error": "the host refused" }).to_string()
-        };
-        Ok(HttpResponse {
-            status,
-            headers: Vec::new(),
-            body: body.into_bytes(),
-            url: request.url.clone(),
-        })
+        Err(PlatformError::Invalid(format!(
+            "no network in this test: {}",
+            request.url
+        )))
     }
 }
 
@@ -289,15 +238,6 @@ impl App {
     /// Starts the app: compose, load the settings documents, install the runtime settings hook, run one frame.
     fn start() -> Self {
         let fs = MemoryFileSystem::new();
-        // The user's settings: the custom uploader is the destination of everything
-        fs.seed(
-            Path::new(&format!("{PERSONAL}/UploadersConfig.json")),
-            uploaders_document().as_bytes(),
-        );
-        fs.seed(
-            Path::new(&format!("{PERSONAL}/ApplicationConfig.json")),
-            application_document().as_bytes(),
-        );
         // An FFmpeg on the PATH: the file exists and prints its banner for `-version` and for a probe
         fs.seed(Path::new("/fakebin/ffmpeg"), b"ffmpeg");
         let process = FakeProcessRunner::with_fs(fs.clone());
@@ -586,38 +526,6 @@ fn done() -> Value {
     json!({ "done": true, "reason": null, "text": null })
 }
 
-/// The multipart upload request the custom uploader sends for `file_name` with `bytes` (RFC 7578): a POST to the
-/// uploader's address whose body has one `file` part named after the file and holding exactly the file's bytes.
-fn upload_request_problems(request: &HttpRequest, file_name: &str, bytes: &[u8]) -> Vec<String> {
-    let mut problems = Vec::new();
-    // Method and address
-    if request.method != "POST" || request.url != UPLOAD_URL {
-        problems.push(format!("sent {} {}", request.method, request.url));
-    }
-    // The body is multipart form data with a boundary
-    let content_type = request
-        .headers
-        .iter()
-        .find(|(name, _)| name.eq_ignore_ascii_case("content-type"))
-        .map(|(_, value)| value.clone())
-        .unwrap_or_default();
-    // A multipart body announces its boundary in the Content-Type header
-    if !content_type.starts_with("multipart/form-data; boundary=") {
-        problems.push(format!("Content-Type is {content_type:?}"));
-    }
-    // The file part carries the form name `file` and the file's own name
-    let part = format!("name=\"file\"; filename=\"{file_name}\"");
-    // The part header is text; the file bytes follow it
-    if !request.body.windows(part.len()).any(|w| w == part.as_bytes()) {
-        problems.push(format!("the body has no part {part}"));
-    }
-    // The file's bytes are sent whole
-    if !request.body.windows(bytes.len()).any(|w| w == bytes) {
-        problems.push("the body does not hold the file's bytes".to_owned());
-    }
-    problems
-}
-
 /// Collects the failures of a table-driven test and fails once with all of them, so every action is reported.
 fn assert_no_failures(what: &str, total: usize, failures: &[String]) {
     assert!(
@@ -634,8 +542,8 @@ fn assert_no_failures(what: &str, total: usize, failures: &[String]) {
 
 /// Covers: [F-TASK-25] control, green before and after the fix.
 /// The actions that already work reach the clipboard and the editor through `tasks.action`; a selection that vanished is
-/// `unknown-task` for every action of this file; and each window and the upload host can be reached with the commands the
-/// History window already sends, so the expectations of the tests below can be met.
+/// `unknown-task` for every action of this file; and each window, the clipboard picture and the thumbnail can be reached
+/// with the commands the History window already sends, so the expectations of the tests below can be met.
 #[test]
 fn control_the_harness_sees_what_the_working_actions_and_the_history_commands_do() {
     let mut app = App::start();
@@ -652,7 +560,6 @@ fn control_the_harness_sees_what_the_working_actions_and_the_history_commands_do
     );
     // 3. A selection that is no longer in the list is `unknown-task` for each action of this file
     for action in [
-        "upload",
         "trim-video",
         "trim-gif",
         "beautify-image",
@@ -669,7 +576,7 @@ fn control_the_harness_sees_what_the_working_actions_and_the_history_commands_do
     ] {
         assert_eq!(app.action(action, &[999]), refused("unknown-task"), "{action}");
     }
-    // 4. The commands of the History window open the other windows on a file and reach the upload host
+    // 4. The commands of the History window open the other windows on a file
     let gif = app.file_task(2, "/g/anim.gif", &three_frame_gif());
     let video = app.file_task(3, "/v/clip.mp4", b"video");
     let (gif_file, video_file) = (app.file_of(gif), app.file_of(video));
@@ -697,38 +604,7 @@ fn control_the_harness_sees_what_the_working_actions_and_the_history_commands_do
     assert_eq!(windows.analyze, Some((Some(file.clone()), true)));
     assert_eq!(windows.trimmer, (1, true, Some(video_file), 10.0));
     assert_eq!(windows.gif, (1, true, Some(gif_file), 3));
-    // 5. The upload command of the History window sends the file to the host, which answers the link
-    app.run("tasks.job_file", json!({ "file": file })).unwrap();
-    let requests = app.host.requests();
-    assert_eq!(requests.len(), 1);
-    let name = file.rsplit('/').next().unwrap();
-    assert_eq!(
-        upload_request_problems(&requests[0], name, &app.read(&file)),
-        Vec::<String>::new()
-    );
-    // The upload is a new, finished task of the same file that holds the link
-    let uploaded = app
-        .records()
-        .into_iter()
-        .find(|r| r.id.0 != a && r.result.url.is_some());
-    let uploaded = uploaded.expect("an uploaded task");
-    assert_eq!(uploaded.state, TaskState::Completed);
-    assert_eq!(uploaded.result.url.as_deref(), Some(LINK));
-    assert_eq!(uploaded.file_path.as_deref(), Some(file.as_str()));
-    // 6. A host that answers 500 fails the task it was sent for; the task has no link and an error
-    let known: Vec<_> = app.records().iter().map(|r| r.id).collect();
-    app.host.answer_with(500);
-    app.run("tasks.job_file", json!({ "file": file })).unwrap();
-    let failed: Vec<_> = app
-        .records()
-        .into_iter()
-        .filter(|r| !known.contains(&r.id))
-        .collect();
-    assert_eq!(failed.len(), 1);
-    assert_ne!(failed[0].state, TaskState::Completed);
-    assert!(failed[0].result.url.is_none());
-    assert!(!failed[0].errors.is_empty());
-    // 7. The picture copy of the History window puts a PNG of the file on the clipboard, which the checks of the copy
+    // 5. The picture copy of the History window puts a PNG of the file on the clipboard, which the checks of the copy
     // tests read back: 200 x 100 pixels, every one green
     app.run("clipboard.copy_image", json!({ "filePath": file }))
         .unwrap();
@@ -740,7 +616,7 @@ fn control_the_harness_sees_what_the_working_actions_and_the_history_commands_do
     let copied = copied.expect("a PNG on the clipboard");
     assert_eq!((copied.0, copied.1), (200, 100));
     assert!(copied.2.chunks(4).all(|c| c == GREEN));
-    // 8. A capture saved with a thumbnail makes a JPEG 50 pixels wide, 25 high, green within the JPEG loss
+    // 6. A capture saved with a thumbnail makes a JPEG 50 pixels wide, 25 high, green within the JPEG loss
     let with_thumbnail = app.image_task(9, 200, 100, GREEN, true);
     let thumbnail = app
         .record(with_thumbnail)
@@ -875,7 +751,7 @@ fn copy_and_other_actions_refuse_a_task_that_does_not_fit_and_change_nothing() {
     // The clipboard holds something the actions must not touch
     app.clipboard.write_text("sentinel").unwrap();
     // (action, selection, why it does not fit)
-    let rows: [(&str, Vec<u64>, &str); 22] = [
+    let rows: [(&str, Vec<u64>, &str); 21] = [
         ("copy-file", vec![gone], "its file is gone"),
         ("copy-image", vec![gone], "its file is gone"),
         ("copy-image", vec![note], "a text file is no picture"),
@@ -883,7 +759,6 @@ fn copy_and_other_actions_refuse_a_task_that_does_not_fit_and_change_nothing() {
         ("copy-text", vec![gone], "its file is gone"),
         ("copy-thumbnail-file", vec![plain], "it has no thumbnail"),
         ("copy-thumbnail-image", vec![plain], "it has no thumbnail"),
-        ("upload", vec![gone], "its file is gone"),
         ("beautify-image", vec![note], "a text file is no picture"),
         ("beautify-image", vec![gone], "its file is gone"),
         ("add-effects", vec![note], "a text file is no picture"),
@@ -931,7 +806,7 @@ fn copy_and_other_actions_refuse_a_task_that_does_not_fit_and_change_nothing() {
             ));
         }
     }
-    assert_no_failures("refusals", 22, &failures);
+    assert_no_failures("refusals", 21, &failures);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1095,114 +970,6 @@ fn combine_joins_the_selected_pictures_in_selection_order_into_a_new_task() {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Upload
-// ---------------------------------------------------------------------------------------------------------------------
-
-/// Covers: [F-TASK-25] [FS-16-05] [S-DEST-06]
-/// Spec: `task-actions-service.ts:261-267` Upload sends the task's existing file again, as a new upload task, and answers
-/// `{ done: true }`; the custom uploader posts it as multipart form data and the answer's link becomes the new task's
-/// URL. The task it was started from keeps its own result.
-/// Bug: `not-available-yet`, nothing was sent.
-#[test]
-fn upload_sends_the_file_to_the_host_and_adds_a_task_with_the_link() {
-    let mut app = App::start();
-    let source = app.image_task(1, 200, 100, GREEN, false);
-    let file = app.file_of(source);
-    let bytes = app.read(&file);
-    let name = file.rsplit('/').next().unwrap().to_owned();
-    let before = app.record(source);
-    let answer = app.action("upload", &[source]);
-    let mut problems = Vec::new();
-    // The answer is `done`
-    if answer != done() {
-        problems.push(format!("answered {answer}, wanted {}", done()));
-    }
-    // Exactly one request reached the host, and it is the file's upload
-    let requests = app.host.requests();
-    // One request is expected
-    if requests.len() == 1 {
-        problems.extend(upload_request_problems(&requests[0], &name, &bytes));
-    } else {
-        problems.push(format!("{} requests reached the host, wanted 1", requests.len()));
-    }
-    // A new task holds the link; the source task is as it was
-    let added: Vec<_> = app.records().into_iter().filter(|r| r.id.0 != source).collect();
-    // One new task is expected
-    if added.len() == 1 {
-        let task = &added[0];
-        // The new task is finished and has the link of the answer
-        if task.state != TaskState::Completed || task.result.url.as_deref() != Some(LINK) {
-            problems.push(format!(
-                "the new task is {:?} with url {:?}",
-                task.state, task.result.url
-            ));
-        }
-        // It uploads the same file
-        if task.file_path.as_deref() != Some(file.as_str()) {
-            problems.push(format!("the new task has file {:?}", task.file_path));
-        }
-    } else {
-        problems.push(format!("{} tasks were added, wanted 1", added.len()));
-    }
-    let after = app.record(source);
-    // The source keeps its state, its file and its (empty) result
-    if (after.state, &after.file_path, &after.result.url)
-        != (before.state, &before.file_path, &before.result.url)
-    {
-        problems.push("the source task changed".to_owned());
-    }
-    assert!(problems.is_empty(), "upload: {}", problems.join("; "));
-}
-
-/// Covers: [F-TASK-25] [FS-16-05] [F-UP-14]
-/// Spec: an upload the host refuses (status 500) fails the task that was added for it and gives no URL; the task it was
-/// started from is unchanged, and nothing is copied. (`$TS` `task-actions-service.ts:261-267` reports `{ done: true }` once
-/// the task is started; the failure lives in that task.)
-#[test]
-fn a_host_that_refuses_the_upload_fails_the_new_task_and_leaves_the_source_unchanged() {
-    let mut app = App::start();
-    let source = app.image_task(1, 200, 100, GREEN, false);
-    app.clipboard.write_text("sentinel").unwrap();
-    let before = app.record(source);
-    // The host answers 500 to everything
-    app.host.answer_with(500);
-    app.action("upload", &[source]);
-    let mut problems = Vec::new();
-    // The file was offered to the host once
-    if app.host.requests().is_empty() {
-        problems.push("nothing was sent to the host".to_owned());
-    }
-    let added: Vec<_> = app.records().into_iter().filter(|r| r.id.0 != source).collect();
-    // The added task failed with an error and has no URL
-    match added.as_slice() {
-        [task] => {
-            // A failed upload is not completed and has no link
-            if task.state == TaskState::Completed || task.result.url.is_some() || task.errors.is_empty() {
-                problems.push(format!(
-                    "the new task is {:?} with url {:?} and {} errors",
-                    task.state,
-                    task.result.url,
-                    task.errors.len()
-                ));
-            }
-        }
-        other => problems.push(format!("{} tasks were added, wanted 1", other.len())),
-    }
-    let after = app.record(source);
-    // The source keeps its state, its file and its (empty) result
-    if (after.state, &after.file_path, &after.result.url)
-        != (before.state, &before.file_path, &before.result.url)
-    {
-        problems.push("the source task changed".to_owned());
-    }
-    // A failed upload copies no link
-    if app.clipboard.read_text().unwrap().as_deref() != Some("sentinel") {
-        problems.push("the clipboard changed".to_owned());
-    }
-    assert!(problems.is_empty(), "failed upload: {}", problems.join("; "));
-}
-
-// ---------------------------------------------------------------------------------------------------------------------
 // The menu
 // ---------------------------------------------------------------------------------------------------------------------
 
@@ -1233,7 +1000,6 @@ fn the_menu_offers_each_action_enabled_when_it_applies_and_not_at_all_when_it_do
                 ("copy-image", on),
                 ("copy-thumbnail-file", on),
                 ("copy-thumbnail-image", on),
-                ("upload", on),
                 ("beautify-image", on),
                 ("add-effects", on),
                 ("pin", on),
@@ -1259,7 +1025,6 @@ fn the_menu_offers_each_action_enabled_when_it_applies_and_not_at_all_when_it_do
             vec![
                 ("copy-file", on),
                 ("copy-text", on),
-                ("upload", on),
                 ("copy-image", None),
                 ("beautify-image", None),
                 ("add-effects", None),
@@ -1273,7 +1038,6 @@ fn the_menu_offers_each_action_enabled_when_it_applies_and_not_at_all_when_it_do
             vec![video],
             vec![
                 ("trim-video", on),
-                ("upload", on),
                 ("trim-gif", None),
                 ("beautify-image", None),
                 ("copy-image", None),
@@ -1295,7 +1059,6 @@ fn the_menu_offers_each_action_enabled_when_it_applies_and_not_at_all_when_it_do
             vec![
                 ("copy-file", None),
                 ("copy-image", None),
-                ("upload", None),
                 ("beautify-image", None),
                 ("add-effects", None),
                 ("pin", None),
@@ -1346,16 +1109,19 @@ fn the_menu_offers_each_action_enabled_when_it_applies_and_not_at_all_when_it_do
 // ---------------------------------------------------------------------------------------------------------------------
 
 /// Covers: [F-TASK-25] [FS-19-07]
-/// Spec: `task-actions-service.ts:82-84` lists `download`, `resize-image`, `delete-remote`, `shorten-url`, `share-url`,
-/// `lens-search`, `bing-search`, `show-qr` and `ocr` as pending and `:338-339` answers `not-available-yet`; the menu lists
-/// them disabled. They are not part of BUG-11: they must stay as `$TS` has them (control, green before and after).
+/// Spec: `task-actions-service.ts:82-84` lists `upload`, `download`, `resize-image`, `delete-remote`, `shorten-url`,
+/// `share-url`, `lens-search`, `bing-search`, `show-qr` and `ocr` as pending; none has a hook in the main window
+/// (`index.ts:536-559`; `upload` is wired only for the History window and the toast), so `:261-267` and `:338-339` answer
+/// `not-available-yet` and the menu lists them disabled. They are not part of BUG-11: they must stay as `$TS` has them,
+/// and no request may reach the network (control, green before and after).
 #[test]
 fn the_actions_that_the_ts_app_keeps_disabled_stay_disabled_and_answer_not_available_yet() {
     let mut app = App::start();
     let picture = app.image_task(1, 200, 100, GREEN, false);
     let mut failures = Vec::new();
-    // Every one of the nine answers `not-available-yet` for a task that has a file
+    // Every one of the ten answers `not-available-yet` for a task that has a file
     for action in [
+        "upload",
         "download",
         "resize-image",
         "delete-remote",
@@ -1385,8 +1151,9 @@ fn the_actions_that_the_ts_app_keeps_disabled_stay_disabled_and_answer_not_avail
         unavailable: UNAVAILABLE_ACTIONS.iter().map(|a| (*a).to_owned()).collect(),
     };
     let menu = build_task_context_menu(&[status_of(&upload, &|_| true)], &context);
-    // The seven the menu builder lists (`shorten-url` and `share-url` are submenus of `$TS`'s shorteners, which it leaves empty)
+    // The eight the menu builder lists (`shorten-url` and `share-url` are submenus of `$TS`'s shorteners, which it leaves empty)
     for action in [
+        "upload",
         "download",
         "resize-image",
         "delete-remote",
@@ -1403,8 +1170,9 @@ fn the_actions_that_the_ts_app_keeps_disabled_stay_disabled_and_answer_not_avail
             ));
         }
     }
-    assert_no_failures("pending actions", 16, &failures);
-    // The process runner was only asked what the trimmer asked (nothing here)
+    assert_no_failures("pending actions", 18, &failures);
+    // Nothing was sent to the network and no process ran
+    assert!(app.host.requests().is_empty());
     assert!(app.process.spawned().is_empty());
     assert!(app.launcher.calls().is_empty());
 }
