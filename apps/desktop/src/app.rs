@@ -31,6 +31,8 @@ use sx_feature_tasks::TASKS_EN;
 use sx_feature_tasks::ui::PipelineWindow;
 use sx_feature_tray::TRAY_EN;
 use sx_feature_tray::menu::{TrayRows, to_tray_rows};
+use sx_feature_update::UPDATE_EN;
+use sx_feature_update::ui::window::UpdateWindow;
 use sx_feature_workflows::WORKFLOWS_EN;
 use sx_feature_workflows::ui::{HotkeySettingsWindow, TaskSettingsWindow};
 use sx_kernel::{Dispatcher, Request};
@@ -275,6 +277,7 @@ pub fn install_main_window(
         ("history", HISTORY_EN),
         ("remote_storage", sx_feature_remote_storage::REMOTE_STORAGE_EN),
         ("upload", sx_feature_upload::UPLOAD_EN),
+        ("update", UPDATE_EN),
     ] {
         // One catalog per feature
         if let Err(error) = shell.i18n_mut().add_resource("en", feature, ftl) {
@@ -400,11 +403,11 @@ fn current_year() -> i32 {
     1970 + (seconds / 31_556_952) as i32
 }
 
-/// Registers the onboarding, About, start screen and debug log windows.
+/// Registers the onboarding, About, start screen, debug log and update-question windows.
 fn install_app_windows(shell: &mut Shell, log: &Logger, host: &Arc<dyn sx_shell::host::AppHost>) {
     use sx_shell::app_windows::{about::AboutWindow, start_screen::StartScreenWindow};
     // One content per window kind; a duplicate is a wiring bug
-    let contents: [(ViewportKind, Box<dyn sx_shell::windows::WindowContent>); 4] = [
+    let contents: [(ViewportKind, Box<dyn sx_shell::windows::WindowContent>); 5] = [
         (ViewportKind::Onboarding, Box::new(OnboardingWindow::default())),
         (
             ViewportKind::About,
@@ -418,6 +421,8 @@ fn install_app_windows(shell: &mut Shell, log: &Logger, host: &Arc<dyn sx_shell:
             ViewportKind::DebugLog,
             Box::new(DebugLogWindow::new(Arc::clone(host))),
         ),
+        // The question the update manager asks when the feed finds a newer release
+        (ViewportKind::UpdateMessage, Box::new(UpdateWindow::new())),
     ];
     // Register each window
     for (kind, content) in contents {
