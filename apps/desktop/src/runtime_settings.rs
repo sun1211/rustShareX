@@ -407,6 +407,8 @@ pub fn frame_hook(
             settings.save_sub_folder_pattern = text(config, "SaveImageSubFolderPattern").to_owned();
             // The toast, sounds and toast text of a finished task follow the default task settings
             sx_feature_tasks::pipeline::apply_completion_settings(&mut settings, config);
+            // The Actions list decides whether `PerformActions` plans its step and gives the hook the programs to run
+            sx_feature_tasks::pipeline::apply_action_settings(&mut settings, config);
             pipeline.configure(settings);
             // The quick task menu of the next capture lists the presets of the settings
             pipeline.set_quick_task_presets(sx_feature_tasks::pipeline::quick_task_presets_of(config));

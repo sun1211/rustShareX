@@ -23,6 +23,9 @@ pub struct PipelineSettings {
     pub text_task_save_as_file: bool,
     /// At least one external program is active.
     pub has_active_actions: bool,
+    /// `ExternalPrograms` of the default task settings as the document spells them (a list of objects); the hook that runs
+    /// the actions reads them from here. `null` until the document is read.
+    pub external_programs: serde_json::Value,
     /// Folder the captures are saved into.
     pub save_dir: String,
     /// `SaveImageSubFolderPattern`: a name pattern for a folder below `save_dir`; empty saves into `save_dir`.
@@ -86,6 +89,7 @@ impl Default for PipelineSettings {
             use_after_capture_tasks_during_file_upload: false,
             text_task_save_as_file: false,
             has_active_actions: false,
+            external_programs: serde_json::Value::Null,
             save_dir: String::new(),
             save_sub_folder_pattern: String::new(),
             recovery_dir: String::new(),
@@ -207,6 +211,26 @@ pub fn apply_completion_settings(settings: &mut PipelineSettings, config: &serde
     {
         settings.auto_clear_clipboard = clear;
     }
+}
+
+/// Takes the Actions list of the application settings (`DefaultTaskSettings.ExternalPrograms`): the list itself for the hook
+/// that runs the programs, and whether one is active, which decides if `PerformActions` plans its step at all
+/// (`$TS` `image-task-service.ts:459`: `(settings.externalPrograms ?? []).some((p) => p.isActive)`). A document without the
+/// list means no actions.
+pub fn apply_action_settings(settings: &mut PipelineSettings, config: &serde_json::Value) {
+    // The list is kept as the document spells it; a missing list or a member that is not a list means no programs
+    let programs = config
+        .get("DefaultTaskSettings")
+        .and_then(|d| d.get("ExternalPrograms"))
+        .filter(|list| list.is_array())
+        .cloned()
+        .unwrap_or(serde_json::Value::Null);
+    // One active program is enough: an entry whose `IsActive` is not `true` (missing, null or any other value) is off
+    settings.has_active_actions = programs.as_array().is_some_and(|list| {
+        list.iter()
+            .any(|p| p.get("IsActive").and_then(serde_json::Value::as_bool) == Some(true))
+    });
+    settings.external_programs = programs;
 }
 
 /// The quick task presets of the application settings (`QuickTaskPresets`), in their stored order with the dividers

@@ -260,12 +260,16 @@ pub fn compose_in(
     // The capture pipeline: pixels in, files, clipboard and history rows out
     let tasks = Tasks::new(&platform, Arc::clone(&config.clock));
     let presets = crate::effects_host::EffectPresets::default();
+    // The "Perform actions" step runs the user's programs over the platform's files and processes
     tasks
-        .register_pipeline(Arc::new(crate::image_host::PinHooks::new(
-            pin.clone(),
-            presets.clone(),
-            Arc::clone(&platform.printer),
-        )))
+        .register_pipeline(Arc::new(
+            crate::image_host::PinHooks::new(pin.clone(), presets.clone(), Arc::clone(&platform.printer))
+                .with_actions(
+                    Arc::clone(&platform.fs),
+                    Arc::clone(&platform.process),
+                    &tasks.pipeline(),
+                ),
+        ))
         .map_err(|e| format!("{e:?}"))?;
     // The upload feature and its engine; the pipeline's upload step sends through the same engine and document
     let upload = sx_feature_upload::Upload::new(Arc::clone(&config.clock), VERSION).with_platform(&platform);
