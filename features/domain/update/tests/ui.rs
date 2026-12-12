@@ -394,7 +394,13 @@ fn commands(intents: Vec<Intent>) -> Vec<Request> {
             // Only running a command matters here
             Intent::Run(request) => Some(request),
             // Opening or closing windows, prompts and toasts are not asked by this window
-            _ => None,
+            Intent::OpenViewport(_)
+            | Intent::CloseViewport(_)
+            | Intent::ShowPrompt { .. }
+            | Intent::AnswerPrompt(..)
+            | Intent::DismissToast(_)
+            | Intent::CopyText(_)
+            | Intent::Restart => None,
         })
         .collect()
 }
