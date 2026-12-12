@@ -6458,6 +6458,7 @@ dependencies = [
  "sx-feature-effects",
  "sx-feature-history",
  "sx-feature-hotkeys",
+ "sx-feature-integration",
  "sx-feature-logs",
  "sx-feature-main-window",
  "sx-feature-notifications",

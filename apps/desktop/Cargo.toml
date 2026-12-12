@@ -32,6 +32,7 @@ sx-recording-model = { path = "../../libs/recording-model", version = "0.0.0" }
 sx-geometry = { path = "../../libs/geometry", version = "0.0.0" }
 sx-feature-history = { path = "../../features/domain/history", version = "0.0.0", features = ["ui"] }
 sx-feature-hotkeys = { path = "../../features/domain/hotkeys", version = "0.0.0" }
+sx-feature-integration = { path = "../../features/domain/integration", version = "0.0.0" }
 sx-feature-logs = { path = "../../features/core/logs", version = "0.0.0", features = ["ui"] }
 sx-feature-permissions = { path = "../../features/core/permissions", version = "0.0.0", features = ["ui"] }
 sx-feature-watch-folders = { path = "../../features/domain/watch-folders", version = "0.0.0" }
