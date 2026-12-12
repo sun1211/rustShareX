@@ -1,0 +1,696 @@
+//! F3: the shared controls have the size, spacing and look of the Electron ones (`$TS` kit CSS, `docs/design/v2/sharex-design.html`).
+//!
+//! Every expected number below is the value of the `$TS` kit CSS (`packages/ui-dom/src/theme/generated/kit-css.ts`, the same text
+//! as `sharex-design.html`), written out by hand: `.check` 18 px line, `.check .box` 16 px, `.card` gap 12 px, radius 8 px,
+//! padding 16 px, `.input`/`.select`/`.num` min-height 34 px with the text centred (`align-items: center`) on
+//! `--sx-color-control-bg`, `.num .spin` inside the frame, `.tree .ti` 34 px high, `.ti.child` 30 px high with a 22 px margin,
+//! `.tree` gap 1 px. The widgets are drawn in an offscreen egui frame; what they painted is read from the shapes of that frame
+//! (the harness has no renderer, so there are no pixels) and their positions from the AccessKit nodes. The tests that pass today
+//! (a 16 px box, a 34 px select and button, an icon in a navigation row) are the controls: they show the measuring is right.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use egui::{Color32, Rect, Shape, Ui, Vec2};
+use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
+use std::collections::BTreeMap;
+use sx_ui_kit::fonts;
+use sx_ui_kit::icons::{self, Icon};
+use sx_ui_kit::theme::{Accent, Mode, Theme};
+use sx_ui_kit::widgets::{
+    ButtonVariant, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, TextFieldSpec, TextKind,
+    ToggleKind, TreeNode, button, card, number_field, select, settings_navigation, text_field, toggle,
+};
+
+/// `--sx-accent` of the default accent, dark theme.
+const ACCENT: Color32 = Color32::from_rgb(0x09, 0xAA, 0xFF);
+/// `--sx-accent-fg`: the ink on the accent (the tick of a checked box).
+const ACCENT_INK: Color32 = Color32::from_rgb(0x12, 0x18, 0x1F);
+/// `--sx-color-control-bg`, dark theme: the background of `.input`, `.select`, `.num` and an unchecked `.box`.
+const CONTROL_BG: Color32 = Color32::from_rgb(0x24, 0x25, 0x2B);
+/// `--sx-color-control-border`, dark theme: the frame of `.input`, `.select`, `.num`, `.btn`.
+const CONTROL_BORDER: Color32 = Color32::from_rgb(0x34, 0x35, 0x3D);
+/// `--sx-color-bg-card`, dark theme.
+const CARD_BG: Color32 = Color32::from_rgb(0x1F, 0x20, 0x25);
+
+/// What one frame of a test drew.
+#[derive(Default)]
+struct Seen {
+    /// The shapes of the root layer, nested `Shape::Vec`s flattened.
+    shapes: Vec<Shape>,
+    /// The rectangles the drawing closure asked to remember, by name.
+    rects: BTreeMap<&'static str, Rect>,
+}
+
+/// Adds `shape` to `out`, unpacking nested lists.
+fn flatten(shape: &Shape, out: &mut Vec<Shape>) {
+    // A list holds more shapes: unpack it, everything else is kept as it is
+    if let Shape::Vec(inner) = shape {
+        inner.iter().for_each(|s| flatten(s, out));
+    } else {
+        out.push(shape.clone());
+    }
+}
+
+/// Draws `build` in a 500 x 400 window with the dark theme and the icons, and keeps what it painted.
+fn draw<F>(mut build: F) -> Harness<'static, Seen>
+where
+    F: FnMut(&mut Ui, &Theme, &mut Seen) + 'static,
+{
+    let mut harness = Harness::builder()
+        .with_size(Vec2::new(500.0, 400.0))
+        .build_ui_state(
+            move |ui, seen: &mut Seen| {
+                // The theme, the icons and the fonts, as the shell sets them once
+                let theme = Theme::new(Mode::Dark, Accent::default_accent());
+                theme.apply(ui.ctx());
+                icons::install(ui.ctx());
+                fonts::install(ui.ctx());
+                seen.rects.clear();
+                build(ui, &theme, seen);
+                // The shapes are handed over at the end of the pass, so read them before the frame ends
+                let layer = ui.layer_id();
+                let mut shapes = Vec::new();
+                ui.ctx().graphics(|g| {
+                    // Only the layer of the root ui holds the widgets of these tests
+                    if let Some(list) = g.get(layer) {
+                        list.all_entries().for_each(|e| flatten(&e.shape, &mut shapes));
+                    }
+                });
+                seen.shapes = shapes;
+            },
+            Seen::default(),
+        );
+    // Two runs so the icon images are loaded and painted
+    harness.run();
+    harness.run();
+    harness
+}
+
+/// The rectangles painted with a 1 px frame of `colour` (a field or a button at rest).
+fn frames_of(seen: &Seen, colour: Color32) -> Vec<Rect> {
+    seen.shapes
+        .iter()
+        .filter_map(|s| {
+            // Only rectangles carry a frame of this colour
+            if let Shape::Rect(r) = s {
+                return (r.stroke.width > 0.0 && r.stroke.color == colour).then_some(r.rect);
+            }
+            None
+        })
+        .collect()
+}
+
+/// The fill of the rectangle painted at `rect`.
+fn fill_at(seen: &Seen, rect: Rect) -> Color32 {
+    seen.shapes
+        .iter()
+        .find_map(|s| {
+            // The same rectangle, with a stroke (the frame, not its focus ring)
+            if let Shape::Rect(r) = s {
+                return (r.rect == rect && r.stroke.width > 0.0).then_some(r.fill);
+            }
+            None
+        })
+        .expect("a frame was painted at the rectangle")
+}
+
+/// The text painted as `text`: its first line's vertical centre.
+fn text_centre_y(seen: &Seen, text: &str) -> f32 {
+    seen.shapes
+        .iter()
+        .find_map(|s| {
+            // The shape whose laid-out text is the one asked for
+            if let Shape::Text(t) = s {
+                return (t.galley.text() == text).then(|| t.pos.y + t.galley.rect.center().y);
+            }
+            None
+        })
+        .expect("the text was painted")
+}
+
+/// The 16 px square the checkbox box was painted as (a rectangle of that size without a texture) with its fill.
+fn find_box(seen: &Seen, fill: Color32) -> Option<(Rect, egui::epaint::RectShape)> {
+    seen.shapes.iter().find_map(|s| {
+        // A 16 x 16 plain rectangle of the fill colour
+        if let Shape::Rect(r) = s {
+            let square = (r.rect.width() - 16.0).abs() < 0.5 && (r.rect.height() - 16.0).abs() < 0.5;
+            return (square && r.brush.is_none() && r.fill == fill).then(|| (r.rect, r.clone()));
+        }
+        None
+    })
+}
+
+/// The bounds and the colour of a shape that can be a tick: an icon image, a line, a polyline or a mesh. A dot is not one.
+fn tick_like(shape: &Shape) -> Option<(Rect, Color32)> {
+    // One arm per kind of shape a tick can be painted with; filled circles and plain boxes are not ticks
+    match shape {
+        Shape::Rect(r) if r.brush.is_some() => Some((r.rect, r.fill)),
+        Shape::LineSegment { points, stroke } => {
+            Some((Rect::from_two_pos(points[0], points[1]), stroke.color))
+        }
+        // A polyline is a tick when its stroke is a plain colour (a gradient stroke has none to compare)
+        Shape::Path(p) => match &p.stroke.color {
+            egui::epaint::ColorMode::Solid(colour) => Some((Rect::from_points(&p.points), *colour)),
+            egui::epaint::ColorMode::UV(_) => None,
+        },
+        Shape::Mesh(m) => m.vertices.first().map(|v| {
+            (
+                Rect::from_points(&m.vertices.iter().map(|v| v.pos).collect::<Vec<_>>()),
+                v.color,
+            )
+        }),
+        Shape::Noop
+        | Shape::Vec(_)
+        | Shape::Circle(_)
+        | Shape::Ellipse(_)
+        | Shape::Band(_)
+        | Shape::Rect(_)
+        | Shape::Text(_)
+        | Shape::QuadraticBezier(_)
+        | Shape::CubicBezier(_)
+        | Shape::Callback(_) => None,
+    }
+}
+
+/// Draws one checkbox labelled "Quick capture" (on or off) and returns the frame and the rectangle of the row.
+fn checkbox(on: bool) -> Harness<'static, Seen> {
+    draw(move |ui, theme, seen| {
+        let mut value = on;
+        let response = toggle(
+            ui,
+            theme,
+            "s-cb",
+            "Quick capture",
+            &mut value,
+            ToggleKind::Checkbox,
+            true,
+        );
+        seen.rects.insert("row", response.rect);
+    })
+}
+
+/// Covers: [F3][F-UI-19] `.check.on .box .ic`: a checked box shows the tick icon in `--sx-accent-fg`, not a filled dot.
+///
+/// Today the box gets a filled circle of radius 5 in the accent ink (a dark disc on blue); the Electron box holds the lucide
+/// check, 12 px, stroke 3, in the same ink.
+#[test]
+fn a_checked_checkbox_paints_a_tick_in_the_accent_ink_and_no_dot() {
+    let harness = checkbox(true);
+    let seen = harness.state();
+    // 1. The box: the 16 px square filled with the accent
+    let (box_rect, _) = find_box(seen, ACCENT).expect("a checked box is 16 x 16 and filled with the accent");
+    // 2. No filled dot inside it
+    let dots: Vec<String> = seen
+        .shapes
+        .iter()
+        .filter_map(|s| {
+            // Circles whose centre is inside the box
+            if let Shape::Circle(c) = s {
+                return box_rect.contains(c.center).then(|| {
+                    format!(
+                        "circle centre {:?} radius {} fill {:?}",
+                        c.center, c.radius, c.fill
+                    )
+                });
+            }
+            None
+        })
+        .collect();
+    assert!(
+        dots.is_empty(),
+        "the checked box {box_rect:?} holds a dot instead of a tick: {dots:?}"
+    );
+    // 3. A tick-like shape in the ink colour fits inside the box and is a visible size (the icon is 12 px)
+    let ticks: Vec<(Rect, Color32)> = seen
+        .shapes
+        .iter()
+        .filter_map(tick_like)
+        .filter(|(bounds, colour)| *colour == ACCENT_INK && box_rect.expand(0.5).contains_rect(*bounds))
+        .collect();
+    assert!(
+        ticks
+            .iter()
+            .any(|(bounds, _)| bounds.width() >= 8.0 && bounds.height() >= 8.0),
+        "no tick of 8 px or more in the ink {ACCENT_INK:?} inside the box {box_rect:?}; tick-like shapes in it: {ticks:?}"
+    );
+}
+
+/// Covers: [F3][F-UI-19] `.check.on .box { border-color: transparent }`: a checked box is the accent right to its edge, no ring.
+///
+/// Today the box has a 1 px stroke of a darker blue (`#055D8C`, 55 % alpha) around the fill, which reads as a dark ring.
+#[test]
+fn a_checked_checkbox_has_no_ring_around_the_accent_fill() {
+    let harness = checkbox(true);
+    let seen = harness.state();
+    let (box_rect, shape) =
+        find_box(seen, ACCENT).expect("a checked box is 16 x 16 and filled with the accent");
+    // The border is invisible: no stroke, a transparent one, or one in the fill colour itself
+    let invisible = shape.stroke.width == 0.0 || shape.stroke.color.a() == 0 || shape.stroke.color == ACCENT;
+    assert!(
+        invisible,
+        "the checked box {box_rect:?} is ringed by a {} px stroke of {:?}",
+        shape.stroke.width, shape.stroke.color
+    );
+}
+
+/// Covers: [F3][F-UI-19] `.check .box`: an unchecked box is a 16 px square on `--sx-color-control-bg` with nothing inside it.
+///
+/// Control: this holds today, so a red tick test is about the tick and not about where the box is looked for.
+#[test]
+fn an_unchecked_checkbox_is_a_16_px_empty_box() {
+    let harness = checkbox(false);
+    let seen = harness.state();
+    // The box: 16 x 16 on the control background
+    let (box_rect, _) =
+        find_box(seen, CONTROL_BG).expect("an unchecked box is 16 x 16 on the control background");
+    // Nothing is painted inside it: no dot of any colour and no tick
+    let marks = seen
+        .shapes
+        .iter()
+        .filter(|s| {
+            // A circle centred in the box, or an icon-like shape that fits into it
+            if let Shape::Circle(c) = s {
+                return box_rect.contains(c.center) && c.fill.a() > 0;
+            }
+            tick_like(s).is_some_and(|(bounds, _)| box_rect.expand(0.5).contains_rect(bounds))
+        })
+        .count();
+    assert_eq!(marks, 0, "an unchecked box {box_rect:?} holds {marks} mark(s)");
+}
+
+/// Covers: [F3][F-UI-19] `.check { line-height: 18px }`: a checkbox row is 18 px high.
+///
+/// Today the row is 34 px (`H_MD`), so rows of a list are 42 px apart where Electron has 26 or 30.
+#[test]
+fn a_checkbox_row_is_18_px_high() {
+    let harness = checkbox(true);
+    let row = harness.state().rects["row"];
+    assert_eq!(row.height(), 18.0, "the checkbox row {row:?}");
+}
+
+/// Covers: [F3][F-UI-19] `.card { gap: 12px }`: the rows of a card are 12 px apart (a check row 18 px high: 30 px apart).
+#[test]
+fn a_card_keeps_its_rows_12_px_apart() {
+    let harness = draw(|ui, theme, seen| {
+        card(ui, theme, |ui| {
+            ui.set_width(ui.available_width());
+            // Three rows, as the "Sounds" card of the notifications page
+            for (name, id) in [("row0", "s-a"), ("row1", "s-b"), ("row2", "s-c")] {
+                let mut value = true;
+                let response = toggle(
+                    ui,
+                    theme,
+                    id,
+                    "Play sound",
+                    &mut value,
+                    ToggleKind::Checkbox,
+                    true,
+                );
+                seen.rects.insert(name, response.rect);
+            }
+        });
+    });
+    let rects = &harness.state().rects;
+    // The empty space between each row and the next one
+    let gaps = [
+        rects["row1"].top() - rects["row0"].bottom(),
+        rects["row2"].top() - rects["row1"].bottom(),
+    ];
+    assert_eq!(gaps, [12.0, 12.0], "gaps between the rows {rects:?}");
+}
+
+/// Covers: [F3][F-UI-19] `.card { border-radius: var(--sx-radius-md); padding: 16px }`: an 8 px corner and 16 px of padding.
+///
+/// Today the corner radius is `RADIUS_LG` (12 px); the padding is right.
+#[test]
+fn a_card_has_16_px_of_padding_and_8_px_corners() {
+    let harness = draw(|ui, theme, seen| {
+        let shown = card(ui, theme, |ui| {
+            ui.set_width(ui.available_width());
+            let mut value = true;
+            let response = toggle(
+                ui,
+                theme,
+                "s-a",
+                "Play sound",
+                &mut value,
+                ToggleKind::Checkbox,
+                true,
+            );
+            seen.rects.insert("row", response.rect);
+        });
+        seen.rects.insert("card", shown.response.rect);
+    });
+    let seen = harness.state();
+    let (card_rect, row) = (seen.rects["card"], seen.rects["row"]);
+    // 1 px border + 16 px padding between the card's edge and its content
+    assert_eq!(
+        row.left() - card_rect.left(),
+        17.0,
+        "content {row:?} in card {card_rect:?}"
+    );
+    // The painted card: its fill is `--sx-color-bg-card`; its corners are 8 px
+    let radius = seen
+        .shapes
+        .iter()
+        .find_map(|s| {
+            // The rectangle painted at the card's rectangle with the card colour
+            if let Shape::Rect(r) = s {
+                return (r.rect == card_rect && r.fill == CARD_BG).then_some(r.corner_radius);
+            }
+            None
+        })
+        .expect("the card was painted");
+    assert_eq!(
+        [radius.nw, radius.ne, radius.sw, radius.se],
+        [8, 8, 8, 8],
+        "corner radii of the card"
+    );
+}
+
+/// Draws one text field holding "abc" (width 260) and returns the harness.
+fn text_box() -> Harness<'static, Seen> {
+    draw(|ui, theme, _| {
+        let spec = TextFieldSpec {
+            id: "s-t",
+            label: "Window title",
+            hint: "",
+            kind: TextKind::Single,
+            invalid: false,
+            enabled: true,
+            width: 260.0,
+        };
+        let mut text = String::from("abc");
+        text_field(ui, theme, &spec, &mut text);
+    })
+}
+
+/// Covers: [F3][F-WIDGETS-TEXTFIELD] `.input { min-height: 34px }`: the frame of a text field is 34 px high.
+///
+/// Today it is 44 px: a 34 px edit plus 2 * 4 px margin plus the border.
+#[test]
+fn a_text_field_is_34_px_high() {
+    let harness = text_box();
+    // The frame is the only rectangle with the control border
+    let frames = frames_of(harness.state(), CONTROL_BORDER);
+    assert_eq!(frames.len(), 1, "frames of the field: {frames:?}");
+    assert_eq!(frames[0].height(), 34.0, "the field frame {:?}", frames[0]);
+}
+
+/// Covers: [F3][F-WIDGETS-TEXTFIELD] `.input { align-items: center }`: the text is centred vertically in the frame, within 1 px.
+///
+/// Today the text sits at the top of the frame.
+#[test]
+fn a_text_field_centres_its_text() {
+    let harness = text_box();
+    let seen = harness.state();
+    let frames = frames_of(seen, CONTROL_BORDER);
+    assert_eq!(frames.len(), 1, "frames of the field: {frames:?}");
+    // Distance of the text's middle from the frame's middle
+    let offset = text_centre_y(seen, "abc") - frames[0].center().y;
+    assert!(
+        offset.abs() <= 1.0,
+        "the text is {offset} px off the centre of the frame {:?}",
+        frames[0]
+    );
+}
+
+/// Draws one number field (value 3, width 120) and returns the harness.
+fn number_box() -> Harness<'static, Seen> {
+    draw(|ui, theme, _| {
+        let spec = NumberFieldSpec {
+            id: "s-n",
+            label: "Duration (seconds):",
+            min: 0.0,
+            max: 10.0,
+            step: 1.0,
+            enabled: true,
+            width: 120.0,
+        };
+        let mut value = 3.0;
+        number_field(ui, theme, &spec, &mut value);
+    })
+}
+
+/// Covers: [F3][F-WIDGETS-NUMBER] `.num { min-height: 34px }`: the frame of a number field is 34 px high.
+///
+/// Today it is 44 px, like the text field.
+#[test]
+fn a_number_field_is_34_px_high() {
+    let harness = number_box();
+    // The frame is the only rectangle with the control border (the spinner buttons have none)
+    let frames = frames_of(harness.state(), CONTROL_BORDER);
+    assert_eq!(frames.len(), 1, "frames of the field: {frames:?}");
+    assert_eq!(frames[0].height(), 34.0, "the number frame {:?}", frames[0]);
+}
+
+/// Covers: [F3][F-WIDGETS-NUMBER] `.num { align-items: center }`: the number is centred vertically in the frame, within 1 px.
+///
+/// Today the number sits at the top of the frame.
+#[test]
+fn a_number_field_centres_its_number() {
+    let harness = number_box();
+    let seen = harness.state();
+    let frames = frames_of(seen, CONTROL_BORDER);
+    assert_eq!(frames.len(), 1, "frames of the field: {frames:?}");
+    // Distance of the number's middle from the frame's middle
+    let offset = text_centre_y(seen, "3") - frames[0].center().y;
+    assert!(
+        offset.abs() <= 1.0,
+        "the number is {offset} px off the centre of the frame {:?}",
+        frames[0]
+    );
+}
+
+/// Covers: [F3][F-WIDGETS-NUMBER] `.num .spin`: the up and down arrows are a column inside the frame, at its right edge.
+///
+/// Today they float 8 px to the right of the frame, outside it.
+#[test]
+fn a_number_fields_spin_buttons_sit_inside_its_frame() {
+    let harness = number_box();
+    let frames = frames_of(harness.state(), CONTROL_BORDER);
+    let frame = frames[0];
+    let up = harness.get_by(|n| n.author_id() == Some("s-n-up")).rect();
+    let down = harness.get_by(|n| n.author_id() == Some("s-n-down")).rect();
+    // Both buttons are inside the frame, within the 22 px column at its right edge (2 px of slack for rounding)
+    for (name, button) in [("up", up), ("down", down)] {
+        assert!(
+            frame.contains_rect(button) && button.left() >= frame.right() - 24.0,
+            "the {name} button {button:?} is not in the right 24 px of the frame {frame:?}"
+        );
+    }
+    // And stacked: up above down
+    assert!(
+        up.bottom() <= down.top() + 0.5,
+        "up {up:?} and down {down:?} are not stacked"
+    );
+}
+
+/// Covers: [F3][F-WIDGETS-TEXTFIELD][F-WIDGETS-NUMBER][F-WIDGETS-SELECT] `.input`, `.select`, `.num` are on
+/// `--sx-color-control-bg` (`#24252B` dark), a step lighter than the card they sit in.
+///
+/// Today the three frames are filled with `bg_inset` (`#101114`), nearly black.
+#[test]
+fn field_frames_are_filled_with_the_control_background() {
+    let harness = draw(|ui, theme, _| {
+        // 1. A text field
+        let text_spec = TextFieldSpec {
+            id: "s-t",
+            label: "Title",
+            hint: "",
+            kind: TextKind::Single,
+            invalid: false,
+            enabled: true,
+            width: 200.0,
+        };
+        let mut text = String::from("abc");
+        text_field(ui, theme, &text_spec, &mut text);
+        // 2. A number field
+        let number_spec = NumberFieldSpec {
+            id: "s-n",
+            label: "Duration",
+            min: 0.0,
+            max: 10.0,
+            step: 1.0,
+            enabled: true,
+            width: 120.0,
+        };
+        let mut value = 3.0;
+        number_field(ui, theme, &number_spec, &mut value);
+        // 3. A select
+        let options = [SelectOption {
+            label: "Bottom Right",
+            enabled: true,
+        }];
+        let select_spec = SelectSpec {
+            id: "s-s",
+            label: "Placement",
+            options: &options,
+            placeholder: "",
+            enabled: true,
+            width: 200.0,
+        };
+        let mut chosen = Some(0);
+        select(ui, theme, &select_spec, &mut chosen);
+    });
+    let seen = harness.state();
+    // The three frames, top to bottom: text, number, select
+    let mut frames = frames_of(seen, CONTROL_BORDER);
+    frames.sort_by(|a, b| a.top().total_cmp(&b.top()));
+    assert_eq!(frames.len(), 3, "frames of the three fields: {frames:?}");
+    let fills: Vec<Color32> = frames.iter().map(|f| fill_at(seen, *f)).collect();
+    assert_eq!(
+        fills, [CONTROL_BG; 3],
+        "fills of the text, number and select frames"
+    );
+}
+
+/// Covers: [F3][F-WIDGETS-SELECT] `.select { min-height: 34px }` and `.btn { height: 34px }`, text centred.
+///
+/// Control: both hold today. The select is the one field already right, so a red field test is about the field.
+#[test]
+fn a_select_and_a_button_are_34_px_high_with_their_text_centred() {
+    let harness = draw(|ui, theme, seen| {
+        let options = [SelectOption {
+            label: "Bottom Right",
+            enabled: true,
+        }];
+        let spec = SelectSpec {
+            id: "s-s",
+            label: "Placement",
+            options: &options,
+            placeholder: "",
+            enabled: true,
+            width: 260.0,
+        };
+        let mut chosen = Some(0);
+        let picked = ui.scope(|ui| {
+            select(ui, theme, &spec, &mut chosen);
+        });
+        seen.rects.insert("select", picked.response.rect);
+        let pressed = button(ui, theme, "s-b", "Pause", ButtonVariant::Default, false, true);
+        seen.rects.insert("button", pressed.rect);
+    });
+    let seen = harness.state();
+    // Heights of the two frames
+    let (select_rect, button_rect) = (seen.rects["select"], seen.rects["button"]);
+    assert_eq!(select_rect.height(), 34.0, "the select {select_rect:?}");
+    assert_eq!(button_rect.height(), 34.0, "the button {button_rect:?}");
+    // Their texts are centred, within 1 px
+    for (text, frame) in [("Bottom Right", select_rect), ("Pause", button_rect)] {
+        let offset = text_centre_y(seen, text) - frame.center().y;
+        assert!(
+            offset.abs() <= 1.0,
+            "{text:?} is {offset} px off the centre of {frame:?}"
+        );
+    }
+}
+
+/// The navigation of the settings window over two parents with children, `n` selected; ids are the node ids.
+fn navigation(icon: Option<Icon>) -> Harness<'static, Seen> {
+    // A leaf node that carries the icon under test (or none)
+    let leaf = |id: &str, label: &str| {
+        let mut node = TreeNode::leaf(id, label);
+        node.icon = icon;
+        node
+    };
+    // Task, General > Notifications, Image > Effects, Thumbnail: the shape of the task settings tree
+    let nodes = vec![
+        leaf("a", "Task"),
+        TreeNode {
+            children: vec![leaf("n", "Notifications")],
+            ..leaf("g", "General")
+        },
+        TreeNode {
+            children: vec![leaf("e", "Effects"), leaf("t", "Thumbnail")],
+            ..leaf("i", "Image")
+        },
+    ];
+    draw(move |ui, theme, _| {
+        let spec = SettingsNavSpec {
+            id: "s-nav",
+            search_label: "Search settings",
+            tree_label: "Pages",
+        };
+        settings_navigation(ui, theme, &spec, &nodes, Some("n"));
+    })
+}
+
+/// Covers: [F3][F-WIDGETS-SETTINGS-NAV] `.tree .ti { height: 34px }`, `.ti.child { height: 30px; margin-left: 22px }`,
+/// `.tree { gap: 1px }`: rows 34 and 30 px high, 1 px apart, children indented 22 px.
+///
+/// Today every row is 28 px high, rows are 8 px apart (16 px after a parent's children) and children are indented 18 px.
+#[test]
+fn settings_navigation_rows_have_the_electron_heights_gaps_and_indent() {
+    let harness = navigation(None);
+    // The rows top to bottom with the height and the indent the CSS gives them
+    let rows = [
+        ("a", 34.0, 0.0),
+        ("g", 34.0, 0.0),
+        ("n", 30.0, 22.0),
+        ("i", 34.0, 0.0),
+        ("e", 30.0, 22.0),
+        ("t", 30.0, 22.0),
+    ];
+    let rects: Vec<Rect> = rows
+        .iter()
+        .map(|(id, _, _)| harness.get_by(|n| n.author_id() == Some(*id)).rect())
+        .collect();
+    let mut wrong = Vec::new();
+    // One entry per row for a wrong height or indent, one per pair for a wrong gap
+    for (index, (id, height, indent)) in rows.iter().enumerate() {
+        // The indent is measured from the first row, which is not indented
+        let left = rects[index].left() - rects[0].left();
+        // Wrong height
+        if rects[index].height() != *height {
+            wrong.push(format!("{id}: height {} (want {height})", rects[index].height()));
+        }
+        // Wrong indent
+        if left != *indent {
+            wrong.push(format!("{id}: indent {left} (want {indent})"));
+        }
+        // The gap to the row above (the first row has none)
+        if index > 0 {
+            let gap = rects[index].top() - rects[index - 1].bottom();
+            // Wrong gap
+            if gap != 1.0 {
+                wrong.push(format!("{id}: {gap} px below the row above (want 1)"));
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "navigation rows differ from the kit: {wrong:#?}"
+    );
+}
+
+/// Covers: [F3][F-WIDGETS-SETTINGS-NAV] `.tree .ti .ic`: a navigation row whose node has an icon paints a 16 px icon in the row.
+///
+/// Control: holds today. The kit already draws icons, so a red feature test (the pages pass no icon) is about the pages.
+#[test]
+fn a_navigation_row_with_an_icon_paints_it_inside_the_row() {
+    let harness = navigation(Some(Icon::Settings));
+    let seen = harness.state();
+    let row = harness.get_by(|n| n.author_id() == Some("a")).rect();
+    // An icon image of 16 px inside the row, left of the middle
+    let icons: Vec<Rect> = seen
+        .shapes
+        .iter()
+        .filter_map(|s| {
+            // Icons are textured rectangles
+            if let Shape::Rect(r) = s {
+                return (r.brush.is_some()
+                    && row.contains_rect(r.rect)
+                    && r.rect.center().x < row.center().x)
+                    .then_some(r.rect);
+            }
+            None
+        })
+        .collect();
+    assert!(
+        icons
+            .iter()
+            .any(|r| (r.width() - 16.0).abs() < 0.5 && (r.height() - 16.0).abs() < 0.5),
+        "no 16 px icon in the row {row:?}; textured rectangles there: {icons:?}"
+    );
+}
