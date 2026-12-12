@@ -169,9 +169,10 @@ pub struct ToggleLook {
 pub fn get_toggle_look(theme: &Theme, on: bool, i: Interaction) -> ToggleLook {
     let p = theme.palette();
     let a = &theme.accent;
-    // On state is the accent; off state follows the control hover colours
+    // On state is the accent right to its edge (`.check.on .box { border-color: transparent }`); off state follows the
+    // control hover colours
     let (fill, border, mark) = if on {
-        (a.start, a.border, a.foreground)
+        (a.start, Color32::TRANSPARENT, a.foreground)
     } else if i.hovered && i.enabled {
         (p.control_hover, p.control_border_hover, p.text_secondary)
     } else {

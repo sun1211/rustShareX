@@ -231,8 +231,9 @@ pub fn labeled_switch_row(
         Pos2::new(rect.right() - track_size.x, rect.center().y - track_size.y / 2.0),
         track_size,
     );
-    paint_track(painter, track, ToggleKind::Switch, value, &look);
-    painter.rect_stroke(track.expand(2.0), 9.0, look.focus, StrokeKind::Outside);
+    paint_track(ui, track, ToggleKind::Switch, value, &look);
+    ui.painter()
+        .rect_stroke(track.expand(2.0), 9.0, look.focus, StrokeKind::Outside);
     a11y::annotate(ui.ctx(), &response, id);
     a11y::set_description(ui.ctx(), &response, description);
     response
