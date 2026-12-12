@@ -1,11 +1,11 @@
 //! The saved editor options as settings JSON: the keys of `DefaultTaskSettings.ToolsSettings.ImageEditorOptions`.
 //!
 //! Original: `ImageEditorOptions` of the settings model. The editor core owns the values; the host copies them to the settings
-//! file after the user changed one and seeds the core from the file when the window opens. Only the plain values (text,
-//! numbers, switches) travel; lists, enums and the toolbar have their own owners.
+//! file after the user changed one and seeds the core from the file when the window opens. The plain values (text,
+//! numbers, switches) and the customised toolbar travel; the other lists and the enums have their own owners.
 
-use serde_json::{Value, json};
-use sx_editor_core::ImageEditorOptions;
+use serde_json::{Map, Value, json};
+use sx_editor_core::{ImageEditorOptions, ToolbarItemOptions};
 
 /// One saved option: its settings key, how to read it from the options and how to write it back.
 struct Entry {
@@ -62,7 +62,44 @@ macro_rules! flag {
     };
 }
 
-/// Every plain option, in the order of the settings model.
+/// One toolbar item as the settings hold it: `{ Id, BeginGroup, IsVisible, Hotkey }`.
+fn toolbar_item_to_json(item: &ToolbarItemOptions) -> Value {
+    let mut object = Map::new();
+    object.insert("Id".to_owned(), json!(item.id));
+    // `BeginGroup` is nullable: an item that keeps its default group has no member
+    if let Some(group) = item.begin_group {
+        object.insert("BeginGroup".to_owned(), json!(group));
+    }
+    object.insert("IsVisible".to_owned(), json!(item.is_visible));
+    object.insert("Hotkey".to_owned(), json!(item.hotkey));
+    Value::Object(object)
+}
+
+/// One toolbar item from the settings; a member that is missing or of the wrong type takes the settings model's default.
+fn toolbar_item_from_json(value: &Value) -> ToolbarItemOptions {
+    ToolbarItemOptions {
+        id: value["Id"].as_str().unwrap_or_default().to_owned(),
+        begin_group: value["BeginGroup"].as_bool(),
+        is_visible: value["IsVisible"].as_bool().unwrap_or(true),
+        hotkey: value["Hotkey"].as_str().unwrap_or_default().to_owned(),
+    }
+}
+
+/// The entry of the toolbar: the whole list in toolbar order, each item `{ Id, BeginGroup, IsVisible, Hotkey }`.
+fn toolbar_entry() -> Entry {
+    Entry {
+        key: "ToolbarItems",
+        get: |o| Value::Array(o.toolbar_items.iter().map(toolbar_item_to_json).collect()),
+        set: |o, v| {
+            // A value that is not a list leaves the default (no stored items) in place
+            if let Some(list) = v.as_array() {
+                o.toolbar_items = list.iter().map(toolbar_item_from_json).collect();
+            }
+        },
+    }
+}
+
+/// Every saved option, in the order of the settings model.
 fn entries() -> Vec<Entry> {
     vec![
         flag!("QuickCrop", quick_crop),
@@ -120,6 +157,7 @@ fn entries() -> Vec<Entry> {
         text!("BackgroundGradientColor2Hex", background_gradient_color2_hex),
         text!("BackgroundColorHex", background_color_hex),
         text!("BackgroundImagePath", background_image_path),
+        toolbar_entry(),
     ]
 }
 

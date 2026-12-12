@@ -76,6 +76,19 @@ impl EditorWindow {
         self.saved_toolbar.as_deref()
     }
 
+    /// The customisation dialog's OK: the saved options hold the toolbar from now on and the host is told to store them.
+    fn save_toolbar(&mut self, items: Vec<sx_editor_core::ToolbarItemOptions>) {
+        let mut options = self.state.core.tool_options().clone();
+        options.toolbar_items.clone_from(&items);
+        // The next session of this run starts from the options, so it shows the toolbar too
+        self.state.core.set_tool_options(options.clone());
+        // The host writes the announced options to the settings; an unconnected window has no host
+        if let Some(link) = self.link.as_ref() {
+            link.hub.publish_options(options);
+        }
+        self.saved_toolbar = Some(items);
+    }
+
     /// The state (tests and hosts that load a picture).
     pub fn state_mut(&mut self) -> &mut EditorState {
         &mut self.state
@@ -150,7 +163,7 @@ impl EditorWindow {
             let host_call = apply_bar_action(&mut self.state, &mut self.chrome, action, self.mac);
             // One effect per host call
             match host_call {
-                Some(HostCall::ToolbarSaved(options)) => self.saved_toolbar = Some(options),
+                Some(HostCall::ToolbarSaved(options)) => self.save_toolbar(options),
                 Some(HostCall::File(command)) => self.run_file(command, cx),
                 Some(HostCall::Bar(kind)) => self.run_bar(kind, cx),
                 Some(HostCall::Background(control)) => self.run_background(control),
