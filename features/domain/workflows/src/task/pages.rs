@@ -27,6 +27,10 @@ const OVERRIDES: [(&str, &str, &str); 7] = [
     ("advanced", "t-override-advanced", "UseDefaultAdvancedSettings"),
 ];
 
+/// The buttons `$TS` ships disabled until their card is built (`task-pages.ts:102` and `:119`, `pending: "P5-15"`): the
+/// control id and the card. `defs.rs` is a one-off export of `task-pages.ts` without the `pending` flag.
+const PENDING: [(&str, &str); 2] = [("t-destinations", "P5-15"), ("t-generalDestinations", "P5-15")];
+
 /// The first path segment of each section and the flag that governs it.
 const SECTION_KEYS: [(&str, &str); 7] = [
     ("GeneralSettings", "UseDefaultGeneralSettings"),
@@ -60,11 +64,24 @@ fn gate(control: Control, flag: &'static str) -> Control {
     control.enabled(rule)
 }
 
+/// The control, marked pending when `$TS` ships it so.
+fn mark_pending(control: Control) -> Control {
+    // A listed button waits for its card; every other control is as defined
+    match PENDING.iter().find(|(id, _)| *id == control.id) {
+        Some((_, card)) => control.pending(card),
+        None => control,
+    }
+}
+
 /// The pages of one mode, in navigation order.
 pub fn pages(mode: Mode) -> Vec<Page> {
     let mut out = Vec::new();
     // The definitions list the Task page first, then the shared pages
-    for (index, def) in defs().into_iter().enumerate() {
+    for (index, mut def) in defs().into_iter().enumerate() {
+        // Every page, whatever the mode, shows the pending buttons disabled
+        for card in &mut def.page.cards {
+            card.controls = card.controls.drain(..).map(mark_pending).collect();
+        }
         // The Task page belongs to workflows only
         if index == 0 {
             // Skipped for the default settings

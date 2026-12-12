@@ -17,6 +17,7 @@ pub fn control(id: &'static str, path: Option<&'static str>, kind: ControlKind) 
         restart: false,
         hint: false,
         step: None,
+        pending: None,
     }
 }
 
@@ -134,6 +135,15 @@ impl Control {
     /// The control belongs to the listed platforms only.
     pub fn on(mut self, platforms: &'static [&'static str]) -> Self {
         self.platforms = platforms;
+        self
+    }
+
+    /// A button whose card is not built yet: it is drawn disabled, naming `card` as the reason.
+    pub fn pending(mut self, card: &'static str) -> Self {
+        // Only a button can wait for a card
+        if matches!(self.kind, ControlKind::Action { .. }) {
+            self.pending = Some(card);
+        }
         self
     }
 

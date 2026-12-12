@@ -131,11 +131,24 @@ fn names_of(programs: &[Value]) -> Vec<String> {
         .collect()
 }
 
+/// The OCR documentation page (original `Links.DocsOCR`, `Docs + "/ocr"`).
+const OCR_HELP_URL: &str = "https://getsharex.com/docs/ocr";
+
+/// The command that hands `OCR_HELP_URL` to the platform launcher. `$TS` ships "OCR help…" disabled (`task-pages.ts:297`,
+/// `pending: "P7-09"`); the plan owner added the original's one link instead (labelled addition over `$TS`, plan E1).
+fn ocr_help() -> Intent {
+    // The tasks feature's link command opens a URL through the launcher
+    Intent::Run(Request::new("toast.open_url", Origin::Ui).params(json!({ "url": OCR_HELP_URL })))
+}
+
 /// The host command of a button.
 fn run_command(command: &str, intents: &mut Intents) {
-    // Only the recording options window is wired here
-    if command == "ffmpeg-options" {
-        intents.push(Intent::OpenViewport(ViewportKind::FfmpegOptions));
+    // One window or link per button name; the other buttons are not wired here
+    match command {
+        "ffmpeg-options" => intents.push(Intent::OpenViewport(ViewportKind::FfmpegOptions)),
+        "image-effects-config" => intents.push(Intent::OpenViewport(ViewportKind::ImageEffects)),
+        "ocr-help" => intents.push(ocr_help()),
+        _ => {}
     }
 }
 
