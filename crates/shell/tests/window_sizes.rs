@@ -8,10 +8,11 @@
 //!
 //! Where the numbers come from, in order: (1) §4.2 "Spec size" of the plan, which is the `Window:` line of the screen
 //! spec in `docs/design/screens/*.md` (the minimum sizes are only on that line, so the line is cited as `file:line`);
-//! (2) the `$TS` window definitions (`git show 6f1119d1:apps/desktop/src/main/...`). Where the two differ, (1) is used
-//! (plan F1: "sizes from §4.2 Spec size"): video converter, video thumbnailer, image converter, image watermark, OCR and
-//! auto capture are taller in `$TS` than in the spec. A kind whose spec only gives a width ("height to content") is
-//! tested on the width alone; the height is not asserted because the spec has none.
+//! (2) the `$TS` window definitions (`git show 6f1119d1:apps/desktop/src/main/...`). Where the two differ, `$TS` wins
+//! (orchestrator ruling, project rule 4 "parity first"): video converter, video thumbnailer, image converter, image
+//! watermark, OCR and auto capture are taller in `$TS` than in the design doc, and those six tests use the `$TS`
+//! numbers and cite the `$TS` line. A kind whose spec only gives a width ("height to content") is tested on the width
+//! alone; the height is not asserted because the spec has none.
 //!
 //! Not tested here: the main window is created by eframe in `apps/desktop/src/lib.rs`, not by the shell's window loop, so
 //! only its default size in `kinds.rs` can be read; the toast window (spec: auto-sized *up to* 400 × 300, owner policy:
@@ -266,10 +267,11 @@ fn scrolling_capture_opens_900_by_650_with_minimum_620_by_440() {
     assert_window(ViewportKind::ScrollingCapture, (900, 650), (620, 440));
 }
 
-/// Covers: [S-CAP-05][F-APP-01] 02-capture-and-recording.md:69: auto capture 460 × 430, fixed size (no minimum).
+/// Covers: [S-CAP-05][F-APP-01] design doc says 460 × 430 (02-capture-and-recording.md:69), `$TS` wins: auto capture
+/// 460 × 530, fixed size, no minimum (`$TS` `apps/desktop/src/main/pipeline.ts:329`).
 #[test]
-fn auto_capture_opens_460_by_430() {
-    assert_size(ViewportKind::AutoCapture, (460, 430));
+fn auto_capture_opens_460_by_530() {
+    assert_size(ViewportKind::AutoCapture, (460, 530));
 }
 
 /// Covers: [S-REC-03][F-APP-01] 02-capture-and-recording.md:99: screen recording options 940 × 720, min 760 × 620.
@@ -377,16 +379,18 @@ fn image_resizer_opens_1180_by_650_with_minimum_960_by_560() {
     assert_window(ViewportKind::ImageResizer, (1180, 650), (960, 560));
 }
 
-/// Covers: [S-TOOL-04][F-APP-01] 09-image-tools.md:64: image converter 1180 × 650, min 960 × 560.
+/// Covers: [S-TOOL-04][F-APP-01] design doc says 1180 × 650, min 960 × 560 (09-image-tools.md:64), `$TS` wins: image
+/// converter 1180 × 740, min 960 × 740 (`$TS` `apps/desktop/src/main/video-tools-windows.ts:26`).
 #[test]
-fn image_converter_opens_1180_by_650_with_minimum_960_by_560() {
-    assert_window(ViewportKind::ImageConverter, (1180, 650), (960, 560));
+fn image_converter_opens_1180_by_740_with_minimum_960_by_740() {
+    assert_window(ViewportKind::ImageConverter, (1180, 740), (960, 740));
 }
 
-/// Covers: [S-TOOL-05][F-APP-01] 09-image-tools.md:77: image watermark 1220 × 700, min 1000 × 600.
+/// Covers: [S-TOOL-05][F-APP-01] design doc says 1220 × 700, min 1000 × 600 (09-image-tools.md:77), `$TS` wins: image
+/// watermark 1220 × 930, min 1000 × 930 (`$TS` `apps/desktop/src/main/video-tools-windows.ts:27`).
 #[test]
-fn image_watermark_opens_1220_by_700_with_minimum_1000_by_600() {
-    assert_window(ViewportKind::ImageWatermark, (1220, 700), (1000, 600));
+fn image_watermark_opens_1220_by_930_with_minimum_1000_by_930() {
+    assert_window(ViewportKind::ImageWatermark, (1220, 930), (1000, 930));
 }
 
 /// Covers: [S-TOOL-06][F-APP-01] 09-image-tools.md:86: image thumbnailer 900 × 590, min 760 × 520.
@@ -413,10 +417,11 @@ fn background_remover_opens_1080_by_720_with_minimum_760_by_520() {
     assert_window(ViewportKind::BackgroundRemover, (1080, 720), (760, 520));
 }
 
-/// Covers: [S-TOOL-10][F-APP-01] 09-image-tools.md:124: OCR 940 × 600, min 780 × 540.
+/// Covers: [S-TOOL-10][F-APP-01] design doc says 940 × 600, min 780 × 540 (09-image-tools.md:124), `$TS` wins: OCR
+/// 940 × 680, min 780 × 680 (`$TS` `apps/desktop/src/main/video-tools-windows.ts:43`).
 #[test]
-fn ocr_opens_940_by_600_with_minimum_780_by_540() {
-    assert_window(ViewportKind::Ocr, (940, 600), (780, 540));
+fn ocr_opens_940_by_680_with_minimum_780_by_680() {
+    assert_window(ViewportKind::Ocr, (940, 680), (780, 680));
 }
 
 /// Covers: [S-TOOL-11][F-APP-01] 09-image-tools.md:136: QR code 940 × 610, min 760 × 520.
@@ -451,10 +456,11 @@ fn pin_options_opens_760_by_560_with_minimum_700_by_520() {
 
 // ---- Video and data tools (10-video-and-data-tools.md) ----
 
-/// Covers: [S-TOOL-14][F-APP-01] 10-video-and-data-tools.md:30: video converter 850 × 475, min 700 × 475.
+/// Covers: [S-TOOL-14][F-APP-01] design doc says 850 × 475, min 700 × 475 (10-video-and-data-tools.md:30), `$TS` wins:
+/// video converter 850 × 600, min 700 × 600 (`$TS` `apps/desktop/src/main/video-tools-windows.ts:16`).
 #[test]
-fn video_converter_opens_850_by_475_with_minimum_700_by_475() {
-    assert_window(ViewportKind::VideoConverter, (850, 475), (700, 475));
+fn video_converter_opens_850_by_600_with_minimum_700_by_600() {
+    assert_window(ViewportKind::VideoConverter, (850, 600), (700, 600));
 }
 
 /// Covers: [S-TOOL-15][F-APP-01] 10-video-and-data-tools.md:44: video trimmer 900 × 720, min 760 × 620.
@@ -463,10 +469,11 @@ fn video_trimmer_opens_900_by_720_with_minimum_760_by_620() {
     assert_window(ViewportKind::VideoTrimmer, (900, 720), (760, 620));
 }
 
-/// Covers: [S-TOOL-16][F-APP-01] 10-video-and-data-tools.md:57: video thumbnailer 900 × 650, min 760 × 580.
+/// Covers: [S-TOOL-16][F-APP-01] design doc says 900 × 650, min 760 × 580 (10-video-and-data-tools.md:57), `$TS` wins:
+/// video thumbnailer 900 × 820, min 760 × 820 (`$TS` `apps/desktop/src/main/video-tools-windows.ts:19`).
 #[test]
-fn video_thumbnailer_opens_900_by_650_with_minimum_760_by_580() {
-    assert_window(ViewportKind::VideoThumbnailer, (900, 650), (760, 580));
+fn video_thumbnailer_opens_900_by_820_with_minimum_760_by_820() {
+    assert_window(ViewportKind::VideoThumbnailer, (900, 820), (760, 820));
 }
 
 /// Covers: [S-TOOL-17][F-APP-01] 10-video-and-data-tools.md:69: video player 960 × 600, min 540 × 320.
