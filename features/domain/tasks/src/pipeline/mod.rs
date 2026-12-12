@@ -21,8 +21,8 @@ pub use complete::{Complete, copy_text_of, is_image_file, result_text};
 pub use plan::{plan_file_steps, plan_image_steps, plan_text_steps};
 pub use register::register;
 pub use settings::{
-    ConfigurePipeline, PipelineSettings, apply_action_settings, apply_completion_settings,
-    quick_task_presets_of,
+    ConfigurePipeline, PipelineSettings, apply_action_settings, apply_combiner_settings,
+    apply_completion_settings, quick_task_presets_of,
 };
 pub(crate) use store::take_blob;
 pub use store::{HookError, Pipeline, PipelineHooks};

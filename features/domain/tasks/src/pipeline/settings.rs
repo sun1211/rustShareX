@@ -26,6 +26,9 @@ pub struct PipelineSettings {
     /// `ExternalPrograms` of the default task settings as the document spells them (a list of objects); the hook that runs
     /// the actions reads them from here. `null` until the document is read.
     pub external_programs: serde_json::Value,
+    /// `ToolsSettings.ImageCombinerOptions` of the default task settings as the document spells them (an object); the combine
+    /// actions of the task menu read them from here. `null` until the document is read or when it has none.
+    pub combiner_options: serde_json::Value,
     /// Folder the captures are saved into.
     pub save_dir: String,
     /// `SaveImageSubFolderPattern`: a name pattern for a folder below `save_dir`; empty saves into `save_dir`.
@@ -90,6 +93,7 @@ impl Default for PipelineSettings {
             text_task_save_as_file: false,
             has_active_actions: false,
             external_programs: serde_json::Value::Null,
+            combiner_options: serde_json::Value::Null,
             save_dir: String::new(),
             save_sub_folder_pattern: String::new(),
             recovery_dir: String::new(),
@@ -231,6 +235,20 @@ pub fn apply_action_settings(settings: &mut PipelineSettings, config: &serde_jso
             .any(|p| p.get("IsActive").and_then(serde_json::Value::as_bool) == Some(true))
     });
     settings.external_programs = programs;
+}
+
+/// Takes the image combiner options of the application settings (`DefaultTaskSettings.ToolsSettings.ImageCombinerOptions`) for
+/// the combine actions of the task menu (`$TS` `index.ts:545-548`). A document without them, or with something that is no
+/// object there, leaves `null`, which the combine reads as the default options.
+pub fn apply_combiner_settings(settings: &mut PipelineSettings, config: &serde_json::Value) {
+    // Down to the options: a missing level or a member that is no object means nothing is saved
+    settings.combiner_options = config
+        .get("DefaultTaskSettings")
+        .and_then(|d| d.get("ToolsSettings"))
+        .and_then(|t| t.get("ImageCombinerOptions"))
+        .filter(|options| options.is_object())
+        .cloned()
+        .unwrap_or(serde_json::Value::Null);
 }
 
 /// The quick task presets of the application settings (`QuickTaskPresets`), in their stored order with the dividers

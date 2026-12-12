@@ -15,7 +15,7 @@ use std::sync::Arc;
 use sx_codecs::{PngOptions, decode_image, encode_png};
 use sx_kernel::effects::Effect;
 use sx_kernel::{CommandRequest, Ctx};
-use sx_tools_image::{CombinerOptions, CombinerOrientation, combine_images};
+use sx_tools_image::{CombinerAlignment, CombinerOptions, CombinerOrientation, combine_images};
 
 /// Extensions of picture files (`$TS` `TASK_IMAGE_EXTENSIONS`, the lists the task menu follows).
 const IMAGE_EXTENSIONS: [&str; 9] = ["png", "jpg", "jpeg", "gif", "bmp", "webp", "tif", "tiff", "ico"];
@@ -201,9 +201,41 @@ pub(super) fn open_tool(ctx: &mut Ctx, d: &Arc<TasksDeps>, action: &str, first: 
     ActionOutput::ok()
 }
 
+/// The options of a combine: the saved `ImageCombinerOptions` of the default task settings (`saved`, `null` when none) with
+/// the orientation of the action over them; a member that is missing or of the wrong kind keeps its default (`$TS`
+/// `index.ts:545-548`: the saved options first, the orientation of the action over them, the defaults only when nothing is saved).
+fn combiner_options(saved: &Value, action: &str) -> CombinerOptions {
+    let defaults = CombinerOptions::default();
+    // A whole-number member, the default when missing or no number
+    let number = |key: &str, fallback: i64| saved.get(key).and_then(Value::as_i64).unwrap_or(fallback);
+    CombinerOptions {
+        // The action id names the orientation, whatever orientation was saved
+        orientation: if action == "combine-horizontal" {
+            CombinerOrientation::Horizontal
+        } else {
+            CombinerOrientation::Vertical
+        },
+        // The members of `ImageCombinerAlignment` by name
+        alignment: match saved.get("Alignment").and_then(Value::as_str) {
+            Some("Center") => CombinerAlignment::Center,
+            Some("RightOrBottom") => CombinerAlignment::RightOrBottom,
+            Some("LeftOrTop") => CombinerAlignment::LeftOrTop,
+            // A name that is no member, or none: the default
+            Some(_) | None => defaults.alignment,
+        },
+        space: number("Space", defaults.space),
+        wrap_after: number("WrapAfter", defaults.wrap_after),
+        auto_fill_background: saved
+            .get("AutoFillBackground")
+            .and_then(Value::as_bool)
+            .unwrap_or(defaults.auto_fill_background),
+    }
+}
+
 /// `combine-horizontal` and `combine-vertical`: the existing pictures of the selection, in selection order, joined with the
-/// default combiner options and the chosen orientation, then run as a new image task (`$TS` `task-actions-service.ts:301-311`,
-/// `index.ts:544-548`).
+/// saved combiner options of the default task settings (the defaults when none are saved) and the orientation of the action,
+/// then run as a new image task (`$TS` `task-actions-service.ts:301-311`, `index.ts:544-548`; original
+/// `TaskHelpers.CombineImages`).
 pub(super) fn combine(
     ctx: &mut Ctx,
     d: &Arc<TasksDeps>,
@@ -233,16 +265,8 @@ pub(super) fn combine(
         };
         images.push(image);
     }
-    // The default options (left or top aligned, no space, no wrap, auto fill) with the orientation of the action
-    let options = CombinerOptions {
-        // The action id names the orientation
-        orientation: if action == "combine-horizontal" {
-            CombinerOrientation::Horizontal
-        } else {
-            CombinerOrientation::Vertical
-        },
-        ..CombinerOptions::default()
-    };
+    // The options the user saved (the pipeline holds the application document's copy) with the orientation of the action
+    let options = combiner_options(&d.pipeline.settings().combiner_options, action);
     // The same layout and drawing as the combiner tool window
     let Ok(Some(combined)) = combine_images(&images, &options) else {
         return ActionOutput::no("not-applicable");
