@@ -5,7 +5,7 @@
 
 use crate::{EXIT_FAILED, EXIT_USAGE};
 use std::io::{IsTerminal, Read, Write};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use sx_platform::fs::FileSystem;
 
 /// Exit code: a named input (file, folder, database) does not exist (`$TS` `EXIT.notFound`).
@@ -268,14 +268,44 @@ pub(crate) fn read_input(fs: &dyn FileSystem, argument: &str) -> Result<Vec<u8>,
     fs.read(path).map_err(|e| CliError::failed(e.to_string()))
 }
 
-/// The absolute path of an argument, relative to the working directory (`$TS` `context.resolve`).
+/// The absolute path of an argument, relative to the working directory (`$TS` `context.resolve`, Node `path.resolve`).
 pub(crate) fn resolve(path: &str) -> PathBuf {
     let given = Path::new(path);
     // An absolute path stays; a relative one starts at the working directory
-    match std::env::current_dir() {
+    let joined = match std::env::current_dir() {
         Ok(cwd) if !given.is_absolute() => cwd.join(given),
         Ok(_) | Err(_) => given.to_path_buf(),
+    };
+    clean(&joined)
+}
+
+/// The path with `.` and `..` resolved by text alone (no file system access, symlinks are not followed), repeated and
+/// trailing separators dropped, and `..` at the root staying at the root (Node `path.resolve`).
+fn clean(path: &Path) -> PathBuf {
+    let mut cleaned = PathBuf::new();
+    // `components()` already drops repeated and trailing separators, so only the dot segments are left to handle
+    for component in path.components() {
+        // Only the two dot segments change the result; everything else is copied
+        match component {
+            // `.` names the folder it is in: nothing to add
+            Component::CurDir => {}
+            // `..` removes the name before it; at a root (or drive) there is none, so it stays there
+            Component::ParentDir => {
+                // What the path holds so far decides what `..` does
+                match cleaned.components().next_back() {
+                    Some(Component::Normal(_)) => {
+                        cleaned.pop();
+                    }
+                    Some(Component::RootDir | Component::Prefix(_)) => {}
+                    // A relative path (no working directory known) keeps the `..` it cannot resolve
+                    _ => cleaned.push(".."),
+                }
+            }
+            // A root, a drive or a name is kept as it is
+            Component::Prefix(_) | Component::RootDir | Component::Normal(_) => cleaned.push(component),
+        }
     }
+    cleaned
 }
 
 /// Whether something exists at the path.
