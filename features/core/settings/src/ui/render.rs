@@ -8,6 +8,7 @@ use super::model::{
     Card, Choice, Control, ControlKind, ControlState, Ctx, Page, Support, check_shown, clamp_number,
     control_state, document_path, read_path, visible_controls,
 };
+use super::page_icons::get_page_icon;
 use super::render_editors::{
     EditorsView, render_checklist, render_clipboard_formats, render_integrations, render_personal_folder,
     render_screenshots_folder, render_size,
@@ -20,7 +21,8 @@ use sx_ui_kit::a11y;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::widgets::{
     ButtonVariant, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, TextFieldSpec, TextKind,
-    ToggleKind, TreeNode, button, card, number_field, select, settings_navigation, text_field, toggle,
+    ToggleKind, TreeNode, button, card, form_row, number_field, page_title, select, settings_nav,
+    settings_navigation, settings_page, text_field, toggle,
 };
 
 /// What one frame of the window reads.
@@ -58,10 +60,11 @@ impl Draw<'_> {
 /// Draws the whole window body and returns what the user did.
 pub fn show_settings(ui: &mut Ui, draw: &Draw<'_>) -> Vec<Action> {
     let mut actions = Vec::new();
-    egui::Panel::left("settings-nav")
-        .exact_size(220.0)
-        .show(ui, |ui| actions.extend(render_navigation(ui, draw)));
-    egui::CentralPanel::default().show(ui, |ui| actions.extend(render_page_area(ui, draw)));
+    // The navigation column, then the page in its margins (the kit's settings frame)
+    actions.extend(settings_nav(ui, draw.theme, "settings-nav", |ui| {
+        render_navigation(ui, draw)
+    }));
+    actions.extend(settings_page(ui, |ui| render_page_area(ui, draw)));
     actions
 }
 
@@ -70,7 +73,10 @@ fn render_navigation(ui: &mut Ui, draw: &Draw<'_>) -> Option<Action> {
     let nodes: Vec<TreeNode> = draw
         .pages
         .iter()
-        .map(|page| TreeNode::leaf(page.id, &draw.i18n.tr(&page.title_key())))
+        .map(|page| TreeNode {
+            icon: Some(get_page_icon(page.id)),
+            ..TreeNode::leaf(page.id, &draw.i18n.tr(&page.title_key()))
+        })
         .collect();
     let spec = SettingsNavSpec {
         id: &a11y::make_id(&["settings", "nav"]),
@@ -85,15 +91,25 @@ fn render_page_area(ui: &mut Ui, draw: &Draw<'_>) -> Vec<Action> {
     let mut actions = Vec::new();
     // The banner sits above the page while a restart is pending
     actions.extend(draw.restart_required.then(|| render_banner(ui, draw)).flatten());
-    egui::ScrollArea::vertical().show(ui, |ui| {
-        // An unknown page id draws nothing
-        for page in draw.pages.iter().filter(|p| p.id == draw.selected) {
-            for page_card in &page.cards {
-                actions.extend(render_card(ui, draw, page_card));
-            }
+    // An unknown page id draws nothing
+    for page in draw.pages.iter().filter(|p| p.id == draw.selected) {
+        render_title(ui, draw, page);
+        // Then its cards, top to bottom
+        for page_card in &page.cards {
+            actions.extend(render_card(ui, draw, page_card));
         }
-    });
+    }
     actions
+}
+
+/// The title of a page: its icon and its name, above the first card.
+fn render_title(ui: &mut Ui, draw: &Draw<'_>, page: &Page) {
+    page_title(
+        ui,
+        draw.theme,
+        get_page_icon(page.id),
+        &draw.i18n.tr(&page.title_key()),
+    );
 }
 
 /// The restart banner with its button.
@@ -235,7 +251,10 @@ fn render_number(
         enabled,
         width: 120.0,
     };
-    number_field(ui, draw.theme, &spec, &mut value);
+    // The label column, then the box
+    form_row(ui, draw.theme, &label, |ui| {
+        number_field(ui, draw.theme, &spec, &mut value)
+    });
     let clamped = clamp_number(min, max, value);
     // Whole numbers are stored as integers
     (clamped != before)
@@ -275,7 +294,11 @@ fn render_text(
         enabled,
         width: 320.0,
     };
-    let response = text_field(ui, draw.theme, &spec, &mut text);
+    // The label column, then the box
+    let response = form_row(ui, draw.theme, &label, |ui| {
+        text_field(ui, draw.theme, &spec, &mut text)
+    })
+    .inner;
     ui.data_mut(|d| d.insert_temp(draft_id, text.clone()));
     // Leaving the field commits the text
     let committed = response.lost_focus() && text != before;
@@ -316,7 +339,10 @@ fn render_select(
         enabled,
         width: 240.0,
     };
-    select(ui, draw.theme, &spec, &mut chosen);
+    // The label column, then the combo
+    form_row(ui, draw.theme, &label, |ui| {
+        select(ui, draw.theme, &spec, &mut chosen)
+    });
     let picked = chosen.filter(|_| chosen != before).and_then(|i| options.get(i));
     picked.and_then(|o| set_action(control, choice_value(o, numeric)))
 }

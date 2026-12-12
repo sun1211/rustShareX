@@ -1,0 +1,288 @@
+//! F3: the application settings window has the layout of the Electron one (S-SET-01): every field shows its label, the page
+//! starts 24 px right of the 240 px navigation and 20 px below the top with its title, the navigation rows have icons.
+//!
+//! The same cause as the task settings window (`features/domain/workflows/tests/f3_task_layout.rs`): both draw the pages of
+//! `$TS packages/ui-dom/src/settings/kit/settings-shell.tsx` with the kit. The expected numbers are the `$TS` kit CSS
+//! (`.shell` nav 240 px, `.page` padding 20 / 24 px, gap 16 px, `.page-title` 20 px icon + 10 px gap) written out by hand. What
+//! the window painted is read from the shapes of an offscreen frame (the harness has no renderer).
+#![allow(dead_code, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![cfg(feature = "ui")]
+
+use egui::{Color32, Rect, Shape, Vec2};
+use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
+use std::collections::BTreeSet;
+use sx_config::codec::default_value;
+use sx_feature_settings::SETTINGS_EN;
+use sx_feature_settings::ui::model::{ControlKind, Ctx, Support, visible_controls};
+use sx_feature_settings::ui::pages::application_pages;
+use sx_feature_settings::ui::render::{Draw, show_settings};
+use sx_feature_settings::ui::render_editors::EditorsView;
+use sx_kernel::i18n::{I18n, KERNEL_EN};
+use sx_sharex_json::Value;
+use sx_ui_kit::theme::{Accent, Mode, Theme};
+
+/// `--sx-color-bg-card`, dark theme.
+const CARD_BG: Color32 = Color32::from_rgb(0x1F, 0x20, 0x25);
+
+/// What a test draws and what the frame painted.
+struct Rig {
+    config: Value,
+    selected: String,
+    i18n: I18n,
+    theme: Theme,
+    /// The shapes of the root layer in the last frame.
+    shapes: Vec<Shape>,
+    /// Where the window's content starts. The real window's root ui starts at (0, 0); the test harness insets it by 8 points.
+    origin: egui::Pos2,
+}
+
+/// Adds `shape` to `out`, unpacking nested lists.
+fn flatten(shape: &Shape, out: &mut Vec<Shape>) {
+    // A list holds more shapes: unpack it, everything else is kept as it is
+    if let Shape::Vec(inner) = shape {
+        inner.iter().for_each(|s| flatten(s, out));
+    } else {
+        out.push(shape.clone());
+    }
+}
+
+/// The translations the window needs.
+fn catalogs() -> I18n {
+    let mut i18n = I18n::new();
+    // The kernel and the settings catalogs, as the window's own tests load them
+    for (feature, ftl) in [("kernel", KERNEL_EN), ("settings", SETTINGS_EN)] {
+        i18n.add_resource("en", feature, ftl).unwrap();
+    }
+    i18n
+}
+
+/// Everything supported.
+fn all_supported(_: &str) -> Support {
+    Support::Yes
+}
+
+/// The settings window on `page`, `size` points big, drawn twice.
+fn window(page: &str, size: Vec2) -> Harness<'static, Rig> {
+    let rig = Rig {
+        config: default_value("ApplicationConfig").unwrap(),
+        selected: page.to_owned(),
+        i18n: catalogs(),
+        theme: Theme::new(Mode::Dark, Accent::default_accent()),
+        shapes: Vec::new(),
+        origin: egui::Pos2::ZERO,
+    };
+    let mut harness = Harness::builder().with_size(size).build_ui_state(
+        |ui, rig: &mut Rig| {
+            // The theme, the icons and the fonts, as the shell installs them once
+            rig.theme.apply(ui.ctx());
+            sx_ui_kit::icons::install(ui.ctx());
+            sx_ui_kit::fonts::install(ui.ctx());
+            let pages = application_pages();
+            let draw = Draw {
+                theme: &rig.theme,
+                i18n: &rig.i18n,
+                pages: &pages,
+                config: &rig.config,
+                features: &all_supported,
+                platform: "macos",
+                selected: &rig.selected,
+                restart_required: false,
+                editors: &EditorsView {
+                    checklist: None,
+                    personal: "/Users/me/Documents/ShareX",
+                    integrations: &[],
+                    integration_error: "",
+                    formats: &sx_feature_settings::ui::editors::FormatsEditor::default(),
+                },
+            };
+            show_settings(ui, &draw);
+            // The top left of the area the window draws in
+            rig.origin = ui.max_rect().min;
+            // The shapes are handed over at the end of the pass, so read them before the frame ends
+            let layer = ui.layer_id();
+            let mut shapes = Vec::new();
+            ui.ctx().graphics(|g| {
+                // The window's widgets are all in the root layer
+                if let Some(list) = g.get(layer) {
+                    list.all_entries().for_each(|e| flatten(&e.shape, &mut shapes));
+                }
+            });
+            rig.shapes = shapes;
+        },
+        rig,
+    );
+    // Two runs so the icon images are loaded and painted
+    harness.run();
+    harness.run();
+    harness
+}
+
+/// The real window: 950 x 720 (`crates/shell/src/kinds.rs`, S-SET-01) on the General page.
+fn general() -> Harness<'static, Rig> {
+    window("general", Vec2::new(950.0, 720.0))
+}
+
+/// Covers: [F3][S-SET-01][F-UI-18] `ControlView`: a number, text or select row is `.row`: the label, then the control.
+///
+/// Today these controls publish their label to AccessKit only and paint none. The check lists every control of every page whose
+/// label is not painted, in one failure.
+#[test]
+fn every_field_of_every_settings_page_shows_its_label() {
+    let mut missing = Vec::new();
+    let mut checked = 0;
+    let config = default_value("ApplicationConfig").unwrap();
+    let ctx = Ctx {
+        config: &config,
+        features: &all_supported,
+        platform: "macos",
+    };
+    let i18n = catalogs();
+    // Every page of the window
+    for page in &application_pages() {
+        // A window tall enough for the longest page, so no label is left off screen (off-screen labels are not painted)
+        let harness = window(page.id, Vec2::new(950.0, 6000.0));
+        let painted: BTreeSet<String> = harness
+            .state()
+            .shapes
+            .iter()
+            .filter_map(|s| {
+                // The texts of the frame
+                if let Shape::Text(t) = s {
+                    return Some(t.galley.text().to_owned());
+                }
+                None
+            })
+            .collect();
+        // Every card of the page, then the controls the rules leave visible
+        for card in &page.cards {
+            // One check per visible control
+            for control in visible_controls(card, &ctx) {
+                // The kinds that are a labelled box or a labelled check in Electron
+                let labelled = match &control.kind {
+                    ControlKind::Check { .. }
+                    | ControlKind::Number { .. }
+                    | ControlKind::Text { .. }
+                    | ControlKind::Folder
+                    | ControlKind::Color
+                    | ControlKind::Select { .. }
+                    | ControlKind::Note
+                    | ControlKind::Action { .. } => true,
+                    // Sizes, jobs and custom editors are drawn by their own code, with their own labels
+                    ControlKind::Size | ControlKind::Job | ControlKind::Custom { .. } => false,
+                };
+                // Controls whose editor draws its own labels are not part of this check
+                if !labelled {
+                    continue;
+                }
+                checked += 1;
+                let label = i18n.tr(&control.label_key());
+                // The label is on screen when some painted text is exactly the label
+                if !painted.contains(&label) {
+                    missing.push(format!("{}: {} shows no {label:?}", page.id, control.id));
+                }
+            }
+        }
+    }
+    assert!(checked > 30, "the check looked at only {checked} controls");
+    assert!(
+        missing.is_empty(),
+        "{} of {checked} controls show no label:\n{}",
+        missing.len(),
+        missing.join("\n")
+    );
+}
+
+/// Covers: [F3][S-SET-01][F-UI-18] `.page` padding `20px 24px 28px`, `.shell` nav 240 px, `.page gap 16px`: the first card starts at
+/// x 264 (240 + 24) and y 56 (20 padding + the 20 px title + 16 gap).
+#[test]
+fn the_first_card_starts_at_x_264_and_y_56() {
+    let harness = general();
+    let origin = harness.state().origin.to_vec2();
+    // The topmost card, from the window origin
+    let card = harness
+        .state()
+        .shapes
+        .iter()
+        .filter_map(|s| {
+            // Rectangles with the card colour and a frame
+            if let Shape::Rect(r) = s {
+                return (r.fill == CARD_BG && r.stroke.width > 0.0).then_some(r.rect.translate(-origin));
+            }
+            None
+        })
+        .min_by(|a, b| a.top().total_cmp(&b.top()))
+        .expect("the page has a card");
+    assert_eq!(
+        [card.left(), card.top()],
+        [264.0, 56.0],
+        "the first card of the General page {card:?}"
+    );
+}
+
+/// Covers: [F3][S-SET-01][F-UI-18] `.page-title h2`: the page name ("General") is shown above the first card, right of the 240 px
+/// navigation: the text 30 px (20 icon + 10 gap) right of the page's left edge (x 294), its middle 30 px from the top.
+#[test]
+fn the_page_shows_its_title_above_the_first_card() {
+    let harness = general();
+    let origin = harness.state().origin;
+    // The title is the "General" text in the page area, right of the 240 px navigation (the navigation row has the same text)
+    let title = harness.state().shapes.iter().find_map(|s| {
+        // The text shape with the page name, from the window origin
+        if let Shape::Text(t) = s {
+            let at = (t.pos - origin).to_pos2();
+            // Found: the text is "General" and it is in the page area
+            return (t.galley.text() == "General" && at.x >= 240.0)
+                .then_some((at, at.y + t.galley.rect.center().y));
+        }
+        None
+    });
+    let (pos, middle) = title.expect("no \"General\" title in the page area (x >= 240)");
+    assert!(
+        (pos.x - 294.0).abs() <= 1.0,
+        "the title starts at x {}, want 294",
+        pos.x
+    );
+    assert!(
+        (middle - 30.0).abs() <= 2.0,
+        "the title's middle is at y {middle}, want 30"
+    );
+}
+
+/// Covers: [F3][S-SET-01][F-UI-18] `renderNavItem`: every row of the page list has its 16 px icon.
+///
+/// Today the list is built from `TreeNode::leaf`, which carries no icon. The kit paints one when a node has it (control:
+/// `a_navigation_row_with_an_icon_paints_it_inside_the_row` in the ui-kit tests).
+#[test]
+fn every_navigation_row_has_a_16_px_icon() {
+    // Tall enough for every row of the list
+    let harness = window("general", Vec2::new(950.0, 1500.0));
+    let mut wrong = Vec::new();
+    // Every page of the window has a row
+    for page in &application_pages() {
+        let row: Rect = harness.get_by(|n| n.author_id() == Some(page.id)).rect();
+        // A 16 px textured rectangle inside the row, left of its middle
+        let has_icon = harness.state().shapes.iter().any(|s| {
+            // Only rectangles can be icons
+            if let Shape::Rect(r) = s {
+                let size_ok = (r.rect.width() - 16.0).abs() < 0.5 && (r.rect.height() - 16.0).abs() < 0.5;
+                // Textured, 16 px, inside the row and left of its middle
+                return r.brush.is_some()
+                    && size_ok
+                    && row.contains_rect(r.rect)
+                    && r.rect.center().x < row.center().x;
+            }
+            false
+        });
+        // A row without an icon
+        if !has_icon {
+            wrong.push(format!("row {} {row:?} has no 16 px icon", page.id));
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} navigation rows without an icon:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}

@@ -3,6 +3,7 @@
 //! Original: `TaskSettingsForm`. Ported from: `$TS packages/ui-dom/src/settings/task/task.tsx`. Every `if` and `match`
 //! arm below is one `render_*` call; the rules are in `task::pages`, `task::values` and `sx_settings_model`.
 
+use super::page_icons::get_page_icon;
 use super::task_editors::{render_custom_editor, render_overlay};
 use super::task_state::{TaskAction, TaskState};
 use crate::task::values::{ListEntry, argb_of, list_choices, number_value, region_of, to_argb_hex};
@@ -17,8 +18,8 @@ use sx_ui_kit::a11y::make_id;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::widgets::{
     ButtonVariant, ColorInputSpec, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, TextFieldSpec,
-    TextKind, ToggleKind, TreeNode, button, card, color_input, number_field, select, settings_navigation,
-    text_field, toggle,
+    TextKind, ToggleKind, TreeNode, button, card, color_input, form_row, number_field, page_title, select,
+    settings_nav, settings_navigation, settings_page, text_field, toggle,
 };
 
 /// What one frame of the window reads.
@@ -76,10 +77,11 @@ pub fn listed(action: Option<TaskAction>) -> Vec<TaskAction> {
 /// Draws the whole window body and returns what the user did.
 pub fn show_task(ui: &mut Ui, draw: &TaskDraw<'_>, state: &mut TaskState) -> Vec<TaskAction> {
     let mut actions = Vec::new();
-    egui::Panel::left("task-nav")
-        .exact_size(230.0)
-        .show(ui, |ui| render_navigation(ui, draw, state));
-    egui::CentralPanel::default().show(ui, |ui| actions.extend(render_page_area(ui, draw, state)));
+    // The navigation column, then the page in its margins (the kit's settings frame)
+    settings_nav(ui, draw.theme, "task-nav", |ui| {
+        render_navigation(ui, draw, state)
+    });
+    actions.extend(settings_page(ui, |ui| render_page_area(ui, draw, state)));
     // The overlay of the page editor sits above everything
     actions.extend(render_overlay(ui, draw, state));
     actions
@@ -95,9 +97,15 @@ fn get_nodes(draw: &TaskDraw<'_>) -> Vec<TreeNode> {
                 .pages
                 .iter()
                 .filter(|child| child.parent == Some(page.id))
-                .map(|child| TreeNode::leaf(child.id, &draw.i18n.tr(&child.title_key())))
+                .map(|child| TreeNode {
+                    icon: Some(get_page_icon(child.id)),
+                    ..TreeNode::leaf(child.id, &draw.i18n.tr(&child.title_key()))
+                })
                 .collect();
-            TreeNode::parent(page.id, &draw.i18n.tr(&page.title_key()), children)
+            TreeNode {
+                icon: Some(get_page_icon(page.id)),
+                ..TreeNode::parent(page.id, &draw.i18n.tr(&page.title_key()), children)
+            }
         })
         .collect()
 }
@@ -121,15 +129,25 @@ fn render_navigation(ui: &mut Ui, draw: &TaskDraw<'_>, state: &mut TaskState) {
 fn render_page_area(ui: &mut Ui, draw: &TaskDraw<'_>, state: &mut TaskState) -> Vec<TaskAction> {
     let mut actions = Vec::new();
     let selected = state.selected.clone();
-    egui::ScrollArea::vertical().show(ui, |ui| {
-        // An unknown page id draws nothing
-        for page in draw.pages.iter().filter(|p| p.id == selected) {
-            for page_card in &page.cards {
-                actions.extend(render_card(ui, draw, state, page_card));
-            }
+    // An unknown page id draws nothing
+    for page in draw.pages.iter().filter(|p| p.id == selected) {
+        render_title(ui, draw, page);
+        // Then its cards, top to bottom
+        for page_card in &page.cards {
+            actions.extend(render_card(ui, draw, state, page_card));
         }
-    });
+    }
     actions
+}
+
+/// The title of a page: its icon and its name, above the first card.
+fn render_title(ui: &mut Ui, draw: &TaskDraw<'_>, page: &Page) {
+    page_title(
+        ui,
+        draw.theme,
+        get_page_icon(page.id),
+        &draw.i18n.tr(&page.title_key()),
+    );
 }
 
 /// One card: its heading and its visible controls.
@@ -216,7 +234,10 @@ fn render_number(
         enabled,
         width: 120.0,
     };
-    number_field(ui, draw.theme, &spec, &mut value);
+    // The label column, then the box
+    form_row(ui, draw.theme, &label, |ui| {
+        number_field(ui, draw.theme, &spec, &mut value)
+    });
     // The box may hold anything typed: only the clamped value is written
     let clamped = clamp_number(min, max, value);
     (clamped != before)
@@ -261,7 +282,11 @@ fn render_text(ui: &mut Ui, draw: &TaskDraw<'_>, control: &Control, enabled: boo
         .unwrap_or_default()
         .to_owned();
     let label = draw.i18n.tr(&control.label_key());
-    let text = text_commit(ui, draw, &control_id(control), &label, &before, enabled);
+    // The label column, then the box
+    let text = form_row(ui, draw.theme, &label, |ui| {
+        text_commit(ui, draw, &control_id(control), &label, &before, enabled)
+    })
+    .inner;
     text.and_then(|t| set_action(control, Value::from(t)))
 }
 
@@ -313,14 +338,18 @@ fn render_select(
 ) -> Option<TaskAction> {
     let before = get_chosen(draw.stored(control), options);
     let label = draw.i18n.tr(&control.label_key());
-    let picked = pick_option(
-        ui,
-        draw,
-        (&control_id(control), &label),
-        options,
-        before,
-        ("", enabled),
-    );
+    // The label column, then the combo
+    let picked = form_row(ui, draw.theme, &label, |ui| {
+        pick_option(
+            ui,
+            draw,
+            (&control_id(control), &label),
+            options,
+            before,
+            ("", enabled),
+        )
+    })
+    .inner;
     picked.and_then(|v| set_action(control, Value::from(v)))
 }
 
@@ -400,14 +429,18 @@ pub fn render_list(
     // An empty list greys the combo and says why
     let usable = enabled && !choices.empty;
     let placeholder = choices.placeholder.unwrap_or("");
-    let picked = pick_option(
-        ui,
-        draw,
-        (&control_id(control), &label),
-        &choices.options,
-        before,
-        (placeholder, usable),
-    );
+    // The label column, then the combo
+    let picked = form_row(ui, draw.theme, &label, |ui| {
+        pick_option(
+            ui,
+            draw,
+            (&control_id(control), &label),
+            &choices.options,
+            before,
+            (placeholder, usable),
+        )
+    })
+    .inner;
     picked.and_then(|v| set_action(control, Value::from(v)))
 }
 
@@ -498,7 +531,10 @@ pub fn render_pair(
             enabled,
             width: 110.0,
         };
-        number_field(ui, draw.theme, &spec, &mut value);
+        // One row per member: its name, then the box
+        form_row(ui, draw.theme, &label, |ui| {
+            number_field(ui, draw.theme, &spec, &mut value)
+        });
         changed |= value != before[slot];
         now.insert(*key, number_value(value));
     }
@@ -519,13 +555,17 @@ fn render_job(ui: &mut Ui, draw: &TaskDraw<'_>, control: &Control, enabled: bool
     // The stored job is the chosen one
     let before = get_chosen(draw.stored(control), &options);
     let label = draw.i18n.tr(&control.label_key());
-    let picked = pick_option(
-        ui,
-        draw,
-        (&control_id(control), &label),
-        &options,
-        before,
-        ("", enabled),
-    );
+    // The label column, then the combo
+    let picked = form_row(ui, draw.theme, &label, |ui| {
+        pick_option(
+            ui,
+            draw,
+            (&control_id(control), &label),
+            &options,
+            before,
+            ("", enabled),
+        )
+    })
+    .inner;
     picked.and_then(|v| set_action(control, Value::from(v)))
 }

@@ -7,6 +7,7 @@
 pub mod backup;
 pub mod editors;
 pub mod events;
+pub mod page_icons;
 pub mod pages;
 pub mod render;
 pub mod render_editors;
