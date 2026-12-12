@@ -52,6 +52,8 @@ pub(crate) struct RowSpec<'a> {
     pub gutter: bool,
     /// The mark drawn in the gutter when `toggled` is true.
     pub mark: RowMark,
+    /// Height of the row.
+    pub height: f32,
 }
 
 impl<'a> RowSpec<'a> {
@@ -69,6 +71,7 @@ impl<'a> RowSpec<'a> {
             enabled: true,
             gutter: false,
             mark: RowMark::None,
+            height: H_SM,
         }
     }
 }
@@ -120,8 +123,8 @@ fn is_highlighted(response: &Response, keyboard: bool) -> bool {
 
 /// Draws one row and returns its response.
 pub(crate) fn row(ui: &mut Ui, theme: &Theme, spec: &RowSpec<'_>) -> Response {
-    // A full-width row of the standard small height
-    let size = Vec2::new(ui.available_width(), H_SM);
+    // A full-width row of the height the spec asks for (the standard small height unless it says otherwise)
+    let size = Vec2::new(ui.available_width(), spec.height);
     let (rect, response) = ui.allocate_exact_size(size, look::get_sense(spec.enabled));
     response.widget_info(|| get_row_info(spec));
     // The colours follow hover, selection and the enabled state
@@ -396,11 +399,33 @@ pub fn list_box_opening(
     }
 }
 
+/// Height of a top-level row of the tree (`.tree .ti { height: 34px }`).
+const TREE_ROW_H: f32 = 34.0;
+/// Height of a child row (`.tree .ti.child { height: 30px }`).
+const TREE_CHILD_ROW_H: f32 = 30.0;
+/// Space between rows (`.tree { gap: 1px }`).
+const TREE_GAP: f32 = 1.0;
+/// Indent of the children of a row (`.tree .ti.child { margin-left: 22px }`).
+const TREE_INDENT: f32 = 22.0;
+
+/// The height of a tree row: a child row is lower than a top-level one.
+fn get_tree_row_height(child: bool) -> f32 {
+    // Children of a page are 30 px, the pages themselves 34 px
+    if child { TREE_CHILD_ROW_H } else { TREE_ROW_H }
+}
+
 /// Draws one tree node and its children; returns the id a click selected.
-fn tree_node(ui: &mut Ui, theme: &Theme, node: &TreeNode, selected: Option<&str>) -> Option<String> {
+fn tree_node(
+    ui: &mut Ui,
+    theme: &Theme,
+    node: &TreeNode,
+    selected: Option<&str>,
+    child: bool,
+) -> Option<String> {
     let mut spec = RowSpec::new(&node.id, &node.label, accesskit::Role::TreeItem);
     spec.selected = selected == Some(node.id.as_str());
     spec.icon = node.icon;
+    spec.height = get_tree_row_height(child);
     let response = row(ui, theme, &spec);
     // Parents are always expanded; leaves have no expanded state
     if !node.children.is_empty() {
@@ -409,15 +434,22 @@ fn tree_node(ui: &mut Ui, theme: &Theme, node: &TreeNode, selected: Option<&str>
     let own = response
         .clicked()
         .then(|| logic::resolve_selection(node).to_owned());
-    let nested = ui
-        .indent(Id::unique(&node.id), |ui| {
-            node.children
-                .iter()
-                .filter_map(|c| tree_node(ui, theme, c, selected))
-                .next()
-        })
-        .inner;
+    // A leaf has no block of children: an empty indent would still add a row gap
+    let nested = (!node.children.is_empty())
+        .then(|| render_children(ui, theme, node, selected))
+        .flatten();
     own.or(nested)
+}
+
+/// Draws the children of `node` indented under it; returns the id a click selected.
+fn render_children(ui: &mut Ui, theme: &Theme, node: &TreeNode, selected: Option<&str>) -> Option<String> {
+    ui.indent(Id::unique(&node.id), |ui| {
+        node.children
+            .iter()
+            .filter_map(|c| tree_node(ui, theme, c, selected, true))
+            .next()
+    })
+    .inner
 }
 
 /// Draws a tree; selecting a parent selects its first leaf. Returns the id of a click.
@@ -431,10 +463,13 @@ pub fn tree(
 ) -> Option<String> {
     ui.scope(|ui| {
         a11y::describe_ui(ui, accesskit::Role::Tree, label, id);
+        // Rows a pixel apart, children indented
+        ui.spacing_mut().item_spacing.y = TREE_GAP;
+        ui.spacing_mut().indent = TREE_INDENT;
         // The first clicked node reports (a frame has at most one click)
         nodes
             .iter()
-            .filter_map(|n| tree_node(ui, theme, n, selected))
+            .filter_map(|n| tree_node(ui, theme, n, selected, false))
             .next()
     })
     .inner

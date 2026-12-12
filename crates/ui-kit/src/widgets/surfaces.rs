@@ -9,7 +9,7 @@ use crate::a11y;
 use crate::icons::Icon;
 use crate::theme::Theme;
 use crate::theme::generated::{
-    H_MD, ICON_MD, RADIUS_LG, RADIUS_PILL, SPACE_4, SPACE_6, SPACE_8, SPACE_12, SPACE_16, TILE,
+    H_MD, ICON_MD, RADIUS_LG, RADIUS_MD, RADIUS_PILL, SPACE_4, SPACE_6, SPACE_8, SPACE_12, SPACE_16, TILE,
 };
 use egui::{
     Color32, FontId, InnerResponse, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2,
@@ -286,15 +286,22 @@ pub fn tile(
     response
 }
 
-/// A bordered card surface around `add_contents`.
+/// The space between the rows of a card (`.card { gap: 12px }`).
+const CARD_GAP: f32 = SPACE_12;
+
+/// A bordered card surface around `add_contents`: 8 px corners, 16 px of padding, rows 12 px apart (`.card`).
 pub fn card<R>(ui: &mut Ui, theme: &Theme, add_contents: impl FnOnce(&mut Ui) -> R) -> InnerResponse<R> {
     let p = theme.palette();
     egui::Frame::new()
         .fill(p.bg_card)
         .stroke(Stroke::new(1.0, p.border))
-        .corner_radius(RADIUS_LG)
+        .corner_radius(RADIUS_MD)
         .inner_margin(SPACE_16)
-        .show(ui, add_contents)
+        .show(ui, |ui| {
+            // The rows of the card sit a card gap apart, whatever the page's own spacing is
+            ui.spacing_mut().item_spacing.y = CARD_GAP;
+            add_contents(ui)
+        })
 }
 
 /// A panel heading: a title on the left and `trailing` (buttons, counters) on the right.
