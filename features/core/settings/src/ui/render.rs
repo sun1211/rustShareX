@@ -12,7 +12,7 @@ use super::render_editors::{
     EditorsView, render_checklist, render_clipboard_formats, render_integrations, render_personal_folder,
     render_screenshots_folder, render_size,
 };
-use egui::Ui;
+use egui::{Color32, Ui};
 use serde_json::Value as Json;
 use sx_kernel::i18n::I18n;
 use sx_settings_model::build::words;
@@ -20,9 +20,13 @@ use sx_sharex_json::Value;
 use sx_ui_kit::a11y;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::widgets::{
-    ButtonVariant, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, TextFieldSpec, TextKind,
-    ToggleKind, TreeNode, button, card, number_field, select, settings_navigation, text_field, toggle,
+    ButtonVariant, ColorInputSpec, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, TextFieldSpec,
+    TextKind, ToggleKind, TreeNode, button, card, color_input, logic, number_field, select,
+    settings_navigation, text_field, toggle,
 };
+
+/// The accent shown while no valid `#RRGGBB` is stored (`$TS control-view.tsx` `colorValue`).
+const DEFAULT_ACCENT: Color32 = Color32::from_rgb(0x10, 0x74, 0xC1);
 
 /// What one frame of the window reads.
 pub struct Draw<'a> {
@@ -142,7 +146,8 @@ fn render_control(ui: &mut Ui, draw: &Draw<'_>, control: &Control) -> Vec<Action
         ControlKind::Check { invert } => listed(render_check(ui, draw, control, *invert, enabled)),
         ControlKind::Number { min, max } => listed(render_number(ui, draw, control, (*min, *max), enabled)),
         ControlKind::Text { secret } => listed(render_text(ui, draw, control, *secret, enabled)),
-        ControlKind::Folder | ControlKind::Color => listed(render_text(ui, draw, control, false, enabled)),
+        ControlKind::Folder => listed(render_text(ui, draw, control, false, enabled)),
+        ControlKind::Color => listed(render_color(ui, draw, control, enabled)),
         ControlKind::Select { options, numeric } => {
             listed(render_select(ui, draw, control, options, *numeric, enabled))
         }
@@ -320,6 +325,34 @@ fn render_select(
     select(ui, draw.theme, &spec, &mut chosen);
     let picked = chosen.filter(|_| chosen != before).and_then(|i| options.get(i));
     picked.and_then(|o| set_action(control, choice_value(o, numeric)))
+}
+
+/// The colour a stored accent text shows: its first seven characters when they are `#RRGGBB`, else the default blue.
+fn accent_of(stored: Option<&Value>) -> Color32 {
+    let text = stored.and_then(Value::as_str).unwrap_or_default();
+    // A longer `#AARRGGBB` is cut to its first seven characters, as the original does
+    let head = text.get(..7).filter(|head| head.starts_with('#'));
+    head.and_then(logic::parse_hex_color).unwrap_or(DEFAULT_ACCENT)
+}
+
+/// The accent colour: a swatch and a hex box. Only text that parses changes the colour, and it is stored as
+/// `#RRGGBB` in upper case (`$TS misc.tsx` `onChange(value.toUpperCase())`).
+fn render_color(ui: &mut Ui, draw: &Draw<'_>, control: &Control, enabled: bool) -> Option<Action> {
+    let before = accent_of(stored(draw, control));
+    let mut color = before;
+    let label = draw.i18n.tr(&control.label_key());
+    let spec = ColorInputSpec {
+        id: &control_id(control),
+        label: &label,
+        enabled,
+    };
+    color_input(ui, draw.theme, &spec, &mut color);
+    // The stored form has no alpha: drop it, then write the whole colour
+    let [r, g, b, _] = color.to_srgba_unmultiplied();
+    let canonical = logic::format_hex_color(Color32::from_rgb(r, g, b));
+    (color != before)
+        .then(|| set_action(control, Json::String(canonical)))
+        .flatten()
 }
 
 /// A tray click job: a combo over every `HotkeyType` member, in the order of the original's enum.
