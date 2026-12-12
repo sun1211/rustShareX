@@ -4,6 +4,7 @@
 pub mod clipboard_text;
 pub mod debug_test;
 pub mod image_upload;
+pub mod thumbnail_click;
 
 use crate::actions;
 use crate::completion::iso_local;
@@ -1344,6 +1345,9 @@ pub struct ActionParams {
     /// The user confirmed a destructive action.
     #[serde(default)]
     pub confirmed: bool,
+    /// The tasks in the order the window shows them; the thumbnail click that opens the viewer pages through their pictures.
+    #[serde(default)]
+    pub order: Vec<u64>,
 }
 
 /// What an action did.
@@ -1670,6 +1674,10 @@ impl Command for Action {
                     }
                 }
                 Ok(ActionOutput::ok())
+            }
+            // The thumbnail clicks that open the viewer also need the order the window shows the tasks in
+            thumbnail_click::DEFAULT | thumbnail_click::VIEW_IMAGE => {
+                Ok(thumbnail_click::run(ctx, &d, &p.action, (&recs, &p.order)))
             }
             other => Ok(act(ctx, &d, other, &recs, p.confirmed)),
         }
