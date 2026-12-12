@@ -10,6 +10,8 @@ use sx_catalog::{CatalogConfig, all_with};
 use sx_contracts::capabilities::Capability;
 use sx_contracts::os::Os;
 use sx_feature_capture::warmup::{CaptureWarmup, WarmPlatform};
+use sx_feature_integration::macos::macos_env;
+use sx_feature_integration::{IntegrationService, create_os_adapters};
 use sx_feature_recording::ffmpeg::source::Arch;
 use sx_feature_settings::SettingsDeps;
 use sx_feature_tasks::Tasks;
@@ -131,6 +133,35 @@ pub fn native_platform(user: &str, history_db: Option<PathBuf>) -> Result<Platfo
             Arc::new(sx_platform::native::shell::paths::NativePaths::detect()),
         ))
     }
+}
+
+/// The OS integrations of this machine (plan E5); only macOS has a backend so far, so other systems leave
+/// `integration.*` out. The login item and the browser manifests are files below the home folder, written through
+/// the platform file system.
+fn integration_service(
+    os: Os,
+    platform: &Platform,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> Option<IntegrationService> {
+    // No backend on the other systems yet
+    if os != Os::Macos {
+        return None;
+    }
+    // Home comes from the environment lookup (the E2E sets `HOME`); without it no file can be placed
+    let home = env("HOME").filter(|home| !home.is_empty())?;
+    // The app executable is what the login item starts; the native host sits in the same folder
+    let exe = std::env::current_exe().ok()?;
+    let host = exe.with_file_name("sharex-native-host");
+    let os_env = macos_env(
+        &home,
+        &exe.to_string_lossy(),
+        &host.to_string_lossy(),
+        Arc::clone(&platform.fs),
+    );
+    Some(IntegrationService::new(
+        sx_feature_integration::Os::Macos,
+        create_os_adapters(&os_env),
+    ))
 }
 
 /// Builds the kernel with the whole catalog on `platform`; `personal` is the personal folder.
@@ -341,6 +372,7 @@ pub fn compose_in(
         Arc::clone(&platform.launcher),
     );
     let optional = sx_catalog::OptionalFeatures {
+        integration: integration_service(os, &platform, env),
         scrolling: Some(Arc::clone(&scrolling)),
         ocr: Some(ocr.clone()),
         data_tools: Some(data_tools.clone()),
