@@ -15,6 +15,7 @@ use super::render_editors::{
 use egui::Ui;
 use serde_json::Value as Json;
 use sx_kernel::i18n::I18n;
+use sx_settings_model::build::words;
 use sx_sharex_json::Value;
 use sx_ui_kit::a11y;
 use sx_ui_kit::theme::Theme;
@@ -149,7 +150,7 @@ fn render_control(ui: &mut Ui, draw: &Draw<'_>, control: &Control) -> Vec<Action
         ControlKind::Action { command } => listed(render_action(ui, draw, control, command, enabled)),
         ControlKind::Size => listed(render_size(ui, draw, control)),
         ControlKind::Custom { editor } => render_custom(ui, draw, control, editor),
-        ControlKind::Job => listed(render_pending(ui, draw, control)),
+        ControlKind::Job => listed(render_job(ui, draw, control, enabled)),
     };
     render_hint(ui, draw, control);
     actions
@@ -319,6 +320,21 @@ fn render_select(
     select(ui, draw.theme, &spec, &mut chosen);
     let picked = chosen.filter(|_| chosen != before).and_then(|i| options.get(i));
     picked.and_then(|o| set_action(control, choice_value(o, numeric)))
+}
+
+/// A tray click job: a combo over every `HotkeyType` member, in the order of the original's enum.
+fn render_job(ui: &mut Ui, draw: &Draw<'_>, control: &Control, enabled: bool) -> Option<Action> {
+    // The members of the enum are the options; the stored member name is the chosen one
+    let options: Vec<Choice> = sx_config::enum_def("HotkeyType")
+        .map(|def| def.members)
+        .unwrap_or_default()
+        .iter()
+        .map(|member| Choice {
+            value: (*member).to_owned(),
+            label: words(member),
+        })
+        .collect();
+    render_select(ui, draw, control, &options, false, enabled)
 }
 
 /// The JSON of a chosen option: a number for a numeric combo, its text otherwise.
