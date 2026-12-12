@@ -91,9 +91,12 @@ fn framed_with<R>(
     invalid: bool,
     add: impl FnOnce(&mut Ui) -> (Response, R),
 ) -> (Response, R) {
+    // The border is part of the frame from the start (only its colour is known later): a frame that gets its width
+    // after the content was placed grows 1 px to the left and top of where it was allocated
     let mut prepared = egui::Frame::new()
         .inner_margin(margin)
         .corner_radius(RADIUS_SM)
+        .stroke(Stroke::new(1.0, Color32::TRANSPARENT))
         .begin(ui);
     let (response, extra) = add(&mut prepared.content_ui);
     let look: FieldLook = look::get_field_look(theme, look::get_interaction(&response, enabled), invalid);

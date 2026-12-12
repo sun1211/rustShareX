@@ -20,8 +20,8 @@ use sx_ui_kit::a11y;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::widgets::{
     ButtonVariant, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, TextFieldSpec, TextKind,
-    ToggleKind, TreeNode, button, card, form_row, number_field, select, settings_navigation, text_field,
-    toggle,
+    ToggleKind, TreeNode, button, card, form_row, number_field, select, settings_nav, settings_navigation,
+    settings_page, text_field, toggle,
 };
 
 /// What one frame of the window reads.
@@ -59,10 +59,11 @@ impl Draw<'_> {
 /// Draws the whole window body and returns what the user did.
 pub fn show_settings(ui: &mut Ui, draw: &Draw<'_>) -> Vec<Action> {
     let mut actions = Vec::new();
-    egui::Panel::left("settings-nav")
-        .exact_size(220.0)
-        .show(ui, |ui| actions.extend(render_navigation(ui, draw)));
-    egui::CentralPanel::default().show(ui, |ui| actions.extend(render_page_area(ui, draw)));
+    // The navigation column, then the page in its margins (the kit's settings frame)
+    actions.extend(settings_nav(ui, draw.theme, "settings-nav", |ui| {
+        render_navigation(ui, draw)
+    }));
+    actions.extend(settings_page(ui, |ui| render_page_area(ui, draw)));
     actions
 }
 
@@ -86,14 +87,12 @@ fn render_page_area(ui: &mut Ui, draw: &Draw<'_>) -> Vec<Action> {
     let mut actions = Vec::new();
     // The banner sits above the page while a restart is pending
     actions.extend(draw.restart_required.then(|| render_banner(ui, draw)).flatten());
-    egui::ScrollArea::vertical().show(ui, |ui| {
-        // An unknown page id draws nothing
-        for page in draw.pages.iter().filter(|p| p.id == draw.selected) {
-            for page_card in &page.cards {
-                actions.extend(render_card(ui, draw, page_card));
-            }
+    // An unknown page id draws nothing
+    for page in draw.pages.iter().filter(|p| p.id == draw.selected) {
+        for page_card in &page.cards {
+            actions.extend(render_card(ui, draw, page_card));
         }
-    });
+    }
     actions
 }
 

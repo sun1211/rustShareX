@@ -9,11 +9,12 @@ use crate::a11y;
 use crate::icons::Icon;
 use crate::theme::Theme;
 use crate::theme::generated::{
-    H_MD, ICON_MD, RADIUS_LG, RADIUS_MD, RADIUS_PILL, SPACE_4, SPACE_6, SPACE_8, SPACE_12, SPACE_16, TILE,
+    H_MD, ICON_MD, ICON_XL, RADIUS_LG, RADIUS_MD, RADIUS_PILL, SETTINGS_NAV_W, SPACE_4, SPACE_6, SPACE_8,
+    SPACE_10, SPACE_12, SPACE_16, TILE,
 };
 use egui::{
-    Color32, FontId, InnerResponse, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2,
-    WidgetInfo, accesskit,
+    Color32, FontId, InnerResponse, Margin, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, UiBuilder,
+    Vec2, WidgetInfo, accesskit,
 };
 
 /// An icon-only button: its label is the accessible name and the tooltip, with the shortcut appended.
@@ -337,6 +338,84 @@ pub fn form_row<R>(
         ui.painter().galley(rect.min, galley, ink);
         add_control(ui)
     })
+}
+
+/// Inner padding of the navigation column (`.shell > .nav { padding: 12px }`).
+const NAV_PADDING: i8 = 12;
+/// Padding of the page (`.shell > .page { padding: 20px 24px 28px }`).
+const PAGE_MARGIN: Margin = Margin {
+    left: 24,
+    right: 24,
+    top: 20,
+    bottom: 28,
+};
+/// Space between the title and the cards of a page, and between the cards (`.shell > .page { gap: 16px }`).
+const PAGE_GAP: f32 = SPACE_16;
+
+/// The navigation column of a settings window (`.shell > .nav`): 240 px wide with its border, on the panel colour, its
+/// content inside the padding. `id` names the panel.
+pub fn settings_nav<N>(ui: &mut Ui, theme: &Theme, id: &str, add_nav: impl FnOnce(&mut Ui) -> N) -> N {
+    let frame = egui::Frame::new()
+        .fill(theme.palette().bg_panel)
+        .inner_margin(NAV_PADDING);
+    // The width is the column's, margins included
+    egui::Panel::left(id)
+        .exact_size(SETTINGS_NAV_W)
+        .frame(frame)
+        .show(ui, add_nav)
+        .inner
+}
+
+/// The page of a settings window (`.shell > .page`): the rest of the window on its own background, scrolling as a
+/// whole, `add_page` inside the page padding with its rows a page gap apart.
+pub fn settings_page<P>(ui: &mut Ui, add_page: impl FnOnce(&mut Ui) -> P) -> P {
+    // No panel fill: the page shows the window background; the padding is inside the scrolled content
+    egui::CentralPanel::default()
+        .frame(egui::Frame::NONE)
+        .show(ui, |ui| {
+            egui::ScrollArea::vertical()
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    egui::Frame::NONE
+                        .inner_margin(PAGE_MARGIN)
+                        .show(ui, |ui| {
+                            ui.spacing_mut().item_spacing.y = PAGE_GAP;
+                            add_page(ui)
+                        })
+                        .inner
+                })
+                .inner
+        })
+        .inner
+}
+
+/// Size of the icon of a page title (`.shell .page-title .ic { font-size: 20px }`).
+const TITLE_ICON: f32 = ICON_XL;
+/// Space between the icon and the name of a page title (`.page-title { gap: 10px }`).
+const TITLE_GAP: f32 = SPACE_10;
+/// Font size of a page title (`.page-title { font-size: 18px }`).
+const TITLE_FONT: f32 = 18.0;
+
+/// The title of a settings page (`.page-title`): its accent icon, then its name, one 20 px line.
+pub fn page_title(ui: &mut Ui, theme: &Theme, icon: Icon, title: &str) -> Response {
+    let p = theme.palette();
+    let (rect, response) =
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), TITLE_ICON), Sense::hover());
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Heading, true, title));
+    // The icon at the line's left edge, the name after the gap, centred on the line
+    let glyph = Rect::from_min_size(rect.min, Vec2::splat(TITLE_ICON));
+    icon.image(TITLE_ICON)
+        .tint(theme.accent.start)
+        .paint_at(ui, glyph);
+    let galley = ui
+        .painter()
+        .layout_no_wrap(title.to_owned(), FontId::proportional(TITLE_FONT), p.text);
+    let at = Pos2::new(
+        rect.left() + TITLE_ICON + TITLE_GAP,
+        rect.center().y - galley.size().y / 2.0,
+    );
+    ui.painter().galley(at, galley, p.text);
+    response
 }
 
 /// A panel heading: a title on the left and `trailing` (buttons, counters) on the right.

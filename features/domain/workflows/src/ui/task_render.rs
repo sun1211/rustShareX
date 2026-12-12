@@ -17,8 +17,8 @@ use sx_ui_kit::a11y::make_id;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::widgets::{
     ButtonVariant, ColorInputSpec, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, TextFieldSpec,
-    TextKind, ToggleKind, TreeNode, button, card, color_input, form_row, number_field, select,
-    settings_navigation, text_field, toggle,
+    TextKind, ToggleKind, TreeNode, button, card, color_input, form_row, number_field, select, settings_nav,
+    settings_navigation, settings_page, text_field, toggle,
 };
 
 /// What one frame of the window reads.
@@ -76,10 +76,11 @@ pub fn listed(action: Option<TaskAction>) -> Vec<TaskAction> {
 /// Draws the whole window body and returns what the user did.
 pub fn show_task(ui: &mut Ui, draw: &TaskDraw<'_>, state: &mut TaskState) -> Vec<TaskAction> {
     let mut actions = Vec::new();
-    egui::Panel::left("task-nav")
-        .exact_size(230.0)
-        .show(ui, |ui| render_navigation(ui, draw, state));
-    egui::CentralPanel::default().show(ui, |ui| actions.extend(render_page_area(ui, draw, state)));
+    // The navigation column, then the page in its margins (the kit's settings frame)
+    settings_nav(ui, draw.theme, "task-nav", |ui| {
+        render_navigation(ui, draw, state)
+    });
+    actions.extend(settings_page(ui, |ui| render_page_area(ui, draw, state)));
     // The overlay of the page editor sits above everything
     actions.extend(render_overlay(ui, draw, state));
     actions
@@ -121,14 +122,12 @@ fn render_navigation(ui: &mut Ui, draw: &TaskDraw<'_>, state: &mut TaskState) {
 fn render_page_area(ui: &mut Ui, draw: &TaskDraw<'_>, state: &mut TaskState) -> Vec<TaskAction> {
     let mut actions = Vec::new();
     let selected = state.selected.clone();
-    egui::ScrollArea::vertical().show(ui, |ui| {
-        // An unknown page id draws nothing
-        for page in draw.pages.iter().filter(|p| p.id == selected) {
-            for page_card in &page.cards {
-                actions.extend(render_card(ui, draw, state, page_card));
-            }
+    // An unknown page id draws nothing
+    for page in draw.pages.iter().filter(|p| p.id == selected) {
+        for page_card in &page.cards {
+            actions.extend(render_card(ui, draw, state, page_card));
         }
-    });
+    }
     actions
 }
 
