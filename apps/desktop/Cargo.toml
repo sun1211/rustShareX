@@ -36,7 +36,7 @@ sx-feature-integration = { path = "../../features/domain/integration", version =
 sx-feature-logs = { path = "../../features/core/logs", version = "0.0.0", features = ["ui"] }
 sx-feature-permissions = { path = "../../features/core/permissions", version = "0.0.0", features = ["ui"] }
 sx-feature-watch-folders = { path = "../../features/domain/watch-folders", version = "0.0.0" }
-sx-feature-update = { path = "../../features/domain/update", version = "0.0.0" }
+sx-feature-update = { path = "../../features/domain/update", version = "0.0.0", features = ["ui"] }
 sx-feature-editor = { path = "../../features/domain/editor", version = "0.0.0", features = ["ui"] }
 sx-effects = { path = "../../libs/effects", version = "0.0.0" }
 sx-feature-effects = { path = "../../features/domain/effects", version = "0.0.0", features = ["ui"] }

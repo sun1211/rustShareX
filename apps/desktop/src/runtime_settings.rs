@@ -340,6 +340,18 @@ fn upload_limit(config: &Value) -> usize {
         .unwrap_or(0)
 }
 
+/// The params of `update.configure` for the application settings `config`: `AutoCheckUpdate` (on when missing),
+/// `UpdateChannel` (`Release` when missing) and the `DisableUpdateCheck` policy. Only the call made when the app starts
+/// (`at_startup`) waits a minute before its first check; a later one checks at once (`update-service.ts:127-139`).
+pub fn update_configure_params(config: &Value, policy_disabled: bool, at_startup: bool) -> Value {
+    json!({
+        "autoCheck": config.get("AutoCheckUpdate").and_then(Value::as_bool).unwrap_or(true),
+        "channel": config.get("UpdateChannel").and_then(Value::as_str).unwrap_or("Release"),
+        "policyDisabled": policy_disabled,
+        "atStartup": at_startup,
+    })
+}
+
 /// The screenshots root (original: `AppPaths.ScreenshotsParentFolder`): the custom path, the secondary one when the
 /// primary is missing, else `<personal>/Screenshots`.
 pub fn screenshots_root(config: &Value, personal: &Path, exists: &dyn Fn(&Path) -> bool) -> PathBuf {
@@ -370,7 +382,8 @@ pub fn screenshots_root(config: &Value, personal: &Path, exists: &dyn Fn(&Path) 
 ///
 /// It runs every frame, compares the document with the last one it applied, and applies the difference (everything on
 /// the first non-empty document). Only the pipeline's save folder and quick task presets have a live applier so far;
-/// the tray, menus, updater, hotkey and recent-task appliers have no setting-driven state in this build yet.
+/// the tray, menus, hotkey and recent-task appliers have no setting-driven state in this build yet. The updater follows
+/// `AutoCheckUpdate` and `UpdateChannel` (`update.configure`).
 ///
 /// The same change also hands the upload members of the document (after-upload flags, URL rewrites, the shortener and
 /// sharing choices, the extension lists, filters, retries, name pattern and early copy) to the upload step, together
@@ -392,10 +405,13 @@ pub fn frame_hook(
     let host_log = std::rc::Rc::clone(&log);
     // The upload step follows the document through this handle; the screenshots applier below owns the other one
     let upload_pipeline = std::sync::Arc::clone(&pipeline);
+    // The updates applier only notes that the update settings changed; the hook below sends them (an applier has no dispatcher)
+    let updates_changed = std::rc::Rc::new(std::cell::Cell::new(false));
+    let updates_noted = std::rc::Rc::clone(&updates_changed);
     let deps = Deps {
         tray: Box::new(|| {}),
         menus: Box::new(|| {}),
-        updates: Box::new(|| {}),
+        updates: Box::new(move || updates_noted.set(true)),
         hotkeys: Box::new(|_| {}),
         recent_tasks: Box::new(|| {}),
         screenshots: Box::new(move |config| {
@@ -436,6 +452,12 @@ pub fn frame_hook(
         if !config.is_object() {
             return;
         }
+        // The `DisableUpdateCheck` policy the settings feature read at the last load
+        let update_policy = view
+            .get::<sx_feature_settings::SettingsState>()
+            .is_some_and(|s| s.update_check_disabled);
+        // Nothing changed yet in this frame
+        updates_changed.set(false);
         // An applied document is remembered; a failure is already logged by the host
         match &applied {
             // Unchanged since the last frame
@@ -449,6 +471,16 @@ pub fn frame_hook(
             Some(last) => {
                 follow_document(&upload_pipeline, Some(last), &config);
                 host.on_edit(Edit::Application, &config);
+                // `AutoCheckUpdate` or `UpdateChannel` changed: the update manager follows, and a switch to on checks at once
+                if updates_changed.get() {
+                    let params = update_configure_params(&config, update_policy, false);
+                    // A refusal is logged and the next edit tries again
+                    if let Err(error) =
+                        dispatcher.dispatch(Request::new("update.configure", Origin::Ui).params(params))
+                    {
+                        (log.borrow_mut())(&format!("Applying runtime settings failed (updates): {error}"));
+                    }
+                }
             }
         }
         // The proxy goes to the HTTP client at the first document and whenever the URL it names changes (an edit of the

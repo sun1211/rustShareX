@@ -145,6 +145,9 @@ pub struct OptionalFeatures {
     pub remote_storage: Option<sx_feature_remote_storage::RemoteStorage>,
     /// The history feature the root built (a sandboxed one has no database); `None` builds one on the platform's database.
     pub history: Option<History>,
+    /// The update feature the root built (the desktop reads the feed repository through its own environment lookup); `None`
+    /// builds one that reads the process environment.
+    pub update: Option<Update>,
 }
 
 /// Maps the contract OS onto the config crate's rule-target platform.
@@ -229,7 +232,13 @@ pub fn all_with(
             None => Recording::new(platform, cfg.os, cfg.arch, cfg.path_env),
         })
         .add(Scrolling::new(optional.scrolling.clone().unwrap_or_default()))
-        .add(Update::new(platform, &cfg.version))
+        // The update feature is the root's own or one over the process environment
+        .add(
+            optional
+                .update
+                .take()
+                .unwrap_or_else(|| Update::new(platform, &cfg.version)),
+        )
         // The upload feature is the root's own or a fresh one
         .add(match optional.upload.take() {
             // A root that built its own upload feature keeps the engine handle it gave the task pipeline
