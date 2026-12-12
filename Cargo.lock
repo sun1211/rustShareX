@@ -7457,6 +7457,7 @@ dependencies = [
  "sx-raster",
  "sx-shell",
  "sx-tokens",
+ "sx-tools-image",
  "sx-ui-kit",
 ]
 

@@ -13,32 +13,20 @@ const TEXT_EXTENSIONS: [&str; 15] = [
     "txt", "log", "md", "json", "xml", "csv", "html", "htm", "css", "js", "ts", "cs", "ini", "yaml", "yml",
 ];
 
-/// Actions the `tasks.action` command cannot run yet: the menu lists them, disabled (`$TS` `PENDING_ACTIONS` plus the
-/// copy entries that need a clipboard picture or file the command does not write yet).
-pub const UNAVAILABLE_ACTIONS: [&str; 23] = [
+/// Actions the `tasks.action` command cannot run: the menu lists them, disabled. They are `$TS` `PENDING_ACTIONS`, which it
+/// keeps without a handler in the main window (`task-actions-service.ts:82-84`); `upload` too, as its hook is wired for the
+/// History window and the toast only (`index.ts:528, 1093`).
+pub const UNAVAILABLE_ACTIONS: [&str; 10] = [
     "upload",
     "download",
     "resize-image",
-    "trim-video",
-    "trim-gif",
-    "beautify-image",
-    "add-effects",
-    "pin",
     "delete-remote",
     "shorten-url",
     "share-url",
-    "analyze-image",
     "lens-search",
     "bing-search",
     "show-qr",
     "ocr",
-    "combine-horizontal",
-    "combine-vertical",
-    "copy-file",
-    "copy-image",
-    "copy-text",
-    "copy-thumbnail-file",
-    "copy-thumbnail-image",
 ];
 
 /// What the grid knows about one task (the fields of `TaskInfo` the menu reads).

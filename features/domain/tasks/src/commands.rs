@@ -4,6 +4,7 @@
 pub mod clipboard_text;
 pub mod debug_test;
 pub mod image_upload;
+mod menu_actions;
 
 use crate::actions;
 use crate::completion::iso_local;
@@ -1620,6 +1621,16 @@ fn act(
             });
             ActionOutput::ok()
         }
+        // The copies of the file, the thumbnail and the text of the first task (`$TS` `task-actions-service.ts:228-259`)
+        "copy-file" | "copy-thumbnail-file" | "copy-image" | "copy-thumbnail-image" | "copy-text" => {
+            menu_actions::copy(ctx, d, action, first)
+        }
+        // The tool windows on the first task's file, as the History window opens them (`$TS` `index.ts:512-515, 540-543`)
+        "beautify-image" | "add-effects" | "pin" | "analyze-image" | "trim-video" | "trim-gif" => {
+            menu_actions::open_tool(ctx, d, action, first)
+        }
+        // The pictures of the whole selection in selection order (`$TS` `task-actions-service.ts:301-311`)
+        "combine-horizontal" | "combine-vertical" => menu_actions::combine(ctx, d, action, recs),
         // Upload and the other actions belong to later cards.
         _ => ActionOutput::no("not-available-yet"),
     }
