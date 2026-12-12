@@ -11,6 +11,7 @@ use crate::native::common::net::{
     NativeOAuthConfig, NativeOAuthReceiver, NativeSftpClient, NativeSftpConfig, NativeSmtpClient,
     NativeSmtpConfig,
 };
+use crate::native::common::updater::NativeUpdater;
 use crate::native::desktop::hotkeys::NativeHotkeys;
 use crate::native::desktop::secure_store::NativeSecureStore;
 use crate::native::desktop::tray::NativeTray;
@@ -94,7 +95,12 @@ pub fn platform(config: &NativeConfig) -> PlatformResult<Platform> {
     bundle.sftp = Arc::new(NativeSftpClient::new(NativeSftpConfig::default()));
     bundle.smtp = Arc::new(NativeSmtpClient::new(NativeSmtpConfig::default()));
     bundle.oauth = Arc::new(NativeOAuthReceiver::new(NativeOAuthConfig::default()));
-    // hooks, integration, updater, media, system_audio and ml keep their `Unsupported` answers.
+    // The updater downloads with the bundle's HTTP client and stages in the cache folder (E4)
+    bundle.updater = Arc::new(NativeUpdater::new(
+        bundle.http.clone(),
+        bundle.paths.cache().join("updates"),
+    ));
+    // hooks, integration, media, system_audio and ml keep their `Unsupported` answers.
     Ok(bundle)
 }
 
@@ -138,9 +144,10 @@ mod tests {
         assert!(!p.paths.config().as_os_str().is_empty(), "paths are native");
         // OCR is Apple Vision (D5): it lists languages instead of answering `Unsupported`.
         assert!(p.ocr.languages().is_ok_and(|l| !l.is_empty()), "ocr is native");
+        // The updater is native (E4): asking what is staged is an answer, not `Unsupported`.
+        assert!(p.updater.pending().is_ok(), "updater is native");
         // These have no native implementation yet.
         assert!(p.hooks.stop().is_err_and(|e| is_unsupported(&e)), "hooks");
-        assert!(p.updater.pending().is_err_and(|e| is_unsupported(&e)), "updater");
         assert!(p.media.audio_inputs().is_err_and(|e| is_unsupported(&e)), "media");
         assert!(
             p.system_audio.start().is_err_and(|e| is_unsupported(&e)),

@@ -9,11 +9,54 @@ use serde_json::Value;
 use std::sync::Arc;
 use sx_platform::net::{HttpClient, HttpOptions, HttpRequest};
 
-/// The ShareX releases feed.
-pub const DEFAULT_FEED_URL: &str = "https://api.github.com/repos/ShareX/ShareX/releases";
+/// The environment variable that names the GitHub repository (`owner/name`) a build updates from (deviation X12).
+pub const REPOSITORY_VAR: &str = "SHAREX_UPDATE_REPOSITORY";
 
 /// Shown when the answer is not a release list.
 const MALFORMED: &str = "The release feed could not be read.";
+
+/// Shown when the build has no feed repository: nothing is requested.
+const NO_FEED: &str = "No update feed is configured for this build.";
+
+/// One half of `owner/name`: letters, digits, dot, dash and underscore only.
+fn is_repository_part(part: &str) -> bool {
+    !part.is_empty()
+        && part
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'))
+}
+
+/// The feed repository from the environment value: `owner/name`, trimmed. Unset, malformed and the upstream project
+/// `ShareX/ShareX` (any case) give `None`, so a build never updates from the original project's releases (X12).
+pub fn update_repository(value: Option<&str>) -> Option<String> {
+    let value = value?.trim();
+    // Exactly two non-empty parts: a third segment or a space makes the second part invalid
+    let (owner, name) = value.split_once('/')?;
+    // Only letters, digits, dot, dash and underscore are valid in either part
+    if !is_repository_part(owner) || !is_repository_part(name) {
+        // Malformed: no feed
+        return None;
+    }
+    // The upstream project's feed is never ours
+    if value.eq_ignore_ascii_case("ShareX/ShareX") {
+        return None;
+    }
+    Some(value.to_owned())
+}
+
+/// The release list of `repository` (`owner/name`) on GitHub.
+pub fn feed_url(repository: &str) -> String {
+    format!("https://api.github.com/repos/{repository}/releases")
+}
+
+/// The feed of a build with no repository: every check fails and nothing is requested.
+pub struct NoFeed;
+
+impl UpdateSource for NoFeed {
+    fn check(&self, _channel: &str) -> UpdateCheck {
+        UpdateCheck::Failed(NO_FEED.to_owned())
+    }
+}
 
 /// A non-empty string field of a release.
 fn text<'a>(release: &'a Value, key: &str) -> Option<&'a str> {
@@ -60,6 +103,10 @@ pub fn parse_releases(body: &[u8], channel: &str, current: &str, asset_hint: &st
     let Ok(Value::Array(releases)) = parsed else {
         return UpdateCheck::Failed(MALFORMED.to_owned());
     };
+    // A list with no tagged release (empty, or entries that are not releases) is a broken feed, never "up to date".
+    if !releases.iter().any(|r| text(r, "tag_name").is_some()) {
+        return UpdateCheck::Failed(MALFORMED.to_owned());
+    }
     // Drafts are never offered; entries without a tag are noise.
     let candidates: Vec<(&Value, &str)> = releases
         .iter()

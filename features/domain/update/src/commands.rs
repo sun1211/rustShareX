@@ -319,6 +319,10 @@ impl Command for Answer {
         let Some(question) = s.question else {
             return Ok(false);
         };
+        // The question was answered Yes and the install runs: later answers (a double click, the OS close button) are ignored.
+        if s.progress.is_some() {
+            return Ok(false);
+        }
         // No stops the automatic checks for this session.
         if !p.yes {
             ctx.write::<UpdateState, _>(|s| {
@@ -350,10 +354,8 @@ impl Command for Answer {
             // The install is under way: the question is closed.
             return Ok(true);
         }
-        ctx.write::<UpdateState, _>(|s| {
-            s.question = None;
-            s.progress = Some(0);
-        })?;
+        // The offer stays on screen with the progress until the install ends (`staged` clears it).
+        ctx.write::<UpdateState, _>(|s| s.progress = Some(0))?;
         let info = question.info;
         ctx.request_job(JobSpec {
             pool: Pool::Io,
@@ -402,8 +404,9 @@ impl Command for Staged {
 
     fn run(ctx: &mut Ctx, p: StagedParams) -> Result<(), CommandError> {
         ctx.write::<UpdateState, _>(|s| {
-            // Whatever happened, the update window goes away.
+            // Whatever happened, the update window goes away and forgets the question.
             s.progress = None;
+            s.question = None;
             s.window_open = false;
             // A failed or untrusted download is reported and nothing runs.
             if p.ok {
@@ -412,6 +415,38 @@ impl Command for Staged {
                 s.notice = Some(Notice::Failed(p.message.unwrap_or_default()));
             }
         })
+    }
+}
+
+/// Opens the release page of the question on screen (the changelog link of the update window).
+pub struct OpenChangelog;
+
+impl Command for OpenChangelog {
+    const ID: &'static str = "update.open_changelog";
+    type Params = serde_json::Value;
+    type Output = bool;
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.update.open_changelog")
+    }
+
+    fn run(ctx: &mut Ctx, _p: serde_json::Value) -> Result<bool, CommandError> {
+        // The page is the one of the question on screen (also while the download runs); the UI supplies no URL.
+        let Some(question) = ctx.read::<UpdateState>()?.question.clone() else {
+            return Ok(false);
+        };
+        let deps = env(ctx)?;
+        let url = question.info.release_url;
+        ctx.effect(Effect {
+            name: "update.open_changelog",
+            run: Box::new(move |_env| {
+                // A launcher that refuses is a quiet no-op.
+                let _ = deps.launcher.open_url(&url);
+                None
+            }),
+            failure: None,
+        });
+        Ok(true)
     }
 }
 
@@ -510,6 +545,7 @@ pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     // The question and the install.
     ins.command::<Answer>()?;
     ins.command::<Staged>()?;
+    ins.command::<OpenChangelog>()?;
     // The About window.
     ins.command::<ProbeNow>()?;
     ins.command::<Probed>()?;

@@ -7555,11 +7555,16 @@ dependencies = [
 name = "sx-feature-update"
 version = "0.0.0"
 dependencies = [
+ "egui",
+ "egui_kittest",
  "serde",
  "serde_json",
  "sx-contracts",
+ "sx-feature-update",
  "sx-kernel",
  "sx-platform",
+ "sx-shell",
+ "sx-ui-kit",
 ]
 
 [[package]]
