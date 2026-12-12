@@ -91,7 +91,8 @@ fn fitting_file(d: &TasksDeps, path: &Option<String>, needs: Needs) -> Option<St
 }
 
 /// The PNG of a picture file: a PNG as it is, any other picture decoded and encoded (the clipboard takes PNG only).
-fn png_of(bytes: Vec<u8>) -> Option<Vec<u8>> {
+/// Shared with `clipboard.copy_image` (BUG-13), which copies the same picture files.
+pub(super) fn png_of(bytes: Vec<u8>) -> Option<Vec<u8>> {
     // A PNG needs no work
     if bytes.starts_with(&PNG_SIGNATURE) {
         return Some(bytes);

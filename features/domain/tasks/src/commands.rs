@@ -1418,9 +1418,15 @@ command!(
         ctx.effect(Effect {
             name: "tasks.copy_image",
             run: Box::new(move |_env| {
-                // An unreadable file or a clipboard that refuses is a quiet no-op, as for the text copies
-                if let Ok(bytes) = d.fs.read(Path::new(&p.file_path)) {
-                    let _ = d.clipboard.write_image(&bytes);
+                // The clipboard takes PNG only: the file, whatever its format, is decoded and put on it as a PNG
+                // (original `ClipboardHelpers.CopyImageFromFile`). A file that is unreadable or no picture, or a
+                // clipboard that refuses, is a quiet no-op, as for the text copies
+                if let Some(png) =
+                    d.fs.read(Path::new(&p.file_path))
+                        .ok()
+                        .and_then(menu_actions::png_of)
+                {
+                    let _ = d.clipboard.write_image(&png);
                 }
                 None
             }),
