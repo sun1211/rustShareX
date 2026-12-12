@@ -259,6 +259,7 @@ fn show(
         screen_tools,
         window_options,
         editor,
+        editor_uploads,
         presets,
         overlay,
         recorder,
@@ -369,6 +370,7 @@ fn show(
                 pin.clone(),
                 platform_for_editor.paths.documents(),
                 Arc::clone(&app_log),
+                editor_uploads.clone(),
             ));
             editor_host::install_editor_window(
                 &mut shell,
@@ -565,6 +567,7 @@ fn show(
             // Tasks waiting for the editor get a session; finished sessions answer their task
             app.add_frame_hook(editor_host::frame_hook(
                 sx_catalog::editor_tasks::EditorTasks::new(editor.clone(), Arc::clone(&pipeline_for_editor)),
+                editor_uploads,
             ));
             // The debug log window shows what the app logs
             app.add_frame_hook(startup::log_feed_hook(Arc::clone(&feed_log)));

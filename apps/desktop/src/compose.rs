@@ -60,6 +60,8 @@ pub struct Composed {
     pub window_options: crate::window_tool_settings::WindowToolSettings,
     /// The editor sessions the editor window draws.
     pub editor: sx_feature_editor::EditorHub,
+    /// The pictures the editor's Upload button handed over, started as tasks by the editor frame hook.
+    pub editor_uploads: crate::editor_host::EditorUploads,
     /// The effect presets of the settings the pipeline's effects step applies.
     pub presets: crate::effects_host::EffectPresets,
     /// The region overlay's meeting point: the capture flow waits on it, the overlay windows answer it.
@@ -288,6 +290,8 @@ pub fn compose_in(
     uploads.configure(crate::upload_host::default_upload_settings());
     let pipeline = tasks.pipeline();
     pipeline.configure(pipeline_settings(personal));
+    // The editor's Upload button queues its picture here; the editor frame hook starts the task
+    let editor_uploads = crate::editor_host::EditorUploads::new(Arc::clone(&pipeline));
     config.tasks = Some(tasks);
     // The window starts hidden under `-silent`; `show` corrects this when the tray is missing
     let bridge = CaptureBridge::new(true);
@@ -415,6 +419,7 @@ pub fn compose_in(
         screen_tools,
         window_options,
         editor,
+        editor_uploads,
         presets,
         overlay,
         recorder,
