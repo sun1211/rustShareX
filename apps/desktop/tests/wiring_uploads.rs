@@ -200,10 +200,13 @@ fn app_hooks(composed: &Composed) -> Vec<FrameHook> {
             Box::new(|_| {}),
         ),
         settings_hook(composed.editor.clone()),
-        sharex_desktop::editor_host::frame_hook(sx_catalog::editor_tasks::EditorTasks::new(
-            composed.editor.clone(),
-            Arc::clone(&composed.pipeline),
-        )),
+        sharex_desktop::editor_host::frame_hook(
+            sx_catalog::editor_tasks::EditorTasks::new(
+                composed.editor.clone(),
+                Arc::clone(&composed.pipeline),
+            ),
+            composed.editor_uploads.clone(),
+        ),
     ]
 }
 
@@ -432,6 +435,7 @@ fn open_editor(app: &App) -> Harness<'static, Rig<EditorWindow>> {
         app.composed.pin.clone(),
         PathBuf::from("/docs"),
         Arc::new(Logger::new(None)),
+        app.composed.editor_uploads.clone(),
     ));
     let host = editor_host(&app.composed.platform, services);
     let background = Arc::new(DesktopBackground::new(
