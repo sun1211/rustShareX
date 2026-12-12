@@ -1,5 +1,6 @@
 # Rust build output
 target/
+target-*/
 **/*.rs.bk
 
 # Test and tool output
@@ -7,6 +8,7 @@ target/
 test-results/
 fuzz/artifacts/
 fuzz/corpus/
+mutants.out*/
 
 # Leftovers from a checkout of `main` (the TypeScript/Electron app, $TS): ignored, never committed
 node_modules/
@@ -34,3 +36,6 @@ fixtures/sxcu-public/
 scratch*
 .oracle-out/
 .ts-oracle-wt/
+
+# Temporary repo copies made by Claude Code sub-agents
+.claude/worktrees/
