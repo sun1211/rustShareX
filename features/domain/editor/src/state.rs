@@ -12,7 +12,9 @@ use crate::viewport::{
     Pt, Size, Viewport, actual_size, fit_viewport, pan_by, screen_to_image, wheel_factor, zoom_at,
 };
 use sx_annotations::{RenderContext, TypefaceResolver};
-use sx_editor_core::{EditorCore, EditorEvent, ImageEditorOptions, PointerButton, PointerInput};
+use sx_editor_core::{
+    EditorCore, EditorEvent, ImageEditorOptions, PointerButton, PointerInput, create_toolbar_from_options,
+};
 use sx_hotkeys_model::{HotkeyModifiers, hotkey_matches};
 use sx_raster::RgbaImage;
 
@@ -106,7 +108,10 @@ impl EditorState {
     /// An editor with no picture yet that starts from the given saved options.
     #[must_use]
     pub fn with_options(mac: bool, pixel_ratio: f64, task_mode: bool, options: ImageEditorOptions) -> Self {
+        // The saved toolbar is applied when the editor opens (nothing saved: the default toolbar)
+        let toolbar = create_toolbar_from_options(Some(&options.toolbar_items));
         let mut core = EditorCore::new(options);
+        core.set_toolbar(toolbar);
         // The Cursor annotation draws the bundled vector glyphs
         core.set_cursor_image(Some(Box::new(|kind| {
             crate::cursor_glyphs::render_cursor_image(kind, 32)
