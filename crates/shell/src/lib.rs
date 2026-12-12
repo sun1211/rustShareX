@@ -525,6 +525,8 @@ impl Shell {
             let builder = ViewportBuilder::default()
                 .with_title(kind.id())
                 .with_inner_size([w as f32, h as f32]);
+            // The window cannot be dragged below the minimum size of its screen
+            let builder = get_min_size_builder(builder, kind);
             // The content may ask for a borderless or always-on-top window
             let builder = windows.configure(kind, builder);
             // The window is created through `show_immediate`, which also works while the main window is hidden
@@ -585,6 +587,8 @@ impl Shell {
         let builder = ViewportBuilder::default()
             .with_title(prompts_view::get_prompt_title(&self.i18n, &prompt.kind))
             .with_inner_size(get_prompt_size(prompt.size));
+        // The dialog has the minimum width of the message box, whatever size the prompt asks for
+        let builder = get_min_size_builder(builder, ViewportKind::Dialog);
         let (theme, i18n, intents) = (&self.theme, &self.i18n, &mut self.intents);
         // The dialog window is created through `show_immediate` too, so a question can open while the main window is hidden
         sx_ui_kit::viewport::show_immediate(
@@ -609,7 +613,16 @@ impl Shell {
 }
 
 /// The size of the dialog window, parked and drawn, so showing it resizes nothing.
-const DIALOG_SIZE: [f32; 2] = [420.0, 220.0];
+const DIALOG_SIZE: [f32; 2] = [480.0, 220.0];
+
+/// The builder with the minimum size of `kind`'s screen; a kind with no minimum keeps the builder as it is.
+fn get_min_size_builder(builder: ViewportBuilder, kind: ViewportKind) -> ViewportBuilder {
+    // The minimum is in the kind table; a screen whose spec gives none can be dragged to any size
+    match kind.min_size() {
+        Some((w, h)) => builder.with_min_inner_size([w as f32, h as f32]),
+        None => builder,
+    }
+}
 
 /// The size of the window of a prompt: the one it asked for, the shell's dialog size otherwise.
 fn get_prompt_size(size: Option<(u32, u32)>) -> [f32; 2] {
@@ -638,6 +651,8 @@ fn render_parked_window(ctx: &Context, kind: ViewportKind, windows: &WindowRegis
         .with_title(kind.id())
         .with_inner_size(get_parked_size(kind))
         .with_visible(false);
+    // The parked window is the one the OS keeps, so it has the minimum size of its kind from the start
+    let builder = get_min_size_builder(builder, kind);
     let builder = windows.configure(kind, builder);
     // Nothing is drawn: a window with nothing to show asks for no repaint
     ctx.show_viewport_immediate(ViewportId::from_hash_of(kind.id()), builder, |_ui, _class| {});
