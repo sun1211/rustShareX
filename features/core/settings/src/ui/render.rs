@@ -8,6 +8,7 @@ use super::model::{
     Card, Choice, Control, ControlKind, ControlState, Ctx, Page, Support, check_shown, clamp_number,
     control_state, document_path, read_path, visible_controls,
 };
+use super::page_icons::get_page_icon;
 use super::render_editors::{
     EditorsView, render_checklist, render_clipboard_formats, render_integrations, render_personal_folder,
     render_screenshots_folder, render_size,
@@ -20,8 +21,8 @@ use sx_ui_kit::a11y;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::widgets::{
     ButtonVariant, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, TextFieldSpec, TextKind,
-    ToggleKind, TreeNode, button, card, form_row, number_field, select, settings_nav, settings_navigation,
-    settings_page, text_field, toggle,
+    ToggleKind, TreeNode, button, card, form_row, number_field, page_title, select, settings_nav,
+    settings_navigation, settings_page, text_field, toggle,
 };
 
 /// What one frame of the window reads.
@@ -72,7 +73,10 @@ fn render_navigation(ui: &mut Ui, draw: &Draw<'_>) -> Option<Action> {
     let nodes: Vec<TreeNode> = draw
         .pages
         .iter()
-        .map(|page| TreeNode::leaf(page.id, &draw.i18n.tr(&page.title_key())))
+        .map(|page| TreeNode {
+            icon: Some(get_page_icon(page.id)),
+            ..TreeNode::leaf(page.id, &draw.i18n.tr(&page.title_key()))
+        })
         .collect();
     let spec = SettingsNavSpec {
         id: &a11y::make_id(&["settings", "nav"]),
@@ -89,11 +93,23 @@ fn render_page_area(ui: &mut Ui, draw: &Draw<'_>) -> Vec<Action> {
     actions.extend(draw.restart_required.then(|| render_banner(ui, draw)).flatten());
     // An unknown page id draws nothing
     for page in draw.pages.iter().filter(|p| p.id == draw.selected) {
+        render_title(ui, draw, page);
+        // Then its cards, top to bottom
         for page_card in &page.cards {
             actions.extend(render_card(ui, draw, page_card));
         }
     }
     actions
+}
+
+/// The title of a page: its icon and its name, above the first card.
+fn render_title(ui: &mut Ui, draw: &Draw<'_>, page: &Page) {
+    page_title(
+        ui,
+        draw.theme,
+        get_page_icon(page.id),
+        &draw.i18n.tr(&page.title_key()),
+    );
 }
 
 /// The restart banner with its button.

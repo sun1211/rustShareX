@@ -3,6 +3,7 @@
 //! Original: `TaskSettingsForm`. Ported from: `$TS packages/ui-dom/src/settings/task/task.tsx`. Every `if` and `match`
 //! arm below is one `render_*` call; the rules are in `task::pages`, `task::values` and `sx_settings_model`.
 
+use super::page_icons::get_page_icon;
 use super::task_editors::{render_custom_editor, render_overlay};
 use super::task_state::{TaskAction, TaskState};
 use crate::task::values::{ListEntry, argb_of, list_choices, number_value, region_of, to_argb_hex};
@@ -17,8 +18,8 @@ use sx_ui_kit::a11y::make_id;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::widgets::{
     ButtonVariant, ColorInputSpec, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, TextFieldSpec,
-    TextKind, ToggleKind, TreeNode, button, card, color_input, form_row, number_field, select, settings_nav,
-    settings_navigation, settings_page, text_field, toggle,
+    TextKind, ToggleKind, TreeNode, button, card, color_input, form_row, number_field, page_title, select,
+    settings_nav, settings_navigation, settings_page, text_field, toggle,
 };
 
 /// What one frame of the window reads.
@@ -96,9 +97,15 @@ fn get_nodes(draw: &TaskDraw<'_>) -> Vec<TreeNode> {
                 .pages
                 .iter()
                 .filter(|child| child.parent == Some(page.id))
-                .map(|child| TreeNode::leaf(child.id, &draw.i18n.tr(&child.title_key())))
+                .map(|child| TreeNode {
+                    icon: Some(get_page_icon(child.id)),
+                    ..TreeNode::leaf(child.id, &draw.i18n.tr(&child.title_key()))
+                })
                 .collect();
-            TreeNode::parent(page.id, &draw.i18n.tr(&page.title_key()), children)
+            TreeNode {
+                icon: Some(get_page_icon(page.id)),
+                ..TreeNode::parent(page.id, &draw.i18n.tr(&page.title_key()), children)
+            }
         })
         .collect()
 }
@@ -124,11 +131,23 @@ fn render_page_area(ui: &mut Ui, draw: &TaskDraw<'_>, state: &mut TaskState) -> 
     let selected = state.selected.clone();
     // An unknown page id draws nothing
     for page in draw.pages.iter().filter(|p| p.id == selected) {
+        render_title(ui, draw, page);
+        // Then its cards, top to bottom
         for page_card in &page.cards {
             actions.extend(render_card(ui, draw, state, page_card));
         }
     }
     actions
+}
+
+/// The title of a page: its icon and its name, above the first card.
+fn render_title(ui: &mut Ui, draw: &TaskDraw<'_>, page: &Page) {
+    page_title(
+        ui,
+        draw.theme,
+        get_page_icon(page.id),
+        &draw.i18n.tr(&page.title_key()),
+    );
 }
 
 /// One card: its heading and its visible controls.
