@@ -5,6 +5,10 @@
 //! (`ShareX.HelpersLib/Links.cs:37-40`, `Website` = `https://getsharex.com`); `$TS apps/desktop/src/main/index.ts` `openOcrHelp:
 //! () => void openExternalSafe("https://getsharex.com/docs/ocr")`.
 //!
+//! This follows the original, not `$TS`: `$TS` ships the task settings "OCR help…" button disabled, `action("ocrHelp", …,
+//! { pending: "P7-09" })` (`$TS packages/core/src/features/settings-ui/task-pages.ts:297`, disabled by `model.ts:143`). The
+//! plan owner chose the original's one-link behaviour as a labelled addition over `$TS`.
+//!
 //! The window is the real `TaskSettingsWindow` over the real app catalog (`compose`) on native files in a temporary personal
 //! folder; every intent it pushes runs on the real dispatcher the way the shell runs it. Only the OS side, the launcher, is
 //! the recording fake, so the test does not care which command the window chose.
