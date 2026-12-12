@@ -4,40 +4,11 @@ use crate::annotation_clipboard::AnnotationClipboard;
 use crate::session::{DocumentSession, ExitAnswer};
 use crate::state::{CanvasEvent, EditorState, Mods};
 use crate::viewport::Pt;
-use egui::{Event, Key, Modifiers, MouseWheelUnit, PointerButton as EguiButton, Pos2, Rect};
+use egui::{Event, Modifiers, MouseWheelUnit, PointerButton as EguiButton, Pos2, Rect};
 use sx_editor_core::PointerButton;
 
-/// The web-style key code of an egui key (what the editor's key table is keyed by); `None` for keys it has no name for.
-#[must_use]
-#[allow(clippy::wildcard_enum_match_arm)] // foreign enums: unlisted variants are not the editor's
-pub fn code_of(key: Key) -> Option<String> {
-    let name = key.name();
-    // Letters are KeyA.., digits Digit0.., the rest keep their name
-    Some(match key {
-        Key::Plus | Key::Equals => "Equal".to_owned(),
-        Key::Minus => "Minus".to_owned(),
-        Key::Space => "Space".to_owned(),
-        // egui names the arrows `Up`; the web-style codes the editor's key table knows say `ArrowUp`
-        Key::ArrowUp => "ArrowUp".to_owned(),
-        Key::ArrowDown => "ArrowDown".to_owned(),
-        Key::ArrowLeft => "ArrowLeft".to_owned(),
-        Key::ArrowRight => "ArrowRight".to_owned(),
-        Key::Num0
-        | Key::Num1
-        | Key::Num2
-        | Key::Num3
-        | Key::Num4
-        | Key::Num5
-        | Key::Num6
-        | Key::Num7
-        | Key::Num8
-        | Key::Num9 => {
-            format!("Digit{name}")
-        }
-        _ if name.len() == 1 && name.as_bytes()[0].is_ascii_alphabetic() => format!("Key{name}"),
-        _ => name.to_owned(),
-    })
-}
+// The web-style key code of an egui key lives in the kit: the toolbar dialog of the task settings window records with it too.
+pub use sx_ui_kit::widgets::code_of;
 
 /// The editor's modifier set from egui's.
 fn mods_of(m: &Modifiers) -> Mods {

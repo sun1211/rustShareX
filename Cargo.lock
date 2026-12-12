@@ -7029,6 +7029,7 @@ dependencies = [
  "proptest",
  "sx-annotations",
  "sx-effects",
+ "sx-hotkeys-model",
  "sx-raster",
  "sx-sharex-json",
 ]
@@ -7629,6 +7630,7 @@ dependencies = [
  "serde_json",
  "sx-config",
  "sx-contracts",
+ "sx-editor-core",
  "sx-feature-workflows",
  "sx-hotkeys-model",
  "sx-kernel",

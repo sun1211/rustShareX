@@ -54,47 +54,8 @@ pub enum ToolbarEntry {
     Separator,
 }
 
-/// Lucide icon of a tool.
-#[must_use]
-pub const fn tool_icon(tool: EditorTool) -> &'static str {
-    match tool {
-        EditorTool::Select => "mouse-pointer-2",
-        EditorTool::Rectangle => "square",
-        EditorTool::Ellipse => "circle",
-        EditorTool::Line => "minus",
-        EditorTool::Arrow => "arrow-right",
-        EditorTool::Freehand => "pencil",
-        EditorTool::Text => "type",
-        EditorTool::SpeechBalloon => "message-square",
-        EditorTool::Step => "hash",
-        EditorTool::Image => "image",
-        EditorTool::Emoji => "smile",
-        EditorTool::Cursor => "mouse-pointer",
-        EditorTool::Highlight => "highlighter",
-        EditorTool::SmartEraser => "eraser",
-        EditorTool::Blur => "droplet",
-        EditorTool::Pixelate => "grid-2x2",
-        EditorTool::Magnify => "search",
-        EditorTool::Spotlight => "lightbulb",
-        EditorTool::Crop => "crop",
-        EditorTool::CutOut => "scissors",
-    }
-}
-
-/// Icon of a toolbar item: a tool's own, or the item's (File, Background, Image effects).
-#[must_use]
-pub fn item_icon(id: &str, tool: Option<EditorTool>) -> &'static str {
-    // Tools have their own icon
-    if let Some(tool) = tool {
-        return tool_icon(tool);
-    }
-    // The three items that are not tools
-    match id {
-        FILE_ITEM_ID => "file",
-        BACKGROUND_ITEM_ID => "wallpaper",
-        _ => "sparkles",
-    }
-}
+// The icons of the toolbar items live in `sx_editor_core`: the customisation dialog of the task settings window shows them too.
+pub use sx_editor_core::{item_icon, tool_icon};
 
 /// Redo as each OS writes it: Ctrl+Y on Windows/Linux, ⇧⌘Z on macOS (both keys work everywhere).
 fn redo_hint(mac: bool) -> String {

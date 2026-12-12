@@ -1,13 +1,11 @@
 //! Drawing of the bars, the colour panel and the picker dialogs. Every branch is one `render_*` call (convention §8);
 //! the decisions are in `bars`.
 
-use super::bars::{
-    BarAction, BarsView, CustomRow, CustomizeAction, CustomizeView, EmojiView, InsertView, PanelView,
-};
-use super::events::code_of;
+use super::bars::{BarAction, BarsView, CustomizeView, EmojiView, InsertView, PanelView};
 use crate::option_bar::{Choice, Control, OptionValue};
 use crate::toolbar::{BarButton, BarKind, ToolbarAction, ToolbarEntry};
-use egui::{Color32, Context, Event, Modifiers, Ui};
+use egui::{Color32, Context, Ui};
+use sx_editor_core::DraftRow;
 use sx_kernel::i18n::I18n;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
@@ -16,6 +14,7 @@ use sx_ui_kit::widgets::{
     SelectOption, SelectSpec, SliderSpec, Swatch, TextFieldSpec, TextKind, ToggleKind, button, choice_grid,
     click_menu, color_panel, dialog, icon_button, separator, slider, text_field, toggle,
 };
+use sx_ui_kit::widgets::{ToolbarDialogSpec, ToolbarLabels, ToolbarRow, toolbar_dialog};
 
 /// What the bars draw from.
 pub struct BarDraw<'a> {
@@ -824,241 +823,35 @@ fn render_insert_row(
     }
 }
 
-/// S-ED-08: the customisation dialog.
+/// S-ED-08: the customisation dialog, drawn by the kit from the view's rows.
 fn render_customize(ctx: &Context, draw: &BarDraw<'_>, view: &CustomizeView, out: &mut Vec<BarAction>) {
-    let title = text(draw, "editor-toolbar-customization", "Customize Toolbar");
-    let spec = DialogSpec {
-        id: "s-ed-08",
-        title: &title,
-        width: 760.0,
-        dismissable: true,
-        role: egui::accesskit::Role::Dialog,
-        child_focus: false,
+    let labels = ToolbarLabels::resolve(&|key, default| text(draw, key, default));
+    let rows: Vec<ToolbarRow<'_>> = view.rows.iter().map(row_of).collect();
+    let spec = ToolbarDialogSpec {
+        rows: &rows,
+        error: view.error.as_deref(),
+        can_save: view.can_save,
+        labels: &labels,
     };
-    let shown = dialog(ctx, draw.theme, &spec, |ui| {
-        render_customize_body(ui, draw, view, out)
-    });
-    // Escape or a scrim press cancels
-    if shown.cancelled {
-        out.push(BarAction::Customize(CustomizeAction::Cancel));
-    }
-}
-
-/// Hint, reset, the rows, the error and the footer.
-fn render_customize_body(ui: &mut Ui, draw: &BarDraw<'_>, view: &CustomizeView, out: &mut Vec<BarAction>) {
-    let reset = text(draw, "editor-reset-toolbar", "Reset toolbar to default");
-    // Reset restores the default items
-    if button(
-        ui,
-        draw.theme,
-        "tbc-reset",
-        &reset,
-        ButtonVariant::Default,
-        false,
-        true,
-    )
-    .clicked()
-    {
-        out.push(BarAction::Customize(CustomizeAction::Reset));
-    }
-    egui::ScrollArea::vertical().max_height(340.0).show(ui, |ui| {
-        // One row per item
-        for (index, row) in view.rows.iter().enumerate() {
-            render_custom_row(ui, draw, index, row, out);
-        }
-    });
-    render_customize_error(ui, view);
-    render_customize_footer(ui, draw, view, out);
-}
-
-/// The first hotkey problem, when there is one.
-fn render_customize_error(ui: &mut Ui, view: &CustomizeView) {
-    // Nothing to show when every hotkey is valid and unique
-    if let Some(error) = &view.error {
-        ui.colored_label(Color32::LIGHT_RED, error);
-    }
-}
-
-/// Cancel and OK; OK waits for a clean draft.
-fn render_customize_footer(ui: &mut Ui, draw: &BarDraw<'_>, view: &CustomizeView, out: &mut Vec<BarAction>) {
-    let (cancel, ok) = (
-        text(draw, "editor-cancel", "Cancel"),
-        text(draw, "editor-ok", "OK"),
+    out.extend(
+        toolbar_dialog(ctx, draw.theme, &spec)
+            .into_iter()
+            .map(BarAction::Customize),
     );
-    ui.horizontal(|ui| {
-        // Cancel closes without saving
-        if button(
-            ui,
-            draw.theme,
-            "tbc-cancel",
-            &cancel,
-            ButtonVariant::Default,
-            false,
-            true,
-        )
-        .clicked()
-        {
-            out.push(BarAction::Customize(CustomizeAction::Cancel));
-        }
-        // OK stores the draft
-        if button(
-            ui,
-            draw.theme,
-            "tbc-save",
-            &ok,
-            ButtonVariant::Default,
-            true,
-            view.can_save,
-        )
-        .clicked()
-        {
-            out.push(BarAction::Customize(CustomizeAction::Save));
-        }
-    });
 }
 
-/// One item row: icon, name, hotkey box, move buttons, group and visibility.
-fn render_custom_row(
-    ui: &mut Ui,
-    draw: &BarDraw<'_>,
-    index: usize,
-    row: &CustomRow,
-    out: &mut Vec<BarAction>,
-) {
-    // Steps of `render_custom_row`, in order
-    ui.horizontal(|ui| {
-        sx_ui_kit::icons::show(ui, get_icon(row.icon), 16.0, draw.theme.palette().text);
-        ui.label(&row.name);
-        render_hotkey_box(ui, draw, row, out);
-        render_move_button(ui, draw, (index, -1), row, out);
-        render_move_button(ui, draw, (index, 1), row, out);
-        render_group_button(ui, draw, row, out);
-        render_visible_switch(ui, draw, row, out);
-    });
-}
-
-/// The key press a focused hotkey box takes: web-style code and modifiers.
-fn take_key_press(ui: &Ui, focused: bool) -> Option<(String, Modifiers)> {
-    // Only the focused box records
-    if !focused {
-        return None;
+/// The kit's row of a draft row.
+fn row_of(row: &DraftRow) -> ToolbarRow<'_> {
+    ToolbarRow {
+        id: &row.id,
+        name: &row.name,
+        icon: row.icon,
+        hotkey: &row.hotkey,
+        hotkey_editable: row.hotkey_editable,
+        visible: row.visible,
+        visible_editable: row.visible_editable,
+        group: row.group,
+        can_up: row.can_up,
+        can_down: row.can_down,
     }
-    ui.input_mut(|input| {
-        let at = input
-            .events
-            .iter()
-            .position(|e| matches!(e, Event::Key { pressed: true, .. }))?;
-        // The press is the box's: removing it keeps Escape and Tab from reaching the dialog
-        let Event::Key { key, modifiers, .. } = input.events.remove(at) else {
-            // The position was found by matching a key event
-            return None;
-        };
-        code_of(key).map(|code| (code, modifiers))
-    })
-}
-
-/// The hotkey box: a button that records the next key press while focused.
-fn render_hotkey_box(ui: &mut Ui, draw: &BarDraw<'_>, row: &CustomRow, out: &mut Vec<BarAction>) {
-    let shown = Some(row.hotkey.as_str()).filter(|h| !h.is_empty()).unwrap_or("—");
-    let id = format!("tbc-hotkey-{}", row.id);
-    let response = button(
-        ui,
-        draw.theme,
-        &id,
-        shown,
-        ButtonVariant::Default,
-        false,
-        row.hotkey_editable,
-    );
-    // A key pressed while the box has the focus is recorded
-    if let Some((code, m)) = take_key_press(ui, response.has_focus()) {
-        out.push(key_action(&row.id, code, m));
-    }
-}
-
-/// Move up (`-1`) or down (`1`).
-fn render_move_button(
-    ui: &mut Ui,
-    draw: &BarDraw<'_>,
-    at: (usize, isize),
-    row: &CustomRow,
-    out: &mut Vec<BarAction>,
-) {
-    let (up, id, icon) = get_move_parts(at.1, row);
-    let label = text(draw, "editor-move", "Move");
-    let spec = IconButtonSpec {
-        id: &format!("{id}-{}", row.id),
-        icon,
-        label: &label,
-        shortcut: None,
-        variant: ButtonVariant::Toolbar,
-        active: false,
-        enabled: up,
-    };
-    // A click moves the item by the step
-    if icon_button(ui, draw.theme, &spec).clicked() {
-        out.push(BarAction::Customize(CustomizeAction::Move(at.0, at.1)));
-    }
-}
-
-/// Whether the move is possible, the id prefix and the icon.
-fn get_move_parts(delta: isize, row: &CustomRow) -> (bool, &'static str, Icon) {
-    // Up and down differ in id, icon and bound
-    if delta < 0 {
-        (row.can_up, "tbc-up", Icon::ArrowUp)
-    } else {
-        (row.can_down, "tbc-down", Icon::ArrowDown)
-    }
-}
-
-/// The begin-group button.
-fn render_group_button(ui: &mut Ui, draw: &BarDraw<'_>, row: &CustomRow, out: &mut Vec<BarAction>) {
-    let label = text(draw, "editor-begin-group", "Begin group");
-    let spec = IconButtonSpec {
-        id: &format!("tbc-group-{}", row.id),
-        icon: Icon::ArrowRightFromLine,
-        label: &label,
-        shortcut: None,
-        variant: ButtonVariant::Toolbar,
-        active: row.group,
-        enabled: true,
-    };
-    // A click flips the group start
-    if icon_button(ui, draw.theme, &spec).clicked() {
-        out.push(BarAction::Customize(CustomizeAction::Group(row.id.clone())));
-    }
-}
-
-/// The show/hide switch.
-fn render_visible_switch(ui: &mut Ui, draw: &BarDraw<'_>, row: &CustomRow, out: &mut Vec<BarAction>) {
-    let label = text(draw, "editor-show-hide", "Show / Hide");
-    let mut on = row.visible;
-    let id = format!("tbc-visible-{}", row.id);
-    toggle(
-        ui,
-        draw.theme,
-        &id,
-        &label,
-        &mut on,
-        ToggleKind::Switch,
-        row.visible_editable,
-    );
-    // A flip reports the item
-    if on != row.visible {
-        out.push(BarAction::Customize(CustomizeAction::Visible(row.id.clone())));
-    }
-}
-
-/// The customisation action of a recorded key press.
-fn key_action(id: &str, code: String, m: Modifiers) -> BarAction {
-    // ⌘ counts as the meta key on macOS
-    let meta = m.command || m.mac_cmd;
-    BarAction::Customize(CustomizeAction::Key(
-        id.to_owned(),
-        code,
-        m.ctrl,
-        m.shift,
-        m.alt,
-        meta,
-    ))
 }

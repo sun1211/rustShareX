@@ -32,6 +32,7 @@ mod fields;
 mod input;
 mod pickers;
 mod surfaces;
+mod toolbar_dialog;
 
 pub use canvas::{CHECKER_CELL, ImageCanvasOut, ImageCanvasSpec, image_canvas};
 pub use card_action::{CardActionSpec, card_action};
@@ -56,6 +57,9 @@ pub use surfaces::{
     IconButtonSpec, RadioOption, StatusKind, capsule, card, empty_block, floating_bar, heading_block,
     icon_button, icon_button_sized, icon_tile, kbd, labeled_switch_row, logo_badge, panel_head, radio,
     radio_group, rule, separator, status_bar, status_icon, tile,
+};
+pub use toolbar_dialog::{
+    ToolbarDialogAction, ToolbarDialogSpec, ToolbarLabels, ToolbarRow, code_of, toolbar_dialog,
 };
 
 /// Checkbox or switch.

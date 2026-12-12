@@ -8,6 +8,7 @@ use super::task_render::{
     set_action, text_commit,
 };
 use super::task_state::{Overlay, TaskAction, TaskState};
+use super::task_toolbar::{render_toolbar_overlay, render_toolbar_row};
 use crate::task::programs::{ProgramError, new_program, validate_program};
 use crate::task::values::parse_list;
 use egui::Ui;
@@ -31,6 +32,7 @@ enum Editor<'a> {
     Filters,
     Watch,
     Actions,
+    Toolbar,
     Sound,
     List(&'a str),
     Color(&'a str),
@@ -61,6 +63,7 @@ fn get_editor(editor: &str) -> Editor<'_> {
         "uploader-filters" => Editor::Filters,
         "watch-folders" => Editor::Watch,
         "actions" => Editor::Actions,
+        "toolbar-customization" => Editor::Toolbar,
         "size" => Editor::Size,
         "region" => Editor::Region,
         _ => Editor::Pending,
@@ -95,6 +98,7 @@ pub fn render_custom_editor(
             enabled,
         )),
         Editor::NamePattern => listed(render_pattern(ui, draw, control, editor, enabled)),
+        Editor::Toolbar => listed(render_toolbar_row(ui, draw, state, control, enabled)),
         Editor::Sound => listed(render_sound(ui, draw, state, control, enabled)),
         Editor::StringList => listed(render_string_list(ui, draw, control, enabled)),
         Editor::Buttons => listed(render_buttons_row(ui, draw, state, control, enabled)),
@@ -457,7 +461,7 @@ fn render_program_checks(ui: &mut Ui, draw: &TaskDraw<'_>, path: &str, rows: &[V
 }
 
 /// A `Set` of a list path.
-fn row_action(path: &str, value: Value) -> TaskAction {
+pub(super) fn row_action(path: &str, value: Value) -> TaskAction {
     TaskAction::Set {
         path: path.to_owned(),
         value,
@@ -782,6 +786,7 @@ pub fn render_overlay(ui: &mut Ui, draw: &TaskDraw<'_>, state: &mut TaskState) -
             selected,
             adding,
         } => render_buttons_overlay(ui, draw, state, (path, draft, selected, adding)),
+        Overlay::Toolbar { path, draft } => render_toolbar_overlay(ui, draw, state, (path, draft)),
         Overlay::Approve { path, list, names } => render_approve(ui, draw, state, (path, list, names)),
     }
 }
@@ -1215,13 +1220,13 @@ fn render_approve(
 }
 
 /// Closes the overlay without a reply.
-fn close_overlay(state: &mut TaskState) -> Vec<TaskAction> {
+pub(super) fn close_overlay(state: &mut TaskState) -> Vec<TaskAction> {
     state.overlay = None;
     Vec::new()
 }
 
 /// Closes the overlay with one reply.
-fn finish_with(state: &mut TaskState, action: TaskAction) -> Vec<TaskAction> {
+pub(super) fn finish_with(state: &mut TaskState, action: TaskAction) -> Vec<TaskAction> {
     state.overlay = None;
     vec![action]
 }

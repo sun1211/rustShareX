@@ -8,12 +8,14 @@
 // with what the remaining variants mean, and this crate owns those enums (a new variant is a deliberate default, not a leak).
 #![allow(clippy::wildcard_enum_match_arm)]
 
+mod customization;
 mod editor_core;
 mod effects_browser;
 mod events;
 mod handles;
 mod history;
 mod image_ops;
+mod keys;
 mod lists;
 mod options;
 mod session;
@@ -21,11 +23,13 @@ mod style;
 mod tool_options;
 mod tools;
 
+pub use customization::{Draft, DraftRow, hotkey_from_key_down, item_icon, tool_icon};
 pub use editor_core::{
     BackgroundPatch, CursorImageProvider, CutOutOverlay, EditorCore, EditorSnapshot, HotkeyMatcher,
     IdGenerator, MIN_SHAPE_SIZE, ShadowPatch, TextBoxMeasurer, TextFont,
 };
 pub use events::{EditorEvent, KeyModifiers, PointerButton, PointerInput};
+pub use keys::{KeyEvent, editor_key_name, editor_modifiers};
 pub use options::ImageEditorOptions;
 pub use style::{EditorStyle, clamp_effect_strength, load_style_for_tool, max_effect_strength};
 pub use tool_options::{
