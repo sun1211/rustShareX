@@ -9,8 +9,8 @@ use crate::icons::Icon;
 use crate::theme::Theme;
 use crate::theme::generated::{H_MD, RADIUS_SM, SPACE_4, SPACE_8};
 use egui::{
-    Color32, FontId, Id, InnerResponse, Margin, Popup, PopupCloseBehavior, Pos2, Rect, Response, RichText,
-    Sense, SetOpenCommand, Stroke, StrokeKind, TextEdit, Ui, Vec2, WidgetInfo, accesskit,
+    Align2, Color32, FontId, Id, InnerResponse, Margin, Popup, PopupCloseBehavior, Pos2, Rect, Response,
+    RichText, Sense, SetOpenCommand, Stroke, StrokeKind, TextEdit, Ui, Vec2, WidgetInfo, accesskit,
 };
 
 /// The kind of a text field.
@@ -43,19 +43,59 @@ pub struct TextFieldSpec<'a> {
     pub width: f32,
 }
 
+/// Inner margin of a one-line field: 8 px at the sides, none above and below (`.input { padding: 0 10px }`, the edit is
+/// centred in the 34 px frame).
+const LINE_MARGIN: Margin = Margin::symmetric(8, 0);
+/// Inner margin of a field that shows several lines (a text area, a multi-line text field).
+const AREA_MARGIN: Margin = Margin::symmetric(8, 4);
+/// Inner margin of a number field: no margin at the right, where its spinner column (`.num { padding-right: 0 }`) is.
+const NUMBER_MARGIN: Margin = Margin {
+    left: 8,
+    right: 0,
+    top: 0,
+    bottom: 0,
+};
+/// Height of the edit of a one-line frame: the 34 px control height less the two 1 px borders of the frame.
+const LINE_EDIT_H: f32 = H_MD - 2.0;
+/// Width of the spinner column of a number field (`.num .spin { width: 22px }`).
+const SPIN_W: f32 = 22.0;
+
+/// The inner margin of a text field of `kind`.
+fn get_field_margin(kind: TextKind) -> Margin {
+    // A one-line field is centred in its 34 px frame, a multi-line one keeps its vertical padding
+    match kind {
+        TextKind::Single | TextKind::Password => LINE_MARGIN,
+        TextKind::Multiline => AREA_MARGIN,
+    }
+}
+
 /// Draws the field frame around `add` and colours it from the response's state.
 fn framed(
     ui: &mut Ui,
     theme: &Theme,
+    margin: Margin,
     enabled: bool,
     invalid: bool,
     add: impl FnOnce(&mut Ui) -> Response,
 ) -> Response {
+    // A frame whose content has nothing more to hand back
+    framed_with(ui, theme, margin, enabled, invalid, |ui| (add(ui), ())).0
+}
+
+/// [`framed`] around content that also hands back `R` (the spinner buttons of a number field).
+fn framed_with<R>(
+    ui: &mut Ui,
+    theme: &Theme,
+    margin: Margin,
+    enabled: bool,
+    invalid: bool,
+    add: impl FnOnce(&mut Ui) -> (Response, R),
+) -> (Response, R) {
     let mut prepared = egui::Frame::new()
-        .inner_margin(Margin::symmetric(8, 4))
+        .inner_margin(margin)
         .corner_radius(RADIUS_SM)
         .begin(ui);
-    let response = add(&mut prepared.content_ui);
+    let (response, extra) = add(&mut prepared.content_ui);
     let look: FieldLook = look::get_field_look(theme, look::get_interaction(&response, enabled), invalid);
     // The frame is coloured after the content, when the focus state is known
     prepared.frame.fill = look.fill;
@@ -63,7 +103,14 @@ fn framed(
     let outer = prepared.end(ui);
     ui.painter()
         .rect_stroke(outer.rect.expand(2.0), RADIUS_SM, look.focus, StrokeKind::Outside);
-    response
+    (response, extra)
+}
+
+/// Adds an edit to a field frame: the row is the 32 px between the borders and the text sits in its middle.
+fn add_edit(ui: &mut Ui, edit: TextEdit<'_>) -> Response {
+    // The theme's control height (34) would make the frame 36 high: the frame's two borders take 2 px of it
+    ui.spacing_mut().interact_size.y = LINE_EDIT_H;
+    ui.add(edit)
 }
 
 /// The placeholder text style.
@@ -75,9 +122,14 @@ fn get_hint(theme: &Theme, hint: &str) -> RichText {
 pub fn text_field(ui: &mut Ui, theme: &Theme, spec: &TextFieldSpec<'_>, text: &mut String) -> Response {
     // A disabled field is drawn inside a disabled scope
     let inner = ui.add_enabled_ui(spec.enabled, |ui| {
-        framed(ui, theme, spec.enabled, spec.invalid, |ui| {
-            ui.add(get_edit(theme, spec, text))
-        })
+        framed(
+            ui,
+            theme,
+            get_field_margin(spec.kind),
+            spec.enabled,
+            spec.invalid,
+            |ui| add_edit(ui, get_edit(theme, spec, text)),
+        )
     });
     publish_text(ui, &inner, spec.id, spec.label);
     inner.inner
@@ -86,12 +138,13 @@ pub fn text_field(ui: &mut Ui, theme: &Theme, spec: &TextFieldSpec<'_>, text: &m
 /// The egui edit of a text field spec.
 fn get_edit<'t>(theme: &Theme, spec: &TextFieldSpec<'_>, text: &'t mut String) -> TextEdit<'t> {
     let width = (spec.width - 16.0).max(20.0);
-    // Multiline fields get a few rows, single-line ones are masked when asked
+    // Multiline fields get a few rows, single-line ones are masked when asked and centre their text (`.input
+    // { align-items: center }`)
     let edit = match spec.kind {
         TextKind::Multiline => TextEdit::multiline(text).desired_rows(3),
-        TextKind::Single | TextKind::Password => {
-            TextEdit::singleline(text).password(spec.kind == TextKind::Password)
-        }
+        TextKind::Single | TextKind::Password => TextEdit::singleline(text)
+            .password(spec.kind == TextKind::Password)
+            .align(Align2::LEFT_CENTER),
     };
     edit.frame(egui::Frame::NONE)
         .desired_width(width)
@@ -129,7 +182,7 @@ pub struct TextAreaSpec<'a> {
 pub fn text_area(ui: &mut Ui, theme: &Theme, spec: &TextAreaSpec<'_>, text: &mut String) -> Response {
     // Same frame as a text field; read-only areas stay selectable but not editable
     let inner = ui.add_enabled_ui(spec.enabled, |ui| {
-        framed(ui, theme, spec.enabled, false, |ui| {
+        framed(ui, theme, AREA_MARGIN, spec.enabled, false, |ui| {
             let font = get_area_font(spec.mono);
             let edit = TextEdit::multiline(text)
                 .frame(egui::Frame::NONE)
@@ -184,17 +237,17 @@ pub struct NumberFieldSpec<'a> {
     pub width: f32,
 }
 
-/// One small spinner button.
+/// One half of the spinner column: half the 32 px between the frame's borders, with a 10 px chevron.
 fn spin_button(ui: &mut Ui, theme: &Theme, id: &str, label: &str, icon: Icon, enabled: bool) -> Response {
     let (rect, response) =
-        ui.allocate_exact_size(Vec2::new(H_MD * 0.6, H_MD * 0.5), look::get_sense(enabled));
+        ui.allocate_exact_size(Vec2::new(SPIN_W, LINE_EDIT_H / 2.0), look::get_sense(enabled));
     response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Button, enabled, label));
     let colors = look::get_row_look(theme, response.hovered(), false, enabled);
-    // Hover fill and a small chevron
-    ui.painter().rect_filled(rect, 3.0, colors.fill);
-    icon.image(12.0)
+    // Hover fill and a small chevron (`.num .spin .ic { font-size: 10px }`)
+    ui.painter().rect_filled(rect, 0.0, colors.fill);
+    icon.image(10.0)
         .tint(colors.text)
-        .paint_at(ui, Rect::from_center_size(rect.center(), Vec2::splat(12.0)));
+        .paint_at(ui, Rect::from_center_size(rect.center(), Vec2::splat(10.0)));
     a11y::annotate(ui.ctx(), &response, id);
     response
 }
@@ -244,7 +297,7 @@ fn is_keyboard_active(focused: bool, enabled: bool) -> bool {
     focused && enabled
 }
 
-/// Draws the edit with its spinner buttons; returns (edit, up, down).
+/// Draws the edit with its spinner column inside one frame; returns (edit, up, down).
 fn number_row(
     ui: &mut Ui,
     theme: &Theme,
@@ -252,20 +305,25 @@ fn number_row(
     edit_id: egui::Id,
     text: &mut String,
 ) -> (Response, Response, Response) {
-    // The frame wraps the edit; the spinner sits to its right
+    // The frame wraps the edit and the spinner column (`.num .spin` is inside the frame)
     ui.add_enabled_ui(spec.enabled, |ui| {
-        ui.horizontal(|ui| {
-            let edit = framed(ui, theme, spec.enabled, false, |ui| {
+        let (edit, (up, down)) = framed_with(ui, theme, NUMBER_MARGIN, spec.enabled, false, |ui| {
+            // The row is the 32 px between the borders, not the theme's 34
+            ui.spacing_mut().interact_size.y = LINE_EDIT_H;
+            ui.horizontal(|ui| {
+                // The edit and the column touch: the column has its own border
+                ui.spacing_mut().item_spacing.x = 0.0;
                 let field = TextEdit::singleline(text)
                     .id(edit_id)
                     .frame(egui::Frame::NONE)
-                    .desired_width((spec.width - 40.0).max(20.0));
-                ui.add(field)
-            });
-            let (up, down) = spin_pair(ui, theme, spec);
-            (edit, up, down)
-        })
-        .inner
+                    .align(Align2::LEFT_CENTER)
+                    .desired_width((spec.width - 8.0 - SPIN_W - 2.0).max(20.0));
+                let edit = ui.add(field);
+                (edit, spin_pair(ui, theme, spec))
+            })
+            .inner
+        });
+        (edit, up, down)
     })
     .inner
 }
@@ -287,15 +345,24 @@ fn apply_steps(steps: i32, value: &mut f64, text: &mut String, spec: &NumberFiel
     }
 }
 
-/// The two spinner buttons stacked next to the edit.
+/// The spinner column: the two buttons stacked, with the column's left border and the line between them
+/// (`.num .spin { border-left: 1px }`, `.spin span + span { border-top: 1px }`).
 fn spin_pair(ui: &mut Ui, theme: &Theme, spec: &NumberFieldSpec<'_>) -> (Response, Response) {
     // Stacked with no gap between them
     let up_id = format!("{}-up", spec.id);
     let down_id = format!("{}-down", spec.id);
+    let line = Stroke::new(
+        1.0,
+        look::get_dimmed(theme.palette().control_border, spec.enabled),
+    );
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         let up = spin_button(ui, theme, &up_id, "Increase", Icon::ChevronUp, spec.enabled);
         let down = spin_button(ui, theme, &down_id, "Decrease", Icon::ChevronDown, spec.enabled);
+        // The two lines are drawn over the buttons: left edge of the column, and where the buttons meet
+        let painter = ui.painter();
+        painter.vline(up.rect.left(), up.rect.top()..=down.rect.bottom(), line);
+        painter.hline(up.rect.x_range(), up.rect.bottom(), line);
         (up, down)
     })
     .inner
@@ -631,11 +698,13 @@ pub fn color_input(ui: &mut Ui, theme: &Theme, spec: &ColorInputSpec<'_>, color:
     let inner = ui.add_enabled_ui(spec.enabled, |ui| {
         ui.horizontal(|ui| {
             swatch(ui, theme, *color);
-            framed(ui, theme, spec.enabled, false, |ui| {
-                ui.add(
+            framed(ui, theme, LINE_MARGIN, spec.enabled, false, |ui| {
+                add_edit(
+                    ui,
                     TextEdit::singleline(&mut text)
                         .id(edit_id)
                         .frame(egui::Frame::NONE)
+                        .align(Align2::LEFT_CENTER)
                         .desired_width(84.0),
                 )
             })

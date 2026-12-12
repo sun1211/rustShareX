@@ -240,7 +240,7 @@ pub fn get_field_look(theme: &Theme, i: Interaction, invalid: bool) -> FieldLook
         p.control_border
     };
     FieldLook {
-        fill: get_dimmed(p.bg_inset, i.enabled),
+        fill: get_dimmed(p.control_bg, i.enabled),
         border: get_dimmed(border, i.enabled),
         text: get_dimmed(p.text, i.enabled),
         hint: get_dimmed(p.text_tertiary, i.enabled),
