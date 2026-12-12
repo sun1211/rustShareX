@@ -20,7 +20,8 @@ use sx_ui_kit::a11y;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::widgets::{
     ButtonVariant, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, TextFieldSpec, TextKind,
-    ToggleKind, TreeNode, button, card, number_field, select, settings_navigation, text_field, toggle,
+    ToggleKind, TreeNode, button, card, form_row, number_field, select, settings_navigation, text_field,
+    toggle,
 };
 
 /// What one frame of the window reads.
@@ -235,7 +236,10 @@ fn render_number(
         enabled,
         width: 120.0,
     };
-    number_field(ui, draw.theme, &spec, &mut value);
+    // The label column, then the box
+    form_row(ui, draw.theme, &label, |ui| {
+        number_field(ui, draw.theme, &spec, &mut value)
+    });
     let clamped = clamp_number(min, max, value);
     // Whole numbers are stored as integers
     (clamped != before)
@@ -275,7 +279,11 @@ fn render_text(
         enabled,
         width: 320.0,
     };
-    let response = text_field(ui, draw.theme, &spec, &mut text);
+    // The label column, then the box
+    let response = form_row(ui, draw.theme, &label, |ui| {
+        text_field(ui, draw.theme, &spec, &mut text)
+    })
+    .inner;
     ui.data_mut(|d| d.insert_temp(draft_id, text.clone()));
     // Leaving the field commits the text
     let committed = response.lost_focus() && text != before;
@@ -316,7 +324,10 @@ fn render_select(
         enabled,
         width: 240.0,
     };
-    select(ui, draw.theme, &spec, &mut chosen);
+    // The label column, then the combo
+    form_row(ui, draw.theme, &label, |ui| {
+        select(ui, draw.theme, &spec, &mut chosen)
+    });
     let picked = chosen.filter(|_| chosen != before).and_then(|i| options.get(i));
     picked.and_then(|o| set_action(control, choice_value(o, numeric)))
 }

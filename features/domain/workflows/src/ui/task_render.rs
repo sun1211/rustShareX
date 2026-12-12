@@ -17,8 +17,8 @@ use sx_ui_kit::a11y::make_id;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::widgets::{
     ButtonVariant, ColorInputSpec, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, TextFieldSpec,
-    TextKind, ToggleKind, TreeNode, button, card, color_input, number_field, select, settings_navigation,
-    text_field, toggle,
+    TextKind, ToggleKind, TreeNode, button, card, color_input, form_row, number_field, select,
+    settings_navigation, text_field, toggle,
 };
 
 /// What one frame of the window reads.
@@ -216,7 +216,10 @@ fn render_number(
         enabled,
         width: 120.0,
     };
-    number_field(ui, draw.theme, &spec, &mut value);
+    // The label column, then the box
+    form_row(ui, draw.theme, &label, |ui| {
+        number_field(ui, draw.theme, &spec, &mut value)
+    });
     // The box may hold anything typed: only the clamped value is written
     let clamped = clamp_number(min, max, value);
     (clamped != before)
@@ -261,7 +264,11 @@ fn render_text(ui: &mut Ui, draw: &TaskDraw<'_>, control: &Control, enabled: boo
         .unwrap_or_default()
         .to_owned();
     let label = draw.i18n.tr(&control.label_key());
-    let text = text_commit(ui, draw, &control_id(control), &label, &before, enabled);
+    // The label column, then the box
+    let text = form_row(ui, draw.theme, &label, |ui| {
+        text_commit(ui, draw, &control_id(control), &label, &before, enabled)
+    })
+    .inner;
     text.and_then(|t| set_action(control, Value::from(t)))
 }
 
@@ -313,14 +320,18 @@ fn render_select(
 ) -> Option<TaskAction> {
     let before = get_chosen(draw.stored(control), options);
     let label = draw.i18n.tr(&control.label_key());
-    let picked = pick_option(
-        ui,
-        draw,
-        (&control_id(control), &label),
-        options,
-        before,
-        ("", enabled),
-    );
+    // The label column, then the combo
+    let picked = form_row(ui, draw.theme, &label, |ui| {
+        pick_option(
+            ui,
+            draw,
+            (&control_id(control), &label),
+            options,
+            before,
+            ("", enabled),
+        )
+    })
+    .inner;
     picked.and_then(|v| set_action(control, Value::from(v)))
 }
 
@@ -400,14 +411,18 @@ pub fn render_list(
     // An empty list greys the combo and says why
     let usable = enabled && !choices.empty;
     let placeholder = choices.placeholder.unwrap_or("");
-    let picked = pick_option(
-        ui,
-        draw,
-        (&control_id(control), &label),
-        &choices.options,
-        before,
-        (placeholder, usable),
-    );
+    // The label column, then the combo
+    let picked = form_row(ui, draw.theme, &label, |ui| {
+        pick_option(
+            ui,
+            draw,
+            (&control_id(control), &label),
+            &choices.options,
+            before,
+            (placeholder, usable),
+        )
+    })
+    .inner;
     picked.and_then(|v| set_action(control, Value::from(v)))
 }
 
@@ -498,7 +513,10 @@ pub fn render_pair(
             enabled,
             width: 110.0,
         };
-        number_field(ui, draw.theme, &spec, &mut value);
+        // One row per member: its name, then the box
+        form_row(ui, draw.theme, &label, |ui| {
+            number_field(ui, draw.theme, &spec, &mut value)
+        });
         changed |= value != before[slot];
         now.insert(*key, number_value(value));
     }
@@ -519,13 +537,17 @@ fn render_job(ui: &mut Ui, draw: &TaskDraw<'_>, control: &Control, enabled: bool
     // The stored job is the chosen one
     let before = get_chosen(draw.stored(control), &options);
     let label = draw.i18n.tr(&control.label_key());
-    let picked = pick_option(
-        ui,
-        draw,
-        (&control_id(control), &label),
-        &options,
-        before,
-        ("", enabled),
-    );
+    // The label column, then the combo
+    let picked = form_row(ui, draw.theme, &label, |ui| {
+        pick_option(
+            ui,
+            draw,
+            (&control_id(control), &label),
+            &options,
+            before,
+            ("", enabled),
+        )
+    })
+    .inner;
     picked.and_then(|v| set_action(control, Value::from(v)))
 }

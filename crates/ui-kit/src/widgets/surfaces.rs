@@ -304,6 +304,41 @@ pub fn card<R>(ui: &mut Ui, theme: &Theme, add_contents: impl FnOnce(&mut Ui) ->
         })
 }
 
+/// Narrowest label column of a form row (`.row { grid-template-columns: minmax(150px, 230px) … }`).
+const ROW_LABEL_MIN: f32 = 150.0;
+/// Widest label column of a form row.
+const ROW_LABEL_MAX: f32 = 230.0;
+/// Space between the label column and the control (`.row { gap: 8px 16px }`).
+const ROW_GAP: f32 = 16.0;
+
+/// The width of the label column of a row `available` points wide: 230 px, down to 150 px in a narrow row.
+fn get_label_column(available: f32) -> f32 {
+    // The control column keeps what the gap leaves; the label column never leaves its range
+    (available - ROW_GAP).clamp(ROW_LABEL_MIN, ROW_LABEL_MAX)
+}
+
+/// A form row (`.row`): the label in a column on the left, vertically centred on the control that `add_control` draws
+/// 16 px to its right. The label is painted, not a widget: the control keeps its own accessible name.
+pub fn form_row<R>(
+    ui: &mut Ui,
+    theme: &Theme,
+    label: &str,
+    add_control: impl FnOnce(&mut Ui) -> R,
+) -> InnerResponse<R> {
+    let column = get_label_column(ui.available_width());
+    let ink = theme.palette().text_secondary;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = ROW_GAP;
+        // The label wraps inside its column; the row centres the label's box on the control
+        let galley = ui
+            .painter()
+            .layout(label.to_owned(), get_label_font(), ink, column);
+        let (rect, _) = ui.allocate_exact_size(Vec2::new(column, galley.size().y), Sense::hover());
+        ui.painter().galley(rect.min, galley, ink);
+        add_control(ui)
+    })
+}
+
 /// A panel heading: a title on the left and `trailing` (buttons, counters) on the right.
 pub fn panel_head<R>(
     ui: &mut Ui,
