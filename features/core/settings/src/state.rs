@@ -119,4 +119,6 @@ pub struct SettingsState {
     pub last_hint: Option<String>,
     /// An import or reset needs a restart to take effect.
     pub restart_required: bool,
+    /// The administrator's `DisableUpdateCheck` policy was on at the last load (the app hands it to the update feature).
+    pub update_check_disabled: bool,
 }

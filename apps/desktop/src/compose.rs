@@ -386,6 +386,12 @@ pub fn compose_in(
         remote_storage: Some(remote_storage),
         // A sandbox run has no history; any other run keeps it on the platform's database
         history: sandbox.then(|| sx_feature_history::History::sandboxed(&platform)),
+        // The feed repository is read through the environment lookup this app composes with, never the process environment
+        update: Some(sx_feature_update::Update::with_repository(
+            &platform,
+            VERSION,
+            env(sx_feature_update::feed::REPOSITORY_VAR).as_deref(),
+        )),
         ..sx_catalog::OptionalFeatures::default()
     };
     let (builder, table) = all_with(KernelBuilder::new(), &platform, config, optional);

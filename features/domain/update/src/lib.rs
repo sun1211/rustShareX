@@ -37,7 +37,18 @@ impl Update {
     /// The update manager over the release feed of `SHAREX_UPDATE_REPOSITORY` on the platform's HTTP client, for the
     /// running `version`. A build with no valid repository has no feed: its checks fail and ask nobody (deviation X12).
     pub fn new(platform: &Platform, version: &str) -> Self {
-        let repository = feed::update_repository(std::env::var(feed::REPOSITORY_VAR).ok().as_deref());
+        // The process environment is the caller's environment here (the CLI)
+        Self::with_repository(
+            platform,
+            version,
+            std::env::var(feed::REPOSITORY_VAR).ok().as_deref(),
+        )
+    }
+
+    /// [`Update::new`] with the value of `SHAREX_UPDATE_REPOSITORY` the caller read from its own environment (the desktop
+    /// app reads it through the lookup it composes with, so a test never changes the process environment).
+    pub fn with_repository(platform: &Platform, version: &str, repository: Option<&str>) -> Self {
+        let repository = feed::update_repository(repository);
         // Only a configured repository gets a feed over the network
         let source: Arc<dyn UpdateSource> = match repository {
             Some(repository) => Arc::new(feed::GithubFeed::new(

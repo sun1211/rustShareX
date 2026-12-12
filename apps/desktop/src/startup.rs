@@ -6,7 +6,8 @@
 //! (`startup-order.test.ts`, F-APP-10).
 
 use crate::logging::Logger;
-use serde_json::json;
+use crate::runtime_settings::update_configure_params;
+use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use sx_catalog::pending_requests;
@@ -50,23 +51,56 @@ pub fn run(
     // Finished captures are kept in the history (the setting's default)
     requests
         .push(Request::new("tasks.configure", Origin::Launch).params(json!({ "historySaveTasks": true })));
-    requests.push(Request::new("recovery.scan", Origin::Launch).params(json!({})));
     let mut results = Vec::new();
     // One dispatch per request, in order
     for request in requests {
-        let id = request.id.clone();
-        let outcome = dispatcher.dispatch(request);
-        // A failure is logged by id and error text only (no params: they may hold user content)
-        if let Err(error) = &outcome {
-            log.info(&format!("start-up: {id} failed: {error}"));
-        }
-        results.push(StepResult {
-            id,
-            ok: outcome.is_ok(),
-        });
+        results.push(step(dispatcher, request, log));
     }
+    // The update manager starts with the saved settings and the policy, which are known only once `settings.load` ran; the
+    // scan stays the last step. Only this call waits a minute for the first check (`index.ts:1649-1650`)
+    let configure = update_configure(dispatcher);
+    results.push(step(dispatcher, configure, log));
+    results.push(step(
+        dispatcher,
+        Request::new("recovery.scan", Origin::Launch).params(json!({})),
+        log,
+    ));
     log.info(&format!("start-up: {} steps ran", results.len()));
     results
+}
+
+/// Dispatches one start-up request; a failure is logged by id and error text only (no params: they may hold user content).
+fn step(dispatcher: &mut Dispatcher, request: Request, log: &Logger) -> StepResult {
+    let id = request.id.clone();
+    let outcome = dispatcher.dispatch(request);
+    // A failing step never stops the next one
+    if let Err(error) = &outcome {
+        log.info(&format!("start-up: {id} failed: {error}"));
+    }
+    StepResult {
+        id,
+        ok: outcome.is_ok(),
+    }
+}
+
+/// `update.configure` for the loaded settings (`AutoCheckUpdate`, `UpdateChannel`) and the `DisableUpdateCheck` policy, as
+/// the call made when the app starts.
+fn update_configure(dispatcher: &Dispatcher) -> Request {
+    let view = dispatcher.view();
+    // The saved settings as plain JSON; a document that did not load gives `Null`, whose members all take their defaults
+    let config = view
+        .get::<sx_feature_settings::SettingsDocs>()
+        .and_then(|docs| sx_sharex_json::from_value::<Value>(&docs.application).ok())
+        .unwrap_or(Value::Null);
+    // The policy the settings feature read with the load
+    let policy_disabled = view
+        .get::<sx_feature_settings::SettingsState>()
+        .is_some_and(|s| s.update_check_disabled);
+    Request::new("update.configure", Origin::Launch).params(update_configure_params(
+        &config,
+        policy_disabled,
+        true,
+    ))
 }
 
 /// The file in the personal folder that says the onboarding was finished.

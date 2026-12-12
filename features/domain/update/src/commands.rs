@@ -29,6 +29,8 @@ const TAMPERED: &str = "The update's signature could not be verified.";
 const DOWNLOAD_FAILED: &str = "The update could not be downloaded.";
 /// Shown when the feed job died.
 const CHECK_FAILED: &str = "The update check failed.";
+/// What a manual check that found nothing newer tells the user.
+const UP_TO_DATE: &str = "ShareX is up to date.";
 
 /// The timer of the hourly check.
 fn tick_key() -> TimerKey {
@@ -252,29 +254,37 @@ impl Command for Checked {
     }
 
     fn run(ctx: &mut Ctx, p: CheckedParams) -> Result<(), CommandError> {
-        // The result decides what the state shows.
-        ctx.write::<UpdateState, _>(|s| match p.result {
+        // The result decides what the state shows, and what the user is told (nothing for an automatic check).
+        let tip = ctx.write::<UpdateState, _>(|s| match p.result {
             // An update starts the question, unless one is already open.
             UpdateCheck::UpdateAvailable(info) => {
                 // Only one question at a time.
                 if !s.window_open {
                     open_question(s, info);
                 }
+                None
             }
             // The rest only matters to a manual check.
             UpdateCheck::UpToDate => {
                 // Silent unless the user asked.
-                if p.manual {
+                p.manual.then(|| {
                     s.notice = Some(Notice::UpToDate);
-                }
+                    UP_TO_DATE.to_owned()
+                })
             }
             UpdateCheck::Failed(text) => {
                 // Silent unless the user asked.
-                if p.manual {
-                    s.notice = Some(Notice::Failed(text));
-                }
+                p.manual.then(|| {
+                    s.notice = Some(Notice::Failed(text.clone()));
+                    text
+                })
             }
-        })
+        })?;
+        // The answer is a tip, shown every time the user asks (`index.ts:689` `notifications.showTip`)
+        if let Some(text) = tip {
+            ctx.enqueue(request("notifications.show_tip", json!({ "text": text })));
+        }
+        Ok(())
     }
 }
 
