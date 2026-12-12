@@ -92,12 +92,22 @@ impl WindowRegistry {
         }
     }
 
-    /// Draws the content of `kind`, if it has any.
+    /// Draws the content of `kind`, if it has any, on the window background.
     pub fn show(&mut self, kind: ViewportKind, ui: &mut Ui, cx: &mut WindowCx<'_>) {
+        // A kind with no content has no window to fill
         if let Some(content) = self.contents.get_mut(&kind) {
+            // The background goes down first, so the content draws on it and not on the clear colour
+            render_window_background(ui, cx.theme);
             content.show(ui, cx);
         }
     }
+}
+
+/// Fills the whole window with the theme's background (`.win { background: var(--sx-color-bg-app) }`), under whatever
+/// its content draws.
+pub(crate) fn render_window_background(ui: &Ui, theme: &Theme) {
+    ui.painter()
+        .rect_filled(ui.max_rect(), 0.0, theme.palette().bg_app);
 }
 
 /// The ids of the windows features declared that are no [`ViewportKind`], so a typo fails a test, not a user.
