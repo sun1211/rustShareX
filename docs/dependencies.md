@@ -41,6 +41,7 @@ Seeded from architect §19.3 (SD1–SD6) and report §6. Status `planned` = chos
 | `rodio` | Sound playback: not used; built-in WAVs are embedded and played by a detached OS player | MIT/Apache-2.0 | platform (`native`) | pure (ALSA on Linux) | R5-01 | dropped |
 | `windows` | Win32/WinRT bindings | MIT/Apache-2.0 | platform (`native/windows`) | pure | SD6 | planned |
 | `objc2`, `objc2-*` | macOS bindings (`objc2`, `objc2-app-kit`, `objc2-foundation`, `objc2-core-foundation`, `objc2-core-graphics`) | MIT | platform (`native/macos`) | pure | SD6 | in use (R5-02, R5-03) |
+| `objc2-vision` | macOS OCR: Apple Vision `VNRecognizeTextRequest` at the `accurate` level, no language packs (only the request, handler and observation features are enabled) | Zlib OR Apache-2.0 OR MIT | platform (`native/macos/ocr.rs`) | pure | ADR 0014 / D5 | in use (D5) |
 | `x11rb`, `ashpd` | X11 and XDG portals | MIT/Apache-2.0, MIT | platform (`native/linux`) | pure | SD4 | planned |
 | `ureq` (3, rustls + platform-verifier) | HTTP client | MIT/Apache-2.0 | platform (`native/common/net`) | pure (TLS: rustls, ring) | RS7 / ADR 0007 / R7-01 | in use |
 | `webpki-roots` (via `ureq`), `rcgen`, `rustls` | Bundled roots (CDLA-Permissive-2.0, allowed in `deny.toml`); test-only self-signed TLS server | CDLA-Permissive-2.0; MIT/Apache-2.0 | platform (dev-dependencies for `rcgen`, `rustls`) | pure | R7-01 | in use |
