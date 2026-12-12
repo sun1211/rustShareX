@@ -15,8 +15,9 @@
 //! - `apps/desktop/src/main/index.ts:539-550` what each hook does: beautify opens the editor on the file with the
 //!   Background panel, add-effects opens the Image effects window on it, pin pins the file, `toolHooks`
 //!   (`index.ts:512-515`) open the video trimmer, the GIF trimmer and the Analyze image window on the file, combine
-//!   (`:544-548`) joins the pictures with the default combiner options (`Vertical`, `LeftOrTop`, no space, no wrap) and the
-//!   chosen orientation and "runs it as an image task" (`packages/core/src/services/image-tools-service.ts:107-120`).
+//!   (`:544-548`) joins the pictures with the saved combiner options of the default task settings
+//!   (`DefaultTaskSettings.ToolsSettings.ImageCombinerOptions`; `Vertical`, `LeftOrTop`, no space, no wrap when none is saved)
+//!   and the chosen orientation and "runs it as an image task" (`packages/core/src/services/image-tools-service.ts:107-120`).
 //! - `packages/core/src/features/task-actions/model.ts:104-156` `buildTaskContextMenu`: an entry that does not apply is
 //!   not listed; `:139-142` resize/trim/beautify/effects/pin/analyze need the picture, trim video
 //!   needs a video, trim GIF a GIF; `:150-153` combine needs two picture files in the selection.

@@ -378,7 +378,10 @@ fn a_double_click_runs_the_double_click_rule() {
     tile.click();
     h.run();
     let actions: Vec<String> = task_commands(h.state()).into_iter().map(|(a, _)| a).collect();
-    assert_eq!(actions, ["open-default"]);
+    // The default rule opens on a click, so the double click adds no action of its own; only the `Select` rule opens the file
+    // on a double click (original `MainWindow.axaml.cs:1423-1432`, `$TS` `task-actions-service.ts:188`). The tile has no file,
+    // so the clicks themselves run nothing either
+    assert!(actions.is_empty(), "the double click ran {actions:?}");
 }
 
 /// Covers: [FS-19-07]
