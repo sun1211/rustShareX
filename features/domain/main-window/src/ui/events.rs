@@ -142,19 +142,21 @@ fn setting<'a>(application: Option<&'a Value>, key: &str) -> Option<&'a Value> {
 }
 
 /// The task action a thumbnail click or double click runs, from `ThumbnailClickAction` (flow 16 section 2): `Default` opens
-/// a picture in the viewer on the shown pictures (any other file with the system) on a click and opens on a double click,
-/// `Select` only selects, every other value is the action of a click.
+/// a picture in the viewer on the shown pictures (any other file with the system) on a click, `Select` only selects on a
+/// click, every other value is the action of a click. A double click opens the file only with `Select` and does nothing with
+/// any other rule or without the setting (the rule's own action already ran on the click).
 ///
-/// Original: `MainWindow.ExecuteThumbnailClick`. Ported from: `$TS` `task-actions-service.ts` `thumbnailClick`.
+/// Original: `MainWindow.ExecuteThumbnailClick` and `OnThumbnailDoubleTapped` (`MainWindow.axaml.cs:1423-1432`). Ported from:
+/// `$TS` `task-actions-service.ts` `thumbnailClick` and `thumbnailDoubleClick` (`:188`).
 pub fn thumbnail_action(application: Option<&Value>, double: bool) -> Option<&'static str> {
     let name = setting(application, "ThumbnailClickAction")
         .and_then(Value::as_str)
         .unwrap_or("Default");
     // One case per member of the original's `ThumbnailViewClickAction`, by single or double click
     match (name, double) {
-        // The default opens on a double click only
-        ("Default", true) => Some("open-default"),
-        // Any other action is the click's; the double click adds nothing to it
+        // `Select` only selects on a click, so the double click is the way to open the file
+        ("Select", true) => Some("open-file"),
+        // Any other rule (and a missing setting) ran its action on the click; the double click adds nothing to it
         (_, true) => None,
         // The default click: the viewer on the shown pictures for a picture, the system for another file
         ("Default", false) => Some("thumbnail-default"),
