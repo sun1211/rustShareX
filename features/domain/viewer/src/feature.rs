@@ -65,6 +65,11 @@ pub struct OpenParams {
     pub task_settings: Value,
     /// The file the job was started with.
     pub file: Option<String>,
+    /// Pictures to show as they are (the shown thumbnails of the main window), instead of one file's folder; the ones that
+    /// are no picture file any more are dropped. Empty uses `file`.
+    pub files: Vec<String>,
+    /// The picture of `files` that is selected first.
+    pub index: usize,
 }
 
 /// Params of `viewer.close`.
@@ -88,10 +93,18 @@ impl Command for Open {
 
     fn run(ctx: &mut Ctx, p: OpenParams) -> Result<(), CommandError> {
         let d = Arc::clone(&ctx.read::<ViewerEnv>()?.0);
-        // No file means the picker; a file means that file's folder
-        let request = match p.file.filter(|f| !f.is_empty()) {
-            Some(file) => ViewerRequest::File(file),
-            None => ViewerRequest::Empty,
+        // The caller's own list wins: it is the pictures the user was looking at, opened as they are
+        let request = if p.files.is_empty() {
+            // No file means the picker; a file means that file's folder
+            match p.file.filter(|f| !f.is_empty()) {
+                Some(file) => ViewerRequest::File(file),
+                None => ViewerRequest::Empty,
+            }
+        } else {
+            ViewerRequest::Files {
+                files: p.files,
+                index: p.index,
+            }
         };
         // A file that is no picture opens nothing
         if d.hub.open(d.fs.as_ref(), request).is_none() {
