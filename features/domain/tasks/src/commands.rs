@@ -21,7 +21,7 @@ use debug_test::{DebugTest, TEST_TEXT, TEST_URL};
 use image_upload::{after_capture_of, processes_images};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use sx_contracts::cancel::{Cancel, CancelSource, CancelToken};
 use sx_contracts::contrib::job_handler::JobHandler;
@@ -1469,6 +1469,32 @@ pub(crate) fn launch(ctx: &mut Ctx, d: &Arc<TasksDeps>, what: Launch) {
     });
 }
 
+/// What the user is told when the Trash refuses a file: the English text of the message `tasks-trash_failed`. The tip
+/// takes plain text (as the update feature's tips do) and names no file, so no user content reaches the toast.
+const TRASH_FAILED_TIP: &str = "The file could not be moved to the Trash.";
+
+/// Sends a file to the Trash as a recorded effect, the way the toast's Delete button and the task list's "Delete file"
+/// do. Original: `NotificationWindow` `ToastClickAction.DeleteFile` and `UploadInfoManager.DeleteFiles` call
+/// `FileHelpers.DeleteFile(path, true)`, the Recycle Bin (`$TS` deleted for good, a deviation that is not followed).
+pub(crate) fn trash_file(ctx: &mut Ctx, d: &Arc<TasksDeps>, name: &'static str, path: PathBuf) {
+    let d = Arc::clone(d);
+    ctx.effect(Effect {
+        name,
+        run: Box::new(move |_env| {
+            // Never a permanent delete here: a path that is gone is `Ok`, a refusal leaves the file where it is
+            match d.fs.trash(&path) {
+                Ok(()) => None,
+                // The failure is not swallowed: the user is told with an informational tip (convention §11.4)
+                Err(_) => Some(CommandRequest {
+                    id: "notifications.show_tip".into(),
+                    params: json!({ "text": TRASH_FAILED_TIP }),
+                }),
+            }
+        }),
+        failure: None,
+    });
+}
+
 /// A non-empty option.
 fn some(v: &Option<String>) -> Option<String> {
     v.clone().filter(|s| !s.is_empty())
@@ -1581,7 +1607,7 @@ fn act(
             }
         }
         "delete-file" => {
-            // A file is only deleted after the user said yes.
+            // A file only goes to the Trash after the user said yes.
             if !confirmed {
                 return ActionOutput::no("cancelled");
             }
@@ -1589,16 +1615,9 @@ fn act(
             let Some(path) = some(&first.file_path) else {
                 return ActionOutput::no("not-applicable");
             };
-            let d = Arc::clone(d);
-            ctx.effect(Effect {
-                name: "tasks.delete_file",
-                run: Box::new(move |_env| {
-                    // A missing file is already what the user wants.
-                    let _ = d.fs.delete(Path::new(&path));
-                    None
-                }),
-                failure: None,
-            });
+            // The file goes to the Trash (Original: `UploadInfoManager.DeleteFiles`, `FileHelpers.DeleteFile(path, true)`);
+            // a missing file is already what the user wants
+            trash_file(ctx, d, "tasks.delete_file", PathBuf::from(path));
             ActionOutput::ok()
         }
         // The picture's size as text, width first (`$TS` `copy-image-dimensions`)

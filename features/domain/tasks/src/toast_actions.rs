@@ -4,9 +4,10 @@
 //! Original: `NotificationWindow` click handlers, `TaskHelpers`. Ported from: `$TS` `runToastAction`
 //! (`services/notification-service.ts`) and the handlers of `apps/desktop/src/main/index.ts`. `toast.delete_file` runs
 //! after the toast window has asked "Do you really want to delete this file?": the question is the window's, as the
-//! history window's delete question is its own, so the command itself deletes at once.
+//! history window's delete question is its own, so the command itself acts at once: the file goes to the Trash
+//! (Original: `FileHelpers.DeleteFile(path, true)`, the Recycle Bin; `$TS` deleted it for good, a deviation not followed).
 
-use crate::commands::{Launch, copy_text, deps, launch, meta_any};
+use crate::commands::{Launch, copy_text, deps, launch, meta_any, trash_file};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::path::PathBuf;
@@ -174,16 +175,9 @@ toast_command!(
     "toast.delete_file",
     "cmd.toast.delete_file",
     |ctx, d, p| {
-        let path = PathBuf::from(p.file()?);
-        ctx.effect(Effect {
-            name: "tasks.delete_toast_file",
-            run: Box::new(move |_env| {
-                // A file that is gone already is what the user asked for
-                let _ = d.fs.delete(&path);
-                None
-            }),
-            failure: None,
-        });
+        // The file goes to the Trash (Original: `NotificationWindow` DeleteFile: `FileHelpers.DeleteFile(path, true)`);
+        // a file that is gone already is what the user asked for
+        trash_file(ctx, &d, "tasks.delete_toast_file", PathBuf::from(p.file()?));
         Ok(())
     }
 );
