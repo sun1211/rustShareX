@@ -186,9 +186,9 @@ fn start(after_capture: &str) -> App {
     app
 }
 
-/// The frame hooks `lib.rs` installs that matter here (`lib.rs:549` the runtime settings, `:564` the editor options and `:566`
-/// the editor sessions): the document reaches the pipeline, and the editor hub and its tasks are served every frame.
-/// Keep this list in step with `lib.rs`.
+/// The frame hooks `lib.rs` installs that matter here (the runtime settings, the editor options, the editor sessions and the
+/// destination settings requests of the uploads): the document reaches the pipeline, and the editor hub and its tasks are
+/// served every frame. Keep this list in step with `lib.rs`.
 fn app_hooks(composed: &Composed) -> Vec<FrameHook> {
     // The same HTTP client holder `lib.rs` hands to the runtime settings hook
     let http = Arc::new(ProxiedHttp::new(Arc::clone(&composed.platform.http)));
@@ -207,6 +207,8 @@ fn app_hooks(composed: &Composed) -> Vec<FrameHook> {
             ),
             composed.editor_uploads.clone(),
         ),
+        // `lib.rs` also opens the destination settings page of an upload to a destination that is not set up (R-18)
+        sharex_desktop::upload_host::settings_hook(composed.upload_settings.clone()),
     ]
 }
 

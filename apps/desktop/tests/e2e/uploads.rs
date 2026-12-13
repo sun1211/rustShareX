@@ -437,3 +437,86 @@ fn the_response_window_shows_the_host_answer_of_a_finished_upload() {
     })
     .unwrap();
 }
+
+/// Whether the destination settings window has drawn a card of the page `page` (the window names its cards
+/// `s-dest-card-<page>-...`; the navigation lists every page, so only a card tells which page the window shows).
+fn shows_destination_page(s: &mut sx_e2e_client::session::Session, page: &str) -> bool {
+    // A window that has not drawn has no tree
+    let Ok(tree) = sx_e2e_client::destinations::tree(&mut s.client) else {
+        // No tree, no card
+        return false;
+    };
+    !sx_e2e_client::destinations::ids_with(&tree, &format!("s-dest-card-{page}-")).is_empty()
+}
+
+/// Covers: [F-UP-06][FS-08-06] R-18: an upload to a destination that is not set up fails with the destination's name and opens
+/// the destination settings window on that page; a configured destination opens no window
+#[test]
+fn an_upload_to_a_destination_that_is_not_set_up_opens_its_settings_page() {
+    // The app of its own: the window this case opens must not stay behind in the shared one
+    let mut s = sx_e2e_client::session::Session::start(&options()).expect("the app starts");
+    when_idle(&mut s.client).expect("the app is idle");
+    let upload_flags = json!({ "settings": { "UseDefaultAfterCaptureJob": false,
+        "AfterCaptureJob": "SaveImageToFile, UploadImageToHost" } });
+    // 1. A configured destination (the custom host): the upload completes and no settings window opens
+    s.server.reply(
+        "POST /__host/uploads.example.test/upload",
+        MockReply {
+            body: br#"{"link":"https://cdn.example.test/ok.png"}"#.to_vec(),
+            ..MockReply::default()
+        },
+    );
+    trigger_job(
+        &mut s.client,
+        "tasks.configure_upload",
+        json!({ "imageDestination": "CustomImageUploader" }),
+    )
+    .expect("configure the upload");
+    trigger_job(&mut s.client, "capture.fullscreen", upload_flags.clone()).expect("capture");
+    wait_for(Duration::from_secs(20), "the configured upload", || {
+        sx_e2e_client::main_window::tasks_of(&mut s.client)
+            .ok()?
+            .iter()
+            .find(|t| t["phase"] == "completed")
+            .cloned()
+    })
+    .expect("the upload completes");
+    assert!(
+        !shows_destination_page(&mut s, "imgur"),
+        "a configured upload opened the settings"
+    );
+    // 2. Imgur with a user account and no login is not set up: nothing is sent, the task fails
+    sx_e2e_client::destinations::patch_uploaders(&mut s.client, &json!({ "ImgurAccountType": "User" }))
+        .expect("the Imgur account type");
+    // Only uploads are posts: background requests of the app are gets
+    let posts = |s: &sx_e2e_client::session::Session| {
+        s.server.received().iter().filter(|r| r.method == "POST").count()
+    };
+    let sent = posts(&s);
+    trigger_job(
+        &mut s.client,
+        "tasks.configure_upload",
+        json!({ "imageDestination": "Imgur" }),
+    )
+    .expect("configure the upload");
+    trigger_job(&mut s.client, "capture.fullscreen", upload_flags).expect("capture");
+    wait_for(Duration::from_secs(20), "the failed task", || {
+        sx_e2e_client::main_window::tasks_of(&mut s.client)
+            .ok()?
+            .iter()
+            .find(|t| t["phase"] == "failed")
+            .cloned()
+    })
+    .expect("the upload fails");
+    // 3. The destination settings window opens on the Imgur page
+    wait_for(Duration::from_secs(20), "the Imgur settings page", || {
+        shows_destination_page(&mut s, "imgur").then_some(())
+    })
+    .expect("the settings window opens on Imgur");
+    // The failed upload sent nothing to any host
+    assert_eq!(
+        s.server.received().len(),
+        sent,
+        "the failed upload sent a request"
+    );
+}

@@ -1385,3 +1385,97 @@ fn esc_cancels_enter_uploads() {
         Ok(())
     });
 }
+
+/// The labels of the radio buttons of a window, top to bottom.
+fn radio_labels(tree: &Value) -> Vec<String> {
+    let mut found: Vec<(f64, String)> = tree["nodes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|n| n["role"] == "RadioButton")
+        .filter_map(|n| Some((n["bounds"][1].as_f64()?, n["label"].as_str()?.to_owned())))
+        .collect();
+    found.sort_by(|a, b| a.0.total_cmp(&b.0));
+    found.into_iter().map(|(_, label)| label).collect()
+}
+
+/// Whether the radio button `id` is selected.
+fn selected(tree: &Value, id: &str) -> Result<bool, String> {
+    node_of(tree, id)
+        .map(|n| n["toggled"] == "True")
+        .ok_or_else(|| format!("{id} is not in the tree"))
+}
+
+/// Opens the after-capture window of an uploading capture and shows its Destinations tab.
+fn destinations_tab(s: &mut Session) -> Result<Value, String> {
+    with_flags(
+        s,
+        "ShowAfterCaptureWindow, SaveImageToFile, UploadImageToHost",
+        "None",
+    )?;
+    capture_to_dialog(s, "after-capture", AFTER_CONTINUE)?;
+    click_after(s, "s-pipe-after-tab-destinations")?;
+    wait_after(s, "the destination radios", |t| !radio_labels(t).is_empty())
+}
+
+/// Covers: [S-PIPE-01][F-PIPE-02][F-PIPE-05][FS-06-09] R-04: the destinations tab offers the configured hosts as radios (the
+/// custom uploader by name, the saved default selected), the list is the before-upload window's, the chosen host gets this run's
+/// upload only and the next capture uses the saved default again
+#[test]
+fn the_destinations_tab_offers_the_configured_hosts_as_radios_the_custom_uploader_by_name_the() {
+    run("after_capture_destinations", |s| {
+        const CUSTOM: &str = "s-pipe-after-dest-imagecustomimageuploader";
+        const IMGUR: &str = "s-pipe-after-dest-imageimgur";
+        // 1. The tab lists the hosts as radios; the custom uploader is named and selected (the saved default)
+        let tree = destinations_tab(s)?;
+        let labels = radio_labels(&tree);
+        assert!(
+            labels.iter().any(|l| l == "Custom [Mock host]"),
+            "labels {labels:?}"
+        );
+        assert!(selected(&tree, CUSTOM)?, "the saved default is not selected");
+        assert!(!selected(&tree, IMGUR)?, "Imgur is selected without a choice");
+        click_after(s, AFTER_CANCEL)?;
+        when_idle(&mut s.client)?;
+        // 2. The before-upload window of the same app lists the same hosts in the same order
+        with_flags(
+            s,
+            "SaveImageToFile, UploadImageToHost, ShowBeforeUploadWindow",
+            "None",
+        )?;
+        let before = capture_to_dialog(s, "before-upload", "s-pipe-before-upload")?;
+        assert_eq!(radio_labels(&before), labels);
+        press_in(s, "before-upload", "Escape", &[])?;
+        when_idle(&mut s.client)?;
+        assert_eq!(uploads_of(&s.server).len(), 0, "a cancelled window uploaded");
+        // 3. Choosing Imgur sends this run's upload to Imgur's host, not to the custom one
+        destinations_tab(s)?;
+        click_after(s, IMGUR)?;
+        wait_after(s, "Imgur selected", |t| selected(t, IMGUR).unwrap_or(false))?;
+        click_after(s, AFTER_CONTINUE)?;
+        wait_for(Duration::from_secs(20), "the upload reached Imgur", || {
+            s.server
+                .received()
+                .iter()
+                .any(|r| r.method == "POST" && r.url.starts_with("/__host/api.imgur.com"))
+                .then_some(())
+        })?;
+        when_idle(&mut s.client)?;
+        assert_eq!(
+            uploads_of(&s.server).len(),
+            0,
+            "the default host got the upload of the chosen one"
+        );
+        // 4. The next capture offers the saved default again, and Continue uploads to it
+        let tree = destinations_tab(s)?;
+        assert!(selected(&tree, CUSTOM)?, "the choice of the last run stayed");
+        click_after(s, AFTER_CONTINUE)?;
+        wait_for(
+            Duration::from_secs(20),
+            "the upload reached the custom host",
+            || (uploads_of(&s.server).len() == 1).then_some(()),
+        )?;
+        when_idle(&mut s.client)?;
+        Ok(())
+    });
+}
