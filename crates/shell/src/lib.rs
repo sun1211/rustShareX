@@ -113,10 +113,11 @@ impl Shell {
         let sender = runtime.sender();
         dispatcher.attach_runtime(runtime);
         // Theme, icons and fonts once, at start-up
+        // Fonts first: `Theme::apply` installs the bundled faces when none were installed
+        sx_ui_kit::fonts::install_for_app(ctx);
         let theme = Theme::new(Mode::Dark, Accent::default_accent());
         theme.apply(ctx);
         sx_ui_kit::icons::install(ctx);
-        sx_ui_kit::fonts::install(ctx);
         // The E2E build fixes scale and animation so screenshots repeat
         #[cfg(feature = "e2e")]
         determinism::apply(ctx);

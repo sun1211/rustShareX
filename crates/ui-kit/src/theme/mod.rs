@@ -66,6 +66,8 @@ impl Theme {
     pub fn apply(&self, ctx: &egui::Context) {
         // The mode wins over the OS preference, otherwise a light OS paints the dark palette's text on light fills
         ctx.set_theme(self.get_preference());
+        // The text styles name weight families; make sure they exist before anything is laid out
+        crate::fonts::ensure_installed(ctx);
         style::apply(ctx, self);
         // A glyph no font has (a script the bundled fonts lack) draws a box instead of aborting the frame
         ctx.set_missing_glyph_policy(egui::MissingGlyphPolicy::Tofu);

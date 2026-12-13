@@ -17,8 +17,9 @@ use sx_ui_kit::fonts;
 use sx_ui_kit::icons::{self, Icon};
 use sx_ui_kit::theme::{Accent, Mode, Theme};
 use sx_ui_kit::widgets::{
-    ButtonVariant, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, TextFieldSpec, TextKind,
-    ToggleKind, TreeNode, button, card, number_field, select, settings_navigation, text_field, toggle,
+    ButtonVariant, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, SliderSpec, TextFieldSpec,
+    TextKind, ToggleKind, TreeNode, button, card, number_field, progress_bar, select, settings_navigation,
+    slider, text_field, toggle,
 };
 
 /// `--sx-accent` of the default accent, dark theme.
@@ -140,6 +141,66 @@ fn find_box(seen: &Seen, fill: Color32) -> Option<(Rect, egui::epaint::RectShape
     })
 }
 
+/// The 16 px square a checked box was painted as: a mesh (the accent gradient of `.check.on .box`) whose opaque vertices run
+/// from the accent to a darker end colour. Returns the 16 px square centred on the mesh.
+fn find_gradient_box(seen: &Seen) -> Option<Rect> {
+    seen.shapes.iter().find_map(|s| {
+        // Only meshes can carry a gradient
+        let Shape::Mesh(mesh) = s else { return None };
+        let bounds = Rect::from_points(&mesh.vertices.iter().map(|v| v.pos).collect::<Vec<_>>());
+        // egui's feathered edge adds about a pixel around the 16 px box
+        let square = (bounds.width() - 16.0).abs() <= 1.5 && (bounds.height() - 16.0).abs() <= 1.5;
+        let opaque: Vec<Color32> = mesh
+            .vertices
+            .iter()
+            .map(|v| v.color)
+            .filter(|c| c.a() == 255)
+            .collect();
+        // One end is the accent, the other a darker blue (smaller green)
+        let near = |a: Color32, b: Color32| a.g().abs_diff(b.g()) <= 4 && a.b().abs_diff(b.b()) <= 4;
+        let from_accent = opaque.iter().any(|c| near(*c, ACCENT));
+        let to_darker = opaque.iter().any(|c| c.g() + 8 < ACCENT.g());
+        (square && from_accent && to_darker)
+            .then(|| Rect::from_center_size(bounds.center(), egui::Vec2::splat(16.0)))
+    })
+}
+
+/// The rectangles among the shapes of a frame.
+fn rects_of(seen: &Seen) -> Vec<&egui::epaint::RectShape> {
+    seen.shapes
+        .iter()
+        .filter_map(|s| {
+            // Only rectangles
+            let Shape::Rect(r) = s else { return None };
+            Some(r)
+        })
+        .collect()
+}
+
+/// The meshes (gradients) among the shapes of a frame.
+fn meshes_of(seen: &Seen) -> Vec<&std::sync::Arc<egui::epaint::Mesh>> {
+    seen.shapes
+        .iter()
+        .filter_map(|s| {
+            // Only meshes
+            let Shape::Mesh(m) = s else { return None };
+            Some(m)
+        })
+        .collect()
+}
+
+/// The circles among the shapes of a frame.
+fn circles_of(seen: &Seen) -> Vec<&egui::epaint::CircleShape> {
+    seen.shapes
+        .iter()
+        .filter_map(|s| {
+            // Only circles
+            let Shape::Circle(c) = s else { return None };
+            Some(c)
+        })
+        .collect()
+}
+
 /// The bounds and the colour of a shape that can be a tick: an icon image, a line, a polyline or a mesh. A dot is not one.
 fn tick_like(shape: &Shape) -> Option<(Rect, Color32)> {
     // One arm per kind of shape a tick can be painted with; filled circles and plain boxes are not ticks
@@ -197,8 +258,9 @@ fn checkbox(on: bool) -> Harness<'static, Seen> {
 fn a_checked_checkbox_paints_a_tick_in_the_accent_ink_and_no_dot() {
     let harness = checkbox(true);
     let seen = harness.state();
-    // 1. The box: the 16 px square filled with the accent
-    let (box_rect, _) = find_box(seen, ACCENT).expect("a checked box is 16 x 16 and filled with the accent");
+    // 1. The box: the 16 px square filled with the accent gradient
+    let box_rect =
+        find_gradient_box(seen).expect("a checked box is 16 x 16 and filled with the accent gradient");
     // 2. No filled dot inside it
     let dots: Vec<String> = seen
         .shapes
@@ -242,14 +304,23 @@ fn a_checked_checkbox_paints_a_tick_in_the_accent_ink_and_no_dot() {
 fn a_checked_checkbox_has_no_ring_around_the_accent_fill() {
     let harness = checkbox(true);
     let seen = harness.state();
-    let (box_rect, shape) =
-        find_box(seen, ACCENT).expect("a checked box is 16 x 16 and filled with the accent");
-    // The border is invisible: no stroke, a transparent one, or one in the fill colour itself
-    let invisible = shape.stroke.width == 0.0 || shape.stroke.color.a() == 0 || shape.stroke.color == ACCENT;
+    let box_rect =
+        find_gradient_box(seen).expect("a checked box is 16 x 16 and filled with the accent gradient");
+    // The border is invisible: no rectangle of the box's size is stroked with a visible colour
+    let ringed: Vec<String> = rects_of(seen)
+        .into_iter()
+        // Only a rectangle of the box's size and place with a visible stroke counts
+        .filter(|r| {
+            (r.rect.width() - 16.0).abs() < 0.5
+                && r.rect.center().distance(box_rect.center()) < 0.5
+                && r.stroke.width > 0.0
+                && r.stroke.color.a() > 0
+        })
+        .map(|r| format!("{} px stroke of {:?}", r.stroke.width, r.stroke.color))
+        .collect();
     assert!(
-        invisible,
-        "the checked box {box_rect:?} is ringed by a {} px stroke of {:?}",
-        shape.stroke.width, shape.stroke.color
+        ringed.is_empty(),
+        "the checked box {box_rect:?} is ringed by {ringed:?}"
     );
 }
 
@@ -693,4 +764,235 @@ fn a_navigation_row_with_an_icon_paints_it_inside_the_row() {
             .any(|r| (r.width() - 16.0).abs() < 0.5 && (r.height() - 16.0).abs() < 0.5),
         "no 16 px icon in the row {row:?}; textured rectangles there: {icons:?}"
     );
+}
+
+/// `--sx-color-control-pressed`, dark theme: the track of `.progress` and `.slider .track`.
+const CONTROL_PRESSED: Color32 = Color32::from_rgb(0x36, 0x37, 0x40);
+
+/// Covers: [F-PROGRESS] `.progress { height: 6px; background: control-pressed }` and `.progress i { background: accent-gradient }`
+/// (sharex-design.html:371-372): a 6 px track on `control-pressed` with a gradient fill that is half as wide at 50 %.
+#[test]
+fn a_progress_bar_is_a_pressed_track_with_a_gradient_fill() {
+    let harness = draw(|ui, theme, seen| {
+        let response = progress_bar(ui, theme, "s-p", Some(0.5), 200.0);
+        seen.rects.insert("bar", response.rect);
+    });
+    let seen = harness.state();
+    let bar = seen.rects["bar"];
+    assert_eq!(bar.height(), 6.0);
+    // The track: a rectangle the size of the bar in the pressed colour
+    let track = rects_of(seen).into_iter().find(|r| r.rect == bar).map(|r| r.fill);
+    assert_eq!(track, Some(CONTROL_PRESSED), "the track of the progress bar");
+    // The fill: a mesh as wide as half the bar, running from the accent to a darker blue
+    let mesh = *meshes_of(seen)
+        .first()
+        .expect("the fill of the bar is a gradient mesh");
+    let bounds = Rect::from_points(&mesh.vertices.iter().map(|v| v.pos).collect::<Vec<_>>());
+    // Half of 200 px, give or take the feathered edge
+    assert!((bounds.width() - 100.0).abs() <= 1.5, "the fill {bounds:?}");
+    let greens: Vec<u8> = mesh
+        .vertices
+        .iter()
+        .filter(|v| v.color.a() == 255)
+        .map(|v| v.color.g())
+        .collect();
+    assert!(
+        greens.iter().any(|g| g.abs_diff(ACCENT.g()) <= 4),
+        "the fill starts at the accent: {greens:?}"
+    );
+    assert!(
+        greens.iter().any(|g| *g + 8 < ACCENT.g()),
+        "the fill ends darker: {greens:?}"
+    );
+}
+
+/// Covers: [F-SLIDER] `.slider .track` 4 px on `control-pressed`, the fill the accent gradient, the thumb a 14 px white disc with
+/// a 2 px accent border and the `shadow-xs` under it (sharex-design.html:339-342).
+#[test]
+fn a_slider_has_a_pressed_track_a_gradient_fill_and_a_white_thumb() {
+    let harness = draw(|ui, theme, seen| {
+        let spec = SliderSpec {
+            id: "s-sl",
+            label: "Volume",
+            min: 0.0,
+            max: 100.0,
+            step: 1.0,
+            suffix: "%",
+            show_value: false,
+            enabled: true,
+            width: 200.0,
+        };
+        let mut value = 50.0;
+        let response = slider(ui, theme, &spec, &mut value);
+        seen.rects.insert("slider", response.rect);
+    });
+    let seen = harness.state();
+    // The track: 4 px high on the pressed colour, as wide as the control
+    let track = rects_of(seen)
+        .into_iter()
+        .find(|r| r.fill == CONTROL_PRESSED && (r.rect.height() - 4.0).abs() < 0.01)
+        .map(|r| r.rect)
+        .expect("a 4 px track on control-pressed");
+    assert!((track.width() - 200.0).abs() < 0.01, "the track {track:?}");
+    // The fill: a gradient mesh from the track's left to the thumb (half of it)
+    let fill = meshes_of(seen)
+        .first()
+        .map(|m| Rect::from_points(&m.vertices.iter().map(|v| v.pos).collect::<Vec<_>>()))
+        .expect("the fill is a gradient mesh");
+    assert!((fill.width() - 100.0).abs() <= 1.5, "the fill {fill:?}");
+    // The thumb: a white disc of radius 5 inside a 2 px accent ring (14 px outer)
+    let thumb = circles_of(seen)
+        .into_iter()
+        .find(|c| c.fill == Color32::WHITE)
+        .expect("a white thumb");
+    // egui strokes a circle across its edge: radius 6 plus a 2 px stroke makes a 14 px outer diameter
+    assert_eq!(
+        (thumb.radius, thumb.stroke.width, thumb.stroke.color),
+        (6.0, 2.0, ACCENT)
+    );
+    assert!(
+        (thumb.center.x - (track.left() + 100.0)).abs() < 0.5,
+        "the thumb {:?}",
+        thumb.center
+    );
+    // The shadow: a blurred rectangle under the thumb
+    let shadow = seen
+        .shapes
+        .iter()
+        .any(|s| matches!(s, Shape::Rect(r) if r.blur_width > 0.0));
+    assert!(shadow, "no blurred shadow under the thumb");
+}
+
+/// The option cards of the tests: the middle one has a much longer detail, so it wraps and sets the height of the row.
+fn option_card_set() -> [sx_ui_kit::widgets::OptionCard<'static>; 3] {
+    use sx_ui_kit::widgets::OptionCard;
+    [
+        OptionCard {
+            id: "s-oc-a",
+            icon: Icon::LocateFixed,
+            title: "Insert image in the center",
+            detail: "Keeps the current canvas size.",
+            emphasised: true,
+        },
+        OptionCard {
+            id: "s-oc-b",
+            icon: Icon::ArrowDownToLine,
+            title: "Insert image below",
+            detail: "Expands the canvas downward before adding the image and a much longer explanation than the others.",
+            emphasised: false,
+        },
+        OptionCard {
+            id: "s-oc-c",
+            icon: Icon::ArrowRightToLine,
+            title: "Insert image on right side",
+            detail: "Expands the canvas to the right.",
+            emphasised: false,
+        },
+    ]
+}
+
+/// Covers: [D-4 row 5] a grid of option cards (`.grid.cols3` of `<button class="card">`): three equal cells 8 px apart, one height
+/// for the row, a 44 px tile 16 px below the top edge, and the pressed card is reported.
+#[test]
+fn option_cards_follow_the_design_grid() {
+    use sx_ui_kit::widgets::option_cards;
+    let cards = option_card_set();
+    // The last pressed card, kept across frames (-1 until one is pressed)
+    let pressed = std::sync::Arc::new(std::sync::atomic::AtomicI32::new(-1));
+    let sink = std::sync::Arc::clone(&pressed);
+    let mut harness = draw(move |ui, theme, _| {
+        // The grid fills a 450 px column
+        ui.set_max_width(450.0);
+        // A press is remembered; a quiet frame leaves it alone
+        if let Some(i) = option_cards(ui, theme, &cards, 3) {
+            sink.store(i as i32, std::sync::atomic::Ordering::SeqCst);
+        }
+    });
+    let rect = |h: &Harness<'static, Seen>, id: &str| h.get_by(|n| n.author_id() == Some(id)).rect();
+    let (a, b, c) = (
+        rect(&harness, "s-oc-a"),
+        rect(&harness, "s-oc-b"),
+        rect(&harness, "s-oc-c"),
+    );
+    // Three equal cells: (450 - 2 x 8) / 3 wide, 8 px apart
+    let cell = (450.0 - 16.0) / 3.0;
+    assert!((a.width() - cell).abs() < 0.6, "cell width {}", a.width());
+    assert!(
+        (b.left() - a.right() - 8.0).abs() < 0.6,
+        "gap {}",
+        b.left() - a.right()
+    );
+    assert!(
+        (c.left() - b.right() - 8.0).abs() < 0.6,
+        "gap {}",
+        c.left() - b.right()
+    );
+    // One height for the row
+    assert!((a.height() - b.height()).abs() < 0.6 && (b.height() - c.height()).abs() < 0.6);
+    // The tile: 44 px, 16 px under the card's top edge and centred, painted in the accent tint
+    let tiles: Vec<Rect> = harness
+        .state()
+        .shapes
+        .iter()
+        .filter_map(|s| {
+            // Only a 44 x 44 rectangle is a tile
+            let Shape::Rect(r) = s else { return None };
+            ((r.rect.width() - 44.0).abs() < 0.01 && (r.rect.height() - 44.0).abs() < 0.01).then_some(r.rect)
+        })
+        .collect();
+    assert_eq!(tiles.len(), 3, "one tile per card: {tiles:?}");
+    assert!(
+        (tiles[0].top() - a.top() - 16.0).abs() < 0.6,
+        "tile top {} card top {}",
+        tiles[0].top(),
+        a.top()
+    );
+    assert!((tiles[0].center().x - a.center().x).abs() < 0.6);
+    // A press on the middle card is reported with its index
+    harness.get_by(|n| n.author_id() == Some("s-oc-b")).click();
+    harness.run();
+    assert_eq!(pressed.load(std::sync::atomic::Ordering::SeqCst), 1);
+}
+
+/// Covers: [S-3] the segmented control has no arrow-key handling (Electron's `.seg` buttons take Enter and Space only): Right moves
+/// neither the selection nor the focus, while a click still selects.
+#[test]
+fn a_segmented_control_ignores_the_arrow_keys() {
+    use sx_ui_kit::widgets::{SegmentSpec, segmented_tabs};
+    let mut harness = Harness::builder()
+        .with_size(Vec2::new(500.0, 100.0))
+        .build_ui_state(
+            |ui, selected: &mut usize| {
+                let theme = Theme::new(Mode::Dark, Accent::default_accent());
+                theme.apply(ui.ctx());
+                icons::install(ui.ctx());
+                let specs = [
+                    SegmentSpec {
+                        id: "s-seg-a",
+                        label: "One",
+                        icon: None,
+                        enabled: true,
+                    },
+                    SegmentSpec {
+                        id: "s-seg-b",
+                        label: "Two",
+                        icon: None,
+                        enabled: true,
+                    },
+                ];
+                segmented_tabs(ui, &theme, "s-seg", "Mode", &specs, selected);
+            },
+            0usize,
+        );
+    harness.run();
+    // Focus the first segment, then press Right: nothing may move
+    harness.get_by(|n| n.author_id() == Some("s-seg-a")).focus();
+    harness.run();
+    harness.key_press(egui::Key::ArrowRight);
+    harness.run();
+    assert_eq!(*harness.state(), 0, "the arrow key must not change the selection");
+    // A click still selects
+    harness.get_by(|n| n.author_id() == Some("s-seg-b")).click();
+    harness.run();
+    assert_eq!(*harness.state(), 1);
 }

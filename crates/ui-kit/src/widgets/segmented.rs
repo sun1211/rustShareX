@@ -1,13 +1,11 @@
 //! The segmented control: equal segments in one inset frame, the selected one raised (`.seg.full`).
 
-use super::collections::apply_group_keys;
-use super::input;
 use super::look;
 use crate::a11y;
 use crate::icons::Icon;
 use crate::theme::Theme;
 use crate::theme::generated::{H_MD, H_SM, ICON_MD, RADIUS_SM, RADIUS_XS, SPACE_2, SPACE_6};
-use egui::{FontId, Pos2, Rect, Response, Stroke, StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, accesskit};
+use egui::{Pos2, Rect, Response, Stroke, StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, accesskit};
 
 /// Space between the frame's border and the first segment: the border and the 2 px of padding.
 const FRAME_INSET: f32 = 1.0 + SPACE_2;
@@ -65,9 +63,9 @@ fn render_segment(
     let colors = look::get_segment_look(theme, selected, look::get_interaction(&response, spec.enabled));
     // The raised fill, then the icon and the label centred
     ui.painter().rect_filled(rect, RADIUS_XS, colors.fill);
-    let label = ui
-        .painter()
-        .layout_no_wrap(spec.label.to_owned(), FontId::proportional(13.0), colors.text);
+    let label =
+        ui.painter()
+            .layout_no_wrap(spec.label.to_owned(), crate::fonts::font(13.0, 500), colors.text);
     let (left, icon) = get_content_left(rect, label.size().x, spec.icon.is_some());
     spec.icon.iter().for_each(|glyph| {
         let at = Rect::from_center_size(
@@ -93,8 +91,8 @@ fn render_segment(
     response
 }
 
-/// Draws a segmented control as wide as the room there is and [`H_MD`] high; click, Left/Right (wrapping, skipping
-/// disabled segments), Home and End change `selected`. Returns whether the selection changed.
+/// Draws a segmented control as wide as the room there is and [`H_MD`] high; a click (or Enter / Space on the focused segment)
+/// changes `selected`; there are no arrow keys, as in Electron. Returns whether the selection changed.
 pub fn segmented_tabs(
     ui: &mut Ui,
     theme: &Theme,
@@ -104,7 +102,6 @@ pub fn segmented_tabs(
     selected: &mut usize,
 ) -> bool {
     let before = *selected;
-    let enabled: Vec<bool> = specs.iter().map(|s| s.enabled).collect();
     let p = theme.palette();
     // The frame takes the width of the room, then the segments are laid out inside it
     let (frame, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), H_MD), egui::Sense::hover());
@@ -133,9 +130,7 @@ pub fn segmented_tabs(
             *selected = i;
         }
     }
-    let keys = input::take_group_keys(ui, responses.iter().any(Response::has_focus), true);
-    // Keys move the selection and the focus together
-    apply_group_keys(&responses, &keys, &enabled, selected);
+    // Electron's `.seg` is a row of buttons: Enter and Space press the focused one, arrow keys do nothing
     *selected != before
 }
 

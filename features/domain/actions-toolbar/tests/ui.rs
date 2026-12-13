@@ -372,9 +372,10 @@ fn the_quick_editor_adds_edits_and_cancels() {
     click(&mut h, "s-qt-add");
     // The overlay's texts and choices
     assert_eq!(label(&h, "s-qt-dialog"), "Add quick task");
-    assert_eq!(
-        label(&h, "s-qt-choose"),
-        "Choose the actions that this Quick Task menu item should run."
+    // The subtitle is part of the card's head (`HeadContent`), so it is found by its text, not by an id
+    assert!(
+        h.query_by_label("Choose the actions that this Quick Task menu item should run.")
+            .is_some()
     );
     assert_eq!(
         label(&h, "s-qt-name-hint"),

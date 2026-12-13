@@ -17,9 +17,10 @@ use sx_settings_model::build::words;
 use sx_settings_model::{Choice, Control};
 use sx_sharex_json::{Object, Value};
 use sx_ui_kit::a11y::make_id;
+use sx_ui_kit::icons::Icon;
 use sx_ui_kit::widgets::{
-    ButtonVariant, DialogButton, DialogSpec, ListItem, MessageDialogSpec, MessageKind, TextFieldSpec,
-    TextKind, ToggleKind, button, dialog, form_row, list_box, message_dialog, text_field, toggle,
+    ButtonVariant, ConfirmButton, ConfirmSpec, ListItem, OverlayCardSpec, TextFieldSpec, TextKind, TileTone,
+    ToggleKind, button, confirm_dialog, form_row, list_box, overlay_card, text_field, toggle,
 };
 
 /// The editor a custom control names.
@@ -792,52 +793,67 @@ pub fn render_overlay(ui: &mut Ui, draw: &TaskDraw<'_>, state: &mut TaskState) -
     }
 }
 
-/// The dialog frame shared by the overlays: Cancel and Save in the footer; `Some(true)` = Save, `Some(false)` = Cancel.
+/// The dialog frame shared by the overlays (`settings/task/editors.tsx:169/292/364`): 520 wide, a tile with the title and the subtitle and
+/// a ghost close `x`, the body, and a footer with Cancel then the primary Save; `Some(true)` = Save, `Some(false)` = Cancel
+/// (Escape, a scrim press and the close button too).
 fn render_frame(
     ui: &mut Ui,
     draw: &TaskDraw<'_>,
     id: &str,
-    title: &str,
+    head: (&str, Icon, &str),
     body: impl FnOnce(&mut Ui),
 ) -> Option<bool> {
-    let spec = DialogSpec {
+    let (title, icon, subtitle) = head;
+    let close = draw.i18n.tr("wf-task-close");
+    let spec = OverlayCardSpec {
         id: &make_id(&[id]),
         title,
         width: 520.0,
+        icon,
+        tone: TileTone::Accent,
+        subtitle: Some(subtitle),
+        head: true,
+        close_id: Some(&make_id(&[id, "close"])),
+        close_label: &close,
         dismissable: true,
         role: egui::accesskit::Role::Dialog,
         child_focus: false,
     };
-    let outcome = dialog(ui.ctx(), draw.theme, &spec, |ui| {
-        ui.heading(title);
-        body(ui);
-        ui.horizontal(|ui| {
-            let cancel = button(
-                ui,
-                draw.theme,
-                &make_id(&[id, "cancel"]),
-                &draw.i18n.tr("wf-task-cancel"),
-                ButtonVariant::Default,
-                false,
-                true,
-            );
-            let save = button(
-                ui,
-                draw.theme,
-                &make_id(&[id, "save"]),
-                &draw.i18n.tr("wf-task-save"),
-                ButtonVariant::Default,
-                true,
-                true,
-            );
-            (cancel.clicked(), save.clicked())
-        })
-        .inner
-    });
-    let (cancel, save) = outcome.inner;
-    // Save wins over Cancel; Escape cancels
+    let outcome = overlay_card(
+        ui.ctx(),
+        draw.theme,
+        &spec,
+        |ui, _| body(ui),
+        |ui, _| render_frame_footer(ui, draw, id),
+    );
+    let (cancel, save) = outcome.foot;
+    // Save wins over Cancel; Escape, a scrim press and the head's close cancel
     save.then_some(true)
-        .or((cancel || outcome.cancelled).then_some(false))
+        .or((cancel || outcome.close || outcome.cancelled).then_some(false))
+}
+
+/// The footer: Cancel then the primary Save, laid out right to left; returns `(cancel, save)`.
+fn render_frame_footer(ui: &mut Ui, draw: &TaskDraw<'_>, id: &str) -> (bool, bool) {
+    // The right-most button is added first
+    let save = button(
+        ui,
+        draw.theme,
+        &make_id(&[id, "save"]),
+        &draw.i18n.tr("wf-task-save"),
+        ButtonVariant::Default,
+        true,
+        true,
+    );
+    let cancel = button(
+        ui,
+        draw.theme,
+        &make_id(&[id, "cancel"]),
+        &draw.i18n.tr("wf-task-cancel"),
+        ButtonVariant::Default,
+        false,
+        true,
+    );
+    (cancel.clicked(), save.clicked())
 }
 
 /// A text member edited in place.
@@ -894,7 +910,8 @@ fn render_program_overlay(
 ) -> Vec<TaskAction> {
     let mut draft = program.clone();
     let title = draw.i18n.tr(&get_program_title(index));
-    let result = render_frame(ui, draw, "s-set-02a", &title, |ui| {
+    let subtitle = draw.i18n.tr("wf-task-program-subtitle");
+    let result = render_frame(ui, draw, "s-set-02a", (&title, Icon::Terminal, &subtitle), |ui| {
         edit_member(ui, draw, &mut draft, "Name", "program", "name");
         // The error of the offending box sits under it
         if error == Some(ProgramError::Name) {
@@ -979,19 +996,26 @@ fn render_watch_overlay(
 ) -> Vec<TaskAction> {
     let mut draft = watch.clone();
     let title = draw.i18n.tr(&get_watch_title(index));
-    let result = render_frame(ui, draw, "s-set-02b", &title, |ui| {
-        edit_member(ui, draw, &mut draft, "FolderPath", "watch", "folder");
-        edit_member(ui, draw, &mut draft, "Filter", "watch", "filter");
-        edit_flag(ui, draw, &mut draft, "IncludeSubdirectories", "watch", "subdirs");
-        edit_flag(
-            ui,
-            draw,
-            &mut draft,
-            "MoveFilesToScreenshotsFolder",
-            "watch",
-            "move",
-        );
-    });
+    let subtitle = draw.i18n.tr("wf-task-watch-subtitle");
+    let result = render_frame(
+        ui,
+        draw,
+        "s-set-02b",
+        (&title, Icon::FolderSearch, &subtitle),
+        |ui| {
+            edit_member(ui, draw, &mut draft, "FolderPath", "watch", "folder");
+            edit_member(ui, draw, &mut draft, "Filter", "watch", "filter");
+            edit_flag(ui, draw, &mut draft, "IncludeSubdirectories", "watch", "subdirs");
+            edit_flag(
+                ui,
+                draw,
+                &mut draft,
+                "MoveFilesToScreenshotsFolder",
+                "watch",
+                "move",
+            );
+        },
+    );
     state.overlay = Some(Overlay::Watch {
         path: path.clone(),
         index,
@@ -1051,7 +1075,8 @@ fn render_buttons_overlay(
 ) -> Vec<TaskAction> {
     let mut next = (draft.clone(), selected, adding);
     let title = draw.i18n.tr("wf-task-buttons-title");
-    let result = render_frame(ui, draw, "s-set-02c", &title, |ui| {
+    let subtitle = draw.i18n.tr("wf-task-buttons-hint");
+    let result = render_frame(ui, draw, "s-set-02c", (&title, Icon::Bell, &subtitle), |ui| {
         next = render_buttons_body(ui, draw, &draft, selected, adding);
     });
     state.overlay = Some(Overlay::Buttons {
@@ -1190,28 +1215,36 @@ fn render_approve(
     );
     let cancel = draw.i18n.tr("wf-task-cancel");
     let allow = draw.i18n.tr("wf-task-approve-allow");
+    // RF-24 has no Electron counterpart (a labelled addition, `handoffs/R5-14.md`); it uses the confirmation pattern: 480 wide, a
+    // warning tile, Cancel then the primary Allow, Escape answers Cancel
     let buttons = [
-        DialogButton {
+        ConfirmButton {
             id: &make_id(&["approve", "cancel"]),
             label: &cancel,
-            primary: false,
+            variant: ButtonVariant::Default,
+            icon: None,
         },
-        DialogButton {
+        ConfirmButton {
             id: &make_id(&["approve", "allow"]),
             label: &allow,
-            primary: true,
+            variant: ButtonVariant::Primary,
+            icon: None,
         },
     ];
-    let spec = MessageDialogSpec {
+    let spec = ConfirmSpec {
         id: &make_id(&["approve", "dialog"]),
         title: &draw.i18n.tr("wf-task-approve-title"),
         message: &message,
-        kind: MessageKind::Warning,
+        icon: Icon::TriangleAlert,
+        tone: TileTone::Warning,
+        width: 480.0,
+        size: 13.0,
+        muted: false,
         buttons: &buttons,
-        default: 0,
         cancel: Some(0),
+        focus: None,
     };
-    let answer = message_dialog(ui.ctx(), draw.theme, &spec);
+    let answer = confirm_dialog(ui.ctx(), draw.theme, &spec);
     // Allow saves the list as the window asked; anything else keeps the old one
     match answer {
         Some(1) => finish_with(state, TaskAction::Approved { path, value: list }),

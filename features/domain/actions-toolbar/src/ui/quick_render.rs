@@ -5,7 +5,8 @@ use super::widgets::{Look, render_button, render_check, render_icon_button, rend
 use egui::Ui;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::widgets::{
-    DialogButton, DialogSpec, ListItem, MessageDialogSpec, MessageKind, dialog, list_box, message_dialog,
+    ButtonVariant, ConfirmButton, ConfirmSpec, ListItem, OverlayCardSpec, TileTone, confirm_dialog, list_box,
+    overlay_card,
 };
 
 /// Everything the editor is drawn with.
@@ -138,8 +139,6 @@ fn render_columns(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<QuickAction>, d: &
 
 /// The contents of the item editor.
 fn render_draft_body(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<QuickAction>, d: &DraftView) {
-    render_text(ui, &draw.look, "s-qt-dialog-title", &d.title);
-    render_text(ui, &draw.look, "s-qt-choose", &d.subtitle);
     render_input(
         ui,
         &draw.look,
@@ -149,75 +148,96 @@ fn render_draft_body(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<QuickAction>, d
         QuickAction::Name,
     );
     render_text(ui, &draw.look, "s-qt-name-hint", &d.name_hint);
-    // The two long columns scroll inside the overlay
-    egui::ScrollArea::vertical()
-        .max_height(440.0)
-        .show(ui, |ui| render_columns(ui, draw, out, d));
-    ui.horizontal(|ui| {
-        render_button(
-            ui,
-            &draw.look,
-            out,
-            "s-qt-cancel",
-            &d.buttons[0],
-            QuickAction::Cancel,
-            false,
-            true,
-        );
-        render_button(
-            ui,
-            &draw.look,
-            out,
-            "s-qt-save",
-            &d.buttons[1],
-            QuickAction::Save,
-            true,
-            true,
-        );
-    });
+    // The card's body scrolls when the two columns are taller than the window
+    render_columns(ui, draw, out, d);
 }
 
-/// The item editor overlay.
+/// The footer of the item editor (`quick-task-editor.tsx:108`): Cancel then the primary Save, laid out right to left.
+fn render_draft_footer(ui: &mut Ui, draw: &Draw<'_>, d: &DraftView) -> Vec<QuickAction> {
+    let mut out = Vec::new();
+    // The right-most button is added first
+    render_button(
+        ui,
+        &draw.look,
+        &mut out,
+        "s-qt-save",
+        &d.buttons[1],
+        QuickAction::Save,
+        true,
+        true,
+    );
+    render_button(
+        ui,
+        &draw.look,
+        &mut out,
+        "s-qt-cancel",
+        &d.buttons[0],
+        QuickAction::Cancel,
+        false,
+        true,
+    );
+    out
+}
+
+/// The item editor overlay (`quick-task-editor.tsx:103`): 560 wide, a `zap` tile with the title and the subtitle, the columns,
+/// and a footer with Cancel and Save; Escape and a press on the scrim drop the draft.
 fn render_draft(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<QuickAction>, d: &DraftView) {
-    let spec = DialogSpec {
+    let spec = OverlayCardSpec {
         id: "s-qt-dialog",
         title: &d.title,
         width: 560.0,
+        icon: Icon::Zap,
+        tone: TileTone::Accent,
+        subtitle: Some(&d.subtitle),
+        head: true,
+        close_id: None,
+        close_label: "",
         dismissable: true,
         role: egui::accesskit::Role::Dialog,
         child_focus: false,
     };
-    let outcome = dialog(ui.ctx(), draw.look.theme, &spec, |ui| {
-        render_draft_body(ui, draw, out, d)
-    });
-    // Escape or a press on the scrim drops the draft
+    let outcome = overlay_card(
+        ui.ctx(),
+        draw.look.theme,
+        &spec,
+        |ui, _| render_draft_body(ui, draw, out, d),
+        |ui, _| render_draft_footer(ui, draw, d),
+    );
+    // The footer's answers come after the body's; Escape or a press on the scrim drops the draft
+    out.extend(outcome.foot);
     out.extend(outcome.cancelled.then_some(QuickAction::Cancel));
 }
 
-/// The reset confirmation.
+/// The reset confirmation (`quick-task-editor.tsx:131`): 420 wide, a warning tile, Cancel then the primary Reset, Escape answers Cancel.
 fn render_confirm(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<QuickAction>, c: &ConfirmView) {
     let buttons = [
-        DialogButton {
+        ConfirmButton {
             id: "s-qt-confirm-cancel",
             label: &c.buttons[0],
-            primary: false,
+            variant: ButtonVariant::Default,
+            icon: None,
         },
-        DialogButton {
+        ConfirmButton {
             id: "s-qt-confirm-reset",
             label: &c.buttons[1],
-            primary: true,
+            variant: ButtonVariant::Primary,
+            icon: None,
         },
     ];
-    let spec = MessageDialogSpec {
+    let spec = ConfirmSpec {
         id: "s-qt-confirm",
         title: &c.title,
         message: &c.text,
-        kind: MessageKind::Warning,
+        icon: Icon::TriangleAlert,
+        tone: TileTone::Warning,
+        width: 420.0,
+        size: 13.0,
+        muted: false,
         buttons: &buttons,
-        default: 0,
         cancel: Some(0),
+        focus: None,
     };
-    let picked = message_dialog(ui.ctx(), draw.look.theme, &spec);
+    let picked = confirm_dialog(ui.ctx(), draw.look.theme, &spec);
     // The pressed button decides
     out.extend(picked.map(QuickAction::from_confirm));
 }

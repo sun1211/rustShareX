@@ -3,11 +3,11 @@
 
 use super::look::ButtonVariant;
 use super::{
-    AutoCompleteSpec, ColorInputSpec, DialogButton, IconButtonSpec, MenuEntry, MenuItem, MenuKind,
-    MessageDialogSpec, MessageKind, NumberFieldSpec, RadioOption, SelectOption, SelectSpec, SliderSpec,
-    TabSpec, TextFieldSpec, TextKind, autocomplete, capsule, color_input, context_menu, icon_button,
-    labeled_switch_row, menu_list, message_dialog, number_field, radio, radio_group, select, separator,
-    slider, tabs, text_field, virtual_list,
+    AutoCompleteSpec, ColorInputSpec, ConfirmButton, ConfirmSpec, IconButtonSpec, MenuEntry, MenuItem,
+    MenuKind, NumberFieldSpec, RadioOption, SelectOption, SelectSpec, SliderSpec, TabSpec, TextFieldSpec,
+    TextKind, TileTone, autocomplete, capsule, color_input, confirm_dialog, context_menu, icon_button,
+    labeled_switch_row, menu_list, number_field, radio, radio_group, select, separator, slider, tabs,
+    text_field, virtual_list,
 };
 use crate::icons::{self, Icon};
 use crate::theme::{Accent, Mode, Theme};
@@ -1036,28 +1036,34 @@ fn context_menu_opens_and_picks() {
 
 // ------------------------------------------------------------------- Dialogs
 
-/// A two-button message dialog; the first button is the default and the second cancels.
-fn dialog_spec() -> MessageDialogSpec<'static> {
-    const BUTTONS: [DialogButton<'static>; 2] = [
-        DialogButton {
+/// A two-button confirmation; the first button has the focus when it opens and the second cancels.
+fn dialog_spec() -> ConfirmSpec<'static> {
+    const BUTTONS: [ConfirmButton<'static>; 2] = [
+        ConfirmButton {
             id: "s-d-ok",
             label: "OK",
-            primary: true,
+            variant: ButtonVariant::Primary,
+            icon: None,
         },
-        DialogButton {
+        ConfirmButton {
             id: "s-d-cancel",
             label: "Cancel",
-            primary: false,
+            variant: ButtonVariant::Default,
+            icon: None,
         },
     ];
-    MessageDialogSpec {
+    ConfirmSpec {
         id: "s-dialog",
         title: "Delete file",
         message: "Really delete?",
-        kind: MessageKind::Warning,
+        icon: Icon::TriangleAlert,
+        tone: TileTone::Warning,
+        width: 440.0,
+        size: 13.0,
+        muted: false,
         buttons: &BUTTONS,
-        default: 0,
         cancel: Some(1),
+        focus: Some(0),
     }
 }
 
@@ -1066,7 +1072,7 @@ fn dialog_harness<'a>() -> Harness<'a, Vec<usize>> {
     Harness::new_ui_state(
         |ui, picked: &mut Vec<usize>| {
             let theme = setup(ui);
-            picked.extend(message_dialog(ui.ctx(), &theme, &dialog_spec()));
+            picked.extend(confirm_dialog(ui.ctx(), &theme, &dialog_spec()));
         },
         Vec::new(),
     )
@@ -1099,11 +1105,11 @@ fn dialog_click() {
     assert_eq!(harness.state(), &vec![1]);
 }
 
-/// Covers: [F-WIDGETS-DIALOG] Enter presses the default button and Escape the cancel button.
+/// Covers: [F-WIDGETS-DIALOG] Enter presses the focused button and Escape the cancel button.
 /// Ports: R5-05 primitives#22 primitives#24
 #[test]
 fn dialog_keyboard() {
-    // Enter maps to the default button and Escape to the cancel button
+    // Enter maps to the focused button (the first one here) and Escape to the cancel button
     let mut harness = dialog_harness();
     harness.run();
     harness.key_press(Key::Enter);

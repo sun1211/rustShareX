@@ -9,8 +9,8 @@ use crate::a11y;
 use crate::icons::Icon;
 use crate::theme::Theme;
 use crate::theme::generated::{
-    H_MD, ICON_MD, ICON_XL, RADIUS_LG, RADIUS_MD, RADIUS_PILL, SETTINGS_NAV_W, SPACE_4, SPACE_6, SPACE_8,
-    SPACE_10, SPACE_12, SPACE_16, TILE,
+    H_MD, ICON_MD, ICON_XL, RADIUS_LG, RADIUS_MD, RADIUS_PILL, RADIUS_SM, SETTINGS_NAV_W, SPACE_4, SPACE_6,
+    SPACE_8, SPACE_10, SPACE_12, SPACE_16, TILE,
 };
 use egui::{
     Color32, FontId, InnerResponse, Margin, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, UiBuilder,
@@ -91,7 +91,7 @@ pub fn radio_sized(
     let galley = ui
         .painter()
         .layout_no_wrap(label.to_owned(), get_label_font(), Color32::PLACEHOLDER);
-    let size = Vec2::new(16.0 + SPACE_8 + galley.size().x, height);
+    let size = Vec2::new(16.0 + SPACE_10 + galley.size().x, height);
     let (rect, response) = ui.allocate_exact_size(size, look::get_sense(enabled));
     response.widget_info(|| WidgetInfo::selected(accesskit::Role::RadioButton, enabled, selected, label));
     let interaction = look::get_interaction(&response, enabled);
@@ -99,12 +99,13 @@ pub fn radio_sized(
     // Ring, inner dot, label, focus ring
     let centre = Pos2::new(rect.left() + 8.0, rect.center().y);
     let painter = ui.painter();
-    painter.circle(centre, 7.5, theme.palette().bg_inset, Stroke::new(1.0, ring));
+    // `.radio .box`: 16 px, a 1.5 px ring inside the edge, the control fill; `.radio.on .box::after` is an 8 px dot
+    painter.circle(centre, 7.25, theme.palette().control_bg, Stroke::new(1.5, ring));
     painter.circle_filled(centre, 4.0, dot);
     painter.circle_stroke(centre, 9.5, look::get_focus_stroke(theme, interaction.focused));
     painter.galley(
         Pos2::new(
-            rect.left() + 16.0 + SPACE_8,
+            rect.left() + 16.0 + SPACE_10,
             rect.center().y - galley.size().y / 2.0,
         ),
         galley,
@@ -184,7 +185,7 @@ pub fn capsule(ui: &mut Ui, theme: &Theme, id: &str, text: &str) -> Response {
     let (fill, fg) = look::get_capsule_look(theme);
     let galley = ui
         .painter()
-        .layout_no_wrap(text.to_owned(), FontId::proportional(12.0), fg);
+        .layout_no_wrap(text.to_owned(), crate::fonts::font(12.0, 500), fg);
     let size = Vec2::new(galley.size().x + 2.0 * SPACE_8, 20.0);
     let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
     response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Group, true, text));
@@ -246,7 +247,12 @@ pub fn labeled_switch_row(
     *on = look::get_toggled(*on, response.clicked());
     let value = *on;
     response.widget_info(|| WidgetInfo::selected(accesskit::Role::Switch, enabled, value, label));
-    let look = look::get_toggle_look(theme, value, look::get_interaction(&response, enabled));
+    let look = look::get_toggle_look(
+        theme,
+        ToggleKind::Switch,
+        value,
+        look::get_interaction(&response, enabled),
+    );
     // Texts at the left, the track vertically centred at the right
     let painter = ui.painter();
     painter.galley(Pos2::new(rect.left(), rect.top() + SPACE_8), title, look.text);
@@ -361,7 +367,7 @@ pub fn form_row<R>(
         // The label wraps inside its column; the row centres the label's box on the control
         let galley = ui
             .painter()
-            .layout(label.to_owned(), get_label_font(), ink, column);
+            .layout(label.to_owned(), crate::fonts::font(13.0, 500), ink, column);
         let (rect, _) = ui.allocate_exact_size(Vec2::new(column, galley.size().y), Sense::hover());
         ui.painter().galley(rect.min, galley, ink);
         add_control(ui)
@@ -437,7 +443,7 @@ pub fn page_title(ui: &mut Ui, theme: &Theme, icon: Icon, title: &str) -> Respon
         .paint_at(ui, glyph);
     let galley = ui
         .painter()
-        .layout_no_wrap(title.to_owned(), FontId::proportional(TITLE_FONT), p.text);
+        .layout_no_wrap(title.to_owned(), crate::fonts::font(TITLE_FONT, 600), p.text);
     let at = Pos2::new(
         rect.left() + TITLE_ICON + TITLE_GAP,
         rect.center().y - galley.size().y / 2.0,
@@ -456,7 +462,11 @@ pub fn panel_head<R>(
 ) -> InnerResponse<R> {
     let p = theme.palette();
     ui.horizontal(|ui| {
-        let response = ui.label(egui::RichText::new(title).strong().color(p.text));
+        let response = ui.label(
+            egui::RichText::new(title)
+                .family(crate::fonts::weight_family(600))
+                .color(p.text),
+        );
         response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Heading, true, title));
         a11y::annotate(ui.ctx(), &response, id);
         // Trailing content is right-aligned
@@ -540,7 +550,11 @@ pub fn empty_block(
         ui.add_space(SPACE_16);
         ui.add(icon.image(40.0).tint(p.text_tertiary));
         ui.add_space(SPACE_8);
-        ui.label(egui::RichText::new(title).strong().color(p.text));
+        ui.label(
+            egui::RichText::new(title)
+                .family(crate::fonts::weight_family(600))
+                .color(p.text),
+        );
         ui.label(egui::RichText::new(description).color(p.text_secondary));
         ui.add_space(SPACE_4);
     })
@@ -568,13 +582,28 @@ const RULE_LINE: f32 = 2.0;
 /// Total height of a rule: space, line, space.
 const RULE_H: f32 = 13.0;
 
-/// A rounded square of the accent tint with an accent glyph (window headings, share logo background).
+/// The corner radius and the glyph size of a tile of `size` px: `.tile` (44 px: radius 8, glyph 22) and `.tile.sm` (32 px: radius 6,
+/// glyph 16) of the design.
+pub(super) fn get_tile_metrics(size: f32) -> (f32, f32) {
+    // The small tile is the one that is not wider than 32 px
+    if size <= SMALL_TILE {
+        (RADIUS_SM, 16.0)
+    } else {
+        (RADIUS_MD, 22.0)
+    }
+}
+
+/// The side of `.tile.sm`.
+const SMALL_TILE: f32 = 32.0;
+
+/// A rounded square of the accent tint with an accent glyph (`.tile`: window headings, the head of a popup); `size` is 44 or 32.
 pub fn icon_tile(ui: &mut Ui, theme: &Theme, icon: Icon, size: f32) -> Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
-    // Tinted square, glyph at 40% of the side in the accent colour
-    ui.painter().rect_filled(rect, RADIUS_LG, theme.accent.subtle);
-    let glyph = Rect::from_center_size(rect.center(), Vec2::splat(size * 0.45));
-    icon.image(size * 0.45)
+    // Tinted square, glyph centred in the accent colour
+    let (radius, glyph_size) = get_tile_metrics(size);
+    ui.painter().rect_filled(rect, radius, theme.accent.subtle);
+    let glyph = Rect::from_center_size(rect.center(), Vec2::splat(glyph_size));
+    icon.image(glyph_size)
         .tint(theme.accent.start)
         .paint_at(ui, glyph);
     response
@@ -607,7 +636,12 @@ pub fn heading_block(
         ui.add_space(SPACE_4);
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = SPACE_8;
-            ui.label(egui::RichText::new(title).size(18.0).strong().color(p.text));
+            ui.label(
+                egui::RichText::new(title)
+                    .size(18.0)
+                    .family(crate::fonts::weight_family(600))
+                    .color(p.text),
+            );
             ui.label(
                 egui::RichText::new(description)
                     .size(13.0)

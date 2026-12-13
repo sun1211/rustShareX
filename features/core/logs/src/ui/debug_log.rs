@@ -6,10 +6,10 @@
 use egui::{Ui, accesskit};
 use sx_kernel::i18n::I18n;
 use sx_ui_kit::a11y::describe_ui;
+use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::widgets::{
-    ButtonVariant, DialogButton, MessageDialogSpec, MessageKind, TextAreaSpec, button, message_dialog,
-    text_area,
+    ButtonVariant, ConfirmButton, ConfirmSpec, TextAreaSpec, TileTone, button, confirm_dialog, text_area,
 };
 
 /// What the user did in the window.
@@ -133,8 +133,6 @@ fn render_footer(ui: &mut Ui, draw: &DebugLogDraw<'_>) -> Option<DebugLogAction>
 
 /// The index of a confirmation button in the dialog.
 const CANCEL: usize = 0;
-/// The Upload button.
-const UPLOAD: usize = 1;
 
 /// The action of a confirmation button.
 fn get_confirm_action(index: usize) -> DebugLogAction {
@@ -145,35 +143,42 @@ fn get_confirm_action(index: usize) -> DebugLogAction {
     }
 }
 
-/// The "Upload debug log?" dialog with the private-information warning.
+/// The "Upload debug log?" dialog with the private-information warning (`app-windows/debug-log.tsx` `renderUploadConfirm`):
+/// 440 wide, a warning tile, Cancel then the primary Upload with the cloud icon, Escape answers Cancel.
 fn render_confirm(ui: &mut Ui, draw: &DebugLogDraw<'_>) -> Option<DebugLogAction> {
-    // The texts first, then the two buttons (Cancel is the Esc answer, Upload the default)
+    // The texts first, then the two answers (Cancel is the Esc answer, Upload the primary one)
     let title = draw.i18n.tr("debuglog-upload-prompt");
     let message = draw.i18n.tr("debuglog-upload-warning");
     let cancel = draw.i18n.tr("debuglog-cancel");
     let upload = draw.i18n.tr("debuglog-upload-confirm");
     let buttons = [
-        DialogButton {
+        ConfirmButton {
             id: "s-debuglog-upload-cancel",
             label: &cancel,
-            primary: false,
+            variant: ButtonVariant::Default,
+            icon: None,
         },
-        DialogButton {
+        ConfirmButton {
             id: "s-debuglog-upload-confirm",
             label: &upload,
-            primary: true,
+            variant: ButtonVariant::Primary,
+            icon: Some(Icon::CloudUpload),
         },
     ];
-    let spec = MessageDialogSpec {
+    let spec = ConfirmSpec {
         id: "s-debuglog-upload-dialog",
         title: &title,
         message: &message,
-        kind: MessageKind::Warning,
+        icon: Icon::TriangleAlert,
+        tone: TileTone::Warning,
+        width: 440.0,
+        size: 13.0,
+        muted: false,
         buttons: &buttons,
-        default: UPLOAD,
         cancel: Some(CANCEL),
+        focus: None,
     };
-    message_dialog(ui.ctx(), draw.theme, &spec).map(get_confirm_action)
+    confirm_dialog(ui.ctx(), draw.theme, &spec).map(get_confirm_action)
 }
 
 /// The confirmation while it is open, nothing otherwise.

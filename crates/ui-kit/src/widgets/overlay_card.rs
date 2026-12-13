@@ -10,8 +10,8 @@ use crate::icons::Icon;
 use crate::theme::Theme;
 use crate::theme::generated::{H_MD, RADIUS_LG, RADIUS_MD, TILE};
 use egui::{
-    Align, Align2, Color32, Context, CornerRadius, FontId, Frame, Id, Layout, Margin, Pos2, Rect, ScrollArea,
-    Sense, Shadow, Ui, UiBuilder, Vec2, accesskit,
+    Align, Color32, Context, CornerRadius, Frame, Id, Layout, Margin, Pos2, Rect, ScrollArea, Sense, Ui,
+    UiBuilder, Vec2, accesskit,
 };
 
 /// The card's own border, outside its content.
@@ -48,8 +48,14 @@ const BODY_MIN: f32 = 80.0;
 pub enum TileTone {
     /// The accent colour (`.tile`).
     Accent,
+    /// The success colour (`.tile.success`).
+    Success,
     /// The warning colour (`.tile.warning`), for a question about something that cannot be undone.
     Warning,
+    /// The error colour (`.tile.error`).
+    Error,
+    /// A neutral grey (`.tile.neutral`).
+    Neutral,
 }
 
 /// What an overlay card shows.
@@ -65,6 +71,10 @@ pub struct OverlayCardSpec<'a> {
     pub icon: Icon,
     /// The tint of the tile.
     pub tone: TileTone,
+    /// The line under the title (`.dlg-head .s`: 13 px, secondary); `None` draws the title alone.
+    pub subtitle: Option<&'a str>,
+    /// Whether the head (tile, title and subtitle) is drawn; the operation dialogs of the editor have none.
+    pub head: bool,
     /// Stable id of the close button at the head's right end; `None` draws no such button (the prompts).
     pub close_id: Option<&'a str>,
     /// Accessible name and tooltip of the close button.
@@ -97,6 +107,12 @@ fn get_head_height() -> f32 {
     HEAD_TOP + TILE + HEAD_BOTTOM
 }
 
+/// The height the head takes in a card: none when the card has no head.
+fn get_card_head_height(head: bool) -> f32 {
+    // The editor's operation dialogs start straight with the body
+    if head { get_head_height() } else { 0.0 }
+}
+
 /// The height of the footer bar: a 1 px border, 12 px of padding either side of the 34 px buttons (59 px).
 fn get_foot_height() -> f32 {
     BORDER + FOOT_PAD_Y + H_MD + FOOT_PAD_Y
@@ -104,38 +120,51 @@ fn get_foot_height() -> f32 {
 
 /// The most height the body may take in a window `window` high: what the scrim leaves of it less the head, the footer and
 /// the card's border, but never less than [`BODY_MIN`].
-fn get_body_max_height(window: f32) -> f32 {
-    (window - 2.0 * SCRIM_PAD - 2.0 * BORDER - get_head_height() - get_foot_height()).max(BODY_MIN)
+fn get_body_max_height(window: f32, head: f32) -> f32 {
+    (window - 2.0 * SCRIM_PAD - 2.0 * BORDER - head - get_foot_height()).max(BODY_MIN)
 }
 
-/// The fill and the glyph colour of the tile.
+/// The fill and the glyph colour of the tile (`sharex-design.html:240-246`, `:366`).
 fn get_tile_colors(theme: &Theme, tone: TileTone) -> (Color32, Color32) {
     let p = theme.palette();
-    // `.tile` is the accent over its subtle fill, `.tile.warning` the warning colour at 16 %
+    // `.tile` is the accent over its subtle fill; the status tiles are their colour at 15-16 %; neutral is a grey tile
     match tone {
         TileTone::Accent => (theme.accent.subtle, theme.accent.start),
+        TileTone::Success => (p.success.gamma_multiply(0.15), p.success),
         TileTone::Warning => (p.warning.gamma_multiply(0.16), p.warning),
+        TileTone::Error => (p.error.gamma_multiply(0.15), p.error),
+        TileTone::Neutral => (p.control_pressed, p.text_secondary),
     }
 }
 
-/// The look of the card: no inner margin (the head, body and footer pad themselves), the strong border and the large shadow
-/// (`--sx-shadow-lg`, lighter on the light theme).
+/// The look of the card: no inner margin (the head, body and footer pad themselves), the strong border and `--sx-shadow-lg`.
 fn get_card_look(theme: &Theme) -> CardLook {
-    // The dark theme's shadow is deeper
-    let alpha = if theme.is_dark() { 110 } else { 56 };
     CardLook {
         margin: Margin::ZERO,
         border: theme.palette().border_strong,
-        shadow: Shadow {
-            offset: [0, 16],
-            blur: 40,
-            spread: 0,
-            color: Color32::from_black_alpha(alpha),
-        },
+        shadow: crate::shadow::get_frame_shadow(crate::shadow::get_shadow_token(
+            theme,
+            crate::shadow::Elevation::Lg,
+        )),
     }
 }
 
-/// Paints the head's tile and title and, when asked for, the close button; true when the close button was pressed.
+/// Height of the title line (`.dlg-head .t { line-height: 24px }`) and the gap to the subtitle (`.s { margin-top: 2px }`).
+const TITLE_LINE: f32 = 24.0;
+/// The gap between the title and the subtitle.
+const SUBTITLE_GAP: f32 = 2.0;
+/// The size of the subtitle (`.dlg-head .s`).
+const SUBTITLE_SIZE: f32 = 13.0;
+
+/// One text of the head as a real label, so that it is in the accessibility tree; it is cut at the right edge of `at` instead of
+/// wrapping, and starts at its left edge (`ui.put` would centre it).
+fn render_head_text(ui: &mut Ui, at: Rect, text: egui::RichText) {
+    // A child ui places the label without moving the head's cursor
+    let mut child = ui.new_child(UiBuilder::new().max_rect(at));
+    child.add(egui::Label::new(text).truncate());
+}
+
+/// Paints the head's tile, title and subtitle and, when asked for, the close button; true when the close button was pressed.
 fn render_head(ui: &mut Ui, theme: &Theme, spec: &OverlayCardSpec<'_>, width: f32) -> bool {
     let p = theme.palette();
     let (head, _) = ui.allocate_exact_size(Vec2::new(width, get_head_height()), Sense::hover());
@@ -147,15 +176,44 @@ fn render_head(ui: &mut Ui, theme: &Theme, spec: &OverlayCardSpec<'_>, width: f3
         .image(TILE_GLYPH)
         .tint(glyph)
         .paint_at(ui, Rect::from_center_size(tile.center(), Vec2::splat(TILE_GLYPH)));
-    // The title: 14 px after the tile, on the tile's middle line
-    ui.painter().text(
-        Pos2::new(tile.right() + TILE_GAP, tile.center().y),
-        Align2::LEFT_CENTER,
-        spec.title,
-        FontId::proportional(TITLE_SIZE),
-        p.text,
+    // The text column: 14 px after the tile, as wide as the room up to the close button's side
+    let left = tile.right() + TILE_GAP;
+    let room = (head.right() - SIDE - H_MD - left).max(0.0);
+    // The title alone sits on the tile's middle line; with a subtitle the two lines fill the tile's height
+    let title_top = get_title_top(tile, spec.subtitle.is_some());
+    let title_rect = Rect::from_min_size(Pos2::new(left, title_top), Vec2::new(room, TITLE_LINE));
+    render_head_text(
+        ui,
+        title_rect,
+        egui::RichText::new(spec.title)
+            .font(crate::fonts::font(TITLE_SIZE, 600))
+            .color(p.text),
     );
+    // The subtitle under it
+    spec.subtitle.iter().for_each(|text| {
+        let at = Rect::from_min_size(
+            Pos2::new(left, title_top + TITLE_LINE + SUBTITLE_GAP),
+            Vec2::new(room, SUBTITLE_SIZE + 5.0),
+        );
+        render_head_text(
+            ui,
+            at,
+            egui::RichText::new(*text)
+                .font(crate::fonts::font(SUBTITLE_SIZE, 400))
+                .color(p.text_secondary),
+        );
+    });
     render_close(ui, theme, spec, tile, head.right())
+}
+
+/// The top of the title line: centred on the tile, or at the tile's top when a subtitle follows (24 + 2 + 18 = 44 px).
+fn get_title_top(tile: Rect, has_subtitle: bool) -> f32 {
+    // With a subtitle the two lines are as tall as the tile
+    if has_subtitle {
+        tile.top()
+    } else {
+        tile.center().y - TITLE_LINE / 2.0
+    }
 }
 
 /// The ghost close button at the right end of the head (20 px from the edge, on the tile's middle line); true when pressed.
@@ -255,6 +313,16 @@ fn render_foot<F>(
     foot(&mut child, opened)
 }
 
+/// The head of a card that has one; a card without a head draws nothing and nothing was pressed.
+fn render_card_head(ui: &mut Ui, theme: &Theme, spec: &OverlayCardSpec<'_>, width: f32) -> bool {
+    // The editor's operation dialogs have no head
+    if spec.head {
+        render_head(ui, theme, spec, width)
+    } else {
+        false
+    }
+}
+
 /// Draws the card: the head, the body (`body`) and the footer (`foot`, laid out right to left); both closures are told whether the
 /// card just opened (to give a default button the focus). Focus moves in on open, Tab stays inside, Escape and a press on the
 /// scrim cancel when allowed.
@@ -276,11 +344,11 @@ pub fn overlay_card<B, F>(
         role: spec.role,
         child_focus: spec.child_focus,
     };
-    let max = get_body_max_height(ctx.content_rect().height());
+    let max = get_body_max_height(ctx.content_rect().height(), get_card_head_height(spec.head));
     let shown = show_modal(ctx, theme, &dialog, &get_card_look(theme), |ui| {
         // The head, the body and the footer touch each other: they pad themselves
         ui.spacing_mut().item_spacing = Vec2::ZERO;
-        let close = render_head(ui, theme, spec, width);
+        let close = render_card_head(ui, theme, spec, width);
         let body = render_body(ui, width, max, opened, body);
         let foot = render_foot(ui, theme, width, opened, foot);
         (body, foot, close)
@@ -312,8 +380,10 @@ mod tests {
     /// the head and the footer leave 700 - 40 - 2 - 68 - 59 = 531 px; a tiny window still leaves 80.
     #[test]
     fn the_body_cap_follows_the_window_height() {
-        assert_eq!(get_body_max_height(700.0), 531.0);
-        assert_eq!(get_body_max_height(100.0), 80.0);
+        assert_eq!(get_body_max_height(700.0, get_head_height()), 531.0);
+        assert_eq!(get_body_max_height(100.0, get_head_height()), 80.0);
+        // Without a head the body gets its 68 px too
+        assert_eq!(get_body_max_height(700.0, get_card_head_height(false)), 599.0);
     }
 
     /// Covers: [LAY-HIST] The warning tile is the warning colour at 16 % over a transparent fill, the accent tile the accent's subtle

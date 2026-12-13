@@ -19,7 +19,7 @@ mod tests;
 use crate::a11y;
 use crate::icons::Icon;
 use crate::theme::Theme;
-use crate::theme::generated::{H_MD, RADIUS_PILL, SPACE_8, SPACE_12};
+use crate::theme::generated::{H_MD, RADIUS_PILL, SPACE_10};
 use egui::{
     Color32, FontId, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2, WidgetInfo, accesskit,
 };
@@ -29,6 +29,7 @@ mod buttons;
 mod canvas;
 mod card_action;
 mod collections;
+mod confirm;
 mod dialog;
 mod fields;
 mod grid_list;
@@ -46,10 +47,8 @@ pub use collections::{
     ListBoxOut, ListItem, MenuEntry, MenuItem, MenuKind, SettingsNavSpec, TabSpec, ToolbarItem, context_menu,
     list_box, list_box_opening, menu_list, settings_navigation, tabs, toolbar, tree, virtual_list,
 };
-pub use dialog::{
-    DialogButton, DialogOutcome, DialogSpec, MessageDialogSpec, MessageKind, dialog, message_dialog,
-    window_frame,
-};
+pub use confirm::{ConfirmButton, ConfirmSpec, confirm_dialog};
+pub use dialog::{DialogOutcome, DialogSpec, popup_dialog, window_frame};
 pub use fields::{
     AutoCompleteSpec, ColorInputSpec, NumberFieldSpec, SelectOption, SelectSpec, SliderSpec, TextAreaSpec,
     TextFieldSpec, TextKind, autocomplete, autocomplete_icon, color_input, number_field, select, slider,
@@ -59,8 +58,8 @@ pub use grid_list::{GridListSpec, GridRow, grid_list};
 pub use logic::TreeNode;
 pub use overlay_card::{OverlayCardSpec, OverlayOutcome, TileTone, overlay_card};
 pub use pickers::{
-    ChoiceCell, ColorPanelOut, ColorPanelSpec, SWATCH_SIZE, Swatch, choice_grid, click_menu, color_panel,
-    swatch_row,
+    ChoiceCell, ColorPanelOut, ColorPanelSpec, OptionCard, SWATCH_SIZE, Swatch, choice_grid, click_menu,
+    color_panel, option_cards, swatch_row,
 };
 pub use segmented::{SegmentSpec, segmented_tabs};
 pub use surfaces::{
@@ -82,9 +81,14 @@ pub enum ToggleKind {
     Switch,
 }
 
-/// Font of control labels.
+/// Font of plain control labels: `.check`, `.radio`, list and menu rows are `font-weight: 400` at 13 px.
 fn get_label_font() -> FontId {
-    FontId::proportional(13.0)
+    crate::fonts::font(13.0, 400)
+}
+
+/// Font of a button, tab or segment: `.btn { font: 500 13px/1 }`.
+fn get_button_font() -> FontId {
+    crate::fonts::font(13.0, 500)
 }
 
 /// Accessibility role of a toggle kind.
@@ -100,7 +104,7 @@ fn get_toggle_role(kind: ToggleKind) -> accesskit::Role {
 fn get_toggle_size(kind: ToggleKind) -> Vec2 {
     // The switch track is a wide pill
     match kind {
-        ToggleKind::Switch => Vec2::new(32.0, 18.0),
+        ToggleKind::Switch => Vec2::new(34.0, 20.0),
         ToggleKind::Checkbox => Vec2::splat(16.0),
     }
 }
@@ -123,15 +127,12 @@ fn get_toggle_row_height(kind: ToggleKind) -> f32 {
     }
 }
 
-/// Where the knob sits inside the track of a switch, as (centre, radius).
+/// Where the knob sits inside the track of a switch, as (centre, radius): `.switch::after` is 14 px, at `left: 2px` (16 px
+/// when on) inside the 1 px border.
 fn get_knob(rect: Rect, on: bool) -> (Pos2, f32) {
-    let r = rect.height() / 2.0 - 3.0;
-    // Knob slides to the right when on
-    let x = if on {
-        rect.right() - r - 3.0
-    } else {
-        rect.left() + r + 3.0
-    };
+    let r = 7.0;
+    // Border 1 + left offset 2 (off) or 16 (on) + the radius
+    let x = rect.left() + 1.0 + if on { 16.0 } else { 2.0 } + r;
     (Pos2::new(x, rect.center().y), r)
 }
 
@@ -154,13 +155,14 @@ pub fn measure_button_width(ui: &Ui, label: &str) -> f32 {
     // The same measuring as the button itself
     let galley = ui
         .painter()
-        .layout_no_wrap(label.to_owned(), get_label_font(), Color32::PLACEHOLDER);
+        .layout_no_wrap(label.to_owned(), get_button_font(), Color32::PLACEHOLDER);
     get_button_width(galley.size().x, 0.0)
 }
 
 /// The width a button needs: its text plus the padding, but never less than `min_width`.
 pub fn get_button_width(text_width: f32, min_width: f32) -> f32 {
-    (text_width + 2.0 * SPACE_12).max(min_width)
+    // `.btn` has 14 px of padding and a 1 px border on each side
+    (text_width + 2.0 * (look::SPACE_14 + look::BUTTON_BORDER)).max(min_width)
 }
 
 /// Like [`button`], but at least `min_width` wide (equal-width columns, full-width option lists); the label stays
@@ -179,7 +181,7 @@ pub fn button_min_width(
     // Measure the label first so the button hugs its text
     let galley = ui
         .painter()
-        .layout_no_wrap(label.to_owned(), get_label_font(), Color32::PLACEHOLDER);
+        .layout_no_wrap(label.to_owned(), get_button_font(), Color32::PLACEHOLDER);
     let size = Vec2::new(get_button_width(galley.size().x, min_width), H_MD);
     let (rect, response) = ui.allocate_exact_size(size, look::get_sense(enabled));
     // Accessible name and enabled state
@@ -187,15 +189,18 @@ pub fn button_min_width(
     let look = look::get_button_look(theme, variant, active, look::get_interaction(&response, enabled));
     // Paint background, label and focus ring, then publish the stable id
     let painter = ui.painter();
-    painter.rect(
+    crate::gradient::render_fill(painter, rect, look::get_radius(), look.fill, look.gradient);
+    painter.rect_stroke(
         rect,
         look::get_radius(),
-        look.fill,
         Stroke::new(1.0, look.border),
         StrokeKind::Inside,
     );
     painter.galley(
-        Pos2::new(rect.left() + SPACE_12, rect.center().y - galley.size().y / 2.0),
+        Pos2::new(
+            rect.left() + look::SPACE_14 + look::BUTTON_BORDER,
+            rect.center().y - galley.size().y / 2.0,
+        ),
         galley,
         look.text,
     );
@@ -242,12 +247,18 @@ fn render_mark(ui: &Ui, track: Rect, kind: ToggleKind, on: bool, look: &look::To
 
 /// Paints the box or track of a toggle with its knob or mark.
 pub(crate) fn paint_track(ui: &Ui, track: Rect, kind: ToggleKind, on: bool, look: &look::ToggleLook) {
-    // Box or pill first
-    ui.painter().rect(
+    // Box or pill first: the gradient or flat fill, then the border
+    crate::gradient::render_fill(
+        ui.painter(),
         track,
         get_toggle_radius(kind),
         look.fill,
-        Stroke::new(1.0, look.border),
+        look.gradient,
+    );
+    ui.painter().rect_stroke(
+        track,
+        get_toggle_radius(kind),
+        Stroke::new(look.border_width, look.border),
         StrokeKind::Inside,
     );
     // Then the sliding knob or the tick
@@ -270,7 +281,7 @@ pub fn toggle(
         .layout_no_wrap(label.to_owned(), get_label_font(), Color32::PLACEHOLDER);
     let box_size = get_toggle_size(kind);
     let size = Vec2::new(
-        box_size.x + SPACE_8 + galley.size().x,
+        box_size.x + SPACE_10 + galley.size().x,
         get_toggle_row_height(kind),
     );
     let (rect, mut response) = ui.allocate_exact_size(size, look::get_sense(enabled));
@@ -284,7 +295,7 @@ pub fn toggle(
     let value = *on;
     // Accessible name and checked state
     response.widget_info(|| WidgetInfo::selected(accesskit::Role::CheckBox, enabled, value, label));
-    let look = look::get_toggle_look(theme, value, look::get_interaction(&response, enabled));
+    let look = look::get_toggle_look(theme, kind, value, look::get_interaction(&response, enabled));
     // Box or track vertically centred in the row
     let track = Rect::from_min_size(
         Pos2::new(rect.left(), rect.center().y - box_size.y / 2.0),
@@ -294,7 +305,7 @@ pub fn toggle(
     paint_track(ui, track, kind, value, &look);
     let painter = ui.painter();
     painter.galley(
-        Pos2::new(track.right() + SPACE_8, rect.center().y - galley.size().y / 2.0),
+        Pos2::new(track.right() + SPACE_10, rect.center().y - galley.size().y / 2.0),
         galley,
         look.text,
     );
@@ -334,8 +345,14 @@ pub fn progress_bar(ui: &mut Ui, theme: &Theme, id: &str, fraction: Option<f32>,
     );
     // Paint the track then the fill, and publish the progress semantics
     let painter = ui.painter();
-    painter.rect_filled(rect, RADIUS_PILL, theme.palette().bg_inset);
-    painter.rect_filled(fill, RADIUS_PILL, theme.accent.start);
+    painter.rect_filled(rect, RADIUS_PILL, theme.palette().control_pressed);
+    crate::gradient::render_fill(
+        painter,
+        fill,
+        RADIUS_PILL,
+        theme.accent.start,
+        Some((theme.accent.start, theme.accent.end)),
+    );
     a11y::annotate(ui.ctx(), &response, id);
     a11y::set_role(ui.ctx(), &response, accesskit::Role::ProgressIndicator);
     a11y::set_range(ui.ctx(), &response, 0.0, 100.0, get_percent(fraction));

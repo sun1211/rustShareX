@@ -15,10 +15,11 @@ use egui::{RichText, Ui};
 use serde_json::{Value, json};
 use sx_contracts::message::MessageArg;
 use sx_ui_kit::a11y;
+use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::generated::ICON_MD;
 use sx_ui_kit::widgets::{
-    ButtonVariant, DialogSpec, SelectOption, SelectSpec, TextFieldSpec, TextKind, button, dialog, select,
-    text_field,
+    ButtonVariant, OverlayCardSpec, SelectOption, SelectSpec, TextFieldSpec, TextKind, TileTone, button,
+    overlay_card, select, text_field,
 };
 use sx_uploaders::destinations::cloud::amazon_s3::ENDPOINTS;
 
@@ -516,52 +517,73 @@ pub fn render_two_factor(ui: &mut Ui, draw: &Draw<'_>, local: &mut Local) -> Vec
     actions
 }
 
-/// The dialog: the code box, OK and Cancel.
+/// The dialog (`service-cards.tsx:249`): 420 wide, a `shield-check` tile with the prompt as its title, the code box, and a footer
+/// with OK (disabled while the code is empty) then Cancel. Electron gives the dialog no `onCancel`, so Escape and a press on the
+/// scrim do nothing: only the Cancel button closes it.
 fn render_two_factor_dialog(ui: &mut Ui, draw: &Draw<'_>, code: &mut String) -> Option<Action> {
-    let title = draw.i18n.tr("dest-service-mega-title");
+    // The head shows the prompt (the dialog's accessible name is the same text here; Electron names it "ShareX - MEGA")
     let prompt = draw.i18n.tr("dest-service-two-factor");
-    let spec = DialogSpec {
+    let spec = OverlayCardSpec {
         id: &wid(&["mega", "2fa"]),
-        title: &title,
+        title: &prompt,
         width: 420.0,
-        dismissable: true,
+        icon: Icon::ShieldCheck,
+        tone: TileTone::Accent,
+        subtitle: None,
+        head: true,
+        close_id: None,
+        close_label: "",
+        dismissable: false,
         role: egui::accesskit::Role::Dialog,
         child_focus: true,
     };
-    let outcome = dialog(ui.ctx(), draw.theme, &spec, |ui| {
-        ui.label(RichText::new(&prompt).strong());
-        let field = TextFieldSpec {
-            id: &wid(&["mega", "2fa", "code"]),
-            label: &prompt,
-            hint: "",
-            kind: TextKind::Single,
-            invalid: false,
-            enabled: true,
-            width: 380.0,
-        };
-        let response = text_field(ui, draw.theme, &field, code);
-        // Enter ends the line edit and takes its focus; this is read before the focus request below, which would give the
-        // focus back at once and hide that the box lost it
-        let entered = response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-        // The box takes the focus on open
-        response.request_focus();
-        let filled = !code.trim().is_empty();
-        // Enter in the box sends the code like OK does
-        let sent = entered && filled;
-        let (ok, cancel) = ui
-            .horizontal(|ui| {
-                let ok = press(ui, draw, &wid(&["mega", "2fa", "ok"]), "common-ok", filled);
-                (
-                    ok,
-                    press(ui, draw, &wid(&["mega", "2fa", "cancel"]), "common-cancel", true),
-                )
-            })
-            .inner;
-        Answer::of(ok, sent, cancel)
-    });
-    // Dismissing the dialog cancels
-    let answer = outcome.inner.or(outcome.cancelled.then_some(Answer::Cancel));
+    // The code is read by both closures (the box fills it, the footer needs to know it is not empty)
+    let filled = std::cell::Cell::new(!code.trim().is_empty());
+    let outcome = overlay_card(
+        ui.ctx(),
+        draw.theme,
+        &spec,
+        |ui, _| render_two_factor_box(ui, draw, &prompt, (code, &filled)),
+        |ui, _| render_two_factor_footer(ui, draw, filled.get()),
+    );
+    // Enter in the box sends the code like OK; the footer answers with OK or Cancel
+    let answer = Answer::of(outcome.foot.0, outcome.body, outcome.foot.1);
     answer.map(|a| Action::TwoFactor(a.code(code)))
+}
+
+/// The code box; true when Enter sent a non-empty code. `filled` follows the text as it is typed.
+fn render_two_factor_box(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    prompt: &str,
+    (code, filled): (&mut String, &std::cell::Cell<bool>),
+) -> bool {
+    let field = TextFieldSpec {
+        id: &wid(&["mega", "2fa", "code"]),
+        label: prompt,
+        hint: "",
+        kind: TextKind::Single,
+        invalid: false,
+        enabled: true,
+        width: ui.available_width(),
+    };
+    let response = text_field(ui, draw.theme, &field, code);
+    // Enter ends the line edit and takes its focus; this is read before the focus request below, which would give the
+    // focus back at once and hide that the box lost it
+    let entered = response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+    // The box takes the focus on open
+    response.request_focus();
+    filled.set(!code.trim().is_empty());
+    // Enter in the box sends the code like OK does, but only when there is one
+    entered && filled.get()
+}
+
+/// The footer: OK then Cancel, left to right; OK needs a code. Returns `(ok, cancel)`.
+fn render_two_factor_footer(ui: &mut Ui, draw: &Draw<'_>, filled: bool) -> (bool, bool) {
+    // Laid out right to left, so Cancel is added first
+    let cancel = press(ui, draw, &wid(&["mega", "2fa", "cancel"]), "common-cancel", true);
+    let ok = press(ui, draw, &wid(&["mega", "2fa", "ok"]), "common-ok", filled);
+    (ok, cancel)
 }
 
 /// How the two-factor prompt was answered.

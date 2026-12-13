@@ -122,3 +122,74 @@ fn apply_sets_visuals_text_styles_and_spacing() {
     assert_eq!(Theme::current(&egui::Context::default()), Theme::default());
     assert_eq!(Theme::default().accent, Accent::default_accent());
 }
+
+/// Covers: [F-WEIGHT] every text token of the design draws in the family of its own weight: heading and title 600, label 500,
+/// display 700, body 400 (`--sx-text-*-weight`); mono stays the monospace family. egui's built-in `Heading` is the
+/// design's `heading` token and `Button` its `label` token.
+#[test]
+fn text_styles_carry_the_weight_of_their_token() {
+    // Every token of the type scale
+    // The family of a style carries the weight of its token
+    use crate::fonts::weight_family;
+    use crate::theme::generated::TEXT_TOKENS;
+    let ctx = egui::Context::default();
+    Theme::default().apply(&ctx);
+    let style = ctx.global_style();
+    // One check per token
+    for token in TEXT_TOKENS {
+        let font = &style.text_styles[&get_text_style(token.name)];
+        // The mono style keeps egui's monospace family; the others take the weight family
+        let want = if token.name == "mono" {
+            egui::FontFamily::Monospace
+        } else {
+            weight_family(token.weight)
+        };
+        assert_eq!(font.family, want, "{} ({})", token.name, token.weight);
+    }
+    // The built-in styles egui widgets use
+    assert_eq!(style.text_styles[&TextStyle::Heading].family, weight_family(600));
+    assert_eq!(style.text_styles[&TextStyle::Button].family, weight_family(500));
+    assert_eq!(style.text_styles[&TextStyle::Body].family, weight_family(400));
+}
+
+/// Covers: [F-WEIGHT] applying a theme makes the weight families usable: a window that never called `fonts::install` can
+/// still resolve glyphs at every design weight (otherwise `Theme::apply`'s tofu policy draws boxes for all text).
+#[test]
+fn apply_makes_the_weight_families_usable() {
+    use crate::fonts::weight_family;
+    let mut harness = egui_kittest::Harness::new_ui(|ui| {
+        Theme::default().apply(ui.ctx());
+        // Text at four of the design weights
+        for weight in [400, 500, 600, 700] {
+            ui.label(egui::RichText::new("Save changes").family(weight_family(weight)));
+        }
+    });
+    harness.run();
+    // Painting a frame is what resolves the glyphs; ask the font set itself
+    for weight in [400, 450, 500, 600, 700] {
+        let font = egui::FontId::new(13.0, weight_family(weight));
+        let ok = harness.ctx.fonts_mut(|f| f.has_glyphs(&font, "Save changes"));
+        assert!(ok, "weight {weight} has no glyphs after Theme::apply");
+    }
+}
+
+/// Covers: [F-SHADOW] the four elevation shadows of both themes are the design's `--sx-shadow-*` values (sharex-design.html
+/// :139-142 dark, :177-180 light), with their negative spread.
+#[test]
+fn shadows_match_the_design_file() {
+    use super::generated::{DARK_SHADOWS, LIGHT_SHADOWS};
+    let html = design_html();
+    // `--sx-shadow-md: 0 8px 24px -4px rgba(0,0,0,.50)` is the dark medium shadow
+    assert!(html.contains("--sx-shadow-md: 0 8px 24px -4px rgba(0,0,0,.50);"));
+    let md = DARK_SHADOWS.md;
+    assert_eq!((md.dx, md.dy, md.blur, md.spread), (0.0, 8.0, 24.0, -4.0));
+    // 50 % black, stored premultiplied: alpha 128 (.50 x 255 rounded)
+    assert_eq!(md.color, Color32::from_rgba_premultiplied(0, 0, 0, 128));
+    // The extra-small shadow has no spread
+    let xs = DARK_SHADOWS.xs;
+    assert_eq!((xs.dy, xs.blur, xs.spread), (1.0, 2.0, 0.0));
+    // Light: the large one is `0 18px 48px -10px rgba(20,24,40,.22)`
+    let lg = LIGHT_SHADOWS.lg;
+    assert_eq!((lg.dy, lg.blur, lg.spread), (18.0, 48.0, -10.0));
+    assert_eq!(lg.color.a(), 56);
+}

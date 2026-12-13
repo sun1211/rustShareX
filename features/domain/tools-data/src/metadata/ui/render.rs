@@ -6,7 +6,10 @@ use crate::data_tools::ui::kit::{
 };
 use egui::Ui;
 use sx_ui_kit::a11y;
-use sx_ui_kit::widgets::{DialogButton, MessageDialogSpec, MessageKind, capsule, message_dialog, panel_head};
+use sx_ui_kit::icons::Icon;
+use sx_ui_kit::widgets::{
+    ButtonVariant, ConfirmButton, ConfirmSpec, TileTone, capsule, confirm_dialog, panel_head,
+};
 
 /// The file name and path.
 fn render_title(ui: &mut Ui, look: Look<'_>, view: &MetadataView) {
@@ -108,30 +111,37 @@ fn render_confirm(ui: &Ui, look: Look<'_>, out: &mut Vec<MetadataAction>) {
     // The steps below run in order in `render_confirm`
     let cancel = look.i18n.tr("metadata-cancel");
     let strip = look.i18n.tr("metadata-strip-button");
+    // `metadata-window.tsx:145`: 480 wide, a warning tile, Cancel then the **danger** Strip, Escape answers Cancel
     let buttons = [
-        DialogButton {
+        ConfirmButton {
             id: "s-md-confirm-cancel",
             label: &cancel,
-            primary: false,
+            variant: ButtonVariant::Default,
+            icon: None,
         },
-        DialogButton {
+        ConfirmButton {
             id: "s-md-confirm-strip",
             label: &strip,
-            primary: true,
+            variant: ButtonVariant::Danger,
+            icon: None,
         },
     ];
     let title = look.i18n.tr("metadata-confirm-title");
     let message = look.i18n.tr("metadata-confirm-text");
-    let spec = MessageDialogSpec {
+    let spec = ConfirmSpec {
         id: "s-md-confirm",
         title: &title,
         message: &message,
-        kind: MessageKind::Warning,
+        icon: Icon::TriangleAlert,
+        tone: TileTone::Warning,
+        width: 480.0,
+        size: 13.0,
+        muted: false,
         buttons: &buttons,
-        default: 0,
         cancel: Some(0),
+        focus: None,
     };
-    let answer = message_dialog(ui.ctx(), look.theme, &spec);
+    let answer = confirm_dialog(ui.ctx(), look.theme, &spec);
     out.extend(answer.map(answer_action));
 }
 

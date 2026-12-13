@@ -9,17 +9,34 @@ use super::custom_logic::{oid, wid};
 use super::custom_model::{Action, Draw, Local, Overlay};
 use crate::custom::TestOutcome;
 use egui::{Context, RichText, Ui};
+use std::cell::Cell;
 use sx_ui_kit::a11y;
+use sx_ui_kit::icons::Icon;
 use sx_ui_kit::widgets::{
-    ButtonVariant, DialogOutcome, DialogSpec, TextAreaSpec, TextFieldSpec, TextKind, button, dialog,
+    ButtonVariant, OverlayCardSpec, TextAreaSpec, TextFieldSpec, TextKind, TileTone, button, overlay_card,
     text_area, text_field,
 };
 
-/// Width of the confirmation dialogs, in points.
-const CONFIRM_W: f32 = 440.0;
+/// Width of every dialog, in points: the kit's default card (`min(560px, 100%)`), which Electron's `Dialog` takes when it is given none.
+const CARD_W: f32 = 560.0;
 
-/// Width of the dialogs with text boxes, in points.
-const WIDE_W: f32 = 560.0;
+/// The spec of a dialog of Electron's `Dialog` without a head: the default width, no tile, dismissable.
+fn get_card_spec<'a>(id: &'a str, title: &'a str, role: egui::accesskit::Role) -> OverlayCardSpec<'a> {
+    OverlayCardSpec {
+        id,
+        title,
+        width: CARD_W,
+        icon: Icon::Settings,
+        tone: TileTone::Accent,
+        subtitle: None,
+        head: false,
+        close_id: None,
+        close_label: "",
+        dismissable: true,
+        role,
+        child_focus: false,
+    }
+}
 
 /// What a confirmation dialog is made of: the id words and the translation keys.
 struct Confirm<'a> {
@@ -48,49 +65,41 @@ pub fn render_overlays(ctx: &Context, draw: &Draw<'_>, local: &Local) -> Vec<Act
     }
 }
 
-/// The answer of a confirmation: its button, or No for Escape.
-fn confirm_answer(outcome: DialogOutcome<Option<bool>>) -> Option<bool> {
-    outcome.inner.or(outcome.cancelled.then_some(false))
-}
-
-/// A confirmation with a refusing and a confirming button; returns the answer once given.
+/// A confirmation with a refusing and a confirming button (`custom-uploader-settings.tsx:455`): a headless card with the question in
+/// the body and Cancel then the primary confirm in the footer; Escape and the scrim answer No. Returns the answer once given.
 fn render_confirm(ctx: &Context, draw: &Draw<'_>, spec: &Confirm<'_>) -> Option<bool> {
     let title = draw.i18n.tr("cu-confirm-title");
-    let outcome = dialog(
+    let id = wid(&[spec.word, "dialog"]);
+    let card = get_card_spec(&id, &title, egui::accesskit::Role::AlertDialog);
+    let outcome = overlay_card(
         ctx,
         draw.theme,
-        &DialogSpec {
-            id: &wid(&[spec.word, "dialog"]),
-            title: &title,
-            width: CONFIRM_W,
-            dismissable: true,
-            role: egui::accesskit::Role::AlertDialog,
-            child_focus: false,
-        },
-        |ui| render_confirm_body(ui, draw, spec),
+        &card,
+        |ui, _| render_confirm_body(ui, draw, spec),
+        |ui, _| render_confirm_footer(ui, draw, spec),
     );
-    confirm_answer(outcome)
+    // The footer's button, or No for Escape and the scrim
+    outcome.foot.or(outcome.cancelled.then_some(false))
 }
 
-/// The question and its two buttons.
-fn render_confirm_body(ui: &mut Ui, draw: &Draw<'_>, spec: &Confirm<'_>) -> Option<bool> {
-    // The question first, then the two buttons side by side
+/// The question.
+fn render_confirm_body(ui: &mut Ui, draw: &Draw<'_>, spec: &Confirm<'_>) {
     let message = ui.label(draw.i18n.tr(spec.message));
     a11y::annotate(ui.ctx(), &message, &wid(&[spec.word, "message"]));
-    ui.add_space(12.0);
-    ui.horizontal(|ui| {
-        let no = render_dialog_button(
-            ui,
-            draw,
-            &wid(&[spec.word, spec.no_word]),
-            "common-cancel",
-            false,
-            true,
-        );
-        let yes = render_dialog_button(ui, draw, &wid(&[spec.word, spec.yes_word]), spec.yes, true, true);
-        answer_of(no, yes)
-    })
-    .inner
+}
+
+/// The two buttons, laid out right to left so that the refusing one is on the left.
+fn render_confirm_footer(ui: &mut Ui, draw: &Draw<'_>, spec: &Confirm<'_>) -> Option<bool> {
+    let yes = render_dialog_button(ui, draw, &wid(&[spec.word, spec.yes_word]), spec.yes, true, true);
+    let no = render_dialog_button(
+        ui,
+        draw,
+        &wid(&[spec.word, spec.no_word]),
+        "common-cancel",
+        false,
+        true,
+    );
+    answer_of(no, yes)
 }
 
 /// The answer two buttons stand for: Yes wins when both were pressed.
@@ -157,24 +166,23 @@ fn render_secrets(ctx: &Context, draw: &Draw<'_>) -> Vec<Action> {
     answer_action(answer, Action::Secrets)
 }
 
-/// The dialog that asks for the text of the text test.
+/// The dialog that asks for the text of the text test: the box in the body, Cancel then the primary Test in the footer.
 fn render_text_test(ctx: &Context, draw: &Draw<'_>, text: &str) -> Vec<Action> {
-    // The dialog is the text box and two buttons; Escape closes it
     let title = draw.i18n.tr("cu-text-test-title");
-    let outcome = dialog(
+    let id = wid(&["text", "test"]);
+    let card = get_card_spec(&id, &title, egui::accesskit::Role::Dialog);
+    // Test needs text: the body tells the footer whether the box holds some
+    let has_text = Cell::new(!text.is_empty());
+    let outcome = overlay_card(
         ctx,
         draw.theme,
-        &DialogSpec {
-            id: &wid(&["text", "test"]),
-            title: &title,
-            width: WIDE_W,
-            dismissable: true,
-            role: egui::accesskit::Role::Dialog,
-            child_focus: false,
-        },
-        |ui| render_text_test_body(ui, draw, text, &title),
+        &card,
+        |ui, _| render_text_test_body(ui, draw, text, (&title, &has_text)),
+        |ui, _| render_text_test_buttons(ui, draw, has_text.get()),
     );
-    let mut actions = outcome.inner;
+    let (edited, value) = outcome.body;
+    let (cancel, run) = outcome.foot;
+    let mut actions = text_test_actions(edited, cancel, run, value);
     actions.extend(close_on_cancel(outcome.cancelled));
     actions
 }
@@ -184,8 +192,13 @@ fn close_on_cancel(cancelled: bool) -> Option<Action> {
     cancelled.then_some(Action::CloseOverlay)
 }
 
-/// The text box, Cancel and Test (which needs text).
-fn render_text_test_body(ui: &mut Ui, draw: &Draw<'_>, text: &str, label: &str) -> Vec<Action> {
+/// The text box; returns whether it was edited and the text.
+fn render_text_test_body(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    text: &str,
+    (label, has_text): (&str, &Cell<bool>),
+) -> (bool, String) {
     // The box edits a copy of the text; what was typed goes back to the window as an action
     let mut value = text.to_owned();
     let edited = text_area(
@@ -204,33 +217,30 @@ fn render_text_test_body(ui: &mut Ui, draw: &Draw<'_>, text: &str, label: &str) 
         &mut value,
     )
     .changed();
-    ui.add_space(12.0);
-    let (cancel, run) = render_text_test_buttons(ui, draw, !value.is_empty());
-    text_test_actions(edited, cancel, run, value)
+    // The footer reads this after the body, so Test follows the typing at once
+    has_text.set(!value.is_empty());
+    (edited, value)
 }
 
-/// Cancel and Test; returns (Cancel pressed, Test pressed).
+/// Cancel then the primary Test, laid out right to left; returns (Cancel pressed, Test pressed).
 fn render_text_test_buttons(ui: &mut Ui, draw: &Draw<'_>, has_text: bool) -> (bool, bool) {
-    ui.horizontal(|ui| {
-        let cancel = render_dialog_button(
-            ui,
-            draw,
-            &wid(&["text", "test", "cancel"]),
-            "common-cancel",
-            false,
-            true,
-        );
-        let run = render_dialog_button(
-            ui,
-            draw,
-            &wid(&["text", "test", "run"]),
-            "cu-test",
-            true,
-            has_text,
-        );
-        (cancel, run)
-    })
-    .inner
+    let run = render_dialog_button(
+        ui,
+        draw,
+        &wid(&["text", "test", "run"]),
+        "cu-test",
+        true,
+        has_text,
+    );
+    let cancel = render_dialog_button(
+        ui,
+        draw,
+        &wid(&["text", "test", "cancel"]),
+        "common-cancel",
+        false,
+        true,
+    );
+    (cancel, run)
 }
 
 /// What the text test dialog asks for: the typed text, a cancel, or the run.
@@ -250,31 +260,33 @@ fn text_test_actions(edited: bool, cancel: bool, run: bool, value: String) -> Ve
     Vec::new()
 }
 
-/// S-CU-01a: the sample response, the URL syntax and the live result.
+/// S-CU-01a (`custom-uploader-settings.tsx:480`): the sample response, the URL syntax and the live result in the body; Close in the footer.
 fn render_syntax(ctx: &Context, draw: &Draw<'_>, response: &str, expression: &str) -> Vec<Action> {
-    // The overlay is one dialog; Escape closes it
+    // The card has no head: the title is its accessible name only
     let title = draw.i18n.tr("cu-syntax-title");
-    let outcome = dialog(
+    let id = oid(&[]);
+    let card = get_card_spec(&id, &title, egui::accesskit::Role::Dialog);
+    let outcome = overlay_card(
         ctx,
         draw.theme,
-        &DialogSpec {
-            id: &oid(&[]),
-            title: &title,
-            width: WIDE_W,
-            dismissable: true,
-            role: egui::accesskit::Role::Dialog,
-            child_focus: false,
-        },
-        |ui| render_syntax_body(ui, draw, response, expression),
+        &card,
+        |ui, _| render_syntax_body(ui, draw, response, expression),
+        |ui, _| render_dialog_button(ui, draw, &oid(&["close"]), "common-close", false, true),
     );
-    let mut actions = outcome.inner;
+    let (edited, response, expression) = outcome.body;
+    let mut actions = syntax_actions(edited, outcome.foot, response, expression);
     actions.extend(close_on_cancel(outcome.cancelled));
     actions
 }
 
-/// The three boxes and Close.
-fn render_syntax_body(ui: &mut Ui, draw: &Draw<'_>, response: &str, expression: &str) -> Vec<Action> {
-    // Sample response, expression, then the live result and Close
+/// The three boxes; returns whether either box was edited and their texts.
+fn render_syntax_body(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    response: &str,
+    expression: &str,
+) -> (bool, String, String) {
+    // Sample response, expression, then the live result
     let (mut response, mut expression) = (response.to_owned(), expression.to_owned());
     let response_label = draw.i18n.tr("cu-response-text");
     let first = text_area(
@@ -310,10 +322,7 @@ fn render_syntax_body(ui: &mut Ui, draw: &Draw<'_>, response: &str, expression: 
     )
     .changed();
     render_syntax_result(ui, draw);
-    ui.add_space(12.0);
-    let close = render_dialog_button(ui, draw, &oid(&["close"]), "common-close", false, true);
-    let edited = is_edited(first, second);
-    syntax_actions(edited, close, response, expression)
+    (is_edited(first, second), response, expression)
 }
 
 /// The read-only result of the expression over the sample response.
@@ -357,39 +366,33 @@ fn syntax_actions(edited: bool, close: bool, response: String, expression: Strin
     Vec::new()
 }
 
-/// What a test answered: the link, the errors and the response text.
+/// What a test answered (`custom-uploader-settings.tsx:473`): the link, the errors and the response text in the body; Close in the footer.
 fn render_result(ctx: &Context, draw: &Draw<'_>, outcome: &TestOutcome) -> Vec<Action> {
-    // The answer of a test is one dialog; Escape closes it
+    // The card has no head: the title is its accessible name only
     let title = draw.i18n.tr("cu-result-title");
-    let shown = dialog(
+    let id = wid(&["result", "dialog"]);
+    let card = get_card_spec(&id, &title, egui::accesskit::Role::Dialog);
+    let shown = overlay_card(
         ctx,
         draw.theme,
-        &DialogSpec {
-            id: &wid(&["result", "dialog"]),
-            title: &title,
-            width: WIDE_W,
-            dismissable: true,
-            role: egui::accesskit::Role::Dialog,
-            child_focus: false,
-        },
-        |ui| render_result_body(ui, draw, outcome),
+        &card,
+        |ui, _| render_result_body(ui, draw, outcome),
+        |ui, _| render_dialog_button(ui, draw, &wid(&["result", "close"]), "common-close", false, true),
     );
-    let mut actions = shown.inner;
+    let mut actions = shown.body;
+    actions.extend(shown.foot.then_some(Action::CloseOverlay));
     actions.extend(close_on_cancel(shown.cancelled));
     actions
 }
 
 /// The content of the result dialog.
 fn render_result_body(ui: &mut Ui, draw: &Draw<'_>, outcome: &TestOutcome) -> Vec<Action> {
-    // The link and its buttons, the errors, the response text and Close
+    // The link and its buttons, the errors and the response text
     let mut actions = Vec::new();
     render_result_link(ui, draw, &outcome.url);
     actions.extend(render_result_buttons(ui, draw, &outcome.url));
     render_result_errors(ui, draw, &outcome.errors);
     render_result_text(ui, draw, &outcome.response_text);
-    ui.add_space(12.0);
-    let close = render_dialog_button(ui, draw, &wid(&["result", "close"]), "common-close", true, true);
-    actions.extend(close.then_some(Action::CloseOverlay));
     actions
 }
 

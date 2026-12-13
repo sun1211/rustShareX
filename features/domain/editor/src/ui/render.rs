@@ -7,10 +7,11 @@ use super::panels_render::render_panels;
 use crate::session::{ExitAnswer, Screen};
 use egui::{Pos2, Rect, Response, TextureHandle, Ui, Vec2};
 use sx_kernel::i18n::I18n;
+use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::widgets::{
-    DialogButton, ImageCanvasSpec, MenuEntry as KitEntry, MenuItem, MenuKind, MessageDialogSpec, MessageKind,
-    context_menu, floating_bar, image_canvas, message_dialog, status_bar,
+    ButtonVariant, ConfirmButton, ConfirmSpec, ImageCanvasSpec, MenuEntry as KitEntry, MenuItem, MenuKind,
+    TileTone, confirm_dialog, context_menu, floating_bar, image_canvas, status_bar,
 };
 
 /// Gap between the canvas edge and a floating bar.
@@ -218,33 +219,42 @@ fn render_exit_dialog(ui: &mut Ui, draw: &Draw<'_>, frame: &mut Frame) {
         draw.i18n.tr("editor-exit-yes"),
     );
     let buttons = [
-        DialogButton {
+        ConfirmButton {
             id: "editor-exit-cancel",
             label: &cancel,
-            primary: false,
+            variant: ButtonVariant::Default,
+            icon: None,
         },
-        DialogButton {
+        ConfirmButton {
             id: "editor-exit-no",
             label: &no,
-            primary: false,
+            variant: ButtonVariant::Default,
+            icon: None,
         },
-        DialogButton {
+        ConfirmButton {
             id: "editor-exit-yes",
             label: &yes,
-            primary: true,
+            variant: ButtonVariant::Primary,
+            icon: None,
         },
     ];
-    let spec = MessageDialogSpec {
+    // `ExitConfirmation`: 480 wide, a warning tile, a muted 14 px message, Escape answers Cancel, and the card (not Yes) has the
+    // focus when it opens, so Enter does nothing until a button is focused
+    let spec = ConfirmSpec {
         id: "s-ed-04",
         title: &draw.i18n.tr("editor-exit-title"),
         message: &draw.i18n.tr("editor-exit-message"),
-        kind: MessageKind::Warning,
+        icon: Icon::TriangleAlert,
+        tone: TileTone::Warning,
+        width: 480.0,
+        size: 14.0,
+        muted: true,
         buttons: &buttons,
-        default: 2,
         cancel: Some(0),
+        focus: None,
     };
     // The answers in button order
-    if let Some(index) = message_dialog(ui.ctx(), draw.theme, &spec) {
+    if let Some(index) = confirm_dialog(ui.ctx(), draw.theme, &spec) {
         frame.actions.push(Action::Exit(
             [ExitAnswer::Cancel, ExitAnswer::No, ExitAnswer::Yes][index],
         ));

@@ -6,22 +6,43 @@ use crate::theme::{
 };
 use egui::{Color32, Sense, Stroke};
 
-/// Opacity of a disabled control (`docs/design/design-system.md` §6).
-pub const DISABLED_OPACITY: f32 = 0.35;
+/// Opacity of a disabled control: `.btn[disabled]`, `.check.disabled`, `.menu .mi.dis` are all `opacity: .4`
+/// (`sharex-design.html:293`, `:336`).
+pub const DISABLED_OPACITY: f32 = 0.4;
 
-/// Button flavours of `docs/design/components.md` §1.
+/// Side padding of `.btn` (`padding: 0 14px`): the kit has no 14 px spacing token, so the number lives here.
+pub const SPACE_14: f32 = 14.0;
+/// Side padding of `.btn.lg` (`padding: 0 18px`).
+pub const SPACE_18: f32 = 18.0;
+/// The 1 px border of `.btn`, which sits outside the padding.
+pub const BUTTON_BORDER: f32 = 1.0;
+
+/// Button flavours: Electron's `ButtonVariant` (`$TS packages/ui-dom/src/primitives/button.tsx`) and the kit classes they map to
+/// (`sharex-design.html:267-303`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ButtonVariant {
-    /// Bordered control; the accent fill when `active`.
+    /// `.btn`: bordered control; the accent gradient when `active` (`.btn.active`).
     Default,
-    /// Square toolbar button: no border until hovered.
-    Toolbar,
-    /// Transparent until hovered or pressed.
-    Picker,
-    /// Never draws a background.
-    Transparent,
-    /// A solid red button for a destructive answer (`.btn.danger.solid`): white text, never an accent fill.
+    /// `.btn.primary`: the accent gradient, no border.
+    Primary,
+    /// `.btn.ghost`: no fill and no border until hovered.
+    Ghost,
+    /// `.btn.subtle`: accent tint and accent text.
+    Subtle,
+    /// `.btn.danger`: error-tinted fill and border, error text (a destructive action that is not the main one).
     Danger,
+    /// `.btn.danger.solid`: the solid cancel red, white text, never an accent fill.
+    DangerSolid,
+    /// `.btn.task-cancel`: same red as `DangerSolid`.
+    TaskCancel,
+    /// `.btn.task-continue`: the solid continue green, white text.
+    TaskContinue,
+    /// `.btn.tool`: square toolbar button; active is the accent tint.
+    Toolbar,
+    /// Electron's `picker` variant, which the kit draws as `.btn.ghost`.
+    Picker,
+    /// Electron's `transparent` variant, which the kit draws as `.btn.ghost`.
+    Transparent,
 }
 
 /// What the pointer and keyboard are doing to a control.
@@ -48,6 +69,8 @@ pub struct ButtonLook {
     pub text: Color32,
     /// Keyboard focus ring (2px accent), fully transparent when not focused.
     pub focus: Stroke,
+    /// The accent gradient (start, end) painted instead of `fill`, when the state has one.
+    pub gradient: Option<(Color32, Color32)>,
 }
 
 /// Reads the interaction state off a response.
@@ -91,89 +114,191 @@ pub fn get_dimmed(color: Color32, enabled: bool) -> Color32 {
     }
 }
 
-/// Colours of a button in a state (design-system §6).
-pub fn get_button_look(theme: &Theme, variant: ButtonVariant, active: bool, i: Interaction) -> ButtonLook {
-    let p = theme.palette();
-    let a = &theme.accent;
-    // Hover and press only count while enabled
-    let hot = i.hovered && i.enabled;
-    let down = i.pressed && i.enabled;
-    // Neutral background of the state
-    let neutral = if down {
-        p.control_pressed
+/// The bare colours of one button state, before the disabled dimming.
+struct Raw {
+    /// Fill.
+    fill: Color32,
+    /// Border.
+    border: Color32,
+    /// Label and glyph.
+    text: Color32,
+    /// The gradient that replaces the fill.
+    gradient: Option<(Color32, Color32)>,
+}
+
+/// The variant whose colours apply: `active` turns a plain, ghost or primary button into the primary look
+/// (`.btn.primary, .btn.active`); the other variants keep their own.
+fn get_effective_variant(variant: ButtonVariant, active: bool) -> ButtonVariant {
+    // Only these variants take the accent when active
+    match (variant, active) {
+        (ButtonVariant::Default | ButtonVariant::Ghost | ButtonVariant::Picker, true) => {
+            ButtonVariant::Primary
+        }
+        (other, _) => other,
+    }
+}
+
+/// A fill from the pointer state: `down` wins over `hot` over `rest`.
+fn pick(down: bool, hot: bool, rest: Color32, hover: Color32, pressed: Color32) -> Color32 {
+    // Pressed beats hovered beats idle
+    if down {
+        pressed
     } else if hot {
-        p.control_hover
+        hover
     } else {
-        p.control_bg
-    };
-    // Variant decides the resting fill and border
-    let (mut fill, mut border) = match variant {
-        ButtonVariant::Default => (
-            neutral,
-            // Hover darkens the border only on bordered buttons
-            if hot {
-                p.control_border_hover
-            } else {
-                p.control_border
-            },
-        ),
-        ButtonVariant::Toolbar => (
-            // Toolbar buttons show a background only while hot
-            if hot || down {
-                neutral
-            } else {
-                Color32::TRANSPARENT
-            },
-            Color32::TRANSPARENT,
-        ),
-        ButtonVariant::Picker => (
-            // Pickers use the disabled-bg shade as their hover fill
-            if hot || down {
-                p.control_disabled
-            } else {
-                Color32::TRANSPARENT
-            },
-            Color32::TRANSPARENT,
-        ),
-        ButtonVariant::Transparent => (Color32::TRANSPARENT, Color32::TRANSPARENT),
-        ButtonVariant::Danger => (
-            // `.btn.task-cancel`: the cancel red, a lighter red (`#EF4444`) while hot, no border
-            if hot || down {
+        rest
+    }
+}
+
+/// Colours of the plain `.btn`.
+fn get_default_colors(theme: &Theme, hot: bool, down: bool) -> Raw {
+    let p = theme.palette();
+    Raw {
+        fill: pick(down, hot, p.control_bg, p.control_hover, p.control_pressed),
+        // Hover darkens the border only on bordered buttons
+        border: if hot {
+            p.control_border_hover
+        } else {
+            p.control_border
+        },
+        text: p.text,
+        gradient: None,
+    }
+}
+
+/// Colours of `.btn.primary` / `.btn.active`: the gradient at rest, flat `accent-hover` and `accent-pressed` after.
+fn get_primary_colors(theme: &Theme, hot: bool, down: bool) -> Raw {
+    let a = &theme.accent;
+    Raw {
+        fill: pick(down, hot, a.start, a.hover, a.end),
+        border: Color32::TRANSPARENT,
+        text: a.foreground,
+        // Only the resting button has the gradient
+        gradient: (!hot && !down).then_some((a.start, a.end)),
+    }
+}
+
+/// Colours of the variants that are a tint or a solid colour, not a bordered control.
+fn get_flat_colors(theme: &Theme, variant: ButtonVariant, hot: bool, down: bool) -> Raw {
+    let (p, a) = (theme.palette(), &theme.accent);
+    let none = Color32::TRANSPARENT;
+    let on = hot || down;
+    // One arm per variant, each straight from its kit rule
+    match variant {
+        ButtonVariant::Subtle => Raw {
+            // Hover and press use the stronger tint
+            fill: if on { a.subtle_hover } else { a.subtle },
+            border: none,
+            text: a.start,
+            gradient: None,
+        },
+        ButtonVariant::Danger => Raw {
+            // 24 % of the error colour while hot, 14 % at rest
+            fill: p.error.gamma_multiply(if on { 0.24 } else { 0.14 }),
+            border: p.error.gamma_multiply(0.45),
+            text: p.error,
+            gradient: None,
+        },
+        ButtonVariant::DangerSolid | ButtonVariant::TaskCancel => Raw {
+            // The lighter red `#EF4444` while hot
+            fill: if on {
                 Color32::from_rgb(0xEF, 0x44, 0x44)
             } else {
                 p.task_cancel
             },
-            Color32::TRANSPARENT,
-        ),
-    };
-    // The danger button's text is white on its red fill
-    let mut text = if variant == ButtonVariant::Danger {
-        Color32::WHITE
-    } else {
-        p.text
-    };
-    // Active buttons take the accent and ignore hover, except Transparent which never has a background and Danger which
-    // keeps its red
-    if active && !matches!(variant, ButtonVariant::Transparent | ButtonVariant::Danger) {
-        fill = a.start;
-        border = a.border;
-        text = a.foreground;
+            border: none,
+            text: Color32::WHITE,
+            gradient: None,
+        },
+        ButtonVariant::TaskContinue => Raw {
+            // The lighter green `#13DD9A` while hot
+            fill: if on {
+                Color32::from_rgb(0x13, 0xDD, 0x9A)
+            } else {
+                p.task_continue
+            },
+            border: none,
+            text: Color32::WHITE,
+            gradient: None,
+        },
+        // Ghost and its two aliases: nothing until hovered (the other variants never get here, they have their own function)
+        ButtonVariant::Ghost
+        | ButtonVariant::Picker
+        | ButtonVariant::Transparent
+        | ButtonVariant::Default
+        | ButtonVariant::Primary
+        | ButtonVariant::Toolbar => Raw {
+            // Ghost shows `control-hover` only while hot
+            fill: if on { p.control_hover } else { none },
+            border: none,
+            text: p.text,
+            gradient: None,
+        },
     }
+}
+
+/// Colours of `.btn.tool`: secondary text, `control-hover` on hover; active is the accent tint.
+fn get_tool_colors(theme: &Theme, active: bool, hot: bool, down: bool) -> Raw {
+    let (p, a) = (theme.palette(), &theme.accent);
+    let on = hot || down;
+    // Active changes the tint and the text; hover changes the tint
+    let (fill, text) = match (active, on) {
+        (true, true) => (a.subtle_hover, a.start),
+        (true, false) => (a.subtle, a.start),
+        (false, true) => (p.control_hover, p.text),
+        (false, false) => (Color32::TRANSPARENT, p.text_secondary),
+    };
+    Raw {
+        fill,
+        border: Color32::TRANSPARENT,
+        text,
+        gradient: None,
+    }
+}
+
+/// Colours of a button in a state (`sharex-design.html:267-299`).
+pub fn get_button_look(theme: &Theme, variant: ButtonVariant, active: bool, i: Interaction) -> ButtonLook {
+    // Hover and press only count while enabled
+    let hot = i.hovered && i.enabled;
+    let down = i.pressed && i.enabled;
+    let effective = get_effective_variant(variant, active);
+    // The variant picks the colour set
+    let raw = match effective {
+        ButtonVariant::Default => get_default_colors(theme, hot, down),
+        ButtonVariant::Primary => get_primary_colors(theme, hot, down),
+        ButtonVariant::Toolbar => get_tool_colors(theme, active, hot, down),
+        // Everything else is a tint, a solid colour or ghost
+        other @ (ButtonVariant::Ghost
+        | ButtonVariant::Subtle
+        | ButtonVariant::Danger
+        | ButtonVariant::DangerSolid
+        | ButtonVariant::TaskCancel
+        | ButtonVariant::TaskContinue
+        | ButtonVariant::Picker
+        | ButtonVariant::Transparent) => get_flat_colors(theme, other, hot, down),
+    };
     ButtonLook {
-        fill: get_dimmed(fill, i.enabled),
-        border: get_dimmed(border, i.enabled),
-        text: get_dimmed(text, i.enabled),
+        fill: get_dimmed(raw.fill, i.enabled),
+        border: get_dimmed(raw.border, i.enabled),
+        text: get_dimmed(raw.text, i.enabled),
         focus: get_focus_stroke(theme, i.focused),
+        gradient: raw
+            .gradient
+            .map(|(from, to)| (get_dimmed(from, i.enabled), get_dimmed(to, i.enabled))),
     }
 }
 
 /// Fill and knob of a checkbox / switch.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ToggleLook {
-    /// Box or track fill.
+    /// Box or track fill (the flat fallback when there is a gradient).
     pub fill: Color32,
+    /// The accent gradient (start, end) that replaces the fill when on.
+    pub gradient: Option<(Color32, Color32)>,
     /// Box or track border.
     pub border: Color32,
+    /// Width of the border: 1.5 px on a checkbox box (`.check .box`), 1 px on a switch.
+    pub border_width: f32,
     /// Check mark or knob.
     pub mark: Color32,
     /// Label colour.
@@ -182,22 +307,32 @@ pub struct ToggleLook {
     pub focus: Stroke,
 }
 
-/// Colours of a checkbox or switch in a state: accent when on, control colours when off.
-pub fn get_toggle_look(theme: &Theme, on: bool, i: Interaction) -> ToggleLook {
+/// Colours of a checkbox or switch in a state (`sharex-design.html:326-336`): the accent gradient when on; off follows the
+/// kind. Electron changes nothing on hover, so neither does this.
+pub fn get_toggle_look(theme: &Theme, kind: super::ToggleKind, on: bool, i: Interaction) -> ToggleLook {
     let p = theme.palette();
     let a = &theme.accent;
-    // On state is the accent right to its edge (`.check.on .box { border-color: transparent }`); off state follows the
-    // control hover colours
-    let (fill, border, mark) = if on {
-        (a.start, Color32::TRANSPARENT, a.foreground)
-    } else if i.hovered && i.enabled {
-        (p.control_hover, p.control_border_hover, p.text_secondary)
-    } else {
-        (p.control_bg, p.control_border, p.text_secondary)
+    // On is the accent right to its edge (`border-color: transparent`); off depends on the kind
+    let (fill, border, border_width, mark, gradient) = match (kind, on) {
+        (_, true) => (
+            a.start,
+            Color32::TRANSPARENT,
+            1.0,
+            a.foreground,
+            Some((a.start, a.end)),
+        ),
+        (super::ToggleKind::Checkbox, false) => {
+            (p.control_bg, p.control_border_hover, 1.5, p.text_secondary, None)
+        }
+        (super::ToggleKind::Switch, false) => {
+            (p.control_pressed, p.control_border, 1.0, p.text_secondary, None)
+        }
     };
     ToggleLook {
         fill: get_dimmed(fill, i.enabled),
+        gradient: gradient.map(|(from, to)| (get_dimmed(from, i.enabled), get_dimmed(to, i.enabled))),
         border: get_dimmed(border, i.enabled),
+        border_width,
         mark: get_dimmed(mark, i.enabled),
         text: get_dimmed(p.text, i.enabled),
         focus: get_focus_stroke(theme, i.focused),
@@ -365,8 +500,10 @@ pub fn get_segment_look(theme: &Theme, selected: bool, i: Interaction) -> Segmen
 pub struct SliderLook {
     /// Empty track.
     pub track: Color32,
-    /// Filled part of the track.
+    /// Filled part of the track: the start of the accent gradient.
     pub fill: Color32,
+    /// The end of the accent gradient of the filled part.
+    pub fill_end: Color32,
     /// Thumb.
     pub thumb: Color32,
     /// Thumb outline.
@@ -377,21 +514,17 @@ pub struct SliderLook {
     pub focus: Stroke,
 }
 
-/// Colours of a slider: accent track fill, a lighter thumb while hovered or dragged.
+/// Colours of a slider (`sharex-design.html:339-343`): the `control-pressed` track, the accent gradient fill, a white thumb with
+/// a 2 px accent border. Electron changes nothing on hover.
 pub fn get_slider_look(theme: &Theme, i: Interaction) -> SliderLook {
     let p = theme.palette();
     let a = &theme.accent;
-    // The thumb brightens on hover and while dragged
-    let thumb = if (i.hovered || i.pressed) && i.enabled {
-        a.hover
-    } else {
-        a.start
-    };
     SliderLook {
-        track: get_dimmed(p.control_border, i.enabled),
+        track: get_dimmed(p.control_pressed, i.enabled),
         fill: get_dimmed(a.start, i.enabled),
-        thumb: get_dimmed(thumb, i.enabled),
-        thumb_border: get_dimmed(a.border, i.enabled),
+        fill_end: get_dimmed(a.end, i.enabled),
+        thumb: get_dimmed(Color32::WHITE, i.enabled),
+        thumb_border: get_dimmed(a.start, i.enabled),
         text: get_dimmed(p.text_secondary, i.enabled),
         focus: get_focus_stroke(theme, i.focused),
     }
@@ -405,13 +538,11 @@ pub fn get_capsule_look(theme: &Theme) -> (Color32, Color32) {
 /// The radio dot colours: (ring, dot); the dot is transparent when not selected.
 pub fn get_radio_look(theme: &Theme, selected: bool, i: Interaction) -> (Color32, Color32) {
     let p = theme.palette();
-    // Selected radios take the accent ring and a foreground dot on it
+    // Selected: accent ring and an accent dot (`.radio.on .box::after`); otherwise the `border-hover` ring, with no hover change
     let (ring, dot) = if selected {
-        (theme.accent.start, theme.accent.foreground)
-    } else if i.hovered && i.enabled {
-        (p.control_border_hover, Color32::TRANSPARENT)
+        (theme.accent.start, theme.accent.start)
     } else {
-        (p.control_border, Color32::TRANSPARENT)
+        (p.control_border_hover, Color32::TRANSPARENT)
     };
     (get_dimmed(ring, i.enabled), get_dimmed(dot, i.enabled))
 }

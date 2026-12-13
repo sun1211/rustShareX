@@ -15,12 +15,13 @@ pub fn text_style_name(name: &str) -> String {
     format!("sx-{name}")
 }
 
-/// The font family of a token: the monospace stack for `mono`, the proportional stack otherwise.
+/// The font family of a token: the monospace stack for `mono`, otherwise the UI face at the token's own weight
+/// (`--sx-text-<name>-weight`).
 fn get_family(token: &TextToken) -> FontFamily {
     // Only the `mono` token uses the code face
     match token.name {
         "mono" => FontFamily::Monospace,
-        _ => FontFamily::Proportional,
+        _ => crate::fonts::weight_family(token.weight),
     }
 }
 

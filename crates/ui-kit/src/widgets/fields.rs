@@ -953,6 +953,8 @@ pub fn slider(ui: &mut Ui, theme: &Theme, spec: &SliderSpec<'_>, value: &mut f64
     let decimals = logic::decimals_for_step(spec.step);
     let before = *value;
     let inner = ui.horizontal(|ui| {
+        // `.slider { gap: 10px }`
+        ui.spacing_mut().item_spacing.x = 10.0;
         let (rect, response) = ui.allocate_exact_size(track_size, get_slider_sense(spec.enabled));
         // Pointer first, then keys; both snap to the step grid
         update_slider_value(ui, &response, rect, spec, value);
@@ -995,8 +997,8 @@ fn update_slider_value(ui: &Ui, response: &Response, rect: Rect, spec: &SliderSp
 
 /// Width reserved for the value label.
 fn get_value_width(show_value: bool) -> f32 {
-    // No label, no reserved space
-    if show_value { 56.0 } else { 0.0 }
+    // No label, no reserved space; else the 10 px gap and `.out { min-width: 36px }`
+    if show_value { 46.0 } else { 0.0 }
 }
 
 /// Sensing of the slider track: focusable and draggable when enabled.
@@ -1009,26 +1011,49 @@ fn get_slider_sense(enabled: bool) -> Sense {
     }
 }
 
-/// Paints the track, the filled part, the thumb and the focus ring.
+/// Width of the thumb of `.slider .track b` and its border: 14 px outside, a 2 px border.
+const THUMB_DIAMETER: f32 = 14.0;
+/// The border of the thumb.
+const THUMB_BORDER: f32 = 2.0;
+/// Height of the track (`.slider .track`).
+const TRACK_HEIGHT: f32 = 4.0;
+
+/// Paints the track, the filled part, the thumb with its shadow and the focus ring.
 fn paint_slider(ui: &Ui, theme: &Theme, response: &Response, rect: Rect, spec: &SliderSpec<'_>, value: f64) {
     let colors = look::get_slider_look(theme, look::get_interaction(response, spec.enabled));
     let fraction = logic::fraction_from_value(value, spec.min, spec.max);
     let y = rect.center().y;
-    let x = rect.left() + 8.0 + (rect.width() - 16.0) * fraction;
+    // The track spans the control; the thumb is centred on the fraction and overhangs the ends, as in the design
+    let x = rect.left() + rect.width() * fraction;
     let track = Rect::from_min_max(
-        Pos2::new(rect.left() + 8.0, y - 2.0),
-        Pos2::new(rect.right() - 8.0, y + 2.0),
+        Pos2::new(rect.left(), y - TRACK_HEIGHT / 2.0),
+        Pos2::new(rect.right(), y + TRACK_HEIGHT / 2.0),
     );
     let filled = Rect::from_min_max(track.min, Pos2::new(x, track.max.y));
-    // Empty track, filled part, thumb with its outline, focus ring around the whole control
+    let thumb = Rect::from_center_size(Pos2::new(x, y), Vec2::splat(THUMB_DIAMETER));
+    // Empty track, filled part, the shadow, then the thumb: the stroke is centred on the edge, so the circle is drawn
+    // 1 px (half the border) inside the outer 14 px
     let painter = ui.painter();
     painter.rect_filled(track, 2.0, colors.track);
-    painter.rect_filled(filled, 2.0, colors.fill);
+    crate::gradient::render_fill(
+        painter,
+        filled,
+        2.0,
+        colors.fill,
+        Some((colors.fill, colors.fill_end)),
+    );
+    crate::shadow::render_shadow(
+        painter,
+        theme,
+        crate::shadow::Elevation::Xs,
+        thumb,
+        THUMB_DIAMETER / 2.0,
+    );
     painter.circle(
-        Pos2::new(x, y),
-        8.0,
+        thumb.center(),
+        THUMB_DIAMETER / 2.0 - THUMB_BORDER / 2.0,
         colors.thumb,
-        Stroke::new(1.0, colors.thumb_border),
+        Stroke::new(THUMB_BORDER, colors.thumb_border),
     );
     painter.rect_stroke(rect, RADIUS_SM, colors.focus, StrokeKind::Inside);
 }
@@ -1052,5 +1077,16 @@ fn render_slider_value(ui: &mut Ui, theme: &Theme, spec: &SliderSpec<'_>, value:
         enabled: spec.enabled,
     };
     let color = look::get_slider_look(theme, idle).text;
-    ui.label(RichText::new(text).color(color));
+    // `.slider .out`: 12 px secondary text, at least 36 px wide, right-aligned
+    ui.allocate_ui_with_layout(
+        Vec2::new(36.0, H_MD),
+        egui::Layout::right_to_left(egui::Align::Center),
+        |ui| {
+            ui.label(
+                RichText::new(text)
+                    .font(crate::fonts::font(12.0, 400))
+                    .color(color),
+            )
+        },
+    );
 }

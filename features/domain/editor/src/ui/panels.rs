@@ -8,6 +8,7 @@ use sx_editor_core::{BrowserGroupId, EditorCore};
 use sx_effects::{EffectCategory, browser_label, effect_catalog, number_value};
 use sx_raster::RgbaImage;
 use sx_sharex_json::Value;
+use sx_ui_kit::icons::Icon;
 
 use super::bars::ChromeUi;
 use crate::composite::Composite;
@@ -52,6 +53,10 @@ pub struct GroupView {
 pub struct FxDialogView {
     /// Shown name.
     pub name: String,
+    /// The glyph of the effect (`effect.iconKey`), drawn on the small tile.
+    pub icon: Icon,
+    /// What the effect does (`effect.description`), the muted line under the name.
+    pub description: String,
     /// One row per parameter.
     pub rows: Vec<ParamRow>,
 }
@@ -212,6 +217,13 @@ fn fx_dialog_view(fx: &EffectsBrowser) -> Option<FxDialogView> {
     let effect = effect_catalog().get(&dialog.effect_id)?;
     Some(FxDialogView {
         name: dialog.name.clone(),
+        // The catalog names the glyph by its icon key; an unknown key falls back to the sparkles
+        icon: Icon::ALL
+            .iter()
+            .copied()
+            .find(|icon| icon.name() == effect.icon_key())
+            .unwrap_or(Icon::Sparkles),
+        description: effect.description().to_owned(),
         rows: parameter_rows(effect.parameters(), &dialog.values),
     })
 }

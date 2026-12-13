@@ -7,8 +7,8 @@ use egui::{Context, Ui};
 use sx_contracts::message::MessageArg;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::widgets::{
-    ButtonVariant, DialogSpec, RadioOption, TextFieldSpec, TextKind, button, dialog, empty_block,
-    radio_group, text_field,
+    ButtonVariant, OverlayCardSpec, RadioOption, TextFieldSpec, TextKind, TileTone, button, empty_block,
+    overlay_card, radio_group, text_field,
 };
 
 /// A translation with its English fallback.
@@ -189,21 +189,34 @@ fn render_recent(ui: &mut Ui, draw: &Draw<'_>, view: &StartView, frame: &mut Fra
     }
 }
 
-/// S-ED-03: size, background and OK / Cancel.
+/// S-ED-03 (`session/dialogs.tsx:36`): 420 wide, an `image-plus` tile with the title, the fields in the body and a footer with
+/// Cancel then the primary OK; Escape and a press on the scrim cancel.
 pub fn render_new_image(ctx: &Context, draw: &Draw<'_>, view: &NewImageView, frame: &mut Frame) {
     let title = text(draw, "editor-new-title", "New image");
-    let spec = DialogSpec {
+    let spec = OverlayCardSpec {
         id: "s-ed-03",
         title: &title,
-        width: 380.0,
+        width: 420.0,
+        icon: Icon::ImagePlus,
+        tone: TileTone::Accent,
+        subtitle: None,
+        head: true,
+        close_id: None,
+        close_label: "",
         dismissable: true,
         role: egui::accesskit::Role::Dialog,
         child_focus: false,
     };
-    let shown = dialog(ctx, draw.theme, &spec, |ui| {
-        render_new_body(ui, draw, view, frame)
-    });
-    // Escape or a scrim press cancels
+    let shown = overlay_card(
+        ctx,
+        draw.theme,
+        &spec,
+        |ui, _| render_new_body(ui, draw, view, frame),
+        |ui, _| render_new_footer(ui, draw, view.can_ok),
+    );
+    // The footer's answer comes after the body's; Escape or a scrim press cancels
+    shown.foot.into_iter().for_each(|action| push(frame, action));
+    // A cancelled card closes the dialog
     if shown.cancelled {
         push(frame, StartAction::NewCancel);
     }
@@ -291,43 +304,42 @@ fn render_new_body(ui: &mut Ui, draw: &Draw<'_>, view: &NewImageView, frame: &mu
             frame,
         );
     }
-    render_new_footer(ui, draw, view.can_ok, frame);
 }
 
-/// OK and Cancel.
-fn render_new_footer(ui: &mut Ui, draw: &Draw<'_>, can_ok: bool, frame: &mut Frame) {
+/// The footer: Cancel then the primary OK, laid out right to left; OK needs a valid draft.
+fn render_new_footer(ui: &mut Ui, draw: &Draw<'_>, can_ok: bool) -> Vec<StartAction> {
     let (ok, cancel) = (
         text(draw, "editor-ok", "OK"),
         text(draw, "editor-cancel", "Cancel"),
     );
-    ui.horizontal(|ui| {
-        // OK needs a valid draft
-        if button(
-            ui,
-            draw.theme,
-            "editor-new-ok",
-            &ok,
-            ButtonVariant::Default,
-            true,
-            can_ok,
-        )
-        .clicked()
-        {
-            push(frame, StartAction::NewOk);
-        }
-        // Cancel closes
-        if button(
-            ui,
-            draw.theme,
-            "editor-new-cancel",
-            &cancel,
-            ButtonVariant::Default,
-            false,
-            true,
-        )
-        .clicked()
-        {
-            push(frame, StartAction::NewCancel);
-        }
-    });
+    let mut out = Vec::new();
+    // The right-most button is added first
+    if button(
+        ui,
+        draw.theme,
+        "editor-new-ok",
+        &ok,
+        ButtonVariant::Default,
+        true,
+        can_ok,
+    )
+    .clicked()
+    {
+        out.push(StartAction::NewOk);
+    }
+    // Cancel closes
+    if button(
+        ui,
+        draw.theme,
+        "editor-new-cancel",
+        &cancel,
+        ButtonVariant::Default,
+        false,
+        true,
+    )
+    .clicked()
+    {
+        out.push(StartAction::NewCancel);
+    }
+    out
 }

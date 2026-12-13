@@ -2,14 +2,13 @@
 //! `.btn .kbd`, `.btn` with an `.ic`). The plain [`super::button`] stays the label-only control.
 
 use super::look::{self, ButtonVariant};
+use super::look::{SPACE_14, SPACE_18};
 use super::surfaces::kbd;
 use crate::a11y;
 use crate::icons::Icon;
 use crate::theme::Theme;
-use crate::theme::generated::{H_SM, ICON_MD, SPACE_4, SPACE_6, SPACE_8, SPACE_10, SPACE_12};
-use egui::{
-    Color32, FontId, Pos2, Rect, Response, Stroke, StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, accesskit,
-};
+use crate::theme::generated::{H_LG, H_SM, ICON_MD, SPACE_4, SPACE_6, SPACE_8, SPACE_10};
+use egui::{Color32, Pos2, Rect, Response, Stroke, StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, accesskit};
 
 /// Height of a key cap (`.kbd`).
 const CAP_HEIGHT: f32 = 20.0;
@@ -37,14 +36,16 @@ pub struct ButtonSpec<'a> {
     pub height: f32,
 }
 
-/// Font, side padding and gap of a button of `height`: the small button uses 12 px text, 10 px sides and a 6 px gap
-/// (`.btn.sm`), the others 13 px, 12 px and 8 px.
-fn get_metrics(height: f32) -> (f32, f32, f32) {
-    // `.btn.sm` is the only variant with its own numbers
+/// Font, side padding and gap of a button of `height`: `.btn.sm` 12 px text, 10 px sides, 6 px gap; `.btn.lg` 14 px, 18 px, 8 px;
+/// `.btn` 13 px, 14 px, 8 px (`sharex-design.html:268`, `:290`).
+pub(super) fn get_metrics(height: f32) -> (f32, f32, f32) {
+    // Three sizes, told apart by their height
     if height <= H_SM {
         (12.0, SPACE_10, SPACE_6)
+    } else if height >= H_LG {
+        (14.0, SPACE_18, SPACE_8)
     } else {
-        (13.0, SPACE_12, SPACE_8)
+        (13.0, SPACE_14, SPACE_8)
     }
 }
 
@@ -102,13 +103,13 @@ fn measure(ui: &Ui, spec: &ButtonSpec<'_>) -> Measured {
     // Measure the label and the cap first so the button hugs both
     let label = ui.painter().layout_no_wrap(
         spec.label.to_owned(),
-        FontId::proportional(font),
+        crate::fonts::font(font, 500),
         Color32::PLACEHOLDER,
     );
     let cap_text = spec.hint.unwrap_or_default().to_owned();
     let cap = ui
         .painter()
-        .layout_no_wrap(cap_text, FontId::proportional(12.0), Color32::PLACEHOLDER);
+        .layout_no_wrap(cap_text, crate::fonts::font(12.0, 500), Color32::PLACEHOLDER);
     let cap_width = spec.hint.map(|_| get_cap_width(cap.size().x));
     // The border sits outside the padding on both sides, so the parts start one border in from the button's edge
     let parts = get_parts(label.size().x, cap_width, spec.icon.is_some(), pad + BORDER, gap);
@@ -140,11 +141,11 @@ pub fn button_ex(ui: &mut Ui, theme: &Theme, spec: &ButtonSpec<'_>) -> Response 
         spec.active,
         look::get_interaction(&response, spec.enabled),
     );
-    // Background and border, then the icon, the label and the cap
-    ui.painter().rect(
+    // Background (flat or the accent gradient) and border, then the icon, the label and the cap
+    crate::gradient::render_fill(ui.painter(), rect, look::get_radius(), look.fill, look.gradient);
+    ui.painter().rect_stroke(
         rect,
         look::get_radius(),
-        look.fill,
         Stroke::new(1.0, look.border),
         StrokeKind::Inside,
     );
@@ -209,6 +210,6 @@ mod tests {
     #[test]
     fn the_small_button_has_its_own_metrics() {
         assert_eq!(get_metrics(28.0), (12.0, 10.0, 6.0));
-        assert_eq!(get_metrics(34.0), (13.0, 12.0, 8.0));
+        assert_eq!(get_metrics(34.0), (13.0, 14.0, 8.0));
     }
 }

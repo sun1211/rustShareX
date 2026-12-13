@@ -63,6 +63,8 @@ fn card_spec<'a>(
         width,
         icon: shape.0,
         tone: TileTone::Accent,
+        subtitle: None,
+        head: true,
         close_id: shape.1,
         close_label: shape.2,
         dismissable: true,

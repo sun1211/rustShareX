@@ -412,6 +412,11 @@ fn packs_list_download_and_remove() {
     assert_eq!(label_of(&h, "s-ocrp-status-eng"), "Installed");
     assert_eq!(label_of(&h, "s-ocrp-status-fra"), "Not installed");
     assert!(label_of(&h, "s-ocrp-licence").contains("Apache License 2.0"));
+    // The French row can sit below the 320 px of the scrolling table: bring it into view before the pointer click
+    h.get_by(|n| n.author_id() == Some("s-ocrp-download-fra"))
+        .scroll_to_me();
+    // The scroll takes a few frames to arrive
+    h.run();
     h.get_by(|n| n.author_id() == Some("s-ocrp-download-fra")).click();
     // The download holds the gate: the button is disabled and the status shows the percentage
     while !*io.gate_started.lock().unwrap() {
@@ -431,6 +436,10 @@ fn packs_list_download_and_remove() {
     release(&gate, true);
     packs_pump(&mut h);
     assert_eq!(label_of(&h, "s-ocrp-status-fra"), "Installed");
+    // The table was scrolled down to the French row: bring the English row back into view first
+    h.get_by(|n| n.author_id() == Some("s-ocrp-remove-eng"))
+        .scroll_to_me();
+    h.run();
     h.get_by(|n| n.author_id() == Some("s-ocrp-remove-eng")).click();
     h.step();
     h.step();
@@ -457,6 +466,11 @@ fn a_failed_download_shows_its_reason_and_keeps_download() {
         ensure_ok: false,
         ..Script::default()
     });
+    // The French row can sit below the 320 px of the scrolling table: bring it into view before the pointer click
+    h.get_by(|n| n.author_id() == Some("s-ocrp-download-fra"))
+        .scroll_to_me();
+    // The scroll takes a few frames to arrive
+    h.run();
     h.get_by(|n| n.author_id() == Some("s-ocrp-download-fra")).click();
     packs_pump(&mut h);
     assert!(label_of(&h, "s-ocrp-error-fra").contains("corrupted"));

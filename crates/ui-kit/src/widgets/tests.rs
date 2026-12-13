@@ -28,24 +28,30 @@ fn idle() -> Interaction {
     }
 }
 
-/// Covers: [F-WIDGETS] an active default button is the accent with its readable foreground and ignores hover.
+/// Covers: [F-BTN-PRIMARY] design `.btn.primary, .btn.active` (sharex-design.html:275-277): the accent gradient with the readable
+/// ink and no border; `:hover` is the flat `accent-hover`, `:active` the flat `accent-end` (`accent-pressed`).
 #[test]
-fn active_button_uses_accent_and_ignores_hover() {
+fn active_button_is_the_accent_gradient() {
     let t = dark();
-    // Resting and hovered looks of an active button
-    let rest = get_button_look(&t, ButtonVariant::Default, true, idle());
-    let hover = get_button_look(
-        &t,
-        ButtonVariant::Default,
-        true,
-        Interaction {
-            hovered: true,
-            ..idle()
-        },
-    );
-    assert_eq!(rest.fill, t.accent.start);
+    let look = |i| get_button_look(&t, ButtonVariant::Default, true, i);
+    // At rest: gradient from the accent to its end colour, ink on it, no border
+    let rest = look(idle());
+    assert_eq!(rest.gradient, Some((t.accent.start, t.accent.end)));
     assert_eq!(rest.text, t.accent.foreground);
-    assert_eq!(rest.fill, hover.fill);
+    assert_eq!(rest.border, egui::Color32::TRANSPARENT);
+    // Hover: flat accent-hover, no gradient
+    let hot = look(Interaction {
+        hovered: true,
+        ..idle()
+    });
+    assert_eq!((hot.gradient, hot.fill), (None, t.accent.hover));
+    // Press: flat accent-end
+    let down = look(Interaction {
+        hovered: true,
+        pressed: true,
+        ..idle()
+    });
+    assert_eq!((down.gradient, down.fill), (None, t.accent.end));
 }
 
 /// Covers: [F-WIDGETS] hover, press and disabled change the default button as design-system §6 says.
@@ -79,7 +85,8 @@ fn default_button_states() {
         enabled: false,
         ..idle()
     });
-    assert_eq!(off.fill, p.control_bg.gamma_multiply(0.35));
+    // `.btn[disabled] { opacity: .4 }` (sharex-design.html:293); the older design-system note said .35
+    assert_eq!(off.fill, p.control_bg.gamma_multiply(0.4));
     assert_ne!(off.text, p.text);
     // The focus ring only exists while focused
     assert_eq!(look(idle()).focus.width, 0.0);
@@ -94,21 +101,37 @@ fn default_button_states() {
     );
 }
 
-/// Covers: [F-WIDGETS] a Transparent button never has a background, even when active, hovered or pressed.
+/// Covers: [F-BTN-GHOST] design `.btn.ghost` (:278-279): no fill and no border at rest, `control-hover` while hovered; the
+/// `Picker` and `Transparent` variants are Electron's `ghost` (`VARIANT_CLASS`), and the accent fill of `active` does not
+/// apply to them.
 #[test]
-fn transparent_button_never_fills() {
+fn ghost_buttons_fill_only_on_hover() {
+    // Three variants share the ghost look
+    // Each is checked at rest and while hovered
     let t = dark();
-    // Both active and inactive, with the strongest pointer state
-    for active in [false, true] {
-        let i = Interaction {
-            hovered: true,
-            pressed: true,
-            ..idle()
-        };
+    // One pass per variant
+    for variant in [
+        ButtonVariant::Ghost,
+        ButtonVariant::Picker,
+        ButtonVariant::Transparent,
+    ] {
+        let rest = get_button_look(&t, variant, false, idle());
         assert_eq!(
-            get_button_look(&t, ButtonVariant::Transparent, active, i).fill,
-            egui::Color32::TRANSPARENT
+            (rest.fill, rest.border),
+            (egui::Color32::TRANSPARENT, egui::Color32::TRANSPARENT),
+            "{variant:?}"
         );
+        let hot = get_button_look(
+            &t,
+            variant,
+            false,
+            Interaction {
+                hovered: true,
+                ..idle()
+            },
+        );
+        assert_eq!(hot.fill, t.palette().control_hover, "{variant:?}");
+        assert_eq!(hot.border, egui::Color32::TRANSPARENT, "{variant:?}");
     }
 }
 
@@ -119,7 +142,7 @@ fn danger_button_is_red_with_white_text() {
     let t = dark();
     // At rest, with and without the active flag
     for active in [false, true] {
-        let look = get_button_look(&t, ButtonVariant::Danger, active, idle());
+        let look = get_button_look(&t, ButtonVariant::DangerSolid, active, idle());
         assert_eq!(look.fill, egui::Color32::from_rgb(220, 38, 38));
         assert_eq!(look.text, egui::Color32::WHITE);
         assert_eq!(look.border, egui::Color32::TRANSPARENT);
@@ -130,7 +153,7 @@ fn danger_button_is_red_with_white_text() {
         ..idle()
     };
     assert_eq!(
-        get_button_look(&t, ButtonVariant::Danger, false, hot).fill,
+        get_button_look(&t, ButtonVariant::DangerSolid, false, hot).fill,
         egui::Color32::from_rgb(0xEF, 0x44, 0x44)
     );
 }
@@ -141,8 +164,15 @@ fn toggle_look_follows_state_and_mode() {
     // Both modes use the accent for "on"
     for mode in [Mode::Dark, Mode::Light] {
         let t = Theme::new(mode, Accent::default_accent());
-        assert_eq!(get_toggle_look(&t, true, idle()).fill, t.accent.start);
-        assert_eq!(get_toggle_look(&t, false, idle()).fill, t.palette().control_bg);
+        // On is the gradient from the accent; its flat fill is the accent start
+        assert_eq!(
+            get_toggle_look(&t, ToggleKind::Checkbox, true, idle()).fill,
+            t.accent.start
+        );
+        assert_eq!(
+            get_toggle_look(&t, ToggleKind::Checkbox, false, idle()).fill,
+            t.palette().control_bg
+        );
     }
 }
 
@@ -195,6 +225,8 @@ fn disabled_button_ignores_clicks() {
     let mut clicks = 0;
     let mut harness = Harness::new_ui(|ui| {
         let t = dark();
+        // The app applies the theme (which installs the fonts) before any widget is drawn
+        t.apply(ui.ctx());
         clicks += u32::from(button(ui, &t, "s-save", "Save", ButtonVariant::Default, false, false).clicked());
     });
     harness.run();
@@ -232,6 +264,7 @@ fn toggle_roles_and_state() {
         // The checked box paints its tick as an icon, so the harness loads the icons like the app does at startup
         crate::icons::install(ui.ctx());
         let t = dark();
+        t.apply(ui.ctx());
         toggle(ui, &t, "s-check", "Check", &mut on, ToggleKind::Checkbox, true);
         toggle(ui, &t, "s-switch", "Switch", &mut sw, ToggleKind::Switch, true);
     });
@@ -262,6 +295,8 @@ fn toggle_roles_and_state() {
 fn disabled_toggle_keeps_value() {
     let mut on = false;
     let mut harness = Harness::new_ui(|ui| {
+        // The app applies the theme (which installs the fonts) before any widget is drawn
+        dark().apply(ui.ctx());
         toggle(
             ui,
             &dark(),
@@ -327,12 +362,12 @@ fn small_button_width_counts_the_border() {
             enabled: true,
             height: 28.0,
         };
-        // The label alone, laid out with the 12 px text of `.btn.sm`
+        // The label alone, laid out with the 12 px / weight 500 text of `.btn.sm` (`.btn { font: 500 13px }`, `.sm` 12 px)
         label_width = ui
             .painter()
             .layout_no_wrap(
                 "Stats".to_owned(),
-                egui::FontId::proportional(12.0),
+                crate::fonts::font(12.0, 500),
                 egui::Color32::PLACEHOLDER,
             )
             .size()
@@ -379,6 +414,8 @@ fn run_card(close_id: Option<&'static str>) -> Harness<'static, CardRun> {
                     width: 460.0,
                     icon: Icon::Settings,
                     tone: TileTone::Accent,
+                    subtitle: None,
+                    head: true,
                     close_id,
                     close_label: "Close",
                     dismissable: true,
@@ -426,4 +463,308 @@ fn overlay_card_escape_cancels() {
     harness.key_press(egui::Key::Escape);
     harness.run();
     assert!(harness.state().cancelled);
+}
+
+/// Covers: [F-BTN-DANGER] design `.btn.danger` (:282-283): error 14 % fill, error 45 % border, error text; hover 24 %. This is
+/// Electron's `variant="danger"` (the metadata strip and hotkey reset buttons); the solid red is `DangerSolid`.
+#[test]
+fn tinted_danger_button() {
+    // The error colour from the palette
+    let t = dark();
+    let e = t.palette().error;
+    let rest = get_button_look(&t, ButtonVariant::Danger, false, idle());
+    assert_eq!(
+        (rest.fill, rest.border, rest.text),
+        (e.gamma_multiply(0.14), e.gamma_multiply(0.45), e)
+    );
+    let hot = get_button_look(
+        &t,
+        ButtonVariant::Danger,
+        false,
+        Interaction {
+            hovered: true,
+            ..idle()
+        },
+    );
+    assert_eq!(hot.fill, e.gamma_multiply(0.24));
+}
+
+/// Covers: [F-BTN-SUBTLE] design `.btn.subtle` (:280-281): accent-subtle fill, no border, accent text; hover accent-subtle-hover.
+#[test]
+fn subtle_button() {
+    // At rest the subtle button is the accent tint
+    let t = dark();
+    let rest = get_button_look(&t, ButtonVariant::Subtle, false, idle());
+    assert_eq!(
+        (rest.fill, rest.border, rest.text),
+        (t.accent.subtle, egui::Color32::TRANSPARENT, t.accent.start)
+    );
+    let hot = get_button_look(
+        &t,
+        ButtonVariant::Subtle,
+        false,
+        Interaction {
+            hovered: true,
+            ..idle()
+        },
+    );
+    assert_eq!(hot.fill, t.accent.subtle_hover);
+}
+
+/// Covers: [F-BTN-TASK] design `.btn.task-cancel` / `.task-continue` (:284-289): `#DC2626` → `#EF4444` and `#10B981` → `#13DD9A`,
+/// white text, no border.
+#[test]
+fn task_buttons() {
+    // The pointer over the button
+    let t = dark();
+    let hot = Interaction {
+        hovered: true,
+        ..idle()
+    };
+    // Cancel is red and Continue is green
+    for (variant, rest, hover) in [
+        (ButtonVariant::TaskCancel, (220, 38, 38), (0xEF, 0x44, 0x44)),
+        (
+            ButtonVariant::TaskContinue,
+            (0x10, 0xB9, 0x81),
+            (0x13, 0xDD, 0x9A),
+        ),
+    ] {
+        let at_rest = get_button_look(&t, variant, false, idle());
+        assert_eq!(
+            at_rest.fill,
+            egui::Color32::from_rgb(rest.0, rest.1, rest.2),
+            "{variant:?}"
+        );
+        assert_eq!(
+            (at_rest.text, at_rest.border),
+            (egui::Color32::WHITE, egui::Color32::TRANSPARENT)
+        );
+        assert_eq!(
+            get_button_look(&t, variant, false, hot).fill,
+            egui::Color32::from_rgb(hover.0, hover.1, hover.2)
+        );
+    }
+}
+
+/// Covers: [F-BTN-TOOL] design `.btn.tool` (:295-299): transparent with the secondary text, `control-hover` with the main text
+/// on hover; **active is `accent-subtle` with accent text** (not the accent gradient), `accent-subtle-hover` on hover.
+#[test]
+fn toolbar_tool_button() {
+    // The palette gives the secondary and main text colours
+    let t = dark();
+    let p = t.palette();
+    let hot = Interaction {
+        hovered: true,
+        ..idle()
+    };
+    let rest = get_button_look(&t, ButtonVariant::Toolbar, false, idle());
+    assert_eq!(
+        (rest.fill, rest.border, rest.text),
+        (
+            egui::Color32::TRANSPARENT,
+            egui::Color32::TRANSPARENT,
+            p.text_secondary
+        )
+    );
+    let hover = get_button_look(&t, ButtonVariant::Toolbar, false, hot);
+    assert_eq!((hover.fill, hover.text), (p.control_hover, p.text));
+    let active = get_button_look(&t, ButtonVariant::Toolbar, true, idle());
+    assert_eq!(
+        (active.fill, active.text, active.gradient),
+        (t.accent.subtle, t.accent.start, None)
+    );
+    assert_eq!(
+        get_button_look(&t, ButtonVariant::Toolbar, true, hot).fill,
+        t.accent.subtle_hover
+    );
+}
+
+/// Covers: [F-DISABLED] design `.btn[disabled] { opacity: .4 }` (:293): every colour of a disabled button is at 40 %.
+#[test]
+fn disabled_is_forty_percent() {
+    // A disabled, idle button
+    let t = dark();
+    let off = Interaction {
+        enabled: false,
+        ..idle()
+    };
+    let look = get_button_look(&t, ButtonVariant::Default, false, off);
+    assert_eq!(look.text, t.palette().text.gamma_multiply(0.4));
+    assert_eq!(look.fill, t.palette().control_bg.gamma_multiply(0.4));
+}
+
+/// Covers: [F-BTN-PAD] `.btn { padding: 0 14px; border: 1px solid }` (sharex-design.html:268): a plain button is its label plus
+/// 14 px padding and a 1 px border on each side, and the measured width is the drawn width.
+#[test]
+fn plain_button_has_fourteen_pixel_padding() {
+    let mut label_width = 0.0;
+    let mut measured = 0.0;
+    let mut drawn = 0.0;
+    let mut harness = Harness::new_ui(|ui| {
+        let t = dark();
+        t.apply(ui.ctx());
+        // The label alone at the `.btn` font (500 13px)
+        label_width = ui
+            .painter()
+            .layout_no_wrap(
+                "Save".to_owned(),
+                crate::fonts::font(13.0, 500),
+                egui::Color32::PLACEHOLDER,
+            )
+            .size()
+            .x;
+        measured = super::measure_button_width(ui, "Save");
+        drawn = button(ui, &t, "s-save", "Save", ButtonVariant::Default, false, true)
+            .rect
+            .width();
+    });
+    harness.run();
+    drop(harness);
+    // 2 x (14 padding + 1 border) around the label
+    assert!(
+        (measured - (30.0 + label_width)).abs() < 0.01,
+        "{measured} vs label {label_width}"
+    );
+    assert!(
+        (drawn - measured).abs() < 0.01,
+        "drawn {drawn} vs measured {measured}"
+    );
+}
+
+/// Covers: [F-BTN-SIZES] `.btn.sm` 28 high with 10 px padding and a 12 px label, `.btn.lg` 40 high with 18 px padding and a
+/// 14 px label, `.btn` 34 high with 14 px padding and a 13 px label (sharex-design.html:268, :290).
+#[test]
+fn button_sizes_follow_the_kit() {
+    use crate::theme::generated::{H_LG, H_MD, H_SM};
+    assert_eq!(super::buttons::get_metrics(H_SM), (12.0, 10.0, 6.0));
+    assert_eq!(super::buttons::get_metrics(H_MD), (13.0, 14.0, 8.0));
+    assert_eq!(super::buttons::get_metrics(H_LG), (14.0, 18.0, 8.0));
+}
+
+/// Covers: [F-CHECK] design `.check .box` / `.check.on .box` (sharex-design.html:326-328): 1.5 px `control-border-hover` on
+/// `control-bg`, no change on hover (Electron has none); checked is the accent gradient with a transparent border and the
+/// accent ink for the tick.
+#[test]
+fn checkbox_box_look() {
+    let t = dark();
+    let p = t.palette();
+    let hot = Interaction {
+        hovered: true,
+        ..idle()
+    };
+    let off = get_toggle_look(&t, ToggleKind::Checkbox, false, idle());
+    assert_eq!(
+        (off.fill, off.border, off.border_width),
+        (p.control_bg, p.control_border_hover, 1.5)
+    );
+    // Hovering the box changes nothing
+    let off_hot = get_toggle_look(&t, ToggleKind::Checkbox, false, hot);
+    assert_eq!((off_hot.fill, off_hot.border), (off.fill, off.border));
+    let on = get_toggle_look(&t, ToggleKind::Checkbox, true, idle());
+    assert_eq!(on.gradient, Some((t.accent.start, t.accent.end)));
+    assert_eq!(
+        (on.border, on.mark),
+        (egui::Color32::TRANSPARENT, t.accent.foreground)
+    );
+}
+
+/// Covers: [F-SWITCH] design `.switch` / `.switch.on` (:334-336): off is `control-pressed` with a 1 px `control-border` and a
+/// `text-secondary` knob; on is the accent gradient with a transparent border and the accent ink for the knob.
+#[test]
+fn switch_track_look() {
+    // Off: the pressed colour with a border and a secondary knob
+    let t = dark();
+    let p = t.palette();
+    let off = get_toggle_look(&t, ToggleKind::Switch, false, idle());
+    assert_eq!(
+        (off.fill, off.border, off.border_width, off.mark),
+        (p.control_pressed, p.control_border, 1.0, p.text_secondary)
+    );
+    assert_eq!(off.gradient, None);
+    let on = get_toggle_look(&t, ToggleKind::Switch, true, idle());
+    assert_eq!(on.gradient, Some((t.accent.start, t.accent.end)));
+    assert_eq!(
+        (on.border, on.mark),
+        (egui::Color32::TRANSPARENT, t.accent.foreground)
+    );
+}
+
+/// Covers: [F-SWITCH] `.switch { width: 34px; height: 20px }`, the knob 14 px at `left: 2px` (16 px when on) inside the 1 px
+/// border; a checkbox box is 16 px (:326, :334-335).
+#[test]
+fn toggle_geometry_follows_the_kit() {
+    use super::{get_knob, get_toggle_size};
+    assert_eq!(get_toggle_size(ToggleKind::Switch), egui::Vec2::new(34.0, 20.0));
+    assert_eq!(get_toggle_size(ToggleKind::Checkbox), egui::Vec2::splat(16.0));
+    let track = egui::Rect::from_min_size(egui::Pos2::new(100.0, 50.0), egui::Vec2::new(34.0, 20.0));
+    // Knob centre: border 1 + inset 2 (or 16) + radius 7, on the track's middle line
+    assert_eq!(get_knob(track, false), (egui::Pos2::new(110.0, 60.0), 7.0));
+    assert_eq!(get_knob(track, true), (egui::Pos2::new(124.0, 60.0), 7.0));
+}
+
+/// Covers: [F-RADIO] design `.radio .box` / `.radio.on .box` (:331): a 1.5 px `control-border-hover` ring, no hover change;
+/// selected turns the ring accent and draws an 8 px accent dot (not the accent ink).
+#[test]
+fn radio_ring_and_dot() {
+    // The pointer over an unselected radio changes nothing
+    let t = dark();
+    let p = t.palette();
+    let hot = Interaction {
+        hovered: true,
+        ..idle()
+    };
+    assert_eq!(
+        super::look::get_radio_look(&t, false, idle()),
+        (p.control_border_hover, egui::Color32::TRANSPARENT)
+    );
+    assert_eq!(
+        super::look::get_radio_look(&t, false, hot),
+        (p.control_border_hover, egui::Color32::TRANSPARENT)
+    );
+    assert_eq!(
+        super::look::get_radio_look(&t, true, idle()),
+        (t.accent.start, t.accent.start)
+    );
+}
+
+/// Covers: [F-CHECK] `.check { gap: 10px }` (:325): the label starts 10 px after the 16 px box.
+#[test]
+fn checkbox_label_gap_is_ten() {
+    let mut row_width = 0.0;
+    let mut label_width = 0.0;
+    let mut harness = Harness::new_ui(|ui| {
+        let t = dark();
+        t.apply(ui.ctx());
+        label_width = ui
+            .painter()
+            .layout_no_wrap(
+                "Notify".to_owned(),
+                crate::fonts::font(13.0, 400),
+                egui::Color32::PLACEHOLDER,
+            )
+            .size()
+            .x;
+        let mut on = false;
+        row_width = toggle(ui, &t, "s-n", "Notify", &mut on, ToggleKind::Checkbox, true)
+            .rect
+            .width();
+    });
+    harness.run();
+    drop(harness);
+    // box 16 + gap 10 + label
+    assert!(
+        (row_width - (26.0 + label_width)).abs() < 0.01,
+        "{row_width} vs label {label_width}"
+    );
+}
+
+/// Covers: [D-4 row 7] the two tiles of the design: `.tile` is 44 px with a radius of 8 and a 22 px glyph, `.tile.sm` is 32 px
+/// with a radius of 6 and a 16 px glyph.
+#[test]
+fn tiles_have_the_design_radius_and_glyph() {
+    // The default tile
+    assert_eq!(super::surfaces::get_tile_metrics(44.0), (8.0, 22.0));
+    // The small one
+    assert_eq!(super::surfaces::get_tile_metrics(32.0), (6.0, 16.0));
 }

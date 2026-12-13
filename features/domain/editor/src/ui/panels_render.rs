@@ -7,11 +7,12 @@ use super::panels::{FxDialogView, GroupView, ItemView, PanelAction, PanelsView, 
 use crate::effects_browser::ParamRow;
 use crate::operations::{AutoCropDraft, Draft, ResizeCanvasDraft, ResizeImageDraft, RotateDraft};
 use egui::{Context, Ui};
+use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::widgets::{
-    ButtonVariant, DialogSpec, MenuEntry, MenuItem, MenuKind, NumberFieldSpec, SelectOption, SelectSpec,
-    SliderSpec, TextFieldSpec, TextKind, ToggleKind, button, context_menu, dialog, number_field, select,
-    slider, text_field, toggle,
+    ButtonVariant, DialogSpec, MenuEntry, MenuItem, MenuKind, NumberFieldSpec, OverlayCardSpec, SelectOption,
+    SelectSpec, SliderSpec, TextFieldSpec, TextKind, TileTone, ToggleKind, button, context_menu, icon_tile,
+    number_field, overlay_card, popup_dialog, select, slider, text_field, toggle,
 };
 
 /// A translation with its English fallback.
@@ -176,21 +177,36 @@ fn render_menu_pick(item: &ItemView, group: &GroupView, index: usize, out: &mut 
     }
 }
 
-/// A modal for an operation's parameters.
+/// A modal for an operation's parameters (`operation-dialogs.tsx` `Shell`): the kit's default width (560), no head, the fields,
+/// and a footer with Apply then Cancel; Escape and a press on the scrim cancel.
 fn render_op_dialog(ctx: &Context, draw: &BarDraw<'_>, draft: &Draft, out: &mut Vec<BarAction>) {
     let key = draft.operation().key();
     let title = text(draw, &format!("editor-op-{key}-title"), op_title(draft));
     let id = format!("op-{key}");
-    let spec = DialogSpec {
+    let spec = OverlayCardSpec {
         id: &id,
         title: &title,
-        width: 380.0,
+        width: 560.0,
+        icon: Icon::Settings,
+        tone: TileTone::Accent,
+        subtitle: None,
+        head: false,
+        close_id: None,
+        close_label: "",
         dismissable: true,
         role: egui::accesskit::Role::Dialog,
         child_focus: false,
     };
-    let shown = dialog(ctx, draw.theme, &spec, |ui| render_op_body(ui, draw, draft, out));
-    // Escape or a scrim press cancels
+    let shown = overlay_card(
+        ctx,
+        draw.theme,
+        &spec,
+        |ui, _| render_op_body(ui, draw, draft, out),
+        |ui, _| render_op_footer(ui, draw),
+    );
+    // The footer's answers come after the body's; Escape or a scrim press cancels
+    shown.foot.into_iter().for_each(|action| push(out, action));
+    // Escape or a scrim press is a Cancel
     if shown.cancelled {
         push(out, PanelAction::OpCancel);
     }
@@ -207,7 +223,7 @@ const fn op_title(draft: &Draft) -> &'static str {
     }
 }
 
-/// The fields of the draft and Apply / Cancel.
+/// The fields of the draft.
 fn render_op_body(ui: &mut Ui, draw: &BarDraw<'_>, draft: &Draft, out: &mut Vec<BarAction>) {
     // One set of fields per dialog
     match draft {
@@ -216,45 +232,44 @@ fn render_op_body(ui: &mut Ui, draw: &BarDraw<'_>, draft: &Draft, out: &mut Vec<
         Draft::Rotate(d) => render_rotate(ui, draw, d, out),
         Draft::AutoCrop(d) => render_auto_crop(ui, draw, d, out),
     }
-    render_op_footer(ui, draw, out);
 }
 
-/// Apply and Cancel.
-fn render_op_footer(ui: &mut Ui, draw: &BarDraw<'_>, out: &mut Vec<BarAction>) {
+/// The footer: Apply then Cancel, both plain buttons (`operation-dialogs.tsx:22`), laid out right to left.
+fn render_op_footer(ui: &mut Ui, draw: &BarDraw<'_>) -> Vec<PanelAction> {
     let (apply, cancel) = (
         text(draw, "editor-apply", "Apply"),
         text(draw, "editor-cancel", "Cancel"),
     );
-    ui.horizontal(|ui| {
-        // Apply runs the operation, Cancel changes nothing
-        if button(
-            ui,
-            draw.theme,
-            "op-apply",
-            &apply,
-            ButtonVariant::Default,
-            true,
-            true,
-        )
-        .clicked()
-        {
-            push(out, PanelAction::OpApply);
-        }
-        // `button(.. "op-cancel" ..)`: decided here
-        if button(
-            ui,
-            draw.theme,
-            "op-cancel",
-            &cancel,
-            ButtonVariant::Default,
-            false,
-            true,
-        )
-        .clicked()
-        {
-            push(out, PanelAction::OpCancel);
-        }
-    });
+    let mut out = Vec::new();
+    // The right-most button is added first: Cancel changes nothing
+    if button(
+        ui,
+        draw.theme,
+        "op-cancel",
+        &cancel,
+        ButtonVariant::Default,
+        false,
+        true,
+    )
+    .clicked()
+    {
+        out.push(PanelAction::OpCancel);
+    }
+    // Apply runs the operation
+    if button(
+        ui,
+        draw.theme,
+        "op-apply",
+        &apply,
+        ButtonVariant::Default,
+        false,
+        true,
+    )
+    .clicked()
+    {
+        out.push(PanelAction::OpApply);
+    }
+    out
 }
 
 /// A whole-number field; true when the user changed it.
@@ -388,35 +403,54 @@ fn render_auto_crop(ui: &mut Ui, draw: &BarDraw<'_>, d: &AutoCropDraft, out: &mu
     }
 }
 
-/// S-ED-07: the parameters of an effect with Apply and Cancel.
+/// S-ED-07 (`effects-browser.tsx:65`): a `.popup` (not a card) 380 wide on a scrim: a small tile with the effect's name, its
+/// description, one control per parameter, and Cancel then the primary Apply at the right; Escape and a scrim press cancel.
 fn render_fx_dialog(ctx: &Context, draw: &BarDraw<'_>, view: &FxDialogView, out: &mut Vec<BarAction>) {
     let spec = DialogSpec {
         id: "s-ed-07-dialog",
         title: &view.name,
-        width: 420.0,
+        width: 380.0,
         dismissable: true,
         role: egui::accesskit::Role::Dialog,
         child_focus: false,
     };
-    let shown = dialog(ctx, draw.theme, &spec, |ui| render_fx_body(ui, draw, view, out));
+    let shown = popup_dialog(ctx, draw.theme, &spec, |ui| render_fx_body(ui, draw, view, out));
     // Escape or a scrim press cancels
     if shown.cancelled {
         push(out, PanelAction::FxCancel);
     }
 }
 
-/// The rows and the footer.
+/// The head, the description, the rows and the footer.
 fn render_fx_body(ui: &mut Ui, draw: &BarDraw<'_>, view: &FxDialogView, out: &mut Vec<BarAction>) {
+    render_fx_head(ui, draw, view);
     // One control per parameter
     for row in &view.rows {
         render_param_row(ui, draw.theme, row, out);
     }
+    render_fx_footer(ui, draw, out);
+}
+
+/// The small tile with the effect's glyph, its name as the heading, and the muted description under both (`.tile.sm`: 32 px,
+/// radius 6, glyph 16; the two sit 10 px apart).
+fn render_fx_head(ui: &mut Ui, draw: &BarDraw<'_>, view: &FxDialogView) {
+    // The tile, the name and the description are read once per frame
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 10.0;
+        icon_tile(ui, draw.theme, view.icon, 32.0);
+        ui.heading(&view.name);
+    });
+    ui.add(egui::Label::new(egui::RichText::new(&view.description).small().weak()).wrap());
+}
+
+/// Cancel then the primary Apply, pushed to the right edge (`.h.end.g8`).
+fn render_fx_footer(ui: &mut Ui, draw: &BarDraw<'_>, out: &mut Vec<BarAction>) {
     let (apply, cancel) = (
         text(draw, "editor-apply", "Apply"),
         text(draw, "editor-cancel", "Cancel"),
     );
-    ui.horizontal(|ui| {
-        // Apply commits the effect, Cancel restores the picture
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        // The right-most button is added first: Apply commits the effect
         if button(
             ui,
             draw.theme,
@@ -430,7 +464,7 @@ fn render_fx_body(ui: &mut Ui, draw: &BarDraw<'_>, view: &FxDialogView, out: &mu
         {
             push(out, PanelAction::FxApply);
         }
-        // `button(.. "fx-cancel" ..)`: decided here
+        // Cancel restores the picture
         if button(
             ui,
             draw.theme,

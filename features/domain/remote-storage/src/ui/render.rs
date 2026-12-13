@@ -13,9 +13,9 @@ use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::widgets::{
-    ButtonVariant, DialogButton, DialogSpec, MenuEntry, MenuItem, MenuKind, MessageDialogSpec, MessageKind,
-    SelectOption, SelectSpec, TextFieldSpec, TextKind, button, context_menu, dialog, empty_block,
-    message_dialog, select, text_field,
+    ButtonVariant, ConfirmButton, ConfirmSpec, MenuEntry, MenuItem, MenuKind, OverlayCardSpec, SelectOption,
+    SelectSpec, TextFieldSpec, TextKind, TileTone, button, confirm_dialog, context_menu, empty_block,
+    overlay_card, select, text_field,
 };
 
 /// Height of one list row in points.
@@ -61,6 +61,20 @@ fn press(ui: &mut Ui, draw: &Draw<'_>, parts: &[&str], key: &str, enabled: bool)
         ButtonVariant::Default,
         false,
         enabled,
+    )
+    .clicked()
+}
+
+/// A footer button: `(label key, primary)`; true when pressed.
+fn press_with(ui: &mut Ui, draw: &Draw<'_>, parts: &[&str], (key, primary): (&str, bool)) -> bool {
+    button(
+        ui,
+        draw.theme,
+        &wid(parts),
+        &draw.i18n.tr(key),
+        ButtonVariant::Default,
+        primary,
+        true,
     )
     .clicked()
 }
@@ -399,7 +413,8 @@ pub fn render_status(ui: &mut Ui, draw: &Draw<'_>, status: &Status) {
     ui.label(RichText::new(text).color(color));
 }
 
-/// A prompt with one text box; `Some(true)` is OK, `Some(false)` cancel.
+/// A prompt with one text box (`history/modals.tsx` `PromptModal`): 460 wide, the accent `pencil` tile with the title, the box, and
+/// Cancel then the primary OK; `Some(true)` is OK, `Some(false)` cancel (Escape, a scrim press and the Cancel button too).
 pub fn render_text_prompt(
     ui: &mut Ui,
     draw: &Draw<'_>,
@@ -408,46 +423,69 @@ pub fn render_text_prompt(
     text: &mut String,
 ) -> Option<bool> {
     let title = draw.i18n.tr(title_key);
-    let spec = DialogSpec {
+    let spec = OverlayCardSpec {
         id: &wid(&["prompt", part]),
         title: &title,
-        width: 420.0,
+        width: 460.0,
+        icon: Icon::Pencil,
+        tone: TileTone::Accent,
+        subtitle: None,
+        head: true,
+        close_id: None,
+        close_label: "",
         dismissable: true,
         role: egui::accesskit::Role::Dialog,
         child_focus: true,
     };
-    let outcome = dialog(ui.ctx(), draw.theme, &spec, |ui| {
-        ui.label(RichText::new(&title).strong());
-        let field = TextFieldSpec {
-            id: &wid(&["prompt", part, "input"]),
-            label: &title,
-            hint: "",
-            kind: TextKind::Single,
-            invalid: false,
-            enabled: true,
-            width: 380.0,
-        };
-        let response = text_field(ui, draw.theme, &field, text);
-        // Enter ends the line edit and takes its focus; this is read before the focus request below, which would give the
-        // focus back at once and hide that the box lost it
-        let entered = response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-        // The box takes the focus on open
-        response.request_focus();
-        let ok = ui
-            .with_layout(Layout::right_to_left(Align::Center), |ui| {
-                press(ui, draw, &["prompt", part, "ok"], "rs-ok", true)
-            })
-            .inner;
-        ok || entered
-    });
-    // Dismissing the dialog cancels
-    if outcome.inner {
+    let outcome = overlay_card(
+        ui.ctx(),
+        draw.theme,
+        &spec,
+        |ui, _| render_prompt_input(ui, draw, (part, &title), text),
+        |ui, _| render_prompt_footer(ui, draw, part),
+    );
+    // Enter in the box confirms; otherwise the footer answers; dismissing the card cancels
+    if outcome.body {
         Some(true)
-    } else if outcome.cancelled {
-        Some(false)
+    } else if outcome.foot.is_some() {
+        outcome.foot
     } else {
-        None
+        outcome.cancelled.then_some(false)
     }
+}
+
+/// The text box of the prompt; true when Enter ended the line edit.
+fn render_prompt_input(ui: &mut Ui, draw: &Draw<'_>, (part, title): (&str, &str), text: &mut String) -> bool {
+    let field = TextFieldSpec {
+        id: &wid(&["prompt", part, "input"]),
+        label: title,
+        hint: "",
+        kind: TextKind::Single,
+        invalid: false,
+        enabled: true,
+        width: ui.available_width(),
+    };
+    let response = text_field(ui, draw.theme, &field, text);
+    // Enter ends the line edit and takes its focus; this is read before the focus request below, which would give the
+    // focus back at once and hide that the box lost it
+    let entered = response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+    // The box takes the focus on open
+    response.request_focus();
+    entered
+}
+
+/// The footer of the prompt: Cancel then the primary OK, laid out right to left; `Some(true)` for OK, `Some(false)` for Cancel.
+fn render_prompt_footer(ui: &mut Ui, draw: &Draw<'_>, part: &str) -> Option<bool> {
+    let mut answer = None;
+    // The right-most button is added first
+    if press_with(ui, draw, &["prompt", part, "ok"], ("rs-ok", true)) {
+        answer = Some(true);
+    }
+    // Cancel keeps the folder as it was
+    if press_with(ui, draw, &["prompt", part, "cancel"], ("rs-cancel", false)) {
+        answer = Some(false);
+    }
+    answer
 }
 
 /// The delete question; `Some(true)` confirms.
@@ -459,26 +497,35 @@ pub fn render_delete_prompt(ui: &mut Ui, draw: &Draw<'_>, key: &str, name: &str)
         .tr_args(key, &[("name", MessageArg::Text(name.to_owned()))], None);
     let confirm = draw.i18n.tr("rs-delete-confirm");
     let cancel = draw.i18n.tr("rs-cancel");
+    // `PromptModal` without a text box (`history/modals.tsx`): 460 wide, the accent `pencil` tile, a muted message, Cancel then the
+    // primary confirm button, Escape answers Cancel
     let buttons = [
-        DialogButton {
-            id: &wid(&["prompt", "delete", "ok"]),
-            label: &confirm,
-            primary: true,
-        },
-        DialogButton {
+        ConfirmButton {
             id: &wid(&["prompt", "delete", "cancel"]),
             label: &cancel,
-            primary: false,
+            variant: ButtonVariant::Default,
+            icon: None,
+        },
+        ConfirmButton {
+            id: &wid(&["prompt", "delete", "ok"]),
+            label: &confirm,
+            variant: ButtonVariant::Primary,
+            icon: None,
         },
     ];
-    let spec = MessageDialogSpec {
+    let spec = ConfirmSpec {
         id: &wid(&["prompt", "delete"]),
         title: &title,
         message: &message,
-        kind: MessageKind::Warning,
+        icon: Icon::Pencil,
+        tone: TileTone::Accent,
+        width: 460.0,
+        size: 13.0,
+        muted: true,
         buttons: &buttons,
-        default: 1,
-        cancel: Some(1),
+        cancel: Some(0),
+        focus: None,
     };
-    message_dialog(ui.ctx(), draw.theme, &spec).map(|i| i == 0)
+    // The second button confirms
+    confirm_dialog(ui.ctx(), draw.theme, &spec).map(|i| i == 1)
 }

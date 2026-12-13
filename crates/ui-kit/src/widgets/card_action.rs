@@ -45,7 +45,11 @@ pub fn card_action<A, B>(
         // Heading row: icon and title on the left, the action slot at the right
         let slot = ui.horizontal(|ui| {
             render_icon(ui, theme, spec.icon);
-            let title = ui.label(RichText::new(spec.title).strong().color(text));
+            let title = ui.label(
+                RichText::new(spec.title)
+                    .family(crate::fonts::weight_family(600))
+                    .color(text),
+            );
             title.widget_info(|| WidgetInfo::labeled(accesskit::Role::Heading, true, spec.title));
             a11y::annotate(ui.ctx(), &title, spec.id);
             ui.with_layout(Layout::right_to_left(Align::Center), action).inner

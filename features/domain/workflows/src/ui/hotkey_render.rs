@@ -9,10 +9,9 @@ use egui::Ui;
 use sx_hotkeys_model::RecorderKeyEvent;
 use sx_kernel::i18n::I18n;
 use sx_ui_kit::a11y::{annotate, make_id, set_selected};
+use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
-use sx_ui_kit::widgets::{
-    ButtonVariant, DialogButton, MessageDialogSpec, MessageKind, button, card, message_dialog,
-};
+use sx_ui_kit::widgets::{ButtonVariant, ConfirmButton, ConfirmSpec, TileTone, button, card, confirm_dialog};
 
 /// What one frame of the window reads.
 pub struct HotkeyDraw<'a> {
@@ -303,29 +302,36 @@ fn render_recorder(ui: &mut Ui) -> Vec<HotkeyAction> {
 fn render_confirm(ui: &mut Ui, draw: &HotkeyDraw<'_>) -> Option<HotkeyAction> {
     let confirm = draw.i18n.tr("wf-hk-reset-confirm");
     let cancel = draw.i18n.tr("wf-hk-cancel");
+    // `hotkey-settings.tsx:54`: 440 wide, a warning tile, a small muted message, Cancel then the **danger** Reset, Escape answers Cancel
     let buttons = [
-        DialogButton {
+        ConfirmButton {
             id: &make_id(&["hotkeys", "reset", "cancel"]),
             label: &cancel,
-            primary: false,
+            variant: ButtonVariant::Default,
+            icon: None,
         },
-        DialogButton {
+        ConfirmButton {
             id: &make_id(&["hotkeys", "reset", "confirm"]),
             label: &confirm,
-            primary: true,
+            variant: ButtonVariant::Danger,
+            icon: None,
         },
     ];
-    let spec = MessageDialogSpec {
+    let spec = ConfirmSpec {
         id: &make_id(&["hotkeys", "reset", "dialog"]),
         title: &draw.i18n.tr("wf-hk-reset-title"),
         message: &draw.i18n.tr("wf-hk-reset-message"),
-        kind: MessageKind::Warning,
+        icon: Icon::TriangleAlert,
+        tone: TileTone::Warning,
+        width: 440.0,
+        size: 12.0,
+        muted: true,
         buttons: &buttons,
-        default: 0,
         cancel: Some(0),
+        focus: None,
     };
     // Button 1 confirms; Cancel, Escape and the scrim keep the list
-    message_dialog(ui.ctx(), draw.theme, &spec).map(|i| {
+    confirm_dialog(ui.ctx(), draw.theme, &spec).map(|i| {
         // Button 1 is the confirm button
         if i == 1 {
             HotkeyAction::ConfirmReset

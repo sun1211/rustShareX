@@ -13,12 +13,13 @@ use sx_kernel::i18n::I18n;
 use sx_ui_kit::a11y::{describe_ui, make_id};
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
+use sx_ui_kit::theme::generated::H_MD;
 use sx_ui_kit::widgets::{
-    ButtonVariant, ColorInputSpec, DialogButton, DialogSpec, IconButtonSpec, ImageCanvasSpec, ListItem,
-    MenuEntry, MenuItem, MenuKind, MessageDialogSpec, MessageKind, NumberFieldSpec, SelectOption, SelectSpec,
-    StatusKind, TextFieldSpec, TextKind, ToggleKind, button, capsule, color_input, dialog, empty_block,
-    icon_button, image_canvas, list_box, menu_list, message_dialog, number_field, panel_head, select,
-    status_icon, text_field, toggle,
+    ButtonSpec, ButtonVariant, ColorInputSpec, ConfirmButton, ConfirmSpec, IconButtonSpec, ImageCanvasSpec,
+    ListItem, MenuEntry, MenuItem, MenuKind, NumberFieldSpec, OverlayCardSpec, SelectOption, SelectSpec,
+    StatusKind, TextFieldSpec, TextKind, TileTone, ToggleKind, button, button_ex, capsule, color_input,
+    confirm_dialog, empty_block, icon_button, image_canvas, list_box, menu_list, number_field, overlay_card,
+    panel_head, select, status_icon, text_field, toggle,
 };
 
 /// What a frame draws from.
@@ -994,7 +995,8 @@ fn get_fit_zoom(space: Vec2, image: Vec2) -> f32 {
     fit.clamp(0.05, 1.0)
 }
 
-/// S-FX-02: the packager dialog.
+/// S-FX-02 (`packager-dialog.tsx:55`): 680 wide, a `package` tile with the heading, the two paths, the overwrite switch and the message
+/// in the body, and a footer with Open folder, Create (primary) and Close; Escape and a scrim press close it.
 fn render_packager(ui: &mut Ui, draw: &Draw<'_>, frame: &mut Frame) {
     // Without a value there is nothing to do
     let Some(view) = &draw.view.packager else {
@@ -1002,24 +1004,36 @@ fn render_packager(ui: &mut Ui, draw: &Draw<'_>, frame: &mut Frame) {
         return;
     };
     let title = draw.i18n.tr("fx-pack-title");
-    let spec = DialogSpec {
+    let spec = OverlayCardSpec {
         id: "s-fx-02",
         title: &title,
-        width: 520.0,
+        width: 680.0,
+        icon: Icon::Package,
+        tone: TileTone::Accent,
+        subtitle: None,
+        head: true,
+        close_id: None,
+        close_label: "",
         dismissable: true,
         role: egui::accesskit::Role::Dialog,
         child_focus: false,
     };
-    let outcome = dialog(ui.ctx(), draw.theme, &spec, |ui| {
-        render_packager_body(ui, draw, frame, view)
-    });
-    // Escape or a click on the scrim closes it
+    let outcome = overlay_card(
+        ui.ctx(),
+        draw.theme,
+        &spec,
+        |ui, _| render_packager_body(ui, draw, frame, view),
+        |ui, _| render_packager_footer(ui, draw, view),
+    );
+    // The footer's answers, then Escape or a click on the scrim
+    frame.actions.extend(outcome.foot);
+    // Escape or a click on the scrim closes the packager
     if outcome.cancelled {
         frame.actions.push(Action::PackClose);
     }
 }
 
-/// The fields, the message and the buttons of the packager.
+/// The fields and the message of the packager.
 fn render_packager_body(ui: &mut Ui, draw: &Draw<'_>, frame: &mut Frame, view: &PackagerView) {
     render_pack_path(
         ui,
@@ -1051,25 +1065,63 @@ fn render_packager_body(ui: &mut Ui, draw: &Draw<'_>, frame: &mut Frame, view: &
         frame.actions.push(Action::PackOverwrite(overwrite));
     }
     render_pack_message(ui, draw, view);
-    ui.horizontal(|ui| {
-        render_action_button(
-            ui,
-            draw,
-            frame,
-            "s-fx-pack-create",
-            "fx-pack-create",
-            Action::PackCreate,
-        );
-        render_pack_open_folder(ui, draw, frame, view);
-        render_action_button(
-            ui,
-            draw,
-            frame,
-            "s-fx-pack-close",
-            "fx-pack-close",
-            Action::PackClose,
-        );
-    });
+}
+
+/// The footer, left to right: Open folder, Create (primary) and Close; laid out right to left, so Close is added first.
+fn render_packager_footer(ui: &mut Ui, draw: &Draw<'_>, view: &PackagerView) -> Vec<Action> {
+    let mut out = Vec::new();
+    render_footer_button(
+        ui,
+        draw,
+        &mut out,
+        ("s-fx-pack-close", "fx-pack-close", None),
+        (ButtonVariant::Default, true, Action::PackClose),
+    );
+    render_footer_button(
+        ui,
+        draw,
+        &mut out,
+        ("s-fx-pack-create", "fx-pack-create", Some(Icon::Package)),
+        (ButtonVariant::Primary, true, Action::PackCreate),
+    );
+    // The folder is only worth opening after the package was written
+    render_footer_button(
+        ui,
+        draw,
+        &mut out,
+        (
+            "s-fx-pack-open-folder",
+            "fx-pack-open-folder",
+            Some(Icon::FolderOpen),
+        ),
+        (ButtonVariant::Default, view.created, Action::PackOpenFolder),
+    );
+    out
+}
+
+/// One footer button: `(id, label key, icon)` and `(look, enabled, action)`; reports the action when pressed.
+fn render_footer_button(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    out: &mut Vec<Action>,
+    (id, key, icon): (&str, &str, Option<Icon>),
+    (variant, enabled, action): (ButtonVariant, bool, Action),
+) {
+    let label = draw.i18n.tr(key);
+    let spec = ButtonSpec {
+        id,
+        label: &label,
+        icon,
+        hint: None,
+        variant,
+        active: false,
+        enabled,
+        height: H_MD,
+    };
+    // A press reports the action
+    if button_ex(ui, draw.theme, &spec).clicked() {
+        out.push(action);
+    }
 }
 
 /// A path field with its browse button.
@@ -1153,55 +1205,43 @@ fn get_status_kind(ok: bool) -> StatusKind {
     }
 }
 
-/// The button that shows the package's folder, once a package exists.
-fn render_pack_open_folder(ui: &mut Ui, draw: &Draw<'_>, frame: &mut Frame, view: &PackagerView) {
-    let label = draw.i18n.tr("fx-pack-open-folder");
-    // The folder is only worth opening after the package was written
-    if button(
-        ui,
-        draw.theme,
-        "s-fx-pack-open-folder",
-        &label,
-        ButtonVariant::Default,
-        false,
-        view.created,
-    )
-    .clicked()
-    {
-        frame.actions.push(Action::PackOpenFolder);
-    }
-}
-
-/// S-FX-03: the confirmation.
+/// S-FX-03: the confirmation (`image-effects/packager-dialog.tsx` `ConfirmDialog`): 460 wide, the accent `circle-help` tile, a small
+/// muted message, **No then Yes** (Yes is the primary one), Escape answers No.
 fn render_confirm(ui: &mut Ui, draw: &Draw<'_>, frame: &mut Frame) {
     let title = draw.i18n.tr("fx-confirm-title");
     let message = draw.i18n.tr("fx-confirm-clear");
     let (yes, no) = (draw.i18n.tr("fx-confirm-yes"), draw.i18n.tr("fx-confirm-no"));
     let buttons = [
-        DialogButton {
-            id: "s-fx-confirm-yes",
-            label: &yes,
-            primary: false,
-        },
-        DialogButton {
+        ConfirmButton {
             id: "s-fx-confirm-no",
             label: &no,
-            primary: true,
+            variant: ButtonVariant::Default,
+            icon: None,
+        },
+        ConfirmButton {
+            id: "s-fx-confirm-yes",
+            label: &yes,
+            variant: ButtonVariant::Primary,
+            icon: None,
         },
     ];
-    let spec = MessageDialogSpec {
+    let spec = ConfirmSpec {
         id: "s-fx-03",
         title: &title,
         message: &message,
-        kind: MessageKind::Warning,
+        icon: Icon::CircleHelp,
+        tone: TileTone::Accent,
+        width: 460.0,
+        size: 12.0,
+        muted: true,
         buttons: &buttons,
-        default: 1,
-        cancel: Some(1),
+        cancel: Some(0),
+        focus: None,
     };
-    // Yes is the first button, anything else is No
-    match message_dialog(ui.ctx(), draw.theme, &spec) {
-        Some(0) => frame.actions.push(Action::ConfirmYes),
-        Some(_) => frame.actions.push(Action::ConfirmNo),
+    // No is the first button, Yes the second
+    match confirm_dialog(ui.ctx(), draw.theme, &spec) {
+        Some(0) => frame.actions.push(Action::ConfirmNo),
+        Some(_) => frame.actions.push(Action::ConfirmYes),
         None => {}
     }
 }

@@ -124,6 +124,8 @@ fn drawn_menu_reports_the_picked_command() {
     );
     let mut h = Harness::new_ui_state(
         move |ui, picked: &mut Option<String>| {
+            // The shell applies the theme (which installs the fonts) before it draws anything
+            theme.apply(ui.ctx());
             // The menu reports the command id of the clicked row
             if let Some(id) = sx_shell::menus_view::render_menu(ui, &theme, "s-menu-test", &rows) {
                 *picked = Some(id.to_owned());

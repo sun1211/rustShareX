@@ -2,10 +2,10 @@
 //! list. Rows share one painter; keyboard moves go through the pure helpers in `logic`.
 
 use super::fields::{TextFieldSpec, TextKind, text_field};
+use super::input;
 use super::logic::{self, ListKey, TreeNode};
 use super::look::{self, ButtonVariant};
 use super::surfaces::{IconButtonSpec, icon_button};
-use super::{get_label_font, input};
 use crate::a11y;
 use crate::icons::Icon;
 use crate::theme::Theme;
@@ -54,6 +54,8 @@ pub(crate) struct RowSpec<'a> {
     pub mark: RowMark,
     /// Height of the row.
     pub height: f32,
+    /// CSS weight of the label: 400 for list and menu rows, 500 for tree rows (`.tree .ti`).
+    pub weight: u16,
 }
 
 impl<'a> RowSpec<'a> {
@@ -72,6 +74,7 @@ impl<'a> RowSpec<'a> {
             gutter: false,
             mark: RowMark::None,
             height: H_SM,
+            weight: 400,
         }
     }
 }
@@ -151,7 +154,11 @@ fn paint_row_text(
     colors: &look::RowLook,
 ) {
     painter.rect_filled(rect, look::get_radius(), colors.fill);
-    let label = painter.layout_no_wrap(spec.label.to_owned(), get_label_font(), colors.text);
+    let label = painter.layout_no_wrap(
+        spec.label.to_owned(),
+        crate::fonts::font(13.0, spec.weight),
+        colors.text,
+    );
     let y = rect.center().y - label.size().y / 2.0;
     painter.galley(Pos2::new(layout.label_x, y), label, colors.text);
     // The secondary text sits at the right edge
@@ -208,9 +215,11 @@ pub struct TabSpec<'a> {
 
 /// Draws one tab header and returns its response.
 fn tab(ui: &mut Ui, theme: &Theme, spec: &TabSpec<'_>, selected: bool) -> Response {
-    let galley = ui
-        .painter()
-        .layout_no_wrap(spec.label.to_owned(), get_label_font(), Color32::PLACEHOLDER);
+    let galley = ui.painter().layout_no_wrap(
+        spec.label.to_owned(),
+        super::get_button_font(),
+        Color32::PLACEHOLDER,
+    );
     let size = Vec2::new(galley.size().x + 2.0 * SPACE_16, H_MD);
     let (rect, response) = ui.allocate_exact_size(size, look::get_sense(spec.enabled));
     response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Tab, spec.enabled, spec.label));
@@ -426,6 +435,8 @@ fn tree_node(
     spec.selected = selected == Some(node.id.as_str());
     spec.icon = node.icon;
     spec.height = get_tree_row_height(child);
+    // `.tree .ti` is medium; `.ti.child` goes back to regular
+    spec.weight = if child { 400 } else { 500 };
     let response = row(ui, theme, &spec);
     // Parents are always expanded; leaves have no expanded state
     if !node.children.is_empty() {

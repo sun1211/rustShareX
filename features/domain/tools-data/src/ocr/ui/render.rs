@@ -7,10 +7,11 @@ use sx_kernel::i18n::I18n;
 use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
+use sx_ui_kit::theme::generated::H_SM;
 use sx_ui_kit::widgets::{
-    ButtonVariant, DialogSpec, IconButtonSpec, NumberFieldSpec, SelectOption, SelectSpec, TextAreaSpec,
-    TextFieldSpec, TextKind, ToggleKind, button, card, dialog, icon_button, number_field, progress_bar,
-    select, text_area, text_field, toggle,
+    ButtonSpec, ButtonVariant, IconButtonSpec, NumberFieldSpec, OverlayCardSpec, SelectOption, SelectSpec,
+    TextAreaSpec, TextFieldSpec, TextKind, TileTone, ToggleKind, button, button_ex, card, icon_button,
+    number_field, overlay_card, progress_bar, select, text_area, text_field, toggle,
 };
 
 /// Everything the window is drawn with.
@@ -294,7 +295,7 @@ fn render_editor_name(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<OcrAction>) {
         kind: TextKind::Single,
         invalid: false,
         enabled: draw.view.has_link,
-        width: 480.0,
+        width: ui.available_width(),
     };
     let mut value = draw.view.link_name.clone();
     // An edit is reported with the new name
@@ -314,7 +315,7 @@ fn render_editor_url(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<OcrAction>) {
         kind: TextKind::Single,
         invalid: false,
         enabled: draw.view.has_link,
-        width: 480.0,
+        width: ui.available_width(),
     };
     let mut value = draw.view.link_url.clone();
     // An edit is reported with the new URL
@@ -341,7 +342,7 @@ fn render_editor_select(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<OcrAction>) 
         options: &options,
         placeholder: "",
         enabled: true,
-        width: 480.0,
+        width: ui.available_width(),
     };
     let mut selected = draw.view.link_selected;
     // A new choice is reported by its index
@@ -350,57 +351,106 @@ fn render_editor_select(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<OcrAction>) 
     }
 }
 
-/// The body of the editor dialog.
+/// The body of the editor dialog: the new/remove/reset row, then the fields of the link.
 fn render_editor_body(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<OcrAction>) {
-    // The editor body: title, the new/remove/reset row, then the fields of the link
-    render_text(ui, draw, "s-ocre-title", &draw.i18n.tr("ocr-edit-services"));
+    // The three small buttons sit 6 px apart (`.h.g6`)
     ui.horizontal(|ui| {
-        render_button(
+        ui.spacing_mut().item_spacing.x = 6.0;
+        render_small_button(
             ui,
             draw,
             out,
-            ("s-ocre-new", "ocr-new"),
-            OcrAction::EditorNew,
-            true,
+            ("s-ocre-new", "ocr-new", Icon::Plus),
+            (OcrAction::EditorNew, true),
         );
-        let remove = ("s-ocre-remove", "ocr-remove");
-        render_button(ui, draw, out, remove, OcrAction::EditorRemove, draw.view.has_link);
-        render_button(
+        render_small_button(
             ui,
             draw,
             out,
-            ("s-ocre-reset", "ocr-reset"),
-            OcrAction::EditorReset,
-            true,
+            ("s-ocre-remove", "ocr-remove", Icon::Trash2),
+            (OcrAction::EditorRemove, draw.view.has_link),
+        );
+        render_small_button(
+            ui,
+            draw,
+            out,
+            ("s-ocre-reset", "ocr-reset", Icon::RotateCcw),
+            (OcrAction::EditorReset, true),
         );
     });
     render_editor_select(ui, draw, out);
     render_editor_name(ui, draw, out);
     render_editor_url(ui, draw, out);
-    render_button(
-        ui,
-        draw,
-        out,
-        ("s-ocre-close", "ocr-close"),
-        OcrAction::EditorClose,
-        true,
-    );
 }
 
-/// The Edit services overlay.
+/// A small button with its icon (`<Button size="sm">`); reports the action when pressed.
+fn render_small_button(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    out: &mut Vec<OcrAction>,
+    (id, key, icon): (&str, &str, Icon),
+    (action, enabled): (OcrAction, bool),
+) {
+    let label = draw.i18n.tr(key);
+    let spec = ButtonSpec {
+        id,
+        label: &label,
+        icon: Some(icon),
+        hint: None,
+        variant: ButtonVariant::Default,
+        active: false,
+        enabled,
+        height: H_SM,
+    };
+    // A press reports the action
+    if button_ex(ui, draw.theme, &spec).clicked() {
+        out.push(action);
+    }
+}
+
+/// The footer: the primary Close.
+fn render_editor_footer(ui: &mut Ui, draw: &Draw<'_>) -> bool {
+    let label = draw.i18n.tr("ocr-close");
+    button(
+        ui,
+        draw.theme,
+        "s-ocre-close",
+        &label,
+        ButtonVariant::Default,
+        true,
+        true,
+    )
+    .clicked()
+}
+
+/// The Edit services overlay (`ocr-window.tsx:185`): 560 wide, a `globe` tile with the title and a ghost close `x`, the editor,
+/// and a footer with the primary Close; Escape, a press outside and either Close button close the editor.
 fn render_editor(ctx: &Context, draw: &Draw<'_>, out: &mut Vec<OcrAction>) {
     let title = draw.i18n.tr("ocr-edit-services");
-    let spec = DialogSpec {
+    let close = draw.i18n.tr("ocr-close");
+    let spec = OverlayCardSpec {
         id: "s-ocr-editor",
         title: &title,
-        width: 520.0,
+        width: 560.0,
+        icon: Icon::Globe,
+        tone: TileTone::Accent,
+        subtitle: None,
+        head: true,
+        close_id: Some("s-ocre-head-close"),
+        close_label: &close,
         dismissable: true,
         role: egui::accesskit::Role::Dialog,
         child_focus: false,
     };
-    let outcome = dialog(ctx, draw.theme, &spec, |ui| render_editor_body(ui, draw, out));
-    // Escape or a press outside closes the editor
-    if outcome.cancelled {
+    let outcome = overlay_card(
+        ctx,
+        draw.theme,
+        &spec,
+        |ui, _| render_editor_body(ui, draw, out),
+        |ui, _| render_editor_footer(ui, draw),
+    );
+    // The footer's Close, the head's close, Escape or a press outside all close the editor
+    if outcome.foot || outcome.close || outcome.cancelled {
         out.push(OcrAction::EditorClose);
     }
 }

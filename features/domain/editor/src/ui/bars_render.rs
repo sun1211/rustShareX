@@ -2,6 +2,7 @@
 //! the decisions are in `bars`.
 
 use super::bars::{BarAction, BarsView, CustomizeView, EmojiView, InsertView, PanelView};
+use crate::insert_image::InsertPlacement;
 use crate::option_bar::{Choice, Control, OptionValue};
 use crate::toolbar::{BarButton, BarKind, ToolbarAction, ToolbarEntry};
 use egui::{Color32, Context, Ui};
@@ -10,9 +11,10 @@ use sx_kernel::i18n::I18n;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::widgets::{
-    ButtonVariant, ChoiceCell, ColorPanelSpec, DialogSpec, IconButtonSpec, MenuEntry, MenuItem, MenuKind,
-    SelectOption, SelectSpec, SliderSpec, Swatch, TextFieldSpec, TextKind, ToggleKind, button, choice_grid,
-    click_menu, color_panel, dialog, icon_button, separator, slider, text_field, toggle,
+    ButtonVariant, ChoiceCell, ColorPanelSpec, IconButtonSpec, MenuEntry, MenuItem, MenuKind, OptionCard,
+    OverlayCardSpec, SelectOption, SelectSpec, SliderSpec, Swatch, TextFieldSpec, TextKind, TileTone,
+    ToggleKind, button, choice_grid, click_menu, color_panel, icon_button, option_cards, overlay_card,
+    separator, slider, text_field, toggle,
 };
 use sx_ui_kit::widgets::{ToolbarDialogSpec, ToolbarLabels, ToolbarRow, toolbar_dialog};
 
@@ -619,22 +621,33 @@ fn render_crop_bar(ctx: &Context, draw: &BarDraw<'_>, out: &mut Vec<BarAction>) 
         });
 }
 
-/// S-ED-06: search, group and grid of emojis.
+/// S-ED-06 (`pickers/emoji-picker.tsx:45`): a `smile` tile with the title and the summary as its subtitle, the search, the group
+/// and the grid, and a footer with Cancel only; Escape and a scrim press close.
 fn render_emoji(ctx: &Context, draw: &BarDraw<'_>, view: &EmojiView, out: &mut Vec<BarAction>) {
     let title = text(draw, "editor-emoji-title", "Emoji");
-    let spec = DialogSpec {
+    let spec = OverlayCardSpec {
         id: "s-ed-06",
         title: &title,
         width: 560.0,
+        icon: Icon::Smile,
+        tone: TileTone::Accent,
+        subtitle: Some(&view.summary),
+        head: true,
+        close_id: None,
+        close_label: "",
         dismissable: true,
         role: egui::accesskit::Role::Dialog,
         child_focus: false,
     };
-    let shown = dialog(ctx, draw.theme, &spec, |ui| {
-        render_emoji_body(ui, draw, view, out)
-    });
-    // Escape or a scrim press closes
-    if shown.cancelled {
+    let shown = overlay_card(
+        ctx,
+        draw.theme,
+        &spec,
+        |ui, _| render_emoji_body(ui, draw, view, out),
+        |ui, _| render_emoji_footer(ui, draw),
+    );
+    // The footer's Cancel and Escape or a scrim press all close
+    if shown.foot || shown.cancelled {
         out.push(BarAction::EmojiCancel);
     }
 }
@@ -645,9 +658,12 @@ fn render_emoji_body(ui: &mut Ui, draw: &BarDraw<'_>, view: &EmojiView, out: &mu
     render_emoji_group(ui, draw, view, out);
     ui.label(&view.summary);
     render_emoji_cells(ui, draw, view, out);
+}
+
+/// The footer: Cancel closes without inserting; true when it was pressed.
+fn render_emoji_footer(ui: &mut Ui, draw: &BarDraw<'_>) -> bool {
     let cancel = text(draw, "editor-cancel", "Cancel");
-    // Cancel closes without inserting
-    if button(
+    button(
         ui,
         draw.theme,
         "emoji-cancel",
@@ -657,9 +673,6 @@ fn render_emoji_body(ui: &mut Ui, draw: &BarDraw<'_>, view: &EmojiView, out: &mu
         true,
     )
     .clicked()
-    {
-        out.push(BarAction::EmojiCancel);
-    }
 }
 
 /// The search box.
@@ -755,71 +768,71 @@ fn render_emoji_empty(ui: &mut Ui, draw: &BarDraw<'_>) {
     );
 }
 
-/// S-ED-05: where the incoming picture goes.
+/// S-ED-05 (`pickers/insert-image.tsx:50`): 620 wide, an `image-plus` tile with the title, the subtitle and a ghost close `x`, the
+/// size line and the three placement cards; it has no footer. Escape, a scrim press and the close button leave the canvas as it was.
 fn render_insert(ctx: &Context, draw: &BarDraw<'_>, view: &InsertView, out: &mut Vec<BarAction>) {
     let title = text(draw, "editor-insert-title", "Insert image");
-    let spec = DialogSpec {
+    let subtitle = text(
+        draw,
+        "editor-insert-subtitle",
+        "Choose how to place the incoming image on the current canvas.",
+    );
+    let close = text(draw, "editor-close", "Close");
+    let spec = OverlayCardSpec {
         id: "s-ed-05",
         title: &title,
-        width: 460.0,
+        width: 620.0,
+        icon: Icon::ImagePlus,
+        tone: TileTone::Accent,
+        subtitle: Some(&subtitle),
+        head: true,
+        close_id: Some("insert-close"),
+        close_label: &close,
         dismissable: true,
         role: egui::accesskit::Role::Dialog,
         child_focus: false,
     };
-    let shown = dialog(ctx, draw.theme, &spec, |ui| {
-        render_insert_body(ui, draw, view, out)
-    });
-    // Escape or a scrim press closes
-    if shown.cancelled {
+    let shown = overlay_card(
+        ctx,
+        draw.theme,
+        &spec,
+        |ui, _| render_insert_body(ui, draw, view, out),
+        |_, _| (),
+    );
+    // The close button, Escape and a scrim press all close
+    if shown.close || shown.cancelled {
         out.push(BarAction::InsertClose);
     }
 }
 
-/// The size line, the three choices and Close.
+/// The size line and the three placement cards.
 fn render_insert_body(ui: &mut Ui, draw: &BarDraw<'_>, view: &InsertView, out: &mut Vec<BarAction>) {
     ui.label(&view.size_text);
-    // One button per placement
-    for row in &view.rows {
-        render_insert_row(ui, draw, row, out);
-    }
-    let close = text(draw, "editor-close", "Close");
-    // Close leaves the canvas as it was
-    if button(
-        ui,
-        draw.theme,
-        "insert-close",
-        &close,
-        ButtonVariant::Default,
-        false,
-        true,
-    )
-    .clicked()
-    {
-        out.push(BarAction::InsertClose);
+    let cards: Vec<OptionCard<'_>> = view
+        .rows
+        .iter()
+        .map(|row| OptionCard {
+            id: &row.id,
+            icon: get_insert_icon(row.placement),
+            title: &row.title,
+            detail: &row.detail,
+            // The centre placement is the default one
+            emphasised: row.placement == InsertPlacement::Center,
+        })
+        .collect();
+    // A press on a card places the picture
+    if let Some(index) = option_cards(ui, draw.theme, &cards, 3) {
+        out.push(BarAction::Insert(view.rows[index].placement));
     }
 }
 
-/// A placement choice: title and explanation.
-fn render_insert_row(
-    ui: &mut Ui,
-    draw: &BarDraw<'_>,
-    row: &super::bars::InsertRow,
-    out: &mut Vec<BarAction>,
-) {
-    let label = format!("{} — {}", row.title, row.detail);
-    // A click places the picture
-    if button(
-        ui,
-        draw.theme,
-        &row.id,
-        &label,
-        ButtonVariant::Default,
-        false,
-        true,
-    )
-    .clicked()
-    {
-        out.push(BarAction::Insert(row.placement));
+/// The glyph of a placement (`insert-image.tsx` `OPTIONS`).
+fn get_insert_icon(placement: InsertPlacement) -> Icon {
+    // One glyph per placement
+    match placement {
+        InsertPlacement::Center => Icon::LocateFixed,
+        InsertPlacement::Below => Icon::ArrowDownToLine,
+        InsertPlacement::Right => Icon::ArrowRightToLine,
     }
 }
 

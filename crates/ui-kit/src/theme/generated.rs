@@ -132,6 +132,50 @@ pub const ACCENT_SUBTLE_HOVER_PERCENT: u32 = 24;
 /// Share of the accent in `--sx-accent-border`.
 pub const ACCENT_BORDER_PERCENT: u32 = 55;
 
+/// One drop shadow (`--sx-shadow-*`): offset, blur radius and spread in points. The spread can be negative.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ShadowToken {
+    /// Horizontal offset.
+    pub dx: f32,
+    /// Vertical offset.
+    pub dy: f32,
+    /// Blur radius.
+    pub blur: f32,
+    /// Spread; negative shrinks the shadow.
+    pub spread: f32,
+    /// Colour with its alpha.
+    pub color: Color32,
+}
+
+/// The four elevations of a theme.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Shadows {
+    /// `--sx-shadow-xs`.
+    pub xs: ShadowToken,
+    /// `--sx-shadow-sm`.
+    pub sm: ShadowToken,
+    /// `--sx-shadow-md`.
+    pub md: ShadowToken,
+    /// `--sx-shadow-lg`.
+    pub lg: ShadowToken,
+}
+
+/// The dark shadows.
+pub const DARK_SHADOWS: Shadows = Shadows {
+    xs: ShadowToken { dx: 0.0, dy: 1.0, blur: 2.0, spread: 0.0, color: Color32::from_rgba_premultiplied(0, 0, 0, 71) },
+    sm: ShadowToken { dx: 0.0, dy: 2.0, blur: 8.0, spread: 0.0, color: Color32::from_rgba_premultiplied(0, 0, 0, 87) },
+    md: ShadowToken { dx: 0.0, dy: 8.0, blur: 24.0, spread: -4.0, color: Color32::from_rgba_premultiplied(0, 0, 0, 128) },
+    lg: ShadowToken { dx: 0.0, dy: 18.0, blur: 48.0, spread: -8.0, color: Color32::from_rgba_premultiplied(0, 0, 0, 153) },
+};
+
+/// The light shadows.
+pub const LIGHT_SHADOWS: Shadows = Shadows {
+    xs: ShadowToken { dx: 0.0, dy: 1.0, blur: 2.0, spread: 0.0, color: Color32::from_rgba_premultiplied(2, 2, 3, 20) },
+    sm: ShadowToken { dx: 0.0, dy: 2.0, blur: 8.0, spread: 0.0, color: Color32::from_rgba_premultiplied(2, 2, 4, 26) },
+    md: ShadowToken { dx: 0.0, dy: 8.0, blur: 24.0, spread: -6.0, color: Color32::from_rgba_premultiplied(3, 4, 6, 41) },
+    lg: ShadowToken { dx: 0.0, dy: 18.0, blur: 48.0, spread: -10.0, color: Color32::from_rgba_premultiplied(4, 5, 9, 56) },
+};
+
 /// Every `--sx-color-*` token of one theme.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Palette {

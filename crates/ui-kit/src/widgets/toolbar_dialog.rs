@@ -4,10 +4,14 @@
 //! image editor and the task settings window both open it; each builds the rows from the editor core's draft and applies
 //! the returned [`ToolbarDialogAction`]s to it. Every branch below is one `render_*` call (convention §8).
 
-use super::{ButtonVariant, DialogSpec, IconButtonSpec, ToggleKind, button, dialog, icon_button, toggle};
+use super::{
+    ButtonSpec, ButtonVariant, IconButtonSpec, OverlayCardSpec, TileTone, ToggleKind, button, button_ex,
+    icon_button, overlay_card, toggle,
+};
 use crate::icons::Icon;
 use crate::theme::Theme;
-use egui::{Color32, Context, Event, Key, Modifiers, Ui};
+use crate::theme::generated::H_SM;
+use egui::{Align, Color32, Context, Event, Key, Layout, Modifiers, RichText, Ui};
 
 /// One item row of the dialog.
 #[derive(Debug, Clone, Copy)]
@@ -39,6 +43,8 @@ pub struct ToolbarRow<'a> {
 pub struct ToolbarLabels {
     /// The dialog title.
     pub title: String,
+    /// The hint line above the list (`editor.tbcHint`).
+    pub hint: String,
     /// The Reset button.
     pub reset: String,
     /// The Cancel button.
@@ -63,6 +69,7 @@ impl ToolbarLabels {
     pub fn resolve(lookup: &dyn Fn(&str, &str) -> String) -> Self {
         Self {
             title: lookup("editor-toolbar-customization", "Customize Toolbar"),
+            hint: lookup("editor-tbc-hint", "Reorder, group and hide toolbar items."),
             reset: lookup("editor-reset-toolbar", "Reset toolbar to default"),
             cancel: lookup("editor-cancel", "Cancel"),
             ok: lookup("editor-ok", "OK"),
@@ -167,47 +174,47 @@ pub fn code_of(key: Key) -> Option<String> {
     })
 }
 
-/// Draws the dialog and returns what the user did, oldest first.
+/// Draws the dialog (`toolbar-customization.tsx:84`) and returns what the user did, oldest first: 760 wide, a `pencil-ruler` tile with
+/// the title, the hint and Reset, the rows and the error in the body, and Cancel then the primary OK in the footer.
 pub fn toolbar_dialog(
     ctx: &Context,
     theme: &Theme,
     spec: &ToolbarDialogSpec<'_>,
 ) -> Vec<ToolbarDialogAction> {
     let mut out = Vec::new();
-    let dialog_spec = DialogSpec {
+    let card = OverlayCardSpec {
         id: "s-ed-08",
         title: &spec.labels.title,
         width: 760.0,
+        icon: Icon::PencilRuler,
+        tone: TileTone::Accent,
+        subtitle: None,
+        head: true,
+        close_id: None,
+        close_label: "",
         dismissable: true,
         role: egui::accesskit::Role::Dialog,
         child_focus: false,
     };
-    let shown = dialog(ctx, theme, &dialog_spec, |ui| {
-        render_body(ui, theme, spec, &mut out)
-    });
-    // Escape or a scrim press cancels
+    let shown = overlay_card(
+        ctx,
+        theme,
+        &card,
+        |ui, _| render_body(ui, theme, spec, &mut out),
+        |ui, _| render_footer(ui, theme, spec),
+    );
+    // The footer's answers come after the body's; Escape or a scrim press cancels
+    out.extend(shown.foot);
+    // Escape or a scrim press is a Cancel
     if shown.cancelled {
         out.push(ToolbarDialogAction::Cancel);
     }
     out
 }
 
-/// Reset, the rows, the error and the footer.
+/// The hint with Reset, the rows and the error.
 fn render_body(ui: &mut Ui, theme: &Theme, spec: &ToolbarDialogSpec<'_>, out: &mut Vec<ToolbarDialogAction>) {
-    // Reset restores the default items
-    if button(
-        ui,
-        theme,
-        "tbc-reset",
-        &spec.labels.reset,
-        ButtonVariant::Default,
-        false,
-        true,
-    )
-    .clicked()
-    {
-        out.push(ToolbarDialogAction::Reset);
-    }
+    render_hint_row(ui, theme, spec, out);
     egui::ScrollArea::vertical().max_height(340.0).show(ui, |ui| {
         // One row per item
         for (index, row) in spec.rows.iter().enumerate() {
@@ -215,7 +222,39 @@ fn render_body(ui: &mut Ui, theme: &Theme, spec: &ToolbarDialogSpec<'_>, out: &m
         }
     });
     render_error(ui, spec.error);
-    render_footer(ui, theme, spec, out);
+}
+
+/// The muted hint at the left and the small Reset button at the right (`.h.between`).
+fn render_hint_row(
+    ui: &mut Ui,
+    theme: &Theme,
+    spec: &ToolbarDialogSpec<'_>,
+    out: &mut Vec<ToolbarDialogAction>,
+) {
+    ui.horizontal(|ui| {
+        ui.label(
+            RichText::new(&spec.labels.hint)
+                .small()
+                .color(theme.palette().text_secondary),
+        );
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            // Reset restores the default items
+            let reset = ButtonSpec {
+                id: "tbc-reset",
+                label: &spec.labels.reset,
+                icon: Some(Icon::RotateCcw),
+                hint: None,
+                variant: ButtonVariant::Default,
+                active: false,
+                enabled: true,
+                height: H_SM,
+            };
+            // A press on Reset reports it
+            if button_ex(ui, theme, &reset).clicked() {
+                out.push(ToolbarDialogAction::Reset);
+            }
+        });
+    });
 }
 
 /// The first hotkey problem, when there is one.
@@ -226,43 +265,38 @@ fn render_error(ui: &mut Ui, error: Option<&str>) {
     }
 }
 
-/// Cancel and OK; OK waits for a clean draft.
-fn render_footer(
-    ui: &mut Ui,
-    theme: &Theme,
-    spec: &ToolbarDialogSpec<'_>,
-    out: &mut Vec<ToolbarDialogAction>,
-) {
-    ui.horizontal(|ui| {
-        // Cancel closes without saving
-        if button(
-            ui,
-            theme,
-            "tbc-cancel",
-            &spec.labels.cancel,
-            ButtonVariant::Default,
-            false,
-            true,
-        )
-        .clicked()
-        {
-            out.push(ToolbarDialogAction::Cancel);
-        }
-        // OK stores the draft
-        if button(
-            ui,
-            theme,
-            "tbc-save",
-            &spec.labels.ok,
-            ButtonVariant::Default,
-            true,
-            spec.can_save,
-        )
-        .clicked()
-        {
-            out.push(ToolbarDialogAction::Save);
-        }
-    });
+/// Cancel then the primary OK, laid out right to left; OK waits for a clean draft.
+fn render_footer(ui: &mut Ui, theme: &Theme, spec: &ToolbarDialogSpec<'_>) -> Vec<ToolbarDialogAction> {
+    let mut out = Vec::new();
+    // The right-most button is added first: OK stores the draft
+    if button(
+        ui,
+        theme,
+        "tbc-save",
+        &spec.labels.ok,
+        ButtonVariant::Default,
+        true,
+        spec.can_save,
+    )
+    .clicked()
+    {
+        out.push(ToolbarDialogAction::Save);
+    }
+    // Cancel closes without saving
+    if button(
+        ui,
+        theme,
+        "tbc-cancel",
+        &spec.labels.cancel,
+        ButtonVariant::Default,
+        false,
+        true,
+    )
+    .clicked()
+    {
+        out.push(ToolbarDialogAction::Cancel);
+    }
+    out
 }
 
 /// One item row: icon, name, hotkey box, move buttons, group and visibility.
