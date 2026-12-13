@@ -168,6 +168,7 @@ fn host(key: bool) -> (ImageToolsHost, Arc<FakeIo>, Arc<FakeAnalysis>) {
         Arc::clone(&p.fs),
         Arc::clone(&p.http),
         Arc::clone(&p.secure_store),
+        Arc::clone(&p.ml),
         Path::new("/test"),
     );
     let analysis = FakeAnalysis::new(key);

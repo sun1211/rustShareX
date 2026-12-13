@@ -1,7 +1,8 @@
 //! The production adapters of the image tools over the platform bundle: the Models folder, the secret store, the HTTP
-//! client and the picture converter. The ONNX model run is a seam that stays unwired (see `PlatformProcess`).
+//! client, the picture converter and the ONNX model run over the platform's ML runtime (see `PlatformProcess`).
 //!
-//! Ported from: `$TS apps/desktop/src/main/{imaging-client,analyze-host}.ts` wiring.
+//! Ported from: `$TS apps/desktop/src/main/{imaging-client,analyze-host}.ts` wiring and
+//! `apps/desktop/src/imaging/host.ts` (`removeBackground`).
 
 use crate::ToolsImageDeps;
 use crate::analyze_host::Analysis;
@@ -10,12 +11,20 @@ use crate::remover::{ModelFile, RemoveProcess, RemoverFiles, RemoverOptions, Rem
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use sx_platform::fs::FileSystem;
+use sx_platform::ml::{
+    MlDevice as PlatformDevice, MlInput, MlRuntime as PlatformMl, MlSession as PlatformSession, ModelSource,
+    Tensor as PlatformTensor,
+};
 use sx_platform::net::{HttpClient, HttpOptions, HttpRequest};
 use sx_platform::secure_store::SecureStore;
 use sx_tools_data::analyze_image::{
     AiHttp, AiMethod, AiOptions, AiOptionsStore, AiRequest, AiSecrets, AnalysisOptionsView, AnalysisResult,
     Clock, ConnectionResult, HttpAnswer, ImageAnalysisService, ImageConverter, ImageFormat, KeyUpdates,
     ModelsResult,
+};
+use sx_tools_image::{
+    BackgroundRemovalDevice, MlDevice, MlError, MlRuntime, MlSession, RemovalInput, Tensor, load_session,
+    remove_background,
 };
 
 /// The Models folder and pictures over the platform file system.
@@ -79,13 +88,165 @@ impl RemoverFiles for PlatformRemoverFiles {
     }
 }
 
-/// The model run. The ONNX pre/post pipeline is not wired to the ML runtime yet: a removal answers a clear message.
-pub struct PlatformProcess;
+/// A model loaded on the platform's ML runtime, as the removal pipeline runs it.
+struct LoadedModel {
+    /// The platform session; running needs it exclusively, the pipeline only shares it.
+    session: Mutex<Box<dyn PlatformSession>>,
+    /// The first input of the model, when the runtime could tell.
+    input: Option<MlInput>,
+}
+
+impl MlSession for LoadedModel {
+    fn run(&self, input_name: &str, input: &Tensor) -> Result<Vec<Tensor>, MlError> {
+        // The pipeline counts dimensions as signed, the platform as unsigned; a negative one is no tensor
+        let dims = input
+            .dims
+            .iter()
+            .map(|dim| usize::try_from(*dim))
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|_| MlError("The input tensor has a negative dimension.".to_owned()))?;
+        let feed = PlatformTensor {
+            data: input.data.clone(),
+            dims,
+        };
+        let outputs = self
+            .session
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .run(&[(input_name.to_owned(), feed)])
+            .map_err(|e| MlError(e.to_string()))?;
+        // The outputs keep the model's order: the first one is the mask
+        Ok(outputs
+            .into_iter()
+            .map(|(_, tensor)| Tensor {
+                data: tensor.data,
+                dims: tensor
+                    .dims
+                    .iter()
+                    .map(|dim| i64::try_from(*dim).unwrap_or(i64::MAX))
+                    .collect(),
+            })
+            .collect())
+    }
+}
+
+/// Loads the model files the pipeline names through the platform's ML runtime.
+struct RuntimeAdapter<'a>(&'a dyn PlatformMl);
+
+impl MlRuntime for RuntimeAdapter<'_> {
+    type Session = LoadedModel;
+
+    fn load(&self, model: &str, device: MlDevice) -> Result<LoadedModel, MlError> {
+        // `$TS` names the model by its path: `{ id: modelPath, path: modelPath }`
+        let source = ModelSource {
+            id: model.to_owned(),
+            path: Some(model.to_owned()),
+            ..ModelSource::default()
+        };
+        // The pipeline's device is the platform's device
+        let device = match device {
+            MlDevice::Gpu => PlatformDevice::Gpu,
+            MlDevice::Cpu => PlatformDevice::Cpu,
+        };
+        let session = self.0.load(&source, device).map_err(|e| MlError(e.to_string()))?;
+        Ok(LoadedModel {
+            input: session.input(),
+            session: Mutex::new(session),
+        })
+    }
+}
+
+/// The loaded model of the last removal, with the key it was loaded for and the device it really runs on.
+struct CachedModel {
+    /// `<model path>|<device>`: a different model or device replaces the session.
+    key: String,
+    session: LoadedModel,
+    /// "CPU", "GPU" or "CPU (GPU unavailable)".
+    execution_device: String,
+}
+
+/// The model run over the platform's ML runtime (flow 15 §9): the picture is resized to the model input, normalised, run,
+/// and the first output becomes the alpha of the picture. `Auto` tries the GPU, then the CPU, and reports which ran.
+///
+/// The last model stays loaded (loading takes seconds); a different model or device replaces it, as in `$TS`
+/// (`imaging/host.ts`). One removal runs at a time.
+pub struct PlatformProcess {
+    ml: Arc<dyn PlatformMl>,
+    cached: Mutex<Option<CachedModel>>,
+}
+
+impl PlatformProcess {
+    /// A run over `ml`; no model is loaded before the first removal.
+    pub fn new(ml: Arc<dyn PlatformMl>) -> Self {
+        Self {
+            ml,
+            cached: Mutex::new(None),
+        }
+    }
+}
+
+/// The device a window's name asks for: `GPU`, `CPU`, anything else is `Auto`.
+fn device_of(name: &str) -> BackgroundRemovalDevice {
+    match name {
+        "GPU" => BackgroundRemovalDevice::Gpu,
+        "CPU" => BackgroundRemovalDevice::Cpu,
+        _ => BackgroundRemovalDevice::Auto,
+    }
+}
 
 impl RemoveProcess for PlatformProcess {
-    fn process(&self, _image: &[u8], _model_path: &str, _device: &str) -> Result<(Vec<u8>, String), String> {
-        Err("This build cannot run ONNX models yet.".to_owned())
+    fn process(&self, image: &[u8], model_path: &str, device: &str) -> Result<(Vec<u8>, String), String> {
+        // 1. An unreadable picture cannot be processed
+        let source =
+            sx_codecs::decode_image(image, true).map_err(|_| "The image could not be decoded".to_owned())?;
+        // 2. The kept model when it is the same file on the same device, else the old one is released and the new one loaded
+        let mut cached = self.cached.lock().unwrap_or_else(PoisonError::into_inner);
+        let key = format!("{model_path}|{device}");
+        // The kept model when the key matches, else a load (Auto tries the GPU first)
+        let model = match cached.take().filter(|kept| kept.key == key) {
+            Some(kept) => kept,
+            None => {
+                let loaded = load_session(&RuntimeAdapter(self.ml.as_ref()), model_path, device_of(device))
+                    .map_err(|e| e.to_string())?;
+                CachedModel {
+                    key,
+                    session: loaded.session,
+                    execution_device: loaded.execution_device,
+                }
+            }
+        };
+        // 3. Run, then keep the model for the next removal whatever the outcome
+        let outcome = remove_with(&model.session, &source);
+        let execution_device = model.execution_device.clone();
+        *cached = Some(model);
+        outcome.map(|png| (png, execution_device))
     }
+}
+
+/// Runs the removal on a loaded model and encodes the result as a PNG (zlib level 1, the `$TS` setting for speed).
+fn remove_with(model: &LoadedModel, source: &sx_raster::RgbaImage) -> Result<Vec<u8>, String> {
+    // A runtime that cannot describe the model input cannot be used
+    let Some(input) = model.input.as_ref() else {
+        return Err("The ONNX runtime did not report the model input.".to_owned());
+    };
+    let removal = RemovalInput {
+        input_name: input.name.clone(),
+        // The platform says 0 for a dynamic dimension; the pipeline treats 0 and -1 alike
+        dimensions: input
+            .dimensions
+            .iter()
+            .map(|dim| i64::try_from(*dim).unwrap_or(0))
+            .collect(),
+    };
+    let result = remove_background(source, model, &removal).map_err(|e| e.to_string())?;
+    let options = sx_codecs::PngOptions {
+        compression_level: 1,
+        ..sx_codecs::PngOptions::default()
+    };
+    sx_codecs::encode_png(&result, &options)
+        .ok()
+        .and_then(|encoded| encoded.bytes)
+        .ok_or_else(|| "The result could not be encoded as a PNG.".to_owned())
 }
 
 /// The remover options kept for the session.
@@ -252,11 +413,12 @@ impl Analysis for PlatformAnalysis {
     }
 }
 
-/// The deps over the platform pieces; the Models folder is `<personal>/Models`.
+/// The deps over the platform pieces; the Models folder is `<personal>/Models` and the models run on `ml`.
 pub fn platform_deps(
     fs: Arc<dyn FileSystem>,
     http: Arc<dyn HttpClient>,
     secrets: Arc<dyn SecureStore>,
+    ml: Arc<dyn PlatformMl>,
     personal: &Path,
 ) -> ToolsImageDeps {
     ToolsImageDeps {
@@ -264,7 +426,7 @@ pub fn platform_deps(
             Arc::clone(&fs),
             personal.join("Models"),
         )),
-        process: Arc::new(PlatformProcess),
+        process: Arc::new(PlatformProcess::new(ml)),
         store: Arc::new(MemoryRemoverStore::default()),
         clock: Arc::new(SystemClock),
         analysis: Arc::new(PlatformAnalysis::new(Arc::clone(&http), secrets)),
