@@ -4,10 +4,12 @@
 use egui::{RichText, Ui};
 use sx_kernel::i18n::I18n;
 use sx_ui_kit::a11y;
+use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
+use sx_ui_kit::theme::generated::H_SM;
 use sx_ui_kit::widgets::{
-    ButtonVariant, SelectOption, SelectSpec, TextAreaSpec, TextFieldSpec, TextKind, ToggleKind, button,
-    select, text_area, text_field, toggle,
+    ButtonSpec, ButtonVariant, SelectOption, SelectSpec, TextAreaSpec, TextFieldSpec, TextKind, ToggleKind,
+    button, button_ex, select, text_area, text_field, toggle,
 };
 
 /// The theme and the translations a window is drawn with.
@@ -21,7 +23,12 @@ pub struct Look<'a> {
 /// A text node with a stable id that tests and the accessibility tree can read.
 pub fn render_text(ui: &mut Ui, look: &Look<'_>, id: &str, text: &str) {
     let color = look.theme.palette().text;
-    let label = ui.label(RichText::new(text).color(color));
+    render_styled(ui, id, text, RichText::new(text).color(color));
+}
+
+/// A text node with a stable id whose look is `rich` (a size, a colour, a line height); `text` is its accessible name.
+pub fn render_styled(ui: &mut Ui, id: &str, text: &str, rich: RichText) {
+    let label = ui.label(rich);
     a11y::annotate(ui.ctx(), &label, id);
     a11y::set_label(ui.ctx(), &label, text);
 }
@@ -61,6 +68,33 @@ pub fn render_primary<A>(
     let label = look.i18n.tr(key);
     // A click reports the action
     if button(ui, look.theme, id, &label, ButtonVariant::Default, true, enabled).clicked() {
+        out.push(action);
+    }
+}
+
+/// A small button (`.btn.sm`: 28 px high) with a glyph in front of its label, drawn with the accent fill when `primary`,
+/// that reports `action` when clicked.
+pub fn render_small_button<A>(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    out: &mut Vec<A>,
+    (id, key): (&str, &str),
+    (icon, primary): (Icon, bool),
+    (action, enabled): (A, bool),
+) {
+    let label = look.i18n.tr(key);
+    let spec = ButtonSpec {
+        id,
+        label: &label,
+        icon: Some(icon),
+        hint: None,
+        variant: ButtonVariant::Default,
+        active: primary,
+        enabled,
+        height: H_SM,
+    };
+    // A click reports the action
+    if button_ex(ui, look.theme, &spec).clicked() {
         out.push(action);
     }
 }
