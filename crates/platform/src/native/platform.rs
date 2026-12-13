@@ -150,9 +150,11 @@ mod tests {
         assert!(p.ocr.languages().is_ok_and(|l| !l.is_empty()), "ocr is native");
         // The updater is native (E4): asking what is staged is an answer, not `Unsupported`.
         assert!(p.updater.pending().is_ok(), "updater is native");
+        // The mouse hook is a macOS event tap (D5): stopping one that never started is an answer, not `Unsupported`.
+        assert!(p.hooks.stop().is_ok(), "hooks are native");
+        // Media devices come from AVFoundation (D5): listing them is an answer, not `Unsupported`.
+        assert!(p.media.audio_inputs().is_ok(), "media is native");
         // These have no native implementation yet.
-        assert!(p.hooks.stop().is_err_and(|e| is_unsupported(&e)), "hooks");
-        assert!(p.media.audio_inputs().is_err_and(|e| is_unsupported(&e)), "media");
         assert!(
             p.system_audio.start().is_err_and(|e| is_unsupported(&e)),
             "system audio"
