@@ -48,7 +48,8 @@ Seeded from architect §19.3 (SD1–SD6) and report §6. Status `planned` = chos
 | `suppaftp`, `russh` (or `ssh2`), `lettre` | FTP(S), SFTP, email | MIT/Apache-2.0 | platform (`Network`) | pure (`ssh2`: **C**) | RS7 | planned |
 | `tiny_http` | OAuth loopback redirect, mock servers | MIT/Apache-2.0 | platform (dev-dependency for the R7-01 test server); OAuth receiver planned | pure | ADR 0015 / R7-01 | in use (tests) |
 | `rxing` | QR/barcode (ZXing port) | Apache-2.0 | libs/tools-data | pure | R2-17 | in use |
-| `ort` | ONNX runtime for OCR/ML | MIT/Apache-2.0 | platform (OCR) | **C++ / prebuilt** (downloaded on demand) | ADR 0014 | planned |
+| `ort` | ONNX runtime for the background remover (`load-dynamic`: the library is loaded from `ORT_DYLIB_PATH`, nothing is downloaded or linked; CoreML is the GPU provider) | MIT/Apache-2.0 | platform (`native/macos/ml.rs`) | **C++ / prebuilt** (supplied by the owner of the machine) | ADR 0014, ADR 0020 | in use (D5) |
+| `objc2-screen-capture-kit`, `objc2-core-media`, `objc2-core-audio-types`, `block2` | macOS system audio: ScreenCaptureKit stream, audio sample buffers and completion-handler blocks (only the features the capture touches are enabled) | Zlib OR Apache-2.0 OR MIT; MIT (`block2`) | platform (`native/macos/system_audio.rs`) | pure | ADR 0020 | in use (D5) |
 | `syn`, `proc-macro2`, `walkdir` | xtask checkers | MIT/Apache-2.0 | xtask | pure | R0-03..R0-06 | planned |
 | `proptest` | Property tests | Apache-2.0/MIT | dev-dependencies | pure | convention §2 | in use |
 | `sha1`, `sha2`, `md-5`, `hmac` (RustCrypto) | SHA-1/256/512 and MD5 digests, HMAC (SigV4, OAuth 1.0a, PKCE, upload hashes); `sha2` also hashes hash-only effect goldens | MIT/Apache-2.0 | libs/http-codec, libs/tools-data (hash tool: md-5, sha1, sha2), test-support (`sha2`) | pure | R2-08, R3-02 | in use |

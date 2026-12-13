@@ -117,6 +117,7 @@ pub fn build(platform: &Platform, personal: &Path, sandbox: bool) -> ImageToolsH
         Arc::clone(&platform.fs),
         Arc::clone(&platform.http),
         Arc::clone(&platform.secure_store),
+        Arc::clone(&platform.ml),
         personal,
     );
     // A sandbox run writes nothing: the Models folder is neither read nor created

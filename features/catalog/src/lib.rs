@@ -278,6 +278,7 @@ pub fn all_with(
             Arc::clone(&platform.fs),
             Arc::clone(&platform.http),
             Arc::clone(&platform.secure_store),
+            Arc::clone(&platform.ml),
             &personal,
         );
         ImageToolsHost::new(Arc::new(deps), Arc::new(sx_feature_tools_image::real::NoIo))

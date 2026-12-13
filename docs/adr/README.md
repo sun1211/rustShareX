@@ -34,3 +34,4 @@ ADR is drafted by its spike and accepted by the owner before the cards that depe
 | 0017 | FTPS/SFTP trust on first use | `$TS` ADR 0022 (X9) | Proposed | R7-01 |
 | 0018 | Test tags as `/// Covers:` doc comments; trace ownership through `Ports:` | testing.md §6 | Proposed | R0-05 |
 | 0019 | Packaging, signing and update channel per OS | plan R9 | Pending | R9-11 |
+| 0020 | ONNX runtime (`ort`, load-dynamic) and ScreenCaptureKit system audio dependencies (macOS) | ADR 0014, plan 08 Q1 | Proposed | D5 |

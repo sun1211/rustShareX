@@ -73,11 +73,25 @@ pub fn icon_button_sized(ui: &mut Ui, theme: &Theme, spec: &IconButtonSpec<'_>, 
 
 /// Draws one radio button with its label.
 pub fn radio(ui: &mut Ui, theme: &Theme, id: &str, label: &str, selected: bool, enabled: bool) -> Response {
+    // A control-high row
+    radio_sized(ui, theme, id, label, selected, enabled, H_MD)
+}
+
+/// Like [`radio`], but a row `height` high (`.radio { line-height: 18px }` against the control-high row).
+pub fn radio_sized(
+    ui: &mut Ui,
+    theme: &Theme,
+    id: &str,
+    label: &str,
+    selected: bool,
+    enabled: bool,
+    height: f32,
+) -> Response {
     // Width is the 16pt ring, a gap and the label
     let galley = ui
         .painter()
         .layout_no_wrap(label.to_owned(), get_label_font(), Color32::PLACEHOLDER);
-    let size = Vec2::new(16.0 + SPACE_8 + galley.size().x, H_MD);
+    let size = Vec2::new(16.0 + SPACE_8 + galley.size().x, height);
     let (rect, response) = ui.allocate_exact_size(size, look::get_sense(enabled));
     response.widget_info(|| WidgetInfo::selected(accesskit::Role::RadioButton, enabled, selected, label));
     let interaction = look::get_interaction(&response, enabled);
@@ -125,6 +139,20 @@ pub fn radio_group(
     options: &[RadioOption<'_>],
     selected: &mut usize,
 ) -> bool {
+    // Control-high rows
+    radio_group_sized(ui, theme, id, label, options, selected, H_MD)
+}
+
+/// Like [`radio_group`], with rows `row_height` high.
+pub fn radio_group_sized(
+    ui: &mut Ui,
+    theme: &Theme,
+    id: &str,
+    label: &str,
+    options: &[RadioOption<'_>],
+    selected: &mut usize,
+    row_height: f32,
+) -> bool {
     let enabled = get_enabled_flags(options);
     let before = *selected;
     let responses = ui
@@ -134,7 +162,7 @@ pub fn radio_group(
             options
                 .iter()
                 .enumerate()
-                .map(|(i, o)| radio(ui, theme, o.id, o.label, i == before, o.enabled))
+                .map(|(i, o)| radio_sized(ui, theme, o.id, o.label, i == before, o.enabled, row_height))
                 .collect::<Vec<_>>()
         })
         .inner;

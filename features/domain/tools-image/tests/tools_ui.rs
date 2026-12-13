@@ -95,6 +95,7 @@ fn host() -> (ImageToolsHost, Arc<FakeIo>, Arc<sx_platform::bundle::Platform>) {
         Arc::clone(&p.fs),
         Arc::clone(&p.http),
         Arc::clone(&p.secure_store),
+        Arc::clone(&p.ml),
         Path::new("/test"),
     );
     let io = Arc::new(FakeIo::default());

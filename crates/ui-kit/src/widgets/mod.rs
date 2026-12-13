@@ -25,17 +25,21 @@ use egui::{
 };
 pub use look::{ButtonVariant, Interaction};
 
+mod buttons;
 mod canvas;
 mod card_action;
 mod collections;
 mod dialog;
 mod fields;
+mod grid_list;
 mod input;
 mod pickers;
+mod segmented;
 mod surfaces;
 mod toolbar_dialog;
 
-pub use canvas::{CHECKER_CELL, ImageCanvasOut, ImageCanvasSpec, image_canvas};
+pub use buttons::{ButtonSpec, button_ex, measure_button_ex};
+pub use canvas::{CHECKER_CELL, ImageCanvasOut, ImageCanvasSpec, checker_cells, image_canvas};
 pub use card_action::{CardActionSpec, card_action};
 pub use collections::{
     ListBoxOut, ListItem, MenuEntry, MenuItem, MenuKind, SettingsNavSpec, TabSpec, ToolbarItem, context_menu,
@@ -47,18 +51,21 @@ pub use dialog::{
 };
 pub use fields::{
     AutoCompleteSpec, ColorInputSpec, NumberFieldSpec, SelectOption, SelectSpec, SliderSpec, TextAreaSpec,
-    TextFieldSpec, TextKind, autocomplete, color_input, number_field, select, slider, text_area, text_field,
+    TextFieldSpec, TextKind, autocomplete, color_input, number_field, select, slider, text_area,
+    text_area_filling, text_field,
 };
+pub use grid_list::{GridListSpec, GridRow, grid_list};
 pub use logic::TreeNode;
 pub use pickers::{
     ChoiceCell, ColorPanelOut, ColorPanelSpec, SWATCH_SIZE, Swatch, choice_grid, click_menu, color_panel,
     swatch_row,
 };
+pub use segmented::{SegmentSpec, segmented_tabs};
 pub use surfaces::{
     IconButtonSpec, RadioOption, StatusKind, capsule, card, empty_block, floating_bar, form_row,
     heading_block, icon_button, icon_button_sized, icon_tile, kbd, labeled_switch_row, logo_badge,
-    page_title, panel_head, radio, radio_group, rule, separator, settings_nav, settings_page, status_bar,
-    status_icon, tile,
+    page_title, panel_head, radio, radio_group, radio_group_sized, radio_sized, rule, separator,
+    settings_nav, settings_page, status_bar, status_icon, tile,
 };
 pub use toolbar_dialog::{
     ToolbarDialogAction, ToolbarDialogSpec, ToolbarLabels, ToolbarRow, code_of, toolbar_dialog,

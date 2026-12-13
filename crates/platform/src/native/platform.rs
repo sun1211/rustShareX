@@ -57,9 +57,16 @@ pub fn platform(config: &NativeConfig) -> PlatformResult<Platform> {
     bundle.cursor = mac.clone();
     bundle.wallpaper = mac.clone();
     bundle.input = mac.clone();
+    // The global mouse hook is a listen-only event tap (D5)
+    bundle.hooks = mac.clone();
+    // Microphones, routing drivers and cameras come from AVFoundation (D5)
+    bundle.media = mac.clone();
     bundle.clipboard = mac.clone();
     // OCR is Apple Vision (D5, ADR 0014)
     bundle.ocr = mac.clone();
+    // The ONNX runtime (`ort`, loaded dynamically) and system audio (ScreenCaptureKit) are native too (D5, ADR 0020)
+    bundle.ml = mac.clone();
+    bundle.system_audio = mac.clone();
     bundle.permissions = mac;
     // The shell group of R5-01.
     bundle.watcher = Arc::new(NativeFileWatcher);
@@ -100,7 +107,7 @@ pub fn platform(config: &NativeConfig) -> PlatformResult<Platform> {
         bundle.http.clone(),
         bundle.paths.cache().join("updates"),
     ));
-    // hooks, integration, media, system_audio and ml keep their `Unsupported` answers.
+    // integration keeps its `Unsupported` answer.
     Ok(bundle)
 }
 
@@ -146,12 +153,25 @@ mod tests {
         assert!(p.ocr.languages().is_ok_and(|l| !l.is_empty()), "ocr is native");
         // The updater is native (E4): asking what is staged is an answer, not `Unsupported`.
         assert!(p.updater.pending().is_ok(), "updater is native");
-        // These have no native implementation yet.
-        assert!(p.hooks.stop().is_err_and(|e| is_unsupported(&e)), "hooks");
-        assert!(p.media.audio_inputs().is_err_and(|e| is_unsupported(&e)), "media");
+        // The mouse hook is a macOS event tap (D5): stopping one that never started is an answer, not `Unsupported`.
+        assert!(p.hooks.stop().is_ok(), "hooks are native");
+        // Media devices come from AVFoundation (D5): listing them is an answer, not `Unsupported`.
+        assert!(p.media.audio_inputs().is_ok(), "media is native");
+        // The ONNX runtime judges a model source before it loads the library (D5): a source without a path is refused as
+        // invalid, not as `Unsupported`.
         assert!(
-            p.system_audio.start().is_err_and(|e| is_unsupported(&e)),
-            "system audio"
+            p.ml.load(&crate::ml::ModelSource::default(), crate::ml::MlDevice::Cpu)
+                .is_err_and(|e| matches!(e, PlatformError::Invalid(_))),
+            "ml is native"
+        );
+        // System audio is ScreenCaptureKit (D5): without Screen Recording it is `Permission`, with it a stream; neither
+        // is `Unsupported` on a macOS that has the audio side.
+        assert!(
+            match p.system_audio.start() {
+                Ok(mut stream) => stream.stop().is_ok(),
+                Err(e) => !is_unsupported(&e),
+            },
+            "system audio is native"
         );
     }
 }

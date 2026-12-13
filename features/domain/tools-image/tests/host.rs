@@ -21,6 +21,7 @@ fn kernel() -> (TestKernel, ImageToolsHost) {
         Arc::clone(&p.fs),
         Arc::clone(&p.http),
         Arc::clone(&p.secure_store),
+        Arc::clone(&p.ml),
         Path::new("/test"),
     );
     let host = ImageToolsHost::new(Arc::new(deps), Arc::new(NoIo));

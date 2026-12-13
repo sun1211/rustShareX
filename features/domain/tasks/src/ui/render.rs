@@ -3,17 +3,21 @@
 //! Original: the `TaskSettingsForm`-family forms. Ported from: `$TS pipeline/*.tsx`. Decisions live in `logic`; each
 //! branch here is one `render_*` call.
 
+use super::chrome::{
+    BODY_BOTTOM, BODY_GAP, BODY_TOP, HeadSpec, MARGIN, Panes, Tone, get_panes, get_size_label,
+    render_divider, render_dlg_foot, render_dlg_head, render_in, render_size_badge, render_surface,
+};
 use super::events::{Answer, copy_only};
 use super::logic::{
     Destination, EnterRule, QuickPreset, before_prompt, can_use_new_name, destination_label, enter_rule,
-    file_uri, is_separator_preset, is_window_flag, join_flags, quick_task_label, size_mb, size_text,
+    file_uri, is_separator_preset, is_window_flag, join_flags, quick_task_label, size_mb,
 };
 use super::model::{
     AfterCaptureAnswer, AfterCaptureView, BeforeUploadView, EffectsView, FileExistsChoice, FileExistsView,
     PreviewImage, UploadConfirmKind, UploadConfirmView,
 };
 use super::state::{AfterCaptureState, BeforeUploadState, ConfirmState, EffectsState, FileExistsState};
-use egui::{Key, RichText, Sense, Ui, UiBuilder};
+use egui::{Align, Key, Layout, Pos2, Rect, RichText, Ui, UiBuilder, Vec2};
 use sx_contracts::flags::{AFTER_CAPTURE_NAMES, AFTER_UPLOAD_NAMES};
 use sx_contracts::message::MessageArg;
 use sx_kernel::i18n::I18n;
@@ -21,9 +25,11 @@ use sx_shell::kinds::ViewportKind;
 use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
+use sx_ui_kit::theme::generated::H_MD;
 use sx_ui_kit::widgets::{
-    ButtonVariant, ListItem, MenuEntry, MenuItem, MenuKind, RadioOption, TabSpec, TextFieldSpec, TextKind,
-    ToggleKind, button, context_menu, list_box, radio_group, separator, tabs, text_field, toggle,
+    ButtonSpec, ButtonVariant, IconButtonSpec, ListItem, MenuEntry, MenuItem, MenuKind, RadioOption,
+    SegmentSpec, TextFieldSpec, TextKind, ToggleKind, button, button_ex, card, context_menu,
+    icon_button_sized, list_box, radio_group_sized, segmented_tabs, separator, text_field, toggle,
 };
 
 /// What a frame of any dialog reads.
@@ -81,19 +87,6 @@ fn render_answer_button(
         primary,
         enabled,
     );
-    r.clicked().then_some(answer)
-}
-
-/// The default button of a window: it holds the focus while nothing else does, so Enter answers `answer`.
-fn render_default_button(
-    ui: &mut Ui,
-    draw: &Draw<'_>,
-    id: &str,
-    label: &str,
-    answer: Answer,
-) -> Option<Answer> {
-    let r = button(ui, draw.theme, id, label, ButtonVariant::Default, true, true);
-    focus_if_idle(&r);
     r.clicked().then_some(answer)
 }
 
@@ -178,23 +171,34 @@ fn render_quick_rule(ui: &mut Ui, draw: &Draw<'_>, index: usize) -> Option<Answe
 
 // ---------------------------------------------------------------- preview
 
-/// Draws the picture preview with its size badge, or the empty text; the context menu copies the picture.
+/// Draws the picture preview over the room the caller left (`.preview`): a checkerboard behind the picture, the size
+/// badge in its bottom right corner, or the empty text; the context menu copies the picture.
 pub fn show_preview(
     ui: &mut Ui,
     draw: &Draw<'_>,
     image: Option<&PreviewImage>,
     empty: &str,
 ) -> Option<Answer> {
-    let size = egui::vec2(ui.available_width().min(480.0), 300.0);
-    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    // The surface fills what is left of the caller's area
+    let rect = ui.available_rect_before_wrap();
+    let response = render_surface(ui, draw, rect, image.is_some());
     a11y::annotate(ui.ctx(), &response, &wid("preview", &[]));
-    let mut child = ui.new_child(UiBuilder::new().max_rect(rect));
+    // The picture or the text, centred inside the border
+    let mut child = ui.new_child(
+        UiBuilder::new()
+            .max_rect(rect.shrink(1.0))
+            .layout(Layout::top_down(Align::Center).with_main_align(Align::Center)),
+    );
     render_preview_body(&mut child, draw, image, empty);
-    // The menu exists only for a picture
+    // The badge and the menu exist only for a picture
+    image
+        .and_then(get_size_label)
+        .iter()
+        .for_each(|text| render_size_badge(ui, draw, rect, text));
     image.and_then(|img| render_preview_menu(&response, draw, img))
 }
 
-/// The picture and its size, or the empty text.
+/// The picture, or the empty text.
 fn render_preview_body(ui: &mut Ui, draw: &Draw<'_>, image: Option<&PreviewImage>, empty: &str) {
     let p = draw.theme.palette();
     // No picture: only the text
@@ -205,9 +209,6 @@ fn render_preview_body(ui: &mut Ui, draw: &Draw<'_>, image: Option<&PreviewImage
     let picture = egui::Image::new(file_uri(&img.path)).max_size(ui.max_rect().size());
     let response = ui.add(picture);
     a11y::annotate(ui.ctx(), &response, &wid("preview", &["image"]));
-    size_text(img.width, img.height).iter().for_each(|text| {
-        ui.label(RichText::new(text).color(p.text_secondary));
-    });
 }
 
 /// The context menu of the preview.
@@ -227,23 +228,74 @@ fn render_preview_menu(response: &egui::Response, draw: &Draw<'_>, image: &Previ
 
 // ---------------------------------------------------------------- after capture (S-PIPE-01)
 
-/// Draws the after-capture window: preview on the left; name, tabs and buttons on the right.
+/// The width of the side pane of the after-capture window (`$TS` `SIDE_PANE_STYLE`): head, tabs, name and buttons.
+const AFTER_SIDE_WIDTH: f32 = 440.0;
+
+/// The height of the segmented tabs (`.seg`).
+const TABS_HEIGHT: f32 = 34.0;
+
+/// The height the file name block takes at the bottom of the body: its 24 px label line, the 34 px field and the 8 px
+/// the field keeps under it.
+const NAME_BLOCK: f32 = 66.0;
+
+/// The height of the name block's label line, which is also where the field starts below the block's top.
+const NAME_LABEL: f32 = 24.0;
+
+/// The side of the copy button next to the name field, and its gap to the field.
+const COPY_BUTTON: f32 = 34.0;
+
+/// The space inside the scrolling list of flags (`padding: 2`).
+const LIST_PAD: f32 = 2.0;
+
+/// Where the blocks of the after-capture body go.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct AfterRows {
+    /// The segmented tabs.
+    tabs: Rect,
+    /// The scrolling list of the selected tab.
+    list: Rect,
+    /// The label of the name field.
+    label: Rect,
+    /// The name field and the copy button.
+    name: Rect,
+}
+
+/// The blocks of a body `body` big: the tabs on top, the name block at the bottom, the list taking what is between
+/// them with the body's 14 px gap on both sides.
+fn get_after_rows(body: Rect) -> AfterRows {
+    let tabs = Rect::from_min_size(body.min, Vec2::new(body.width(), TABS_HEIGHT));
+    let name_top = (body.bottom() - NAME_BLOCK).max(tabs.bottom() + 2.0 * BODY_GAP);
+    AfterRows {
+        tabs,
+        list: Rect::from_min_max(
+            Pos2::new(body.left(), tabs.bottom() + BODY_GAP),
+            Pos2::new(body.right(), name_top - BODY_GAP),
+        ),
+        label: Rect::from_min_size(
+            Pos2::new(body.left(), name_top),
+            Vec2::new(body.width(), NAME_LABEL),
+        ),
+        name: Rect::from_min_size(
+            Pos2::new(body.left(), name_top + NAME_LABEL),
+            Vec2::new(body.width(), H_MD),
+        ),
+    }
+}
+
+/// Draws the after-capture window: the side pane (head, tabs, flags, name, buttons) on the left and the preview on the
+/// right.
 pub fn show_after_capture(
     ui: &mut Ui,
     draw: &Draw<'_>,
     view: &AfterCaptureView,
     state: &mut AfterCaptureState,
 ) -> Option<Answer> {
-    // Preview on the left, controls on the right; the first answer wins
-    let escape = escape_answer(ui);
-    let mut answers = vec![escape];
-    ui.horizontal_top(|ui| {
-        ui.vertical(|ui| {
-            let empty = draw.i18n.tr("pipe.after.no.preview");
-            answers.push(show_preview(ui, draw, view.image.as_ref(), &empty));
-        });
-        ui.vertical(|ui| answers.extend(render_after_controls(ui, draw, view, state)));
-    });
+    // The panes are placed in the window's rectangle; the first answer wins
+    let panes = get_panes(ui.max_rect(), AFTER_SIDE_WIDTH);
+    let mut answers = vec![escape_answer(ui)];
+    answers.extend(render_after_side(ui, draw, view, state, &panes));
+    render_divider(ui, draw, panes.divider);
+    answers.push(render_after_preview(ui, draw, view, panes.preview));
     first_answer(answers)
 }
 
@@ -262,30 +314,86 @@ fn after_answer(view: &AfterCaptureView, state: &AfterCaptureState) -> AfterCapt
     }
 }
 
-/// Heading, name, tabs and buttons.
-fn render_after_controls(
+/// The side pane: head, body and footer.
+fn render_after_side(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    view: &AfterCaptureView,
+    state: &mut AfterCaptureState,
+    panes: &Panes,
+) -> Vec<Option<Answer>> {
+    // Steps: the head, the body under it, then the footer bar at the bottom
+    let head = HeadSpec {
+        icon: Icon::Image,
+        tone: Tone::Accent,
+        title: &draw.i18n.tr("pipe.after.heading"),
+        subtitle: &draw.i18n.tr("pipe.after.subtitle"),
+        mono: false,
+        panel: true,
+    };
+    let bottom = render_dlg_head(ui, draw, panes.side, &head);
+    let body = Rect::from_min_max(
+        Pos2::new(panes.side.left() + MARGIN, bottom + BODY_TOP),
+        Pos2::new(panes.side.right() - MARGIN, panes.foot.top() - BODY_BOTTOM),
+    );
+    let mut answers = render_after_body(ui, draw, view, state, get_after_rows(body));
+    answers.push(render_after_foot(ui, draw, view, state, panes.foot));
+    answers
+}
+
+/// The body: the tabs, the list of the selected tab, then the name field with the copy button.
+fn render_after_body(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    view: &AfterCaptureView,
+    state: &mut AfterCaptureState,
+    rows: AfterRows,
+) -> Vec<Option<Answer>> {
+    // Steps: each block is drawn in its own rectangle
+    render_in(ui, rows.tabs, "after-tabs", |ui| {
+        render_after_tabs(ui, draw, state)
+    });
+    render_in(ui, rows.list, "after-list", |ui| {
+        render_after_list(ui, draw, view, state, rows.list)
+    });
+    render_in(ui, rows.label, "after-label", |ui| render_name_label(ui, draw));
+    render_in(ui, rows.name, "after-name", |ui| {
+        render_after_name_row(ui, draw, view, state)
+    })
+}
+
+/// The label "File name" over the field.
+fn render_name_label(ui: &mut Ui, draw: &Draw<'_>) {
+    let label = draw.i18n.tr("pipe.after.file.name");
+    ui.label(RichText::new(label).size(13.0).color(draw.theme.palette().text));
+}
+
+/// The file name field (without the extension) and the copy button after it; Enter in the field continues.
+fn render_after_name_row(
     ui: &mut Ui,
     draw: &Draw<'_>,
     view: &AfterCaptureView,
     state: &mut AfterCaptureState,
 ) -> Vec<Option<Answer>> {
-    // Steps: build the widgets in order and collect their answers
-    render_heading(
-        ui,
-        draw,
-        &draw.i18n.tr("pipe.after.heading"),
-        &draw.i18n.tr("pipe.after.subtitle"),
-    );
-    let name = render_after_name(ui, draw, state);
-    let enter = enter_in(ui, &name).then(|| Answer::AfterCapture(after_answer(view, state)));
-    render_after_tabs(ui, draw, state);
-    render_after_tab_body(ui, draw, view, state);
-    let buttons = render_after_buttons(ui, draw, view, state);
-    vec![enter, buttons]
+    // The field takes what the copy button and the 8 px gap leave
+    let width = ui.max_rect().width() - COPY_BUTTON - 8.0;
+    ui.spacing_mut().item_spacing.x = 8.0;
+    ui.horizontal(|ui| {
+        let name = render_after_name(ui, draw, state, width);
+        let enter = enter_in(ui, &name).then(|| Answer::AfterCapture(after_answer(view, state)));
+        let copy = render_copy_button(ui, draw, view, state);
+        vec![enter, copy]
+    })
+    .inner
 }
 
-/// The file name field (without the extension).
-fn render_after_name(ui: &mut Ui, draw: &Draw<'_>, state: &mut AfterCaptureState) -> egui::Response {
+/// The file name field, `width` wide.
+fn render_after_name(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    state: &mut AfterCaptureState,
+    width: f32,
+) -> egui::Response {
     let label = draw.i18n.tr("pipe.after.file.name");
     let spec = TextFieldSpec {
         id: &wid("after", &["name"]),
@@ -294,12 +402,35 @@ fn render_after_name(ui: &mut Ui, draw: &Draw<'_>, state: &mut AfterCaptureState
         kind: TextKind::Single,
         invalid: false,
         enabled: true,
-        width: 320.0,
+        width,
     };
     text_field(ui, draw.theme, &spec, &mut state.name)
 }
 
-/// The three tab headers.
+/// The icon button that copies the picture and nothing else; it needs a picture.
+fn render_copy_button(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    view: &AfterCaptureView,
+    state: &AfterCaptureState,
+) -> Option<Answer> {
+    let label = draw.i18n.tr("pipe.after.copy");
+    let spec = IconButtonSpec {
+        id: &wid("after", &["copy"]),
+        icon: Icon::Copy,
+        label: &label,
+        shortcut: None,
+        variant: ButtonVariant::Default,
+        active: false,
+        enabled: view.image.is_some(),
+    };
+    let response = icon_button_sized(ui, draw.theme, &spec, COPY_BUTTON);
+    response
+        .clicked()
+        .then(|| Answer::AfterCapture(copy_only(after_answer(view, state))))
+}
+
+/// The three segments of the tabs.
 fn render_after_tabs(ui: &mut Ui, draw: &Draw<'_>, state: &mut AfterCaptureState) {
     let labels = [
         draw.i18n.tr("pipe.after.tab.capture"),
@@ -311,23 +442,50 @@ fn render_after_tabs(ui: &mut Ui, draw: &Draw<'_>, state: &mut AfterCaptureState
         wid("after", &["tab", "destinations"]),
         wid("after", &["tab", "upload"]),
     ];
-    let specs: Vec<TabSpec<'_>> = ids
+    // The glyphs of the original's tabs: the picture, the upload and the list
+    let icons = [Icon::Image, Icon::Upload, Icon::ClipboardList];
+    let specs: Vec<SegmentSpec<'_>> = ids
         .iter()
         .zip(&labels)
-        .map(|(id, label)| TabSpec {
+        .zip(icons)
+        .map(|((id, label), icon)| SegmentSpec {
             id,
             label,
+            icon: Some(icon),
             enabled: true,
         })
         .collect();
-    tabs(
+    segmented_tabs(
         ui,
         draw.theme,
         &wid("after", &["tabs"]),
-        "tabs",
+        &draw.i18n.tr("pipe.after.heading"),
         &specs,
         &mut state.tab,
     );
+}
+
+/// The list of the selected tab, scrolling inside `rect` with the 2 px the list keeps around its rows.
+fn render_after_list(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    view: &AfterCaptureView,
+    state: &mut AfterCaptureState,
+    rect: Rect,
+) {
+    egui::ScrollArea::vertical()
+        .id_salt("after-flags")
+        .max_height(rect.height())
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            // Rows are 18 px high, 8 px apart, 2 px from the list's edge
+            ui.spacing_mut().item_spacing.y = 8.0;
+            ui.add_space(LIST_PAD);
+            ui.horizontal_top(|ui| {
+                ui.add_space(LIST_PAD);
+                ui.vertical(|ui| render_after_tab_body(ui, draw, view, state));
+            });
+        });
 }
 
 /// The body of the selected tab.
@@ -344,25 +502,16 @@ fn render_after_tab_body(
     }
 }
 
-/// One check per after-capture flag the window lists, in two columns so the buttons stay on screen.
+/// One check per after-capture flag the window lists, in one column.
 fn render_capture_flags(ui: &mut Ui, draw: &Draw<'_>, state: &mut AfterCaptureState) {
     // The two dialog-opening flags are not offered
-    let mut listed: Vec<(&str, &mut bool)> = AFTER_CAPTURE_NAMES
+    let listed = AFTER_CAPTURE_NAMES
         .iter()
         .copied()
         .zip(state.capture.iter_mut())
-        .filter(|(flag, _)| is_window_flag(flag))
-        .collect();
-    let right = listed.split_off(listed.len().div_ceil(2));
-    ui.columns(2, |columns| {
-        render_flag_column(&mut columns[0], draw, listed);
-        render_flag_column(&mut columns[1], draw, right);
-    });
-}
-
-/// One column of capture flag checks.
-fn render_flag_column(ui: &mut Ui, draw: &Draw<'_>, flags: Vec<(&str, &mut bool)>) {
-    for (flag, on) in flags {
+        .filter(|(flag, _)| is_window_flag(flag));
+    // One check per flag, top to bottom
+    for (flag, on) in listed {
         render_flag(ui, draw, "capture", &wid("after", &["flag", flag]), flag, on);
     }
 }
@@ -379,6 +528,9 @@ fn render_flag(ui: &mut Ui, draw: &Draw<'_>, prefix: &str, id: &str, flag: &str,
     let label = flag_text(draw, prefix, flag);
     toggle(ui, draw.theme, id, &label, on, ToggleKind::Checkbox, true);
 }
+
+/// The height of a radio row of the destination lists (`.radio { line-height: 18px }`).
+const RADIO_ROW: f32 = 18.0;
 
 /// The destination radios, or the note that none are set up.
 fn render_destinations(
@@ -409,13 +561,14 @@ fn render_destinations(
             enabled: true,
         })
         .collect();
-    radio_group(
+    radio_group_sized(
         ui,
         draw.theme,
         &wid(dialog, &["destinations"]),
         &draw.i18n.tr("pipe.after.tab.destinations"),
         &options,
         selected,
+        RADIO_ROW,
     );
 }
 
@@ -424,28 +577,29 @@ fn render_note(ui: &mut Ui, draw: &Draw<'_>, text: &str) {
     ui.label(RichText::new(text).color(draw.theme.palette().text_secondary));
 }
 
-/// Copy, Cancel and Continue.
-fn render_after_buttons(
+/// The footer bar: Cancel and Continue (with the Enter key cap) at the right end.
+fn render_after_foot(
     ui: &mut Ui,
     draw: &Draw<'_>,
     view: &AfterCaptureView,
     state: &AfterCaptureState,
+    bar: Rect,
 ) -> Option<Answer> {
-    // Steps: build the widgets in order and collect their answers
-    let answer = after_answer(view, state);
-    ui.add_space(8.0);
-    ui.horizontal(|ui| {
-        let copy = render_answer_button(
-            ui,
+    render_dlg_foot(ui, draw, bar, |row| {
+        // Right to left: the main button is the right-most
+        let go = render_main_button(
+            row,
             draw,
-            &wid("after", &["copy"]),
-            &draw.i18n.tr("pipe.after.copy"),
-            false,
-            view.image.is_some(),
-            Answer::AfterCapture(copy_only(answer.clone())),
+            &wid("after", &["continue"]),
+            &draw.i18n.tr("pipe.continue"),
+            MainButton {
+                icon: None,
+                hint: Some("Enter"),
+            },
+            Answer::AfterCapture(after_answer(view, state)),
         );
         let cancel = render_answer_button(
-            ui,
+            row,
             draw,
             &wid("after", &["cancel"]),
             &draw.i18n.tr("pipe.cancel"),
@@ -453,18 +607,47 @@ fn render_after_buttons(
             true,
             Answer::Cancel,
         );
-        let go = render_answer_button(
-            ui,
-            draw,
-            &wid("after", &["continue"]),
-            &draw.i18n.tr("pipe.continue"),
-            true,
-            true,
-            Answer::AfterCapture(answer),
-        );
-        first_answer(vec![copy, cancel, go])
+        first_answer(vec![go, cancel])
     })
-    .inner
+}
+
+/// What a footer's main button carries besides its label.
+#[derive(Clone, Copy)]
+struct MainButton<'a> {
+    /// The glyph in front of the label.
+    icon: Option<Icon>,
+    /// The key cap after the label.
+    hint: Option<&'a str>,
+}
+
+/// The primary button of a footer, answering `answer` when pressed.
+fn render_main_button(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    id: &str,
+    label: &str,
+    extra: MainButton<'_>,
+    answer: Answer,
+) -> Option<Answer> {
+    let spec = ButtonSpec {
+        id,
+        label,
+        icon: extra.icon,
+        hint: extra.hint,
+        variant: ButtonVariant::Default,
+        active: true,
+        enabled: true,
+        height: H_MD,
+    };
+    button_ex(ui, draw.theme, &spec).clicked().then_some(answer)
+}
+
+/// The preview of the picture in `rect`, or the empty text.
+fn render_after_preview(ui: &mut Ui, draw: &Draw<'_>, view: &AfterCaptureView, rect: Rect) -> Option<Answer> {
+    let empty = draw.i18n.tr("pipe.after.no.preview");
+    render_in(ui, rect, "after-preview", |ui| {
+        show_preview(ui, draw, view.image.as_ref(), &empty)
+    })
 }
 
 // ---------------------------------------------------------------- file exists (S-PIPE-04)
@@ -665,6 +848,21 @@ fn effects_label(i18n: &I18n, index: usize, name: &str) -> String {
 /// The width of the left pane of the before-upload window (`$TS` `SIDE_PANE_STYLE`): prompt, destinations and buttons.
 const BEFORE_SIDE_WIDTH: f32 = 400.0;
 
+/// What a card adds around its content on each side: its border and its 16 px of padding.
+const CARD_INSET: f32 = 17.0;
+
+/// The height of the card's heading line (`.card-h { line-height: 20px }`).
+const CARD_HEADING: f32 = 20.0;
+
+/// The room under the card's heading that the radios do not use: the heading's 2 px margin and the list's 2 px padding.
+const CARD_LIST_TOP: f32 = 4.0;
+
+/// The most the list of radios inside a card may be high when the card has `card` of room: the card less its border and
+/// padding, the heading, the card's 12 px gap and the space over the list.
+fn get_card_list_height(card: Rect) -> f32 {
+    (card.height() - 2.0 * CARD_INSET - CARD_HEADING - 12.0 - CARD_LIST_TOP).max(RADIO_ROW)
+}
+
 /// Draws the before-upload window: the prompt, the destination radios and Cancel / Upload on the left, the picture (or
 /// the file's name) on the right.
 pub fn show_before_upload(
@@ -680,83 +878,178 @@ pub fn show_before_upload(
         egui::accesskit::Role::Group,
         ViewportKind::BeforeUpload.root_a11y_id(),
     );
+    let panes = get_panes(ui.max_rect(), BEFORE_SIDE_WIDTH);
     let mut answers = vec![escape_answer(ui)];
-    ui.horizontal_top(|ui| {
-        ui.vertical(|ui| {
-            ui.set_width(BEFORE_SIDE_WIDTH);
-            answers.extend(render_before_side(ui, draw, view, state));
-        });
-        ui.vertical(|ui| answers.push(render_before_preview(ui, draw, view)));
-    });
+    answers.extend(render_before_side(ui, draw, view, state, &panes));
+    render_divider(ui, draw, panes.divider);
+    answers.push(render_before_preview(ui, draw, view, panes.preview));
     first_answer(answers)
 }
 
-/// The left pane: the heading with the prompt, the destinations and the buttons.
+/// The left pane: the heading with the prompt, the destinations card and the footer.
 fn render_before_side(
     ui: &mut Ui,
     draw: &Draw<'_>,
     view: &BeforeUploadView,
     state: &mut BeforeUploadState,
+    panes: &Panes,
 ) -> Vec<Option<Answer>> {
-    // Steps: heading and prompt, the radios, then the footer
-    render_heading(
-        ui,
-        draw,
-        &draw.i18n.tr("pipe.before.heading"),
-        &before_prompt(draw.i18n, view),
+    // Steps: heading and prompt, the card with the radios, then the footer
+    let head = HeadSpec {
+        icon: Icon::Upload,
+        tone: Tone::Accent,
+        title: &draw.i18n.tr("pipe.before.heading"),
+        subtitle: &before_prompt(draw.i18n, view),
+        mono: false,
+        panel: true,
+    };
+    let bottom = render_dlg_head(ui, draw, panes.side, &head);
+    let body = Rect::from_min_max(
+        Pos2::new(panes.side.left() + MARGIN, bottom + BODY_TOP),
+        Pos2::new(panes.side.right() - MARGIN, panes.foot.top() - BODY_BOTTOM),
     );
-    render_destinations(ui, draw, &view.destinations, &mut state.selected, "before");
-    ui.add_space(8.0);
-    ui.horizontal(|ui| render_before_buttons(ui, draw, view, state))
-        .inner
+    render_in(ui, body, "before-card", |ui| {
+        render_before_card(ui, draw, view, state, body)
+    });
+    vec![render_before_foot(ui, draw, view, state, panes.foot)]
 }
 
-/// Cancel and Upload; Upload sends to the selected destination.
-fn render_before_buttons(
+/// The card "Destination": its heading with the server icon, then the radios in one column.
+fn render_before_card(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    view: &BeforeUploadView,
+    state: &mut BeforeUploadState,
+    body: Rect,
+) {
+    card(ui, draw.theme, |ui| {
+        // The card is as wide as the body, whatever its content
+        ui.set_min_width(body.width() - 2.0 * CARD_INSET);
+        render_card_heading(ui, draw, Icon::Server, &draw.i18n.tr("pipe.before.destination"));
+        render_before_radios(ui, draw, view, state, get_card_list_height(body));
+    });
+}
+
+/// The heading of a card: a 16 px icon and the title, 8 px apart on a 20 px line.
+fn render_card_heading(ui: &mut Ui, draw: &Draw<'_>, icon: Icon, title: &str) {
+    let p = draw.theme.palette();
+    ui.scope(|ui| {
+        // The row is the heading's 20 px line, not the theme's control height
+        ui.spacing_mut().interact_size.y = CARD_HEADING;
+        // The icon and the title are 8 px apart
+        ui.spacing_mut().item_spacing.x = 8.0;
+        ui.horizontal(|ui| {
+            ui.add(icon.image(16.0).tint(p.text_secondary));
+            ui.label(RichText::new(title).size(15.0).strong().color(p.text));
+        });
+    });
+}
+
+/// The radios of the card in a list that scrolls when it is taller than `height`, 2 px from the card's content edge.
+fn render_before_radios(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    view: &BeforeUploadView,
+    state: &mut BeforeUploadState,
+    height: f32,
+) {
+    egui::Frame::new()
+        .inner_margin(egui::Margin {
+            left: 2,
+            right: 2,
+            top: 4,
+            bottom: 2,
+        })
+        .show(ui, |ui| {
+            egui::ScrollArea::vertical()
+                .id_salt("before-radios")
+                .max_height(height)
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
+                    // Rows are 18 px high and 8 px apart
+                    ui.spacing_mut().item_spacing.y = 8.0;
+                    render_destinations(ui, draw, &view.destinations, &mut state.selected, "before");
+                });
+        });
+}
+
+/// The footer bar: Cancel and Upload at the right end; Upload sends to the selected destination and holds the focus
+/// while nothing else does, so Enter answers it.
+fn render_before_foot(
     ui: &mut Ui,
     draw: &Draw<'_>,
     view: &BeforeUploadView,
     state: &BeforeUploadState,
-) -> Vec<Option<Answer>> {
-    let cancel = render_answer_button(
-        ui,
-        draw,
-        &wid("before", &["cancel"]),
-        &draw.i18n.tr("pipe.cancel"),
-        false,
-        true,
-        Answer::Cancel,
-    );
-    // Nothing to choose from: Upload answers nothing
-    let upload = view
-        .destinations
-        .get(state.selected)
+    bar: Rect,
+) -> Option<Answer> {
+    render_dlg_foot(ui, draw, bar, |row| {
+        // Right to left: the main button is the right-most
+        let upload = render_before_upload(row, draw, view, state);
+        let cancel = render_answer_button(
+            row,
+            draw,
+            &wid("before", &["cancel"]),
+            &draw.i18n.tr("pipe.cancel"),
+            false,
+            true,
+            Answer::Cancel,
+        );
+        first_answer(vec![upload, cancel])
+    })
+}
+
+/// The Upload button; with nothing to choose from it answers nothing.
+fn render_before_upload(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    view: &BeforeUploadView,
+    state: &BeforeUploadState,
+) -> Option<Answer> {
+    let spec = ButtonSpec {
+        id: &wid("before", &["upload"]),
+        label: &draw.i18n.tr("pipe.before.upload"),
+        icon: Some(Icon::CloudUpload),
+        hint: None,
+        variant: ButtonVariant::Default,
+        active: true,
+        enabled: true,
+        height: H_MD,
+    };
+    let response = button_ex(ui, draw.theme, &spec);
+    focus_if_idle(&response);
+    // The answer needs a destination to send to
+    let picked = view.destinations.get(state.selected);
+    picked
+        .filter(|_| response.clicked())
         .map(|d| Answer::BeforeUpload(d.id.clone()))
-        .and_then(|answer| {
-            render_default_button(
-                ui,
-                draw,
-                &wid("before", &["upload"]),
-                &draw.i18n.tr("pipe.before.upload"),
-                answer,
-            )
-        });
-    vec![cancel, upload]
 }
 
 /// The right pane: the picture with its size, or the empty text over the file's name.
-fn render_before_preview(ui: &mut Ui, draw: &Draw<'_>, view: &BeforeUploadView) -> Option<Answer> {
+fn render_before_preview(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    view: &BeforeUploadView,
+    rect: Rect,
+) -> Option<Answer> {
     let empty = draw.i18n.tr("pipe.before.no.preview");
     // A picture previews; anything else shows its name under the empty text
-    match &view.image {
+    render_in(ui, rect, "before-preview", |ui| match &view.image {
         Some(_) => show_preview(ui, draw, view.image.as_ref(), &empty),
         None => render_no_preview(ui, draw, &empty, &view.file_name),
-    }
+    })
 }
 
-/// The empty text with the file's name under it; it answers nothing.
+/// The empty text with the file's name under it, centred on the plain surface; it answers nothing.
 fn render_no_preview(ui: &mut Ui, draw: &Draw<'_>, empty: &str, name: &str) -> Option<Answer> {
-    render_heading(ui, draw, empty, name);
+    // The plain surface over the room there is, then the two lines centred in it
+    let rect = ui.available_rect_before_wrap();
+    render_surface(ui, draw, rect, false);
+    let mut inside = ui.new_child(
+        UiBuilder::new()
+            .max_rect(rect.shrink(1.0))
+            .layout(Layout::top_down(Align::Center).with_main_align(Align::Center)),
+    );
+    render_heading(&mut inside, draw, empty, name);
     None
 }
 

@@ -6,15 +6,19 @@
 //! `packages/core/src/services/upload-windows.ts` (`responseViewOf`, `formatJsonText`, `formatXmlText`). Each window is a
 //! pure function from its view and state to the answer the user gave; none uploads by itself.
 
+use super::chrome::{
+    BODY_BOTTOM, BODY_TOP, HeadSpec, MARGIN, Tone, get_foot, render_dlg_foot, render_dlg_head, render_in,
+};
 use super::render::{Draw, render_heading};
-use egui::{Key, RichText, Ui};
+use egui::{Align, Key, Layout, Pos2, Rect, RichText, Ui};
 use sx_contracts::message::MessageArg;
 use sx_name_pattern::is_supported_input_url;
 use sx_shell::kinds::ViewportKind;
 use sx_ui_kit::a11y;
+use sx_ui_kit::icons::Icon;
 use sx_ui_kit::widgets::{
     ButtonVariant, TabSpec, TextAreaSpec, TextFieldSpec, TextKind, ToggleKind, button, tabs, text_area,
-    text_field, toggle,
+    text_area_filling, text_field, toggle,
 };
 
 /// The id of a widget of the window `window`: `s-upl-<window>-<parts…>`.
@@ -356,17 +360,25 @@ pub fn grouped(n: usize) -> String {
     out
 }
 
-/// Draws the text window: the area, the character count, Cancel and Upload (disabled while empty).
-pub fn show_text_upload(ui: &mut Ui, draw: &Draw<'_>, text: &mut String) -> Option<TextAnswer> {
-    // The root marker of the window (S-UPL-04)
-    render_root(ui, ViewportKind::TextUpload.root_a11y_id());
-    // Heading, text area, character count and the two buttons, top to bottom
-    render_heading(
-        ui,
-        draw,
-        &draw.i18n.tr("upl.text.heading"),
-        &draw.i18n.tr("upl.text.prompt"),
+/// The room between the text area and the count line under it (`.dlg-body { gap: 14px }`).
+const TEXT_GAP: f32 = 14.0;
+
+/// The height of the count line (`.small`).
+const COUNT_LINE: f32 = 16.0;
+
+/// The text area's and the count line's rectangles inside `body`: the count line takes the bottom, the area everything
+/// above it less the gap.
+fn get_text_rects(body: Rect) -> (Rect, Rect) {
+    let count = Rect::from_min_max(Pos2::new(body.left(), body.bottom() - COUNT_LINE), body.max);
+    let area = Rect::from_min_max(
+        body.min,
+        Pos2::new(body.right(), (count.top() - TEXT_GAP).max(body.top() + 1.0)),
     );
+    (area, count)
+}
+
+/// The text area, as big as `rect`, with the text it edits.
+fn render_text_area(ui: &mut Ui, draw: &Draw<'_>, text: &mut String, rect: Rect) {
     let label = draw.i18n.tr("upl.text.heading");
     let spec = TextAreaSpec {
         id: &wid("text", &["input"]),
@@ -376,43 +388,83 @@ pub fn show_text_upload(ui: &mut Ui, draw: &Draw<'_>, text: &mut String) -> Opti
         read_only: false,
         mono: true,
         enabled: true,
-        width: 460.0,
+        width: rect.width(),
     };
-    text_area(ui, draw.theme, &spec, text);
-    ui.label(
-        RichText::new(draw.i18n.tr_args(
-            "upl.text.count",
-            &[("n", MessageArg::Text(grouped(text.chars().count())))],
-            None,
-        ))
-        .color(draw.theme.palette().text_secondary),
+    text_area_filling(ui, draw.theme, &spec, rect.height(), text);
+}
+
+/// The character count, at the right end of its line.
+fn render_text_count(ui: &mut Ui, draw: &Draw<'_>, text: &str) {
+    let count = draw.i18n.tr_args(
+        "upl.text.count",
+        &[("n", MessageArg::Text(grouped(text.chars().count())))],
+        None,
     );
-    let (cancel, upload) = ui
-        .horizontal(|ui| {
-            let cancel = button(
-                ui,
-                draw.theme,
-                &wid("text", &["cancel"]),
-                &draw.i18n.tr("upl.cancel"),
-                ButtonVariant::Default,
-                false,
-                true,
-            );
-            let upload = button(
-                ui,
-                draw.theme,
-                &wid("text", &["upload"]),
-                &draw.i18n.tr("upl.upload"),
-                ButtonVariant::Default,
-                true,
-                !text.is_empty(),
-            );
-            (cancel.clicked(), upload.clicked())
-        })
-        .inner;
-    upload
-        .then(|| TextAnswer::Submit(text.clone()))
-        .or_else(|| (cancel || escape(ui)).then_some(TextAnswer::Cancel))
+    // Right aligned, the text in the middle of its line
+    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+        ui.label(
+            RichText::new(count)
+                .size(12.0)
+                .color(draw.theme.palette().text_tertiary),
+        );
+    });
+}
+
+/// The footer bar: Cancel and Upload at the right end; Upload is disabled while the text is empty.
+fn render_text_foot(ui: &mut Ui, draw: &Draw<'_>, text: &str, bar: Rect) -> Option<TextAnswer> {
+    render_dlg_foot(ui, draw, bar, |row| {
+        // Right to left: the main button is the right-most
+        let upload = button(
+            row,
+            draw.theme,
+            &wid("text", &["upload"]),
+            &draw.i18n.tr("upl.upload"),
+            ButtonVariant::Default,
+            true,
+            !text.is_empty(),
+        );
+        let cancel = button(
+            row,
+            draw.theme,
+            &wid("text", &["cancel"]),
+            &draw.i18n.tr("upl.cancel"),
+            ButtonVariant::Default,
+            false,
+            true,
+        );
+        upload
+            .clicked()
+            .then(|| TextAnswer::Submit(text.to_owned()))
+            .or_else(|| cancel.clicked().then_some(TextAnswer::Cancel))
+    })
+}
+
+/// Draws the text window: the head, the area that fills the window, the character count and the footer with Cancel and
+/// Upload (disabled while empty).
+pub fn show_text_upload(ui: &mut Ui, draw: &Draw<'_>, text: &mut String) -> Option<TextAnswer> {
+    // The root marker of the window (S-UPL-04)
+    render_root(ui, ViewportKind::TextUpload.root_a11y_id());
+    // Steps: the head, the body blocks in their rectangles, then the footer bar at the bottom
+    let window = ui.max_rect();
+    let bar = get_foot(window);
+    let head = HeadSpec {
+        icon: Icon::FileText,
+        tone: Tone::Accent,
+        title: &draw.i18n.tr("upl.text.heading"),
+        subtitle: &draw.i18n.tr("upl.text.prompt"),
+        mono: false,
+        panel: false,
+    };
+    let bottom = render_dlg_head(ui, draw, window, &head);
+    let body = Rect::from_min_max(
+        Pos2::new(window.left() + MARGIN, bottom + BODY_TOP),
+        Pos2::new(window.right() - MARGIN, bar.top() - BODY_BOTTOM),
+    );
+    let (area, count) = get_text_rects(body);
+    render_in(ui, area, "text-area", |ui| render_text_area(ui, draw, text, area));
+    render_in(ui, count, "text-count", |ui| render_text_count(ui, draw, text));
+    let answer = render_text_foot(ui, draw, text, bar);
+    answer.or_else(|| escape(ui).then_some(TextAnswer::Cancel))
 }
 
 // ---------------------------------------------------------------- response window (S-DEST-05)
