@@ -1,8 +1,10 @@
-//! `cargo xtask clean [--dry-run] [--yes] [--keep-assets]`: removes every generated file of the checkout.
+//! `cargo xtask clean [--dry-run] [--yes] [--keep-assets]`: removes every generated file of the checkout, of each agent
+//! worktree in `.claude/worktrees`, and the test leftovers in the system temp folder.
 //!
 //! Original: none. Ported from: nothing; a thin wrapper over `scripts/clean.sh`, which owns the safety rules (it only
-//! deletes paths `.gitignore` matches, never a tracked file, and asks before deleting). `cargo clean` itself cannot be
-//! overridden by an alias, and it only removes `target/`.
+//! deletes paths `.gitignore` matches, never a tracked file, keeps the worktrees' own work, removes only this project's
+//! temp folders that nothing changed for an hour, and asks before deleting). `cargo clean` itself cannot be overridden
+//! by an alias, and it only removes `target/`.
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -83,10 +85,35 @@ mod tests {
         fs::write(file, "x").unwrap();
     }
 
+    /// Runs the script in `root` with one option and `tmp` as the system temp folder. A test must never let the script
+    /// scan the real temp folder: it would list (and with `--yes` delete) the machine's own leftovers.
+    fn run_clean(root: &Path, tmp: &Path, option: &str) -> std::process::Output {
+        fs::create_dir_all(tmp).unwrap();
+        Command::new("bash")
+            .arg(script_path())
+            .arg(option)
+            .env("TMPDIR", tmp)
+            .current_dir(root)
+            .output()
+            .unwrap()
+    }
+
+    /// Sets the modification time of `path` (a file or a folder) to the year 2000: "left behind long ago".
+    fn age(path: &Path) {
+        let status = Command::new("touch")
+            .args(["-t", "200001010000"])
+            .arg(path)
+            .status()
+            .unwrap();
+        assert!(status.success(), "touch {}", path.display());
+    }
+
     #[test]
     fn cleaning_removes_generated_files_and_keeps_the_parity_pictures_worktrees_and_own_work() {
         // Scenario: a checkout with build output, parity pictures, an agent worktree with unfinished work and a new file
         let root = std::env::temp_dir().join(format!("sx-clean-{}", std::process::id()));
+        // The script's own temp folder is a sibling, so the real one is never scanned
+        let tmp = std::env::temp_dir().join(format!("sx-clean-{}-tmp", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).unwrap();
         git(&root, &["init", "-q"]);
@@ -115,26 +142,26 @@ mod tests {
             "sub/s.actual.png",
             ".DS_Store",
             ".claude/worktrees/.DS_Store",
+            // The build output and Finder files inside a real worktree are generated too
+            ".claude/worktrees/agent-1/target/debug/app",
+            ".claude/worktrees/agent-1/.DS_Store",
         ];
         let kept = [
             "target/parity/rust/s-set-01.dark.png",
             ".claude/worktrees/agent-1/unfinished.rs",
-            // A folder whose git link is gone is still somebody's work
+            // A worktree keeps its own layout pictures, like the main checkout
+            ".claude/worktrees/agent-1/target/parity/rust/p.png",
+            // A folder whose git link is gone is still somebody's work: git would resolve it to this checkout, so even
+            // its `target/` must stay untouched
             ".claude/worktrees/agent-2/unfinished.rs",
+            ".claude/worktrees/agent-2/target/debug/x",
             "docs/new.md",
         ];
         // Every file exists before the run
         for path in removed.iter().chain(&kept) {
             write(&root, path);
         }
-        let clean = |option: &str| {
-            Command::new("bash")
-                .arg(script_path())
-                .arg(option)
-                .current_dir(&root)
-                .output()
-                .unwrap()
-        };
+        let clean = |option: &str| run_clean(&root, &tmp, option);
 
         // 1. The dry run succeeds, names the build output and deletes nothing
         let dry = clean("--dry-run");
@@ -154,6 +181,110 @@ mod tests {
         let again = clean("--yes");
         assert_eq!(String::from_utf8_lossy(&again.stdout).trim(), "Nothing to clean.");
         let _ = fs::remove_dir_all(&root);
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn a_worktrees_folder_that_lost_its_git_link_is_left_alone_and_is_not_an_error() {
+        // Scenario: the only folder in .claude/worktrees is no git worktree (its link is gone). git run inside it
+        // resolves to this checkout and names the folder above it ("../"): that must never reach `rm`.
+        let base = std::env::temp_dir().join(format!("sx-clean-unlinked-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let (root, tmp) = (base.join("repo"), base.join("tmp"));
+        fs::create_dir_all(&root).unwrap();
+        git(&root, &["init", "-q"]);
+        fs::write(root.join(".gitignore"), "target/\n.claude/worktrees/\n").unwrap();
+        let work = [
+            ".claude/worktrees/agent-2/unfinished.rs",
+            ".claude/worktrees/agent-2/target/debug/x",
+        ];
+        // Every file exists before the run
+        for path in &work {
+            write(&root, path);
+        }
+
+        // The run ends well, says there is nothing to do, and every file is still there
+        let out = run_clean(&root, &tmp, "--yes");
+        let said = String::from_utf8_lossy(&out.stderr).into_owned();
+        let lost: Vec<_> = work.iter().filter(|p| !root.join(p).exists()).collect();
+        assert!(out.status.success(), "exit {:?}: {said}", out.status.code());
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "Nothing to clean.");
+        assert_eq!(lost, Vec::<&&str>::new(), "wrongly deleted");
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn old_test_leftovers_in_the_temp_folder_are_removed_and_fresh_or_foreign_ones_stay() {
+        // Scenario: the tests of this project leave `sharex-*`, `xtask-*` and `sx-*` folders in the system temp folder
+        let base = std::env::temp_dir().join(format!("sx-clean-temp-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let (root, tmp) = (base.join("repo"), base.join("tmp"));
+        fs::create_dir_all(&root).unwrap();
+        git(&root, &["init", "-q"]);
+        fs::create_dir_all(&tmp).unwrap();
+        // Old leftovers of this project: folders of every prefix, and a loose file
+        let old = [
+            "sharex-e2e-1-0/state.json",
+            "xtask-ids-9/a/b.txt",
+            "sx-lp-ok-3/file",
+            "sxcu-1/file",
+            "parity-kinds-1/file",
+            "sharex-loose.json",
+        ];
+        // Something that must stay: a fresh folder (a running test), a folder with one fresh file inside (a test that
+        // is still writing), and folders of other programs, old as they are
+        let kept = [
+            "sharex-e2e-2-0/fresh.json",
+            "sharex-e2e-3-0/live.log",
+            "com.apple.foo/file",
+            "dbg-idle-1/file",
+        ];
+        // Every file exists before the run
+        for path in old.iter().chain(&kept) {
+            write(&tmp, path);
+        }
+        // Age the files that are "left behind long ago"; the fresh files keep today's time
+        for path in old.iter().chain(&["com.apple.foo/file", "dbg-idle-1/file"]) {
+            age(&tmp.join(path));
+        }
+        // Age the folders too, deepest first (writing a file moved their time); `sharex-e2e-3-0` is old itself but holds
+        // a fresh file, so only the newest time inside it decides
+        for folder in [
+            "xtask-ids-9/a",
+            "xtask-ids-9",
+            "sharex-e2e-1-0",
+            "sx-lp-ok-3",
+            "sxcu-1",
+            "parity-kinds-1",
+            "sharex-e2e-3-0",
+            "com.apple.foo",
+            "dbg-idle-1",
+        ] {
+            age(&tmp.join(folder));
+        }
+        let exists = |path: &&str| tmp.join(path.split('/').next().unwrap()).exists();
+
+        // 1. The dry run reports the old leftovers per prefix (two `sharex-` ones: the folder and the loose file), counts
+        // the two fresh `sharex-` ones it keeps, and deletes nothing
+        let dry = run_clean(&root, &tmp, "--dry-run");
+        let listed = String::from_utf8_lossy(&dry.stdout).into_owned();
+        assert!(dry.status.success(), "dry run failed: {listed}");
+        assert!(listed.contains("sharex-* (2 old folders or files)"), "{listed}");
+        assert!(listed.contains("6 paths"), "{listed}");
+        assert!(listed.contains("kept 2 temp folder(s)"), "{listed}");
+        assert!(old.iter().all(&exists), "dry run deleted something");
+
+        // 2. The real run deletes the old leftovers and nothing else
+        let real = run_clean(&root, &tmp, "--yes");
+        assert!(real.status.success(), "{}", String::from_utf8_lossy(&real.stderr));
+        let left: Vec<_> = old.iter().filter(|p| exists(p)).collect();
+        let lost: Vec<_> = kept.iter().filter(|p| !tmp.join(p).exists()).collect();
+        assert_eq!((left, lost), (vec![], vec![]), "(left behind, wrongly deleted)");
+
+        // 3. A second run finds nothing old left: the kept ones are fresh or foreign
+        let again = run_clean(&root, &tmp, "--yes");
+        assert_eq!(String::from_utf8_lossy(&again.stdout).trim(), "Nothing to clean.");
+        let _ = fs::remove_dir_all(&base);
     }
 
     /// A folder that refuses to be emptied stands in for one another program keeps writing to.
@@ -171,12 +302,10 @@ mod tests {
         let locked = root.join("a/target/locked");
         let mode = |bits| fs::set_permissions(&locked, fs::Permissions::from_mode(bits)).unwrap();
         mode(0o555);
-        let out = Command::new("bash")
-            .arg(script_path())
-            .arg("--yes")
-            .current_dir(&root)
-            .output()
-            .unwrap();
+        // The temp folder is a sibling of the checkout, so the real one is never scanned
+        let tmp = root.with_file_name(format!("sx-clean-stuck-{}-tmp", std::process::id()));
+        let out = run_clean(&root, &tmp, "--yes");
+        let _ = fs::remove_dir_all(&tmp);
         // The stuck folder is an error the caller sees, and the second folder is gone
         let left = (
             root.join("a/target/locked/file").exists(),
