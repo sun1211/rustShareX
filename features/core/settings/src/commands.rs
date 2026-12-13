@@ -136,6 +136,13 @@ fn refresh_views(ctx: &mut Ctx, deps: &SettingsDeps) -> Result<(), CommandError>
         text_destination: destination("TextDestination"),
         file_destination: destination("FileDestination"),
     };
+    // The image combiner's saved layout (the window and the task menu's combine share it); `Null` when the document has none
+    let combiner_options = defaults
+        .as_object()
+        .and_then(|o| o.get("ToolsSettings"))
+        .and_then(Value::as_object)
+        .and_then(|o| o.get("ImageCombinerOptions"))
+        .map_or(serde_json::Value::Null, plain_of);
     ctx.write::<AppConfigView, _>(|v| {
         *v = AppConfigView {
             language,
@@ -149,6 +156,7 @@ fn refresh_views(ctx: &mut Ctx, deps: &SettingsDeps) -> Result<(), CommandError>
             image_history_settings: plain_of(&image_history),
             // The menus and the main window read their switches from this copy, so an edit reaches them next frame
             menu_settings: menu_settings_of(&docs.application),
+            image_combiner_options: combiner_options,
         };
     })?;
     ctx.write::<UploadersConfigView, _>(|v| *v = uploaders)?;

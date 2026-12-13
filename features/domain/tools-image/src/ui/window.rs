@@ -7,7 +7,7 @@ use super::options_model::{Followup as OptionsFollowup, OptionsState};
 use super::options_render::{Draw as OptionsDraw, show_options};
 use super::remover_model::{NOTICE_LIFE, RemoverState};
 use super::remover_render::{Draw as RemoverDraw, show_remover};
-use super::tool_model::{ToolAction, ToolState};
+use super::tool_model::{COMBINER_OPTIONS_PATH, ToolAction, ToolState};
 use super::tool_render::{Draw as ToolDraw, Values as ToolValues, show_tool};
 use super::widgets::{Look, upload};
 use crate::host::ImageToolsHost;
@@ -414,9 +414,20 @@ impl WindowContent for ToolWindow {
                 json!({ "tool": self.state.tool().id() }),
             );
         }
+        // A new combiner session starts from the layout saved in the settings
+        self.state.load_options(cx.view);
         self.state.sync();
         self.shown.sync(&ctx, "tool-preview", self.state.preview());
         run_tool_frame(ui, &mut self.state, cx.theme, cx.i18n, self.shown.texture());
+        // A changed combiner layout is saved in the settings, where the task menu's combine reads it too
+        if let Some(options) = self.state.take_options() {
+            push_run(
+                &ctx,
+                cx,
+                "settings.set",
+                json!({ "section": "application", "path": COMBINER_OPTIONS_PATH, "value": options }),
+            );
+        }
         // A combined picture goes on to the after-capture workflow
         if let Some(path) = self.state.take_delivery() {
             push_run(&ctx, cx, "tools_image.combiner.deliver", json!({ "path": path }));

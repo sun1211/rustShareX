@@ -295,7 +295,7 @@ impl ImageToolsHost {
         ))
     }
 
-    /// A saved tool setting (`combiner` holds the combiner's options).
+    /// A saved tool setting of `ImageTools.json` (the combiner's layout is not in it: it lives in the application settings).
     pub fn load_setting(&self, key: &str) -> Option<serde_json::Value> {
         let bytes = self.deps.files.read(&self.settings_path()?).ok()?;
         let all: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
