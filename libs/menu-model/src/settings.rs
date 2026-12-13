@@ -309,6 +309,7 @@ pub fn setting_writes(action: &MenuAction, settings: &Value, catalog: &[CatalogE
         | MenuAction::ShowMainWindow
         | MenuAction::OpenLink { .. }
         | MenuAction::ShowAbout
+        | MenuAction::CheckForUpdates
         | MenuAction::Debug { .. }
         | MenuAction::CaptureWindow { .. }
         | MenuAction::CaptureMonitor { .. }

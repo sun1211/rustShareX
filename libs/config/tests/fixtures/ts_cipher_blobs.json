@@ -1,0 +1,31 @@
+{
+  "source": "git show 6f1119d1:packages/node/src/node-secrets-cipher.ts (createNodeSecretsCipher)",
+  "format": "salt(16) | iv(12) | tag(16) | ciphertext; AES-256-GCM; key = scrypt(N=2^15, r=8, p=1, 32 bytes) of the UTF-8 password",
+  "cases": [
+    {
+      "name": "ascii",
+      "password": "correct horse",
+      "plainText": "{\"app.token\":\"s3cret\"}",
+      "blobHex": "bd90e72a21cf2144652c5df2afc1cb81089af06a41c314aa24d0e241a8bf0d76579630ba87c58bd41c4558f62032c29534edf012a60598b43b2d06e966f852a3a957"
+    },
+    {
+      "name": "unicode-password",
+      "password": "pässwörd ✓ 日本",
+      "plainText": "{\"uploaders.Imgur.Token\":\"tokén-✓\"}",
+      "blobHex": "c0f6714bacc77d93fc0428cbc061e92fca3094ce0cd11570af9f80b5958a5f7d8c34fb2e8f6277f6ebb7f4b2e01c63adfd4731aae87c4bc325d1caaeb24f091400a1c8338cfcf2af6f3636cd4851eb073609"
+    },
+    {
+      "name": "empty-plain",
+      "password": "pw",
+      "plainText": "",
+      "blobHex": "899b4d9dfbc5f7f71cfe3b88e3d85e198a0b78779bc1a9f739cc7a703230d01e3cc1eceb8deff5355ea5c903"
+    }
+  ],
+  "pinned": {
+    "password": "correct horse",
+    "plainText": "{\"app.token\":\"s3cret\"}",
+    "saltHex": "000102030405060708090a0b0c0d0e0f",
+    "ivHex": "6465666768696a6b6c6d6e6f",
+    "blobHex": "000102030405060708090a0b0c0d0e0f6465666768696a6b6c6d6e6f2c81c70ee70e80e5a89e1e1ff134c560edd12df190b46eeff7387745998c6c8cc6249018868f"
+  }
+}

@@ -1,4 +1,5 @@
-//! The app-shell jobs no feature owns: `OpenMainWindow`, `ToggleTrayMenu` and `ExitShareX` (R-21).
+//! The app-shell jobs no feature owns: `OpenMainWindow`, `ToggleTrayMenu` and `ExitShareX` (R-21), and the "task queue
+//! went idle" latch `-AutoClose` waits on (R-05).
 //!
 //! The jobs feature raises a `ShellJob` event for each app-shell job. History, tasks and the actions toolbar handle
 //! theirs; these three act on the window, the tray and the process, which only this app owns. A feature subscribed to the
@@ -8,10 +9,12 @@
 //! context menu (`ToggleTrayMenu`). Ported from: `$TS apps/desktop/src/main/index.ts` (the `ExitShareX` job calls
 //! `lifecycle.requestExit`) and `packages/core/src/services/app-service.ts` `requestExit`.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use sx_contracts::events::app::ShellJob;
 use sx_contracts::jobs::JobKind;
 use sx_feature_recording::hub::RecorderHub;
+use sx_feature_tasks::QueueIdle;
 use sx_kernel::{Feature, FeatureKind, InstallError, Installer};
 use sx_recording_model::state_machine::is_recording_active;
 use sx_shell::QuitIntent;
@@ -42,29 +45,46 @@ impl AppJob {
     }
 }
 
-/// The shell jobs the app has not run yet. The kernel's event handlers push, the UI thread takes.
+/// The shell jobs the app has not run yet, and whether the task queue drained since the app last looked. The kernel's
+/// event handlers write, the UI thread reads.
 #[derive(Clone, Default)]
-pub struct ShellJobs(Arc<Mutex<Vec<AppJob>>>);
+pub struct ShellJobs {
+    // The jobs waiting for the next frame
+    queue: Arc<Mutex<Vec<AppJob>>>,
+    // Set when the tasks feature announced an empty queue; read (and cleared) by `-AutoClose`
+    idle: Arc<AtomicBool>,
+}
 
 impl ShellJobs {
     /// Queues one job.
     pub fn push(&self, job: AppJob) {
         // A poisoned queue only means another thread panicked; the jobs inside are still plain values
-        if let Ok(mut jobs) = self.0.lock() {
+        if let Ok(mut jobs) = self.queue.lock() {
             jobs.push(job);
         }
     }
 
     /// Takes every queued job, oldest first.
     pub fn take(&self) -> Vec<AppJob> {
-        self.0
+        self.queue
             .lock()
             .map(|mut jobs| std::mem::take(&mut *jobs))
             .unwrap_or_default()
     }
+
+    /// Remembers that the task queue drained. A latch, not a comparison between frames: a task that starts and ends inside one
+    /// frame still leaves it set (R-05).
+    pub fn note_queue_idle(&self) {
+        self.idle.store(true, Ordering::SeqCst);
+    }
+
+    /// Whether the queue drained since the last call; the answer is cleared by asking.
+    pub fn take_queue_idle(&self) -> bool {
+        self.idle.swap(false, Ordering::SeqCst)
+    }
 }
 
-/// The feature that hands the three jobs to the app.
+/// The feature that hands the three jobs and the queue-idle signal to the app.
 pub struct ShellJobsFeature(ShellJobs);
 
 impl ShellJobsFeature {
@@ -97,6 +117,9 @@ impl Feature for ShellJobsFeature {
                 queue.push(job);
             }
         });
+        // The tasks feature announces each drained queue once; `-AutoClose` reads the latch on the next frame
+        let idle = self.0.clone();
+        ins.subscribe::<QueueIdle>(move |_event, _view, _reactions| idle.note_queue_idle());
         Ok(())
     }
 }

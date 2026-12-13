@@ -180,6 +180,16 @@ impl BuildTarget for Submenu {
     }
 }
 
+/// Sends every chosen menu row of the process, in the tray menu, the menu bar or the Dock menu, to the sink of `state` as
+/// `TrayEvent::MenuItem(id)`. The OS has one menu-event handler per process, so this is the only place that sets it;
+/// [`TrayHost::new`] calls it, and the app calls it too when it has no icon but has the menu bar.
+pub fn route_menu_events(state: &NativeTray) {
+    let rows = state.clone();
+    MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| {
+        rows.emit(TrayEvent::MenuItem(event.id.0));
+    })));
+}
+
 impl TrayHost {
     /// Creates the icon from the state and an RGBA image, and routes OS events to the state's sink.
     pub fn new(state: &NativeTray, rgba: Vec<u8>, width: u32, height: u32) -> PlatformResult<Self> {
@@ -213,10 +223,7 @@ impl TrayHost {
             TrayIconEvent::DoubleClick { .. } => clicks.emit(TrayEvent::DoubleClick),
             _ => {}
         }));
-        let rows = state.clone();
-        MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| {
-            rows.emit(TrayEvent::MenuItem(event.id.0));
-        })));
+        route_menu_events(state);
         Ok(Self {
             state: state.clone(),
             icon: tray,

@@ -8,6 +8,7 @@
 pub mod app_menu;
 pub mod dock;
 pub mod menu;
+pub mod native_menus;
 
 /// The English catalog; the host adds it to the translator under the feature name `tray`.
 pub const TRAY_EN: &str = include_str!("../i18n/en.ftl");

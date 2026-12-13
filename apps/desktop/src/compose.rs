@@ -176,15 +176,27 @@ pub fn compose(
     personal: &Path,
     env: &dyn Fn(&str) -> Option<String>,
 ) -> Result<Composed, String> {
-    compose_in(platform, personal, env, false)
+    // A bare composition keeps the pointer file inside the folder it was given, so a test never writes beside the real one
+    compose_in(
+        platform,
+        personal,
+        env,
+        false,
+        Some(&personal.join(crate::config::PERSONAL_PATH_FILE)),
+    )
 }
 
 /// [`compose`], with `sandbox` on for `-sandbox` runs: the history feature is off there (no database, nothing recorded).
+///
+/// `personal_config` is the `PersonalPath.cfg` the settings window writes a changed personal folder to. It must be the file the
+/// next start reads (`config::personal_config_file`), which is not always inside the folder in use; `None` where the folder
+/// cannot be changed (sandbox, portable, a folder forced by a policy).
 pub fn compose_in(
     mut platform: Platform,
     personal: &Path,
     env: &dyn Fn(&str) -> Option<String>,
     sandbox: bool,
+    personal_config: Option<&Path>,
 ) -> Result<Composed, String> {
     let os = current_os();
     let clock = Arc::new(SystemClock);
@@ -228,7 +240,8 @@ pub fn compose_in(
                 .or_else(|| env("COMPUTERNAME"))
                 .unwrap_or_default(),
             is_64_bit: cfg!(target_pointer_width = "64"),
-            cipher: None,
+            // Settings backups with a password (R-17): AES-256-GCM, key from the password by scrypt
+            cipher: Some(Arc::new(crate::secrets_cipher::PasswordCipher)),
             legacy_decryptor: None,
             // Another ShareX install is looked for in the documents folder
             install_candidates: vec![
@@ -239,8 +252,8 @@ pub fn compose_in(
                     .to_string_lossy()
                     .into_owned(),
             ],
-            // The pointer file sits next to the settings it points to
-            personal_config: Some(personal.join("PersonalPath.cfg").to_string_lossy().into_owned()),
+            // The pointer file the next start reads (R-06); the caller worked out where that is
+            personal_config: personal_config.map(|file| file.to_string_lossy().into_owned()),
         },
         clock,
         shot_sink: late_sink.clone(),

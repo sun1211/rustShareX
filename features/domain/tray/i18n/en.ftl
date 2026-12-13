@@ -12,3 +12,7 @@ appMenu-captureRegion = Capture region
 appMenu-captureScreen = Capture screen
 appMenu-toggleRecording = Start/stop recording
 appMenu-openHistory = Open history
+appMenu-checkForUpdates = Check for Updates…
+appMenu-hide = Hide ShareX
+appMenu-reportIssue = Report an issue
+appMenu-window = Window

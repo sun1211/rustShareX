@@ -6539,6 +6539,7 @@ version = "0.0.0"
 dependencies = [
  "eframe",
  "egui_kittest",
+ "getrandom 0.4.3",
  "image",
  "png 0.17.16",
  "serde_json",
@@ -7086,6 +7087,8 @@ dependencies = [
 name = "sx-config"
 version = "0.0.0"
 dependencies = [
+ "aes-gcm",
+ "scrypt",
  "serde",
  "serde_json",
  "sha2 0.10.9",

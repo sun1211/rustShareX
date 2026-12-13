@@ -1,8 +1,9 @@
-//! The macOS application menu bar model (S-NEW-05): ShareX, File, Capture, Tools, Help.
+//! The macOS application menu bar model (S-NEW-05): ShareX, File, Capture, Tools, Help. The standard entries around it (Services,
+//! Hide, Close Window, Edit, Window) and the shortcuts are added by [`crate::native_menus`].
 //!
 //! Original: none (the original is Windows-only). Ported from: `$TS apps/desktop/src/main/app-menu-mac.ts`
 //! (`buildApplicationMenuTemplate`). It reuses the tray tree's `capture` and `tools` submenus so no menu logic is
-//! duplicated. The standard native entries (Services, Hide, Edit, Window) come from the OS and are not modelled.
+//! duplicated. The standard native entries (Services, Hide, Edit, Window) come from the OS and are not modelled here.
 
 use sx_contracts::jobs::JobKind;
 use sx_menu_model::{MenuAction, MenuItem, MenuNode, SettingsWindow, Submenu};
@@ -39,6 +40,15 @@ pub fn build_application_menu(tray_nodes: &[MenuNode]) -> Vec<MenuNode> {
         "appMenu.app",
         vec![
             entry("app:about", "appMenu.about", MenuAction::ShowAbout),
+            // A manual check: it says "up to date" or the failure
+            entry(
+                "app:updates",
+                "appMenu.checkForUpdates",
+                MenuAction::CheckForUpdates,
+            ),
+            MenuNode::Separator {
+                id: "app:sep".to_owned(),
+            },
             entry(
                 "app:settings",
                 "appMenu.settings",
@@ -47,8 +57,9 @@ pub fn build_application_menu(tray_nodes: &[MenuNode]) -> Vec<MenuNode> {
                     workflow: None,
                 },
             ),
+            // The OS's own entries (Services, Hide…) go between this line and Quit
             MenuNode::Separator {
-                id: "app:sep".to_owned(),
+                id: "app:sep2".to_owned(),
             },
             entry("app:quit", "appMenu.quit", MenuAction::Exit),
         ],
@@ -73,17 +84,26 @@ pub fn build_application_menu(tray_nodes: &[MenuNode]) -> Vec<MenuNode> {
         submenu_items(tray_nodes, "capture").to_vec(),
     );
     let tools = submenu("tools", "menu.tools", submenu_items(tray_nodes, "tools").to_vec());
-    // 4. Help: the documentation
+    // 4. Help: the documentation and the issue tracker
     let help = submenu(
         "help",
         "appMenu.help",
-        vec![entry(
-            "help:docs",
-            "appMenu.docs",
-            MenuAction::OpenLink {
-                link: sx_menu_model::ExternalLink::Website,
-            },
-        )],
+        vec![
+            entry(
+                "help:docs",
+                "appMenu.docs",
+                MenuAction::OpenLink {
+                    link: sx_menu_model::ExternalLink::Docs,
+                },
+            ),
+            entry(
+                "help:issues",
+                "appMenu.reportIssue",
+                MenuAction::OpenLink {
+                    link: sx_menu_model::ExternalLink::Issues,
+                },
+            ),
+        ],
     );
     vec![app, file, capture, tools, help]
 }
