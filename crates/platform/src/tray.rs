@@ -44,4 +44,7 @@ pub trait Tray: Send + Sync {
     fn set_menu(&self, items: Vec<TrayMenuItem>) -> PlatformResult<()>;
     /// Sets where events go.
     fn set_sink(&self, sink: TraySink) -> PlatformResult<()>;
+    /// Pops the menu up at the cursor now, as a click on the icon does (the `ToggleTrayMenu` job). Several asks before the
+    /// OS draws it are one menu.
+    fn show_menu(&self) -> PlatformResult<()>;
 }

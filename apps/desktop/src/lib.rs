@@ -23,6 +23,7 @@ pub mod remote_host;
 pub mod runtime_settings;
 pub mod scrolling_host;
 pub mod settings_host;
+pub mod shell_jobs;
 pub mod startup;
 pub mod toolbar_host;
 pub mod toolbar_settings;
@@ -266,6 +267,7 @@ fn show(
         scrolling,
         shot_sink,
         watch_inbox,
+        shell_jobs,
     } = composed;
     let personal = personal.to_path_buf();
     let pipeline_for_editor = Arc::clone(&pipeline);
@@ -535,6 +537,8 @@ fn show(
             let mut app = DesktopApp::new(shell, show, tray, host, app_log, options.silent, launches);
             app.set_upload_dialogs(upload_host::DialogPump::new(upload_dialogs));
             app.set_tray_menu(rows, picks);
+            // The jobs that open the main window, pop the tray menu or exit, and the recorder an exit asks about
+            app.set_shell_jobs(shell_jobs, recorder.clone());
             app.set_observer(tray_observer);
             // The e2e build records copied text on the platform clipboard too
             #[cfg(feature = "e2e")]

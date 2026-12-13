@@ -18,6 +18,8 @@ struct Model {
     icon: Option<IconPixels>,
     menu: Vec<TrayMenuItem>,
     sink: Option<Arc<dyn Fn(TrayEvent) + Send + Sync>>,
+    // The menu was asked for and the host has not popped it up yet
+    menu_requested: bool,
 }
 
 /// The tray state shared between the app and the host.
@@ -77,6 +79,12 @@ impl NativeTray {
         lock(&self.model).icon.clone()
     }
 
+    /// Takes the request to pop the menu up (true once per ask, however many asks came before); the host calls it on the
+    /// UI thread, which is the only thread that may touch the OS icon.
+    pub fn take_menu_request(&self) -> bool {
+        std::mem::take(&mut lock(&self.model).menu_requested)
+    }
+
     /// Posts an event to the sink (the host calls this from the OS callbacks).
     pub fn emit(&self, event: TrayEvent) {
         // Outside the lock so the sink may call back into the tray
@@ -120,6 +128,12 @@ impl Tray for NativeTray {
 
     fn set_sink(&self, sink: TraySink) -> PlatformResult<()> {
         lock(&self.model).sink = Some(Arc::from(sink));
+        Ok(())
+    }
+
+    fn show_menu(&self) -> PlatformResult<()> {
+        // Only the request is stored: the OS icon lives on the UI thread, whose host pops the menu up
+        lock(&self.model).menu_requested = true;
         Ok(())
     }
 }
@@ -207,6 +221,17 @@ impl TrayHost {
             state: state.clone(),
             icon: tray,
         })
+    }
+
+    /// Pops the menu up at the cursor when the app asked for it since the last call; true when it did. On macOS this runs
+    /// the menu's own event loop until the menu closes, as a click on the icon does.
+    pub fn show_requested_menu(&self) -> bool {
+        // Nothing asked: nothing to show
+        if !self.state.take_menu_request() {
+            return false;
+        }
+        self.icon.show_menu();
+        true
     }
 
     /// Pushes the current state (icon, tooltip, menu, visibility) to the real icon.

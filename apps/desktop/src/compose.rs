@@ -74,6 +74,8 @@ pub struct Composed {
     pub shot_sink: Arc<crate::auto_capture_host::LateShotSink>,
     /// The inbox the watch folders post their file events into; the shell connects it.
     pub watch_inbox: Arc<sx_feature_watch_folders::WatchInbox>,
+    /// The app-shell jobs (open the main window, the tray menu, exit) the app's frame runs.
+    pub shell_jobs: crate::shell_jobs::ShellJobs,
 }
 
 /// The OS this binary was built for, in the contract's terms.
@@ -410,6 +412,9 @@ pub fn compose_in(
         ..sx_catalog::OptionalFeatures::default()
     };
     let (builder, table) = all_with(KernelBuilder::new(), &platform, config, optional);
+    // The three shell jobs no feature owns (open the main window, the tray menu, exit) reach the app through this queue
+    let shell_jobs = crate::shell_jobs::ShellJobs::default();
+    let builder = builder.add(crate::shell_jobs::ShellJobsFeature::new(shell_jobs.clone()));
     let kernel = builder.build().map_err(|e| e.to_string())?;
     let dispatcher = Dispatcher::new(kernel.registry, kernel.store);
     // Fill the job handler table from the registry
@@ -439,6 +444,7 @@ pub fn compose_in(
         scrolling,
         shot_sink: late_sink,
         watch_inbox,
+        shell_jobs,
     })
 }
 

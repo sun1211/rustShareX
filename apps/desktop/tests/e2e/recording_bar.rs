@@ -329,6 +329,71 @@ fn abort_asks_inline_cancel_keeps_recording_abort_ends_it() {
     .unwrap();
 }
 
+/// Fires the `ExitShareX` job (the tray's Exit asks the same way) and waits for the abort question on the recorder bar.
+fn exit_asks_about_the_recording(s: &mut Session) -> Result<(), String> {
+    let answer = trigger_job(&mut s.client, "jobs.run", json!({ "job": "ExitShareX" }))?;
+    // A refused or unhandled job asks nothing
+    if answer["status"] != "dispatched" {
+        return Err(format!("ExitShareX was not dispatched: {answer}"));
+    }
+    wait_for(Duration::from_secs(10), "the exit question on the bar", || {
+        bar_has(s, "rec-confirm").then_some(())
+    })
+}
+
+/// Covers: [FS-01-05][S-REC-01] Exit while recording asks to abort; No keeps the recording and the app running
+#[test]
+fn exit_while_recording_asks_and_no_keeps_both_running() {
+    // A failed case poisons the lock; the next one still runs
+    let _turn = ONE_AT_A_TIME
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    run_test(&APP, &options(), "recording_bar", "exit-no", |s| {
+        start(s)?;
+        exit_asks_about_the_recording(s)?;
+        // 1. No: the question goes, the recording goes on
+        click_bar(s, "rec-confirm-cancel")?;
+        wait_bar_state(s, "Recording")?;
+        // 2. The app is still there and answers
+        s.client.call("window.state", json!({}))?;
+        // 3. Stop the recording so the next case starts clean
+        click_bar(s, "rec-stop")?;
+        wait_for(Duration::from_secs(20), "the bar gone", || {
+            bar_state(s).is_none().then_some(())
+        })?;
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Covers: [FS-01-05][S-REC-01] Exit while recording and Yes aborts the recording, and the app does not exit in that call
+#[test]
+fn exit_while_recording_and_yes_aborts_the_recording_but_the_app_stays() {
+    // A failed case poisons the lock; the next one still runs
+    let _turn = ONE_AT_A_TIME
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    run_test(&APP, &options(), "recording_bar", "exit-yes", |s| {
+        let (personal, since) = (s.personal_folder.clone(), std::time::SystemTime::now());
+        start(s)?;
+        exit_asks_about_the_recording(s)?;
+        // 1. Yes: the recording is thrown away
+        click_bar(s, "rec-confirm-abort")?;
+        wait_for(Duration::from_secs(15), "the bar gone", || {
+            bar_state(s).is_none().then_some(())
+        })?;
+        assert!(
+            media_files(&personal, since).is_empty(),
+            "an aborted recording leaves a file"
+        );
+        // 2. The app did not exit in this call: it still answers
+        std::thread::sleep(Duration::from_millis(1500));
+        s.client.call("window.state", json!({}))?;
+        Ok(())
+    })
+    .unwrap();
+}
+
 /// Covers: [F-REC-09][FS-11-09][S-REC-01] Restart throws the recording away and records again from scratch
 #[test]
 fn restart_records_again_from_scratch() {

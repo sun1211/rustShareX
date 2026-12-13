@@ -26,6 +26,7 @@ use sx_contracts::jobs::JobKind;
 use sx_e2e_client::failure::save_failure;
 use sx_e2e_client::harness::{screenshot_files, trigger_job, wait_for, when_idle};
 use sx_e2e_client::history_fixture::{FixtureFolder, make_fixture_folder, solid_png};
+use sx_e2e_client::main_window::patch_application;
 use sx_e2e_client::mock_http::MockReply;
 use sx_e2e_client::pipeline::{accelerators_of, read_clipboard, shell_log};
 use sx_e2e_client::session::{Session, SessionOptions};
@@ -529,6 +530,28 @@ ported! {
         assert_eq!(slice(s, RECORDING)["aborted"], 1);
         Ok(())
     };
+    // The app shell (R-21): the window and the process
+    open_main_window: "OpenMainWindow" => |s: &mut Session, _f: &Fixture, job| {
+        // 1. The main window hides to the tray, as closing it does (the hint toast is off: it would open a window)
+        patch_application(&mut s.client, &json!({ "ShowTray": true, "FirstTimeMinimizeToTray": false }))?;
+        s.client.call("window.close", json!({}))?;
+        wait_for(Duration::from_secs(10), "the main window to hide", || {
+            (s.client.call("window.state", json!({})).ok()?["visible"] == false).then_some(())
+        })?;
+        // 2. The job shows it again
+        fire(s, job, None)?;
+        wait_for(Duration::from_secs(10), "the main window to show", || {
+            (s.client.call("window.state", json!({})).ok()?["visible"] == true).then_some(())
+        })
+    };
+    exit_sharex: "ExitShareX" => |s: &mut Session, _f: &Fixture, job| {
+        // Nothing records: the job ends the app, and it ends cleanly
+        fire(s, job, None)?;
+        match s.wait_exit(Duration::from_secs(20)) {
+            Some(0) => Ok(()),
+            other => Err(format!("the app did not exit with code 0: {other:?}")),
+        }
+    };
     // Screen tools and pins
     color_picker: "ColorPicker" => |s: &mut Session, _f: &Fixture, job| window(s, job, "color-picker");
     screen_color_picker: "ScreenColorPicker" => |s: &mut Session, _f: &Fixture, job| window(s, job, "screen-color-picker");
@@ -691,20 +714,12 @@ const NOT_PORTED: &[(&str, &str)] = &[
         "the fake window controller keeps no call log to read",
     ),
     (
-        "OpenMainWindow",
-        "the shell event of this job has no subscriber: nothing happens",
-    ),
-    (
         "ToggleActionsToolbar",
         "the toolbar toggles, but the control channel does not know its viewport (`unknown viewport actions-toolbar`)",
     ),
     (
         "ToggleTrayMenu",
-        "the shell event of this job has no subscriber: nothing happens",
-    ),
-    (
-        "ExitShareX",
-        "the shell event of this job has no subscriber: the app keeps running",
+        "it pops the real macOS menu up and blocks in the menu's own event loop until a person closes it; the job reaching the app is `wiring_shell_jobs`, the request on the icon is a `sx-platform` test",
     ),
 ];
 

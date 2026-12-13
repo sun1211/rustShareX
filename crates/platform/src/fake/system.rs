@@ -269,6 +269,7 @@ struct TrayState {
     visible: bool,
     tooltip: String,
     menu: Vec<TrayMenuItem>,
+    menu_shown: u32,
 }
 
 /// A tray that remembers its state and lets a test click it.
@@ -297,6 +298,11 @@ impl RecordingTray {
     /// The current menu.
     pub fn menu(&self) -> Vec<TrayMenuItem> {
         lock(&self.state).menu.clone()
+    }
+
+    /// How many times the app asked to pop the menu up.
+    pub fn menu_shown(&self) -> u32 {
+        lock(&self.state).menu_shown
     }
 
     /// Simulates a user action; false when nobody listens.
@@ -330,6 +336,12 @@ impl Tray for RecordingTray {
 
     fn set_sink(&self, sink: TraySink) -> PlatformResult<()> {
         *lock(&self.sink) = Some(sink);
+        Ok(())
+    }
+
+    fn show_menu(&self) -> PlatformResult<()> {
+        // Counted, so a test sees how many times the app asked
+        lock(&self.state).menu_shown += 1;
         Ok(())
     }
 }

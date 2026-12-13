@@ -200,3 +200,18 @@ fn tray_model_keeps_state_validates_ids_and_emits() {
         [TrayEvent::MenuItem("b".into()), TrayEvent::DoubleClick]
     );
 }
+
+/// Covers: [FS-04-01] `ToggleTrayMenu`: `show_menu` is one request the icon's host takes (the host owns the OS object and
+/// pops the menu up on the UI thread), and a request is not remembered after it was taken.
+#[test]
+fn show_menu_is_one_request_for_the_host() {
+    let tray = NativeTray::new();
+    // 1. Nobody asked yet
+    assert!(!tray.take_menu_request());
+    // 2. Two asks before the host looks are one menu, not two stacked menus
+    tray.show_menu().unwrap();
+    tray.show_menu().unwrap();
+    assert!(tray.take_menu_request());
+    // 3. The host took it: the next look finds nothing
+    assert!(!tray.take_menu_request());
+}

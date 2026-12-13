@@ -120,6 +120,9 @@ impl Tray for Unsupported {
     fn set_sink(&self, _: TraySink) -> PlatformResult<()> {
         no("tray")
     }
+    fn show_menu(&self) -> PlatformResult<()> {
+        no("tray")
+    }
 }
 
 impl Dialogs for Unsupported {

@@ -4,6 +4,7 @@
 
 use crate::capture_bridge::{CaptureBridge, MenuTargets, toast_message};
 use crate::logging::Logger;
+use crate::shell_jobs::AppJob;
 use eframe::egui::{self, Context, ViewportCommand};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -789,6 +790,9 @@ pub struct DesktopApp {
     opened: Vec<OpenedQuestion>,
     // The questions uploaders ask (email, YouTube, server trust, a custom uploader's select); absent until the app wires it
     upload_dialogs: Option<crate::upload_host::DialogPump>,
+    // The shell jobs the kernel queued for this thread, and the recorder an exit has to ask about
+    shell_jobs: Option<crate::shell_jobs::ShellJobs>,
+    recorder: Option<Arc<sx_feature_recording::hub::RecorderHub>>,
 }
 
 impl DesktopApp {
@@ -831,6 +835,51 @@ impl DesktopApp {
             launches,
             opened: Vec::new(),
             upload_dialogs: None,
+            shell_jobs: None,
+            recorder: None,
+        }
+    }
+
+    /// Connects the jobs that open the main window, pop the tray menu up or exit, and the recorder an exit asks about.
+    pub fn set_shell_jobs(
+        &mut self,
+        jobs: crate::shell_jobs::ShellJobs,
+        recorder: Arc<sx_feature_recording::hub::RecorderHub>,
+    ) {
+        self.shell_jobs = Some(jobs);
+        self.recorder = Some(recorder);
+    }
+
+    /// The tray's Exit and the `ExitShareX` job: quits, or asks first while a recording runs (flow 01 section 6).
+    fn request_exit(&self) {
+        crate::shell_jobs::request_exit(self.recorder.as_deref(), &self.shell.quit_intent());
+    }
+
+    /// Runs the shell jobs the kernel queued since the last frame: show the window, pop the tray menu up, exit.
+    fn run_shell_jobs(&mut self) {
+        let jobs = self
+            .shell_jobs
+            .as_ref()
+            .map(crate::shell_jobs::ShellJobs::take)
+            .unwrap_or_default();
+        // Each queued job is one arm of the match below
+        for job in jobs {
+            // One arm per job the queue can hold
+            match job {
+                AppJob::OpenMainWindow => self.show.request(),
+                AppJob::Exit => self.request_exit(),
+                // The icon's host pops the menu up below, on this thread
+                AppJob::ToggleTrayMenu => {
+                    // A tray the OS refused has no menu to show
+                    if let Err(error) = sx_platform::tray::Tray::show_menu(&self.tray) {
+                        self.log.info(&format!("tray menu: {error}"));
+                    }
+                }
+            }
+        }
+        // The request waits in the tray model until this thread, which owns the OS icon, shows the menu
+        if let Some(host) = &self.host {
+            host.show_requested_menu();
         }
     }
 
@@ -1144,7 +1193,7 @@ impl DesktopApp {
             if action == MenuAction::ShowMainWindow {
                 self.show.request();
             } else if action == MenuAction::Exit {
-                self.shell.quit_intent().request();
+                self.request_exit();
             } else {
                 // The shell runs them with the frame's other intents; the checkbox and radio rows edit the settings
                 for intent in menu_intents_with(&action, &self.menu_settings, &self.catalog) {
@@ -1422,6 +1471,7 @@ impl eframe::App for DesktopApp {
         // The theme, the tray menu and the icon follow the settings; clicks and rows chosen in the tray run
         self.follow_settings(ctx);
         self.run_tray_picks(ctx);
+        self.run_shell_jobs();
         self.finish_click_wait(ctx);
         // What a capture on another thread asked of the window and the user
         // A finished capture changed the windows on screen, so the tray lists are read again

@@ -83,6 +83,8 @@ pub fn tray(t: &dyn Tray) {
     let h = hits.clone();
     t.set_sink(Box::new(move |_| *h.lock().unwrap() += 1)).unwrap();
     t.set_sink(Box::new(|_| {})).unwrap();
+    // asking for the menu while the icon is shown is accepted (the app's `ToggleTrayMenu` job)
+    t.show_menu().unwrap();
     t.set_visible(false).unwrap();
 }
 

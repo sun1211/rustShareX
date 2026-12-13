@@ -259,6 +259,11 @@ fn recording_tray_passes_its_contract_and_delivers_clicks() {
     assert!(t.send(TrayEvent::MenuItem("quit".into())));
     assert_eq!(*got.lock().unwrap(), [TrayEvent::MenuItem("quit".into())]);
     assert!(!RecordingTray::new().send(TrayEvent::Click));
+    // `ToggleTrayMenu`: every show-menu request is counted, so a test sees exactly how often the app asked. The contract
+    // run above asked once; one more ask makes two
+    assert_eq!(t.menu_shown(), 1);
+    crate::tray::Tray::show_menu(&t).unwrap();
+    assert_eq!(t.menu_shown(), 2);
 }
 
 #[test]

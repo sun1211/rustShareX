@@ -204,6 +204,25 @@ impl Session {
         self.child.id()
     }
 
+    /// Waits up to `within` for the app to end on its own; its exit code, or `None` while it still runs.
+    pub fn wait_exit(&mut self, within: Duration) -> Option<i32> {
+        let deadline = std::time::Instant::now() + within;
+        // Poll until the process ended or the time is up
+        loop {
+            // One arm per answer of the OS: ended, still running, or unknown
+            match self.child.try_wait() {
+                // Ended: the code (a process killed by a signal has none)
+                Ok(Some(status)) => return status.code(),
+                // Still running before the deadline: look again soon
+                Ok(None) if std::time::Instant::now() < deadline => {
+                    std::thread::sleep(Duration::from_millis(50))
+                }
+                // Out of time, or the OS could not tell
+                _ => return None,
+            }
+        }
+    }
+
     /// The last `lines` lines the app wrote.
     pub fn log_tail(&self, lines: usize) -> String {
         tail(&self.log, lines)
