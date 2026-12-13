@@ -1717,7 +1717,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| s cap 01 region capture overlay | | | fail | not run | not run | 2026-12-11 |
+| s cap 01 region capture overlay | D20, S-CAP-01 | The overlay picture's dimmed-only pixels (five points outside the window frame, label, magnifier and toolbar) equal the fixture under the spec's 20 % dim (`BackgroundDimStrength` default 20, ±2 per channel), then both baselines match. Changed 2026-12-13: the 2026-11-29 baselines came from another colour pipeline (red 44 became 0) and failed in 73.76 % of pixels while today's picture is exactly fixture × 0.8; the spec check was added and the baselines regenerated (`UPDATE_BASELINES=all`) with the owner's OK. Red check: with the expected dim at 30 % the spec check failed | pass | not run | not run | 2026-12-13 |
 
 ## visual-common  (Rust: apps/desktop/tests/e2e/visual_common.rs · card R5-16 · $TS: apps/desktop/e2e/visual-common.test.ts)
 

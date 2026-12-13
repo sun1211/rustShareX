@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::time::Duration;
 use sx_e2e_client::harness::{trigger_job, wait_for, when_idle};
+use sx_e2e_client::png::decode_png;
 use sx_e2e_client::screens::Theme;
 use sx_e2e_client::session::{FileSession, SessionOptions, run_test};
 use sx_e2e_client::visual::{Update, compare_baseline};
@@ -40,7 +41,67 @@ fn options() -> SessionOptions {
     }
 }
 
+/// The overlay's dim, from the spec: `BackgroundDimStrength` defaults to 20, a percentage of black over the frozen screen
+/// (`$TS` `settings.ts:525`, `draw.ts` `dimColor`; the original `RegionCaptureOptions.BackgroundDimStrength`).
+const DIM_PERCENT: f64 = 20.0;
+
+/// Pixels of the 400 x 300 overlay that show only the dimmed picture: outside the hovered window's frame (20, 30)-(220, 150)
+/// and its coordinate label, the magnifier (about x 140-292, y 110-262) and the toolbar (y 208-288).
+const DIMMED_ONLY: [(usize, usize); 5] = [(10, 10), (300, 20), (380, 100), (10, 180), (380, 190)];
+
+/// Each channel may differ by this much from the exact product (rounding of the blend).
+const DIM_TOLERANCE: i16 = 2;
+
+/// The screenshot's dimmed-only pixels equal the fixture's pixels under the spec's dim, so a baseline that was taken with
+/// another dim or colour pipeline cannot pass (the baseline files only prove "same as before").
+fn dim_matches_the_spec(shot: &[u8]) -> Result<(), String> {
+    let fixture = std::fs::read(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../fixtures/display-layouts/negative-origin/display-2.png"),
+    )
+    .map_err(|e| e.to_string())?;
+    let (fixture, shot) = (decode_png(&fixture)?, decode_png(shot)?);
+    // The overlay covers display 2 at scale 1, so a point of the overlay is the same point of the picture
+    if (fixture.width(), fixture.height()) != (shot.width(), shot.height()) {
+        return Err(format!(
+            "the overlay is {}x{}, the fixture {}x{}",
+            shot.width(),
+            shot.height(),
+            fixture.width(),
+            fixture.height()
+        ));
+    }
+    let width = fixture.width() as usize;
+    let mut wrong = Vec::new();
+    // One check per chosen point and colour channel
+    for (x, y) in DIMMED_ONLY {
+        for channel in 0..3 {
+            let at = (y * width + x) * 4 + channel;
+            let source = f64::from(fixture.data()[at]);
+            // Black at DIM_PERCENT over the picture keeps (100 - DIM_PERCENT) percent of each channel
+            let expected = (source * (100.0 - DIM_PERCENT) / 100.0).round() as i16;
+            let seen = i16::from(shot.data()[at]);
+            // A channel outside the rounding tolerance is reported with both values
+            if (seen - expected).abs() > DIM_TOLERANCE {
+                wrong.push(format!(
+                    "({x}, {y}) channel {channel}: {seen}, the spec's {DIM_PERCENT} % dim gives {expected}"
+                ));
+            }
+        }
+    }
+    // Every point matched, or all the mismatches are reported together
+    if wrong.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "s-cap-01 dim differs from the spec: {}",
+            wrong.join("; ")
+        ))
+    }
+}
+
 /// Covers: [D20][S-CAP-01] region capture overlay with the pointer at a fixed point over the fake window
+/// The picture is checked against the spec's 20 % dim first (`dim_matches_the_spec`), then against the two baselines.
 #[test]
 fn s_cap_01_region_capture_overlay() {
     run_test(&APP, &options(), "visual_capture", "region overlay", |s| {
@@ -68,6 +129,10 @@ fn s_cap_01_region_capture_overlay() {
         let update = Update::from_env(std::env::var("UPDATE_BASELINES").ok().as_deref());
         // The overlay has no theme: both baselines hold the same picture
         let mut failures = Vec::new();
+        // The spec's dim first: it is the part of the picture the spec fixes
+        if let Err(message) = dim_matches_the_spec(&png) {
+            failures.push(message);
+        }
         // Both baselines are compared so one failure does not hide the other
         for theme in [Theme::Light, Theme::Dark] {
             // A difference is collected
