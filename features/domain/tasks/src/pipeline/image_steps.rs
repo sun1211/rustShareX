@@ -609,22 +609,27 @@ pub(crate) fn persist_recovery(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> Step
     }
 }
 
-/// Recognises text in the picture.
-pub(crate) fn ocr(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
+/// The picture a hook works on: the task's pixels, or the decoded saved file for a file task. `None` when neither exists.
+pub(crate) fn task_picture(p: &Pipeline, cx: &StepCx) -> Option<Arc<RgbaImage>> {
     // A captured task has its pixels; a file task decodes its file.
-    let image = match p.pixels(cx.task) {
-        Some(image) => image,
-        None => {
-            let decoded = cx
-                .file_path
-                .and_then(|path| p.fs.read(Path::new(path)).ok())
-                .and_then(|bytes| sx_codecs::decode_image(&bytes, true).ok());
-            // An undecodable file has nothing to recognise.
-            match decoded {
-                Some(image) => Arc::new(image),
-                None => return skipped("OCR"),
-            }
-        }
+    if let Some(image) = p.pixels(cx.task) {
+        return Some(image);
+    }
+    let decoded = cx
+        .file_path
+        .and_then(|path| p.fs.read(Path::new(path)).ok())
+        .and_then(|bytes| sx_codecs::decode_image(&bytes, true).ok());
+    // An undecodable file has no picture.
+    decoded.map(Arc::new)
+}
+
+/// Recognises text in the picture; the saved file's path lets the text be written beside it.
+pub(crate) fn ocr(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
+    // Nothing to recognise without a picture.
+    let Some(image) = task_picture(p, cx) else {
+        return skipped("OCR");
     };
-    from_hook("OCR", p.hooks().ocr(&image), |()| StepReport::done())
+    from_hook("OCR", p.hooks().ocr(&image, cx.file_path), |()| {
+        StepReport::done()
+    })
 }

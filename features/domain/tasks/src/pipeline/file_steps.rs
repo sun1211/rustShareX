@@ -85,13 +85,15 @@ pub(crate) fn show_in_explorer(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> Step
     }
 }
 
-/// Analyses the image file.
+/// Opens Analyze image on the picture (the PNG image of the capture, not the saved file: flow 06 §7.4).
 pub(crate) fn analyze_image(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
-    // A vanished file ends the step quietly.
-    let Some(path) = existing(p, cx) else {
+    // Nothing to analyse without a picture.
+    let Some(image) = super::image_steps::task_picture(p, cx) else {
         return skipped("Analyze");
     };
-    from_hook("Analyze", p.hooks().analyze(path), |()| StepReport::done())
+    from_hook("Analyze", p.hooks().analyze(&image, cx.file_path), |()| {
+        StepReport::done()
+    })
 }
 
 /// Scans the image file for a QR code.

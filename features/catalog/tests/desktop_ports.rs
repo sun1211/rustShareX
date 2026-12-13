@@ -176,11 +176,11 @@ impl PipelineHooks for Recorder {
         self.note("print");
         Ok(())
     }
-    fn ocr(&self, _image: &RgbaImage) -> Result<(), HookError> {
+    fn ocr(&self, _image: &RgbaImage, _file_path: Option<&str>) -> Result<(), HookError> {
         self.note("ocr");
         Ok(())
     }
-    fn analyze(&self, _path: &str) -> Result<(), HookError> {
+    fn analyze(&self, _image: &RgbaImage, _file_path: Option<&str>) -> Result<(), HookError> {
         self.note("analyze");
         Ok(())
     }

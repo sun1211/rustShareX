@@ -41,6 +41,30 @@ pub struct PinHooks {
     presets: crate::effects_host::EffectPresets,
     printer: Arc<dyn sx_platform::print::Printer>,
     actions: Option<ActionsRun>,
+    tools: Option<AfterCaptureTools>,
+}
+
+/// The tool hosts the after-capture steps "Recognize text (OCR)", "Analyze image" and "Scan QR code" open their windows
+/// through: the same hosts the Tools menu opens (R-12).
+#[derive(Clone)]
+pub struct AfterCaptureTools {
+    /// The OCR tool: silent mode recognizes at once, otherwise its window opens on the picture.
+    pub ocr: OcrHost,
+    /// The QR, hash, metadata and indexer tools.
+    pub data_tools: DataTools,
+    /// The image tools (Analyze image among them).
+    pub image_tools: ImageToolsHost,
+}
+
+/// The PNG bytes of a picture, for the windows that take a picture as a file's bytes.
+fn png_of(image: &RgbaImage) -> Result<Vec<u8>, HookError> {
+    // An encoder failure is the step's failure
+    let result = sx_codecs::encode_png(image, &sx_codecs::PngOptions::default())
+        .map_err(|e| HookError::Failed(e.to_string()))?;
+    // Without a size limit the bytes are always there
+    result
+        .bytes
+        .ok_or_else(|| HookError::Failed("the picture could not be encoded".to_owned()))
 }
 
 /// What the "Perform actions" step runs the user's programs with: the platform's files and processes, and the pipeline whose
@@ -100,7 +124,14 @@ impl PinHooks {
             presets,
             printer,
             actions: None,
+            tools: None,
         }
+    }
+
+    /// The same hooks that also open the OCR, Analyze image and QR windows of the after-capture steps.
+    pub fn with_tools(mut self, tools: AfterCaptureTools) -> Self {
+        self.tools = Some(tools);
+        self
     }
 
     /// The same hooks that also run the Actions list of `pipeline`'s settings with the platform's files and processes.
@@ -139,6 +170,39 @@ impl PipelineHooks for PinHooks {
             return Err(HookError::Unavailable);
         };
         actions.run(path)
+    }
+
+    fn ocr(&self, image: &RgbaImage, file_path: Option<&str>) -> Result<(), HookError> {
+        // Hooks built without the tool hosts cannot read text: the step is skipped
+        let tools = self.tools.as_ref().ok_or(HookError::Unavailable)?;
+        // Silent mode recognizes at once (copy and `.txt` beside the file); otherwise the window opens on the picture
+        tools.ocr.start(png_of(image)?, file_path);
+        Ok(())
+    }
+
+    fn analyze(&self, image: &RgbaImage, file_path: Option<&str>) -> Result<(), HookError> {
+        // Hooks built without the tool hosts cannot open the window: the step is skipped
+        let tools = self.tools.as_ref().ok_or(HookError::Unavailable)?;
+        // The window shows the file's name; a picture that was not saved is the "Captured region"
+        let name = file_path
+            .and_then(|path| path.rsplit(['/', '\\']).next())
+            .unwrap_or("Captured region");
+        tools
+            .image_tools
+            .hub()
+            .open_analyze(Some(png_of(image)?), name, file_path.map(str::to_owned));
+        Ok(())
+    }
+
+    fn scan_qr(&self, path: &str) -> Result<(), HookError> {
+        // Hooks built without the tool hosts cannot open the window: the step is skipped
+        let tools = self.tools.as_ref().ok_or(HookError::Unavailable)?;
+        // The QR window understands this argument: it decodes the file as soon as it opens
+        tools.data_tools.hub().open(
+            sx_feature_tools_data::data_tools::hub::Tool::Qr,
+            Some(format!("scan:file:{path}")),
+        );
+        Ok(())
     }
 
     fn print(&self, image: &RgbaImage) -> Result<(), HookError> {

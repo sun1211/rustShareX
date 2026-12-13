@@ -262,6 +262,27 @@ pub fn compose_in(
     // The capture pipeline: pixels in, files, clipboard and history rows out
     let tasks = Tasks::new(&platform, Arc::clone(&config.clock));
     let presets = crate::effects_host::EffectPresets::default();
+    // The OCR, QR and image tool hosts exist before the pipeline: its after-capture steps open their windows too (R-12)
+    // The OCR edge: packs live in the personal Tessdata folder; regions arrive with the capture hook
+    let ocr = sx_feature_tools_data::OcrHub::new();
+    let ocr_io = sx_feature_tools_data::ocr::real::PlatformOcrIo::new(
+        &platform,
+        &personal.join("Tessdata").to_string_lossy(),
+        Arc::new(sx_feature_tools_data::ocr::real::NoRegion),
+        // Silent-mode messages have no toast yet (listed in the R9-01 handoff)
+        Box::new(|_message| {}),
+    );
+    let ocr = sx_feature_tools_data::OcrHost::new(ocr, Arc::new(ocr_io));
+    // The QR, hash, metadata and indexer tools: generated files for upload go to the personal Tools folder
+    let data_tools = sx_feature_tools_data::data_tools::real::platform_tools(
+        &platform,
+        personal.join("Tools"),
+        Arc::new(sx_feature_tools_data::ocr::real::NoRegion),
+        // Silent-mode messages have no toast yet (listed in the R9-04 handoff)
+        Box::new(|_message| {}),
+    );
+    // The image tools host: Models folder and provider access over the platform
+    let image_tools = crate::image_tools_host::build(&platform, personal, sandbox);
     // The "Perform actions" step runs the user's programs over the platform's files and processes
     tasks
         .register_pipeline(Arc::new(
@@ -270,7 +291,13 @@ pub fn compose_in(
                     Arc::clone(&platform.fs),
                     Arc::clone(&platform.process),
                     &tasks.pipeline(),
-                ),
+                )
+                // Recognize text, Analyze image and Scan QR code run through the same hosts as the Tools menu
+                .with_tools(crate::image_host::AfterCaptureTools {
+                    ocr: ocr.clone(),
+                    data_tools: data_tools.clone(),
+                    image_tools: image_tools.clone(),
+                }),
         ))
         .map_err(|e| format!("{e:?}"))?;
     // The upload feature and its engine; the pipeline's upload step sends through the same engine and document
@@ -325,26 +352,6 @@ pub fn compose_in(
             clock: Arc::new(move || started.elapsed().as_millis() as u64),
         }),
     ));
-    // The OCR edge: packs live in the personal Tessdata folder; regions arrive with the capture hook
-    let ocr = sx_feature_tools_data::OcrHub::new();
-    let ocr_io = sx_feature_tools_data::ocr::real::PlatformOcrIo::new(
-        &platform,
-        &personal.join("Tessdata").to_string_lossy(),
-        Arc::new(sx_feature_tools_data::ocr::real::NoRegion),
-        // Silent-mode messages have no toast yet (listed in the R9-01 handoff)
-        Box::new(|_message| {}),
-    );
-    let ocr = sx_feature_tools_data::OcrHost::new(ocr, Arc::new(ocr_io));
-    // The QR, hash, metadata and indexer tools: generated files for upload go to the personal Tools folder
-    let data_tools = sx_feature_tools_data::data_tools::real::platform_tools(
-        &platform,
-        personal.join("Tools"),
-        Arc::new(sx_feature_tools_data::ocr::real::NoRegion),
-        // Silent-mode messages have no toast yet (listed in the R9-04 handoff)
-        Box::new(|_message| {}),
-    );
-    // The image tools host: Models folder and provider access over the platform
-    let image_tools = crate::image_tools_host::build(&platform, personal, sandbox);
     // The screen tools: pickers and ruler over the platform capture, the highlighter over the global mouse hook
     let window_options = crate::window_tool_settings::WindowToolSettings::default();
     let picker: Arc<dyn sx_feature_tools_screen::system::WindowPicker> = Arc::new(

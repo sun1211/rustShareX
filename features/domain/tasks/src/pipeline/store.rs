@@ -46,16 +46,17 @@ pub trait PipelineHooks: Send + Sync {
     fn run_actions(&self, _path: &str) -> Result<Option<String>, HookError> {
         Err(HookError::Unavailable)
     }
-    /// Analyses the image file.
-    fn analyze(&self, _path: &str) -> Result<(), HookError> {
+    /// Opens Analyze image on the picture (flow 06 §7.4: the PNG image, not the saved file); `file_path` is the saved file
+    /// when there is one.
+    fn analyze(&self, _image: &RgbaImage, _file_path: Option<&str>) -> Result<(), HookError> {
         Err(HookError::Unavailable)
     }
-    /// Scans the image file for a QR code.
+    /// Scans the saved image file for a QR code.
     fn scan_qr(&self, _path: &str) -> Result<(), HookError> {
         Err(HookError::Unavailable)
     }
-    /// Recognises the text of the image.
-    fn ocr(&self, _image: &RgbaImage) -> Result<(), HookError> {
+    /// Recognises the text of the image; `file_path` is the saved file, so the text can be written beside it.
+    fn ocr(&self, _image: &RgbaImage, _file_path: Option<&str>) -> Result<(), HookError> {
         Err(HookError::Unavailable)
     }
 }
