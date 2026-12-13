@@ -30,4 +30,9 @@ pub struct AppConfigView {
     /// numbers only. `Null` until the settings load.
     #[serde(default)]
     pub menu_settings: serde_json::Value,
+    /// `DefaultTaskSettings.ToolsSettings.ImageCombinerOptions`, the one saved layout of the image combiner window and the
+    /// task menu's combine, in the document's own casing (`Orientation`, `Alignment`, `Space`, `WrapAfter`,
+    /// `AutoFillBackground`); `Null` until the settings load or when the document holds no such object.
+    #[serde(default)]
+    pub image_combiner_options: serde_json::Value,
 }

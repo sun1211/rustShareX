@@ -9,6 +9,8 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use sx_beautify::{WatermarkOptions, WatermarkPosition, WatermarkType};
 use sx_codecs::IconBitDepth;
 use sx_contracts::message::MessageArg;
+use sx_contracts::shared::app_config_view::AppConfigView;
+use sx_kernel::ReadView;
 use sx_kernel::i18n::I18n;
 use sx_tools_image::{
     CombinerAlignment, CombinerOptions, CombinerOrientation, ConverterFormat, ConverterOptions,
@@ -17,8 +19,9 @@ use sx_tools_image::{
     has_background_color, has_quality, move_item,
 };
 
-/// The saved key of the combiner options.
-const COMBINER_KEY: &str = "combiner";
+/// Where the application settings keep the combiner's layout: the default task settings' tools settings, shared with the task
+/// menu's combine (Original: `TaskSettingsTools.ImageCombinerOptions` of `Program.DefaultTaskSettings`).
+pub const COMBINER_OPTIONS_PATH: &str = "DefaultTaskSettings.ToolsSettings.ImageCombinerOptions";
 
 /// The standard icon sizes, in the order of the window.
 pub const ICON_SIZES: [u32; 6] = [16, 32, 48, 64, 128, 256];
@@ -234,6 +237,65 @@ fn parse_hex(text: &str) -> Option<[u8; 4]> {
     Some([part(0)?, part(2)?, part(4)?, 255])
 }
 
+/// The combiner layout of the saved `ImageCombinerOptions` object (`saved`; `Null` when none): a member that is missing or of
+/// the wrong kind (an enum name that is no member, text where a number belongs) keeps its default, the others stay as saved.
+///
+/// Twin of `combiner_options` in `features/domain/tasks/src/commands/menu_actions.rs`, which reads the same object for the
+/// task menu's combine. A feature may not depend on another feature, so the member parsing is written in both places: change
+/// both together. Original: `ImageCombinerOptions` (`Orientation`, `Alignment`, `Space`, `WrapAfter`, `AutoFillBackground`).
+fn combiner_options_of(saved: &serde_json::Value) -> CombinerOptions {
+    let defaults = CombinerOptions::default();
+    // A whole-number member, the default when missing or no number
+    let number = |key: &str, fallback: i64| {
+        saved
+            .get(key)
+            .and_then(serde_json::Value::as_i64)
+            .unwrap_or(fallback)
+    };
+    CombinerOptions {
+        // The members of `ImageCombinerOrientation` by name
+        orientation: match saved.get("Orientation").and_then(serde_json::Value::as_str) {
+            Some("Horizontal") => CombinerOrientation::Horizontal,
+            Some("Vertical") => CombinerOrientation::Vertical,
+            // A name that is no member, or none: the default
+            Some(_) | None => defaults.orientation,
+        },
+        // The members of `ImageCombinerAlignment` by name
+        alignment: match saved.get("Alignment").and_then(serde_json::Value::as_str) {
+            Some("Center") => CombinerAlignment::Center,
+            Some("RightOrBottom") => CombinerAlignment::RightOrBottom,
+            Some("LeftOrTop") => CombinerAlignment::LeftOrTop,
+            // A name that is no member, or none: the default
+            Some(_) | None => defaults.alignment,
+        },
+        space: number("Space", defaults.space),
+        wrap_after: number("WrapAfter", defaults.wrap_after),
+        auto_fill_background: saved
+            .get("AutoFillBackground")
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(defaults.auto_fill_background),
+    }
+}
+
+/// The combiner layout as the settings document holds it: the five members under the original's names, the enums by member
+/// name (Original: `ImageCombinerViewModel.OptionsChanged` writes all five back).
+fn combiner_options_json(options: &CombinerOptions) -> serde_json::Value {
+    serde_json::json!({
+        "Orientation": match options.orientation {
+            CombinerOrientation::Horizontal => "Horizontal",
+            CombinerOrientation::Vertical => "Vertical",
+        },
+        "Alignment": match options.alignment {
+            CombinerAlignment::LeftOrTop => "LeftOrTop",
+            CombinerAlignment::Center => "Center",
+            CombinerAlignment::RightOrBottom => "RightOrBottom",
+        },
+        "Space": options.space,
+        "WrapAfter": options.wrap_after,
+        "AutoFillBackground": options.auto_fill_background,
+    })
+}
+
 /// Everything the drawing needs.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ToolView {
@@ -318,6 +380,10 @@ pub struct ToolState {
     host: ImageToolsHost,
     tool: Tool,
     session_id: u64,
+    /// The session whose saved combiner layout was read (0 = none yet), so a layout loads once per session.
+    options_session: u64,
+    /// The combiner layout changed and waits to be sent to the settings (see [`ToolState::take_options`]).
+    options_changed: bool,
     /// The file list (single-picture tools use the first slots).
     pub files: Vec<String>,
     /// The selected row.
@@ -377,13 +443,16 @@ pub struct ToolState {
 }
 
 impl ToolState {
-    /// A state for `tool` over `host`; the combiner loads its saved layout.
+    /// A state for `tool` over `host`; the combiner reads its saved layout from the settings when a session opens
+    /// ([`ToolState::load_options`]).
     pub fn new(host: ImageToolsHost, tool: Tool) -> Self {
         let (tx, rx) = channel();
-        let mut state = Self {
+        Self {
             host,
             tool,
             session_id: 0,
+            options_session: 0,
+            options_changed: false,
             files: Vec::new(),
             selected: None,
             folder: String::new(),
@@ -417,9 +486,7 @@ impl ToolState {
             delivery: None,
             tx,
             rx,
-        };
-        state.load_saved();
-        state
+        }
     }
 
     /// The tool of this window.
@@ -447,46 +514,39 @@ impl ToolState {
         self.preview.as_ref()
     }
 
-    /// The saved combiner layout.
-    fn load_saved(&mut self) {
-        // Only the combiner remembers its layout
+    /// Starts the combiner from the layout saved in the settings (Original: `ImageCombinerViewModel` starts from the options
+    /// object it is given, `TaskHelpers.OpenImageCombiner`: `ImageCombinerOptions` of the default task settings). The layout
+    /// is read once per session: a later frame must not undo a change that is still on its way to the settings.
+    pub fn load_options(&mut self, view: &ReadView) {
+        // Only the combiner has a saved layout
         if self.tool != Tool::Combiner {
             return;
         }
-        // Nothing saved yet keeps the defaults
-        let Some(saved) = self.host.load_setting(COMBINER_KEY) else {
+        // Without a session no window starts
+        let Some(session) = self.host.hub().tool(self.tool) else {
             return;
         };
-        let number = |key: &str, default: i64| {
-            saved
-                .get(key)
-                .and_then(serde_json::Value::as_i64)
-                .unwrap_or(default)
-        };
-        self.cb.space = number("space", self.cb.space);
-        self.cb.wrap_after = number("wrapAfter", self.cb.wrap_after);
-        self.cb.orientation = Self::orientation(number("orientation", 0) as usize);
-        self.cb.alignment = Self::alignment(number("alignment", 0) as usize);
-        self.cb.auto_fill_background = saved
-            .get("autoFill")
-            .and_then(serde_json::Value::as_bool)
-            .unwrap_or(self.cb.auto_fill_background);
+        // This session already read its layout
+        if session.id == self.options_session {
+            return;
+        }
+        self.options_session = session.id;
+        // The shared view holds the saved object (`Null` when nothing is saved or the settings are not installed)
+        let none = serde_json::Value::Null;
+        let saved = view
+            .get::<AppConfigView>()
+            .map_or(&none, |config| &config.image_combiner_options);
+        self.cb = combiner_options_of(saved);
     }
 
-    /// Saves the combiner layout.
-    fn save_combiner(&self) {
-        let orientation = usize::from(self.cb.orientation == CombinerOrientation::Horizontal);
-        let alignment = Self::alignment_index(self.cb.alignment);
-        self.host.save_setting(
-            COMBINER_KEY,
-            serde_json::json!({
-                "space": self.cb.space,
-                "wrapAfter": self.cb.wrap_after,
-                "orientation": orientation,
-                "alignment": alignment,
-                "autoFill": self.cb.auto_fill_background,
-            }),
-        );
+    /// The layout to save, once after each change (Original: `ImageCombinerViewModel.OptionsChanged` writes all five members
+    /// back into the options object). The window sends it as `settings.set` on [`COMBINER_OPTIONS_PATH`].
+    pub fn take_options(&mut self) -> Option<serde_json::Value> {
+        // Nothing changed since the last take
+        if !std::mem::take(&mut self.options_changed) {
+            return None;
+        }
+        Some(combiner_options_json(&self.cb))
     }
 
     /// The orientation of an index.
@@ -921,9 +981,9 @@ impl ToolState {
             Field::SpColumns => self.sp_columns = value,
             Field::CpSlider => self.cp_slider = value,
         }
-        // The combiner layout is remembered as soon as it changes
+        // The combiner layout is saved as soon as it changes
         if matches!(field, Field::CbSpace | Field::CbWrap) {
-            self.save_combiner();
+            self.options_changed = true;
         }
     }
 
@@ -956,9 +1016,9 @@ impl ToolState {
             Pick::CpMode => self.cp_mode = index,
             Pick::IcDepth => self.ic_depth = index,
         }
-        // The combiner layout is remembered as soon as it changes
+        // The combiner layout is saved as soon as it changes
         if matches!(pick, Pick::CbOrientation | Pick::CbAlignment) {
-            self.save_combiner();
+            self.options_changed = true;
         }
     }
 
@@ -969,7 +1029,8 @@ impl ToolState {
             Flag::CvLossless => self.cv.webp_lossless = on,
             Flag::CbFill => {
                 self.cb.auto_fill_background = on;
-                self.save_combiner();
+                // The layout is saved as soon as it changes
+                self.options_changed = true;
             }
         }
     }
