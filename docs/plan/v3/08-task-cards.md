@@ -40,7 +40,7 @@ waits, the app freezes. *Red test* = a test that fails because the feature is mi
 
 | # | Question | Why it must be asked | Recommendation | Blocks |
 |---|---|---|---|---|
-| Q1 | May the ML runtime use the `ort` crate (ONNX Runtime) and system audio a ScreenCaptureKit binding? | new dependencies need an ADR (convention §17); today they are only uncommitted edits on the D5 branch | Yes: the spec asks for ONNX models and for ScreenCaptureKit | D5, R-01, R-02 |
+| Q1 | May the ML runtime use the `ort` crate (ONNX Runtime) and system audio a ScreenCaptureKit binding? | new dependencies need an ADR (convention §17); today they are only a work-in-progress commit (`d4821160`, not built) on the D5 branch | Yes: the spec asks for ONNX models and for ScreenCaptureKit | D5, R-01, R-02 |
 | Q2 | May the backup cipher use `aes-gcm` and `scrypt`? | same rule. `Cargo.lock` already holds `aes-gcm` 0.11.1 and `scrypt` 0.12.0 through other crates | Yes: the same format as `$TS` | R-17 |
 | Q3 | How should the video player play sound? | spec wants volume and mute; the workspace has no audio output for video, only a short-sound player | Decide on its own, after the pictures (R-14a) | R-14b |
 | Q4 | Main window: what happens when the saved position is on a display that is gone? | flow 01 §7 is silent; `$TS` restores it without a check | Use the default position, as the actions toolbar does | R-07 (that case only) |
@@ -66,8 +66,15 @@ waits, the app freezes. *Red test* = a test that fails because the feature is mi
 
 ### M-1 · Merge BUG-16 (combiner window and task menu share saved options)
 
-- **Evidence:** `git log rust_migrate..worktree-agent-ad162acad09301780` lists `2f24e1c3` (red test), `dc8cc6b6` (fix), `b6c95d3f`.
-  Not in `rust_migrate`, so the bug is still there.
+- **Status: merged on 2026-12-13 as `6bbf25a6`** (commits `2f24e1c3` red test, `dc8cc6b6` fix, `b6c95d3f` test follows the spec).
+  Checked on a copy of the merged tree in its own worktree: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
+  `orig-check`, `layers`, `boundaries`, `contracts`, `duplicates`, `comments`, `ui-rule`, `i18n`, `deny`, and `cargo test --workspace --no-fail-fast`
+  (559 binaries, 4535 passed, 0 failed, 8 ignored). Breaking the read side (the window ignores the saved layout) made 2 of the 4
+  `combiner_shared_options` tests fail; breaking the save side (the window never sends `settings.set`) made 1 of them and
+  `combiner_layout_is_saved_and_reloaded` fail.
+- **Open:** the real-app E2E port of `$TS` `image-tools.test.ts:293-308` (layout saved in `ApplicationConfig.json`, a new window starts from it)
+  is written in `apps/desktop/tests/e2e/tools_image_batch_windows.rs` but not committed or run yet: **NOT VERIFIED**, command
+  `cargo xtask e2e --suite tools_image_batch_windows`.
 - **Steps:** 1. In the branch's worktree, with its own `CARGO_TARGET_DIR`, run the gates. 2. Review that `b6c95d3f` changed the existing
   test because of the spec, not to make it pass. 3. Merge with `--no-ff`. 4. Run the gates again on `rust_migrate`.
 - **Test:** `cargo test -p sharex-desktop --test combiner_shared_options`.
@@ -328,7 +335,7 @@ waits, the app freezes. *Red test* = a test that fails because the feature is mi
 ### D5 and R-02 · System audio and ML runtime
 
 - **Spec:** flow 11 §4: "macOS ScreenCaptureKit audio on 13+ … where it does not (macOS 12), the toggle is disabled with a hint." `ml.rs`: "a missing file is `NotFound`, a checksum mismatch `Invalid`."
-- **Evidence:** `native/platform.rs`: "hooks, integration, media, system_audio and ml keep their `Unsupported` answers." The branch `worktree-agent-aa768dccea40a31f5` has hooks and media plus red tests for the other two, and **uncommitted** `Cargo.toml` / `Cargo.lock`.
+- **Evidence:** `native/platform.rs`: "hooks, integration, media, system_audio and ml keep their `Unsupported` answers." The branch `worktree-agent-aa768dccea40a31f5` has hooks and media plus red tests for the other two, and `Cargo.toml` / `Cargo.lock` saved as the work-in-progress commit `d4821160` (not built, not tested).
 - **Steps:** 1. ADR for the two dependencies. 2. Commit the manifest edits with the ADR. 3. Build ML until `native_macos_ml` passes. 4. Build system audio until `native_macos_system_audio` passes. 5. Register both in `NativePlatform`. 6. Update the capability table. 7. Merge.
 - **Tests:** `cargo test -p sx-platform --features native-tests --test native_macos_ml` and `… native_macos_system_audio`. Both are red today by design. Cases: tiny mask model gives the same numbers as `$TS`, missing file, wrong checksum; audio starts, stops, stops twice, starts again, refused without permission.
 - **App check:** record 5 s while a 440 Hz tone plays → the MP4 has an audio stream (`ffprobe`) that is not silent.

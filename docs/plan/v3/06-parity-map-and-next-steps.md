@@ -711,14 +711,14 @@ tests are merged and the workspace tests pass, not that the step was seen workin
 | F2 | Partial | 64 of 143 states can be captured, 79 cannot |
 | F3 | Partial (`ffcf1c39`) | shared controls done; no screen has passed yet |
 
-Bugs BUG-01 to BUG-15 are fixed and merged. BUG-16 is fixed on a branch only.
+Bugs BUG-01 to BUG-16 are fixed and merged. BUG-16 (the combiner window and the task menu share the saved options) was merged on
+2026-12-13 as `6bbf25a6`; the real-app E2E case for it is still open (see 08, M-1).
 
 ### 8.2 Work on branches, not merged
 
 | Branch | Content | Next |
 |---|---|---|
-| `worktree-agent-ad162acad09301780` | BUG-16: the combiner window and the task menu share the saved options (tests + fix) | re-run the gates, merge |
-| `worktree-agent-aa768dccea40a31f5` | D5: macOS mouse hooks, media device listing; red tests for system audio and ML; **uncommitted** `Cargo.toml` / `Cargo.lock` (`ort`, ScreenCaptureKit) | build system audio and ML, then merge |
+| `worktree-agent-aa768dccea40a31f5` | D5: macOS mouse hooks, media device listing; red tests for system audio and ML; `Cargo.toml` / `Cargo.lock` with `ort` and ScreenCaptureKit saved as a work-in-progress commit `d4821160` (not built, not tested) | build system audio and ML, then merge |
 | `worktree-agent-a5b9668615e5c4b91` | F3: red layout tests for S-PIPE-01, S-PIPE-02, S-PIPE-03, S-UPL-04, S-TOOL-28 | build the layouts |
 
 ### 8.3 Functional gaps found in the code
@@ -768,7 +768,7 @@ entry point, region overlay). Those cases can now be written or enabled.
 
 How to do, test and accept each task: [08-task-cards.md](08-task-cards.md).
 
-1. Merge BUG-16. Finish D5 on its branch (system audio, ML) and merge it: closes R-02. R-01 also needs the background remover
+1. Finish D5 on its branch (system audio, ML) and merge it: closes R-02. R-01 also needs the background remover
    connected to the new ML runtime.
 2. Fix R-12, R-13 and R-21 first (menu entries, tasks and jobs that silently do nothing), then R-03 to R-10 and R-14 to R-20, each with a
    test that fails first; R-11 before the next `i18n-import`.
