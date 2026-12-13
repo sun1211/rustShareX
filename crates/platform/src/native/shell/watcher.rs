@@ -4,6 +4,23 @@
 //! The OS reports one write as several events (create, modify, attribute change), so events are coalesced per path
 //! over a short quiet window and each path is reported once. Dropping the handle stops the watch; nothing is
 //! delivered after that.
+//!
+//! The OS also repeats itself, and the quiet window cannot see that (the repeat comes after the window has closed).
+//! Measured on macOS FSEvents: (1) in the first second of a watch the same creation batch can arrive a second time,
+//! 10 to 490 ms after the first; (2) a later write to a file that was already reported arrives with the creation flag
+//! again, because FSEvents keeps the flags of a path. Watch folders upload a file when it is reported `Created`, so
+//! either repeat would upload it twice. Each watch therefore remembers what it reported: per path, the size and the
+//! modified time the file had when the report was made (read from the OS at that moment, never guessed from timing).
+//!
+//! - an event for a file whose size and modified time are the same as when it was last reported is an OS repeat and is
+//!   dropped;
+//! - an event for a file that was reported before and has been written since is reported as `Changed`, whatever flag
+//!   the OS carries, so a file is `Created` once;
+//! - a path that was removed (or can no longer be found) is forgotten, so a file created again under that name is
+//!   `Created` again.
+//!
+//! The memory is per watch and bounded (`MAX_REMEMBERED_FILES`); when it is full the path reported longest ago is
+//! forgotten first, which can only make a very old file read as `Created` again, never lose an event.
 
 use super::io_error;
 use crate::error::{PlatformError, PlatformResult};
@@ -13,10 +30,94 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, mpsc};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 /// How long a path must stay quiet before its event is delivered.
 const QUIET_WINDOW: Duration = Duration::from_millis(120);
+
+/// How many reported files one watch remembers. A watch folder collects screenshots for days, so the memory must not
+/// grow with them; the file reported longest ago is forgotten first once the limit is passed.
+const MAX_REMEMBERED_FILES: usize = 4096;
+
+/// What the OS says about a file at one moment: enough to tell a repeated event from a real write.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct FileState {
+    /// Size in bytes.
+    size: u64,
+    /// Last write; `None` on a file system that does not keep one.
+    modified: Option<SystemTime>,
+}
+
+/// The state of the file at `path` now, or `None` when the OS cannot show it (gone, renamed away, no access).
+fn file_state(path: &Path) -> Option<FileState> {
+    // `metadata` follows links, like the folder check of the delivery loop
+    let meta = std::fs::metadata(path).ok()?;
+    Some(FileState {
+        size: meta.len(),
+        modified: meta.modified().ok(),
+    })
+}
+
+/// What one watch has already reported: the file state at the time of each report, oldest report first to go.
+#[derive(Default)]
+struct Reported {
+    /// Path to the state it had when reported, and the order number of that report.
+    files: BTreeMap<PathBuf, (FileState, u64)>,
+    /// The order number the next report gets.
+    counter: u64,
+}
+
+impl Reported {
+    /// Records that `path` was reported while it was in `state`; the oldest report goes when the memory is full.
+    fn remember(&mut self, path: &Path, state: FileState) {
+        // A later report always has a higher number than an earlier one
+        self.counter = self.counter.saturating_add(1);
+        self.files.insert(path.to_path_buf(), (state, self.counter));
+        // Over the limit: forget the path reported longest ago (never the one just recorded)
+        if self.files.len() > MAX_REMEMBERED_FILES {
+            let oldest = self
+                .files
+                .iter()
+                .min_by_key(|(_, (_, order))| *order)
+                .map(|(path, _)| path.clone());
+            // `oldest` is always found because the map is not empty here
+            if let Some(oldest) = oldest {
+                self.files.remove(&oldest);
+            }
+        }
+    }
+
+    /// What to report for `path` whose batch says `kind` while the file is in `now` (`None`: the OS cannot show it).
+    /// `None` means the event is an OS repeat and is dropped.
+    fn judge(&mut self, path: &Path, kind: WatchKind, now: Option<FileState>) -> Option<WatchKind> {
+        // A removed file is forgotten, so the same name created again is a creation again
+        if kind == WatchKind::Removed {
+            self.files.remove(path);
+            return Some(kind);
+        }
+        // A file the OS cannot show any more (deleted or renamed away since the event) is forgotten too, and its event
+        // passes as it always did
+        let Some(now) = now else {
+            self.files.remove(path);
+            return Some(kind);
+        };
+        // What was reported for this path before decides whether this event says anything new
+        match self.files.get(path).map(|(before, _)| *before) {
+            // Never reported: the event is what the OS said
+            None => {
+                self.remember(path, now);
+                Some(kind)
+            }
+            // Same size and same modified time as at the last report: the OS repeated itself, nothing was written
+            Some(before) if before == now => None,
+            // Written since the last report: a change, even when the OS flags it as a creation again
+            Some(_) => {
+                self.remember(path, now);
+                Some(WatchKind::Changed)
+            }
+        }
+    }
+}
 
 /// Watches folders with the OS notification API (FSEvents, inotify, ReadDirectoryChangesW).
 #[derive(Clone, Copy, Debug, Default)]
@@ -101,6 +202,8 @@ impl FileWatcher for NativeFileWatcher {
         // The delivery thread ends when the watcher (the only sender) is dropped
         std::thread::spawn(move || {
             let mut pending: BTreeMap<PathBuf, WatchKind> = BTreeMap::new();
+            // What this watch has reported so far (it lives and dies with the delivery thread)
+            let mut reported = Reported::default();
             // Collect, wait for quiet, deliver
             loop {
                 // A new event joins the batch; silence ends it
@@ -132,6 +235,16 @@ impl FileWatcher for NativeFileWatcher {
                             if kind != WatchKind::Removed && path.is_dir() {
                                 continue;
                             }
+                            // The file as the OS shows it now; a removed path has no state to read
+                            let now = if kind == WatchKind::Removed {
+                                None
+                            } else {
+                                file_state(&path)
+                            };
+                            // An OS repeat of something already reported is dropped; a write after a report is a change
+                            let Some(kind) = reported.judge(&path, kind, now) else {
+                                continue;
+                            };
                             let relative = path.strip_prefix(&root).map(Path::to_path_buf).unwrap_or(path);
                             sink(WatchEvent {
                                 path: folder.join(relative),
