@@ -17,7 +17,7 @@ use sx_e2e_client::harness::{trigger_job, wait_for, when_idle};
 use sx_e2e_client::main_window::{capture_tiles, node_in, patch_application, tasks_of};
 use sx_e2e_client::mock_http::MockReply;
 use sx_e2e_client::pipeline::{read_clipboard, shell_log, start_capture};
-use sx_e2e_client::session::{FileSession, SessionOptions, run_test};
+use sx_e2e_client::session::{FileSession, Session, SessionOptions, run_test};
 
 static APP: FileSession = OnceLock::new();
 
@@ -612,4 +612,141 @@ fn f_ui_12_fs_19_08_f_task_09_fs_07_06_s_shell_04_c01_s_shell_04_s02_the_icon_sh
         },
     )
     .unwrap();
+}
+
+/// The recent list the start-up cases store in `ApplicationConfig.json`: oldest first, as the document keeps it. A file
+/// only, a task with a file and a link, and a newest file only.
+fn stored_recent() -> Value {
+    json!([
+        { "FilePath": "/stored/older.png", "Time": "2026-12-01T10:00:00" },
+        { "FilePath": "/stored/shot.png", "URL": "https://example.test/stored-link", "Time": "2026-12-02T10:00:00" },
+        { "FilePath": "/stored/newest.png", "Time": "2026-12-03T10:00:00" }
+    ])
+}
+
+/// Starts the app with a document that already stores `stored_recent()`, runs `body` and always closes the app. `save` is
+/// `RecentTasksSave`, `most_recent_first` is `RecentTasksTrayMenuMostRecentFirst`. Every case needs its own launch: the
+/// list is loaded once, at start-up.
+fn launch_with_stored_recent(
+    save: bool,
+    most_recent_first: bool,
+    body: impl FnOnce(&mut Session) -> Result<(), String>,
+) -> Result<(), String> {
+    // 1. The document of an earlier run of the app
+    let document = json!({
+        "RecentTasks": stored_recent(),
+        "RecentTasksSave": save,
+        "RecentTasksShowInTrayMenu": true,
+        "RecentTasksTrayMenuMostRecentFirst": most_recent_first,
+        "RecentTasksMaxCount": 10,
+        "ShowTray": true,
+    });
+    let options = SessionOptions {
+        seed: vec![("ApplicationConfig.json".to_owned(), document.to_string())],
+        ..options()
+    };
+    // 2. A fresh start reads it; the body runs, then the app is closed whatever the body did
+    let mut s = Session::start(&options)?;
+    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| body(&mut s)));
+    s.close();
+    // 3. A panic of the body goes on once the app is closed
+    match outcome {
+        Ok(result) => result,
+        Err(panic) => std::panic::resume_unwind(panic),
+    }
+}
+
+/// The labels of the children of a tray row; none when the row has no children at all.
+fn children_labels(row: &Value) -> Vec<String> {
+    // A row without a list of children has nothing under it
+    if row["children"].is_array() {
+        labels(&row["children"])
+    } else {
+        Vec::new()
+    }
+}
+
+/// The labels under the tray's Recent items right now.
+fn recent_labels(s: &mut Session) -> Result<Vec<String>, String> {
+    let rows = tray_rows(s)?;
+    Ok(children_labels(row(&rows, "Recent items")))
+}
+
+/// Covers: [FS-16-07][F-APP-14] a start with RecentTasksSave on shows the stored tasks in Recent items, by file name or link, in the RecentTasksTrayMenuMostRecentFirst order, and a later settings edit neither loads nor duplicates them
+///
+/// Spec: flow 16 section 4 and `$TS` `recent-tasks-service.ts` (`load` at start-up when `recentTasksSave`; `trayItems` is
+/// reversed with `recentTasksTrayMenuMostRecentFirst`; a task with a link shows the link, a file only shows its name).
+#[test]
+fn fs_16_07_a_start_with_recent_tasks_save_on_shows_the_stored_tasks_in_recent_items() {
+    let outcome = launch_with_stored_recent(true, true, |s| {
+        when_idle(&mut s.client)?;
+        // 1. The three stored tasks are listed, newest first, with no task done in this run
+        let loaded = wait_for(
+            Duration::from_secs(10),
+            "the stored tasks in Recent items",
+            || {
+                let rows = tray_rows(s).ok()?;
+                let recent = row(&rows, "Recent items");
+                (recent["enabled"] == true).then(|| labels(&recent["children"]))
+            },
+        )?;
+        assert_eq!(
+            loaded,
+            ["newest.png", "https://example.test/stored-link", "older.png"]
+        );
+        // 2. The first entry is the newest stored file: Open launches that file
+        let rows = tray_rows(s)?;
+        let newest = row(&row(&rows, "Recent items")["children"], "newest.png").clone();
+        s.client
+            .call("tray.pick", json!({ "id": newest["children"][1]["id"].clone() }))?;
+        let calls = wait_for(Duration::from_secs(10), "the launcher call", || {
+            shell_log(&mut s.client).ok().filter(|c| !c.is_empty())
+        })?;
+        assert_eq!(
+            calls
+                .iter()
+                .map(|c| (c.kind.as_str(), c.target.as_str()))
+                .collect::<Vec<_>>(),
+            [("path", "/stored/newest.png")]
+        );
+        // 3. Edits of the settings that touch the list: the order flips and the cap grows; the same three tasks stay
+        patch_application(
+            &mut s.client,
+            &json!({ "RecentTasksTrayMenuMostRecentFirst": false, "RecentTasksMaxCount": 20 }),
+        )?;
+        let flipped = wait_for(Duration::from_secs(10), "the order of the list flipped", || {
+            let now = recent_labels(s).ok()?;
+            (now.first().map(String::as_str) == Some("older.png")).then_some(now)
+        })?;
+        assert_eq!(
+            flipped,
+            ["older.png", "https://example.test/stored-link", "newest.png"]
+        );
+        // 4. The list is still the three stored tasks a moment later: nothing loaded it a second time
+        when_idle(&mut s.client)?;
+        assert_eq!(recent_labels(s)?, flipped);
+        Ok(())
+    });
+    outcome.unwrap();
+}
+
+/// Covers: [FS-16-07][F-APP-14] a start with RecentTasksSave off does not load the stored tasks: Recent items stays disabled and empty
+///
+/// Spec: `$TS` `recent-tasks-service.ts` `load`: the stored list is restored only when `recentTasksSave` is on.
+#[test]
+fn fs_16_07_a_start_with_recent_tasks_save_off_does_not_load_the_stored_tasks() {
+    let outcome = launch_with_stored_recent(false, true, |s| {
+        when_idle(&mut s.client)?;
+        // 1. The entry is listed (RecentTasksShowInTrayMenu is on) but disabled and holds no task
+        let rows = tray_rows(s)?;
+        let recent = row(&rows, "Recent items").clone();
+        assert_eq!(recent["enabled"], false, "{recent}");
+        assert_eq!(children_labels(&recent), Vec::<String>::new());
+        // 2. An edit of the settings does not bring the stored tasks back either
+        patch_application(&mut s.client, &json!({ "RecentTasksMaxCount": 20 }))?;
+        when_idle(&mut s.client)?;
+        assert_eq!(recent_labels(s)?, Vec::<String>::new());
+        Ok(())
+    });
+    outcome.unwrap();
 }
