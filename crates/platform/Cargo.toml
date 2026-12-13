@@ -58,15 +58,16 @@ objc2-foundation.workspace = true
 # D5 / ADR 0014: Apple Vision text recognition (macOS OCR, accurate level, no packs). Only the request, handler and
 # observation types are enabled; `objc2-core-foundation` is for the `CGRect` of a recognised line.
 objc2-vision = { version = "0.3", default-features = false, features = ["std", "VNRecognizeTextRequest", "VNRequest", "VNRequestHandler", "VNObservation", "VNTypes", "objc2-core-foundation"] }
-# D5 / ADR 0014: the ONNX runtime for background removal. `load-dynamic` loads `libonnxruntime.dylib` from
+# D5 / ADR 0020: the ONNX runtime for background removal. `load-dynamic` loads `libonnxruntime.dylib` from
 # `ORT_DYLIB_PATH` at run time (nothing is downloaded or linked); `coreml` is the macOS GPU provider of the `$TS` runtime
 # (`gpuProviderFor("darwin")`); `api-24` is the oldest ONNX Runtime (1.24) the runtime accepts, as the RS6 spike used.
 ort = { version = "2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "coreml", "api-24"] }
-# D5: system audio through ScreenCaptureKit (macOS 13+): the stream and its audio sample buffers. Only the types the
-# capture touches are enabled.
-objc2-screen-capture-kit = { version = "0.3", default-features = false, features = ["std"] }
-objc2-core-media = { version = "0.3", default-features = false, features = ["std"] }
-objc2-core-audio-types = { version = "0.3", default-features = false, features = ["std"] }
+# D5 / ADR 0020: system audio through ScreenCaptureKit (macOS 13+): the stream, its content filter, the audio sample
+# buffers and the completion-handler blocks. Only the types the capture touches are enabled.
+objc2-screen-capture-kit = { version = "0.3", default-features = false, features = ["std", "SCStream", "SCShareableContent", "block2", "dispatch2", "objc2-core-media"] }
+objc2-core-media = { version = "0.3", default-features = false, features = ["std", "CMBase", "CMBlockBuffer", "CMSampleBuffer", "CMTime", "objc2-core-audio-types"] }
+objc2-core-audio-types = { version = "0.3", default-features = false, features = ["std", "CoreAudioBaseTypes", "objc2"] }
+block2 = { version = "0.6", default-features = false, features = ["std"] }
 keyring = { version = "3", default-features = false, features = ["apple-native"], optional = true }
 
 [target.'cfg(target_os = "windows")'.dependencies]

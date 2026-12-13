@@ -18,11 +18,11 @@ The native `Platform` is assembled in `crates/platform/src/native/platform.rs`. 
 | tray, hotkeys, secure store (Keychain) | native | — | — | shell, workflows, upload accounts |
 | HTTP, FTP/FTPS (explicit), SFTP, SMTP, OAuth loopback, network stats | native | — | — | uploads, remote storage, network monitor |
 | printer | native (CUPS `lp`) | — | — | print |
-| **input hooks** | `Unsupported` | — | — | mouse highlighter, click-driven capture features |
+| **input hooks** | native on macOS (listen-only mouse event tap) | — | — | mouse highlighter, click-driven capture features |
 | **OS integration** (context menu, login item, file types, browser host registration) | `Unsupported` | — | — | integration feature (also not installed in the app: 02 §1 G6) |
 | **updater** | `Unsupported` | — | — | update check and install |
-| **media devices, system audio** | `Unsupported` | — | — | camera, microphone and system-audio recording |
-| **OCR, ML** | `Unsupported` | — | — | OCR, background remover, analyze image |
+| **media devices, system audio** | native on macOS (AVFoundation listing; ScreenCaptureKit audio, macOS 13+) | — | — | camera, microphone and system-audio recording |
+| **OCR, ML** | native on macOS (Apple Vision; ONNX Runtime through `ort`, library from `ORT_DYLIB_PATH`) | — | — | OCR, background remover, analyze image |
 
 Also open on macOS: implicit FTPS (the server library has no implicit mode) and every run against a real FTP, SFTP,
 SMTP or OAuth provider (`docs/plan/completion/NOT-VERIFIED.md`, C-32).
