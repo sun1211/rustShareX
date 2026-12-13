@@ -64,8 +64,8 @@ pub fn run_frame(
             followup = next;
         }
     }
-    // A running recognition keeps the window polling
-    if state.is_busy() {
+    // A running recognition or an open region overlay keeps the window polling
+    if state.needs_polling() {
         ui.ctx().request_repaint_after(BUSY_POLL);
     }
     followup

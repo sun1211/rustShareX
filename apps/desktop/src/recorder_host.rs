@@ -2,7 +2,8 @@
 //! displays) and the registration of the recorder windows (S-REC-01, S-REC-01a).
 //!
 //! Original: `ScreenRecordForm` (region pick through `RegionCaptureForm`). Ported from: `$TS` recorder windows. The
-//! hand-off of a finished file to the file task and the active-window region are listed in the B-36 handoff.
+//! active window's rectangle comes from the platform's window inspector (R-08); the hand-off of a finished file to the
+//! file task is the `recording.done` command's, not this host's (R-09).
 
 use crate::logging::Logger;
 use std::sync::Arc;
@@ -20,6 +21,7 @@ use sx_geometry::{Physical, Rect};
 use sx_platform::bundle::Platform;
 use sx_platform::capture::{DisplayCaptureRequest, ScreenCapturer};
 use sx_platform::displays::Displays;
+use sx_platform::windows::WindowInspector;
 use sx_recording_model::mac_screen::RecordingDisplay;
 use sx_shell::{Shell, ViewportKind};
 
@@ -27,6 +29,7 @@ use sx_shell::{Shell, ViewportKind};
 pub struct DesktopScreens {
     capturer: Arc<dyn ScreenCapturer>,
     displays: Arc<dyn Displays>,
+    windows: Arc<dyn WindowInspector>,
     overlay: Arc<OverlayHub>,
 }
 
@@ -36,6 +39,7 @@ impl DesktopScreens {
         Self {
             capturer: Arc::clone(&platform.capturer),
             displays: Arc::clone(&platform.displays),
+            windows: Arc::clone(&platform.windows),
             overlay,
         }
     }
@@ -67,8 +71,15 @@ impl ScreenServices for DesktopScreens {
     }
 
     fn active_window_rect(&self, _client_area: bool) -> Option<Rect<Physical>> {
-        // The window inspector is not wired here yet (B-36 handoff)
-        None
+        // No foreground window, or an inspector that cannot tell (no permission), has nothing to record: not started
+        let window = self.windows.active_window().ok().flatten()?;
+        // A minimised window has no pixels on screen to record
+        if window.is_minimized {
+            return None;
+        }
+        // The window's rectangle as it is; the recorder cuts it to the screens and to an even size (flow 11 §2)
+        // Q5: `_client_area` is ignored. macOS has no client-area query, and `$TS` records the whole window too
+        Some(window.bounds)
     }
 
     fn virtual_screen(&self) -> Rect<Physical> {
@@ -93,7 +104,7 @@ impl ScreenServices for DesktopScreens {
     }
 
     fn run_file_job(&self, _path: &str) {
-        // The finished file stays where the recorder wrote it (B-36 handoff: the file task hand-off)
+        // The finished file stays where the recorder wrote it; `recording.done` starts its file task (R-09)
     }
 }
 

@@ -41,20 +41,38 @@ fn meta_job(label: &'static str) -> CommandMeta {
     }
 }
 
-/// Counts a request to open the converter window (`VideoConverter` job).
+/// Parameters of `video_tools.open_converter`; a job carries more members than these, and they are ignored.
+#[derive(Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct OpenConverterParams {
+    /// The video the job was started with; none opens the window as it is.
+    pub file: Option<String>,
+}
+
+/// Counts a request to open the converter window (`VideoConverter` job) and names the video the job carries.
 pub struct OpenConverter;
 
 impl Command for OpenConverter {
     const ID: &'static str = "video_tools.open_converter";
-    type Params = NoParams;
+    type Params = OpenConverterParams;
     type Output = ();
 
     fn metadata() -> CommandMeta {
         CommandMeta::new("cmd.video_tools.open_converter")
     }
 
-    fn run(ctx: &mut Ctx, _p: NoParams) -> Result<(), CommandError> {
-        ctx.write::<VideoState, _>(|s| s.converter_opens = s.converter_opens.saturating_add(1))
+    fn run(ctx: &mut Ctx, p: OpenConverterParams) -> Result<(), CommandError> {
+        // An empty name is no file; a path that cannot name one is a bad request
+        let file = p.file.filter(|f| !f.is_empty());
+        // Checked before anything changes, so a refused request does not open an empty window
+        if let Some(path) = &file {
+            check_path(path)?;
+        }
+        // The window takes the file once per request: it reads the count and the file together
+        ctx.write::<VideoState, _>(|s| {
+            s.converter_opens = s.converter_opens.saturating_add(1);
+            s.converter_file = file;
+        })
     }
 }
 

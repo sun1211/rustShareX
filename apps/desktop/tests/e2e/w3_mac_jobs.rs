@@ -21,7 +21,8 @@
 use serde_json::{Value, json};
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 use sx_contracts::jobs::JobKind;
 use sx_e2e_client::failure::save_failure;
 use sx_e2e_client::harness::{screenshot_files, trigger_job, wait_for, when_idle};
@@ -29,6 +30,7 @@ use sx_e2e_client::history_fixture::{FixtureFolder, make_fixture_folder, solid_p
 use sx_e2e_client::main_window::patch_application;
 use sx_e2e_client::mock_http::MockReply;
 use sx_e2e_client::pipeline::{accelerators_of, read_clipboard, shell_log};
+use sx_e2e_client::screens::texts_in;
 use sx_e2e_client::session::{Session, SessionOptions};
 
 /// One window the fake inspector reports as active, so the window jobs have a target.
@@ -78,14 +80,19 @@ fn uploaders_document() -> String {
 
 /// The app of every job: the one-display screen, the fake window list, the custom uploader and the provider mock.
 fn options() -> SessionOptions {
+    options_with(&display_fixture("single"), FAKE_WINDOWS)
+}
+
+/// The app of a job over the screen of the layout folder `screen` and the fake window list `windows` (JSON).
+fn options_with(screen: &Path, windows: &str) -> SessionOptions {
     SessionOptions {
         app: env!("CARGO_BIN_EXE_sharex-desktop").into(),
         env: vec![
             (
                 "SHAREX_E2E_FAKE_CAPTURE".to_owned(),
-                display_fixture("single").to_string_lossy().into_owned(),
+                screen.to_string_lossy().into_owned(),
             ),
-            ("SHAREX_E2E_FAKE_WINDOWS".to_owned(), FAKE_WINDOWS.to_owned()),
+            ("SHAREX_E2E_FAKE_WINDOWS".to_owned(), windows.to_owned()),
         ],
         seed: vec![("UploadersConfig.json".to_owned(), uploaders_document())],
         mock_providers: true,
@@ -136,8 +143,17 @@ fn fixture() -> Fixture {
 
 /// Runs one job's check in a fresh app and leaves the evidence of a failure behind.
 fn in_fresh_app(test: &str, check: impl FnOnce(&mut Session, &Fixture) -> Result<(), String>) {
+    in_app(test, options(), check);
+}
+
+/// [`in_fresh_app`] over the app that `options` describe (another screen or window list).
+fn in_app(
+    test: &str,
+    options: SessionOptions,
+    check: impl FnOnce(&mut Session, &Fixture) -> Result<(), String>,
+) {
     let fixture = fixture();
-    let mut session = Session::start(&options()).expect("the app starts");
+    let mut session = Session::start(&options).expect("the app starts");
     // Settled: the start-up commands (capability table, settings, hotkeys) are done
     when_idle(&mut session.client).expect("the app is idle");
     let outcome = catch_unwind(AssertUnwindSafe(|| check(&mut session, &fixture)));
@@ -396,6 +412,105 @@ fn upload_completes(s: &mut Session, job: &str, file: Option<&Path>) -> Result<(
     Ok(())
 }
 
+/// The state of the OCR feature (`started` and `refused` counts).
+const OCR: &str = "sx_feature_tools_data::ocr::feature::OcrState";
+
+/// Drags a region over the overlay of display 1 once it accepts input (its first 500 ms are ignored).
+fn drag_region(s: &mut Session, from: (f64, f64), to: (f64, f64)) -> Result<(), String> {
+    // The overlay ignores keys and clicks for 500 ms after it appears
+    std::thread::sleep(Duration::from_millis(700));
+    s.client
+        .call(
+            "ui.drag",
+            json!({
+                "from": { "x": from.0, "y": from.1 }, "to": { "x": to.0, "y": to.1 },
+                "viewport": "region-overlay-1",
+            }),
+        )
+        .map(|_| ())
+}
+
+/// Waits until the overlay of display 1 is gone.
+fn wait_overlay_gone(s: &mut Session) -> Result<(), String> {
+    wait_for(Duration::from_secs(10), "the overlay gone", || {
+        overlay_state(s).is_none().then_some(())
+    })
+}
+
+/// The node `id` of the window `viewport` right now, `None` while the window or the node is not drawn.
+fn node_in(s: &mut Session, viewport: &str, id: &str) -> Option<Value> {
+    let tree = s.client.inspect(viewport).ok()?;
+    tree["nodes"]
+        .as_array()?
+        .iter()
+        .find(|n| n["id"].as_str() == Some(id))
+        .cloned()
+}
+
+/// The text (value, else label) of the node `id` of the window `viewport`, `None` while it is not drawn.
+fn text_in(s: &mut Session, viewport: &str, id: &str) -> Option<String> {
+    let node = node_in(s, viewport, id)?;
+    Some(
+        node["value"]
+            .as_str()
+            .or_else(|| node["label"].as_str())
+            .unwrap_or_default()
+            .to_owned(),
+    )
+}
+
+/// The OCR region job (R-03): the overlay asks for a region while no OCR window exists, and the picked region opens the OCR
+/// window with its picture (`$TS` flow 04: "region selection -> OCR").
+fn ocr_region_picked(s: &mut Session, job: &str) -> Result<(), String> {
+    fire(s, job, None)?;
+    // 1. The overlay shows and the OCR window waits for the answer: it is not there yet
+    wait_for(Duration::from_secs(15), "the overlay", || overlay_state(s))?;
+    assert!(
+        !drawn(s, "ocr"),
+        "the OCR window opened before the user chose a region"
+    );
+    // 2. The user drags 100 x 60 at (20, 20): the overlay closes and the OCR window opens on a picture
+    drag_region(s, (20.0, 20.0), (120.0, 80.0))?;
+    wait_window(s, "ocr")?;
+    wait_overlay_gone(s)?;
+    assert!(
+        node_in(s, "ocr", "s-ocr-picture").is_some(),
+        "the OCR window shows no picture frame"
+    );
+    // 3. One job was counted and none was refused (a refusal is the error toast)
+    let state = slice(s, OCR);
+    assert_eq!(
+        (state["started"].clone(), state["refused"].clone()),
+        (json!(1), json!(0)),
+        "{state}"
+    );
+    Ok(())
+}
+
+/// The runs the fake FFmpeg logged in the personal folder, one argv per run.
+fn ffmpeg_runs(personal: &Path) -> Vec<Vec<String>> {
+    let text = std::fs::read_to_string(personal.join("fake-ffmpeg.log")).unwrap_or_default();
+    // One JSON array per line; a line that is not one is skipped
+    text.lines()
+        .filter_map(|l| serde_json::from_str::<Vec<String>>(l).ok())
+        .collect()
+}
+
+/// A recorder job on the active window (R-08): the recording starts and FFmpeg crops the window's rectangle. The fake window
+/// list holds one active window, 200 x 120 at (20, 30); macOS grabs the screen and crops it (`$TS` flow 11 section 2:
+/// "Active window -> window rectangle").
+fn active_window_recording(s: &mut Session, job: &str) -> Result<(), String> {
+    recording_starts(s, job)?;
+    // The first run that reads an input is the recording (the probe and the device listing are runs too)
+    let first = ffmpeg_runs(&s.personal_folder)
+        .into_iter()
+        .find(|argv| argv.iter().any(|a| a == "-i") && !argv.iter().any(|a| a == "-list_devices"))
+        .unwrap_or_default()
+        .join(" ");
+    assert!(first.contains("crop=200:120:20:30"), "argv: {first}");
+    Ok(())
+}
+
 /// The jobs with a test in this file, and one test per job. Every job runs in its own app.
 macro_rules! ported {
     ($($test:ident: $job:literal => $check:expr;)+) => {
@@ -497,7 +612,9 @@ ported! {
     // Recording
     screen_recorder: "ScreenRecorder" => |s: &mut Session, _f: &Fixture, job| recorder_overlay_cancelled(s, job);
     screen_recorder_custom_region: "ScreenRecorderCustomRegion" => |s: &mut Session, _f: &Fixture, job| recording_starts(s, job);
+    screen_recorder_active_window: "ScreenRecorderActiveWindow" => |s: &mut Session, _f: &Fixture, job| active_window_recording(s, job);
     screen_recorder_gif: "ScreenRecorderGIF" => |s: &mut Session, _f: &Fixture, job| recorder_overlay_cancelled(s, job);
+    screen_recorder_gif_active_window: "ScreenRecorderGIFActiveWindow" => |s: &mut Session, _f: &Fixture, job| active_window_recording(s, job);
     screen_recorder_gif_custom_region: "ScreenRecorderGIFCustomRegion" => |s: &mut Session, _f: &Fixture, job| recording_starts(s, job);
     stop_screen_recording: "StopScreenRecording" => |s: &mut Session, _f: &Fixture, job| {
         recording_starts(s, "ScreenRecorderCustomRegion")?;
@@ -606,6 +723,7 @@ ported! {
     animated_gif_trimmer: "AnimatedGifTrimmer" => |s: &mut Session, _f: &Fixture, job| window(s, job, "gif-trimmer");
     // Analyze, QR and data tools
     analyze_image: "AnalyzeImage" => |s: &mut Session, _f: &Fixture, job| window(s, job, "analyze-image");
+    ocr: "OCR" => |s: &mut Session, _f: &Fixture, job| ocr_region_picked(s, job);
     qr_code: "QRCode" => |s: &mut Session, _f: &Fixture, job| window(s, job, "qr-code");
     qr_code_decode_from_screen: "QRCodeDecodeFromScreen" => |s: &mut Session, _f: &Fixture, job| window(s, job, "qr-code");
     qr_code_scan_region: "QRCodeScanRegion" => |s: &mut Session, _f: &Fixture, job| window(s, job, "qr-code");
@@ -688,16 +806,8 @@ const NOT_PORTED: &[(&str, &str)] = &[
         "the fake capture cannot capture a window: the capture ends with error.capture",
     ),
     (
-        "ScreenRecorderActiveWindow",
-        "the recorder cannot record the fake active window: it answers not started",
-    ),
-    (
         "StartScreenRecorder",
         "without a last region the recorder answers not started; $TS falls back to the custom region",
-    ),
-    (
-        "ScreenRecorderGIFActiveWindow",
-        "the recorder cannot record the fake active window: it answers not started",
     ),
     (
         "StartScreenRecorderGIF",
@@ -706,10 +816,6 @@ const NOT_PORTED: &[(&str, &str)] = &[
     (
         "PinToScreenFromScreen",
         "the app panics intermittently with the region overlay of this job (egui: the user callback was never called)",
-    ),
-    (
-        "OCR",
-        "the OCR region source is not wired (NoRegion): the job opens nothing",
     ),
     (
         "StripMetadata",
@@ -748,4 +854,318 @@ fn the_table_covers_every_job_but_none() {
     // A job in both lists, or in neither, shows up as a difference
     assert_eq!(listed, expected);
     assert_eq!(listed.len(), 81);
+}
+
+/// Covers: [MAC-39][F-T-10] R-03: the OCR region job leaves the app answering while the overlay waits for the user (the overlay
+/// is drawn by the UI thread, so a pick that waited on it would freeze the control channel too); Escape ends the job quietly
+/// and a second start works
+#[test]
+fn the_ocr_region_job_keeps_the_app_answering_until_the_user_decides() {
+    in_fresh_app(
+        "the_ocr_region_job_keeps_the_app_answering_until_the_user_decides",
+        |s, _f| {
+            fire(s, "OCR", None)?;
+            wait_for(Duration::from_secs(15), "the overlay", || overlay_state(s))?;
+            // 1. Two seconds without an answer: the control channel keeps answering, the overlay stays and no window opens
+            let begin = Instant::now();
+            let mut probes = 0;
+            // One probe per 100 ms: `state.inspect` is answered by the frames of the UI thread
+            while begin.elapsed() < Duration::from_secs(2) {
+                let state = s.client.call("state.inspect", json!({}))?;
+                assert!(
+                    state["slices"].is_object(),
+                    "state.inspect gave no slices: {state}"
+                );
+                assert!(
+                    overlay_state(s).is_some(),
+                    "the overlay went away before the user decided"
+                );
+                assert!(!drawn(s, "ocr"), "the OCR window opened before the user decided");
+                probes += 1;
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            assert!(probes >= 10, "only {probes} probes were answered in two seconds");
+            // 2. Escape cancels: the overlay goes, no OCR window opens and nothing was refused
+            s.client.call(
+                "ui.key",
+                json!({ "key": "Escape", "viewport": "region-overlay-1" }),
+            )?;
+            wait_overlay_gone(s)?;
+            assert!(!drawn(s, "ocr"), "a cancelled region opened the OCR window");
+            let state = slice(s, OCR);
+            assert_eq!(
+                (state["started"].clone(), state["refused"].clone()),
+                (json!(1), json!(0)),
+                "{state}"
+            );
+            // 3. A second start works: the overlay shows again
+            fire(s, "OCR", None)?;
+            wait_for(Duration::from_secs(15), "the second overlay", || overlay_state(s))?;
+            std::thread::sleep(Duration::from_millis(700));
+            s.client.call(
+                "ui.key",
+                json!({ "key": "Escape", "viewport": "region-overlay-1" }),
+            )?;
+            wait_overlay_gone(s)?;
+            assert!(!drawn(s, "ocr"));
+            Ok(())
+        },
+    );
+}
+
+/// Covers: [MAC-39][F-REC-01] R-08: with no active window the recorder answers not started and writes no file
+#[test]
+fn a_recording_of_the_active_window_without_one_answers_not_started() {
+    let options = options_with(&display_fixture("single"), r#"{"windows":[]}"#);
+    in_app(
+        "a_recording_of_the_active_window_without_one_answers_not_started",
+        options,
+        |s, _f| {
+            fire(s, "ScreenRecorderActiveWindow", None)?;
+            // The recorder says it did not start, and is not running
+            wait_for(Duration::from_secs(15), "the recorder not started", || {
+                let state = slice(s, RECORDING);
+                (state["running"] == false && state["notStarted"] == 1).then_some(())
+            })?;
+            // No file and no capture run of FFmpeg (the probe and the listings are not recordings)
+            assert!(
+                media_files(&s.personal_folder).is_empty(),
+                "{:?}",
+                media_files(&s.personal_folder)
+            );
+            let recordings = ffmpeg_runs(&s.personal_folder)
+                .into_iter()
+                .filter(|argv| argv.iter().any(|a| a == "-i") && !argv.iter().any(|a| a == "-list_devices"))
+                .count();
+            assert_eq!(recordings, 0, "FFmpeg recorded without a window");
+            Ok(())
+        },
+    );
+}
+
+/// A layout folder with one 300 x 300 display that shows the QR code of `text` (200 x 200) on a white screen, centred.
+fn qr_screen(text: &str) -> Result<sx_e2e_client::history_fixture::FixtureFolder, String> {
+    // The code as the QR tool draws it: RGBA pixels
+    let code = sx_tools_data::qr::generate_qr_code(text, 200).ok_or("the QR generator made no code")?;
+    let side = 300usize;
+    // A white screen, the code pasted at (50, 50) row by row
+    let mut screen = vec![255u8; side * side * 4];
+    // One row of the code per iteration
+    for row in 0..code.height as usize {
+        let from = row * code.width as usize * 4;
+        let to = ((50 + row) * side + 50) * 4;
+        screen[to..to + code.width as usize * 4]
+            .copy_from_slice(&code.data[from..from + code.width as usize * 4]);
+    }
+    let picture = sx_raster::RgbaImage::new(side as u32, side as u32, screen).map_err(|e| e.to_string())?;
+    let png = sx_codecs::encode_png(&picture, &sx_codecs::PngOptions::default())
+        .map_err(|e| format!("{e:?}"))?
+        .bytes
+        .ok_or("no PNG bytes")?;
+    let folder = make_fixture_folder("mac-jobs-qr")?;
+    std::fs::write(folder.folder.join("display-1.png"), png).map_err(|e| e.to_string())?;
+    // One display at the origin, scale 1
+    let bounds = json!({ "x": 0, "y": 0, "width": side, "height": side });
+    let layout = json!({ "displays": [{
+        "id": "1", "name": "QR", "bounds": bounds, "workArea": bounds,
+        "scaleFactor": 1, "isPrimary": true, "image": "display-1.png",
+    }] });
+    std::fs::write(folder.folder.join("layout.json"), layout.to_string()).map_err(|e| e.to_string())?;
+    Ok(folder)
+}
+
+/// Covers: [MAC-39][F-T-11] R-03: `QRCodeScanRegion` opens the QR window in region-scan mode; the picked region's code is
+/// decoded into the window
+#[test]
+fn qr_code_scan_region_decodes_a_drawn_code_in_the_picked_region() {
+    let text = "https://example.test/qr-region?id=42";
+    let screen = qr_screen(text).expect("the QR screen");
+    let options = options_with(&screen.folder, FAKE_WINDOWS);
+    in_app(
+        "qr_code_scan_region_decodes_a_drawn_code_in_the_picked_region",
+        options,
+        |s, _f| {
+            // 1. The job opens the window and the overlay; nothing is decoded before the user picks
+            fire(s, "QRCodeScanRegion", None)?;
+            wait_window(s, "qr-code")?;
+            wait_for(Duration::from_secs(15), "the overlay", || overlay_state(s))?;
+            assert_eq!(text_in(s, "qr-code", "s-qr-content").unwrap_or_default(), "");
+            // 2. The user drags a region around the code: its text appears in the window
+            drag_region(s, (40.0, 40.0), (260.0, 260.0))?;
+            wait_for(Duration::from_secs(20), "the decoded text", || {
+                text_in(s, "qr-code", "s-qr-content").filter(|shown| shown == text)
+            })
+            .map_err(|e| format!("{e}: shows {:?}", text_in(s, "qr-code", "s-qr-content")))?;
+            wait_overlay_gone(s)?;
+            Ok(())
+        },
+    );
+}
+
+/// Covers: [MAC-39][F-T-12] R-03: Analyze image captures a region itself through the overlay (the window names the picture)
+#[test]
+fn analyze_image_captures_a_region_through_the_overlay() {
+    in_fresh_app("analyze_image_captures_a_region_through_the_overlay", |s, _f| {
+        window(s, "AnalyzeImage", "analyze-image")?;
+        // 1. The Region button asks for a region: the overlay shows while the window keeps answering
+        s.client.call(
+            "ui.clickId",
+            json!({ "id": "s-ai-region", "viewport": "analyze-image" }),
+        )?;
+        wait_for(Duration::from_secs(15), "the overlay", || overlay_state(s))?;
+        // 2. The user drags a region: the window names its picture "Captured region"
+        drag_region(s, (20.0, 20.0), (120.0, 80.0))?;
+        wait_for(Duration::from_secs(20), "the region's picture", || {
+            let tree = s.client.inspect("analyze-image").ok()?;
+            texts_in(&tree)
+                .iter()
+                .any(|t| t == "Captured region")
+                .then_some(())
+        })?;
+        wait_overlay_gone(s)?;
+        Ok(())
+    });
+}
+
+/// The FFmpeg of the machine, `None` when none runs (the video tools use the real one, as `video_tools.rs` does).
+fn real_ffmpeg() -> Option<PathBuf> {
+    let found = [
+        "/opt/homebrew/bin/ffmpeg",
+        "/usr/local/bin/ffmpeg",
+        "/usr/bin/ffmpeg",
+    ]
+    .iter()
+    .map(PathBuf::from)
+    .find(|p| p.exists());
+    // A candidate that does not run is no FFmpeg
+    found.filter(|p| {
+        Command::new(p)
+            .arg("-version")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .is_ok_and(|s| s.success())
+    })
+}
+
+/// A 2-second clip (video or GIF, by the extension of `path`) made by FFmpeg's test source.
+fn make_clip(program: &Path, path: &Path) -> Result<(), String> {
+    let made = Command::new(program)
+        .args([
+            "-y",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=size=32x32:rate=10",
+            "-t",
+            "2",
+        ])
+        .args(["-pix_fmt", "yuv420p"])
+        .arg(path)
+        .status()
+        .map_err(|e| e.to_string())?;
+    // FFmpeg must have written the clip
+    if made.success() {
+        Ok(())
+    } else {
+        Err(format!("FFmpeg made no clip at {}", path.display()))
+    }
+}
+
+/// Covers: [MAC-39][F-T-18] R-10: `VideoTrimmer` carries a file: a missing one opens the window in the unreadable state, a
+/// readable one shows that file and its length (2 s)
+#[test]
+fn the_video_trimmer_job_opens_the_window_on_its_file_and_length() {
+    // Without FFmpeg no clip can be made or read
+    let Some(program) = real_ffmpeg() else {
+        eprintln!("skipped: no FFmpeg installed");
+        return;
+    };
+    in_fresh_app(
+        "the_video_trimmer_job_opens_the_window_on_its_file_and_length",
+        |s, f| {
+            let folder = f.picture.parent().expect("the fixture folder").to_path_buf();
+            let video = folder.join("clip.mp4");
+            make_clip(&program, &video)?;
+            // 1. A file that is not there: the window opens and says the video could not be read
+            fire(s, "VideoTrimmer", Some(&folder.join("gone.mp4")))?;
+            wait_window(s, "video-trimmer")?;
+            wait_for(Duration::from_secs(20), "the unreadable status", || {
+                text_in(s, "video-trimmer", "vt-status").filter(|t| t == "The video could not be read.")
+            })
+            .map_err(|e| format!("{e}: shows {:?}", text_in(s, "video-trimmer", "vt-status")))?;
+            // 2. A readable file: the window shows its path and its 2 s length
+            fire(s, "VideoTrimmer", Some(&video))?;
+            wait_for(Duration::from_secs(20), "the file", || {
+                text_in(s, "video-trimmer", "vt-file").filter(|t| *t == video.to_string_lossy())
+            })
+            .map_err(|e| format!("{e}: shows {:?}", text_in(s, "video-trimmer", "vt-file")))?;
+            wait_for(Duration::from_secs(20), "the length", || {
+                text_in(s, "video-trimmer", "vt-duration").filter(|t| t.starts_with("Duration: 00:02"))
+            })
+            .map_err(|e| format!("{e}: shows {:?}", text_in(s, "video-trimmer", "vt-duration")))?;
+            Ok(())
+        },
+    );
+}
+
+/// Covers: [MAC-39][F-T-19] R-10: `AnimatedGifTrimmer` carries a file: a missing one opens the window in the invalid state, a
+/// readable one shows that file and its length (2 s)
+#[test]
+fn the_gif_trimmer_job_opens_the_window_on_its_file_and_length() {
+    // Without FFmpeg no GIF can be made
+    let Some(program) = real_ffmpeg() else {
+        eprintln!("skipped: no FFmpeg installed");
+        return;
+    };
+    in_fresh_app(
+        "the_gif_trimmer_job_opens_the_window_on_its_file_and_length",
+        |s, f| {
+            let folder = f.picture.parent().expect("the fixture folder").to_path_buf();
+            let gif = folder.join("clip.gif");
+            make_clip(&program, &gif)?;
+            // 1. A file that is not there: the window opens and says it is not a valid animated GIF
+            fire(s, "AnimatedGifTrimmer", Some(&folder.join("gone.gif")))?;
+            wait_window(s, "gif-trimmer")?;
+            wait_for(Duration::from_secs(20), "the invalid status", || {
+                text_in(s, "gif-trimmer", "gt-status").filter(|t| t == "This is not a valid animated GIF.")
+            })
+            .map_err(|e| format!("{e}: shows {:?}", text_in(s, "gif-trimmer", "gt-status")))?;
+            // 2. A readable file: the window shows its path and its 2 s length
+            fire(s, "AnimatedGifTrimmer", Some(&gif))?;
+            wait_for(Duration::from_secs(20), "the file", || {
+                text_in(s, "gif-trimmer", "gt-file").filter(|t| *t == gif.to_string_lossy())
+            })
+            .map_err(|e| format!("{e}: shows {:?}", text_in(s, "gif-trimmer", "gt-file")))?;
+            wait_for(Duration::from_secs(20), "the length", || {
+                text_in(s, "gif-trimmer", "gt-duration").filter(|t| t.starts_with("Duration: 00:02"))
+            })
+            .map_err(|e| format!("{e}: shows {:?}", text_in(s, "gif-trimmer", "gt-duration")))?;
+            Ok(())
+        },
+    );
+}
+
+/// Covers: [MAC-39][F-T-16] R-10: `VideoConverter` carries a file: the window's input box holds it, a job without a file
+/// leaves an open window as it is
+#[test]
+fn the_video_converter_job_opens_the_window_on_its_file() {
+    in_fresh_app("the_video_converter_job_opens_the_window_on_its_file", |s, f| {
+        let folder = f.picture.parent().expect("the fixture folder").to_path_buf();
+        // The converter takes the path as it is (no probe), so any file serves
+        let clip = folder.join("clip.mp4");
+        std::fs::write(&clip, b"not a real video").map_err(|e| e.to_string())?;
+        // 1. A job without a file: the window opens with an empty input
+        window(s, "VideoConverter", "video-converter")?;
+        assert_eq!(text_in(s, "video-converter", "vc-input").unwrap_or_default(), "");
+        // 2. A job with a file: the input box holds that file
+        fire(s, "VideoConverter", Some(&clip))?;
+        wait_for(Duration::from_secs(20), "the file", || {
+            text_in(s, "video-converter", "vc-input").filter(|t| *t == clip.to_string_lossy())
+        })
+        .map_err(|e| format!("{e}: shows {:?}", text_in(s, "video-converter", "vc-input")))?;
+        Ok(())
+    });
 }

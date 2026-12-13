@@ -97,6 +97,9 @@ pub struct VideoState {
     pub thumbnailer: JobView,
     /// How often the converter window was asked to open (a job or the menu).
     pub converter_opens: u64,
+    /// The video the newest open request named (a path is user content, so it stays out of `state.inspect`).
+    #[serde(skip)]
+    pub converter_file: Option<String>,
     /// How often the thumbnailer window was asked to open.
     pub thumbnailer_opens: u64,
 }

@@ -176,20 +176,40 @@ impl Outcome {
     }
 }
 
-/// Counts a request to open the trimmer window (`AnimatedGifTrimmer` job).
+/// Parameters of `gif_tools.open_window`; a job carries more members than these, and they are ignored.
+#[derive(Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct OpenWindowParams {
+    /// The GIF the job was started with; none opens the window empty.
+    pub file: Option<String>,
+}
+
+/// Counts a request to open the trimmer window (`AnimatedGifTrimmer` job) and loads the GIF the job carries.
 pub struct OpenWindow;
 
 impl Command for OpenWindow {
     const ID: &'static str = "gif_tools.open_window";
-    type Params = NoParams;
+    type Params = OpenWindowParams;
     type Output = ();
 
     fn metadata() -> CommandMeta {
         meta("cmd.gif_tools.open_window")
     }
 
-    fn run(ctx: &mut Ctx, _p: NoParams) -> Result<(), CommandError> {
-        ctx.write::<GifState, _>(|s| s.window_opens = s.window_opens.saturating_add(1))
+    fn run(ctx: &mut Ctx, p: OpenWindowParams) -> Result<(), CommandError> {
+        ctx.write::<GifState, _>(|s| s.window_opens = s.window_opens.saturating_add(1))?;
+        // A job without a file (a hotkey) opens the window empty
+        let Some(path) = p.file.filter(|f| !f.is_empty()) else {
+            return Ok(());
+        };
+        // A path that cannot name a GIF is a bad request, as for the task menu's open
+        check_path(&path, "path")?;
+        // A cut in progress keeps its GIF: the window still opens, the new file is not loaded over it
+        if state(ctx)?.trimming {
+            return Ok(());
+        }
+        // Original: `AnimatedGifTrimmerForm` with the job's input; the same load as the task menu's Trim GIF
+        begin_open(ctx, path)
     }
 }
 
@@ -231,33 +251,38 @@ impl Command for Open {
 
     fn run(ctx: &mut Ctx, p: OpenParams) -> Result<(), CommandError> {
         check_path(&p.path, "path")?;
-        let env = env(ctx)?;
         // A cut in progress keeps its GIF.
         if state(ctx)?.trimming {
             return Err(CommandError::InvalidParams("running".to_owned()));
         }
-        let generation = state(ctx)?.generation.saturating_add(1);
-        ctx.write::<GifState, _>(|s| s.generation = generation)?;
-        let path = p.path;
-        let answer = move |path: &str, message: Option<String>| CommandRequest {
-            id: "gif_tools.opened".into(),
-            params: json!({ "generation": generation, "path": path, "message": message }),
-        };
-        let failed = answer("", Some(super::NOT_A_GIF.to_owned()));
-        ctx.request_job(JobSpec {
-            pool: Pool::Io,
-            key: Some(JobKey("gif_tools.open".to_owned())),
-            group: None,
-            name: "gif_tools.open",
-            // The job reads the file; the answer carries the message when it failed.
-            run: Box::new(move |_job| match load(&env, &path) {
-                Ok(_) => answer(&path, None),
-                Err(message) => answer(&path, Some(message)),
-            }),
-            failure: failed,
-        });
-        Ok(())
+        begin_open(ctx, p.path)
     }
+}
+
+/// Starts reading the GIF at `path` (already checked): the job answers with `gif_tools.opened`. Shared by the open
+/// command and the window job that carries a file.
+fn begin_open(ctx: &mut Ctx, path: String) -> Result<(), CommandError> {
+    let env = env(ctx)?;
+    let generation = state(ctx)?.generation.saturating_add(1);
+    ctx.write::<GifState, _>(|s| s.generation = generation)?;
+    let answer = move |path: &str, message: Option<String>| CommandRequest {
+        id: "gif_tools.opened".into(),
+        params: json!({ "generation": generation, "path": path, "message": message }),
+    };
+    let failed = answer("", Some(super::NOT_A_GIF.to_owned()));
+    ctx.request_job(JobSpec {
+        pool: Pool::Io,
+        key: Some(JobKey("gif_tools.open".to_owned())),
+        group: None,
+        name: "gif_tools.open",
+        // The job reads the file; the answer carries the message when it failed.
+        run: Box::new(move |_job| match load(&env, &path) {
+            Ok(_) => answer(&path, None),
+            Err(message) => answer(&path, Some(message)),
+        }),
+        failure: failed,
+    });
+    Ok(())
 }
 
 /// The open answer.

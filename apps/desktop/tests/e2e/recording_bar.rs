@@ -11,6 +11,8 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::Duration;
 use sx_e2e_client::harness::{trigger_job, wait_for, when_idle};
+use sx_e2e_client::main_window::tasks_of;
+use sx_e2e_client::pipeline::{close_pipeline_windows, wait_for_dialog};
 use sx_e2e_client::session::{FileSession, Session, SessionOptions, run_test};
 
 static APP: FileSession = OnceLock::new();
@@ -460,6 +462,95 @@ fn abort_removes_the_recording_and_closes_the_bar() {
             media_files(&personal, since).is_empty(),
             "an aborted recording leaves a file"
         );
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// The task settings of a recording that asks for the after-capture window when it ends.
+fn settings_with_window() -> Value {
+    let mut with_window = settings();
+    with_window["AfterCaptureJob"] = json!("ShowAfterCaptureWindow, SaveImageToFile");
+    with_window
+}
+
+/// Records with the window flag on and presses Stop: returns the tree of the after-capture window once it draws.
+fn record_until_the_window(s: &mut Session) -> Result<Value, String> {
+    start_with(s, settings_with_window())?;
+    click_bar(s, "rec-stop")?;
+    wait_for_dialog(&mut s.client, "after-capture", "s-pipe-after-continue")
+}
+
+/// Covers: [F-REC-22][S-PIPE-01] R-09: a finished recording whose run asks for the after-capture window shows it; Continue with a
+/// new name renames the file, and Cancel leaves the file where it is and starts no task
+#[test]
+fn a_finished_recording_shows_the_after_capture_window_and_its_answer_decides_the_file() {
+    // A failed case poisons the lock; the next one still runs
+    let _turn = ONE_AT_A_TIME
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    run_test(&APP, &options(), "recording_bar", "review", |s| {
+        let personal = s.personal_folder.clone();
+        let since = std::time::SystemTime::now();
+        close_pipeline_windows(&mut s.client)?;
+        let rows_before = tasks_of(&mut s.client)?.len();
+        // 1. The window opens on the recording with its own name; the file is on disk under that name and nothing ran yet
+        let tree = record_until_the_window(s)?;
+        let name = tree["nodes"]
+            .as_array()
+            .and_then(|n| n.iter().find(|n| n["id"].as_str() == Some("s-pipe-after-name")))
+            .and_then(|n| n["value"].as_str())
+            .unwrap_or_default()
+            .to_owned();
+        assert!(
+            name.starts_with("ScreenRecording-"),
+            "the window shows the name {name:?}"
+        );
+        let own = wait_for(Duration::from_secs(20), "the recorded file", || {
+            Some(media_files(&personal, since)).filter(|f| !f.is_empty())
+        })?;
+        assert_eq!(own.len(), 1, "files: {own:?}");
+        assert_eq!(own[0].file_stem().and_then(|n| n.to_str()), Some(name.as_str()));
+        // 2. Continue with a new name renames the file: the old name is gone, the typed one is there
+        sx_e2e_client::editor::fill(&mut s.client, "after-capture", "s-pipe-after-name", "Holiday")?;
+        s.client.call(
+            "ui.clickId",
+            json!({ "viewport": "after-capture", "id": "s-pipe-after-continue" }),
+        )?;
+        wait_for(Duration::from_secs(20), "the renamed file", || {
+            media_files(&personal, since)
+                .iter()
+                .any(|f| f.file_name().and_then(|n| n.to_str()) == Some("Holiday.mp4"))
+                .then_some(())
+        })?;
+        assert!(!own[0].exists(), "the old name is still there: {:?}", own[0]);
+        when_idle(&mut s.client)?;
+        // 3. The next recording asks again; Cancel leaves its file in place and starts no task
+        let rows_after_first = tasks_of(&mut s.client)?.len();
+        record_until_the_window(s)?;
+        let second = wait_for(Duration::from_secs(20), "the second recorded file", || {
+            Some(media_files(&personal, since))
+                .map(|files| {
+                    files
+                        .into_iter()
+                        .filter(|f| f.file_name().and_then(|n| n.to_str()) != Some("Holiday.mp4"))
+                        .collect::<Vec<_>>()
+                })
+                .filter(|files| !files.is_empty())
+        })?;
+        s.client.call(
+            "ui.clickId",
+            json!({ "viewport": "after-capture", "id": "s-pipe-after-cancel" }),
+        )?;
+        when_idle(&mut s.client)?;
+        assert!(second[0].exists(), "Cancel removed the recording {:?}", second[0]);
+        assert_eq!(
+            tasks_of(&mut s.client)?.len(),
+            rows_after_first,
+            "Cancel started a task"
+        );
+        // The first answer's task is the only one this case added
+        assert_eq!(rows_after_first, rows_before + 1, "the Continue task is missing");
         Ok(())
     })
     .unwrap();

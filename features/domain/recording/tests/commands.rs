@@ -18,7 +18,9 @@ use sx_feature_recording::settings::RecordingSettings;
 use sx_feature_recording::{Recording, ffmpeg::source::Arch};
 use sx_geometry::{Physical, Rect};
 use sx_kernel::testing::{TestKernel, fake_platform};
-use sx_kernel::{Feature, FeatureKind, InstallError, Installer, KernelBuilder};
+use sx_kernel::{
+    Command, CommandError, CommandMeta, Ctx, Feature, FeatureKind, InstallError, Installer, KernelBuilder,
+};
 use sx_platform::error::{PlatformError, PlatformResult};
 use sx_platform::fake::MemoryFileSystem;
 use sx_platform::fs::FileSystem;
@@ -90,6 +92,11 @@ impl ProcessRunner for Runner {
             let out = request.args.last().cloned().unwrap_or_default();
             self.fs.seed(Path::new(&out), b"video");
             let concat = request.args.iter().any(|a| a == "concat");
+            // The second pass of a GIF reads the recorded file (an absolute `-i`) and ends by itself, like a concat
+            let encode = request
+                .args
+                .windows(2)
+                .any(|w| w[0] == "-i" && w[1].starts_with('/'));
             // A concat prints no frame
             if !concat {
                 lines.push_back(OutputLine {
@@ -101,7 +108,7 @@ impl ProcessRunner for Runner {
             // A concat ends by itself, a capture waits for `q`
             return Ok(Box::new(Fake {
                 probe,
-                quit: Arc::new(AtomicBool::new(concat)),
+                quit: Arc::new(AtomicBool::new(concat || encode)),
                 lines,
             }));
         }
@@ -167,6 +174,47 @@ impl Feature for Files {
     }
 }
 
+/// What `tasks.start_file` received (the tasks feature is not part of this kernel).
+#[derive(Clone, Default, serde::Serialize)]
+struct StartFileCalls {
+    calls: Vec<serde_json::Value>,
+}
+
+/// Stands in for the tasks feature's `tasks.start_file`: it only records its params.
+struct StartFileProbe;
+
+impl Command for StartFileProbe {
+    const ID: &'static str = "tasks.start_file";
+    type Params = serde_json::Value;
+    type Output = ();
+    fn metadata() -> CommandMeta {
+        CommandMeta {
+            origins: &Origin::ALL,
+            reaction_safe: true,
+            ..CommandMeta::new("cmd.tasks.start_file")
+        }
+    }
+    fn run(ctx: &mut Ctx, p: serde_json::Value) -> Result<(), CommandError> {
+        ctx.write::<StartFileCalls, _>(|r| r.calls.push(p))
+    }
+}
+
+impl Feature for StartFileProbe {
+    fn id(&self) -> &'static str {
+        "start-file-probe"
+    }
+    fn kind(&self) -> FeatureKind {
+        FeatureKind::Domain
+    }
+    fn requires(&self) -> &'static [&'static str] {
+        &[]
+    }
+    fn install(&self, ins: &mut Installer) -> Result<(), InstallError> {
+        ins.slice(true, StartFileCalls::default())?;
+        ins.command::<StartFileProbe>()
+    }
+}
+
 struct Rig {
     k: TestKernel,
     files: Files,
@@ -198,10 +246,15 @@ fn rig(region: Option<Rect<Physical>>, ffmpeg: bool) -> Rig {
     );
     let recorder = recording.recorder();
     let files = Files::default();
-    let k = TestKernel::with(KernelBuilder::new().add(files.clone()).add(recording))
-        .platform(platform)
-        .start()
-        .unwrap();
+    let k = TestKernel::with(
+        KernelBuilder::new()
+            .add(files.clone())
+            .add(StartFileProbe)
+            .add(recording),
+    )
+    .platform(platform)
+    .start()
+    .unwrap();
     Rig {
         k,
         files,
@@ -386,4 +439,83 @@ fn settings_read_defaults_bounds_and_the_after_capture_flag() {
     assert!(set.after_capture_window);
     assert_eq!(set.custom_region, Some(Rect::new(1.0, 2.0, 30.0, 40.0)));
     assert!(!RecordingSettings::from_json(&json!(null)).after_capture_window);
+}
+
+/// The settings of a run whose task settings ask for the after-capture window.
+fn settings_with_window() -> serde_json::Value {
+    let mut s = settings();
+    s["AfterCaptureJob"] = json!("CopyImageToClipboard, ShowAfterCaptureWindow");
+    s
+}
+
+/// What `tasks.start_file` received so far.
+fn start_file_calls(r: &Rig) -> Vec<serde_json::Value> {
+    r.k.view().get::<StartFileCalls>().unwrap().calls.clone()
+}
+
+/// Records one run of `job` with `settings` until stop and waits for the hand-over to settle.
+fn record_once(r: &mut Rig, job: &str, settings: serde_json::Value) {
+    r.k.dispatch_as(Origin::Job, job, json!({ "taskSettings": settings }))
+        .unwrap();
+    until("recording", || r.recorder.state() == RecorderState::Recording);
+    r.k.dispatch_as(Origin::Ui, "recording.stop", json!({})).unwrap();
+    r.k.settle().unwrap();
+}
+
+/// Covers: [F-REC-22] R-09 rows "flag set -> `tasks.start_file { path, review: true }` instead of the `FileCaptured` event" and
+/// "flag off -> as before" (and the request of one run never reaches the next)
+#[test]
+fn a_run_that_asks_for_the_window_starts_the_file_task_with_review_and_the_next_run_does_not() {
+    let mut r = rig(region(), true);
+    // 1. The flag is set: the file task starts with `review`, and no `FileCaptured` event is sent for it
+    record_once(&mut r, "recording.screen", settings_with_window());
+    let calls = start_file_calls(&r);
+    assert_eq!(calls.len(), 1, "{calls:?}");
+    assert_eq!(calls[0]["review"], json!(true));
+    assert!(
+        calls[0]["path"]
+            .as_str()
+            .unwrap()
+            .ends_with("/ScreenRecording-1.mp4"),
+        "{calls:?}"
+    );
+    assert!(calls[0]["task"].as_u64().unwrap() >= 1);
+    assert!(
+        r.files.0.lock().unwrap().is_empty(),
+        "no FileCaptured for a reviewed run"
+    );
+    assert_eq!(state(&r).finished, 1);
+    // 2. The next run has no flag: the old hand-over (the event) and no second `tasks.start_file`
+    record_once(&mut r, "recording.screen", settings());
+    let seen = r.files.0.lock().unwrap().clone();
+    assert_eq!(seen.len(), 1, "{seen:?}");
+    assert!(seen[0].1.ends_with("/ScreenRecording-2.mp4"), "{seen:?}");
+    assert_eq!(
+        start_file_calls(&r).len(),
+        1,
+        "the review request leaked into the next run"
+    );
+    assert_eq!(state(&r).finished, 2);
+}
+
+/// Covers: [F-REC-22] R-09 row "GIF recording -> same"
+#[test]
+fn a_gif_run_that_asks_for_the_window_starts_the_file_task_with_review_on_the_gif() {
+    let mut r = rig(region(), true);
+    record_once(&mut r, "recording.gif", settings_with_window());
+    let calls = start_file_calls(&r);
+    assert_eq!(calls.len(), 1, "{calls:?}");
+    assert_eq!(calls[0]["review"], json!(true));
+    assert!(
+        calls[0]["path"]
+            .as_str()
+            .unwrap()
+            .ends_with("/ScreenRecording-1.gif"),
+        "{calls:?}"
+    );
+    assert!(r.files.0.lock().unwrap().is_empty());
+    // Without the flag the GIF goes the old way
+    record_once(&mut r, "recording.gif", settings());
+    assert_eq!(r.files.0.lock().unwrap().len(), 1);
+    assert_eq!(start_file_calls(&r).len(), 1);
 }

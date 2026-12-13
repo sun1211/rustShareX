@@ -405,6 +405,10 @@ pub struct StartFileParams {
     /// about the whole batch first and starts the others when it is accepted.
     #[serde(default)]
     pub batch: Vec<String>,
+    /// The file is a finished recording whose run asked for the after-capture window: the task opens it first, renames
+    /// the file when the user typed a name and plans its work with the flags the user chose (flow 11 section 6).
+    #[serde(default)]
+    pub review: bool,
 }
 
 command!(
@@ -428,6 +432,10 @@ command!(
         if !p.batch.is_empty() {
             payload.insert("batch".to_owned(), json!(p.batch));
         }
+        // The after-capture window's step reads this to treat the task's file as a recording, not a picture
+        if p.review {
+            payload.insert("review".to_owned(), json!(true));
+        }
         let payload = if payload.is_empty() {
             Value::Null
         } else {
@@ -443,8 +451,8 @@ command!(
                     plan: Plan::Named {
                         // An uploaded file runs the upload alone; a captured file follows the flags
                         name: if p.upload { PLAN_UPLOAD_FILE } else { PLAN_FILE }.to_owned(),
-                        // The planner puts the batch's question in front of the upload
-                        input: json!({ "path": p.path, "batch": !p.batch.is_empty() }),
+                        // The planner puts the batch's question in front of the upload, and the window in front of all
+                        input: json!({ "path": p.path, "batch": !p.batch.is_empty(), "review": p.review }),
                     },
                     file_path: Some(p.path.clone()),
                     volatile: false,

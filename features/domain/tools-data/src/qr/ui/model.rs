@@ -5,6 +5,7 @@ use crate::data_tools::{DataTools, Tool};
 use crate::qr::service::QrGenerated;
 use egui::{ColorImage, Context, TextureHandle, TextureOptions};
 use std::sync::Arc;
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use sx_contracts::message::MessageArg;
 use sx_kernel::i18n::I18n;
 use sx_tools_data::qr::{QrStatusKey, ScanDescription};
@@ -69,6 +70,8 @@ pub struct QrState {
     status: Option<Status>,
     generated_for: Option<(String, i64)>,
     shown: Option<Shown>,
+    /// The region scan the overlay is picking for; the answer is what it read, `None` for a cancel.
+    scanning: Option<Receiver<Option<ScanDescription>>>,
 }
 
 /// Whether a status is an error of the generator (the only statuses a new code clears).
@@ -98,7 +101,13 @@ impl QrState {
             status: None,
             generated_for: None,
             shown: None,
+            scanning: None,
         }
+    }
+
+    /// Whether the window waits for the region overlay and must look for its answer.
+    pub fn is_scanning(&self) -> bool {
+        self.scanning.is_some()
     }
 
     /// Whether the window is wanted.
@@ -134,6 +143,7 @@ impl QrState {
         if self.seen == 0 {
             return;
         }
+        // A region still being picked has no window to arrive in: the new state starts without it
         *self = Self {
             shown: None,
             ..Self::new(self.tools.clone())
@@ -180,9 +190,39 @@ impl QrState {
         self.apply_scan(result);
     }
 
+    /// Opens the region overlay on a worker thread: it waits for the user and the UI thread draws it, so the window must
+    /// not wait for it (R-03). The answer is taken by `poll`.
     fn scan_region(&mut self) {
-        let result = self.tools.qr().scan_region();
+        // One selection at a time: a second request while the overlay is up would only replace the first
+        if self.scanning.is_some() {
+            return;
+        }
+        let (sender, receiver) = channel();
+        self.scanning = Some(receiver);
+        let qr = self.tools.qr().clone();
+        std::thread::spawn(move || {
+            // A cancelled overlay answers `None` and changes nothing
+            let _ = sender.send(qr.scan_region());
+        });
+    }
+
+    /// Takes the answer of the region overlay: what the picked region held replaces the content.
+    pub fn poll(&mut self) {
+        // No overlay is up
+        let Some(receiver) = self.scanning.as_ref() else {
+            return;
+        };
+        // A finished scan hands over its result; an empty channel keeps waiting
+        let result = match receiver.try_recv() {
+            Ok(result) => result,
+            // The user is still choosing
+            Err(TryRecvError::Empty) => return,
+            // The worker died without an answer: nothing changes
+            Err(TryRecvError::Disconnected) => None,
+        };
+        self.scanning = None;
         self.apply_scan(result);
+        self.regenerate();
     }
 
     /// The chosen size as the generator takes it.
