@@ -140,7 +140,9 @@ fn menu_of<'a>(menus: &'a NativeMenus, label: &str) -> &'a [AppMenuEntry] {
         .iter()
         .find_map(|m| match m {
             AppMenuEntry::Submenu { label: l, items, .. } if l == label => Some(items.as_slice()),
-            _ => None,
+            // A menu with another title, or an entry that is no menu, is not the one asked for
+            AppMenuEntry::Submenu { .. } => None,
+            AppMenuEntry::Item { .. } | AppMenuEntry::Standard { .. } | AppMenuEntry::Separator => None,
         })
         .unwrap_or_else(|| panic!("no top-level menu {label}"))
 }
@@ -175,7 +177,10 @@ fn the_menu_bar_has_the_spec_menus_in_the_spec_order() {
         // Each top-level entry must be a menu with a title
         .map(|m| match m {
             AppMenuEntry::Submenu { label, .. } => label.clone(),
-            other => panic!("a top-level entry that is not a menu: {other:?}"),
+            // Any other kind of entry at the top level is a fault of the builder; name each kind so a new one is noticed here
+            other @ (AppMenuEntry::Item { .. } | AppMenuEntry::Standard { .. } | AppMenuEntry::Separator) => {
+                panic!("a top-level entry that is not a menu: {other:?}")
+            }
         })
         .collect();
     assert_eq!(titles, ["ShareX", "File", "Capture", "Tools", "Window", "Help"]);
@@ -242,7 +247,9 @@ fn capture_and_tools_are_the_tray_submenus_window_is_standard_and_help_has_two_l
             AppMenuEntry::Submenu {
                 label, role, items, ..
             } if label == "Window" => Some((*role, items.clone())),
-            _ => None,
+            // A menu with another title, or an entry that is no menu, is not the Window menu
+            AppMenuEntry::Submenu { .. } => None,
+            AppMenuEntry::Item { .. } | AppMenuEntry::Standard { .. } | AppMenuEntry::Separator => None,
         })
         .expect("a Window menu");
     assert_eq!(window.0, SubmenuRole::Windows);
@@ -254,7 +261,9 @@ fn capture_and_tools_are_the_tray_submenus_window_is_standard_and_help_has_two_l
         // The menu titled Help, with its role
         .find_map(|m| match m {
             AppMenuEntry::Submenu { label, role, .. } if label == "Help" => Some(*role),
-            _ => None,
+            // A menu with another title, or an entry that is no menu, is not the Help menu
+            AppMenuEntry::Submenu { .. } => None,
+            AppMenuEntry::Item { .. } | AppMenuEntry::Standard { .. } | AppMenuEntry::Separator => None,
         })
         .expect("a Help menu");
     assert_eq!(help_role, SubmenuRole::Help);
@@ -318,7 +327,8 @@ fn a_changed_language_changes_the_labels() {
             // The title of each menu; a top-level entry that is not a menu has none
             .filter_map(|e| match e {
                 AppMenuEntry::Submenu { label, .. } => Some(label.clone()),
-                _ => None,
+                // Rows and lines have no title
+                AppMenuEntry::Item { .. } | AppMenuEntry::Standard { .. } | AppMenuEntry::Separator => None,
             })
             .collect()
     };

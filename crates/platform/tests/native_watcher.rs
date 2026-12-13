@@ -125,8 +125,8 @@ fn a_creation_the_os_delivers_twice_is_reported_once() {
                         std::fs::write(dir.0.join("shot.png"), b"x").unwrap();
                         // 3. Long enough for a repeated delivery (up to about 490 ms later) to have arrived
                         std::thread::sleep(Duration::from_millis(800));
-                        let kinds = seen.lock().unwrap().clone();
-                        kinds
+                        // The events this watch saw are the thread's result
+                        seen.lock().unwrap().clone()
                     })
                 })
                 .collect();
