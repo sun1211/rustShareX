@@ -662,6 +662,9 @@ const COLUMNS: [(f32, f32, &str); 3] = [
     (ICON_COLUMN + DATE_COLUMN + NAME_COLUMN, 2000.0, "hist.col.url"),
 ];
 
+/// The part of a title's node id after `s-hist-`, per column, in the order of [`COLUMNS`].
+const COLUMN_IDS: [&str; 3] = ["col-date", "col-name", "col-url"];
+
 /// The header row of the list (`.table th`): 34 px of panel colour with the 1 px line under it and the three titles small,
 /// uppercase and spaced by .05em, vertically centred.
 fn render_columns(ui: &mut Ui, draw: &Draw<'_>) {
@@ -676,13 +679,15 @@ fn render_columns(ui: &mut Ui, draw: &Draw<'_>) {
     );
     ui.painter().rect_filled(line, 0.0, p.border);
     // One title per column, its text 12 px inside the cell
-    for (start, _, key) in COLUMNS {
-        render_column_title(ui, draw, band, start + CELL_PAD, key);
+    for ((start, _, key), id) in COLUMNS.into_iter().zip(COLUMN_IDS) {
+        render_column_title(ui, draw, band, start + CELL_PAD, (key, id));
     }
 }
 
-/// One column title: the uppercase translated text at `x` from the band's left edge, centred in the band.
-fn render_column_title(ui: &mut Ui, draw: &Draw<'_>, band: Rect, x: f32, key: &str) {
+/// One column title: the uppercase translated text at `x` from the band's left edge, centred in the band. The text is
+/// painted, so a node over it publishes the translated title as written (`Date`, as the DOM text of `text-transform:
+/// uppercase` stays) for the accessibility tree and the control channel.
+fn render_column_title(ui: &mut Ui, draw: &Draw<'_>, band: Rect, x: f32, (key, id): (&str, &str)) {
     // `letter-spacing: .05em` of the 11 px text
     let mut job = LayoutJob::default();
     job.append(
@@ -697,6 +702,15 @@ fn render_column_title(ui: &mut Ui, draw: &Draw<'_>, band: Rect, x: f32, key: &s
     );
     let galley = ui.painter().layout_job(job);
     let at = Pos2::new(band.left() + x, band.center().y - galley.size().y / 2.0);
+    // The node covers the painted text and carries its id and its title
+    let node = ui.interact(
+        Rect::from_min_size(at, galley.size()),
+        Id::unique(("hist-column", key)),
+        Sense::hover(),
+    );
+    let title = draw.i18n.tr(key);
+    node.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Label, true, &title));
+    a11y::annotate(ui.ctx(), &node, &wid(&[id]));
     ui.painter()
         .galley(at, galley, draw.theme.palette().text_tertiary);
 }
