@@ -44,6 +44,9 @@ impl FileSystem for NoDelete {
         // A locked file.
         Err(PlatformError::Io("locked".into()))
     }
+    fn trash(&self, path: &Path) -> PlatformResult<()> {
+        self.0.trash(path)
+    }
     fn create_dir_all(&self, path: &Path) -> PlatformResult<()> {
         self.0.create_dir_all(path)
     }
