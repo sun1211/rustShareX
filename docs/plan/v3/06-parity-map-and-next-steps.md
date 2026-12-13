@@ -453,6 +453,9 @@ To verify: connect a display at least 1200 px wide, keep the screen unlocked, th
   fix 12 renamed) have the same English text in the original, so a re-import writes the same lines (R-11). A re-import
   does change 4 catalogs because their `en.ftl` is newer than the last import: `main-window` (`menu-enableHotkeys`),
   `remote-storage` (`rs-title`) and `tasks` (`resp-title`) get 1 line each in 28 languages, `update` gets 28 new files.
+  This holds only while each of the 53 English texts still equals an original string (see the R-11 row). To check an import
+  in the tree: `git diff -- features | grep -c '^-[a-zA-Z]'` must print 0, and `git status --short -- features` lists 112 files
+  (84 modified, 28 new). The pathspec `'features/**/i18n'` matches no file, so a check with it passes whatever changed.
 - (f) Flaky unit test `sx-platform native::shell::tests::file_watcher_recursive_on_real_events`: it saw `Created` twice
   once and passed in the full runs.
 - (g) ActionsToolbarEditor is 640×480, spec S-SHELL-10 says 620×570: Stage F.
@@ -737,7 +740,7 @@ Bugs BUG-01 to BUG-16 are fixed and merged. BUG-16 (the combiner window and the 
 | R-08 | Recording the active window (video and GIF) gets no window area, so it ends as cancelled and records nothing | `apps/desktop/src/recorder_host.rs:69` |
 | R-09 | The after-capture window is never asked for a finished recording (`$TS` asks when `ShowAfterCaptureWindow` is on) | `features/domain/recording/src/hub.rs:223` |
 | R-10 | The video converter, video trimmer and GIF trimmer jobs open the window without the job's file (the task menu actions do load it) | `features/domain/tools-video/src/trimmer/mod.rs:161` |
-| R-11 | **Not a gap, checked 2026-12-13:** a full `i18n-import` into a scratch copy of the tree loses 0 `taskMenu-*` lines in all 28 languages (every one maps by its English text). Claimed: `i18n-import` does not know the `taskMenu-*` names, so the next import undoes A4 fix 12 | `xtask/src/i18n_import.rs` |
+| R-11 | **Not a gap, verified 2026-12-13** by a scratch import and again by an independent `.resx` parse: a full `i18n-import` into a scratch copy of the tree loses or changes 0 of the 1,443 `taskMenu-*` lines in 28 languages (every one maps by its English text), and the 41 missing pairs all equal English in the original. **Holds only while** each of the 53 English texts equals an original string: changing `Open` to `Open this item` made the import drop its 28 translations, and `cargo xtask i18n` and `cargo xtask ci` did not notice (`i18n-import --check` is not in ci); read the removed lines of every import diff. Claimed: `i18n-import` does not know the `taskMenu-*` names, so the next import undoes A4 fix 12 | `xtask/src/i18n_import.rs` |
 | R-12 | **Fixed 2026-12-13 (`91b50c6e`)**: the desktop hooks now run OCR, Analyze image and Scan QR code (`wiring_after_capture_tools`, 6 tests). Was: the after-capture tasks Analyze image, Scan QR code and Recognize text (OCR) are skipped: the desktop hooks implement only effects, pin, print and actions | `apps/desktop/src/image_host.rs:122`, defaults in `features/domain/tasks/src/pipeline/store.rs:28` |
 | R-13 | **Fixed 2026-12-13 (`ce21bbf5`)**: the three entries open their windows (`menu_entries` unit tests; E2E `shell_tray_menu` 2 cases pass on macOS). Was: the Tools entries Animated GIF maker and Video player and the tray entry Actions toolbar do nothing | `features/domain/main-window/src/ui/events.rs:297`, `:302` |
 | R-14 | The video trimmer, GIF trimmer and GIF maker draw no preview picture; the video player has no sound | headers of `features/domain/tools-video/src/ui/{trimmer,gif_trimmer,gif_maker,player}.rs` |
