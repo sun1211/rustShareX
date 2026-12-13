@@ -7,7 +7,7 @@
 use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use sx_e2e_client::editor::{click, fill, text_of};
+use sx_e2e_client::editor::{click, fill, set_setting, text_of};
 use sx_e2e_client::harness::{trigger_job, wait_for};
 use sx_e2e_client::screens::test_ids_in;
 use sx_e2e_client::session::{Session, SessionOptions};
@@ -298,6 +298,113 @@ fn the_combiner_needs_two_pictures() {
         wait_where(s, COMBINER, "s-it-message", |t| {
             t.contains("after-capture workflow")
         })
+    });
+}
+
+/// Where the combiner keeps its layout: the one object the window and the task menu's combine both use.
+const COMBINER_OPTIONS: &str = "DefaultTaskSettings.ToolsSettings.ImageCombinerOptions";
+
+/// The saved `ImageCombinerOptions` object of `ApplicationConfig.json` (`None` while the file or the object is not there).
+fn saved_combiner_options(s: &Session) -> Option<serde_json::Value> {
+    // The application document lives in the session's personal folder
+    let text = std::fs::read_to_string(s.personal_folder.join("ApplicationConfig.json")).ok()?;
+    let document: serde_json::Value = serde_json::from_str(&text).ok()?;
+    // The object sits under the default task settings' tools settings, as in the original
+    let options = document["DefaultTaskSettings"]["ToolsSettings"]["ImageCombinerOptions"].clone();
+    options.is_object().then_some(options)
+}
+
+/// Waits until the saved combiner layout satisfies `ok` and returns it.
+fn wait_saved_combiner(
+    s: &Session,
+    what: &str,
+    ok: impl Fn(&serde_json::Value) -> bool,
+) -> Result<serde_json::Value, String> {
+    wait_for(Duration::from_secs(15), what, || {
+        saved_combiner_options(s).filter(|o| ok(o))
+    })
+}
+
+/// Whether the choice or check box `id` is the picked one (a radio is `selected`, a check box is `toggled`).
+fn is_picked(s: &mut Session, viewport: &str, id: &str) -> bool {
+    let tree = s.client.inspect(viewport).unwrap_or_default();
+    let nodes = tree["nodes"].as_array().cloned().unwrap_or_default();
+    // A node that is not drawn counts as not picked so the caller's wait keeps going
+    nodes
+        .iter()
+        .find(|n| n["id"].as_str() == Some(id))
+        .is_some_and(|n| n["selected"] == true || n["toggled"] == "True")
+}
+
+/// Waits until the choice or check box `id` is (not) the picked one.
+fn wait_picked(s: &mut Session, viewport: &str, id: &str, want: bool) -> Result<(), String> {
+    wait_for(Duration::from_secs(15), id, || {
+        (is_picked(s, viewport, id) == want).then_some(())
+    })
+}
+
+/// Covers: [F-T-09][FS-15-01][S-TOOL-01] the combiner layout is saved in the task settings and a new window starts from them
+#[test]
+fn the_combiner_layout_is_saved_in_the_task_settings_and_a_new_window_starts_from_them() {
+    // One app per case keeps the windows independent
+    run(|s| {
+        // Scenario: the TS combiner case, steps 4 and 5: the layout is saved to ApplicationConfig.json and a new window starts from it
+        let dir = folder("combiner-layout");
+        let a = picture(&dir, "a.png");
+        open(s, "tools_image.combiner.start", Some(&a), COMBINER, "s-cb-space")?;
+        // 1. A fresh window starts from the defaults (Vertical, no space, auto fill on): the changes below are real changes
+        wait_picked(s, COMBINER, "s-cb-orientation-vertical", true)?;
+        wait_text(s, COMBINER, "s-cb-space", "0")?;
+        wait_picked(s, COMBINER, "s-cb-autofill", true)?;
+        // 2. Change all three in the window: Horizontal, space 5, auto fill off
+        click(&mut s.client, COMBINER, "s-cb-orientation-horizontal")?;
+        fill(&mut s.client, COMBINER, "s-cb-space", "5")?;
+        // The number field commits its text on Enter
+        s.client
+            .call("ui.key", json!({ "key": "Enter", "viewport": COMBINER }))?;
+        click(&mut s.client, COMBINER, "s-cb-autofill")?;
+        // 3. The layout is in the file under the original's member names
+        let saved = wait_saved_combiner(s, "the layout saved in ApplicationConfig.json", |o| {
+            o["Orientation"] == "Horizontal" && o["Space"] == 5 && o["AutoFillBackground"] == false
+        })?;
+        // The members the window did not touch are saved as well (the original writes all five back)
+        for member in ["Alignment", "WrapAfter"] {
+            // A missing member would leave the task menu's combine on its default
+            if saved.get(member).is_none() {
+                return Err(format!("{member} is not saved: {saved}"));
+            }
+        }
+        // 4. Close the window, then write another layout through the settings, one that differs from the window's
+        // last layout and from the defaults in the members below
+        trigger_job(
+            &mut s.client,
+            "tools_image.tool.close",
+            json!({ "tool": "combiner" }),
+        )?;
+        wait_for(Duration::from_secs(10), "the combiner window closes", || {
+            s.client.inspect(COMBINER).is_err().then_some(())
+        })?;
+        set_setting(
+            &mut s.client,
+            COMBINER_OPTIONS,
+            json!({
+                "Orientation": "Vertical",
+                "Alignment": "RightOrBottom",
+                "Space": 9,
+                "WrapAfter": 3,
+                "AutoFillBackground": false,
+            }),
+        )?;
+        // The settings hold it before the tool restarts, so the new window cannot start from a half-written file
+        wait_saved_combiner(s, "the layout written through the settings", |o| o["Space"] == 9)?;
+        // 5. The restarted tool starts from that layout: not from the closed window (Horizontal, 5) and not from the defaults
+        open(s, "tools_image.combiner.start", Some(&a), COMBINER, "s-cb-space")?;
+        wait_text(s, COMBINER, "s-cb-space", "9")?;
+        wait_text(s, COMBINER, "s-cb-wrap", "3")?;
+        wait_picked(s, COMBINER, "s-cb-orientation-vertical", true)?;
+        wait_picked(s, COMBINER, "s-cb-orientation-horizontal", false)?;
+        wait_picked(s, COMBINER, "s-cb-alignment-right", true)?;
+        wait_picked(s, COMBINER, "s-cb-autofill", false)
     });
 }
 
