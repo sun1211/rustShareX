@@ -44,7 +44,7 @@ cargo build                           # whole workspace
 | Fixtures | `cargo xtask fixtures --check` (also `--check-oracle`, `gen-display-layouts`, `build-fake-ffmpeg`) |
 | Performance budgets | `cargo xtask budget` (runs the benches; `--update` rewrites the baseline; `--no-run` re-judges the last run and needs `target/criterion`) |
 | Fuzz (nightly) | `cd fuzz && cargo fuzz list`, then `cargo fuzz run <target>` |
-| Remove **every** generated file (build output, e2e output, `.DS_Store`, …) | `cargo xtask clean --dry-run` to list, then `cargo xtask clean` (asks first; `--yes` skips, `--keep-assets` keeps slow downloads) |
+| Remove generated files (build output, e2e output, `.DS_Store`, …); always keeps `target/parity` and the agent worktrees | `cargo xtask clean --dry-run` to list, then `cargo xtask clean` (asks first; `--yes` skips, `--keep-assets` keeps slow downloads) |
 | Remove only `target/` | `cargo clean` (built in; an alias cannot replace it) |
 
 Package names: `sharex-desktop`, `sharex-cli`, `sharex-native-host`, `xtask`; every library, crate and feature is
