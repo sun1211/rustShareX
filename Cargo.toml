@@ -32,6 +32,9 @@ hmac = "0.12"
 md-5 = "0.10"
 sha1 = "0.10"
 sha2 = "0.10"
+# The password cipher of settings backups (R-17, ADR 0021): AES-256-GCM keyed by scrypt, in the format of the TypeScript port.
+aes-gcm = { version = "0.11", default-features = false, features = ["aes", "alloc"] }
+scrypt = { version = "0.12", default-features = false }
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 quick-xml = { version = "0.41", default-features = false }
 rxing = { version = "0.9", default-features = false, features = ["qrcode", "encoders", "decoders", "multi_barcode_readers", "encoding_rs"] }

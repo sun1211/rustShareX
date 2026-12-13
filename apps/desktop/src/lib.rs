@@ -17,11 +17,13 @@ pub mod effects_host;
 pub mod image_host;
 pub mod image_tools_host;
 pub mod logging;
+pub mod main_bounds;
 pub mod recent_settings;
 pub mod recorder_host;
 pub mod remote_host;
 pub mod runtime_settings;
 pub mod scrolling_host;
+pub mod secrets_cipher;
 pub mod settings_host;
 pub mod shell_jobs;
 pub mod startup;
@@ -52,6 +54,22 @@ pub const EXIT_OK: i32 = 0;
 /// Exit code: start-up failed.
 pub const EXIT_FAILED: i32 = 1;
 
+/// The policies the personal folder rules see. The e2e build can name them as JSON (`SHAREX_E2E_POLICIES`), so a test never
+/// reads the machine's own.
+#[cfg(feature = "e2e")]
+fn folder_policies(env: &dyn Fn(&str) -> Option<String>) -> sx_config::paths::PolicyLayer {
+    match e2e_fakes::E2eFakes::from_env(env).policies {
+        Some(json) => sx_config::paths::parse_policy_json(&json),
+        None => config::system_policies(&env("USER").unwrap_or_default()),
+    }
+}
+
+/// The policies the personal folder rules see: the machine's own (managed preferences on macOS).
+#[cfg(not(feature = "e2e"))]
+fn folder_policies(env: &dyn Fn(&str) -> Option<String>) -> sx_config::paths::PolicyLayer {
+    config::system_policies(&env("USER").unwrap_or_default())
+}
+
 /// Runs the app until it quits and returns the process exit code. `args` excludes the program name.
 pub fn run(args: &[String]) -> i32 {
     let env = |key: &str| std::env::var(key).ok();
@@ -75,18 +93,51 @@ pub fn run(args: &[String]) -> i32 {
         )
     };
     let scratch = std::env::temp_dir().join(format!("sharex-sandbox-{}", std::process::id()));
-    let personal = config::personal_folder(
-        &options,
-        env("SHAREX_PERSONAL_FOLDER").as_deref(),
+    // A folder named by `SHAREX_PERSONAL_FOLDER` skips the rules, except when the e2e build asks for them (`$TS` `resolveFolder`)
+    let named_folder = env("SHAREX_PERSONAL_FOLDER").filter(|folder| !folder.is_empty());
+    #[cfg(feature = "e2e")]
+    let force_resolver = e2e_fakes::E2eFakes::from_env(&env)
+        .resolve_folder
+        .is_some_and(|flag| matches!(flag.as_str(), "1" | "true"));
+    #[cfg(not(feature = "e2e"))]
+    let force_resolver = false;
+    // The policies are read only when the `PersonalPath` row can be reached: not in the sandbox, not for a named folder
+    // (reading them runs `plutil` twice on macOS)
+    let rules_run = !options.sandbox && (named_folder.is_none() || force_resolver);
+    // The rules that can reach the policy row read them; the others never look
+    let policies = if rules_run {
+        folder_policies(&env)
+    } else {
+        sx_config::paths::PolicyLayer::default()
+    };
+    let variables = config::folder_variables(
         &documents,
-        &exe_dir,
-        &scratch,
+        &paths.config(),
+        env("HOME").as_deref().map(std::path::Path::new),
+        std::env::vars().collect(),
     );
+    // Step 4: sandbox, a named folder, then the six rules: `-portable`, a `Portable` file, the policy, `PersonalPath.cfg`, Documents
+    let chosen = config::choose_personal_folder(
+        &config::FolderInputs {
+            options: &options,
+            env_override: named_folder.as_deref(),
+            force_resolver,
+            documents: &documents,
+            exe_dir: &exe_dir,
+            scratch: &scratch,
+            policies,
+            variables,
+        },
+        &config::StdFolderFs,
+    );
+    let personal = chosen.folder.clone();
     // Step 1: the log lives in the personal folder; the sandbox keeps it in memory
     let log = Arc::new(Logger::new(
         (!options.sandbox).then(|| personal.join("Logs")).as_deref(),
     ));
     log.info(&format!("ShareX {} starting", compose::VERSION));
+    // Which row decided is logged, never the paths (they hold the user's name)
+    log.info(&format!("personal folder: {:?}", chosen.mode));
     // Step 5: the native platform (the history database persists unless sandboxed)
     let _ = std::fs::create_dir_all(&personal);
     let history = (!options.sandbox).then(|| personal.join("History.db"));
@@ -185,8 +236,23 @@ pub fn run(args: &[String]) -> i32 {
         platform.http = proxy_http.clone();
         platform
     };
+    // R-07: the window opens where and how big it was left, when the settings remember it. The settings feature has not loaded
+    // the document yet (it loads inside the creator of `show`), so the saved values are read from the file now, while this
+    // function still owns the platform.
+    let main_start = {
+        let saved = main_bounds::saved_bounds_of_file(platform.fs.as_ref(), &personal);
+        // Displays that cannot be listed hold no point, so a saved position is then dropped and the system places the window
+        let listed = platform.displays.list().unwrap_or_default();
+        main_bounds::start_bounds(&saved, &|x, y| main_bounds::point_on_display(&listed, x, y))
+    };
     // Steps 6–7: kernel and catalog; a failure here is a bug in the composition
-    let composed = match compose::compose_in(platform, &personal, &env, options.sandbox) {
+    let composed = match compose::compose_in(
+        platform,
+        &personal,
+        &env,
+        options.sandbox,
+        chosen.config_file.as_deref(),
+    ) {
         Ok(composed) => composed,
         Err(error) => {
             log.info(&format!("compose failed: {error}"));
@@ -201,6 +267,10 @@ pub fn run(args: &[String]) -> i32 {
         &log,
         &personal,
         proxy_http,
+        WindowStart {
+            folder_notice: chosen.notice,
+            bounds: main_start,
+        },
     );
     // Clean quit: release the guard, drop the sandbox
     if options.sandbox {
@@ -232,6 +302,14 @@ fn tile_files(fs: &Arc<dyn sx_platform::fs::FileSystem>) -> sx_feature_main_wind
     }
 }
 
+/// What start-up worked out before the window exists, for `show`.
+struct WindowStart {
+    /// The message to show when the personal folder could not be created and the default one is used (R-06).
+    folder_notice: Option<String>,
+    /// Where and how big the main window opens (R-07).
+    bounds: sx_menu_model::MainBounds,
+}
+
 /// Steps 8–15: start-up commands, tray, main window, event loop. `launch_args` is this launch's command line
 /// (without the program name); the first frame runs it like the lines later launches forward.
 fn show(
@@ -241,6 +319,7 @@ fn show(
     log: &Arc<Logger>,
     personal: &std::path::Path,
     proxy_http: Arc<upload_host::ProxiedHttp>,
+    window_start: WindowStart,
 ) -> i32 {
     let compose::Composed {
         dispatcher,
@@ -293,13 +372,23 @@ fn show(
     let copy_clipboard = Arc::clone(&platform.clipboard);
     let video_host_slot = video_host::native_host(&platform, std::env::var("PATH").unwrap_or_default());
     let (windows, displays) = (Arc::clone(&platform.windows), Arc::clone(&platform.displays));
+    let WindowStart {
+        folder_notice,
+        bounds: start,
+    } = window_start;
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_title("ShareX")
+        .with_inner_size([start.width as f32, start.height as f32])
+        .with_min_inner_size(main_bounds::MIN_SIZE)
+        .with_visible(!options.silent);
+    // A remembered position replaces the centred start
+    if let (Some(x), Some(y)) = (start.x, start.y) {
+        viewport = viewport.with_position([x as f32, y as f32]);
+    }
     let native = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title("ShareX")
-            .with_inner_size([900.0, 720.0])
-            .with_min_inner_size([760.0, 480.0])
-            .with_visible(!options.silent),
-        centered: true,
+        viewport,
+        // eframe's centring would override a position given above, so it applies only without one
+        centered: start.x.is_none() || start.y.is_none(),
         ..Default::default()
     };
     // The e2e app on macOS must not take the keyboard from the developer's app when a test launches it
@@ -472,6 +561,9 @@ fn show(
                     None
                 }
             };
+            // R-19: the menu bar and the Dock menu send their clicks through the same menu-event handler as the tray (the OS has
+            // one per process), so it is set here even when the icon could not be made
+            sx_platform::native::desktop::tray::route_menu_events(&tray);
             // This launch's command line goes first; a second launch's follows through the same queue
             let launches = LaunchQueue::default();
             launches.push(launch_args);
@@ -535,10 +627,20 @@ fn show(
             let marker_log = Arc::clone(&app_log);
             let feed_log = Arc::clone(&app_log);
             let mut app = DesktopApp::new(shell, show, tray, host, app_log, options.silent, launches);
+            // A personal folder that could not be created was replaced by the default one: say so (flow 01 section 2)
+            if let Some(message) = folder_notice {
+                app.show_error_box(message);
+            }
             app.set_upload_dialogs(upload_host::DialogPump::new(upload_dialogs));
             app.set_tray_menu(rows, picks);
+            // R-19: the macOS menu bar and Dock menu
+            app.enable_app_menus();
+            // The Help menu opens pages in the browser
+            app.set_launcher(Arc::clone(&launcher));
             // The jobs that open the main window, pop the tray menu or exit, and the recorder an exit asks about
             app.set_shell_jobs(shell_jobs, recorder.clone());
+            // `-AutoClose` ends the run when the task queue drains
+            app.set_auto_close(options.auto_close);
             app.set_observer(tray_observer);
             // The e2e build records copied text on the platform clipboard too
             #[cfg(feature = "e2e")]

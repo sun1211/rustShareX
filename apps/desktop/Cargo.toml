@@ -20,6 +20,7 @@ e2e = ["dep:sx-control", "sx-shell/e2e", "sx-platform/fake", "sx-platform/e2e", 
 
 [dependencies]
 eframe.workspace = true
+getrandom = "0.4"
 serde_json.workspace = true
 sx-catalog = { path = "../../features/catalog", version = "0.0.0" }
 sx-cli-args = { path = "../../libs/cli-args", version = "0.0.0" }

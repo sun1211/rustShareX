@@ -6,6 +6,7 @@
 // Edition 2021 has no let-chains and the fakes keep shared-callback types inline for readability.
 #![allow(clippy::collapsible_if, clippy::type_complexity)]
 
+mod app_menus;
 mod capture;
 mod data;
 mod fs;
@@ -13,6 +14,7 @@ mod input;
 mod net;
 mod system;
 
+pub use app_menus::FakeAppMenus;
 pub use capture::{FakeCursorAndWallpaper, FixtureScreenCapturer, ScriptedWindowInspector};
 pub use data::{FakeMl, FakeOcr, MemoryHistoryDb, MemorySecureStore, ModelFn, StoreCalls};
 pub use fs::{FakePaths, ManualWatcher, MemoryFileSystem};

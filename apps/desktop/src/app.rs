@@ -32,6 +32,7 @@ use sx_feature_tasks::TASKS_EN;
 use sx_feature_tasks::ui::PipelineWindow;
 use sx_feature_tray::TRAY_EN;
 use sx_feature_tray::menu::{TrayRows, to_tray_rows};
+use sx_feature_tray::native_menus::{NativeMenus, native_menus};
 use sx_feature_update::UPDATE_EN;
 use sx_feature_update::ui::window::UpdateWindow;
 use sx_feature_workflows::WORKFLOWS_EN;
@@ -42,6 +43,9 @@ use sx_menu_model::{
     MenuContext, TrayClicks, TrayIconOptions, TraySettings, apply_settings, average_progress,
     build_tray_menu, plan_main_window_close, render_tray_icon,
 };
+use sx_platform::app_menus::AppMenus;
+use sx_platform::launcher::Launcher;
+use sx_platform::native::desktop::app_menus::{AppMenusHost, NativeAppMenus};
 use sx_platform::native::desktop::tray::{NativeTray, TrayHost};
 use sx_platform::tray::{Tray, TrayEvent, TrayMenuItem};
 use sx_shell::prompts::{
@@ -678,6 +682,22 @@ pub fn tray_menu_for(
     catalog: &[CatalogEntry],
     recent: &[String],
 ) -> (Vec<TrayMenuItem>, TrayRows) {
+    // The menu bar and the Dock menu are for the callers that install them
+    let (items, rows, _) = menus_for(shell, capabilities, targets, fresh, settings, catalog, recent);
+    (items, rows)
+}
+
+/// The tray menu as [`tray_menu_for`] builds it, and with it the macOS menu bar and the Dock menu made from the same tree
+/// (R-19), so the three always show the same Capture, Tools and Recent items.
+pub fn menus_for(
+    shell: &Shell,
+    capabilities: &Capabilities,
+    targets: &MenuTargets,
+    fresh: bool,
+    settings: &serde_json::Value,
+    catalog: &[CatalogEntry],
+    recent: &[String],
+) -> (Vec<TrayMenuItem>, TrayRows, NativeMenus) {
     // The Capture ▸ Window and Monitor submenus list what is on screen now
     let (windows, monitors) = targets.get(fresh);
     let mut context = MenuContext::new(platform(), capabilities.clone());
@@ -691,7 +711,8 @@ pub fn tray_menu_for(
     let tree = build_tray_menu(&context);
     let i18n = shell.i18n();
     let rows = to_tray_rows(&tree, &|label, args| label_text(i18n, label, false, args));
-    (rows.items.clone(), rows)
+    let native = native_menus(&tree, &|label, args| label_text(i18n, label, false, args));
+    (rows.items.clone(), rows, native)
 }
 
 /// Routes tray events: a click or "Show" shows the window, "Quit" quits.
@@ -764,6 +785,14 @@ pub struct DesktopApp {
     // The tray menu actions and the rows the user chose
     tray_rows: TrayRows,
     picks: TrayPicks,
+    // The macOS menu bar and Dock menu (R-19): the state, the real menus once the app asks for them (main thread only), what
+    // each of their own rows does, and whether they were built at least once
+    app_menus: NativeAppMenus,
+    app_menus_host: Option<AppMenusHost>,
+    app_menu_actions: std::collections::HashMap<String, MenuAction>,
+    app_menus_ready: bool,
+    // Opens the links of the Help menu
+    launcher: Option<Arc<dyn Launcher>>,
     // Capture's window and message requests, and the lists the tray menu is rebuilt from
     capture: Option<(CaptureBridge, Capabilities, MenuTargets)>,
     // Where text the windows copied goes besides the OS clipboard, and the last text already sent there
@@ -793,6 +822,10 @@ pub struct DesktopApp {
     // The shell jobs the kernel queued for this thread, and the recorder an exit has to ask about
     shell_jobs: Option<crate::shell_jobs::ShellJobs>,
     recorder: Option<Arc<sx_feature_recording::hub::RecorderHub>>,
+    // `-AutoClose`: the app quits when the task queue drains (flow 01 section 6)
+    auto_close: bool,
+    // Decides when the main window has settled somewhere new, so its rectangle is stored once per move (R-07)
+    bounds_watcher: crate::main_bounds::BoundsWatcher,
 }
 
 impl DesktopApp {
@@ -820,6 +853,11 @@ impl DesktopApp {
             frame_hooks: Vec::new(),
             tray_rows: TrayRows::default(),
             picks: TrayPicks::default(),
+            app_menus: NativeAppMenus::new(),
+            app_menus_host: None,
+            app_menu_actions: std::collections::HashMap::new(),
+            app_menus_ready: false,
+            launcher: None,
             capture: None,
             copy_sink: None,
             forwarded: None,
@@ -837,6 +875,8 @@ impl DesktopApp {
             upload_dialogs: None,
             shell_jobs: None,
             recorder: None,
+            auto_close: false,
+            bounds_watcher: crate::main_bounds::BoundsWatcher::default(),
         }
     }
 
@@ -848,6 +888,83 @@ impl DesktopApp {
     ) {
         self.shell_jobs = Some(jobs);
         self.recorder = Some(recorder);
+    }
+
+    /// R-07: stores the main window's position and size once it has been moved or resized and has settled, as far as
+    /// `RememberMainFormPosition` and `RememberMainFormSize` ask for. Nothing is stored while the window is minimised,
+    /// maximised, full screen or hidden in the tray, and a drag stores once at its end, not once per frame.
+    fn remember_main_bounds(&mut self, ctx: &Context) {
+        // The two switches live in the application settings; before the first load there is nothing to follow
+        let saved = {
+            let view = self.shell.dispatcher().view();
+            view.get::<sx_feature_settings::SettingsDocs>()
+                .map(|docs| crate::main_bounds::saved_bounds(&docs.application))
+        };
+        // The settings are not loaded yet: there is nothing to follow
+        let Some(saved) = saved else {
+            // The next frame looks again
+            return;
+        };
+        // With both switches off the watcher stays asleep and nothing is ever written
+        if !saved.remember_position && !saved.remember_size {
+            // Nothing to store
+            return;
+        }
+        // The rectangle of the main window: outer position, inner size (as `$TS` `getBounds` and `getContentSize`)
+        let current = ctx.input(|input| {
+            let info = input.viewport();
+            // Such a rectangle is not where the user put the window
+            let parked =
+                info.minimized == Some(true) || info.maximized == Some(true) || info.fullscreen == Some(true);
+            // A parked window has no rectangle worth remembering
+            if parked {
+                // No rectangle this frame
+                return None;
+            }
+            let (outer, inner) = (info.outer_rect?, info.inner_rect?);
+            Some(sx_menu_model::Bounds {
+                x: f64::from(outer.min.x),
+                y: f64::from(outer.min.y),
+                width: f64::from(inner.width()),
+                height: f64::from(inner.height()),
+            })
+        });
+        // One arm per answer of the watcher
+        match self.bounds_watcher.observe(std::time::Instant::now(), current) {
+            crate::main_bounds::Watch::Idle => {}
+            // A frame is wanted when the quiet period would be over
+            crate::main_bounds::Watch::Wait(delay) => ctx.request_repaint_after(delay),
+            crate::main_bounds::Watch::Store(bounds) => {
+                let remembered =
+                    sx_menu_model::bounds_to_remember(&bounds, saved.remember_position, saved.remember_size);
+                // Each part is its own edit; the settings feature debounces the save
+                for (path, value) in crate::main_bounds::bounds_writes(&remembered) {
+                    let request = Request::new("settings.set", Origin::Ui).params(
+                        serde_json::json!({ "section": "application", "path": path, "value": value }),
+                    );
+                    // A refused edit leaves the document as it was; the window simply stays where it is
+                    let _ = self.shell.dispatcher().dispatch(request);
+                }
+            }
+        }
+    }
+
+    /// Shows `message` in an error box captioned "ShareX - Error": a start-up problem the user has to see (a personal folder
+    /// that could not be created, R-06). The box is the shell's own prompt, so it is drawn by the first frame.
+    pub fn show_error_box(&mut self, message: String) {
+        // The answer of an `Ok` box carries nothing, so the prompt id is not kept
+        self.shell.prompt(PromptKind::Message(MessageBoxRequest {
+            caption: Some("ShareX - Error".to_owned()),
+            message,
+            buttons: MessageBoxButtons::Ok,
+            icon: MessageBoxIcon::Error,
+            default_button: 0,
+        }));
+    }
+
+    /// `-AutoClose`: the app quits the first time the task queue drains (`StartupOptions::auto_close`).
+    pub fn set_auto_close(&mut self, on: bool) {
+        self.auto_close = on;
     }
 
     /// The tray's Exit and the `ExitShareX` job: quits, or asks first while a recording runs (flow 01 section 6).
@@ -881,6 +998,27 @@ impl DesktopApp {
         // The request waits in the tray model until this thread, which owns the OS icon, shows the menu
         if let Some(host) = &self.host {
             host.show_requested_menu();
+        }
+        self.run_auto_close();
+    }
+
+    /// `-AutoClose` (R-05): once the tasks feature has announced a drained queue the app leaves, straight away and without the
+    /// recording question (`$TS` `lifecycle.exit()`, not `requestExit()`). The announcement is a latch the frame reads, so a
+    /// task that started and ended between two frames still counts; a run that never had a task never sees one and keeps going.
+    fn run_auto_close(&mut self) {
+        // The latch is read only when the flag is on, so a run without the flag never clears or acts on it
+        if !self.auto_close {
+            return;
+        }
+        // No queue connection means no announcement to wait for
+        let drained = self
+            .shell_jobs
+            .as_ref()
+            .is_some_and(crate::shell_jobs::ShellJobs::take_queue_idle);
+        // The queue drained since the last frame: the run ends
+        if drained {
+            self.log.info("auto close: the task queue is idle, quitting");
+            self.shell.quit_intent().request();
         }
     }
 
@@ -1054,7 +1192,7 @@ impl DesktopApp {
         };
         let settings = menu_settings_of(&self.shell.dispatcher().view());
         let recent = recent_labels_of(&self.shell.dispatcher().view());
-        let (menu, rows) = tray_menu_for(
+        let (menu, rows, native) = menus_for(
             &self.shell,
             capabilities,
             targets,
@@ -1063,6 +1201,8 @@ impl DesktopApp {
             &self.catalog,
             &recent,
         );
+        // The menu bar and the Dock menu follow the same tree
+        self.install_native_menus(native);
         // A menu the tray rejects keeps the old one
         if self.tray.set_menu(menu).is_ok() {
             self.tray_rows = rows;
@@ -1080,7 +1220,7 @@ impl DesktopApp {
             // Nothing to rebuild from
             return;
         };
-        let (menu, rows) = tray_menu_for(
+        let (menu, rows, native) = menus_for(
             &self.shell,
             capabilities,
             targets,
@@ -1089,12 +1229,65 @@ impl DesktopApp {
             &self.catalog,
             &recent,
         );
+        // The menu bar and the Dock menu follow the same tree
+        self.install_native_menus(native);
         // A menu the tray rejects keeps the old one and the old settings
         if self.tray.set_menu(menu).is_ok() {
             self.tray_rows = rows;
             self.menu_settings = settings;
             self.tray_recent = recent;
             self.sync_tray();
+        }
+    }
+
+    /// Hands the menu bar and the Dock menu to the platform and remembers what their own rows do (R-19).
+    fn install_native_menus(&mut self, native: NativeMenus) {
+        // A menu the platform refuses keeps the old one; the next rebuild tries again
+        if let Err(error) = self.app_menus.set_application_menu(native.application) {
+            self.log.info(&format!("menu bar: {error}"));
+        }
+        // The Dock menu is refused or shown on its own, whatever the menu bar did
+        if let Err(error) = self.app_menus.set_dock_menu(native.dock) {
+            self.log.info(&format!("dock menu: {error}"));
+        }
+        self.app_menu_actions = native.actions;
+        self.app_menus_ready = true;
+        // The real menus are built here, on the UI thread, when the app has them
+        if let Some(host) = &self.app_menus_host {
+            // A refused menu leaves the one on screen
+            if let Err(error) = host.sync() {
+                self.log.info(&format!("app menus: {error}"));
+            }
+        }
+    }
+
+    /// Lets the app show its menu bar and Dock menu on the OS (R-19). Call it on the main thread, once the window exists:
+    /// without it the menus are kept as data only, which is what a headless test wants.
+    pub fn enable_app_menus(&mut self) {
+        self.app_menus_host = Some(AppMenusHost::new(&self.app_menus));
+        // What was built before the call is shown at once
+        if let Some(host) = &self.app_menus_host {
+            // A refused menu leaves the OS's own
+            if let Err(error) = host.sync() {
+                self.log.info(&format!("app menus: {error}"));
+            }
+        }
+    }
+
+    /// The launcher that opens the links of the Help menu.
+    pub fn set_launcher(&mut self, launcher: Arc<dyn Launcher>) {
+        self.launcher = Some(launcher);
+    }
+
+    /// Opens the page of a menu link in the browser.
+    fn open_link(&self, link: sx_menu_model::ExternalLink) {
+        // Without a launcher there is no browser to ask
+        let Some(launcher) = &self.launcher else {
+            return;
+        };
+        // A launcher failure has nowhere to be shown but the log
+        if let Err(error) = launcher.open_url(crate::app_host::external_url(link)) {
+            self.log.info(&format!("open link: {error}"));
         }
     }
 
@@ -1119,7 +1312,8 @@ impl DesktopApp {
         // 2. A changed switch (upload policy, flags, destinations, cursor, hotkeys) or recent list rebuilds the tray menu
         let recent = recent_labels_of(&view);
         // Either one changed since the last rebuild
-        if settings != self.menu_settings || recent != self.tray_recent {
+        // The menu bar and the Dock menu are built at least once, whatever the settings are
+        if settings != self.menu_settings || recent != self.tray_recent || !self.app_menus_ready {
             self.rebuild_tray_menu(settings.clone(), recent);
         }
         // 3. The icon follows ShowTray, the white variant and the average progress of the running tasks
@@ -1186,15 +1380,23 @@ impl DesktopApp {
                 self.run_tray_click(ctx, &id);
                 continue;
             }
-            // Rows without an action (submenus) do nothing
-            let Some(action) = self.tray_rows.action_of(&id).cloned() else {
+            // A row of the tray, or of the menu bar and the Dock menu (their own rows have ids of their own); rows without an
+            // action (submenus) do nothing
+            let Some(action) = self
+                .tray_rows
+                .action_of(&id)
+                .or_else(|| self.app_menu_actions.get(&id))
+                .cloned()
+            else {
                 continue;
             };
-            // Show and Exit are the window's own; the rest become intents
+            // Show, Exit and the Help links are the app's own; the rest become intents
             if action == MenuAction::ShowMainWindow {
                 self.show.request();
             } else if action == MenuAction::Exit {
                 self.request_exit();
+            } else if let MenuAction::OpenLink { link } = &action {
+                self.open_link(*link);
             } else {
                 // The shell runs them with the frame's other intents; the checkbox and radio rows edit the settings
                 for intent in menu_intents_with(&action, &self.menu_settings, &self.catalog) {
@@ -1471,6 +1673,7 @@ impl eframe::App for DesktopApp {
         self.forward_copies();
         // The theme, the tray menu and the icon follow the settings; clicks and rows chosen in the tray run
         self.follow_settings(ctx);
+        self.remember_main_bounds(ctx);
         self.run_tray_picks(ctx);
         self.run_shell_jobs();
         self.finish_click_wait(ctx);

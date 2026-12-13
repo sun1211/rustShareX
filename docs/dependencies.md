@@ -53,6 +53,7 @@ Seeded from architect §19.3 (SD1–SD6) and report §6. Status `planned` = chos
 | `syn`, `proc-macro2`, `walkdir` | xtask checkers | MIT/Apache-2.0 | xtask | pure | R0-03..R0-06 | planned |
 | `proptest` | Property tests | Apache-2.0/MIT | dev-dependencies | pure | convention §2 | in use |
 | `sha1`, `sha2`, `md-5`, `hmac` (RustCrypto) | SHA-1/256/512 and MD5 digests, HMAC (SigV4, OAuth 1.0a, PKCE, upload hashes); `sha2` also hashes hash-only effect goldens | MIT/Apache-2.0 | libs/http-codec, libs/tools-data (hash tool: md-5, sha1, sha2), test-support (`sha2`) | pure | R2-08, R3-02 | in use |
+| `aes-gcm`, `scrypt` (RustCrypto) | Password cipher of settings backups: AES-256-GCM, key from the password by scrypt, the blob of `$TS` (`salt \| iv \| tag \| ciphertext`) | MIT/Apache-2.0 | libs/config (`backup::secrets_cipher`) | pure | ADR 0021 / R-17 | in use |
 | `criterion` | Benchmarks of codecs, effects, annotations (budgets in `xtask/budgets/imaging.toml`) | Apache-2.0/MIT | dev-dependencies of the bench crates | pure | R3-18 / E §B | in use |
 | `insta`, `assert_cmd`, `egui_kittest` | Snapshot, CLI and UI tests | Apache-2.0/MIT | dev-dependencies | pure | convention §2 | planned |
 | `cargo-deny`, `cargo-nextest`, `cargo-llvm-cov`, `cargo-fuzz` | Tooling (not linked) | MIT/Apache-2.0 | CI | tools | convention §2 | planned |

@@ -65,6 +65,28 @@ pub fn link_url(link: AboutLink) -> &'static str {
     }
 }
 
+/// The address a menu link opens (the macOS Help menu and the links of the main window's menu).
+pub fn external_url(link: sx_menu_model::ExternalLink) -> &'static str {
+    use sx_menu_model::ExternalLink;
+    // One address per link; the ones the About window also has share its table
+    match link {
+        ExternalLink::Website => link_url(AboutLink::Website),
+        ExternalLink::Github => link_url(AboutLink::Github),
+        ExternalLink::Changelog => link_url(AboutLink::Changelog),
+        ExternalLink::Privacy => link_url(AboutLink::Privacy),
+        ExternalLink::Donate => link_url(AboutLink::Donate),
+        ExternalLink::X => link_url(AboutLink::X),
+        ExternalLink::Discord => link_url(AboutLink::Discord),
+        ExternalLink::Reddit => link_url(AboutLink::Reddit),
+        ExternalLink::Jaex => link_url(AboutLink::Jaex),
+        ExternalLink::Mcored => link_url(AboutLink::McoreD),
+        // The old name of X
+        ExternalLink::Twitter => "https://twitter.com/ShareX",
+        ExternalLink::Docs => "https://getsharex.com/docs",
+        ExternalLink::Issues => "https://github.com/ShareX/ShareX/issues",
+    }
+}
+
 /// The value at a dotted document path.
 fn at_path(root: &Value, path: &str) -> Option<Value> {
     let mut node = root;

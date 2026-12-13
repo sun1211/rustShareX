@@ -62,6 +62,10 @@ pub enum ExternalLink {
     Jaex,
     /// McoreD.
     Mcored,
+    /// The documentation (the Help menu of the macOS menu bar).
+    Docs,
+    /// The issue tracker (the Help menu of the macOS menu bar).
+    Issues,
 }
 
 /// The entries of the Debug submenu.
@@ -177,6 +181,8 @@ pub enum MenuAction {
     },
     /// Show the About window.
     ShowAbout,
+    /// Check for updates now and say so when the app is up to date (the macOS application menu).
+    CheckForUpdates,
     /// A debug command.
     Debug {
         /// The command.
