@@ -28,6 +28,10 @@ use sx_e2e_client::upload_suites::trigger_hotkey_job;
 #[path = "settings_sweep.rs"]
 mod settings_sweep;
 
+/// The seeder and the drivers of the two history windows (`$TS` `support/history-fixture.ts`).
+#[path = "history_support.rs"]
+mod history_support;
+
 /// How the app is started for a state.
 #[derive(Clone, Copy)]
 enum Launch {
@@ -270,6 +274,70 @@ fn open_after_upload(s: &mut Session) -> Result<Shot, String> {
     Ok(Shot::window("after-upload"))
 }
 
+/// The rows of `$TS` `visual-history.test.ts`, written into the real `History.db` before the window opens: six pictures, a
+/// video, a text, a link and a favourite, on fixed days (noon) so the rows sort the same in every run.
+fn seed_history(s: &Session) {
+    use history_support::{Content, clear_files, favorite, item, reseed, tags, write_file};
+    use std::path::Path;
+    use sx_platform::history_db::HistoryItem;
+    // The files of an earlier run go before this one's are written
+    clear_files(s);
+    // `$TS` `day(n)`: 2024-01-(1 + n) at noon
+    let day = |n: u32| format!("2024-01-{:02}T12:00:00", 1 + n);
+    let mut rows: Vec<HistoryItem> = Vec::new();
+    // Six pictures on Imgur with a window title tag
+    for i in 1..=6u32 {
+        let name = format!("Capture_{i}.png");
+        let path = write_file(s, &name, Content::Png);
+        rows.push(HistoryItem {
+            host: "Imgur".to_owned(),
+            url: format!("https://i.example.com/{i}.png"),
+            tags: tags(&[("WindowTitle", &format!("Window {i}"))]),
+            ..item(&name, &path, &day(i - 1), "Image")
+        });
+    }
+    // A video, a text file and a link (no file name, no file)
+    let video = write_file(s, "Recording.mp4", Content::Mp4);
+    rows.push(HistoryItem {
+        host: "Dropbox".to_owned(),
+        ..item("Recording.mp4", &video, &day(7), "File")
+    });
+    let note = write_file(s, "notes.txt", Content::Text);
+    rows.push(HistoryItem {
+        host: "Pastebin".to_owned(),
+        ..item("notes.txt", &note, &day(8), "Text")
+    });
+    rows.push(HistoryItem {
+        host: "bit.ly".to_owned(),
+        url: "https://example.com/page".to_owned(),
+        ..item("", Path::new(""), &day(9), "URL")
+    });
+    // The newest row is the favourite picture
+    let fav = write_file(s, "Favourite.png", Content::Png);
+    rows.push(HistoryItem {
+        tags: favorite(),
+        ..item("Favourite.png", &fav, &day(10), "Image")
+    });
+    reseed(s, &rows);
+}
+
+/// A history window over the seeded `History.db` (`$TS` `visual-history.test.ts`): the list for `image == false`, the
+/// thumbnail grid for `true`. The window is photographed once its first row (or tile) is drawn.
+fn open_history(s: &mut Session, image: bool) -> Result<Shot, String> {
+    // The rows are written before the window asks for them
+    seed_history(s);
+    // The two windows have their own viewport and first element
+    let (viewport, first) = if image {
+        ("image-history", "s-hist-tile-0")
+    } else {
+        ("history", "s-hist-row-0")
+    };
+    history_support::open(s, image)?;
+    history_support::wait_node(s, viewport, first)?;
+    wait_drawn(s, viewport)?;
+    Ok(Shot::window(viewport))
+}
+
 /// A standalone editor with a white 400 x 300 picture and one rectangle, at the design's window size (`$TS` S-ED-01).
 fn open_editor_rectangle(s: &mut Session) -> Result<Shot, String> {
     blank(s, 400, 300)?;
@@ -362,6 +430,8 @@ states! {
     (s_tool_24, "s-tool-24", Overlay, |s| open_job(s, "Ruler", "ruler")),
     (s_cu_01, "s-cu-01", Plain, open_custom_uploaders),
     (s_ed_01, "s-ed-01", Mock, open_editor_rectangle),
+    (s_hist_01, "s-hist-01", Plain, |s| open_history(s, false)),
+    (s_hist_02, "s-hist-02", Plain, |s| open_history(s, true)),
 }
 
 /// The ids the suite opens are real Electron states (a typo would capture a picture nothing compares).

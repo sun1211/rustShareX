@@ -1263,6 +1263,58 @@ pub fn is_picture(row: &RowDto) -> bool {
     has_extension(row, &PICTURE_EXTENSIONS)
 }
 
+/// What the icon column of the list shows for a row (`historyTypeIcon` of the TS window).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RowKind {
+    /// A picture.
+    Picture,
+    /// A text.
+    Text,
+    /// A shortened or plain URL.
+    Link,
+    /// Any other file.
+    File,
+}
+
+/// The kind of a row by its stored type: pictures, texts and URLs have their own glyph, anything else is a file.
+pub fn row_kind(row: &RowDto) -> RowKind {
+    // The stored type names the kind; an unknown one is a plain file
+    match row.item.item_type.as_str() {
+        "Image" => RowKind::Picture,
+        "Text" => RowKind::Text,
+        "URL" => RowKind::Link,
+        _ => RowKind::File,
+    }
+}
+
+/// The title of the OS window: the app name and the heading with the item count (`ShareX - History (12 items)`).
+pub fn window_title(app: &str, heading: &str) -> String {
+    format!("{app} - {heading}")
+}
+
+/// How the tile's pieces stack: where the header sits relative to the picture.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HeaderAt {
+    /// No header band.
+    None,
+    /// Above the picture.
+    Top,
+    /// Under the picture.
+    Bottom,
+}
+
+impl HeaderAt {
+    /// The position named by the stored setting (`None`, `Top` or `Bottom`); anything else is the default, the top.
+    pub fn of(setting: &str) -> Self {
+        // The three stored names; an unknown one falls back to the original's default
+        match setting {
+            "None" => Self::None,
+            "Bottom" => Self::Bottom,
+            _ => Self::Top,
+        }
+    }
+}
+
 /// Writes the picked value (none picked means all) into `chosen` when `picked`; says whether it did.
 pub fn apply_pick(chosen: &mut String, index: Option<usize>, values: &[String], picked: bool) -> bool {
     // Nothing happened: leave the value alone

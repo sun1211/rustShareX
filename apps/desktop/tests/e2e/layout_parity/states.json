@@ -262,15 +262,15 @@
     "id": "s-hist-01",
     "kind": "history",
     "ts_open": "`OpenHistory` job on a seeded History.db (6 pictures, a video, a text, a link, a favourite).",
-    "capture": false,
-    "rust_open": "needs the seeded History.db of `$TS` (`history_support.rs` has a seeder); opener not written"
+    "capture": true,
+    "rust_open": "OpenHistory job on a History.db seeded like `$TS` (`layout_parity.rs` `seed_history`: 6 pictures, a video, a text, a link, a favourite)"
   },
   {
     "id": "s-hist-02",
     "kind": "image-history",
     "ts_open": "`OpenImageHistory` job on the same seeded History.db.",
-    "capture": false,
-    "rust_open": "needs the seeded History.db of `$TS` (`history_support.rs` has a seeder); opener not written"
+    "capture": true,
+    "rust_open": "OpenImageHistory job on a History.db seeded like `$TS` (`layout_parity.rs` `seed_history`: 6 pictures, a video, a text, a link, a favourite)"
   },
   {
     "id": "s-new-01",
