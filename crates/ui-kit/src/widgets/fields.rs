@@ -7,7 +7,7 @@ use super::{get_label_font, input, logic};
 use crate::a11y;
 use crate::icons::Icon;
 use crate::theme::Theme;
-use crate::theme::generated::{H_MD, RADIUS_SM, SPACE_4, SPACE_8};
+use crate::theme::generated::{H_MD, ICON_MD, RADIUS_SM, SPACE_4, SPACE_8};
 use egui::{
     Align2, Color32, FontId, Id, InnerResponse, Margin, Popup, PopupCloseBehavior, Pos2, Rect, Response,
     RichText, Sense, SetOpenCommand, Stroke, StrokeKind, TextEdit, Ui, Vec2, WidgetInfo, accesskit,
@@ -46,6 +46,10 @@ pub struct TextFieldSpec<'a> {
 /// Inner margin of a one-line field: 8 px at the sides, none above and below (`.input { padding: 0 10px }`, the edit is
 /// centred in the 34 px frame).
 const LINE_MARGIN: Margin = Margin::symmetric(8, 0);
+/// Inner margin of a one-line field with a glyph in front: the design's `.input { padding: 0 10px }`.
+const ICON_MARGIN: Margin = Margin::symmetric(10, 0);
+/// Gap between the glyph of a field and its text (`.input { gap: 6px }`).
+const ICON_GAP: f32 = 6.0;
 /// Inner margin of a field that shows several lines (a text area, a multi-line text field).
 const AREA_MARGIN: Margin = Margin::symmetric(8, 4);
 /// Inner margin of a number field: no margin at the right, where its spinner column (`.num { padding-right: 0 }`) is.
@@ -116,6 +120,22 @@ fn add_edit(ui: &mut Ui, edit: TextEdit<'_>) -> Response {
     ui.add(edit)
 }
 
+/// [`add_edit`] with a glyph in front of the edit: both sit on the middle line of the row, 6 px apart.
+fn add_edit_with_icon(ui: &mut Ui, theme: &Theme, edit: TextEdit<'_>, icon: Option<Icon>) -> Response {
+    // Without a glyph the edit is the row
+    let Some(icon) = icon else {
+        return add_edit(ui, edit);
+    };
+    ui.spacing_mut().interact_size.y = LINE_EDIT_H;
+    ui.spacing_mut().item_spacing.x = ICON_GAP;
+    // The glyph, then the edit, centred on the row
+    ui.horizontal(|ui| {
+        ui.add(icon.image(ICON_MD).tint(theme.palette().text_secondary));
+        ui.add(edit)
+    })
+    .inner
+}
+
 /// The placeholder text style.
 fn get_hint(theme: &Theme, hint: &str) -> RichText {
     RichText::new(hint).color(theme.palette().text_tertiary)
@@ -123,24 +143,56 @@ fn get_hint(theme: &Theme, hint: &str) -> RichText {
 
 /// Draws a text field and returns the edit's response.
 pub fn text_field(ui: &mut Ui, theme: &Theme, spec: &TextFieldSpec<'_>, text: &mut String) -> Response {
+    // The plain field has no glyph in front of its text
+    text_field_with(ui, theme, spec, None, text)
+}
+
+/// Draws a one-line text field with a glyph in front of the text (`.input` holding an `.ic`, the search box of a window): the
+/// frame is exactly `spec.width` wide and 34 px high.
+pub fn text_field_icon(
+    ui: &mut Ui,
+    theme: &Theme,
+    spec: &TextFieldSpec<'_>,
+    icon: Icon,
+    text: &mut String,
+) -> Response {
+    text_field_with(ui, theme, spec, Some(icon), text)
+}
+
+/// A text field with or without a glyph in front of its text.
+fn text_field_with(
+    ui: &mut Ui,
+    theme: &Theme,
+    spec: &TextFieldSpec<'_>,
+    icon: Option<Icon>,
+    text: &mut String,
+) -> Response {
+    // A glyph needs the design's 10 px padding; without one the field keeps its margin
+    let margin = icon.map_or_else(|| get_field_margin(spec.kind), |_| ICON_MARGIN);
     // A disabled field is drawn inside a disabled scope
     let inner = ui.add_enabled_ui(spec.enabled, |ui| {
-        framed(
-            ui,
-            theme,
-            get_field_margin(spec.kind),
-            spec.enabled,
-            spec.invalid,
-            |ui| add_edit(ui, get_edit(theme, spec, text)),
-        )
+        framed(ui, theme, margin, spec.enabled, spec.invalid, |ui| {
+            add_edit_with_icon(ui, theme, get_edit(theme, spec, icon.is_some(), text), icon)
+        })
     });
     publish_text(ui, &inner, spec.id, spec.label);
     inner.inner
 }
 
 /// The egui edit of a text field spec.
-fn get_edit<'t>(theme: &Theme, spec: &TextFieldSpec<'_>, text: &'t mut String) -> TextEdit<'t> {
-    let width = (spec.width - 16.0).max(20.0);
+fn get_edit<'t>(
+    theme: &Theme,
+    spec: &TextFieldSpec<'_>,
+    has_icon: bool,
+    text: &'t mut String,
+) -> TextEdit<'t> {
+    // The edit is what is left of the outer width: a plain field leaves 16 px of margin, one with a glyph the two 10 px
+    // paddings, the two borders, the glyph and the gap
+    let width = if has_icon {
+        (spec.width - 2.0 * 10.0 - 2.0 - ICON_MD - ICON_GAP).max(20.0)
+    } else {
+        (spec.width - 16.0).max(20.0)
+    };
     // Multiline fields get a few rows, single-line ones are masked when asked and centre their text (`.input
     // { align-items: center }`)
     let edit = match spec.kind {
@@ -646,6 +698,29 @@ pub struct AutoCompleteSpec<'a> {
 
 /// Draws an autocomplete field; picking a suggestion writes it into `text`.
 pub fn autocomplete(ui: &mut Ui, theme: &Theme, spec: &AutoCompleteSpec<'_>, text: &mut String) -> Response {
+    // The plain field has no glyph in front of its text
+    autocomplete_with(ui, theme, spec, None, text)
+}
+
+/// [`autocomplete`] with a glyph in front of the text (the search box of a window).
+pub fn autocomplete_icon(
+    ui: &mut Ui,
+    theme: &Theme,
+    spec: &AutoCompleteSpec<'_>,
+    icon: Icon,
+    text: &mut String,
+) -> Response {
+    autocomplete_with(ui, theme, spec, Some(icon), text)
+}
+
+/// An autocomplete field with or without a glyph in front of its text.
+fn autocomplete_with(
+    ui: &mut Ui,
+    theme: &Theme,
+    spec: &AutoCompleteSpec<'_>,
+    icon: Option<Icon>,
+    text: &mut String,
+) -> Response {
     let field = TextFieldSpec {
         id: spec.id,
         label: spec.label,
@@ -655,7 +730,7 @@ pub fn autocomplete(ui: &mut Ui, theme: &Theme, spec: &AutoCompleteSpec<'_>, tex
         enabled: spec.enabled,
         width: spec.width,
     };
-    let response = text_field(ui, theme, &field, text);
+    let response = text_field_with(ui, theme, &field, icon, text);
     a11y::set_role(ui.ctx(), &response, accesskit::Role::ComboBox);
     let suggestions = logic::filter_suggestions(spec.options, text, spec.limit);
     // Typing opens the list; with nothing to suggest it stays shut

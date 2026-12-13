@@ -108,6 +108,29 @@ fn transparent_button_never_fills() {
     }
 }
 
+/// Covers: [LAY-HIST] the danger button is the cancel red with white text (`.btn.danger.solid`), lighter while hovered, and the
+/// accent fill of an active button never replaces it.
+#[test]
+fn danger_button_is_red_with_white_text() {
+    let t = dark();
+    // At rest, with and without the active flag
+    for active in [false, true] {
+        let look = get_button_look(&t, ButtonVariant::Danger, active, idle());
+        assert_eq!(look.fill, egui::Color32::from_rgb(220, 38, 38));
+        assert_eq!(look.text, egui::Color32::WHITE);
+        assert_eq!(look.border, egui::Color32::TRANSPARENT);
+    }
+    // Hovered: the lighter red `#EF4444`
+    let hot = Interaction {
+        hovered: true,
+        ..idle()
+    };
+    assert_eq!(
+        get_button_look(&t, ButtonVariant::Danger, false, hot).fill,
+        egui::Color32::from_rgb(0xEF, 0x44, 0x44)
+    );
+}
+
 /// Covers: [F-WIDGETS] toggles are accent when on, control colours when off, in both modes.
 #[test]
 fn toggle_look_follows_state_and_mode() {

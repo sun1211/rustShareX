@@ -20,6 +20,8 @@ pub enum ButtonVariant {
     Picker,
     /// Never draws a background.
     Transparent,
+    /// A solid red button for a destructive answer (`.btn.danger.solid`): white text, never an accent fill.
+    Danger,
 }
 
 /// What the pointer and keyboard are doing to a control.
@@ -134,10 +136,25 @@ pub fn get_button_look(theme: &Theme, variant: ButtonVariant, active: bool, i: I
             Color32::TRANSPARENT,
         ),
         ButtonVariant::Transparent => (Color32::TRANSPARENT, Color32::TRANSPARENT),
+        ButtonVariant::Danger => (
+            // `.btn.task-cancel`: the cancel red, a lighter red (`#EF4444`) while hot, no border
+            if hot || down {
+                Color32::from_rgb(0xEF, 0x44, 0x44)
+            } else {
+                p.task_cancel
+            },
+            Color32::TRANSPARENT,
+        ),
     };
-    let mut text = p.text;
-    // Active buttons take the accent and ignore hover, except Transparent which never has a background
-    if active && variant != ButtonVariant::Transparent {
+    // The danger button's text is white on its red fill
+    let mut text = if variant == ButtonVariant::Danger {
+        Color32::WHITE
+    } else {
+        p.text
+    };
+    // Active buttons take the accent and ignore hover, except Transparent which never has a background and Danger which
+    // keeps its red
+    if active && !matches!(variant, ButtonVariant::Transparent | ButtonVariant::Danger) {
         fill = a.start;
         border = a.border;
         text = a.foreground;

@@ -33,6 +33,7 @@ mod dialog;
 mod fields;
 mod grid_list;
 mod input;
+mod overlay_card;
 mod pickers;
 mod segmented;
 mod surfaces;
@@ -51,11 +52,12 @@ pub use dialog::{
 };
 pub use fields::{
     AutoCompleteSpec, ColorInputSpec, NumberFieldSpec, SelectOption, SelectSpec, SliderSpec, TextAreaSpec,
-    TextFieldSpec, TextKind, autocomplete, color_input, number_field, select, slider, text_area,
-    text_area_filling, text_field,
+    TextFieldSpec, TextKind, autocomplete, autocomplete_icon, color_input, number_field, select, slider,
+    text_area, text_area_filling, text_field, text_field_icon,
 };
 pub use grid_list::{GridListSpec, GridRow, grid_list};
 pub use logic::TreeNode;
+pub use overlay_card::{OverlayCardSpec, OverlayOutcome, TileTone, overlay_card};
 pub use pickers::{
     ChoiceCell, ColorPanelOut, ColorPanelSpec, SWATCH_SIZE, Swatch, choice_grid, click_menu, color_panel,
     swatch_row,

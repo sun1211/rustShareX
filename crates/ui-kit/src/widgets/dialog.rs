@@ -10,8 +10,8 @@ use crate::a11y;
 use crate::theme::Theme;
 use crate::theme::generated::{RADIUS_LG, SPACE_8, SPACE_20};
 use egui::{
-    Context, EventFilter, Frame, Id, Key, LayerId, Margin, Modal, Modifiers, Sense, Stroke, Ui, UiBuilder,
-    accesskit,
+    Color32, Context, EventFilter, Frame, Id, Key, LayerId, Margin, Modal, Modifiers, Sense, Shadow, Stroke, Ui,
+    UiBuilder, accesskit,
 };
 
 /// Settings of a modal dialog.
@@ -41,12 +41,12 @@ pub struct DialogOutcome<R> {
 }
 
 /// Whether a cancel request counts: only dismissable dialogs react.
-fn get_cancelled(dismissable: bool, escape: bool, scrim: bool) -> bool {
+pub(super) fn get_cancelled(dismissable: bool, escape: bool, scrim: bool) -> bool {
     dismissable && (escape || scrim)
 }
 
 /// Whether the dialog was not shown on the previous pass (it just opened); records this pass.
-fn mark_shown(ctx: &Context, key: Id) -> bool {
+pub(super) fn mark_shown(ctx: &Context, key: Id) -> bool {
     let now = ctx.cumulative_pass_nr();
     let previous = ctx.data(|d| d.get_temp::<u64>(key));
     ctx.data_mut(|d| d.insert_temp(key, now));
@@ -66,7 +66,7 @@ fn get_focusables(ctx: &Context, layer: LayerId, skip: Id) -> Vec<Id> {
 }
 
 /// Keeps Tab and Shift+Tab inside `layer`, wrapping at both ends (egui would walk out of the dialog).
-fn trap_focus(ctx: &Context, layer: LayerId, container: Id) {
+pub(super) fn trap_focus(ctx: &Context, layer: LayerId, container: Id) {
     let ids = get_focusables(ctx, layer, container);
     let focused = ctx.memory(|m| m.focused());
     let current = focused.and_then(|f| ids.iter().position(|&i| i == f));
@@ -93,7 +93,7 @@ fn trap_focus(ctx: &Context, layer: LayerId, container: Id) {
 }
 
 /// Moves focus onto the dialog when it just opened and no control inside took it.
-fn focus_on_open(ctx: &Context, layer: LayerId, container: Id, opened: bool) {
+pub(super) fn focus_on_open(ctx: &Context, layer: LayerId, container: Id, opened: bool) {
     let focused = ctx.memory(|m| m.focused());
     let inside = focused.is_some_and(|f| get_focusables(ctx, layer, container).contains(&f));
     // A child that asked for the focus keeps it; otherwise the dialog itself takes it
@@ -103,8 +103,18 @@ fn focus_on_open(ctx: &Context, layer: LayerId, container: Id, opened: bool) {
 }
 
 /// Whether the dialog itself should take the focus: freshly opened and no child asked for it.
-fn is_focus_wanted(opened: bool, child_focus: bool) -> bool {
+pub(super) fn is_focus_wanted(opened: bool, child_focus: bool) -> bool {
     opened && !child_focus
+}
+
+/// How the card of a modal looks: the room between its border and its content, its border colour and its shadow.
+pub(super) struct CardLook {
+    /// Inner margin of the card's frame.
+    pub margin: Margin,
+    /// Colour of the 1 px border.
+    pub border: Color32,
+    /// The shadow under the card.
+    pub shadow: Shadow,
 }
 
 /// Draws a modal dialog on a scrim.
@@ -114,14 +124,33 @@ pub fn dialog<R>(
     spec: &DialogSpec<'_>,
     add_contents: impl FnOnce(&mut Ui) -> R,
 ) -> DialogOutcome<R> {
+    // A dialog has 20 px of room all round, the plain border and no shadow
+    let look = CardLook {
+        margin: Margin::same(SPACE_20 as i8),
+        border: theme.palette().border,
+        shadow: Shadow::NONE,
+    };
+    show_modal(ctx, theme, spec, &look, add_contents)
+}
+
+/// Draws a modal card of `look` on a scrim: focus moves in on open, Tab stays inside, Escape and a scrim press cancel when
+/// allowed.
+pub(super) fn show_modal<R>(
+    ctx: &Context,
+    theme: &Theme,
+    spec: &DialogSpec<'_>,
+    look: &CardLook,
+    add_contents: impl FnOnce(&mut Ui) -> R,
+) -> DialogOutcome<R> {
     // The card is an elevated surface with a border and the large radius, drawn over the theme's scrim
     let p = theme.palette();
     let opened = mark_shown(ctx, Id::unique((spec.id, "shown")));
     let frame = Frame::new()
         .fill(p.bg_elevated)
-        .stroke(Stroke::new(1.0, p.border))
+        .stroke(Stroke::new(1.0, look.border))
         .corner_radius(RADIUS_LG)
-        .inner_margin(Margin::same(SPACE_20 as i8));
+        .shadow(look.shadow)
+        .inner_margin(look.margin);
     let shown = Modal::new(Id::unique(spec.id))
         .frame(frame)
         .backdrop_color(p.scrim)
