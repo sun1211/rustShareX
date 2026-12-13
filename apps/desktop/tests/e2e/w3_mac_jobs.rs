@@ -544,6 +544,16 @@ ported! {
             (s.client.call("window.state", json!({})).ok()?["visible"] == true).then_some(())
         })
     };
+    toggle_actions_toolbar: "ToggleActionsToolbar" => |s: &mut Session, _f: &Fixture, job| {
+        // 1. The job opens the strip (the control channel names its viewport `actions-toolbar`)
+        fire(s, job, None)?;
+        wait_window(s, "actions-toolbar")?;
+        // 2. The same job closes it again
+        fire(s, job, None)?;
+        wait_for(Duration::from_secs(10), "the strip to close", || {
+            (!drawn(s, "actions-toolbar")).then_some(())
+        })
+    };
     exit_sharex: "ExitShareX" => |s: &mut Session, _f: &Fixture, job| {
         // Nothing records: the job ends the app, and it ends cleanly
         fire(s, job, None)?;
@@ -712,10 +722,6 @@ const NOT_PORTED: &[(&str, &str)] = &[
     (
         "ActiveWindowTopMost",
         "the fake window controller keeps no call log to read",
-    ),
-    (
-        "ToggleActionsToolbar",
-        "the toolbar toggles, but the control channel does not know its viewport (`unknown viewport actions-toolbar`)",
     ),
     (
         "ToggleTrayMenu",

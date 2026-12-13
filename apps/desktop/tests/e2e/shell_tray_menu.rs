@@ -294,6 +294,26 @@ fn the_gif_maker_and_video_player_tool_entries_open_their_windows() {
     .unwrap();
 }
 
+/// Covers: [S-SHELL-09][F-UI-02] the tray's Actions toolbar entry opens the strip, and a second pick closes it (R-13: the entry was dropped)
+#[test]
+fn the_actions_toolbar_tray_entry_opens_and_closes_the_strip() {
+    run_test(&APP, &options(), "shell_tray_menu", "actions toolbar", |s| {
+        when_idle(&mut s.client)?;
+        // 1. The row opens the strip, which draws its handle
+        s.client.call("tray.pick", json!({ "id": "actions-toolbar" }))?;
+        wait_for(Duration::from_secs(15), "the strip", || {
+            draws(s, "actions-toolbar", "s-at-handle")
+        })?;
+        // 2. The same row closes it again
+        s.client.call("tray.pick", json!({ "id": "actions-toolbar" }))?;
+        wait_for(Duration::from_secs(15), "the strip to close", || {
+            draws(s, "actions-toolbar", "s-at-handle").is_none().then_some(())
+        })?;
+        Ok(())
+    })
+    .unwrap();
+}
+
 /// Covers: [F-UI-13][S-SHELL-04] left click runs TrayLeftClickAction (OpenScreenshotsFolder opens the screenshots folder of the settings), middle click TrayMiddleClickAction (OpenHistory opens the history window)
 #[test]
 fn f_ui_13_s_shell_04_c02_left_click_runs_trayleftclickaction_middle_click_traymiddleclickaction() {

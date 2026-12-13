@@ -73,7 +73,7 @@ impl ShowIntent {
     }
 
     /// Takes the request (true once per request).
-    fn take(&self) -> bool {
+    pub fn take(&self) -> bool {
         self.requested.swap(false, Ordering::SeqCst)
     }
 
@@ -855,8 +855,9 @@ impl DesktopApp {
         crate::shell_jobs::request_exit(self.recorder.as_deref(), &self.shell.quit_intent());
     }
 
-    /// Runs the shell jobs the kernel queued since the last frame: show the window, pop the tray menu up, exit.
-    fn run_shell_jobs(&mut self) {
+    /// Runs the shell jobs the kernel queued since the last frame: show the window, pop the tray menu up, exit. The frame
+    /// calls it; it needs no window, so a test can drive it on a headless app.
+    pub fn run_shell_jobs(&mut self) {
         let jobs = self
             .shell_jobs
             .as_ref()
