@@ -1,6 +1,6 @@
 //! The macOS backends of the R5-02 / R5-03 platform traits and the OCR engine of D5: displays, screen capture, cursor,
-//! wallpaper, windows, input synthesis, permissions, the clipboard and OCR (Apple Vision). One unit type,
-//! [`MacPlatform`], implements them all.
+//! wallpaper, windows, input synthesis, the global mouse hook, permissions, the clipboard and OCR (Apple Vision). One
+//! unit type, [`MacPlatform`], implements them all.
 //!
 //! Original: `ShareX.ScreenCaptureLib` + `HelpersLib` native calls (Windows only). ADR 0008: CoreGraphics is the
 //! capture backend; `unsafe` is confined to this folder and each block says why it is sound.
@@ -9,6 +9,7 @@ mod capture;
 mod clipboard;
 mod cursor;
 mod displays;
+mod hooks;
 mod input;
 mod ocr;
 mod permissions;

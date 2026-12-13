@@ -57,6 +57,8 @@ pub fn platform(config: &NativeConfig) -> PlatformResult<Platform> {
     bundle.cursor = mac.clone();
     bundle.wallpaper = mac.clone();
     bundle.input = mac.clone();
+    // The global mouse hook is a listen-only event tap (D5)
+    bundle.hooks = mac.clone();
     bundle.clipboard = mac.clone();
     // OCR is Apple Vision (D5, ADR 0014)
     bundle.ocr = mac.clone();
@@ -100,7 +102,7 @@ pub fn platform(config: &NativeConfig) -> PlatformResult<Platform> {
         bundle.http.clone(),
         bundle.paths.cache().join("updates"),
     ));
-    // hooks, integration, media, system_audio and ml keep their `Unsupported` answers.
+    // integration, media, system_audio and ml keep their `Unsupported` answers.
     Ok(bundle)
 }
 
