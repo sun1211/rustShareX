@@ -1,6 +1,8 @@
 //! Port of `$TS` `ocr-packs` e2e (S-NEW-09, F-T-01, FS-15-01): the OCR window's "Manage languages…" opens the manager,
 //! which lists every pack, downloads through the network client (sent to the mock host), shows the refusal reason and
-//! removes a pack from disk. The first OCR without a pack downloads it on its own.
+//! removes a pack from disk. The first OCR in a language the platform engine does not read downloads its pack on its own.
+//! On macOS Apple Vision reads English and the other listed languages with no pack (ADR 0014, `833be03d`), so the first-run
+//! case uses Hebrew, which Vision does not list; the manager cases reach the manager through the OCR window.
 #![cfg(feature = "e2e")]
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
@@ -84,24 +86,34 @@ fn click_row(s: &mut Session, id: &str) -> Result<(), String> {
     Err(format!("could not scroll {id} into view"))
 }
 
-/// Opens the OCR window on the fixture picture and waits for the automatic first run to end with its reason.
-fn open_ocr(s: &mut Session) -> Result<String, String> {
+/// Starts the OCR job on the fixture picture, in `language` (a pack catalogue tag such as `he`) when given.
+fn start_ocr(s: &mut Session, language: Option<&str>) -> Result<(), String> {
     // `run` wrote this picture; the job starts OCR on it
     let picture = s.personal_folder.join("ocr.png");
-    trigger_job(
-        &mut s.client,
-        "ocr.start",
-        json!({ "file": picture.to_string_lossy() }),
-    )?;
+    let mut params = json!({ "file": picture.to_string_lossy() });
+    // A language of the task settings overrides the saved OCR options for this run
+    if let Some(language) = language {
+        params["taskSettings"] = json!({ "captureSettings": { "ocrOptions": { "language": language } } });
+    }
+    trigger_job(&mut s.client, "ocr.start", params).map(|_| ())
+}
+
+/// Starts the OCR in `language` and waits for the automatic first run to end with its reason.
+fn first_run_error(s: &mut Session, language: &str) -> Result<String, String> {
+    start_ocr(s, Some(language))?;
     wait_for(Duration::from_secs(20), "the OCR error", || {
         let text = text_of(&mut s.client, OCR, "s-ocr-error");
         (!text.is_empty()).then_some(text)
     })
 }
 
-/// Opens the manager from "Manage languages…" once its list arrived.
+/// Opens the manager from the OCR window's "Manage languages…" once its list arrived.
 fn open_manager(s: &mut Session) -> Result<(), String> {
-    open_ocr(s)?;
+    start_ocr(s, None)?;
+    // The window is drawn with its button; the run on the blank picture ends without an error on macOS, so nothing else is awaited
+    wait_for(Duration::from_secs(20), "the Manage languages button", || {
+        node(&mut s.client, OCR, "s-ocr-manage-languages").map(|_| ())
+    })?;
     click(&mut s.client, OCR, "s-ocr-manage-languages")?;
     wait_for(Duration::from_secs(15), "the pack list", || {
         test_ids_in(&s.client.inspect(PACKS).unwrap_or_default())
@@ -111,25 +123,27 @@ fn open_manager(s: &mut Session) -> Result<(), String> {
     })
 }
 
-/// Covers: [F-T-01][FS-15-01][S-TOOL-10][S-NEW-09] the first OCR without the English pack downloads it; a pack that fails the checksum is refused and nothing is kept
+/// Covers: [F-T-01][FS-15-01][S-TOOL-10][S-NEW-09] the first OCR in a language the engine does not read downloads its pack; a pack that fails the checksum is refused and nothing is kept
+/// Hebrew stands for the original's "first OCR without the English pack": on macOS Vision reads English with no pack (ADR 0014),
+/// and `he` is one of the languages it does not list (`833be03d`).
 #[test]
-fn the_first_ocr_without_the_english_pack_downloads_it_and_a_corrupt_pack_is_refused() {
+fn the_first_ocr_in_a_language_the_engine_does_not_read_downloads_its_pack_and_a_corrupt_pack_is_refused() {
     run(|s, tessdata| {
         // Scenario: the mock host answers the pack request with bytes that are not the pack
         s.server.reply(
-            &format!("GET {}", pack_path("eng")),
+            &format!("GET {}", pack_path("heb")),
             broken("not a traineddata file", None),
         );
-        let reason = open_ocr(s)?;
+        let reason = first_run_error(s, "he")?;
         let seen: Vec<String> = s.server.received().into_iter().map(|r| r.url).collect();
         assert_eq!(
-            reason, "The downloaded English language pack is corrupted and was discarded.",
+            reason, "The downloaded Hebrew language pack is corrupted and was discarded.",
             "the mock host received {seen:?}"
         );
-        assert!(s.server.received().iter().any(|r| r.url == pack_path("eng")));
+        assert!(s.server.received().iter().any(|r| r.url == pack_path("heb")));
         // Nothing of the refused pack stays on disk
-        assert!(!tessdata.join("eng.traineddata").exists());
-        assert!(!tessdata.join("eng.traineddata.part").exists());
+        assert!(!tessdata.join("heb.traineddata").exists());
+        assert!(!tessdata.join("heb.traineddata.part").exists());
         Ok(())
     });
 }
@@ -138,8 +152,6 @@ fn the_first_ocr_without_the_english_pack_downloads_it_and_a_corrupt_pack_is_ref
 #[test]
 fn manage_languages_lists_every_pack_with_its_code_size_and_state_and_the_licence() {
     run(|s, _| {
-        s.server
-            .reply(&format!("GET {}", pack_path("eng")), broken("x", None));
         open_manager(s)?;
         let mut rows: Vec<String> = test_ids_in(&s.client.inspect(PACKS)?)
             .into_iter()
@@ -172,8 +184,6 @@ fn manage_languages_lists_every_pack_with_its_code_size_and_state_and_the_licenc
 fn download_shows_progress_with_the_button_disabled_then_the_refusal_reason() {
     run(|s, _| {
         // Scenario: a slow answer keeps the download running long enough to see it
-        s.server
-            .reply(&format!("GET {}", pack_path("eng")), broken("x", None));
         s.server.reply(
             &format!("GET {}", pack_path("fra")),
             broken("broken", Some(Duration::from_millis(1500))),
@@ -210,8 +220,6 @@ fn download_shows_progress_with_the_button_disabled_then_the_refusal_reason() {
 fn an_http_error_from_the_server_is_shown_with_its_status() {
     run(|s, _| {
         // Scenario: the host is down for maintenance
-        s.server
-            .reply(&format!("GET {}", pack_path("eng")), broken("x", None));
         s.server.reply(
             &format!("GET {}", pack_path("ita")),
             MockReply {
@@ -237,9 +245,7 @@ fn an_http_error_from_the_server_is_shown_with_its_status() {
 #[test]
 fn remove_deletes_the_pack_from_the_tessdata_folder_and_brings_download_back() {
     run(|s, tessdata| {
-        // English is fetched when the manager opens; German (seeded by `run`) is the pack to remove
-        s.server
-            .reply(&format!("GET {}", pack_path("eng")), broken("x", None));
+        // German (seeded by `run`) is the pack to remove
         open_manager(s)?;
         click_row(s, "s-ocrp-remove-deu")?;
         // The row flips back to Download and the file is gone from the Tessdata folder

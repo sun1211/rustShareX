@@ -1110,11 +1110,11 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| an http error from the server is shown with its status | | | pass | not run | not run | 2026-12-11 |
-| download shows progress with the button disabled then the refusal reason | | | pass | not run | not run | 2026-12-11 |
-| manage languages lists every pack with its code size and state and the licence | | | pass | not run | not run | 2026-12-11 |
-| remove deletes the pack from the tessdata folder and brings download back | | | pass | not run | not run | 2026-12-11 |
-| the first ocr without the english pack downloads it and a corrupt pack is refused | | | pass | not run | not run | 2026-12-11 |
+| an http error from the server is shown with its status | | | pass | not run | not run | 2026-12-13 |
+| download shows progress with the button disabled then the refusal reason | | | pass | not run | not run | 2026-12-13 |
+| manage languages lists every pack with its code size and state and the licence | | | pass | not run | not run | 2026-12-13 |
+| remove deletes the pack from the tessdata folder and brings download back | | | pass | not run | not run | 2026-12-13 |
+| the first ocr in a language the engine does not read downloads its pack and a corrupt pack is refused | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | OCR started in Hebrew (`he`): the `heb` pack request reaches the mock host, the reason is "The downloaded Hebrew language pack is corrupted and was discarded." and nothing is kept. Changed 2026-12-13: on macOS Vision reads English with no pack (ADR 0014, D5 `833be03d`), so the English first run no longer fails; the four manager cases now wait for the OCR window's Manage languages button instead of that error. Red check: with every language treated as needing no pack the case failed; with Remove deleting nothing the Remove case failed | pass | not run | not run | 2026-12-13 |
 
 ## onboarding  (Rust: apps/desktop/tests/e2e/onboarding.rs · card R5-16 · $TS: apps/desktop/e2e/onboarding.test.ts)
 
@@ -2101,11 +2101,11 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the first OCR without the English pack downloads it and a corrupt pack is refused | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | the pack request reaches the mock host; the checksum failure reason is shown and nothing is kept | pass | not run | not run | 2026-11-29 |
-| Manage languages lists every pack with its code, size and state, and the licence | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | 27 rows, Installed/Not installed, Download or Remove, sizes, licence text | pass | not run | not run | 2026-11-29 |
-| Download shows progress with the button disabled, then the refusal reason | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | "Downloading…" with the button disabled, then the row's refusal and the button back | pass | not run | not run | 2026-11-29 |
-| an HTTP error from the server is shown with its status | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | 503 shows "could not be downloaded (HTTP 503)" | pass | not run | not run | 2026-11-29 |
-| Remove deletes the pack from the Tessdata folder and brings Download back | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | the file is gone and Download returns | pass | not run | not run | 2026-11-29 |
+| the first OCR in a language the engine does not read downloads its pack and a corrupt pack is refused | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | Hebrew (not read by Vision, ADR 0014): the `heb` pack request reaches the mock host; the checksum failure reason is shown and nothing is kept | pass | not run | not run | 2026-12-13 |
+| Manage languages lists every pack with its code, size and state, and the licence | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | 27 rows, Installed/Not installed, Download or Remove, sizes, licence text | pass | not run | not run | 2026-12-13 |
+| Download shows progress with the button disabled, then the refusal reason | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | "Downloading…" with the button disabled, then the row's refusal and the button back | pass | not run | not run | 2026-12-13 |
+| an HTTP error from the server is shown with its status | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | 503 shows "could not be downloaded (HTTP 503)" | pass | not run | not run | 2026-12-13 |
+| Remove deletes the pack from the Tessdata folder and brings Download back | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | the file is gone and Download returns | pass | not run | not run | 2026-12-13 |
 
 ## tools-image-windows  (Rust: apps/desktop/tests/e2e/tools_image_windows.rs · card R9-02 · $TS: apps/desktop/e2e/tools-background-remover.test.ts)
 
