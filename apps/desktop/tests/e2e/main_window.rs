@@ -185,9 +185,13 @@ fn a_capture_appears_as_a_tile_double_click_the_context_menu_and_shortcuts_act_o
     .unwrap();
 }
 
-/// Covers: [FS-19-07][F-UI-01] a double click opens the tile's file (ThumbnailClickAction Default: a click only selects); OpenFolder makes one click reveal the file (flow 16 section 2)
+/// Covers: [FS-19-07][FS-16-04][F-UI-01] with ThumbnailClickAction Select a single click only selects and a double click opens the tile's file once; OpenFolder makes one click reveal the file
+/// Spec: flow 16 section 2 (`docs/flow/16-notifications-and-task-actions.md:119-122`: Select only selects, a double click
+/// opens the file) and the original `OnThumbnailDoubleTapped` (`MainWindow.axaml.cs:1423-1432`), BUG-14. With the default
+/// `Default` a click opens the viewer and a double click adds nothing, so the double click is only a way to open under `Select`.
 #[test]
-fn a_double_click_on_a_tile_opens_its_file_and_the_click_action_setting_picks_what_a_click_does() {
+fn a_double_click_on_a_tile_opens_its_file_under_select_and_the_click_action_setting_picks_what_a_click_does()
+{
     run_test(
         &CAPTURE_APP,
         &capture_options(),
@@ -201,8 +205,12 @@ fn a_double_click_on_a_tile_opens_its_file_and_the_click_action_setting_picks_wh
                 .expect("the file path")
                 .to_owned();
             let tile = format!("s-main-tile-{id}");
-            patch_application(&mut s.client, &json!({ "ThumbnailClickAction": "Default" }))?;
-            // 1. A double click opens the file once
+            patch_application(&mut s.client, &json!({ "ThumbnailClickAction": "Select" }))?;
+            // 1. With Select one single click only selects: nothing is launched
+            s.client.call("app.reset", json!({}))?;
+            click_node(&mut s.client, &tile, "left", &[])?;
+            assert!(shell_log(&mut s.client)?.is_empty());
+            // 2. A double click opens the file once
             double_click_node(&mut s.client, &tile)?;
             let calls = wait_for(std::time::Duration::from_secs(10), "the open call", || {
                 shell_log(&mut s.client).ok().filter(|c| !c.is_empty())
@@ -214,11 +222,8 @@ fn a_double_click_on_a_tile_opens_its_file_and_the_click_action_setting_picks_wh
                     .collect::<Vec<_>>(),
                 [("path", file.as_str())]
             );
-            // 2. With the action Default one single click only selects: nothing is launched
-            s.client.call("app.reset", json!({}))?;
-            click_node(&mut s.client, &tile, "left", &[])?;
-            assert!(shell_log(&mut s.client)?.is_empty());
             // 3. ThumbnailClickAction OpenFolder: one single click reveals the file in its folder
+            s.client.call("app.reset", json!({}))?;
             patch_application(&mut s.client, &json!({ "ThumbnailClickAction": "OpenFolder" }))?;
             click_node(&mut s.client, &tile, "left", &[])?;
             let calls = wait_for(std::time::Duration::from_secs(10), "the reveal call", || {
