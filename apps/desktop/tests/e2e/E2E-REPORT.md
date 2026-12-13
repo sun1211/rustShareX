@@ -47,6 +47,20 @@ live in `crates/e2e-client` (one module per `$TS` support file).
   `caffeinate -d cargo xtask e2e --suite visual_editor --suite visual_capture --suite capture_overlay`. The 100 failures
   of the 2026-12-04 baseline run were fixed in Stage A4 except these 8 (92 fixed, 0 new); causes and fixes are in
   `docs/plan/v3/06-parity-map-and-next-steps.md`, "Stage A4 result".
+- **Design-kit parity run (macOS arm64, 2026-12-14, working tree on `f1ae3a3c` with the `docs/plan/v4/03` changes):** full
+  `cargo xtask ci`: 138 suites, 878 results, **20 failed**, 8 ignored. The same 7 suites were run again on a clean `f1ae3a3c`
+  worktree on the same machine: **17 of the 20 fail there too**, so they are not caused by the kit changes: `app_lifecycle` 4
+  (`a_file_named_on_the_command_line_…` ×2 time out waiting for the upload and `main_window_opens_at_the_saved_size_and_position`
+  gets (80, 140) for (120, 140): causes not examined; the personal-folder test is the known RED product bug), `custom_uploader` 1 (the window is 1080
+  wide for 1120: the display), `history_image` 2 (tiles 248 wide for 250, and a timeout; cause not examined), `layout_parity` 1 (`s_ed_01`,
+  "wrong data size, expected 2763216 got 2764800": the display), `visual_capture` 1 (`s_cap_01`), `visual_editor` 8 (the known
+  display failures). **The other 3 are new and are caused by the change:** `visual_shell` `s_shell_01` (4.40 % of pixels),
+  `s_shell_02` (4.40 %) and `s_shell_03` (2.75 %). They pass on `f1ae3a3c`. The screenshots differ because the font is now the
+  system face (SF Pro on macOS, the face Electron shows when Inter is not installed) and because heights and weights follow the
+  design; compare `apps/desktop/tests/e2e/visual/mac/s-shell-0N.dark.png` (baseline) with `…dark.actual.png` (new, untracked).
+  The baselines are NOT regenerated: that needs the owner's review (`cargo xtask e2e --suite visual_shell --update-baselines`).
+  The restyled dialogs (`s-ed-05` to `s-ed-08`, `s-fx-02`, `s-fx-03`) are NOT VERIFIED visually for the same reason as before:
+  `visual_editor` needs a display of at least 1200 px.
 - **Bug found in step B4 (macOS, 2026-12-03), fixed in Stage A4 (2026-12-05):** a toast opened while the main window is
   hidden to the tray ended the app (eframe 0.37 cannot create a window while the root window is invisible; egui
   panicked at `context.rs:4714`). The fix is in `crates/shell/src/lib.rs`: the toast windows are created once, parked
@@ -148,7 +162,7 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 | a second launch with arguments leaves a hidden main window hidden | F-APP-02 FS-01-04 | `$TS` `planSecondLaunch`: with arguments only an already visible window is brought forward. The main window is hidden to the tray; a second launch with `-StopUploads` (a job that opens no window) must leave it hidden. Was red until fixed: the receiver in `apps/desktop/src/lib.rs` showed the main window on every second launch. Not covered: the tray refresh of `planSecondLaunch` | pass | not run | not run | 2026-12-13 |
 | a second launch without arguments shows a hidden main window | F-APP-02 FS-01-04 | `$TS` `planSecondLaunch`: without arguments the window is always activated. The main window is hidden to the tray; a second launch without arguments exits with 0 and the main window is visible again | pass | not run | not run | 2026-12-13 |
 | the first instance runs the arguments of a second launch | F-APP-02 FS-09-13 | `$TS` `second-instance`: the forwarded arguments run like launch arguments. No question before; a second launch with `-CustomUploader <Opened.sxcu>` exits with 0 and the first instance shows S-COM-01 `Would you like to set "Opened" as the active custom uploader for images/urls?`; Cancel | pass | not run | not run | 2026-12-13 |
-| main window opens at the saved size and position | F-APP-12 FS-01-07 | Both `RememberMainFormSize/Position` on, saved 1000 x 800 at (120, 140): the main viewport is 1000 x 800 (`ui.screenshot`) and the OS window is at (120, 140) (CoreGraphics window list, two points of rounding allowed). macOS only: no control method reports the window position. | pass | not run | not run | 2026-12-13 |
+| main window opens at the saved size and position | F-APP-12 FS-01-07 | Both `RememberMainFormSize/Position` on, saved 1000 x 800 at (120, 140): the main viewport is 1000 x 800 (`ui.screenshot`) and the OS window is at (120, 140) (CoreGraphics window list, two points of rounding allowed). macOS only: no control method reports the window position. | fail | not run | not run | 2026-12-13 |
 | main window ignores saved bounds when both remember settings are off and writes nothing | F-APP-12 FS-01-07 | Both off with saved bounds: 900 x 720 at the default place; a two-step resize leaves `ApplicationConfig.json` byte for byte the seed for 6 s; the same resize with the size setting on is written exactly once (control). | pass | not run | not run | 2026-12-13 |
 | main window with only the position remembered keeps the default size | F-APP-12 FS-01-07 | Position on, size off: 900 x 720 at the saved (120, 140). | pass | not run | not run | 2026-12-13 |
 | main window with only the size remembered does not use the saved position | F-APP-12 FS-01-07 | Size on, position off: 1000 x 800 and not at the saved (120, 140). | pass | not run | not run | 2026-12-13 |
@@ -1804,10 +1818,10 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| s shell 01 main window with its hotkey empty state | D20, S-SHELL-01 | Screenshot equals the dark baseline (light waits for theme follow-setting) | pass | not run | not run | 2026-12-13 |
+| s shell 01 main window with its hotkey empty state | D20, S-SHELL-01 | Screenshot equals the dark baseline (light waits for theme follow-setting) | fail | not run | not run | 2026-12-13 |
 | s shell 01a main window with thumbnails | D20, S-SHELL-01a | Ignored: needs capture fake (R5-10) | not run | not run | not run | |
-| s shell 02 navigation rail | D20, S-SHELL-02 | Screenshot equals the dark baseline | pass | not run | not run | 2026-12-13 |
-| s shell 03 tools flyout | D20, S-SHELL-03 | Screenshot with the Tools grid open equals the dark baseline | pass | not run | not run | 2026-12-13 |
+| s shell 02 navigation rail | D20, S-SHELL-02 | Screenshot equals the dark baseline | fail | not run | not run | 2026-12-13 |
+| s shell 03 tools flyout | D20, S-SHELL-03 | Screenshot with the Tools grid open equals the dark baseline | fail | not run | not run | 2026-12-13 |
 | s shell 05 start screen | D20, S-SHELL-05 | Ignored: baseline not recorded; the window is covered by unit tests (R5-15) | not run | not run | not run | |
 | s shell 06 about | D20, S-SHELL-06 | Ignored: About baseline not recorded (R5-15) | not run | not run | not run | |
 | s shell 07 debug log | D20, S-SHELL-07 | Ignored: debug log baseline not recorded (R5-15) | not run | not run | not run | |
