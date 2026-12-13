@@ -314,20 +314,151 @@ fn combiner_failure_shows_the_reason() {
 /// Covers: [F-T-09][S-TOOL-01] the combiner starts from the saved layout and saves every change
 #[test]
 fn combiner_layout_is_saved_and_reloaded() {
-    // Scenario: choose Horizontal and a space; a new window of the same host starts with them
+    // Scenario (BUG-16): the layout is not the window's own file any more. Spec: original `ImageCombinerViewModel.cs:74-85`
+    // (starts from the options object) and `:226-237` (every change writes it back), `$TS image-batch-windows.tsx:282-291`
+    // and `service-map.ts:729-737` (both use `defaultTaskSettings.toolsSettings.imageCombinerOptions`). So: choose Horizontal
+    // and a space; the window sends the layout as `settings.set`; a new window over a settings view that holds it starts with it.
+    use egui::accesskit::Toggled;
+    use sx_contracts::shared::app_config_view::AppConfigView;
+    use sx_feature_tools_image::ui::ToolWindow;
+    use sx_kernel::testing::TestKernel;
+    use sx_kernel::{Feature, FeatureKind, InstallError, Installer, KernelBuilder};
+    use sx_shell::intents::{Intent, Intents};
+    use sx_shell::windows::{WindowContent, WindowCx};
+
+    // The settings feature as far as the window sees it: the shared view it reads
+    struct Settings(AppConfigView);
+    impl Feature for Settings {
+        fn id(&self) -> &'static str {
+            "settings-standin"
+        }
+        fn kind(&self) -> FeatureKind {
+            FeatureKind::Core
+        }
+        fn requires(&self) -> &'static [&'static str] {
+            &[]
+        }
+        fn install(&self, ins: &mut Installer) -> Result<(), InstallError> {
+            ins.slice(true, self.0.clone())
+        }
+    }
+
+    // A combiner window over a kernel whose settings view is `config`, and the intents it asked for
+    struct Combiner {
+        window: ToolWindow,
+        kernel: TestKernel,
+        intents: Intents,
+        asked: Vec<Intent>,
+    }
+    impl Combiner {
+        fn frame(&mut self, ui: &mut egui::Ui) {
+            // The look the shell installs, then the window over the view the kernel holds
+            let theme = theme(ui);
+            let (view, i18n) = (self.kernel.view(), i18n());
+            let mut cx = WindowCx {
+                theme: &theme,
+                view: &view,
+                i18n: &i18n,
+                intents: &mut self.intents,
+            };
+            self.window.show(ui, &mut cx);
+            // What the window asked for is kept for the test to read
+            self.asked.extend(self.intents.drain());
+        }
+    }
+    let open = |host: &ImageToolsHost, config: AppConfigView| {
+        let kernel = TestKernel::with(KernelBuilder::new().add(Settings(config)))
+            .start()
+            .unwrap();
+        let mut h = Harness::builder().with_size(vec2(900.0, 700.0)).build_ui_state(
+            |ui, c: &mut Combiner| c.frame(ui),
+            Combiner {
+                window: ToolWindow::new(host.clone(), Tool::Combiner),
+                kernel,
+                intents: Intents::default(),
+                asked: Vec::new(),
+            },
+        );
+        h.input_mut().focused = true;
+        h.run_steps(4);
+        h
+    };
+    // Whether the radio or check box `id` is on
+    let is_on = |h: &Harness<'static, Combiner>, id: &str| {
+        h.get_by(|n| n.author_id() == Some(id)).accesskit_node().toggled() == Some(Toggled::True)
+    };
+    // One press of the control `id`, then a few frames
+    let press = |h: &mut Harness<'static, Combiner>, id: &str| {
+        h.get_by(|n| n.author_id() == Some(id)).click();
+        h.run_steps(4);
+    };
+
+    // 1. A window with nothing saved starts with the original's defaults (vertical)
     let (host, _io, _p) = host();
-    let mut h = window(&host, Tool::Combiner, &["/pics/a.png", "/pics/b.png"]);
-    click(&mut h, "s-cb-orientation-horizontal");
-    h.state_mut().state.apply(ToolAction::Num(
-        sx_feature_tools_image::ui::tool_model::Field::CbSpace,
-        12.0,
-    ));
-    pump(&mut h);
-    let again = ToolState::new(host.clone(), Tool::Combiner);
-    assert_eq!(again.cb.space, 12);
+    host.hub()
+        .open_tool(Tool::Combiner, vec!["/pics/a.png".into(), "/pics/b.png".into()]);
+    let mut first = open(&host, AppConfigView::default());
+    assert!(is_on(&first, "s-cb-orientation-vertical"));
+    assert!(!is_on(&first, "s-cb-orientation-horizontal"));
+    // Opening and drawing alone saves nothing
+    assert!(first.state().asked.is_empty());
+    // 2. The user chooses Horizontal and presses the space up three times
+    press(&mut first, "s-cb-orientation-horizontal");
+    // Each press of the up arrow adds one
+    for _ in 0..3 {
+        press(&mut first, "s-cb-space-up");
+    }
+    // 3. The last `settings.set` holds the whole layout, under the original's names, at the shared path
+    let last = first
+        .state()
+        .asked
+        .iter()
+        .rev()
+        // Only commands can be the write
+        .filter_map(|intent| {
+            // A command is kept, the other kinds of intent are not the write
+            if let Intent::Run(request) = intent {
+                Some(request)
+            } else {
+                None
+            }
+        })
+        .find(|request| request.id == "settings.set")
+        .map(|request| request.params.clone())
+        .expect("a change asks for settings.set");
+    let saved = serde_json::json!({
+        "Orientation": "Horizontal",
+        "Alignment": "LeftOrTop",
+        "Space": 3,
+        "WrapAfter": 0,
+        "AutoFillBackground": true,
+    });
     assert_eq!(
-        again.cb.orientation,
-        sx_tools_image::CombinerOrientation::Horizontal
+        last,
+        serde_json::json!({
+            "section": "application",
+            "path": "DefaultTaskSettings.ToolsSettings.ImageCombinerOptions",
+            "value": saved,
+        })
+    );
+    // 4. A new window over a settings view that holds the saved layout starts with it
+    host.hub()
+        .open_tool(Tool::Combiner, vec!["/pics/a.png".into(), "/pics/b.png".into()]);
+    let again = open(
+        &host,
+        AppConfigView {
+            image_combiner_options: saved,
+            ..AppConfigView::default()
+        },
+    );
+    assert!(is_on(&again, "s-cb-orientation-horizontal"));
+    assert!(!is_on(&again, "s-cb-orientation-vertical"));
+    assert_eq!(
+        again
+            .get_by(|n| n.author_id() == Some("s-cb-space"))
+            .accesskit_node()
+            .numeric_value(),
+        Some(3.0)
     );
 }
 
