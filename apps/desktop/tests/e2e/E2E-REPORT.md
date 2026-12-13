@@ -32,9 +32,11 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 - **Placeholders removed (Stage A, `docs/plan/v3/06`):** 316 `#[ignore]` + `panic!("not ported yet…")` tests (311
   functions and the `parent_sweep!` macro of `settings_task_sweep`, which made 5) were deleted. A placeholder is not a
   test, and `cargo xtask trace` now gives no coverage to any `#[ignore]`d test, so the E2E coverage numbers count only
-  tests that run. Their rows stay in this report. Eight `#[ignore]`d tests remain: four real cases that need a display
+  tests that run. Their rows stay in this report. Eight `#[ignore]`d tests remained: four real cases that need a display
   or an OS permission (`capture_kinds`, `capture_overlay`, `editor_start_and_dialogs` ×2) and four empty-body
-  placeholders (`cov_d_image_effects`, `editor_tool_matrix`, `image_viewer_cases`, `pin_to_screen_cases`).
+  placeholders (`cov_d_image_effects`, `editor_tool_matrix`, `image_viewer_cases`, `pin_to_screen_cases`). Since
+  2026-12-13 the `pin_to_screen_cases` placeholder is a real test (`pintoscreenfromscreen pins the dragged region over
+  its place on the screen`, 50 of 50 runs passed), so seven remain.
 - **Known failures (macOS, 2026-12-05, full run of 122 suites):** 549 results, 533 passed, 8 failed, 8 ignored. The 8
   failures are all in `visual_editor`: five tests that cover `s-ed-01` to `s-ed-08`, plus `s-fx-01`, `s-pin-01` and
   `s-view-01`. They are NOT VERIFIED: only one display was online (1080×1920 portrait) and the 1200 pt editor window
@@ -81,9 +83,12 @@ live in `crates/e2e-client` (one module per `$TS` support file).
   - The runner now builds the fake FFmpeg (`target/fake-ffmpeg`) itself before the suites that use it, and runs only
     `[[test]]` targets (it used to run 2 helper files as suites). `cargo xtask fixtures build-fake-ffmpeg` is no longer
     a manual step for the `recording_*` suites.
-  - `image_viewer_cases` still waits a fixed 1.5 s for the OS to give the window focus
-    (`apps/desktop/tests/e2e/image_viewer_cases.rs`). It needs a bring-to-front control command; `$TS` uses
-    `page.bringToFront()`.
+  - `image_viewer_cases` no longer waits a fixed 1.5 s for the OS to give the window focus
+    (`apps/desktop/tests/e2e/image_viewer_cases.rs`): `open()` asks for the focus with the control command `ui.focus`
+    (`$TS` `page.bringToFront()`) and then waits until the viewer is drawn, idle and still open. 2026-12-13: the
+    command is not built yet, so the four cases that open the viewer fail with `unknown method ui.focus` (NOT VERIFIED
+    green until it lands). A trial with no focus request at all and no sleep passed 10 of 10 runs, because the e2e
+    bridge reports every window focused.
   - The note in the B5 bullet above, that `shell-main-window` and `uploads` fail in the shared run, did not reproduce
     after the control bridge fix (it waits for a stable pass before it answers): `shell_main_window` 11/11 and `uploads`
     8/8 after `task_toast_actions` and `history_actions`.
@@ -995,6 +1000,16 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 |---|---|---|---|---|---|---|
 | a file opens with its folder and closes | | | pass | not run | not run | 2026-12-11 |
 
+## image-viewer-cases  (Rust: apps/desktop/tests/e2e/image_viewer_cases.rs · card R6-07 · $TS: apps/desktop/e2e/image-viewer.test.ts)
+
+| Test | Ids | Expectation | macOS | Windows | Linux | Last run |
+|---|---|---|---|---|---|---|
+| opens over the screen with the folder s pictures at the given file arrows wheel and the chevrons navigate without wrapping | F-VIEW-01, S-VIEW-01, FS-14-13 | `open()` asks for the focus with `ui.focus`, then waits until the viewer is drawn, idle and still open (no fixed sleep). FAIL until `ui.focus` is built: `unknown method ui.focus` | fail | not run | not run | 2026-12-13 |
+| ctrl wheel zooms by 1 2 per notch within 0 1 10 and a middle click resets a new picture starts unzoomed | F-VIEW-01, S-VIEW-01, FS-14-13 | Same `open()`. FAIL until `ui.focus` is built: `unknown method ui.focus` | fail | not run | not run | 2026-12-13 |
+| esc enter space and a left or right click close the viewer a non picture file opens nothing | F-VIEW-01, S-VIEW-01, FS-14-13 | Same `open()`. FAIL until `ui.focus` is built: `unknown method ui.focus` | fail | not run | not run | 2026-12-13 |
+| losing focus closes the viewer | F-VIEW-01, S-VIEW-01, FS-14-13 | Same `open()`, then a blur closes the viewer. FAIL until `ui.focus` is built: `unknown method ui.focus` | fail | not run | not run | 2026-12-13 |
+| the imageviewer job without a file asks for one no dialog answer closes it | F-VIEW-01, S-VIEW-01, FS-14-13 | The job asks for a file; no dialog answer closes the viewer (does not use `open()`) | pass | not run | not run | 2026-12-13 |
+
 ## import-wizard  (Rust: apps/desktop/tests/e2e/import_wizard.rs · card R5-16 · $TS: apps/desktop/e2e/import-wizard.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
@@ -1105,6 +1120,12 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 |---|---|---|---|---|---|---|
 | a file pins into a window and close all removes it | | | pass | not run | not run | 2026-12-11 |
 | the startup window offers region clipboard and file | | | pass | not run | not run | 2026-12-11 |
+
+## pin-to-screen-cases  (Rust: apps/desktop/tests/e2e/pin_to_screen_cases.rs · card R6-07 · $TS: apps/desktop/e2e/pin-to-screen.test.ts)
+
+| Test | Ids | Expectation | macOS | Windows | Linux | Last run |
+|---|---|---|---|---|---|---|
+| pintoscreenfromscreen pins the dragged region over its place on the screen | F-PIN-02, F-PIN-03, FS-14-05 | The job `PinToScreenFromScreen` shows the region overlay; a drag of a region (twice, two sizes and places, one app) pins a window of picture + 24 px at the region's place minus the 12 px frame (1x or 2x points); the overlay goes and the hub no longer waits. 50 of 50 runs passed (the old intermittent panic `the user callback was never called` did not occur; fixed by `show_immediate`, 8cf480ed). The pin's pixels are not readable through `pin.probe`: only its size | pass | not run | not run | 2026-12-13 |
 
 ## pipeline-capture-flags  (Rust: apps/desktop/tests/e2e/pipeline_capture_flags.rs · card R5-19 · $TS: apps/desktop/e2e/pipeline-capture-flags.test.ts)
 
@@ -1437,6 +1458,8 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | s shell 04 m08 m16 s shell 04 m19 s shell 04 m20 commands open their windows the folder and the toolbar | S-SHELL-04 | Tray commands open windows. Ignored: windows not registered (R5-13, R5-14, R7-14, R9-07) | not run | not run | not run | |
 | s shell 04 m11 s shell 04 s03 disable hotkeys turns into enable hotkeys and back | S-SHELL-04 | Label toggles. Ignored: no intent, tray not rebuilt on hotkey state change (B-18) | not run | not run | not run | |
 | s shell 04 m18 recent items lists the last task with copy and open | S-SHELL-04, FS-16-07 | Recent items is disabled with no task, then lists the last task by file name with Copy and Open; Open launches the file and Copy puts its path on the clipboard | pass | not run | not run | 2026-12-13 |
+| fs 16 07 a start with recent tasks save on shows the stored tasks in recent items | FS-16-07, F-APP-14, S-SHELL-04 | A document that stores three tasks with RecentTasksSave on: a fresh start lists them under Recent items by file name or link in the RecentTasksTrayMenuMostRecentFirst order (newest.png, the link of the task that has one, older.png), Open launches the stored file, and an edit of the order and cap settings reorders the same three tasks without loading or duplicating them. Red check: with the `recent.load` call of `recent_settings.rs` disabled the case fails (`Timed out waiting for the stored tasks in Recent items`) | pass | not run | not run | 2026-12-13 |
+| fs 16 07 a start with recent tasks save off does not load the stored tasks | FS-16-07, F-APP-14, S-SHELL-04 | The same document with RecentTasksSave off: Recent items stays disabled with no entry, also after a settings edit. Red check: with both guards (the start-up `save` test and the `recent.load` command's own) removed the case fails; with only one removed it still passes, as the other guard holds | pass | not run | not run | 2026-12-13 |
 | s shell 04 m21 show sharex keeps the main window reachable | S-SHELL-04 | ADDITION (not a `$TS` case wording): `tray.pick show-sharex` keeps the main window drawn; tests the `tray.pick` hook | pass | not run | not run | 2026-12-13 |
 | s shell 04 p1 showtray off removes the icon the main window stays reachable | S-SHELL-04 | ShowTray off hides the tray icon (`tray.state shown` false) and the main window stays reachable | pass | not run | not run | 2026-12-13 |
 | f ui 06 s shell 04 m05 m07 a checkbox and a destination radio change the default task settings | F-UI-06, S-SHELL-04 | Choosing a tray after-capture checkbox and a destination radio writes the default task settings | pass | not run | not run | 2026-12-13 |
@@ -1538,7 +1561,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | f task 21 open url opens the link in the browser | F-TASK-21, FS-16-01 | OpenUrl opens the link in the browser | pass | not run | not run | 2026-12-11 |
 | f task 22 upload queues a new upload task for the file | F-TASK-22, FS-16-01 | Upload queues a new upload task for the file | pass | not run | not run | 2026-12-11 |
 | f task 23 pin to screen opens a pin window with the picture | F-TASK-23, FS-16-01 | PinToScreen opens a pin window with the picture | pass | not run | not run | 2026-12-11 |
-| f task 24 delete file asks first and deletes the file when confirmed | F-TASK-24, FS-16-01 | DeleteFile asks first (the confirmation dialog) and deletes the file when Yes is pressed | pass | not run | not run | 2026-12-11 |
+| f task 24 delete file asks first and sends the file to the trash when confirmed | F-TASK-24, FS-16-01 | DeleteFile asks first (the confirmation dialog); Yes moves the file into the user's `~/.Trash` under its own unique name (original: `FileHelpers.DeleteFile(path, true)` = Recycle Bin; `$TS` deleted for good, not followed); the test removes only that Trash entry. FAIL until `FileSystem::trash` is built: the file is deleted for good (gone from its place, no Trash entry) | fail | not run | not run | 2026-12-13 |
 | fs 16 02 a second toast replaces the first and its buttons show on hover | FS-16-02, F-TASK-12 | a second toast replaces the first and its buttons show on hover | pass | not run | not run | 2026-12-11 |
 | fs 16 03 a text only tip offers only close | FS-16-03, F-TASK-12 | a text-only tip offers no file buttons | pass | not run | not run | 2026-12-11 |
 | fs 16 03 a non image file offers no image actions | FS-16-03, F-TASK-12 | a non-image file offers no image actions | pass | not run | not run | 2026-12-11 |
@@ -1847,7 +1870,7 @@ One app per job (see the file's header). "Ignored" rows have no Rust test: the j
 | ruler | MAC-39 | Ruler: The `ruler` window draws | pass | not run | not run | 2026-12-13 |
 | mouse highlighter | MAC-39 | MouseHighlighter: The `mouse-highlighter` window draws | pass | not run | not run | 2026-12-13 |
 | pin to screen | MAC-39 | PinToScreen: The `pin-startup` window draws | pass | not run | not run | 2026-12-13 |
-| pin to screen from screen | MAC-39 | Ignored: PinToScreenFromScreen: the app panics intermittently with the region overlay of this job (egui: the user callback was never called) | not run | not run | not run | |
+| pin to screen from screen | MAC-39 | PinToScreenFromScreen: The region overlay shows and Escape cancels it (the drag that pins a region is `pin-to-screen-cases`). Was Ignored for an intermittent egui panic; 50 of 50 runs passed | pass | not run | not run | 2026-12-13 |
 | pin to screen from clipboard | MAC-39 | PinToScreenFromClipboard: A picture is on the clipboard; a `pin` window draws | pass | not run | not run | 2026-12-13 |
 | pin to screen from file | MAC-39 | PinToScreenFromFile: The open dialog answers with the fixture picture; a `pin` window draws | pass | not run | not run | 2026-12-13 |
 | pin to screen close all | MAC-39 | PinToScreenCloseAll: A pin is open (from a file); the job closes every pin | pass | not run | not run | 2026-12-13 |
