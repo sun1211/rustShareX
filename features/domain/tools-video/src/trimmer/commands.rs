@@ -77,21 +77,50 @@ fn put_selection(s: &mut TrimmerState, selection: TrimSelection) {
     s.end_text = format_trim_time(selection.end);
 }
 
-/// Counts a request to open the window (`VideoTrimmer` job).
+/// Parameters of `video_trimmer.open_window`; a job carries more members than these, and they are ignored.
+#[derive(Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct OpenWindowParams {
+    /// The video the job was started with; none opens the window empty.
+    pub file: Option<String>,
+}
+
+/// Counts a request to open the window (`VideoTrimmer` job) and loads the video the job carries.
 pub struct OpenWindow;
 
 impl Command for OpenWindow {
     const ID: &'static str = "video_trimmer.open_window";
-    type Params = NoParams;
+    type Params = OpenWindowParams;
     type Output = ();
 
     fn metadata() -> CommandMeta {
         meta("cmd.video_trimmer.open_window")
     }
 
-    fn run(ctx: &mut Ctx, _p: NoParams) -> Result<(), CommandError> {
-        ctx.write::<TrimmerState, _>(|s| s.window_opens = s.window_opens.saturating_add(1))
+    fn run(ctx: &mut Ctx, p: OpenWindowParams) -> Result<(), CommandError> {
+        ctx.write::<TrimmerState, _>(|s| s.window_opens = s.window_opens.saturating_add(1))?;
+        // A job without a file (a hotkey) opens the window empty
+        let Some(path) = p.file.filter(|f| !f.is_empty()) else {
+            return Ok(());
+        };
+        // A path that cannot name a video is a bad request, as for the task menu's open
+        check_path(&path)?;
+        // A cut in progress keeps its video: the window still opens, the new file is not loaded over it
+        if state(ctx)?.running {
+            return Ok(());
+        }
+        // Original: `VideoTrimmerForm` with the job's input; the same load as the task menu's Trim video
+        begin_open(ctx, path)
     }
+}
+
+/// Refuses a path that is empty or holds a NUL byte (it would cut the path short in C APIs).
+fn check_path(path: &str) -> Result<(), CommandError> {
+    // No path, no video.
+    if path.is_empty() || path.contains('\0') {
+        return Err(CommandError::InvalidParams("path".to_owned()));
+    }
+    Ok(())
 }
 
 /// Parameters of `video_trimmer.open`.
@@ -114,43 +143,45 @@ impl Command for Open {
     }
 
     fn run(ctx: &mut Ctx, p: OpenParams) -> Result<(), CommandError> {
-        // No path, no video.
-        if p.path.is_empty() || p.path.contains('\0') {
-            return Err(CommandError::InvalidParams("path".to_owned()));
-        }
-        let env = env(ctx)?;
+        check_path(&p.path)?;
         // A cut in progress keeps its video.
         if state(ctx)?.running {
             return Err(CommandError::InvalidParams("running".to_owned()));
         }
-        let generation = state(ctx)?.generation.saturating_add(1);
-        ctx.write::<TrimmerState, _>(|s| s.generation = generation)?;
-        let path = p.path;
-        let answer = move |duration_ms: Option<u64>, error: Option<&str>, path: &str| CommandRequest {
-            id: "video_trimmer.opened".into(),
-            params: json!({ "generation": generation, "path": path, "durationMs": duration_ms, "error": error }),
-        };
-        let failed = answer(None, Some("unreadable"), "");
-        ctx.request_job(JobSpec {
-            pool: Pool::Io,
-            key: Some(JobKey("video_trimmer.probe".to_owned())),
-            group: None,
-            name: "video_trimmer.probe",
-            // The answer is one of four cases, each with its own text.
-            run: Box::new(move |_job| match probe(&env.deps, &path) {
-                // Readable media: its length.
-                Ok(Some(info)) => answer(Some(info.duration_ms), None, &path),
-                // FFmpeg ran but the file is not media.
-                Ok(None) => answer(None, Some("unreadable"), &path),
-                // The download was declined.
-                Err(RunError::NoFfmpeg) => answer(None, Some(REFUSAL_FFMPEG), &path),
-                // FFmpeg could not be started.
-                Err(RunError::Spawn(_)) => answer(None, Some("unreadable"), &path),
-            }),
-            failure: failed,
-        });
-        Ok(())
+        begin_open(ctx, p.path)
     }
+}
+
+/// Starts reading `path` (already checked): the probe job answers with `video_trimmer.opened`. Shared by the open
+/// command and the window job that carries a file.
+fn begin_open(ctx: &mut Ctx, path: String) -> Result<(), CommandError> {
+    let env = env(ctx)?;
+    let generation = state(ctx)?.generation.saturating_add(1);
+    ctx.write::<TrimmerState, _>(|s| s.generation = generation)?;
+    let answer = move |duration_ms: Option<u64>, error: Option<&str>, path: &str| CommandRequest {
+        id: "video_trimmer.opened".into(),
+        params: json!({ "generation": generation, "path": path, "durationMs": duration_ms, "error": error }),
+    };
+    let failed = answer(None, Some("unreadable"), "");
+    ctx.request_job(JobSpec {
+        pool: Pool::Io,
+        key: Some(JobKey("video_trimmer.probe".to_owned())),
+        group: None,
+        name: "video_trimmer.probe",
+        // The answer is one of four cases, each with its own text.
+        run: Box::new(move |_job| match probe(&env.deps, &path) {
+            // Readable media: its length.
+            Ok(Some(info)) => answer(Some(info.duration_ms), None, &path),
+            // FFmpeg ran but the file is not media.
+            Ok(None) => answer(None, Some("unreadable"), &path),
+            // The download was declined.
+            Err(RunError::NoFfmpeg) => answer(None, Some(REFUSAL_FFMPEG), &path),
+            // FFmpeg could not be started.
+            Err(RunError::Spawn(_)) => answer(None, Some("unreadable"), &path),
+        }),
+        failure: failed,
+    });
+    Ok(())
 }
 
 /// The probe answer.

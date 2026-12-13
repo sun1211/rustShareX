@@ -96,6 +96,8 @@ struct RunChanges {
     after_upload: Option<u32>,
     /// The file name the user typed in the after-capture window (only when it differs from the generated one).
     file_name: Option<String>,
+    /// The image destination (`kind:Name`) the after-capture window's Destinations tab picked, only when it changed.
+    destination: Option<String>,
     /// The link the upload copied to the clipboard before it ended (`EarlyCopyURL`), so a failed task can take it off again.
     early_url: Option<String>,
 }
@@ -292,13 +294,15 @@ impl Pipeline {
         *self.presets.write().unwrap_or_else(PoisonError::into_inner) = presets;
     }
 
-    /// Remembers what the questions of one run changed: the after-upload flags (when it changed them) and the file
-    /// name the user typed (when it differs from the generated one). Nothing of it reaches the settings.
+    /// Remembers what the questions of one run changed: the after-upload flags (when it changed them), the file
+    /// name the user typed (when it differs from the generated one) and the destination the user picked (when it
+    /// differs from the one in use). Nothing of it reaches the settings.
     pub(crate) fn put_run_changes(
         &self,
         task: TaskId,
         after_upload: Option<AfterUploadTasks>,
         file_name: Option<String>,
+        destination: Option<String>,
     ) {
         let mut changes = self.run_changes.lock().unwrap_or_else(PoisonError::into_inner);
         let entry = changes.entry(task.0).or_default();
@@ -310,6 +314,19 @@ impl Pipeline {
         if file_name.is_some() {
             entry.file_name = file_name;
         }
+        // A destination the user did not change leaves the settings in charge
+        if destination.is_some() {
+            entry.destination = destination;
+        }
+    }
+
+    /// The image destination (`kind:Name`) the user picked for this run, `None` when the settings decide.
+    pub(crate) fn destination_for(&self, task: TaskId) -> Option<String> {
+        self.run_changes
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&task.0)
+            .and_then(|c| c.destination.clone())
     }
 
     /// The after-upload flags this run chose, `None` when it follows the settings.

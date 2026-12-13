@@ -67,6 +67,18 @@ impl OcrHost {
         true
     }
 
+    /// Starts OCR on a region the user selects, without waiting for the selection: the overlay waits for the user and is
+    /// drawn by the UI thread, so the pick runs on its own thread and the picture arrives through the hub (R-03). A
+    /// cancelled selection ends quietly: no window, no message.
+    pub fn begin_region(&self) {
+        let host = self.clone();
+        // Silent mode recognizes on this thread too, so the UI never waits for the engine either
+        std::thread::spawn(move || {
+            // The outcome is the host's own: a window, a copy or a message; nothing is left to report here
+            let _ = host.start_from_region();
+        });
+    }
+
     /// Starts OCR on a region the user selects; `false` when the selection was cancelled.
     pub fn start_from_region(&self) -> bool {
         // A cancelled selection ends the job

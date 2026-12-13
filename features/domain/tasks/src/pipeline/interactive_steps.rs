@@ -7,9 +7,11 @@
 //! written to the settings. A question that is cancelled drops the task, as if the capture never ran (`$TS` returns
 //! before it creates a task).
 
+use crate::actions::base_name;
 use crate::model::{AwaitKind, Decision, Outcome, StepReport, StepSpec};
-use crate::pipeline::plan::{plan_after_menu, plan_run};
+use crate::pipeline::plan::{plan_after_menu, plan_file, plan_run};
 use crate::pipeline::store::Pipeline;
+use crate::pipeline::upload::{Choice, current_image_destination};
 use crate::registry::StepCx;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -33,6 +35,9 @@ struct Reply {
     after_capture: String,
     /// The after-upload flags as text.
     after_upload: String,
+    /// The image destination (`kind:Name`) the Destinations tab picked; absent unless the pick changed.
+    #[serde(default)]
+    destination: Option<String>,
 }
 
 /// The quick task menu: the user picks a preset or continues with the configured flags.
@@ -71,7 +76,8 @@ pub(crate) fn quick_task(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport
         },
     );
     p.put_flags(cx.task, flags.bits());
-    p.put_run_changes(cx.task, upload, None);
+    // The menu changes neither the file name nor the destination
+    p.put_run_changes(cx.task, upload, None, None);
     let mut report = StepReport::done();
     // The window follows when the flags still ask for it, else the work
     report.patch.rest = Some(plan_after_menu(p, flags));
@@ -107,7 +113,7 @@ fn preset_of(p: &Pipeline, pick: &str) -> Option<QuickTaskInfo> {
 pub(crate) fn after_capture_window(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
     // The first run opens the window; the answer comes back with the next run of this step
     let Some(answer) = &cx.answer else {
-        return ask_after_capture(p, cx.task);
+        return ask_after_capture(p, cx);
     };
     // The preview picture has done its job once the window is answered
     let _ = p.fs.delete(&p.preview_path(cx.task));
@@ -127,6 +133,8 @@ pub(crate) fn after_capture_window(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> 
     };
     // Continue takes the window's flags and name; Copy arrives as Continue with the copy-only flag, as in `$TS`
     let answered = reply.is_some();
+    // The destination the Destinations tab picked for this run only (Original: the chosen radio sets this task's settings)
+    let destination = reply.as_ref().and_then(|r| r.destination.clone());
     // Without a reading of the window nothing changes
     let applied = match reply {
         Some(r) => apply_after_capture_window(
@@ -158,11 +166,63 @@ pub(crate) fn after_capture_window(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> 
         },
     );
     p.put_flags(cx.task, flags.bits());
-    p.put_run_changes(cx.task, answered.then_some(applied.after_upload), typed);
     let mut report = StepReport::done();
+    // A finished recording is a file that exists already: the typed name renames it, and the file jobs are planned
+    if let Some(path) = reviewed_file(cx) {
+        // The name belongs to the file now, so the later steps (and the task list) see it and the run keeps no typed name
+        let renamed = typed.and_then(|name| rename_recording(p, path, &name));
+        p.put_run_changes(
+            cx.task,
+            answered.then_some(applied.after_upload),
+            None,
+            destination,
+        );
+        // A rename that happened is the task's file from here on
+        if let Some((new_path, new_name)) = renamed {
+            report.patch.file_path = Some(new_path);
+            report.patch.file_name = Some(new_name);
+        }
+        // Now the flags are final: the file's work is planned
+        report.patch.rest = Some(plan_file(p, flags));
+        // The recording needs none of the picture steps below
+        return report;
+    }
+    p.put_run_changes(
+        cx.task,
+        answered.then_some(applied.after_upload),
+        typed,
+        destination,
+    );
     // Now the flags are final: the work is planned
     report.patch.rest = Some(plan_run(p, flags));
     report
+}
+
+/// The recording of a task that asked for the window (`tasks.start_file` with `review`); `None` for a captured picture.
+fn reviewed_file<'a>(cx: &StepCx<'a>) -> Option<&'a str> {
+    // Only a task started with `review` treats its file as a recording
+    let review = cx.payload.get("review").and_then(Value::as_bool).unwrap_or(false);
+    cx.file_path.filter(|_| review)
+}
+
+/// Renames the recording to the name the window typed, unless that name is taken (nothing is ever overwritten) or is no
+/// plain file name. Returns the new path and name when the file moved.
+///
+/// Original: `ScreenRecordForm` after the after-capture window; `$TS` `recording-service.ts` (`deliver`).
+fn rename_recording(p: &Pipeline, path: &str, typed: &str) -> Option<(String, String)> {
+    // A name with a folder in it would move the file out of the recordings folder: only plain names rename
+    if base_name(typed) != typed {
+        return None;
+    }
+    let current = std::path::Path::new(path);
+    let target = current.with_file_name(typed);
+    // A taken name keeps the old name and leaves the other file as it is
+    if p.fs.stat(&target).is_ok() {
+        return None;
+    }
+    // A refused rename keeps the old name: the recording is where it was
+    p.fs.rename(current, &target).ok()?;
+    Some((target.to_string_lossy().into_owned(), typed.to_owned()))
 }
 
 /// The multi-file question (S-PIPE-06): "Are you sure you want to upload {n} files?", asked before the first file of a batch
@@ -207,24 +267,53 @@ pub(crate) fn confirm_multi_upload(_p: &Pipeline, _s: &StepSpec, cx: &StepCx) ->
 }
 
 /// The pause that opens the window with the generated name, the flags of this run and the picture.
-fn ask_after_capture(p: &Pipeline, task: TaskId) -> StepReport {
-    let window = p.slot(task).and_then(|s| s.window);
-    // The generated name with the extension the picture shows (`$TS` always asks for "png")
-    let file_name = p.preview_file_name("png", window).unwrap_or_default();
+fn ask_after_capture(p: &Pipeline, cx: &StepCx) -> StepReport {
+    let task = cx.task;
+    // A recording keeps the name it was written under and has no picture to preview; a capture is named by the pattern
+    // (`$TS` always asks for "png") and previews the pixels
+    let (file_name, image) = match reviewed_file(cx) {
+        Some(path) => (base_name(path).to_owned(), None),
+        None => {
+            let window = p.slot(task).and_then(|s| s.window);
+            (
+                p.preview_file_name("png", window).unwrap_or_default(),
+                p.pixels(task).and_then(|image| preview_of(p, task, &image)),
+            )
+        }
+    };
     let upload = p
         .after_upload_for(task)
         .unwrap_or_else(|| p.default_after_upload());
-    let image = p.pixels(task).and_then(|image| preview_of(p, task, &image));
+    let (destinations, current) = destination_choices(p);
     let mut report = StepReport::new(Outcome::Await(AwaitKind::AfterCapture));
     report.patch.dialog = Some(json!({
         "image": image,
         "fileName": file_name,
         "afterCapture": encode_after_capture(p.flags_for(task)),
         "afterUpload": encode_after_upload(upload),
-        "destinations": [],
-        "currentDestination": Value::Null,
+        "destinations": destinations,
+        "currentDestination": current,
     }));
     report
+}
+
+/// The hosts the Destinations tab lists for a picture, and the one the upload would use now (Original: the window's
+/// radio list; `$TS` `destinationChoices("image", ..)` and `currentImageDestinationId`). Without the upload feature
+/// there is nothing to choose, so the list is empty and no host is current.
+fn destination_choices(p: &Pipeline) -> (Vec<Choice>, Option<String>) {
+    // No upload step registered: the tab only says that uploads are not set up
+    let Some(up) = p.upload_pipeline() else {
+        return (Vec::new(), None);
+    };
+    let settings = up.settings();
+    // The custom uploader a task overrides with decides which custom host the list names
+    let custom_index = settings
+        .override_custom_uploader
+        .then_some(settings.custom_uploader_index);
+    (
+        up.port().choices("image", custom_index),
+        Some(current_image_destination(&settings.destinations)),
+    )
 }
 
 /// Writes the picture the window previews and describes it; none when it cannot be written (the window then says

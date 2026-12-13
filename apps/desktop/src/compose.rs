@@ -76,6 +76,8 @@ pub struct Composed {
     pub watch_inbox: Arc<sx_feature_watch_folders::WatchInbox>,
     /// The app-shell jobs (open the main window, the tray menu, exit) the app's frame runs.
     pub shell_jobs: crate::shell_jobs::ShellJobs,
+    /// The destinations whose settings an upload asked to open, until the app's frame opens the window.
+    pub upload_settings: crate::upload_host::SettingsRequests,
 }
 
 /// The OS this binary was built for, in the contract's terms.
@@ -264,13 +266,27 @@ pub fn compose_in(
     // The capture pipeline: pixels in, files, clipboard and history rows out
     let tasks = Tasks::new(&platform, Arc::clone(&config.clock));
     let presets = crate::effects_host::EffectPresets::default();
+    // The region overlay snaps to the windows the platform lists
+    let overlay = Arc::new(sx_feature_capture::overlay::hub::OverlayHub::new(Some(
+        Arc::clone(&platform.windows),
+    )));
+    // The arrow keys of the overlay warp the OS cursor through the window controller
+    let controller = Arc::clone(&platform.window_controller);
+    overlay.set_warp(Arc::new(move |p| {
+        // A refused warp (no permission) leaves the cursor; the crosshair follows the next pointer event
+        let _ = controller.set_cursor_position(sx_geometry::Point::new(p.x.round(), p.y.round()));
+    }));
+    // OCR, the QR tool and Analyze image pick their region over this overlay (R-03); the pick runs on a worker thread
+    let region: Arc<dyn sx_feature_tools_data::ocr::real::RegionPng> = Arc::new(
+        crate::region_source::DesktopRegion::new(&platform, Arc::clone(&overlay)),
+    );
     // The OCR, QR and image tool hosts exist before the pipeline: its after-capture steps open their windows too (R-12)
-    // The OCR edge: packs live in the personal Tessdata folder; regions arrive with the capture hook
+    // The OCR edge: packs live in the personal Tessdata folder; regions come from the overlay
     let ocr = sx_feature_tools_data::OcrHub::new();
     let ocr_io = sx_feature_tools_data::ocr::real::PlatformOcrIo::new(
         &platform,
         &personal.join("Tessdata").to_string_lossy(),
-        Arc::new(sx_feature_tools_data::ocr::real::NoRegion),
+        Arc::clone(&region),
         // Silent-mode messages have no toast yet (listed in the R9-01 handoff)
         Box::new(|_message| {}),
     );
@@ -279,12 +295,12 @@ pub fn compose_in(
     let data_tools = sx_feature_tools_data::data_tools::real::platform_tools(
         &platform,
         personal.join("Tools"),
-        Arc::new(sx_feature_tools_data::ocr::real::NoRegion),
+        Arc::clone(&region),
         // Silent-mode messages have no toast yet (listed in the R9-04 handoff)
         Box::new(|_message| {}),
     );
     // The image tools host: Models folder and provider access over the platform
-    let image_tools = crate::image_tools_host::build(&platform, personal, sandbox);
+    let image_tools = crate::image_tools_host::build(&platform, personal, sandbox, region);
     // The "Perform actions" step runs the user's programs over the platform's files and processes
     tasks
         .register_pipeline(Arc::new(
@@ -309,10 +325,13 @@ pub fn compose_in(
         .services()
         .ok_or_else(|| "the upload engine needs the platform".to_owned())?;
     let engine_for_remote = Arc::clone(&engine);
+    // A destination that is not set up asks for its settings page here; the app's frame opens the window (R-18)
+    let upload_settings = crate::upload_host::SettingsRequests::default();
     let uploads = tasks
         .register_upload(Arc::new(crate::upload_host::DesktopUploads::new(
             engine,
             Arc::clone(&platform.http),
+            upload_settings.clone(),
         )))
         .map_err(|e| format!("{e:?}"))?;
     // The original's default destinations until the settings name others
@@ -324,16 +343,6 @@ pub fn compose_in(
     config.tasks = Some(tasks);
     // The window starts hidden under `-silent`; `show` corrects this when the tray is missing
     let bridge = CaptureBridge::new(true);
-    // The region overlay snaps to the windows the platform lists
-    let overlay = Arc::new(sx_feature_capture::overlay::hub::OverlayHub::new(Some(
-        Arc::clone(&platform.windows),
-    )));
-    // The arrow keys of the overlay warp the OS cursor through the window controller
-    let controller = Arc::clone(&platform.window_controller);
-    overlay.set_warp(Arc::new(move |p| {
-        // A refused warp (no permission) leaves the cursor; the crosshair follows the next pointer event
-        let _ = controller.set_cursor_position(sx_geometry::Point::new(p.x.round(), p.y.round()));
-    }));
     config.capture = sx_feature_capture::CaptureAdapters {
         shell: Arc::new(bridge.clone()),
         selector: overlay.clone(),
@@ -445,6 +454,7 @@ pub fn compose_in(
         shot_sink: late_sink,
         watch_inbox,
         shell_jobs,
+        upload_settings,
     })
 }
 

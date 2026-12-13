@@ -221,7 +221,8 @@ impl RecorderHost for RecorderHub {
     }
 
     fn review_after_capture(&self, file_name: &str) -> Option<String> {
-        // The after-capture window belongs to the tasks feature; the file keeps its name here
+        // The after-capture window belongs to the tasks feature: it opens from the file task that `recording.done`
+        // starts for this run (R-09), so the file keeps its name here
         Some(file_name.to_owned())
     }
 

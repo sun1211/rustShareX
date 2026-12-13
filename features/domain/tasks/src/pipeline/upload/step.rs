@@ -2,7 +2,10 @@
 //! after-upload steps on the result.
 
 use super::after::{self, Context};
-use super::{Attempt, UploadError, UploadPipeline, UploadRequest, UploadSettings, destination_id_for};
+use super::{
+    Attempt, UploadError, UploadPipeline, UploadRequest, UploadSettings, destination_id_for,
+    with_destination_id,
+};
 use crate::model::{AwaitKind, Decision, Outcome, StepReport, StepSpec};
 use crate::pipeline::interactive_steps::preview_of;
 use crate::pipeline::store::Pipeline;
@@ -45,6 +48,11 @@ impl StepExecutor for UploadStep {
         // The after-upload flags the user chose for this run (quick task menu, after-capture window) win over the settings'
         if let Some(flags) = self.pipe.after_upload_for(cx.task) {
             s.after_upload = flags.bits();
+        }
+        // The destination the after-capture window picked for this run replaces the settings' one, for this run only
+        // (Original: the chosen radio sets this task's own settings; `$TS` `withDestinationId(settings, "image", id)`)
+        if let Some(id) = self.pipe.destination_for(cx.task) {
+            with_destination_id(&mut s.destinations, DataType::Image, &id);
         }
         // Debug ▸ Test file upload: the picture goes through the file uploader to the file destination of the defaults
         // (Original: `UploadImage(Logo, ImageDestination.FileUploader, DefaultTaskSettings.FileDestination)`; `$TS`

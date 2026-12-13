@@ -1,7 +1,8 @@
 //! The recording commands (architect §7.1): one start command per `HotkeyType` recording job, plus stop, pause and
 //! abort, and the job completion. A recording is one long job; its state lives in the [`Recorder`], the slice only
 //! tells what the last run did. The finished file becomes a `FileCaptured` event, which the tasks feature turns into
-//! `tasks.start_file` (never lost, convention §11.4).
+//! `tasks.start_file` (never lost, convention §11.4); a run whose flags include the after-capture window starts
+//! `tasks.start_file` with `review` itself, so the window opens from the file task.
 //!
 //! Original: `ScreenRecordManager` and the recording `HotkeyType` jobs. Ported from: `$TS packages/core/src/services/
 //! recording-service.ts` (`start`, `toggle`, `stop`, `pause`, `abort`) and the hotkey routing of `app-service.ts`.
@@ -32,6 +33,8 @@ pub struct Relay {
     app: Arc<dyn RecorderHost>,
     custom: Mutex<Option<Rect<Physical>>>,
     delivered: Mutex<Option<String>>,
+    /// The run asked for the after-capture window (`ShowAfterCaptureWindow`): the file task opens it (R-09).
+    review: Mutex<bool>,
 }
 
 impl Relay {
@@ -41,6 +44,7 @@ impl Relay {
             app,
             custom: Mutex::default(),
             delivered: Mutex::default(),
+            review: Mutex::default(),
         }
     }
 
@@ -55,6 +59,11 @@ impl Relay {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .take()
+    }
+
+    /// Takes whether the finished run asked for the after-capture window; the next run starts without the request.
+    fn take_review(&self) -> bool {
+        std::mem::take(&mut *self.review.lock().unwrap_or_else(PoisonError::into_inner))
     }
 }
 
@@ -77,6 +86,8 @@ impl RecorderHost for Relay {
         self.app.confirm_abort()
     }
     fn review_after_capture(&self, file_name: &str) -> Option<String> {
+        // The recorder only asks when the run's flags include the window; the file task shows it (flow 11 section 6)
+        *self.review.lock().unwrap_or_else(PoisonError::into_inner) = true;
         self.app.review_after_capture(file_name)
     }
     fn run_file_job(&self, path: &str) {
@@ -777,6 +788,8 @@ impl Command for RecordingDone {
             return Ok(Done { task: None });
         };
         let delivered = deps.relay.take_delivered();
+        // Taken for every outcome, so a request of this run never reaches the next one
+        let review = deps.relay.take_review();
         let mut task = None;
         // Only a finished file starts a task; the other outcomes only count
         match &outcome {
@@ -794,10 +807,19 @@ impl Command for RecordingDone {
                         .max(listed.map_or(1, |m| m.saturating_add(1)))
                         .max(1);
                     deps.next_task.store(id.saturating_add(1), Ordering::Relaxed);
-                    ctx.emit(FileCaptured {
-                        task: TaskId(id),
-                        path,
-                    });
+                    // A run that asked for the after-capture window starts the file task with the window first: it
+                    // asks, renames the file and plans the work with the flags the user chose (flow 11 section 6)
+                    if review {
+                        ctx.enqueue(CommandRequest {
+                            id: "tasks.start_file".into(),
+                            params: json!({ "task": id, "path": path, "review": true }),
+                        });
+                    } else {
+                        ctx.emit(FileCaptured {
+                            task: TaskId(id),
+                            path,
+                        });
+                    }
                     task = Some(id);
                 }
             }

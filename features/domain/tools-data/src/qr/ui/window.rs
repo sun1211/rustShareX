@@ -18,6 +18,7 @@ use sx_ui_kit::theme::Theme;
 /// window and the tests.
 pub fn run_frame(ui: &mut Ui, state: &mut QrState, theme: &Theme, i18n: &I18n) {
     state.sync();
+    state.poll();
     let texture = state.texture(ui.ctx()).cloned();
     let view = state.view(i18n);
     let draw = Draw {
@@ -29,7 +30,14 @@ pub fn run_frame(ui: &mut Ui, state: &mut QrState, theme: &Theme, i18n: &I18n) {
     for action in show_qr(ui, &draw) {
         state.apply(action);
     }
+    // An open region overlay keeps the window polling for its answer
+    if state.is_scanning() {
+        ui.ctx().request_repaint_after(SCAN_POLL);
+    }
 }
+
+/// How often a window that waits for the region overlay looks for its answer.
+const SCAN_POLL: std::time::Duration = std::time::Duration::from_millis(50);
 
 /// The QR code window.
 pub struct QrWindow {

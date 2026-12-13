@@ -19,6 +19,7 @@ pub mod image_tools_host;
 pub mod logging;
 pub mod recent_settings;
 pub mod recorder_host;
+pub mod region_source;
 pub mod remote_host;
 pub mod runtime_settings;
 pub mod scrolling_host;
@@ -268,6 +269,7 @@ fn show(
         shot_sink,
         watch_inbox,
         shell_jobs,
+        upload_settings,
     } = composed;
     let personal = personal.to_path_buf();
     let pipeline_for_editor = Arc::clone(&pipeline);
@@ -560,6 +562,8 @@ fn show(
                 proxy_http,
                 Box::new(move |message| settings_log.info(message)),
             ));
+            // An upload to a destination that is not set up opens that destination's settings page (R-18)
+            app.add_frame_hook(upload_host::settings_hook(upload_settings));
             // The recent tasks follow the RecentTasks settings, and the list is stored in the document when saving is on
             app.add_frame_hook(recent_settings::frame_hook());
             // The effect presets of the settings reach the after-capture effects step

@@ -156,6 +156,8 @@ pub struct OcrWindowState {
     pub text: String,
     error: Option<String>,
     run: Option<Receiver<OcrRunResult>>,
+    /// The region the overlay is picking; the answer is the PNG, `None` for a cancel.
+    pick: Option<Receiver<Option<Vec<u8>>>>,
     editing: bool,
 }
 
@@ -171,6 +173,7 @@ impl OcrWindowState {
             text: String::new(),
             error: None,
             run: None,
+            pick: None,
             editing: false,
         }
     }
@@ -188,6 +191,11 @@ impl OcrWindowState {
     /// Whether a recognition runs.
     pub fn is_busy(&self) -> bool {
         self.run.is_some()
+    }
+
+    /// Whether the window waits for a worker (a recognition or the region overlay) and must look for its answer.
+    pub fn needs_polling(&self) -> bool {
+        self.run.is_some() || self.pick.is_some()
     }
 
     /// Takes over a new session of the hub: options, languages and a first recognition.
@@ -222,6 +230,8 @@ impl OcrWindowState {
         self.picture = None;
         self.options = None;
         self.run = None;
+        // A region still being picked has no window to arrive in
+        self.pick = None;
         self.editing = false;
         self.error = None;
         self.text.clear();
@@ -232,8 +242,9 @@ impl OcrWindowState {
         self.languages = self.host.io().languages();
     }
 
-    /// Takes a finished recognition.
+    /// Takes a finished region pick, then a finished recognition.
     pub fn poll(&mut self) {
+        self.poll_pick();
         // No run in flight
         let Some(receiver) = self.run.as_ref() else {
             return;
@@ -250,6 +261,40 @@ impl OcrWindowState {
         };
         self.run = None;
         self.finish_run(result);
+    }
+
+    /// Takes the answer of the region overlay: a picked region replaces the picture and is read again.
+    fn poll_pick(&mut self) {
+        // No overlay is up
+        let Some(receiver) = self.pick.as_ref() else {
+            return;
+        };
+        // A finished pick hands over its region; an empty channel keeps waiting
+        let picked = match receiver.try_recv() {
+            Ok(picked) => picked,
+            // The user is still choosing
+            Err(TryRecvError::Empty) => return,
+            // The worker died without an answer: the picture stays
+            Err(TryRecvError::Disconnected) => None,
+        };
+        self.pick = None;
+        self.replace_picture(picked);
+    }
+
+    /// Opens the region overlay on a worker thread: it waits for the user and the UI thread draws it, so the window must
+    /// not wait for it (R-03). The answer is taken by `poll`.
+    fn select_region(&mut self) {
+        // One selection at a time: a second click while the overlay is up would only replace the first
+        if self.pick.is_some() {
+            return;
+        }
+        let (sender, receiver) = channel();
+        self.pick = Some(receiver);
+        let host = self.host.clone();
+        std::thread::spawn(move || {
+            // The host puts a picked region into the session; the window reads it when it takes the answer
+            let _ = sender.send(host.select_region());
+        });
     }
 
     /// Applies a result: a failure shows its reason and keeps the text; a success replaces it.
@@ -377,10 +422,7 @@ impl OcrWindowState {
         // Each action is one arm: the host call or the state change it asks for
         // One arm per action
         match action {
-            OcrAction::SelectRegion => {
-                let picked = self.host.select_region();
-                self.replace_picture(picked);
-            }
+            OcrAction::SelectRegion => self.select_region(),
             OcrAction::SelectImage => {
                 let picked = self.host.select_image();
                 self.replace_picture(picked);

@@ -19,7 +19,8 @@ use std::sync::{Arc, PoisonError, RwLock};
 use sx_contracts::cancel::Cancel;
 use sx_contracts::ids::TaskId;
 use sx_pipeline_plan::{
-    DataType, DestinationChoices, UploadServiceChoice, UploaderFilterRule, select_upload_service,
+    DataType, DestinationChoices, FILE_UPLOADER, UploadServiceChoice, UploaderFilterRule,
+    select_upload_service,
 };
 
 /// Why one upload attempt gave no result.
@@ -310,6 +311,42 @@ pub fn destination_id_for(
         UploadServiceChoice::Image(name) => format!("image:{name}"),
         UploadServiceChoice::Text(name) => format!("text:{name}"),
         UploadServiceChoice::File(name) => format!("file:{name}"),
+    }
+}
+
+/// The image destination the after-capture window preselects: the image host, or the file host behind "File uploader"
+/// (Original: `ImageDestination`, or `FileUploader` with `ImageFileDestination`; `$TS` `currentImageDestinationId`).
+pub(crate) fn current_image_destination(destinations: &DestinationChoices) -> String {
+    // "File uploader" is no host of its own: the file destination of images is the one in use
+    if destinations.image_destination == FILE_UPLOADER {
+        return format!("file:{}", destinations.image_file_destination);
+    }
+    format!("image:{}", destinations.image_destination)
+}
+
+/// Replaces the destination of `data_type` by `id` (`kind:Name`), for one run's copy of the settings (`$TS`
+/// `withDestinationId`).
+pub(crate) fn with_destination_id(destinations: &mut DestinationChoices, data_type: DataType, id: &str) {
+    // An id without a kind names no host
+    let Some((kind, name)) = id.split_once(':') else {
+        return;
+    };
+    // Image and text hosts replace their own destination; a file host replaces the file destination of the data type
+    match (kind, data_type) {
+        ("image", _) => destinations.image_destination = name.to_owned(),
+        ("text", _) => destinations.text_destination = name.to_owned(),
+        // A file host for a picture goes through "File uploader" and the image's file destination
+        (_, DataType::Image) => {
+            destinations.image_destination = FILE_UPLOADER.to_owned();
+            destinations.image_file_destination = name.to_owned();
+        }
+        // The same for text
+        (_, DataType::Text) => {
+            destinations.text_destination = FILE_UPLOADER.to_owned();
+            destinations.text_file_destination = name.to_owned();
+        }
+        // Any other file has one file destination
+        (_, DataType::File) => destinations.file_destination = name.to_owned(),
     }
 }
 

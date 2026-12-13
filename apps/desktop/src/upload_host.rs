@@ -31,17 +31,76 @@ use sx_shell::prompts::{
     YoutubeValues,
 };
 
+/// The destinations whose settings an upload asked to open (R-18), until the next frame opens the window. An upload runs
+/// on a task thread, which cannot open a window, so the id waits here and [`settings_hook`] sends it to the UI thread's
+/// dispatcher.
+#[derive(Clone, Default)]
+pub struct SettingsRequests(Arc<Mutex<Vec<String>>>);
+
+impl SettingsRequests {
+    /// Queues the settings page of destination `id` (`kind:Name`).
+    pub fn push(&self, id: &str) {
+        // A poisoned queue only means another thread panicked; the ids inside are plain text
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(id.to_owned());
+    }
+
+    /// Takes every queued id, oldest first.
+    pub fn take(&self) -> Vec<String> {
+        std::mem::take(&mut *self.0.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+}
+
 /// The port: every call goes to the engine.
 pub struct DesktopUploads {
     engine: Arc<UploadServices>,
     http: Arc<dyn sx_platform::net::HttpClient>,
+    settings: SettingsRequests,
 }
 
 impl DesktopUploads {
-    /// A port over `engine`; `http` downloads the URLs of the URL upload.
-    pub fn new(engine: Arc<UploadServices>, http: Arc<dyn sx_platform::net::HttpClient>) -> Self {
-        Self { engine, http }
+    /// A port over `engine`; `http` downloads the URLs of the URL upload; a destination that is not set up queues its id
+    /// in `settings`.
+    pub fn new(
+        engine: Arc<UploadServices>,
+        http: Arc<dyn sx_platform::net::HttpClient>,
+        settings: SettingsRequests,
+    ) -> Self {
+        Self {
+            engine,
+            http,
+            settings,
+        }
     }
+}
+
+/// The destination settings page that configures destination `id`; `None` for an id with no page (the window then opens
+/// on the page it shows, or the first one).
+///
+/// Original: `DestinationSettingsWindow.NavigateTo`. Ported from: `$TS` `pipeline.ts` (`destinationPageOf`).
+pub fn settings_page_of(id: &str) -> Option<&'static str> {
+    sx_feature_upload::pages::page_of_uploader(id).map(|page| page.id)
+}
+
+/// Every frame: opens the destination settings window on the page of the destination an upload could not use. Several
+/// requests in one frame end on the last one, so one window shows the last service (R-18).
+pub fn settings_hook(requests: SettingsRequests) -> crate::app::FrameHook {
+    Box::new(move |dispatcher| {
+        // Only the newest request decides where the window ends up
+        let Some(id) = requests.take().pop() else {
+            // Nothing was asked since the last frame
+            return;
+        };
+        // An empty page keeps the window where it is (a new window starts on its first page)
+        let page = settings_page_of(&id).unwrap_or_default();
+        // A refused request (the log has the detail) only means the window does not open
+        let _ = dispatcher.dispatch(
+            sx_kernel::Request::new("upload.dest.open", sx_contracts::origin::Origin::Ui)
+                .params(serde_json::json!({ "page": page })),
+        );
+    })
 }
 
 /// The HTTP client every feature sends through (it replaces `platform.http` before the features are built): the platform's own
@@ -179,6 +238,11 @@ impl UploadPort for DesktopUploads {
 
     fn offered(&self, data_type: &str) -> Vec<String> {
         self.engine.offered(data_type)
+    }
+
+    fn open_settings(&self, id: &str) {
+        // The upload runs on a task thread: the UI thread's frame opens the window from this queue
+        self.settings.push(id);
     }
 
     fn choices(&self, data_type: &str, custom_index: Option<i64>) -> Vec<Choice> {

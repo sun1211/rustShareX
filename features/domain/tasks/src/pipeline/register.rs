@@ -2,7 +2,7 @@
 
 use crate::commands::{PLAN_FILE, PLAN_IMAGE, PLAN_UPLOAD_FILE};
 use crate::model::{StepReport, StepSpec};
-use crate::pipeline::plan::{plan_file_steps, plan_image, plan_text_steps};
+use crate::pipeline::plan::{plan_file, plan_image, plan_text_steps};
 use crate::pipeline::store::{Pipeline, PipelineHooks};
 use crate::pipeline::{file_steps as f, image_steps as i, interactive_steps as q};
 use crate::policy::{AFTER_CAPTURE_STEP, MULTI_UPLOAD_STEP, QUICK_TASK_STEP};
@@ -91,14 +91,18 @@ pub fn register(
     let p = Arc::clone(pipe);
     reg.register_planner(
         PLAN_FILE,
-        Arc::new(move |_| {
-            let s = p.settings();
-            let mut steps = plan_file_steps(s.flags(), s.has_active_actions, s.auto_clear_clipboard);
-            // The file uploads only when the flag asks and the upload step exists.
-            if p.upload_enabled() && s.flags().contains(AfterCaptureTasks::UPLOAD_IMAGE_TO_HOST) {
-                steps.push(StepSpec::new("upload"));
+        Arc::new(move |input| {
+            // A finished recording whose run asked for the after-capture window starts with it: the answer plans the work
+            if input
+                .get("review")
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(false)
+            {
+                // The window is the only step until it is answered
+                return vec![StepSpec::new(AFTER_CAPTURE_STEP)];
             }
-            steps
+            // Any other file follows the settings' flags
+            plan_file(&p, p.settings().flags())
         }),
     )?;
     let p = Arc::clone(pipe);

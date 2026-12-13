@@ -79,12 +79,15 @@ impl Command for Start {
     fn run(ctx: &mut Ctx, p: StartParams) -> Result<(), CommandError> {
         let host = Arc::clone(&ctx.read::<OcrEnv>()?.0);
         host.io().apply_task_settings(&p.task_settings);
-        // A file is read as is; no file asks for a region
+        // A file is read as is; no file asks for a region, which the user picks while the app keeps drawing
         let started = match p.file.filter(|f| !f.is_empty()) {
             Some(file) => host.start_from_file(&file),
-            None => host.start_from_region(),
+            None => {
+                host.begin_region();
+                true
+            }
         };
-        // A picture that cannot be read (or a cancelled region) is counted and reported
+        // A picture that cannot be read is counted and reported (a region pick answers later and never fails here)
         if !started {
             ctx.write::<OcrState, _>(|s| s.refused += 1)?;
             return Err(CommandError::Failed {

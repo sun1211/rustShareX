@@ -419,6 +419,8 @@ pub fn render_window(
 /// The shell content of the converter window.
 pub struct VideoConverterWindow {
     seen_opens: std::sync::atomic::AtomicU64,
+    /// The newest open request whose video the form already took.
+    applied_opens: u64,
     host: Arc<dyn VideoHost>,
     form: ConverterUi,
 }
@@ -428,14 +430,40 @@ impl VideoConverterWindow {
     pub fn new(host: Arc<dyn VideoHost>) -> Self {
         Self {
             seen_opens: std::sync::atomic::AtomicU64::new(0),
+            applied_opens: 0,
             host,
             form: ConverterUi::default(),
         }
+    }
+
+    /// Takes the video of a `VideoConverter` job into the form, once per open request: it becomes the input and suggests
+    /// the output folder and name (Original: `VideoConverterForm` started with an input file).
+    fn follow_open_request(&mut self, view: &ReadView) {
+        // The video tools are not installed: nothing was asked
+        let Some(state) = view.get::<VideoState>() else {
+            return;
+        };
+        // A request already followed leaves the form to the user
+        if state.converter_opens == self.applied_opens {
+            return;
+        }
+        self.applied_opens = state.converter_opens;
+        // A running conversion keeps its form: a new file is not loaded over it
+        if ConverterUi::is_running(&state.converter) {
+            return;
+        }
+        // A job without a file (a hotkey) opens the form as it is
+        let Some(file) = state.converter_file.clone() else {
+            return;
+        };
+        // The video becomes the input and the output folder and name are suggested from it
+        self.form.choose(&*self.host, file);
     }
 }
 
 impl WindowContent for VideoConverterWindow {
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
+        self.follow_open_request(cx.view);
         let job = cx
             .view
             .get::<VideoState>()

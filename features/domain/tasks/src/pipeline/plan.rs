@@ -111,6 +111,18 @@ pub fn plan_file_steps(
     steps
 }
 
+/// The work of a file task with these flags, upload included: the file jobs of the flags, then the upload when the flag
+/// asks and the upload step exists.
+pub(crate) fn plan_file(p: &Pipeline, flags: AfterCaptureFlags) -> Vec<StepSpec> {
+    let s = p.settings();
+    let mut steps = plan_file_steps(flags, s.has_active_actions, s.auto_clear_clipboard);
+    // The file uploads only when the flag asks and the upload step exists.
+    if p.upload_enabled() && flags.contains(AfterCaptureTasks::UPLOAD_IMAGE_TO_HOST) {
+        steps.push(StepSpec::new("upload"));
+    }
+    steps
+}
+
 /// The steps of a text task.
 pub fn plan_text_steps(save_as_file: bool, auto_clear_clipboard: bool) -> Vec<StepSpec> {
     flatten(&TaskThreadInput {

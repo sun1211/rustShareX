@@ -6,7 +6,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use sx_feature_tools_data::ocr::real::{NoRegion, RegionPng};
+use sx_feature_tools_data::ocr::real::RegionPng;
 use sx_feature_tools_image::host::{ImageToolsHost, ToolsImageIo};
 use sx_feature_tools_image::real::{PlatformRemoverFiles, platform_deps};
 use sx_platform::bundle::Platform;
@@ -103,11 +103,16 @@ impl ToolsImageIo for DesktopImageIo {
     }
 }
 
-/// The image tools host over the real platform; regions arrive with the capture hook (`NoRegion` until then, listed
-/// in the R9-02 handoff). Models live in `<personal>/Models`; a `-sandbox` run (`sandbox`) has no Models folder.
-pub fn build(platform: &Platform, personal: &Path, sandbox: bool) -> ImageToolsHost {
+/// The image tools host over the real platform; Analyze image picks its regions from `region` (the overlay). Models live
+/// in `<personal>/Models`; a `-sandbox` run (`sandbox`) has no Models folder.
+pub fn build(
+    platform: &Platform,
+    personal: &Path,
+    sandbox: bool,
+    region: Arc<dyn RegionPng>,
+) -> ImageToolsHost {
     let io = DesktopImageIo {
-        region: Arc::new(NoRegion),
+        region,
         dialogs: Arc::clone(&platform.dialogs),
         launcher: Arc::clone(&platform.launcher),
         clipboard: Arc::clone(&platform.clipboard),
