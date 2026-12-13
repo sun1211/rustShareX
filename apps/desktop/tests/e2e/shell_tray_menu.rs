@@ -17,7 +17,7 @@ use sx_e2e_client::harness::{trigger_job, wait_for, when_idle};
 use sx_e2e_client::main_window::{capture_tiles, node_in, patch_application, tasks_of};
 use sx_e2e_client::mock_http::MockReply;
 use sx_e2e_client::pipeline::{read_clipboard, shell_log, start_capture};
-use sx_e2e_client::session::{FileSession, SessionOptions, run_test};
+use sx_e2e_client::session::{FileSession, Session, SessionOptions, run_test};
 
 static APP: FileSession = OnceLock::new();
 
@@ -612,4 +612,165 @@ fn f_ui_12_fs_19_08_f_task_09_fs_07_06_s_shell_04_c01_s_shell_04_s02_the_icon_sh
         },
     )
     .unwrap();
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// R-19: what the macOS menu bar and the Dock menu run when a row is chosen.
+//
+// The native menu bar and the Dock menu cannot be driven or read through the control channel. The app keeps one table from a
+// row id to its action for both menus and receives a click as `TrayEvent::MenuItem(id)`, the event a tray row sends; `tray.pick`
+// with a menu-bar or Dock row id (`file:upload`, `help:docs`, `app:quit`, `dock:OpenHistory`) feeds that same event. These tests
+// therefore prove what a click does. They do NOT prove that the rows are installed in the menu bar or the Dock: that stays NOT
+// VERIFIED until the owner looks (`cargo run -p sharex-desktop`, the menu bar, a right click on the Dock icon).
+// ---------------------------------------------------------------------------------------------------------------------
+
+/// A launch of its own for the File menu case: a custom file uploader on the provider mock.
+static MENU_UPLOAD_APP: FileSession = OnceLock::new();
+
+/// The app with a custom file uploader on the provider mock, and the file destination set to it.
+fn menu_upload_options() -> SessionOptions {
+    let list = json!([{
+        "Version": "17.0.0", "Name": "Files", "DestinationType": "FileUploader",
+        "RequestMethod": "POST", "RequestURL": "https://uploads.example.test/file",
+        "Body": "MultipartFormData", "FileFormName": "file", "URL": "{json:link}"
+    }]);
+    SessionOptions {
+        seed: vec![
+            (
+                "UploadersConfig.json".to_owned(),
+                json!({ "CustomUploadersList": list, "CustomFileUploaderSelected": 0 }).to_string(),
+            ),
+            (
+                "ApplicationConfig.json".to_owned(),
+                json!({ "DefaultTaskSettings": { "FileDestination": "CustomFileUploader" } }).to_string(),
+            ),
+        ],
+        mock_providers: true,
+        ..options()
+    }
+}
+
+/// Covers: [S-NEW-05][FS-19-12][F-UP-01] File > Upload file… runs the FileUpload job: the file chosen in the dialog reaches the host
+/// A click on the row `file:upload` (`$TS` `buildApplicationMenuTemplate`: `{ type: "job", job: "FileUpload" }`).
+#[test]
+fn the_file_menu_upload_file_row_runs_the_file_upload_job_and_the_chosen_file_reaches_the_host() {
+    run_test(
+        &MENU_UPLOAD_APP,
+        &menu_upload_options(),
+        "shell_tray_menu",
+        "file menu",
+        |s| {
+            when_idle(&mut s.client)?;
+            s.server.reply(
+                "POST /__host/uploads.example.test/file",
+                MockReply {
+                    body: br#"{"link":"https://cdn.example.test/menu"}"#.to_vec(),
+                    ..MockReply::default()
+                },
+            );
+            // 1. The next open dialog answers with this file
+            let file = s.personal_folder.join("from-menu.bin");
+            std::fs::write(&file, "FILE-MENU-PAYLOAD").map_err(|e| e.to_string())?;
+            sx_e2e_client::editor::answer_dialog(&mut s.client, "open", Some(&file))?;
+            // 2. The File menu's row is chosen
+            s.client.call("tray.pick", json!({ "id": "file:upload" }))?;
+            // 3. The dialog was asked for ("ShareX - File upload"), and the chosen file reached the host
+            wait_for(Duration::from_secs(30), "the file upload request", || {
+                s.server
+                    .received()
+                    .iter()
+                    .any(|r| {
+                        r.method == "POST" && String::from_utf8_lossy(&r.body).contains("FILE-MENU-PAYLOAD")
+                    })
+                    .then_some(())
+            })?;
+            let shown = s.client.call("platform.fake.dialogs.shown", json!({}))?;
+            assert_eq!(shown[0]["title"], "ShareX - File upload", "{shown}");
+            Ok(())
+        },
+    )
+    .unwrap();
+}
+
+/// Covers: [S-NEW-05][FS-19-12] the ShareX menu's About row opens the About window; the two Help rows open the documentation and the issue tracker
+/// Ported: `$TS` app-menu-mac.test.ts "runs the core actions and the commands behind each entry" (About, docs, issue)
+#[test]
+fn s_new_05_m01_s_new_05_m07_about_sharex_opens_the_about_window_help_items_open_the_web_pages() {
+    // An app of its own: a window or a launcher call left by another test of this file must not satisfy the checks
+    let mut app = Session::start(&options()).unwrap();
+    let outcome = (|| -> Result<(), String> {
+        let s = &mut app;
+        when_idle(&mut s.client)?;
+        // 1. About ShareX opens the About window
+        s.client.call("tray.pick", json!({ "id": "app:about" }))?;
+        wait_for(Duration::from_secs(10), "the About window", || {
+            draws(s, "about", "s-about-version")
+        })?;
+        // 2. Help > Documentation and Report an issue go to the launcher, in this order and nothing else
+        s.client.call("tray.pick", json!({ "id": "help:docs" }))?;
+        s.client.call("tray.pick", json!({ "id": "help:issues" }))?;
+        when_idle(&mut s.client)?;
+        let calls: Vec<(String, String)> = shell_log(&mut s.client)?
+            .into_iter()
+            .map(|c| (c.kind, c.target))
+            .collect();
+        assert_eq!(
+            calls,
+            [
+                ("url".to_owned(), "https://getsharex.com/docs".to_owned()),
+                (
+                    "url".to_owned(),
+                    "https://github.com/ShareX/ShareX/issues".to_owned()
+                ),
+            ]
+        );
+        Ok(())
+    })();
+    app.close();
+    outcome.unwrap();
+}
+
+/// Covers: [S-NEW-05][FS-19-12] the Dock menu's Open history row opens the history window
+/// Ported: `$TS` app-menu-mac.test.ts "lists the five commands then the recent items, and runs their jobs" (OpenHistory)
+#[test]
+fn s_new_05_m08_the_dock_menu_offers_the_quick_commands_open_history_opens_the_history_window() {
+    // An app of its own: the history window must not be open before the row is chosen
+    let mut app = Session::start(&options()).unwrap();
+    let outcome = (|| -> Result<(), String> {
+        let s = &mut app;
+        when_idle(&mut s.client)?;
+        // 1. No history window before the row is chosen
+        assert!(draws(s, "history", "s-hist-01").is_none());
+        // 2. The Dock row runs the OpenHistory job
+        s.client.call("tray.pick", json!({ "id": "dock:OpenHistory" }))?;
+        wait_for(Duration::from_secs(10), "the history window", || {
+            draws(s, "history", "s-hist-01")
+        })?;
+        Ok(())
+    })();
+    app.close();
+    outcome.unwrap();
+}
+
+/// Covers: [S-NEW-05][FS-19-12][F-APP-15] Quit ShareX ends the app with code 0 while no window is open (the main window is hidden to the tray)
+/// Ported: `$TS` app-menu-mac.ts (Quit goes through the exit action: ⌘Q must work with no window to receive the key)
+#[test]
+fn quit_in_the_sharex_menu_ends_the_app_with_code_zero_while_no_window_is_open() {
+    // 1. An app of its own: it is going to end
+    let mut app = sx_e2e_client::session::Session::start(&options()).unwrap();
+    when_idle(&mut app.client).unwrap();
+    // 2. No window is open: the main window is hidden to the tray (no hint toast either)
+    patch_application(
+        &mut app.client,
+        &json!({ "ShowTray": true, "FirstTimeMinimizeToTray": false }),
+    )
+    .unwrap();
+    app.client.call("window.close", json!({})).unwrap();
+    wait_for(Duration::from_secs(10), "the main window to hide", || {
+        (app.client.call("window.state", json!({})).ok()?["visible"] == false).then_some(())
+    })
+    .unwrap();
+    // 3. The row's click ends the process by itself, with code 0
+    app.client.call("tray.pick", json!({ "id": "app:quit" })).unwrap();
+    assert_eq!(app.wait_exit(Duration::from_secs(20)), Some(0), "exit code");
 }

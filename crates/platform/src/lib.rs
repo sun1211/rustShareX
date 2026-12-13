@@ -7,6 +7,7 @@
 // Only `native::macos` (and the other native OS modules) opt in to `unsafe`, each block with a SAFETY comment.
 #![deny(unsafe_code)]
 
+pub mod app_menus;
 pub mod bundle;
 pub mod capture;
 pub mod clipboard;

@@ -9,6 +9,7 @@ mod capture;
 mod clipboard;
 mod cursor;
 mod displays;
+pub mod dock_menu;
 mod hooks;
 mod input;
 mod media;

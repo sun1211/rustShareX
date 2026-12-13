@@ -304,6 +304,8 @@ fn menu_intent(action: &MenuAction) -> Option<Intent> {
         } => Some(Intent::OpenViewport(ViewportKind::VideoPlayer)),
         // The toolbar feature owns the strip: the entry toggles it like the `ToggleActionsToolbar` job
         MenuAction::ToggleActionsToolbar => Some(run_request("actions_toolbar.toggle", &json!({}))),
+        // The update feature owns the check; a manual one says "up to date" or the failure (macOS application menu)
+        MenuAction::CheckForUpdates => Some(run_request("update.check", &json!({ "manual": true }))),
         MenuAction::ToggleAfterCapture { .. }
         | MenuAction::ToggleAfterUpload { .. }
         | MenuAction::Destination { .. }

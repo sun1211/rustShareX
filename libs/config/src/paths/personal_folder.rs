@@ -84,6 +84,8 @@ pub struct FolderResolution {
     pub portable: bool,
     /// The chosen folder could not be created, so the default is used (the mode is unchanged).
     pub fell_back_to_default: bool,
+    /// The folder that could not be created (set only with `fell_back_to_default`): the message names it.
+    pub failed_folder: Option<String>,
     /// A human description of how the folder was found.
     pub detection_method: String,
 }
@@ -162,6 +164,7 @@ pub fn resolve_personal_folder(env: &PersonalFolderEnv<'_>, request: &FolderRequ
             folder: None,
             portable: false,
             fell_back_to_default: false,
+            failed_folder: None,
             detection_method: "Sandbox".to_owned(),
         };
     }
@@ -223,6 +226,8 @@ pub fn resolve_personal_folder(env: &PersonalFolderEnv<'_>, request: &FolderRequ
             folder: Some(default),
             portable: false,
             fell_back_to_default: true,
+            // The folder the user's choice named, so the message can show it
+            failed_folder: Some(folder),
             detection_method,
         };
     }
@@ -231,6 +236,7 @@ pub fn resolve_personal_folder(env: &PersonalFolderEnv<'_>, request: &FolderRequ
         folder: Some(folder),
         portable,
         fell_back_to_default: false,
+        failed_folder: None,
         detection_method,
     }
 }

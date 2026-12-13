@@ -35,3 +35,5 @@ ADR is drafted by its spike and accepted by the owner before the cards that depe
 | 0018 | Test tags as `/// Covers:` doc comments; trace ownership through `Ports:` | testing.md §6 | Proposed | R0-05 |
 | 0019 | Packaging, signing and update channel per OS | plan R9 | Pending | R9-11 |
 | 0020 | ONNX runtime (`ort`, load-dynamic) and ScreenCaptureKit system audio dependencies (macOS) | ADR 0014, plan 08 Q1 | Proposed | D5 |
+| 0021 | Password cipher of settings backups (`aes-gcm`, `scrypt`, format of `$TS`) | plan 08 Q2 | Proposed | R-17 |
+| 0022 | Platform trait for the macOS menu bar and Dock menu (`AppMenus`) | plan 08 Q6 | Proposed | R-19 |

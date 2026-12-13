@@ -11,7 +11,7 @@ use sx_menu_model::{LabelArgs, MenuAction, MenuNode};
 use sx_platform::tray::TrayMenuItem;
 
 /// Prefix of a checked entry (the tray rows have no check state).
-const CHECK_MARK: &str = "\u{2713} ";
+pub(crate) const CHECK_MARK: &str = "\u{2713} ";
 
 /// The rows to show and the action each leaf row runs.
 #[derive(Debug, Default)]
@@ -79,7 +79,7 @@ fn map_nodes(
 }
 
 /// A label: literal text as given, otherwise translated.
-fn label_of(
+pub(crate) fn label_of(
     translate: &dyn Fn(&str, Option<&LabelArgs>) -> String,
     label: &str,
     literal: bool,
