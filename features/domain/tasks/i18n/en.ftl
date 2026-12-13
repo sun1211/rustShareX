@@ -30,6 +30,7 @@ tasks-persist_first = The capture must be saved before it is uploaded or process
 tasks-missing_executor = No handler is registered for this step
 tasks-missing_planner = No plan is registered for this task
 tasks-step_panicked = A task step failed unexpectedly
+tasks-trash_failed = The file could not be moved to the Trash.
 
 # Pipeline dialogs (R5-12). Flag names are built at run time from the flag text.
 # dynamic: pipe-capture-

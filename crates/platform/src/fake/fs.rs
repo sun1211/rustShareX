@@ -23,6 +23,8 @@ struct State {
     failing: bool,
     free: u64,
     tick: u64,
+    /// Paths moved to the fake trash, in the order they were trashed.
+    trashed: Vec<PathBuf>,
 }
 
 /// A file system in memory. `write_atomic` is all-or-nothing: with failure injection on, nothing changes.
@@ -56,6 +58,11 @@ impl MemoryFileSystem {
             let _ = self.create_dir_all(parent);
         }
         let _ = self.put(path, bytes);
+    }
+
+    /// The paths `trash` moved to the fake trash, in the order they were trashed (a trashed path also leaves the tree).
+    pub fn trashed(&self) -> Vec<PathBuf> {
+        lock(&self.state).trashed.clone()
     }
 
     /// True when the path exists.
@@ -253,6 +260,19 @@ impl FileSystem for MemoryFileSystem {
             return Err(PlatformError::Io("directory not empty".into()));
         }
         s.nodes.remove(path);
+        Ok(())
+    }
+
+    fn trash(&self, path: &Path) -> PlatformResult<()> {
+        let mut s = lock(&self.state);
+        // A missing path is not an error and is not listed: there was nothing to move.
+        if !s.nodes.contains_key(path) {
+            return Ok(());
+        }
+        // The node leaves the tree together with everything below it (a trashed folder takes its content along).
+        s.nodes.retain(|p, _| !p.starts_with(path));
+        // The path is remembered, so a test can tell "moved to the trash" from "deleted for good".
+        s.trashed.push(path.to_path_buf());
         Ok(())
     }
 

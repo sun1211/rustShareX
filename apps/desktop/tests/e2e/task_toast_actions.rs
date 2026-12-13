@@ -279,30 +279,68 @@ fn f_task_23_pin_to_screen_opens_a_pin_window_with_the_picture() {
     .unwrap();
 }
 
-/// Covers: [F-TASK-24][FS-16-01] DeleteFile asks first and deletes the file when confirmed
+/// The entry a file of this test becomes in the user's Trash: removed on drop by its exact name, and nothing else in
+/// the Trash is ever touched.
+struct TrashEntry(std::path::PathBuf);
+
+impl TrashEntry {
+    /// `~/.Trash/<name>` for a file name no other run, test or user file has.
+    fn of(name: &str) -> Self {
+        let home = std::env::var_os("HOME").expect("HOME is set");
+        Self(std::path::PathBuf::from(home).join(".Trash").join(name))
+    }
+}
+
+impl Drop for TrashEntry {
+    fn drop(&mut self) {
+        // Only the entry of this test, by its exact unique name
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+/// Covers: [F-TASK-24][FS-16-01] DeleteFile asks first and sends the file to the Trash when confirmed
+///
+/// Original: `NotificationWindow` `ToastClickAction.DeleteFile` asks, then `FileHelpers.DeleteFile(path, true)`
+/// (`RecycleOption.SendToRecycleBin`); `$TS` deleted for good, which is not followed. The file has a name of its own so
+/// its Trash entry can be found and removed without touching anything else.
+#[cfg(target_os = "macos")]
 #[test]
-fn f_task_24_delete_file_asks_first_and_deletes_the_file_when_confirmed() {
+fn f_task_24_delete_file_asks_first_and_sends_the_file_to_the_trash_when_confirmed() {
     run_test(&APP, &options(), "task_toast_actions", "delete file", |s| {
         begin_with(s, &["DeleteFile"])?;
-        let done = complete_upload(s)?;
+        // 1. A completed upload of a file whose name nothing else uses (the Trash keeps names)
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_err(|e| e.to_string())?
+            .as_nanos();
+        let name = format!("toast-trash-{}-{nanos}.png", std::process::id());
+        let trash = TrashEntry::of(&name);
+        let file = red_png(s, &name);
+        upload_file(s, &file)?;
+        wait_toast_text(s, &format!("{}/out/img", s.server.url()))?;
         click_action(s, "DeleteFile")?;
-        // 1. The confirmation is a message box (the shell's `dialog` window); the file is still there while it is open
+        // 2. The confirmation is a message box (the shell's `dialog` window); the file is still there while it is open
         let question = wait_for(Duration::from_secs(10), "the confirmation", || {
             let tree = s.client.inspect("dialog").ok()?;
             let ids = sx_e2e_client::screens::test_ids_in(&tree);
             ids.iter().any(|i| i == "s-com-01-yes").then_some(ids)
         })?;
-        assert!(
-            done.file.exists(),
-            "the file went before the answer: {question:?}"
-        );
-        // 2. Yes deletes the file
+        assert!(file.exists(), "the file went before the answer: {question:?}");
+        assert!(!trash.0.exists(), "the Trash had the file before the answer");
+        // 3. Yes sends the file to the Trash: gone from its place, in the Trash under its own name
         s.client.call(
             "ui.clickId",
             json!({ "viewport": "dialog", "id": "s-com-01-yes" }),
         )?;
-        wait_for(Duration::from_secs(10), "the file deleted", || {
-            (!done.file.exists()).then_some(())
+        wait_for(Duration::from_secs(10), "the file moved to the Trash", || {
+            (!file.exists() && trash.0.exists()).then_some(())
+        })
+        .map_err(|e| {
+            format!(
+                "{e}; at its place: {}, in the Trash: {}",
+                file.exists(),
+                trash.0.exists()
+            )
         })
     })
     .unwrap();

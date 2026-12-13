@@ -48,6 +48,10 @@ pub trait FileSystem: Send + Sync {
     fn rename(&self, from: &Path, to: &Path) -> PlatformResult<()>;
     /// Deletes a file or an empty directory; a path that does not exist is not an error.
     fn delete(&self, path: &Path) -> PlatformResult<()>;
+    /// Moves a file or folder to the OS trash (the Recycle Bin, the macOS Trash); a path that does not exist is not an
+    /// error. It never deletes for good, and on failure leaves the path untouched.
+    /// Original: `FileHelpers.DeleteFile(path, sendToRecycleBin: true)`.
+    fn trash(&self, path: &Path) -> PlatformResult<()>;
     /// Creates a directory and its missing parents; succeeds when it exists.
     fn create_dir_all(&self, path: &Path) -> PlatformResult<()>;
     /// Free bytes on the volume of `path`.

@@ -685,6 +685,8 @@ ported! {
     ruler: "Ruler" => |s: &mut Session, _f: &Fixture, job| window(s, job, "ruler");
     mouse_highlighter: "MouseHighlighter" => |s: &mut Session, _f: &Fixture, job| window(s, job, "mouse-highlighter");
     pin_to_screen: "PinToScreen" => |s: &mut Session, _f: &Fixture, job| window(s, job, "pin-startup");
+    // The region overlay of the job shows and Escape cancels it; the drag that pins a region is `pin_to_screen_cases`
+    pin_to_screen_from_screen: "PinToScreenFromScreen" => |s: &mut Session, _f: &Fixture, job| overlay_cancelled(s, job);
     pin_to_screen_from_clipboard: "PinToScreenFromClipboard" => |s: &mut Session, f: &Fixture, job| {
         // The clipboard holds a picture
         s.client.call("platform.fake.clipboard.write", json!({ "file": f.picture.to_string_lossy() }))?;
@@ -812,10 +814,6 @@ const NOT_PORTED: &[(&str, &str)] = &[
     (
         "StartScreenRecorderGIF",
         "without a last region the recorder answers not started; $TS falls back to the custom region",
-    ),
-    (
-        "PinToScreenFromScreen",
-        "the app panics intermittently with the region overlay of this job (egui: the user callback was never called)",
     ),
     (
         "StripMetadata",

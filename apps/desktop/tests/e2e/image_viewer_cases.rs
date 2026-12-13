@@ -52,17 +52,31 @@ fn pictures(s: &mut Session) -> Result<std::path::PathBuf, String> {
     Ok(folder)
 }
 
-/// Opens the viewer on `file` and waits until it is open.
+/// Opens the viewer on `file` and waits until it is open, drawn and still open once the UI is idle.
 fn open(s: &mut Session, file: &std::path::Path) -> Result<(), String> {
-    // The OS passes the activation to another app when the previous test's app exits; a viewer that opens before
-    // that is focused first and loses the focus again, which closes it
-    std::thread::sleep(Duration::from_millis(1500));
+    // 1. The viewer opens on the file. There is no wait for the OS to hand the focus over (the old fixed 1.5 s sleep after
+    // the previous test's app exited): the control bridge (`crates/control/src/bridge.rs`) reports every window focused,
+    // drops the OS focus events and the `Focus` commands, and gives a new window one `WindowFocused(true)` itself, so no
+    // OS focus change can close the viewer while a test runs. Only a `ui.blur` of the test can
     trigger_job(
         &mut s.client,
         "viewer.open",
         json!({ "file": file.to_string_lossy() }),
     )?;
-    wait_probe(s, "the viewer opens", |p| p["open"] == true).map(|_| ())
+    wait_probe(s, "the viewer opens", |p| {
+        p["open"] == true && !p["window"].is_null()
+    })?;
+    // 2. Then it must stay open: the UI is idle, its window has drawn and the session is still there
+    wait_for(
+        Duration::from_secs(15),
+        "the viewer drawn, idle and still open",
+        || {
+            // The tree of the viewer window says whether its passes have gone quiet
+            let tree = s.client.inspect("viewer").ok()?;
+            // A viewer that closed has no session any more
+            (tree["settled"] == true && probe(s).ok()?["open"] == true).then_some(())
+        },
+    )
 }
 
 /// The centre of the viewer window.

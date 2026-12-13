@@ -101,6 +101,9 @@ impl FileSystem for Flaky {
         }
         self.inner.delete(path)
     }
+    fn trash(&self, path: &Path) -> PlatformResult<()> {
+        self.inner.trash(path)
+    }
     fn create_dir_all(&self, path: &Path) -> PlatformResult<()> {
         self.inner.create_dir_all(path)
     }

@@ -1,6 +1,8 @@
 //! `FileSystem` on the real disk: atomic replace, backup, exclusive create, directory listing.
 //!
-//! Original: `FileHelpers` in `ShareX.HelpersLib` (`CreateDirectoryFromFilePath`, copy/move/delete helpers).
+//! Original: `FileHelpers` in `ShareX.HelpersLib` (`CreateDirectoryFromFilePath`, copy/move/delete helpers;
+//! `DeleteFile(path, sendToRecycleBin: true)` is `trash`, which on macOS asks `NSFileManager` to move the item to the
+//! user's Trash and on the other targets answers `Unsupported`, never a permanent delete).
 //! Ported from: `$TS packages/node/src/node-file-system.ts`. A write goes to a temporary sibling first and is moved over
 //! the target, so a crash never leaves a half-written settings or history file (convention §11.4).
 
@@ -57,6 +59,52 @@ fn write_temp(path: &Path, bytes: &[u8]) -> PlatformResult<PathBuf> {
         return Err(io_error(&e, &subject));
     }
     Ok(temp)
+}
+
+/// Cocoa `NSFileNoSuchFileError`: the item to trash is not there (it vanished between the check and the move).
+#[cfg(target_os = "macos")]
+const COCOA_NO_SUCH_FILE: isize = 4;
+/// Cocoa `NSFileReadNoSuchFileError`: the same, reported by the read side.
+#[cfg(target_os = "macos")]
+const COCOA_READ_NO_SUCH_FILE: isize = 260;
+/// Cocoa `NSFileReadNoPermissionError`.
+#[cfg(target_os = "macos")]
+const COCOA_READ_NO_PERMISSION: isize = 257;
+/// Cocoa `NSFileWriteNoPermissionError`: the folder of the item does not allow removing it.
+#[cfg(target_os = "macos")]
+const COCOA_WRITE_NO_PERMISSION: isize = 513;
+
+/// Moves `path` (which exists) to the user's Trash with `NSFileManager.trashItemAtURL`; the item keeps its name
+/// (macOS only adds a suffix when the Trash already holds that name) and can be put back from the Trash.
+#[cfg(target_os = "macos")]
+fn move_to_trash(path: &Path) -> PlatformResult<()> {
+    use objc2_foundation::{NSFileManager, NSString, NSURL};
+    let subject = path.display().to_string();
+    // The file URL of the path; Cocoa works on URLs here, not on `std` paths
+    let url = NSURL::fileURLWithPath(&NSString::from_str(&path.to_string_lossy()));
+    // The shared manager is documented as safe to use from any thread (the effect worker calls this)
+    let moved = NSFileManager::defaultManager().trashItemAtURL_resultingItemURL_error(&url, None);
+    // The OS answers with an error object; its numeric code decides the variant, never its localized text
+    match moved {
+        Ok(()) => Ok(()),
+        // A refusal: the code says which kind
+        Err(error) => match error.code() {
+            // Gone in between: the same as a missing path, nothing was lost
+            COCOA_NO_SUCH_FILE | COCOA_READ_NO_SUCH_FILE => Ok(()),
+            // The user or the folder does not allow the move: the item stays where it is
+            COCOA_READ_NO_PERMISSION | COCOA_WRITE_NO_PERMISSION => Err(PlatformError::Permission(subject)),
+            // Anything else keeps the code, so the cause can be looked up
+            code => Err(PlatformError::Io(format!(
+                "{subject}: the Trash refused the move (Cocoa error {code})"
+            ))),
+        },
+    }
+}
+
+/// Every other target has no Trash implementation yet: `Unsupported`, and the file stays (never a permanent delete).
+#[cfg(not(target_os = "macos"))]
+fn move_to_trash(_path: &Path) -> PlatformResult<()> {
+    Err(PlatformError::Unsupported("fs.trash"))
 }
 
 impl FileSystem for NativeFileSystem {
@@ -180,6 +228,18 @@ impl FileSystem for NativeFileSystem {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
             Err(e) => Err(io_error(&e, &path.display().to_string())),
         }
+    }
+
+    fn trash(&self, path: &Path) -> PlatformResult<()> {
+        // `symlink_metadata` so a link is trashed itself and a dangling link counts as present
+        match fs::symlink_metadata(path) {
+            Ok(_) => {}
+            // Original: `FileHelpers.DeleteFile` answers false for a path that does not exist; that is not a failure
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(e) => return Err(io_error(&e, &path.display().to_string())),
+        }
+        // The OS moves it; a refusal leaves the path exactly where it was
+        move_to_trash(path)
     }
 
     fn create_dir_all(&self, path: &Path) -> PlatformResult<()> {

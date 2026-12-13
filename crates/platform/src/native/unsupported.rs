@@ -75,6 +75,9 @@ impl FileSystem for Unsupported {
     fn delete(&self, _: &Path) -> PlatformResult<()> {
         no("fs.delete")
     }
+    fn trash(&self, _: &Path) -> PlatformResult<()> {
+        no("fs.trash")
+    }
     fn create_dir_all(&self, _: &Path) -> PlatformResult<()> {
         no("fs.mkdir")
     }

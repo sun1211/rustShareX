@@ -2,15 +2,76 @@
 #![cfg(feature = "e2e")]
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
-use serde_json::json;
+use serde_json::{Value, json};
+use std::path::PathBuf;
+use std::time::Duration;
 use sx_e2e_client::editor::{check, click, put_clipboard_image, run, text_of, write_png};
-use sx_e2e_client::harness::trigger_job;
+use sx_e2e_client::harness::{trigger_job, wait_for};
 use sx_e2e_client::pin::{
     centre, hover, key, key_in, probe, size, top, wait_drawn, wait_new_pin, wait_probe,
 };
+use sx_e2e_client::session::{Session, SessionOptions};
 
 /// The app under test.
 const APP: &str = env!("CARGO_BIN_EXE_sharex-desktop");
+
+/// The app over the one-display fake screen (320 × 200 at 0,0, scale factor 1) with no window to snap to, so a drag
+/// is exactly the rectangle the test gives. `RUST_BACKTRACE` makes an app panic print its stack into the app log.
+fn region_options() -> SessionOptions {
+    SessionOptions {
+        app: APP.into(),
+        env: vec![
+            (
+                "SHAREX_E2E_FAKE_CAPTURE".to_owned(),
+                PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                    .join("../../fixtures/display-layouts/single")
+                    .canonicalize()
+                    .expect("the fixture folder exists")
+                    .to_string_lossy()
+                    .into_owned(),
+            ),
+            (
+                "SHAREX_E2E_FAKE_WINDOWS".to_owned(),
+                r#"{"windows":[]}"#.to_owned(),
+            ),
+            ("RUST_BACKTRACE".to_owned(), "1".to_owned()),
+        ],
+        ..SessionOptions::default()
+    }
+}
+
+/// Starts the app with `options`, runs one body and always closes the app, like `editor::run` does for the default
+/// options. A failed body reports the app's own log, so a crash of the app shows its panic text and stack.
+fn run_with(options: &SessionOptions, body: impl FnOnce(&mut Session) -> Result<(), String>) {
+    let mut s = Session::start(options).unwrap_or_else(|e| panic!("the app did not start: {e}"));
+    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| body(&mut s)));
+    // The log is read before the close: a crashed app has already written its panic there
+    let log = s.log_tail(60);
+    s.close();
+    // A failed body or a panic in it fails the test after the app is closed
+    match outcome {
+        Ok(Ok(())) => {}
+        Ok(Err(message)) => panic!("{message}\n--- app log (last 60 lines) ---\n{log}"),
+        Err(panic) => std::panic::resume_unwind(panic),
+    }
+}
+
+/// The state line of the region overlay of the (only) display, once it is drawn.
+fn overlay_state(s: &mut Session) -> Option<String> {
+    let tree = s.client.inspect("region-overlay-1").ok()?;
+    tree["nodes"]
+        .as_array()?
+        .iter()
+        .find(|n| n["id"].as_str() == Some("s-cap-01"))
+        .and_then(|n| n["value"].as_str().map(str::to_owned))
+}
+
+/// The window bounds `(x, y, width, height)` of the newest pin of `state`.
+fn bounds_of(state: &Value) -> (i64, i64, i64, i64) {
+    let b = &top(state)["bounds"];
+    let at = |k: &str| b[k].as_i64().unwrap_or(i64::MIN);
+    (at("x"), at("y"), at("width"), at("height"))
+}
 
 /// Covers: [F-PIN-02][F-PIN-03][FS-14-05] PinToScreenFromClipboard pins a 200 × 100 picture in a 224 × 124 window (picture + 2 px border + 10 px shadow)
 #[test]
@@ -55,10 +116,74 @@ fn fromclipboard_without_a_picture_pins_nothing_fromfile_pins_the_given_file_clo
 }
 
 /// Covers: [F-PIN-02][F-PIN-03][FS-14-05] PinToScreenFromScreen pins the dragged region over its place on the screen
+///
+/// Original: `TaskHelpers.PinToScreen` (the region from `RegionCaptureTasks.GetRegionImageWithRectangleAsync`, pinned at
+/// `rectangle.Location`) and `PinToScreenWindow.OnOpened`: the window is placed at the location minus `GetOuterInset()`
+/// (border 2 + shadow margin 10 = 12), so the picture itself covers the region. Window size = picture + 2 × 12.
+/// Two regions of different size and place, one app: each pin sits at its own region (a fixed position fails).
 #[test]
-#[ignore = "needs the region overlay: B-12 (blocked on OI-B1); the pin side is covered by `tests/pin_pipeline.rs` (RegionPicked pins at the region)"]
 fn pintoscreenfromscreen_pins_the_dragged_region_over_its_place_on_the_screen() {
-    // The region overlay does not exist yet: nothing can drag a region
+    run_with(&region_options(), |s| {
+        // One region: from, to (physical px of the one-display fake screen), then the window the pin must have
+        let regions = [
+            ((50.0, 40.0), (150.0, 120.0), (100, 80)),
+            ((200.0, 100.0), (260.0, 150.0), (60, 50)),
+        ];
+        // Each region in turn: the job, the overlay, the drag, the pin
+        for (index, (from, to, picture)) in regions.into_iter().enumerate() {
+            // 1. The job asks for a region: the overlay is drawn, the hub waits and no new pin exists yet
+            let started = trigger_job(
+                &mut s.client,
+                "jobs.run",
+                json!({ "job": "PinToScreenFromScreen", "taskSettings": {} }),
+            )?;
+            check(started["status"] == "dispatched", || {
+                format!("job not dispatched: {started}")
+            })?;
+            wait_for(Duration::from_secs(15), "the region overlay", || overlay_state(s))?;
+            check(probe(&mut s.client)?["count"] == index, || {
+                format!("a pin exists before the region {index}")
+            })?;
+            // 2. The user drags the region: the pointer events are not delayed (only the keys are, for 500 ms)
+            s.client.call(
+                "ui.drag",
+                json!({ "from": { "x": from.0, "y": from.1 }, "to": { "x": to.0, "y": to.1 }, "viewport": "region-overlay-1" }),
+            )?;
+            // 3. A new placed pin appears and the overlay is gone
+            let state = wait_new_pin(&mut s.client, index)?;
+            wait_for(Duration::from_secs(10), "the overlay gone", || {
+                overlay_state(s).is_none().then_some(())
+            })?;
+            // 4. The pin holds exactly the region's pixels size, and its window is the picture plus the 12 px frame each side
+            check(
+                (
+                    top(&state)["imageWidth"].as_i64(),
+                    top(&state)["imageHeight"].as_i64(),
+                ) == (Some(picture.0), Some(picture.1)),
+                || format!("picture size of region {index}: {}", top(&state)),
+            )?;
+            let (x, y, width, height) = bounds_of(&state);
+            check((width, height) == (picture.0 + 24, picture.1 + 24), || {
+                format!("window size {width} x {height} for a {picture:?} picture")
+            })?;
+            // 5. The picture covers the region: window = region - 12 in points. The pin window is placed in points; on
+            // a display with two pixels per point the same physical region is half as many points, so both are valid
+            let origin = |px: f64, per_point: f64| (px / per_point).round() as i64 - 12;
+            let here = (x, y);
+            let one_per_point = (origin(from.0, 1.0), origin(from.1, 1.0));
+            let two_per_point = (origin(from.0, 2.0), origin(from.1, 2.0));
+            check(here == one_per_point || here == two_per_point, || {
+                format!(
+                    "window at {here:?}, the region {from:?} needs {one_per_point:?} (1x) or {two_per_point:?} (2x)"
+                )
+            })?;
+        }
+        // 6. Both pins are there, and the hub no longer waits for a region
+        let end = probe(&mut s.client)?;
+        check(end["count"] == 2 && end["awaitingRegion"] == false, || {
+            format!("final state {end}")
+        })
+    });
 }
 
 /// Covers: [F-PIN-04][S-PIN-02][FS-14-05] wheel scales, Ctrl+wheel changes opacity, middle click resets, double click minimizes and restores

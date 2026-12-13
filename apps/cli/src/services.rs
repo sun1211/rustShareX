@@ -119,6 +119,11 @@ impl FileSystem for ReadOnly {
         Ok(())
     }
 
+    fn trash(&self, _path: &Path) -> PlatformResult<()> {
+        // Moving a file to the Trash is a write too: it changes nothing here
+        Ok(())
+    }
+
     fn create_dir_all(&self, _path: &Path) -> PlatformResult<()> {
         Ok(())
     }

@@ -60,7 +60,7 @@ sequenceDiagram
     else hook actions (edit, beautify, effects, pin, trim, analyze, combine, upload)
         TA->>TA: host hook, only for the right file kind
     else delete-file
-        TA->>UI: confirm, then fs.rm
+        TA->>UI: confirm, then fs.trash (the Trash / Recycle Bin)
     end
     TC->>RT: add(info, time) when URL, shortened URL or file exists
     TC->>UW: showAfterUpload(taskId) from the completion-toast branch
@@ -101,7 +101,7 @@ sequenceDiagram
 | `OpenUrl` | open URL in the browser (if any) |
 | `Upload` | upload the file (default task settings) |
 | `PinToScreen` | pin the file |
-| `DeleteFile` | confirm, then delete the file |
+| `DeleteFile` | confirm, then **move the file to the Trash / Recycle Bin**, not delete it for good: original `NotificationWindow` `ToastClickAction.DeleteFile` calls `FileHelpers.DeleteFile(path, true)` (`FileSystem.DeleteFile(.., RecycleOption.SendToRecycleBin)`); a missing file is not an error. `$TS` deleted for good (`services.fs.rm`): a deviation that is not followed. When the Trash refuses, the file stays and the user is told with a tip (`notifications.show_tip`), never a permanent-delete fallback |
 
 - Default buttons: Copy image, Annotate, Pin to screen, Upload. Each button: action, label, icon, "dismiss
   notification" flag.
@@ -114,7 +114,7 @@ Work on the selected tasks (multi-select where it makes sense):
 |---|---|
 | Open | URL, shortened URL, thumbnail URL, deletion URL, file, thumbnail file, folder; **default open** (`TryOpen`: short URL → URL → file) |
 | Copy | URL, shortened URL, thumbnail URL, deletion URL, file (drop list), image, image dimensions (`W x H`), text (file contents), thumbnail file, thumbnail image, HTML link/image/linked image, forum (BBCode) link/image/linked image, Markdown link/image/linked image, file path, file name, file name with extension, folder, custom formats (`ClipboardContentFormats`); **default copy** (`TryCopy`: short URL → URL → path) |
-| Other | show image preview, show errors, stop upload, upload (file again), download (URL to file), edit image, trim video, trim animated GIF, beautify image, add image effects, pin to screen, delete file(s) (confirm), shorten URL with a chosen shortener, share URL with a chosen service, Google Lens search, Bing visual search, show QR code, analyze image, OCR, resize images, combine images (vertical/horizontal), show response, clear from list |
+| Other | show image preview, show errors, stop upload, upload (file again), download (URL to file), edit image, trim video, trim animated GIF, beautify image, add image effects, pin to screen, delete file(s) (confirm; to the Trash / Recycle Bin, see below), shorten URL with a chosen shortener, share URL with a chosen service, Google Lens search, Bing visual search, show QR code, analyze image, OCR, resize images, combine images (vertical/horizontal), show response, clear from list |
 
 Thumbnail view click (`ThumbnailClickAction`): Default (opens on a click: an image in the viewer, any other file with the system), Select (only selects; a double click opens the file, with any other rule a double click does nothing), open image
 viewer, open file, open folder, open URL, edit image.
@@ -124,7 +124,7 @@ images, any other file opens), **Select** only selects, and `thumbnailDoubleClic
 Status: `TaskActionsService.run` has no handler yet for download, resize images, shorten URL, share URL, Google Lens search, Bing visual search, show QR code
 and OCR: they are listed in `PENDING_ACTIONS` and answer `not-available-yet` (card not identified). Upload, edit/beautify image, add effects, pin, trim video/GIF,
 analyze image, combine images and show response run only when the host provides the hook (the desktop wires them in `apps/desktop/src/main/index.ts`).
-Multi-select copy joins one entry per line with CRLF; delete file asks for confirmation and keeps the list entry; the default copy (`TryCopy`) and open (`TryOpen`) follow the original order.
+Multi-select copy joins one entry per line with CRLF; delete file asks for confirmation, keeps the list entry and moves the file to the Trash / Recycle Bin, not away for good (original `UploadInfoManager.DeleteFiles` calls `FileHelpers.DeleteFile(filePath, true)`; `$TS` deleted for good, a deviation that is not followed; the history window's "delete file and history item" stays a permanent delete, as in the original); the default copy (`TryCopy`) and open (`TryOpen`) follow the original order.
 
 ## 3. After-upload window (`ShowAfterUploadWindow`)
 
