@@ -10,6 +10,7 @@ pub mod hotkey_state;
 pub mod hotkey_window;
 pub mod job_picker;
 pub mod keys;
+pub mod page_icons;
 pub mod task_editors;
 pub mod task_render;
 pub mod task_state;

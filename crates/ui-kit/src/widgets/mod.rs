@@ -17,6 +17,7 @@ mod ported_tests;
 mod tests;
 
 use crate::a11y;
+use crate::icons::Icon;
 use crate::theme::Theme;
 use crate::theme::generated::{H_MD, RADIUS_PILL, SPACE_8, SPACE_12};
 use egui::{
@@ -54,9 +55,10 @@ pub use pickers::{
     swatch_row,
 };
 pub use surfaces::{
-    IconButtonSpec, RadioOption, StatusKind, capsule, card, empty_block, floating_bar, heading_block,
-    icon_button, icon_button_sized, icon_tile, kbd, labeled_switch_row, logo_badge, panel_head, radio,
-    radio_group, rule, separator, status_bar, status_icon, tile,
+    IconButtonSpec, RadioOption, StatusKind, capsule, card, empty_block, floating_bar, form_row,
+    heading_block, icon_button, icon_button_sized, icon_tile, kbd, labeled_switch_row, logo_badge,
+    page_title, panel_head, radio, radio_group, rule, separator, settings_nav, settings_page, status_bar,
+    status_icon, tile,
 };
 pub use toolbar_dialog::{
     ToolbarDialogAction, ToolbarDialogSpec, ToolbarLabels, ToolbarRow, code_of, toolbar_dialog,
@@ -103,8 +105,17 @@ fn get_toggle_radius(kind: ToggleKind) -> f32 {
     }
 }
 
-/// Where the knob or check sits inside the track, as (centre, radius); the checkbox mark is a dot at the centre.
-fn get_knob(rect: Rect, kind: ToggleKind, on: bool) -> (Pos2, f32) {
+/// The height of a toggle's row: a checkbox row is one `.check` line (18 px), a switch row a control high.
+fn get_toggle_row_height(kind: ToggleKind) -> f32 {
+    // `.check { line-height: 18px }` against a switch that keeps the control height
+    match kind {
+        ToggleKind::Checkbox => 18.0,
+        ToggleKind::Switch => H_MD,
+    }
+}
+
+/// Where the knob sits inside the track of a switch, as (centre, radius).
+fn get_knob(rect: Rect, on: bool) -> (Pos2, f32) {
     let r = rect.height() / 2.0 - 3.0;
     // Knob slides to the right when on
     let x = if on {
@@ -112,21 +123,7 @@ fn get_knob(rect: Rect, kind: ToggleKind, on: bool) -> (Pos2, f32) {
     } else {
         rect.left() + r + 3.0
     };
-    // Checkbox mark stays centred
-    let centre = match kind {
-        ToggleKind::Switch => Pos2::new(x, rect.center().y),
-        ToggleKind::Checkbox => rect.center(),
-    };
-    (centre, r)
-}
-
-/// Whether the knob or mark is visible: always on a switch, only when checked on a checkbox.
-fn get_mark_alpha(kind: ToggleKind, on: bool) -> f32 {
-    // Unchecked boxes show no mark
-    match (kind, on) {
-        (ToggleKind::Checkbox, false) => 0.0,
-        (ToggleKind::Checkbox, true) | (ToggleKind::Switch, _) => 1.0,
-    }
+    (Pos2::new(x, rect.center().y), r)
 }
 
 /// Draws a button and returns its response. `id` is the stable `s-…` AccessKit id.
@@ -203,25 +200,49 @@ pub fn button_min_width(
     response
 }
 
+/// The tick of a checked box: the lucide check, 12 px, drawn with stroke 3 (`.check .box .ic`).
+const TICK_SIZE: f32 = 12.0;
+/// Stroke of the tick on the 24 point icon grid.
+const TICK_STROKE: f32 = 3.0;
+
+/// Paints the knob of a switch.
+fn render_knob(painter: &egui::Painter, track: Rect, on: bool, look: &look::ToggleLook) {
+    let (centre, radius) = get_knob(track, on);
+    painter.circle_filled(centre, radius, look.mark);
+}
+
+/// Paints the tick of a checked box, centred in the box, in the ink that sits on the accent.
+fn render_tick(ui: &Ui, track: Rect, look: &look::ToggleLook) {
+    let tick = Rect::from_center_size(track.center(), Vec2::splat(TICK_SIZE));
+    Icon::Check
+        .image_stroked(TICK_SIZE, TICK_STROKE)
+        .tint(look.mark)
+        .paint_at(ui, tick);
+}
+
+/// Paints what a toggle shows inside its box or track: the knob of a switch, the tick of a checked box, nothing in an
+/// unchecked box.
+fn render_mark(ui: &Ui, track: Rect, kind: ToggleKind, on: bool, look: &look::ToggleLook) {
+    // One drawing call per case
+    match (kind, on) {
+        (ToggleKind::Switch, _) => render_knob(ui.painter(), track, on, look),
+        (ToggleKind::Checkbox, true) => render_tick(ui, track, look),
+        (ToggleKind::Checkbox, false) => {}
+    }
+}
+
 /// Paints the box or track of a toggle with its knob or mark.
-pub(crate) fn paint_track(
-    painter: &egui::Painter,
-    track: Rect,
-    kind: ToggleKind,
-    on: bool,
-    look: &look::ToggleLook,
-) {
+pub(crate) fn paint_track(ui: &Ui, track: Rect, kind: ToggleKind, on: bool, look: &look::ToggleLook) {
     // Box or pill first
-    painter.rect(
+    ui.painter().rect(
         track,
         get_toggle_radius(kind),
         look.fill,
         Stroke::new(1.0, look.border),
         StrokeKind::Inside,
     );
-    // Then the sliding knob or the check dot
-    let (centre, radius) = get_knob(track, kind, on);
-    painter.circle_filled(centre, radius, look.mark.gamma_multiply(get_mark_alpha(kind, on)));
+    // Then the sliding knob or the tick
+    render_mark(ui, track, kind, on, look);
 }
 
 /// Draws a checkbox or switch with its label; `on` flips on click.
@@ -239,7 +260,10 @@ pub fn toggle(
         .painter()
         .layout_no_wrap(label.to_owned(), get_label_font(), Color32::PLACEHOLDER);
     let box_size = get_toggle_size(kind);
-    let size = Vec2::new(box_size.x + SPACE_8 + galley.size().x, H_MD);
+    let size = Vec2::new(
+        box_size.x + SPACE_8 + galley.size().x,
+        get_toggle_row_height(kind),
+    );
     let (rect, mut response) = ui.allocate_exact_size(size, look::get_sense(enabled));
     // A click flips the value (disabled controls get no clicks)
     let before = *on;
@@ -258,8 +282,8 @@ pub fn toggle(
         box_size,
     );
     // Paint track, knob, label and focus ring, then publish id and role
+    paint_track(ui, track, kind, value, &look);
     let painter = ui.painter();
-    paint_track(painter, track, kind, value, &look);
     painter.galley(
         Pos2::new(track.right() + SPACE_8, rect.center().y - galley.size().y / 2.0),
         galley,

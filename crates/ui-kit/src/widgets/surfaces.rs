@@ -9,11 +9,12 @@ use crate::a11y;
 use crate::icons::Icon;
 use crate::theme::Theme;
 use crate::theme::generated::{
-    H_MD, ICON_MD, RADIUS_LG, RADIUS_PILL, SPACE_4, SPACE_6, SPACE_8, SPACE_12, SPACE_16, TILE,
+    H_MD, ICON_MD, ICON_XL, RADIUS_LG, RADIUS_MD, RADIUS_PILL, SETTINGS_NAV_W, SPACE_4, SPACE_6, SPACE_8,
+    SPACE_10, SPACE_12, SPACE_16, TILE,
 };
 use egui::{
-    Color32, FontId, InnerResponse, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2,
-    WidgetInfo, accesskit,
+    Color32, FontId, InnerResponse, Margin, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, UiBuilder,
+    Vec2, WidgetInfo, accesskit,
 };
 
 /// An icon-only button: its label is the accessible name and the tooltip, with the shortcut appended.
@@ -231,8 +232,9 @@ pub fn labeled_switch_row(
         Pos2::new(rect.right() - track_size.x, rect.center().y - track_size.y / 2.0),
         track_size,
     );
-    paint_track(painter, track, ToggleKind::Switch, value, &look);
-    painter.rect_stroke(track.expand(2.0), 9.0, look.focus, StrokeKind::Outside);
+    paint_track(ui, track, ToggleKind::Switch, value, &look);
+    ui.painter()
+        .rect_stroke(track.expand(2.0), 9.0, look.focus, StrokeKind::Outside);
     a11y::annotate(ui.ctx(), &response, id);
     a11y::set_description(ui.ctx(), &response, description);
     response
@@ -285,15 +287,135 @@ pub fn tile(
     response
 }
 
-/// A bordered card surface around `add_contents`.
+/// The space between the rows of a card (`.card { gap: 12px }`).
+const CARD_GAP: f32 = SPACE_12;
+
+/// A bordered card surface around `add_contents`: 8 px corners, 16 px of padding, rows 12 px apart (`.card`).
 pub fn card<R>(ui: &mut Ui, theme: &Theme, add_contents: impl FnOnce(&mut Ui) -> R) -> InnerResponse<R> {
     let p = theme.palette();
     egui::Frame::new()
         .fill(p.bg_card)
         .stroke(Stroke::new(1.0, p.border))
-        .corner_radius(RADIUS_LG)
+        .corner_radius(RADIUS_MD)
         .inner_margin(SPACE_16)
-        .show(ui, add_contents)
+        .show(ui, |ui| {
+            // The rows of the card sit a card gap apart, whatever the page's own spacing is
+            ui.spacing_mut().item_spacing.y = CARD_GAP;
+            add_contents(ui)
+        })
+}
+
+/// Narrowest label column of a form row (`.row { grid-template-columns: minmax(150px, 230px) … }`).
+const ROW_LABEL_MIN: f32 = 150.0;
+/// Widest label column of a form row.
+const ROW_LABEL_MAX: f32 = 230.0;
+/// Space between the label column and the control (`.row { gap: 8px 16px }`).
+const ROW_GAP: f32 = 16.0;
+
+/// The width of the label column of a row `available` points wide: 230 px, down to 150 px in a narrow row.
+fn get_label_column(available: f32) -> f32 {
+    // The control column keeps what the gap leaves; the label column never leaves its range
+    (available - ROW_GAP).clamp(ROW_LABEL_MIN, ROW_LABEL_MAX)
+}
+
+/// A form row (`.row`): the label in a column on the left, vertically centred on the control that `add_control` draws
+/// 16 px to its right. The label is painted, not a widget: the control keeps its own accessible name.
+pub fn form_row<R>(
+    ui: &mut Ui,
+    theme: &Theme,
+    label: &str,
+    add_control: impl FnOnce(&mut Ui) -> R,
+) -> InnerResponse<R> {
+    let column = get_label_column(ui.available_width());
+    let ink = theme.palette().text_secondary;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = ROW_GAP;
+        // The label wraps inside its column; the row centres the label's box on the control
+        let galley = ui
+            .painter()
+            .layout(label.to_owned(), get_label_font(), ink, column);
+        let (rect, _) = ui.allocate_exact_size(Vec2::new(column, galley.size().y), Sense::hover());
+        ui.painter().galley(rect.min, galley, ink);
+        add_control(ui)
+    })
+}
+
+/// Inner padding of the navigation column (`.shell > .nav { padding: 12px }`).
+const NAV_PADDING: i8 = 12;
+/// Padding of the page (`.shell > .page { padding: 20px 24px 28px }`).
+const PAGE_MARGIN: Margin = Margin {
+    left: 24,
+    right: 24,
+    top: 20,
+    bottom: 28,
+};
+/// Space between the title and the cards of a page, and between the cards (`.shell > .page { gap: 16px }`).
+const PAGE_GAP: f32 = SPACE_16;
+
+/// The navigation column of a settings window (`.shell > .nav`): 240 px wide with its border, on the panel colour, its
+/// content inside the padding. `id` names the panel.
+pub fn settings_nav<N>(ui: &mut Ui, theme: &Theme, id: &str, add_nav: impl FnOnce(&mut Ui) -> N) -> N {
+    let frame = egui::Frame::new()
+        .fill(theme.palette().bg_panel)
+        .inner_margin(NAV_PADDING);
+    // The width is the column's, margins included
+    egui::Panel::left(id)
+        .exact_size(SETTINGS_NAV_W)
+        .frame(frame)
+        .show(ui, add_nav)
+        .inner
+}
+
+/// The page of a settings window (`.shell > .page`): the rest of the window on its own background, scrolling as a
+/// whole, `add_page` inside the page padding with its rows a page gap apart.
+pub fn settings_page<P>(ui: &mut Ui, add_page: impl FnOnce(&mut Ui) -> P) -> P {
+    // No panel fill: the page shows the window background; the padding is inside the scrolled content
+    egui::CentralPanel::default()
+        .frame(egui::Frame::NONE)
+        .show(ui, |ui| {
+            egui::ScrollArea::vertical()
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    egui::Frame::NONE
+                        .inner_margin(PAGE_MARGIN)
+                        .show(ui, |ui| {
+                            ui.spacing_mut().item_spacing.y = PAGE_GAP;
+                            add_page(ui)
+                        })
+                        .inner
+                })
+                .inner
+        })
+        .inner
+}
+
+/// Size of the icon of a page title (`.shell .page-title .ic { font-size: 20px }`).
+const TITLE_ICON: f32 = ICON_XL;
+/// Space between the icon and the name of a page title (`.page-title { gap: 10px }`).
+const TITLE_GAP: f32 = SPACE_10;
+/// Font size of a page title (`.page-title { font-size: 18px }`).
+const TITLE_FONT: f32 = 18.0;
+
+/// The title of a settings page (`.page-title`): its accent icon, then its name, one 20 px line.
+pub fn page_title(ui: &mut Ui, theme: &Theme, icon: Icon, title: &str) -> Response {
+    let p = theme.palette();
+    let (rect, response) =
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), TITLE_ICON), Sense::hover());
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Heading, true, title));
+    // The icon at the line's left edge, the name after the gap, centred on the line
+    let glyph = Rect::from_min_size(rect.min, Vec2::splat(TITLE_ICON));
+    icon.image(TITLE_ICON)
+        .tint(theme.accent.start)
+        .paint_at(ui, glyph);
+    let galley = ui
+        .painter()
+        .layout_no_wrap(title.to_owned(), FontId::proportional(TITLE_FONT), p.text);
+    let at = Pos2::new(
+        rect.left() + TITLE_ICON + TITLE_GAP,
+        rect.center().y - galley.size().y / 2.0,
+    );
+    ui.painter().galley(at, galley, p.text);
+    response
 }
 
 /// A panel heading: a title on the left and `trailing` (buttons, counters) on the right.

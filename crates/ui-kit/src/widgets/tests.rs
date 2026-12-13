@@ -202,6 +202,8 @@ fn toggle_roles_and_state() {
     let mut on = false;
     let mut sw = true;
     let mut harness = Harness::new_ui(|ui| {
+        // The checked box paints its tick as an icon, so the harness loads the icons like the app does at startup
+        crate::icons::install(ui.ctx());
         let t = dark();
         toggle(ui, &t, "s-check", "Check", &mut on, ToggleKind::Checkbox, true);
         toggle(ui, &t, "s-switch", "Switch", &mut sw, ToggleKind::Switch, true);

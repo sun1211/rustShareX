@@ -32,7 +32,7 @@ pub mod window_tool_host;
 pub mod window_tool_settings;
 
 use app::{
-    DesktopApp, LaunchQueue, ShowIntent, TrayPicks, install_main_window, prepare_tray, tray_icon_rgba,
+    DesktopApp, LaunchQueue, ShowIntent, TrayPicks, install_main_window_with, prepare_tray, tray_icon_rgba,
 };
 use capture_bridge::MenuTargets;
 use eframe::egui;
@@ -259,6 +259,7 @@ fn show(
         screen_tools,
         window_options,
         editor,
+        editor_uploads,
         presets,
         overlay,
         recorder,
@@ -330,7 +331,7 @@ fn show(
             let targets = MenuTargets::new(Arc::clone(&windows), Arc::clone(&displays));
             // The host posts the debug log upload to the kernel's inbox; taken before the shell is lent to the install
             let host_inbox = shell.sender();
-            let (menu, rows) = install_main_window(
+            let (menu, rows) = install_main_window_with(
                 &mut shell,
                 &app_log,
                 &capabilities,
@@ -340,7 +341,6 @@ fn show(
                         &integration,
                     ))),
                     personal_folder: personal.to_string_lossy().into_owned(),
-                    dialogs: Arc::clone(&dialogs),
                     host: Arc::new(app_host::DesktopHost::new(
                         Arc::clone(&launcher),
                         Arc::clone(&integration),
@@ -349,6 +349,8 @@ fn show(
                     )),
                 },
                 tile_files(&tile_fs),
+                // The Browse… buttons of the settings windows pick through the native dialogs
+                Some(Arc::clone(&dialogs)),
             );
             effects_host::install_effects_window(&mut shell, &app_log, effects_platform, &personal);
             image_host::install_image_windows(
@@ -370,6 +372,7 @@ fn show(
                 pin.clone(),
                 platform_for_editor.paths.documents(),
                 Arc::clone(&app_log),
+                editor_uploads.clone(),
             ));
             editor_host::install_editor_window(
                 &mut shell,
@@ -566,6 +569,7 @@ fn show(
             // Tasks waiting for the editor get a session; finished sessions answer their task
             app.add_frame_hook(editor_host::frame_hook(
                 sx_catalog::editor_tasks::EditorTasks::new(editor.clone(), Arc::clone(&pipeline_for_editor)),
+                editor_uploads,
             ));
             // The debug log window shows what the app logs
             app.add_frame_hook(startup::log_feed_hook(Arc::clone(&feed_log)));

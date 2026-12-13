@@ -26,6 +26,16 @@ impl Icon {
         egui::Image::from_bytes(self.uri(), self.tintable_svg().into_bytes())
             .fit_to_exact_size(Vec2::splat(size))
     }
+
+    /// Like [`Icon::image`], drawn with a `stroke` of its own on the 24 point icon grid (`.check .box .ic` is stroke 3).
+    pub fn image_stroked(self, size: f32, stroke: f32) -> egui::Image<'static> {
+        // The bundled icons are all stroked 1.75; the stroke is part of the cache key so each weight is rasterised once
+        let svg = self
+            .tintable_svg()
+            .replace("stroke-width=\"1.75\"", &format!("stroke-width=\"{stroke}\""));
+        let uri = format!("bytes://sx-icon-{}-stroke-{stroke}.svg", self.name());
+        egui::Image::from_bytes(uri, svg.into_bytes()).fit_to_exact_size(Vec2::splat(size))
+    }
 }
 
 /// Installs the image loaders the icons need (call once at startup).

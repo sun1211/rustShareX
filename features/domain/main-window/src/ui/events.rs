@@ -58,6 +58,32 @@ pub fn task_action(action: &str, ids: &[String]) -> Action {
     }
 }
 
+/// The `tasks.action` command of a thumbnail click on task `id` whose file path is `file_path`, `None` when the click does
+/// nothing. Besides the clicked task it names the tasks in the order the window shows them, which the click that opens the
+/// viewer pages through (`$TS` `thumbnailClick(id, order)`).
+///
+/// Original: `ThumbnailItemViewModel.IsClickable`: the default and viewer clicks need the task's file; whether it is still on
+/// disk is checked by the command, which knows the file system.
+pub fn thumbnail_click_action(
+    action: &str,
+    id: &str,
+    order: &[String],
+    file_path: Option<&str>,
+) -> Option<Action> {
+    // A task without a file path has nothing to open in the viewer or with the system
+    if matches!(action, "thumbnail-default" | "view-image") && file_path.is_none_or(str::is_empty) {
+        return None;
+    }
+    Some(Action::Command {
+        id: "tasks.action".to_owned(),
+        params: json!({
+            "action": action,
+            "ids": [id_json(id)],
+            "order": order.iter().map(|i| id_json(i)).collect::<Vec<_>>(),
+        }),
+    })
+}
+
 /// The `jobs.run` command of the main window (`mainWindow` marks Upload menu entries).
 pub fn job_action(job: &str) -> Action {
     Action::Command {
@@ -115,8 +141,11 @@ fn setting<'a>(application: Option<&'a Value>, key: &str) -> Option<&'a Value> {
     })
 }
 
-/// The task action a thumbnail click or double click runs, from `ThumbnailClickAction` (flow 16 section 2): `Default`
-/// selects on a click and opens on a double click, `Select` only selects, every other value is the action of a click.
+/// The task action a thumbnail click or double click runs, from `ThumbnailClickAction` (flow 16 section 2): `Default` opens
+/// a picture in the viewer on the shown pictures (any other file with the system) on a click and opens on a double click,
+/// `Select` only selects, every other value is the action of a click.
+///
+/// Original: `MainWindow.ExecuteThumbnailClick`. Ported from: `$TS` `task-actions-service.ts` `thumbnailClick`.
 pub fn thumbnail_action(application: Option<&Value>, double: bool) -> Option<&'static str> {
     let name = setting(application, "ThumbnailClickAction")
         .and_then(Value::as_str)
@@ -127,12 +156,16 @@ pub fn thumbnail_action(application: Option<&Value>, double: bool) -> Option<&'s
         ("Default", true) => Some("open-default"),
         // Any other action is the click's; the double click adds nothing to it
         (_, true) => None,
-        ("OpenImageViewer" | "OpenFile", false) => Some("open-file"),
+        // The default click: the viewer on the shown pictures for a picture, the system for another file
+        ("Default", false) => Some("thumbnail-default"),
+        // The viewer on that one picture
+        ("OpenImageViewer", false) => Some("view-image"),
+        ("OpenFile", false) => Some("open-file"),
         ("OpenFolder", false) => Some("open-folder"),
         // The result text of the task: the short link, else the link
         ("OpenURL", false) => Some("open-result-url"),
         ("EditImage", false) => Some("edit-image"),
-        // `Default`, `Select` and anything unknown only select
+        // `Select` and anything unknown only select
         _ => None,
     }
 }

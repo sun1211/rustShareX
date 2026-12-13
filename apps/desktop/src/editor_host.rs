@@ -4,7 +4,7 @@
 //! Original: `ImageEditorForm` / `ImageBeautifierForm` calling into the task helpers. Ported from:
 //! `$TS apps/desktop/src/main/editor-services.ts`.
 use crate::logging::Logger;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use sx_beautify::WallpaperLayout as BeautifyLayout;
 use sx_feature_editor::background::BackgroundHost;
 use sx_feature_editor::host::{EditorHost, EditorPlatform, EditorServices};
@@ -14,27 +14,86 @@ use sx_platform::bundle::Platform;
 use sx_platform::capture::WallpaperLayout;
 use sx_raster::RgbaImage;
 
+/// The pictures the editor's Upload button handed over, until the next frame starts their tasks: the editor's services have
+/// no dispatcher, so the request waits here and [`frame_hook`] sends it (`$TS` `index.ts:1182`, the editor's `upload`).
+#[derive(Clone)]
+pub struct EditorUploads {
+    pipeline: Arc<Pipeline>,
+    waiting: Arc<Mutex<Vec<RgbaImage>>>,
+}
+
+impl EditorUploads {
+    /// An empty queue whose tasks run on `pipeline`.
+    pub fn new(pipeline: Arc<Pipeline>) -> Self {
+        Self {
+            pipeline,
+            waiting: Arc::new(Mutex::new(Vec::new())),
+        }
+    }
+
+    /// Queues a picture to upload.
+    fn push(&self, image: RgbaImage) {
+        self.waiting
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(image);
+    }
+
+    /// Starts one image task per waiting picture whose only after-capture job is "Upload image to host"; the destination
+    /// and the after-upload job stay those of the default task settings (`$TS` `uploadOnlyTaskSettings`, original
+    /// `UploadManager.UploadImage`: `AfterCaptureJob = UploadImageToHost`, then `RunImageTask`).
+    fn start_waiting(&self, dispatcher: &mut sx_kernel::Dispatcher) {
+        let waiting = std::mem::take(&mut *self.waiting.lock().unwrap_or_else(PoisonError::into_inner));
+        // Each picture is a task of its own, in the order the user pressed Upload
+        for image in waiting {
+            // The next free id, read again for every picture: the task added before it has taken its id by now
+            let id = dispatcher
+                .view()
+                .get::<sx_feature_tasks::TasksState>()
+                .map_or(1, |state| state.queue.next_id);
+            // The pixels wait in the pipeline under the id the task will have, like a captured picture's
+            self.pipeline.put_image(sx_contracts::ids::TaskId(id), image);
+            let started = dispatcher.dispatch(
+                sx_kernel::Request::new("tasks.start_image", sx_contracts::origin::Origin::Ui).params(
+                    serde_json::json!({
+                        "task": id,
+                        "blob": 0,
+                        "afterCapture": sx_contracts::flags::AfterCaptureTasks::UPLOAD_IMAGE_TO_HOST.bits(),
+                    }),
+                ),
+            );
+            // A refused start (the log has the detail) leaves no task to free the pixels; the editor still holds the picture
+            if started.is_err() {
+                self.pipeline.release(sx_contracts::ids::TaskId(id));
+            }
+        }
+    }
+}
+
 /// Name pattern, pin and upload of the editor, over the pipeline settings and the pin hub.
 pub struct DesktopEditorServices {
     pipeline: Arc<Pipeline>,
     pin: PinHub,
     documents: std::path::PathBuf,
     log: Arc<Logger>,
+    uploads: EditorUploads,
 }
 
 impl DesktopEditorServices {
-    /// Services over the capture `pipeline` and the `pin` hub.
+    /// Services over the capture `pipeline` and the `pin` hub; the Upload button queues its picture on `uploads`.
     pub fn new(
         pipeline: Arc<Pipeline>,
         pin: PinHub,
         documents: std::path::PathBuf,
         log: Arc<Logger>,
+        uploads: EditorUploads,
     ) -> Self {
         Self {
             pipeline,
             pin,
             documents,
             log,
+            uploads,
         }
     }
 }
@@ -65,11 +124,15 @@ impl EditorServices for DesktopEditorServices {
     }
 
     fn upload(&self, png: &[u8]) {
-        // The upload feature has no entry for a picture yet (R8 upload card), so the request is only recorded
-        self.log.info(&format!(
-            "editor upload requested ({} bytes): upload workflow not available",
-            png.len()
-        ));
+        // The editor hands over the PNG it encoded; the task wants pixels (the orientation is already applied)
+        match sx_codecs::decode_image(png, false) {
+            // The next frame starts the image task (this side has no dispatcher)
+            Ok(image) => self.uploads.push(image),
+            // A picture that cannot be read starts nothing; the editor still holds it (no content in the log)
+            Err(error) => self.log.info(&format!(
+                "editor upload: the picture could not be read ({error:?})"
+            )),
+        }
     }
 }
 
@@ -151,10 +214,16 @@ pub fn install_editor_window(
     }
 }
 
-/// Every frame: opens a session for each task waiting in the editor and answers the tasks whose session ended.
-pub fn frame_hook(bridge: sx_catalog::editor_tasks::EditorTasks) -> crate::app::FrameHook {
+/// Every frame: opens a session for each task waiting in the editor, answers the tasks whose session ended and starts the
+/// upload tasks of the pictures the editor's Upload button handed over.
+pub fn frame_hook(
+    bridge: sx_catalog::editor_tasks::EditorTasks,
+    uploads: EditorUploads,
+) -> crate::app::FrameHook {
     Box::new(move |dispatcher| {
         bridge.open_waiting(&dispatcher.view());
+        // The Upload button of the editor asked for these since the last frame
+        uploads.start_waiting(dispatcher);
         // Each finished session answers its task, in the order they ended
         for params in bridge.answers() {
             // A refused answer leaves the task waiting; the log has the detail

@@ -13,6 +13,7 @@ use std::cell::Cell;
 use std::sync::Arc;
 use std::time::Duration;
 use sx_contracts::origin::Origin;
+use sx_contracts::shared::app_config_view::AppConfigView;
 use sx_kernel::{ReadView, Request};
 use sx_shell::ViewportKind;
 use sx_shell::intents::{Intent, Intents};
@@ -180,14 +181,12 @@ impl EffectsWindow {
     }
 
     /// Turns what the session queued into intents.
-    fn send(session: &mut EffectsSession, intents: &mut Intents) {
+    fn send(session: &mut EffectsSession, view: &ReadView, intents: &mut Intents) {
         for out in session.take_outgoing() {
             // One intent per request
             match out {
                 Outgoing::SavePresets(state) => push_presets(&state, intents),
-                Outgoing::StartFile(path) => intents.push(Intent::Run(
-                    Request::new("tasks.start_file", Origin::Ui).params(json!({ "path": path })),
-                )),
+                Outgoing::StartFile(path) => intents.push(Intent::Run(image_task_request(&path, view))),
                 Outgoing::Close => intents.push(Intent::CloseViewport(ViewportKind::ImageEffects)),
             }
         }
@@ -214,6 +213,34 @@ impl EffectsWindow {
                 .collect()
         })
     }
+}
+
+/// The request that runs the staged picture as an image task with the default task settings, so the whole after-capture job
+/// of `DefaultTaskSettings` (save, copy, upload...) runs on it like on a capture.
+///
+/// Original: `TaskHelpers.UploadImage` calls `UploadManager.RunImageTask(image, taskSettings)`. Ported from: `$TS`
+/// `apps/desktop/src/main/index.ts` (`runTask: runImageTask({ image, taskSettings: <DefaultTaskSettings> })`).
+fn image_task_request(path: &str, view: &ReadView) -> Request {
+    // The after-capture job as the document spells it (flag names or a mask); `Null` before the settings load, which
+    // leaves the pipeline's own flags in charge
+    let after_capture = view
+        .get::<AppConfigView>()
+        .and_then(|config| {
+            config
+                .menu_settings
+                .pointer("/DefaultTaskSettings/AfterCaptureJob")
+                .cloned()
+        })
+        .unwrap_or(serde_json::Value::Null);
+    // `tasks.job_file` runs a picture file through the image pipeline (not as a plain file upload) when its task settings
+    // switch `ProcessImagesDuringFileUpload` on, with the `AfterCaptureJob` of those settings as the run's flags
+    Request::new("tasks.job_file", Origin::Ui).params(json!({
+        "file": path,
+        "taskSettings": {
+            "AfterCaptureJob": after_capture,
+            "AdvancedSettings": { "ProcessImagesDuringFileUpload": true },
+        },
+    }))
 }
 
 /// Stores the presets and the selection in the settings.
@@ -277,7 +304,7 @@ impl WindowContent for EffectsWindow {
         for action in frame.actions {
             session.apply(action, self.host.as_ref());
         }
-        Self::send(session, cx.intents);
+        Self::send(session, cx.view, cx.intents);
     }
 
     fn wants_open(&self, view: &ReadView) -> Option<bool> {

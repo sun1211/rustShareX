@@ -127,17 +127,21 @@ pub fn render_personal_folder(ui: &mut Ui, draw: &Draw<'_>, control: &Control) -
 }
 
 /// The Browse… button of a folder row: a press asks the window for a folder to store under the row's path.
-pub fn render_browse(ui: &mut Ui, draw: &Draw<'_>, control: &Control, enabled: bool) -> Option<Action> {
+pub fn render_browse(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    (control, draft): (&Control, egui::Id),
+    enabled: bool,
+) -> Option<Action> {
     let id = a11y::make_id(&["control", control.id, "browse"]);
     let pressed = render_button(ui, draw, &id, &draw.i18n.tr("set-browse"), false, enabled);
     // A press files the request for a folder
-    pressed.then(|| browse_request(ui, control)).flatten()
+    pressed.then(|| browse_request(ui, (control, draft))).flatten()
 }
 
 /// The request a Browse… press files: the row forgets the text typed before, so it shows the picked folder, and asks
 /// for a folder to store at the row's path.
-fn browse_request(ui: &Ui, control: &Control) -> Option<Action> {
-    let draft = super::render::draft_id(ui, control);
+fn browse_request(ui: &Ui, (control, draft): (&Control, egui::Id)) -> Option<Action> {
     ui.data_mut(|d| d.remove_temp::<String>(draft));
     control.path.map(|path| Action::Browse {
         path: super::model::document_path(path),

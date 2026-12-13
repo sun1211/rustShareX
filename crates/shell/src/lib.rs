@@ -596,6 +596,8 @@ impl Shell {
             ViewportId::from_hash_of("dialog"),
             builder,
             |ui, _class| {
+                // The dialog window is on the window background like every other one
+                windows::render_window_background(ui, theme);
                 let event = prompts_view::render_prompt(ui, theme, i18n, &prompt);
                 // The user's answer is applied by the next logic phase
                 if let Some(event) = event {

@@ -4,10 +4,13 @@
 //! Original: `PinToScreenForm`, `ImageViewer`. Ported from: `$TS apps/desktop/src/main/{pin-windows,viewer-windows}.ts`.
 
 use crate::logging::Logger;
-use std::sync::Arc;
+use std::path::Path;
+use std::sync::{Arc, Weak};
+use sx_feature_actions::ExternalProgram;
+use sx_feature_actions::run::{RunEnv, run_all};
 use sx_feature_pin::ui::{PinOptionsWindow, PinStartupWindow, PinWindow};
 use sx_feature_pin::{PIN_EN, PinHub, PinPicture};
-use sx_feature_tasks::pipeline::{HookError, PipelineHooks};
+use sx_feature_tasks::pipeline::{HookError, Pipeline, PipelineHooks};
 use sx_feature_tools_data::hash::ui::HashWindow;
 use sx_feature_tools_data::indexer::ui::IndexerWindow;
 use sx_feature_tools_data::metadata::ui::MetadataWindow;
@@ -28,6 +31,7 @@ use sx_feature_viewer::ui::ViewerWindow;
 use sx_feature_viewer::{VIEWER_EN, ViewerHub};
 use sx_platform::dialogs::Dialogs;
 use sx_platform::fs::FileSystem;
+use sx_platform::process::ProcessRunner;
 use sx_raster::RgbaImage;
 use sx_shell::{Shell, ViewportKind};
 
@@ -36,6 +40,52 @@ pub struct PinHooks {
     hub: PinHub,
     presets: crate::effects_host::EffectPresets,
     printer: Arc<dyn sx_platform::print::Printer>,
+    actions: Option<ActionsRun>,
+}
+
+/// What the "Perform actions" step runs the user's programs with: the platform's files and processes, and the pipeline whose
+/// settings hold the Actions list (`DefaultTaskSettings.ExternalPrograms`, which the runtime settings hook keeps current).
+struct ActionsRun {
+    fs: Arc<dyn FileSystem>,
+    process: Arc<dyn ProcessRunner>,
+    // Weak: the pipeline owns these hooks, so a strong handle would keep both alive for ever
+    pipeline: Weak<Pipeline>,
+}
+
+impl ActionsRun {
+    /// Runs the active programs of the settings on `path`; the file the task continues with, `None` when the programs left
+    /// a different file that is gone (the task ends quietly, `image-task-service.ts:363-376`).
+    ///
+    /// Original: `WorkerTask.PerformActions` over `ExternalProgram.Run`. Ported from: `$TS` `actions-service.ts` `runAll`.
+    fn run(&self, path: &str) -> Result<Option<String>, HookError> {
+        // Without the pipeline there are no settings to take the list from
+        let Some(pipeline) = self.pipeline.upgrade() else {
+            return Err(HookError::Unavailable);
+        };
+        // The list as the settings document spells it; an entry that is not a program is left out, it cannot run
+        let programs: Vec<ExternalProgram> = pipeline
+            .settings()
+            .external_programs
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|entry| serde_json::from_value(entry.clone()).ok())
+            .collect();
+        // The program path is used as written (the Actions feature of the catalog does the same)
+        let env = RunEnv {
+            fs: self.fs.as_ref(),
+            process: self.process.as_ref(),
+            expand: &|program| program.to_owned(),
+        };
+        // A missing program, one that cannot start or one that writes nothing leaves the file as it is (never an error)
+        let run = run_all(&env, &programs, path);
+        // The programs made a different file and it is not there: nothing is left to go on with
+        if run.changed && self.fs.stat(Path::new(&run.file_path)).is_err() {
+            return Ok(None);
+        }
+        // The file the last program left; the capture itself when none changed it
+        Ok(Some(run.file_path))
+    }
 }
 
 impl PinHooks {
@@ -49,7 +99,23 @@ impl PinHooks {
             hub,
             presets,
             printer,
+            actions: None,
         }
+    }
+
+    /// The same hooks that also run the Actions list of `pipeline`'s settings with the platform's files and processes.
+    pub fn with_actions(
+        mut self,
+        fs: Arc<dyn FileSystem>,
+        process: Arc<dyn ProcessRunner>,
+        pipeline: &Arc<Pipeline>,
+    ) -> Self {
+        self.actions = Some(ActionsRun {
+            fs,
+            process,
+            pipeline: Arc::downgrade(pipeline),
+        });
+        self
     }
 }
 
@@ -65,6 +131,14 @@ impl PipelineHooks for PinHooks {
             .ok_or(HookError::Unavailable)?;
         self.hub.pin_picture(picture, None);
         Ok(())
+    }
+
+    fn run_actions(&self, path: &str) -> Result<Option<String>, HookError> {
+        // Hooks built without the platform pieces cannot run a program: the step is skipped
+        let Some(actions) = &self.actions else {
+            return Err(HookError::Unavailable);
+        };
+        actions.run(path)
     }
 
     fn print(&self, image: &RgbaImage) -> Result<(), HookError> {

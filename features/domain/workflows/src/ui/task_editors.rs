@@ -19,7 +19,7 @@ use sx_sharex_json::{Object, Value};
 use sx_ui_kit::a11y::make_id;
 use sx_ui_kit::widgets::{
     ButtonVariant, DialogButton, DialogSpec, ListItem, MessageDialogSpec, MessageKind, TextFieldSpec,
-    TextKind, ToggleKind, button, dialog, list_box, message_dialog, text_field, toggle,
+    TextKind, ToggleKind, button, dialog, form_row, list_box, message_dialog, text_field, toggle,
 };
 
 /// The editor a custom control names.
@@ -220,7 +220,7 @@ fn render_pattern(
     text.and_then(|t| set_action(control, Value::from(t)))
 }
 
-/// A sound file row: the path box with its Browse… button (`$TS` `renderPath`, `pick: "sound"`).
+/// A sound file row: the label column, then the path box with its Browse… button (`$TS` `renderPath`, `pick: "sound"`).
 fn render_sound(
     ui: &mut Ui,
     draw: &TaskDraw<'_>,
@@ -228,8 +228,9 @@ fn render_sound(
     control: &Control,
     enabled: bool,
 ) -> Option<TaskAction> {
-    // The box and the button share a row
-    ui.horizontal(|ui| {
+    let label = draw.i18n.tr(&control.label_key());
+    // The box and the button share the row
+    form_row(ui, draw.theme, &label, |ui| {
         let typed = render_pattern(ui, draw, control, "path:sound", enabled);
         render_browse(ui, draw, state, control, enabled);
         typed

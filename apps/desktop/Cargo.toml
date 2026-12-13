@@ -36,12 +36,13 @@ sx-feature-integration = { path = "../../features/domain/integration", version =
 sx-feature-logs = { path = "../../features/core/logs", version = "0.0.0", features = ["ui"] }
 sx-feature-permissions = { path = "../../features/core/permissions", version = "0.0.0", features = ["ui"] }
 sx-feature-watch-folders = { path = "../../features/domain/watch-folders", version = "0.0.0" }
-sx-feature-update = { path = "../../features/domain/update", version = "0.0.0" }
+sx-feature-update = { path = "../../features/domain/update", version = "0.0.0", features = ["ui"] }
 sx-feature-editor = { path = "../../features/domain/editor", version = "0.0.0", features = ["ui"] }
 sx-effects = { path = "../../libs/effects", version = "0.0.0" }
 sx-feature-effects = { path = "../../features/domain/effects", version = "0.0.0", features = ["ui"] }
 sx-feature-pin = { path = "../../features/domain/pin", version = "0.0.0", features = ["ui"] }
 sx-feature-tools-data = { path = "../../features/domain/tools-data", version = "0.0.0", features = ["ui"] }
+sx-feature-actions = { path = "../../features/domain/actions", version = "0.0.0" }
 sx-feature-actions-toolbar = { path = "../../features/domain/actions-toolbar", version = "0.0.0", features = ["ui"] }
 sx-feature-print = { path = "../../features/domain/print", version = "0.0.0", features = ["ui"] }
 sx-feature-tools-image = { path = "../../features/domain/tools-image", version = "0.0.0", features = ["ui"] }

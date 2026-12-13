@@ -6452,6 +6452,7 @@ dependencies = [
  "sx-e2e-client",
  "sx-editor-core",
  "sx-effects",
+ "sx-feature-actions",
  "sx-feature-actions-toolbar",
  "sx-feature-auto-capture",
  "sx-feature-capture",
@@ -7458,6 +7459,7 @@ dependencies = [
  "sx-raster",
  "sx-shell",
  "sx-tokens",
+ "sx-tools-image",
  "sx-ui-kit",
 ]
 
@@ -7559,11 +7561,16 @@ dependencies = [
 name = "sx-feature-update"
 version = "0.0.0"
 dependencies = [
+ "egui",
+ "egui_kittest",
  "serde",
  "serde_json",
  "sx-contracts",
+ "sx-feature-update",
  "sx-kernel",
  "sx-platform",
+ "sx-shell",
+ "sx-ui-kit",
 ]
 
 [[package]]

@@ -49,13 +49,15 @@ impl Version {
             Some("") => return None,
             Some(p) => p
                 .split('.')
-                // Numeric or text: the comparison differs.
-                .map(|id| match id.parse::<u64>() {
+                // Numeric or text: the comparison differs; an empty identifier (`beta..1`) is junk.
+                .map(|id| match (id.is_empty(), id.parse::<u64>()) {
+                    // A hole between dots is not a version.
+                    (true, _) => None,
                     // Numeric identifiers compare as numbers.
-                    Ok(n) => Ident::Num(n),
-                    Err(_) => Ident::Text(id.to_owned()),
+                    (false, Ok(n)) => Some(Ident::Num(n)),
+                    (false, Err(_)) => Some(Ident::Text(id.to_owned())),
                 })
-                .collect(),
+                .collect::<Option<Vec<_>>>()?,
             None => Vec::new(),
         };
         Some(Self { core, pre })

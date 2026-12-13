@@ -5,7 +5,7 @@
 //! indexer's own (`sx_tools_data::indexer`), the folder lister its platform source.
 
 use crate::EXIT_OK;
-use crate::usage::{CliError, CliResult, Flag, parse, print_json, print_line};
+use crate::usage::{CliError, CliResult, Flag, parse, print_json, print_line, resolve};
 use serde_json::json;
 use std::io::Write;
 use std::path::Path;
@@ -66,8 +66,10 @@ pub(crate) fn run(args: &[String], out: &mut dyn Write) -> CliResult {
         None => defaults.max_depth_level,
     };
     let fs: Arc<dyn FileSystem> = Arc::new(NativeFileSystem);
+    // The folder is resolved once ($TS `context.resolve`): a trailing separator or a `..` never reaches the root name
+    let resolved = resolve(folder).to_string_lossy().into_owned();
     // The folder must exist
-    if !fs.stat(Path::new(folder)).is_ok_and(|stat| stat.is_dir) {
+    if !fs.stat(Path::new(&resolved)).is_ok_and(|stat| stat.is_dir) {
         return Err(CliError::not_found(format!("Folder not found: {folder}")));
     }
     // Hidden entries stay out unless asked for; the other switches turn a default off
@@ -83,13 +85,13 @@ pub(crate) fn run(args: &[String], out: &mut dyn Write) -> CliResult {
     };
     let options = RenderOptions {
         now: i64::try_from(SystemClock.now_ms()).unwrap_or(0),
-        input_path: Some(folder.clone()),
+        input_path: Some(resolved.clone()),
         separator: Some(std::path::MAIN_SEPARATOR),
         // The command line writes plain line feeds, not the original's CRLF
         new_line: Some("\n".to_owned()),
         ..RenderOptions::default()
     };
-    let root = scan_folder(&FsIndexerSource::new(Arc::clone(&fs)), folder, &settings);
+    let root = scan_folder(&FsIndexerSource::new(Arc::clone(&fs)), &resolved, &settings);
     let text = render_index(&root, &settings, &options);
     // Without --output the listing goes to standard output
     let Some(target) = flags.value("output") else {
@@ -101,7 +103,8 @@ pub(crate) fn run(args: &[String], out: &mut dyn Write) -> CliResult {
         // The listing is on standard output: nothing was written to a file
         return Ok(EXIT_OK);
     };
-    fs.write_atomic(Path::new(target), text.as_bytes(), false)
+    // The file is written where the resolved `--output` points ($TS `context.resolve(target)`)
+    fs.write_atomic(&resolve(target), text.as_bytes(), false)
         .map_err(|e| CliError::failed(e.to_string()))?;
     // JSON reports the file written; text confirms it
     if flags.json() {

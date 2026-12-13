@@ -545,7 +545,16 @@ pub fn click_modifiers(ctx: &Context) -> ClickModifiers {
 /// The thumbnail click action of a click (single or double).
 pub fn click_action(d: &Draw<'_>, id: &str, double: bool) -> Option<Action> {
     let action = thumbnail_action(d.data.application.as_ref(), double)?;
-    Some(super::events::task_action(action, &[id.to_owned()]))
+    // The tasks in the order the tiles are shown: the click that opens the viewer pages through their pictures
+    let order: Vec<String> = d.data.tasks.iter().map(|t| t.tile.id.clone()).collect();
+    // The file of the clicked tile: the viewer clicks have nothing to open without one
+    let file_path = d
+        .data
+        .tasks
+        .iter()
+        .find(|t| t.tile.id == id)
+        .and_then(|t| t.tile.file_path.as_deref());
+    super::events::thumbnail_click_action(action, id, &order, file_path)
 }
 
 /// The rows of a task menu.

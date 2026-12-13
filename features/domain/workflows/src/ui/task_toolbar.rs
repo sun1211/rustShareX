@@ -78,7 +78,7 @@ pub fn render_toolbar_row(
         ui,
         draw.theme,
         &control_id(control),
-        &draw.i18n.tr("wf-task-customize-toolbar"),
+        &draw.i18n.tr(&control.label_key()),
         ButtonVariant::Default,
         false,
         enabled,

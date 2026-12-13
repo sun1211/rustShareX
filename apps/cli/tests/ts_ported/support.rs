@@ -361,8 +361,8 @@ pub fn number(value: &Value) -> Option<f64> {
     value.as_f64()
 }
 
-/// The current year in UTC, from the system clock (`$TS` `new Date().getFullYear()`).
-pub fn current_year() -> i64 {
+/// Today's date in UTC as (year, month, day), from the system clock (`$TS` `new Date().getUTC…`).
+pub fn utc_today() -> (i64, u32, u32) {
     let seconds = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
@@ -375,8 +375,21 @@ pub fn current_year() -> i64 {
     let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
     let month_shifted = (5 * day_of_year + 2) / 153;
     let year = year_of_era + era * 400;
+    let day = u32::try_from(day_of_year - (153 * month_shifted + 2) / 5 + 1).unwrap_or(1);
     // Months count from March in this formula: January and February belong to the next civil year
-    if month_shifted >= 10 { year + 1 } else { year }
+    let month = u32::try_from(if month_shifted < 10 {
+        month_shifted + 3
+    } else {
+        month_shifted - 9
+    })
+    .unwrap_or(1);
+    // The civil year: the shifted months 10 and 11 (January, February) are already in the next one
+    (if month_shifted >= 10 { year + 1 } else { year }, month, day)
+}
+
+/// The current year in UTC, from the system clock (`$TS` `new Date().getFullYear()`).
+pub fn current_year() -> i64 {
+    utc_today().0
 }
 
 /// A stored (uncompressed) zip archive of `entries`, the container of a `.sxie` package (`$TS` `writeSxie`).
@@ -450,4 +463,47 @@ pub fn sxie(config: &Value, assets: &[(&str, Vec<u8>)]) -> Vec<u8> {
         entries.push((name, data));
     }
     stored_zip(&entries)
+}
+
+/// A PNG of `width` x `height` whose pixel (x, y) is `colour(x, y)` as RGBA: a picture with known pixels for the tools.
+pub fn picture(width: u32, height: u32, colour: impl Fn(u32, u32) -> [u8; 4]) -> Vec<u8> {
+    // Rows top to bottom, four bytes per pixel
+    let data: Vec<u8> = (0..height)
+        .flat_map(|y| (0..width).map(move |x| (x, y)))
+        .flat_map(|(x, y)| colour(x, y))
+        .collect();
+    let image = sx_e2e_client::png::Rgba::new(width, height, data).expect("a buffer of the right size");
+    sx_e2e_client::png::encode_png(&image).expect("a PNG")
+}
+
+/// The decoded pixels of a PNG file below the working folder.
+pub fn decode(cli: &Cli, relative: &str) -> sx_e2e_client::png::Rgba {
+    sx_e2e_client::png::decode_png(&cli.read(relative)).expect("the output is a PNG")
+}
+
+/// The RGBA of pixel (x, y) of a decoded picture.
+pub fn pixel(image: &sx_e2e_client::png::Rgba, x: u32, y: u32) -> [u8; 4] {
+    sx_e2e_client::png::pixel_at(image, x, y).expect("the pixel is inside the picture")
+}
+
+/// The smallest rectangle `(left, top, right, bottom)`, edges included, that holds every pixel `lit` accepts.
+pub fn bounds_of(
+    image: &sx_e2e_client::png::Rgba,
+    lit: impl Fn([u8; 4]) -> bool,
+) -> Option<(u32, u32, u32, u32)> {
+    let mut found: Option<(u32, u32, u32, u32)> = None;
+    // Visit every pixel and grow the rectangle over the accepted ones
+    for y in 0..image.height() {
+        for x in 0..image.width() {
+            // Only accepted pixels count
+            if lit(pixel(image, x, y)) {
+                // The first accepted pixel starts the rectangle; the next ones stretch it
+                found = Some(match found {
+                    None => (x, y, x, y),
+                    Some((l, t, r, b)) => (l.min(x), t.min(y), r.max(x), b.max(y)),
+                });
+            }
+        }
+    }
+    found
 }

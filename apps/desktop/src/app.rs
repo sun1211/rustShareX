@@ -31,6 +31,8 @@ use sx_feature_tasks::TASKS_EN;
 use sx_feature_tasks::ui::PipelineWindow;
 use sx_feature_tray::TRAY_EN;
 use sx_feature_tray::menu::{TrayRows, to_tray_rows};
+use sx_feature_update::UPDATE_EN;
+use sx_feature_update::ui::window::UpdateWindow;
 use sx_feature_workflows::WORKFLOWS_EN;
 use sx_feature_workflows::ui::{HotkeySettingsWindow, TaskSettingsWindow};
 use sx_kernel::{Dispatcher, Request};
@@ -250,11 +252,10 @@ pub struct SettingsExtras {
     pub personal_folder: String,
     /// The facts the About, start screen and debug log windows show.
     pub host: Arc<dyn sx_shell::host::AppHost>,
-    /// The native pickers of the Browse… buttons of the settings windows.
-    pub dialogs: Arc<dyn sx_platform::dialogs::Dialogs>,
 }
 
-/// Registers the main-window content and the catalogs of the window and the tray, and builds the full tray menu.
+/// Registers the main-window content and the catalogs of the window and the tray, and builds the full tray menu. The
+/// Browse… buttons of the settings windows have no file dialog here; [`install_main_window_with`] gives them one.
 pub fn install_main_window(
     shell: &mut Shell,
     log: &Logger,
@@ -262,6 +263,19 @@ pub fn install_main_window(
     targets: &MenuTargets,
     settings: SettingsExtras,
     files: Files,
+) -> (Vec<TrayMenuItem>, TrayRows) {
+    install_main_window_with(shell, log, capabilities, targets, settings, files, None)
+}
+
+/// [`install_main_window`] with the native pickers the Browse… buttons of the settings and task windows use.
+pub fn install_main_window_with(
+    shell: &mut Shell,
+    log: &Logger,
+    capabilities: &Capabilities,
+    targets: &MenuTargets,
+    settings: SettingsExtras,
+    files: Files,
+    dialogs: Option<Arc<dyn sx_platform::dialogs::Dialogs>>,
 ) -> (Vec<TrayMenuItem>, TrayRows) {
     // A rejected catalog leaves the keys showing as themselves; say so
     for (feature, ftl) in [
@@ -277,6 +291,7 @@ pub fn install_main_window(
         ("history", HISTORY_EN),
         ("remote_storage", sx_feature_remote_storage::REMOTE_STORAGE_EN),
         ("upload", sx_feature_upload::UPLOAD_EN),
+        ("update", UPDATE_EN),
     ] {
         // One catalog per feature
         if let Err(error) = shell.i18n_mut().add_resource("en", feature, ftl) {
@@ -297,9 +312,9 @@ pub fn install_main_window(
     }
     install_state_windows(shell, log);
     install_hotkey_window(shell, log, capabilities);
-    install_task_window(shell, log, capabilities, &settings.dialogs);
+    install_task_window(shell, log, capabilities, dialogs.as_ref());
     install_app_windows(shell, log, &settings.host);
-    install_settings_window(shell, log, capabilities, settings);
+    install_settings_window(shell, log, capabilities, (settings, dialogs.as_ref()));
     let current = menu_settings_of(&shell.dispatcher().view());
     let recent = recent_labels_of(&shell.dispatcher().view());
     tray_menu_for(
@@ -402,11 +417,11 @@ fn current_year() -> i32 {
     1970 + (seconds / 31_556_952) as i32
 }
 
-/// Registers the onboarding, About, start screen and debug log windows.
+/// Registers the onboarding, About, start screen, debug log and update-question windows.
 fn install_app_windows(shell: &mut Shell, log: &Logger, host: &Arc<dyn sx_shell::host::AppHost>) {
     use sx_shell::app_windows::{about::AboutWindow, start_screen::StartScreenWindow};
     // One content per window kind; a duplicate is a wiring bug
-    let contents: [(ViewportKind, Box<dyn sx_shell::windows::WindowContent>); 4] = [
+    let contents: [(ViewportKind, Box<dyn sx_shell::windows::WindowContent>); 5] = [
         (ViewportKind::Onboarding, Box::new(OnboardingWindow::default())),
         (
             ViewportKind::About,
@@ -420,6 +435,8 @@ fn install_app_windows(shell: &mut Shell, log: &Logger, host: &Arc<dyn sx_shell:
             ViewportKind::DebugLog,
             Box::new(DebugLogWindow::new(Arc::clone(host))),
         ),
+        // The question the update manager asks when the feed finds a newer release
+        (ViewportKind::UpdateMessage, Box::new(UpdateWindow::new())),
     ];
     // Register each window
     for (kind, content) in contents {
@@ -462,7 +479,7 @@ fn install_task_window(
     shell: &mut Shell,
     log: &Logger,
     capabilities: &Capabilities,
-    dialogs: &Arc<dyn sx_platform::dialogs::Dialogs>,
+    dialogs: Option<&Arc<dyn sx_platform::dialogs::Dialogs>>,
 ) {
     let capabilities = capabilities.clone();
     // A control's feature name is a platform feature id; a name nobody knows is treated as unsupported
@@ -473,15 +490,17 @@ fn install_task_window(
             _ => Support::No,
         }
     };
+    let window = TaskSettingsWindow::new(std::env::consts::OS, Box::new(support), Box::new(|_| Vec::new()));
+    // The Browse… buttons of the sound rows pick files through the native dialog, when the host has one
+    let window = match dialogs {
+        Some(dialogs) => window.with_dialogs(Arc::clone(dialogs)),
+        None => window,
+    };
     // A duplicate registration is a wiring bug; say so
-    if let Err(error) = shell.windows_mut().register(
-        ViewportKind::TaskSettings,
-        Box::new(
-            TaskSettingsWindow::new(std::env::consts::OS, Box::new(support), Box::new(|_| Vec::new()))
-                // The Browse… buttons of the sound rows pick files through the native dialog
-                .with_dialogs(Arc::clone(dialogs)),
-        ),
-    ) {
+    if let Err(error) = shell
+        .windows_mut()
+        .register(ViewportKind::TaskSettings, Box::new(window))
+    {
         log.info(&format!("task settings content: {error}"));
     }
 }
@@ -491,7 +510,7 @@ fn install_settings_window(
     shell: &mut Shell,
     log: &Logger,
     capabilities: &Capabilities,
-    settings: SettingsExtras,
+    (settings, dialogs): (SettingsExtras, Option<&Arc<dyn sx_platform::dialogs::Dialogs>>),
 ) {
     let capabilities = capabilities.clone();
     // A control's feature name is a platform feature id; a name nobody knows is treated as unsupported
@@ -502,20 +521,22 @@ fn install_settings_window(
             _ => Support::No,
         }
     };
+    let window = SettingsWindow::new(std::env::consts::OS, Box::new(support))
+        .with_integrations(settings.integrations)
+        .with_personal_folder(&settings.personal_folder)
+        .with_checklist(Box::new(ChecklistPanel::default()));
+    // The Browse… button of the custom screenshots folder picks through the native dialog, when the host has one
+    let window = match dialogs {
+        Some(dialogs) => window.with_host(Arc::new(crate::settings_host::NativeSettingsHost::new(
+            Arc::clone(dialogs),
+        ))),
+        None => window,
+    };
     // A duplicate registration is a wiring bug; say so
-    if let Err(error) = shell.windows_mut().register(
-        ViewportKind::Settings,
-        Box::new(
-            SettingsWindow::new(std::env::consts::OS, Box::new(support))
-                .with_integrations(settings.integrations)
-                .with_personal_folder(&settings.personal_folder)
-                // The Browse… button of the custom screenshots folder picks through the native dialog
-                .with_host(Arc::new(crate::settings_host::NativeSettingsHost::new(
-                    Arc::clone(&settings.dialogs),
-                )))
-                .with_checklist(Box::new(ChecklistPanel::default())),
-        ),
-    ) {
+    if let Err(error) = shell
+        .windows_mut()
+        .register(ViewportKind::Settings, Box::new(window))
+    {
         log.info(&format!("settings content: {error}"));
     }
 }

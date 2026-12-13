@@ -196,6 +196,8 @@ pub(crate) fn reload(ctx: &mut Ctx, deps: &SettingsDeps) -> Result<LoadOutput, C
         s.first_run = out.first_run;
         s.upgraded = out.upgraded;
         s.fallbacks = fallbacks;
+        // The policy is read with every load, as `DisableUpload` is for the migrations
+        s.update_check_disabled = store::policy_flag(deps, "DisableUpdateCheck");
     })?;
     refresh_views(ctx, deps)?;
     // Subscribers learn that everything changed.

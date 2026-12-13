@@ -60,6 +60,8 @@ pub struct Composed {
     pub window_options: crate::window_tool_settings::WindowToolSettings,
     /// The editor sessions the editor window draws.
     pub editor: sx_feature_editor::EditorHub,
+    /// The pictures the editor's Upload button handed over, started as tasks by the editor frame hook.
+    pub editor_uploads: crate::editor_host::EditorUploads,
     /// The effect presets of the settings the pipeline's effects step applies.
     pub presets: crate::effects_host::EffectPresets,
     /// The region overlay's meeting point: the capture flow waits on it, the overlay windows answer it.
@@ -260,12 +262,16 @@ pub fn compose_in(
     // The capture pipeline: pixels in, files, clipboard and history rows out
     let tasks = Tasks::new(&platform, Arc::clone(&config.clock));
     let presets = crate::effects_host::EffectPresets::default();
+    // The "Perform actions" step runs the user's programs over the platform's files and processes
     tasks
-        .register_pipeline(Arc::new(crate::image_host::PinHooks::new(
-            pin.clone(),
-            presets.clone(),
-            Arc::clone(&platform.printer),
-        )))
+        .register_pipeline(Arc::new(
+            crate::image_host::PinHooks::new(pin.clone(), presets.clone(), Arc::clone(&platform.printer))
+                .with_actions(
+                    Arc::clone(&platform.fs),
+                    Arc::clone(&platform.process),
+                    &tasks.pipeline(),
+                ),
+        ))
         .map_err(|e| format!("{e:?}"))?;
     // The upload feature and its engine; the pipeline's upload step sends through the same engine and document
     let upload = sx_feature_upload::Upload::new(Arc::clone(&config.clock), VERSION).with_platform(&platform);
@@ -284,6 +290,8 @@ pub fn compose_in(
     uploads.configure(crate::upload_host::default_upload_settings());
     let pipeline = tasks.pipeline();
     pipeline.configure(pipeline_settings(personal));
+    // The editor's Upload button queues its picture here; the editor frame hook starts the task
+    let editor_uploads = crate::editor_host::EditorUploads::new(Arc::clone(&pipeline));
     config.tasks = Some(tasks);
     // The window starts hidden under `-silent`; `show` corrects this when the tray is missing
     let bridge = CaptureBridge::new(true);
@@ -386,6 +394,12 @@ pub fn compose_in(
         remote_storage: Some(remote_storage),
         // A sandbox run has no history; any other run keeps it on the platform's database
         history: sandbox.then(|| sx_feature_history::History::sandboxed(&platform)),
+        // The feed repository is read through the environment lookup this app composes with, never the process environment
+        update: Some(sx_feature_update::Update::with_repository(
+            &platform,
+            VERSION,
+            env(sx_feature_update::feed::REPOSITORY_VAR).as_deref(),
+        )),
         ..sx_catalog::OptionalFeatures::default()
     };
     let (builder, table) = all_with(KernelBuilder::new(), &platform, config, optional);
@@ -411,6 +425,7 @@ pub fn compose_in(
         screen_tools,
         window_options,
         editor,
+        editor_uploads,
         presets,
         overlay,
         recorder,
