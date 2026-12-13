@@ -703,7 +703,7 @@ tests are merged and the workspace tests pass, not that the step was seen workin
 | D2 | Done (`79abb6db`) | — |
 | D3 | Partial | 6 video, 1 scrolling and 1 auto-capture case; the rest not ported |
 | D4 | Partial | the windows are driven by `tools_*_windows` suites; most `$TS` tool files not ported |
-| D5 | Partial | OCR done (`833be03d`); mouse hooks and media devices on a branch; system audio and ML not built |
+| D5 | Merged 2026-12-13 (`e54c3191`), open points in 8.6 | OCR (`833be03d`), mouse hooks, media devices, system audio (ScreenCaptureKit) and the ONNX runtime (`ort`); ADR 0020 is still Proposed; a real model and the GPU path not tried |
 | E1 | Done (`e7f89440`) | — |
 | E2 | Not started | 5 local kits, 1,019 lines |
 | E3 | Done (`c554a1b9`) | — |
@@ -714,7 +714,7 @@ tests are merged and the workspace tests pass, not that the step was seen workin
 | F0 | Done (`ad99d927`) | — |
 | F1 | Partial (`a2c68799`) | default and minimum sizes done; remembered bounds not wired (R-07) |
 | F2 | Partial | 64 of 143 states can be captured, 79 cannot |
-| F3 | Partial (`ffcf1c39`) | shared controls done; no screen has passed yet |
+| F3 | Partial (`ffcf1c39`, `e54c3191`) | shared controls done; of the 5 red-test screens 2 match Electron (S-UPL-04, S-TOOL-28) and 3 do not (S-PIPE-01, S-PIPE-02, S-PIPE-03), see 8.6 |
 
 Bugs BUG-01 to BUG-16 are fixed and merged. BUG-16 (the combiner window and the task menu share the saved options) was merged on
 2026-12-13 as `6bbf25a6`; the real-app E2E case for it is still open (see 08, M-1).
@@ -723,15 +723,15 @@ Bugs BUG-01 to BUG-16 are fixed and merged. BUG-16 (the combiner window and the 
 
 | Branch | Content | Next |
 |---|---|---|
-| `worktree-agent-aa768dccea40a31f5` | D5: macOS mouse hooks, media device listing; red tests for system audio and ML; `Cargo.toml` / `Cargo.lock` with `ort` and ScreenCaptureKit saved as a work-in-progress commit `d4821160` (not built, not tested) | build system audio and ML, then merge |
-| `worktree-agent-a5b9668615e5c4b91` | F3: red layout tests for S-PIPE-01, S-PIPE-02, S-PIPE-03, S-UPL-04, S-TOOL-28 | build the layouts |
+| `worktree-agent-aa768dccea40a31f5` | D5: macOS mouse hooks, media device listing; red tests for system audio and ML | **Merged** 2026-12-13 through `impl/d5-r01-f3` (`e54c3191`); open points in 8.6 |
+| `worktree-agent-a5b9668615e5c4b91` | F3: red layout tests for S-PIPE-01, S-PIPE-02, S-PIPE-03, S-UPL-04, S-TOOL-28 | **Merged** 2026-12-13 through `impl/d5-r01-f3` (`e54c3191`); 3 of the 5 screens still differ from Electron, see 8.6 |
 
 ### 8.3 Functional gaps found in the code
 
 | Id | Gap | Where |
 |---|---|---|
-| R-01 | Background removal always fails: "This build cannot run ONNX models yet." | `features/domain/tools-image/src/real.rs:83` |
-| R-02 | System audio answers `Unsupported`; mouse hooks and media devices too, until the D5 branch is merged | `crates/platform/src/native/platform.rs:103` |
+| R-01 | **Fixed 2026-12-13 (`79c83d52`, merged `e54c3191`)**: the remover runs on the platform ML runtime (`remove_process` 4 tests; a temporary test on the real ONNX Runtime 1.31.0 with the `tiny-mask` fixture gave alpha 0 and 255 on CPU, Auto and GPU). Not tried with a real model; the committed tests use `FakeMl`, see 8.6. Was: background removal always failed with "This build cannot run ONNX models yet." | `features/domain/tools-image/src/real.rs` |
+| R-02 | **Fixed 2026-12-13 (`736312ed` hooks and media, `fe9c4d82` ML and system audio, merged `e54c3191`)**: mouse hooks, media devices, system audio and the ML runtime are native on macOS (`native_macos_ml` 8, `native_macos_system_audio` 6, `native_macos_hooks` 4, `native_macos_media` 6 pass; a 440 Hz tone played on the Mac came through the capture at 0.125 amplitude, silence before and after). Needs `ORT_DYLIB_PATH` and the Screen Recording grant. Was: all answered `Unsupported` | `crates/platform/src/native/platform.rs` |
 | R-03 | OCR, QR and Analyze image cannot pick a screen region (`NoRegion`), so their region jobs do nothing | `apps/desktop/src/compose.rs:333`, `:342`, `image_tools_host.rs:110` |
 | R-04 | The after-capture window always gets an empty destination list, so its Destinations tab offers nothing (the before-upload window does get its list) | `features/domain/tasks/src/pipeline/interactive_steps.rs:224` |
 | R-05 | `-AutoClose` is parsed, nothing acts on it | `libs/cli-args/src/intents.rs:33` |
@@ -774,13 +774,13 @@ entry point, region overlay). Those cases can now be written or enabled.
 
 How to do, test and accept each task: [08-task-cards.md](08-task-cards.md).
 
-1. Finish D5 on its branch (system audio, ML) and merge it: closes R-02. R-01 also needs the background remover
-   connected to the new ML runtime.
+1. D5, R-01, R-02 and the first F3 layouts are merged (2026-12-13). Close the follow-up points in 8.6 first: they
+   decide whether `cargo xtask ci` is green again.
 2. R-12, R-13 and R-21 are fixed (see 8.3; done 2026-12-13). Next: R-03 to R-10 and R-14 to R-20, each with a
    test that fails first. R-11 is not a gap: `cargo xtask i18n-import` may run (see 8.3).
 3. Enable the `#[ignore]`d cases whose reason is gone.
 4. Re-run `cargo xtask e2e --suite layout_parity` and `cargo xtask parity` for a fresh baseline; write the 79 missing
-   openers (F2); fix the screens (F3), starting with the 5 that have red tests. Owner signs the sheet.
+   openers (F2); fix the screens (F3), starting with S-PIPE-01, S-PIPE-02 and S-PIPE-03 (8.6, point 1). Owner signs the sheet.
    Stage F comes before the Stage D tests (owner decision 2026-12-11).
 5. Port the E2E groups: recording (D1), scrolling, auto capture and video (D3), tools (D4), watch folders, then
    `update-flow` and integration (E4, E5).
@@ -789,3 +789,26 @@ How to do, test and accept each task: [08-task-cards.md](08-task-cards.md).
 
 **Needed from the owner:** upload test accounts (OI-C2), a Windows machine with ShareX 21 (OI-D2), the Linux distribution
 and desktop (OI-D3).
+
+### 8.6 Follow-up after the D5, R-01 and F3 merge (2026-12-13, macOS arm64)
+
+`impl/d5-r01-f3` was merged into `rust_migrate` as `e54c3191` and the merged workspace type-checks (`cargo check --workspace
+--all-targets`, 0 errors, 0 warnings). It was verified before the merge by running things, not by reading: the numbers are in
+8.3 (R-01, R-02) and below. **`cargo xtask ci` was not green at the merge** (FU-3), and F3 is not finished (FU-1). Close these first.
+
+| Id | Open point | What was seen | Do next |
+|---|---|---|---|
+| FU-1 | **F3 against Electron: FAIL for 3 of 5 screens.** S-PIPE-01, S-PIPE-02 and S-PIPE-03 do not match the Electron pictures; S-UPL-04 and S-TOOL-28 do | `cargo xtask parity` on the 5 states, 10 pictures: 4 "size ok, layout ok", 6 "size ok, layout differs". Boundary precision / recall (dark; light is within 0.01): S-PIPE-01 0.38 / 0.37 (265 differences), S-PIPE-02 0.39 / 0.38 (199), S-PIPE-03 0.51 / 0.52 (130), S-UPL-04 0.95 / 0.95 (0), S-TOOL-28 0.96 / 0.94 (0). The 14 + 5 coordinate tests of F3 are green: they measure the frame, badge and control positions, so they did not see the four defects below | Fix the four defects below, re-run the capture and `cargo xtask parity`, then ask the owner to sign S-PIPE-01/02/03 |
+| FU-1a | The preview picture sits at the top left of its frame; Electron centres it | `render.rs:209` adds `egui::Image::new(..).max_size(..)` into a top-left layout; the design CSS is `.preview { display: grid; place-items: center }` (`sharex-design.html:465`) | Centre the picture. First add a test that pins where the picture is inside the preview (no F3 test does) |
+| FU-1b | The selected radio in S-PIPE-02 shows a ring and no visible dot | `get_radio_look` (`look.rs:389`) gives the dot `theme.accent.foreground`; the kit CSS paints it in the accent colour (`.radio.on .box::after`, `sharex-design.html:331`). The kit code is older than F3, but F3 puts it on a new screen | Fix in `ui-kit` first (shared look), then check every radio screen |
+| FU-1c | S-PIPE-03 rows 5 to 7 ("Linked Thumbnail for Forums / as HTML / for Wiki") run into the value column; Electron wraps the name onto two lines | seen in `target/parity/rust/s-pipe-03.dark.png` against `s-pipe-03.dark.png` of `$TS` | Wrap the name column in `after_upload.rs` |
+| FU-1d | Smaller differences, S-PIPE-02 and S-PIPE-03: the file name and destination in the Before upload subtitle are not bold; the format badges are filled where Electron outlines them; the Upload button shows a focus ring. S-PIPE-01 list texts differ ("Annotate image" against "Open in image editor", "Show in file manager" against "Show file in explorer"); not investigated, they may be the intended macOS wording | same pictures | Check each against `$TS` and the design, then fix or label as a deliberate difference |
+| FU-2 | The E2E test `the_highlighter_window_opens_and_reports_a_refused_start` (`apps/desktop/tests/e2e/tools_screen_windows.rs:291`) now fails: it expects the refusal "macOS has no global mouse hook". D5 added a real hook, and in the running app Start turns into "Stop highlighting" with no `mh-error` | passes on `d745293f` (5 of 5), fails on the merged branch (4 of 5); the result depends on whether the machine has the Input Monitoring grant (`native_macos_hooks` handles both cases) | Rewrite the case from the spec: with the grant, Start works and Stop returns; without it, the refusal says `Permission`. Never change the expected value only to pass |
+| FU-3 | `cargo xtask ci` ends with exit 1 on 8 E2E suites. The other steps pass: fmt, clippy `-D warnings`, layers, boundaries, contracts, duplicates, comments, ui-rule, i18n, `cargo deny` (bans, licenses, sources) | **Caused by D5:** `tools_screen_windows` (FU-2). **Same failure on `d745293f` without this change:** `main_window` double click (1), `ocr_packs` (5), `visual_capture` `s_cap_01` (1). **Listed as known display failures, not re-run on base:** `visual_editor` (8). **Failed in the full run, pass alone:** `cov_d_pin_options` (1 of 1), `history_image` (10 of 10), `image_effects_operations` (5 of 5); the data volume was nearly full during that run | Fix FU-2; re-run the three flaky suites in a full `cargo xtask e2e` with free disk; find why `main_window`, `ocr_packs` and `s_cap_01` fail on `d745293f` (not caused by D5, R-01 or F3) |
+| FU-4 | Not verified: a real background-removal model (only the 139-byte `tiny-mask` fixture ran); whether an explicit GPU request really runs on the GPU or falls back to the CPU inside CoreML (it reported "GPU"); `cargo test --workspace` (not part of `xtask ci`, and the disk was full) | the temporary real-runtime R-01 test was deleted; the committed R-01 tests use `FakeMl` | Commit a real-runtime R-01 test with the `tiny-mask` fixture (skips with a message when `ORT_DYLIB_PATH` is unset). Run a real model by hand and time CPU against GPU. Run `cargo test --workspace` |
+| FU-5 | ADR 0020 (`ort` with `load-dynamic` and CoreML, ScreenCaptureKit crates) is still **Proposed**; the dependencies are listed in `docs/dependencies.md` | `cargo deny` passes | Owner accepts or rejects. The release build must ship or find `libonnxruntime.dylib` and set `ORT_DYLIB_PATH` (card REL) |
+| FU-6 | `apps/desktop/tests/e2e/E2E-REPORT.md` was not updated for this work (CLAUDE.md rule 10). `cargo xtask ci` rewrote it with 15 rows `pass` to `fail`; that output was not kept because 3 suites of it are flaky (FU-3) and it was made on a nearly full disk | the raw run is not in the repo | After FU-2 and FU-3, run `cargo xtask e2e` once with free disk and commit the report it writes |
+| FU-7 | The volume holding the repo (`/Users/tam/data`, 93 GiB) was at 99% during the verification; builds failed with "No space left on device" until space was freed | `target/` of the main checkout is 31 GB, of the merged branch's worktree 19 GB | Free space (`cargo clean` or `target/debug/incremental`, which is regenerable) before the next full run, and remove the worktree `.claude/worktrees/impl-d5-r01-f3` and its branch when no longer needed |
+
+To reproduce FU-1: `cargo test --profile e2e -p sharex-desktop --features e2e --test layout_parity -- s_pipe_01 s_pipe_02
+s_pipe_03 s_upl_04 s_tool_28 --test-threads=1`, then `cargo xtask parity --ids s-pipe-01,s-pipe-02,s-pipe-03,s-upl-04,s-tool-28`.
