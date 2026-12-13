@@ -51,10 +51,17 @@ struct Rig {
     quit: Arc<Mutex<Option<bool>>>,
     busy: Arc<Mutex<Vec<String>>>,
     executed: Arc<Mutex<Vec<(String, Value)>>>,
+    /// Every viewport command that left a pass, after the bridge's own output hook ran (so a dropped one is absent).
+    commands: Arc<Mutex<Vec<(egui::ViewportId, egui::ViewportCommand)>>>,
 }
 
 impl Rig {
     fn start(limits: Limits) -> Self {
+        Self::start_with_window(limits, None)
+    }
+
+    /// Like `start`, with a second window the frame loop shows and the bridge knows by `window` (a viewer, a dialog).
+    fn start_with_window(limits: Limits, window: Option<&'static str>) -> Self {
         let ctx = egui::Context::default();
         // Like a real event loop, a frame runs only after a repaint request
         let wanted = Arc::new(Mutex::new(Some(Instant::now())));
@@ -67,6 +74,10 @@ impl Rig {
         });
         let ui = UiBridge::new();
         ui.install(&ctx);
+        // A window the shell would name: the protocol can address it by `window`
+        if let Some(name) = window {
+            ui.name_viewport(name);
+        }
         let wake_ctx = ctx.clone();
         let queue = EngineQueue::new(Arc::new(move || wake_ctx.request_repaint()));
         let quit = Arc::new(Mutex::new(None));
@@ -83,6 +94,8 @@ impl Rig {
         let clicks = Arc::new(AtomicU32::new(0));
         let text = Arc::new(Mutex::new(String::new()));
         let (loop_stop, loop_clicks, loop_text) = (Arc::clone(&stop), Arc::clone(&clicks), Arc::clone(&text));
+        let commands = Arc::new(Mutex::new(Vec::new()));
+        let loop_commands = Arc::clone(&commands);
         // The frame loop: pump the engine queue, run one pass, repeat until stopped
         std::thread::spawn(move || {
             let mut host = host;
@@ -122,7 +135,22 @@ impl Rig {
                         .ctx()
                         .accesskit_node_builder(edit.id, |n| n.set_author_id("s-test-input".to_owned()));
                     *loop_text.lock().unwrap() = buffer;
+                    // The second window is on screen every pass, like an open viewer
+                    if let Some(name) = window {
+                        ui.ctx().show_viewport_deferred(
+                            egui::ViewportId::from_hash_of(name),
+                            egui::ViewportBuilder::default(),
+                            |_ui, _class| {},
+                        );
+                    }
                 });
+                // What the pass asks of the OS windows, as eframe would receive it
+                for (id, viewport) in &output.viewport_output {
+                    loop_commands
+                        .lock()
+                        .unwrap()
+                        .extend(viewport.commands.iter().map(|command| (*id, command.clone())));
+                }
                 output.textures_delta.clear();
             }
         });
@@ -134,7 +162,19 @@ impl Rig {
             quit,
             busy,
             executed,
+            commands,
         }
+    }
+
+    /// The viewports that were asked for the OS focus so far, in order.
+    fn focus_requests(&self) -> Vec<egui::ViewportId> {
+        self.commands
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(_, command)| matches!(command, egui::ViewportCommand::Focus))
+            .map(|(id, _)| *id)
+            .collect()
     }
 
     /// Connects and authenticates.
@@ -382,6 +422,37 @@ fn hovering_and_blurring_queue_input_without_clicking() {
     assert_eq!(rig.clicks.load(Ordering::SeqCst), 0);
     // An unknown id is an error, never a silent success
     assert!(client.call("ui.hoverId", json!({"id": "s-missing"})).is_err());
+}
+
+/// Covers: [FS-14-13] `ui.focus` (docs/control-protocol.md) brings a window to the front: it answers `"queued"` and
+/// asks the OS to focus the named window (default `main`) and no other; an unknown window is refused.
+#[test]
+fn ui_focus_asks_the_os_to_focus_the_named_window_and_no_other() {
+    let rig = Rig::start_with_window(Limits::default(), Some("viewer"));
+    let mut client = rig.client();
+    client.call("app.settle", json!({})).expect("settle");
+    let viewer = egui::ViewportId::from_hash_of("viewer");
+    // 1. Nothing has asked for the OS focus yet (the bridge also drops the app's own requests)
+    assert_eq!(rig.focus_requests(), Vec::<egui::ViewportId>::new());
+    // 2. Without `viewport` the main window is the target
+    assert_eq!(client.call("ui.focus", json!({})), Ok(json!("queued")));
+    client.call("app.settle", json!({})).expect("settle");
+    assert_eq!(rig.focus_requests(), vec![egui::ViewportId::ROOT]);
+    // 3. A named window is the target, and the main window is not asked again
+    assert_eq!(
+        client.call("ui.focus", json!({"viewport": "viewer"})),
+        Ok(json!("queued"))
+    );
+    client.call("app.settle", json!({})).expect("settle");
+    assert_eq!(rig.focus_requests(), vec![egui::ViewportId::ROOT, viewer]);
+    // 4. A window nobody named is refused with its name, and nothing is queued for it
+    let error = client.call("ui.focus", json!({"viewport": "ghost"})).unwrap_err();
+    assert!(
+        error.contains("unknown viewport") && error.contains("ghost"),
+        "{error}"
+    );
+    client.call("app.settle", json!({})).expect("settle");
+    assert_eq!(rig.focus_requests().len(), 2, "{:?}", rig.focus_requests());
 }
 
 #[test]
