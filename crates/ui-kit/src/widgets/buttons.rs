@@ -13,6 +13,8 @@ use egui::{
 
 /// Height of a key cap (`.kbd`).
 const CAP_HEIGHT: f32 = 20.0;
+/// The border of `.btn` (`border: 1px solid`): the button's width is its label and padding plus a border on each side.
+const BORDER: f32 = 1.0;
 
 /// A button with an optional icon and key cap.
 #[derive(Debug, Clone, Copy)]
@@ -108,7 +110,8 @@ fn measure(ui: &Ui, spec: &ButtonSpec<'_>) -> Measured {
         .painter()
         .layout_no_wrap(cap_text, FontId::proportional(12.0), Color32::PLACEHOLDER);
     let cap_width = spec.hint.map(|_| get_cap_width(cap.size().x));
-    let parts = get_parts(label.size().x, cap_width, spec.icon.is_some(), pad, gap);
+    // The border sits outside the padding on both sides, so the parts start one border in from the button's edge
+    let parts = get_parts(label.size().x, cap_width, spec.icon.is_some(), pad + BORDER, gap);
     Measured {
         label,
         cap_width,

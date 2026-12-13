@@ -7,13 +7,16 @@
 use super::logic::{
     EditDraft, ImageSettings, ImportDraft, ImportStatus, can_import, grouped, settings_title_key,
 };
-use super::render::{ConfirmAnswer, Draw, wid};
-use egui::{Align, Layout, RichText, Ui};
+use super::render::{ConfirmAnswer, Draw, render_field_label, wid};
+use egui::{RichText, Ui};
+use std::cell::Cell;
 use sx_contracts::message::MessageArg;
 use sx_ui_kit::a11y;
+use sx_ui_kit::icons::Icon;
+use sx_ui_kit::theme::generated::H_MD;
 use sx_ui_kit::widgets::{
-    ButtonVariant, DialogButton, DialogSpec, MessageDialogSpec, MessageKind, NumberFieldSpec, SelectOption,
-    SelectSpec, TextFieldSpec, TextKind, ToggleKind, button, dialog, message_dialog, number_field, select,
+    ButtonSpec, ButtonVariant, NumberFieldSpec, OverlayCardSpec, SelectOption, SelectSpec, TextFieldSpec,
+    TextKind, TileTone, ToggleKind, button, measure_button_ex, number_field, overlay_card, select,
     text_field, toggle,
 };
 
@@ -46,38 +49,57 @@ pub struct SettingsOutcome {
     pub closed: bool,
 }
 
-/// A standard dialog spec of this window's overlays.
-fn spec<'a>(id: &'a str, title: &'a str, width: f32, child_focus: bool) -> DialogSpec<'a> {
-    DialogSpec {
+/// The card of one overlay (`.overlay-card`): `width` wide, with the tile glyph `icon`, the head's close button when `close` names
+/// its id, and Escape and a press outside cancelling.
+fn card_spec<'a>(
+    id: &'a str,
+    title: &'a str,
+    width: f32,
+    shape: (Icon, Option<&'a str>, &'a str),
+) -> OverlayCardSpec<'a> {
+    OverlayCardSpec {
         id,
         title,
         width,
+        icon: shape.0,
+        tone: TileTone::Accent,
+        close_id: shape.1,
+        close_label: shape.2,
         dismissable: true,
         role: egui::accesskit::Role::Dialog,
-        child_focus,
+        child_focus: false,
     }
 }
 
-/// A one-line text field of an overlay.
+/// A one-line text field of an overlay with its label above it (`.field`: 6 px between them); `shape` is its width and whether
+/// it takes input.
 fn field(
     ui: &mut Ui,
     draw: &Draw<'_>,
     parts: &[&str],
     label: &str,
     text: &mut String,
-    enabled: bool,
+    shape: (f32, bool),
 ) -> bool {
     let id = wid(parts);
-    let spec = TextFieldSpec {
-        id: &id,
-        label,
-        hint: "",
-        kind: TextKind::Single,
-        invalid: false,
-        enabled,
-        width: 440.0,
-    };
-    text_field(ui, draw.theme, &spec, text).changed()
+    // The label and its box form one block
+    ui.vertical(|ui| {
+        // The block is as wide as its box, so a row of two blocks keeps the width it was given
+        ui.set_width(shape.0);
+        ui.spacing_mut().item_spacing.y = 6.0;
+        render_field_label(ui, draw, label);
+        let spec = TextFieldSpec {
+            id: &id,
+            label,
+            hint: "",
+            kind: TextKind::Single,
+            invalid: false,
+            enabled: shape.1,
+            width: shape.0,
+        };
+        text_field(ui, draw.theme, &spec, text).changed()
+    })
+    .inner
 }
 
 /// The import status line: a text with the id `s-hist-import-status`.
@@ -92,12 +114,17 @@ fn render_import_status(ui: &mut Ui, draw: &Draw<'_>, status: ImportStatus) {
             None,
         ),
     };
-    let response = ui.label(RichText::new(&text).color(draw.theme.palette().text_secondary));
+    let response = ui.label(
+        RichText::new(&text)
+            .size(12.0)
+            .color(draw.theme.palette().text_secondary),
+    );
     response.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Status, true, &text));
     a11y::annotate(ui.ctx(), &response, &wid(&["import", "status"]));
 }
 
-/// The import overlay: a folder, Browse, two switches, a status line, Cancel and Import.
+/// The import overlay (520 px): the folder with Browse, two switches and a status line in the body; Cancel and Import in the
+/// footer.
 pub fn render_import(
     ui: &mut Ui,
     draw: &Draw<'_>,
@@ -106,217 +133,289 @@ pub fn render_import(
 ) -> Option<ImportEvent> {
     let title = draw.i18n.tr("hist.import.title");
     let id = wid(&["import"]);
-    let outcome = dialog(ui.ctx(), draw.theme, &spec(&id, &title, 520.0, false), |ui| {
-        ui.label(RichText::new(&title).strong());
-        let mut event = None;
-        ui.horizontal(|ui| {
-            field(
-                ui,
-                draw,
-                &["import", "folder"],
-                &draw.i18n.tr("hist.import.folder"),
-                &mut draft.folder,
-                true,
-            );
-            // Browse asks the platform's folder picker
-            let browse = button(
-                ui,
-                draw.theme,
-                &wid(&["import", "browse"]),
-                &draw.i18n.tr("hist.import.browse"),
-                ButtonVariant::Default,
-                false,
-                true,
-            );
-            event = browse.clicked().then_some(ImportEvent::Browse);
-        });
-        toggle(
+    let close = draw.i18n.tr("hist.close");
+    let x = wid(&["import", "x"]);
+    let spec = card_spec(&id, &title, 520.0, (Icon::FolderInput, Some(&x), &close));
+    // Import needs a folder; the body tells the footer once the box was edited this frame
+    let can_run = Cell::new(can_import(draft, status));
+    let outcome = overlay_card(
+        ui.ctx(),
+        draw.theme,
+        &spec,
+        |ui, _| render_import_body(ui, draw, (draft, status), &can_run),
+        |ui, _| render_import_footer(ui, draw, can_run.get()),
+    );
+    // Browse is read before the footer; Escape, a press outside and the head's X cancel
+    outcome
+        .body
+        .or(outcome.foot)
+        .or((outcome.close || outcome.cancelled).then_some(ImportEvent::Cancel))
+}
+
+/// The body of the import overlay: the folder box with Browse, the two switches and, once a run started, the status line.
+fn render_import_body(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    state: (&mut ImportDraft, Option<ImportStatus>),
+    can_run: &Cell<bool>,
+) -> Option<ImportEvent> {
+    let (draft, status) = state;
+    let event = render_import_folder(ui, draw, &mut draft.folder);
+    toggle(
+        ui,
+        draw.theme,
+        &wid(&["import", "images"]),
+        &draw.i18n.tr("hist.import.only-images"),
+        &mut draft.only_images,
+        ToggleKind::Checkbox,
+        true,
+    );
+    toggle(
+        ui,
+        draw.theme,
+        &wid(&["import", "skip"]),
+        &draw.i18n.tr("hist.import.skip"),
+        &mut draft.skip_duplicates,
+        ToggleKind::Checkbox,
+        true,
+    );
+    // The status line shows once a run started
+    if let Some(status) = status {
+        render_import_status(ui, draw, status);
+    }
+    // The footer enables Import by the folder as it is after this frame's typing
+    can_run.set(can_import(draft, status));
+    event
+}
+
+/// The folder box and the Browse button after it, 8 px apart (`.h.g8`); Browse asks the platform's folder picker.
+fn render_import_folder(ui: &mut Ui, draw: &Draw<'_>, folder: &mut String) -> Option<ImportEvent> {
+    let label = draw.i18n.tr("hist.import.browse");
+    let browse_id = wid(&["import", "browse"]);
+    let spec = ButtonSpec {
+        id: &browse_id,
+        label: &label,
+        icon: None,
+        hint: None,
+        variant: ButtonVariant::Default,
+        active: false,
+        enabled: true,
+        height: H_MD,
+    };
+    // The box takes what Browse leaves of the row
+    let box_width = ui.available_width() - measure_button_ex(ui, &spec) - 8.0;
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = 8.0;
+        field(
             ui,
-            draw.theme,
-            &wid(&["import", "images"]),
-            &draw.i18n.tr("hist.import.only-images"),
-            &mut draft.only_images,
-            ToggleKind::Checkbox,
-            true,
+            draw,
+            &["import", "folder"],
+            &draw.i18n.tr("hist.import.folder"),
+            folder,
+            (box_width, true),
         );
-        toggle(
-            ui,
-            draw.theme,
-            &wid(&["import", "skip"]),
-            &draw.i18n.tr("hist.import.skip"),
-            &mut draft.skip_duplicates,
-            ToggleKind::Checkbox,
-            true,
-        );
-        // The status line shows once a run started
-        if let Some(status) = status {
-            render_import_status(ui, draw, status);
-        }
-        event.or(render_import_footer(ui, draw, can_import(draft, status)))
-    });
-    // The footer's answer wins; Escape or a press outside cancels
-    outcome.inner.or(outcome.cancelled.then_some(ImportEvent::Cancel))
+        // The button sits on the box's line, under the label's height
+        ui.vertical(|ui| {
+            ui.add_space(24.0);
+            sx_ui_kit::widgets::button_ex(ui, draw.theme, &spec).clicked()
+        })
+        .inner
+    })
+    .inner
+    .then_some(ImportEvent::Browse)
 }
 
 /// Cancel and Import; Import needs a folder and waits while a run is on.
 fn render_import_footer(ui: &mut Ui, draw: &Draw<'_>, can_run: bool) -> Option<ImportEvent> {
-    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-        // Right to left: Import first, then Cancel to its left
-        let run = button(
-            ui,
-            draw.theme,
-            &wid(&["import", "run"]),
-            &draw.i18n.tr("hist.import.run"),
-            ButtonVariant::Default,
-            true,
-            can_run,
-        );
-        let cancel = button(
-            ui,
-            draw.theme,
-            &wid(&["import", "cancel"]),
-            &draw.i18n.tr("hist.cancel"),
-            ButtonVariant::Default,
-            false,
-            true,
-        );
-        run.clicked()
-            .then_some(ImportEvent::Run)
-            .or(cancel.clicked().then_some(ImportEvent::Cancel))
-    })
-    .inner
+    // Right to left: Import first, then Cancel to its left
+    let run = button(
+        ui,
+        draw.theme,
+        &wid(&["import", "run"]),
+        &draw.i18n.tr("hist.import.run"),
+        ButtonVariant::Default,
+        true,
+        can_run,
+    );
+    let cancel = button(
+        ui,
+        draw.theme,
+        &wid(&["import", "cancel"]),
+        &draw.i18n.tr("hist.cancel"),
+        ButtonVariant::Default,
+        false,
+        true,
+    );
+    run.clicked()
+        .then_some(ImportEvent::Run)
+        .or(cancel.clicked().then_some(ImportEvent::Cancel))
 }
 
-/// The edit-item overlay: every field of the row, the date read-only, the tags one `key=value` per line.
+/// The edit-item overlay (560 px): every field of the row in two columns, the date read-only, the tags one `key=value` per line;
+/// Cancel and Save in the footer.
 pub fn render_edit_item(ui: &mut Ui, draw: &Draw<'_>, draft: &mut EditDraft) -> Option<EditAnswer> {
     let title = draw.i18n.tr("hist.edit.title");
     let id = wid(&["edit"]);
-    let outcome = dialog(ui.ctx(), draw.theme, &spec(&id, &title, 560.0, false), |ui| {
-        ui.label(RichText::new(&title).strong());
-        render_edit_fields(ui, draw, draft);
-        render_edit_footer(ui, draw)
+    let close = draw.i18n.tr("hist.close");
+    let x = wid(&["edit", "x"]);
+    let spec = card_spec(&id, &title, 560.0, (Icon::Pencil, Some(&x), &close));
+    let outcome = overlay_card(
+        ui.ctx(),
+        draw.theme,
+        &spec,
+        |ui, _| render_edit_fields(ui, draw, draft),
+        |ui, _| render_edit_footer(ui, draw),
+    );
+    // The footer's answer wins; Escape, a press outside and the head's X cancel
+    outcome
+        .foot
+        .or((outcome.close || outcome.cancelled).then_some(EditAnswer::Cancel))
+}
+
+/// Two fields side by side (`.grid.cols2`: 8 px between the columns): the labels come first, then the texts and whether each
+/// takes input. The second may be absent for an odd last row.
+fn render_field_pair(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    left: (&[&str], &str, &mut String, bool),
+    right: Option<(&[&str], &str, &mut String, bool)>,
+) {
+    // Each column is half the body less half the gap
+    let half = (ui.available_width() - 8.0) / 2.0;
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = 8.0;
+        field(ui, draw, left.0, left.1, left.2, (half, left.3));
+        // An odd last row has one column
+        if let Some(right) = right {
+            field(ui, draw, right.0, right.1, right.2, (half, right.3));
+        }
     });
-    // The footer's answer wins; Escape or a press outside cancels
-    outcome.inner.or(outcome.cancelled.then_some(EditAnswer::Cancel))
 }
 
 /// The fields of the edit-item overlay.
 fn render_edit_fields(ui: &mut Ui, draw: &Draw<'_>, draft: &mut EditDraft) {
     // The labels come from the window's translations
     let t = |key: &str| draw.i18n.tr(key);
-    // The file name and path come first
-    field(
-        ui,
-        draw,
-        &["edit", "filename"],
-        &t("hist.col.name"),
-        &mut draft.file_name,
-        true,
-    );
-    field(
-        ui,
-        draw,
-        &["edit", "filepath"],
-        &t("hist.edit.filepath"),
-        &mut draft.file_path,
-        true,
-    );
     // The date is shown as the list shows it and cannot be edited
     let mut date = super::logic::date_text(&draft.date_time);
-    field(ui, draw, &["edit", "date"], &t("hist.col.date"), &mut date, false);
-    // Then the type and the upload result: host, URL, thumbnail, deletion and shortened URLs
-    field(
+    // The file name and path, the date and the type, the host and the URL, the thumbnail and deletion URLs, the short URL
+    render_field_pair(
         ui,
         draw,
-        &["edit", "type"],
-        &t("hist.edit.type"),
-        &mut draft.item_type,
-        true,
+        (
+            &["edit", "filename"],
+            &t("hist.col.name"),
+            &mut draft.file_name,
+            true,
+        ),
+        Some((
+            &["edit", "filepath"],
+            &t("hist.edit.filepath"),
+            &mut draft.file_path,
+            true,
+        )),
     );
-    field(
+    render_field_pair(
         ui,
         draw,
-        &["edit", "host"],
-        &t("hist.edit.host"),
-        &mut draft.host,
-        true,
+        (&["edit", "date"], &t("hist.col.date"), &mut date, false),
+        Some((
+            &["edit", "type"],
+            &t("hist.edit.type"),
+            &mut draft.item_type,
+            true,
+        )),
     );
-    field(
+    render_field_pair(
         ui,
         draw,
-        &["edit", "url"],
-        &t("hist.col.url"),
-        &mut draft.url,
-        true,
+        (&["edit", "host"], &t("hist.edit.host"), &mut draft.host, true),
+        Some((&["edit", "url"], &t("hist.col.url"), &mut draft.url, true)),
     );
-    field(
+    render_field_pair(
         ui,
         draw,
-        &["edit", "thumbnailurl"],
-        &t("hist.edit.thumbnail-url"),
-        &mut draft.thumbnail_url,
-        true,
+        (
+            &["edit", "thumbnailurl"],
+            &t("hist.edit.thumbnail-url"),
+            &mut draft.thumbnail_url,
+            true,
+        ),
+        Some((
+            &["edit", "deletionurl"],
+            &t("hist.edit.deletion-url"),
+            &mut draft.deletion_url,
+            true,
+        )),
     );
-    field(
+    render_field_pair(
         ui,
         draw,
-        &["edit", "deletionurl"],
-        &t("hist.edit.deletion-url"),
-        &mut draft.deletion_url,
-        true,
+        (
+            &["edit", "shorturl"],
+            &t("hist.edit.short-url"),
+            &mut draft.short_url,
+            true,
+        ),
+        None,
     );
-    field(
-        ui,
-        draw,
-        &["edit", "shorturl"],
-        &t("hist.edit.short-url"),
-        &mut draft.short_url,
-        true,
-    );
-    // The tags are one `key=value` pair per line
-    let tags_id = wid(&["edit", "tags"]);
-    let tags = TextFieldSpec {
-        id: &tags_id,
-        label: &t("hist.edit.tags"),
-        hint: "",
-        kind: TextKind::Multiline,
-        invalid: false,
-        enabled: true,
-        width: 440.0,
-    };
-    text_field(ui, draw.theme, &tags, &mut draft.tags);
-    ui.label(RichText::new(t("hist.edit.tags-hint")).color(draw.theme.palette().text_secondary));
+    // The tags are one `key=value` pair per line, with the hint under the box
+    render_edit_tags(ui, draw, &mut draft.tags);
+}
+
+/// The tags box (full width) and its hint (`.field .hint`: 12 px, tertiary).
+fn render_edit_tags(ui: &mut Ui, draw: &Draw<'_>, tags: &mut String) {
+    let id = wid(&["edit", "tags"]);
+    let label = draw.i18n.tr("hist.edit.tags");
+    // The label, the box and the hint form one block with a 6 px gap
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 6.0;
+        render_field_label(ui, draw, &label);
+        let spec = TextFieldSpec {
+            id: &id,
+            label: &label,
+            hint: "",
+            kind: TextKind::Multiline,
+            invalid: false,
+            enabled: true,
+            width: ui.available_width(),
+        };
+        text_field(ui, draw.theme, &spec, tags);
+        ui.label(
+            RichText::new(draw.i18n.tr("hist.edit.tags-hint"))
+                .size(12.0)
+                .color(draw.theme.palette().text_tertiary),
+        );
+    });
 }
 
 /// Cancel and Save of the edit-item overlay.
 fn render_edit_footer(ui: &mut Ui, draw: &Draw<'_>) -> Option<EditAnswer> {
-    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-        let save = button(
-            ui,
-            draw.theme,
-            &wid(&["edit", "save"]),
-            &draw.i18n.tr("hist.save"),
-            ButtonVariant::Default,
-            true,
-            true,
-        );
-        let cancel = button(
-            ui,
-            draw.theme,
-            &wid(&["edit", "cancel"]),
-            &draw.i18n.tr("hist.cancel"),
-            ButtonVariant::Default,
-            false,
-            true,
-        );
-        save.clicked()
-            .then_some(EditAnswer::Save)
-            .or(cancel.clicked().then_some(EditAnswer::Cancel))
-    })
-    .inner
+    let save = button(
+        ui,
+        draw.theme,
+        &wid(&["edit", "save"]),
+        &draw.i18n.tr("hist.save"),
+        ButtonVariant::Default,
+        true,
+        true,
+    );
+    let cancel = button(
+        ui,
+        draw.theme,
+        &wid(&["edit", "cancel"]),
+        &draw.i18n.tr("hist.cancel"),
+        ButtonVariant::Default,
+        false,
+        true,
+    );
+    save.clicked()
+        .then_some(EditAnswer::Save)
+        .or(cancel.clicked().then_some(EditAnswer::Cancel))
 }
 
-/// "Open file?" before a file the image window cannot show: Open or Cancel.
+/// "Open file?" before a file the image window cannot show (460 px): the question in the body, Cancel and Open in the footer;
+/// Open has the focus when it opens.
 pub fn render_open_prompt(ui: &mut Ui, draw: &Draw<'_>, path: &str) -> Option<ConfirmAnswer> {
     let title = draw.i18n.tr("hist.prompt.open.title");
     let message = draw.i18n.tr_args(
@@ -324,82 +423,126 @@ pub fn render_open_prompt(ui: &mut Ui, draw: &Draw<'_>, path: &str) -> Option<Co
         &[("path", MessageArg::Text(path.to_owned()))],
         None,
     );
-    let confirm = draw.i18n.tr("hist.prompt.open.confirm");
-    let cancel = draw.i18n.tr("hist.cancel");
-    let buttons = [
-        DialogButton {
-            id: &wid(&["prompt", "open", "ok"]),
-            label: &confirm,
-            primary: true,
-        },
-        DialogButton {
-            id: &wid(&["prompt", "open", "cancel"]),
-            label: &cancel,
-            primary: false,
-        },
-    ];
-    let spec = MessageDialogSpec {
-        id: &wid(&["prompt", "open"]),
-        title: &title,
-        message: &message,
-        kind: MessageKind::Info,
-        buttons: &buttons,
-        default: 0,
-        cancel: Some(1),
+    let id = wid(&["prompt", "open"]);
+    let spec = OverlayCardSpec {
+        role: egui::accesskit::Role::AlertDialog,
+        child_focus: true,
+        ..card_spec(&id, &title, 460.0, (Icon::Pencil, None, ""))
     };
-    // The first button confirms, the other cancels
-    message_dialog(ui.ctx(), draw.theme, &spec).map(|i| {
-        // Button 0 is Open
-        if i == 0 {
-            ConfirmAnswer::Confirm
-        } else {
-            ConfirmAnswer::Cancel
-        }
-    })
+    let outcome = overlay_card(
+        ui.ctx(),
+        draw.theme,
+        &spec,
+        |ui, _| {
+            ui.label(RichText::new(&message).color(draw.theme.palette().text_secondary));
+        },
+        |ui, opened| render_open_buttons(ui, draw, opened),
+    );
+    // Escape and a press outside cancel
+    outcome
+        .foot
+        .or(outcome.cancelled.then_some(ConfirmAnswer::Cancel))
 }
 
-/// The settings overlay: the image window's own settings first, then the remember-search switch; Done closes.
+/// Open at the right end and Cancel before it; Open takes the focus when the question opens.
+fn render_open_buttons(ui: &mut Ui, draw: &Draw<'_>, opened: bool) -> Option<ConfirmAnswer> {
+    let open = button(
+        ui,
+        draw.theme,
+        &wid(&["prompt", "open", "ok"]),
+        &draw.i18n.tr("hist.prompt.open.confirm"),
+        ButtonVariant::Default,
+        true,
+        true,
+    );
+    let cancel = button(
+        ui,
+        draw.theme,
+        &wid(&["prompt", "open", "cancel"]),
+        &draw.i18n.tr("hist.cancel"),
+        ButtonVariant::Default,
+        false,
+        true,
+    );
+    // The freshly opened question starts with the focus on the default button
+    render_open_focus(&open, opened);
+    open.clicked()
+        .then_some(ConfirmAnswer::Confirm)
+        .or(cancel.clicked().then_some(ConfirmAnswer::Cancel))
+}
+
+/// Gives the default button the focus when the question just opened.
+fn render_open_focus(response: &egui::Response, wanted: bool) {
+    // Only a freshly opened question asks
+    if wanted {
+        response.request_focus();
+    }
+}
+
+/// The settings overlay (460 px; 520 px for the image window): the image window's own settings first, then the remember-search
+/// switch; Done closes.
 pub fn render_settings(
     ui: &mut Ui,
     draw: &Draw<'_>,
     remember: &mut bool,
     image: Option<&mut ImageSettings>,
 ) -> SettingsOutcome {
-    // The image window has its own title
+    // The image window has its own title and a wider card
     let title = draw.i18n.tr(settings_title_key(draw.image));
     let id = wid(&["settings"]);
-    let outcome = dialog(ui.ctx(), draw.theme, &spec(&id, &title, 520.0, false), |ui| {
-        ui.label(RichText::new(&title).strong());
-        // Only the image window has the thumbnail and batch options
-        if let Some(image) = image {
-            render_image_settings(ui, draw, image);
-        }
-        let changed = toggle(
-            ui,
-            draw.theme,
-            &wid(&["settings", "remember"]),
-            &draw.i18n.tr("hist.settings.remember"),
-            remember,
-            ToggleKind::Switch,
-            true,
-        )
-        .changed();
-        let done = button(
-            ui,
-            draw.theme,
-            &wid(&["settings", "done"]),
-            &draw.i18n.tr("hist.settings.done"),
-            ButtonVariant::Default,
-            true,
-            true,
-        )
-        .clicked();
-        (changed, done)
-    });
+    let close = draw.i18n.tr("hist.close");
+    let x = wid(&["settings", "x"]);
+    // The image window's settings card is the wider one
+    let width = if draw.image { 520.0 } else { 460.0 };
+    let spec = card_spec(&id, &title, width, (Icon::Settings, Some(&x), &close));
+    let outcome = overlay_card(
+        ui.ctx(),
+        draw.theme,
+        &spec,
+        |ui, _| render_settings_body(ui, draw, remember, image),
+        |ui, _| render_done_button(ui, draw),
+    );
     SettingsOutcome {
-        remember_changed: outcome.inner.0,
-        closed: outcome.inner.1 || outcome.cancelled,
+        remember_changed: outcome.body,
+        closed: outcome.foot || outcome.close || outcome.cancelled,
     }
+}
+
+/// The body of the settings overlay; true when the remember-search switch changed.
+fn render_settings_body(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    remember: &mut bool,
+    image: Option<&mut ImageSettings>,
+) -> bool {
+    // Only the image window has the thumbnail and batch options
+    if let Some(image) = image {
+        render_image_settings(ui, draw, image);
+    }
+    toggle(
+        ui,
+        draw.theme,
+        &wid(&["settings", "remember"]),
+        &draw.i18n.tr("hist.settings.remember"),
+        remember,
+        ToggleKind::Switch,
+        true,
+    )
+    .changed()
+}
+
+/// The primary Done button of the settings footer; true when pressed.
+fn render_done_button(ui: &mut Ui, draw: &Draw<'_>) -> bool {
+    button(
+        ui,
+        draw.theme,
+        &wid(&["settings", "done"]),
+        &draw.i18n.tr("hist.settings.done"),
+        ButtonVariant::Default,
+        true,
+        true,
+    )
+    .clicked()
 }
 
 /// One number field of the settings overlay.
@@ -414,7 +557,12 @@ fn number(ui: &mut Ui, draw: &Draw<'_>, part: &str, label: &str, range: (f64, f6
         enabled: true,
         width: 200.0,
     };
-    number_field(ui, draw.theme, &spec, value);
+    // The label sits above its control (`.field`: 6 px between them)
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 6.0;
+        render_field_label(ui, draw, label);
+        number_field(ui, draw.theme, &spec, value);
+    });
 }
 
 /// One switch of the settings overlay.
@@ -501,18 +649,25 @@ fn render_header_select(ui: &mut Ui, draw: &Draw<'_>, header: &mut String) {
         .collect();
     let mut index = values.iter().position(|v| *v == header.as_str());
     let id = wid(&["settings", "header"]);
+    let label = draw.i18n.tr("hist.settings.header");
     let spec = SelectSpec {
         id: &id,
-        label: &draw.i18n.tr("hist.settings.header"),
+        label: &label,
         options: &options,
         placeholder: "",
         enabled: true,
         width: 240.0,
     };
-    // A pick writes the stored value back
-    if select(ui, draw.theme, &spec, &mut index).changed()
-        && let Some(value) = index.and_then(|i| values.get(i))
-    {
+    // The label sits above its control, then a pick writes the stored value back
+    let picked = ui
+        .vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = 6.0;
+            render_field_label(ui, draw, &label);
+            select(ui, draw.theme, &spec, &mut index).changed()
+        })
+        .inner;
+    // A pick writes the stored value of the chosen entry
+    if picked && let Some(value) = index.and_then(|i| values.get(i)) {
         *header = (*value).to_owned();
     }
 }

@@ -7,21 +7,22 @@
 use super::logic::{
     Action, EditDraft, Filters, ImageOpen, ImageSettings, ImportDraft, Selection, action_for_key,
     actions_for, copy_text, default_open, image_open, import_status, is_favorite, is_picture, launch_of,
-    name_of, size_text, suggestion_pool,
+    name_of, size_text, suggestion_pool, window_title,
 };
 use super::overlays::{
     EditAnswer, ImportEvent, SettingsOutcome, render_edit_item, render_import, render_open_prompt,
     render_settings,
 };
 use super::render::{
-    ConfirmAnswer, Draw, ListEvents, PreviewSpec, PromptAnswer, TileLook, ToolbarEvent, menu_labels,
-    render_advanced, render_delete_prompt, render_heading, render_list, render_placeholder, render_preview,
-    render_root_id, render_search, render_stats, render_text_prompt, render_tiles, render_toolbar,
+    ConfirmAnswer, Draw, ListEvents, PreviewSpec, PromptAnswer, SIDE_WIDTH, SideOutcome, SidePane, TileLook,
+    ToolbarEvent, ToolbarState, get_heading, menu_labels, render_delete_prompt, render_list,
+    render_placeholder, render_root_id, render_side, render_stats, render_text_prompt, render_tiles,
+    render_toolbar,
 };
 use crate::commands::query::QueryParams;
 use crate::model::{ImagePaging, RowDto};
 use crate::state::{HistoryState, ThumbStatus};
-use egui::{Key, Ui};
+use egui::{Key, Pos2, Rect, Ui, UiBuilder, Vec2, ViewportCommand};
 use serde_json::json;
 use std::cell::Cell;
 use std::collections::{BTreeMap, HashSet};
@@ -75,14 +76,14 @@ struct Pane<'a> {
     missing: &'a dyn Fn(&RowDto) -> Option<bool>,
 }
 
-/// The grid of tiles and the preview beside it; the events and whether the preview picture was clicked.
+/// The tiles of the image window: they have the whole area (the Electron window has no preview column).
 fn render_grid_pane(
     ui: &mut Ui,
     draw: &Draw<'_>,
     pane: &Pane<'_>,
     s: &ImageSettings,
     menu: &dyn Fn(usize) -> Vec<super::render::MenuLabel>,
-) -> (ListEvents, bool) {
+) -> (ListEvents, SideOutcome) {
     let look = TileLook {
         size: egui::vec2(s.width as f32, s.height as f32),
         header: &s.header,
@@ -90,27 +91,55 @@ fn render_grid_pane(
         missing: pane.missing,
     };
     let events = render_tiles(ui, draw, pane.rows, pane.selection, menu, &look);
-    let clicked = ui.vertical(|ui| render_preview(ui, draw, pane.preview)).inner;
-    (events, clicked)
+    // No side column, so nothing was asked of it
+    (events, SideOutcome::default())
 }
 
-/// The table of rows and the preview beside it; the events and whether the preview picture was clicked.
+/// Splits the body area of the history window: the table on the left, the 300 px side column on the right.
+fn get_panes(area: Rect) -> (Rect, Rect) {
+    let side = Rect::from_min_max(Pos2::new(area.right() - SIDE_WIDTH, area.top()), area.max);
+    let table = Rect::from_min_max(area.min, Pos2::new(side.left(), area.bottom()));
+    (table, side)
+}
+
+/// The table of rows and the side column beside it (the filter panel, when open, and the preview).
 fn render_list_pane(
     ui: &mut Ui,
     draw: &Draw<'_>,
     pane: &Pane<'_>,
+    advanced: Option<(&mut Filters, &[RowDto])>,
     menu: &dyn Fn(usize) -> Vec<super::render::MenuLabel>,
-) -> (ListEvents, bool) {
-    // The table leaves room for the preview on its right
+) -> (ListEvents, SideOutcome) {
+    // The table leaves room for the side column on its right
+    let (table, side) = get_panes(ui.available_rect_before_wrap());
     let events = ui
-        .vertical(|ui| {
-            ui.set_max_width(ui.available_width() - 300.0);
+        .scope_builder(UiBuilder::new().id_salt("hist-table").max_rect(table), |ui| {
             render_list(ui, draw, pane.rows, pane.selection, menu)
         })
         .inner;
-    // The preview sits beside it
-    let clicked = ui.vertical(|ui| render_preview(ui, draw, pane.preview)).inner;
-    (events, clicked)
+    // The side column holds the preview and the filter panel
+    let outcome = render_side(
+        ui,
+        draw,
+        side,
+        SidePane {
+            preview: pane.preview,
+            advanced,
+        },
+    );
+    (events, outcome)
+}
+
+/// Sends the window title only when the OS window does not show it yet: every viewport command asks egui for another
+/// frame, so a title sent on every frame would keep the window from ever going idle.
+fn send_title(ctx: &egui::Context, title: String) {
+    // The title the OS window had when this pass began (also right after a window was reopened)
+    let shown = ctx.input(|i| i.viewport().title.clone());
+    // A window that already shows the title needs no command
+    if shown.as_deref() == Some(title.as_str()) {
+        return;
+    }
+    ctx.send_viewport_cmd(ViewportCommand::Title(title));
 }
 
 /// A shortcut that was pressed this frame.
@@ -749,9 +778,13 @@ impl Core {
             i18n: cx.i18n,
             image: self.image,
         };
-        render_root_id(ui, self.image);
-        render_heading(ui, &draw, self.image, snap.total);
-        self.show_controls(ui, &draw, &snap, cx);
+        // The count lives in the OS window title and in the root's accessible name; the window draws no heading of its own
+        let heading = get_heading(&draw, snap.total);
+        render_root_id(ui, self.image, &heading);
+        send_title(ui.ctx(), window_title(&cx.i18n.tr("app.name"), &heading));
+        // The parts sit flush against each other: each one has its own paddings
+        ui.spacing_mut().item_spacing = Vec2::ZERO;
+        self.show_toolbar(ui, &draw, &snap, cx);
         // The body's ids carry the life of the window, so a reopened window shows its rows from the top
         ui.push_id(self.lives, |ui| {
             self.show_body(ui, &draw, &snap, settings.as_ref(), cx)
@@ -759,24 +792,22 @@ impl Core {
         self.show_overlays(ui, &draw, &snap, cx);
     }
 
-    /// The search box and the toolbar.
-    fn show_controls(&mut self, ui: &mut Ui, draw: &Draw<'_>, snap: &Snapshot, cx: &mut WindowCx<'_>) {
-        ui.horizontal(|ui| {
-            // The suggestions are filtered from the names and tag values of the rows on screen
-            let options = suggestion_pool(&snap.rows);
-            // A changed search text is stored while the switch is on
-            if render_search(ui, draw, &mut self.filters.search, &options) {
-                self.remember_inputs(cx);
-            }
-            self.apply_toolbar(
-                render_toolbar(ui, draw, self.advanced, self.filters.favorites),
-                cx,
-            );
-        });
-        // The advanced panel sits under the toolbar while it is on
-        if self.advanced && !self.image {
-            render_advanced(ui, draw, &mut self.filters, &snap.rows);
+    /// The toolbar band: the search box and the buttons.
+    fn show_toolbar(&mut self, ui: &mut Ui, draw: &Draw<'_>, snap: &Snapshot, cx: &mut WindowCx<'_>) {
+        // The suggestions are filtered from the names and tag values of the rows on screen
+        let options = suggestion_pool(&snap.rows);
+        let state = ToolbarState {
+            search: &mut self.filters.search,
+            options: &options,
+            advanced: self.advanced,
+            favorites: self.filters.favorites,
+        };
+        let outcome = render_toolbar(ui, draw, state);
+        // A changed search text is stored while the switch is on
+        if outcome.search_changed {
+            self.remember_inputs(cx);
         }
+        self.apply_toolbar(outcome.event, cx);
     }
 
     /// Follows a toolbar press.
@@ -872,17 +903,15 @@ impl Core {
             more_rows: snap.rows.len() < snap.total,
             missing: &missing,
         };
-        // The image window shows tiles, the list window a table
-        let events = ui
-            // The settings tell which window this is
-            .horizontal_top(|ui| match settings {
-                Some(s) => render_grid_pane(ui, draw, &pane, s, &menu),
-                None => render_list_pane(ui, draw, &pane, &menu),
-            })
-            .inner;
-        let (events, preview_clicked) = events;
+        // The filter panel sits in the side column of the history window while Advanced is on
+        let advanced = (self.advanced && !self.image).then_some((&mut self.filters, snap.rows.as_slice()));
+        // The image window shows tiles, the list window a table (the settings tell which window this is)
+        let (events, side) = match settings {
+            Some(s) => render_grid_pane(ui, draw, &pane, s, &menu),
+            None => render_list_pane(ui, draw, &pane, advanced, &menu),
+        };
         // A click on the preview picture opens the viewer on the selected row
-        if preview_clicked {
+        if side.preview_clicked {
             self.perform(Action::ShowImagePreview, &snap.rows, cx);
         }
         // Near the end of the grid the next batch is due
@@ -892,20 +921,38 @@ impl Core {
         self.apply_events(events, &snap.rows, cx);
     }
 
-    /// The container with the loading text or the empty block, and the preview pane beside it.
-    fn show_placeholder(&self, ui: &mut Ui, draw: &Draw<'_>, snap: &Snapshot) {
+    /// The container with the loading text or the empty block; the history window keeps its side column beside it.
+    fn show_placeholder(&mut self, ui: &mut Ui, draw: &Draw<'_>, snap: &Snapshot) {
+        // The image window has no side column: its empty block has the whole area
+        if self.image {
+            render_placeholder(ui, draw, snap.loading, self.filters.is_active());
+        } else {
+            self.show_placeholder_with_side(ui, draw, snap);
+        }
+    }
+
+    /// The empty list and the side column beside it.
+    fn show_placeholder_with_side(&mut self, ui: &mut Ui, draw: &Draw<'_>, snap: &Snapshot) {
         let none = PreviewSpec {
             row: None,
             picture: false,
         };
-        // The list (or grid) and the preview exist even without rows
-        ui.horizontal_top(|ui| {
-            ui.vertical(|ui| {
-                ui.set_max_width(ui.available_width() - 300.0);
-                render_placeholder(ui, draw, snap.loading, self.filters.is_active());
-            });
-            ui.vertical(|ui| render_preview(ui, draw, &none));
+        // The list and the side column exist even without rows, and the filter panel stays reachable
+        let (table, side) = get_panes(ui.available_rect_before_wrap());
+        let filtered = self.filters.is_active();
+        ui.scope_builder(UiBuilder::new().id_salt("hist-table").max_rect(table), |ui| {
+            render_placeholder(ui, draw, snap.loading, filtered)
         });
+        let advanced = self.advanced.then_some((&mut self.filters, snap.rows.as_slice()));
+        render_side(
+            ui,
+            draw,
+            side,
+            SidePane {
+                preview: &none,
+                advanced,
+            },
+        );
     }
 
     /// The statistics, the import and edit overlays, the settings and the prompts.

@@ -5,7 +5,11 @@ use super::look::{
     ButtonVariant, Interaction, get_button_look, get_indeterminate_span, get_progress_fraction,
     get_toggle_look, get_toggled,
 };
-use super::{ToggleKind, button, progress_bar, toggle};
+use super::{
+    ButtonSpec, OverlayCardSpec, TileTone, ToggleKind, button, button_ex, measure_button_ex, overlay_card,
+    progress_bar, toggle,
+};
+use crate::icons::Icon;
 use crate::theme::{Accent, Mode, Theme};
 use egui::accesskit::{Role, Toggled};
 use egui_kittest::Harness;
@@ -302,4 +306,124 @@ fn progress_bar_values() {
         .accesskit_node()
         .role();
     assert_eq!(role, Role::ProgressIndicator);
+}
+
+/// Covers: [LAY-HIST] a `.btn.sm` with an icon is as wide as its two paddings (10 px) and borders (1 px), the 16 px glyph, the 6 px
+/// gap and the label, and a `button_ex` draws a rectangle that wide.
+#[test]
+fn small_button_width_counts_the_border() {
+    let mut measured = 0.0;
+    let mut label_width = 0.0;
+    let mut harness = Harness::new_ui(|ui| {
+        let t = dark();
+        t.apply(ui.ctx());
+        let spec = ButtonSpec {
+            id: "s-tool",
+            label: "Stats",
+            icon: Some(Icon::BarChart3),
+            hint: None,
+            variant: ButtonVariant::Default,
+            active: false,
+            enabled: true,
+            height: 28.0,
+        };
+        // The label alone, laid out with the 12 px text of `.btn.sm`
+        label_width = ui
+            .painter()
+            .layout_no_wrap(
+                "Stats".to_owned(),
+                egui::FontId::proportional(12.0),
+                egui::Color32::PLACEHOLDER,
+            )
+            .size()
+            .x;
+        measured = measure_button_ex(ui, &spec);
+        button_ex(ui, &t, &spec);
+    });
+    harness.run();
+    // The drawn button first, then the numbers the closure left behind
+    let node = harness
+        .get_by(|n| n.author_id() == Some("s-tool"))
+        .accesskit_node()
+        .bounding_box()
+        .unwrap();
+    drop(harness);
+    // 2 x (10 padding + 1 border) + 16 glyph + 6 gap + the label
+    assert!(
+        (measured - (22.0 + 16.0 + 6.0 + label_width)).abs() < 0.01,
+        "{measured} vs label {label_width}"
+    );
+    // The drawn button is the measured one
+    assert!(((node.x1 - node.x0) as f32 - measured).abs() < 0.5);
+    assert_eq!((node.y1 - node.y0) as f32, 28.0);
+}
+
+/// The close request and the answer an overlay card of the tests produced in a frame.
+#[derive(Default)]
+struct CardRun {
+    close: bool,
+    cancelled: bool,
+}
+
+/// Draws an overlay card with or without the head's X and records what it reports.
+fn run_card(close_id: Option<&'static str>) -> Harness<'static, CardRun> {
+    Harness::builder()
+        .with_size(egui::vec2(700.0, 500.0))
+        .build_ui_state(
+            move |ui, state: &mut CardRun| {
+                let t = dark();
+                t.apply(ui.ctx());
+                let spec = OverlayCardSpec {
+                    id: "s-card",
+                    title: "Card",
+                    width: 460.0,
+                    icon: Icon::Settings,
+                    tone: TileTone::Accent,
+                    close_id,
+                    close_label: "Close",
+                    dismissable: true,
+                    role: Role::Dialog,
+                    child_focus: false,
+                };
+                let out = overlay_card(
+                    ui.ctx(),
+                    &t,
+                    &spec,
+                    |ui, _| ui.label("Body"),
+                    |ui, _| ui.label("Foot"),
+                );
+                // Remember any request seen in any frame
+                state.close |= out.close;
+                state.cancelled |= out.cancelled;
+            },
+            CardRun::default(),
+        )
+}
+
+/// Covers: [LAY-HIST] the head's X is a button with its own id that reports `close`, and a card built without one has no such button.
+#[test]
+fn overlay_card_close_button_reports_close() {
+    // With an X: pressing it reports `close`
+    let mut with = run_card(Some("s-card-x"));
+    with.run();
+    with.get_by(|n| n.author_id() == Some("s-card-x")).click();
+    with.run();
+    assert!(with.state().close);
+    // Without one there is no such node, and nothing is reported
+    let mut without = run_card(None);
+    without.run();
+    assert!(without.query_by(|n| n.author_id() == Some("s-card-x")).is_none());
+    assert!(!without.state().close);
+}
+
+/// Covers: [LAY-HIST] Escape cancels a dismissable overlay card; a frame with no key does not.
+#[test]
+fn overlay_card_escape_cancels() {
+    let mut harness = run_card(Some("s-card-x"));
+    harness.run();
+    // Nothing asked yet
+    assert!(!harness.state().cancelled);
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    assert!(harness.state().cancelled);
 }

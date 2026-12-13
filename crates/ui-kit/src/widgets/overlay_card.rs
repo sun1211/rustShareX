@@ -174,14 +174,23 @@ fn render_close(ui: &mut Ui, theme: &Theme, spec: &OverlayCardSpec<'_>, tile: Re
         active: false,
         enabled: true,
     };
-    let at = Rect::from_center_size(Pos2::new(right - SIDE - H_MD / 2.0, tile.center().y), Vec2::splat(H_MD));
-    ui.scope_builder(UiBuilder::new().max_rect(at), |ui| icon_button(ui, theme, &button))
-        .inner
-        .clicked()
+    let at = Rect::from_center_size(
+        Pos2::new(right - SIDE - H_MD / 2.0, tile.center().y),
+        Vec2::splat(H_MD),
+    );
+    // A child ui places the button without moving the head's cursor (a scope would pull it up to the button's bottom edge)
+    let mut child = ui.new_child(UiBuilder::new().max_rect(at));
+    icon_button(&mut child, theme, &button).clicked()
 }
 
 /// The body: 20 px at the sides, 12 px above and 16 px under, 14 px between blocks; it scrolls when it is taller than `max`.
-fn render_body<B>(ui: &mut Ui, width: f32, max: f32, opened: bool, body: impl FnOnce(&mut Ui, bool) -> B) -> B {
+fn render_body<B>(
+    ui: &mut Ui,
+    width: f32,
+    max: f32,
+    opened: bool,
+    body: impl FnOnce(&mut Ui, bool) -> B,
+) -> B {
     // The scroll area keeps the card inside the window; the frame pads the content and the content runs with the design's gap
     ScrollArea::vertical()
         .max_height(max)
@@ -206,7 +215,13 @@ fn render_body<B>(ui: &mut Ui, width: f32, max: f32, opened: bool, body: impl Fn
 
 /// The footer bar: the panel colour with a 1 px line along its top and rounded bottom corners; the buttons are laid out from
 /// the right edge towards the left, 8 px apart (the first one added is the right-most).
-fn render_foot<F>(ui: &mut Ui, theme: &Theme, width: f32, opened: bool, foot: impl FnOnce(&mut Ui, bool) -> F) -> F {
+fn render_foot<F>(
+    ui: &mut Ui,
+    theme: &Theme,
+    width: f32,
+    opened: bool,
+    foot: impl FnOnce(&mut Ui, bool) -> F,
+) -> F {
     let p = theme.palette();
     let (bar, _) = ui.allocate_exact_size(Vec2::new(width, get_foot_height()), Sense::hover());
     // The card's corner radius less its border, at the bottom only
@@ -221,14 +236,21 @@ fn render_foot<F>(ui: &mut Ui, theme: &Theme, width: f32, opened: bool, foot: im
         },
         p.bg_panel,
     );
-    ui.painter()
-        .rect_filled(Rect::from_min_size(bar.min, Vec2::new(width, BORDER)), 0.0, p.border);
+    ui.painter().rect_filled(
+        Rect::from_min_size(bar.min, Vec2::new(width, BORDER)),
+        0.0,
+        p.border,
+    );
     // The buttons live between the line and the padding, 20 px from the sides
     let row = Rect::from_min_max(
         Pos2::new(bar.left() + SIDE, bar.top() + BORDER + FOOT_PAD_Y),
         Pos2::new(bar.right() - SIDE, bar.top() + BORDER + FOOT_PAD_Y + H_MD),
     );
-    let mut child = ui.new_child(UiBuilder::new().max_rect(row).layout(Layout::right_to_left(Align::Center)));
+    let mut child = ui.new_child(
+        UiBuilder::new()
+            .max_rect(row)
+            .layout(Layout::right_to_left(Align::Center)),
+    );
     child.spacing_mut().item_spacing.x = FOOT_GAP;
     foot(&mut child, opened)
 }

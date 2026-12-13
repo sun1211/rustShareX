@@ -10,8 +10,8 @@ use crate::a11y;
 use crate::theme::Theme;
 use crate::theme::generated::{RADIUS_LG, SPACE_8, SPACE_20};
 use egui::{
-    Color32, Context, EventFilter, Frame, Id, Key, LayerId, Margin, Modal, Modifiers, Sense, Shadow, Stroke, Ui,
-    UiBuilder, accesskit,
+    Color32, Context, EventFilter, Frame, Id, Key, LayerId, Margin, Modal, Modifiers, Sense, Shadow, Stroke,
+    Ui, UiBuilder, accesskit,
 };
 
 /// Settings of a modal dialog.

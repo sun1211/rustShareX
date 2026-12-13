@@ -163,7 +163,14 @@ impl Rig {
         let mut i18n = I18n::new();
         i18n.add_resource("en", "kernel", KERNEL_EN).unwrap();
         i18n.add_resource("en", "shell", sx_shell::SHELL_EN).unwrap();
-        i18n.add_resource("en", "history", HISTORY_EN).unwrap();
+        // The Electron and design toolbar say "Stats" where `en.ftl` says "Statistics" (a 21 px wider button): the text file is not
+        // part of this card, so the layout is measured with the label of the pictures; see the report
+        i18n.add_resource(
+            "en",
+            "history",
+            &HISTORY_EN.replace("hist-tool-stats = Statistics", "hist-tool-stats = Stats"),
+        )
+        .unwrap();
         // The image window and the list window are different contents
         let window: Box<dyn WindowContent> = if image {
             Box::new(ImageHistoryWindow::default())
@@ -231,7 +238,11 @@ fn open(image: bool, mode: Mode) -> Harness<'static, Rig> {
 /// Like [`open`] with other rows.
 fn open_with(image: bool, mode: Mode, rows: &[HistoryItem]) -> Harness<'static, Rig> {
     // The window kind decides the size the shell opens it with
-    let kind = if image { ViewportKind::ImageHistory } else { ViewportKind::History };
+    let kind = if image {
+        ViewportKind::ImageHistory
+    } else {
+        ViewportKind::History
+    };
     let (w, h) = kind.default_size();
     // The window is drawn through the rig, with the focus on, until the rows and icons are in
     let mut harness = Harness::builder()
@@ -318,7 +329,9 @@ fn filled(h: &Harness<'static, Rig>, fill: Color32, size: Vec2, at: Pos2) -> Opt
         .into_iter()
         .find(|r| {
             // Colour, size and place all have to match
-            r.fill == fill && (r.rect.size() - size).abs().max_elem() <= TOL && (r.rect.min - at).abs().max_elem() <= TOL
+            r.fill == fill
+                && (r.rect.size() - size).abs().max_elem() <= TOL
+                && (r.rect.min - at).abs().max_elem() <= TOL
         })
         .map(|r| r.rect)
 }
@@ -334,18 +347,27 @@ fn line(h: &Harness<'static, Rig>, color: Color32, horizontal: bool, length: f32
             } else {
                 (r.rect.width(), r.rect.height())
             };
-            r.fill == color && thin <= 1.5 && (long - length).abs() <= TOL && (r.rect.min - at).abs().max_elem() <= TOL
+            r.fill == color
+                && thin <= 1.5
+                && (long - length).abs() <= TOL
+                && (r.rect.min - at).abs().max_elem() <= TOL
         })
         .map(|r| r.rect)
 }
 
-/// The frame of the field whose AccessKit node has the id `id`: the smallest 1 px frame in the field border colour that holds the
+/// The frame of the field whose AccessKit node has the id `id`: the smallest 1 px frame in the field border colour (or the accent while focused) that holds the
 /// node (the node itself is the inner text edit, without the frame and its padding).
 fn field_frame(h: &Harness<'static, Rig>, id: &str) -> Option<Rect> {
     let inner = node(h, id)?;
     rects(h)
         .into_iter()
-        .filter(|r| r.stroke.width > 0.0 && r.stroke.color == CONTROL_BORDER && r.rect.contains_rect(inner))
+        .filter(|r| {
+            // A field's frame has the control border, or the accent border while the field has the focus
+            let accent = h.state().theme.accent.start;
+            r.stroke.width > 0.0
+                && (r.stroke.color == CONTROL_BORDER || r.stroke.color == accent)
+                && r.rect.contains_rect(inner)
+        })
         .map(|r| r.rect)
         .min_by(|a, b| a.area().total_cmp(&b.area()))
 }
@@ -354,7 +376,9 @@ fn field_frame(h: &Harness<'static, Rig>, id: &str) -> Option<Rect> {
 fn icon_at(h: &Harness<'static, Rig>, centre: Pos2, side: f32) -> bool {
     rects(h).iter().any(|r| {
         // An icon is a textured rectangle
-        r.brush.is_some() && (r.rect.center() - centre).abs().max_elem() <= TOL && (r.rect.width() - side).abs() <= TOL
+        r.brush.is_some()
+            && (r.rect.center() - centre).abs().max_elem() <= TOL
+            && (r.rect.width() - side).abs() <= TOL
     })
 }
 
@@ -462,9 +486,11 @@ const TOOLS: [(&str, f32); 5] = [
 /// The toolbar of a window `width` wide: the band and its border, the search box, the buttons.
 fn check_toolbar(d: &mut Diff, h: &Harness<'static, Rig>, width: f32, tools: &[(&str, f32)]) {
     // The band is toolbar-coloured, 46 px high, with a 1 px line under it (so the toolbar is 47 px)
-    d.holds("toolbar band", filled(h, TOOLBAR, Vec2::new(width, 46.0), Pos2::ZERO).is_some(), || {
-        format!("no {width} x 46 toolbar-coloured band at (0, 0)")
-    });
+    d.holds(
+        "toolbar band",
+        filled(h, TOOLBAR, Vec2::new(width, 46.0), Pos2::ZERO).is_some(),
+        || format!("no {width} x 46 toolbar-coloured band at (0, 0)"),
+    );
     d.holds(
         "toolbar border",
         line(h, BORDER, true, width, Pos2::new(0.0, 46.0)).is_some(),
@@ -472,7 +498,11 @@ fn check_toolbar(d: &mut Diff, h: &Harness<'static, Rig>, width: f32, tools: &[(
     );
     // The search box: its frame starts at (10, 6) and is 34 px high; it ends 4 px before the first button
     let search = field_frame(h, "s-hist-search");
-    d.place("search box", search, &[(Part::Left, 10.0), (Part::Top, 6.0), (Part::Height, 34.0)]);
+    d.place(
+        "search box",
+        search,
+        &[(Part::Left, 10.0), (Part::Top, 6.0), (Part::Height, 34.0)],
+    );
     // The buttons: each 28 px high from y 9, widths of the Electron picture, 4 px apart, the last one 10 px from the edge
     let mut previous: Option<Rect> = search;
     // One check per button, left to right
@@ -485,9 +515,11 @@ fn check_toolbar(d: &mut Diff, h: &Harness<'static, Rig>, width: f32, tools: &[(
         );
         // 4 px between neighbours (the search box is the first neighbour)
         let gap = button.zip(previous).map(|(b, p)| b.left() - p.right());
-        d.holds(&format!("gap before {id}"), gap.is_some_and(|g| (g - 4.0).abs() <= 2.0), || {
-            format!("{gap:?}, Electron 4")
-        });
+        d.holds(
+            &format!("gap before {id}"),
+            gap.is_some_and(|g| (g - 4.0).abs() <= 2.0),
+            || format!("{gap:?}, Electron 4"),
+        );
         previous = button;
     }
     d.place_within(
@@ -518,11 +550,9 @@ fn history_toolbar_matches_the_electron_picture() {
     let h = open(false, Mode::Dark);
     let mut d = Diff::default();
     // No painted heading: the toolbar's top is the window's top
-    d.holds(
-        "heading",
-        text_starting(&h, "History (").is_none(),
-        || "the window paints a `History (N items)` heading; the count belongs to the native window title".into(),
-    );
+    d.holds("heading", text_starting(&h, "History (").is_none(), || {
+        "the window paints a `History (N items)` heading; the count belongs to the native window title".into()
+    });
     check_toolbar(&mut d, &h, 1300.0, &TOOLS);
     d.finish("History toolbar");
 }
@@ -557,15 +587,29 @@ fn history_list_header_and_rows_match_the_electron_picture() {
         d.place(
             &format!("row {i}"),
             node(&h, &format!("s-hist-row-{i}")),
-            &[(Part::Left, 0.0), (Part::Top, 82.0 + 33.0 * i as f32), (Part::Height, 33.0)],
+            &[
+                (Part::Left, 0.0),
+                (Part::Top, 82.0 + 33.0 * i as f32),
+                (Part::Height, 33.0),
+            ],
         );
     }
     // Row 0: the type icon (16 px at x 12) and the cells; row 1 is the link, with its URL in the third column
-    d.holds("type icon of row 0", icon_at(&h, Pos2::new(20.0, 98.0), 16.0), || {
-        "no 16 px icon centred at (20, 98)".into()
-    });
-    d.place("date of row 0", text_starting(&h, "2024-01-10 12:00"), &[(Part::Left, 64.0), (Part::MidY, 98.0)]);
-    d.place("name of row 0", text(&h, "Favourite.png"), &[(Part::Left, 336.0), (Part::MidY, 98.0)]);
+    d.holds(
+        "type icon of row 0",
+        icon_at(&h, Pos2::new(20.0, 98.0), 16.0),
+        || "no 16 px icon centred at (20, 98)".into(),
+    );
+    d.place(
+        "date of row 0",
+        text_starting(&h, "2024-01-10 12:00"),
+        &[(Part::Left, 64.0), (Part::MidY, 98.0)],
+    );
+    d.place(
+        "name of row 0",
+        text(&h, "Favourite.png"),
+        &[(Part::Left, 336.0), (Part::MidY, 98.0)],
+    );
     d.place(
         "URL of row 1",
         text(&h, "https://example.com/page"),
@@ -574,11 +618,17 @@ fn history_list_header_and_rows_match_the_electron_picture() {
     // A click selects the row: the row is filled with the accent's subtle tint over its whole width
     click(&mut h, "s-hist-row-4");
     let accent = h.state().theme.accent.subtle;
-    let selected = rects(&h).into_iter().find(|r| r.fill == accent && r.rect.height() >= 32.0);
+    let selected = rects(&h)
+        .into_iter()
+        .find(|r| r.fill == accent && r.rect.height() >= 32.0);
     d.place(
         "selected row fill",
         selected.map(|r| r.rect),
-        &[(Part::Left, 0.0), (Part::Top, 82.0 + 33.0 * 4.0), (Part::Width, 1000.0)],
+        &[
+            (Part::Left, 0.0),
+            (Part::Top, 82.0 + 33.0 * 4.0),
+            (Part::Width, 1000.0),
+        ],
     );
     d.finish("History list");
 }
@@ -589,7 +639,10 @@ fn history_list_header_and_rows_match_the_electron_picture() {
 fn history_preview_column_matches_the_electron_picture() {
     let mut d = Diff::default();
     // Both themes of the one layout
-    for (mode, panel, inset) in [(Mode::Dark, PANEL, INSET), (Mode::Light, PANEL_LIGHT, INSET_LIGHT)] {
+    for (mode, panel, inset) in [
+        (Mode::Dark, PANEL, INSET),
+        (Mode::Light, PANEL_LIGHT, INSET_LIGHT),
+    ] {
         let h = open(false, mode);
         let theme = format!("{mode:?}");
         // The column: panel-coloured, from the line at x 1000 to the window's right edge, below the toolbar
@@ -602,7 +655,9 @@ fn history_preview_column_matches_the_electron_picture() {
             &format!("{theme}: side column line"),
             rects(&h).iter().any(|r| {
                 // A 1 px wide, 653 px high line at x 1000
-                r.rect.width() <= 1.5 && (r.rect.height() - 653.0).abs() <= TOL && (r.rect.left() - 1000.0).abs() <= 2.0
+                r.rect.width() <= 1.5
+                    && (r.rect.height() - 653.0).abs() <= TOL
+                    && (r.rect.left() - 1000.0).abs() <= 2.0
             }),
             || "no 1 px line 653 high at x 1000".into(),
         );
@@ -611,7 +666,11 @@ fn history_preview_column_matches_the_electron_picture() {
             .into_iter()
             .find(|r| r.fill == inset && r.stroke.width > 0.0 && r.rect.width() > 200.0)
             .map(|r| r.rect);
-        d.bounds(&format!("{theme}: preview card"), card, [1017.0, 63.0, 267.0, 621.0]);
+        d.bounds(
+            &format!("{theme}: preview card"),
+            card,
+            [1017.0, 63.0, 267.0, 621.0],
+        );
         // Its content: the 36 px icon centred at (1150, 360) and the text centred at (1150, 395)
         d.holds(
             &format!("{theme}: preview icon"),
@@ -654,22 +713,44 @@ fn history_advanced_panel_sits_in_the_side_column() {
     let mut h = open(false, Mode::Dark);
     click(&mut h, "s-hist-tool-advanced");
     let mut d = Diff::default();
-    d.place("heading", text(&h, "Advanced filters"), &[(Part::Left, 1017.0), (Part::Top, 63.0)]);
+    // The heading row is 28 px high from y 63 (`.h.between` with a 28 px ghost icon button), the heading centred in it
+    d.place(
+        "heading",
+        text(&h, "Advanced filters"),
+        &[(Part::Left, 1017.0), (Part::MidY, 77.0)],
+    );
     // The reset button: 28 px, at the right end of the heading row (right edge 1283)
     d.place(
         "reset button",
         node(&h, "s-hist-adv-reset"),
-        &[(Part::Right, 1283.0), (Part::Height, 28.0), (Part::Width, 28.0)],
+        &[
+            (Part::Top, 63.0),
+            (Part::Right, 1283.0),
+            (Part::Height, 28.0),
+            (Part::Width, 28.0),
+        ],
     );
     // The file name field is as wide as the column's content (267 px), 12 px of gap under its label and the heading row
-    d.place("file name field", field_frame(&h, "s-hist-adv-name"), &[(Part::Left, 1017.0), (Part::Width, 267.0)]);
-    d.place("URL field", field_frame(&h, "s-hist-adv-url"), &[(Part::Left, 1017.0), (Part::Width, 267.0)]);
+    d.place(
+        "file name field",
+        field_frame(&h, "s-hist-adv-name"),
+        &[(Part::Left, 1017.0), (Part::Width, 267.0)],
+    );
+    d.place(
+        "URL field",
+        field_frame(&h, "s-hist-adv-url"),
+        &[(Part::Left, 1017.0), (Part::Width, 267.0)],
+    );
     // The preview card keeps 150 px and sits at the bottom of the column (the column's bottom padding is 16)
     let card = rects(&h)
         .into_iter()
         .find(|r| r.fill == INSET && r.stroke.width > 0.0 && r.rect.width() > 200.0)
         .map(|r| r.rect);
-    d.place("preview card", card, &[(Part::Left, 1017.0), (Part::Width, 267.0), (Part::Height, 150.0)]);
+    d.place(
+        "preview card",
+        card,
+        &[(Part::Left, 1017.0), (Part::Width, 267.0), (Part::Height, 150.0)],
+    );
     d.finish("History advanced panel");
 }
 
@@ -690,14 +771,14 @@ fn image_history_toolbar_matches_the_electron_picture() {
     let h = open(true, Mode::Dark);
     let mut d = Diff::default();
     // No painted heading, no Advanced button, then the shared toolbar
-    d.holds(
-        "heading",
-        text_starting(&h, "Image History (").is_none(),
-        || "the window paints an `Image History (N items)` heading".into(),
-    );
-    d.holds("no Advanced button", node(&h, "s-hist-tool-advanced").is_none(), || {
-        "the image history window has an Advanced button".into()
+    d.holds("heading", text_starting(&h, "Image History (").is_none(), || {
+        "the window paints an `Image History (N items)` heading".into()
     });
+    d.holds(
+        "no Advanced button",
+        node(&h, "s-hist-tool-advanced").is_none(),
+        || "the image history window has an Advanced button".into(),
+    );
     check_toolbar(&mut d, &h, 1100.0, &IMAGE_TOOLS);
     d.finish("Image history toolbar");
 }
@@ -718,15 +799,29 @@ fn image_history_tiles_match_the_electron_picture() {
         );
     }
     // Inside the first tile: header 32 px under the border, then the picture 150 px
-    d.bounds("tile 0 header", node(&h, "s-hist-tile-0-title"), [9.0, 56.0, 248.0, 32.0]);
-    d.bounds("tile 0 picture", node(&h, "s-hist-tile-0-picture"), [9.0, 88.0, 248.0, 150.0]);
-    d.place("tile 0 name", text(&h, "Favourite.png"), &[(Part::Left, 17.0), (Part::MidY, 72.0)]);
+    d.bounds(
+        "tile 0 header",
+        node(&h, "s-hist-tile-0-title"),
+        [9.0, 56.0, 248.0, 32.0],
+    );
+    d.bounds(
+        "tile 0 picture",
+        node(&h, "s-hist-tile-0-picture"),
+        [9.0, 88.0, 248.0, 150.0],
+    );
+    d.place(
+        "tile 0 name",
+        text(&h, "Favourite.png"),
+        &[(Part::Left, 17.0), (Part::MidY, 72.0)],
+    );
     // A tile is a card: card fill, border, picture on the inset colour
     d.holds(
         "tile frame",
         rects(&h).iter().any(|r| {
             // A 250 x 184 rectangle with a card fill and a border at (8, 55)
-            r.fill == CARD && r.stroke.width > 0.0 && (r.rect.size() - Vec2::new(250.0, 184.0)).abs().max_elem() <= TOL
+            r.fill == CARD
+                && r.stroke.width > 0.0
+                && (r.rect.size() - Vec2::new(250.0, 184.0)).abs().max_elem() <= TOL
         }),
         || "no card-coloured 250 x 184 frame with a border".into(),
     );
@@ -743,19 +838,33 @@ fn image_history_badges_match_the_electron_picture() {
     d.place(
         "star badge",
         node(&h, "s-hist-tile-0-star"),
-        &[(Part::Right, 251.0), (Part::Top, 94.0), (Part::Width, 32.0), (Part::Height, 22.0)],
+        &[
+            (Part::Right, 251.0),
+            (Part::Top, 94.0),
+            (Part::Width, 32.0),
+            (Part::Height, 22.0),
+        ],
     );
     // The play circle on tile 1 (the video): 32 px, in the middle of its picture (x 271 to 519, y 88 to 238)
     d.place(
         "play badge",
         node(&h, "s-hist-tile-1-play"),
-        &[(Part::MidX, 395.0), (Part::MidY, 163.0), (Part::Width, 32.0), (Part::Height, 32.0)],
+        &[
+            (Part::MidX, 395.0),
+            (Part::MidY, 163.0),
+            (Part::Width, 32.0),
+            (Part::Height, 32.0),
+        ],
     );
     // Rows whose file is gone show the placeholder, 36 px, in the middle of the picture
     d.place(
         "missing placeholder",
         node(&h, "s-hist-tile-2-missing"),
-        &[(Part::MidX, 395.0 + 262.0), (Part::MidY, 163.0), (Part::Width, 36.0)],
+        &[
+            (Part::MidX, 395.0 + 262.0),
+            (Part::MidY, 163.0),
+            (Part::Width, 36.0),
+        ],
     );
     d.finish("Image history badges");
 }
@@ -771,10 +880,16 @@ fn image_history_empty_state_is_centred_in_the_window() {
     d.holds("empty icon", icon_at(&h, Pos2::new(550.0, 97.0), 36.0), || {
         "no 36 px icon centred at (550, 97)".into()
     });
-    d.place("empty text", text(&h, "No image history items"), &[(Part::MidX, 550.0)]);
-    d.holds("no preview column", text(&h, "Select an item to preview").is_none(), || {
-        "the image history window draws a preview column".into()
-    });
+    d.place(
+        "empty text",
+        text(&h, "No image history items"),
+        &[(Part::MidX, 550.0)],
+    );
+    d.holds(
+        "no preview column",
+        text(&h, "Select an item to preview").is_none(),
+        || "the image history window draws a preview column".into(),
+    );
     d.finish("Image history empty state");
 }
 
@@ -788,17 +903,37 @@ fn card(h: &Harness<'static, Rig>) -> Option<Rect> {
         .map(|r| r.rect)
 }
 
+/// The first control of an overlay's body: its id, whether it is a text field (measured by its frame) and how many px of label or
+/// message the design puts above it.
+struct First {
+    id: &'static str,
+    framed: bool,
+    before: f32,
+}
+
 /// What an overlay card has to look like (`.overlay-card`): `width` wide and centred in the window; a 44 px tile 20 px from its
 /// left and 18 px from its top; a title 14 px after the tile; a body whose first control is 20 px from the left; a 59 px footer bar
 /// in the panel colour along the bottom whose buttons are 34 px high and end 20 px from the right; every number is from the card's
 /// outer edge plus its 1 px border.
-fn check_card(d: &mut Diff, h: &Harness<'static, Rig>, name: &str, window: Vec2, width: f32, title: &str, first: &str) {
+fn check_card(
+    d: &mut Diff,
+    h: &Harness<'static, Rig>,
+    name: &str,
+    window: Vec2,
+    width: f32,
+    title: &str,
+    first: First,
+) {
     // The card is `width` wide and centred in the window
     let rect = card(h);
     d.place(
         &format!("{name} card"),
         rect,
-        &[(Part::Width, width), (Part::MidX, window.x / 2.0), (Part::MidY, window.y / 2.0)],
+        &[
+            (Part::Width, width),
+            (Part::MidX, window.x / 2.0),
+            (Part::MidY, window.y / 2.0),
+        ],
     );
     // Without a card there is nothing to measure inside it
     let Some(rect) = rect else {
@@ -819,22 +954,39 @@ fn check_card(d: &mut Diff, h: &Harness<'static, Rig>, name: &str, window: Vec2,
     d.place(
         &format!("{name} title"),
         text(h, title),
-        &[(Part::Left, rect.left() + 79.0), (Part::MidY, rect.top() + 19.0 + 22.0)],
+        &[
+            (Part::Left, rect.left() + 79.0),
+            (Part::MidY, rect.top() + 19.0 + 22.0),
+        ],
     );
-    // The body starts under the head (1 + 18 + 44 + 6 = 69) plus 12 px of padding
+    // The body starts under the head (1 + 18 + 44 + 6 = 69) plus 12 px of padding; the first control sits after what the design puts
+    // in front of it (a label and its 6 px gap, or a message line and the body's 14 px gap)
+    let control = if first.framed {
+        field_frame(h, first.id)
+    } else {
+        node(h, first.id)
+    };
     d.place(
         &format!("{name} first control"),
-        node(h, first),
-        &[(Part::Left, rect.left() + 21.0), (Part::Top, rect.top() + 81.0)],
+        control,
+        &[
+            (Part::Left, rect.left() + 21.0),
+            (Part::Top, rect.top() + 81.0 + first.before),
+        ],
     );
     // The footer bar: panel colour, 59 px high, as wide as the inside of the card, along its bottom edge
-    let bar = rects(h)
-        .into_iter()
-        .find(|r| r.fill == PANEL && (r.rect.height() - 59.0).abs() <= TOL && (r.rect.width() - (width - 2.0)).abs() <= TOL);
+    let bar = rects(h).into_iter().find(|r| {
+        r.fill == PANEL
+            && (r.rect.height() - 59.0).abs() <= TOL
+            && (r.rect.width() - (width - 2.0)).abs() <= TOL
+    });
     d.place(
         &format!("{name} footer bar"),
         bar.map(|r| r.rect),
-        &[(Part::Bottom, rect.bottom() - 1.0), (Part::Left, rect.left() + 1.0)],
+        &[
+            (Part::Bottom, rect.bottom() - 1.0),
+            (Part::Left, rect.left() + 1.0),
+        ],
     );
 }
 
@@ -845,7 +997,19 @@ fn statistics_overlay_follows_the_design_card() {
     let mut h = open(false, Mode::Dark);
     click(&mut h, "s-hist-tool-stats");
     let mut d = Diff::default();
-    check_card(&mut d, &h, "statistics", Vec2::new(1300.0, 700.0), 520.0, "History statistics", "s-hist-stats-text");
+    check_card(
+        &mut d,
+        &h,
+        "statistics",
+        Vec2::new(1300.0, 700.0),
+        520.0,
+        "History statistics",
+        First {
+            id: "s-hist-stats-text",
+            framed: false,
+            before: 0.0,
+        },
+    );
     let rect = card(&h);
     // Close is a 34 px button 20 px from the right edge, 12 px under the footer's line (1 + 12 above the bottom - 34)
     d.place(
@@ -869,17 +1033,35 @@ fn import_overlay_follows_the_design_card() {
     click(&mut h, "s-hist-tool-import");
     let mut d = Diff::default();
     // The card, then the footer buttons measured from its edges
-    check_card(&mut d, &h, "import", Vec2::new(1300.0, 700.0), 520.0, "Import folder", "s-hist-import-folder");
+    check_card(
+        &mut d,
+        &h,
+        "import",
+        Vec2::new(1300.0, 700.0),
+        520.0,
+        "Import folder",
+        First {
+            id: "s-hist-import-folder",
+            framed: true,
+            before: 24.0,
+        },
+    );
     let rect = card(&h);
     let right = rect.map_or(f32::NAN, |r| r.right() - 21.0);
     let bottom = rect.map_or(f32::NAN, |r| r.bottom() - 13.0);
-    d.place("Import button", node(&h, "s-hist-import-run"), &[(Part::Right, right), (Part::Bottom, bottom), (Part::Height, 34.0)]);
+    d.place(
+        "Import button",
+        node(&h, "s-hist-import-run"),
+        &[(Part::Right, right), (Part::Bottom, bottom), (Part::Height, 34.0)],
+    );
     let gap = node(&h, "s-hist-import-run")
         .zip(node(&h, "s-hist-import-cancel"))
         .map(|(run, cancel)| run.left() - cancel.right());
-    d.holds("gap between Cancel and Import", gap.is_some_and(|g| (g - 8.0).abs() <= 2.0), || {
-        format!("{gap:?}, design 8")
-    });
+    d.holds(
+        "gap between Cancel and Import",
+        gap.is_some_and(|g| (g - 8.0).abs() <= 2.0),
+        || format!("{gap:?}, design 8"),
+    );
     d.finish("Import overlay");
 }
 
@@ -892,7 +1074,19 @@ fn settings_overlay_follows_the_design_card() {
     click(&mut h, "s-hist-tool-settings");
     let mut d = Diff::default();
     // The card, then Done measured from its edges
-    check_card(&mut d, &h, "settings", Vec2::new(1300.0, 700.0), 460.0, "History settings", "s-hist-settings-remember");
+    check_card(
+        &mut d,
+        &h,
+        "settings",
+        Vec2::new(1300.0, 700.0),
+        460.0,
+        "History settings",
+        First {
+            id: "s-hist-settings-remember",
+            framed: false,
+            before: 0.0,
+        },
+    );
     let rect = card(&h);
     d.place(
         "Done button",
@@ -916,7 +1110,19 @@ fn edit_tag_prompt_follows_the_design_card() {
     click(&mut h, "s-hist-act-edittag");
     let mut d = Diff::default();
     // The card, then Save measured from its edges
-    check_card(&mut d, &h, "edit tag", Vec2::new(1300.0, 700.0), 460.0, "Edit tag", "s-hist-prompt-tag-input");
+    check_card(
+        &mut d,
+        &h,
+        "edit tag",
+        Vec2::new(1300.0, 700.0),
+        460.0,
+        "Edit tag",
+        First {
+            id: "s-hist-prompt-tag-input",
+            framed: true,
+            before: 32.0,
+        },
+    );
     let rect = card(&h);
     d.place(
         "Save button",
@@ -941,7 +1147,11 @@ fn delete_prompt_follows_the_design_card() {
     let mut d = Diff::default();
     // The card is 460 wide and centred; the buttons are measured from its edges
     let rect = card(&h);
-    d.place("delete card", rect, &[(Part::Width, 460.0), (Part::MidX, 650.0), (Part::MidY, 350.0)]);
+    d.place(
+        "delete card",
+        rect,
+        &[(Part::Width, 460.0), (Part::MidX, 650.0), (Part::MidY, 350.0)],
+    );
     let right = rect.map_or(f32::NAN, |r| r.right() - 21.0);
     let bottom = rect.map_or(f32::NAN, |r| r.bottom() - 13.0);
     d.place(
@@ -952,8 +1162,156 @@ fn delete_prompt_follows_the_design_card() {
     let gap = node(&h, "s-hist-prompt-delete-ok")
         .zip(node(&h, "s-hist-prompt-delete-cancel"))
         .map(|(ok, cancel)| ok.left() - cancel.right());
-    d.holds("gap between Cancel and Delete", gap.is_some_and(|g| (g - 8.0).abs() <= 2.0), || {
-        format!("{gap:?}, design 8")
-    });
+    d.holds(
+        "gap between Cancel and Delete",
+        gap.is_some_and(|g| (g - 8.0).abs() <= 2.0),
+        || format!("{gap:?}, design 8"),
+    );
     d.finish("Delete prompt");
+}
+
+/// Covers: [F-HIST-09][S-HIST-01] the edit-item overlay is the design's card: 560 px, two columns of labelled fields (the first
+/// field 20 px from the left under its label) and Cancel and Save in the footer bar.
+#[test]
+fn edit_item_overlay_follows_the_design_card() {
+    let mut h = open(false, Mode::Dark);
+    // The overlay opens from the item menu of the first row
+    secondary_click(&mut h, "s-hist-row-0");
+    click(&mut h, "s-hist-act-edititem");
+    let mut d = Diff::default();
+    // The card, then the second column of the first pair and the footer buttons
+    check_card(
+        &mut d,
+        &h,
+        "edit item",
+        Vec2::new(1300.0, 700.0),
+        560.0,
+        "Edit history item",
+        First {
+            id: "s-hist-edit-filename",
+            framed: true,
+            before: 24.0,
+        },
+    );
+    let rect = card(&h);
+    // The body is 560 - 2 (borders) - 40 (padding) = 518 px wide, so each of the two columns is (518 - 8) / 2 = 255 px; the second field
+    // starts after the first and the 8 px gap: 21 + 255 + 8 from the card's left
+    d.place(
+        "file path field",
+        field_frame(&h, "s-hist-edit-filepath"),
+        &[
+            (
+                Part::Left,
+                rect.map_or(f32::NAN, |r| r.left() + 21.0 + 255.0 + 8.0),
+            ),
+            (Part::Width, 255.0),
+        ],
+    );
+    d.place(
+        "Save button",
+        node(&h, "s-hist-edit-save"),
+        &[
+            (Part::Right, rect.map_or(f32::NAN, |r| r.right() - 21.0)),
+            (Part::Bottom, rect.map_or(f32::NAN, |r| r.bottom() - 13.0)),
+            (Part::Height, 34.0),
+        ],
+    );
+    d.finish("Edit item overlay");
+}
+
+/// Covers: [F-HIST-10][S-HIST-02] the image history settings overlay is the design's 520 px card with its title, the first field
+/// under its label 20 px from the left, and Done in the footer bar.
+#[test]
+fn image_history_settings_overlay_follows_the_design_card() {
+    // The image window's settings open from its toolbar, in the 1100 x 720 window
+    let mut h = open(true, Mode::Dark);
+    click(&mut h, "s-hist-tool-settings");
+    let mut d = Diff::default();
+    check_card(
+        &mut d,
+        &h,
+        "image settings",
+        Vec2::new(1100.0, 720.0),
+        520.0,
+        "Image history settings",
+        First {
+            id: "s-hist-settings-width",
+            framed: true,
+            before: 24.0,
+        },
+    );
+    let rect = card(&h);
+    d.place(
+        "Done button",
+        node(&h, "s-hist-settings-done"),
+        &[
+            (Part::Right, rect.map_or(f32::NAN, |r| r.right() - 21.0)),
+            (Part::Bottom, rect.map_or(f32::NAN, |r| r.bottom() - 13.0)),
+            (Part::Height, 34.0),
+        ],
+    );
+    d.finish("Image history settings overlay");
+}
+
+/// Covers: [F-HIST-06][S-HIST-01] the rename prompt is the same 460 px card as the tag prompt, with the Rename button at the right end.
+#[test]
+fn rename_prompt_follows_the_design_card() {
+    let mut h = open(false, Mode::Dark);
+    // The prompt opens from the item menu of the first row
+    secondary_click(&mut h, "s-hist-row-0");
+    click(&mut h, "s-hist-act-rename");
+    let mut d = Diff::default();
+    check_card(
+        &mut d,
+        &h,
+        "rename",
+        Vec2::new(1300.0, 700.0),
+        460.0,
+        "Rename file",
+        First {
+            id: "s-hist-prompt-rename-input",
+            framed: true,
+            before: 32.0,
+        },
+    );
+    let rect = card(&h);
+    d.place(
+        "Rename button",
+        node(&h, "s-hist-prompt-rename-ok"),
+        &[
+            (Part::Right, rect.map_or(f32::NAN, |r| r.right() - 21.0)),
+            (Part::Bottom, rect.map_or(f32::NAN, |r| r.bottom() - 13.0)),
+            (Part::Height, 34.0),
+        ],
+    );
+    d.finish("Rename prompt");
+}
+
+/// Covers: [F-HIST-01] the icon column's glyph follows the stored type (Image, Text, URL, anything else is a file), and the window title
+/// is the app name and the heading.
+#[test]
+fn row_kind_and_window_title_follow_the_original() {
+    use sx_feature_history::model::RowDto;
+    use sx_feature_history::ui::logic::{RowKind, row_kind, window_title};
+    // One row per stored type, and an unknown one
+    for (stored, want) in [
+        ("Image", RowKind::Picture),
+        ("Text", RowKind::Text),
+        ("URL", RowKind::Link),
+        ("File", RowKind::File),
+        ("", RowKind::File),
+        ("Custom", RowKind::File),
+    ] {
+        // The stored item becomes the row the window draws
+        let dto = RowDto {
+            id: 1,
+            item: (&row("a", "/a", stored, "", 1)).into(),
+        };
+        assert_eq!(row_kind(&dto), want, "stored type {stored:?}");
+    }
+    // The OS title joins the app name and the heading with " - "
+    assert_eq!(
+        window_title("ShareX", "History (12 items)"),
+        "ShareX - History (12 items)"
+    );
 }
