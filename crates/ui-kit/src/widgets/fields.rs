@@ -201,6 +201,50 @@ pub fn text_area(ui: &mut Ui, theme: &Theme, spec: &TextAreaSpec<'_>, text: &mut
     inner.inner
 }
 
+/// The height the scrolling part of a text area has inside a frame of `frame` outer height: the frame less its two
+/// borders and its vertical padding.
+fn get_area_room(frame: f32) -> f32 {
+    let padding = f32::from(AREA_MARGIN.top) + f32::from(AREA_MARGIN.bottom);
+    (frame - 2.0 - padding).max(1.0)
+}
+
+/// Draws a multi-line text area whose frame is `height` high whatever its text is: the edit fills the frame and the text
+/// scrolls inside it (`TextArea fillMinHeight`). `spec.rows` is not used.
+pub fn text_area_filling(
+    ui: &mut Ui,
+    theme: &Theme,
+    spec: &TextAreaSpec<'_>,
+    height: f32,
+    text: &mut String,
+) -> Response {
+    let room = get_area_room(height);
+    let width = (spec.width - 16.0).max(20.0);
+    let inner = ui.add_enabled_ui(spec.enabled, |ui| {
+        framed(ui, theme, AREA_MARGIN, spec.enabled, false, |ui| {
+            // The scrolling part is exactly as high as the frame leaves room for; the edit is at least as big, so a click
+            // anywhere in the frame lands in it
+            egui::ScrollArea::vertical()
+                .max_height(room)
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    ui.add(
+                        TextEdit::multiline(text)
+                            .frame(egui::Frame::NONE)
+                            .font(get_area_font(spec.mono))
+                            .desired_rows(1)
+                            .desired_width(width)
+                            .min_size(Vec2::new(width, room))
+                            .interactive(!spec.read_only)
+                            .hint_text(get_hint(theme, spec.hint)),
+                    )
+                })
+                .inner
+        })
+    });
+    publish_text(ui, &inner, spec.id, spec.label);
+    inner.inner
+}
+
 /// The font of a text area.
 fn get_area_font(mono: bool) -> FontId {
     // Logs and JSON read better in the code face

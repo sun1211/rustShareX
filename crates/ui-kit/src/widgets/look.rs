@@ -312,6 +312,37 @@ pub fn get_tab_look(theme: &Theme, selected: bool, i: Interaction) -> TabLook {
     }
 }
 
+/// Colours of one segment of a segmented control (`.seg > span`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SegmentLook {
+    /// Label colour.
+    pub text: Color32,
+    /// Background of the segment (the selected one is raised).
+    pub fill: Color32,
+}
+
+/// Colours of a segment: the selected one is raised with the primary text, the others show secondary text that
+/// brightens under the pointer, and a disabled segment fades.
+pub fn get_segment_look(theme: &Theme, selected: bool, i: Interaction) -> SegmentLook {
+    let p = theme.palette();
+    // `.seg > span.on { background: bg-elevated }`, the rest has none
+    let fill = if selected {
+        p.bg_elevated
+    } else {
+        Color32::TRANSPARENT
+    };
+    // Primary text for the selected segment and for a hovered one, secondary otherwise
+    let text = if selected || (i.hovered && i.enabled) {
+        p.text
+    } else {
+        p.text_secondary
+    };
+    SegmentLook {
+        text: get_dimmed(text, i.enabled),
+        fill,
+    }
+}
+
 /// Colours of a slider.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SliderLook {

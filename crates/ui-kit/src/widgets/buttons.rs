@@ -1,0 +1,211 @@
+//! Buttons that carry more than a label: an icon in front, a key cap behind and a height of their own (`.btn.sm`,
+//! `.btn .kbd`, `.btn` with an `.ic`). The plain [`super::button`] stays the label-only control.
+
+use super::look::{self, ButtonVariant};
+use super::surfaces::kbd;
+use crate::a11y;
+use crate::icons::Icon;
+use crate::theme::Theme;
+use crate::theme::generated::{H_SM, ICON_MD, SPACE_4, SPACE_6, SPACE_8, SPACE_10, SPACE_12};
+use egui::{
+    Color32, FontId, Pos2, Rect, Response, Stroke, StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, accesskit,
+};
+
+/// Height of a key cap (`.kbd`).
+const CAP_HEIGHT: f32 = 20.0;
+
+/// A button with an optional icon and key cap.
+#[derive(Debug, Clone, Copy)]
+pub struct ButtonSpec<'a> {
+    /// Stable `s-…` id.
+    pub id: &'a str,
+    /// Visible text and accessible name.
+    pub label: &'a str,
+    /// Glyph in front of the label.
+    pub icon: Option<Icon>,
+    /// Key cap after the label (`Enter`).
+    pub hint: Option<&'a str>,
+    /// Look variant.
+    pub variant: ButtonVariant,
+    /// The accent fill (the primary button).
+    pub active: bool,
+    /// Whether it reacts.
+    pub enabled: bool,
+    /// Height in points: the control height, or the small one (`.btn.sm`).
+    pub height: f32,
+}
+
+/// Font, side padding and gap of a button of `height`: the small button uses 12 px text, 10 px sides and a 6 px gap
+/// (`.btn.sm`), the others 13 px, 12 px and 8 px.
+fn get_metrics(height: f32) -> (f32, f32, f32) {
+    // `.btn.sm` is the only variant with its own numbers
+    if height <= H_SM {
+        (12.0, SPACE_10, SPACE_6)
+    } else {
+        (13.0, SPACE_12, SPACE_8)
+    }
+}
+
+/// Where the parts of a button sit, measured from its left edge, and how wide it is.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Parts {
+    /// Left of the icon.
+    icon_x: f32,
+    /// Left of the label.
+    label_x: f32,
+    /// Left of the key cap.
+    cap_x: f32,
+    /// Whole width.
+    width: f32,
+}
+
+/// The parts of a button from the widths of its label and key cap (`None` without one) and whether it has an icon.
+fn get_parts(label: f32, cap: Option<f32>, has_icon: bool, pad: f32, gap: f32) -> Parts {
+    let icon_x = pad;
+    // The label follows the icon and its gap, or starts at the padding
+    let label_x = pad + if has_icon { ICON_MD + gap } else { 0.0 };
+    // The cap follows the label with `.btn .kbd { margin-left: 4px }` on top of the gap
+    let cap_x = label_x + label + gap + SPACE_4;
+    // Without a cap the button ends after the label
+    let end = match cap {
+        Some(width) => cap_x + width,
+        None => label_x + label,
+    };
+    Parts {
+        icon_x,
+        label_x,
+        cap_x,
+        width: end + pad,
+    }
+}
+
+/// The width of a key cap holding text `text` wide (`.kbd { padding: 0 6px }`).
+fn get_cap_width(text: f32) -> f32 {
+    text + 2.0 * SPACE_6
+}
+
+/// The laid-out label and key cap of a button, the key cap's width when there is one, and where every part goes.
+struct Measured {
+    /// The label.
+    label: std::sync::Arc<egui::Galley>,
+    /// The key cap's width, `None` without a cap.
+    cap_width: Option<f32>,
+    /// Where the parts of the button go.
+    parts: Parts,
+}
+
+/// Measures the parts of a button.
+fn measure(ui: &Ui, spec: &ButtonSpec<'_>) -> Measured {
+    let (font, pad, gap) = get_metrics(spec.height);
+    // Measure the label and the cap first so the button hugs both
+    let label = ui.painter().layout_no_wrap(
+        spec.label.to_owned(),
+        FontId::proportional(font),
+        Color32::PLACEHOLDER,
+    );
+    let cap_text = spec.hint.unwrap_or_default().to_owned();
+    let cap = ui
+        .painter()
+        .layout_no_wrap(cap_text, FontId::proportional(12.0), Color32::PLACEHOLDER);
+    let cap_width = spec.hint.map(|_| get_cap_width(cap.size().x));
+    let parts = get_parts(label.size().x, cap_width, spec.icon.is_some(), pad, gap);
+    Measured {
+        label,
+        cap_width,
+        parts,
+    }
+}
+
+/// The width a button with this spec has, for laying a row of them out before they are drawn.
+pub fn measure_button_ex(ui: &Ui, spec: &ButtonSpec<'_>) -> f32 {
+    measure(ui, spec).parts.width
+}
+
+/// Draws a button with its icon and key cap and returns its response.
+pub fn button_ex(ui: &mut Ui, theme: &Theme, spec: &ButtonSpec<'_>) -> Response {
+    let Measured {
+        label,
+        cap_width,
+        parts,
+    } = measure(ui, spec);
+    let (rect, response) =
+        ui.allocate_exact_size(Vec2::new(parts.width, spec.height), look::get_sense(spec.enabled));
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Button, spec.enabled, spec.label));
+    let look = look::get_button_look(
+        theme,
+        spec.variant,
+        spec.active,
+        look::get_interaction(&response, spec.enabled),
+    );
+    // Background and border, then the icon, the label and the cap
+    ui.painter().rect(
+        rect,
+        look::get_radius(),
+        look.fill,
+        Stroke::new(1.0, look.border),
+        StrokeKind::Inside,
+    );
+    let middle = rect.center().y;
+    spec.icon.iter().for_each(|icon| {
+        let glyph = Rect::from_center_size(
+            Pos2::new(rect.left() + parts.icon_x + ICON_MD / 2.0, middle),
+            Vec2::splat(ICON_MD),
+        );
+        icon.image(ICON_MD).tint(look.text).paint_at(ui, glyph);
+    });
+    ui.painter().galley(
+        Pos2::new(rect.left() + parts.label_x, middle - label.size().y / 2.0),
+        label,
+        look.text,
+    );
+    spec.hint.iter().for_each(|text| {
+        // The cap is a `kbd` of the kit, put at its place inside the button
+        let at = Rect::from_min_size(
+            Pos2::new(rect.left() + parts.cap_x, middle - CAP_HEIGHT / 2.0),
+            Vec2::new(cap_width.unwrap_or_default(), CAP_HEIGHT),
+        );
+        let mut child = ui.new_child(UiBuilder::new().max_rect(at));
+        kbd(&mut child, theme, text);
+    });
+    // Focus ring, then the stable id
+    ui.painter().rect_stroke(
+        rect.expand(2.0),
+        look::get_radius(),
+        look.focus,
+        StrokeKind::Outside,
+    );
+    a11y::annotate(ui.ctx(), &response, spec.id);
+    response
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Covers: [F3] A button with an icon, a label and a key cap lays them out in that order with the gaps of `.btn`.
+    #[test]
+    fn the_parts_follow_each_other_with_the_button_gap() {
+        // 12 px padding, 8 px gap, a 16 px icon, a 50 px label and a 30 px cap
+        let parts = get_parts(50.0, Some(30.0), true, 12.0, 8.0);
+        assert_eq!(parts.icon_x, 12.0);
+        assert_eq!(parts.label_x, 12.0 + 16.0 + 8.0);
+        // The cap starts after the label, the gap and the 4 px margin of `.btn .kbd`
+        assert_eq!(parts.cap_x, 36.0 + 50.0 + 8.0 + 4.0);
+        assert_eq!(parts.width, parts.cap_x + 30.0 + 12.0);
+    }
+
+    /// Covers: [F3] Without an icon and a cap the button is its label and the two paddings, like the plain button.
+    #[test]
+    fn a_plain_label_gets_only_the_padding() {
+        let parts = get_parts(50.0, None, false, 12.0, 8.0);
+        assert_eq!(parts.label_x, 12.0);
+        assert_eq!(parts.width, 74.0);
+    }
+
+    /// Covers: [F3] The small button uses the small numbers, the others the control ones.
+    #[test]
+    fn the_small_button_has_its_own_metrics() {
+        assert_eq!(get_metrics(28.0), (12.0, 10.0, 6.0));
+        assert_eq!(get_metrics(34.0), (13.0, 12.0, 8.0));
+    }
+}

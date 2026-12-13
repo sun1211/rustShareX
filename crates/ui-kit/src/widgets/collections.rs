@@ -294,7 +294,7 @@ pub(crate) fn apply_group_keys(
 }
 
 /// Moves the focus to the response at `index` when there is one.
-fn focus_response(responses: &[Response], index: usize) {
+pub(crate) fn focus_response(responses: &[Response], index: usize) {
     // A stale index has nothing to focus
     if let Some(r) = responses.get(index) {
         r.request_focus();
@@ -323,7 +323,7 @@ fn get_list_key(down: bool, up: bool, home: bool, end: bool) -> ListKey {
 }
 
 /// Consumes the list keys while the list owns the focus.
-fn take_list_key(ui: &Ui, active: bool) -> ListKey {
+pub(crate) fn take_list_key(ui: &Ui, active: bool) -> ListKey {
     // Keys of an unfocused list belong to someone else
     if !active {
         return ListKey::Other;
