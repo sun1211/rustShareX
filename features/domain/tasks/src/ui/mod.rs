@@ -6,6 +6,7 @@
 //! the shell (answers go through `tasks.answer`).
 
 pub mod after_upload;
+mod chrome;
 pub mod events;
 pub mod logic;
 pub mod model;

@@ -5,13 +5,17 @@
 //! (`afterUploadSession`). Decisions are in [`view_of`], the drawing is `show_after_upload`, and
 //! [`AfterUploadWindow`] connects them to the shell: it opens for a finished upload whose result asks for the window.
 
+use super::chrome::{
+    BODY_BOTTOM, BODY_GAP, BODY_TOP, HeadSpec, MARGIN, Panes, Tone, get_panes, get_side_width,
+    render_divider, render_dlg_foot, render_dlg_head, render_in,
+};
 use super::logic::file_uri;
 use super::model::PreviewImage;
 use super::render::{Draw, show_preview};
 use super::upload_shell::send_title;
 use crate::model::{TaskRecord, TaskState};
 use crate::pipeline::is_image_file;
-use egui::{Key, RichText, Ui};
+use egui::{Key, Pos2, Rect, RichText, Ui, Vec2};
 use serde_json::json;
 use std::collections::HashSet;
 use sx_contracts::message::MessageArg;
@@ -25,8 +29,11 @@ use sx_tokens::{
     WIKI_IMAGE, WIKI_LINKED_IMAGE, format_upload_info,
 };
 use sx_ui_kit::a11y;
-use sx_ui_kit::theme::Theme;
-use sx_ui_kit::widgets::{ButtonVariant, ListItem, button, list_box};
+use sx_ui_kit::icons::Icon;
+use sx_ui_kit::theme::generated::{H_MD, H_SM};
+use sx_ui_kit::widgets::{
+    ButtonSpec, ButtonVariant, GridListSpec, GridRow, button_ex, grid_list, measure_button_ex,
+};
 
 /// One format of the list: what it is and the text it copies.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -246,83 +253,6 @@ fn wid(parts: &[&str]) -> String {
     a11y::make_id(&all)
 }
 
-/// A button answering `answer`.
-fn render_action(
-    ui: &mut Ui,
-    theme: &Theme,
-    id: &str,
-    label: &str,
-    primary: bool,
-    enabled: bool,
-    answer: AfterUploadAnswer,
-) -> Option<AfterUploadAnswer> {
-    let r = button(
-        ui,
-        theme,
-        &wid(&[id]),
-        label,
-        ButtonVariant::Default,
-        primary,
-        enabled,
-    );
-    r.clicked().then_some(answer)
-}
-
-/// The room the column keeps under the list for the buttons (up to three lines when they wrap), Close and the gaps.
-const FOOTER_RESERVE: f32 = 170.0;
-
-/// The least height the list keeps, however small the window is.
-const MIN_LIST_HEIGHT: f32 = 120.0;
-
-/// The height of the list: what the column has left above its footer, so the buttons and Close stay inside the window
-/// while the list scrolls.
-fn get_list_height(available: f32) -> f32 {
-    (available - FOOTER_RESERVE).max(MIN_LIST_HEIGHT)
-}
-
-/// The list of formats; a click selects, a double click copies. Returns the copied row, if any.
-fn render_rows(
-    ui: &mut Ui,
-    draw: &Draw<'_>,
-    view: &AfterUploadView,
-    state: &mut AfterUploadState,
-) -> Option<usize> {
-    let labels: Vec<String> = view.rows.iter().map(|r| row_label(draw, r)).collect();
-    // An id such as `custom-0` is two words of the widget id (`row-custom-0`)
-    let ids: Vec<String> = view
-        .rows
-        .iter()
-        .map(|r| wid(&std::iter::once("row").chain(r.id.split('-')).collect::<Vec<_>>()))
-        .collect();
-    let items: Vec<ListItem<'_>> = labels
-        .iter()
-        .zip(&ids)
-        .map(|(label, id)| ListItem { id, label })
-        .collect();
-    // The list scrolls inside the room above the footer
-    let shown = egui::ScrollArea::vertical()
-        .max_height(get_list_height(ui.available_height()))
-        .auto_shrink([false, true])
-        .show(ui, |ui| {
-            list_box(
-                ui,
-                draw.theme,
-                &wid(&["formats"]),
-                &draw.i18n.tr("pipe.afterupload.formats"),
-                &items,
-                Some(state.selected),
-            )
-        });
-    // A click or key moves the selection
-    if let Some(i) = shown.inner {
-        state.selected = i;
-    }
-    // A double click inside the visible list copies the selected row
-    let double = ui.input(|i| i.pointer.button_double_clicked(egui::PointerButton::Primary))
-        && ui.rect_contains_pointer(shown.inner_rect);
-    double.then_some(state.selected)
-}
-
 /// The keys of the window: Enter and Cmd/Ctrl+C copy the selected row, Esc closes.
 fn key_answer(ui: &Ui, view: &AfterUploadView, state: &AfterUploadState) -> Option<AfterUploadAnswer> {
     let copy = view
@@ -342,103 +272,298 @@ fn key_answer(ui: &Ui, view: &AfterUploadView, state: &AfterUploadState) -> Opti
         .or_else(|| (enter || command_c).then_some(copy).flatten())
 }
 
-/// The button row under the list.
-fn render_buttons(
+/// The width of the preview column (`style={{ width: 300 }}`).
+const PREVIEW_COLUMN: f32 = 300.0;
+
+/// The height of the caption line over the list: its 14 px icon.
+const CAPTION_HEIGHT: f32 = 14.0;
+
+/// The height of a small button (`.btn.sm`).
+const BUTTON_HEIGHT: f32 = H_SM;
+
+/// The space between two small buttons, across and down (`.h.g6`).
+const BUTTON_GAP: f32 = 6.0;
+
+/// The room the block of buttons keeps under its last row.
+const BUTTONS_SLACK: f32 = 8.0;
+
+/// Where the blocks of the left column's body go.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Rows {
+    /// The caption line.
+    caption: Rect,
+    /// The framed list.
+    list: Rect,
+    /// The block of small buttons.
+    buttons: Rect,
+}
+
+/// The height of a block of `rows` rows of small buttons.
+fn get_buttons_height(rows: usize) -> f32 {
+    let count = rows.max(1) as f32;
+    count * BUTTON_HEIGHT + (count - 1.0) * BUTTON_GAP + BUTTONS_SLACK
+}
+
+/// How many rows the buttons of these `widths` fill in `available`, wrapping as a flex row does.
+fn get_button_rows(widths: &[f32], available: f32) -> usize {
+    // Walk the buttons, starting a new row where one no longer fits after the others
+    let (rows, _) = widths.iter().fold((1_usize, 0.0_f32), |(rows, used), width| {
+        let after = used + width;
+        // A button that starts the row never wraps; later ones need their gap too
+        let fits = used == 0.0 || after + BUTTON_GAP <= available;
+        // Fits: the row grows by the button and the gap that follows it
+        match fits {
+            true => (rows, after + BUTTON_GAP),
+            false => (rows + 1, width + BUTTON_GAP),
+        }
+    });
+    rows
+}
+
+/// The blocks of a body `body` big whose buttons fill `button_rows` rows: the caption on top, the buttons at the bottom,
+/// the list in between with the body's 14 px gap on both sides.
+fn get_rows(body: Rect, button_rows: usize) -> Rows {
+    let caption = Rect::from_min_size(body.min, Vec2::new(body.width(), CAPTION_HEIGHT));
+    let buttons_top = body.bottom() - get_buttons_height(button_rows);
+    Rows {
+        caption,
+        list: Rect::from_min_max(
+            Pos2::new(body.left(), caption.bottom() + BODY_GAP),
+            Pos2::new(
+                body.right(),
+                (buttons_top - BODY_GAP).max(caption.bottom() + BODY_GAP + 1.0),
+            ),
+        ),
+        buttons: Rect::from_min_max(Pos2::new(body.left(), buttons_top), body.max),
+    }
+}
+
+/// One button of the row under the list and what pressing it answers.
+struct Action {
+    /// The id.
+    id: String,
+    /// The text.
+    label: String,
+    /// The glyph, if the button has one.
+    icon: Option<Icon>,
+    /// The accent fill.
+    primary: bool,
+    /// The height: a small button under the list, a control-high one in the footer.
+    height: f32,
+    /// Whether it reacts.
+    enabled: bool,
+    /// What it answers.
+    answer: AfterUploadAnswer,
+}
+
+impl Action {
+    /// The kit's description of the button.
+    fn spec(&self) -> ButtonSpec<'_> {
+        ButtonSpec {
+            id: &self.id,
+            label: &self.label,
+            icon: self.icon,
+            hint: None,
+            variant: ButtonVariant::Default,
+            active: self.primary,
+            enabled: self.enabled,
+            height: self.height,
+        }
+    }
+}
+
+/// The buttons under the list, in the original's order.
+fn get_actions(draw: &Draw<'_>, view: &AfterUploadView, state: &AfterUploadState) -> Vec<Action> {
+    let t = |key: &str| draw.i18n.tr(key);
+    let selected = view.rows.get(state.selected).map(|r| r.value.clone());
+    let action = |id: &str, key: &str, icon: Icon, enabled: bool, answer: AfterUploadAnswer| Action {
+        id: wid(&[id]),
+        label: t(key),
+        icon: Some(icon),
+        primary: false,
+        height: BUTTON_HEIGHT,
+        enabled,
+        answer,
+    };
+    vec![
+        action(
+            "copy-image",
+            "pipe.afterupload.copy.image",
+            Icon::Image,
+            view.can_copy_image,
+            AfterUploadAnswer::CopyImage,
+        ),
+        // The selected format's copy is the primary button
+        Action {
+            primary: true,
+            ..action(
+                "copy",
+                "pipe.afterupload.copy",
+                Icon::Copy,
+                selected.is_some(),
+                AfterUploadAnswer::Copy(selected.unwrap_or_default()),
+            )
+        },
+        action(
+            "open-link",
+            "pipe.afterupload.open.link",
+            Icon::ExternalLink,
+            view.can_open_link,
+            AfterUploadAnswer::Action("open-url"),
+        ),
+        action(
+            "open-file",
+            "pipe.afterupload.open.file",
+            Icon::File,
+            view.can_open_file,
+            AfterUploadAnswer::Action("open-file"),
+        ),
+        action(
+            "open-folder",
+            "pipe.afterupload.open.folder",
+            Icon::FolderOpen,
+            view.can_open_folder,
+            AfterUploadAnswer::Action("open-folder"),
+        ),
+    ]
+}
+
+/// The caption over the list: the clipboard icon and the upper-case title.
+fn render_caption(ui: &mut Ui, draw: &Draw<'_>) {
+    let tertiary = draw.theme.palette().text_tertiary;
+    // The caption line is as high as its icon, the icon and the text 6 px apart
+    ui.spacing_mut().interact_size.y = CAPTION_HEIGHT;
+    ui.spacing_mut().item_spacing.x = 6.0;
+    ui.horizontal(|ui| {
+        ui.add(Icon::ClipboardList.image(CAPTION_HEIGHT).tint(tertiary));
+        ui.label(
+            RichText::new(draw.i18n.tr("pipe.afterupload.formats").to_uppercase())
+                .size(11.0)
+                .strong()
+                .color(tertiary),
+        );
+    });
+}
+
+/// The list of formats in its frame, `height` high; a click selects, a double click copies. Returns the copied row, if
+/// any.
+fn render_formats(
     ui: &mut Ui,
     draw: &Draw<'_>,
     view: &AfterUploadView,
-    state: &AfterUploadState,
-) -> Vec<Option<AfterUploadAnswer>> {
-    let t = |key: &str| draw.i18n.tr(key);
-    let selected = view.rows.get(state.selected).map(|r| r.value.clone());
-    ui.horizontal_wrapped(|ui| {
-        vec![
-            render_action(
-                ui,
-                draw.theme,
-                "copy-image",
-                &t("pipe.afterupload.copy.image"),
-                false,
-                view.can_copy_image,
-                AfterUploadAnswer::CopyImage,
-            ),
-            render_action(
-                ui,
-                draw.theme,
-                "copy",
-                &t("pipe.afterupload.copy"),
-                true,
-                selected.is_some(),
-                AfterUploadAnswer::Copy(selected.clone().unwrap_or_default()),
-            ),
-            render_action(
-                ui,
-                draw.theme,
-                "open-link",
-                &t("pipe.afterupload.open.link"),
-                false,
-                view.can_open_link,
-                AfterUploadAnswer::Action("open-url"),
-            ),
-            render_action(
-                ui,
-                draw.theme,
-                "open-file",
-                &t("pipe.afterupload.open.file"),
-                false,
-                view.can_open_file,
-                AfterUploadAnswer::Action("open-file"),
-            ),
-            render_action(
-                ui,
-                draw.theme,
-                "open-folder",
-                &t("pipe.afterupload.open.folder"),
-                false,
-                view.can_open_folder,
-                AfterUploadAnswer::Action("open-folder"),
-            ),
-        ]
-    })
-    .inner
+    state: &mut AfterUploadState,
+    height: f32,
+) -> Option<usize> {
+    // An id such as `custom-0` is two words of the widget id (`row-custom-0`)
+    let ids: Vec<String> = view
+        .rows
+        .iter()
+        .map(|r| wid(&std::iter::once("row").chain(r.id.split('-')).collect::<Vec<_>>()))
+        .collect();
+    let labels: Vec<String> = view.rows.iter().map(|r| row_label(draw, r)).collect();
+    let names: Vec<String> = view.rows.iter().map(|r| row_description(draw, r)).collect();
+    let badges: Vec<String> = view
+        .rows
+        .iter()
+        .map(|r| draw.i18n.tr(&group_key(r.group)))
+        .collect();
+    let rows: Vec<GridRow<'_>> = view
+        .rows
+        .iter()
+        .enumerate()
+        .map(|(i, r)| GridRow {
+            id: &ids[i],
+            label: &labels[i],
+            badge: &badges[i],
+            name: &names[i],
+            value: &r.value,
+        })
+        .collect();
+    let spec = GridListSpec {
+        id: &wid(&["formats"]),
+        label: &draw.i18n.tr("pipe.afterupload.formats"),
+        rows: &rows,
+        selected: Some(state.selected),
+        height,
+    };
+    let out = grid_list(ui, draw.theme, &spec);
+    // A click or key moves the selection; a double click copies the row it landed on
+    out.selected.iter().for_each(|i| state.selected = *i);
+    out.opened
 }
 
-/// The left column: heading, the formats, the buttons and Close.
+/// A button answering its action.
+fn render_action(ui: &mut Ui, draw: &Draw<'_>, action: &Action) -> Option<AfterUploadAnswer> {
+    let response = button_ex(ui, draw.theme, &action.spec());
+    response.clicked().then(|| action.answer.clone())
+}
+
+/// The small buttons under the list; they wrap onto the next line when the column is too narrow.
+fn render_buttons(ui: &mut Ui, draw: &Draw<'_>, actions: &[Action]) -> Vec<Option<AfterUploadAnswer>> {
+    // Rows of the buttons' own height, 6 px apart both ways
+    ui.spacing_mut().interact_size.y = BUTTON_HEIGHT;
+    ui.spacing_mut().item_spacing = Vec2::splat(BUTTON_GAP);
+    ui.horizontal_wrapped(|ui| actions.iter().map(|a| render_action(ui, draw, a)).collect())
+        .inner
+}
+
+/// The footer bar: Close at the right end.
+fn render_foot(ui: &mut Ui, draw: &Draw<'_>, bar: Rect) -> Option<AfterUploadAnswer> {
+    render_dlg_foot(ui, draw, bar, |row| {
+        render_action(
+            row,
+            draw,
+            &Action {
+                id: wid(&["close"]),
+                label: draw.i18n.tr("pipe.afterupload.close"),
+                icon: None,
+                primary: false,
+                height: H_MD,
+                enabled: true,
+                answer: AfterUploadAnswer::Close,
+            },
+        )
+    })
+}
+
+/// The left column: head, caption, the formats, the buttons and the footer with Close.
 fn render_left(
     ui: &mut Ui,
     draw: &Draw<'_>,
     view: &AfterUploadView,
     state: &mut AfterUploadState,
+    panes: &Panes,
 ) -> Vec<Option<AfterUploadAnswer>> {
-    // The left column shows the heading, the result text, the format list and the buttons
-    let p = draw.theme.palette();
-    ui.label(
-        RichText::new(draw.i18n.tr("pipe.afterupload.heading"))
-            .strong()
-            .size(16.0)
-            .color(p.text),
+    // Steps: the head, then the body blocks in their rectangles, then the footer
+    let head = HeadSpec {
+        icon: Icon::CircleCheck,
+        tone: Tone::Success,
+        title: &draw.i18n.tr("pipe.afterupload.heading"),
+        subtitle: &view.result_text,
+        mono: true,
+        panel: true,
+    };
+    let bottom = render_dlg_head(ui, draw, panes.side, &head);
+    let body = Rect::from_min_max(
+        Pos2::new(panes.side.left() + MARGIN, bottom + BODY_TOP),
+        Pos2::new(panes.side.right() - MARGIN, panes.foot.top() - BODY_BOTTOM),
     );
-    ui.label(
-        RichText::new(&view.result_text)
-            .monospace()
-            .color(p.text_secondary),
-    );
-    ui.add_space(8.0);
-    ui.label(RichText::new(draw.i18n.tr("pipe.afterupload.formats")).color(p.text_secondary));
-    let double = render_rows(ui, draw, view, state);
-    let mut answers = render_buttons(ui, draw, view, state);
-    ui.add_space(8.0);
-    answers.push(render_action(
-        ui,
-        draw.theme,
-        "close",
-        &draw.i18n.tr("pipe.afterupload.close"),
-        false,
-        true,
-        AfterUploadAnswer::Close,
-    ));
+    let actions = get_actions(draw, view, state);
+    let widths: Vec<f32> = actions.iter().map(|a| measure_button_ex(ui, &a.spec())).collect();
+    let rows = get_rows(body, get_button_rows(&widths, body.width()));
+    render_in(ui, rows.caption, "afterupload-caption", |ui| {
+        render_caption(ui, draw)
+    });
+    let copied = render_in(ui, rows.list, "afterupload-list", |ui| {
+        render_formats(ui, draw, view, state, rows.list.height())
+    });
+    let mut answers = render_in(ui, rows.buttons, "afterupload-buttons", |ui| {
+        render_buttons(ui, draw, &actions)
+    });
+    answers.push(render_foot(ui, draw, panes.foot));
+    // A double click copies its row
     answers.push(
-        double
+        copied
             .and_then(|i| view.rows.get(i))
             .map(|r| AfterUploadAnswer::Copy(r.value.clone())),
     );
@@ -446,10 +571,12 @@ fn render_left(
 }
 
 /// The right column: the picture, or the text that there is none.
-fn render_right(ui: &mut Ui, draw: &Draw<'_>, view: &AfterUploadView) {
+fn render_right(ui: &mut Ui, draw: &Draw<'_>, view: &AfterUploadView, rect: Rect) {
     let empty = draw.i18n.tr("pipe.afterupload.no.preview");
     // The preview's own menu is not an answer of this window
-    let _ = show_preview(ui, draw, view.preview.as_ref(), &empty);
+    render_in(ui, rect, "afterupload-preview", |ui| {
+        let _ = show_preview(ui, draw, view.preview.as_ref(), &empty);
+    });
 }
 
 /// Draws the window and returns what the user did this frame.
@@ -461,21 +588,12 @@ pub fn show_after_upload(
 ) -> Option<AfterUploadAnswer> {
     // Keys answer first; otherwise the two columns are drawn and their answers joined
     let keys = key_answer(ui, view, state);
-    let left_width = (ui.available_width() - 316.0).max(240.0);
+    let area = ui.max_rect();
+    let panes = get_panes(area, get_side_width(area.width(), PREVIEW_COLUMN));
     let mut answers = vec![keys];
-    ui.horizontal_top(|ui| {
-        answers.extend(
-            ui.vertical(|ui| {
-                ui.set_width(left_width);
-                render_left(ui, draw, view, state)
-            })
-            .inner,
-        );
-        ui.vertical(|ui| {
-            ui.set_width(300.0);
-            render_right(ui, draw, view);
-        });
-    });
+    answers.extend(render_left(ui, draw, view, state, &panes));
+    render_divider(ui, draw, panes.divider);
+    render_right(ui, draw, view, panes.preview);
     answers.into_iter().flatten().next()
 }
 
