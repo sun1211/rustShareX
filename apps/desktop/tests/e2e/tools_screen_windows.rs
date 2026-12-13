@@ -286,19 +286,62 @@ fn the_ruler_drag_snaps_and_right_click_removes_or_closes() {
     });
 }
 
-/// Covers: [F-APP-12][S-TOOL-25] the highlighter window offers Start; where the OS has no global mouse hook the start fails and says why
+/// The app's own reading of the macOS Input Monitoring grant (the checklist row `permission:input-monitoring`, filled by the
+/// start-up `permissions.refresh` from the same `CGPreflightListenEventAccess` call the mouse hook makes): true when it is
+/// granted, false when it is missing or cannot be verified.
+fn input_monitoring_granted(s: &mut Session) -> Result<bool, String> {
+    // The start-up refresh answers off the command thread, so wait until the row exists
+    wait_for(Duration::from_secs(20), "the Input Monitoring row", || {
+        let state = s.client.call("state.inspect", json!({})).ok()?;
+        let items = state["slices"]["sx_feature_permissions::state::PermissionsState"]["items"].as_array()?;
+        // The row of this permission carries its status as a word
+        let row = items
+            .iter()
+            .find(|i| i["id"].as_str() == Some("permission:input-monitoring"))?;
+        Some(row["status"].as_str() == Some("granted"))
+    })
+}
+
+/// Covers: [F-APP-12][S-TOOL-25] Start asks the OS for the global mouse: with the Input Monitoring grant it runs and Stop
+/// returns to Start, without it the refusal says why (`Permission`) and the button still offers Start
+/// Spec: `$TS cov-a-system-tools.test.ts:108` (Start → "Stop highlighting" → Stop → "Start highlighting") and the original
+/// `MouseHighlighterWindow.Toggle` (message "Could not start mouse highlighting." + " " + the reason). The macOS mouse hook
+/// (D5, `hooks.rs`) refuses with `PlatformError::Permission("input-monitoring")` when the grant is missing.
 #[test]
-fn the_highlighter_window_opens_and_reports_a_refused_start() {
+fn the_highlighter_start_follows_the_input_monitoring_grant() {
     run(|s| {
-        // Scenario: open, press Start; macOS has no global mouse hook in the platform crate yet, so the start is refused
+        // 1. Which branch this machine can show: the app's own reading of the grant
+        let granted = input_monitoring_granted(s)?;
+        // 2. Open the window and press Start
         trigger_job(&mut s.client, "tools_screen.highlighter.open", json!({}))?;
         wait_id(s, HIGHLIGHTER, "s-tool-25")?;
         wait_text(s, HIGHLIGHTER, "mh-toggle", "Start highlighting")?;
         click(&mut s.client, HIGHLIGHTER, "mh-toggle")?;
-        wait_id(s, HIGHLIGHTER, "mh-error")?;
-        let line = text_of(&mut s.client, HIGHLIGHTER, "mh-error");
-        assert!(line.starts_with("Could not start mouse highlighting. "), "{line}");
-        // The button still offers Start
-        wait_text(s, HIGHLIGHTER, "mh-toggle", "Start highlighting")
+        // The two outcomes of the press
+        if granted {
+            // 3a. The hook started: the button offers Stop and no failure line is drawn
+            wait_text(s, HIGHLIGHTER, "mh-toggle", "Stop highlighting")?;
+            assert!(
+                node(&mut s.client, HIGHLIGHTER, "mh-error").is_none(),
+                "a started highlighter shows a failure line"
+            );
+            // 3b. Stop returns the window to its first state
+            click(&mut s.client, HIGHLIGHTER, "mh-toggle")?;
+            wait_text(s, HIGHLIGHTER, "mh-toggle", "Start highlighting")?;
+            assert!(
+                node(&mut s.client, HIGHLIGHTER, "mh-error").is_none(),
+                "Stop left a failure line"
+            );
+        } else {
+            // 3c. The hook was refused: the original's sentence, then the platform's reason for a missing grant
+            wait_id(s, HIGHLIGHTER, "mh-error")?;
+            assert_eq!(
+                text_of(&mut s.client, HIGHLIGHTER, "mh-error"),
+                "Could not start mouse highlighting. permission denied: input-monitoring"
+            );
+            // 3d. The button still offers Start: nothing is running
+            wait_text(s, HIGHLIGHTER, "mh-toggle", "Start highlighting")?;
+        }
+        Ok(())
     });
 }
