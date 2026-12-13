@@ -2125,9 +2125,8 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 | screen picker copies FFFFFF | S-CAP-02 | click on a white pixel copies FFFFFF | pass | not run | not run | 2026-11-29 |
 | ruler measures the stripe and box | S-TOOL-24 | ruler reports stripe and box size | pass | not run | not run | 2026-11-29 |
 | ruler drag, right-click remove and close | S-TOOL-24 | drag measures, right-click removes, Esc closes | pass | not run | not run | 2026-11-29 |
-| highlighter window opens and reports a refused start | S-TOOL-25 | macOS has no global mouse hook: refusal text shown | pass | not run | not run | 2026-11-29 |
+| the highlighter start follows the input monitoring grant | F-APP-12 S-TOOL-25 | The test reads the app's own `permission:input-monitoring` row, then: granted → Start shows "Stop highlighting", no failure line, Stop shows "Start highlighting" again; not granted → the line is exactly "Could not start mouse highlighting. permission denied: input-monitoring" and the button still says Start. One branch runs per machine. 2026-12-13 macOS: the granted branch ran and passed; the refusal branch is NOT VERIFIED (needs a run without the grant). Red check: with the reading flipped the case failed (`Timed out waiting for mh-error`) | pass | not run | not run | 2026-12-13 |
 | the colour picker starts on red and hex fills the boxes | | | pass | not run | not run | 2026-12-11 |
-| the highlighter window opens and reports a refused start | | | pass | not run | not run | 2026-12-11 |
 | the ruler drag snaps and right click removes or closes | | | pass | not run | not run | 2026-12-11 |
 | the ruler measures the stripe and the box | | | pass | not run | not run | 2026-12-11 |
 | the screen picker copies the pixel under the pointer | | | pass | not run | not run | 2026-12-11 |
