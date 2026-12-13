@@ -8,6 +8,7 @@ use super::task_render::{
     set_action, text_commit,
 };
 use super::task_state::{Overlay, TaskAction, TaskState};
+use super::task_toolbar::{render_toolbar_overlay, render_toolbar_row};
 use crate::task::programs::{ProgramError, new_program, validate_program};
 use crate::task::values::parse_list;
 use egui::Ui;
@@ -18,7 +19,7 @@ use sx_sharex_json::{Object, Value};
 use sx_ui_kit::a11y::make_id;
 use sx_ui_kit::widgets::{
     ButtonVariant, DialogButton, DialogSpec, ListItem, MessageDialogSpec, MessageKind, TextFieldSpec,
-    TextKind, ToggleKind, button, dialog, list_box, message_dialog, text_field, toggle,
+    TextKind, ToggleKind, button, dialog, form_row, list_box, message_dialog, text_field, toggle,
 };
 
 /// The editor a custom control names.
@@ -31,6 +32,8 @@ enum Editor<'a> {
     Filters,
     Watch,
     Actions,
+    Toolbar,
+    Sound,
     List(&'a str),
     Color(&'a str),
     Size,
@@ -53,12 +56,14 @@ fn get_editor(editor: &str) -> Editor<'_> {
     match editor {
         "after-capture-flags" => Editor::AfterCapture,
         "after-upload-flags" => Editor::AfterUpload,
-        "name-pattern" | "path:sound" | "path:folder" => Editor::NamePattern,
+        "name-pattern" | "path:folder" => Editor::NamePattern,
+        "path:sound" => Editor::Sound,
         "string-list" => Editor::StringList,
         "notification-buttons" => Editor::Buttons,
         "uploader-filters" => Editor::Filters,
         "watch-folders" => Editor::Watch,
         "actions" => Editor::Actions,
+        "toolbar-customization" => Editor::Toolbar,
         "size" => Editor::Size,
         "region" => Editor::Region,
         _ => Editor::Pending,
@@ -93,6 +98,8 @@ pub fn render_custom_editor(
             enabled,
         )),
         Editor::NamePattern => listed(render_pattern(ui, draw, control, editor, enabled)),
+        Editor::Toolbar => listed(render_toolbar_row(ui, draw, state, control, enabled)),
+        Editor::Sound => listed(render_sound(ui, draw, state, control, enabled)),
         Editor::StringList => listed(render_string_list(ui, draw, control, enabled)),
         Editor::Buttons => listed(render_buttons_row(ui, draw, state, control, enabled)),
         Editor::Filters => render_filters(ui, draw, state, control),
@@ -211,6 +218,48 @@ fn render_pattern(
         render_preview(ui, draw, text.as_deref().unwrap_or(&before));
     }
     text.and_then(|t| set_action(control, Value::from(t)))
+}
+
+/// A sound file row: the label column, then the path box with its Browse… button (`$TS` `renderPath`, `pick: "sound"`).
+fn render_sound(
+    ui: &mut Ui,
+    draw: &TaskDraw<'_>,
+    state: &mut TaskState,
+    control: &Control,
+    enabled: bool,
+) -> Option<TaskAction> {
+    let label = draw.i18n.tr(&control.label_key());
+    // The box and the button share the row
+    form_row(ui, draw.theme, &label, |ui| {
+        let typed = render_pattern(ui, draw, control, "path:sound", enabled);
+        render_browse(ui, draw, state, control, enabled);
+        typed
+    })
+    .inner
+}
+
+/// The Browse… button of a path row: a press asks the window for a file to store under the row's path.
+fn render_browse(ui: &mut Ui, draw: &TaskDraw<'_>, state: &mut TaskState, control: &Control, enabled: bool) {
+    let id = make_id(&["control", control.id, "browse"]);
+    let pressed = button(
+        ui,
+        draw.theme,
+        &id,
+        &draw.i18n.tr("wf-task-browse"),
+        ButtonVariant::Default,
+        false,
+        enabled,
+    )
+    .clicked();
+    // A press files the request the window answers after the frame
+    pressed.then(|| request_pick(ui, state, control));
+}
+
+/// Files a pick request for the row and forgets the text typed before, so the box shows the picked file.
+fn request_pick(ui: &Ui, state: &mut TaskState, control: &Control) {
+    state.pick = control.path.map(str::to_owned);
+    let draft = ui.make_persistent_id((control_id(control), "draft"));
+    ui.data_mut(|d| d.remove_temp::<String>(draft));
 }
 
 /// The live preview under a pattern box.
@@ -413,7 +462,7 @@ fn render_program_checks(ui: &mut Ui, draw: &TaskDraw<'_>, path: &str, rows: &[V
 }
 
 /// A `Set` of a list path.
-fn row_action(path: &str, value: Value) -> TaskAction {
+pub(super) fn row_action(path: &str, value: Value) -> TaskAction {
     TaskAction::Set {
         path: path.to_owned(),
         value,
@@ -738,6 +787,7 @@ pub fn render_overlay(ui: &mut Ui, draw: &TaskDraw<'_>, state: &mut TaskState) -
             selected,
             adding,
         } => render_buttons_overlay(ui, draw, state, (path, draft, selected, adding)),
+        Overlay::Toolbar { path, draft } => render_toolbar_overlay(ui, draw, state, (path, draft)),
         Overlay::Approve { path, list, names } => render_approve(ui, draw, state, (path, list, names)),
     }
 }
@@ -1171,13 +1221,13 @@ fn render_approve(
 }
 
 /// Closes the overlay without a reply.
-fn close_overlay(state: &mut TaskState) -> Vec<TaskAction> {
+pub(super) fn close_overlay(state: &mut TaskState) -> Vec<TaskAction> {
     state.overlay = None;
     Vec::new()
 }
 
 /// Closes the overlay with one reply.
-fn finish_with(state: &mut TaskState, action: TaskAction) -> Vec<TaskAction> {
+pub(super) fn finish_with(state: &mut TaskState, action: TaskAction) -> Vec<TaskAction> {
     state.overlay = None;
     vec![action]
 }

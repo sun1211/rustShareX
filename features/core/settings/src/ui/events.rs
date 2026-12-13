@@ -23,6 +23,11 @@ pub enum Action {
     },
     /// A button asked for the host command of the control (`export-backup`, `reset-settings`, …).
     Run(&'static str),
+    /// A Browse… button asked for a folder to store at the document path; the window asks the host.
+    Browse {
+        /// Dotted document path of the setting the folder goes to.
+        path: String,
+    },
     /// The restart banner's button.
     RestartNow,
     /// The clipboard formats editor was used.
@@ -67,6 +72,8 @@ pub fn action_intent(action: &Action) -> Option<Intent> {
     let (command, params) = match action {
         // The window's own actions (pages, editors) never leave it
         Action::Navigate(_) | Action::Format(_) | Action::Integration { .. } => return None,
+        // A Browse… press is answered by the window's folder dialog, not by a command
+        Action::Browse { .. } => return None,
         Action::Set { path, value } => (
             "settings.set",
             json!({ "section": "application", "path": path, "value": value }),

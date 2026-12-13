@@ -113,6 +113,8 @@ pub struct Control {
     pub hint: bool,
     /// The step of a number box (the window's default when `None`).
     pub step: Option<f64>,
+    /// A button whose card is not built yet names it here and is drawn disabled (`$TS` `pending`).
+    pub pending: Option<&'static str>,
 }
 
 impl Control {
@@ -274,9 +276,10 @@ pub fn control_state(control: &Control, ctx: &Ctx<'_>) -> ControlState {
         // Disabled, naming the cause
         return ControlState::Disabled(Some("set-partial-support"));
     }
-    // An enabling rule that fails greys it out
-    match &control.enabled_when {
-        Some(rule) if !evaluate(rule, ctx.config) => ControlState::Disabled(None),
+    // An enabling rule that fails greys it out; a button whose card is not built yet is greyed out and says so
+    match (&control.enabled_when, control.pending) {
+        (Some(rule), _) if !evaluate(rule, ctx.config) => ControlState::Disabled(None),
+        (_, Some(_)) => ControlState::Disabled(Some("set-not-available-yet")),
         _ => ControlState::Enabled,
     }
 }

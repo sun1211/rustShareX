@@ -17,6 +17,7 @@ use crate::toolbar::{
 use sx_editor_core::{EditorTool, create_toolbar_from_options};
 use sx_kernel::i18n::I18n;
 use sx_raster::RgbaImage;
+use sx_ui_kit::widgets::ToolbarDialogAction;
 
 /// How many emoji cells one frame draws (the full list is searched, the grid shows the first part).
 pub const EMOJI_CELLS: usize = 160;
@@ -154,36 +155,11 @@ pub struct InsertView {
     pub rows: Vec<InsertRow>,
 }
 
-/// One row of the customisation dialog.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CustomRow {
-    /// Item id.
-    pub id: String,
-    /// Resolved name.
-    pub name: String,
-    /// Icon name.
-    pub icon: &'static str,
-    /// Hotkey text.
-    pub hotkey: String,
-    /// The hotkey box records presses.
-    pub hotkey_editable: bool,
-    /// Shown on the toolbar.
-    pub visible: bool,
-    /// The visibility switch works.
-    pub visible_editable: bool,
-    /// Starts a group.
-    pub group: bool,
-    /// Can move up.
-    pub can_up: bool,
-    /// Can move down.
-    pub can_down: bool,
-}
-
 /// The customisation dialog (S-ED-08).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CustomizeView {
     /// One row per item.
-    pub rows: Vec<CustomRow>,
+    pub rows: Vec<sx_editor_core::DraftRow>,
     /// The first hotkey problem.
     pub error: Option<String>,
     /// OK works.
@@ -265,7 +241,7 @@ pub enum BarAction {
     /// The insert dialog was closed.
     InsertClose,
     /// A customisation action.
-    Customize(CustomizeAction),
+    Customize(ToolbarDialogAction),
     /// An action of the Image effects panel or its dialogs.
     Panel(super::panels::PanelAction),
     /// A control of the Background panel.
@@ -291,25 +267,6 @@ pub struct ShadowView {
     pub offset_x: f64,
     /// Vertical offset.
     pub offset_y: f64,
-}
-
-/// An action of the customisation dialog.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum CustomizeAction {
-    /// Visibility of an item.
-    Visible(String),
-    /// Begin-group of an item.
-    Group(String),
-    /// Move the item at an index.
-    Move(usize, isize),
-    /// A key press in an item's hotkey box (code, ctrl, shift, alt, meta).
-    Key(String, String, bool, bool, bool, bool),
-    /// Back to defaults.
-    Reset,
-    /// OK.
-    Save,
-    /// Cancel.
-    Cancel,
 }
 
 /// The groups with `All` first.
@@ -376,25 +333,9 @@ fn insert_view(image: &RgbaImage, i18n: &I18n) -> InsertView {
 
 /// The customisation dialog's view.
 fn customize_view(draft: &Draft, i18n: &I18n) -> CustomizeView {
-    let count = draft.items().len();
+    let name = |id: &str| i18n.tr_or(&format!("editor-tool-{id}"), id);
     CustomizeView {
-        rows: draft
-            .items()
-            .iter()
-            .enumerate()
-            .map(|(index, item)| CustomRow {
-                id: item.id.clone(),
-                name: i18n.tr_or(&format!("editor-tool-{}", item.id), &item.id),
-                icon: crate::toolbar::item_icon(&item.id, item.tool),
-                hotkey: item.hotkey.clone(),
-                hotkey_editable: item.is_hotkey_editable,
-                visible: item.is_visible,
-                visible_editable: item.is_visibility_editable,
-                group: item.begin_group,
-                can_up: index > 0,
-                can_down: index + 1 < count,
-            })
-            .collect(),
+        rows: draft.rows(&name),
         error: draft.error_text(i18n),
         can_save: draft.can_save(),
     }
@@ -609,17 +550,17 @@ fn run_pick_color(state: &mut EditorState, ui: &mut ChromeUi, hex: &str) {
 fn run_customize(
     state: &mut EditorState,
     ui: &mut ChromeUi,
-    action: CustomizeAction,
+    action: ToolbarDialogAction,
     mac: bool,
 ) -> Option<HostCall> {
     // Close paths first: they need the draft by value
     match action {
-        CustomizeAction::Cancel => {
+        ToolbarDialogAction::Cancel => {
             ui.customize = None;
             // `return None;`: decided here
             return None;
         }
-        CustomizeAction::Save => {
+        ToolbarDialogAction::Save => {
             let draft = ui.customize.take()?;
             // A draft with issues stays open
             if !draft.can_save() {
@@ -632,19 +573,26 @@ fn run_customize(
             // `return Some(HostCall::ToolbarSaved(draft.save()));`: decided here
             return Some(HostCall::ToolbarSaved(draft.save()));
         }
-        CustomizeAction::Visible(_)
-        | CustomizeAction::Group(_)
-        | CustomizeAction::Move(..)
-        | CustomizeAction::Key(..)
-        | CustomizeAction::Reset => {}
+        ToolbarDialogAction::Visible(_)
+        | ToolbarDialogAction::Group(_)
+        | ToolbarDialogAction::Move(..)
+        | ToolbarDialogAction::Key { .. }
+        | ToolbarDialogAction::Reset => {}
     }
     let draft = ui.customize.as_mut()?;
     // Edits of the draft
     match action {
-        CustomizeAction::Visible(id) => draft.toggle_visible(&id),
-        CustomizeAction::Group(id) => draft.toggle_group(&id),
-        CustomizeAction::Move(index, delta) => draft.move_item(index, delta),
-        CustomizeAction::Key(id, code, ctrl, shift, alt, meta) => {
+        ToolbarDialogAction::Visible(id) => draft.toggle_visible(&id),
+        ToolbarDialogAction::Group(id) => draft.toggle_group(&id),
+        ToolbarDialogAction::Move(index, delta) => draft.move_item(index, delta),
+        ToolbarDialogAction::Key {
+            id,
+            code,
+            ctrl,
+            shift,
+            alt,
+            meta,
+        } => {
             let event = KeyEvent {
                 code: &code,
                 ctrl,
@@ -654,8 +602,8 @@ fn run_customize(
             };
             draft.record_hotkey(&id, &event, mac);
         }
-        CustomizeAction::Reset => draft.reset(),
-        CustomizeAction::Save | CustomizeAction::Cancel => {}
+        ToolbarDialogAction::Reset => draft.reset(),
+        ToolbarDialogAction::Save | ToolbarDialogAction::Cancel => {}
     }
     None
 }

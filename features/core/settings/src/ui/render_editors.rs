@@ -111,11 +111,41 @@ fn render_preview(ui: &mut Ui, id: &str, text: &str) {
     a11y::annotate(ui.ctx(), &shown, id);
 }
 
-/// The personal folder in use.
+/// The personal folder in use, with Browse… (the existing personal folder dialog does the picking).
 pub fn render_personal_folder(ui: &mut Ui, draw: &Draw<'_>, control: &Control) -> Option<Action> {
     ui.label(draw.i18n.tr(&control.label_key()));
     render_preview(ui, "s-personal-folder-preview", draw.editors.personal);
-    None
+    let browse = render_button(
+        ui,
+        draw,
+        "s-personal-folder-browse",
+        &draw.i18n.tr("set-browse"),
+        false,
+        true,
+    );
+    browse.then_some(Action::Run("change-personal-folder"))
+}
+
+/// The Browse… button of a folder row: a press asks the window for a folder to store under the row's path.
+pub fn render_browse(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    (control, draft): (&Control, egui::Id),
+    enabled: bool,
+) -> Option<Action> {
+    let id = a11y::make_id(&["control", control.id, "browse"]);
+    let pressed = render_button(ui, draw, &id, &draw.i18n.tr("set-browse"), false, enabled);
+    // A press files the request for a folder
+    pressed.then(|| browse_request(ui, (control, draft))).flatten()
+}
+
+/// The request a Browse… press files: the row forgets the text typed before, so it shows the picked folder, and asks
+/// for a folder to store at the row's path.
+fn browse_request(ui: &Ui, (control, draft): (&Control, egui::Id)) -> Option<Action> {
+    ui.data_mut(|d| d.remove_temp::<String>(draft));
+    control.path.map(|path| Action::Browse {
+        path: super::model::document_path(path),
+    })
 }
 
 /// The screenshots folder in use: the custom path, or the default under the personal folder.

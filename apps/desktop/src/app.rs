@@ -254,7 +254,8 @@ pub struct SettingsExtras {
     pub host: Arc<dyn sx_shell::host::AppHost>,
 }
 
-/// Registers the main-window content and the catalogs of the window and the tray, and builds the full tray menu.
+/// Registers the main-window content and the catalogs of the window and the tray, and builds the full tray menu. The
+/// Browse… buttons of the settings windows have no file dialog here; [`install_main_window_with`] gives them one.
 pub fn install_main_window(
     shell: &mut Shell,
     log: &Logger,
@@ -262,6 +263,19 @@ pub fn install_main_window(
     targets: &MenuTargets,
     settings: SettingsExtras,
     files: Files,
+) -> (Vec<TrayMenuItem>, TrayRows) {
+    install_main_window_with(shell, log, capabilities, targets, settings, files, None)
+}
+
+/// [`install_main_window`] with the native pickers the Browse… buttons of the settings and task windows use.
+pub fn install_main_window_with(
+    shell: &mut Shell,
+    log: &Logger,
+    capabilities: &Capabilities,
+    targets: &MenuTargets,
+    settings: SettingsExtras,
+    files: Files,
+    dialogs: Option<Arc<dyn sx_platform::dialogs::Dialogs>>,
 ) -> (Vec<TrayMenuItem>, TrayRows) {
     // A rejected catalog leaves the keys showing as themselves; say so
     for (feature, ftl) in [
@@ -298,9 +312,9 @@ pub fn install_main_window(
     }
     install_state_windows(shell, log);
     install_hotkey_window(shell, log, capabilities);
-    install_task_window(shell, log, capabilities);
+    install_task_window(shell, log, capabilities, dialogs.as_ref());
     install_app_windows(shell, log, &settings.host);
-    install_settings_window(shell, log, capabilities, settings);
+    install_settings_window(shell, log, capabilities, (settings, dialogs.as_ref()));
     let current = menu_settings_of(&shell.dispatcher().view());
     let recent = recent_labels_of(&shell.dispatcher().view());
     tray_menu_for(
@@ -461,35 +475,11 @@ fn install_hotkey_window(shell: &mut Shell, log: &Logger, capabilities: &Capabil
 
 /// Registers the task settings window; its controls follow what this machine supports. The device and OCR lists are
 /// not provided by the host yet, so those combos show their empty-list text.
-fn install_task_window(shell: &mut Shell, log: &Logger, capabilities: &Capabilities) {
-    let capabilities = capabilities.clone();
-    // A control's feature name is a platform feature id; a name nobody knows is treated as unsupported
-    let support = move |name: &str| {
-        // Only a known and supported feature is shown as available
-        match serde_json::from_value::<PlatformFeature>(serde_json::Value::from(name)) {
-            Ok(feature) if capabilities.is_supported(feature) => Support::Yes,
-            _ => Support::No,
-        }
-    };
-    // A duplicate registration is a wiring bug; say so
-    if let Err(error) = shell.windows_mut().register(
-        ViewportKind::TaskSettings,
-        Box::new(TaskSettingsWindow::new(
-            std::env::consts::OS,
-            Box::new(support),
-            Box::new(|_| Vec::new()),
-        )),
-    ) {
-        log.info(&format!("task settings content: {error}"));
-    }
-}
-
-/// Registers the application settings window; its controls follow what this machine supports.
-fn install_settings_window(
+fn install_task_window(
     shell: &mut Shell,
     log: &Logger,
     capabilities: &Capabilities,
-    settings: SettingsExtras,
+    dialogs: Option<&Arc<dyn sx_platform::dialogs::Dialogs>>,
 ) {
     let capabilities = capabilities.clone();
     // A control's feature name is a platform feature id; a name nobody knows is treated as unsupported
@@ -500,16 +490,53 @@ fn install_settings_window(
             _ => Support::No,
         }
     };
+    let window = TaskSettingsWindow::new(std::env::consts::OS, Box::new(support), Box::new(|_| Vec::new()));
+    // The Browse… buttons of the sound rows pick files through the native dialog, when the host has one
+    let window = match dialogs {
+        Some(dialogs) => window.with_dialogs(Arc::clone(dialogs)),
+        None => window,
+    };
     // A duplicate registration is a wiring bug; say so
-    if let Err(error) = shell.windows_mut().register(
-        ViewportKind::Settings,
-        Box::new(
-            SettingsWindow::new(std::env::consts::OS, Box::new(support))
-                .with_integrations(settings.integrations)
-                .with_personal_folder(&settings.personal_folder)
-                .with_checklist(Box::new(ChecklistPanel::default())),
-        ),
-    ) {
+    if let Err(error) = shell
+        .windows_mut()
+        .register(ViewportKind::TaskSettings, Box::new(window))
+    {
+        log.info(&format!("task settings content: {error}"));
+    }
+}
+
+/// Registers the application settings window; its controls follow what this machine supports.
+fn install_settings_window(
+    shell: &mut Shell,
+    log: &Logger,
+    capabilities: &Capabilities,
+    (settings, dialogs): (SettingsExtras, Option<&Arc<dyn sx_platform::dialogs::Dialogs>>),
+) {
+    let capabilities = capabilities.clone();
+    // A control's feature name is a platform feature id; a name nobody knows is treated as unsupported
+    let support = move |name: &str| {
+        // Only a known and supported feature is shown as available
+        match serde_json::from_value::<PlatformFeature>(serde_json::Value::from(name)) {
+            Ok(feature) if capabilities.is_supported(feature) => Support::Yes,
+            _ => Support::No,
+        }
+    };
+    let window = SettingsWindow::new(std::env::consts::OS, Box::new(support))
+        .with_integrations(settings.integrations)
+        .with_personal_folder(&settings.personal_folder)
+        .with_checklist(Box::new(ChecklistPanel::default()));
+    // The Browse… button of the custom screenshots folder picks through the native dialog, when the host has one
+    let window = match dialogs {
+        Some(dialogs) => window.with_host(Arc::new(crate::settings_host::NativeSettingsHost::new(
+            Arc::clone(dialogs),
+        ))),
+        None => window,
+    };
+    // A duplicate registration is a wiring bug; say so
+    if let Err(error) = shell
+        .windows_mut()
+        .register(ViewportKind::Settings, Box::new(window))
+    {
         log.info(&format!("settings content: {error}"));
     }
 }

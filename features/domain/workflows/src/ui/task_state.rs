@@ -40,6 +40,13 @@ pub enum Overlay {
         /// The add menu is open.
         adding: bool,
     },
+    /// S-SET-02d: the toolbar customisation dialog on a draft of the stored toolbar.
+    Toolbar {
+        /// The document path of the toolbar list.
+        path: String,
+        /// The draft items.
+        draft: sx_editor_core::Draft,
+    },
     /// Review RF-24: a new or changed program waits for the user's approval.
     Approve {
         /// The document path of the list.
@@ -64,6 +71,8 @@ pub struct TaskState {
     pub filter_uploader: String,
     /// The extensions box of the filters editor.
     pub filter_extensions: String,
+    /// The path of the setting whose Browse… button was pressed; the window answers it with a file dialog.
+    pub pick: Option<String>,
 }
 
 impl TaskState {

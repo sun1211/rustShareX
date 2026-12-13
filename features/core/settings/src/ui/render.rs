@@ -10,20 +10,24 @@ use super::model::{
 };
 use super::page_icons::get_page_icon;
 use super::render_editors::{
-    EditorsView, render_checklist, render_clipboard_formats, render_integrations, render_personal_folder,
-    render_screenshots_folder, render_size,
+    EditorsView, render_browse, render_checklist, render_clipboard_formats, render_integrations,
+    render_personal_folder, render_screenshots_folder, render_size,
 };
-use egui::Ui;
+use egui::{Color32, Ui};
 use serde_json::Value as Json;
 use sx_kernel::i18n::I18n;
+use sx_settings_model::build::words;
 use sx_sharex_json::Value;
 use sx_ui_kit::a11y;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::widgets::{
-    ButtonVariant, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, TextFieldSpec, TextKind,
-    ToggleKind, TreeNode, button, card, form_row, number_field, page_title, select, settings_nav,
-    settings_navigation, settings_page, text_field, toggle,
+    ButtonVariant, ColorInputSpec, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, TextFieldSpec,
+    TextKind, ToggleKind, TreeNode, button, card, color_input, form_row, logic, number_field, page_title,
+    select, settings_nav, settings_navigation, settings_page, text_field, toggle,
 };
+
+/// The accent shown while no valid `#RRGGBB` is stored (`$TS control-view.tsx` `colorValue`).
+const DEFAULT_ACCENT: Color32 = Color32::from_rgb(0x10, 0x74, 0xC1);
 
 /// What one frame of the window reads.
 pub struct Draw<'a> {
@@ -157,7 +161,8 @@ fn render_control(ui: &mut Ui, draw: &Draw<'_>, control: &Control) -> Vec<Action
         ControlKind::Check { invert } => listed(render_check(ui, draw, control, *invert, enabled)),
         ControlKind::Number { min, max } => listed(render_number(ui, draw, control, (*min, *max), enabled)),
         ControlKind::Text { secret } => listed(render_text(ui, draw, control, *secret, enabled)),
-        ControlKind::Folder | ControlKind::Color => listed(render_text(ui, draw, control, false, enabled)),
+        ControlKind::Folder => render_folder(ui, draw, control, enabled),
+        ControlKind::Color => listed(render_color(ui, draw, control, enabled)),
         ControlKind::Select { options, numeric } => {
             listed(render_select(ui, draw, control, options, *numeric, enabled))
         }
@@ -165,7 +170,7 @@ fn render_control(ui: &mut Ui, draw: &Draw<'_>, control: &Control) -> Vec<Action
         ControlKind::Action { command } => listed(render_action(ui, draw, control, command, enabled)),
         ControlKind::Size => listed(render_size(ui, draw, control)),
         ControlKind::Custom { editor } => render_custom(ui, draw, control, editor),
-        ControlKind::Job => listed(render_pending(ui, draw, control)),
+        ControlKind::Job => listed(render_job(ui, draw, control, enabled)),
     };
     render_hint(ui, draw, control);
     actions
@@ -269,14 +274,30 @@ fn render_text(
     secret: bool,
     enabled: bool,
 ) -> Option<Action> {
+    let label = draw.i18n.tr(&control.label_key());
+    let draft = draft_id(ui, control);
+    // The label column, then the box
+    form_row(ui, draw.theme, &label, |ui| {
+        render_text_box(ui, draw, (control, draft), secret, enabled)
+    })
+    .inner
+}
+
+/// The box of a text row: the typed text lives in memory until the field loses focus, which commits it.
+fn render_text_box(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    (control, draft): (&Control, egui::Id),
+    secret: bool,
+    enabled: bool,
+) -> Option<Action> {
     let before = stored(draw, control)
         .and_then(Value::as_str)
         .unwrap_or_default()
         .to_owned();
     // The typed text lives in memory until the field loses focus
-    let draft_id = ui.make_persistent_id((control.id, "draft"));
     let mut text = ui
-        .data(|d| d.get_temp::<String>(draft_id))
+        .data(|d| d.get_temp::<String>(draft))
         .unwrap_or_else(|| before.clone());
     let label = draw.i18n.tr(&control.label_key());
     // A secret hides its characters
@@ -294,17 +315,31 @@ fn render_text(
         enabled,
         width: 320.0,
     };
-    // The label column, then the box
-    let response = form_row(ui, draw.theme, &label, |ui| {
-        text_field(ui, draw.theme, &spec, &mut text)
-    })
-    .inner;
-    ui.data_mut(|d| d.insert_temp(draft_id, text.clone()));
+    let response = text_field(ui, draw.theme, &spec, &mut text);
+    ui.data_mut(|d| d.insert_temp(draft, text.clone()));
     // Leaving the field commits the text
     let committed = response.lost_focus() && text != before;
     committed
         .then(|| set_action(control, Json::String(text)))
         .flatten()
+}
+
+/// Where a text row keeps the text typed into its box.
+pub(super) fn draft_id(ui: &Ui, control: &Control) -> egui::Id {
+    ui.make_persistent_id((control.id, "draft"))
+}
+
+/// A folder row: the label column, then the path box with its Browse… button (off with the row, `$TS` `isPickLocked`).
+fn render_folder(ui: &mut Ui, draw: &Draw<'_>, control: &Control, enabled: bool) -> Vec<Action> {
+    let label = draw.i18n.tr(&control.label_key());
+    let draft = draft_id(ui, control);
+    // The box and the button share the row; the box's commit and the button's request are both reported
+    form_row(ui, draw.theme, &label, |ui| {
+        let typed = render_text_box(ui, draw, (control, draft), false, enabled);
+        let browse = render_browse(ui, draw, (control, draft), enabled);
+        typed.into_iter().chain(browse).collect()
+    })
+    .inner
 }
 
 fn render_select(
@@ -345,6 +380,52 @@ fn render_select(
     });
     let picked = chosen.filter(|_| chosen != before).and_then(|i| options.get(i));
     picked.and_then(|o| set_action(control, choice_value(o, numeric)))
+}
+
+/// The colour a stored accent text shows: its first seven characters when they are `#RRGGBB`, else the default blue.
+fn accent_of(stored: Option<&Value>) -> Color32 {
+    let text = stored.and_then(Value::as_str).unwrap_or_default();
+    // A longer `#AARRGGBB` is cut to its first seven characters, as the original does
+    let head = text.get(..7).filter(|head| head.starts_with('#'));
+    head.and_then(logic::parse_hex_color).unwrap_or(DEFAULT_ACCENT)
+}
+
+/// The accent colour: a swatch and a hex box. Only text that parses changes the colour, and it is stored as
+/// `#RRGGBB` in upper case (`$TS misc.tsx` `onChange(value.toUpperCase())`).
+fn render_color(ui: &mut Ui, draw: &Draw<'_>, control: &Control, enabled: bool) -> Option<Action> {
+    let before = accent_of(stored(draw, control));
+    let mut color = before;
+    let label = draw.i18n.tr(&control.label_key());
+    let spec = ColorInputSpec {
+        id: &control_id(control),
+        label: &label,
+        enabled,
+    };
+    // The label column, then the swatch and the box
+    form_row(ui, draw.theme, &label, |ui| {
+        color_input(ui, draw.theme, &spec, &mut color)
+    });
+    // The stored form has no alpha: drop it, then write the whole colour
+    let [r, g, b, _] = color.to_srgba_unmultiplied();
+    let canonical = logic::format_hex_color(Color32::from_rgb(r, g, b));
+    (color != before)
+        .then(|| set_action(control, Json::String(canonical)))
+        .flatten()
+}
+
+/// A tray click job: a combo over every `HotkeyType` member, in the order of the original's enum.
+fn render_job(ui: &mut Ui, draw: &Draw<'_>, control: &Control, enabled: bool) -> Option<Action> {
+    // The members of the enum are the options; the stored member name is the chosen one
+    let options: Vec<Choice> = sx_config::enum_def("HotkeyType")
+        .map(|def| def.members)
+        .unwrap_or_default()
+        .iter()
+        .map(|member| Choice {
+            value: (*member).to_owned(),
+            label: words(member),
+        })
+        .collect();
+    render_select(ui, draw, control, &options, false, enabled)
 }
 
 /// The JSON of a chosen option: a number for a numeric combo, its text otherwise.

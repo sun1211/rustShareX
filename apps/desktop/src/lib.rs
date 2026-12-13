@@ -32,7 +32,7 @@ pub mod window_tool_host;
 pub mod window_tool_settings;
 
 use app::{
-    DesktopApp, LaunchQueue, ShowIntent, TrayPicks, install_main_window, prepare_tray, tray_icon_rgba,
+    DesktopApp, LaunchQueue, ShowIntent, TrayPicks, install_main_window_with, prepare_tray, tray_icon_rgba,
 };
 use capture_bridge::MenuTargets;
 use eframe::egui;
@@ -331,7 +331,7 @@ fn show(
             let targets = MenuTargets::new(Arc::clone(&windows), Arc::clone(&displays));
             // The host posts the debug log upload to the kernel's inbox; taken before the shell is lent to the install
             let host_inbox = shell.sender();
-            let (menu, rows) = install_main_window(
+            let (menu, rows) = install_main_window_with(
                 &mut shell,
                 &app_log,
                 &capabilities,
@@ -349,6 +349,8 @@ fn show(
                     )),
                 },
                 tile_files(&tile_fs),
+                // The Browse… buttons of the settings windows pick through the native dialogs
+                Some(Arc::clone(&dialogs)),
             );
             effects_host::install_effects_window(&mut shell, &app_log, effects_platform, &personal);
             image_host::install_image_windows(

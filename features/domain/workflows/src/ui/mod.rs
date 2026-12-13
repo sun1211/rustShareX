@@ -14,6 +14,7 @@ pub mod page_icons;
 pub mod task_editors;
 pub mod task_render;
 pub mod task_state;
+pub mod task_toolbar;
 pub mod task_window;
 
 pub use crate::WORKFLOWS_EN;

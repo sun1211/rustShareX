@@ -8,6 +8,7 @@ publish.workspace = true
 [dependencies]
 sx-annotations = { path = "../annotations", version = "0.0.0" }
 sx-effects = { path = "../effects", version = "0.0.0" }
+sx-hotkeys-model = { path = "../hotkeys-model", version = "0.0.0" }
 sx-raster = { path = "../raster", version = "0.0.0" }
 sx-sharex-json = { path = "../sharex-json", version = "0.0.0" }
 

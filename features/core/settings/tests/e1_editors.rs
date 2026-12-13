@@ -1,0 +1,401 @@
+//! E1: no row of the application settings window says "This editor is not available yet." (plan E1, gap G10).
+//!
+//! Spec: `docs/plan/v3/06-parity-map-and-next-steps.md` row E1 ("no 'not available yet' note on any page") and the
+//! `$TS` pages they port (all from commit `6f1119d1`):
+//!
+//! * the three tray click actions are `job` controls, a combo over every job (`$TS packages/core/src/features/
+//!   settings-ui/application-pages.ts:42-44`, `ui-dom/src/settings/kit/control-view.tsx:231-232`);
+//! * the accent colour is a colour picker that stores `#RRGGBB` upper case (`control-view.tsx:114`, `misc.tsx:85`
+//!   `onChange(event.target.value.toUpperCase())`);
+//! * the custom screenshots folder is a `path` row with a "Browse…" button that stores the picked folder and keeps the
+//!   stored one when the dialog is cancelled (`control-view.tsx:144-158`; `application-pages.ts:82`), off with its row
+//!   (`isPickLocked`, line 174);
+//! * the personal folder row has a path box, "Browse…" and "Open…" (`folder-editors.tsx:50-56`).
+
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![cfg(feature = "ui")]
+
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT, Queryable};
+use std::cell::RefCell;
+use sx_config::codec::default_value;
+use sx_feature_settings::SETTINGS_EN;
+use sx_feature_settings::ui::events::Action;
+use sx_feature_settings::ui::model::{Card, Control, ControlKind, Page, Support};
+use sx_feature_settings::ui::pages::application_pages;
+use sx_feature_settings::ui::render::{Draw, show_settings};
+use sx_feature_settings::ui::render_editors::EditorsView;
+use sx_kernel::i18n::{I18n, KERNEL_EN};
+use sx_sharex_json::{Value, read_json};
+use sx_ui_kit::theme::{Accent, Mode, Theme};
+
+/// The note both settings windows draw for a control whose editor does not exist (`set-editor-pending`).
+const NOTE: &str = "This editor is not available yet.";
+
+/// Everything supported, so no control is hidden by the platform.
+fn all_supported(_: &str) -> Support {
+    Support::Yes
+}
+
+/// The English catalogs the window reads.
+fn i18n() -> I18n {
+    let mut i18n = I18n::new();
+    // The kernel and the settings catalogs
+    for (feature, ftl) in [("kernel", KERNEL_EN), ("settings", SETTINGS_EN)] {
+        i18n.add_resource("en", feature, ftl).unwrap();
+    }
+    i18n
+}
+
+/// What one probe draws: a page of one control, over the default configuration.
+struct Probe {
+    page: Vec<Page>,
+    config: sx_sharex_json::Value,
+    i18n: I18n,
+    theme: Theme,
+}
+
+/// Whether `control`, drawn alone on a page of the real window, shows the not-available-yet note.
+fn draws_note(control: &Control) -> bool {
+    // The control keeps its kind, path and editor; only the rules that could hide it are lifted
+    let mut probe_control = control.clone();
+    probe_control.visible_when = None;
+    probe_control.enabled_when = None;
+    probe_control.feature = None;
+    probe_control.platforms = &[];
+    let probe = Probe {
+        page: vec![Page {
+            id: "probe",
+            cards: vec![Card {
+                id: "probe",
+                controls: vec![probe_control],
+            }],
+            parent: None,
+        }],
+        config: default_value("ApplicationConfig").unwrap(),
+        i18n: i18n(),
+        theme: Theme::new(Mode::Dark, Accent::default_accent()),
+    };
+    // Draw the real window body over the probe page, then look for the note's text
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(900.0, 640.0))
+        .build_ui_state(
+            |ui, probe: &mut Probe| {
+                sx_ui_kit::icons::install(ui.ctx());
+                sx_ui_kit::fonts::install(ui.ctx());
+                let draw = Draw {
+                    theme: &probe.theme,
+                    i18n: &probe.i18n,
+                    pages: &probe.page,
+                    config: &probe.config,
+                    features: &all_supported,
+                    platform: "macos",
+                    selected: "probe",
+                    restart_required: false,
+                    editors: &EditorsView {
+                        checklist: None,
+                        personal: "/Users/me/Documents/ShareX",
+                        integrations: &[],
+                        integration_error: "",
+                        formats: &sx_feature_settings::ui::editors::FormatsEditor::default(),
+                    },
+                };
+                show_settings(ui, &draw);
+            },
+            probe,
+        );
+    h.run();
+    h.query_by_label(NOTE).is_some()
+}
+
+/// A readable name of what a control edits: its kind and, for a custom row, the editor it asks for.
+fn describe(control: &Control) -> String {
+    // A custom control names its editor; the others are told by the name of their kind
+    let kind = if let ControlKind::Custom { editor } = &control.kind {
+        format!("Custom(editor \"{editor}\")")
+    } else {
+        format!("{:?}", control.kind)
+            .split(['{', ' '])
+            .next()
+            .unwrap_or("")
+            .to_owned()
+    };
+    format!("{kind} path={:?}", control.path)
+}
+
+/// Covers: [S-SET-01][F-UI-18] plan E1 "no 'not available yet' note on any page".
+/// Scenario: every control of the 13 application pages is drawn on its own (rules lifted, so a control a default
+/// configuration hides is checked too); the test fails with the full list of those that still draw the note.
+#[test]
+fn no_application_setting_draws_the_not_available_yet_note() {
+    let mut pending: Vec<String> = Vec::new();
+    // Every page, every card, every control of the real definitions
+    for page in application_pages() {
+        for card in &page.cards {
+            for control in &card.controls {
+                // A control that draws the note is listed with its place and what it edits
+                if draws_note(control) {
+                    pending.push(format!(
+                        "{}/{}/{} ({})",
+                        page.id,
+                        card.id,
+                        control.id,
+                        describe(control)
+                    ));
+                }
+            }
+        }
+    }
+    assert!(
+        pending.is_empty(),
+        "{} application setting(s) still draw {NOTE:?}:\n{}",
+        pending.len(),
+        pending.join("\n")
+    );
+}
+
+/// What a window test draws: the real pages on one selected page, over a configuration the test edits.
+struct Win {
+    config: Value,
+    selected: String,
+    i18n: I18n,
+    theme: Theme,
+    actions: RefCell<Vec<Action>>,
+}
+
+/// The default `ApplicationConfig` with `member` of the `ThemeOptions` object replaced.
+fn config_with_theme(member: &str, value: Value) -> Value {
+    let mut config = default_value("ApplicationConfig").unwrap();
+    // The theme options are an object in the default document
+    let options = config.as_object_mut().unwrap().get_mut("ThemeOptions").unwrap();
+    options.as_object_mut().unwrap().insert(member, value);
+    config
+}
+
+/// The real window body on page `selected` over `config`.
+fn window(selected: &str, config: Value) -> Harness<'static, Win> {
+    // The rig holds the page, the configuration and what the window reported
+    let win = Win {
+        config,
+        selected: selected.to_owned(),
+        i18n: i18n(),
+        theme: Theme::new(Mode::Dark, Accent::default_accent()),
+        actions: RefCell::new(Vec::new()),
+    };
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(950.0, 1200.0))
+        .build_ui_state(
+            |ui, win: &mut Win| {
+                sx_ui_kit::icons::install(ui.ctx());
+                sx_ui_kit::fonts::install(ui.ctx());
+                let pages = application_pages();
+                let draw = Draw {
+                    theme: &win.theme,
+                    i18n: &win.i18n,
+                    pages: &pages,
+                    config: &win.config,
+                    features: &all_supported,
+                    platform: "macos",
+                    selected: &win.selected,
+                    restart_required: false,
+                    editors: &EditorsView {
+                        checklist: None,
+                        personal: "/Users/me/Documents/ShareX",
+                        integrations: &[],
+                        integration_error: "",
+                        formats: &sx_feature_settings::ui::editors::FormatsEditor::default(),
+                    },
+                };
+                let actions = show_settings(ui, &draw);
+                win.actions.borrow_mut().extend(actions);
+            },
+            win,
+        );
+    h.run();
+    h
+}
+
+/// The `Set` actions reported so far, as (document path, value as JSON text).
+fn sets(h: &Harness<'static, Win>) -> Vec<(String, String)> {
+    h.state()
+        .actions
+        .borrow()
+        .iter()
+        .filter_map(|a| {
+            // Only the writes count
+            if let Action::Set { path, value } = a {
+                Some((path.clone(), value.to_string()))
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
+/// Stores a reported `Set` of a top-level key into the window's configuration, as the settings feature would.
+fn store(h: &mut Harness<'static, Win>, key: &str, json_text: &str) {
+    let value = read_json(json_text).unwrap();
+    h.state_mut().config.as_object_mut().unwrap().insert(key, value);
+    h.run();
+}
+
+/// The three tray click rows: control id and the document key each one writes.
+const TRAY_ROWS: [(&str, &str); 3] = [
+    ("s-control-trayleftdoubleclickaction", "TrayLeftDoubleClickAction"),
+    ("s-control-trayleftclickaction", "TrayLeftClickAction"),
+    ("s-control-traymiddleclickaction", "TrayMiddleClickAction"),
+];
+
+/// Covers: [S-SET-01][F-UI-18] General page, "Tray actions": three combos over every job (`HotkeyType`).
+/// Spec: the options are the `HotkeyType` members in the original's order (`Enums.cs` HotkeyType: None, FileUpload,
+/// FolderUpload, ClipboardUpload, ClipboardUploadWithContentViewer, UploadText, UploadURL, DragDropUpload, ShortenURL,
+/// StopUploads, PrintScreen, ...), so option 10 is `PrintScreen`; picking it stores that member name as text under the
+/// control's own key, and the combo then shows the option's label.
+#[test]
+fn each_tray_click_combo_stores_the_chosen_job_and_shows_it() {
+    // One round per tray row; the three rows write three different keys
+    for (id, key) in TRAY_ROWS {
+        let mut h = window("general", default_value("ApplicationConfig").unwrap());
+        // 1. Open the combo and read the label of option 10 before choosing it
+        h.get_by(|n| n.author_id() == Some(id)).click();
+        h.run();
+        let option = format!("{id}-opt-10");
+        let label = h
+            .get_by(|n| n.author_id() == Some(option.as_str()))
+            .accesskit_node()
+            .label()
+            .unwrap_or_default();
+        // 2. Choose it: exactly one write, the member name under the control's key
+        h.get_by(|n| n.author_id() == Some(option.as_str())).click();
+        h.run();
+        assert_eq!(sets(&h), [(key.to_owned(), "\"PrintScreen\"".to_owned())], "{id}");
+        // 3. Once stored, the combo shows the chosen option's label
+        store(&mut h, key, "\"PrintScreen\"");
+        let shown = h
+            .get_by(|n| n.author_id() == Some(id))
+            .value()
+            .unwrap_or_default();
+        assert_eq!(shown, label, "{id}: the combo shows the stored job");
+    }
+}
+
+/// Covers: [S-SET-01][F-UI-18] boundary: choosing the option that is already stored writes nothing.
+/// Spec: the stored default of the left click is `RectangleRegion`, option 14 of the `HotkeyType` order.
+#[test]
+fn choosing_the_job_that_is_already_stored_writes_nothing() {
+    let mut h = window("general", default_value("ApplicationConfig").unwrap());
+    // Open the left click combo and pick RectangleRegion again
+    h.get_by(|n| n.author_id() == Some("s-control-trayleftclickaction"))
+        .click();
+    h.run();
+    h.get_by(|n| n.author_id() == Some("s-control-trayleftclickaction-opt-14"))
+        .click();
+    h.run();
+    assert_eq!(sets(&h), []);
+}
+
+/// Types `text` into the accent colour box on the Theme page and moves the focus away.
+fn type_accent(h: &mut Harness<'static, Win>, text: &str) {
+    let id = "s-control-accentcolorhex";
+    // Focus the box, replace its whole content, then leave it
+    h.get_by(|n| n.author_id() == Some(id)).focus();
+    h.run();
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    h.run();
+    h.get_by(|n| n.author_id() == Some(id)).type_text(text);
+    h.run();
+    h.key_press(egui::Key::Tab);
+    h.run();
+}
+
+/// A window on the Theme page with the accent colour box shown (the system accent is off).
+fn accent_window() -> Harness<'static, Win> {
+    window(
+        "theme",
+        config_with_theme("UseSystemAccentColor", Value::Bool(false)),
+    )
+}
+
+/// Covers: [S-SET-01][F-UI-18] Theme page, "Accent color:" is a colour picker, not a free text box.
+/// Spec: the stored value is `#RRGGBB` in upper case (`$TS misc.tsx:85` `onChange(value.toUpperCase())`). Green control:
+/// a colour that already is canonical is stored as typed.
+#[test]
+fn the_accent_colour_stores_a_canonical_hex_value() {
+    let mut h = accent_window();
+    type_accent(&mut h, "#12AB34");
+    // The last write is the typed colour; every write is a whole canonical colour
+    let writes = sets(&h);
+    assert_eq!(
+        writes.last().map(|(p, v)| (p.as_str(), v.as_str())),
+        Some(("ThemeOptions.AccentColorHex", "\"#12AB34\""))
+    );
+}
+
+/// Covers: [S-SET-01][F-UI-18] the colour picker normalises what is typed to the stored format.
+/// Spec: `#12ab34` is stored as `#12AB34` (upper case, 6 digits), never as the typed text.
+#[test]
+fn a_lower_case_accent_colour_is_stored_in_upper_case() {
+    let mut h = accent_window();
+    type_accent(&mut h, "#12ab34");
+    let writes = sets(&h);
+    assert_eq!(
+        writes.last().map(|(p, v)| (p.as_str(), v.as_str())),
+        Some(("ThemeOptions.AccentColorHex", "\"#12AB34\""))
+    );
+}
+
+/// Covers: [S-SET-01][F-UI-18] failure path: text that is not a colour is never stored.
+/// Spec: the colour input keeps the previous colour for text that does not parse (`ui-kit color_input`; `$TS` cannot
+/// produce an invalid value at all, `control-view.tsx:55-59` falls back to `#1074C1` for a malformed stored one).
+#[test]
+fn text_that_is_not_a_colour_is_not_stored_as_the_accent() {
+    let mut h = accent_window();
+    type_accent(&mut h, "zzz");
+    assert_eq!(sets(&h), []);
+}
+
+/// Covers: [S-SET-01][F-UI-18] Paths page, "Custom screenshots folder:" has a Browse button that follows its row.
+/// Spec: the button is drawn with the path box and is off while "Use custom screenshots folder" is off, on when it is on
+/// (`$TS control-view.tsx:155` `disabled={isPickLocked(disabled, onPick)}`).
+#[test]
+fn the_custom_screenshots_folder_has_a_browse_button_that_follows_its_switch() {
+    let browse = "s-control-customscreenshotspath-browse";
+    // Off: the button is there and greyed
+    let mut off = default_value("ApplicationConfig").unwrap();
+    off.as_object_mut()
+        .unwrap()
+        .insert("UseCustomScreenshotsPath", Value::Bool(false));
+    let h = window("paths", off);
+    assert!(
+        h.get_by(|n| n.author_id() == Some(browse))
+            .accesskit_node()
+            .is_disabled()
+    );
+    // On: the same button can be pressed
+    let mut on = default_value("ApplicationConfig").unwrap();
+    on.as_object_mut()
+        .unwrap()
+        .insert("UseCustomScreenshotsPath", Value::Bool(true));
+    let h = window("paths", on);
+    assert!(
+        !h.get_by(|n| n.author_id() == Some(browse))
+            .accesskit_node()
+            .is_disabled()
+    );
+}
+
+/// Covers: [S-SET-01][F-UI-18] Paths page, "ShareX personal folder": Browse… asks to change the personal folder.
+/// Spec: `$TS folder-editors.tsx:44-49` Browse… picks a folder and stores it as the personal folder. Here the pick and the
+/// store are the existing personal-folder dialog flow (`events.rs` maps the button name `change-personal-folder` to
+/// `settings.backup.open { op: "personal-folder" }`), so pressing Browse… reports exactly that button.
+#[test]
+fn the_personal_folder_browse_button_asks_for_the_personal_folder_dialog() {
+    let mut h = window("paths", default_value("ApplicationConfig").unwrap());
+    h.get_by(|n| n.author_id() == Some("s-personal-folder-browse"))
+        .click();
+    h.run();
+    assert_eq!(
+        h.state().actions.borrow().clone(),
+        [Action::Run("change-personal-folder")]
+    );
+}

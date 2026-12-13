@@ -8,6 +8,7 @@ use super::model::Support;
 use super::pages::application_pages;
 use super::render::{Draw, show_settings};
 use super::render_editors::{ChecklistHook, EditorsView};
+use super::windows::{Pick, SettingsHost};
 use crate::state::{SettingsDocs, SettingsState};
 use std::sync::Arc;
 use sx_sharex_json::Value;
@@ -27,6 +28,7 @@ pub struct SettingsWindow {
     integration_error: String,
     personal: String,
     checklist: Option<Box<dyn PagePanel>>,
+    host: Option<Arc<dyn SettingsHost>>,
 }
 
 impl SettingsWindow {
@@ -44,6 +46,7 @@ impl SettingsWindow {
             integration_error: String::new(),
             personal: String::new(),
             checklist: None,
+            host: None,
         }
     }
 
@@ -57,6 +60,13 @@ impl SettingsWindow {
     #[must_use]
     pub fn with_integrations(mut self, list: Arc<dyn IntegrationList>) -> Self {
         self.integrations = Some(list);
+        self
+    }
+
+    /// Picks the folders of the Browse… buttons through `host`; without one a press does nothing.
+    #[must_use]
+    pub fn with_host(mut self, host: Arc<dyn SettingsHost>) -> Self {
+        self.host = Some(host);
         self
     }
 
@@ -130,6 +140,15 @@ impl SettingsWindow {
         self.refresh_rows();
     }
 
+    /// Asks the host for a folder; the picked one becomes the setting, a cancelled dialog changes nothing.
+    fn browse(&self, path: &str) -> Option<Action> {
+        let folder = self.host.as_ref()?.pick(Pick::Folder)?;
+        Some(Action::Set {
+            path: path.to_owned(),
+            value: serde_json::Value::String(folder),
+        })
+    }
+
     /// Notes the window's own actions: a page choice, an editor use, or a setting that needs a restart; returns the
     /// settings the editors produced.
     fn absorb(&mut self, actions: &[Action], config: &Value) -> Vec<Action> {
@@ -145,6 +164,7 @@ impl SettingsWindow {
                 Action::Set { path, .. } => self.restart_pending |= self.restarts(path),
                 Action::Format(format) => produced.extend(self.format_set(format, config)),
                 Action::Integration { id, on } => self.switch_integration(id, *on),
+                Action::Browse { path } => produced.extend(self.browse(path)),
                 // Every other action is handled by the intent mapping
                 Action::Run(_) | Action::RestartNow | Action::Panel(_) => {}
             }
