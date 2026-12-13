@@ -54,7 +54,7 @@ waits, the app freezes. *Red test* = a test that fails because the feature is mi
 | 1 | M-1, R-21, R-13, R-12 | menu entries, hotkeys and tasks that silently do nothing |
 | 2 | R-03, R-20, R-08, R-10, R-18, R-04 | small wiring in `apps/desktop/src` |
 | 3 | R-06, R-07, R-16, R-05, R-17 | settings that are lost or ignored |
-| 4 | R-09, R-15, R-14, R-19, R-11 | larger pieces |
+| 4 | R-09, R-15, R-14, R-19 | larger pieces (R-11 closed, not a gap) |
 | 5 | D5, R-02, R-01 | need Q1 |
 | 6 | T-1, F2, F3 | layout, before the Stage D tests (owner decision 2026-12-11) |
 | 7 | T-2 to T-8, E2, E7 | test porting and clean-up |
@@ -81,6 +81,8 @@ waits, the app freezes. *Red test* = a test that fails because the feature is mi
 - **Expected:** options changed in the combiner window are used by the task menu's Combine, and the other way round. All tests pass.
 
 ### R-21 · `OpenMainWindow`, `ToggleTrayMenu` and `ExitShareX` do nothing as a hotkey or job
+
+- **Status: fixed on 2026-12-13 as `6d095053`.** Tests: `wiring_shell_jobs`, `app_shell_jobs` (4), `sx-platform` tray tests; E2E `w3_mac_jobs` (`open_main_window`, `exit_sharex`) and `recording_bar` (exit while recording, No and Yes) pass on macOS. `ToggleTrayMenu` tried by hand on macOS: pops the real menu from a second launch. **Open edge:** the job in the app's own start-up command line shows no menu.
 
 - **Spec:** flow 04: "`OpenMainWindow` | activate main window", "`ToggleTrayMenu` | open the tray menu at the cursor", "`ExitShareX` | force close
   (recording check)". Flow 01 §6: "If a screen recording is active: ask … Yes aborts the recording, and the app does **not** exit in that call."
@@ -109,6 +111,8 @@ waits, the app freezes. *Red test* = a test that fails because the feature is mi
 
 ### R-13 · Tools ▸ Animated GIF maker, Tools ▸ Video player and tray ▸ Actions toolbar do nothing
 
+- **Status: fixed on 2026-12-13 as `ce21bbf5`.** Tests: `menu_entries` (3, walks every menu entry); E2E `shell_tray_menu` (GIF maker and Video player, Actions toolbar) and `w3_mac_jobs::toggle_actions_toolbar` pass on macOS.
+
 - **Spec:** flow 19 §4 (actions toolbar), S-TOOL-17 and S-TOOL-18. `$TS` `index.ts`: `if (tool === "AnimatedGifMaker") videoToolsHost.openWindow("gif-maker", undefined)`.
 - **Evidence:** `features/domain/main-window/src/ui/events.rs:297` `MenuAction::OpenTool { .. } => None,` and `| MenuAction::ToggleActionsToolbar` in the arm that
   returns `None`. `None` means no intent, so the click is dropped.
@@ -127,6 +131,8 @@ waits, the app freezes. *Red test* = a test that fails because the feature is mi
   | e2e: click each entry | the window opens; a second click on Actions toolbar closes it |
 
 ### R-12 · After-capture Analyze image, Scan QR code and Recognize text are skipped
+
+- **Status: fixed on 2026-12-13 as `91b50c6e`.** Tests: `wiring_after_capture_tools` (6). Not covered by an E2E case.
 
 - **Spec:** flow 06 §4: "`DoOCR` flag → OCR the image (flow 15 §1) — **after** saving, so the `.txt` lands next to the file." "`AnalyzeImage` (§7.4) opens Analyze
   image with the PNG image, not the saved file; `ScanQRCode` (§7.5) uses the saved file when it exists."
@@ -321,6 +327,18 @@ waits, the app freezes. *Red test* = a test that fails because the feature is mi
 - **Manual, NOT VERIFIED until run:** `cargo run -p sharex-desktop`, look at the menu bar, right-click the Dock icon, take one screenshot of each.
 
 ### R-11 · The next translation import removes the task menu translations
+
+- **Status: closed on 2026-12-13, not a gap (the card's own rule: "No `taskMenu-*` line lost → close the card").** Checked by running the
+  built importer in a scratch copy of every `i18n` folder (`GIT_DIR` set to this repository, so it read the original from `6f1119d1`):
+  112 files differ, 0 lines are removed in any of them, 0 `taskMenu-*` lines are added or removed. Why: the 53 `taskMenu-*` messages
+  have the same English text as original strings ("Clear thumbnail view", "Open", "Copy", "File", "File path", "Folder", …), and
+  the import maps by English text. A language that lacks an id (for example `de` has no `taskMenu-url`) lacks it because the
+  translation equals English, which the importer leaves out on purpose. The 112 differing files are 3 catalogs with 1 new line per language
+  (`main-window` `menu-enableHotkeys`, `remote-storage` `rs-title`, `tasks` `resp-title`) and `update`, which has no language files yet
+  (28 would be created). `i18n-import --check` is not part of `cargo xtask ci`.
+- **No importer change was made:** the id table below would have no entry, so it would be dead code. Add it only when an id has a different English
+  text than its original and a translation worth importing.
+- **Original card (kept for the record):**
 
 - **Evidence:** `xtask/src/i18n_import.rs` maps a message only through the same **English text** in the original (`by_english.get(&match_key(text))`). The `taskMenu-*` lines in `ar.ftl` and the other languages were added by A4; an import rewrites the whole file from what it can map.
 - **First prove it:** run the import on a clean tree and look at `git diff --stat`. No `taskMenu-*` line lost → close the card.
