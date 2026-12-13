@@ -4,6 +4,8 @@ Back to [README](README.md). Measured on `rust_migrate` @ `7f71eb2b` against `$T
 2026-11-29. One place that lists, side by side, the core functionality, the screen layout, the shared components and
 the screen-specific components of both apps, then the step-by-step work to make the Rust app fully usable on macOS.
 
+**Latest status: [section 8, review 2026-12-13](#8-review-2026-12-13).** Sections 1–6 describe 2026-11-29.
+
 ## 1. At a glance
 
 | | Electron (`$TS`) | Rust | Gap |
@@ -324,6 +326,8 @@ Legend used in every diagram below: `✓` works today · `~` built but not prove
 ```
 
 ### Stage A · A trustworthy baseline (do first, ½ day)
+
+Status 2026-12-13: see [section 8](#8-review-2026-12-13). The two entries below are kept as history.
 
 Status 2026-12-05: A1–A4 done (A4: 8 visual tests not verified), B1–B6 done; C–F not started.
 
@@ -662,3 +666,120 @@ The same check repeated for every screen state that has an Electron baseline:
 
 After stage F the app does on macOS what the Electron app does. Windows and Linux (lane D) and the release
 (installers, signing, soak) follow in 05 phases 6 and 7.
+
+## 8. Review 2026-12-13
+
+Reviewed on `rust_migrate` @ `343dfe8b`, macOS. This section replaces the older status lines above; sections 1–6 still
+describe 2026-11-29.
+
+**Method.** Read the code, the git history and the agent branches, and compared the desktop wiring with `$TS`. Checked twice: the
+second pass searched for hosts and hooks that do nothing and added R-12 to R-20; writing the task cards added R-21. Run today: `cargo test --workspace`
+(558 test binaries, 4,529 passed, 0 failed, 8 ignored), `cargo xtask trace` (E2E and unit), `cargo xtask ui-rule` (ok, 261 files),
+`cargo xtask comments` (ok). **Not run:** any E2E suite, `cargo xtask parity`, the app itself. "Done" below means the code and its
+tests are merged and the workspace tests pass, not that the step was seen working in the running app today.
+
+**Summary.**
+
+- Stages A to C, D2, E1, E3, E6 (CLI verbs) and F0 are merged. D1, D3, D4, D5, E4, E5, F1, F2 and F3 are partial. E2 and E7 are
+  not started. Windows, Linux and the release are not started.
+- 21 functional gaps are open (8.3). Most are missing connections in the desktop app (`apps/desktop/src`), not missing logic. The
+  workspace tests pass in spite of them because they mostly check each feature alone.
+- The gaps come from reading the code and comparing it with `$TS`. **NOT VERIFIED** in the running app: reproduce each one there
+  (its failing test does that) before fixing it.
+
+### 8.1 Status by step
+
+| Step | State | What is left |
+|---|---|---|
+| A1–A4 | Done | 4 visual tests compare against Rust's own baselines (`s_cap_01`, `s_ed_07`, `s_pin_01`, `s_view_01`) |
+| B1–B6 | Done as planned | gaps found since: R-04 and R-12 (pipeline, B1), R-13 (menus), R-15 (history pictures, B5) |
+| C1–C6 | Done as planned (`3577ec26`, `8cf480ed`) | gap found since: R-18; live accounts (OI-C2) |
+| D1 | Partial | `recording_bar`, `recording_setup` exist; `recording-options` (17), `cov-c-ffmpeg-options` (11), `ffmpeg-missing` (6) and others not fully ported |
+| D2 | Done (`79abb6db`) | — |
+| D3 | Partial | 6 video, 1 scrolling and 1 auto-capture case; the rest not ported |
+| D4 | Partial | the windows are driven by `tools_*_windows` suites; most `$TS` tool files not ported |
+| D5 | Partial | OCR done (`833be03d`); mouse hooks and media devices on a branch; system audio and ML not built |
+| E1 | Done (`e7f89440`) | — |
+| E2 | Not started | 5 local kits, 1,019 lines |
+| E3 | Done (`c554a1b9`) | — |
+| E4 | Partial (`0abf5fb8`) | window, feed rules, updater and automatic checks done; the `update-flow` behaviour is covered by feature and app tests (`features/domain/update/tests/update_flow.rs`, `apps/desktop/tests/update_*.rs`), not by E2E |
+| E5 | Partial (`85c4fb42`) | login item and browser manifests installed; `integration-cli` (6) and `w3-int-integration` (7) not ported; Finder and file types not proven |
+| E6 | Done for the CLI verbs (`dcf4b950`) | desktop flags, see R-05 and R-06 |
+| E7 | Not started | egui `on_hover_text` only |
+| F0 | Done (`ad99d927`) | — |
+| F1 | Partial (`a2c68799`) | default and minimum sizes done; remembered bounds not wired (R-07) |
+| F2 | Partial | 64 of 143 states can be captured, 79 cannot |
+| F3 | Partial (`ffcf1c39`) | shared controls done; no screen has passed yet |
+
+Bugs BUG-01 to BUG-15 are fixed and merged. BUG-16 is fixed on a branch only.
+
+### 8.2 Work on branches, not merged
+
+| Branch | Content | Next |
+|---|---|---|
+| `worktree-agent-ad162acad09301780` | BUG-16: the combiner window and the task menu share the saved options (tests + fix) | re-run the gates, merge |
+| `worktree-agent-aa768dccea40a31f5` | D5: macOS mouse hooks, media device listing; red tests for system audio and ML; **uncommitted** `Cargo.toml` / `Cargo.lock` (`ort`, ScreenCaptureKit) | build system audio and ML, then merge |
+| `worktree-agent-a5b9668615e5c4b91` | F3: red layout tests for S-PIPE-01, S-PIPE-02, S-PIPE-03, S-UPL-04, S-TOOL-28 | build the layouts |
+
+### 8.3 Functional gaps found in the code
+
+| Id | Gap | Where |
+|---|---|---|
+| R-01 | Background removal always fails: "This build cannot run ONNX models yet." | `features/domain/tools-image/src/real.rs:83` |
+| R-02 | System audio answers `Unsupported`; mouse hooks and media devices too, until the D5 branch is merged | `crates/platform/src/native/platform.rs:103` |
+| R-03 | OCR, QR and Analyze image cannot pick a screen region (`NoRegion`), so their region jobs do nothing | `apps/desktop/src/compose.rs:333`, `:342`, `image_tools_host.rs:110` |
+| R-04 | The after-capture window always gets an empty destination list, so its Destinations tab offers nothing (the before-upload window does get its list) | `features/domain/tasks/src/pipeline/interactive_steps.rs:224` |
+| R-05 | `-AutoClose` is parsed, nothing acts on it | `libs/cli-args/src/intents.rs:33` |
+| R-06 | `PersonalPath.cfg`, the `PersonalPath` policy and the `Portable` file are not read at start-up, so a folder changed in the settings (which writes `PersonalPath.cfg`) has no effect | `apps/desktop/src/config.rs:32` |
+| R-07 | Window bounds are not remembered: `remember_bounds`, `export_bounds` and `import_bounds` have no caller in the app, so the two "remember main window" settings do nothing | `crates/shell/src/viewports.rs:140` |
+| R-08 | Recording the active window (video and GIF) gets no window area, so it ends as cancelled and records nothing | `apps/desktop/src/recorder_host.rs:69` |
+| R-09 | The after-capture window is never asked for a finished recording (`$TS` asks when `ShowAfterCaptureWindow` is on) | `features/domain/recording/src/hub.rs:223` |
+| R-10 | The video converter, video trimmer and GIF trimmer jobs open the window without the job's file (the task menu actions do load it) | `features/domain/tools-video/src/trimmer/mod.rs:161` |
+| R-11 | `i18n-import` does not know the `taskMenu-*` names, so the next import undoes A4 fix 12 | `xtask/src/i18n_import.rs` |
+| R-12 | The after-capture tasks Analyze image, Scan QR code and Recognize text (OCR) are skipped: the desktop hooks implement only effects, pin, print and actions | `apps/desktop/src/image_host.rs:122`, defaults in `features/domain/tasks/src/pipeline/store.rs:28` |
+| R-13 | The Tools entries Animated GIF maker and Video player and the tray entry Actions toolbar do nothing | `features/domain/main-window/src/ui/events.rs:297`, `:302` |
+| R-14 | The video trimmer, GIF trimmer and GIF maker draw no preview picture; the video player has no sound | headers of `features/domain/tools-video/src/ui/{trimmer,gif_trimmer,gif_maker,player}.rs` |
+| R-15 | History and Image history show an icon where `$TS` shows the picture | `features/domain/history/src/ui/render.rs:693`, `:882` |
+| R-16 | Options are lost at exit, `$TS` saves them: OCR, background remover, Analyze image, recent colours, video thumbnailer | `tools-data/src/ocr/real.rs:275`, `tools-image/src/real.rs:92`, `:171`, `tools-screen/src/real.rs:205`, `apps/desktop/src/video_host.rs:490` |
+| R-17 | Settings export and import with a password (secrets) are refused: no cipher | `apps/desktop/src/compose.rs:227` |
+| R-18 | An upload to a destination that is not set up fails without opening its settings page | `features/domain/tasks/src/pipeline/upload/mod.rs:152` (no desktop override) |
+| R-19 | The macOS application menu and Dock menu are built but never installed (S-NEW-05) | `features/domain/tray/src/app_menu.rs:35`, `dock.rs:29` |
+| R-20 | Messages of silent OCR, the data tools and the screen colour picker are dropped, `$TS` shows a toast | `apps/desktop/src/compose.rs:335`, `:344`, `:354` |
+| R-21 | The jobs `OpenMainWindow`, `ToggleTrayMenu` and `ExitShareX` do nothing (no subscriber), and Exit never asks while a recording runs | `features/domain/jobs/src/state.rs:137`; `NOT_PORTED` list in `apps/desktop/tests/e2e/w3_mac_jobs.rs` |
+
+Closed since the "Found while doing B1–B3" list: DisableHotkeys is saved, `%i` starts at 1, `jobs.configure` gets the default
+task settings, the before-upload question has its own `AwaitKind`, and `trim-video` / `trim-gif` run from the task menu.
+Not re-checked: the `PinToScreenFromScreen` crash.
+
+### 8.4 Test and layout numbers
+
+| Measure | 2026-12-13 | Before |
+|---|---|---|
+| `trace --side e2e`: ids with gaps (of 788) | 284 (76 of them miss only the visual test) | 458 (2026-12-04) |
+| `trace` unit: ids with gaps | 37 | 45 |
+| `$TS` E2E files with no same-named Rust suite (of 182) | 68, some partly ported under another name | — |
+| Last full E2E run | 747 results, 4 visual failures (2026-12-11) | 549 results |
+| Layout states that pass | 0 of 64 captured, measured 2026-12-12 **before** the F1 and F3 merges | — |
+
+Some `#[ignore]` reasons are out of date (editor and effects upload, perform actions, thumbnail click, print window, toolbar
+entry point, region overlay). Those cases can now be written or enabled.
+
+### 8.5 Next, in order
+
+How to do, test and accept each task: [08-task-cards.md](08-task-cards.md).
+
+1. Merge BUG-16. Finish D5 on its branch (system audio, ML) and merge it: closes R-02. R-01 also needs the background remover
+   connected to the new ML runtime.
+2. Fix R-12, R-13 and R-21 first (menu entries, tasks and jobs that silently do nothing), then R-03 to R-10 and R-14 to R-20, each with a
+   test that fails first; R-11 before the next `i18n-import`.
+3. Enable the `#[ignore]`d cases whose reason is gone.
+4. Re-run `cargo xtask e2e --suite layout_parity` and `cargo xtask parity` for a fresh baseline; write the 79 missing
+   openers (F2); fix the screens (F3), starting with the 5 that have red tests. Owner signs the sheet.
+   Stage F comes before the Stage D tests (owner decision 2026-12-11).
+5. Port the E2E groups: recording (D1), scrolling, auto capture and video (D3), tools (D4), watch folders, then
+   `update-flow` and integration (E4, E5).
+6. E2 (one form kit) and E7 (hover hints).
+7. Windows and Linux, then the release (05, phases 6 and 7).
+
+**Needed from the owner:** upload test accounts (OI-C2), a Windows machine with ShareX 21 (OI-D2), the Linux distribution
+and desktop (OI-D3).
