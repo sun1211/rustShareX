@@ -116,7 +116,7 @@ Work on the selected tasks (multi-select where it makes sense):
 | Copy | URL, shortened URL, thumbnail URL, deletion URL, file (drop list), image, image dimensions (`W x H`), text (file contents), thumbnail file, thumbnail image, HTML link/image/linked image, forum (BBCode) link/image/linked image, Markdown link/image/linked image, file path, file name, file name with extension, folder, custom formats (`ClipboardContentFormats`); **default copy** (`TryCopy`: short URL → URL → path) |
 | Other | show image preview, show errors, stop upload, upload (file again), download (URL to file), edit image, trim video, trim animated GIF, beautify image, add image effects, pin to screen, delete file(s) (confirm), shorten URL with a chosen shortener, share URL with a chosen service, Google Lens search, Bing visual search, show QR code, analyze image, OCR, resize images, combine images (vertical/horizontal), show response, clear from list |
 
-Thumbnail view click (`ThumbnailClickAction`): Default (select; double-click = default open), Select, open image
+Thumbnail view click (`ThumbnailClickAction`): Default (opens on a click: an image in the viewer, any other file with the system), Select (only selects; a double click opens the file, with any other rule a double click does nothing), open image
 viewer, open file, open folder, open URL, edit image.
 Deviation: `TaskActionsService.thumbnailClick` (`services/task-actions-service.ts`) makes **Default** act on a single click (an image opens the viewer on all shown
 images, any other file opens), **Select** only selects, and `thumbnailDoubleClick` opens the file only for `Select`. Option `ShowMostRecentTaskFirst` orders the list.
