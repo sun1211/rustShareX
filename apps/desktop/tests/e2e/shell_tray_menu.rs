@@ -272,6 +272,28 @@ fn draws(s: &mut sx_e2e_client::session::Session, viewport: &str, id: &str) -> O
     node_in(&tree, id).map(|_| ())
 }
 
+/// Covers: [S-TOOL-17][S-TOOL-18][F-UI-02] the Tools entries Animated GIF maker and Video player open their windows (R-13: both were dropped, a click did nothing)
+#[test]
+fn the_gif_maker_and_video_player_tool_entries_open_their_windows() {
+    run_test(&APP, &options(), "shell_tray_menu", "video tools", |s| {
+        when_idle(&mut s.client)?;
+        // One row and one window per tool: the row id of the tray menu, the viewport the window draws in
+        for (row, viewport) in [
+            ("tool:AnimatedGifMaker", "gif-maker"),
+            ("tool:VideoPlayer", "video-player"),
+        ] {
+            s.client.call("tray.pick", json!({ "id": row }))?;
+            // The window draws a tree once it is open
+            wait_for(Duration::from_secs(15), viewport, || {
+                let tree = s.client.inspect(viewport).ok()?;
+                tree["nodes"].as_array().filter(|n| !n.is_empty()).map(|_| ())
+            })?;
+        }
+        Ok(())
+    })
+    .unwrap();
+}
+
 /// Covers: [F-UI-13][S-SHELL-04] left click runs TrayLeftClickAction (OpenScreenshotsFolder opens the screenshots folder of the settings), middle click TrayMiddleClickAction (OpenHistory opens the history window)
 #[test]
 fn f_ui_13_s_shell_04_c02_left_click_runs_trayleftclickaction_middle_click_traymiddleclickaction() {

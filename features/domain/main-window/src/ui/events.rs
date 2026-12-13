@@ -287,19 +287,27 @@ fn menu_intent(action: &MenuAction) -> Option<Intent> {
             let command = if *open { "recent.open" } else { "recent.copy" };
             Some(run_request(command, &json!({ "index": index })))
         }
-        // The remote storage browser is the one tool this window opens itself; the others belong to their own cards
+        // The remote storage browser asks its own feature to open
         MenuAction::OpenTool {
             tool: ExtraTool::RemoteStorageBrowser,
         } => Some(run_request(
             "remote_storage.open_window",
             &json!({ "open": true }),
         )),
-        MenuAction::OpenTool { .. } => None,
+        // The two video tools are plain windows: `$TS` opens them with no file (`openWindow("gif-maker", undefined)`).
+        // Named one by one so a new `ExtraTool` is a compile error here, not a dead menu entry.
+        MenuAction::OpenTool {
+            tool: ExtraTool::AnimatedGifMaker,
+        } => Some(Intent::OpenViewport(ViewportKind::GifMaker)),
+        MenuAction::OpenTool {
+            tool: ExtraTool::VideoPlayer,
+        } => Some(Intent::OpenViewport(ViewportKind::VideoPlayer)),
+        // The toolbar feature owns the strip: the entry toggles it like the `ToggleActionsToolbar` job
+        MenuAction::ToggleActionsToolbar => Some(run_request("actions_toolbar.toggle", &json!({}))),
         MenuAction::ToggleAfterCapture { .. }
         | MenuAction::ToggleAfterUpload { .. }
         | MenuAction::Destination { .. }
         | MenuAction::Restart { .. }
-        | MenuAction::ToggleActionsToolbar
         | MenuAction::ToggleShowCursor
         | MenuAction::SetScreenshotDelay { .. }
         | MenuAction::OpenLink { .. }
