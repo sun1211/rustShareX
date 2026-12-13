@@ -84,11 +84,13 @@ live in `crates/e2e-client` (one module per `$TS` support file).
     `[[test]]` targets (it used to run 2 helper files as suites). `cargo xtask fixtures build-fake-ffmpeg` is no longer
     a manual step for the `recording_*` suites.
   - `image_viewer_cases` no longer waits a fixed 1.5 s for the OS to give the window focus
-    (`apps/desktop/tests/e2e/image_viewer_cases.rs`): `open()` asks for the focus with the control command `ui.focus`
-    (`$TS` `page.bringToFront()`) and then waits until the viewer is drawn, idle and still open. 2026-12-13: the
-    command is not built yet, so the four cases that open the viewer fail with `unknown method ui.focus` (NOT VERIFIED
-    green until it lands). A trial with no focus request at all and no sleep passed 10 of 10 runs, because the e2e
-    bridge reports every window focused.
+    (`apps/desktop/tests/e2e/image_viewer_cases.rs`): `open()` triggers the viewer and waits, with a 15 s limit, until it is
+    drawn, idle (`settled`) and still open. No new control command was added: the e2e bridge (`crates/control/src/bridge.rs`)
+    reports every window focused, drops the OS focus events and `Focus` commands and gives a new window one
+    `WindowFocused(true)` itself, so no OS focus change can close the viewer and there is nothing to wait for (a `ui.focus`
+    command would have had to bypass that guard; dropped by the orchestrator on 2026-12-13). Measured 2026-12-13: the suite
+    passed 10 of 10 runs (5 passed, 1 ignored each, on a real display, before the merge of `rust_migrate`). The 20-run loop
+    on the final build is still to be run.
   - The note in the B5 bullet above, that `shell-main-window` and `uploads` fail in the shared run, did not reproduce
     after the control bridge fix (it waits for a stable pass before it answers): `shell_main_window` 11/11 and `uploads`
     8/8 after `task_toast_actions` and `history_actions`.
@@ -1038,10 +1040,10 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| opens over the screen with the folder s pictures at the given file arrows wheel and the chevrons navigate without wrapping | F-VIEW-01, S-VIEW-01, FS-14-13 | `open()` asks for the focus with `ui.focus`, then waits until the viewer is drawn, idle and still open (no fixed sleep). FAIL until `ui.focus` is built: `unknown method ui.focus` | fail | not run | not run | 2026-12-13 |
-| ctrl wheel zooms by 1 2 per notch within 0 1 10 and a middle click resets a new picture starts unzoomed | F-VIEW-01, S-VIEW-01, FS-14-13 | Same `open()`. FAIL until `ui.focus` is built: `unknown method ui.focus` | fail | not run | not run | 2026-12-13 |
-| esc enter space and a left or right click close the viewer a non picture file opens nothing | F-VIEW-01, S-VIEW-01, FS-14-13 | Same `open()`. FAIL until `ui.focus` is built: `unknown method ui.focus` | fail | not run | not run | 2026-12-13 |
-| losing focus closes the viewer | F-VIEW-01, S-VIEW-01, FS-14-13 | Same `open()`, then a blur closes the viewer. FAIL until `ui.focus` is built: `unknown method ui.focus` | fail | not run | not run | 2026-12-13 |
+| opens over the screen with the folder s pictures at the given file arrows wheel and the chevrons navigate without wrapping | F-VIEW-01, S-VIEW-01, FS-14-13 | `open()` has no fixed sleep: it waits until the viewer is open, drawn and idle (the e2e bridge reports every window focused, so no OS focus has to be waited for). 10 of 10 runs passed before the merge; the 20-run loop on the final build is still to be run | pass | not run | not run | 2026-12-13 |
+| ctrl wheel zooms by 1 2 per notch within 0 1 10 and a middle click resets a new picture starts unzoomed | F-VIEW-01, S-VIEW-01, FS-14-13 | Same `open()` | pass | not run | not run | 2026-12-13 |
+| esc enter space and a left or right click close the viewer a non picture file opens nothing | F-VIEW-01, S-VIEW-01, FS-14-13 | Same `open()` | pass | not run | not run | 2026-12-13 |
+| losing focus closes the viewer | F-VIEW-01, S-VIEW-01, FS-14-13 | Same `open()`, then a `ui.blur` closes the viewer | pass | not run | not run | 2026-12-13 |
 | the imageviewer job without a file asks for one no dialog answer closes it | F-VIEW-01, S-VIEW-01, FS-14-13 | The job asks for a file; no dialog answer closes the viewer (does not use `open()`) | pass | not run | not run | 2026-12-13 |
 
 ## import-wizard  (Rust: apps/desktop/tests/e2e/import_wizard.rs · card R5-16 · $TS: apps/desktop/e2e/import-wizard.test.ts)
