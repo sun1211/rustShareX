@@ -1,19 +1,25 @@
 //! Port of `$TS` `apps/desktop/e2e/app-lifecycle.test.ts` (flow 01): folders, sandbox, instances, leaving the app.
 //!
-//! Ported and running: `-sandbox` writes nothing to a settings folder, and `-multi` starts an independent instance.
-//! Everything else needs a part of the app that is not built yet (PersonalPath.cfg/policies/Portable file, the region
-//! overlay, hidden-window state, settings flush, `-AutoClose`, policies); those cases have no test yet and are listed
-//! in `E2E-REPORT.md` with their `$TS` names and the reason. Rust-only: a second launch of a single-instance app
-//! forwards and exits with 0.
+//! Ported and running: `-sandbox` writes nothing to a settings folder, `-multi` starts an independent instance, the order
+//! of the six personal-folder rules (R-06), `-AutoClose` (R-05) and the remembered main-window bounds (R-07). Everything
+//! else needs a part of the app that is not built yet (the region overlay, hidden-window state, settings flush, policies);
+//! those cases have no test yet and are listed in `E2E-REPORT.md` with their `$TS` names and the reason. Rust-only: a
+//! second launch of a single-instance app forwards and exits with 0.
 #![cfg(feature = "e2e")]
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
-use std::process::{Command, Stdio};
+use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 use sx_e2e_client::destinations::text_of;
-use sx_e2e_client::harness::{wait_for, when_idle};
+use sx_e2e_client::editor::answer_dialog;
+use sx_e2e_client::harness::{trigger_job, wait_for, when_idle};
 use sx_e2e_client::main_window::patch_application;
+use sx_e2e_client::mock_http::{MockReply, MockServer};
 use sx_e2e_client::pipeline::wait_for_dialog;
+use sx_e2e_client::screens::texts_in;
 use sx_e2e_client::session::{Session, SessionOptions};
 
 /// The app launch of this file.
@@ -401,4 +407,1354 @@ fn find_row(rows: &serde_json::Value, label: &str) -> Option<String> {
             find_row(&row["children"], label)
         }
     })
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// R-05: `-AutoClose` (flow 01 §6 "-AutoClose and the task queue becomes idle | Exit()"; flow 07 §3)
+// ---------------------------------------------------------------------------------------------------------------------
+
+/// How long the mock host holds back its answer to an upload, so an app that leaves when the upload merely STARTS is caught.
+const UPLOAD_DELAY: Duration = Duration::from_secs(3);
+/// The route of the provider mock the custom file uploader posts to (`SHAREX_E2E_UPLOAD_SERVER` rewrites the host).
+const FILE_ROUTE: &str = "POST /__host/uploads.example.test/file";
+/// How long a "keeps running" case waits after the queue was idle, which is longer than any exit in the cases that end.
+const KEEPS_RUNNING_FOR: Duration = Duration::from_secs(8);
+
+/// The settings files that send a non-image file to the custom file uploader on the mock host.
+fn auto_close_seed() -> Vec<(String, String)> {
+    let uploader = serde_json::json!({
+        "Version": "17.0.0", "Name": "Files", "DestinationType": "FileUploader",
+        "RequestMethod": "POST", "RequestURL": "https://uploads.example.test/file",
+        "Body": "MultipartFormData", "FileFormName": "file", "URL": "{json:link}"
+    });
+    vec![
+        (
+            "UploadersConfig.json".to_owned(),
+            serde_json::json!({ "CustomUploadersList": [uploader], "CustomFileUploaderSelected": 0 })
+                .to_string(),
+        ),
+        (
+            "ApplicationConfig.json".to_owned(),
+            serde_json::json!({ "DefaultTaskSettings": { "FileDestination": "CustomFileUploader" } })
+                .to_string(),
+        ),
+    ]
+}
+
+/// A reply of the host that is slow to answer, so the upload is still going when it reaches the host.
+fn slow(status: u16, body: &str) -> MockReply {
+    MockReply {
+        status,
+        body: body.as_bytes().to_vec(),
+        delay: Some(UPLOAD_DELAY),
+        ..MockReply::default()
+    }
+}
+
+/// The bodies of the uploads the mock host has received so far, as text (a file's bytes are in the multipart body).
+fn uploaded_bodies(server: &MockServer) -> Vec<String> {
+    server
+        .received()
+        .into_iter()
+        .filter(|r| r.method == "POST")
+        .map(|r| String::from_utf8_lossy(&r.body).into_owned())
+        .collect()
+}
+
+/// Waits until the host has received `count` uploads and returns the moment the last one arrived.
+fn wait_for_uploads(server: &MockServer, count: usize) -> Instant {
+    wait_for(Duration::from_secs(30), "the uploads to reach the host", || {
+        (uploaded_bodies(server).len() >= count).then(Instant::now)
+    })
+    .unwrap()
+}
+
+/// The app with the custom file uploader on the mock host, started with `-AutoClose` when asked and idle (no task yet). The
+/// host's answer to uploads is scripted before any upload exists.
+fn start_for_uploads(auto_close: bool, reply: MockReply) -> Session {
+    // 1. The flag is the only launch argument: there is no file, so no task exists yet
+    let mut app = Session::start(&SessionOptions {
+        // The cases that must keep running pass no flag at all
+        args: if auto_close {
+            vec!["-AutoClose".into()]
+        } else {
+            Vec::new()
+        },
+        seed: auto_close_seed(),
+        mock_providers: true,
+        ..options()
+    })
+    .unwrap();
+    // 2. Idle, then the host's answer is in place before the first upload
+    when_idle(&mut app.client).unwrap();
+    app.server.reply(FILE_ROUTE, reply);
+    app
+}
+
+/// Starts the `FileUpload` job of a file `name` with `content` (written into the personal folder, not an image or a text file:
+/// those go to other destinations); returns once the engine has handed the job over.
+fn upload_file(app: &mut Session, name: &str, content: &str) {
+    let file = app.personal_folder.join(name);
+    std::fs::write(&file, content).unwrap();
+    let out = sx_e2e_client::harness::trigger_job(
+        &mut app.client,
+        "jobs.run",
+        serde_json::json!({ "job": "FileUpload", "file": file.to_string_lossy() }),
+    )
+    .unwrap();
+    assert_eq!(out["status"], "dispatched", "{out}");
+}
+
+/// Covers: [F-APP-17][FS-07-04] with -AutoClose a file upload reaches the host, then the app ends with code 0
+/// Ported: $TS app-lifecycle.test.ts "the app leaves by itself once the queue ... is idle" (the job is started over the control
+/// channel: a file named on the command line is not uploaded at start-up, see the next test)
+/// The host answers after 3 s: an app that leaves when the upload STARTS ends before the answer and fails the lower bound.
+#[test]
+fn auto_close_ends_the_app_with_code_zero_once_the_upload_is_done() {
+    // 1. The app is idle and running, then one file is uploaded
+    let mut app = start_for_uploads(true, slow(200, r#"{"link":"https://cdn.example.test/one"}"#));
+    assert_eq!(
+        app.wait_exit(Duration::ZERO),
+        None,
+        "the app ended before any task"
+    );
+    upload_file(&mut app, "one.bin", "AUTOCLOSE-ONE-PAYLOAD");
+    // 2. The host received the file (its bytes are in the multipart body)
+    let arrived = wait_for_uploads(&app.server, 1);
+    assert!(
+        uploaded_bodies(&app.server)[0].contains("AUTOCLOSE-ONE-PAYLOAD"),
+        "the upload did not carry the file"
+    );
+    // 3. The app ends by itself with code 0, and not before the host's slow answer was due
+    assert_eq!(app.wait_exit(Duration::from_secs(60)), Some(0), "exit code");
+    let gap = arrived.elapsed();
+    assert!(
+        gap >= UPLOAD_DELAY - Duration::from_secs(1),
+        "the app ended {gap:?} after the upload reached the host, before its answer was due"
+    );
+    // 4. Exactly one upload happened
+    assert_eq!(uploaded_bodies(&app.server).len(), 1);
+}
+
+/// Covers: [F-APP-17][FS-07-04] two uploads in flight: the app ends only after the second has reached the host and finished
+/// Ported: $TS app-lifecycle.test.ts "-AutoClose" (flow 07 §3: "the queue becomes idle", not "the first task ended")
+#[test]
+fn auto_close_with_two_uploads_ends_only_after_the_second_has_reached_the_host() {
+    // 1. Two files, the second started while the first is still waiting for the host's slow answer
+    let mut app = start_for_uploads(true, slow(200, r#"{"link":"https://cdn.example.test/x"}"#));
+    upload_file(&mut app, "first.bin", "AUTOCLOSE-FIRST");
+    upload_file(&mut app, "second.bin", "AUTOCLOSE-SECOND");
+    // 2. Both uploads reach the host
+    let last_arrival = wait_for_uploads(&app.server, 2);
+    // 3. The app ends with code 0, and not before the answer to the later upload was due
+    assert_eq!(app.wait_exit(Duration::from_secs(60)), Some(0), "exit code");
+    let gap = last_arrival.elapsed();
+    assert!(
+        gap >= UPLOAD_DELAY - Duration::from_secs(1),
+        "the app ended {gap:?} after the second upload reached the host, before its answer was due"
+    );
+    // 4. Each file was uploaded once
+    let bodies = uploaded_bodies(&app.server);
+    assert_eq!(bodies.len(), 2, "uploads: {}", bodies.len());
+    assert_eq!(bodies.iter().filter(|b| b.contains("AUTOCLOSE-FIRST")).count(), 1);
+    assert_eq!(
+        bodies.iter().filter(|b| b.contains("AUTOCLOSE-SECOND")).count(),
+        1
+    );
+}
+
+/// Covers: [F-APP-17][FS-07-04] without -AutoClose the app keeps running after the same upload
+/// Ported: $TS app-lifecycle.test.ts "-AutoClose" (the flag is what makes the app leave)
+#[test]
+fn without_auto_close_the_app_keeps_running_after_the_upload() {
+    // 1. The same upload as the case that ends, no flag
+    let mut app = start_for_uploads(false, slow(200, r#"{"link":"https://cdn.example.test/one"}"#));
+    upload_file(&mut app, "one.bin", "NO-FLAG-PAYLOAD");
+    // 2. The upload happened and the queue went idle (the point where -AutoClose leaves)
+    wait_for_uploads(&app.server, 1);
+    when_idle(&mut app.client).unwrap();
+    // 3. Longer than any exit of the cases that end, the app is still running and still answers
+    std::thread::sleep(KEEPS_RUNNING_FOR);
+    assert_eq!(
+        app.wait_exit(Duration::ZERO),
+        None,
+        "the app ended without -AutoClose"
+    );
+    when_idle(&mut app.client).unwrap();
+    app.close();
+}
+
+/// Covers: [F-APP-17][FS-07-04] -AutoClose without a task keeps the app running: the queue never became idle after work
+/// Ported: flow 07 §3 (`queueIdle` is raised when a task ends; with no task it never happens)
+#[test]
+fn auto_close_without_any_task_keeps_the_app_running() {
+    // 1. The flag alone: no file, no job
+    let mut app = start_for_uploads(true, slow(200, "{}"));
+    // 2. Longer than any exit of the cases that end, the app is still running and still answers
+    std::thread::sleep(KEEPS_RUNNING_FOR);
+    assert_eq!(
+        app.wait_exit(Duration::ZERO),
+        None,
+        "the app ended without a task"
+    );
+    when_idle(&mut app.client).unwrap();
+    // 3. No upload was made
+    assert!(uploaded_bodies(&app.server).is_empty());
+    app.close();
+}
+
+/// Covers: [F-APP-17][FS-07-04] a failed upload still ends the app: the queue is idle whether or not the task succeeded
+/// Ported: flow 07 §3 ("`finally`: ... if the queue is idle and -AutoClose, exit")
+#[test]
+fn auto_close_still_ends_the_app_when_the_upload_fails() {
+    // 1. The host answers every upload with 500
+    let mut app = start_for_uploads(true, slow(500, r#"{"error":"boom"}"#));
+    upload_file(&mut app, "one.bin", "AUTOCLOSE-FAILING");
+    // 2. The file reached the host
+    let arrived = wait_for_uploads(&app.server, 1);
+    assert!(uploaded_bodies(&app.server)[0].contains("AUTOCLOSE-FAILING"));
+    // 3. The app ends with code 0 anyway, after the failing answer (a retry makes it later, never earlier)
+    assert_eq!(app.wait_exit(Duration::from_secs(90)), Some(0), "exit code");
+    let gap = arrived.elapsed();
+    assert!(
+        gap >= UPLOAD_DELAY - Duration::from_secs(1),
+        "the app ended {gap:?} after the upload reached the host, before its answer was due"
+    );
+}
+
+/// An app started without a control channel. The one case where it ENDS by itself on the command line needs this: a `Session`
+/// waits for the control port, and an app that has already left by then is reported as a failed start instead of as the result.
+struct HandApp {
+    child: Child,
+    folder: PathBuf,
+    server: MockServer,
+}
+
+impl HandApp {
+    /// Starts the app with `args`, the custom file uploader on a mock host that answers `reply` to every upload.
+    fn start(args: &[String], reply: MockReply) -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        // The host answers before the app starts: a started upload must find the script in place
+        let server = MockServer::start().unwrap();
+        server.reply(FILE_ROUTE, reply);
+        let folder = std::env::temp_dir().join(format!(
+            "sharex-auto-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::SeqCst)
+        ));
+        std::fs::create_dir_all(&folder).unwrap();
+        // The settings the scenario needs are on disk before the app reads them
+        for (name, content) in auto_close_seed() {
+            std::fs::write(folder.join(name), content).unwrap();
+        }
+        let log = std::fs::File::create(folder.join("app.log")).unwrap();
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sharex-desktop"));
+        command
+            .args(args)
+            .arg("-multi")
+            .env("SHAREX_PERSONAL_FOLDER", &folder)
+            .env("SHAREX_DOCUMENTS_FOLDER", folder.join("Documents"))
+            .env("SHAREX_E2E_SHELL_STUB", "1")
+            .env("SHAREX_E2E_UPLOAD_SERVER", server.url())
+            // The app ends itself if this test process dies without cleaning up
+            .env("SHAREX_E2E_PARENT_PID", std::process::id().to_string())
+            .stdout(Stdio::from(log.try_clone().unwrap()))
+            .stderr(Stdio::from(log));
+        // macOS App Nap would slow an app other windows cover (see `Session::start`)
+        #[cfg(target_os = "macos")]
+        command.args(["-NSAppSleepDisabled", "YES"]);
+        Self {
+            child: command.spawn().unwrap(),
+            folder,
+            server,
+        }
+    }
+
+    /// Waits up to `within` for the app to end; its exit code, `None` while it still runs (or when a signal ended it).
+    fn exit_code(&mut self, within: Duration) -> Option<i32> {
+        let deadline = Instant::now() + within;
+        // Poll until the process ended or the time is up
+        loop {
+            // Ended: the code
+            if let Some(status) = self.child.try_wait().unwrap() {
+                return status.code();
+            }
+            // Out of time: still running
+            if Instant::now() > deadline {
+                return None;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+}
+
+impl Drop for HandApp {
+    fn drop(&mut self) {
+        // A run that is still going is stopped, then the scratch folder goes
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        let _ = std::fs::remove_dir_all(&self.folder);
+    }
+}
+
+/// A file in a scratch folder of its own; the folder is removed when this goes out of scope.
+struct LaunchFile {
+    folder: PathBuf,
+    path: String,
+}
+
+impl LaunchFile {
+    /// Writes `content` to `name` in a fresh scratch folder.
+    fn new(name: &str, content: &str) -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        // 1. A folder no other launch of this process or another one uses
+        let folder = std::env::temp_dir().join(format!(
+            "sharex-auto-in-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::SeqCst)
+        ));
+        std::fs::create_dir_all(&folder).unwrap();
+        // 2. The file inside it
+        let file = folder.join(name);
+        std::fs::write(&file, content).unwrap();
+        Self {
+            folder,
+            path: file.to_string_lossy().into_owned(),
+        }
+    }
+}
+
+impl Drop for LaunchFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.folder);
+    }
+}
+
+/// Covers: [F-APP-17][FS-07-04] BUG (reproducing test): `-AutoClose` with a file named on the command line uploads it, then ends
+/// Ported: $TS app-lifecycle.test.ts "the app leaves by itself once the queue of the file given on the command line is idle"
+/// Fails today: the app does not run the launch arguments of its own start (only a forwarded second launch runs them, and then
+/// only `-CustomUploader`), so no upload starts. See the report, BUGS.
+#[test]
+fn a_file_named_with_auto_close_on_the_command_line_is_uploaded_then_the_app_ends_with_code_zero() {
+    // 1. The file is the first argument, `-AutoClose` follows
+    let file = LaunchFile::new("cli.bin", "AUTOCLOSE-CLI-PAYLOAD");
+    let mut app = HandApp::start(
+        &[file.path.clone(), "-AutoClose".into()],
+        slow(200, r#"{"link":"https://cdn.example.test/cli"}"#),
+    );
+    // 2. The host receives the file
+    let arrived = wait_for_uploads(&app.server, 1);
+    assert!(uploaded_bodies(&app.server)[0].contains("AUTOCLOSE-CLI-PAYLOAD"));
+    // 3. The app ends by itself with code 0, not before the host's answer was due
+    assert_eq!(app.exit_code(Duration::from_secs(60)), Some(0), "exit code");
+    assert!(arrived.elapsed() >= UPLOAD_DELAY - Duration::from_secs(1));
+}
+
+/// Covers: [F-APP-17] BUG (reproducing test): a file named on the command line is uploaded when the app starts, with or without a flag
+/// Ported: flow 01 §1 step 9.9 "Execute the initial command-line actions" and flow 18 §1 (a bare path uploads the file)
+/// Fails today for the same reason as the test above; it isolates the launch argument from `-AutoClose`.
+#[test]
+fn a_file_named_on_the_command_line_is_uploaded_when_the_app_starts() {
+    // 1. Only the file; the app keeps running, so a `Session` can watch it
+    let file = LaunchFile::new("plain.bin", "CLI-PLAIN-PAYLOAD");
+    let mut app = Session::start(&SessionOptions {
+        args: vec![file.path.clone()],
+        seed: auto_close_seed(),
+        mock_providers: true,
+        ..options()
+    })
+    .unwrap();
+    // 2. The host receives the file
+    wait_for_uploads(&app.server, 1);
+    assert!(uploaded_bodies(&app.server)[0].contains("CLI-PLAIN-PAYLOAD"));
+    app.close();
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// R-06: the personal folder. First match wins: sandbox, -portable, Portable file, PersonalPath policy, PersonalPath.cfg
+// (beside the executable, else in the default folder), Documents/ShareX (flow 01 §2). `SHAREX_E2E_RESOLVE_FOLDER=1` makes the
+// app run these rules although the harness names a folder; `SHAREX_E2E_DOCUMENTS` is its Documents folder,
+// `SHAREX_E2E_EXE_DIR` the folder of its executable and `SHAREX_E2E_POLICIES` the policy source (the `$TS` hooks of the same
+// names). Which folder an app uses is read from the disk: the history database is created in the personal folder at start.
+// ---------------------------------------------------------------------------------------------------------------------
+
+/// A scratch Documents folder and executable folder for one test, removed when it goes out of scope.
+struct FolderTree {
+    /// The folder that holds everything the test creates.
+    root: PathBuf,
+    /// What the app sees as Documents.
+    documents: PathBuf,
+    /// What the app sees as the folder of its executable.
+    exe: PathBuf,
+}
+
+impl FolderTree {
+    /// Creates the empty Documents and executable folders.
+    fn new() -> Self {
+        // A counter keeps the trees of parallel tests of this process apart
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        // The folder name carries the process id, so two test processes never share one
+        let root = std::env::temp_dir().join(format!(
+            "sharex-folders-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::SeqCst)
+        ));
+        // The two folders the app is told about
+        let documents = root.join("docs");
+        let exe = root.join("exe");
+        // Both exist before the app starts, like the real Documents and executable folders
+        std::fs::create_dir_all(&documents).unwrap();
+        std::fs::create_dir_all(&exe).unwrap();
+        Self { root, documents, exe }
+    }
+
+    /// `Documents/ShareX`, the folder of the last rule.
+    fn default_folder(&self) -> PathBuf {
+        self.documents.join("ShareX")
+    }
+
+    /// A folder of the tree that nothing has created yet.
+    fn elsewhere(&self, name: &str) -> PathBuf {
+        self.root.join(name)
+    }
+}
+
+impl Drop for FolderTree {
+    fn drop(&mut self) {
+        // The test is over: its folders go
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+/// Writes `text` into `path`, creating the folders above it.
+fn write_file(path: &Path, text: &str) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, text).unwrap();
+}
+
+/// Starts an app whose personal folder is chosen by the rules in `tree`.
+fn launch_resolving(tree: &FolderTree, policies: Option<&Value>, args: &[&str]) -> Session {
+    let documents = tree.documents.to_string_lossy().into_owned();
+    let mut env = vec![
+        ("SHAREX_E2E_RESOLVE_FOLDER".to_owned(), "1".to_owned()),
+        ("SHAREX_E2E_DOCUMENTS".to_owned(), documents.clone()),
+        // The harness names its own Documents folder; the same one must win in both switches
+        ("SHAREX_DOCUMENTS_FOLDER".to_owned(), documents),
+        (
+            "SHAREX_E2E_EXE_DIR".to_owned(),
+            tree.exe.to_string_lossy().into_owned(),
+        ),
+    ];
+    // The policy source is only set when the case has a policy
+    if let Some(policies) = policies {
+        env.push(("SHAREX_E2E_POLICIES".to_owned(), policies.to_string()));
+    }
+    Session::start(&SessionOptions {
+        args: args.iter().map(|a| (*a).to_owned()).collect(),
+        env,
+        ..options()
+    })
+    .unwrap()
+}
+
+/// Whether the app created its history database in `folder`: the mark of a personal folder that is in use.
+fn in_use(folder: &Path) -> bool {
+    folder.join("History.db").is_file()
+}
+
+/// Waits until `used` is the app's personal folder and checks that none of `others` is.
+fn assert_personal_folder(app: &mut Session, used: &Path, others: &[&Path]) {
+    // 1. The folder the rules name gets its database at start
+    wait_for(
+        Duration::from_secs(30),
+        "the history database in the expected folder",
+        || in_use(used).then_some(()),
+    )
+    .unwrap_or_else(|e| panic!("{e}: {used:?} holds {:?}", names_in(used)));
+    // 2. The app has settled, so nothing is still being created
+    when_idle(&mut app.client).unwrap();
+    // 3. No other candidate was taken
+    for other in others {
+        assert!(
+            !in_use(other),
+            "the app used {other:?} although {used:?} wins: {:?}",
+            names_in(other)
+        );
+    }
+}
+
+/// The names in a folder, for failure messages (empty when it does not exist).
+fn names_in(folder: &Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(folder)
+        .map(|entries| {
+            entries
+                .flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect()
+        })
+        .unwrap_or_default();
+    names.sort();
+    names
+}
+
+/// Covers: [FS-01-01][F-APP-05] row 1: `-sandbox` wins over every other rule and creates no folder and no file
+/// Ported: $TS app-lifecycle.test.ts "[F-APP-05] default, PersonalPath.cfg, policy, Portable file and -portable pick the folder in that order of precedence" (sandbox row of flow 01 §2)
+#[test]
+fn personal_folder_sandbox_wins_over_every_other_rule_and_creates_nothing() {
+    // 1. Every other rule has a folder to offer: -portable, a Portable file, a policy and both PersonalPath.cfg files
+    let tree = FolderTree::new();
+    let policy_target = tree.elsewhere("from-policy");
+    let cfg_target = tree.elsewhere("from-cfg");
+    write_file(&tree.exe.join("Portable"), "");
+    write_file(&tree.exe.join("PersonalPath.cfg"), &cfg_target.to_string_lossy());
+    write_file(
+        &tree.default_folder().join("PersonalPath.cfg"),
+        &cfg_target.to_string_lossy(),
+    );
+    let policies = json!({ "PersonalPath": policy_target.to_string_lossy() });
+    // 2. The sandbox start
+    let mut app = launch_resolving(&tree, Some(&policies), &["-sandbox", "-portable"]);
+    when_idle(&mut app.client).unwrap();
+    // 3. Nothing was created: no portable folder, no policy folder, no cfg folder, no database in the default folder
+    assert!(!tree.exe.join("ShareX").exists(), "{:?}", names_in(&tree.exe));
+    assert!(!policy_target.exists());
+    assert!(!cfg_target.exists());
+    assert_eq!(names_in(&tree.default_folder()), ["PersonalPath.cfg"]);
+    // 4. The folder the harness handed over holds only its own log
+    assert_eq!(names_in(&app.personal_folder), ["app.log"]);
+    app.close();
+}
+
+/// Covers: [FS-01-01][F-APP-05] row 2: `-portable` uses `<exe>/ShareX` although a policy and both PersonalPath.cfg files name other folders
+/// Ported: $TS app-lifecycle.test.ts "[F-APP-05] ..." (step 5, -portable alone gives <exe>/ShareX)
+#[test]
+fn personal_folder_portable_flag_uses_the_exe_folder_over_policy_and_cfg() {
+    // 1. A policy and a PersonalPath.cfg beside the exe and in the default folder, no Portable file
+    let tree = FolderTree::new();
+    let policy_target = tree.elsewhere("from-policy");
+    let cfg_target = tree.elsewhere("from-cfg");
+    write_file(&tree.exe.join("PersonalPath.cfg"), &cfg_target.to_string_lossy());
+    write_file(
+        &tree.default_folder().join("PersonalPath.cfg"),
+        &cfg_target.to_string_lossy(),
+    );
+    let policies = json!({ "PersonalPath": policy_target.to_string_lossy() });
+    // 2. -portable picks <exe>/ShareX
+    let mut app = launch_resolving(&tree, Some(&policies), &["-portable"]);
+    assert_personal_folder(
+        &mut app,
+        &tree.exe.join("ShareX"),
+        &[&policy_target, &cfg_target, &tree.default_folder()],
+    );
+    app.close();
+}
+
+/// Covers: [FS-01-01][F-APP-05] row 3: a file named Portable beside the executable uses `<exe>/ShareX` over a policy and the cfg files
+/// Ported: $TS app-lifecycle.test.ts "[F-APP-05] ..." (step 4, a Portable file beats the policy)
+#[test]
+fn personal_folder_portable_file_uses_the_exe_folder_over_policy_and_cfg() {
+    // 1. The Portable file, a policy and the cfg files; no -portable flag
+    let tree = FolderTree::new();
+    let policy_target = tree.elsewhere("from-policy");
+    let cfg_target = tree.elsewhere("from-cfg");
+    write_file(&tree.exe.join("Portable"), "");
+    write_file(&tree.exe.join("PersonalPath.cfg"), &cfg_target.to_string_lossy());
+    write_file(
+        &tree.default_folder().join("PersonalPath.cfg"),
+        &cfg_target.to_string_lossy(),
+    );
+    let policies = json!({ "PersonalPath": policy_target.to_string_lossy() });
+    // 2. The Portable file picks <exe>/ShareX
+    let mut app = launch_resolving(&tree, Some(&policies), &[]);
+    assert_personal_folder(
+        &mut app,
+        &tree.exe.join("ShareX"),
+        &[&policy_target, &cfg_target, &tree.default_folder()],
+    );
+    app.close();
+}
+
+/// Covers: [FS-01-01][F-APP-05] row 4: the PersonalPath policy beats both PersonalPath.cfg files
+/// Ported: $TS app-lifecycle.test.ts "[F-APP-05] ..." (step 3, the policy beats PersonalPath.cfg)
+#[test]
+fn personal_folder_policy_beats_both_cfg_files() {
+    // 1. A policy, a cfg beside the exe and a cfg in the default folder, each naming another folder
+    let tree = FolderTree::new();
+    let policy_target = tree.elsewhere("from-policy");
+    let exe_cfg_target = tree.elsewhere("from-exe-cfg");
+    let default_cfg_target = tree.elsewhere("from-default-cfg");
+    write_file(
+        &tree.exe.join("PersonalPath.cfg"),
+        &exe_cfg_target.to_string_lossy(),
+    );
+    write_file(
+        &tree.default_folder().join("PersonalPath.cfg"),
+        &default_cfg_target.to_string_lossy(),
+    );
+    let policies = json!({ "PersonalPath": policy_target.to_string_lossy() });
+    // 2. The policy's folder is used
+    let mut app = launch_resolving(&tree, Some(&policies), &[]);
+    assert_personal_folder(
+        &mut app,
+        &policy_target,
+        &[
+            &exe_cfg_target,
+            &default_cfg_target,
+            &tree.default_folder(),
+            &tree.exe.join("ShareX"),
+        ],
+    );
+    app.close();
+}
+
+/// Covers: [FS-01-01][F-APP-05] row 5: the PersonalPath.cfg beside the executable beats the one in the default folder
+/// Ported: flow 01 §2 row 5 "next to the exe, else in the default personal folder"
+#[test]
+fn personal_folder_cfg_beside_the_exe_beats_the_cfg_in_the_default_folder() {
+    // 1. Both files exist and name different folders
+    let tree = FolderTree::new();
+    let exe_cfg_target = tree.elsewhere("from-exe-cfg");
+    let default_cfg_target = tree.elsewhere("from-default-cfg");
+    write_file(
+        &tree.exe.join("PersonalPath.cfg"),
+        &exe_cfg_target.to_string_lossy(),
+    );
+    write_file(
+        &tree.default_folder().join("PersonalPath.cfg"),
+        &default_cfg_target.to_string_lossy(),
+    );
+    // 2. The one beside the executable names the folder in use
+    let mut app = launch_resolving(&tree, None, &[]);
+    assert_personal_folder(
+        &mut app,
+        &exe_cfg_target,
+        &[&default_cfg_target, &tree.default_folder()],
+    );
+    app.close();
+}
+
+/// Covers: [FS-01-01][F-APP-05] row 5: with no cfg beside the executable, the PersonalPath.cfg in the default folder names the folder
+/// Ported: $TS app-lifecycle.test.ts "[F-APP-05] ..." (step 2, PersonalPath.cfg in the default folder)
+#[test]
+fn personal_folder_cfg_in_the_default_folder_names_the_folder() {
+    // 1. Only the default folder has a cfg
+    let tree = FolderTree::new();
+    let target = tree.elsewhere("from-cfg");
+    write_file(
+        &tree.default_folder().join("PersonalPath.cfg"),
+        &target.to_string_lossy(),
+    );
+    // 2. Its folder is used, and the default folder (which only holds the cfg) is not
+    let mut app = launch_resolving(&tree, None, &[]);
+    assert_personal_folder(&mut app, &target, &[&tree.default_folder()]);
+    app.close();
+}
+
+/// Covers: [FS-01-01][F-APP-05] row 6: with no other rule, the personal folder is `Documents/ShareX`
+/// Ported: $TS app-lifecycle.test.ts "[F-APP-05] ..." (step 1, default)
+#[test]
+fn personal_folder_default_is_documents_sharex() {
+    // 1. No cfg, no policy, no flag
+    let tree = FolderTree::new();
+    // 2. Documents/ShareX is created and used, not the executable's folder
+    let mut app = launch_resolving(&tree, None, &[]);
+    assert_personal_folder(&mut app, &tree.default_folder(), &[&tree.exe.join("ShareX")]);
+    app.close();
+}
+
+/// Covers: [FS-01-01][F-APP-05] folder variables in PersonalPath.cfg are expanded: `%MyDocuments%` is the Documents folder
+/// Ported: flow 01 §2 "Folder variables are expanded (FileHelpers.ExpandFolderVariables, e.g. %MyDocuments%)"
+#[test]
+fn personal_folder_cfg_expands_the_mydocuments_variable() {
+    // 1. The cfg names a folder below %MyDocuments%
+    let tree = FolderTree::new();
+    write_file(
+        &tree.default_folder().join("PersonalPath.cfg"),
+        "%MyDocuments%/expanded-folder",
+    );
+    // 2. The folder below the (test) Documents folder is used; no folder with the literal variable name appears
+    let mut app = launch_resolving(&tree, None, &[]);
+    assert_personal_folder(
+        &mut app,
+        &tree.documents.join("expanded-folder"),
+        &[&tree.default_folder()],
+    );
+    assert!(!tree.documents.join("%MyDocuments%").exists());
+    assert!(!tree.exe.join("%MyDocuments%").exists());
+    app.close();
+}
+
+/// Covers: [FS-01-01][F-APP-05] a relative path in PersonalPath.cfg is resolved against the executable's folder
+/// Ported: flow 01 §2 row 5 "relative paths resolved against the exe dir"
+#[test]
+fn personal_folder_relative_cfg_path_resolves_against_the_exe_folder() {
+    // 1. The cfg sits in the default folder (not beside the exe) and names a relative folder
+    let tree = FolderTree::new();
+    write_file(&tree.default_folder().join("PersonalPath.cfg"), "relative/target");
+    // 2. The folder is below the executable's folder, not below the cfg's folder
+    let mut app = launch_resolving(&tree, None, &[]);
+    assert_personal_folder(
+        &mut app,
+        &tree.exe.join("relative").join("target"),
+        &[&tree.default_folder().join("relative").join("target")],
+    );
+    app.close();
+}
+
+/// Covers: [FS-01-01][F-APP-05] an empty PersonalPath.cfg is ignored: the next rule decides
+/// Ported: flow 01 §2 row 5 and R2-04 "empty files skipped"
+#[test]
+fn personal_folder_empty_cfg_is_ignored() {
+    // 1. An empty cfg beside the exe, and a cfg in the default folder that names a folder
+    let tree = FolderTree::new();
+    let target = tree.elsewhere("from-default-cfg");
+    write_file(&tree.exe.join("PersonalPath.cfg"), "");
+    write_file(
+        &tree.default_folder().join("PersonalPath.cfg"),
+        &target.to_string_lossy(),
+    );
+    // 2. The empty file is skipped and the second one is read
+    let mut app = launch_resolving(&tree, None, &[]);
+    assert_personal_folder(
+        &mut app,
+        &target,
+        &[&tree.default_folder(), &tree.exe.join("ShareX")],
+    );
+    app.close();
+    // 3. With the second cfg gone, only the empty file is left: the default folder is used
+    let alone = FolderTree::new();
+    write_file(&alone.exe.join("PersonalPath.cfg"), "  \n");
+    let mut app = launch_resolving(&alone, None, &[]);
+    assert_personal_folder(&mut app, &alone.default_folder(), &[&alone.exe.join("ShareX")]);
+    app.close();
+}
+
+/// Covers: [FS-01-01][F-APP-05] a folder that cannot be created: the default is used and an error dialog names the path and the method; the logs hold no path
+/// Ported: flow 01 §2 "If the folder cannot be created, a message shows the path and the detection method, and the default is used"
+#[test]
+fn personal_folder_that_cannot_be_created_falls_back_to_the_default_with_a_notice() {
+    // 1. The cfg names a folder below a plain file: it cannot be created
+    let tree = FolderTree::new();
+    let blocker = tree.elsewhere("blocker");
+    write_file(&blocker, "not a folder");
+    let unusable = blocker.join("sub");
+    write_file(
+        &tree.default_folder().join("PersonalPath.cfg"),
+        &unusable.to_string_lossy(),
+    );
+    // 2. The default folder is used instead
+    let mut app = launch_resolving(&tree, None, &[]);
+    assert_personal_folder(&mut app, &tree.default_folder(), &[&tree.exe.join("ShareX")]);
+    // 3. The notice is an error dialog with the path, the detection method and the folder used instead
+    let dialog = wait_for_dialog(&mut app.client, "dialog", "s-com-01-message").unwrap();
+    assert_eq!(text_of(&dialog, "s-com-01").as_deref(), Some("ShareX - Error"));
+    let message = text_of(&dialog, "s-com-01-message").unwrap_or_default();
+    assert!(
+        message.contains(&format!("Unable to create folder \"{}\"", unusable.display())),
+        "{message}"
+    );
+    assert!(
+        message.contains("Personal path detection method: PersonalPath.cfg file"),
+        "{message}"
+    );
+    assert!(
+        message.contains(&format!(
+            "The default personal folder is used instead: {}",
+            tree.default_folder().display()
+        )),
+        "{message}"
+    );
+    // 4. No log holds a path of the test (CLAUDE.md rule 3): the app's own log lines and the log files of the folder
+    let mut logs = vec![std::fs::read_to_string(app.personal_folder.join("app.log")).unwrap_or_default()];
+    // Every file of the Logs folder is one more log
+    for file in std::fs::read_dir(tree.default_folder().join("Logs"))
+        .unwrap()
+        .flatten()
+    {
+        logs.push(std::fs::read_to_string(file.path()).unwrap_or_default());
+    }
+    // None of them may contain the folder the test made
+    for log in &logs {
+        assert!(
+            !log.contains(&*tree.root.to_string_lossy()),
+            "a log holds a path: {log}"
+        );
+    }
+    app.close();
+}
+
+/// Opens the Paths page of the settings window and returns its tree.
+fn open_paths_page(app: &mut Session) -> Value {
+    when_idle(&mut app.client).unwrap();
+    // The tray row opens the settings window
+    app.client
+        .call("tray.pick", json!({ "id": "window:application-settings" }))
+        .unwrap();
+    wait_for(Duration::from_secs(10), "the settings window", || {
+        app.client
+            .inspect("settings")
+            .ok()
+            .filter(|t| !texts_in(t).is_empty())
+    })
+    .unwrap();
+    when_idle(&mut app.client).unwrap();
+    // The page is chosen by the text of its navigation entry
+    app.client
+        .call("ui.clickText", json!({ "text": "Paths", "viewport": "settings" }))
+        .unwrap();
+    wait_for(Duration::from_secs(10), "the Paths page", || {
+        let tree = app.client.inspect("settings").ok()?;
+        text_of(&tree, "s-personal-folder-preview").map(|_| tree)
+    })
+    .unwrap()
+}
+
+/// The personal folder the Paths page shows.
+fn shown_personal_folder(app: &mut Session) -> String {
+    let tree = open_paths_page(app);
+    text_of(&tree, "s-personal-folder-preview").unwrap()
+}
+
+/// Presses Browse of the Paths page, which opens the "Change the personal folder" dialog.
+fn open_folder_dialog(app: &mut Session) {
+    app.client
+        .call(
+            "ui.clickId",
+            json!({ "id": "s-personal-folder-browse", "viewport": "settings" }),
+        )
+        .unwrap();
+    wait_for_dialog(&mut app.client, "backup-dialog", "s-backup-choose").unwrap();
+}
+
+/// Waits until the folder dialog shows one of `outcomes` and returns the one it shows.
+fn folder_dialog_outcome(app: &mut Session, outcomes: &[&str]) -> Result<String, String> {
+    wait_for(
+        Duration::from_secs(10),
+        "the outcome of the folder change",
+        || {
+            let texts = texts_in(&app.client.inspect("backup-dialog").ok()?);
+            outcomes
+                .iter()
+                .find(|o| texts.iter().any(|t| t == **o))
+                .map(|o| (*o).to_owned())
+        },
+    )
+}
+
+/// Stores `folder` as the personal folder the way the dialog's run command does (`settings.backup.run` with the chosen path).
+fn store_personal_folder(app: &mut Session, folder: &Path) -> Result<String, String> {
+    open_paths_page(app);
+    open_folder_dialog(app);
+    trigger_job(
+        &mut app.client,
+        "settings.backup.run",
+        json!({ "path": folder.to_string_lossy() }),
+    )?;
+    folder_dialog_outcome(
+        app,
+        &[
+            "Restart ShareX to apply the change.",
+            "The personal folder could not be stored.",
+        ],
+    )
+}
+
+/// Every `PersonalPath.cfg` below `root`.
+fn cfg_files_below(root: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let mut pending = vec![root.to_path_buf()];
+    // Walk the folder tree
+    while let Some(dir) = pending.pop() {
+        // Each entry is a folder to walk or a file to test
+        for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            // Folders are walked, the cfg files are collected
+            if path.is_dir() {
+                pending.push(path);
+            } else if path.file_name().is_some_and(|n| n == "PersonalPath.cfg") {
+                found.push(path);
+            }
+        }
+    }
+    found
+}
+
+/// Covers: [FS-01-01][F-APP-05][F-SET-14] round trip: the folder changed in Settings is the folder after a restart, and changing it back works
+/// Ported: card R-06 "round trip: change the folder in the settings, restart -> the new folder is used; after that change it back -> works"
+#[test]
+fn personal_folder_changed_in_settings_is_used_after_a_restart_and_changing_it_back_works() {
+    let tree = FolderTree::new();
+    let new_folder = tree.elsewhere("moved");
+    // 1. First start: the default folder; the Paths page shows it
+    let mut first = launch_resolving(&tree, None, &[]);
+    assert_personal_folder(&mut first, &tree.default_folder(), &[&new_folder]);
+    assert_eq!(
+        shown_personal_folder(&mut first),
+        tree.default_folder().to_string_lossy()
+    );
+    // 2. The folder is changed: the dialog says Restart
+    let outcome = store_personal_folder(&mut first, &new_folder).unwrap();
+    assert_eq!(outcome, "Restart ShareX to apply the change.");
+    first.close();
+    // 3. The restart uses the new folder, and the Paths page shows it
+    let mut second = launch_resolving(&tree, None, &[]);
+    assert_personal_folder(&mut second, &new_folder, &[]);
+    assert_eq!(shown_personal_folder(&mut second), new_folder.to_string_lossy());
+    // 4. Changing it back to the default folder works from the moved folder (the cfg is stored where the next start reads it)
+    let outcome = store_personal_folder(&mut second, &tree.default_folder()).unwrap();
+    assert_eq!(outcome, "Restart ShareX to apply the change.");
+    second.close();
+    // 5. Forget what the first start created, so the third start has to create it again
+    std::fs::remove_file(tree.default_folder().join("History.db")).unwrap();
+    let mut third = launch_resolving(&tree, None, &[]);
+    assert_personal_folder(&mut third, &tree.default_folder(), &[]);
+    assert_eq!(
+        shown_personal_folder(&mut third),
+        tree.default_folder().to_string_lossy()
+    );
+    third.close();
+}
+
+/// Covers: [F-APP-06][F-SET-14] choosing a folder in the "Change the personal folder" dialog stores it and says to restart
+/// Ported: $TS cov-c-backup.test.ts "choosing a folder says to restart ..." (Paths page > Browse > folder dialog)
+/// BUG (reproducing test): fails today, the answered folder dialog changes nothing. See the report.
+#[test]
+fn personal_folder_chosen_in_the_folder_dialog_is_stored_and_the_dialog_says_to_restart() {
+    let tree = FolderTree::new();
+    let chosen = tree.elsewhere("chosen");
+    std::fs::create_dir_all(&chosen).unwrap();
+    // 1. The Paths page's Browse opens the dialog; the next folder dialog answers with the folder
+    let mut app = launch_resolving(&tree, None, &[]);
+    open_paths_page(&mut app);
+    open_folder_dialog(&mut app);
+    answer_dialog(&mut app.client, "folder", Some(&chosen)).unwrap();
+    // 2. Choose a folder... asks for it
+    app.client
+        .call(
+            "ui.clickId",
+            json!({ "id": "s-backup-choose", "viewport": "backup-dialog" }),
+        )
+        .unwrap();
+    // 3. The folder dialog was asked for, so the click reached the app
+    wait_for(Duration::from_secs(10), "the folder dialog to be asked", || {
+        let shown = app.client.call("platform.fake.dialogs.shown", json!({})).ok()?;
+        (shown.as_array()?.len() == 1).then_some(())
+    })
+    .unwrap();
+    // 4. The dialog says to restart, and a PersonalPath.cfg with the folder exists where the next start reads it
+    let outcome = folder_dialog_outcome(
+        &mut app,
+        &[
+            "Restart ShareX to apply the change.",
+            "The personal folder could not be stored.",
+        ],
+    );
+    assert_eq!(outcome.as_deref(), Ok("Restart ShareX to apply the change."));
+    let stored: Vec<String> = cfg_files_below(&tree.root)
+        .iter()
+        .map(|f| std::fs::read_to_string(f).unwrap())
+        .collect();
+    assert_eq!(stored, [chosen.to_string_lossy().into_owned()]);
+    app.close();
+}
+
+/// Presses Browse and runs the change to `target`, then checks that it was refused and that no cfg was written anywhere.
+fn assert_change_is_refused(app: &mut Session, tree: &FolderTree) {
+    let target = tree.elsewhere("refused-target");
+    // 1. The change is asked for
+    let outcome = store_personal_folder(app, &target).unwrap();
+    // 2. The dialog gives the reason, no cfg file was written and the target folder was not made
+    assert_eq!(outcome, "The personal folder could not be stored.");
+    assert_eq!(cfg_files_below(&tree.root), Vec::<PathBuf>::new());
+    assert!(!target.exists());
+}
+
+/// Covers: [FS-01-01][F-SET-14] with `-portable` the folder cannot be changed in Settings
+/// Ported: flow 01 §2 "Settings UI can change PersonalPath.cfg" together with the portable rows (the cfg is not read there)
+#[test]
+fn personal_folder_change_is_refused_with_the_portable_flag() {
+    // 1. The app starts in the executable's folder
+    let tree = FolderTree::new();
+    let mut app = launch_resolving(&tree, None, &["-portable"]);
+    assert_personal_folder(&mut app, &tree.exe.join("ShareX"), &[&tree.default_folder()]);
+    // 2. A change of the folder is refused
+    assert_change_is_refused(&mut app, &tree);
+    app.close();
+}
+
+/// Covers: [FS-01-01][F-SET-14] with a Portable file the folder cannot be changed in Settings
+/// Ported: flow 01 §2 row 3 (Portable is true: the cfg is not read)
+#[test]
+fn personal_folder_change_is_refused_with_a_portable_file() {
+    // 1. The Portable file puts the app in the executable's folder
+    let tree = FolderTree::new();
+    write_file(&tree.exe.join("Portable"), "");
+    let mut app = launch_resolving(&tree, None, &[]);
+    assert_personal_folder(&mut app, &tree.exe.join("ShareX"), &[&tree.default_folder()]);
+    // 2. A change of the folder is refused
+    assert_change_is_refused(&mut app, &tree);
+    app.close();
+}
+
+/// Covers: [FS-01-01][F-SET-14] with the PersonalPath policy the folder cannot be changed in Settings
+/// Ported: flow 01 §2 row 4 (a policy is stronger than the user's file)
+#[test]
+fn personal_folder_change_is_refused_with_the_personal_path_policy() {
+    // 1. The policy names the folder in use
+    let tree = FolderTree::new();
+    let policy_target = tree.elsewhere("from-policy");
+    let policies = json!({ "PersonalPath": policy_target.to_string_lossy() });
+    let mut app = launch_resolving(&tree, Some(&policies), &[]);
+    assert_personal_folder(&mut app, &policy_target, &[&tree.default_folder()]);
+    // 2. A change of the folder is refused
+    assert_change_is_refused(&mut app, &tree);
+    app.close();
+}
+
+/// Covers: [FS-01-01][FS-01-02][F-SET-14] with `-sandbox` the folder cannot be changed in Settings and nothing is written
+/// Ported: flow 01 §2 row 1 (sandbox has no files at all)
+#[test]
+fn personal_folder_change_is_refused_in_the_sandbox() {
+    let tree = FolderTree::new();
+    let mut app = launch_resolving(&tree, None, &["-sandbox"]);
+    assert_change_is_refused(&mut app, &tree);
+    // The sandbox still created no folder in Documents or beside the executable
+    assert!(!tree.default_folder().exists());
+    assert!(!tree.exe.join("ShareX").exists());
+    app.close();
+}
+
+/// Covers: [FS-01-01] the harness's own folder (`SHAREX_PERSONAL_FOLDER`) alone is used as before: the rules do not run without `SHAREX_E2E_RESOLVE_FOLDER`
+/// Ported: card R-06 "Existing e2e behaviour with SHAREX_PERSONAL_FOLDER alone is unchanged"
+#[test]
+fn personal_folder_named_by_the_environment_alone_is_still_used_over_every_rule() {
+    // 1. A Portable file, a policy and a cfg that would each win under the rules
+    let tree = FolderTree::new();
+    let policy_target = tree.elsewhere("from-policy");
+    write_file(&tree.exe.join("Portable"), "");
+    write_file(
+        &tree.default_folder().join("PersonalPath.cfg"),
+        &tree.elsewhere("from-cfg").to_string_lossy(),
+    );
+    let mut app = Session::start(&SessionOptions {
+        env: vec![
+            (
+                "SHAREX_E2E_DOCUMENTS".to_owned(),
+                tree.documents.to_string_lossy().into_owned(),
+            ),
+            (
+                "SHAREX_E2E_EXE_DIR".to_owned(),
+                tree.exe.to_string_lossy().into_owned(),
+            ),
+            (
+                "SHAREX_E2E_POLICIES".to_owned(),
+                json!({ "PersonalPath": policy_target.to_string_lossy() }).to_string(),
+            ),
+        ],
+        ..options()
+    })
+    .unwrap();
+    // 2. The folder the harness named is the one in use, and no rule's folder was taken
+    let harness_folder = app.personal_folder.clone();
+    assert_personal_folder(
+        &mut app,
+        &harness_folder,
+        &[
+            &tree.exe.join("ShareX"),
+            &policy_target,
+            &tree.elsewhere("from-cfg"),
+        ],
+    );
+    app.close();
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// R-07: the remembered main window bounds (flow 01 §7, flow 19: defaults 900 x 720, minimum width 760; Q4: a saved position
+// on a display that is gone is dropped and the default position is used). `RememberMainFormSize` and
+// `RememberMainFormPosition` choose what is restored; `MainFormSize` {Width, Height} and `MainFormPosition` {X, Y} hold it.
+// The size is read from `ui.screenshot` (the main viewport's logical size); the position has no control method yet, so it is
+// read from the OS window list of the app's process (macOS only: see the report, HOOKS).
+// ---------------------------------------------------------------------------------------------------------------------
+
+/// The logical size of the main window, from its screenshot.
+fn main_size(app: &mut Session) -> (u64, u64) {
+    let shot = app
+        .client
+        .call("ui.screenshot", json!({ "viewport": "main" }))
+        .unwrap();
+    (shot["width"].as_u64().unwrap(), shot["height"].as_u64().unwrap())
+}
+
+/// Starts an app whose personal folder holds `config` as `ApplicationConfig.json` and waits until it is idle.
+fn launch_with_config(config: &str) -> Session {
+    let mut app = Session::start(&SessionOptions {
+        seed: vec![("ApplicationConfig.json".to_owned(), config.to_owned())],
+        ..options()
+    })
+    .unwrap();
+    when_idle(&mut app.client).unwrap();
+    app
+}
+
+/// JavaScript for Automation: prints `name|x|y|width|height|onscreen` for every window of the process whose id is the argument.
+#[cfg(target_os = "macos")]
+const WINDOW_LIST_SCRIPT: &str = r#"
+ObjC.import("CoreGraphics");
+function run(argv) {
+  var pid = parseInt(argv[0]);
+  var windows = ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionAll, $.kCGNullWindowID));
+  var out = [];
+  for (var i = 0; i < windows.count; i++) {
+    var w = ObjC.deepUnwrap(windows.objectAtIndex(i));
+    if (w.kCGWindowOwnerPID === pid) {
+      var b = w.kCGWindowBounds;
+      out.push([w.kCGWindowName || "", b.X, b.Y, b.Width, b.Height, w.kCGWindowIsOnscreen ? 1 : 0].join("|"));
+    }
+  }
+  return out.join("\n");
+}
+"#;
+
+/// The top left corner (x, y) in points of the on-screen window titled `ShareX` of the app, from the OS window list.
+#[cfg(target_os = "macos")]
+fn main_position(app: &Session) -> (i64, i64) {
+    let out = Command::new("osascript")
+        .args([
+            "-l",
+            "JavaScript",
+            "-e",
+            WINDOW_LIST_SCRIPT,
+            &app.pid().to_string(),
+        ])
+        .output()
+        .unwrap();
+    let listing = String::from_utf8_lossy(&out.stdout).into_owned();
+    // The line of the main window: titled ShareX and on screen
+    let line = listing
+        .lines()
+        .find(|l| l.starts_with("ShareX|") && l.ends_with("|1"))
+        .unwrap_or_else(|| {
+            panic!(
+                "no on-screen ShareX window in {listing:?} {}",
+                String::from_utf8_lossy(&out.stderr)
+            )
+        });
+    let parts: Vec<&str> = line.split('|').collect();
+    (parts[1].parse().unwrap(), parts[2].parse().unwrap())
+}
+
+/// The window position of an app started with no settings at all: where the OS puts a new window.
+#[cfg(target_os = "macos")]
+fn default_position() -> (i64, i64) {
+    let mut app = launch_with_config("{}");
+    let position = main_position(&app);
+    app.close();
+    position
+}
+
+/// Asserts that two window positions are the same place. The OS converts the window frame between floating point and whole
+/// points, so a position can come back one point off (seen: 119 for 120 and 829 for 830); two points are allowed.
+#[cfg(target_os = "macos")]
+fn assert_same_place(actual: (i64, i64), expected: (i64, i64), what: &str) {
+    assert!(
+        (actual.0 - expected.0).abs() <= 2 && (actual.1 - expected.1).abs() <= 2,
+        "{what}: the window is at {actual:?}, expected {expected:?} (two points of rounding allowed)"
+    );
+}
+
+/// How long the window is left alone after the app answers. A resize in the first moments of the app's life is not
+/// remembered (found by hand: a resize right after the control channel is up is never written, the same resize two
+/// seconds later is), so the tests let the start-up finish before they resize.
+#[cfg(target_os = "macos")]
+const STARTUP_GRACE: Duration = Duration::from_secs(3);
+
+/// How long the tests watch the settings file after a resize. The save was seen within two seconds of the last resize.
+#[cfg(target_os = "macos")]
+const SAVE_WATCH: Duration = Duration::from_secs(6);
+
+/// Resizes the window through the app in `steps` (one control call each, like a drag, with the app drawing its frames after each
+/// step) and watches `ApplicationConfig.json` while doing so and for `SAVE_WATCH` after. Returns the number of distinct writes
+/// seen (by modification time) and the file's text at the end. The engine only runs its pending work (the save of the settled
+/// bounds) when something drives it, so the watch calls `app.settle` in every round, as the other flows of this suite do.
+#[cfg(target_os = "macos")]
+fn drag_and_watch(app: &mut Session, steps: &[(f64, f64)]) -> (usize, String) {
+    let file = app.personal_folder.join("ApplicationConfig.json");
+    // 1. The start-up is over and the file is as the app left it
+    std::thread::sleep(STARTUP_GRACE);
+    when_idle(&mut app.client).unwrap();
+    let baseline = std::fs::metadata(&file).unwrap().modified().unwrap();
+    let mut writes = std::collections::BTreeSet::new();
+    // 2. The drag: one resize per step, each followed by the frames the app draws at that size
+    for (width, height) in steps {
+        app.client
+            .call("ui.resize", json!({ "width": width, "height": height }))
+            .unwrap();
+        app.client.settle(Duration::from_secs(5)).unwrap();
+        let modified = std::fs::metadata(&file).unwrap().modified().unwrap();
+        // A file newer than the baseline was written by the resize
+        if modified != baseline {
+            writes.insert(modified);
+        }
+    }
+    // 3. Watch the file after the drag; every distinct modification time after the baseline is one write
+    let until = Instant::now() + SAVE_WATCH;
+    // Poll fast enough to see each write
+    while Instant::now() < until {
+        app.client.settle(Duration::from_secs(5)).unwrap();
+        let modified = std::fs::metadata(&file).unwrap().modified().unwrap();
+        // The same test as in the drag: a newer file is a write
+        if modified != baseline {
+            writes.insert(modified);
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    (writes.len(), std::fs::read_to_string(&file).unwrap())
+}
+
+/// Covers: [F-APP-12][FS-01-07] with both remember settings on, the window opens at the saved size and position
+/// Ported: card R-07 "size on ... restart -> 1000x800" and flow 01 §7
+#[cfg(target_os = "macos")]
+#[test]
+fn main_window_opens_at_the_saved_size_and_position() {
+    // 1. Both settings on, 1000 x 800 at (120, 140)
+    let mut app = launch_with_config(
+        r#"{"RememberMainFormSize":true,"RememberMainFormPosition":true,"MainFormSize":{"Width":1000,"Height":800},"MainFormPosition":{"X":120,"Y":140}}"#,
+    );
+    // 2. The window has that size and that place
+    assert_eq!(main_size(&mut app), (1000, 800));
+    assert_same_place(main_position(&app), (120, 140), "saved position");
+    app.close();
+}
+
+/// Covers: [F-APP-12][FS-01-07] with both settings off the saved bounds are ignored (900 x 720, default place) and a resize writes nothing
+/// Ported: card R-07 "both off -> 900x720 and nothing written"
+#[cfg(target_os = "macos")]
+#[test]
+fn main_window_ignores_saved_bounds_when_both_remember_settings_are_off_and_writes_nothing() {
+    let default_place = default_position();
+    // 1. Both off, with bounds that would be visible if they were used
+    let seed = r#"{"RememberMainFormSize":false,"RememberMainFormPosition":false,"MainFormSize":{"Width":1000,"Height":800},"MainFormPosition":{"X":120,"Y":140}}"#;
+    let mut app = launch_with_config(seed);
+    // 2. The default size and the default place
+    assert_eq!(main_size(&mut app), (900, 720));
+    assert_same_place(main_position(&app), default_place, "both settings off");
+    // 3. A resize through the app is not written: the file is byte for byte the seed after the watch
+    let (writes, text) = drag_and_watch(&mut app, &[(960.0, 760.0), (1000.0, 800.0)]);
+    assert_eq!(writes, 0, "the file was written although both settings are off");
+    assert_eq!(text, seed);
+    app.close();
+    // 4. Positive control: the same drag with the size setting on is written, so the silence above is the setting's doing
+    let mut control = launch_with_config(r#"{"RememberMainFormSize":true}"#);
+    let (writes, _) = drag_and_watch(&mut control, &[(960.0, 760.0), (1000.0, 800.0)]);
+    assert_eq!(writes, 1, "the control drag was not written exactly once");
+    control.close();
+}
+
+/// Covers: [F-APP-12][FS-01-07] only the position on: the window is placed but keeps the default size
+/// Ported: card R-07 "only position on -> size stays the default"
+#[cfg(target_os = "macos")]
+#[test]
+fn main_window_with_only_the_position_remembered_keeps_the_default_size() {
+    // 1. Position on, size off, a saved size that must not be used
+    let mut app = launch_with_config(
+        r#"{"RememberMainFormSize":false,"RememberMainFormPosition":true,"MainFormSize":{"Width":1000,"Height":800},"MainFormPosition":{"X":120,"Y":140}}"#,
+    );
+    // 2. 900 x 720 at the saved place
+    assert_eq!(main_size(&mut app), (900, 720));
+    assert_same_place(main_position(&app), (120, 140), "saved position");
+    app.close();
+}
+
+/// Covers: [F-APP-12][FS-01-07] only the size on: the window has the saved size and not the saved position
+/// Ported: card R-07 "size on" (the mirror of the position-only case)
+#[cfg(target_os = "macos")]
+#[test]
+fn main_window_with_only_the_size_remembered_does_not_use_the_saved_position() {
+    // 1. Size on, position off, a saved position that must not be used
+    let mut app = launch_with_config(
+        r#"{"RememberMainFormSize":true,"RememberMainFormPosition":false,"MainFormSize":{"Width":1000,"Height":800},"MainFormPosition":{"X":120,"Y":140}}"#,
+    );
+    // 2. 1000 x 800, and a place that is not the saved one
+    assert_eq!(main_size(&mut app), (1000, 800));
+    let place = main_position(&app);
+    assert!(
+        (place.0 - 120).abs() > 2 || (place.1 - 140).abs() > 2,
+        "the window is at the saved position {place:?}"
+    );
+    app.close();
+}
+
+/// Covers: [F-APP-12][FS-01-07] a saved width below the minimum is raised to 760
+/// Ported: card R-07 "saved width 300 -> 760" and flow 19 "minimum width 760"
+#[cfg(target_os = "macos")]
+#[test]
+fn main_window_saved_width_below_the_minimum_is_raised_to_760() {
+    // 1. A saved width of 300
+    let mut app =
+        launch_with_config(r#"{"RememberMainFormSize":true,"MainFormSize":{"Width":300,"Height":800}}"#);
+    // 2. The window is 760 wide and keeps the saved height
+    assert_eq!(main_size(&mut app), (760, 800));
+    app.close();
+}
+
+/// Covers: [F-APP-12][FS-01-07] broken settings (a file that is not JSON, values of the wrong type) give the defaults and no crash
+/// Ported: card R-07 "broken values in the JSON -> defaults"
+#[cfg(target_os = "macos")]
+#[test]
+fn main_window_broken_settings_give_the_default_bounds_and_the_app_runs() {
+    let default_place = default_position();
+    // 1. Two kinds of damage: the file is not JSON; the file is JSON with values of the wrong type
+    for (kind, config) in [
+        ("not json", "{ broken"),
+        (
+            "wrong types",
+            r#"{"RememberMainFormSize":true,"RememberMainFormPosition":true,"MainFormSize":"big","MainFormPosition":{"X":"a"}}"#,
+        ),
+    ] {
+        let mut app = launch_with_config(config);
+        // 2. The app answers, with the default size and place
+        assert_eq!(main_size(&mut app), (900, 720), "{kind}");
+        assert_same_place(main_position(&app), default_place, kind);
+        app.close();
+    }
+}
+
+/// Covers: [F-APP-12][FS-01-07] Q4: a saved position on a display that is gone is dropped and the default position is used
+/// Ported: card R-07 Q4 "Use the default position, as the actions toolbar does"
+#[cfg(target_os = "macos")]
+#[test]
+fn main_window_saved_position_on_no_display_is_dropped_for_the_default_position() {
+    let default_place = default_position();
+    // 1. Two saved positions far outside every display
+    for (x, y) in [(30000, 30000), (-30000, -30000)] {
+        let mut app = launch_with_config(&format!(
+            r#"{{"RememberMainFormPosition":true,"MainFormPosition":{{"X":{x},"Y":{y}}}}}"#
+        ));
+        // 2. The window is where a window with no saved position is
+        assert_same_place(main_position(&app), default_place, &format!("saved ({x}, {y})"));
+        app.close();
+    }
+}
+
+/// Covers: [F-APP-12][FS-01-07] resizing writes the size once, when the resize has settled, not once per step; a restart opens at that size
+/// Ported: card R-07 "dragging writes once at the end, not per frame" and "size on, resize to 1000x800, restart -> 1000x800"
+#[cfg(target_os = "macos")]
+#[test]
+fn main_window_resize_is_written_once_at_the_end_and_the_next_start_opens_at_that_size() {
+    // 1. Size remembered; a drag of four steps, the last one 1000 x 800
+    let mut app = launch_with_config(r#"{"RememberMainFormSize":true}"#);
+    let (writes, saved) = drag_and_watch(
+        &mut app,
+        &[(940.0, 740.0), (960.0, 760.0), (980.0, 780.0), (1000.0, 800.0)],
+    );
+    // 2. One write, holding the final size
+    assert_eq!(writes, 1, "writes of the drag");
+    let config: Value = serde_json::from_str(&saved).unwrap();
+    assert_eq!(config["MainFormSize"]["Width"].as_f64(), Some(1000.0), "{saved}");
+    assert_eq!(config["MainFormSize"]["Height"].as_f64(), Some(800.0), "{saved}");
+    app.close();
+    // 3. A start with the file the app wrote opens at 1000 x 800
+    let mut restarted = launch_with_config(&saved);
+    assert_eq!(main_size(&mut restarted), (1000, 800));
+    restarted.close();
 }
