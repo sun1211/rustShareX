@@ -20,6 +20,7 @@ use sx_kernel::inbox::{InboxItem, InboxSender};
 use sx_platform::bundle::Platform;
 use sx_platform::capture::{DisplayCaptureRequest, ScreenCapturer};
 use sx_platform::clipboard::Clipboard;
+use sx_platform::fs::FileSystem;
 use sx_platform::input::InputSynthesizer;
 use sx_platform::launcher::Launcher;
 use sx_raster::RgbaImage;
@@ -170,6 +171,7 @@ struct DesktopScrolling {
     capturer: Arc<dyn ScreenCapturer>,
     input: Arc<dyn InputSynthesizer>,
     screens: Arc<dyn ScreenServices>,
+    fs: Arc<dyn FileSystem>,
     sender: InboxSender,
     folder: PathBuf,
     log: Arc<Logger>,
@@ -248,21 +250,24 @@ impl ScrollingBackend for DesktopScrolling {
                 .map(|d| d.as_secs())
                 .unwrap_or(0)
         ));
-        // The file task takes over from the saved file
-        if let Err(error) =
-            std::fs::create_dir_all(&self.folder).and_then(|()| std::fs::write(&path, png.as_slice()))
-        {
-            self.log.info(&format!("scrolling capture save: {error}"));
-            // Nothing more to do on this path
-            return;
-        }
-        self.sender.post(InboxItem {
-            request: CommandRequest {
-                id: "tasks.start_file".into(),
-                params: serde_json::json!({ "path": path.to_string_lossy() }),
-            },
-            origin: Origin::Ui,
-            stamp: None,
+        let (fs, sender, log) = (Arc::clone(&self.fs), self.sender.clone(), Arc::clone(&self.log));
+        // The stitched picture can be large and the disk slow: the write runs on its own thread, so the UI thread never
+        // waits for it (architect §2 P7); the file task starts from the saved file once it exists
+        std::thread::spawn(move || {
+            // The platform makes the missing folders and writes all or nothing
+            if let Err(error) = fs.write_atomic(&path, png.as_slice(), false) {
+                log.info(&format!("scrolling capture save: {error}"));
+                // Nothing was saved, so no task starts
+                return;
+            }
+            sender.post(InboxItem {
+                request: CommandRequest {
+                    id: "tasks.start_file".into(),
+                    params: serde_json::json!({ "path": path.to_string_lossy() }),
+                },
+                origin: Origin::Ui,
+                stamp: None,
+            });
         });
     }
 
@@ -317,6 +322,7 @@ pub fn install_scrolling_window(
         capturer: Arc::clone(&platform.capturer),
         input: Arc::clone(&platform.input),
         screens,
+        fs: Arc::clone(&platform.fs),
         sender: shell.sender(),
         folder,
         log: Arc::clone(log),
@@ -346,4 +352,255 @@ pub fn install_scrolling_window(
         }
     }
     hub
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod tests {
+    //! Upload in the scrolling capture window hands the stitched picture to the file task without making the UI thread
+    //! wait for the disk (architect §2 P7: "No blocking on the UI thread"; the same rule as the other hosts here).
+    //!
+    //! Spec: `ScrollingBackend::upload` ("Hands the stitched picture to the upload task"): the picture is saved as
+    //! `ScrollingCapture-<seconds>.png` in the screenshots folder, then `tasks.start_file` runs on that path. A file that
+    //! cannot be written is logged and starts nothing. Without a picture nothing happens.
+    //! Covers: [S-CAP-03] [F-SCROLL-01]
+    use super::*;
+    use std::path::Path;
+    use std::sync::Condvar;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::mpsc;
+    use std::time::{Duration, Instant};
+    use sx_geometry::Rect;
+    use sx_kernel::inbox::Inbox;
+    use sx_platform::error::{PlatformError, PlatformResult};
+    use sx_platform::fake::{FakePaths, MemoryFileSystem};
+    use sx_platform::fs::{DirEntry, FileStat};
+
+    /// A file system whose writes wait until the test opens the gate, and fail when the test says so.
+    struct GatedFs {
+        inner: MemoryFileSystem,
+        /// `true` once writes may go on.
+        gate: Arc<(Mutex<bool>, Condvar)>,
+        /// Writes end with an I/O error.
+        fail: AtomicBool,
+    }
+
+    impl GatedFs {
+        /// Lets every waiting and later write go on.
+        fn open(&self) {
+            *self.gate.0.lock().unwrap() = true;
+            self.gate.1.notify_all();
+        }
+    }
+
+    impl FileSystem for GatedFs {
+        fn read(&self, path: &Path) -> PlatformResult<Vec<u8>> {
+            self.inner.read(path)
+        }
+        fn write_atomic(&self, path: &Path, bytes: &[u8], keep_backup: bool) -> PlatformResult<()> {
+            let (lock, wake) = &*self.gate;
+            let mut open = lock.lock().unwrap();
+            // The write waits here, like a slow or stalled disk
+            while !*open {
+                open = wake.wait(open).unwrap();
+            }
+            drop(open);
+            // A failing disk refuses the bytes
+            if self.fail.load(Ordering::SeqCst) {
+                return Err(PlatformError::Io("disk full".to_owned()));
+            }
+            self.inner.write_atomic(path, bytes, keep_backup)
+        }
+        fn write_if_absent(&self, path: &Path, bytes: &[u8]) -> PlatformResult<bool> {
+            self.inner.write_if_absent(path, bytes)
+        }
+        fn append(&self, path: &Path, bytes: &[u8]) -> PlatformResult<()> {
+            self.inner.append(path, bytes)
+        }
+        fn copy(&self, from: &Path, to: &Path) -> PlatformResult<()> {
+            self.inner.copy(from, to)
+        }
+        fn list(&self, path: &Path) -> PlatformResult<Vec<DirEntry>> {
+            self.inner.list(path)
+        }
+        fn stat(&self, path: &Path) -> PlatformResult<FileStat> {
+            self.inner.stat(path)
+        }
+        fn rename(&self, from: &Path, to: &Path) -> PlatformResult<()> {
+            self.inner.rename(from, to)
+        }
+        fn delete(&self, path: &Path) -> PlatformResult<()> {
+            self.inner.delete(path)
+        }
+        fn trash(&self, path: &Path) -> PlatformResult<()> {
+            self.inner.trash(path)
+        }
+        fn create_dir_all(&self, path: &Path) -> PlatformResult<()> {
+            self.inner.create_dir_all(path)
+        }
+        fn free_space(&self, path: &Path) -> PlatformResult<u64> {
+            self.inner.free_space(path)
+        }
+    }
+
+    /// The screen services the upload never asks.
+    struct NoScreens;
+
+    impl ScreenServices for NoScreens {
+        fn pick_region(&self) -> Option<sx_geometry::Rect<Physical>> {
+            None
+        }
+        fn active_window_rect(&self, _client_area: bool) -> Option<sx_geometry::Rect<Physical>> {
+            None
+        }
+        fn virtual_screen(&self) -> sx_geometry::Rect<Physical> {
+            Rect::from_points(Point::new(0.0, 0.0), Point::new(0.0, 0.0))
+        }
+        fn run_file_job(&self, _path: &str) {}
+    }
+
+    /// The backend over a gated file system with the picture `png` as its last capture.
+    fn rig(png: Option<&[u8]>) -> (Arc<GatedFs>, Arc<DesktopScrolling>, Inbox, Arc<Logger>) {
+        let fs = Arc::new(GatedFs {
+            inner: MemoryFileSystem::new(),
+            gate: Arc::new((Mutex::new(false), Condvar::new())),
+            fail: AtomicBool::new(false),
+        });
+        let (backend, inbox, log) = backend_over(fs.clone(), PathBuf::from("/shots"), png);
+        (fs, backend, inbox, log)
+    }
+
+    /// The backend over `fs`, saving into `folder`, with the picture `png` as its last capture.
+    fn backend_over(
+        fs: Arc<dyn FileSystem>,
+        folder: PathBuf,
+        png: Option<&[u8]>,
+    ) -> (Arc<DesktopScrolling>, Inbox, Arc<Logger>) {
+        // Every service but the file system is the platform's "unsupported" stand-in: upload asks none of them
+        let platform = Platform::unsupported(fs, Arc::new(FakePaths::new("/p-root")));
+        let (inbox, sender) = Inbox::channel(None);
+        let log = Arc::new(Logger::new(None));
+        let service = ScrollingCapture::new(ScrollingOptions::default());
+        let backend = Arc::new_cyclic(|me| DesktopScrolling {
+            launcher: Arc::clone(&platform.launcher),
+            clipboard: Arc::clone(&platform.clipboard),
+            capturer: Arc::clone(&platform.capturer),
+            input: Arc::clone(&platform.input),
+            screens: Arc::new(NoScreens),
+            fs: Arc::clone(&platform.fs),
+            sender,
+            folder,
+            log: Arc::clone(&log),
+            hub: Mutex::new(Weak::new()),
+            stop: service.stop_handle(),
+            service: Mutex::new(Some(service)),
+            last: Mutex::new(png.map(|bytes| Arc::new(bytes.to_vec()))),
+            me: Mutex::new(me.clone()),
+        });
+        (backend, inbox, log)
+    }
+
+    /// The next inbox item, waiting up to 5 s for it.
+    fn next_item(inbox: &Inbox) -> InboxItem {
+        let end = Instant::now() + Duration::from_secs(5);
+        // Poll until the item is there or the time is up
+        loop {
+            // The first item that arrived is the answer
+            if let Some(item) = inbox.drain(1).into_iter().next() {
+                return item;
+            }
+            // A late item is a failure, not a hang
+            assert!(Instant::now() < end, "no item reached the inbox in 5 s");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    /// Spec (P7): `upload` returns while the disk write is still pending, and the file task starts once the file exists.
+    #[test]
+    fn upload_returns_while_the_disk_write_is_pending_and_starts_the_file_task_after_it() {
+        let (fs, backend, inbox, _log) = rig(Some(b"png-bytes"));
+        // `upload` runs on a helper thread, so an implementation that waits for the disk cannot hang the test
+        let (done, returned) = mpsc::channel();
+        let caller = Arc::clone(&backend);
+        std::thread::spawn(move || {
+            caller.upload();
+            let _ = done.send(());
+        });
+        // The gate is shut: a UI thread that waits for the write would not come back
+        let came_back = returned.recv_timeout(Duration::from_secs(2)).is_ok();
+        // Nothing is handed on before the file exists
+        let early = inbox.drain(8).len();
+        // Whatever happened, the stalled write may go on now
+        fs.open();
+        assert!(came_back, "upload() did not return while the write was pending");
+        assert_eq!(early, 0, "the file task started before the file was written");
+        // The write ends: the file task starts on the saved picture
+        let item = next_item(&inbox);
+        assert_eq!(item.request.id, "tasks.start_file");
+        let path = item.request.params["path"].as_str().unwrap().to_owned();
+        assert!(
+            path.starts_with("/shots/ScrollingCapture-") && path.ends_with(".png"),
+            "unexpected path {path}"
+        );
+        assert_eq!(fs.inner.read(Path::new(&path)).unwrap(), b"png-bytes");
+    }
+
+    /// Spec: a file that cannot be written is logged and starts nothing.
+    #[test]
+    fn a_failed_write_is_logged_and_starts_no_task() {
+        let (fs, backend, inbox, log) = rig(Some(b"png-bytes"));
+        fs.fail.store(true, Ordering::SeqCst);
+        fs.open();
+        backend.upload();
+        // The failure is written to the log by whichever thread did the write
+        let end = Instant::now() + Duration::from_secs(5);
+        // Poll the log until the line is there or the time is up
+        while !log.lines().iter().any(|l| l.contains("scrolling capture save")) {
+            assert!(
+                Instant::now() < end,
+                "the failed write was never logged: {:?}",
+                log.lines()
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        // Nothing was handed on and nothing was stored
+        assert!(
+            inbox.drain(8).is_empty(),
+            "a task started for a file that was not written"
+        );
+        assert!(fs.inner.list(Path::new("/shots")).unwrap_or_default().is_empty());
+    }
+
+    /// Spec: without a stitched picture, Upload does nothing.
+    #[test]
+    fn upload_without_a_picture_does_nothing() {
+        let (fs, backend, inbox, _log) = rig(None);
+        fs.open();
+        backend.upload();
+        // No picture: no file and no task, and nothing is left running that could add one later
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(inbox.drain(8).is_empty());
+        assert!(fs.inner.list(Path::new("/shots")).unwrap_or_default().is_empty());
+    }
+
+    /// Spec: the screenshots folder may not exist yet; the real platform file system makes it and the file is whole.
+    #[test]
+    fn upload_into_a_folder_that_does_not_exist_yet_writes_the_file_on_the_real_disk() {
+        // A folder two levels below a fresh temp folder: nothing of it exists
+        let root = std::env::temp_dir().join(format!("sx-scroll-upload-{}", std::process::id()));
+        let folder = root.join("Screenshots").join("2026-12");
+        let (backend, inbox, _log) = backend_over(
+            Arc::new(sx_platform::native::shell::files::NativeFileSystem),
+            folder.clone(),
+            Some(b"real-png-bytes"),
+        );
+        backend.upload();
+        // The file task starts on the file that was written below the new folders
+        let item = next_item(&inbox);
+        let path = PathBuf::from(item.request.params["path"].as_str().unwrap());
+        let written = std::fs::read(&path);
+        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(path.parent(), Some(folder.as_path()));
+        assert_eq!(written.unwrap(), b"real-png-bytes");
+    }
 }
