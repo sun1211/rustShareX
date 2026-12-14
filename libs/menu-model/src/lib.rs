@@ -43,7 +43,7 @@ pub use tools::{
     with_tool_visibility,
 };
 pub use tray::{LeftClick, ProgressTracker, TRAY_PROGRESS_COLOR, TrayClicks, TraySettings, average_progress};
-pub use tray_icon::{TrayIconOptions, render_tray_icon};
+pub use tray_icon::{TrayIconOptions, render_logo, render_tray_icon};
 pub use window::{
     Bounds, CloseAction, ClosePlan, CloseSettings, MainBounds, RememberedBounds, SavedBounds,
     bounds_to_remember, main_window_title, plan_main_window_close, restored_main_bounds,

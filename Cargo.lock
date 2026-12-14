@@ -7825,6 +7825,7 @@ version = "0.0.0"
 name = "sx-menu-model"
 version = "0.0.0"
 dependencies = [
+ "resvg",
  "serde_json",
  "sx-contracts",
 ]

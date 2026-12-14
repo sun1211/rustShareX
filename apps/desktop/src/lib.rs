@@ -41,7 +41,8 @@ pub mod window_tool_host;
 pub mod window_tool_settings;
 
 use app::{
-    DesktopApp, LaunchQueue, ShowIntent, TrayPicks, install_main_window_with, prepare_tray, tray_icon_rgba,
+    DesktopApp, LaunchQueue, ShowIntent, TrayPicks, dock_icon, install_main_window_with, prepare_tray,
+    tray_icon_rgba,
 };
 use capture_bridge::MenuTargets;
 use eframe::egui;
@@ -408,6 +409,8 @@ fn show(
         .with_title("ShareX")
         .with_inner_size([start.width as f32, start.height as f32])
         .with_min_inner_size(main_bounds::MIN_SIZE)
+        // The ShareX logo in the Dock (eframe shows its own egui logo without one)
+        .with_icon(dock_icon())
         .with_visible(!silent);
     // A remembered position replaces the centred start
     if let (Some(x), Some(y)) = (start.x, start.y) {

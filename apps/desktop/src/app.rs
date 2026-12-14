@@ -765,23 +765,35 @@ fn route_menu(id: &str, show: &ShowIntent, quit: &QuitIntent) {
     }
 }
 
-/// A 32×32 RGBA disc in the accent colour (the real icon asset comes with the app bundle card).
+/// The tray icon the OS gets when the tray is made: the ShareX logo at 32×32 (straight RGBA). The settings redraw it with
+/// their variant (white, progress ring) on the first frame.
 pub fn tray_icon_rgba() -> Vec<u8> {
-    const SIZE: u32 = 32;
-    let mut rgba = Vec::with_capacity((SIZE * SIZE * 4) as usize);
-    let centre = (SIZE as f32 - 1.0) / 2.0;
-    // Row by row, pixel by pixel
-    for y in 0..SIZE {
-        for x in 0..SIZE {
-            let (dx, dy) = (x as f32 - centre, y as f32 - centre);
-            // Inside the disc: accent blue, opaque; outside: transparent
-            let inside = dx * dx + dy * dy <= 14.0 * 14.0;
-            // The alpha channel decides the shape
-            let alpha = if inside { 0xff } else { 0x00 };
-            rgba.extend_from_slice(&[0x2b, 0x7c, 0xff, alpha]);
-        }
+    // The plain variant: coloured logo, no ring, not a template
+    render_tray_icon(&TrayIconOptions {
+        size: 32,
+        progress: None,
+        white: false,
+        template: false,
+    })
+    .data
+    .to_vec()
+}
+
+/// The side of the Dock (application) icon in pixels; macOS scales it to the Dock's size.
+const DOCK_ICON_SIZE: u32 = 512;
+/// The free margin of the Dock icon on every side: 81 of 512 px, about a sixth. The logo is 350 px across, 15% smaller than the
+/// 412 px it filled with the first margin (50 px), which looked too big next to the other icons of the Dock.
+const DOCK_ICON_MARGIN: u32 = 81;
+
+/// The application icon (the Dock on macOS, the taskbar and title bar elsewhere): the logo of `docs/design/icon/icon.svg`
+/// inside a free margin. Replaces the egui logo that eframe shows when a window sets no icon.
+pub fn dock_icon() -> egui::IconData {
+    let logo = sx_menu_model::render_logo(DOCK_ICON_SIZE, DOCK_ICON_MARGIN);
+    egui::IconData {
+        rgba: logo.data.to_vec(),
+        width: logo.width,
+        height: logo.height,
     }
-    rgba
 }
 
 /// How long the first close waits for the hint's window before the main window hides without it.
@@ -1799,11 +1811,43 @@ mod tests {
     }
 
     #[test]
-    fn icon_has_the_right_size_and_a_visible_centre() {
+    fn the_first_tray_icon_is_the_sharex_logo_at_32_px() {
         let rgba = tray_icon_rgba();
         assert_eq!(rgba.len(), 32 * 32 * 4);
-        // Alpha of the centre pixel is opaque, the corner transparent
-        assert_eq!(rgba[(16 * 32 + 16) * 4 + 3], 0xff);
+        // The same pixels the settings later redraw it with (plain variant): the logo of the design, not a flat disc
+        let plain = render_tray_icon(&TrayIconOptions {
+            size: 32,
+            progress: None,
+            white: false,
+            template: false,
+        });
+        assert_eq!(rgba, plain.data.to_vec());
+        // The blue petal is opaque, the corner and the hole in the middle of the logo are transparent
+        assert_eq!(
+            &rgba[(3 * 32 + 6) * 4..(3 * 32 + 6) * 4 + 4],
+            &[0x42, 0x85, 0xF4, 0xff]
+        );
         assert_eq!(rgba[3], 0x00);
+        assert_eq!(rgba[(16 * 32 + 16) * 4 + 3], 0x00);
+    }
+
+    #[test]
+    fn the_dock_icon_is_the_logo_inside_the_margin_of_a_macos_icon() {
+        let icon = dock_icon();
+        assert_eq!((icon.width, icon.height), (512, 512));
+        assert_eq!(icon.rgba.len(), 512 * 512 * 4);
+        // The alpha of a pixel
+        let alpha = |x: usize, y: usize| icon.rgba[(y * 512 + x) * 4 + 3];
+        // A margin of about a sixth stays free on every side: the edge rows and columns are empty
+        assert!((0..512).all(|i| [alpha(i, 0), alpha(i, 511), alpha(0, i), alpha(511, i)] == [0; 4]));
+        // The logo is 15% smaller than the 412 px it filled with the first margin of 50 px: about 350 px across, so the first
+        // and last lines it touches are 81 px (+-1 for the anti-aliased edge) from the sides
+        let touched: Vec<usize> = (0..512).filter(|&i| (0..512).any(|j| alpha(j, i) > 0)).collect();
+        let (first, last) = (touched[0], touched[touched.len() - 1]);
+        assert!((80..=82).contains(&first), "first line {first}");
+        assert!((429..=431).contains(&last), "last line {last}");
+        // The logo is there: the point (94, 50) of the logo's 464-unit square is inside its blue petal, and with a margin of 81 of
+        // 512 px it lands at (81 + 94 * 350 / 464, 81 + 50 * 350 / 464) = (152, 119)
+        assert_eq!(alpha(152, 119), 0xff);
     }
 }

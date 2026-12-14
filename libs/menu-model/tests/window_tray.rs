@@ -5,7 +5,7 @@ use sx_contracts::jobs::JobKind;
 use sx_menu_model::{
     Bounds, CloseAction, CloseSettings, LeftClick, ProgressTracker, SavedBounds, TrayClicks, TrayIconOptions,
     TraySettings, average_progress, bounds_to_remember, main_window_title, plan_main_window_close,
-    render_tray_icon, restored_main_bounds,
+    render_logo, render_tray_icon, restored_main_bounds,
 };
 
 /// Covers: [F-UI-08][S-SHELL-01]
@@ -219,15 +219,36 @@ fn icon(progress: Option<f64>, white: bool, template: bool) -> sx_contracts::ima
     })
 }
 
+// One point deep inside each petal of the logo (`docs/design/icon/icon.svg`) on the 32 px icon, with the fill of its CSS class
+const BLUE_PETAL: ((u32, u32), [u8; 3]) = ((6, 3), [0x42, 0x85, 0xF4]);
+const GREEN_PETAL: ((u32, u32), [u8; 3]) = ((27, 6), [0x34, 0xA8, 0x53]);
+const RED_PETAL: ((u32, u32), [u8; 3]) = ((3, 22), [0xEA, 0x43, 0x35]);
+const YELLOW_PETAL: ((u32, u32), [u8; 3]) = ((22, 29), [0xFB, 0xBC, 0x04]);
+
 /// Covers: [F-UI-14]
 #[test]
-fn the_plain_icon_is_a_blue_disc_with_transparent_corners() {
-    // Ported: "plain icon: blue disc, transparent corners; white and template variants change the colour"
+fn the_plain_icon_is_the_sharex_logo_with_a_transparent_hole_and_corners() {
+    // Changed on request from "plain icon: blue disc": the tray shows `docs/design/icon/icon.svg`, not a flat disc
     let plain = icon(None, false, false);
-    assert_eq!(px(&plain, 16, 16), [9, 170, 255, 255]);
-    assert_eq!(px(&plain, 0, 0), [0, 0, 0, 0]);
-    assert_eq!(px(&icon(None, true, false), 16, 16), [255, 255, 255, 255]);
-    assert_eq!(px(&icon(None, false, true), 16, 16), [0, 0, 0, 255]);
+    // Every petal has the fill of its own colour class, fully opaque
+    for ((x, y), [r, g, b]) in [BLUE_PETAL, GREEN_PETAL, RED_PETAL, YELLOW_PETAL] {
+        assert_eq!(px(&plain, x, y), [r, g, b, 255], "petal at {x},{y}");
+    }
+    // The corner is outside the logo and the middle is the hole of the logo: both stay transparent
+    assert_eq!(px(&plain, 0, 0)[3], 0);
+    assert_eq!(px(&plain, 16, 16)[3], 0);
+}
+
+/// Covers: [F-UI-14]
+#[test]
+fn the_white_and_template_variants_keep_the_shape_of_the_logo_and_change_only_its_colour() {
+    // Ported: "white and template variants change the colour"; the shape is the logo's now
+    let ((x, y), _) = BLUE_PETAL;
+    assert_eq!(px(&icon(None, true, false), x, y), [255, 255, 255, 255]);
+    assert_eq!(px(&icon(None, false, true), x, y), [0, 0, 0, 255]);
+    // The hole stays transparent in both
+    assert_eq!(px(&icon(None, true, false), 16, 16)[3], 0);
+    assert_eq!(px(&icon(None, false, true), 16, 16)[3], 0);
 }
 
 /// Covers: [F-UI-14]
@@ -235,10 +256,40 @@ fn the_plain_icon_is_a_blue_disc_with_transparent_corners() {
 fn the_ring_fills_clockwise_from_the_top() {
     // Ported: "the ring fills clockwise from the top: 50 % lights the right side, not the left"
     let half = icon(Some(50.0), false, false);
-    // Ring colour #1074C1 on the right, dimmed on the left; the centre keeps the body colour
+    // Ring colour #1074C1 on the right, dimmed on the left; inside the ring the logo is untouched
     assert_eq!(px(&half, 30, 16), [16, 116, 193, 255]);
     assert_eq!(px(&half, 1, 16)[3], 90);
-    assert_eq!(px(&half, 16, 16), [9, 170, 255, 255]);
+    assert_eq!(px(&half, 15, 6), px(&icon(None, false, false), 15, 6));
+    assert_eq!(px(&half, 15, 6), [0x42, 0x85, 0xF4, 255]);
+}
+
+/// Covers: [F-UI-14]
+#[test]
+fn the_logo_is_drawn_at_the_size_asked_inside_a_free_margin() {
+    // The Dock icon keeps the margin of macOS icons: 8 px of 64 stay transparent on every side
+    let framed = render_logo(64, 8);
+    assert_eq!((framed.width, framed.height), (64, 64));
+    assert_eq!(framed.data.len(), 64 * 64 * 4);
+    let alpha = |x: u32, y: u32| framed.data[((y * 64 + x) * 4 + 3) as usize];
+    // The frame: the first and last 7 rows and columns hold no pixel of the logo at all
+    let frame_is_empty = (0..64)
+        .all(|i| (0..7).all(|d| [alpha(i, d), alpha(i, 63 - d), alpha(d, i), alpha(63 - d, i)] == [0; 4]));
+    assert!(frame_is_empty);
+    // The 8th line is the one next to the logo: anti-aliasing of the outline may leave a faint edge there, never a solid pixel
+    assert!((0..64).all(|i| {
+        [alpha(i, 7), alpha(i, 56), alpha(7, i), alpha(56, i)]
+            .iter()
+            .all(|a| *a < 32)
+    }));
+    // The logo itself reaches the four sides of the inner square (the petals touch them at different points)
+    assert!((8..56).any(|i| alpha(i, 8) > 0), "top side");
+    assert!((8..56).any(|i| alpha(i, 55) > 0), "bottom side");
+    assert!((8..56).any(|i| alpha(8, i) > 0), "left side");
+    assert!((8..56).any(|i| alpha(55, i) > 0), "right side");
+    // Edges: nothing to draw into (no size, a margin that leaves no room) is a transparent image of the size asked, not a panic
+    assert!(render_logo(0, 0).data.is_empty());
+    assert!(render_logo(16, 8).data.iter().all(|byte| *byte == 0));
+    assert!(render_logo(16, 100).data.iter().all(|byte| *byte == 0));
 }
 
 /// Covers: [F-UI-14]
