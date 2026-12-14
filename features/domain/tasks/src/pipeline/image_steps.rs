@@ -143,7 +143,7 @@ impl Pipeline {
     }
 
     /// The folder a capture is saved into: the root below which the sub-folder pattern's folder sits.
-    pub(crate) fn save_folder(&self) -> String {
+    pub fn save_folder(&self) -> String {
         let settings = self.settings();
         // Without a pattern the root is the folder
         if settings.save_sub_folder_pattern.is_empty() {

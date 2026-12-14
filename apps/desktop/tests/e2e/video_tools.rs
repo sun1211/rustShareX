@@ -66,6 +66,27 @@ fn make_video(program: &Path, folder: &Path, name: &str) -> PathBuf {
     path
 }
 
+/// The first file called `name` anywhere below `folder`, `None` when there is none.
+fn find_below(folder: &Path, name: &str) -> Option<PathBuf> {
+    // A folder that cannot be read has no such file
+    let entries = std::fs::read_dir(folder).ok()?;
+    // Every child is looked at, folders first by recursion
+    for entry in entries.flatten() {
+        let path = entry.path();
+        // A sub-folder is searched, a file is compared by name
+        if path.is_dir() {
+            // The first hit below the sub-folder ends the search
+            if let Some(found) = find_below(&path, name) {
+                return Some(found);
+            }
+        } else if path.file_name().is_some_and(|n| n == name) {
+            // A file with the wanted name is the answer
+            return Some(path);
+        }
+    }
+    None
+}
+
 /// The nodes of the converter window, `None` until it is drawn.
 fn nodes(s: &mut Session) -> Option<Vec<Value>> {
     let tree = s.client.inspect("video-converter").ok()?;
@@ -271,6 +292,11 @@ fn the_thumbnailer_creates_files_from_a_chosen_video() {
         eprintln!("skipped: no FFmpeg installed");
         return;
     };
+    // The folder the app runs in: where the sheet went before the default location was the screenshots folder
+    let stray = std::env::current_dir()
+        .expect("a working folder")
+        .join("thumb_Thumbnail.png");
+    let _ = std::fs::remove_file(&stray);
     run_test(&APP, &options(), "video_tools", "thumbnailer", |s| {
         let video = make_video(&program, &s.personal_folder.clone(), "thumb.mp4");
         open_job(s, "VideoThumbnailer", "video-thumbnailer", "vth-status")?;
@@ -302,6 +328,15 @@ fn the_thumbnailer_creates_files_from_a_chosen_video() {
             )
         })?;
         assert!(status.contains("file"), "status: {status}");
+        // 3. The default location is the screenshots folder (`$ORIG` `OpenVideoThumbnailer`): the sheet is below it
+        let shots = s.personal_folder.join("Screenshots");
+        assert!(
+            find_below(&shots, "thumb_Thumbnail.png").is_some(),
+            "no thumb_Thumbnail.png below {}",
+            shots.display()
+        );
+        // 4. And nothing was written into the folder the app runs in
+        assert!(!stray.exists(), "the sheet went to {}", stray.display());
         Ok(())
     })
     .unwrap();

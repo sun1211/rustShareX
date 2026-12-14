@@ -369,6 +369,8 @@ pub struct DesktopVideoHost {
     launcher: Arc<dyn Launcher>,
     frames: Arc<dyn FrameSource>,
     options: Mutex<VideoThumbnailOptions>,
+    /// The capture pipeline whose save folder is the screenshots folder.
+    pipeline: Arc<sx_feature_tasks::pipeline::Pipeline>,
 }
 
 impl DesktopVideoHost {
@@ -378,18 +380,24 @@ impl DesktopVideoHost {
         launcher: Arc<dyn Launcher>,
         process: Arc<dyn ProcessRunner>,
         ffmpeg: Arc<dyn FfmpegLocator>,
+        pipeline: Arc<sx_feature_tasks::pipeline::Pipeline>,
     ) -> Self {
         Self {
             dialogs,
             launcher,
             frames: Arc::new(FfmpegFrames { process, ffmpeg }),
             options: Mutex::new(VideoThumbnailOptions::default()),
+            pipeline,
         }
     }
 }
 
 /// The host over the native platform; FFmpeg is looked for the way the recorder looks for it.
-pub fn native_host(platform: &Platform, path_env: String) -> Arc<DesktopVideoHost> {
+pub fn native_host(
+    platform: &Platform,
+    path_env: String,
+    pipeline: Arc<sx_feature_tasks::pipeline::Pipeline>,
+) -> Arc<DesktopVideoHost> {
     // The CPU architecture selects the app's own FFmpeg copy
     let arch = if cfg!(target_arch = "aarch64") {
         Arch::Arm64
@@ -405,6 +413,7 @@ pub fn native_host(platform: &Platform, path_env: String) -> Arc<DesktopVideoHos
         Arc::clone(&platform.launcher),
         Arc::clone(&platform.process),
         ffmpeg,
+        pipeline,
     ))
 }
 
@@ -460,10 +469,15 @@ impl VideoHost for DesktopVideoHost {
     }
 
     fn thumbnail_options(&self) -> VideoThumbnailOptions {
-        self.options
+        let mut options = self
+            .options
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+            .clone();
+        // The default location is the screenshots folder as the settings give it now (original: `TaskHelpers.
+        // OpenVideoThumbnailer` sets `DefaultOutputDirectory = GetScreenshotsFolder`); it is never kept from an earlier session
+        options.default_output_directory = Some(self.pipeline.save_folder());
+        options
     }
 
     fn pick_images(&self) -> Vec<String> {

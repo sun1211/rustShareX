@@ -372,7 +372,11 @@ fn show(
     };
     #[cfg(feature = "e2e")]
     let copy_clipboard = Arc::clone(&platform.clipboard);
-    let video_host_slot = video_host::native_host(&platform, std::env::var("PATH").unwrap_or_default());
+    let video_host_slot = video_host::native_host(
+        &platform,
+        std::env::var("PATH").unwrap_or_default(),
+        Arc::clone(&pipeline),
+    );
     let (windows, displays) = (Arc::clone(&platform.windows), Arc::clone(&platform.displays));
     let WindowStart {
         folder_notice,

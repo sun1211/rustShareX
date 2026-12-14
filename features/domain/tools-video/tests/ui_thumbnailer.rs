@@ -18,6 +18,8 @@ use sx_ui_kit::theme::{Accent, Mode as ThemeMode, Theme};
 #[derive(Default)]
 struct FakeHost {
     calls: Mutex<Vec<String>>,
+    /// The screenshots folder the app reports now (`$ORIG` `TaskHelpers.GetScreenshotsFolder`); `None` until a test sets it.
+    default_folder: Mutex<Option<String>>,
 }
 
 impl VideoHost for FakeHost {
@@ -40,6 +42,13 @@ impl VideoHost for FakeHost {
             "save count={} video={last_video}",
             options.thumbnail_count
         ));
+    }
+    fn thumbnail_options(&self) -> VideoThumbnailOptions {
+        // The kept options with the folder the app reports at this moment
+        VideoThumbnailOptions {
+            default_output_directory: self.default_folder.lock().unwrap().clone(),
+            ..VideoThumbnailOptions::default()
+        }
     }
 }
 
@@ -213,4 +222,32 @@ fn a_failed_run_shows_ffmpegs_message() {
     h.step();
     h.step();
     assert_eq!(text(&h, "vth-status"), "No thumbnails were created.");
+}
+
+/// Covers: [F-T-20][S-TOOL-16] Create sends the screenshots folder the app has NOW as `defaultFolder`, not the one the window
+/// was built with: `$ORIG` `TaskHelpers.OpenVideoThumbnailer` sets `DefaultOutputDirectory = GetScreenshotsFolder(taskSettings)`
+/// every time the tool opens, and the window is built at app start, before the settings document is applied.
+#[test]
+fn create_sends_the_screenshots_folder_the_host_reports_when_create_is_pressed() {
+    // The window is built while the host knows no folder yet (app start)
+    let mut h = window(Some("/v/a.mp4"));
+    // The settings were applied afterwards: the host now reports the screenshots folder
+    *h.state().host.default_folder.lock().unwrap() = Some("/shots/2026-12".to_owned());
+    click(&mut h, "vth-create");
+    let cmd = h.state().cmds.last().cloned().unwrap();
+    // The default location writes into this folder, so the command must carry it
+    assert_eq!(cmd.params["defaultFolder"], "/shots/2026-12");
+    assert_eq!(cmd.params["location"], "default");
+}
+
+/// Covers: [F-T-20][S-TOOL-16] a host without a screenshots folder leaves `defaultFolder` empty and Create still sends
+#[test]
+fn create_without_a_reported_folder_sends_no_default_folder() {
+    // The fake host reports nothing
+    let mut h = window(Some("/v/a.mp4"));
+    click(&mut h, "vth-create");
+    let cmd = h.state().cmds.last().cloned().unwrap();
+    // Nothing to refresh from: the field stays null and the command is still sent
+    assert!(cmd.params["defaultFolder"].is_null());
+    assert_eq!(cmd.id, "video_tools.thumbnails");
 }

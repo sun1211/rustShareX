@@ -74,6 +74,14 @@ impl ThumbnailerUi {
         can_create_thumbnails(&self.video, &self.options, running)
     }
 
+    /// The command of Create, with the screenshots folder the host reports now. The original sets
+    /// `DefaultOutputDirectory` to that folder whenever the tool opens; this window is built once at start-up, before the
+    /// settings are applied, so the folder is asked for again at the moment of the click.
+    pub fn create_command_for(&mut self, host: &dyn VideoHost) -> VideoCmd {
+        self.options.default_output_directory = host.thumbnail_options().default_output_directory;
+        self.create_command()
+    }
+
     /// The command of Create.
     pub fn create_command(&self) -> VideoCmd {
         let o = &self.options;
@@ -407,7 +415,14 @@ fn render_combine(ui: &mut Ui, look: &Look<'_>, form: &mut ThumbnailerUi) {
 }
 
 /// Status line and Create.
-fn render_footer(ui: &mut Ui, look: &Look<'_>, form: &ThumbnailerUi, job: &JobView, out: &mut Vec<VideoCmd>) {
+fn render_footer(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    form: &mut ThumbnailerUi,
+    job: &JobView,
+    host: &dyn VideoHost,
+    out: &mut Vec<VideoCmd>,
+) {
     let (key, args) = ThumbnailerUi::status_key(job);
     let args: Vec<(&str, MessageArg)> = args.into_iter().map(|(k, v)| (k, MessageArg::Text(v))).collect();
     let status = ui.label(look.i18n.tr_args(key, &args, None));
@@ -424,7 +439,7 @@ fn render_footer(ui: &mut Ui, look: &Look<'_>, form: &ThumbnailerUi, job: &JobVi
     );
     // The click sends the form
     if create.clicked() {
-        out.push(form.create_command());
+        out.push(form.create_command_for(host));
     }
 }
 
@@ -461,7 +476,7 @@ pub fn render_window(
         render_basics(ui, look, form);
         render_output(ui, look, form, host);
         render_combine(ui, look, form);
-        render_footer(ui, look, form, job, &mut out);
+        render_footer(ui, look, form, job, host, &mut out);
     });
     render_sync(form, job, host);
     out
