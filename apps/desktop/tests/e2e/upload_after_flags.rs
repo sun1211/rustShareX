@@ -147,6 +147,35 @@ fn copy_url_to_clipboard_copies_the_uploaded_link() {
     });
 }
 
+/// Covers: [F-UP-34][FS-08-07] FR-21 (ADR 0023): a workflow that owns its after-upload tasks runs them for its capture, and a run
+/// with no workflow of its own keeps the defaults' (none here)
+#[test]
+fn a_workflow_with_its_own_after_upload_tasks_runs_them_and_the_default_run_does_not() {
+    run("workflow after upload", |s| {
+        // 1. The default run uploads and does nothing after it: the clipboard never holds the link
+        trigger_job(&mut s.client, "jobs.run", json!({ "job": "PrintScreen" }))?;
+        when_idle(&mut s.client)?;
+        assert_ne!(
+            clipboard_text(s)?,
+            uploaded(&s.server),
+            "the default run copied the link"
+        );
+        // 2. A workflow with its own after-upload job (copy the link) and the defaults' after-capture tasks
+        trigger_job(
+            &mut s.client,
+            "jobs.run",
+            json!({ "job": "PrintScreen", "taskSettings": {
+                "UseDefaultAfterCaptureJob": true,
+                "UseDefaultAfterUploadJob": false,
+                "AfterUploadJob": "CopyURLToClipboard",
+            } }),
+        )?;
+        when_idle(&mut s.client)?;
+        assert_eq!(clipboard_text(s)?, uploaded(&s.server));
+        Ok(())
+    });
+}
+
 /// Covers: [F-UP-32][FS-08-07] UseURLShortener sends the link to the shortener and copies the short link
 /// Ported: $TS upload-after-flags.test.ts:54
 #[test]

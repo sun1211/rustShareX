@@ -257,6 +257,8 @@ pub struct SettingsExtras {
     pub personal_folder: String,
     /// The facts the About, start screen and debug log windows show.
     pub host: Arc<dyn sx_shell::host::AppHost>,
+    /// The device and OCR language lists of the task settings window.
+    pub task_lists: crate::task_lists::TaskLists,
 }
 
 /// Registers the main-window content and the catalogs of the window and the tray, and builds the full tray menu. The
@@ -315,9 +317,14 @@ pub fn install_main_window_with(
     ) {
         log.info(&format!("main window content: {error}"));
     }
-    install_state_windows(shell, log);
+    install_state_windows(shell, log, targets);
     install_hotkey_window(shell, log, capabilities);
-    install_task_window(shell, log, capabilities, dialogs.as_ref());
+    install_task_window(
+        shell,
+        log,
+        capabilities,
+        (dialogs.as_ref(), settings.task_lists.source()),
+    );
     install_app_windows(shell, log, &settings.host);
     install_settings_window(shell, log, capabilities, (settings, dialogs.as_ref()));
     let current = menu_settings_of(&shell.dispatcher().view());
@@ -478,13 +485,16 @@ fn install_hotkey_window(shell: &mut Shell, log: &Logger, capabilities: &Capabil
     }
 }
 
-/// Registers the task settings window; its controls follow what this machine supports. The device and OCR lists are
-/// not provided by the host yet, so those combos show their empty-list text.
+/// Registers the task settings window; its controls follow what this machine supports, and its device and OCR language
+/// combos list what `lists` reports.
 fn install_task_window(
     shell: &mut Shell,
     log: &Logger,
     capabilities: &Capabilities,
-    dialogs: Option<&Arc<dyn sx_platform::dialogs::Dialogs>>,
+    (dialogs, lists): (
+        Option<&Arc<dyn sx_platform::dialogs::Dialogs>>,
+        sx_feature_workflows::ui::ListSource,
+    ),
 ) {
     let capabilities = capabilities.clone();
     // A control's feature name is a platform feature id; a name nobody knows is treated as unsupported
@@ -495,7 +505,7 @@ fn install_task_window(
             _ => Support::No,
         }
     };
-    let window = TaskSettingsWindow::new(std::env::consts::OS, Box::new(support), Box::new(|_| Vec::new()));
+    let window = TaskSettingsWindow::new(std::env::consts::OS, Box::new(support), lists);
     // The Browse… buttons of the sound rows pick files through the native dialog, when the host has one
     let window = match dialogs {
         Some(dialogs) => window.with_dialogs(Arc::clone(dialogs)),
@@ -575,12 +585,13 @@ pub fn install_settings_dialogs(
 }
 
 /// The pipeline dialogs and the toast: windows the store opens and closes (a task waiting for an answer, a toast).
-fn install_state_windows(shell: &mut Shell, log: &Logger) {
-    // The five dialogs a queue question opens
+fn install_state_windows(shell: &mut Shell, log: &Logger, targets: &MenuTargets) {
+    // The six dialogs a queue question opens
     for kind in [
         ViewportKind::QuickTaskMenu,
         ViewportKind::AfterCapture,
         ViewportKind::BeforeUpload,
+        ViewportKind::ImageEffectsChoice,
         ViewportKind::FileExists,
         ViewportKind::UploadConfirm,
     ] {
@@ -610,7 +621,11 @@ fn install_state_windows(shell: &mut Shell, log: &Logger) {
             (ViewportKind::UrlUpload, Box::<u::UrlUploadWindow>::default()),
             (ViewportKind::TextUpload, Box::<u::TextUploadWindow>::default()),
             (ViewportKind::Response, Box::<u::ResponseWindow>::default()),
-            (ViewportKind::Drop, Box::<u::DropWindow>::default()),
+            (
+                ViewportKind::Drop,
+                // The drop window is placed in the primary display's work area by the `Drop*` settings
+                Box::new(u::DropWindow::with_work_area(targets.work_area_source())),
+            ),
         ];
         // One registration per window kind
         for (kind, content) in windows {
@@ -622,10 +637,26 @@ fn install_state_windows(shell: &mut Shell, log: &Logger) {
     }
     // The history windows list what the history feature stores
     {
+        use crate::window_state::RememberedWindow;
         use sx_feature_history::ui::{HistoryWindow, ImageHistoryWindow};
+        // Each window opens at the size and place `RememberWindowState` saved and stores them again
         let windows: [(ViewportKind, Box<dyn sx_shell::windows::WindowContent>); 2] = [
-            (ViewportKind::History, Box::<HistoryWindow>::default()),
-            (ViewportKind::ImageHistory, Box::<ImageHistoryWindow>::default()),
+            (
+                ViewportKind::History,
+                Box::new(RememberedWindow::new(
+                    Box::<HistoryWindow>::default(),
+                    "HistorySettings",
+                    targets.display_check(),
+                )),
+            ),
+            (
+                ViewportKind::ImageHistory,
+                Box::new(RememberedWindow::new(
+                    Box::<ImageHistoryWindow>::default(),
+                    "ImageHistorySettings",
+                    targets.display_check(),
+                )),
+            ),
         ];
         // One registration per history window
         for (kind, content) in windows {

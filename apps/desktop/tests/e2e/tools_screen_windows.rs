@@ -9,7 +9,7 @@ use serde_json::json;
 use std::path::PathBuf;
 use std::time::Duration;
 use sx_e2e_client::editor::{click, fill, node, text_of};
-use sx_e2e_client::harness::{trigger_job, wait_for};
+use sx_e2e_client::harness::{input_monitoring_granted, trigger_job, wait_for};
 use sx_e2e_client::pipeline::read_clipboard;
 use sx_e2e_client::screens::test_ids_in;
 use sx_e2e_client::session::{Session, SessionOptions};
@@ -67,6 +67,12 @@ fn layout() -> PathBuf {
 
 /// Runs `body` on an app whose display is the fixture picture.
 fn run(body: impl FnOnce(&mut Session) -> Result<(), String>) {
+    run_seeded(None, body);
+}
+
+/// Runs `body` on an app whose display is the fixture picture and whose personal folder starts with `settings` as
+/// `ApplicationConfig.json` (a fresh one when `None`).
+fn run_seeded(settings: Option<String>, body: impl FnOnce(&mut Session) -> Result<(), String>) {
     // The fake capture backend reads the layout folder named in the environment
     let options = SessionOptions {
         app: env!("CARGO_BIN_EXE_sharex-desktop").into(),
@@ -75,6 +81,12 @@ fn run(body: impl FnOnce(&mut Session) -> Result<(), String>) {
             "SHAREX_E2E_FAKE_CAPTURE".to_owned(),
             layout().to_string_lossy().into_owned(),
         )],
+        seed: settings
+            .map(|text| vec![("ApplicationConfig.json".to_owned(), text)])
+            .unwrap_or_default(),
+        // A highlighter that starts with the app repaints its overlay for ever, and the root window with it: that alone does
+        // not keep the start busy (jobs still must be idle)
+        busy_windows: vec!["main".to_owned(), "mouse-overlay".to_owned()],
         ..SessionOptions::default()
     };
     let mut s = Session::start(&options).unwrap();
@@ -209,6 +221,36 @@ fn the_screen_picker_copies_the_pixel_under_the_pointer() {
     });
 }
 
+/// Covers: [F-T-04][S-CAP-02][S-SET-01] the screen picker copies the colour in the format saved in the settings
+/// Spec: `$TS` `screen-color-picker` reads `ToolsSettings.ScreenColorPickerOptions` (`Format`, `FormatCtrl`) each time it starts;
+/// the fixture's top-left pixel is white, so the default `$HEX` copies `FFFFFF`.
+#[test]
+fn the_screen_picker_copies_in_the_saved_format() {
+    // A settings file of an earlier run: the click format has a hash sign, the Ctrl+click format is decimal
+    let saved = json!({
+        "ApplicationVersion": "1.0.0",
+        "DefaultTaskSettings": { "ToolsSettings": { "ScreenColorPickerOptions": {
+            "Format": "#$HEX", "FormatCtrl": "$r255-$g255-$b255", "InfoText": "#$HEX", "ShowMagnifier": true,
+        }}},
+    })
+    .to_string();
+    run_seeded(Some(saved), |s| {
+        // Scenario: start, hover the white corner, click
+        trigger_job(&mut s.client, "tools_screen.screen_picker.start", json!({}))?;
+        wait_id(s, SCREEN, "s-cap-02")?;
+        s.client
+            .call("ui.hover", json!({ "x": 5.0, "y": 5.0, "viewport": SCREEN }))?;
+        wait_id(s, SCREEN, "scp-preview")?;
+        s.client
+            .call("ui.click", json!({ "x": 5.0, "y": 5.0, "viewport": SCREEN }))?;
+        // White copies in the saved format (the default would copy `FFFFFF`) and the overlay closes
+        wait_for(Duration::from_secs(10), "the copied colour", || {
+            (read_clipboard(&mut s.client).ok()?.text? == "#FFFFFF").then_some(())
+        })?;
+        wait_gone(s, SCREEN, "s-cap-02")
+    });
+}
+
 /// Covers: [FS-15-13][F-T-26][S-TOOL-24] hover run length, tolerance wheel, H/V/Space axis, nudge and Ctrl+C
 #[test]
 fn the_ruler_measures_the_stripe_and_the_box() {
@@ -286,22 +328,6 @@ fn the_ruler_drag_snaps_and_right_click_removes_or_closes() {
     });
 }
 
-/// The app's own reading of the macOS Input Monitoring grant (the checklist row `permission:input-monitoring`, filled by the
-/// start-up `permissions.refresh` from the same `CGPreflightListenEventAccess` call the mouse hook makes): true when it is
-/// granted, false when it is missing or cannot be verified.
-fn input_monitoring_granted(s: &mut Session) -> Result<bool, String> {
-    // The start-up refresh answers off the command thread, so wait until the row exists
-    wait_for(Duration::from_secs(20), "the Input Monitoring row", || {
-        let state = s.client.call("state.inspect", json!({})).ok()?;
-        let items = state["slices"]["sx_feature_permissions::state::PermissionsState"]["items"].as_array()?;
-        // The row of this permission carries its status as a word
-        let row = items
-            .iter()
-            .find(|i| i["id"].as_str() == Some("permission:input-monitoring"))?;
-        Some(row["status"].as_str() == Some("granted"))
-    })
-}
-
 /// Covers: [F-APP-12][S-TOOL-25] Start asks the OS for the global mouse: with the Input Monitoring grant it runs and Stop
 /// returns to Start, without it the refusal says why (`Permission`) and the button still offers Start
 /// Spec: `$TS cov-a-system-tools.test.ts:108` (Start → "Stop highlighting" → Stop → "Start highlighting") and the original
@@ -311,7 +337,7 @@ fn input_monitoring_granted(s: &mut Session) -> Result<bool, String> {
 fn the_highlighter_start_follows_the_input_monitoring_grant() {
     run(|s| {
         // 1. Which branch this machine can show: the app's own reading of the grant
-        let granted = input_monitoring_granted(s)?;
+        let granted = input_monitoring_granted(&mut s.client)?;
         // 2. Open the window and press Start
         trigger_job(&mut s.client, "tools_screen.highlighter.open", json!({}))?;
         wait_id(s, HIGHLIGHTER, "s-tool-25")?;
@@ -343,5 +369,33 @@ fn the_highlighter_start_follows_the_input_monitoring_grant() {
             wait_text(s, HIGHLIGHTER, "mh-toggle", "Start highlighting")?;
         }
         Ok(())
+    });
+}
+
+/// Covers: [F-T-27][S-TOOL-25][S-SET-01] the highlighter starts with the app when `AutoActivate` is saved: the window opens on
+/// "Stop highlighting"
+/// Spec: the original's `ActivateOnStartup` (flow 01 §7). It needs the global mouse hook, so without the Input Monitoring grant
+/// there is nothing to see and the case ends with a message (NOT VERIFIED on that machine).
+#[test]
+fn the_highlighter_starts_with_the_app_when_activate_on_startup_is_saved() {
+    // A settings file of an earlier run
+    let saved = json!({
+        "ApplicationVersion": "1.0.0",
+        "DefaultTaskSettings": { "ToolsSettings": { "MouseHighlighterOptions": { "AutoActivate": true } } },
+    })
+    .to_string();
+    run_seeded(Some(saved), |s| {
+        // 1. Which branch this machine can show: the app's own reading of the grant
+        if !input_monitoring_granted(&mut s.client)? {
+            eprintln!("skipped: no Input Monitoring grant, the highlighter cannot start here");
+            return Ok(());
+        }
+        // 2. The window shows the running state without the user pressing Start
+        trigger_job(&mut s.client, "tools_screen.highlighter.open", json!({}))?;
+        wait_id(s, HIGHLIGHTER, "s-tool-25")?;
+        wait_text(s, HIGHLIGHTER, "mh-toggle", "Stop highlighting")?;
+        // 3. Stop returns it to the first state
+        click(&mut s.client, HIGHLIGHTER, "mh-toggle")?;
+        wait_text(s, HIGHLIGHTER, "mh-toggle", "Start highlighting")
     });
 }

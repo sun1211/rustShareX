@@ -82,6 +82,9 @@ pub struct SessionOptions {
     pub mock_providers: bool,
     /// No `-multi`, so the single-instance lock applies.
     pub single_instance: bool,
+    /// Windows that repaint for ever by design (the mouse highlighter's `mouse-overlay`): a start-up that only these keep
+    /// busy counts as ready.
+    pub busy_windows: Vec<String>,
 }
 
 /// A launched app with its control connection, mock host and personal folder.
@@ -178,7 +181,13 @@ impl Session {
             pid_file,
         };
         // The app is ready when the first frame has been drawn and the engine is idle
-        session.client.settle(Duration::from_secs(30))?;
+        match session.client.settle(Duration::from_secs(30)) {
+            Ok(_) => {}
+            // Windows named in the options repaint for ever: nothing else is busy, so the app is ready
+            Err(e) if only_windows_busy(&e, &options.busy_windows) => {}
+            // Anything else is a real failure to become ready
+            Err(e) => return Err(e),
+        }
         Ok(session)
     }
 
@@ -261,6 +270,20 @@ impl Drop for Session {
     }
 }
 
+/// Whether a `settle timed out; still busy: ui (a b)` report names no job and only windows from `allowed`.
+fn only_windows_busy(error: &str, allowed: &[String]) -> bool {
+    // The report lists `jobs` and `ui (<windows>)`; anything but the second kind is a real busy state
+    let Some(windows) = error
+        .split_once("still busy: ui (")
+        .and_then(|(_, rest)| rest.strip_suffix(')'))
+    else {
+        // Any other kind of busy state is real
+        return false;
+    };
+    // Every window named must be one the caller excused
+    windows.split(' ').all(|w| allowed.iter().any(|a| a == w))
+}
+
 /// Writes the app pid into `SHAREX_E2E_PID_DIR` (when set) for the runner to clean up.
 fn record_pid(pid: u32) -> Option<PathBuf> {
     let dir = std::env::var_os("SHAREX_E2E_PID_DIR")?;
@@ -285,6 +308,35 @@ mod tests {
 
     static SLOT: OnceLock<Mutex<u32>> = OnceLock::new();
     static LAUNCHES: AtomicUsize = AtomicUsize::new(0);
+
+    /// A start-up that only a named window keeps busy is ready: those windows repaint for ever by design (the mouse
+    /// highlighter's overlay), and any other busy state still fails.
+    #[test]
+    fn only_the_named_windows_may_keep_the_start_busy() {
+        let only = ["mouse-overlay".to_owned()];
+        // The named window alone
+        assert!(only_windows_busy(
+            "settle timed out; still busy: ui (mouse-overlay)",
+            &only
+        ));
+        // Another window, a job, or the root UI is a real busy state
+        assert!(!only_windows_busy(
+            "settle timed out; still busy: ui (mouse-overlay editor)",
+            &only
+        ));
+        assert!(!only_windows_busy(
+            "settle timed out; still busy: jobs, ui (mouse-overlay)",
+            &only
+        ));
+        assert!(!only_windows_busy("settle timed out; still busy: ui", &only));
+        // Nothing named: nothing is excused
+        assert!(!only_windows_busy(
+            "settle timed out; still busy: ui (mouse-overlay)",
+            &[]
+        ));
+        // Not a busy report at all
+        assert!(!only_windows_busy("connection refused", &only));
+    }
 
     /// Parallel first uses start exactly one session (two launches were the cause of the flaky navigation e2e tests).
     #[test]

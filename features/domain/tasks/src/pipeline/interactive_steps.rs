@@ -128,7 +128,7 @@ pub(crate) fn after_capture_window(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> 
         after_capture: p.flags_for(cx.task),
         after_upload: p
             .after_upload_for(cx.task)
-            .unwrap_or_else(|| p.default_after_upload()),
+            .unwrap_or_else(|| p.default_after_upload(cx.task)),
         file_name: None,
     };
     // Continue takes the window's flags and name; Copy arrives as Continue with the copy-only flag, as in `$TS`
@@ -276,14 +276,14 @@ fn ask_after_capture(p: &Pipeline, cx: &StepCx) -> StepReport {
         None => {
             let window = p.slot(task).and_then(|s| s.window);
             (
-                p.preview_file_name("png", window).unwrap_or_default(),
+                p.preview_file_name(task, "png", window).unwrap_or_default(),
                 p.pixels(task).and_then(|image| preview_of(p, task, &image)),
             )
         }
     };
     let upload = p
         .after_upload_for(task)
-        .unwrap_or_else(|| p.default_after_upload());
+        .unwrap_or_else(|| p.default_after_upload(task));
     let (destinations, current) = destination_choices(p);
     let mut report = StepReport::new(Outcome::Await(AwaitKind::AfterCapture));
     report.patch.dialog = Some(json!({

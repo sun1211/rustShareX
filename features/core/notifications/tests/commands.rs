@@ -5,11 +5,14 @@
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::Duration;
+use sx_contracts::image::RgbaImage;
 use sx_contracts::origin::Origin;
-use sx_feature_notifications::{Notifications, NotificationsState};
+use sx_feature_notifications::{Notifications, NotificationsState, WorkArea};
+use sx_geometry::Point;
 use sx_kernel::KernelBuilder;
 use sx_kernel::testing::{TestKernel, fake_platform};
-use sx_platform::fake::RecordingSoundPlayer;
+use sx_platform::capture::CursorSnapshot;
+use sx_platform::fake::{FakeCursorAndWallpaper, FixtureScreenCapturer, RecordingSoundPlayer};
 use sx_platform::sound::Sound;
 
 /// A started kernel and the sound recorder behind its platform.
@@ -378,4 +381,66 @@ fn failed_hotkeys_show_a_warning_listing_only_the_failed_ones() {
         json!({ "labels": [] }),
     );
     assert!(none.is_err());
+}
+
+/// A kernel whose screen is the `two-mixed-dpi` layout (display 1: 0,0 400x300 at 1x, primary; display 2: 400,0 600x400
+/// at 2x) and whose cursor is at `cursor` in physical pixels (`None`: the OS cannot tell where it is).
+fn rig_with_cursor(cursor: Option<(f64, f64)>) -> Rig {
+    let sounds = RecordingSoundPlayer::new();
+    let mut p = fake_platform();
+    p.sound = Arc::new(sounds.clone());
+    // The two displays of the fixture
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../fixtures/display-layouts/two-mixed-dpi");
+    p.displays = Arc::new(FixtureScreenCapturer::from_folder(&folder).unwrap());
+    // The cursor, one transparent pixel with its hotspot at the origin
+    let fake = Arc::new(FakeCursorAndWallpaper::new());
+    fake.set_cursor(cursor.map(|(x, y)| CursorSnapshot {
+        image: RgbaImage {
+            width: 1,
+            height: 1,
+            data: Arc::from(vec![0u8; 4]),
+        },
+        hotspot: Point::new(0.0, 0.0),
+        position: Point::new(x, y),
+        scale_factor: 1.0,
+    }));
+    p.cursor = fake;
+    let k = TestKernel::with(KernelBuilder::new().add(Notifications::new(&p)))
+        .platform(p)
+        .start()
+        .unwrap();
+    Rig { k, sounds }
+}
+
+/// The work area the toast of `notifications.show` carries when the cursor is at `cursor`.
+fn work_area_at(cursor: Option<(f64, f64)>) -> Option<WorkArea> {
+    let mut r = rig_with_cursor(cursor);
+    r.ui("notifications.show", show_params());
+    r.state().current.unwrap().work_area
+}
+
+/// A work area in points.
+fn area(x: f32, y: f32, width: f32, height: f32) -> Option<WorkArea> {
+    Some(WorkArea { x, y, width, height })
+}
+
+/// Covers: [FS-16-01] `$TS` `notifications.ts` (`workArea: screen.getDisplayNearestPoint(cursor).workArea`): the toast is
+/// placed on the display nearest the cursor, in UI points (physical pixels over the display's scale).
+#[test]
+fn the_toast_carries_the_work_area_of_the_display_under_the_cursor() {
+    // Display 2 (2x): physical 400,0 600x400 is 200,0 300x200 points
+    assert_eq!(work_area_at(Some((500.0, 100.0))), area(200.0, 0.0, 300.0, 200.0));
+    // Display 1 (1x) as it is
+    assert_eq!(work_area_at(Some((10.0, 10.0))), area(0.0, 0.0, 400.0, 300.0));
+    // Boundary: the last pixel of display 2 is on it; the first one past it is still nearest to it, not to display 1
+    assert_eq!(work_area_at(Some((999.0, 399.0))), area(200.0, 0.0, 300.0, 200.0));
+    assert_eq!(
+        work_area_at(Some((1000.0, 100.0))),
+        area(200.0, 0.0, 300.0, 200.0)
+    );
+    // Failure path: a cursor in no display belongs to the nearest one
+    assert_eq!(work_area_at(Some((-50.0, 100.0))), area(0.0, 0.0, 400.0, 300.0));
+    // No cursor reading: the primary display
+    assert_eq!(work_area_at(None), area(0.0, 0.0, 400.0, 300.0));
 }

@@ -600,6 +600,11 @@ pub trait OcrOptionsStore {
     fn get(&self) -> OcrOptions;
     /// Replaces the options.
     fn set(&self, options: OcrOptions);
+    /// Uses `options` for the runs from here on without saving them: the options a task starts the tool with. A store
+    /// that keeps nothing beyond the session saves them like any other change.
+    fn seed(&self, options: OcrOptions) {
+        self.set(options);
+    }
 }
 
 /// The clipboard.

@@ -6,12 +6,20 @@
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
 use serde_json::json;
+use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::time::Duration;
-use sx_e2e_client::harness::{trigger_job, wait_for, when_idle};
+use sx_e2e_client::harness::{screenshot_files, trigger_job, wait_for, when_idle};
+use sx_e2e_client::pipeline::configure_pipeline;
 use sx_e2e_client::session::{FileSession, Session, SessionOptions, run_test};
 
 static APP: FileSession = OnceLock::new();
+
+/// The app with the fixture screen (its own session: the plain app has the real screen).
+static APP_ON_SCREEN: FileSession = OnceLock::new();
+
+/// The same app for the Upload button, in a session of its own: Auto upload is off there, as on a fresh install.
+static APP_BUTTON: FileSession = OnceLock::new();
 
 /// The plain app.
 fn options() -> SessionOptions {
@@ -46,5 +54,150 @@ fn the_scrolling_job_opens_the_window_with_capture_and_options() {
         );
         Ok(())
     })
+    .unwrap();
+}
+
+/// The app with the one-display fixture (320 x 200) as its screen, so the loop reads a screen of a known picture.
+fn options_on_fixture_screen() -> SessionOptions {
+    let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/display-layouts/single")
+        .canonicalize()
+        .expect("the fixture folder exists");
+    SessionOptions {
+        app: env!("CARGO_BIN_EXE_sharex-desktop").into(),
+        env: vec![(
+            "SHAREX_E2E_FAKE_CAPTURE".to_owned(),
+            fixture.to_string_lossy().into_owned(),
+        )],
+        ..SessionOptions::default()
+    }
+}
+
+/// Drags a region on the overlay of the fixture screen once it is up, as the user does for a scrolling capture.
+fn pick_region(s: &mut Session) -> Result<(), String> {
+    wait_for(Duration::from_secs(15), "the overlay", || {
+        s.client
+            .inspect("region-overlay-1")
+            .ok()
+            .filter(|t| t["nodes"].is_array())
+    })?;
+    // Keys and the first clicks are ignored for 500 ms after the overlay appears
+    std::thread::sleep(Duration::from_millis(700));
+    s.client.call(
+        "ui.drag",
+        json!({ "from": { "x": 20.0, "y": 20.0 }, "to": { "x": 220.0, "y": 150.0 }, "viewport": "region-overlay-1", "modifiers": [] }),
+    )?;
+    // The run ends: the options can be opened again
+    wait_for(Duration::from_secs(60), "the run to end", || {
+        node(s, "sc-options").filter(|n| n["enabled"].as_bool() == Some(true))
+    })
+    .map(|_| ())
+}
+
+/// Covers: [S-CAP-03] [F-SCR-01] FR-23 (D-7, `$TS` `runImageTask`): with Auto upload on, the finished capture is an image task of
+/// the pipeline: the tasks of the default task settings run for it (Save: the file is named by the pattern, in the screenshots
+/// folder). With it off the capture only fills the window.
+#[test]
+fn auto_upload_hands_the_result_to_the_image_pipeline() {
+    run_test(
+        &APP_ON_SCREEN,
+        &options_on_fixture_screen(),
+        "scrolling",
+        "auto upload",
+        |s| {
+            when_idle(&mut s.client)?;
+            configure_pipeline(&mut s.client, &s.personal_folder, &serde_json::json!({}))?;
+            sx_e2e_client::editor::set_setting(
+                &mut s.client,
+                "DefaultTaskSettings.AfterCaptureJob",
+                json!("SaveImageToFile"),
+            )?;
+            // 1. The job opens the window and starts the capture: the first one runs with Auto upload off
+            trigger_job(&mut s.client, "jobs.run", json!({ "job": "ScrollingCapture" }))?;
+            wait_for(Duration::from_secs(20), "the window", || node(s, "sc-capture"))?;
+            pick_region(s)?;
+            assert!(
+                screenshot_files(&s.personal_folder).is_empty(),
+                "a file was saved with Auto upload off"
+            );
+            // 2. Auto upload on, as the options dialog sets it
+            s.client.call(
+                "ui.clickId",
+                json!({ "id": "sc-options", "viewport": "scrolling-capture" }),
+            )?;
+            wait_for(Duration::from_secs(10), "the options dialog", || {
+                node(s, "sc-auto-upload")
+            })?;
+            s.client.call(
+                "ui.clickId",
+                json!({ "id": "sc-auto-upload", "viewport": "scrolling-capture" }),
+            )?;
+            s.client.call(
+                "ui.clickId",
+                json!({ "id": "sc-options-ok", "viewport": "scrolling-capture" }),
+            )?;
+            // 3. The second capture hands its result to the pipeline
+            s.client.call(
+                "ui.clickId",
+                json!({ "id": "sc-capture", "viewport": "scrolling-capture" }),
+            )?;
+            pick_region(s)?;
+            let personal = s.personal_folder.clone();
+            let saved = wait_for(Duration::from_secs(60), "the result saved", || {
+                Some(screenshot_files(&personal)).filter(|f| !f.is_empty())
+            })?;
+            assert_eq!(
+                saved[0].file_name().and_then(|n| n.to_str()),
+                Some("shot.png"),
+                "{saved:?}"
+            );
+            Ok(())
+        },
+    )
+    .unwrap();
+}
+
+/// Covers: [S-CAP-03] [F-SCR-01] FR-23 (D-7): the Upload button sends the result through the pipeline too: the tasks of the default
+/// task settings run for it, the file is named by the pattern and lands in the screenshots folder, not in a folder of the host's own.
+#[test]
+fn the_upload_button_hands_the_result_to_the_image_pipeline() {
+    run_test(
+        &APP_BUTTON,
+        &options_on_fixture_screen(),
+        "scrolling",
+        "upload button",
+        |s| {
+            when_idle(&mut s.client)?;
+            configure_pipeline(&mut s.client, &s.personal_folder, &serde_json::json!({}))?;
+            sx_e2e_client::editor::set_setting(
+                &mut s.client,
+                "DefaultTaskSettings.AfterCaptureJob",
+                json!("SaveImageToFile"),
+            )?;
+            // 1. A capture with Auto upload off, as a fresh session has it
+            trigger_job(&mut s.client, "jobs.run", json!({ "job": "ScrollingCapture" }))?;
+            wait_for(Duration::from_secs(20), "the window", || node(s, "sc-capture"))?;
+            pick_region(s)?;
+            // 2. Nothing was uploaded by itself; the button does it
+            assert!(
+                screenshot_files(&s.personal_folder).is_empty(),
+                "a file was saved before the button"
+            );
+            s.client.call(
+                "ui.clickId",
+                json!({ "id": "sc-upload", "viewport": "scrolling-capture" }),
+            )?;
+            let personal = s.personal_folder.clone();
+            let saved = wait_for(Duration::from_secs(60), "the result saved", || {
+                Some(screenshot_files(&personal)).filter(|f| !f.is_empty())
+            })?;
+            assert_eq!(
+                saved[0].file_name().and_then(|n| n.to_str()),
+                Some("shot.png"),
+                "{saved:?}"
+            );
+            Ok(())
+        },
+    )
     .unwrap();
 }

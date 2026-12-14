@@ -225,6 +225,107 @@ fn hide_main_window(first: &mut Session) {
     .unwrap();
 }
 
+/// Starts the app on a folder that holds `config`, with `args`, and waits up to `within` for the log line `needle`; the app is
+/// stopped and its folder removed before the answer. A start that hides its window never settles for the control channel, so
+/// this reads the app's own log (written when the main window hides itself).
+fn log_has_line_after_start(args: &[&str], config: &str, needle: &str, within: Duration) -> bool {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    // One folder per launch, so parallel tests never share a personal folder
+    let folder = std::env::temp_dir().join(format!(
+        "sharex-silent-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::SeqCst)
+    ));
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("ApplicationConfig.json"), config).unwrap();
+    let log_path = folder.join("app.log");
+    let log = std::fs::File::create(&log_path).unwrap();
+    let mut command = Command::new(env!("CARGO_BIN_EXE_sharex-desktop"));
+    command
+        .args(args)
+        .arg("-multi")
+        .env("SHAREX_PERSONAL_FOLDER", &folder)
+        .env("SHAREX_DOCUMENTS_FOLDER", folder.join("Documents"))
+        .env("SHAREX_E2E_SHELL_STUB", "1")
+        // The app ends itself if this test process dies without cleaning up
+        .env("SHAREX_E2E_PARENT_PID", std::process::id().to_string())
+        .stdout(Stdio::from(log.try_clone().unwrap()))
+        .stderr(Stdio::from(log));
+    // macOS App Nap would slow an app other windows cover (see `Session::start`)
+    #[cfg(target_os = "macos")]
+    command.args(["-NSAppSleepDisabled", "YES"]);
+    let mut child = command.spawn().unwrap();
+    let deadline = Instant::now() + within;
+    // Poll the log until the line shows up or the time is up
+    let found = loop {
+        // The line is in the process output or in a log file of the app's own `Logs` folder
+        let logs = std::fs::read_dir(folder.join("Logs"))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|entry| std::fs::read_to_string(entry.path()).ok());
+        // Any of the texts has the line
+        if std::iter::once(std::fs::read_to_string(&log_path).unwrap_or_default())
+            .chain(logs)
+            .any(|text| text.contains(needle))
+        {
+            break true;
+        }
+        // Time is up
+        if Instant::now() >= deadline {
+            break false;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    let _ = child.kill();
+    let _ = child.wait();
+    let _ = std::fs::remove_dir_all(&folder);
+    found
+}
+
+/// Covers: [F-APP-01][FS-01-05][F-INT-01] the SilentRun setting keeps the main window closed at start-up like -silent does
+/// Ported: `$TS` `startup.test.ts` "the SilentRun setting ... keep it closed while the tray icon is shown" and `app-service.ts`
+/// `shouldShowMainWindow` = `!((silentFlag || silentRunSetting) && showTray)`. The tray icon is there in this launch.
+#[test]
+fn the_silent_run_setting_keeps_the_main_window_closed_at_start() {
+    const HIDDEN: &str = "main window: silent start, hidden";
+    // The `-silent` row is the control: it proves the log line is how a silent start shows itself
+    for (args, config, label) in [
+        (&["-silent"][..], r#"{"ShowTray": true}"#, "-silent"),
+        (&[][..], r#"{"SilentRun": true, "ShowTray": true}"#, "SilentRun"),
+    ] {
+        assert!(
+            log_has_line_after_start(args, config, HIDDEN, Duration::from_secs(30)),
+            "{label}: the main window did not hide itself at start"
+        );
+    }
+}
+
+/// Covers: [FS-01-06][F-APP-11][F-INT-01][PS-09] without a tray icon a silent start still opens the main window
+/// Ported: `$TS` `startup.test.ts` "without a tray icon the app is never invisible: every silent cause still shows the window".
+/// Was red until fixed: the Rust start hid the window for `-silent` whenever the tray host existed, even with `ShowTray` off.
+#[test]
+fn silent_with_the_tray_icon_off_still_shows_the_main_window() {
+    // 1. `-silent` on the command line, ShowTray off in the settings file of the launch
+    let mut app = Session::start(&SessionOptions {
+        args: vec!["-silent".to_owned()],
+        seed: vec![(
+            "ApplicationConfig.json".to_owned(),
+            r#"{"ShowTray": false}"#.to_owned(),
+        )],
+        ..options()
+    })
+    .unwrap();
+    // 2. The window is on screen (a hidden one would not even have settled for the control channel)
+    when_idle(&mut app.client).unwrap();
+    let state = app.client.call("window.state", json!({})).unwrap();
+    assert_eq!(
+        state["visible"], true,
+        "the window was hidden with no tray icon to bring it back"
+    );
+    app.close();
+}
+
 /// Covers: [F-APP-02][FS-01-04] a second launch WITH arguments only brings forward a main window that is already visible
 /// Ported: $TS app-service.ts `planSecondLaunch` (`activateWindow: !hasArguments || state.mainWindowVisible`)
 /// Was red until fixed: the Rust receiver (apps/desktop/src/lib.rs) asked to show the main window on every second launch.

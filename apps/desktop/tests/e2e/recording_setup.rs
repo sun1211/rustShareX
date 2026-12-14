@@ -13,11 +13,15 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::time::Duration;
 use sx_e2e_client::editor::text_of;
-use sx_e2e_client::harness::{trigger_job, wait_for, when_idle};
+use sx_e2e_client::harness::{read_application_config, trigger_job, wait_for, when_idle};
 use sx_e2e_client::session::{FileSession, Session, SessionOptions, run_test};
 
 static APP: FileSession = OnceLock::new();
 static NO_FFMPEG_APP: FileSession = OnceLock::new();
+/// The app whose FFmpeg (the only program on its PATH) lists a camera, a microphone and a loopback device.
+static DEVICES_APP: FileSession = OnceLock::new();
+/// The app of the saved FFmpeg options cases.
+static OPTIONS_APP: FileSession = OnceLock::new();
 
 /// One case at a time: the cases share the apps and the one recorder.
 static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -52,6 +56,31 @@ fn no_ffmpeg_options() -> SessionOptions {
         )],
         ..options()
     }
+}
+
+/// An app whose PATH holds only the fake FFmpeg, which lists devices.
+fn devices_options() -> SessionOptions {
+    let folder = fake_ffmpeg()
+        .parent()
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    SessionOptions {
+        env: vec![
+            ("FAKE_FFMPEG_DEVICES".to_owned(), "1".to_owned()),
+            ("PATH".to_owned(), folder),
+        ],
+        ..options()
+    }
+}
+
+/// The text of a widget of the viewport (its label, or its value for a text label), when it is drawn.
+fn label_of(s: &mut Session, viewport: &str, id: &str) -> Option<String> {
+    let tree = s.client.inspect(viewport).ok()?;
+    tree["nodes"]
+        .as_array()?
+        .iter()
+        .find(|n| n["id"].as_str() == Some(id))
+        .and_then(|n| n["label"].as_str().or(n["value"].as_str()).map(str::to_owned))
 }
 
 /// Task settings with the setup bar on and the fake FFmpeg.
@@ -253,5 +282,248 @@ fn a_recording_without_ffmpeg_opens_the_prompt_and_cancel_closes_it() {
         })?;
         Ok(())
     })
+    .unwrap();
+}
+
+/// Covers: [F-REC-02, S-REC-03] the FFmpeg options window lists the devices the FFmpeg of the system reports: its status line counts
+/// the camera, the microphone and the loopback device of the fake (the screen is not a device)
+#[test]
+fn the_ffmpeg_options_window_lists_the_devices_ffmpeg_reports() {
+    // A failed case poisons the lock; the next one still runs
+    let _turn = ONE_AT_A_TIME
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    run_test(
+        &DEVICES_APP,
+        &devices_options(),
+        "recording_setup",
+        "options-devices",
+        |s| {
+            when_idle(&mut s.client)?;
+            trigger_job(&mut s.client, "recording.open_options", json!({}))?;
+            // The window asks for the list when it opens and says how many devices it found
+            wait_for(Duration::from_secs(20), "the device status line", || {
+                label_of(s, "ffmpeg-options", "fo-device-status")
+                    .filter(|text| text == "3 capture devices found.")
+            })?;
+            Ok(())
+        },
+    )
+    .unwrap();
+}
+
+/// Covers: [F-REC-21, S-REC-02] the setup bar offers the microphone the FFmpeg of the system lists: the button is off while nothing is
+/// listed and on once the list is in
+#[test]
+fn the_setup_bar_offers_the_microphone_ffmpeg_reports() {
+    // A failed case poisons the lock; the next one still runs
+    let _turn = ONE_AT_A_TIME
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    run_test(
+        &DEVICES_APP,
+        &devices_options(),
+        "recording_setup",
+        "bar-devices",
+        |s| {
+            when_idle(&mut s.client)?;
+            trigger_job(
+                &mut s.client,
+                "recording.screen_custom_region",
+                json!({ "settings": setup_settings() }),
+            )?;
+            wait_for(Duration::from_secs(20), "the setup bar", || {
+                has(s, "recorder-setup", "rec-setup-record").then_some(())
+            })?;
+            // The list arrives after the bar opened; the microphone button then names the first microphone
+            wait_for(Duration::from_secs(20), "the microphone in the bar", || {
+                label_of(s, "recorder-setup", "rec-setup-microphone")
+                    .filter(|text| text.contains("Test Microphone"))
+            })?;
+            click(s, "recorder-setup", "rec-setup-cancel")?;
+            Ok(())
+        },
+    )
+    .unwrap();
+}
+
+/// The saved FFmpeg options of the default task settings, as the file holds them.
+fn saved_options(s: &Session) -> Option<Value> {
+    read_application_config(&s.personal_folder)
+        .ok()
+        .flatten()?
+        .get("DefaultTaskSettings")?
+        .get("CaptureSettings")?
+        .get("FFmpegOptions")
+        .cloned()
+}
+
+/// Stores FFmpeg options in the default task settings, as the settings window writes them.
+fn save_options(s: &mut Session, edits: &[(&str, Value)]) -> Result<(), String> {
+    // One `settings.set` per member
+    for (member, value) in edits {
+        trigger_job(
+            &mut s.client,
+            "settings.set",
+            json!({
+                "section": "application",
+                "path": format!("DefaultTaskSettings.CaptureSettings.FFmpegOptions.{member}"),
+                "value": value,
+            }),
+        )?;
+    }
+    Ok(())
+}
+
+/// The text of the path box of the FFmpeg options window.
+fn path_box(s: &mut Session) -> Option<String> {
+    let tree = s.client.inspect("ffmpeg-options").ok()?;
+    tree["nodes"]
+        .as_array()?
+        .iter()
+        .find(|n| n["id"].as_str() == Some("fo-path"))
+        .and_then(|n| n["value"].as_str().map(str::to_owned))
+}
+
+/// Covers: [F-REC-03, S-REC-03] the FFmpeg options window opens on the saved options (the custom path is in its box) and its Reset keeps
+/// the saved path and sources while the encoding options go back to the defaults; the file holds that
+#[test]
+fn the_ffmpeg_options_window_shows_the_saved_options_and_reset_keeps_the_path_and_sources() {
+    // A failed case poisons the lock; the next one still runs
+    let _turn = ONE_AT_A_TIME
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    run_test(
+        &OPTIONS_APP,
+        &options(),
+        "recording_setup",
+        "options-saved",
+        |s| {
+            when_idle(&mut s.client)?;
+            save_options(
+                s,
+                &[
+                    ("OverrideCLIPath", json!(true)),
+                    ("CLIPath", json!("/opt/e2e/ffmpeg")),
+                    ("AudioSource", json!("Mic One")),
+                    ("VideoCodec", json!("libx265")),
+                ],
+            )?;
+            // The file is written a moment after the edits; Reset must start from the saved state
+            wait_for(Duration::from_secs(20), "the saved options in the file", || {
+                saved_options(s)
+                    .filter(|o| o.to_string().contains("libx265") && o.to_string().contains("Mic One"))
+            })?;
+            trigger_job(&mut s.client, "recording.open_options", json!({}))?;
+            // 1. The window shows the saved path, not an empty box
+            wait_for(Duration::from_secs(20), "the saved path in the window", || {
+                path_box(s).filter(|text| text == "/opt/e2e/ffmpeg")
+            })?;
+            // 2. Reset asks, then restores the encoding options
+            click(s, "ffmpeg-options", "fo-reset")?;
+            wait_for(Duration::from_secs(10), "the reset question", || {
+                has(s, "ffmpeg-options", "fo-reset-confirm-button").then_some(())
+            })?;
+            click(s, "ffmpeg-options", "fo-reset-confirm-button")?;
+            // 3. The file keeps the path and the source and has the default codec again, all under the file's own keys
+            let kept = wait_for(Duration::from_secs(20), "the reset options in the file", || {
+                saved_options(s)
+                    .filter(|o| o.to_string().contains("libx264") && !o.to_string().contains("libx265"))
+            })?;
+            assert_eq!(
+                kept["CLIPath"],
+                json!("/opt/e2e/ffmpeg"),
+                "the path was lost: {kept}"
+            );
+            assert_eq!(
+                kept["AudioSource"],
+                json!("Mic One"),
+                "the audio source was lost: {kept}"
+            );
+            assert_eq!(
+                kept["VideoCodec"],
+                json!("libx264"),
+                "the codec is not the default: {kept}"
+            );
+            assert!(
+                kept.get("cliPath").is_none(),
+                "the options carry two spellings of a key: {kept}"
+            );
+            Ok(())
+        },
+    )
+    .unwrap();
+}
+
+/// Covers: [F-REC-03, S-REC-03] Browse… in the options window picks the FFmpeg program through the file dialog and stores it as the path
+#[test]
+fn browse_in_the_ffmpeg_options_window_stores_the_picked_program() {
+    // A failed case poisons the lock; the next one still runs
+    let _turn = ONE_AT_A_TIME
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    run_test(
+        &OPTIONS_APP,
+        &options(),
+        "recording_setup",
+        "options-browse",
+        |s| {
+            when_idle(&mut s.client)?;
+            // The custom path is on (Browse… waits for it), and the dialog's answer is scripted
+            save_options(s, &[("OverrideCLIPath", json!(true)), ("CLIPath", json!(""))])?;
+            s.client.call(
+                "platform.fake.dialogs.answer",
+                json!({ "kind": "open", "path": "/opt/e2e/picked-ffmpeg" }),
+            )?;
+            trigger_job(&mut s.client, "recording.open_options", json!({}))?;
+            wait_for(Duration::from_secs(20), "the options window", || {
+                has(s, "ffmpeg-options", "fo-browse").then_some(())
+            })?;
+            click(s, "ffmpeg-options", "fo-browse")?;
+            // The picked program is in the box and in the file
+            wait_for(Duration::from_secs(20), "the picked path in the window", || {
+                path_box(s).filter(|text| text == "/opt/e2e/picked-ffmpeg")
+            })?;
+            wait_for(Duration::from_secs(20), "the picked path in the file", || {
+                saved_options(s).filter(|o| o.to_string().contains("/opt/e2e/picked-ffmpeg"))
+            })?;
+            Ok(())
+        },
+    )
+    .unwrap();
+}
+
+/// Covers: [F-REC-03, S-REC-03] the video tab shows the panel of the saved codec (`$TS` cov-c-ffmpeg-options "NVIDIA: shows preset and tune
+/// selects"): the window loads the codec from the settings, and a saved hardware codec stays on the list
+#[test]
+fn the_video_tab_shows_the_panel_of_the_saved_codec() {
+    // A failed case poisons the lock; the next one still runs
+    let _turn = ONE_AT_A_TIME
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    run_test(
+        &OPTIONS_APP,
+        &options(),
+        "recording_setup",
+        "options-codec",
+        |s| {
+            when_idle(&mut s.client)?;
+            save_options(s, &[("VideoCodec", json!("h264_nvenc"))])?;
+            trigger_job(&mut s.client, "recording.open_options", json!({}))?;
+            wait_for(Duration::from_secs(20), "the options window", || {
+                has(s, "ffmpeg-options", "fo-tab-video").then_some(())
+            })?;
+            click(s, "ffmpeg-options", "fo-tab-video")?;
+            // The NVIDIA panel stands for the saved codec; with the default codec it would be the x264 one
+            wait_for(Duration::from_secs(20), "the NVIDIA panel", || {
+                has(s, "ffmpeg-options", "fo-nvenc").then_some(())
+            })?;
+            assert!(
+                !has(s, "ffmpeg-options", "fo-x264"),
+                "the x264 panel is shown for an NVIDIA codec"
+            );
+            Ok(())
+        },
+    )
     .unwrap();
 }

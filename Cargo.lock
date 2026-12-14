@@ -7382,6 +7382,7 @@ dependencies = [
  "serde_json",
  "sx-contracts",
  "sx-feature-notifications",
+ "sx-geometry",
  "sx-kernel",
  "sx-platform",
  "sx-shell",

@@ -538,6 +538,7 @@ ported! {
     clipboard_upload_with_content_viewer: "ClipboardUploadWithContentViewer" => |s: &mut Session, _f: &Fixture, job| window(s, job, "clipboard-upload");
     upload_text: "UploadText" => |s: &mut Session, _f: &Fixture, job| window(s, job, "text-upload");
     upload_url: "UploadURL" => |s: &mut Session, _f: &Fixture, job| window(s, job, "url-upload");
+    drag_drop_upload: "DragDropUpload" => |s: &mut Session, _f: &Fixture, job| window(s, job, "drop");
     shorten_url: "ShortenURL" => |s: &mut Session, _f: &Fixture, job| window(s, job, "url-upload");
     stop_uploads: "StopUploads" => |s: &mut Session, f: &Fixture, job| {
         // 1. The host holds the upload for 15 s, so the task stays running
@@ -795,10 +796,6 @@ ported! {
 /// `E2E-REPORT.md` with the same words: either the Rust app does not do what `$TS` does yet, or a fake the check needs
 /// does not exist.
 const NOT_PORTED: &[(&str, &str)] = &[
-    (
-        "DragDropUpload",
-        "opens no drop window: the job is the file upload, which needs a file the shell picks",
-    ),
     (
         "ActiveWindow",
         "the fake capture cannot capture a window: the capture ends with error.capture",

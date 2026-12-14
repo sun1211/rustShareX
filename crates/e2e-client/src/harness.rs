@@ -24,6 +24,22 @@ pub fn wait_for<T>(timeout: Duration, label: &str, mut read: impl FnMut() -> Opt
     }
 }
 
+/// The app's own reading of the macOS Input Monitoring grant (the checklist row `permission:input-monitoring`, filled by the
+/// start-up `permissions.refresh` from the same `CGPreflightListenEventAccess` call the mouse hook makes): true when it is
+/// granted, false when it is missing or cannot be verified.
+pub fn input_monitoring_granted(client: &mut Client) -> Result<bool, String> {
+    // The start-up refresh answers off the command thread, so wait until the row exists
+    wait_for(Duration::from_secs(20), "the Input Monitoring row", || {
+        let state = client.call("state.inspect", json!({})).ok()?;
+        let items = state["slices"]["sx_feature_permissions::state::PermissionsState"]["items"].as_array()?;
+        // The row of this permission carries its status as a word
+        let row = items
+            .iter()
+            .find(|i| i["id"].as_str() == Some("permission:input-monitoring"))?;
+        Some(row["status"].as_str() == Some("granted"))
+    })
+}
+
 /// Waits until the engine and the UI are idle (`$TS` `whenIdle`).
 pub fn when_idle(client: &mut Client) -> Result<(), String> {
     client.settle(Duration::from_secs(15))

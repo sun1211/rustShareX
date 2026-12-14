@@ -6,9 +6,9 @@
 use serde_json::json;
 use std::time::Duration;
 use sx_e2e_client::editor::{
-    annotations, answer_dialog, blank, check, click_ed, click_image, drag_image, ids, key, num, probe,
-    put_clipboard_image, right_click_image, run, select_tool, set_setting, set_slider, wait_closed, wait_id,
-    wait_no_id, wait_probe,
+    annotations, answer_dialog, blank, check, click_ed, click_image, drag_image, ids, key, num, open_editor,
+    probe, put_clipboard_image, right_click_image, run, select_tool, set_setting, set_slider, wait_closed,
+    wait_id, wait_no_id, wait_probe,
 };
 
 /// The app under test.
@@ -551,4 +551,71 @@ fn each_parameter_kind_renders_its_control_cancel_leaves_the_picture_apply_chang
 fn reorder_begin_group_hide_a_key_press_hotkey_and_a_rejected_duplicate_the_editor_follows_reset_restores_the_defaults()
  {
     // Placeholder: nothing runs until the case is ported
+}
+
+/// The path of the Editor page switch `name` in the settings document.
+fn option_path(name: &str) -> String {
+    format!("DefaultTaskSettings.ToolsSettings.ImageEditorOptions.{name}")
+}
+
+/// The zoom a white `width` x `height` picture opens with in an editor of its own, with ZoomToFitOnOpen as `fit_on_open`.
+fn open_zoom(fit_on_open: bool, width: u32, height: u32) -> f64 {
+    let zoom = std::cell::Cell::new(f64::NAN);
+    // A second open into a live session does not load a new picture, so each case starts its own app
+    run(APP, |s| {
+        set_setting(&mut s.client, &option_path("ZoomToFitOnOpen"), json!(fit_on_open))?;
+        open_editor(s, "picture.png", width, height, [255, 255, 255, 255])?;
+        zoom.set(num(&probe(&mut s.client)?, "zoom"));
+        Ok(())
+    });
+    zoom.get()
+}
+
+/// Covers: [F-ED-01][S-SET-01] ZoomToFitOnOpen decides how a picture opens: off (the default), 100% centred; on, fitted to the view
+/// Ported: `$TS` `editor-canvas.tsx` (`zoomToFitOnOpen ? fitViewport : actualSize`). A picture that fits opens the same either way.
+#[test]
+fn the_zoom_to_fit_on_open_setting_decides_how_a_picture_opens() {
+    // 1. A small picture opens at 100% in both modes: this is the zoom of one picture pixel per device pixel
+    let native = open_zoom(false, 200, 100);
+    // 2. Off: a picture bigger than the view opens at 100% too
+    let off = open_zoom(false, 3000, 2000);
+    assert!((off - native).abs() < 1e-9, "off: zoom {off}, 100% is {native}");
+    // 3. On: the same picture opens fitted, smaller than 100%
+    let on = open_zoom(true, 3000, 2000);
+    assert!(on < native * 0.9, "on: zoom {on}, 100% is {native}");
+    // 4. Boundary: on, a small picture still opens at 100% (a fit never enlarges)
+    let small = open_zoom(true, 200, 100);
+    assert!(
+        (small - native).abs() < 1e-9,
+        "small on: zoom {small}, 100% is {native}"
+    );
+}
+
+/// Covers: [F-ED-01][S-SET-01] ShowNotifications off: the editor says nothing after it saved; on (the default), it says so
+/// Ported: `$TS` `editor-session-window.tsx` `say` ("Notifications can be switched off in the settings").
+#[test]
+fn the_show_notifications_setting_decides_whether_the_editor_says_it_saved() {
+    run(APP, |s| {
+        blank(s, 600, 400)?;
+        // 1. Off: a change is saved with Ctrl+S, and no notice is told
+        set_setting(&mut s.client, &option_path("ShowNotifications"), json!(false))?;
+        select_tool(&mut s.client, "Rectangle")?;
+        drag_image(&mut s.client, (100.0, 100.0), (300.0, 250.0))?;
+        wait_probe(&mut s.client, "the change", |p| p["dirty"] == true)?;
+        key(&mut s.client, "S", &["ctrl"])?;
+        // The save ran when the document is clean again
+        let after = wait_probe(&mut s.client, "the save", |p| p["dirty"] == false)?;
+        check(after["notice"].is_null(), || {
+            format!("off: notice {:?}", after["notice"])
+        })?;
+        // 2. On: the same change and save tell it
+        set_setting(&mut s.client, &option_path("ShowNotifications"), json!(true))?;
+        drag_image(&mut s.client, (320.0, 100.0), (500.0, 250.0))?;
+        wait_probe(&mut s.client, "the second change", |p| p["dirty"] == true)?;
+        key(&mut s.client, "S", &["ctrl"])?;
+        wait_probe(&mut s.client, "the saved notice", |p| {
+            p["notice"].as_str().is_some_and(|n| n.contains("saved"))
+        })?;
+        Ok(())
+    });
 }

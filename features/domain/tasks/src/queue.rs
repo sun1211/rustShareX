@@ -398,6 +398,10 @@ impl Queue {
         if let Some(v) = p.show_window {
             rec.result.show_window = v;
         }
+        // Whether that window closes by itself.
+        if let Some(v) = p.auto_close_window {
+            rec.result.auto_close_window = v;
+        }
         // What the after-upload window draws beside the URL: the picture's size and the user's clipboard formats.
         if let Some(v) = p.image_size {
             rec.result.image_size = Some(v);

@@ -7,6 +7,7 @@
 pub mod actions;
 pub mod commands;
 pub mod completion;
+pub mod drop_window;
 pub mod interaction;
 pub mod model;
 pub mod pipeline;
@@ -151,6 +152,10 @@ impl Feature for Tasks {
                 if let Some(bits) = e.after_capture {
                     pipe.put_flags(e.task, bits);
                 }
+                // The settings of this run decide how it is saved and named (ADR 0023)
+                if let Some(own) = &e.task_settings {
+                    pipe.put_task_settings(e.task, own);
+                }
             }
             rx.enqueue(CommandRequest {
                 id: "tasks.start_image".into(),
@@ -161,7 +166,18 @@ impl Feature for Tasks {
                 }),
             });
         });
-        ins.subscribe::<FileCaptured>(|e, _view, rx| {
+        let pipe = self.deps.pipeline.clone();
+        ins.subscribe::<FileCaptured>(move |e, _view, rx| {
+            // The settings of the run that made the file decide its task (ADR 0023): how it is named and which jobs follow
+            if pipe.enabled()
+                && let Some(own) = &e.task_settings
+            {
+                pipe.put_task_settings(e.task, own);
+                // The flags the run named decide the task's steps, as the flags of a capture do
+                if let Some(bits) = commands::image_upload::after_capture_of(own) {
+                    pipe.put_flags(e.task, bits);
+                }
+            }
             rx.enqueue(CommandRequest {
                 id: "tasks.start_file".into(),
                 params: serde_json::json!({ "task": e.task.0, "path": e.path }),

@@ -47,16 +47,21 @@ pub fn saved_bounds(application: &Value) -> SavedBounds {
     }
 }
 
-/// The saved bounds read from `ApplicationConfig.json` in `personal`. The window is built before the settings feature loads
-/// the document, so start-up reads the file itself; a missing, unreadable or broken file means the defaults.
-pub fn saved_bounds_of_file(fs: &dyn FileSystem, personal: &Path) -> SavedBounds {
+/// The application document read from `ApplicationConfig.json` in `personal`. The window is built before the settings feature
+/// loads the document, so start-up reads the file itself; a missing, unreadable or broken file gives `None`.
+fn application_file(fs: &dyn FileSystem, personal: &Path) -> Option<Value> {
     let path = personal.join(sx_feature_settings::store::APPLICATION_FILE);
     let text = fs
         .read(&path)
         .ok()
         .and_then(|bytes| String::from_utf8(bytes).ok());
+    text.and_then(|text| sx_sharex_json::read_json(&text).ok())
+}
+
+/// The saved bounds read from `ApplicationConfig.json` in `personal`. Nothing readable means the defaults.
+pub fn saved_bounds_of_file(fs: &dyn FileSystem, personal: &Path) -> SavedBounds {
     // Nothing readable: nothing remembered
-    match text.and_then(|text| sx_sharex_json::read_json(&text).ok()) {
+    match application_file(fs, personal) {
         Some(document) => saved_bounds(&document),
         None => SavedBounds {
             remember_position: false,
@@ -65,6 +70,30 @@ pub fn saved_bounds_of_file(fs: &dyn FileSystem, personal: &Path) -> SavedBounds
             size: None,
         },
     }
+}
+
+/// A boolean member of `ApplicationConfig.json` in `personal`; a missing file, a broken file or a value of another kind gives
+/// `default` (the schema's default), like `saved_bounds` does for its flags.
+fn application_flag(fs: &dyn FileSystem, personal: &Path, key: &str, default: bool) -> bool {
+    application_file(fs, personal)
+        .and_then(|document| {
+            document
+                .as_object()
+                .and_then(|o| o.get(key))
+                .and_then(Value::as_bool)
+        })
+        .unwrap_or(default)
+}
+
+/// Whether the file has `SilentRun` on (Original: `Settings.SilentRun`, `$TS` `silentRun`): the app starts without its main
+/// window, like `-silent`. The schema default is off.
+pub fn silent_run_of_file(fs: &dyn FileSystem, personal: &Path) -> bool {
+    application_flag(fs, personal, "SilentRun", false)
+}
+
+/// Whether the file has `ShowTray` on (`$TS` `showTray`). The schema default is on.
+pub fn show_tray_of_file(fs: &dyn FileSystem, personal: &Path) -> bool {
+    application_flag(fs, personal, "ShowTray", true)
 }
 
 /// Whether the point (egui points) lies on one of `displays`. The displays are in physical pixels, so each is divided by its
@@ -172,5 +201,23 @@ impl BoundsWatcher {
         }
         self.stored = Some(current);
         Watch::Store(current)
+    }
+
+    /// The window was asked to close at `current`: its rectangle is stored at once, without the quiet period, unless it is
+    /// what was stored already (`$TS` stores a history window's bounds when it closes).
+    pub fn close(&mut self, current: Option<Bounds>) -> Option<Bounds> {
+        // A window with no usable rectangle (minimised, maximised, full screen) stores none
+        let current = current?;
+        // Nothing new since the last store
+        if self.stored == Some(current) {
+            return None;
+        }
+        self.stored = Some(current);
+        Some(current)
+    }
+
+    /// Forgets everything: the window is a new one, so its first rectangle is a baseline again.
+    pub fn reset(&mut self) {
+        *self = Self::default();
     }
 }

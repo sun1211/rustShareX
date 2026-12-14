@@ -1,7 +1,6 @@
 //! Plain data of auto capture: the region and the options the window edits.
 
 use serde::{Deserialize, Serialize};
-use sx_contracts::flags::AfterCaptureTasks;
 
 /// A rectangle of the virtual screen in physical pixels (`Rect` of the `$TS` capture service).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -45,8 +44,9 @@ pub struct AutoCaptureOptions {
     pub wait_upload: bool,
     /// The stored region; `None` captures the full screen (`AutoCaptureRegion`).
     pub region: Option<Region>,
-    /// After-capture tasks of the default task settings, as `AfterCaptureTasks` bits.
-    pub after_capture: u32,
+    /// After-capture tasks chosen for the runs, as `AfterCaptureTasks` bits; `None` leaves them to the default task settings
+    /// (`$TS` `settings = taskSettings ?? application.defaultTaskSettings`).
+    pub after_capture: Option<u32>,
 }
 
 impl Default for AutoCaptureOptions {
@@ -56,10 +56,8 @@ impl Default for AutoCaptureOptions {
             minimize_to_tray: true,
             wait_upload: true,
             region: None,
-            // The original's default `AfterCaptureJob`: CopyImageToClipboard, SaveImageToFile.
-            after_capture: (AfterCaptureTasks::COPY_IMAGE_TO_CLIPBOARD
-                | AfterCaptureTasks::SAVE_IMAGE_TO_FILE)
-                .bits(),
+            // No tasks of its own: the default task settings decide
+            after_capture: None,
         }
     }
 }

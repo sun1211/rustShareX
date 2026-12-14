@@ -30,10 +30,17 @@ pub trait PipelineHooks: Send + Sync {
     fn beautify(&self, _image: &RgbaImage) -> Result<RgbaImage, HookError> {
         Err(HookError::Unavailable)
     }
-    /// Applies the image effects; `None` means the effects left nothing.
-    fn effects(&self, _image: &RgbaImage) -> Result<Option<RgbaImage>, HookError> {
+    /// Applies the image effects of `preset` (a stored `{Name, Effects}` object; `None` leaves the picture as it is); `None`
+    /// back means the effects left nothing.
+    fn effects(
+        &self,
+        _image: &RgbaImage,
+        _preset: Option<&serde_json::Value>,
+    ) -> Result<Option<RgbaImage>, HookError> {
         Err(HookError::Unavailable)
     }
+    /// The effects window left preset `index` selected: the caller keeps it as `SelectedImageEffectPreset`.
+    fn effect_preset_selected(&self, _index: usize) {}
     /// Pins the image to the screen.
     fn pin(&self, _image: &RgbaImage) -> Result<(), HookError> {
         Err(HookError::Unavailable)
@@ -118,7 +125,11 @@ pub struct Pipeline {
     hooks: RwLock<Arc<dyn PipelineHooks>>,
     slots: Mutex<HashMap<u64, Slot>>,
     run_flags: Mutex<HashMap<u64, u32>>,
+    // The effective task settings of each task's own run, as the capture handed them over
+    run_settings: Mutex<HashMap<u64, serde_json::Value>>,
     run_changes: Mutex<HashMap<u64, RunChanges>>,
+    // The uniform [0, 1) numbers of the random effect pick
+    random: Mutex<Box<dyn FnMut() -> f64 + Send>>,
     presets: RwLock<Vec<QuickTaskInfo>>,
     upload_settings: RwLock<Option<Arc<crate::pipeline::upload::UploadPipeline>>>,
     enabled: AtomicBool,
@@ -129,6 +140,19 @@ pub struct Pipeline {
     pub(crate) launcher: Arc<dyn Launcher>,
     pub(crate) clock: Arc<dyn Clock>,
     paths: Arc<dyn Paths>,
+}
+
+/// The default random source: xorshift64 seeded from the clock (a pick of an effect needs spread, not secrecy).
+fn clock_random(seed: u64) -> Box<dyn FnMut() -> f64 + Send> {
+    // The state must never be 0
+    let mut state = seed | 1;
+    Box::new(move || {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        // The top 53 bits fill the mantissa of a double: a number in [0, 1)
+        (state >> 11) as f64 / (1_u64 << 53) as f64
+    })
 }
 
 impl Pipeline {
@@ -145,7 +169,9 @@ impl Pipeline {
             hooks: RwLock::new(Arc::new(NoHooks)),
             slots: Mutex::new(HashMap::new()),
             run_flags: Mutex::new(HashMap::new()),
+            run_settings: Mutex::new(HashMap::new()),
             run_changes: Mutex::new(HashMap::new()),
+            random: Mutex::new(clock_random(clock.now_ms())),
             presets: RwLock::new(Vec::new()),
             upload_settings: RwLock::new(None),
             enabled: AtomicBool::new(false),
@@ -157,6 +183,16 @@ impl Pipeline {
             clock,
             paths,
         }
+    }
+
+    /// Replaces the source of the numbers the random effect pick draws (a test fixes them).
+    pub fn set_random(&self, source: Box<dyn FnMut() -> f64 + Send>) {
+        *self.random.lock().unwrap_or_else(PoisonError::into_inner) = source;
+    }
+
+    /// The next number of the random source, in [0, 1).
+    pub(crate) fn next_random(&self) -> f64 {
+        (self.random.lock().unwrap_or_else(PoisonError::into_inner))()
     }
 
     /// Replaces the settings; tasks planned later see them.
@@ -247,12 +283,49 @@ impl Pipeline {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .remove(&task.0);
+        self.run_settings
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&task.0);
         self.run_changes
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .remove(&task.0);
         // A task removed while its window was open leaves no preview picture behind (a missing file is no error)
         let _ = self.fs.delete(&self.preview_path(task));
+    }
+
+    /// Remembers the effective task settings of one task's own run (a workflow's sections, the defaults for the rest).
+    pub fn put_task_settings(&self, task: TaskId, own: &serde_json::Value) {
+        self.run_settings
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(task.0, own.clone());
+    }
+
+    /// The effective settings the run of `task` brought (a workflow's sections), none for a task that brought none.
+    pub(crate) fn task_settings_of(&self, task: TaskId) -> Option<serde_json::Value> {
+        self.run_settings
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&task.0)
+            .cloned()
+    }
+
+    /// The settings `task` runs with: the global ones with the members its own run named on top (ADR 0023); the global ones
+    /// for a task that brought none. Read when a step needs them, so what the task did not name stays current.
+    pub fn settings_for(&self, task: TaskId) -> PipelineSettings {
+        let own = self
+            .run_settings
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&task.0)
+            .cloned();
+        match own {
+            Some(own) => crate::pipeline::upload::overlay_task_settings(&self.settings(), &own),
+            // A task that follows the settings document
+            None => self.settings(),
+        }
     }
 
     /// Remembers the after-capture flags (bit mask) chosen for one task's run.
@@ -384,13 +457,18 @@ impl Pipeline {
     }
 
     /// The after-upload flags of the settings (none while the upload step is not registered).
-    pub(crate) fn default_after_upload(&self) -> AfterUploadTasks {
+    pub(crate) fn default_after_upload(&self, task: TaskId) -> AfterUploadTasks {
         self.upload_settings
             .read()
             .unwrap_or_else(PoisonError::into_inner)
             .as_ref()
             .map_or_else(AfterUploadTasks::empty, |up| {
-                AfterUploadTasks::from_bits_truncate(up.settings().after_upload)
+                let settings = up.settings();
+                // The task's own run may name its after-upload tasks (a workflow's `AfterUploadJob`)
+                let settings = self.task_settings_of(task).map_or(settings.clone(), |own| {
+                    crate::pipeline::upload::overlay_upload_settings(&settings, &own)
+                });
+                AfterUploadTasks::from_bits_truncate(settings.after_upload)
             })
     }
 

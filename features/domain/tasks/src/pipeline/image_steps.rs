@@ -3,8 +3,10 @@
 //! Ported from: `$TS image-pipeline-service.ts` (`registerImageStepExecutors`) and `image-task-service.ts`.
 
 use crate::model::{AwaitKind, Decision, Outcome, StepReport, StepSpec};
+use crate::pipeline::PipelineSettings;
 use crate::pipeline::store::{Encoded, HookError, Pipeline};
 use crate::registry::StepCx;
+use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use sx_beautify::{ThumbnailSettings, create_thumbnail};
@@ -142,11 +144,35 @@ impl Pipeline {
         self.slot(task).map(|s| s.image)
     }
 
-    /// The folder a capture is saved into: the root below which the sub-folder pattern's folder sits.
-    pub fn save_folder(&self) -> String {
-        let settings = self.settings();
+    /// The folder `task` is saved into: the root below which the sub-folder pattern's folder sits.
+    pub(crate) fn save_folder(&self, task: sx_contracts::ids::TaskId) -> String {
+        self.save_folder_of(self.settings_for(task))
+    }
+
+    /// The screenshots folder of the global settings, for what opens outside a task (the video thumbnailer's default
+    /// location; original: `GetScreenshotsFolder(taskSettings)` with the default task settings).
+    pub fn screenshots_folder(&self) -> String {
+        // A task that brought no settings of its own follows the global ones, so these are its folder too
+        self.save_folder_of(self.settings())
+    }
+
+    /// The folder a capture with these settings is saved into.
+    fn save_folder_of(&self, settings: PipelineSettings) -> String {
+        // The run's own folder (`OverrideScreenshotsFolder`) is the whole folder, its text a file-path pattern; the original also
+        // expands `%Variables%` and anchors a relative path afterwards, which is not done here (the global custom folder is not
+        // expanded either)
+        let own = settings.override_screenshots_folder && !settings.screenshots_folder.is_empty();
+        // The run's own folder stands alone; the default layout is the root with the sub-folder pattern below it
+        let (pattern, root) = if own {
+            (&settings.screenshots_folder, None)
+        } else {
+            (
+                &settings.save_sub_folder_pattern,
+                Some(settings.save_dir.as_str()),
+            )
+        };
         // Without a pattern the root is the folder
-        if settings.save_sub_folder_pattern.is_empty() {
+        if pattern.is_empty() {
             return settings.save_dir;
         }
         let now = self.clock.now_ms();
@@ -162,8 +188,12 @@ impl Pipeline {
         };
         let mut random = NameRandom(self.clock.now_ms() | 1);
         // A pattern that cannot be parsed leaves the root too
-        match parse_name_pattern(&settings.save_sub_folder_pattern, &ctx, &mut random) {
-            Ok(parsed) if !parsed.text.is_empty() => HostParts.join(&settings.save_dir, &parsed.text),
+        match parse_name_pattern(pattern, &ctx, &mut random) {
+            // The sub-folder pattern sits below the root; the run's own folder replaces it
+            Ok(parsed) if !parsed.text.is_empty() => match root {
+                Some(root) => HostParts.join(root, &parsed.text),
+                None => parsed.text,
+            },
             Ok(_) | Err(_) => settings.save_dir,
         }
     }
@@ -171,7 +201,8 @@ impl Pipeline {
     /// Opens today's screenshots folder, or the root it sits in while no capture made it yet (Original:
     /// `TaskHelpers.OpenScreenshotsFolder`).
     pub(crate) fn open_screenshots_folder(&self) {
-        let today = self.save_folder();
+        // The folder of the global settings: no task is asked for
+        let today = self.save_folder_of(self.settings());
         // The dated folder only exists after the first capture of the day: then the root is shown
         let folder = if Path::new(&today).is_dir() {
             today
@@ -183,19 +214,27 @@ impl Pipeline {
     }
 
     /// A name from the pattern with the extension `ext`; the `%i` counter moves on when the pattern holds an increment token.
-    pub(crate) fn file_name(&self, ext: &str, window: Option<(String, String)>) -> Result<String, String> {
-        self.name_with_counter(|counter| self.file_name_at(ext, window, counter))
+    pub(crate) fn file_name(
+        &self,
+        task: sx_contracts::ids::TaskId,
+        ext: &str,
+        window: Option<(String, String)>,
+    ) -> Result<String, String> {
+        // The patterns of the task's own settings, when its run brought some
+        let settings = self.settings_for(task);
+        self.name_with_counter(|counter| self.file_name_at(&settings, ext, window, counter))
     }
 
     /// The name the next capture would get, shown in a window: the `%i` counter does not move (`$TS` reads the counter
     /// for the window's name and writes it back only when the task's own name is made).
     pub(crate) fn preview_file_name(
         &self,
+        task: sx_contracts::ids::TaskId,
         ext: &str,
         window: Option<(String, String)>,
     ) -> Result<String, String> {
         // The number the parser returns is dropped: looking at a name does not use it up
-        self.file_name_at(ext, window, self.peek_counter())
+        self.file_name_at(&self.settings_for(task), ext, window, self.peek_counter())
             .map(|named| named.file_name)
     }
 
@@ -203,14 +242,14 @@ impl Pipeline {
     /// returns the counter to store.
     fn file_name_at(
         &self,
+        settings: &PipelineSettings,
         ext: &str,
         window: Option<(String, String)>,
         counter: i64,
     ) -> Result<FileNameResult, String> {
-        let settings = self.settings();
         self.file_name_of(
-            settings.name_pattern,
-            settings.name_pattern_active_window,
+            settings.name_pattern.clone(),
+            settings.name_pattern_active_window.clone(),
             ext,
             window,
             counter,
@@ -316,13 +355,41 @@ pub(crate) fn beautify(p: &Pipeline, s: &StepSpec, cx: &StepCx) -> StepReport {
     annotate(p, s, cx)
 }
 
-/// Applies the image effects; an empty result stops the task quietly.
+/// Applies the image effects of the preset the task's settings pick; an empty result stops the task quietly. With
+/// `ShowImageEffectsWindowAfterCapture` the effects window asks first (`$TS` `registerImageStepExecutors`, step
+/// `image-effects`).
 pub(crate) fn image_effects(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
     // A task without pixels has nothing to work on.
     let Some(image) = p.pixels(cx.task) else {
         return missing();
     };
-    from_hook("Image effects", p.hooks().effects(&image), |new| {
+    // The task's own presets and switches (a workflow's), else the global ones
+    let settings = p.settings_for(cx.task);
+    let mut selected = settings.selected_image_effect_preset;
+    // 1. The window asks first when the settings say so
+    if settings.show_image_effects_window_after_capture {
+        // The first run asks; the run after the answer reads it
+        match &cx.answer {
+            // The first run: the task waits for the window
+            None => return ask_effects(&settings),
+            // The window's pick; text that is no index keeps the selection
+            Some(Decision::Choice(text)) => {
+                // Only `effects:<index>` names a preset
+                if let Some(index) = effects_index_of(text) {
+                    selected = i64::try_from(index).unwrap_or(i64::MAX);
+                    // The caller keeps what the window left selected (`$TS` `onPresetSelected`)
+                    p.hooks().effect_preset_selected(index);
+                }
+            }
+            // Any other answer keeps the selection (the window's Cancel sends a choice, so these are stray ones)
+            Some(Decision::Accept | Decision::Reject | Decision::Cancel | Decision::Path(_)) => {}
+        }
+    }
+    // 2. A random pick looks at the list only; otherwise the selected preset when its index names one
+    let random = settings.use_random_image_effect.then(|| p.next_random());
+    let preset = pick_preset(&settings.image_effect_presets, selected, random);
+    // 3. Apply it; no preset leaves the picture as captured
+    from_hook("Image effects", p.hooks().effects(&image, preset), |new| {
         // An effect that left nothing ends the task without an error.
         let Some(new) = new else {
             return StepReport::new(Outcome::Stop);
@@ -330,6 +397,48 @@ pub(crate) fn image_effects(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepRep
         p.update(cx.task, |slot| slot.image = Arc::new(new));
         StepReport::done()
     })
+}
+
+/// The preset to apply: with `random` (a number in [0, 1)) `presets[min(len - 1, floor(random * len))]`, none for an empty
+/// list; without it the preset at `selected`, none when that is no index of the list (`$TS` `image-pipeline-service.ts`).
+fn pick_preset(
+    presets: &[serde_json::Value],
+    selected: i64,
+    random: Option<f64>,
+) -> Option<&serde_json::Value> {
+    // A random source decides when the switch is on; otherwise the selection does
+    match random {
+        Some(random) => {
+            // An empty list has no last preset to cap at
+            let last = presets.len().checked_sub(1)?;
+            // The scaled number is never negative; a source that reaches 1.0 is capped at the last preset
+            let index = ((random * presets.len() as f64).floor() as usize).min(last);
+            presets.get(index)
+        }
+        None => usize::try_from(selected)
+            .ok()
+            .and_then(|index| presets.get(index)),
+    }
+}
+
+/// The index an effects window answer (`effects:<index>`) names, none for any other text.
+fn effects_index_of(answer: &str) -> Option<usize> {
+    answer.strip_prefix("effects:")?.parse().ok()
+}
+
+/// The question of the effects window: the preset names, and the preset it starts on.
+fn ask_effects(settings: &PipelineSettings) -> StepReport {
+    // A preset without a name is listed by its number in the window, so the name is passed as it is stored
+    let names: Vec<&str> = settings
+        .image_effect_presets
+        .iter()
+        .map(|preset| preset["Name"].as_str().unwrap_or_default())
+        .collect();
+    let mut report = StepReport::new(Outcome::Await(AwaitKind::EffectsChoice));
+    // A selection that names no preset starts the window on the first
+    let start = usize::try_from(settings.selected_image_effect_preset).unwrap_or(0);
+    report.patch.dialog = Some(json!({ "presets": names, "selected": start }));
+    report
 }
 
 /// Asks the editor, then continues with its picture.
@@ -402,7 +511,7 @@ pub(crate) fn encode(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
         return missing();
     };
     // The settings decide format, quality and the switch to JPEG.
-    let prepared = match prepare_image(&image, &p.settings().prepare()) {
+    let prepared = match prepare_image(&image, &p.settings_for(cx.task).prepare()) {
         Ok(prepared) => prepared,
         Err(_) => return StepReport::fail("The picture could not be encoded"),
     };
@@ -411,7 +520,7 @@ pub(crate) fn encode(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
     // The name the user typed in the after-capture window wins over the pattern, and takes the final extension
     let named = match p.typed_name_for(cx.task) {
         Some(typed) => Ok(with_encoded_extension(&typed, prepared.extension)),
-        None => p.file_name(prepared.extension, window),
+        None => p.file_name(cx.task, prepared.extension, window),
     };
     // The file name comes from the pattern; a bad pattern fails the step
     let name = match named {
@@ -453,8 +562,8 @@ pub(crate) fn save_file(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport 
     let Some(enc) = encoded(p, cx) else {
         return not_encoded();
     };
-    let settings = p.settings();
-    let target = HostParts.join(&p.save_folder(), &enc.name);
+    let settings = p.settings_for(cx.task);
+    let target = HostParts.join(&p.save_folder(cx.task), &enc.name);
     let exists = |path: &str| p.fs.stat(Path::new(path)).is_ok();
     let answer = cx.answer.clone();
     // A free name needs no question and no resolution.
@@ -536,7 +645,7 @@ pub(crate) fn save_thumbnail(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepRe
     let Some(slot) = p.slot(cx.task) else {
         return missing();
     };
-    let settings = p.settings();
+    let settings = p.settings_for(cx.task);
     let wanted = ThumbnailSettings {
         width: settings.thumbnail_width,
         height: settings.thumbnail_height,
@@ -560,7 +669,7 @@ pub(crate) fn save_thumbnail(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepRe
     // It sits next to the file, or in the save folder when the task has none.
     let base = slot.encoded.map_or_else(|| "capture.jpg".to_owned(), |e| e.name);
     let name = thumbnail_file_name(&base, &settings.thumbnail_name);
-    let dir = cx.file_path.map_or_else(|| p.save_folder(), dir_name);
+    let dir = cx.file_path.map_or_else(|| p.save_folder(cx.task), dir_name);
     let path = Path::new(&dir).join(name);
     // The thumbnail is a convenience: a refused write fails the step but never touches the saved file.
     match p.write(&path, &bytes) {

@@ -85,6 +85,8 @@ struct WindowInfo {
     title: Option<String>,
     /// The inner (content) size in points, when the OS gave one.
     size: Option<egui::Vec2>,
+    /// The top-left corner of the whole window in points, when the OS gave one.
+    position: Option<egui::Pos2>,
 }
 
 impl Default for NativeWindow {
@@ -137,6 +139,7 @@ impl egui::Plugin for Plugin {
                     WindowInfo {
                         title: info.title.clone(),
                         size: info.inner_rect.map(|rect| rect.size()),
+                        position: info.outer_rect.map(|rect| rect.min),
                     },
                 )
                 .is_some();
@@ -699,6 +702,8 @@ impl UiBridge {
                     "title": info.title,
                     "width": info.size.map(|size| size.x),
                     "height": info.size.map(|size| size.y),
+                    "x": info.position.map(|at| at.x),
+                    "y": info.position.map(|at| at.y),
                 }))
             }
             "window.state" => {

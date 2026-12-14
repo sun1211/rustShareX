@@ -86,6 +86,9 @@ pub struct EditorState {
     pub chrome: Chrome,
     /// The toolbars are hidden (Ctrl+H or the context menu).
     pub toolbars_hidden: bool,
+    /// A picture opens fitted to the view; off, at 100% centred. The window sets it from `ZoomToFitOnOpen` (`$TS`'s canvas
+    /// prop defaults to on).
+    pub zoom_to_fit_on_open: bool,
     viewport: Viewport,
     view: Size,
     mac: bool,
@@ -134,6 +137,7 @@ impl EditorState {
             host_events: Vec::new(),
             chrome: Chrome::default(),
             toolbars_hidden: false,
+            zoom_to_fit_on_open: true,
             viewport: Viewport {
                 zoom: 1.0,
                 offset_x: 0.0,
@@ -207,7 +211,7 @@ impl EditorState {
         self.session.picture_loaded();
         self.has_picture = true;
         self.menu = None;
-        self.fit();
+        self.show_opened();
     }
 
     /// The canvas got a new size; a view that had none yet fits the picture.
@@ -216,7 +220,17 @@ impl EditorState {
         self.view = view;
         // The first real size fits the picture; later resizes keep the user's zoom and pan
         if first && self.has_picture {
+            self.show_opened();
+        }
+    }
+
+    /// How a picture shows when it opens: fitted, or at 100% centred, as `ZoomToFitOnOpen` says (`$TS` `editor-canvas.tsx`).
+    fn show_opened(&mut self) {
+        // On: the whole picture is in view; off: one pixel per pixel
+        if self.zoom_to_fit_on_open {
             self.fit();
+        } else {
+            self.actual();
         }
     }
 

@@ -16,6 +16,9 @@ pub struct ImageCaptured {
     pub window_title: Option<String>,
     /// Process of the captured window (`%pn` of the file name).
     pub process_name: Option<String>,
+    /// The effective task settings of this run (a workflow's own sections, the defaults for the rest), when the run brought
+    /// some; `None` follows the settings document.
+    pub task_settings: Option<serde_json::Value>,
 }
 
 /// A region was picked in the overlay as pixels, without an image task (pin to screen, ruler).
@@ -44,6 +47,9 @@ pub struct FileCaptured {
     pub task: TaskId,
     /// Absolute path.
     pub path: String,
+    /// The effective task settings of the run that made the file (a recording's workflow), when it brought some; `None`
+    /// follows the settings document.
+    pub task_settings: Option<serde_json::Value>,
 }
 
 impl Event for ImageCaptured {}

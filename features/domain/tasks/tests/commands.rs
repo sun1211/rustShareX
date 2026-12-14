@@ -90,6 +90,7 @@ impl Command for Capture {
             after_capture: None,
             window_title: None,
             process_name: None,
+            task_settings: None,
         });
         Ok(())
     }
@@ -994,4 +995,28 @@ fn kernel_inspect_view_shows_counters_and_no_user_content() {
     assert!(!json.contains("a.png") && !json.contains("secret"));
     assert!(json.contains("\"total\":1"));
     assert!(r.finished.lock().unwrap().iter().all(|f| f.status == "Completed"));
+}
+
+/// Covers: [S-SHELL-11][F-UP-19] the `DragDropUpload` job asks for the drop window (`$TS` `index.ts:1146`, `openDropWindow`);
+/// a close request takes the ask back. The job's own params (the job, its settings, no file) are not an error.
+#[test]
+fn the_drop_window_is_asked_for_by_the_job_and_taken_back_by_a_close() {
+    let mut r = rig();
+    assert!(!r.state().ui.drop_window);
+    // The params `jobs.run` hands its handler
+    r.run(
+        "tasks.show_drop_window",
+        json!({ "job": "DragDropUpload", "taskSettings": {}, "file": null, "workflow": null, "mainWindow": false }),
+    )
+    .unwrap();
+    assert!(r.state().ui.drop_window);
+    // Asking again keeps it asked for
+    r.run("tasks.show_drop_window", json!({})).unwrap();
+    assert!(r.state().ui.drop_window);
+    // The window's Esc
+    r.run("tasks.show_drop_window", json!({ "open": false })).unwrap();
+    assert!(!r.state().ui.drop_window);
+    // Invalid input: a flag that is no flag is refused and changes nothing
+    assert!(r.run("tasks.show_drop_window", json!({ "open": "yes" })).is_err());
+    assert!(!r.state().ui.drop_window);
 }

@@ -3,10 +3,11 @@
 //! Original: `NotificationWindow`. Ported from: `$TS` toast host in `apps/desktop/src/renderer`.
 
 use super::events::{Action, apply_actions};
-use super::logic::{ToastClock, ToastPhase};
+use super::logic::{ToastClock, ToastPhase, toast_position};
 use super::render::{Draw, show_toast};
 use crate::state::{NotificationsState, Toast};
 use sx_kernel::ReadView;
+use sx_shell::kinds::ViewportKind;
 use sx_shell::windows::{WindowContent, WindowCx};
 
 /// The window content registered for `ViewportKind::Toast`.
@@ -14,6 +15,8 @@ use sx_shell::windows::{WindowContent, WindowCx};
 pub struct ToastWindow {
     shown: Option<(u64, ToastClock)>,
     hovered: bool,
+    /// The toast the OS window was last moved for (a toast is placed once, so a drag by the user stays).
+    placed: Option<u64>,
 }
 
 /// The toast on screen, if any.
@@ -36,12 +39,39 @@ impl ToastWindow {
     }
 }
 
+impl ToastWindow {
+    /// Moves the OS window to the place the toast's placement names, once per toast (`$TS` `toastPosition`).
+    fn place(&mut self, ctx: &egui::Context, toast: &Toast) {
+        // A toast is placed once; its later frames leave the window where it is
+        if self.placed == Some(toast.id) {
+            return;
+        }
+        self.placed = Some(toast.id);
+        // Without a known display the window stays where the shell opened it
+        let Some(area) = toast.work_area else {
+            return;
+        };
+        // The size the OS gave the window, else the size the shell opens it with
+        let size = ctx.input(|i| i.viewport().outer_rect).map_or_else(
+            || {
+                let (w, h) = ViewportKind::Toast.default_size();
+                (w as f32, h as f32)
+            },
+            |rect| (rect.width(), rect.height()),
+        );
+        let (x, y) = toast_position(toast.placement, area, size);
+        ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(x, y)));
+    }
+}
+
 impl WindowContent for ToastWindow {
     fn show(&mut self, ui: &mut egui::Ui, cx: &mut WindowCx<'_>) {
         // Nothing on screen: nothing to draw
         let Some(toast) = current(cx.view) else {
             return;
         };
+        // A new toast moves the window to its place
+        self.place(ui.ctx(), &toast);
         let dt = f64::from(ui.input(|i| i.stable_dt));
         let hovered = ui.rect_contains_pointer(ui.max_rect());
         let was_hovered = self.hovered;
@@ -71,5 +101,16 @@ impl WindowContent for ToastWindow {
 
     fn wants_open(&self, view: &ReadView) -> Option<bool> {
         Some(current(view).is_some())
+    }
+
+    /// The window `$TS` `notifications.ts:25` opens: no frame (a title bar would also make the OS keep the window below
+    /// the menu bar, so a top placement would miss its place), fixed size, above other windows, no taskbar entry, no shadow.
+    fn configure(&self, builder: egui::ViewportBuilder) -> egui::ViewportBuilder {
+        builder
+            .with_decorations(false)
+            .with_resizable(false)
+            .with_always_on_top()
+            .with_taskbar(false)
+            .with_has_shadow(false)
     }
 }

@@ -65,6 +65,14 @@ pub trait WindowInspector: Send + Sync {
 
 /// Changes other apps' windows and the cursor.
 pub trait WindowController: Send + Sync {
+    /// Whether `set_top_most` can ever work here; `false` where the OS has no way to change another app's window level.
+    fn can_set_top_most(&self) -> bool {
+        true
+    }
+    /// Whether `set_opacity` can ever work here; `false` where the OS has no way to fade another app's window.
+    fn can_set_opacity(&self) -> bool {
+        false
+    }
     /// Keeps the window above others.
     fn set_top_most(&self, id: &str, on: bool) -> PlatformResult<()>;
     /// Removes or restores the window border.

@@ -79,6 +79,9 @@ pub struct SettingsDocs {
     pub hotkeys: Value,
     /// Workflows the secret store held at the last load or save (stale `workflow.<i>` entries are removed).
     pub workflow_scopes: usize,
+    /// Raised on every load and every applied write of the application document, so a reader that remembers the number it
+    /// last saw knows when the document changed without comparing it (the original reads on its `changed` event).
+    pub revision: u64,
 }
 
 impl Default for SettingsDocs {
@@ -88,6 +91,7 @@ impl Default for SettingsDocs {
             uploaders: Value::Null,
             hotkeys: Value::Null,
             workflow_scopes: 0,
+            revision: 0,
         }
     }
 }

@@ -7,11 +7,12 @@
 #![cfg(feature = "e2e")]
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
-use serde_json::json;
+use serde_json::{Value, json};
 use std::sync::OnceLock;
 use std::time::Duration;
 use sx_e2e_client::harness::{trigger_job, wait_for};
-use sx_e2e_client::session::{FileSession, SessionOptions, run_test};
+use sx_e2e_client::service_hosts::set_application;
+use sx_e2e_client::session::{FileSession, Session, SessionOptions, run_test};
 
 static APP: FileSession = OnceLock::new();
 
@@ -58,4 +59,135 @@ fn ends_by_itself_after_the_duration_and_the_fade() {
         Ok(())
     })
     .unwrap();
+}
+
+/// A copy of the `720p` layout (1280x720 at 1x) whose work area starts 60 points down, like a screen with a menu bar: the
+/// OS keeps windows below its menu bar, so a layout that claimed the whole display would be moved by the OS.
+fn layout_with_a_menu_bar() -> std::path::PathBuf {
+    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/display-layouts/720p");
+    let folder = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("toast-placement-layout");
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    // The picture of the display is shared as it is
+    std::fs::copy(source.join("display-1.png"), folder.join("display-1.png")).unwrap();
+    // Only the work area changes: 60 points taken from the top
+    let mut layout: Value =
+        serde_json::from_str(&std::fs::read_to_string(source.join("layout.json")).unwrap()).unwrap();
+    layout["displays"][0]["workArea"] = json!({ "x": 0, "y": 60, "width": 1280, "height": 660 });
+    std::fs::write(folder.join("layout.json"), layout.to_string()).unwrap();
+    folder
+}
+
+/// Covers: [S-SHELL-08][FS-16-01] FR-51: each toast opens where its placement names inside the work area of the display
+/// (`$TS` `toastPosition`: 10 point margin, centred between the edges). The fake screen is 1280x720 at 1x with its work
+/// area at y 60..720, so the expected corners are plain arithmetic on the 320x96 window the OS reports.
+#[test]
+fn each_toast_opens_where_its_placement_names() {
+    // The fake display layout stands in for the OS monitors
+    let options = SessionOptions {
+        app: env!("CARGO_BIN_EXE_sharex-desktop").into(),
+        env: vec![(
+            "SHAREX_E2E_FAKE_CAPTURE".to_owned(),
+            layout_with_a_menu_bar().to_string_lossy().into_owned(),
+        )],
+        ..SessionOptions::default()
+    };
+    let mut s = Session::start(&options).unwrap();
+    let outcome = (|| -> Result<(), String> {
+        // Placement name -> where the window's top-left corner goes for a 320x96 window in the work area 0,60 1280x660
+        let rows = [
+            ("TopLeft", (10.0, 70.0)),
+            ("TopRight", (950.0, 70.0)),
+            ("MiddleCenter", (480.0, 342.0)),
+            ("BottomRight", (950.0, 614.0)),
+            ("BottomLeft", (10.0, 614.0)),
+        ];
+        // Each toast replaces the one before and is placed again
+        for (placement, (x, y)) in rows {
+            trigger_job(
+                &mut s.client,
+                "notifications.show",
+                json!({
+                    "context": { "title": "ShareX", "text": placement },
+                    "settings": { "toastWindowPlacement": placement },
+                    "durationOverride": 60.0,
+                }),
+            )?;
+            // The OS reports where it put the window
+            let mut last = json!(null);
+            let seen = wait_for(
+                Duration::from_secs(8),
+                &format!("the toast placed at {placement}"),
+                || {
+                    let state = s
+                        .client
+                        .call("window.state", json!({ "viewport": "toast" }))
+                        .ok()?;
+                    last = state.clone();
+                    let near =
+                        |key: &str, want: f64| state[key].as_f64().is_some_and(|v| (v - want).abs() < 1.5);
+                    (near("x", x) && near("y", y)).then_some(())
+                },
+            );
+            seen.map_err(|e| format!("{e}: wanted ({x}, {y}), the window reports {last}"))?;
+        }
+        Ok(())
+    })();
+    s.close();
+    outcome.unwrap();
+}
+
+/// Covers: [S-SHELL-11][F-UI-16][FS-19-06] FR-52: the `DragDropUpload` job opens the drop window with the size, the offset
+/// and the alignment of the Drag and drop upload settings (`$TS` `openDropWindow` / `dropWindowBounds`), on the primary
+/// display's work area (0,60 1280x660 here); Esc closes it. The window of the OS is read through `window.state`.
+#[test]
+fn the_drop_window_opens_where_its_settings_name_and_esc_closes_it() {
+    // The fake display layout stands in for the OS monitors
+    let options = SessionOptions {
+        app: env!("CARGO_BIN_EXE_sharex-desktop").into(),
+        env: vec![(
+            "SHAREX_E2E_FAKE_CAPTURE".to_owned(),
+            layout_with_a_menu_bar().to_string_lossy().into_owned(),
+        )],
+        ..SessionOptions::default()
+    };
+    let mut s = Session::start(&options).unwrap();
+    let outcome = (|| -> Result<(), String> {
+        // A 400 square, 20 from the top-left corner of the work area
+        set_application(
+            &mut s.client,
+            &[
+                ("DropSize", json!(400)),
+                ("DropOffset", json!(20)),
+                ("DropAlignment", json!("TopLeft")),
+            ],
+        )?;
+        trigger_job(&mut s.client, "jobs.run", json!({ "job": "DragDropUpload" }))?;
+        // The OS reports the window at 0 + 20 and 60 + 20 with the size of the setting
+        let mut last = json!(null);
+        wait_for(Duration::from_secs(20), "the drop window at its place", || {
+            let state = s
+                .client
+                .call("window.state", json!({ "viewport": "drop" }))
+                .ok()?;
+            last = state.clone();
+            let near = |key: &str, want: f64| state[key].as_f64().is_some_and(|v| (v - want).abs() < 1.5);
+            (near("width", 400.0) && near("height", 400.0) && near("x", 20.0) && near("y", 80.0))
+                .then_some(())
+        })
+        .map_err(|e| format!("{e}: wanted 400x400 at (20, 80), the window reports {last}"))?;
+        // Esc on the window closes it
+        s.client.call(
+            "ui.key",
+            json!({ "key": "Escape", "modifiers": [], "viewport": "drop" }),
+        )?;
+        wait_for(Duration::from_secs(15), "the drop window closed by Esc", || {
+            s.client
+                .call("window.state", json!({ "viewport": "drop" }))
+                .is_err()
+                .then_some(())
+        })
+    })();
+    s.close();
+    outcome.unwrap();
 }

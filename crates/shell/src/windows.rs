@@ -40,6 +40,12 @@ pub trait WindowContent {
     fn configure(&self, builder: ViewportBuilder) -> ViewportBuilder {
         builder
     }
+
+    /// [`WindowContent::configure`] for a content that also needs the store (the saved size and place of a window).
+    fn configure_with(&self, builder: ViewportBuilder, _view: &ReadView) -> ViewportBuilder {
+        // Most contents need only the builder
+        self.configure(builder)
+    }
 }
 
 /// A second content was registered for a kind.
@@ -88,6 +94,19 @@ impl WindowRegistry {
     pub fn configure(&self, kind: ViewportKind, builder: ViewportBuilder) -> ViewportBuilder {
         match self.contents.get(&kind) {
             Some(content) => content.configure(builder),
+            None => builder,
+        }
+    }
+
+    /// [`WindowRegistry::configure`] for a window that is created while the store can be read.
+    pub fn configure_with_view(
+        &self,
+        kind: ViewportKind,
+        builder: ViewportBuilder,
+        view: &ReadView,
+    ) -> ViewportBuilder {
+        match self.contents.get(&kind) {
+            Some(content) => content.configure_with(builder, view),
             None => builder,
         }
     }

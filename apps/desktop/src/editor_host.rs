@@ -14,12 +14,33 @@ use sx_platform::bundle::Platform;
 use sx_platform::capture::WallpaperLayout;
 use sx_raster::RgbaImage;
 
-/// The pictures the editor's Upload button handed over, until the next frame starts their tasks: the editor's services have
-/// no dispatcher, so the request waits here and [`frame_hook`] sends it (`$TS` `index.ts:1182`, the editor's `upload`).
+/// The after-capture tasks of a handed-over picture's run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RunTasks {
+    /// These tasks: the run named them (the editor's Upload names its one task).
+    Own(u32),
+    /// The tasks of the default task settings, read when the task starts (`$TS` `runImageTask` with the default task
+    /// settings); `annotate: false` removes the annotation, for a run nobody can annotate (auto capture).
+    Default {
+        /// Whether `AnnotateImage` stays.
+        annotate: bool,
+    },
+}
+
+/// A picture of a window or a loop that has no dispatcher, with the tasks of its run.
+type Waiting = (RgbaImage, RunTasks);
+
+/// What wakes the UI thread when a picture is queued off it.
+type Waker = Arc<dyn Fn() + Send + Sync>;
+
+/// The pictures that hosts without a dispatcher handed over (the editor's Upload button, an auto capture shot, the scrolling
+/// capture's result), until the next frame starts their tasks: the request waits here and [`frame_hook`] sends it (`$TS`
+/// `index.ts:1182`, the editor's `upload`; `runImageTask` of the scrolling and auto capture hosts).
 #[derive(Clone)]
 pub struct EditorUploads {
     pipeline: Arc<Pipeline>,
-    waiting: Arc<Mutex<Vec<RgbaImage>>>,
+    waiting: Arc<Mutex<Vec<Waiting>>>,
+    waker: Arc<Mutex<Option<Waker>>>,
 }
 
 impl EditorUploads {
@@ -28,24 +49,67 @@ impl EditorUploads {
         Self {
             pipeline,
             waiting: Arc::new(Mutex::new(Vec::new())),
+            waker: Arc::new(Mutex::new(None)),
         }
     }
 
-    /// Queues a picture to upload.
+    /// Sets what wakes the UI thread, so a picture queued while the windows are idle still gets its frame.
+    pub fn set_waker(&self, waker: Waker) {
+        *self.waker.lock().unwrap_or_else(PoisonError::into_inner) = Some(waker);
+    }
+
+    /// Queues a picture to upload (the editor's Upload button): the run's only task is "Upload image to host".
     fn push(&self, image: RgbaImage) {
+        self.push_run(
+            image,
+            RunTasks::Own(sx_contracts::flags::AfterCaptureTasks::UPLOAD_IMAGE_TO_HOST.bits()),
+        );
+    }
+
+    /// Queues a picture for an image task of its own that runs `tasks`.
+    pub fn push_run(&self, image: RgbaImage, tasks: RunTasks) {
         self.waiting
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .push(image);
+            .push((image, tasks));
+        // The queue is read on the UI thread: wake it, a hidden window may draw no frame by itself
+        let waker = self.waker.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        // Before the app sets its waker (a test), the next frame finds the picture
+        if let Some(wake) = waker {
+            wake();
+        }
     }
 
-    /// Starts one image task per waiting picture whose only after-capture job is "Upload image to host"; the destination
-    /// and the after-upload job stay those of the default task settings (`$TS` `uploadOnlyTaskSettings`, original
-    /// `UploadManager.UploadImage`: `AfterCaptureJob = UploadImageToHost`, then `RunImageTask`).
+    /// The after-capture tasks a run starts with, as `AfterCaptureTasks` bits: its own, or the default task settings' as the
+    /// settings feature last published them (the pipeline's own flags before the settings load).
+    fn bits_of(&self, view: &sx_kernel::ReadView, tasks: RunTasks) -> u32 {
+        // A run that named its tasks keeps them; the others read the document
+        match tasks {
+            RunTasks::Own(bits) => bits,
+            RunTasks::Default { annotate } => {
+                // The document's `DefaultTaskSettings.AfterCaptureJob`, as the menus read it
+                let document = view
+                    .get::<sx_contracts::shared::app_config_view::AppConfigView>()
+                    .and_then(|c| c.menu_settings.get("DefaultTaskSettings").cloned())
+                    .and_then(|task| sx_feature_tasks::commands::image_upload::after_capture_of(&task));
+                let bits = document.unwrap_or_else(|| self.pipeline.settings().after_capture);
+                // Nobody is there to annotate a shot of a loop (`$TS` `flags.delete("AnnotateImage")`)
+                match annotate {
+                    true => bits,
+                    false => sx_feature_auto_capture::rules::run_flags(bits),
+                }
+            }
+        }
+    }
+
+    /// Starts one image task per waiting picture, with the after-capture tasks its run chose; the editor's pictures only
+    /// upload (the destination and the after-upload job stay those of the default task settings, `$TS`
+    /// `uploadOnlyTaskSettings`, original `UploadManager.UploadImage`: `AfterCaptureJob = UploadImageToHost`).
     fn start_waiting(&self, dispatcher: &mut sx_kernel::Dispatcher) {
         let waiting = std::mem::take(&mut *self.waiting.lock().unwrap_or_else(PoisonError::into_inner));
-        // Each picture is a task of its own, in the order the user pressed Upload
-        for image in waiting {
+        // Each picture is a task of its own, in the order it was handed over
+        for (image, tasks) in waiting {
+            let after_capture = self.bits_of(&dispatcher.view(), tasks);
             // The next free id, read again for every picture: the task added before it has taken its id by now
             let id = dispatcher
                 .view()
@@ -53,12 +117,15 @@ impl EditorUploads {
                 .map_or(1, |state| state.queue.next_id);
             // The pixels wait in the pipeline under the id the task will have, like a captured picture's
             self.pipeline.put_image(sx_contracts::ids::TaskId(id), image);
+            // The run's tasks decide the task's steps and its completion, as a capture's flags do
+            self.pipeline
+                .put_flags(sx_contracts::ids::TaskId(id), after_capture);
             let started = dispatcher.dispatch(
                 sx_kernel::Request::new("tasks.start_image", sx_contracts::origin::Origin::Ui).params(
                     serde_json::json!({
                         "task": id,
                         "blob": 0,
-                        "afterCapture": sx_contracts::flags::AfterCaptureTasks::UPLOAD_IMAGE_TO_HOST.bits(),
+                        "afterCapture": after_capture,
                     }),
                 ),
             );
@@ -234,18 +301,9 @@ pub fn frame_hook(
     })
 }
 
-/// The `ImageEditorOptions` booleans the window obeys, read from the application settings.
-fn editor_settings(view: &sx_kernel::ReadView) -> sx_feature_editor::hub::EditorSettings {
+/// The `ImageEditorOptions` booleans the window obeys, read from the application settings document `root`.
+fn editor_settings(root: &serde_json::Value) -> sx_feature_editor::hub::EditorSettings {
     let defaults = sx_feature_editor::hub::EditorSettings::default();
-    // Before the first load the defaults rule
-    let Some(docs) = view.get::<sx_feature_settings::SettingsDocs>() else {
-        return defaults;
-    };
-    // A settings document that cannot be serialised leaves the defaults
-    let Ok(root) = serde_json::to_value(&docs.application) else {
-        // Defaults stand in for the unreadable document
-        return defaults;
-    };
     // The options sit three levels down; a missing level leaves every default
     let options = &root["DefaultTaskSettings"]["ToolsSettings"]["ImageEditorOptions"];
     let flag = |key: &str, default: bool| options[key].as_bool().unwrap_or(default);
@@ -255,26 +313,38 @@ fn editor_settings(view: &sx_kernel::ReadView) -> sx_feature_editor::hub::Editor
         auto_close_editor_on_task: flag("AutoCloseEditorOnTask", defaults.auto_close_editor_on_task),
         auto_copy_image_to_clipboard: flag("AutoCopyImageToClipboard", defaults.auto_copy_image_to_clipboard),
         quick_crop: flag("QuickCrop", defaults.quick_crop),
+        zoom_to_fit_on_open: flag("ZoomToFitOnOpen", defaults.zoom_to_fit_on_open),
+        show_notifications: flag("ShowNotifications", defaults.show_notifications),
     }
 }
 
 /// Every frame: copies the editor options of the settings into the hub the window reads.
 pub fn settings_hook(hub: sx_feature_editor::EditorHub) -> crate::app::FrameHook {
     let mut sync = sx_feature_editor::options_io::OptionsSync::default();
+    // The revision of the document that was last read, and the options object it held: the document is serialised only
+    // when its revision moves, while the options the user changes in the editor are compared with it every frame
+    let mut seen: Option<u64> = None;
+    let mut object = serde_json::Value::Null;
     Box::new(move |dispatcher| {
         let view = dispatcher.view();
-        hub.set_settings(editor_settings(&view));
-        // Before the first load there are no saved options to seed from
+        // Before the first load the defaults rule and there are no saved options to seed from
         let Some(docs) = view.get::<sx_feature_settings::SettingsDocs>() else {
+            hub.set_settings(sx_feature_editor::hub::EditorSettings::default());
             return;
         };
-        // A document that cannot be serialised leaves the options alone
-        let Ok(root) = serde_json::to_value(&docs.application) else {
-            return;
-        };
-        let object = &root["DefaultTaskSettings"]["ToolsSettings"]["ImageEditorOptions"];
+        // The document changed since it was last read: serialise it once and keep what this hook needs
+        if seen != Some(docs.revision) {
+            seen = Some(docs.revision);
+            // A document that cannot be serialised leaves the defaults and the options alone
+            let Ok(root) = serde_json::to_value(&docs.application) else {
+                hub.set_settings(sx_feature_editor::hub::EditorSettings::default());
+                return;
+            };
+            hub.set_settings(editor_settings(&root));
+            object = root["DefaultTaskSettings"]["ToolsSettings"]["ImageEditorOptions"].clone();
+        }
         // Each option the user changed in the editor is written to the settings file
-        for (key, value) in sync.frame(&hub, object) {
+        for (key, value) in sync.frame(&hub, &object) {
             // A refused write is logged by the dispatcher; the next change retries the key
             let _ = dispatcher.dispatch(
                 sx_kernel::Request::new("settings.set", sx_contracts::origin::Origin::Ui).params(

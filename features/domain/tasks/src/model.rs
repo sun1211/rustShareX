@@ -19,6 +19,8 @@ pub enum AwaitKind {
     BeforeUpload,
     /// The image editor.
     Editor,
+    /// The image effects window: which preset to apply (`ShowImageEffectsWindowAfterCapture`).
+    EffectsChoice,
     /// A file with this name exists.
     FileExists,
     /// Where to save.
@@ -212,6 +214,8 @@ pub struct Patch {
     pub response_headers: Vec<(String, String)>,
     /// The after-upload window is to open for this result.
     pub show_window: Option<bool>,
+    /// The after-upload window closes by itself a minute after it opened (`AutoCloseAfterUploadForm` of the task).
+    pub auto_close_window: Option<bool>,
     /// A URL was promised (errors are then forgiven when it exists).
     pub url_expected: Option<bool>,
     /// The file a paused step asks about (the file-exists question names the taken path).
@@ -318,6 +322,8 @@ pub struct ResultInfo {
     pub response_headers: Vec<(String, String)>,
     /// The after-upload window is to open for this result (`AfterUploadTasks.ShowAfterUploadWindow`).
     pub show_window: bool,
+    /// The after-upload window closes by itself a minute after it opened (`AutoCloseAfterUploadForm` of the task).
+    pub auto_close_window: bool,
     /// The uploaded picture's size in pixels, when the after-upload window is to open for a picture.
     pub image_size: Option<(u32, u32)>,
     /// The user's clipboard formats (description, format) the after-upload window lists as Custom rows.

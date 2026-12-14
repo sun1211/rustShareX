@@ -452,7 +452,7 @@ command!(
                         // An uploaded file runs the upload alone; a captured file follows the flags
                         name: if p.upload { PLAN_UPLOAD_FILE } else { PLAN_FILE }.to_owned(),
                         // The planner puts the batch's question in front of the upload, and the window in front of all
-                        input: json!({ "path": p.path, "batch": !p.batch.is_empty(), "review": p.review }),
+                        input: json!({ "path": p.path, "batch": !p.batch.is_empty(), "review": p.review, "task": p.task }),
                     },
                     file_path: Some(p.path.clone()),
                     volatile: false,
@@ -1176,6 +1176,34 @@ command!(
     }
 );
 
+/// Params of `tasks.show_drop_window`.
+#[derive(Deserialize, Serialize)]
+pub struct ShowDropWindowParams {
+    /// Whether the window is asked for; the job's own params carry none, which asks for it.
+    #[serde(default = "yes")]
+    pub open: bool,
+}
+
+/// The default of a flag that is on unless said otherwise.
+fn yes() -> bool {
+    true
+}
+
+command!(
+    ShowDropWindow,
+    "tasks.show_drop_window",
+    ShowDropWindowParams,
+    meta_any("cmd.tasks.show_drop_window"),
+    |ctx, p| {
+        // The `DragDropUpload` job opens the drag-and-drop upload window (`$TS` `index.ts:1146`, `openDropWindow`)
+        ctx.write::<TasksState, _>(|s| {
+            s.ui.drop_window = p.open;
+            s.revision += 1;
+        })?;
+        Ok(())
+    }
+);
+
 /// Params of `tasks.step_done`.
 #[derive(Deserialize, Serialize)]
 pub struct StepDoneParams {
@@ -1317,6 +1345,9 @@ pub struct ConfigureParams {
     /// Save only tasks with a URL.
     #[serde(default)]
     pub history_check_url: Option<bool>,
+    /// The drag-and-drop upload window's settings.
+    #[serde(default)]
+    pub drop_window: Option<crate::drop_window::DropWindowSettings>,
 }
 
 command!(
@@ -1332,6 +1363,9 @@ command!(
             }
             if let Some(v) = p.history_check_url {
                 s.history_check_url = v;
+            }
+            if let Some(v) = p.drop_window {
+                s.drop_window = v;
             }
         })?;
         // A new limit may start queued tasks right away.
@@ -1746,12 +1780,14 @@ pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     ins.command::<DebugTestUpload>()?;
     ins.command::<PromptAnswer>()?;
     ins.command::<ShowResponse>()?;
+    ins.command::<ShowDropWindow>()?;
     // The buttons of the completion toast
     crate::toast_actions::install(ins)?;
     // Each file or folder job runs its own command
     for (job, command) in [
         (JobKind::FileUpload, "tasks.job_file"),
-        (JobKind::DragDropUpload, "tasks.job_file"),
+        // The drop window takes the files; each dropped file then runs the file upload
+        (JobKind::DragDropUpload, "tasks.show_drop_window"),
         (JobKind::FolderUpload, "tasks.job_folder"),
         (JobKind::UploadText, "tasks.job_text"),
         (JobKind::ShortenURL, "tasks.job_shorten"),

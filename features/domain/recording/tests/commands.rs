@@ -153,7 +153,11 @@ impl RecorderHost for Host {
 
 /// Stands in for the tasks feature: remembers each `FileCaptured`.
 #[derive(Clone, Default)]
-struct Files(Arc<Mutex<Vec<(u64, String)>>>);
+struct Files(
+    Arc<Mutex<Vec<(u64, String)>>>,
+    // The task settings each file came with
+    Arc<Mutex<Vec<Option<serde_json::Value>>>>,
+);
 
 impl Feature for Files {
     fn id(&self) -> &'static str {
@@ -166,8 +170,12 @@ impl Feature for Files {
         &[]
     }
     fn install(&self, ins: &mut Installer) -> Result<(), InstallError> {
+        // The two lists the closure fills, one entry per finished file
         let seen = Arc::clone(&self.0);
+        let settings = Arc::clone(&self.1);
         ins.subscribe::<FileCaptured>(move |e, _view, _rx| {
+            // The settings of the run first, then the task and its path
+            settings.lock().unwrap().push(e.task_settings.clone());
             seen.lock().unwrap().push((e.task.0, e.path.clone()))
         });
         Ok(())
@@ -307,6 +315,65 @@ fn a_recording_job_runs_until_stop_and_the_file_becomes_a_file_event() {
     assert_eq!(*r.host.files.lock().unwrap(), [seen[0].1.clone()]);
     let s = state(&r);
     assert_eq!((s.running, s.finished, s.failed, s.aborted), (false, 1, 0, 0));
+}
+
+/// Covers: [F-REC-01] [F-REC-04] FR-21 / v4/01 G-1 (ADR 0023): the effective task settings of a recording run travel with its
+/// file, so the file task follows its workflow. (A run with no settings of its own cannot record in this rig, which takes the
+/// FFmpeg path from the settings, so the "none" case is not run here.)
+#[test]
+fn a_recording_hands_its_run_settings_to_its_file_task() {
+    let mut r = rig(region(), true);
+    // The job request names the settings `taskSettings`
+    r.k.dispatch_as(
+        Origin::Job,
+        "recording.screen",
+        json!({ "taskSettings": settings() }),
+    )
+    .unwrap();
+    until("recording", || r.recorder.state() == RecorderState::Recording);
+    r.k.dispatch_as(Origin::Ui, "recording.stop", json!({})).unwrap();
+    r.k.settle().unwrap();
+    // The file arrives with the settings of its run
+    assert_eq!(r.files.0.lock().unwrap().len(), 1);
+    assert_eq!(*r.files.1.lock().unwrap(), [Some(settings())]);
+}
+
+/// The settings that point at the double, with `ScreenRecordMouseHighlighter` set to `on`.
+fn settings_with_highlighter(on: bool) -> serde_json::Value {
+    let mut s = settings();
+    s["CaptureSettings"]["ScreenRecordMouseHighlighter"] = json!(on);
+    s
+}
+
+/// Covers: [F-T-27] FR-42: the state says that the run under way asked for the mouse highlighter, until the run ends; a run that
+/// did not ask never says so.
+#[test]
+fn the_state_says_whether_the_run_under_way_asked_for_the_mouse_highlighter() {
+    let mut r = rig(region(), true);
+    // A run that does not ask
+    r.k.dispatch_as(
+        Origin::Job,
+        "recording.screen",
+        json!({ "taskSettings": settings_with_highlighter(false) }),
+    )
+    .unwrap();
+    until("recording", || r.recorder.state() == RecorderState::Recording);
+    assert!(!state(&r).highlighter);
+    r.k.dispatch_as(Origin::Ui, "recording.stop", json!({})).unwrap();
+    r.k.settle().unwrap();
+    // A run that asks: said while it records, and no longer once it is done
+    r.k.dispatch_as(
+        Origin::Job,
+        "recording.screen",
+        json!({ "taskSettings": settings_with_highlighter(true) }),
+    )
+    .unwrap();
+    until("recording", || r.recorder.state() == RecorderState::Recording);
+    assert!(state(&r).highlighter);
+    r.k.dispatch_as(Origin::Ui, "recording.stop", json!({})).unwrap();
+    r.k.settle().unwrap();
+    let after = state(&r);
+    assert!((after.running, after.highlighter) == (false, false), "{after:?}");
 }
 
 /// Covers: [F-REC-08] pause and resume are one command; stop joins the segments into one file.

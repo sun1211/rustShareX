@@ -17,24 +17,27 @@ pub const NOTIFICATIONS_EN: &str = include_str!("../i18n/en.ftl");
 
 pub use rules::{NotificationSound, ToastContext, can_execute};
 pub use settings::{NotificationSettings, ToastButton, ToastPlacement};
-pub use state::{NotificationsEnv, NotificationsState, Toast};
+pub use state::{NotificationsEnv, NotificationsState, Toast, WorkArea};
 
 use std::sync::Arc;
 use sx_contracts::contrib::toast_action::ToastAction;
 use sx_kernel::{Feature, FeatureKind, InstallError, Installer};
 use sx_platform::bundle::Platform;
-use sx_platform::sound::SoundPlayer;
 
-/// The feature. Holds the sound player its effects use (the kernel's effect environment does not carry it yet).
+/// The feature. Holds the platform parts its commands use (the kernel's effect environment does not carry them yet).
 pub struct Notifications {
-    sound: Arc<dyn SoundPlayer>,
+    env: NotificationsEnv,
 }
 
 impl Notifications {
     /// Notifications on the platform's sound player.
     pub fn new(platform: &Platform) -> Self {
         Self {
-            sound: Arc::clone(&platform.sound),
+            env: NotificationsEnv {
+                sound: Arc::clone(&platform.sound),
+                displays: Arc::clone(&platform.displays),
+                cursor: Arc::clone(&platform.cursor),
+            },
         }
     }
 }
@@ -54,7 +57,7 @@ impl Feature for Notifications {
 
     fn install(&self, ins: &mut Installer) -> Result<(), InstallError> {
         // The sound player first: commands read it from this slice.
-        ins.slice(false, NotificationsEnv(Arc::clone(&self.sound)))?;
+        ins.slice(false, self.env.clone())?;
         // The state the toast window reads.
         ins.slice(true, NotificationsState::default())?;
         // The twelve toast actions as a contribution table (the toast window lists them for the button editor).

@@ -260,3 +260,54 @@ fn remove_deletes_the_pack_from_the_tessdata_folder_and_brings_download_back() {
         Ok(())
     });
 }
+
+/// The options of an app whose personal folder starts with `seed` as `ApplicationConfig.json` (a fresh one when `None`).
+fn restart_options(seed: Option<String>) -> SessionOptions {
+    SessionOptions {
+        app: env!("CARGO_BIN_EXE_sharex-desktop").into(),
+        mock_providers: true,
+        seed: seed
+            .map(|text| vec![("ApplicationConfig.json".to_owned(), text)])
+            .unwrap_or_default(),
+        ..SessionOptions::default()
+    }
+}
+
+/// Starts the OCR on a fixture picture of `s` and waits for the window's single-line switch; its state as text.
+fn single_line_switch(s: &mut Session) -> Result<String, String> {
+    // The job needs a picture to recognise
+    let picture = s.personal_folder.join("ocr.png");
+    sx_e2e_client::editor::write_png(&picture, 80, 40, [200, 200, 200, 255])?;
+    start_ocr(s, None)?;
+    // The window draws the switch with its state ("True" / "False")
+    wait_for(Duration::from_secs(20), "the single-line switch", || {
+        node(&mut s.client, OCR, "s-ocr-single").map(|n| n["toggled"].as_str().unwrap_or_default().to_owned())
+    })
+}
+
+/// Covers: [F-T-01][S-TOOL-10][S-SET-01] a choice made in the OCR window is saved with the settings and shown again after a restart
+#[test]
+fn the_ocr_windows_switch_survives_a_restart() {
+    // Scenario: first run, single line is off, then the user turns it on
+    let mut first = Session::start(&restart_options(None)).unwrap();
+    let saved = (|| -> Result<String, String> {
+        // A fresh install offers the original's default
+        assert_eq!(single_line_switch(&mut first)?, "False");
+        click(&mut first.client, OCR, "s-ocr-single")?;
+        // The choice reaches the settings file (the settings feature debounces the save)
+        let file = first.personal_folder.join("ApplicationConfig.json");
+        wait_for(Duration::from_secs(20), "the saved switch", || {
+            let text = std::fs::read_to_string(&file).ok()?;
+            let doc: serde_json::Value = serde_json::from_str(&text).ok()?;
+            (doc["DefaultTaskSettings"]["CaptureSettings"]["OCROptions"]["SingleLine"] == true)
+                .then_some(text)
+        })
+    })();
+    first.close();
+    let saved = saved.unwrap();
+    // Scenario: second run over the saved file shows the switch on
+    let mut second = Session::start(&restart_options(Some(saved))).unwrap();
+    let shown = single_line_switch(&mut second);
+    second.close();
+    assert_eq!(shown.unwrap(), "True");
+}

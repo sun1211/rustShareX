@@ -117,7 +117,11 @@ fn down() -> ProbeResult {
 
 /// A desktop of Notepad (with an Edit control) and a titleless ghost, an empty clipboard and a scripted probe.
 fn world(answers: Vec<ProbeResult>, picker: bool) -> World {
-    let desktop = ScriptedWindowInspector::new();
+    world_on(ScriptedWindowInspector::new(), answers, picker)
+}
+
+/// [`world`] over a desktop the test has already set up (its platform may refuse the window settings, like macOS).
+fn world_on(desktop: ScriptedWindowInspector, answers: Vec<ProbeResult>, picker: bool) -> World {
     desktop.set_windows(
         vec![
             win("1", "Notepad", "notepad", None),
@@ -435,6 +439,40 @@ fn a_window_target_shows_rows_and_settings() {
     );
     click(&mut h, "iw-pick-window");
     assert!(ids(&h.state().calls).contains(&"tools_screen.inspect.pick"));
+}
+
+/// Covers: [F-T-25][FS-15-11][S-TOOL-23] where the OS refuses another app's window level and opacity (macOS), the switch and the
+/// slider are disabled and say why; where it allows them, both are enabled and no note shows
+/// Ported: `$TS` `window-tools-windows.tsx` (`disabled={isTopMostImpossible}`, the `iw-topmost-impossible` note, the opacity hint)
+/// and `window-tools-service.test.ts` ("topMostImpossible", "opacitySupported").
+#[test]
+fn the_window_settings_are_disabled_where_the_platform_refuses_them() {
+    // 1. A platform that allows both: enabled, no note
+    let w = world(vec![ok(1.0)], true);
+    let mut h = inspect(&w);
+    w.system.hub.set_target(Some("1".to_owned()));
+    settle(&mut h);
+    assert!(!disabled(&h, "iw-topmost") && !disabled(&h, "iw-opacity"));
+    assert!(!has(&h, "iw-topmost-impossible") && !has(&h, "iw-opacity-unsupported"));
+    // 2. A platform that refuses both, like macOS: both disabled, with the reasons
+    let desktop = ScriptedWindowInspector::new();
+    desktop.refuse_window_settings();
+    let w = world_on(desktop, vec![ok(1.0)], true);
+    let mut h = inspect(&w);
+    w.system.hub.set_target(Some("1".to_owned()));
+    settle(&mut h);
+    assert!(disabled(&h, "iw-topmost") && disabled(&h, "iw-opacity"));
+    assert_eq!(
+        label(&h, "iw-topmost-impossible"),
+        "Not possible on macOS: there is no public API to keep another application's window always on top."
+    );
+    assert_eq!(
+        label(&h, "iw-opacity-unsupported"),
+        "Changing the opacity of a window is not supported on this platform"
+    );
+    // 3. Edge case: a click on the disabled switch sends nothing
+    click(&mut h, "iw-topmost");
+    assert!(!ids(&h.state().calls).contains(&"tools_screen.inspect.top_most"));
 }
 
 /// Covers: [F-T-25][FS-15-11][S-TOOL-23] a control has no window settings and a cleared target returns to empty

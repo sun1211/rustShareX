@@ -529,7 +529,7 @@ impl Shell {
             // The window cannot be dragged below the minimum size of its screen
             let builder = get_min_size_builder(builder, kind);
             // The content may ask for a borderless or always-on-top window
-            let builder = windows.configure(kind, builder);
+            let builder = windows.configure_with_view(kind, builder, &view);
             // The window is created through `show_immediate`, which also works while the main window is hidden
             sx_ui_kit::viewport::show_immediate(
                 ctx,

@@ -144,9 +144,30 @@ fn takes_a_full_screen_shot_every_interval_without_annotation() {
     // Nobody can annotate; the clipboard task stays.
     assert_eq!(
         shot.after_capture,
-        AfterCaptureTasks::COPY_IMAGE_TO_CLIPBOARD.bits()
+        Some(AfterCaptureTasks::COPY_IMAGE_TO_CLIPBOARD.bits())
     );
     assert_eq!(r.state().count, 3);
+}
+
+/// Covers: [F-AUTO-01] a run that names no after-capture tasks carries none: the default task settings decide (`$TS`
+/// `auto-capture-service.ts`: `settings = taskSettings ?? application.defaultTaskSettings`), not a list of the feature's own.
+#[test]
+fn a_run_that_names_no_after_capture_tasks_leaves_them_to_the_default_task_settings() {
+    let mut r = Rig::new();
+    r.ui("auto_capture.start", json!({}));
+    r.run_ms(1000);
+    assert_eq!(r.shots().len(), 1);
+    // Nothing chosen: the host reads the document's tasks
+    assert_eq!(r.shots()[0].after_capture, None);
+}
+
+/// Covers: [F-AUTO-01] boundary: a run that names an empty set of tasks keeps it empty (a value, not "none chosen").
+#[test]
+fn a_run_that_names_an_empty_set_of_tasks_keeps_it_empty() {
+    let mut r = Rig::new();
+    r.ui("auto_capture.start", json!({ "afterCapture": 0 }));
+    r.run_ms(1000);
+    assert_eq!(r.shots()[0].after_capture, Some(0));
 }
 
 /// Covers: [F-AUTO-03]

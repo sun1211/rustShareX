@@ -33,6 +33,10 @@ pub struct InspectView {
     pub top_most: bool,
     /// Opacity of the target in percent.
     pub opacity: f64,
+    /// The platform can keep the target on top; without it the switch is disabled and says why.
+    pub top_most_supported: bool,
+    /// The platform can change the target's opacity; without it the slider is disabled and says why.
+    pub opacity_supported: bool,
     /// Why the last change failed.
     pub error: Option<String>,
 }
@@ -128,6 +132,8 @@ impl InspectState {
             }),
             top_most: target.is_some_and(|i| i.top_most),
             opacity: target.map_or(100.0, |i| f64::from(i.opacity)),
+            top_most_supported: target.is_none_or(|i| i.top_most_supported),
+            opacity_supported: target.is_none_or(|i| i.opacity_supported),
             error: self.host.system().and_then(|s| s.hub.error()),
         }
     }

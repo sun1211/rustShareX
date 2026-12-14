@@ -7,10 +7,25 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::Arc;
 use sx_contracts::flags::ToastClickAction;
+use sx_platform::capture::CursorSource;
+use sx_platform::displays::Displays;
 use sx_platform::sound::SoundPlayer;
 
 /// The toast window's fixed size (the rebuild does not make it a setting).
 pub const TOAST_SIZE: (u32, u32) = (400, 300);
+
+/// The usable area of a monitor, in UI points.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct WorkArea {
+    /// Left edge.
+    pub x: f32,
+    /// Top edge.
+    pub y: f32,
+    /// Width.
+    pub width: f32,
+    /// Height.
+    pub height: f32,
+}
 
 /// A command a tip runs when it is clicked.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -40,6 +55,9 @@ pub struct Toast {
     pub placement: ToastPlacement,
     /// Window size in points.
     pub size: (u32, u32),
+    /// The work area the placement is measured in: the display nearest the cursor when the toast was shown (`None`: no
+    /// display is known, so the window stays where the shell opened it).
+    pub work_area: Option<WorkArea>,
     /// Picture to show.
     pub image_path: Option<String>,
     /// The task's file.
@@ -94,9 +112,58 @@ pub struct NotificationsState {
     pub current: Option<Toast>,
 }
 
-/// The sound player, reachable from commands through a slice (jobs and effects do not carry the platform yet).
+/// What the commands need from the platform (jobs and effects do not carry it yet): the sound player, and the monitors
+/// and the cursor that decide where a toast goes.
 #[derive(Clone)]
-pub struct NotificationsEnv(pub Arc<dyn SoundPlayer>);
+pub struct NotificationsEnv {
+    /// Plays the toast sounds.
+    pub sound: Arc<dyn SoundPlayer>,
+    /// The monitors and their work areas.
+    pub displays: Arc<dyn Displays>,
+    /// Where the cursor is.
+    pub cursor: Arc<dyn CursorSource>,
+}
+
+impl NotificationsEnv {
+    /// The work area, in points, of the display nearest the cursor (`$TS` `getDisplayNearestPoint(cursor).workArea`);
+    /// the primary display when the cursor cannot be read; `None` when the monitors cannot be listed.
+    pub fn work_area(&self) -> Option<WorkArea> {
+        // A refusal from the OS (no permission, unsupported) leaves the toast unplaced
+        let displays = self.displays.list().ok()?;
+        let at = self
+            .cursor
+            .snapshot()
+            .ok()
+            .flatten()
+            .map(|c| (c.position.x, c.position.y));
+        // The cursor decides the display when it can be read
+        let chosen = match at {
+            // The display whose last pixel box is nearest the cursor (0 when the cursor is inside it); the first on a tie
+            Some((x, y)) => displays.iter().min_by(|a, b| {
+                let gap = |d: &sx_platform::displays::DisplayInfo| {
+                    let b = &d.bounds;
+                    let dx = (b.x - x).max(0.0).max(x - (b.x + b.width - 1.0));
+                    let dy = (b.y - y).max(0.0).max(y - (b.y + b.height - 1.0));
+                    dx * dx + dy * dy
+                };
+                gap(a).total_cmp(&gap(b))
+            }),
+            // No cursor reading: the primary display, else the first one
+            None => displays
+                .iter()
+                .find(|d| d.is_primary)
+                .or_else(|| displays.first()),
+        }?;
+        // The monitor lists physical pixels; the window is placed in points
+        let w = chosen.work_area_points();
+        Some(WorkArea {
+            x: w.x as f32,
+            y: w.y as f32,
+            width: w.width as f32,
+            height: w.height as f32,
+        })
+    }
+}
 
 impl Serialize for NotificationsEnv {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {

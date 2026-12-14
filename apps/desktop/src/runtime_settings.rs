@@ -415,7 +415,8 @@ pub fn frame_hook(
         hotkeys: Box::new(|_| {}),
         recent_tasks: Box::new(|| {}),
         screenshots: Box::new(move |config| {
-            // Only the folder and completion settings change; the rest of the pipeline settings stay as composed
+            // The folder, the completion, the actions and the combiner change here; the name patterns and the Image and
+            // Advanced members follow the document through `follow_document`, which the frame hook calls on every edit
             let mut settings = pipeline.settings();
             settings.save_dir = screenshots_root(config, &personal, &|p| p.is_dir())
                 .to_string_lossy()
@@ -440,6 +441,8 @@ pub fn frame_hook(
     // What the hook last handed to the HTTP client and to the task queue; nothing before the first document
     let mut proxy_sent: Option<Option<String>> = None;
     let mut limit_sent: Option<usize> = None;
+    // The drop window's settings the queue's state last got
+    let mut drop_sent: Option<sx_feature_tasks::drop_window::DropWindowSettings> = None;
     Box::new(move |dispatcher| {
         // The settings slice is absent until the catalog loads
         let view = dispatcher.view();
@@ -506,6 +509,16 @@ pub fn frame_hook(
             // A refusal is logged by the dispatcher and the next frame tries again
             if dispatcher.dispatch(request).is_ok() {
                 limit_sent = Some(limit);
+            }
+        }
+        // The drop window follows its five members the same way: at the first document and whenever one changes
+        let drop = sx_feature_tasks::drop_window::drop_window_settings_of(&config);
+        // Only settings that differ from the ones the state got are handed over
+        if drop_sent.as_ref() != Some(&drop) {
+            let request = Request::new("tasks.configure", Origin::Ui).params(json!({ "dropWindow": drop }));
+            // A refusal is logged by the dispatcher and the next frame tries again
+            if dispatcher.dispatch(request).is_ok() {
+                drop_sent = Some(drop);
             }
         }
         applied = Some(config);

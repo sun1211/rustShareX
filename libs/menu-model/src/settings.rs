@@ -13,7 +13,7 @@ use sx_contracts::flags::{AFTER_CAPTURE_NAMES, AFTER_UPLOAD_NAMES, AfterCaptureT
 
 /// Top-level keys of the application document that the menus and the main window read, copied by
 /// [`pick_menu_settings`]. None holds a secret or a path: they are switches, names and numbers.
-pub const MENU_SETTING_KEYS: [&str; 19] = [
+pub const MENU_SETTING_KEYS: [&str; 20] = [
     "DisableUpload",
     "DisableHotkeys",
     "HiddenTools",
@@ -31,6 +31,7 @@ pub const MENU_SETTING_KEYS: [&str; 19] = [
     "TrayMiddleClickAction",
     "FirstTimeMinimizeToTray",
     "RecentTasksShowInTrayMenu",
+    "TrayAutoExpandCaptureMenu",
     "HistorySaveTasks",
     "HistoryCheckURL",
 ];
@@ -198,6 +199,11 @@ pub fn apply_settings(ctx: &mut MenuContext, settings: &Value, catalog: &[Catalo
         .get("RecentTasksShowInTrayMenu")
         .and_then(Value::as_bool)
         .unwrap_or(true);
+    // The Capture submenu opens by itself when the setting is on (`$TS` `autoExpandCapture`; the schema default is off)
+    ctx.auto_expand_capture = settings
+        .get("TrayAutoExpandCaptureMenu")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
     // The flag strings of the default task settings
     ctx.after_capture = AfterCaptureTasks::from_bits_truncate(bits_of(
         &default_text(settings, "AfterCaptureJob"),

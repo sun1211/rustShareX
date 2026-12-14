@@ -72,6 +72,16 @@ fn runs_a_job_command_with_the_default_settings_and_an_existing_file() {
     assert_eq!(job_runs(&ran), ["tasks.job_file", "capture.region"]);
 }
 
+/// Covers: [FS-18-01][S-SHELL-11]
+/// The `DragDropUpload` job (the Upload menu, a hotkey, `-DragDropUpload`) asks for the drop window; it is no file upload.
+#[test]
+fn the_drag_and_drop_upload_job_opens_the_drop_window() {
+    let mut k = start();
+    let (out, ran) = launch(&mut k, &["-DragDropUpload"]);
+    assert_eq!(out["started"], 1);
+    assert_eq!(job_runs(&ran), ["tasks.show_drop_window"]);
+}
+
 /// Covers: [FS-18-02]
 /// Ports: R4-13 intents#2
 #[test]

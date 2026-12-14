@@ -5,8 +5,9 @@
 //! Decision OI-B2: the player decodes by asking FFmpeg for one PNG frame at a time through the process seam.
 
 use crate::logging::Logger;
+use crate::tool_options::DocOptions;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 use sx_catalog::{RecordingLocator, VideoAdapters};
 use sx_codecs::gif::{
     AnimatedGifBuilder, AnimatedGifOptions, decode_gif, gif_frames_to_rgba, quantize_adaptive,
@@ -368,7 +369,7 @@ pub struct DesktopVideoHost {
     dialogs: Arc<dyn Dialogs>,
     launcher: Arc<dyn Launcher>,
     frames: Arc<dyn FrameSource>,
-    options: Mutex<VideoThumbnailOptions>,
+    options: DocOptions<VideoThumbnailOptions>,
     /// The capture pipeline whose save folder is the screenshots folder.
     pipeline: Arc<sx_feature_tasks::pipeline::Pipeline>,
 }
@@ -381,22 +382,25 @@ impl DesktopVideoHost {
         process: Arc<dyn ProcessRunner>,
         ffmpeg: Arc<dyn FfmpegLocator>,
         pipeline: Arc<sx_feature_tasks::pipeline::Pipeline>,
+        options: DocOptions<VideoThumbnailOptions>,
     ) -> Self {
         Self {
             dialogs,
             launcher,
             frames: Arc::new(FfmpegFrames { process, ffmpeg }),
-            options: Mutex::new(VideoThumbnailOptions::default()),
+            options,
             pipeline,
         }
     }
 }
 
-/// The host over the native platform; FFmpeg is looked for the way the recorder looks for it.
+/// The host over the native platform; FFmpeg is looked for the way the recorder looks for it. The thumbnailer's options
+/// are kept in `options`, which follows the settings document.
 pub fn native_host(
     platform: &Platform,
     path_env: String,
     pipeline: Arc<sx_feature_tasks::pipeline::Pipeline>,
+    options: DocOptions<VideoThumbnailOptions>,
 ) -> Arc<DesktopVideoHost> {
     // The CPU architecture selects the app's own FFmpeg copy
     let arch = if cfg!(target_arch = "aarch64") {
@@ -414,6 +418,7 @@ pub fn native_host(
         Arc::clone(&platform.process),
         ffmpeg,
         pipeline,
+        options,
     ))
 }
 
@@ -469,14 +474,10 @@ impl VideoHost for DesktopVideoHost {
     }
 
     fn thumbnail_options(&self) -> VideoThumbnailOptions {
-        let mut options = self
-            .options
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
+        let mut options = self.options.get();
         // The default location is the screenshots folder as the settings give it now (original: `TaskHelpers.
         // OpenVideoThumbnailer` sets `DefaultOutputDirectory = GetScreenshotsFolder`); it is never kept from an earlier session
-        options.default_output_directory = Some(self.pipeline.save_folder());
+        options.default_output_directory = Some(self.pipeline.screenshots_folder());
         options
     }
 
@@ -502,8 +503,9 @@ impl VideoHost for DesktopVideoHost {
     }
 
     fn save_thumbnail_options(&self, options: &VideoThumbnailOptions, _last_video: &str) {
-        // The options live for the session
-        *self.options.lock().unwrap_or_else(PoisonError::into_inner) = options.clone();
+        // The frame hook writes the changed options into the settings document (without the default folder, which is the
+        // screenshots folder as the settings give it now)
+        self.options.set(options.clone());
     }
 }
 

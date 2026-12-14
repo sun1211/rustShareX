@@ -71,6 +71,16 @@ impl EditorWindow {
         self.link.as_ref().map(|l| l.hub.wants_open())
     }
 
+    /// `ShowNotifications` off: the notice this frame raised is dropped before it is drawn or probed (`$TS` `say` shows nothing
+    /// then).
+    pub(super) fn drop_notice_when_off(&mut self) {
+        // Notices on: the one raised stays
+        if self.settings.show_notifications {
+            return;
+        }
+        self.chrome.notice = None;
+    }
+
     /// Per frame: sets what the host offers and picks up a waiting session.
     pub(super) fn sync_link(&mut self, ctx: &egui::Context) {
         // An unconnected window has no host to offer
@@ -87,6 +97,8 @@ impl EditorWindow {
         // The settings the host copied in rule the confirmation and the automatic actions
         self.settings = link.hub.settings();
         self.show_exit_confirmation = self.settings.show_exit_confirmation;
+        // A picture loaded from now on opens the way the settings say
+        self.state.zoom_to_fit_on_open = self.settings.zoom_to_fit_on_open;
         // The saved Quick crop option rules the crop tool
         if self.state.core.tool_options().quick_crop != self.settings.quick_crop {
             self.apply_quick_crop();
@@ -108,6 +120,14 @@ impl EditorWindow {
         self.state.core.set_tool_options(options);
     }
 
+    /// A document state that keeps the user's tool `options` and opens pictures the way the settings say (a new state starts
+    /// from the default, so the setting has to be applied to every one that is made).
+    fn fresh_state(&self, task: bool, options: sx_editor_core::ImageEditorOptions) -> EditorState {
+        let mut state = EditorState::with_options(self.mac, 1.0, task, options);
+        state.zoom_to_fit_on_open = self.settings.zoom_to_fit_on_open;
+        state
+    }
+
     /// Starts the hub's front session when none is on screen.
     fn begin_session(&mut self) {
         // Work only while no session is shown and one is waiting
@@ -126,7 +146,7 @@ impl EditorWindow {
         let host = Arc::clone(&link.host);
         // A fresh document keeps the user's tool options
         let options = self.state.core.tool_options().clone();
-        self.state = EditorState::with_options(self.mac, 1.0, active.task.is_some(), options);
+        self.state = self.fresh_state(active.task.is_some(), options);
         self.texture = None;
         self.path = None;
         self.start = crate::start::StartScreen::default();
@@ -196,7 +216,7 @@ impl EditorWindow {
         }
         link.task = None;
         let options = self.state.core.tool_options().clone();
-        self.state = EditorState::with_options(self.mac, 1.0, false, options);
+        self.state = self.fresh_state(false, options);
         self.texture = None;
         self.chrome.background_open = false;
         self.chrome.background.close();
@@ -493,13 +513,67 @@ impl EditorWindow {
         let Some(opened) = link.host.open_file() else {
             return;
         };
-        // The setting off, or no canvas yet, places the picture in the centre without asking
+        self.insert_pictures(vec![opened.image], cx);
+    }
+
+    /// Puts pictures on the open canvas: the insert dialog asks about the first one (it places one at a time), without the
+    /// dialog every picture goes to the centre. Says "Image inserted." when something went in.
+    fn insert_pictures(&mut self, images: Vec<RgbaImage>, cx: &mut WindowCx<'_>) {
+        let mut images = images.into_iter();
+        // The setting on, with a canvas: the dialog gets the first picture
         if self.settings.show_insert_image_dialog && self.state.core.source_image().is_some() {
-            self.chrome.incoming = Some(opened.image);
-        } else if place_incoming_image(&mut self.state.core, opened.image, InsertPlacement::Center, "") {
+            self.chrome.incoming = images.next();
+            return;
+        }
+        // The setting off, or no canvas yet: every picture goes in the centre without asking
+        let mut placed = false;
+        // Each picture goes in on its own
+        for image in images {
+            placed |= place_incoming_image(&mut self.state.core, image, InsertPlacement::Center, "");
+        }
+        // Only a picture that really went in is told
+        if placed {
             self.state.session.on_changed();
             self.chrome.notice = Some(cx.i18n.tr_or("editor-notice-inserted", "Image inserted."));
         }
+    }
+
+    /// Picture files dropped on the window (Original: `EditorView.OnDrop`): with no picture open the first one opens, without
+    /// binding its path (`UpdatePreview`, so Save asks for a new file); otherwise they are inserted. Other files are skipped.
+    pub(super) fn take_dropped_pictures(&mut self, ctx: &egui::Context, cx: &mut WindowCx<'_>) {
+        // The files the OS dropped on this window this frame
+        let dropped: Vec<String> = ctx.input(|i| {
+            i.raw
+                .dropped_files
+                .iter()
+                .map(|f| f.path().to_string_lossy().into_owned())
+                .collect()
+        });
+        self.place_dropped(&dropped, cx);
+    }
+
+    /// Opens or inserts the dropped picture files (see [`Self::take_dropped_pictures`]).
+    fn place_dropped(&mut self, dropped: &[String], cx: &mut WindowCx<'_>) {
+        // Nothing dropped, or no host to read the files
+        let Some(link) = self.link.as_ref().filter(|_| !dropped.is_empty()) else {
+            return;
+        };
+        // Only readable pictures count; the rest is skipped
+        let mut pictures: Vec<RgbaImage> = dropped
+            .iter()
+            .filter_map(|path| link.host.read_file(path))
+            .map(|opened| opened.image)
+            .collect();
+        // Nothing that is a picture was dropped
+        if pictures.is_empty() {
+            return;
+        }
+        // No picture yet: the first one becomes the picture, unbound from its file
+        if self.state.core.source_image().is_none() {
+            self.load(pictures.swap_remove(0), None);
+            return;
+        }
+        self.insert_pictures(pictures, cx);
     }
 
     /// QueueAutoCopyImageToClipboard: with the option on, the picture goes to the clipboard after a load and after

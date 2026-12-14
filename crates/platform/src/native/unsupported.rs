@@ -255,6 +255,9 @@ impl WindowInspector for Unsupported {
 }
 
 impl WindowController for Unsupported {
+    fn can_set_top_most(&self) -> bool {
+        false
+    }
     fn set_top_most(&self, _: &str, _: bool) -> PlatformResult<()> {
         no("window.topMost")
     }

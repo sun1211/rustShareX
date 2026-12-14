@@ -14,6 +14,7 @@ pub mod e2e;
 pub mod e2e_fakes;
 pub mod editor_host;
 pub mod effects_host;
+pub mod highlighter_hooks;
 pub mod image_host;
 pub mod image_tools_host;
 pub mod logging;
@@ -28,10 +29,14 @@ pub mod secrets_cipher;
 pub mod settings_host;
 pub mod shell_jobs;
 pub mod startup;
+pub mod task_lists;
+pub mod tip_sink;
+pub mod tool_options;
 pub mod toolbar_host;
 pub mod toolbar_settings;
 pub mod upload_host;
 pub mod video_host;
+pub mod window_state;
 pub mod window_tool_host;
 pub mod window_tool_settings;
 
@@ -246,6 +251,10 @@ pub fn run(args: &[String]) -> i32 {
         let listed = platform.displays.list().unwrap_or_default();
         main_bounds::start_bounds(&saved, &|x, y| main_bounds::point_on_display(&listed, x, y))
     };
+    // The SilentRun and ShowTray settings decide with `-silent` whether the main window opens; the file is read now for the
+    // same reason as the bounds
+    let silent_run = main_bounds::silent_run_of_file(platform.fs.as_ref(), &personal);
+    let show_tray = main_bounds::show_tray_of_file(platform.fs.as_ref(), &personal);
     // Steps 6–7: kernel and catalog; a failure here is a bug in the composition
     let composed = match compose::compose_in(
         platform,
@@ -271,6 +280,8 @@ pub fn run(args: &[String]) -> i32 {
         WindowStart {
             folder_notice: chosen.notice,
             bounds: main_start,
+            silent_run,
+            show_tray,
         },
     );
     // Clean quit: release the guard, drop the sandbox
@@ -309,6 +320,10 @@ struct WindowStart {
     folder_notice: Option<String>,
     /// Where and how big the main window opens (R-07).
     bounds: sx_menu_model::MainBounds,
+    /// The `SilentRun` setting: the main window stays closed at start, like `-silent`.
+    silent_run: bool,
+    /// The `ShowTray` setting: without the icon a silent start still opens the window.
+    show_tray: bool,
 }
 
 /// Steps 8–15: start-up commands, tray, main window, event loop. `launch_args` is this launch's command line
@@ -336,6 +351,7 @@ fn show(
         ocr,
         data_tools,
         image_tools,
+        tool_options,
         toolbar,
         screen_tools,
         window_options,
@@ -376,17 +392,23 @@ fn show(
         &platform,
         std::env::var("PATH").unwrap_or_default(),
         Arc::clone(&pipeline),
+        tool_options.thumbnail.clone(),
     );
     let (windows, displays) = (Arc::clone(&platform.windows), Arc::clone(&platform.displays));
     let WindowStart {
         folder_notice,
         bounds: start,
+        silent_run,
+        show_tray,
     } = window_start;
+    // `-silent` or the SilentRun setting hide the window while the tray icon is shown (`DesktopApp::new` also keeps it when the
+    // icon could not be made)
+    let silent = !startup::should_show_main_window(options.silent, silent_run, show_tray);
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("ShareX")
         .with_inner_size([start.width as f32, start.height as f32])
         .with_min_inner_size(main_bounds::MIN_SIZE)
-        .with_visible(!options.silent);
+        .with_visible(!silent);
     // A remembered position replaces the centred start
     if let (Some(x), Some(y)) = (start.x, start.y) {
         viewport = viewport.with_position([x as f32, y as f32]);
@@ -428,6 +450,21 @@ fn show(
             let targets = MenuTargets::new(Arc::clone(&windows), Arc::clone(&displays));
             // The host posts the debug log upload to the kernel's inbox; taken before the shell is lent to the install
             let host_inbox = shell.sender();
+            // The task settings window's device and OCR language lists: the OCR host's languages, the recording feature's catalog
+            let task_lists = task_lists::TaskLists::new({
+                let ocr_io = Arc::clone(ocr.io());
+                Box::new(move || {
+                    // The languages the OCR host lists, as combo entries
+                    ocr_io
+                        .languages()
+                        .into_iter()
+                        .map(|l| sx_feature_workflows::task::values::ListEntry {
+                            id: l.code.to_owned(),
+                            name: l.name.to_owned(),
+                        })
+                        .collect()
+                })
+            });
             let (menu, rows) = install_main_window_with(
                 &mut shell,
                 &app_log,
@@ -444,6 +481,7 @@ fn show(
                         personal.clone(),
                         host_inbox,
                     )),
+                    task_lists: task_lists.clone(),
                 },
                 tile_files(&tile_fs),
                 // The Browse… buttons of the settings windows pick through the native dialogs
@@ -490,27 +528,22 @@ fn show(
                 &platform_for_editor,
                 Arc::clone(recorder.services()),
                 Arc::clone(&scrolling),
-                platform_for_editor
-                    .paths
-                    .documents()
-                    .join("ShareX")
-                    .join("Screenshots"),
+                editor_uploads.clone(),
             );
             auto_capture_host::install_auto_capture(
                 &mut shell,
                 &app_log,
                 Arc::clone(recorder.services()),
                 &shot_sink,
-                platform_for_editor
-                    .paths
-                    .documents()
-                    .join("ShareX")
-                    .join("Screenshots"),
+                editor_uploads.clone(),
             );
             video_host::install_video_windows(&mut shell, &app_log, video_host_slot.clone());
             // A recorder note off the UI thread wakes it
             let waker_ctx = ctx.clone();
             recorder.set_waker(Arc::new(move || waker_ctx.request_repaint()));
+            // A picture queued off the UI thread (auto capture, scrolling capture) wakes it the same way
+            let waker_ctx = ctx.clone();
+            editor_uploads.set_waker(Arc::new(move || waker_ctx.request_repaint()));
             app::install_settings_dialogs(
                 &mut shell,
                 &app_log,
@@ -552,7 +585,7 @@ fn show(
             screen_tools
                 .hub()
                 .set_waker(Arc::new(move || waker_ctx.request_repaint()));
-            bridge.set_visible(!options.silent);
+            bridge.set_visible(!silent);
             // The native path is warmed once at start, off the UI thread, only with the permission granted
             std::thread::spawn(move || warmup.warm_started());
             let picks = TrayPicks::default();
@@ -632,7 +665,7 @@ fn show(
             let marker_folder = personal.clone();
             let marker_log = Arc::clone(&app_log);
             let feed_log = Arc::clone(&app_log);
-            let mut app = DesktopApp::new(shell, show, tray, host, app_log, options.silent, launches);
+            let mut app = DesktopApp::new(shell, show, tray, host, app_log, silent, launches);
             // A personal folder that could not be created was replaced by the default one: say so (flow 01 section 2)
             if let Some(message) = folder_notice {
                 app.show_error_box(message);
@@ -672,6 +705,15 @@ fn show(
             app.add_frame_hook(upload_host::settings_hook(upload_settings));
             // The recent tasks follow the RecentTasks settings, and the list is stored in the document when saving is on
             app.add_frame_hook(recent_settings::frame_hook());
+            // The tools' options follow the settings document and every edit of a tool is saved with the settings
+            for hook in tool_options.frame_hooks() {
+                app.add_frame_hook(hook);
+            }
+            // The highlighter starts with the app when its options say so (after the options were read), and a recording
+            // that asked for it holds it on
+            app.add_frame_hook(highlighter_hooks::frame_hook());
+            // The task settings window's device lists follow the shared catalog and ask for it when a combo is drawn
+            app.add_frame_hook(task_lists.frame_hook());
             // The effect presets of the settings reach the after-capture effects step
             app.add_frame_hook(presets.frame_hook());
             // The toolbar, quick task and print settings follow the settings document, and their edits are saved

@@ -145,16 +145,19 @@ pub fn pipeline_settings(personal: &Path) -> PipelineSettings {
 /// The windows and monitors the Capture submenus list, read through the shared cache.
 pub struct MenuTargets {
     cache: TargetsCache<(Vec<CaptureWindow>, Vec<Monitor>)>,
+    /// The monitors, also read for the primary display's work area.
+    displays: Arc<dyn Displays>,
 }
 
 impl MenuTargets {
     /// Targets read from the platform's window and display lists.
     pub fn new(windows: Arc<dyn WindowInspector>, displays: Arc<dyn Displays>) -> Self {
         let started = std::time::Instant::now();
+        let listed = Arc::clone(&displays);
         let read: Read<(Vec<CaptureWindow>, Vec<Monitor>)> = Box::new(move || {
             // A window list the OS refuses (no permission) is an empty submenu, not an error
             let windows = windows.list_windows(false).unwrap_or_default();
-            let monitors = displays.list().map_err(|e| e.to_string())?;
+            let monitors = listed.list().map_err(|e| e.to_string())?;
             Ok((
                 windows
                     .into_iter()
@@ -177,7 +180,38 @@ impl MenuTargets {
         let now: Now = Box::new(move || started.elapsed().as_millis() as u64);
         Self {
             cache: TargetsCache::new(read, now),
+            displays,
         }
+    }
+
+    /// Says whether a point (in UI points) is on one of the monitors; a window remembered at a place that is not is opened where
+    /// the system puts it. Read each time, so a monitor that was unplugged since is noticed.
+    pub fn display_check(&self) -> Arc<dyn Fn(f64, f64) -> bool + Send + Sync> {
+        let displays = Arc::clone(&self.displays);
+        Arc::new(move |x, y| {
+            // Monitors the OS will not list hold no point
+            let listed = displays.list().unwrap_or_default();
+            crate::main_bounds::point_on_display(&listed, x, y)
+        })
+    }
+
+    /// Where the drag-and-drop upload window is placed: the work area of the primary display in UI points, read each
+    /// time (`$TS` `openDropWindow`); `None` when the monitors cannot be listed.
+    pub fn work_area_source(&self) -> sx_feature_tasks::ui::upload_shell::WorkAreaSource {
+        let displays = Arc::clone(&self.displays);
+        Arc::new(move || {
+            // A refusal from the OS (unsupported, no permission) leaves the window where the shell opened it
+            let list = displays.list().ok()?;
+            // The primary display, else the first one listed
+            let chosen = list.iter().find(|d| d.is_primary).or_else(|| list.first())?;
+            let w = chosen.work_area_points();
+            Some(sx_feature_tasks::drop_window::DropRect {
+                x: w.x,
+                y: w.y,
+                width: w.width,
+                height: w.height,
+            })
+        })
     }
 
     /// The lists, fresh when the menu is about to show; empty lists when the read failed.

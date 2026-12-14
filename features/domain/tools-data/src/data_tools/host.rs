@@ -52,6 +52,16 @@ impl DataTools {
         }
     }
 
+    /// The same tools with the indexer keeping its options in `store` (the app's settings document).
+    #[must_use]
+    pub fn with_indexer_store(
+        mut self,
+        store: Arc<dyn crate::indexer::service::IndexerSettingsStore>,
+    ) -> Self {
+        self.indexer = self.indexer.with_store(store);
+        self
+    }
+
     /// The window state.
     pub fn hub(&self) -> &DataToolsHub {
         &self.hub

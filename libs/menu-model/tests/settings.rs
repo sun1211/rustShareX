@@ -199,3 +199,34 @@ fn the_capture_options_default_to_cursor_shown_and_no_delay_and_stored_values_wi
     apply_settings(&mut set, &stored, &[]);
     assert_eq!((set.show_cursor, set.screenshot_delay), (Some(false), Some(3.0)));
 }
+
+/// Whether the Capture submenu of the tray menu the application document gives is marked to open by itself.
+fn capture_expanded(application: &serde_json::Value) -> bool {
+    let mut ctx = MenuContext::new(Platform::Macos, sx_menu_model::Capabilities::default());
+    // The host hands the menus only the picked members, so the flag has to survive the pick
+    apply_settings(&mut ctx, &pick_menu_settings(application), &[]);
+    let tree = build_tray_menu(&ctx);
+    let capture = tree.iter().find(|n| n.id() == "capture").expect("a Capture row");
+    // The Capture row must be a submenu
+    let sx_menu_model::MenuNode::Submenu(capture) = capture else {
+        panic!("a submenu")
+    };
+    capture.expanded
+}
+
+/// Covers: [F-UI-02][S-SET-01] the Capture submenu opens by itself exactly when TrayAutoExpandCaptureMenu is on
+/// Ported: `$TS` `tray.test.ts` "menu context from settings" (`trayAutoExpandCaptureMenu: true` gives `ctx.autoExpandCapture`)
+/// and `app-menu.test.ts` ("auto-expand follows the setting"). The schema default is off.
+#[test]
+fn the_capture_submenu_follows_the_tray_auto_expand_setting() {
+    // One row per document: the text the settings hold and what the menu does
+    for (document, expected) in [
+        (json!({ "TrayAutoExpandCaptureMenu": true }), true),
+        (json!({ "TrayAutoExpandCaptureMenu": false }), false),
+        // Edge cases: absent and wrongly typed values are the default
+        (json!({}), false),
+        (json!({ "TrayAutoExpandCaptureMenu": "yes" }), false),
+    ] {
+        assert_eq!(capture_expanded(&document), expected, "{document}");
+    }
+}

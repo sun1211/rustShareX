@@ -276,6 +276,134 @@ fn jpeg_gif_bmp_and_png_are_written_with_their_own_signature_and_extension() {
     .unwrap();
 }
 
+/// Covers: [F-PIPE-26][FS-06-11][F-SET-14] the image format chosen in the task settings (the settings document, not a test
+/// command) decides what the next capture is saved as
+#[test]
+fn the_image_format_set_in_the_settings_document_decides_the_saved_file() -> Result<(), String> {
+    run_test(
+        &APP,
+        &options(),
+        "pipeline_capture_flags",
+        "format document",
+        |s| {
+            configure_pipeline(&mut s.client, &s.personal_folder, &json!({}))?;
+            // One capture per format, each chosen the way the Image page chooses it
+            for (format, ext, magic) in [
+                ("JPEG", "jpg", &[0xff, 0xd8, 0xff][..]),
+                ("GIF", "gif", &[0x47, 0x49, 0x46][..]),
+            ] {
+                set_application(
+                    &mut s.client,
+                    "DefaultTaskSettings.ImageSettings.ImageFormat",
+                    json!(format),
+                )?;
+                capture_with(&mut s.client, "SaveImageToFile")?;
+                // The newest file with the format's extension starts with its signature
+                let file = screenshot_files(&s.personal_folder)
+                    .into_iter()
+                    .find(|f| f.extension().is_some_and(|e| e == ext))
+                    .unwrap_or_else(|| panic!("no .{ext} file for {format}"));
+                assert_eq!(head(&file, magic.len()), magic, "{format}");
+            }
+            // Restore the shared session's format
+            set_application(
+                &mut s.client,
+                "DefaultTaskSettings.ImageSettings.ImageFormat",
+                json!("PNG"),
+            )?;
+            Ok(())
+        },
+    )
+}
+
+/// Covers: [F-PIPE-26][FS-06-11][F-HK-01] FR-21 (ADR 0023): a workflow that owns its image settings saves its capture in its own
+/// format (`jobs.run` resolves the workflow's sections, the capture carries them to its task) while a run without a workflow of
+/// its own saves by the settings document, which is still PNG
+#[test]
+fn a_workflow_with_its_own_image_format_saves_in_that_format_and_the_default_run_does_not()
+-> Result<(), String> {
+    run_test(
+        &APP,
+        &options(),
+        "pipeline_capture_flags",
+        "workflow format",
+        |s| {
+            configure_pipeline(&mut s.client, &s.personal_folder, &json!({}))?;
+            // The workflow: its own after-capture job and its own image settings (JPEG)
+            trigger_job(
+                &mut s.client,
+                "jobs.run",
+                json!({ "job": "PrintScreen", "taskSettings": {
+                    "UseDefaultAfterCaptureJob": false,
+                    "AfterCaptureJob": "SaveImageToFile",
+                    "UseDefaultImageSettings": false,
+                    "ImageSettings": { "ImageFormat": "JPEG" },
+                } }),
+            )?;
+            sx_e2e_client::harness::when_idle(&mut s.client)?;
+            // A run with no workflow of its own: the document's PNG
+            capture_with(&mut s.client, "SaveImageToFile")?;
+            let files = screenshot_files(&s.personal_folder);
+            let find = |ext: &str| files.iter().find(|f| f.extension().is_some_and(|e| e == ext));
+            // Each file has the signature of its format
+            let jpg = find("jpg").ok_or("the workflow saved no .jpg")?;
+            assert_eq!(head(jpg, 3), [0xff, 0xd8, 0xff], "the workflow's file");
+            let png = find("png").ok_or("the default run saved no .png")?;
+            assert_eq!(head(png, 4), [0x89, 0x50, 0x4e, 0x47], "the default run's file");
+            Ok(())
+        },
+    )
+}
+
+/// Covers: [F-PIPE-28][FS-06-06] FR-21 (`$ORIG` `TaskHelpers.GetScreenshotsFolder`): a workflow that overrides the screenshots
+/// folder saves its capture into that folder (the whole folder, not below the screenshots root), while a run with no workflow
+/// of its own keeps saving under the root
+#[test]
+fn a_workflow_with_its_own_screenshots_folder_saves_there_and_the_default_run_does_not() -> Result<(), String>
+{
+    run_test(
+        &APP,
+        &options(),
+        "pipeline_capture_flags",
+        "workflow folder",
+        |s| {
+            configure_pipeline(&mut s.client, &s.personal_folder, &json!({}))?;
+            let own = s.personal_folder.join("WorkflowShots");
+            // 1. The default run: its file lands under the screenshots root, and the workflow's folder does not exist yet
+            capture_with(&mut s.client, "SaveImageToFile")?;
+            let under_root = screenshot_files(&s.personal_folder).len();
+            assert_eq!(under_root, 1, "the default run's file");
+            assert!(
+                !own.exists(),
+                "the workflow's folder exists before the workflow ran"
+            );
+            // 2. The workflow names its own folder (a fixed one): the file is there and the root gets no second file
+            trigger_job(
+                &mut s.client,
+                "jobs.run",
+                json!({ "job": "PrintScreen", "taskSettings": {
+                    "UseDefaultAfterCaptureJob": false,
+                    "AfterCaptureJob": "SaveImageToFile",
+                    "OverrideScreenshotsFolder": true,
+                    "ScreenshotsFolder": own.to_string_lossy(),
+                } }),
+            )?;
+            sx_e2e_client::harness::when_idle(&mut s.client)?;
+            // The workflow's folder holds exactly one picture
+            let saved: Vec<_> = std::fs::read_dir(&own)
+                .map_err(|e| format!("the workflow's folder {own:?}: {e}"))?
+                .flatten()
+                .map(|entry| entry.path())
+                .collect();
+            assert_eq!(saved.len(), 1, "{saved:?}");
+            assert_eq!(head(&saved[0], 4), [0x89, 0x50, 0x4e, 0x47], "a PNG");
+            // The screenshots root has still only the default run's file
+            assert_eq!(screenshot_files(&s.personal_folder).len(), under_root);
+            Ok(())
+        },
+    )
+}
+
 /// Sets one application setting through the settings command and waits for the host to hand it to the pipeline.
 fn set_application(
     client: &mut sx_e2e_client::Client,

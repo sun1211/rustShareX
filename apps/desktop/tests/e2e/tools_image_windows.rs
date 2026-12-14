@@ -183,3 +183,112 @@ fn the_options_window_opens_and_cancel_closes_it() {
         })
     });
 }
+
+/// The options of an app with mock providers whose personal folder starts with `seed` as `ApplicationConfig.json`.
+fn restart_options(seed: Option<String>) -> SessionOptions {
+    SessionOptions {
+        app: env!("CARGO_BIN_EXE_sharex-desktop").into(),
+        mock_providers: true,
+        seed: seed
+            .map(|text| vec![("ApplicationConfig.json".to_owned(), text)])
+            .unwrap_or_default(),
+        ..SessionOptions::default()
+    }
+}
+
+/// Covers: [F-T-10][S-TOOL-09] [S-SET-01] the device chosen in the remover is saved with the settings and shown again after a restart
+#[test]
+fn the_removers_device_survives_a_restart() {
+    // Scenario: first run, the default device is shown, then CPU is chosen
+    let mut first = Session::start(&restart_options(None)).unwrap();
+    let saved = (|| -> Result<String, String> {
+        trigger_job(&mut first.client, "tools_image.remover.start", json!({}))?;
+        wait_id(&mut first, REMOVER, "s-bgr-device")?;
+        // A fresh install offers the original's default
+        assert_eq!(text_of(&mut first.client, REMOVER, "s-bgr-device"), "Auto");
+        click(&mut first.client, REMOVER, "s-bgr-device")?;
+        wait_id(&mut first, REMOVER, "s-bgr-device-opt-2")?;
+        click(&mut first.client, REMOVER, "s-bgr-device-opt-2")?;
+        // The choice reaches the settings file (the settings feature debounces the save)
+        let file = first.personal_folder.join("ApplicationConfig.json");
+        wait_for(Duration::from_secs(20), "the saved device", || {
+            let text = std::fs::read_to_string(&file).ok()?;
+            let doc: serde_json::Value = serde_json::from_str(&text).ok()?;
+            (doc["DefaultTaskSettings"]["ToolsSettings"]["BackgroundRemoverOptions"]["SelectedDevice"]
+                == "CPU")
+                .then_some(text)
+        })
+    })();
+    first.close();
+    let saved = saved.unwrap();
+    // Scenario: second run over the saved file shows the device again
+    let mut second = Session::start(&restart_options(Some(saved))).unwrap();
+    let outcome = (|| -> Result<(), String> {
+        trigger_job(&mut second.client, "tools_image.remover.start", json!({}))?;
+        wait_id(&mut second, REMOVER, "s-bgr-device")?;
+        wait_for(Duration::from_secs(10), "the saved device", || {
+            (text_of(&mut second.client, REMOVER, "s-bgr-device") == "CPU").then_some(())
+        })
+    })();
+    second.close();
+    outcome.unwrap();
+}
+
+/// Opens the Analyze image options window on a fixture picture of `s` and waits for its switches.
+fn open_analyze_options(s: &mut Session) -> Result<(), String> {
+    // The job needs a picture to open the window on
+    let picture = s.personal_folder.join("subject.png");
+    write_png(&picture, 24, 16, [200, 100, 50, 255])?;
+    trigger_job(
+        &mut s.client,
+        "tools_image.analyze.start",
+        json!({ "file": picture.to_string_lossy() }),
+    )?;
+    wait_id(s, ANALYZE, "s-ai-options")?;
+    click(&mut s.client, ANALYZE, "s-ai-options")?;
+    wait_id(s, OPTIONS, "s-aio-auto-copy")
+}
+
+/// Whether the switch `id` of the options window is on.
+fn switch_is_on(s: &mut Session, id: &str) -> bool {
+    node(&mut s.client, OPTIONS, id).is_some_and(|n| n["toggled"] == "True")
+}
+
+/// Covers: [F-T-13][S-TOOL-13a] [S-SET-01] the Analyze window's switches are saved with the settings and shown again after a restart
+#[test]
+fn the_analyze_switches_survive_a_restart() {
+    // Scenario: first run shows the original's defaults (region on, analyze on, copy off), then the user flips two
+    let mut first = Session::start(&restart_options(None)).unwrap();
+    let saved = (|| -> Result<String, String> {
+        open_analyze_options(&mut first)?;
+        assert!(switch_is_on(&mut first, "s-aio-auto-region"));
+        assert!(switch_is_on(&mut first, "s-aio-auto-analyze"));
+        assert!(!switch_is_on(&mut first, "s-aio-auto-copy"));
+        click_scrolling(&mut first, OPTIONS, "s-aio-auto-copy", 360.0)?;
+        click_scrolling(&mut first, OPTIONS, "s-aio-auto-region", 360.0)?;
+        // The choices reach the settings file (the settings feature debounces the save)
+        let file = first.personal_folder.join("ApplicationConfig.json");
+        wait_for(Duration::from_secs(20), "the saved switches", || {
+            let text = std::fs::read_to_string(&file).ok()?;
+            let doc: serde_json::Value = serde_json::from_str(&text).ok()?;
+            let saved = &doc["DefaultTaskSettings"]["ToolsSettings"]["AIOptions"];
+            (saved["AutoCopyResult"] == true && saved["AutoStartRegion"] == false).then_some(text)
+        })
+    })();
+    first.close();
+    let saved = saved.unwrap();
+    // Scenario: second run over the saved file shows them again
+    let mut second = Session::start(&restart_options(Some(saved))).unwrap();
+    let outcome = (|| -> Result<(), String> {
+        open_analyze_options(&mut second)?;
+        wait_for(Duration::from_secs(10), "the saved switches", || {
+            (switch_is_on(&mut second, "s-aio-auto-copy") && !switch_is_on(&mut second, "s-aio-auto-region"))
+                .then_some(())
+        })?;
+        // The switch nobody touched keeps the original's default
+        assert!(switch_is_on(&mut second, "s-aio-auto-analyze"));
+        Ok(())
+    })();
+    second.close();
+    outcome.unwrap();
+}

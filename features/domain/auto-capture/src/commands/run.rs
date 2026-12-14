@@ -98,7 +98,8 @@ impl Command for Start {
             return Ok(Started { started: false });
         }
         // The region and tasks are fixed now; later option changes apply to the next run. Nobody can annotate.
-        let flags = run_flags(p.after_capture.unwrap_or(opts.after_capture));
+        // The run's own tasks win, then the window's; with none the default task settings decide (the host reads them)
+        let flags = p.after_capture.or(opts.after_capture).map(run_flags);
         let generation = ctx.read::<AutoCaptureState>()?.generation.saturating_add(1);
         ctx.write::<AutoCaptureState, _>(|s| {
             s.running = true;

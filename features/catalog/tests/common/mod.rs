@@ -92,6 +92,7 @@ impl sx_feature_tasks::pipeline::PipelineHooks for PassThrough {
     fn effects(
         &self,
         image: &sx_raster::RgbaImage,
+        _preset: Option<&serde_json::Value>,
     ) -> Result<Option<sx_raster::RgbaImage>, sx_feature_tasks::pipeline::HookError> {
         Ok(Some(image.clone()))
     }
@@ -137,6 +138,8 @@ pub fn app_editing(
     tasks.register_pipeline(hooks).expect("pipeline registers");
     // The hooks stand in for the editor, effects and actions
     let pipe = tasks.pipeline();
+    // The name the test gave the pipeline is also the document's, which the jobs feature takes its defaults from
+    let name_pattern = settings.name_pattern.clone();
     pipe.configure(settings);
     cfg.tasks = Some(tasks);
     let (builder, table) = all(KernelBuilder::new(), &p, cfg);
@@ -150,6 +153,18 @@ pub fn app_editing(
         k.dispatch(request).expect("jobs.mark_pending accepts the row");
     }
     k.settle().expect("start-up work settles");
+    // The settings feature tells the jobs feature the document's defaults (`publish_job_defaults`), and a run carries them to its
+    // task (ADR 0023). Without a loaded document these are the schema defaults with the name the test chose.
+    let mut defaults =
+        serde_json::to_value(sx_config::task::create_task_settings().expect("the defaults build"))
+            .expect("the defaults are JSON");
+    defaults["UploadSettings"]["NameFormatPattern"] = serde_json::Value::String(name_pattern);
+    k.dispatch(
+        sx_kernel::Request::new("jobs.configure", Origin::Launch)
+            .params(serde_json::json!({ "defaultTaskSettings": defaults })),
+    )
+    .expect("jobs.configure takes the defaults");
+    k.settle().expect("the defaults settle");
     App { k, pipe }
 }
 

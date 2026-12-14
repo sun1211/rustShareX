@@ -107,6 +107,12 @@ fn command_of(name: &str) -> Option<(&'static str, Value)> {
         "reset-settings" => Some(("settings.backup.open", json!({ "op": "reset" }))),
         "change-personal-folder" => Some(("settings.backup.open", json!({ "op": "personal-folder" }))),
         "import-existing" => Some(("settings.wizard.open", json!({}))),
+        // Opens the quick task menu editor window (`$TS` `quickTasks.openEditor`)
+        "edit-quick-task-menu" => Some(("quick_tasks.open_editor", json!({}))),
+        // Opens the print options window only to edit the saved print settings (`$TS` `print.editSettings`)
+        "print-settings" => Some(("print.edit_settings", json!({}))),
+        // The dev feed and the usual update window; a manual check says "up to date" (`$TS` `checkNow("Dev")`)
+        "install-dev-build" => Some(("update.check", json!({ "channel": "Dev", "manual": true }))),
         _ => None,
     }
 }

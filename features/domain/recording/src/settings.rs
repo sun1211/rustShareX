@@ -24,6 +24,8 @@ pub struct RecordingSettings {
     pub custom_region: Option<Rect<Physical>>,
     /// The after-capture window is shown (`AfterCaptureJob` has `ShowAfterCaptureWindow`).
     pub after_capture_window: bool,
+    /// The mouse highlighter stays on for the recording (`ScreenRecordMouseHighlighter`).
+    pub mouse_highlighter: bool,
 }
 
 /// A JSON number or a numeric text, as `f64`.
@@ -122,6 +124,8 @@ impl RecordingSettings {
             client_area: flag(capture, "CaptureClientArea", false),
             custom_region: region(capture),
             after_capture_window: after_capture_window(settings),
+            // Off unless the run's settings ask for it (the original's default)
+            mouse_highlighter: flag(capture, "ScreenRecordMouseHighlighter", false),
         }
     }
 }

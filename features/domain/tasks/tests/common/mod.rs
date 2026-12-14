@@ -98,6 +98,10 @@ pub struct TestHooks {
     pub calls: Mutex<Vec<String>>,
     pub fail_actions: Mutex<bool>,
     pub empty_effects: Mutex<bool>,
+    /// The preset (`{Name, Effects}`) each effects call was given, `None` when it was given none.
+    pub presets_seen: Mutex<Vec<Option<serde_json::Value>>>,
+    /// The preset indexes the effects window left selected, in order.
+    pub selected_seen: Mutex<Vec<usize>>,
 }
 
 impl TestHooks {
@@ -107,14 +111,22 @@ impl TestHooks {
 }
 
 impl PipelineHooks for TestHooks {
-    fn effects(&self, image: &RgbaImage) -> Result<Option<RgbaImage>, HookError> {
+    fn effects(
+        &self,
+        image: &RgbaImage,
+        preset: Option<&serde_json::Value>,
+    ) -> Result<Option<RgbaImage>, HookError> {
         self.log("effects");
+        self.presets_seen.lock().unwrap().push(preset.cloned());
         // The test can ask for "nothing left".
         if *self.empty_effects.lock().unwrap() {
             // Answer with no picture.
             return Ok(None);
         }
         Ok(Some(image.clone()))
+    }
+    fn effect_preset_selected(&self, index: usize) {
+        self.selected_seen.lock().unwrap().push(index);
     }
     fn pin(&self, _image: &RgbaImage) -> Result<(), HookError> {
         self.log("pin");
@@ -148,6 +160,15 @@ pub fn rig(settings: PipelineSettings) -> Rig {
 
 /// A rig whose feature is handed to `extra` before the kernel starts (to register more steps on it).
 pub fn rig_with(settings: PipelineSettings, extra: impl FnOnce(&Tasks)) -> Rig {
+    rig_adding(settings, extra, |builder| builder)
+}
+
+/// Like `rig_with`, with `add` given the kernel builder before it starts (to add a feature that emits events).
+pub fn rig_adding(
+    settings: PipelineSettings,
+    extra: impl FnOnce(&Tasks),
+    add: impl FnOnce(KernelBuilder) -> KernelBuilder,
+) -> Rig {
     // Fake platform with in-memory file system, clipboard and launcher.
     let mut p = fake_platform();
     let fs = MemoryFileSystem::new();
@@ -164,7 +185,7 @@ pub fn rig_with(settings: PipelineSettings, extra: impl FnOnce(&Tasks)) -> Rig {
     extra(&tasks);
     let pipe = tasks.pipeline();
     pipe.configure(settings);
-    let k = TestKernel::with(KernelBuilder::new().add(tasks).add(Probe))
+    let k = TestKernel::with(add(KernelBuilder::new().add(tasks).add(Probe)))
         .platform(p)
         .start()
         .unwrap();

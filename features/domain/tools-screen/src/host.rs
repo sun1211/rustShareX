@@ -174,6 +174,8 @@ pub struct ScreenToolsHost {
     highlighter: Option<MouseHighlighterService>,
     system: Option<crate::system::SystemTools>,
     hub: ScreenToolsHub,
+    /// The lease a recording holds the highlighter with (`None` while no recording holds it); clones share it.
+    recording_lease: Arc<std::sync::Mutex<Option<u64>>>,
 }
 
 impl ScreenToolsHost {
@@ -194,6 +196,7 @@ impl ScreenToolsHost {
             highlighter: None,
             system: None,
             hub: ScreenToolsHub::new(),
+            recording_lease: Arc::default(),
         }
     }
 
@@ -523,6 +526,78 @@ impl Command for ToggleHighlighter {
     }
 }
 
+/// Turns the highlighter on when the app starts and the options ask for it (Original: `ActivateOnStartup`).
+pub struct StartHighlighterAtStartup;
+
+impl Command for StartHighlighterAtStartup {
+    const ID: &'static str = "tools_screen.highlighter.startup";
+    type Params = NoParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.tools_screen.highlighter.startup")
+    }
+
+    fn run(ctx: &mut Ctx, _p: NoParams) -> Result<(), CommandError> {
+        let host = host(ctx)?;
+        // A host without a highlighter has nothing to start
+        let Some(highlighter) = host.highlighter() else {
+            return Ok(());
+        };
+        // A refused start leaves it off; the service tells the window's error line itself
+        highlighter.activate_on_startup();
+        Ok(())
+    }
+}
+
+/// Params of `tools_screen.highlighter.recording`.
+#[derive(Deserialize, Serialize)]
+pub struct HoldParams {
+    /// Whether a recording that asked for the highlighter is running.
+    pub on: bool,
+}
+
+/// A recording that asked for the highlighter holds it on until it ends (Original: `BeginRecordingAsync`); the hold is one
+/// lease, so asking twice holds once and releasing without a hold changes nothing.
+pub struct HoldHighlighterForRecording;
+
+impl Command for HoldHighlighterForRecording {
+    const ID: &'static str = "tools_screen.highlighter.recording";
+    type Params = HoldParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.tools_screen.highlighter.recording")
+    }
+
+    fn run(ctx: &mut Ctx, p: HoldParams) -> Result<(), CommandError> {
+        let host = host(ctx)?;
+        // A host without a highlighter has nothing to hold
+        let Some(highlighter) = host.highlighter() else {
+            return Ok(());
+        };
+        let mut lease = host
+            .recording_lease
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        // Hold once, release what is held
+        match (p.on, lease.is_some()) {
+            // A new hold
+            (true, false) => *lease = Some(highlighter.begin_recording()),
+            // The release of the hold that was taken
+            (false, true) => {
+                // The lease is gone from the host before the service lets go of it
+                if let Some(id) = lease.take() {
+                    highlighter.end_recording(id);
+                }
+            }
+            // Already held, or nothing to release
+            (true, true) | (false, false) => {}
+        }
+        Ok(())
+    }
+}
+
 /// The feature that opens the windows.
 pub struct ToolsScreenWindows {
     host: ScreenToolsHost,
@@ -562,6 +637,8 @@ impl Feature for ToolsScreenWindows {
         ins.command::<OpenHighlighter>()?;
         ins.command::<CloseHighlighter>()?;
         ins.command::<ToggleHighlighter>()?;
+        ins.command::<StartHighlighterAtStartup>()?;
+        ins.command::<HoldHighlighterForRecording>()?;
         // The system tool commands answer with a failure on a host built without the tools
         crate::system::commands::install(ins)?;
         ins.job_handler(JobHandler {

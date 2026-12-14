@@ -85,6 +85,14 @@ pub struct Behavior {
     pub auto_copy: bool,
 }
 
+/// Where the behaviour switches are kept beyond the session (the app's settings document).
+pub trait BehaviorStore: Send + Sync {
+    /// The saved switches.
+    fn get(&self) -> Behavior;
+    /// Replaces the saved switches.
+    fn set(&self, behavior: Behavior);
+}
+
 #[derive(Default)]
 struct Inner {
     behavior: Behavior,
@@ -109,12 +117,21 @@ type Waker = Arc<dyn Fn() + Send + Sync>;
 pub struct ImageToolsHub {
     inner: Arc<Mutex<Inner>>,
     waker: Arc<Mutex<Option<Waker>>>,
+    /// Where the behaviour switches are kept when not in memory.
+    behavior_store: Option<Arc<dyn BehaviorStore>>,
 }
 
 impl ImageToolsHub {
     /// An empty hub.
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// The same hub keeping the behaviour switches in `store` instead of in memory.
+    #[must_use]
+    pub fn with_behavior_store(mut self, store: Arc<dyn BehaviorStore>) -> Self {
+        self.behavior_store = Some(store);
+        self
     }
 
     /// Sets the callback that wakes the UI.
@@ -200,12 +217,20 @@ impl ImageToolsHub {
 
     /// The behaviour switches of the options window.
     pub fn behavior(&self) -> Behavior {
-        lock(&self.inner).behavior
+        // A store keeps them beyond the session; otherwise they live in the hub
+        match &self.behavior_store {
+            Some(store) => store.get(),
+            None => lock(&self.inner).behavior,
+        }
     }
 
     /// Replaces the behaviour switches.
     pub fn set_behavior(&self, behavior: Behavior) {
-        lock(&self.inner).behavior = behavior;
+        // A store keeps them beyond the session; otherwise they live in the hub
+        match &self.behavior_store {
+            Some(store) => store.set(behavior),
+            None => lock(&self.inner).behavior = behavior,
+        }
     }
 
     /// Opens or closes the options window.
@@ -259,6 +284,13 @@ impl ImageToolsHost {
             io,
             hub: ImageToolsHub::new(),
         }
+    }
+
+    /// The same host with the behaviour switches kept in `store` (the app's settings document).
+    #[must_use]
+    pub fn with_behavior_store(mut self, store: Arc<dyn BehaviorStore>) -> Self {
+        self.hub = self.hub.with_behavior_store(store);
+        self
     }
 
     /// The shared deps.
@@ -608,6 +640,8 @@ impl Command for DeliverCombined {
         ctx.emit(FileCaptured {
             task: TaskId(id),
             path: p.path,
+            // A file a tool delivers follows the settings document
+            task_settings: None,
         });
         Ok(())
     }

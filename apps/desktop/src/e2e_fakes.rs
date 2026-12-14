@@ -106,7 +106,7 @@ impl E2eFakes {
     }
 }
 
-/// The fake window list of `SHAREX_E2E_FAKE_WINDOWS` (`{"windows":[{id,title,processName,bounds,parentId?}],"active":id}`) as an
+/// The fake window list of `SHAREX_E2E_FAKE_WINDOWS` (`{"windows":[{id,title,processName,bounds,parentId?}],"active":id,"refuseWindowSettings":bool?}`) as an
 /// inspector, so a test knows which rectangles the region overlay snaps to.
 #[cfg(feature = "e2e")]
 pub fn scripted_windows(json: &str) -> Result<sx_platform::fake::ScriptedWindowInspector, String> {
@@ -156,6 +156,14 @@ pub fn scripted_windows(json: &str) -> Result<sx_platform::fake::ScriptedWindowI
         .unwrap_or_default();
     let inspector = sx_platform::fake::ScriptedWindowInspector::new();
     inspector.set_windows(windows, value.get("active").and_then(serde_json::Value::as_str));
+    // `"refuseWindowSettings": true` makes the controller answer like macOS: no Always on top, no opacity
+    if value
+        .get("refuseWindowSettings")
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(false)
+    {
+        inspector.refuse_window_settings();
+    }
     Ok(inspector)
 }
 

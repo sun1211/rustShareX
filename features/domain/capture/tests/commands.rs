@@ -19,6 +19,8 @@ struct Listener {
     seen: Arc<Mutex<Vec<(u64, u32, u32)>>>,
     /// The after-capture flags each image came with.
     flags: Arc<Mutex<Vec<Option<u32>>>>,
+    /// The effective task settings each image came with.
+    task_settings: Arc<Mutex<Vec<Option<serde_json::Value>>>>,
     /// Size and place of each picked region.
     regions: Arc<Mutex<Vec<Region>>>,
 }
@@ -36,6 +38,7 @@ impl Feature for Listener {
     fn install(&self, ins: &mut Installer) -> Result<(), InstallError> {
         let seen = Arc::clone(&self.seen);
         let flags = Arc::clone(&self.flags);
+        let task_settings = Arc::clone(&self.task_settings);
         let regions = Arc::clone(&self.regions);
         // A picked region carries its pixels and place but no task.
         ins.subscribe::<RegionPicked>(move |e, view, _rx| {
@@ -48,6 +51,7 @@ impl Feature for Listener {
         });
         ins.subscribe::<ImageCaptured>(move |e, view, _rx| {
             flags.lock().unwrap().push(e.after_capture);
+            task_settings.lock().unwrap().push(e.task_settings.clone());
             // The blob is visible while the event is handled; keep its size.
             if let Some(blob) = view.blob(e.blob)
                 && let sx_kernel::blobs::BlobData::Rgba { width, height, .. } = &*blob
@@ -118,6 +122,26 @@ fn a_fullscreen_capture_announces_an_image_with_its_pixels_and_updates_the_state
     // The next capture gets the next id.
     run(&mut k, "capture.fullscreen", json!({}));
     assert_eq!(listener.seen.lock().unwrap().last().unwrap().0, 2);
+}
+
+/// Covers: [F-CAP-01] FR-21 (ADR 0023): the effective task settings of a run travel with its picture, so the task is saved,
+/// named and uploaded by them. A run that brought none (a menu item, a control call) sends none, so its task follows the
+/// settings document and not the schema defaults.
+#[test]
+fn the_task_settings_of_a_run_travel_with_its_picture() {
+    let (mut k, listener) = kernel();
+    // 1. No settings, an empty object and null: the task follows the document
+    run(&mut k, "capture.fullscreen", json!({}));
+    run(&mut k, "capture.fullscreen", json!({ "settings": {} }));
+    run(&mut k, "capture.fullscreen", json!({ "settings": null }));
+    // 2. A workflow's settings, by either name a caller uses
+    let own = json!({ "ImageSettings": { "ImageFormat": "JPEG" }, "UploadSettings": { "NameFormatPattern": "wf_%i" } });
+    run(&mut k, "capture.fullscreen", json!({ "settings": own }));
+    run(&mut k, "capture.fullscreen", json!({ "taskSettings": own }));
+    assert_eq!(
+        *listener.task_settings.lock().unwrap(),
+        [None, None, None, Some(own.clone()), Some(own)]
+    );
 }
 
 /// Covers: [F-CAP-01]

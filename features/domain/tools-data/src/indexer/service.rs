@@ -24,6 +24,27 @@ pub trait SharedSource: IndexerSource + Send + Sync {}
 
 impl<T: IndexerSource + Send + Sync> SharedSource for T {}
 
+/// Where the indexer options are kept: in memory for a headless run, in the settings document in the app.
+pub trait IndexerSettingsStore: Send + Sync {
+    /// The saved options.
+    fn get(&self) -> IndexerSettings;
+    /// Replaces the saved options.
+    fn set(&self, settings: IndexerSettings);
+}
+
+/// The options kept for the session only.
+struct MemorySettings(Mutex<IndexerSettings>);
+
+impl IndexerSettingsStore for MemorySettings {
+    fn get(&self) -> IndexerSettings {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    fn set(&self, settings: IndexerSettings) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = settings;
+    }
+}
+
 /// The outcome of indexing.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum IndexResult {
@@ -46,7 +67,7 @@ pub struct IndexerService {
     fs: Arc<dyn FileSystem>,
     source: Arc<dyn SharedSource>,
     env: Arc<dyn IndexEnv>,
-    settings: Arc<Mutex<IndexerSettings>>,
+    settings: Arc<dyn IndexerSettingsStore>,
 }
 
 impl IndexerService {
@@ -56,21 +77,25 @@ impl IndexerService {
             fs,
             source,
             env,
-            settings: Arc::new(Mutex::new(IndexerSettings::default())),
+            settings: Arc::new(MemorySettings(Mutex::new(IndexerSettings::default()))),
         }
+    }
+
+    /// The same service keeping its options in `store` (the app's settings document) instead of in memory.
+    #[must_use]
+    pub fn with_store(mut self, store: Arc<dyn IndexerSettingsStore>) -> Self {
+        self.settings = store;
+        self
     }
 
     /// The current settings.
     pub fn settings(&self) -> IndexerSettings {
-        self.settings
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        self.settings.get()
     }
 
     /// Replaces the settings.
     pub fn save_settings(&self, settings: IndexerSettings) {
-        *self.settings.lock().unwrap_or_else(PoisonError::into_inner) = settings;
+        self.settings.set(settings);
     }
 
     /// Scans a folder and renders the index with `over` or the current settings.

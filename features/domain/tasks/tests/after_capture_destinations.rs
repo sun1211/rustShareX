@@ -23,7 +23,8 @@ use common::{Rig, rig_with, settings, solid};
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 use sx_contracts::cancel::Cancel;
-use sx_contracts::flags::AfterCaptureTasks as F;
+use sx_contracts::flags::{AfterCaptureTasks as F, AfterUploadTasks};
+use sx_contracts::ids::TaskId;
 use sx_feature_tasks::pipeline::upload::{
     Attempt, Choice, UploadError, UploadPipeline, UploadPort, UploadRequest, UploadSettings,
 };
@@ -162,6 +163,24 @@ fn the_destinations_tab_lists_what_the_before_upload_window_lists_and_preselects
     let (mut f, _hosts, _up) = up_rig(FLAGS, "FileUploader", true);
     f.capture(1, solid(8, 8));
     assert_eq!(dialog(&f, 1)["currentDestination"], json!("file:Dropbox"));
+}
+
+/// Covers: [F-PIPE-02] [FS-06-02] FR-21 (ADR 0023): the window opens with the after-upload tasks of the run's own workflow, and a
+/// capture that brought none opens with the step's own
+#[test]
+fn the_window_starts_from_the_after_upload_tasks_of_the_runs_own_workflow() {
+    let (mut r, _hosts, up) = up_rig(FLAGS, "Imgur", true);
+    // The step's own after-upload task is copying the link
+    let mut own = upload_settings("Imgur");
+    own.after_upload = AfterUploadTasks::COPY_URL_TO_CLIPBOARD.bits();
+    up.unwrap().configure(own);
+    // The second capture comes from a workflow that opens the link instead
+    r.pipe
+        .put_task_settings(TaskId(2), &json!({ "AfterUploadJob": "OpenURL" }));
+    r.capture(1, solid(8, 8));
+    r.capture(2, solid(8, 8));
+    assert_eq!(dialog(&r, 1)["afterUpload"], json!("CopyURLToClipboard"));
+    assert_eq!(dialog(&r, 2)["afterUpload"], json!("OpenURL"));
 }
 
 /// Covers: [F-PIPE-02] [FS-06-02] R-04 rows "choose another destination and Continue -> the host of THAT destination gets the

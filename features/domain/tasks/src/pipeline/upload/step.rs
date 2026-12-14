@@ -2,6 +2,7 @@
 //! after-upload steps on the result.
 
 use super::after::{self, Context};
+use super::document::overlay_upload_settings;
 use super::{
     Attempt, UploadError, UploadPipeline, UploadRequest, UploadSettings, destination_id_for,
     with_destination_id,
@@ -45,6 +46,11 @@ impl UploadStep {
 impl StepExecutor for UploadStep {
     fn run(&self, _step: &StepSpec, cx: &StepCx) -> StepReport {
         let mut s = self.up.settings();
+        // The members the task's own run brought (a workflow's destinations, after-upload tasks, link rewrite) replace the
+        // step's own, for this task only (ADR 0023)
+        if let Some(own) = self.pipe.task_settings_of(cx.task) {
+            s = overlay_upload_settings(&s, &own);
+        }
         // The after-upload flags the user chose for this run (quick task menu, after-capture window) win over the settings'
         if let Some(flags) = self.pipe.after_upload_for(cx.task) {
             s.after_upload = flags.bits();
@@ -200,6 +206,8 @@ impl StepExecutor for UploadStep {
         report.patch.qr_code = done.qr;
         // The window opens when the settings ask for it and the completion toast is on (FS-07-07: it lives inside the toast)
         report.patch.show_window = Some(wants_window);
+        // The window closes by itself when the task's settings say so (`$TS` `upload-windows-service.ts` `autoClose`)
+        report.patch.auto_close_window = Some(wants_window && s.auto_close_after_upload_form);
         // What the window draws beside the URL: the picture's size and the user's clipboard formats (Custom rows)
         if wants_window {
             report.patch.image_size = image_size;

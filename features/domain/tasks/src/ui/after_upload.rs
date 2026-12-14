@@ -73,6 +73,8 @@ pub struct AfterUploadView {
     pub preview: Option<PreviewImage>,
     /// The local file path.
     pub file_path: Option<String>,
+    /// The task asked for the window to close by itself (`AutoCloseAfterUploadForm`).
+    pub auto_close: bool,
 }
 
 /// What the user did in the window.
@@ -145,6 +147,15 @@ fn value_of(id: &str, record: &TaskRecord, info: &UploadInfoInput) -> String {
         // Every id of the table is handled above
         _ => String::new(),
     }
+}
+
+/// How long the window stays open before it closes by itself, in seconds (Original: `AfterUploadWindow._closeTimer`, 60 s from
+/// opening; `$TS` `AFTER_UPLOAD_AUTO_CLOSE_MS`).
+pub const AFTER_UPLOAD_AUTO_CLOSE_SECS: f64 = 60.0;
+
+/// Whether the window closes by itself now: the task asked (`AutoCloseAfterUploadForm`) and the minute is over.
+pub fn auto_close_due(auto_close: bool, open_for_secs: f64) -> bool {
+    auto_close && open_for_secs >= AFTER_UPLOAD_AUTO_CLOSE_SECS
 }
 
 /// What the window shows for `record`.
@@ -220,6 +231,7 @@ pub fn view_of(record: &TaskRecord) -> AfterUploadView {
                 height: record.result.image_size.map(|(_, height)| height),
             }),
         file_path: record.file_path.clone(),
+        auto_close: record.result.auto_close_window,
     }
 }
 
@@ -631,6 +643,8 @@ fn pending(view: &ReadView, dismissed: &HashSet<u64>) -> Option<TaskRecord> {
 #[derive(Default)]
 pub struct AfterUploadWindow {
     shown: Option<(AfterUploadView, AfterUploadState)>,
+    /// The egui time in seconds at which the window started to show the current upload.
+    opened_at: f64,
     dismissed: HashSet<u64>,
 }
 
@@ -641,15 +655,56 @@ fn fresh_view(record: &TaskRecord) -> (AfterUploadView, AfterUploadState) {
     (view, state)
 }
 
+impl AfterUploadWindow {
+    /// Closes the window of an upload for good: it does not come back for this upload.
+    fn close_for(&mut self, task: u64, ctx: &egui::Context, cx: &mut WindowCx<'_>) {
+        self.dismissed.insert(task);
+        cx.intents.push(Intent::CloseViewport(ViewportKind::AfterUpload));
+        // The shell applies the intent in its next frame, and without input none would come
+        ctx.request_repaint();
+    }
+
+    /// Starts the window on a new upload: a new list with its first row selected, and its minute from `now`.
+    fn begin(&mut self, record: &TaskRecord, now: f64) {
+        self.shown = Some(fresh_view(record));
+        self.opened_at = now;
+    }
+
+    /// Closes the window a minute after it opened when the task asked for it, and asks for a frame at that moment, because
+    /// without input no frame would come (Original: `_closeTimer`).
+    fn close_when_due(&mut self, ctx: &egui::Context, cx: &mut WindowCx<'_>, now: f64) {
+        // Nothing shown: nothing to close
+        let Some((view, _)) = &self.shown else {
+            // Nothing to do
+            return;
+        };
+        // The task did not ask: the window stays until the user closes it
+        if !view.auto_close {
+            return;
+        }
+        let open_for = now - self.opened_at;
+        // The minute is over: close, and do not come back for this upload
+        if auto_close_due(view.auto_close, open_for) {
+            // Closed: no wake-up is needed
+            return self.close_for(view.task, ctx, cx);
+        }
+        // Not yet: wake up when it is
+        ctx.request_repaint_after(std::time::Duration::from_secs_f64(
+            AFTER_UPLOAD_AUTO_CLOSE_SECS - open_for,
+        ));
+    }
+}
+
 impl WindowContent for AfterUploadWindow {
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         // Nothing pending: nothing to draw
         let Some(record) = pending(cx.view, &self.dismissed) else {
             return;
         };
-        // A new upload starts a new list with its first row selected
+        let now = ui.input(|input| input.time);
+        // A new upload starts a new list with its first row selected, and its minute from now
         if self.shown.as_ref().is_none_or(|(v, _)| v.task != record.id.0) {
-            self.shown = Some(fresh_view(&record));
+            self.begin(&record, now);
         }
         let draw = Draw {
             theme: cx.theme,
@@ -675,6 +730,7 @@ impl WindowContent for AfterUploadWindow {
             self.dismissed.insert(view.task);
         }
         answer.iter().for_each(|a| cx.intents.push(intent_of(view, a)));
+        self.close_when_due(ui.ctx(), cx, now);
     }
 
     fn wants_open(&self, view: &ReadView) -> Option<bool> {

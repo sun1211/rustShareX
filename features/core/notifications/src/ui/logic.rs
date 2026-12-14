@@ -57,18 +57,7 @@ pub fn picture_uri(toast: &Toast) -> Option<String> {
     toast.image_path.as_ref().map(|path| format!("file://{path}"))
 }
 
-/// The usable area of a monitor.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct WorkArea {
-    /// Left edge.
-    pub x: f32,
-    /// Top edge.
-    pub y: f32,
-    /// Width.
-    pub width: f32,
-    /// Height.
-    pub height: f32,
-}
+pub use crate::state::WorkArea;
 
 /// Where the top-left corner of a toast of `size` goes in `area` (10 points from the edges).
 pub fn toast_position(placement: ToastPlacement, area: WorkArea, size: (f32, f32)) -> (f32, f32) {

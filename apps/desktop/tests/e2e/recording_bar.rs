@@ -10,12 +10,15 @@ use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::Duration;
-use sx_e2e_client::harness::{trigger_job, wait_for, when_idle};
+use sx_e2e_client::editor::text_of;
+use sx_e2e_client::harness::{input_monitoring_granted, trigger_job, wait_for, when_idle};
 use sx_e2e_client::main_window::tasks_of;
 use sx_e2e_client::pipeline::{close_pipeline_windows, wait_for_dialog};
 use sx_e2e_client::session::{FileSession, Session, SessionOptions, run_test};
 
 static APP: FileSession = OnceLock::new();
+/// The app on the one-display fixture screen, for the case that needs a screen whatever the machine's lock state.
+static FIXTURE_SCREEN_APP: FileSession = OnceLock::new();
 
 /// One recording at a time: the cases share one app, and a second job would wait for the first.
 static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -32,6 +35,22 @@ fn options() -> SessionOptions {
     SessionOptions {
         app: env!("CARGO_BIN_EXE_sharex-desktop").into(),
         ..SessionOptions::default()
+    }
+}
+
+/// The app with the one-display fixture (320 x 200 at 0, 0) as its screen: a locked Mac lists no display, and a recording of a
+/// region on no display never starts.
+fn options_on_fixture_screen() -> SessionOptions {
+    let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/display-layouts/single")
+        .canonicalize()
+        .expect("the fixture folder exists");
+    SessionOptions {
+        env: vec![(
+            "SHAREX_E2E_FAKE_CAPTURE".to_owned(),
+            fixture.to_string_lossy().into_owned(),
+        )],
+        ..options()
     }
 }
 
@@ -467,6 +486,72 @@ fn abort_removes_the_recording_and_closes_the_bar() {
     .unwrap();
 }
 
+/// The name of a file as text.
+fn name_of(path: &Path) -> String {
+    path.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+/// Records with these task settings, presses Stop and returns the new media file once the file task finished.
+fn record_once(s: &mut Session, task_settings: Value, known: &[PathBuf]) -> Result<PathBuf, String> {
+    let since = std::time::SystemTime::now();
+    start_with(s, task_settings)?;
+    click_bar(s, "rec-stop")?;
+    let personal = s.personal_folder.clone();
+    // The recording of this run: a media file that is not one of the earlier ones
+    let files = wait_for(Duration::from_secs(20), "the recorded file", || {
+        let fresh: Vec<PathBuf> = media_files(&personal, since)
+            .into_iter()
+            .filter(|f| !known.contains(f))
+            // The joined file, not the `.partN` segment it is made from
+            .filter(|f| !name_of(f).contains(".part"))
+            .collect();
+        Some(fresh).filter(|f| !f.is_empty())
+    })?;
+    // The file task of the run is done when the queue is idle
+    when_idle(&mut s.client)?;
+    Ok(files[0].clone())
+}
+
+/// Covers: [F-REC-22][F-PIPE-17] FR-21 / v4/01 G-1 (ADR 0023): a finished recording follows the after-capture flags of its own run:
+/// a run that asks for the file path on the clipboard puts it there, a run that only saves leaves the clipboard alone
+#[test]
+fn a_finished_recording_follows_the_after_capture_flags_of_its_run() {
+    // A failed case poisons the lock; the next one still runs
+    let _turn = ONE_AT_A_TIME
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    run_test(
+        &FIXTURE_SCREEN_APP,
+        &options_on_fixture_screen(),
+        "recording_bar",
+        "run flags",
+        |s| {
+            close_pipeline_windows(&mut s.client)?;
+            // 1. A run that only saves: its path is not copied
+            let saved = record_once(s, settings(), &[])?;
+            let clip = sx_e2e_client::pipeline::read_clipboard(&mut s.client)?
+                .text
+                .unwrap_or_default();
+            assert!(!clip.ends_with(&name_of(&saved)), "the path was copied: {clip:?}");
+            // 2. A run that asks for the path on the clipboard: the path of its own file is there
+            let mut copying = settings();
+            copying["AfterCaptureJob"] = json!("CopyFilePathToClipboard");
+            let copied = record_once(s, copying, std::slice::from_ref(&saved))?;
+            let clip = sx_e2e_client::pipeline::read_clipboard(&mut s.client)?
+                .text
+                .unwrap_or_default();
+            assert!(
+                Path::new(&clip).is_absolute() && clip.ends_with(&name_of(&copied)),
+                "the clipboard holds {clip:?}, not the path of {copied:?}"
+            );
+            Ok(())
+        },
+    )
+    .unwrap();
+}
+
 /// The task settings of a recording that asks for the after-capture window when it ends.
 fn settings_with_window() -> Value {
     let mut with_window = settings();
@@ -552,6 +637,41 @@ fn a_finished_recording_shows_the_after_capture_window_and_its_answer_decides_th
         // The first answer's task is the only one this case added
         assert_eq!(rows_after_first, rows_before + 1, "the Continue task is missing");
         Ok(())
+    })
+    .unwrap();
+}
+
+/// Covers: [F-T-27][S-TOOL-25] a recording whose settings ask for the mouse highlighter holds it on while it records: the
+/// highlighter window offers "Keep highlighting after recording", and after Stop it offers "Start highlighting" again
+/// Spec: the original's `BeginRecordingAsync` / `EndRecording` of the mouse highlighter (flow 11 §3). The highlighter needs the
+/// global mouse hook, so without the Input Monitoring grant the case ends with a message (NOT VERIFIED on that machine).
+#[test]
+fn a_recording_with_the_highlighter_flag_turns_it_on_and_off() {
+    // A failed case poisons the lock; the next one still runs
+    let _turn = ONE_AT_A_TIME
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    run_test(&APP, &options(), "recording_bar", "highlighter", |s| {
+        // 1. Which branch this machine can show
+        if !input_monitoring_granted(&mut s.client)? {
+            eprintln!("skipped: no Input Monitoring grant, the highlighter cannot start here");
+            return Ok(());
+        }
+        // 2. A recording that asks for the highlighter
+        let mut task_settings = settings();
+        task_settings["CaptureSettings"]["ScreenRecordMouseHighlighter"] = json!(true);
+        start_with(s, task_settings)?;
+        // 3. While it records the highlighter is held on, not started by the user
+        trigger_job(&mut s.client, "tools_screen.highlighter.open", json!({}))?;
+        wait_for(Duration::from_secs(10), "the held highlighter", || {
+            (text_of(&mut s.client, "mouse-highlighter", "mh-toggle") == "Keep highlighting after recording")
+                .then_some(())
+        })?;
+        // 4. Stop ends the recording and lets the highlighter go
+        click_bar(s, "rec-stop")?;
+        wait_for(Duration::from_secs(20), "the highlighter released", || {
+            (text_of(&mut s.client, "mouse-highlighter", "mh-toggle") == "Start highlighting").then_some(())
+        })
     })
     .unwrap();
 }

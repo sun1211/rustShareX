@@ -111,4 +111,6 @@ pub struct Outcome {
     pub shot: Option<CapturedShot>,
     /// Translation key of why nothing was captured, when it was a failure rather than a cancel.
     pub error: Option<&'static str>,
+    /// The effective task settings of the run, when it brought some; they travel with the picture to its task.
+    pub task_settings: Option<serde_json::Value>,
 }

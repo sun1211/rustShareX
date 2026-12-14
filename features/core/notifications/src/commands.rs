@@ -59,6 +59,8 @@ fn build_toast(id: u64, c: &ToastContext, g: &NotificationSettings, duration: f6
         fade_seconds: g.toast_window_fade_duration,
         placement: g.toast_window_placement,
         size: TOAST_SIZE,
+        // Set when the toast opens
+        work_area: None,
         image_path: c.image_path.clone(),
         file_path: c.file_path.clone(),
         url: c.url.clone(),
@@ -83,6 +85,8 @@ fn open(ctx: &mut Ctx, mut toast: Toast, on_click: Option<ClickCommand>) -> Resu
         TIP_CLICK.clone_into(&mut toast.left_click);
     }
     toast.on_click = on_click;
+    // The toast is placed on the display the cursor is on right now, as the original does when it shows the window
+    toast.work_area = ctx.read::<NotificationsEnv>()?.work_area();
     // The timer key is shared, so scheduling replaces the timer of the toast that is going away.
     schedule_hide(ctx, &toast);
     ctx.write::<NotificationsState, _>(|s| {
@@ -117,7 +121,7 @@ fn play(ctx: &mut Ctx, sound: NotificationSound, g: &NotificationSettings) -> Re
     if !plan.enabled {
         return Ok(false);
     }
-    let player = ctx.read::<NotificationsEnv>()?.0.clone();
+    let player = ctx.read::<NotificationsEnv>()?.sound.clone();
     // A configured custom file replaces the built-in sound.
     let what = match plan.custom {
         Some(path) => Sound::File(path.into()),

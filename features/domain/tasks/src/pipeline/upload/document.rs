@@ -9,12 +9,14 @@
 //! [`super::follow_settings`] follows the others. The workflow overrides (`OverrideFTP`, `FTPIndex`,
 //! `OverrideCustomUploader`, `CustomUploaderIndex`) are read here as the task settings' own members. The capture file name
 //! patterns (`NameFormatPattern`, `NameFormatPatternActiveWindow`) belong to the pipeline that names the captures and are
-//! followed here too, and so is the application's `DisableUpload`.
+//! followed here too, and so are the Image and Advanced pages' members the capture pipeline encodes and saves with, and the
+//! application's `DisableUpload`.
 
 use super::UploadSettings;
+use crate::pipeline::PipelineSettings;
 use crate::pipeline::store::Pipeline;
 use serde_json::Value;
-use sx_contracts::flags::AfterCaptureTasks;
+use sx_contracts::flags::{AfterCaptureTasks, FileExistAction};
 use sx_pipeline_plan::{
     UploaderFilterRule, decode_after_capture, decode_after_capture_mask, decode_after_upload,
     decode_after_upload_mask,
@@ -56,9 +58,9 @@ fn texts(root: &Value, path: &[&str], fallback: &[String]) -> Vec<String> {
     )
 }
 
-/// The uploader filters (`UploadSettings.UploaderFilters`: `Uploader` and `Extensions` of each), a document without the
-/// list gives none.
-fn filters(root: &Value) -> Vec<UploaderFilterRule> {
+/// The uploader filters (`UploadSettings.UploaderFilters`: `Uploader` and `Extensions` of each), `fallback` when the
+/// document has no list.
+fn filters(root: &Value, fallback: &[UploaderFilterRule]) -> Vec<UploaderFilterRule> {
     at(
         root,
         &["DefaultTaskSettings", "UploadSettings", "UploaderFilters"],
@@ -73,7 +75,7 @@ fn filters(root: &Value) -> Vec<UploaderFilterRule> {
             })
             .collect()
     })
-    .unwrap_or_default()
+    .unwrap_or_else(|| fallback.to_vec())
 }
 
 /// The after-upload flags (`AfterUploadJob`): the flag names of the document, or a numeric mask; `fallback` when the
@@ -137,9 +139,13 @@ fn advanced_of(name: &str) -> [&str; 3] {
 
 /// The upload step's members the document gives; a member the document lacks keeps the step's own default.
 fn read(root: &Value) -> UploadSettings {
-    let d = UploadSettings::default();
+    read_over(root, &UploadSettings::default())
+}
+
+/// The upload step's members `root` gives on top of `d`: a member `root` lacks, or has in the wrong kind, keeps `d`'s value.
+fn read_over(root: &Value, d: &UploadSettings) -> UploadSettings {
     UploadSettings {
-        filters: filters(root),
+        filters: filters(root, &d.filters),
         // The upload switch is an application setting, not a task setting (`$TS` `application.disableUpload`)
         disable_upload: flag(root, &["DisableUpload"], d.disable_upload),
         // The retry count is an application setting, not a task setting
@@ -163,8 +169,12 @@ fn read(root: &Value) -> UploadSettings {
         ),
         result_force_https: flag(root, &advanced_of("ResultForceHTTPS"), d.result_force_https),
         // A negative length is "off", like the original's `int` read as `> 0`
-        auto_shorten_url_length: usize::try_from(number(root, &advanced_of("AutoShortenURLLength"), 0))
-            .unwrap_or(0),
+        auto_shorten_url_length: usize::try_from(number(
+            root,
+            &advanced_of("AutoShortenURLLength"),
+            i64::try_from(d.auto_shorten_url_length).unwrap_or(0),
+        ))
+        .unwrap_or(0),
         shortener_destination: text(
             root,
             &["DefaultTaskSettings", "URLShortenerDestination"],
@@ -200,7 +210,12 @@ fn read(root: &Value) -> UploadSettings {
         show_multi_upload_warning: flag(root, &["ShowMultiUploadWarning"], d.show_multi_upload_warning),
         show_before_upload_window: before_upload_window(root, d.show_before_upload_window),
         clipboard_formats: clipboard_formats(root, &d.clipboard_formats),
-        ..d
+        auto_close_after_upload_form: flag(
+            root,
+            &advanced_of("AutoCloseAfterUploadForm"),
+            d.auto_close_after_upload_form,
+        ),
+        ..d.clone()
     }
 }
 
@@ -240,6 +255,17 @@ fn follow_file_destination(config: &Value, previous: Option<&Value>, member: &st
 fn follow_name_patterns(pipe: &Pipeline, previous: Option<&Value>, config: &Value) {
     let (after, before) = (name_patterns(config), previous.map(name_patterns));
     let mut settings = pipe.settings();
+    apply_name_patterns(&mut settings, &after, before.as_ref());
+    pipe.configure(settings);
+}
+
+/// Copies each pattern `after` has into `settings`, at the first reading (`before` is `None`) or when it differs from the one
+/// in `before`.
+fn apply_name_patterns(
+    settings: &mut PipelineSettings,
+    after: &[Option<String>; 2],
+    before: Option<&[Option<String>; 2]>,
+) {
     // The settings members the two patterns go to, in the order `name_patterns` lists them
     let targets = [
         &mut settings.name_pattern,
@@ -249,12 +275,161 @@ fn follow_name_patterns(pipe: &Pipeline, previous: Option<&Value>, config: &Valu
     for (index, target) in targets.into_iter().enumerate() {
         // A pattern the document has, at the first reading or when it changed since the last document
         if let Some(pattern) = &after[index]
-            && before.as_ref().is_none_or(|b| b[index] != after[index])
+            && before.is_none_or(|b| b[index] != after[index])
         {
             *target = pattern.clone();
         }
     }
+}
+
+/// The path of a member of the task settings' image settings (`TaskSettingsImage`).
+fn image_of(name: &str) -> [&str; 3] {
+    ["DefaultTaskSettings", "ImageSettings", name]
+}
+
+/// The members of the Image and Advanced pages the capture pipeline follows; a member the document lacks is `None` and
+/// leaves the pipeline's value alone.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct FileSettings {
+    image_format: Option<String>,
+    png_bit_depth: Option<String>,
+    png_compression_level: Option<i32>,
+    png_filter: Option<Value>,
+    jpeg_quality: Option<i32>,
+    jpeg_subsampling: Option<Value>,
+    gif_quality: Option<String>,
+    bmp_bit_depth: Option<String>,
+    auto_use_jpeg: Option<bool>,
+    auto_use_jpeg_size: Option<u64>,
+    auto_jpeg_quality: Option<bool>,
+    strip_png_color_space: Option<bool>,
+    thumbnail_width: Option<i32>,
+    thumbnail_height: Option<i32>,
+    thumbnail_name: Option<String>,
+    thumbnail_check_size: Option<bool>,
+    file_exist_action: Option<FileExistAction>,
+    use_after_capture_tasks_during_file_upload: Option<bool>,
+    text_task_save_as_file: Option<bool>,
+    text_file_extension: Option<String>,
+    override_screenshots_folder: Option<bool>,
+    screenshots_folder: Option<String>,
+    image_effect_presets: Option<Vec<Value>>,
+    selected_image_effect_preset: Option<i64>,
+    use_random_image_effect: Option<bool>,
+    show_image_effects_window_after_capture: Option<bool>,
+}
+
+/// An opaque enum member (`ImagePNGFilter`, `ImageJPEGSubsampling`): the whole number or the member name; any other kind of
+/// value is no value.
+fn stored_enum(root: &Value, path: &[&str]) -> Option<Value> {
+    at(root, path)
+        .filter(|v| v.as_i64().is_some() || v.is_string())
+        .cloned()
+}
+
+/// The Image and Advanced members of the document (`$TS` `ImagePipelineService` reads `taskSettings.imageSettings` and
+/// `taskSettings.advancedSettings` per task).
+fn file_settings(root: &Value) -> FileSettings {
+    // Each reader answers `None` for a member that is missing or has the wrong kind
+    let text = |path: &[&str]| at(root, path).and_then(Value::as_str).map(str::to_owned);
+    let flag = |path: &[&str]| at(root, path).and_then(Value::as_bool);
+    let int = |path: &[&str]| {
+        at(root, path)
+            .and_then(Value::as_i64)
+            .and_then(|n| i32::try_from(n).ok())
+    };
+    FileSettings {
+        image_format: text(&image_of("ImageFormat")),
+        png_bit_depth: text(&image_of("ImagePNGBitDepth")),
+        png_compression_level: int(&image_of("ImagePNGCompressionLevel")),
+        png_filter: stored_enum(root, &image_of("ImagePNGFilter")),
+        jpeg_quality: int(&image_of("ImageJPEGQuality")),
+        jpeg_subsampling: stored_enum(root, &image_of("ImageJPEGSubsampling")),
+        gif_quality: text(&image_of("ImageGIFQuality")),
+        bmp_bit_depth: text(&image_of("ImageBMPBitDepth")),
+        auto_use_jpeg: flag(&image_of("ImageAutoUseJPEG")),
+        auto_use_jpeg_size: at(root, &image_of("ImageAutoUseJPEGSize")).and_then(Value::as_u64),
+        auto_jpeg_quality: flag(&image_of("ImageAutoJPEGQuality")),
+        // An application setting, not a task setting (`ApplicationConfig.PNGStripColorSpaceInformation`)
+        strip_png_color_space: flag(&["PNGStripColorSpaceInformation"]),
+        thumbnail_width: int(&image_of("ThumbnailWidth")),
+        thumbnail_height: int(&image_of("ThumbnailHeight")),
+        thumbnail_name: text(&image_of("ThumbnailName")),
+        thumbnail_check_size: flag(&image_of("ThumbnailCheckSize")),
+        // The document spells the action by its name (`Ask`, `Overwrite`, `UniqueName`, `Cancel`)
+        file_exist_action: text(&image_of("FileExistAction"))
+            .and_then(|name| serde_json::from_value(Value::String(name)).ok()),
+        use_after_capture_tasks_during_file_upload: flag(&advanced_of(
+            "UseAfterCaptureTasksDuringFileUpload",
+        )),
+        text_task_save_as_file: flag(&advanced_of("TextTaskSaveAsFile")),
+        text_file_extension: text(&advanced_of("TextFileExtension")),
+        // Members of the task settings themselves (`TaskSettings.OverrideScreenshotsFolder` / `ScreenshotsFolder`)
+        override_screenshots_folder: flag(&task_of("OverrideScreenshotsFolder")),
+        screenshots_folder: text(&task_of("ScreenshotsFolder")),
+        // The image effects members of the Image page; the list is kept as the document spells it
+        image_effect_presets: at(root, &image_of("ImageEffectPresets"))
+            .and_then(Value::as_array)
+            .cloned(),
+        selected_image_effect_preset: at(root, &image_of("SelectedImageEffectPreset"))
+            .and_then(Value::as_i64),
+        use_random_image_effect: flag(&image_of("UseRandomImageEffect")),
+        show_image_effects_window_after_capture: flag(&image_of("ShowImageEffectsWindowAfterCapture")),
+    }
+}
+
+/// Takes the Image and Advanced members of the document over into the pipeline that encodes and saves the captures
+/// (original: `TaskHelpers.SaveImageAsFile` and the thumbnail step read `TaskSettings.ImageSettings`; `$TS`
+/// `ImagePipelineService`). Like the name patterns, a member is set at the first reading and when it differs from the last
+/// one followed, so a value a command set (`tasks.configure_pipeline`) stays in force until the document edits that member.
+fn follow_file_settings(pipe: &Pipeline, previous: Option<&Value>, config: &Value) {
+    let (after, before) = (file_settings(config), previous.map(file_settings));
+    let mut settings = pipe.settings();
+    apply_file_settings(&mut settings, &after, before.as_ref());
     pipe.configure(settings);
+}
+
+/// Copies each member `after` has into `settings`, at the first reading (`before` is `None`) or when it differs from the one
+/// in `before`.
+fn apply_file_settings(settings: &mut PipelineSettings, after: &FileSettings, before: Option<&FileSettings>) {
+    // Copies each listed member the document has, at the first reading or when it changed since the last document
+    macro_rules! follow {
+        ($($member:ident),+ $(,)?) => {$(
+            if let Some(value) = &after.$member
+                && before.is_none_or(|b| b.$member != after.$member)
+            {
+                settings.$member = value.clone();
+            }
+        )+};
+    }
+    follow!(
+        image_format,
+        png_bit_depth,
+        png_compression_level,
+        png_filter,
+        jpeg_quality,
+        jpeg_subsampling,
+        gif_quality,
+        bmp_bit_depth,
+        auto_use_jpeg,
+        auto_use_jpeg_size,
+        auto_jpeg_quality,
+        strip_png_color_space,
+        thumbnail_width,
+        thumbnail_height,
+        thumbnail_name,
+        thumbnail_check_size,
+        file_exist_action,
+        use_after_capture_tasks_during_file_upload,
+        text_task_save_as_file,
+        text_file_extension,
+        override_screenshots_folder,
+        screenshots_folder,
+        image_effect_presets,
+        selected_image_effect_preset,
+        use_random_image_effect,
+        show_image_effects_window_after_capture,
+    );
 }
 
 /// The stored `%i` counter of the document (`NameParserAutoIncrementNumber`), `None` when the document lacks it or it is not a
@@ -278,6 +453,55 @@ fn follow_name_counter(pipe: &Pipeline, previous: Option<&Value>, config: &Value
     }
 }
 
+/// The pipeline settings of one task: `base` with the members the task's own effective settings name (ADR 0023). The object is
+/// read where the document keeps the same members (`ImageSettings`, `UploadSettings`, `AdvancedSettings`), so it is wrapped
+/// under `DefaultTaskSettings` for the readers above. A member the task lacks, or has in the wrong kind, keeps `base`'s value,
+/// and so does every member that is no task setting (the save folder, the after-capture flags).
+pub fn overlay_task_settings(base: &PipelineSettings, task: &Value) -> PipelineSettings {
+    // The readers look under `DefaultTaskSettings`; a task settings object has the same members one level up
+    let wrapped = serde_json::json!({ "DefaultTaskSettings": task });
+    let mut settings = base.clone();
+    // No earlier reading to compare with: every member the task names is taken
+    apply_name_patterns(&mut settings, &name_patterns(&wrapped), None);
+    apply_file_settings(&mut settings, &file_settings(&wrapped), None);
+    settings
+}
+
+/// The upload step's settings for one task: `base` with the members the task's own effective settings name (ADR 0023): the
+/// destinations, the after-upload tasks, the FTP and custom uploader overrides, the `UploadSettings` group and the upload
+/// members of `AdvancedSettings`. The object is wrapped under `DefaultTaskSettings` for the reader of the document. A member
+/// the task lacks, or has in the wrong kind (or, for a destination, empty), keeps `base`'s value, and so does every
+/// application-wide member (`DisableUpload`, `MaxUploadFailRetry`, the warnings, the clipboard formats): they are no task
+/// settings, so the wrapped object never has them.
+pub fn overlay_upload_settings(base: &UploadSettings, task: &Value) -> UploadSettings {
+    // The reader looks under `DefaultTaskSettings`; a task settings object has the same members one level up
+    let wrapped = serde_json::json!({ "DefaultTaskSettings": task });
+    let mut settings = read_over(&wrapped, base);
+    // The destinations are plain members of the task settings (the document's own view reads them for the defaults)
+    for (member, slot) in [
+        ("ImageDestination", &mut settings.destinations.image_destination),
+        (
+            "ImageFileDestination",
+            &mut settings.destinations.image_file_destination,
+        ),
+        ("TextDestination", &mut settings.destinations.text_destination),
+        (
+            "TextFileDestination",
+            &mut settings.destinations.text_file_destination,
+        ),
+        ("FileDestination", &mut settings.destinations.file_destination),
+    ] {
+        // An empty name is "none chosen", not a destination
+        if let Some(name) = at(&wrapped, &task_of(member))
+            .and_then(Value::as_str)
+            .filter(|name| !name.is_empty())
+        {
+            *slot = name.to_owned();
+        }
+    }
+    settings
+}
+
 /// Takes the members of the application document `config` over into the upload step. A member that differs from the one
 /// in `previous` (the document the last call followed) is set; with no `previous` every member is. A member that did
 /// not change keeps the value the step holds, so a command that set it (`tasks.configure_upload`) stays in force until
@@ -286,6 +510,7 @@ pub fn follow_document(pipe: &Pipeline, previous: Option<&Value>, config: &Value
     // The capture names do not depend on the upload step
     follow_name_patterns(pipe, previous, config);
     follow_name_counter(pipe, previous, config);
+    follow_file_settings(pipe, previous, config);
     // Without the upload step there is nothing to set
     let Some(up) = pipe.upload_pipeline() else {
         return;
@@ -331,6 +556,7 @@ pub fn follow_document(pipe: &Pipeline, previous: Option<&Value>, config: &Value
         show_multi_upload_warning,
         show_before_upload_window,
         clipboard_formats,
+        auto_close_after_upload_form,
     );
     // Original: `TaskSettings.GetFileDestinationByDataType` reads `ImageFileDestination` for a picture and `TextFileDestination`
     // for a text sent through the file uploader. They live inside `destinations`, whose other members the settings view owns,

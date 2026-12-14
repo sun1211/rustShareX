@@ -143,6 +143,13 @@ fn refresh_views(ctx: &mut Ctx, deps: &SettingsDeps) -> Result<(), CommandError>
         .and_then(Value::as_object)
         .and_then(|o| o.get("ImageCombinerOptions"))
         .map_or(serde_json::Value::Null, plain_of);
+    // The saved FFmpeg options (the screen recording options window opens on them); `Null` when the document has none
+    let ffmpeg_options = defaults
+        .as_object()
+        .and_then(|o| o.get("CaptureSettings"))
+        .and_then(Value::as_object)
+        .and_then(|o| o.get("FFmpegOptions"))
+        .map_or(serde_json::Value::Null, plain_of);
     ctx.write::<AppConfigView, _>(|v| {
         *v = AppConfigView {
             language,
@@ -157,6 +164,7 @@ fn refresh_views(ctx: &mut Ctx, deps: &SettingsDeps) -> Result<(), CommandError>
             // The menus and the main window read their switches from this copy, so an edit reaches them next frame
             menu_settings: menu_settings_of(&docs.application),
             image_combiner_options: combiner_options,
+            ffmpeg_options,
         };
     })?;
     ctx.write::<UploadersConfigView, _>(|v| *v = uploaders)?;
@@ -198,6 +206,8 @@ pub(crate) fn reload(ctx: &mut Ctx, deps: &SettingsDeps) -> Result<LoadOutput, C
         d.uploaders = uploaders.value;
         d.hotkeys = hotkeys.value;
         d.workflow_scopes = hotkeys.scopes;
+        // A new application document: readers look again
+        d.revision += 1;
     })?;
     ctx.write::<SettingsState, _>(|s| {
         s.loaded = true;
@@ -536,7 +546,11 @@ impl Command for Set {
         }
         // The accepted document replaces the loaded one of its kind.
         ctx.write::<SettingsDocs, _>(|d| match kind {
-            Kind::Application => d.application = doc,
+            // Readers of the application document look again
+            Kind::Application => {
+                d.application = doc;
+                d.revision += 1;
+            }
             Kind::Uploaders => d.uploaders = doc,
             Kind::Hotkeys => d.hotkeys = doc,
         })?;

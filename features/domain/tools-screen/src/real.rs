@@ -66,22 +66,41 @@ impl ScreenFreezer for PlatformFreezer {
     }
 }
 
-/// The picker's clipboard and notice over the platform clipboard; the options are the original's defaults.
+/// Where an adapter reads its options: asked every time, so a later change of the settings is seen.
+pub type OptionsSource<T> = Arc<dyn Fn() -> T + Send + Sync>;
+
+/// The picker's clipboard and notice over the platform clipboard; the options are the original's defaults unless a source
+/// is given.
 pub struct PlatformPickerEnv {
     clipboard: Arc<dyn Clipboard>,
     notice: Box<dyn Fn(&str) + Send + Sync>,
+    options: Option<OptionsSource<ScreenPickerOptions>>,
 }
 
 impl PlatformPickerEnv {
     /// An environment that copies to `clipboard` and tells `notice`.
     pub fn new(clipboard: Arc<dyn Clipboard>, notice: Box<dyn Fn(&str) + Send + Sync>) -> Self {
-        Self { clipboard, notice }
+        Self {
+            clipboard,
+            notice,
+            options: None,
+        }
+    }
+
+    /// The same environment reading its options from `source` (the app's settings).
+    #[must_use]
+    pub fn with_options(mut self, source: OptionsSource<ScreenPickerOptions>) -> Self {
+        self.options = Some(source);
+        self
     }
 }
 
 impl PickerEnv for PlatformPickerEnv {
     fn options(&self) -> ScreenPickerOptions {
-        ScreenPickerOptions::default()
+        // The settings' options when a source is given, otherwise the original's defaults
+        self.options
+            .as_ref()
+            .map_or_else(ScreenPickerOptions::default, |source| source())
     }
 
     fn copy_text(&self, text: &str) {
@@ -99,6 +118,7 @@ pub struct PlatformMouse {
     hooks: Arc<dyn InputHooks>,
     displays: Arc<dyn Displays>,
     latest: Arc<Mutex<MouseSample>>,
+    options: Option<OptionsSource<HighlighterOptions>>,
 }
 
 impl PlatformMouse {
@@ -112,7 +132,15 @@ impl PlatformMouse {
                 y: 0.0,
                 buttons: [false; 3],
             })),
+            options: None,
         }
+    }
+
+    /// The same mouse reading its options from `source` (the app's settings).
+    #[must_use]
+    pub fn with_options(mut self, source: OptionsSource<HighlighterOptions>) -> Self {
+        self.options = Some(source);
+        self
     }
 
     /// The primary display's bounds in physical pixels and its scale.
@@ -131,7 +159,10 @@ impl PlatformMouse {
 
 impl HighlighterBackend for PlatformMouse {
     fn options(&self) -> HighlighterOptions {
-        HighlighterOptions::default()
+        // The settings' options when a source is given, otherwise the original's defaults
+        self.options
+            .as_ref()
+            .map_or_else(HighlighterOptions::default, |source| source())
     }
 
     fn read_mouse(&self) -> Option<MouseSample> {
@@ -189,27 +220,53 @@ impl HighlighterBackend for PlatformMouse {
     }
 }
 
-/// The host over the real platform: frozen screen, clipboard, global mouse; the colour window keeps its settings in
-/// memory until the settings store is reachable from here (listed in the R9-03 handoff).
+/// The options the picker and the highlighter read; a missing source means the original's defaults.
+#[derive(Default)]
+pub struct ScreenOptions {
+    /// The screen colour picker's options.
+    pub picker: Option<OptionsSource<ScreenPickerOptions>>,
+    /// The mouse highlighter's options.
+    pub highlighter: Option<OptionsSource<HighlighterOptions>>,
+}
+
+/// The host over the real platform with the original's default options; see [`platform_host_with`].
 pub fn platform_host(
     platform: &sx_platform::bundle::Platform,
     notice: Box<dyn Fn(&str) + Send + Sync>,
+) -> crate::host::ScreenToolsHost {
+    platform_host_with(platform, notice, ScreenOptions::default())
+}
+
+/// The host over the real platform: frozen screen, clipboard, global mouse; the colour window keeps its settings in
+/// memory until the settings store is reachable from here (listed in the R9-03 handoff). The picker and the highlighter
+/// read their options from `options`.
+pub fn platform_host_with(
+    platform: &sx_platform::bundle::Platform,
+    notice: Box<dyn Fn(&str) + Send + Sync>,
+    options: ScreenOptions,
 ) -> crate::host::ScreenToolsHost {
     let freezer = Arc::new(PlatformFreezer::new(
         Arc::clone(&platform.capturer),
         Arc::clone(&platform.cursor),
     ));
-    let env = Arc::new(PlatformPickerEnv::new(Arc::clone(&platform.clipboard), notice));
+    let mut env = PlatformPickerEnv::new(Arc::clone(&platform.clipboard), notice);
+    // The settings' picker options, when the app gives them
+    if let Some(source) = options.picker {
+        env = env.with_options(source);
+    }
+    let env = Arc::new(env);
     let picker = crate::screen_picker::ScreenColorPickerService::new(freezer, env);
     let host = crate::host::ScreenToolsHost::new(
         Arc::new(crate::color::service::MemoryColorSettings::default()),
         Arc::clone(&platform.clipboard),
         picker,
     );
-    let mouse = Arc::new(PlatformMouse::new(
-        Arc::clone(&platform.hooks),
-        Arc::clone(&platform.displays),
-    ));
+    let mut mouse = PlatformMouse::new(Arc::clone(&platform.hooks), Arc::clone(&platform.displays));
+    // The settings' highlighter options, when the app gives them
+    if let Some(source) = options.highlighter {
+        mouse = mouse.with_options(source);
+    }
+    let mouse = Arc::new(mouse);
     // The highlighter's frames go to this host's hub
     let highlighter = crate::polling::polling_highlighter(mouse, host.hub().clone());
     host.with_highlighter(highlighter)

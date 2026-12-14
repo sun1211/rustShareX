@@ -49,6 +49,42 @@ fn nothing_on_disk_loads_defaults_and_reports_first_run() {
     assert!(view.show_tray);
 }
 
+/// Covers: [F-SET-08][F-REC-03] the saved FFmpeg options of the default task settings reach the shared view the FFmpeg options
+/// window reads: from the file on load, with an edit, and the defaults where the document has none.
+#[test]
+fn the_saved_ffmpeg_options_reach_the_shared_view() {
+    // A document whose default task settings hold a custom FFmpeg path and a chosen audio source
+    let document = format!(
+        r#"{{"ApplicationVersion":"{VERSION}","DefaultTaskSettings":{{"CaptureSettings":{{"FFmpegOptions":{{"OverrideCLIPath":true,"CLIPath":"/opt/ffmpeg","AudioSource":"Mic One"}}}}}}}}"#
+    );
+    let mut r = Rig::with(Options::default(), |p| {
+        p.fs.write_atomic(std::path::Path::new(APP), document.as_bytes(), false)
+            .unwrap();
+    });
+    r.load();
+    let view = |r: &Rig| r.k.view().get::<AppConfigView>().unwrap().clone();
+    // 1. The file's options are in the view
+    assert_eq!(view(&r).ffmpeg_options["CLIPath"], json!("/opt/ffmpeg"));
+    assert_eq!(view(&r).ffmpeg_options["AudioSource"], json!("Mic One"));
+    // 2. An edit of one member reaches the view with the rest kept
+    r.ui(
+        "settings.set",
+        json!({"section": "application", "path": "DefaultTaskSettings.CaptureSettings.FFmpegOptions.CLIPath", "value": "/usr/bin/ffmpeg"}),
+    )
+    .unwrap();
+    assert_eq!(view(&r).ffmpeg_options["CLIPath"], json!("/usr/bin/ffmpeg"));
+    assert_eq!(view(&r).ffmpeg_options["AudioSource"], json!("Mic One"));
+    // 3. A document without the options shows the defaults
+    let mut empty = Rig::with(Options::default(), |p| {
+        p.fs.write_atomic(std::path::Path::new(APP), tray_off().as_bytes(), false)
+            .unwrap();
+    });
+    empty.load();
+    // The defaults of the document stand in: no custom path, not overridden
+    assert_eq!(view(&empty).ffmpeg_options["CLIPath"], json!(""));
+    assert_eq!(view(&empty).ffmpeg_options["OverrideCLIPath"], json!(false));
+}
+
 /// Covers: [F-SET-06][FS-02-01]
 #[test]
 fn level_1_the_main_file_is_used() {
@@ -869,4 +905,49 @@ fn the_jobs_get_the_documents_default_task_settings_after_load_set_and_reset() {
         json!(false)
     );
     assert_eq!(last_jobs_defaults(&k), document_defaults(&k));
+}
+
+/// Covers: [F-SET-13] (FR-01, `$TS` reads on the `changed` event): the application document carries a revision a reader
+/// compares with the one it saw, so it re-reads only when the document changed. A load raises it, each applied edit of the
+/// application document raises it by one, and a refused or unrelated edit leaves it alone.
+#[test]
+fn the_revision_rises_with_each_load_and_each_applied_application_edit_only() {
+    let mut r = Rig::new();
+    // Before the first load there is no document and no revision to compare
+    assert!(r.k.view().get::<SettingsDocs>().is_none_or(|d| d.revision == 0));
+    r.load();
+    let loaded = r.docs().revision;
+    assert!(loaded > 0, "a load must raise the revision");
+    // Two good edits: two steps
+    for (path, value) in [("ShowTray", json!(false)), ("ShowTray", json!(true))] {
+        r.ui(
+            "settings.set",
+            json!({"section": "application", "path": path, "value": value}),
+        )
+        .unwrap();
+    }
+    assert_eq!(r.docs().revision, loaded + 2);
+    // A refused edit (unknown key, wrong type, unknown section) leaves the revision and the document as they were
+    for (section, path, value) in [
+        ("application", "NoSuchKey", json!(1)),
+        ("application", "ShowTray", json!("not a bool")),
+        ("nowhere", "ShowTray", json!(true)),
+    ] {
+        r.ui(
+            "settings.set",
+            json!({"section": section, "path": path, "value": value}),
+        )
+        .unwrap_err();
+    }
+    assert_eq!(r.docs().revision, loaded + 2);
+    // An edit of another document does not touch the application revision
+    r.ui(
+        "settings.set",
+        json!({"section": "uploaders", "path": "EmailSmtpServer", "value": "smtp.other.test"}),
+    )
+    .unwrap();
+    assert_eq!(r.docs().revision, loaded + 2);
+    // A second load is a new document
+    r.load();
+    assert!(r.docs().revision > loaded + 2, "a reload must raise the revision");
 }

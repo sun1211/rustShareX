@@ -51,6 +51,11 @@ impl CursorSource for MacPlatform {
 }
 
 impl WindowController for MacPlatform {
+    fn can_set_top_most(&self) -> bool {
+        // macOS has no public API to change another application's window level
+        false
+    }
+
     fn set_top_most(&self, id: &str, _on: bool) -> PlatformResult<()> {
         // Unknown windows are reported as such before the limitation is
         self.require_window(id)?;

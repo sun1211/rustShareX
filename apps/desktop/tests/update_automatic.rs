@@ -53,6 +53,7 @@ use sharex_desktop::logging::Logger;
 use sharex_desktop::runtime_settings::frame_hook;
 use sharex_desktop::settings_host::PlatformIntegrations;
 use sharex_desktop::startup;
+use sharex_desktop::task_lists::TaskLists;
 use sharex_desktop::upload_host::ProxiedHttp;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -223,6 +224,8 @@ impl Parts {
                     PathBuf::from(PERSONAL),
                     host_inbox,
                 )),
+                // These tests open no task settings window, so its lists are empty
+                task_lists: TaskLists::new(Box::new(Vec::new)),
             },
             // No pictures on the main window's grid
             Files {

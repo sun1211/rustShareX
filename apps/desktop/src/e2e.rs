@@ -730,6 +730,7 @@ pub fn start(
         ViewportKind::QuickTaskMenu,
         ViewportKind::AfterCapture,
         ViewportKind::BeforeUpload,
+        ViewportKind::ImageEffectsChoice,
         ViewportKind::FileExists,
         ViewportKind::AfterUpload,
         ViewportKind::UploadConfirm,
@@ -797,6 +798,9 @@ pub fn start(
         ViewportKind::ActionsToolbar,
         ViewportKind::ActionsToolbarEditor,
         ViewportKind::QuickTaskEditor,
+        // The print windows (S-COM-07, S-COM-07a): the options and the preview
+        ViewportKind::PrintOptions,
+        ViewportKind::PrintPreview,
     ] {
         ui.name_viewport(kind.id());
     }

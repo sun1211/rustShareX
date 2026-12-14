@@ -177,6 +177,53 @@ fn the_inspect_window_picks_a_window_and_a_control_and_copies_them() {
     });
 }
 
+/// Covers: [F-T-25][S-TOOL-23] FR-11: where the platform cannot keep another app's window on top or change its opacity
+/// (macOS, `$TS` `window-inspector.ts` `MAC_TOPMOST_IMPOSSIBLE`), the Always on top switch and the Opacity slider are
+/// disabled and say why; where it can they are enabled and say nothing. `refuseWindowSettings` in the fake window list
+/// makes the fake controller answer like macOS.
+#[test]
+fn the_window_settings_are_disabled_where_the_platform_refuses_them() {
+    // One run per platform behaviour: the picked window, the same two controls, read back from the screen
+    let check = |windows: String, refused: bool| {
+        run(vec![("SHAREX_E2E_FAKE_WINDOWS".to_owned(), windows)], |s| {
+            open(s, "InspectWindow", "inspect-window", "s-tool-23")?;
+            click(&mut s.client, "inspect-window", "iw-pick-window")?;
+            pick_at(s, 100.0, 100.0)?;
+            wait_id(s, "inspect-window", "iw-settings")?;
+            // Both controls are drawn; whether they are enabled is what the platform decides
+            for id in ["iw-topmost", "iw-opacity"] {
+                let enabled = node(&mut s.client, "inspect-window", id).map(|n| n["enabled"].clone());
+                assert_eq!(enabled, Some(json!(!refused)), "{id} refused={refused}");
+            }
+            // The two reasons are on screen only when the platform refuses
+            for id in ["iw-topmost-impossible", "iw-opacity-unsupported"] {
+                assert_eq!(drawn(s, "inspect-window", id), refused, "{id} refused={refused}");
+            }
+            // The wording of the reasons is `$TS`'s
+            if refused {
+                assert_eq!(
+                    text_of(&mut s.client, "inspect-window", "iw-topmost-impossible"),
+                    "Not possible on macOS: there is no public API to keep another application's window always on top."
+                );
+                assert_eq!(
+                    text_of(&mut s.client, "inspect-window", "iw-opacity-unsupported"),
+                    "Changing the opacity of a window is not supported on this platform"
+                );
+            }
+            Ok(())
+        });
+    };
+    // A platform that allows both (the control), then one that refuses both
+    check(FAKE_WINDOWS.to_owned(), false);
+    check(
+        FAKE_WINDOWS.replace(
+            r#""active":"101""#,
+            r#""active":"101","refuseWindowSettings":true"#,
+        ),
+        true,
+    );
+}
+
 /// Covers: [F-T-28][FS-15-14][S-TOOL-26] text is listed and previewed, an image gets a picture preview, Clear empties it
 #[test]
 fn the_clipboard_viewer_lists_text_and_an_image_and_clears() {

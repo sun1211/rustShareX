@@ -41,7 +41,7 @@ impl LateSender {
     }
 
     /// Posts a command as the UI would; before the shell exists nothing is sent.
-    fn post(&self, id: &'static str, params: serde_json::Value) {
+    pub fn post(&self, id: &'static str, params: serde_json::Value) {
         let sender = self.inner.lock().unwrap_or_else(PoisonError::into_inner).clone();
         // Without a shell there is no inbox to post to
         if let Some(sender) = sender {
@@ -215,10 +215,14 @@ pub struct ToolbarParts {
     pub settings: ToolbarSettings,
 }
 
-/// Builds the hub and the print service over the platform.
-pub fn build(displays: Arc<dyn Displays>, printer: Arc<dyn Printer>) -> ToolbarParts {
-    // The strip's jobs wait for the shell's inbox
-    let sender = Arc::new(LateSender::default());
+/// Builds the hub and the print service over the platform; `sender` is the app's one late-bound inbox sender, which the
+/// strip's jobs wait on until the shell exists.
+pub fn build(
+    displays: Arc<dyn Displays>,
+    printer: Arc<dyn Printer>,
+    sender: Arc<LateSender>,
+) -> ToolbarParts {
+    // The strip's settings, shared by its services and the print settings
     let settings = ToolbarSettings::default();
     let hub = ToolbarHub::new(
         Arc::new(DesktopToolbarServices::new(

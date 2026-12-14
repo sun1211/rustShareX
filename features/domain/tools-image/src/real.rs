@@ -341,6 +341,9 @@ impl AiOptionsStore for MemoryAiOptions {
     }
 }
 
+/// Where [`PlatformAnalysis`] keeps its options: in memory unless the app gives it a store.
+pub type SharedAiOptions = Arc<dyn AiOptionsStore + Send + Sync>;
+
 /// Re-encodes a picture as the provider wants it.
 struct CodecConverter;
 
@@ -360,7 +363,7 @@ impl ImageConverter for CodecConverter {
 pub struct PlatformAnalysis {
     http: PlatformAiHttp,
     secrets: StoreSecrets,
-    options: MemoryAiOptions,
+    options: SharedAiOptions,
     clock: SystemClock,
 }
 
@@ -370,9 +373,16 @@ impl PlatformAnalysis {
         Self {
             http: PlatformAiHttp(http),
             secrets: StoreSecrets(secrets),
-            options: MemoryAiOptions::default(),
+            options: Arc::new(MemoryAiOptions::default()),
             clock: SystemClock,
         }
+    }
+
+    /// The same analysis keeping its options in `store` (the app's settings document) instead of in memory.
+    #[must_use]
+    pub fn with_options(mut self, store: SharedAiOptions) -> Self {
+        self.options = store;
+        self
     }
 
     /// The service over the shared pieces.
@@ -380,7 +390,7 @@ impl PlatformAnalysis {
         ImageAnalysisService::new(
             &self.http,
             &self.secrets,
-            &self.options,
+            self.options.as_ref(),
             &CodecConverter,
             &self.clock,
         )

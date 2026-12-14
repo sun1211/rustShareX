@@ -263,6 +263,7 @@ pub fn defaults(deps: &SettingsDeps) -> Result<SettingsDocs, ConfigError> {
         uploaders: default_value(UPLOADERS_CLASS)?,
         hotkeys: create_default_hotkeys_config(deps.os)?,
         workflow_scopes: 0,
+        revision: 0,
     })
 }
 

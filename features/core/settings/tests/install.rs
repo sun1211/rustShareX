@@ -118,6 +118,23 @@ fn the_default_candidates_are_searched_in_order_without_duplicates() {
     assert_eq!(found["folder"], SRC);
 }
 
+/// Covers: [F-SET-20] (FR-01): an import that replaces the application document raises its revision, so readers look again.
+/// The document is loaded first, so the import's own reload of a missing document cannot be what raises it.
+#[test]
+fn importing_the_application_document_raises_its_revision() {
+    let mut r = rig(false);
+    r.load();
+    let before = r.docs().revision;
+    import(&mut r, &ALL).unwrap();
+    // The imported ShowTray is in the document, and the revision moved with it
+    assert_eq!(r.app_member("ShowTray"), json!(false));
+    assert!(
+        r.docs().revision > before,
+        "revision {} did not pass {before}",
+        r.docs().revision
+    );
+}
+
 /// Covers: [F-SET-20][FS-02-12]
 #[test]
 fn importing_everything_reports_each_item_and_moves_plain_secrets_to_the_store() {

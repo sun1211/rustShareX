@@ -4,7 +4,7 @@
 //! (`DisplayInfo`).
 
 use crate::error::PlatformResult;
-use sx_geometry::{Physical, Rect};
+use sx_geometry::{Dip, Physical, Rect};
 
 /// One monitor.
 #[derive(Clone, Debug, PartialEq)]
@@ -21,6 +21,20 @@ pub struct DisplayInfo {
     pub scale_factor: f64,
     /// True for the primary monitor.
     pub is_primary: bool,
+}
+
+impl DisplayInfo {
+    /// The work area in UI points: the physical pixels over this display's scale (a scale that is not positive counts as 1).
+    pub fn work_area_points(&self) -> Rect<Dip> {
+        // A broken scale must not divide by zero
+        let scale = if self.scale_factor > 0.0 {
+            self.scale_factor
+        } else {
+            1.0
+        };
+        let w = &self.work_area;
+        Rect::new(w.x / scale, w.y / scale, w.width / scale, w.height / scale)
+    }
 }
 
 /// Receives a notification after the layout changed; it must only post to the inbox.

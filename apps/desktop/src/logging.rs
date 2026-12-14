@@ -22,6 +22,20 @@ pub struct Logger {
     fresh: Mutex<Vec<(u64, String)>>,
 }
 
+/// The name of the month's log file for Unix `seconds` (`ShareX-Log-yyyy-MM.txt`).
+pub fn log_file_name(seconds: u64) -> String {
+    let (date, _) = civil_time(seconds);
+    format!("ShareX-Log-{}.txt", &date[..7])
+}
+
+/// The name of the log file the app writes to now.
+pub fn current_log_name() -> String {
+    let seconds = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    log_file_name(seconds)
+}
+
 /// `(YYYY-MM-DD, HH:MM:SS)` in UTC for Unix seconds (Howard Hinnant's civil-from-days).
 fn civil_time(seconds: u64) -> (String, String) {
     let days = i64::try_from(seconds / 86_400).unwrap_or(0);
@@ -74,7 +88,7 @@ impl Logger {
                 "time": format!("{date}T{time}Z"),
             });
             let _ = std::fs::create_dir_all(dir);
-            let name = format!("ShareX-Log-{}.txt", &date[..7]);
+            let name = log_file_name(seconds);
             // A file that cannot be opened loses the line, never the app
             if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(dir.join(name)) {
                 let _ = writeln!(file, "{record}");

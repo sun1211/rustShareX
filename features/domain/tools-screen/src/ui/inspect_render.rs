@@ -5,7 +5,8 @@
 
 use super::inspect_model::{InspectAction, InspectView};
 use super::widgets::{
-    Choice, Look, render_button, render_error, render_primary, render_select, render_switch, render_text,
+    Choice, Look, render_button, render_error, render_primary, render_select, render_switch_enabled,
+    render_text,
 };
 use egui::{Sense, Ui};
 use sx_ui_kit::a11y;
@@ -105,14 +106,16 @@ fn render_header(ui: &mut Ui, draw: &Draw<'_>) {
 /// The Always on top switch and the opacity slider of a top-level window.
 fn render_settings(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<InspectAction>) {
     render_text(ui, &draw.look, "iw-settings", &draw.look.i18n.tr("iw-settings"));
-    render_switch(
+    render_switch_enabled(
         ui,
         &draw.look,
         out,
         ("iw-topmost", "iw-topmost"),
         draw.view.top_most,
+        draw.view.top_most_supported,
         InspectAction::TopMost,
     );
+    render_topmost_note(ui, draw);
     let label = draw.look.i18n.tr("iw-opacity");
     let spec = SliderSpec {
         id: "iw-opacity",
@@ -122,7 +125,7 @@ fn render_settings(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<InspectAction>) {
         step: 1.0,
         suffix: "%",
         show_value: true,
-        enabled: true,
+        enabled: draw.view.opacity_supported,
         width: 320.0,
     };
     let mut value = draw.view.opacity;
@@ -130,6 +133,35 @@ fn render_settings(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<InspectAction>) {
     if slider(ui, draw.look.theme, &spec, &mut value).changed() {
         out.push(InspectAction::Opacity(value));
     }
+    render_opacity_note(ui, draw);
+}
+
+/// Why Always on top can never work here (macOS); nothing where it can.
+fn render_topmost_note(ui: &mut Ui, draw: &Draw<'_>) {
+    // A platform that can do it needs no note
+    if draw.view.top_most_supported {
+        return;
+    }
+    render_text(
+        ui,
+        &draw.look,
+        "iw-topmost-impossible",
+        &draw.look.i18n.tr("iw-topmost-impossible"),
+    );
+}
+
+/// Why the opacity slider is disabled here; nothing where it works.
+fn render_opacity_note(ui: &mut Ui, draw: &Draw<'_>) {
+    // A platform that can do it needs no note
+    if draw.view.opacity_supported {
+        return;
+    }
+    render_text(
+        ui,
+        &draw.look,
+        "iw-opacity-unsupported",
+        &draw.look.i18n.tr("iw-opacity-unsupported"),
+    );
 }
 
 /// The settings card; controls have no window settings.

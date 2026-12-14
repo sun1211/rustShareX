@@ -10,6 +10,7 @@ use std::path::Path;
 use std::sync::Arc;
 use sx_feature_editor::background::BackgroundHost;
 use sx_feature_editor::host::{EditorHost, EditorPlatform, EditorServices};
+use sx_feature_editor::hub::EditorSettings;
 use sx_feature_editor::hub::{EditorHub, SessionOutcome, SessionRequest};
 use sx_feature_editor::ui::EditorWindow;
 use sx_kernel::i18n::{I18n, KERNEL_EN};
@@ -289,4 +290,136 @@ fn windows_plain_task_session_keeps_the_panel_closed_and_the_picture_unframed() 
         &answers[0].outcome,
         SessionOutcome::Finished(img) if (img.width(), img.height()) == (40, 30)
     ));
+}
+
+/// A file the OS drops on the window, known by its path only (the window reads the path).
+#[derive(Debug)]
+struct Dropped(std::path::PathBuf);
+
+impl egui::DroppedFile for Dropped {
+    fn path(&self) -> &std::path::Path {
+        &self.0
+    }
+
+    fn bytes(&self) -> Result<Vec<u8>, String> {
+        // The window reads the file through its host, never the bytes the OS offers
+        Ok(Vec::new())
+    }
+}
+
+/// Drops these paths on the window and draws the frames that follow.
+fn drop_files(h: &mut Harness<'_, Rig>, paths: &[&str]) {
+    // One drop event per file, as the OS reports them
+    for path in paths {
+        h.input_mut().dropped_files.push(Arc::new(Dropped(path.into())));
+    }
+    h.run_steps(3);
+}
+
+/// A solid picture of a size, as a PNG file's bytes.
+fn png_of(width: u32, height: u32) -> Vec<u8> {
+    let image = RgbaImage::new(width, height, vec![90; (width * height * 4) as usize]).unwrap();
+    sx_feature_editor::session::encode_editor_image(&image, "png").unwrap()
+}
+
+/// Covers: [F-ED-02][S-ED-02] FR-60 / v4/03 M-2: a picture dropped on the start screen opens like Open, but without binding its
+/// path (the original's `EditorView.OnDrop` → `UpdatePreview`): Save does not overwrite the dropped file
+/// Spec: `$TS editor-session-window.tsx:355-366` (`dropPictures`, case 1).
+#[test]
+fn windows_a_picture_dropped_on_the_start_screen_opens_and_save_does_not_overwrite_it() {
+    let rig = Rig::new();
+    let original = png_of(40, 30);
+    rig.fs.seed(Path::new("/pics/a.png"), &original);
+    let fs = rig.fs.clone();
+    rig.hub.open(SessionRequest::default());
+    let mut h = harness(rig);
+    // The start screen shows until a picture exists
+    assert!(has(&h, "editor-start-new"));
+    drop_files(&mut h, &["/pics/a.png"]);
+    // The dropped picture is the canvas, and the start screen is gone
+    assert_eq!(h.state_mut().window.state_mut().core.canvas_size(), (40, 30));
+    assert!(!has(&h, "editor-start-new"));
+    // It is not a recent file: nothing is bound to its path
+    assert!(
+        h.state_mut()
+            .window
+            .state_mut()
+            .core
+            .tool_options()
+            .recent_image_files
+            .is_empty()
+    );
+    // Save writes the pattern path and leaves the dropped file as it was
+    click(&mut h, "bb-save");
+    assert_eq!(&fs.read(Path::new("/shots/pattern.png")).unwrap()[1..4], b"PNG");
+    assert_eq!(fs.read(Path::new("/pics/a.png")).unwrap(), original);
+}
+
+/// Covers: [F-ED-02][S-ED-02] FR-60: files that are no picture (a text file, a missing file, a damaged picture) change nothing
+/// Spec: `dropped-pictures.ts`: "other files are skipped like in the original"; the first real picture still opens.
+#[test]
+fn windows_a_drop_of_files_that_are_no_picture_changes_nothing_and_a_real_one_among_them_opens() {
+    let rig = Rig::new();
+    rig.fs.seed(Path::new("/pics/notes.txt"), b"not a picture");
+    rig.fs.seed(Path::new("/pics/broken.png"), b"not a png at all");
+    rig.fs.seed(Path::new("/pics/real.png"), &png_of(25, 15));
+    rig.hub.open(SessionRequest::default());
+    let mut h = harness(rig);
+    // Nothing readable: the start screen stays
+    drop_files(&mut h, &["/pics/notes.txt", "/pics/broken.png", "/pics/gone.png"]);
+    assert!(has(&h, "editor-start-new"));
+    assert!(h.state_mut().window.state_mut().core.source_image().is_none());
+    // A picture among them opens: the first readable one
+    drop_files(&mut h, &["/pics/notes.txt", "/pics/real.png"]);
+    assert_eq!(h.state_mut().window.state_mut().core.canvas_size(), (25, 15));
+}
+
+/// Covers: [F-ED-02][S-ED-05] FR-60: with a picture open and the insert dialog off, every dropped picture goes in at the centre
+/// as an image object, and the editor says so
+/// Spec: `$TS editor-session-window.tsx:370-371` (case 3).
+#[test]
+fn windows_pictures_dropped_on_an_open_editor_are_inserted_when_the_dialog_is_off() {
+    let rig = Rig::new();
+    rig.fs.seed(Path::new("/pics/a.png"), &png_of(10, 10));
+    rig.fs.seed(Path::new("/pics/b.png"), &png_of(12, 8));
+    rig.fs.seed(Path::new("/pics/notes.txt"), b"not a picture");
+    rig.hub.set_settings(EditorSettings {
+        show_insert_image_dialog: false,
+        ..EditorSettings::default()
+    });
+    rig.hub.open(SessionRequest {
+        image: Some(picture()),
+        ..SessionRequest::default()
+    });
+    let mut h = harness(rig);
+    drop_files(&mut h, &["/pics/a.png", "/pics/notes.txt", "/pics/b.png"]);
+    // Two objects joined the picture; the canvas is the open picture's
+    let core = &h.state_mut().window.state_mut().core;
+    assert_eq!(core.annotations().len(), 2);
+    assert_eq!(core.canvas_size(), (40, 30));
+    // The change is undoable as one session change
+    assert!(h.state_mut().window.state_mut().is_dirty());
+}
+
+/// Covers: [F-ED-02][S-ED-05] FR-60: with the insert dialog on, only the first dropped picture is asked about
+/// Spec: `$TS editor-session-window.tsx:367-369` (case 2): "the dialog places one picture at a time".
+#[test]
+fn windows_the_insert_dialog_on_asks_about_the_first_dropped_picture_only() {
+    let rig = Rig::new();
+    rig.fs.seed(Path::new("/pics/a.png"), &png_of(10, 10));
+    rig.fs.seed(Path::new("/pics/b.png"), &png_of(12, 8));
+    rig.hub.open(SessionRequest {
+        image: Some(picture()),
+        ..SessionRequest::default()
+    });
+    let mut h = harness(rig);
+    drop_files(&mut h, &["/pics/a.png", "/pics/b.png"]);
+    // The dialog is up with the first picture (10 x 10, not the second) and nothing is placed yet
+    assert!(has(&h, "insert-close"));
+    assert!(h.query_by_label("Incoming image: 10 x 10px").is_some());
+    assert!(h.state_mut().window.state_mut().core.annotations().is_empty());
+    // Closing it places nothing
+    click(&mut h, "insert-close");
+    assert!(!has(&h, "insert-close"));
+    assert!(h.state_mut().window.state_mut().core.annotations().is_empty());
 }

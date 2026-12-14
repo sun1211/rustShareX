@@ -12,6 +12,7 @@ use super::upload_windows::{
     ResponseUiState, ResponseView, TextAnswer, UrlAnswer, UrlPurpose, response_view_of,
     show_clipboard_upload, show_drop, show_response, show_text_upload, show_url_upload,
 };
+use crate::drop_window::{DropRect, DropWindowSettings, drop_opacity_bytes, drop_window_bounds};
 use crate::model::{TaskRecord, TaskState};
 use crate::state::{ClipboardSnapshot, Prompt, TasksState};
 use egui::{Ui, ViewportCommand};
@@ -20,7 +21,6 @@ use std::sync::Arc;
 use sx_contracts::origin::Origin;
 use sx_kernel::{ReadView, Request};
 use sx_shell::intents::Intent;
-use sx_shell::kinds::ViewportKind;
 use sx_shell::windows::{WindowContent, WindowCx};
 
 /// The prompt that is open, if any.
@@ -353,19 +353,51 @@ impl WindowContent for ResponseWindow {
     }
 }
 
+/// Where the primary display's work area is, in points; `None` when no display is known.
+pub type WorkAreaSource = Arc<dyn Fn() -> Option<DropRect> + Send + Sync>;
+
 /// The drop window (S-SHELL-11): files dropped on it upload.
+#[derive(Default)]
 pub struct DropWindow {
-    idle: u8,
-    hovering: u8,
+    /// The work area the window is placed in; without one the window stays where the shell opened it.
+    work_area: Option<WorkAreaSource>,
+    /// What the OS window was last asked for: the settings and the work area they were measured in.
+    placed: Option<(DropWindowSettings, DropRect)>,
+    /// The pass the window last drew in; passes of one OS window only count up, so a smaller one is a new OS window.
+    last_pass: Option<u64>,
 }
 
-impl Default for DropWindow {
-    fn default() -> Self {
-        // The original's `DropWindow` opacity settings: faint while idle, nearly opaque under a drag
+impl DropWindow {
+    /// A drop window placed in the work area `source` reports.
+    pub fn with_work_area(source: WorkAreaSource) -> Self {
         Self {
-            idle: 128,
-            hovering: 255,
+            work_area: Some(source),
+            ..Self::default()
         }
+    }
+
+    /// Sizes and moves the OS window to what the settings name, when that differs from what it was last asked for and
+    /// whenever the OS window is a new one (`$TS` `openDropWindow` places the window each time it opens).
+    fn place(&mut self, ctx: &egui::Context, settings: &DropWindowSettings) {
+        // A pass number that did not grow means the shell created the OS window again
+        let pass = ctx.cumulative_pass_nr();
+        let reopened = self.last_pass.is_none_or(|last| pass <= last);
+        self.last_pass = Some(pass);
+        // Without a known display the window stays where the shell opened it
+        let Some(area) = self.work_area.as_ref().and_then(|source| source()) else {
+            return;
+        };
+        // Only a new window or a change is sent, so a window the user dragged stays
+        if !reopened && self.placed.as_ref() == Some(&(settings.clone(), area)) {
+            return;
+        }
+        self.placed = Some((settings.clone(), area));
+        let b = drop_window_bounds(area, settings.size, settings.offset, &settings.alignment);
+        ctx.send_viewport_cmd(ViewportCommand::InnerSize(egui::vec2(
+            b.width as f32,
+            b.height as f32,
+        )));
+        ctx.send_viewport_cmd(ViewportCommand::OuterPosition(egui::pos2(b.x as f32, b.y as f32)));
     }
 }
 
@@ -375,19 +407,46 @@ impl WindowContent for DropWindow {
             theme: cx.theme,
             i18n: cx.i18n,
         };
+        // The five `Drop*` members the settings hook keeps in the tasks state (the schema defaults before it ran)
+        let settings = cx
+            .view
+            .get::<TasksState>()
+            .map(|s| s.drop_window.clone())
+            .unwrap_or_default();
+        self.place(ui.ctx(), &settings);
+        let (idle, hovering) = drop_opacity_bytes(&settings);
         // Each dropped file is a `DragDropUpload` job; Esc closes the window
-        match show_drop(ui, &draw, self.idle, self.hovering) {
+        match show_drop(ui, &draw, idle, hovering) {
             Some(DropEvent::Dropped(data)) => {
                 // Every dropped file starts its own upload
                 for file in data.files {
                     cx.intents.push(Intent::Run(
                         Request::new("jobs.run", Origin::Ui)
-                            .params(json!({ "job": "DragDropUpload", "file": file })),
+                            .params(json!({ "job": "FileUpload", "file": file })),
                     ));
                 }
             }
-            Some(DropEvent::Close) => cx.intents.push(Intent::CloseViewport(ViewportKind::Drop)),
+            // Esc takes the ask for the window back, so the shell closes it and does not open it again
+            Some(DropEvent::Close) => cx.intents.push(Intent::Run(
+                Request::new("tasks.show_drop_window", Origin::Ui).params(json!({ "open": false })),
+            )),
             None => {}
         }
+    }
+
+    fn wants_open(&self, view: &ReadView) -> Option<bool> {
+        // The window is open exactly while the tasks state asks for it
+        Some(view.get::<TasksState>().is_some_and(|s| s.ui.drop_window))
+    }
+
+    /// The window `$TS` `drop-window.ts` opens: no frame (a title bar would make the OS keep the window below the menu
+    /// bar), fixed size, above other windows, no taskbar entry, no shadow.
+    fn configure(&self, builder: egui::ViewportBuilder) -> egui::ViewportBuilder {
+        builder
+            .with_decorations(false)
+            .with_resizable(false)
+            .with_always_on_top()
+            .with_taskbar(false)
+            .with_has_shadow(false)
     }
 }

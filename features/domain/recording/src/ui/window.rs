@@ -19,10 +19,13 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use sx_contracts::origin::Origin;
 use sx_contracts::os::Os;
+use sx_contracts::shared::app_config_view::AppConfigView;
+use sx_ffmpeg::FfmpegOptions;
 use sx_kernel::{ReadView, Request};
 use sx_platform::dialogs::{Dialogs, FileDialogOptions};
+use sx_recording_model::options_model::DeviceStatus;
 use sx_recording_model::state_machine::RecorderState;
-use sx_shell::intents::Intent;
+use sx_shell::intents::{Intent, Intents};
 use sx_shell::windows::{WindowContent, WindowCx};
 
 /// The recorder bar window.
@@ -239,6 +242,11 @@ fn setting_intent(key: &str, value: Value) -> Intent {
     })))
 }
 
+/// The request for the device catalog every window shares; `fresh` lists again (the Refresh buttons).
+fn devices_intent(fresh: bool) -> Intent {
+    Intent::Run(Request::new("recording.devices", Origin::Ui).params(json!({ "fresh": fresh })))
+}
+
 /// The OS the options window shows hints for.
 fn contracts_os() -> Os {
     // One branch per supported system
@@ -260,6 +268,8 @@ pub struct RecorderSetupWindow {
     answered: AtomicBool,
     /// The open the draft was loaded for.
     loaded_opens: u32,
+    /// The bar asked for the catalog since it opened; a listing that fails is not asked for again every frame.
+    asked_devices: bool,
 }
 
 impl RecorderSetupWindow {
@@ -270,6 +280,33 @@ impl RecorderSetupWindow {
             seen_opens: AtomicU32::new(0),
             answered: AtomicBool::new(false),
             loaded_opens: 0,
+            asked_devices: false,
+        }
+    }
+
+    /// Follows the catalog every window shares: shows it, asks for it while nothing was listed, and lists again on Refresh.
+    fn follow_devices(&mut self, rec: &RecordingState, intents: &mut Intents) {
+        // The catalog of the state replaces what the bar shows (a new open starts without one)
+        if self.state.catalog != rec.devices {
+            self.state.catalog = rec.devices.clone();
+        }
+        // Nothing listed and nobody listing: ask once for this open (the command ignores a second ask anyway)
+        if rec.devices.is_none() && !rec.listing && !self.asked_devices {
+            self.asked_devices = true;
+            intents.push(devices_intent(false));
+        }
+        // The Refresh button of a source panel asks for a fresh listing
+        if std::mem::take(&mut self.state.refresh_requested) {
+            intents.push(devices_intent(true));
+        }
+    }
+
+    /// Follows the recording's state: a new open starts from its task settings, and the shared device catalog is shown.
+    fn follow_recording(&mut self, view: &ReadView, intents: &mut Intents) {
+        // Without the recording state there is nothing to follow
+        if let Some(rec) = view.get::<RecordingState>() {
+            self.reload_if_reopened(rec);
+            self.follow_devices(rec, intents);
         }
     }
 
@@ -281,6 +318,8 @@ impl RecorderSetupWindow {
         }
         self.loaded_opens = rec.setup_opens;
         self.state = SetupState::new(crate::settings::setup_capture(&rec.setup_settings), None, false);
+        // The new open asks for the catalog again if there is none
+        self.asked_devices = false;
     }
 }
 
@@ -293,9 +332,7 @@ impl Default for RecorderSetupWindow {
 impl WindowContent for RecorderSetupWindow {
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         // A new open starts from the task settings the recording was asked with
-        if let Some(rec) = cx.view.get::<RecordingState>() {
-            self.reload_if_reopened(rec);
-        }
+        self.follow_recording(cx.view, cx.intents);
         let look = Look {
             theme: cx.theme,
             i18n: cx.i18n,
@@ -354,6 +391,14 @@ pub struct FfmpegOptionsWindow {
     state: OptionsState,
     /// Opens already answered, so one request opens the window once.
     seen_opens: AtomicU32,
+    /// The listing of the catalog the window shows (`RecordingState::device_lists`).
+    shown_lists: Option<u32>,
+    /// The window asked for the catalog since it started; a listing that fails is not asked for again every frame.
+    asked_devices: bool,
+    /// The open the options were loaded for; an edit keeps them until the next open.
+    loaded_opens: Option<u32>,
+    /// The file dialog of Browse…; without one the button does nothing.
+    dialogs: Option<Arc<dyn Dialogs>>,
 }
 
 impl FfmpegOptionsWindow {
@@ -362,6 +407,95 @@ impl FfmpegOptionsWindow {
         Self {
             state: OptionsState::new(Default::default(), contracts_os()),
             seen_opens: AtomicU32::new(0),
+            shown_lists: None,
+            asked_devices: false,
+            loaded_opens: None,
+            dialogs: None,
+        }
+    }
+
+    /// A window whose Browse… button asks `dialogs` for the FFmpeg program.
+    #[must_use]
+    pub fn with_dialogs(mut self, dialogs: Arc<dyn Dialogs>) -> Self {
+        self.dialogs = Some(dialogs);
+        self
+    }
+
+    /// Opens on the saved options (`DefaultTaskSettings.CaptureSettings.FFmpegOptions`) each time the window is opened again.
+    fn load_if_reopened(&mut self, view: &ReadView) {
+        let opens = view.get::<RecordingState>().map_or(0, |s| s.options_opens);
+        // The same open keeps the options the user is editing
+        if self.loaded_opens == Some(opens) {
+            return;
+        }
+        self.loaded_opens = Some(opens);
+        // Options the settings do not hold (or cannot read) are the defaults
+        let saved = view
+            .get::<AppConfigView>()
+            .and_then(|c| serde_json::from_value::<FfmpegOptions>(c.ffmpeg_options.clone()).ok())
+            .unwrap_or_default();
+        self.state = OptionsState::new(saved, contracts_os());
+        // The new state shows the catalog and the encoders again
+        self.shown_lists = None;
+    }
+
+    /// Turns one event of the window into what the host does for it: a settings write, a listing, or the file dialog.
+    fn answer(&mut self, event: OptionsEvent, intents: &mut Intents) {
+        // One arm per case of `event`
+        match event {
+            OptionsEvent::Set { name, value } => {
+                // Only known option names reach the settings
+                if let Some(key) = settings_key(&name) {
+                    intents.push(setting_intent(&format!("FFmpegOptions.{key}"), value));
+                }
+            }
+            // Reset writes every option, under the keys the settings file uses
+            OptionsEvent::Replace(all) => intents.push(setting_intent("FFmpegOptions", file_keys(all))),
+            // Refresh lists the devices again
+            OptionsEvent::Refresh => {
+                self.state.set_status(DeviceStatus::Looking);
+                intents.push(devices_intent(true));
+            }
+            OptionsEvent::Browse => {
+                // The picked program becomes the custom path; a cancelled dialog changes nothing
+                let picked = self.dialogs.as_deref().and_then(pick_ffmpeg);
+                // Branch taken only when the user picked a file
+                if let Some(path) = picked {
+                    // The path is stored like a typed one
+                    for event in self.state.picked_path(&path) {
+                        self.answer(event, intents);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Follows the catalog every window shares: shows the devices and the encoders, asks for them while nothing was listed.
+    fn follow_devices(&mut self, rec: &RecordingState, intents: &mut Intents) {
+        // A listing the window has not shown yet replaces what it shows
+        if self.shown_lists != Some(rec.device_lists) {
+            self.shown_lists = Some(rec.device_lists);
+            // A catalog may be missing (the listing failed): the status line says so
+            match &rec.devices {
+                Some(catalog) => self.state.set_catalog(catalog.clone()),
+                None if rec.listing => self.state.set_status(DeviceStatus::Looking),
+                None => {}
+            }
+            // The encoders of the FFmpeg that listed
+            if let Some(encoders) = &rec.encoders {
+                self.state.set_encoders(encoders.clone());
+            }
+        }
+        // Nothing listed and nobody listing: ask once; a failure says so on the status line
+        if rec.devices.is_none() && !rec.listing {
+            // The first frame asks; a later frame without a catalog means the listing failed
+            match self.asked_devices {
+                false => {
+                    self.asked_devices = true;
+                    intents.push(devices_intent(false));
+                }
+                true => self.state.set_status(DeviceStatus::Failed),
+            }
         }
     }
 }
@@ -374,6 +508,12 @@ impl Default for FfmpegOptionsWindow {
 
 impl WindowContent for FfmpegOptionsWindow {
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
+        // The window opens on the saved options
+        self.load_if_reopened(cx.view);
+        // The catalog every window shares: shown here, asked for when nothing was listed
+        if let Some(rec) = cx.view.get::<RecordingState>() {
+            self.follow_devices(rec, cx.intents);
+        }
         let look = Look {
             theme: cx.theme,
             i18n: cx.i18n,
@@ -381,21 +521,9 @@ impl WindowContent for FfmpegOptionsWindow {
         let events = egui::CentralPanel::default()
             .show(ui, |ui| render_options(ui, &look, &mut self.state))
             .inner;
-        // Each event of the frame becomes one settings write
+        // Each event of the frame becomes a settings write, a listing or the file dialog
         for event in events {
-            // One arm per case of `event`
-            match event {
-                OptionsEvent::Set { name, value } => {
-                    // Only known option names reach the settings
-                    if let Some(key) = settings_key(&name) {
-                        cx.intents
-                            .push(setting_intent(&format!("FFmpegOptions.{key}"), value));
-                    }
-                }
-                OptionsEvent::Replace(all) => cx.intents.push(setting_intent("FFmpegOptions", all)),
-                // The device list and the file picker are answered by the host that owns them
-                OptionsEvent::Refresh | OptionsEvent::Browse => {}
-            }
+            self.answer(event, cx.intents);
         }
     }
 
@@ -429,15 +557,35 @@ impl FfmpegDownloaderWindow {
 
     /// The FFmpeg file the user picks, or `None` when the dialog was cancelled.
     fn pick(&self) -> Option<String> {
-        let options = FileDialogOptions {
-            title: "Select FFmpeg".to_owned(),
-            directory: None,
-            extensions: Vec::new(),
-            file_name: None,
-        };
-        let file = self.dialogs.open_files(&options).ok()?.into_iter().next()?;
-        Some(file.to_string_lossy().into_owned())
+        pick_ffmpeg(self.dialogs.as_ref())
     }
+}
+
+/// The options object with the settings file's own key for each option (`cliPath` becomes `CLIPath`); a name the table does not
+/// know stays as it is.
+fn file_keys(options: Value) -> Value {
+    // Only an object has keys to rename
+    let Value::Object(map) = options else {
+        // Nothing to rename
+        return options;
+    };
+    Value::Object(
+        map.into_iter()
+            .map(|(name, value)| (settings_key(&name).map_or(name, str::to_owned), value))
+            .collect(),
+    )
+}
+
+/// Asks `dialogs` for the FFmpeg program; `None` when the dialog was cancelled or failed.
+fn pick_ffmpeg(dialogs: &dyn Dialogs) -> Option<String> {
+    let options = FileDialogOptions {
+        title: "Select FFmpeg".to_owned(),
+        directory: None,
+        extensions: Vec::new(),
+        file_name: None,
+    };
+    let file = dialogs.open_files(&options).ok()?.into_iter().next()?;
+    Some(file.to_string_lossy().into_owned())
 }
 
 /// The intent that answers the prompt.

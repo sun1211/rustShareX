@@ -20,6 +20,8 @@ struct FakeHost {
     calls: Mutex<Vec<String>>,
     /// The screenshots folder the app reports now (`$ORIG` `TaskHelpers.GetScreenshotsFolder`); `None` until a test sets it.
     default_folder: Mutex<Option<String>>,
+    /// The options the app keeps now (changed by the settings after the window was built); the defaults until a test sets them.
+    kept: Mutex<Option<VideoThumbnailOptions>>,
 }
 
 impl VideoHost for FakeHost {
@@ -47,7 +49,7 @@ impl VideoHost for FakeHost {
         // The kept options with the folder the app reports at this moment
         VideoThumbnailOptions {
             default_output_directory: self.default_folder.lock().unwrap().clone(),
-            ..VideoThumbnailOptions::default()
+            ..self.kept.lock().unwrap().clone().unwrap_or_default()
         }
     }
 }
@@ -250,4 +252,40 @@ fn create_without_a_reported_folder_sends_no_default_folder() {
     // Nothing to refresh from: the field stays null and the command is still sent
     assert!(cmd.params["defaultFolder"].is_null());
     assert_eq!(cmd.id, "video_tools.thumbnails");
+}
+
+/// Covers: [F-TOOL-12][S-TOOL-17] a window built before the settings were read shows the options the app keeps when it is opened,
+/// and those options are not saved back as if the user had changed them
+#[test]
+fn reopening_shows_the_options_the_app_keeps_now_without_saving_them_back() {
+    // The window was built with the defaults; the settings then said 5 thumbnails
+    let mut h = window(None);
+    assert_eq!(text(&h, "vth-count"), "9");
+    *h.state().host.kept.lock().unwrap() = Some(VideoThumbnailOptions {
+        thumbnail_count: 5,
+        ..VideoThumbnailOptions::default()
+    });
+    // The window is opened again
+    let kept = h.state().host.thumbnail_options();
+    h.state_mut().form.reload(kept);
+    h.step();
+    h.step();
+    // The kept options are shown
+    assert_eq!(text(&h, "vth-count"), "5");
+    // Showing them is not an edit: nothing was handed back to the host
+    assert!(
+        h.state().host.calls.lock().unwrap().is_empty(),
+        "{:?}",
+        h.state().host.calls.lock().unwrap()
+    );
+    // A real edit afterwards is saved as before
+    click(&mut h, "vth-browse");
+    assert!(
+        h.state()
+            .host
+            .calls
+            .lock()
+            .unwrap()
+            .contains(&"save count=5 video=/v/a.mp4".to_string())
+    );
 }

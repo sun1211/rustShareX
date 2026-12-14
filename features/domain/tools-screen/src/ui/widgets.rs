@@ -104,14 +104,27 @@ pub fn render_switch<A>(
     ui: &mut Ui,
     look: &Look<'_>,
     out: &mut Vec<A>,
+    ids: (&str, &str),
+    value: bool,
+    make: fn(bool) -> A,
+) {
+    render_switch_enabled(ui, look, out, ids, value, true, make);
+}
+
+/// [`render_switch`] that can be drawn disabled: a disabled switch reports nothing.
+pub fn render_switch_enabled<A>(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    out: &mut Vec<A>,
     (id, key): (&str, &str),
     value: bool,
+    enabled: bool,
     make: fn(bool) -> A,
 ) {
     let label = look.i18n.tr(key);
     let mut on = value;
     // A flip reports the new value
-    if toggle(ui, look.theme, id, &label, &mut on, ToggleKind::Switch, true).changed() {
+    if toggle(ui, look.theme, id, &label, &mut on, ToggleKind::Switch, enabled).changed() {
         out.push(make(on));
     }
 }

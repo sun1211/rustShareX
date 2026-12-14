@@ -16,6 +16,13 @@ use sx_contracts::capabilities::Capability;
 use sx_contracts::origin::Origin;
 use sx_kernel::{Dispatcher, Request};
 
+/// Whether the main window opens at start. Ported from: `$TS` `app-service.ts` `shouldShowMainWindow` (used by `startup.ts`
+/// `shouldShowMainWindowAtStart`): `-silent` or the SilentRun setting keep it closed only while the tray icon is shown, because
+/// without the icon a closed window would leave the app unreachable.
+pub fn should_show_main_window(silent_flag: bool, silent_run: bool, tray_shown: bool) -> bool {
+    !((silent_flag || silent_run) && tray_shown)
+}
+
 /// The result of one start-up command.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StepResult {

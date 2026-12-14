@@ -9,6 +9,7 @@ use crate::policy::{AFTER_CAPTURE_STEP, MULTI_UPLOAD_STEP, QUICK_TASK_STEP};
 use crate::registry::{RegistryError, StepCx, StepExecutor, StepRegistry};
 use std::sync::Arc;
 use sx_contracts::flags::AfterCaptureTasks;
+use sx_contracts::ids::TaskId;
 
 /// Planner name of text tasks.
 pub const PLAN_TEXT: &str = "text-task";
@@ -101,8 +102,12 @@ pub fn register(
                 // The window is the only step until it is answered
                 return vec![StepSpec::new(AFTER_CAPTURE_STEP)];
             }
-            // Any other file follows the settings' flags
-            plan_file(&p, p.settings().flags())
+            // The flags the task's own run named (a recording's workflow) win over the global ones
+            let flags = input
+                .get("task")
+                .and_then(serde_json::Value::as_u64)
+                .map_or_else(|| p.settings().flags(), |task| p.flags_for(TaskId(task)));
+            plan_file(&p, flags)
         }),
     )?;
     let p = Arc::clone(pipe);

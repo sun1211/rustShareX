@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use sx_feature_tools_data::ocr::real::RegionPng;
 use sx_feature_tools_image::host::{ImageToolsHost, ToolsImageIo};
-use sx_feature_tools_image::real::{PlatformRemoverFiles, platform_deps};
+use sx_feature_tools_image::real::{PlatformAnalysis, PlatformRemoverFiles, platform_deps};
 use sx_platform::bundle::Platform;
 use sx_platform::clipboard::Clipboard;
 use sx_platform::dialogs::{Dialogs, FileDialogOptions};
@@ -109,7 +109,7 @@ pub fn build(
     platform: &Platform,
     personal: &Path,
     sandbox: bool,
-    region: Arc<dyn RegionPng>,
+    (region, options): (Arc<dyn RegionPng>, &crate::tool_options::ToolOptions),
 ) -> ImageToolsHost {
     let io = DesktopImageIo {
         region,
@@ -125,9 +125,17 @@ pub fn build(
         Arc::clone(&platform.ml),
         personal,
     );
+    // The remover's model and device are kept in the settings document, so they survive a restart
+    deps.store = Arc::new(options.remover.clone());
+    // So are the Analyze image provider, models and prompt; the API keys stay in the secret store
+    deps.analysis = Arc::new(
+        PlatformAnalysis::new(Arc::clone(&platform.http), Arc::clone(&platform.secure_store))
+            .with_options(Arc::new(options.ai.clone())),
+    );
     // A sandbox run writes nothing: the Models folder is neither read nor created
     if sandbox {
         deps.files = Arc::new(PlatformRemoverFiles::sandboxed(Arc::clone(&platform.fs)));
     }
-    ImageToolsHost::new(Arc::new(deps), Arc::new(io))
+    // The window's three behaviour switches are kept in the settings document too
+    ImageToolsHost::new(Arc::new(deps), Arc::new(io)).with_behavior_store(Arc::new(options.behavior.clone()))
 }

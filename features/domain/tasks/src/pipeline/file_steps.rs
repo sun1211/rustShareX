@@ -120,13 +120,15 @@ pub(crate) fn save_text(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport 
     let Some(text) = cx.payload.get("text").and_then(|t| t.as_str()) else {
         return StepReport::fail("The task has no text");
     };
+    // The extension is the Advanced page's `TextFileExtension`; a leading dot a user typed is dropped
+    let extension = p.settings_for(cx.task).text_file_extension;
     // A name that cannot be built fails the task.
-    let name = match p.file_name("txt", None) {
+    let name = match p.file_name(cx.task, extension.trim_start_matches('.'), None) {
         Ok(name) => name,
         // The pattern error is the task's error.
         Err(error) => return StepReport::fail(&error),
     };
-    let wanted = Path::new(&p.save_folder()).join(&name);
+    let wanted = Path::new(&p.save_folder(cx.task)).join(&name);
     // A taken name gets a counter; a failed write leaves the task failed with the text still in its payload.
     match p.write_new(&wanted, text.as_bytes()) {
         Ok(path) => {

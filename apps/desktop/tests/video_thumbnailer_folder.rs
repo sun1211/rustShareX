@@ -68,7 +68,12 @@ fn start() -> App {
         Box::new(|_| {}),
     );
     // The host is built once at start-up, before any setting is edited (the window keeps it for the whole run)
-    let host = native_host(&composed.platform, String::new(), Arc::clone(&composed.pipeline));
+    let host = native_host(
+        &composed.platform,
+        String::new(),
+        Arc::clone(&composed.pipeline),
+        composed.tool_options.thumbnail.clone(),
+    );
     let mut app = App { composed, hook, host };
     app.frame();
     app

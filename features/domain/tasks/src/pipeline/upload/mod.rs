@@ -11,7 +11,7 @@ mod document;
 mod step;
 
 pub use configure::{ConfigureUpload, UploadSettingsPatch, follow_settings};
-pub use document::follow_document;
+pub use document::{follow_document, overlay_task_settings, overlay_upload_settings};
 
 use crate::pipeline::store::Pipeline;
 use crate::registry::{RegistryError, StepRegistry};
@@ -238,6 +238,8 @@ pub struct UploadSettings {
     pub show_clipboard_viewer: bool,
     /// `ClipboardContentFormats`: the user's formats (description, format) the after-upload window lists as Custom rows.
     pub clipboard_formats: Vec<(String, String)>,
+    /// `AutoCloseAfterUploadForm`: the after-upload window closes by itself a minute after it opened.
+    pub auto_close_after_upload_form: bool,
 }
 
 impl Default for UploadSettings {
@@ -286,6 +288,7 @@ impl Default for UploadSettings {
             file_dialog_folder: String::new(),
             show_clipboard_viewer: true,
             clipboard_formats: Vec::new(),
+            auto_close_after_upload_form: false,
         }
     }
 }

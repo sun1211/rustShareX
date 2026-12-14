@@ -2,7 +2,7 @@
 
 use crate::commands::meta_ui;
 use serde::{Deserialize, Serialize};
-use sx_codecs::PrepareSettings;
+use sx_codecs::{PrepareSettings, StoredEnum};
 use sx_contracts::flags::{AfterCaptureTasks, FileExistAction};
 use sx_kernel::{Command, CommandError, Ctx};
 use sx_pipeline_plan::QuickTaskInfo;
@@ -21,6 +21,8 @@ pub struct PipelineSettings {
     pub use_after_capture_tasks_during_file_upload: bool,
     /// `TextTaskSaveAsFile`.
     pub text_task_save_as_file: bool,
+    /// `TextFileExtension`: the extension of a text task's file (without the dot).
+    pub text_file_extension: String,
     /// At least one external program is active.
     pub has_active_actions: bool,
     /// `ExternalPrograms` of the default task settings as the document spells them (a list of objects); the hook that runs
@@ -33,6 +35,18 @@ pub struct PipelineSettings {
     pub save_dir: String,
     /// `SaveImageSubFolderPattern`: a name pattern for a folder below `save_dir`; empty saves into `save_dir`.
     pub save_sub_folder_pattern: String,
+    /// `OverrideScreenshotsFolder`: the captures go to `screenshots_folder` instead of `save_dir` and its sub-folder.
+    pub override_screenshots_folder: bool,
+    /// `ScreenshotsFolder`: a file-path name pattern that is the whole folder while the override is on and it is not empty.
+    pub screenshots_folder: String,
+    /// `ImageEffectPresets`: the presets as the document stores them (`{Name, Effects}` objects), in settings order.
+    pub image_effect_presets: Vec<serde_json::Value>,
+    /// `SelectedImageEffectPreset`: the index of the preset the effects step applies; one that names no preset applies none.
+    pub selected_image_effect_preset: i64,
+    /// `UseRandomImageEffect`: a random preset is applied instead of the selected one.
+    pub use_random_image_effect: bool,
+    /// `ShowImageEffectsWindowAfterCapture`: the effects window asks which preset to apply before the effects run.
+    pub show_image_effects_window_after_capture: bool,
     /// Folder of the recovery copies (X2).
     pub recovery_dir: String,
     /// `FileExistAction`.
@@ -47,8 +61,16 @@ pub struct PipelineSettings {
     pub png_bit_depth: String,
     /// PNG zlib level.
     pub png_compression_level: i32,
+    /// `ImagePNGFilter` as stored (a number or a member name); `null` while the document has none.
+    pub png_filter: serde_json::Value,
     /// JPEG quality.
     pub jpeg_quality: i32,
+    /// `ImageJPEGSubsampling` as stored (a number or a member name); `null` while the document has none.
+    pub jpeg_subsampling: serde_json::Value,
+    /// GIF quality name (`ImageGIFQuality`).
+    pub gif_quality: String,
+    /// BMP bit depth name (`ImageBMPBitDepth`).
+    pub bmp_bit_depth: String,
     /// `ImageAutoUseJPEG`.
     pub auto_use_jpeg: bool,
     /// `ImageAutoUseJPEGSize` in KB.
@@ -91,11 +113,18 @@ impl Default for PipelineSettings {
             auto_clear_clipboard: true,
             use_after_capture_tasks_during_file_upload: false,
             text_task_save_as_file: false,
+            text_file_extension: "txt".to_owned(),
             has_active_actions: false,
             external_programs: serde_json::Value::Null,
             combiner_options: serde_json::Value::Null,
             save_dir: String::new(),
             save_sub_folder_pattern: String::new(),
+            override_screenshots_folder: false,
+            screenshots_folder: String::new(),
+            image_effect_presets: Vec::new(),
+            selected_image_effect_preset: 0,
+            use_random_image_effect: false,
+            show_image_effects_window_after_capture: false,
             recovery_dir: String::new(),
             file_exist_action: FileExistAction::UniqueName,
             name_pattern: "Screenshot_%y-%mo-%d_%h-%mi-%s".to_owned(),
@@ -103,7 +132,11 @@ impl Default for PipelineSettings {
             image_format: prepare.image_format,
             png_bit_depth: prepare.png_bit_depth,
             png_compression_level: prepare.png_compression_level,
+            png_filter: serde_json::Value::Null,
             jpeg_quality: prepare.jpeg_quality,
+            jpeg_subsampling: serde_json::Value::Null,
+            gif_quality: prepare.gif_quality,
+            bmp_bit_depth: prepare.bmp_bit_depth,
             auto_use_jpeg: prepare.auto_use_jpeg,
             auto_use_jpeg_size: prepare.auto_use_jpeg_size,
             auto_jpeg_quality: prepare.auto_jpeg_quality,
@@ -135,13 +168,29 @@ impl PipelineSettings {
             image_format: self.image_format.clone(),
             png_bit_depth: self.png_bit_depth.clone(),
             png_compression_level: self.png_compression_level,
+            png_filter: stored_enum(&self.png_filter),
             jpeg_quality: self.jpeg_quality,
+            jpeg_subsampling: stored_enum(&self.jpeg_subsampling),
+            gif_quality: self.gif_quality.clone(),
+            bmp_bit_depth: self.bmp_bit_depth.clone(),
             auto_use_jpeg: self.auto_use_jpeg,
             auto_use_jpeg_size: self.auto_use_jpeg_size,
             auto_jpeg_quality: self.auto_jpeg_quality,
             strip_png_color_space: self.strip_png_color_space,
-            ..PrepareSettings::default()
         }
+    }
+}
+
+/// A stored opaque enum of the document: the whole number or the member name it was saved as; anything else is no value.
+fn stored_enum(value: &serde_json::Value) -> Option<StoredEnum> {
+    // The two shapes the settings file uses for these members
+    match value {
+        serde_json::Value::Number(n) => n.as_i64().map(StoredEnum::Number),
+        serde_json::Value::String(name) => Some(StoredEnum::Name(name.clone())),
+        serde_json::Value::Null
+        | serde_json::Value::Bool(_)
+        | serde_json::Value::Array(_)
+        | serde_json::Value::Object(_) => None,
     }
 }
 

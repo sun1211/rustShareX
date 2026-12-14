@@ -4,8 +4,8 @@
 //! Original: `AutoCaptureForm`. Ported from: `$TS` auto capture window. Real shots need the macOS Screen Recording
 //! permission (NOT-VERIFIED).
 
+use crate::editor_host::{EditorUploads, RunTasks};
 use crate::logging::Logger;
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use sx_contracts::origin::Origin;
 use sx_feature_auto_capture::ui::window::{AutoCaptureWindow, RegionPicker};
@@ -40,48 +40,30 @@ impl ShotSink for LateShotSink {
     }
 }
 
-/// Saves each shot as a PNG in the screenshots folder and starts a file task on it.
-pub struct FileShotSink {
-    sender: InboxSender,
-    folder: PathBuf,
-    log: Arc<Logger>,
+/// Hands each shot to the image pipeline as an image task of its own: the screenshots folder, the name pattern and the
+/// after-capture tasks are those of any capture (`$TS` `capture.capture(kind, settings)`).
+pub struct ImageShotSink {
+    uploads: EditorUploads,
 }
 
-impl FileShotSink {
-    /// A sink writing to `folder`.
-    pub fn new(sender: InboxSender, folder: PathBuf, log: Arc<Logger>) -> Self {
-        Self { sender, folder, log }
+impl ImageShotSink {
+    /// A sink starting its tasks through `uploads`.
+    pub fn new(uploads: EditorUploads) -> Self {
+        Self { uploads }
     }
 }
 
-impl ShotSink for FileShotSink {
+impl ShotSink for ImageShotSink {
     fn deliver(&self, shot: Shot) -> Result<(), ShotError> {
-        // The pixels go through the raster image the codec takes
+        // The pixels go through the raster image the pipeline holds
         let image = sx_raster::RgbaImage::new(shot.image.width, shot.image.height, shot.image.data.to_vec())
             .map_err(|_| ShotError::Deliver)?;
-        // A picture over the size limit has no bytes
-        let png = sx_codecs::encode_png(&image, &sx_codecs::PngOptions::default())
-            .map_err(|_| ShotError::Deliver)?
-            .bytes
-            .ok_or(ShotError::Deliver)?;
-        // A name from the clock keeps shots apart
-        let stamp = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_millis());
-        let path = self.folder.join(format!("AutoCapture-{stamp}.png"));
-        // A folder or file that cannot be written ends the run
-        if std::fs::create_dir_all(&self.folder).is_err() || std::fs::write(&path, png).is_err() {
-            self.log.info("auto capture: the shot could not be saved");
-            return Err(ShotError::Deliver);
-        }
-        self.sender.post(InboxItem {
-            request: CommandRequest {
-                id: "tasks.start_file".into(),
-                params: serde_json::json!({ "path": path.to_string_lossy() }),
-            },
-            origin: Origin::Ui,
-            stamp: None,
-        });
+        // The run's own tasks, or the default task settings' ones without the annotation (nobody is there to annotate)
+        let tasks = match shot.after_capture {
+            Some(bits) => RunTasks::Own(bits),
+            None => RunTasks::Default { annotate: false },
+        };
+        self.uploads.push_run(image, tasks);
         Ok(())
     }
 }
@@ -143,14 +125,10 @@ pub fn install_auto_capture(
     log: &Arc<Logger>,
     screens: Arc<dyn ScreenServices>,
     late: &LateShotSink,
-    folder: PathBuf,
+    uploads: EditorUploads,
 ) {
     let sender = shell.sender();
-    late.set(Arc::new(FileShotSink::new(
-        sender.clone(),
-        folder,
-        Arc::clone(log),
-    )));
+    late.set(Arc::new(ImageShotSink::new(uploads)));
     let picker = Arc::new(OverlayPicker { screens, sender });
     // A strings file that does not parse is a build error of the crate, logged here
     if shell

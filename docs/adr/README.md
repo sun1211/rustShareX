@@ -37,3 +37,4 @@ ADR is drafted by its spike and accepted by the owner before the cards that depe
 | 0020 | ONNX runtime (`ort`, load-dynamic) and ScreenCaptureKit system audio dependencies (macOS) | ADR 0014, plan 08 Q1 | Proposed | D5 |
 | 0021 | Password cipher of settings backups (`aes-gcm`, `scrypt`, format of `$TS`) | plan 08 Q2 | Proposed | R-17 |
 | 0022 | Platform trait for the macOS menu bar and Dock menu (`AppMenus`) | plan 08 Q6 | Proposed | R-19 |
+| 0023 | A run's effective task settings travel with its task | v4/03 FR-21 | Proposed | FR-21 |

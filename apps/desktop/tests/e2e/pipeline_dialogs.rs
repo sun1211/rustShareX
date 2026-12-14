@@ -895,6 +895,56 @@ fn opens_after_a_successful_upload_title_names_the_file_not_topmost_minimum_760_
     });
 }
 
+/// Covers: [S-PIPE-03][F-TASK-27] with `AutoCloseAfterUploadForm` on, the after-upload window closes by itself a minute after it opened
+/// Ported: `$TS` `upload-windows.test.tsx` "closes by itself after 60 s only with AutoCloseAfterUploadForm" (Original: `_closeTimer`).
+/// Was red until fixed: the Rust window had no timer, so it stayed open until the user closed it.
+#[test]
+fn the_after_upload_window_closes_by_itself_after_a_minute_when_the_task_asks() {
+    run_alone("after_upload_auto_close", |s| {
+        // 1. The task's Advanced setting is on, and an upload opens the window
+        set_application(
+            &mut s.client,
+            &[(
+                "DefaultTaskSettings.AdvancedSettings.AutoCloseAfterUploadForm",
+                json!(true),
+            )],
+        )?;
+        upload_and_open(s)?;
+        // 2. Nobody closes it: it is gone within a minute and a few seconds
+        wait_for(
+            Duration::from_secs(75),
+            "the after-upload window to close by itself",
+            || window_of(s, "after-upload").is_none().then_some(()),
+        )
+    });
+}
+
+/// Covers: [S-PIPE-03][F-TASK-27] with `AutoCloseAfterUploadForm` off (the default), the window stays open past a minute
+/// Ported: `$TS` `upload-windows.test.tsx` (the same case, the `autoClose: false` side).
+#[test]
+fn the_after_upload_window_stays_open_past_a_minute_when_the_task_does_not_ask() {
+    run_alone("after_upload_stays_open", |s| {
+        // 1. A default upload opens the window
+        upload_and_open(s)?;
+        // 2. A minute and a few seconds later it is still there; checked every second so an early close is not missed
+        let started = std::time::Instant::now();
+        // One look per second until the minute and the margin have passed
+        while started.elapsed() < Duration::from_secs(65) {
+            // Closed by itself: the failure of this test
+            if window_of(s, "after-upload").is_none() {
+                return Err(format!(
+                    "the window closed by itself after {:?}",
+                    started.elapsed()
+                ));
+            }
+            std::thread::sleep(Duration::from_secs(1));
+        }
+        // 3. The user closes it
+        click_in(s, "after-upload", "s-pipe-afterupload-close")?;
+        Ok(())
+    });
+}
+
 /// The ids of the format rows of the after-upload window, top to bottom.
 fn format_rows(tree: &Value) -> Vec<String> {
     let mut rows: Vec<(f64, String)> = tree["nodes"]

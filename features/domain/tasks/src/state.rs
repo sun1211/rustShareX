@@ -108,6 +108,8 @@ pub struct UploadUi {
     pub prompt_offer_dont_show: bool,
     /// The task whose response window is open.
     pub response_task: Option<u64>,
+    /// The drag-and-drop upload window is asked for: the `DragDropUpload` job sets it, Esc on the window clears it.
+    pub drop_window: bool,
 }
 
 /// The queue and what the feature last did.
@@ -132,6 +134,8 @@ pub struct TasksState {
     pub history_save_tasks: bool,
     /// Save only tasks with a URL (setting).
     pub history_check_url: bool,
+    /// The `Drop*` members of the application settings, which the drop window follows.
+    pub drop_window: crate::drop_window::DropWindowSettings,
 }
 
 /// A task was added.

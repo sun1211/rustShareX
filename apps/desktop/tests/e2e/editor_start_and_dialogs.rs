@@ -461,6 +461,102 @@ fn with_showinsertimagedialog_off_the_picture_goes_to_the_centre_without_asking(
     });
 }
 
+/// Drops files on the editor window, as the OS reports them.
+fn drop_on_editor(s: &mut Session, paths: &[&std::path::Path]) -> Result<(), String> {
+    let paths: Vec<String> = paths.iter().map(|p| p.to_string_lossy().into_owned()).collect();
+    s.client
+        .call("ui.dropFiles", json!({ "paths": paths, "viewport": "editor" }))
+        .map(|_| ())
+}
+
+/// Covers: [F-ED-02][S-ED-02] FR-60 / v4/03 M-2: a picture dropped on the start screen opens it without binding its file (Save
+/// asks for a new one, it is not a recent file); a dropped text file changes nothing
+/// Spec: `$TS editor-session-window.tsx:355-366`.
+#[test]
+fn a_picture_dropped_on_the_start_screen_opens_without_binding_its_file() {
+    run(APP, |s| {
+        open_start(&mut s.client)?;
+        let notes = inputs(s).join("notes.txt");
+        std::fs::create_dir_all(inputs(s)).map_err(|e| e.to_string())?;
+        std::fs::write(&notes, b"not a picture").map_err(|e| e.to_string())?;
+        // A text file is no picture: the start screen stays
+        drop_on_editor(s, &[&notes])?;
+        std::thread::sleep(Duration::from_millis(500));
+        check(probe(&mut s.client)?["hasPicture"] != true, || {
+            "a text file opened".into()
+        })?;
+        check(ids(&mut s.client).iter().any(|i| i == "editor-start"), || {
+            "start screen gone".into()
+        })?;
+        // A picture opens
+        let picture = inputs(s).join("dropped.png");
+        write_png(&picture, 200, 120, [128, 128, 128, 255])?;
+        drop_on_editor(s, &[&notes, &picture])?;
+        let state = wait_probe(&mut s.client, "the dropped picture", |p| {
+            p["hasPicture"] == true && num(p, "width") as u32 == 200 && num(p, "height") as u32 == 120
+        })?;
+        // Nothing is bound to its file, and it is not a recent file
+        check(state["file"].is_null(), || format!("file {}", state["file"]))?;
+        check(state["recentFiles"].as_array().is_some_and(Vec::is_empty), || {
+            format!("recent {}", state["recentFiles"])
+        })?;
+        wait_no_id(&mut s.client, "editor-start")
+    });
+}
+
+/// Covers: [F-ED-15][S-ED-05] FR-60: a picture dropped on an open editor asks where to put it; the centre places it as an image
+/// object and keeps the canvas
+/// Spec: `$TS editor-session-window.tsx:367-369` (the dialog asks about the first dropped picture).
+#[test]
+fn a_picture_dropped_on_an_open_editor_asks_where_to_put_it() {
+    run(APP, |s| {
+        open_start(&mut s.client)?;
+        open_picture(s, "base.png", 400, 300)?;
+        // A picture to drop on it
+        let incoming = inputs(s).join("dropped-in.png");
+        write_png(&incoming, 100, 50, [128, 128, 128, 255])?;
+        drop_on_editor(s, &[&incoming])?;
+        // The placement dialog names the incoming size; nothing is placed before the answer
+        wait_id(&mut s.client, "s-ed-05")?;
+        wait_text(&mut s.client, "Incoming image: 100 x 50px")?;
+        check(annotations(&probe(&mut s.client)?).is_empty(), || {
+            "placed before the answer".into()
+        })?;
+        // The centre places it
+        click_ed(&mut s.client, "insert-center")?;
+        let state = wait_probe(&mut s.client, "the image placed", |p| annotations(p).len() == 1)?;
+        check(
+            num(&state, "width") as u32 == 400 && num(&state, "height") as u32 == 300,
+            || "the canvas changed".into(),
+        )?;
+        // The editor says so
+        wait_text(&mut s.client, "Image inserted.").map(|_| ())
+    });
+}
+
+/// Covers: [F-ED-15][S-ED-05] FR-60: with ShowInsertImageDialog off every dropped picture goes to the centre without asking
+#[test]
+fn with_showinsertimagedialog_off_dropped_pictures_go_to_the_centre_without_asking() {
+    run(APP, |s| {
+        set_setting(
+            &mut s.client,
+            "DefaultTaskSettings.ToolsSettings.ImageEditorOptions.ShowInsertImageDialog",
+            json!(false),
+        )?;
+        open_start(&mut s.client)?;
+        open_picture(s, "base.png", 400, 300)?;
+        let (first, second) = (inputs(s).join("one.png"), inputs(s).join("two.png"));
+        write_png(&first, 60, 60, [128, 128, 128, 255])?;
+        write_png(&second, 30, 20, [200, 100, 50, 255])?;
+        drop_on_editor(s, &[&first, &second])?;
+        // Both went in, and no dialog opened
+        wait_probe(&mut s.client, "two images placed", |p| annotations(p).len() == 2)?;
+        check(!ids(&mut s.client).iter().any(|i| i == "s-ed-05"), || {
+            "the dialog opened".into()
+        })
+    });
+}
+
 /// Covers: [F-ED-14][S-ED-06] lists every emoji, narrows by group, shows the empty state for no match, and Cancel places nothing
 #[test]
 fn lists_every_emoji_narrows_by_group_shows_the_empty_state_for_no_match_and_cancel_places_nothing() {

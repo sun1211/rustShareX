@@ -87,14 +87,14 @@ pub fn external_url(link: sx_menu_model::ExternalLink) -> &'static str {
     }
 }
 
-/// The value at a dotted document path.
-fn at_path(root: &Value, path: &str) -> Option<Value> {
+/// The value at a dotted document path; only the member found is converted, never the whole document.
+fn at_path(root: &sx_sharex_json::Value, path: &str) -> Option<Value> {
     let mut node = root;
-    // Walk one key per segment; a missing key ends the lookup
+    // Walk one key per segment; a missing key, or a node that is no object, ends the lookup
     for key in path.split('.') {
-        node = node.get(key)?;
+        node = node.as_object()?.get(key)?;
     }
-    Some(node.clone())
+    serde_json::to_value(node).ok()
 }
 
 impl AppHost for DesktopHost {
@@ -128,8 +128,7 @@ impl AppHost for DesktopHost {
     fn setting(&self, view: &ReadView, path: &str) -> Option<Value> {
         let docs = view.get::<SettingsDocs>()?;
         // The document is the sharex-json value; plain JSON is what the windows read
-        let root = serde_json::to_value(&docs.application).ok()?;
-        at_path(&root, path)
+        at_path(&docs.application, path)
     }
 
     fn startup(&self) -> StartupState {
@@ -152,8 +151,13 @@ impl AppHost for DesktopHost {
     }
 
     fn open_log_file(&self) {
-        // The log folder is opened; the file name changes with the day
-        let _ = self.launcher.open_path(&self.personal.join("Logs"));
+        let folder = self.personal.join("Logs");
+        // The month's log file is what opens (`$TS` `openLogFile` launches the log file itself)
+        let file = folder.join(crate::logging::current_log_name());
+        // Before the first line of the month there is no file: the folder is the nearest thing to open
+        if self.launcher.open_path(&file).is_err() {
+            let _ = self.launcher.open_path(&folder);
+        }
     }
 
     fn open_app_folder(&self) {
@@ -188,8 +192,11 @@ mod tests {
     /// A dotted path reads nested keys; a missing key is `None`.
     #[test]
     fn a_dotted_path_reads_nested_keys() {
-        let root = serde_json::json!({ "ThemeOptions": { "Theme": "Dark" } });
+        let root =
+            sx_sharex_json::to_value(&serde_json::json!({ "ThemeOptions": { "Theme": "Dark" } })).unwrap();
         assert_eq!(at_path(&root, "ThemeOptions.Theme"), Some(Value::from("Dark")));
         assert_eq!(at_path(&root, "ThemeOptions.Missing"), None);
+        // A path through a value that is no object ends the lookup too
+        assert_eq!(at_path(&root, "ThemeOptions.Theme.Deeper"), None);
     }
 }

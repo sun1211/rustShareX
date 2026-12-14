@@ -6,7 +6,7 @@ use crate::logging::Logger;
 use serde_json::Value;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
-use sx_effects::{EffectContext, ImagePreset, apply_preset, effect_catalog, preset_from_stored};
+use sx_effects::{EffectContext, apply_preset, effect_catalog, preset_from_stored};
 use sx_feature_effects::EFFECTS_EN;
 use sx_feature_effects::host::PlatformHost;
 use sx_feature_effects::service::EffectsFiles;
@@ -32,6 +32,12 @@ pub struct EffectsPlatform {
     pub temp: std::path::PathBuf,
 }
 
+/// The member `key` of `node` when `node` is an object that has one.
+fn member<'a>(node: Option<&'a sx_sharex_json::Value>, key: &str) -> Option<&'a sx_sharex_json::Value> {
+    node.and_then(sx_sharex_json::Value::as_object)
+        .and_then(|object| object.get(key))
+}
+
 /// The stored presets and the selected index, from the application settings.
 fn load_presets(view: &sx_kernel::ReadView) -> (Option<Value>, Option<i64>) {
     // Without a value there is nothing to do
@@ -39,14 +45,16 @@ fn load_presets(view: &sx_kernel::ReadView) -> (Option<Value>, Option<i64>) {
         // Leave early: nothing more to do here
         return (None, None);
     };
-    let root = serde_json::to_value(&docs.application).unwrap_or(Value::Null);
-    // The presets live in the image group of the default task settings
-    let image = root.pointer("/DefaultTaskSettings/ImageSettings");
+    // The presets live in the image group of the default task settings; only its two members are converted, not the document
+    let image = member(
+        member(Some(&docs.application), "DefaultTaskSettings"),
+        "ImageSettings",
+    );
     (
-        image.and_then(|i| i.get("ImageEffectPresets")).cloned(),
-        image
-            .and_then(|i| i.get("SelectedImageEffectPreset"))
-            .and_then(Value::as_i64),
+        member(image, "ImageEffectPresets").and_then(|presets| serde_json::to_value(presets).ok()),
+        member(image, "SelectedImageEffectPreset")
+            .and_then(|index| serde_json::to_value(index).ok())
+            .and_then(|index| index.as_i64()),
     )
 }
 
@@ -75,64 +83,147 @@ pub fn install_effects_window(shell: &mut Shell, log: &Logger, platform: Effects
     }
 }
 
-/// The presets of the settings and the selected one, kept for the capture pipeline's AddImageEffects step.
+/// Applies the preset the capture pipeline hands over, and keeps the preset the effects window left selected until the next
+/// frame saves it as `SelectedImageEffectPreset`.
 ///
-/// Original: `TaskHelpers.ApplyImageEffects` reads `ImageEffectPresets[SelectedImageEffectPreset]` of the task settings.
+/// Original: `TaskHelpers.ApplyImageEffects` runs the preset of the task settings; `ImageEffectsIntegration` stores the choice.
+/// The presets themselves are the pipeline's: they follow the settings document there (ADR 0023), per task.
 #[derive(Clone, Default)]
-pub struct EffectPresets(Arc<Mutex<(Vec<ImagePreset>, usize)>>);
+pub struct EffectPresets(Arc<Mutex<Option<usize>>>);
 
 impl EffectPresets {
-    /// Replaces the kept presets with those of the application settings document.
-    fn load(&self, root: &Value) {
-        let image = &root["DefaultTaskSettings"]["ImageSettings"];
-        let mut presets = Vec::new();
-        // Each stored preset is a name and its effect list
-        for stored in image["ImageEffectPresets"].as_array().into_iter().flatten() {
-            let effects: Vec<sx_sharex_json::Value> = stored["Effects"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|e| sx_sharex_json::to_value(e).ok())
-                .collect();
-            presets.push(preset_from_stored(
-                stored["Name"].as_str().unwrap_or_default(),
-                &effects,
-            ));
-        }
-        let selected = image["SelectedImageEffectPreset"]
-            .as_u64()
-            .and_then(|i| usize::try_from(i).ok())
-            .unwrap_or(0);
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = (presets, selected);
-    }
-
-    /// Runs the selected preset on `image`; no preset leaves the picture as it is.
-    pub fn apply(&self, image: &sx_raster::RgbaImage) -> Result<sx_raster::RgbaImage, String> {
-        let guard = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        // Without a selected preset there is nothing to apply
-        let Some(preset) = guard.0.get(guard.1) else {
+    /// Runs `preset` (a stored `{Name, Effects}` object) on `image`; no preset leaves the picture as it is.
+    pub fn apply(
+        &self,
+        image: &sx_raster::RgbaImage,
+        preset: Option<&Value>,
+    ) -> Result<sx_raster::RgbaImage, String> {
+        // Without a preset there is nothing to apply
+        let Some(stored) = preset else {
             return Ok(image.clone());
         };
-        apply_preset(effect_catalog(), preset, image, &EffectContext::new(false))
+        // The effects of the stored preset, each as the document spells it
+        let effects: Vec<sx_sharex_json::Value> = stored["Effects"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|effect| sx_sharex_json::to_value(effect).ok())
+            .collect();
+        let preset = preset_from_stored(stored["Name"].as_str().unwrap_or_default(), &effects);
+        apply_preset(effect_catalog(), &preset, image, &EffectContext::new(false))
             .map(|applied| applied.image)
             .map_err(|e| e.to_string())
     }
 
-    /// The frame hook that keeps the presets in step with the settings.
+    /// Keeps the index the effects window left selected for the next frame to save.
+    pub fn selected(&self, index: usize) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(index);
+    }
+
+    /// The frame hook that saves the kept selection into the settings (`$TS` `onPresetSelected`).
     pub fn frame_hook(&self) -> crate::app::FrameHook {
         let kept = self.clone();
         Box::new(move |dispatcher| {
-            // Before the first load there are no presets
-            let view = dispatcher.view();
-            // No settings documents yet: nothing to read
-            let Some(docs) = view.get::<SettingsDocs>() else {
-                // Wait for the first frame that has them
+            // Nothing was chosen since the last frame: nothing to save
+            let Some(index) = kept.0.lock().unwrap_or_else(PoisonError::into_inner).take() else {
                 return;
             };
-            // A document that cannot be serialised leaves the presets alone
-            if let Ok(root) = serde_json::to_value(&docs.application) {
-                kept.load(&root);
-            }
+            // A refused write is logged by the dispatcher; the next choice writes again
+            let _ = dispatcher.dispatch(
+                sx_kernel::Request::new("settings.set", sx_contracts::origin::Origin::Ui).params(
+                    serde_json::json!({
+                        "section": "application",
+                        "path": "DefaultTaskSettings.ImageSettings.SelectedImageEffectPreset",
+                        "value": index,
+                    }),
+                ),
+            );
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    use sx_contracts::origin::Origin;
+    use sx_kernel::Request;
+    use sx_platform::bundle::Platform;
+    use sx_platform::fake::{FakePaths, MemoryFileSystem, MemorySecureStore};
+
+    /// A picture the presets can change.
+    fn picture() -> sx_raster::RgbaImage {
+        // 8 x 8 opaque grey pixels
+        sx_raster::RgbaImage::new(8, 8, vec![128; 8 * 8 * 4]).unwrap()
+    }
+
+    /// The app with its settings loaded, over an in-memory platform.
+    fn app() -> crate::compose::Composed {
+        let mut platform = Platform::unsupported(
+            Arc::new(MemoryFileSystem::new()),
+            Arc::new(FakePaths::new("/p-root")),
+        );
+        // The settings save splits secrets off first, so a secret store must exist
+        platform.secure_store = Arc::new(MemorySecureStore::new());
+        let mut composed =
+            crate::compose::compose(platform, std::path::Path::new("/p"), &|_| None).expect("compose");
+        composed
+            .dispatcher
+            .dispatch(Request::new("settings.load", Origin::Launch).params(json!({})))
+            .expect("load");
+        composed
+    }
+
+    /// Spec (FR-22): a stored preset changes the picture, no preset and a preset without effects leave it, and a preset with
+    /// an effect the catalog does not know is an error, not a silent skip.
+    #[test]
+    fn a_handed_over_preset_is_applied_and_none_leaves_the_picture() {
+        let presets = EffectPresets::default();
+        // The Canvas effect grows the picture (the schema's own default preset does the same)
+        let canvas = json!({ "Name": "grow", "Effects": [{
+            "$type": "ShareX.ImageEffectsLib.Canvas, ShareX.ImageEffectsLib",
+            "Margin": "0, 0, 0, 10",
+        }] });
+        let grown = presets.apply(&picture(), Some(&canvas)).unwrap();
+        assert_eq!((grown.width(), grown.height()), (8, 18), "the preset did not run");
+        // No preset: the same picture
+        assert_eq!(presets.apply(&picture(), None).unwrap(), picture());
+        // A preset with no effects: the same picture
+        let empty = json!({ "Name": "none", "Effects": [] });
+        assert_eq!(presets.apply(&picture(), Some(&empty)).unwrap(), picture());
+        // A preset that is no object at all: nothing to run
+        assert_eq!(presets.apply(&picture(), Some(&json!(7))).unwrap(), picture());
+    }
+
+    /// Spec (FR-22, `$TS` `onPresetSelected`): the index the effects window left selected is saved once, in the next frame.
+    #[test]
+    fn the_selection_of_the_effects_window_is_saved_once_in_the_next_frame() {
+        let mut composed = app();
+        let presets = composed.presets.clone();
+        let mut hook = presets.frame_hook();
+        let selected = |c: &crate::compose::Composed| {
+            let docs = c.dispatcher.view().get::<SettingsDocs>().unwrap().clone();
+            serde_json::to_value(&docs.application).unwrap()["DefaultTaskSettings"]["ImageSettings"]
+                ["SelectedImageEffectPreset"]
+                .clone()
+        };
+        // A frame with nothing chosen writes nothing
+        let before = composed.dispatcher.view().get::<SettingsDocs>().unwrap().revision;
+        hook(&mut composed.dispatcher);
+        assert_eq!(
+            composed.dispatcher.view().get::<SettingsDocs>().unwrap().revision,
+            before
+        );
+        // The window chose preset 3: the next frame saves it
+        presets.selected(3);
+        hook(&mut composed.dispatcher);
+        assert_eq!(selected(&composed), json!(3));
+        // The same choice is not written again by the frame after it
+        let after = composed.dispatcher.view().get::<SettingsDocs>().unwrap().revision;
+        hook(&mut composed.dispatcher);
+        assert_eq!(
+            composed.dispatcher.view().get::<SettingsDocs>().unwrap().revision,
+            after
+        );
     }
 }

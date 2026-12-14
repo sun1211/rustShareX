@@ -26,6 +26,8 @@ pub const VERSION: &str = "17.0.0";
 
 /// Everything `main` needs after composition.
 pub struct Composed {
+    /// The options the tools keep in the settings document; their frame hooks are the app's to install.
+    pub tool_options: crate::tool_options::ToolOptions,
     /// The ready dispatcher (no start-up command has run yet).
     pub dispatcher: Dispatcher,
     /// The platform bundle, for the single-instance guard and the tray.
@@ -293,27 +295,38 @@ pub fn compose_in(
     let region: Arc<dyn sx_feature_tools_data::ocr::real::RegionPng> = Arc::new(
         crate::region_source::DesktopRegion::new(&platform, Arc::clone(&overlay)),
     );
+    // One late-bound inbox sender for the app: the toolbar's jobs and the tools' messages post through it once the shell exists
+    let late = Arc::new(crate::toolbar_host::LateSender::default());
+    // What the OCR, data and screen tools say to the user becomes a toast
+    let tips = Arc::new(crate::tip_sink::TipSink::new(Arc::clone(&late)));
+    let say = |tips: &Arc<crate::tip_sink::TipSink>| {
+        let tips = Arc::clone(tips);
+        Box::new(move |message: &str| tips.say(message)) as Box<dyn Fn(&str) + Send + Sync>
+    };
     // The OCR, QR and image tool hosts exist before the pipeline: its after-capture steps open their windows too (R-12)
     // The OCR edge: packs live in the personal Tessdata folder; regions come from the overlay
     let ocr = sx_feature_tools_data::OcrHub::new();
+    let tool_options = crate::tool_options::ToolOptions::new();
     let ocr_io = sx_feature_tools_data::ocr::real::PlatformOcrIo::new(
         &platform,
         &personal.join("Tessdata").to_string_lossy(),
         Arc::clone(&region),
-        // Silent-mode messages have no toast yet (listed in the R9-01 handoff)
-        Box::new(|_message| {}),
-    );
+        say(&tips),
+    )
+    // The OCR window's choices are kept in the settings document, so they survive a restart
+    .with_options(Arc::new(tool_options.ocr.clone()));
     let ocr = sx_feature_tools_data::OcrHost::new(ocr, Arc::new(ocr_io));
     // The QR, hash, metadata and indexer tools: generated files for upload go to the personal Tools folder
     let data_tools = sx_feature_tools_data::data_tools::real::platform_tools(
         &platform,
         personal.join("Tools"),
         Arc::clone(&region),
-        // Silent-mode messages have no toast yet (listed in the R9-04 handoff)
-        Box::new(|_message| {}),
-    );
+        say(&tips),
+    )
+    // The indexer's options are kept in the settings document: the window, the IndexFolder job and folder uploads share them
+    .with_indexer_store(Arc::new(tool_options.indexer.clone()));
     // The image tools host: Models folder and provider access over the platform
-    let image_tools = crate::image_tools_host::build(&platform, personal, sandbox, region);
+    let image_tools = crate::image_tools_host::build(&platform, personal, sandbox, (region, &tool_options));
     // The "Perform actions" step runs the user's programs over the platform's files and processes
     tasks
         .register_pipeline(Arc::new(
@@ -351,6 +364,8 @@ pub fn compose_in(
     uploads.configure(crate::upload_host::default_upload_settings());
     let pipeline = tasks.pipeline();
     pipeline.configure(pipeline_settings(personal));
+    // The tips follow the toast settings the pipeline holds
+    tips.attach(Arc::clone(&pipeline));
     // The editor's Upload button queues its picture here; the editor frame hook starts the task
     let editor_uploads = crate::editor_host::EditorUploads::new(Arc::clone(&pipeline));
     config.tasks = Some(tasks);
@@ -382,20 +397,38 @@ pub fn compose_in(
         crate::window_tool_host::OverlayWindowPicker::new(&platform, Arc::clone(&overlay)),
     );
     // The window, clipboard and network tools; the inspect pick goes through the overlay
-    let screen_tools = sx_feature_tools_screen::real::platform_host(&platform, Box::new(|_text| {}))
-        .with_system(sx_feature_tools_screen::system::real::platform_system(
-            &platform,
-            Arc::new(window_options.clone()),
-            Some(picker),
-            personal.join("Logs"),
-        ));
+    let screen_tools = sx_feature_tools_screen::real::platform_host_with(
+        &platform,
+        say(&tips),
+        // The picker and the highlighter read the options of the settings document each time they start
+        sx_feature_tools_screen::real::ScreenOptions {
+            picker: Some({
+                let options = tool_options.picker.clone();
+                Arc::new(move || options.get())
+            }),
+            highlighter: Some({
+                let options = tool_options.highlighter.clone();
+                Arc::new(move || options.get())
+            }),
+        },
+    )
+    .with_system(sx_feature_tools_screen::system::real::platform_system(
+        &platform,
+        Arc::new(window_options.clone()),
+        Some(picker),
+        personal.join("Logs"),
+    ));
     // The recorder's windows and questions meet in one hub; its region pick goes through the overlay
     let recorder = sx_feature_recording::hub::RecorderHub::new(Arc::new(
         crate::recorder_host::DesktopScreens::new(&platform, Arc::clone(&overlay)),
     ));
     let scrolling = sx_feature_scrolling::ScrollingSignal::new();
     // The actions toolbar and print windows over the platform's displays
-    let toolbar = crate::toolbar_host::build(Arc::clone(&platform.displays), Arc::clone(&platform.printer));
+    let toolbar = crate::toolbar_host::build(
+        Arc::clone(&platform.displays),
+        Arc::clone(&platform.printer),
+        late,
+    );
     // The watch folders post into the kernel once the shell connects the inbox
     let watch_folders = sx_feature_watch_folders::WatchFolders::new(
         &platform,
@@ -455,6 +488,7 @@ pub fn compose_in(
         ocr,
         data_tools,
         image_tools,
+        tool_options,
         toolbar,
         screen_tools,
         window_options,

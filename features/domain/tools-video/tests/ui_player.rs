@@ -198,3 +198,57 @@ fn keys_open_mute_change_the_volume_and_toggle_fullscreen() {
     assert_eq!(label(&h, "vp-mute"), "Unmute");
     assert_eq!(label(&h, "vp-fullscreen"), "Exit fullscreen");
 }
+
+/// A file the OS drops on the window, known by its path only.
+#[derive(Debug)]
+struct Dropped(std::path::PathBuf);
+
+impl egui::DroppedFile for Dropped {
+    fn path(&self) -> &std::path::Path {
+        &self.0
+    }
+
+    fn bytes(&self) -> Result<Vec<u8>, String> {
+        // The player reads the path, never the bytes the OS offers
+        Ok(Vec::new())
+    }
+}
+
+/// The paths of the `video_player.open` commands asked so far.
+fn opened_paths(h: &Harness<'_, Rig>) -> Vec<String> {
+    h.state()
+        .cmds
+        .iter()
+        .filter(|c| c.id == "video_player.open")
+        .filter_map(|c| c.params["path"].as_str().map(str::to_owned))
+        .collect()
+}
+
+/// Covers: [F-T-21][S-TOOL-17] FR-60 / v4/03 M-2: a file dropped on the player opens like Open file, without asking the picker;
+/// of several files the first one plays, also while another video is open
+/// Spec: `$TS video-player-window.tsx:103-108` (`onDrop` opens the first dropped path).
+#[test]
+fn a_dropped_file_opens_like_open_file_and_the_first_of_several_plays() {
+    let mut h = window(PlayerState::default());
+    // Nothing dropped yet: nothing opened
+    assert!(opened_paths(&h).is_empty());
+    // Two files land on the empty window
+    for path in ["/v/dropped.mkv", "/v/second.mp4"] {
+        h.input_mut().dropped_files.push(Arc::new(Dropped(path.into())));
+    }
+    h.step();
+    h.step();
+    // The first one opens once (the drop is one event, not repeated every frame), and the picker was not asked
+    assert_eq!(opened_paths(&h), vec!["/v/dropped.mkv".to_owned()]);
+    assert!(h.state().host.calls.lock().unwrap().is_empty());
+    // With a video open, another drop replaces it
+    h.state_mut().state = opened();
+    h.input_mut()
+        .dropped_files
+        .push(Arc::new(Dropped("/v/other.mp4".into())));
+    h.step();
+    assert_eq!(
+        opened_paths(&h),
+        vec!["/v/dropped.mkv".to_owned(), "/v/other.mp4".to_owned()]
+    );
+}

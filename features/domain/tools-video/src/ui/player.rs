@@ -123,6 +123,19 @@ fn get_key_commands(pressed: &Pressed, host: &dyn VideoHost) -> Vec<VideoCmd> {
     out
 }
 
+/// The command of a file dropped on the window: the first path opens like Open file (Original: the window's drop handler); a
+/// drop without a path (text, a link) asks for nothing.
+fn get_drop_commands(dropped: &[std::path::PathBuf]) -> Vec<VideoCmd> {
+    // Only the first dropped file plays
+    match dropped.first() {
+        Some(path) => vec![VideoCmd::new(
+            "video_player.open",
+            json!({ "path": path.to_string_lossy() }),
+        )],
+        None => Vec::new(),
+    }
+}
+
 /// Playback and the length probe need frames without input; an idle player lets the app settle.
 fn schedule_repaint(ctx: &egui::Context, state: &PlayerState) {
     // Only a moving or loading player repaints on its own
@@ -409,6 +422,15 @@ pub fn render_window(
     let pressed = ui.input(read_pressed);
     let dt = f64::from(ui.input(|i| i.unstable_dt));
     let mut out = get_key_commands(&pressed, host);
+    // A file dropped on the window opens like the Open button
+    let dropped: Vec<std::path::PathBuf> = ui.input(|i| {
+        i.raw
+            .dropped_files
+            .iter()
+            .map(|f| f.path().to_path_buf())
+            .collect()
+    });
+    out.extend(get_drop_commands(&dropped));
     out.extend(get_tick_commands(dt, form, state));
     update_decoder(form, state, host, ui.ctx().clone(), &mut out);
     ui.vertical(|ui| {

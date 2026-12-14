@@ -95,3 +95,35 @@ fn the_capture_blob_is_released_once_the_pipeline_holds_the_pixels() {
     // The picture was saved and no blob of the capture stays in the store.
     assert_eq!(app.k.view().blob_count(), 0);
 }
+
+/// Covers: [F-CAP-01] [F-PIPE-01] [FS-05-01] FR-21 (ADR 0023, `$TS` `capture-service.ts:426`): a workflow that owns its image
+/// settings saves in its own format, and a run without a workflow of its own saves by the defaults, through the whole chain:
+/// `jobs.run` resolves the workflow's sections, the capture carries them on the event, the task is saved by them.
+#[test]
+fn a_workflow_with_its_own_image_format_saves_in_that_format_and_a_default_run_does_not() {
+    let (p, fakes) = platform();
+    let mut app = app_on(p, shots(F::SAVE_IMAGE_TO_FILE));
+    // The workflow owns its image settings (JPEG) and its after-capture job; everything else comes from the defaults
+    print_screen_with(
+        &mut app,
+        json!({
+            "UseDefaultAfterCaptureJob": false,
+            "AfterCaptureJob": "SaveImageToFile",
+            "UseDefaultImageSettings": false,
+            "ImageSettings": { "ImageFormat": "JPEG" },
+        }),
+    );
+    // A hotkey without a workflow of its own: the defaults, saved as PNG
+    app.k
+        .dispatch_as(Origin::Hotkey, "jobs.run", json!({ "job": "PrintScreen" }))
+        .unwrap();
+    app.k.settle().unwrap();
+    let jpg = fakes.fs.read(Path::new("/shots/shot.jpg")).unwrap();
+    assert_eq!(jpg[..3], [0xFF, 0xD8, 0xFF], "the workflow's file must be a JPEG");
+    let png = fakes.fs.read(Path::new("/shots/shot.png")).unwrap();
+    assert_eq!(
+        png[..8],
+        [137, 80, 78, 71, 13, 10, 26, 10],
+        "the default run keeps the PNG"
+    );
+}

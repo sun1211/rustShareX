@@ -194,6 +194,8 @@ impl CaptureFlow {
                 metadata: executed.metadata,
             }),
             error: None,
+            // The job that ran the flow attaches the run's settings
+            task_settings: None,
         }
     }
 
@@ -238,11 +240,15 @@ impl CaptureFlow {
             return Outcome {
                 shot: None,
                 error: Some(ERROR_PERMISSION),
+                // The job that ran the flow attaches the run's settings
+                task_settings: None,
             };
         }
         Outcome {
             shot: None,
             error: Some(ERROR_CAPTURE),
+            // The job that ran the flow attaches the run's settings
+            task_settings: None,
         }
     }
 

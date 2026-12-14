@@ -8,12 +8,13 @@
 use super::events::{Answer, answer_intent, dont_show_intent, is_decision, skip_upload_intent};
 use super::logic::{QuickPreset, exists_view_of};
 use super::model::{
-    AfterCaptureView, BeforeUploadView, FileExistsView, UploadConfirmKind, UploadConfirmView,
+    AfterCaptureView, BeforeUploadView, EffectsView, FileExistsView, UploadConfirmKind, UploadConfirmView,
 };
 use super::render::{
-    Draw, show_after_capture, show_before_upload, show_file_exists, show_quick_task, show_upload_confirm,
+    Draw, show_after_capture, show_before_upload, show_effects_choice, show_file_exists, show_quick_task,
+    show_upload_confirm,
 };
-use super::state::{AfterCaptureState, BeforeUploadState, ConfirmState, FileExistsState};
+use super::state::{AfterCaptureState, BeforeUploadState, ConfirmState, EffectsState, FileExistsState};
 use super::upload_shell::send_title;
 use crate::model::{AwaitKind, TaskRecord};
 use crate::queue::awaiting;
@@ -28,6 +29,7 @@ enum Open {
     Quick(Vec<QuickPreset>),
     After(AfterCaptureView, AfterCaptureState),
     Before(BeforeUploadView, BeforeUploadState),
+    Effects(EffectsView, EffectsState),
     Exists(FileExistsView, FileExistsState),
     Confirm(UploadConfirmView, ConfirmState),
 }
@@ -39,11 +41,12 @@ pub struct PipelineWindow {
     answered: Option<u64>,
 }
 
-/// The windows of this module and the question each one shows (the effects choice has no question in the queue yet).
-const QUESTIONS: [(ViewportKind, AwaitKind); 5] = [
+/// The windows of this module and the question each one shows.
+const QUESTIONS: [(ViewportKind, AwaitKind); 6] = [
     (ViewportKind::QuickTaskMenu, AwaitKind::QuickTask),
     (ViewportKind::AfterCapture, AwaitKind::AfterCapture),
     (ViewportKind::BeforeUpload, AwaitKind::BeforeUpload),
+    (ViewportKind::ImageEffectsChoice, AwaitKind::EffectsChoice),
     (ViewportKind::FileExists, AwaitKind::FileExists),
     (ViewportKind::UploadConfirm, AwaitKind::Confirm),
 ];
@@ -81,6 +84,7 @@ fn open_of(kind: ViewportKind, record: &TaskRecord) -> Option<Open> {
         )),
         AwaitKind::AfterCapture => Some(after_open(&dialog, record)),
         AwaitKind::BeforeUpload => Some(before_open(&dialog, record)),
+        AwaitKind::EffectsChoice => Some(effects_open(&dialog)),
         AwaitKind::FileExists => {
             let view = exists_view_of(record.question.as_deref().unwrap_or(&record.file_name));
             let state = FileExistsState::new(&view);
@@ -118,6 +122,16 @@ fn before_open(dialog: &Value, record: &TaskRecord) -> Open {
     Open::Before(view, state)
 }
 
+/// The effects dialog; a payload without presets lists none (the window says so) and starts on the first.
+fn effects_open(dialog: &Value) -> Open {
+    let view = serde_json::from_value(dialog.clone()).unwrap_or(EffectsView {
+        presets: Vec::new(),
+        selected: 0,
+    });
+    let state = EffectsState::new(&view);
+    Open::Effects(view, state)
+}
+
 /// The confirmation dialog, when the payload says which.
 fn confirm_open(dialog: &Value) -> Option<Open> {
     let view: UploadConfirmView = serde_json::from_value(dialog.clone()).ok()?;
@@ -146,10 +160,14 @@ impl PipelineWindow {
 }
 
 impl PipelineWindow {
-    /// The request `answer` stands for; the before-upload window's Cancel skips the upload instead of stopping the task.
+    /// The request `answer` stands for; the before-upload window's Cancel skips the upload instead of stopping the task, and
+    /// the effects window's Cancel keeps the preset it opened on (`$TS` `chooseImageEffects`: closing keeps the selection).
     fn intent_of(&self, task: u64, path: &str, answer: &Answer) -> Option<sx_shell::intents::Intent> {
         match (&self.shown, answer) {
             (Some((_, Open::Before(..))), Answer::Cancel) => Some(skip_upload_intent(task)),
+            (Some((_, Open::Effects(view, _))), Answer::Cancel) => {
+                answer_intent(task, path, &Answer::Effects(view.selected))
+            }
             _ => answer_intent(task, path, answer),
         }
     }
@@ -212,6 +230,7 @@ impl WindowContent for PipelineWindow {
 fn title_key_of(open: &Open) -> Option<&'static str> {
     match open {
         Open::Before(..) => Some("pipe.before.title"),
+        Open::Effects(..) => Some("pipe.effects.title"),
         // The two confirmations have a title each (S-PIPE-05, S-PIPE-06)
         Open::Confirm(view, _) => Some(match view.kind {
             UploadConfirmKind::LargeFile => "pipe.confirm.large.title",
@@ -227,6 +246,7 @@ fn show_open(ui: &mut egui::Ui, draw: &Draw<'_>, open: &mut Open) -> Option<supe
         Open::Quick(presets) => show_quick_task(ui, draw, presets),
         Open::After(view, state) => show_after_capture(ui, draw, view, state),
         Open::Before(view, state) => show_before_upload(ui, draw, view, state),
+        Open::Effects(view, state) => show_effects_choice(ui, draw, view, state),
         Open::Exists(view, state) => show_file_exists(ui, draw, view, state),
         Open::Confirm(view, state) => show_upload_confirm(ui, draw, view, state),
     }

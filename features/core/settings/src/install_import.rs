@@ -428,6 +428,8 @@ impl Command for ImportInstall {
                             // The imported document replaces the one of its kind.
                             if kind == Kind::Application {
                                 docs.application = value;
+                                // Readers of the application document look again
+                                docs.revision += 1;
                             } else {
                                 docs.hotkeys = value;
                             }

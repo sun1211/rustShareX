@@ -11,4 +11,5 @@ pub mod window;
 
 pub use crate::NOTIFICATIONS_EN;
 pub use events::Action;
+pub use logic::WorkArea;
 pub use window::ToastWindow;

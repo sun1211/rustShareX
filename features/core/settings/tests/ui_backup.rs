@@ -214,3 +214,34 @@ fn the_settings_buttons_open_their_dialogs_and_restart_now_restarts() {
     // 3. A button the window owns itself sends nothing
     assert!(action_intent(&Action::Navigate("proxy".to_owned())).is_none());
 }
+
+/// Ported: "Edit quick task menu…, Image print settings… and Install dev build… run their commands"
+/// (`$TS` `application-settings.tsx` `runCommand`: `quickTasks.openEditor`, `print.editSettings`,
+/// `settingsWindow.installDevBuild` = `checkNow("Dev")`)
+/// Covers: [F-APP-19]
+#[test]
+fn the_quick_task_print_and_dev_build_buttons_run_their_commands() {
+    use sx_feature_settings::ui::events::{Action, action_intent};
+    // 1. Each button leaves the window as the command its `$TS` handler calls, with the params that command reads
+    for (button, command, params) in [
+        ("edit-quick-task-menu", "quick_tasks.open_editor", "{}"),
+        ("print-settings", "print.edit_settings", "{}"),
+        // The dev button is a manual check on the Dev feed whatever channel is chosen
+        (
+            "install-dev-build",
+            "update.check",
+            r#"{"channel":"Dev","manual":true}"#,
+        ),
+    ] {
+        // A button that maps to nothing is a dummy: this unwrap is the red check
+        let intent = action_intent(&Action::Run(button)).unwrap_or_else(|| panic!("{button} sends nothing"));
+        let shown = format!("{intent:?}");
+        assert!(shown.contains(command), "{button}: {shown}");
+        // The params are compared as JSON so key order cannot matter
+        let want: serde_json::Value = serde_json::from_str(params).unwrap();
+        assert!(
+            shown.contains(&want.to_string()) || shown.contains(&format!("{want:?}")),
+            "{button} params: {shown}"
+        );
+    }
+}

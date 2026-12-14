@@ -53,6 +53,13 @@ impl Recording {
         Self { deps, recording }
     }
 
+    /// Lists devices from `source` instead of asking FFmpeg (a test, a host with a native listing).
+    #[must_use]
+    pub fn with_listing_source(self, source: Arc<dyn devices::DeviceListingSource>) -> Self {
+        self.recording.set_listing_source(source);
+        self
+    }
+
     /// The recorder, for the UI that shows its state and sends it the bar's buttons.
     pub fn recorder(&self) -> Arc<recorder::Recorder> {
         Arc::clone(&self.recording.recorder)

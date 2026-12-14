@@ -10,7 +10,8 @@ use sx_contracts::ids::TaskId;
 use sx_feature_tasks::TASKS_EN;
 use sx_feature_tasks::model::{ResultInfo, TaskRecord, TaskState};
 use sx_feature_tasks::ui::after_upload::{
-    AfterUploadAnswer, AfterUploadState, AfterUploadView, show_after_upload, view_of,
+    AFTER_UPLOAD_AUTO_CLOSE_SECS, AfterUploadAnswer, AfterUploadState, AfterUploadView, auto_close_due,
+    show_after_upload, view_of,
 };
 use sx_feature_tasks::ui::render::Draw;
 use sx_kernel::i18n::{I18n, KERNEL_EN};
@@ -232,4 +233,34 @@ fn a_task_without_a_file_shows_the_empty_preview() {
     h.run();
     assert!(h.query_by_label("No image preview available").is_some());
     assert!(h.get_by_label("Open file").accesskit_node().is_disabled());
+}
+
+/// Covers: [S-PIPE-03][F-TASK-27] the window closes by itself 60 s after it opened, only when the task asks (`AutoCloseAfterUploadForm`)
+/// Ported: `$TS` `upload-windows-service.test.ts` "autoClose follows the task's AutoCloseAfterUploadForm" and
+/// `upload-windows.test.tsx` "closes by itself after 60 s only with AutoCloseAfterUploadForm" (Original: `_closeTimer`).
+#[test]
+fn the_window_closes_itself_after_a_minute_only_when_the_task_asks() {
+    // 1. The view carries what the task's settings said
+    let mut asked = record("https://i/a.png", None);
+    asked.result.auto_close_window = true;
+    assert!(view_of(&asked).auto_close);
+    assert!(!view_of(&record("https://i/a.png", None)).auto_close);
+    // 2. The minute is 60 s; the check is by the second the window has been open
+    assert_eq!(AFTER_UPLOAD_AUTO_CLOSE_SECS, 60.0);
+    // One row per (task asks, seconds open) with what the window does: a boundary on each side of the minute
+    for (asks, open_for, due) in [
+        (true, 0.0, false),
+        (true, 59.0, false),
+        (true, 59.99, false),
+        (true, 60.0, true),
+        (true, 3600.0, true),
+        (false, 60.0, false),
+        (false, 3600.0, false),
+    ] {
+        assert_eq!(
+            auto_close_due(asks, open_for),
+            due,
+            "asks={asks} open_for={open_for}"
+        );
+    }
 }

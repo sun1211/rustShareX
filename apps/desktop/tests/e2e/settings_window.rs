@@ -300,3 +300,49 @@ fn a_clipboard_format_is_added_with_a_variable_and_removed() {
     })
     .unwrap();
 }
+
+/// Presses the button `control` of the settings window and lets the frame settle.
+fn press(s: &mut Session, control: &str) -> Result<(), String> {
+    when_idle(&mut s.client)?;
+    s.client
+        .call("ui.clickId", json!({ "id": control, "viewport": "settings" }))?;
+    Ok(())
+}
+
+/// Covers: [F-APP-19] Edit quick task menu… opens the quick task menu editor (`$TS` `quickTasks.openEditor`)
+#[test]
+fn the_edit_quick_task_menu_button_opens_the_quick_task_editor() {
+    run_test(&APP, &options(), "settings_window", "quick-editor", |s| {
+        // 1. The General page has the button
+        open_page(s, "General", "s-control-editquicktaskmenu")?;
+        // 2. Pressing it opens the editor window, which lists the default quick tasks
+        press(s, "s-control-editquicktaskmenu")?;
+        sx_e2e_client::harness::wait_for(Duration::from_secs(15), "the quick task editor", || {
+            s.client
+                .inspect("quick-task-editor")
+                .ok()
+                .filter(|tree| test_ids_in(tree).iter().any(|i| i == "s-qt-row-0"))
+        })
+        .map(|_| ())
+    })
+    .unwrap();
+}
+
+/// Covers: [F-APP-19] Image print settings… opens the print options window without an image (`$TS` `print.editSettings`)
+#[test]
+fn the_image_print_settings_button_opens_the_print_options_window() {
+    run_test(&APP, &options(), "settings_window", "print-settings", |s| {
+        // 1. The Print page has the button
+        open_page(s, "Print", "s-control-printsettings")?;
+        // 2. Pressing it opens the print options window
+        press(s, "s-control-printsettings")?;
+        sx_e2e_client::harness::wait_for(Duration::from_secs(15), "the print options window", || {
+            s.client
+                .inspect("print-options")
+                .ok()
+                .filter(|tree| !test_ids_in(tree).is_empty())
+        })
+        .map(|_| ())
+    })
+    .unwrap();
+}

@@ -35,4 +35,9 @@ pub struct AppConfigView {
     /// `AutoFillBackground`); `Null` until the settings load or when the document holds no such object.
     #[serde(default)]
     pub image_combiner_options: serde_json::Value,
+    /// `DefaultTaskSettings.CaptureSettings.FFmpegOptions`, the saved options the screen recording options window opens on, in
+    /// the document's own casing; `Null` until the settings load or when the document holds no such object. It holds the
+    /// user's FFmpeg path, so it is not part of `state.inspect`.
+    #[serde(skip)]
+    pub ffmpeg_options: serde_json::Value,
 }

@@ -293,6 +293,7 @@ impl WindowContent for EditorWindow {
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         self.sync_link(ui.ctx());
         self.apply_probe_commands();
+        self.take_dropped_pictures(ui.ctx(), cx);
         self.handle_close_request(ui.ctx());
         self.upload(ui.ctx());
         // The effect dialog's preview is requested after its pause and replaces the picture while open
@@ -328,6 +329,8 @@ impl WindowContent for EditorWindow {
         self.show_inline_text(ui.ctx(), frame.canvas.as_ref().map(|(rect, _)| *rect));
         self.drain_host_events(cx);
         self.auto_copy_on_history();
+        // Notices off: what this frame raised is not told
+        self.drop_notice_when_off();
         // The e2e probe sees the state after this frame's input
         self.publish_probe(frame.canvas.as_ref().map(|(rect, _)| *rect));
     }

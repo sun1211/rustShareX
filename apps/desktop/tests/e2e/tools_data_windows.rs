@@ -316,3 +316,64 @@ fn the_indexer_window_saves_the_listing() {
         wait_text(s, INDEXER, "s-ix-notice", "Saved.")
     });
 }
+
+/// The options of an app whose personal folder starts with `seed` as `ApplicationConfig.json` (a fresh one when `None`).
+fn restart_options(seed: Option<String>) -> SessionOptions {
+    SessionOptions {
+        app: env!("CARGO_BIN_EXE_sharex-desktop").into(),
+        mock_providers: true,
+        seed: seed
+            .map(|text| vec![("ApplicationConfig.json".to_owned(), text)])
+            .unwrap_or_default(),
+        ..SessionOptions::default()
+    }
+}
+
+/// Whether the control `id` of `viewport` is drawn as chosen (a radio button reports `selected` or `toggled`).
+fn is_chosen(s: &mut Session, viewport: &str, id: &str) -> bool {
+    let tree = s.client.inspect(viewport).unwrap_or_default();
+    let nodes = tree["nodes"].as_array().cloned().unwrap_or_default();
+    // The first node with this id carries the state
+    nodes
+        .iter()
+        .find(|n| n["id"].as_str() == Some(id))
+        .is_some_and(|n| n["selected"] == true || n["toggled"] == "True")
+}
+
+/// Covers: [F-T-08][S-TOOL-21][S-SET-01] the format and depth chosen in the indexer window are saved with the settings and shown again after a restart
+#[test]
+fn the_indexers_format_and_depth_survive_a_restart() {
+    // Scenario: first run, HTML is chosen by default, then the user picks text and depth 2
+    let mut first = Session::start(&restart_options(None)).unwrap();
+    let saved = (|| -> Result<String, String> {
+        open(&mut first, "tools.indexer.open", None, INDEXER, "s-ix-generate")?;
+        // A fresh install offers the original's default
+        assert!(is_chosen(&mut first, INDEXER, "s-ix-format-html"));
+        click(&mut first.client, INDEXER, "s-ix-format-txt")?;
+        fill(&mut first.client, INDEXER, "s-ix-depth", "2")?;
+        first
+            .client
+            .call("ui.key", json!({ "key": "Enter", "viewport": INDEXER }))?;
+        // The choices reach the settings file (the settings feature debounces the save)
+        let file = first.personal_folder.join("ApplicationConfig.json");
+        wait_for(Duration::from_secs(20), "the saved indexer options", || {
+            let text = std::fs::read_to_string(&file).ok()?;
+            let doc: serde_json::Value = serde_json::from_str(&text).ok()?;
+            let options = &doc["DefaultTaskSettings"]["ToolsSettings"]["IndexerSettings"];
+            (options["Output"] == "Txt" && options["MaxDepthLevel"] == 2).then_some(text)
+        })
+    })();
+    first.close();
+    let saved = saved.unwrap();
+    // Scenario: second run over the saved file shows them again
+    let mut second = Session::start(&restart_options(Some(saved))).unwrap();
+    let outcome = (|| -> Result<(), String> {
+        open(&mut second, "tools.indexer.open", None, INDEXER, "s-ix-generate")?;
+        wait_for(Duration::from_secs(10), "the saved format", || {
+            is_chosen(&mut second, INDEXER, "s-ix-format-txt").then_some(())
+        })?;
+        wait_text(&mut second, INDEXER, "s-ix-depth", "2")
+    })();
+    second.close();
+    outcome.unwrap();
+}

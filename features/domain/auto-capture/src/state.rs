@@ -60,7 +60,7 @@ pub struct AutoCaptureState {
     /// The region fixed at the start of the run (the options may change meanwhile).
     #[serde(skip)]
     pub run_region: Option<Region>,
-    /// The after-capture tasks fixed at the start of the run.
+    /// The after-capture tasks fixed at the start of the run; `None` leaves them to the default task settings.
     #[serde(skip)]
-    pub run_flags: u32,
+    pub run_flags: Option<u32>,
 }

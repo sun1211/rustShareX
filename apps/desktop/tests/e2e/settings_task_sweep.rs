@@ -11,7 +11,7 @@
 use serde_json::{Value, json};
 use std::sync::OnceLock;
 use std::time::Duration;
-use sx_e2e_client::harness::{read_application_config, wait_for};
+use sx_e2e_client::harness::{read_application_config, trigger_job, wait_for};
 use sx_e2e_client::session::{FileSession, SessionOptions, run_test};
 use sx_feature_workflows::task::pages::{Mode, pages};
 
@@ -20,6 +20,10 @@ mod settings_sweep;
 use settings_sweep::{TASK, goto_page, materialise_config, node, open_window, reveal, sweep_page};
 
 static APP: FileSession = OnceLock::new();
+/// The app whose FFmpeg lists devices (`FAKE_FFMPEG_DEVICES`).
+static DEVICES_APP: FileSession = OnceLock::new();
+/// The app of the OCR language case.
+static OCR_APP: FileSession = OnceLock::new();
 
 /// The app launch of this file.
 fn options() -> SessionOptions {
@@ -147,5 +151,159 @@ fn notifications_configure_edits_the_toast_buttons_in_the_overlay_save_writes_th
         })?;
         Ok(())
     })
+    .unwrap();
+}
+
+/// The fake FFmpeg (`cargo xtask fixtures build-fake-ffmpeg`, folder `target/fake-ffmpeg`); it stands for the FFmpeg the user chose.
+fn fake_ffmpeg() -> String {
+    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/fake-ffmpeg/ffmpeg")
+        .canonicalize()
+        .expect("run `cargo xtask fixtures build-fake-ffmpeg` first")
+        .to_string_lossy()
+        .into_owned()
+}
+
+/// Opens the combo `id` of the task settings window and returns the labels of its entries, in order.
+fn combo_labels(s: &mut sx_e2e_client::session::Session, id: &str) -> Result<Vec<String>, String> {
+    reveal(s, &TASK, id)?;
+    click(s, id)?;
+    // The entries are drawn in a popup next to the combo
+    let tree = wait_for(Duration::from_secs(10), "the combo's entries", || {
+        s.client
+            .inspect("task-settings")
+            .ok()
+            .filter(|t| node(t, &format!("{id}-opt-0")).is_some())
+    })?;
+    let mut labels = Vec::new();
+    // The entries are numbered from 0 until one is missing
+    while let Some(entry) = node(&tree, &format!("{id}-opt-{}", labels.len())) {
+        labels.push(entry["label"].as_str().unwrap_or_default().to_owned());
+    }
+    // Picking the first entry (the default, which is the stored one) closes the popup without a change
+    click(s, &format!("{id}-opt-0"))?;
+    Ok(labels)
+}
+
+/// Covers: [S-SET-02][F-UI-19] the three recorder device combos list "Default" first and then the devices FFmpeg reports; the Mouse
+/// highlighter options… button opens its page
+#[test]
+fn screen_recorder_device_combos_list_default_first_mouse_highlighter_options_opens_its_page() {
+    // The fake FFmpeg is the only program on the app's PATH, so it is the FFmpeg the listing finds
+    let folder = std::path::Path::new(&fake_ffmpeg())
+        .parent()
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let options = SessionOptions {
+        env: vec![
+            ("FAKE_FFMPEG_DEVICES".to_owned(), "1".to_owned()),
+            ("PATH".to_owned(), folder),
+        ],
+        ..options()
+    };
+    run_test(
+        &DEVICES_APP,
+        &options,
+        "settings_task_sweep",
+        "device-combos",
+        |s| {
+            materialise_config(s)?;
+            // 1. The three sources are switched on, so their combos are usable (the fake FFmpeg lists a camera, a microphone and a loopback device)
+            for (path, value) in [
+                (
+                    "DefaultTaskSettings.CaptureSettings.ScreenRecordSystemAudio",
+                    json!(true),
+                ),
+                (
+                    "DefaultTaskSettings.CaptureSettings.ScreenRecordMicrophone",
+                    json!(true),
+                ),
+                (
+                    "DefaultTaskSettings.CaptureSettings.ScreenRecordCamera",
+                    json!(true),
+                ),
+            ] {
+                trigger_job(
+                    &mut s.client,
+                    "settings.set",
+                    json!({ "section": "application", "path": path, "value": value }),
+                )?;
+            }
+            open_window(s, &TASK)?;
+            goto_page(s, &TASK, "t-capture-screen-recorder")?;
+            // 2. Each combo starts with its "Default" entry; the device FFmpeg lists follows once the listing is done
+            for (id, default, device) in [
+                (
+                    "s-control-tscreenrecordsystemaudiodeviceid",
+                    "Default system audio device",
+                    "BlackHole 2ch",
+                ),
+                (
+                    "s-control-tscreenrecordmicrophonedeviceid",
+                    "Default microphone",
+                    "Test Microphone",
+                ),
+                (
+                    "s-control-tscreenrecordcameradeviceid",
+                    "Default camera",
+                    "Test Camera",
+                ),
+            ] {
+                // The first draw asks for the list; wait until the device is among the entries
+                let labels = wait_for(Duration::from_secs(20), &format!("{device} in {id}"), || {
+                    combo_labels(s, id).ok().filter(|l| l.iter().any(|x| x == device))
+                })
+                .map_err(|e| format!("{e}: {:?}", combo_labels(s, id)))?;
+                assert_eq!(
+                    labels.first().map(String::as_str),
+                    Some(default),
+                    "{id}: Default is not first: {labels:?}"
+                );
+            }
+            // 3. Mouse highlighter options… switches to the page of the highlighter
+            reveal(s, &TASK, "s-control-tmousehighlighteroptions")?;
+            click(s, "s-control-tmousehighlighteroptions")?;
+            wait_for(Duration::from_secs(10), "the mouse highlighter page", || {
+                s.client
+                    .inspect("task-settings")
+                    .ok()
+                    .filter(|t| node(t, "s-control-thighlightmode").is_some())
+            })?;
+            Ok(())
+        },
+    )
+    .unwrap();
+}
+
+/// Covers: [S-SET-02][F-UI-19] the OCR language combo lists the languages of the OCR host (the one the OCR window uses), sorted by name;
+/// the "unavailable" note of an empty list is not shown
+#[test]
+fn the_ocr_language_combo_lists_the_ocr_hosts_languages() {
+    run_test(
+        &OCR_APP,
+        &options(),
+        "settings_task_sweep",
+        "ocr-languages",
+        |s| {
+            materialise_config(s)?;
+            open_window(s, &TASK)?;
+            goto_page(s, &TASK, "t-capture-ocr")?;
+            // The first draw asks for the languages; they are there one frame later
+            let labels = wait_for(Duration::from_secs(20), "the OCR languages", || {
+                combo_labels(s, "s-control-tocrlanguage")
+                    .ok()
+                    .filter(|l| l.len() > 1)
+            })?;
+            // The languages are sorted by their display name (case-insensitive), as the original lists them
+            let mut sorted = labels.clone();
+            sorted.sort_by_key(|l| l.to_lowercase());
+            assert_eq!(labels, sorted, "the languages are not sorted by name");
+            assert!(
+                labels.iter().any(|l| l.starts_with("English")),
+                "English is not listed: {labels:?}"
+            );
+            Ok(())
+        },
+    )
     .unwrap();
 }

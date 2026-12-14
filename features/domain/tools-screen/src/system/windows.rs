@@ -92,6 +92,10 @@ pub struct Inspection {
     pub is_control: bool,
     /// Opacity in percent.
     pub opacity: u8,
+    /// The platform can keep a window on top (macOS cannot).
+    pub top_most_supported: bool,
+    /// The platform can change a window's opacity.
+    pub opacity_supported: bool,
 }
 
 #[derive(Default)]
@@ -310,6 +314,8 @@ impl WindowToolsService {
             top_most: flips.top_most.contains(id),
             is_control: info.parent_id.is_some(),
             opacity: flips.opacity.get(id).copied().unwrap_or(100),
+            top_most_supported: self.controller.can_set_top_most(),
+            opacity_supported: self.controller.can_set_opacity(),
         })
     }
 

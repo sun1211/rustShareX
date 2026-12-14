@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use sx_contracts::cancel::Cancel;
 use sx_contracts::flags::{AfterCaptureTasks as F, AfterUploadTasks as U};
+use sx_contracts::ids::TaskId;
 use sx_contracts::origin::Origin;
 use sx_feature_tasks::TaskState;
 use sx_feature_tasks::pipeline::upload::{
@@ -323,6 +324,52 @@ fn the_upload_gets_a_cleaned_name_and_the_task_records_url_thumbnail_deletion_an
     assert_eq!(t.result.host.as_deref(), Some("image:Imgur"));
 }
 
+/// Covers: [S-PIPE-03] [F-TASK-27] the finished task says its after-upload window closes by itself only when the task's
+/// `AutoCloseAfterUploadForm` is on and the window opens at all.
+/// Ported: `$TS` `upload-windows-service.test.ts` "autoClose follows the task's AutoCloseAfterUploadForm".
+#[test]
+fn the_result_asks_for_the_window_to_close_by_itself_only_with_the_setting_and_a_window() {
+    // One row per (window flag, AutoCloseAfterUploadForm) with what the finished task records as (window, closes by itself)
+    for (window, auto_close, expected) in [
+        (true, true, (true, true)),
+        (true, false, (true, false)),
+        (false, true, (false, false)),
+    ] {
+        let mut cfg = base();
+        cfg.auto_close_after_upload_form = auto_close;
+        // The after-upload flag that opens the window, or none
+        cfg.after_upload = if window {
+            U::SHOW_AFTER_UPLOAD_WINDOW.bits()
+        } else {
+            0
+        };
+        let (mut r, _port, _up) = up_rig(F::empty(), cfg, &[], true, |_, _| {
+            Ok(Attempt {
+                url: Some("http://h/1".to_owned()),
+                ..Attempt::default()
+            })
+        });
+        seed(&r, "/in/a.png", b"DATA");
+        start(
+            &mut r,
+            2,
+            Some("/in/a.png"),
+            json!({ "job": "FileUpload", "dataType": "image" }),
+        );
+        let t = r.task(2);
+        assert_eq!(
+            t.state,
+            TaskState::Completed,
+            "window={window} auto_close={auto_close}"
+        );
+        assert_eq!(
+            (t.result.show_window, t.result.auto_close_window),
+            expected,
+            "window={window} auto_close={auto_close}"
+        );
+    }
+}
+
 /// Covers: [F-UP-06] [FS-08-06]
 #[test]
 fn an_unconfigured_destination_gives_the_error_and_opens_the_destination_settings() {
@@ -380,6 +427,53 @@ fn a_workflows_custom_uploader_and_ftp_overrides_reach_the_destination_only_when
     );
     let second = port.log.lock().unwrap().uploads[1].clone();
     assert_eq!((second.custom_uploader_index, second.ftp_index), (None, None));
+}
+
+/// Covers: [F-UP-25] [F-UP-35] [F-UP-36] [F-DST-008] FR-21 (ADR 0023): a task whose run brought its own upload members uploads
+/// to its own destination, with its own FTP account, rewrites the link by its own pattern and runs its own after-upload tasks,
+/// while the task before it (no workflow of its own) follows the step's settings
+#[test]
+fn a_workflows_own_destination_account_rewrite_and_after_upload_tasks_apply_to_its_task_only() {
+    let (mut r, port, _up) = up_rig(F::empty(), base(), &[], true, |_, _| good("http://host/a.png"));
+    seed(&r, "/in/a.png", b"x");
+    // Task 1 has no workflow of its own: the step's settings (Imgur, no after-upload task) decide
+    start(
+        &mut r,
+        1,
+        Some("/in/a.png"),
+        json!({ "job": "FileUpload", "dataType": "image" }),
+    );
+    assert_eq!(r.clip_text(), None, "no after-upload task, no copy");
+    // Task 2 brings its own settings: another destination and account, a link rewrite and the copy task
+    r.pipe.put_task_settings(
+        TaskId(2),
+        &json!({
+            "ImageDestination": "Gyazo",
+            "OverrideFTP": true, "FTPIndex": 3,
+            "UploadSettings": { "URLRegexReplace": true, "URLRegexReplacePattern": "host", "URLRegexReplaceReplacement": "cdn" },
+            "AfterUploadJob": "CopyURLToClipboard",
+        }),
+    );
+    start(
+        &mut r,
+        2,
+        Some("/in/a.png"),
+        json!({ "job": "FileUpload", "dataType": "image" }),
+    );
+    let uploads = port.log.lock().unwrap().uploads.clone();
+    // The destination and the account of each request
+    assert_eq!(
+        uploads
+            .iter()
+            .map(|u| (u.destination.as_str(), u.ftp_index))
+            .collect::<Vec<_>>(),
+        [("image:Imgur", None), ("image:Gyazo", Some(3))]
+    );
+    // The link is rewritten by the workflow's pattern and copied by its after-upload task
+    assert_eq!(r.task(2).result.url.as_deref(), Some("http://cdn/a.png"));
+    assert_eq!(r.clip_text().as_deref(), Some("http://cdn/a.png"));
+    // The first task's link was not rewritten
+    assert_eq!(r.task(1).result.url.as_deref(), Some("http://host/a.png"));
 }
 
 /// Covers: [F-UP-29] [FS-08-06]

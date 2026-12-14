@@ -26,6 +26,7 @@ egui_kittest = { version = "0.37", default-features = false }
 # Turns the `ui` feature on for this crate's own tests.
 sx-feature-notifications = { path = ".", version = "0.0.0", features = ["ui"] }
 sx-kernel = { path = "../../../crates/kernel", version = "0.0.0", features = ["testing"] }
+sx-geometry = { path = "../../../libs/geometry", version = "0.0.0" }
 sx-platform = { path = "../../../crates/platform", version = "0.0.0", features = ["fake"] }
 
 [lints]

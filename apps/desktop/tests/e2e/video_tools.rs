@@ -403,6 +403,66 @@ fn the_player_opens_on_a_video_and_loads_its_length() {
     .unwrap();
 }
 
+/// How many videos the player was asked to open since the app started (the state counts them; it never holds a path).
+fn player_opens(s: &mut Session) -> Option<u64> {
+    let state = s.client.call("state.inspect", json!({})).ok()?;
+    state["slices"]["sx_feature_tools_video::player::PlayerState"]["opens"].as_u64()
+}
+
+/// Covers: [S-TOOL-17] [F-T-21] FR-60 / v4/03 M-2: a video file dropped on the player window opens like Open file: the player
+/// loads the dropped one (the open count moves once) and the loading hint goes
+/// Spec: `$TS video-player-window.tsx:103-108` (`onDrop` opens the first dropped path).
+#[test]
+fn a_video_dropped_on_the_player_opens_and_loads_it() {
+    // Without FFmpeg there is nothing to decode
+    let Some(program) = ffmpeg() else {
+        eprintln!("skipped: no FFmpeg installed");
+        return;
+    };
+    run_test(&APP, &options(), "video_tools", "player_drop", |s| {
+        let folder = s.personal_folder.clone();
+        let first = make_video(&program, &folder, "first.mp4");
+        let second = make_video(&program, &folder, "second.mp4");
+        when_idle(&mut s.client)?;
+        // 1. The player is open on the first video
+        trigger_job(
+            &mut s.client,
+            "video_player.open",
+            json!({ "path": first.to_string_lossy() }),
+        )?;
+        wait_for(Duration::from_secs(30), "the player window", || {
+            text_in(s, "video-player", "vp-play")
+        })?;
+        wait_for(Duration::from_secs(30), "the first video loaded", || {
+            text_in(s, "video-player", "vp-loading").is_none().then_some(())
+        })?;
+        let before = player_opens(s).ok_or("no player state")?;
+        // 2. The second one is dropped on the window: it is opened once
+        s.client.call(
+            "ui.dropFiles",
+            json!({ "paths": [second.to_string_lossy()], "viewport": "video-player" }),
+        )?;
+        wait_for(Duration::from_secs(20), "the dropped video opened", || {
+            (player_opens(s) == Some(before + 1)).then_some(())
+        })
+        .map_err(|e| format!("{e}\n{}", s.log_tail(30)))?;
+        // 3. It loads: the hint goes again
+        wait_for(Duration::from_secs(30), "the dropped video loaded", || {
+            text_in(s, "video-player", "vp-loading").is_none().then_some(())
+        })
+        .map_err(|e| format!("{e}\n{}", s.log_tail(30)))?;
+        // 4. Nothing more opened on its own
+        std::thread::sleep(Duration::from_millis(500));
+        assert_eq!(
+            player_opens(s),
+            Some(before + 1),
+            "the drop opened more than once"
+        );
+        Ok(())
+    })
+    .unwrap();
+}
+
 /// Covers: [S-TOOL-18] [F-T-19] the GIF maker builds an animated GIF from two chosen pictures
 #[test]
 fn the_gif_maker_creates_a_gif_from_two_pictures() {
@@ -510,4 +570,73 @@ fn the_gif_trimmer_saves_a_cut_of_a_chosen_gif() {
         Ok(())
     })
     .unwrap();
+}
+
+/// The options of an app whose personal folder starts with `seed` as `ApplicationConfig.json` (a fresh one when `None`).
+fn restart_options(seed: Option<String>) -> SessionOptions {
+    SessionOptions {
+        seed: seed
+            .map(|text| vec![("ApplicationConfig.json".to_owned(), text)])
+            .unwrap_or_default(),
+        ..options()
+    }
+}
+
+/// Whether the check box `id` of `viewport` is ticked.
+fn is_ticked(s: &mut Session, viewport: &str, id: &str) -> bool {
+    let tree = s.client.inspect(viewport).unwrap_or_default();
+    // The first node with this id carries the state
+    tree["nodes"]
+        .as_array()
+        .and_then(|nodes| nodes.iter().find(|n| n["id"].as_str() == Some(id)))
+        .is_some_and(|n| n["toggled"] == "True")
+}
+
+/// Covers: [S-TOOL-15] [F-T-17] [S-SET-01] the thumbnailer's count and random-frame choice are saved with the settings and shown again after a restart
+#[test]
+fn the_thumbnailers_options_survive_a_restart() {
+    // Scenario: first run shows the defaults (9 thumbnails, no random frame), then the user changes both
+    let mut first = Session::start(&restart_options(None)).unwrap();
+    let saved = (|| -> Result<String, String> {
+        open_job(&mut first, "VideoThumbnailer", "video-thumbnailer", "vth-status")?;
+        first.client.call(
+            "ui.resize",
+            json!({ "width": 800, "height": 1100, "viewport": "video-thumbnailer" }),
+        )?;
+        first.client.settle(Duration::from_secs(5))?;
+        assert_eq!(
+            text_in(&mut first, "video-thumbnailer", "vth-count").as_deref(),
+            Some("9")
+        );
+        assert!(!is_ticked(&mut first, "video-thumbnailer", "vth-random"));
+        sx_e2e_client::editor::fill(&mut first.client, "video-thumbnailer", "vth-count", "5")?;
+        first.client.call(
+            "ui.key",
+            json!({ "key": "Enter", "viewport": "video-thumbnailer" }),
+        )?;
+        click_in(&mut first, "video-thumbnailer", "vth-random")?;
+        // The choices reach the settings file (the settings feature debounces the save)
+        let file = first.personal_folder.join("ApplicationConfig.json");
+        wait_for(Duration::from_secs(20), "the saved thumbnailer options", || {
+            let text = std::fs::read_to_string(&file).ok()?;
+            let doc: Value = serde_json::from_str(&text).ok()?;
+            let saved = &doc["DefaultTaskSettings"]["ToolsSettings"]["VideoThumbnailOptions"];
+            (saved["ThumbnailCount"] == 5 && saved["RandomFrame"] == true).then_some(text)
+        })
+    })();
+    first.close();
+    let saved = saved.unwrap();
+    // Scenario: second run over the saved file shows them again
+    let mut second = Session::start(&restart_options(Some(saved))).unwrap();
+    let outcome = (|| -> Result<(), String> {
+        open_job(&mut second, "VideoThumbnailer", "video-thumbnailer", "vth-status")?;
+        wait_for(Duration::from_secs(10), "the saved count", || {
+            (text_in(&mut second, "video-thumbnailer", "vth-count").as_deref() == Some("5")).then_some(())
+        })?;
+        wait_for(Duration::from_secs(10), "the saved switch", || {
+            is_ticked(&mut second, "video-thumbnailer", "vth-random").then_some(())
+        })
+    })();
+    second.close();
+    outcome.unwrap();
 }

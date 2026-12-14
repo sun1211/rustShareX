@@ -10,7 +10,11 @@ pub fn accepts(kind: AwaitKind, decision: &Decision) -> bool {
         // A pick fits the menus, the before-upload window (its destination) and the file-exists prompt.
         Decision::Choice(_) => matches!(
             kind,
-            AwaitKind::QuickTask | AwaitKind::AfterCapture | AwaitKind::BeforeUpload | AwaitKind::FileExists
+            AwaitKind::QuickTask
+                | AwaitKind::AfterCapture
+                | AwaitKind::BeforeUpload
+                | AwaitKind::EffectsChoice
+                | AwaitKind::FileExists
         ),
         // A path answers the save dialog and the file-exists prompt (its "use a new name").
         Decision::Path(_) => matches!(kind, AwaitKind::SavePath | AwaitKind::FileExists),

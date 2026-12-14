@@ -113,7 +113,7 @@ impl ActionsRun {
 }
 
 impl PinHooks {
-    /// Hooks that pin into `hub`, apply the selected effect preset of `presets` and print through `printer`.
+    /// Hooks that pin into `hub`, apply the effect preset the pipeline hands over through `presets` and print through `printer`.
     pub fn new(
         hub: PinHub,
         presets: crate::effects_host::EffectPresets,
@@ -151,9 +151,21 @@ impl PinHooks {
 }
 
 impl PipelineHooks for PinHooks {
-    fn effects(&self, image: &RgbaImage) -> Result<Option<RgbaImage>, HookError> {
-        // The selected preset's result replaces the picture
-        self.presets.apply(image).map(Some).map_err(HookError::Failed)
+    fn effects(
+        &self,
+        image: &RgbaImage,
+        preset: Option<&serde_json::Value>,
+    ) -> Result<Option<RgbaImage>, HookError> {
+        // The result of the preset the pipeline picked replaces the picture
+        self.presets
+            .apply(image, preset)
+            .map(Some)
+            .map_err(HookError::Failed)
+    }
+
+    fn effect_preset_selected(&self, index: usize) {
+        // The next frame saves the choice as the selected preset
+        self.presets.selected(index);
     }
 
     fn pin(&self, image: &RgbaImage) -> Result<(), HookError> {

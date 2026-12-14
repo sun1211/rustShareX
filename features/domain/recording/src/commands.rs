@@ -35,6 +35,8 @@ pub struct Relay {
     delivered: Mutex<Option<String>>,
     /// The run asked for the after-capture window (`ShowAfterCaptureWindow`): the file task opens it (R-09).
     review: Mutex<bool>,
+    /// The effective task settings of the run that is recording, for the file task it ends in (ADR 0023).
+    run_settings: Mutex<Option<Value>>,
 }
 
 impl Relay {
@@ -45,7 +47,23 @@ impl Relay {
             custom: Mutex::default(),
             delivered: Mutex::default(),
             review: Mutex::default(),
+            run_settings: Mutex::default(),
         }
+    }
+
+    /// Keeps the settings of the run that starts now; a run that brought none (null or an empty object) keeps none.
+    fn set_run_settings(&self, settings: &Value) {
+        // An absent or empty object means the run follows the settings document
+        let brought = !(settings.is_null() || settings.as_object().is_some_and(serde_json::Map::is_empty));
+        *self.run_settings.lock().unwrap_or_else(PoisonError::into_inner) = brought.then(|| settings.clone());
+    }
+
+    /// Takes the settings of the run that ended; the next run starts without them.
+    fn take_run_settings(&self) -> Option<Value> {
+        self.run_settings
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
     }
 
     /// Sets the custom region of the run that starts now.
@@ -144,6 +162,16 @@ pub struct RecordingDeps {
     setup_pending: Mutex<Option<(StartMethod, RecordingOutput, Value)>>,
     /// What the recorder last told its listener; `recording.refresh` copies it into the state.
     live: Arc<Mutex<Live>>,
+    /// Where the device listing comes from when it is not FFmpeg's own (a test, a host with a native listing).
+    listing: Mutex<Option<Arc<dyn crate::devices::DeviceListingSource>>>,
+    /// What the listing job found, until `recording.devices_done` puts it into the state.
+    listed: Mutex<Option<Listed>>,
+}
+
+/// The answer of a listing job.
+struct Listed {
+    devices: sx_recording_model::devices::DeviceCatalog,
+    encoders: Option<std::collections::HashSet<String>>,
 }
 
 /// The newest state, countdown second and second-pass percentage the recorder reported.
@@ -209,7 +237,14 @@ impl RecordingDeps {
             next_task: AtomicU64::new(1),
             setup_pending: Mutex::default(),
             live,
+            listing: Mutex::new(None),
+            listed: Mutex::new(None),
         }
+    }
+
+    /// Lists devices from `source` instead of asking FFmpeg.
+    pub fn set_listing_source(&self, source: Arc<dyn crate::devices::DeviceListingSource>) {
+        *self.listing.lock().unwrap_or_else(PoisonError::into_inner) = Some(source);
     }
 
     /// The first free `ScreenRecording-N` path in the recordings folder (the extension is the plan's).
@@ -280,6 +315,9 @@ impl Serialize for RecordingEnv {
 pub struct RecordingState {
     /// A recording job is running.
     pub running: bool,
+    /// The run under way asked for the mouse highlighter (`ScreenRecordMouseHighlighter`); the app holds the highlighter on
+    /// while this is set and the recorder is past its start.
+    pub highlighter: bool,
     /// Runs that delivered a file.
     pub finished: u32,
     /// Runs the user aborted.
@@ -306,6 +344,17 @@ pub struct RecordingState {
     /// The text to show for the last failure or refusal (FFmpeg's own words, so it may name a path: not inspectable).
     #[serde(skip)]
     pub notice: Option<String>,
+    /// The devices the OS lists, once `recording.devices` has run; every window that offers devices reads this one catalog.
+    /// Device names are the user's own, so inspect skips them.
+    #[serde(skip)]
+    pub devices: Option<sx_recording_model::devices::DeviceCatalog>,
+    /// The encoders the FFmpeg in use lists (`ffmpeg -encoders`); `None` before the first listing or without FFmpeg.
+    #[serde(skip)]
+    pub encoders: Option<std::collections::HashSet<String>>,
+    /// A listing is under way.
+    pub listing: bool,
+    /// How many listings finished (the windows reload their lists when it grows).
+    pub device_lists: u32,
 }
 
 /// The state, countdown or second-pass percentage of the recording changed; the recorder bar redraws from it.
@@ -437,9 +486,16 @@ fn start_inner(
         return Ok(Started { run: None });
     }
     let settings = RecordingSettings::from_json(&p.settings);
+    // The run's own settings go with its file
+    let run_settings = p.settings.clone();
     let fallback = ctx.read::<FfmpegSettings>().cloned().unwrap_or_default();
     let run = deps.next_run.fetch_add(1, Ordering::Relaxed);
-    ctx.write::<RecordingState, _>(|s| s.running = true)?;
+    // The run says whether it wants the mouse highlighter, for as long as it lasts
+    let wants_highlighter = settings.mouse_highlighter;
+    ctx.write::<RecordingState, _>(|s| {
+        s.running = true;
+        s.highlighter = wants_highlighter;
+    })?;
     ctx.request_job(JobSpec {
         pool: Pool::Io,
         key: None,
@@ -464,6 +520,7 @@ fn start_inner(
                 | crate::ffmpeg::locate::FfmpegStatus::Unusable { .. } => None,
             };
             deps.relay.set_custom(settings.custom_region);
+            deps.relay.set_run_settings(&run_settings);
             let mut config = deps.config(&settings, path);
             // The hardware encoders this FFmpeg lists are only needed when the settings ask for one
             if settings.capture.require_hardware_encoder {
@@ -783,13 +840,19 @@ impl Command for RecordingDone {
         let Some(outcome) = outcome else {
             // The flag stays up while a recording still runs (an abort job can end before it)
             let idle = !is_recording_active(deps.recorder.state());
-            ctx.write::<RecordingState, _>(|s| s.running = s.running && !idle)?;
+            ctx.write::<RecordingState, _>(|s| {
+                s.running = s.running && !idle;
+                // The highlighter's hold goes with the run
+                s.highlighter = s.highlighter && s.running;
+            })?;
             // Nothing to report for this key
             return Ok(Done { task: None });
         };
         let delivered = deps.relay.take_delivered();
         // Taken for every outcome, so a request of this run never reaches the next one
         let review = deps.relay.take_review();
+        // Taken for every outcome too, so the settings of this run never reach the next one
+        let run_settings = deps.relay.take_run_settings();
         let mut task = None;
         // Only a finished file starts a task; the other outcomes only count
         match &outcome {
@@ -818,6 +881,8 @@ impl Command for RecordingDone {
                         ctx.emit(FileCaptured {
                             task: TaskId(id),
                             path,
+                            // The settings of this run decide how its file task runs (ADR 0023)
+                            task_settings: run_settings,
                         });
                     }
                     task = Some(id);
@@ -844,6 +909,7 @@ impl Command for RecordingDone {
         }
         ctx.write::<RecordingState, _>(|s| {
             s.running = false;
+            s.highlighter = false;
             s.notice = notice;
             // Each outcome has its own counter
             match &outcome {
@@ -857,6 +923,130 @@ impl Command for RecordingDone {
             }
         })?;
         Ok(Done { task })
+    }
+}
+
+/// Parameters of `recording.devices`.
+#[derive(Deserialize, Serialize)]
+pub struct DevicesParams {
+    /// List again even when a catalog exists (the Refresh buttons).
+    #[serde(default)]
+    pub fresh: bool,
+}
+
+/// Lists the devices (and the encoders) once, for every window that offers them (`$TS` `media-device-service`).
+pub struct Devices;
+
+impl Command for Devices {
+    const ID: &'static str = "recording.devices";
+    type Params = DevicesParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.recording.devices")
+    }
+
+    fn run(ctx: &mut Ctx, p: DevicesParams) -> Result<(), CommandError> {
+        let state = ctx.read::<RecordingState>()?;
+        // A listing under way answers every ask; a catalog that exists answers all but a refresh
+        if state.listing || (state.devices.is_some() && !p.fresh) {
+            return Ok(());
+        }
+        let deps = Arc::clone(&ctx.read::<RecordingEnv>()?.0);
+        let fallback = ctx.read::<FfmpegSettings>().cloned().unwrap_or_default();
+        ctx.write::<RecordingState, _>(|s| s.listing = true)?;
+        ctx.request_job(JobSpec {
+            pool: Pool::Io,
+            key: None,
+            group: None,
+            name: "recording.devices",
+            run: Box::new(move |_env| {
+                // FFmpeg is found here, where the probe may take a moment (the FFmpeg options window's path)
+                let status = deps
+                    .ffmpeg
+                    .locator()
+                    .check(fallback.override_path, &fallback.cli_path);
+                // Only a working FFmpeg is passed on
+                let ffmpeg = match status {
+                    crate::ffmpeg::locate::FfmpegStatus::Ready { path, .. } => Some(path),
+                    crate::ffmpeg::locate::FfmpegStatus::Missing
+                    | crate::ffmpeg::locate::FfmpegStatus::Unusable { .. } => None,
+                };
+                // The listing a host injected, or FFmpeg's own (Linux asks the OS and needs no FFmpeg)
+                let injected = deps
+                    .listing
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .clone();
+                // An injected source wins; FFmpeg's listing needs the program, the Linux one does not
+                let source: Option<Arc<dyn crate::devices::DeviceListingSource>> = match (injected, &ffmpeg) {
+                    (Some(source), _) => Some(source),
+                    (None, Some(program)) => Some(Arc::new(crate::devices::ProcessListingSource::new(
+                        deps.ffmpeg.os,
+                        Arc::clone(&deps.ffmpeg.process),
+                        Arc::clone(&deps.ffmpeg.fs),
+                        program,
+                    ))),
+                    (None, None) if deps.ffmpeg.os == sx_contracts::os::Os::Linux => {
+                        Some(Arc::new(crate::devices::ProcessListingSource::new(
+                            deps.ffmpeg.os,
+                            Arc::clone(&deps.ffmpeg.process),
+                            Arc::clone(&deps.ffmpeg.fs),
+                            "ffmpeg",
+                        )))
+                    }
+                    (None, None) => None,
+                };
+                // Without a source or with a failing one nothing is left behind, and the done command only ends the listing
+                if let Some(listings) = source.and_then(|s| s.listings().ok()) {
+                    let devices =
+                        sx_recording_model::devices::build_device_catalog(deps.ffmpeg.os, &listings);
+                    let encoders = ffmpeg.as_deref().and_then(|program| deps.encoders(program));
+                    *deps.listed.lock().unwrap_or_else(PoisonError::into_inner) =
+                        Some(Listed { devices, encoders });
+                }
+                CommandRequest {
+                    id: "recording.devices_done".into(),
+                    params: json!({}),
+                }
+            }),
+            // A crashed job ends the listing the same way
+            failure: CommandRequest {
+                id: "recording.devices_done".into(),
+                params: json!({}),
+            },
+        });
+        Ok(())
+    }
+}
+
+/// The listing job ended: its catalog becomes the state every window reads.
+pub struct DevicesDone;
+
+impl Command for DevicesDone {
+    const ID: &'static str = "recording.devices_done";
+    type Params = NoParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta {
+            origins: JOB_ONLY,
+            ..CommandMeta::new("cmd.recording.devices_done")
+        }
+    }
+
+    fn run(ctx: &mut Ctx, _p: NoParams) -> Result<(), CommandError> {
+        let deps = Arc::clone(&ctx.read::<RecordingEnv>()?.0);
+        let listed = deps.listed.lock().unwrap_or_else(PoisonError::into_inner).take();
+        ctx.write::<RecordingState, _>(|s| {
+            s.listing = false;
+            // A failed listing keeps what the windows had
+            if let Some(listed) = listed {
+                s.devices = Some(listed.devices);
+                s.encoders = listed.encoders;
+                s.device_lists = s.device_lists.saturating_add(1);
+            }
+        })
     }
 }
 
@@ -882,5 +1072,8 @@ pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     ins.command::<SetupRecord>()?;
     ins.command::<SetupCancel>()?;
     ins.command::<Refresh>()?;
+    // The device catalog the windows share
+    ins.command::<Devices>()?;
+    ins.command::<DevicesDone>()?;
     Ok(())
 }

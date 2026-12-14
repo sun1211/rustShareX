@@ -26,3 +26,4 @@ pub use settings::{
 };
 pub(crate) use store::take_blob;
 pub use store::{HookError, Pipeline, PipelineHooks};
+pub use upload::{overlay_task_settings, overlay_upload_settings};

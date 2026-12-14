@@ -343,7 +343,7 @@ pub struct PlatformOcrIo {
     launcher: Arc<dyn Launcher>,
     dialogs: Arc<dyn Dialogs>,
     region: Arc<dyn RegionPng>,
-    options: MemoryOptions,
+    options: Arc<dyn OcrOptionsStore + Send + Sync>,
     tessdata: String,
     on_message: Box<dyn Fn(&str) + Send + Sync>,
 }
@@ -366,10 +366,17 @@ impl PlatformOcrIo {
             launcher: Arc::clone(&platform.launcher),
             dialogs: Arc::clone(&platform.dialogs),
             region,
-            options: MemoryOptions(Mutex::new(OcrOptions::default())),
+            options: Arc::new(MemoryOptions(Mutex::new(OcrOptions::default()))),
             tessdata: tessdata.to_owned(),
             on_message,
         }
+    }
+
+    /// The same edge keeping its options in `store` (the app's settings document) instead of in memory.
+    #[must_use]
+    pub fn with_options(mut self, store: Arc<dyn OcrOptionsStore + Send + Sync>) -> Self {
+        self.options = store;
+        self
     }
 
     /// Runs `f` with an `OcrService` over this edge's adapters.
@@ -395,7 +402,14 @@ impl PlatformOcrIo {
         let clipboard = ClipAdapter(self.clipboard.as_ref());
         let files = TextAdapter(self.fs.as_ref());
         let sound = SoundAdapter(self.sound.as_ref());
-        let service = OcrService::new(&engine, &native_first, &self.options, &clipboard, &files, &sound);
+        let service = OcrService::new(
+            &engine,
+            &native_first,
+            self.options.as_ref(),
+            &clipboard,
+            &files,
+            &sound,
+        );
         f(&service)
     }
 
@@ -504,6 +518,8 @@ impl OcrIo for PlatformOcrIo {
 
     fn apply_task_settings(&self, task_settings: &Value) {
         let base = self.options.get();
-        self.options.set(options_from_task_settings(task_settings, &base));
+        // The task's options are used for this run; they are not the user's saved choice
+        self.options
+            .seed(options_from_task_settings(task_settings, &base));
     }
 }

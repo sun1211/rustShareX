@@ -19,4 +19,4 @@ pub mod task_window;
 
 pub use crate::WORKFLOWS_EN;
 pub use hotkey_window::HotkeySettingsWindow;
-pub use task_window::TaskSettingsWindow;
+pub use task_window::{ListSource, TaskSettingsWindow};

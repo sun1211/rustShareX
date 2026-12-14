@@ -21,8 +21,8 @@ pub struct Shot {
     pub region: Option<Region>,
     /// The pixels.
     pub image: RgbaImage,
-    /// After-capture tasks of this run (`AnnotateImage` already removed).
-    pub after_capture: u32,
+    /// After-capture tasks this run chose (`AnnotateImage` already removed); `None` leaves them to the default task settings.
+    pub after_capture: Option<u32>,
 }
 
 /// Why a shot did not happen.
@@ -149,7 +149,7 @@ pub fn crop_region(screen: &Screen, region: Region) -> Option<RgbaImage> {
 pub fn take_shot(
     capturer: &Arc<dyn ScreenCapturer>,
     region: Option<Region>,
-    after_capture: u32,
+    after_capture: Option<u32>,
     cancel: &dyn Cancel,
 ) -> Result<Shot, ShotError> {
     // A run stopped before the capture starts takes no picture.

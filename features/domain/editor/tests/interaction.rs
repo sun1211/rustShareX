@@ -200,6 +200,47 @@ fn view_shortcuts() {
     assert!(state.viewport().zoom < 0.5);
 }
 
+/// Covers: [F-ED-01][S-SET-01] ZoomToFitOnOpen: on, a picture bigger than the view opens fitted; off, at 100% centred; a picture
+/// that fits opens at 100% either way
+/// Ported: `$TS` `editor-canvas.tsx` (`zoomToFitOnOpen ? fitViewport : actualSize`), whatever comes first, the picture or the size.
+#[test]
+fn the_open_zoom_follows_zoom_to_fit_on_open() {
+    // One row per (fit on open, picture size, size known before the picture) with the zoom it opens at (None: below 100%)
+    for (fit_on_open, (w, h), size_first, native) in [
+        (true, (1600, 1200), true, false),
+        (true, (1600, 1200), false, false),
+        (false, (1600, 1200), true, true),
+        (false, (1600, 1200), false, true),
+        (true, (400, 300), true, true),
+        (false, (400, 300), true, true),
+        (false, (400, 300), false, true),
+    ] {
+        let mut state = EditorState::new(false, 1.0, false);
+        state.zoom_to_fit_on_open = fit_on_open;
+        let view = Size {
+            width: 800.0,
+            height: 600.0,
+        };
+        let picture = RgbaImage::new(w, h, vec![255; (w * h * 4) as usize]).unwrap();
+        // The view and the picture arrive in either order
+        if size_first {
+            state.resize(view);
+            state.load_picture(picture);
+        } else {
+            state.load_picture(picture);
+            state.resize(view);
+        }
+        let label = format!("fit_on_open={fit_on_open} {w}x{h} size_first={size_first}");
+        // 100% shows one pixel per pixel; a fit of 1600x1200 into 800x600 is below it
+        assert_eq!(state.viewport().zoom == 1.0, native, "{label}");
+        // 100% is centred: the picture's middle is the view's middle
+        if native {
+            let centred = (800.0 - f64::from(w)) / 2.0;
+            assert_eq!(state.viewport().offset_x, centred, "{label}");
+        }
+    }
+}
+
 /// Covers: [F-ED-24][S-ED-01] a right click asks for the context menu where it was pressed; a loaded picture is clean
 #[test]
 fn right_click_opens_the_menu_and_a_change_makes_the_document_dirty() {

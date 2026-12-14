@@ -44,12 +44,16 @@ pub struct Started {
     pub capture: u64,
 }
 
+/// Whether a run brought no settings: absent, null or an empty object (a menu item, a control call).
+fn brought_none(given: &Value) -> bool {
+    given.is_null() || given.as_object().is_some_and(serde_json::Map::is_empty)
+}
+
 /// The settings a run uses: its own, or the defaults when it brought none (a menu item, a control call).
 fn effective(given: &Value) -> Value {
     // An absent or empty object means "no settings": the defaults carry the after-capture tasks.
-    let empty = given.is_null() || given.as_object().is_some_and(serde_json::Map::is_empty);
     // The defaults stand in for the missing settings
-    if empty {
+    if brought_none(given) {
         // The defaults are a model value; the flow reads them as plain JSON.
         return sx_config::task::create_task_settings()
             .ok()
@@ -63,6 +67,8 @@ fn effective(given: &Value) -> Value {
 fn start(ctx: &mut Ctx, kind: CaptureKind, p: RunParams) -> Result<Started, CommandError> {
     let deps = Arc::clone(&ctx.read::<CaptureEnv>()?.0);
     let settings = CaptureSettings::from_json(&effective(&p.settings));
+    // The run's own settings go with its picture; a run that brought none follows the settings document
+    let task_settings = (!brought_none(&p.settings)).then(|| p.settings.clone());
     let key = deps.next_pending.fetch_add(1, Ordering::Relaxed);
     ctx.write::<CaptureState, _>(|s| s.in_flight = s.in_flight.saturating_add(1))?;
     let (window_id, monitor_index, auto_hide_form) = (p.window_id, p.monitor_index, p.auto_hide_form);
@@ -79,7 +85,9 @@ fn start(ctx: &mut Ctx, kind: CaptureKind, p: RunParams) -> Result<Started, Comm
                 monitor_index,
                 window,
             };
-            let outcome = deps.flow.capture(kind, &settings, &options, env.cancel);
+            let mut outcome = deps.flow.capture(kind, &settings, &options, env.cancel);
+            // Whatever the flow produced is made by these settings
+            outcome.task_settings = task_settings;
             deps.pending
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -348,6 +356,8 @@ impl Command for CaptureDone {
             // The window of a window capture names the file (`%t`, `%pn`)
             window_title: shot.metadata.window_title.clone(),
             process_name: shot.metadata.process_name.clone(),
+            // The settings of this run, for the pipeline that saves and uploads the picture
+            task_settings: outcome.task_settings.clone(),
         });
         ctx.write::<CaptureState, _>(|s| {
             s.in_flight = s.in_flight.saturating_sub(1);

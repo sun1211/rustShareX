@@ -132,10 +132,14 @@ pub fn install_recorder_windows(
         ),
         (
             ViewportKind::Downloader,
-            Box::new(FfmpegDownloaderWindow::new(dialogs)),
+            Box::new(FfmpegDownloaderWindow::new(Arc::clone(&dialogs))),
         ),
         (ViewportKind::RecorderSetup, Box::new(RecorderSetupWindow::new())),
-        (ViewportKind::FfmpegOptions, Box::new(FfmpegOptionsWindow::new())),
+        // Browse… in the options window picks the FFmpeg through the same native dialog
+        (
+            ViewportKind::FfmpegOptions,
+            Box::new(FfmpegOptionsWindow::new().with_dialogs(dialogs)),
+        ),
         (
             ViewportKind::RecorderBorder,
             Box::new(RecorderBorderWindow::new(hub)),

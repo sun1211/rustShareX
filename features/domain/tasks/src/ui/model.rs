@@ -93,7 +93,7 @@ pub enum FileExistsChoice {
 }
 
 /// The image effects choice.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct EffectsView {
     /// The preset names; an empty name is shown as its number.
     pub presets: Vec<String>,

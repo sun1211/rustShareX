@@ -53,6 +53,13 @@ impl ThumbnailerUi {
         }
     }
 
+    /// Shows the options the app keeps now (the settings may have been read after the window was built). They are not
+    /// an edit of the user's, so they are not handed back to the host.
+    pub fn reload(&mut self, options: VideoThumbnailOptions) {
+        self.saved = Some((options.clone(), self.video.clone()));
+        self.options = options;
+    }
+
     /// The index of the current location in the combo.
     pub fn location_index(&self) -> usize {
         LOCATIONS
@@ -485,6 +492,8 @@ pub fn render_window(
 /// The shell content of the thumbnailer window.
 pub struct VideoThumbnailerWindow {
     seen_opens: std::sync::atomic::AtomicU64,
+    /// Set when the window was opened again: the next frame shows the options the host keeps now.
+    reload: std::sync::atomic::AtomicBool,
     host: Arc<dyn VideoHost>,
     form: ThumbnailerUi,
 }
@@ -495,6 +504,7 @@ impl VideoThumbnailerWindow {
         let form = ThumbnailerUi::new(host.thumbnail_options(), None);
         Self {
             seen_opens: std::sync::atomic::AtomicU64::new(0),
+            reload: std::sync::atomic::AtomicBool::new(false),
             host,
             form,
         }
@@ -513,6 +523,10 @@ impl WindowContent for VideoThumbnailerWindow {
             i18n: cx.i18n,
         };
         let host = Arc::clone(&self.host);
+        // An opening since the last frame shows the options the app keeps now, as the original reads them when the tool opens
+        if self.reload.swap(false, std::sync::atomic::Ordering::SeqCst) {
+            self.form.reload(host.thumbnail_options());
+        }
         let commands = egui::CentralPanel::default()
             .show(ui, |ui| {
                 // A form taller than the window scrolls
@@ -537,6 +551,8 @@ impl WindowContent for VideoThumbnailerWindow {
         let opens = view.get::<VideoState>().map_or(0, |s| s.thumbnailer_opens);
         // The job's request opens the window once; otherwise the user decides
         if opens > self.seen_opens.swap(opens, std::sync::atomic::Ordering::SeqCst) {
+            // The window shows the kept options when it is next drawn
+            self.reload.store(true, std::sync::atomic::Ordering::SeqCst);
             Some(true)
         } else {
             None

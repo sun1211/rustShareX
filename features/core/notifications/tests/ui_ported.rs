@@ -32,6 +32,7 @@ fn toast() -> Toast {
         fade_seconds: 1.0,
         placement: ToastPlacement::BottomRight,
         size: (400, 300),
+        work_area: None,
         image_path: None,
         file_path: Some("/p/a.png".into()),
         url: Some("https://x/y.png".into()),

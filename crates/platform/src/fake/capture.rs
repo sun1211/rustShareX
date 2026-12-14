@@ -300,6 +300,8 @@ struct WindowState {
     fullscreen: bool,
     calls: Vec<String>,
     cursor: Option<Point<Physical>>,
+    /// The platform refuses to change another app's window level and opacity, like macOS.
+    refuses_window_settings: bool,
 }
 
 impl ScriptedWindowInspector {
@@ -318,6 +320,11 @@ impl ScriptedWindowInspector {
     /// Sets the inspect rows of one window.
     pub fn set_details(&self, id: &str, rows: Vec<WindowDetail>) {
         lock(&self.state).details.push((id.to_owned(), rows));
+    }
+
+    /// Makes the desktop refuse Always on top and opacity like macOS does: the capability answers are `false` and the calls fail.
+    pub fn refuse_window_settings(&self) {
+        lock(&self.state).refuses_window_settings = true;
     }
 
     /// Sets whether a fullscreen app owns the display.
@@ -392,8 +399,20 @@ impl WindowInspector for ScriptedWindowInspector {
 }
 
 impl WindowController for ScriptedWindowInspector {
+    fn can_set_top_most(&self) -> bool {
+        !lock(&self.state).refuses_window_settings
+    }
+
+    fn can_set_opacity(&self) -> bool {
+        !lock(&self.state).refuses_window_settings
+    }
+
     fn set_top_most(&self, id: &str, on: bool) -> PlatformResult<()> {
         self.known(id)?;
+        // A platform that refuses answers like macOS does
+        if !self.can_set_top_most() {
+            return Err(PlatformError::Unsupported("window.topMost"));
+        }
         lock(&self.state).calls.push(format!("top-most:{id}:{on}"));
         Ok(())
     }
@@ -410,6 +429,10 @@ impl WindowController for ScriptedWindowInspector {
             return Err(PlatformError::Invalid(format!("opacity {percent}")));
         }
         self.known(id)?;
+        // A platform that refuses answers like macOS does
+        if !self.can_set_opacity() {
+            return Err(PlatformError::Unsupported("window.opacity"));
+        }
         lock(&self.state).calls.push(format!("opacity:{id}:{percent}"));
         Ok(())
     }
