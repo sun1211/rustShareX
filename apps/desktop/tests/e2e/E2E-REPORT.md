@@ -2202,12 +2202,12 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the thumbnailer creates files from a chosen video | S-TOOL-15 F-T-17 | Browse picks the video, Create ends with `Created N file(s).` | pass | not run | not run | 2026-12-13 |
-| the trimmer saves a cut of a chosen video | S-TOOL-16 F-T-18 | open, save dialog answer, status `Saved: …`, file exists | pass | not run | not run | 2026-12-13 |
-| the player opens on a video and loads its length | S-TOOL-17 F-T-25 | window opens on `video_player.open`, loading hint goes once FFmpeg reports the length | pass | not run | not run | 2026-12-13 |
-| the gif maker creates a gif from two pictures | S-TOOL-18 F-T-19 | two pictures added, output via Browse, `Animated GIF created.`, file exists | pass | not run | not run | 2026-12-13 |
-| the gif trimmer saves a cut of a chosen gif | S-TOOL-19 F-T-20 | open, save dialog answer, status `Saved: …`, file exists | pass | not run | not run | 2026-12-13 |
-| the idle window asks for a video and a conversion reports its output | S-TOOL-14 F-T-16 | idle status, Browse picks the video, real FFmpeg writes the file, status `Conversion complete` | pass | not run | not run | 2026-12-13 |
+| the thumbnailer creates files from a chosen video | S-TOOL-15 F-T-17 | Browse picks the video, Create ends with `Created N file(s).`, the sheet is below `<personal>/Screenshots` and not in the app's working folder | pass | not run | not run | 2026-12-14 |
+| the trimmer saves a cut of a chosen video | S-TOOL-16 F-T-18 | open, save dialog answer, status `Saved: …`, file exists | pass | not run | not run | 2026-12-14 |
+| the player opens on a video and loads its length | S-TOOL-17 F-T-25 | window opens on `video_player.open`, loading hint goes once FFmpeg reports the length | pass | not run | not run | 2026-12-14 |
+| the gif maker creates a gif from two pictures | S-TOOL-18 F-T-19 | two pictures added, output via Browse, `Animated GIF created.`, file exists | pass | not run | not run | 2026-12-14 |
+| the gif trimmer saves a cut of a chosen gif | S-TOOL-19 F-T-20 | open, save dialog answer, status `Saved: …`, file exists | pass | not run | not run | 2026-12-14 |
+| the idle window asks for a video and a conversion reports its output | S-TOOL-14 F-T-16 | idle status, Browse picks the video, real FFmpeg writes the file, status `Conversion complete` | pass | not run | not run | 2026-12-14 |
 
 ## auto-capture  (Rust: apps/desktop/tests/e2e/auto_capture.rs · card R8-10 · $TS: cov-b-auto-capture; 1 case ported, the rest not run)
 
@@ -2219,7 +2219,7 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the scrolling job opens the window with capture and options | S-CAP-03 F-SCR-01 | window drawn with Capture, no preview before a capture | pass | not run | not run | 2026-12-13 |
+| the scrolling job opens the window with capture and options | S-CAP-03 F-SCR-01 | window drawn with Capture, no preview before a capture | pass | not run | not run | 2026-12-14 |
 
 ## recording-bar  (Rust: apps/desktop/tests/e2e/recording_bar.rs · card R8-09 · $TS: apps/desktop/e2e/recording.test.ts)
 - 7 cases pass, macOS, 2026-12-13 (R-21): `caffeinate -d cargo xtask e2e --suite recording_bar` = `7 passed; 0 failed; finished in 20.01s` (fake FFmpeg, unlocked screen). The 2 new cases fire the `ExitShareX` job during a recording: the abort question shows on the bar; No keeps the recording and the app, Yes aborts the recording, leaves no file, and the app still answers (it does not exit in that call). The tray's Exit row calls the same `request_exit`, but no E2E picks that row during a recording.
