@@ -553,7 +553,7 @@ fn bottom_of(h: &egui_kittest::Harness<'static, Rig>, id: &str) -> Option<f32> {
 /// A window whose empty-area menu has a Copy submenu of forty entries ("c0".."c39"), taller than the 700 point window.
 fn tall_submenu_harness() -> egui_kittest::Harness<'static, Rig> {
     let mut rig = Rig::new(vec![view("a")]);
-    // Forty entries of 26 points are taller than the 700 point window
+    // Forty entries of 30 points are taller than the 700 point window
     let entries = (0..40)
         .map(|n| sx_feature_main_window::ui::TaskMenuNode::item(&format!("c{n}"), &format!("Entry {n}")))
         .collect();

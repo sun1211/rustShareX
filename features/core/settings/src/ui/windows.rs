@@ -81,6 +81,11 @@ impl BackupWindow {
         // A cancelled dialog changes nothing
         if let Some(path) = self.host.pick(Self::pick_kind(op)) {
             intents.push(command("settings.backup.choose", json!({ "path": path })));
+            // The personal folder dialog has no run button, so the pick is also the change (Original: the Browse button of the
+            // personal folder path stores the folder at once)
+            if op == BackupOp::PersonalFolder {
+                intents.push(self.run(&path));
+            }
         }
     }
 

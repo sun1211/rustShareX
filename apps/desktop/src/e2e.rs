@@ -66,6 +66,7 @@ fn tray_extension(probe: TrayProbe, ctx: Context) -> Extension {
                 "tooltip": snapshot.tooltip,
                 "white": snapshot.white,
                 "progress": snapshot.progress,
+                "refreshes": snapshot.refreshes,
             })))
         }
         // A click reaches the app through the tray's own sink, as the OS callback does; a hidden icon gets none

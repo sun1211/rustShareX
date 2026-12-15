@@ -201,3 +201,77 @@ fn the_upload_button_hands_the_result_to_the_image_pipeline() {
     )
     .unwrap();
 }
+
+/// Clicks a widget of the scrolling window.
+fn click(s: &mut Session, id: &str) -> Result<(), String> {
+    s.client
+        .call("ui.clickId", json!({ "id": id, "viewport": "scrolling-capture" }))
+        .map(|_| ())
+}
+
+/// Opens the window and its options dialog.
+fn open_options(s: &mut Session) -> Result<(), String> {
+    // The job opens the window once the app is idle; the button then opens the dialog
+    when_idle(&mut s.client)?;
+    trigger_job(&mut s.client, "jobs.run", json!({ "job": "ScrollingCapture" }))?;
+    wait_for(Duration::from_secs(20), "the window", || node(s, "sc-options"))?;
+    // The job also starts a capture, which locks the options until it ends: the region is picked and the run is let finish
+    pick_region(s)?;
+    click(s, "sc-options")?;
+    wait_for(Duration::from_secs(10), "the options dialog", || {
+        node(s, "sc-auto-top")
+    })
+    .map(|_| ())
+    // The ids the window does show say what it drew instead
+    .map_err(|e| {
+        let tree = s.client.inspect("scrolling-capture").unwrap_or_default();
+        format!(
+            "{e}; the window shows {:?}",
+            sx_e2e_client::screens::test_ids_in(&tree)
+        )
+    })
+}
+
+/// Covers: [S-CAP-03][F-SCR-06] OK in the options dialog saves the options; a new run shows them again
+#[test]
+fn the_options_dialog_saves_the_options_and_they_come_back_after_a_restart() {
+    // 1. The first run turns "scroll to top" on and the delay up, then confirms
+    let mut first = Session::start(&options_on_fixture_screen()).unwrap();
+    open_options(&mut first).unwrap();
+    click(&mut first, "sc-auto-top").unwrap();
+    click(&mut first, "sc-options-ok").unwrap();
+    // 2. The saved settings hold the changed option and the untouched ones with their defaults
+    let file = first.personal_folder.join("ApplicationConfig.json");
+    let saved = wait_for(
+        Duration::from_secs(20),
+        "the options in the saved settings",
+        || {
+            let text = std::fs::read_to_string(&file).ok()?;
+            let document: serde_json::Value = serde_json::from_str(&text).ok()?;
+            let options = &document["ScrollingCaptureOptions"];
+            (options["AutoScrollTop"] == true
+                && options["ScrollMethod"] == "MouseWheel"
+                && options["StartDelay"] == 300)
+                .then_some(text)
+        },
+    )
+    // The file and the app's log say what was written instead
+    .map_err(|e| {
+        let kept = std::fs::read_to_string(&file).unwrap_or_default();
+        let options =
+            serde_json::from_str::<serde_json::Value>(&kept).map(|d| d["ScrollingCaptureOptions"].clone());
+        format!("{e}; saved options {options:?}; log {:?}", first.log_tail(40))
+    })
+    .unwrap();
+    first.close();
+    // 3. A new run on the saved settings shows the option on
+    let mut second = Session::start(&SessionOptions {
+        seed: vec![("ApplicationConfig.json".to_owned(), saved)],
+        ..options_on_fixture_screen()
+    })
+    .unwrap();
+    open_options(&mut second).unwrap();
+    let toggled = node(&mut second, "sc-auto-top").map(|n| n["toggled"].clone());
+    assert_eq!(toggled, Some(json!("True")), "scroll to top should come back on");
+    second.close();
+}

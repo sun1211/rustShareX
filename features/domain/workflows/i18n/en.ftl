@@ -15,6 +15,7 @@ cmd-workflows-menu = List the workflows for the menu
 cmd-workflows-export = Export the workflows for saving
 cmd-workflows-trigger = Run a workflow
 cmd-workflows-trigger_by_description = Run the workflow with this description
+cmd-workflows-run_with_file = Run a job on a file with the settings of the workflow with this description
 
 wf-hk-disabled = Hotkeys are turned off.
 wf-hk-enable = Enable hotkeys

@@ -119,6 +119,9 @@ struct NameCounter {
     saved: i64,
 }
 
+/// Turns the text of a folder setting into the folder (original `FileHelpers.GetAbsolutePath`).
+pub type FolderResolver = Arc<dyn Fn(&str) -> String + Send + Sync>;
+
 /// The shared pipeline handle.
 pub struct Pipeline {
     settings: RwLock<PipelineSettings>,
@@ -131,6 +134,8 @@ pub struct Pipeline {
     // The uniform [0, 1) numbers of the random effect pick
     random: Mutex<Box<dyn FnMut() -> f64 + Send>>,
     presets: RwLock<Vec<QuickTaskInfo>>,
+    // Expands the `%Variables%` of a folder setting and anchors a relative one (the host knows the folders and the environment)
+    folder_resolver: RwLock<FolderResolver>,
     upload_settings: RwLock<Option<Arc<crate::pipeline::upload::UploadPipeline>>>,
     enabled: AtomicBool,
     upload: AtomicBool,
@@ -173,6 +178,8 @@ impl Pipeline {
             run_changes: Mutex::new(HashMap::new()),
             random: Mutex::new(clock_random(clock.now_ms())),
             presets: RwLock::new(Vec::new()),
+            // Without a host the folder is used as written
+            folder_resolver: RwLock::new(Arc::new(str::to_owned)),
             upload_settings: RwLock::new(None),
             enabled: AtomicBool::new(false),
             upload: AtomicBool::new(false),
@@ -183,6 +190,27 @@ impl Pipeline {
             clock,
             paths,
         }
+    }
+
+    /// Replaces how a folder setting becomes a folder: `%MyDocuments%` and the like are expanded and a relative path starts at
+    /// the application's folder.
+    pub fn set_folder_resolver(&self, resolver: FolderResolver) {
+        *self
+            .folder_resolver
+            .write()
+            .unwrap_or_else(PoisonError::into_inner) = resolver;
+    }
+
+    /// The folder a folder setting names.
+    pub fn resolve_folder(&self, text: &str) -> String {
+        // The resolver is cloned out so it runs without the lock
+        let resolver = Arc::clone(
+            &self
+                .folder_resolver
+                .read()
+                .unwrap_or_else(PoisonError::into_inner),
+        );
+        resolver(text)
     }
 
     /// Replaces the source of the numbers the random effect pick draws (a test fixes them).

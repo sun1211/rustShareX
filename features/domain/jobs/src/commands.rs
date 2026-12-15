@@ -415,10 +415,12 @@ pub struct LaunchParams {
 pub struct LaunchOutput {
     /// Jobs and workflows started.
     pub started: usize,
-    /// Intents that belong to another feature (imports, uploads, native messaging); the caller routes them.
+    /// Intents that need the window layer (the two imports ask first); the caller routes them.
     pub deferred: Vec<&'static str>,
     /// The `.sxcu` files of `-CustomUploader <file>` (absolute paths): the caller asks the user about each one and imports it.
     pub custom_uploaders: Vec<String>,
+    /// The `.sxie` files of `-ImageEffect <file>` (absolute paths): the caller asks the user about each one and imports it.
+    pub image_effects: Vec<String>,
     /// Commands that were understood but skipped.
     pub skipped: usize,
 }
@@ -451,6 +453,24 @@ impl IntentEnv for LaunchEnv<'_> {
     }
 }
 
+/// The request that uploads a bare file or URL: with `-task <description>` the named workflow's settings apply (the workflows
+/// feature looks it up), without it the default task settings do. Original: `ShareXCLIManager` bare-argument upload.
+fn bare_upload(job: JobKind, target: String, workflow: Option<String>) -> CommandRequest {
+    // One branch per way the settings are chosen
+    match workflow {
+        // The workflows feature owns the list, so it resolves the settings and then runs the job
+        Some(description) => CommandRequest {
+            id: "workflows.run_with_file".into(),
+            params: json!({ "description": description, "job": job.row().name, "file": target }),
+        },
+        // No `-task`: the job runs with the defaults, like `-<Job> <file>`
+        None => CommandRequest {
+            id: Run::ID.into(),
+            params: json!({ "job": job.row().name, "file": target }),
+        },
+    }
+}
+
 /// Turns the command line into jobs (origin `Launch` or `NativeMessage` carries through).
 pub struct Launch;
 
@@ -473,10 +493,12 @@ impl Command for Launch {
             deps: &env,
             cwd: &p.cwd,
         };
+        let defaults = ctx.read::<JobsState>()?.defaults.clone();
         let result = build_intents(&parsed.commands, &launch_env);
         let mut started = 0;
         let mut deferred = Vec::new();
         let mut custom_uploaders = Vec::new();
+        let mut image_effects = Vec::new();
         // Each intent starts a job, runs a workflow, or belongs to another feature.
         for intent in result.intents {
             // Every intent kind has its own branch.
@@ -502,16 +524,44 @@ impl Command for Launch {
                     deferred.push("import-custom-uploader");
                     custom_uploaders.push(launch_env.absolute_path(&file));
                 }
-                AppIntent::ImportImageEffect { .. } => deferred.push("import-image-effect"),
-                AppIntent::NativeMessagingInput { .. } => deferred.push("native-messaging-input"),
-                AppIntent::UploadUrl { .. } => deferred.push("upload-url"),
-                AppIntent::UploadFile { .. } => deferred.push("upload-file"),
+                // The question needs the window layer too: the caller gets the `.sxie` file to ask about
+                AppIntent::ImportImageEffect { file } => {
+                    deferred.push("import-image-effect");
+                    image_effects.push(launch_env.absolute_path(&file));
+                }
+                // The browser extension's message: the tasks feature reads, deletes and acts on the file
+                AppIntent::NativeMessagingInput { file } => {
+                    ctx.enqueue(CommandRequest {
+                        id: "tasks.job_native_message".into(),
+                        params: json!({
+                            "file": launch_env.absolute_path(&file),
+                            // The message's picture runs with the application's default task settings
+                            "taskSettings": defaults,
+                        }),
+                    });
+                    started += 1;
+                }
+                // A bare URL is downloaded and uploaded as the `UploadURL` job
+                AppIntent::UploadUrl { url, workflow } => {
+                    ctx.enqueue(bare_upload(JobKind::UploadURL, url, workflow));
+                    started += 1;
+                }
+                // A bare path (file or folder) is uploaded as the `FileUpload` job
+                AppIntent::UploadFile { path, workflow } => {
+                    ctx.enqueue(bare_upload(
+                        JobKind::FileUpload,
+                        launch_env.absolute_path(&path),
+                        workflow,
+                    ));
+                    started += 1;
+                }
             }
         }
         Ok(LaunchOutput {
             started,
             deferred,
             custom_uploaders,
+            image_effects,
             skipped: result.skipped.len(),
         })
     }

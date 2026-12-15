@@ -488,6 +488,79 @@ fn a_custom_path_is_used_when_it_is_missing_the_secondary_path_takes_over() -> R
     })
 }
 
+/// Covers: [F-PIPE-28][FS-06-06] `$ORIG` `FileHelpers.GetAbsolutePath`: a workflow screenshots folder written with a `%Variable%`
+/// is expanded (`%MyDocuments%` is the Documents folder), so the file lands in the expanded folder and no folder named
+/// `%MyDocuments%` is made
+#[test]
+fn a_workflow_folder_with_a_variable_is_expanded_before_the_capture_is_saved() -> Result<(), String> {
+    run_test(
+        &APP,
+        &options(),
+        "pipeline_capture_flags",
+        "workflow variable",
+        |s| {
+            configure_pipeline(&mut s.client, &s.personal_folder, &json!({}))?;
+            // 1. The folder is written with the variable; the session's Documents folder is below the personal folder
+            let expanded = s.personal_folder.join("Documents").join("WorkflowVar");
+            trigger_job(
+                &mut s.client,
+                "jobs.run",
+                json!({ "job": "PrintScreen", "taskSettings": {
+                "UseDefaultAfterCaptureJob": false,
+                "AfterCaptureJob": "SaveImageToFile",
+                "OverrideScreenshotsFolder": true,
+                "ScreenshotsFolder": "%MyDocuments%/WorkflowVar",
+            } }),
+            )?;
+            sx_e2e_client::harness::when_idle(&mut s.client)?;
+            // 2. The picture is in the expanded folder
+            let saved: Vec<_> = std::fs::read_dir(&expanded)
+                .map_err(|e| format!("the expanded folder {expanded:?}: {e}"))?
+                .flatten()
+                .collect();
+            assert_eq!(saved.len(), 1, "{saved:?}");
+            // 3. Nothing was written to a folder named after the variable, in the working folder or below the personal folder
+            assert!(!std::path::Path::new("%MyDocuments%").exists());
+            assert!(!s.personal_folder.join("%MyDocuments%").exists());
+            Ok(())
+        },
+    )
+}
+
+/// Covers: [F-PIPE-28][FS-06-06] a custom screenshots path written with a `%Variable%` is expanded when it is tested and used
+#[test]
+fn a_custom_path_with_a_variable_is_expanded_and_used_when_its_folder_exists() -> Result<(), String> {
+    run_test(
+        &APP,
+        &options(),
+        "pipeline_capture_flags",
+        "custom variable",
+        |s| {
+            configure_pipeline(&mut s.client, &s.personal_folder, &json!({}))?;
+            // 1. The expanded folder exists; the path is stored with the variable
+            let expanded = s.personal_folder.join("Documents").join("CustomVar");
+            std::fs::create_dir_all(&expanded).map_err(|e| e.to_string())?;
+            set_application(&mut s.client, "SaveImageSubFolderPattern", json!(""))?;
+            set_application(
+                &mut s.client,
+                "CustomScreenshotsPath",
+                json!("%MyDocuments%/CustomVar"),
+            )?;
+            set_application(&mut s.client, "UseCustomScreenshotsPath", json!(true))?;
+            capture_with(&mut s.client, "SaveImageToFile")?;
+            // 2. The picture is in the expanded folder, not in the default root
+            let in_expanded = std::fs::read_dir(&expanded).map_err(|e| e.to_string())?.count();
+            assert_eq!(in_expanded, 1);
+            assert_eq!(screenshot_files(&s.personal_folder).len(), 0);
+            // 3. Restore the shared session's settings
+            set_application(&mut s.client, "UseCustomScreenshotsPath", json!(false))?;
+            set_application(&mut s.client, "CustomScreenshotsPath", json!(""))?;
+            set_application(&mut s.client, "SaveImageSubFolderPattern", json!("%y-%mo"))?;
+            Ok(())
+        },
+    )
+}
+
 /// Covers: [F-PIPE-30][FS-06-01] thumbnails are JPEG 90: the thumbnail is a JPEG file
 #[test]
 fn the_thumbnail_is_a_jpeg_file() {
@@ -545,4 +618,83 @@ fn overwrite_reuses_the_name_unique_name_appends_a_number_cancel_skips_the_save_
         Ok(())
     })
     .unwrap();
+}
+
+/// The app whose application folder is a scratch folder (its own session: the folder is set when the app starts).
+static APP_EXE_DIR: FileSession = OnceLock::new();
+
+/// The files directly inside a folder, sorted.
+fn files_in(folder: &std::path::Path) -> Vec<PathBuf> {
+    // A folder that does not exist holds nothing
+    let mut files: Vec<PathBuf> = std::fs::read_dir(folder)
+        .map(|entries| entries.flatten().map(|e| e.path()).collect())
+        .unwrap_or_default();
+    files.sort();
+    files
+}
+
+/// Runs a screenshot with a workflow's own screenshots folder, written as `folder`, and saves it to a file.
+fn save_with_folder(s: &mut sx_e2e_client::session::Session, folder: &str) -> Result<(), String> {
+    configure_pipeline(&mut s.client, &s.personal_folder, &json!({}))?;
+    trigger_job(
+        &mut s.client,
+        "jobs.run",
+        json!({ "job": "PrintScreen", "taskSettings": {
+            "UseDefaultAfterCaptureJob": false,
+            "AfterCaptureJob": "SaveImageToFile",
+            "OverrideScreenshotsFolder": true,
+            "ScreenshotsFolder": folder,
+        } }),
+    )?;
+    sx_e2e_client::harness::when_idle(&mut s.client)
+}
+
+/// Covers: [F-PIPE-28][FS-06-06] a screenshots folder written with `%MyDocuments%` is the folder inside the documents folder
+#[test]
+fn a_screenshots_folder_with_a_variable_is_expanded_to_the_documents_folder() -> Result<(), String> {
+    run_test(
+        &APP,
+        &options(),
+        "pipeline_capture_flags",
+        "folder variable",
+        |s| {
+            save_with_folder(s, "%MyDocuments%/VariableShots")?;
+            // The documents folder of the test app is `Documents` inside its personal folder
+            let saved = files_in(&s.personal_folder.join("Documents").join("VariableShots"));
+            assert_eq!(saved.len(), 1, "{saved:?}");
+            assert_eq!(head(&saved[0], 4), [0x89, 0x50, 0x4e, 0x47], "a PNG");
+            // No literal `%MyDocuments%` folder was made anywhere the app works
+            assert!(!s.personal_folder.join("%MyDocuments%").exists());
+            Ok(())
+        },
+    )
+}
+
+/// Covers: [F-PIPE-28][FS-06-06] a relative screenshots folder starts at the application's folder
+#[test]
+fn a_relative_screenshots_folder_starts_at_the_application_folder() -> Result<(), String> {
+    // The application folder of this app is a scratch folder, so nothing is written next to the real executable
+    let exe_dir = std::env::temp_dir().join(format!("sharex-exe-{}", std::process::id()));
+    std::fs::create_dir_all(&exe_dir).map_err(|e| e.to_string())?;
+    let mut with_exe_dir = options();
+    with_exe_dir.env.push((
+        "SHAREX_E2E_EXE_DIR".to_owned(),
+        exe_dir.to_string_lossy().into_owned(),
+    ));
+    let result = run_test(
+        &APP_EXE_DIR,
+        &with_exe_dir,
+        "pipeline_capture_flags",
+        "relative folder",
+        |s| {
+            save_with_folder(s, "RelativeShots")?;
+            let saved = files_in(&exe_dir.join("RelativeShots"));
+            assert_eq!(saved.len(), 1, "{saved:?}");
+            // The folder was not made at the process's working folder
+            assert!(!s.personal_folder.join("RelativeShots").exists());
+            Ok(())
+        },
+    );
+    let _ = std::fs::remove_dir_all(&exe_dir);
+    result
 }

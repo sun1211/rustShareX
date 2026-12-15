@@ -39,7 +39,7 @@ fn member<'a>(node: Option<&'a sx_sharex_json::Value>, key: &str) -> Option<&'a 
 }
 
 /// The stored presets and the selected index, from the application settings.
-fn load_presets(view: &sx_kernel::ReadView) -> (Option<Value>, Option<i64>) {
+pub(crate) fn load_presets(view: &sx_kernel::ReadView) -> (Option<Value>, Option<i64>) {
     // Without a value there is nothing to do
     let Some(docs) = view.get::<SettingsDocs>() else {
         // Leave early: nothing more to do here

@@ -117,6 +117,17 @@ pub fn folder_variables(
     VariableContext { special_folders, env }
 }
 
+/// How a folder setting becomes a folder (original `FileHelpers.GetAbsolutePath`): `%Variables%` expand and a relative path
+/// starts at the application's folder.
+pub fn folder_resolver(
+    variables: VariableContext,
+    exe_dir: String,
+) -> std::sync::Arc<dyn Fn(&str) -> String + Send + Sync> {
+    let api = PathApi::new(path_platform());
+    // One call per folder setting; the tables and the application folder are the ones of this start
+    std::sync::Arc::new(move |text| sx_config::paths::get_absolute_path(text, &exe_dir, &api, &variables))
+}
+
 /// What start-up knows when it picks the personal folder.
 pub struct FolderInputs<'a> {
     /// The flags of the command line.

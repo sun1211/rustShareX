@@ -346,6 +346,41 @@ fn net_upload_progress_is_monotonic_and_exact() {
 
 #[test]
 #[ignore = "needs loopback sockets"]
+/// Covers: [F-UP-26] the buffer size is the grain of the upload progress: no step is larger than it, and the body arrives whole.
+fn net_upload_chunk_size_limits_every_progress_step() {
+    let s = test_server::start();
+    // 100 000 bytes in slices of 1 000: no HTTP library reads less than that at once, so only the option can make the steps small
+    let total: usize = 100_000;
+    let mut r = req("POST", &format!("{}/upload", s.base));
+    r.body = vec![9u8; total];
+    let seen = Mutex::new(Vec::<u64>::new());
+    let on_progress = |sent: u64, _all: u64| seen.lock().unwrap().push(sent);
+    let got = client()
+        .request(
+            &r,
+            &HttpOptions {
+                on_upload_progress: Some(&on_progress),
+                chunk_size: Some(1_000),
+                ..HttpOptions::default()
+            },
+        )
+        .unwrap();
+    // 1. The server got every byte
+    assert_eq!(text(&got), format!("received={total}"));
+    let seen = seen.lock().unwrap();
+    // 2. At least 100 steps, none larger than the buffer, ending at the whole body
+    let mut before = 0u64;
+    // Each step is the difference to the one before
+    for sent in seen.iter() {
+        assert!(sent - before <= 1_000, "a step of {} bytes", sent - before);
+        before = *sent;
+    }
+    assert!(seen.len() >= 100, "{} steps", seen.len());
+    assert_eq!(seen.last().copied(), Some(total as u64));
+}
+
+#[test]
+#[ignore = "needs loopback sockets"]
 /// Covers: [F-UP-26] download progress knows the total and ends complete.
 fn net_download_progress_reports_total_and_body() {
     let s = test_server::start();

@@ -10,6 +10,7 @@ pub mod completion;
 pub mod drop_window;
 pub mod interaction;
 pub mod model;
+mod native_message;
 pub mod pipeline;
 pub mod policy;
 pub mod queue;

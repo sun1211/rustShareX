@@ -177,3 +177,84 @@ fn auto_capture_drops_the_annotation_task_of_the_default_task_settings() {
     })
     .unwrap();
 }
+
+/// The application settings of a first run, once `read` finds what it waits for in them.
+fn saved_settings(
+    s: &Session,
+    what: &str,
+    read: impl Fn(&serde_json::Value) -> bool,
+) -> Result<String, String> {
+    // The settings document is the file the app writes in its personal folder
+    let file = s.personal_folder.join("ApplicationConfig.json");
+    // The write follows the change after a moment: the file is read until it holds what is asked
+    wait_for(Duration::from_secs(20), what, || {
+        let text = std::fs::read_to_string(&file).ok()?;
+        let document: serde_json::Value = serde_json::from_str(&text).ok()?;
+        read(&document).then_some(text)
+    })
+}
+
+/// Opens the window of a session whose minimize option is read back from the settings.
+fn open_window(s: &mut Session) -> Result<(), String> {
+    when_idle(&mut s.client)?;
+    trigger_job(&mut s.client, "jobs.run", json!({ "job": "AutoCapture" }))?;
+    wait_for(Duration::from_secs(20), "the window", || {
+        node(s, "auto-start-stop")
+    })
+    .map(|_| ())
+}
+
+/// Covers: [F-AUTO-01][F-AUTO-02] the three options and the region are saved when they change and come back after a restart
+#[test]
+fn the_options_are_saved_and_come_back_after_a_restart() {
+    // 1. The first run changes the options and the region: all four reach ApplicationConfig.json
+    let mut first = Session::start(&options()).unwrap();
+    when_idle(&mut first.client).unwrap();
+    trigger_job(
+        &mut first.client,
+        "auto_capture.configure",
+        json!({ "repeatTime": 7.0, "minimizeToTray": false, "waitUpload": false }),
+    )
+    .unwrap();
+    trigger_job(
+        &mut first.client,
+        "auto_capture.set_region",
+        json!({ "region": { "x": 10, "y": 20, "width": 100, "height": 50 } }),
+    )
+    .unwrap();
+    let saved = saved_settings(&first, "the options in the saved settings", |d| {
+        d["AutoCaptureRepeatTime"] == 7.0
+            && d["AutoCaptureMinimizeToTray"] == false
+            && d["AutoCaptureWaitUpload"] == false
+            && d["AutoCaptureRegion"]["Width"] == 100
+    })
+    .unwrap();
+    first.close();
+    // 2. A new run on the saved settings shows the window with the saved options
+    let mut second = Session::start(&SessionOptions {
+        seed: vec![("ApplicationConfig.json".to_owned(), saved)],
+        ..options()
+    })
+    .unwrap();
+    open_window(&mut second).unwrap();
+    // The repeat time and both boxes are what the first run left
+    let repeat = wait_for(Duration::from_secs(10), "the repeat time", || {
+        node(&mut second, "auto-repeat").and_then(|n| n["value"].as_str().map(str::to_owned))
+    })
+    .unwrap();
+    assert!(repeat.starts_with('7'), "the repeat time shows {repeat}");
+    // Both boxes were saved as off
+    for id in ["auto-minimize", "auto-wait"] {
+        let toggled = node(&mut second, id).map(|n| n["toggled"].clone());
+        assert_eq!(toggled, Some(json!("False")), "{id} should come back off");
+    }
+    // 3. The region shows as chosen, not as the full screen
+    let region = node(&mut second, "auto-region-text").map(|n| n.to_string());
+    assert!(
+        region
+            .as_deref()
+            .is_some_and(|n| n.contains("100") && n.contains("50")),
+        "the region text: {region:?}"
+    );
+    second.close();
+}

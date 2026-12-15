@@ -3,11 +3,13 @@
 //! Original: `MainWindow` + `TrayIconService`. Ported from: `$TS apps/desktop/src/main/{index,tray}.ts`.
 
 use crate::capture_bridge::{CaptureBridge, MenuTargets, toast_message};
+use crate::launch_router::{LaunchRouter, Taken};
 use crate::logging::Logger;
 use crate::shell_jobs::AppJob;
 use eframe::egui::{self, Context, ViewportCommand};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 use sx_contracts::capabilities::PlatformFeature;
 use sx_contracts::origin::Origin;
 use sx_feature_capture::ui::overlay::OverlayWindows;
@@ -16,7 +18,7 @@ use sx_feature_history::HISTORY_EN;
 use sx_feature_logs::LOGS_EN;
 use sx_feature_logs::ui::window::DebugLogWindow;
 use sx_feature_main_window::MAIN_WINDOW_EN;
-use sx_feature_main_window::theme::is_dark_theme;
+use sx_feature_main_window::theme::{accent_rgb_of, is_dark_theme};
 use sx_feature_main_window::ui::popup::label_text;
 use sx_feature_main_window::ui::window::platform;
 use sx_feature_main_window::ui::{Files, HostParts, MainWindow, menu_intents_with};
@@ -66,6 +68,8 @@ pub const MENU_QUIT: &str = "quit";
 #[derive(Clone, Default)]
 pub struct ShowIntent {
     requested: Arc<AtomicBool>,
+    // A second launch without arguments asks for the tray icon to be put back (`$TS` `planSecondLaunch` `refreshTray`)
+    tray_refresh: Arc<AtomicBool>,
     // Kept current by the app on every show and hide; the single-instance receiver (another thread) reads it
     visible: Arc<AtomicBool>,
 }
@@ -81,6 +85,16 @@ impl ShowIntent {
         self.requested.swap(false, Ordering::SeqCst)
     }
 
+    /// Asks for the tray icon to be put back.
+    pub fn request_tray_refresh(&self) {
+        self.tray_refresh.store(true, Ordering::SeqCst);
+    }
+
+    /// Takes the tray refresh request (true once per request).
+    pub fn take_tray_refresh(&self) -> bool {
+        self.tray_refresh.swap(false, Ordering::SeqCst)
+    }
+
     /// Records whether the main window is on screen.
     fn note_visible(&self, visible: bool) {
         self.visible.store(visible, Ordering::SeqCst);
@@ -93,7 +107,7 @@ impl ShowIntent {
 }
 
 /// Whether a second launch shows and focuses the main window.
-// Ported: $TS packages/core/src/services/app-service.ts `planSecondLaunch` (`activateWindow`; the tray refresh stays out)
+// Ported: $TS packages/core/src/services/app-service.ts `planSecondLaunch` (`activateWindow`; `refreshTray` is `ShowIntent::request_tray_refresh`)
 pub fn should_activate_for_second_launch(has_arguments: bool, main_window_visible: bool) -> bool {
     // Without arguments always activate; with arguments only an already visible window is brought forward
     !has_arguments || main_window_visible
@@ -143,22 +157,30 @@ impl TrayPicks {
 /// Command lines waiting for the UI thread: this launch's own and each later launch's, which the single-instance
 /// receiver (another thread) forwards.
 #[derive(Clone, Default)]
-pub struct LaunchQueue(Arc<Mutex<Vec<Vec<String>>>>);
+pub struct LaunchQueue(Arc<Mutex<LaunchRouter>>);
 
 impl LaunchQueue {
     /// Queues one command line (without the program name).
     pub fn push(&self, args: Vec<String>) {
         // A poisoned queue only means another thread panicked; the lines inside are still plain text
-        if let Ok(mut lines) = self.0.lock() {
-            lines.push(args);
+        if let Ok(mut router) = self.0.lock() {
+            router.receive(args, Instant::now());
         }
     }
 
-    /// Takes every queued command line, oldest first.
-    fn take(&self) -> Vec<Vec<String>> {
+    /// The app finished starting: the lines that waited may run.
+    fn mark_ready(&self) {
+        // A poisoned queue keeps what it had
+        if let Ok(mut router) = self.0.lock() {
+            router.mark_ready();
+        }
+    }
+
+    /// Takes the command lines that may run now, oldest first, with the number dropped for waiting too long.
+    fn take(&self) -> Taken {
         self.0
             .lock()
-            .map(|mut lines| std::mem::take(&mut *lines))
+            .map(|mut router| router.take(Instant::now()))
             .unwrap_or_default()
     }
 }
@@ -183,6 +205,8 @@ pub struct TraySnapshot {
     pub progress: Option<u32>,
     /// The menu rows as the OS shows them.
     pub menu: Vec<TrayMenuItem>,
+    /// How many times a second launch without arguments put the icon back.
+    pub refreshes: u32,
 }
 
 /// A shared copy of [`TraySnapshot`] the app keeps current; the e2e build reads it (`tray.menu`, `tray.state`).
@@ -850,6 +874,8 @@ pub struct DesktopApp {
     tray_recent: Vec<String>,
     // What the tray last showed, and what an observer (the e2e build) reads
     tray_shown: Option<TraySnapshot>,
+    // How many second launches without arguments put the icon back (the snapshot carries it)
+    tray_refreshes: u32,
     observer: TrayObserver,
     // The left-click state machine, and when the double-click wait started
     clicks: TrayClicks,
@@ -860,6 +886,8 @@ pub struct DesktopApp {
     launches: LaunchQueue,
     // The questions about opened `.sxcu` files that wait for an answer
     opened: Vec<OpenedQuestion>,
+    // The `-ImageEffect` imports and their two questions; absent until the app wires it
+    effect_imports: Option<crate::effect_import::EffectImports>,
     // The questions uploaders ask (email, YouTube, server trust, a custom uploader's select); absent until the app wires it
     upload_dialogs: Option<crate::upload_host::DialogPump>,
     // The shell jobs the kernel queued for this thread, and the recorder an exit has to ask about
@@ -909,12 +937,14 @@ impl DesktopApp {
             menu_settings: serde_json::Value::Null,
             tray_recent: Vec::new(),
             tray_shown: None,
+            tray_refreshes: 0,
             observer: TrayObserver::default(),
             clicks: TrayClicks::default(),
             click_started: None,
             hide_after_hint: None,
             launches,
             opened: Vec::new(),
+            effect_imports: None,
             upload_dialogs: None,
             shell_jobs: None,
             recorder: None,
@@ -1065,6 +1095,11 @@ impl DesktopApp {
         }
     }
 
+    /// Gives the app the importer of `-ImageEffect` packages.
+    pub fn set_effect_imports(&mut self, imports: crate::effect_import::EffectImports) {
+        self.effect_imports = Some(imports);
+    }
+
     /// Connects the questions the uploaders ask: each is shown in the dialog window and its answer goes back to the upload.
     pub fn set_upload_dialogs(&mut self, pump: crate::upload_host::DialogPump) {
         self.upload_dialogs = Some(pump);
@@ -1097,14 +1132,22 @@ impl DesktopApp {
     /// Runs the command lines queued since the last frame, oldest first: this launch's own, then each later launch's
     /// (a second instance forwards its arguments, `$TS` `second-instance`).
     fn run_launch(&mut self) {
+        // A frame is running: the app has started, so lines that waited for it may run
+        self.launches.mark_ready();
+        let taken = self.launches.take();
+        // A line that waited more than five seconds for the app is dropped and the log says so (`$TS` router: no content)
+        for _ in 0..taken.dropped {
+            self.log
+                .info("Forwarded command dropped: the application was not ready in time");
+        }
         // Both sources go through the same function below
-        for args in self.launches.take() {
+        for args in taken.run {
             self.run_command_line(args);
         }
     }
 
     /// Runs one command line: each `-CustomUploader <file>` asks its question (S-COM-01).
-    // Ported: $TS apps/desktop/src/main/intent-handlers.ts `import-custom-uploader` (the other launch intents stay deferred)
+    // Ported: $TS apps/desktop/src/main/intent-handlers.ts `import-custom-uploader` (`-ImageEffect` asks here; bare files, URLs and the native-messaging input run in the jobs feature)
     fn run_command_line(&mut self, args: Vec<String>) {
         // Relative paths of the command line resolve against the folder the app was started in (a forwarded line
         // carries no folder of its own, like `$TS`, which ignores the second instance's working directory)
@@ -1126,6 +1169,18 @@ impl DesktopApp {
         // One question per file, in the order of the command line
         for file in files.iter().filter_map(serde_json::Value::as_str) {
             self.ask_opened(file);
+        }
+        // Each `-ImageEffect` file asks whether to add it
+        if let Some(imports) = &mut self.effect_imports {
+            // One question per file, in the order of the command line
+            for file in done.output["image_effects"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(serde_json::Value::as_str)
+            {
+                imports.ask(&mut self.shell, file);
+            }
         }
     }
 
@@ -1352,6 +1407,8 @@ impl DesktopApp {
         // 1. The theme toggle writes ThemeOptions; every window restyles from the shell's mode
         let dark = is_dark_theme(Some(&settings), ctx.system_theme() == Some(egui::Theme::Dark));
         self.shell.set_dark(dark);
+        // The accent colour of the same options (the default accent when none is chosen)
+        self.shell.set_accent(accent_rgb_of(Some(&settings)));
         // 2. A changed switch (upload policy, flags, destinations, cursor, hotkeys) or recent list rebuilds the tray menu
         let recent = recent_labels_of(&view);
         // Either one changed since the last rebuild
@@ -1378,6 +1435,7 @@ impl DesktopApp {
             white: flag("UseWhiteShareXIcon", false),
             progress,
             menu: self.tray.menu(),
+            refreshes: self.tray_refreshes,
         };
         // Nothing changed: the idle app does no work
         if self.tray_shown.as_ref() == Some(&next) {
@@ -1694,6 +1752,16 @@ fn hide_window(ctx: &Context) {
 }
 
 impl eframe::App for DesktopApp {
+    fn on_exit(&mut self) {
+        // The settings edited in the last half second are still waiting for their debounced save: the close sequence writes every
+        // document now (original `SettingManager.SaveAllSettings`), or the edit would be lost
+        let request = Request::new("settings.save", Origin::Ui).params(serde_json::json!({ "kind": "all" }));
+        // A save that fails is logged by id; the app ends either way
+        if self.shell.dispatcher().dispatch(request).is_err() {
+            self.log.info("exit: the settings could not be saved");
+        }
+    }
+
     fn logic(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
         // A toast window open before this frame's logic was drawn by the last frame, so it exists
         let hint_window_open = self.shell.viewports().is_open(ViewportKind::Toast);
@@ -1701,6 +1769,10 @@ impl eframe::App for DesktopApp {
         // The command lines of this launch and of later launches run here; an answered question imports its file
         self.run_launch();
         self.answer_opened();
+        // An answered `-ImageEffect` question imports the package or offers to enable the effects
+        if let Some(imports) = &mut self.effect_imports {
+            imports.answer(&mut self.shell, &self.log);
+        }
         // The uploaders' questions are shown and answered here, on the UI thread; the uploads wait on their own threads
         if let Some(pump) = &mut self.upload_dialogs {
             pump.pump(&mut self.shell);
@@ -1709,11 +1781,19 @@ impl eframe::App for DesktopApp {
         for hook in &mut self.frame_hooks {
             hook(self.shell.dispatcher());
         }
+        // A hook that wrote a setting started its debounced save after the shell looked at the timers: ask for the frame that
+        // fires it, or the save waits for the next input
+        self.shell.wake_for_timers(ctx);
         // eframe shows the window after its first painted frame, so a silent start hides it right after that
         if self.hide_after_first_frame {
             self.hide_silent_start(ctx);
         }
         self.forward_copies();
+        // A second launch without arguments puts the tray icon back: the next look at the settings applies it again
+        if self.show.take_tray_refresh() {
+            self.tray_refreshes += 1;
+            self.tray_shown = None;
+        }
         // The theme, the tray menu and the icon follow the settings; clicks and rows chosen in the tray run
         self.follow_settings(ctx);
         self.remember_main_bounds(ctx);

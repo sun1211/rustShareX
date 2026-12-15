@@ -331,6 +331,19 @@ pub fn proxy_url(config: &Value) -> Option<String> {
     Some(format!("http://{credentials}{host}:{port}"))
 }
 
+/// The upload buffer in bytes (`BufferSizePower`: 2^n KiB, original `Math.Pow(2, BufferSizePower) * 1024`). A missing or
+/// non-number setting is the original's default power 5 (32 KiB); the settings page offers 0 to 10, so a power outside
+/// that range is cut to it (`$TS` `coerceValue`).
+pub fn buffer_size(config: &Value) -> usize {
+    let power = config
+        .get("BufferSizePower")
+        .and_then(Value::as_i64)
+        .unwrap_or(5)
+        .clamp(0, 10);
+    // 2^power KiB: the power is within 0..=10, so the shift cannot overflow
+    1024usize << power
+}
+
 /// The most tasks that run at once (`UploadLimit`; 0 is no limit): a missing, negative or non-number setting is no limit.
 fn upload_limit(config: &Value) -> usize {
     config
@@ -418,9 +431,12 @@ pub fn frame_hook(
             // The folder, the completion, the actions and the combiner change here; the name patterns and the Image and
             // Advanced members follow the document through `follow_document`, which the frame hook calls on every edit
             let mut settings = pipeline.settings();
-            settings.save_dir = screenshots_root(config, &personal, &|p| p.is_dir())
-                .to_string_lossy()
-                .into_owned();
+            // The custom paths are tested as they are used: with their `%Variables%` expanded
+            settings.save_dir = screenshots_root(config, &personal, &|p| {
+                Path::new(&pipeline.resolve_folder(&p.to_string_lossy())).is_dir()
+            })
+            .to_string_lossy()
+            .into_owned();
             settings.save_sub_folder_pattern = text(config, "SaveImageSubFolderPattern").to_owned();
             // The toast, sounds and toast text of a finished task follow the default task settings
             sx_feature_tasks::pipeline::apply_completion_settings(&mut settings, config);
@@ -441,6 +457,7 @@ pub fn frame_hook(
     // What the hook last handed to the HTTP client and to the task queue; nothing before the first document
     let mut proxy_sent: Option<Option<String>> = None;
     let mut limit_sent: Option<usize> = None;
+    let mut buffer_sent: Option<usize> = None;
     // The drop window's settings the queue's state last got
     let mut drop_sent: Option<sx_feature_tasks::drop_window::DropWindowSettings> = None;
     Box::new(move |dispatcher| {
@@ -500,6 +517,13 @@ pub fn frame_hook(
                 (log.borrow_mut())(&format!("Applying runtime settings failed (proxy): {error}"));
             }
             proxy_sent = Some(proxy);
+        }
+        // The upload buffer goes to the HTTP client at the first document and whenever it changes
+        let buffer = buffer_size(&config);
+        // Only a size that differs from the one the client got is handed over
+        if buffer_sent != Some(buffer) {
+            http.set_buffer_size(buffer);
+            buffer_sent = Some(buffer);
         }
         // The upload limit goes to the task queue at the first document and whenever it changes
         let limit = upload_limit(&config);

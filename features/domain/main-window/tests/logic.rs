@@ -7,7 +7,7 @@ use sx_feature_main_window::selection::{
     ClickModifiers, EMPTY_SELECTION, Selection, prune_selection, select_on_click, select_on_context,
 };
 use sx_feature_main_window::shortcuts::{KeyInput, Shortcut, shortcut_for};
-use sx_feature_main_window::theme::{is_dark_theme, next_theme_settings, theme_toggle_text};
+use sx_feature_main_window::theme::{accent_rgb_of, is_dark_theme, next_theme_settings, theme_toggle_text};
 use sx_feature_main_window::tiles::{
     HotkeyTip, TileKind, TileTask, can_combine_tiles, configured_tips, hotkey_tips_of, is_tile_failed,
     is_tile_working, thumbnail_size_of, tile_kind, tile_tooltip,
@@ -296,4 +296,37 @@ fn only_two_different_image_tiles_with_files_can_be_combined() {
         ],
         [true, false, false, false, false]
     );
+}
+
+/// Covers: [F-THEME-01] the accent colour of the theme options is `#RRGGBB` or `RRGGBB`; anything else is the default accent
+/// Ported: $TS packages/tokens/src/accent.ts `parseHex` (six hex digits, optional leading hash, surrounding blanks)
+#[test]
+fn the_accent_colour_is_six_hex_digits_and_anything_else_is_the_default() {
+    let with = |hex: serde_json::Value| json!({ "ThemeOptions": { "AccentColorHex": hex } });
+    // 1. Both spellings of one colour, with blanks around, and the lower-case key of the ported tests
+    assert_eq!(
+        accent_rgb_of(Some(&with(json!("#E91E63")))),
+        Some([0xE9, 0x1E, 0x63])
+    );
+    assert_eq!(
+        accent_rgb_of(Some(&with(json!(" 09aaff ")))),
+        Some([0x09, 0xAA, 0xFF])
+    );
+    assert_eq!(
+        accent_rgb_of(Some(&json!({ "themeOptions": { "accentColorHex": "#000000" } }))),
+        Some([0, 0, 0])
+    );
+    // 2. Short, long, non-hex, not a text, no member and no document are the default accent
+    for bad in [
+        json!("#FFF"),
+        json!("#E91E6300"),
+        json!("#GGGGGG"),
+        json!(""),
+        json!(5),
+        json!(null),
+    ] {
+        assert_eq!(accent_rgb_of(Some(&with(bad.clone()))), None, "{bad}");
+    }
+    assert_eq!(accent_rgb_of(Some(&json!({ "ThemeOptions": {} }))), None);
+    assert_eq!(accent_rgb_of(None), None);
 }

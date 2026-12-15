@@ -103,3 +103,22 @@ fn the_screenshot_delay_label_carries_its_seconds() {
         .collect();
     assert_eq!(visible, "Screenshot delay: 2s");
 }
+
+/// Covers: [S-SHELL-02] a popup row follows the design's `.menu .mi`: 30 px high, at least 200 px wide, and the rows sit 1 px
+/// apart (`.menu { min-width: 200px; gap: 1px }`, `sharex-design.html:417-418`).
+#[test]
+fn popup_rows_are_30_high_200_wide_and_one_pixel_apart() {
+    let mut h = harness(Rig::new(vec![view("a")]));
+    h.get_by(|n| n.author_id() == Some("s-main-tile-a"))
+        .click_secondary();
+    h.run();
+    let rect_of =
+        |h: &egui_kittest::Harness<'static, Rig>, id: &str| h.get_by(|n| n.author_id() == Some(id)).rect();
+    let first = rect_of(&h, &aid(&["main", "menu", "open-file"]));
+    let second = rect_of(&h, &aid(&["main", "menu", "copy"]));
+    // The row is 30 high and at least 200 wide
+    assert_eq!(first.height(), 30.0, "row height: {first:?}");
+    assert!(first.width() >= 200.0, "row width: {first:?}");
+    // The next row starts 1 px below the end of this one
+    assert_eq!(second.top() - first.bottom(), 1.0, "gap: {first:?} {second:?}");
+}

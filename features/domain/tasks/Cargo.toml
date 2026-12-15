@@ -27,6 +27,7 @@ sx-raster = { path = "../../../libs/raster", version = "0.0.0" }
 sx-beautify = { path = "../../../libs/beautify", version = "0.0.0" }
 sx-tools-image = { path = "../../../libs/tools-image", version = "0.0.0" }
 sx-name-pattern = { path = "../../../libs/name-pattern", version = "0.0.0" }
+sx-native-message = { path = "../../../libs/native-message", version = "0.0.0" }
 
 [dev-dependencies]
 egui_kittest = { version = "0.37", default-features = false }

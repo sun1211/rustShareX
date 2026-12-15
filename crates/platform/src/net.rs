@@ -47,6 +47,9 @@ pub struct HttpOptions<'a> {
     pub on_download_progress: Option<&'a (dyn Fn(u64, Option<u64>) + Sync)>,
     /// Cancels the request: the call returns `Cancelled`.
     pub cancel: Option<&'a (dyn Cancel + Sync)>,
+    /// The largest slice of a body handed out per read, so progress and cancel have this grain; `None` is 64 KiB.
+    /// Original: `Uploader.BufferSize` (`BufferSizePower`).
+    pub chunk_size: Option<usize>,
 }
 
 /// Sends HTTP requests.

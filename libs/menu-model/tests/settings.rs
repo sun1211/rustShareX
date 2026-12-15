@@ -230,3 +230,33 @@ fn the_capture_submenu_follows_the_tray_auto_expand_setting() {
         assert_eq!(capture_expanded(&document), expected, "{document}");
     }
 }
+
+/// Covers: [F-TASK-27] the shared view carries the Actions list as labels only: the name, else the file name of the path; the
+/// programs, folders and arguments stay out
+/// Ported: $TS task-actions-service.ts `p.name ?? p.path ?? ""` (the path is cut to its file name so no folder is shared)
+#[test]
+fn the_shared_view_carries_the_actions_as_labels_without_paths_or_arguments() {
+    let application = json!({
+        "DefaultTaskSettings": { "ExternalPrograms": [
+            { "Name": "Open in Gimp", "Path": "/Users/me/bin/gimp", "Args": "\"%input\"" },
+            { "Path": "C:\\Tools\\Paint.exe" },
+            { "Name": "", "Path": "/x/y" },
+            { "Path": "/usr/bin/open" },
+            {}
+        ] }
+    });
+    let defaults = pick_menu_settings(&application)["DefaultTaskSettings"].clone();
+    // 1. A name wins (even an empty one), without it the file name of the path (either separator), without both nothing
+    assert_eq!(
+        defaults["ExternalProgramNames"],
+        json!(["Open in Gimp", "Paint.exe", "", "open", ""])
+    );
+    // 2. The programs themselves are not in the view
+    assert!(defaults.get("ExternalPrograms").is_none());
+    // 3. No list in the document, no labels in the view
+    assert!(
+        pick_menu_settings(&json!({ "DefaultTaskSettings": {} }))["DefaultTaskSettings"]
+            .get("ExternalProgramNames")
+            .is_none()
+    );
+}

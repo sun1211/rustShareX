@@ -538,6 +538,7 @@ impl Command for CheckUpdate {
                     on_upload_progress: None,
                     on_download_progress: None,
                     cancel: Some(env.cancel),
+                    chunk_size: None,
                 };
                 // Any failure of the feed is one failed check, never a panic
                 let release = match deps.http.request(&request, &options) {

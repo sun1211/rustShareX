@@ -40,6 +40,7 @@ sx-feature-watch-folders = { path = "../../features/domain/watch-folders", versi
 sx-feature-update = { path = "../../features/domain/update", version = "0.0.0", features = ["ui"] }
 sx-feature-editor = { path = "../../features/domain/editor", version = "0.0.0", features = ["ui"] }
 sx-effects = { path = "../../libs/effects", version = "0.0.0" }
+sx-pipeline-plan = { path = "../../libs/pipeline-plan", version = "0.0.0" }
 sx-feature-effects = { path = "../../features/domain/effects", version = "0.0.0", features = ["ui"] }
 sx-feature-pin = { path = "../../features/domain/pin", version = "0.0.0", features = ["ui"] }
 sx-feature-tools-data = { path = "../../features/domain/tools-data", version = "0.0.0", features = ["ui"] }
@@ -304,6 +305,11 @@ required-features = ["e2e"]
 [[test]]
 name = "hotkeys_startup"
 path = "tests/e2e/hotkeys_startup.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "integration_cli"
+path = "tests/e2e/integration_cli.rs"
 required-features = ["e2e"]
 
 [[test]]

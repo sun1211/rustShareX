@@ -9,21 +9,30 @@ use super::render::{Draw, aid, task_menu_rows};
 use super::state::{ContextMenu, MainState, NavPopup};
 use super::tools::{EDGE, render_tools_flyout};
 use egui::{
-    Align2, Area, Color32, Context, FontId, Frame, Id, Order, Pos2, Rect, ScrollArea, Sense, Ui, UiBuilder,
-    Vec2, WidgetInfo, accesskit,
+    Align2, Area, Color32, Context, CornerRadius, FontId, Frame, Id, Margin, Order, Pos2, Rect, ScrollArea,
+    Sense, Ui, UiBuilder, Vec2, WidgetInfo, accesskit,
 };
 use sx_menu_model::{MenuNode, Submenu};
 use sx_ui_kit::a11y;
+use sx_ui_kit::gradient::render_fill;
 use sx_ui_kit::icons::Icon;
+use sx_ui_kit::shadow::{Elevation, get_frame_shadow, get_shadow_token};
+use sx_ui_kit::theme::generated::RADIUS_MD;
 
-/// Width of a popup level, at least.
-const POPUP_W: f32 = 240.0;
+/// Width of a popup level, at least (`.menu { min-width: 200px }`).
+const POPUP_W: f32 = 200.0;
 /// Room left of a row's label for the check or radio mark.
 const LABEL_INSET: f32 = 26.0;
 /// Room right of a row's label for the submenu chevron.
 const CHEVRON_ROOM: f32 = 28.0;
-/// Height of one popup row.
-const ROW_H: f32 = 26.0;
+/// Height of one popup row (`.menu .mi { height: 30px }`).
+const ROW_H: f32 = 30.0;
+/// The gap between rows (`.menu { gap: 1px }`).
+const ROW_GAP: f32 = 1.0;
+/// The padding of a level around its rows (`.menu { padding: 4px }`).
+const MENU_PAD: i8 = 4;
+/// The corner of a row (`.menu .mi { border-radius: 5px }`).
+const ROW_RADIUS: f32 = 5.0;
 
 /// What one row reported this frame.
 struct RowOut {
@@ -174,7 +183,7 @@ fn render_level(
         .order(Order::Foreground)
         .fixed_pos(pos)
         .show(ctx, |ui| {
-            let frame = Frame::popup(ui.style());
+            let frame = menu_frame(d);
             // The rows get the height the window allows, less the frame around them
             let rows_height = level_max_height(ctx) - frame.total_margin().sum().y;
             let opening = opening_of(ctx, root, depth);
@@ -184,6 +193,16 @@ fn render_level(
         });
     fold_level(result, depth, &outs, area.response.rect);
     outs
+}
+
+/// The chrome of one level (`.menu`): the elevated fill, the strong border, the medium radius and shadow, 4 px of padding.
+fn menu_frame(d: &Draw<'_>) -> Frame {
+    Frame::new()
+        .fill(d.theme.palette().bg_elevated)
+        .stroke(egui::Stroke::new(1.0, d.theme.palette().border_strong))
+        .corner_radius(CornerRadius::same(RADIUS_MD as u8))
+        .inner_margin(Margin::same(MENU_PAD))
+        .shadow(get_frame_shadow(get_shadow_token(d.theme, Elevation::Md)))
 }
 
 /// The tallest one level of a popup gets: the window's height less the edge kept free above and below it. A menu with
@@ -252,6 +271,8 @@ fn render_level_rows(
                 .id_salt(opening)
                 .max_height(max_height)
                 .show(ui, |ui| {
+                    // The rows sit 1 px apart
+                    ui.spacing_mut().item_spacing.y = ROW_GAP;
                     // Visit each entry for render level rows
                     for row in rows {
                         outs.push(render_row(ui, d, row));
@@ -269,15 +290,22 @@ fn render_row(ui: &mut Ui, d: &Draw<'_>, row: &PopupRow) -> RowOut {
     }
     let sense = row_sense(row.enabled);
     let (rect, response) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ROW_H), sense);
-    ui.painter()
-        .rect_filled(rect, 4.0, row_fill(d, response.hovered(), row.enabled));
-    render_row_marks(ui, d, row, rect);
+    // The row under the pointer takes the accent gradient and the text colour made for it (`.mi:hover`)
+    let lit = response.hovered() && row.enabled;
+    render_fill(
+        ui.painter(),
+        rect,
+        ROW_RADIUS,
+        Color32::TRANSPARENT,
+        row_gradient(d, lit),
+    );
+    render_row_marks(ui, d, row, rect, lit);
     ui.painter().text(
         rect.left_center() + Vec2::new(LABEL_INSET, 0.0),
         Align2::LEFT_CENTER,
         &row.label,
         FontId::proportional(13.0),
-        row_text(d, row.enabled),
+        row_text(d, row.enabled, lit),
     );
     response.widget_info(|| WidgetInfo::labeled(row_role(row), row.enabled, &row.label));
     a11y::annotate(ui.ctx(), &response, &aid(&["main", "menu", &row.id]));
@@ -301,8 +329,8 @@ fn publish_checked(ctx: &Context, response: &egui::Response, row: &PopupRow) {
 }
 
 /// The check or radio mark and the submenu chevron of a row.
-fn render_row_marks(ui: &mut Ui, d: &Draw<'_>, row: &PopupRow, rect: Rect) {
-    let tint = row_text(d, row.enabled);
+fn render_row_marks(ui: &mut Ui, d: &Draw<'_>, row: &PopupRow, rect: Rect, lit: bool) {
+    let tint = row_text(d, row.enabled, lit);
     // A mark on the left when the row is checked
     if let Some(icon) = row_mark(row) {
         icon.image(14.0).tint(tint).paint_at(
@@ -321,9 +349,10 @@ fn render_row_marks(ui: &mut Ui, d: &Draw<'_>, row: &PopupRow, rect: Rect) {
 
 /// A divider line.
 fn render_divider(ui: &mut Ui, d: &Draw<'_>, row: &PopupRow) -> RowOut {
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 7.0), Sense::hover());
+    // `.menu .ms`: a 1 px line with 4 px above and below, inset 6 px from both sides
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 9.0), Sense::hover());
     ui.painter().hline(
-        rect.x_range(),
+        rect.x_range().shrink(6.0),
         rect.center().y,
         egui::Stroke::new(1.0, d.theme.palette().separator),
     );
@@ -445,23 +474,18 @@ fn row_sense(enabled: bool) -> Sense {
     if enabled { Sense::click() } else { Sense::hover() }
 }
 
-/// The fill of a row.
-fn row_fill(d: &Draw<'_>, hovered: bool, enabled: bool) -> Color32 {
-    // Only enabled rows light up
-    if hovered && enabled {
-        d.theme.palette().control_hover
-    } else {
-        Color32::TRANSPARENT
-    }
+/// The gradient behind a row: the accent from start to end while the row is lit (`.mi:hover`), none otherwise.
+fn row_gradient(d: &Draw<'_>, lit: bool) -> Option<(Color32, Color32)> {
+    lit.then_some((d.theme.accent.start, d.theme.accent.end))
 }
 
-/// The text colour of a row.
-fn row_text(d: &Draw<'_>, enabled: bool) -> Color32 {
+/// The text colour of a row: the accent foreground while the row is lit, else the text colour, dimmed when disabled.
+fn row_text(d: &Draw<'_>, enabled: bool, lit: bool) -> Color32 {
     // Choose by the condition for row text
-    if enabled {
-        d.theme.palette().text
-    } else {
-        d.theme.palette().text_disabled
+    match (enabled, lit) {
+        (true, true) => d.theme.accent.foreground,
+        (true, false) => d.theme.palette().text,
+        (false, _) => d.theme.palette().text_disabled,
     }
 }
 

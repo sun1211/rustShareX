@@ -596,6 +596,51 @@ impl Command for TriggerByDescription {
     }
 }
 
+/// Params of `workflows.run_with_file`.
+#[derive(Deserialize, Serialize)]
+pub struct RunWithFileParams {
+    /// The `-task` description to match exactly (case-sensitive).
+    pub description: String,
+    /// The job to run (original member name).
+    pub job: String,
+    /// The file or URL the job works on.
+    pub file: String,
+}
+
+/// Runs a job on a bare file or URL with the settings of the workflow named by `-task <description>`; a description that
+/// matches no workflow uses the defaults (Original: `ShareXCLIManager` `-task`; `$TS` `intent-handlers.ts` `settingsOf`).
+pub struct RunWithFile;
+
+impl Command for RunWithFile {
+    const ID: &'static str = "workflows.run_with_file";
+    type Params = RunWithFileParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.workflows.run_with_file")
+    }
+
+    fn run(ctx: &mut Ctx, p: RunWithFileParams) -> Result<(), CommandError> {
+        let state = ctx.read::<WorkflowsState>()?;
+        // The first exact match wins, as for `-workflow`; no match leaves the settings out so the jobs feature uses the defaults
+        let found = state
+            .workflows
+            .iter()
+            .position(|w| rules::description_of(w) == p.description);
+        let task_settings = found.map(|i| rules::effective(&state.workflows[i], &state.defaults));
+        // The jobs feature dispatches the job; the follow-up keeps the origin of the launch
+        ctx.enqueue(CommandRequest {
+            id: "jobs.run".into(),
+            params: json!({
+                "job": p.job, "file": p.file, "taskSettings": task_settings,
+                // A matched workflow is named, so its settings stay with the uploads the job starts
+                "workflow": found.map(|index| json!({ "index": index, "description": p.description })),
+            }),
+        });
+        Ok(())
+    }
+}
+
 /// Registers every command.
 pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     // The list from the settings, and its edits.
@@ -618,5 +663,6 @@ pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     // Running a workflow's job.
     ins.command::<Trigger>()?;
     ins.command::<TriggerByDescription>()?;
+    ins.command::<RunWithFile>()?;
     Ok(())
 }

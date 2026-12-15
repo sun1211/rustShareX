@@ -125,3 +125,60 @@ fn trigger_by_description_without_a_match_fails_and_runs_nothing() {
     assert!(matches!(err, CommandError::Failed { .. }));
     assert!(runs(&k).is_empty());
 }
+
+/// Gives the workflow at `index` this description and a file destination of its own (so its settings differ from the defaults).
+fn name_workflow(k: &mut TestKernel, index: usize, description: &str) {
+    // The default task settings, with the job, the description and the destination changed
+    let mut task = serde_json::to_value(sx_config::task::create_task_settings().unwrap()).unwrap();
+    task["Job"] = json!("OCR");
+    task["Description"] = json!(description);
+    task["UseDefaultDestinations"] = json!(false);
+    task["FileDestination"] = json!("CustomFileUploader");
+    k.dispatch_as(
+        Origin::Ui,
+        "workflows.set_task_settings",
+        json!({ "index": index, "taskSettings": task }),
+    )
+    .unwrap();
+    let _ = k.settle();
+}
+
+/// Covers: [F-HK-13][F-INT-02] `-task <description>` runs the job on the file with the settings of the workflow it names
+#[test]
+fn run_with_file_uses_the_settings_of_the_workflow_with_that_exact_description() {
+    let mut k = rig();
+    name_workflow(&mut k, 2, "Mock upload");
+    k.dispatch_as(
+        Origin::Launch,
+        "workflows.run_with_file",
+        json!({ "description": "Mock upload", "job": "FileUpload", "file": "/tmp/a.bin" }),
+    )
+    .unwrap();
+    let _ = k.settle();
+    let got = runs(&k);
+    // One run of the job asked for, on that file, with the workflow's destination and the workflow named
+    assert_eq!(got.len(), 1);
+    assert_eq!(got[0]["job"], "FileUpload");
+    assert_eq!(got[0]["file"], "/tmp/a.bin");
+    assert_eq!(got[0]["taskSettings"]["FileDestination"], "CustomFileUploader");
+    assert_eq!(got[0]["workflow"]["index"], 2);
+}
+
+/// Covers: [F-HK-13][F-INT-02] a description that differs in case matches no workflow: the job runs on the defaults, named by none
+#[test]
+fn run_with_file_with_another_case_matches_nothing_and_leaves_the_defaults() {
+    let mut k = rig();
+    name_workflow(&mut k, 2, "Mock upload");
+    k.dispatch_as(
+        Origin::Launch,
+        "workflows.run_with_file",
+        json!({ "description": "mock upload", "job": "FileUpload", "file": "/tmp/a.bin" }),
+    )
+    .unwrap();
+    let _ = k.settle();
+    let got = runs(&k);
+    // The run happens, without settings and without a workflow, so the jobs feature takes the defaults
+    assert_eq!(got.len(), 1);
+    assert!(got[0]["taskSettings"].is_null(), "{}", got[0]);
+    assert!(got[0]["workflow"].is_null(), "{}", got[0]);
+}

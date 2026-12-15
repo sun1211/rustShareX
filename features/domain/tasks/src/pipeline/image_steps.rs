@@ -156,11 +156,15 @@ impl Pipeline {
         self.save_folder_of(self.settings())
     }
 
-    /// The folder a capture with these settings is saved into.
+    /// The folder a capture with these settings is saved into: the folder of the settings with its `%Variables%` expanded and a
+    /// relative path anchored at the application's folder (original `FileHelpers.GetAbsolutePath(screenshotsFolder)`).
     fn save_folder_of(&self, settings: PipelineSettings) -> String {
-        // The run's own folder (`OverrideScreenshotsFolder`) is the whole folder, its text a file-path pattern; the original also
-        // expands `%Variables%` and anchors a relative path afterwards, which is not done here (the global custom folder is not
-        // expanded either)
+        self.resolve_folder(&self.save_folder_text(settings))
+    }
+
+    /// The folder of the settings as written: the root, its sub-folder pattern and the run's own folder, not yet resolved.
+    fn save_folder_text(&self, settings: PipelineSettings) -> String {
+        // The run's own folder (`OverrideScreenshotsFolder`) is the whole folder, its text a file-path pattern
         let own = settings.override_screenshots_folder && !settings.screenshots_folder.is_empty();
         // The run's own folder stands alone; the default layout is the root with the sub-folder pattern below it
         let (pattern, root) = if own {

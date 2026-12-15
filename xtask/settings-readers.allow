@@ -10,8 +10,5 @@ GeneralSettings.ToastWindowSize # PARITY: `$TS` task-pages and the generated sch
 GeneralSettings.ToastWindowButtonSize # PARITY: same as ToastWindowSize
 CaptureSettings.CaptureShadowOffset # PLATFORM: Windows-only (DWM window shadow); `$TS` reads it in capture/transparent.ts for Windows only
 CaptureSettings.CaptureAutoHideTaskbar # PLATFORM: Windows-only; `$TS` has no reader either
-AdvancedSettings.ProcessImagesDuringExtensionUpload # GAP: the browser extension's image upload (`$TS` main/index.ts:1342, native-messaging planNativeMessage)
-bufferSizePower # PARITY: `$TS` application-pages only (no reader there); the upload buffer is not a Rust setting yet
-themeOptions.useSystemAccentColor # GAP: `$TS` renderer/theme.ts:25 applies the accent; Rust draws the default accent (needs the OS accent colour from the platform)
-themeOptions.accentColorHex # GAP: same as useSystemAccentColor
+themeOptions.useSystemAccentColor # GAP: `$TS` renderer/theme.ts:25 takes the OS accent when asked and the OS gives one; Rust has no platform call for the OS accent colour, so the chosen colour (`AccentColorHex`) is used
 recentTasksShowInMainWindow # PARITY: v4/03 O-4: setting only in `$TS` and the original port

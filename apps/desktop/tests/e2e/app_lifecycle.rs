@@ -1859,3 +1859,69 @@ fn main_window_resize_is_written_once_at_the_end_and_the_next_start_opens_at_tha
     assert_eq!(main_size(&mut restarted), (1000, 800));
     restarted.close();
 }
+
+/// Covers: [FS-01-07][F-APP-15] Exit saves the settings synchronously even though the debounced save has not run yet
+/// Ported: $TS app-lifecycle.test.ts "[FS-01-07][F-APP-15] Exit saves the settings synchronously even though the async save has not run yet"
+#[test]
+fn exit_saves_the_settings_synchronously_even_though_the_debounced_save_has_not_run_yet() {
+    // 1. A change is made and the app is asked to quit straight away: the edit is only 500 ms debounced, never written yet
+    let mut app = Session::start(&options()).unwrap();
+    when_idle(&mut app.client).unwrap();
+    trigger_job(
+        &mut app.client,
+        "settings.set",
+        json!({ "section": "application", "path": "HotkeyRepeatLimit", "value": 650 }),
+    )
+    .unwrap();
+    app.client.call("tray.pick", json!({ "id": "app:quit" })).unwrap();
+    // 2. The process ends with code 0 and the value is on disk
+    assert_eq!(app.wait_exit(Duration::from_secs(20)), Some(0), "exit code");
+    let text =
+        std::fs::read_to_string(app.personal_folder.join("ApplicationConfig.json")).unwrap_or_default();
+    let saved: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+    assert_eq!(saved["HotkeyRepeatLimit"], 650, "the saved document: {text}");
+}
+
+/// The number of times a second launch put the tray icon back, as the app reports it.
+fn tray_refreshes(app: &mut Session) -> Option<u64> {
+    app.client.call("tray.state", json!({})).ok()?["refreshes"].as_u64()
+}
+
+/// Covers: [F-APP-04][FS-01-04] a second launch without arguments puts the tray icon back; one with arguments does not
+/// Ported: $TS app-service.ts `planSecondLaunch` (`refreshTray: !hasArguments && showTray`)
+#[test]
+fn a_second_launch_without_arguments_puts_the_tray_icon_back_and_one_with_arguments_does_not() {
+    // 1. The first instance shows its icon and has never put it back
+    let mut first = Session::start(&SessionOptions {
+        single_instance: true,
+        ..options()
+    })
+    .unwrap();
+    when_idle(&mut first.client).unwrap();
+    assert_eq!(first.client.call("tray.state", json!({})).unwrap()["shown"], true);
+    assert_eq!(tray_refreshes(&mut first), Some(0));
+    // 2. A second launch with arguments leaves the icon alone
+    assert_eq!(
+        second_launch(&first, &["-NoHotkeys"]),
+        Some(0),
+        "second launch with arguments"
+    );
+    when_idle(&mut first.client).unwrap();
+    assert_eq!(
+        tray_refreshes(&mut first),
+        Some(0),
+        "an icon refresh followed a launch with arguments"
+    );
+    // 3. A second launch without arguments puts it back once, and it is still shown
+    assert_eq!(
+        second_launch(&first, &[]),
+        Some(0),
+        "second launch without arguments"
+    );
+    wait_for(Duration::from_secs(10), "the tray icon to be put back", || {
+        (tray_refreshes(&mut first) == Some(1)).then_some(())
+    })
+    .unwrap();
+    assert_eq!(first.client.call("tray.state", json!({})).unwrap()["shown"], true);
+    first.close();
+}

@@ -31,16 +31,24 @@ pub(crate) struct MeteredBody<'a> {
     sent: usize,
     abort: &'a AtomicBool,
     events: &'a Sender<Event>,
+    chunk: usize,
 }
 
 impl<'a> MeteredBody<'a> {
     /// A reader over `data`.
-    pub(crate) fn new(data: &'a [u8], abort: &'a AtomicBool, events: &'a Sender<Event>) -> Self {
+    pub(crate) fn new(
+        data: &'a [u8],
+        abort: &'a AtomicBool,
+        events: &'a Sender<Event>,
+        chunk: usize,
+    ) -> Self {
         Self {
             data,
             sent: 0,
             abort,
             events,
+            // A slice of no bytes would never end the body
+            chunk: chunk.max(1),
         }
     }
 }
@@ -53,7 +61,7 @@ impl Read for MeteredBody<'_> {
         }
         // The next slice: bounded by what is left, the caller's buffer and the progress grain
         let rest = self.data.get(self.sent..).unwrap_or_default();
-        let n = rest.len().min(buf.len()).min(CHUNK);
+        let n = rest.len().min(buf.len()).min(self.chunk);
         // Nothing left means the body is complete
         let (Some(source), Some(target)) = (rest.get(..n), buf.get_mut(..n)) else {
             return Ok(0);

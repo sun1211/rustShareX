@@ -265,7 +265,9 @@ impl ScrollingBackend for DesktopScrolling {
     }
 
     fn save_options(&self, _options: ScrollingOptions) {
-        self.log.info("scrolling capture: options kept for this session");
+        // The window already stored the options in the hub; the frame hook writes them to the settings, so a frame has to run
+        self.uploads.wake();
+        self.log.info("scrolling capture: options handed to the settings");
     }
 
     fn open_url(&self, url: &str) {

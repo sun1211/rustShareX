@@ -161,6 +161,22 @@ impl Shell {
         self.ctx.request_repaint();
     }
 
+    /// Switches every window to the accent of `rgb` (`None` is the design's default accent); the mode stays, and the accent
+    /// already shown changes nothing.
+    pub fn set_accent(&mut self, rgb: Option<[u8; 3]>) {
+        // The accent of the request: the chosen colour, or the default one
+        let accent = rgb.map_or_else(Accent::default_accent, |[r, g, b]| {
+            Accent::derive(egui::Color32::from_rgb(r, g, b))
+        });
+        // The style is applied only on a real change, so an idle app stays idle
+        if self.theme.accent == accent {
+            return;
+        }
+        self.theme = Theme::new(self.theme.mode, accent);
+        self.theme.apply(&self.ctx);
+        self.ctx.request_repaint();
+    }
+
     /// The dispatcher (reads and direct dispatch on the UI thread).
     pub fn dispatcher(&mut self) -> &mut Dispatcher {
         &mut self.dispatcher
@@ -387,6 +403,17 @@ impl Shell {
             ctx.request_repaint_after(at.saturating_sub(now));
         }
         // A timer (a debounced settings save) fires on a frame, so an idle UI must wake for the earliest one
+        self.schedule_timer_repaint(ctx, now);
+    }
+
+    /// Asks for a frame at the earliest pending timer. A host that dispatches after `logic` (a frame hook writing a setting)
+    /// calls this once more, because the timer it started was not there when `logic` looked.
+    pub fn wake_for_timers(&self, ctx: &Context) {
+        self.schedule_timer_repaint(ctx, self.clock.now());
+    }
+
+    /// The part of the repaint policy that follows the timers.
+    fn schedule_timer_repaint(&self, ctx: &Context, now: Duration) {
         let deadline = self
             .dispatcher
             .runtime()

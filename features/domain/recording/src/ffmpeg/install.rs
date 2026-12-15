@@ -141,6 +141,7 @@ fn fetch(
             on_upload_progress: None,
             on_download_progress: Some(&hook),
             cancel: Some(&guard),
+            chunk_size: None,
         },
     );
     // Map the transport result to an install failure

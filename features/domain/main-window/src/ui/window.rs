@@ -301,12 +301,27 @@ fn default_task_menu(
         .map(|task| status_of(&facts_of(task), &exists))
         .collect();
     let context = TaskMenuContext {
-        action_names: Vec::new(),
+        action_names: action_names_of(data.application.as_ref()),
         unavailable: UNAVAILABLE_ACTIONS.iter().map(|a| (*a).to_owned()).collect(),
     };
     build_task_context_menu(&statuses, &context)
         .iter()
         .map(|entry| node_of(entry, i18n))
+        .collect()
+}
+
+/// The names of the Actions list: the shared settings view keeps them as labels (`DefaultTaskSettings.ExternalProgramNames`,
+/// `$TS` `task-actions-service.ts` `p.name ?? p.path ?? ""`). A document without the list has no actions.
+fn action_names_of(application: Option<&Value>) -> Vec<String> {
+    // The list is where the view keeps it; anything else than a list of texts is no action
+    let names = application
+        .and_then(|doc| doc.get("DefaultTaskSettings"))
+        .and_then(|task| task.get("ExternalProgramNames"))
+        .and_then(Value::as_array);
+    names
+        .into_iter()
+        .flatten()
+        .map(|name| name.as_str().unwrap_or_default().to_owned())
         .collect()
 }
 

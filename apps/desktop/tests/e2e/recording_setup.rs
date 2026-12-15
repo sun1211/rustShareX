@@ -527,3 +527,51 @@ fn the_video_tab_shows_the_panel_of_the_saved_codec() {
     )
     .unwrap();
 }
+
+/// The app whose PATH holds no FFmpeg and whose settings name the fake one (the custom FFmpeg path of the options window).
+static CUSTOM_PATH_APP: FileSession = OnceLock::new();
+
+/// Covers: [F-REC-14, F-REC-02] the device lists come from the FFmpeg the settings name, not only from the PATH
+/// Ported: v4/05 FR-30 (a custom FFmpeg path was ignored when the microphone and camera lists were built)
+#[test]
+fn the_device_list_uses_the_custom_ffmpeg_path_of_the_settings() {
+    // A failed case poisons the lock; the next one still runs
+    let _turn = ONE_AT_A_TIME
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    // 1. Nothing on the PATH lists devices; the settings point at the fake FFmpeg, which does
+    let mut start = no_ffmpeg_options();
+    start.env.push(("FAKE_FFMPEG_DEVICES".to_owned(), "1".to_owned()));
+    start.seed = vec![(
+        "ApplicationConfig.json".to_owned(),
+        json!({ "DefaultTaskSettings": { "CaptureSettings": { "FFmpegOptions": {
+            "OverrideCLIPath": true, "CLIPath": fake_ffmpeg().to_string_lossy()
+        } } } })
+        .to_string(),
+    )];
+    run_test(
+        &CUSTOM_PATH_APP,
+        &start,
+        "recording_setup",
+        "custom-path-devices",
+        |s| {
+            when_idle(&mut s.client)?;
+            trigger_job(&mut s.client, "recording.open_options", json!({}))?;
+            // 2. The window lists the three devices of the fake FFmpeg
+            wait_for(Duration::from_secs(20), "the device status line", || {
+                label_of(s, "ffmpeg-options", "fo-device-status")
+                    .filter(|text| text == "3 capture devices found.")
+            })
+            // What the line says instead is the failure
+            .map_err(|e| {
+                format!(
+                    "{e}; the line says {:?}\n{}",
+                    label_of(s, "ffmpeg-options", "fo-device-status"),
+                    s.log_tail(20)
+                )
+            })?;
+            Ok(())
+        },
+    )
+    .unwrap();
+}

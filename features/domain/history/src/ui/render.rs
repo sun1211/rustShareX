@@ -1219,7 +1219,7 @@ fn render_preview_picture(ui: &mut Ui, draw: &Draw<'_>, card: Rect) -> bool {
 
 /// How the tiles look: the settings of the image window.
 pub struct TileLook<'a> {
-    /// The tile's outer width and the picture's height in points (the settings' thumbnail size).
+    /// The picture's width and height in points (the settings' thumbnail size); the tile's border comes around it.
     pub size: Vec2,
     /// `None`, `Top` or `Bottom`: where the file name sits.
     pub header: &'a str,
@@ -1365,7 +1365,11 @@ fn render_tile(
     let name = name_of(row);
     let header = HeaderAt::of(look.header);
     let (rect, response) = ui.allocate_exact_size(
-        Vec2::new(look.size.x, get_tile_height(header, look.size.y)),
+        // The picture is the thumbnail size wide, as it is tall: the two borders come on top of it
+        Vec2::new(
+            look.size.x + 2.0 * TILE_BORDER,
+            get_tile_height(header, look.size.y),
+        ),
         Sense::click(),
     );
     response.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::GridCell, true, &name));

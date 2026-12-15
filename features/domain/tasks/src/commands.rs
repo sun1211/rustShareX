@@ -477,14 +477,16 @@ pub struct UploadJobParams {
     pub task_settings: Option<Value>,
     /// Started from the main window or tray Upload menu (the clipboard job has a variant that asks first).
     pub main_window: bool,
+    /// The workflow that started the job (`jobs.run` passes it on); its settings then belong to the uploads it starts.
+    pub workflow: Option<Value>,
 }
 
 /// Starts the upload of one file: a task whose only step is the upload. `batch` is the other files of the batch this file
 /// leads (empty for a single file).
-fn upload_file_request(path: &str, batch: &[String]) -> CommandRequest {
+fn upload_file_request(path: &str, batch: &[String], task: Option<u64>) -> CommandRequest {
     CommandRequest {
         id: "tasks.start_file".into(),
-        params: json!({ "path": path, "upload": true, "batch": batch }),
+        params: json!({ "path": path, "upload": true, "batch": batch, "task": task }),
     }
 }
 
@@ -502,7 +504,7 @@ fn reserve_task_id(ctx: &mut Ctx) -> Result<u64, CommandError> {
 /// image pipeline) the picture runs the after-capture tasks of those settings like a capture does (original: `RunImageTask`;
 /// `$TS` `runImageTask`); without it only the upload runs (encode, then upload). `payload` is what the steps read of the
 /// task (`Null` for none).
-fn start_picture_task(
+pub(crate) fn start_picture_task(
     ctx: &mut Ctx,
     d: &TasksDeps,
     image: RgbaImage,
@@ -545,7 +547,7 @@ fn upload_file(
     d: &TasksDeps,
     path: &str,
     batch: &[String],
-    task_settings: Option<&Value>,
+    (task_settings, own): (Option<&Value>, bool),
 ) -> Result<(), CommandError> {
     // The extension lists of the upload settings say which files are pictures (the step's own default before they load)
     let lists = d
@@ -576,7 +578,17 @@ fn upload_file(
             Value::Null,
         );
     }
-    ctx.enqueue(upload_file_request(path, batch));
+    // A workflow's upload keeps the settings of the workflow (its destination, its after-upload tasks): the task is numbered first so
+    // the pipeline can hold them under its id; any other upload follows the settings document
+    let task = match task_settings.filter(|_| own) {
+        Some(settings) => {
+            let id = reserve_task_id(ctx)?;
+            d.pipeline.put_task_settings(TaskId(id), settings);
+            Some(id)
+        }
+        None => None,
+    };
+    ctx.enqueue(upload_file_request(path, batch, task));
     Ok(())
 }
 
@@ -586,7 +598,7 @@ const MULTI_UPLOAD_LIMIT: usize = 10;
 /// Starts one upload task per file. A list of more than [`MULTI_UPLOAD_LIMIT`] files with `ShowMultiUploadWarning` on starts
 /// only its first file, which carries the others and asks "Are you sure you want to upload {n} files?" before any upload
 /// (S-PIPE-06); the answer starts the rest. Original: `UploadManager.UploadFile(string[])`; `$TS` `uploadFiles`.
-fn upload_files(ctx: &mut Ctx, files: &[String], task_settings: Option<&Value>) -> Result<(), CommandError> {
+fn upload_files(ctx: &mut Ctx, files: &[String], run: (Option<&Value>, bool)) -> Result<(), CommandError> {
     let d = deps(ctx)?;
     // The warning is on until the upload step reads the document's `ShowMultiUploadWarning`
     let warn = d
@@ -596,12 +608,12 @@ fn upload_files(ctx: &mut Ctx, files: &[String], task_settings: Option<&Value>) 
     // A long list with the warning on is led by its first file; any other list starts every file at once
     match files.split_first() {
         Some((first, rest)) if warn && files.len() > MULTI_UPLOAD_LIMIT => {
-            upload_file(ctx, &d, first, rest, task_settings)?;
+            upload_file(ctx, &d, first, rest, run)?;
         }
         _ => {
             // One task per file
             for file in files {
-                upload_file(ctx, &d, file, &[], task_settings)?;
+                upload_file(ctx, &d, file, &[], run)?;
             }
         }
     }
@@ -619,9 +631,15 @@ command!(
             let d = deps(ctx)?;
             // A path that cannot be read is no folder: the task reports it
             if d.fs.stat(Path::new(&path)).is_ok_and(|stat| stat.is_dir) {
-                return upload_folder(ctx, &d, &path, p.task_settings.as_ref());
+                return upload_folder(ctx, &d, &path, (p.task_settings.as_ref(), p.workflow.is_some()));
             }
-            return upload_file(ctx, &d, &path, &[], p.task_settings.as_ref());
+            return upload_file(
+                ctx,
+                &d,
+                &path,
+                &[],
+                (p.task_settings.as_ref(), p.workflow.is_some()),
+            );
         }
         // A call that is no job run (`jobs.run` always sends the job's settings) and names no file is the caller's mistake
         if p.task_settings.is_none() {
@@ -699,7 +717,8 @@ command!(
             });
         }
         // One upload task per file (more than ten ask first)
-        upload_files(ctx, &p.files, p.task_settings.as_ref())
+        // The files the dialog picked belong to the menu's job, not to a workflow
+        upload_files(ctx, &p.files, (p.task_settings.as_ref(), false))
     }
 );
 
@@ -735,14 +754,14 @@ fn upload_folder(
     ctx: &mut Ctx,
     d: &TasksDeps,
     folder: &str,
-    task_settings: Option<&Value>,
+    run: (Option<&Value>, bool),
 ) -> Result<(), CommandError> {
     let files = files_below(d, Path::new(folder));
     // A folder without files has nothing to upload
     if files.is_empty() {
         return Err(CommandError::InvalidParams("the folder has no files".to_owned()));
     }
-    upload_files(ctx, &files, task_settings)
+    upload_files(ctx, &files, run)
 }
 
 command!(
@@ -755,7 +774,7 @@ command!(
             return Err(CommandError::InvalidParams("no folder to upload".to_owned()));
         };
         let d = deps(ctx)?;
-        upload_folder(ctx, &d, &folder, p.task_settings.as_ref())
+        upload_folder(ctx, &d, &folder, (p.task_settings.as_ref(), p.workflow.is_some()))
     }
 );
 
@@ -889,6 +908,30 @@ command!(
     }
 );
 
+/// Params of `tasks.job_native_message`.
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NativeMessageParams {
+    /// The message file the native host wrote (absolute path).
+    pub file: String,
+    /// The default task settings: the message's picture runs with them.
+    #[serde(default)]
+    pub task_settings: Value,
+}
+
+command!(
+    JobNativeMessage,
+    "tasks.job_native_message",
+    NativeMessageParams,
+    meta_any("cmd.tasks.job_native_message"),
+    |ctx, p| {
+        let d = deps(ctx)?;
+        // The file is read, deleted and acted on; a file that is no message does nothing (the outcome is not an error)
+        let _ = crate::native_message::handle(ctx, &d, &p.file, &p.task_settings);
+        Ok(())
+    }
+);
+
 /// The task that shares `url` with the URL sharing service: it uploads nothing and ends without a toast.
 fn share_url_request(url: &str) -> CommandRequest {
     CommandRequest {
@@ -967,7 +1010,13 @@ command!(
             ClipboardSnapshot::Files(files) => {
                 // Each file uploads on its own
                 for file in files {
-                    upload_file(ctx, &d, &file, &[], p.task_settings.as_ref())?;
+                    upload_file(
+                        ctx,
+                        &d,
+                        &file,
+                        &[],
+                        (p.task_settings.as_ref(), p.workflow.is_some()),
+                    )?;
                 }
             }
             ClipboardSnapshot::Text(text) => {
@@ -1243,7 +1292,7 @@ command!(
         }
         // The accepted question of a batch (S-PIPE-06) starts the other files, one upload task each
         for file in p.report.patch.start_files.iter().flatten() {
-            ctx.enqueue(upload_file_request(file, &[]));
+            ctx.enqueue(upload_file_request(file, &[], None));
         }
         run_queue(ctx, |q, plan, now| {
             Ok(q.step_done(TaskId(p.task), p.epoch, p.report, plan, now))
@@ -1534,6 +1583,33 @@ fn some(v: &Option<String>) -> Option<String> {
     v.clone().filter(|s| !s.is_empty())
 }
 
+/// Runs program `index` of the Actions list on the task's file, switched on for this run. The list changed under the menu, or
+/// the task has no file: not applicable (`$TS` `task-actions-service.ts` `run-action:`).
+fn run_action(ctx: &mut Ctx, d: &Arc<TasksDeps>, index: &str, first: &TaskRecord) -> ActionOutput {
+    // The program as the settings document spells it
+    let program = index
+        .parse::<usize>()
+        .ok()
+        .and_then(|i| d.pipeline.settings().external_programs.get(i).cloned());
+    // The file has to be there for a program to work on it
+    let path = some(&first.file_path).filter(|p| d.fs.stat(Path::new(p)).is_ok());
+    // Either one missing: the menu was built before the list or the file changed
+    let (Some(mut program), Some(path)) = (program, path) else {
+        // Nothing runs
+        return ActionOutput::no("not-applicable");
+    };
+    // The run is the user's own choice, so the program's own switch does not matter
+    if let Some(entry) = program.as_object_mut() {
+        entry.insert("IsActive".to_owned(), json!(true));
+    }
+    // The actions feature runs the program as a job
+    ctx.enqueue(CommandRequest {
+        id: "actions.run".into(),
+        params: json!({ "program": program, "input": path }),
+    });
+    ActionOutput::ok()
+}
+
 /// The action on the selected records, apart from the queue ones.
 fn act(
     ctx: &mut Ctx,
@@ -1566,6 +1642,10 @@ fn act(
         }
         None => ActionOutput::no("not-applicable"),
     };
+    // Program N of the Actions list runs on the first task's file (`$TS` `run-action:N`)
+    if let Some(index) = action.strip_prefix("run-action:") {
+        return run_action(ctx, d, index, first);
+    }
     // One arm per action name.
     match action {
         "open-url" => open(ctx, some(&first.result.url).map(Launch::Url)),
@@ -1775,6 +1855,7 @@ pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     ins.command::<JobText>()?;
     ins.command::<JobShorten>()?;
     ins.command::<JobUrl>()?;
+    ins.command::<JobNativeMessage>()?;
     ins.command::<JobClipboard>()?;
     ins.command::<JobClipboardViewer>()?;
     ins.command::<DebugTestUpload>()?;

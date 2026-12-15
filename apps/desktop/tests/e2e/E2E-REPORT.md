@@ -137,7 +137,7 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 | personal folder empty cfg is ignored | FS-01-01 F-APP-05 | An empty PersonalPath.cfg beside the exe is skipped and the one in the default folder is read; with only the empty file the default folder is used. | pass | not run | not run | 2026-12-14 |
 | personal folder that cannot be created falls back to the default with a notice | FS-01-01 F-APP-05 | A cfg naming a folder below a plain file: the default folder is used and an error dialog `ShareX - Error` (`s-com-01`) names the path, `Personal path detection method: PersonalPath.cfg file` and the default folder used instead; no log holds the test's paths. | pass | not run | not run | 2026-12-14 |
 | personal folder changed in settings is used after a restart and changing it back works | FS-01-01 F-APP-05 F-SET-14 | Round trip: Paths page shows the default folder; `settings.backup.run` with a new folder says `Restart ShareX to apply the change.`; the restart uses the new folder (history database + Paths page); changing back from there works (the cfg is stored where the next start reads it) and the third start is in the default folder again. | pass | not run | not run | 2026-12-14 |
-| personal folder chosen in the folder dialog is stored and the dialog says to restart | F-APP-06 F-SET-14 | `$TS` cov-c-backup "choosing a folder says to restart" (first half): Paths > Browse > `Choose a folder…` answered by the fake folder dialog should store the folder and say `Restart ShareX to apply the change.`. RED (product bug): the folder dialog is asked but nothing is stored and the dialog shows no status. The second half of the `$TS` case (same folder again says it could not be saved) is not ported. | fail | not run | not run | 2026-12-14 |
+| personal folder chosen in the folder dialog is stored and the dialog says to restart | F-APP-06 F-SET-14 | `$TS` cov-c-backup "choosing a folder says to restart" (first half): Paths > Browse > `Choose a folder…` answered by the fake folder dialog should store the folder and say `Restart ShareX to apply the change.`. RED (product bug): the folder dialog is asked but nothing is stored and the dialog shows no status. The second half of the `$TS` case (same folder again says it could not be saved) is not ported. | pass | not run | not run | 2026-12-14 |
 | personal folder change is refused with the portable flag | FS-01-01 F-SET-14 | With `-portable` the change is refused (`The personal folder could not be stored.`), no PersonalPath.cfg is written anywhere and the target folder is not made. | pass | not run | not run | 2026-12-14 |
 | personal folder change is refused with a portable file | FS-01-01 F-SET-14 | Same with a `Portable` file beside the executable. | pass | not run | not run | 2026-12-14 |
 | personal folder change is refused with the personal path policy | FS-01-01 F-SET-14 | Same with the `PersonalPath` policy. | pass | not run | not run | 2026-12-14 |
@@ -154,15 +154,15 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 | without auto close the app keeps running after the upload | F-APP-17 | The same upload without the flag: the app is still running after 8 s. | pass | not run | not run | 2026-12-14 |
 | auto close without any task keeps the app running | F-APP-17 | `-AutoClose` and no task: the idle state was never reached by a task, the app keeps running. | pass | not run | not run | 2026-12-14 |
 | auto close still ends the app when the upload fails | F-APP-17 FS-07-04 | The mock host answers 500: the task fails and the app still exits with code 0. | pass | not run | not run | 2026-12-14 |
-| a file named with auto close on the command line is uploaded then the app ends with code zero | F-APP-17 FS-07-04 | `$TS` "the app leaves by itself once the queue of the file given on the command line is idle": `<file> -AutoClose` as launch arguments. RED (product bug): launch arguments of the first instance are not run, so nothing reaches the host (`Timed out waiting for the uploads to reach the host`). | fail | not run | not run | 2026-12-14 |
-| a file named on the command line is uploaded when the app starts | F-APP-17 | Flow 01 §1 step 9.9: a file given as the only launch argument is uploaded. RED for the same reason. | fail | not run | not run | 2026-12-14 |
+| a file named with auto close on the command line is uploaded then the app ends with code zero | F-APP-17 FS-07-04 | `$TS` "the app leaves by itself once the queue of the file given on the command line is idle": `<file> -AutoClose` as launch arguments. RED (product bug): launch arguments of the first instance are not run, so nothing reaches the host (`Timed out waiting for the uploads to reach the host`). | pass | not run | not run | 2026-12-14 |
+| a file named on the command line is uploaded when the app starts | F-APP-17 | Flow 01 §1 step 9.9: a file given as the only launch argument is uploaded. RED for the same reason. | pass | not run | not run | 2026-12-14 |
 | disable upload disable update check and disable logging policies | FS-01-03 F-APP-08 F-SET-09 | Ignored: needs the policy source (SHAREX_E2E_POLICIES) and the settings screens | not run | not run | not run | |
 | the log goes to logs sharex log yyyy mm txt one file per month | F-APP-21 | Ignored: covered by the log_file suite for the file name; the month rollover needs the clock fake | not run | not run | not run | |
 | a second launch with an uploader file over a hidden main window asks its question and the app keeps running | F-APP-02 FS-01-04 FS-09-13 | Rust-only. The main window is hidden to the tray; a second launch with `-CustomUploader <file>` makes the first instance ask S-COM-01 (`Would you like to set "Opened" as the active custom uploader for images/urls?`) and the app keeps answering; Cancel imports nothing. The question window opens over the hidden main window through `sx_ui_kit::viewport::show_immediate` (it panicked before, exit 101, egui context.rs:4714) | pass | not run | not run | 2026-12-14 |
 | a second launch with arguments leaves a hidden main window hidden | F-APP-02 FS-01-04 | `$TS` `planSecondLaunch`: with arguments only an already visible window is brought forward. The main window is hidden to the tray; a second launch with `-StopUploads` (a job that opens no window) must leave it hidden. Was red until fixed: the receiver in `apps/desktop/src/lib.rs` showed the main window on every second launch. Not covered: the tray refresh of `planSecondLaunch` | pass | not run | not run | 2026-12-14 |
 | a second launch without arguments shows a hidden main window | F-APP-02 FS-01-04 | `$TS` `planSecondLaunch`: without arguments the window is always activated. The main window is hidden to the tray; a second launch without arguments exits with 0 and the main window is visible again | pass | not run | not run | 2026-12-14 |
 | the first instance runs the arguments of a second launch | F-APP-02 FS-09-13 | `$TS` `second-instance`: the forwarded arguments run like launch arguments. No question before; a second launch with `-CustomUploader <Opened.sxcu>` exits with 0 and the first instance shows S-COM-01 `Would you like to set "Opened" as the active custom uploader for images/urls?`; Cancel | pass | not run | not run | 2026-12-14 |
-| main window opens at the saved size and position | F-APP-12 FS-01-07 | Both `RememberMainFormSize/Position` on, saved 1000 x 800 at (120, 140): the main viewport is 1000 x 800 (`ui.screenshot`) and the OS window is at (120, 140) (CoreGraphics window list, two points of rounding allowed). macOS only: no control method reports the window position. | pass | not run | not run | 2026-12-14 |
+| main window opens at the saved size and position | F-APP-12 FS-01-07 | Both `RememberMainFormSize/Position` on, saved 1000 x 800 at (120, 140): the main viewport is 1000 x 800 (`ui.screenshot`) and the OS window is at (120, 140) (CoreGraphics window list, two points of rounding allowed). macOS only: no control method reports the window position. | fail | not run | not run | 2026-12-14 |
 | main window ignores saved bounds when both remember settings are off and writes nothing | F-APP-12 FS-01-07 | Both off with saved bounds: 900 x 720 at the default place; a two-step resize leaves `ApplicationConfig.json` byte for byte the seed for 6 s; the same resize with the size setting on is written exactly once (control). | pass | not run | not run | 2026-12-14 |
 | main window with only the position remembered keeps the default size | F-APP-12 FS-01-07 | Position on, size off: 900 x 720 at the saved (120, 140). | pass | not run | not run | 2026-12-14 |
 | main window with only the size remembered does not use the saved position | F-APP-12 FS-01-07 | Size on, position off: 1000 x 800 and not at the saved (120, 140). | pass | not run | not run | 2026-12-14 |
@@ -171,6 +171,8 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 | main window saved position on no display is dropped for the default position | F-APP-12 FS-01-07 | Q4: saved positions (30000, 30000) and (-30000, -30000) are dropped; the window is where a window with no saved position is. | pass | not run | not run | 2026-12-14 |
 | main window resize is written once at the end and the next start opens at that size | F-APP-12 FS-01-07 | Size on, a four step drag ending at 1000 x 800 with the app drawing its frames after each step: `ApplicationConfig.json` is written exactly once (distinct modification times) with `MainFormSize` 1000 x 800; a start with that file opens 1000 x 800. A resize in the first moments after start is not remembered (the tests wait 3 s). | pass | not run | not run | 2026-12-14 |
 | the silent run setting keeps the main window closed at start | F-APP-01 F-INT-01 | SilentRun in ApplicationConfig.json hides the main window at start like -silent | pass | not run | not run | 2026-12-14 |
+| exit saves the settings synchronously even though the debounced save has not run yet | | | pass | not run | not run | 2026-12-14 |
+| a second launch without arguments puts the tray icon back and one with arguments does not | | | pass | not run | not run | 2026-12-14 |
 
 ## app-windows  (Rust: apps/desktop/tests/e2e/app_windows.rs · card R5-16 · $TS: apps/desktop/e2e/app-windows.test.ts)
 
@@ -551,6 +553,8 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 | a running upload s tile has a progress bar that goes away when the task completes | S-SHELL-01, F-UI-01 | Progress bar while uploading, gone on completion. Ignored: needs capture fake (R5-10) and upload (R7-13) | not run | not run | not run | |
 | a video file s tile has the play badge and its right click opens the task menu | S-SHELL-01, F-UI-01 | A video file's tile has the play badge (the image tiles do not) and its right click opens the task menu | pass | not run | not run | 2026-12-14 |
 | shows the title bar with the app name and with no tasks the configured hotkeys as tips | S-SHELL-01, F-UI-01 | Title "ShareX", empty state with its hint, no grid. The per-hotkey rows are in shell-main-window c13 | pass | not run | not run | 2026-12-14 |
+| the run action submenu lists the actions and runs the chosen program on the file | | | pass | not run | not run | 2026-12-14 |
+| the accent colour of the theme options colours the title bar logo | | | pass | not run | not run | 2026-12-14 |
 
 ## cov-d-pin-options  (Rust: apps/desktop/tests/e2e/cov_d_pin_options.rs · card R6-07 · $TS: apps/desktop/e2e/cov-d-pin-options.test.ts)
 
@@ -651,7 +655,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | new duplicate remove search and clear all edit the library saved on disk | S-CU-01 FS-09-10 F-CU-02 F-CU-03 | New, Duplicate, Remove, search ("1 of 2", "No uploaders match this search.") and Clear all (Cancel keeps item-0, Yes empties) with their status lines; the saved file no longer holds first.example.com | pass | not run | not run | 2026-12-14 |
 | opening a sxcu from the os no only adds it cancel imports nothing | FS-09-13 F-CU-09 F-INT-09 | A launch with `-CustomUploader <file>` asks Yes/No/Cancel (S-COM-01): No adds the uploader, Cancel imports nothing. Was red until fixed: the deferred `import-custom-uploader` intent had no handler, so no question opened | pass | not run | not run | 2026-12-14 |
 | opening a sxcu from the os yes adds it and makes it the active uploader for its types switching the default destinations | FS-09-13 F-CU-09 F-INT-09 | A launch with `-CustomUploader <file>` asks "Would you like to set \"Opened\" as the active custom uploader for images/urls?"; Yes adds it and sets ImageDestination CustomImageUploader. Was red until fixed: the deferred `import-custom-uploader` intent had no handler, so no question opened | pass | not run | not run | 2026-12-14 |
-| opens from the main navigation at 1120 by 760 with the empty library and the applied immediately status | S-CU-01 FS-09-10 F-CU-02 F-CU-03 | Window "ShareX - Custom uploader settings" opens at 1120 x 760 with "Create a custom uploader or import an .sxcu file.", "Select an uploader to edit", "0 uploaders", "Changes are applied immediately." and Duplicate, Remove, Clear all disabled. NOT VERIFIED: minimum size 900 x 620 and `resizable` (Stage F F1: no minimum size in the window spec) | pass | not run | not run | 2026-12-14 |
+| opens from the main navigation at 1120 by 760 with the empty library and the applied immediately status | S-CU-01 FS-09-10 F-CU-02 F-CU-03 | Window "ShareX - Custom uploader settings" opens at 1120 x 760 with "Create a custom uploader or import an .sxcu file.", "Select an uploader to edit", "0 uploaders", "Changes are applied immediately." and Duplicate, Remove, Clear all disabled. NOT VERIFIED: minimum size 900 x 620 and `resizable` (Stage F F1: no minimum size in the window spec) | fail | not run | not run | 2026-12-14 |
 | select asks through the parser select window one button per option in a sharex select window the clicked option goes into the request | S-DEST-06 FS-09-02 F-CU-06 F-UI-20 | `{select:alpha\ | pass | gamma}` in the request URL opens a "ShareX - Select" window (`s-dest-06`) with one button per option; clicking beta sends `/upload/beta` and the task completes. RED (known production gap, plan step C4): no select window exists, `{select:...}` becomes empty and the request goes to `/upload/`. NOT VERIFIED: `resizable == false` | fail | 2026-12-14 |
 | test runs each destination type against the mock host and shows the response the text test asks for its text first | S-CU-01 FS-09-10 F-CU-02 F-CU-03 | Image test posts once to the mock host and the result dialog shows "URL: https://mock.example/x.png" with status "Test completed."; text test asks for the text first (Cancel runs nothing), the typed text reaches the host; a 500 host gives "Test failed." | pass | not run | not run | 2026-12-14 |
 | the url syntax overlay opens with the sample response and the result url template evaluates live and close returns | S-CU-01a F-CU-06 FS-09-10 | Overlay defaults (sample response with `link`, expression `{json:data.link}`, result `https://example.com/image.png`); changing the expression to `{json:status}` gives 200, the response to `{"status": 404}` gives 404; Close detaches the overlay and leaves the Result URL template empty | pass | not run | not run | 2026-12-14 |
@@ -967,8 +971,8 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | search with wildcards tag values suggestions favourites and the no match state | F-HIST-04 FS-17-02 FS-17-08 | search with wildcards and tag values, suggestions, favourites and the no-match state | pass | not run | not run | 2026-12-14 |
 | the grid shows pictures and videos newest first counts them and has the toolbar | F-HIST-11 FS-17-06 | the grid shows pictures and videos newest first, counts them in the heading and has the toolbar | pass | not run | not run | 2026-12-14 |
 | the item menu has open image first toggle favorite and no show image preview | F-HIST-05 FS-17-10 | the item menu: Open image first, Toggle favorite, no Show image preview | pass | not run | not run | 2026-12-14 |
-| thumbnail size and header position change the tiles and are stored | F-HIST-11 | settings: thumbnail size and header position change the tiles at once and are stored | fail | not run | not run | 2026-12-14 |
-| tiles have a header on top a play badge a star and a placeholder for a missing file | F-HIST-11 FS-17-06 | tiles: header on top, play badge on videos, star on favourites, placeholder for a missing file | fail | not run | not run | 2026-12-14 |
+| thumbnail size and header position change the tiles and are stored | F-HIST-11 | settings: thumbnail size and header position change the tiles at once and are stored | pass | not run | not run | 2026-12-14 |
+| tiles have a header on top a play badge a star and a placeholder for a missing file | F-HIST-11 FS-17-06 | tiles: header on top, play badge on videos, star on favourites, placeholder for a missing file | pass | not run | not run | 2026-12-14 |
 | a reopened grid starts at the top | F-HIST-11 FS-17-04 | Not a `$TS` case, derived from the original (a new form per open) and the `$TS` page lifetime: a reopened image history window starts at the top of the grid | pass | not run | not run | 2026-12-14 |
 
 ## history-no-os-thumbnails  (Rust: apps/desktop/tests/e2e/history_no_os_thumbnails.rs · card R7-17 · $TS: apps/desktop/e2e/history-no-os-thumbnails.test.ts)
@@ -999,7 +1003,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | the image history window opens with its search box | F-HIST-02 | the image history window opens with its search box | pass | not run | not run | 2026-12-14 |
 | the open history job opens the window | F-HIST-01 | the OpenHistory job opens the history window | pass | not run | not run | 2026-12-14 |
 | the open image history job opens the window | F-HIST-02 | the OpenImageHistory job opens the image history window | pass | not run | not run | 2026-12-14 |
-| a history window opens at its saved size and place | F-HIST-10, S-HIST-01, S-HIST-02 | with Remember window state on a history window opens at the saved size and place, a place on no display is dropped and the size stays, and with it off the default 1300 x 700 is used | pass | not run | not run | 2026-12-14 |
+| a history window opens at its saved size and place | F-HIST-10, S-HIST-01, S-HIST-02 | with Remember window state on a history window opens at the saved size and place, a place on no display is dropped and the size stays, and with it off the default 1300 x 700 is used | fail | not run | not run | 2026-12-14 |
 | a resized history window stores its size and opens at it again | F-HIST-10, S-HIST-02 | a resized image history window writes `ImageHistorySettings.WindowState.Size` to ApplicationConfig.json and opens at that size after it was closed | pass | not run | not run | 2026-12-14 |
 | nothing is stored while a history window does not remember | F-HIST-10, S-HIST-01 | with Remember window state off a resize writes no `WindowState` | pass | not run | not run | 2026-12-14 |
 
@@ -1016,8 +1020,9 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | a second press inside the repeat limit is ignored | | | pass | not run | not run | 2026-12-14 |
 | only failed hotkeys are listed in the one warning | | | not run | not run | not run | |
 | task before the bare file applies to it | | | not run | not run | not run | |
-| task uploads a bare file with the settings of the named workflow | | | not run | not run | not run | |
+| task uploads a bare file with the settings of the named workflow | | | pass | not run | not run | 2026-12-14 |
 | workflow runs the saved workflow with its own settings | | | not run | not run | not run | |
+| task before the bare file applies to it and a different case does not match | | | pass | not run | not run | 2026-12-14 |
 
 ## idle-release  (Rust: apps/desktop/tests/e2e/idle_release.rs · card R5-16 · $TS: apps/desktop/e2e/idle-release.test.ts)
 
@@ -1092,7 +1097,15 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| (not ported) | | | not ported | not ported | not ported | |
+| a bare file is uploaded by the first instance | | | pass | not run | not run | 2026-12-14 |
+| a bare url is downloaded and uploaded by the first instance | | | pass | not run | not run | 2026-12-14 |
+| a native message file that is no message is deleted and uploads nothing | | | pass | not run | not run | 2026-12-14 |
+| a native message shorten url sends the link to the shortener | | | pass | not run | not run | 2026-12-14 |
+| a native message upload image with a data url uploads the decoded picture | | | pass | not run | not run | 2026-12-14 |
+| a native message upload text uploads the text and deletes the message file | | | pass | not run | not run | 2026-12-14 |
+| a native message with an unknown action and text uploads the text | | | pass | not run | not run | 2026-12-14 |
+| image effect answered no adds nothing | | | pass | not run | not run | 2026-12-14 |
+| image effect asks before it adds the preset and then offers to enable the effects | | | pass | not run | not run | 2026-12-14 |
 
 ## interaction-dialogs  (Rust: apps/desktop/tests/e2e/interaction_dialogs.rs · card R5-16 · $TS: apps/desktop/e2e/interaction-dialogs.test.ts)
 
@@ -1234,6 +1247,10 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | a workflow with its own image format saves in that format and the default run does not | F-PIPE-26, FS-06-11 | a PrintScreen job whose workflow owns its image settings (JPEG) saves a .jpg with the JPEG signature, and an ordinary run saves a .png (ADR 0023) | pass | not run | not run | 2026-12-14 |
 | a workflow with its own screenshots folder saves there and the default run does not | F-PIPE-28, FS-06-06 | a PrintScreen job whose workflow overrides the screenshots folder saves its PNG into that folder (the whole folder, not below the root); an ordinary run saves under the screenshots root and leaves the workflow's folder uncreated (`TaskHelpers.GetScreenshotsFolder`) | pass | not run | not run | 2026-12-14 |
 | the image format set in the settings document decides the saved file | F-PIPE-26 | JPEG then GIF chosen through settings.set are saved with their own extension and signature | pass | not run | not run | 2026-12-14 |
+| a relative screenshots folder starts at the application folder | | | pass | not run | not run | 2026-12-14 |
+| a screenshots folder with a variable is expanded to the documents folder | | | pass | not run | not run | 2026-12-14 |
+| a custom path with a variable is expanded and used when its folder exists | | | pass | not run | not run | 2026-12-14 |
+| a workflow folder with a variable is expanded before the capture is saved | | | pass | not run | not run | 2026-12-14 |
 
 ## pipeline-dialogs  (Rust: apps/desktop/tests/e2e/pipeline_dialogs.rs · card R5-19 · $TS: apps/desktop/e2e/pipeline-dialogs.test.ts)
 
@@ -1316,6 +1333,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | browse in the ffmpeg options window stores the picked program | F-REC-03 S-REC-03 | FR-31: with the custom path on, Browse… asks the (scripted) file dialog; the picked program is in the path box and in `ApplicationConfig.json` | pass | not run | not run | 2026-12-14 |
 | the ffmpeg options window shows the saved options and reset keeps the path and sources | F-REC-03 S-REC-03 | FR-31: the window opens on the saved custom path; Reset asks first, then the file has the default codec, the saved path and audio source, all under the file's own keys (no `cliPath`) | pass | not run | not run | 2026-12-14 |
 | the video tab shows the panel of the saved codec | F-REC-03 S-REC-03 | FR-31 (`$TS` cov-c-ffmpeg-options, NVIDIA panel): a saved `h264_nvenc` shows the NVENC panel and not the x264 one | pass | not run | not run | 2026-12-14 |
+| the device list uses the custom ffmpeg path of the settings | | | pass | not run | not run | 2026-12-14 |
 
 ## recording-options  (Rust: apps/desktop/tests/e2e/recording_options.rs · card R8-09 · $TS: apps/desktop/e2e/recording-options.test.ts)
 
@@ -2281,6 +2299,7 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 | auto capture shots follow the screenshots folder and name pattern | S-CAP-05 F-AUTO-02 | FR-23: a shot is an image task of the pipeline: the file is `shot.png` (the pattern's name) under the screenshots root of the settings, a 320 x 200 picture; no `AutoCapture-<time>.png` in a folder of the host's own | pass | not run | not run | 2026-12-14 |
 | auto capture runs the after-capture tasks of the default task settings | S-CAP-05 F-AUTO-02 | FR-23: with the default tasks `CopyImageToClipboard` the clipboard holds the 320 x 200 shot and no file is saved | pass | not run | not run | 2026-12-14 |
 | auto capture drops the annotation task of the default task settings | S-CAP-05 F-AUTO-02 | FR-23: a default `AnnotateImage, SaveImageToFile` still saves the shot (no editor in the way, `$TS` `flags.delete("AnnotateImage")`) | pass | not run | not run | 2026-12-14 |
+| the options are saved and come back after a restart | | | pass | not run | not run | 2026-12-14 |
 
 ## scrolling  (Rust: apps/desktop/tests/e2e/scrolling.rs · card R8-10 · $TS: cov-b-scrolling; 3 cases, the frames do not scroll on the fixture screen, so the stitching itself is not run)
 
@@ -2289,6 +2308,7 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 | the scrolling job opens the window with capture and options | S-CAP-03 F-SCR-01 | window drawn with Capture, no preview before a capture | pass | not run | not run | 2026-12-14 |
 | auto upload hands the result to the image pipeline | S-CAP-03 F-SCR-01 | FR-23 (D-7): a capture with Auto upload off saves nothing; with it on the result runs the default tasks (Save): `shot.png` in the screenshots folder (the real region overlay is dragged on the fixture screen) | pass | not run | not run | 2026-12-14 |
 | the upload button hands the result to the image pipeline | S-CAP-03 F-SCR-01 | FR-23 (D-7): after a capture with Auto upload off, nothing is saved until Upload is pressed; then `shot.png` is saved by the pipeline | pass | not run | not run | 2026-12-14 |
+| the options dialog saves the options and they come back after a restart | | | fail | not run | not run | 2026-12-14 |
 
 ## recording-bar  (Rust: apps/desktop/tests/e2e/recording_bar.rs · card R8-09 · $TS: apps/desktop/e2e/recording.test.ts)
 - 7 cases pass, macOS, 2026-12-13 (R-21): `caffeinate -d cargo xtask e2e --suite recording_bar` = `7 passed; 0 failed; finished in 20.01s` (fake FFmpeg, unlocked screen). The 2 new cases fire the `ExitShareX` job during a recording: the abort question shows on the bar; No keeps the recording and the app, Yes aborts the recording, leaves no file, and the app still answers (it does not exit in that call). The tray's Exit row calls the same `request_exit`, but no E2E picks that row during a recording.
@@ -2333,7 +2353,7 @@ pictures against the Electron baselines; the result per state is in `target/pari
 | s com 06 | | | pass | not run | not run | 2026-12-14 |
 | s cu 01 | | | pass | not run | not run | 2026-12-14 |
 | s dest 01 | | | pass | not run | not run | 2026-12-14 |
-| s ed 01 | | | pass | not run | not run | 2026-12-14 |
+| s ed 01 | | | fail | not run | not run | 2026-12-14 |
 | s pin 01 | | | pass | not run | not run | 2026-12-14 |
 | s pipe 01 | | | pass | not run | not run | 2026-12-14 |
 | s pipe 02 | | | pass | not run | not run | 2026-12-14 |

@@ -73,8 +73,13 @@ impl EditorUploads {
             .unwrap_or_else(PoisonError::into_inner)
             .push((image, tasks));
         // The queue is read on the UI thread: wake it, a hidden window may draw no frame by itself
+        self.wake();
+    }
+
+    /// Wakes the UI thread so a frame runs (a picture queued, or an option changed that a frame hook writes to the settings).
+    pub fn wake(&self) {
         let waker = self.waker.lock().unwrap_or_else(PoisonError::into_inner).clone();
-        // Before the app sets its waker (a test), the next frame finds the picture
+        // Before the app sets its waker (a test), the next frame finds what changed
         if let Some(wake) = waker {
             wake();
         }

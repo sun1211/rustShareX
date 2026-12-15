@@ -7,16 +7,19 @@ pub mod app;
 pub mod app_host;
 pub mod auto_capture_host;
 pub mod capture_bridge;
+pub mod capture_options;
 pub mod compose;
 pub mod config;
 #[cfg(feature = "e2e")]
 pub mod e2e;
 pub mod e2e_fakes;
 pub mod editor_host;
+pub mod effect_import;
 pub mod effects_host;
 pub mod highlighter_hooks;
 pub mod image_host;
 pub mod image_tools_host;
+pub mod launch_router;
 pub mod logging;
 pub mod main_bounds;
 pub mod recent_settings;
@@ -133,7 +136,7 @@ pub fn run(args: &[String]) -> i32 {
             exe_dir: &exe_dir,
             scratch: &scratch,
             policies,
-            variables,
+            variables: variables.clone(),
         },
         &config::StdFolderFs,
     );
@@ -271,6 +274,11 @@ pub fn run(args: &[String]) -> i32 {
             return EXIT_FAILED;
         }
     };
+    // The screenshots folder expands `%MyDocuments%`-style variables and anchors a relative path at the application's folder
+    composed.pipeline.set_folder_resolver(config::folder_resolver(
+        variables,
+        exe_dir.to_string_lossy().into_owned(),
+    ));
     let code = show(
         composed,
         startup.options,
@@ -525,7 +533,7 @@ fn show(
                 recorder.clone(),
                 Arc::clone(&dialogs),
             );
-            let _scrolling = scrolling_host::install_scrolling_window(
+            let scrolling_hub = scrolling_host::install_scrolling_window(
                 &mut shell,
                 &app_log,
                 &platform_for_editor,
@@ -616,6 +624,10 @@ fn show(
             let _ = single.set_receiver(Box::new(move |args| {
                 // Decided before the arguments move into the queue
                 let activate = app::should_activate_for_second_launch(!args.is_empty(), wake.is_visible());
+                // A launch without arguments also puts the tray icon back (`planSecondLaunch`: `refreshTray`)
+                if args.is_empty() {
+                    wake.request_tray_refresh();
+                }
                 forwarded.push(args);
                 // A launch with arguments never shows a window that is hidden in the tray
                 if activate {
@@ -674,6 +686,13 @@ fn show(
                 app.show_error_box(message);
             }
             app.set_upload_dialogs(upload_host::DialogPump::new(upload_dialogs));
+            // `-ImageEffect <file.sxie>` imports through the same package reader as the image effects window
+            app.set_effect_imports(effect_import::EffectImports::new(
+                sx_feature_effects::service::EffectsFiles::new(
+                    Arc::clone(&tile_fs),
+                    personal.join("ImageEffects"),
+                ),
+            ));
             app.set_tray_menu(rows, picks);
             // R-19: the macOS menu bar and Dock menu
             app.enable_app_menus();
@@ -697,6 +716,11 @@ fn show(
             app.set_overlay(overlay.clone(), cc.egui_ctx.clone());
             // A minimized auto capture run hides the main window
             app.add_frame_hook(auto_capture_host::minimize_hook(cc.egui_ctx.clone()));
+            // The options of the auto capture and scrolling capture windows come back after a restart (F-AUTO-01, F-SCR-06)
+            app.add_frame_hook(capture_options::auto_capture_hook());
+            // The FFmpeg path of the settings reaches the recording feature (the device lists and the checks)
+            app.add_frame_hook(capture_options::ffmpeg_path_hook());
+            app.add_frame_hook(capture_options::scrolling_hook(Arc::clone(&scrolling_hub)));
             // The runtime settings host keeps the pipeline save folder and the upload step in step with the settings
             app.add_frame_hook(runtime_settings::frame_hook(
                 pipeline,

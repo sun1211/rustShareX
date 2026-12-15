@@ -130,6 +130,8 @@ impl HttpClient for NativeHttpClient {
             max_redirects: self.config.max_redirects,
             max_response_bytes: self.config.max_response_bytes,
             abort: Arc::clone(&abort),
+            // The caller's buffer size, else the default slice
+            chunk: options.chunk_size.unwrap_or(CHUNK),
         };
         let spawned = std::thread::Builder::new()
             .name("sx-http".to_owned())
@@ -246,6 +248,7 @@ struct Job {
     max_redirects: u32,
     max_response_bytes: u64,
     abort: Arc<AtomicBool>,
+    chunk: usize,
 }
 
 impl Job {
@@ -286,7 +289,7 @@ impl Job {
             // Straight to the wire
             return self.dispatch(request, events);
         }
-        let mut body = MeteredBody::new(&r.body, &self.abort, events);
+        let mut body = MeteredBody::new(&r.body, &self.abort, events, self.chunk);
         let request = builder
             .body(ureq::SendBody::from_reader(&mut body))
             .map_err(malformed)?;

@@ -114,6 +114,8 @@ pub struct ProxiedHttp {
     direct: Arc<dyn HttpClient>,
     /// The client the next request goes through.
     current: RwLock<Arc<dyn HttpClient>>,
+    /// The upload buffer in bytes (`BufferSizePower`), 0 while none is set: the next request sends its body in slices of it.
+    buffer: std::sync::atomic::AtomicUsize,
 }
 
 impl ProxiedHttp {
@@ -122,7 +124,13 @@ impl ProxiedHttp {
         Self {
             current: RwLock::new(Arc::clone(&direct)),
             direct,
+            buffer: std::sync::atomic::AtomicUsize::new(0),
         }
+    }
+
+    /// Sends the bodies of later requests in slices of `bytes` (the original's `Uploader.BufferSize`).
+    pub fn set_buffer_size(&self, bytes: usize) {
+        self.buffer.store(bytes, std::sync::atomic::Ordering::Relaxed);
     }
 
     /// Sends later requests through the proxy at `proxy_url` (`http://[user:password@]host:port`), or through the platform's
@@ -154,7 +162,15 @@ impl HttpClient for ProxiedHttp {
     fn request(&self, request: &HttpRequest, options: &HttpOptions<'_>) -> PlatformResult<HttpResponse> {
         // The client is taken out of the lock first, so a long request never holds it and a proxy change never waits for it
         let client = Arc::clone(&self.current.read().unwrap_or_else(PoisonError::into_inner));
-        client.request(request, options)
+        // The caller's own slice size wins; else the setting's, when one is set
+        let buffer = self.buffer.load(std::sync::atomic::Ordering::Relaxed);
+        let sized = HttpOptions {
+            on_upload_progress: options.on_upload_progress,
+            on_download_progress: options.on_download_progress,
+            cancel: options.cancel,
+            chunk_size: options.chunk_size.or((buffer > 0).then_some(buffer)),
+        };
+        client.request(request, &sized)
     }
 }
 

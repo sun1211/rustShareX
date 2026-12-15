@@ -107,6 +107,26 @@ pub fn pick_menu_settings(application: &Value) -> Value {
                 json!({ "ImageEffectPresets": names, "SelectedImageEffectPreset": selected }),
             );
         }
+        // The Actions list as labels: a program's name, else the file name of its path (`$TS` `p.name ?? p.path ?? ""`); the
+        // programs, their folders and arguments stay out of the view
+        if let Some(programs) = defaults.get("ExternalPrograms").and_then(Value::as_array) {
+            let labels: Vec<Value> = programs
+                .iter()
+                .map(|program| {
+                    let text = |key: &str| program.get(key).and_then(Value::as_str);
+                    // A name that is there wins, even when it is empty
+                    let label = text("Name").map(str::to_owned).unwrap_or_else(|| {
+                        // Without a name the program's own file name stands in
+                        text("Path")
+                            .and_then(|path| path.rsplit(['/', '\\']).next())
+                            .unwrap_or_default()
+                            .to_owned()
+                    });
+                    Value::String(label)
+                })
+                .collect();
+            picked.insert("ExternalProgramNames".to_owned(), Value::Array(labels));
+        }
         out.insert("DefaultTaskSettings".to_owned(), Value::Object(picked));
     }
     Value::Object(out)
