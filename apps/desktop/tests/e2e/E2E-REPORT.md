@@ -2434,3 +2434,21 @@ pictures against the Electron baselines; the result per state is in `target/pari
 | ui p 3 03 the openers reach the states of the old pictures | | | pass | not run | not run | 2026-12-15 |
 | ui p 3 04 the listener waits and the remote listing has its two rows | | | pass | not run | not run | 2026-12-15 |
 | ui p 3 05 the response window shows the link of the finished upload | | | pass | not run | not run | 2026-12-15 |
+| s com 01 | | | pass | not run | not run | 2026-12-15 |
+| s com 02 | | | pass | not run | not run | 2026-12-15 |
+| s com 03 | | | pass | not run | not run | 2026-12-15 |
+| s com 04 | | | pass | not run | not run | 2026-12-15 |
+| s com 05 | | | pass | not run | not run | 2026-12-15 |
+| s dest 03 | | | pass | not run | not run | 2026-12-15 |
+| s dest 04 | | | pass | not run | not run | 2026-12-15 |
+| s dest 06 | | | pass | not run | not run | 2026-12-15 |
+| s new 06 | | | pass | not run | not run | 2026-12-15 |
+| s new 10 | | | pass | not run | not run | 2026-12-15 |
+| s pipe 04 | | | pass | not run | not run | 2026-12-15 |
+| s pipe 05 | | | pass | not run | not run | 2026-12-15 |
+| s pipe 06 | | | pass | not run | not run | 2026-12-15 |
+| s upl 01 | | | pass | not run | not run | 2026-12-15 |
+| s upl 02 | | | pass | not run | not run | 2026-12-15 |
+| s upl 03 | | | pass | not run | not run | 2026-12-15 |
+| ui f 1 01 the select dialog has a head and full width option buttons | | | pass | not run | not run | 2026-12-15 |
+| ui p 5 01 the prompt hooks open the select and error dialogs and return the answer | | | pass | not run | not run | 2026-12-15 |

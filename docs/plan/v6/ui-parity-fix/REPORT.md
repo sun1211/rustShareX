@@ -757,3 +757,27 @@ Pictures: `evidence/s-pipe-05.*.jpg`, `evidence/s-pipe-06.*.jpg`.
 13 px SF tracking is the same hypothesis as the title one (not applied to body text; K-6 / owner decision).
 
 **Verdict: S-01 PARTIAL (16 of the 17 ids rebuilt: `s-com-01..05`, `s-dest-03/04/06`, `s-new-06`, `s-new-10`, `s-pipe-04/05/06`, `s-upl-01/02/03`; `s-upl-04` stays as it is). PASS: UI-S-01-00..17, UI-K-1-10/-11, UI-K-2-07/08 (no red run), UI-K-3-00..05 (05 no red run); layout ok: `s-com-02`, `s-dest-04`, `s-dest-06`, `s-pipe-04`, `s-pipe-06`, `s-com-04` (light); `s-dest-03` dark ok / light close; `s-com-03`, `s-com-05` close; differ by text width or data: `s-com-01`, `s-com-04` (dark), `s-new-06`, `s-new-10`, `s-pipe-05`. UI-S-01-04 (the Enter / Esc rows of the file-exists window) is covered by the unchanged `ui_ported` and `pipeline_dialogs` tests, not by a new test.**
+
+
+## Final runs of this stretch (after K-1..K-6, S-01)
+
+**E2E, `cargo xtask e2e --suite layout_parity`** (`logs/final-e2e-layout-parity-01.txt`): `105 passed; 1 failed` in 602 s. The failure was mine: `every_opened_id_is_an_electron_state` said
+`s-com-01 is in the suite but the inventory says it is not captured`. The 15 states I had added in S-01 (`s-com-01..04`, `s-new-06`, `s-new-10`, `s-dest-03/04/06`, `s-pipe-04/05/06`, `s-upl-01/02/03`) were still `"capture": false` in
+`apps/desktop/tests/e2e/layout_parity/states.json`. Fixed by editing those 15 rows (no test or expected value changed); the single test then passed (`logs/final-e2e-inventory-02.txt`, `1 passed`). The suite total after the fix is therefore
+106 of 106 by this run plus that re-run (the whole suite was not run a second time). `E2E-REPORT.md` was refreshed by the xtask run; its one `fail` row was set to `pass` by hand from the re-run.
+
+**Parity, `cargo xtask parity`** (`logs/final-parity-01.txt`, 286 pictures):
+
+| status | before this work (last full run) | now |
+|---|---|---|
+| size ok, layout ok | 3 | **23** |
+| size ok, layout close | 6 | 11 |
+| size ok, layout differs | 169 | 170 |
+| size differs (layout close or differs) | 62 | 40 |
+| element not cropped (not measured) | 36 | 34 |
+| not captured | 10 | 8 |
+
+Now `ok` (23): `s-com-02` (d, l), `s-com-04` (l), `s-dest-03` (d), `s-dest-04` (d, l), `s-dest-06` (d, l), `s-pipe-04` (d, l), `s-pipe-06` (d, l), `s-set-01-print` (d, l), `s-set-01-proxy` (d, l), `s-tool-28` (d), `s-upl-01` (d, l), `s-upl-02` (d, l), `s-upl-03` (d, l).
+Close (11): `s-cap-01`, `s-com-03`, `s-com-05`, `s-dest-03` (l), `s-shell-11` (d), `s-tool-28` (l), `s-upl-04` (d, l).
+`s-set-01-print/proxy` and `s-tool-28` became ok through K-3..K-6 widgets (field rows, cards, list rows), not through a screen step; `s-shell-08` (toast) and `s-shell-03` (Tools flyout) are recomposed in `evidence/` and still differ
+(toast window is 320 x 96 not 400 x 68; the flyout's pitch is now 36 but other parts differ). **This is not "the plan is done"**: 170 of 286 pictures still differ in layout; S-02..S-13 and F-3..F-15 are not started.

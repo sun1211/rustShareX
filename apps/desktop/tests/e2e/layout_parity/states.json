@@ -42,29 +42,29 @@
     "id": "s-com-01",
     "kind": "dialog",
     "ts_open": "Test hook `askDialog(message-box)`: Yes/No/Cancel question with the question icon.",
-    "capture": false,
-    "rust_open": "`upload.dialog.ask {kind: message-box}` opens it; opener not written"
+    "capture": true,
+    "rust_open": "`upload.dialog.ask {kind: message-box}` (`open_message_box`)"
   },
   {
     "id": "s-com-02",
     "kind": "dialog",
     "ts_open": "`askDialog(input-box)` with a default value `Bob`.",
-    "capture": false,
-    "rust_open": "`upload.dialog.ask {kind: input-box}` opens it; opener not written"
+    "capture": true,
+    "rust_open": "`upload.dialog.ask {kind: input-box}` (`open_input_box`)"
   },
   {
     "id": "s-com-03",
     "kind": "dialog",
     "ts_open": "`askDialog(output-box)` with a read-only result text.",
-    "capture": false,
-    "rust_open": "`upload.dialog.ask {kind: output-box}` opens it; opener not written"
+    "capture": true,
+    "rust_open": "`upload.dialog.ask {kind: output-box}` (`open_output_box`)"
   },
   {
     "id": "s-com-04",
     "kind": "dialog",
     "ts_open": "`askDialog(error)` with details, log file and bug report buttons.",
-    "capture": false,
-    "rust_open": "the error dialog has no `upload.dialog.ask` kind; no way to open it from the control channel yet"
+    "capture": true,
+    "rust_open": "`upload.dialog.ask {kind: error-window}` (`open_error_window`)"
   },
   {
     "id": "s-com-05",
@@ -142,15 +142,15 @@
     "id": "s-dest-03",
     "kind": "dialog",
     "ts_open": "A capture uploaded to the Email destination: the send-email window.",
-    "capture": false,
-    "rust_open": "`upload.dialog.ask {kind: email-upload}` opens it; opener not written"
+    "capture": true,
+    "rust_open": "the Send email destination window (`open_email_window`)"
   },
   {
     "id": "s-dest-04",
     "kind": "dialog",
     "ts_open": "A file upload to YouTube with the options dialog on.",
-    "capture": false,
-    "rust_open": "`upload.dialog.ask {kind: youtube-options}` opens it; opener not written"
+    "capture": true,
+    "rust_open": "the YouTube video options window (`open_youtube_window`)"
   },
   {
     "id": "s-dest-05",
@@ -164,8 +164,8 @@
     "id": "s-dest-06",
     "kind": "dialog",
     "ts_open": "A `{select:alpha|beta|gamma}` in the request URL: the parser select question.",
-    "capture": false,
-    "rust_open": "`upload.dialog.ask {kind: parser-select}` opens it; opener not written"
+    "capture": true,
+    "rust_open": "the parser select dialog (`open_parser_select`)"
   },
   {
     "id": "s-dest-07",
@@ -309,8 +309,8 @@
     "id": "s-new-06",
     "kind": "dialog",
     "ts_open": "`askDialog(ffmpeg-missing)`: the first prompt offering the download.",
-    "capture": false,
-    "rust_open": "the ffmpeg-missing prompt has no `upload.dialog.ask` kind; opener not written"
+    "capture": true,
+    "rust_open": "the app started with no FFmpeg build (`Launch::NoFfmpeg`), the first recording opens the prompt (`open_ffmpeg_missing`)"
   },
   {
     "id": "s-new-09",
@@ -323,8 +323,8 @@
     "id": "s-new-10",
     "kind": "dialog",
     "ts_open": "A capture uploaded over SFTP with an unknown server key: the trust prompt.",
-    "capture": false,
-    "rust_open": "`upload.dialog.ask {kind: server-trust}` opens it; opener not written"
+    "capture": true,
+    "rust_open": "`upload.dialog.ask {kind: server-trust}` (`open_server_trust`)"
   },
   {
     "id": "s-pin-01",
@@ -372,22 +372,22 @@
     "id": "s-pipe-04",
     "kind": "file-exists",
     "ts_open": "Second capture with the same name and `FileExistAction=Ask`, a new name typed.",
-    "capture": false,
-    "rust_open": "needs a first capture, then a colliding one (`pipeline_dialogs.rs`); opener not written"
+    "capture": true,
+    "rust_open": "a first capture, then a colliding one with `FileExistAction=Ask` on a short folder (`open_file_exists`)"
   },
   {
     "id": "s-pipe-05",
     "kind": "upload-confirm",
     "ts_open": "`FileUpload` of a 1.5 MB file above the 1 MB warning threshold.",
-    "capture": false,
-    "rust_open": "needs a file or folder upload above the warning limit (`pipeline_dialogs.rs`); opener not written"
+    "capture": true,
+    "rust_open": "a 1.5 MB file with `ShowLargeFileSizeWarning` 1 (`open_upload_confirm`)"
   },
   {
     "id": "s-pipe-06",
     "kind": "upload-confirm",
     "ts_open": "`FileUpload` of a folder with eleven files (one above the warning limit).",
-    "capture": false,
-    "rust_open": "needs a file or folder upload above the warning limit (`pipeline_dialogs.rs`); opener not written"
+    "capture": true,
+    "rust_open": "a folder of 11 files uploaded with the confirm (`open_upload_confirm`)"
   },
   {
     "id": "s-rec-01",
@@ -989,22 +989,22 @@
     "id": "s-upl-01",
     "kind": "clipboard-upload",
     "ts_open": "Text `hello clipboard` on the clipboard, `ClipboardUploadWithContentViewer` job.",
-    "capture": false,
-    "rust_open": "needs a fixed clipboard (text or URL); opener not written"
+    "capture": true,
+    "rust_open": "`ClipboardUploadWithContentViewer` job with text on the clipboard (`s_upl_01` in `layout_parity.rs`)"
   },
   {
     "id": "s-upl-02",
     "kind": "url-upload",
     "ts_open": "URL on the clipboard, `UploadURL` job.",
-    "capture": false,
-    "rust_open": "needs a fixed clipboard (text or URL); opener not written"
+    "capture": true,
+    "rust_open": "the clipboard upload window with a URL (`s_upl_02` in `layout_parity.rs`)"
   },
   {
     "id": "s-upl-03",
     "kind": "dialog",
     "ts_open": "URL on the clipboard, `ShortenURL` job.",
-    "capture": false,
-    "rust_open": "needs a fixed clipboard (text or URL); opener not written"
+    "capture": true,
+    "rust_open": "the Shorten URL window (`s_upl_03` in `layout_parity.rs`)"
   },
   {
     "id": "s-upl-04",
