@@ -1,0 +1,4 @@
+test ui_p_3_01_the_workflow_task_window_opens_on_its_task_page ... FAILED
+thread 'ui_p_3_01_the_workflow_task_window_opens_on_its_task_page' (1021210) panicked at apps/desktop/tests/e2e/layout_parity.rs:593:9:
+task: no `t-task` row: this is the Default window
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 76 filtered out; finished in 2.38s

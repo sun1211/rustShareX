@@ -1,0 +1,8 @@
+test ui_p_3_04_the_listener_waits_and_the_remote_listing_has_its_two_rows ... FAILED
+
+--
+thread 'ui_p_3_04_the_listener_waits_and_the_remote_listing_has_its_two_rows' (1046126) panicked at apps/desktop/tests/e2e/layout_parity.rs:869:33:
+the sign-in window opens: "Timed out waiting for the oauth-listener window"
+--
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 85 filtered out; finished in 20.90s
+

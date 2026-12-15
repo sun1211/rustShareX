@@ -2418,3 +2418,19 @@ pictures against the Electron baselines; the result per state is in `target/pari
 | ui p 2 02 a window covered by another app is photographed whole | | | pass | not run | not run | 2026-12-15 |
 | ui p 2 03 an element picture is the size of the element | | | pass | not run | not run | 2026-12-15 |
 | ui p 2 04 a window that is not open is an error | | | pass | not run | not run | 2026-12-15 |
+| s com 10 | | | pass | not run | not run | 2026-12-15 |
+| s dest 02 | | | pass | not run | not run | 2026-12-15 |
+| s dest 05 | | | pass | not run | not run | 2026-12-15 |
+| s dest 07 | | | pass | not run | not run | 2026-12-15 |
+| s ed 07a | | | pass | not run | not run | 2026-12-15 |
+| s fx 01 | | | pass | not run | not run | 2026-12-15 |
+| s new 03 | | | pass | not run | not run | 2026-12-15 |
+| s new 04 | | | pass | not run | not run | 2026-12-15 |
+| s set 02 | | | pass | not run | not run | 2026-12-15 |
+| s shell 08 | | | pass | not run | not run | 2026-12-15 |
+| s tool 21 | | | pass | not run | not run | 2026-12-15 |
+| ui p 3 01 the workflow task window opens on its task page | | | pass | not run | not run | 2026-12-15 |
+| ui p 3 02 the strip has two entries and the toast is open | | | pass | not run | not run | 2026-12-15 |
+| ui p 3 03 the openers reach the states of the old pictures | | | pass | not run | not run | 2026-12-15 |
+| ui p 3 04 the listener waits and the remote listing has its two rows | | | pass | not run | not run | 2026-12-15 |
+| ui p 3 05 the response window shows the link of the finished upload | | | pass | not run | not run | 2026-12-15 |

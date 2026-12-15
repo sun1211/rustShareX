@@ -1,0 +1,6 @@
+test ui_p_4_01_the_windows_open_at_the_ts_default_size ... FAILED
+thread 'ui_p_4_01_the_windows_open_at_the_ts_default_size' (1105513) panicked at crates/shell/tests/window_sizes.rs:150:5:
+assertion `left == right` failed: print-options: default size
+  left: Some((470.0, 360.0))
+ right: Some((470.0, 420.0))
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 60 filtered out; finished in 0.01s

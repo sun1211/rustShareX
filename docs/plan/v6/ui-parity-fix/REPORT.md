@@ -128,3 +128,39 @@ tracked there, not claimed here.
 - A 2x display (scale stays 1.0 here) and the 2560 x 1440 layout (see above).
 - `CGWindowListCreateImage` is deprecated by Apple (ADR 0008 already accepts that for the display grab); it works on this
   macOS 27.3. Not tried on another macOS version.
+
+---
+
+## P-3 · Same state as the old picture (openers and test data)
+
+**Criteria (plan P-3)**: for each row of the plan's table the Rust opener must reach the state the old picture shows, so that
+`cargo xtask parity` compares the same screen. Each opener is in `apps/desktop/tests/e2e/layout_parity.rs` (`states!` table), its
+inventory row in `layout_parity/states.json`. The payloads were taken from `driver/` and ported to Rust (no Python kept).
+
+| Plan row | Result | Evidence |
+|---|---|---|
+| `s-set-02` Task page of a workflow | **DONE** | `open_workflow_task_page` (Hotkey settings > reset > row 0 > Edit); UI-P-3-01 red `no t-task row: this is the Default window` (`logs/P-3-red-01.txt`) then green. Picture: Task page, nav row "Task" selected, like the old one. |
+| `s-set-02-general` / `-upload` / `-tools` | opener **DONE**; the Rust *page* is different | the opener now opens the workflow window and clicks `t-general` / `t-upload` / `t-tools`. The picture still shows the first child page (Notifications, File naming, Image editor): the Rust workflow window has no separate General / Upload / Tools page with its "Override … settings" card. That is **F-7**, not an opener problem (`states.json` notes it). |
+| `s-set-01-theme` follow-system ticked | **BLOCKED** | Two attempts. (1) Tick `ThemeOptions.UseSystemTheme` after the capture's theme switch: the box is ticked (`toggled == "True"`) but dark and light pictures are identical, mean brightness 243 each (`logs/P-3-red-01-theme.txt`): with the setting on the OS appearance decides (this Mac is light), and `capture` needs the setting off to force a theme. (2) Needs a hook that sets the app theme while the setting is ticked (a new control command that no plan card names) or changing this Mac's appearance; I did neither. Code of attempt 1 reverted. **Needs an owner decision.** |
+| `s-shell-09` strip `[RectangleRegion, PrintScreen]` | **DONE** | `open_actions_strip` sets `ActionsToolbarList`; UI-P-3-02: the strip has exactly `s-at-job-RectangleRegion`, `s-at-job-PrintScreen`. Red by construction: the default list has six entries (`libs/config/src/generated.rs:176`). |
+| `s-shell-08`, `s-com-10` toast text | **DONE** | `open_toast`: `notifications.show_tip` with the old text, 60 s, no fade. UI-P-3-02 checks the `toast` window and root `s-shell-08`; the text is not in the accessibility tree, so I checked it on the picture. |
+| `s-fx-01` Visual preset, Canvas, no menu | **DONE** | `open_effects_window`; UI-P-3-03 red against the old state (`reset_presets` + `open_tool`): preset name `""` vs `"Visual"` (`logs/P-3-red-03.txt`), green after. Not the same: the Rust window has no built-in cube sample (flat 720x480). |
+| `s-ed-07a` Alpha dialog | **DONE** | `open_editor_alpha_dialog`, picture = the dialog (element crop; works because of the P-2 kit fix). UI-P-3-03 asserts the dialog bounds are a 300..500 px wide box. |
+| `s-new-03` wizard step 2 | **DONE** | `open_import_wizard`; UI-P-3-03: `s-import-item-settings` present, `s-import-browse` absent. |
+| `s-new-04` import report | **DONE** (opener) | `open_import_report`; UI-P-3-03: window `import-report` has "Import report" and "Copy report". The Rust report lacks the "Inert on this machine" and "Accounts to reconnect" sections: **F-6**. |
+| `s-tool-21` directory indexer | **DONE** | `open_directory_indexer` (`tools.indexer.open`). First try used `engine.execute` as the *method* of `trigger_job` (`unknown command engine.execute`); fixed to the command id. |
+| `s-dest-02` OAuth listener | **DONE** | `open_oauth_listener` (the e2e app stubs the browser); UI-P-3-04 red: without the registration `Timed out waiting for the oauth-listener window` (`logs/P-3-red-04.txt`), green with it. |
+| `s-dest-05` response window | **DONE** | `open_response_window` (mock host, `FileUpload`, `tasks.show_response`); UI-P-3-05 red: without Show response `no tree yet for response` (`logs/P-3-red-05.txt`), green. My first red attempt did not take effect (the patch text did not match) and passed, so I redid it; the destination settings I had copied from the driver were **not needed** and I removed them. The URL shows the run's port; the old one masks digits. |
+| `s-dest-07` remote storage listing | **DONE** | `open_remote_listing`: a real `sshd` (kept in `SFTP_HOSTS`, stopped by `run_state`; `pgrep sshd` empty after), folder `up` with `old/` and empty `b.png`. UI-P-3-04 asserts the entries and the status line "1 file(s), 1 folder(s) • 0 B". |
+| `s-ed-02` start screen | **NOT STARTED** | needs the start-screen overlay (F-11). |
+| `s-com-05` select dialog | **NOT STARTED** | needs F-1 and the P-5 hook `prompts.select`. |
+| `s-new-06` ffmpeg-missing | **NOT STARTED** | needs the `noffmpeg` launch (P-5). |
+| `s-rec-03` ffmpeg options, no devices | **NOT STARTED** | needs fake devices emptied (a P-5 hook): the Mock launch lists five devices from `FakeMediaDevices`. |
+| element states `s-set-02a-d`, `s-set-01a`, `s-fx-02/03` | **NOT STARTED** | openers not written; the crop mechanism (P-2) is ready. |
+| digits (`SHAREX_E2E_FAKE_CLOCK`) | **NOT STARTED** | P-5 hook. |
+
+Tests: `ui_p_3_01..05` in `layout_parity.rs`. All five green together: `logs/P-3-green-all.txt` (`5 passed; 0 failed`).
+
+**Verdict: PARTIAL.** 12 of the 18 table rows have an opener that reaches the old state; 1 BLOCKED (decision needed); 5 not started
+(`s-ed-02`, `s-com-05`, `s-new-06`, `s-rec-03`, the element states) because they depend on F-1, F-11 or the P-5 hooks; the digits hook is a separate P-5 item. **NOT VERIFIED**: the pictures were compared by eye (old | Rust composites
+in the scratchpad) for each new state; the measured verdicts come with the full `cargo xtask parity` run at the end.

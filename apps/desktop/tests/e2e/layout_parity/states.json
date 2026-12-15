@@ -105,8 +105,8 @@
     "id": "s-com-10",
     "kind": "toast",
     "ts_open": "Same window as `s-shell-08` (the toast) under another root.",
-    "capture": false,
-    "rust_open": "toast: `notifications.show_tip` shows it; opener not written"
+    "capture": true,
+    "rust_open": "The same toast as `s-shell-08` (`open_toast`)"
   },
   {
     "id": "s-cu-01",
@@ -135,8 +135,8 @@
     "id": "s-dest-02",
     "kind": "oauth-listener",
     "ts_open": "Google Drive page > Connect: the loopback waiting dialog (element `s-dest-02`).",
-    "capture": false,
-    "rust_open": "needs Google Drive > Connect with a held loopback; opener not written"
+    "capture": true,
+    "rust_open": "Google Drive registration set, destination settings > Google Drive > Connect; the e2e app stubs the browser (`open_oauth_listener`)"
   },
   {
     "id": "s-dest-03",
@@ -156,8 +156,9 @@
     "id": "s-dest-05",
     "kind": "response",
     "ts_open": "A finished custom-uploader task, Task menu > Show response.",
-    "capture": false,
-    "rust_open": "needs a finished custom-uploader task, Task menu > Show response; opener not written"
+    "capture": true,
+    "rust_open": "The mock host as every destination, `jobs.run FileUpload` of a file, then the finished task's `tasks.show_response` (`open_response_window`)",
+    "note": "The link shows the mock host's port (it changes per run); the old picture masks digits (`http://000.0.0.0/up/shot.png`)."
   },
   {
     "id": "s-dest-06",
@@ -170,8 +171,9 @@
     "id": "s-dest-07",
     "kind": "remote-storage",
     "ts_open": "FTP page > Browse on a mock SFTP server listing `up/`.",
-    "capture": false,
-    "rust_open": "needs a mock SFTP server (`cov_b_remote_storage.rs` has one); opener not written"
+    "capture": true,
+    "rust_open": "A real SFTP server (`sshd`) with folder `up` holding folder `old` and empty `b.png`; FTP page > Browse (`open_remote_listing`)",
+    "note": "The Rust Location shows the absolute folder (the test server shows the whole file system); the old one shows `up`."
   },
   {
     "id": "s-ed-01",
@@ -227,8 +229,8 @@
     "id": "s-ed-07a",
     "kind": "editor",
     "ts_open": "First effect with parameters clicked: the parameter dialog.",
-    "capture": false,
-    "rust_open": "an element of the editor window; needs the editor helpers (`editor.rs`, `effects.rs`) and element crops; opener not written"
+    "capture": true,
+    "rust_open": "Editor on a blank 400x300 picture, Image effects browser, the Alpha row; the picture is the dialog `s-ed-07-dialog` (`open_editor_alpha_dialog`)"
   },
   {
     "id": "s-ed-08",
@@ -241,8 +243,9 @@
     "id": "s-fx-01",
     "kind": "image-effects",
     "ts_open": "`ImageEffects` job, preset `Visual` with the Canvas effect added and rendered.",
-    "capture": false,
-    "rust_open": "needs the `Visual` preset with the Canvas effect (`effects.rs` helpers); opener not written"
+    "capture": true,
+    "rust_open": "Presets set to one `Visual` preset with a Canvas effect, `effects.open` on the 720x480 sample, Canvas row selected (`open_effects_window`)",
+    "note": "The Rust window has no built-in cube sample: the preview is a flat 720x480 picture."
   },
   {
     "id": "s-fx-02",
@@ -291,15 +294,16 @@
     "id": "s-new-03",
     "kind": "import-wizard",
     "ts_open": "Application settings > Settings > Import from an existing ShareX: the items step of the wizard.",
-    "capture": false,
-    "rust_open": "import wizard; opener not written (`cov_c_import_integrations.rs` has the flow)"
+    "capture": true,
+    "rust_open": "Application settings > Settings > Import from an existing ShareX, folder answered, Browse, Next: the items step (`open_import_wizard`)"
   },
   {
     "id": "s-new-04",
     "kind": "import-report",
     "ts_open": "Only destinations selected, Import: the import report.",
-    "capture": false,
-    "rust_open": "import wizard; opener not written (`cov_c_import_integrations.rs` has the flow)"
+    "capture": true,
+    "rust_open": "The same folder, only destinations and custom uploaders left ticked, Import: the report (`open_import_report`)",
+    "note": "The Rust report has no \"Inert on this machine\" or \"Accounts to reconnect\" section yet: F-6."
   },
   {
     "id": "s-new-06",
@@ -489,7 +493,8 @@
     "kind": "settings",
     "ts_open": "Application settings, page `theme` (visual-settings `baselineEveryPage`).",
     "capture": true,
-    "rust_open": "Application settings, nav row `theme` (`settings_sweep::goto_page`)"
+    "rust_open": "Application settings, nav row `theme` (`settings_sweep::goto_page`)",
+    "note": "BLOCKED (P-3): the old picture has \"Follow system theme\" ticked in both themes; the capture sets UseSystemTheme=false to force the theme, and with it ticked the OS appearance decides (both pictures came out light, brightness 243). No hook sets the app theme under the ticked setting: `logs/P-3-red-01-theme.txt`."
   },
   {
     "id": "s-set-01-upload",
@@ -509,8 +514,8 @@
     "id": "s-set-02",
     "kind": "task-settings",
     "ts_open": "Hotkey settings > first workflow > Edit task settings; the Task page (the first page of a workflow's window).",
-    "capture": false,
-    "rust_open": "the Task page of a workflow's own window (Hotkey settings > Edit task settings); opener not written"
+    "capture": true,
+    "rust_open": "Hotkey settings > reset to the five defaults > first row > Edit task settings: the Task page of that workflow (`open_workflow_task_page`)"
   },
   {
     "id": "s-set-02-actions",
@@ -566,7 +571,8 @@
     "kind": "task-settings",
     "ts_open": "Task settings of a workflow (Hotkey settings > Edit task settings), page `general`.",
     "capture": true,
-    "rust_open": "Default task settings window (`settings_sweep::TASK`), nav row `t-general`; $TS opens a workflow's own window"
+    "rust_open": "The same workflow window, nav row `t-general` (`open_workflow_task_page`)",
+    "note": "The row is reached; the Rust window has no separate \"General\" page with its override card (it shows the first child page): F-7."
   },
   {
     "id": "s-set-02-general-notifications",
@@ -601,7 +607,8 @@
     "kind": "task-settings",
     "ts_open": "Task settings of a workflow (Hotkey settings > Edit task settings), page `tools`.",
     "capture": true,
-    "rust_open": "Default task settings window (`settings_sweep::TASK`), nav row `t-tools`; $TS opens a workflow's own window"
+    "rust_open": "The same workflow window, nav row `t-tools` (`open_workflow_task_page`)",
+    "note": "The row is reached; the Rust window has no separate \"Tools\" page with its override card (it shows the first child page): F-7."
   },
   {
     "id": "s-set-02-tools-image-editor",
@@ -622,7 +629,8 @@
     "kind": "task-settings",
     "ts_open": "Task settings of a workflow (Hotkey settings > Edit task settings), page `upload`.",
     "capture": true,
-    "rust_open": "Default task settings window (`settings_sweep::TASK`), nav row `t-upload`; $TS opens a workflow's own window"
+    "rust_open": "The same workflow window, nav row `t-upload` (`open_workflow_task_page`)",
+    "note": "The row is reached; the Rust window has no separate \"Upload\" page with its override card (it shows the first child page): F-7."
   },
   {
     "id": "s-set-02-upload-clipboard",
@@ -742,15 +750,15 @@
     "id": "s-shell-08",
     "kind": "toast",
     "ts_open": "A failed `CustomWindow` capture shows the tip toast, kept on screen.",
-    "capture": false,
-    "rust_open": "toast: `notifications.show_tip` shows it; opener not written"
+    "capture": true,
+    "rust_open": "`notifications.show_tip` with the old text and a 60 s duration, no fade (`open_toast`)"
   },
   {
     "id": "s-shell-09",
     "kind": "actions-toolbar",
     "ts_open": "`ToggleActionsToolbar` job with a fixed 5-entry list: the strip.",
     "capture": true,
-    "rust_open": "`jobs.run ToggleActionsToolbar` (default list; $TS fixed a 5-entry list)"
+    "rust_open": "`ActionsToolbarList` = [RectangleRegion, PrintScreen], then `jobs.run ToggleActionsToolbar` (`open_actions_strip`)"
   },
   {
     "id": "s-shell-10",
@@ -924,8 +932,8 @@
     "id": "s-tool-21",
     "kind": "directory-indexer",
     "ts_open": "Tools flyout > Index folder: the directory indexer window.",
-    "capture": false,
-    "rust_open": "`jobs.run IndexFolder` asks for a folder first; no window to photograph"
+    "capture": true,
+    "rust_open": "`tools.indexer.open` (`open_directory_indexer`)"
   },
   {
     "id": "s-tool-22",

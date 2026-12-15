@@ -1,0 +1,11 @@
+    Finished `e2e` profile [optimized] target(s) in 0.28s
+     Running tests/e2e/layout_parity.rs (target/e2e/build/sharex-desktop/e3ef0619f98de62b/out/layout_parity-e3ef0619f98de62b)
+
+running 3 tests
+test s_set_02_general ... ok
+test s_set_02_tools ... ok
+test s_set_02_upload ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 72 filtered out; finished in 13.01s
+
+cargo test --profile e2e -p sharex-desktop --features e2e --test layout_parit  2.75s user 1.21s system 29% cpu 13.350 total

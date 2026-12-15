@@ -1,0 +1,14 @@
+   Compiling sx-e2e-client v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/e2e-client)
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 10.04s
+     Running tests/e2e/layout_parity.rs (target/e2e/build/sharex-desktop/e3ef0619f98de62b/out/layout_parity-e3ef0619f98de62b)
+
+running 4 tests
+test s_com_10 ... ok
+test s_set_02 ... ok
+test s_shell_08 ... ok
+test s_shell_09 ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 71 filtered out; finished in 71.36s
+
+cargo test --profile e2e -p sharex-desktop --features e2e --test layout_parit  50.10s user 6.50s system 69% cpu 1:21.46 total

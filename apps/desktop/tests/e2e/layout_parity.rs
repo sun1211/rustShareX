@@ -32,6 +32,11 @@ mod settings_sweep;
 #[path = "history_support.rs"]
 mod history_support;
 
+/// The SFTP servers of the states that browse one. They stay up while the state's pictures are taken and stop when its session
+/// ends (`run_state` clears the list; a `sshd` left behind would outlive the test).
+static SFTP_HOSTS: std::sync::Mutex<Vec<sx_e2e_client::sftp_host::SftpHost>> =
+    std::sync::Mutex::new(Vec::new());
+
 /// How the app is started for a state.
 #[derive(Clone, Copy)]
 enum Launch {
@@ -94,6 +99,8 @@ fn run_state(id: &str, launch: Launch, open: impl FnOnce(&mut Session) -> Result
         Ok(())
     })();
     s.close();
+    // The servers of this state stop with its app
+    SFTP_HOSTS.lock().unwrap_or_else(|e| e.into_inner()).clear();
     // A screen that did not open fails its case with the reason
     if let Err(message) = outcome {
         panic!("{id}: the screen did not open or could not be photographed: {message}");
@@ -167,11 +174,241 @@ fn open_task_page(s: &mut Session, page: &str) -> Result<Shot, String> {
     Ok(Shot::window("task-settings"))
 }
 
+/// Clicks the widget `id` of the window `viewport` and lets the app settle.
+fn click_in(s: &mut Session, viewport: &str, id: &str) -> Result<(), String> {
+    s.client
+        .call("ui.clickId", json!({ "id": id, "viewport": viewport }))?;
+    // A click that opens a window or a page draws over a few frames; the settle is best effort
+    let _ = s.client.settle(Duration::from_secs(5));
+    Ok(())
+}
+
+/// Waits until `viewport` draws the element `id`.
+fn wait_id(s: &mut Session, viewport: &str, id: &str) -> Result<(), String> {
+    history_support::wait_node(s, viewport, id).map(|_| ())
+}
+
+/// The Task settings window of one workflow, on `page` (`task` is the page it opens on): Hotkey settings with the five default
+/// workflows, the first row, Edit (`$TS` S-SET-02; the Default task settings window has no Task page).
+fn open_workflow_task_page(s: &mut Session, page: &str) -> Result<Shot, String> {
+    // 1. The Hotkey settings window from the rail
+    wait_drawn(s, "main")?;
+    click_in(s, "main", "s-main-nav-window-hotkey-settings")?;
+    wait_id(s, "hotkey-settings", "s-hotkeys-add")?;
+    // 2. The five default workflows, so the first row is "Capture region" in every run
+    click_in(s, "hotkey-settings", "s-hotkeys-reset")?;
+    click_in(s, "hotkey-settings", "s-hotkeys-reset-confirm")?;
+    wait_id(s, "hotkey-settings", "s-hotkeys-row-4")?;
+    // 3. The first workflow's own window
+    click_in(s, "hotkey-settings", "s-hotkeys-row-0")?;
+    click_in(s, "hotkey-settings", "s-hotkeys-edit")?;
+    wait_id(s, "task-settings", "s-task-nav-search")?;
+    // 4. The page, by its navigation row `t-<page>` (the window opens on `t-task`)
+    if page != "task" {
+        settings_sweep::goto_page(s, &settings_sweep::TASK, &format!("t-{page}"))?;
+    }
+    wait_drawn(s, "task-settings")?;
+    Ok(Shot::window("task-settings"))
+}
+
+/// The tip toast with the text of `$TS` `visual-shell.test.ts` (S-SHELL-08), kept on screen: a failed window capture says this.
+fn open_toast(s: &mut Session) -> Result<Shot, String> {
+    // The duration is long and the fade zero, so the picture is taken while the toast is fully visible
+    trigger_job(
+        &mut s.client,
+        "notifications.show_tip",
+        json!({
+            "text": "Unable to find a window with specified window title",
+            "settings": { "toastWindowDuration": 60.0, "toastWindowFadeDuration": 0.0 },
+        }),
+    )?;
+    wait_drawn(s, "toast")?;
+    Ok(Shot::window("toast"))
+}
+
+/// The actions strip with the two entries of `$TS` S-SHELL-09 (`[RectangleRegion, PrintScreen]`).
+fn open_actions_strip(s: &mut Session) -> Result<Shot, String> {
+    // The list is set before the strip opens, so it is drawn with these two entries
+    sx_e2e_client::service_hosts::set_application(
+        &mut s.client,
+        &[("ActionsToolbarList", json!(["RectangleRegion", "PrintScreen"]))],
+    )?;
+    open_job(s, "ToggleActionsToolbar", "actions-toolbar")
+}
+
+/// The effects window as `$TS` S-FX-01: a preset named Visual holding one Canvas effect, the effect selected so its options
+/// show, the preview rendered, the Add menu closed.
+fn open_effects_window(s: &mut Session) -> Result<Shot, String> {
+    use sx_e2e_client::effects::{open_tool_sized, press, set_presets, stored_effect, wait_id};
+    // 1. The stored preset the window opens on (the preset list is read when the window opens)
+    set_presets(
+        &mut s.client,
+        json!([{ "Name": "Visual", "Effects": [stored_effect("Canvas")] }]),
+    )?;
+    // 2. The window on its 720 x 480 sample; Canvas with margin 0 keeps the size
+    open_tool_sized(s, "720", "480")?;
+    // 3. The Canvas row is selected, so its options are drawn beside the list
+    wait_id(&mut s.client, "s-fx-effect-0")?;
+    press(&mut s.client, "s-fx-effect-0")?;
+    wait_drawn(s, "image-effects")?;
+    Ok(Shot::window("image-effects"))
+}
+
+/// The editor's Alpha effect dialog (`$TS` S-ED-07a): the effects browser, the Alpha row, the dialog; the picture is the dialog.
+fn open_editor_alpha_dialog(s: &mut Session) -> Result<Shot, String> {
+    // 1. A white 400 x 300 picture in an editor of the design's size
+    blank(s, 400, 300)?;
+    resize(&mut s.client, "editor", 1238.0, 640.0)?;
+    // 2. The effects browser, then the Alpha row (the first row with a parameter dialog in `$TS`)
+    click_in(s, "editor", "tb-ImageEffects")?;
+    wait_id(s, "editor", "fx-item-adjustments-alpha")?;
+    click_in(s, "editor", "fx-item-adjustments-alpha")?;
+    // 3. The dialog is open and drawn
+    wait_id(s, "editor", "s-ed-07-dialog")?;
+    wait_drawn(s, "editor")?;
+    Ok(Shot::element("editor", "s-ed-07-dialog"))
+}
+
+/// A folder as an existing ShareX leaves it: the two documents the import wizard reads (`$TS` `import-wizard.test.ts`).
+fn import_source(s: &Session) -> Result<PathBuf, String> {
+    let dir = s.personal_folder.join("orig-sharex").join("ShareX");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    // The application document only names its version
+    std::fs::write(
+        dir.join("ApplicationConfig.json"),
+        json!({ "ApplicationVersion": "17.0.0" }).to_string(),
+    )
+    .map_err(|e| e.to_string())?;
+    // The uploaders document has one destination with a token and one custom uploader
+    let uploaders = json!({
+        "ImgurOAuth2Info": {
+            "Client_ID": "orig-client", "Client_Secret": "",
+            "Token": { "access_token": "imported-access", "refresh_token": "imported-refresh", "expires_in": 3600, "token_type": "bearer" },
+        },
+        "CustomUploadersList": [{
+            "Version": "17.0.0", "Name": "Imported host", "DestinationType": "ImageUploader", "RequestMethod": "POST",
+            "RequestURL": "https://imported.example.com/up", "Body": "MultipartFormData", "FileFormName": "file",
+        }],
+    });
+    std::fs::write(dir.join("UploadersConfig.json"), uploaders.to_string()).map_err(|e| e.to_string())?;
+    Ok(dir)
+}
+
+/// The import wizard on its second step, "What to import", over the folder of `import_source` (`$TS` S-NEW-03).
+fn open_import_items(s: &mut Session) -> Result<(), String> {
+    let source = import_source(s)?;
+    // 1. Application settings > Settings > Import from an existing ShareX
+    open_application_page(s, "settings")?;
+    click_in(s, "settings", "s-control-importexisting")?;
+    wait_id(s, "import-wizard", "s-import-browse")?;
+    // 2. The folder dialog answers with the source, Browse reads it, Next shows the items
+    sx_e2e_client::editor::answer_dialog(&mut s.client, "folder", Some(&source))?;
+    click_in(s, "import-wizard", "s-import-browse")?;
+    // The folder is read off the UI thread
+    std::thread::sleep(Duration::from_millis(1500));
+    click_in(s, "import-wizard", "s-import-next")?;
+    wait_id(s, "import-wizard", "s-import-item-settings")
+}
+
+/// The wizard's items step (`$TS` S-NEW-03).
+fn open_import_wizard(s: &mut Session) -> Result<Shot, String> {
+    open_import_items(s)?;
+    wait_drawn(s, "import-wizard")?;
+    Ok(Shot::window("import-wizard"))
+}
+
+/// The import report after only the destinations and custom uploaders were imported (`$TS` S-NEW-04).
+fn open_import_report(s: &mut Session) -> Result<Shot, String> {
+    open_import_items(s)?;
+    // Only destinations and custom uploaders stay ticked
+    for item in ["settings", "history", "workflows", "imageeffects"] {
+        click_in(s, "import-wizard", &format!("s-import-item-{item}"))?;
+    }
+    click_in(s, "import-wizard", "s-import-run")?;
+    wait_drawn(s, "import-report")?;
+    Ok(Shot::window("import-report"))
+}
+
+/// The directory indexer window (`$TS` Tools > Index folder).
+fn open_directory_indexer(s: &mut Session) -> Result<Shot, String> {
+    trigger_job(&mut s.client, "tools.indexer.open", json!({}))?;
+    wait_drawn(s, "directory-indexer")?;
+    Ok(Shot::window("directory-indexer"))
+}
+
 /// The destination settings window on one page (`$TS` `nav-imgur`).
 fn open_destination_page(s: &mut Session, page: &str) -> Result<Shot, String> {
     sx_e2e_client::destinations::open_page(&mut s.client, page)?;
     wait_drawn(s, sx_e2e_client::destinations::VIEWPORT)?;
     Ok(Shot::window(sx_e2e_client::destinations::VIEWPORT))
+}
+
+/// The browser sign-in waiting window of Google Drive (`$TS` S-DEST-02): the owner's own registration, the account card's Connect.
+/// The e2e app stubs the browser, so nothing opens on the machine.
+fn open_oauth_listener(s: &mut Session) -> Result<Shot, String> {
+    use sx_e2e_client::destinations::{VIEWPORT, open_page, patch_uploaders};
+    // 1. A client id is all the flow needs
+    patch_uploaders(
+        &mut s.client,
+        &json!({ "GoogleDriveOAuth2Info": { "Client_ID": "e2e-client", "Client_Secret": "e2e-secret" } }),
+    )?;
+    open_page(&mut s.client, "googledrive")?;
+    // 2. Connect: no settle after it, a waiting sign-in keeps the app busy
+    s.client.call(
+        "ui.clickId",
+        json!({ "id": "s-dest-account-connect-googledrive-googledriveoauth2info", "viewport": VIEWPORT }),
+    )?;
+    wait_drawn(s, "oauth-listener")?;
+    Ok(Shot::window("oauth-listener"))
+}
+
+/// The remote storage browser on a real SFTP server whose folder `up` holds the folder `old` and the empty file `b.png`
+/// (`$TS` S-DEST-07): the FTP page's Browse.
+fn open_remote_listing(s: &mut Session) -> Result<Shot, String> {
+    use sx_e2e_client::destinations::{VIEWPORT, open_page, patch_uploaders};
+    // 1. The folder the account shows, with its two entries
+    let up = s.personal_folder.join("rs-cov").join("up");
+    std::fs::create_dir_all(up.join("old")).map_err(|e| e.to_string())?;
+    std::fs::write(up.join("b.png"), b"").map_err(|e| e.to_string())?;
+    // 2. The server, kept up for the pictures, and the account that knows its key
+    let server = sx_e2e_client::sftp_host::SftpHost::start(&s.personal_folder.join("sshd"))?;
+    patch_uploaders(
+        &mut s.client,
+        &json!({ "FTPAccountList": [server.account(&up, Some(&server.fingerprint))], "FTPSelectedImage": 0 }),
+    )?;
+    SFTP_HOSTS.lock().unwrap_or_else(|e| e.into_inner()).push(server);
+    // 3. Browse on the FTP page
+    open_page(&mut s.client, "ftp")?;
+    click_in(s, VIEWPORT, "s-dest-control-ftp-browser")?;
+    // 4. The listing is drawn: the folder row and the file row
+    wait_id(s, "remote-storage", "s-rs-row-1")?;
+    wait_drawn(s, "remote-storage")?;
+    Ok(Shot::window("remote-storage"))
+}
+
+/// The response window of a finished custom-uploader task (`$TS` S-DEST-05): a file is uploaded to the mock host, and the task's
+/// Show response command opens the window.
+fn open_response_window(s: &mut Session) -> Result<Shot, String> {
+    // 1. The mock host is every destination (the custom uploader answers pictures, files and text)
+    pipeline_defaults(s)?;
+    // 2. One file upload, finished when the queue is idle
+    let file = sx_e2e_client::service_hosts::write_input_file(&s.personal_folder)?;
+    trigger_job(
+        &mut s.client,
+        "jobs.run",
+        json!({ "job": "FileUpload", "file": file }),
+    )?;
+    when_idle(&mut s.client)?;
+    // 3. The finished task's response window
+    let tasks = sx_e2e_client::main_window::tasks_of(&mut s.client)?;
+    let task = tasks.last().ok_or("no task finished")?;
+    trigger_job(
+        &mut s.client,
+        "tasks.show_response",
+        json!({ "task": task["id"] }),
+    )?;
+    wait_drawn(s, "response")?;
+    Ok(Shot::window("response"))
 }
 
 /// The region overlay on the frozen fake display with the pointer over the fake window (`$TS` `visual-capture.test.ts`).
@@ -368,7 +605,9 @@ macro_rules! states {
 states! {
     (s_shell_01, "s-shell-01", Plain, open_main),
     (s_shell_06, "s-shell-06", Plain, open_about),
-    (s_shell_09, "s-shell-09", Plain, |s| open_job(s, "ToggleActionsToolbar", "actions-toolbar")),
+    (s_shell_08, "s-shell-08", Plain, open_toast),
+    (s_com_10, "s-com-10", Plain, open_toast),
+    (s_shell_09, "s-shell-09", Plain, open_actions_strip),
     (s_set_01, "s-set-01", Plain, |s| open_application_page(s, "general")),
     (s_set_01_advanced, "s-set-01-advanced", Plain, |s| open_application_page(s, "advanced")),
     (s_set_01_checklist, "s-set-01-checklist", Plain, |s| open_application_page(s, "checklist")),
@@ -382,6 +621,7 @@ states! {
     (s_set_01_settings, "s-set-01-settings", Plain, |s| open_application_page(s, "settings")),
     (s_set_01_theme, "s-set-01-theme", Plain, |s| open_application_page(s, "theme")),
     (s_set_01_upload, "s-set-01-upload", Plain, |s| open_application_page(s, "upload")),
+    (s_set_02, "s-set-02", Plain, |s| open_workflow_task_page(s, "task")),
     (s_set_02_actions, "s-set-02-actions", Plain, |s| open_task_page(s, "actions")),
     (s_set_02_advanced, "s-set-02-advanced", Plain, |s| open_task_page(s, "advanced")),
     (s_set_02_capture_ocr, "s-set-02-capture-ocr", Plain, |s| open_task_page(s, "capture-ocr")),
@@ -389,20 +629,28 @@ states! {
     (s_set_02_capture_screen_recorder, "s-set-02-capture-screen-recorder", Plain, |s| open_task_page(s, "capture-screen-recorder")),
     (s_set_02_capture, "s-set-02-capture", Plain, |s| open_task_page(s, "capture")),
     (s_set_02_general_notifications, "s-set-02-general-notifications", Plain, |s| open_task_page(s, "general-notifications")),
-    (s_set_02_general, "s-set-02-general", Plain, |s| open_task_page(s, "general")),
+    (s_set_02_general, "s-set-02-general", Plain, |s| open_workflow_task_page(s, "general")),
     (s_set_02_image_effects, "s-set-02-image-effects", Plain, |s| open_task_page(s, "image-effects")),
     (s_set_02_image_thumbnail, "s-set-02-image-thumbnail", Plain, |s| open_task_page(s, "image-thumbnail")),
     (s_set_02_image, "s-set-02-image", Plain, |s| open_task_page(s, "image")),
     (s_set_02_tools_image_editor, "s-set-02-tools-image-editor", Plain, |s| open_task_page(s, "tools-image-editor")),
     (s_set_02_tools_mouse_highlighter, "s-set-02-tools-mouse-highlighter", Plain, |s| open_task_page(s, "tools-mouse-highlighter")),
-    (s_set_02_tools, "s-set-02-tools", Plain, |s| open_task_page(s, "tools")),
+    (s_set_02_tools, "s-set-02-tools", Plain, |s| open_workflow_task_page(s, "tools")),
     (s_set_02_upload_clipboard, "s-set-02-upload-clipboard", Plain, |s| open_task_page(s, "upload-clipboard")),
     (s_set_02_upload_file_naming, "s-set-02-upload-file-naming", Plain, |s| open_task_page(s, "upload-file-naming")),
     (s_set_02_upload_filters, "s-set-02-upload-filters", Plain, |s| open_task_page(s, "upload-filters")),
-    (s_set_02_upload, "s-set-02-upload", Plain, |s| open_task_page(s, "upload")),
+    (s_set_02_upload, "s-set-02-upload", Plain, |s| open_workflow_task_page(s, "upload")),
     (s_set_02_watch_folders, "s-set-02-watch-folders", Plain, |s| open_task_page(s, "watch-folders")),
     (s_set_02_defaults, "s-set-02-defaults", Plain, |s| open_task_page(s, "general")),
     (s_dest_01, "s-dest-01", Mock, |s| open_destination_page(s, "imgur")),
+    (s_dest_02, "s-dest-02", Plain, open_oauth_listener),
+    (s_dest_07, "s-dest-07", Plain, open_remote_listing),
+    (s_dest_05, "s-dest-05", Mock, open_response_window),
+    (s_fx_01, "s-fx-01", Plain, open_effects_window),
+    (s_ed_07a, "s-ed-07a", Mock, open_editor_alpha_dialog),
+    (s_new_03, "s-new-03", Plain, open_import_wizard),
+    (s_new_04, "s-new-04", Plain, open_import_report),
+    (s_tool_21, "s-tool-21", Plain, open_directory_indexer),
     (s_cap_01, "s-cap-01", Overlay, open_region_overlay),
     (s_pipe_01, "s-pipe-01", Mock, |s| open_capture_dialog(s, ("SaveImageToFile, ShowAfterCaptureWindow", "CopyURLToClipboard"), "after-capture", "s-pipe-after-continue")),
     (s_pipe_02, "s-pipe-02", Mock, |s| open_capture_dialog(s, ("SaveImageToFile, UploadImageToHost, ShowBeforeUploadWindow", "CopyURLToClipboard"), "before-upload", "s-pipe-before-upload")),
@@ -503,6 +751,191 @@ fn ui_p_1_03_a_screenshot_reply_states_its_display_scale() {
         (777.0, 555.0),
         "{width}x{height} px at scale {scale}"
     );
+}
+
+/// The node `id` of a tree, if the window draws it.
+fn find_node<'a>(tree: &'a Value, id: &str) -> Option<&'a Value> {
+    tree["nodes"].as_array()?.iter().find(|n| n["id"] == id)
+}
+
+/// Covers: [UI-P-3-01] The Task settings of a workflow open as the old picture's window: the window is the workflow's own (it
+/// has the `Task` row `t-task`, which the Default task settings window has not), its first page is the Task page (the job
+/// chooser `s-control-tjob`), and a click on another row moves off the Task page.
+#[test]
+fn ui_p_3_01_the_workflow_task_window_opens_on_its_task_page() {
+    // Each page on its own app launch, as the suite's states are
+    for page in ["task", "general", "upload", "tools"] {
+        let mut s = Session::start(&options(Launch::Plain)).expect("the app starts");
+        when_idle(&mut s.client).expect("the app is idle");
+        let opened = open_workflow_task_page(&mut s, page);
+        let tree = s.client.inspect("task-settings");
+        s.close();
+        opened.unwrap_or_else(|e| panic!("{page}: the window did not open: {e}"));
+        let tree = tree.expect("the task settings tree");
+        // The workflow's own window has the Task row
+        assert!(
+            find_node(&tree, "t-task").is_some(),
+            "{page}: no `t-task` row: this is the Default window"
+        );
+        // The job chooser is on the Task page only
+        assert_eq!(
+            find_node(&tree, "s-control-tjob").is_some(),
+            page == "task",
+            "{page}: the Task page's job chooser"
+        );
+    }
+}
+
+/// Covers: [UI-P-3-02] The actions strip opens with the two entries of the old picture (Rectangle region, Print screen) and
+/// nothing else, and the tip toast opens as the window `toast` with its root `s-shell-08` (the text is checked on the picture).
+#[test]
+fn ui_p_3_02_the_strip_has_two_entries_and_the_toast_is_open() {
+    let mut s = Session::start(&options(Launch::Plain)).expect("the app starts");
+    when_idle(&mut s.client).expect("the app is idle");
+    open_actions_strip(&mut s).expect("the strip opens");
+    let strip = s.client.inspect("actions-toolbar").expect("the strip tree");
+    open_toast(&mut s).expect("the toast opens");
+    let toast = s.client.inspect("toast").expect("the toast tree");
+    s.close();
+    // The strip's job buttons, in order
+    let jobs: Vec<&str> = strip["nodes"]
+        .as_array()
+        .expect("nodes")
+        .iter()
+        .filter_map(|n| n["id"].as_str())
+        .filter(|id| id.starts_with("s-at-job-"))
+        .collect();
+    assert_eq!(jobs, ["s-at-job-RectangleRegion", "s-at-job-PrintScreen"]);
+    // The toast's root
+    assert!(find_node(&toast, "s-shell-08").is_some(), "no toast root");
+}
+
+/// What the node `id` shows: the text typed into a field, else its label; empty when the window does not draw it.
+fn label_of(tree: &Value, id: &str) -> String {
+    find_node(tree, id)
+        .and_then(|n| n["value"].as_str().or_else(|| n["label"].as_str()))
+        .unwrap_or_default()
+        .to_owned()
+}
+
+/// Covers: [UI-P-3-03] The openers of five states reach the state the old picture shows, asked of the real app: the effects
+/// window holds the preset `Visual` with one `Canvas` effect and no open Add menu; the Alpha dialog of the editor is open
+/// and has a rectangle (an element picture needs one); the import wizard is on its items step and the report window is open.
+#[test]
+fn ui_p_3_03_the_openers_reach_the_states_of_the_old_pictures() {
+    // 1. The effects window
+    let mut s = Session::start(&options(Launch::Plain)).expect("the app starts");
+    when_idle(&mut s.client).expect("the app is idle");
+    open_effects_window(&mut s).expect("the effects window opens");
+    let fx = s.client.inspect("image-effects").expect("the effects tree");
+    s.close();
+    assert_eq!(label_of(&fx, "s-fx-preset-name"), "Visual", "the preset name");
+    assert!(
+        label_of(&fx, "s-fx-effect-0").contains("Canvas"),
+        "the first effect"
+    );
+    let menu_rows = fx["nodes"]
+        .as_array()
+        .expect("nodes")
+        .iter()
+        .filter(|n| n["id"].as_str().is_some_and(|i| i.starts_with("s-fx-add-")))
+        .count();
+    assert_eq!(menu_rows, 0, "the Add menu is open");
+    // 2. The Alpha dialog of the editor
+    let mut s = Session::start(&options(Launch::Mock)).expect("the app starts");
+    when_idle(&mut s.client).expect("the app is idle");
+    let shot = open_editor_alpha_dialog(&mut s).expect("the Alpha dialog opens");
+    let editor = s.client.inspect("editor").expect("the editor tree");
+    s.close();
+    assert_eq!(shot.crop_to.as_deref(), Some("s-ed-07-dialog"));
+    // The dialog's rectangle is a finite box of a dialog's size
+    let bounds = find_node(&editor, "s-ed-07-dialog").map(|n| n["bounds"].clone());
+    let width = bounds
+        .as_ref()
+        .and_then(|b| Some(b[2].as_f64()? - b[0].as_f64()?));
+    assert!(
+        width.is_some_and(|w| (300.0..500.0).contains(&w)),
+        "dialog bounds {bounds:?}"
+    );
+    // 3. The import wizard on its items step, then the report
+    let mut s = Session::start(&options(Launch::Plain)).expect("the app starts");
+    when_idle(&mut s.client).expect("the app is idle");
+    open_import_wizard(&mut s).expect("the wizard opens");
+    let wizard = s.client.inspect("import-wizard").expect("the wizard tree");
+    s.close();
+    // The items step has the item checkboxes and no folder chooser
+    assert!(
+        find_node(&wizard, "s-import-item-settings").is_some(),
+        "no items step"
+    );
+    assert!(
+        find_node(&wizard, "s-import-browse").is_none(),
+        "still the source step"
+    );
+    let mut s = Session::start(&options(Launch::Plain)).expect("the app starts");
+    when_idle(&mut s.client).expect("the app is idle");
+    open_import_report(&mut s).expect("the report opens");
+    let report = s.client.inspect("import-report").expect("the report tree");
+    s.close();
+    // The report window is the report (its title and Copy report button); what it lists is drawn as plain text that the
+    // accessibility tree does not carry, so the sections are checked on the picture
+    let labels: String = report["nodes"]
+        .as_array()
+        .expect("nodes")
+        .iter()
+        .filter_map(|n| n["label"].as_str())
+        .collect::<Vec<_>>()
+        .join("|");
+    assert!(labels.contains("Import report"), "report labels: {labels}");
+    assert!(labels.contains("Copy report"), "report labels: {labels}");
+}
+
+/// Covers: [UI-P-3-04] The sign-in window shows its waiting text while the browser runs, and the remote storage browser lists
+/// the server's folder: `old` (a folder) and `b.png` (an empty file), as the old picture shows.
+#[test]
+fn ui_p_3_04_the_listener_waits_and_the_remote_listing_has_its_two_rows() {
+    // 1. The sign-in window
+    let mut s = Session::start(&options(Launch::Plain)).expect("the app starts");
+    when_idle(&mut s.client).expect("the app is idle");
+    open_oauth_listener(&mut s).expect("the sign-in window opens");
+    let listener = s.client.inspect("oauth-listener").expect("the listener tree");
+    s.close();
+    assert_eq!(
+        label_of(&listener, "s-dest-02-text"),
+        "Waiting for authorization in your browser to complete..."
+    );
+    // 2. The remote storage browser
+    let mut s = Session::start(&options(Launch::Plain)).expect("the app starts");
+    when_idle(&mut s.client).expect("the app is idle");
+    open_remote_listing(&mut s).expect("the listing opens");
+    let browser = s.client.inspect("remote-storage").expect("the browser tree");
+    s.close();
+    SFTP_HOSTS.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    // The two entries are drawn, and the status line counts one file and one folder (the texts come in no fixed order)
+    let texts = sx_e2e_client::screens::texts_in(&browser);
+    // Each wanted text is drawn somewhere in the browser
+    for wanted in ["old", "b.png", "1 file(s), 1 folder(s) • 0 B"] {
+        assert!(texts.iter().any(|t| t == wanted), "no `{wanted}` in {texts:?}");
+    }
+    // One row per entry
+    assert!(find_node(&browser, "s-rs-row-1").is_some(), "no second row");
+    assert!(find_node(&browser, "s-rs-row-2").is_none(), "a third row");
+}
+
+/// Covers: [UI-P-3-05] The response window of a finished custom-uploader task shows the link the mock host answered (the
+/// link ends in `/i/shot.png`, the path the mock host's `/upload` answer names).
+#[test]
+fn ui_p_3_05_the_response_window_shows_the_link_of_the_finished_upload() {
+    let mut s = Session::start(&options(Launch::Mock)).expect("the app starts");
+    when_idle(&mut s.client).expect("the app is idle");
+    open_response_window(&mut s).expect("the response window opens");
+    let texts = sx_e2e_client::screens::texts_in(&s.client.inspect("response").expect("the response tree"));
+    let host = s.server.url();
+    s.close();
+    // The window's title and the link of the upload that finished
+    assert!(texts.iter().any(|t| t == "Upload response"), "texts: {texts:?}");
+    let link = format!("{host}/i/shot.png");
+    assert!(texts.iter().any(|t| *t == link), "no `{link}` in {texts:?}");
 }
 
 /// The windows whose pictures the review could not trust (wallpaper or other apps in them): viewport, and the command that

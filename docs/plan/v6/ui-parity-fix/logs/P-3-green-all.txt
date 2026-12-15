@@ -1,0 +1,6 @@
+test ui_p_3_01_the_workflow_task_window_opens_on_its_task_page ... ok
+test ui_p_3_02_the_strip_has_two_entries_and_the_toast_is_open ... ok
+test ui_p_3_03_the_openers_reach_the_states_of_the_old_pictures ... ok
+test ui_p_3_04_the_listener_waits_and_the_remote_listing_has_its_two_rows ... ok
+test ui_p_3_05_the_response_window_shows_the_link_of_the_finished_upload ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 83 filtered out; finished in 57.36s
