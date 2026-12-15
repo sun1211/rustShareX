@@ -1,0 +1,13 @@
+test a_recording_without_ffmpeg_opens_the_prompt_and_cancel_closes_it ... ok
+test browse_in_the_ffmpeg_options_window_stores_the_picked_program ... ok
+test record_on_the_setup_bar_starts_the_recording ... ok
+test the_device_list_uses_the_custom_ffmpeg_path_of_the_settings ... ok
+test the_ffmpeg_options_window_lists_the_devices_ffmpeg_reports ... ok
+test the_ffmpeg_options_window_opens ... ok
+test the_ffmpeg_options_window_shows_the_saved_options_and_reset_keeps_the_path_and_sources ... ok
+test the_setup_bar_offers_the_microphone_ffmpeg_reports ... ok
+test the_setup_bar_opens_first_and_cancel_records_nothing ... ok
+test the_video_tab_shows_the_panel_of_the_saved_codec ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.76s
+

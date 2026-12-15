@@ -46,6 +46,8 @@ enum Launch {
     Mock,
     /// The fake screen of two displays, the second at a negative origin, with one fake desktop window (the region overlay).
     Overlay,
+    /// The one-display fake screen and a PATH that holds no program, so no FFmpeg is found (the old driver's `noffmpeg` launch).
+    NoFfmpeg,
 }
 
 /// The fake desktop window of the overlay state, in physical virtual-screen pixels (`$TS` `visual-capture.test.ts`).
@@ -72,6 +74,26 @@ fn options(launch: Launch) -> SessionOptions {
         },
         // The same launch the upload suites use, so the pipeline states match their E2E suites
         Launch::Mock => sx_e2e_client::upload_suites::options(app, true).expect("the options"),
+        // The one-display screen, and an empty folder as the PATH
+        Launch::NoFfmpeg => {
+            let empty = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/e2e/empty-path");
+            std::fs::create_dir_all(&empty).expect("the empty PATH folder");
+            SessionOptions {
+                app: app.into(),
+                env: vec![
+                    ("SHAREX_E2E_FAKE_CAPTURE".to_owned(), layout("single")),
+                    (
+                        "PATH".to_owned(),
+                        empty
+                            .canonicalize()
+                            .expect("exists")
+                            .to_string_lossy()
+                            .into_owned(),
+                    ),
+                ],
+                ..SessionOptions::default()
+            }
+        }
         Launch::Overlay => SessionOptions {
             app: app.into(),
             env: vec![
@@ -368,6 +390,20 @@ fn write_input(s: &Session, name: &str, size: usize) -> Result<PathBuf, String> 
     let file = dir.join(name);
     std::fs::write(&file, vec![0u8; size]).map_err(|e| e.to_string())?;
     Ok(file)
+}
+
+/// The FFmpeg missing prompt of the old picture (S-NEW-06): a screen recording without FFmpeg asks to download it or to choose a copy.
+fn open_ffmpeg_missing(s: &mut Session) -> Result<Shot, String> {
+    // The recording of a small region needs FFmpeg, which the PATH does not have
+    sx_e2e_client::harness::trigger_job(
+        &mut s.client,
+        "recording.screen_custom_region",
+        json!({ "settings": { "UseDefaultAfterCaptureJob": false, "AfterCaptureJob": "SaveImageToFile",
+            "CaptureSettings": { "CaptureCustomRegion": { "X": 0, "Y": 0, "Width": 200, "Height": 120 } } } }),
+    )?;
+    wait_for_dialog(&mut s.client, "ffmpeg-missing", "ffmpeg-cancel")?;
+    wait_drawn(s, "ffmpeg-missing")?;
+    Ok(Shot::window("ffmpeg-missing"))
 }
 
 /// The message box of the old picture (S-COM-01): "Do you want to add this custom uploader?" with Yes, No and Cancel.
@@ -883,6 +919,7 @@ states! {
     (s_tool_28, "s-tool-28", Plain, |s| open_job(s, "NetworkMonitor", "network-monitor")),
     (s_tool_01, "s-tool-01", Plain, |s| open_job(s, "ImageCombiner", "image-combiner")),
     (s_upl_04, "s-upl-04", Plain, |s| open_job(s, "UploadText", "text-upload")),
+    (s_new_06, "s-new-06", NoFfmpeg, open_ffmpeg_missing),
     (s_pipe_04, "s-pipe-04", Mock, open_file_exists),
     (s_pipe_05, "s-pipe-05", Mock, |s| {
         // The old driver's 1.5 MB file with the large-file warning on

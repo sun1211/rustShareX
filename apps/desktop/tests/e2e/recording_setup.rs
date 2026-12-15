@@ -245,7 +245,7 @@ fn the_ffmpeg_options_window_opens() {
     .unwrap();
 }
 
-/// Covers: [S-NEW-06, S-COM-09] a recording with no FFmpeg on the system opens the prompt; Cancel closes it
+/// Covers: [S-NEW-06, UI-S-01-17] a recording with no FFmpeg on the system opens the prompt in its own `ffmpeg-missing` window (the old `dialogs.ts` kind); Cancel closes it
 #[test]
 fn a_recording_without_ffmpeg_opens_the_prompt_and_cancel_closes_it() {
     // A failed case poisons the lock; the next one still runs
@@ -263,7 +263,7 @@ fn a_recording_without_ffmpeg_opens_the_prompt_and_cancel_closes_it() {
         // The prompt window draws; its Cancel button is the way out
         wait_for(Duration::from_secs(30), "the FFmpeg prompt", || {
             s.client
-                .inspect("downloader")
+                .inspect("ffmpeg-missing")
                 .ok()
                 .filter(|t| t["nodes"].as_array().is_some_and(|n| !n.is_empty()))
                 .map(|t| t["nodes"].clone())
@@ -275,7 +275,7 @@ fn a_recording_without_ffmpeg_opens_the_prompt_and_cancel_closes_it() {
             // A closed window cannot be inspected or has no nodes
             let open = s
                 .client
-                .inspect("downloader")
+                .inspect("ffmpeg-missing")
                 .ok()
                 .is_some_and(|t| t["nodes"].as_array().is_some_and(|n| !n.is_empty()));
             (!open).then_some(())

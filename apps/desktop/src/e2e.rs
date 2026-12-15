@@ -1062,6 +1062,7 @@ pub fn start(
         ViewportKind::RecorderSetup,
         ViewportKind::FfmpegOptions,
         ViewportKind::Downloader,
+        ViewportKind::FfmpegMissing,
         ViewportKind::VideoConverter,
         ViewportKind::VideoThumbnailer,
         ViewportKind::VideoTrimmer,

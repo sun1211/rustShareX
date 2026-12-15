@@ -534,12 +534,12 @@ impl WindowContent for FfmpegOptionsWindow {
     }
 }
 
-/// The FFmpeg prompt and downloader (S-COM-09): open while the FFmpeg flow asks or downloads.
-pub struct FfmpegDownloaderWindow {
+/// The FFmpeg prompt (S-NEW-06): open while the FFmpeg flow asks.
+pub struct FfmpegPromptWindow {
     dialogs: Arc<dyn Dialogs>,
 }
 
-impl FfmpegDownloaderWindow {
+impl FfmpegPromptWindow {
     /// A window whose file picker is `dialogs`.
     pub fn new(dialogs: Arc<dyn Dialogs>) -> Self {
         Self { dialogs }
@@ -558,6 +558,17 @@ impl FfmpegDownloaderWindow {
     /// The FFmpeg file the user picks, or `None` when the dialog was cancelled.
     fn pick(&self) -> Option<String> {
         pick_ffmpeg(self.dialogs.as_ref())
+    }
+}
+
+/// The FFmpeg downloader (S-COM-09): open while the bytes arrive.
+#[derive(Default)]
+pub struct FfmpegDownloaderWindow;
+
+impl FfmpegDownloaderWindow {
+    /// The downloader window.
+    pub fn new() -> Self {
+        Self
     }
 }
 
@@ -593,9 +604,13 @@ fn answer_intent(choice: &str, path: Option<String>) -> Intent {
     Intent::Run(Request::new("ffmpeg.answer", Origin::Ui).params(json!({ "choice": choice, "path": path })))
 }
 
-impl FfmpegDownloaderWindow {
-    /// The indeterminate download panel; its cancel button stops the download job.
-    fn render_download(&self, ui: &mut Ui, cx: &mut WindowCx<'_>, look: &Look<'_>) {
+impl WindowContent for FfmpegDownloaderWindow {
+    fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
+        let look = Look {
+            theme: cx.theme,
+            i18n: cx.i18n,
+        };
+        // The indeterminate download panel; its cancel button stops the download job
         let view = DownloadView {
             phase: DownloadPhase::Downloading,
             received: 0,
@@ -603,7 +618,7 @@ impl FfmpegDownloaderWindow {
             file_name: "ffmpeg".to_owned(),
         };
         let cancel = egui::CentralPanel::default()
-            .show(ui, |ui| render_downloader(ui, look, &view, 0.0))
+            .show(ui, |ui| render_downloader(ui, &look, &view, 0.0))
             .inner;
         // The cancel button stops the download job; the command takes the empty `NoParams` struct, which does not
         // accept a missing (null) params value
@@ -613,19 +628,20 @@ impl FfmpegDownloaderWindow {
             ));
         }
     }
+
+    fn wants_open(&self, view: &ReadView) -> Option<bool> {
+        let phase = view.get::<FfmpegState>().map(|s| s.phase);
+        Some(matches!(phase, Some(Phase::Downloading)))
+    }
 }
 
-impl WindowContent for FfmpegDownloaderWindow {
+impl WindowContent for FfmpegPromptWindow {
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         let state = cx.view.get::<FfmpegState>().cloned().unwrap_or_default();
         let look = Look {
             theme: cx.theme,
             i18n: cx.i18n,
         };
-        // The prompt while the user decides, the downloader while bytes arrive
-        if state.phase == Phase::Downloading {
-            return self.render_download(ui, cx, &look);
-        }
         let view = PromptView {
             problem: state.problem_detail.clone().unwrap_or_default(),
             size_mb: state.offer.as_ref().map(|o| o.size_mb),
@@ -635,9 +651,8 @@ impl WindowContent for FfmpegDownloaderWindow {
                 .map(|o| o.license.to_owned())
                 .unwrap_or_default(),
         };
-        let answer = egui::CentralPanel::default()
-            .show(ui, |ui| render_prompt(ui, &look, &view))
-            .inner;
+        // The prompt is a dialog window: it fills the viewport itself
+        let answer = render_prompt(ui, &look, &view);
         // Each answer is one command; a cancelled file dialog asks again
         match answer {
             Some(PromptAnswer::Download) => cx.intents.push(answer_intent("download", None)),
@@ -649,6 +664,6 @@ impl WindowContent for FfmpegDownloaderWindow {
 
     fn wants_open(&self, view: &ReadView) -> Option<bool> {
         let phase = view.get::<FfmpegState>().map(|s| s.phase);
-        Some(matches!(phase, Some(Phase::Prompting | Phase::Downloading)))
+        Some(matches!(phase, Some(Phase::Prompting)))
     }
 }

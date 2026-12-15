@@ -1,0 +1,8 @@
+error[E0599]: no variant, associated function, or constant named `FfmpegMissing` found for enum `ViewportKind` in the current scope
+   --> crates/shell/tests/window_sizes.rs:635:31
+    |
+635 |     assert_size(ViewportKind::FfmpegMissing, (520, 320));
+--
+error[E0599]: no variant, associated function, or constant named `FfmpegMissing` found for enum `ViewportKind` in the current scope
+   --> crates/shell/tests/window_sizes.rs:637:30
+    |

@@ -1,0 +1,14 @@
+test a_recording_without_ffmpeg_opens_the_prompt_and_cancel_closes_it ... FAILED
+
+failures:
+
+--
+thread 'a_recording_without_ffmpeg_opens_the_prompt_and_cancel_closes_it' (1821987) panicked at apps/desktop/tests/e2e/recording_setup.rs:285:6:
+called `Result::unwrap()` on an `Err` value: "Timed out waiting for the FFmpeg prompt\n"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+--
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 30.62s
+
+error: test failed, to rerun pass `-p sharex-desktop --test recording_setup`

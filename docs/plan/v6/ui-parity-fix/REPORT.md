@@ -641,4 +641,32 @@ The picture shows the same layout; what differs is data: the old picture says "F
 state cannot be reached through the real flow; NOT VERIFIED whether equal digits would reach 90 %). The head title is the same width as the old one after the weight + tracking change (`evidence/s-pipe-05.light.jpg`). `s-pipe-04` stays ok (recall 91 %), `s-upl-01/02/03` stay ok, `s-upl-04` stays close.
 Pictures: `evidence/s-pipe-05.*.jpg`, `evidence/s-pipe-06.*.jpg`.
 
-**Verdict: S-01 PARTIAL (15 of the 17 ids rebuilt: `s-com-01..05`, `s-dest-03/04/06`, `s-new-10`, `s-pipe-04/05/06`, `s-upl-01/02/03`; 1 NOT STARTED: `s-new-06`; `s-upl-04` stays as it is). PASS: UI-S-01-00..15, UI-K-1-10/-11, UI-K-2-07/08 (no red run), UI-K-3-00..05 (05 no red run); `s-com-02`, `s-dest-04`, `s-dest-06`, `s-pipe-04`, `s-pipe-06` and `s-com-04` (light) layout ok, `s-dest-03` dark ok / light close, `s-com-03` and `s-com-05` close, `s-com-01`, `s-com-04` (dark), `s-new-10` and `s-pipe-05` differ (text width / data digits).**
+### S-01 · `s-new-06` FFmpeg missing prompt
+
+**Criteria (`ffmpeg-windows.tsx`, old picture 520 x 320, pixel scan of `s-new-06.dark.png`)**: its own window (`dialogs.ts` kind `ffmpeg-missing`, 520 x 320; the real downloader `s-com-09` stays 560 x 310); film tile 44 px at (20, 18), title "FFmpeg is required"
+78 px from the left centred on the tile (no subtitle); the explanation in the text colour, 13 px on 18 px lines from (20, 80), wrapped at 480 px; footer band 59 px from y 261; buttons 34 px high from y 274:
+*Cancel* (183..254), *Choose ffmpeg...* (263..400), *Download* (409..499, accent), 8 px apart, ending at x 500.
+
+**What changed**
+- `crates/shell/src/kinds.rs`: new kind `FfmpegMissing` = `("ffmpeg-missing", "s-new-06", Tool, 520, 320)` (87 kinds; `registry.rs` count 86 -> 87 follows the plan's "new kind", not a code convenience).
+- `features/domain/recording/src/ui/window.rs`: the one `FfmpegDownloaderWindow` that showed the prompt *and* the download is split in `FfmpegPromptWindow` (opens while the flow is `Prompting`, kind `ffmpeg-missing`) and
+  `FfmpegDownloaderWindow` (opens while `Downloading`, kind `downloader`); `apps/desktop/src/recorder_host.rs` registers both, `e2e.rs` lists the new viewport.
+- `features/domain/recording/src/ui/ffmpeg_prompt.rs`: `render_prompt` is the kit `dialog_window` (film tile, title, body, footer); the explanation is 13 / 18 px in the text colour; the footer buttons keep their ids and rules
+  (Retry after a failure, Download off without a build, Esc cancels).
+- `layout_parity.rs`: launch `NoFfmpeg` (one-display fake screen + empty PATH, as the old driver's `noffmpeg`) and state `s_new_06` (a screen recording of a small region).
+
+**Tests**
+| id | red | green |
+|---|---|---|
+| UI-S-01-16 prompt geometry in a 520 x 320 window: tile (20, 18) 44, title 78 / middle 40, text (20, 80) two 18 px lines, footer buttons 34 px from y 274, Download ends at 500, 8 px gaps (`ui_ffmpeg_prompt.rs`) | `No nodes found matching the query` for `ffmpeg-icon` (`logs/S-01-red-18.txt`) | 5 passed (`logs/S-01-green-18.txt`), no place differs |
+| UI-S-01-17 the prompt is the kind `ffmpeg-missing`, root `s-new-06`, 520 x 320; the downloader stays 560 x 310 (`window_sizes.rs`) | `no variant ... named FfmpegMissing` (`logs/S-01-red-19.txt`) | `sx-shell` 133 passed, 0 failed (`logs/S-01-run-18.txt`) |
+| e2e `a_recording_without_ffmpeg_opens_the_prompt_and_cancel_closes_it` (existing; now looks in `ffmpeg-missing`) | `Timed out waiting for the FFmpeg prompt` with the old viewport name (`logs/S-01-e2e-red-19.txt`) | `recording_setup` 10 passed (`logs/S-01-e2e-run-19.txt`) |
+- Break-it check: `TEXT_LINE` 18 -> 22 fails UI-S-01-16 with `text height (two lines): 44.0, old picture 36` (`logs/S-01-mutation-04.txt`); restored, 5 passed. Existing prompt behaviour tests (three answers, Escape, Retry, disabled Download) pass unchanged.
+- Unit: `sx-feature-recording --features ui` 135 passed, 0 failed (`logs/S-01-run-18.txt`). `cargo fmt --check`, `cargo xtask comments`, clippy `-D warnings` (shell, recording, desktop e2e) clean.
+- One expected value changed with the plan: the kind count in `registry.rs` (86 -> 87).
+
+**Measured** (`cargo xtask parity --ids s-new-06`, `logs/parity-16.txt`): `2  size ok, layout differs` (before: `size+layout differ`, 560 x 310). Size is now equal; precision 94.1 %, recall 89.1 % in both themes (needs 90 %). The picture shows the same layout
+(`evidence/s-new-06.{dark,light}.jpg`); what differs is text: the old picture says "(00 MB, GPL)" and the real run "(25 MB, GPL v3)", and the old 13 px text is slightly narrower (the old line holds "... for you", Rust wraps before "you"); the
+13 px SF tracking is the same hypothesis as the title one (not applied to body text; K-6 / owner decision).
+
+**Verdict: S-01 PARTIAL (16 of the 17 ids rebuilt: `s-com-01..05`, `s-dest-03/04/06`, `s-new-06`, `s-new-10`, `s-pipe-04/05/06`, `s-upl-01/02/03`; `s-upl-04` stays as it is). PASS: UI-S-01-00..17, UI-K-1-10/-11, UI-K-2-07/08 (no red run), UI-K-3-00..05 (05 no red run); layout ok: `s-com-02`, `s-dest-04`, `s-dest-06`, `s-pipe-04`, `s-pipe-06`, `s-com-04` (light); `s-dest-03` dark ok / light close; `s-com-03`, `s-com-05` close; differ by text width or data: `s-com-01`, `s-com-04` (dark), `s-new-06`, `s-new-10`, `s-pipe-05`. UI-S-01-04 (the Enter / Esc rows of the file-exists window) is covered by the unchanged `ui_ported` and `pipeline_dialogs` tests, not by a new test.**

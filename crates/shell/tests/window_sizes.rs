@@ -628,6 +628,17 @@ fn the_downloader_opens_560_by_310() {
     assert_size(ViewportKind::Downloader, (560, 310));
 }
 
+/// Covers: [UI-S-01-17] The FFmpeg missing prompt (S-NEW-06) is a window of its own, 520 × 320 as the old `dialogs.ts` `ffmpeg-missing` dialog; its root is `s-new-06`
+/// and the downloader (S-COM-09, 560 × 310) keeps its own window.
+#[test]
+fn the_ffmpeg_missing_prompt_opens_520_by_320_in_its_own_window() {
+    assert_size(ViewportKind::FfmpegMissing, (520, 320));
+    // Its id and root, and the downloader's own size
+    assert_eq!(ViewportKind::FfmpegMissing.id(), "ffmpeg-missing");
+    assert_eq!(ViewportKind::FfmpegMissing.root_a11y_id(), "s-new-06");
+    assert_size(ViewportKind::Downloader, (560, 310));
+}
+
 /// Covers: [UI-P-4-01] The windows whose Rust size differed from the old picture open at the `$TS` default, width and height
 /// (the old pictures are the `$TS` windows at their default; the values are read from the pinned `$TS` sources, not from
 /// the Rust table): `index.ts:951` print options 470 × 420, `index.ts:204` onboarding 640 × 560, `pin-windows.ts:73` pin

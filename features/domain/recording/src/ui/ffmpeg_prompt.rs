@@ -3,9 +3,14 @@
 //! Original: `FFmpegDownloader` form and `DownloaderForm`. Ported from: `$TS packages/ui-dom/src/tools/ffmpeg/ffmpeg-windows.tsx`.
 
 use super::render::Look;
-use egui::{Key, RichText, Ui};
+use egui::{RichText, Ui};
 use sx_contracts::message::MessageArg;
-use sx_ui_kit::widgets::{ButtonVariant, button, progress_bar};
+use sx_ui_kit::icons::Icon;
+use sx_ui_kit::theme::generated::H_MD;
+use sx_ui_kit::widgets::{
+    ButtonSpec, ButtonVariant, DialogHead, DialogWindowSpec, HeadTile, TileTone, button, button_ex,
+    dialog_window, progress_bar,
+};
 
 /// What the prompt answers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,24 +34,53 @@ pub struct PromptView {
     pub licence: String,
 }
 
-/// The prompt. Returns the answer in the frame the user gave it; Escape cancels.
+/// The size and the line height of the explanation (`.dlg-body` text: 13 px on an 18 px line).
+const TEXT_SIZE: f32 = 13.0;
+/// The line height of the explanation.
+const TEXT_LINE: f32 = 18.0;
+
+/// The prompt as the old window: the dialog window with its film tile and the title, the explanation (and the reason of a failure) in the body and the
+/// footer buttons. Returns the answer in the frame the user gave it; Escape cancels.
 pub fn render_prompt(ui: &mut Ui, look: &Look<'_>, view: &PromptView) -> Option<PromptAnswer> {
-    // The steps of render prompt, in order
-    let escape = ui
-        .input(|i| i.key_pressed(Key::Escape))
-        .then_some(PromptAnswer::Cancel);
-    let mut answer = None;
-    ui.vertical(|ui| {
-        ui.heading(look.i18n.tr("ffmpeg-title"));
-        render_prompt_text(ui, look, view);
-        render_prompt_problem(ui, look, view);
-        answer = render_prompt_buttons(ui, look, view);
-    });
-    answer.or(escape)
+    // Steps: the dialog window around the head, the body and the footer, then the answer of the footer or of Escape
+    let title = look.i18n.tr("ffmpeg-title");
+    let spec = DialogWindowSpec {
+        id: "s-new-06",
+        title: &title,
+        head: Some(DialogHead {
+            text: &title,
+            text_id: Some("ffmpeg-title"),
+            subtitle: None,
+            tile: Some(HeadTile {
+                icon: Icon::Film,
+                tone: TileTone::Accent,
+                id: Some("ffmpeg-icon"),
+                label: "film",
+            }),
+        }),
+        dismissable: true,
+        footer: true,
+    };
+    let outcome = dialog_window(
+        ui,
+        look.theme,
+        &spec,
+        |ui, _| {
+            render_prompt_text(ui, look, view);
+            render_prompt_problem(ui, look, view);
+        },
+        |ui, _| render_prompt_buttons(ui, look, view),
+    );
+    // A button of the footer answers first, then Escape
+    outcome
+        .foot
+        .flatten()
+        .or(outcome.cancelled.then_some(PromptAnswer::Cancel))
 }
 
-/// The explanation with the size and the licence.
+/// The explanation with the size and the licence: 13 px on 18 px lines in the text colour, wrapped at the body's width.
 fn render_prompt_text(ui: &mut Ui, look: &Look<'_>, view: &PromptView) {
+    // The text with its size and licence filled in, then drawn as one wrapped label
     let size = format!("{} MB", view.size_mb.unwrap_or(0));
     let text = look.i18n.tr_args(
         "ffmpeg-text",
@@ -56,7 +90,11 @@ fn render_prompt_text(ui: &mut Ui, look: &Look<'_>, view: &PromptView) {
         ],
         None,
     );
-    let response = ui.label(text);
+    let rich = RichText::new(text)
+        .size(TEXT_SIZE)
+        .line_height(Some(TEXT_LINE))
+        .color(look.theme.palette().text);
+    let response = ui.add(egui::Label::new(rich).wrap());
     sx_ui_kit::a11y::annotate(ui.ctx(), &response, "ffmpeg-text");
 }
 
@@ -70,48 +108,37 @@ fn render_prompt_problem(ui: &mut Ui, look: &Look<'_>, view: &PromptView) {
     sx_ui_kit::a11y::annotate(ui.ctx(), &response, "ffmpeg-problem");
 }
 
-/// Cancel, Choose and Download (Retry after a failure; off without a build).
+/// The footer buttons, drawn right to left (the first one added is the right-most): Download (Retry after a failure; off without a build, the accent
+/// button), Choose ffmpeg... and Cancel. Returns the answer of the one pressed.
 fn render_prompt_buttons(ui: &mut Ui, look: &Look<'_>, view: &PromptView) -> Option<PromptAnswer> {
-    // The steps of render prompt buttons, in order
+    // Download says Retry after a failure
+    let key = if view.problem.is_empty() {
+        "ffmpeg-download"
+    } else {
+        "ffmpeg-retry"
+    };
+    // The three buttons, right to left, as `(id, text, accent, enabled)`
+    let buttons = [
+        ("ffmpeg-download", look.i18n.tr(key), true, view.size_mb.is_some()),
+        ("ffmpeg-choose", look.i18n.tr("ffmpeg-choose"), false, true),
+        ("ffmpeg-cancel", look.i18n.tr("ffmpeg-cancel"), false, true),
+    ];
+    let answers = [PromptAnswer::Download, PromptAnswer::Choose, PromptAnswer::Cancel];
     let mut answer = None;
-    let retry = !view.problem.is_empty();
-    ui.horizontal(|ui| {
-        let t = |key: &str| look.i18n.tr(key);
-        let theme = look.theme;
-        let cancel = button(
-            ui,
-            theme,
-            "ffmpeg-cancel",
-            &t("ffmpeg-cancel"),
-            ButtonVariant::Default,
-            false,
-            true,
-        );
-        let choose = button(
-            ui,
-            theme,
-            "ffmpeg-choose",
-            &t("ffmpeg-choose"),
-            ButtonVariant::Default,
-            false,
-            true,
-        );
-        // Branch taken only when `let key = if retry { "ffmpeg-retry" } else { "ffmpeg-downloa`
-        let key = if retry { "ffmpeg-retry" } else { "ffmpeg-download" };
-        let download = button(
-            ui,
-            theme,
-            "ffmpeg-download",
-            &t(key),
-            ButtonVariant::Default,
-            true,
-            view.size_mb.is_some(),
-        );
-        answer = answer
-            .or(cancel.clicked().then_some(PromptAnswer::Cancel))
-            .or(choose.clicked().then_some(PromptAnswer::Choose))
-            .or(download.clicked().then_some(PromptAnswer::Download));
-    });
+    // One button after the other; the first pressed answer wins
+    for ((id, label, accent, enabled), choice) in buttons.iter().zip(answers) {
+        let spec = ButtonSpec {
+            id,
+            label,
+            icon: None,
+            hint: None,
+            variant: ButtonVariant::Default,
+            active: *accent,
+            enabled: *enabled,
+            height: H_MD,
+        };
+        answer = answer.or(button_ex(ui, look.theme, &spec).clicked().then_some(choice));
+    }
     answer
 }
 

@@ -15,7 +15,8 @@ use sx_feature_recording::RECORDING_EN;
 use sx_feature_recording::hub::{RecorderHub, ScreenServices};
 use sx_feature_recording::ui::model::BarSettings;
 use sx_feature_recording::ui::window::{
-    FfmpegDownloaderWindow, FfmpegOptionsWindow, RecorderBarWindow, RecorderBorderWindow, RecorderSetupWindow,
+    FfmpegDownloaderWindow, FfmpegOptionsWindow, FfmpegPromptWindow, RecorderBarWindow, RecorderBorderWindow,
+    RecorderSetupWindow,
 };
 use sx_geometry::{Physical, Rect};
 use sx_platform::bundle::Platform;
@@ -130,10 +131,12 @@ pub fn install_recorder_windows(
                 },
             )),
         ),
+        // The question comes in its own window, the download in another (as the old app opens them)
         (
-            ViewportKind::Downloader,
-            Box::new(FfmpegDownloaderWindow::new(Arc::clone(&dialogs))),
+            ViewportKind::FfmpegMissing,
+            Box::new(FfmpegPromptWindow::new(Arc::clone(&dialogs))),
         ),
+        (ViewportKind::Downloader, Box::new(FfmpegDownloaderWindow::new())),
         (ViewportKind::RecorderSetup, Box::new(RecorderSetupWindow::new())),
         // Browse… in the options window picks the FFmpeg through the same native dialog
         (

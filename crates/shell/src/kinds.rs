@@ -1,4 +1,4 @@
-//! The 86 window kinds of the shell and their static data (architect §7.10, App. B §3).
+//! The 87 window kinds of the shell and their static data (architect §7.10, App. B §3).
 //!
 //! Original: none (WinForms forms). Ported from: `$TS packages/ui-dom/src/windows/registry.ts` (`WINDOW_KINDS`,
 //! `windowKindFromSearch`). The ids are the `$TS` kinds, so an E2E `openWindow("<kind>")` maps one to one. The
@@ -155,6 +155,7 @@ window_kinds! {
     InspectPicker => ("inspect-picker", "s-tool-23a", Overlay, 800, 600),
     AutoCapture => ("auto-capture", "s-cap-05", Tool, 460, 530),
     Downloader => ("downloader", "s-com-09", Tool, 560, 310),
+    FfmpegMissing => ("ffmpeg-missing", "s-new-06", Tool, 520, 320),
     Toast => ("toast", "s-shell-08", Toast, 320, 96),
     Dialog => ("dialog", "s-com-01", Tool, 480, 180, min 360, 0),
     AfterCapture => ("after-capture", "s-pipe-01", Tool, 1040, 680, min 820, 540),

@@ -1,0 +1,8 @@
+test the_prompt_has_the_head_the_wrapped_text_and_the_footer_of_the_old_window ... ok
+test the_prompt_explains_what_ffmpeg_is_for_and_answers_download_choose_and_cancel ... ok
+test the_downloader_shows_the_file_the_status_the_progress_line_and_cancel ... ok
+test after_a_failure_it_shows_the_reason_and_retry_and_without_a_download_download_is_off ... ok
+test the_downloader_follows_the_hosts_events_and_each_state_has_its_own_status ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
