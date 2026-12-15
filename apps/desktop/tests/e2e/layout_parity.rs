@@ -279,6 +279,19 @@ fn open_youtube_window(s: &mut Session) -> Result<Shot, String> {
     open_upload_question(s, ("youtube-options", payload), "s-dest-04-title")
 }
 
+/// The server identity window of the old picture (S-NEW-10): an SSH host key that changed, the key trusted before shown as "previously trusted".
+/// The old picture shows "…" for the port and the fingerprint; a port is a number here, so it shows 22.
+fn open_server_trust(s: &mut Session) -> Result<Shot, String> {
+    let payload = json!({
+        "kind": "ssh-host-key",
+        "host": "127.0.0.1",
+        "port": 22,
+        "fingerprint": "…",
+        "pinned": "SHA256:previously-saved-key",
+    });
+    open_upload_question(s, ("server-trust", payload), "s-new-10-cancel")
+}
+
 /// The message box of the old picture (S-COM-01): "Do you want to add this custom uploader?" with Yes, No and Cancel.
 fn open_message_box(s: &mut Session) -> Result<Shot, String> {
     let payload = json!({
@@ -711,6 +724,7 @@ states! {
     (s_com_02, "s-com-02", Plain, open_input_box),
     (s_com_03, "s-com-03", Plain, open_output_box),
     (s_com_04, "s-com-04", Plain, open_error_window),
+    (s_new_10, "s-new-10", Plain, open_server_trust),
     (s_dest_03, "s-dest-03", Plain, open_email_window),
     (s_dest_04, "s-dest-04", Plain, open_youtube_window),
     (s_dest_06, "s-dest-06", Plain, open_parser_select),

@@ -20,8 +20,8 @@ use sx_ui_kit::theme::Theme;
 use sx_ui_kit::theme::generated::H_MD;
 use sx_ui_kit::widgets::{
     ButtonSpec, ButtonVariant, DialogHead, DialogWindowSpec, HeadTile, SelectOption, SelectSpec,
-    TextAreaSpec, TextFieldSpec, TextKind, TileTone, button, button_ex, button_min_width, dialog_window,
-    field, measure_button_ex, measure_button_width, mono_box, select, text_area, text_field, window_frame,
+    TextAreaSpec, TextFieldSpec, TextKind, TileTone, button_ex, button_min_width, dialog_window, field,
+    measure_button_ex, measure_button_width, mono_box, select, text_area, text_field,
 };
 
 /// The least height of the error details (`.sx-error-details { min-height: 200px }`).
@@ -39,14 +39,21 @@ const BODY_LINE: f32 = 18.0;
 /// The space between two option buttons of the select box (`.v.g6`).
 const OPTION_GAP: f32 = 6.0;
 
-/// Width of the content of the option windows (S-DEST-03, S-DEST-04, S-NEW-10), which are 600 to 620 points wide.
-const FORM_WIDTH: f32 = 560.0;
+/// Width of the label column of the facts grid (`.kv { grid-template-columns: 180px 1fr }`).
+const FACTS_LABEL_WIDTH: f32 = 180.0;
 
-/// Space between the option windows' content and the window edge, in points.
-const FORM_MARGIN: i8 = 12;
+/// Space between the columns of the facts grid (`.kv { gap: 6px 14px }`).
+const FACTS_GAP_X: f32 = 14.0;
 
-/// Widest value column of the facts of the server trust prompt; a longer fingerprint wraps.
-const FACTS_VALUE_WIDTH: f32 = 400.0;
+/// Space between the rows of the facts grid.
+const FACTS_GAP_Y: f32 = 6.0;
+
+/// Height of a facts row: the 13 px label and the 12 px mono value share a baseline, which makes the row 19.7 px high (old picture `s-new-10`:
+/// the rows are 25.7 px apart with the 6 px gap).
+const FACTS_ROW: f32 = 19.7;
+
+/// The margin above the facts grid: a `dl` has `margin: 1em 0` of the 13 px text, and the margin of a flex item does not collapse.
+const FACTS_MARGIN_TOP: i8 = 13;
 
 /// Width of the visibility select of the YouTube window (`<Select width="md">`).
 const SELECT_WIDTH: f32 = 170.0;
@@ -112,8 +119,8 @@ pub fn render_prompt(ui: &mut Ui, theme: &Theme, i18n: &I18n, prompt: &Prompt) -
     get_dialog_answer(inner, cancelled, dismissed)
 }
 
-/// Draws the prompt inside its window's frame; returns what the user did and whether Esc cancelled. The select box is a dialog
-/// window with a head (`dialog_window`); the other kinds still use the plain frame.
+/// Draws the prompt inside its window's frame; returns what the user did and whether Esc cancelled. Every kind is a dialog window
+/// (`dialog_window`) with its own head, body and footer.
 fn render_prompt_frame(
     ui: &mut Ui,
     theme: &Theme,
@@ -137,22 +144,10 @@ fn render_prompt_frame(
         PromptKind::Youtube(r) => {
             render_youtube_window(ui, theme, (i18n, prompt.id), (title, dismissable), r)
         }
-        PromptKind::ServerTrust(_) => render_plain_frame(ui, theme, i18n, prompt, (title, dismissable)),
+        PromptKind::ServerTrust(r) => {
+            render_server_trust_window(ui, theme, (i18n, prompt.id), (title, dismissable), r)
+        }
     }
-}
-
-/// The plain frame of a prompt: focus, the Tab trap and Esc around the kind's own drawing.
-fn render_plain_frame(
-    ui: &mut Ui,
-    theme: &Theme,
-    i18n: &I18n,
-    prompt: &Prompt,
-    (title, dismissable): (&str, bool),
-) -> (Option<PromptEvent>, bool) {
-    let outcome = window_frame(ui, prompt.kind.screen_id(), title, dismissable, |ui| {
-        render_prompt_body(ui, theme, i18n, prompt)
-    });
-    (outcome.inner, outcome.cancelled)
 }
 
 /// Reports whether the OS close button was pressed, and keeps the native window: the shell hides it again once the prompt
@@ -164,26 +159,6 @@ fn render_close_request(ctx: &egui::Context) -> bool {
         ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
     }
     requested
-}
-
-/// Draws the body of the prompt kind that is asked.
-fn render_prompt_body(ui: &mut Ui, theme: &Theme, i18n: &I18n, prompt: &Prompt) -> Option<PromptEvent> {
-    // One arm, one render call
-    match &prompt.kind {
-        // The message, input, output and error windows are drawn by their own dialog windows, never through the plain frame
-        PromptKind::Message(_)
-        | PromptKind::Input(_)
-        | PromptKind::Output(_)
-        | PromptKind::Error(_)
-        | PromptKind::ParserSelect(_)
-        | PromptKind::Email(_)
-        | PromptKind::Youtube(_) => None,
-        // The select box is drawn by `render_select_window`, never through the plain frame
-        PromptKind::Select(_) => None,
-        PromptKind::ServerTrust(r) => {
-            render_padded(ui, |ui| render_server_trust(ui, theme, i18n, prompt.id, r))
-        }
-    }
 }
 
 /// Asks for the keyboard focus on `response` until it has it once; a window's first (sizing) frame cannot take
@@ -251,9 +226,10 @@ fn render_choice(
     response.clicked()
 }
 
-/// A selectable, wrapped text line published under `id`.
+/// A selectable, wrapped text of the body (13 px on the 18 px body line, text colour) published under `id`.
 fn render_text(ui: &mut Ui, id: &str, text: &str) {
-    let response = ui.add(egui::Label::new(text).selectable(true));
+    let line = egui::RichText::new(text).line_height(Some(BODY_LINE));
+    let response = ui.add(egui::Label::new(line).selectable(true));
     a11y::set_label(ui.ctx(), &response, text);
     a11y::annotate(ui.ctx(), &response, id);
 }
@@ -848,26 +824,6 @@ fn render_parser_select_body(
     chosen.map(|text| PromptEvent::Answer(PromptAnswer::ParserSelect(Some(text))))
 }
 
-/// Keeps the content of an option window off the window edge.
-fn render_padded<R>(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui) -> R) -> R {
-    egui::Frame::new()
-        .inner_margin(egui::Margin::same(FORM_MARGIN))
-        .show(ui, add_contents)
-        .inner
-}
-
-/// A button without the focus logic of [`render_choice`]; `enabled` false draws it dimmed and unclickable.
-fn render_action(
-    ui: &mut Ui,
-    theme: &Theme,
-    id: &str,
-    label: &str,
-    primary: bool,
-    enabled: bool,
-) -> Response {
-    button(ui, theme, id, label, ButtonVariant::Default, primary, enabled)
-}
-
 /// A one-line text field with its label above (`field`); `hint` is the placeholder. The field's response is returned.
 fn render_line_field(
     ui: &mut Ui,
@@ -1210,126 +1166,153 @@ fn get_trust_validity(i18n: &I18n, request: &ServerTrustRequest) -> Option<Strin
     Some(i18n.tr_args("dialog.trust.validRange", &args, None))
 }
 
-/// One "label, value" row of the facts; a fact the server did not present shows nothing.
-fn render_fact(ui: &mut Ui, screen: &str, part: &str, label: &str, value: Option<String>) {
+/// One "label, value" row of the facts: the label in the secondary colour, the value in mono and selectable; a fact the server did not
+/// present shows nothing.
+fn render_fact(ui: &mut Ui, theme: &Theme, (screen, part): (&str, &str), label: &str, value: Option<String>) {
     // FTPS certificates have a subject, issuer and validity; SSH host keys do not
     let Some(value) = value.filter(|v| !v.is_empty()) else {
         return;
     };
-    ui.label(label);
+    // The label is a `dt`: 13 px on the 18 px body line, secondary colour
+    ui.label(
+        egui::RichText::new(label)
+            .color(theme.palette().text_secondary)
+            .line_height(Some(BODY_LINE)),
+    );
     // A fingerprint has no spaces, so it breaks inside the column instead of running out of the window
     let response = ui.add(
-        egui::Label::new(egui::RichText::new(&value).monospace())
-            .wrap()
-            .selectable(true),
+        egui::Label::new(
+            egui::RichText::new(&value)
+                .font(egui::FontId::monospace(12.0))
+                .line_height(Some(BODY_LINE)),
+        )
+        .wrap()
+        .selectable(true),
     );
     a11y::set_label(ui.ctx(), &response, &value);
     a11y::annotate(ui.ctx(), &response, &get_control_id(screen, part));
     ui.end_row();
 }
 
-/// S-NEW-10.
-fn render_server_trust(
+/// S-NEW-10: a dialog window with the amber shield tile and the title in its head, the risk text and the facts in the body, *Cancel upload*
+/// (focused: continuing needs a deliberate press) and *Trust and continue* (primary) in the footer (`server-trust-prompt.tsx`).
+fn render_server_trust_window(
     ui: &mut Ui,
     theme: &Theme,
-    i18n: &I18n,
-    prompt: PromptId,
+    (i18n, prompt): (&I18n, PromptId),
+    (title, dismissable): (&str, bool),
     request: &ServerTrustRequest,
-) -> Option<PromptEvent> {
+) -> (Option<PromptEvent>, bool) {
     let screen = "s-new-10";
-    ui.set_width(FORM_WIDTH);
-    // The heading names the situation, the text below explains the risk
-    let title = get_trust_title(i18n, request);
-    let heading = ui.heading(&title);
-    a11y::set_label(ui.ctx(), &heading, &title);
-    a11y::annotate(ui.ctx(), &heading, &get_control_id(screen, "title"));
+    // The heading names the situation; the tile and the heading are found by their own ids
+    let (head, icon_id, title_id) = (
+        get_trust_title(i18n, request),
+        get_control_id(screen, "icon"),
+        get_control_id(screen, "title"),
+    );
+    let spec = DialogWindowSpec {
+        id: screen,
+        title,
+        head: Some(DialogHead {
+            text: &head,
+            text_id: Some(&title_id),
+            subtitle: None,
+            tile: Some(HeadTile {
+                icon: Icon::ShieldAlert,
+                tone: TileTone::Warning,
+                id: Some(&icon_id),
+                label: "shield-alert",
+            }),
+        }),
+        dismissable,
+        footer: true,
+    };
+    let answers = [
+        FooterAnswer {
+            id: get_control_id(screen, "cancel"),
+            label: i18n.tr("dialog.trust.cancel"),
+            icon: None,
+            variant: ButtonVariant::Default,
+            primary: false,
+            enabled: true,
+            focus: true,
+        },
+        FooterAnswer {
+            id: get_control_id(screen, "continue"),
+            label: i18n.tr("dialog.trust.continue"),
+            icon: None,
+            variant: ButtonVariant::Default,
+            primary: true,
+            enabled: true,
+            focus: false,
+        },
+    ];
+    let outcome = dialog_window(
+        ui,
+        theme,
+        &spec,
+        |ui, _| render_trust_body(ui, theme, i18n, request),
+        |ui, _| render_footer(ui, theme, prompt, &answers),
+    );
+    // 0 is Cancel upload, 1 is Trust and continue
+    let answer = outcome
+        .foot
+        .flatten()
+        .map(|pressed| PromptAnswer::ServerTrust(pressed == 1));
+    (answer.map(PromptEvent::Answer), outcome.cancelled)
+}
+
+/// The body of the server identity window: the risk text, then the facts the user compares with what the administrator gave them.
+fn render_trust_body(ui: &mut Ui, theme: &Theme, i18n: &I18n, request: &ServerTrustRequest) {
+    let screen = "s-new-10";
+    // The risk text is 13 px on the 18 px body line, in the text colour
     render_text(
         ui,
         &get_control_id(screen, "risk"),
         &get_trust_risk(i18n, request),
     );
-    ui.add_space(8.0);
-    // The facts the user compares with what the administrator gave them
-    egui::Grid::new(egui::Id::unique(("sx-trust-facts", prompt.0)))
-        .num_columns(2)
-        .spacing([16.0, 6.0])
-        .max_col_width(FACTS_VALUE_WIDTH)
+    // The value column takes what the label column and the gap leave
+    let values = (ui.available_width() - FACTS_LABEL_WIDTH - FACTS_GAP_X).max(FACTS_LABEL_WIDTH);
+    egui::Frame::new()
+        .outer_margin(egui::Margin {
+            top: FACTS_MARGIN_TOP,
+            ..egui::Margin::ZERO
+        })
         .show(ui, |ui| {
-            render_fact(
-                ui,
-                screen,
-                "host",
-                &i18n.tr("dialog.trust.host"),
-                Some(request.host.clone()),
-            );
-            render_fact(
-                ui,
-                screen,
-                "port",
-                &i18n.tr("dialog.trust.port"),
-                request.port.map(|p| p.to_string()),
-            );
-            render_fact(
-                ui,
-                screen,
-                "fingerprint",
-                &i18n.tr("dialog.trust.fingerprint"),
-                Some(request.fingerprint.clone()),
-            );
-            render_fact(
-                ui,
-                screen,
-                "pinned",
-                &i18n.tr("dialog.trust.pinned"),
-                request.pinned.clone(),
-            );
-            render_fact(
-                ui,
-                screen,
-                "subject",
-                &i18n.tr("dialog.trust.subject"),
-                request.subject.clone(),
-            );
-            render_fact(
-                ui,
-                screen,
-                "issuer",
-                &i18n.tr("dialog.trust.issuer"),
-                request.issuer.clone(),
-            );
-            render_fact(
-                ui,
-                screen,
-                "validity",
-                &i18n.tr("dialog.trust.validity"),
-                get_trust_validity(i18n, request),
-            );
+            egui::Grid::new(egui::Id::unique(("sx-trust-facts", screen)))
+                .num_columns(2)
+                .min_col_width(FACTS_LABEL_WIDTH)
+                .max_col_width(values)
+                .min_row_height(FACTS_ROW)
+                .spacing([FACTS_GAP_X, FACTS_GAP_Y])
+                .show(ui, |ui| {
+                    render_trust_facts(ui, theme, i18n, request);
+                });
         });
-    ui.add_space(12.0);
-    let mut answer = None;
-    ui.horizontal(|ui| {
-        // Cancel upload is the focused button: continuing needs a deliberate press
-        let cancel = render_action(
-            ui,
-            theme,
-            &get_control_id(screen, "cancel"),
-            &i18n.tr("dialog.trust.cancel"),
-            false,
-            true,
-        );
-        render_focus_once(ui, &cancel, true, prompt, "cancel");
-        let trust = render_action(
-            ui,
-            theme,
-            &get_control_id(screen, "continue"),
-            &i18n.tr("dialog.trust.continue"),
-            true,
-            true,
-        );
-        answer = trust
-            .clicked()
-            .then_some(PromptAnswer::ServerTrust(true))
-            .or(cancel.clicked().then_some(PromptAnswer::ServerTrust(false)));
-    });
-    answer.map(PromptEvent::Answer)
+}
+
+/// The rows of the facts grid, in the order of the old window.
+fn render_trust_facts(ui: &mut Ui, theme: &Theme, i18n: &I18n, request: &ServerTrustRequest) {
+    let screen = "s-new-10";
+    let facts = [
+        ("host", "dialog.trust.host", Some(request.host.clone())),
+        ("port", "dialog.trust.port", request.port.map(|p| p.to_string())),
+        (
+            "fingerprint",
+            "dialog.trust.fingerprint",
+            Some(request.fingerprint.clone()),
+        ),
+        ("pinned", "dialog.trust.pinned", request.pinned.clone()),
+        ("subject", "dialog.trust.subject", request.subject.clone()),
+        ("issuer", "dialog.trust.issuer", request.issuer.clone()),
+        (
+            "validity",
+            "dialog.trust.validity",
+            get_trust_validity(i18n, request),
+        ),
+    ];
+    // One row per fact; a fact the server did not present draws nothing
+    for (part, key, value) in facts {
+        render_fact(ui, theme, (screen, part), &i18n.tr(key), value);
+    }
 }

@@ -12,11 +12,12 @@ mod support;
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
-use support::{State, by_id, harness, shell};
+use support::{State, by_id, harness, has_id, shell};
 use sx_kernel::scheduler::FakeClock;
 use sx_shell::prompts::{
     EmailValues, ErrorWindowRequest, InputBoxRequest, MessageBoxButtons, MessageBoxIcon, MessageBoxRequest,
-    OutputBoxRequest, ParserSelectRequest, PromptAnswer, PromptKind, YoutubeValues,
+    OutputBoxRequest, ParserSelectRequest, PromptAnswer, PromptKind, ServerTrustRequest, TrustKind,
+    YoutubeValues,
 };
 
 /// A rectangle as `[x0, y0, x1, y1]`.
@@ -59,7 +60,7 @@ struct Anatomy {
     footer: &'static [&'static str],
 }
 
-/// The dialogs of the old pictures with a head tile or a footer: the Send email window (`s-dest-03`: *Cancel* *Send*), the YouTube options
+/// The dialogs of the old pictures with a head tile or a footer: the server identity window (`s-new-10`: *Cancel upload* *Trust and continue*), the Send email window (`s-dest-03`: *Cancel* *Send*), the YouTube options
 /// (`s-dest-04`: *Cancel* *OK*), the message box (`s-com-01`: question tile, *Yes* *No* *Cancel*),
 /// the input box (`s-com-02`: no head, *Cancel* *OK*), the output box (`s-com-03`: no head, *Copy all* *Close*) and the error window
 /// (`s-com-04`: tile, *Send bug report* *Open log file* *Continue* *Quit*).
@@ -136,7 +137,31 @@ fn cases() -> Vec<(PromptKind, Anatomy)> {
                 footer: &["s-dest-04-cancel", "s-dest-04-ok"],
             },
         ),
+        (
+            trust(Some("SHA256:previously-saved-key")),
+            Anatomy {
+                size: Some((620, 440)),
+                root: "s-new-10",
+                tile: Some("s-new-10-icon"),
+                footer: &["s-new-10-cancel", "s-new-10-continue"],
+            },
+        ),
     ]
+}
+
+/// The server identity window of the old picture `s-new-10`: an SSH host key that changed (`pinned` is the key trusted before).
+fn trust(pinned: Option<&str>) -> PromptKind {
+    PromptKind::ServerTrust(ServerTrustRequest {
+        kind: TrustKind::SshHostKey,
+        host: "127.0.0.1".to_owned(),
+        port: Some(22),
+        fingerprint: "SHA256:current-key".to_owned(),
+        pinned: pinned.map(str::to_owned),
+        subject: None,
+        issuer: None,
+        valid_from: None,
+        valid_to: None,
+    })
 }
 
 /// The Send email window of the old picture `s-dest-03`: no address yet, subject "Shot", one line of message.
@@ -518,4 +543,56 @@ fn the_youtube_ok_returns_the_visibility_the_select_shows() {
     // An unknown one (empty, or the wrong case) comes back as the first option, which is what the select shows
     assert_eq!(answer("").as_deref(), Some("Public"));
     assert_eq!(answer("unlisted").as_deref(), Some("Public"));
+}
+
+/// Covers: [UI-S-01-08] The server identity window's body (old picture `s-new-10`, 620 x 440): the risk text is 13 px on 18 px lines from 80 px
+/// down; the facts follow in a grid whose label column is 180 px and 14 px from the values (values at x = 214), the first row at 161 px
+/// (the `dl`'s 13 px margin under the 14 px gap) and the rows 25.7 px apart (a 13 px label and a 12 px mono value share a baseline, so a
+/// row is 19.7 px high plus the 6 px gap).
+#[test]
+fn the_trust_window_lists_the_facts_in_the_old_grid() {
+    let h = open_sized(trust(Some("SHA256:previously-saved-key")), Some((620, 440)));
+    let root = bounds(&h, "s-new-10");
+    // The first label of each row, from the window's top
+    let tops: Vec<f64> = ["Host", "Port", "Fingerprint (SHA-256)", "Previously trusted"]
+        .iter()
+        .map(|label| label_top(&h, root, label))
+        .collect();
+    assert!(
+        (tops[0] - 161.0).abs() < 2.0,
+        "the first row is {} px from the top, not 161",
+        tops[0]
+    );
+    // The rows' pitch
+    for pair in tops.windows(2) {
+        assert!(
+            (pair[1] - pair[0] - 25.7).abs() < 1.5,
+            "the rows are {} px apart, not 25.7",
+            pair[1] - pair[0]
+        );
+    }
+    // The values start 194 px from the label's left edge: a 180 px column and a 14 px gap
+    let (host_label, host) = (bounds(&h, "s-new-10-title"), bounds(&h, "s-new-10-host"));
+    assert!(
+        (host[0] - root[0] - 214.0).abs() < 1.5,
+        "the values start {} px from the left",
+        host[0] - root[0]
+    );
+    // The title sits beside the tile
+    assert!(host_label[1] < host[1], "the title is above the facts");
+}
+
+/// Covers: [UI-S-01-05] "Previously trusted" is a row only when a pinned key is passed (a first connection has nothing to compare with).
+#[test]
+fn the_trust_window_shows_previously_trusted_only_with_a_pinned_key() {
+    // A pinned key: the row and its value
+    let h = open_sized(trust(Some("SHA256:previously-saved-key")), Some((620, 440)));
+    assert!(has_id(&h, "s-new-10-pinned"), "a pinned key has its row");
+    // A first connection: no row, and the host row is still there
+    let h = open_sized(trust(None), Some((620, 440)));
+    assert!(
+        !has_id(&h, "s-new-10-pinned"),
+        "a first connection has no pinned row"
+    );
+    assert!(has_id(&h, "s-new-10-host"), "the host row stays");
 }

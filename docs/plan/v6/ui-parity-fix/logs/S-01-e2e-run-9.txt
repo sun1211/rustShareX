@@ -1,0 +1,4 @@
+test the_server_trust_prompt_shows_host_port_and_the_new_fingerprint_cancel_upload_keeps_the_file_trust_and_continue_uploads_and_pins_the_key ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 22 filtered out; finished in 3.60s
+

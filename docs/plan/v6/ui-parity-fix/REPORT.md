@@ -523,4 +523,31 @@ matched (`Electron row y=229-235 (x 21-76) has no Rust row near it`); the glyph 
 letters have one more anti-aliased row (font rendering, K-6). Pictures: `evidence/s-dest-03.{dark,light}.jpg`, `evidence/s-dest-04.{dark,light}.jpg`.
 Left open: in the old picture the *Send* button looks dim only because the address is empty; Rust matches that (same state).
 
-**Verdict: S-01 PARTIAL (8 of the 17 ids rebuilt: `s-com-01..05`, `s-dest-03/04/06`; 8 NOT STARTED: `s-new-10`, `s-pipe-04/05/06`, `s-upl-01/02/03`, `s-new-06`; `s-upl-04` stays as it is). PASS: UI-S-01-00..07, UI-K-1-10/-11, UI-K-3-00..04; `s-com-02`, `s-dest-04`, `s-dest-06` and `s-com-04` (light) layout ok, `s-dest-03` dark ok / light close, `s-com-03` and `s-com-05` close, `s-com-01` and `s-com-04` (dark) differ by font width.**
+### S-01 · `s-new-10` server identity
+
+**Criteria (`server-trust-prompt.tsx`, old picture 620 x 440, ink rows measured from `docs/old_screenshot/s-new-10.light.png`)**: head = amber shield-alert tile + title
+("The server's identity changed" / "Verify the server"); body = the risk text on 18 px lines from 80 px down, then the facts as a grid: label column 180 px (the plan
+said 160; `.kv { grid-template-columns: 180px 1fr; gap: 6px 14px }` and the picture agree on 180: values start at x = 214), values mono 12 px, first row at 161 px (14 px
+body gap + the 13 px `dl` margin), rows 25.7 px apart; footer *Cancel upload* (focused) and *Trust and continue* (primary); *Previously trusted* only with a pinned key; Esc cancels.
+
+**What changed**: `render_server_trust_window` / `render_trust_body` / `render_trust_facts` on `dialog_window`; `render_text` is 13 px on the 18 px line; `render_fact` takes the
+theme (secondary label, mono value). Nothing draws through the old plain frame any more, so `render_plain_frame`, `render_prompt_body`, `render_padded`, `render_action`
+and the `FORM_*` constants were deleted (dead code). State `s-new-10` in `layout_parity.rs` (SSH host key, host 127.0.0.1, port 22, fingerprint "…", pinned "SHA256:previously-saved-key").
+
+**Tests (`prompt_anatomy.rs`)**
+| id | red | green |
+|---|---|---|
+| UI-S-01-01 (trust window added to the anatomy rows) | `No nodes found matching the query` (`logs/S-01-red-12.txt`) | 9 passed (`logs/S-01-run-12.txt`: `sx-shell` 132 passed, 0 failed) |
+| UI-S-01-08 facts grid: first row 161 px, pitch 25.7, values at x = 214 | `the first row is NaN px from the top, not 161` (`logs/S-01-red-12.txt`) | green |
+| UI-S-01-05 "Previously trusted" only with a pinned key | **no red run possible**: the row logic already existed (`render_fact` skips an empty value); the old Rust picture lacked the row because the opener passed `pinned: ""` | green; break-it check: drawing the row always gives `a first connection has no pinned row` (`logs/S-01-mutation-02.txt`) |
+- Break-it check: label column 180 -> 160 gives `the values start 194 px from the left` (expected 214) (`logs/S-01-mutation-02.txt`); restored.
+- Real app: `layout_parity` `s_new_10` passes (`logs/S-01-e2e-run-8.txt`); the existing flow `the_server_trust_prompt_shows_host_port_and_the_new_fingerprint_cancel_upload_keeps_the_file_trust_and_continue_uploads_and_pins_the_key`
+  passes unchanged (`logs/S-01-e2e-run-9.txt`).
+
+**Measured** (`cargo xtask parity --ids s-new-10`, `logs/parity-9.txt`; old picture = before 2/9 rows matched): dark `size ok, layout differs` (boundary 69 % / 68 %), light `size ok, layout differs`
+(74 % / 73 %). Positions agree (tile, title baseline, rows 191/217/242/268 vs 190/216/242/268, footer band at 381, button edges at x 326/444 vs 328/445). What differs is **text width**:
+the old text is narrower than Rust's (title 15 px, body text about 3 %, so the risk text breaks after "reinstalled" instead of after "reinstalled or"). Cause (hypothesis, not verified): macOS applies
+the system font's size-dependent tracking (SF Text: about -0.08 px per character at 13 px, -0.45 px at 18 px) to the old text; egui's loaded `SFNS.ttf` has no tracking. A fix is not part of K-6 as written (weights, scroll bars, toast);
+it would be a new item, so it is left open for the owner. Port "…" in the old picture cannot be reproduced (a port is a number): Rust shows 22. Picture: `evidence/s-new-10.{dark,light}.jpg`.
+
+**Verdict: S-01 PARTIAL (9 of the 17 ids rebuilt: `s-com-01..05`, `s-dest-03/04/06`, `s-new-10`; 7 NOT STARTED: `s-pipe-04/05/06`, `s-upl-01/02/03`, `s-new-06`; `s-upl-04` stays as it is). PASS: UI-S-01-00..08, UI-K-1-10/-11, UI-K-3-00..04; `s-com-02`, `s-dest-04`, `s-dest-06` and `s-com-04` (light) layout ok, `s-dest-03` dark ok / light close, `s-com-03` and `s-com-05` close, `s-com-01`, `s-com-04` (dark) and `s-new-10` differ by text width.**

@@ -1,0 +1,19 @@
+test the_trust_window_lists_the_facts_in_the_old_grid ... FAILED
+test the_trust_window_shows_previously_trusted_only_with_a_pinned_key ... ok
+test the_error_window_has_the_head_message_row_and_details_box_of_the_old_app ... ok
+--
+test the_dialogs_have_the_head_and_footer_of_the_old_app ... FAILED
+
+failures:
+--
+thread 'the_trust_window_lists_the_facts_in_the_old_grid' (1607719) panicked at crates/shell/tests/prompt_anatomy.rs:561:5:
+the first row is NaN px from the top, not 161
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+thread 'the_dialogs_have_the_head_and_footer_of_the_old_app' (1607714) panicked at crates/shell/tests/support/mod.rs:213:13:
+No nodes found matching the query:
+By {
+--
+test result: FAILED. 7 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+error: test failed, to rerun pass `-p sx-shell --test prompt_anatomy`

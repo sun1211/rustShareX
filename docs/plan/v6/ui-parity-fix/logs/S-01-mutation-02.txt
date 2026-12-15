@@ -1,0 +1,12 @@
+thread 'the_trust_window_lists_the_facts_in_the_old_grid' (1617714) panicked at crates/shell/tests/prompt_anatomy.rs:576:5:
+the values start 194 px from the left
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.02s
+
+thread 'the_trust_window_shows_previously_trusted_only_with_a_pinned_key' (1618400) panicked at crates/shell/tests/prompt_anatomy.rs:593:5:
+a first connection has no pinned row
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.02s
+
