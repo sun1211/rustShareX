@@ -1,0 +1,5 @@
+test s_dest_03 ... ok
+test s_dest_04 ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 96 filtered out; finished in 4.73s
+

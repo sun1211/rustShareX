@@ -1,0 +1,27 @@
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/app_windows.rs (target/debug/build/sx-shell/392f24f39f422ad5/out/app_windows-392f24f39f422ad5)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/areas.rs (target/debug/build/sx-shell/3b967ad14a0da219/out/areas-3b967ad14a0da219)
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/dialogs.rs (target/debug/build/sx-shell/429cfc4f729e73ac/out/dialogs-429cfc4f729e73ac)
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/prompt_anatomy.rs (target/debug/build/sx-shell/8ddda14275f49c1f/out/prompt_anatomy-8ddda14275f49c1f)
+test the_youtube_window_stacks_labelled_fields_and_shows_the_visibility ... FAILED
+test the_email_window_stacks_labelled_fields_as_the_old_app_does ... FAILED
+test the_parser_select_has_the_head_and_the_columns_of_the_old_app ... ok
+test the_error_window_has_the_head_message_row_and_details_box_of_the_old_app ... ok
+thread 'the_youtube_window_stacks_labelled_fields_and_shows_the_visibility' (1526373) panicked at crates/shell/tests/prompt_anatomy.rs:449:9:
+the label "Visibility" is 276.5625 px from the top, not 298
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'the_email_window_stacks_labelled_fields_as_the_old_app_does' (1526369) panicked at crates/shell/tests/prompt_anatomy.rs:429:5:
+the area is (244.0, 353.875) from the top
+
+
+test result: FAILED. 4 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+error: test failed, to rerun pass `-p sx-shell --test prompt_anatomy`

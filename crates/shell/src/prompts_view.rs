@@ -21,7 +21,7 @@ use sx_ui_kit::theme::generated::H_MD;
 use sx_ui_kit::widgets::{
     ButtonSpec, ButtonVariant, DialogHead, DialogWindowSpec, HeadTile, SelectOption, SelectSpec,
     TextAreaSpec, TextFieldSpec, TextKind, TileTone, button, button_ex, button_min_width, dialog_window,
-    measure_button_ex, measure_button_width, mono_box, select, text_area, text_field, window_frame,
+    field, measure_button_ex, measure_button_width, mono_box, select, text_area, text_field, window_frame,
 };
 
 /// The least height of the error details (`.sx-error-details { min-height: 200px }`).
@@ -48,8 +48,8 @@ const FORM_MARGIN: i8 = 12;
 /// Widest value column of the facts of the server trust prompt; a longer fingerprint wraps.
 const FACTS_VALUE_WIDTH: f32 = 400.0;
 
-/// Width of the visibility select of the YouTube window.
-const SELECT_WIDTH: f32 = 240.0;
+/// Width of the visibility select of the YouTube window (`<Select width="md">`).
+const SELECT_WIDTH: f32 = 170.0;
 
 /// The placeholder of the address field: an example address, not a text to translate (`$TS` writes it the same way).
 const EMAIL_EXAMPLE: &str = "name@example.com";
@@ -133,9 +133,11 @@ fn render_prompt_frame(
         PromptKind::ParserSelect(r) => {
             render_parser_select_window(ui, theme, (i18n, prompt.id), (title, dismissable), r)
         }
-        PromptKind::Email(_) | PromptKind::Youtube(_) | PromptKind::ServerTrust(_) => {
-            render_plain_frame(ui, theme, i18n, prompt, (title, dismissable))
+        PromptKind::Email(r) => render_email_window(ui, theme, (i18n, prompt.id), (title, dismissable), r),
+        PromptKind::Youtube(r) => {
+            render_youtube_window(ui, theme, (i18n, prompt.id), (title, dismissable), r)
         }
+        PromptKind::ServerTrust(_) => render_plain_frame(ui, theme, i18n, prompt, (title, dismissable)),
     }
 }
 
@@ -173,13 +175,11 @@ fn render_prompt_body(ui: &mut Ui, theme: &Theme, i18n: &I18n, prompt: &Prompt) 
         | PromptKind::Input(_)
         | PromptKind::Output(_)
         | PromptKind::Error(_)
-        | PromptKind::ParserSelect(_) => None,
+        | PromptKind::ParserSelect(_)
+        | PromptKind::Email(_)
+        | PromptKind::Youtube(_) => None,
         // The select box is drawn by `render_select_window`, never through the plain frame
         PromptKind::Select(_) => None,
-        PromptKind::Email(r) => render_padded(ui, |ui| render_email_window(ui, theme, i18n, prompt.id, r)),
-        PromptKind::Youtube(r) => {
-            render_padded(ui, |ui| render_youtube_options(ui, theme, i18n, prompt.id, r))
-        }
         PromptKind::ServerTrust(r) => {
             render_padded(ui, |ui| render_server_trust(ui, theme, i18n, prompt.id, r))
         }
@@ -291,6 +291,8 @@ struct FooterAnswer {
     variant: ButtonVariant,
     /// Drawn as the accent button.
     primary: bool,
+    /// Whether it can be pressed (Send needs an address).
+    enabled: bool,
     /// Takes the keyboard focus when the dialog opens.
     focus: bool,
 }
@@ -304,7 +306,7 @@ fn get_footer_button(answer: &FooterAnswer) -> ButtonSpec<'_> {
         hint: None,
         variant: answer.variant,
         active: answer.primary,
-        enabled: true,
+        enabled: answer.enabled,
         height: H_MD,
     }
 }
@@ -376,6 +378,7 @@ fn render_message_window(
             icon: None,
             variant: ButtonVariant::Default,
             primary: index == request.default_index(),
+            enabled: true,
             focus: index == request.default_index(),
         })
         .collect();
@@ -434,6 +437,7 @@ fn render_input_window(
             icon: None,
             variant: ButtonVariant::Default,
             primary: false,
+            enabled: true,
             focus: false,
         },
         FooterAnswer {
@@ -442,6 +446,7 @@ fn render_input_window(
             icon: None,
             variant: ButtonVariant::Default,
             primary: true,
+            enabled: true,
             focus: false,
         },
     ];
@@ -519,6 +524,7 @@ fn render_output_window(
             icon: Some(Icon::Copy),
             variant: ButtonVariant::Default,
             primary: false,
+            enabled: true,
             focus: false,
         },
         FooterAnswer {
@@ -527,6 +533,7 @@ fn render_output_window(
             icon: None,
             variant: ButtonVariant::Default,
             primary: true,
+            enabled: true,
             focus: false,
         },
     ];
@@ -638,6 +645,7 @@ fn render_error_window(
             icon: get_error_icon(*action),
             variant: get_error_variant(*action),
             primary: *action == ErrorAction::Ok,
+            enabled: true,
             focus: false,
         })
         .collect();
@@ -848,11 +856,6 @@ fn render_padded<R>(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui) -> R) -> R {
         .inner
 }
 
-/// A caption above a field.
-fn render_caption(ui: &mut Ui, text: &str) {
-    ui.label(text);
-}
-
 /// A button without the focus logic of [`render_choice`]; `enabled` false draws it dimmed and unclickable.
 fn render_action(
     ui: &mut Ui,
@@ -865,63 +868,152 @@ fn render_action(
     button(ui, theme, id, label, ButtonVariant::Default, primary, enabled)
 }
 
-/// A caption and a one-line text field (`hint` is the placeholder); the field's response is returned.
+/// A one-line text field with its label above (`field`); `hint` is the placeholder. The field's response is returned.
 fn render_line_field(
     ui: &mut Ui,
     theme: &Theme,
-    id: &str,
-    caption: &str,
+    (id, caption): (&str, &str),
     hint: &str,
     text: &mut String,
 ) -> Response {
-    render_caption(ui, caption);
-    let spec = TextFieldSpec {
-        id,
-        label: caption,
-        hint,
-        kind: TextKind::Single,
-        invalid: false,
-        enabled: true,
-        width: FORM_WIDTH,
-    };
-    text_field(ui, theme, &spec, text)
+    field(ui, theme, caption, None, |ui| {
+        let spec = TextFieldSpec {
+            id,
+            label: caption,
+            hint,
+            kind: TextKind::Single,
+            invalid: false,
+            enabled: true,
+            width: ui.available_width(),
+        };
+        text_field(ui, theme, &spec, text)
+    })
 }
 
-/// A caption and an editable text area of `rows` lines.
-fn render_area_field(ui: &mut Ui, theme: &Theme, id: &str, caption: &str, rows: usize, text: &mut String) {
-    render_caption(ui, caption);
-    let spec = TextAreaSpec {
-        id,
-        label: caption,
-        hint: "",
-        rows,
-        read_only: false,
-        mono: false,
-        enabled: true,
-        width: FORM_WIDTH,
-    };
-    text_area(ui, theme, &spec, text);
+/// An editable text area of `rows` lines with its label above (`field`).
+fn render_area_field(
+    ui: &mut Ui,
+    theme: &Theme,
+    (id, caption): (&str, &str),
+    rows: usize,
+    text: &mut String,
+) {
+    field(ui, theme, caption, None, |ui| {
+        let spec = TextAreaSpec {
+            id,
+            label: caption,
+            hint: "",
+            rows,
+            read_only: false,
+            mono: false,
+            enabled: true,
+            width: ui.available_width(),
+        };
+        text_area(ui, theme, &spec, text)
+    });
 }
 
-/// S-DEST-03.
+/// The values of an option window, kept in egui memory keyed by the prompt so the next ask starts from its own defaults.
+fn load_values<T: Clone + Send + Sync + 'static>(ui: &Ui, key: egui::Id, defaults: &T) -> T {
+    ui.data_mut(|d| d.get_temp_mut_or_insert_with(key, || defaults.clone()).clone())
+}
+
+/// The answer of an option window: the first footer button cancels, the second confirms with the values; nothing yet otherwise.
+fn get_option_answer<T>(
+    values: T,
+    pressed: Option<usize>,
+    wrap: fn(Option<T>) -> PromptAnswer,
+) -> Option<PromptAnswer> {
+    // 0 is Cancel, 1 the confirming button
+    match pressed {
+        Some(1) => Some(wrap(Some(values))),
+        Some(_) => Some(wrap(None)),
+        None => None,
+    }
+}
+
+/// S-DEST-03: a dialog window with the mail tile and "Send email" in its head, the three labelled fields in the body, *Cancel* and *Send*
+/// (send icon, primary, disabled until there is an address) in the footer (`option-windows.tsx` `EmailWindow`).
 fn render_email_window(
     ui: &mut Ui,
     theme: &Theme,
-    i18n: &I18n,
-    prompt: PromptId,
+    (i18n, prompt): (&I18n, PromptId),
+    (title, dismissable): (&str, bool),
     defaults: &EmailValues,
-) -> Option<PromptEvent> {
+) -> (Option<PromptEvent>, bool) {
     let screen = "s-dest-03";
-    ui.set_width(FORM_WIDTH);
-    // The edits live in egui memory, keyed by the prompt, so the next ask starts from its own defaults
+    // The head says "Send email" and the tile is found by its own id
+    let (head, icon_id) = (i18n.tr("dialog.email.title"), get_control_id(screen, "icon"));
+    let spec = DialogWindowSpec {
+        id: screen,
+        title,
+        head: Some(DialogHead {
+            text: &head,
+            text_id: None,
+            subtitle: None,
+            tile: Some(HeadTile {
+                icon: Icon::Mail,
+                tone: TileTone::Accent,
+                id: Some(&icon_id),
+                label: "mail",
+            }),
+        }),
+        dismissable,
+        footer: true,
+    };
     let key = egui::Id::unique(("sx-prompt-email", prompt.0));
-    let mut values = ui.data_mut(|d| d.get_temp_mut_or_insert_with(key, || defaults.clone()).clone());
-    // The address first (it takes the focus), then the subject and the message
+    let outcome = dialog_window(
+        ui,
+        theme,
+        &spec,
+        |ui, _| render_email_body(ui, theme, (i18n, prompt), key, defaults),
+        |ui, _| {
+            // Send needs an address: the footer reads the values the body just stored
+            let values = load_values(ui, key, defaults);
+            let answers = [
+                FooterAnswer {
+                    id: get_control_id(screen, "cancel"),
+                    label: i18n.tr("common.cancel"),
+                    icon: None,
+                    variant: ButtonVariant::Default,
+                    primary: false,
+                    enabled: true,
+                    focus: false,
+                },
+                FooterAnswer {
+                    id: get_control_id(screen, "send"),
+                    label: i18n.tr("dialog.email.send"),
+                    icon: Some(Icon::Send),
+                    variant: ButtonVariant::Default,
+                    primary: true,
+                    enabled: can_send_email(&values),
+                    focus: false,
+                },
+            ];
+            render_footer(ui, theme, prompt, &answers)
+        },
+    );
+    let values = load_values(ui, key, defaults);
+    let answer = get_option_answer(values, outcome.foot.flatten(), PromptAnswer::Email);
+    (answer.map(PromptEvent::Answer), outcome.cancelled)
+}
+
+/// The body of the Send email window: the address (it takes the focus), the subject and the message.
+fn render_email_body(
+    ui: &mut Ui,
+    theme: &Theme,
+    (i18n, prompt): (&I18n, PromptId),
+    key: egui::Id,
+    defaults: &EmailValues,
+) {
+    // The control ids of the window and the values typed so far (the defaults on the first frame)
+    let screen = "s-dest-03";
+    let mut values = load_values(ui, key, defaults);
+    // The address comes first and takes the focus
     let to = render_line_field(
         ui,
         theme,
-        &get_control_id(screen, "to"),
-        &i18n.tr("dialog.email.to"),
+        (&get_control_id(screen, "to"), &i18n.tr("dialog.email.to")),
         EMAIL_EXAMPLE,
         &mut values.to,
     );
@@ -929,67 +1021,104 @@ fn render_email_window(
     render_line_field(
         ui,
         theme,
-        &get_control_id(screen, "subject"),
-        &i18n.tr("dialog.email.subject"),
+        (
+            &get_control_id(screen, "subject"),
+            &i18n.tr("dialog.email.subject"),
+        ),
         &i18n.tr("dialog.email.subjectPlaceholder"),
         &mut values.subject,
     );
     render_area_field(
         ui,
         theme,
-        &get_control_id(screen, "body"),
-        &i18n.tr("dialog.email.message"),
+        (&get_control_id(screen, "body"), &i18n.tr("dialog.email.message")),
         6,
         &mut values.body,
     );
-    ui.data_mut(|d| d.insert_temp(key, values.clone()));
-    ui.add_space(12.0);
-    let mut answer = None;
-    ui.horizontal(|ui| {
-        // Send needs an address
-        let send = render_action(
-            ui,
-            theme,
-            &get_control_id(screen, "send"),
-            &i18n.tr("dialog.email.send"),
-            true,
-            can_send_email(&values),
-        );
-        let cancel = render_action(
-            ui,
-            theme,
-            &get_control_id(screen, "cancel"),
-            &i18n.tr("common.cancel"),
-            false,
-            true,
-        );
-        answer = send
-            .clicked()
-            .then(|| PromptAnswer::Email(Some(values.clone())))
-            .or(cancel.clicked().then_some(PromptAnswer::Email(None)));
-    });
-    answer.map(PromptEvent::Answer)
+    ui.data_mut(|d| d.insert_temp(key, values));
 }
 
-/// S-DEST-04.
-fn render_youtube_options(
+/// S-DEST-04: a dialog window with the play tile and "YouTube video options" in its head, the labelled title, description and visibility in
+/// the body, *Cancel* and *OK* (primary) in the footer (`option-windows.tsx` `YouTubeOptionsWindow`).
+fn render_youtube_window(
     ui: &mut Ui,
     theme: &Theme,
-    i18n: &I18n,
-    prompt: PromptId,
+    (i18n, prompt): (&I18n, PromptId),
+    (title, dismissable): (&str, bool),
     defaults: &YoutubeValues,
-) -> Option<PromptEvent> {
+) -> (Option<PromptEvent>, bool) {
     let screen = "s-dest-04";
-    ui.set_width(FORM_WIDTH);
-    // The edits live in egui memory, keyed by the prompt, so the next ask starts from its own defaults
+    // The head says "YouTube video options" and the tile is found by its own id
+    let (head, icon_id) = (i18n.tr("dialog.youtube.title"), get_control_id(screen, "icon"));
+    let spec = DialogWindowSpec {
+        id: screen,
+        title,
+        head: Some(DialogHead {
+            text: &head,
+            text_id: None,
+            subtitle: None,
+            tile: Some(HeadTile {
+                icon: Icon::Play,
+                tone: TileTone::Accent,
+                id: Some(&icon_id),
+                label: "play",
+            }),
+        }),
+        dismissable,
+        footer: true,
+    };
+    let answers = [
+        FooterAnswer {
+            id: get_control_id(screen, "cancel"),
+            label: i18n.tr("common.cancel"),
+            icon: None,
+            variant: ButtonVariant::Default,
+            primary: false,
+            enabled: true,
+            focus: false,
+        },
+        FooterAnswer {
+            id: get_control_id(screen, "ok"),
+            label: i18n.tr("common.ok"),
+            icon: None,
+            variant: ButtonVariant::Default,
+            primary: true,
+            enabled: true,
+            focus: false,
+        },
+    ];
     let key = egui::Id::unique(("sx-prompt-youtube", prompt.0));
-    let mut values = ui.data_mut(|d| d.get_temp_mut_or_insert_with(key, || defaults.clone()).clone());
-    // The title takes the focus
+    let outcome = dialog_window(
+        ui,
+        theme,
+        &spec,
+        |ui, _| render_youtube_body(ui, theme, (i18n, prompt), key, defaults),
+        |ui, _| render_footer(ui, theme, prompt, &answers),
+    );
+    let values = load_values(ui, key, defaults);
+    let answer = get_option_answer(values, outcome.foot.flatten(), PromptAnswer::Youtube);
+    (answer.map(PromptEvent::Answer), outcome.cancelled)
+}
+
+/// The body of the YouTube window: the title (it takes the focus), the description and the visibility.
+fn render_youtube_body(
+    ui: &mut Ui,
+    theme: &Theme,
+    (i18n, prompt): (&I18n, PromptId),
+    key: egui::Id,
+    defaults: &YoutubeValues,
+) {
+    // The control ids of the window and the values typed so far (the defaults on the first frame)
+    let screen = "s-dest-04";
+    let mut values = load_values(ui, key, defaults);
+    // The title comes first and takes the focus
     let title = render_line_field(
         ui,
         theme,
-        &get_control_id(screen, "title"),
-        &i18n.tr("dialog.youtube.videoTitle"),
+        (
+            &get_control_id(screen, "title"),
+            &i18n.tr("dialog.youtube.videoTitle"),
+        ),
         &i18n.tr("dialog.youtube.titlePlaceholder"),
         &mut values.title,
     );
@@ -997,8 +1126,10 @@ fn render_youtube_options(
     render_area_field(
         ui,
         theme,
-        &get_control_id(screen, "description"),
-        &i18n.tr("dialog.youtube.description"),
+        (
+            &get_control_id(screen, "description"),
+            &i18n.tr("dialog.youtube.description"),
+        ),
         5,
         &mut values.description,
     );
@@ -1009,38 +1140,12 @@ fn render_youtube_options(
         &get_control_id(screen, "visibility"),
         &mut values.visibility,
     );
-    ui.data_mut(|d| d.insert_temp(key, values.clone()));
-    ui.add_space(12.0);
-    let mut answer = None;
-    ui.horizontal(|ui| {
-        let ok = render_action(
-            ui,
-            theme,
-            &get_control_id(screen, "ok"),
-            &i18n.tr("common.ok"),
-            true,
-            true,
-        );
-        let cancel = render_action(
-            ui,
-            theme,
-            &get_control_id(screen, "cancel"),
-            &i18n.tr("common.cancel"),
-            false,
-            true,
-        );
-        answer = ok
-            .clicked()
-            .then(|| PromptAnswer::Youtube(Some(values.clone())))
-            .or(cancel.clicked().then_some(PromptAnswer::Youtube(None)));
-    });
-    answer.map(PromptEvent::Answer)
+    ui.data_mut(|d| d.insert_temp(key, values));
 }
 
-/// The visibility select of the YouTube window: Public, Unlisted, Private.
+/// The visibility select of the YouTube window: Public, Unlisted, Private, with its label above.
 fn render_visibility(ui: &mut Ui, theme: &Theme, i18n: &I18n, id: &str, visibility: &mut String) {
     let caption = i18n.tr("dialog.youtube.visibility");
-    render_caption(ui, &caption);
     // The labels follow the order of the values the upload sends
     let labels = [
         i18n.tr("dialog.youtube.public"),
@@ -1051,18 +1156,22 @@ fn render_visibility(ui: &mut Ui, theme: &Theme, i18n: &I18n, id: &str, visibili
         .iter()
         .map(|label| SelectOption { label, enabled: true })
         .collect();
-    let spec = SelectSpec {
-        id,
-        label: &caption,
-        options: &options,
-        placeholder: "",
-        enabled: true,
-        width: SELECT_WIDTH,
-    };
-    let mut selected = get_visibility_index(visibility);
-    select(ui, theme, &spec, &mut selected);
-    // A pick replaces the value; a value the list does not know stays until another one is picked
-    *visibility = get_visibility_after(visibility, selected);
+    field(ui, theme, &caption, None, |ui| {
+        let spec = SelectSpec {
+            id,
+            label: &caption,
+            options: &options,
+            placeholder: "",
+            enabled: true,
+            width: SELECT_WIDTH,
+        };
+        // A value the list does not know becomes the first option, which is what a `<select>` shows, so OK returns what the user sees
+        let shown = get_visibility_index(visibility).unwrap_or(0);
+        let mut picked = Some(shown);
+        select(ui, theme, &spec, &mut picked);
+        // The value follows what the select shows, or what was picked
+        *visibility = get_visibility_after(visibility, picked);
+    });
 }
 
 /// The first word of the risk text: what changed, in the user's language.

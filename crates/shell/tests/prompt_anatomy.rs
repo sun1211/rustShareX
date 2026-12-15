@@ -15,8 +15,8 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use support::{State, by_id, harness, shell};
 use sx_kernel::scheduler::FakeClock;
 use sx_shell::prompts::{
-    ErrorWindowRequest, InputBoxRequest, MessageBoxButtons, MessageBoxIcon, MessageBoxRequest,
-    OutputBoxRequest, ParserSelectRequest, PromptKind,
+    EmailValues, ErrorWindowRequest, InputBoxRequest, MessageBoxButtons, MessageBoxIcon, MessageBoxRequest,
+    OutputBoxRequest, ParserSelectRequest, PromptAnswer, PromptKind, YoutubeValues,
 };
 
 /// A rectangle as `[x0, y0, x1, y1]`.
@@ -52,12 +52,15 @@ fn open_sized(kind: PromptKind, size: Option<(u32, u32)>) -> Harness<'static, St
 
 /// What a dialog has: the window's root id, the id of the head's tile (`None` without one), and the footer's buttons from left to right.
 struct Anatomy {
+    /// The window's size when the upload feature names one (the email and YouTube windows), `None` for the shell's own table.
+    size: Option<(u32, u32)>,
     root: &'static str,
     tile: Option<&'static str>,
     footer: &'static [&'static str],
 }
 
-/// The dialogs of the old pictures with a head tile or a footer: the message box (`s-com-01`: question tile, *Yes* *No* *Cancel*),
+/// The dialogs of the old pictures with a head tile or a footer: the Send email window (`s-dest-03`: *Cancel* *Send*), the YouTube options
+/// (`s-dest-04`: *Cancel* *OK*), the message box (`s-com-01`: question tile, *Yes* *No* *Cancel*),
 /// the input box (`s-com-02`: no head, *Cancel* *OK*), the output box (`s-com-03`: no head, *Copy all* *Close*) and the error window
 /// (`s-com-04`: tile, *Send bug report* *Open log file* *Continue* *Quit*).
 fn cases() -> Vec<(PromptKind, Anatomy)> {
@@ -70,6 +73,7 @@ fn cases() -> Vec<(PromptKind, Anatomy)> {
                 ..MessageBoxRequest::default()
             }),
             Anatomy {
+                size: None,
                 root: "s-com-01",
                 tile: Some("s-com-01-icon"),
                 footer: &["s-com-01-yes", "s-com-01-no", "s-com-01-cancel"],
@@ -82,6 +86,7 @@ fn cases() -> Vec<(PromptKind, Anatomy)> {
                 ..InputBoxRequest::default()
             }),
             Anatomy {
+                size: None,
                 root: "s-com-02",
                 tile: None,
                 footer: &["s-com-02-cancel", "s-com-02-ok"],
@@ -93,6 +98,7 @@ fn cases() -> Vec<(PromptKind, Anatomy)> {
                 ..OutputBoxRequest::default()
             }),
             Anatomy {
+                size: None,
                 root: "s-com-03",
                 tile: None,
                 footer: &["s-com-03-copy", "s-com-03-close"],
@@ -101,6 +107,7 @@ fn cases() -> Vec<(PromptKind, Anatomy)> {
         (
             PromptKind::Error(unhandled_error()),
             Anatomy {
+                size: None,
                 root: "s-com-04",
                 tile: Some("s-com-04-icon"),
                 footer: &[
@@ -111,7 +118,43 @@ fn cases() -> Vec<(PromptKind, Anatomy)> {
                 ],
             },
         ),
+        (
+            email(),
+            Anatomy {
+                size: Some((620, 480)),
+                root: "s-dest-03",
+                tile: Some("s-dest-03-icon"),
+                footer: &["s-dest-03-cancel", "s-dest-03-send"],
+            },
+        ),
+        (
+            youtube("Unlisted"),
+            Anatomy {
+                size: Some((600, 460)),
+                root: "s-dest-04",
+                tile: Some("s-dest-04-icon"),
+                footer: &["s-dest-04-cancel", "s-dest-04-ok"],
+            },
+        ),
     ]
+}
+
+/// The Send email window of the old picture `s-dest-03`: no address yet, subject "Shot", one line of message.
+fn email() -> PromptKind {
+    PromptKind::Email(EmailValues {
+        to: String::new(),
+        subject: "Shot".to_owned(),
+        body: "Screenshot is attached.".to_owned(),
+    })
+}
+
+/// The YouTube options window of the old picture `s-dest-04`: title "clip", no description, the visibility given.
+fn youtube(visibility: &str) -> PromptKind {
+    PromptKind::Youtube(YoutubeValues {
+        title: "clip".to_owned(),
+        description: String::new(),
+        visibility: visibility.to_owned(),
+    })
 }
 
 /// The error window of the old picture `s-com-04`: an unhandled exception with a log file and a bug report path.
@@ -132,7 +175,7 @@ fn unhandled_error() -> ErrorWindowRequest {
 fn the_dialogs_have_the_head_and_footer_of_the_old_app() {
     // One window per case, each in its own harness so the previous one cannot answer for it
     for (kind, anatomy) in cases() {
-        let h = open(kind);
+        let h = open_sized(kind, anatomy.size);
         let root = bounds(&h, anatomy.root);
         // The tile of the head
         if let Some(id) = anatomy.tile {
@@ -343,4 +386,136 @@ fn the_parser_select_has_the_head_and_the_columns_of_the_old_app() {
         "the second column starts {} px lower",
         eleventh[1] - first[1]
     );
+}
+
+/// The top of the label `text` of a field, from the window's top (labels are painted text nodes of role Label).
+fn label_top(h: &Harness<'static, State>, root: Rect, text: &str) -> f64 {
+    let node = h
+        .get_all_by_role_and_label(egui::accesskit::Role::Label, text)
+        .next()
+        .expect("the window has the label");
+    node.accesskit_node().bounding_box().unwrap().y0 - root[1]
+}
+
+/// Covers: [UI-S-01-06] The Send email window's body (old picture `s-dest-03`, 620 x 480): each field has its label above, the labels' tops at
+/// 80, 152 and 224 px from the window's top (68 head + 12 padding, then 18 label + 6 + 34 field + 14 gap), the one-line fields 34 px high,
+/// the message area 126 px high (6 lines of 18 px and 18 px of frame) and as wide as the body (the window less 40 px).
+#[test]
+fn the_email_window_stacks_labelled_fields_as_the_old_app_does() {
+    let h = open_sized(email(), Some((620, 480)));
+    let root = bounds(&h, "s-dest-03");
+    // Each label's top, from the window's top
+    for (text, top) in [("To email", 80.0), ("Subject", 152.0), ("Message", 224.0)] {
+        let got = label_top(&h, root, text);
+        assert!(
+            (got - top).abs() < 1.5,
+            "the label {text:?} is {got} px from the top, not {top}"
+        );
+    }
+    // The edit of a one-line field is inside a 34 px frame (1 px border): 104 px from the top for the first, 176 px for the second
+    let (to, subject) = (bounds(&h, "s-dest-03-to"), bounds(&h, "s-dest-03-subject"));
+    assert!(
+        (to[1] - 1.0 - root[1] - 104.0).abs() < 1.5,
+        "the first field is {} px from the top",
+        to[1] - 1.0 - root[1]
+    );
+    assert!(
+        (subject[1] - 1.0 - root[1] - 176.0).abs() < 1.5,
+        "the second field is {} px from the top",
+        subject[1] - 1.0 - root[1]
+    );
+    // The area's edit sits inside 10 px of padding at the sides, 8 px above and below, and a 1 px border: the frame is 126 px high
+    let body = bounds(&h, "s-dest-03-body");
+    let frame = (body[1] - 9.0 - root[1], body[3] + 9.0 - root[1]);
+    assert!(
+        (frame.0 - 248.0).abs() < 1.5 && (frame.1 - frame.0 - 126.0).abs() < 1.5,
+        "the area is {frame:?} from the top"
+    );
+    // The area is as wide as the body: the window less 20 px at each side (the embedded test window is 14 px narrower than the real 620)
+    let width = body[2] - body[0] + 22.0;
+    assert!(
+        (width - (root[2] - root[0] - 40.0)).abs() < 1.5,
+        "the area is {width} wide in a window {} wide",
+        root[2] - root[0]
+    );
+}
+
+/// Covers: [UI-S-01-07] The YouTube options window's body (old picture `s-dest-04`, 600 x 460): labels' tops at 80, 152 and 298 px, the
+/// description area 108 px high (5 lines), the Visibility select 170 px wide; the select shows the value it was given ("Unlisted") and,
+/// for a value the list does not know, the first option as the old `<select>` does, leaving the value unchanged.
+#[test]
+fn the_youtube_window_stacks_labelled_fields_and_shows_the_visibility() {
+    let h = open_sized(youtube("Unlisted"), Some((600, 460)));
+    let root = bounds(&h, "s-dest-04");
+    // Each label's top, from the window's top
+    for (text, top) in [("Title", 80.0), ("Description", 152.0), ("Visibility", 298.0)] {
+        let got = label_top(&h, root, text);
+        assert!(
+            (got - top).abs() < 1.5,
+            "the label {text:?} is {got} px from the top, not {top}"
+        );
+    }
+    let description = bounds(&h, "s-dest-04-description");
+    assert!(
+        ((description[3] - description[1]) + 18.0 - 108.0).abs() < 1.5,
+        "the area is {} high",
+        description[3] - description[1] + 18.0
+    );
+    let select = bounds(&h, "s-dest-04-visibility");
+    assert!(
+        (select[2] - select[0] - 170.0).abs() < 1.5,
+        "the select is {} wide",
+        select[2] - select[0]
+    );
+    // The value shows in the select
+    assert_eq!(
+        by_id(&h, "s-dest-04-visibility")
+            .accesskit_node()
+            .value()
+            .unwrap_or_default(),
+        "Unlisted"
+    );
+    // A value the list does not know: the first option shows (old `<select>`)
+    let h = open_sized(youtube("public"), Some((600, 460)));
+    assert_eq!(
+        by_id(&h, "s-dest-04-visibility")
+            .accesskit_node()
+            .value()
+            .unwrap_or_default(),
+        "Public"
+    );
+}
+
+/// Opens the YouTube window with `visibility`, presses *OK* and returns what it answered.
+fn answer_youtube(visibility: &str) -> Option<PromptAnswer> {
+    let mut h = harness(&FakeClock::new());
+    h.set_size(egui::vec2(1100.0, 900.0));
+    // The first frame builds the shell, so run once before queueing
+    h.run();
+    let id = shell(&mut h).prompt_sized(youtube(visibility), (600, 460));
+    h.run();
+    h.run_steps(12);
+    by_id(&h, "s-dest-04-ok").click();
+    h.run();
+    shell(&mut h).take_answer(id)
+}
+
+/// Covers: [UI-S-01-03] The Visibility select shows the first option when it opens with a value the list does not know, and *OK* returns that
+/// option (the old `<select>` shows its first option; the value it was given is returned when it is one of the three).
+#[test]
+fn the_youtube_ok_returns_the_visibility_the_select_shows() {
+    let answer = |visibility: &str| {
+        let answer = answer_youtube(visibility);
+        // The answer carries the values the window had; anything but a YouTube answer is none
+        if let Some(PromptAnswer::Youtube(Some(v))) = answer {
+            // What the window answered
+            return Some(v.visibility);
+        }
+        None
+    };
+    // A known value comes back as it was
+    assert_eq!(answer("Private").as_deref(), Some("Private"));
+    // An unknown one (empty, or the wrong case) comes back as the first option, which is what the select shows
+    assert_eq!(answer("").as_deref(), Some("Public"));
+    assert_eq!(answer("unlisted").as_deref(), Some("Public"));
 }

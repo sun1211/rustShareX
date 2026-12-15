@@ -1,0 +1,8 @@
+test an_email_upload_asks_for_the_address_cancel_sends_nothing_send_hands_the_message_to_the_smtp_server ... ok
+test with_show_dialog_on_an_upload_asks_for_title_description_and_visibility_ok_sends_them_cancel_sends_nothing ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 21 filtered out; finished in 6.57s
+
+test s_dest_03 ... ok
+test s_dest_04 ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 96 filtered out; finished in 4.42s

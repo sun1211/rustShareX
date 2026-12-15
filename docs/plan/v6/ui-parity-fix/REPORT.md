@@ -471,4 +471,56 @@ formula (238 px case = real run below).
 - Measured (`cargo xtask parity --ids s-dest-06`, `logs/S-01-parity-5.txt`): dark `size ok, layout ok` (precision 1.0, recall 1.0), light `size ok, layout ok`
   (before: differs, boundary off by 4). Picture: `evidence/s-dest-06.{dark,light}.jpg`.
 
-**Verdict: S-01 PARTIAL. PASS: UI-S-01-00..04, UI-K-1-10/-11, UI-K-3-00; `s-com-02` and `s-com-04` (light) layout ok, `s-com-03` and `s-com-05` close, `s-com-01` and `s-com-04` (dark) differ by font width.**
+### K-3 (part 2) · Field with the label above, text area padding and line, resize grip
+
+**Criteria (plan K-3, `option-windows.tsx`, `.field` / `.textarea` CSS, old pictures `s-dest-03/04`)**: `.field` is a column with gap 6: label 13 px / 500 on the
+18 px body line, the control, then a 12 px / 16 px tertiary hint; `.textarea` has padding 8 / 10 and the 18 px body line, so 6 rows are 126 px high; a
+`<textarea>` shows the browser's resize grip in its corner and resizes by dragging it. Not done in this part: the number field unit suffix
+(`NumberFieldSpec.suffix`, needed by S-04/S-10, NOT STARTED); resizing in width (the grip only moves the bottom edge).
+
+**What changed**: `field(ui, theme, label, hint, add_control)` in `surfaces.rs`; `AREA_MARGIN` 8/4 -> 10/8 and the text of an area on an 18 px line
+(`layout_area_text`, `AREA_LINE`) in `fields.rs`; `render_area_grip` (two strokes at the corner in the secondary text colour, a 12 px square that takes the
+drag, vertical resize kept in egui memory, never below the rows). Every `text_area` has the grip, as every old `<textarea>` does.
+
+**Tests (`crates/ui-kit/tests/kit_parity.rs`)**
+| id | red | green |
+|---|---|---|
+| UI-K-3-01 label 6 px above the control, 13 px label on 18 px line, hint 12 px / 16 px, 6 px under | `unresolved import sx_ui_kit::widgets::field` (`logs/K-3-red-01.txt`) | 1 passed (`logs/K-3-green-01.txt`) |
+| UI-K-3-02 area 126 px high, text 11 px from the left and 9 px from the top, lines 18 px apart | `a_text_area_has_the_padding_and_the_line_of_the_old_textarea ... FAILED` (`logs/K-3-red-02.txt`) | 1 passed (`logs/K-3-green-02.txt`) |
+| UI-K-3-03 two grip strokes (long 6 x 6 px, short 2 x 2 px) at the frame's corner | `the strokes in the corner: []` (`logs/K-3-red-03.txt`) | 2 passed (`logs/K-3-green-03.txt`) |
+| UI-K-3-04 dragging the grip 40 px down makes the frame 40 px taller; dragging far up stops at 126 px; the width stays | `dragged 40 px down: 126 high` (`logs/K-3-red-03.txt`) | same run |
+- Break-it check: `FIELD_GAP` 6 -> 8 gives `the control is 8 px under the label` (`logs/K-3-mutation-01.txt`); restored (the constant is `SPACE_6` again).
+- Not tested (stated): UI-K-3 "suffix inside frame" and "mono font size 12" of the plan (the mono 12 px is covered by UI-S-01-03 for the mono box; the suffix is not
+  built). The first grip colour was black at 60 %; the old dark picture showed it is light on dark, so it uses the secondary text colour (pixels compared
+  in `logs/parity-7.txt` vs `logs/parity-8.txt`: dark `s-dest-03` went from "differs" to ok).
+
+### S-01 · `s-dest-03` Send email and `s-dest-04` YouTube video options
+
+**Criteria (`option-windows.tsx`, old pictures 620 x 480 and 600 x 460)**: head = tile (mail / play, accent) + "Send email" / "YouTube video options";
+body = labelled fields 24 px apart (label tops at 80, 152, 224 px; one-line fields 34 px; message area 126 px, description 108 px; Visibility select
+170 px wide); footer = *Cancel*, then the primary button: *Send* (send icon, disabled until the address is not empty) / *OK*; Esc answers cancel. The
+Visibility select shows the first option when it opens with a value it does not know (plan S-01 step 5 / UI-S-01-03) and *OK* returns what it shows.
+
+**What changed**: `render_email_window` / `render_email_body` and `render_youtube_window` / `render_youtube_body` on `dialog_window` with `field`; `render_visibility`
+(select 170 px, unknown value becomes the first option); `FooterAnswer.enabled`; old `render_padded` forms, `render_caption`, `FORM_WIDTH` users for these two removed;
+states `s-dest-03` / `s-dest-04` in `layout_parity.rs` (through `upload.dialog.ask`). Server trust (`s-new-10`) still uses the old frame (NOT STARTED).
+
+**Tests (`crates/shell/tests/prompt_anatomy.rs`)**
+| id | red | green |
+|---|---|---|
+| UI-S-01-01 (email and YouTube added to the anatomy rows: tile, footer order, gap 8, right edge 20) | `No nodes found matching the query` (`logs/S-01-red-10.txt`) | 7 passed (`logs/S-01-run-11.txt`) |
+| UI-S-01-06 email: labels 80/152/224, fields 104/176 px, area 126 high and as wide as the body | `the label "To email" is NaN px from the top, not 80` (`logs/S-01-red-10.txt`), then after the first fix `the area is 566 wide` was my wrong expectation (the embedded test window is 14 px narrower than 620), asserted relative to the window now | green (`logs/S-01-run-10.txt`) |
+| UI-S-01-07 YouTube: labels 80/152/298, description 108 high, select 170 wide, shows "Unlisted" / the first option | `the label "Title" is NaN px from the top, not 80` (`logs/S-01-red-10.txt`) | green |
+| UI-S-01-03 *OK* returns the visibility the select shows (`""` and `"unlisted"` become `Public`, `Private` stays) | `left: Some("")  right: Some("Public")` (`logs/S-01-red-11.txt`) | 7 passed (`logs/S-01-run-11.txt`) |
+
+**Real app**: `layout_parity` `s_dest_03`, `s_dest_04` pass (`logs/S-01-e2e-run-7.txt`); the existing F-UI flows `an_email_upload_asks_for_the_address_cancel_sends_nothing_send_hands_the_message_to_the_smtp_server`
+and `with_show_dialog_on_an_upload_asks_for_title_description_and_visibility_ok_sends_them_cancel_sends_nothing` pass unchanged (same file).
+Unit suites of the nine crates that draw a text area: 1068 passed, 0 failed (`logs/K-3-run-13.txt`).
+
+**Measured** (`cargo xtask parity --ids s-dest-03,s-dest-04`, `logs/parity-8.txt`): before the grip and the colour fix 3 close + 1 ok. Now `s-dest-04` dark and light
+`size ok, layout ok`; `s-dest-03` dark `size ok, layout ok`; `s-dest-03` light `size ok, layout close`: precision 97.9 %, recall 92.9 %, one text row "Message" is not
+matched (`Electron row y=229-235 (x 21-76) has no Rust row near it`); the glyph rows of the two pictures are at the same place (compared pixel by pixel), the old
+letters have one more anti-aliased row (font rendering, K-6). Pictures: `evidence/s-dest-03.{dark,light}.jpg`, `evidence/s-dest-04.{dark,light}.jpg`.
+Left open: in the old picture the *Send* button looks dim only because the address is empty; Rust matches that (same state).
+
+**Verdict: S-01 PARTIAL (8 of the 17 ids rebuilt: `s-com-01..05`, `s-dest-03/04/06`; 8 NOT STARTED: `s-new-10`, `s-pipe-04/05/06`, `s-upl-01/02/03`, `s-new-06`; `s-upl-04` stays as it is). PASS: UI-S-01-00..07, UI-K-1-10/-11, UI-K-3-00..04; `s-com-02`, `s-dest-04`, `s-dest-06` and `s-com-04` (light) layout ok, `s-dest-03` dark ok / light close, `s-com-03` and `s-com-05` close, `s-com-01` and `s-com-04` (dark) differ by font width.**

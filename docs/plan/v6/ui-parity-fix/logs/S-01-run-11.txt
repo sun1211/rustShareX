@@ -1,0 +1,29 @@
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/app_windows.rs (target/debug/build/sx-shell/392f24f39f422ad5/out/app_windows-392f24f39f422ad5)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/areas.rs (target/debug/build/sx-shell/3b967ad14a0da219/out/areas-3b967ad14a0da219)
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/dialogs.rs (target/debug/build/sx-shell/429cfc4f729e73ac/out/dialogs-429cfc4f729e73ac)
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/prompt_anatomy.rs (target/debug/build/sx-shell/8ddda14275f49c1f/out/prompt_anatomy-8ddda14275f49c1f)
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/registry.rs (target/debug/build/sx-shell/80dbc4b69802d025/out/registry-80dbc4b69802d025)
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/shell.rs (target/debug/build/sx-shell/24c48d2abedf76ff/out/shell-24c48d2abedf76ff)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/window_background.rs (target/debug/build/sx-shell/a642a506add0fe21/out/window_background-a642a506add0fe21)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/window_sizes.rs (target/debug/build/sx-shell/693d58f5abe0a179/out/window_sizes-693d58f5abe0a179)
+test result: ok. 63 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+   Doc-tests sx_shell
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

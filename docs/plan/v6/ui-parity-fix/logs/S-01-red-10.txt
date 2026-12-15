@@ -1,0 +1,24 @@
+test the_email_window_stacks_labelled_fields_as_the_old_app_does ... FAILED
+test the_output_text_is_inset_16_px_inside_the_body ... ok
+test the_parser_select_has_the_head_and_the_columns_of_the_old_app ... ok
+test the_error_window_has_the_head_message_row_and_details_box_of_the_old_app ... ok
+test the_youtube_window_stacks_labelled_fields_and_shows_the_visibility ... FAILED
+test the_dialogs_have_the_head_and_footer_of_the_old_app ... FAILED
+
+failures:
+--
+thread 'the_email_window_stacks_labelled_fields_as_the_old_app_does' (1520541) panicked at crates/shell/tests/prompt_anatomy.rs:409:9:
+the label "To email" is NaN px from the top, not 80
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+thread 'the_youtube_window_stacks_labelled_fields_and_shows_the_visibility' (1520545) panicked at crates/shell/tests/prompt_anatomy.rs:449:9:
+the label "Title" is NaN px from the top, not 80
+
+--
+thread 'the_dialogs_have_the_head_and_footer_of_the_old_app' (1520540) panicked at crates/shell/tests/support/mod.rs:213:13:
+No nodes found matching the query:
+By {
+--
+test result: FAILED. 3 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+error: test failed, to rerun pass `-p sx-shell --test prompt_anatomy`

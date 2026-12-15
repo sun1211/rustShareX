@@ -1,0 +1,21 @@
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/app_windows.rs (target/debug/build/sx-shell/392f24f39f422ad5/out/app_windows-392f24f39f422ad5)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/areas.rs (target/debug/build/sx-shell/3b967ad14a0da219/out/areas-3b967ad14a0da219)
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/dialogs.rs (target/debug/build/sx-shell/429cfc4f729e73ac/out/dialogs-429cfc4f729e73ac)
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/prompt_anatomy.rs (target/debug/build/sx-shell/8ddda14275f49c1f/out/prompt_anatomy-8ddda14275f49c1f)
+test the_email_window_stacks_labelled_fields_as_the_old_app_does ... FAILED
+test the_output_text_is_inset_16_px_inside_the_body ... ok
+test the_error_window_has_the_head_message_row_and_details_box_of_the_old_app ... ok
+thread 'the_email_window_stacks_labelled_fields_as_the_old_app_does' (1533072) panicked at crates/shell/tests/prompt_anatomy.rs:433:5:
+the area is 566 wide
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test result: FAILED. 5 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+error: test failed, to rerun pass `-p sx-shell --test prompt_anatomy`
