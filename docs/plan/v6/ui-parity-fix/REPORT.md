@@ -613,4 +613,32 @@ Each row has the 32 px tile 17 px from the left and 15 px from the top, the 14 p
 **Measured** (`cargo xtask parity --ids s-pipe-04`, `logs/parity-13.txt`): `2  size ok, layout ok` (both themes; before: the window was a plain list, 360 px field, three buttons with notes, `layout differs`).
 Picture: `evidence/s-pipe-04.{dark,light}.jpg`. Only data differs: the unique name is "shot (2).png" in the real run, "shot (0).png" in the old picture, and the old path is `.../Screenshots/0000-00/shot.png`.
 
-**Verdict: S-01 PARTIAL (13 of the 17 ids rebuilt: `s-com-01..05`, `s-dest-03/04/06`, `s-new-10`, `s-pipe-04`, `s-upl-01/02/03`; 3 NOT STARTED: `s-pipe-05/06`, `s-new-06`; `s-upl-04` stays as it is). PASS: UI-S-01-00..13, UI-K-1-10/-11, UI-K-2-07/08 (no red run), UI-K-3-00..05 (05 no red run); `s-com-02`, `s-dest-04`, `s-dest-06`, `s-pipe-04` and `s-com-04` (light) layout ok, `s-dest-03` dark ok / light close, `s-com-03` and `s-com-05` close, `s-com-01`, `s-com-04` (dark) and `s-new-10` differ by text width.**
+### S-01 · `s-pipe-05` large file warning and `s-pipe-06` multi-file confirm
+
+**Criteria (`upload-confirm.tsx`, old pictures 440 x 260, measured by pixel scan of `docs/old_screenshot/s-pipe-05.dark.png`)**: tile 44 px at (20, 18) (amber warning / accent files), title 78 px from the left
+(331 px wide for "You are attempting to upload a large file."), grey size line under it (large file only; the multi-file head has the title alone, centred on the tile), the 16 px checkbox box at (20, 81) with its label
+47 px from the left, the footer band 59 px from y 201 with *Cancel* | *Continue* (large file) or *Upload* with the cloud-upload icon (multi-file), ending at x 420.
+
+**What changed (`features/domain/tasks/src/ui/render.rs`, `chrome.rs`, `upload_windows.rs`)**: `show_upload_confirm` is built on the tasks chrome (head, body, footer band) like `s-upl-01..03`; `get_confirm_icon`, `get_confirm_tone`,
+`get_confirm_ok_icon` pick the per-question tile and button glyph; `render_footer_button` is shared (`pub(super)`). Ids, answers, Esc and the "don't show again" rule are unchanged.
+**Head title (affects every window on the tasks chrome):** `render_head_text` drew the 18 px title with `RichText::strong()`, which is only a stronger colour (regular weight); it now uses the 600 weight of the kit font table (`.dlg-head .t { 18px / 600 }`)
+and `TITLE_TRACKING = -0.44` px per letter. Evidence: "You are attempting to upload a large file." measures 350.4 px at 18 px / 600 in the loaded font (scratch test, deleted) and 331 px in the old picture; the head column is 342 px wide, so without the tracking
+the title wraps to two lines (UI-S-01-14/15 red with `title middle y: 42.0, Electron 30`). -0.44 px is Apple's SF tracking for 18 pt (the old app is Chromium on macOS, which applies it; egui does not). **This is a hypothesis (the
+cause is not verified on another OS) and a decision the plan does not contain (K-6 only says "18/24 w600"): it is one constant, delete it to go back.** The prompt windows on `dialog_window` (`s-com-01`, `s-new-10`, ...) have the same width difference and are **not** changed.
+
+**Tests (`features/domain/tasks/tests/f3_window_layout.rs`)**
+| id | red | green |
+|---|---|---|
+| UI-S-01-14 large file: tile (20, 18), title 78 / middle 30, size line top 44, checkbox (20, 81) 16 x 16, label 47, footer bar 440 x 59, buttons top 214 ending at 420, "Continue" | `S-PIPE-05 differs from the Electron window in 13 places` (`logs/S-01-red-17.txt`); after the rebuild still 2 places (title wrapped: `middle y: 42.0, Electron 30`) | `f3_window_layout` 21 passed (`logs/S-01-green-17.txt`) |
+| UI-S-01-15 multi-file: tile, title alone (middle 40), checkbox, footer, "Upload" with an icon | `S-PIPE-06 differs ... in 11 places`; after the rebuild 1 place (`title middle y: 52.0, Electron 40`) | same run |
+- Break-it check: `TITLE_TRACKING` -0.44 -> 0.0 fails both tests (`logs/S-01-mutation-03.txt`: `S-PIPE-06 ... title middle y: 52.0, Electron 40`, `S-PIPE-05 ... middle y: 42.0, Electron 30`); restored, 21 passed.
+- Unit: `sx-feature-tasks --features ui` 262 passed, 0 failed (`logs/S-01-run-17.txt`). `cargo fmt --check`, `cargo xtask comments`, clippy `-D warnings` (tasks, desktop e2e) clean.
+- Real app: `pipeline_dialogs` 26 passed (`logs/S-01-e2e-run-18.txt`; includes both "don't show this message again" flows of the large-file and multi-file questions); `layout_parity` `s_pipe_05`, `s_pipe_06` (old driver's data: a 1.5 MB file with the
+  warning on, a folder of 11 files with the multi-upload warning on) pass (`logs/S-01-e2e-run-17.txt`).
+
+**Measured** (`cargo xtask parity --ids s-pipe-04,s-pipe-05,s-pipe-06,s-upl-01..04`, `logs/parity-15.txt`): `s-pipe-06` **ok both themes** (recall 94 %); `s-pipe-05` **differs** (dark precision 97.0 % / recall 88.5 %, light 95.0 % / 86.6 %; rows 3/3, all at offset 0).
+The picture shows the same layout; what differs is data: the old picture says "File size: 0.0 MB (warning limit: 0 MB)" and "upload 00 files", the real run says "1.5 MB (warning limit: 1 MB)" and "11 files" (the limit 0 is "warning off" in Rust, so the old
+state cannot be reached through the real flow; NOT VERIFIED whether equal digits would reach 90 %). The head title is the same width as the old one after the weight + tracking change (`evidence/s-pipe-05.light.jpg`). `s-pipe-04` stays ok (recall 91 %), `s-upl-01/02/03` stay ok, `s-upl-04` stays close.
+Pictures: `evidence/s-pipe-05.*.jpg`, `evidence/s-pipe-06.*.jpg`.
+
+**Verdict: S-01 PARTIAL (15 of the 17 ids rebuilt: `s-com-01..05`, `s-dest-03/04/06`, `s-new-10`, `s-pipe-04/05/06`, `s-upl-01/02/03`; 1 NOT STARTED: `s-new-06`; `s-upl-04` stays as it is). PASS: UI-S-01-00..15, UI-K-1-10/-11, UI-K-2-07/08 (no red run), UI-K-3-00..05 (05 no red run); `s-com-02`, `s-dest-04`, `s-dest-06`, `s-pipe-04`, `s-pipe-06` and `s-com-04` (light) layout ok, `s-dest-03` dark ok / light close, `s-com-03` and `s-com-05` close, `s-com-01`, `s-com-04` (dark), `s-new-10` and `s-pipe-05` differ (text width / data digits).**

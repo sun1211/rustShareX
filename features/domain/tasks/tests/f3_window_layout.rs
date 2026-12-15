@@ -34,9 +34,13 @@ use sx_feature_tasks::TASKS_EN;
 use sx_feature_tasks::model::{ResultInfo, TaskRecord, TaskState};
 use sx_feature_tasks::ui::after_upload::{AfterUploadState, AfterUploadView, show_after_upload, view_of};
 use sx_feature_tasks::ui::logic::{Destination, window_after_capture_flags};
-use sx_feature_tasks::ui::model::{AfterCaptureView, BeforeUploadView, FileExistsView, PreviewImage};
-use sx_feature_tasks::ui::render::{Draw, show_after_capture, show_before_upload, show_file_exists};
-use sx_feature_tasks::ui::state::{AfterCaptureState, BeforeUploadState, FileExistsState};
+use sx_feature_tasks::ui::model::{
+    AfterCaptureView, BeforeUploadView, FileExistsView, PreviewImage, UploadConfirmKind, UploadConfirmView,
+};
+use sx_feature_tasks::ui::render::{
+    Draw, show_after_capture, show_before_upload, show_file_exists, show_upload_confirm,
+};
+use sx_feature_tasks::ui::state::{AfterCaptureState, BeforeUploadState, ConfirmState, FileExistsState};
 use sx_feature_tasks::ui::upload_windows::{
     ClipboardContent, UrlPurpose, show_clipboard_upload, show_text_upload, show_url_upload,
 };
@@ -69,6 +73,7 @@ enum Scene {
     Clipboard(ClipboardContent),
     Url(UrlPurpose, String),
     Exists(FileExistsView, FileExistsState),
+    Confirm(UploadConfirmView, ConfirmState),
 }
 
 /// The scene, the translator and the shapes of the last frame.
@@ -224,6 +229,7 @@ fn open(scene: Scene, kind: ViewportKind) -> Harness<'static, Rig> {
                     }
                     Scene::Url(purpose, value) => drop(show_url_upload(&mut window, &draw, *purpose, value)),
                     Scene::Exists(view, state) => drop(show_file_exists(&mut window, &draw, view, state)),
+                    Scene::Confirm(view, state) => drop(show_upload_confirm(&mut window, &draw, view, state)),
                 }
                 // The shapes are handed over at the end of the pass, so read them before the frame ends
                 let layer = window.layer_id();
@@ -1254,4 +1260,109 @@ fn file_exists_breaks_a_long_path_at_the_edge_of_the_chip() {
         "the chip is {} high, not 58",
         chip.height()
     );
+}
+
+// ------------------------------------------------------------------------------------------------------ S-PIPE-05 / S-PIPE-06
+
+/// The footer buttons of the upload confirmation, measured in the old pictures (440 x 260): the band is 59 px from y 201, the buttons are 34 px high from y 214
+/// and the main one ends at x 420.
+fn check_confirm_footer(d: &mut Diff, h: &Harness<'static, Rig>) {
+    check_footer_bar(d, h, 440.0, 260.0);
+    check_footer_buttons(
+        d,
+        node(h, "s-pipe-confirm-cancel"),
+        node(h, "s-pipe-confirm-ok"),
+        214.0,
+        420.0,
+    );
+}
+
+/// The "Don't show this message again." row of the old pictures: the 16 px box at (20, 81) and the label 47 px from the left.
+fn check_confirm_checkbox(d: &mut Diff, h: &Harness<'static, Rig>) {
+    // The box: the painted 16 x 16 square near the top left of the body (the node of the row also holds the label)
+    let square = rect_where(h, |r| {
+        // About 16 x 16 and in the body's first row
+        (r.rect.size() - Vec2::splat(16.0)).abs().max_elem() <= 1.0
+            && r.rect.left() < 40.0
+            && r.rect.top() > 70.0
+    });
+    d.bounds("checkbox", square, [20.0, 81.0, 16.0, 16.0]);
+    let label = text_in(
+        h,
+        "Don't show this message again.",
+        Rect::from_min_max(Pos2::new(0.0, 70.0), Pos2::new(440.0, 110.0)),
+    );
+    d.place("checkbox label", label, &[(Part::Left, 47.0), (Part::MidY, 89.0)]);
+}
+
+/// Covers: [UI-S-01-14] S-PIPE-05 (`upload-confirm.tsx` large file, old picture 440 x 260): the amber tile at (20, 18), the 17 px title "You are attempting to upload a large file." 78 px from the left,
+/// the size line under it, the checkbox row at y 81 and the footer band with *Cancel* and *Continue* ending at x 420.
+#[test]
+fn large_file_confirm_has_the_head_the_checkbox_and_the_footer_of_the_old_window() {
+    // The data of the old picture: a size of 0.0 MB over a limit of 0 MB
+    let view = UploadConfirmView {
+        kind: UploadConfirmKind::LargeFile,
+        size_bytes: Some(0),
+        limit_mb: Some(0),
+        count: None,
+    };
+    let h = open(
+        Scene::Confirm(view, ConfirmState::default()),
+        ViewportKind::UploadConfirm,
+    );
+    let mut d = Diff::default();
+    // The head, the checkbox row and the footer, each compared with the old picture
+    let head = Head {
+        name: "large file",
+        tile_top: 18.0,
+        title: "You are attempting to upload a large file.",
+        subtitle: "File size: 0.0 MB (warning limit: 0 MB)",
+    };
+    check_head(&mut d, &h, &head);
+    check_confirm_checkbox(&mut d, &h);
+    check_confirm_footer(&mut d, &h);
+    d.holds(
+        "main button text",
+        text_in(
+            &h,
+            "Continue",
+            Rect::from_min_max(Pos2::new(300.0, 200.0), Pos2::new(440.0, 260.0)),
+        )
+        .is_some(),
+        || "the main button does not say Continue".into(),
+    );
+    d.finish("S-PIPE-05");
+}
+
+/// Covers: [UI-S-01-15] S-PIPE-06 (`upload-confirm.tsx` multi upload, old picture 440 x 260): the accent tile at (20, 18) and the title alone, centred on the tile (middle y 40);
+/// the checkbox row and the footer are where S-PIPE-05 has them; the main button says *Upload* and has the cloud-upload icon.
+#[test]
+fn multi_upload_confirm_has_a_head_without_a_subtitle_and_an_upload_button_with_its_icon() {
+    let view = UploadConfirmView {
+        kind: UploadConfirmKind::MultiUpload,
+        size_bytes: None,
+        limit_mb: None,
+        count: Some(11),
+    };
+    let h = open(
+        Scene::Confirm(view, ConfirmState::default()),
+        ViewportKind::UploadConfirm,
+    );
+    let mut d = Diff::default();
+    // The tile and the title; there is no subtitle line
+    d.at("head tile", head_tile(&h).map(|(t, _)| t), 20.0, 18.0);
+    let top_strip = Rect::from_min_max(Pos2::ZERO, Pos2::new(2000.0, 70.0));
+    d.place(
+        "title",
+        text_in(&h, "Are you sure you want to upload 11 files?", top_strip),
+        &[(Part::Left, 78.0), (Part::MidY, 40.0)],
+    );
+    check_confirm_checkbox(&mut d, &h);
+    check_confirm_footer(&mut d, &h);
+    d.holds(
+        "main button icon",
+        has_icon(&h, node(&h, "s-pipe-confirm-ok")),
+        || "the Upload button has no icon".into(),
+    );
+    d.finish("S-PIPE-06");
 }

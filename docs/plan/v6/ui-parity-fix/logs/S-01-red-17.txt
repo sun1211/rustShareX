@@ -1,0 +1,8 @@
+test large_file_confirm_has_the_head_the_checkbox_and_the_footer_of_the_old_window ... FAILED
+S-PIPE-06 differs from the Electron window in 11 places:
+checkbox: not found
+checkbox label: not found
+---- large_file_confirm_has_the_head_the_checkbox_and_the_footer_of_the_old_window stdout ----
+thread 'large_file_confirm_has_the_head_the_checkbox_and_the_footer_of_the_old_window' (1751625) panicked at features/domain/tasks/tests/f3_window_layout.rs:455:9:
+S-PIPE-05 differs from the Electron window in 13 places:
+checkbox: not found

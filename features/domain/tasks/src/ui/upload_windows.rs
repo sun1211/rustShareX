@@ -212,7 +212,7 @@ pub fn show_clipboard_upload(
 
 /// A footer button of 34 px: `(icon, primary, enabled)` are the glyph before the label, the accent fill and whether it reacts. Returns whether
 /// it was clicked.
-fn render_footer_button(
+pub(super) fn render_footer_button(
     row: &mut Ui,
     draw: &Draw<'_>,
     (id, label): (&str, &str),

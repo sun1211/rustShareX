@@ -1,0 +1,5 @@
+S-PIPE-06 differs from the Electron window in 1 places:
+title middle y: 52.0, Electron 40
+S-PIPE-05 differs from the Electron window in 2 places:
+title "You are attempting to upload a large file." middle y: 42.0, Electron 30
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 19 filtered out; finished in 0.02s

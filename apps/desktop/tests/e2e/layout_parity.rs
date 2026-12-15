@@ -345,6 +345,31 @@ fn open_file_exists(s: &mut Session) -> Result<Shot, String> {
     Ok(Shot::window("file-exists"))
 }
 
+/// The upload confirmation of the old pictures (S-PIPE-05, S-PIPE-06): `settings` switch the warning on, `target` is uploaded with `FileUpload`.
+fn open_upload_confirm(
+    s: &mut Session,
+    settings: &[(&str, Value)],
+    target: &std::path::Path,
+) -> Result<Shot, String> {
+    // 1. The warning is on (the old driver's `set_setting`)
+    sx_e2e_client::service_hosts::set_application(&mut s.client, settings)?;
+    // 2. The upload of the file or folder stops at the question
+    sx_e2e_client::upload_suites::trigger_job_on_file(&mut s.client, "FileUpload", target)?;
+    wait_for_dialog(&mut s.client, "upload-confirm", "s-pipe-confirm-ok")?;
+    wait_drawn(s, "upload-confirm")?;
+    Ok(Shot::window("upload-confirm"))
+}
+
+/// A file of `size` bytes in the session's input folder.
+fn write_input(s: &Session, name: &str, size: usize) -> Result<PathBuf, String> {
+    // The folder, then the file of zeros in it
+    let dir = s.personal_folder.join("e2e-input");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let file = dir.join(name);
+    std::fs::write(&file, vec![0u8; size]).map_err(|e| e.to_string())?;
+    Ok(file)
+}
+
 /// The message box of the old picture (S-COM-01): "Do you want to add this custom uploader?" with Yes, No and Cancel.
 fn open_message_box(s: &mut Session) -> Result<Shot, String> {
     let payload = json!({
@@ -859,6 +884,20 @@ states! {
     (s_tool_01, "s-tool-01", Plain, |s| open_job(s, "ImageCombiner", "image-combiner")),
     (s_upl_04, "s-upl-04", Plain, |s| open_job(s, "UploadText", "text-upload")),
     (s_pipe_04, "s-pipe-04", Mock, open_file_exists),
+    (s_pipe_05, "s-pipe-05", Mock, |s| {
+        // The old driver's 1.5 MB file with the large-file warning on
+        let file = write_input(s, "big.bin", 1_500_000)?;
+        open_upload_confirm(s, &[("ShowLargeFileSizeWarning", json!(1))], &file)
+    }),
+    (s_pipe_06, "s-pipe-06", Mock, |s| {
+        // The old driver's folder of 11 small files with the multi-upload warning on
+        let dir = s.personal_folder.join("e2e-input").join("many");
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        for i in 0..11 {
+            std::fs::write(dir.join(format!("f{i}.txt")), "x".repeat(10 + i)).map_err(|e| e.to_string())?;
+        }
+        open_upload_confirm(s, &[("ShowMultiUploadWarning", json!(true))], &dir)
+    }),
     (s_upl_01, "s-upl-01", Mock, |s| {
         open_manual_upload(s, "hello clipboard", ("ClipboardUploadWithContentViewer", "clipboard-upload", "s-upl-clipboard-upload"))
     }),

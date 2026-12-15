@@ -1,0 +1,3 @@
+test don_t_show_this_message_again_continue_uploads_and_turns_the_warning_off_threshold_0_saved ... ok
+test don_t_show_this_message_again_upload_sends_every_file_and_turns_the_warning_off_saved ... ok
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 154.10s

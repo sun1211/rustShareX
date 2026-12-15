@@ -4,7 +4,7 @@
 //! branch here is one `render_*` call.
 
 use super::chrome::{
-    BODY_BOTTOM, BODY_GAP, BODY_TOP, HeadSpec, MARGIN, Panes, Tone, get_panes, get_size_label,
+    BODY_BOTTOM, BODY_GAP, BODY_TOP, HeadSpec, MARGIN, Panes, Tone, get_foot, get_panes, get_size_label,
     render_divider, render_dlg_foot, render_dlg_head, render_in, render_size_badge, render_surface,
 };
 use super::events::{Answer, copy_only};
@@ -17,6 +17,7 @@ use super::model::{
     PreviewImage, UploadConfirmKind, UploadConfirmView,
 };
 use super::state::{AfterCaptureState, BeforeUploadState, ConfirmState, EffectsState, FileExistsState};
+use super::upload_windows::render_footer_button;
 use egui::{Align, Key, Layout, Pos2, Rect, RichText, Ui, UiBuilder, Vec2};
 use sx_contracts::flags::{AFTER_CAPTURE_NAMES, AFTER_UPLOAD_NAMES};
 use sx_contracts::message::MessageArg;
@@ -1212,14 +1213,15 @@ fn confirm_ok_key(kind: UploadConfirmKind) -> &'static str {
     }
 }
 
-/// Draws an upload confirmation: the question, "don't show again", proceed and cancel.
+/// Draws an upload confirmation as the old window: the head (the question, and the size line of the large-file warning), the "don't show again"
+/// box and the footer band with *Cancel* and the main button.
 pub fn show_upload_confirm(
     ui: &mut Ui,
     draw: &Draw<'_>,
     view: &UploadConfirmView,
     state: &mut ConfirmState,
 ) -> Option<Answer> {
-    // Steps: mark the window's root, build the widgets in order and collect their answers
+    // Steps: mark the window's root, the head, the body in its rectangle, then the footer bar at the bottom
     // The root marker of the window (S-PIPE-05, also the multi-file question S-PIPE-06), so a test can tell it is on screen
     a11y::describe_unnamed_ui(
         ui,
@@ -1228,41 +1230,84 @@ pub fn show_upload_confirm(
     );
     let escape = escape_answer(ui);
     let (message, extra) = confirm_texts(draw.i18n, view);
-    ui.label(RichText::new(message).color(draw.theme.palette().text));
-    extra.iter().for_each(|line| render_note(ui, draw, line));
-    toggle(
-        ui,
-        draw.theme,
-        &wid("confirm", &["dontshow"]),
-        &draw.i18n.tr("pipe.confirm.dont.show"),
-        &mut state.dont_show,
-        ToggleKind::Checkbox,
-        true,
+    let window = ui.max_rect();
+    let bar = get_foot(window);
+    let head = HeadSpec {
+        icon: get_confirm_icon(view.kind),
+        tone: get_confirm_tone(view.kind),
+        title: &message,
+        subtitle: extra.as_deref().unwrap_or(""),
+        mono: false,
+        panel: false,
+    };
+    let bottom = render_dlg_head(ui, draw, window, &head);
+    let body = Rect::from_min_max(
+        Pos2::new(window.left() + MARGIN, bottom + BODY_TOP),
+        Pos2::new(window.right() - MARGIN, bar.top() - BODY_BOTTOM),
     );
+    render_in(ui, body, "confirm-body", |ui| {
+        toggle(
+            ui,
+            draw.theme,
+            &wid("confirm", &["dontshow"]),
+            &draw.i18n.tr("pipe.confirm.dont.show"),
+            &mut state.dont_show,
+            ToggleKind::Checkbox,
+            true,
+        );
+    });
     let dont_show_again = state.dont_show;
-    let ok = render_answer_button(
-        ui,
-        draw,
-        &wid("confirm", &["ok"]),
-        &draw.i18n.tr(confirm_ok_key(view.kind)),
-        true,
-        true,
-        Answer::Confirm {
-            proceed: true,
-            dont_show_again,
-        },
-    );
-    let cancel = render_answer_button(
-        ui,
-        draw,
-        &wid("confirm", &["cancel"]),
-        &draw.i18n.tr("pipe.cancel"),
-        false,
-        true,
-        Answer::Confirm {
-            proceed: false,
-            dont_show_again,
-        },
-    );
-    first_answer(vec![escape, ok, cancel])
+    // The answers carry the box as it is when the button is pressed
+    let answer = |proceed: bool| Answer::Confirm {
+        proceed,
+        dont_show_again,
+    };
+    let (cancel, ok) = render_dlg_foot(ui, draw, bar, |row| {
+        // Right to left: the main button is the right-most
+        let ok = render_footer_button(
+            row,
+            draw,
+            (&wid("confirm", &["ok"]), &draw.i18n.tr(confirm_ok_key(view.kind))),
+            (get_confirm_ok_icon(view.kind), true, true),
+        );
+        let cancel = render_footer_button(
+            row,
+            draw,
+            (&wid("confirm", &["cancel"]), &draw.i18n.tr("pipe.cancel")),
+            (None, false, true),
+        );
+        (cancel, ok)
+    });
+    first_answer(vec![
+        escape,
+        ok.then(|| answer(true)),
+        cancel.then(|| answer(false)),
+    ])
+}
+
+/// The glyph of the head's tile: a warning for the large file, the files for the multi-file question.
+fn get_confirm_icon(kind: UploadConfirmKind) -> Icon {
+    // One glyph per question
+    match kind {
+        UploadConfirmKind::LargeFile => Icon::TriangleAlert,
+        UploadConfirmKind::MultiUpload => Icon::Files,
+    }
+}
+
+/// The tint of the head's tile: the warning colour for the large file, the accent for the multi-file question.
+fn get_confirm_tone(kind: UploadConfirmKind) -> Tone {
+    // One tint per question
+    match kind {
+        UploadConfirmKind::LargeFile => Tone::Warning,
+        UploadConfirmKind::MultiUpload => Tone::Accent,
+    }
+}
+
+/// The glyph of the main button: the multi-file question's *Upload* has the cloud-upload icon, *Continue* has none.
+fn get_confirm_ok_icon(kind: UploadConfirmKind) -> Option<Icon> {
+    // Only the multi-file question has one
+    match kind {
+        UploadConfirmKind::LargeFile => None,
+        UploadConfirmKind::MultiUpload => Some(Icon::CloudUpload),
+    }
 }

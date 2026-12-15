@@ -27,10 +27,13 @@ const HEAD_TOP: f32 = 18.0;
 const TILE: f32 = 44.0;
 /// The space between the tile and the text (`.dlg-head { gap: 14px }`).
 const TILE_GAP: f32 = 14.0;
-/// The line box of the head's title (`.dlg-head .t { line-height: 24px }`).
+/// The line box of the head's title (`.dlg-head .t { font: 18px / 600; line-height: 24px }`; `RichText::strong` is only a stronger colour, so the weight comes from the font table).
 const TITLE_LINE: f32 = 24.0;
 /// The space between the title and the subtitle (`.dlg-head .s { margin-top: 2px }`).
 const SUBTITLE_GAP: f32 = 2.0;
+/// The space the old app's 18 px head title loses between two letters: macOS sets SF text at 18 px with -0.44 px of tracking, which egui's loaded
+/// font file does not apply. Measured: "You are attempting to upload a large file." is 331 px wide in the old picture (`s-pipe-05`) and 350 px here without it.
+const TITLE_TRACKING: f32 = -0.44;
 /// The line box of a subtitle in the proportional font.
 const SUBTITLE_LINE: f32 = 18.0;
 /// The line box of a subtitle in the monospace font (an inline `.mono` run is taller than its line).
@@ -262,8 +265,8 @@ fn render_head_text(ui: &mut Ui, draw: &Draw<'_>, text: Rect, spec: &HeadSpec<'_
     column.add(
         Label::new(
             RichText::new(spec.title)
-                .size(18.0)
-                .strong()
+                .font(sx_ui_kit::fonts::font(18.0, 600))
+                .extra_letter_spacing(TITLE_TRACKING)
                 .line_height(Some(TITLE_LINE))
                 .color(p.text),
         )
