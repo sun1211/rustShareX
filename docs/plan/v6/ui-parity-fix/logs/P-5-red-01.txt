@@ -1,0 +1,9 @@
+test ui_p_5_01_the_prompt_hooks_open_the_select_and_error_dialogs_and_return_the_answer ... FAILED
+
+--
+thread 'ui_p_5_01_the_prompt_hooks_open_the_select_and_error_dialogs_and_return_the_answer' (1169116) panicked at apps/desktop/tests/e2e/layout_parity.rs:999:10:
+prompts.select: "unknown method prompts.select"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 88 filtered out; finished in 0.63s
+

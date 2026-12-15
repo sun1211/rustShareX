@@ -967,7 +967,80 @@ fn ui_p_3_05_the_response_window_shows_the_link_of_the_finished_upload() {
     // The window's title and the link of the upload that finished
     assert!(texts.iter().any(|t| t == "Upload response"), "texts: {texts:?}");
     let link = format!("{host}/i/shot.png");
-    assert!(texts.iter().any(|t| *t == link), "no `{link}` in {texts:?}");
+    assert!(texts.contains(&link), "no `{link}` in {texts:?}");
+}
+
+/// Waits until `prompts.result {id}` says the asked prompt was answered, and returns the answer.
+fn prompt_answer(s: &mut Session, id: &Value) -> Result<Value, String> {
+    wait_for(Duration::from_secs(10), "the prompt's answer", || {
+        let reply = s.client.call("prompts.result", json!({ "id": id })).ok()?;
+        // Not answered yet: the reply says so
+        (reply["done"] == true).then(|| reply["answer"].clone())
+    })
+}
+
+/// Covers: [UI-P-5-01] The prompt hooks reach the two dialogs nothing in the product asks yet: `prompts.select` opens the select
+/// dialog (root `s-com-05`) and its option buttons answer the chosen id, Esc answers "dismissed"; `prompts.error` opens the error
+/// window (root `s-com-04`) and its Continue button answers `Continue`. `prompts.result` says "not yet" until then.
+#[test]
+fn ui_p_5_01_the_prompt_hooks_open_the_select_and_error_dialogs_and_return_the_answer() {
+    let mut s = Session::start(&options(Launch::Plain)).expect("the app starts");
+    when_idle(&mut s.client).expect("the app is idle");
+    let options = json!([
+        { "id": "a", "label": "Alpha" }, { "id": "b", "label": "Beta" }, { "id": "c", "label": "Gamma" },
+    ]);
+    // 1. The select dialog: open, unanswered, then option 2 answers `b`
+    let ask = s
+        .client
+        .call(
+            "prompts.select",
+            json!({ "title": "Choose a preset", "message": "Pick one.", "options": options }),
+        )
+        .expect("prompts.select");
+    let id = ask["id"].clone();
+    wait_id(&mut s, "dialog", "s-com-05").expect("the select dialog opens");
+    let waiting = s
+        .client
+        .call("prompts.result", json!({ "id": id }))
+        .expect("prompts.result");
+    assert_eq!(waiting["done"], false, "answered before a click");
+    click_in(&mut s, "dialog", "s-com-05-opt-1").expect("the option click");
+    assert_eq!(
+        prompt_answer(&mut s, &id).expect("an answer"),
+        json!({ "selected": "b" })
+    );
+    // 2. The same dialog dismissed with Esc answers no id
+    let ask = s
+        .client
+        .call(
+            "prompts.select",
+            json!({ "title": "Choose a preset", "options": options }),
+        )
+        .expect("prompts.select");
+    let id = ask["id"].clone();
+    wait_id(&mut s, "dialog", "s-com-05").expect("the select dialog opens again");
+    s.client
+        .call("ui.key", json!({ "key": "Escape", "viewport": "dialog" }))
+        .expect("Esc");
+    assert_eq!(
+        prompt_answer(&mut s, &id).expect("an answer"),
+        json!({ "selected": null })
+    );
+    // 3. The error window and its Continue button
+    let ask = s
+        .client
+        .call(
+            "prompts.error",
+            json!({ "message": "Something broke", "details": "at line 1", "unhandled": true,
+                    "can_send_bug_report": true, "has_log_file": true }),
+        )
+        .expect("prompts.error");
+    let id = ask["id"].clone();
+    wait_id(&mut s, "dialog", "s-com-04").expect("the error window opens");
+    click_in(&mut s, "dialog", "s-com-04-continue").expect("the Continue click");
+    let answer = prompt_answer(&mut s, &id).expect("an answer");
+    s.close();
+    assert_eq!(answer, json!({ "action": "Continue" }));
 }
 
 /// The windows whose pictures the review could not trust (wallpaper or other apps in them): viewport, and the command that

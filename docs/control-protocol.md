@@ -71,6 +71,9 @@ the shell launcher and the sound player:
 | `platform.fake.hotkeys.press` | `{accelerator}` | `{pressed}` presses the registered accelerator (false when none matches) |
 | `app.windowshot` | `{viewport, path?}` | `{width, height, scale, outer, png}`: the picture of a secondary window (the main window uses `ui.screenshot`); `scale` is the window's pixels per point; `outer` is `[x, y, width, height]`, the whole window (title bar included) on the screen in points |
 | `app.reset` | `{}` | `"reset"`; clears the three recorders |
+| `prompts.select` | `{title, message?, options: [{id, label}]}` | `{id}`: opens the select dialog (S-COM-05) as a product prompt would; test hook, nothing in the product asks it yet |
+| `prompts.error` | `{message, details?, unhandled?, can_send_bug_report?, has_log_file?}` | `{id}`: opens the error window (S-COM-04); test hook |
+| `prompts.result` | `{id}` of one of the two above | `{done, answer}`: `answer` is `{selected: <option id or null>}` for a select and `{action: "Continue"\|"Quit"\|"Ok"\|"OpenLog"\|"SendBugReport"}` for an error window, null until answered |
 
 Other `platform.fake.*` methods are not built yet and reply `error: "unsupported: …"`, never a silent success; they
 need the fakes behind the `SHAREX_E2E_*` switches, which the cards that own them add (`apps/desktop/src/e2e_fakes.rs`).

@@ -1,0 +1,4 @@
+test ui_p_5_01_the_prompt_hooks_open_the_select_and_error_dialogs_and_return_the_answer ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 88 filtered out; finished in 1.83s
+

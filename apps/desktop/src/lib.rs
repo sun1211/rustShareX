@@ -654,6 +654,11 @@ fn show(
             // A test can ask the same questions through the control channel (the mock host has no FTPS or SFTP server)
             #[cfg(feature = "e2e")]
             e2e::register_upload_dialogs(Arc::clone(&upload_dialogs));
+            // The same for the dialogs no product flow asks yet (select box, error window)
+            #[cfg(feature = "e2e")]
+            let prompt_hook = Arc::new(e2e::PromptHook::default());
+            #[cfg(feature = "e2e")]
+            e2e::register_prompt_hook(Arc::clone(&prompt_hook));
             // Step 12: the control channel, only in an e2e build and only when both variables are set
             #[cfg(feature = "e2e")]
             e2e::register_editor(editor.clone());
@@ -686,6 +691,8 @@ fn show(
                 app.show_error_box(message);
             }
             app.set_upload_dialogs(upload_host::DialogPump::new(upload_dialogs));
+            #[cfg(feature = "e2e")]
+            app.set_e2e_prompts(e2e::PromptPump::new(prompt_hook));
             // `-ImageEffect <file.sxie>` imports through the same package reader as the image effects window
             app.set_effect_imports(effect_import::EffectImports::new(
                 sx_feature_effects::service::EffectsFiles::new(

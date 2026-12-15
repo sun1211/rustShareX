@@ -201,3 +201,31 @@ differs` (`logs/P-4-parity-ids.txt`).
   back. Command: `cargo xtask e2e --suite layout_parity && cargo xtask parity`.
 
 **Verdict: PARTIAL.** Group A: 9 of 11 rows DONE (2 moved to F-1 / S-11 with the reason above). Group B/C: 6 resizes DONE, 5 listed with a reason.
+
+---
+
+## P-5 · Hooks to reach states (first part: the prompt hooks)
+
+**Criteria (plan P-5, row "prompts")**: a control-channel call opens the select dialog and the error window and returns what the
+user answered, so the e2e suite can open `s-com-05` and `s-com-04` (they have no other opener).
+
+**What was added** (`apps/desktop/src/e2e.rs`, `app.rs`, `lib.rs`, rows in `docs/control-protocol.md`; e2e feature only):
+- `prompts.select {title, message?, options:[{id,label}]}` opens the select dialog; `prompts.error {message, details?, unhandled?,
+  can_send_bug_report?, has_log_file?}` opens the error window; `prompts.result {id}` returns `{done, answer}`
+  (`{"selected": id|null}` for a select, `{"action": "Continue"|…}` for an error).
+- The hook is a `PromptHook` shared with the app and a `PromptPump` the frame loop runs: the same path the real shell uses
+  (`Shell::prompt`), so the window that opens is the real window.
+
+**Test** `ui_p_5_01_the_prompt_hooks_open_the_select_and_error_dialogs_and_return_the_answer` (spec: the plan's P-5 row):
+select opens root `s-com-05` in viewport `dialog`; clicking `s-com-05-opt-1` gives `{"selected":"b"}`; Escape gives
+`{"selected":null}`; the error window opens root `s-com-04` and `s-com-04-continue` gives `{"action":"Continue"}`.
+- Red first (`logs/P-5-red-01.txt`): `prompts.select: "unknown method prompts.select"`.
+- Green (`logs/P-5-green-01.txt`): `test … ok`, `test result: ok. 1 passed; 0 failed`.
+- `cargo xtask comments` ok, `cargo clippy -p sharex-desktop --all-targets --features e2e -- -D warnings` clean and without the e2e
+  feature clean.
+
+**Not done (still P-5)**: `SHAREX_E2E_FAKE_UPDATE/CLOCK/SCROLL` consumption (with F-3), editor `bb-print` (F-4), scroll-border opener,
+pin-onto-display hook (F-15), `noffmpeg` launch (S-11), fake-devices-empty hook (`s-rec-03`).
+
+**Verdict: PARTIAL.** The prompt hooks are DONE and tested; 6 other rows of the P-5 table are NOT STARTED.
+

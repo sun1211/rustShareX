@@ -15,7 +15,7 @@ Logs of the real command output are in `logs/`. Before/after side-by-side pictur
 | P-2 reliable window pictures, element crops (D7) | PARTIAL | mechanism DONE (`REPORT.md` §P-2, `logs/P-2-*.txt`). Open: pictures of the 18 element + 5 not-captured states need P-3 openers and P-5 hooks. Display is now 1 x 1080x1920: wide-window sizes NOT VERIFIED |
 | P-3 same state as the old picture (openers) | PARTIAL | 12 of 18 rows DONE, `s-set-01-theme` BLOCKED (owner decision), 5 rows wait for F-1/F-11/P-5 (`REPORT.md` §P-3) |
 | P-4 window sizes (groups A, B, C) | PARTIAL | group A 9 of 11 DONE (select dialog -> F-1, ffmpeg-missing -> S-11); group B/C 6 resizes DONE; wide windows NOT VERIFIED on a 1080x1920 display (`REPORT.md` §P-4) |
-| P-5 hooks to reach states | NOT STARTED | |
+| P-5 hooks to reach states | PARTIAL | prompt hooks (`prompts.select/error/result`) DONE with test UI-P-5-01 red -> green (`REPORT.md` §P-5, `logs/P-5-*.txt`); the other 6 rows NOT STARTED |
 | K-1 window dialog frame | NOT STARTED | |
 | K-2 buttons | NOT STARTED | |
 | K-3 fields and form rows | NOT STARTED | |

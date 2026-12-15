@@ -448,6 +448,175 @@ fn upload_dialogs_extension(dialogs: Arc<crate::upload_host::UploadDialogs>) -> 
     })
 }
 
+/// The prompts a test asked for through the control channel and what the user answered, shared by the control thread (which asks)
+/// and the UI thread (which shows them): `prompts.select` and `prompts.error` open dialogs that no product flow asks yet.
+#[derive(Default)]
+pub struct PromptHook {
+    /// The asked prompts the UI thread has not shown yet, with the slot of their answer.
+    asked: std::sync::Mutex<Vec<(usize, sx_shell::prompts::PromptKind)>>,
+    /// One slot per asked prompt: `None` while it waits, the answer once it was given.
+    answers: std::sync::Mutex<Vec<Option<Value>>>,
+}
+
+impl PromptHook {
+    /// Queues a prompt and returns the slot its answer will be in.
+    fn ask(&self, kind: sx_shell::prompts::PromptKind) -> usize {
+        // The slot exists before the prompt is shown, so a result can be asked at once
+        let mut answers = self
+            .answers
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        answers.push(None);
+        let slot = answers.len() - 1;
+        self.asked
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push((slot, kind));
+        slot
+    }
+}
+
+/// The UI thread's half of [`PromptHook`]: shows what was asked and hands the answers back; run once per frame.
+pub struct PromptPump {
+    hook: Arc<PromptHook>,
+    /// The prompts on screen with the slot of their answer.
+    shown: Vec<(usize, sx_shell::prompts::PromptId)>,
+}
+
+impl PromptPump {
+    /// The pump of `hook`.
+    pub fn new(hook: Arc<PromptHook>) -> Self {
+        Self {
+            hook,
+            shown: Vec::new(),
+        }
+    }
+
+    /// Shows the prompts that arrived and stores the answers of the ones the user answered.
+    pub fn pump(&mut self, shell: &mut sx_shell::Shell) {
+        use sx_shell::prompts::PromptAnswer;
+        // 1. Each new prompt goes to the shell's dialog window, in the order it was asked
+        let asked = std::mem::take(
+            &mut *self
+                .hook
+                .asked
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        );
+        // Each asked prompt is queued in the shell and remembered with its slot
+        for (slot, kind) in asked {
+            self.shown.push((slot, shell.prompt(kind)));
+        }
+        // 2. Each answered prompt leaves its answer in its slot; the others stay on screen
+        let on_screen = std::mem::take(&mut self.shown);
+        // Each prompt on screen is asked once whether the user answered it
+        for (slot, id) in on_screen {
+            // Not answered yet: the window is still open
+            let Some(answer) = shell.take_answer(id) else {
+                self.shown.push((slot, id));
+                continue;
+            };
+            let mut answers = self
+                .hook
+                .answers
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            // Only the answers of the two asked kinds are told; any other kind is not asked through this hook
+            answers[slot] = Some(match answer {
+                PromptAnswer::Select(chosen) => json!({ "selected": chosen }),
+                PromptAnswer::Error(action) => json!({ "action": format!("{action:?}") }),
+                // The other kinds are not asked through this hook
+                PromptAnswer::Message(_)
+                | PromptAnswer::Input(_)
+                | PromptAnswer::Output
+                | PromptAnswer::ParserSelect(_)
+                | PromptAnswer::Email(_)
+                | PromptAnswer::Youtube(_)
+                | PromptAnswer::ServerTrust(_) => json!({ "other": true }),
+            });
+        }
+    }
+}
+
+/// The prompt hook of this process, set once when the app is composed.
+static PROMPTS: OnceLock<Arc<PromptHook>> = OnceLock::new();
+
+/// Registers the prompt hook for `prompts.select`, `prompts.error` and `prompts.result`.
+pub fn register_prompt_hook(hook: Arc<PromptHook>) {
+    // A second registration is ignored: the first hook is the one in use
+    let _ = PROMPTS.set(hook);
+}
+
+/// A text member of `params`, `None` when it is missing or not text.
+fn text_param(params: &Value, key: &str) -> Option<String> {
+    params[key].as_str().map(str::to_owned)
+}
+
+/// The `prompts.*` methods (test hooks, no `$TS` counterpart beyond `test-api.ts` "shows a generic dialog with a fixed payload"):
+/// `prompts.select {title, message?, options: [{id, label}]}` and `prompts.error {message, details?, unhandled?,
+/// can_send_bug_report?, has_log_file?}` open the dialog and answer `{id}` at once; `prompts.result {id}` answers
+/// `{done, answer}` (`{selected}` for a select, `{action}` for an error window; `answer` is null until it was answered).
+fn prompts_extension(hook: Arc<PromptHook>) -> Extension {
+    use sx_shell::prompts::{ErrorWindowRequest, PromptKind, SelectBoxOption, SelectBoxRequest};
+    // One arm per method of this extension; every other method belongs to the other extensions
+    Arc::new(move |method, params| match method {
+        "prompts.select" => {
+            // The options keep their order; an option needs both its id and its text
+            let options: Option<Vec<SelectBoxOption>> = params["options"].as_array().map(|list| {
+                list.iter()
+                    .filter_map(|o| {
+                        Some(SelectBoxOption {
+                            id: text_param(o, "id")?,
+                            label: text_param(o, "label")?,
+                        })
+                    })
+                    .collect()
+            });
+            // A request without a title or options is the caller's mistake
+            let (Some(title), Some(options)) = (text_param(params, "title"), options) else {
+                // Stop here: nothing is asked
+                return Some(Err("`prompts.select` needs `title` and `options`".to_owned()));
+            };
+            let kind = PromptKind::Select(SelectBoxRequest {
+                title,
+                message: text_param(params, "message"),
+                options,
+            });
+            Some(Ok(json!({ "id": hook.ask(kind) })))
+        }
+        "prompts.error" => {
+            // The message is the one required member
+            let Some(message) = text_param(params, "message") else {
+                // Stop here: nothing is asked
+                return Some(Err("`prompts.error` needs `message`".to_owned()));
+            };
+            let flag = |key: &str, default: bool| params[key].as_bool().unwrap_or(default);
+            let kind = PromptKind::Error(ErrorWindowRequest {
+                message,
+                details: text_param(params, "details").unwrap_or_default(),
+                unhandled: flag("unhandled", true),
+                can_send_bug_report: flag("can_send_bug_report", false),
+                has_log_file: flag("has_log_file", false),
+            });
+            Some(Ok(json!({ "id": hook.ask(kind) })))
+        }
+        "prompts.result" => {
+            let id = params["id"].as_u64().and_then(|i| usize::try_from(i).ok());
+            let answers = hook
+                .answers
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            // An unknown id is the caller's mistake; a waiting prompt is not done yet
+            match id.and_then(|i| answers.get(i)) {
+                None => Some(Err("unknown prompt id".to_owned())),
+                Some(None) => Some(Ok(json!({ "done": false, "answer": null }))),
+                Some(Some(answer)) => Some(Ok(json!({ "done": true, "answer": answer }))),
+            }
+        }
+        _ => None,
+    })
+}
+
 /// The pin hub of this process, set once when the app is composed.
 static PIN: OnceLock<sx_feature_pin::PinHub> = OnceLock::new();
 
@@ -916,6 +1085,11 @@ pub fn start(
     // The uploaders' questions can be asked by a test when the app registered its window host
     let extension = match UPLOAD_DIALOGS.get() {
         Some(dialogs) => chain(extension, upload_dialogs_extension(Arc::clone(dialogs))),
+        None => extension,
+    };
+    // The prompt hook joins when the app registered it
+    let extension = match PROMPTS.get() {
+        Some(hook) => chain(extension, prompts_extension(Arc::clone(hook))),
         None => extension,
     };
     // The pin probe joins when the app registered its hub

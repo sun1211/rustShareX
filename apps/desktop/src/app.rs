@@ -890,6 +890,9 @@ pub struct DesktopApp {
     effect_imports: Option<crate::effect_import::EffectImports>,
     // The questions uploaders ask (email, YouTube, server trust, a custom uploader's select); absent until the app wires it
     upload_dialogs: Option<crate::upload_host::DialogPump>,
+    // The prompts a test asked for through the control channel (the e2e build only)
+    #[cfg(feature = "e2e")]
+    e2e_prompts: Option<crate::e2e::PromptPump>,
     // The shell jobs the kernel queued for this thread, and the recorder an exit has to ask about
     shell_jobs: Option<crate::shell_jobs::ShellJobs>,
     recorder: Option<Arc<sx_feature_recording::hub::RecorderHub>>,
@@ -922,6 +925,8 @@ impl DesktopApp {
             // Without a tray the window is the only way in, so a silent start keeps it
             hide_after_first_frame: silent && has_host,
             frame_hooks: Vec::new(),
+            #[cfg(feature = "e2e")]
+            e2e_prompts: None,
             tray_rows: TrayRows::default(),
             picks: TrayPicks::default(),
             app_menus: NativeAppMenus::new(),
@@ -1103,6 +1108,12 @@ impl DesktopApp {
     /// Connects the questions the uploaders ask: each is shown in the dialog window and its answer goes back to the upload.
     pub fn set_upload_dialogs(&mut self, pump: crate::upload_host::DialogPump) {
         self.upload_dialogs = Some(pump);
+    }
+
+    /// Connects the prompts a test asks through the control channel (`prompts.select`, `prompts.error`).
+    #[cfg(feature = "e2e")]
+    pub fn set_e2e_prompts(&mut self, pump: crate::e2e::PromptPump) {
+        self.e2e_prompts = Some(pump);
     }
 
     /// The observer the app keeps current with the tray rows and the icon state (the e2e build reads it).
@@ -1775,6 +1786,11 @@ impl eframe::App for DesktopApp {
         }
         // The uploaders' questions are shown and answered here, on the UI thread; the uploads wait on their own threads
         if let Some(pump) = &mut self.upload_dialogs {
+            pump.pump(&mut self.shell);
+        }
+        #[cfg(feature = "e2e")]
+        // The prompts a test asked for are shown and answered here too
+        if let Some(pump) = &mut self.e2e_prompts {
             pump.pump(&mut self.shell);
         }
         // Hooks see the state after this frame's pump
