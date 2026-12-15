@@ -70,8 +70,8 @@
     "id": "s-com-05",
     "kind": "dialog",
     "ts_open": "`askDialog(select-box)` with three options.",
-    "capture": false,
-    "rust_open": "`upload.dialog.ask {kind: parser-select}` opens it; opener not written"
+    "capture": true,
+    "rust_open": "`prompts.select` (P-5 hook) with the title \"Choose a preset\", the message \"Which one should be used?\" and the options Alpha, Beta, Gamma (`open_select_dialog`)"
   },
   {
     "id": "s-com-06",

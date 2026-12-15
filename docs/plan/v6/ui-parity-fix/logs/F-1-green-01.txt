@@ -1,0 +1,5 @@
+test ui_f_1_01_the_select_dialog_has_a_head_and_full_width_option_buttons ... ok
+test ui_p_5_01_the_prompt_hooks_open_the_select_and_error_dialogs_and_return_the_answer ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 88 filtered out; finished in 2.81s
+

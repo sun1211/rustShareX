@@ -8,6 +8,7 @@ use super::overlay_card::{
     BODY_MIN, OverlayCardSpec, TileTone, get_foot_height, get_head_height, render_body, render_foot,
     render_head,
 };
+use crate::a11y;
 use crate::icons::Icon;
 use crate::theme::Theme;
 use egui::{Id, Ui, Vec2, accesskit};
@@ -27,6 +28,8 @@ pub struct DialogWindowSpec<'a> {
     pub tone: TileTone,
     /// Whether Escape cancels.
     pub dismissable: bool,
+    /// Whether the footer band is drawn; the select box has none, its options are in the body.
+    pub footer: bool,
 }
 
 /// What one pass of a dialog window produced.
@@ -34,10 +37,16 @@ pub struct DialogWindowSpec<'a> {
 pub struct DialogWindowOutcome<B, F> {
     /// What the body returned.
     pub body: B,
-    /// What the footer returned.
-    pub foot: F,
+    /// What the footer returned; `None` for a dialog without one.
+    pub foot: Option<F>,
     /// Escape asked to cancel.
     pub cancelled: bool,
+}
+
+/// The height the footer takes: nothing for a dialog without one.
+fn get_footer_height(footer: bool) -> f32 {
+    // The select box has no band under its options
+    if footer { get_foot_height() } else { 0.0 }
 }
 
 /// Draws the dialog in the window `ui` fills: the head, the body (`body`) and the footer (`foot`, laid out right to left, see
@@ -72,10 +81,15 @@ pub fn dialog_window<B, F>(
         // The head, the body and the footer touch each other: they pad themselves
         ui.spacing_mut().item_spacing = Vec2::ZERO;
         render_head(ui, theme, &head, width);
-        // The body takes what the head and the footer leave
-        let room = (height - get_head_height() - get_foot_height()).max(BODY_MIN);
+        // The body takes what the head and the footer (when there is one) leave
+        let room = (height - get_head_height() - get_footer_height(spec.footer)).max(BODY_MIN);
         let body = render_body(ui, width, (room, true), opened, body);
-        let foot = render_foot(ui, theme, width, (opened, false), foot);
+        // A dialog without a footer draws no band and leaves its closure alone
+        let foot = spec
+            .footer
+            .then(|| render_foot(ui, theme, width, (opened, false), foot));
+        // The root node carries the window's rectangle, so a picture can be cropped to it and a test can measure it
+        a11y::set_bounds(ui.ctx(), ui.unique_id(), ui.max_rect());
         (body, foot)
     });
     DialogWindowOutcome {

@@ -283,3 +283,38 @@ dialog needs three).
 
 **Verdict: DONE.** NOT VERIFIED: the variants in the running app, screen by screen (S-01..S-12 take variants and icons from the tables).
 
+---
+
+## F-1 · Select dialog (`s-com-05`)
+
+**Criteria (plan F-1, spec = `$TS packages/ui-dom/src/dialogs/select-box.tsx`, window 480×360 `dialogs.ts:95`)**: a windowed dialog with the
+`list` tile and the request's title in a head; an optional muted message; one full-width button per option; the first has the focus;
+Esc answers "dismissed"; no message node without a message; the picture equals `docs/old_screenshot/s-com-05.*.png`.
+
+**What changed**: `crates/shell/src/prompts_view.rs` (`render_select_window` = `dialog_window` with `Icon::List`, `footer: false`;
+`render_select_body` = muted message + full-width buttons, 6 px apart; `render_choice` now takes `(focus, primary)` separately so the
+first option has the focus without being drawn as the accent button); `crates/shell/src/prompts.rs` (`PromptKind::default_size`: the
+select kind opens 480×360, other kinds unchanged); `crates/ui-kit/src/widgets/dialog_window.rs` (`footer: bool`, the root node
+publishes the window's rectangle) with `UI-K-1-06`; test opener `open_select_dialog` + the `s-com-05` row of `states.json`.
+
+**Tests, red first, then green**
+- `UI-F-1-05` (`crates/shell/tests/window_sizes.rs`, spec 480×360): red `left: Some((480.0, 220.0)) right: Some((480.0, 360.0))`
+  (`logs/F-1-red-05.txt`); green: all of `sx-shell` (122 tests in 7 files) pass (`logs/F-1-green-shell.txt`).
+- `UI-F-1-01` + `UI-F-1-04` (e2e `ui_f_1_01_…`, real app, `prompts.select` hook): window 480×360, title "Choose a preset" and the message node in the
+  tree, three buttons each 440 px wide (= body) starting 20 px from the left and stacked, focus on `s-com-05-opt-0`, no message node
+  without a message. Red first: `the root's bounds` (the window root published none) (`logs/F-1-red-01.txt`); green:
+  `logs/F-1-green-01.txt` (2 passed with UI-P-5-01, which also covers `UI-F-1-02` option click answers `{"selected":"b"}` and `UI-F-1-03`
+  Esc answers `{"selected":null}`).
+- Break-it (`logs/F-1-mutation.txt`): options drawn with width 0 -> `button 0 is 65.75 wide` FAIL; restored.
+- `UI-K-1-06` (kit): a dialog without a footer paints no 59 px band and no buttons; break-it (footer always drawn) FAILS with
+  `a footer band is painted left: 1` (`logs/K-1-mutation-nofooter.txt`).
+
+**Picture** (`cargo xtask parity --ids s-com-05`, `logs/F-1-parity.txt`): `2 size ok, layout close` (both themes). Sheets:
+`evidence/s-com-05.dark.jpg`, `evidence/s-com-05.light.jpg` (old left, Rust right). Rows are within 1 px (`rows_worst_offset -1`, before the 18 px
+body line it was -3). The tool still lists two rows (the "Beta" and "Gamma" labels) that it finds in Rust and not in the old picture; the
+labels sit at the same place and size by eye, so I read it as a glyph-contrast difference (type weight, K-6), not a layout difference.
+The Rust window picture also has rounded bottom corners (the OS window), the old one is square.
+
+**Verdict: PARTIAL.** Behaviour DONE (tests green). The plan's "done when" says `ok` in both themes; the tool says `close`, so by the plan's
+own rule this is not `ok` yet. NOT VERIFIED: `cargo xtask trace --card UI-F-1` (UI cards are in no Ports line).
+

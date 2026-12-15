@@ -432,6 +432,23 @@ pub enum PromptKind {
 }
 
 impl PromptKind {
+    /// The window size the old app gives this kind (`$TS apps/desktop/src/main/dialogs.ts` `DIALOG_SIZES`), `None` for a kind
+    /// that is drawn at the shell's dialog size.
+    pub fn default_size(&self) -> Option<(u32, u32)> {
+        // Only the select box has a size of its own so far (480 x 360, `select-box`)
+        match self {
+            Self::Select(_) => Some((480, 360)),
+            Self::Message(_)
+            | Self::Input(_)
+            | Self::Output(_)
+            | Self::Error(_)
+            | Self::ParserSelect(_)
+            | Self::Email(_)
+            | Self::Youtube(_)
+            | Self::ServerTrust(_) => None,
+        }
+    }
+
     /// The screen id, which is also the accessibility id of the prompt's root node.
     pub fn screen_id(&self) -> &'static str {
         // One screen per kind
@@ -514,9 +531,10 @@ pub struct PromptQueue {
 }
 
 impl PromptQueue {
-    /// Queues a prompt behind the ones already waiting.
+    /// Queues a prompt behind the ones already waiting; its window has the default size of its kind, if the kind has one.
     pub fn push(&mut self, kind: PromptKind, force_on_yes: Option<Request>) -> PromptId {
-        self.push_sized(kind, force_on_yes, None)
+        let size = kind.default_size();
+        self.push_sized(kind, force_on_yes, size)
     }
 
     /// Queues a prompt whose window has its own size (an uploader's question: the size the upload feature names).

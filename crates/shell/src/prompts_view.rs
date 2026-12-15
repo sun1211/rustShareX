@@ -18,9 +18,16 @@ use sx_ui_kit::a11y;
 use sx_ui_kit::icons::{self, Icon};
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::widgets::{
-    ButtonVariant, SelectOption, SelectSpec, TextAreaSpec, TextFieldSpec, TextKind, button, button_min_width,
-    measure_button_width, select, text_area, text_field, window_frame,
+    ButtonVariant, DialogWindowSpec, SelectOption, SelectSpec, TextAreaSpec, TextFieldSpec, TextKind,
+    TileTone, button, button_min_width, dialog_window, measure_button_width, select, text_area, text_field,
+    window_frame,
 };
+
+/// The line height of the design's body text (`--sx-text-body-line`).
+const BODY_LINE: f32 = 18.0;
+
+/// The space between two option buttons of the select box (`.v.g6`).
+const OPTION_GAP: f32 = 6.0;
 
 /// Width of the prompt's content in points.
 const CONTENT_WIDTH: f32 = 440.0;
@@ -93,12 +100,47 @@ pub fn render_prompt(ui: &mut Ui, theme: &Theme, i18n: &I18n, prompt: &Prompt) -
     // The OS close button of the window counts as Esc (an uploader waits for the answer, so a closed window must answer)
     let closed = render_close_request(ui.ctx());
     // The frame owns focus, the Tab trap and Esc; a prompt without an Esc answer is not dismissable
-    let outcome = window_frame(ui, prompt.kind.screen_id(), &title, escape.is_some(), |ui| {
+    let (inner, escaped) = render_prompt_frame(ui, theme, i18n, prompt, (&title, escape.is_some()));
+    let dismissed = escape.map(PromptEvent::Answer);
+    let cancelled = escaped || closed;
+    get_dialog_answer(inner, cancelled, dismissed)
+}
+
+/// Draws the prompt inside its window's frame; returns what the user did and whether Esc cancelled. The select box is a dialog
+/// window with a head (`dialog_window`); the other kinds still use the plain frame.
+fn render_prompt_frame(
+    ui: &mut Ui,
+    theme: &Theme,
+    i18n: &I18n,
+    prompt: &Prompt,
+    (title, dismissable): (&str, bool),
+) -> (Option<PromptEvent>, bool) {
+    // One arm, one render call
+    match &prompt.kind {
+        PromptKind::Select(r) => render_select_window(ui, theme, prompt.id, (title, r)),
+        PromptKind::Message(_)
+        | PromptKind::Input(_)
+        | PromptKind::Output(_)
+        | PromptKind::Error(_)
+        | PromptKind::ParserSelect(_)
+        | PromptKind::Email(_)
+        | PromptKind::Youtube(_)
+        | PromptKind::ServerTrust(_) => render_plain_frame(ui, theme, i18n, prompt, (title, dismissable)),
+    }
+}
+
+/// The plain frame of a prompt: focus, the Tab trap and Esc around the kind's own drawing.
+fn render_plain_frame(
+    ui: &mut Ui,
+    theme: &Theme,
+    i18n: &I18n,
+    prompt: &Prompt,
+    (title, dismissable): (&str, bool),
+) -> (Option<PromptEvent>, bool) {
+    let outcome = window_frame(ui, prompt.kind.screen_id(), title, dismissable, |ui| {
         render_prompt_body(ui, theme, i18n, prompt)
     });
-    let dismissed = escape.map(PromptEvent::Answer);
-    let cancelled = outcome.cancelled || closed;
-    get_dialog_answer(outcome.inner, cancelled, dismissed)
+    (outcome.inner, outcome.cancelled)
 }
 
 /// Reports whether the OS close button was pressed, and keeps the native window: the shell hides it again once the prompt
@@ -120,7 +162,8 @@ fn render_prompt_body(ui: &mut Ui, theme: &Theme, i18n: &I18n, prompt: &Prompt) 
         PromptKind::Input(r) => render_input_box(ui, theme, i18n, prompt.id, r),
         PromptKind::Output(r) => render_output_box(ui, theme, i18n, r),
         PromptKind::Error(r) => render_error_window(ui, theme, i18n, r),
-        PromptKind::Select(r) => render_select_box(ui, theme, prompt.id, r),
+        // The select box is drawn by `render_select_window`, never through the plain frame
+        PromptKind::Select(_) => None,
         PromptKind::ParserSelect(r) => render_parser_select(ui, theme, prompt.id, r),
         PromptKind::Email(r) => render_padded(ui, |ui| render_email_window(ui, theme, i18n, prompt.id, r)),
         PromptKind::Youtube(r) => {
@@ -171,14 +214,15 @@ fn render_select_all_once(ui: &Ui, response: &Response, text: &str, prompt: Prom
     state.store(ui.ctx(), response.id);
 }
 
-/// A button of a prompt; true when clicked. `focus` puts the keyboard focus on it when the prompt opens.
+/// A button of a prompt; true when clicked. `focus` puts the keyboard focus on it when the prompt opens; `primary` draws it as
+/// the accent button.
 fn render_choice(
     ui: &mut Ui,
     theme: &Theme,
     prompt: PromptId,
     id: &str,
     label: &str,
-    primary: bool,
+    (focus, primary): (bool, bool),
     min_width: f32,
 ) -> bool {
     let response = button_min_width(
@@ -191,14 +235,24 @@ fn render_choice(
         true,
         min_width,
     );
-    // The primary button is the one that has the focus when the prompt opens
-    render_focus_once(ui, &response, primary, prompt, id);
+    // The button that wants it has the focus when the prompt opens
+    render_focus_once(ui, &response, focus, prompt, id);
     response.clicked()
 }
 
 /// A selectable, wrapped text line published under `id`.
 fn render_text(ui: &mut Ui, id: &str, text: &str) {
     let response = ui.add(egui::Label::new(text).selectable(true));
+    a11y::set_label(ui.ctx(), &response, text);
+    a11y::annotate(ui.ctx(), &response, id);
+}
+
+/// A selectable, wrapped text line in the secondary colour (`.muted`) published under `id`.
+fn render_muted_text(ui: &mut Ui, theme: &Theme, id: &str, text: &str) {
+    let ink = theme.palette().text_secondary;
+    // The body text of the design is 13 px on an 18 px line (`--sx-text-body-line`)
+    let line = egui::RichText::new(text).color(ink).line_height(Some(BODY_LINE));
+    let response = ui.add(egui::Label::new(line).selectable(true));
     a11y::set_label(ui.ctx(), &response, text);
     a11y::annotate(ui.ctx(), &response, id);
 }
@@ -242,7 +296,7 @@ fn render_message_box(
                 prompt,
                 &id,
                 &i18n.tr(result.label_key()),
-                index == request.default_index(),
+                (index == request.default_index(), index == request.default_index()),
                 0.0,
             );
             pressed = pressed.or(clicked.then_some(*result));
@@ -302,7 +356,7 @@ fn render_input_box(
             prompt,
             &get_control_id(screen, "ok"),
             &ok_label,
-            false,
+            (false, false),
             0.0,
         );
         let cancel = render_choice(
@@ -311,7 +365,7 @@ fn render_input_box(
             prompt,
             &get_control_id(screen, "cancel"),
             &cancel_label,
-            false,
+            (false, false),
             0.0,
         );
         answer = answer
@@ -425,26 +479,60 @@ fn render_error_window(
     pressed.map(|a| PromptEvent::Answer(PromptAnswer::Error(a)))
 }
 
-/// S-COM-05.
-fn render_select_box(
+/// S-COM-05: a dialog window with the list tile and the request's title in its head and the options in the body (`select-box.tsx`).
+fn render_select_window(
+    ui: &mut Ui,
+    theme: &Theme,
+    prompt: PromptId,
+    (title, request): (&str, &SelectBoxRequest),
+) -> (Option<PromptEvent>, bool) {
+    let spec = DialogWindowSpec {
+        id: "s-com-05",
+        title,
+        subtitle: None,
+        icon: Icon::List,
+        tone: TileTone::Accent,
+        dismissable: true,
+        footer: false,
+    };
+    let outcome = dialog_window(
+        ui,
+        theme,
+        &spec,
+        |ui, _| render_select_body(ui, theme, prompt, request),
+        |_, _| (),
+    );
+    (outcome.body, outcome.cancelled)
+}
+
+/// The body of the select box: the optional muted message, then one full-width button per option, 6 px apart.
+fn render_select_body(
     ui: &mut Ui,
     theme: &Theme,
     prompt: PromptId,
     request: &SelectBoxRequest,
 ) -> Option<PromptEvent> {
     let screen = "s-com-05";
-    ui.set_width(CONTENT_WIDTH);
-    // The optional message line, then one full-width button per option
+    // The message is muted (`.muted`: the secondary text colour)
     if let Some(message) = &request.message {
-        render_text(ui, &get_control_id(screen, "message"), message);
+        render_muted_text(ui, theme, &get_control_id(screen, "message"), message);
     }
-    let mut chosen = None;
-    // One full-width button per option
-    for (index, option) in request.options.iter().enumerate() {
-        let id = get_control_id(screen, &format!("opt-{index}"));
-        let clicked = render_choice(ui, theme, prompt, &id, &option.label, index == 0, CONTENT_WIDTH);
-        chosen = chosen.or(clicked.then(|| option.id.clone()));
-    }
+    // The options are one column of buttons the width of the body
+    let chosen = ui
+        .vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = OPTION_GAP;
+            let width = ui.available_width();
+            let mut chosen = None;
+            // One full-width button per option; the first has the focus on open (`autoFocus`) and none is drawn as primary
+            for (index, option) in request.options.iter().enumerate() {
+                let id = get_control_id(screen, &format!("opt-{index}"));
+                let clicked =
+                    render_choice(ui, theme, prompt, &id, &option.label, (index == 0, false), width);
+                chosen = chosen.or(clicked.then(|| option.id.clone()));
+            }
+            chosen
+        })
+        .inner;
     chosen.map(|id| PromptEvent::Answer(PromptAnswer::Select(Some(id))))
 }
 
@@ -475,7 +563,7 @@ fn render_parser_select(
                 for (position, (index, text)) in options.iter().enumerate() {
                     let id = get_control_id(screen, &index.to_string());
                     let first = column == 0 && position == 0;
-                    let clicked = render_choice(ui, theme, prompt, &id, text, first, width);
+                    let clicked = render_choice(ui, theme, prompt, &id, text, (first, first), width);
                     chosen = chosen.take().or(clicked.then(|| (*text).to_owned()));
                 }
             });

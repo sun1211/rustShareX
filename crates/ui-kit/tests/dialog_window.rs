@@ -23,6 +23,8 @@ struct Rules {
     lines: usize,
     /// Whether Escape cancels.
     dismissable: bool,
+    /// Whether the dialog has a footer band.
+    footer: bool,
 }
 
 /// What the frame produced.
@@ -51,6 +53,7 @@ fn open(rules: Rules) -> Harness<'static, Seen> {
                     icon: Icon::Info,
                     tone: TileTone::Accent,
                     dismissable: rules.dismissable,
+                    footer: rules.footer,
                 };
                 let outcome = dialog_window(
                     ui,
@@ -121,6 +124,7 @@ fn the_head_is_68_px_with_the_tile_and_the_title_and_the_body_follows_it() {
         size: (480.0, 360.0),
         lines: 2,
         dismissable: true,
+        footer: true,
     });
     let area = harness.state().area.unwrap();
     let title = label_bounds(&harness, "Dialog title");
@@ -152,6 +156,7 @@ fn the_footer_is_pinned_to_the_bottom_and_its_buttons_end_20_px_from_the_right()
         size: (480.0, 360.0),
         lines: 2,
         dismissable: true,
+        footer: true,
     });
     let area = harness.state().area.unwrap();
     let (ok, cancel) = (bounds(&harness, "s-dw-ok"), bounds(&harness, "s-dw-cancel"));
@@ -183,6 +188,7 @@ fn a_tall_body_scrolls_and_the_footer_stays_in_the_window() {
         size: (480.0, 300.0),
         lines: 60,
         dismissable: true,
+        footer: true,
     });
     let area = harness.state().area.unwrap();
     let ok = bounds(&harness, "s-dw-ok");
@@ -204,6 +210,7 @@ fn escape_cancels_only_a_dismissable_dialog() {
         size: (480.0, 360.0),
         lines: 2,
         dismissable: true,
+        footer: true,
     });
     harness.key_press(Key::Escape);
     harness.run();
@@ -216,6 +223,7 @@ fn escape_cancels_only_a_dismissable_dialog() {
         size: (480.0, 360.0),
         lines: 2,
         dismissable: false,
+        footer: true,
     });
     harness.key_press(Key::Escape);
     harness.run();
@@ -268,6 +276,7 @@ fn open_with_default_button() -> Harness<'static, Seen> {
                     icon: Icon::Info,
                     tone: TileTone::Accent,
                     dismissable: true,
+                    footer: true,
                 };
                 let answers = [
                     ConfirmButton {
@@ -325,4 +334,58 @@ fn the_default_button_has_the_focus_but_no_ring_until_a_key_is_pressed() {
     harness.key_press(Key::Tab);
     harness.run();
     assert_eq!(count_rings(&harness, accent), 1, "no ring after a key press");
+}
+
+/// Covers: [UI-K-1-06] A dialog without a footer (the select box) has no band: the body takes the window down to its bottom edge
+/// (the 59 px band of the other dialogs is not painted) and the footer's closure is not drawn.
+#[test]
+fn a_dialog_without_a_footer_paints_no_band_and_no_buttons() {
+    let bg_panel = Theme::new(Mode::Dark, Accent::default_accent())
+        .palette()
+        .bg_panel;
+    // With a footer: a 59 px band of the panel colour sits at the window's bottom
+    let with = open(Rules {
+        size: (480.0, 360.0),
+        lines: 2,
+        dismissable: true,
+        footer: true,
+    });
+    assert_eq!(count_bands(&with, bg_panel), 1, "the footer band is not painted");
+    // Without: no band and no button
+    let without = open(Rules {
+        size: (480.0, 360.0),
+        lines: 2,
+        dismissable: true,
+        footer: false,
+    });
+    assert_eq!(count_bands(&without, bg_panel), 0, "a footer band is painted");
+    assert!(
+        without.query_by(|n| n.author_id() == Some("s-dw-ok")).is_none(),
+        "the footer's button is drawn"
+    );
+}
+
+/// How many 59 px high rectangles of `colour` were painted in the last frame (the footer band).
+fn count_bands(harness: &Harness<'static, Seen>, colour: egui::Color32) -> usize {
+    // A shape may hold others (`Shape::Vec`), so walk down to the rectangles
+    fn walk(shape: &egui::Shape, colour: egui::Color32, count: &mut usize) {
+        // A rectangle of the colour with the height of the band counts
+        if let egui::Shape::Rect(rect) = shape
+            && rect.fill == colour
+            && (rect.rect.height() - 59.0).abs() < 0.5
+        {
+            *count += 1;
+        }
+        // A group is walked
+        if let egui::Shape::Vec(inner) = shape {
+            inner.iter().for_each(|s| walk(s, colour, count));
+        }
+    }
+    let mut count = 0;
+    harness
+        .output()
+        .shapes
+        .iter()
+        .for_each(|clipped| walk(&clipped.shape, colour, &mut count));
+    count
 }

@@ -31,7 +31,7 @@ use eframe::egui::{
 use support::shell_with;
 use sx_kernel::scheduler::FakeClock;
 use sx_shell::intents::Intent;
-use sx_shell::prompts::{MessageBoxRequest, PromptKind};
+use sx_shell::prompts::{MessageBoxRequest, PromptKind, SelectBoxRequest};
 use sx_shell::windows::{WindowContent, WindowCx};
 use sx_shell::{Shell, ViewportKind};
 
@@ -547,6 +547,22 @@ fn the_message_box_opens_480_wide_with_minimum_width_360() {
         (asked.size.map(|v| v.x), asked.min.map(|v| v.x)),
         (Some(480.0), Some(360.0)),
         "dialog: (default width, minimum width)"
+    );
+}
+
+/// Covers: [UI-F-1-05] The select dialog opens 480 x 360 as in `$TS` (`apps/desktop/src/main/dialogs.ts:95`,
+/// `DIALOG_SIZES["select-box"]`), without its caller naming a size; a message box keeps the shell's dialog size.
+#[test]
+fn ui_f_1_05_the_select_dialog_opens_480_by_360() {
+    let ctx = desktop_context();
+    let mut shell = shell_with(&ctx, &FakeClock::new());
+    // A select box that names no size of its own
+    shell.prompt(PromptKind::Select(SelectBoxRequest::default()));
+    let asked = asked_in(&frame(&ctx, &mut shell), ViewportKind::Dialog.id());
+    assert_eq!(
+        pair(asked.size),
+        Some((480.0, 360.0)),
+        "select dialog: default size"
     );
 }
 

@@ -23,7 +23,7 @@ Logs of the real command output are in `logs/`. Before/after side-by-side pictur
 | K-5 lists, trees, tabs, menus, nav rows | NOT STARTED | |
 | K-6 type weights, scroll bars, toast card | NOT STARTED | |
 | K-7 emoji (D6) | NOT STARTED | |
-| F-1 select dialog | NOT STARTED | |
+| F-1 select dialog | PARTIAL | behaviour + picture structure DONE (UI-F-1-01/-04/-05 red -> green, UI-P-5-01 covers -02/-03); `s-com-05` measures `size ok, layout close`, not `ok` (`REPORT.md` §F-1, `evidence/s-com-05.*.jpg`) |
 | F-2 error window trigger (D9) | NOT STARTED | |
 | F-3 fake update / clock / scroll switches | NOT STARTED | |
 | F-4 editor Print button | NOT STARTED | |

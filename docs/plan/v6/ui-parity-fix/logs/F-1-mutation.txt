@@ -1,0 +1,8 @@
+test ui_f_1_01_the_select_dialog_has_a_head_and_full_width_option_buttons ... FAILED
+
+failures:
+--
+thread 'ui_f_1_01_the_select_dialog_has_a_head_and_full_width_option_buttons' (1231177) panicked at apps/desktop/tests/e2e/layout_parity.rs:1102:9:
+button 0 is 65.75 wide
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+

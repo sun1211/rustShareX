@@ -234,6 +234,25 @@ fn open_toast(s: &mut Session) -> Result<Shot, String> {
     Ok(Shot::window("toast"))
 }
 
+/// The select dialog with the content of the old picture (S-COM-05): "Choose a preset", the message and three options.
+fn open_select_dialog(s: &mut Session) -> Result<Shot, String> {
+    // The hook queues the prompt through the shell, as an uploader's question would be
+    s.client.call(
+        "prompts.select",
+        json!({
+            "title": "Choose a preset",
+            "message": "Which one should be used?",
+            "options": [
+                { "id": "alpha", "label": "Alpha" },
+                { "id": "beta", "label": "Beta" },
+                { "id": "gamma", "label": "Gamma" },
+            ],
+        }),
+    )?;
+    wait_id(s, "dialog", "s-com-05-opt-0")?;
+    Ok(Shot::window("dialog"))
+}
+
 /// The actions strip with the two entries of `$TS` S-SHELL-09 (`[RectangleRegion, PrintScreen]`).
 fn open_actions_strip(s: &mut Session) -> Result<Shot, String> {
     // The list is set before the strip opens, so it is drawn with these two entries
@@ -615,6 +634,7 @@ states! {
     (s_shell_06, "s-shell-06", Plain, open_about),
     (s_shell_08, "s-shell-08", Plain, open_toast),
     (s_com_10, "s-com-10", Plain, open_toast),
+    (s_com_05, "s-com-05", Plain, open_select_dialog),
     (s_shell_09, "s-shell-09", Plain, open_actions_strip),
     (s_set_01, "s-set-01", Plain, |s| open_application_page(s, "general")),
     (s_set_01_advanced, "s-set-01-advanced", Plain, |s| open_application_page(s, "advanced")),
@@ -1041,6 +1061,102 @@ fn ui_p_5_01_the_prompt_hooks_open_the_select_and_error_dialogs_and_return_the_a
     let answer = prompt_answer(&mut s, &id).expect("an answer");
     s.close();
     assert_eq!(answer, json!({ "action": "Continue" }));
+}
+
+/// The rectangle `[x0, y0, x1, y1]` of the node `id` in an inspected tree.
+fn rect_of(tree: &Value, id: &str) -> Option<[f64; 4]> {
+    let b = &find_node(tree, id)?["bounds"];
+    Some([b[0].as_f64()?, b[1].as_f64()?, b[2].as_f64()?, b[3].as_f64()?])
+}
+
+/// Covers: [UI-F-1-01] The select dialog is the `$TS` component (`select-box.tsx`, window 480 x 360): it has the head with the request's
+/// title, an optional muted message, one button per option all as wide as the body (the window less 2 x 20 px) and stacked, the first
+/// one holding the keyboard focus. Covers: [UI-F-1-04] without a message there is no message node.
+#[test]
+fn ui_f_1_01_the_select_dialog_has_a_head_and_full_width_option_buttons() {
+    let mut s = Session::start(&options(Launch::Plain)).expect("the app starts");
+    when_idle(&mut s.client).expect("the app is idle");
+    let options = json!([
+        { "id": "a", "label": "Alpha" }, { "id": "b", "label": "Beta" }, { "id": "c", "label": "Gamma" },
+    ]);
+    // 1. With a message
+    s.client
+        .call(
+            "prompts.select",
+            json!({ "title": "Choose a preset", "message": "Which one should be used?", "options": options }),
+        )
+        .expect("prompts.select");
+    wait_id(&mut s, "dialog", "s-com-05").expect("the select dialog opens");
+    let tree = s.client.inspect("dialog").expect("the dialog tree");
+    // The window is 480 x 360 (the root node fills it)
+    let root = rect_of(&tree, "s-com-05").expect("the root's bounds");
+    assert!(
+        (root[2] - root[0] - 480.0).abs() < 2.0 && (root[3] - root[1] - 360.0).abs() < 2.0,
+        "the dialog is {:?}",
+        root
+    );
+    // The head: the title text and the muted message are in the tree
+    let texts: Vec<String> = tree["nodes"]
+        .as_array()
+        .map(|nodes| {
+            nodes
+                .iter()
+                .filter_map(|n| n["label"].as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default();
+    assert!(
+        texts.iter().any(|t| t == "Choose a preset"),
+        "no title in {texts:?}"
+    );
+    assert!(
+        find_node(&tree, "s-com-05-message").is_some(),
+        "the message line is missing"
+    );
+    // Three buttons: each 440 px wide (480 less 2 x 20), at the same x, one under the other
+    let buttons: Vec<[f64; 4]> = (0..3)
+        .map(|n| rect_of(&tree, &format!("s-com-05-opt-{n}")).expect("an option button"))
+        .collect();
+    // Each is as wide as the body and starts at its left edge
+    for (n, b) in buttons.iter().enumerate() {
+        assert!(
+            (b[2] - b[0] - 440.0).abs() < 2.0,
+            "button {n} is {:?} wide",
+            b[2] - b[0]
+        );
+        assert!(
+            (b[0] - root[0] - 20.0).abs() < 2.0,
+            "button {n} starts at {}",
+            b[0] - root[0]
+        );
+    }
+    assert!(
+        buttons[0][3] <= buttons[1][1] && buttons[1][3] <= buttons[2][1],
+        "the buttons are not stacked: {buttons:?}"
+    );
+    // The first option holds the keyboard focus
+    assert_eq!(
+        tree["focus"], "s-com-05-opt-0",
+        "the focus is on {}",
+        tree["focus"]
+    );
+    // 2. Without a message there is no message node (a second dialog in the same app)
+    s.client
+        .call("ui.key", json!({ "key": "Escape", "viewport": "dialog" }))
+        .expect("Esc");
+    s.client
+        .call(
+            "prompts.select",
+            json!({ "title": "Choose a preset", "options": options }),
+        )
+        .expect("prompts.select");
+    wait_id(&mut s, "dialog", "s-com-05-opt-0").expect("the select dialog opens again");
+    let bare = s.client.inspect("dialog").expect("the dialog tree");
+    s.close();
+    assert!(
+        find_node(&bare, "s-com-05-message").is_none(),
+        "a message node without a message"
+    );
 }
 
 /// The windows whose pictures the review could not trust (wallpaper or other apps in them): viewport, and the command that
