@@ -261,6 +261,13 @@ only after a key press (`look::get_button_interaction`, `:focus-visible`); field
 
 **Verdict: DONE for the widget** (tests a-e and the button-order helper); the screens that use it belong to F-1/F-2 and S-01.
 
+**Addendum (needed by F-1 and S-01, same card)**: `dialog_window` has a footer-less form (`footer: false`, `UI-K-1-06`), an optional head
+(`head: Option<DialogHead>`: wrapped text, optional subtitle, optional tile; the head grows with its text and its text column is centred on the
+tile) and publishes the window rectangle on its root node. Tests `UI-K-1-07` (no head: the body starts 12 px from the top), `-08` (no tile:
+text at the 20 px padding), `-09` (a four-line text wraps inside the padding and pushes the body down) are in `crates/ui-kit/tests/dialog_window.rs`
+(9 tests, all pass; `logs/K-1-run-head.txt`). The title-centring bug the first version had (`title [[86 26] - [178.3 50]]`, 10 px too high) was found
+by `UI-K-1-01` and fixed by measuring the column first (`get_column_offset`).
+
 ---
 
 ## K-2 · Buttons

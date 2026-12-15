@@ -11,7 +11,8 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use sx_ui_kit::icons::{self, Icon};
 use sx_ui_kit::theme::{Accent, Mode, Theme};
 use sx_ui_kit::widgets::{
-    ButtonVariant, ConfirmButton, DialogWindowSpec, TileTone, button, dialog_window, footer_buttons,
+    ButtonVariant, ConfirmButton, DialogHead, DialogWindowSpec, HeadTile, TileTone, button, dialog_window,
+    footer_buttons,
 };
 
 /// What a test changes between runs.
@@ -25,7 +26,22 @@ struct Rules {
     dismissable: bool,
     /// Whether the dialog has a footer band.
     footer: bool,
+    /// The head: its text, its subtitle and whether it has a tile.
+    head: Option<DialogHead<'static>>,
 }
+
+/// The head of the tests' dialogs unless a test says otherwise: a tile and a one-line title.
+const HEAD: Option<DialogHead<'static>> = Some(DialogHead {
+    text: "Dialog title",
+    text_id: None,
+    subtitle: None,
+    tile: Some(HeadTile {
+        icon: Icon::Info,
+        tone: TileTone::Accent,
+        id: None,
+        label: "info",
+    }),
+});
 
 /// What the frame produced.
 #[derive(Default)]
@@ -49,9 +65,7 @@ fn open(rules: Rules) -> Harness<'static, Seen> {
                 let spec = DialogWindowSpec {
                     id: "s-dw",
                     title: "Dialog title",
-                    subtitle: None,
-                    icon: Icon::Info,
-                    tone: TileTone::Accent,
+                    head: rules.head,
                     dismissable: rules.dismissable,
                     footer: rules.footer,
                 };
@@ -125,6 +139,7 @@ fn the_head_is_68_px_with_the_tile_and_the_title_and_the_body_follows_it() {
         lines: 2,
         dismissable: true,
         footer: true,
+        head: HEAD,
     });
     let area = harness.state().area.unwrap();
     let title = label_bounds(&harness, "Dialog title");
@@ -157,6 +172,7 @@ fn the_footer_is_pinned_to_the_bottom_and_its_buttons_end_20_px_from_the_right()
         lines: 2,
         dismissable: true,
         footer: true,
+        head: HEAD,
     });
     let area = harness.state().area.unwrap();
     let (ok, cancel) = (bounds(&harness, "s-dw-ok"), bounds(&harness, "s-dw-cancel"));
@@ -189,6 +205,7 @@ fn a_tall_body_scrolls_and_the_footer_stays_in_the_window() {
         lines: 60,
         dismissable: true,
         footer: true,
+        head: HEAD,
     });
     let area = harness.state().area.unwrap();
     let ok = bounds(&harness, "s-dw-ok");
@@ -211,6 +228,7 @@ fn escape_cancels_only_a_dismissable_dialog() {
         lines: 2,
         dismissable: true,
         footer: true,
+        head: HEAD,
     });
     harness.key_press(Key::Escape);
     harness.run();
@@ -224,6 +242,7 @@ fn escape_cancels_only_a_dismissable_dialog() {
         lines: 2,
         dismissable: false,
         footer: true,
+        head: HEAD,
     });
     harness.key_press(Key::Escape);
     harness.run();
@@ -272,9 +291,7 @@ fn open_with_default_button() -> Harness<'static, Seen> {
                 let spec = DialogWindowSpec {
                     id: "s-dw",
                     title: "Dialog title",
-                    subtitle: None,
-                    icon: Icon::Info,
-                    tone: TileTone::Accent,
+                    head: HEAD,
                     dismissable: true,
                     footer: true,
                 };
@@ -349,6 +366,7 @@ fn a_dialog_without_a_footer_paints_no_band_and_no_buttons() {
         lines: 2,
         dismissable: true,
         footer: true,
+        head: HEAD,
     });
     assert_eq!(count_bands(&with, bg_panel), 1, "the footer band is not painted");
     // Without: no band and no button
@@ -357,6 +375,7 @@ fn a_dialog_without_a_footer_paints_no_band_and_no_buttons() {
         lines: 2,
         dismissable: true,
         footer: false,
+        head: HEAD,
     });
     assert_eq!(count_bands(&without, bg_panel), 0, "a footer band is painted");
     assert!(
@@ -388,4 +407,83 @@ fn count_bands(harness: &Harness<'static, Seen>, colour: egui::Color32) -> usize
         .iter()
         .for_each(|clipped| walk(&clipped.shape, colour, &mut count));
     count
+}
+
+/// A two-line body in a 480 x 360 window whose head is `head`: the window's rectangle and the rectangle of the body's first line.
+fn first_line_with(head: Option<DialogHead<'static>>) -> (Harness<'static, Seen>, Rect, Rect) {
+    let harness = open(Rules {
+        size: (480.0, 360.0),
+        lines: 2,
+        dismissable: true,
+        footer: true,
+        head,
+    });
+    let (area, first) = (
+        harness.state().area.unwrap(),
+        label_bounds(&harness, "Body line 0"),
+    );
+    (harness, area, first)
+}
+
+/// Covers: [UI-K-1-07] A dialog without a head (the input and output boxes) starts its body at the top: the first line is 12 px from the
+/// window's top edge (`.dlg-body { padding: 12px 20px 16px }`), and 20 px from the left.
+#[test]
+fn a_dialog_without_a_head_starts_its_body_at_the_top() {
+    let (_, area, first) = first_line_with(None);
+    assert!(
+        first.top() - area.top() >= 12.0 && first.top() - area.top() < 18.0,
+        "first line {first:?}"
+    );
+    assert!(
+        (first.left() - area.left() - 20.0).abs() < 0.5,
+        "first line {first:?}"
+    );
+}
+
+/// Covers: [UI-K-1-08] A head without a tile (a plain message) starts its text at the 20 px padding, not after the tile; its text is
+/// the head's own, not the dialog's name.
+#[test]
+fn a_head_without_a_tile_starts_its_text_at_the_left_padding() {
+    let harness = open(Rules {
+        size: (480.0, 360.0),
+        lines: 2,
+        dismissable: true,
+        footer: true,
+        head: Some(DialogHead {
+            text: "A plain message",
+            text_id: None,
+            subtitle: None,
+            tile: None,
+        }),
+    });
+    let area = harness.state().area.unwrap();
+    let text = label_bounds(&harness, "A plain message");
+    assert!((text.left() - area.left() - 20.0).abs() < 0.5, "text {text:?}");
+}
+
+/// Covers: [UI-K-1-09] A head whose text wraps grows with it: a message of four lines pushes the body down by more than the 68 px of a
+/// one-line head, and the text stays inside the window's width less the padding.
+#[test]
+fn a_long_head_text_wraps_and_pushes_the_body_down() {
+    let long = "A long message that does not fit on one line of a four hundred and eighty point window, so it wraps over \
+                several lines and the head grows with it, which a title that is cut at the edge would never do";
+    let (_, _, one_line) = first_line_with(HEAD);
+    let (harness, area, wrapped) = first_line_with(Some(DialogHead {
+        text: long,
+        text_id: None,
+        subtitle: None,
+        tile: Some(HeadTile {
+            icon: Icon::Info,
+            tone: TileTone::Accent,
+            id: None,
+            label: "info",
+        }),
+    }));
+    assert!(
+        wrapped.top() > one_line.top() + 20.0,
+        "wrapped {wrapped:?} one line {one_line:?}"
+    );
+    // The text is cut at the right padding, never run past it
+    let text = label_bounds(&harness, long);
+    assert!(text.right() <= area.right() - 20.0 + 0.5, "text {text:?}");
 }

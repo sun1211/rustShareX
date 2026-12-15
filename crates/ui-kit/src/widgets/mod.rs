@@ -50,7 +50,7 @@ pub use collections::{
 };
 pub use confirm::{ConfirmButton, ConfirmSpec, confirm_dialog, footer_buttons};
 pub use dialog::{DialogOutcome, DialogSpec, popup_dialog, window_frame};
-pub use dialog_window::{DialogWindowOutcome, DialogWindowSpec, dialog_window};
+pub use dialog_window::{DialogHead, DialogWindowOutcome, DialogWindowSpec, HeadTile, dialog_window};
 pub use fields::{
     AutoCompleteSpec, ColorInputSpec, NumberFieldSpec, SelectOption, SelectSpec, SliderSpec, TextAreaSpec,
     TextFieldSpec, TextKind, autocomplete, autocomplete_icon, color_input, number_field, select, slider,

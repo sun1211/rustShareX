@@ -17,17 +17,17 @@ use egui::{
 /// The card's own border, outside its content.
 const BORDER: f32 = 1.0;
 /// The side padding of the head, the body and the footer (`padding: … 20px`).
-const SIDE: f32 = 20.0;
+pub(super) const SIDE: f32 = 20.0;
 /// The space above the head's tile (`.dlg-head { padding: 18px 20px 6px }`).
-const HEAD_TOP: f32 = 18.0;
+pub(super) const HEAD_TOP: f32 = 18.0;
 /// The space under the head's tile.
-const HEAD_BOTTOM: f32 = 6.0;
+pub(super) const HEAD_BOTTOM: f32 = 6.0;
 /// The space between the tile and the title (`.dlg-head { gap: 14px }`).
-const TILE_GAP: f32 = 14.0;
+pub(super) const TILE_GAP: f32 = 14.0;
 /// The size of the glyph in the tile (`.tile .ic`).
-const TILE_GLYPH: f32 = 22.0;
+pub(super) const TILE_GLYPH: f32 = 22.0;
 /// The size of the title (`.dlg-head .t`).
-const TITLE_SIZE: f32 = 18.0;
+pub(super) const TITLE_SIZE: f32 = 18.0;
 /// The space above the body's first line (`.dlg-body { padding: 12px 20px 16px }`).
 const BODY_TOP: i8 = 12;
 /// The space under the body's last line.
@@ -125,7 +125,7 @@ fn get_body_max_height(window: f32, head: f32) -> f32 {
 }
 
 /// The fill and the glyph colour of the tile (`sharex-design.html:240-246`, `:366`).
-fn get_tile_colors(theme: &Theme, tone: TileTone) -> (Color32, Color32) {
+pub(super) fn get_tile_colors(theme: &Theme, tone: TileTone) -> (Color32, Color32) {
     let p = theme.palette();
     // `.tile` is the accent over its subtle fill; the status tiles are their colour at 15-16 %; neutral is a grey tile
     match tone {
@@ -150,11 +150,11 @@ fn get_card_look(theme: &Theme) -> CardLook {
 }
 
 /// Height of the title line (`.dlg-head .t { line-height: 24px }`) and the gap to the subtitle (`.s { margin-top: 2px }`).
-const TITLE_LINE: f32 = 24.0;
+pub(super) const TITLE_LINE: f32 = 24.0;
 /// The gap between the title and the subtitle.
-const SUBTITLE_GAP: f32 = 2.0;
+pub(super) const SUBTITLE_GAP: f32 = 2.0;
 /// The size of the subtitle (`.dlg-head .s`).
-const SUBTITLE_SIZE: f32 = 13.0;
+pub(super) const SUBTITLE_SIZE: f32 = 13.0;
 
 /// One text of the head as a real label, so that it is in the accessibility tree; it is cut at the right edge of `at` instead of
 /// wrapping, and starts at its left edge (`ui.put` would centre it).
@@ -165,7 +165,7 @@ fn render_head_text(ui: &mut Ui, at: Rect, text: egui::RichText) {
 }
 
 /// Paints the head's tile, title and subtitle and, when asked for, the close button; true when the close button was pressed.
-pub(super) fn render_head(ui: &mut Ui, theme: &Theme, spec: &OverlayCardSpec<'_>, width: f32) -> bool {
+fn render_head(ui: &mut Ui, theme: &Theme, spec: &OverlayCardSpec<'_>, width: f32) -> bool {
     let p = theme.palette();
     let (head, _) = ui.allocate_exact_size(Vec2::new(width, get_head_height()), Sense::hover());
     // The tile: 44 px, 20 px from the left and 18 px from the top

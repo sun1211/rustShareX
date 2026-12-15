@@ -18,9 +18,9 @@ use sx_ui_kit::a11y;
 use sx_ui_kit::icons::{self, Icon};
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::widgets::{
-    ButtonVariant, DialogWindowSpec, SelectOption, SelectSpec, TextAreaSpec, TextFieldSpec, TextKind,
-    TileTone, button, button_min_width, dialog_window, measure_button_width, select, text_area, text_field,
-    window_frame,
+    ButtonVariant, DialogHead, DialogWindowSpec, HeadTile, SelectOption, SelectSpec, TextAreaSpec,
+    TextFieldSpec, TextKind, TileTone, button, button_min_width, dialog_window, measure_button_width, select,
+    text_area, text_field, window_frame,
 };
 
 /// The line height of the design's body text (`--sx-text-body-line`).
@@ -489,9 +489,17 @@ fn render_select_window(
     let spec = DialogWindowSpec {
         id: "s-com-05",
         title,
-        subtitle: None,
-        icon: Icon::List,
-        tone: TileTone::Accent,
+        head: Some(DialogHead {
+            text: title,
+            text_id: None,
+            subtitle: None,
+            tile: Some(HeadTile {
+                icon: Icon::List,
+                tone: TileTone::Accent,
+                id: None,
+                label: "list",
+            }),
+        }),
         dismissable: true,
         footer: false,
     };
