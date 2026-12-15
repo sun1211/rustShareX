@@ -51,17 +51,42 @@ pub struct BackupFlow {
     pub message_key: Option<String>,
 }
 
+/// A value of an imported document that is kept but does nothing on this machine.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct InertLine {
+    /// The document (`ApplicationConfig`).
+    pub file: String,
+    /// The dotted key.
+    pub key: String,
+    /// `path`, `device` or `font`.
+    pub kind: String,
+    /// The value as stored.
+    pub value: String,
+}
+
+impl InertLine {
+    /// The line of the report window: `B2UploadPath (path): ShareX/%y/%mo`.
+    pub fn window_line(&self) -> String {
+        format!("{} ({}): {}", self.key, self.kind, self.value)
+    }
+
+    /// The line of the copied text, which names the document too (`$TS import-report-text.ts`).
+    pub fn text_line(&self) -> String {
+        format!("{} {}", self.file, self.window_line())
+    }
+}
+
 /// What the import report shows. Names only: no secret value and no document content travels here.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ReportView {
     /// The folder the import came from.
     pub source_folder: String,
-    /// Items that were imported.
+    /// Items that were imported, as `item: what it brought`.
     pub imported: Vec<String>,
     /// Items that were left out, with the reason.
     pub skipped: Vec<(String, String)>,
-    /// Things that cannot work on this machine.
-    pub inert: Vec<String>,
+    /// Values that cannot work on this machine.
+    pub inert: Vec<InertLine>,
     /// Secrets that moved to the secret store.
     pub secrets_moved: Vec<String>,
     /// Secrets that have to be typed again.
@@ -75,8 +100,31 @@ pub struct ReportView {
 }
 
 impl ReportView {
-    /// The sections that have content, as `(heading, lines)` in the order of the report text.
+    /// The sections of the window that have content, as `(heading, lines)` in the order of the report text; the inert
+    /// values are sorted by key.
     pub fn sections(&self) -> Vec<(&'static str, Vec<String>)> {
+        self.sections_in(false)
+    }
+
+    /// The sections of the window (`text` false) or of the copied text (`text` true); they differ in the inert lines only.
+    fn sections_in(&self, text: bool) -> Vec<(&'static str, Vec<String>)> {
+        // The window sorts the inert values by key and leaves the file out; the text keeps the order and names the file
+        let mut inert: Vec<&InertLine> = self.inert.iter().collect();
+        // Only the window sorts
+        if !text {
+            inert.sort_by(|a, b| a.key.cmp(&b.key));
+        }
+        let inert = inert
+            .into_iter()
+            .map(|line| {
+                // The text form names the file, the window line does not
+                if text {
+                    line.text_line()
+                } else {
+                    line.window_line()
+                }
+            })
+            .collect();
         let skipped = self
             .skipped
             .iter()
@@ -85,7 +133,7 @@ impl ReportView {
         let all = [
             ("Imported", self.imported.clone()),
             ("Skipped", skipped),
-            ("Inert on this machine", self.inert.clone()),
+            ("Inert on this machine", inert),
             ("Secrets to re-enter", self.secrets_to_reenter.clone()),
             ("Accounts to reconnect", self.accounts_to_reconnect.clone()),
             ("Integrations to re-apply", self.integrations_to_reapply.clone()),
@@ -99,7 +147,7 @@ impl ReportView {
     pub fn text(&self) -> String {
         let mut blocks = vec![format!("Import from {}", self.source_folder)];
         // One block per section: the heading with its count, then one line per entry
-        for (heading, lines) in self.sections() {
+        for (heading, lines) in self.sections_in(true) {
             let items: Vec<String> = lines.iter().map(|line| format!("  - {line}")).collect();
             blocks.push(format!("{heading} ({})\n{}", lines.len(), items.join("\n")));
         }
@@ -503,21 +551,13 @@ impl Command for WizardInspect {
     }
 }
 
-/// The account a re-entered secret belongs to: `Uploaders:ImgurOAuth2Info.RefreshToken` → `Imgur`.
-fn account_of(name: &str) -> Option<String> {
-    // The member that holds the sign-in carries `OAuth` in its name.
-    let member = name.split([':', '.']).find(|part| part.contains("OAuth"))?;
-    let account = member.split("OAuth").next().unwrap_or_default();
-    // A bare `OAuth` member has no account name.
-    (!account.is_empty()).then(|| account.to_owned())
-}
-
 /// The names of an import, ready for the report.
 fn view_of(folder: &str, report: &ImportReport) -> ReportView {
     let mut view = ReportView {
         source_folder: folder.to_owned(),
         secrets_moved: report.secrets_moved.clone(),
         secrets_to_reenter: report.secrets_to_reenter.clone(),
+        accounts_to_reconnect: report.accounts_to_reconnect.clone(),
         integrations_to_reapply: report
             .integrations_to_reapply
             .iter()
@@ -532,19 +572,25 @@ fn view_of(folder: &str, report: &ImportReport) -> ReportView {
             view.skipped
                 .push((item.item.clone(), item.reason.clone().unwrap_or_default()));
         } else {
-            view.imported.push(item.item.clone());
+            // An imported item says what it brought
+            view.imported.push(format!(
+                "{}: {}",
+                item.item,
+                item.detail.clone().unwrap_or_default()
+            ));
         }
     }
-    // 2. Accounts to sign in to again, once each.
-    for name in &report.secrets_to_reenter {
-        // A secret that is no sign-in has no account.
-        if let Some(account) = account_of(name) {
-            // Several secrets of one account are one reconnect.
-            if !view.accounts_to_reconnect.contains(&account) {
-                view.accounts_to_reconnect.push(account);
-            }
-        }
-    }
+    // The values that do nothing on this machine
+    view.inert = report
+        .inert
+        .iter()
+        .map(|entry| InertLine {
+            file: entry.file.clone(),
+            key: entry.key.clone(),
+            kind: entry.kind.to_owned(),
+            value: entry.value.clone(),
+        })
+        .collect();
     view
 }
 

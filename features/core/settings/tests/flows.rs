@@ -287,7 +287,15 @@ fn the_wizard_run_stores_the_report_and_a_failure_its_message() {
     assert!(flow.error_key.is_none());
     let report = flow.report.unwrap();
     assert_eq!(report.source_folder, SRC);
-    assert!(report.imported.iter().any(|item| item == "settings"));
+    // The line of an imported item names what it brought (`$TS` `import-report.tsx`: `${item}: ${detail}`)
+    assert!(
+        report
+            .imported
+            .iter()
+            .any(|item| item == "settings: ApplicationConfig.json"),
+        "{:?}",
+        report.imported
+    );
     assert!(
         report
             .skipped
@@ -303,6 +311,70 @@ fn the_wizard_run_stores_the_report_and_a_failure_its_message() {
     .unwrap();
     let flow = wizard(&r);
     assert!(flow.report.is_none() && flow.error_key.is_some());
+}
+
+/// Covers: [UI-F-6-01][S-NEW-04] the wizard's report lists the values that do nothing here: the window line has no file name, the copied text has it
+#[test]
+fn the_wizard_report_lists_the_inert_values_of_the_import() {
+    let mut r = Rig::with(Options::default(), |p| {
+        p.fs.write_atomic(
+            Path::new(&format!("{SRC}/ApplicationConfig.json")),
+            br#"{"ApplicationVersion":"21.0.0","BrowserPath":"/no/such/browser"}"#,
+            false,
+        )
+        .unwrap();
+    });
+    r.load();
+    r.ui("settings.wizard.open", json!({})).unwrap();
+    r.ui(
+        "settings.wizard.run",
+        json!({ "folder": SRC, "items": ["settings"] }),
+    )
+    .unwrap();
+    let report = wizard(&r).report.unwrap();
+    // 1. The window's section line is `key (kind): value`
+    let sections = report.sections();
+    let (_, lines) = sections
+        .iter()
+        .find(|(heading, _)| *heading == "Inert on this machine")
+        .unwrap();
+    assert_eq!(lines, &["BrowserPath (path): /no/such/browser".to_owned()]);
+    // 2. The copied text names the file as well (`import-report-text.ts`)
+    assert!(
+        report.text().contains(
+            "Inert on this machine (1)\n  - ApplicationConfig BrowserPath (path): /no/such/browser"
+        ),
+        "{}",
+        report.text()
+    );
+}
+
+/// Covers: [UI-F-6-01][S-NEW-04] the accounts to reconnect are the OAuth2 members that hold a token (`ImgurOAuth2Info`), not the secrets to type again
+#[test]
+fn the_wizard_report_lists_the_signed_in_accounts_to_reconnect() {
+    let mut r = Rig::with(Options::default(), |p| {
+        p.fs.write_atomic(
+            Path::new(&format!("{SRC}/UploadersConfig.json")),
+            br#"{"ApplicationVersion":"21.0.0","ImgurOAuth2Info":{"Token":{"access_token":"tok","refresh_token":""}}}"#,
+            false,
+        )
+        .unwrap();
+    });
+    r.load();
+    r.ui("settings.wizard.open", json!({})).unwrap();
+    r.ui(
+        "settings.wizard.run",
+        json!({ "folder": SRC, "items": ["destinations"] }),
+    )
+    .unwrap();
+    let report = wizard(&r).report.unwrap();
+    assert_eq!(report.accounts_to_reconnect, ["ImgurOAuth2Info"]);
+    // The token itself is in no line of the report
+    assert!(
+        !report.text().contains("tok\n") && !report.text().contains(": tok"),
+        "{}",
+        report.text()
+    );
 }
 
 /// A report with every section filled but the warnings.

@@ -10,6 +10,8 @@ use crate::store::{self, Kind};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use sx_config::decode_class;
+use sx_config::import_report::{kinded_values, looks_like_windows_path, oauth_accounts};
+use sx_config::platform::Platform as ConfigOs;
 use sx_config::uploaders::secrets::split_secrets;
 use sx_contracts::events::settings::SettingsChanged;
 use sx_kernel::{Command, CommandError, CommandMeta, Ctx, InstallError, Installer};
@@ -133,6 +135,21 @@ pub struct ItemResult {
     pub status: &'static str,
     /// Why it was skipped.
     pub reason: Option<String>,
+    /// What a finished item brought (`ApplicationConfig.json`, `3 workflows`).
+    pub detail: Option<String>,
+}
+
+/// A value of an imported document that is kept but does nothing on this machine.
+#[derive(Serialize)]
+pub struct InertEntry {
+    /// The document (`ApplicationConfig`, `HotkeysConfig`, `UploadersConfig`).
+    pub file: String,
+    /// The dotted key.
+    pub key: String,
+    /// `path`, `device` or `font`.
+    pub kind: &'static str,
+    /// The value as stored.
+    pub value: String,
 }
 
 /// What an import did. Secret entries are names (`File:Dotted.Path`), never values.
@@ -147,6 +164,10 @@ pub struct ImportReport {
     pub secrets_to_reenter: Vec<String>,
     /// Integrations to switch on again.
     pub integrations_to_reapply: Vec<&'static str>,
+    /// Values that import but do nothing on this machine.
+    pub inert: Vec<InertEntry>,
+    /// OAuth2 accounts that hold a sign-in: their tokens were issued to the original app's client, so they connect again.
+    pub accounts_to_reconnect: Vec<String>,
 }
 
 /// Imports the chosen items.
@@ -287,22 +308,65 @@ fn merge_members(into: &mut Value, from: &Value, keep: impl Fn(&str) -> bool) {
     }
 }
 
+/// The number of entries of the list member `key` (0 when it is absent).
+fn count_of(doc: &Value, key: &str) -> usize {
+    doc.as_object()
+        .and_then(|o| o.get(key))
+        .and_then(Value::as_array)
+        .map_or(0, <[Value]>::len)
+}
+
 /// A skipped item.
 fn skipped(item: &str, reason: &str) -> ItemResult {
     ItemResult {
         item: item.to_owned(),
         status: "skipped",
         reason: Some(reason.to_owned()),
+        detail: None,
     }
 }
 
-/// A finished item.
-fn done(item: &str) -> ItemResult {
+/// A finished item with what it brought.
+fn done(item: &str, detail: &str) -> ItemResult {
     ItemResult {
         item: item.to_owned(),
         status: "done",
         reason: None,
+        detail: Some(detail.to_owned()),
     }
+}
+
+/// The values of `value` (an instance of `class`) that import but do nothing on this machine: a path that does not resolve
+/// (a Windows path counts as unresolvable off Windows), and a device or font of a foreign machine.
+///
+/// Ported from: `$TS import-service.ts` `findInert` + `isUsable` (no list of known devices or fonts exists here, so they follow `foreign`).
+fn find_inert(deps: &SettingsDeps, class: &str, file: &str, value: &Value) -> Vec<InertEntry> {
+    let kinded = kinded_values(class, value);
+    let windows_here = deps.os == ConfigOs::Windows;
+    // A config is foreign when it holds a Windows path and this machine is not Windows: device and font names do not carry over
+    let foreign = !windows_here
+        && kinded
+            .iter()
+            .any(|k| k.kind == "path" && looks_like_windows_path(&k.value));
+    // Keep the values that cannot be used here
+    kinded
+        .into_iter()
+        .filter(|k| {
+            // A path must resolve here; a Windows path never does off Windows
+            if k.kind == "path" {
+                (looks_like_windows_path(&k.value) && !windows_here) || !store::exists(deps, &k.value)
+            } else {
+                // A device or font is unusable when the config came from another OS
+                foreign
+            }
+        })
+        .map(|k| InertEntry {
+            file: file.to_owned(),
+            key: k.key,
+            kind: k.kind,
+            value: k.value,
+        })
+        .collect()
 }
 
 /// Imports the history database when there is one and the target has none (importing twice changes nothing).
@@ -328,7 +392,7 @@ fn import_history(deps: &SettingsDeps, folder: &str, personal: &str) -> ItemResu
     }
     // A failed copy is reported, never fatal for the other items.
     match deps.fs.copy(Path::new(&source), Path::new(&target)) {
-        Ok(()) => done("history"),
+        Ok(()) => done("history", "History.db"),
         Err(_) => skipped("history", "history could not be copied"),
     }
 }
@@ -349,6 +413,8 @@ fn import_effects(deps: &SettingsDeps, folder: &str, personal: &str) -> ItemResu
         return skipped("imageEffects", "ImageEffects could not be created");
     }
     // Files only; a preset that already exists is the user's and stays.
+    let mut copied = 0;
+    // One round per preset file
     for entry in entries.into_iter().filter(|e| !e.is_dir) {
         let to = api.join(&[&target, &entry.name]);
         // An existing preset is not overwritten.
@@ -356,9 +422,10 @@ fn import_effects(deps: &SettingsDeps, folder: &str, personal: &str) -> ItemResu
             let _ = deps
                 .fs
                 .copy(Path::new(&api.join(&[&source, &entry.name])), Path::new(&to));
+            copied += 1;
         }
     }
-    done("imageEffects")
+    done("imageEffects", &format!("{copied} effect presets"))
 }
 
 impl Command for ImportInstall {
@@ -387,6 +454,8 @@ impl Command for ImportInstall {
             secrets_moved: Vec::new(),
             secrets_to_reenter: Vec::new(),
             integrations_to_reapply: INTEGRATIONS_TO_REAPPLY.to_vec(),
+            inert: Vec::new(),
+            accounts_to_reconnect: Vec::new(),
         };
         let deps = env(ctx)?;
         // Sandbox mode persists nothing, so every item is skipped.
@@ -425,6 +494,16 @@ impl Command for ImportInstall {
                     // A missing or unusable file skips the item.
                     match source.value {
                         Some(value) => {
+                            // The values that do nothing on this machine are reported
+                            report
+                                .inert
+                                .extend(find_inert(&deps, kind.class(), kind.class(), &value));
+                            // What the item brought: the file, or the number of workflows
+                            let detail = if kind == Kind::Application {
+                                file.to_owned()
+                            } else {
+                                format!("{} workflows", count_of(&value, "Hotkeys"))
+                            };
                             // The imported document replaces the one of its kind.
                             if kind == Kind::Application {
                                 docs.application = value;
@@ -434,13 +513,14 @@ impl Command for ImportInstall {
                                 docs.hotkeys = value;
                             }
                             changed.push(kind);
-                            report.items.push(done(item));
+                            report.items.push(done(item, &detail));
                         }
                         None => report.items.push(skipped(item, &format!("{file} not found"))),
                     }
                 }
                 "destinations" | "customUploaders" => {
-                    // One read serves both items.
+                    // One read serves both items, and its inert values are listed once
+                    let first_read = uploaders_src.is_none();
                     let source = uploaders_src.get_or_insert_with(|| {
                         read_source(
                             &deps,
@@ -454,7 +534,22 @@ impl Command for ImportInstall {
                     // A missing or unusable uploaders file skips the item.
                     match &source.value {
                         Some(value) => {
+                            // The first read lists the values that do nothing on this machine
+                            if first_read {
+                                report.inert.extend(find_inert(
+                                    &deps,
+                                    Kind::Uploaders.class(),
+                                    Kind::Uploaders.class(),
+                                    value,
+                                ));
+                            }
                             let custom = item == "customUploaders";
+                            // Imported destinations bring their signed-in accounts
+                            if !custom {
+                                report
+                                    .accounts_to_reconnect
+                                    .extend(oauth_accounts(Kind::Uploaders.class(), value));
+                            }
                             // Custom uploaders are one member; destinations are everything else.
                             merge_members(&mut docs.uploaders, value, |key| {
                                 (key == "CustomUploadersList") == custom
@@ -463,7 +558,13 @@ impl Command for ImportInstall {
                             if !changed.contains(&Kind::Uploaders) {
                                 changed.push(Kind::Uploaders);
                             }
-                            report.items.push(done(item));
+                            // The destinations are the file; the custom uploaders are counted
+                            let detail = if custom {
+                                format!("{} custom uploaders", count_of(value, "CustomUploadersList"))
+                            } else {
+                                store::UPLOADERS_FILE.to_owned()
+                            };
+                            report.items.push(done(item, &detail));
                         }
                         None => report
                             .items

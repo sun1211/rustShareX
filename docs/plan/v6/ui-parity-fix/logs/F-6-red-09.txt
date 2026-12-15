@@ -1,0 +1,6 @@
+error[E0432]: unresolved import `sx_config::import_report::oauth_accounts`
+ --> libs/config/tests/import_report.rs:5:30
+  |
+5 |     looks_like_windows_path, oauth_accounts,
+  |                              ^^^^^^^^^^^^^^ no `oauth_accounts` in `import_report`
+--

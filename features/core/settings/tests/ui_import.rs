@@ -8,7 +8,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use std::cell::RefCell;
 use sx_feature_settings::SETTINGS_EN;
-use sx_feature_settings::flows::{ImportFlow, ReportView};
+use sx_feature_settings::flows::{ImportFlow, InertLine, ReportView};
 use sx_feature_settings::ui::report::{ReportAction, ReportDraw, show_report};
 use sx_feature_settings::ui::wizard::{WizardAction, WizardDraw, WizardForm, show_wizard};
 use sx_kernel::i18n::{I18n, KERNEL_EN};
@@ -31,7 +31,12 @@ fn report() -> ReportView {
         secrets_to_reenter: vec!["dropbox".to_owned()],
         accounts_to_reconnect: vec!["imgur".to_owned(), "dropbox".to_owned()],
         integrations_to_reapply: vec!["Explorer context menu".to_owned()],
-        inert: vec!["ScreenshotsFolder (path): D:\\Shots".to_owned()],
+        inert: vec![InertLine {
+            file: "ApplicationConfig".to_owned(),
+            key: "ScreenshotsFolder".to_owned(),
+            kind: "path".to_owned(),
+            value: "D:\\Shots".to_owned(),
+        }],
         ..ReportView::default()
     }
 }
@@ -143,6 +148,51 @@ fn the_report_shows_the_sections_with_content_and_counts() {
     assert!(h.query_by_label("ScreenshotsFolder (path): D:\\Shots").is_some());
     // The warnings section is empty, so it is absent
     assert!(h.query_by_label_contains("Warnings").is_none());
+}
+
+/// Covers: [UI-F-6-02][S-NEW-04] a section header folds and unfolds its lines; a section of up to five lines starts open, a longer one closed
+#[test]
+fn a_section_header_toggles_its_lines() {
+    let mut r = rig();
+    r.report.warnings = (1..=6).map(|n| format!("warning {n}")).collect();
+    let mut h = reporting(r);
+    // 1. The two-line section starts open, the six-line one closed
+    assert!(h.query_by_label("settings").is_some(), "imported lines are shown");
+    assert!(
+        h.query_by_label("warning 1").is_none(),
+        "a long section starts closed"
+    );
+    // 2. A click on the header of the open section hides its lines
+    by_id(&h, "s-report-imported-toggle").click();
+    h.run();
+    assert!(h.query_by_label("settings").is_none());
+    // 3. A second click shows them again; the closed section opens with its own header
+    by_id(&h, "s-report-imported-toggle").click();
+    h.run();
+    by_id(&h, "s-report-warnings-toggle").click();
+    h.run();
+    assert!(h.query_by_label("settings").is_some());
+    assert!(h.query_by_label("warning 6").is_some());
+}
+
+/// Covers: [UI-F-6-03][S-NEW-04] Copy report and Close sit in a footer band pinned to the window's bottom, Close last at 20 px from the right edge
+#[test]
+fn the_footer_holds_copy_report_and_close_at_the_bottom_of_the_window() {
+    let h = reporting(rig());
+    let (copy, close) = (
+        by_id(&h, "s-report-copy").rect(),
+        by_id(&h, "s-report-close").rect(),
+    );
+    // The window is 640 x 900 and the list is short: the footer is still at the bottom
+    assert!(close.max.y > 860.0, "close bottom {}", close.max.y);
+    assert_eq!(close.min.y, copy.min.y);
+    // Copy report first, Close last with the footer's 20 px right padding (8 px of the harness inset)
+    assert!(copy.max.x < close.min.x);
+    assert!(
+        (close.max.x - (640.0 - 20.0 - 8.0)).abs() <= 1.0,
+        "close right {}",
+        close.max.x
+    );
 }
 
 /// Ported: "Reconnect and Open page name the destination; Copy report; Close closes"

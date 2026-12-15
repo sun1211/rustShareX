@@ -28,7 +28,7 @@ Logs of the real command output are in `logs/`. Before/after side-by-side pictur
 | F-3 fake update / clock / scroll switches | PARTIAL | `SHAREX_E2E_FAKE_UPDATE` is honoured (UI-F-3-01, 02, 04); `s-com-08` has a picture (differs: S-11). `fake_clock` and `fake_scroll` (UI-F-3-03, `s-cap-04`) NOT STARTED (`REPORT.md` §F-3) |
 | F-4 editor Print button opens Print options | DONE (behaviour) | UI-F-4-01 (click `bb-print` -> `print-options`) and UI-F-4-02 (`Print…` -> one job on the recording printer) in one real-app test, no longer `#[ignore]`; window content/look is S-09 step 9 (`REPORT.md` §F-4) |
 | F-5 flyout rows Index folder / Animated GIF maker | DONE (behaviour) | UI-F-5-01 (GIF maker, already worked: R-13), UI-F-5-02 (Index folder: fixed), UI-F-5-03 (tray click keeps the job); plan wording "asks for a folder first" differs from `$TS` (`REPORT.md` §F-5) |
-| F-6 import report inert section | NOT STARTED | |
+| F-6 import report: inert, details, collapsible, footer | DONE (behaviour); `s-new-04` still `size ok, layout differs` | UI-F-6-01 (inert, detail, accounts), 02 (toggle), 03 (footer); real-app picture shows the same sections and lines as the old one (`REPORT.md` §F-6) |
 | F-7 task settings pages and cards | NOT STARTED | |
 | F-8 checklist FFmpeg row | NOT STARTED | |
 | F-9 Integration rows (D3) | NOT STARTED | |

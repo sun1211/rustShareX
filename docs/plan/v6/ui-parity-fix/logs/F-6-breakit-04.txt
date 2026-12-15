@@ -1,0 +1,20 @@
+test the_footer_holds_copy_report_and_close_at_the_bottom_of_the_window ... FAILED
+test a_failed_import_stays_on_the_progress_step_with_its_message ... ok
+test the_report_shows_the_sections_with_content_and_counts ... ok
+test a_section_header_toggles_its_lines ... FAILED
+test reconnect_copy_and_close_report_what_the_user_chose ... ok
+test the_wizard_preselects_the_detected_folder_and_runs_the_chosen_items ... ok
+test back_import_needs_one_item_the_sxb_option_hands_over_and_cancel_closes ... ok
+test nothing_found_points_at_browse_and_keeps_next_disabled ... ok
+
+failures:
+--
+thread 'the_footer_holds_copy_report_and_close_at_the_bottom_of_the_window' (2343556) panicked at features/core/settings/tests/ui_import.rs:187:5:
+close bottom 843
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+thread 'a_section_header_toggles_its_lines' (2343552) panicked at features/core/settings/tests/ui_import.rs:168:5:
+assertion failed: h.query_by_label("settings").is_none()
+
+--
+test result: FAILED. 6 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s

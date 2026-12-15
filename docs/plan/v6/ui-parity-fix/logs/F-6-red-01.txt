@@ -1,0 +1,9 @@
+test each_imported_item_reports_what_it_brought ... FAILED
+test a_path_that_does_not_resolve_on_this_machine_is_listed_as_inert ... FAILED
+thread 'each_imported_item_reports_what_it_brought' (2322164) panicked at features/core/settings/tests/install.rs:273:5:
+assertion `left == right` failed
+  left: [("settings", ""), ("workflows", ""), ("destinations", ""), ("customUploaders", ""), ("history", ""), ("imageEffects", "")]
+ right: [("settings", "ApplicationConfig.json"), ("workflows", "0 workflows"), ("destinations", "UploadersConfig.json"), ("customUploaders", "1 custom uploaders"), ("history", "History.db"), ("imageEffects", "1 effect presets")]
+thread 'a_path_that_does_not_resolve_on_this_machine_is_listed_as_inert' (2322163) panicked at features/core/settings/tests/install.rs:230:44:
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 14 filtered out; finished in 0.02s
+error: test failed, to rerun pass `-p sx-feature-settings --test install`

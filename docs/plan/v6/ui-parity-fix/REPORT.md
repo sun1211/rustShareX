@@ -807,6 +807,25 @@ the update window (S-COM-08) opens with that version. Without the switch nothing
 - **What changed**: `features/domain/main-window/src/ui/events.rs` `menu_intent`: `MenuAction::Job{IndexFolder}` → `tools.indexer.open`; `apps/desktop/src/app.rs` `run_tray_job` sends `jobs.run` itself so a tray *click* keeps the job behaviour (`menu_intents_with` is shared by tray menu rows and tray clicks).
 - **Not changed (stated)**: the row labels ("Animated GIF maker…", D2) and the flyout look are S-02; the indexer window layout is S-10.
 
+### F-6 · Import report (`s-new-04`): inert section, detail lines, collapsible sections, footer band, accounts
+
+**Criteria (`$TS import-report.tsx`, `import-service.ts` `findInert` / `findAccounts`, `import-report-text.ts`)**: lines are `item: detail`; the "Inert on this machine" section lists path / device / font values that do nothing here (`B2UploadPath (path): ShareX/%y/%mo`);
+sections are `<details>` (open up to 5 lines), *Reconnect* per account, *Copy report* | *Close* in the footer.
+
+| id | red | green |
+|---|---|---|
+| UI-F-6-01 inert values listed (unit, `install.rs`: missing path listed / existing folder not; Windows config lists its Windows path and the font; detail per item; wizard report lines; accounts) | `inert` key missing / `detail` empty (`logs/F-6-red-01.txt`), `InertLine` not found (`logs/F-6-red-03.txt`), `oauth_accounts` not found (`logs/F-6-red-09.txt`) | settings 114 passed (`logs/F-6-settings-10.txt`), `sx-config` import_report 4 passed; break-it (list items not walked): `left: []` (`logs/F-6-breakit-05.txt`) |
+| UI-F-6-02 a section header toggles its lines; up to 5 lines start open, a longer one closed (kittest) | compile error first; break-it (a click never flips): `assertion failed: h.query_by_label("settings").is_none()` | `logs/F-6-green-03.txt` 8 passed |
+| UI-F-6-03 footer: Copy report, Close (primary) at the window's bottom, 20 px from the right | break-it (footer in the body again): `close bottom 843` | same |
+| real app: `layout_parity s_new_04` + `cargo xtask parity --ids s-new-04` + composed picture | before: plain list, no inert, no detail, no footer band (`ui-parity/evidence/s-new-04.dark.jpg`) | `logs/F-6-e2e-07.txt` (1 passed), `logs/F-6-parity-08.txt` (`size ok, layout differs`); `evidence/s-new-04.dark.jpg` shows Imported, Skipped, **Inert (B2UploadPath, DropboxUploadPath)**, **Accounts (ImgurOAuth2Info + Reconnect)**, Integrations and the footer band like the old picture |
+
+- **Decisions from `$TS`**: a config with a Windows path is *foreign* off Windows, so its fonts and devices count as inert (no list of known fonts/devices exists in this build; the `$TS` default when none is given). The window lists inert values sorted by key without the file name; the copied text keeps the order and names the file (`import-report-text.ts:12`).
+  Accounts to reconnect are the OAuth2 members holding a token (as `$TS` `findAccounts`); the earlier derivation from the secret names (`account_of`) was removed because it produced none for this fixture.
+- **Test changed with evidence**: `flows.rs` asserted `report.imported` contained the bare name `settings`; the spec says `item: detail`, so it now expects `settings: ApplicationConfig.json`. `ui_import.rs` data for the inert line became an `InertLine` (same visible label).
+- **Differences left** (S-05): the fixture folder path wraps to two lines, `custom uploaders` count 1 vs old 0 (data), no scroll bar in the picture, the triangle is drawn 1 px different, the window kind's size.
+- **Deviation stated**: history detail is `History.db` (the Rust import copies the database; `$TS` counts items).
+- **NOT VERIFIED**: the import wizard e2e file `import_wizard.rs` has no cases (native dialogs), so no real-app assertion of the report toggle exists; `Accounts to reconnect` with a DPAPI blob; known device/font lists.
+
 ## Final runs of this stretch (after K-1..K-6, S-01)
 
 **E2E, `cargo xtask e2e --suite layout_parity`** (`logs/final-e2e-layout-parity-01.txt`): `105 passed; 1 failed` in 602 s. The failure was mine: `every_opened_id_is_an_electron_state` said

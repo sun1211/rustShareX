@@ -207,6 +207,119 @@ fn a_windows_config_keeps_its_path_values_on_this_os() {
     );
 }
 
+/// An install: one path that exists here and one that does not; with `windows` also a Windows path (a foreign config).
+fn seed_paths(windows: bool) -> impl Fn(&sx_platform::bundle::Platform) {
+    move |p| {
+        // The Windows path is only there for the foreign config
+        let extra = if windows {
+            r#","FileUploadDefaultDirectory":"C:\\Uploads""#
+        } else {
+            ""
+        };
+        p.fs.write_atomic(
+            Path::new(&format!("{SRC}/ApplicationConfig.json")),
+            format!(
+                r#"{{"ApplicationVersion":"{VERSION}","CustomScreenshotsPath":"{SRC}","BrowserPath":"/no/such/browser"{extra}}}"#
+            )
+            .as_bytes(),
+            false,
+        )
+        .unwrap();
+    }
+}
+
+/// The `(key, kind, value)` of each inert entry of a report.
+fn inert_of(report: &Value) -> Vec<(String, String, String)> {
+    // Every entry names the document it came from
+    let mut found: Vec<(String, String, String)> = report["inert"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| {
+            assert_eq!(i["file"], "ApplicationConfig");
+            let text = |k: &str| i[k].as_str().unwrap().to_owned();
+            (text("key"), text("kind"), text("value"))
+        })
+        .collect();
+    found.sort();
+    found
+}
+
+/// Covers: [UI-F-6-01][S-NEW-04] a path that does not resolve here is listed with its key, kind and value; one that resolves is not
+#[test]
+fn a_path_that_does_not_resolve_on_this_machine_is_listed_as_inert() {
+    let mut r = Rig::with(Options::default(), seed_paths(false));
+    let report = import(&mut r, &["settings"]).unwrap();
+    // 1. Only the missing path: the folder that exists is usable and no device or font is foreign
+    assert_eq!(
+        inert_of(&report),
+        [(
+            "BrowserPath".to_owned(),
+            "path".to_owned(),
+            "/no/such/browser".to_owned()
+        )]
+    );
+}
+
+/// Covers: [UI-F-6-01][S-NEW-04] a config with a Windows path is foreign off Windows: the Windows path and the fonts and devices it names are inert
+#[test]
+fn a_windows_config_lists_its_windows_paths_fonts_and_devices_as_inert() {
+    let mut r = Rig::with(Options::default(), seed_paths(true));
+    let report = import(&mut r, &["settings"]).unwrap();
+    let found = inert_of(&report);
+    // 1. The Windows path is listed with its value as stored
+    assert!(
+        found.contains(&(
+            "FileUploadDefaultDirectory".to_owned(),
+            "path".to_owned(),
+            r"C:\Uploads".to_owned()
+        )),
+        "{found:?}"
+    );
+    // 2. The font of the Windows machine is listed (its name does not carry over)
+    assert!(
+        found
+            .iter()
+            .any(|(key, kind, _)| key.ends_with("TextFontFamily") && kind == "font"),
+        "{found:?}"
+    );
+    // 3. The folder that exists here is not
+    assert!(
+        !found.iter().any(|(key, ..)| key == "CustomScreenshotsPath"),
+        "{found:?}"
+    );
+}
+
+/// Covers: [UI-F-6-01][S-NEW-04] each imported item carries its detail line (`destinations: UploadersConfig.json`)
+#[test]
+fn each_imported_item_reports_what_it_brought() {
+    let mut r = rig(false);
+    let report = import(&mut r, &ALL).unwrap();
+    // The item and its detail, in the order of the import
+    let details: Vec<(String, String)> = report["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| {
+            (
+                i["item"].as_str().unwrap().to_owned(),
+                i["detail"].as_str().unwrap_or_default().to_owned(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        details,
+        [
+            ("settings".to_owned(), "ApplicationConfig.json".to_owned()),
+            ("workflows".to_owned(), "0 workflows".to_owned()),
+            ("destinations".to_owned(), "UploadersConfig.json".to_owned()),
+            ("customUploaders".to_owned(), "1 custom uploaders".to_owned()),
+            ("history".to_owned(), "History.db".to_owned()),
+            ("imageEffects".to_owned(), "1 effect presets".to_owned()),
+        ]
+    );
+}
+
 /// Covers: [F-SET-20]
 #[test]
 fn unchecked_items_and_missing_files_are_skipped_with_a_reason() {
