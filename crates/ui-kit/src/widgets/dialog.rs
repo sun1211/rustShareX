@@ -175,6 +175,8 @@ pub(super) fn show_modal<R>(
         });
     let (inner, container) = shown.inner;
     let layer = shown.response.layer_id;
+    // The dialog's node carries the card's rectangle, so a picture can be cropped to the card
+    a11y::set_bounds(ctx, container, shown.response.rect);
     // Focus moves in on open, Tab stays inside, Escape and a scrim press cancel when allowed
     focus_on_open(ctx, layer, container, is_focus_wanted(opened, spec.child_focus));
     trap_focus(ctx, layer, container);

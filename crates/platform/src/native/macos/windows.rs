@@ -81,6 +81,38 @@ fn raw_windows() -> PlatformResult<Vec<RawWindow>> {
     Ok(out)
 }
 
+/// How far (in points) a window's rectangle may be from the one asked for and still be that window: the window toolkit and the
+/// window server round positions and sizes independently.
+const OWN_WINDOW_TOLERANCE: f64 = 2.0;
+
+/// The number of the front-most window of process `pid` whose rectangle is `rect` (x, y, width, height in points) within
+/// [`OWN_WINDOW_TOLERANCE`]; of several at one place, one with this `title` wins.
+fn pick_own_window(all: &[RawWindow], pid: i64, title: &str, rect: [f64; 4]) -> Option<u32> {
+    // The windows of this process at that place, front to back (the list is in z-order)
+    let here: Vec<&RawWindow> = all
+        .iter()
+        .filter(|w| {
+            let p = &w.points;
+            // Position and size each within the tolerance
+            w.pid == pid
+                && (p.x - rect[0]).abs() <= OWN_WINDOW_TOLERANCE
+                && (p.y - rect[1]).abs() <= OWN_WINDOW_TOLERANCE
+                && (p.width - rect[2]).abs() <= OWN_WINDOW_TOLERANCE
+                && (p.height - rect[3]).abs() <= OWN_WINDOW_TOLERANCE
+        })
+        .collect();
+    // The titled window if there is one, else the front-most
+    let chosen = here.iter().find(|w| w.title == title).or_else(|| here.first())?;
+    u32::try_from(chosen.number).ok()
+}
+
+/// The window server's number of the window of this process at `rect` (points: x, y, width, height) with `title`, if any.
+pub(super) fn own_window_number(title: &str, rect: [f64; 4]) -> PlatformResult<Option<u32>> {
+    // Every on-screen window of every layer: floating windows (pins, the viewer) are not on layer 0
+    let all = raw_windows()?;
+    Ok(pick_own_window(&all, i64::from(std::process::id()), title, rect))
+}
+
 /// Normal application windows (layer 0) as `WindowInfo`, front to back.
 fn windows() -> PlatformResult<Vec<(RawWindow, WindowInfo)>> {
     let all = screens()?;
@@ -164,5 +196,59 @@ impl WindowInspector for MacPlatform {
         };
         // A window that covers a whole display (menu bar included) is a fullscreen app
         Ok(screens()?.iter().any(|s| s.info.bounds == active.bounds))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A window of `pid` with this number and title at `x, y` of size `w` x `h` points.
+    fn window(number: i64, pid: i64, title: &str, x: f64, y: f64, w: f64, h: f64) -> RawWindow {
+        RawWindow {
+            number,
+            pid,
+            owner: String::new(),
+            title: title.to_owned(),
+            layer: 0,
+            alpha: 1.0,
+            sharing: 0,
+            points: PointRect {
+                x,
+                y,
+                width: w,
+                height: h,
+            },
+        }
+    }
+
+    /// Covers: [UI-P-2-06] The window of this process at the asked rectangle is found: another app's window at the same place
+    /// is ignored, a rectangle off by more than two points is another window, and of two windows at one place the titled one
+    /// wins (else the front-most).
+    #[test]
+    fn the_own_window_is_the_one_of_this_process_at_the_asked_place() {
+        let all = [
+            // Front to back: another app's window at the place, then two of ours at the place, then one elsewhere
+            window(1, 99, "Other", 100.0, 50.0, 800.0, 600.0),
+            window(2, 7, "Print options", 100.0, 50.0, 470.0, 392.0),
+            window(3, 7, "About", 100.0, 50.0, 470.0, 392.0),
+            window(4, 7, "Ruler", 900.0, 50.0, 470.0, 392.0),
+        ];
+        let rect = [100.0, 50.0, 470.0, 392.0];
+        // Another process's window never counts, the title chooses between ours
+        assert_eq!(pick_own_window(&all, 7, "About", rect), Some(3));
+        // No title match: the front-most of ours
+        assert_eq!(pick_own_window(&all, 7, "", rect), Some(2));
+        // One point off still matches, three points off does not
+        assert_eq!(
+            pick_own_window(&all, 7, "About", [101.0, 50.0, 470.0, 392.0]),
+            Some(3)
+        );
+        assert_eq!(
+            pick_own_window(&all, 7, "About", [103.0, 50.0, 470.0, 392.0]),
+            None
+        );
+        // A process with no window there has none
+        assert_eq!(pick_own_window(&all, 8, "About", rect), None);
     }
 }

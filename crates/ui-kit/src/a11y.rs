@@ -109,6 +109,20 @@ pub fn describe_ui(ui: &egui::Ui, role: accesskit::Role, label: &str, id: &str) 
     });
 }
 
+/// Gives the node of a container the rectangle it was drawn in, in points. `describe_ui` runs before the contents are laid
+/// out and cannot know it; a picture of the container (the e2e capture of a dialog card) is cropped to this rectangle.
+pub fn set_bounds(ctx: &egui::Context, id: egui::Id, rect: egui::Rect) {
+    let _ = ctx.accesskit_node_builder(id, |node| {
+        // egui's rectangle in points is accesskit's `x0 y0 x1 y1`
+        node.set_bounds(accesskit::Rect {
+            x0: f64::from(rect.min.x),
+            y0: f64::from(rect.min.y),
+            x1: f64::from(rect.max.x),
+            y1: f64::from(rect.max.y),
+        });
+    });
+}
+
 /// Gives a container `Ui` a role and stable id but no name (menus, whose items name them).
 pub fn describe_unnamed_ui(ui: &egui::Ui, role: accesskit::Role, id: &str) {
     let _ = ui.ctx().accesskit_node_builder(ui.unique_id(), |node| {

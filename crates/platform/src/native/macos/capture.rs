@@ -7,8 +7,10 @@
 use super::MacPlatform;
 use super::permissions::screen_recording_granted;
 use super::support::{Screen, cg_image_to_rgba, screens};
+use super::windows::own_window_number;
 use crate::capture::{
-    CaptureSupport, CapturedFrame, CursorSource, DisplayCaptureRequest, ScreenCapturer, WindowCaptureRequest,
+    CaptureSupport, CapturedFrame, CursorSource, DisplayCaptureRequest, OwnWindowRequest, ScreenCapturer,
+    WindowCaptureRequest,
 };
 use crate::error::{PlatformError, PlatformResult};
 use crate::native::frame;
@@ -16,7 +18,10 @@ use crate::windows::WindowInspector;
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 // ADR 0008: the deprecated grabs are the documented primary backend
 #[allow(deprecated)]
-use objc2_core_graphics::{CGDisplayCreateImage, CGDisplayCreateImageForRect};
+use objc2_core_graphics::{
+    CGDisplayCreateImage, CGDisplayCreateImageForRect, CGWindowImageOption, CGWindowListCreateImage,
+    CGWindowListOption,
+};
 use sx_contracts::cancel::Cancel;
 use sx_contracts::image::RgbaImage;
 use sx_geometry::{Physical, Rect};
@@ -250,5 +255,50 @@ impl ScreenCapturer for MacPlatform {
             frame.image = with_cursor(frame.bounds, frame.image);
         }
         Ok(frame)
+    }
+
+    fn capture_own_window(
+        &self,
+        request: &OwnWindowRequest,
+        cancel: &dyn Cancel,
+    ) -> PlatformResult<CapturedFrame> {
+        // A cancelled request does no work at all
+        if cancel.is_cancelled() {
+            return Err(PlatformError::Cancelled);
+        }
+        // The window server's number of our window at that place: unknown means it is not on screen
+        let number = own_window_number(&request.title, request.outer)?.ok_or_else(|| {
+            PlatformError::NotFound(format!("window {:?} at {:?}", request.title, request.outer))
+        })?;
+        // CGRectNull (infinite origin, no size) asks for the window's own bounds, whatever is around it
+        let own_bounds = CGRect::new(CGPoint::new(f64::INFINITY, f64::INFINITY), CGSize::new(0.0, 0.0));
+        // ADR 0008: the deprecated call is the documented backend. IncludingWindow = this window and no other; IgnoreFraming =
+        // without the drop shadow, so the picture is the window's rectangle; the backing resolution is kept (no flag)
+        #[allow(deprecated)]
+        let image = CGWindowListCreateImage(
+            own_bounds,
+            CGWindowListOption::OptionIncludingWindow,
+            number,
+            CGWindowImageOption::BoundsIgnoreFraming,
+        )
+        .ok_or_else(|| {
+            PlatformError::Io(format!(
+                "CGWindowListCreateImage returned nothing for window {number}"
+            ))
+        })?;
+        // Straight alpha: a see-through window (the ruler) keeps its transparent parts
+        let rgba = cg_image_to_rgba(&image, false)?;
+        // Pixels per point of this window: the picture's width over the window's width in points
+        let scale = f64::from(rgba.width) / request.outer[2].max(1.0);
+        Ok(CapturedFrame {
+            bounds: Rect::new(
+                request.outer[0] * scale,
+                request.outer[1] * scale,
+                f64::from(rgba.width),
+                f64::from(rgba.height),
+            ),
+            image: rgba,
+            scale_factor: scale,
+        })
     }
 }

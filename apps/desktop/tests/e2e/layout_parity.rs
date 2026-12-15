@@ -13,7 +13,7 @@
 #![cfg(feature = "e2e")]
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
-use serde_json::json;
+use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::time::Duration;
 use sx_e2e_client::editor::{blank, drag_image, resize, select_tool};
@@ -503,4 +503,226 @@ fn ui_p_1_03_a_screenshot_reply_states_its_display_scale() {
         (777.0, 555.0),
         "{width}x{height} px at scale {scale}"
     );
+}
+
+/// The windows whose pictures the review could not trust (wallpaper or other apps in them): viewport, and the command that
+/// opens each one.
+#[allow(clippy::type_complexity)]
+const PICTURE_WINDOWS: [(&str, fn(&mut Session) -> Result<(), String>); 6] = [
+    ("ruler", |s| {
+        trigger_job(&mut s.client, "jobs.run", json!({ "job": "Ruler" })).map(|_| ())
+    }),
+    ("scrolling-capture", |s| {
+        trigger_job(&mut s.client, "jobs.run", json!({ "job": "ScrollingCapture" })).map(|_| ())
+    }),
+    ("remote-storage", |s| {
+        s.client
+            .call("tray.pick", json!({ "id": "tool:RemoteStorageBrowser" }))
+            .map(|_| ())
+    }),
+    ("viewer", |s| {
+        // A 320x200 picture of one colour, written where the app can read it
+        let file = s.personal_folder.join("visual-inputs").join("viewer.png");
+        let data = [200_u8, 120, 40, 255].repeat(320 * 200);
+        let png = sx_e2e_client::png::encode_png(
+            &sx_e2e_client::png::Rgba::new(320, 200, data).expect("a pixel buffer"),
+        )?;
+        std::fs::create_dir_all(file.parent().expect("a folder")).map_err(|e| e.to_string())?;
+        std::fs::write(&file, png).map_err(|e| e.to_string())?;
+        trigger_job(&mut s.client, "viewer.open", json!({ "file": file })).map(|_| ())
+    }),
+    ("print-options", |s| {
+        trigger_job(&mut s.client, "print.edit_settings", json!({})).map(|_| ())
+    }),
+    ("quick-task-editor", |s| {
+        trigger_job(&mut s.client, "quick_tasks.open_editor", json!({})).map(|_| ())
+    }),
+];
+
+/// `app.windowshot` of `viewport`: the decoded picture and the reply (scale, outer rectangle).
+fn window_picture(s: &mut Session, viewport: &str) -> Result<(sx_e2e_client::png::Rgba, Value), String> {
+    let reply = s.client.call("app.windowshot", json!({ "viewport": viewport }))?;
+    let bytes = sx_e2e_client::client::scaled_png(&reply)?.0;
+    Ok((sx_e2e_client::png::decode_png(&bytes)?, reply))
+}
+
+/// The share (0 to 1) of the picture's pixels for which `test(r, g, b)` holds.
+fn share_of(picture: &sx_e2e_client::png::Rgba, test: impl Fn(u8, u8, u8) -> bool) -> f64 {
+    let mut hits = 0_usize;
+    // Every pixel is one RGBA quadruple
+    for pixel in picture.data().as_chunks::<4>().0 {
+        // A pixel the test accepts counts
+        if test(pixel[0], pixel[1], pixel[2]) {
+            hits += 1;
+        }
+    }
+    hits as f64 / (picture.width() as usize * picture.height() as usize).max(1) as f64
+}
+
+/// Covers: [UI-P-2-01] `app.windowshot` returns the window's own pixels at exactly the window's size: each of the six windows
+/// the review could not photograph is resized to a size the test chooses (800 x 520 points), and its picture is exactly that
+/// size times the scale, with less than 20 % of it the desktop wallpaper blue (the plan's test for "the wallpaper fooled the
+/// first pass").
+#[test]
+fn ui_p_2_01_a_window_picture_is_the_window_and_only_the_window() {
+    let mut s = Session::start(&options(Launch::Plain)).expect("the app starts");
+    when_idle(&mut s.client).expect("the app is idle");
+    wait_drawn(&mut s, "main").expect("the main window is drawn");
+    // Every window is opened and photographed in turn; the earlier ones stay open behind it
+    for (viewport, open) in PICTURE_WINDOWS {
+        open(&mut s).unwrap_or_else(|e| panic!("{viewport}: it did not open: {e}"));
+        wait_drawn(&mut s, viewport).unwrap_or_else(|e| panic!("{viewport}: it was not drawn: {e}"));
+        // A size the test chooses, so the expected size does not come from the app
+        s.client
+            .call(
+                "ui.resize",
+                json!({ "width": 800, "height": 520, "viewport": viewport }),
+            )
+            .unwrap_or_else(|e| panic!("{viewport}: it did not resize: {e}"));
+        let _ = s.client.settle(Duration::from_secs(5));
+        std::thread::sleep(Duration::from_millis(800));
+        let (picture, reply) =
+            window_picture(&mut s, viewport).unwrap_or_else(|e| panic!("{viewport}: no window picture: {e}"));
+        let scale = reply["scale"].as_f64().expect("scale");
+        // Exactly the window's size
+        assert_eq!(
+            (picture.width(), picture.height()),
+            ((800.0 * scale) as u32, (520.0 * scale) as u32),
+            "{viewport}: the picture is not 800 x 520 points at scale {scale}"
+        );
+        // Not the wallpaper: the blue of the desktop picture is under 20 % of the pixels
+        let blue = share_of(&picture, |r, g, b| b > 150 && r < 120 && g > 90);
+        assert!(
+            blue < 0.2,
+            "{viewport}: {:.0} % of the picture is wallpaper blue",
+            blue * 100.0
+        );
+    }
+    s.close();
+}
+
+/// Covers: [UI-P-2-02] Another app's window in front of the one being photographed does not show in its picture: a magenta
+/// window (a separate process, above every window level the app can set) is placed over the About window, and the picture
+/// of About has the same size as before and under 1 % magenta pixels.
+#[test]
+fn ui_p_2_02_a_window_covered_by_another_app_is_photographed_whole() {
+    use std::io::{BufRead, BufReader};
+    use std::process::{Command, Stdio};
+    let mut s = Session::start(&options(Launch::Plain)).expect("the app starts");
+    open_about(&mut s).expect("the About window opens");
+    // The window alone: its size and where it sits on the screen (points: x, y, width, height)
+    let (alone, reply) = window_picture(&mut s, "about").expect("a picture of About");
+    let outer: Vec<f64> = reply["outer"]
+        .as_array()
+        .expect("the reply says where the window is")
+        .iter()
+        .map(|v| v.as_f64().expect("a number"))
+        .collect();
+    // The covering window: a separate process, so it is another app's window to the window server
+    let helper = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/e2e/support/occluder.swift");
+    let mut cover = Command::new("swift")
+        .arg(&helper)
+        .args(outer.iter().map(|v| v.round().to_string()))
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("`swift` runs the covering window");
+    // The helper prints `ready` once its window is up (the first run compiles it, which takes a few seconds)
+    let mut line = String::new();
+    BufReader::new(cover.stdout.take().expect("stdout"))
+        .read_line(&mut line)
+        .expect("the helper's first line");
+    // Give the window server time to put it on the screen
+    std::thread::sleep(Duration::from_millis(800));
+    let covered = window_picture(&mut s, "about");
+    // The helper is this test's own process: it ends here, whatever the picture says
+    let _ = cover.kill();
+    let _ = cover.wait();
+    s.close();
+    assert_eq!(line.trim(), "ready", "the covering window did not start");
+    let (covered, _) = covered.expect("a picture of the covered window");
+    // Same size as the window alone
+    assert_eq!(
+        (covered.width(), covered.height()),
+        (alone.width(), alone.height()),
+        "the covered window has another size"
+    );
+    // None of the covering window's colour (255, 0, 255) is in it
+    let magenta = share_of(&covered, |r, g, b| r > 240 && g < 30 && b > 240);
+    assert!(
+        magenta < 0.01,
+        "{:.0} % of the picture is the covering window",
+        magenta * 100.0
+    );
+}
+
+/// Covers: [UI-P-2-03] A picture of an element is that element: the New image dialog of the editor (`s-ed-03`) is cropped out
+/// of the editor window, and the file is as large as the element's bounds in `ui.inspect` (times the scale).
+#[test]
+fn ui_p_2_03_an_element_picture_is_the_size_of_the_element() {
+    let mut s = Session::start(&options(Launch::Plain)).expect("the app starts");
+    when_idle(&mut s.client).expect("the app is idle");
+    // The editor opens on its start screen; "new image" opens the dialog
+    trigger_job(&mut s.client, "editor.open", json!({})).expect("the editor opens");
+    wait_drawn(&mut s, "editor").expect("the editor is drawn");
+    // The start screen builds its buttons over a few frames: wait for the one to click
+    wait_for(Duration::from_secs(10), "the new image button", || {
+        let tree = s.client.inspect("editor").ok()?;
+        tree["nodes"]
+            .as_array()?
+            .iter()
+            .find(|n| n["id"] == "editor-start-new")
+            .map(|_| ())
+    })
+    .expect("the start screen shows");
+    // The button is in the editor window, not the main one
+    s.client
+        .call(
+            "ui.clickId",
+            json!({ "id": "editor-start-new", "viewport": "editor" }),
+        )
+        .expect("the new image button");
+    let _ = s.client.settle(Duration::from_secs(5));
+    let dialog = wait_for(Duration::from_secs(10), "the New image dialog", || {
+        let tree = s.client.inspect("editor").ok()?;
+        tree["nodes"]
+            .as_array()?
+            .iter()
+            .find(|n| n["id"] == "s-ed-03")
+            .map(|n| n["bounds"].clone())
+    })
+    .expect("the dialog shows");
+    let dir = std::env::temp_dir().join(format!("ui-p-2-03-{}", std::process::id()));
+    let meta = capture(
+        &mut s.client,
+        &dir,
+        "s-ed-03",
+        Theme::Dark,
+        &Shot::element("editor", "s-ed-03"),
+    )
+    .expect("the element picture");
+    s.close();
+    std::fs::remove_dir_all(&dir).ok();
+    // The picture's size in points is the element's size in points
+    let (w, h) = (
+        dialog[2].as_f64().expect("x1") - dialog[0].as_f64().expect("x0"),
+        dialog[3].as_f64().expect("y1") - dialog[1].as_f64().expect("y0"),
+    );
+    let logical = (
+        meta["logical"][0].as_f64().expect("logical width"),
+        meta["logical"][1].as_f64().expect("logical height"),
+    );
+    assert_eq!(logical, (w.round(), h.round()), "the picture is not the dialog");
+}
+
+/// Covers: [UI-P-2-04] A window that is not on the screen is an error, never a picture of something else.
+#[test]
+fn ui_p_2_04_a_window_that_is_not_open_is_an_error() {
+    let mut s = Session::start(&options(Launch::Plain)).expect("the app starts");
+    when_idle(&mut s.client).expect("the app is idle");
+    let answer = s
+        .client
+        .call("app.windowshot", json!({ "viewport": "no-such-window" }));
+    s.close();
+    // An error, not a picture
+    assert!(answer.is_err(), "a picture came back: {answer:?}");
 }

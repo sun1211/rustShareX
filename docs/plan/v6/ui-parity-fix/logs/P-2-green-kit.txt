@@ -1,0 +1,225 @@
+   Compiling sx-ui-kit v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/ui-kit)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.40s
+     Running unittests src/lib.rs (target/debug/build/sx-ui-kit/01007f996ad104c1/out/sx_ui_kit-01007f996ad104c1)
+
+running 154 tests
+test fonts::tests::bundled_set_is_the_adr_0013_set ... ok
+test a11y::tests::valid_ids_are_accepted ... ok
+test a11y::tests::invalid_ids_are_rejected ... ok
+test fonts::tests::a_weight_without_a_face_maps_to_the_nearest ... ok
+test fonts::tests::os_hint_and_modifier_labels ... ok
+test a11y::tests::make_id_normalises ... ok
+test gradient::tests::colours_interpolate_in_srgb ... ok
+test gradient::tests::t_runs_along_the_135_degree_line ... ok
+test fonts::tests::stacks_put_bundled_faces_in_the_right_place ... ok
+test gradient::tests::the_mesh_runs_from_start_to_end_with_a_soft_edge ... ok
+test gradient::tests::render_fill_chooses_mesh_or_rect ... ok
+test fonts::tests::default_egui_fonts_lack_arabic ... ok
+test icons::tests::names_are_unique_and_match_the_enum ... ok
+test fonts::tests::every_script_has_glyphs ... ok
+test icons::tests::variant_names ... ok
+test icons::tests::tintable_svg_has_no_current_color ... ok
+test shadow::tests::a_frame_shadow_keeps_the_visible_extent ... ok
+test shadow::tests::a_negative_spread_shrinks_the_shadow ... ok
+test shadow::tests::the_light_theme_uses_its_own_shadows ... ok
+test theme::accent::tests::accent_foreground_follows_the_contrast_rule ... ok
+test theme::accent::tests::accent_end_is_ninety_percent_per_channel ... ok
+test theme::accent::tests::derived_shades_use_the_design_percentages ... ok
+test theme::accent::tests::wcag_reference_values ... ok
+test icons::tests::generated_icons_are_up_to_date ... ok
+test theme::tests::dimensions_match_the_design_file ... ok
+test theme::tests::apply_sets_visuals_text_styles_and_spacing ... ok
+test theme::tests::no_colour_failed_to_parse ... ok
+test theme::tests::palettes_match_the_design_file ... ok
+test theme::tests::parser_edge_cases ... ok
+test fonts::tests::arabic_text_is_shaped_not_just_mapped ... ok
+test theme::tests::text_styles_carry_the_weight_of_their_token ... ok
+test theme::tests::shadows_match_the_design_file ... ok
+test theme::tests::type_scale_matches_the_design_file ... ok
+test widgets::buttons::tests::a_plain_label_gets_only_the_padding ... ok
+test widgets::buttons::tests::the_parts_follow_each_other_with_the_button_gap ... ok
+test widgets::buttons::tests::the_small_button_has_its_own_metrics ... ok
+test widgets::canvas_tests::checkerboard_alternates_and_is_clipped ... ok
+test widgets::canvas_tests::image_lands_at_offset_and_zoom ... ok
+test widgets::confirm::tests::cancel_answers_only_when_it_is_set ... ok
+test widgets::confirm::tests::the_focus_goes_to_the_named_button_on_open_only ... ok
+test widgets::grid_list::tests::the_cells_of_a_row_are_where_the_electron_picture_has_them ... ok
+test widgets::input::tests::delta_follows_the_pressed_keys ... ok
+test theme::tests::generated_theme_is_up_to_date ... ok
+test widgets::canvas_tests::canvas_publishes_its_id_and_fills_the_space ... ok
+test fonts::tests::the_system_face_draws_the_weights_too ... ok
+test theme::tests::apply_makes_the_weight_families_usable ... ok
+test fonts::tests::heavier_weights_draw_wider_text ... ok
+test widgets::kit_tests::color_input_parses_hex ... ok
+test widgets::kit_tests::capsule_separator_and_switch_row ... ok
+test widgets::kit_tests::icon_button_disabled ... ok
+test widgets::kit_tests::autocomplete_suggests_and_picks ... ok
+test widgets::kit_tests::icon_button_role_name_id_click_and_keyboard ... ok
+test widgets::kit_tests::context_menu_opens_and_picks ... ok
+test widgets::kit_tests::dialog_roles ... ok
+test widgets::kit_tests::dialog_click ... ok
+test widgets::kit_tests::dialog_keyboard ... ok
+test icons::tests::bundled_icons_mirror_the_design_folder ... ok
+test widgets::kit_tests::icon_button_tooltip_has_shortcut ... ok
+test widgets::kit_tests::menu_roles_and_state ... ok
+test widgets::kit_tests::number_field_commit_clamps_and_reverts ... ok
+test widgets::kit_tests::number_field_arrow_keys ... ok
+test widgets::kit_tests::number_field_disabled ... ok
+test widgets::kit_tests::menu_click ... ok
+test widgets::kit_tests::number_field_nan ... ok
+test widgets::kit_tests::number_field_keeps_typed_text_while_the_window_is_unfocused ... ok
+test widgets::kit_tests::number_field_publishes_range ... ok
+test widgets::kit_tests::number_field_reports_a_spinner_step_as_changed ... ok
+test widgets::kit_tests::number_field_spinner_buttons ... ok
+test widgets::kit_tests::password_field_hides_value ... ok
+test widgets::kit_tests::radio_group_roles_and_click ... ok
+test widgets::kit_tests::select_disabled_empty_and_stale ... ok
+test widgets::kit_tests::radio_group_arrow_keys ... ok
+test widgets::kit_tests::single_radio ... ok
+test widgets::kit_tests::select_keyboard ... ok
+test widgets::kit_tests::select_reports_a_new_choice_as_changed ... ok
+test widgets::kit_tests::menu_keyboard ... ok
+test widgets::kit_tests::select_disabled_option_is_not_picked ... ok
+test widgets::kit_tests::select_opens_and_picks ... ok
+test widgets::kit_tests::slider_publishes_value ... ok
+test widgets::kit_tests::slider_disabled_and_nan ... ok
+test widgets::kit_tests::tabs_empty_and_stale ... ok
+test widgets::kit_tests::slider_reports_a_key_move_as_changed ... ok
+test widgets::kit_tests::slider_drag ... ok
+test widgets::kit_tests::text_field_disabled ... ok
+test widgets::kit_tests::tabs_keyboard ... ok
+test widgets::logic_tests::clamp_number_cases ... ok
+test widgets::logic_tests::commit_number_cases ... ok
+test widgets::logic_tests::cycle_index_cases ... ok
+test widgets::logic_tests::decimals_and_formatting ... ok
+test widgets::logic_tests::find_by_prefix_cases ... ok
+test widgets::logic_tests::hex_colors ... ok
+test widgets::logic_tests::filter_suggestions_cases ... ok
+test widgets::logic_tests::parse_number_cases ... ok
+test widgets::logic_tests::slider_math ... ok
+test widgets::logic_tests::step_enabled_cases ... ok
+test widgets::logic_tests::step_index_cases ... ok
+test widgets::logic_tests::step_number_cases ... ok
+test widgets::logic_tests::tooltip_text_cases ... ok
+test widgets::overlay_card::tests::head_and_foot_have_the_design_heights ... ok
+test widgets::overlay_card::tests::the_body_cap_follows_the_window_height ... ok
+test widgets::overlay_card::tests::tiles_follow_their_tone ... ok
+test widgets::pickers_tests::choice_grid_reports_the_clicked_cell ... ok
+test widgets::pickers_tests::swatch_row_picks_a_colour ... ok
+test widgets::kit_tests::text_field_types ... ok
+test widgets::ported_tests::accent_foreground_and_default ... ok
+test widgets::kit_tests::virtual_list_draws_only_visible_rows ... ok
+test widgets::kit_tests::tabs_roles_and_click ... ok
+test widgets::ported_tests::clamp_number_cases ... ok
+test widgets::ported_tests::hint_text_sources ... ok
+test widgets::ported_tests::next_index_edges ... ok
+test widgets::ported_tests::place_hint_cases ... ok
+test widgets::ported_tests::progress_fraction_clamps ... ok
+test widgets::ported_tests::split_hint_cases ... ok
+test widgets::ported_tests::toolbar_click_and_disabled ... ok
+test widgets::ported_tests::tooltip_text_joins_label_and_shortcut ... ok
+test widgets::kit_tests::slider_keyboard ... ok
+test icons::tests::every_icon_rasterises_to_visible_pixels ... ok
+test widgets::ported_tests::trap_wraps_at_both_ends ... ok
+test widgets::ported_tests::tree_selection_and_filter ... ok
+test widgets::segmented::tests::the_icon_and_the_label_are_centred_together ... ok
+test widgets::segmented::tests::three_segments_share_a_400_px_frame ... ok
+test widgets::tests::active_button_is_the_accent_gradient ... ok
+test widgets::tests::button_sizes_follow_the_kit ... ok
+test widgets::ported_tests::list_box_click_and_arrows ... ok
+test widgets::tests::checkbox_box_look ... ok
+test widgets::tests::danger_button_is_red_with_white_text ... ok
+test widgets::tests::default_button_states ... ok
+test widgets::tests::disabled_is_forty_percent ... ok
+test widgets::tests::button_has_author_id_label_and_clicks ... ok
+test widgets::ported_tests::text_area_read_only_keeps_text ... ok
+test widgets::tests::ghost_buttons_fill_only_on_hover ... ok
+test widgets::tests::empty_label_button ... ok
+test widgets::tests::checkbox_label_gap_is_ten ... ok
+test widgets::tests::disabled_toggle_keeps_value ... ok
+test widgets::pickers_tests::color_panel_reports_recent_picks ... ok
+test widgets::tests::progress_math_edges ... ok
+test widgets::tests::radio_ring_and_dot ... ok
+test widgets::tests::plain_button_has_fourteen_pixel_padding ... ok
+test widgets::tests::progress_bar_values ... ok
+test widgets::tests::subtle_button ... ok
+test widgets::tests::switch_track_look ... ok
+test widgets::tests::task_buttons ... ok
+test widgets::tests::disabled_button_ignores_clicks ... ok
+test widgets::tests::tiles_have_the_design_radius_and_glyph ... ok
+test widgets::tests::tinted_danger_button ... ok
+test widgets::tests::toggle_geometry_follows_the_kit ... ok
+test widgets::tests::toggle_look_follows_state_and_mode ... ok
+test widgets::ported_tests::settings_navigation_filters ... ok
+test widgets::tests::toolbar_tool_button ... ok
+test widgets::tests::overlay_card_escape_cancels ... ok
+test widgets::tests::small_button_width_counts_the_border ... ok
+test widgets::tests::toggle_roles_and_state ... ok
+test widgets::tests::overlay_card_close_button_reports_close ... ok
+test widgets::kit_tests::text_field_edge_texts ... ok
+
+test result: ok. 154 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/dialog_parity.rs (target/debug/build/sx-ui-kit/f45b2a65160f4650/out/dialog_parity-f45b2a65160f4650)
+
+running 10 tests
+test the_popup_has_twelve_pixels_of_room_and_the_medium_shadow ... ok
+test the_card_has_the_strong_border_and_the_large_shadow ... ok
+test the_card_node_has_the_rectangle_of_the_card ... ok
+test a_dismiss_proof_card_ignores_escape_and_the_scrim ... ok
+test without_a_named_button_the_card_has_the_focus_and_enter_does_nothing ... ok
+test tab_wraps_inside_the_card ... ok
+test the_named_button_has_the_focus_and_enter_presses_it ... ok
+test escape_answers_the_cancel_button ... ok
+test the_head_and_the_answers_follow_the_card_geometry ... ok
+test the_scrim_cancels_and_the_card_does_not ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/kit_parity.rs (target/debug/build/sx-ui-kit/093609c892a34ae0/out/kit_parity-093609c892a34ae0)
+
+running 19 tests
+test a_number_field_centres_its_number ... ok
+test a_card_has_16_px_of_padding_and_8_px_corners ... ok
+test a_checked_checkbox_paints_a_tick_in_the_accent_ink_and_no_dot ... ok
+test a_number_field_is_34_px_high ... ok
+test a_progress_bar_is_a_pressed_track_with_a_gradient_fill ... ok
+test a_number_fields_spin_buttons_sit_inside_its_frame ... ok
+test a_segmented_control_ignores_the_arrow_keys ... ok
+test a_slider_has_a_pressed_track_a_gradient_fill_and_a_white_thumb ... ok
+test a_checked_checkbox_has_no_ring_around_the_accent_fill ... ok
+test a_navigation_row_with_an_icon_paints_it_inside_the_row ... ok
+test a_card_keeps_its_rows_12_px_apart ... ok
+test a_checkbox_row_is_18_px_high ... ok
+test a_text_field_is_34_px_high ... ok
+test a_select_and_a_button_are_34_px_high_with_their_text_centred ... ok
+test an_unchecked_checkbox_is_a_16_px_empty_box ... ok
+test a_text_field_centres_its_text ... ok
+test field_frames_are_filled_with_the_control_background ... ok
+test settings_navigation_rows_have_the_electron_heights_gaps_and_indent ... ok
+test option_cards_follow_the_design_grid ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/select_popup.rs (target/debug/build/sx-ui-kit/201b4fc0f69b2db1/out/select_popup-201b4fc0f69b2db1)
+
+running 2 tests
+test a_select_with_40_options_opens_a_popup_that_fits_the_window ... ok
+test a_select_popup_scrolls_inside_the_window_height_minus_two_space_8 ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/viewport.rs (target/debug/build/sx-ui-kit/ee481cdd8d19a0d7/out/viewport-ee481cdd8d19a0d7)
+
+running 2 tests
+test a_window_that_does_not_exist_is_created_hidden_and_drawn_by_the_next_pass ... ok
+test an_embedded_viewport_is_drawn_at_once ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sx_ui_kit
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

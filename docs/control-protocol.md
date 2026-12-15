@@ -69,7 +69,7 @@ the shell launcher and the sound player:
 | `platform.fake.sound.log` | `{}` | `["builtin:<name>"\|"file:<path>"]` |
 | `platform.fake.hotkeys.list` | `{}` | `["Control+Shift+K", …]` the registered accelerators, as registered |
 | `platform.fake.hotkeys.press` | `{accelerator}` | `{pressed}` presses the registered accelerator (false when none matches) |
-| `app.windowshot` | `{viewport, path?}` | `{width, height, scale, png}`: the picture of a secondary window (the main window uses `ui.screenshot`); `scale` is the window's pixels per point |
+| `app.windowshot` | `{viewport, path?}` | `{width, height, scale, outer, png}`: the picture of a secondary window (the main window uses `ui.screenshot`); `scale` is the window's pixels per point; `outer` is `[x, y, width, height]`, the whole window (title bar included) on the screen in points |
 | `app.reset` | `{}` | `"reset"`; clears the three recorders |
 
 Other `platform.fake.*` methods are not built yet and reply `error: "unsupported: …"`, never a silent success; they

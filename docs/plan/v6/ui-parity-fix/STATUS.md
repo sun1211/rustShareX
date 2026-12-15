@@ -12,7 +12,7 @@ Logs of the real command output are in `logs/`. Before/after side-by-side pictur
 | Item | Status | Evidence / note |
 |---|---|---|
 | P-1 reference folder + scale from the capture | DONE | `REPORT.md` §P-1, `logs/P-1-*.txt`. NOT VERIFIED: a 2x display; `trace --card` checks 0 ids |
-| P-2 reliable window pictures, element crops (D7) | NOT STARTED | |
+| P-2 reliable window pictures, element crops (D7) | PARTIAL | mechanism DONE (`REPORT.md` §P-2, `logs/P-2-*.txt`). Open: pictures of the 18 element + 5 not-captured states need P-3 openers and P-5 hooks. Display is now 1 x 1080x1920: wide-window sizes NOT VERIFIED |
 | P-3 same state as the old picture (openers) | NOT STARTED | |
 | P-4 window sizes (groups A, B, C) | NOT STARTED | |
 | P-5 hooks to reach states | NOT STARTED | |

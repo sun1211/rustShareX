@@ -5,8 +5,8 @@
 //! Ported from: `$TS features/capture/with-cursor.ts` and `features/imaging/cursor.ts`.
 
 use crate::capture::{
-    CaptureSupport, CapturedFrame, CursorSnapshot, CursorSource, DisplayCaptureRequest, ScreenCapturer,
-    WindowCaptureRequest,
+    CaptureSupport, CapturedFrame, CursorSnapshot, CursorSource, DisplayCaptureRequest, OwnWindowRequest,
+    ScreenCapturer, WindowCaptureRequest,
 };
 use crate::error::PlatformResult;
 use std::sync::Arc;
@@ -155,6 +155,15 @@ impl ScreenCapturer for WithCursor {
             self.inner.capture_window(request, cancel)?,
             snapshot.as_ref(),
         ))
+    }
+
+    fn capture_own_window(
+        &self,
+        request: &OwnWindowRequest,
+        cancel: &dyn Cancel,
+    ) -> PlatformResult<CapturedFrame> {
+        // A window's own pixels have no pointer over them: the inner capturer's answer is passed on as it is
+        self.inner.capture_own_window(request, cancel)
     }
 }
 

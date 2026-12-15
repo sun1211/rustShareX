@@ -60,3 +60,71 @@ code path, not by a separate test).
   a Ports line, and the plan's `UI-*` cards are in no Ports line, so the command checks nothing for any UI card.
 - `cargo xtask ci` was not run for this card (it runs the whole workspace and every e2e suite); it is run once at the end of the
   session (see the last section).
+
+---
+
+## P-2 · Reliable window pictures and element crops (D7: window server picture of the app's own window)
+
+**Criteria (plan P-2, "Expected result")**: `app.windowshot` of any window returns that window's pixels at its size (never
+wallpaper, never another app); a card-only state returns the card; asking for a window that is not on screen returns an error.
+Decision D7 (approved): the window-server picture of one window, e2e path only, behind a `crates/platform` trait.
+
+**What changed**
+- `crates/platform`: new `ScreenCapturer::capture_own_window(&OwnWindowRequest)` (default `Unsupported`, so other OSes keep the
+  screen crop); macOS implementation with `CGWindowListCreateImage` for the window number found through the window server
+  (`pick_own_window`); the cursor decorator `WithCursor` forwards it.
+- `apps/desktop/src/e2e.rs` `window_shot`: takes the window's own pixels, crops the content rectangle out of them, **returns an
+  error when the picture is not the window's size** (±2 px) instead of a picture; the old screen crop runs only when the OS says
+  `Unsupported`. The reply now also carries `outer` (the window's rectangle on screen, points).
+- `crates/ui-kit` `show_modal` + `a11y::set_bounds`: the dialog node now carries the card's rectangle. **Plan claim corrected:**
+  P-2 step 4 says "every overlay root already publishes bounds in `ui.inspect`"; the real app says otherwise
+  (`s-ed-03` bounds `[None, None, None, None]`, kit test red `the card spans NaN to NaN`).
+- `docs/control-protocol.md`: `app.windowshot` documented (it was not).
+
+| Test id | Kind | What it proves | Red | Green |
+|---|---|---|---|---|
+| UI-P-2-01 | e2e, real app | each of `ruler`, `scrolling-capture`, `remote-storage`, `viewer`, `print-options`, `quick-task-editor` is resized to 800x520 points and its picture is exactly that size x scale, < 20 % wallpaper blue | `logs/P-2-red.txt`: failed at `print-options: no window picture: wrong data size, expected 1609600 got 1612000` (the old crop cannot return a window at the display edge); the other five passed on the old path on a clean desktop | `logs/P-2-green.txt` ok |
+| UI-P-2-02 | e2e, real app + a second process | a magenta window of another process placed over the About window (level above anything the app can set) is not in the About picture (< 1 % magenta) and the size is unchanged | `logs/P-2-red.txt`: **`100 % of the picture is the covering window`** | ok |
+| UI-P-2-03 | e2e, real app | the New image dialog of the editor, cropped with `Shot::element("editor", "s-ed-03")`, is as large as its `ui.inspect` bounds | terminal output of the run: `` `s-ed-03` has no bounds in `editor` `` (same cause as UI-P-2-05; not saved to a log) | ok |
+| UI-P-2-04 | e2e, real app | `app.windowshot` of a window that does not exist is an error | passed on the old path too: it is a guard that must stay true, not proof of the change | ok |
+| UI-P-2-05 | kit (kittest) | the dialog node has the card rectangle (x 180..620 for a 440 card in an 800 window) | `logs/P-2-red-kit.txt`: `the card spans NaN to NaN` | `logs/P-2-green-kit.txt` ok (154 + 10 + 19 + 2 + 2 kit tests green) |
+| UI-P-2-06 | platform unit | the own window is the one of this process at the asked rectangle; titled one wins; ±2 pt | none: written together with `pick_own_window` (pure matcher) | ok (`logs/P-2-gates.txt`) |
+
+Test-setup mistakes I made and fixed (not product changes): UI-P-2-01 first compared the picture with a "root element" bounds;
+`scrolling-capture` has no root node and the ruler's root is a whole display, so I switched to a size the test sets with
+`ui.resize`. UI-P-2-03 first used `click_id` without the editor viewport and clicked before the button existed.
+
+**Plan "Verify"**: `cargo xtask e2e --suite layout_parity`: **72 passed, 0 failed** (68 + 4 new; `logs/P-2-layout-parity-run.txt`).
+I looked at a real picture of the About window taken by the new call: 920x540, no title bar, no wallpaper
+(`scratchpad/p2-about.png`, viewed). Its two bottom corners are transparent pixels (the window's rounded corners, 178 px with
+alpha 0); the old crop had the desktop there.
+
+**Comparison with the P-1 table** (`logs/P-2-parity-full.txt`): 3 size-ok + layout-ok (was 5), 6 close (was 5), 169 layout differs
+(was 180), 62 size differs (was 50). Explained, not hidden:
+- **The display changed during the session.** `system_profiler SPDisplaysDataType` now lists one display, 1080 x 1920 (the review
+  machine had 2560 x 1440 + the portrait one). Windows wider than 1080 are clamped to 1080 by the OS, so 8 ids changed size
+  (`s-cu-01` 1120, `s-dest-01` 1100, `s-hist-01` 1300, `s-hist-02` 1100, `s-tool-03` 1180, `s-tool-04` 1180, `s-tool-05` 1220,
+  `s-tool-07` 1180 became 1080 wide) and the ruler window is the whole 1080x1920 display. The new call reports this
+  (`own_window_content` would have refused a picture of another size than the window says; the windows really are 1080 wide).
+  This is the memory note "1080-wide portrait display fails wide-window E2E". **The size column of these ids cannot be judged
+  on this machine until a 2560 x 1440 display is back.**
+- `s-set-01-print` (light) and `s-tool-28` (light) went from `layout ok` to `layout differs`. I diffed the two pictures of
+  `s-set-01-print` (`scratchpad/p2-diff-print-light.png`): the layout is identical; the 3,614 differing pixels are glyph edges
+  (different font smoothing between the screen crop and the window server's own render). The tool is sensitive at its threshold;
+  it is not a layout change. I did not change the tool or the thresholds.
+
+**Gates**: fmt ok, `cargo xtask comments` ok, clippy `-D warnings` on `sx-platform sx-ui-kit sx-e2e-client sx-control xtask` and
+`sharex-desktop --features e2e` ok, all tests of those crates green (`logs/P-2-gates.txt`).
+
+**Verdict: PARTIAL.** The mechanism (the first three criteria and D7) is PASS. The plan's "Done when" also asks that the 18 element
+states and the 5 "not captured" states have a picture and a tool verdict; that needs their openers (P-3) and hooks (P-5), so it is
+tracked there, not claimed here.
+
+**NOT VERIFIED**
+- Windows and Linux (the default `Unsupported` keeps the old crop; not run).
+- A window covered by an *app other than a magenta test window*, and a window partly off the display, were not run; the covered
+  case is proven for the helper window only. Command: `cargo test --profile e2e -p sharex-desktop --features e2e --test layout_parity -- ui_p_2_02`.
+- `s-pin-02` (pin off the display): not retried; F-15.
+- A 2x display (scale stays 1.0 here) and the 2560 x 1440 layout (see above).
+- `CGWindowListCreateImage` is deprecated by Apple (ADR 0008 already accepts that for the display grab); it works on this
+  macOS 27.3. Not tried on another macOS version.

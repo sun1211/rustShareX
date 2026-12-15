@@ -165,23 +165,121 @@ pub fn register_screen(capturer: Arc<dyn sx_platform::capture::ScreenCapturer>) 
     let _ = SCREEN.set(capturer);
 }
 
-/// `app.windowshot` (the client's `screenshot` of a secondary window): eframe cannot read back an immediate viewport, so the window's
-/// content rectangle is cropped out of a real screen capture. `None` leaves the main window to the bridge.
+/// The reply of `app.windowshot`: the picture as a PNG with its size, the scale (pixels per point) and the window's outer
+/// rectangle on the screen (points: x, y, width, height, null while unplaced). `rgba` holds `width` x `height` pixels.
+fn shot_reply(
+    (width, height, rgba): (usize, usize, &[u8]),
+    ppp: f32,
+    outer: Option<eframe::egui::Rect>,
+    params: &Value,
+) -> Result<Value, String> {
+    // Encoding failure is reported to the caller
+    let png = sx_control::png_rgba(width as u32, height as u32, rgba)?;
+    // An optional path keeps a copy for the failure bundle
+    if let Some(path) = params["path"].as_str() {
+        // A failed copy only loses the bundle file
+        let _ = std::fs::write(path, &png);
+    }
+    // `scale` is the window's own pixels per point, so the reader never has to guess it from the picture
+    let outer = outer.map(|o| json!([o.min.x, o.min.y, o.width(), o.height()]));
+    Ok(json!({
+        "width": width, "height": height, "scale": ppp, "outer": outer, "png": sx_control::base64(&png),
+    }))
+}
+
+/// The content of a window from its own pixels (owner decision D7): the platform renders only that window, so nothing in front
+/// of it, no wallpaper and no other app shows. The result is checked against the size the window says it has; a picture of
+/// another size is an error, never returned. `Err(None)` means the OS cannot (the caller crops the screen instead).
+fn own_window_content(
+    capturer: &Arc<dyn sx_platform::capture::ScreenCapturer>,
+    title: Option<String>,
+    (inner, outer): (eframe::egui::Rect, eframe::egui::Rect),
+    ppp: f32,
+) -> Result<(usize, usize, Vec<u8>), Option<String>> {
+    let request = sx_platform::capture::OwnWindowRequest {
+        title: title.unwrap_or_default(),
+        outer: [
+            f64::from(outer.min.x),
+            f64::from(outer.min.y),
+            f64::from(outer.width()),
+            f64::from(outer.height()),
+        ],
+    };
+    // The window's own pixels, or the reason there are none
+    let frame = match capturer.capture_own_window(&request, &sx_contracts::cancel::CancelToken::default()) {
+        Ok(frame) => frame,
+        // This OS has no such call: the screen crop stays the way for it
+        Err(sx_platform::PlatformError::Unsupported(_)) => return Err(None),
+        // A window that is not on the screen (or a failed grab) is reported, not replaced by another picture
+        Err(error) => return Err(Some(error.to_string())),
+    };
+    // The picture must be the whole window (title bar included), as large as the window says, within two pixels
+    let whole = (
+        (outer.width() * ppp).round() as i64,
+        (outer.height() * ppp).round() as i64,
+    );
+    // A picture of another size is another window (or a wrong place), whatever it shows
+    if (i64::from(frame.image.width) - whole.0).abs() > 2
+        || (i64::from(frame.image.height) - whole.1).abs() > 2
+    {
+        // Refused with both sizes in the message
+        return Err(Some(format!(
+            "the window picture is {}x{} but the window is {}x{} pixels",
+            frame.image.width, frame.image.height, whole.0, whole.1
+        )));
+    }
+    // The content starts below the title bar: the inner rectangle's offset inside the outer one, in pixels
+    let (ox, oy) = (
+        ((inner.min.x - outer.min.x) * ppp).round() as u32,
+        ((inner.min.y - outer.min.y) * ppp).round() as u32,
+    );
+    let (w, h) = (
+        (inner.width() * ppp).round() as u32,
+        (inner.height() * ppp).round() as u32,
+    );
+    // Exactly the content rectangle, or an error: a clipped picture is never passed on as the window
+    let content = sx_platform::native::frame::crop(&frame.image, ox, oy, w, h).ok_or_else(|| {
+        Some(format!(
+            "the content {w}x{h} at ({ox}, {oy}) is not inside the window picture {}x{}",
+            frame.image.width, frame.image.height
+        ))
+    })?;
+    Ok((w as usize, h as usize, content.data.to_vec()))
+}
+
+/// `app.windowshot` (the client's `screenshot` of a secondary window): eframe cannot read back an immediate viewport, so the
+/// window's content is taken from the platform, from the window's own pixels (`own_window_content`); only where the OS cannot
+/// do that, the content rectangle is cropped out of a real screen capture. `None` leaves the main window to the bridge.
 fn window_shot(ctx: Context, params: &Value) -> Option<Result<Value, String>> {
     let name = params["viewport"].as_str().filter(|n| *n != "main")?;
     // Without a capturer the bridge answers (and times out for an immediate viewport)
     let capturer = SCREEN.get()?;
     let id = eframe::egui::ViewportId::from_hash_of(name);
-    // The window's content rectangle in points, and the points-to-pixels factor
-    let (rect, ppp) = ctx.input_for(id, |i| {
+    // The window's content rectangle and its outer rectangle (with the title bar) in points, its title, and the factor
+    let (rect, outer, title, ppp) = ctx.input_for(id, |i| {
         let info = i.viewport();
-        (info.inner_rect, info.native_pixels_per_point.unwrap_or(1.0))
+        (
+            info.inner_rect,
+            info.outer_rect,
+            info.title.clone(),
+            info.native_pixels_per_point.unwrap_or(1.0),
+        )
     });
     // A window not yet placed has no rectangle to crop to
     let Some(rect) = rect else {
         // Tell the caller which viewport is unplaced
         return Some(Err(format!("viewport `{name}` has no window rectangle")));
     };
+    // 1. The window's own pixels, when the window says where it is
+    if let Some(outer) = outer {
+        // Each outcome: a picture, a refusal to pass on, or "this OS cannot" (then the crop below)
+        match own_window_content(capturer, title, (rect, outer), ppp) {
+            Ok((w, h, rgba)) => return Some(shot_reply((w, h, &rgba), ppp, Some(outer), params)),
+            Err(Some(message)) => return Some(Err(message)),
+            Err(None) => {}
+        }
+    }
+    // 2. Fallback for an OS without the call: crop a screen capture
     // The level the app gave the window, to put it back after the shot
     let level = ctx.viewport_for(id, |viewport| viewport.builder.window_level);
     // The shot is a crop of the screen, so any window on top of this one (an IDE, a terminal) would be in it:
@@ -238,21 +336,7 @@ fn window_shot(ctx: Context, params: &Value) -> Option<Result<Value, String>> {
         rgba.extend_from_slice(&frame.image.data[start..end]);
     }
     let rows = rgba.len() / (width * 4).max(1);
-    // Encoding failure is reported to the caller
-    let png = match sx_control::png_rgba(width as u32, rows as u32, &rgba) {
-        Ok(png) => png,
-        // Nothing to answer without a PNG
-        Err(error) => return Some(Err(error)),
-    };
-    // An optional path keeps a copy for the failure bundle
-    if let Some(path) = params["path"].as_str() {
-        // A failed copy only loses the bundle file
-        let _ = std::fs::write(path, &png);
-    }
-    // `scale` is the window's own pixels per point, so the reader never has to guess it from the picture
-    Some(Ok(
-        json!({"width": width, "height": rows, "scale": ppp, "png": sx_control::base64(&png)}),
-    ))
+    Some(shot_reply((width, rows, &rgba), ppp, outer, params))
 }
 
 /// The editor hub of this process, set once when the app is composed.

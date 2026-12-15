@@ -1,0 +1,72 @@
+   Compiling smallvec v1.16.6
+   Compiling num-traits v0.2.19
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling thiserror v2.0.21
+   Compiling once_cell v1.21.4
+   Compiling libc v0.2.191
+   Compiling emath v0.37.0
+   Compiling png v0.18.1
+   Compiling kurbo v0.13.1
+   Compiling ecolor v0.37.0
+   Compiling kurbo v0.11.3
+   Compiling parking_lot_core v0.9.12
+   Compiling euclid v0.22.14
+   Compiling parking_lot v0.12.5
+   Compiling moxcms v0.8.1
+   Compiling guillotiere v0.7.0
+   Compiling svgtypes v0.15.3
+   Compiling accesskit_consumer v0.39.2
+   Compiling kittest v0.5.0
+   Compiling bytemuck_derive v1.12.1
+   Compiling thiserror-impl v2.0.21
+   Compiling enum-map-derive v1.0.1
+   Compiling serde_derive v1.0.229
+   Compiling zerocopy-derive v0.8.66
+   Compiling enum-map v3.1.0
+   Compiling bytemuck v1.25.2
+   Compiling font-types v0.12.7
+   Compiling color v0.3.3
+   Compiling peniko v0.6.1
+   Compiling read-fonts v0.41.0
+   Compiling tiny-skia-path v0.11.4
+   Compiling rgb v0.8.53
+   Compiling tiny-skia v0.11.4
+   Compiling usvg v0.45.1
+   Compiling vello_common v0.2.0
+   Compiling vello_cpu v0.2.0
+   Compiling resvg v0.45.1
+   Compiling zerocopy v0.8.66
+   Compiling serde v1.0.229
+   Compiling harfrust v0.12.0
+   Compiling ahash v0.8.14
+   Compiling skrifa v0.44.0
+   Compiling half v2.7.1
+   Compiling tiff v0.11.3
+   Compiling image v0.25.10
+   Compiling epaint v0.37.0
+   Compiling egui v0.37.0
+   Compiling egui_extras v0.37.0
+   Compiling sx-ui-kit v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/ui-kit)
+   Compiling egui_kittest v0.37.0
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 40.80s
+     Running tests/dialog_parity.rs (target/debug/build/sx-ui-kit/f45b2a65160f4650/out/dialog_parity-f45b2a65160f4650)
+
+running 1 test
+test the_card_node_has_the_rectangle_of_the_card ... FAILED
+
+failures:
+
+---- the_card_node_has_the_rectangle_of_the_card stdout ----
+
+thread 'the_card_node_has_the_rectangle_of_the_card' (922838) panicked at crates/ui-kit/tests/dialog_parity.rs:384:5:
+the card spans NaN to NaN
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    the_card_node_has_the_rectangle_of_the_card
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p sx-ui-kit --test dialog_parity`

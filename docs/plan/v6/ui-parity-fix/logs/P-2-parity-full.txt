@@ -1,0 +1,9 @@
+parity: 286 pictures measured
+    36  element not cropped (not measured)
+    10  not captured
+    62  size differs, layout differs
+     6  size ok, layout close
+   169  size ok, layout differs
+     3  size ok, layout ok
+report: target/parity/report.json   sheet: target/parity/sheet.html
+cargo xtask parity 2>&1  271.61s user 0.83s system 99% cpu 4:33.76 total

@@ -3,7 +3,7 @@
 //! Original: `Screenshot.CaptureRectangle` / `CaptureActiveWindow`, `CursorData`, `IDesktopWallpaperService`.
 //! Ported from: `$TS packages/core/src/interfaces/capture.ts`. Pixels cross as [`RgbaImage`], never as JSON.
 
-use crate::error::PlatformResult;
+use crate::error::{PlatformError, PlatformResult};
 use sx_contracts::cancel::Cancel;
 use sx_contracts::image::{EncodedImage, RgbaImage};
 use sx_geometry::{Physical, Point, Rect};
@@ -43,6 +43,15 @@ pub struct DisplayCaptureRequest {
     pub include_cursor: bool,
 }
 
+/// Which window of this process to photograph by its own pixels ([`ScreenCapturer::capture_own_window`]).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct OwnWindowRequest {
+    /// The window's title (empty when it has none); it tells apart two windows at one place.
+    pub title: String,
+    /// Where the whole window (title bar included) sits on the screen, in points: x, y, width, height.
+    pub outer: [f64; 4],
+}
+
 /// Which window to capture.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct WindowCaptureRequest {
@@ -72,6 +81,19 @@ pub trait ScreenCapturer: Send + Sync {
         request: &WindowCaptureRequest,
         cancel: &dyn Cancel,
     ) -> PlatformResult<CapturedFrame>;
+    /// One frame of one window of this process, made of that window's own pixels only: a window in front of it, the wallpaper
+    /// and other apps never show in it (the window server renders the one window). The e2e screenshot uses it (owner decision
+    /// D7). `Unsupported` where the OS has no such call (the caller then crops a screen capture), `NotFound` when no window
+    /// of this process is at that place.
+    fn capture_own_window(
+        &self,
+        request: &OwnWindowRequest,
+        cancel: &dyn Cancel,
+    ) -> PlatformResult<CapturedFrame> {
+        // Not every OS can: the default says so and changes nothing
+        let _ = (request, cancel);
+        Err(PlatformError::Unsupported("capture.window.own"))
+    }
 }
 
 /// The mouse cursor at one moment.

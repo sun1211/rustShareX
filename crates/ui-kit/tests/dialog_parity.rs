@@ -365,3 +365,27 @@ fn the_popup_has_twelve_pixels_of_room_and_the_medium_shadow() {
     let blur = rects.iter().map(|r| r.blur_width).fold(0.0_f32, f32::max);
     assert!((blur - 20.0).abs() < 0.6, "shadow blur {blur}");
 }
+
+/// Covers: [UI-P-2-05] The dialog's own node carries the rectangle of the card, so a picture can be cropped to the card: a 440 px
+/// card centred in an 800 px window is the rectangle x 180..620 (the same card as the geometry test above), and the node
+/// is as high as the card's content plus its two borders (more than the 68 px head alone).
+#[test]
+fn the_card_node_has_the_rectangle_of_the_card() {
+    let harness = open(Rules {
+        cancel: Some(0),
+        focus: None,
+    });
+    // The node of the card by its stable id; without bounds there is nothing to crop to
+    let card = harness
+        .get_by(|n| n.author_id() == Some("s-dlg"))
+        .accesskit_node()
+        .bounding_box()
+        .expect("the dialog node has bounds");
+    assert!(
+        (card.x0 - 180.0).abs() < 0.5 && (card.x1 - 620.0).abs() < 0.5,
+        "the card spans {} to {}",
+        card.x0,
+        card.x1
+    );
+    assert!(card.y1 - card.y0 > 68.0, "the card is {} high", card.y1 - card.y0);
+}

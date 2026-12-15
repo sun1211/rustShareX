@@ -2414,3 +2414,7 @@ pictures against the Electron baselines; the result per state is in `target/pari
 | s hist 01 | | | pass | not run | not run | 2026-12-15 |
 | s hist 02 | | | pass | not run | not run | 2026-12-15 |
 | ui p 1 03 a screenshot reply states its display scale | | | pass | not run | not run | 2026-12-15 |
+| ui p 2 01 a window picture is the window and only the window | | | pass | not run | not run | 2026-12-15 |
+| ui p 2 02 a window covered by another app is photographed whole | | | pass | not run | not run | 2026-12-15 |
+| ui p 2 03 an element picture is the size of the element | | | pass | not run | not run | 2026-12-15 |
+| ui p 2 04 a window that is not open is an error | | | pass | not run | not run | 2026-12-15 |
