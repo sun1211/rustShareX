@@ -1,0 +1,12 @@
+   Compiling sx-feature-upload v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/upload)
+   Compiling sx-feature-appearance v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/appearance)
+   Compiling sx-feature-jobs v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/jobs)
+   Compiling sx-feature-watch-folders v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/watch-folders)
+   Compiling sx-feature-recovery v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/recovery)
+   Compiling sx-feature-integration v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/integration)
+   Compiling sx-catalog v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/catalog)
+   Compiling sx-control v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/control)
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 1m 42s
+     Running tests/e2e/common_dialogs.rs (target/e2e/build/sharex-desktop/4ecab7471a456ea9/out/common_dialogs-4ecab7471a456ea9)
+xtask e2e: 1 suite(s), 2 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated

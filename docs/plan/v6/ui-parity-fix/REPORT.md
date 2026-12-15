@@ -318,3 +318,36 @@ The Rust window picture also has rounded bottom corners (the OS window), the old
 **Verdict: PARTIAL.** Behaviour DONE (tests green). The plan's "done when" says `ok` in both themes; the tool says `close`, so by the plan's
 own rule this is not `ok` yet. NOT VERIFIED: `cargo xtask trace --card UI-F-1` (UI cards are in no Ports line).
 
+---
+
+## F-2 · Raise the error window (`s-com-04`, owner decision D9)
+
+**Criteria (plan F-2; spec = `$TS apps/desktop/src/main/error-reporter.ts` + `e2e/common-dialogs.test.ts` F-UI-20)**: an unhandled error opens the
+error window with the redacted message and details; unhandled = Continue + Quit (no OK), *Open log file* only when the log exists;
+*Open log file* hands the monthly log to the OS and keeps the window; *Continue* closes it and the app lives; *Quit* quits; a report that
+arrives while the window is open is only logged. D9 (approved): the trigger is a **panic hook**.
+
+**What changed**: `apps/desktop/src/error_reporter.rs` (new): `install_panic_hook` (redacts, logs `Unhandled exception: …`, queues; the previous hook
+still runs), `ErrorReporter::pump` (UI thread: shows the window, reads the answer; `get_error_step`: Open log -> show the log and ask again,
+Quit -> log "ShareX closing. Reason: Unhandled exception." and quit, Continue / closed -> go on); `Logger::current_file`; wiring in `lib.rs` /
+`app.rs`; e2e-only `app.panic` (`docs/control-protocol.md`) which raises a real panic on a new thread.
+
+**Tests**: the `$TS` case F-UI-20 ported to `apps/desktop/tests/e2e/common_dialogs.rs` (2 tests, tags `F-UI-20`, `UI-F-2-01..04`) + 2 unit tests in
+`error_reporter.rs`. Red first: `app.panic: "unknown method app.panic"` (`logs/F-2-red-01.txt`). Green: `logs/F-2-run-1.txt` (2 passed), unit
+`logs/F-2-unit.txt` (2 passed), official command `cargo xtask e2e --suite common_dialogs` -> `1 suite(s), 2 result(s)` (`logs/F-2-green-e2e.txt`),
+`E2E-REPORT.md` rows replaced (the two "Ignored" rows are now real cases).
+- Break-it (`logs/F-2-mutation.txt`), each restored afterwards: no redaction -> `the message shows the secret: boom e2e token=secret-value-123`;
+  Quit mapped to Continue -> `the app is still running after Quit`; Open log mapped to Continue -> `Timed out waiting for the log file opened`.
+- `cargo xtask comments` ok; clippy `-D warnings` clean with and without `--features e2e` (the deliberate `panic!` in `app.panic` carries
+  `#[allow(clippy::panic, reason = …)]`).
+
+**Limits (not hidden)**
+- A panic **on the UI thread** is logged by the hook but still ends the process: nothing can draw the window after the thread that draws frames
+  unwound. Panics on worker threads (engine, uploads, jobs) show the window. NOT VERIFIED: a UI-thread panic (no test can show a window there).
+- *Send bug report* is not offered (`can_send_bug_report: false`), as in `$TS` `createErrorReporter`.
+- The details hold the message, `file:line:column` and the thread name, not a backtrace (a backtrace holds the build machine's paths).
+- The window's **look** (red tile, heading, subtitle, red Quit, icons) is S-01 step 1: the view is still the plain frame. There is no old picture of
+  `s-com-04` to compare (nothing could open it), so `s-com-04` stays NOT VERIFIED for layout until S-01.
+
+**Verdict: DONE for the trigger and the behaviour (UI-F-2-01..04 PASS); the look is NOT DONE (S-01).**
+

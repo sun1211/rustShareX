@@ -103,6 +103,11 @@ impl Logger {
         }
     }
 
+    /// The month's log file (`None` for a memory-only logger); it exists once a line was written this month.
+    pub fn current_file(&self) -> Option<PathBuf> {
+        self.folder.as_ref().map(|dir| dir.join(current_log_name()))
+    }
+
     /// The `(unix seconds, message)` pairs written since the last call, oldest first.
     pub fn take_fresh(&self) -> Vec<(u64, String)> {
         std::mem::take(&mut *lock(&self.fresh))

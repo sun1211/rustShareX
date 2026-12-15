@@ -860,6 +860,8 @@ pub struct DesktopApp {
     app_menus_ready: bool,
     // Opens the links of the Help menu
     launcher: Option<Arc<dyn Launcher>>,
+    // The error window the panic hook raises (D9)
+    error_reporter: Option<crate::error_reporter::ErrorReporter>,
     // Capture's window and message requests, and the lists the tray menu is rebuilt from
     capture: Option<(CaptureBridge, Capabilities, MenuTargets)>,
     // Where text the windows copied goes besides the OS clipboard, and the last text already sent there
@@ -934,6 +936,7 @@ impl DesktopApp {
             app_menu_actions: std::collections::HashMap::new(),
             app_menus_ready: false,
             launcher: None,
+            error_reporter: None,
             capture: None,
             copy_sink: None,
             forwarded: None,
@@ -1108,6 +1111,11 @@ impl DesktopApp {
     /// Connects the questions the uploaders ask: each is shown in the dialog window and its answer goes back to the upload.
     pub fn set_upload_dialogs(&mut self, pump: crate::upload_host::DialogPump) {
         self.upload_dialogs = Some(pump);
+    }
+
+    /// Connects the error window the panic hook raises (D9).
+    pub fn set_error_reporter(&mut self, reporter: crate::error_reporter::ErrorReporter) {
+        self.error_reporter = Some(reporter);
     }
 
     /// Connects the prompts a test asks through the control channel (`prompts.select`, `prompts.error`).
@@ -1787,6 +1795,10 @@ impl eframe::App for DesktopApp {
         // The uploaders' questions are shown and answered here, on the UI thread; the uploads wait on their own threads
         if let Some(pump) = &mut self.upload_dialogs {
             pump.pump(&mut self.shell);
+        }
+        // A panic nobody caught opens the error window here; its answer is read here too
+        if let Some(reporter) = &mut self.error_reporter {
+            reporter.pump(&mut self.shell, ctx, self.launcher.as_ref());
         }
         #[cfg(feature = "e2e")]
         // The prompts a test asked for are shown and answered here too

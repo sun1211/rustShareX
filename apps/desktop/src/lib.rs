@@ -16,6 +16,7 @@ pub mod e2e_fakes;
 pub mod editor_host;
 pub mod effect_import;
 pub mod effects_host;
+pub mod error_reporter;
 pub mod highlighter_hooks;
 pub mod image_host;
 pub mod image_tools_host;
@@ -145,6 +146,8 @@ pub fn run(args: &[String]) -> i32 {
     let log = Arc::new(Logger::new(
         (!options.sandbox).then(|| personal.join("Logs")).as_deref(),
     ));
+    // D9: a panic nobody caught is logged and opens the error window (Continue / Quit), as `uncaughtException` does in `$TS`
+    error_reporter::install_panic_hook(Arc::clone(&log));
     log.info(&format!("ShareX {} starting", compose::VERSION));
     // Which row decided is logged, never the paths (they hold the user's name)
     log.info(&format!("personal folder: {:?}", chosen.mode));
@@ -691,6 +694,11 @@ fn show(
                 app.show_error_box(message);
             }
             app.set_upload_dialogs(upload_host::DialogPump::new(upload_dialogs));
+            // The window the panic hook raises
+            app.set_error_reporter(error_reporter::ErrorReporter::new(
+                error_reporter::panic_reports(),
+                Arc::clone(log),
+            ));
             #[cfg(feature = "e2e")]
             app.set_e2e_prompts(e2e::PromptPump::new(prompt_hook));
             // `-ImageEffect <file.sxie>` imports through the same package reader as the image effects window

@@ -915,6 +915,27 @@ fn chain(first: Extension, second: Extension) -> Extension {
     Arc::new(move |method, params| first(method, params).or_else(|| second(method, params)))
 }
 
+/// `app.panic {message}` panics on a new thread named `e2e-panic` (the app keeps running: only that thread unwinds). It is how a test
+/// raises the unhandled-exception window the way a bug would; the hook and the window are the product's own.
+#[allow(
+    clippy::panic,
+    reason = "the call exists to raise a real panic for the panic hook (D9) to report"
+)]
+fn panic_extension() -> Extension {
+    Arc::new(|method, params| {
+        // Only `app.panic` is answered here
+        if method != "app.panic" {
+            return None;
+        }
+        let message = text_param(params, "message").unwrap_or_else(|| "e2e panic".to_owned());
+        // The thread is detached: nobody joins a panic that is meant to be reported by the hook
+        let spawned = std::thread::Builder::new()
+            .name("e2e-panic".to_owned())
+            .spawn(move || panic!("{message}"));
+        Some(spawned.map(|_| Value::from("queued")).map_err(|e| e.to_string()))
+    })
+}
+
 /// What the `tray.*` methods need: what the tray shows now, the queue the tray callback feeds and the tray itself.
 pub struct TrayProbe {
     /// The rows and the icon state the app keeps current.
@@ -1092,6 +1113,8 @@ pub fn start(
         Some(hook) => chain(extension, prompts_extension(Arc::clone(hook))),
         None => extension,
     };
+    // `app.panic` raises a real panic on a new thread, which the panic hook turns into the error window
+    let extension = chain(extension, panic_extension());
     // The pin probe joins when the app registered its hub
     let extension = match PIN.get() {
         Some(hub) => chain(extension, pin_extension(hub.clone())),

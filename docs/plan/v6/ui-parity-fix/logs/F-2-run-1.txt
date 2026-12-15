@@ -1,0 +1,5 @@
+test an_unhandled_exception_opens_the_error_window_and_continue_keeps_the_app ... ok
+test quit_on_the_error_window_closes_the_app ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.59s
+

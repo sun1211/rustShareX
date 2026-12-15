@@ -275,8 +275,8 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| shows the message and details with open log file continue and quit continue and open log file keep the app | F-UI-20 | Ignored: needs a control hook that opens a prompt with a payload (`ui.askPrompt`): B-19 follow-up | not run | not run | not run | |
-| quit closes sharex | F-UI-20 | Ignored: needs a control hook that opens a prompt with a payload (`ui.askPrompt`): B-19 follow-up | not run | not run | not run | |
+| an unhandled exception opens the error window and continue keeps the app | F-UI-20, UI-F-2-01, UI-F-2-02, UI-F-2-04 | A real panic (`app.panic`, D9 panic hook) opens the error window with the message and details without the secret, read-only details, Continue + Quit + Open log file and no OK; Open log file hands `ShareX-Log-yyyy-MM.txt` to the launcher and the window stays; Continue closes it and the app runs on | pass | not run | not run | 2026-12-15 |
+| quit on the error window closes the app | F-UI-20, UI-F-2-03 | Quit on the error window ends the process | pass | not run | not run | 2026-12-15 |
 
 ## common-windows  (Rust: apps/desktop/tests/e2e/common_windows.rs · card R5-16 · $TS: apps/desktop/e2e/common-windows.test.ts)
 

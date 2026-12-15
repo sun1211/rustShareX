@@ -1,0 +1,22 @@
+test an_unhandled_exception_opens_the_error_window_and_continue_keeps_the_app ... FAILED
+test quit_on_the_error_window_closes_the_app ... FAILED
+
+--
+thread 'an_unhandled_exception_opens_the_error_window_and_continue_keeps_the_app' (1276956) panicked at apps/desktop/tests/e2e/common_dialogs.rs:66:5:
+the message shows the secret: boom e2e token=secret-value-123
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+thread 'quit_on_the_error_window_closes_the_app' (1277080) panicked at apps/desktop/tests/e2e/common_dialogs.rs:164:5:
+the app is still running after Quit
+
+--
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 21.30s
+
+test an_unhandled_exception_opens_the_error_window_and_continue_keeps_the_app ... FAILED
+
+--
+thread 'an_unhandled_exception_opens_the_error_window_and_continue_keeps_the_app' (1280514) panicked at apps/desktop/tests/e2e/common_dialogs.rs:114:6:
+the log file is handed to the OS: "Timed out waiting for the log file opened"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 10.80s
