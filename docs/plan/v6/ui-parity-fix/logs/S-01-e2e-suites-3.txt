@@ -1,0 +1,17 @@
+xtask e2e: not a [[test]] target of apps/desktop/Cargo.toml, not run: history_support, task_support
+$ cargo build --profile e2e -p sharex-desktop --features e2e
+--
+test opens_from_the_main_navigation_at_1120_by_760_with_the_empty_library_and_the_applied_immediately_status ... FAILED
+test select_asks_through_the_parser_select_window_one_button_per_option_in_a_sharex_select_window_the_clicked_option_goes_into_the_request ... ok
+--
+thread 'opens_from_the_main_navigation_at_1120_by_760_with_the_empty_library_and_the_applied_immediately_status' (1413941) panicked at apps/desktop/tests/e2e/custom_uploader.rs:244:9:
+assertion `left == right` failed
+--
+test result: FAILED. 16 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 33.70s
+
+--
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.54s
+
+--
+xtask e2e: 2 suite(s), 26 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+xtask e2e: failing suite(s): custom_uploader

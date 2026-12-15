@@ -1,0 +1,8 @@
+error[E0432]: unresolved import `sx_ui_kit::widgets::mono_box`
+  --> crates/ui-kit/tests/kit_parity.rs:21:66
+   |
+21 |     TextFieldSpec, TextKind, ToggleKind, TreeNode, button, card, mono_box, number_field, progress_bar,
+   |                                                                  ^^^^^^^^ no `mono_box` in `widgets`
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `sx-ui-kit` (test "kit_parity") due to 1 previous error

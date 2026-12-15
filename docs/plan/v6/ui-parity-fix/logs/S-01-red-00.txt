@@ -1,0 +1,7 @@
+test ui_s_01_00_the_common_dialogs_open_at_the_old_sizes ... FAILED
+thread 'ui_s_01_00_the_common_dialogs_open_at_the_old_sizes' (1330239) panicked at crates/shell/tests/window_sizes.rs:603:9:
+assertion `left == right` failed: input box: default size
+  left: Some((480.0, 220.0))
+ right: Some((520.0, 220.0))
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 62 filtered out; finished in 0.01s
+error: test failed, to rerun pass `-p sx-shell --test window_sizes`

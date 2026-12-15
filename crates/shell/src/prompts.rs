@@ -435,17 +435,14 @@ impl PromptKind {
     /// The window size the old app gives this kind (`$TS apps/desktop/src/main/dialogs.ts` `DIALOG_SIZES`), `None` for a kind
     /// that is drawn at the shell's dialog size.
     pub fn default_size(&self) -> Option<(u32, u32)> {
-        // Only the select box has a size of its own so far (480 x 360, `select-box`)
+        // One size per kind of the old table; the kinds not listed are drawn at the shell's dialog size
         match self {
+            Self::Message(_) => Some((480, 220)),
+            Self::Input(_) => Some((520, 220)),
+            Self::Output(_) => Some((900, 650)),
             Self::Select(_) => Some((480, 360)),
-            Self::Message(_)
-            | Self::Input(_)
-            | Self::Output(_)
-            | Self::Error(_)
-            | Self::ParserSelect(_)
-            | Self::Email(_)
-            | Self::Youtube(_)
-            | Self::ServerTrust(_) => None,
+            Self::Error(_) => Some((760, 560)),
+            Self::ParserSelect(_) | Self::Email(_) | Self::Youtube(_) | Self::ServerTrust(_) => None,
         }
     }
 

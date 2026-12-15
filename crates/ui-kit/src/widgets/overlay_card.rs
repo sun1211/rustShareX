@@ -42,6 +42,9 @@ const FOOT_GAP: f32 = 8.0;
 const SCRIM_PAD: f32 = 20.0;
 /// The least height the body may be squeezed to in a small window.
 pub(super) const BODY_MIN: f32 = 80.0;
+/// The least a window's body takes: its own padding, 12 px above and 16 px under (`.dlg-body { flex: 1; min-height: 0 }` shrinks to
+/// its padding when the head and the footer need the room).
+pub(super) const WINDOW_BODY_MIN: f32 = (BODY_TOP + BODY_BOTTOM) as f32;
 
 /// The tint of the head's icon tile.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -253,6 +256,8 @@ pub(super) fn render_body<B>(
     // The scroll area keeps the card inside the window; the frame pads the content and the content runs with the design's gap
     ScrollArea::vertical()
         .max_height(max)
+        // egui keeps a scrolling area at least 64 px high; a window's body must be able to shrink to its padding
+        .min_scrolled_height(0.0)
         .auto_shrink([false, !fill])
         .show(ui, |ui| {
             Frame::new()

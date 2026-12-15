@@ -566,6 +566,44 @@ fn ui_f_1_05_the_select_dialog_opens_480_by_360() {
     );
 }
 
+/// Covers: [UI-S-01-00] The common dialogs open at the sizes of the old app (`$TS apps/desktop/src/main/dialogs.ts` `DIALOG_SIZES`): message
+/// box 480 x 220, input box 520 x 220, output box 900 x 650, error window 760 x 560.
+#[test]
+fn ui_s_01_00_the_common_dialogs_open_at_the_old_sizes() {
+    use sx_shell::prompts::{ErrorWindowRequest, InputBoxRequest, OutputBoxRequest};
+    // One shell per dialog, so the window of the one before cannot answer for it
+    let cases: [(&str, PromptKind, (f32, f32)); 4] = [
+        (
+            "message box",
+            PromptKind::Message(MessageBoxRequest::default()),
+            (480.0, 220.0),
+        ),
+        (
+            "input box",
+            PromptKind::Input(InputBoxRequest::default()),
+            (520.0, 220.0),
+        ),
+        (
+            "output box",
+            PromptKind::Output(OutputBoxRequest::default()),
+            (900.0, 650.0),
+        ),
+        (
+            "error window",
+            PromptKind::Error(ErrorWindowRequest::default()),
+            (760.0, 560.0),
+        ),
+    ];
+    // Each dialog is opened by the shell with no size named by its caller
+    for (name, kind, expected) in cases {
+        let ctx = desktop_context();
+        let mut shell = shell_with(&ctx, &FakeClock::new());
+        shell.prompt(kind);
+        let asked = asked_in(&frame(&ctx, &mut shell), ViewportKind::Dialog.id());
+        assert_eq!(pair(asked.size), Some(expected), "{name}: default size");
+    }
+}
+
 /// Covers: [S-COM-06][F-APP-01] 12-common-dialogs.md:57: color picker 790 wide, min 760, height to content, fixed.
 #[test]
 fn the_color_picker_opens_790_wide_with_minimum_width_760() {

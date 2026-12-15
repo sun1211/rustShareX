@@ -1,0 +1,15 @@
+    Finished `e2e` profile [optimized] target(s) in 1m 43s
+     Running tests/e2e/common_dialogs.rs (target/e2e/build/sharex-desktop/4ecab7471a456ea9/out/common_dialogs-4ecab7471a456ea9)
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test common_windows -- --test-threads=1
+
+running 3 tests
+test s_com_02_o1_c01_c02_asks_with_the_default_value_selected_ok_sends_the_typed_value_cancel_ends_the_upload ... ok
+test s_com_02_the_default_value_is_selected_so_typing_replaces_it ... ok
+test s_com_03_c01_c02_shows_the_text_read_only_copy_all_puts_it_on_the_clipboard ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.68s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 3.75s
+     Running tests/e2e/common_windows.rs (target/e2e/build/sharex-desktop/15e6341ea389b602/out/common_windows-15e6341ea389b602)
+xtask e2e: 2 suite(s), 5 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated

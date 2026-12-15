@@ -1,0 +1,5 @@
+xtask e2e: not a [[test]] target of apps/desktop/Cargo.toml, not run: history_support, task_support
+test main_window_opens_at_the_saved_size_and_position ... FAILED
+test result: FAILED. 44 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 105.16s
+xtask e2e: 1 suite(s), 45 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+xtask e2e: failing suite(s): app_lifecycle

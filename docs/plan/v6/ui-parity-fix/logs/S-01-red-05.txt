@@ -1,0 +1,7 @@
+thread 'a_four_line_head_with_an_empty_body_keeps_the_footer_inside_the_window' (1398489) panicked at crates/ui-kit/tests/dialog_window.rs:516:5:
+the button [[403.1 221.0] - [452.0 255.0]] ends below the window [[8.0 8.0] - [472.0 212.0]]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p sx-ui-kit --test dialog_window`

@@ -487,3 +487,47 @@ fn a_long_head_text_wraps_and_pushes_the_body_down() {
     let text = label_bounds(&harness, long);
     assert!(text.right() <= area.right() - 20.0 + 0.5, "text {text:?}");
 }
+
+/// Covers: [UI-K-1-10] A window whose head is four lines tall and whose body is empty (the second question of `-ImageEffect`, 480 x 220)
+/// still holds its footer: the body shrinks to its 12 + 16 px of padding (`.dlg-body { flex: 1; min-height: 0 }`: 18 + 96 + 6 + 28 + 59 =
+/// 207 px), so the buttons end inside the window and the window is not taller than it was given.
+#[test]
+fn a_four_line_head_with_an_empty_body_keeps_the_footer_inside_the_window() {
+    let message = "Would you like to enable image effects?\n\nYou can later disable it from \"After capture tasks\" menu.";
+    // The harness keeps an 8 px margin on every side, so this screen leaves the dialog the 480 x 220 of the real window
+    let harness = open(Rules {
+        size: (496.0, 236.0),
+        lines: 0,
+        dismissable: true,
+        footer: true,
+        head: Some(DialogHead {
+            text: message,
+            text_id: None,
+            subtitle: None,
+            tile: Some(HeadTile {
+                icon: Icon::Info,
+                tone: TileTone::Accent,
+                id: None,
+                label: "info",
+            }),
+        }),
+    });
+    let (area, ok) = (harness.state().area.unwrap(), bounds(&harness, "s-dw-ok"));
+    // The footer's button is inside the window, 12 px above its bottom edge
+    assert!(
+        ok.bottom() <= area.bottom() + 0.5,
+        "the button {ok:?} ends below the window {area:?}"
+    );
+    assert!(
+        (area.bottom() - ok.bottom() - 12.0).abs() < 1.0,
+        "the button {ok:?} is not 12 px above the window's bottom {area:?}"
+    );
+    // The window is as tall as it was given
+    let root = bounds(&harness, "s-dw");
+    assert!(
+        (root.height() - area.height()).abs() < 1.0,
+        "the dialog is {} high in {}",
+        root.height(),
+        area.height()
+    );
+}

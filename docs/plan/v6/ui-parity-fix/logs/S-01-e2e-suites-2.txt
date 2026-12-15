@@ -1,0 +1,30 @@
+test a_native_message_upload_image_with_a_data_url_uploads_the_decoded_picture ... ok
+test a_native_message_upload_text_uploads_the_text_and_deletes_the_message_file ... ok
+test a_native_message_with_an_unknown_action_and_text_uploads_the_text ... ok
+test image_effect_answered_no_adds_nothing ... ok
+test image_effect_asks_before_it_adds_the_preset_and_then_offers_to_enable_the_effects ... FAILED
+thread 'image_effect_asks_before_it_adds_the_preset_and_then_offers_to_enable_the_effects' (1385829) panicked at apps/desktop/tests/e2e/integration_cli.rs:429:6:
+test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 32.22s
+test f_task_07_the_toast_text_is_balloon_tip_content_format_applied_to_the_result ... ok
+test f_task_11_an_informational_tip_is_a_toast_with_the_default_title ... ok
+test f_task_13_close_notification_closes_the_toast ... ok
+test f_task_14_annotate_image_opens_the_file_in_the_editor ... ok
+test f_task_15_copy_image_to_clipboard_puts_the_picture_on_the_clipboard ... ok
+test f_task_16_copy_file_puts_the_file_on_the_clipboard ... ok
+test f_task_17_copy_file_path_copies_the_path_as_text ... ok
+test f_task_18_copy_url_copies_the_link ... ok
+test f_task_19_open_file_opens_the_file_with_the_system ... ok
+test f_task_20_open_folder_reveals_the_file_in_its_folder ... ok
+test f_task_21_open_url_opens_the_link_in_the_browser ... ok
+test f_task_22_upload_queues_a_new_upload_task_for_the_file ... ok
+test f_task_23_pin_to_screen_opens_a_pin_window_with_the_picture ... ok
+test f_task_24_delete_file_asks_first_and_sends_the_file_to_the_trash_when_confirmed ... ok
+test f_task_24_no_keeps_the_file ... ok
+test fs_16_01_toast_window_auto_hide_closes_the_toast_when_a_new_capture_starts ... ok
+test fs_16_02_a_second_toast_replaces_the_first_and_its_buttons_show_on_hover ... ok
+test fs_16_03_a_non_image_file_offers_no_image_actions ... ok
+test fs_16_03_a_text_only_tip_offers_only_close ... ok
+test fs_16_04_the_default_buttons_fit_inside_the_toast_window ... ok
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 51.39s
+xtask e2e: 3 suite(s), 46 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+xtask e2e: failing suite(s): custom_uploader, integration_cli

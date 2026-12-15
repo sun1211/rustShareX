@@ -1,0 +1,6 @@
+thread 'the_dialogs_have_the_head_and_footer_of_the_old_app' (1345170) panicked at crates/shell/tests/prompt_anatomy.rs:127:13:
+s-com-01: the gap is 6
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

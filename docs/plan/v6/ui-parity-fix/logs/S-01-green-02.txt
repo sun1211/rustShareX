@@ -1,0 +1,26 @@
+test result: ok. 155 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/dialog_parity.rs (target/debug/build/sx-ui-kit/f45b2a65160f4650/out/dialog_parity-f45b2a65160f4650)
+--
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/dialog_window.rs (target/debug/build/sx-ui-kit/2f76030f08d3f9cf/out/dialog_window-2f76030f08d3f9cf)
+--
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/kit_parity.rs (target/debug/build/sx-ui-kit/093609c892a34ae0/out/kit_parity-093609c892a34ae0)
+--
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/select_popup.rs (target/debug/build/sx-ui-kit/201b4fc0f69b2db1/out/select_popup-201b4fc0f69b2db1)
+--
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/viewport.rs (target/debug/build/sx-ui-kit/ee481cdd8d19a0d7/out/viewport-ee481cdd8d19a0d7)
+--
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sx_ui_kit
+--
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

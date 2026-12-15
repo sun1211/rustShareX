@@ -358,3 +358,73 @@ Quit -> log "ShareX closing. Reason: Unhandled exception." and quit, Continue / 
 
 **Verdict: DONE for the trigger and the behaviour (UI-F-2-01..04 PASS); the look is NOT DONE (S-01).**
 
+
+## S-01 · Dialogs and prompts (first part: message, input and output boxes; the rest is NOT STARTED)
+
+**Criteria (plan S-01, spec = `$TS packages/ui-dom/src/dialogs/{message-box,input-box,output-box}.tsx`, `dialog.tsx`, `kit-css.ts`
+`.dlg-head/.dlg-body/.dlg-foot/.mono-box`, `shell-styles.ts` `.sx-output-text`, `dialogs.ts` `DIALOG_SIZES`)**:
+- `s-com-01`: tile by icon + the whole message as wrapped head text, empty body, footer *Yes* (primary) *No* *Cancel*, 480 x 220.
+- `s-com-02`: no head, muted label over a full-width field, footer *Cancel* then *OK* (primary), Enter answers OK, 520 x 220.
+- `s-com-03`: no head, read-only mono box with a 16 px margin filling the body, footer *Copy all* (copy icon) + *Close*, 900 x 650.
+
+**What changed**
+- `crates/shell/src/prompts_view.rs`: `render_message_window`, `render_input_window`, `render_output_window` on `dialog_window` (K-1); one
+  `render_footer` (left to right, last answer = primary, 8 px apart, right-aligned; buttons are `button_ex`); the old `render_message_box`,
+  `render_input_box`, `render_output_box` and the icon tile are gone. Control ids are unchanged (`s-com-01-message/-icon/-<result>`,
+  `s-com-02-text/-ok/-cancel`, `s-com-03-text/-copy/-close`).
+- `crates/shell/src/prompts.rs`: `PromptKind::default_size` has the old table (message 480 x 220, input 520 x 220, output 900 x 650, select
+  480 x 360, error 760 x 560).
+- `crates/ui-kit/src/widgets/fields.rs`: new `mono_box` (`.mono-box`: inset fill, 1 px border, 6 px corners, padding 10 x 12, 12/18 mono, secondary
+  colour, selectable, scrolls) and `get_edit_width` (a text area's frame was **2 px wider than its `spec.width`**: the 8 px margin and the
+  border are 18 px, not 16; this made the output window grow 2 px every frame, see below).
+- `crates/ui-kit/src/widgets/{dialog_window,overlay_card}.rs`: a window's body shrinks to its 12 + 16 px padding (`WINDOW_BODY_MIN`,
+  egui's 64 px `min_scrolled_height` lowered to 0). Before, a message of four lines pushed the footer **out of the window** (found by a real e2e
+  run, below).
+- `apps/desktop/tests/e2e/layout_parity.rs`: states `s-com-01`, `s-com-02`, `s-com-03` (through `upload.dialog.ask`, the content of the old pictures).
+
+**Tests (each red first, then green)**
+| id | file | red | green |
+|---|---|---|---|
+| UI-S-01-00 sizes of the four common dialogs | `crates/shell/tests/window_sizes.rs` | `input box: default size left: Some((480.0, 220.0)) right: Some((520.0, 220.0))` (`logs/S-01-red-00.txt`) | 63 passed (`logs/S-01-green-00.txt`) |
+| UI-S-01-01 tile at (20, 18) 44 x 44, footer buttons in old order, 8 px apart, last ends 20 px from the right, 12 px above the bottom, 34 high | `crates/shell/tests/prompt_anatomy.rs` | `s-com-01: the tile is at (NaN, NaN)` (the old window had no tile node, `logs/S-01-red-01.txt`) | 2 passed (`logs/S-01-run-3.txt`) |
+| UI-S-01-02 output text 36 / 36 / 28 px from the edges, 32 px above the footer line (CSS: body padding + 16 px margin) | same | `the frame is 20 px from the left edge, not 36` (`logs/S-01-red-03.txt`) | 2 passed |
+| UI-S-01-03 mono box look | `crates/ui-kit/tests/kit_parity.rs` | compile error, no `mono_box` (`logs/S-01-red-04.txt`) | passed (`logs/S-01-green-04.txt`) |
+| UI-K-3-00 text area frame = `spec.width` | same | `the area frame is 302 wide` (`logs/S-01-red-02.txt`) | kit suite 155 + 10 + 10 + 22 + 2 + 2 (`logs/S-01-green-05.txt`) |
+| UI-K-1-10 four-line head, empty body, 480 x 220: footer inside the window | `crates/ui-kit/tests/dialog_window.rs` | `the button [[403.1 221.0] - [452.0 255.0]] ends below the window [[8.0 8.0] - [472.0 212.0]]` (`logs/S-01-red-05.txt`) | 10 passed |
+- Break-it: footer gap 8 -> 6 makes UI-S-01-01 fail with `s-com-01: the gap is 6` (`logs/S-01-mutation-01.txt`), restored.
+- One of my own expectations was wrong and was corrected from the CSS, not from the code: the output text frame's gap above the footer line is
+  **32** (`.dlg-body` bottom padding 16 + margin 16), I had read 33 from the picture's last border row.
+- `sx-shell` suite: 6 + 16 + 18 + 2 + 14 + 3 + 3 + 63 passed (`logs/S-01-run-2.txt`, `-run-3.txt`); clippy `-p sx-ui-kit -p sx-shell --all-targets -D warnings`
+  and `cargo xtask comments` clean.
+
+**Real-app runs (not only kittest)**
+- `cargo test --profile e2e … --test layout_parity -- s_com_01 s_com_02 s_com_03 s_com_05` -> 4 passed (`logs/S-01-e2e-run-3.txt`); pictures in
+  `evidence/s-com-0{1,2,3,5}.{dark,light}.jpg`.
+- The real run found a bug the kittest runs did not: `integration_cli::image_effect_asks_before_it_adds_the_preset…` failed with
+  `Timed out waiting for the preset in the saved settings`; the tree dump showed the dialog root 259 px high in a 220 px window, so the *Yes* button of
+  the four-line second question was outside the window. Fixed by `WINDOW_BODY_MIN` (UI-K-1-10); the same test passes now (9 of 9,
+  `logs/S-01-e2e-suites-3.txt`).
+- Other suites that use these prompts, run with `cargo xtask e2e`: `common_dialogs` + `common_windows` 5 results, all pass; `task_toast_actions` 20
+  pass; `integration_cli` 9 pass; `custom_uploader` 16 pass, 1 fail (`opens_from_the_main_navigation_at_1120_by_760…`: the window is 1080 wide for 1120, the
+  known display failure in `E2E-REPORT.md`); `app_lifecycle` 44 pass, 1 fail (`main_window_opens_at_the_saved_size_and_position`, known).
+
+**Measured against the old pictures** (`cargo xtask parity --ids s-com-01,s-com-02,s-com-03,s-com-05`, `logs/S-01-parity-3.txt`):
+| screen | before (03-measurements) | now dark / light |
+|---|---|---|
+| `s-com-01` | size ok, layout differs (boundary y=161 off by 69) | size ok, layout differs: boundary recall 82 % (< 90 %) |
+| `s-com-02` | size ok, layout differs (off by 51) | size ok, **layout ok** / **layout ok** |
+| `s-com-03` | size ok, layout differs (2 vs 0 full-height boundaries) | size ok, layout **close** / **close** |
+| `s-com-05` | not captured | size ok, layout close / close (unchanged after the head extension) |
+
+**Open (not hidden)**
+- `s-com-01` stays `differs` for a reason in the **font**, not the layout: the old message line is 342 px wide and Rust's 369 px; the capital "D"
+  is 13 rows high in both (same size), so it is advance width / optical size of the 18 px semibold face. The ends of the line are the missing boundaries.
+  Owner: K-6 (type). Not changed.
+- `s-com-03`: the old mono text is narrower (167 vs 183 composite px for the same 30 characters: about 6.6 px per character against Rust's 7.2), a different
+  monospace face; the tool's remaining note is a text row. K-6.
+- A message so long that head + padding + footer exceed the window still pushes the footer out (the old CSS has the same flex arithmetic; NOT VERIFIED in the old app).
+- `s-com-04` look, `s-dest-03/04/06`, `s-new-10`, `s-pipe-04/05/06`, `s-upl-01/02/03`, `s-new-06`: NOT STARTED.
+- `ui_s_com_0x` rows of `E2E-REPORT.md` for the three new layout_parity states are written by the full `cargo xtask e2e --suite layout_parity` run, which is
+  still pending (13 minutes).
+
+**Verdict: S-01 PARTIAL. PASS: UI-S-01-00..03, UI-K-1-10, UI-K-3-00; `s-com-02` layout ok, `s-com-03` close, `s-com-05` close; `s-com-01` differs (font).**

@@ -53,8 +53,8 @@ pub use dialog::{DialogOutcome, DialogSpec, popup_dialog, window_frame};
 pub use dialog_window::{DialogHead, DialogWindowOutcome, DialogWindowSpec, HeadTile, dialog_window};
 pub use fields::{
     AutoCompleteSpec, ColorInputSpec, NumberFieldSpec, SelectOption, SelectSpec, SliderSpec, TextAreaSpec,
-    TextFieldSpec, TextKind, autocomplete, autocomplete_icon, color_input, number_field, select, slider,
-    text_area, text_area_filling, text_field, text_field_icon,
+    TextFieldSpec, TextKind, autocomplete, autocomplete_icon, color_input, mono_box, number_field, select,
+    slider, text_area, text_area_filling, text_field, text_field_icon,
 };
 pub use grid_list::{GridListSpec, GridRow, grid_list};
 pub use logic::TreeNode;

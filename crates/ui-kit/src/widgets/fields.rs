@@ -73,6 +73,13 @@ fn get_field_margin(kind: TextKind) -> Margin {
     }
 }
 
+/// The width of the edit inside a frame of `outer` width: the frame's inner margin and its two 1 px borders are part of the outer
+/// width (`.input { width: 100% }`, `box-sizing: border-box`).
+fn get_edit_width(outer: f32, margin: Margin) -> f32 {
+    // The margin on both sides and the borders come off, whatever is left is the edit (never narrower than 20 px)
+    (outer - f32::from(margin.left) - f32::from(margin.right) - 2.0).max(20.0)
+}
+
 /// Draws the field frame around `add` and colours it from the response's state.
 fn framed(
     ui: &mut Ui,
@@ -191,7 +198,7 @@ fn get_edit<'t>(
     let width = if has_icon {
         (spec.width - 2.0 * 10.0 - 2.0 - ICON_MD - ICON_GAP).max(20.0)
     } else {
-        (spec.width - 16.0).max(20.0)
+        get_edit_width(spec.width, get_field_margin(spec.kind))
     };
     // Multiline fields get a few rows, single-line ones are masked when asked and centre their text (`.input
     // { align-items: center }`)
@@ -243,7 +250,7 @@ pub fn text_area(ui: &mut Ui, theme: &Theme, spec: &TextAreaSpec<'_>, text: &mut
                 .frame(egui::Frame::NONE)
                 .font(font)
                 .desired_rows(spec.rows)
-                .desired_width((spec.width - 16.0).max(20.0))
+                .desired_width(get_edit_width(spec.width, AREA_MARGIN))
                 .interactive(!spec.read_only)
                 .hint_text(get_hint(theme, spec.hint));
             ui.add(edit)
@@ -270,7 +277,7 @@ pub fn text_area_filling(
     text: &mut String,
 ) -> Response {
     let room = get_area_room(height);
-    let width = (spec.width - 16.0).max(20.0);
+    let width = get_edit_width(spec.width, AREA_MARGIN);
     let inner = ui.add_enabled_ui(spec.enabled, |ui| {
         framed(ui, theme, AREA_MARGIN, spec.enabled, false, |ui| {
             // The scrolling part is exactly as high as the frame leaves room for; the edit is at least as big, so a click
@@ -294,6 +301,72 @@ pub fn text_area_filling(
         })
     });
     publish_text(ui, &inner, spec.id, spec.label);
+    inner.inner
+}
+
+/// The size of the text of a mono box (`.mono-box { font: 12px/18px var(--sx-font-mono) }`).
+const MONO_BOX_SIZE: f32 = 12.0;
+/// The line height of the text of a mono box.
+const MONO_BOX_LINE: f32 = 18.0;
+/// The inner margin of a mono box (`padding: 10px 12px`).
+const MONO_BOX_MARGIN: Margin = Margin::symmetric(12, 10);
+
+/// Draws the read-only text box of the output box and the error details (`.mono-box`): `size` is the outer width and height, the
+/// text is 12/18 monospace in the secondary colour on the inset background, can be selected and copied, and scrolls inside the box.
+pub fn mono_box(
+    ui: &mut Ui,
+    theme: &Theme,
+    (id, label): (&str, &str),
+    size: (f32, f32),
+    text: &str,
+) -> Response {
+    let p = theme.palette();
+    // The box: inset fill, 1 px border, 6 px corners, padding 10 px above and below, 12 px at the sides
+    let frame = egui::Frame::new()
+        .fill(p.bg_inset)
+        .stroke(Stroke::new(1.0, p.border))
+        .corner_radius(RADIUS_SM)
+        .inner_margin(MONO_BOX_MARGIN);
+    // What the frame leaves for the text: the margin and the two borders come off the outer size
+    let room = Vec2::new(
+        (size.0 - f32::from(MONO_BOX_MARGIN.left) - f32::from(MONO_BOX_MARGIN.right) - 2.0).max(20.0),
+        (size.1 - f32::from(MONO_BOX_MARGIN.top) - f32::from(MONO_BOX_MARGIN.bottom) - 2.0).max(1.0),
+    );
+    // The text keeps the line height of the design and the secondary colour whatever the edit does with it
+    let mut layouter = |ui: &Ui, buffer: &dyn egui::TextBuffer, wrap_width: f32| {
+        let format = egui::TextFormat {
+            font_id: FontId::monospace(MONO_BOX_SIZE),
+            color: p.text_secondary,
+            line_height: Some(MONO_BOX_LINE),
+            ..egui::TextFormat::default()
+        };
+        let mut job = egui::text::LayoutJob::single_section(buffer.as_str().to_owned(), format);
+        job.wrap.max_width = wrap_width;
+        // The galley comes from the shared font set
+        ui.fonts_mut(|fonts| fonts.layout_job(job))
+    };
+    let inner = frame.show(ui, |ui| {
+        ui.set_width(room.x);
+        // The scrolling part is exactly as high as the box leaves room for; a click anywhere in it lands in the edit
+        egui::ScrollArea::vertical()
+            .max_height(room.y)
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                // A shared `&str` is a read-only buffer: the text can be selected and copied but not changed
+                let mut shown = text;
+                ui.add(
+                    TextEdit::multiline(&mut shown)
+                        .frame(egui::Frame::NONE)
+                        .layouter(&mut layouter)
+                        .desired_rows(1)
+                        .desired_width(room.x)
+                        .min_size(room),
+                )
+            })
+            .inner
+    });
+    a11y::annotate(ui.ctx(), &inner.inner, id);
+    a11y::set_label(ui.ctx(), &inner.inner, label);
     inner.inner
 }
 

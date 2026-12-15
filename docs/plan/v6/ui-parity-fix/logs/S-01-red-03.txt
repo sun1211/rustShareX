@@ -1,0 +1,6 @@
+thread 'the_output_text_is_inset_16_px_inside_the_body' (1347886) panicked at crates/shell/tests/prompt_anatomy.rs:165:5:
+the frame is 20 px from the left edge, not 36
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.01s
+

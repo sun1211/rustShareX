@@ -253,6 +253,44 @@ fn open_select_dialog(s: &mut Session) -> Result<Shot, String> {
     Ok(Shot::window("dialog"))
 }
 
+/// One question of the uploaders (`upload.dialog.ask`) with the content of the old picture, shown in the dialog window; the shot is
+/// taken once `ready` is on screen.
+fn open_upload_question(
+    s: &mut Session,
+    (kind, payload): (&str, Value),
+    ready: &str,
+) -> Result<Shot, String> {
+    // The hook asks the question as an upload thread would and answers at once with the id of the waiting question
+    s.client
+        .call("upload.dialog.ask", json!({ "kind": kind, "payload": payload }))?;
+    wait_id(s, "dialog", ready)?;
+    Ok(Shot::window("dialog"))
+}
+
+/// The message box of the old picture (S-COM-01): "Do you want to add this custom uploader?" with Yes, No and Cancel.
+fn open_message_box(s: &mut Session) -> Result<Shot, String> {
+    let payload = json!({
+        "title": "ShareX",
+        "caption": "ShareX",
+        "message": "Do you want to add this custom uploader?",
+        "buttons": "YesNoCancel",
+        "icon": "question",
+    });
+    open_upload_question(s, ("message-box", payload), "s-com-01-message")
+}
+
+/// The input box of the old picture (S-COM-02): the label "Your name" over a field holding "Bob".
+fn open_input_box(s: &mut Session) -> Result<Shot, String> {
+    let payload = json!({ "title": "Input", "message": "Your name", "initial": "Bob" });
+    open_upload_question(s, ("input-box", payload), "s-com-02-text")
+}
+
+/// The output box of the old picture (S-COM-03): two lines of text, Copy all and Close.
+fn open_output_box(s: &mut Session) -> Result<Shot, String> {
+    let payload = json!({ "title": "Output", "text": "https://example.com/abc000.png\nshown" });
+    open_upload_question(s, ("output-box", payload), "s-com-03-text")
+}
+
 /// The actions strip with the two entries of `$TS` S-SHELL-09 (`[RectangleRegion, PrintScreen]`).
 fn open_actions_strip(s: &mut Session) -> Result<Shot, String> {
     // The list is set before the strip opens, so it is drawn with these two entries
@@ -634,6 +672,9 @@ states! {
     (s_shell_06, "s-shell-06", Plain, open_about),
     (s_shell_08, "s-shell-08", Plain, open_toast),
     (s_com_10, "s-com-10", Plain, open_toast),
+    (s_com_01, "s-com-01", Plain, open_message_box),
+    (s_com_02, "s-com-02", Plain, open_input_box),
+    (s_com_03, "s-com-03", Plain, open_output_box),
     (s_com_05, "s-com-05", Plain, open_select_dialog),
     (s_shell_09, "s-shell-09", Plain, open_actions_strip),
     (s_set_01, "s-set-01", Plain, |s| open_application_page(s, "general")),

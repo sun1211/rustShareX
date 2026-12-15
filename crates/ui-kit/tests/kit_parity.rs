@@ -17,9 +17,9 @@ use sx_ui_kit::fonts;
 use sx_ui_kit::icons::{self, Icon};
 use sx_ui_kit::theme::{Accent, Mode, Theme};
 use sx_ui_kit::widgets::{
-    ButtonVariant, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, SliderSpec, TextFieldSpec,
-    TextKind, ToggleKind, TreeNode, button, card, number_field, progress_bar, select, settings_navigation,
-    slider, text_field, toggle,
+    ButtonVariant, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, SliderSpec, TextAreaSpec,
+    TextFieldSpec, TextKind, ToggleKind, TreeNode, button, card, mono_box, number_field, progress_bar,
+    select, settings_navigation, slider, text_area, text_area_filling, text_field, toggle,
 };
 
 /// `--sx-accent` of the default accent, dark theme.
@@ -1042,4 +1042,114 @@ fn a_full_width_button_centres_its_label() {
         "label middle {middle} button middle {}",
         button.center().x
     );
+}
+
+/// Covers: [UI-K-3-00] A text area's frame is exactly `spec.width` wide, plain and filling (`.input` is `width: 100%`): the 8 px
+/// margin and the 1 px border on each side are part of the width, not added to it. 300 px asked, 300 px painted.
+#[test]
+fn a_text_area_frame_is_exactly_as_wide_as_asked() {
+    let harness = draw(|ui, theme, _| {
+        let spec = TextAreaSpec {
+            id: "s-area",
+            label: "Notes",
+            hint: "",
+            rows: 3,
+            read_only: false,
+            mono: false,
+            enabled: true,
+            width: 300.0,
+        };
+        let mut text = String::from("abc");
+        // Both areas sit in a column as wide as they ask for, as in a dialog body
+        ui.set_width(300.0);
+        // The plain area, then the one that fills a frame 120 px high
+        text_area(ui, theme, &spec, &mut text);
+        text_area_filling(ui, theme, &spec, 120.0, &mut text);
+    });
+    // Both frames carry the control border
+    let frames = frames_of(harness.state(), CONTROL_BORDER);
+    assert_eq!(frames.len(), 2, "frames of the areas: {frames:?}");
+    // Each is as wide as asked
+    for frame in frames {
+        assert!(
+            (frame.width() - 300.0).abs() < 0.5,
+            "the area frame is {} wide",
+            frame.width()
+        );
+    }
+}
+
+/// `--sx-color-bg-inset`, dark theme: the background of `.mono-box`.
+const INSET_BG: Color32 = Color32::from_rgb(16, 17, 20);
+/// `--sx-color-border`, dark theme: the 1 px frame of `.mono-box`.
+const BORDER: Color32 = Color32::from_rgb(42, 43, 50);
+
+/// Covers: [UI-S-01-03] `.mono-box { background: var(--sx-color-bg-inset); border: 1px solid var(--sx-color-border); border-radius:
+/// var(--sx-radius-sm); padding: 10px 12px; font: 12px/18px var(--sx-font-mono); color: var(--sx-color-text-secondary) }`: the
+/// read-only box of the output box and the error details. 300 x 120 px with two lines of text.
+#[test]
+fn a_mono_box_has_the_inset_look() {
+    let harness = draw(|ui, theme, _| {
+        // Both lines are one text; the frame is 300 wide and 120 high
+        mono_box(
+            ui,
+            theme,
+            ("s-mono", "Output"),
+            (300.0, 120.0),
+            "first line\nsecond line",
+        );
+    });
+    let seen = harness.state();
+    // The frame: inset fill and the 1 px border colour, 300 x 120 and 6 px corners
+    let frames = frames_of(seen, BORDER);
+    assert_eq!(frames.len(), 1, "frames of the box: {frames:?}");
+    let frame = frames[0];
+    assert!(
+        (frame.width() - 300.0).abs() < 0.5,
+        "the frame is {} wide",
+        frame.width()
+    );
+    assert!(
+        (frame.height() - 120.0).abs() < 0.5,
+        "the frame is {} high",
+        frame.height()
+    );
+    assert_eq!(fill_at(seen, frame), INSET_BG, "the fill of the box");
+    // The two lines are one galley (the edit's text)
+    let galley = seen
+        .shapes
+        .iter()
+        // The text shape whose galley holds exactly the text of the box
+        .find_map(|s| {
+            // Only text shapes carry a galley
+            if let Shape::Text(t) = s {
+                // The one with the box's text
+                return (t.galley.text() == "first line\nsecond line").then(|| t.clone());
+            }
+            None
+        })
+        .expect("the text was painted");
+    // 12 px of padding plus the border from the left, 10 px plus the border from the top
+    assert!(
+        (galley.pos.x - frame.left() - 13.0).abs() < 1.0,
+        "text x {}",
+        galley.pos.x - frame.left()
+    );
+    assert!(
+        (galley.pos.y - frame.top() - 11.0).abs() < 1.0,
+        "text y {}",
+        galley.pos.y - frame.top()
+    );
+    // The second line is 18 px under the first (`line-height: 18px`)
+    let lines: Vec<f32> = galley.galley.rows.iter().map(|r| r.pos.y).collect();
+    assert_eq!(lines.len(), 2, "rows of the text");
+    assert!(
+        (lines[1] - lines[0] - 18.0).abs() < 0.5,
+        "the lines are {} px apart",
+        lines[1] - lines[0]
+    );
+    // The text is `--sx-color-text-secondary` at 12 px
+    let format = &galley.galley.job.sections[0].format;
+    assert_eq!(format.color, Color32::from_rgb(167, 170, 179), "text colour");
+    assert_eq!(format.font_id.size, 12.0, "font size");
 }

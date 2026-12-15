@@ -6,8 +6,8 @@
 
 use super::dialog::{mark_shown, window_frame};
 use super::overlay_card::{
-    BODY_MIN, HEAD_BOTTOM, HEAD_TOP, SIDE, SUBTITLE_GAP, SUBTITLE_SIZE, TILE_GAP, TILE_GLYPH, TITLE_LINE,
-    TITLE_SIZE, TileTone, get_foot_height, get_tile_colors, render_body, render_foot,
+    HEAD_BOTTOM, HEAD_TOP, SIDE, SUBTITLE_GAP, SUBTITLE_SIZE, TILE_GAP, TILE_GLYPH, TITLE_LINE, TITLE_SIZE,
+    TileTone, WINDOW_BODY_MIN, get_foot_height, get_tile_colors, render_body, render_foot,
 };
 use crate::a11y;
 use crate::icons::Icon;
@@ -89,9 +89,10 @@ fn render_head_tile(ui: &mut Ui, theme: &Theme, tile: &HeadTile<'_>) {
         .for_each(|id| a11y::annotate(ui.ctx(), &response, id));
 }
 
-/// Paints one wrapped text of a head as a real label, so that it is in the accessibility tree.
-fn render_head_label(ui: &mut Ui, text: RichText, id: Option<&str>) {
+/// Paints one wrapped text of a head as a real label, so that it is in the accessibility tree under its own text.
+fn render_head_label(ui: &mut Ui, text: RichText, plain: &str, id: Option<&str>) {
     let response = ui.add(Label::new(text).selectable(true));
+    a11y::set_label(ui.ctx(), &response, plain);
     // The text's own stable id, when it has one
     id.iter().for_each(|id| a11y::annotate(ui.ctx(), &response, id));
 }
@@ -151,11 +152,11 @@ fn render_window_head(ui: &mut Ui, theme: &Theme, head: &DialogHead<'_>) {
         ui.vertical(|ui| {
             ui.set_width(width);
             ui.add_space(offset);
-            render_head_label(ui, texts.0, head.text_id);
+            render_head_label(ui, texts.0, head.text, head.text_id);
             // The line under the text, 2 px below it
             texts.1.into_iter().for_each(|text| {
                 ui.add_space(SUBTITLE_GAP);
-                render_head_label(ui, text, None);
+                render_head_label(ui, text, head.subtitle.unwrap_or_default(), None);
             });
         });
     });
@@ -190,7 +191,7 @@ pub fn dialog_window<B, F>(
             .for_each(|head| render_window_head(ui, theme, head));
         // The body takes what the head (as tall as it came out) and the footer (when there is one) leave
         let head_height = (ui.cursor().top() - top).max(get_head_min_height(spec.head.is_some()));
-        let room = (height - head_height - get_footer_height(spec.footer)).max(BODY_MIN);
+        let room = (height - head_height - get_footer_height(spec.footer)).max(WINDOW_BODY_MIN);
         let body = render_body(ui, width, (room, true), opened, body);
         // A dialog without a footer draws no band and leaves its closure alone
         let foot = spec

@@ -11,17 +11,24 @@ use crate::prompts::{
     ServerTrustRequest, TrustKind, YoutubeValues, can_send_email, get_dialog_answer, get_error_actions,
     get_escape_answer, get_parser_select_options, get_visibility_after, get_visibility_index,
 };
-use eframe::egui::{self, Color32, Key, Response, Ui, accesskit};
+use eframe::egui::{self, Key, Response, Ui};
 use sx_contracts::message::MessageArg;
 use sx_kernel::i18n::I18n;
 use sx_ui_kit::a11y;
-use sx_ui_kit::icons::{self, Icon};
+use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
+use sx_ui_kit::theme::generated::H_MD;
 use sx_ui_kit::widgets::{
-    ButtonVariant, DialogHead, DialogWindowSpec, HeadTile, SelectOption, SelectSpec, TextAreaSpec,
-    TextFieldSpec, TextKind, TileTone, button, button_min_width, dialog_window, measure_button_width, select,
-    text_area, text_field, window_frame,
+    ButtonSpec, ButtonVariant, DialogHead, DialogWindowSpec, HeadTile, SelectOption, SelectSpec,
+    TextAreaSpec, TextFieldSpec, TextKind, TileTone, button, button_ex, button_min_width, dialog_window,
+    measure_button_ex, measure_button_width, mono_box, select, text_area, text_field, window_frame,
 };
+
+/// The margin around the text of the output box (`.sx-output-text { margin: 16px }`).
+const OUTPUT_MARGIN: i8 = 16;
+
+/// The space between two footer buttons (`.dlg-foot { gap: 8px }`).
+const FOOTER_GAP: f32 = 8.0;
 
 /// The line height of the design's body text (`--sx-text-body-line`).
 const BODY_LINE: f32 = 18.0;
@@ -75,16 +82,15 @@ pub fn get_prompt_title(i18n: &I18n, kind: &PromptKind) -> String {
     }
 }
 
-/// The icon and colour of a message box tile; `None` for a plain message.
-pub fn get_icon_look(theme: &Theme, icon: MessageBoxIcon) -> Option<(Icon, Color32)> {
-    let p = theme.palette();
+/// The glyph and tint of a message box tile; `None` for a plain message (`ICONS` of `message-box.tsx`).
+fn get_message_tile(icon: MessageBoxIcon) -> Option<(Icon, TileTone)> {
     // One tile per kind
     match icon {
         MessageBoxIcon::None => None,
-        MessageBoxIcon::Error => Some((Icon::CircleX, p.error)),
-        MessageBoxIcon::Warning => Some((Icon::TriangleAlert, p.warning)),
-        MessageBoxIcon::Question => Some((Icon::CircleHelp, p.info)),
-        MessageBoxIcon::Information => Some((Icon::Info, p.info)),
+        MessageBoxIcon::Error => Some((Icon::CircleX, TileTone::Error)),
+        MessageBoxIcon::Warning => Some((Icon::TriangleAlert, TileTone::Warning)),
+        MessageBoxIcon::Question => Some((Icon::CircleHelp, TileTone::Accent)),
+        MessageBoxIcon::Information => Some((Icon::Info, TileTone::Accent)),
     }
 }
 
@@ -118,10 +124,12 @@ fn render_prompt_frame(
     // One arm, one render call
     match &prompt.kind {
         PromptKind::Select(r) => render_select_window(ui, theme, prompt.id, (title, r)),
-        PromptKind::Message(_)
-        | PromptKind::Input(_)
-        | PromptKind::Output(_)
-        | PromptKind::Error(_)
+        PromptKind::Message(r) => {
+            render_message_window(ui, theme, (i18n, prompt.id), (title, dismissable), r)
+        }
+        PromptKind::Input(r) => render_input_window(ui, theme, (i18n, prompt.id), (title, dismissable), r),
+        PromptKind::Output(r) => render_output_window(ui, theme, (i18n, prompt.id), (title, dismissable), r),
+        PromptKind::Error(_)
         | PromptKind::ParserSelect(_)
         | PromptKind::Email(_)
         | PromptKind::Youtube(_)
@@ -158,9 +166,8 @@ fn render_close_request(ctx: &egui::Context) -> bool {
 fn render_prompt_body(ui: &mut Ui, theme: &Theme, i18n: &I18n, prompt: &Prompt) -> Option<PromptEvent> {
     // One arm, one render call
     match &prompt.kind {
-        PromptKind::Message(r) => render_message_box(ui, theme, i18n, prompt.id, r),
-        PromptKind::Input(r) => render_input_box(ui, theme, i18n, prompt.id, r),
-        PromptKind::Output(r) => render_output_box(ui, theme, i18n, r),
+        // The message, input and output boxes are drawn by their own dialog windows, never through the plain frame
+        PromptKind::Message(_) | PromptKind::Input(_) | PromptKind::Output(_) => None,
         PromptKind::Error(r) => render_error_window(ui, theme, i18n, r),
         // The select box is drawn by `render_select_window`, never through the plain frame
         PromptKind::Select(_) => None,
@@ -257,67 +264,191 @@ fn render_muted_text(ui: &mut Ui, theme: &Theme, id: &str, text: &str) {
     a11y::annotate(ui.ctx(), &response, id);
 }
 
-/// The icon tile of a message box.
-fn render_icon_tile(ui: &mut Ui, id: &str, icon: MessageBoxIcon, look: (Icon, Color32)) {
-    let response = icons::show(ui, look.0, 32.0, look.1);
-    // The tile is an image named after its kind
-    response.widget_info(|| egui::WidgetInfo::labeled(accesskit::Role::Image, true, icon.slug()));
-    a11y::annotate(ui.ctx(), &response, id);
+/// One answer of a dialog window's footer.
+struct FooterAnswer {
+    /// Stable `s-…` id of the button.
+    id: String,
+    /// Visible text and accessible name.
+    label: String,
+    /// Glyph in front of the label.
+    icon: Option<Icon>,
+    /// Drawn as the accent button.
+    primary: bool,
+    /// Takes the keyboard focus when the dialog opens.
+    focus: bool,
 }
 
-/// S-COM-01.
-fn render_message_box(
+/// The spec of the button of a footer answer.
+fn get_footer_button(answer: &FooterAnswer) -> ButtonSpec<'_> {
+    ButtonSpec {
+        id: &answer.id,
+        label: &answer.label,
+        icon: answer.icon,
+        hint: None,
+        variant: ButtonVariant::Default,
+        active: answer.primary,
+        enabled: true,
+        height: H_MD,
+    }
+}
+
+/// Draws the answers of a footer in screen order, left to right (the primary answer last), so that the accessibility tree reads them in
+/// the order they are seen; the row starts where it must to end at the right padding. Returns the index of the pressed one.
+fn render_footer(ui: &mut Ui, theme: &Theme, prompt: PromptId, answers: &[FooterAnswer]) -> Option<usize> {
+    // The row's width first: the buttons and the 8 px between them
+    let gaps = FOOTER_GAP * answers.len().saturating_sub(1) as f32;
+    let width = gaps
+        + answers
+            .iter()
+            .map(|answer| measure_button_ex(ui, &get_footer_button(answer)))
+            .sum::<f32>();
+    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        // The room before the first button pushes the row to the right edge
+        ui.spacing_mut().item_spacing.x = 0.0;
+        ui.add_space((ui.available_width() - width).max(0.0));
+        let mut pressed = None;
+        // Left to right: the first answer of the list is the left-most button
+        for (index, answer) in answers.iter().enumerate() {
+            let response = button_ex(ui, theme, &get_footer_button(answer));
+            // The button that wants it has the focus when the dialog opens
+            render_focus_once(ui, &response, answer.focus, prompt, &answer.id);
+            pressed = pressed.or(response.clicked().then_some(index));
+            ui.add_space(FOOTER_GAP);
+        }
+        pressed
+    })
+    .inner
+}
+
+/// S-COM-01: the message is the head's text (with the kind's tile), the footer holds the buttons of the set in their order, the default
+/// one primary and focused (`message-box.tsx`).
+fn render_message_window(
     ui: &mut Ui,
     theme: &Theme,
-    i18n: &I18n,
-    prompt: PromptId,
+    (i18n, prompt): (&I18n, PromptId),
+    (title, dismissable): (&str, bool),
     request: &MessageBoxRequest,
-) -> Option<PromptEvent> {
+) -> (Option<PromptEvent>, bool) {
     let screen = "s-com-01";
-    ui.set_width(CONTENT_WIDTH);
-    // Tile and message side by side
-    ui.horizontal(|ui| {
-        // A plain message has no tile
-        if let Some(look) = get_icon_look(theme, request.icon) {
-            render_icon_tile(ui, &get_control_id(screen, "icon"), request.icon, look);
-        }
-        render_text(ui, &get_control_id(screen, "message"), &request.message);
-    });
-    ui.add_space(12.0);
-    let mut pressed = None;
-    // The buttons left to right; the default one is primary and focused
-    ui.horizontal(|ui| {
-        // One button per result of the set, in order
-        for (index, result) in request.buttons.results().iter().enumerate() {
-            let id = get_control_id(screen, result.slug());
-            let clicked = render_choice(
-                ui,
-                theme,
-                prompt,
-                &id,
-                &i18n.tr(result.label_key()),
-                (index == request.default_index(), index == request.default_index()),
-                0.0,
-            );
-            pressed = pressed.or(clicked.then_some(*result));
-        }
-    });
-    pressed.map(|r| PromptEvent::Answer(PromptAnswer::Message(r)))
+    let (text_id, icon_id) = (get_control_id(screen, "message"), get_control_id(screen, "icon"));
+    let results = request.buttons.results();
+    let spec = DialogWindowSpec {
+        id: screen,
+        title,
+        head: Some(DialogHead {
+            text: &request.message,
+            text_id: Some(&text_id),
+            subtitle: None,
+            tile: get_message_tile(request.icon).map(|(icon, tone)| HeadTile {
+                icon,
+                tone,
+                id: Some(&icon_id),
+                label: request.icon.slug(),
+            }),
+        }),
+        dismissable,
+        footer: true,
+    };
+    // One answer per result of the set, in order; the default one is primary and focused
+    let answers: Vec<FooterAnswer> = results
+        .iter()
+        .enumerate()
+        .map(|(index, result)| FooterAnswer {
+            id: get_control_id(screen, result.slug()),
+            label: i18n.tr(result.label_key()),
+            icon: None,
+            primary: index == request.default_index(),
+            focus: index == request.default_index(),
+        })
+        .collect();
+    let outcome = dialog_window(
+        ui,
+        theme,
+        &spec,
+        |_, _| (),
+        |ui, _| render_footer(ui, theme, prompt, &answers),
+    );
+    let result = outcome
+        .foot
+        .flatten()
+        .and_then(|index| results.get(index).copied());
+    (
+        result.map(|r| PromptEvent::Answer(PromptAnswer::Message(r))),
+        outcome.cancelled,
+    )
 }
 
-/// S-COM-02.
-fn render_input_box(
+/// The answer an input box gives: Enter in the field or OK answers with the text, Cancel with none; nothing yet otherwise.
+/// `pressed` is the index of the footer button (0 Cancel, 1 OK).
+fn get_input_answer(text: String, entered: bool, pressed: Option<usize>) -> Option<PromptAnswer> {
+    // Enter confirms like OK; then the pressed button decides
+    match (entered, pressed) {
+        (true, _) | (false, Some(1)) => Some(PromptAnswer::Input(Some(text))),
+        (false, Some(_)) => Some(PromptAnswer::Input(None)),
+        (false, None) => None,
+    }
+}
+
+/// S-COM-02: the optional muted message and the text field fill the body, the footer holds *Cancel* then *OK* (primary).
+fn render_input_window(
+    ui: &mut Ui,
+    theme: &Theme,
+    (i18n, prompt): (&I18n, PromptId),
+    (title, dismissable): (&str, bool),
+    request: &InputBoxRequest,
+) -> (Option<PromptEvent>, bool) {
+    let screen = "s-com-02";
+    let spec = DialogWindowSpec {
+        id: screen,
+        title,
+        head: None,
+        dismissable,
+        footer: true,
+    };
+    // Cancel on the left, OK (primary) on the right; the field keeps the focus
+    let answers = [
+        FooterAnswer {
+            id: get_control_id(screen, "cancel"),
+            label: request
+                .cancel_label
+                .clone()
+                .unwrap_or_else(|| i18n.tr("common.cancel")),
+            icon: None,
+            primary: false,
+            focus: false,
+        },
+        FooterAnswer {
+            id: get_control_id(screen, "ok"),
+            label: request.ok_label.clone().unwrap_or_else(|| i18n.tr("common.ok")),
+            icon: None,
+            primary: true,
+            focus: false,
+        },
+    ];
+    let outcome = dialog_window(
+        ui,
+        theme,
+        &spec,
+        |ui, _| render_input_body(ui, theme, i18n, prompt, request),
+        |ui, _| render_footer(ui, theme, prompt, &answers),
+    );
+    let (text, entered) = outcome.body;
+    let answer = get_input_answer(text, entered, outcome.foot.flatten());
+    (answer.map(PromptEvent::Answer), outcome.cancelled)
+}
+
+/// The body of the input box; returns the text and whether Enter confirmed it.
+fn render_input_body(
     ui: &mut Ui,
     theme: &Theme,
     i18n: &I18n,
     prompt: PromptId,
     request: &InputBoxRequest,
-) -> Option<PromptEvent> {
+) -> (String, bool) {
     let screen = "s-com-02";
-    ui.set_width(CONTENT_WIDTH);
     // The message line is optional
     if let Some(message) = &request.message {
-        render_text(ui, &get_control_id(screen, "message"), message);
+        render_muted_text(ui, theme, &get_control_id(screen, "message"), message);
     }
     // The text lives in egui memory, keyed by the prompt, so a re-ask starts from its own initial text
     let key = egui::Id::unique(("sx-prompt-text", prompt.0));
@@ -332,7 +463,7 @@ fn render_input_box(
         kind: TextKind::Single,
         invalid: false,
         enabled: true,
-        width: CONTENT_WIDTH,
+        width: ui.available_width(),
     };
     let field = text_field(ui, theme, &spec, &mut text);
     // The default value is selected when the box opens (Original: InputBoxWindow.OnOpened); this comes before the focus
@@ -342,91 +473,76 @@ fn render_input_box(
     // Enter in the field confirms like OK
     let entered = field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
     ui.data_mut(|d| d.insert_temp(key, text.clone()));
-    ui.add_space(12.0);
-    let ok_label = request.ok_label.clone().unwrap_or_else(|| i18n.tr("common.ok"));
-    let cancel_label = request
-        .cancel_label
-        .clone()
-        .unwrap_or_else(|| i18n.tr("common.cancel"));
-    let mut answer = entered.then(|| PromptAnswer::Input(Some(text.clone())));
-    ui.horizontal(|ui| {
-        let ok = render_choice(
-            ui,
-            theme,
-            prompt,
-            &get_control_id(screen, "ok"),
-            &ok_label,
-            (false, false),
-            0.0,
-        );
-        let cancel = render_choice(
-            ui,
-            theme,
-            prompt,
-            &get_control_id(screen, "cancel"),
-            &cancel_label,
-            (false, false),
-            0.0,
-        );
-        answer = answer
-            .clone()
-            .or(ok.then(|| PromptAnswer::Input(Some(text.clone()))))
-            .or(cancel.then_some(PromptAnswer::Input(None)));
-    });
-    answer.map(PromptEvent::Answer)
+    (text, entered)
 }
 
-/// S-COM-03.
-fn render_output_box(
+/// S-COM-03: the read-only monospace text fills the body, the footer holds *Copy all* (copy icon) and *Close* (primary).
+fn render_output_window(
     ui: &mut Ui,
     theme: &Theme,
-    i18n: &I18n,
+    (i18n, prompt): (&I18n, PromptId),
+    (title, dismissable): (&str, bool),
     request: &OutputBoxRequest,
-) -> Option<PromptEvent> {
+) -> (Option<PromptEvent>, bool) {
     let screen = "s-com-03";
-    ui.set_width(CONTENT_WIDTH);
-    // Read-only monospace text; the copy is edited nowhere
-    let mut text = request.text.clone();
-    let spec = TextAreaSpec {
-        id: &get_control_id(screen, "text"),
-        label: &i18n.tr("dialog.output.title"),
-        hint: "",
-        rows: 10,
-        read_only: true,
-        mono: true,
-        enabled: true,
-        width: CONTENT_WIDTH,
+    let spec = DialogWindowSpec {
+        id: screen,
+        title,
+        head: None,
+        dismissable,
+        footer: true,
     };
-    text_area(ui, theme, &spec, &mut text);
-    ui.add_space(12.0);
-    let mut event = None;
-    ui.horizontal(|ui| {
-        let copy = button(
-            ui,
-            theme,
-            &get_control_id(screen, "copy"),
-            &i18n.tr("common.copyAll"),
-            ButtonVariant::Default,
-            false,
-            true,
-        );
-        let close = button(
-            ui,
-            theme,
-            &get_control_id(screen, "close"),
-            &i18n.tr("common.close"),
-            ButtonVariant::Default,
-            true,
-            true,
-        );
-        event = copy
-            .clicked()
-            .then(|| PromptEvent::Copy(request.text.clone()))
-            .or(close
-                .clicked()
-                .then_some(PromptEvent::Answer(PromptAnswer::Output)));
-    });
-    event
+    let answers = [
+        FooterAnswer {
+            id: get_control_id(screen, "copy"),
+            label: i18n.tr("common.copyAll"),
+            icon: Some(Icon::Copy),
+            primary: false,
+            focus: false,
+        },
+        FooterAnswer {
+            id: get_control_id(screen, "close"),
+            label: i18n.tr("common.close"),
+            icon: None,
+            primary: true,
+            focus: false,
+        },
+    ];
+    let outcome = dialog_window(
+        ui,
+        theme,
+        &spec,
+        |ui, _| render_output_text(ui, theme, i18n, request),
+        |ui, _| render_footer(ui, theme, prompt, &answers),
+    );
+    // Copy all leaves the box open, Close answers
+    let event = match outcome.foot.flatten() {
+        Some(0) => Some(PromptEvent::Copy(request.text.clone())),
+        Some(_) => Some(PromptEvent::Answer(PromptAnswer::Output)),
+        None => None,
+    };
+    (event, outcome.cancelled)
+}
+
+/// The text of the output box: the old `.mono-box`, as tall as the body leaves room for, 16 px from the body's edges
+/// (`.sx-output-text { flex: 1; margin: 16px }`).
+fn render_output_text(ui: &mut Ui, theme: &Theme, i18n: &I18n, request: &OutputBoxRequest) {
+    // The margin comes off the room the box gets, so the box keeps its size inside it
+    egui::Frame::NONE
+        .outer_margin(egui::Margin::same(OUTPUT_MARGIN))
+        .show(ui, |ui| {
+            let size = (ui.available_width(), ui.available_height());
+            mono_box(
+                ui,
+                theme,
+                (
+                    &get_control_id("s-com-03", "text"),
+                    &i18n.tr("dialog.output.title"),
+                ),
+                size,
+                &request.text,
+            );
+        });
 }
 
 /// S-COM-04.
