@@ -291,6 +291,12 @@ fn open_output_box(s: &mut Session) -> Result<Shot, String> {
     open_upload_question(s, ("output-box", payload), "s-com-03-text")
 }
 
+/// The select window of a custom uploader (S-DEST-06) with the options of the old picture: alpha, beta, gamma.
+fn open_parser_select(s: &mut Session) -> Result<Shot, String> {
+    let payload = json!({ "options": ["alpha", "beta", "gamma"] });
+    open_upload_question(s, ("parser-select", payload), "s-dest-06-0")
+}
+
 /// The error window with the content of the old picture (S-COM-04): an unhandled exception with a log file and a bug report path.
 fn open_error_window(s: &mut Session) -> Result<Shot, String> {
     // The hook queues the prompt through the shell, as the panic hook would
@@ -693,6 +699,7 @@ states! {
     (s_com_02, "s-com-02", Plain, open_input_box),
     (s_com_03, "s-com-03", Plain, open_output_box),
     (s_com_04, "s-com-04", Plain, open_error_window),
+    (s_dest_06, "s-dest-06", Plain, open_parser_select),
     (s_com_05, "s-com-05", Plain, open_select_dialog),
     (s_shell_09, "s-shell-09", Plain, open_actions_strip),
     (s_set_01, "s-set-01", Plain, |s| open_application_page(s, "general")),

@@ -625,10 +625,19 @@ fn select_asks_through_the_parser_select_window_one_button_per_option_in_a_share
         start_capture(&mut s.client, "SaveImageToFile, UploadImageToHost")?;
         // 1. The window opens with the three options as buttons, titled as designed
         let dialog = wait_for_dialog(&mut s.client, "dialog", "s-dest-06")?;
-        let buttons: Vec<String> = ids_with(&dialog, "s-dest-06-")
+        // The option buttons are `s-dest-06-<n>` (the head's tile is `s-dest-06-icon`); the tree lists nodes in no promised order, so
+        // they are taken by their index
+        let mut options: Vec<(usize, String)> = ids_with(&dialog, "s-dest-06-")
             .iter()
-            .filter_map(|button| text_of(&dialog, button))
+            .filter_map(|id| {
+                Some((
+                    id.strip_prefix("s-dest-06-")?.parse().ok()?,
+                    text_of(&dialog, id)?,
+                ))
+            })
             .collect();
+        options.sort();
+        let buttons: Vec<String> = options.into_iter().map(|(_, text)| text).collect();
         assert_eq!(buttons, vec!["alpha", "beta", "gamma"]);
         let state = s.client.call("window.state", json!({ "viewport": "dialog" }))?;
         assert_eq!(state["title"], "ShareX - Select");

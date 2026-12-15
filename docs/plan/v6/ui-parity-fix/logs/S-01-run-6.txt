@@ -1,0 +1,40 @@
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/app_windows.rs (target/debug/build/sx-shell/392f24f39f422ad5/out/app_windows-392f24f39f422ad5)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/areas.rs (target/debug/build/sx-shell/3b967ad14a0da219/out/areas-3b967ad14a0da219)
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/dialogs.rs (target/debug/build/sx-shell/429cfc4f729e73ac/out/dialogs-429cfc4f729e73ac)
+test parser_select_columns_and_choice ... ok
+test prompts_queue_in_order ... ok
+test output_box_copy_close_escape ... ok
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/prompt_anatomy.rs (target/debug/build/sx-shell/8ddda14275f49c1f/out/prompt_anatomy-8ddda14275f49c1f)
+test the_parser_select_has_the_head_and_the_columns_of_the_old_app ... ok
+test the_dialogs_have_the_head_and_footer_of_the_old_app ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/registry.rs (target/debug/build/sx-shell/80dbc4b69802d025/out/registry-80dbc4b69802d025)
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/shell.rs (target/debug/build/sx-shell/24c48d2abedf76ff/out/shell-24c48d2abedf76ff)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/window_background.rs (target/debug/build/sx-shell/a642a506add0fe21/out/window_background-a642a506add0fe21)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/window_sizes.rs (target/debug/build/sx-shell/693d58f5abe0a179/out/window_sizes-693d58f5abe0a179)
+test print_options_opens_470_wide ... ok
+test pin_startup_opens_560_wide ... ok
+test qr_code_opens_940_by_610_with_minimum_760_by_520 ... ok
+test pin_options_opens_760_by_560_with_minimum_700_by_520 ... ok
+test remote_storage_opens_1000_by_650_with_minimum_760_by_480 ... ok
+test response_opens_820_by_600_with_minimum_620_by_440 ... ok
+test recording_options_opens_940_by_720_with_minimum_760_by_620 ... ok
+test task_settings_opens_950_by_720_with_minimum_950_by_600 ... ok
+test text_upload_opens_680_by_560_with_minimum_480_by_380 ... ok
+test result: ok. 63 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s

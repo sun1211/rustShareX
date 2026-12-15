@@ -1,0 +1,6 @@
+thread 'the_parser_select_has_the_head_and_the_columns_of_the_old_app' (1494779) panicked at crates/shell/tests/prompt_anatomy.rs:320:9:
+the options are 40 px apart (top to top)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.01s
+

@@ -16,7 +16,7 @@ use support::{State, by_id, harness, shell};
 use sx_kernel::scheduler::FakeClock;
 use sx_shell::prompts::{
     ErrorWindowRequest, InputBoxRequest, MessageBoxButtons, MessageBoxIcon, MessageBoxRequest,
-    OutputBoxRequest, PromptKind,
+    OutputBoxRequest, ParserSelectRequest, PromptKind,
 };
 
 /// A rectangle as `[x0, y0, x1, y1]`.
@@ -28,16 +28,25 @@ fn bounds(h: &Harness<'static, State>, id: &str) -> Rect {
     [b.x0, b.y0, b.x1, b.y1]
 }
 
-/// Queues `kind`, runs the frames that open the dialog window.
+/// Queues `kind` at the shell's default size, runs the frames that open the dialog window.
 fn open(kind: PromptKind) -> Harness<'static, State> {
+    open_sized(kind, None)
+}
+
+/// Queues `kind` (at `size` when one is named, as an uploader's question is), runs the frames that open the dialog window.
+fn open_sized(kind: PromptKind, size: Option<(u32, u32)>) -> Harness<'static, State> {
     let mut h = harness(&FakeClock::new());
     // A screen that holds the biggest window (the output box, 900 x 650) with room around it
     h.set_size(egui::vec2(1100.0, 900.0));
     // The first frame builds the shell, so run once before queueing
     h.run();
-    shell(&mut h).prompt(kind);
+    // A named size is the upload feature's; without one the shell's table decides
+    match size {
+        Some(size) => shell(&mut h).prompt_sized(kind, size),
+        None => shell(&mut h).prompt(kind),
+    };
     h.run();
-    h.run();
+    h.run_steps(12);
     h
 }
 
@@ -262,5 +271,76 @@ fn the_error_window_has_the_head_message_row_and_details_box_of_the_old_app() {
         (line - (details[3] + 11.0) - 16.0).abs() < 1.0,
         "the box is {} px above the footer line",
         line - (details[3] + 11.0)
+    );
+}
+
+/// The options of a parser select, `n` of them.
+fn parser_select(n: usize) -> PromptKind {
+    PromptKind::ParserSelect(ParserSelectRequest {
+        options: (0..n).map(|i| format!("option {i}")).collect(),
+    })
+}
+
+/// Covers: [UI-S-01-05] The parser select (`s-dest-06`, `parser-select.tsx`, old picture 300 x 238): the head holds the list tile and "Select",
+/// the options are buttons as wide as their column (260 px of the 300), 34 px high, the first 80 px under the top (68 head + 12 padding) and,
+/// as in the old grid, one row apart (the rows share the free height of the body); a second column of ten starts 6 px after the first and is
+/// as wide.
+#[test]
+fn the_parser_select_has_the_head_and_the_columns_of_the_old_app() {
+    // Three options in a 300 x 280 window (the embedded test window has a title bar of its own, so its content is shorter than that)
+    let h = open_sized(parser_select(3), Some((300, 280)));
+    let root = bounds(&h, "s-dest-06");
+    let tile = bounds(&h, "s-dest-06-icon");
+    assert!(
+        (tile[0] - root[0] - 20.0).abs() < 1.0 && (tile[1] - root[1] - 18.0).abs() < 1.0,
+        "the tile is at {tile:?} in {root:?}"
+    );
+    h.get_by_label("Select");
+    // Each option fills the body's width
+    let buttons: Vec<Rect> = (0..3).map(|n| bounds(&h, &format!("s-dest-06-{n}"))).collect();
+    // Each option is 20 px from both sides and 34 px high
+    for (n, b) in buttons.iter().enumerate() {
+        assert!(
+            (b[0] - root[0] - 20.0).abs() < 1.0 && (root[2] - b[2] - 20.0).abs() < 1.0,
+            "option {n} is {b:?} in {root:?}"
+        );
+        assert!(
+            (b[3] - b[1] - 34.0).abs() < 1.0,
+            "option {n} is {} high",
+            b[3] - b[1]
+        );
+    }
+    assert!(
+        (buttons[0][1] - root[1] - 80.0).abs() < 1.0,
+        "the first option is {} px from the top",
+        buttons[0][1] - root[1]
+    );
+    // The grid's `auto` rows share the free height of the body: (window - 68 head - 28 padding - 2 * 6 gaps) / 3 a row, then the 6 px gap
+    // (the real window, 238 high: 43.3 + 6 = 49.3 from one top to the next, tops at 80, 129, 179 in the old picture)
+    let pitch = (root[3] - root[1] - 68.0 - 28.0 - 12.0) / 3.0 + 6.0;
+    // Each neighbouring pair of options is one pitch apart
+    for pair in buttons.windows(2) {
+        assert!(
+            (pair[1][1] - pair[0][1] - pitch).abs() < 1.0,
+            "the options are {} px apart (top to top), not {pitch}",
+            pair[1][1] - pair[0][1]
+        );
+    }
+    // Twelve options: two columns, the second starts after the first and is as wide, from the top
+    let h = open_sized(parser_select(12), Some((560, 460)));
+    let (first, eleventh) = (bounds(&h, "s-dest-06-0"), bounds(&h, "s-dest-06-10"));
+    assert!(
+        (eleventh[0] - first[2] - 6.0).abs() < 1.0,
+        "the columns are {} px apart",
+        eleventh[0] - first[2]
+    );
+    assert!(
+        ((eleventh[2] - eleventh[0]) - (first[2] - first[0])).abs() < 1.0,
+        "the columns differ in width"
+    );
+    assert!(
+        (eleventh[1] - first[1]).abs() < 1.0,
+        "the second column starts {} px lower",
+        eleventh[1] - first[1]
     );
 }

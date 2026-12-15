@@ -1,0 +1,8 @@
+thread 'the_parser_select_has_the_head_and_the_columns_of_the_old_app' (1482153) panicked at crates/shell/tests/support/mod.rs:213:13:
+No nodes found matching the query:
+By {
+    predicate: "<function>",
+--
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p sx-shell --test prompt_anatomy`

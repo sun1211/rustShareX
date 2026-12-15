@@ -423,7 +423,7 @@ Quit -> log "ShareX closing. Reason: Unhandled exception." and quit, Continue / 
 - `s-com-03`: the old mono text is narrower (167 vs 183 composite px for the same 30 characters: about 6.6 px per character against Rust's 7.2), a different
   monospace face; the tool's remaining note is a text row. K-6.
 - A message so long that head + padding + footer exceed the window still pushes the footer out (the old CSS has the same flex arithmetic; NOT VERIFIED in the old app).
-- `s-dest-03/04/06`, `s-new-10`, `s-pipe-04/05/06`, `s-upl-01/02/03`, `s-new-06`: NOT STARTED.
+- `s-dest-03/04`, `s-new-10`, `s-pipe-04/05/06`, `s-upl-01/02/03`, `s-new-06`: NOT STARTED.
 - `ui_s_com_0x` rows of `E2E-REPORT.md` for the three new layout_parity states are written by the full `cargo xtask e2e --suite layout_parity` run, which is
   still pending (13 minutes).
 
@@ -451,5 +451,24 @@ Control ids unchanged (`s-com-04-heading/-message/-details/-<action slug>`), plu
 **Measured** (`cargo xtask parity --ids s-com-04`, `logs/S-01-parity-4.txt`; no Rust picture before): dark `size ok, layout differs` (boundary recall
 **89.9 %**, 90 % needed; precision 98.9 %), light `size ok, layout ok`. The old title is 6 px narrower than Rust's (same font effect as `s-com-01`, K-6).
 Picture: `evidence/s-com-04.{dark,light}.jpg`.
+
+### S-01 · `s-dest-06` parser select
+
+**Criteria (`parser-select.tsx`, `dialogs.ts` `parserSelectSize`, old picture 300 x 238)**: head = list tile + "Select"; body = the options as buttons in
+columns of ten, each as wide as its column, the grid's `auto` rows sharing the free height of the body (so 3 options in 238 px are 49.3 px apart,
+not 40); nothing is the accent button; the first option has the focus; Esc answers none; ids `s-dest-06-<n>` unchanged, plus `s-dest-06-icon`.
+
+**What changed**: `render_parser_select_window` / `render_parser_select_body` on `dialog_window` (old `render_parser_select` removed); state `s-dest-06`
+in `layout_parity.rs`. The first option used to be drawn as the accent button; the old app does not.
+
+**Tests**: UI-S-01-05 (`prompt_anatomy.rs`): red `the options are 40 px apart (top to top)` (`logs/S-01-red-09.txt`; before that, red for the missing tile
+`No nodes found matching the query`, `logs/S-01-red-08.txt`) -> green 4 passed (`logs/S-01-run-7.txt`). Existing `sx-shell` `dialogs.rs` 18 pass. The embedded test
+window has a title bar of its own, so its content is shorter than the window size; the test derives the expected pitch from the measured height with the CSS
+formula (238 px case = real run below).
+- Real app: `custom_uploader::select_asks_through_the_parser_select_window…` passes (`logs/S-01-e2e-suites-6.txt`). That test collected the ids in the tree's order,
+  which is hash order and not a contract, and it now also sees `s-dest-06-icon`; it collects the options by their index now, **the expected value
+  `["alpha", "beta", "gamma"]` is unchanged** (the clicked `s-dest-06-1` still uploads to `/upload/beta`).
+- Measured (`cargo xtask parity --ids s-dest-06`, `logs/S-01-parity-5.txt`): dark `size ok, layout ok` (precision 1.0, recall 1.0), light `size ok, layout ok`
+  (before: differs, boundary off by 4). Picture: `evidence/s-dest-06.{dark,light}.jpg`.
 
 **Verdict: S-01 PARTIAL. PASS: UI-S-01-00..04, UI-K-1-10/-11, UI-K-3-00; `s-com-02` and `s-com-04` (light) layout ok, `s-com-03` and `s-com-05` close, `s-com-01` and `s-com-04` (dark) differ by font width.**

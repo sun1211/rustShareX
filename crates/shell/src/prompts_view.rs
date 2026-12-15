@@ -130,10 +130,12 @@ fn render_prompt_frame(
         PromptKind::Input(r) => render_input_window(ui, theme, (i18n, prompt.id), (title, dismissable), r),
         PromptKind::Output(r) => render_output_window(ui, theme, (i18n, prompt.id), (title, dismissable), r),
         PromptKind::Error(r) => render_error_window(ui, theme, (i18n, prompt.id), (title, dismissable), r),
-        PromptKind::ParserSelect(_)
-        | PromptKind::Email(_)
-        | PromptKind::Youtube(_)
-        | PromptKind::ServerTrust(_) => render_plain_frame(ui, theme, i18n, prompt, (title, dismissable)),
+        PromptKind::ParserSelect(r) => {
+            render_parser_select_window(ui, theme, (i18n, prompt.id), (title, dismissable), r)
+        }
+        PromptKind::Email(_) | PromptKind::Youtube(_) | PromptKind::ServerTrust(_) => {
+            render_plain_frame(ui, theme, i18n, prompt, (title, dismissable))
+        }
     }
 }
 
@@ -167,10 +169,13 @@ fn render_prompt_body(ui: &mut Ui, theme: &Theme, i18n: &I18n, prompt: &Prompt) 
     // One arm, one render call
     match &prompt.kind {
         // The message, input, output and error windows are drawn by their own dialog windows, never through the plain frame
-        PromptKind::Message(_) | PromptKind::Input(_) | PromptKind::Output(_) | PromptKind::Error(_) => None,
+        PromptKind::Message(_)
+        | PromptKind::Input(_)
+        | PromptKind::Output(_)
+        | PromptKind::Error(_)
+        | PromptKind::ParserSelect(_) => None,
         // The select box is drawn by `render_select_window`, never through the plain frame
         PromptKind::Select(_) => None,
-        PromptKind::ParserSelect(r) => render_parser_select(ui, theme, prompt.id, r),
         PromptKind::Email(r) => render_padded(ui, |ui| render_email_window(ui, theme, i18n, prompt.id, r)),
         PromptKind::Youtube(r) => {
             render_padded(ui, |ui| render_youtube_options(ui, theme, i18n, prompt.id, r))
@@ -744,8 +749,50 @@ fn render_select_body(
     chosen.map(|id| PromptEvent::Answer(PromptAnswer::Select(Some(id))))
 }
 
-/// S-DEST-06.
-fn render_parser_select(
+/// S-DEST-06: a dialog window with the list tile and "Select" in its head and the options in the body, in columns of ten, each button as
+/// wide as its column and 6 px under the one before (`parser-select.tsx`, `parserSelectGrid`).
+fn render_parser_select_window(
+    ui: &mut Ui,
+    theme: &Theme,
+    (i18n, prompt): (&I18n, PromptId),
+    (title, dismissable): (&str, bool),
+    request: &ParserSelectRequest,
+) -> (Option<PromptEvent>, bool) {
+    let screen = "s-dest-06";
+    // The head says "Select" and the tile is found by its own id
+    let (head, icon_id) = (
+        i18n.tr("dialog.parserSelect.title"),
+        get_control_id(screen, "icon"),
+    );
+    let spec = DialogWindowSpec {
+        id: screen,
+        title,
+        head: Some(DialogHead {
+            text: &head,
+            text_id: None,
+            subtitle: None,
+            tile: Some(HeadTile {
+                icon: Icon::List,
+                tone: TileTone::Accent,
+                id: Some(&icon_id),
+                label: "list",
+            }),
+        }),
+        dismissable,
+        footer: false,
+    };
+    let outcome = dialog_window(
+        ui,
+        theme,
+        &spec,
+        |ui, _| render_parser_select_body(ui, theme, prompt, request),
+        |_, _| (),
+    );
+    (outcome.body, outcome.cancelled)
+}
+
+/// The body of the parser select: the options in columns of ten that flow to the right, every column as wide as the body leaves room for.
+fn render_parser_select_body(
     ui: &mut Ui,
     theme: &Theme,
     prompt: PromptId,
@@ -753,26 +800,39 @@ fn render_parser_select(
 ) -> Option<PromptEvent> {
     let screen = "s-dest-06";
     let shown = get_parser_select_options(&request.options);
-    // Every button is as wide as the widest label
-    let width = shown
+    // The columns share the body's width, 6 px apart; a label wider than that widens every column (`1fr` columns)
+    let columns = shown
+        .chunks(crate::prompts::PARSER_SELECT_COLUMN_SIZE)
+        .count()
+        .max(1);
+    let shared = (ui.available_width() - OPTION_GAP * (columns - 1) as f32) / columns as f32;
+    let widest = shown
         .iter()
         .map(|(_, text)| measure_button_width(ui, text))
         .fold(0.0, f32::max);
+    let width = shared.max(widest);
+    // The grid's rows are `auto` and the body is as tall as the window: the free height is shared by the rows, each button sits at the top
+    // of its row. The rows of every column are those of the fullest one (ten at most).
+    let rows = shown.len().clamp(1, crate::prompts::PARSER_SELECT_COLUMN_SIZE);
+    let row = ((ui.available_height() - OPTION_GAP * (rows - 1) as f32) / rows as f32).max(H_MD);
     let mut chosen = None;
-    // Columns of ten flow to the right
     ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = OPTION_GAP;
         // One column per chunk of ten options
         for (column, options) in shown
             .chunks(crate::prompts::PARSER_SELECT_COLUMN_SIZE)
             .enumerate()
         {
             ui.vertical(|ui| {
-                // The buttons of one column, top to bottom
+                // The gap between two buttons is the rest of the row and the grid's 6 px, added by hand
+                ui.spacing_mut().item_spacing.y = 0.0;
+                // The buttons of one column, top to bottom; the first has the focus on open and none is drawn as primary
                 for (position, (index, text)) in options.iter().enumerate() {
                     let id = get_control_id(screen, &index.to_string());
                     let first = column == 0 && position == 0;
-                    let clicked = render_choice(ui, theme, prompt, &id, text, (first, first), width);
+                    let clicked = render_choice(ui, theme, prompt, &id, text, (first, false), width);
                     chosen = chosen.take().or(clicked.then(|| (*text).to_owned()));
+                    ui.add_space(row - H_MD + OPTION_GAP);
                 }
             });
         }
