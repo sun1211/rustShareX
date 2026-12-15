@@ -947,6 +947,8 @@ impl UiBridge {
         self.shared.pending_screenshots.fetch_sub(1, Ordering::SeqCst);
         let image = image?;
         let [width, height] = image.size;
+        // The picture is in physical pixels: the viewport's own points-to-pixels factor tells the reader how to get points
+        let scale = ctx.input_for(viewport, |i| i.pixels_per_point());
         // Flat RGBA for the PNG encoder
         let rgba: Vec<u8> = image.pixels.iter().flat_map(|p| p.to_array()).collect();
         let bytes = crate::png_rgba(width as u32, height as u32, &rgba)?;
@@ -954,7 +956,7 @@ impl UiBridge {
         if let Some(path) = params["path"].as_str() {
             std::fs::write(path, &bytes).map_err(|e| e.to_string())?;
         }
-        Ok(json!({"width": width, "height": height, "png": crate::base64(&bytes)}))
+        Ok(json!({"width": width, "height": height, "scale": scale, "png": crate::base64(&bytes)}))
     }
 }
 

@@ -1,0 +1,29 @@
+   Compiling xtask v0.0.0 (/Users/tam/data/ai/shareX_Rust/xtask)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.49s
+     Running unittests src/main.rs (target/debug/build/xtask/ace188bbd765c8b1/out/xtask-ace188bbd765c8b1)
+
+running 2 tests
+test parity::tests::ui_p_1_01_the_old_pictures_are_read_from_the_reference_folder ... FAILED
+test parity::tests::ui_p_1_02_a_sidecar_scale_of_one_is_not_halved_by_a_guess ... FAILED
+
+failures:
+
+---- parity::tests::ui_p_1_01_the_old_pictures_are_read_from_the_reference_folder stdout ----
+
+thread 'parity::tests::ui_p_1_01_the_old_pictures_are_read_from_the_reference_folder' (821409) panicked at xtask/src/parity.rs:519:26:
+the reference folder is read: "no Electron baseline s-test-01.dark.png in 6f1119d1"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- parity::tests::ui_p_1_02_a_sidecar_scale_of_one_is_not_halved_by_a_guess stdout ----
+
+thread 'parity::tests::ui_p_1_02_a_sidecar_scale_of_one_is_not_halved_by_a_guess' (821410) panicked at xtask/src/parity.rs:529:34:
+the reference folder is read: "no Electron baseline s-test-01.dark.png in 6f1119d1"
+
+
+failures:
+    parity::tests::ui_p_1_01_the_old_pictures_are_read_from_the_reference_folder
+    parity::tests::ui_p_1_02_a_sidecar_scale_of_one_is_not_halved_by_a_guess
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 101 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p xtask --bin xtask`

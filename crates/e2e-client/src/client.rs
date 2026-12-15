@@ -96,6 +96,11 @@ impl Client {
 
     /// A screenshot of a viewport as PNG bytes.
     pub fn screenshot(&mut self, viewport: &str) -> Result<Vec<u8>, String> {
+        self.screenshot_scaled(viewport).map(|(png, _)| png)
+    }
+
+    /// A screenshot of a viewport as PNG bytes and the display scale (pixels per point) the app states for it.
+    pub fn screenshot_scaled(&mut self, viewport: &str) -> Result<(Vec<u8>, f64), String> {
         // eframe cannot read back an immediate viewport: the app crops a real screen capture for those
         let method = if viewport == "main" {
             "ui.screenshot"
@@ -103,9 +108,20 @@ impl Client {
             "app.windowshot"
         };
         let reply = self.call(method, json!({ "viewport": viewport }))?;
-        let text = reply["png"].as_str().ok_or("screenshot reply has no png")?;
-        base64_decode(text)
+        scaled_png(&reply)
     }
+}
+
+/// The picture and the scale of a screenshot reply. A reply without a scale is an error: the scale is what the app says it
+/// is, never a guess from the picture size.
+pub fn scaled_png(reply: &Value) -> Result<(Vec<u8>, f64), String> {
+    let text = reply["png"].as_str().ok_or("screenshot reply has no png")?;
+    // The scale the app reported for this picture
+    let scale = reply["scale"]
+        .as_f64()
+        .filter(|s| *s > 0.0)
+        .ok_or("screenshot reply has no scale")?;
+    Ok((base64_decode(text)?, scale))
 }
 
 /// Decodes standard base64 (RFC 4648, with or without padding).
@@ -134,4 +150,29 @@ pub fn base64_decode(text: &str) -> Result<Vec<u8>, String> {
         }
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Covers: [UI-P-1-04] A screenshot reply gives its picture and the scale the app stated; a reply without a scale (or with
+    /// a zero one) is an error and is never completed by a guess.
+    #[test]
+    fn ui_p_1_04_a_screenshot_reply_needs_its_scale() {
+        // "AQID" is the base64 of the bytes 1, 2, 3
+        let (png, scale) = scaled_png(&json!({"png": "AQID", "scale": 2.0})).expect("a reply with a scale");
+        assert_eq!((png, scale), (vec![1, 2, 3], 2.0));
+        // No scale, and a scale of zero, are both refused
+        assert_eq!(
+            scaled_png(&json!({"png": "AQID"})),
+            Err("screenshot reply has no scale".to_owned())
+        );
+        assert!(scaled_png(&json!({"png": "AQID", "scale": 0.0})).is_err());
+        // A reply without a picture is refused first
+        assert_eq!(
+            scaled_png(&json!({"scale": 1.0})),
+            Err("screenshot reply has no png".to_owned())
+        );
+    }
 }

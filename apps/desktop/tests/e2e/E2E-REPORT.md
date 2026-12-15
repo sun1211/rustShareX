@@ -2413,3 +2413,4 @@ pictures against the Electron baselines; the result per state is in `target/pari
 | s upl 04 | | | pass | not run | not run | 2026-12-15 |
 | s hist 01 | | | pass | not run | not run | 2026-12-15 |
 | s hist 02 | | | pass | not run | not run | 2026-12-15 |
+| ui p 1 03 a screenshot reply states its display scale | | | pass | not run | not run | 2026-12-15 |

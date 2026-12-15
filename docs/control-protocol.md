@@ -55,7 +55,7 @@ Viewports are addressed by name (`viewport`, default `main`). Widgets are addres
 | `ui.text` | `{text, id?}` (clicks `id` first to focus it) | `"queued"` |
 | `ui.wheel` | `{x, y, dx?, dy}` | `"queued"` |
 | `ui.resize` | `{width, height}` | `"ok"` |
-| `ui.screenshot` | `{path?}` | `{width, height, png}` (base64 PNG; also written to `path`) |
+| `ui.screenshot` | `{path?}` | `{width, height, scale, png}` (base64 PNG; also written to `path`); `scale` is the viewport's pixels per point, so `width / scale` is the width in points |
 | `app.settle` | `{timeout_ms?}` (default 5000) | `"ok"` when the engine and UI are idle; otherwise error `settle timed out; still busy: jobs, ui` |
 | `app.quit` | `{force?}` | `{}`; the app exits 0 |
 
@@ -69,6 +69,7 @@ the shell launcher and the sound player:
 | `platform.fake.sound.log` | `{}` | `["builtin:<name>"\|"file:<path>"]` |
 | `platform.fake.hotkeys.list` | `{}` | `["Control+Shift+K", …]` the registered accelerators, as registered |
 | `platform.fake.hotkeys.press` | `{accelerator}` | `{pressed}` presses the registered accelerator (false when none matches) |
+| `app.windowshot` | `{viewport, path?}` | `{width, height, scale, png}`: the picture of a secondary window (the main window uses `ui.screenshot`); `scale` is the window's pixels per point |
 | `app.reset` | `{}` | `"reset"`; clears the three recorders |
 
 Other `platform.fake.*` methods are not built yet and reply `error: "unsupported: …"`, never a silent success; they

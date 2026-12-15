@@ -1,0 +1,22 @@
+    = help: to override `-D warnings` add `#[allow(clippy::type_complexity)]`
+
+error: could not compile `xtask` (bin "xtask") due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `xtask` (bin "xtask" test) due to 1 previous error
+    Checking sx-control v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/control)
+    Checking sx-e2e-client v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/e2e-client)
+    Checking sx-catalog v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/catalog)
+    Checking sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.56s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.06s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+test result: ok. 103 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.44s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+    Checking eframe v0.37.0
+    Checking sx-control v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/control)
+    Checking sx-e2e-client v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/e2e-client)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.11s
+test result: ok. 103 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.42s

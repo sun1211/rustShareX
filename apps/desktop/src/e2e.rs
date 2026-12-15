@@ -249,8 +249,9 @@ fn window_shot(ctx: Context, params: &Value) -> Option<Result<Value, String>> {
         // A failed copy only loses the bundle file
         let _ = std::fs::write(path, &png);
     }
+    // `scale` is the window's own pixels per point, so the reader never has to guess it from the picture
     Some(Ok(
-        json!({"width": width, "height": rows, "png": sx_control::base64(&png)}),
+        json!({"width": width, "height": rows, "scale": ppp, "png": sx_control::base64(&png)}),
     ))
 }
 

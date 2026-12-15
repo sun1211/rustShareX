@@ -78,33 +78,6 @@ pub fn use_theme(client: &mut Client, theme: Theme) -> Result<(), String> {
     Ok(())
 }
 
-/// The device scale of a picture: 2 when the picture is about twice as wide as the content the window's elements fill
-/// (a Retina display), else 1. `max_x` and `max_y` are the largest right and bottom edges of the window's elements in
-/// logical points.
-pub fn detect_scale(png_width: u32, png_height: u32, max_x: f64, max_y: f64) -> f64 {
-    // Without any element bounds nothing says the picture is scaled
-    if max_x <= 0.0 || max_y <= 0.0 {
-        return 1.0;
-    }
-    // The picture can never be narrower than the content it shows; roughly double means a 2x display
-    let ratio = (f64::from(png_width) / max_x).min(f64::from(png_height) / max_y);
-    // 1.6 sits between "content fills the window" (1.0) and "content fills a 2x window" (2.0)
-    if ratio > 1.6 { 2.0 } else { 1.0 }
-}
-
-/// The largest right and bottom edges of the elements of an inspect reply, in points.
-fn extent_of(tree: &Value) -> (f64, f64) {
-    let mut extent = (0.0_f64, 0.0_f64);
-    // Every element with bounds `[x0, y0, x1, y1]` stretches the extent
-    for node in tree["nodes"].as_array().into_iter().flatten() {
-        // Containers without bounds take no space of their own
-        if let (Some(x1), Some(y1)) = (node["bounds"][2].as_f64(), node["bounds"][3].as_f64()) {
-            extent = (extent.0.max(x1), extent.1.max(y1));
-        }
-    }
-    extent
-}
-
 /// The bounds `[x0, y0, x1, y1]` (points) of the element with this accessibility id.
 fn bounds_of(tree: &Value, id: &str) -> Option<[f64; 4]> {
     let node = tree["nodes"]
@@ -151,14 +124,13 @@ pub fn capture(
     }
     // The accessibility tree gives the logical size and the element to crop to
     let tree = client.inspect(&shot.viewport)?;
-    let bytes = client.screenshot(&shot.viewport)?;
+    // The picture and the scale the app itself states for it (never guessed from the picture)
+    let (bytes, scale) = client.screenshot_scaled(&shot.viewport)?;
     // The lock screen may have come up while the picture was taken
     if screen_locked() {
         return Err("the screen was locked while the picture was taken: nothing was written".to_owned());
     }
     let window = decode_png(&bytes)?;
-    let (max_x, max_y) = extent_of(&tree);
-    let scale = detect_scale(window.width(), window.height(), max_x, max_y);
     // The Electron picture of an element: keep only that element of the window picture
     let (picture, origin) = match &shot.crop_to {
         // No element: the whole window content
@@ -206,17 +178,9 @@ pub fn capture(
 mod tests {
     use super::*;
 
-    /// A picture as wide as its content is 1x; one twice as wide is 2x; a window with no bounds is 1x.
-    #[test]
-    fn scale_is_two_only_when_the_picture_is_twice_the_content() {
-        assert_eq!(detect_scale(900, 720, 900.0, 720.0), 1.0);
-        assert_eq!(detect_scale(1800, 1440, 899.0, 718.0), 2.0);
-        assert_eq!(detect_scale(900, 720, 0.0, 0.0), 1.0);
-    }
-
     /// Bounds are found by id, and a node without an id or without bounds is skipped.
     #[test]
-    fn bounds_and_extent_come_from_the_tree() {
+    fn bounds_come_from_the_tree() {
         let tree = json!({"nodes": [
             {"id": null, "bounds": null},
             {"id": "a", "bounds": [1.0, 2.0, 30.0, 40.0]},
@@ -224,6 +188,5 @@ mod tests {
         ]});
         assert_eq!(bounds_of(&tree, "a"), Some([1.0, 2.0, 30.0, 40.0]));
         assert_eq!(bounds_of(&tree, "missing"), None);
-        assert_eq!(extent_of(&tree), (50.0, 40.0));
     }
 }

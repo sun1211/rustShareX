@@ -1,0 +1,10 @@
+parity: 6 pictures measured
+     2  size differs, layout differs
+     4  size ok, layout differs
+report: target/parity/report.json   sheet: target/parity/sheet.html
+s-cap-02 dark electron [300, 200] rust None size_ok None layout_ok None
+s-cap-02 light electron [300, 200] rust None size_ok None layout_ok None
+s-tool-02 dark electron [680, 520] rust None size_ok None layout_ok None
+s-tool-02 light electron [680, 520] rust None size_ok None layout_ok None
+s-tool-07 dark electron [1180, 760] rust None size_ok None layout_ok None
+s-tool-07 light electron [1180, 760] rust None size_ok None layout_ok None

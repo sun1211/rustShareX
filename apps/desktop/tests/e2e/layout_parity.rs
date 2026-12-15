@@ -456,3 +456,51 @@ fn every_opened_id_is_an_electron_state() {
         );
     }
 }
+
+/// Covers: [UI-P-1-03] Both screenshot calls state the display scale of the picture they return, so a capture never has to
+/// guess it from the picture: `ui.screenshot` (main window) and `app.windowshot` (every other window) carry `scale`, and the
+/// picture's width and height divided by that scale are the window's size in points (the main window is resized to a size
+/// the test chooses, so the expected value does not come from the app).
+#[test]
+fn ui_p_1_03_a_screenshot_reply_states_its_display_scale() {
+    let mut s = Session::start(&options(Launch::Plain)).expect("the app starts");
+    // The main window as it starts, drawn
+    when_idle(&mut s.client).expect("the app is idle");
+    wait_drawn(&mut s, "main").expect("the main window is drawn");
+    // A size in points that no default window has, so a wrong scale cannot match by luck
+    s.client
+        .call("ui.resize", json!({ "width": 777, "height": 555 }))
+        .expect("the main window resizes");
+    let _ = s.client.settle(Duration::from_secs(5));
+    std::thread::sleep(Duration::from_millis(800));
+    let main = s
+        .client
+        .call("ui.screenshot", json!({ "viewport": "main" }))
+        .expect("a main window screenshot");
+    // A second window, photographed by the other call
+    open_about(&mut s).expect("the About window opens");
+    let about = s
+        .client
+        .call("app.windowshot", json!({ "viewport": "about" }))
+        .expect("an About window screenshot");
+    s.close();
+    // The reply names the scale (a number, never absent)
+    let scale = main["scale"].as_f64().expect("ui.screenshot says its scale");
+    assert!(scale >= 1.0, "scale {scale}");
+    // The scale of the two calls is the one display's
+    assert_eq!(
+        about["scale"].as_f64(),
+        Some(scale),
+        "app.windowshot says another scale"
+    );
+    // The picture's size over the scale is the size the window was given, in points
+    let (width, height) = (
+        main["width"].as_f64().expect("a width"),
+        main["height"].as_f64().expect("a height"),
+    );
+    assert_eq!(
+        (width / scale, height / scale),
+        (777.0, 555.0),
+        "{width}x{height} px at scale {scale}"
+    );
+}

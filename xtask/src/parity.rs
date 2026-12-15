@@ -3,11 +3,14 @@
 //! ```text
 //! cargo xtask parity                 measure every state, write target/parity/report.json and sheet.html
 //! cargo xtask parity --ids s-set-01,s-tool-01     only these states
+//! cargo xtask parity --reference DIR  read the old pictures from DIR (default docs/old_screenshot)
+//! cargo xtask parity --reference pinned           read them from the pinned `$TS` commit (git show) instead
 //! cargo xtask parity inventory       rewrite docs/plan/v3/07-layout-audit.md from the state list and the last report
 //! ```
 //!
-//! Original: none. The Electron pictures are read from the pinned `$TS` commit with `git show`; the Rust pictures are the
-//! ones `apps/desktop/tests/e2e/layout_parity.rs` wrote to `target/parity/rust/`. The method is in `parity_image.rs`.
+//! Original: none. The old app's pictures are read from `docs/old_screenshot/` (the owner's export, the source of truth);
+//! the Rust pictures are the ones `apps/desktop/tests/e2e/layout_parity.rs` wrote to `target/parity/rust/`, each with the
+//! display scale the app itself reported. The method is in `parity_image.rs`.
 
 use crate::parity_image::{Params, Pic, Verdict, bands, measure, overlay, regions};
 use crate::parity_report;
@@ -23,6 +26,8 @@ pub const TS_COMMIT: &str = "6f1119d1";
 const TS_FOLDER: &str = "apps/desktop/e2e/visual/mac";
 /// The state list: one row per Electron screen state.
 pub const STATES: &str = "apps/desktop/tests/e2e/layout_parity/states.json";
+/// The folder of the old app's pictures when `--reference` is not given: the owner's export, the source of truth.
+pub const REFERENCE: &str = "docs/old_screenshot";
 /// Output folder.
 pub const OUT: &str = "target/parity";
 /// The themes every state has a baseline for.
@@ -155,25 +160,50 @@ pub fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {
     Some((word(16), word(20)))
 }
 
-/// Writes the Electron baseline `<id>.<theme>.png` of the pinned commit into `target/parity/electron/`, unless it is there.
-fn extract_electron(root: &Path, id: &str, theme: &str) -> Result<PathBuf, String> {
-    let target = root.join(OUT).join("electron").join(format!("{id}.{theme}.png"));
-    // Already extracted by an earlier run
-    if target.exists() {
-        return Ok(target);
+/// Where the old app's pictures come from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Reference {
+    /// A folder of `<id>.<theme>.png` files, relative to the workspace root unless absolute.
+    Dir(PathBuf),
+    /// The baselines pinned in the `$TS` git history (`git show`).
+    Pinned,
+}
+
+impl Default for Reference {
+    /// The owner's export, `docs/old_screenshot/`.
+    fn default() -> Self {
+        Self::Dir(PathBuf::from(REFERENCE))
     }
+}
+
+/// Copies the old app's picture `<id>.<theme>.png` from the reference into `target/parity/electron/` (where the report and the
+/// sheet read it), every run, so a picture left by an earlier run or another reference is never measured by mistake.
+fn electron_picture(root: &Path, reference: &Reference, id: &str, theme: &str) -> Result<PathBuf, String> {
+    let name = format!("{id}.{theme}.png");
+    let target = root.join(OUT).join("electron").join(&name);
     std::fs::create_dir_all(target.parent().ok_or("no parent folder")?).map_err(|e| e.to_string())?;
-    // `git show <commit>:<path>` prints the file; no shell is involved
-    let out = Command::new("git")
-        .current_dir(root)
-        .args(["show", &format!("{TS_COMMIT}:{TS_FOLDER}/{id}.{theme}.png")])
-        .output()
-        .map_err(|e| format!("cannot run git: {e}"))?;
-    // A missing baseline is reported, not guessed
-    if !out.status.success() {
-        return Err(format!("no Electron baseline {id}.{theme}.png in {TS_COMMIT}"));
-    }
-    std::fs::write(&target, &out.stdout).map_err(|e| e.to_string())?;
+    // The picture's bytes, from the folder or from git
+    let bytes = match reference {
+        // The folder is read as it is; a missing picture is reported, not guessed
+        Reference::Dir(dir) => {
+            let source = root.join(dir).join(&name);
+            std::fs::read(&source).map_err(|e| format!("no old picture {}: {e}", source.display()))?
+        }
+        // `git show <commit>:<path>` prints the file; no shell is involved
+        Reference::Pinned => {
+            let out = Command::new("git")
+                .current_dir(root)
+                .args(["show", &format!("{TS_COMMIT}:{TS_FOLDER}/{name}")])
+                .output()
+                .map_err(|e| format!("cannot run git: {e}"))?;
+            // A missing baseline is reported, not guessed
+            if !out.status.success() {
+                return Err(format!("no Electron baseline {name} in {TS_COMMIT}"));
+            }
+            out.stdout
+        }
+    };
+    std::fs::write(&target, bytes).map_err(|e| e.to_string())?;
     Ok(target)
 }
 
@@ -196,8 +226,14 @@ pub struct Entry {
 }
 
 /// Measures one state in one theme.
-fn measure_one(root: &Path, state: &State, theme: &str, p: &Params) -> Result<Entry, String> {
-    let electron_path = extract_electron(root, &state.id, theme)?;
+fn measure_one(
+    root: &Path,
+    reference: &Reference,
+    state: &State,
+    theme: &str,
+    p: &Params,
+) -> Result<Entry, String> {
+    let electron_path = electron_picture(root, reference, &state.id, theme)?;
     let electron_bytes = std::fs::read(&electron_path).map_err(|e| e.to_string())?;
     let electron = png_size(&electron_bytes).ok_or("the Electron picture is not a PNG")?;
     let rust_path = root
@@ -259,11 +295,24 @@ fn workspace_root() -> PathBuf {
     PathBuf::from(".")
 }
 
-/// Reads `--ids a,b` and `--tol n` of the command line.
-fn parse_args(args: &[String]) -> Result<(Option<Vec<String>>, Params, bool), String> {
+/// What the command line asked for.
+struct Args {
+    /// `--ids a,b`: only these states.
+    ids: Option<Vec<String>>,
+    /// The thresholds of the method (`--tol`).
+    params: Params,
+    /// `inventory`: rewrite the audit document instead of measuring.
+    inventory: bool,
+    /// `--reference`: where the old app's pictures come from.
+    reference: Reference,
+}
+
+/// Reads `--ids a,b`, `--tol n` and `--reference DIR|pinned` of the command line.
+fn parse_args(args: &[String]) -> Result<Args, String> {
     let mut ids = None;
     let mut params = Params::default();
     let mut inventory = false;
+    let mut reference = Reference::default();
     let mut it = args.iter();
     // One argument at a time; a flag takes the next argument as its value
     while let Some(arg) = it.next() {
@@ -279,6 +328,15 @@ fn parse_args(args: &[String]) -> Result<(Option<Vec<String>>, Params, bool), St
                         .collect(),
                 )
             }
+            "--reference" => {
+                let value = it.next().ok_or("--reference needs a folder or `pinned`")?;
+                // `pinned` reads git; anything else is a folder of pictures
+                reference = if value == "pinned" {
+                    Reference::Pinned
+                } else {
+                    Reference::Dir(PathBuf::from(value))
+                };
+            }
             "--tol" => {
                 let n: usize = it
                     .next()
@@ -291,18 +349,28 @@ fn parse_args(args: &[String]) -> Result<(Option<Vec<String>>, Params, bool), St
             other => {
                 // An unknown flag is a mistake in the command line: say what is allowed
                 return Err(format!(
-                    "unknown argument {other}\nusage: cargo xtask parity [inventory] [--ids a,b] [--tol N]"
+                    "unknown argument {other}\nusage: cargo xtask parity [inventory] [--ids a,b] [--tol N] [--reference DIR|pinned]"
                 ));
             }
         }
     }
-    Ok((ids, params, inventory))
+    Ok(Args {
+        ids,
+        params,
+        inventory,
+        reference,
+    })
 }
 
 /// `cargo xtask parity`.
 pub fn run(args: &[String]) -> Result<(), String> {
     let root = workspace_root();
-    let (ids, params, inventory) = parse_args(args)?;
+    let Args {
+        ids,
+        params,
+        inventory,
+        reference,
+    } = parse_args(args)?;
     let states = read_states(&root)?;
     // `inventory` only rewrites the document from the state list and the last report; nothing is measured again
     if inventory {
@@ -329,7 +397,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     // Every state in both themes
     for state in &selected {
         for theme in THEMES {
-            entries.push(measure_one(&root, state, theme, &params)?);
+            entries.push(measure_one(&root, &reference, state, theme, &params)?);
         }
     }
     // Control: the same state in its two themes has the same layout, so the method must call each pair a match
@@ -476,14 +544,80 @@ mod tests {
         encode_png(&Rgba::new(w, h, data).expect("a pixel buffer")).expect("a PNG")
     }
 
+    /// A temp workspace for the P-1 tests: the old app's pictures in `docs/old_screenshot/` (as the owner keeps them), the Rust
+    /// picture and its sidecar in `target/parity/rust/`. `target/parity/electron/` is deliberately absent, so a tool that still
+    /// reads the old cache folder (or git) has nothing to read.
+    fn p1_workspace(name: &str, reference: (u32, u32), rust: (u32, u32), scale: u32) -> (PathBuf, State) {
+        // One folder per test (name + process id), so parallel tests never share pictures
+        let root = std::env::temp_dir().join(format!("parity-p1-{name}-{}", std::process::id()));
+        let (old_dir, rust_dir) = (root.join("docs/old_screenshot"), root.join(OUT).join("rust"));
+        std::fs::create_dir_all(&old_dir).expect("a reference folder");
+        std::fs::create_dir_all(&rust_dir).expect("a rust folder");
+        // The old picture and the Rust picture, each with its divider at x = 30
+        std::fs::write(
+            old_dir.join("s-test-01.dark.png"),
+            divided_png(reference.0, reference.1, 30),
+        )
+        .expect("the old picture");
+        std::fs::write(
+            rust_dir.join("s-test-01.dark.png"),
+            divided_png(rust.0, rust.1, 30),
+        )
+        .expect("the Rust picture");
+        // The sidecar states the display scale, as the capture suite writes it
+        std::fs::write(
+            rust_dir.join("s-test-01.dark.json"),
+            format!(r#"{{"scale": {scale}}}"#),
+        )
+        .expect("the sidecar");
+        // The state row the tool measures
+        let state = State {
+            id: "s-test-01".to_owned(),
+            kind: String::new(),
+            ts_open: String::new(),
+            rust_open: String::new(),
+            capture: true,
+            note: String::new(),
+        };
+        (root, state)
+    }
+
+    /// Covers: [UI-P-1-01] The reference is the folder `docs/old_screenshot/`, read as it is: a 100x50 old picture is reported
+    /// as 100x50, with no copy into `target/parity/electron/` and no `git show`.
+    #[test]
+    fn ui_p_1_01_the_old_pictures_are_read_from_the_reference_folder() {
+        let (root, state) = p1_workspace("folder", (100, 50), (100, 50), 1);
+        let entry = measure_one(&root, &Reference::default(), &state, "dark", &Params::default());
+        std::fs::remove_dir_all(&root).ok();
+        // The old picture's own size comes back
+        assert_eq!(entry.expect("the reference folder is read").electron, (100, 50));
+    }
+
+    /// Covers: [UI-P-1-02] The scale is the one the sidecar states: a Rust picture twice the size of the old one with
+    /// `scale: 1` is a size mismatch (200x100 against 100x50), and is not silently halved into a match.
+    #[test]
+    fn ui_p_1_02_a_sidecar_scale_of_one_is_not_halved_by_a_guess() {
+        let (root, state) = p1_workspace("scale", (100, 50), (200, 100), 1);
+        let entry = measure_one(&root, &Reference::default(), &state, "dark", &Params::default());
+        std::fs::remove_dir_all(&root).ok();
+        let (_, verdict) = entry
+            .expect("the reference folder is read")
+            .rust
+            .expect("a Rust picture");
+        let v = verdict.expect("the picture is measured");
+        // Both sizes are the pictures' own, and they differ
+        assert_eq!(v.sizes, ((100, 50), (200, 100)));
+        assert!(!v.size_ok);
+    }
+
     /// R4 (Stage F: the tool compares Rust against Electron): `measure_one` reads the Electron baseline and the Rust picture
     /// of a state from their own folders and measures the one against the other. Two different pictures must show their
     /// differences, in the right order (Electron first); a picture compared with itself (or the pair swapped) would not.
     #[test]
     fn r4_measure_one_compares_the_rust_picture_with_the_electron_picture() {
-        // A temp workspace holding an already extracted Electron baseline (so git is not asked) and a Rust picture with its sidecar
+        // A temp workspace holding the old app's picture in the reference folder and a Rust picture with its sidecar
         let root = std::env::temp_dir().join(format!("parity-measure-one-{}", std::process::id()));
-        let (electron_dir, rust_dir) = (root.join(OUT).join("electron"), root.join(OUT).join("rust"));
+        let (electron_dir, rust_dir) = (root.join(REFERENCE), root.join(OUT).join("rust"));
         std::fs::create_dir_all(&electron_dir).expect("an electron folder");
         std::fs::create_dir_all(&rust_dir).expect("a rust folder");
         // Electron: 900x690 with its divider at x=236; Rust: 1000x690 with its divider at x=300
@@ -503,7 +637,8 @@ mod tests {
             capture: true,
             note: String::new(),
         };
-        let entry = measure_one(&root, &state, "dark", &Params::default()).expect("a measured entry");
+        let entry = measure_one(&root, &Reference::default(), &state, "dark", &Params::default())
+            .expect("a measured entry");
         std::fs::remove_dir_all(&root).ok();
         // The Electron size is the baseline's own
         assert_eq!(entry.electron, (900, 690));

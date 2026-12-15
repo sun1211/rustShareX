@@ -1,0 +1,53 @@
+# UI parity fix: status per plan item
+
+Plan: `docs/plan/v6/ui-parity/04-implementation-plan.md` (the spec). This file lists **every** item of that plan in plan
+order with one of: **DONE** (criteria met, evidence linked), **BLOCKED: <reason>**, **NOT STARTED**, or **PARTIAL** (what is
+done and what is not). Nothing is called complete unless the row says DONE.
+
+Owner decisions answered on 2026-12-15: D1-D9 approved as recommended in plan §P-6. Commit policy: one Conventional Commit
+per finished card, `Refs: <card>`, no Co-Authored-By trailer.
+
+Logs of the real command output are in `logs/`. Before/after side-by-side pictures are in `evidence/`.
+
+| Item | Status | Evidence / note |
+|---|---|---|
+| P-1 reference folder + scale from the capture | DONE | `REPORT.md` §P-1, `logs/P-1-*.txt`. NOT VERIFIED: a 2x display; `trace --card` checks 0 ids |
+| P-2 reliable window pictures, element crops (D7) | NOT STARTED | |
+| P-3 same state as the old picture (openers) | NOT STARTED | |
+| P-4 window sizes (groups A, B, C) | NOT STARTED | |
+| P-5 hooks to reach states | NOT STARTED | |
+| K-1 window dialog frame | NOT STARTED | |
+| K-2 buttons | NOT STARTED | |
+| K-3 fields and form rows | NOT STARTED | |
+| K-4 cards, banners, drop zone, kv grid, status bar | NOT STARTED | |
+| K-5 lists, trees, tabs, menus, nav rows | NOT STARTED | |
+| K-6 type weights, scroll bars, toast card | NOT STARTED | |
+| K-7 emoji (D6) | NOT STARTED | |
+| F-1 select dialog | NOT STARTED | |
+| F-2 error window trigger (D9) | NOT STARTED | |
+| F-3 fake update / clock / scroll switches | NOT STARTED | |
+| F-4 editor Print button | NOT STARTED | |
+| F-5 Tools flyout rows | NOT STARTED | |
+| F-6 import report inert section | NOT STARTED | |
+| F-7 task settings pages and cards | NOT STARTED | |
+| F-8 checklist FFmpeg row | NOT STARTED | |
+| F-9 Integration rows (D3) | NOT STARTED | |
+| F-10 mouse highlighter form (D4) | NOT STARTED | |
+| F-11 editor start screen | NOT STARTED | |
+| F-12 effects bottom bar | NOT STARTED | |
+| F-13 scrolling capture states | NOT STARTED | |
+| F-14 viewer small images (D8) | NOT STARTED | |
+| F-15 pin placement (report only) | NOT STARTED | |
+| S-01 dialogs and prompts (17) | NOT STARTED | |
+| S-02 main window, rail, flyout (4) | NOT STARTED | |
+| S-03 small shell windows (10) | NOT STARTED | |
+| S-04 settings and task settings (40) | NOT STARTED | |
+| S-05 hotkey settings (1) | NOT STARTED | |
+| S-06 destinations, custom uploader, remote storage (6) | NOT STARTED | |
+| S-07 capture and recording (9) | NOT STARTED | |
+| S-08 pipeline windows (3) | NOT STARTED | |
+| S-09 editor, effects, viewer, pin, print (17) | NOT STARTED | |
+| S-10 tool windows (28) | NOT STARTED | |
+| S-11 permissions, import, OCR, update, downloader (6) | NOT STARTED | |
+| S-12 history (2) | NOT STARTED | |
+| S-13 sign-off and report | NOT STARTED | the owner signs; the tool never signs |
