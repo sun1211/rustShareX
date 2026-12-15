@@ -261,3 +261,25 @@ only after a key press (`look::get_button_interaction`, `:focus-visible`); field
 
 **Verdict: DONE for the widget** (tests a-e and the button-order helper); the screens that use it belong to F-1/F-2 and S-01.
 
+---
+
+## K-2 · Buttons
+
+**Criteria (plan K-2)**: prove the existing variants match the CSS and add only what is missing: a full-width button (the select
+dialog needs three).
+
+**Evidence per criterion**
+- Full width (`.btn.block`): `button_min_width` already stretches a button but drew its label at the left. Test `UI-K-2-01`
+  (`crates/ui-kit/tests/kit_parity.rs`): a 460 px button is 34 px high and its label's middle is the button's middle. Red first:
+  `label middle 40.859375 button middle 238` (`logs/K-2-red-01.txt`). Fix: the label is centred (`mod.rs`); a button that hugs its
+  text is unchanged (its label already is in the middle). The only other caller that stretches buttons is the parser select
+  (`s-dest-06`), where the old picture also has centred labels. All of `sx-ui-kit` green afterwards.
+- Danger tints: `UI-K-2-02` (`widgets/tests.rs`): text = error colour, fill alpha 36 (14 %), border alpha 115 (45 %), hover fill alpha 61
+  (24 %). It **passes without a change** (it is a control: the variant already matched the CSS), as the plan says "fix only the variants
+  whose test fails".
+- Size 34, small 28, icon gap and key cap after the label, padding: already covered by existing tests that pass
+  (`buttons.rs` `the_parts_follow_each_other_with_the_button_gap`, `the_small_button_has_its_own_metrics`, `widgets/tests.rs`
+  `small_button_width_counts_the_border` and `get_metrics`). I did not write duplicate cases `UI-K-2-03..06`.
+
+**Verdict: DONE.** NOT VERIFIED: the variants in the running app, screen by screen (S-01..S-12 take variants and icons from the tables).
+

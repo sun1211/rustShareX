@@ -167,8 +167,7 @@ pub fn get_button_width(text_width: f32, min_width: f32) -> f32 {
     (text_width + 2.0 * (look::SPACE_14 + look::BUTTON_BORDER)).max(min_width)
 }
 
-/// Like [`button`], but at least `min_width` wide (equal-width columns, full-width option lists); the label stays
-/// left-aligned as in a plain button.
+/// Like [`button`], but at least `min_width` wide (equal-width columns, full-width option lists); the label is centred in it.
 #[allow(clippy::too_many_arguments)]
 pub fn button_min_width(
     ui: &mut Ui,
@@ -203,9 +202,10 @@ pub fn button_min_width(
         Stroke::new(1.0, look.border),
         StrokeKind::Inside,
     );
+    // The label is centred (`.btn { justify-content: center }`); a button that hugs its text has no room to move it
     painter.galley(
         Pos2::new(
-            rect.left() + look::SPACE_14 + look::BUTTON_BORDER,
+            rect.center().x - galley.size().x / 2.0,
             rect.center().y - galley.size().y / 2.0,
         ),
         galley,

@@ -768,3 +768,38 @@ fn tiles_have_the_design_radius_and_glyph() {
     // The small one
     assert_eq!(super::surfaces::get_tile_metrics(32.0), (6.0, 16.0));
 }
+
+/// Covers: [UI-K-2-02] `.btn.danger` is red text on a 14 % red fill (24 % while hovered) with a 45 % red border; opacities are
+/// written as 8-bit alpha (`0.14 * 255 = 36`, `0.45 * 255 = 115`, `0.24 * 255 = 61`).
+#[test]
+fn the_danger_button_has_the_red_tints_of_the_css() {
+    let t = dark();
+    let rest = get_button_look(&t, ButtonVariant::Danger, false, idle());
+    let hover = get_button_look(
+        &t,
+        ButtonVariant::Danger,
+        false,
+        Interaction {
+            hovered: true,
+            ..idle()
+        },
+    );
+    // The text is the error colour itself
+    assert_eq!(rest.text, t.palette().error);
+    // The tints are the error colour's own channels at the CSS opacity (premultiplied, so compare the alpha)
+    assert!(
+        (i32::from(rest.fill.a()) - 36).abs() <= 1,
+        "rest fill alpha {}",
+        rest.fill.a()
+    );
+    assert!(
+        (i32::from(rest.border.a()) - 115).abs() <= 1,
+        "border alpha {}",
+        rest.border.a()
+    );
+    assert!(
+        (i32::from(hover.fill.a()) - 61).abs() <= 1,
+        "hover fill alpha {}",
+        hover.fill.a()
+    );
+}

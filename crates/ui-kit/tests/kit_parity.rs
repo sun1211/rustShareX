@@ -996,3 +996,50 @@ fn a_segmented_control_ignores_the_arrow_keys() {
     harness.run();
     assert_eq!(*harness.state(), 1);
 }
+
+/// The text painted as `text`: its first line's horizontal centre.
+fn text_centre_x(seen: &Seen, text: &str) -> f32 {
+    seen.shapes
+        .iter()
+        .find_map(|s| {
+            // The shape whose laid-out text is the one asked for
+            if let Shape::Text(t) = s {
+                return (t.galley.text() == text).then(|| t.pos.x + t.galley.rect.center().x);
+            }
+            None
+        })
+        .expect("the text was painted")
+}
+
+/// Covers: [UI-K-2-01] A button stretched to the width of its row (`.btn.block`, the options of the select dialog) is 34 px high and
+/// its label is centred (`.btn { justify-content: center }`): the label's middle is the button's middle, 230 px for 460 px from x 20.
+#[test]
+fn a_full_width_button_centres_its_label() {
+    let harness = draw(|ui, theme, seen| {
+        // A 460 px wide button in the middle of the window
+        ui.set_width(460.0);
+        let response = sx_ui_kit::widgets::button_min_width(
+            ui,
+            theme,
+            "s-block",
+            "Alpha",
+            ButtonVariant::Default,
+            false,
+            true,
+            460.0,
+        );
+        seen.rects.insert("button", response.rect);
+    });
+    let seen = harness.state();
+    let button = seen.rects["button"];
+    // The button is as wide as asked and 34 px high
+    assert!((button.width() - 460.0).abs() < 0.5, "width {}", button.width());
+    assert!((button.height() - 34.0).abs() < 0.5, "height {}", button.height());
+    // The label's middle is the button's middle
+    let middle = text_centre_x(seen, "Alpha");
+    assert!(
+        (middle - button.center().x).abs() < 1.0,
+        "label middle {middle} button middle {}",
+        button.center().x
+    );
+}

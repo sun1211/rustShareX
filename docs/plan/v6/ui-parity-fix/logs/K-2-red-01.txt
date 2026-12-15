@@ -1,0 +1,4 @@
+test a_full_width_button_centres_its_label ... FAILED
+thread 'a_full_width_button_centres_its_label' (1239614) panicked at crates/ui-kit/tests/kit_parity.rs:1040:5:
+label middle 40.859375 button middle 238
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 19 filtered out; finished in 0.01s
