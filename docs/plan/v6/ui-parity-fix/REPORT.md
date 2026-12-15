@@ -777,6 +777,22 @@ the update window (S-COM-08) opens with that version. Without the switch nothing
 - Not built: `fake_clock` (the old driver advanced a fake clock by 60 s for the first check; the e2e uses `update.check` instead), the `download` scenario and `portable`, `fake_scroll` and `docs/control-protocol.md` text.
 - E2E report: new section `update-feed` and the `s com 08` rows in `E2E-REPORT.md`, written by hand because `cargo xtask e2e` only rewrites the result columns of rows that exist.
 
+### F-4 · The editor *Print* button opens the Print options
+
+**Criteria (`$TS print-windows.tsx:69`)**: the button opens Print options; *Print…* there sends the picture to the printer. **Cause found**: `EditorHost::print_image` printed straight on the platform printer and never reached the `PrintService` that owns the options window.
+
+| id | red | green |
+|---|---|---|
+| UI-F-4-01 click `bb-print` opens `print-options` (real app) | `Timed out waiting for print options` (`logs/F-4-red-01.txt`; the test was `#[ignore]` with a stale "not built" message, run with `--ignored`) | `logs/F-4-e2e-03.txt`: 1 passed |
+| UI-F-4-02 `Print…` sends one job (real app, recording printer, `platform.fake.print.log`) | not run before the wiring | same run |
+| unit: the host hands the PNG to the print service and prints nothing itself | `method print is not a member of trait EditorServices` (`logs/F-4-red-02.txt`) | editor 169 passed (`logs/F-4-green-02.txt`) |
+
+- **What changed**: `EditorServices::print(&[u8])`; `EditorHost::print_image` encodes the PNG and calls it; `DesktopEditorServices` holds the `PrintService` (`toolbar.print`) and calls `print_image` (options window first, at once when the settings dialog is switched off).
+  The dead `to_contract` helper and the `PrintSettings` import went with it.
+- **Test changed with evidence**: `features/domain/editor/tests/host.rs` `print_pin_upload_and_the_url_download_reach_their_services` asserted `printer.jobs().len() == 1` straight from the host. The spec above says the options window decides, so it now asserts 0 direct jobs and a `print:true` service call.
+- **Open point**: the editor shows the notice "Image printed." right after the click, also when the user cancels the options window (the old window's wording and timing were not compared). The Print options window itself (head tile, margin field, 32 px checkboxes) is S-09 step 9.
+- `E2E-REPORT.md`: the row of this test is set to `pass 2026-12-16`.
+
 ## Final runs of this stretch (after K-1..K-6, S-01)
 
 **E2E, `cargo xtask e2e --suite layout_parity`** (`logs/final-e2e-layout-parity-01.txt`): `105 passed; 1 failed` in 602 s. The failure was mine: `every_opened_id_is_an_electron_state` said

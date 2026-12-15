@@ -1,0 +1,16 @@
+test pin_opens_a_pinned_window_with_the_picture_print_opens_the_print_options ... FAILED
+
+failures:
+
+---- pin_opens_a_pinned_window_with_the_picture_print_opens_the_print_options stdout ----
+
+thread 'pin_opens_a_pinned_window_with_the_picture_print_opens_the_print_options' (2254297) panicked at crates/e2e-client/src/editor.rs:397:29:
+Timed out waiting for print options
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+--
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 20 filtered out; finished in 16.99s
+
+error: test failed, to rerun pass `-p sharex-desktop --test editor_start_and_dialogs`

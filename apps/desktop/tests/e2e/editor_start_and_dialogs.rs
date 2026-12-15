@@ -646,7 +646,6 @@ fn upload_runs_an_image_task_that_sends_the_picture_to_the_image_destination() {
 
 /// Covers: [F-ED-03][FS-14-02] Pin opens a pinned window with the picture; Print opens the print options
 #[test]
-#[ignore = "R9-13: the Print options window (S-COM-07) is not built; the Pin half is covered by pin_to_screen"]
 fn pin_opens_a_pinned_window_with_the_picture_print_opens_the_print_options() {
     run(APP, |s| {
         open_start(&mut s.client)?;
@@ -660,8 +659,13 @@ fn pin_opens_a_pinned_window_with_the_picture_print_opens_the_print_options() {
                 .inspect("print-options")
                 .ok()
                 .filter(|t| !sx_e2e_client::screens::test_ids_in(t).is_empty())
+        })?;
+        // Print… in the options window sends the picture to the (recording) printer
+        sx_e2e_client::editor::click(&mut s.client, "print-options", "s-pr-print")?;
+        wait_for(WAIT, "the print job", || {
+            let jobs = s.client.call("platform.fake.print.log", json!({})).ok()?;
+            jobs.as_array().filter(|jobs| jobs.len() == 1).map(|_| ())
         })
-        .map(|_| ())
     });
 }
 

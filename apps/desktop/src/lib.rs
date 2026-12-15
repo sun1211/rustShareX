@@ -522,6 +522,7 @@ fn show(
                 platform_for_editor.paths.documents(),
                 Arc::clone(&app_log),
                 editor_uploads.clone(),
+                Arc::clone(&toolbar.print),
             ));
             editor_host::install_editor_window(
                 &mut shell,

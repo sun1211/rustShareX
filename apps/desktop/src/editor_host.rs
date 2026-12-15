@@ -149,6 +149,7 @@ pub struct DesktopEditorServices {
     documents: std::path::PathBuf,
     log: Arc<Logger>,
     uploads: EditorUploads,
+    print: Arc<sx_feature_print::service::PrintService>,
 }
 
 impl DesktopEditorServices {
@@ -159,6 +160,7 @@ impl DesktopEditorServices {
         documents: std::path::PathBuf,
         log: Arc<Logger>,
         uploads: EditorUploads,
+        print: Arc<sx_feature_print::service::PrintService>,
     ) -> Self {
         Self {
             pipeline,
@@ -166,6 +168,7 @@ impl DesktopEditorServices {
             documents,
             log,
             uploads,
+            print,
         }
     }
 }
@@ -193,6 +196,11 @@ impl EditorServices for DesktopEditorServices {
         };
         self.pin.pin_picture(picture, None);
         true
+    }
+
+    fn print(&self, png: &[u8]) {
+        // The service opens the options window, or prints at once when the settings dialog is switched off
+        self.print.print_image(png.to_vec());
     }
 
     fn upload(&self, png: &[u8]) {

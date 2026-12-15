@@ -9,7 +9,7 @@ use sx_platform::clipboard::Clipboard;
 use sx_platform::dialogs::{Dialogs, FileDialogOptions};
 use sx_platform::fs::FileSystem;
 use sx_platform::net::{HttpClient, HttpOptions, HttpRequest};
-use sx_platform::print::{PrintSettings, Printer};
+use sx_platform::print::Printer;
 use sx_raster::RgbaImage;
 
 /// Extensions the editor opens (the picture files of the original open dialog).
@@ -40,6 +40,8 @@ pub trait EditorServices: Send + Sync {
     fn pin(&self, image: &RgbaImage) -> bool;
     /// Starts the upload workflow for a PNG.
     fn upload(&self, png: &[u8]);
+    /// Prints a PNG through the print service: the options window first, unless the settings dialog is switched off.
+    fn print(&self, png: &[u8]);
 }
 
 /// A picture the editor loaded and where it came from.
@@ -125,15 +127,6 @@ fn split_path(path: &str) -> (Option<PathBuf>, Option<String>) {
         p.parent().map(Path::to_path_buf),
         p.file_name().map(|n| n.to_string_lossy().into_owned()),
     )
-}
-
-/// The picture as the platform's image type.
-fn to_contract(image: &RgbaImage) -> sx_contracts::image::RgbaImage {
-    sx_contracts::image::RgbaImage {
-        width: image.width(),
-        height: image.height(),
-        data: Arc::from(image.data()),
-    }
 }
 
 /// The editor's host.
@@ -248,18 +241,11 @@ impl EditorHost {
         self.platform.clipboard.read_text().ok().flatten()
     }
 
-    /// Prints the picture with the default printer.
+    /// Hands the picture to the print service (the Print options window, `$TS` `print-windows.tsx`).
     pub fn print_image(&self, image: &RgbaImage) -> Result<(), HostError> {
-        let settings = PrintSettings {
-            printer: None,
-            copies: 1,
-            landscape: image.width() > image.height(),
-            fit_to_page: true,
-        };
-        self.platform
-            .printer
-            .print(&to_contract(image), &settings)
-            .map_err(|e| HostError(e.to_string()))
+        let png = encode_editor_image(image, "png").map_err(|e| HostError(e.to_string()))?;
+        self.services.print(&png);
+        Ok(())
     }
 
     /// Pins the picture to the screen.

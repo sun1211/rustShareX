@@ -47,6 +47,14 @@ impl EditorServices for Services {
             .actions
             .push(format!("upload:{}", png.len() > 8));
     }
+
+    fn print(&self, png: &[u8]) {
+        self.0
+            .lock()
+            .unwrap()
+            .actions
+            .push(format!("print:{}", png.len() > 8));
+    }
 }
 
 /// The fakes of one test.
@@ -295,12 +303,16 @@ fn print_pin_upload_and_the_url_download_reach_their_services() {
     let png = png_of(&picture());
     let t = rig(vec![Exchange::ok("GET", "https://example.com/a.png", 200, &png)]);
     t.host.print_image(&picture()).unwrap();
-    assert_eq!(t.printer.jobs().len(), 1);
+    // The print service (the options window) decides, so the host does not print itself
+    assert_eq!(t.printer.jobs().len(), 0);
     assert!(t.host.pin_image(&picture()));
     t.host.upload_image(&picture()).unwrap();
     let downloaded = t.host.download_image("https://example.com/a.png").unwrap();
     assert_eq!((downloaded.image.width(), downloaded.image.height()), (4, 5));
-    assert_eq!(t.calls.lock().unwrap().actions, ["pin:4", "upload:true"]);
+    assert_eq!(
+        t.calls.lock().unwrap().actions,
+        ["print:true", "pin:4", "upload:true"]
+    );
     // The URL box is prefilled from the clipboard text
     t.clipboard.write_text("https://example.com/a.png").unwrap();
     assert_eq!(

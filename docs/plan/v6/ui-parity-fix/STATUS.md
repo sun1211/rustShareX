@@ -26,7 +26,7 @@ Logs of the real command output are in `logs/`. Before/after side-by-side pictur
 | F-1 select dialog | PARTIAL | behaviour + picture structure DONE (UI-F-1-01/-04/-05 red -> green, UI-P-5-01 covers -02/-03); `s-com-05` measures `size ok, layout close`, not `ok` (`REPORT.md` §F-1, `evidence/s-com-05.*.jpg`) |
 | F-2 error window trigger (D9) | DONE (trigger + behaviour) | panic hook + `ErrorReporter`; UI-F-2-01..04 red -> green, 3 break-it checks red (`REPORT.md` §F-2). Look of the window = S-01; UI-thread panics still end the process |
 | F-3 fake update / clock / scroll switches | PARTIAL | `SHAREX_E2E_FAKE_UPDATE` is honoured (UI-F-3-01, 02, 04); `s-com-08` has a picture (differs: S-11). `fake_clock` and `fake_scroll` (UI-F-3-03, `s-cap-04`) NOT STARTED (`REPORT.md` §F-3) |
-| F-4 editor Print button | NOT STARTED | |
+| F-4 editor Print button opens Print options | DONE (behaviour) | UI-F-4-01 (click `bb-print` -> `print-options`) and UI-F-4-02 (`Print…` -> one job on the recording printer) in one real-app test, no longer `#[ignore]`; window content/look is S-09 step 9 (`REPORT.md` §F-4) |
 | F-5 Tools flyout rows | NOT STARTED | |
 | F-6 import report inert section | NOT STARTED | |
 | F-7 task settings pages and cards | NOT STARTED | |

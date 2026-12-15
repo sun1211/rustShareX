@@ -278,6 +278,8 @@ impl EditorServices for Services {
     }
 
     fn upload(&self, _png: &[u8]) {}
+
+    fn print(&self, _png: &[u8]) {}
 }
 
 /// No wallpaper, no picker.

@@ -438,6 +438,7 @@ fn open_editor(app: &App) -> Harness<'static, Rig<EditorWindow>> {
         PathBuf::from("/docs"),
         Arc::new(Logger::new(None)),
         app.composed.editor_uploads.clone(),
+        Arc::clone(&app.composed.toolbar.print),
     ));
     let host = editor_host(&app.composed.platform, services);
     let background = Arc::new(DesktopBackground::new(

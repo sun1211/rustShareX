@@ -853,7 +853,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | new opens the new image dialog cancel returns to the start screen ok creates a solid picture of the chosen size | | | pass | not run | not run | 2026-12-14 |
 | open loads the chosen file a cancelled dialog keeps the start screen the file is listed under recent next time | | | pass | not run | not run | 2026-12-14 |
 | paste without a picture shows the status with a picture it loads it | | | pass | not run | not run | 2026-12-14 |
-| pin opens a pinned window with the picture print opens the print options | | | not run | not run | not run | |
+| pin opens a pinned window with the picture print opens the print options | | | pass | not run | not run | 2026-12-16 |
 | save without a path writes the name pattern into the screenshots folder save as writes the chosen jpeg copy fills the clipboard | | | pass | not run | not run | 2026-12-14 |
 | the image tool asks where to put the picture centre keeps the canvas below and right grow it | | | pass | not run | not run | 2026-12-14 |
 | the url box is prefilled from a clipboard url load downloads and opens the picture cancel hides the box | | | pass | not run | not run | 2026-12-14 |
