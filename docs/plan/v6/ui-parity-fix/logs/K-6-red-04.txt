@@ -1,0 +1,16 @@
+test the_toast_is_a_400_by_68_card_with_a_tile_a_bold_title_and_one_grey_line ... FAILED
+
+failures:
+
+---- the_toast_is_a_400_by_68_card_with_a_tile_a_bold_title_and_one_grey_line stdout ----
+
+thread 'the_toast_is_a_400_by_68_card_with_a_tile_a_bold_title_and_one_grey_line' (2082458) panicked at features/core/notifications/tests/ui_card.rs:129:10:
+the card frame
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+--
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p sx-feature-notifications --test ui_card`

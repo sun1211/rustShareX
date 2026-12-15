@@ -257,7 +257,8 @@ fn render_effects(ui: &mut Ui, draw: &Draw<'_>, frame: &mut Frame) {
         |_| {},
     );
     render_effect_tools(ui, draw, frame);
-    // The rows scroll when the preset has many effects
+    // The rows scroll when the preset has many effects, and their bar stays on screen
+    sx_ui_kit::widgets::visible_scroll_bars(ui);
     egui::ScrollArea::vertical()
         .id_salt("fx-effect-rows")
         .show(ui, |ui| {

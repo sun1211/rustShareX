@@ -244,6 +244,8 @@ pub fn render_options(ui: &mut Ui, look: &Look<'_>, draft: &mut OptionsDraft) ->
     let action = egui::Panel::bottom("pin-opt-footer")
         .show(ui, |ui| render_options_buttons(ui, look))
         .inner;
+    // The groups' bar stays on screen while they overflow
+    sx_ui_kit::widgets::visible_scroll_bars(ui);
     egui::ScrollArea::vertical().show(ui, |ui| {
         render_options_size(ui, look, draft);
         render_options_placement(ui, look, draft);

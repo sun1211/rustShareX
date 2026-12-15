@@ -1,0 +1,16 @@
+kit passed 226 failed 0
+shell passed 133 failed 0
+notifications: passed 38 failed 0
+main-window: passed 59 failed 0
+effects: passed 12 failed 0
+tools-data: passed 73 failed 0
+pin: passed 22 failed 0
+settings: passed 107 failed 0
+workflows: passed 64 failed 0
+upload: passed 81 failed 0
+tasks: passed 262 failed 0
+history: passed 83 failed 0
+editor: passed 169 failed 0
+tools-screen: passed 113 failed 0
+remote-storage: passed 30 failed 0
+recording: passed 135 failed 0

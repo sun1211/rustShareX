@@ -559,6 +559,28 @@ label keeps the text colour, hover = control hover fill; `.tree .ti.child` 22 px
 - Not done: tab strip and `.navrail .ni` 31 px (the plan names them in the task but gives no test id); the flyout's 44 px of the first Rust build was an estimate in the plan, the measured pitch before the change was 39 px (`logs/K-5-red-02.txt`).
 - NOT VERIFIED: real windows after K-5 (no `cargo xtask parity` run since).
 
+### K-6 · Type weights, visible scroll bars, toast card
+
+**Criteria**: label roles use the CSS weights (checkbox 400, button 500, field label 500, list row 400, tree page 500, card title 600); the settings page and navigation show their scroll bar while the content overflows, without the pointer on them;
+the toast is a card (`.toast`, old picture `s-shell-08` 400 x 68): elevated fill, 1 px strong border, 12 px corners, a 32 px tile at (15, 13), title 13 px / 600, one grey 13 px line 10 px right of the tile.
+
+| id | red | green |
+|---|---|---|
+| UI-K-6-01 weights of six roles | **no red**: passes at once (the kit already used the CSS weights, so the plan's "fix the roles that fail" step had nothing to fix) | `logs/K-6-red-01.txt`; break-it: checkbox label 400 -> 500 gives `Check label is not at weight 400` (`logs/K-6-mutation-01.txt`) |
+| UI-K-6-02 settings page bar | `no scroll bar handle at the right edge` (`logs/K-6-red-02.txt`) | kit_parity 46 passed (`logs/K-6-green-02.txt`) |
+| UI-K-6-03 settings navigation scrolls, bar shown | same red run | same |
+| UI-K-6-04 toast card | `the card frame` not found (`logs/K-6-red-04.txt`) | notifications 38 passed (`logs/K-6-green-04.txt`); break-it: tile 32 -> 36 and top padding 12 -> 10 give `the info tile` (`logs/K-6-mutation-04.txt`) |
+| UI-K-6-05 bars in the Tools flyout, effects rows, OCR languages, pin options | not written | **NOT VERIFIED**: `visible_scroll_bars(ui)` is called before each scroll area, but the kittest rigs of those windows do not expose the painted shapes; check with the real run (`s-shell-03`, `s-fx-*`, OCR languages, pin options) |
+
+- **What changed**: kit `visible_scroll_bars(ui)` (egui `ScrollStyle::thin()`: the floating default draws nothing until hovered); `settings_page` calls it; `settings_navigation` puts the page tree in a scroll area under the search box (it had none);
+  notifications `render.rs`: `render_card` / `render_body` / `render_picture` / `render_lines` (the hover buttons sit inside the card under a 1 px line, as `.toast .actions`).
+- **Plan value corrected by measurement**: the plan says a 36 px tile; the old picture measures 32 x 32 (x 15..47, y 13..45; `docs/old_screenshot/s-shell-08.dark.png`), the kit `icon_tile` size 32. The test uses 32. Title line 20 px, message line 18 px, 4 px apart (rows measured 17-27 and 41-52).
+- **Not done (S-03)**: the toast window kind is still 320 x 96 (`crates/shell/src/kinds.rs`); the old card is 400 x 68. With the hover buttons inside the card a 68 px window cannot show them, so the size change and the owner's overflow rule (red notice in the main window)
+  are decided in S-03 together. A picture toast shows the picture at 32 px in the tile place (the old picture of a capture toast was not compared).
+- Crates re-run (`logs/K-6-run-01.txt`): kit 226, shell 133, notifications 38, main-window 59, effects 12, tools-data 73, pin 22, settings 107, workflows 64, upload 81, tasks 262, history 83, editor 169, tools-screen 113, remote-storage 30, recording 135 passed, 0 failed.
+  fmt, `cargo xtask comments` and clippy `-D warnings` for the touched crates clean.
+- NOT VERIFIED: real windows after K-6; the effect of `ScrollStyle::thin()` on the width of settings pages (a 6 px bar column) until `cargo xtask parity` is re-run.
+
 ### S-01 · `s-dest-03` Send email and `s-dest-04` YouTube video options
 
 **Criteria (`option-windows.tsx`, old pictures 620 x 480 and 600 x 460)**: head = tile (mail / play, accent) + "Send email" / "YouTube video options";

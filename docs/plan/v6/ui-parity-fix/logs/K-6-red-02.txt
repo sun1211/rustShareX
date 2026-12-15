@@ -1,0 +1,19 @@
+test the_settings_page_shows_its_scroll_bar_when_the_content_overflows ... FAILED
+test the_settings_navigation_scrolls_and_shows_its_scroll_bar ... FAILED
+
+failures:
+
+--
+thread 'the_settings_page_shows_its_scroll_bar_when_the_content_overflows' (2069364) panicked at crates/ui-kit/tests/kit_parity.rs:2320:5:
+no scroll bar handle at the right edge
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+--
+thread 'the_settings_navigation_scrolls_and_shows_its_scroll_bar' (2069363) panicked at crates/ui-kit/tests/kit_parity.rs:2340:5:
+no scroll bar handle at the right edge
+
+
+--
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 44 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p sx-ui-kit --test kit_parity`

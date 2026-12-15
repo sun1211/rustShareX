@@ -111,6 +111,8 @@ fn render_grid(ui: &mut Ui, draw: &PacksDraw<'_>, out: &mut Vec<PackAction>) {
 
 /// The scrolling table.
 fn render_table(ui: &mut Ui, draw: &PacksDraw<'_>, out: &mut Vec<PackAction>) {
+    // The language list's bar stays on screen while it overflows
+    sx_ui_kit::widgets::visible_scroll_bars(ui);
     egui::ScrollArea::vertical()
         .auto_shrink([false, true])
         .max_height(320.0)

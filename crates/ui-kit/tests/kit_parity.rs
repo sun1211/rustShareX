@@ -21,8 +21,8 @@ use sx_ui_kit::widgets::{
     SelectOption, SelectSpec, SettingsNavSpec, SliderSpec, StatusKind, TextAreaSpec, TextFieldSpec, TextKind,
     ToggleKind, TreeNode, banner, big_button, button, capsule, capsule_icon, card, card_action, drop_zone,
     field, kv_grid, list_box, menu_list, mono_box, number_field, progress_bar, select, settings_navigation,
-    slider, status_bar, status_bar_icon, text_area, text_area_filling, text_field, text_field_mono, toggle,
-    tree,
+    settings_page, slider, status_bar, status_bar_icon, text_area, text_area_filling, text_field,
+    text_field_mono, toggle, tree,
 };
 
 /// `--sx-accent` of the default accent, dark theme.
@@ -2205,5 +2205,141 @@ fn a_menu_row_is_30_px_high_and_the_hovered_row_has_the_accent_gradient() {
         text_shape(seen, "Paste").galley.job.sections[0].format.color,
         dark().accent.foreground,
         "hovered label colour"
+    );
+}
+
+// ------------------------------------------------------------------------------------------------------ K-6 type weights, scroll bars, toast
+
+/// The font family of the text `wanted` painted by `seen`.
+fn family_of(seen: &Seen, wanted: &str) -> egui::FontFamily {
+    text_shape(seen, wanted).galley.job.sections[0]
+        .format
+        .font_id
+        .family
+        .clone()
+}
+
+/// Covers: [UI-K-6-01] The weights of the design (`sharex-design.html:326,345,378,389,411`): a checkbox label is 400, a button label 500, a field label 500, a list row 400, a tree page 500, a card title 600.
+#[test]
+fn the_label_roles_use_the_weights_of_the_design() {
+    let harness = draw(|ui, theme, _| {
+        // One of each role in one column
+        ui.set_width(300.0);
+        let mut on = false;
+        toggle(
+            ui,
+            theme,
+            "s-chk",
+            "Check label",
+            &mut on,
+            ToggleKind::Checkbox,
+            true,
+        );
+        button(
+            ui,
+            theme,
+            "s-btn",
+            "Button label",
+            ButtonVariant::Default,
+            false,
+            true,
+        );
+        field(ui, theme, "Field label", None, |ui| {
+            ui.label("x");
+        });
+        let items = [ListItem {
+            id: "s-a",
+            label: "List row",
+        }];
+        list_box(ui, theme, "s-list", "Items", &items, None);
+        tree(
+            ui,
+            theme,
+            "s-tree",
+            "Pages",
+            &[TreeNode::leaf("p", "Tree page")],
+            None,
+        );
+        card_action(
+            ui,
+            theme,
+            &CardActionSpec {
+                id: "s-card",
+                title: "Card title",
+                icon: None,
+            },
+            |_| (),
+            |_| (),
+        );
+    });
+    let seen = harness.state();
+    // Each role against its weight
+    for (text, weight) in [
+        ("Check label", 400),
+        ("Button label", 500),
+        ("Field label", 500),
+        ("List row", 400),
+        ("Tree page", 500),
+        ("Card title", 600),
+    ] {
+        assert_eq!(
+            family_of(seen, text),
+            sx_ui_kit::fonts::weight_family(weight),
+            "`{text}` is not at weight {weight}"
+        );
+    }
+}
+
+/// The scroll bar handles the frame painted: filled rectangles up to 10 px wide that touch the right edge of the 500 px window.
+fn scroll_handles(seen: &Seen) -> Vec<Rect> {
+    seen.shapes
+        .iter()
+        .filter_map(|s| {
+            // A visible (not transparent) thin rectangle at the right edge
+            if let Shape::Rect(r) = s {
+                return (r.fill.a() > 0
+                    && r.rect.width() <= 10.0
+                    && r.rect.right() > 485.0
+                    && r.rect.height() < 380.0)
+                    .then_some(r.rect);
+            }
+            None
+        })
+        .collect()
+}
+
+/// Covers: [UI-K-6-02] The page of a settings window shows its scroll bar while its content is taller than the window (the old `.page { overflow: auto }`), without a mouse over it.
+#[test]
+fn the_settings_page_shows_its_scroll_bar_when_the_content_overflows() {
+    let harness = draw(|ui, _, _| {
+        // A page taller than the 400 px window
+        settings_page(ui, |ui| {
+            ui.allocate_space(Vec2::new(100.0, 1200.0));
+        });
+    });
+    assert!(
+        !scroll_handles(harness.state()).is_empty(),
+        "no scroll bar handle at the right edge"
+    );
+}
+
+/// Covers: [UI-K-6-03] The settings navigation scrolls and shows its bar when the page tree is taller than the column (40 pages in the old window).
+#[test]
+fn the_settings_navigation_scrolls_and_shows_its_scroll_bar() {
+    // Thirty pages, more than the 400 px window holds
+    let nodes: Vec<TreeNode> = (0..30)
+        .map(|n| TreeNode::leaf(&format!("n{n}"), &format!("Page {n}")))
+        .collect();
+    let harness = draw(move |ui, theme, _| {
+        let spec = SettingsNavSpec {
+            id: "s-nav",
+            search_label: "Search settings",
+            tree_label: "Pages",
+        };
+        settings_navigation(ui, theme, &spec, &nodes, Some("n0"));
+    });
+    assert!(
+        !scroll_handles(harness.state()).is_empty(),
+        "no scroll bar handle at the right edge"
     );
 }

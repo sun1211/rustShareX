@@ -409,6 +409,13 @@ const PAGE_MARGIN: Margin = Margin {
 /// Space between the title and the cards of a page, and between the cards (`.shell > .page { gap: 16px }`).
 const PAGE_GAP: f32 = SPACE_16;
 
+/// Makes the scroll bars of `ui` (and of what is drawn in it) stay visible while their content overflows, instead of showing only under the pointer.
+///
+/// The old windows are Chromium: a panel taller than its window always shows its bar. egui's default bar is floating and invisible until hovered.
+pub fn visible_scroll_bars(ui: &mut Ui) {
+    ui.spacing_mut().scroll = egui::style::ScrollStyle::thin();
+}
+
 /// The navigation column of a settings window (`.shell > .nav`): 240 px wide with its border, on the panel colour, its
 /// content inside the padding. `id` names the panel.
 pub fn settings_nav<N>(ui: &mut Ui, theme: &Theme, id: &str, add_nav: impl FnOnce(&mut Ui) -> N) -> N {
@@ -430,6 +437,8 @@ pub fn settings_page<P>(ui: &mut Ui, add_page: impl FnOnce(&mut Ui) -> P) -> P {
     egui::CentralPanel::default()
         .frame(egui::Frame::NONE)
         .show(ui, |ui| {
+            // The bar stays on screen while the page overflows, as the old page's did
+            visible_scroll_bars(ui);
             egui::ScrollArea::vertical()
                 .auto_shrink([false, false])
                 .show(ui, |ui| {

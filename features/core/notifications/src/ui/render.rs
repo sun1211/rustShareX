@@ -12,8 +12,10 @@ use egui::text::LayoutJob;
 use egui::{Color32, FontId, PointerButton, Response, Sense, Ui, WidgetInfo};
 use sx_kernel::i18n::I18n;
 use sx_ui_kit::a11y;
-use sx_ui_kit::theme::generated::H_MD;
+use sx_ui_kit::icons::Icon;
+use sx_ui_kit::theme::generated::{H_MD, RADIUS_LG};
 use sx_ui_kit::theme::{Palette, Theme};
+use sx_ui_kit::widgets::icon_tile;
 
 /// The size of a button label (`$TS` `.toast .actions button { font-size: 11px }`).
 const LABEL_SIZE: f32 = 11.0;
@@ -75,9 +77,10 @@ pub fn show_toast(ui: &mut Ui, draw: &Draw<'_>) -> Vec<Action> {
         &draw.i18n.tr("toast.window"),
         "s-shell-08",
     );
-    render_content(ui, draw);
+    // The card holds the body and, while hovered, the buttons under it
+    let buttons = render_card(ui, draw);
     let mut actions = body_actions(&body, draw.toast);
-    actions.extend(render_buttons(ui, draw));
+    actions.extend(buttons);
     actions
 }
 
@@ -101,19 +104,90 @@ fn click_actions(name: &str, dismiss: bool) -> Vec<Action> {
     out
 }
 
-/// Picture, title and text.
-fn render_content(ui: &mut Ui, draw: &Draw<'_>) {
-    // Picture on the left, title and text on the right, as the original toast
+/// The side of the picture or the info tile (the old toast's `Tile` is 32 px).
+const TILE_SIDE: f32 = 32.0;
+/// The padding of the card: 12 px above and below, 14 px at the sides (`.toast .body { padding: 12px 14px }`).
+const CARD_PAD: egui::Margin = egui::Margin {
+    left: 14,
+    right: 14,
+    top: 12,
+    bottom: 12,
+};
+/// The line height of the title and of the message.
+const TITLE_LINE: f32 = 20.0;
+/// The line height of the message line.
+const TEXT_LINE: f32 = 18.0;
+
+/// The card: the elevated colour, a 1 px strong border and 12 px corners, as large as the window, with the body and, while hovered, the button row under it.
+fn render_card(ui: &mut Ui, draw: &Draw<'_>) -> Vec<Action> {
     let p = draw.theme.palette();
-    ui.horizontal(|ui| {
-        picture_uri(draw.toast).into_iter().for_each(|uri| {
-            let image = egui::Image::new(uri).max_size(egui::vec2(96.0, 96.0));
-            ui.add(image);
+    let size = ui.available_size();
+    egui::Frame::new()
+        .fill(p.bg_elevated)
+        .stroke(egui::Stroke::new(1.0, p.border_strong))
+        .corner_radius(RADIUS_LG)
+        .show(ui, |ui| {
+            // The card fills the window (the border is 1 px on each side); the rows touch each other
+            ui.set_min_size(size - egui::vec2(2.0, 2.0));
+            ui.spacing_mut().item_spacing.y = 0.0;
+            render_body(ui, draw);
+            render_buttons(ui, draw)
+        })
+        .inner
+}
+
+/// The body: the picture or tile on the left, the lines on the right, 10 px apart, inside the card padding.
+fn render_body(ui: &mut Ui, draw: &Draw<'_>) {
+    egui::Frame::new().inner_margin(CARD_PAD).show(ui, |ui| {
+        // The body spans the card so the button row under it does too
+        ui.set_width(ui.available_width());
+        ui.spacing_mut().item_spacing = egui::vec2(10.0, 4.0);
+        ui.horizontal_top(|ui| {
+            render_picture(ui, draw);
+            render_lines(ui, draw);
         });
-        ui.vertical(|ui| {
-            ui.label(egui::RichText::new(&draw.toast.title).strong().color(p.text));
-            ui.label(egui::RichText::new(&draw.toast.text).color(p.text_secondary));
-        });
+    });
+}
+
+/// The picture of the toast, or the info tile when it has none.
+fn render_picture(ui: &mut Ui, draw: &Draw<'_>) {
+    // A toast with a picture shows it; the others show the tile
+    match picture_uri(draw.toast) {
+        Some(uri) => render_image(ui, uri),
+        None => render_info_tile(ui, draw),
+    }
+}
+
+/// The picture of a capture, no larger than the tile's side.
+fn render_image(ui: &mut Ui, uri: String) {
+    ui.add(egui::Image::new(uri).max_size(egui::vec2(TILE_SIDE, TILE_SIDE)));
+}
+
+/// The accent tile with the info glyph.
+fn render_info_tile(ui: &mut Ui, draw: &Draw<'_>) {
+    icon_tile(ui, draw.theme, Icon::Info, TILE_SIDE);
+}
+
+/// The title (13 px / 600) over one grey line (13 px, secondary colour) that is cut where the card ends.
+fn render_lines(ui: &mut Ui, draw: &Draw<'_>) {
+    let p = draw.theme.palette();
+    ui.vertical(|ui| {
+        ui.label(
+            egui::RichText::new(&draw.toast.title)
+                .size(13.0)
+                .family(sx_ui_kit::fonts::weight_family(600))
+                .line_height(Some(TITLE_LINE))
+                .color(p.text),
+        );
+        ui.add(
+            egui::Label::new(
+                egui::RichText::new(&draw.toast.text)
+                    .size(13.0)
+                    .line_height(Some(TEXT_LINE))
+                    .color(p.text_secondary),
+            )
+            .truncate(),
+        );
     });
 }
 
@@ -124,6 +198,8 @@ fn render_buttons(ui: &mut Ui, draw: &Draw<'_>) -> Vec<Action> {
     if !draw.hovered {
         return Vec::new();
     }
+    // The row is divided from the body by a 1 px line (`.toast .actions { border-top }`)
+    render_actions_rule(ui, draw.theme.palette().border);
     // Every button gets the same share of the row
     let share = button_share(ui.available_width(), draw.toast.buttons.len());
     ui.horizontal(|ui| {
@@ -136,6 +212,12 @@ fn render_buttons(ui: &mut Ui, draw: &Draw<'_>) -> Vec<Action> {
             .collect()
     })
     .inner
+}
+
+/// The 1 px line above the button row.
+fn render_actions_rule(ui: &mut Ui, color: Color32) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 1.0), Sense::hover());
+    ui.painter().rect_filled(rect, 0.0, color);
 }
 
 /// One button, `width` points wide; its press runs only its own action.

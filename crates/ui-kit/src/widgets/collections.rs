@@ -861,7 +861,15 @@ pub fn settings_navigation(
             };
             text_field(ui, theme, &field, &mut query);
             let visible = logic::filter_tree(nodes, &query);
-            tree(ui, theme, &tree_id, spec.tree_label, &visible, selected)
+            // The page tree is longer than the column: it scrolls under the search box, its bar always shown
+            super::surfaces::visible_scroll_bars(ui);
+            ScrollArea::vertical()
+                .id_salt(&tree_id)
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    tree(ui, theme, &tree_id, spec.tree_label, &visible, selected)
+                })
+                .inner
         })
         .inner;
     ui.data_mut(|d| d.insert_temp(query_key, query));

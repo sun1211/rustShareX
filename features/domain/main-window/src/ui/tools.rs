@@ -14,7 +14,7 @@ use sx_menu_model::{MenuAction, MenuItem, MenuNode, Submenu, tool_of_item_id};
 use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::generated::{RADIUS_LG, SPACE_8, SPACE_16};
-use sx_ui_kit::widgets::{ButtonVariant, ToggleKind, button, toggle};
+use sx_ui_kit::widgets::{ButtonVariant, ToggleKind, button, toggle, visible_scroll_bars};
 
 /// Width of the flyout.
 const FLYOUT_W: f32 = 640.0;
@@ -118,6 +118,8 @@ pub fn render_tools_flyout(
                 .show(ui, |ui| {
                     ui.set_width(FLYOUT_W - 2.0 * SPACE_16 - 2.0);
                     a11y::describe_unnamed_ui(ui, accesskit::Role::Menu, "s-shell-03");
+                    // The flyout's bar stays on screen while the tools overflow
+                    visible_scroll_bars(ui);
                     ScrollArea::vertical()
                         .max_height(max_height - 2.0 * SPACE_16)
                         .show(ui, |ui| {
