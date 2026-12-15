@@ -7,7 +7,8 @@
 //! pure function from its view and state to the answer the user gave; none uploads by itself.
 
 use super::chrome::{
-    BODY_BOTTOM, BODY_TOP, HeadSpec, MARGIN, Tone, get_foot, render_dlg_foot, render_dlg_head, render_in,
+    BODY_BOTTOM, BODY_GAP, BODY_TOP, HeadSpec, MARGIN, Tone, get_foot, render_dlg_foot, render_dlg_head,
+    render_in,
 };
 use super::render::{Draw, render_heading};
 use egui::{Align, Key, Layout, Pos2, Rect, RichText, Ui};
@@ -16,9 +17,10 @@ use sx_name_pattern::is_supported_input_url;
 use sx_shell::kinds::ViewportKind;
 use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
+use sx_ui_kit::theme::generated::H_MD;
 use sx_ui_kit::widgets::{
-    ButtonVariant, TabSpec, TextAreaSpec, TextFieldSpec, TextKind, ToggleKind, button, tabs, text_area,
-    text_area_filling, text_field, toggle,
+    ButtonSpec, ButtonVariant, TabSpec, TextAreaSpec, TextFieldSpec, TextKind, ToggleKind, button, button_ex,
+    field, mono_box, tabs, text_area, text_area_filling, text_field, toggle,
 };
 
 /// The id of a widget of the window `window`: `s-upl-<window>-<parts…>`.
@@ -103,11 +105,10 @@ const PICTURE_MAX: egui::Vec2 = egui::vec2(460.0, 260.0);
 
 /// The preview of the content: the picture, the text read-only, the file list, or the summary where there is nothing to show.
 fn render_clipboard_preview(ui: &mut Ui, draw: &Draw<'_>, content: &ClipboardContent, summary: &str) {
-    let label = draw.i18n.tr("upl.clipboard.heading");
-    // Each kind of clipboard content has its own preview
+    // Each kind of clipboard content has its own preview; the text box is named by the summary line (`aria-label={summary}`)
     match content {
         ClipboardContent::Image { .. } => render_clipboard_picture(ui),
-        ClipboardContent::Text(text) => render_clipboard_text(ui, draw, &label, text),
+        ClipboardContent::Text(text) => render_clipboard_text(ui, draw, summary, text),
         ClipboardContent::Files(files) => render_clipboard_files(ui, files),
         ClipboardContent::Empty => render_clipboard_empty(ui, draw, summary),
     }
@@ -125,19 +126,19 @@ fn render_clipboard_empty(ui: &mut Ui, draw: &Draw<'_>, summary: &str) {
     ui.label(RichText::new(summary).color(draw.theme.palette().text_secondary));
 }
 
-/// The clipboard text in a read-only area.
+/// The height of the preview of the clipboard (`textarea.mono-box { height: 260px }`).
+const PREVIEW_HEIGHT: f32 = 260.0;
+
+/// The clipboard text in the read-only mono box (`.mono-box`, 260 px high, as wide as the body).
 fn render_clipboard_text(ui: &mut Ui, draw: &Draw<'_>, label: &str, text: &str) {
-    let spec = TextAreaSpec {
-        id: &wid("clipboard", &["preview", "text"]),
-        label,
-        hint: "",
-        rows: 10,
-        read_only: true,
-        mono: true,
-        enabled: true,
-        width: 460.0,
-    };
-    text_area(ui, draw.theme, &spec, &mut text.to_owned());
+    let id = wid("clipboard", &["preview", "text"]);
+    mono_box(
+        ui,
+        draw.theme,
+        (&id, label),
+        (ui.available_width(), PREVIEW_HEIGHT),
+        text,
+    );
 }
 
 /// One line per file.
@@ -148,7 +149,8 @@ fn render_clipboard_files(ui: &mut Ui, files: &[String]) {
     }
 }
 
-/// Draws the clipboard upload window; `dont_show` is the state of the box (only offered when `offer_box`).
+/// Draws the clipboard upload window: the head with the summary, the preview, the box (only the main window's variant) and the footer
+/// with *Cancel* and *Upload* (cloud-upload icon, primary; disabled when there is nothing to upload). `dont_show` is the state of the box.
 pub fn show_clipboard_upload(
     ui: &mut Ui,
     draw: &Draw<'_>,
@@ -158,43 +160,75 @@ pub fn show_clipboard_upload(
 ) -> Option<ClipboardAnswer> {
     // The root marker of the window (S-UPL-01)
     render_root(ui, ViewportKind::ClipboardUpload.root_a11y_id());
+    // Steps: the head, the body in its rectangle, then the footer bar at the bottom
     let summary = clipboard_summary(draw, content);
-    render_heading(ui, draw, &draw.i18n.tr("upl.clipboard.heading"), &summary);
-    render_clipboard_preview(ui, draw, content, &summary);
-    render_dont_show(ui, draw, offer_box, dont_show);
-    let upload = ui
-        .horizontal(|ui| {
-            let cancel = button(
-                ui,
-                draw.theme,
-                &wid("clipboard", &["cancel"]),
-                &draw.i18n.tr("upl.cancel"),
-                ButtonVariant::Default,
-                false,
-                true,
-            );
-            let upload = button(
-                ui,
-                draw.theme,
-                &wid("clipboard", &["upload"]),
-                &draw.i18n.tr("upl.upload"),
-                ButtonVariant::Default,
-                true,
-                *content != ClipboardContent::Empty,
-            );
-            (cancel.clicked(), upload.clicked())
-        })
-        .inner;
+    let window = ui.max_rect();
+    let bar = get_foot(window);
+    let head = HeadSpec {
+        icon: Icon::Clipboard,
+        tone: Tone::Accent,
+        title: &draw.i18n.tr("upl.clipboard.heading"),
+        subtitle: &summary,
+        mono: false,
+        panel: false,
+    };
+    let bottom = render_dlg_head(ui, draw, window, &head);
+    let body = Rect::from_min_max(
+        Pos2::new(window.left() + MARGIN, bottom + BODY_TOP),
+        Pos2::new(window.right() - MARGIN, bar.top() - BODY_BOTTOM),
+    );
+    render_in(ui, body, "clipboard-body", |ui| {
+        // The preview and the box are a body gap apart
+        ui.spacing_mut().item_spacing.y = BODY_GAP;
+        render_clipboard_preview(ui, draw, content, &summary);
+        render_dont_show(ui, draw, offer_box, dont_show);
+    });
+    let (cancel, upload) = render_dlg_foot(ui, draw, bar, |row| {
+        // Right to left: the main button is the right-most
+        let upload = render_footer_button(
+            row,
+            draw,
+            (&wid("clipboard", &["upload"]), &draw.i18n.tr("upl.upload")),
+            (Some(Icon::CloudUpload), true, *content != ClipboardContent::Empty),
+        );
+        let cancel = render_footer_button(
+            row,
+            draw,
+            (&wid("clipboard", &["cancel"]), &draw.i18n.tr("upl.cancel")),
+            (None, false, true),
+        );
+        (cancel, upload)
+    });
     // Esc is a cancel
-    let cancelled = upload.0 || escape(ui);
-    let uploaded = upload.1;
+    let cancelled = cancel || escape(ui);
     let answer = |upload: bool| ClipboardAnswer {
         upload,
         dont_show_again: *dont_show,
     };
-    uploaded
+    upload
         .then(|| answer(true))
         .or_else(|| cancelled.then(|| answer(false)))
+}
+
+/// A footer button of 34 px: `(icon, primary, enabled)` are the glyph before the label, the accent fill and whether it reacts. Returns whether
+/// it was clicked.
+fn render_footer_button(
+    row: &mut Ui,
+    draw: &Draw<'_>,
+    (id, label): (&str, &str),
+    (icon, primary, enabled): (Option<Icon>, bool, bool),
+) -> bool {
+    let spec = ButtonSpec {
+        id,
+        label,
+        icon,
+        hint: None,
+        variant: ButtonVariant::Default,
+        active: primary,
+        enabled,
+        height: H_MD,
+    };
+    button_ex(row, draw.theme, &spec).clicked()
 }
 
 /// The "don't show this window again" box, offered by the main window's variant only.
@@ -252,7 +286,17 @@ pub fn url_check(value: &str) -> (String, bool) {
     (url, valid)
 }
 
-/// Draws the URL window: the field, the error for typed unsupported text, Cancel and the action.
+/// What the URL window says for a purpose: the head icon, the keys of its texts and whether the head has a prompt line.
+fn get_url_head(purpose: UrlPurpose) -> (Icon, &'static str, bool) {
+    // Upload has a prompt under its title and the link icon; Shorten has the title alone and the chain-link icon
+    match purpose {
+        UrlPurpose::Upload => (Icon::Link, "upload", true),
+        UrlPurpose::Shorten => (Icon::Link2, "shorten", false),
+    }
+}
+
+/// Draws the URL window: the head, the labelled field, the error for typed unsupported text, and the footer with *Cancel* and the action
+/// (primary; disabled until the URL is supported).
 pub fn show_url_upload(
     ui: &mut Ui,
     draw: &Draw<'_>,
@@ -261,67 +305,88 @@ pub fn show_url_upload(
 ) -> Option<UrlAnswer> {
     // The root marker of the window (S-UPL-02 or S-UPL-03)
     render_root(ui, get_url_root(purpose));
-    // The keys of the window follow what the job does
-    let key = match purpose {
-        UrlPurpose::Upload => "upload",
-        UrlPurpose::Shorten => "shorten",
+    // The keys, the icon and the prompt of the window follow what the job does
+    let (icon, key, prompted) = get_url_head(purpose);
+    // Steps: the head, the body in its rectangle, then the footer bar at the bottom
+    let window = ui.max_rect();
+    let bar = get_foot(window);
+    // Only the upload window has the prompt line under its title
+    let subtitle = if prompted {
+        draw.i18n.tr(&format!("upl.url.{key}.prompt"))
+    } else {
+        String::new()
     };
-    // The prompt text follows what the job does
-    let subtitle = match purpose {
-        UrlPurpose::Upload => draw.i18n.tr("upl.url.upload.prompt"),
-        UrlPurpose::Shorten => String::new(),
+    let head = HeadSpec {
+        icon,
+        tone: Tone::Accent,
+        title: &draw.i18n.tr(&format!("upl.url.{key}.heading")),
+        subtitle: &subtitle,
+        mono: false,
+        panel: false,
     };
-    render_heading(
-        ui,
-        draw,
-        &draw.i18n.tr(&format!("upl.url.{key}.heading")),
-        &subtitle,
+    let bottom = render_dlg_head(ui, draw, window, &head);
+    let body = Rect::from_min_max(
+        Pos2::new(window.left() + MARGIN, bottom + BODY_TOP),
+        Pos2::new(window.right() - MARGIN, bar.top() - BODY_BOTTOM),
     );
     let (url, valid) = url_check(value);
     // An empty field is not flagged; only typed, unsupported text is
     let invalid = !url.is_empty() && !valid;
-    let label = draw.i18n.tr(&format!("upl.url.{key}.heading"));
-    let hint = draw.i18n.tr(&format!("upl.url.{key}.hint"));
-    let spec = TextFieldSpec {
-        id: &wid("url", &["input"]),
-        label: &label,
-        hint: &hint,
-        kind: TextKind::Single,
-        invalid,
-        enabled: true,
-        width: 460.0,
-    };
-    let field = text_field(ui, draw.theme, &spec, value);
-    // Enter submits a supported URL and does nothing for an unsupported one
-    let entered = field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) && valid;
-    render_url_error(ui, draw, invalid);
-    let (cancel, submit) = ui
-        .horizontal(|ui| {
-            let cancel = button(
-                ui,
-                draw.theme,
-                &wid("url", &["cancel"]),
-                &draw.i18n.tr("upl.cancel"),
-                ButtonVariant::Default,
-                false,
-                true,
-            );
-            let submit = button(
-                ui,
-                draw.theme,
+    let entered = render_in(ui, body, "url-body", |ui| {
+        // The field and the error line under it are a body gap apart
+        ui.spacing_mut().item_spacing.y = BODY_GAP;
+        let entered = render_url_field(ui, draw, (key, invalid), value, valid);
+        render_url_error(ui, draw, invalid);
+        entered
+    });
+    let (cancel, submit) = render_dlg_foot(ui, draw, bar, |row| {
+        // Right to left: the main button is the right-most
+        let submit = render_footer_button(
+            row,
+            draw,
+            (
                 &wid("url", &["submit"]),
                 &draw.i18n.tr(&format!("upl.url.{key}.action")),
-                ButtonVariant::Default,
-                true,
-                valid,
-            );
-            (cancel.clicked(), submit.clicked())
-        })
-        .inner;
+            ),
+            (None, true, valid),
+        );
+        let cancel = render_footer_button(
+            row,
+            draw,
+            (&wid("url", &["cancel"]), &draw.i18n.tr("upl.cancel")),
+            (None, false, true),
+        );
+        (cancel, submit)
+    });
     // A submit wins over a cancel of the same frame
     (submit || entered)
         .then_some(UrlAnswer::Submit(url))
         .or_else(|| (cancel || escape(ui)).then_some(UrlAnswer::Cancel))
+}
+
+/// The URL field with its "URL" label above it; returns whether Enter submitted a supported URL (it does nothing for an unsupported one).
+fn render_url_field(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    (key, invalid): (&str, bool),
+    value: &mut String,
+    valid: bool,
+) -> bool {
+    let hint = draw.i18n.tr(&format!("upl.url.{key}.hint"));
+    // The label is the literal "URL" of the old window
+    let response = field(ui, draw.theme, "URL", None, |ui| {
+        let spec = TextFieldSpec {
+            id: &wid("url", &["input"]),
+            label: "URL",
+            hint: &hint,
+            kind: TextKind::Single,
+            invalid,
+            enabled: true,
+            width: ui.available_width(),
+        };
+        text_field(ui, draw.theme, &spec, value)
+    });
+    response.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) && valid
 }
 
 /// The validation line under the field.

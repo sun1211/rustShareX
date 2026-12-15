@@ -1,0 +1,15 @@
+test a_picture_on_the_clipboard_shows_its_size_and_the_preview_and_upload_sends_it_to_the_host ... ok
+test a_second_clipboard_picture_in_the_same_session_shows_its_own_size_and_preview ... ok
+test a_typed_text_that_is_no_http_or_ftp_url_disables_upload_with_the_message_and_esc_cancels ... ok
+test an_empty_clipboard_says_so_and_upload_is_disabled_and_cancel_and_esc_upload_nothing ... ok
+test an_empty_shorten_box_disables_shorten_and_cancel_sends_nothing ... ok
+test empty_text_disables_upload_and_cancel_and_esc_send_nothing ... ok
+test text_on_the_clipboard_shows_the_summary_and_the_preview_and_upload_sends_it ... ok
+test the_clipboard_upload_hotkey_job_uploads_directly_without_the_window ... ok
+test the_shorten_window_is_titled_and_prefilled_and_enter_shortens_and_copies_the_short_link ... ok
+test the_text_window_is_prefilled_from_the_clipboard_with_a_counter_and_upload_sends_the_edited_text ... ok
+test the_tray_upload_from_clipboard_offers_dont_show_again_and_ticking_it_turns_the_viewer_off ... ok
+test the_url_window_is_prefilled_from_a_clipboard_url_and_upload_downloads_the_file_and_uploads_it ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 49.28s
+

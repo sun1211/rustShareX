@@ -1,0 +1,40 @@
+test shorten_url_has_a_head_without_a_subtitle_and_a_shorten_button ... FAILED
+test clipboard_upload_has_the_head_the_mono_box_and_the_footer_of_the_old_window ... FAILED
+test url_upload_has_the_head_the_labelled_field_and_the_footer_of_the_old_window ... FAILED
+thread 'shorten_url_has_a_head_without_a_subtitle_and_a_shorten_button' (1636194) panicked at features/domain/tasks/tests/f3_window_layout.rs:452:9:
+S-UPL-03 differs from the Electron window in 11 places:
+head tile: not found
+title "Shorten URL" left: 0.0, Electron 78
+title "Shorten URL" middle y: 9.5, Electron 30
+field left: 0.0, Electron 20
+field top: 59.0, Electron 104
+field width: 460.0, Electron 580
+footer bar: not found
+main button right edge: 160.2, Electron 600
+main button top: 101.0, Electron 214
+cancel button top: 101.0, Electron 214
+thread 'clipboard_upload_has_the_head_the_mono_box_and_the_footer_of_the_old_window' (1636193) panicked at features/domain/tasks/tests/f3_window_layout.rs:452:9:
+S-UPL-01 differs from the Electron window in 11 places:
+title "Clipboard upload" left: 0.0, Electron 78
+title "Clipboard upload" middle y: 9.5, Electron 30
+subtitle "Clipboard content: Text, Length: 15..." left: 0.0, Electron 78
+subtitle "Clipboard content: Text, Length: 15..." top: 27.0, Electron 44
+text box: not found
+footer bar: not found
+main button right edge: 155.5, Electron 600
+main button top: 265.0, Electron 454
+cancel button top: 265.0, Electron 454
+thread 'url_upload_has_the_head_the_labelled_field_and_the_footer_of_the_old_window' (1636195) panicked at features/domain/tasks/tests/f3_window_layout.rs:452:9:
+S-UPL-02 differs from the Electron window in 13 places:
+title "URL upload" left: 0.0, Electron 78
+title "URL upload" middle y: 9.5, Electron 30
+subtitle "URL to download and upload..." left: 0.0, Electron 78
+subtitle "URL to download and upload..." top: 27.0, Electron 44
+label "URL": not found
+field left: 0.0, Electron 20
+field top: 59.0, Electron 104
+field width: 460.0, Electron 580
+footer bar: not found
+main button right edge: 155.5, Electron 600
+main button top: 101.0, Electron 214
+cancel button top: 101.0, Electron 214

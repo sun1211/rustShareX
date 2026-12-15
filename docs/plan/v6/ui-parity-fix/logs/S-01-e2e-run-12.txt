@@ -1,0 +1,4 @@
+test s_upl_01 ... ok
+test s_upl_02 ... ok
+test s_upl_03 ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 99 filtered out; finished in 8.56s

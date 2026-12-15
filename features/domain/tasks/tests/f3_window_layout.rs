@@ -37,7 +37,9 @@ use sx_feature_tasks::ui::logic::{Destination, window_after_capture_flags};
 use sx_feature_tasks::ui::model::{AfterCaptureView, BeforeUploadView, PreviewImage};
 use sx_feature_tasks::ui::render::{Draw, show_after_capture, show_before_upload};
 use sx_feature_tasks::ui::state::{AfterCaptureState, BeforeUploadState};
-use sx_feature_tasks::ui::upload_windows::show_text_upload;
+use sx_feature_tasks::ui::upload_windows::{
+    ClipboardContent, UrlPurpose, show_clipboard_upload, show_text_upload, show_url_upload,
+};
 use sx_kernel::i18n::{I18n, KERNEL_EN};
 use sx_shell::kinds::ViewportKind;
 use sx_ui_kit::a11y::make_id;
@@ -64,6 +66,8 @@ enum Scene {
     Before(BeforeUploadView, BeforeUploadState),
     Uploaded(AfterUploadView, AfterUploadState),
     Text(String),
+    Clipboard(ClipboardContent),
+    Url(UrlPurpose, String),
 }
 
 /// The scene, the translator and the shapes of the last frame.
@@ -213,6 +217,11 @@ fn open(scene: Scene, kind: ViewportKind) -> Harness<'static, Rig> {
                     Scene::Before(view, state) => drop(show_before_upload(&mut window, &draw, view, state)),
                     Scene::Uploaded(view, state) => drop(show_after_upload(&mut window, &draw, view, state)),
                     Scene::Text(text) => drop(show_text_upload(&mut window, &draw, text)),
+                    Scene::Clipboard(content) => {
+                        // The answer is not read here; it holds only flags, so there is nothing to drop
+                        let _ = show_clipboard_upload(&mut window, &draw, content, false, &mut false);
+                    }
+                    Scene::Url(purpose, value) => drop(show_url_upload(&mut window, &draw, *purpose, value)),
                 }
                 // The shapes are handed over at the end of the pass, so read them before the frame ends
                 let layer = window.layer_id();
@@ -978,4 +987,137 @@ fn text_upload_footer_bar_has_cancel_and_upload_at_the_right() {
     let main = node(&h, "s-upl-text-upload");
     check_footer_buttons(&mut d, node(&h, "s-upl-text-cancel"), main, 514.0, 660.0);
     d.finish("S-UPL-04 footer");
+}
+
+// ------------------------------------------------------------------------------------------------------ S-UPL-01, S-UPL-02, S-UPL-03
+
+/// Whether a textured rectangle (an icon) is painted in the middle of `button`.
+fn has_icon(h: &Harness<'static, Rig>, button: Option<Rect>) -> bool {
+    // An icon is a rectangle with a texture brush; it is inside the button's box
+    button.is_some_and(|b| {
+        rects(h)
+            .iter()
+            .any(|r| r.brush.is_some() && b.contains(r.rect.center()))
+    })
+}
+
+/// Covers: [UI-S-01-09] S-UPL-01 (entry-windows.tsx `ClipboardUploadWindow`, old picture 620 x 500, clipboard holds text): the head has the tile (20, 18)
+/// 44 x 44, "Clipboard upload" at x 78 and the summary under it; the read-only text box is the mono box 580 x 260 at (20, 80); the footer
+/// bar is 620 x 59 from y 441 with *Cancel* and *Upload* (cloud-upload icon, primary) ending at x 600.
+#[test]
+fn clipboard_upload_has_the_head_the_mono_box_and_the_footer_of_the_old_window() {
+    let h = open(
+        Scene::Clipboard(ClipboardContent::Text("hello clipboard".into())),
+        ViewportKind::ClipboardUpload,
+    );
+    let mut d = Diff::default();
+    // The head: tile, title, summary line
+    let head = Head {
+        name: "clipboard upload",
+        tile_top: 18.0,
+        title: "Clipboard upload",
+        subtitle: "Clipboard content: Text, Length: 15",
+    };
+    check_head(&mut d, &h, &head);
+    // The text box: an inset-filled 580 x 260 frame at (20, 80)
+    let frame = rect_where(&h, |r| {
+        r.fill == INSET && (r.rect.size() - Vec2::new(580.0, 260.0)).abs().max_elem() <= TOL
+    });
+    d.bounds("text box", frame, [20.0, 80.0, 580.0, 260.0]);
+    // The footer: the bar, then Cancel and Upload with its icon
+    check_footer_bar(&mut d, &h, 620.0, 500.0);
+    let (cancel, main) = (
+        node(&h, "s-upl-clipboard-cancel"),
+        node(&h, "s-upl-clipboard-upload"),
+    );
+    check_footer_buttons(&mut d, cancel, main, 454.0, 600.0);
+    d.holds("Upload icon", has_icon(&h, main), || {
+        "the Upload button has no icon".into()
+    });
+    d.finish("S-UPL-01");
+}
+
+/// Covers: [UI-S-01-10] S-UPL-02 (`UrlUploadWindow` purpose upload, old picture 620 x 260): head tile (20, 18), "URL upload" and "URL to download and upload"; the
+/// label "URL" is 6 px above the field frame, which is (20, 104) 580 x 34; the footer bar is 620 x 59 from y 201 with *Cancel* and *Upload* ending at x 600.
+#[test]
+fn url_upload_has_the_head_the_labelled_field_and_the_footer_of_the_old_window() {
+    let h = open(
+        Scene::Url(UrlPurpose::Upload, "https://example.com/picture.png".into()),
+        ViewportKind::UrlUpload,
+    );
+    let mut d = Diff::default();
+    // The head
+    let head = Head {
+        name: "url upload",
+        tile_top: 18.0,
+        title: "URL upload",
+        subtitle: "URL to download and upload",
+    };
+    check_head(&mut d, &h, &head);
+    // The label above the field and the field's frame
+    let label = text_in(
+        &h,
+        "URL",
+        Rect::from_min_max(Pos2::new(0.0, 70.0), Pos2::new(620.0, 110.0)),
+    );
+    d.place("label \"URL\"", label, &[(Part::Left, 20.0), (Part::Top, 80.0)]);
+    d.bounds(
+        "field",
+        field_frame(&h, "s-upl-url-input"),
+        [20.0, 104.0, 580.0, 34.0],
+    );
+    // The footer
+    check_footer_bar(&mut d, &h, 620.0, 260.0);
+    let (cancel, main) = (node(&h, "s-upl-url-cancel"), node(&h, "s-upl-url-submit"));
+    check_footer_buttons(&mut d, cancel, main, 214.0, 600.0);
+    d.finish("S-UPL-02");
+}
+
+/// Covers: [UI-S-01-11] S-UPL-03 (`UrlUploadWindow` purpose shorten, old picture 620 x 260): the head has the tile and the title "Shorten URL" centred on it (middle y 40) and no subtitle; the field and the footer
+/// are where S-UPL-02 has them; the main button says "Shorten".
+#[test]
+fn shorten_url_has_a_head_without_a_subtitle_and_a_shorten_button() {
+    let h = open(
+        Scene::Url(UrlPurpose::Shorten, "https://example.com/a/very/long/url".into()),
+        ViewportKind::UrlUpload,
+    );
+    let mut d = Diff::default();
+    // The tile and the title; there is no subtitle line
+    d.at("head tile", head_tile(&h).map(|(t, _)| t), 20.0, 18.0);
+    let top_strip = Rect::from_min_max(Pos2::ZERO, Pos2::new(2000.0, 70.0));
+    d.place(
+        "title \"Shorten URL\"",
+        text_in(&h, "Shorten URL", top_strip),
+        &[(Part::Left, 78.0), (Part::MidY, 40.0)],
+    );
+    d.holds(
+        "subtitle",
+        text_in(
+            &h,
+            "URL to shorten",
+            Rect::from_min_max(Pos2::new(0.0, 30.0), Pos2::new(2000.0, 120.0)),
+        )
+        .is_none(),
+        || "the old Shorten URL head has no subtitle".into(),
+    );
+    // The field and the footer
+    d.bounds(
+        "field",
+        field_frame(&h, "s-upl-url-input"),
+        [20.0, 104.0, 580.0, 34.0],
+    );
+    check_footer_bar(&mut d, &h, 620.0, 260.0);
+    let (cancel, main) = (node(&h, "s-upl-url-cancel"), node(&h, "s-upl-url-submit"));
+    check_footer_buttons(&mut d, cancel, main, 214.0, 600.0);
+    d.holds(
+        "main button text",
+        text_in(
+            &h,
+            "Shorten",
+            Rect::from_min_max(Pos2::new(400.0, 200.0), Pos2::new(620.0, 260.0)),
+        )
+        .is_some(),
+        || "the main button does not say Shorten".into(),
+    );
+    d.finish("S-UPL-03");
 }

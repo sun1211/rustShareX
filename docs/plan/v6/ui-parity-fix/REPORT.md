@@ -550,4 +550,31 @@ the old text is narrower than Rust's (title 15 px, body text about 3 %, so the r
 the system font's size-dependent tracking (SF Text: about -0.08 px per character at 13 px, -0.45 px at 18 px) to the old text; egui's loaded `SFNS.ttf` has no tracking. A fix is not part of K-6 as written (weights, scroll bars, toast);
 it would be a new item, so it is left open for the owner. Port "…" in the old picture cannot be reproduced (a port is a number): Rust shows 22. Picture: `evidence/s-new-10.{dark,light}.jpg`.
 
-**Verdict: S-01 PARTIAL (9 of the 17 ids rebuilt: `s-com-01..05`, `s-dest-03/04/06`, `s-new-10`; 7 NOT STARTED: `s-pipe-04/05/06`, `s-upl-01/02/03`, `s-new-06`; `s-upl-04` stays as it is). PASS: UI-S-01-00..08, UI-K-1-10/-11, UI-K-3-00..04; `s-com-02`, `s-dest-04`, `s-dest-06` and `s-com-04` (light) layout ok, `s-dest-03` dark ok / light close, `s-com-03` and `s-com-05` close, `s-com-01`, `s-com-04` (dark) and `s-new-10` differ by text width.**
+### S-01 · `s-upl-01` clipboard upload, `s-upl-02` URL upload, `s-upl-03` Shorten URL
+
+**Criteria (`entry-windows.tsx`, old pictures 620 x 500 and 620 x 260)**: head = tile (clipboard / link / link-2, accent) + title (+ subtitle: the clipboard summary, "URL to download and
+upload"; the Shorten head has the title alone, centred on the tile: glyph rows 32..45 in the old picture); body = for the clipboard text the read-only `.mono-box` 580 x 260 at (20, 80);
+for the URL windows the label "URL" 6 px above the 34 px field at (20, 104); footer band 59 px with *Cancel* and the primary button (*Upload* with the cloud-upload icon; *Upload* / *Shorten* for the URL
+windows) ending at x = 600. The Image / Files / Empty previews of the clipboard window keep their drawing (no old picture of them exists; NOT VERIFIED against the old app).
+
+**What changed (`features/domain/tasks/src/ui/upload_windows.rs`, `chrome.rs`)**: `show_clipboard_upload` and `show_url_upload` use the head / body / footer chrome that `s-upl-04` already has (the plan names it the model);
+`render_footer_button` (kit `button_ex`, icon); the text preview is the kit `mono_box`; the URL field is the kit `field` with the literal "URL" label; `render_url_field`, `get_url_head`.
+`chrome.rs`: a head without a subtitle is the title alone (no 2 px gap, no empty line) centred on the tile. States `s-upl-01/02/03` added to `layout_parity.rs` with the old pictures' data
+(clipboard text "hello clipboard", URL `https://example.com/picture.png`, shorten `https://example.com/a/very/long/url`).
+
+**Tests (`features/domain/tasks/tests/f3_window_layout.rs`, same rig and tolerance (4 px) as the S-UPL-04 tests)**
+| id | red | green |
+|---|---|---|
+| UI-S-01-09 clipboard: head, mono box (20, 80) 580 x 260, footer bar, buttons ending at 600, Upload icon | `S-UPL-01 differs from the Electron window in 11 places` (`title "Clipboard upload" left: 0.0, Electron 78`, `text box: not found`, `footer bar: not found`, ...) (`logs/S-01-red-13.txt`) | 17 passed (`logs/S-01-run-13.txt`) |
+| UI-S-01-10 URL upload: head, label 80, field (20, 104) 580 x 34, footer | `S-UPL-02 differs ... in 13 places` (`label "URL": not found`, `field width: 460.0, Electron 580`, ...) | same run |
+| UI-S-01-11 Shorten: tile + centred title (middle y 40), no subtitle, "Shorten" button | `S-UPL-03 differs ... in 11 places`; after the first rebuild still 1 place: `title "Shorten URL" middle y` (`logs/S-01-red-14.txt`) | `sx-feature-tasks` 258 passed, 0 failed (`logs/S-01-run-15.txt`) |
+- **One expected value of an existing test was corrected, with evidence**: `chrome::tests::the_tile_and_the_text_are_centred_on_each_other` expected 27 for a head without a subtitle (a 26 px block: title + the 2 px
+  subtitle gap, derived from the code). The old picture `s-upl-03` has the title glyphs on rows 32..45 = a 24 px line box centred on the 44 px tile (top 28), and the CSS has the 2 px margin only on the
+  `.s` line, so the expected value is 28 now. No other test value was touched.
+- Real app: the 12 `upload_entry_windows` flows (clipboard text and picture, URL, shorten, text, tray, empty clipboard, invalid URL, Esc) pass unchanged (`logs/S-01-e2e-run-11.txt`: 12 passed);
+  `layout_parity` `s_upl_01..03` pass (`logs/S-01-e2e-run-12.txt`).
+
+**Measured** (`cargo xtask parity --ids s-upl-01,s-upl-02,s-upl-03,s-upl-04`, `logs/parity-12.txt`): all three `size ok, layout ok` in both themes (before: `layout differs`, `logs/parity-10.txt`); `s-upl-04` stays `close` (the old
+textarea's resize grip at x 650..657 is not drawn by the growing text area; the plan keeps `s-upl-04` as it is). Pictures: `evidence/s-upl-0{1,2,3}.{dark,light}.jpg`.
+
+**Verdict: S-01 PARTIAL (12 of the 17 ids rebuilt: `s-com-01..05`, `s-dest-03/04/06`, `s-new-10`, `s-upl-01/02/03`; 4 NOT STARTED: `s-pipe-04/05/06`, `s-new-06`; `s-upl-04` stays as it is). PASS: UI-S-01-00..11, UI-K-1-10/-11, UI-K-3-00..04; `s-com-02`, `s-dest-04`, `s-dest-06` and `s-com-04` (light) layout ok, `s-dest-03` dark ok / light close, `s-com-03` and `s-com-05` close, `s-com-01`, `s-com-04` (dark) and `s-new-10` differ by text width.**

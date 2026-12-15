@@ -292,6 +292,20 @@ fn open_server_trust(s: &mut Session) -> Result<Shot, String> {
     open_upload_question(s, ("server-trust", payload), "s-new-10-cancel")
 }
 
+/// A manual upload window of the old pictures (S-UPL-01..03): `text` is on the clipboard, `job` opens `viewport`, which has drawn the widget
+/// `ready` when this returns.
+fn open_manual_upload(
+    s: &mut Session,
+    text: &str,
+    (job, viewport, ready): (&str, &str, &str),
+) -> Result<Shot, String> {
+    // The clipboard holds what the old picture's state had
+    sx_e2e_client::upload_suites::write_clipboard_text(&mut s.client, text)?;
+    sx_e2e_client::upload_suites::job_dialog(&mut s.client, job, viewport, ready)?;
+    wait_drawn(s, viewport)?;
+    Ok(Shot::window(viewport))
+}
+
 /// The message box of the old picture (S-COM-01): "Do you want to add this custom uploader?" with Yes, No and Cancel.
 fn open_message_box(s: &mut Session) -> Result<Shot, String> {
     let payload = json!({
@@ -805,6 +819,15 @@ states! {
     (s_tool_28, "s-tool-28", Plain, |s| open_job(s, "NetworkMonitor", "network-monitor")),
     (s_tool_01, "s-tool-01", Plain, |s| open_job(s, "ImageCombiner", "image-combiner")),
     (s_upl_04, "s-upl-04", Plain, |s| open_job(s, "UploadText", "text-upload")),
+    (s_upl_01, "s-upl-01", Mock, |s| {
+        open_manual_upload(s, "hello clipboard", ("ClipboardUploadWithContentViewer", "clipboard-upload", "s-upl-clipboard-upload"))
+    }),
+    (s_upl_02, "s-upl-02", Mock, |s| {
+        open_manual_upload(s, "https://example.com/picture.png", ("UploadURL", "url-upload", "s-upl-url-input"))
+    }),
+    (s_upl_03, "s-upl-03", Mock, |s| {
+        open_manual_upload(s, "https://example.com/a/very/long/url", ("ShortenURL", "url-upload", "s-upl-url-input"))
+    }),
     (s_com_06, "s-com-06", Plain, |s| open_job(s, "ColorPicker", "color-picker")),
     (s_pin_01, "s-pin-01", Plain, |s| open_job(s, "PinToScreen", "pin-startup")),
     (s_cap_03, "s-cap-03", Plain, |s| {

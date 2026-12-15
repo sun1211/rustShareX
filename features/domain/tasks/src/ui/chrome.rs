@@ -161,7 +161,13 @@ struct HeadGeometry {
 fn get_head_geometry(pane: Rect, subtitle: f32, panel: bool) -> HeadGeometry {
     let left = pane.left() + MARGIN;
     let text_left = left + TILE + TILE_GAP;
-    let text_height = TITLE_LINE + SUBTITLE_GAP + subtitle;
+    // A head without a subtitle is the title alone (no gap, no empty line), centred on the tile
+    let below_title = if subtitle > 0.0 {
+        SUBTITLE_GAP + subtitle
+    } else {
+        0.0
+    };
+    let text_height = TITLE_LINE + below_title;
     // The row is as tall as the taller of the two; the shorter one is centred in it
     let row = text_height.max(TILE);
     let text_top = pane.top() + HEAD_TOP + (row - text_height) / 2.0;
@@ -231,7 +237,12 @@ pub(super) fn render_dlg_head(ui: &mut Ui, draw: &Draw<'_>, pane: Rect, spec: &H
     let width = get_body_width(pane) - TILE - TILE_GAP;
     // Lay the subtitle out first: its height places the tile and the text
     let job = get_subtitle_job(spec.subtitle, font, line, width, draw.theme);
-    let height = ui.painter().layout_job(job).size().y;
+    // No subtitle takes no room
+    let height = if spec.subtitle.is_empty() {
+        0.0
+    } else {
+        ui.painter().layout_job(job).size().y
+    };
     let geometry = get_head_geometry(pane, height, spec.panel);
     render_tile(ui, draw, geometry.tile, spec);
     render_head_text(ui, draw, geometry.text, spec);
@@ -255,15 +266,18 @@ fn render_head_text(ui: &mut Ui, draw: &Draw<'_>, text: Rect, spec: &HeadSpec<'_
         )
         .wrap(),
     );
-    column.add(
-        Label::new(
-            RichText::new(spec.subtitle)
-                .font(font)
-                .line_height(Some(line))
-                .color(p.text_secondary),
-        )
-        .wrap(),
-    );
+    // Only a head that has a subtitle draws its line
+    if !spec.subtitle.is_empty() {
+        column.add(
+            Label::new(
+                RichText::new(spec.subtitle)
+                    .font(font)
+                    .line_height(Some(line))
+                    .color(p.text_secondary),
+            )
+            .wrap(),
+        );
+    }
 }
 
 /// Runs `add` in a child of `ui` that has exactly `rect`, top down from its top left corner.
@@ -432,9 +446,11 @@ mod tests {
         assert_eq!(one.tile.top(), 18.0);
         assert_eq!(one.text.top(), 18.0);
         assert_eq!(one.bottom, 18.0 + 44.0 + 6.0);
-        // No subtitle: the text is the shorter one and sits 10 px lower than the tile's top
+        // No subtitle: the text is the 24 px title alone (the 2 px gap belongs to the subtitle line, which is not there) and sits 10 px
+        // lower than the tile's top. The old Shorten URL picture (`s-upl-03`) has its title glyphs on rows 32..45, a 24 px line box centred on
+        // the 44 px tile (middle y 40); the earlier 26 px block put the title 1 px too high
         let none = get_head_geometry(pane, 0.0, false);
-        assert_eq!(none.text.top(), 18.0 + (44.0 - 26.0) / 2.0);
+        assert_eq!(none.text.top(), 18.0 + (44.0 - 24.0) / 2.0);
     }
 
     /// Covers: [F3] The badge ends 10 px from the corner and is as wide as its text plus 9 px either side.

@@ -1,0 +1,8 @@
+test shorten_url_has_a_head_without_a_subtitle_and_a_shorten_button ... FAILED
+
+failures:
+--
+---- shorten_url_has_a_head_without_a_subtitle_and_a_shorten_button stdout ----
+
+thread 'shorten_url_has_a_head_without_a_subtitle_and_a_shorten_button' (1657161) panicked at features/domain/tasks/tests/f3_window_layout.rs:447:9:
+S-UPL-03 differs from the Electron window in 1 places:
