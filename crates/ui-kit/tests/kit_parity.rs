@@ -17,10 +17,11 @@ use sx_ui_kit::fonts;
 use sx_ui_kit::icons::{self, Icon};
 use sx_ui_kit::theme::{Accent, Mode, Theme};
 use sx_ui_kit::widgets::{
-    BigButtonSpec, ButtonVariant, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, SliderSpec,
-    TextAreaSpec, TextFieldSpec, TextKind, ToggleKind, TreeNode, big_button, button, card, field, mono_box,
-    number_field, progress_bar, select, settings_navigation, slider, text_area, text_area_filling,
-    text_field, text_field_mono, toggle,
+    BigButtonSpec, ButtonVariant, CardActionSpec, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec,
+    SliderSpec, StatusKind, TextAreaSpec, TextFieldSpec, TextKind, ToggleKind, TreeNode, banner, big_button,
+    button, capsule, capsule_icon, card, card_action, drop_zone, field, kv_grid, mono_box, number_field,
+    progress_bar, select, settings_navigation, slider, status_bar, status_bar_icon, text_area,
+    text_area_filling, text_field, text_field_mono, toggle,
 };
 
 /// `--sx-accent` of the default accent, dark theme.
@@ -1643,5 +1644,321 @@ fn a_number_field_draws_its_unit_inside_the_frame_before_the_spin_column() {
         number.pos.x + number.galley.size().x <= at.left(),
         "the number {:?} runs into the unit {at:?}",
         number.pos
+    );
+}
+
+// ------------------------------------------------------------------------------------------------------ K-4 cards, banners, drop zone, kv grid, status bar
+
+/// The icon images (textured rectangles) the frame painted.
+fn icon_rects(seen: &Seen) -> Vec<Rect> {
+    seen.shapes
+        .iter()
+        .filter_map(|s| {
+            // Icons are textured rectangles
+            if let Shape::Rect(r) = s {
+                return r.brush.is_some().then_some(r.rect);
+            }
+            None
+        })
+        .collect()
+}
+
+/// Covers: [UI-K-4-01] `.card > .card-h` (`sharex-design.html:389`): a card with a heading has 16 px of padding inside its 1 px border; the heading row is 20 px high with an 18 px accent icon, 8 px before
+/// the 15 px / 600 title; the next row is 14 px under it (2 px margin and the 12 px card gap).
+#[test]
+fn a_card_heading_has_an_18_px_icon_a_15_px_title_and_the_old_spacing() {
+    let harness = draw(|ui, theme, _| {
+        // A card with an icon, a title, an action and one row of text
+        let spec = CardActionSpec {
+            id: "s-card",
+            title: "Hotkeys",
+            icon: Some(Icon::Keyboard),
+        };
+        card_action(
+            ui,
+            theme,
+            &spec,
+            |_| (),
+            |ui| {
+                ui.label("Body row");
+            },
+        );
+    });
+    let seen = harness.state();
+    let card = frames_of(seen, Color32::from_rgb(0x2B, 0x2C, 0x34))
+        .first()
+        .copied()
+        .or_else(|| {
+            frames_of(
+                seen,
+                Theme::new(Mode::Dark, Accent::default_accent()).palette().border,
+            )
+            .first()
+            .copied()
+        })
+        .expect("the card frame");
+    let icon = icon_rects(seen).into_iter().next().expect("the heading icon");
+    assert!((icon.width() - 18.0).abs() < 0.5, "icon is {} px", icon.width());
+    // 1 px border + 16 px padding before the icon, and the icon is 8 px before the title
+    assert!(
+        (icon.left() - card.left() - 17.0).abs() < 0.5,
+        "icon x {}",
+        icon.left() - card.left()
+    );
+    let title = text_shape(seen, "Hotkeys");
+    assert_eq!(
+        title.galley.job.sections[0].format.font_id.size, 15.0,
+        "title size"
+    );
+    assert!(
+        (title.pos.x - icon.right() - 8.0).abs() < 0.5,
+        "title is {} px from the icon",
+        title.pos.x - icon.right()
+    );
+    // The row under the heading: 14 px below the 20 px heading line
+    let body = text_shape(seen, "Body row");
+    let heading_top = card.top() + 17.0;
+    assert!(
+        (body.pos.y - (heading_top + 20.0 + 14.0)).abs() < 2.0,
+        "body row y {} (heading line ends at {})",
+        body.pos.y,
+        heading_top + 20.0
+    );
+}
+
+/// Covers: [UI-K-4-02] `.banner` (`sharex-design.html:395-396`): 10 px / 12 px padding, 6 px corners, a 1 px border in the tone at 40 % and a fill of the tone at 12 %; an 18 px icon in the tone, 10 px before the text.
+#[test]
+fn a_banner_has_the_tone_border_fill_and_an_18_px_icon() {
+    let harness = draw(|ui, theme, _| {
+        // An error banner as `s-tool-13` shows it
+        banner(
+            ui,
+            theme,
+            "s-banner",
+            StatusKind::Error,
+            "The file could not be read.",
+        );
+    });
+    let seen = harness.state();
+    let error = Theme::new(Mode::Dark, Accent::default_accent()).palette().error;
+    let frame = frames_of(seen, error.gamma_multiply(0.40))
+        .first()
+        .copied()
+        .expect("the banner frame in the tone at 40 %");
+    assert_eq!(fill_at(seen, frame), error.gamma_multiply(0.12), "banner fill");
+    // 1 + 10 + 18 + 10 + 1 = 40 px high
+    assert!(
+        (frame.height() - 40.0).abs() < 0.5,
+        "the banner is {} high",
+        frame.height()
+    );
+    let icon = icon_rects(seen).into_iter().next().expect("the banner icon");
+    assert!((icon.width() - 18.0).abs() < 0.5, "icon is {} px", icon.width());
+    assert!(
+        (icon.left() - frame.left() - 13.0).abs() < 0.5,
+        "icon x {}",
+        icon.left() - frame.left()
+    );
+    let text = text_shape(seen, "The file could not be read.");
+    assert!(
+        (text.pos.x - icon.right() - 10.0).abs() < 0.5,
+        "text is {} px from the icon",
+        text.pos.x - icon.right()
+    );
+}
+
+/// Covers: [UI-K-4-03] `.dropzone` (`sharex-design.html:504-505`): 24 px padding, the 28 px icon in the tertiary colour, 6 px under it the text, all centred, inside a 1.5 px dashed border in the hover border colour.
+#[test]
+fn a_drop_zone_has_a_dashed_border_a_28_px_icon_and_centred_text() {
+    let harness = draw(|ui, theme, _| {
+        // A drop zone as `s-shell-11` shows it
+        drop_zone(ui, theme, "s-drop", Icon::Upload, "Drop files here");
+    });
+    let seen = harness.state();
+    let hover = Theme::new(Mode::Dark, Accent::default_accent())
+        .palette()
+        .control_border_hover;
+    // The dashes: line segments 1.5 px wide in the hover border colour
+    let mut dashes = Vec::new();
+    seen.shapes.iter().for_each(|s| {
+        // Only line segments of the border colour count
+        if let Shape::LineSegment { points, stroke } = s
+            && stroke.width == 1.5
+            && stroke.color == hover
+        {
+            dashes.extend(points.iter().copied());
+        }
+    });
+    assert!(dashes.len() > 8, "{} dash points", dashes.len());
+    let border = Rect::from_points(&dashes);
+    // 3 px of border + 24 + 28 + 6 + 18 + 24 = 103 px high
+    assert!(
+        (border.height() - 100.5).abs() < 3.0,
+        "the border is {} high",
+        border.height()
+    );
+    let icon = icon_rects(seen).into_iter().next().expect("the icon");
+    assert!((icon.width() - 28.0).abs() < 0.5, "icon is {} px", icon.width());
+    assert!(
+        (icon.center().x - border.center().x).abs() < 1.0,
+        "icon is not centred"
+    );
+    // The text is 6 px under the icon, centred too
+    let text = text_shape(seen, "Drop files here");
+    assert!(
+        (text.pos.y - icon.bottom() - 6.0).abs() < 2.0,
+        "text is {} px under the icon",
+        text.pos.y - icon.bottom()
+    );
+    assert!(
+        (text.pos.x + text.galley.rect.center().x - border.center().x).abs() < 1.0,
+        "text is not centred"
+    );
+}
+
+/// Covers: [UI-K-4-04] `.kv` (`sharex-design.html:399`): two columns, the labels 180 px wide in the secondary colour and the values after a 14 px gap in the text colour, rows 6 px apart.
+#[test]
+fn a_kv_grid_has_a_180_px_label_column_a_14_px_gap_and_6_px_rows() {
+    let harness = draw(|ui, theme, _| {
+        // Two rows
+        kv_grid(ui, theme, "s-kv", &[("Host", "example.com"), ("Port", "22")]);
+    });
+    let seen = harness.state();
+    let (host, value) = (text_shape(seen, "Host"), text_shape(seen, "example.com"));
+    assert!(
+        (value.pos.x - host.pos.x - 194.0).abs() < 0.5,
+        "the values start {} px from the labels",
+        value.pos.x - host.pos.x
+    );
+    let port = text_shape(seen, "Port");
+    // The second row is one text height and 6 px below the first
+    let pitch = port.pos.y - host.pos.y;
+    assert!(
+        (pitch - (host.galley.size().y + 6.0)).abs() < 1.0,
+        "row pitch {pitch}"
+    );
+}
+
+/// Covers: [UI-K-4-05] `.statusbar` (`sharex-design.html:441`): 32 px high, 14 px at the sides, a 1 px line along the top, the toolbar colour behind, 12 px secondary text, segments 12 px apart.
+#[test]
+fn a_status_bar_is_32_px_high_with_a_top_line_and_12_px_text() {
+    let harness = draw(|ui, theme, _| {
+        // Two segments in a 400 px bar
+        ui.set_width(400.0);
+        status_bar(ui, theme, "s-status", &["Ready", "300 x 200"]);
+    });
+    let seen = harness.state();
+    let theme = Theme::new(Mode::Dark, Accent::default_accent());
+    let p = theme.palette();
+    let bar = seen
+        .shapes
+        .iter()
+        .find_map(|s| {
+            // The filled rectangle in the toolbar colour
+            if let Shape::Rect(r) = s {
+                return (r.fill == p.bg_toolbar).then_some(r.rect);
+            }
+            None
+        })
+        .expect("the bar is painted in the toolbar colour");
+    assert!(
+        (bar.height() - 32.0).abs() < 0.5,
+        "the bar is {} high",
+        bar.height()
+    );
+    let first = text_shape(seen, "Ready");
+    assert_eq!(
+        first.galley.job.sections[0].format.font_id.size, 12.0,
+        "text size"
+    );
+    assert!(
+        (first.pos.x - bar.left() - 14.0).abs() < 0.5,
+        "text x {}",
+        first.pos.x - bar.left()
+    );
+    assert!(
+        (first.pos.y + first.galley.size().y / 2.0 - bar.center().y).abs() < 2.0,
+        "text is not on the middle line"
+    );
+    // The line along the top edge
+    let line = seen.shapes.iter().any(|s| {
+        // A 1 px line in the border colour at the bar's top
+        if let Shape::LineSegment { points, stroke } = s {
+            return stroke.color == p.border
+                && (points[0].y - bar.top()).abs() < 1.0
+                && points[0].y == points[1].y;
+        }
+        false
+    });
+    assert!(line, "no line along the top of the bar");
+}
+
+/// Covers: [UI-K-4-06] A status bar can start with an icon (`s-cu-01`, `s-cap-03`): 14 px glyph in the secondary colour, 12 px before the first segment.
+#[test]
+fn a_status_bar_can_start_with_an_icon() {
+    let harness = draw(|ui, theme, _| {
+        // One segment after an info icon
+        ui.set_width(400.0);
+        status_bar_icon(ui, theme, "s-status", Icon::Info, &["Ready"]);
+    });
+    let seen = harness.state();
+    let icon = icon_rects(seen).into_iter().next().expect("the status icon");
+    let text = text_shape(seen, "Ready");
+    assert!((icon.width() - 14.0).abs() < 0.5, "icon is {} px", icon.width());
+    assert!(
+        (text.pos.x - icon.right() - 12.0).abs() < 1.0,
+        "text is {} px after the icon",
+        text.pos.x - icon.right()
+    );
+}
+
+/// Covers: [UI-K-4-07] `.capsule` (`sharex-design.html:352-353`): 22 px high, 9 px at the sides, 12 px / 500 text, the accent fill and its foreground ink.
+#[test]
+fn a_capsule_is_22_px_high_with_9_px_padding() {
+    // One capsule in the default window
+    let harness = draw(|ui, theme, _| {
+        capsule(ui, theme, "s-cap", "125%");
+    });
+    let seen = harness.state();
+    let text = text_shape(seen, "125%");
+    let node = harness.get_by(|n| n.author_id() == Some("s-cap")).rect();
+    assert!(
+        (node.height() - 22.0).abs() < 0.5,
+        "the capsule is {} high",
+        node.height()
+    );
+    assert!(
+        (text.pos.x - node.left() - 9.0).abs() < 0.5,
+        "text x {}",
+        text.pos.x - node.left()
+    );
+    assert!(
+        (node.width() - text.galley.size().x - 18.0).abs() < 0.5,
+        "capsule width {}",
+        node.width()
+    );
+}
+
+/// Covers: [UI-K-4-08] A capsule with an icon (`.capsule .ic`): the 12 px glyph, 6 px before the text, 9 px padding.
+#[test]
+fn a_capsule_with_an_icon_has_the_glyph_6_px_before_the_text() {
+    // One capsule with a check glyph
+    let harness = draw(|ui, theme, _| {
+        capsule_icon(ui, theme, "s-cap", Icon::Check, "Done");
+    });
+    let seen = harness.state();
+    let node = harness.get_by(|n| n.author_id() == Some("s-cap")).rect();
+    let icon = icon_rects(seen).into_iter().next().expect("the glyph");
+    let text = text_shape(seen, "Done");
+    assert!((icon.width() - 12.0).abs() < 0.5, "glyph is {} px", icon.width());
+    assert!(
+        (icon.left() - node.left() - 9.0).abs() < 0.5,
+        "glyph x {}",
+        icon.left() - node.left()
+    );
+    assert!(
+        (text.pos.x - icon.right() - 6.0).abs() < 0.5,
+        "text is {} px after the glyph",
+        text.pos.x - icon.right()
     );
 }

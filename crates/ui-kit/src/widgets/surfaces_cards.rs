@@ -1,0 +1,293 @@
+//! Cards, banners, the drop zone, the key/value grid, the status bar and the capsule (K-4 of the UI parity plan).
+//!
+//! Original: none (design-kit surfaces). Ported from: `$TS docs/design/v2/sharex-design.html` (`.banner` L395, `.dropzone` L504,
+//! `.kv` L399, `.statusbar` L441, `.capsule` L352) and `packages/ui-dom/src/primitives/surfaces.tsx`. Colours come from the theme; the
+//! functions only lay out and paint.
+
+use super::look;
+use super::surfaces::{StatusKind, separator};
+use crate::a11y;
+use crate::icons::Icon;
+use crate::theme::Theme;
+use crate::theme::generated::{
+    ICON_LG, ICON_SM, ICON_XS, RADIUS_MD, RADIUS_PILL, RADIUS_SM, SPACE_6, SPACE_10, SPACE_12,
+};
+use egui::{
+    Color32, Label, Margin, Pos2, Rect, Response, RichText, Sense, Shape, Stroke, Ui, UiBuilder, Vec2,
+    WidgetInfo, accesskit,
+};
+
+// ---------------------------------------------------------------- capsule
+
+/// The height of a capsule (`.capsule { height: 22px }`).
+const CAPSULE_HEIGHT: f32 = 22.0;
+/// The padding at the sides of a capsule (`padding: 0 9px`).
+const CAPSULE_PAD: f32 = 9.0;
+
+/// Draws a read-only accent pill (zoom level, counters) named by its text.
+pub fn capsule(ui: &mut Ui, theme: &Theme, id: &str, text: &str) -> Response {
+    render_capsule(ui, theme, id, (None, text))
+}
+
+/// Draws a capsule with a 12 px glyph 6 px before its text (`.capsule .ic`).
+pub fn capsule_icon(ui: &mut Ui, theme: &Theme, id: &str, icon: Icon, text: &str) -> Response {
+    render_capsule(ui, theme, id, (Some(icon), text))
+}
+
+/// The capsule: the accent gradient pill, the glyph (when there is one) and the 12 px / 500 text in the accent's ink.
+fn render_capsule(ui: &mut Ui, theme: &Theme, id: &str, (icon, text): (Option<Icon>, &str)) -> Response {
+    let (fill, fg) = look::get_capsule_look(theme);
+    let galley = ui
+        .painter()
+        .layout_no_wrap(text.to_owned(), crate::fonts::font(12.0, 500), fg);
+    // The glyph and its gap come before the text
+    let glyph = icon.map_or(0.0, |_| ICON_XS + SPACE_6);
+    let size = Vec2::new(2.0 * CAPSULE_PAD + glyph + galley.size().x, CAPSULE_HEIGHT);
+    let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Group, true, text));
+    // The pill: the accent gradient, `--sx-accent-gradient`
+    crate::gradient::render_fill(
+        ui.painter(),
+        rect,
+        RADIUS_PILL,
+        fill,
+        Some((theme.accent.start, theme.accent.end)),
+    );
+    let mut x = rect.left() + CAPSULE_PAD;
+    // The glyph on the middle line, then the text
+    icon.iter().for_each(|icon| {
+        icon.image(ICON_XS).tint(fg).paint_at(
+            ui,
+            Rect::from_center_size(
+                Pos2::new(x + ICON_XS / 2.0, rect.center().y),
+                Vec2::splat(ICON_XS),
+            ),
+        );
+        x += glyph;
+    });
+    ui.painter()
+        .galley(Pos2::new(x, rect.center().y - galley.size().y / 2.0), galley, fg);
+    a11y::annotate(ui.ctx(), &response, id);
+    response
+}
+
+// ---------------------------------------------------------------- status bar
+
+/// The height of a status bar (`.statusbar { height: 32px }`).
+const STATUS_HEIGHT: f32 = 32.0;
+/// The padding at the sides of a status bar (`padding: 0 14px`).
+const STATUS_PAD: f32 = 14.0;
+
+/// A footer status bar: `segments` separated by dividers, published as one status region.
+pub fn status_bar(ui: &mut Ui, theme: &Theme, id: &str, segments: &[&str]) -> Response {
+    render_status_bar(ui, theme, id, (None, segments))
+}
+
+/// A status bar that starts with a 14 px glyph in the secondary colour (`.statusbar .ic`).
+pub fn status_bar_icon(ui: &mut Ui, theme: &Theme, id: &str, icon: Icon, segments: &[&str]) -> Response {
+    render_status_bar(ui, theme, id, (Some(icon), segments))
+}
+
+/// The bar: the toolbar colour with a 1 px line along its top, 14 px of padding, the items on the middle line 12 px apart.
+fn render_status_bar(
+    ui: &mut Ui,
+    theme: &Theme,
+    id: &str,
+    (icon, segments): (Option<Icon>, &[&str]),
+) -> Response {
+    let p = theme.palette();
+    let (rect, response) =
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), STATUS_HEIGHT), Sense::hover());
+    ui.painter().rect_filled(rect, 0.0, p.bg_toolbar);
+    ui.painter()
+        .hline(rect.x_range(), rect.top() + 0.5, Stroke::new(1.0, p.border));
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Status, true, segments.join(" · ")));
+    a11y::annotate(ui.ctx(), &response, id);
+    // The items in a child that starts after the padding and is as high as the bar
+    let mut row = ui.new_child(
+        UiBuilder::new()
+            .max_rect(Rect::from_min_max(
+                Pos2::new(rect.left() + STATUS_PAD, rect.top()),
+                Pos2::new(rect.right() - STATUS_PAD, rect.bottom()),
+            ))
+            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+    );
+    row.spacing_mut().item_spacing.x = SPACE_12;
+    // The glyph first, when there is one
+    icon.iter().for_each(|icon| {
+        row.add(icon.image(ICON_SM).tint(p.text_secondary));
+    });
+    // Dividers go between segments only
+    for (i, text) in segments.iter().enumerate() {
+        // The first segment has nothing before it
+        if i > 0 {
+            separator(
+                &mut row,
+                theme,
+                &a11y::make_id(&["status", "sep", &i.to_string()]),
+                true,
+            );
+        }
+        row.label(RichText::new(*text).color(p.text_secondary).size(12.0));
+    }
+    response
+}
+
+// ---------------------------------------------------------------- banner
+
+/// The padding of a banner: 10 px above and below, 12 px at the sides.
+const BANNER_MARGIN: Margin = Margin {
+    left: 12,
+    right: 12,
+    top: 10,
+    bottom: 10,
+};
+
+/// The glyph and the tone of a banner kind.
+fn get_banner_look(theme: &Theme, kind: StatusKind) -> (Icon, Color32) {
+    let p = theme.palette();
+    // Each kind has its own glyph and palette colour (`--c`)
+    match kind {
+        StatusKind::Success => (Icon::CircleCheck, p.success),
+        StatusKind::Warning => (Icon::TriangleAlert, p.warning),
+        StatusKind::Error => (Icon::CircleX, p.error),
+        StatusKind::Info => (Icon::Info, theme.accent.start),
+    }
+}
+
+/// A message box in a tone (`.banner`): an 18 px glyph and the text, 10 px apart, in a 6 px box with the tone at 40 % as its border and at 12 % as its fill.
+pub fn banner(ui: &mut Ui, theme: &Theme, id: &str, kind: StatusKind, text: &str) -> Response {
+    let (icon, tone) = get_banner_look(theme, kind);
+    let inner = egui::Frame::new()
+        .fill(tone.gamma_multiply(0.12))
+        .stroke(Stroke::new(1.0, tone.gamma_multiply(0.40)))
+        .corner_radius(RADIUS_SM)
+        .inner_margin(BANNER_MARGIN)
+        .show(ui, |ui| {
+            // The box spans the width it is given; the glyph and the text sit on one middle line
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().interact_size.y = ICON_LG;
+            ui.spacing_mut().item_spacing.x = SPACE_10;
+            ui.horizontal(|ui| {
+                ui.add(icon.image(ICON_LG).tint(tone));
+                ui.add(Label::new(RichText::new(text).size(13.0).color(theme.palette().text)).wrap());
+            });
+        });
+    // The whole box is one status node
+    let response = ui.interact(inner.response.rect, ui.scope_id().with(id), Sense::hover());
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Status, true, text));
+    a11y::annotate(ui.ctx(), &response, id);
+    response
+}
+
+// ---------------------------------------------------------------- drop zone
+
+/// The padding of a drop zone (`.dropzone { padding: 24px }`).
+const DROP_PAD: f32 = 24.0;
+/// The border of a drop zone (`.dashed { border: 1.5px dashed }`).
+const DROP_BORDER: f32 = 1.5;
+/// The size of the glyph of a drop zone.
+const DROP_ICON: f32 = 28.0;
+/// The length of a dash and of the gap after it.
+const DASH: f32 = 4.0;
+
+/// The outline of a rounded rectangle as a list of points: the corners are quarter circles of 6 steps.
+fn get_rounded_outline(rect: Rect, radius: f32) -> Vec<Pos2> {
+    let mut points = Vec::new();
+    // The four corners, clockwise from the top left: (centre, first angle)
+    let corners = [
+        (Pos2::new(rect.left() + radius, rect.top() + radius), 180.0_f32),
+        (Pos2::new(rect.right() - radius, rect.top() + radius), 270.0),
+        (Pos2::new(rect.right() - radius, rect.bottom() - radius), 0.0),
+        (Pos2::new(rect.left() + radius, rect.bottom() - radius), 90.0),
+    ];
+    // Each corner is an arc of 90 degrees
+    for (centre, start) in corners {
+        for step in 0..=6 {
+            let angle = (start + 15.0 * step as f32).to_radians();
+            points.push(centre + Vec2::new(angle.cos(), angle.sin()) * radius);
+        }
+    }
+    // Close the outline at its first point
+    points.push(points[0]);
+    points
+}
+
+/// A place to drop files (`.dropzone`): the 28 px glyph in the tertiary colour with the text 6 px under it, centred, inside a 1.5 px dashed border in the hover border colour.
+pub fn drop_zone(ui: &mut Ui, theme: &Theme, id: &str, icon: Icon, text: &str) -> Response {
+    let p = theme.palette();
+    let width = ui.available_width();
+    let inner = egui::Frame::new()
+        .inner_margin(Margin::same((DROP_PAD + DROP_BORDER) as i8))
+        .show(ui, |ui| {
+            // The content is centred in the width the zone is given
+            ui.set_width(width - 2.0 * (DROP_PAD + DROP_BORDER));
+            ui.vertical_centered(|ui| {
+                ui.spacing_mut().item_spacing.y = SPACE_6;
+                ui.add(icon.image(DROP_ICON).tint(p.text_tertiary));
+                ui.label(
+                    RichText::new(text)
+                        .size(13.0)
+                        .line_height(Some(18.0))
+                        .color(p.text_secondary),
+                );
+            });
+        });
+    // The dashes run along the outline, half a border inside the zone's rectangle
+    let outline = get_rounded_outline(inner.response.rect.shrink(DROP_BORDER / 2.0), RADIUS_MD);
+    let dashes = Shape::dashed_line(
+        &outline,
+        Stroke::new(DROP_BORDER, p.control_border_hover),
+        DASH,
+        DASH,
+    );
+    ui.painter().extend(dashes);
+    let response = ui.interact(inner.response.rect, ui.scope_id().with(id), Sense::hover());
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Group, true, text));
+    a11y::annotate(ui.ctx(), &response, id);
+    response
+}
+
+// ---------------------------------------------------------------- key / value grid
+
+/// The width of the label column (`.kv { grid-template-columns: 180px 1fr }`).
+const KV_LABEL_WIDTH: f32 = 180.0;
+/// The space between the columns and between the rows (`gap: 6px 14px`).
+const KV_GAP_X: f32 = 14.0;
+/// The space between two rows.
+const KV_GAP_Y: f32 = 6.0;
+
+/// A list of labelled values (`.kv`): the label column 180 px wide in the secondary colour, 14 px, then the value in the text colour (it breaks anywhere to fit), rows 6 px apart.
+pub fn kv_grid(ui: &mut Ui, theme: &Theme, id: &str, rows: &[(&str, &str)]) -> Response {
+    let p = theme.palette();
+    let inner = ui.scope(|ui| {
+        // The rows sit 6 px apart, a row is as high as its text
+        ui.spacing_mut().item_spacing = Vec2::new(KV_GAP_X, KV_GAP_Y);
+        ui.spacing_mut().interact_size.y = 0.0;
+        // One line per pair
+        for (label, value) in rows {
+            ui.horizontal_top(|ui| {
+                // The label column keeps its width whatever the label is
+                ui.allocate_ui(Vec2::new(KV_LABEL_WIDTH, 0.0), |ui| {
+                    ui.set_width(KV_LABEL_WIDTH);
+                    ui.label(RichText::new(*label).size(13.0).color(p.text_secondary));
+                });
+                // The value takes the rest and breaks anywhere (`word-break: break-all`)
+                let mut job = egui::text::LayoutJob::single_section(
+                    (*value).to_owned(),
+                    egui::TextFormat {
+                        font_id: egui::FontId::proportional(13.0),
+                        color: p.text,
+                        ..egui::TextFormat::default()
+                    },
+                );
+                job.wrap.break_anywhere = true;
+                ui.add(Label::new(job).wrap());
+            });
+        }
+    });
+    let response = ui.interact(inner.response.rect, ui.scope_id().with(id), Sense::hover());
+    response.widget_info(|| WidgetInfo::new(egui::Role::GenericContainer));
+    a11y::annotate(ui.ctx(), &response, id);
+    response
+}

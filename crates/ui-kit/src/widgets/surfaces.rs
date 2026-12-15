@@ -9,8 +9,8 @@ use crate::a11y;
 use crate::icons::Icon;
 use crate::theme::Theme;
 use crate::theme::generated::{
-    H_MD, ICON_MD, ICON_XL, RADIUS_LG, RADIUS_MD, RADIUS_PILL, RADIUS_SM, SETTINGS_NAV_W, SPACE_4, SPACE_6,
-    SPACE_8, SPACE_10, SPACE_12, SPACE_16, TILE,
+    H_MD, ICON_MD, ICON_XL, RADIUS_LG, RADIUS_MD, RADIUS_SM, SETTINGS_NAV_W, SPACE_4, SPACE_6, SPACE_8,
+    SPACE_10, SPACE_12, SPACE_16, TILE,
 };
 use egui::{
     Color32, FontId, InnerResponse, Margin, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, UiBuilder,
@@ -178,26 +178,6 @@ pub fn radio_group_sized(
     // An arrow, Home or End press moves the selection (and focus) to the next enabled option
     super::collections::apply_group_keys(&responses, &keys, &enabled, selected);
     *selected != before
-}
-
-/// Draws a read-only accent pill (zoom level, counters) named by its text.
-pub fn capsule(ui: &mut Ui, theme: &Theme, id: &str, text: &str) -> Response {
-    let (fill, fg) = look::get_capsule_look(theme);
-    let galley = ui
-        .painter()
-        .layout_no_wrap(text.to_owned(), crate::fonts::font(12.0, 500), fg);
-    let size = Vec2::new(galley.size().x + 2.0 * SPACE_8, 20.0);
-    let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
-    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Group, true, text));
-    // Pill then text centred
-    ui.painter().rect_filled(rect, RADIUS_PILL, fill);
-    ui.painter().galley(
-        Pos2::new(rect.left() + SPACE_8, rect.center().y - galley.size().y / 2.0),
-        galley,
-        fg,
-    );
-    a11y::annotate(ui.ctx(), &response, id);
-    response
 }
 
 /// Draws a 1px divider; `vertical` runs top to bottom.
@@ -551,30 +531,6 @@ pub fn status_icon(ui: &mut Ui, theme: &Theme, id: &str, kind: StatusKind, label
     response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Image, true, label));
     a11y::annotate(ui.ctx(), &response, id);
     response
-}
-
-/// A footer status bar: `segments` separated by dividers, published as one status region.
-pub fn status_bar(ui: &mut Ui, theme: &Theme, id: &str, segments: &[&str]) -> Response {
-    let p = theme.palette();
-    ui.scope_builder(UiBuilder::new().sense(Sense::hover()), |ui| {
-        a11y::describe_ui(ui, accesskit::Role::Status, &segments.join(" · "), id);
-        ui.horizontal(|ui| {
-            // Dividers go between segments only
-            for (i, text) in segments.iter().enumerate() {
-                // The first segment has nothing before it
-                if i > 0 {
-                    separator(
-                        ui,
-                        theme,
-                        &a11y::make_id(&["status", "sep", &i.to_string()]),
-                        true,
-                    );
-                }
-                ui.label(egui::RichText::new(*text).color(p.text_secondary).size(12.0));
-            }
-        });
-    })
-    .response
 }
 
 /// An empty-state block: a big muted icon, a title and a description, centred.

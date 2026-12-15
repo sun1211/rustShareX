@@ -1,0 +1,23 @@
+test a_card_heading_has_an_18_px_icon_a_15_px_title_and_the_old_spacing ... FAILED
+test a_capsule_is_22_px_high_with_9_px_padding ... ok
+test a_capsule_with_an_icon_has_the_glyph_6_px_before_the_text ... ok
+test a_banner_has_the_tone_border_fill_and_an_18_px_icon ... ok
+--
+test a_drop_zone_has_a_dashed_border_a_28_px_icon_and_centred_text ... FAILED
+test a_field_puts_its_label_6_px_above_the_control_and_its_hint_6_px_under_it ... ok
+test a_full_width_button_centres_its_label ... ok
+test a_checked_checkbox_has_no_ring_around_the_accent_fill ... ok
+--
+thread 'a_card_heading_has_an_18_px_icon_a_15_px_title_and_the_old_spacing' (1927868) panicked at crates/ui-kit/tests/kit_parity.rs:1701:5:
+icon is 16 px
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+--
+thread 'a_drop_zone_has_a_dashed_border_a_28_px_icon_and_centred_text' (1927873) panicked at crates/ui-kit/tests/kit_parity.rs:1812:5:
+text is not centred
+
+
+--
+test result: FAILED. 36 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+error: test failed, to rerun pass `-p sx-ui-kit --test kit_parity`

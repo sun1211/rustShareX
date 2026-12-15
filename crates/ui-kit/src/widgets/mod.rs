@@ -39,6 +39,7 @@ mod overlay_card;
 mod pickers;
 mod segmented;
 mod surfaces;
+mod surfaces_cards;
 mod toolbar_dialog;
 
 pub use buttons::{BigButtonSpec, ButtonSpec, big_button, button_ex, measure_button_ex};
@@ -65,11 +66,12 @@ pub use pickers::{
 };
 pub use segmented::{SegmentSpec, segmented_tabs};
 pub use surfaces::{
-    IconButtonSpec, RadioOption, StatusKind, capsule, card, empty_block, field, floating_bar, form_row,
-    heading_block, icon_button, icon_button_sized, icon_tile, kbd, labeled_switch_row, logo_badge,
-    page_title, panel_head, radio, radio_group, radio_group_sized, radio_sized, rule, separator,
-    settings_nav, settings_page, status_bar, status_icon, tile,
+    IconButtonSpec, RadioOption, StatusKind, card, empty_block, field, floating_bar, form_row, heading_block,
+    icon_button, icon_button_sized, icon_tile, kbd, labeled_switch_row, logo_badge, page_title, panel_head,
+    radio, radio_group, radio_group_sized, radio_sized, rule, separator, settings_nav, settings_page,
+    status_icon, tile,
 };
+pub use surfaces_cards::{banner, capsule, capsule_icon, drop_zone, kv_grid, status_bar, status_bar_icon};
 pub use toolbar_dialog::{
     ToolbarDialogAction, ToolbarDialogSpec, ToolbarLabels, ToolbarRow, code_of, toolbar_dialog,
 };

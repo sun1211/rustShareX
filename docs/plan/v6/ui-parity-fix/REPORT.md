@@ -512,6 +512,29 @@ on the frame's middle line; the plain number field is unchanged. `.input.mono` i
 - **Incident:** a `cargo build --workspace --all-targets --all-features` filled the data volume (no space left); it also failed to link for a reason that has nothing to do with this change. I deleted only `target/debug/incremental`
   (Cargo's reproducible cache, 18 GB). No source or log was lost. Further builds use per-crate commands.
 
+### K-4 · Cards, banner, drop zone, key/value grid, status bar, capsule
+
+**Criteria (`sharex-design.html` L352, L389, L395, L399, L441, L504)**: card heading 20 px line, 18 px accent icon, 15 px / 600 title, 2 px margin then the 12 px card gap; banner 10/12 px padding, 6 px corners, tone at 40 % border and 12 % fill,
+18 px glyph 10 px before the text; drop zone 24 px padding, 1.5 px dashed border in the hover border colour, 28 px glyph, text 6 px under it, centred; kv grid 180 px label column, 14 px gap, 6 px rows;
+status bar 32 px high, 14 px sides, 1 px top line, toolbar colour, optional 14 px glyph; capsule 22 px high, 9 px sides, optional 12 px glyph 6 px before the text.
+
+**What changed**: new `crates/ui-kit/src/widgets/surfaces_cards.rs` holds `banner`, `drop_zone`, `kv_grid`, `capsule` / `capsule_icon` and `status_bar` / `status_bar_icon` (`capsule` and `status_bar` moved there from `surfaces.rs` with the same names and signatures;
+the capsule now paints the accent gradient). `card_action.rs`: icon `ICON_LG`, title 15 px, heading row 20 px high, 2 px under it (was 8 px).
+
+| id | red | green |
+|---|---|---|
+| UI-K-4-01 card heading | `unresolved imports` (`logs/K-4-red-01.txt`); then `icon is 16 px`, `body row y 79` | 38 passed (`logs/K-4-green-03.txt`) |
+| UI-K-4-02 banner | same red run | same |
+| UI-K-4-03 drop zone | same red run | same |
+| UI-K-4-04 kv grid | same red run | same |
+| UI-K-4-05, 06 status bar, with icon | same red run | same |
+| UI-K-4-07, 08 capsule, with icon | same red run | same |
+- Break-it check: `HEADING_MARGIN` 2 -> 4, `KV_GAP_Y` 6 -> 8, `STATUS_HEIGHT` 32 -> 30 give `body row y 61`, `row pitch 24`, `the bar is 30 high` (3 failed, `logs/K-4-mutation-01.txt`); restored.
+- Test fix stated: the first drop-zone test measured the text centre as `pos.x + width / 2`; a centred egui label keeps its position at the centre of the galley, so it now uses `galley.rect.center().x`. The criterion (text centred under the icon) is unchanged.
+- Dependent crates, tests (`logs/K-4-run-01.txt`): kit 218, upload 81, effects 12, tools-data 73, editor 169, main-window 58, remote-storage 30 passed, 0 failed; clippy `-D warnings` clean; `cargo xtask comments` ok.
+- NOT VERIFIED: the effect on real windows. The heading and capsule changes reach `s-dest-*` / `s-fx-*` / `s-tool-*` screens through the existing callers, but no `cargo xtask parity` run was made after K-4; `banner`, `drop_zone`, `kv_grid`, `status_bar_icon`, `capsule_icon` are
+  used by no screen yet (S-04..S-11).
+
 ### S-01 · `s-dest-03` Send email and `s-dest-04` YouTube video options
 
 **Criteria (`option-windows.tsx`, old pictures 620 x 480 and 600 x 460)**: head = tile (mail / play, accent) + "Send email" / "YouTube video options";

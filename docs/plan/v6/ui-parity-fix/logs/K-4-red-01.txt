@@ -1,0 +1,7 @@
+error[E0432]: unresolved imports `sx_ui_kit::widgets::banner`, `sx_ui_kit::widgets::capsule_icon`, `sx_ui_kit::widgets::drop_zone`, `sx_ui_kit::widgets::kv_grid`, `sx_ui_kit::widgets::status_bar_icon`
+  --> crates/ui-kit/tests/kit_parity.rs:21:90
+   |
+21 |     SliderSpec, StatusKind, TextAreaSpec, TextFieldSpec, TextKind, ToggleKind, TreeNode, banner, big_button,
+   |                                                                                          ^^^^^^ no `banner` in `widgets`
+--
+error: could not compile `sx-ui-kit` (test "kit_parity") due to 1 previous error

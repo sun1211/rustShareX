@@ -8,7 +8,12 @@
 use crate::a11y;
 use crate::icons::Icon;
 use crate::theme::Theme;
-use crate::theme::generated::{ICON_MD, SPACE_8};
+use crate::theme::generated::ICON_LG;
+
+/// The line height of a card heading.
+const HEADING_LINE: f32 = 20.0;
+/// The margin under a card heading.
+const HEADING_MARGIN: f32 = 2.0;
 use egui::{Align, InnerResponse, Layout, RichText, Ui, WidgetInfo, accesskit};
 
 /// The heading of an action card.
@@ -26,7 +31,7 @@ pub struct CardActionSpec<'a> {
 fn render_icon(ui: &mut Ui, theme: &Theme, icon: Option<Icon>) {
     // A heading without an icon starts with its title
     if let Some(icon) = icon {
-        ui.add(icon.image(ICON_MD).tint(theme.accent.start));
+        ui.add(icon.image(ICON_LG).tint(theme.accent.start));
     }
 }
 
@@ -43,18 +48,25 @@ pub fn card_action<A, B>(
         // The card spans the width the page gives it
         ui.set_width(ui.available_width());
         // Heading row: icon and title on the left, the action slot at the right
-        let slot = ui.horizontal(|ui| {
-            render_icon(ui, theme, spec.icon);
-            let title = ui.label(
-                RichText::new(spec.title)
-                    .family(crate::fonts::weight_family(600))
-                    .color(text),
-            );
-            title.widget_info(|| WidgetInfo::labeled(accesskit::Role::Heading, true, spec.title));
-            a11y::annotate(ui.ctx(), &title, spec.id);
-            ui.with_layout(Layout::right_to_left(Align::Center), action).inner
+        // The heading line is 20 px high (`.card-h { line-height: 20px }`); the row takes its height from the spacing set here
+        let slot = ui.scope(|ui| {
+            ui.spacing_mut().interact_size.y = HEADING_LINE;
+            ui.horizontal(|ui| {
+                render_icon(ui, theme, spec.icon);
+                let title = ui.label(
+                    RichText::new(spec.title)
+                        .size(15.0)
+                        .family(crate::fonts::weight_family(600))
+                        .color(text),
+                );
+                title.widget_info(|| WidgetInfo::labeled(accesskit::Role::Heading, true, spec.title));
+                a11y::annotate(ui.ctx(), &title, spec.id);
+                ui.with_layout(Layout::right_to_left(Align::Center), action).inner
+            })
+            .inner
         });
-        ui.add_space(SPACE_8);
+        // 2 px of margin under the heading, then the card gap (`.card-h { margin-bottom: 2px }`)
+        ui.add_space(HEADING_MARGIN);
         (slot.inner, body(ui))
     })
 }

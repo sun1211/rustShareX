@@ -1,0 +1,14 @@
+sx-ui-kit: passed 218 failed 0
+sx-feature-upload: passed  failed 
+sx-feature-effects: passed  failed 
+sx-feature-tools-data: passed  failed 
+sx-feature-editor: passed  failed 
+sx-feature-main-window: passed  failed 
+sx-feature-remote-storage: passed  failed 
+upload: passed 81 failed 0
+effects: passed 12 failed 0
+tools-data: passed 73 failed 0
+editor: passed 169 failed 0
+main-window: passed 58 failed 0
+remote-storage: passed 30 failed 0
+kit passed 218 failed 0
