@@ -4,6 +4,16 @@ Research report. **No product code was changed.** Date 2026-12-15 · branch `rus
 `target/e2e/sharex-desktop` (profile `e2e`, built 2026-12-15 07:19) · machine Apple M1, 8 cores, 16 GB, macOS 27.2.1 ·
 displays 2560×1440 and 1080×1920, **both at scale 1 (not Retina)**.
 
+> **Correction, 2026-12-15 (after the first version of this report).** All memory numbers below were measured on the **e2e
+> build** (the bench's binary). A later run of a **plain release build** (`target/release`, 43.7 MB stripped) shows that the
+> e2e build keeps freed allocator blocks much longer: tray idle settles at **47–48 MB** (after 30 s, `-multi -silent`) and
+> **61 MB at 100 s and still falling** in a real launch, against 98 MB here. The release build also showed that a real
+> launch (no `-multi`) idles at about 11 wake-ups/s from the single-instance accept loop's 20 ms poll
+> (`crates/platform/src/native/shell/single_instance.rs:29,202`), which the bench could not see because it ran with `-multi`.
+> Read "98 MB" in this file as "the e2e build". The gap to 30 MB for tray idle is therefore about 17–31 MB on a release
+> build, not 68 MB, and design A's estimate (34–40 MB) starts from a lower base than §6 assumes. Raw numbers, the code-size
+> breakdown and the plan that uses them: [`../plan/v6/PLAN_v6_improve_resource_consume.md`](../plan/v6/PLAN_v6_improve_resource_consume.md) §2.
+
 The owner's goal: macOS physical footprint **below 30 MB**, and **other resource consumption −50 %**, measured against
 [`../review/app-resource-bench-macos.md`](../review/app-resource-bench-macos.md) (called "the bench" below).
 
@@ -30,7 +40,7 @@ profiles, pros and cons. The raw data and the probe sources are in the appendice
 1. **Under 30 MB with a window open is impossible on a Retina display, for any design.** A bare Metal window of
    900×720 costs 21 MB at scale 1 and **37 MB with a Retina-size drawable**, before any egui, wgpu or Rust code runs
    [M, §3.4]. The 30 MB budget can only apply to **tray idle** and **after a session**.
-2. **Tray idle today is 98 MB**, not the 70 MB the bench suggested. 50 MB of it is freed memory the allocator keeps
+2. **Tray idle on the e2e build is 98 MB** (on a plain release build 47–61 MB, see the correction above), not the 70 MB the bench suggested. 50 MB of it is freed memory the allocator keeps
    ("Malloc Large (empty)"), 7.7 MB is a system font read onto the heap, and about 8 MB is Rust heap [M, §3.2–3.3].
 3. **Tuning the current single process (A) cannot reach 30 MB.** It stops at about 34–40 MB, because the GPU, egui and
    font stack and three hidden windows stay resident for the whole process life [D/E, §6.1].
@@ -390,7 +400,7 @@ One machine, few runs, and the full-app breakdown is incomplete (the 277 ms befo
 | eframe internals relied on | the immediate-viewport renderer hook and event-loop access in `crates/ui-kit/src/viewport.rs` (documented there) |
 | eframe runtime that would be replaced | `wgpu_integration.rs` 1,461 + `epi_integration.rs` 536 + `run.rs` 636 + `winit_integration.rs` 217 + `macos.rs` 184 ≈ **3,000 lines** (excluding glow, storage, web) |
 | Libraries that stay | `egui-winit` 2,678 lines and `egui_wgpu::winit::Painter` (`winit.rs`, 811 lines) are public libraries |
-| Holders of an `egui::Context` that would outlive a teardown | `Shell.ctx` (`crates/shell/src/lib.rs:93`), the kernel waker closure (`:110–111`), `CaptureBridge.ctx` (`apps/desktop/src/capture_bridge.rs:36`), two in the video player |
+| Holders of an `egui::Context` that would outlive a teardown (production code, found by `grep -rn "ctx.clone()\|egui_ctx.clone()\|ctx: Context\|Option<Context>"`) | **about 24**: 14 in `apps/desktop/src/lib.rs` (`:445`, ten `waker_ctx` closures at `:553–646`, `wake_ctx` `:622`, `:716`, `:718`), `CaptureBridge.ctx` (`capture_bridge.rs:36`), the overlay and the tray picker in `app.rs` (`:1278`, `:1843`), `Shell.ctx` and the kernel waker (`crates/shell/src/lib.rs:93,110`), the main-window thumbnail loader (`features/domain/main-window/src/ui/pictures.rs:134`), the video player (`tools-video/src/ui/player.rs:161,169,194,403`). Also 91 non-test `request_repaint` call sites |
 | Architecture already allows a headless core | principle P9 (`architect.md:105`); `sharex-cli` links the catalog, the feature crates and `sx-platform` (`native-shell`, `native-desktop`) with no UI crate (`apps/cli/Cargo.toml`); single-instance socket already forwards arguments (`crates/platform/src/native/shell/single_instance.rs:192–229`) |
 | What the design says about processes | `architect.md:1324` maps the TS preload/IPC bridge to "removed (single process)"; P8 and P9 describe a UI that draws from one read view over a headless core. No rule forbids a second process, but the design assumes one |
 
@@ -541,7 +551,7 @@ prompt or overlay is wanted, plus a linger. To make that possible the app **owns
 | `UiStack` | `egui::Context`, `egui_wgpu::winit::Painter` (device, queue, surfaces, renderer), `egui_winit::State` per window, fonts, loaders |
 | `UiLifecycle` (in `crates/shell`) | state machine Down → Warming → Up → Linger → Down, driven by wishes (`WindowRegistry::wishes`, `Viewports::open`, toast, prompts, overlay) |
 | `Shell` split | `ShellCore` (no egui: dispatcher pump, timers, prompts, toasts, viewport registry, intents) and `ShellUi` (egui: shortcuts, drawing). Today `Shell::logic(ctx)` mixes both |
-| Wake handles | the kernel waker (`crates/shell/src/lib.rs:111`), `CaptureBridge.ctx` and the video player hold an `egui::Context` clone today; they become `Arc<dyn Fn()>` wakers that post a winit user event |
+| Wake handles | about 24 production sites hold an `egui::Context` clone today (list in §3.8); they all become one `UiWaker` (`Arc<dyn Fn() + Send + Sync>`) that posts a winit user event, and the 91 `request_repaint` call sites go through it or through the repaint contract of M4 |
 | Adapters | the two `impl eframe::App` blocks disappear; `Shell::logic/ui` keep their shape |
 | `MemoryTrim` | optional extra; not relied on (§3.5) |
 | Docs | a new ADR that supersedes the eframe and parked-overlay parts of ADR 0004; `architect.md` §16 numbers per state |
@@ -641,7 +651,7 @@ capture (134–505 ms [B]), so the toast appears with no added delay. The **regi
   be re-run and `apps/desktop/tests/e2e/E2E-REPORT.md` updated; `ui.inspect` and `ui.screenshot` must wake the stack
   when it is Down.
 - **`Shell` has to be split** into a core part without egui (the kernel must keep pumping while the UI is Down) and a
-  UI part. Four holders of an `egui::Context` must become wake handles, otherwise the context, fonts and textures
+  UI part. About 24 holders of an `egui::Context` must become wake handles, otherwise the context, fonts and textures
   stay alive after teardown.
 - **Cold re-open after teardown costs 100–180 ms** [E], and the first-ever open up to +230 ms [M].
   The §16 budget "hotkey → overlay < 150 ms" (not yet measured) is at risk for the cold region overlay.
@@ -899,6 +909,8 @@ the bench that this study answers:
 | Bench: "something else seems to force continuous frames (not traced)" | Traced: `ToastWindow::show` + immediate-viewport parent repaint (C7, C8) |
 | Bench next step: "find who still holds the full frame or a full-size texture once the task ends" | The egui image loaders (C1–C4) and the two copies (C5); consistent with the numbers, not yet proven by patching |
 | Project memory note (`ram-30mb-and-minus-50pct-goal`) said the freed block came back through the relief call | Rewritten on 2026-12-15 to the mmap result |
+| "Tray idle today is 98 MB" (headline, §0.1 point 2, §3.3, §6 baselines) | True for the **e2e build** only. A plain release build (`target/release`, built from `e77f4460`) settles at **47–48 MB** after 30 s (`-multi -silent`) and was at **61 MB at 100 s, still falling** in a real launch; the allocator returns the start-up blocks late (15–100 s, run-dependent). Design estimates A 34–40 / B 23–31 / C 20–28 MB were built from the e2e floors and need a re-derivation on the release baseline (done in the v6 plan, P4) |
+| Idle CPU "≈ 0" (bench, §3 and §6) | True with `-multi`. A real launch runs the single-instance accept loop with a 20 ms sleep: `top` showed 110+ idle wake-ups in a 10 s window and 0.1 % CPU against 1–2 and 0.0 % with `-multi` |
 
 ---
 
