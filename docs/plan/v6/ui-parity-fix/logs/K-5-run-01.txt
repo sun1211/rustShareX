@@ -1,0 +1,27 @@
+sx-ui-kit: passed 223 failed 0 errors 0
+sx-feature-main-window --features ui: passed  failed  errors 1
+sx-feature-settings --features ui: passed  failed  errors 1
+sx-shell: passed 133 failed 0 errors 0
+sx-feature-actions-toolbar --features ui: passed  failed  errors 1
+sx-feature-editor --features ui: passed  failed  errors 1
+sx-feature-effects --features ui: passed  failed  errors 1
+sx-feature-history --features ui: passed  failed  errors 1
+sx-feature-remote-storage --features ui: passed  failed  errors 1
+sx-feature-tasks --features ui: passed  failed  errors 1
+sx-feature-tools-screen --features ui: passed  failed  errors 1
+sx-feature-tray --features ui: passed  failed  errors 1
+sx-feature-upload --features ui: passed  failed  errors 1
+sx-feature-workflows --features ui: passed  failed  errors 1
+main-window: passed 59 failed 0 errors 0
+settings: passed 107 failed 0 errors 0
+actions-toolbar: passed 19 failed 0 errors 0
+editor: passed 169 failed 0 errors 0
+effects: passed 12 failed 0 errors 0
+history: passed 83 failed 0 errors 0
+remote-storage: passed 30 failed 0 errors 0
+tasks: passed 262 failed 0 errors 0
+tools-screen: passed 113 failed 0 errors 0
+tray: passed  failed  errors 1
+upload: passed 81 failed 0 errors 0
+workflows: passed 64 failed 0 errors 0
+tray passed 15 failed 0

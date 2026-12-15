@@ -122,3 +122,55 @@ fn popup_rows_are_30_high_200_wide_and_one_pixel_apart() {
     // The next row starts 1 px below the end of this one
     assert_eq!(second.top() - first.bottom(), 1.0, "gap: {first:?} {second:?}");
 }
+
+/// Covers: [UI-K-5-06] the Tools flyout rows follow the design's `.tool-btn`: 34 px high with a 2 px gap, so two rows of one column are 36 px apart
+/// (the old picture `s-shell-03` shows a 36 px pitch; the first Rust build had 44 px).
+#[test]
+fn the_tools_flyout_rows_are_34_px_high_and_36_px_apart() {
+    // A tools category with four tools, two rows of the two-column grid
+    let mut rig = Rig::new(Vec::new());
+    let tool = |id: &str, job| {
+        sx_menu_model::MenuNode::Item(sx_menu_model::MenuItem::new(
+            id,
+            "job.ColorPicker",
+            sx_menu_model::MenuAction::Job {
+                job,
+                main_window: false,
+            },
+        ))
+    };
+    let tools = (0..4)
+        .map(|n| tool(&format!("job:Tool{n}"), sx_contracts::jobs::JobKind::ColorPicker))
+        .collect();
+    rig.data.menu = vec![sx_menu_model::MenuNode::Submenu(sx_menu_model::Submenu::new(
+        "tools",
+        "menu.tools",
+        vec![sx_menu_model::MenuNode::Submenu(sx_menu_model::Submenu::new(
+            "tools:screen",
+            "menu.tools.screen",
+            tools,
+        ))],
+    ))];
+    let mut h = harness(rig);
+    click(&mut h, "s-main-nav-tools");
+    // Every tool button: the nodes named `s-main-tool-<id>` that are rows (not the captions, the edit button or the switches)
+    let rows: Vec<egui::Rect> = h
+        .get_all_by(|n| {
+            // Only tool rows carry a label and a button role
+            n.author_id().is_some_and(|id| {
+                id.starts_with("s-main-tool-") && !id.contains("category") && !id.contains("switch")
+            })
+        })
+        .map(|n| n.rect())
+        .collect();
+    assert!(rows.len() >= 4, "{} tool rows found", rows.len());
+    // The smallest step between two rows of the same column (same left edge) is the pitch
+    let pitch = rows
+        .iter()
+        .flat_map(|a| rows.iter().map(move |b| (a, b)))
+        .filter(|(a, b)| (a.left() - b.left()).abs() < 1.0 && b.top() > a.top() + 1.0)
+        .map(|(a, b)| b.top() - a.top())
+        .fold(f32::MAX, f32::min);
+    assert_eq!(pitch, 36.0, "row pitch");
+    assert_eq!(rows[0].height(), 34.0, "row height");
+}

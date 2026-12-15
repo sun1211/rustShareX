@@ -1,0 +1,13 @@
+test the_tools_flyout_rows_are_34_px_high_and_36_px_apart ... FAILED
+
+failures:
+
+--
+thread 'the_tools_flyout_rows_are_34_px_high_and_36_px_apart' (2019752) panicked at features/domain/main-window/tests/ui_states.rs:174:5:
+assertion `left == right` failed: row pitch
+  left: 39.0
+ right: 36.0
+--
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.02s
+
+error: test failed, to rerun pass `-p sx-feature-main-window --test ui_states`

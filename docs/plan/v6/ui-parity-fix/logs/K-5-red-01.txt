@@ -1,0 +1,31 @@
+test a_menu_row_is_30_px_high_and_the_hovered_row_has_the_accent_gradient ... FAILED
+test the_selected_list_row_has_the_tint_and_a_3_px_accent_bar ... FAILED
+test a_list_box_has_the_inset_frame_the_padding_and_the_row_gap ... FAILED
+test a_tree_child_row_has_the_vertical_guide_line ... FAILED
+test a_list_row_is_34_px_high_with_10_px_padding ... FAILED
+
+failures:
+--
+thread 'a_menu_row_is_30_px_high_and_the_hovered_row_has_the_accent_gradient' (2010596) panicked at crates/ui-kit/tests/kit_parity.rs:2185:5:
+the row is 28 high
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+thread 'the_selected_list_row_has_the_tint_and_a_3_px_accent_bar' (2010598) panicked at crates/ui-kit/tests/kit_parity.rs:2081:5:
+assertion `left == right` failed: selected row fill
+  left: #00_00_00_00
+--
+thread 'a_list_box_has_the_inset_frame_the_padding_and_the_row_gap' (2010594) panicked at crates/ui-kit/tests/kit_parity.rs:2020:10:
+the list frame
+
+--
+thread 'a_tree_child_row_has_the_vertical_guide_line' (2010597) panicked at crates/ui-kit/tests/kit_parity.rs:2158:5:
+no guide line 12 px left of the child row
+
+--
+thread 'a_list_row_is_34_px_high_with_10_px_padding' (2010595) panicked at crates/ui-kit/tests/kit_parity.rs:2056:5:
+the row is 28 high
+
+--
+test result: FAILED. 0 passed; 5 failed; 0 ignored; 0 measured; 38 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p sx-ui-kit --test kit_parity`

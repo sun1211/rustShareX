@@ -1,0 +1,5 @@
+no guide line 12 px left of the child row
+the row is 32 high
+the row is 28 high
+bar spans 5 to 7
+test result: FAILED. 1 passed; 4 failed; 0 ignored; 0 measured; 38 filtered out; finished in 0.01s

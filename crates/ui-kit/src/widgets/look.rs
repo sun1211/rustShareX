@@ -442,18 +442,37 @@ pub fn get_field_look(theme: &Theme, i: Interaction, invalid: bool) -> FieldLook
     }
 }
 
-/// Colours of a row in a menu, list or popup.
+/// Colours of one row of a list, menu or popup.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RowLook {
     /// Row background.
     pub fill: Color32,
+    /// Accent gradient painted instead of `fill` (a hovered menu row).
+    pub gradient: Option<(Color32, Color32)>,
     /// Label colour.
     pub text: Color32,
     /// Shortcut and secondary text colour.
     pub secondary: Color32,
+    /// Leading glyph colour.
+    pub icon: Color32,
+    /// Colour of the 3 px bar at the left edge (the selected list row).
+    pub bar: Option<Color32>,
 }
 
-/// Colours of a row: the subtle accent when highlighted (pointer or keyboard), the accent text when selected.
+/// The design-kit class a row follows: the popup row of a select, `.li` of a list box, `.tree .ti` or `.menu .mi`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RowKind {
+    /// A row of a select popup.
+    Popup,
+    /// A row of a list box (`.li`).
+    List,
+    /// A row of a tree (`.tree .ti`).
+    Tree,
+    /// A row of a menu (`.menu .mi`).
+    Menu,
+}
+
+/// Colours of a popup row: the subtle accent when highlighted (pointer or keyboard), the accent text when selected.
 pub fn get_row_look(theme: &Theme, highlighted: bool, selected: bool, enabled: bool) -> RowLook {
     let p = theme.palette();
     let a = &theme.accent;
@@ -467,8 +486,95 @@ pub fn get_row_look(theme: &Theme, highlighted: bool, selected: bool, enabled: b
     let text = if selected { a.start } else { p.text };
     RowLook {
         fill,
+        gradient: None,
         text: get_dimmed(text, enabled),
         secondary: get_dimmed(p.text_tertiary, enabled),
+        icon: get_dimmed(p.text_tertiary, enabled),
+        bar: None,
+    }
+}
+
+/// The fill of a list or tree row: the accent tint when selected (it wins over the hover), the control hover fill under the pointer, else none.
+fn get_tint_fill(theme: &Theme, selected: bool, hot: bool) -> Color32 {
+    // `.li.on` / `.ti.on` come after the hover rule in the CSS, so the selection wins
+    if selected {
+        theme.accent.subtle
+    } else if hot {
+        theme.palette().control_hover
+    } else {
+        Color32::TRANSPARENT
+    }
+}
+
+/// The label colour of a tree row: the accent when selected, the text colour under the pointer, else secondary (`.tree .ti`).
+fn get_tree_text(theme: &Theme, selected: bool, hot: bool) -> Color32 {
+    let p = theme.palette();
+    // Selected first, then hover
+    if selected {
+        theme.accent.start
+    } else if hot {
+        p.text
+    } else {
+        p.text_secondary
+    }
+}
+
+/// Colours of a list, tree or menu row as the design CSS gives them: `.li` (hover fill, tint and bar when selected), `.tree .ti`
+/// (secondary text, accent text and tint when selected) and `.menu .mi` (the accent gradient and its ink when hovered).
+pub fn get_css_row_look(
+    theme: &Theme,
+    kind: RowKind,
+    highlighted: bool,
+    selected: bool,
+    enabled: bool,
+) -> RowLook {
+    let p = theme.palette();
+    let a = &theme.accent;
+    // The pointer or keyboard only reaches enabled rows
+    let hot = highlighted && enabled;
+    // A hovered menu row is the accent gradient with the accent ink; otherwise plain text and an accent glyph
+    let (menu_text, menu_icon) = if hot {
+        (a.foreground, a.foreground)
+    } else {
+        (p.text, a.start)
+    };
+    // Each kind has its own fill, gradient, label and glyph colours, and bar
+    let (fill, gradient, text, icon, bar) = match kind {
+        // `.li`: the label keeps the text colour and the bar marks the selection
+        RowKind::List => (
+            get_tint_fill(theme, selected, hot),
+            None,
+            p.text,
+            p.text_secondary,
+            selected.then_some(a.start),
+        ),
+        // `.tree .ti`: the glyph follows the label
+        RowKind::Tree => {
+            let text = get_tree_text(theme, selected, hot);
+            (get_tint_fill(theme, selected, hot), None, text, text, None)
+        }
+        // `.menu .mi`: the gradient and the accent ink on hover (the glyph inherits it), the accent glyph otherwise
+        RowKind::Menu | RowKind::Popup => (
+            Color32::TRANSPARENT,
+            hot.then_some((a.start, a.end)),
+            menu_text,
+            menu_icon,
+            None,
+        ),
+    };
+    // The shortcut of a hovered menu row inherits the ink at 80 %
+    let secondary = if hot && kind == RowKind::Menu {
+        a.foreground.gamma_multiply(0.8)
+    } else {
+        p.text_tertiary
+    };
+    RowLook {
+        fill,
+        gradient,
+        text: get_dimmed(text, enabled),
+        secondary: get_dimmed(secondary, enabled),
+        icon: get_dimmed(icon, enabled),
+        bar,
     }
 }
 

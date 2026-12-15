@@ -1,0 +1,30 @@
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/capture_menu.rs (target/debug/build/sx-feature-main-window/ae7c5fe88d47d346/out/capture_menu-ae7c5fe88d47d346)
+
+--
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/logic.rs (target/debug/build/sx-feature-main-window/114f2833c735feb9/out/logic-114f2833c735feb9)
+
+--
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/menu_entries.rs (target/debug/build/sx-feature-main-window/2a5451ff5d50b71e/out/menu_entries-2a5451ff5d50b71e)
+
+--
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/task_menu.rs (target/debug/build/sx-feature-main-window/08b2faaced3f30c6/out/task_menu-08b2faaced3f30c6)
+
+--
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/thumbnail_click.rs (target/debug/build/sx-feature-main-window/89c7101ffb3c448e/out/thumbnail_click-89c7101ffb3c448e)
+
+--
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/thumbnail_double_click.rs (target/debug/build/sx-feature-main-window/cb92cdcce171ebf8/out/thumbnail_double_click-cb92cdcce171ebf8)
+
+--

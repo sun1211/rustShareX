@@ -4,12 +4,12 @@
 use super::fields::{TextFieldSpec, TextKind, text_field};
 use super::input;
 use super::logic::{self, ListKey, TreeNode};
-use super::look::{self, ButtonVariant};
+use super::look::{self, ButtonVariant, RowKind};
 use super::surfaces::{IconButtonSpec, icon_button};
 use crate::a11y;
 use crate::icons::Icon;
 use crate::theme::Theme;
-use crate::theme::generated::{H_MD, H_SM, ICON_SM, SPACE_8, SPACE_16};
+use crate::theme::generated::{H_MD, H_SM, ICON_SM, RADIUS_SM, SPACE_4, SPACE_8, SPACE_16};
 use egui::{
     Color32, Id, Painter, Popup, Pos2, Rect, Response, ScrollArea, Sense, Stroke, StrokeKind, Ui, UiBuilder,
     Vec2, WidgetInfo, accesskit,
@@ -56,6 +56,8 @@ pub(crate) struct RowSpec<'a> {
     pub height: f32,
     /// CSS weight of the label: 400 for list and menu rows, 500 for tree rows (`.tree .ti`).
     pub weight: u16,
+    /// The design-kit class the row follows (its colours, corners and padding).
+    pub kind: RowKind,
 }
 
 impl<'a> RowSpec<'a> {
@@ -75,6 +77,7 @@ impl<'a> RowSpec<'a> {
             mark: RowMark::None,
             height: H_SM,
             weight: 400,
+            kind: RowKind::Popup,
         }
     }
 }
@@ -93,7 +96,8 @@ struct RowLayout {
 
 /// The slots of a row inside `rect`.
 fn get_row_layout(rect: Rect, spec: &RowSpec<'_>) -> RowLayout {
-    let mut x = rect.left() + SPACE_8;
+    let pad = get_row_padding(spec.kind);
+    let mut x = rect.left() + pad;
     let cy = rect.center().y;
     // The gutter slot is reserved even when unchecked, so labels of one menu line up
     let mark = Rect::from_center_size(Pos2::new(x + 7.0, cy), Vec2::splat(ICON_SM));
@@ -101,12 +105,53 @@ fn get_row_layout(rect: Rect, spec: &RowSpec<'_>) -> RowLayout {
     x += if spec.gutter { 20.0 } else { 0.0 };
     let icon = Rect::from_center_size(Pos2::new(x + 8.0, cy), Vec2::splat(16.0));
     // An icon shifts it further
-    x += if spec.icon.is_some() { 24.0 } else { 0.0 };
+    x += if spec.icon.is_some() {
+        ROW_ICON + get_row_gap(spec.kind)
+    } else {
+        0.0
+    };
     RowLayout {
         mark,
         icon,
         label_x: x,
-        secondary_right: rect.right() - SPACE_8,
+        secondary_right: rect.right() - pad,
+    }
+}
+
+/// The size of a row's leading glyph.
+const ROW_ICON: f32 = 16.0;
+/// The space between the rows of a list, a tree or a menu (`gap: 1px`).
+const ROW_GAP: f32 = 1.0;
+
+/// The padding at the sides of a row: 10 px for the design's list, tree and menu rows (`padding: 0 10px`), 8 px for a popup row.
+fn get_row_padding(kind: RowKind) -> f32 {
+    // Only the popup row keeps the old 8 px
+    if kind == RowKind::Popup { SPACE_8 } else { 10.0 }
+}
+
+/// The gap between a row's glyph and its label: 10 px in the design (`gap: 10px`), 8 px in a popup row.
+fn get_row_gap(kind: RowKind) -> f32 {
+    // Only the popup row keeps the old 8 px
+    if kind == RowKind::Popup { SPACE_8 } else { 10.0 }
+}
+
+/// The corner radius of a row: 5 px for a list or a menu row (`border-radius: 5px`), the small radius otherwise.
+fn get_row_radius(kind: RowKind) -> f32 {
+    // `.li` and `.mi` are 5 px, the rest `--sx-radius-sm`
+    match kind {
+        RowKind::List | RowKind::Menu => 5.0,
+        RowKind::Popup | RowKind::Tree => look::get_radius(),
+    }
+}
+
+/// The colours of a row: the popup look for a select, the design CSS look for a list, a tree or a menu.
+fn get_row_colors(theme: &Theme, spec: &RowSpec<'_>, highlighted: bool) -> look::RowLook {
+    // Each kind has its own look function
+    match spec.kind {
+        RowKind::Popup => look::get_row_look(theme, highlighted, spec.selected, spec.enabled),
+        RowKind::List | RowKind::Tree | RowKind::Menu => {
+            look::get_css_row_look(theme, spec.kind, highlighted, spec.selected, spec.enabled)
+        }
     }
 }
 
@@ -131,12 +176,7 @@ pub(crate) fn row(ui: &mut Ui, theme: &Theme, spec: &RowSpec<'_>) -> Response {
     let (rect, response) = ui.allocate_exact_size(size, look::get_sense(spec.enabled));
     response.widget_info(|| get_row_info(spec));
     // The colours follow hover, selection and the enabled state
-    let colors = look::get_row_look(
-        theme,
-        is_highlighted(&response, spec.highlighted),
-        spec.selected,
-        spec.enabled,
-    );
+    let colors = get_row_colors(theme, spec, is_highlighted(&response, spec.highlighted));
     let layout = get_row_layout(rect, spec);
     // Texts, then marks and icon, then the stable id
     paint_row_text(ui.painter(), rect, spec, &layout, &colors);
@@ -153,7 +193,15 @@ fn paint_row_text(
     layout: &RowLayout,
     colors: &look::RowLook,
 ) {
-    painter.rect_filled(rect, look::get_radius(), colors.fill);
+    crate::gradient::render_fill(
+        painter,
+        rect,
+        get_row_radius(spec.kind),
+        colors.fill,
+        colors.gradient,
+    );
+    // The selected list row has the accent bar at its left edge
+    render_row_bar(painter, rect, colors.bar);
     let label = painter.layout_no_wrap(
         spec.label.to_owned(),
         crate::fonts::font(13.0, spec.weight),
@@ -176,6 +224,18 @@ fn paint_row_text(
     }
 }
 
+/// Paints the 3 px accent bar of a selected list row, 7 px short of the top and the bottom (`.li.on::before`); nothing without a colour.
+fn render_row_bar(painter: &Painter, rect: Rect, bar: Option<Color32>) {
+    // Only a selected list row has a bar
+    if let Some(color) = bar {
+        let bar = Rect::from_min_max(
+            Pos2::new(rect.left(), rect.top() + 7.0),
+            Pos2::new(rect.left() + 3.0, rect.bottom() - 7.0),
+        );
+        painter.rect_filled(bar, 2.0, color);
+    }
+}
+
 /// Paints the gutter mark and the icon of a row.
 fn paint_row_marks(ui: &mut Ui, spec: &RowSpec<'_>, layout: &RowLayout, colors: &look::RowLook) {
     // The mark only shows for checked rows
@@ -184,7 +244,7 @@ fn paint_row_marks(ui: &mut Ui, spec: &RowSpec<'_>, layout: &RowLayout, colors: 
     }
     // The leading icon is optional
     if let Some(icon) = spec.icon {
-        icon.image(16.0).tint(colors.secondary).paint_at(ui, layout.icon);
+        icon.image(ROW_ICON).tint(colors.icon).paint_at(ui, layout.icon);
     }
 }
 
@@ -344,6 +404,26 @@ pub(crate) fn take_list_key(ui: &Ui, active: bool) -> ListKey {
     get_list_key(down, up, home, end)
 }
 
+/// Height of a list row (`.li { min-height: 34px }`).
+const LIST_ROW_H: f32 = 34.0;
+
+/// Draws the inset frame of a list box (`.list`): the inset colour, a 1 px border, small corners, 4 px of padding and rows 1 px apart.
+fn render_list_frame<R>(ui: &mut Ui, theme: &Theme, add_rows: impl FnOnce(&mut Ui) -> R) -> R {
+    let p = theme.palette();
+    egui::Frame::new()
+        .fill(p.bg_inset)
+        .stroke(Stroke::new(1.0, p.border))
+        .corner_radius(RADIUS_SM)
+        .inner_margin(SPACE_4)
+        .show(ui, |ui| {
+            // The frame spans the width it is given; the rows are a pixel apart
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = ROW_GAP;
+            add_rows(ui)
+        })
+        .inner
+}
+
 /// What a list box reports in one frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ListBoxOut {
@@ -380,15 +460,19 @@ pub fn list_box_opening(
             .accessibility_role(accesskit::Role::ListBox),
         |ui| {
             a11y::describe_ui(ui, accesskit::Role::ListBox, label, id);
-            items
-                .iter()
-                .enumerate()
-                .map(|(i, item)| {
-                    let mut spec = RowSpec::new(item.id, item.label, accesskit::Role::ListBoxOption);
-                    spec.selected = selected == Some(i);
-                    row(ui, theme, &spec)
-                })
-                .collect::<Vec<_>>()
+            render_list_frame(ui, theme, |ui| {
+                items
+                    .iter()
+                    .enumerate()
+                    .map(|(i, item)| {
+                        let mut spec = RowSpec::new(item.id, item.label, accesskit::Role::ListBoxOption);
+                        spec.selected = selected == Some(i);
+                        spec.kind = RowKind::List;
+                        spec.height = LIST_ROW_H;
+                        row(ui, theme, &spec)
+                    })
+                    .collect::<Vec<_>>()
+            })
         },
     );
     let clicked = scope.inner.iter().position(Response::clicked);
@@ -423,6 +507,16 @@ fn get_tree_row_height(child: bool) -> f32 {
     if child { TREE_CHILD_ROW_H } else { TREE_ROW_H }
 }
 
+/// Draws the 1 px guide line 12 px left of a child row, as high as the row (`.tree .ti.child::before`); a top-level row has none.
+fn render_tree_guide(ui: &Ui, theme: &Theme, row: Rect, child: bool) {
+    // Only child rows have the line
+    if child {
+        let x = row.left() - 12.0;
+        ui.painter()
+            .vline(x, row.y_range(), Stroke::new(1.0, theme.palette().border));
+    }
+}
+
 /// Draws one tree node and its children; returns the id a click selected.
 fn tree_node(
     ui: &mut Ui,
@@ -435,9 +529,12 @@ fn tree_node(
     spec.selected = selected == Some(node.id.as_str());
     spec.icon = node.icon;
     spec.height = get_tree_row_height(child);
+    spec.kind = RowKind::Tree;
     // `.tree .ti` is medium; `.ti.child` goes back to regular
     spec.weight = if child { 400 } else { 500 };
     let response = row(ui, theme, &spec);
+    // A child row has the guide line to its left
+    render_tree_guide(ui, theme, response.rect, child);
     // Parents are always expanded; leaves have no expanded state
     if !node.children.is_empty() {
         a11y::set_expanded(ui.ctx(), &response, true);
@@ -603,8 +700,13 @@ fn get_menu_row<'a>(item: &MenuItem<'a>, highlighted: bool, gutter: bool) -> Row
     spec.highlighted = highlighted;
     spec.enabled = item.enabled;
     spec.gutter = gutter;
+    spec.kind = RowKind::Menu;
+    spec.height = MENU_ROW_H;
     spec
 }
+
+/// Height of a menu row (`.menu .mi { height: 30px }`).
+const MENU_ROW_H: f32 = 30.0;
 
 /// Whether any item of the menu is checkable (then every row reserves the gutter).
 fn has_gutter(entries: &[MenuEntry<'_>]) -> bool {
@@ -670,6 +772,8 @@ pub fn menu_list(ui: &mut Ui, theme: &Theme, id: &str, entries: &[MenuEntry<'_>]
             .accessibility_role(accesskit::Role::Menu),
         |ui| {
             a11y::describe_unnamed_ui(ui, accesskit::Role::Menu, id);
+            // The rows of a menu are a pixel apart (`.menu { gap: 1px }`)
+            ui.spacing_mut().item_spacing.y = ROW_GAP;
             // The keyboard highlight shows only while the menu owns the focus
             let focused = ui.memory(|m| m.has_focus(ui.unique_id()));
             entries

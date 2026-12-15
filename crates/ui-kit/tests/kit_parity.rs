@@ -17,11 +17,12 @@ use sx_ui_kit::fonts;
 use sx_ui_kit::icons::{self, Icon};
 use sx_ui_kit::theme::{Accent, Mode, Theme};
 use sx_ui_kit::widgets::{
-    BigButtonSpec, ButtonVariant, CardActionSpec, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec,
-    SliderSpec, StatusKind, TextAreaSpec, TextFieldSpec, TextKind, ToggleKind, TreeNode, banner, big_button,
-    button, capsule, capsule_icon, card, card_action, drop_zone, field, kv_grid, mono_box, number_field,
-    progress_bar, select, settings_navigation, slider, status_bar, status_bar_icon, text_area,
-    text_area_filling, text_field, text_field_mono, toggle,
+    BigButtonSpec, ButtonVariant, CardActionSpec, ListItem, MenuEntry, MenuItem, MenuKind, NumberFieldSpec,
+    SelectOption, SelectSpec, SettingsNavSpec, SliderSpec, StatusKind, TextAreaSpec, TextFieldSpec, TextKind,
+    ToggleKind, TreeNode, banner, big_button, button, capsule, capsule_icon, card, card_action, drop_zone,
+    field, kv_grid, list_box, menu_list, mono_box, number_field, progress_bar, select, settings_navigation,
+    slider, status_bar, status_bar_icon, text_area, text_area_filling, text_field, text_field_mono, toggle,
+    tree,
 };
 
 /// `--sx-accent` of the default accent, dark theme.
@@ -101,6 +102,20 @@ fn frames_of(seen: &Seen, colour: Color32) -> Vec<Rect> {
             None
         })
         .collect()
+}
+
+/// The fill of the filled rectangle painted at `rect` (no stroke needed).
+fn fill_of(seen: &Seen, rect: Rect) -> Color32 {
+    seen.shapes
+        .iter()
+        .find_map(|s| {
+            // The first rectangle with exactly this area
+            if let Shape::Rect(r) = s {
+                return (r.rect == rect && r.fill != Color32::TRANSPARENT).then_some(r.fill);
+            }
+            None
+        })
+        .unwrap_or(Color32::TRANSPARENT)
 }
 
 /// The fill of the rectangle painted at `rect`.
@@ -1960,5 +1975,235 @@ fn a_capsule_with_an_icon_has_the_glyph_6_px_before_the_text() {
         (text.pos.x - icon.right() - 6.0).abs() < 0.5,
         "text is {} px after the glyph",
         text.pos.x - icon.right()
+    );
+}
+
+// ------------------------------------------------------------------------------------------------------ K-5 lists, trees, menus
+
+/// The dark palette the K-5 tests compare against.
+fn dark() -> Theme {
+    Theme::new(Mode::Dark, Accent::default_accent())
+}
+
+/// A list box of three rows, the second one selected when `selected` says so.
+fn draw_list(selected: Option<usize>) -> Harness<'static, Seen> {
+    draw(move |ui, theme, _| {
+        // Three plain rows in a 300 px column
+        ui.set_width(300.0);
+        let items = [
+            ListItem {
+                id: "s-a",
+                label: "Alpha",
+            },
+            ListItem {
+                id: "s-b",
+                label: "Beta",
+            },
+            ListItem {
+                id: "s-c",
+                label: "Gamma",
+            },
+        ];
+        list_box(ui, theme, "s-list", "Items", &items, selected);
+    })
+}
+
+/// Covers: [UI-K-5-01] `.list` (`sharex-design.html:403`): the inset background, a 1 px border, 4 px of padding and rows 1 px apart.
+#[test]
+fn a_list_box_has_the_inset_frame_the_padding_and_the_row_gap() {
+    let harness = draw_list(None);
+    let seen = harness.state();
+    let p = dark().palette();
+    let frame = frames_of(seen, p.border)
+        .first()
+        .copied()
+        .expect("the list frame");
+    assert_eq!(fill_at(seen, frame), p.bg_inset, "frame fill");
+    let (a, b) = (
+        harness.get_by(|n| n.author_id() == Some("s-a")).rect(),
+        harness.get_by(|n| n.author_id() == Some("s-b")).rect(),
+    );
+    // 1 px border + 4 px padding on each side of the rows
+    assert!(
+        (a.left() - frame.left() - 5.0).abs() < 0.5,
+        "rows start {} px inside the frame",
+        a.left() - frame.left()
+    );
+    assert!(
+        (a.top() - frame.top() - 5.0).abs() < 0.5,
+        "first row is {} px under the frame top",
+        a.top() - frame.top()
+    );
+    assert!(
+        (frame.right() - a.right() - 5.0).abs() < 0.5,
+        "rows end {} px before the frame edge",
+        frame.right() - a.right()
+    );
+    // The second row is 1 px under the first
+    assert!(
+        (b.top() - a.bottom() - 1.0).abs() < 0.5,
+        "rows are {} px apart",
+        b.top() - a.bottom()
+    );
+}
+
+/// Covers: [UI-K-5-02] `.li` (`sharex-design.html:404`): rows 34 px high, the label 10 px from the row's left edge in 13 px text.
+#[test]
+fn a_list_row_is_34_px_high_with_10_px_padding() {
+    // Three plain rows, none selected
+    let harness = draw_list(None);
+    let seen = harness.state();
+    let row = harness.get_by(|n| n.author_id() == Some("s-a")).rect();
+    assert!(
+        (row.height() - 34.0).abs() < 0.5,
+        "the row is {} high",
+        row.height()
+    );
+    let label = text_shape(seen, "Alpha");
+    assert!(
+        (label.pos.x - row.left() - 10.0).abs() < 0.5,
+        "label is {} px from the row's edge",
+        label.pos.x - row.left()
+    );
+    assert_eq!(
+        label.galley.job.sections[0].format.font_id.size, 13.0,
+        "label size"
+    );
+}
+
+/// Covers: [UI-K-5-03] `.li.on` (`sharex-design.html:405`): the selected row has the accent-subtle fill and a 3 px accent bar at its left edge, 7 px from the top and the bottom; the label keeps the text colour; a hovered row has the control hover fill.
+#[test]
+fn the_selected_list_row_has_the_tint_and_a_3_px_accent_bar() {
+    let mut harness = draw_list(Some(1));
+    let theme = dark();
+    let p = theme.palette();
+    let row = harness.get_by(|n| n.author_id() == Some("s-b")).rect();
+    let seen = harness.state();
+    assert_eq!(fill_of(seen, row), theme.accent.subtle, "selected row fill");
+    // The bar: 3 px wide at the row's left edge, 7 px short of the top and the bottom
+    let bar = seen
+        .shapes
+        .iter()
+        .find_map(|s| {
+            // A filled rectangle in the accent that is 3 px wide
+            if let Shape::Rect(r) = s {
+                return (r.fill == theme.accent.start && (r.rect.width() - 3.0).abs() < 0.1)
+                    .then_some(r.rect);
+            }
+            None
+        })
+        .expect("the accent bar");
+    assert!(
+        (bar.left() - row.left()).abs() < 0.5,
+        "bar x {}",
+        bar.left() - row.left()
+    );
+    assert!(
+        (bar.top() - row.top() - 7.0).abs() < 0.5 && (row.bottom() - bar.bottom() - 7.0).abs() < 0.5,
+        "bar spans {} to {}",
+        bar.top() - row.top(),
+        row.bottom() - bar.bottom()
+    );
+    assert_eq!(
+        text_shape(seen, "Beta").galley.job.sections[0].format.color,
+        p.text,
+        "selected label colour"
+    );
+    // A pointer over another row paints the control hover fill
+    let other = harness.get_by(|n| n.author_id() == Some("s-c")).rect();
+    harness.hover_at(other.center());
+    harness.run();
+    assert_eq!(
+        fill_of(harness.state(), other),
+        p.control_hover,
+        "hovered row fill"
+    );
+}
+
+/// Covers: [UI-K-5-04] `.tree .ti.child::before` (`sharex-design.html:413`): a child row is 22 px in from its parent and has a 1 px line in the border colour 12 px left of it, as high as the row.
+#[test]
+fn a_tree_child_row_has_the_vertical_guide_line() {
+    let harness = draw(|ui, theme, _| {
+        // One page with one child
+        let mut page = TreeNode::leaf("page", "Page");
+        page.children = vec![TreeNode::leaf("child", "Child")];
+        tree(ui, theme, "s-tree", "Pages", &[page], None);
+    });
+    let seen = harness.state();
+    let border = dark().palette().border;
+    let child = harness.get_by(|n| n.author_id() == Some("child")).rect();
+    let parent = harness.get_by(|n| n.author_id() == Some("page")).rect();
+    assert!(
+        (child.left() - parent.left() - 22.0).abs() < 0.5,
+        "child is {} px in",
+        child.left() - parent.left()
+    );
+    // The line: a thin rectangle or segment at x = child left - 12
+    let line = seen.shapes.iter().any(|s| {
+        // A 1 px wide filled rectangle in the border colour
+        if let Shape::Rect(r) = s {
+            return r.fill == border
+                && (r.rect.width() - 1.0).abs() < 0.1
+                && (r.rect.left() - (child.left() - 12.0)).abs() < 0.6
+                && (r.rect.height() - child.height()).abs() < 0.6;
+        }
+        // Or a 1 px stroke
+        if let Shape::LineSegment { points, stroke } = s {
+            return stroke.color == border
+                && stroke.width == 1.0
+                && (points[0].x - (child.left() - 12.0)).abs() < 1.0
+                && (points[0].y - points[1].y).abs() >= child.height() - 0.6;
+        }
+        false
+    });
+    assert!(line, "no guide line 12 px left of the child row");
+}
+
+/// Covers: [UI-K-5-05] `.menu .mi` (`sharex-design.html:418-420`): menu rows are 30 px high with the label 10 px from the edge; the hovered row has the accent gradient and its label the accent ink.
+#[test]
+fn a_menu_row_is_30_px_high_and_the_hovered_row_has_the_accent_gradient() {
+    let mut harness = draw(|ui, theme, _| {
+        // Two plain commands
+        ui.set_width(220.0);
+        let item = |id, label| {
+            MenuEntry::Item(MenuItem {
+                id,
+                label,
+                icon: None,
+                shortcut: None,
+                kind: MenuKind::Normal,
+                enabled: true,
+            })
+        };
+        menu_list(
+            ui,
+            theme,
+            "s-menu",
+            &[item("s-m1", "Copy"), item("s-m2", "Paste")],
+        );
+    });
+    let row = harness.get_by(|n| n.author_id() == Some("s-m1")).rect();
+    assert!(
+        (row.height() - 30.0).abs() < 0.5,
+        "the row is {} high",
+        row.height()
+    );
+    let label = text_shape(harness.state(), "Copy");
+    assert!(
+        (label.pos.x - row.left() - 10.0).abs() < 0.5,
+        "label is {} px from the edge",
+        label.pos.x - row.left()
+    );
+    // Under the pointer: a gradient mesh over the row and the accent ink on the label
+    let hovered = harness.get_by(|n| n.author_id() == Some("s-m2")).rect();
+    harness.hover_at(hovered.center());
+    harness.run();
+    let seen = harness.state();
+    let mesh = seen.shapes.iter().any(|s| matches!(s, Shape::Mesh(m) if m.calc_bounds().intersects(hovered) && m.calc_bounds().height() >= hovered.height() - 1.0));
+    assert!(mesh, "no gradient mesh over the hovered row");
+    assert_eq!(
+        text_shape(seen, "Paste").galley.job.sections[0].format.color,
+        dark().accent.foreground,
+        "hovered label colour"
     );
 }

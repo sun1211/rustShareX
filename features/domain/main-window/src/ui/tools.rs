@@ -18,8 +18,10 @@ use sx_ui_kit::widgets::{ButtonVariant, ToggleKind, button, toggle};
 
 /// Width of the flyout.
 const FLYOUT_W: f32 = 640.0;
-/// Height of one tool row.
-const TOOL_ROW_H: f32 = 36.0;
+/// Height of one tool row (`.tool-btn` is 34 px).
+const TOOL_ROW_H: f32 = 34.0;
+/// Space between two tool rows (`gap: 2px`), so the rows are 36 px apart.
+const TOOL_ROW_GAP: f32 = 2.0;
 /// Space between the flyout and the window edges.
 pub(super) const EDGE: f32 = 8.0;
 /// Left space of a tool row before its icon.
@@ -202,15 +204,20 @@ fn render_tool_category(
         })
         .collect();
     // Two columns: the tools fill row by row
-    for pair in tools.chunks(2) {
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 0.0;
-            // Visit each entry for render tool category
-            for tool in pair {
-                render_tool(ui, d, tool, editing, picked, out);
-            }
-        });
-    }
+    ui.scope(|ui| {
+        // The rows of the grid are 2 px apart
+        ui.spacing_mut().item_spacing.y = TOOL_ROW_GAP;
+        // One grid row per pair of tools
+        for pair in tools.chunks(2) {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 0.0;
+                // Visit each entry for render tool category
+                for tool in pair {
+                    render_tool(ui, d, tool, editing, picked, out);
+                }
+            });
+        }
+    });
     ui.add_space(SPACE_8);
 }
 

@@ -535,6 +535,30 @@ the capsule now paints the accent gradient). `card_action.rs`: icon `ICON_LG`, t
 - NOT VERIFIED: the effect on real windows. The heading and capsule changes reach `s-dest-*` / `s-fx-*` / `s-tool-*` screens through the existing callers, but no `cargo xtask parity` run was made after K-4; `banner`, `drop_zone`, `kv_grid`, `status_bar_icon`, `capsule_icon` are
   used by no screen yet (S-04..S-11).
 
+### K-5 · Lists, trees, menus, Tools flyout
+
+**Criteria (`sharex-design.html` L403-405, L411-413, L418-420)**: `.list` inset colour, 1 px border, 6 px corners, 4 px padding, rows 1 px apart; `.li` 34 px high, label 10 px from the edge, 5 px corners; `.li.on` accent tint + 3 px accent bar (left 0, 7 px from top and bottom, 2 px corners),
+label keeps the text colour, hover = control hover fill; `.tree .ti.child` 22 px in with a 1 px border-colour line 12 px left of the row, selected = accent text + tint; `.menu .mi` 30 px high, hover = accent gradient with the accent ink and glyph;
+`.tool-btn` 34 px with a 2 px gap = 36 px pitch.
+
+**What changed**: `look.rs` `RowLook` gets `gradient`, `icon`, `bar`; new `RowKind` (Popup, List, Tree, Menu) and `get_css_row_look` (the select popup keeps `get_row_look`); `collections.rs` `RowSpec.kind`, the inset frame
+`render_list_frame`, `render_row_bar`, `render_tree_guide`, row padding / gap / radius per kind, menu rows 30 px with 1 px between; `features/domain/main-window/src/ui/tools.rs` rows 34 px with a 2 px gap.
+
+| id | red | green |
+|---|---|---|
+| UI-K-5-01 list frame | `the list frame` not found (`logs/K-5-red-01.txt`: 5 red: `the row is 28 high`, `selected row fill #00000000`, `no guide line`, no frame) | 5 passed (`logs/K-5-green-01.txt`) |
+| UI-K-5-02 row 34 px, 10 px padding | `the row is 28 high` | same |
+| UI-K-5-03 selected tint + 3 px bar, hover fill | `selected row fill` transparent | same |
+| UI-K-5-04 tree child guide line | `no guide line 12 px left of the child row` | same |
+| UI-K-5-05 menu row 30 px, gradient on hover | `the row is 28 high` | same |
+| UI-K-5-06 Tools flyout pitch 36 | `row pitch left: 39.0 right: 36.0` (`logs/K-5-red-02.txt`) | `logs/K-5-green-02.txt` |
+- Break-it check: list row 34 -> 32, menu row 30 -> 28, bar offset 7 -> 5, guide x 12 -> 10 give 4 red (`logs/K-5-mutation-01.txt`); restored.
+- Crates that draw these rows (`logs/K-5-run-01.txt`): kit 223, shell 133, main-window 59, settings 107, actions-toolbar 19, editor 169, effects 12, history 83, remote-storage 30, tasks 262, tools-screen 113, tray 15, upload 81, workflows 64 passed, 0 failed.
+  Clippy `-D warnings` (kit, main-window), fmt and `cargo xtask comments` clean.
+- Changed behaviour stated: a selected list row no longer reads in the accent (old `.li.on` keeps the text colour; the tint and bar mark it); a hovered list row uses the control hover fill, not the accent tint. No existing test asserted the old look.
+- Not done: tab strip and `.navrail .ni` 31 px (the plan names them in the task but gives no test id); the flyout's 44 px of the first Rust build was an estimate in the plan, the measured pitch before the change was 39 px (`logs/K-5-red-02.txt`).
+- NOT VERIFIED: real windows after K-5 (no `cargo xtask parity` run since).
+
 ### S-01 · `s-dest-03` Send email and `s-dest-04` YouTube video options
 
 **Criteria (`option-windows.tsx`, old pictures 620 x 480 and 600 x 460)**: head = tile (mail / play, accent) + "Send email" / "YouTube video options";
