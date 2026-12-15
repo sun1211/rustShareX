@@ -2346,70 +2346,70 @@ pictures against the Electron baselines; the result per state is in `target/pari
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| every opened id is an electron state | | | pass | not run | not run | 2026-12-14 |
-| s cap 01 | | | pass | not run | not run | 2026-12-14 |
-| s cap 03 | | | pass | not run | not run | 2026-12-14 |
-| s cap 05 | | | pass | not run | not run | 2026-12-14 |
-| s com 06 | | | pass | not run | not run | 2026-12-14 |
-| s cu 01 | | | pass | not run | not run | 2026-12-14 |
-| s dest 01 | | | pass | not run | not run | 2026-12-14 |
-| s ed 01 | | | fail | not run | not run | 2026-12-14 |
-| s pin 01 | | | pass | not run | not run | 2026-12-14 |
-| s pipe 01 | | | pass | not run | not run | 2026-12-14 |
-| s pipe 02 | | | pass | not run | not run | 2026-12-14 |
-| s pipe 03 | | | pass | not run | not run | 2026-12-14 |
-| s set 01 | | | pass | not run | not run | 2026-12-14 |
-| s set 01 advanced | | | pass | not run | not run | 2026-12-14 |
-| s set 01 checklist | | | pass | not run | not run | 2026-12-14 |
-| s set 01 clipboard formats | | | pass | not run | not run | 2026-12-14 |
-| s set 01 history | | | pass | not run | not run | 2026-12-14 |
-| s set 01 integration | | | pass | not run | not run | 2026-12-14 |
-| s set 01 main window | | | pass | not run | not run | 2026-12-14 |
-| s set 01 paths | | | pass | not run | not run | 2026-12-14 |
-| s set 01 print | | | pass | not run | not run | 2026-12-14 |
-| s set 01 proxy | | | pass | not run | not run | 2026-12-14 |
-| s set 01 settings | | | pass | not run | not run | 2026-12-14 |
-| s set 01 theme | | | pass | not run | not run | 2026-12-14 |
-| s set 01 upload | | | pass | not run | not run | 2026-12-14 |
-| s set 02 actions | | | pass | not run | not run | 2026-12-14 |
-| s set 02 advanced | | | pass | not run | not run | 2026-12-14 |
-| s set 02 capture | | | pass | not run | not run | 2026-12-14 |
-| s set 02 capture ocr | | | pass | not run | not run | 2026-12-14 |
-| s set 02 capture region | | | pass | not run | not run | 2026-12-14 |
-| s set 02 capture screen recorder | | | pass | not run | not run | 2026-12-14 |
-| s set 02 defaults | | | pass | not run | not run | 2026-12-14 |
-| s set 02 general | | | pass | not run | not run | 2026-12-14 |
-| s set 02 general notifications | | | pass | not run | not run | 2026-12-14 |
-| s set 02 image | | | pass | not run | not run | 2026-12-14 |
-| s set 02 image effects | | | pass | not run | not run | 2026-12-14 |
-| s set 02 image thumbnail | | | pass | not run | not run | 2026-12-14 |
-| s set 02 tools | | | pass | not run | not run | 2026-12-14 |
-| s set 02 tools image editor | | | pass | not run | not run | 2026-12-14 |
-| s set 02 tools mouse highlighter | | | pass | not run | not run | 2026-12-14 |
-| s set 02 upload | | | pass | not run | not run | 2026-12-14 |
-| s set 02 upload clipboard | | | pass | not run | not run | 2026-12-14 |
-| s set 02 upload file naming | | | pass | not run | not run | 2026-12-14 |
-| s set 02 upload filters | | | pass | not run | not run | 2026-12-14 |
-| s set 02 watch folders | | | pass | not run | not run | 2026-12-14 |
-| s shell 01 | | | pass | not run | not run | 2026-12-14 |
-| s shell 06 | | | pass | not run | not run | 2026-12-14 |
-| s shell 09 | | | pass | not run | not run | 2026-12-14 |
-| s tool 01 | | | pass | not run | not run | 2026-12-14 |
-| s tool 02 | | | pass | not run | not run | 2026-12-14 |
-| s tool 03 | | | pass | not run | not run | 2026-12-14 |
-| s tool 04 | | | pass | not run | not run | 2026-12-14 |
-| s tool 05 | | | pass | not run | not run | 2026-12-14 |
-| s tool 06 | | | pass | not run | not run | 2026-12-14 |
-| s tool 07 | | | pass | not run | not run | 2026-12-14 |
-| s tool 08 | | | pass | not run | not run | 2026-12-14 |
-| s tool 09 | | | pass | not run | not run | 2026-12-14 |
-| s tool 11 | | | pass | not run | not run | 2026-12-14 |
-| s tool 12 | | | pass | not run | not run | 2026-12-14 |
-| s tool 19 | | | pass | not run | not run | 2026-12-14 |
-| s tool 20 | | | pass | not run | not run | 2026-12-14 |
-| s tool 24 | | | pass | not run | not run | 2026-12-14 |
-| s tool 25 | | | pass | not run | not run | 2026-12-14 |
-| s tool 28 | | | pass | not run | not run | 2026-12-14 |
-| s upl 04 | | | pass | not run | not run | 2026-12-14 |
-| s hist 01 | | | pass | not run | not run | 2026-12-14 |
-| s hist 02 | | | pass | not run | not run | 2026-12-14 |
+| every opened id is an electron state | | | pass | not run | not run | 2026-12-15 |
+| s cap 01 | | | pass | not run | not run | 2026-12-15 |
+| s cap 03 | | | pass | not run | not run | 2026-12-15 |
+| s cap 05 | | | pass | not run | not run | 2026-12-15 |
+| s com 06 | | | pass | not run | not run | 2026-12-15 |
+| s cu 01 | | | pass | not run | not run | 2026-12-15 |
+| s dest 01 | | | pass | not run | not run | 2026-12-15 |
+| s ed 01 | | | pass | not run | not run | 2026-12-15 |
+| s pin 01 | | | pass | not run | not run | 2026-12-15 |
+| s pipe 01 | | | pass | not run | not run | 2026-12-15 |
+| s pipe 02 | | | pass | not run | not run | 2026-12-15 |
+| s pipe 03 | | | pass | not run | not run | 2026-12-15 |
+| s set 01 | | | pass | not run | not run | 2026-12-15 |
+| s set 01 advanced | | | pass | not run | not run | 2026-12-15 |
+| s set 01 checklist | | | pass | not run | not run | 2026-12-15 |
+| s set 01 clipboard formats | | | pass | not run | not run | 2026-12-15 |
+| s set 01 history | | | pass | not run | not run | 2026-12-15 |
+| s set 01 integration | | | pass | not run | not run | 2026-12-15 |
+| s set 01 main window | | | pass | not run | not run | 2026-12-15 |
+| s set 01 paths | | | pass | not run | not run | 2026-12-15 |
+| s set 01 print | | | pass | not run | not run | 2026-12-15 |
+| s set 01 proxy | | | pass | not run | not run | 2026-12-15 |
+| s set 01 settings | | | pass | not run | not run | 2026-12-15 |
+| s set 01 theme | | | pass | not run | not run | 2026-12-15 |
+| s set 01 upload | | | pass | not run | not run | 2026-12-15 |
+| s set 02 actions | | | pass | not run | not run | 2026-12-15 |
+| s set 02 advanced | | | pass | not run | not run | 2026-12-15 |
+| s set 02 capture | | | pass | not run | not run | 2026-12-15 |
+| s set 02 capture ocr | | | pass | not run | not run | 2026-12-15 |
+| s set 02 capture region | | | pass | not run | not run | 2026-12-15 |
+| s set 02 capture screen recorder | | | pass | not run | not run | 2026-12-15 |
+| s set 02 defaults | | | pass | not run | not run | 2026-12-15 |
+| s set 02 general | | | pass | not run | not run | 2026-12-15 |
+| s set 02 general notifications | | | pass | not run | not run | 2026-12-15 |
+| s set 02 image | | | pass | not run | not run | 2026-12-15 |
+| s set 02 image effects | | | pass | not run | not run | 2026-12-15 |
+| s set 02 image thumbnail | | | pass | not run | not run | 2026-12-15 |
+| s set 02 tools | | | pass | not run | not run | 2026-12-15 |
+| s set 02 tools image editor | | | pass | not run | not run | 2026-12-15 |
+| s set 02 tools mouse highlighter | | | pass | not run | not run | 2026-12-15 |
+| s set 02 upload | | | pass | not run | not run | 2026-12-15 |
+| s set 02 upload clipboard | | | pass | not run | not run | 2026-12-15 |
+| s set 02 upload file naming | | | pass | not run | not run | 2026-12-15 |
+| s set 02 upload filters | | | pass | not run | not run | 2026-12-15 |
+| s set 02 watch folders | | | pass | not run | not run | 2026-12-15 |
+| s shell 01 | | | pass | not run | not run | 2026-12-15 |
+| s shell 06 | | | pass | not run | not run | 2026-12-15 |
+| s shell 09 | | | pass | not run | not run | 2026-12-15 |
+| s tool 01 | | | pass | not run | not run | 2026-12-15 |
+| s tool 02 | | | pass | not run | not run | 2026-12-15 |
+| s tool 03 | | | pass | not run | not run | 2026-12-15 |
+| s tool 04 | | | pass | not run | not run | 2026-12-15 |
+| s tool 05 | | | pass | not run | not run | 2026-12-15 |
+| s tool 06 | | | pass | not run | not run | 2026-12-15 |
+| s tool 07 | | | pass | not run | not run | 2026-12-15 |
+| s tool 08 | | | pass | not run | not run | 2026-12-15 |
+| s tool 09 | | | pass | not run | not run | 2026-12-15 |
+| s tool 11 | | | pass | not run | not run | 2026-12-15 |
+| s tool 12 | | | pass | not run | not run | 2026-12-15 |
+| s tool 19 | | | pass | not run | not run | 2026-12-15 |
+| s tool 20 | | | pass | not run | not run | 2026-12-15 |
+| s tool 24 | | | pass | not run | not run | 2026-12-15 |
+| s tool 25 | | | pass | not run | not run | 2026-12-15 |
+| s tool 28 | | | pass | not run | not run | 2026-12-15 |
+| s upl 04 | | | pass | not run | not run | 2026-12-15 |
+| s hist 01 | | | pass | not run | not run | 2026-12-15 |
+| s hist 02 | | | pass | not run | not run | 2026-12-15 |
