@@ -133,6 +133,14 @@ fn open_job(s: &mut Session, job: &str, viewport: &str) -> Result<Shot, String> 
     Ok(Shot::window(viewport))
 }
 
+/// The window of `shot` resized to the size the old picture was taken at (decision D1: the default size stays the `$TS` default
+/// and the harness resizes before the shot; the old harness did the same). The window lays out again before it is photographed.
+fn at_size(s: &mut Session, shot: Shot, (width, height): (f64, f64)) -> Result<Shot, String> {
+    resize(&mut s.client, &shot.viewport, width, height)?;
+    wait_drawn(s, &shot.viewport)?;
+    Ok(shot)
+}
+
 /// The main window as it starts: the empty hotkey state.
 fn open_main(s: &mut Session) -> Result<Shot, String> {
     wait_drawn(s, "main")?;
@@ -642,14 +650,26 @@ states! {
     (s_set_02_upload, "s-set-02-upload", Plain, |s| open_workflow_task_page(s, "upload")),
     (s_set_02_watch_folders, "s-set-02-watch-folders", Plain, |s| open_task_page(s, "watch-folders")),
     (s_set_02_defaults, "s-set-02-defaults", Plain, |s| open_task_page(s, "general")),
-    (s_dest_01, "s-dest-01", Mock, |s| open_destination_page(s, "imgur")),
+    (s_dest_01, "s-dest-01", Mock, |s| {
+        let shot = open_destination_page(s, "imgur")?;
+        // The old picture is 1000 x 700 (the `$TS` default is 1100 x 760)
+        at_size(s, shot, (1000.0, 700.0))
+    }),
     (s_dest_02, "s-dest-02", Plain, open_oauth_listener),
     (s_dest_07, "s-dest-07", Plain, open_remote_listing),
     (s_dest_05, "s-dest-05", Mock, open_response_window),
     (s_fx_01, "s-fx-01", Plain, open_effects_window),
     (s_ed_07a, "s-ed-07a", Mock, open_editor_alpha_dialog),
-    (s_new_03, "s-new-03", Plain, open_import_wizard),
-    (s_new_04, "s-new-04", Plain, open_import_report),
+    (s_new_03, "s-new-03", Plain, |s| {
+        let shot = open_import_wizard(s)?;
+        // The old picture is the 560 x 464 card of the wizard (`$TS` shows it inside the settings window)
+        at_size(s, shot, (560.0, 464.0))
+    }),
+    (s_new_04, "s-new-04", Plain, |s| {
+        let shot = open_import_report(s)?;
+        // The old picture is the 560 x 648 card of the report
+        at_size(s, shot, (560.0, 648.0))
+    }),
     (s_tool_21, "s-tool-21", Plain, open_directory_indexer),
     (s_cap_01, "s-cap-01", Overlay, open_region_overlay),
     (s_pipe_01, "s-pipe-01", Mock, |s| open_capture_dialog(s, ("SaveImageToFile, ShowAfterCaptureWindow", "CopyURLToClipboard"), "after-capture", "s-pipe-after-continue")),
@@ -673,10 +693,22 @@ states! {
     (s_upl_04, "s-upl-04", Plain, |s| open_job(s, "UploadText", "text-upload")),
     (s_com_06, "s-com-06", Plain, |s| open_job(s, "ColorPicker", "color-picker")),
     (s_pin_01, "s-pin-01", Plain, |s| open_job(s, "PinToScreen", "pin-startup")),
-    (s_cap_03, "s-cap-03", Plain, |s| open_job(s, "ScrollingCapture", "scrolling-capture")),
-    (s_cap_05, "s-cap-05", Plain, |s| open_job(s, "AutoCapture", "auto-capture")),
+    (s_cap_03, "s-cap-03", Plain, |s| {
+        let shot = open_job(s, "ScrollingCapture", "scrolling-capture")?;
+        // The old picture is 900 x 618 (the `$TS` default is 900 x 650)
+        at_size(s, shot, (900.0, 618.0))
+    }),
+    (s_cap_05, "s-cap-05", Plain, |s| {
+        let shot = open_job(s, "AutoCapture", "auto-capture")?;
+        // The old picture is 460 x 498 (the `$TS` default is 460 x 530)
+        at_size(s, shot, (460.0, 498.0))
+    }),
     (s_tool_24, "s-tool-24", Overlay, |s| open_job(s, "Ruler", "ruler")),
-    (s_cu_01, "s-cu-01", Plain, open_custom_uploaders),
+    (s_cu_01, "s-cu-01", Plain, |s| {
+        let shot = open_custom_uploaders(s)?;
+        // The old picture is 1000 x 700 (the `$TS` default is 1120 x 760)
+        at_size(s, shot, (1000.0, 700.0))
+    }),
     (s_ed_01, "s-ed-01", Mock, open_editor_rectangle),
     (s_hist_01, "s-hist-01", Plain, |s| open_history(s, false)),
     (s_hist_02, "s-hist-02", Plain, |s| open_history(s, true)),

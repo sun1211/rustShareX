@@ -573,3 +573,28 @@ fn the_update_message_opens_400_wide() {
 fn the_downloader_opens_560_by_310() {
     assert_size(ViewportKind::Downloader, (560, 310));
 }
+
+/// Covers: [UI-P-4-01] The windows whose Rust size differed from the old picture open at the `$TS` default, width and height
+/// (the old pictures are the `$TS` windows at their default; the values are read from the pinned `$TS` sources, not from
+/// the Rust table): `index.ts:951` print options 470 × 420, `index.ts:204` onboarding 640 × 560, `pin-windows.ts:73` pin
+/// startup 560 × 360, `video-tools-windows.ts` image splitter 680 × 520, color picker 790 × 600, mouse highlighter 620 × 820,
+/// borderless window 580 × 520, OCR language packs 620 × 560, and `dialogs.ts` file-exists 580 × 540.
+#[test]
+fn ui_p_4_01_the_windows_open_at_the_ts_default_size() {
+    // Each kind with the size its `$TS` window is created with
+    let table = [
+        (ViewportKind::PrintOptions, (470, 420)),
+        (ViewportKind::Onboarding, (640, 560)),
+        (ViewportKind::PinStartup, (560, 360)),
+        (ViewportKind::ImageSplitter, (680, 520)),
+        (ViewportKind::ColorPicker, (790, 600)),
+        (ViewportKind::MouseHighlighter, (620, 820)),
+        (ViewportKind::BorderlessWindow, (580, 520)),
+        (ViewportKind::OcrPacks, (620, 560)),
+        (ViewportKind::FileExists, (580, 540)),
+    ];
+    // The window the shell asks the OS for, not the table row, is what is compared
+    for (kind, size) in table {
+        assert_size(kind, size);
+    }
+}

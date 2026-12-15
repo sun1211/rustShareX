@@ -164,3 +164,40 @@ Tests: `ui_p_3_01..05` in `layout_parity.rs`. All five green together: `logs/P-3
 **Verdict: PARTIAL.** 12 of the 18 table rows have an opener that reaches the old state; 1 BLOCKED (decision needed); 5 not started
 (`s-ed-02`, `s-com-05`, `s-new-06`, `s-rec-03`, the element states) because they depend on F-1, F-11 or the P-5 hooks; the digits hook is a separate P-5 item. **NOT VERIFIED**: the pictures were compared by eye (old | Rust composites
 in the scratchpad) for each new state; the measured verdicts come with the full `cargo xtask parity` run at the end.
+
+---
+
+## P-4 · Window sizes (groups A, B, C)
+
+**Criteria (plan P-4)**: group A: `kinds.rs` opens each window at the `$TS` default, asserted by the size-table test with the `$TS`
+value (not the Rust value); group B: Rust keeps the `$TS` default and the harness resizes before the shot (D1); group C: D1 says the
+same.
+
+**Evidence that the `$TS` numbers are the ones I used** (read from the pinned source `git show 6f1119d1:…`): print options 470×420
+(`index.ts:951`), onboarding 640×560 (`index.ts:204`), pin startup 560×360 (`pin-windows.ts:73`), image splitter 680×520, color
+picker 790×600, mouse highlighter 620×820, borderless window 580×520, OCR language packs 620×560 (all `video-tools-windows.ts`),
+file-exists 580×540 (`dialogs.ts:99`).
+
+**Group A** (`crates/shell/src/kinds.rs`): nine kinds changed. Test `ui_p_4_01_the_windows_open_at_the_ts_default_size`
+(`crates/shell/tests/window_sizes.rs`): red first `print-options: default size left: Some((470.0, 360.0)) right: Some((470.0, 420.0))`
+(`logs/P-4-red-01.txt`), green after the change; all of `sx-shell` green (`logs/P-4-green-shell.txt`: 121 tests in 7 files, 61 of them in `window_sizes.rs`). No other test or
+e2e case depended on the old sizes (grep).
+- **Two rows of group A are NOT done here, on purpose**: the select dialog (`s-com-05`, `parser-select` 300×238 -> 480×360) and the
+  FFmpeg-missing prompt (`s-new-06`, `downloader` 560×310 -> a new kind `ffmpeg-missing` 520×320) need a new window kind and its
+  view, so they belong to F-1 and S-11, not to a size edit.
+- The OCR language packs window (`s-new-09`) was listed under group C "not settled"; the `$TS` default is 620×560 = the old picture, so
+  it is settled and I changed it with group A.
+- Mouse highlighter is now 620×820 as in `$TS`; the window has no form yet (F-10), so it has empty space until F-10.
+
+**Groups B and C** (`layout_parity.rs` `at_size`, called by the states): scrolling capture 900×618, auto capture 460×498,
+destination settings 1000×700, custom uploaders 1000×700, import wizard 560×464, import report 560×648. Evidence: the Rust
+picture size equals the old one for all ten states, both themes: `cargo xtask parity --ids …` printed `20 size ok, layout
+differs` (`logs/P-4-parity-ids.txt`).
+- **Not done (stay with their S-step)**: toast 400×68 and OAuth listener 500×196 are design changes (K-1/K-6, not a resize);
+  recording bar and setup bar and the actions strip: their old pictures are content-sized transparent windows, no resize would be
+  honest; quick-task menu: content-sized; quick-task editor (`s-shell-13`) has no opener yet.
+- **Wide windows on this machine**: the display now is one 1080×1920 screen, so windows wider than 1080 (history 1300, tool
+  windows 1180/1220, …) are clamped by macOS and cannot match the old width here. **NOT VERIFIED** until a 2560×1440 display is
+  back. Command: `cargo xtask e2e --suite layout_parity && cargo xtask parity`.
+
+**Verdict: PARTIAL.** Group A: 9 of 11 rows DONE (2 moved to F-1 / S-11 with the reason above). Group B/C: 6 resizes DONE, 5 listed with a reason.

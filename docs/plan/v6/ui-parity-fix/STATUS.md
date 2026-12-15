@@ -14,7 +14,7 @@ Logs of the real command output are in `logs/`. Before/after side-by-side pictur
 | P-1 reference folder + scale from the capture | DONE | `REPORT.md` §P-1, `logs/P-1-*.txt`. NOT VERIFIED: a 2x display; `trace --card` checks 0 ids |
 | P-2 reliable window pictures, element crops (D7) | PARTIAL | mechanism DONE (`REPORT.md` §P-2, `logs/P-2-*.txt`). Open: pictures of the 18 element + 5 not-captured states need P-3 openers and P-5 hooks. Display is now 1 x 1080x1920: wide-window sizes NOT VERIFIED |
 | P-3 same state as the old picture (openers) | PARTIAL | 12 of 18 rows DONE, `s-set-01-theme` BLOCKED (owner decision), 5 rows wait for F-1/F-11/P-5 (`REPORT.md` §P-3) |
-| P-4 window sizes (groups A, B, C) | NOT STARTED | |
+| P-4 window sizes (groups A, B, C) | PARTIAL | group A 9 of 11 DONE (select dialog -> F-1, ffmpeg-missing -> S-11); group B/C 6 resizes DONE; wide windows NOT VERIFIED on a 1080x1920 display (`REPORT.md` §P-4) |
 | P-5 hooks to reach states | NOT STARTED | |
 | K-1 window dialog frame | NOT STARTED | |
 | K-2 buttons | NOT STARTED | |
