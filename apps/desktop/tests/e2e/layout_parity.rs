@@ -306,6 +306,45 @@ fn open_manual_upload(
     Ok(Shot::window(viewport))
 }
 
+/// The file-exists window of the old picture (S-PIPE-04): `shot.png` is taken, a second capture asks, and the name field holds "shot (copy)".
+fn open_file_exists(s: &mut Session) -> Result<Shot, String> {
+    // The old picture shows a short path; a temporary folder of the session is too long for the chip's one line, so the files go to a short one
+    let folder = PathBuf::from("/tmp/sx-p04");
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+    // 1. The first capture writes shot.png
+    sx_e2e_client::pipeline::configure_pipeline(&mut s.client, &folder, &json!({}))?;
+    sx_e2e_client::pipeline::capture_with(&mut s.client, "SaveImageToFile")?;
+    // 2. The second collides and the task asks how to save
+    sx_e2e_client::pipeline::configure_pipeline(
+        &mut s.client,
+        &folder,
+        &json!({ "fileExistAction": "Ask" }),
+    )?;
+    sx_e2e_client::pipeline::start_capture(&mut s.client, "SaveImageToFile")?;
+    wait_for_dialog(&mut s.client, "file-exists", "s-pipe-exists-cancel")?;
+    // 3. The name of the old picture: focus the field, select its text, type over it
+    s.client.call(
+        "ui.clickId",
+        json!({ "viewport": "file-exists", "id": "s-pipe-exists-name" }),
+    )?;
+    s.client.call(
+        "ui.key",
+        json!({ "viewport": "file-exists", "key": "A", "modifiers": ["command"] }),
+    )?;
+    s.client.call(
+        "ui.text",
+        json!({ "viewport": "file-exists", "text": "shot (copy)" }),
+    )?;
+    // 4. The old picture has no focus ring on the field: a click on the path chip takes the focus away
+    s.client.call(
+        "ui.clickId",
+        json!({ "viewport": "file-exists", "id": "s-pipe-exists-path" }),
+    )?;
+    wait_drawn(s, "file-exists")?;
+    Ok(Shot::window("file-exists"))
+}
+
 /// The message box of the old picture (S-COM-01): "Do you want to add this custom uploader?" with Yes, No and Cancel.
 fn open_message_box(s: &mut Session) -> Result<Shot, String> {
     let payload = json!({
@@ -819,6 +858,7 @@ states! {
     (s_tool_28, "s-tool-28", Plain, |s| open_job(s, "NetworkMonitor", "network-monitor")),
     (s_tool_01, "s-tool-01", Plain, |s| open_job(s, "ImageCombiner", "image-combiner")),
     (s_upl_04, "s-upl-04", Plain, |s| open_job(s, "UploadText", "text-upload")),
+    (s_pipe_04, "s-pipe-04", Mock, open_file_exists),
     (s_upl_01, "s-upl-01", Mock, |s| {
         open_manual_upload(s, "hello clipboard", ("ClipboardUploadWithContentViewer", "clipboard-upload", "s-upl-clipboard-upload"))
     }),

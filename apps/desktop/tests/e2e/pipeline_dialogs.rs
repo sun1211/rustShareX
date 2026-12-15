@@ -112,7 +112,11 @@ fn fixed_topmost_window_header_existing_path_name_field_and_the_four_cards_with_
         let tree = ask_again(s)?;
         let texts = texts_in(&tree);
         // The header and the existing path
-        assert!(texts.iter().any(|t| t == "The file already exists"), "{texts:?}");
+        // The heading of the old window (`dialog.fileExists.heading`)
+        assert!(
+            texts.iter().any(|t| t == "A file with this name already exists"),
+            "{texts:?}"
+        );
         assert!(
             texts.iter().any(|t| t.ends_with("Screenshots/shot.png")),
             "{texts:?}"

@@ -577,4 +577,40 @@ windows) ending at x = 600. The Image / Files / Empty previews of the clipboard 
 **Measured** (`cargo xtask parity --ids s-upl-01,s-upl-02,s-upl-03,s-upl-04`, `logs/parity-12.txt`): all three `size ok, layout ok` in both themes (before: `layout differs`, `logs/parity-10.txt`); `s-upl-04` stays `close` (the old
 textarea's resize grip at x 650..657 is not drawn by the growing text area; the plan keeps `s-upl-04` as it is). Pictures: `evidence/s-upl-0{1,2,3}.{dark,light}.jpg`.
 
-**Verdict: S-01 PARTIAL (12 of the 17 ids rebuilt: `s-com-01..05`, `s-dest-03/04/06`, `s-new-10`, `s-upl-01/02/03`; 4 NOT STARTED: `s-pipe-04/05/06`, `s-new-06`; `s-upl-04` stays as it is). PASS: UI-S-01-00..11, UI-K-1-10/-11, UI-K-3-00..04; `s-com-02`, `s-dest-04`, `s-dest-06` and `s-com-04` (light) layout ok, `s-dest-03` dark ok / light close, `s-com-03` and `s-com-05` close, `s-com-01`, `s-com-04` (dark) and `s-new-10` differ by text width.**
+### S-01 · `s-pipe-04` file exists (with K-2 big action button and K-3 mono field)
+
+**Criteria (`file-exists.tsx`, old picture 580 x 540)**: head = amber warning tile + "A file with this name already exists" + "Choose a new file name or select how ShareX should continue.";
+path chip (20, 80) 540 x 40 (file icon + path in mono, `word-break: break-all`); label "New file name" at y 134 over the mono field (20, 158) 540 x 34; four big action rows 540 x 62 at y 206 / 276 / 346 / 416
+(8 px apart): *Use new name* (pencil, accent fill, key cap `Enter`), *Overwrite* (file), *Use unique name* (copy-plus), *Cancel* (x, "Do not save", key cap `Esc`); no footer.
+Each row has the 32 px tile 17 px from the left and 15 px from the top, the 14 px / 600 title over the 12 px mono file name, 63 px from the left.
+
+**What changed**
+- `crates/ui-kit/src/widgets/buttons.rs`: new `big_button` / `BigButtonSpec` (`.btn.big.block`): 62 px card (14 px padding, 1 px border), tile 32 px (accent subtle fill, or white 22 % on the accent card), title and mono line as labels
+  (they show in the accessibility tree), key cap 17 px from the right edge; reuses `look::get_button_look` and `gradient::render_fill`.
+- `crates/ui-kit/src/widgets/fields.rs`: `text_field_mono` (`.input.mono`: 12 px monospace text in the plain 34 px field); `text_field_with` takes `(icon, mono)`.
+- `features/domain/tasks/src/ui/render.rs`: `show_file_exists` rebuilt on the tasks chrome (head, body, no footer): `render_exists_path`, `render_exists_name` (kit `field` + `text_field_mono`, red border while empty as in `file-exists.tsx`),
+  `render_exists_rows` / `render_exists_row` (the four rows), `get_rename_line` (dash while no name is typed); `chrome.rs` has the `Tone::Warning` tile; `i18n/en.ftl` has the `$TS` texts (heading, subtitle,
+  *Use new name*, *Overwrite*, *Use unique name*, *Do not save*, window title) (D2). Ids, answers and the Enter / Esc rules are unchanged.
+- `layout_parity.rs` state `s_pipe_04` (Mock launch, two captures with `fileExistAction: "Ask"`, name typed, focus taken off the field as in the old picture, files in a short folder so the path has the old picture's one line).
+
+**Tests**
+| id | red | green |
+|---|---|---|
+| UI-S-01-12 head, path chip, label, field and four rows at the old positions, all texts and key caps painted (`f3_window_layout.rs`) | `S-PIPE-04 differs from the Electron window in 30 places` (`row rename top: 101.0, Electron 206`, `text "Enter": not painted`, ...) (`logs/S-01-red-15.txt`) | 7 -> 1 -> 0 places while building; `f3_window_layout` 19 passed (`logs/S-01-green-16.txt`) |
+| UI-S-01-13 a long path breaks at the chip edge (`break-all`), the chip grows one 18 px line | `the first line holds 65 characters, not 68` (`logs/S-01-red-16.txt`) | same run, 19 passed |
+| UI-K-2-07 big button geometry (62 px, tile 17 / 15, texts at 63, 14 / 12 px, key cap) | no red run before the implementation (see below) | `2 passed` (`logs/K-2-big-green-01.txt`) |
+| UI-K-2-08 primary big button: accent card (no control border), tile white at 22 % | same | same |
+| UI-K-3-05 mono field: 12 px monospace text in the 300 x 34 frame | same | `1 passed` (`logs/K-3-green-04.txt`) |
+- **Honest gap:** UI-K-2-07/08 and UI-K-3-05 were written and implemented in the same step, so there is no red run of them against the missing widget. Instead, break-it checks: `BIG_GAP` 14 -> 10 fails with `title x 59`
+  (`logs/K-2-big-mutation-01.txt`); the mono field drawn with the proportional font fails with `text size left: 13.0 right: 12.0` (`logs/K-3-mutation-02.txt`); both restored and green again.
+- **Two existing expected values changed, from the spec:** `pipeline_dialogs.rs` expected the heading "The file already exists"; the old window says "A file with this name already exists" (`dialog.fileExists.heading`, D2).
+  The `f3_window_layout` helper `field_frame` is unchanged. Everything else (`ui_ported` file-exists tests: options, Enter rules, new-name rule) passes unchanged.
+- The old window's name field has `autoFocus`; the Rust one never took the focus on its own and still does not (not in the plan; typing needs a click as before). NOT VERIFIED against the old app: whether the
+  focused old field draws the accent ring (the old picture shows none).
+- Unit: `sx-ui-kit` 209 passed, `sx-feature-tasks --features ui` 259 passed, 0 failed (`logs/S-01-run-16.txt`). `cargo fmt --check`, `cargo xtask comments`, clippy `-D warnings` (ui-kit, shell, tasks, desktop e2e) clean.
+- Real app: `pipeline_dialogs` 26 passed (`logs/S-01-e2e-run-15.txt`; includes the file-exists window, Enter and Esc flows); `layout_parity` `s_pipe_04` passes (`logs/S-01-e2e-run-13.txt`).
+
+**Measured** (`cargo xtask parity --ids s-pipe-04`, `logs/parity-13.txt`): `2  size ok, layout ok` (both themes; before: the window was a plain list, 360 px field, three buttons with notes, `layout differs`).
+Picture: `evidence/s-pipe-04.{dark,light}.jpg`. Only data differs: the unique name is "shot (2).png" in the real run, "shot (0).png" in the old picture, and the old path is `.../Screenshots/0000-00/shot.png`.
+
+**Verdict: S-01 PARTIAL (13 of the 17 ids rebuilt: `s-com-01..05`, `s-dest-03/04/06`, `s-new-10`, `s-pipe-04`, `s-upl-01/02/03`; 3 NOT STARTED: `s-pipe-05/06`, `s-new-06`; `s-upl-04` stays as it is). PASS: UI-S-01-00..13, UI-K-1-10/-11, UI-K-2-07/08 (no red run), UI-K-3-00..05 (05 no red run); `s-com-02`, `s-dest-04`, `s-dest-06`, `s-pipe-04` and `s-com-04` (light) layout ok, `s-dest-03` dark ok / light close, `s-com-03` and `s-com-05` close, `s-com-01`, `s-com-04` (dark) and `s-new-10` differ by text width.**

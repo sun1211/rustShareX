@@ -1,0 +1,6 @@
+thread 'a_mono_field_has_12_px_monospace_text_in_the_plain_frame' (1681207) panicked at crates/ui-kit/tests/kit_parity.rs:1587:5:
+assertion `left == right` failed: text size
+  left: 13.0
+ right: 12.0
+--
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 28 filtered out; finished in 0.01s

@@ -34,9 +34,9 @@ use sx_feature_tasks::TASKS_EN;
 use sx_feature_tasks::model::{ResultInfo, TaskRecord, TaskState};
 use sx_feature_tasks::ui::after_upload::{AfterUploadState, AfterUploadView, show_after_upload, view_of};
 use sx_feature_tasks::ui::logic::{Destination, window_after_capture_flags};
-use sx_feature_tasks::ui::model::{AfterCaptureView, BeforeUploadView, PreviewImage};
-use sx_feature_tasks::ui::render::{Draw, show_after_capture, show_before_upload};
-use sx_feature_tasks::ui::state::{AfterCaptureState, BeforeUploadState};
+use sx_feature_tasks::ui::model::{AfterCaptureView, BeforeUploadView, FileExistsView, PreviewImage};
+use sx_feature_tasks::ui::render::{Draw, show_after_capture, show_before_upload, show_file_exists};
+use sx_feature_tasks::ui::state::{AfterCaptureState, BeforeUploadState, FileExistsState};
 use sx_feature_tasks::ui::upload_windows::{
     ClipboardContent, UrlPurpose, show_clipboard_upload, show_text_upload, show_url_upload,
 };
@@ -68,6 +68,7 @@ enum Scene {
     Text(String),
     Clipboard(ClipboardContent),
     Url(UrlPurpose, String),
+    Exists(FileExistsView, FileExistsState),
 }
 
 /// The scene, the translator and the shapes of the last frame.
@@ -222,6 +223,7 @@ fn open(scene: Scene, kind: ViewportKind) -> Harness<'static, Rig> {
                         let _ = show_clipboard_upload(&mut window, &draw, content, false, &mut false);
                     }
                     Scene::Url(purpose, value) => drop(show_url_upload(&mut window, &draw, *purpose, value)),
+                    Scene::Exists(view, state) => drop(show_file_exists(&mut window, &draw, view, state)),
                 }
                 // The shapes are handed over at the end of the pass, so read them before the frame ends
                 let layer = window.layer_id();
@@ -1120,4 +1122,136 @@ fn shorten_url_has_a_head_without_a_subtitle_and_a_shorten_button() {
         || "the main button does not say Shorten".into(),
     );
     d.finish("S-UPL-03");
+}
+
+// ------------------------------------------------------------------------------------------------------ S-PIPE-04
+
+/// S-PIPE-04 as the old picture shows it: `shot.png` exists, the name field holds "shot (copy)", the unique name is "shot (0).png".
+fn file_exists() -> Scene {
+    let view = FileExistsView {
+        path: "/Users/e2e/Screenshots/0000-00/shot.png".into(),
+        stem: "shot".into(),
+        extension: ".png".into(),
+        unique_name: "shot (0).png".into(),
+    };
+    let mut state = FileExistsState::new(&view);
+    state.name = "shot (copy)".into();
+    Scene::Exists(view, state)
+}
+
+/// Covers: [UI-S-01-12] S-PIPE-04 (`file-exists.tsx`, old picture 580 x 540): the head has the amber tile, "A file with this name already exists" and "Choose a new file
+/// name or select how ShareX should continue."; the path chip is (20, 80) 540 x 40; the label "New file name" is at y 134 and the mono field (20, 158) 540 x 34;
+/// the four action rows are 540 x 62 at y 206, 276, 346 and 416 (8 px apart), the first one (*Use new name*) is the accent card with the key cap Enter, the last
+/// (*Cancel*) has the key cap Esc and the line "Do not save"; there is no footer.
+#[test]
+fn file_exists_has_the_head_the_path_chip_the_field_and_four_action_rows_of_the_old_window() {
+    let h = open(file_exists(), ViewportKind::FileExists);
+    let mut d = Diff::default();
+    // The head
+    let head = Head {
+        name: "file exists",
+        tile_top: 18.0,
+        title: "A file with this name already exists",
+        subtitle: "Choose a new file name or select how ShareX should continue.",
+    };
+    check_head(&mut d, &h, &head);
+    // The path chip, the label and the field
+    d.bounds(
+        "path chip",
+        node(&h, "s-pipe-exists-path"),
+        [20.0, 80.0, 540.0, 40.0],
+    );
+    let label = text_in(
+        &h,
+        "New file name",
+        Rect::from_min_max(Pos2::new(0.0, 125.0), Pos2::new(580.0, 158.0)),
+    );
+    d.place(
+        "label \"New file name\"",
+        label,
+        &[(Part::Left, 20.0), (Part::Top, 134.0)],
+    );
+    d.bounds(
+        "name field",
+        field_frame(&h, "s-pipe-exists-name"),
+        [20.0, 158.0, 540.0, 34.0],
+    );
+    // The four rows
+    for (which, top) in [
+        ("rename", 206.0),
+        ("overwrite", 276.0),
+        ("unique", 346.0),
+        ("cancel", 416.0),
+    ] {
+        d.bounds(
+            &format!("row {which}"),
+            node(&h, &format!("s-pipe-exists-{which}")),
+            [20.0, top, 540.0, 62.0],
+        );
+    }
+    // The texts of the rows: titles, the file each ends with, the key caps
+    let window = Rect::from_min_max(Pos2::ZERO, Pos2::new(580.0, 540.0));
+    // Each text has to be painted somewhere in the window
+    for text in [
+        "Use new name",
+        "shot (copy).png",
+        "Overwrite",
+        "shot.png",
+        "Use unique name",
+        "shot (0).png",
+        "Cancel",
+        "Do not save",
+        "Enter",
+        "Esc",
+    ] {
+        d.holds(
+            &format!("text \"{text}\""),
+            text_in(&h, text, window).is_some(),
+            || "not painted".into(),
+        );
+    }
+    d.finish("S-PIPE-04");
+}
+
+/// Covers: [UI-S-01-13] S-PIPE-04 (`file-exists.tsx`: `word-break: break-all`): a path longer than the chip breaks at the edge of the chip, not at a hyphen:
+/// the first line has as many characters as fit in the 490 px between the icon and the right padding (68 monospace characters of 7.2 px), and the
+/// chip grows by one 18 px line.
+#[test]
+fn file_exists_breaks_a_long_path_at_the_edge_of_the_chip() {
+    // A real temporary path: it has hyphens where a word-wrap would break early
+    let path = "/var/folders/x4/ngbm_xys5t92wmtd148t7g7c0000gn/T/sharex-e2e-1558-0/Screenshots/shot.png";
+    let view = FileExistsView {
+        path: path.into(),
+        stem: "shot".into(),
+        extension: ".png".into(),
+        unique_name: "shot (2).png".into(),
+    };
+    let state = FileExistsState::new(&view);
+    let h = open(Scene::Exists(view, state), ViewportKind::FileExists);
+    // The painted path: one text shape with two rows
+    let shape = h
+        .state()
+        .shapes
+        .iter()
+        .find_map(|s| {
+            // The text shape that holds the whole path
+            if let Shape::Text(t) = s {
+                return (t.galley.text() == path).then(|| t.clone());
+            }
+            None
+        })
+        .expect("the path was painted");
+    let first = shape.galley.rows[0].glyphs.len();
+    assert!(
+        (67..=69).contains(&first),
+        "the first line holds {first} characters, not 68"
+    );
+    assert_eq!(shape.galley.rows.len(), 2, "rows of the path");
+    // The chip is 2 + 20 + 2 x 18 = 58 px high
+    let chip = node(&h, "s-pipe-exists-path").expect("the chip");
+    assert!(
+        (chip.height() - 58.0).abs() <= TOL,
+        "the chip is {} high, not 58",
+        chip.height()
+    );
 }

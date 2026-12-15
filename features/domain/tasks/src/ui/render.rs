@@ -27,9 +27,10 @@ use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::theme::generated::H_MD;
 use sx_ui_kit::widgets::{
-    ButtonSpec, ButtonVariant, IconButtonSpec, ListItem, MenuEntry, MenuItem, MenuKind, RadioOption,
-    SegmentSpec, TextFieldSpec, TextKind, ToggleKind, button, button_ex, card, context_menu,
-    icon_button_sized, list_box, radio_group_sized, segmented_tabs, separator, text_field, toggle,
+    BigButtonSpec, ButtonSpec, ButtonVariant, IconButtonSpec, ListItem, MenuEntry, MenuItem, MenuKind,
+    RadioOption, SegmentSpec, TextFieldSpec, TextKind, ToggleKind, big_button, button, button_ex, card,
+    context_menu, field, icon_button_sized, list_box, radio_group_sized, segmented_tabs, separator,
+    text_field, text_field_mono, toggle,
 };
 
 /// What a frame of any dialog reads.
@@ -652,66 +653,206 @@ fn render_after_preview(ui: &mut Ui, draw: &Draw<'_>, view: &AfterCaptureView, r
 
 // ---------------------------------------------------------------- file exists (S-PIPE-04)
 
-/// Draws the file-exists window: the taken path, a new name and the three ways out.
+/// Draws the file-exists window: the head with the amber tile, the taken path, the new name and the four ways out as big action rows.
 pub fn show_file_exists(
     ui: &mut Ui,
     draw: &Draw<'_>,
     view: &FileExistsView,
     state: &mut FileExistsState,
 ) -> Option<Answer> {
-    // Steps: build the widgets in order and collect their answers
+    // Steps: the head, then the body in its rectangle (there is no footer: the rows are the buttons)
     let escape = escape_answer(ui);
-    render_heading(ui, draw, &draw.i18n.tr("pipe.exists.heading"), &view.path);
-    let name = render_exists_name(ui, draw, state);
-    let enter = enter_in(ui, &name)
-        .then(|| exists_enter_answer(view, state))
-        .flatten();
+    let window = ui.max_rect();
+    let head = HeadSpec {
+        icon: Icon::TriangleAlert,
+        tone: Tone::Warning,
+        title: &draw.i18n.tr("pipe.exists.heading"),
+        subtitle: &draw.i18n.tr("pipe.exists.subtitle"),
+        mono: false,
+        panel: false,
+    };
+    let bottom = render_dlg_head(ui, draw, window, &head);
+    let body = Rect::from_min_max(
+        Pos2::new(window.left() + MARGIN, bottom + BODY_TOP),
+        Pos2::new(window.right() - MARGIN, window.bottom() - BODY_BOTTOM),
+    );
+    let (enter, answers) = render_in(ui, body, "exists-body", |ui| {
+        // The path chip, the field and the rows are a body gap apart
+        ui.spacing_mut().item_spacing.y = BODY_GAP;
+        render_exists_path(ui, draw, &view.path);
+        let name = render_exists_name(ui, draw, state);
+        let enter = enter_in(ui, &name)
+            .then(|| exists_enter_answer(view, state))
+            .flatten();
+        (enter, render_exists_rows(ui, draw, view, state))
+    });
+    // The first answer wins: Esc, Enter in the field, then the rows in order
+    let mut all = vec![escape, enter];
+    all.extend(answers);
+    first_answer(all)
+}
+
+/// The chip with the taken path (`.h.g8.mono-box`): a file icon and the path in monospace, which breaks anywhere to fit.
+fn render_exists_path(ui: &mut Ui, draw: &Draw<'_>, path: &str) {
+    let p = draw.theme.palette();
+    let chip = egui::Frame::new()
+        .fill(p.bg_inset)
+        .stroke(egui::Stroke::new(1.0, p.border))
+        .corner_radius(sx_ui_kit::theme::generated::RADIUS_SM)
+        .inner_margin(egui::Margin::symmetric(12, 10))
+        .show(ui, |ui| {
+            // The chip fills the body; its content is the icon and the path, 8 px apart
+            ui.set_width(ui.available_width());
+            // A row is as high as its line (18 px), not as high as a control
+            ui.spacing_mut().interact_size.y = 18.0;
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 8.0;
+                ui.add(Icon::File.image(16.0).tint(p.text_secondary));
+                // `word-break: break-all`: the path breaks wherever the line is full, not at a hyphen
+                let format = egui::TextFormat {
+                    font_id: egui::FontId::monospace(12.0),
+                    color: p.text_secondary,
+                    line_height: Some(18.0),
+                    ..egui::TextFormat::default()
+                };
+                let mut job = egui::text::LayoutJob::single_section(path.to_owned(), format);
+                job.wrap.break_anywhere = true;
+                ui.add(egui::Label::new(job).wrap());
+            });
+        });
+    // The chip as a whole carries the id: a hover-only widget over its rectangle
+    let whole = ui.interact(
+        chip.response.rect,
+        ui.scope_id().with("exists-path"),
+        egui::Sense::hover(),
+    );
+    // A node needs a role to be published; the chip groups the icon and the path, whose label is its own node
+    whole.widget_info(|| egui::WidgetInfo::new(egui::Role::GenericContainer));
+    a11y::annotate(ui.ctx(), &whole, &wid("exists", &["path"]));
+}
+
+/// The four ways out, one under the other 8 px apart: *Use new name* (the accent row, with the Enter key cap, off while the name cannot be used),
+/// *Overwrite*, *Use unique name* and *Cancel* (the Esc key cap and "Do not save"), each with the file it ends with.
+fn render_exists_rows(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    view: &FileExistsView,
+    state: &FileExistsState,
+) -> Vec<Option<Answer>> {
+    // What the new name would be
     let rename_file = format!("{}{}", state.name, view.extension);
+    let rename_line = get_rename_line(&state.name, &rename_file);
     let overwrite_file = format!("{}{}", view.stem, view.extension);
     let usable = can_use_new_name(&state.name, &view.stem);
-    let cards = [
-        render_exists_card(
+    let width = ui.available_width();
+    ui.spacing_mut().item_spacing.y = 8.0;
+    // One row per way out, in the old order
+    vec![
+        render_exists_row(
             ui,
             draw,
-            "rename",
-            usable,
-            &rename_file,
-            Answer::FileExists(FileExistsChoice::Rename(rename_file.clone())),
+            ExistsRow {
+                which: "rename",
+                icon: Icon::Pencil,
+                line: &rename_line,
+                key: Some("Enter"),
+                primary: true,
+                enabled: usable,
+                width,
+            },
+            Answer::FileExists(FileExistsChoice::Rename(rename_file)),
         ),
-        render_exists_card(
+        render_exists_row(
             ui,
             draw,
-            "overwrite",
-            true,
-            &overwrite_file,
+            ExistsRow {
+                which: "overwrite",
+                icon: Icon::File,
+                line: &overwrite_file,
+                key: None,
+                primary: false,
+                enabled: true,
+                width,
+            },
             Answer::FileExists(FileExistsChoice::Overwrite),
         ),
-        render_exists_card(
+        render_exists_row(
             ui,
             draw,
-            "unique",
-            true,
-            &view.unique_name,
+            ExistsRow {
+                which: "unique",
+                icon: Icon::CopyPlus,
+                line: &view.unique_name,
+                key: None,
+                primary: false,
+                enabled: true,
+                width,
+            },
             Answer::FileExists(FileExistsChoice::Unique),
         ),
-    ];
-    let cancel = render_answer_button(
-        ui,
-        draw,
-        &wid("exists", &["cancel"]),
-        &draw.i18n.tr("pipe.cancel"),
-        false,
-        true,
-        Answer::Cancel,
-    );
-    first_answer(vec![
-        escape,
-        enter,
-        cards[0].clone(),
-        cards[1].clone(),
-        cards[2].clone(),
-        cancel,
-    ])
+        render_exists_row(
+            ui,
+            draw,
+            ExistsRow {
+                which: "cancel",
+                icon: Icon::X,
+                line: &draw.i18n.tr("pipe.exists.donotsave"),
+                key: Some("Esc"),
+                primary: false,
+                enabled: true,
+                width,
+            },
+            Answer::Cancel,
+        ),
+    ]
+}
+
+/// The second line of the *Use new name* row: the file it would save, or a dash while no name is typed.
+fn get_rename_line(name: &str, file: &str) -> String {
+    // Nothing typed shows a dash
+    if name.is_empty() {
+        return "—".to_owned();
+    }
+    file.to_owned()
+}
+
+/// What one row of the file-exists window shows.
+struct ExistsRow<'a> {
+    /// The row's name in its id and in its title's text key (`rename`, `overwrite`, `unique`, `cancel`).
+    which: &'a str,
+    /// The glyph of the row's tile.
+    icon: Icon,
+    /// The second line: the file the row ends with.
+    line: &'a str,
+    /// The key cap at the right edge.
+    key: Option<&'a str>,
+    /// The accent row.
+    primary: bool,
+    /// Whether the row can be pressed.
+    enabled: bool,
+    /// The row's width.
+    width: f32,
+}
+
+/// One big action row; returns `answer` when it was pressed.
+fn render_exists_row(ui: &mut Ui, draw: &Draw<'_>, row: ExistsRow<'_>, answer: Answer) -> Option<Answer> {
+    // The cancel row is titled with the plain Cancel, the others with their own text
+    let title = if row.which == "cancel" {
+        draw.i18n.tr("pipe.cancel")
+    } else {
+        draw.i18n.tr(&format!("pipe.exists.{}", row.which))
+    };
+    let spec = BigButtonSpec {
+        id: &wid("exists", &[row.which]),
+        title: &title,
+        line: Some(row.line),
+        icon: row.icon,
+        hint: row.key,
+        primary: row.primary,
+        enabled: row.enabled,
+        width: row.width,
+    };
+    big_button(ui, draw.theme, &spec).clicked().then_some(answer)
 }
 
 /// What Enter in the name field answers.
@@ -726,44 +867,21 @@ fn exists_enter_answer(view: &FileExistsView, state: &FileExistsState) -> Option
     }
 }
 
-/// The new name field.
+/// The new name field: the label above it, the name in monospace, flagged when it is empty.
 fn render_exists_name(ui: &mut Ui, draw: &Draw<'_>, state: &mut FileExistsState) -> egui::Response {
     let label = draw.i18n.tr("pipe.exists.name");
-    let spec = TextFieldSpec {
-        id: &wid("exists", &["name"]),
-        label: &label,
-        hint: "",
-        kind: TextKind::Single,
-        invalid: false,
-        enabled: true,
-        width: 360.0,
-    };
-    text_field(ui, draw.theme, &spec, &mut state.name)
-}
-
-/// One way out: its button and the file it ends with.
-fn render_exists_card(
-    ui: &mut Ui,
-    draw: &Draw<'_>,
-    which: &str,
-    enabled: bool,
-    resulting: &str,
-    answer: Answer,
-) -> Option<Answer> {
-    ui.horizontal(|ui| {
-        let r = render_answer_button(
-            ui,
-            draw,
-            &wid("exists", &[which]),
-            &draw.i18n.tr(&format!("pipe.exists.{which}")),
-            false,
-            enabled,
-            answer,
-        );
-        render_note(ui, draw, resulting);
-        r
+    field(ui, draw.theme, &label, None, |ui| {
+        let spec = TextFieldSpec {
+            id: &wid("exists", &["name"]),
+            label: &label,
+            hint: "",
+            kind: TextKind::Single,
+            invalid: state.name.is_empty(),
+            enabled: true,
+            width: ui.available_width(),
+        };
+        text_field_mono(ui, draw.theme, &spec, &mut state.name)
     })
-    .inner
 }
 
 // ---------------------------------------------------------------- image effects choice

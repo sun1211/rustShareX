@@ -41,7 +41,7 @@ mod segmented;
 mod surfaces;
 mod toolbar_dialog;
 
-pub use buttons::{ButtonSpec, button_ex, measure_button_ex};
+pub use buttons::{BigButtonSpec, ButtonSpec, big_button, button_ex, measure_button_ex};
 pub use canvas::{CHECKER_CELL, ImageCanvasOut, ImageCanvasSpec, checker_cells, image_canvas};
 pub use card_action::{CardActionSpec, card_action};
 pub use collections::{
@@ -54,7 +54,7 @@ pub use dialog_window::{DialogHead, DialogWindowOutcome, DialogWindowSpec, HeadT
 pub use fields::{
     AutoCompleteSpec, ColorInputSpec, NumberFieldSpec, SelectOption, SelectSpec, SliderSpec, TextAreaSpec,
     TextFieldSpec, TextKind, autocomplete, autocomplete_icon, color_input, mono_box, number_field, select,
-    slider, text_area, text_area_filling, text_field, text_field_icon,
+    slider, text_area, text_area_filling, text_field, text_field_icon, text_field_mono,
 };
 pub use grid_list::{GridListSpec, GridRow, grid_list};
 pub use logic::TreeNode;

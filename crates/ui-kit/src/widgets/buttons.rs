@@ -8,7 +8,10 @@ use crate::a11y;
 use crate::icons::Icon;
 use crate::theme::Theme;
 use crate::theme::generated::{H_LG, H_SM, ICON_MD, SPACE_4, SPACE_6, SPACE_8, SPACE_10};
-use egui::{Color32, Pos2, Rect, Response, Stroke, StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, accesskit};
+use egui::{
+    Color32, Label, Pos2, Rect, Response, RichText, Stroke, StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo,
+    accesskit,
+};
 
 /// Height of a key cap (`.kbd`).
 const CAP_HEIGHT: f32 = 20.0;
@@ -180,6 +183,165 @@ pub fn button_ex(ui: &mut Ui, theme: &Theme, spec: &ButtonSpec<'_>) -> Response 
     );
     a11y::annotate(ui.ctx(), &response, spec.id);
     response
+}
+
+/// The padding of a big button at the sides (`.btn.big { padding: 14px 16px }`).
+const BIG_PAD_X: f32 = 16.0;
+/// The padding of a big button above and below.
+const BIG_PAD_Y: f32 = 14.0;
+/// The side of the tile of a big button (`.tile.sm`).
+const BIG_TILE: f32 = 32.0;
+/// The space between the tile and the texts (`.btn.big { gap: 14px }`).
+const BIG_GAP: f32 = 14.0;
+/// The size and line height of the title of a big button (`.btn.big .t`: 14 px / 600 on a `line-height: 1` button).
+const BIG_TITLE: f32 = 14.0;
+/// The size and line height of the second line (`.btn.big .s`: 12 px monospace).
+const BIG_LINE: f32 = 12.0;
+/// The space between the title and the second line (`.btn.big .s { margin-top: 3px }`).
+const BIG_LINE_GAP: f32 = 3.0;
+/// How much of the ink the second line of a primary big button keeps (`.btn.big.primary .s { opacity: .8 }`).
+const BIG_PRIMARY_LINE: f32 = 0.8;
+
+/// A big action button of a dialog (`.btn.big.block`): a small icon tile, a bold title over an optional monospace line, and an optional key cap at the
+/// right edge. It is as wide as `width` and 62 px high.
+#[derive(Debug, Clone, Copy)]
+pub struct BigButtonSpec<'a> {
+    /// Stable `s-…` id.
+    pub id: &'a str,
+    /// The title; also the accessible name.
+    pub title: &'a str,
+    /// The second line (a file name), in monospace.
+    pub line: Option<&'a str>,
+    /// The glyph of the tile.
+    pub icon: Icon,
+    /// The key cap at the right edge (`Enter`).
+    pub hint: Option<&'a str>,
+    /// The accent fill: the default action of the dialog.
+    pub primary: bool,
+    /// Whether it reacts.
+    pub enabled: bool,
+    /// Outer width.
+    pub width: f32,
+}
+
+/// Draws a big action button and returns its response.
+pub fn big_button(ui: &mut Ui, theme: &Theme, spec: &BigButtonSpec<'_>) -> Response {
+    // The card is the tile's height plus the padding and the borders
+    let height = BIG_TILE + 2.0 * (BIG_PAD_Y + BORDER);
+    let (rect, response) =
+        ui.allocate_exact_size(Vec2::new(spec.width, height), look::get_sense(spec.enabled));
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Button, spec.enabled, spec.title));
+    let look = look::get_button_look(
+        theme,
+        ButtonVariant::Default,
+        spec.primary,
+        look::get_button_interaction(&response, spec.enabled),
+    );
+    crate::gradient::render_fill(ui.painter(), rect, look::get_radius(), look.fill, look.gradient);
+    ui.painter().rect_stroke(
+        rect,
+        look::get_radius(),
+        Stroke::new(1.0, look.border),
+        StrokeKind::Inside,
+    );
+    // The tile: translucent white on the accent card, the accent over its subtle fill on the plain one
+    let tile = Rect::from_min_size(
+        rect.min + Vec2::new(BIG_PAD_X + BORDER, BIG_PAD_Y + BORDER),
+        Vec2::splat(BIG_TILE),
+    );
+    // (the glyph follows the card's ink on the accent card, the accent on the plain one)
+    let (tile_fill, glyph) = if spec.primary {
+        (Color32::from_white_alpha(56), look.text)
+    } else {
+        (
+            look::get_dimmed(theme.accent.subtle, spec.enabled),
+            look::get_dimmed(theme.accent.start, spec.enabled),
+        )
+    };
+    ui.painter()
+        .rect_filled(tile, crate::theme::generated::RADIUS_SM, tile_fill);
+    spec.icon
+        .image(ICON_MD)
+        .tint(glyph)
+        .paint_at(ui, Rect::from_center_size(tile.center(), Vec2::splat(ICON_MD)));
+    render_big_texts(ui, theme, spec, (rect, tile.right() + BIG_GAP), look.text);
+    // The key cap ends one border and the side padding from the right edge
+    spec.hint.iter().for_each(|text| {
+        let cap = ui.painter().layout_no_wrap(
+            (*text).to_owned(),
+            crate::fonts::font(12.0, 500),
+            Color32::PLACEHOLDER,
+        );
+        let width = get_cap_width(cap.size().x);
+        let at = Rect::from_min_size(
+            Pos2::new(
+                rect.right() - BIG_PAD_X - BORDER - width,
+                rect.center().y - CAP_HEIGHT / 2.0,
+            ),
+            Vec2::new(width, CAP_HEIGHT),
+        );
+        let mut child = ui.new_child(UiBuilder::new().max_rect(at));
+        kbd(&mut child, theme, text);
+    });
+    // Focus ring, then the stable id
+    ui.painter().rect_stroke(
+        rect.expand(2.0),
+        look::get_radius(),
+        look.focus,
+        StrokeKind::Outside,
+    );
+    a11y::annotate(ui.ctx(), &response, spec.id);
+    response
+}
+
+/// The title and the second line of a big button, one under the other and centred on the card: `(card, left)` is the card and where the texts
+/// start; `ink` is the colour of the title. Both are labels, so the text shows up in the accessibility tree.
+fn render_big_texts(
+    ui: &mut Ui,
+    theme: &Theme,
+    spec: &BigButtonSpec<'_>,
+    (card, left): (Rect, f32),
+    ink: Color32,
+) {
+    // The second line is secondary text, or the title's ink at 80 % on the accent card
+    let line_ink = if spec.primary {
+        ink.gamma_multiply(BIG_PRIMARY_LINE)
+    } else {
+        look::get_dimmed(theme.palette().text_secondary, spec.enabled)
+    };
+    // The block is the title, and the gap and the line when there is one; it is centred on the card
+    let block = BIG_TITLE + spec.line.map_or(0.0, |_| BIG_LINE_GAP + BIG_LINE);
+    let top = card.center().y - block / 2.0;
+    // Each text gets the rest of the card to the right padding; its line box is as high as its size (`line-height: 1`)
+    let room = (card.right() - BIG_PAD_X - left).max(0.0);
+    let title = RichText::new(spec.title)
+        .font(crate::fonts::font(BIG_TITLE, 600))
+        .line_height(Some(BIG_TITLE))
+        .color(ink);
+    render_big_label(ui, Pos2::new(left, top), room, (title, BIG_TITLE));
+    // The line is monospace
+    spec.line.iter().for_each(|text| {
+        let line = RichText::new(*text)
+            .font(egui::FontId::monospace(BIG_LINE))
+            .line_height(Some(BIG_LINE))
+            .color(line_ink);
+        render_big_label(
+            ui,
+            Pos2::new(left, top + BIG_TITLE + BIG_LINE_GAP),
+            room,
+            (line, BIG_LINE),
+        );
+    });
+}
+
+/// One label of a big button at `at`: a child of the card, so the card's own cursor does not move.
+fn render_big_label(ui: &mut Ui, at: Pos2, room: f32, (text, height): (RichText, f32)) {
+    let mut child = ui.new_child(UiBuilder::new().max_rect(Rect::from_min_size(at, Vec2::new(room, height))));
+    child.add(
+        Label::new(text)
+            .selectable(false)
+            .wrap_mode(egui::TextWrapMode::Extend),
+    );
 }
 
 #[cfg(test)]

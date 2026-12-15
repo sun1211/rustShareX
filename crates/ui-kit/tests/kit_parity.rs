@@ -17,9 +17,10 @@ use sx_ui_kit::fonts;
 use sx_ui_kit::icons::{self, Icon};
 use sx_ui_kit::theme::{Accent, Mode, Theme};
 use sx_ui_kit::widgets::{
-    ButtonVariant, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, SliderSpec, TextAreaSpec,
-    TextFieldSpec, TextKind, ToggleKind, TreeNode, button, card, field, mono_box, number_field, progress_bar,
-    select, settings_navigation, slider, text_area, text_area_filling, text_field, toggle,
+    BigButtonSpec, ButtonVariant, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, SliderSpec,
+    TextAreaSpec, TextFieldSpec, TextKind, ToggleKind, TreeNode, big_button, button, card, field, mono_box,
+    number_field, progress_bar, select, settings_navigation, slider, text_area, text_area_filling,
+    text_field, text_field_mono, toggle,
 };
 
 /// `--sx-accent` of the default accent, dark theme.
@@ -1401,4 +1402,188 @@ fn dragging_the_grip_resizes_the_text_area_down_to_its_rows() {
         "the width changed to {}",
         least.width()
     );
+}
+
+/// A big action button of the file-exists window: 540 wide, `Use new name` over a file name, the key cap `Enter` at the right.
+fn draw_big(primary: bool) -> Harness<'static, Seen> {
+    draw(move |ui, theme, _| {
+        // The card as the old window shows it
+        let spec = BigButtonSpec {
+            id: "s-big",
+            title: "Use new name",
+            line: Some("shot (copy).png"),
+            icon: Icon::Pencil,
+            hint: Some("Enter"),
+            primary,
+            enabled: true,
+            width: 400.0,
+        };
+        big_button(ui, theme, &spec);
+    })
+}
+
+/// The first painted text that is exactly `wanted`.
+fn text_shape(seen: &Seen, wanted: &str) -> egui::epaint::TextShape {
+    seen.shapes
+        .iter()
+        .find_map(|s| {
+            // Only text shapes carry a galley
+            if let Shape::Text(t) = s {
+                // The one with the wanted text
+                return (t.galley.text() == wanted).then(|| t.clone());
+            }
+            None
+        })
+        .expect("the text was painted")
+}
+
+/// Covers: [UI-K-2-07] `.btn.big` (old picture `s-pipe-04`, 540 x 62 cards): height 62 = 14 px padding + 32 px tile + 14 px padding + the borders; the 32 px
+/// tile is 17 px from the left and 15 px from the top; the 14 px / 600 title and the 12 px monospace line start 63 px from the left (tile + 14 px gap) and
+/// are centred on the tile; the key cap ends 17 px from the right edge.
+#[test]
+fn a_big_button_has_the_tile_the_title_the_line_and_the_key_cap_of_the_old_card() {
+    let harness = draw_big(false);
+    let seen = harness.state();
+    // The card and the key cap both have the control border; the card is the wide one
+    let frames: Vec<Rect> = frames_of(seen, CONTROL_BORDER)
+        .into_iter()
+        .filter(|f| f.width() > 100.0)
+        .collect();
+    assert_eq!(frames.len(), 1, "frames of the card: {frames:?}");
+    let card = frames[0];
+    assert!(
+        (card.height() - 62.0).abs() < 0.5,
+        "the card is {} high",
+        card.height()
+    );
+    assert!(
+        (card.width() - 400.0).abs() < 0.5,
+        "the card is {} wide",
+        card.width()
+    );
+    // The tile: a 32 x 32 filled square 17 px from the left and 15 px from the top
+    let tile = seen
+        .shapes
+        .iter()
+        .find_map(|s| {
+            // Only rectangles can be the tile
+            if let Shape::Rect(r) = s {
+                // 32 x 32 and filled
+                return ((r.rect.size() - Vec2::splat(32.0)).abs().max_elem() < 0.5 && r.fill.a() > 0)
+                    .then_some(r.rect);
+            }
+            None
+        })
+        .expect("the tile was painted");
+    assert!(
+        (tile.left() - card.left() - 17.0).abs() < 0.5,
+        "tile x {}",
+        tile.left() - card.left()
+    );
+    assert!(
+        (tile.top() - card.top() - 15.0).abs() < 0.5,
+        "tile y {}",
+        tile.top() - card.top()
+    );
+    // The texts start after the tile and its 14 px gap
+    let (title, line) = (
+        text_shape(seen, "Use new name"),
+        text_shape(seen, "shot (copy).png"),
+    );
+    assert!(
+        (title.pos.x - card.left() - 63.0).abs() < 0.5,
+        "title x {}",
+        title.pos.x - card.left()
+    );
+    assert!(
+        (line.pos.x - card.left() - 63.0).abs() < 0.5,
+        "line x {}",
+        line.pos.x - card.left()
+    );
+    assert_eq!(
+        title.galley.job.sections[0].format.font_id.size, 14.0,
+        "title size"
+    );
+    assert_eq!(line.galley.job.sections[0].format.font_id.size, 12.0, "line size");
+    // The two lines (14 px, 3 px, 12 px) are centred on the card: 29 px, so 16.5 px from the top
+    assert!(
+        (title.pos.y - card.top() - 16.5).abs() < 1.0,
+        "title y {}",
+        title.pos.y - card.top()
+    );
+    assert!(
+        (line.pos.y - card.top() - 33.5).abs() < 1.0,
+        "line y {}",
+        line.pos.y - card.top()
+    );
+    // The key cap ends 17 px from the right edge
+    let cap = text_shape(seen, "Enter");
+    assert!(
+        (card.right() - (cap.pos.x + cap.galley.size().x) - 17.0 - 6.0).abs() < 1.0,
+        "cap edge {}",
+        card.right() - (cap.pos.x + cap.galley.size().x)
+    );
+}
+
+/// Covers: [UI-K-2-08] The primary big button is the accent button (gradient fill, no control border) and its tile is a translucent white square (`.btn.big.primary .tile`).
+#[test]
+fn the_primary_big_button_is_the_accent_card_with_a_white_tile() {
+    let harness = draw_big(true);
+    let seen = harness.state();
+    // No default-coloured frame as wide as the card (the key cap has its own small one): the card is not the plain one
+    let wide: Vec<Rect> = frames_of(seen, CONTROL_BORDER)
+        .into_iter()
+        .filter(|f| f.width() > 100.0)
+        .collect();
+    assert!(
+        wide.is_empty(),
+        "the primary card has the default border: {wide:?}"
+    );
+    // The tile is white at 22 % (alpha 56) over the accent
+    let tile_fill = seen
+        .shapes
+        .iter()
+        .find_map(|s| {
+            // The 32 x 32 square
+            if let Shape::Rect(r) = s {
+                // Its fill
+                return ((r.rect.size() - Vec2::splat(32.0)).abs().max_elem() < 0.5).then_some(r.fill);
+            }
+            None
+        })
+        .expect("the tile was painted");
+    assert_eq!(tile_fill, Color32::from_white_alpha(56), "tile fill");
+}
+
+/// Covers: [UI-K-3-05] `.input.mono`: the text of a mono field is 12 px monospace and the frame is the plain 34 px field.
+#[test]
+fn a_mono_field_has_12_px_monospace_text_in_the_plain_frame() {
+    let harness = draw(|ui, theme, _| {
+        // A one-line field with a value
+        let spec = TextFieldSpec {
+            id: "s-mono",
+            label: "Name",
+            hint: "",
+            kind: TextKind::Single,
+            invalid: false,
+            enabled: true,
+            width: 300.0,
+        };
+        let mut text = String::from("shot (copy)");
+        text_field_mono(ui, theme, &spec, &mut text);
+    });
+    let seen = harness.state();
+    // The frame is the field's: 300 x 34
+    let frames = frames_of(seen, CONTROL_BORDER);
+    assert_eq!(frames.len(), 1, "frames of the field: {frames:?}");
+    assert!(
+        (frames[0].size() - Vec2::new(300.0, 34.0)).abs().max_elem() < 0.5,
+        "the field is {:?}",
+        frames[0].size()
+    );
+    // The text is monospace 12 px
+    let text = text_shape(seen, "shot (copy)");
+    let font = &text.galley.job.sections[0].format.font_id;
+    assert_eq!(font.size, 12.0, "text size");
+    assert_eq!(font.family, egui::FontFamily::Monospace, "text family");
 }

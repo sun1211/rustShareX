@@ -69,6 +69,8 @@ pub(super) enum Tone {
     Accent,
     /// The success colour (`.tile.success`).
     Success,
+    /// The warning colour (`.tile.warning`).
+    Warning,
 }
 
 /// What a head shows.
@@ -218,6 +220,7 @@ fn get_tile_colors(theme: &Theme, tone: Tone) -> (egui::Color32, egui::Color32) 
     match tone {
         Tone::Accent => (theme.accent.subtle, theme.accent.start),
         Tone::Success => (p.success.gamma_multiply(0.15), p.success),
+        Tone::Warning => (p.warning.gamma_multiply(0.16), p.warning),
     }
 }
 

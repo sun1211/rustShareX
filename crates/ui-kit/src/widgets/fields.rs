@@ -151,7 +151,7 @@ fn get_hint(theme: &Theme, hint: &str) -> RichText {
 /// Draws a text field and returns the edit's response.
 pub fn text_field(ui: &mut Ui, theme: &Theme, spec: &TextFieldSpec<'_>, text: &mut String) -> Response {
     // The plain field has no glyph in front of its text
-    text_field_with(ui, theme, spec, None, text)
+    text_field_with(ui, theme, spec, (None, false), text)
 }
 
 /// Draws a one-line text field with a glyph in front of the text (`.input` holding an `.ic`, the search box of a window): the
@@ -163,15 +163,21 @@ pub fn text_field_icon(
     icon: Icon,
     text: &mut String,
 ) -> Response {
-    text_field_with(ui, theme, spec, Some(icon), text)
+    text_field_with(ui, theme, spec, (Some(icon), false), text)
 }
 
-/// A text field with or without a glyph in front of its text.
+/// Draws a one-line text field whose text is 12 px monospace (`.input.mono`): a file name, a path.
+pub fn text_field_mono(ui: &mut Ui, theme: &Theme, spec: &TextFieldSpec<'_>, text: &mut String) -> Response {
+    // The same field, only the font of its text differs
+    text_field_with(ui, theme, spec, (None, true), text)
+}
+
+/// A text field with or without a glyph in front of its text, in the proportional font or (`mono`) in 12 px monospace.
 fn text_field_with(
     ui: &mut Ui,
     theme: &Theme,
     spec: &TextFieldSpec<'_>,
-    icon: Option<Icon>,
+    (icon, mono): (Option<Icon>, bool),
     text: &mut String,
 ) -> Response {
     // A glyph needs the design's 10 px padding; without one the field keeps its margin
@@ -179,7 +185,12 @@ fn text_field_with(
     // A disabled field is drawn inside a disabled scope
     let inner = ui.add_enabled_ui(spec.enabled, |ui| {
         framed(ui, theme, margin, spec.enabled, spec.invalid, |ui| {
-            add_edit_with_icon(ui, theme, get_edit(theme, spec, icon.is_some(), text), icon)
+            add_edit_with_icon(
+                ui,
+                theme,
+                get_edit(theme, spec, (icon.is_some(), mono), text),
+                icon,
+            )
         })
     });
     publish_text(ui, &inner, spec.id, spec.label);
@@ -190,7 +201,7 @@ fn text_field_with(
 fn get_edit<'t>(
     theme: &Theme,
     spec: &TextFieldSpec<'_>,
-    has_icon: bool,
+    (has_icon, mono): (bool, bool),
     text: &'t mut String,
 ) -> TextEdit<'t> {
     // The edit is what is left of the outer width: a plain field leaves 16 px of margin, one with a glyph the two 10 px
@@ -207,6 +218,12 @@ fn get_edit<'t>(
         TextKind::Single | TextKind::Password => TextEdit::singleline(text)
             .password(spec.kind == TextKind::Password)
             .align(Align2::LEFT_CENTER),
+    };
+    // A mono field keeps the edit's own font size out of it: 12 px monospace
+    let edit = if mono {
+        edit.font(FontId::monospace(MONO_BOX_SIZE))
+    } else {
+        edit
     };
     edit.frame(egui::Frame::NONE)
         .desired_width(width)
@@ -866,7 +883,7 @@ fn autocomplete_with(
         enabled: spec.enabled,
         width: spec.width,
     };
-    let response = text_field_with(ui, theme, &field, icon, text);
+    let response = text_field_with(ui, theme, &field, (icon, false), text);
     a11y::set_role(ui.ctx(), &response, accesskit::Role::ComboBox);
     let suggestions = logic::filter_suggestions(spec.options, text, spec.limit);
     // Typing opens the list; with nothing to suggest it stays shut

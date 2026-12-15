@@ -1,0 +1,5 @@
+test a_big_button_has_the_tile_the_title_the_line_and_the_key_cap_of_the_old_card ... ok
+test the_primary_big_button_is_the_accent_card_with_a_white_tile ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 26 filtered out; finished in 0.01s
+

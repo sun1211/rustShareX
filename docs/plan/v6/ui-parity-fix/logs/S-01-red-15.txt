@@ -1,0 +1,33 @@
+thread 'file_exists_has_the_head_the_path_chip_the_field_and_four_action_rows_of_the_old_window' (1684486) panicked at features/domain/tasks/tests/f3_window_layout.rs:449:9:
+S-PIPE-04 differs from the Electron window in 30 places:
+title "A file with this name already exists": not found
+subtitle "Choose a new file name or select how ShareX should continue....": not found
+path chip: not found
+label "New file name": not found
+name field left: 0.0, Electron 20
+name field top: 59.0, Electron 158
+name field width: 360.0, Electron 540
+row rename left: 0.0, Electron 20
+row rename top: 101.0, Electron 206
+row rename width: 132.4, Electron 540
+row rename height: 34.0, Electron 62
+row overwrite left: 0.0, Electron 20
+row overwrite top: 143.0, Electron 276
+row overwrite width: 137.1, Electron 540
+row overwrite height: 34.0, Electron 62
+row unique left: 0.0, Electron 20
+row unique top: 185.0, Electron 346
+row unique width: 123.0, Electron 540
+row unique height: 34.0, Electron 62
+row cancel left: 0.0, Electron 20
+row cancel top: 227.0, Electron 416
+row cancel width: 73.2, Electron 540
+row cancel height: 34.0, Electron 62
+text "Use new name": not painted
+text "Overwrite": not painted
+text "Use unique name": not painted
+text "Do not save": not painted
+text "Enter": not painted
+text "Esc": not painted
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 17 filtered out; finished in 0.02s
+error: test failed, to rerun pass `-p sx-feature-tasks --test f3_window_layout`

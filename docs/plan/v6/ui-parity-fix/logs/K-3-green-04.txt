@@ -1,0 +1,4 @@
+test a_mono_field_has_12_px_monospace_text_in_the_plain_frame ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 28 filtered out; finished in 0.01s
+

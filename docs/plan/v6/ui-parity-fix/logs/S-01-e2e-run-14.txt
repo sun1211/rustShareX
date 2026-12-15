@@ -1,0 +1,5 @@
+test enter_uses_the_new_name_esc_cancels_the_save ... ok
+test fixed_topmost_window_header_existing_path_name_field_and_the_four_cards_with_their_files ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 24 filtered out; finished in 1.92s
+
