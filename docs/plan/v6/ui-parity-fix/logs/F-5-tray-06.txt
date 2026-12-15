@@ -1,0 +1,4 @@
+test ui_f_5_03_a_tray_click_with_the_indexfolder_action_asks_for_a_folder_and_opens_no_window ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 17 filtered out; finished in 0.60s
+

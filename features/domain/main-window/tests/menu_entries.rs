@@ -68,6 +68,27 @@ fn the_gif_maker_and_the_video_player_entries_open_their_windows() {
     );
 }
 
+/// Covers: [S-TOOL-21][UI-F-5-02] the Index folder entry opens the Directory indexer window; the other jobs of the menu still run as jobs
+#[test]
+fn the_index_folder_entry_opens_the_directory_indexer_window() {
+    // 1. The menu entry opens the window (the job path, not the menu, asks for a folder: `$TS` menu-actions.ts:35)
+    assert_eq!(
+        command_id(&MenuAction::Job {
+            job: sx_contracts::jobs::JobKind::IndexFolder,
+            main_window: false,
+        }),
+        "tools.indexer.open"
+    );
+    // 2. Another job of the Tools menu keeps running as a job
+    assert_eq!(
+        command_id(&MenuAction::Job {
+            job: sx_contracts::jobs::JobKind::HashCheck,
+            main_window: false,
+        }),
+        "jobs.run"
+    );
+}
+
 /// Covers: [F-UI-02] the tray's Actions toolbar entry toggles the strip
 #[test]
 fn the_actions_toolbar_entry_toggles_the_strip() {

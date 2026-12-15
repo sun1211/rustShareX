@@ -793,6 +793,20 @@ the update window (S-COM-08) opens with that version. Without the switch nothing
 - **Open point**: the editor shows the notice "Image printed." right after the click, also when the user cancels the options window (the old window's wording and timing were not compared). The Print options window itself (head tile, margin field, 32 px checkboxes) is S-09 step 9.
 - `E2E-REPORT.md`: the row of this test is set to `pass 2026-12-16`.
 
+### F-5 · Tools flyout rows *Index folder* and *Animated GIF maker*
+
+**Criteria**: the flyout row does what the tray row does (`$TS navigation.tsx:136`, `menu-actions.ts:35`). **Plan vs `$TS` conflict, decided on the `$TS` source**: the plan step says "`Index folder` first asks for a folder, then opens `directory-indexer`".
+`$TS menu-actions.ts:35` says the menu entry opens the Directory indexer window and "only the hotkey / job path asks for a folder" (original `MainMenuBuilder` → `TaskHelpers.OpenDirectoryIndexer`). The test therefore expects the window with no folder question; the folder question stays on the job path (hotkey, tray click).
+
+| id | red | green |
+|---|---|---|
+| UI-F-5-01 click `s-main-tool-tool-animatedgifmaker` → `gif-maker` draws `gm-add` (real app) | **no red**: it passes on the current code (`logs/F-5-red-01.txt`). The A6 claim "does nothing" is already fixed by R-13 (`menu_entries.rs` note). | `logs/F-5-e2e-03.txt`; break-it (mapping returns `None`): `Timed out waiting for gm-add` (`logs/F-5-breakit-04.txt`) |
+| UI-F-5-02 click `s-main-tool-job-indexfolder` → `directory-indexer` draws `s-ix-generate` (real app) | `Timed out waiting for s-ix-generate` (`logs/F-5-red-01.txt`); unit `the_index_folder_entry_opens_the_directory_indexer_window`: `left: "jobs.run" right: "tools.indexer.open"` (`logs/F-5-red-02.txt`) | e2e 2 passed (`logs/F-5-e2e-03.txt`); unit 4 passed (`logs/F-5-green-02.txt`) |
+| UI-F-5-03 tray click with `TrayLeftClickAction=IndexFolder` shows the folder picker and opens no window (real app, `platform.fake.dialogs.shown`) | written after the change, because the change would otherwise silently move the tray click | `logs/F-5-tray-06.txt`: 1 passed; break-it (old path restored): `Timed out waiting for the folder picker` (`logs/F-5-breakit-07.txt`); whole `shell_tray_menu` 17 passed (`logs/F-5-tray-05.txt`) |
+
+- **What changed**: `features/domain/main-window/src/ui/events.rs` `menu_intent`: `MenuAction::Job{IndexFolder}` → `tools.indexer.open`; `apps/desktop/src/app.rs` `run_tray_job` sends `jobs.run` itself so a tray *click* keeps the job behaviour (`menu_intents_with` is shared by tray menu rows and tray clicks).
+- **Not changed (stated)**: the row labels ("Animated GIF maker…", D2) and the flyout look are S-02; the indexer window layout is S-10.
+
 ## Final runs of this stretch (after K-1..K-6, S-01)
 
 **E2E, `cargo xtask e2e --suite layout_parity`** (`logs/final-e2e-layout-parity-01.txt`): `105 passed; 1 failed` in 602 s. The failure was mine: `every_opened_id_is_an_electron_state` said

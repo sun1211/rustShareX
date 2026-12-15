@@ -68,6 +68,42 @@ fn s_shell_03_the_tools_grid_has_a_cell_per_tool_with_its_button_clicking_outsid
     .unwrap();
 }
 
+/// Opens the Tools flyout, clicks the row `row` and waits until the window `viewport` draws the widget `marker`.
+fn tools_row_opens(row: &str, viewport: &str, marker: &str) {
+    run_test(&APP, &options(), "cov_e_navigation", row, |s| {
+        when_idle(&mut s.client)?;
+        s.client.click_id("s-main-nav-tools")?;
+        // 1. The row is drawn in the flyout
+        let ids = test_ids_in(&s.client.inspect("main")?);
+        assert!(ids.contains(&row.to_owned()), "{row} not in {ids:?}");
+        // 2. A click on it opens the window of the tool
+        s.client.click_id(row)?;
+        sx_e2e_client::harness::wait_for(std::time::Duration::from_secs(15), marker, || {
+            test_ids_in(&s.client.inspect(viewport).unwrap_or_default())
+                .iter()
+                .any(|id| id == marker)
+                .then_some(())
+        })
+    })
+    .unwrap();
+}
+
+/// Covers: [S-SHELL-03][UI-F-5-01] the Tools flyout row "Animated GIF maker" opens the GIF maker window
+#[test]
+fn ui_f_5_01_the_tools_flyout_row_animated_gif_maker_opens_the_gif_maker_window() {
+    tools_row_opens("s-main-tool-tool-animatedgifmaker", "gif-maker", "gm-add");
+}
+
+/// Covers: [S-SHELL-03][UI-F-5-02] the Tools flyout row "Index folder" opens the Directory indexer window (the menu entry opens the window; only the hotkey job asks for a folder, `$TS` `menu-actions.ts:35`)
+#[test]
+fn ui_f_5_02_the_tools_flyout_row_index_folder_opens_the_directory_indexer_window() {
+    tools_row_opens(
+        "s-main-tool-job-indexfolder",
+        "directory-indexer",
+        "s-ix-generate",
+    );
+}
+
 /// Covers: [S-SHELL-02][F-UI-08] with Capture open, hovering Tools closes it and opens the Tools grid; hovering a plain row closes the popup
 #[test]
 fn with_capture_open_hovering_tools_closes_it_and_opens_the_tools_grid_hovering_a_plain_row_closes_the_popup()

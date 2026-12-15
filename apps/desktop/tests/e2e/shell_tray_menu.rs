@@ -891,6 +891,36 @@ fn fs_16_07_a_start_with_recent_tasks_save_on_shows_the_stored_tasks_in_recent_i
     outcome.unwrap();
 }
 
+/// Covers: [UI-F-5-03][F-UI-13] a tray click whose action is IndexFolder runs the job: it asks for a folder and opens no indexer window (only the menu entry opens the window)
+#[test]
+fn ui_f_5_03_a_tray_click_with_the_indexfolder_action_asks_for_a_folder_and_opens_no_window() {
+    run_test(&APP, &options(), "shell_tray_menu", "click index folder", |s| {
+        when_idle(&mut s.client)?;
+        patch_application(
+            &mut s.client,
+            &json!({ "TrayLeftClickAction": "IndexFolder", "TrayLeftDoubleClickAction": "None" }),
+        )?;
+        wait_for(Duration::from_secs(10), "tray shown", || {
+            (s.client.call("tray.state", json!({})).ok()?["shown"] == true).then_some(())
+        })?;
+        s.client.call("app.reset", json!({}))?;
+        // 1. The folder picker answers with a cancel; the click is delivered
+        let click = s.client.call("tray.click", json!({ "button": "click" }))?;
+        assert_eq!(click["delivered"], true);
+        // 2. The job asked for a folder
+        wait_for(Duration::from_secs(10), "the folder picker", || {
+            let shown = s.client.call("platform.fake.dialogs.shown", json!({})).ok()?;
+            shown.as_array().filter(|d| d.len() == 1).map(|_| ())
+        })?;
+        // 3. And the Directory indexer window did not open
+        let ids =
+            sx_e2e_client::screens::test_ids_in(&s.client.inspect("directory-indexer").unwrap_or_default());
+        assert!(!ids.contains(&"s-ix-generate".to_owned()), "{ids:?}");
+        Ok(())
+    })
+    .unwrap();
+}
+
 /// Covers: [FS-16-07][F-APP-14] a start with RecentTasksSave off does not load the stored tasks: Recent items stays disabled and empty
 ///
 /// Spec: `$TS` `recent-tasks-service.ts` `load`: the stored list is restored only when `recentTasksSave` is on.

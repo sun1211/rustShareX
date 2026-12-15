@@ -7,6 +7,7 @@
 use super::model::{MainData, TaskView};
 use crate::shortcuts::Shortcut;
 use serde_json::{Value, json};
+use sx_contracts::jobs::JobKind;
 use sx_contracts::origin::Origin;
 use sx_menu_model::{
     CatalogEntry, DebugCommand, ExtraTool, MenuAction, MenuNode, SettingsWindow, setting_writes,
@@ -257,6 +258,12 @@ fn window_intents(window: SettingsWindow, workflow: Option<usize>) -> Vec<Intent
 fn menu_intent(action: &MenuAction) -> Option<Intent> {
     // One arm per action the window can run itself
     match action {
+        // Tools ▸ Index folder opens the Directory indexer window; only the job path (hotkey, tray click) asks for a folder
+        // (`$TS apps/desktop/src/main/menu-actions.ts:35`, original `MainMenuBuilder` → `TaskHelpers.OpenDirectoryIndexer`)
+        MenuAction::Job {
+            job: JobKind::IndexFolder,
+            ..
+        } => Some(run_request("tools.indexer.open", &json!({}))),
         MenuAction::Job { job, main_window } => Some(run_request(
             "jobs.run",
             &json!({ "job": serde_json::to_value(job).unwrap_or(Value::Null), "mainWindow": main_window }),

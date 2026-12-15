@@ -1681,14 +1681,11 @@ impl DesktopApp {
             self.show.request();
             return;
         }
-        let action = MenuAction::Job {
-            job,
-            main_window: false,
-        };
-        // The shell runs every other job with the frame's other intents
-        for intent in menu_intents_with(&action, &self.menu_settings, &self.catalog) {
-            self.shell.push_intent(intent);
-        }
+        // A click on the tray icon runs the job itself (Index folder asks for a folder), not the menu entry that opens a window
+        self.shell.push_intent(run_intent(
+            "jobs.run",
+            &serde_json::json!({ "job": job, "mainWindow": false }),
+        ));
     }
 
     /// Adds a function that runs every frame with the dispatcher.

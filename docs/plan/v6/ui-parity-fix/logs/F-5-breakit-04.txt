@@ -1,0 +1,6 @@
+test ui_f_5_01_the_tools_flyout_row_animated_gif_maker_opens_the_gif_maker_window ... FAILED
+test ui_f_5_02_the_tools_flyout_row_index_folder_opens_the_directory_indexer_window ... ok
+thread 'ui_f_5_01_the_tools_flyout_row_animated_gif_maker_opens_the_gif_maker_window' (2292799) panicked at apps/desktop/tests/e2e/cov_e_navigation.rs:88:6:
+called `Result::unwrap()` on an `Err` value: "Timed out waiting for gm-add"
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 15.97s
+error: test failed, to rerun pass `-p sharex-desktop --test cov_e_navigation`

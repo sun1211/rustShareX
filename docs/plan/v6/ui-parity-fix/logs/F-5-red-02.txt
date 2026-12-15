@@ -1,0 +1,6 @@
+test the_index_folder_entry_opens_the_directory_indexer_window ... FAILED
+thread 'the_index_folder_entry_opens_the_directory_indexer_window' (2285232) panicked at features/domain/main-window/tests/menu_entries.rs:75:5:
+  left: "jobs.run"
+ right: "tools.indexer.open"
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p sx-feature-main-window --test menu_entries`
