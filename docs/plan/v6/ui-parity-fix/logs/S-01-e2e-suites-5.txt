@@ -1,0 +1,5 @@
+xtask e2e: not a [[test]] target of apps/desktop/Cargo.toml, not run: history_support, task_support
+test an_unhandled_exception_opens_the_error_window_and_continue_keeps_the_app ... ok
+test quit_on_the_error_window_closes_the_app ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.52s
+xtask e2e: 1 suite(s), 2 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated

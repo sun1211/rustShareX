@@ -24,6 +24,7 @@ dialog-input-title = Input
 dialog-output-title = Output
 dialog-error-title = Error
 dialog-error-heading = An error occurred
+dialog-error-hint = Review the details below or use the available support options.
 dialog-error-sendBugReport = Send bug report
 dialog-error-openLogFile = Open log file
 dialog-parserSelect-title = Select

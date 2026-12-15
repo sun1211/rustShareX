@@ -38,7 +38,7 @@ Logs of the real command output are in `logs/`. Before/after side-by-side pictur
 | F-13 scrolling capture states | NOT STARTED | |
 | F-14 viewer small images (D8) | NOT STARTED | |
 | F-15 pin placement (report only) | NOT STARTED | |
-| S-01 dialogs and prompts (17) | PARTIAL | `s-com-01/02/03` rebuilt on `dialog_window` + new `mono_box`: UI-S-01-00..03 red -> green; `s-com-02` layout ok, `s-com-03` close, `s-com-01` differs (font width, K-6); real run found + fixed a footer pushed out of the window (UI-K-1-10); `s-com-05` close. 14 screens NOT STARTED: `s-com-04` look, `s-dest-03/04/06`, `s-new-10`, `s-pipe-04/05/06`, `s-upl-01/02/03`, `s-new-06` (`REPORT.md` §S-01) |
+| S-01 dialogs and prompts (17) | PARTIAL | `s-com-01/02/03` rebuilt on `dialog_window` + new `mono_box`: UI-S-01-00..03 red -> green; `s-com-02` layout ok, `s-com-03` close, `s-com-01` differs (font width, K-6); real run found + fixed a footer pushed out of the window (UI-K-1-10); `s-com-05` close. `s-com-04` look rebuilt (light ok, dark 89.9 % recall). 13 screens NOT STARTED: `s-dest-03/04/06`, `s-new-10`, `s-pipe-04/05/06`, `s-upl-01/02/03`, `s-new-06` (`REPORT.md` §S-01) |
 | S-02 main window, rail, flyout (4) | NOT STARTED | |
 | S-03 small shell windows (10) | NOT STARTED | |
 | S-04 settings and task settings (40) | NOT STARTED | |

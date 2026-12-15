@@ -24,6 +24,9 @@ use sx_ui_kit::widgets::{
     measure_button_ex, measure_button_width, mono_box, select, text_area, text_field, window_frame,
 };
 
+/// The least height of the error details (`.sx-error-details { min-height: 200px }`).
+const ERROR_DETAILS_MIN: f32 = 200.0;
+
 /// The margin around the text of the output box (`.sx-output-text { margin: 16px }`).
 const OUTPUT_MARGIN: i8 = 16;
 
@@ -35,9 +38,6 @@ const BODY_LINE: f32 = 18.0;
 
 /// The space between two option buttons of the select box (`.v.g6`).
 const OPTION_GAP: f32 = 6.0;
-
-/// Width of the prompt's content in points.
-const CONTENT_WIDTH: f32 = 440.0;
 
 /// Width of the content of the option windows (S-DEST-03, S-DEST-04, S-NEW-10), which are 600 to 620 points wide.
 const FORM_WIDTH: f32 = 560.0;
@@ -129,8 +129,8 @@ fn render_prompt_frame(
         }
         PromptKind::Input(r) => render_input_window(ui, theme, (i18n, prompt.id), (title, dismissable), r),
         PromptKind::Output(r) => render_output_window(ui, theme, (i18n, prompt.id), (title, dismissable), r),
-        PromptKind::Error(_)
-        | PromptKind::ParserSelect(_)
+        PromptKind::Error(r) => render_error_window(ui, theme, (i18n, prompt.id), (title, dismissable), r),
+        PromptKind::ParserSelect(_)
         | PromptKind::Email(_)
         | PromptKind::Youtube(_)
         | PromptKind::ServerTrust(_) => render_plain_frame(ui, theme, i18n, prompt, (title, dismissable)),
@@ -166,9 +166,8 @@ fn render_close_request(ctx: &egui::Context) -> bool {
 fn render_prompt_body(ui: &mut Ui, theme: &Theme, i18n: &I18n, prompt: &Prompt) -> Option<PromptEvent> {
     // One arm, one render call
     match &prompt.kind {
-        // The message, input and output boxes are drawn by their own dialog windows, never through the plain frame
-        PromptKind::Message(_) | PromptKind::Input(_) | PromptKind::Output(_) => None,
-        PromptKind::Error(r) => render_error_window(ui, theme, i18n, r),
+        // The message, input, output and error windows are drawn by their own dialog windows, never through the plain frame
+        PromptKind::Message(_) | PromptKind::Input(_) | PromptKind::Output(_) | PromptKind::Error(_) => None,
         // The select box is drawn by `render_select_window`, never through the plain frame
         PromptKind::Select(_) => None,
         PromptKind::ParserSelect(r) => render_parser_select(ui, theme, prompt.id, r),
@@ -264,6 +263,17 @@ fn render_muted_text(ui: &mut Ui, theme: &Theme, id: &str, text: &str) {
     a11y::annotate(ui.ctx(), &response, id);
 }
 
+/// A selectable, wrapped text line in semibold (`<b>`: 600) published under `id`.
+fn render_bold_text(ui: &mut Ui, id: &str, text: &str) {
+    // The body text of the design is 13 px on an 18 px line, bold is the 600 weight
+    let line = egui::RichText::new(text)
+        .font(sx_ui_kit::fonts::font(13.0, 600))
+        .line_height(Some(BODY_LINE));
+    let response = ui.add(egui::Label::new(line).selectable(true));
+    a11y::set_label(ui.ctx(), &response, text);
+    a11y::annotate(ui.ctx(), &response, id);
+}
+
 /// One answer of a dialog window's footer.
 struct FooterAnswer {
     /// Stable `s-…` id of the button.
@@ -272,6 +282,8 @@ struct FooterAnswer {
     label: String,
     /// Glyph in front of the label.
     icon: Option<Icon>,
+    /// The button's look (`.btn`, or `.btn.danger.solid` for the answer that quits).
+    variant: ButtonVariant,
     /// Drawn as the accent button.
     primary: bool,
     /// Takes the keyboard focus when the dialog opens.
@@ -285,7 +297,7 @@ fn get_footer_button(answer: &FooterAnswer) -> ButtonSpec<'_> {
         label: &answer.label,
         icon: answer.icon,
         hint: None,
-        variant: ButtonVariant::Default,
+        variant: answer.variant,
         active: answer.primary,
         enabled: true,
         height: H_MD,
@@ -357,6 +369,7 @@ fn render_message_window(
             id: get_control_id(screen, result.slug()),
             label: i18n.tr(result.label_key()),
             icon: None,
+            variant: ButtonVariant::Default,
             primary: index == request.default_index(),
             focus: index == request.default_index(),
         })
@@ -414,6 +427,7 @@ fn render_input_window(
                 .clone()
                 .unwrap_or_else(|| i18n.tr("common.cancel")),
             icon: None,
+            variant: ButtonVariant::Default,
             primary: false,
             focus: false,
         },
@@ -421,6 +435,7 @@ fn render_input_window(
             id: get_control_id(screen, "ok"),
             label: request.ok_label.clone().unwrap_or_else(|| i18n.tr("common.ok")),
             icon: None,
+            variant: ButtonVariant::Default,
             primary: true,
             focus: false,
         },
@@ -497,6 +512,7 @@ fn render_output_window(
             id: get_control_id(screen, "copy"),
             label: i18n.tr("common.copyAll"),
             icon: Some(Icon::Copy),
+            variant: ButtonVariant::Default,
             primary: false,
             focus: false,
         },
@@ -504,6 +520,7 @@ fn render_output_window(
             id: get_control_id(screen, "close"),
             label: i18n.tr("common.close"),
             icon: None,
+            variant: ButtonVariant::Default,
             primary: true,
             focus: false,
         },
@@ -545,54 +562,121 @@ fn render_output_text(ui: &mut Ui, theme: &Theme, i18n: &I18n, request: &OutputB
         });
 }
 
-/// S-COM-04.
+/// The tint of the error window's head tile: red for an unhandled exception, amber for a handled error (`getHeadTone`).
+fn get_error_tone(unhandled: bool) -> TileTone {
+    // Unhandled is the severe one
+    if unhandled {
+        TileTone::Error
+    } else {
+        TileTone::Warning
+    }
+}
+
+/// The glyph in front of an error action: only the two support actions have one (`renderActionIcon`).
+fn get_error_icon(action: ErrorAction) -> Option<Icon> {
+    // One glyph per support action
+    match action {
+        ErrorAction::SendBugReport => Some(Icon::Bug),
+        ErrorAction::OpenLog => Some(Icon::FileText),
+        ErrorAction::Continue | ErrorAction::Quit | ErrorAction::Ok => None,
+    }
+}
+
+/// The look of an error action: OK is primary for a handled error, Quit is the red solid button, the others are plain
+/// (`getVariant`).
+fn get_error_variant(action: ErrorAction) -> ButtonVariant {
+    // Quitting the app is the destructive answer
+    match action {
+        ErrorAction::Quit => ButtonVariant::DangerSolid,
+        ErrorAction::SendBugReport | ErrorAction::OpenLog | ErrorAction::Continue | ErrorAction::Ok => {
+            ButtonVariant::Default
+        }
+    }
+}
+
+/// S-COM-04: the head holds the tile, the heading and the hint; the body the bold message with a small warning glyph and the details in a
+/// mono box that fills the rest; the footer the actions the request allows, in the original order (`error-window.tsx`).
 fn render_error_window(
     ui: &mut Ui,
     theme: &Theme,
-    i18n: &I18n,
+    (i18n, prompt): (&I18n, PromptId),
+    (title, dismissable): (&str, bool),
     request: &ErrorWindowRequest,
-) -> Option<PromptEvent> {
+) -> (Option<PromptEvent>, bool) {
     let screen = "s-com-04";
-    ui.set_width(CONTENT_WIDTH);
-    // Heading, the message and the (redacted) details
-    let heading_text = i18n.tr("dialog.error.heading");
-    let heading = ui.heading(&heading_text);
-    a11y::set_label(ui.ctx(), &heading, &heading_text);
-    a11y::annotate(ui.ctx(), &heading, &get_control_id(screen, "heading"));
-    render_text(ui, &get_control_id(screen, "message"), &request.message);
-    let mut details = request.details.clone();
-    let spec = TextAreaSpec {
-        id: &get_control_id(screen, "details"),
-        label: &i18n.tr("dialog.error.heading"),
-        hint: "",
-        rows: 6,
-        read_only: true,
-        mono: true,
-        enabled: true,
-        width: CONTENT_WIDTH,
+    let (heading, hint) = (i18n.tr("dialog.error.heading"), i18n.tr("dialog.error.hint"));
+    let (heading_id, icon_id) = (get_control_id(screen, "heading"), get_control_id(screen, "icon"));
+    let spec = DialogWindowSpec {
+        id: screen,
+        title,
+        head: Some(DialogHead {
+            text: &heading,
+            text_id: Some(&heading_id),
+            subtitle: Some(&hint),
+            tile: Some(HeadTile {
+                icon: Icon::TriangleAlert,
+                tone: get_error_tone(request.unhandled),
+                id: Some(&icon_id),
+                label: "triangle-alert",
+            }),
+        }),
+        dismissable,
+        footer: true,
     };
-    text_area(ui, theme, &spec, &mut details);
-    ui.add_space(12.0);
-    let mut pressed: Option<ErrorAction> = None;
-    // The buttons the request allows, in order
-    ui.horizontal(|ui| {
-        // One button per action, in the original order
-        for action in get_error_actions(request) {
-            let id = get_control_id(screen, action.slug());
-            let clicked = button(
-                ui,
-                theme,
-                &id,
-                &i18n.tr(action.label_key()),
-                ButtonVariant::Default,
-                false,
-                true,
-            )
-            .clicked();
-            pressed = pressed.or(clicked.then_some(action));
-        }
+    // One answer per action the request allows, in the original order
+    let actions = get_error_actions(request);
+    let answers: Vec<FooterAnswer> = actions
+        .iter()
+        .map(|action| FooterAnswer {
+            id: get_control_id(screen, action.slug()),
+            label: i18n.tr(action.label_key()),
+            icon: get_error_icon(*action),
+            variant: get_error_variant(*action),
+            primary: *action == ErrorAction::Ok,
+            focus: false,
+        })
+        .collect();
+    let outcome = dialog_window(
+        ui,
+        theme,
+        &spec,
+        |ui, _| render_error_body(ui, theme, i18n, request),
+        |ui, _| render_footer(ui, theme, prompt, &answers),
+    );
+    let pressed = outcome
+        .foot
+        .flatten()
+        .and_then(|index| actions.get(index).copied());
+    (
+        pressed.map(|action| PromptEvent::Answer(PromptAnswer::Error(action))),
+        outcome.cancelled,
+    )
+}
+
+/// The body of the error window: the message line (a small red warning glyph and the message in bold), then the details.
+fn render_error_body(ui: &mut Ui, theme: &Theme, i18n: &I18n, request: &ErrorWindowRequest) {
+    let screen = "s-com-04";
+    // The message line: glyph and text 8 px apart (`.h.g8`), one 18 px line high (a row is as high as a control unless told)
+    ui.scope(|ui| {
+        ui.spacing_mut().interact_size.y = BODY_LINE;
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 8.0;
+            ui.add(Icon::TriangleAlert.image(16.0).tint(theme.palette().error));
+            render_bold_text(ui, &get_control_id(screen, "message"), &request.message);
+        });
     });
-    pressed.map(|a| PromptEvent::Answer(PromptAnswer::Error(a)))
+    // The details fill what is left (`.sx-error-details { flex: 1; min-height: 200px }`)
+    let size = (ui.available_width(), ui.available_height().max(ERROR_DETAILS_MIN));
+    mono_box(
+        ui,
+        theme,
+        (
+            &get_control_id(screen, "details"),
+            &i18n.tr("dialog.error.heading"),
+        ),
+        size,
+        &request.details,
+    );
 }
 
 /// S-COM-05: a dialog window with the list tile and the request's title in its head and the options in the body (`select-box.tsx`).

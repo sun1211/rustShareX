@@ -1,0 +1,11 @@
+thread 'the_error_window_has_the_head_message_row_and_details_box_of_the_old_app' (1444443) panicked at crates/shell/tests/prompt_anatomy.rs:223:5:
+the heading starts NaN px from the left
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+thread 'the_dialogs_have_the_head_and_footer_of_the_old_app' (1444442) panicked at crates/shell/tests/support/mod.rs:213:13:
+No nodes found matching the query:
+By {
+--
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+error: test failed, to rerun pass `-p sx-shell --test prompt_anatomy`

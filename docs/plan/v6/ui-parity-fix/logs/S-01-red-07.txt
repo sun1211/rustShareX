@@ -1,0 +1,8 @@
+test a_head_with_a_subtitle_is_as_tall_as_the_tile ... FAILED
+
+--
+---- a_head_with_a_subtitle_is_as_tall_as_the_tile stdout ----
+
+thread 'a_head_with_a_subtitle_is_as_tall_as_the_tile' (1456709) panicked at crates/ui-kit/tests/dialog_window.rs:563:5:
+title [[86.0 27.0] - [240.9 51.0]] in [[8.0 8.0] - [488.0 368.0]]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

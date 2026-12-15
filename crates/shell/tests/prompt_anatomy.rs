@@ -11,11 +11,12 @@ mod support;
 
 use eframe::egui;
 use egui_kittest::Harness;
-use egui_kittest::kittest::NodeT;
+use egui_kittest::kittest::{NodeT, Queryable};
 use support::{State, by_id, harness, shell};
 use sx_kernel::scheduler::FakeClock;
 use sx_shell::prompts::{
-    InputBoxRequest, MessageBoxButtons, MessageBoxIcon, MessageBoxRequest, OutputBoxRequest, PromptKind,
+    ErrorWindowRequest, InputBoxRequest, MessageBoxButtons, MessageBoxIcon, MessageBoxRequest,
+    OutputBoxRequest, PromptKind,
 };
 
 /// A rectangle as `[x0, y0, x1, y1]`.
@@ -48,7 +49,8 @@ struct Anatomy {
 }
 
 /// The dialogs of the old pictures with a head tile or a footer: the message box (`s-com-01`: question tile, *Yes* *No* *Cancel*),
-/// the input box (`s-com-02`: no head, *Cancel* *OK*) and the output box (`s-com-03`: no head, *Copy all* *Close*).
+/// the input box (`s-com-02`: no head, *Cancel* *OK*), the output box (`s-com-03`: no head, *Copy all* *Close*) and the error window
+/// (`s-com-04`: tile, *Send bug report* *Open log file* *Continue* *Quit*).
 fn cases() -> Vec<(PromptKind, Anatomy)> {
     vec![
         (
@@ -87,10 +89,34 @@ fn cases() -> Vec<(PromptKind, Anatomy)> {
                 footer: &["s-com-03-copy", "s-com-03-close"],
             },
         ),
+        (
+            PromptKind::Error(unhandled_error()),
+            Anatomy {
+                root: "s-com-04",
+                tile: Some("s-com-04-icon"),
+                footer: &[
+                    "s-com-04-send-bug-report",
+                    "s-com-04-open-log",
+                    "s-com-04-continue",
+                    "s-com-04-quit",
+                ],
+            },
+        ),
     ]
 }
 
-/// Covers: [UI-S-01-01] The message, input and output boxes: the tile (when there is one) is 44 x 44 at (20, 18) from the window's
+/// The error window of the old picture `s-com-04`: an unhandled exception with a log file and a bug report path.
+fn unhandled_error() -> ErrorWindowRequest {
+    ErrorWindowRequest {
+        message: "Something went wrong.".to_owned(),
+        details: "Error: boom\n    at run (main.js:00:0)\n    at start (main.js:0:0)".to_owned(),
+        unhandled: true,
+        can_send_bug_report: true,
+        has_log_file: true,
+    }
+}
+
+/// Covers: [UI-S-01-01] The message, input, output boxes and the error window: the tile (when there is one) is 44 x 44 at (20, 18) from the window's
 /// top-left corner; the footer's buttons are in the old order, 34 px high ending 12 px above the bottom edge, 8 px apart, the right-most
 /// ending 20 px from the right edge.
 #[test]
@@ -182,5 +208,59 @@ fn the_output_text_is_inset_16_px_inside_the_body() {
         (line - bottom - 32.0).abs() < 1.0,
         "the frame is {} px above the footer line, not 32",
         line - bottom
+    );
+}
+
+/// Covers: [UI-S-01-04] The error window's body (old picture `s-com-04`, `error-window.tsx`): the head holds the heading and the hint
+/// under the red tile; the bold message is the first line of the body (12 px under the head, 16 px icon, 8 px gap); the details' mono
+/// box is 20 px from both sides, 14 px under the message and 16 px above the footer line; *Quit* is the red solid button.
+#[test]
+fn the_error_window_has_the_head_message_row_and_details_box_of_the_old_app() {
+    let h = open(PromptKind::Error(unhandled_error()));
+    let root = bounds(&h, "s-com-04");
+    // The head: heading and hint, both inside the window right of the tile (20 + 44 + 14 = 78 px)
+    let heading = bounds(&h, "s-com-04-heading");
+    assert!(
+        (heading[0] - root[0] - 78.0).abs() < 1.0,
+        "the heading starts {} px from the left",
+        heading[0] - root[0]
+    );
+    assert_eq!(
+        by_id(&h, "s-com-04-heading")
+            .accesskit_node()
+            .label()
+            .unwrap_or_default(),
+        "An error occurred"
+    );
+    h.get_by_label("Review the details below or use the available support options.");
+    // The message row: its text starts 16 + 8 px after the 20 px padding, 80 px under the window's top (68 head + 12 padding)
+    let message = bounds(&h, "s-com-04-message");
+    assert!(
+        (message[0] - root[0] - 44.0).abs() < 1.0,
+        "the message starts {} px from the left",
+        message[0] - root[0]
+    );
+    assert!(
+        (message[1] - root[1] - 80.0).abs() < 2.0,
+        "the message is {} px from the top",
+        message[1] - root[1]
+    );
+    // The details' box: the node is the edit inside the box (13 px at the sides, 11 above and below)
+    let details = bounds(&h, "s-com-04-details");
+    let (left, right) = (details[0] - 13.0 - root[0], root[2] - (details[2] + 13.0));
+    assert!(
+        (left - 20.0).abs() < 1.0 && (right - 20.0).abs() < 1.0,
+        "the box is {left} px / {right} px from the sides"
+    );
+    let top = details[1] - 11.0 - root[1];
+    assert!(
+        (top - 112.0).abs() < 2.0,
+        "the box is {top} px from the top, not 112"
+    );
+    let line = bounds(&h, "s-com-04-quit")[1] - 13.0;
+    assert!(
+        (line - (details[3] + 11.0) - 16.0).abs() < 1.0,
+        "the box is {} px above the footer line",
+        line - (details[3] + 11.0)
     );
 }

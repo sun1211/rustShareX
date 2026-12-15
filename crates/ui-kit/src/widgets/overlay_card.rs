@@ -158,6 +158,8 @@ pub(super) const TITLE_LINE: f32 = 24.0;
 pub(super) const SUBTITLE_GAP: f32 = 2.0;
 /// The size of the subtitle (`.dlg-head .s`).
 pub(super) const SUBTITLE_SIZE: f32 = 13.0;
+/// The line height of the subtitle: the design's body line (`--sx-text-body-line`), which `.dlg-head .s` inherits.
+pub(super) const SUBTITLE_LINE: f32 = 18.0;
 
 /// One text of the head as a real label, so that it is in the accessibility tree; it is cut at the right edge of `at` instead of
 /// wrapping, and starts at its left edge (`ui.put` would centre it).

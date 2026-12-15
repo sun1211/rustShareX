@@ -1,0 +1,24 @@
+test result: ok. 155 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+--
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+--
+test a_head_with_a_subtitle_is_as_tall_as_the_tile ... ok
+test a_dialog_without_a_footer_paints_no_band_and_no_buttons ... ok
+--
+test the_head_is_68_px_with_the_tile_and_the_title_and_the_body_follows_it ... ok
+test a_long_head_text_wraps_and_pushes_the_body_down ... ok
+--
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+--
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+--
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+--
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+--

@@ -1,0 +1,5 @@
+parity: 6 pictures measured
+     2  size ok, layout close
+     3  size ok, layout differs
+     1  size ok, layout ok
+report: target/parity/report.json   sheet: target/parity/sheet.html

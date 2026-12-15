@@ -423,8 +423,33 @@ Quit -> log "ShareX closing. Reason: Unhandled exception." and quit, Continue / 
 - `s-com-03`: the old mono text is narrower (167 vs 183 composite px for the same 30 characters: about 6.6 px per character against Rust's 7.2), a different
   monospace face; the tool's remaining note is a text row. K-6.
 - A message so long that head + padding + footer exceed the window still pushes the footer out (the old CSS has the same flex arithmetic; NOT VERIFIED in the old app).
-- `s-com-04` look, `s-dest-03/04/06`, `s-new-10`, `s-pipe-04/05/06`, `s-upl-01/02/03`, `s-new-06`: NOT STARTED.
+- `s-dest-03/04/06`, `s-new-10`, `s-pipe-04/05/06`, `s-upl-01/02/03`, `s-new-06`: NOT STARTED.
 - `ui_s_com_0x` rows of `E2E-REPORT.md` for the three new layout_parity states are written by the full `cargo xtask e2e --suite layout_parity` run, which is
   still pending (13 minutes).
 
-**Verdict: S-01 PARTIAL. PASS: UI-S-01-00..03, UI-K-1-10, UI-K-3-00; `s-com-02` layout ok, `s-com-03` close, `s-com-05` close; `s-com-01` differs (font).**
+
+### S-01 · `s-com-04` error window (look; the trigger is F-2)
+
+**Criteria (`error-window.tsx`)**: head = tile (`triangle-alert`, red for an unhandled exception, amber for a handled error) + heading + hint
+(`dialog.error.hint`, English text only in `$TS`); body = a bold message line with a 16 px red `triangle-alert` (8 px gap), then the details in a
+`.mono-box` that fills the rest (min 200 px); footer in the original order: *Send bug report* (bug) · *Open log file* (file-text) · *Continue* ·
+*Quit* (red solid) / *OK* (primary, handled error).
+
+**What changed**: `render_error_window` / `render_error_body` on `dialog_window` + `mono_box`; `FooterAnswer.variant` (red solid for Quit);
+`SUBTITLE_LINE` (18 px) in the head; `dialog-error-hint` in `crates/shell/i18n/en.ftl`; state `s-com-04` in `layout_parity.rs` (through `prompts.error`).
+Control ids unchanged (`s-com-04-heading/-message/-details/-<action slug>`), plus `s-com-04-icon`.
+
+**Tests**
+| id | red | green |
+|---|---|---|
+| UI-S-01-01 (error window added to the anatomy cases) | `No nodes found matching the query` (no tile) (`logs/S-01-red-06.txt`) | 3 passed (`logs/S-01-run-5.txt`) |
+| UI-S-01-04 head, message row, details box positions | `the heading starts NaN px from the left`, then `the message is 88 px from the top` (a row is as high as a control, 34 px; fixed to one 18 px line) | 3 passed |
+| UI-K-1-11 head with subtitle: title box 18..42, subtitle 44..62 | `title [[86.0 27.0] - [240.9 51.0]]` (`logs/S-01-red-07.txt`) | kit 155 + 10 + 11 + 22 + 2 + 2 (`logs/S-01-green-07.txt`) |
+- Existing tests of the window keep passing unchanged: `sx-shell` `dialogs.rs` 18, and the real-app F-UI-20 cases (`cargo xtask e2e --suite common_dialogs`: 2 passed,
+  `logs/S-01-e2e-suites-5.txt`).
+
+**Measured** (`cargo xtask parity --ids s-com-04`, `logs/S-01-parity-4.txt`; no Rust picture before): dark `size ok, layout differs` (boundary recall
+**89.9 %**, 90 % needed; precision 98.9 %), light `size ok, layout ok`. The old title is 6 px narrower than Rust's (same font effect as `s-com-01`, K-6).
+Picture: `evidence/s-com-04.{dark,light}.jpg`.
+
+**Verdict: S-01 PARTIAL. PASS: UI-S-01-00..04, UI-K-1-10/-11, UI-K-3-00; `s-com-02` and `s-com-04` (light) layout ok, `s-com-03` and `s-com-05` close, `s-com-01` and `s-com-04` (dark) differ by font width.**

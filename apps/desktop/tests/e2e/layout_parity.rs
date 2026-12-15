@@ -291,6 +291,23 @@ fn open_output_box(s: &mut Session) -> Result<Shot, String> {
     open_upload_question(s, ("output-box", payload), "s-com-03-text")
 }
 
+/// The error window with the content of the old picture (S-COM-04): an unhandled exception with a log file and a bug report path.
+fn open_error_window(s: &mut Session) -> Result<Shot, String> {
+    // The hook queues the prompt through the shell, as the panic hook would
+    s.client.call(
+        "prompts.error",
+        json!({
+            "message": "Something went wrong.",
+            "details": "Error: boom\n    at run (main.js:00:0)\n    at start (main.js:0:0)",
+            "unhandled": true,
+            "can_send_bug_report": true,
+            "has_log_file": true,
+        }),
+    )?;
+    wait_id(s, "dialog", "s-com-04-details")?;
+    Ok(Shot::window("dialog"))
+}
+
 /// The actions strip with the two entries of `$TS` S-SHELL-09 (`[RectangleRegion, PrintScreen]`).
 fn open_actions_strip(s: &mut Session) -> Result<Shot, String> {
     // The list is set before the strip opens, so it is drawn with these two entries
@@ -675,6 +692,7 @@ states! {
     (s_com_01, "s-com-01", Plain, open_message_box),
     (s_com_02, "s-com-02", Plain, open_input_box),
     (s_com_03, "s-com-03", Plain, open_output_box),
+    (s_com_04, "s-com-04", Plain, open_error_window),
     (s_com_05, "s-com-05", Plain, open_select_dialog),
     (s_shell_09, "s-shell-09", Plain, open_actions_strip),
     (s_set_01, "s-set-01", Plain, |s| open_application_page(s, "general")),

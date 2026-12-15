@@ -6,8 +6,9 @@
 
 use super::dialog::{mark_shown, window_frame};
 use super::overlay_card::{
-    HEAD_BOTTOM, HEAD_TOP, SIDE, SUBTITLE_GAP, SUBTITLE_SIZE, TILE_GAP, TILE_GLYPH, TITLE_LINE, TITLE_SIZE,
-    TileTone, WINDOW_BODY_MIN, get_foot_height, get_tile_colors, render_body, render_foot,
+    HEAD_BOTTOM, HEAD_TOP, SIDE, SUBTITLE_GAP, SUBTITLE_LINE, SUBTITLE_SIZE, TILE_GAP, TILE_GLYPH,
+    TITLE_LINE, TITLE_SIZE, TileTone, WINDOW_BODY_MIN, get_foot_height, get_tile_colors, render_body,
+    render_foot,
 };
 use crate::a11y;
 use crate::icons::Icon;
@@ -109,6 +110,7 @@ fn get_head_texts(theme: &Theme, head: &DialogHead<'_>) -> (RichText, Option<Ric
         RichText::new(text)
             .font(crate::fonts::font(SUBTITLE_SIZE, 400))
             .color(p.text_secondary)
+            .line_height(Some(SUBTITLE_LINE))
     });
     (title, subtitle)
 }

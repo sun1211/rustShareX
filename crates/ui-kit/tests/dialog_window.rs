@@ -531,3 +531,49 @@ fn a_four_line_head_with_an_empty_body_keeps_the_footer_inside_the_window() {
         area.height()
     );
 }
+
+/// Covers: [UI-K-1-11] A head with a subtitle (the error window): the title (24 px line) and the subtitle (13 px text on the 18 px body
+/// line, 2 px under the title) are 44 px together, as tall as the tile, so the title box is 18..42 and the subtitle box 44..62 from the
+/// window's top (`.dlg-head .t` line 24, `.dlg-head .s` margin-top 2, body line 18; old picture `s-com-04`: title glyphs 22..35).
+#[test]
+fn a_head_with_a_subtitle_is_as_tall_as_the_tile() {
+    let harness = open(Rules {
+        size: (496.0, 376.0),
+        lines: 1,
+        dismissable: true,
+        footer: true,
+        head: Some(DialogHead {
+            text: "An error occurred",
+            text_id: None,
+            subtitle: Some("Review the details below"),
+            tile: Some(HeadTile {
+                icon: Icon::Info,
+                tone: TileTone::Accent,
+                id: None,
+                label: "info",
+            }),
+        }),
+    });
+    let area = harness.state().area.unwrap();
+    let (title, subtitle) = (
+        label_bounds(&harness, "An error occurred"),
+        label_bounds(&harness, "Review the details below"),
+    );
+    // The title box is 18..42 from the top, the subtitle box 44..62
+    assert!(
+        (title.top() - area.top() - 18.0).abs() < 0.5,
+        "title {title:?} in {area:?}"
+    );
+    assert!(
+        (title.bottom() - area.top() - 42.0).abs() < 0.5,
+        "title {title:?} in {area:?}"
+    );
+    assert!(
+        (subtitle.top() - area.top() - 44.0).abs() < 0.5,
+        "subtitle {subtitle:?} in {area:?}"
+    );
+    assert!(
+        (subtitle.bottom() - area.top() - 62.0).abs() < 0.5,
+        "subtitle {subtitle:?} in {area:?}"
+    );
+}
