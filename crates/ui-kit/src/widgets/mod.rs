@@ -31,6 +31,7 @@ mod card_action;
 mod collections;
 mod confirm;
 mod dialog;
+mod dialog_window;
 mod fields;
 mod grid_list;
 mod input;
@@ -47,8 +48,9 @@ pub use collections::{
     ListBoxOut, ListItem, MenuEntry, MenuItem, MenuKind, SettingsNavSpec, TabSpec, ToolbarItem, context_menu,
     list_box, list_box_opening, menu_list, settings_navigation, tabs, toolbar, tree, virtual_list,
 };
-pub use confirm::{ConfirmButton, ConfirmSpec, confirm_dialog};
+pub use confirm::{ConfirmButton, ConfirmSpec, confirm_dialog, footer_buttons};
 pub use dialog::{DialogOutcome, DialogSpec, popup_dialog, window_frame};
+pub use dialog_window::{DialogWindowOutcome, DialogWindowSpec, dialog_window};
 pub use fields::{
     AutoCompleteSpec, ColorInputSpec, NumberFieldSpec, SelectOption, SelectSpec, SliderSpec, TextAreaSpec,
     TextFieldSpec, TextKind, autocomplete, autocomplete_icon, color_input, number_field, select, slider,
@@ -186,7 +188,12 @@ pub fn button_min_width(
     let (rect, response) = ui.allocate_exact_size(size, look::get_sense(enabled));
     // Accessible name and enabled state
     response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Button, enabled, label));
-    let look = look::get_button_look(theme, variant, active, look::get_interaction(&response, enabled));
+    let look = look::get_button_look(
+        theme,
+        variant,
+        active,
+        look::get_button_interaction(&response, enabled),
+    );
     // Paint background, label and focus ring, then publish the stable id
     let painter = ui.painter();
     crate::gradient::render_fill(painter, rect, look::get_radius(), look.fill, look.gradient);

@@ -1,0 +1,2 @@
+error[E0432]: unresolved imports `sx_ui_kit::widgets::DialogWindowSpec`, `sx_ui_kit::widgets::dialog_window`
+error: could not compile `sx-ui-kit` (test "dialog_window") due to 1 previous error

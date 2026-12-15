@@ -16,7 +16,7 @@ Logs of the real command output are in `logs/`. Before/after side-by-side pictur
 | P-3 same state as the old picture (openers) | PARTIAL | 12 of 18 rows DONE, `s-set-01-theme` BLOCKED (owner decision), 5 rows wait for F-1/F-11/P-5 (`REPORT.md` §P-3) |
 | P-4 window sizes (groups A, B, C) | PARTIAL | group A 9 of 11 DONE (select dialog -> F-1, ffmpeg-missing -> S-11); group B/C 6 resizes DONE; wide windows NOT VERIFIED on a 1080x1920 display (`REPORT.md` §P-4) |
 | P-5 hooks to reach states | PARTIAL | prompt hooks (`prompts.select/error/result`) DONE with test UI-P-5-01 red -> green (`REPORT.md` §P-5, `logs/P-5-*.txt`); the other 6 rows NOT STARTED |
-| K-1 window dialog frame | NOT STARTED | |
+| K-1 window dialog frame | DONE (widget) | `dialog_window` + `footer_buttons` + ring only after a key press; tests UI-K-1-01..05 red -> green, break-it check red (`REPORT.md` §K-1, `logs/K-1-*.txt`). NOT VERIFIED: windows that use it (S-01) |
 | K-2 buttons | NOT STARTED | |
 | K-3 fields and form rows | NOT STARTED | |
 | K-4 cards, banners, drop zone, kv grid, status bar | NOT STARTED | |

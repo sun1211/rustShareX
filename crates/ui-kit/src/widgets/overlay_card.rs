@@ -41,7 +41,7 @@ const FOOT_GAP: f32 = 8.0;
 /// The space the scrim keeps between the card and the window's edge (`.scrim { padding: 20px }`).
 const SCRIM_PAD: f32 = 20.0;
 /// The least height the body may be squeezed to in a small window.
-const BODY_MIN: f32 = 80.0;
+pub(super) const BODY_MIN: f32 = 80.0;
 
 /// The tint of the head's icon tile.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -103,7 +103,7 @@ pub struct OverlayOutcome<B, F> {
 }
 
 /// The height of the head: the 18 px above the tile, the tile and the 6 px under it.
-fn get_head_height() -> f32 {
+pub(super) fn get_head_height() -> f32 {
     HEAD_TOP + TILE + HEAD_BOTTOM
 }
 
@@ -114,7 +114,7 @@ fn get_card_head_height(head: bool) -> f32 {
 }
 
 /// The height of the footer bar: a 1 px border, 12 px of padding either side of the 34 px buttons (59 px).
-fn get_foot_height() -> f32 {
+pub(super) fn get_foot_height() -> f32 {
     BORDER + FOOT_PAD_Y + H_MD + FOOT_PAD_Y
 }
 
@@ -165,7 +165,7 @@ fn render_head_text(ui: &mut Ui, at: Rect, text: egui::RichText) {
 }
 
 /// Paints the head's tile, title and subtitle and, when asked for, the close button; true when the close button was pressed.
-fn render_head(ui: &mut Ui, theme: &Theme, spec: &OverlayCardSpec<'_>, width: f32) -> bool {
+pub(super) fn render_head(ui: &mut Ui, theme: &Theme, spec: &OverlayCardSpec<'_>, width: f32) -> bool {
     let p = theme.palette();
     let (head, _) = ui.allocate_exact_size(Vec2::new(width, get_head_height()), Sense::hover());
     // The tile: 44 px, 20 px from the left and 18 px from the top
@@ -241,18 +241,19 @@ fn render_close(ui: &mut Ui, theme: &Theme, spec: &OverlayCardSpec<'_>, tile: Re
     icon_button(&mut child, theme, &button).clicked()
 }
 
-/// The body: 20 px at the sides, 12 px above and 16 px under, 14 px between blocks; it scrolls when it is taller than `max`.
-fn render_body<B>(
+/// The body: 20 px at the sides, 12 px above and 16 px under, 14 px between blocks; it scrolls when it is taller than `max`. A
+/// card's body shrinks to its content; a window's body (`fill`) takes the whole of `max`, so the footer sits on the window's bottom.
+pub(super) fn render_body<B>(
     ui: &mut Ui,
     width: f32,
-    max: f32,
+    (max, fill): (f32, bool),
     opened: bool,
     body: impl FnOnce(&mut Ui, bool) -> B,
 ) -> B {
     // The scroll area keeps the card inside the window; the frame pads the content and the content runs with the design's gap
     ScrollArea::vertical()
         .max_height(max)
-        .auto_shrink([false, true])
+        .auto_shrink([false, !fill])
         .show(ui, |ui| {
             Frame::new()
                 .inner_margin(Margin {
@@ -273,17 +274,17 @@ fn render_body<B>(
 
 /// The footer bar: the panel colour with a 1 px line along its top and rounded bottom corners; the buttons are laid out from
 /// the right edge towards the left, 8 px apart (the first one added is the right-most).
-fn render_foot<F>(
+pub(super) fn render_foot<F>(
     ui: &mut Ui,
     theme: &Theme,
     width: f32,
-    opened: bool,
+    (opened, rounded): (bool, bool),
     foot: impl FnOnce(&mut Ui, bool) -> F,
 ) -> F {
     let p = theme.palette();
     let (bar, _) = ui.allocate_exact_size(Vec2::new(width, get_foot_height()), Sense::hover());
-    // The card's corner radius less its border, at the bottom only
-    let corner = (RADIUS_LG - BORDER) as u8;
+    // The card's corner radius less its border, at the bottom only; a window's corners are the system's, so the bar is square there
+    let corner = if rounded { (RADIUS_LG - BORDER) as u8 } else { 0 };
     ui.painter().rect_filled(
         bar,
         CornerRadius {
@@ -349,8 +350,8 @@ pub fn overlay_card<B, F>(
         // The head, the body and the footer touch each other: they pad themselves
         ui.spacing_mut().item_spacing = Vec2::ZERO;
         let close = render_card_head(ui, theme, spec, width);
-        let body = render_body(ui, width, max, opened, body);
-        let foot = render_foot(ui, theme, width, opened, foot);
+        let body = render_body(ui, width, (max, false), opened, body);
+        let foot = render_foot(ui, theme, width, (opened, true), foot);
         (body, foot, close)
     });
     let (body, foot, close) = shown.inner;

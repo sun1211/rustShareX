@@ -79,11 +79,19 @@ fn render_message(ui: &mut Ui, theme: &Theme, spec: &ConfirmSpec<'_>) {
     );
 }
 
-/// Draws the answers, the first one added being the right-most (the footer runs right to left); returns the pressed index.
-fn render_buttons(ui: &mut Ui, theme: &Theme, spec: &ConfirmSpec<'_>, opened: bool) -> Option<usize> {
+/// Draws the answers of a dialog's footer, which runs right to left: `buttons` is the screen order (left to right, the primary
+/// answer last, as the old app orders `Cancel`, `OK`), so the list is walked from its end. The button `focus` names takes the
+/// focus of a freshly opened dialog. Returns the pressed index.
+pub fn footer_buttons(
+    ui: &mut Ui,
+    theme: &Theme,
+    buttons: &[ConfirmButton<'_>],
+    focus: Option<usize>,
+    opened: bool,
+) -> Option<usize> {
     let mut pressed = None;
     // Right to left, so walk the list from its end and the first button ends up on the left
-    for (index, answer) in spec.buttons.iter().enumerate().rev() {
+    for (index, answer) in buttons.iter().enumerate().rev() {
         let response = button_ex(
             ui,
             theme,
@@ -99,7 +107,7 @@ fn render_buttons(ui: &mut Ui, theme: &Theme, spec: &ConfirmSpec<'_>, opened: bo
             },
         );
         // The focus button of a freshly opened card asks for it
-        if is_focus_target(opened, index, spec.focus) {
+        if is_focus_target(opened, index, focus) {
             response.request_focus();
         }
         // A click is the answer of this button
@@ -108,6 +116,11 @@ fn render_buttons(ui: &mut Ui, theme: &Theme, spec: &ConfirmSpec<'_>, opened: bo
         }
     }
     pressed
+}
+
+/// The answers of a confirmation, in its footer.
+fn render_buttons(ui: &mut Ui, theme: &Theme, spec: &ConfirmSpec<'_>, opened: bool) -> Option<usize> {
+    footer_buttons(ui, theme, spec.buttons, spec.focus, opened)
 }
 
 /// Draws a confirmation and returns the index of the answer given this pass: a click, Enter on the focused button, or Escape / a

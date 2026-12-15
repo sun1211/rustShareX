@@ -229,3 +229,35 @@ pin-onto-display hook (F-15), `noffmpeg` launch (S-11), fake-devices-empty hook 
 
 **Verdict: PARTIAL.** The prompt hooks are DONE and tested; 6 other rows of the P-5 table are NOT STARTED.
 
+---
+
+## K-1 · Window dialog frame
+
+**Criteria (plan K-1, tests a-e)**: (a) head = 18+44+6 px with a 44×44 tile; (b) footer is a 1 px line, buttons 34 px high, the right
+edge 20 px from the window edge, pinned to the bottom; (c) a body taller than the window scrolls and the footer stays visible;
+(d) Escape cancels only when `dismissable`; (e) a freshly opened dialog has no focus ring pixels at rest.
+
+**What was added**: `crates/ui-kit/src/widgets/dialog_window.rs` (`DialogWindowSpec`, `dialog_window`): `window_frame` (focus, Tab trap,
+Escape) + the overlay card's head, body and footer, filling the window. The three parts of `overlay_card.rs` are now `pub(super)`
+(`render_head`, `render_body` with a `fill` flag, `render_foot` with a `rounded` flag; the card draws exactly as before).
+`footer_buttons` (in `confirm.rs`, exported) is the footer's right-to-left button row: the list is in screen order, the primary
+answer last, the named button takes the focus on open; `confirm_dialog` uses it too. Buttons and icon buttons now draw the focus ring
+only after a key press (`look::get_button_interaction`, `:focus-visible`); fields, toggles, sliders and option cards are unchanged.
+
+**Tests** (`crates/ui-kit/tests/dialog_window.rs`, kittest, 480×360 window; tag `UI-K-1-01..05`):
+- `UI-K-1-01` title left edge = 78 px, centred on the tile; first body line 20 px from the left, at 80 px from the top. `UI-K-1-02` buttons
+  `height-46 .. height-12`, right edge `width-20`, 8 px apart. `UI-K-1-03` 60 lines in a 300 px window: the footer buttons stay inside the window.
+  `UI-K-1-04` Escape cancels when dismissable, not otherwise. `UI-K-1-05` the default button has the focus (AccessKit `is_focused`) and
+  no 2 px accent ring is painted; after a Tab press one ring is painted.
+- Red first: no widget (`logs/K-1-red.txt`: `unresolved imports … DialogWindowSpec … dialog_window`); for `UI-K-1-05`
+  (`logs/K-1-red-ring.txt`): `a focus ring is painted at rest / left: 1 / right: 0`.
+- Green: `logs/K-1-green-ring.txt` (5 passed, 0 failed); all of `sx-ui-kit` green (154 + 10 + 5 + 19 + 2 + 2 tests).
+- Break-it check (`logs/K-1-mutation.txt`): side padding 20 -> 24 and footer padding 12 -> 16 in `overlay_card.rs` made `UI-K-1-01`
+  and `UI-K-1-02` FAIL (2 passed, 2 failed); file restored afterwards.
+- `cargo xtask comments` ok, `cargo clippy -p sx-ui-kit --all-targets -- -D warnings` clean.
+
+**NOT VERIFIED**: the pictures of the real windows (S-01 uses the widget); the ring check reads the painted shapes, not pixels
+(kittest here has no renderer). Tab-order and the ring in the running app: checked when S-01 puts the widget in the windows.
+
+**Verdict: DONE for the widget** (tests a-e and the button-order helper); the screens that use it belong to F-1/F-2 and S-01.
+

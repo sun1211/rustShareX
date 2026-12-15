@@ -49,7 +49,7 @@ pub fn icon_button_sized(ui: &mut Ui, theme: &Theme, spec: &IconButtonSpec<'_>, 
         theme,
         spec.variant,
         spec.active,
-        look::get_interaction(&response, spec.enabled),
+        look::get_button_interaction(&response, spec.enabled),
     );
     // Background, glyph centred, focus ring
     ui.painter().rect(

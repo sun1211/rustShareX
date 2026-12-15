@@ -139,7 +139,7 @@ pub fn button_ex(ui: &mut Ui, theme: &Theme, spec: &ButtonSpec<'_>) -> Response 
         theme,
         spec.variant,
         spec.active,
-        look::get_interaction(&response, spec.enabled),
+        look::get_button_interaction(&response, spec.enabled),
     );
     // Background (flat or the accent gradient) and border, then the icon, the label and the cap
     crate::gradient::render_fill(ui.painter(), rect, look::get_radius(), look.fill, look.gradient);

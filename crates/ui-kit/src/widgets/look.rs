@@ -83,6 +83,48 @@ pub fn get_interaction(response: &egui::Response, enabled: bool) -> Interaction 
     }
 }
 
+/// Whether the keyboard moved the focus last (`:focus-visible`): a key press says yes, a pointer press says no, and with neither the
+/// answer of the previous pass stands.
+pub fn get_keyboard_focus(previous: bool, key_pressed: bool, pointer_pressed: bool) -> bool {
+    // A key press wins over a press of the pointer in the same pass; with neither nothing changes
+    if key_pressed {
+        true
+    } else if pointer_pressed {
+        false
+    } else {
+        previous
+    }
+}
+
+/// Reads the interaction state of a button: like [`get_interaction`], but the focus counts only after a key press. A button
+/// that took the focus when its dialog opened has no ring at rest (`.btn:focus-visible`, `sharex-design.html:274`).
+pub fn get_button_interaction(response: &egui::Response, enabled: bool) -> Interaction {
+    let mut state = get_interaction(response, enabled);
+    // A key press event or a pointer press of this pass (read before the data lock is taken)
+    let (key_pressed, pointer_pressed) = response.ctx.input(|i| {
+        (
+            i.events
+                .iter()
+                .any(|event| matches!(event, egui::Event::Key { pressed: true, .. })),
+            i.pointer.any_pressed(),
+        )
+    });
+    // The last input kind is kept in the context between passes
+    let key = egui::Id::unique("sx-keyboard-focus");
+    let keyboard = response.ctx.data_mut(|data| {
+        let now = get_keyboard_focus(
+            data.get_temp::<bool>(key).unwrap_or(false),
+            key_pressed,
+            pointer_pressed,
+        );
+        data.insert_temp(key, now);
+        now
+    });
+    // The ring needs the focus and the keyboard
+    state.focused &= keyboard;
+    state
+}
+
 /// Disabled controls ignore clicks but stay hoverable for tooltips.
 pub fn get_sense(enabled: bool) -> Sense {
     // Enabled controls take clicks and focus
