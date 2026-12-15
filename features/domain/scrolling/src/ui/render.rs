@@ -164,6 +164,7 @@ fn render_number(ui: &mut Ui, look: &Look<'_>, id: &str, key: &str, value: &mut 
         step: 100.0,
         enabled: true,
         width: 120.0,
+        suffix: None,
     };
     let mut number = *value as f64;
     ui.label(&label);
@@ -209,6 +210,7 @@ fn render_amount(ui: &mut Ui, look: &Look<'_>, draft: &mut ScrollingOptions) {
         step: 1.0,
         enabled: true,
         width: 120.0,
+        suffix: None,
     };
     let mut amount = f64::from(draft.scroll_amount);
     let response = ui.label(&label);

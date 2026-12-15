@@ -233,6 +233,7 @@ fn render_number(
         step: control.step.unwrap_or(1.0),
         enabled,
         width: 120.0,
+        suffix: None,
     };
     // The label column, then the box
     form_row(ui, draw.theme, &label, |ui| {
@@ -491,6 +492,7 @@ pub fn render_color(
         step: 1.0,
         enabled,
         width: 100.0,
+        suffix: None,
     };
     number_field(ui, draw.theme, &alpha_spec, &mut opacity);
     // Written back only when the colour or the alpha moved
@@ -530,6 +532,7 @@ pub fn render_pair(
             step: 1.0,
             enabled,
             width: 110.0,
+            suffix: None,
         };
         // One row per member: its name, then the box
         form_row(ui, draw.theme, &label, |ui| {

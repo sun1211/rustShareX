@@ -558,6 +558,7 @@ fn number(ui: &mut Ui, draw: &Draw<'_>, part: &str, label: &str, range: (f64, f6
         step: range.2,
         enabled: true,
         width: 200.0,
+        suffix: None,
     };
     // The label sits above its control (`.field`: 6 px between them)
     ui.vertical(|ui| {

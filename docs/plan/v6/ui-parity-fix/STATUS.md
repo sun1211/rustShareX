@@ -18,7 +18,7 @@ Logs of the real command output are in `logs/`. Before/after side-by-side pictur
 | P-5 hooks to reach states | PARTIAL | prompt hooks (`prompts.select/error/result`) DONE with test UI-P-5-01 red -> green (`REPORT.md` §P-5, `logs/P-5-*.txt`); the other 6 rows NOT STARTED |
 | K-1 window dialog frame | DONE (widget) | `dialog_window` + `footer_buttons` + ring only after a key press; tests UI-K-1-01..05 red -> green, break-it check red (`REPORT.md` §K-1, `logs/K-1-*.txt`). NOT VERIFIED: windows that use it (S-01) |
 | K-2 buttons | DONE | full-width centred label (UI-K-2-01 red -> green), danger tints control (UI-K-2-02); other rows covered by existing passing tests (`REPORT.md` §K-2); big action button `big_button` for `s-pipe-04` (UI-K-2-07/08, no red run, break-it check red; `REPORT.md` §S-01 s-pipe-04) |
-| K-3 fields and form rows | PARTIAL | label-above `field`, text area padding 10/8 + 18 px line, resize grip with vertical drag: UI-K-3-00..04 red -> green, break-it check red (`REPORT.md` §K-3 part 2). mono field (UI-K-3-05, no red run). Number field unit suffix NOT STARTED |
+| K-3 fields and form rows | DONE (widgets) | label-above `field`, text area padding 10/8 + 18 px line, resize grip with vertical drag: UI-K-3-00..04 red -> green, break-it check red (`REPORT.md` §K-3 part 2). mono field (UI-K-3-05, no red run), number field unit `suffix` (UI-K-3-06 red -> green, break-it check red; not used by a screen yet) (`REPORT.md` §K-3 part 3). K-3 widgets DONE; use in S-04/S-10 pending |
 | K-4 cards, banners, drop zone, kv grid, status bar | NOT STARTED | |
 | K-5 lists, trees, tabs, menus, nav rows | NOT STARTED | |
 | K-6 type weights, scroll bars, toast card | NOT STARTED | |

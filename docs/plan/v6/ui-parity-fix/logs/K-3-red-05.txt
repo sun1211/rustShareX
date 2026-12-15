@@ -1,0 +1,9 @@
+error[E0560]: struct `NumberFieldSpec<'_>` has no field named `suffix`
+    --> crates/ui-kit/tests/kit_parity.rs:1605:13
+     |
+1605 |             suffix: Some("px"),
+     |             ^^^^^^ `NumberFieldSpec<'_>` does not have this field
+     |
+     = note: all struct fields are already assigned
+--
+error: could not compile `sx-ui-kit` (test "kit_parity") due to 1 previous error

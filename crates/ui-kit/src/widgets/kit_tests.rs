@@ -351,6 +351,7 @@ fn number_spec(enabled: bool) -> NumberFieldSpec<'static> {
         step: 1.0,
         enabled,
         width: 120.0,
+        suffix: None,
     }
 }
 

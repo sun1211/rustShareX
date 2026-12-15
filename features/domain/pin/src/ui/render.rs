@@ -266,6 +266,7 @@ fn render_number(ui: &mut Ui, look: &Look<'_>, id: &str, min: f64, max: f64, ena
         step: 1.0,
         enabled,
         width: 120.0,
+        suffix: None,
     };
     ui.horizontal(|ui| {
         ui.label(&label);

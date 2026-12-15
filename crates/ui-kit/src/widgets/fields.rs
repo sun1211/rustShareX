@@ -487,6 +487,8 @@ pub struct NumberFieldSpec<'a> {
     pub enabled: bool,
     /// Outer width in points.
     pub width: f32,
+    /// The unit after the value ("px", "ms"), drawn inside the frame in the tertiary colour (`.num .suffix`).
+    pub suffix: Option<&'a str>,
 }
 
 /// One half of the spinner column: half the 32 px between the frame's borders, with a 10 px chevron.
@@ -565,12 +567,16 @@ fn number_row(
             ui.horizontal(|ui| {
                 // The edit and the column touch: the column has its own border
                 ui.spacing_mut().item_spacing.x = 0.0;
+                // The unit and its 8 px gaps take their room from the edit
+                let unit = get_unit_galley(ui, theme, spec);
+                let room = unit.as_ref().map_or(0.0, |g| g.size().x + 2.0 * UNIT_GAP);
                 let field = TextEdit::singleline(text)
                     .id(edit_id)
                     .frame(egui::Frame::NONE)
                     .align(Align2::LEFT_CENTER)
-                    .desired_width((spec.width - 8.0 - SPIN_W - 2.0).max(20.0));
+                    .desired_width((spec.width - 8.0 - SPIN_W - 2.0 - room).max(20.0));
                 let edit = ui.add(field);
+                render_unit(ui, unit);
                 (edit, spin_pair(ui, theme, spec))
             })
             .inner
@@ -578,6 +584,36 @@ fn number_row(
         (edit, up, down)
     })
     .inner
+}
+
+/// The space between the value, the unit and the spin column (`.input { gap: 8px }`).
+const UNIT_GAP: f32 = 8.0;
+/// The size of the unit text (`.suffix { font-size: 12px }`).
+const UNIT_SIZE: f32 = 12.0;
+
+/// The laid-out unit of a number field: 12 px in the tertiary colour (dimmed while disabled); `None` without a unit.
+fn get_unit_galley(
+    ui: &Ui,
+    theme: &Theme,
+    spec: &NumberFieldSpec<'_>,
+) -> Option<std::sync::Arc<egui::Galley>> {
+    spec.suffix.map(|text| {
+        let ink = look::get_dimmed(theme.palette().text_tertiary, spec.enabled);
+        ui.painter()
+            .layout_no_wrap(text.to_owned(), crate::fonts::font(UNIT_SIZE, 400), ink)
+    })
+}
+
+/// Draws the unit between the edit and the spin column: `UNIT_GAP` before it and after it, on the row's middle line.
+fn render_unit(ui: &mut Ui, unit: Option<std::sync::Arc<egui::Galley>>) {
+    // Without a unit nothing is drawn and no room is left
+    let Some(galley) = unit else {
+        return;
+    };
+    ui.add_space(UNIT_GAP);
+    let (rect, _) = ui.allocate_exact_size(galley.size(), Sense::hover());
+    ui.painter().galley(rect.min, galley, Color32::PLACEHOLDER);
+    ui.add_space(UNIT_GAP);
 }
 
 /// Commits the typed text when the edit lost focus.

@@ -105,6 +105,7 @@ fn render_scale(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<OcrAction>) {
         step: 0.5,
         enabled: true,
         width: 80.0,
+        suffix: None,
     };
     let mut value = draw.view.scale;
     // An edited value is reported

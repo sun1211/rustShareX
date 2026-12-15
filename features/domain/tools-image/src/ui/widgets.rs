@@ -253,6 +253,7 @@ pub fn render_number<A>(
         step: range.2,
         enabled: true,
         width: 110.0,
+        suffix: None,
     };
     let mut edited = value;
     // An edit reports the new number

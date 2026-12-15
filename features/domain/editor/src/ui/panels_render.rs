@@ -290,6 +290,7 @@ fn render_int_field(
         step: 1.0,
         enabled: true,
         width: 160.0,
+        suffix: None,
     };
     let mut number = f64::from(*value);
     let changed = number_field(ui, draw.theme, &spec, &mut number).changed();
@@ -369,6 +370,7 @@ fn render_rotate(ui: &mut Ui, draw: &BarDraw<'_>, d: &RotateDraft, out: &mut Vec
         step: 1.0,
         enabled: true,
         width: 160.0,
+        suffix: None,
     };
     let mut changed = number_field(ui, draw.theme, &spec, &mut next.angle).changed();
     let auto = text(draw, "editor-op-auto-resize", "Auto resize");
@@ -621,6 +623,7 @@ fn render_param_number(
         step,
         enabled: true,
         width: 160.0,
+        suffix: None,
     };
     let mut next = value;
     ui.label(label);

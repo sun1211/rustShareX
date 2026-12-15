@@ -24,6 +24,7 @@ fn render_margin(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<OptionsAction>) {
         step: 1.0,
         enabled: true,
         width: 120.0,
+        suffix: None,
     };
     // The label sits left of the field, the unit right of it
     ui.horizontal(|ui| {

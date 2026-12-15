@@ -133,6 +133,7 @@ fn render_options(ui: &mut Ui, look: &Look<'_>, view: &AutoView, out: &mut Vec<A
         step: 1.0,
         enabled: !view.running,
         width: 140.0,
+        suffix: None,
     };
     let mut repeat = view.repeat;
     ui.horizontal(|ui| {

@@ -401,6 +401,7 @@ fn render_option_number(
         step: 1.0,
         enabled: true,
         width: 120.0,
+        suffix: None,
     };
     let mut value = number_of(json, name);
     ui.label(&label);

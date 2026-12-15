@@ -265,6 +265,7 @@ fn render_number(
         step,
         enabled,
         width: 110.0,
+        suffix: None,
     };
     let mut shown = value as f64;
     number_field(ui, look.theme, &spec, &mut shown);

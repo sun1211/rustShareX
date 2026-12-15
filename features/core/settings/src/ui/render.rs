@@ -255,6 +255,7 @@ fn render_number(
         step: 1.0,
         enabled,
         width: 120.0,
+        suffix: None,
     };
     // The label column, then the box
     form_row(ui, draw.theme, &label, |ui| {

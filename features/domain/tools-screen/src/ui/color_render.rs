@@ -154,6 +154,7 @@ fn render_number(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ColorAction>, spec:
         step: 1.0,
         enabled: true,
         width: 80.0,
+        suffix: None,
     };
     let mut shown = f64::from(value);
     // A committed edit is reported as a whole number

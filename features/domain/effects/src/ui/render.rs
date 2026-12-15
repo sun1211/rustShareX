@@ -518,6 +518,7 @@ fn render_number(
         step: range[3],
         enabled: true,
         width: 160.0,
+        suffix: None,
     };
     number_field(ui, draw.theme, &spec, &mut value);
     // The field commits typed text on blur, so only a different value counts
@@ -637,6 +638,7 @@ fn render_int_part(
         step: 1.0,
         enabled: true,
         width: 72.0,
+        suffix: None,
     };
     let before = value;
     number_field(ui, draw.theme, &spec, &mut value);
@@ -881,6 +883,7 @@ fn render_stop_location(
         step: 1.0,
         enabled: true,
         width: 90.0,
+        suffix: None,
     };
     let before = value;
     number_field(ui, draw.theme, &spec, &mut value);

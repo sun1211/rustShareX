@@ -60,6 +60,7 @@ fn render_side(ui: &mut Ui, draw: &Draw<'_>, id: &str, label_key: &str, value: i
         step: 1.0,
         enabled: true,
         width: 120.0,
+        suffix: None,
     };
     number_field(ui, draw.theme, &spec, &mut edited);
     let edited = edited.clamp(1.0, 10000.0) as i64;

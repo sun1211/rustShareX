@@ -386,6 +386,7 @@ pub(super) fn render_number(
         step: 1.0,
         enabled,
         width: 120.0,
+        suffix: None,
     };
     ui.label(label);
     number_field(ui, look.theme, &spec, value).changed()

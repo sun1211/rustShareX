@@ -494,6 +494,24 @@ drag, vertical resize kept in egui memory, never below the rows). Every `text_ar
   built). The first grip colour was black at 60 %; the old dark picture showed it is light on dark, so it uses the secondary text colour (pixels compared
   in `logs/parity-7.txt` vs `logs/parity-8.txt`: dark `s-dest-03` went from "differs" to ok).
 
+### K-3 (part 3) · Number field unit, mono field
+
+**Criteria (`sharex-design.html:316`, `fields.tsx` `NumberField.suffix`)**: the unit of a number field ("px", "ms") is 12 px text in the tertiary colour inside the frame, after the value and 8 px before the 22 px spin column,
+on the frame's middle line; the plain number field is unchanged. `.input.mono` is 12 px monospace text in the plain 34 px field.
+
+**What changed (`crates/ui-kit/src/widgets/fields.rs`)**: `NumberFieldSpec.suffix: Option<&str>` (as the plan says), `get_unit_galley` / `render_unit` (8 px before and after the unit; the edit gives up that room);
+`text_field_mono` (see `s-pipe-04`). The 31 existing `NumberFieldSpec { .. }` literals in 22 files got `suffix: None` by a script (mechanical; no other change in those files).
+
+| id | red | green |
+|---|---|---|
+| UI-K-3-05 mono field (12 px monospace, 300 x 34 frame) | not run before the implementation (see §S-01 `s-pipe-04`) | `logs/K-3-green-04.txt` |
+| UI-K-3-06 unit: 12 px, tertiary colour, inside the frame, 8 px before the spin column, centred, the number left of it | `struct NumberFieldSpec has no field named suffix` (`logs/K-3-red-05.txt`) | `sx-ui-kit` kit_parity 30 passed (`logs/K-3-green-05.txt`) |
+- Break-it check: `UNIT_GAP` 8 -> 4 fails with `the unit ends 4 px before the spin column` (`logs/K-3-mutation-03.txt`); restored.
+- Unit: `sx-ui-kit` 210 passed, `sx-feature-settings --features ui` 107 passed, 0 failed (`logs/K-3-run-06.txt`); clippy `-D warnings` for the 15 feature crates that hold the literals (with their `ui` features) and the kit is clean. The unit is
+  **not used by any screen yet** (S-04 / S-10 will); the effect on a real window is NOT VERIFIED until then.
+- **Incident:** a `cargo build --workspace --all-targets --all-features` filled the data volume (no space left); it also failed to link for a reason that has nothing to do with this change. I deleted only `target/debug/incremental`
+  (Cargo's reproducible cache, 18 GB). No source or log was lost. Further builds use per-crate commands.
+
 ### S-01 · `s-dest-03` Send email and `s-dest-04` YouTube video options
 
 **Criteria (`option-windows.tsx`, old pictures 620 x 480 and 600 x 460)**: head = tile (mail / play, accent) + "Send email" / "YouTube video options";

@@ -498,6 +498,7 @@ fn number_box() -> Harness<'static, Seen> {
             step: 1.0,
             enabled: true,
             width: 120.0,
+            suffix: None,
         };
         let mut value = 3.0;
         number_field(ui, theme, &spec, &mut value);
@@ -586,6 +587,7 @@ fn field_frames_are_filled_with_the_control_background() {
             step: 1.0,
             enabled: true,
             width: 120.0,
+            suffix: None,
         };
         let mut value = 3.0;
         number_field(ui, theme, &number_spec, &mut value);
@@ -1586,4 +1588,60 @@ fn a_mono_field_has_12_px_monospace_text_in_the_plain_frame() {
     let font = &text.galley.job.sections[0].format.font_id;
     assert_eq!(font.size, 12.0, "text size");
     assert_eq!(font.family, egui::FontFamily::Monospace, "text family");
+}
+
+/// Covers: [UI-K-3-06] `.num .suffix` (`sharex-design.html:316`): the unit of a number field ("px") is 12 px text in the tertiary colour inside the frame, 8 px before the 22 px spin column
+/// and centred on the frame's middle line; the number keeps the room that is left.
+#[test]
+fn a_number_field_draws_its_unit_inside_the_frame_before_the_spin_column() {
+    let harness = draw(|ui, theme, _| {
+        // A 160 px field with the unit "px"
+        let spec = NumberFieldSpec {
+            id: "s-n",
+            label: "QR code size:",
+            min: 0.0,
+            max: 4096.0,
+            step: 1.0,
+            enabled: true,
+            width: 160.0,
+            suffix: Some("px"),
+        };
+        let mut value = 300.0;
+        number_field(ui, theme, &spec, &mut value);
+    });
+    let seen = harness.state();
+    let frame = frames_of(seen, CONTROL_BORDER)[0];
+    let up = harness.get_by(|n| n.author_id() == Some("s-n-up")).rect();
+    let unit = text_shape(seen, "px");
+    let font = &unit.galley.job.sections[0].format.font_id;
+    // 12 px text
+    assert_eq!(font.size, 12.0, "unit size");
+    // The tertiary colour of the theme
+    let tertiary = Theme::new(Mode::Dark, Accent::default_accent())
+        .palette()
+        .text_tertiary;
+    assert_eq!(unit.galley.job.sections[0].format.color, tertiary, "unit colour");
+    // Inside the frame, 8 px before the spin column, centred on the frame's middle line
+    let at = unit.galley.rect.translate(unit.pos.to_vec2());
+    assert!(
+        frame.contains_rect(at),
+        "the unit {at:?} is not inside the frame {frame:?}"
+    );
+    assert!(
+        (up.left() - at.right() - 8.0).abs() <= 1.0,
+        "the unit ends {} px before the spin column",
+        up.left() - at.right()
+    );
+    assert!(
+        (at.center().y - frame.center().y).abs() <= 1.0,
+        "the unit is {} px off the frame's middle",
+        at.center().y - frame.center().y
+    );
+    // The number is left of the unit
+    let number = text_shape(seen, "300");
+    assert!(
+        number.pos.x + number.galley.size().x <= at.left(),
+        "the number {:?} runs into the unit {at:?}",
+        number.pos
+    );
 }

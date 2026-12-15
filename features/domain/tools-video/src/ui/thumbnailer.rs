@@ -155,6 +155,7 @@ fn render_count(
         step: 1.0,
         enabled: true,
         width: 140.0,
+        suffix: None,
     };
     let mut v = f64::from(*value);
     ui.horizontal(|ui| {

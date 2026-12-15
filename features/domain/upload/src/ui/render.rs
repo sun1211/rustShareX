@@ -260,6 +260,7 @@ fn render_number(
         step: 1.0,
         enabled: true,
         width: 140.0,
+        suffix: None,
     };
     render_row(ui, draw, &control.label, |ui| {
         number_field(ui, draw.theme, &spec, &mut value)

@@ -223,6 +223,7 @@ fn render_bitrate(ui: &mut Ui, look: &Look<'_>, form: &mut ConverterUi, locked: 
         step: 100.0,
         enabled: !locked,
         width: 160.0,
+        suffix: None,
     };
     ui.horizontal(|ui| {
         ui.label(&label);

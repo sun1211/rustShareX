@@ -177,6 +177,7 @@ fn render_number(
         step: nb.step,
         enabled: true,
         width: 160.0,
+        suffix: None,
     };
     let mut shown = value;
     // A change reports the new value
