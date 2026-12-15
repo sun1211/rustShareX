@@ -1,0 +1,6 @@
+test a_text_area_has_the_padding_and_the_line_of_the_old_textarea ... FAILED
+
+--
+---- a_text_area_has_the_padding_and_the_line_of_the_old_textarea stdout ----
+
+thread 'a_text_area_has_the_padding_and_the_line_of_the_old_textarea' (1527730) panicked at crates/ui-kit/tests/kit_parity.rs:1255:5:

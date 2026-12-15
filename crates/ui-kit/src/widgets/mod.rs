@@ -65,7 +65,7 @@ pub use pickers::{
 };
 pub use segmented::{SegmentSpec, segmented_tabs};
 pub use surfaces::{
-    IconButtonSpec, RadioOption, StatusKind, capsule, card, empty_block, floating_bar, form_row,
+    IconButtonSpec, RadioOption, StatusKind, capsule, card, empty_block, field, floating_bar, form_row,
     heading_block, icon_button, icon_button_sized, icon_tile, kbd, labeled_switch_row, logo_badge,
     page_title, panel_head, radio, radio_group, radio_group_sized, radio_sized, rule, separator,
     settings_nav, settings_page, status_bar, status_icon, tile,

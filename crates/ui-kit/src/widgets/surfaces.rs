@@ -339,6 +339,49 @@ pub fn card<R>(ui: &mut Ui, theme: &Theme, add_contents: impl FnOnce(&mut Ui) ->
         })
 }
 
+/// The space between a field's label, its control and its hint (`.field { gap: 6px }`).
+const FIELD_GAP: f32 = SPACE_6;
+/// The line height of a field's label: the design's body line (`--sx-text-body-line`).
+const FIELD_LABEL_LINE: f32 = 18.0;
+/// The size and line height of a field's hint (`.field .hint { font-size: 12px; line-height: 16px }`).
+const FIELD_HINT_SIZE: f32 = 12.0;
+/// The line height of a field's hint.
+const FIELD_HINT_LINE: f32 = 16.0;
+
+/// A field with its label above (`.field`): the 13 px / 500 label, the control 6 px under it (what `add_control` draws) and, when there is
+/// one, the 12 px tertiary hint 6 px under that. The label is painted text, not a widget: the control keeps its own accessible name.
+pub fn field<R>(
+    ui: &mut Ui,
+    theme: &Theme,
+    label: &str,
+    hint: Option<&str>,
+    add_control: impl FnOnce(&mut Ui) -> R,
+) -> R {
+    let p = theme.palette();
+    // The column's own gap is the field's: label, control and hint are 6 px apart
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = FIELD_GAP;
+        ui.add(egui::Label::new(
+            egui::RichText::new(label)
+                .font(crate::fonts::font(13.0, 500))
+                .color(p.text)
+                .line_height(Some(FIELD_LABEL_LINE)),
+        ));
+        let control = add_control(ui);
+        // The hint is optional
+        hint.iter().for_each(|hint| {
+            ui.add(egui::Label::new(
+                egui::RichText::new(*hint)
+                    .font(crate::fonts::font(FIELD_HINT_SIZE, 400))
+                    .color(p.text_tertiary)
+                    .line_height(Some(FIELD_HINT_LINE)),
+            ));
+        });
+        control
+    })
+    .inner
+}
+
 /// Narrowest label column of a form row (`.row { grid-template-columns: minmax(150px, 230px) … }`).
 const ROW_LABEL_MIN: f32 = 150.0;
 /// Widest label column of a form row.

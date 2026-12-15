@@ -51,7 +51,7 @@ const ICON_MARGIN: Margin = Margin::symmetric(10, 0);
 /// Gap between the glyph of a field and its text (`.input { gap: 6px }`).
 const ICON_GAP: f32 = 6.0;
 /// Inner margin of a field that shows several lines (a text area, a multi-line text field).
-const AREA_MARGIN: Margin = Margin::symmetric(8, 4);
+const AREA_MARGIN: Margin = Margin::symmetric(10, 8);
 /// Inner margin of a number field: no margin at the right, where its spinner column (`.num { padding-right: 0 }`) is.
 const NUMBER_MARGIN: Margin = Margin {
     left: 8,
@@ -240,22 +240,69 @@ pub struct TextAreaSpec<'a> {
     pub width: f32,
 }
 
-/// Draws a multi-line text area.
+/// Side of the square at the frame's bottom-right corner that takes the resize drag (the browser's `resize` handle).
+const AREA_GRIP: f32 = 12.0;
+/// Draws the resize grip in the corner of `frame` in `ink` (the secondary text colour: dark on the light fill, light on the dark one, as the
+/// browser draws it in the old pictures) and returns how far the pointer dragged it vertically this frame.
+fn render_area_grip(ui: &mut Ui, id: egui::Id, frame: Rect, ink: Color32) -> f32 {
+    // The strokes of the browser's handle, as offsets from the frame's corner: a long diagonal and a short one beside it
+    let corner = frame.max;
+    let strokes = [
+        ([-9.5_f32, -3.5], [-3.5_f32, -9.5]),
+        ([-5.5_f32, -3.5], [-3.5_f32, -5.5]),
+    ];
+    // Each stroke is one line segment, 1 px wide
+    for (from, to) in strokes {
+        ui.painter().line_segment(
+            [
+                corner + Vec2::new(from[0], from[1]),
+                corner + Vec2::new(to[0], to[1]),
+            ],
+            Stroke::new(1.0, ink),
+        );
+    }
+    // The square around the strokes takes the drag, and the pointer shows it can resize
+    let rect = Rect::from_min_max(corner - Vec2::splat(AREA_GRIP), corner);
+    let response = ui
+        .interact(rect, id, Sense::drag())
+        .on_hover_cursor(egui::CursorIcon::ResizeVertical);
+    response.drag_delta().y
+}
+
+/// Draws a multi-line text area: `spec.rows` lines high at least, taller when the user drags its grip down.
 pub fn text_area(ui: &mut Ui, theme: &Theme, spec: &TextAreaSpec<'_>, text: &mut String) -> Response {
+    // How much taller than its rows the user made the area (a browser textarea keeps its size the same way)
+    let grown_key = ui.make_persistent_id((spec.id, "area-grown"));
+    let grown: f32 = ui.data_mut(|d| d.get_temp(grown_key)).unwrap_or(0.0);
     // Same frame as a text field; read-only areas stay selectable but not editable
     let inner = ui.add_enabled_ui(spec.enabled, |ui| {
         framed(ui, theme, AREA_MARGIN, spec.enabled, false, |ui| {
             let font = get_area_font(spec.mono);
+            let width = get_edit_width(spec.width, AREA_MARGIN);
+            // The text sits on the 18 px body line, so the rows are as high as the design's
+            let mut layouter = |ui: &Ui, buffer: &dyn egui::TextBuffer, wrap: f32| {
+                layout_area_text(ui, buffer.as_str(), wrap, font.clone())
+            };
             let edit = TextEdit::multiline(text)
                 .frame(egui::Frame::NONE)
-                .font(font)
-                .desired_rows(spec.rows)
-                .desired_width(get_edit_width(spec.width, AREA_MARGIN))
+                .font(get_area_font(spec.mono))
+                .layouter(&mut layouter)
+                .desired_rows(1)
+                .min_size(Vec2::new(width, spec.rows as f32 * AREA_LINE + grown))
+                .desired_width(width)
                 .interactive(!spec.read_only)
                 .hint_text(get_hint(theme, spec.hint));
             ui.add(edit)
         })
     });
+    // The grip in the frame's corner: a drag moves the bottom edge, never above the rows
+    let dragged = render_area_grip(
+        ui,
+        grown_key.with("grip"),
+        inner.response.rect,
+        theme.palette().text_secondary,
+    );
+    ui.data_mut(|d| d.insert_temp(grown_key, (grown + dragged).max(0.0)));
     publish_text(ui, &inner, spec.id, spec.label);
     inner.inner
 }
@@ -368,6 +415,22 @@ pub fn mono_box(
     a11y::annotate(ui.ctx(), &inner.inner, id);
     a11y::set_label(ui.ctx(), &inner.inner, label);
     inner.inner
+}
+
+/// The line height of the text of an area: the design's body line (`--sx-text-body-line`) that `.textarea` inherits.
+const AREA_LINE: f32 = 18.0;
+
+/// Lays out the text of an area in `font` on the body line, in the colour the edit's ui gives its text.
+fn layout_area_text(ui: &Ui, text: &str, wrap_width: f32, font: FontId) -> std::sync::Arc<egui::Galley> {
+    let format = egui::TextFormat {
+        font_id: font,
+        color: ui.visuals().text_color(),
+        line_height: Some(AREA_LINE),
+        ..egui::TextFormat::default()
+    };
+    let mut job = egui::text::LayoutJob::single_section(text.to_owned(), format);
+    job.wrap.max_width = wrap_width;
+    ui.fonts_mut(|fonts| fonts.layout_job(job))
 }
 
 /// The font of a text area.

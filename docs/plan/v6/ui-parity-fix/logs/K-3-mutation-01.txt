@@ -1,0 +1,4 @@
+thread 'a_field_puts_its_label_6_px_above_the_control_and_its_hint_6_px_under_it' (1517198) panicked at crates/ui-kit/tests/kit_parity.rs:1201:5:
+the control is 8 px under the label
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--

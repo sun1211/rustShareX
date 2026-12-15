@@ -18,7 +18,7 @@ use sx_ui_kit::icons::{self, Icon};
 use sx_ui_kit::theme::{Accent, Mode, Theme};
 use sx_ui_kit::widgets::{
     ButtonVariant, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, SliderSpec, TextAreaSpec,
-    TextFieldSpec, TextKind, ToggleKind, TreeNode, button, card, mono_box, number_field, progress_bar,
+    TextFieldSpec, TextKind, ToggleKind, TreeNode, button, card, field, mono_box, number_field, progress_bar,
     select, settings_navigation, slider, text_area, text_area_filling, text_field, toggle,
 };
 
@@ -1152,4 +1152,253 @@ fn a_mono_box_has_the_inset_look() {
     let format = &galley.galley.job.sections[0].format;
     assert_eq!(format.color, Color32::from_rgb(167, 170, 179), "text colour");
     assert_eq!(format.font_id.size, 12.0, "font size");
+}
+
+/// Covers: [UI-K-3-01] `.field { display: flex; flex-direction: column; gap: 6px }`: the label is 13 px / 500 on the 18 px body line and the
+/// control starts 6 px under it; a hint (12 px / 16 px, tertiary) sits 6 px under the control. The label is a column above the control, not
+/// a cell beside it.
+#[test]
+fn a_field_puts_its_label_6_px_above_the_control_and_its_hint_6_px_under_it() {
+    let harness = draw(|ui, theme, seen| {
+        // The label, a one-line text field and a hint
+        field(ui, theme, "Subject", Some("Shown in the inbox"), |ui| {
+            let spec = TextFieldSpec {
+                id: "s-f",
+                label: "Subject",
+                hint: "",
+                kind: TextKind::Single,
+                invalid: false,
+                enabled: true,
+                width: 300.0,
+            };
+            let mut text = String::new();
+            text_field(ui, theme, &spec, &mut text);
+        });
+        seen.rects.insert("after", ui.min_rect());
+    });
+    let seen = harness.state();
+    // The text field's frame carries the control border
+    let frames = frames_of(seen, CONTROL_BORDER);
+    assert_eq!(frames.len(), 1, "frames of the field: {frames:?}");
+    let frame = frames[0];
+    // The label text and the hint text
+    let text_of = |wanted: &str| {
+        seen.shapes
+            .iter()
+            .find_map(|s| {
+                // Only text shapes carry a galley
+                if let Shape::Text(t) = s {
+                    // The one with the wanted text
+                    return (t.galley.text() == wanted).then(|| t.clone());
+                }
+                None
+            })
+            .expect("the text was painted")
+    };
+    let (label, hint) = (text_of("Subject"), text_of("Shown in the inbox"));
+    // The label's line box is 18 px high and ends 6 px above the frame
+    let label_bottom = label.pos.y + label.galley.size().y;
+    assert!(
+        (frame.top() - label_bottom - 6.0).abs() < 1.0,
+        "the control is {} px under the label",
+        frame.top() - label_bottom
+    );
+    assert!(
+        (label.galley.size().y - 18.0).abs() < 0.5,
+        "the label line is {} high",
+        label.galley.size().y
+    );
+    // The label is 13 px semibold-ish (500)
+    assert_eq!(
+        label.galley.job.sections[0].format.font_id.size, 13.0,
+        "label size"
+    );
+    // The hint is 12 px on 16 px, 6 px under the frame
+    assert_eq!(hint.galley.job.sections[0].format.font_id.size, 12.0, "hint size");
+    assert!(
+        (hint.pos.y - frame.bottom() - 6.0).abs() < 1.0,
+        "the hint is {} px under the control",
+        hint.pos.y - frame.bottom()
+    );
+    assert!(
+        (hint.galley.size().y - 16.0).abs() < 0.5,
+        "the hint line is {} high",
+        hint.galley.size().y
+    );
+}
+
+/// Covers: [UI-K-3-02] `.textarea { padding: 8px 10px }` with the body's 18 px line: a text area of 6 rows is 6 * 18 + 2 * 8 + 2 = 126 px high,
+/// its text starts 10 px plus the border from the left and 8 px plus the border from the top, and the lines are 18 px apart (old picture
+/// `s-dest-03`: the message area is 126 px high).
+#[test]
+fn a_text_area_has_the_padding_and_the_line_of_the_old_textarea() {
+    let harness = draw(|ui, theme, _| {
+        let spec = TextAreaSpec {
+            id: "s-area",
+            label: "Notes",
+            hint: "",
+            rows: 6,
+            read_only: false,
+            mono: false,
+            enabled: true,
+            width: 300.0,
+        };
+        ui.set_width(300.0);
+        let mut text = String::from("one\ntwo");
+        text_area(ui, theme, &spec, &mut text);
+    });
+    let seen = harness.state();
+    let frames = frames_of(seen, CONTROL_BORDER);
+    assert_eq!(frames.len(), 1, "frames of the area: {frames:?}");
+    let frame = frames[0];
+    // Six lines of 18 px, the padding and the border
+    assert!(
+        (frame.height() - 126.0).abs() < 0.5,
+        "the area is {} high",
+        frame.height()
+    );
+    // The text: one galley with two rows, 18 px apart, inside the padding
+    let galley = seen
+        .shapes
+        .iter()
+        .find_map(|s| {
+            // Only text shapes carry a galley
+            if let Shape::Text(t) = s {
+                // The one with the area's text
+                return (t.galley.text() == "one\ntwo").then(|| t.clone());
+            }
+            None
+        })
+        .expect("the text was painted");
+    assert!(
+        (galley.pos.x - frame.left() - 11.0).abs() < 1.0,
+        "text x {}",
+        galley.pos.x - frame.left()
+    );
+    assert!(
+        (galley.pos.y - frame.top() - 9.0).abs() < 1.0,
+        "text y {}",
+        galley.pos.y - frame.top()
+    );
+    let rows: Vec<f32> = galley.galley.rows.iter().map(|r| r.pos.y).collect();
+    assert!(
+        (rows[1] - rows[0] - 18.0).abs() < 0.5,
+        "the lines are {} px apart",
+        rows[1] - rows[0]
+    );
+}
+
+/// A text area of 6 rows in the 500 x 400 test window, as the email window's message.
+fn draw_area() -> Harness<'static, Seen> {
+    draw(|ui, theme, _| {
+        // Six rows, 300 px wide
+        let spec = TextAreaSpec {
+            id: "s-area",
+            label: "Notes",
+            hint: "",
+            rows: 6,
+            read_only: false,
+            mono: false,
+            enabled: true,
+            width: 300.0,
+        };
+        // The area takes the width of its ui, as in a dialog body
+        ui.set_width(300.0);
+        // One line of text; the rows come from the spec
+        let mut text = String::from("one");
+        text_area(ui, theme, &spec, &mut text);
+    })
+}
+
+/// The frame of the only text area the harness drew.
+fn area_frame(harness: &Harness<'static, Seen>) -> Rect {
+    let frames = frames_of(harness.state(), CONTROL_BORDER);
+    assert_eq!(frames.len(), 1, "frames of the area: {frames:?}");
+    frames[0]
+}
+
+/// Covers: [UI-K-3-03] A text area shows the resize grip a browser draws on a `<textarea>` (old picture `s-dest-03`): a 7 px diagonal line from
+/// 9.5 px left of the frame's bottom-right corner and 3.5 px above it, to 3.5 px left and 9.5 px above, and a short one beside it.
+#[test]
+fn a_text_area_shows_a_resize_grip_in_its_bottom_right_corner() {
+    let harness = draw_area();
+    let corner = area_frame(&harness).max;
+    // The line segments painted near the corner, by length
+    let mut grip: Vec<f32> = harness
+        .state()
+        .shapes
+        .iter()
+        .filter_map(|s| {
+            // Only line segments can be the grip's strokes
+            if let Shape::LineSegment { points, .. } = s {
+                // Both ends inside the 12 px square at the corner
+                let near = points
+                    .iter()
+                    .all(|p| (corner.x - p.x).abs() <= 12.0 && (corner.y - p.y).abs() <= 12.0);
+                // Its length tells the long stroke from the short one
+                return near.then(|| points[0].distance(points[1]));
+            }
+            None
+        })
+        .collect();
+    grip.sort_by(f32::total_cmp);
+    assert_eq!(grip.len(), 2, "the strokes in the corner: {grip:?}");
+    // Short stroke 2 px along each axis, long stroke 6 px
+    assert!(
+        (grip[0] - 2.0 * 2.0_f32.sqrt()).abs() < 0.3,
+        "short stroke {}",
+        grip[0]
+    );
+    assert!(
+        (grip[1] - 6.0 * 2.0_f32.sqrt()).abs() < 0.3,
+        "long stroke {}",
+        grip[1]
+    );
+}
+
+/// Covers: [UI-K-3-04] Dragging the grip down makes the text area taller by the distance dragged and dragging it up stops at the area's own rows
+/// (a browser textarea resizes the same way); nothing else on the page moves the frame.
+#[test]
+fn dragging_the_grip_resizes_the_text_area_down_to_its_rows() {
+    let mut harness = draw_area();
+    let before = area_frame(&harness);
+    assert!(
+        (before.height() - 126.0).abs() < 0.5,
+        "the area starts {} high",
+        before.height()
+    );
+    // The grip's centre, 6 px in from the corner
+    let grip = before.max - Vec2::splat(6.0);
+    harness.drag_at(grip);
+    harness.run();
+    harness.hover_at(grip + Vec2::new(0.0, 40.0));
+    harness.run();
+    harness.drop_at(grip + Vec2::new(0.0, 40.0));
+    harness.run();
+    let after = area_frame(&harness);
+    assert!(
+        (after.height() - 166.0).abs() < 1.0,
+        "dragged 40 px down: {} high",
+        after.height()
+    );
+    // Dragging up past the rows keeps the rows
+    let grip = after.max - Vec2::splat(6.0);
+    harness.drag_at(grip);
+    harness.run();
+    harness.hover_at(grip - Vec2::new(0.0, 200.0));
+    harness.run();
+    harness.drop_at(grip - Vec2::new(0.0, 200.0));
+    harness.run();
+    let least = area_frame(&harness);
+    assert!(
+        (least.height() - 126.0).abs() < 1.0,
+        "dragged far up: {} high",
+        least.height()
+    );
+    // The width is not changed by either drag
+    assert!(
+        (least.width() - before.width()).abs() < 0.5,
+        "the width changed to {}",
+        least.width()
+    );
 }

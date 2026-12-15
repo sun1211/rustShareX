@@ -1,0 +1,8 @@
+error[E0432]: unresolved import `sx_ui_kit::widgets::field`
+  --> crates/ui-kit/tests/kit_parity.rs:21:66
+   |
+21 |     TextFieldSpec, TextKind, ToggleKind, TreeNode, button, card, field, mono_box, number_field, progress_bar,
+   |                                                                  ^^^^^ no `field` in `widgets`
+   |
+help: a similar name exists in the module
+--

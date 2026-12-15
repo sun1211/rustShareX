@@ -1,0 +1,11 @@
+thread 'a_text_area_shows_a_resize_grip_in_its_bottom_right_corner' (1550147) panicked at crates/ui-kit/tests/kit_parity.rs:1341:5:
+assertion `left == right` failed: the strokes in the corner: []
+  left: 0
+--
+thread 'dragging_the_grip_resizes_the_text_area_down_to_its_rows' (1550148) panicked at crates/ui-kit/tests/kit_parity.rs:1375:5:
+dragged 40 px down: 126 high
+
+--
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 24 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p sx-ui-kit --test kit_parity`
