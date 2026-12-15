@@ -1,0 +1,7 @@
+test e2e_fakes::tests::nothing_set_means_every_real_service ... ok
+test e2e_fakes::tests::the_scripted_update_feed_reads_its_answers_and_keeps_the_defaults ... ok
+test e2e_fakes::tests::switches_parse_into_typed_values ... ok
+test e2e_fakes::tests::fake_windows_parse_into_an_inspector ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 31 filtered out; finished in 0.00s
+

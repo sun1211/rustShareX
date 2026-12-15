@@ -91,8 +91,8 @@
     "id": "s-com-08",
     "kind": "update-message",
     "ts_open": "Fake update feed offers a newer version; the fake clock advances 60 s: the update question.",
-    "capture": false,
-    "rust_open": "needs the fake update feed; opener not written (Stage F also lists the update window as missing, 06 section 4.2)"
+    "capture": true,
+    "rust_open": "the scripted update feed (`SHAREX_E2E_FAKE_UPDATE`), then `update.check` (`open_update_question`); the old driver advanced the fake clock instead (`fake_clock` is not built)"
   },
   {
     "id": "s-com-09",

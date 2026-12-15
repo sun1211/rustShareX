@@ -1,0 +1,16 @@
+test a_scripted_feed_opens_the_update_window_with_its_version ... FAILED
+test without_the_switch_a_check_opens_no_update_window ... ok
+
+failures:
+
+---- a_scripted_feed_opens_the_update_window_with_its_version stdout ----
+--
+thread 'a_scripted_feed_opens_the_update_window_with_its_version' (2195862) panicked at apps/desktop/tests/e2e/update_feed.rs:38:5:
+the update window did not show 77.1.0: Err("Timed out waiting for the update window")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+--
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 23.20s
+
+error: test failed, to rerun pass `-p sharex-desktop --test update_feed`

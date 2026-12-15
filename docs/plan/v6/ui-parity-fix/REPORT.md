@@ -759,6 +759,24 @@ Pictures: `evidence/s-pipe-05.*.jpg`, `evidence/s-pipe-06.*.jpg`.
 **Verdict: S-01 PARTIAL (16 of the 17 ids rebuilt: `s-com-01..05`, `s-dest-03/04/06`, `s-new-06`, `s-new-10`, `s-pipe-04/05/06`, `s-upl-01/02/03`; `s-upl-04` stays as it is). PASS: UI-S-01-00..17, UI-K-1-10/-11, UI-K-2-07/08 (no red run), UI-K-3-00..05 (05 no red run); layout ok: `s-com-02`, `s-dest-04`, `s-dest-06`, `s-pipe-04`, `s-pipe-06`, `s-com-04` (light); `s-dest-03` dark ok / light close; `s-com-03`, `s-com-05` close; differ by text width or data: `s-com-01`, `s-com-04` (dark), `s-new-06`, `s-new-10`, `s-pipe-05`. UI-S-01-04 (the Enter / Esc rows of the file-exists window) is covered by the unchanged `ui_ported` and `pipeline_dialogs` tests, not by a new test.**
 
 
+### F-3 · The scripted update feed (`SHAREX_E2E_FAKE_UPDATE`)
+
+**Criteria (`$TS apps/desktop/src/main/fake-update-port.ts`)**: with the switch, a release check answers from the JSON (`check` available / up-to-date / failed, `latestVersion` default 99.0.0, `isPreRelease`); text that is not a JSON object keeps the defaults;
+the update window (S-COM-08) opens with that version. Without the switch nothing changes.
+
+| id | red | green |
+|---|---|---|
+| UI-F-3-01 scripted feed opens the update window with 77.1.0 | `Timed out waiting for the update window` (`logs/F-3-red-01.txt`); after the feed was wired it still failed: the window was open (state `windowOpen: true`, question 77.1.0) but the e2e inspector did not know the kind (`unknown viewport update-message`) | `logs/F-3-green-01.txt`: 2 passed |
+| UI-F-3-02 without the switch no window | passes before and after (the window could not be found before either, so the first version of this test proved nothing; after `UpdateMessage` was named it is discriminating: the same inspect succeeds in -01) | same run |
+| UI-F-3-04 the feed reads its three answers and the defaults (unit) | written with the implementation | `logs/F-3-unit-01.txt`: 4 passed |
+| UI-F-3-03 `fake_scroll` makes the scrolling capture reach *Ready* | NOT STARTED | NOT STARTED |
+
+- **What changed**: `apps/desktop/src/e2e_fakes.rs` `ScriptedUpdate` / `scripted_update` (`e2e` feature only); `compose.rs` `get_update` uses `Update::with_source` for it; `e2e.rs` names the `UpdateMessage` viewport for the inspector;
+  `layout_parity.rs` `Launch::Update` and state `s_com_08` (`states.json` row set to captured); `tests/e2e/update_feed.rs` (registered in `Cargo.toml`).
+- Picture: `s-com-08` now has a Rust picture (`evidence/s-com-08.dark.jpg`). Parity: size differs (Rust 400 x 240, old 400 x 300), layout differs (no head tile, plain label list instead of the aligned table, no footer band): S-11 work.
+- Not built: `fake_clock` (the old driver advanced a fake clock by 60 s for the first check; the e2e uses `update.check` instead), the `download` scenario and `portable`, `fake_scroll` and `docs/control-protocol.md` text.
+- E2E report: new section `update-feed` and the `s com 08` rows in `E2E-REPORT.md`, written by hand because `cargo xtask e2e` only rewrites the result columns of rows that exist.
+
 ## Final runs of this stretch (after K-1..K-6, S-01)
 
 **E2E, `cargo xtask e2e --suite layout_parity`** (`logs/final-e2e-layout-parity-01.txt`): `105 passed; 1 failed` in 602 s. The failure was mine: `every_opened_id_is_an_electron_state` said

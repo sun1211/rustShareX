@@ -106,6 +106,64 @@ impl E2eFakes {
     }
 }
 
+/// The scripted update feed of `SHAREX_E2E_FAKE_UPDATE` (`$TS` `fake-update-port.ts`): what a release check answers.
+#[cfg(feature = "e2e")]
+pub struct ScriptedUpdate {
+    /// `available`, `up-to-date` or `failed`.
+    check: String,
+    /// The offered version.
+    latest: String,
+    /// The offer is a pre-release.
+    pre_release: bool,
+    /// The running version, reported as the current one.
+    current: String,
+}
+
+#[cfg(feature = "e2e")]
+impl sx_feature_update::UpdateSource for ScriptedUpdate {
+    fn check(&self, _channel: &str) -> sx_feature_update::UpdateCheck {
+        // The feed's three possible answers
+        match self.check.as_str() {
+            "failed" => {
+                sx_feature_update::UpdateCheck::Failed("The release feed could not be reached.".to_owned())
+            }
+            "up-to-date" => sx_feature_update::UpdateCheck::UpToDate,
+            _ => sx_feature_update::UpdateCheck::UpdateAvailable(sx_feature_update::UpdateInfo {
+                current_version: self.current.clone(),
+                latest_version: self.latest.clone(),
+                is_pre_release: self.pre_release,
+                release_url: format!("https://example.invalid/releases/tag/v{}", self.latest),
+                download_url: None,
+                sha256: None,
+            }),
+        }
+    }
+}
+
+/// Reads the feed of `SHAREX_E2E_FAKE_UPDATE` (`{"check":"available"|"up-to-date"|"failed","latestVersion":"99.0.0","isPreRelease":false}`, every key
+/// optional; text that is not a JSON object keeps the defaults, as `parseFakeUpdate` does).
+#[cfg(feature = "e2e")]
+pub fn scripted_update(json: &str, current: &str) -> ScriptedUpdate {
+    let value: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
+    ScriptedUpdate {
+        check: value
+            .get("check")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("available")
+            .to_owned(),
+        latest: value
+            .get("latestVersion")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("99.0.0")
+            .to_owned(),
+        pre_release: value
+            .get("isPreRelease")
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(false),
+        current: current.to_owned(),
+    }
+}
+
 /// The fake window list of `SHAREX_E2E_FAKE_WINDOWS` (`{"windows":[{id,title,processName,bounds,parentId?}],"active":id,"refuseWindowSettings":bool?}`) as an
 /// inspector, so a test knows which rectangles the region overlay snaps to.
 #[cfg(feature = "e2e")]
@@ -226,5 +284,40 @@ mod tests {
             Some("101".to_owned())
         );
         assert!(scripted_windows("not json").is_err());
+    }
+
+    /// Covers: [UI-F-3-04] the scripted update feed reads the three answers and the defaults (`$TS` `parseFakeUpdate`)
+    #[test]
+    fn the_scripted_update_feed_reads_its_answers_and_keeps_the_defaults() {
+        use sx_feature_update::{UpdateCheck, UpdateSource};
+        // An object overrides the keys it names
+        let custom = scripted_update(r#"{"latestVersion":"7.2.1","isPreRelease":true}"#, "1.0.0");
+        // Anything but an offer fails the test
+        let UpdateCheck::UpdateAvailable(info) = custom.check("Release") else {
+            panic!("the scripted feed offers a release");
+        };
+        assert_eq!(
+            (
+                info.latest_version.as_str(),
+                info.is_pre_release,
+                info.current_version.as_str()
+            ),
+            ("7.2.1", true, "1.0.0")
+        );
+        // The other two answers
+        assert_eq!(
+            scripted_update(r#"{"check":"up-to-date"}"#, "1.0.0").check("Release"),
+            UpdateCheck::UpToDate
+        );
+        assert!(matches!(
+            scripted_update(r#"{"check":"failed"}"#, "1.0.0").check("Release"),
+            UpdateCheck::Failed(_)
+        ));
+        // The bare flag `1` is not an object: the defaults (an update to 99.0.0)
+        // Anything but an offer fails the test
+        let UpdateCheck::UpdateAvailable(default) = scripted_update("1", "1.0.0").check("Release") else {
+            panic!("the default scenario offers a release");
+        };
+        assert_eq!(default.latest_version, "99.0.0");
     }
 }

@@ -172,6 +172,25 @@ fn integration_service(
     ))
 }
 
+/// The update feature: the release feed of `SHAREX_UPDATE_REPOSITORY`, or in the e2e build the scripted feed of `SHAREX_E2E_FAKE_UPDATE`.
+fn get_update(platform: &Platform, env: &dyn Fn(&str) -> Option<String>) -> sx_feature_update::Update {
+    // The e2e build may script the feed; every other build reads the repository
+    #[cfg(feature = "e2e")]
+    // A scripted feed replaces the network one
+    if let Some(json) = crate::e2e_fakes::E2eFakes::from_env(env).fake_update {
+        // The manager over the scripted feed ends the function
+        return sx_feature_update::Update::with_source(
+            platform,
+            Arc::new(crate::e2e_fakes::scripted_update(&json, VERSION)),
+        );
+    }
+    sx_feature_update::Update::with_repository(
+        platform,
+        VERSION,
+        env(sx_feature_update::feed::REPOSITORY_VAR).as_deref(),
+    )
+}
+
 /// Builds the kernel with the whole catalog on `platform`; `personal` is the personal folder.
 pub fn compose(
     platform: Platform,
@@ -459,11 +478,7 @@ pub fn compose_in(
         // A sandbox run has no history; any other run keeps it on the platform's database
         history: sandbox.then(|| sx_feature_history::History::sandboxed(&platform)),
         // The feed repository is read through the environment lookup this app composes with, never the process environment
-        update: Some(sx_feature_update::Update::with_repository(
-            &platform,
-            VERSION,
-            env(sx_feature_update::feed::REPOSITORY_VAR).as_deref(),
-        )),
+        update: Some(get_update(&platform, env)),
         ..sx_catalog::OptionalFeatures::default()
     };
     let (builder, table) = all_with(KernelBuilder::new(), &platform, config, optional);

@@ -100,6 +100,11 @@ path = "tests/e2e/harness.rs"
 required-features = ["e2e"]
 
 [[test]]
+name = "update_feed"
+path = "tests/e2e/update_feed.rs"
+required-features = ["e2e"]
+
+[[test]]
 name = "capture_kinds"
 path = "tests/e2e/capture_kinds.rs"
 required-features = ["e2e"]

@@ -1078,6 +1078,8 @@ pub fn start(
         // The print windows (S-COM-07, S-COM-07a): the options and the preview
         ViewportKind::PrintOptions,
         ViewportKind::PrintPreview,
+        // The update question (S-COM-08)
+        ViewportKind::UpdateMessage,
     ] {
         ui.name_viewport(kind.id());
     }

@@ -48,6 +48,8 @@ enum Launch {
     Overlay,
     /// The one-display fake screen and a PATH that holds no program, so no FFmpeg is found (the old driver's `noffmpeg` launch).
     NoFfmpeg,
+    /// The scripted update feed (`SHAREX_E2E_FAKE_UPDATE`): the release feed offers a newer version.
+    Update,
 }
 
 /// The fake desktop window of the overlay state, in physical virtual-screen pixels (`$TS` `visual-capture.test.ts`).
@@ -94,6 +96,12 @@ fn options(launch: Launch) -> SessionOptions {
                 ..SessionOptions::default()
             }
         }
+        // The feed offers the default scripted release (99.0.0)
+        Launch::Update => SessionOptions {
+            app: app.into(),
+            env: vec![("SHAREX_E2E_FAKE_UPDATE".to_owned(), "{}".to_owned())],
+            ..SessionOptions::default()
+        },
         Launch::Overlay => SessionOptions {
             app: app.into(),
             env: vec![
@@ -146,6 +154,13 @@ fn wait_drawn(s: &mut Session, viewport: &str) -> Result<(), String> {
     // The window lays out over a few frames
     std::thread::sleep(Duration::from_millis(500));
     Ok(())
+}
+
+/// The update question: a check on the scripted feed (the old driver advanced the fake clock by a minute for the first automatic check).
+fn open_update_question(s: &mut Session) -> Result<Shot, String> {
+    trigger_job(&mut s.client, "update.check", json!({ "manual": false }))?;
+    wait_drawn(s, "update-message")?;
+    Ok(Shot::window("update-message"))
 }
 
 /// The window of a job (`$TS` `triggerJob` + `windowPage`).
@@ -843,6 +858,7 @@ states! {
     (s_dest_04, "s-dest-04", Plain, open_youtube_window),
     (s_dest_06, "s-dest-06", Plain, open_parser_select),
     (s_com_05, "s-com-05", Plain, open_select_dialog),
+    (s_com_08, "s-com-08", Update, open_update_question),
     (s_shell_09, "s-shell-09", Plain, open_actions_strip),
     (s_set_01, "s-set-01", Plain, |s| open_application_page(s, "general")),
     (s_set_01_advanced, "s-set-01-advanced", Plain, |s| open_application_page(s, "advanced")),

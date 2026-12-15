@@ -1,0 +1,5 @@
+test a_scripted_feed_opens_the_update_window_with_its_version ... ok
+test without_the_switch_a_check_opens_no_update_window ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.21s
+

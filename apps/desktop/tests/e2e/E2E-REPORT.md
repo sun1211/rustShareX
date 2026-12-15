@@ -1815,7 +1815,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | s new 06 ffmpeg missing prompt | D20 | Ignored: needs the FFmpeg missing prompt hook and the baseline images: B-52 | not run | not run | not run | |
 | s com 06 color picker | D20 | Ignored: needs the colour picker window (B-44) and the baseline images (B-52) | not run | not run | not run | |
 | s com 07 print options | D20 | Ignored: needs the print options window (B-48), the editor (B-22) and the baseline images (B-52) | not run | not run | not run | |
-| s com 08 update available | D20 | Ignored: needs the update window (B-51) and the baseline images (B-52) | not run | not run | not run | |
+| s com 08 update available | D20 | Opened by `layout_parity` `s_com_08` on the scripted update feed; the baseline comparison is `cargo xtask parity` | pass | not run | not run | 2026-12-16 |
 | s new 01 s new 02 onboarding and checklist page | D20 | Ignored: needs the start-up onboarding (R5-15 gap) and the baseline images: B-52 | not run | not run | not run | |
 
 ## visual-destinations  (Rust: apps/desktop/tests/e2e/visual_destinations.rs · card R7-16 · $TS: apps/desktop/e2e/visual-destinations.test.ts)
@@ -2336,6 +2336,13 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 | the browser controls provider location refresh upload drop and the row context menu work on the sftp account | S-DEST-07 F-T-31 | `$TS` cov-b-remote-storage.test.ts:35 on a real SFTP server (own app): the provider combo shows "SFTP: Mock SFTP" with one option and the location shows the account's folder; re-choosing lists `keep.txt` again; Refresh shows a file added on the server; the Upload prompt (a local path, no file chooser) sends `from-chooser.txt` and `via-input.txt` with their content; a dropped file lands on the server and no overlay stays; the row menu offers download, upload, create, rename, delete, view, openurl and copyurl once each, Download enabled and View disabled for a file that is not an image; a click elsewhere closes it. NOT VERIFIED: the drop overlay while files hover (the control channel only drops). | pass | not run | not run | 2026-12-14 |
 | the browser opened again after an account is added lists the account | S-DEST-07 F-T-31 | Rust-only case found while porting cov-b: the browser opened with no account ("No remote storage account is configured."), closed, an SFTP account added, opened again: it lists the account's `keep.txt`. | pass | not run | not run | 2026-12-14 |
 
+## update-feed  (Rust: apps/desktop/tests/e2e/update_feed.rs · plan v6 ui-parity F-3 · $TS: apps/desktop/e2e/cov-d-update.test.ts, update-flow.test.ts; only the scripted feed and the opening of the window, not the download or the clock)
+
+| Test | Ids | Expectation | macOS | Windows | Linux | Last run |
+|---|---|---|---|---|---|---|
+| a scripted feed opens the update window with its version | S-COM-08, UI-F-3-01 | `SHAREX_E2E_FAKE_UPDATE={"latestVersion":"77.1.0"}` then `update.check`: the `update-message` window shows 77.1.0 | pass | not run | not run | 2026-12-16 |
+| without the switch a check opens no update window | S-COM-08, UI-F-3-02 | a build with no feed repository: `update.check` opens no window | pass | not run | not run | 2026-12-16 |
+
 ## layout-parity  (Rust: apps/desktop/tests/e2e/layout_parity.rs · plan v3 Stage F, `docs/plan/v3/07-layout-audit.md` · no `$TS` counterpart)
 
 Capture tool of the layout audit, not a check of how a screen looks: each row opens one Rust screen in the same state as the `$TS`
@@ -2439,6 +2446,7 @@ pictures against the Electron baselines; the result per state is in `target/pari
 | s com 03 | | | pass | not run | not run | 2026-12-15 |
 | s com 04 | | | pass | not run | not run | 2026-12-15 |
 | s com 05 | | | pass | not run | not run | 2026-12-15 |
+| s com 08 | | | pass | not run | not run | 2026-12-16 |
 | s dest 03 | | | pass | not run | not run | 2026-12-15 |
 | s dest 04 | | | pass | not run | not run | 2026-12-15 |
 | s dest 06 | | | pass | not run | not run | 2026-12-15 |
