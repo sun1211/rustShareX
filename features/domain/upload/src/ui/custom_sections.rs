@@ -16,14 +16,8 @@ use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::widgets::{
     ButtonVariant, CardActionSpec, SelectOption, SelectSpec, TextFieldSpec, TextKind, ToggleKind, button,
-    card, card_action, empty_block, select, text_field, toggle,
+    card, card_action, empty_block, form_row, select, text_field, toggle,
 };
-
-/// Width of the label column of a labelled field, in points.
-const LABEL_W: f32 = 140.0;
-
-/// Space between two cards, in points.
-const GAP: f32 = 12.0;
 
 /// Width of the Test URL syntax button and its gap, in points.
 const SYNTAX_BUTTON_W: f32 = 190.0;
@@ -64,16 +58,9 @@ fn render_titled<R>(
     card_action(ui, draw.theme, &spec, |_slot| (), body).inner.1
 }
 
-/// A field with its visible label in a fixed column before it.
+/// A labelled row (`.row`): the label in its column at the left, then the field.
 fn render_labelled<R>(ui: &mut Ui, draw: &Draw<'_>, label: &str, field: impl FnOnce(&mut Ui) -> R) -> R {
-    ui.horizontal(|ui| {
-        ui.add_sized(
-            [LABEL_W, 34.0],
-            egui::Label::new(RichText::new(label).color(draw.theme.palette().text_secondary)).truncate(),
-        );
-        field(ui)
-    })
-    .inner
+    form_row(ui, draw.theme, label, field).inner
 }
 
 /// The patch that writes a text member, when the box changed.
@@ -172,7 +159,6 @@ fn render_overview(ui: &mut Ui, draw: &Draw<'_>) -> Vec<Action> {
         Some(Icon::IdCard),
         |ui| render_name(ui, draw),
     ));
-    ui.add_space(GAP);
     actions.extend(render_titled(
         ui,
         draw,
@@ -181,7 +167,6 @@ fn render_overview(ui: &mut Ui, draw: &Draw<'_>) -> Vec<Action> {
         Some(Icon::Layers),
         |ui| render_capabilities(ui, draw),
     ));
-    ui.add_space(GAP);
     render_titled(ui, draw, "endpoint", "cu-endpoint", Some(Icon::Route), |ui| {
         render_endpoint_summary(ui, draw);
     });
@@ -264,7 +249,6 @@ fn render_request(ui: &mut Ui, draw: &Draw<'_>, local: &mut Local) -> Vec<Action
         Some(Icon::Send),
         |ui| render_request_endpoint(ui, draw),
     ));
-    ui.add_space(GAP);
     actions.extend(card(ui, draw.theme, |ui| render_request_dicts(ui, draw, local)).inner);
     actions
 }
@@ -321,7 +305,6 @@ fn render_request_dicts(ui: &mut Ui, draw: &Draw<'_>, local: &mut Local) -> Vec<
     // Parameters, then Headers
     let mut actions = Vec::new();
     actions.extend(render_dict(ui, draw, local, &PARAMETERS));
-    ui.add_space(GAP);
     actions.extend(render_dict(ui, draw, local, &HEADERS));
     actions
 }
@@ -346,7 +329,6 @@ fn render_body(ui: &mut Ui, draw: &Draw<'_>, local: &mut Local) -> Vec<Action> {
         Some(Icon::Braces),
         |ui| render_body_type(ui, draw, &body),
     ));
-    ui.add_space(GAP);
     actions.extend(render_body_editors(ui, draw, local, &body));
     actions
 }
@@ -405,7 +387,6 @@ fn render_arguments(ui: &mut Ui, draw: &Draw<'_>, local: &mut Local) -> Vec<Acti
 fn render_multipart(ui: &mut Ui, draw: &Draw<'_>, local: &mut Local) -> Vec<Action> {
     // The arguments, then the card of the file field
     let mut actions = render_arguments(ui, draw, local);
-    ui.add_space(GAP);
     actions.extend(render_titled(
         ui,
         draw,

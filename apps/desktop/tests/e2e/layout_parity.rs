@@ -343,6 +343,46 @@ fn open_custom_uploaders(s: &mut Session) -> Result<Shot, String> {
     Ok(Shot::window(sx_e2e_client::custom_uploaders::VIEWPORT))
 }
 
+/// The uploader of the old driver's pictures (`driver/states.py` `CU_ITEM`), set as the active one of every type.
+fn seed_mock_host(s: &mut Session) -> Result<(), String> {
+    sx_e2e_client::custom_uploaders::seed_library(
+        &mut s.client,
+        &[json!({
+            "Version": "20.0.0",
+            "Name": "Mock host",
+            "DestinationType": "ImageUploader, FileUploader, TextUploader",
+            "RequestMethod": "POST",
+            "RequestURL": "https://example.com/upload",
+            "Body": "MultipartFormData",
+            "FileFormName": "file",
+            "URL": "{json:link}",
+        })],
+    )
+}
+
+/// The custom uploader window with the mock uploader selected on the tab `tab`.
+fn open_mock_host(s: &mut Session, tab: &str) -> Result<Shot, String> {
+    use sx_e2e_client::custom_uploaders::{click, id};
+    seed_mock_host(s)?;
+    let shot = open_custom_uploaders(s)?;
+    // The row of the library, then the tab of the editor
+    click(&mut s.client, &id("item-0"))?;
+    click(&mut s.client, &id(tab))?;
+    wait_drawn(s, sx_e2e_client::custom_uploaders::VIEWPORT)?;
+    Ok(shot)
+}
+
+/// The URL syntax test of the mock uploader (`$TS` S-CU-01a), cut to its card: the old picture is the 560 x 476 card.
+fn open_url_syntax_test(s: &mut Session) -> Result<Shot, String> {
+    use sx_e2e_client::custom_uploaders::{OVERLAY, VIEWPORT, click, id, wait_node};
+    open_mock_host(s, "tab-response")?;
+    // The button of the Response tab opens the overlay; the picture is its card only
+    click(&mut s.client, &id("test-syntax"))?;
+    wait_node(&mut s.client, OVERLAY)?;
+    wait_drawn(s, VIEWPORT)?;
+    Ok(Shot::element(VIEWPORT, OVERLAY))
+}
+
 /// The About window, opened from the main window's rail (`$TS` `visual-shell.test.ts`).
 fn open_about(s: &mut Session) -> Result<Shot, String> {
     wait_drawn(s, "main")?;
@@ -1303,11 +1343,12 @@ states! {
         at_size(s, shot, (460.0, 498.0))
     }),
     (s_tool_24, "s-tool-24", Overlay, |s| open_job(s, "Ruler", "ruler")),
-    (s_cu_01, "s-cu-01", Plain, |s| {
-        let shot = open_custom_uploaders(s)?;
+    (s_cu_01, "s-cu-01", Mock, |s| {
+        let shot = open_mock_host(s, "tab-request")?;
         // The old picture is 1000 x 700 (the `$TS` default is 1120 x 760)
         at_size(s, shot, (1000.0, 700.0))
     }),
+    (s_cu_01a, "s-cu-01a", Mock, open_url_syntax_test),
     (s_ed_01, "s-ed-01", Mock, open_editor_rectangle),
     (s_hist_01, "s-hist-01", Plain, |s| open_history(s, false)),
     (s_hist_02, "s-hist-02", Plain, |s| open_history(s, true)),

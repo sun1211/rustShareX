@@ -8,16 +8,18 @@ use super::custom_logic::{
     Problem, Var, caret_of, edit_of, insert_at, kv_patch, name_problem, problem_text, value_width, wid,
 };
 use super::custom_model::{Action, Draw, KvEditor, Row};
-use egui::{Id, Response, RichText, Ui};
+use egui::{Align, Id, Layout, Response, RichText, Ui};
 use sx_ui_kit::a11y;
+use sx_ui_kit::fonts::weight_family;
 use sx_ui_kit::icons::Icon;
+use sx_ui_kit::theme::generated::{H_SM, SPACE_8};
 use sx_ui_kit::widgets::{
-    ButtonVariant, IconButtonSpec, MenuEntry, MenuItem, MenuKind, TextAreaSpec, TextFieldSpec, TextKind,
-    button, context_menu, icon_button, panel_head, text_area, text_field,
+    ButtonSpec, ButtonVariant, IconButtonSpec, MenuEntry, MenuItem, MenuKind, TextAreaSpec, TextFieldSpec,
+    TextKind, button_ex, context_menu, icon_button_sized, text_area, text_field, text_field_mono,
 };
 
 /// Width of the Name box of a key-value row, in points.
-const NAME_W: f32 = 200.0;
+const NAME_W: f32 = 170.0;
 
 /// Rows of a multi-line variable field.
 const DATA_ROWS: usize = 14;
@@ -83,10 +85,8 @@ pub fn render_kv(ui: &mut Ui, draw: &Draw<'_>, spec: &KvSpec, editor: &mut KvEdi
 /// The title and the Add button; Add appends an empty row. True when a row was added.
 fn render_kv_head(ui: &mut Ui, draw: &Draw<'_>, spec: &KvSpec, editor: &mut KvEditor) -> bool {
     let title = draw.i18n.tr(spec.title);
-    let added = panel_head(ui, draw.theme, &wid(&[spec.name, "title"]), &title, |ui| {
-        render_kv_add(ui, draw, spec)
-    })
-    .inner;
+    let id = wid(&[spec.name, "title"]);
+    let added = render_kv_title_row(ui, draw, (&id, &title), |ui| render_kv_add(ui, draw, spec));
     // An added row starts empty (and so invalid until it has a name)
     if added {
         editor.rows.push(Row {
@@ -97,18 +97,44 @@ fn render_kv_head(ui: &mut Ui, draw: &Draw<'_>, spec: &KvSpec, editor: &mut KvEd
     added
 }
 
-/// The Add button.
+/// The heading row of an editor (`.h.between` with a `.heading`): the title, then `add_button` at the right, as high as a small button.
+fn render_kv_title_row<R>(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    (id, title): (&str, &str),
+    add_button: impl FnOnce(&mut Ui) -> R,
+) -> R {
+    // As high as the small button, so title and button share a middle line
+    ui.scope(|ui| {
+        ui.spacing_mut().interact_size.y = H_SM;
+        ui.horizontal(|ui| {
+            let words = RichText::new(title)
+                .size(15.0)
+                .family(weight_family(600))
+                .color(draw.theme.palette().text);
+            let heading = ui.label(words);
+            a11y::annotate(ui.ctx(), &heading, id);
+            ui.with_layout(Layout::right_to_left(Align::Center), add_button)
+                .inner
+        })
+        .inner
+    })
+    .inner
+}
+
+/// The Add button (a small one with a plus).
 fn render_kv_add(ui: &mut Ui, draw: &Draw<'_>, spec: &KvSpec) -> bool {
-    button(
-        ui,
-        draw.theme,
-        &wid(&[spec.name, "add"]),
-        &draw.i18n.tr("cu-kv-add"),
-        ButtonVariant::Default,
-        false,
-        true,
-    )
-    .clicked()
+    let button = ButtonSpec {
+        id: &wid(&[spec.name, "add"]),
+        label: &draw.i18n.tr("cu-kv-add"),
+        icon: Some(Icon::Plus),
+        hint: None,
+        variant: ButtonVariant::Default,
+        active: false,
+        enabled: true,
+        height: H_SM,
+    };
+    button_ex(ui, draw.theme, &button).clicked()
 }
 
 /// The rows; Remove drops its row. True when a row was edited or removed.
@@ -169,6 +195,7 @@ fn render_kv_boxes(
     row: &mut Row,
 ) -> (bool, bool) {
     ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = SPACE_8;
         // The Name box shows the error border while the name is wrong
         let name_label = draw.i18n.tr("cu-kv-name");
         let name = text_field(
@@ -186,7 +213,7 @@ fn render_kv_boxes(
             &mut row.name,
         );
         let value_label = draw.i18n.tr("cu-kv-value");
-        let value = text_field(
+        let value = text_field_mono(
             ui,
             draw.theme,
             &TextFieldSpec {
@@ -208,7 +235,7 @@ fn render_kv_boxes(
 
 /// The Remove button of a row.
 fn render_kv_remove(ui: &mut Ui, draw: &Draw<'_>, spec: &KvSpec, at: &str) -> bool {
-    icon_button(
+    icon_button_sized(
         ui,
         draw.theme,
         &IconButtonSpec {
@@ -220,6 +247,7 @@ fn render_kv_remove(ui: &mut Ui, draw: &Draw<'_>, spec: &KvSpec, at: &str) -> bo
             active: false,
             enabled: true,
         },
+        H_SM,
     )
     .clicked()
 }
@@ -273,8 +301,8 @@ fn render_variable_box(ui: &mut Ui, draw: &Draw<'_>, spec: &VarSpec<'_>, value: 
             value,
         )
     } else {
-        // Deviation from `$TS`: its single-line variable fields use the monospace face, `TextFieldSpec` has no such option
-        text_field(
+        // A single-line variable field is monospace (`<VariableField mono>`)
+        text_field_mono(
             ui,
             draw.theme,
             &TextFieldSpec {

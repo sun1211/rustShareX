@@ -9,7 +9,7 @@ use super::surfaces::{IconButtonSpec, icon_button};
 use crate::a11y;
 use crate::icons::Icon;
 use crate::theme::Theme;
-use crate::theme::generated::{H_MD, H_SM, ICON_SM, RADIUS_SM, SPACE_4, SPACE_8, SPACE_16};
+use crate::theme::generated::{H_SM, ICON_SM, RADIUS_SM, SPACE_4, SPACE_8};
 use egui::{
     Color32, Id, Painter, Popup, Pos2, Rect, Response, ScrollArea, Sense, Stroke, StrokeKind, Ui, UiBuilder,
     Vec2, WidgetInfo, accesskit,
@@ -428,6 +428,15 @@ pub struct TabSpec<'a> {
     pub enabled: bool,
 }
 
+/// The height of a tab: 8 px, the 18 px line, 8 px and its 2 px underline (`.tabs > span`).
+const TAB_HEIGHT: f32 = 36.0;
+/// The side padding of a tab (`.tabs > span { padding: 8px 12px }`).
+const TAB_PAD: f32 = 12.0;
+/// The space between two tabs (`.tabs { gap: 4px }`).
+const TAB_GAP: f32 = 4.0;
+/// Where the label's middle is below the top of its tab: the padding and half the line.
+const TAB_LABEL_MIDDLE: f32 = 17.0;
+
 /// Draws one tab header and returns its response.
 fn tab(ui: &mut Ui, theme: &Theme, spec: &TabSpec<'_>, selected: bool) -> Response {
     let galley = ui.painter().layout_no_wrap(
@@ -435,7 +444,7 @@ fn tab(ui: &mut Ui, theme: &Theme, spec: &TabSpec<'_>, selected: bool) -> Respon
         super::get_button_font(),
         Color32::PLACEHOLDER,
     );
-    let size = Vec2::new(galley.size().x + 2.0 * SPACE_16, H_MD);
+    let size = Vec2::new(galley.size().x + 2.0 * TAB_PAD, TAB_HEIGHT);
     let (rect, response) = ui.allocate_exact_size(size, look::get_sense(spec.enabled));
     response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Tab, spec.enabled, spec.label));
     // Look from the interaction state and whether the tab is the selected one
@@ -444,11 +453,8 @@ fn tab(ui: &mut Ui, theme: &Theme, spec: &TabSpec<'_>, selected: bool) -> Respon
     // Hover fill, label, then the 2px underline along the bottom edge
     let painter = ui.painter();
     painter.rect_filled(rect, look::get_radius(), colors.fill);
-    painter.galley(
-        Pos2::new(rect.left() + SPACE_16, rect.center().y - galley.size().y / 2.0),
-        galley,
-        colors.text,
-    );
+    let top = rect.top() + TAB_LABEL_MIDDLE - galley.size().y / 2.0;
+    painter.galley(Pos2::new(rect.left() + TAB_PAD, top), galley, colors.text);
     painter.hline(
         rect.x_range(),
         rect.bottom() - 1.0,
@@ -477,19 +483,25 @@ pub fn tabs(
 ) -> bool {
     let before = *selected;
     let enabled: Vec<bool> = specs.iter().map(|t| t.enabled).collect();
-    let responses = ui
-        .scope(|ui| {
-            a11y::describe_ui(ui, accesskit::Role::TabList, label, id);
-            ui.horizontal(|ui| {
-                specs
-                    .iter()
-                    .enumerate()
-                    .map(|(i, t)| tab(ui, theme, t, i == before))
-                    .collect::<Vec<_>>()
-            })
-            .inner
+    // The line under the whole list goes below the tabs' own underlines: its place is kept before they are painted
+    let line = ui.painter().add(egui::Shape::Noop);
+    let across = ui.available_rect_before_wrap().x_range();
+    let row = ui.scope(|ui| {
+        a11y::describe_ui(ui, accesskit::Role::TabList, label, id);
+        ui.spacing_mut().item_spacing.x = TAB_GAP;
+        ui.horizontal(|ui| {
+            specs
+                .iter()
+                .enumerate()
+                .map(|(i, t)| tab(ui, theme, t, i == before))
+                .collect::<Vec<_>>()
         })
-        .inner;
+        .inner
+    });
+    let stroke = Stroke::new(1.0, theme.palette().border);
+    let under = row.response.rect.bottom() - 0.5;
+    ui.painter().set(line, egui::Shape::hline(across, under, stroke));
+    let responses = row.inner;
     // A click selects the clicked tab
     for (i, r) in responses.iter().enumerate() {
         // Disabled tabs never report clicks
@@ -801,7 +813,7 @@ fn tree_node(
     (child, top_weight): (bool, u16),
 ) -> Option<String> {
     let mut spec = RowSpec::new(&node.id, &node.label, accesskit::Role::TreeItem);
-    spec.selected = selected == Some(node.id.as_str());
+    spec.selected = node.current || selected == Some(node.id.as_str());
     spec.icon = node.icon;
     spec.height = get_tree_row_height(child);
     spec.kind = RowKind::Tree;

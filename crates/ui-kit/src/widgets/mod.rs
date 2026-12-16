@@ -44,8 +44,8 @@ mod surfaces_cards;
 mod toolbar_dialog;
 
 pub use buttons::{
-    BigButtonSpec, ButtonSpec, ChoiceSpec, KeysSpec, big_button, button_ex, button_trailing, choice_button,
-    keys_button, measure_button_ex, menu_button,
+    BigButtonSpec, ButtonSpec, ChoiceSpec, KeysSpec, big_button, button_ex, button_trailing, button_wide,
+    choice_button, keys_button, measure_button_ex, menu_button,
 };
 pub use canvas::{CHECKER_CELL, ImageCanvasOut, ImageCanvasSpec, checker_cells, image_canvas};
 pub use card_action::{CardActionSpec, card_action, card_heading, card_heading_action, hint_label};
@@ -82,8 +82,8 @@ pub use surfaces::{
     visible_scroll_bars,
 };
 pub use surfaces_cards::{
-    banner, capsule, capsule_icon, drop_tile, drop_zone, kv_grid, menu_card, status_bar, status_bar_icon,
-    status_bar_with,
+    badge, banner, capsule, capsule_icon, drop_tile, drop_zone, kv_grid, measure_badge, menu_card,
+    status_bar, status_bar_icon, status_bar_with,
 };
 pub use toolbar_dialog::{
     ToolbarDialogAction, ToolbarDialogSpec, ToolbarLabels, ToolbarRow, code_of, toolbar_dialog,

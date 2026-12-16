@@ -13,8 +13,8 @@ use std::cell::Cell;
 use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::widgets::{
-    ButtonVariant, OverlayCardSpec, TextAreaSpec, TextFieldSpec, TextKind, TileTone, button, overlay_card,
-    text_area, text_field,
+    ButtonVariant, OverlayCardSpec, TextAreaSpec, TextFieldSpec, TextKind, TileTone, button, field,
+    overlay_card, text_area, text_field,
 };
 
 /// Width of every dialog, in points: the kit's default card (`min(560px, 100%)`), which Electron's `Dialog` takes when it is given none.
@@ -289,10 +289,9 @@ fn render_syntax_body(
     // Sample response, expression, then the live result
     let (mut response, mut expression) = (response.to_owned(), expression.to_owned());
     let response_label = draw.i18n.tr("cu-response-text");
-    let first = text_area(
-        ui,
-        draw.theme,
-        &TextAreaSpec {
+    // Each box has its name over it (`.field`)
+    let first = field(ui, draw.theme, &response_label, None, |ui| {
+        let spec = TextAreaSpec {
             id: &oid(&["response"]),
             label: &response_label,
             hint: "",
@@ -301,15 +300,12 @@ fn render_syntax_body(
             mono: true,
             enabled: true,
             width: ui.available_width(),
-        },
-        &mut response,
-    )
-    .changed();
+        };
+        text_area(ui, draw.theme, &spec, &mut response).changed()
+    });
     let expression_label = draw.i18n.tr("cu-url-syntax");
-    let second = text_field(
-        ui,
-        draw.theme,
-        &TextFieldSpec {
+    let second = field(ui, draw.theme, &expression_label, None, |ui| {
+        let spec = TextFieldSpec {
             id: &oid(&["expression"]),
             label: &expression_label,
             hint: "",
@@ -317,10 +313,9 @@ fn render_syntax_body(
             invalid: false,
             enabled: true,
             width: ui.available_width(),
-        },
-        &mut expression,
-    )
-    .changed();
+        };
+        text_field(ui, draw.theme, &spec, &mut expression).changed()
+    });
     render_syntax_result(ui, draw);
     (is_edited(first, second), response, expression)
 }
@@ -329,10 +324,9 @@ fn render_syntax_body(
 fn render_syntax_result(ui: &mut Ui, draw: &Draw<'_>) {
     let mut result = draw.syntax_result.to_owned();
     let label = draw.i18n.tr("cu-result");
-    let shown = text_area(
-        ui,
-        draw.theme,
-        &TextAreaSpec {
+    // The name over the read-only box
+    let shown = field(ui, draw.theme, &label, None, |ui| {
+        let spec = TextAreaSpec {
             id: &oid(&["result"]),
             label: &label,
             hint: "",
@@ -341,9 +335,9 @@ fn render_syntax_result(ui: &mut Ui, draw: &Draw<'_>) {
             mono: true,
             enabled: true,
             width: ui.available_width(),
-        },
-        &mut result,
-    );
+        };
+        text_area(ui, draw.theme, &spec, &mut result)
+    });
     // A read-only box still publishes its text, so the result can be read back
     a11y::set_value(ui.ctx(), &shown, draw.syntax_result);
 }

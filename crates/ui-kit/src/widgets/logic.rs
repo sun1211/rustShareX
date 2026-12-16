@@ -353,6 +353,8 @@ pub struct TreeNode {
     pub children: Vec<TreeNode>,
     /// The node has a page of its own: a click selects it, not its first leaf (the task settings window passes no `redirects`).
     pub own_page: bool,
+    /// Drawn as current beside the selected node: the category whose first page is open (`$TS` `isCurrent` with `redirects`).
+    pub current: bool,
 }
 
 impl TreeNode {
@@ -364,6 +366,7 @@ impl TreeNode {
             icon: None,
             children: Vec::new(),
             own_page: false,
+            current: false,
         }
     }
 
@@ -375,6 +378,7 @@ impl TreeNode {
             icon: None,
             children,
             own_page: false,
+            current: false,
         }
     }
 }

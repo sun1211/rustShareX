@@ -52,3 +52,95 @@ verdict: RED
 
 restored (diff -q clean): True
 
+## B81: features/domain/upload/src/ui/render_account.rs
+change: '(Some(Icon::LogOut), ButtonVariant::Danger, H_SM),' -> '(Some(Icon::LogOut), ButtonVariant::Default, H_SM),'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B82: features/domain/upload/src/ui/logic.rs
+change: 'node.current = crate::pages::first_page_of(c.id).is_some_and(|first| first.id == page);' -> 'node.current = false;'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B83: features/domain/upload/src/ui/render.rs
+change: 'page_title(ui, draw.theme, Icon::CloudCog, found.title);' -> 'ui.label(found.title);'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B84: features/domain/upload/src/ui/render_service.rs
+change: 'let refresh = press_wide(' -> 'let refresh = press('
+verdict: RED
+
+restored (diff -q clean): True
+
+## B85: features/domain/upload/src/ui/render_account.rs
+change: '(Some(Icon::RefreshCw), ButtonVariant::Default, H_SM),' -> '(None, ButtonVariant::Default, H_SM),'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B86: features/domain/upload/src/ui/render.rs
+change: 'form_row(ui, draw.theme, label, field).inner' -> 'ui.horizontal(|ui| { ui.add_sized([200.0, 34.0], egui::Label::new(label)); field(ui) }).inner'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B87: features/domain/upload/src/ui/logic.rs
+change: 'node.current = crate::pages::first_page_of(c.id).is_some_and(|first| first.id == page);' -> 'node.current = true;'
+verdict: GREEN (the test did not catch it)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+restored (diff -q clean): True
+
+## B88: features/domain/upload/src/ui/logic.rs
+change: 'node.current = crate::pages::first_page_of(c.id).is_some_and(|first| first.id == page);' -> 'node.current = true;'
+verdict: RED
+test the_tree_marks_the_open_page_and_its_category_with_the_accent_pill ... FAILED
+thread 'the_tree_marks_the_open_page_and_its_category_with_the_accent_pill' (5529507) panicked at features/domain/upload/tests/ui_destinations_look.rs:178:9:
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+restored (diff -q clean): True
+
+## B89: features/domain/upload/src/ui/custom_render.rs
+change: 'let danger = (None, ButtonVariant::Danger);' -> 'let danger = (None, ButtonVariant::Default);'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B90: features/domain/upload/src/ui/custom_render.rs
+change: 'let selected = Some(summary.index) == draw.effective;' -> 'let selected = false;'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B91: features/domain/upload/src/ui/custom_render.rs
+change: 'let host = Pos2::new(left, rect.top() + 33.0);' -> 'let host = Pos2::new(left, rect.top() + 15.0);'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B92: features/domain/upload/src/ui/custom_render.rs
+change: 'badge(&mut middle, draw.theme, &wid(&["count"]), &text);' -> 'middle.label(text.as_str());'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B93: features/domain/upload/src/ui/custom_kv.rs
+change: 'icon: Some(Icon::Plus),' -> 'icon: None,'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B94: features/domain/upload/src/ui/custom_sections.rs
+change: 'form_row(ui, draw.theme, label, field).inner' -> 'ui.horizontal(|ui| { ui.add_sized([140.0, 34.0], egui::Label::new(label)); field(ui) }).inner'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B95: features/domain/upload/src/ui/custom_render.rs
+change: 'row.add(Icon::CircleCheck.image(ICON_MD).tint(p.success));' -> ''
+verdict: RED
+
+restored (diff -q clean): True
+

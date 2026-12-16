@@ -29,6 +29,36 @@ pub fn capsule(ui: &mut Ui, theme: &Theme, id: &str, text: &str) -> Response {
     render_capsule(ui, theme, id, (None, text))
 }
 
+/// The height and the side padding of a `.badge`.
+const BADGE_HEIGHT: f32 = 22.0;
+/// The side padding of a `.badge`.
+const BADGE_PAD: f32 = 9.0;
+
+/// The width a [`badge`] with this text takes, for placing it in a row.
+pub fn measure_badge(ui: &Ui, text: &str) -> f32 {
+    let font = crate::fonts::font(12.0, 500);
+    let galley = ui
+        .painter()
+        .layout_no_wrap(text.to_owned(), font, Color32::PLACEHOLDER);
+    galley.size().x + 2.0 * BADGE_PAD
+}
+
+/// Draws a grey count pill (`.badge`): 12 px secondary text on the pressed-control colour.
+pub fn badge(ui: &mut Ui, theme: &Theme, id: &str, text: &str) -> Response {
+    let p = theme.palette();
+    let size = Vec2::new(measure_badge(ui, text), BADGE_HEIGHT);
+    let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Label, true, text));
+    // The pill, then the words on its middle
+    ui.painter().rect_filled(rect, RADIUS_PILL, p.control_pressed);
+    let font = crate::fonts::font(12.0, 500);
+    let align = egui::Align2::CENTER_CENTER;
+    ui.painter()
+        .text(rect.center(), align, text, font, p.text_secondary);
+    a11y::annotate(ui.ctx(), &response, id);
+    response
+}
+
 /// Draws a capsule with a 12 px glyph 6 px before its text (`.capsule .ic`).
 pub fn capsule_icon(ui: &mut Ui, theme: &Theme, id: &str, icon: Icon, text: &str) -> Response {
     render_capsule(ui, theme, id, (Some(icon), text))

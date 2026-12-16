@@ -132,13 +132,26 @@ pub fn measure_button_ex(ui: &Ui, spec: &ButtonSpec<'_>) -> f32 {
 
 /// Draws a button with its icon and key cap and returns its response.
 pub fn button_ex(ui: &mut Ui, theme: &Theme, spec: &ButtonSpec<'_>) -> Response {
+    render_button_ex(ui, theme, spec, 0.0)
+}
+
+/// Like [`button_ex`], but `width` wide with its parts in the middle (a button stretched by its column, `.v > .btn`).
+pub fn button_wide(ui: &mut Ui, theme: &Theme, spec: &ButtonSpec<'_>, width: f32) -> Response {
+    render_button_ex(ui, theme, spec, width)
+}
+
+/// A button at least `min_width` wide: the parts stay together, centred in what is left over.
+fn render_button_ex(ui: &mut Ui, theme: &Theme, spec: &ButtonSpec<'_>, min_width: f32) -> Response {
     let Measured {
         label,
         cap_width,
         parts,
     } = measure(ui, spec);
+    let width = parts.width.max(min_width);
+    // Half of the spare width moves every part right
+    let shift = (width - parts.width) / 2.0;
     let (rect, response) =
-        ui.allocate_exact_size(Vec2::new(parts.width, spec.height), look::get_sense(spec.enabled));
+        ui.allocate_exact_size(Vec2::new(width, spec.height), look::get_sense(spec.enabled));
     response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Button, spec.enabled, spec.label));
     let look = look::get_button_look(
         theme,
@@ -157,20 +170,20 @@ pub fn button_ex(ui: &mut Ui, theme: &Theme, spec: &ButtonSpec<'_>) -> Response 
     let middle = rect.center().y;
     spec.icon.iter().for_each(|icon| {
         let glyph = Rect::from_center_size(
-            Pos2::new(rect.left() + parts.icon_x + ICON_MD / 2.0, middle),
+            Pos2::new(rect.left() + shift + parts.icon_x + ICON_MD / 2.0, middle),
             Vec2::splat(ICON_MD),
         );
         icon.image(ICON_MD).tint(look.text).paint_at(ui, glyph);
     });
     ui.painter().galley(
-        Pos2::new(rect.left() + parts.label_x, middle - label.size().y / 2.0),
+        Pos2::new(rect.left() + shift + parts.label_x, middle - label.size().y / 2.0),
         label,
         look.text,
     );
     spec.hint.iter().for_each(|text| {
         // The cap is a `kbd` of the kit, put at its place inside the button
         let at = Rect::from_min_size(
-            Pos2::new(rect.left() + parts.cap_x, middle - CAP_HEIGHT / 2.0),
+            Pos2::new(rect.left() + shift + parts.cap_x, middle - CAP_HEIGHT / 2.0),
             Vec2::new(cap_width.unwrap_or_default(), CAP_HEIGHT),
         );
         let mut child = ui.new_child(UiBuilder::new().max_rect(at));

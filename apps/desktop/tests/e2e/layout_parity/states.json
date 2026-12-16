@@ -113,15 +113,15 @@
     "kind": "custom-uploader-settings",
     "ts_open": "Custom uploader settings, one uploader selected, Request tab (window content size forced to 1000x700).",
     "capture": true,
-    "rust_open": "`custom_uploaders::open_window` (empty library; $TS had one uploader selected)",
+    "rust_open": "the old driver's uploader `Mock host` seeded, its row selected, Request tab",
     "note": "$TS forced the content size 1000x700; the design size is 1120x760."
   },
   {
     "id": "s-cu-01a",
-    "kind": "",
+    "kind": "custom-uploader-settings",
     "ts_open": "Response tab > Test URL syntax: the overlay.",
-    "capture": false,
-    "rust_open": "an overlay of the custom uploader window (Response tab); opener not written"
+    "capture": true,
+    "rust_open": "`Mock host` selected, Response tab, Test URL syntax; cut to the card `s-cu-01a`"
   },
   {
     "id": "s-dest-01",

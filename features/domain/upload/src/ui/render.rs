@@ -13,18 +13,17 @@ use super::render_account::render_account;
 use super::render_lists::{render_folder, render_list};
 use super::render_service::{render_service, render_two_factor};
 use crate::page_model::{Card, Control, ControlKind, Heading};
-use egui::{RichText, Ui};
+use egui::Ui;
 use serde_json::{Value, json};
 use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
+use sx_ui_kit::theme::generated::SPACE_8;
 use sx_ui_kit::widgets::{
     ButtonVariant, CardActionSpec, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, TextAreaSpec,
-    TextFieldSpec, ToggleKind, button, card_action, number_field, select, settings_navigation, text_area,
-    text_field, toggle,
+    TextFieldSpec, ToggleKind, button, card_action, form_row, number_field, page_title, select, settings_nav,
+    settings_navigation, settings_page, text_area, text_field, toggle,
 };
 
-/// Width of the label column of a labelled row, in points.
-const LABEL_W: f32 = 200.0;
 /// Width of a text box in points.
 const FIELD_W: f32 = 320.0;
 
@@ -33,16 +32,9 @@ fn listed(action: Option<Action>) -> Vec<Action> {
     action.into_iter().collect()
 }
 
-/// A labelled row: the label in a fixed column, then the field.
+/// A labelled row (`.row`): the label in its column at the left, then the field.
 pub fn render_row<R>(ui: &mut Ui, draw: &Draw<'_>, label: &str, field: impl FnOnce(&mut Ui) -> R) -> R {
-    ui.horizontal(|ui| {
-        ui.add_sized(
-            [LABEL_W, 34.0],
-            egui::Label::new(RichText::new(label).color(draw.theme.palette().text_secondary)).truncate(),
-        );
-        field(ui)
-    })
-    .inner
+    form_row(ui, draw.theme, label, field).inner
 }
 
 /// The root marker of the window: `s-dest-01` (the root id of the design, the kind's `root` in the shell).
@@ -57,25 +49,20 @@ pub fn show_destinations(ui: &mut Ui, draw: &Draw<'_>, local: &mut Local) -> Vec
     let mut actions = Vec::new();
     // The tree and the cards read the page; the cards may change the window's own state
     let page = local.page.clone();
-    egui::Panel::left("dest-nav")
-        .exact_size(240.0)
-        .show(ui, |ui| actions.extend(render_navigation(ui, draw, &page)));
-    egui::CentralPanel::default().show(ui, |ui| actions.extend(render_page_area(ui, draw, local)));
+    // The settings frame of the kit: the navigation column, then the page in its margins
+    actions.extend(settings_nav(ui, draw.theme, "dest-nav", |ui| {
+        render_tree(ui, draw, &page)
+    }));
+    actions.extend(settings_page(ui, draw.theme, |ui| {
+        render_page_area(ui, draw, local)
+    }));
     actions.extend(render_two_factor(ui, draw, local));
     actions
 }
 
-/// The category tree with its search box, scrolling inside its panel (about 60 pages are taller than the window).
-fn render_navigation(ui: &mut Ui, draw: &Draw<'_>, page: &str) -> Option<Action> {
-    egui::ScrollArea::vertical()
-        .auto_shrink(false)
-        .show(ui, |ui| render_tree(ui, draw, page))
-        .inner
-}
-
 /// The category tree with its search box.
 fn render_tree(ui: &mut Ui, draw: &Draw<'_>, page: &str) -> Option<Action> {
-    let nodes = nav_nodes(draw.i18n);
+    let nodes = nav_nodes(draw.i18n, page);
     let spec = SettingsNavSpec {
         id: &sx_ui_kit::a11y::make_id(&["dest", "nav"]),
         search_label: &draw.i18n.tr("dest-search"),
@@ -92,14 +79,21 @@ fn render_tree(ui: &mut Ui, draw: &Draw<'_>, page: &str) -> Option<Action> {
 fn render_page_area(ui: &mut Ui, draw: &Draw<'_>, local: &mut Local) -> Vec<Action> {
     let mut actions = Vec::new();
     let page = local.page.clone();
-    egui::ScrollArea::vertical().show(ui, |ui| {
-        // The page's cards in the original's order
-        for page_card in draw.cards {
-            actions.extend(render_card(ui, draw, local, &page, page_card));
-            ui.add_space(12.0);
-        }
-    });
+    // The page's name over its cards, then the cards in the original's order
+    render_title(ui, draw, &page);
+    // Each card of the page
+    for page_card in draw.cards {
+        actions.extend(render_card(ui, draw, local, &page, page_card));
+    }
     actions
+}
+
+/// The title of a destination page: the service cloud and its name (`$TS` `getTitleIcon`: a "dot" page shows `cloud-cog`).
+fn render_title(ui: &mut Ui, draw: &Draw<'_>, page: &str) {
+    // An unknown page id has no title
+    for found in crate::pages::PAGES.iter().filter(|p| p.id == page) {
+        page_title(ui, draw.theme, Icon::CloudCog, found.title);
+    }
 }
 
 /// One card: its heading and its controls.
@@ -151,13 +145,26 @@ fn render_control(
         | ControlKind::Select { .. }
         | ControlKind::StringList => listed(render_member(ui, draw, control)),
         ControlKind::Status => listed(render_status(ui, draw, page)),
-        ControlKind::Account { .. } => render_account(ui, draw, local, control),
-        ControlKind::ObjectList { class } => render_list(ui, draw, local, control, class),
-        ControlKind::SelectedFolder { class } => render_folder(ui, draw, local, control, class),
-        ControlKind::Service => render_service(ui, draw, local, page),
+        ControlKind::Account { .. } => render_editor(ui, |ui| render_account(ui, draw, local, control)),
+        ControlKind::ObjectList { class } => {
+            render_editor(ui, |ui| render_list(ui, draw, local, control, class))
+        }
+        ControlKind::SelectedFolder { class } => {
+            render_editor(ui, |ui| render_folder(ui, draw, local, control, class))
+        }
+        ControlKind::Service => render_editor(ui, |ui| render_service(ui, draw, local, page)),
         ControlKind::Note => listed(render_note(ui, draw)),
         ControlKind::Action { ready_only, .. } => listed(render_remote(ui, draw, page, control, *ready_only)),
     }
+}
+
+/// A page editor is a column of its own (`.v`): its rows are 8 px apart, whatever the card's gap is.
+fn render_editor<R>(ui: &mut Ui, add_editor: impl FnOnce(&mut Ui) -> R) -> R {
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = SPACE_8;
+        add_editor(ui)
+    })
+    .inner
 }
 
 /// A field of the page: drawn over its stored value, a change becomes a `Set` of its path.

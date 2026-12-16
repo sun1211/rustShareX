@@ -1395,6 +1395,37 @@ Gates: kit, settings, workflows and editor crate tests; clippy `-D warnings` (`s
 
 **Left open** (not in the picture or not in the step): the job menu is still drawn under the row (old: a popup with submenus); arrow keys do not move the selection (old: they do; Rust never did); the "hotkeys are off" notice is not restyled as the old warning banner.
 
+## S-06 · Destinations, custom uploader, remote storage, OAuth, response window (6 screens)
+
+**Spec**: old pictures `s-dest-01/02/05/07`, `s-cu-01/01a` and their `$TS` sources. **Status: NOT DONE** — the step's gate is "the 6 ids `ok`"; 10 of 12 pictures are `ok`, 2 light-theme pictures are not.
+
+| picture | dark | light | what still differs |
+|---|---|---|---|
+| `s-dest-01` | ok 98/96 % | ok 98/96 % | nothing reported |
+| `s-dest-02` | ok 98/97 % | ok 97/94 % | nothing reported |
+| `s-dest-05` | ok 92/90 % | **layout differs** 91/88 % | 88 % of the old boundary length is found (90 % needed); only glyph edges of the title, subtitle and URL text differ |
+| `s-dest-07` | ok 97/98 % | **layout differs** 97/98 % | one band "Electron row y=629-642 has no Rust row": the status text is at the same place, but the comparator joins it with the transparent rounded corner of the Rust capture and drops the band. The tool was not changed |
+| `s-cu-01` | ok 95/95 % | ok 97/95 % | the count reads "1 uploader"; the old window reads "1 uploaders" (kept the correct word) |
+| `s-cu-01a` | ok 94/93 % | ok 96/94 % | 1 px shorter (475 of 476) |
+
+| test | what it proves | red first |
+|---|---|---|
+| UI-S-06-01 (`ui_destinations_look.rs`, 4) | *Disconnect* is error-coloured; open page and its category are accent pills; title; left labels; wide *Refresh albums*; glyph buttons | Disconnect and wide button failed before the change; tree, title, labels were written after their change and are covered by break-its |
+| UI-S-06-02 (`ui_oauth.rs`, 2) | *Cancel* cancels, the bar is indeterminate | B72..B74 |
+| UI-S-06-03 (`ui_upload_windows.rs`, 2) | section list switches content, URL box read-only | B75..B77 |
+| UI-S-06-04 (`ui_window.rs`, 1) | remote listing layout, glyphs, status counts | B78..B80 |
+| UI-S-06-05 (`ui_custom_look.rs`, 4) | *Clear all…* is Danger, selected row has the accent bar and two lines, count pill, glyph buttons, left labels, status bar | all 4 failed before the change; B89..B95 |
+
+Break-its (`logs/S-06-breakit-1.txt`, B72..B95): all RED except **B87**, which stayed green (the tree test did not check an unrelated category); the test was extended and the same break (B88) is RED. Each file was restored (`diff -q` clean).
+
+**Capture states changed**: `s_cu_01` opened an empty library, the old picture has one uploader "Mock host" on the Request tab; it now seeds the old driver's item. `s_cu_01a` is new (`states.json` row set to captured).
+
+**Real runs**: e2e `custom_uploader` 17/17, `cov_c_custom_uploader` 4/4, `destinations` 23/23, `cov_c_destination_editors` 6/6, `cov_c_service_cards` 9/9; earlier in this step `uploads` 11/11, `remote_storage_window` 3/3, `tools_image_batch_windows` 10/10. `sx-feature-upload` 91 passed, `sx-ui-kit` 239 passed, clippy `-D warnings` and `cargo xtask comments` clean. `cargo xtask trace --card UI-S-06`: **0 ids checked** (the trace tool has no `UI-` card list), so it proves nothing.
+
+**Kit changes that reach other windows** (not re-compared here): tabs are 36 px high with 12 px padding and a full-width line (also the recording setup and FFmpeg options windows); tree nodes can be marked current; new `button_wide`, `badge`.
+
+**Not compared**: the custom uploader's Overview, Body, Response and Test tabs and its dialogs (no old picture); the other destination pages than Imgur.
+
 ## Final runs of this stretch (after K-1..K-6, S-01)
 
 **E2E, `cargo xtask e2e --suite layout_parity`** (`logs/final-e2e-layout-parity-01.txt`): `105 passed; 1 failed` in 602 s. The failure was mine: `every_opened_id_is_an_electron_state` said

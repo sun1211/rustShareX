@@ -40,8 +40,9 @@ pub fn cid(roles: &[&str], id: &str) -> String {
     a11y::make_id(&parts)
 }
 
-/// The tree of the window: the four categories with their pages as children.
-pub fn nav_nodes(i18n: &I18n) -> Vec<TreeNode> {
+/// The tree of the window: the four categories with their pages as children. While `page` is a category's first page, the
+/// category is current too (`$TS` `isCurrent` with `DESTINATION_REDIRECTS`).
+pub fn nav_nodes(i18n: &I18n, page: &str) -> Vec<TreeNode> {
     // One parent per category, its pages as leaves
     CATEGORIES
         .iter()
@@ -49,10 +50,15 @@ pub fn nav_nodes(i18n: &I18n) -> Vec<TreeNode> {
             let pages = PAGES
                 .iter()
                 .filter(|p| p.category == c.id)
-                .map(|p| TreeNode::leaf(&node_id(p.id), p.title))
+                .map(|p| TreeNode {
+                    // A destination is a dot in the tree (`$TS` page icon "dot")
+                    icon: Some(Icon::Dot),
+                    ..TreeNode::leaf(&node_id(p.id), p.title)
+                })
                 .collect();
             let mut node = TreeNode::parent(&node_id(c.id), &i18n.tr(category_key(c.id)), pages);
             node.icon = Some(category_icon(c.icon));
+            node.current = crate::pages::first_page_of(c.id).is_some_and(|first| first.id == page);
             node
         })
         .collect()

@@ -454,9 +454,9 @@ pub fn edit_of(changed: bool, inserted: Option<String>, value: String) -> Option
     inserted.or_else(|| changed.then_some(value))
 }
 
-/// The width of the value box of a key-value row: what is left of the row less the Remove button.
+/// The width of the value box of a key-value row: what is left of the row less the 28 px Remove button and its 8 px gap.
 pub fn value_width(available: f32) -> f32 {
-    (available - 56.0).max(120.0)
+    (available - 36.0).max(120.0)
 }
 
 /// The width of a field next to its label column and `extra` points of buttons.

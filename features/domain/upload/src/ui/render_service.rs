@@ -16,10 +16,10 @@ use serde_json::{Value, json};
 use sx_contracts::message::MessageArg;
 use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
-use sx_ui_kit::theme::generated::ICON_MD;
+use sx_ui_kit::theme::generated::{H_SM, ICON_MD, SPACE_8};
 use sx_ui_kit::widgets::{
-    ButtonVariant, OverlayCardSpec, SelectOption, SelectSpec, TextFieldSpec, TextKind, TileTone, button,
-    overlay_card, select, text_field,
+    ButtonSpec, ButtonVariant, OverlayCardSpec, SelectOption, SelectSpec, TextFieldSpec, TextKind, TileTone,
+    button_ex, button_wide, overlay_card, select, text_field,
 };
 use sx_uploaders::destinations::cloud::amazon_s3::ENDPOINTS;
 
@@ -39,26 +39,59 @@ struct Picker<'a> {
 
 /// A small button of the card.
 fn press(ui: &mut Ui, draw: &Draw<'_>, id: &str, key: &str, enabled: bool) -> bool {
-    button(
-        ui,
-        draw.theme,
+    let label = draw.i18n.tr(key);
+    let spec = small_button(id, &label, enabled);
+    button_ex(ui, draw.theme, &spec).clicked()
+}
+
+/// A small button that the card's column stretches over its whole width.
+fn press_wide(ui: &mut Ui, draw: &Draw<'_>, id: &str, key: &str, enabled: bool) -> bool {
+    let width = ui.available_width();
+    let label = draw.i18n.tr(key);
+    let spec = small_button(id, &label, enabled);
+    button_wide(ui, draw.theme, &spec, width).clicked()
+}
+
+/// The spec of a `.btn.sm` with no glyph.
+fn small_button<'a>(id: &'a str, label: &'a str, enabled: bool) -> ButtonSpec<'a> {
+    ButtonSpec {
         id,
-        &draw.i18n.tr(key),
-        ButtonVariant::Default,
-        false,
+        label,
+        icon: None,
+        hint: None,
+        variant: ButtonVariant::Default,
+        active: false,
         enabled,
-    )
-    .clicked()
+        height: H_SM,
+    }
+}
+
+/// The height of a state line (`.h` around a 16 px glyph and one line of text).
+pub const STATE_LINE: f32 = 18.0;
+
+/// A row of small buttons (`.h.g8`): as high as they are, 8 px apart.
+pub fn render_button_row<R>(ui: &mut Ui, add_buttons: impl FnOnce(&mut Ui) -> R) -> R {
+    ui.scope(|ui| {
+        ui.spacing_mut().interact_size.y = H_SM;
+        ui.spacing_mut().item_spacing.x = SPACE_8;
+        ui.horizontal(add_buttons).inner
+    })
+    .inner
 }
 
 /// A state line: a glyph (done or dashed) and the text.
 pub fn render_state_text(ui: &mut Ui, draw: &Draw<'_>, id: &str, ok: bool, text: &str) {
     // The glyph and colour follow the state; the label carries the stable id
     let (icon, color) = state_look(ok, draw.theme.palette());
-    ui.horizontal(|ui| {
-        ui.add(icon.image(ICON_MD).tint(color));
-        let label = ui.label(RichText::new(text).color(draw.theme.palette().text_secondary));
-        a11y::annotate(ui.ctx(), &label, id);
+    // A state line is one text line high (`.h`), not a control high
+    ui.scope(|ui| {
+        ui.spacing_mut().interact_size.y = STATE_LINE;
+        ui.spacing_mut().item_spacing.x = SPACE_8;
+        ui.horizontal(|ui| {
+            ui.add(icon.image(ICON_MD).tint(color));
+            let label = ui.label(RichText::new(text).color(draw.theme.palette().text_secondary));
+            a11y::annotate(ui.ctx(), &label, id);
+        });
     });
 }
 
@@ -121,7 +154,7 @@ fn render_imageshack(ui: &mut Ui, draw: &Draw<'_>, local: &Local) -> Vec<Action>
         logged_in,
         login_key(logged_in),
     );
-    ui.horizontal(|ui| {
+    render_button_row(ui, |ui| {
         // Log in stays disabled until both credentials are saved
         let ready = is_complete(text_at(settings, "Username"), text_at(settings, "Password"));
         let login = press(
@@ -171,7 +204,7 @@ fn render_pastebin(ui: &mut Ui, draw: &Draw<'_>, local: &Local) -> Vec<Action> {
         logged_in,
         login_key(logged_in),
     );
-    ui.horizontal(|ui| {
+    render_button_row(ui, |ui| {
         let ready = is_complete(text_at(settings, "Username"), text_at(settings, "Password"));
         let login = press(
             ui,
@@ -201,7 +234,7 @@ fn render_pastebin(ui: &mut Ui, draw: &Draw<'_>, local: &Local) -> Vec<Action> {
 
 /// Paste.ee: the user key comes from Paste.ee's authorization page.
 fn render_paste_ee(ui: &mut Ui, draw: &Draw<'_>) -> Vec<Action> {
-    let pressed = press(
+    let pressed = press_wide(
         ui,
         draw,
         &wid(&["service", "key", "paste_ee"]),
@@ -224,7 +257,7 @@ fn render_credentials(ui: &mut Ui, draw: &Draw<'_>, local: &mut Local, page: &'s
     render_credential_field(ui, draw, page, "email", &mut typed.email);
     render_credential_field(ui, draw, page, "password", &mut typed.password);
     let ready = is_complete(&typed.email, &typed.password);
-    let login = press(
+    let login = press_wide(
         ui,
         draw,
         &wid(&["service", "login", page]),
@@ -291,7 +324,7 @@ fn render_picker(ui: &mut Ui, draw: &Draw<'_>, picker: &Picker<'_>) -> Vec<Actio
     actions.extend(
         picked.map(|f| Action::Run("upload.dest.select", json!({ "page": picker.page, "id": f.id }))),
     );
-    let refresh = press(
+    let refresh = press_wide(
         ui,
         draw,
         &wid(&["service", "refresh", picker.page]),
@@ -393,7 +426,7 @@ fn render_mega(ui: &mut Ui, draw: &Draw<'_>, local: &Local) -> Vec<Action> {
         logged_in,
         login_key(logged_in),
     );
-    ui.horizontal(|ui| {
+    render_button_row(ui, |ui| {
         // Log in stays disabled until both credentials are saved
         let ready = is_complete(text_at(config, "MegaEmail"), text_at(config, "MegaPassword"));
         let login = press(
@@ -465,7 +498,7 @@ fn render_s3(ui: &mut Ui, draw: &Draw<'_>) -> Vec<Action> {
             ),
         ]
     }));
-    ui.horizontal(|ui| {
+    render_button_row(ui, |ui| {
         let credentials = press(
             ui,
             draw,
