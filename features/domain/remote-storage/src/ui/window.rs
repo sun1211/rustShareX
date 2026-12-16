@@ -405,6 +405,12 @@ impl RemoteStorageWindow {
 }
 
 impl RemoteStorageWindow {
+    /// The text of a list with no row: the search hides them, or there are none.
+    fn show_empty(&self, ui: &mut Ui, draw: &Draw<'_>, state: &RemoteState) {
+        let filtered = !self.search.trim().is_empty();
+        render_empty(ui, draw, filtered, state.providers.is_empty());
+    }
+
     /// The rows, or the text of an empty list.
     fn show_list(
         &mut self,
@@ -416,9 +422,7 @@ impl RemoteStorageWindow {
     ) {
         // An empty folder, or no account, shows its text instead of rows
         if items.is_empty() {
-            let filtered = !self.search.trim().is_empty();
-            render_empty(ui, draw, filtered, state.providers.is_empty());
-            return; // there are no rows to act on
+            return self.show_empty(ui, draw, state); // there are no rows to act on
         }
         let menu = |index: Option<usize>| {
             let item = index.and_then(|i| items.get(i));

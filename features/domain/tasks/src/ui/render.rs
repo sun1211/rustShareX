@@ -188,21 +188,25 @@ fn get_quick_answer(entries: &[QuickEntry], index: usize) -> Option<Answer> {
     }
 }
 
+/// The width a row needs: its label, and 26 px for the glyph and its gap when it has one.
+fn get_row_width(ui: &Ui, label: &str, has_icon: bool) -> f32 {
+    let text = ui.painter().layout_no_wrap(
+        label.to_owned(),
+        sx_ui_kit::fonts::font(13.0, 600),
+        egui::Color32::PLACEHOLDER,
+    );
+    // A row without a glyph is its text alone
+    let glyph = if has_icon { 26.0 } else { 0.0 };
+    text.size().x + glyph
+}
+
 /// The width of the card: the least width, or what the longest row needs, at most the window.
 fn get_quick_width(ui: &Ui, entries: &[QuickEntry]) -> f32 {
     let widest = entries
         .iter()
         // Each entry's width: a row needs its text, and room for the glyph when it has one; a divider needs none
         .map(|entry| match entry {
-            QuickEntry::Row(_, label, icon, _, _) => {
-                let text = ui.painter().layout_no_wrap(
-                    label.clone(),
-                    sx_ui_kit::fonts::font(13.0, 600),
-                    egui::Color32::PLACEHOLDER,
-                );
-                // The glyph and its gap are 26 px
-                text.size().x + if icon.is_some() { 26.0 } else { 0.0 }
-            }
+            QuickEntry::Row(_, label, icon, _, _) => get_row_width(ui, label, icon.is_some()),
             QuickEntry::Rule => 0.0,
         })
         .fold(0.0, f32::max);
@@ -216,11 +220,12 @@ fn render_fit_height(ui: &Ui, height: f32) {
     let ctx = ui.ctx();
     let size = ctx.content_rect().size();
     // A window of another height is resized, one that fits is left alone
-    if (size.y - height).abs() > 0.5 {
-        ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(Vec2::new(size.x, height)));
-        // The card is drawn again once the window has its new size
-        ctx.request_repaint();
+    if (size.y - height).abs() <= 0.5 {
+        return;
     }
+    ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(Vec2::new(size.x, height)));
+    // The card is drawn again once the window has its new size
+    ctx.request_repaint();
 }
 
 /// Draws the quick task menu: Continue, a row per preset (a divider for a separator) and Cancel, in a menu card.

@@ -797,11 +797,12 @@ fn get_tree_row_height(child: bool) -> f32 {
 /// Draws the 1 px guide line 12 px left of a child row, as high as the row (`.tree .ti.child::before`); a top-level row has none.
 fn render_tree_guide(ui: &Ui, theme: &Theme, row: Rect, child: bool) {
     // Only child rows have the line
-    if child {
-        let x = row.left() - 12.0;
-        ui.painter()
-            .vline(x, row.y_range(), Stroke::new(1.0, theme.palette().border));
+    if !child {
+        return;
     }
+    let x = row.left() - 12.0;
+    ui.painter()
+        .vline(x, row.y_range(), Stroke::new(1.0, theme.palette().border));
 }
 
 /// Draws one tree node and its children; returns the id a click selected.

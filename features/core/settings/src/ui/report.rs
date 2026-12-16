@@ -231,13 +231,24 @@ fn render_section(
     }
     // The rows in their box; the accounts carry a Reconnect button each
     let mut action = render_row_box(ui, draw, |ui| render_rows(ui, draw, extra, lines));
-    // The extra below the box depends on the section
-    action = action.or(match extra {
+    let below = render_below_box(ui, draw, extra, lines);
+    action = action.or(below);
+    action
+}
+
+/// What stands below a section's box: a button to the page for the secrets and the integrations, nothing for the others.
+fn render_below_box(
+    ui: &mut Ui,
+    draw: &ReportDraw<'_>,
+    extra: Extra,
+    lines: &[String],
+) -> Option<ReportAction> {
+    // The extra depends on the section
+    match extra {
         Extra::Lines | Extra::Accounts => None,
         Extra::Secrets => render_page_button(ui, draw, "secrets", lines.first(), "set-report-open-page"),
         Extra::Integrations => render_integrations(ui, draw),
-    });
-    action
+    }
 }
 
 /// The rows of a section; the accounts' rows end with their Reconnect button.

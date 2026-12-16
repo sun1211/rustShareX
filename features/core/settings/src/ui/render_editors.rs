@@ -443,13 +443,21 @@ fn render_format_card(ui: &mut Ui, draw: &Draw<'_>, form: &Form) -> Vec<Action> 
         |ui, opened| render_format_footer(ui, draw, opened),
     );
     let mut actions = shown.body;
-    // Save wins; Cancel, the close button, Escape and the scrim close without saving
-    actions.extend(match shown.foot {
+    // Any way of leaving the card other than a footer button dismisses it
+    let dismissed = shown.close || shown.cancelled;
+    let end = get_format_end(shown.foot, dismissed);
+    actions.extend(end);
+    actions
+}
+
+/// What ends the format card: Save wins; Cancel, the close button, Escape and the scrim (`dismissed`) close without saving.
+fn get_format_end(foot: Option<usize>, dismissed: bool) -> Option<Action> {
+    // The second button of the footer saves
+    match foot {
         Some(1) => Some(Action::Format(FormatAction::Save)),
         Some(_) => Some(Action::Format(FormatAction::Cancel)),
-        None => (shown.close || shown.cancelled).then_some(Action::Format(FormatAction::Cancel)),
-    });
-    actions
+        None => dismissed.then_some(Action::Format(FormatAction::Cancel)),
+    }
 }
 
 /// The translation key of the card's title: a new row or an existing one.
