@@ -4,16 +4,20 @@
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 #![cfg(feature = "ui")]
 
+use egui::{Color32, Rect, Shape};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use sx_feature_permissions::PERMISSIONS_EN;
 use sx_feature_permissions::rules::{ChecklistItem, ChecklistKind, ChecklistStatus, PermissionName};
-use sx_feature_permissions::ui::checklist::{ChecklistAction, ChecklistDraw, show_checklist};
+use sx_feature_permissions::ui::checklist::{
+    ChecklistAction, ChecklistDraw, show_checklist, show_checklist_action,
+};
 use sx_feature_permissions::ui::model::{
     MAX_SPIN_MS, MIN_SPIN_MS, Spin, Tone, checklist_rows, gained_focus, tone_of,
 };
 use sx_kernel::i18n::{I18n, KERNEL_EN};
 use sx_ui_kit::theme::{Accent, Mode, Theme};
+use sx_ui_kit::widgets::card_heading_action;
 
 /// One row of the store's checklist.
 fn item(id: &str, kind: ChecklistKind, status: ChecklistStatus) -> ChecklistItem {
@@ -47,6 +51,18 @@ struct Rig {
     i18n: I18n,
     theme: Theme,
     actions: Vec<ChecklistAction>,
+    /// The shapes of the root layer in the last frame.
+    shapes: Vec<Shape>,
+}
+
+/// Adds `shape` to `out`, unpacking nested lists.
+fn flatten(shape: &Shape, out: &mut Vec<Shape>) {
+    // A list holds more shapes: unpack it, everything else is kept as it is
+    if let Shape::Vec(inner) = shape {
+        inner.iter().for_each(|s| flatten(s, out));
+    } else {
+        out.push(shape.clone());
+    }
 }
 
 fn rig() -> Rig {
@@ -61,8 +77,12 @@ fn rig() -> Rig {
         i18n,
         theme: Theme::new(Mode::Dark, Accent::default_accent()),
         actions: Vec::new(),
+        shapes: Vec::new(),
     }
 }
+
+/// The width of the list in the old window (`s-set-01-checklist`, x 281 to 908 with both borders).
+const LIST_WIDTH: f32 = 628.0;
 
 fn harness(rig: Rig) -> Harness<'static, Rig> {
     // Steps: install the kit, draw the checklist over the rig, collect what it reports
@@ -79,8 +99,31 @@ fn harness(rig: Rig) -> Harness<'static, Rig> {
                     rows: &rows,
                     spinning: rig.spinning,
                 };
-                let actions = show_checklist(ui, &draw);
-                rig.actions.extend(actions);
+                // The list is as wide as the real card gives it: 663 px of card minus its 2 x 14 px padding, minus 7 px of the page
+                // (the old picture's list spans x 281 to 908: 628 px with its border)
+                let actions = ui.scope(|ui| {
+                    ui.set_width(LIST_WIDTH);
+                    // The window's style gives every control 34 px (`style.rs`: `interact_size`); the heading row must not take it
+                    ui.spacing_mut().interact_size = egui::vec2(34.0, 34.0);
+                    // The card's heading carries the Refresh button, then the body follows
+                    let mut actions = card_heading_action(ui, &rig.theme, "Checklist", |ui| {
+                        show_checklist_action(ui, &draw)
+                    })
+                    .inner;
+                    actions.extend(show_checklist(ui, &draw));
+                    actions
+                });
+                rig.actions.extend(actions.inner);
+                // The shapes are handed over at the end of the pass, so read them before the frame ends
+                let layer = ui.layer_id();
+                let mut shapes = Vec::new();
+                ui.ctx().graphics(|g| {
+                    // The widgets are all in the root layer
+                    if let Some(list) = g.get(layer) {
+                        list.all_entries().for_each(|e| flatten(&e.shape, &mut shapes));
+                    }
+                });
+                rig.shapes = shapes;
             },
             rig,
         );
@@ -178,11 +221,12 @@ fn the_ffmpeg_row_shows_its_path_and_version() {
         })
         .collect();
     let h = harness(r);
-    // The detail is drawn, and the next row's text starts a bottom and a top padding (2 × 12 px) below it: the row grows with its text
+    // The detail is drawn, and the next row's text starts a bottom padding, the divider and a top padding (10 + 1 + 10 px) below it:
+    // the row grows with its text
     let detail = h.get_by_label("/opt/homebrew/bin/ffmpeg 0.0.0").rect();
     let next = h.get_by_label("Global hotkeys").rect();
     assert!(
-        next.top() - detail.bottom() >= 24.0,
+        next.top() - detail.bottom() >= 21.0,
         "the detail {detail:?} runs out of its row, the next row's text is at {next:?}"
     );
 }
@@ -330,4 +374,269 @@ fn coming_back_to_the_window_reads_again_without_a_spin() {
     assert!(!gained_focus(true, true));
     assert!(!gained_focus(true, false));
     assert!(!gained_focus(false, false));
+}
+
+/// The palette of the rig's theme.
+fn palette() -> sx_ui_kit::theme::Palette {
+    *Theme::new(Mode::Dark, Accent::default_accent()).palette()
+}
+
+/// The 1 px horizontal lines of the frame, top to bottom (the row dividers).
+fn dividers(h: &Harness<'static, Rig>) -> Vec<f32> {
+    let border = palette().border;
+    let mut ys: Vec<f32> = h
+        .state()
+        .shapes
+        .iter()
+        .filter_map(|s| {
+            // A horizontal line segment of the border colour, 1 px thick
+            if let Shape::LineSegment { points, stroke } = s {
+                let flat = (points[0].y - points[1].y).abs() < 0.01;
+                return (flat && stroke.color == border && stroke.width == 1.0).then_some(points[0].y);
+            }
+            None
+        })
+        .collect();
+    ys.sort_by(f32::total_cmp);
+    ys
+}
+
+/// The rectangles painted with `fill` and a size within 0.5 px of `size`.
+fn rects_filled(h: &Harness<'static, Rig>, fill: Color32, size: (Option<f32>, f32)) -> Vec<Rect> {
+    h.state()
+        .shapes
+        .iter()
+        .filter_map(|s| {
+            // A filled rectangle of the wanted height (and width, when one is asked)
+            if let Shape::Rect(r) = s {
+                let wide = size.0.is_none_or(|w| (r.rect.width() - w).abs() < 0.5);
+                return (r.fill == fill && wide && (r.rect.height() - size.1).abs() < 0.5).then_some(r.rect);
+            }
+            None
+        })
+        .collect()
+}
+
+/// The frame of the list: the inset fill with a 1 px border and the medium radius (`.chk-list`).
+fn list_frame(h: &Harness<'static, Rig>) -> Rect {
+    let p = palette();
+    let frames: Vec<Rect> = h
+        .state()
+        .shapes
+        .iter()
+        .filter_map(|s| {
+            // One rectangle with the inset fill, the border stroke and an 8 px corner
+            if let Shape::Rect(r) = s {
+                let framed = r.fill == p.bg_inset && r.stroke.color == p.border && r.stroke.width == 1.0;
+                return (framed && r.corner_radius.nw == 8).then_some(r.rect);
+            }
+            None
+        })
+        .collect();
+    assert_eq!(
+        frames.len(),
+        1,
+        "one inset frame with a 1 px border and an 8 px corner, found {frames:?}"
+    );
+    frames[0]
+}
+
+/// Covers: [UI-S-04-17][UI-F-8-03][S-NEW-02] the rows are one framed list with dividers between them (old picture `s-set-01-checklist`:
+/// frame y 143..577, dividers at y 200, 273, 330, 387, 444, 519, `$TS kit-css .chk-list`/`.chk-item`: 10 px / 12 px padding), not one
+/// card per row: seven rows, six 1 px dividers inside the frame, row heights of the texts plus 20 px
+#[test]
+fn the_rows_are_one_inset_list_with_dividers() {
+    let h = harness(rig());
+    let frame = list_frame(&h);
+    // The frame is as wide as the list and holds the seven rows: 5 x 56 px, the Accessibility row of two reason lines 72 px, the
+    // row of FFmpeg without a detail 56 px, six dividers and the two borders
+    assert!(
+        (frame.width() - LIST_WIDTH).abs() < 0.5,
+        "width {}",
+        frame.width()
+    );
+    assert!((frame.height() - 416.0).abs() < 1.0, "height {}", frame.height());
+    // Six dividers, each between two rows, spanning the inside of the frame; the pitch is the row height plus the 1 px divider
+    let lines = dividers(&h);
+    assert_eq!(lines.len(), 6, "dividers {lines:?}");
+    let pitch: Vec<f32> = lines.windows(2).map(|w| w[1] - w[0]).collect();
+    // Each distance is the height of the row between two dividers plus the divider
+    for (got, want) in pitch.iter().zip([73.0, 57.0, 57.0, 57.0, 57.0]) {
+        assert!((got - want).abs() < 1.0, "pitch {pitch:?}");
+    }
+    // The first divider sits under the first row: its 56 px and the top border
+    assert!(
+        (lines[0] - (frame.top() + 1.0 + 56.0)).abs() < 1.0,
+        "first divider {} in {frame:?}",
+        lines[0]
+    );
+}
+
+/// The textured 16 px / 12 px rectangles (icons) painted inside `area`.
+fn icons_in(h: &Harness<'static, Rig>, area: Rect, size: f32) -> usize {
+    h.state()
+        .shapes
+        .iter()
+        .filter(|s| {
+            // A textured square of the wanted size inside the area
+            if let Shape::Rect(r) = s {
+                return r.brush.is_some()
+                    && (r.rect.width() - size).abs() < 0.5
+                    && area.contains_rect(r.rect);
+            }
+            false
+        })
+        .count()
+}
+
+/// Covers: [UI-S-04-18][UI-F-8-03][S-NEW-02] each row starts with a 32 px tile (`.tile.sm`: radius 6, the status colour at 15 / 16 %, a
+/// 16 px glyph), 12 px from the frame's inner edge and centred in its row (old picture: tile x 294..325, row y 144..199, tile y 156..187)
+#[test]
+fn each_row_starts_with_a_32_px_tile_in_the_colour_of_its_status() {
+    let h = harness(rig());
+    let (p, frame) = (palette(), list_frame(&h));
+    // Per status the tile's fill: Missing red, Granted green, Warning yellow, Not needed the grey of a pressed control
+    let fills = [
+        (p.error.gamma_multiply(0.15), 1),
+        (p.success.gamma_multiply(0.15), 3),
+        (p.warning.gamma_multiply(0.16), 1),
+        (p.control_pressed, 2),
+    ];
+    // One check per status colour
+    for (fill, count) in fills {
+        let tiles = rects_filled(&h, fill, (Some(32.0), 32.0));
+        assert_eq!(tiles.len(), count, "tiles of {fill:?}: {tiles:?}");
+        // Each tile of that colour
+        for tile in tiles {
+            // 1 px border + 12 px padding from the frame's left edge, a 16 px glyph in its middle
+            assert!(
+                (tile.left() - (frame.left() + 13.0)).abs() < 0.5,
+                "tile {tile:?} in {frame:?}"
+            );
+            assert_eq!(icons_in(&h, tile, 16.0), 1, "glyph in {tile:?}");
+        }
+    }
+    // The first row is 56 px high: its tile is 12 px under the divider above (10 px padding + 2 px of centring)
+    let first = rects_filled(&h, p.error.gamma_multiply(0.15), (Some(32.0), 32.0))[0];
+    assert!(
+        (first.top() - (frame.top() + 1.0 + 12.0)).abs() < 0.5,
+        "first tile {first:?} in {frame:?}"
+    );
+}
+
+/// Covers: [UI-S-04-19][UI-F-8-03][S-NEW-02][B9] the status is a pill (`.badge`: 22 px high, a 12 px status glyph, 12 px text) in a slot
+/// 130 px wide whose right edge is the same in every row, 8 px left of the 170 px button slot (old picture: pills end at x 717, the
+/// button slot ends at 895 = frame 908 - 1 - 12)
+#[test]
+fn the_status_is_a_pill_with_a_glyph_and_the_pills_line_up() {
+    let h = harness(rig());
+    let (p, frame) = (palette(), list_frame(&h));
+    // Seven pills: Missing, Granted x3 (accessibility, ffmpeg, hotkeys), Warning, Not needed x2
+    let fills = [
+        (p.error.gamma_multiply(0.16), 1),
+        (p.success.gamma_multiply(0.16), 3),
+        (p.warning.gamma_multiply(0.16), 1),
+        (p.control_pressed, 2 + 2),
+    ];
+    let mut rights = Vec::new();
+    // One check per pill colour
+    for (fill, count) in fills {
+        // The neutral fill is shared with the two neutral tiles (32 px), told apart by the height
+        let pills = rects_filled(&h, fill, (None, 22.0));
+        assert_eq!(
+            pills.len(),
+            count - usize::from(fill == p.control_pressed) * 2,
+            "pills of {fill:?}: {pills:?}"
+        );
+        // Each pill of that colour
+        for pill in pills {
+            // A 12 px glyph and the text inside; the pill is a capsule
+            assert_eq!(icons_in(&h, pill, 12.0), 1, "glyph in {pill:?}");
+            rights.push(pill.right());
+        }
+    }
+    // Every pill ends 8 px left of the button slot: 1 + 12 px from the frame's right edge, the slot 170 px, the gap 8 px
+    for right in rights {
+        assert!(
+            (right - (frame.right() - 13.0 - 170.0 - 8.0)).abs() < 1.0,
+            "pill ends at {right}, frame {frame:?}"
+        );
+    }
+}
+
+/// Covers: [UI-S-04-20][UI-F-8-03][S-NEW-02] a reason that is longer than its column wraps before the actions instead of running into the
+/// pill (old picture: "Detect windows and move the cursor with" / "the arrow keys in region capture", 235 px wide column)
+#[test]
+fn a_long_reason_wraps_before_the_pill() {
+    let h = harness(rig());
+    let frame = list_frame(&h);
+    // The reason of Accessibility has two lines, and it ends 12 px before the pill's slot (130 px + 8 + 170 + 12 from the right)
+    let reason = h
+        .state()
+        .shapes
+        .iter()
+        .find_map(|s| {
+            // The text shape of the reason
+            if let Shape::Text(t) = s {
+                return t
+                    .galley
+                    .text()
+                    .contains("Detect windows")
+                    .then(|| (t.pos.x + t.galley.size().x, t.galley.rows.len()));
+            }
+            None
+        })
+        .expect("the reason of Accessibility is painted");
+    assert_eq!(reason.1, 2, "two lines");
+    let slot_left = frame.right() - 13.0 - 170.0 - 8.0 - 130.0;
+    assert!(
+        reason.0 <= slot_left - 12.0 + 0.5,
+        "the reason ends at {}, the pill slot starts at {slot_left}",
+        reason.0
+    );
+}
+
+/// Covers: [UI-S-04-21][UI-F-8-03][S-NEW-02] the Refresh button is the action of the card's heading, at the right end of the heading's row and
+/// level with its title, above the list; the list part draws no heading of its own (old picture: one "Checklist" title, the icon at
+/// the right end of its row)
+#[test]
+fn the_refresh_button_sits_in_the_heading_row_at_the_right_end() {
+    let h = harness(rig());
+    let frame = list_frame(&h);
+    let refresh = node(&h, "s-checklist-refresh").rect();
+    // Exactly one heading text: the card's own, level with the button's middle
+    let titles: Vec<Rect> = h
+        .state()
+        .shapes
+        .iter()
+        .filter_map(|s| {
+            // The painted "Checklist" texts
+            if let Shape::Text(t) = s {
+                return (t.galley.text() == "Checklist").then(|| Rect::from_min_size(t.pos, t.galley.size()));
+            }
+            None
+        })
+        .collect();
+    assert_eq!(titles.len(), 1, "one heading, found {titles:?}");
+    assert!(
+        (titles[0].center().y - refresh.center().y).abs() < 1.0,
+        "title {:?} and button {refresh:?}",
+        titles[0]
+    );
+    // The row is the small button high (28 px) and starts at the top of the card's content, not 34 px high with the window's style
+    assert!((refresh.height() - 28.0).abs() < 0.5, "button {refresh:?}");
+    assert!(
+        (titles[0].center().y - (8.0 + 14.0)).abs() < 1.0,
+        "title {:?} is not centred on a 28 px row at the top",
+        titles[0]
+    );
+    // The button ends at the right end of the row and the whole heading is above the list
+    assert!(
+        (refresh.right() - frame.right()).abs() < 1.0,
+        "button {refresh:?}, list {frame:?}"
+    );
+    assert!(
+        refresh.bottom() <= frame.top(),
+        "button {refresh:?}, list {frame:?}"
+    );
 }

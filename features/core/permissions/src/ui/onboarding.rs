@@ -39,6 +39,7 @@ pub struct OnboardingDraw<'a> {
 const STYLE: RowStyle = RowStyle {
     prefix: "onboarding",
     row_click: false,
+    list: false,
 };
 
 /// The action a checklist action becomes.

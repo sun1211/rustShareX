@@ -38,6 +38,7 @@ mod input;
 mod overlay_card;
 mod pickers;
 mod segmented;
+mod status_pill;
 mod surfaces;
 mod surfaces_cards;
 mod toolbar_dialog;
@@ -46,7 +47,7 @@ pub use buttons::{
     BigButtonSpec, ButtonSpec, big_button, button_ex, button_trailing, measure_button_ex, menu_button,
 };
 pub use canvas::{CHECKER_CELL, ImageCanvasOut, ImageCanvasSpec, checker_cells, image_canvas};
-pub use card_action::{CardActionSpec, card_action, card_heading, hint_label};
+pub use card_action::{CardActionSpec, card_action, card_heading, card_heading_action, hint_label};
 pub use collections::{
     ListBoxOut, ListItem, ListRow, MenuEntry, MenuItem, MenuKind, SettingsNavSpec, TabSpec, ToolbarItem,
     context_menu, flush_list_box, inset_list_box, inset_list_frame, list_box, list_box_opening, menu_list,
@@ -68,6 +69,7 @@ pub use pickers::{
     color_panel, option_cards, swatch_row,
 };
 pub use segmented::{SegmentSpec, segmented_fit, segmented_tabs};
+pub use status_pill::{status_pill, status_tile};
 pub use surfaces::{
     IconButtonSpec, RadioOption, StatusKind, accent_swatch, card, classic_scroll_area, empty_block, field,
     floating_bar, form_row, heading_block, icon_button, icon_button_glyph, icon_button_sized, icon_tile, kbd,

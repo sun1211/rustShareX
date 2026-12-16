@@ -10,7 +10,7 @@ use super::model::{
 };
 use super::page_icons::{get_action_icon, get_page_icon};
 use super::render_editors::{
-    EditorsView, render_browse, render_checklist, render_clipboard_formats, render_hint_line,
+    ChecklistHook, EditorsView, render_browse, render_checklist, render_clipboard_formats, render_hint_line,
     render_integrations, render_personal_folder, render_screenshots_folder, render_size,
 };
 use egui::{Color32, Ui};
@@ -22,9 +22,9 @@ use sx_ui_kit::theme::Theme;
 use sx_ui_kit::theme::generated::H_MD;
 use sx_ui_kit::widgets::{
     ButtonSpec, ButtonVariant, ColorInputSpec, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec,
-    TextFieldSpec, TextKind, ToggleKind, TreeNode, button, button_ex, card, card_heading, color_input,
-    form_row, logic, number_field, page_title, select, settings_nav, settings_navigation, settings_page,
-    text_field, text_field_mono, toggle,
+    TextFieldSpec, TextKind, ToggleKind, TreeNode, button, button_ex, card, card_heading,
+    card_heading_action, color_input, form_row, logic, number_field, page_title, select, settings_nav,
+    settings_navigation, settings_page, text_field, text_field_mono, toggle,
 };
 
 /// Width of the path box of a folder row (`<TextField mono width="lg">`, `.w-lg`).
@@ -147,13 +147,56 @@ fn render_card(ui: &mut Ui, draw: &Draw<'_>, page_card: &Card) -> Vec<Action> {
     card(ui, draw.theme, |ui| {
         // The card spans the page, headed by its title
         ui.set_width(ui.available_width());
-        card_heading(ui, draw.theme, &draw.i18n.tr(&page_card.heading_key()));
+        actions.extend(render_card_head(ui, draw, page_card));
         // Only the controls the rules leave visible
         for control in visible_controls(page_card, &draw.ctx()) {
             actions.extend(render_control(ui, draw, control));
         }
     });
     actions
+}
+
+/// The host panel whose button sits in the heading of `card`: only the Checklist card has one, and only when the host supplies the panel.
+fn get_card_panel<'a>(draw: &'a Draw<'_>, card: &Card) -> Option<&'a ChecklistHook<'a>> {
+    let has_checklist = card
+        .controls
+        .iter()
+        .any(|c| matches!(&c.kind, ControlKind::Custom { editor } if *editor == "checklist"));
+    // The other cards, and a Checklist card without a panel, keep a plain heading
+    draw.editors.checklist.as_ref().filter(|_| has_checklist)
+}
+
+/// The heading of a card: its title and, for the Checklist card, the panel's action at the right end of the row.
+fn render_card_head(ui: &mut Ui, draw: &Draw<'_>, card: &Card) -> Vec<Action> {
+    let title = draw.i18n.tr(&card.heading_key());
+    // A card with a panel action gets the row with the slot, every other card the plain title
+    match get_card_panel(draw, card) {
+        Some(hook) => render_card_head_action(ui, draw, &title, hook),
+        None => render_card_head_plain(ui, draw, &title),
+    }
+}
+
+/// The plain heading of a card: its title and nothing at the right end.
+fn render_card_head_plain(ui: &mut Ui, draw: &Draw<'_>, title: &str) -> Vec<Action> {
+    card_heading(ui, draw.theme, title);
+    Vec::new()
+}
+
+/// The heading row of a card with the panel's action in its slot.
+fn render_card_head_action(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    title: &str,
+    hook: &ChecklistHook<'_>,
+) -> Vec<Action> {
+    card_heading_action(ui, draw.theme, title, |ui| {
+        hook.panel
+            .action(ui, draw.theme, draw.i18n, hook.view)
+            .into_iter()
+            .map(Action::Panel)
+            .collect()
+    })
+    .inner
 }
 
 /// One control, by kind.

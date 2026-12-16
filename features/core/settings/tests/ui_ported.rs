@@ -477,6 +477,26 @@ impl sx_shell::panels::PagePanel for FakePanel {
             .into_iter()
             .collect()
     }
+
+    fn action(
+        &self,
+        ui: &mut egui::Ui,
+        _: &Theme,
+        _: &I18n,
+        _: &sx_kernel::ReadView,
+    ) -> Vec<sx_shell::panels::PanelEvent> {
+        // The panel's heading button: a press is a command too
+        let response = ui.button("panel action");
+        sx_ui_kit::a11y::annotate(ui.ctx(), &response, "s-fake-panel-action");
+        response
+            .clicked()
+            .then(|| sx_shell::panels::PanelEvent::Run {
+                id: "permissions.refresh".to_owned(),
+                params: serde_json::json!({}),
+            })
+            .into_iter()
+            .collect()
+    }
 }
 
 /// Draws one page with or without the checklist panel.
@@ -540,4 +560,43 @@ fn the_checklist_page_draws_the_hosts_panel_and_passes_its_events_on() {
             .query_by(|n| n.author_id() == Some("s-fake-panel"))
             .is_none()
     );
+}
+
+/// Covers: [UI-S-04-22][UI-F-8-03][S-NEW-02] the panel's action is drawn in the Checklist card's heading, at the right end of the title's row
+/// and level with it (old picture `s-set-01-checklist`: one "Checklist" title with the refresh icon at its right end, the intro below);
+/// the body the panel draws comes under the heading, and a press of the action reaches the window as the panel's event
+#[test]
+fn the_panel_action_sits_in_the_checklist_cards_heading() {
+    let mut h = panel_harness("checklist", true);
+    let action = h.get_by(|n| n.author_id() == Some("s-fake-panel-action")).rect();
+    let body = h.get_by(|n| n.author_id() == Some("s-fake-panel")).rect();
+    // The headings of the page: the page title, then the card's (the last one above the body)
+    let mut heads: Vec<egui::Rect> = h
+        .query_all_by_role(egui::accesskit::Role::Heading)
+        .map(|n| n.rect())
+        .filter(|r| r.bottom() <= body.top())
+        .collect();
+    heads.sort_by(|a, b| a.top().total_cmp(&b.top()));
+    assert_eq!(heads.len(), 2, "the page title and the card's heading: {heads:?}");
+    let card = heads[1];
+    // The action is level with the title, right of it, and the body is under both
+    assert!(
+        (card.center().y - action.center().y).abs() < 1.0,
+        "heading {card:?}, action {action:?}"
+    );
+    assert!(
+        action.left() > card.right(),
+        "heading {card:?}, action {action:?}"
+    );
+    assert!(body.top() >= action.bottom(), "action {action:?}, body {body:?}");
+    // The action is at the card's right end: the window is 900 px wide, the page ends 24 px before it and the card pads 14 px
+    assert!(
+        action.right() > 900.0 - 8.0 - 24.0 - 14.0 - 6.0,
+        "action {action:?}"
+    );
+    // A press of the action is the panel's event, passed on as an action of the window
+    h.get_by(|n| n.author_id() == Some("s-fake-panel-action")).click();
+    h.run();
+    let actions = h.state().actions.borrow().clone();
+    assert!(matches!(actions.as_slice(), [Action::Panel(_)]), "{actions:?}");
 }

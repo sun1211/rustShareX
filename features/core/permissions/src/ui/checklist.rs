@@ -4,14 +4,17 @@
 //! `if` and `match` arm below is one `render_*` call or a `get_*` helper; the rules are in [`super::model`].
 
 use super::model::{Row, Tone, status_key, tone_of};
-use crate::rules::{ChecklistKind, PermissionName};
-use egui::{Align, Color32, Layout, RichText, Sense, Ui, UiBuilder, accesskit};
+use crate::rules::{ChecklistKind, ChecklistStatus, PermissionName};
+use egui::{Align, Color32, Layout, Rect, RichText, Sense, Ui, UiBuilder, Vec2, WidgetText, accesskit};
 use sx_kernel::i18n::I18n;
 use sx_ui_kit::a11y::{annotate, make_id, set_label, set_role};
 use sx_ui_kit::icons::{self, Icon};
 use sx_ui_kit::theme::Theme;
-use sx_ui_kit::theme::generated::RADIUS_LG;
-use sx_ui_kit::widgets::{ButtonVariant, IconButtonSpec, button, icon_button, panel_head};
+use sx_ui_kit::theme::generated::{H_SM, ICON_MD, RADIUS_LG, RADIUS_MD};
+use sx_ui_kit::widgets::{
+    ButtonSpec, ButtonVariant, IconButtonSpec, TileTone, button, button_ex, icon_button_glyph, status_pill,
+    status_tile,
+};
 
 /// What the user did in the list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,6 +44,8 @@ pub struct RowStyle {
     pub prefix: &'static str,
     /// A click on the row itself (not only its button) opens the pane.
     pub row_click: bool,
+    /// The rows are lines of one framed list (a tile, the texts, a status pill, a small button) instead of one card each.
+    pub list: bool,
 }
 
 /// What a row draws with.
@@ -58,6 +63,7 @@ pub struct RowCx<'a> {
 pub const CHECKLIST_STYLE: RowStyle = RowStyle {
     prefix: "checklist",
     row_click: true,
+    list: true,
 };
 
 /// The id of a widget of a row: `s-checklist-open-screen-recording`.
@@ -242,8 +248,17 @@ fn render_row_body(ui: &mut Ui, cx: &RowCx<'_>, row: &Row) -> Option<ChecklistAc
     .inner
 }
 
-/// One row: the card, plus the click of the row itself for the rows that open a pane.
+/// One row of the list or of the window, by the look the style asks for.
 pub fn render_row(ui: &mut Ui, cx: &RowCx<'_>, row: &Row) -> Option<ChecklistAction> {
+    // A list row is a line of the framed list, a card row stands on its own
+    match cx.style.list {
+        true => render_list_row(ui, cx, row),
+        false => render_card_row(ui, cx, row),
+    }
+}
+
+/// One row as a card, plus the click of the row itself for the rows that open a pane.
+fn render_card_row(ui: &mut Ui, cx: &RowCx<'_>, row: &Row) -> Option<ChecklistAction> {
     let sense = get_row_sense(cx.style, row);
     // The row is allocated first so the button inside it is above it and takes its own clicks
     let (rect, response) =
@@ -276,43 +291,290 @@ fn get_row_role(style: RowStyle, row: &Row) -> accesskit::Role {
     }
 }
 
+/// The padding of a list row (`.chk-item { padding: 10px 12px }`): above and below, and at the sides.
+const LIST_PAD: Vec2 = Vec2::new(12.0, 10.0);
+/// The least height of a list row (`min-height: 52px`).
+const LIST_MIN_HEIGHT: f32 = 52.0;
+/// The side of the tile (`.tile.sm`).
+const LIST_TILE: f32 = 32.0;
+/// The gap between the tile, the texts and the actions (`gap: 12px`).
+const LIST_GAP: f32 = 12.0;
+/// The width of the status slot (`.chk-badge-slot`), the gap to the button slot (`.chk-act { gap: 8px }`) and the button slot's width.
+const BADGE_SLOT: f32 = 130.0;
+/// The gap between the status slot and the button slot.
+const ACTION_GAP: f32 = 8.0;
+/// The width of the button slot (`.chk-btn-slot`).
+const BUTTON_SLOT: f32 = 170.0;
+/// The gap between the lines of the text column (`.chk-txt { gap: 2px }`).
+const TEXT_GAP: f32 = 2.0;
+
+/// The tile tone of a status tone.
+fn get_tile_tone(tone: Tone) -> TileTone {
+    // The same four families
+    match tone {
+        Tone::Success => TileTone::Success,
+        Tone::Warning => TileTone::Warning,
+        Tone::Error => TileTone::Error,
+        Tone::Neutral => TileTone::Neutral,
+    }
+}
+
+/// The glyph of a status pill (`LOOK` of `checklist-list.tsx`).
+fn get_status_icon(status: ChecklistStatus) -> Icon {
+    // One glyph per status
+    match status {
+        ChecklistStatus::Granted => Icon::CircleCheck,
+        ChecklistStatus::Warning => Icon::TriangleAlert,
+        ChecklistStatus::Missing => Icon::CircleX,
+        ChecklistStatus::NotNeeded => Icon::Minus,
+    }
+}
+
+/// The three texts of a list row: the name (13 px, 600, a 18 px line), the reason (12 px, secondary, 16 px) and the extra line.
+fn get_list_texts(cx: &RowCx<'_>, row: &Row) -> (RichText, RichText, Option<RichText>) {
+    let p = cx.theme.palette();
+    // The reason and the extra line share one look
+    let small = |text: &str| {
+        RichText::new(text)
+            .size(12.0)
+            .color(p.text_secondary)
+            .line_height(Some(16.0))
+    };
+    let name = RichText::new(cx.i18n.tr(&format!("perm-row-{}-name", row.slug)))
+        .family(sx_ui_kit::fonts::weight_family(600))
+        .color(p.text)
+        .line_height(Some(18.0));
+    let why = small(&cx.i18n.tr(&format!("perm-row-{}-why", row.slug)));
+    (name, why, row.detail.as_deref().map(small))
+}
+
+/// The height of a text laid out in `width`.
+fn get_text_height(ui: &Ui, text: &RichText, width: f32) -> f32 {
+    WidgetText::from(text.clone())
+        .into_galley(ui, Some(egui::TextWrapMode::Wrap), width, egui::TextStyle::Body)
+        .size()
+        .y
+}
+
+/// The width the text column has in a row of `width`: what is left of the padding, the tile and the two slots.
+fn get_text_width(width: f32) -> f32 {
+    let actions = BADGE_SLOT + ACTION_GAP + BUTTON_SLOT;
+    (width - 2.0 * LIST_PAD.x - LIST_TILE - 2.0 * LIST_GAP - actions).max(0.0)
+}
+
+/// The height of a list row: its texts and the padding, at least the minimum.
+fn get_list_row_height(ui: &Ui, texts: &(RichText, RichText, Option<RichText>), text_width: f32) -> f32 {
+    let height = |t: &RichText| get_text_height(ui, t, text_width);
+    // The name, the reason and the extra line, a gap above each of the last two
+    let text = height(&texts.0)
+        + TEXT_GAP
+        + height(&texts.1)
+        + texts.2.iter().map(|t| TEXT_GAP + height(t)).sum::<f32>();
+    (text + 2.0 * LIST_PAD.y).max(LIST_MIN_HEIGHT)
+}
+
+/// A child ui over `rect`, laid out right to left and centred on the row (the status slot and the button slot).
+fn slot_ui(ui: &mut Ui, rect: Rect) -> Ui {
+    ui.new_child(
+        UiBuilder::new()
+            .max_rect(rect)
+            .layout(Layout::right_to_left(Align::Center)),
+    )
+}
+
+/// The tile of a row, named by the status.
+fn render_list_tile(ui: &mut Ui, cx: &RowCx<'_>, row: &Row, rect: Rect) {
+    let mut body = ui.new_child(UiBuilder::new().max_rect(rect));
+    let label = cx.i18n.tr(status_key(row.status));
+    let response = status_tile(
+        &mut body,
+        cx.theme,
+        get_row_icon(row),
+        get_tile_tone(tone_of(row.status)),
+        &label,
+    );
+    annotate(ui.ctx(), &response, &id_of(cx.style, "icon", &row.slug));
+}
+
+/// The name, the reason and the extra line of a list row, in the column `rect`.
+fn render_list_text(ui: &mut Ui, texts: (RichText, RichText, Option<RichText>), rect: Rect) {
+    let mut body = ui.new_child(UiBuilder::new().max_rect(rect));
+    // The lines are 2 px apart
+    body.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = TEXT_GAP;
+        render_text(ui, texts.0);
+        render_text(ui, texts.1);
+        texts.2.into_iter().for_each(|text| {
+            render_text(ui, text);
+        });
+    });
+}
+
+/// The status pill of a row in its slot; its id and name let tests and screen readers find it.
+fn render_list_status(ui: &mut Ui, cx: &RowCx<'_>, row: &Row, rect: Rect) {
+    let mut slot = slot_ui(ui, rect);
+    // The pill shows the status text; the same text names it
+    let text = cx.i18n.tr(status_key(row.status));
+    let tone = get_tile_tone(tone_of(row.status));
+    let response = status_pill(&mut slot, cx.theme, get_status_icon(row.status), tone, &text);
+    annotate(ui.ctx(), &response, &id_of(cx.style, "status", &row.slug));
+    set_label(ui.ctx(), &response, &text);
+}
+
+/// The small "Open System Settings" button of a row in its slot (the empty slot keeps the pills in line); reports the pane it opens.
+fn render_list_button(ui: &mut Ui, cx: &RowCx<'_>, row: &Row, rect: Rect) -> Option<ChecklistAction> {
+    let mut slot = slot_ui(ui, rect);
+    let id = id_of(cx.style, "open", &row.slug);
+    let label = cx.i18n.tr("perm-open-settings");
+    let spec = ButtonSpec {
+        id: &id,
+        label: &label,
+        icon: Some(Icon::ExternalLink),
+        hint: None,
+        variant: ButtonVariant::Default,
+        active: false,
+        enabled: true,
+        height: H_SM,
+    };
+    // Only rows with a pane to open have the button
+    let clicked = row
+        .has_button
+        .then(|| button_ex(&mut slot, cx.theme, &spec).clicked());
+    row.pane
+        .filter(|_| clicked == Some(true))
+        .map(ChecklistAction::OpenPane)
+}
+
+/// The ring a list row with the keyboard focus gets: the strong border inside the row.
+fn render_list_focus(ui: &mut Ui, cx: &RowCx<'_>, rect: Rect, response: &egui::Response) {
+    let stroke = egui::Stroke::new(1.0, cx.theme.palette().border_strong);
+    // Only the focused row shows the ring
+    response.has_focus().then(|| {
+        ui.painter()
+            .rect_stroke(rect, 0.0, stroke, egui::StrokeKind::Inside)
+    });
+}
+
+/// One line of the list: tile, texts, status pill and button over the row's own click.
+fn render_list_row(ui: &mut Ui, cx: &RowCx<'_>, row: &Row) -> Option<ChecklistAction> {
+    let width = ui.available_width();
+    let text_width = get_text_width(width);
+    let texts = get_list_texts(cx, row);
+    let height = get_list_row_height(ui, &texts, text_width);
+    // The row is allocated first so the button inside it is above it and takes its own clicks
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(width, height), get_row_sense(cx.style, row));
+    let inner = rect.shrink2(LIST_PAD);
+    let tile = Rect::from_center_size(
+        egui::pos2(inner.left() + LIST_TILE / 2.0, rect.center().y),
+        Vec2::splat(LIST_TILE),
+    );
+    // The slots hold the actions at the right end: the button slot last, the status slot 8 px before it
+    let button_slot = Rect::from_min_max(
+        egui::pos2(inner.right() - BUTTON_SLOT, rect.top()),
+        egui::pos2(inner.right(), rect.bottom()),
+    );
+    let status_slot = Rect::from_min_max(
+        egui::pos2(button_slot.left() - ACTION_GAP - BADGE_SLOT, rect.top()),
+        egui::pos2(button_slot.left() - ACTION_GAP, rect.bottom()),
+    );
+    let text_left = tile.right() + LIST_GAP;
+    let column = Rect::from_min_size(
+        egui::pos2(text_left, inner.top()),
+        Vec2::new(text_width, inner.height()),
+    );
+    render_list_tile(ui, cx, row, tile);
+    render_list_text(ui, texts, column);
+    render_list_status(ui, cx, row, status_slot);
+    let pressed = render_list_button(ui, cx, row, button_slot);
+    render_list_focus(ui, cx, rect, &response);
+    // A clickable row is a button for screen readers, named by its text and status
+    annotate(ui.ctx(), &response, &id_of(cx.style, "row", &row.slug));
+    render_row_role(ui, &response, cx, row);
+    pressed.or(get_row_click(cx.style, row, response.clicked()))
+}
+
+/// The divider above every row but the first (`.chk-item + .chk-item { border-top: 1px }`).
+fn render_divider(ui: &mut Ui, cx: &RowCx<'_>) {
+    let rect = ui.max_rect();
+    let y = ui.cursor().top() + 0.5;
+    ui.painter().hline(
+        rect.x_range(),
+        y,
+        egui::Stroke::new(1.0, cx.theme.palette().border),
+    );
+    ui.add_space(1.0);
+}
+
+/// The framed list of rows (`.chk-list`: the inset fill, a 1 px border, the medium radius).
+fn render_list(ui: &mut Ui, cx: &RowCx<'_>, rows: &[Row]) -> Vec<ChecklistAction> {
+    let p = cx.theme.palette();
+    egui::Frame::new()
+        .fill(p.bg_inset)
+        .stroke(egui::Stroke::new(1.0, p.border))
+        .corner_radius(RADIUS_MD)
+        .show(ui, |ui| {
+            // The rows touch each other: their paddings and the dividers make the space
+            ui.spacing_mut().item_spacing.y = 0.0;
+            ui.set_width(ui.available_width());
+            let mut actions = Vec::new();
+            // A divider before every row but the first, then the row
+            for (index, row) in rows.iter().enumerate() {
+                (index > 0).then(|| render_divider(ui, cx));
+                actions.extend(render_row(ui, cx, row));
+            }
+            actions
+        })
+        .inner
+}
+
+/// The line under the heading (`<p className="small muted">`: 12 px, secondary, a 16 px line).
+fn render_intro(ui: &mut Ui, draw: &ChecklistDraw<'_>) {
+    let p = draw.theme.palette();
+    render_text(
+        ui,
+        RichText::new(draw.i18n.tr("perm-intro"))
+            .size(12.0)
+            .color(p.text_secondary)
+            .line_height(Some(16.0)),
+    );
+}
+
 /// The Refresh button of the heading; reports a press.
 fn render_refresh(ui: &mut Ui, draw: &ChecklistDraw<'_>) -> Option<ChecklistAction> {
     let label = draw.i18n.tr("perm-refresh");
+    // `<IconButton variant="ghost" size="sm">`: a 28 px square with a 16 px glyph, no border until hovered
     let spec = IconButtonSpec {
         id: "s-checklist-refresh",
         icon: Icon::RefreshCw,
         label: &label,
         shortcut: None,
-        variant: ButtonVariant::Toolbar,
+        variant: ButtonVariant::Ghost,
         active: draw.spinning,
         enabled: true,
     };
-    icon_button(ui, draw.theme, &spec)
+    icon_button_glyph(ui, draw.theme, &spec, (H_SM, ICON_MD))
         .clicked()
         .then_some(ChecklistAction::Refresh)
 }
 
-/// Draws the checklist and returns what the user did.
+/// Draws the Refresh button into the card heading's action slot (`CardAction` of `checklist-page.tsx`); reports a press.
+pub fn show_checklist_action(ui: &mut Ui, draw: &ChecklistDraw<'_>) -> Vec<ChecklistAction> {
+    render_refresh(ui, draw).into_iter().collect()
+}
+
+/// Draws the checklist (the intro and the list of rows, 12 px apart) and returns what the user did. The heading and its Refresh
+/// button belong to the card around it.
 pub fn show_checklist(ui: &mut Ui, draw: &ChecklistDraw<'_>) -> Vec<ChecklistAction> {
-    let mut actions = Vec::new();
-    // The heading holds the Refresh button at its right
-    let title = draw.i18n.tr("perm-card-title");
-    actions.extend(
-        panel_head(ui, draw.theme, "s-checklist-title", &title, |ui| {
-            render_refresh(ui, draw)
-        })
-        .inner,
-    );
-    ui.weak(draw.i18n.tr("perm-intro"));
     let cx = RowCx {
         theme: draw.theme,
         i18n: draw.i18n,
         style: CHECKLIST_STYLE,
     };
-    // One card per row, in the design's order
-    for row in draw.rows {
-        actions.extend(render_row(ui, &cx, row));
-    }
-    actions
+    ui.scope(|ui| {
+        // `.v g12`: the intro and the list are 12 px apart
+        ui.spacing_mut().item_spacing.y = 12.0;
+        render_intro(ui, draw);
+        render_list(ui, &cx, draw.rows)
+    })
+    .inner
 }

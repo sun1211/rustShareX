@@ -507,7 +507,7 @@ pub fn render_integrations(ui: &mut Ui, draw: &Draw<'_>, _control: &Control) -> 
     .inner
 }
 
-/// The panel's own heading, intro and rows.
+/// The panel's intro and rows (its heading action is drawn into the card's heading).
 fn render_checklist_panel(ui: &mut Ui, draw: &Draw<'_>, hook: &ChecklistHook<'_>) -> Vec<Action> {
     hook.panel
         .show(ui, draw.theme, draw.i18n, hook.view)

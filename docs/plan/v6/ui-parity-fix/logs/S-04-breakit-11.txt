@@ -1,0 +1,60 @@
+## B23-warning-tile-green: features/core/permissions/src/ui/checklist.rs
+change: 'Tone::Warning => TileTone::Warning,' -> 'Tone::Warning => TileTone::Success,'
+verdict: RED
+test each_row_starts_with_a_32_px_tile_in_the_colour_of_its_status ... FAILED
+test the_status_is_a_pill_with_a_glyph_and_the_pills_line_up ... FAILED
+thread 'each_row_starts_with_a_32_px_tile_in_the_colour_of_its_status' (4444854) panicked at features/core/permissions/tests/ui_checklist.rs:508:9:
+thread 'the_status_is_a_pill_with_a_glyph_and_the_pills_line_up' (4444865) panicked at features/core/permissions/tests/ui_checklist.rs:546:9:
+test result: FAILED. 14 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+restored (diff -q clean): True
+
+## B24-pill-without-glyph: crates/ui-kit/src/widgets/status_pill.rs
+change: 'icon.image(PILL_GLYPH).tint(color).paint_at(ui, glyph);' -> 'let _ = (icon, glyph);'
+verdict: RED
+test the_status_is_a_pill_with_a_glyph_and_the_pills_line_up ... FAILED
+thread 'the_status_is_a_pill_with_a_glyph_and_the_pills_line_up' (4445898) panicked at features/core/permissions/tests/ui_checklist.rs:554:13:
+test result: FAILED. 15 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+restored (diff -q clean): True
+
+## B25-text-runs-under-pill: features/core/permissions/src/ui/checklist.rs
+change: 'let actions = BADGE_SLOT + ACTION_GAP + BUTTON_SLOT;' -> 'let actions = 0.0;'
+verdict: RED
+test a_long_reason_wraps_before_the_pill ... FAILED
+test the_rows_are_one_inset_list_with_dividers ... FAILED
+thread 'a_long_reason_wraps_before_the_pill' (4446903) panicked at features/core/permissions/tests/ui_checklist.rs:590:5:
+thread 'the_rows_are_one_inset_list_with_dividers' (4446916) panicked at features/core/permissions/tests/ui_checklist.rs:458:5:
+test result: FAILED. 14 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+restored (diff -q clean): True
+
+## B22-no-dividers: features/core/permissions/src/ui/checklist.rs
+change: 'ui.painter().hline(\n        rect.x_range(),\n        y,\n        egui::Stroke::new(1.0, cx.theme.palette().border),\n    );\n    ui.add_space(1.' -> 'let _ = (rect, y, cx);\n    ui.add_space(1.0);'
+verdict: RED
+test the_rows_are_one_inset_list_with_dividers ... FAILED
+thread 'the_rows_are_one_inset_list_with_dividers' (4447728) panicked at features/core/permissions/tests/ui_checklist.rs:461:5:
+test result: FAILED. 15 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+restored (diff -q clean): True
+
+## B26-heading-row-takes-window-style: crates/ui-kit/src/widgets/card_action.rs
+change: 'ui.spacing_mut().interact_size.y = ACTION_ROW;' -> 'let _ = ACTION_ROW;'
+verdict: RED
+test the_refresh_button_sits_in_the_heading_row_at_the_right_end ... FAILED
+thread 'the_refresh_button_sits_in_the_heading_row_at_the_right_end' (4448750) panicked at features/core/permissions/tests/ui_checklist.rs:628:5:
+test result: FAILED. 15 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+restored (diff -q clean): True
+
+## B27-settings-card-keeps-plain-heading: features/core/settings/src/ui/render.rs
+change: 'Some(hook) => render_card_head_action(ui, draw, &title, hook),' -> 'Some(_) => render_card_head_plain(ui, draw, &title),'
+verdict: RED
+test the_panel_action_sits_in_the_checklist_cards_heading ... FAILED
+thread 'the_panel_action_sits_in_the_checklist_cards_heading' (4449888) panicked at features/core/settings/tests/ui_ported.rs:571:20:
+test result: FAILED. 18 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+restored (diff -q clean): True
+
+## B28-status-slot-left-aligned: features/core/permissions/src/ui/checklist.rs
+change: '.layout(Layout::right_to_left(Align::Center)),' -> '.layout(Layout::left_to_right(Align::Center)),'
+verdict: RED
+test the_status_is_a_pill_with_a_glyph_and_the_pills_line_up ... FAILED
+thread 'the_status_is_a_pill_with_a_glyph_and_the_pills_line_up' (4450907) panicked at features/core/permissions/tests/ui_checklist.rs:560:9:
+test result: FAILED. 15 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+restored (diff -q clean): True
+

@@ -30,4 +30,10 @@ pub enum PanelEvent {
 pub trait PagePanel {
     /// Draws the panel and returns what the user asked for.
     fn show(&self, ui: &mut Ui, theme: &Theme, i18n: &I18n, view: &ReadView) -> Vec<PanelEvent>;
+
+    /// Draws the panel's button in the right end of the heading of the card around it (`$TS` `CardAction`: the Checklist's
+    /// Refresh) and returns what the user asked for. A panel without one leaves the heading alone.
+    fn action(&self, _ui: &mut Ui, _theme: &Theme, _i18n: &I18n, _view: &ReadView) -> Vec<PanelEvent> {
+        Vec::new()
+    }
 }

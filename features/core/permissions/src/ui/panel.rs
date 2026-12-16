@@ -3,7 +3,7 @@
 //! Original: none. Ported from: `$TS packages/ui-dom/src/checklist/checklist-page.tsx` and `checklist.tsx`
 //! (`useChecklist`: one refresh at a time, a read when the window regains focus).
 
-use super::checklist::{ChecklistAction, ChecklistDraw, show_checklist};
+use super::checklist::{ChecklistAction, ChecklistDraw, show_checklist, show_checklist_action};
 use super::model::{Spin, checklist_rows, gained_focus};
 use crate::rules::PermissionName;
 use crate::state::PermissionsState;
@@ -98,27 +98,47 @@ impl ChecklistPanel {
     }
 }
 
+/// The permissions state a frame reads, or the empty one before the first read.
+fn get_state(view: &ReadView) -> PermissionsState {
+    view.get::<PermissionsState>()
+        .map(|s| (*s).clone())
+        .unwrap_or_default()
+}
+
 impl PagePanel for ChecklistPanel {
     fn show(&self, ui: &mut egui::Ui, theme: &Theme, i18n: &I18n, view: &ReadView) -> Vec<PanelEvent> {
         // Nothing to show before the first read
-        let state = view
-            .get::<PermissionsState>()
-            .map(|s| (*s).clone())
-            .unwrap_or_default();
+        let state = get_state(view);
         let mut events = Vec::new();
         // Coming back to the window reads again without a spin
         events.extend(self.memory.focus_gained(ui).then(|| refresh_event(&state)));
         let rows = checklist_rows(&state.items);
+        // The Refresh icon is the heading's: the body never spins
         let draw = ChecklistDraw {
             theme,
             i18n,
             rows: &rows,
-            spinning: self.memory.spinning(ui, state.revision),
+            spinning: false,
         };
         // One event per action the list reported
         for action in show_checklist(ui, &draw) {
             events.extend(self.events_of(ui, &state, action));
         }
         events
+    }
+
+    fn action(&self, ui: &mut egui::Ui, theme: &Theme, i18n: &I18n, view: &ReadView) -> Vec<PanelEvent> {
+        let state = get_state(view);
+        let draw = ChecklistDraw {
+            theme,
+            i18n,
+            rows: &[],
+            spinning: self.memory.spinning(ui, state.revision),
+        };
+        // The Refresh button sits in the card's heading
+        show_checklist_action(ui, &draw)
+            .into_iter()
+            .flat_map(|action| self.events_of(ui, &state, action))
+            .collect()
     }
 }

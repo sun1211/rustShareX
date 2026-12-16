@@ -14,6 +14,8 @@ use crate::theme::generated::ICON_LG;
 const HEADING_LINE: f32 = 20.0;
 /// The margin under a card heading.
 const HEADING_MARGIN: f32 = 2.0;
+/// The height of a heading row that carries an action: a small button (`IconButton size="sm"`).
+const ACTION_ROW: f32 = crate::theme::generated::H_SM;
 use egui::{Align, InnerResponse, Layout, RichText, Ui, WidgetInfo, accesskit};
 
 /// The heading of an action card.
@@ -40,6 +42,37 @@ pub fn card_heading(ui: &mut Ui, theme: &Theme, title: &str) -> egui::Response {
     // The margin under the heading comes before the card's gap to the first row
     ui.add_space(HEADING_MARGIN);
     heading
+}
+
+/// The title of a plain card with an action at the right end of its row (the slot `CardActionSlot` leaves in `card-action.tsx`): the
+/// row is as high as the action needs, the title is centred on it, and what follows still starts 2 px under the row.
+pub fn card_heading_action<R>(
+    ui: &mut Ui,
+    theme: &Theme,
+    title: &str,
+    action: impl FnOnce(&mut Ui) -> R,
+) -> InnerResponse<R> {
+    // The row is as high as the small button of the slot, whatever height the window's style gives a control, so the title and the
+    // action share a middle line (the style's own height would make the row 34 px)
+    let row = ui.scope(|ui| {
+        ui.spacing_mut().interact_size.y = ACTION_ROW;
+        ui.horizontal(|ui| {
+            let heading = ui.add(egui::Label::new(
+                RichText::new(title)
+                    .size(15.0)
+                    .family(crate::fonts::weight_family(600))
+                    .color(theme.palette().text)
+                    .line_height(Some(HEADING_LINE)),
+            ));
+            heading.widget_info(|| WidgetInfo::labeled(accesskit::Role::Heading, true, title));
+            // The action sits at the right end, centred on the row
+            ui.with_layout(Layout::right_to_left(Align::Center), action).inner
+        })
+        .inner
+    });
+    // The margin under the heading comes before the card's gap to the first row
+    ui.add_space(HEADING_MARGIN);
+    row
 }
 
 /// A hint line (`.hint`: 12 px text in the tertiary colour on a 16 px line): a note in a card, the line under a control.
