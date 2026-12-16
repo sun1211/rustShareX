@@ -771,8 +771,8 @@
     "id": "s-shell-11",
     "kind": "drop",
     "ts_open": "`DragDropUpload` job: the drop window, idle.",
-    "capture": false,
-    "rust_open": "`jobs.run DragDropUpload` draws no `drop` window with bounds within 20 s (tried; timed out)"
+    "capture": true,
+    "rust_open": "`jobs.run DragDropUpload`, wait for `window.state` of `drop`, then drawn (`open_drop_window`)"
   },
   {
     "id": "s-shell-12",

@@ -99,7 +99,15 @@ impl Rig {
 fn harness_of(rig: Rig) -> Harness<'static, Rig> {
     Harness::builder()
         .with_size(egui::vec2(256.0, 256.0))
-        .build_ui_state(|ui, rig: &mut Rig| rig.frame(ui), rig)
+        .build_ui_state(
+            |ui, rig: &mut Rig| {
+                // The card draws a kit glyph and a kit weight, which the shell installs before any window draws
+                sx_ui_kit::icons::install(ui.ctx());
+                sx_ui_kit::fonts::install(ui.ctx());
+                rig.frame(ui);
+            },
+            rig,
+        )
 }
 
 /// The settings the Drag and drop upload page would have saved.

@@ -1101,6 +1101,23 @@ The plan says: report only, no code change until the owner decides. Nothing was 
 - **Parity** (`evidence/s-shell-09.*.jpg`, `s-shell-10.*.jpg`): `s-shell-09` size ok and layout ok in both themes (boundary 93 % / 100 %; before: size 256 × 48 differs); `s-shell-10` size ok and layout ok in both themes (98.5 % / 100 % dark, 97.6 % / 100 % light; before 0 / 0).
 - NOT VERIFIED: `w3_mac_jobs` (opens the strip through the macOS job, touches real OS permissions: `cargo xtask e2e --suite w3_mac_jobs`); the open Add menu (the old one floats over the list at (10, 40), Rust keeps it above the list in the flow; not in a picture); light themes by eye; a strip with more than three entries against the old app.
 
+### S-03 · Step 6 Drop window (`s-shell-11`)
+
+**Spec** (old picture 150 × 150, measured): a card over the whole window, 22 px corners (the corner arc starts at x = 13..15 on the second row), fill `bg_elevated` at 70 %, a 2 px dashed border (6 px dash, 4 px gap, the first dash of the top edge at x = 22), the 24 px upload glyph in the tertiary colour with "Drop here" (12 px, 500, secondary colour) 6 px under it, the block centred (text middle 15 px under the window's middle); all of it at the idle opacity (100 / 255). Hovering with a file: accent border, accent tint, accent glyph and text. The plan text says "16 px radius"; the picture and the `$TS` CSS (`.sx-drop { border-radius: 22px }`) say 22, so 22 was built. Before: the word "Drop here" at the window's corner, no card.
+
+| id | red | green |
+|---|---|---|
+| UI-S-03-05 card: 22 px rounded fill over the window, ≥ 40 dashes 2 px wide on the middle of the border, text centred 15 px under the middle | break 16 (16 px corners): `left: CornerRadius { nw: 16 … } right: … nw: 22`; break 17 (no dashes): `ui_upload_windows.rs:664` panicked (`logs/S-03-breakit-06.txt`) | `ui_upload_windows` 21 passed |
+| UI-S-03-05 behaviour: a dropped file starts the `FileUpload` job, two files two jobs | break 18 (no job is started): `a_dropped_file_uploads_through_the_file_job` FAILED, `left: []` | `ui_drop_window` 9 passed |
+
+- New kit part: `drop_tile` (the card; hover look from `get_drop_tile_look`). The dashes start at the end of the first corner so the pattern of the top edge lines up with the picture.
+- Opener (was "times out"): `jobs.run DragDropUpload`, wait for `window.state` of `drop`, then drawn (`open_drop_window`); `states.json` capture true. The earlier timeout came from waiting for a node with bounds before the window existed.
+- **Test harness fixed**: `ui_drop_window.rs` built its egui harness without icons and fonts (the old label used the default font); the card uses the kit's weights and a kit glyph, which the shell installs before any window draws. The harness now installs both, as the app does. No expectation changed.
+- **Stale e2e expectation found and fixed**: `shell_toast::each_toast_opens_where_its_placement_names` still computed the corners for the old 320 × 96 toast; step 4 made the window 400 × 68 (the picture), so the test failed from that commit on and I had not run the suite. Expected corners are now the same arithmetic on 400 × 68 (right 870, bottom 642, centre 440 / 356). The suite passes: 3 (`logs/S-03-e2e-11.txt`).
+- Real app: `shell_toast` 3 passed (includes the drop window opening at its settings' place and Esc closing it), `shell_app_windows` 10, `layout_parity s_shell_11` 1. clippy `-D warnings` (sx-ui-kit, sx-feature-tasks, sharex-desktop + e2e) and `cargo xtask comments` clean; `sx-ui-kit` 155 passed.
+- **Parity** (`evidence/s-shell-11.*.jpg`): size ok both themes; layout **differs** in both: the only boundary the tool finds is in Rust (0 vs 1): the x-height line of "rop" is a 24 px run with gaps of at most 2 px, while in the old picture the letters are spaced 1 px wider so the run breaks. It is the text rasteriser (Chrome against egui), not a layout difference: the card, border, glyph and text sit where the old ones do (glyph rows 54..73 against 54..73 in the picture, text peak colour 71 against 77). Not changed further.
+- NOT VERIFIED: the hover look with a real file dragged over the window (needs the OS drag; the tint and the accent border are only in the code path `hover = true`, not photographed); the work-area placement on a second display; light theme by eye.
+
 ## Final runs of this stretch (after K-1..K-6, S-01)
 
 **E2E, `cargo xtask e2e --suite layout_parity`** (`logs/final-e2e-layout-parity-01.txt`): `105 passed; 1 failed` in 602 s. The failure was mine: `every_opened_id_is_an_electron_state` said

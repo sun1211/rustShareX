@@ -20,7 +20,7 @@ use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::generated::H_MD;
 use sx_ui_kit::widgets::{
     ButtonSpec, ButtonVariant, TabSpec, TextAreaSpec, TextFieldSpec, TextKind, ToggleKind, button, button_ex,
-    field, mono_box, tabs, text_area, text_area_filling, text_field, toggle,
+    drop_tile, field, mono_box, tabs, text_area, text_area_filling, text_field, toggle,
 };
 
 /// The id of a widget of the window `window`: `s-upl-<window>-<parts…>`.
@@ -1135,16 +1135,24 @@ pub fn drop_opacity(hover: bool, idle: u8, hovering: u8) -> f32 {
     f32::from(value) / 255.0
 }
 
+/// The card that fills the drop window: the upload glyph over "Drop here" inside a dashed border.
+fn render_drop_card(ui: &mut Ui, draw: &Draw<'_>, hover: bool) {
+    drop_tile(
+        ui,
+        draw.theme,
+        &a11y::make_id(&["upl", "drop", "label"]),
+        (Icon::Upload, &draw.i18n.tr("upl.drop.text")),
+        hover,
+    );
+}
+
 /// Draws the drop window and returns what happened. `idle` and `hovering` are the 0-255 settings.
 pub fn show_drop(ui: &mut Ui, draw: &Draw<'_>, idle: u8, hovering: u8) -> Option<DropEvent> {
     let hover = ui.input(|i| !i.raw.hovered_files.is_empty());
-    let p = draw.theme.palette();
-    // Idle shows muted; something dragged over it shows the accent
-    let tone = if hover { p.text_link } else { p.text_tertiary };
     let opacity = drop_opacity(hover, idle, hovering);
     ui.set_opacity(opacity);
-    let label = ui.label(RichText::new(draw.i18n.tr("upl.drop.text")).color(tone));
-    a11y::annotate(ui.ctx(), &label, &a11y::make_id(&["upl", "drop", "label"]));
+    // The card: muted while idle, the accent while something is dragged over it
+    render_drop_card(ui, draw, hover);
     let dropped = ui.input(|i| DroppedData {
         files: i
             .raw

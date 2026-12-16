@@ -262,6 +262,104 @@ pub fn drop_zone(ui: &mut Ui, theme: &Theme, id: &str, icon: Icon, text: &str) -
     response
 }
 
+// ---------------------------------------------------------------- drop tile
+
+/// The corner radius of the drop window's card (`.sx-drop { border-radius: 22px }`).
+const TILE_RADIUS: f32 = 22.0;
+/// The border of the drop window's card (`border: 2px dashed`).
+const TILE_BORDER: f32 = 2.0;
+/// The size of its glyph.
+const TILE_ICON: f32 = 24.0;
+/// The space between its glyph and its text (`.g6`).
+const TILE_GAP: f32 = 6.0;
+/// The length of a dash and of the gap after it, as the old picture draws a 2 px dashed border.
+const TILE_DASH: (f32, f32) = (6.0, 4.0);
+/// The height of the line of its text (`line-height: 16px`).
+const TILE_LINE: f32 = 16.0;
+/// The share of the elevated colour in the card's fill (`color-mix(in srgb, bg-elevated 70%, transparent)`).
+const TILE_FILL_SHARE: f32 = 0.7;
+
+/// The outline of the card where the old picture starts its dashes: at the end of the top left corner, so the first dash of the top edge
+/// begins where that edge does and the pattern then runs clockwise.
+fn get_tile_outline(rect: Rect, radius: f32) -> Vec<Pos2> {
+    let mut points = get_rounded_outline(rect, radius);
+    // Drop the closing point, start at the end of the first corner's arc (7 points), close at the new start
+    points.pop();
+    points.rotate_left(6);
+    points.push(points[0]);
+    points
+}
+
+/// The colours of the drop window's card.
+struct TileLook {
+    /// Fill of the card.
+    fill: Color32,
+    /// Colour of the dashes.
+    border: Color32,
+    /// Colour of the glyph (`.ic.muted`: tertiary).
+    tone: Color32,
+    /// Colour of the text (`.muted`: secondary).
+    label: Color32,
+}
+
+/// The colours of the card: muted while idle, the accent while something is dragged over it (`.sx-drop[data-hover="true"]`).
+fn get_drop_tile_look(theme: &Theme, hover: bool) -> TileLook {
+    let p = theme.palette();
+    // A hovered card is tinted and outlined in the accent
+    if hover {
+        TileLook {
+            fill: theme.accent.subtle_hover,
+            border: theme.accent.start,
+            tone: theme.accent.start,
+            label: theme.accent.start,
+        }
+    } else {
+        TileLook {
+            fill: p.bg_elevated.gamma_multiply(TILE_FILL_SHARE),
+            border: p.control_border_hover,
+            tone: p.text_tertiary,
+            label: p.text_secondary,
+        }
+    }
+}
+
+/// The card of the drop window (`.sx-drop`): it fills the room it is given with a 22 px rounded fill and a 2 px dashed border, and
+/// centres a 24 px glyph with the 12 px text 6 px under it. `hover` tells that something is dragged over it.
+pub fn drop_tile(ui: &mut Ui, theme: &Theme, id: &str, (icon, text): (Icon, &str), hover: bool) -> Response {
+    let look = get_drop_tile_look(theme, hover);
+    let (rect, response) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Group, true, text));
+    let label = ui
+        .painter()
+        .layout_no_wrap(text.to_owned(), crate::fonts::font(12.0, 500), look.label);
+    // The glyph and the text's line form one block centred in the card
+    let block = TILE_ICON + TILE_GAP + TILE_LINE;
+    let top = rect.center().y - block / 2.0;
+    let glyph = Rect::from_center_size(
+        Pos2::new(rect.center().x, top + TILE_ICON / 2.0),
+        Vec2::splat(TILE_ICON),
+    );
+    // The text sits in the middle of its 16 px line
+    let text_at = Pos2::new(
+        rect.center().x - label.size().x / 2.0,
+        top + TILE_ICON + TILE_GAP + (TILE_LINE - label.size().y) / 2.0,
+    );
+    // The fill covers the border box; the dashes run along the middle of the border
+    let painter = ui.painter();
+    painter.rect_filled(rect, TILE_RADIUS, look.fill);
+    let outline = get_tile_outline(rect.shrink(TILE_BORDER / 2.0), TILE_RADIUS - TILE_BORDER / 2.0);
+    painter.extend(Shape::dashed_line(
+        &outline,
+        Stroke::new(TILE_BORDER, look.border),
+        TILE_DASH.0,
+        TILE_DASH.1,
+    ));
+    painter.galley(text_at, label, look.label);
+    icon.image(TILE_ICON).tint(look.tone).paint_at(ui, glyph);
+    a11y::annotate(ui.ctx(), &response, id);
+    response
+}
+
 // ---------------------------------------------------------------- key / value grid
 
 /// The width of the label column (`.kv { grid-template-columns: 180px 1fr }`).

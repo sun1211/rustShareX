@@ -76,7 +76,8 @@ pub use surfaces::{
     visible_scroll_bars,
 };
 pub use surfaces_cards::{
-    banner, capsule, capsule_icon, drop_zone, kv_grid, status_bar, status_bar_icon, status_bar_with,
+    banner, capsule, capsule_icon, drop_tile, drop_zone, kv_grid, status_bar, status_bar_icon,
+    status_bar_with,
 };
 pub use toolbar_dialog::{
     ToolbarDialogAction, ToolbarDialogSpec, ToolbarLabels, ToolbarRow, code_of, toolbar_dialog,

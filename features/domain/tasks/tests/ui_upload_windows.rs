@@ -41,10 +41,19 @@ fn rig<S: 'static>(
     state: S,
     body: impl FnMut(&mut egui::Ui, &mut S, &Draw<'_>) + 'static,
 ) -> Harness<'static, (S, I18n, Theme)> {
+    rig_sized(egui::vec2(560.0, 520.0), state, body)
+}
+
+/// [`rig`] in a window of `size`.
+fn rig_sized<S: 'static>(
+    size: egui::Vec2,
+    state: S,
+    body: impl FnMut(&mut egui::Ui, &mut S, &Draw<'_>) + 'static,
+) -> Harness<'static, (S, I18n, Theme)> {
     // Each frame installs icons and fonts, then draws the body over the state
     let mut body = body;
     Harness::builder()
-        .with_size(egui::vec2(560.0, 520.0))
+        .with_size(size)
         .with_step_dt(0.01)
         .build_ui_state(
             move |ui, (state, i18n, theme): &mut (S, I18n, Theme)| {
@@ -582,4 +591,121 @@ fn the_drop_window_shows_its_text_and_esc_closes() {
     h.key_press(egui::Key::Escape);
     h.run();
     assert_eq!(h.state().0.events, [DropEvent::Close]);
+}
+
+/// Adds `shape` to `out`, unpacking nested lists.
+fn flatten(shape: &egui::Shape, out: &mut Vec<egui::Shape>) {
+    // A list holds more shapes: unpack it, everything else is kept as it is
+    if let egui::Shape::Vec(inner) = shape {
+        inner.iter().for_each(|s| flatten(s, out));
+    } else {
+        out.push(shape.clone());
+    }
+}
+
+/// What the drop window painted in its frame.
+struct Painted {
+    shapes: Vec<egui::Shape>,
+}
+
+/// The rounded rectangles among `shapes`, as (rectangle, corner radius).
+fn rounded_rects(shapes: &[egui::Shape]) -> Vec<(egui::Rect, egui::CornerRadius)> {
+    shapes
+        .iter()
+        .filter_map(|s| {
+            // Only a rectangle shape carries a corner radius
+            if let egui::Shape::Rect(r) = s {
+                Some((r.rect, r.corner_radius))
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
+/// The points of every dash (a line of the given stroke width) among `shapes`.
+fn dash_points(shapes: &[egui::Shape], width: f32) -> Vec<Vec<egui::Pos2>> {
+    shapes
+        .iter()
+        .filter_map(|s| {
+            // A dash is a segment or a short path with the stroke
+            if let egui::Shape::LineSegment { points, stroke } = s
+                && stroke.width == width
+            {
+                Some(points.to_vec())
+            } else if let egui::Shape::Path(p) = s
+                && p.stroke.width == width
+            {
+                Some(p.points.clone())
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
+/// The area the first painted text `text` covers.
+fn text_area(shapes: &[egui::Shape], text: &str) -> Option<egui::Rect> {
+    shapes.iter().find_map(|s| {
+        // A text shape with exactly this text
+        if let egui::Shape::Text(t) = s
+            && t.galley.text() == text
+        {
+            Some(t.galley.rect.translate(t.pos.to_vec2()))
+        } else {
+            None
+        }
+    })
+}
+
+/// Covers: [UI-S-03-05][S-SHELL-11] the card of the old picture `s-shell-11` (150 x 150): a 22 px rounded fill over the whole window, a 2 px
+/// dashed border along its edge (the dashes run from the middle of the border, 1 px in), and the glyph with "Drop here" centred as one block:
+/// the text's middle is 15 px under the window's middle (24 px glyph, 6 px gap, a 16 px line).
+#[test]
+fn the_drop_window_is_a_rounded_dashed_card_with_the_glyph_and_the_text_centred() {
+    let mut h = rig_sized(
+        egui::vec2(150.0 + 16.0, 150.0 + 16.0),
+        Painted { shapes: Vec::new() },
+        |ui, p, draw| {
+            drop(show_drop(ui, draw, 255, 255));
+            // The shapes are handed over at the end of the pass, so read them before the frame ends
+            let layer = ui.layer_id();
+            let mut shapes = Vec::new();
+            ui.ctx().graphics(|g| {
+                // The window's widgets are all in the root layer
+                if let Some(list) = g.get(layer) {
+                    list.all_entries().for_each(|e| flatten(&e.shape, &mut shapes));
+                }
+            });
+            p.shapes = shapes;
+        },
+    );
+    h.run();
+    h.run();
+    let shapes = &h.state().0.shapes;
+    let card = egui::Rect::from_min_size(egui::pos2(8.0, 8.0), egui::vec2(150.0, 150.0));
+    // 1. The fill: one rectangle over the whole window with 22 px corners
+    let fill = rounded_rects(shapes).into_iter().find(|(r, _)| *r == card);
+    assert_eq!(
+        fill.map(|(_, radius)| radius),
+        Some(egui::CornerRadius::same(22)),
+        "no 22 px rounded fill over {card:?}"
+    );
+    // 2. The dashes: segments 2 px wide that stay on the middle of the border (1 px inside the edge), at least 40 of them around
+    let dashes = dash_points(shapes, 2.0);
+    // Every point of every dash lies on or inside the middle line of the border
+    for point in dashes.iter().flatten() {
+        assert!(
+            card.shrink(1.0).expand(0.01).contains(*point),
+            "{point:?} is off the border of {card:?}"
+        );
+    }
+    assert!(dashes.len() >= 40, "{} dashes", dashes.len());
+    // 3. The text is centred across the card and its middle is 15 px under the card's middle
+    let text = text_area(shapes, "Drop here").expect("no text");
+    assert!((text.center().x - card.center().x).abs() < 0.6, "{text:?}");
+    assert!(
+        (text.center().y - (card.center().y + 15.0)).abs() < 0.6,
+        "{text:?}"
+    );
 }

@@ -80,7 +80,7 @@ fn layout_with_a_menu_bar() -> std::path::PathBuf {
 
 /// Covers: [S-SHELL-08][FS-16-01] FR-51: each toast opens where its placement names inside the work area of the display
 /// (`$TS` `toastPosition`: 10 point margin, centred between the edges). The fake screen is 1280x720 at 1x with its work
-/// area at y 60..720, so the expected corners are plain arithmetic on the 320x96 window the OS reports.
+/// area at y 60..720, so the expected corners are plain arithmetic on the 400x68 window (the old picture `s-shell-08`) the OS reports.
 #[test]
 fn each_toast_opens_where_its_placement_names() {
     // The fake display layout stands in for the OS monitors
@@ -94,13 +94,14 @@ fn each_toast_opens_where_its_placement_names() {
     };
     let mut s = Session::start(&options).unwrap();
     let outcome = (|| -> Result<(), String> {
-        // Placement name -> where the window's top-left corner goes for a 320x96 window in the work area 0,60 1280x660
+        // Placement name -> where the window's top-left corner goes for a 400x68 window in the work area 0,60 1280x660:
+        // right = 1280 - 400 - 10, bottom = 720 - 68 - 10, centre = (1280 - 400) / 2 and 60 + (660 - 68) / 2
         let rows = [
             ("TopLeft", (10.0, 70.0)),
-            ("TopRight", (950.0, 70.0)),
-            ("MiddleCenter", (480.0, 342.0)),
-            ("BottomRight", (950.0, 614.0)),
-            ("BottomLeft", (10.0, 614.0)),
+            ("TopRight", (870.0, 70.0)),
+            ("MiddleCenter", (440.0, 356.0)),
+            ("BottomRight", (870.0, 642.0)),
+            ("BottomLeft", (10.0, 642.0)),
         ];
         // Each toast replaces the one before and is placed again
         for (placement, (x, y)) in rows {

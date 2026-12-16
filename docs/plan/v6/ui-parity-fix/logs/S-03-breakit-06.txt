@@ -92,3 +92,21 @@ assertion `left == right` failed: [[206.2 10.0] - [234.2 38.0]]
   left: (206.21875, 10.0, 28.0, 28.0)
  right: (206.21875, 6.0, 36.0, 36.0)
 test result: FAILED. 10 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+== break 16: the drop card has 16 px corners instead of 22
+test the_drop_window_is_a_rounded_dashed_card_with_the_glyph_and_the_text_centred ... FAILED
+thread 'the_drop_window_is_a_rounded_dashed_card_with_the_glyph_and_the_text_centred' (3651141) panicked at features/domain/tasks/tests/ui_upload_windows.rs:642:5:
+assertion `left == right` failed: no 22 px rounded fill over [[8.0 8.0] - [158.0 158.0]]
+  left: Some(CornerRadius { nw: 16, ne: 16, sw: 16, se: 16 })
+ right: Some(CornerRadius { nw: 22, ne: 22, sw: 22, se: 22 })
+test result: FAILED. 20 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+== break 17: the drop card has no dashes
+test the_drop_window_is_a_rounded_dashed_card_with_the_glyph_and_the_text_centred ... FAILED
+thread 'the_drop_window_is_a_rounded_dashed_card_with_the_glyph_and_the_text_centred' (3652548) panicked at features/domain/tasks/tests/ui_upload_windows.rs:664:5:
+test result: FAILED. 20 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+== break 18: a dropped file starts no job
+test a_dropped_file_uploads_through_the_file_job ... FAILED
+thread 'a_dropped_file_uploads_through_the_file_job' (3653811) panicked at features/domain/tasks/tests/ui_drop_window.rs:314:5:
+assertion `left == right` failed
+  left: []
+ right: [("jobs.run", Object {"file": String("/in/a.png"), "job": String("FileUpload")}), ("jobs.run", Object {"file": String("/in/b.txt"), "job": String("FileUpload")})]
+test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s

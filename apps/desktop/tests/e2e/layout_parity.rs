@@ -659,6 +659,20 @@ fn open_actions_editor(s: &mut Session) -> Result<Shot, String> {
     Ok(Shot::window("actions-toolbar-editor"))
 }
 
+/// The drop window (`$TS` S-SHELL-11): the `DragDropUpload` job opens it, idle, at its default 150 x 150 size.
+fn open_drop_window(s: &mut Session) -> Result<Shot, String> {
+    trigger_job(&mut s.client, "jobs.run", json!({ "job": "DragDropUpload" }))?;
+    // The window is asked for through the tasks state, so it exists a moment after the job
+    wait_for(Duration::from_secs(20), "the drop window", || {
+        s.client
+            .call("window.state", json!({ "viewport": "drop" }))
+            .ok()
+            .map(|_| ())
+    })?;
+    wait_drawn(s, "drop")?;
+    Ok(Shot::window("drop"))
+}
+
 /// The effects window as `$TS` S-FX-01: a preset named Visual holding one Canvas effect, the effect selected so its options
 /// show, the preview rendered, the Add menu closed.
 fn open_effects_window(s: &mut Session) -> Result<Shot, String> {
@@ -1057,6 +1071,7 @@ states! {
     (s_com_08, "s-com-08", Update, open_update_question),
     (s_shell_09, "s-shell-09", Plain, open_actions_strip),
     (s_shell_10, "s-shell-10", Plain, open_actions_editor),
+    (s_shell_11, "s-shell-11", Plain, open_drop_window),
     (s_set_01, "s-set-01", Plain, |s| open_application_page(s, "general")),
     (s_set_01_advanced, "s-set-01-advanced", Plain, |s| open_application_page(s, "advanced")),
     (s_set_01_checklist, "s-set-01-checklist", Plain, |s| open_application_page(s, "checklist")),
