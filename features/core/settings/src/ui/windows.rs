@@ -31,6 +31,8 @@ pub trait SettingsHost: Send + Sync {
     fn pick(&self, kind: Pick) -> Option<String>;
     /// Opens a web page in the user's browser (the store pages of the Integration page).
     fn open_url(&self, url: &str);
+    /// Opens a folder in the file manager (the Open… button of the personal folder).
+    fn open_path(&self, path: &str);
 }
 
 /// A command request from the UI.

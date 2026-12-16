@@ -454,3 +454,95 @@ fn the_theme_select_shows_only_while_follow_system_theme_is_off() {
         "the Theme select stayed after Follow system theme went on"
     );
 }
+
+/// Covers: [UI-S-04-10] Paths page (old picture `s-set-01-paths`, `$TS folder-editors.tsx`): the personal folder is a mono path box with *Browse…* and
+/// *Open…* on one row and a "Preview: <folder>" line under it; the screenshots folder is a "Preview: <folder>" line and *Open…*. *Open…* of the personal
+/// folder asks the host to open that folder, *Open…* of the screenshots folder runs the screenshots-folder job.
+#[test]
+fn the_paths_page_has_the_personal_folder_row_the_previews_and_the_open_buttons() {
+    let mut h = window("paths", default_value("ApplicationConfig").unwrap());
+    let by =
+        |h: &Harness<'static, Win>, id: &'static str| h.get_by(move |n| n.author_id() == Some(id)).rect();
+    // 1. The box, Browse… and Open… are one row: the same middle line, the box first
+    let (path, browse, open) = (
+        by(&h, "s-personal-folder-path"),
+        by(&h, "s-personal-folder-browse"),
+        by(&h, "s-personal-folder-open"),
+    );
+    assert!(
+        (path.center().y - browse.center().y).abs() <= 1.0
+            && (browse.center().y - open.center().y).abs() <= 1.0,
+        "not one row: path {path:?}, browse {browse:?}, open {open:?}"
+    );
+    assert!(
+        path.right() < browse.left() && browse.right() < open.left(),
+        "wrong order: path {path:?}, browse {browse:?}, open {open:?}"
+    );
+    // The preview line sits 8 px under the box's frame (`.v.g8`; the id sits on the edit, whose frame is 1 px bigger each side)
+    let preview = by(&h, "s-personal-folder-preview");
+    assert_eq!(
+        preview.top() - (path.bottom() + 1.0),
+        8.0,
+        "preview {preview:?} under {path:?}"
+    );
+    // The box shows the folder in use
+    let shown = h
+        .get_by(|n| n.author_id() == Some("s-personal-folder-path"))
+        .accesskit_node()
+        .value()
+        .unwrap_or_default();
+    assert_eq!(shown, "/Users/me/Documents/ShareX");
+    // 2. The preview lines read "Preview: " and the folder
+    let label_of = |h: &Harness<'static, Win>, id: &'static str| {
+        h.get_by(move |n| n.author_id() == Some(id))
+            .accesskit_node()
+            .label()
+            .unwrap_or_default()
+            .to_string()
+    };
+    assert_eq!(
+        label_of(&h, "s-personal-folder-preview"),
+        "Preview: /Users/me/Documents/ShareX"
+    );
+    assert_eq!(
+        label_of(&h, "s-screenshots-folder-preview"),
+        "Preview: /Users/me/Documents/ShareX/Screenshots"
+    );
+    // 3. The two Open… buttons report what they open
+    h.get_by(|n| n.author_id() == Some("s-personal-folder-open"))
+        .click();
+    h.run();
+    h.get_by(|n| n.author_id() == Some("s-screenshots-folder-open"))
+        .click();
+    h.run();
+    assert_eq!(
+        *h.state().actions.borrow(),
+        [
+            Action::OpenPath("/Users/me/Documents/ShareX".to_owned()),
+            Action::Run("open-screenshots-folder")
+        ]
+    );
+}
+
+/// Covers: [UI-S-04-11] Paths page (old picture `s-set-01-paths`, `$TS control-view.tsx`): a text row's box fills the control column (`Sub folder pattern:`,
+/// x 527 to the card's inner right edge), a folder row is a 260 px monospace box with a 28 px *Browse…* after it (`<TextField mono width="lg">` +
+/// `<Button size="sm">`).
+#[test]
+fn a_text_row_fills_its_column_and_a_folder_row_is_a_260_px_box_with_a_small_browse() {
+    let h = window("paths", default_value("ApplicationConfig").unwrap());
+    let rect = |id: &'static str| h.get_by(move |n| n.author_id() == Some(id)).rect();
+    // The id of a text box sits on its edit; the frame is 9 px wider on each side (8 px margin and the 1 px border)
+    let frame_right = |id: &'static str| rect(id).right() + 9.0;
+    // The text row's frame ends where the card's content ends: the right edge of the personal folder row's last button
+    let pattern = frame_right("s-control-saveimagesubfolderpattern");
+    let open = rect("s-personal-folder-open").right();
+    assert!(
+        (pattern - open).abs() <= 1.0,
+        "the pattern box ends at {pattern}, the card's content at {open}"
+    );
+    // The folder row: a 260 px frame, then a 28 px high Browse…
+    let folder = rect("s-control-customscreenshotspath");
+    let browse = rect("s-control-customscreenshotspath-browse");
+    assert_eq!(folder.width() + 18.0, 260.0, "the folder box {folder:?}");
+    assert_eq!(browse.height(), 28.0, "the Browse… button {browse:?}");
+}

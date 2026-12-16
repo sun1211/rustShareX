@@ -232,6 +232,12 @@ fn the_quick_task_print_and_dev_build_buttons_run_their_commands() {
             "update.check",
             r#"{"channel":"Dev","manual":true}"#,
         ),
+        // The screenshots folder's Open… is the `OpenScreenshotsFolder` job (`$TS` `openFolder({ which: "screenshots" })`)
+        (
+            "open-screenshots-folder",
+            "jobs.run",
+            r#"{"job":"OpenScreenshotsFolder"}"#,
+        ),
     ] {
         // A button that maps to nothing is a dummy: this unwrap is the red check
         let intent = action_intent(&Action::Run(button)).unwrap_or_else(|| panic!("{button} sends nothing"));

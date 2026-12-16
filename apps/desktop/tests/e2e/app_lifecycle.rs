@@ -1305,7 +1305,7 @@ fn open_paths_page(app: &mut Session) -> Value {
         .unwrap();
     wait_for(Duration::from_secs(10), "the Paths page", || {
         let tree = app.client.inspect("settings").ok()?;
-        text_of(&tree, "s-personal-folder-preview").map(|_| tree)
+        text_of(&tree, "s-personal-folder-path").map(|_| tree)
     })
     .unwrap()
 }
@@ -1313,7 +1313,8 @@ fn open_paths_page(app: &mut Session) -> Value {
 /// The personal folder the Paths page shows.
 fn shown_personal_folder(app: &mut Session) -> String {
     let tree = open_paths_page(app);
-    text_of(&tree, "s-personal-folder-preview").unwrap()
+    // The box of the personal folder holds the folder in use (the preview line under it reads "Preview: <folder>")
+    text_of(&tree, "s-personal-folder-path").unwrap()
 }
 
 /// Presses Browse of the Paths page, which opens the "Change the personal folder" dialog.
@@ -1414,6 +1415,65 @@ fn personal_folder_changed_in_settings_is_used_after_a_restart_and_changing_it_b
         tree.default_folder().to_string_lossy()
     );
     third.close();
+}
+
+/// Covers: [UI-S-04-13] the Open… buttons of the Paths page (old window, `$TS folder-editors.tsx`) hand the folders to the OS: the personal folder's one the
+/// folder in use, the screenshots folder's one the screenshots folder (`Screenshots` below the personal folder). The launcher is the e2e recorder, so no
+/// file manager opens on the developer's machine.
+#[test]
+fn the_open_buttons_of_the_paths_page_open_the_personal_and_the_screenshots_folder() {
+    let tree = FolderTree::new();
+    let mut app = launch_resolving(&tree, None, &[]);
+    open_paths_page(&mut app);
+    // 1. The personal folder's Open… opens the folder the page shows
+    app.client
+        .call(
+            "ui.clickId",
+            json!({ "id": "s-personal-folder-open", "viewport": "settings" }),
+        )
+        .unwrap();
+    let personal = tree.default_folder().to_string_lossy().into_owned();
+    wait_for(
+        Duration::from_secs(10),
+        "the launch of the personal folder",
+        || {
+            let log = app.client.call("platform.fake.shell.log", json!({})).ok()?;
+            log.to_string().contains(&personal).then_some(log)
+        },
+    )
+    .unwrap();
+    // 2. The screenshots folder's Open… runs the job that opens the screenshots folder
+    app.client
+        .call(
+            "ui.clickId",
+            json!({ "id": "s-screenshots-folder-open", "viewport": "settings" }),
+        )
+        .unwrap();
+    let screenshots = tree
+        .default_folder()
+        .join("Screenshots")
+        .to_string_lossy()
+        .into_owned();
+    let log = wait_for(
+        Duration::from_secs(10),
+        "the launch of the screenshots folder",
+        || {
+            let log = app.client.call("platform.fake.shell.log", json!({})).ok()?;
+            log.to_string().contains(&screenshots).then_some(log)
+        },
+    )
+    .unwrap();
+    // Both launches are paths, in the order of the presses
+    assert_eq!(
+        log.as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c["kind"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        ["path", "path"],
+        "{log}"
+    );
+    app.close();
 }
 
 /// Covers: [F-APP-06][F-SET-14] choosing a folder in the "Change the personal folder" dialog stores it and says to restart

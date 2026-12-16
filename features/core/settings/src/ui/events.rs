@@ -43,6 +43,8 @@ pub enum Action {
     },
     /// A store button of a browser row asked the host to open its page.
     OpenUrl(&'static str),
+    /// An Open… button asked the host to open this folder in the file manager.
+    OpenPath(String),
 }
 
 /// What the user did in the clipboard formats editor.
@@ -76,6 +78,8 @@ pub fn action_intent(action: &Action) -> Option<Intent> {
         Action::Navigate(_) | Action::Format(_) | Action::Integration { .. } => return None,
         // A store page is opened by the window's host, not by a command
         Action::OpenUrl(_) => return None,
+        // A folder is opened by the window's host too
+        Action::OpenPath(_) => return None,
         // A Browse… press is answered by the window's folder dialog, not by a command
         Action::Browse { .. } => return None,
         Action::Set { path, value } => (
@@ -111,6 +115,8 @@ fn command_of(name: &str) -> Option<(&'static str, Value)> {
         "reset-settings" => Some(("settings.backup.open", json!({ "op": "reset" }))),
         "change-personal-folder" => Some(("settings.backup.open", json!({ "op": "personal-folder" }))),
         "import-existing" => Some(("settings.wizard.open", json!({}))),
+        // The screenshots folder's Open… is the shell job of the same name (`$TS` `openFolder({ which: "screenshots" })`)
+        "open-screenshots-folder" => Some(("jobs.run", json!({ "job": "OpenScreenshotsFolder" }))),
         // Opens the quick task menu editor window (`$TS` `quickTasks.openEditor`)
         "edit-quick-task-menu" => Some(("quick_tasks.open_editor", json!({}))),
         // Opens the print options window only to edit the saved print settings (`$TS` `print.editSettings`)

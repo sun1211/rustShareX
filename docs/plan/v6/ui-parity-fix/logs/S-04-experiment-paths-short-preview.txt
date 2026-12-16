@@ -1,0 +1,3 @@
+EXPERIMENT (code reverted afterwards): both preview lines forced to 'Preview: …' (the old picture shows a host-abbreviated path); everything else is the real code
+s-set-01-paths dark size True layout True 0.924 0.908
+s-set-01-paths light size True layout True 0.934 0.921

@@ -167,6 +167,8 @@ impl SettingsWindow {
                 Action::Browse { path } => produced.extend(self.browse(path)),
                 // The store page is opened by the host, if the window has one
                 Action::OpenUrl(url) => self.host.iter().for_each(|host| host.open_url(url)),
+                // A folder is opened by the host the same way
+                Action::OpenPath(path) => self.host.iter().for_each(|host| host.open_path(path)),
                 // Every other action is handled by the intent mapping
                 Action::Run(_) | Action::RestartNow | Action::Panel(_) => {}
             }

@@ -24,9 +24,11 @@ use sx_ui_kit::widgets::{
     ButtonSpec, ButtonVariant, ColorInputSpec, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec,
     TextFieldSpec, TextKind, ToggleKind, TreeNode, button, button_ex, card, card_heading, color_input,
     form_row, logic, number_field, page_title, select, settings_nav, settings_navigation, settings_page,
-    text_field, toggle,
+    text_field, text_field_mono, toggle,
 };
 
+/// Width of the path box of a folder row (`<TextField mono width="lg">`, `.w-lg`).
+const FOLDER_BOX_W: f32 = 260.0;
 /// The accent shown while no valid `#RRGGBB` is stored (`$TS control-view.tsx` `colorValue`).
 const DEFAULT_ACCENT: Color32 = Color32::from_rgb(0x10, 0x74, 0xC1);
 
@@ -278,9 +280,10 @@ fn render_text(
 ) -> Option<Action> {
     let label = draw.i18n.tr(&control.label_key());
     let draft = draft_id(ui, control);
-    // The label column, then the box
+    // The label column, then the box that fills the rest of the row (`<TextField row>` has no width of its own)
     form_row(ui, draw.theme, &label, |ui| {
-        render_text_box(ui, draw, (control, draft), secret, enabled)
+        let width = ui.available_width();
+        render_text_box(ui, draw, (control, draft), (secret, enabled), (width, false))
     })
     .inner
 }
@@ -290,8 +293,8 @@ fn render_text_box(
     ui: &mut Ui,
     draw: &Draw<'_>,
     (control, draft): (&Control, egui::Id),
-    secret: bool,
-    enabled: bool,
+    (secret, enabled): (bool, bool),
+    (width, mono): (f32, bool),
 ) -> Option<Action> {
     let before = stored(draw, control)
         .and_then(Value::as_str)
@@ -315,9 +318,14 @@ fn render_text_box(
         kind,
         invalid: false,
         enabled,
-        width: 320.0,
+        width,
     };
-    let response = text_field(ui, draw.theme, &spec, &mut text);
+    // A path is shown in the monospace font
+    let response = if mono {
+        text_field_mono(ui, draw.theme, &spec, &mut text)
+    } else {
+        text_field(ui, draw.theme, &spec, &mut text)
+    };
     ui.data_mut(|d| d.insert_temp(draft, text.clone()));
     // Leaving the field commits the text
     let committed = response.lost_focus() && text != before;
@@ -331,13 +339,13 @@ pub(super) fn draft_id(ui: &Ui, control: &Control) -> egui::Id {
     ui.make_persistent_id((control.id, "draft"))
 }
 
-/// A folder row: the label column, then the path box with its Browse… button (off with the row, `$TS` `isPickLocked`).
+/// A folder row: the label column, then the 260 px monospace path box with its small Browse… button (off with the row, `$TS` `isPickLocked`).
 fn render_folder(ui: &mut Ui, draw: &Draw<'_>, control: &Control, enabled: bool) -> Vec<Action> {
     let label = draw.i18n.tr(&control.label_key());
     let draft = draft_id(ui, control);
     // The box and the button share the row; the box's commit and the button's request are both reported
     form_row(ui, draw.theme, &label, |ui| {
-        let typed = render_text_box(ui, draw, (control, draft), false, enabled);
+        let typed = render_text_box(ui, draw, (control, draft), (false, enabled), (FOLDER_BOX_W, true));
         let browse = render_browse(ui, draw, (control, draft), enabled);
         typed.into_iter().chain(browse).collect()
     })

@@ -98,3 +98,26 @@ fn a_switch_reaches_its_adapter_and_a_refusal_says_why() {
     // 3. A row the service does not know is an error, not a silent no-op
     assert!(list.set("shell-upload", true).is_err());
 }
+
+/// Covers: [UI-S-04-12] The Open… button of the personal folder (old window, `$TS folder-editors.tsx`): the settings host hands that exact folder to the
+/// platform launcher, and a folder the OS cannot open is not an error the window must handle.
+#[test]
+fn the_settings_host_opens_a_folder_through_the_platform_launcher() {
+    use sharex_desktop::settings_host::NativeSettingsHost;
+    use std::path::PathBuf;
+    use sx_feature_settings::ui::windows::SettingsHost;
+    use sx_platform::fake::{LaunchCall, RecordingLauncher, ScriptedDialogs};
+    let launcher = RecordingLauncher::new();
+    let host = NativeSettingsHost::new(Arc::new(ScriptedDialogs::default()), Arc::new(launcher.clone()));
+    // 1. The folder reaches the launcher as a path to open
+    host.open_path("/Users/me/Documents/ShareX");
+    assert_eq!(
+        launcher.calls(),
+        [LaunchCall::Path(PathBuf::from("/Users/me/Documents/ShareX"))]
+    );
+    // 2. A refusing launcher does not panic the window
+    let refusing = RecordingLauncher::with_fs(sx_platform::fake::MemoryFileSystem::default());
+    NativeSettingsHost::new(Arc::new(ScriptedDialogs::default()), Arc::new(refusing.clone()))
+        .open_path("/gone");
+    assert!(refusing.calls().is_empty());
+}

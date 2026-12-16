@@ -1,0 +1,57 @@
+=== B1 personal Open… sends nothing
+test the_paths_page_has_the_personal_folder_row_the_previews_and_the_open_buttons ... FAILED
+
+failures:
+--
+thread 'the_paths_page_has_the_personal_folder_row_the_previews_and_the_open_buttons' (4177417) panicked at features/core/settings/tests/e1_editors.rs:511:5:
+assertion `left == right` failed
+  left: [Run("open-screenshots-folder")]
+--
+=== B2 text rows 320 px
+test a_text_row_fills_its_column_and_a_folder_row_is_a_260_px_box_with_a_small_browse ... FAILED
+
+failures:
+--
+thread 'a_text_row_fills_its_column_and_a_folder_row_is_a_260_px_box_with_a_small_browse' (4178010) panicked at features/core/settings/tests/e1_editors.rs:532:5:
+the pattern box ends at 855, the card's content at 901
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+=== B3 folder box 230 px
+test a_text_row_fills_its_column_and_a_folder_row_is_a_260_px_box_with_a_small_browse ... FAILED
+
+failures:
+--
+thread 'a_text_row_fills_its_column_and_a_folder_row_is_a_260_px_box_with_a_small_browse' (4178516) panicked at features/core/settings/tests/e1_editors.rs:539:5:
+assertion `left == right` failed: the folder box [[544.0 320.0] - [756.0 352.0]]
+  left: 230.0
+--
+=== B4 job mapping renamed
+test the_quick_task_print_and_dev_build_buttons_run_their_commands ... FAILED
+
+failures:
+--
+thread 'the_quick_task_print_and_dev_build_buttons_run_their_commands' (4179046) panicked at features/core/settings/tests/ui_backup.rs:243:76:
+open-screenshots-folder sends nothing
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+=== B5 host open_path does nothing
+test the_settings_host_opens_a_folder_through_the_platform_launcher ... FAILED
+thread 'the_settings_host_opens_a_folder_through_the_platform_launcher' (4187146) panicked at apps/desktop/tests/settings_integrations.rs:114:5:
+assertion `left == right` failed
+  left: []
+ right: [Path("/Users/me/Documents/ShareX")]
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+=== B6 e2e: screenshots Open… runs a job that does not exist
+test the_open_buttons_of_the_paths_page_open_the_personal_and_the_screenshots_folder ... FAILED
+
+failures:
+--
+thread 'the_open_buttons_of_the_paths_page_open_the_personal_and_the_screenshots_folder' (4215668) panicked at apps/desktop/tests/e2e/app_lifecycle.rs:1465:6:
+called `Result::unwrap()` on an `Err` value: "Timed out waiting for the launch of the screenshots folder"
+=== B7 e2e: the window drops the personal folder's Open…
+test the_open_buttons_of_the_paths_page_open_the_personal_and_the_screenshots_folder ... FAILED
+
+failures:
+--
+thread 'the_open_buttons_of_the_paths_page_open_the_personal_and_the_screenshots_folder' (4218921) panicked at apps/desktop/tests/e2e/app_lifecycle.rs:1444:6:
+called `Result::unwrap()` on an `Err` value: "Timed out waiting for the launch of the personal folder"

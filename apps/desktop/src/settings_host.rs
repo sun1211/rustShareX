@@ -53,6 +53,11 @@ impl SettingsHost for NativeSettingsHost {
         // A launcher failure has nowhere to be shown
         let _ = self.launcher.open_url(url);
     }
+
+    fn open_path(&self, path: &str) {
+        // A folder that cannot be opened (gone, no file manager) has nowhere to be shown either
+        let _ = self.launcher.open_path(std::path::Path::new(path));
+    }
 }
 
 /// The integrations the settings page lists, with the platform kind each switch drives.

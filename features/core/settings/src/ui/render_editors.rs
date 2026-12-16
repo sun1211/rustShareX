@@ -10,15 +10,16 @@ use super::editors::{
 use super::events::{Action, FormatAction};
 use super::model::{Control, read_path};
 use super::render::Draw;
-use egui::Ui;
+use egui::{RichText, Ui};
+use sx_contracts::message::MessageArg;
 use sx_kernel::ReadView;
 use sx_shell::panels::PagePanel;
 use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
-use sx_ui_kit::theme::generated::H_MD;
+use sx_ui_kit::theme::generated::{H_MD, H_SM};
 use sx_ui_kit::widgets::{
     ButtonSpec, ButtonVariant, NumberFieldSpec, TextFieldSpec, TextKind, ToggleKind, button, button_ex,
-    number_field, text_field, toggle,
+    measure_button_ex, number_field, text_field, text_field_mono, toggle,
 };
 
 /// What the editors read beyond the configuration.
@@ -107,26 +108,98 @@ pub fn render_size(ui: &mut Ui, draw: &Draw<'_>, control: &Control) -> Option<Ac
         .or_else(|| new_height.map(|h| set(with_height(draw.config, h))))
 }
 
-/// A path preview line, addressable by its id.
-fn render_preview(ui: &mut Ui, id: &str, text: &str) {
-    let shown = ui.label(text);
+/// The "Preview: <path>" line under a folder row (`.small.faint.mono`: 12 px monospace in the tertiary colour, a 16 px line), addressable by
+/// its id.
+fn render_preview(ui: &mut Ui, draw: &Draw<'_>, id: &str, path: &str) {
+    let text = draw.i18n.tr_args(
+        "set-paths-preview",
+        &[("path", MessageArg::Text(path.to_owned()))],
+        None,
+    );
+    let shown = ui.label(
+        RichText::new(&text)
+            .monospace()
+            .size(12.0)
+            .color(draw.theme.palette().text_tertiary)
+            .line_height(Some(16.0)),
+    );
     // The id lets tests and assistive tech find the preview
     a11y::annotate(ui.ctx(), &shown, id);
+    a11y::set_label(ui.ctx(), &shown, &text);
 }
 
-/// The personal folder in use, with Browse… (the existing personal folder dialog does the picking).
-pub fn render_personal_folder(ui: &mut Ui, draw: &Draw<'_>, control: &Control) -> Option<Action> {
-    ui.label(draw.i18n.tr(&control.label_key()));
-    render_preview(ui, "s-personal-folder-preview", draw.editors.personal);
-    let browse = render_button(
-        ui,
-        draw,
-        "s-personal-folder-browse",
-        &draw.i18n.tr("set-browse"),
-        false,
-        true,
+/// A small button (`.btn.sm`, 28 px high) with a stable id and its spec's label; the spec is also what the row measures.
+fn small_button<'a>(id: &'a str, label: &'a str) -> ButtonSpec<'a> {
+    ButtonSpec {
+        id,
+        label,
+        icon: None,
+        hint: None,
+        variant: ButtonVariant::Default,
+        active: false,
+        enabled: true,
+        height: H_SM,
+    }
+}
+
+/// A folder row: the mono path box (the room the two buttons leave) and the small *Browse…* and *Open…* buttons after it, 8 px apart
+/// (`.h.g8`). Returns what a button asked for. The box shows the folder and cannot be typed into: *Browse…* does the choosing.
+fn render_folder_row(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    (id, label, path): (&str, &str, &str),
+    (browse_id, open_id): (&str, &str),
+) -> (bool, bool) {
+    let (browse_label, open_label) = (draw.i18n.tr("set-browse"), draw.i18n.tr("set-open"));
+    let (browse, open) = (
+        small_button(browse_id, &browse_label),
+        small_button(open_id, &open_label),
     );
-    browse.then_some(Action::Run("change-personal-folder"))
+    let gap = 8.0;
+    // The box takes what the buttons and the two gaps leave of the row
+    let room =
+        ui.available_width() - measure_button_ex(ui, &browse) - measure_button_ex(ui, &open) - 2.0 * gap;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = gap;
+        let spec = TextFieldSpec {
+            id,
+            label,
+            hint: &draw.i18n.tr("set-paths-default"),
+            kind: TextKind::Single,
+            invalid: false,
+            enabled: false,
+            width: room,
+        };
+        text_field_mono(ui, draw.theme, &spec, &mut path.to_owned());
+        let browse = button_ex(ui, draw.theme, &browse).clicked();
+        (browse, button_ex(ui, draw.theme, &open).clicked())
+    })
+    .inner
+}
+
+/// The personal folder in use: its box with *Browse…* (the existing personal folder dialog does the picking) and *Open…* (the file manager),
+/// and the preview of the folder it resolves to.
+pub fn render_personal_folder(ui: &mut Ui, draw: &Draw<'_>, control: &Control) -> Option<Action> {
+    let personal = draw.editors.personal;
+    let label = draw.i18n.tr(&control.label_key());
+    // The editor is a column with 8 px between its lines (`.v.g8`); the card's own spacing comes back after it
+    let (browse, open) = ui
+        .scope(|ui| {
+            ui.spacing_mut().item_spacing.y = 8.0;
+            let pressed = render_folder_row(
+                ui,
+                draw,
+                ("s-personal-folder-path", &label, personal),
+                ("s-personal-folder-browse", "s-personal-folder-open"),
+            );
+            render_preview(ui, draw, "s-personal-folder-preview", personal);
+            pressed
+        })
+        .inner;
+    // A press of either button is what the row reports
+    browse
+        .then_some(Action::Run("change-personal-folder"))
+        .or_else(|| open.then(|| Action::OpenPath(personal.to_owned())))
 }
 
 /// The Browse… button of a folder row: a press asks the window for a folder to store under the row's path.
@@ -137,7 +210,13 @@ pub fn render_browse(
     enabled: bool,
 ) -> Option<Action> {
     let id = a11y::make_id(&["control", control.id, "browse"]);
-    let pressed = render_button(ui, draw, &id, &draw.i18n.tr("set-browse"), false, enabled);
+    let label = draw.i18n.tr("set-browse");
+    // The old button is the small one (`<Button size="sm">`), off with the row
+    let browse = ButtonSpec {
+        enabled,
+        ..small_button(&id, &label)
+    };
+    let pressed = button_ex(ui, draw.theme, &browse).clicked();
     // A press files the request for a folder
     pressed.then(|| browse_request(ui, (control, draft))).flatten()
 }
@@ -151,19 +230,28 @@ fn browse_request(ui: &Ui, (control, draft): (&Control, egui::Id)) -> Option<Act
     })
 }
 
-/// The screenshots folder in use: the custom path, or the default under the personal folder.
-pub fn render_screenshots_folder(ui: &mut Ui, draw: &Draw<'_>, control: &Control) -> Option<Action> {
+/// The screenshots folder in use: the preview of the custom path, or of the default under the personal folder, and *Open…*.
+pub fn render_screenshots_folder(ui: &mut Ui, draw: &Draw<'_>, _control: &Control) -> Option<Action> {
     // Read the custom path and its switch from the settings
-    // The preview shows the folder screenshots go to
-    ui.label(draw.i18n.tr(&control.label_key()));
     let custom = read_path(draw.config, "customScreenshotsPath")
         .and_then(sx_sharex_json::Value::as_str)
         .unwrap_or_default();
     let used = read_path(draw.config, "useCustomScreenshotsPath").and_then(sx_sharex_json::Value::as_bool)
         == Some(true);
     let text = screenshots_preview(used, custom, draw.editors.personal);
-    render_preview(ui, "s-screenshots-folder-preview", &text);
-    None
+    let label = draw.i18n.tr("set-open");
+    let open = small_button("s-screenshots-folder-open", &label);
+    // The editor is a column with 8 px between its lines (`.v.g8`); the card's own spacing comes back after it
+    let pressed = ui
+        .scope(|ui| {
+            ui.spacing_mut().item_spacing.y = 8.0;
+            // The preview shows the folder screenshots go to
+            render_preview(ui, draw, "s-screenshots-folder-preview", &text);
+            button_ex(ui, draw.theme, &open).clicked()
+        })
+        .inner;
+    // *Open…* runs the screenshots-folder job
+    pressed.then_some(Action::Run("open-screenshots-folder"))
 }
 
 /// The folder screenshots go to, as text.
