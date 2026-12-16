@@ -286,3 +286,53 @@ fn every_navigation_row_has_a_16_px_icon() {
         wrong.join("\n")
     );
 }
+
+/// Covers: [UI-S-04-06] The frame of the settings window is the old one: the search box has a 16 px magnifier in front of its text,
+/// and a page taller than the window shows Chromium's classic bar at its right edge (a 15 px track in grey 45 with an 8 px handle in
+/// grey 107, measured on `s-set-01`: x 935..950 of the 950 px picture), which takes its 15 px from the cards.
+#[test]
+fn the_frame_has_a_search_magnifier_and_the_classic_page_bar() {
+    let harness = general();
+    let search: Rect = harness
+        .get_by(|n| n.author_id().is_some_and(|id| id.ends_with("-search")))
+        .rect();
+    // The node is the edit; the magnifier is a textured 16 px rectangle on its middle line, right before it (within the 6 px gap)
+    let magnifier = harness.state().shapes.iter().any(|s| {
+        // Only rectangles can be icons
+        if let Shape::Rect(r) = s {
+            return r.brush.is_some()
+                && (r.rect.width() - 16.0).abs() < 0.5
+                && (r.rect.center().y - search.center().y).abs() <= 1.0
+                && (search.left() - r.rect.right()).abs() <= 8.0;
+        }
+        false
+    });
+    assert!(magnifier, "no 16 px icon right before the search edit {search:?}");
+    // The harness insets the ui 8 px from its 950 px window: the page's right edge is at 942
+    let right = 950.0 - 8.0;
+    let greys: Vec<(Rect, u8)> = harness
+        .state()
+        .shapes
+        .iter()
+        .filter_map(|s| {
+            // Opaque grey rectangles: the track and the handle
+            if let Shape::Rect(r) = s {
+                return (r.fill.a() == 255 && r.fill.r() == r.fill.g() && r.fill.g() == r.fill.b())
+                    .then_some((r.rect, r.fill.r()));
+            }
+            None
+        })
+        .collect();
+    assert!(
+        greys
+            .iter()
+            .any(|(rect, grey)| *grey == 45 && rect.width() == 15.0 && rect.right() == right),
+        "no 15 px track at the page's right edge {right}: {greys:?}"
+    );
+    assert!(
+        greys
+            .iter()
+            .any(|(rect, grey)| *grey == 107 && rect.width() == 8.0 && rect.right() == right - 3.0),
+        "no 8 px handle 3 px inside the track: {greys:?}"
+    );
+}

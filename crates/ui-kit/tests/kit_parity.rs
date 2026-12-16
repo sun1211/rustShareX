@@ -2311,15 +2311,41 @@ fn scroll_handles(seen: &Seen) -> Vec<Rect> {
 /// Covers: [UI-K-6-02] The page of a settings window shows its scroll bar while its content is taller than the window (the old `.page { overflow: auto }`), without a mouse over it.
 #[test]
 fn the_settings_page_shows_its_scroll_bar_when_the_content_overflows() {
-    let harness = draw(|ui, _, _| {
+    let harness = draw(|ui, theme, _| {
         // A page taller than the 400 px window
-        settings_page(ui, |ui| {
+        settings_page(ui, theme, |ui| {
             ui.allocate_space(Vec2::new(100.0, 1200.0));
         });
     });
     assert!(
         !scroll_handles(harness.state()).is_empty(),
         "no scroll bar handle at the right edge"
+    );
+    // The old page's bar is Chromium's classic one: a 15 px track in the dark grey (45) at the right edge of the area (the harness insets
+    // its area 8 px from the 500 px window) with an 8 px handle (107) in it
+    let filled: Vec<(egui::Rect, u8)> = harness
+        .state()
+        .shapes
+        .iter()
+        .filter_map(|s| {
+            // Plain filled rectangles with their grey level
+            if let Shape::Rect(r) = s {
+                return (r.fill.a() > 0 && r.fill.r() == r.fill.g()).then_some((r.rect, r.fill.r()));
+            }
+            None
+        })
+        .collect();
+    assert!(
+        filled
+            .iter()
+            .any(|(rect, grey)| *grey == 45 && rect.width() == 15.0 && rect.right() == 492.0),
+        "no 15 px track at the right edge: {filled:?}"
+    );
+    assert!(
+        filled
+            .iter()
+            .any(|(rect, grey)| *grey == 107 && rect.width() == 8.0),
+        "no 8 px handle: {filled:?}"
     );
 }
 
@@ -2388,5 +2414,45 @@ fn the_classic_scroll_bar_has_a_15_px_track_and_an_8_px_handle() {
         "handle in track {:?} {:?}",
         handles[0],
         track
+    );
+}
+
+/// Covers: [UI-S-04-05] A disabled field is drawn at full strength as `.input.disabled` says: the disabled fill, the usual border and the disabled text colour (the old picture's field: fill 28,29,33, border 52,53,61, text 86,89,99), not faded.
+#[test]
+fn a_disabled_number_field_keeps_its_border_and_takes_the_disabled_fill() {
+    let harness = draw(|ui, theme, _| {
+        // A disabled number field holding a value
+        let spec = NumberFieldSpec {
+            id: "s-n",
+            label: "Maximum number of tasks to save:",
+            min: 0.0,
+            max: 10.0,
+            step: 1.0,
+            enabled: false,
+            width: 120.0,
+            suffix: None,
+        };
+        let mut value = 3.0;
+        number_field(ui, theme, &spec, &mut value);
+    });
+    let p = Theme::new(Mode::Dark, Accent::default_accent()).palette();
+    // The frame: a rectangle filled with the disabled colour whose 1 px border is the control border, both opaque
+    let frames: Vec<(Color32, Color32)> = harness
+        .state()
+        .shapes
+        .iter()
+        .filter_map(|s| {
+            // Only rectangles carry a frame
+            if let Shape::Rect(r) = s {
+                return Some((r.fill, r.stroke.color));
+            }
+            None
+        })
+        .collect();
+    assert!(
+        frames.contains(&(p.control_disabled, p.control_border)),
+        "no opaque frame with fill {:?} and border {:?}: {frames:?}",
+        p.control_disabled,
+        p.control_border
     );
 }

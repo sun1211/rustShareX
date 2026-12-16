@@ -27,6 +27,21 @@ pub struct CardActionSpec<'a> {
     pub icon: Option<Icon>,
 }
 
+/// The title of a plain card (`.card-h`: 15 px, 600, a 20 px line, 2 px of margin under it before the card's own 12 px gap).
+pub fn card_heading(ui: &mut Ui, theme: &Theme, title: &str) -> egui::Response {
+    let heading = ui.add(egui::Label::new(
+        RichText::new(title)
+            .size(15.0)
+            .family(crate::fonts::weight_family(600))
+            .color(theme.palette().text)
+            .line_height(Some(HEADING_LINE)),
+    ));
+    heading.widget_info(|| WidgetInfo::labeled(accesskit::Role::Heading, true, title));
+    // The margin under the heading comes before the card's gap to the first row
+    ui.add_space(HEADING_MARGIN);
+    heading
+}
+
 /// Draws the accent icon of a heading, when it has one.
 fn render_icon(ui: &mut Ui, theme: &Theme, icon: Option<Icon>) {
     // A heading without an icon starts with its title

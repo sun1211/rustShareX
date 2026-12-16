@@ -18,8 +18,8 @@ use sx_ui_kit::a11y::make_id;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::widgets::{
     ButtonVariant, ColorInputSpec, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, TextFieldSpec,
-    TextKind, ToggleKind, TreeNode, button, card, color_input, form_row, number_field, page_title, select,
-    settings_nav, settings_navigation, settings_page, text_field, toggle,
+    TextKind, ToggleKind, TreeNode, button, card, card_heading, color_input, form_row, number_field,
+    page_title, select, settings_nav, settings_navigation, settings_page, text_field, toggle,
 };
 
 /// What one frame of the window reads.
@@ -81,7 +81,9 @@ pub fn show_task(ui: &mut Ui, draw: &TaskDraw<'_>, state: &mut TaskState) -> Vec
     settings_nav(ui, draw.theme, "task-nav", |ui| {
         render_navigation(ui, draw, state)
     });
-    actions.extend(settings_page(ui, |ui| render_page_area(ui, draw, state)));
+    actions.extend(settings_page(ui, draw.theme, |ui| {
+        render_page_area(ui, draw, state)
+    }));
     // The overlay of the page editor sits above everything
     actions.extend(render_overlay(ui, draw, state));
     actions
@@ -185,7 +187,7 @@ fn render_card(ui: &mut Ui, draw: &TaskDraw<'_>, state: &mut TaskState, page_car
     card(ui, draw.theme, |ui| {
         // The card spans the page, headed by its title
         ui.set_width(ui.available_width());
-        ui.heading(draw.i18n.tr(&page_card.heading_key()));
+        card_heading(ui, draw.theme, &draw.i18n.tr(&page_card.heading_key()));
         // Only the controls the rules leave visible
         for control in visible_controls(page_card, &draw.ctx()) {
             actions.extend(render_control(ui, draw, state, control));

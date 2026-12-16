@@ -22,8 +22,8 @@ use sx_ui_kit::a11y;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::widgets::{
     ButtonVariant, ColorInputSpec, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, TextFieldSpec,
-    TextKind, ToggleKind, TreeNode, button, card, color_input, form_row, logic, number_field, page_title,
-    select, settings_nav, settings_navigation, settings_page, text_field, toggle,
+    TextKind, ToggleKind, TreeNode, button, card, card_heading, color_input, form_row, logic, number_field,
+    page_title, select, settings_nav, settings_navigation, settings_page, text_field, toggle,
 };
 
 /// The accent shown while no valid `#RRGGBB` is stored (`$TS control-view.tsx` `colorValue`).
@@ -68,7 +68,7 @@ pub fn show_settings(ui: &mut Ui, draw: &Draw<'_>) -> Vec<Action> {
     actions.extend(settings_nav(ui, draw.theme, "settings-nav", |ui| {
         render_navigation(ui, draw)
     }));
-    actions.extend(settings_page(ui, |ui| render_page_area(ui, draw)));
+    actions.extend(settings_page(ui, draw.theme, |ui| render_page_area(ui, draw)));
     actions
 }
 
@@ -144,7 +144,7 @@ fn render_card(ui: &mut Ui, draw: &Draw<'_>, page_card: &Card) -> Vec<Action> {
     card(ui, draw.theme, |ui| {
         // The card spans the page, headed by its title
         ui.set_width(ui.available_width());
-        ui.heading(draw.i18n.tr(&page_card.heading_key()));
+        card_heading(ui, draw.theme, &draw.i18n.tr(&page_card.heading_key()));
         // Only the controls the rules leave visible
         for control in visible_controls(page_card, &draw.ctx()) {
             actions.extend(render_control(ui, draw, control));

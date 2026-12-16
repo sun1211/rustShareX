@@ -608,26 +608,24 @@ pub fn settings_nav<N>(ui: &mut Ui, theme: &Theme, id: &str, add_nav: impl FnOnc
 }
 
 /// The page of a settings window (`.shell > .page`): the rest of the window on its own background, scrolling as a
-/// whole, `add_page` inside the page padding with its rows a page gap apart.
-pub fn settings_page<P>(ui: &mut Ui, add_page: impl FnOnce(&mut Ui) -> P) -> P {
+/// whole with the classic 15 px bar at its right edge (the old page is Chromium's, so the cards lose those 15 px), `add_page`
+/// inside the page padding with its rows a page gap apart.
+pub fn settings_page<P>(ui: &mut Ui, theme: &Theme, add_page: impl FnOnce(&mut Ui) -> P) -> P {
     // No panel fill: the page shows the window background; the padding is inside the scrolled content
     egui::CentralPanel::default()
         .frame(egui::Frame::NONE)
         .show(ui, |ui| {
+            let height = ui.available_height();
             // The bar stays on screen while the page overflows, as the old page's did
-            visible_scroll_bars(ui);
-            egui::ScrollArea::vertical()
-                .auto_shrink([false, false])
-                .show(ui, |ui| {
-                    egui::Frame::NONE
-                        .inner_margin(PAGE_MARGIN)
-                        .show(ui, |ui| {
-                            ui.spacing_mut().item_spacing.y = PAGE_GAP;
-                            add_page(ui)
-                        })
-                        .inner
-                })
-                .inner
+            classic_scroll_area(ui, theme, height, |ui| {
+                egui::Frame::NONE
+                    .inner_margin(PAGE_MARGIN)
+                    .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = PAGE_GAP;
+                        add_page(ui)
+                    })
+                    .inner
+            })
         })
         .inner
 }

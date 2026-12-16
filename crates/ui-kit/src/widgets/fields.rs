@@ -80,6 +80,19 @@ fn get_edit_width(outer: f32, margin: Margin) -> f32 {
     (outer - f32::from(margin.left) - f32::from(margin.right) - 2.0).max(20.0)
 }
 
+/// Runs `add` in a scope that ignores input while `enabled` is false and keeps the colours of the surroundings: a disabled field of the
+/// old windows is drawn at full strength (`.input.disabled`: the disabled fill and text colours, the usual border), not faded as
+/// egui fades a disabled scope. A card that is itself faded stays faded.
+fn add_inert_ui<R>(ui: &mut Ui, enabled: bool, add: impl FnOnce(&mut Ui) -> R) -> InnerResponse<R> {
+    // The opacity the surroundings have before the scope halves it
+    let opacity = ui.opacity();
+    ui.add_enabled_ui(enabled, |ui| {
+        // Undo the halving; an enabled scope was not halved, so this changes nothing there
+        ui.set_opacity(opacity);
+        add(ui)
+    })
+}
+
 /// Draws the field frame around `add` and colours it from the response's state.
 fn framed(
     ui: &mut Ui,
@@ -143,6 +156,13 @@ fn add_edit_with_icon(ui: &mut Ui, theme: &Theme, edit: TextEdit<'_>, icon: Opti
     .inner
 }
 
+/// The colour of the text typed in a field: the text colour, the disabled one while the field is disabled (`.input.disabled`).
+fn get_ink(theme: &Theme, enabled: bool) -> Color32 {
+    let p = theme.palette();
+    // Only a disabled field changes its text colour
+    if enabled { p.text } else { p.text_disabled }
+}
+
 /// The placeholder text style.
 fn get_hint(theme: &Theme, hint: &str) -> RichText {
     RichText::new(hint).color(theme.palette().text_tertiary)
@@ -183,7 +203,7 @@ fn text_field_with(
     // A glyph needs the design's 10 px padding; without one the field keeps its margin
     let margin = icon.map_or_else(|| get_field_margin(spec.kind), |_| ICON_MARGIN);
     // A disabled field is drawn inside a disabled scope
-    let inner = ui.add_enabled_ui(spec.enabled, |ui| {
+    let inner = add_inert_ui(ui, spec.enabled, |ui| {
         framed(ui, theme, margin, spec.enabled, spec.invalid, |ui| {
             add_edit_with_icon(
                 ui,
@@ -226,6 +246,7 @@ fn get_edit<'t>(
         edit
     };
     edit.frame(egui::Frame::NONE)
+        .text_color(get_ink(theme, spec.enabled))
         .desired_width(width)
         .hint_text(get_hint(theme, spec.hint))
 }
@@ -292,7 +313,7 @@ pub fn text_area(ui: &mut Ui, theme: &Theme, spec: &TextAreaSpec<'_>, text: &mut
     let grown_key = ui.make_persistent_id((spec.id, "area-grown"));
     let grown: f32 = ui.data_mut(|d| d.get_temp(grown_key)).unwrap_or(0.0);
     // Same frame as a text field; read-only areas stay selectable but not editable
-    let inner = ui.add_enabled_ui(spec.enabled, |ui| {
+    let inner = add_inert_ui(ui, spec.enabled, |ui| {
         framed(ui, theme, AREA_MARGIN, spec.enabled, false, |ui| {
             let font = get_area_font(spec.mono);
             let width = get_edit_width(spec.width, AREA_MARGIN);
@@ -302,6 +323,7 @@ pub fn text_area(ui: &mut Ui, theme: &Theme, spec: &TextAreaSpec<'_>, text: &mut
             };
             let edit = TextEdit::multiline(text)
                 .frame(egui::Frame::NONE)
+                .text_color(get_ink(theme, spec.enabled))
                 .font(get_area_font(spec.mono))
                 .layouter(&mut layouter)
                 .desired_rows(1)
@@ -342,7 +364,7 @@ pub fn text_area_filling(
 ) -> Response {
     let room = get_area_room(height);
     let width = get_edit_width(spec.width, AREA_MARGIN);
-    let inner = ui.add_enabled_ui(spec.enabled, |ui| {
+    let inner = add_inert_ui(ui, spec.enabled, |ui| {
         framed(ui, theme, AREA_MARGIN, spec.enabled, false, |ui| {
             // The scrolling part is exactly as high as the frame leaves room for; the edit is at least as big, so a click
             // anywhere in the frame lands in it
@@ -353,6 +375,7 @@ pub fn text_area_filling(
                     ui.add(
                         TextEdit::multiline(text)
                             .frame(egui::Frame::NONE)
+                            .text_color(get_ink(theme, spec.enabled))
                             .font(get_area_font(spec.mono))
                             .desired_rows(1)
                             .desired_width(width)
@@ -583,7 +606,7 @@ fn number_row(
     text: &mut String,
 ) -> (Response, Response, Response) {
     // The frame wraps the edit and the spinner column (`.num .spin` is inside the frame)
-    ui.add_enabled_ui(spec.enabled, |ui| {
+    add_inert_ui(ui, spec.enabled, |ui| {
         let (edit, (up, down)) = framed_with(ui, theme, NUMBER_MARGIN, spec.enabled, false, |ui| {
             // The row is the 32 px between the borders, not the theme's 34
             ui.spacing_mut().interact_size.y = LINE_EDIT_H;
@@ -596,6 +619,7 @@ fn number_row(
                 let field = TextEdit::singleline(text)
                     .id(edit_id)
                     .frame(egui::Frame::NONE)
+                    .text_color(get_ink(theme, spec.enabled))
                     .align(Align2::LEFT_CENTER)
                     .desired_width((spec.width - 8.0 - SPIN_W - 2.0 - room).max(20.0));
                 let edit = ui.add(field);
@@ -1029,7 +1053,7 @@ pub fn color_input(ui: &mut Ui, theme: &Theme, spec: &ColorInputSpec<'_>, color:
     let focused = ui.memory(|m| m.has_focus(edit_id));
     let mut text = load_buffer(ui, buffer_key, focused, &logic::format_hex_color(*color));
     // Swatch and edit side by side in an enable scope
-    let inner = ui.add_enabled_ui(spec.enabled, |ui| {
+    let inner = add_inert_ui(ui, spec.enabled, |ui| {
         ui.horizontal(|ui| {
             swatch(ui, theme, *color);
             framed(ui, theme, LINE_MARGIN, spec.enabled, false, |ui| {
@@ -1038,6 +1062,7 @@ pub fn color_input(ui: &mut Ui, theme: &Theme, spec: &ColorInputSpec<'_>, color:
                     TextEdit::singleline(&mut text)
                         .id(edit_id)
                         .frame(egui::Frame::NONE)
+                        .text_color(get_ink(theme, spec.enabled))
                         .align(Align2::LEFT_CENTER)
                         .desired_width(84.0),
                 )

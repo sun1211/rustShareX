@@ -1155,6 +1155,28 @@ The plan says: report only, no code change until the owner decides. Nothing was 
 - **Parity** (`evidence/s-shell-13.*.jpg`): size ok both themes; layout ok in light (boundary 98.6 % / 98 %); dark differs on one row: the old picture's *Save* title (x-height only) is a row of its own at y = 376–381 that Rust's does not form (text rasteriser); before: layout differs, "the pictures split into a different number of columns (2 vs 0 full-height boundaries)" (`03-measurements.md`). The title's glyph rows are 77–88 against the old 76–88 (one pixel lower at the top, the same at the bottom; placed there because the other placement made the title and summary two separate rows where the old picture has one block).
 - NOT VERIFIED: the open item editor overlay (`s-shell-13` with a draft) and the reset confirmation against the old app (not part of this picture); a list taller than the card (scrolling); the hover and selected look of a two-line row against the old app (the kit's `.li` look, only the first row selected state is in the kit tests); long summaries wrapping.
 
+## S-04 · Settings and Task settings pages (40 screens)
+
+### Step 1 · Frame (search magnifier, page bar, card title, disabled fields)
+
+Baseline before the step (`cargo xtask parity` over the 34 captured `s-set-0*` states, both themes = 68 rows): **5 rows** size ok + layout ok (`s-set-01-print` d/l, `s-set-01-proxy` d/l, `s-set-02-tools-image-editor` d).
+First look at `s-set-01` (dark, old vs Rust): no magnifier in the search box; no scroll bar column at x 935–949 (old: track grey 45 with an 8 px handle grey 107, measured with a pixel scan `(935, 61) (936, 45) (939, 107) (947, 45) (949, 81)`); card titles 13 px bold-ish instead of 15 px / 600; a disabled number field drawn so faint its border vanished (old: fill 28,29,33, border 52,53,61, text 86,89,99 — pixel scan of `s-set-01-history.dark.png`).
+
+What changed (kit, so every settings-like window follows):
+- `settings_page(ui, theme, …)` scrolls through `classic_scroll_area` (the 15 px Chromium bar of `s-shell-03`, K-6) instead of egui's thin bar; the cards lose those 15 px as the old cards did. Callers: settings and Task settings (`render.rs`, `task_render.rs`).
+- `card_heading(ui, theme, title)` (new, `card_action.rs`): 15 px / 600, 20 px line, 2 px under it (`.card-h`, kit CSS). The two settings card renderers use it instead of `ui.heading`.
+- `settings_navigation` draws its search box with `text_field_icon(…, Icon::Search, …)` (the magnifier of `$TS` `collections.tsx`: `<Icon name="search" size=16>`).
+- Disabled fields (spec `design-kit-rules.md` L81 / L320: `.input.disabled { background: control-disabled; color: text-disabled }`): `get_field_look` gives the disabled fill and text colours and keeps the border; the five field scopes use `add_inert_ui` (egui halves the opacity of a disabled scope; the helper gives the surroundings' opacity back, so a faded card stays faded and a disabled field is drawn at full strength); every typed text takes `get_ink` (egui keeps the normal text colour in a disabled scope).
+
+Tests (written against the spec / old pictures, run red then green):
+- UI-S-04-06 `the_frame_has_a_search_magnifier_and_the_classic_page_bar` (`features/core/settings/tests/f3_settings_layout.rs`): a 16 px textured rectangle right before the search edit; a 15 px grey-45 track at the page's right edge with an 8 px grey-107 handle 3 px inside it.
+- UI-K-6-02 (existing, strengthened in the same way: track 15 px, handle 8 px).
+- UI-S-04-05 `a_disabled_number_field_keeps_its_border_and_takes_the_disabled_fill` (`crates/ui-kit/tests/kit_parity.rs`): fill `control_disabled` (28,29,33) with border `control_border` (52,53,61), both opaque.
+- Break-its (`logs/S-04-breakit-01.txt`, `-02.txt`): disabled fill back to the dimmed control fill → red (`no opaque frame … [(#0E_0F_11_66, …)]`); egui fade not undone → red (`(#0E_0F_11_80, #1A_1B_1F_80)`); search as a plain field → red (`no 16 px icon right before the search edit`); no 15 px track → red (`no 15 px track at the page's right edge 942`). Every file restored (`diff -q` clean).
+
+Results (real app, `layout_parity s_set_01 s_set_02`, 34 passed in 188 s, then `cargo xtask parity`): **18 of 68 rows** size ok + layout ok (before: 5). Newly ok: `s-set-01` (d, l; boundary 92 % / 92 %), `s-set-01-history` (d, l; 96 % / 95 %), `s-set-01-upload` (d, l), `s-set-02-capture-ocr`, `-capture-region`, `-general`, `-image`, `-image-thumbnail`, `-tools`, `-upload` (all dark). Gates: `cargo test -p sx-ui-kit` 157 + kit_parity 48 passed; `-p sx-feature-settings --features ui` and `-p sx-feature-workflows --features ui` all suites passed; clippy `-D warnings` (kit, settings, workflows) clean; `cargo xtask comments` ok.
+Still different on `s-set-01` by eye (`evidence/s-set-01.dark.jpg`): the three tray-action selects show Title Case job ids and are 187 px wide (old 202 px); *Edit quick task menu…* has no icon (step 2).
+
 ## Final runs of this stretch (after K-1..K-6, S-01)
 
 **E2E, `cargo xtask e2e --suite layout_parity`** (`logs/final-e2e-layout-parity-01.txt`): `105 passed; 1 failed` in 602 s. The failure was mine: `every_opened_id_is_an_electron_state` said

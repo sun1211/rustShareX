@@ -1,0 +1,18 @@
+== break 28: the disabled fill goes back to the dimmed control fill
+test a_disabled_number_field_keeps_its_border_and_takes_the_disabled_fill ... FAILED
+
+failures:
+
+--
+thread 'a_disabled_number_field_keeps_its_border_and_takes_the_disabled_fill' (3992733) panicked at crates/ui-kit/tests/kit_parity.rs:2452:5:
+no opaque frame with fill #1C_1D_21_FF and border #34_35_3D_FF: [(#0E_0F_11_66, #34_35_3D_FF), (#00_00_00_00, #00_00_00_00), (#00_00_00_00, #00_00_00_00), (#5E_5F_60_66, #00_00_00_00), (#00_00_00_00, #00_00_00_00), (#5E_5F_60_66, #00_00_00_00), (#00_00_00_00, #00_00_00_00)]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+== break 29: the egui fade is not undone (plain add_enabled_ui)
+test a_disabled_number_field_keeps_its_border_and_takes_the_disabled_fill ... FAILED
+
+failures:
+
+--
+thread 'a_disabled_number_field_keeps_its_border_and_takes_the_disabled_fill' (3993308) panicked at crates/ui-kit/tests/kit_parity.rs:2452:5:
+no opaque frame with fill #1C_1D_21_FF and border #34_35_3D_FF: [(#0E_0F_11_80, #1A_1B_1F_80), (#00_00_00_00, #00_00_00_00), (#00_00_00_00, #00_00_00_00), (#2F_30_30_33, #00_00_00_00), (#00_00_00_00, #00_00_00_00), (#2F_30_30_33, #00_00_00_00), (#00_00_00_00, #00_00_00_00)]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

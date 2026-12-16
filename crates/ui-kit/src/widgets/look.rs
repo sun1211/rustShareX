@@ -420,7 +420,7 @@ pub struct FieldLook {
     pub focus: Stroke,
 }
 
-/// Colours of a field: the accent border while focused, the error colour when invalid, dimmed when disabled.
+/// Colours of a field: the accent border while focused, the error colour when invalid, the disabled fill and text when disabled.
 pub fn get_field_look(theme: &Theme, i: Interaction, invalid: bool) -> FieldLook {
     let p = theme.palette();
     // Border priority: invalid, then focus, then hover, then rest
@@ -433,11 +433,17 @@ pub fn get_field_look(theme: &Theme, i: Interaction, invalid: bool) -> FieldLook
     } else {
         p.control_border
     };
+    // A disabled field takes the design's disabled fill and text colours and keeps its border (`.input.disabled`)
+    let (fill, text, hint) = if i.enabled {
+        (p.control_bg, p.text, p.text_tertiary)
+    } else {
+        (p.control_disabled, p.text_disabled, p.text_disabled)
+    };
     FieldLook {
-        fill: get_dimmed(p.control_bg, i.enabled),
-        border: get_dimmed(border, i.enabled),
-        text: get_dimmed(p.text, i.enabled),
-        hint: get_dimmed(p.text_tertiary, i.enabled),
+        fill,
+        border,
+        text,
+        hint,
         focus: get_focus_stroke(theme, i.focused),
     }
 }

@@ -1,0 +1,20 @@
+== break 30: the nav search is a plain text field (no magnifier)
+test the_frame_has_a_search_magnifier_and_the_classic_page_bar ... FAILED
+
+failures:
+--
+thread 'the_frame_has_a_search_magnifier_and_the_classic_page_bar' (4003137) panicked at features/core/settings/tests/f3_settings_layout.rs:310:5:
+no 16 px icon right before the search edit [[29.0 21.0] - [226.0 53.0]]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+== break 31: the classic area draws no 15 px track
+test the_frame_has_a_search_magnifier_and_the_classic_page_bar ... FAILED
+
+failures:
+
+--
+thread 'the_frame_has_a_search_magnifier_and_the_classic_page_bar' (4005465) panicked at features/core/settings/tests/f3_settings_layout.rs:326:5:
+no 15 px track at the page's right edge 942: [([[931.0 8.0] - [939.0 712.0]], 45), ([[931.0 8.0] - [939.0 593.8]], 107)]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+--

@@ -1,7 +1,7 @@
 //! Collection widgets: Tabs, ListBox, Tree, Toolbar, Menu (inline and context), SettingsNavigation and the virtual
 //! list. Rows share one painter; keyboard moves go through the pure helpers in `logic`.
 
-use super::fields::{TextFieldSpec, TextKind, text_field};
+use super::fields::{TextFieldSpec, TextKind, text_field_icon};
 use super::input;
 use super::logic::{self, ListKey, TreeNode};
 use super::look::{self, ButtonVariant, RowKind};
@@ -1113,7 +1113,8 @@ pub fn settings_navigation(
                 enabled: true,
                 width: ui.available_width(),
             };
-            text_field(ui, theme, &field, &mut query);
+            // The search box carries the old window's magnifier in front of its text
+            text_field_icon(ui, theme, &field, Icon::Search, &mut query);
             let visible = logic::filter_tree(nodes, &query);
             // The page tree is longer than the column: it scrolls under the search box, its bar always shown
             super::surfaces::visible_scroll_bars(ui);
