@@ -2290,6 +2290,35 @@ fn the_label_roles_use_the_weights_of_the_design() {
     }
 }
 
+/// Covers: [UI-S-04-41] The page rows of the settings navigation are regular (old pictures `s-set-01*`, `s-set-02*`): `$TS`
+/// draws them as `<button class="ti">`, and `.tree button.ti { font: inherit }` puts them back to the body weight 400, parents
+/// and children alike (the plain `Tree` of rows keeps 500, UI-K-6-01).
+#[test]
+fn the_settings_navigation_rows_are_regular() {
+    let harness = draw(|ui, theme, _| {
+        ui.set_width(220.0);
+        let nodes = [TreeNode {
+            children: vec![TreeNode::leaf("c", "Child page")],
+            ..TreeNode::leaf("p", "Parent page")
+        }];
+        let spec = SettingsNavSpec {
+            id: "s-nav",
+            search_label: "Search settings",
+            tree_label: "Pages",
+        };
+        settings_navigation(ui, theme, &spec, &nodes, None);
+    });
+    let seen = harness.state();
+    // Both levels are at the body weight
+    for text in ["Parent page", "Child page"] {
+        assert_eq!(
+            family_of(seen, text),
+            sx_ui_kit::fonts::weight_family(400),
+            "`{text}` is not at weight 400"
+        );
+    }
+}
+
 /// The scroll bar handles the frame painted: filled rectangles up to 10 px wide that touch the right edge of the 500 px window.
 fn scroll_handles(seen: &Seen) -> Vec<Rect> {
     seen.shapes
@@ -2583,6 +2612,45 @@ fn a_disabled_number_field_keeps_its_border_and_takes_the_disabled_fill() {
         p.control_disabled,
         p.control_border
     );
+}
+
+/// Covers: [UI-S-04-42] A number field prints its value as the old number box does (`value={value}`, old picture
+/// `s-set-02-capture`: the delay box reads "0", not "0.0"): the shortest form, rounded to the step's digits.
+#[test]
+fn a_number_field_prints_the_shortest_form_of_its_value() {
+    let harness = draw(|ui, theme, _| {
+        // Three boxes whose step has one decimal: a whole value, a half and a two-digit value
+        for (id, value) in [("s-a", 0.0), ("s-b", 1.5), ("s-c", 20.0)] {
+            let spec = NumberFieldSpec {
+                id,
+                label: id,
+                min: 0.0,
+                max: 60.0,
+                step: 0.1,
+                enabled: true,
+                width: 110.0,
+                suffix: None,
+            };
+            let mut value = value;
+            number_field(ui, theme, &spec, &mut value);
+        }
+    });
+    let painted: Vec<String> = harness
+        .state()
+        .shapes
+        .iter()
+        .filter_map(|s| {
+            // Only text shapes carry the value
+            if let Shape::Text(t) = s {
+                return Some(t.galley.job.text.clone());
+            }
+            None
+        })
+        .collect();
+    // Each value in its shortest form
+    for text in ["0", "1.5", "20"] {
+        assert!(painted.iter().any(|t| t == text), "{text:?} not in {painted:?}");
+    }
 }
 
 /// Covers: [UI-S-04-07] A select is the old `.select` (`s-set-01`, 260 px): the text starts 11 px from the left edge (1 px border + 10 px padding), the

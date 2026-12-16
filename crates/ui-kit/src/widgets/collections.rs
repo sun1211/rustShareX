@@ -764,15 +764,15 @@ fn tree_node(
     theme: &Theme,
     node: &TreeNode,
     selected: Option<&str>,
-    child: bool,
+    (child, top_weight): (bool, u16),
 ) -> Option<String> {
     let mut spec = RowSpec::new(&node.id, &node.label, accesskit::Role::TreeItem);
     spec.selected = selected == Some(node.id.as_str());
     spec.icon = node.icon;
     spec.height = get_tree_row_height(child);
     spec.kind = RowKind::Tree;
-    // `.tree .ti` is medium; `.ti.child` goes back to regular
-    spec.weight = if child { 400 } else { 500 };
+    // `.ti.child` is regular; a top row has the weight of the tree it is in
+    spec.weight = if child { TREE_REGULAR } else { top_weight };
     let response = row(ui, theme, &spec);
     // A child row has the guide line to its left
     render_tree_guide(ui, theme, response.rect, child);
@@ -795,11 +795,16 @@ fn render_children(ui: &mut Ui, theme: &Theme, node: &TreeNode, selected: Option
     ui.indent(Id::unique(&node.id), |ui| {
         node.children
             .iter()
-            .filter_map(|c| tree_node(ui, theme, c, selected, true))
+            .filter_map(|c| tree_node(ui, theme, c, selected, (true, TREE_REGULAR)))
             .next()
     })
     .inner
 }
+
+/// The weight of a child row, and of every row of a tree of buttons (the body weight).
+const TREE_REGULAR: u16 = 400;
+/// The weight of a top row of a plain tree (`.tree .ti`).
+const TREE_MEDIUM: u16 = 500;
 
 /// Draws a tree; selecting a parent selects its first leaf. Returns the id of a click.
 pub fn tree(
@@ -810,6 +815,17 @@ pub fn tree(
     nodes: &[TreeNode],
     selected: Option<&str>,
 ) -> Option<String> {
+    tree_rows(ui, theme, (id, label), (nodes, selected), TREE_MEDIUM)
+}
+
+/// The tree with its top rows at `top_weight`.
+fn tree_rows(
+    ui: &mut Ui,
+    theme: &Theme,
+    (id, label): (&str, &str),
+    (nodes, selected): (&[TreeNode], Option<&str>),
+    top_weight: u16,
+) -> Option<String> {
     ui.scope(|ui| {
         a11y::describe_ui(ui, accesskit::Role::Tree, label, id);
         // Rows a pixel apart, children indented
@@ -818,7 +834,7 @@ pub fn tree(
         // The first clicked node reports (a frame has at most one click)
         nodes
             .iter()
-            .filter_map(|n| tree_node(ui, theme, n, selected, false))
+            .filter_map(|n| tree_node(ui, theme, n, selected, (false, top_weight)))
             .next()
     })
     .inner
@@ -1138,7 +1154,9 @@ pub fn settings_navigation(
             // The first page row is 10 px under the search box (`.shell .nav` gap): 2 px more than the rows' own spacing
             ui.add_space(SEARCH_GAP);
             // The whole column scrolls (`settings_nav` holds the scroll area), so the tree is drawn in flow
-            tree(ui, theme, &tree_id, spec.tree_label, &visible, selected)
+            // The old window draws these rows as buttons (`.tree button.ti { font: inherit }`): the body weight
+            let rows = (visible.as_slice(), selected);
+            tree_rows(ui, theme, (&tree_id, spec.tree_label), rows, TREE_REGULAR)
         })
         .inner;
     ui.data_mut(|d| d.insert_temp(query_key, query));

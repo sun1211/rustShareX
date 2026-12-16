@@ -608,7 +608,7 @@ pub fn number_field(ui: &mut Ui, theme: &Theme, spec: &NumberFieldSpec<'_>, valu
     let edit_id = ui.make_persistent_id(spec.id);
     let buffer_key = edit_id.with("buffer");
     let decimals = logic::decimals_for_step(spec.step);
-    let shown = format_value(*value, decimals);
+    let shown = logic::format_field_number(*value, decimals);
     let focused = ui.memory(|m| m.has_focus(edit_id));
     let key_steps = take_number_steps(ui, is_keyboard_active(focused, spec.enabled));
     let mut text = load_buffer(ui, buffer_key, focused, &shown);
@@ -716,7 +716,7 @@ fn apply_steps(steps: i32, value: &mut f64, text: &mut String, spec: &NumberFiel
     // No step keeps both as they are
     if steps != 0 {
         *value = logic::step_number(*value, steps, spec.step, spec.min, spec.max);
-        *text = format_value(*value, decimals);
+        *text = logic::format_field_number(*value, decimals);
     }
 }
 
@@ -759,7 +759,7 @@ fn get_buffer_to_keep(editing: bool, text: &str, value: f64, decimals: usize) ->
     if editing {
         text.to_owned()
     } else {
-        format_value(value, decimals)
+        logic::format_field_number(value, decimals)
     }
 }
 

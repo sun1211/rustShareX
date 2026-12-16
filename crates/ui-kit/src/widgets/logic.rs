@@ -97,6 +97,16 @@ pub fn format_number(value: f64, decimals: usize) -> String {
     }
 }
 
+/// Text of a number box: as the old box prints its value (`value={value}`), the shortest form of `format_number`.
+pub fn format_field_number(value: f64, decimals: usize) -> String {
+    let text = format_number(value, decimals);
+    // Only a fraction has zeros to drop: "20" keeps its zero
+    match text.contains('.') {
+        true => text.trim_end_matches('0').trim_end_matches('.').to_owned(),
+        false => text,
+    }
+}
+
 /// The index after moving `delta` rows without wrapping; `None` for an empty list.
 pub fn step_index(current: Option<usize>, len: usize, delta: isize) -> Option<usize> {
     // Nothing to select in an empty list

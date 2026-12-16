@@ -85,6 +85,10 @@ fn decimals_and_formatting() {
     assert_eq!(format_number(-0.0, 0), "0");
     assert_eq!(format_number(-0.001, 1), "0.0");
     assert_eq!(format_number(-2.0, 0), "-2");
+    // A number box drops the zeros the step's digits would add, never those of a whole number
+    for (value, decimals, text) in [(0.0, 1, "0"), (1.5, 2, "1.5"), (20.0, 0, "20"), (-0.001, 1, "0")] {
+        assert_eq!(format_field_number(value, decimals), text);
+    }
 }
 
 /// Covers: [F-WIDGETS-SELECT] list stepping does not wrap and copes with empty lists and stale indices.
