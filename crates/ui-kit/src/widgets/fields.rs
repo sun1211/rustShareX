@@ -7,7 +7,7 @@ use super::{get_label_font, input, logic};
 use crate::a11y;
 use crate::icons::Icon;
 use crate::theme::Theme;
-use crate::theme::generated::{H_MD, ICON_MD, RADIUS_SM, SPACE_4, SPACE_8};
+use crate::theme::generated::{H_MD, ICON_MD, RADIUS_SM, SPACE_8};
 use egui::{
     Align2, Color32, FontId, Id, InnerResponse, Margin, Popup, PopupCloseBehavior, Pos2, Rect, Response,
     RichText, Sense, SetOpenCommand, Stroke, StrokeKind, TextEdit, Ui, Vec2, WidgetInfo, accesskit,
@@ -1074,32 +1074,92 @@ pub struct ColorInputSpec<'a> {
     pub enabled: bool,
 }
 
-/// Draws a colour swatch and a hex edit; valid hex text updates `color`, invalid text keeps it.
-pub fn color_input(ui: &mut Ui, theme: &Theme, spec: &ColorInputSpec<'_>, color: &mut Color32) -> Response {
+/// Padding of the picker frame: the 1 px border and the 6 px at the left, the 8 px at the right (`.picker { padding: 0 8px 0 6px }`).
+const PICKER_PAD: (f32, f32) = (7.0, 9.0);
+/// The side of the swatch (`.swatch { width: 22px; height: 22px }`) and its corner radius.
+const SWATCH_SIDE: f32 = 22.0;
+/// The gap between the swatch, the hex and the chevron (`.picker { gap: 8px }`).
+const PICKER_GAP: f32 = 8.0;
+/// The size of the chevron (`.picker > .ic:last-child { font-size: 12px }`).
+const PICKER_CHEVRON: f32 = 12.0;
+
+/// The size of the picker frame around a hex text of `text_w` points.
+fn get_picker_width(text_w: f32) -> f32 {
+    PICKER_PAD.0 + SWATCH_SIDE + PICKER_GAP + text_w + PICKER_GAP + PICKER_CHEVRON + PICKER_PAD.1
+}
+
+/// Paints the closed picker: the frame, the swatch, the hex and the chevron (`.picker`, hover `control-hover`).
+fn render_picker(ui: &Ui, theme: &Theme, rect: Rect, response: &Response, (color, hex): (Color32, &str)) {
+    let p = theme.palette();
+    let look = look::get_field_look(theme, look::get_interaction(response, true), false);
+    // The frame is the control fill, one step lighter under the pointer
+    let fill = if response.hovered() {
+        p.control_hover
+    } else {
+        look.fill
+    };
+    let painter = ui.painter();
+    painter.rect(
+        rect,
+        RADIUS_SM,
+        fill,
+        Stroke::new(1.0, look.border),
+        StrokeKind::Inside,
+    );
+    painter.rect_stroke(rect.expand(2.0), RADIUS_SM, look.focus, StrokeKind::Outside);
+    // The swatch: 22 px, 6 px inside the border, with the hover border colour around it
+    let swatch = Rect::from_min_size(
+        Pos2::new(rect.left() + PICKER_PAD.0, rect.center().y - SWATCH_SIDE / 2.0),
+        Vec2::splat(SWATCH_SIDE),
+    );
+    painter.rect(
+        swatch,
+        5.0,
+        color,
+        Stroke::new(1.0, p.control_border_hover),
+        StrokeKind::Inside,
+    );
+    // The hex after the swatch, 13 px / 500, centred on the row
+    let galley = painter.layout_no_wrap(hex.to_owned(), crate::fonts::font(13.0, 500), p.text);
+    let at = Pos2::new(
+        swatch.right() + PICKER_GAP,
+        rect.center().y - galley.size().y / 2.0,
+    );
+    painter.galley(at, galley, p.text);
+    // The chevron ends 8 px before the border
+    let chevron = Rect::from_center_size(
+        Pos2::new(
+            rect.right() - PICKER_PAD.1 - PICKER_CHEVRON / 2.0,
+            rect.center().y,
+        ),
+        Vec2::splat(PICKER_CHEVRON),
+    );
+    Icon::ChevronDown
+        .image(PICKER_CHEVRON)
+        .tint(p.text_tertiary)
+        .paint_at(ui, chevron);
+}
+
+/// The popup of a picker: a hex edit. Valid hex text updates `color`, invalid text keeps it.
+fn show_picker_popup(ui: &mut Ui, theme: &Theme, spec: &ColorInputSpec<'_>, color: &mut Color32) {
     // The typed hex lives in temp memory while focused so half-typed text survives
-    let edit_id = ui.make_persistent_id(spec.id);
+    let hex_id = format!("{}-hex", spec.id);
+    let edit_id = ui.make_persistent_id(&hex_id);
     let buffer_key = edit_id.with("buffer");
     let focused = ui.memory(|m| m.has_focus(edit_id));
     let mut text = load_buffer(ui, buffer_key, focused, &logic::format_hex_color(*color));
-    // Swatch and edit side by side in an enable scope
-    let inner = add_inert_ui(ui, spec.enabled, |ui| {
-        ui.horizontal(|ui| {
-            swatch(ui, theme, *color);
-            framed(ui, theme, LINE_MARGIN, spec.enabled, false, |ui| {
-                add_edit(
-                    ui,
-                    TextEdit::singleline(&mut text)
-                        .id(edit_id)
-                        .frame(egui::Frame::NONE)
-                        .text_color(get_ink(theme, spec.enabled))
-                        .align(Align2::LEFT_CENTER)
-                        .desired_width(84.0),
-                )
-            })
-        })
-        .inner
+    // The hex edit (no colour square: the old control opens the OS colour panel, which the kit cannot reach)
+    let edit = framed(ui, theme, LINE_MARGIN, true, false, |ui| {
+        add_edit(
+            ui,
+            TextEdit::singleline(&mut text)
+                .id(edit_id)
+                .frame(egui::Frame::NONE)
+                .text_color(get_ink(theme, true))
+                .align(Align2::LEFT_CENTER)
+                .desired_width(84.0),
+        )
     });
-    let edit = inner.inner;
     // Only text that parses as a colour changes it
     if let Some(parsed) = logic::parse_hex_color(&text) {
         *color = parsed;
@@ -1108,10 +1168,40 @@ pub fn color_input(ui: &mut Ui, theme: &Theme, spec: &ColorInputSpec<'_>, color:
     let editing = ui.memory(|m| m.has_focus(edit_id));
     let keep = get_color_buffer(editing, &text, *color);
     ui.data_mut(|d| d.insert_temp(buffer_key, keep));
-    // The edit is a named text input with the author's id
-    a11y::annotate(ui.ctx(), &edit, spec.id);
+    // The edit is a named text input with its own id
+    a11y::annotate(ui.ctx(), &edit, &hex_id);
     a11y::set_label(ui.ctx(), &edit, spec.label);
-    edit
+}
+
+/// Draws the colour picker of the old windows (`.picker`: swatch, hex, chevron); a click opens the popup with the hex edit. Valid hex text updates `color`, invalid text keeps it. `changed()` reports a new colour.
+pub fn color_input(ui: &mut Ui, theme: &Theme, spec: &ColorInputSpec<'_>, color: &mut Color32) -> Response {
+    let hex = logic::format_hex_color(*color);
+    // The frame is as wide as its hex text needs
+    let galley =
+        ui.painter()
+            .layout_no_wrap(hex.clone(), crate::fonts::font(13.0, 500), theme.palette().text);
+    let (rect, mut response) = ui.allocate_exact_size(
+        Vec2::new(get_picker_width(galley.size().x), H_MD),
+        look::get_sense(spec.enabled),
+    );
+    render_picker(ui, theme, rect, &response, (*color, &hex));
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Button, spec.enabled, spec.label));
+    let before = *color;
+    // A click toggles the popup, which stays open while the pointer works inside it
+    let popup_id = Popup::default_response_id(&response);
+    let open = Popup::is_id_open(ui.ctx(), popup_id);
+    keep_popup_on_top(ui.ctx(), popup_id, open);
+    Popup::from_toggle_button_response(&response)
+        .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
+        .show(|ui| show_picker_popup(ui, theme, spec, color));
+    // Callers read `changed()` for a new colour
+    if *color != before {
+        response.mark_changed();
+    }
+    a11y::annotate(ui.ctx(), &response, spec.id);
+    a11y::set_expanded(ui.ctx(), &response, open);
+    a11y::set_value(ui.ctx(), &response, &hex);
+    response
 }
 
 /// The buffer to remember: the typed text while editing, the canonical hex otherwise.
@@ -1122,19 +1212,6 @@ fn get_color_buffer(editing: bool, text: &str, color: Color32) -> String {
     } else {
         logic::format_hex_color(color)
     }
-}
-
-/// Draws the colour preview square.
-fn swatch(ui: &mut Ui, theme: &Theme, color: Color32) {
-    let (rect, _) = ui.allocate_exact_size(Vec2::splat(H_MD - SPACE_4), Sense::hover());
-    // Colour fill with the control border around it
-    ui.painter().rect(
-        rect,
-        look::get_radius(),
-        color,
-        Stroke::new(1.0, theme.palette().control_border),
-        StrokeKind::Inside,
-    );
 }
 
 /// A slider.

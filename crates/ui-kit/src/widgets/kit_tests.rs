@@ -1251,6 +1251,8 @@ fn autocomplete_suggests_and_picks() {
 
 /// Covers: [F-WIDGETS-COLOR] a valid hex updates the colour; an invalid one keeps it.
 /// Ports: R5-05 primitives#10
+///
+/// The old control is a dropdown (`.picker`, S-04): the closed control is a button, the hex edit is in the popup it opens (`<id>-hex`).
 #[test]
 fn color_input_parses_hex() {
     // The state is the current colour, which only a valid hex string may change
@@ -1268,15 +1270,24 @@ fn color_input_parses_hex() {
         Color32::from_rgb(1, 2, 3),
     );
     harness.run();
-    assert_eq!(role_of(&harness, "s-color"), Role::TextInput);
-    by_id(&harness, "s-color").focus();
+    // Closed: a button named by its label; no edit yet
+    assert_eq!(role_of(&harness, "s-color"), Role::Button);
+    assert!(
+        !has_id(&harness, "s-color-hex"),
+        "the hex edit is shown while the popup is closed"
+    );
+    // A click opens the popup with the hex edit
+    by_id(&harness, "s-color").click();
+    harness.run();
+    assert_eq!(role_of(&harness, "s-color-hex"), Role::TextInput);
+    by_id(&harness, "s-color-hex").focus();
     harness.run();
     harness.key_press_modifiers(egui::Modifiers::COMMAND, Key::A);
-    by_id(&harness, "s-color").type_text("#ff8800");
+    by_id(&harness, "s-color-hex").type_text("#ff8800");
     harness.run();
     assert_eq!(*harness.state(), Color32::from_rgb(255, 136, 0));
     harness.key_press_modifiers(egui::Modifiers::COMMAND, Key::A);
-    by_id(&harness, "s-color").type_text("#zz");
+    by_id(&harness, "s-color-hex").type_text("#zz");
     harness.run();
     assert_eq!(*harness.state(), Color32::from_rgb(255, 136, 0));
 }

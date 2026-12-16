@@ -17,12 +17,12 @@ use sx_ui_kit::fonts;
 use sx_ui_kit::icons::{self, Icon};
 use sx_ui_kit::theme::{Accent, Mode, Theme};
 use sx_ui_kit::widgets::{
-    BigButtonSpec, ButtonVariant, CardActionSpec, ListItem, MenuEntry, MenuItem, MenuKind, NumberFieldSpec,
-    SelectOption, SelectSpec, SettingsNavSpec, SliderSpec, StatusKind, TextAreaSpec, TextFieldSpec, TextKind,
-    ToggleKind, TreeNode, banner, big_button, button, capsule, capsule_icon, card, card_action,
-    classic_scroll_area, drop_zone, field, kv_grid, list_box, menu_list, mono_box, number_field,
-    progress_bar, select, settings_navigation, settings_page, slider, status_bar, status_bar_icon, text_area,
-    text_area_filling, text_field, text_field_mono, toggle, tree,
+    BigButtonSpec, ButtonVariant, CardActionSpec, ColorInputSpec, ListItem, MenuEntry, MenuItem, MenuKind,
+    NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, SliderSpec, StatusKind, TextAreaSpec,
+    TextFieldSpec, TextKind, ToggleKind, TreeNode, banner, big_button, button, capsule, capsule_icon, card,
+    card_action, classic_scroll_area, color_input, drop_zone, field, kv_grid, list_box, menu_list, mono_box,
+    number_field, progress_bar, select, settings_navigation, settings_page, slider, status_bar,
+    status_bar_icon, text_area, text_area_filling, text_field, text_field_mono, toggle, tree,
 };
 
 /// `--sx-accent` of the default accent, dark theme.
@@ -2533,5 +2533,73 @@ fn a_select_pads_its_text_and_cuts_a_long_one_with_an_ellipsis() {
         cut.galley.size().x <= room + 0.5,
         "the cut text is {} px wide, the room is {room}",
         cut.galley.size().x
+    );
+}
+
+/// Covers: [UI-S-04-09] A colour input is the old `.picker` (`s-set-01-theme`, `#0000C0`): one 34 px frame 125 px wide (1 px border, 6 px, a 22 px swatch with
+/// a 1 px border, 8 px, the hex in 13 px / 500, 8 px, a 12 px chevron, 8 px, 1 px border), not a swatch beside a text field.
+#[test]
+fn a_colour_input_is_one_picker_frame_with_the_swatch_the_hex_and_a_chevron() {
+    let harness = draw(|ui, theme, seen| {
+        let spec = ColorInputSpec {
+            id: "s-colour",
+            label: "Accent color:",
+            enabled: true,
+        };
+        let mut colour = Color32::from_rgb(0, 0, 0xC0);
+        // The frame is what the widget's response covers
+        let picked = color_input(ui, theme, &spec, &mut colour);
+        seen.rects.insert("picker", picked.rect);
+    });
+    let seen = harness.state();
+    let frame = seen.rects["picker"];
+    assert_eq!(frame.height(), 34.0, "the picker frame {frame:?}");
+    // The text's width decides the frame's: 66 px of border, padding, swatch, gaps and chevron around it
+    let hex = text_shape(seen, "#0000C0");
+    let text_w = hex.galley.size().x;
+    assert!(
+        (frame.width() - (66.0 + text_w)).abs() <= 1.0,
+        "the frame is {} px wide, 66 + the {text_w} px text expected",
+        frame.width()
+    );
+    // The swatch: a 22 px square 7 px inside the frame (1 px border + 6 px padding), filled with the colour
+    let swatch = seen
+        .shapes
+        .iter()
+        .find_map(|s| {
+            // A rectangle filled with the colour
+            if let Shape::Rect(r) = s {
+                return (r.fill == Color32::from_rgb(0, 0, 0xC0)).then_some(r.rect);
+            }
+            None
+        })
+        .expect("the swatch was painted");
+    assert_eq!(
+        [swatch.left() - frame.left(), swatch.width(), swatch.height()],
+        [7.0, 22.0, 22.0],
+        "the swatch {swatch:?} in {frame:?}"
+    );
+    // The hex starts 8 px after the swatch
+    assert!(
+        (hex.pos.x - (swatch.right() + 8.0)).abs() <= 1.0,
+        "the hex starts at {}, the swatch ends at {}",
+        hex.pos.x,
+        swatch.right()
+    );
+    // A textured 12 px chevron whose box ends 9 px (1 px border + 8 px padding) before the frame's right edge
+    let chevron = seen
+        .shapes
+        .iter()
+        .find_map(|s| {
+            // A textured 12 px rectangle
+            if let Shape::Rect(r) = s {
+                return (r.brush.is_some() && (r.rect.width() - 12.0).abs() < 0.5).then_some(r.rect);
+            }
+            None
+        })
+        .expect("the chevron was painted");
+    assert!(
+        (frame.right() - chevron.right() - 9.0).abs() <= 0.5,
+        "the chevron {chevron:?} in {frame:?}"
     );
 }

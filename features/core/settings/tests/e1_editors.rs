@@ -294,15 +294,19 @@ fn choosing_the_job_that_is_already_stored_writes_nothing() {
     assert_eq!(sets(&h), []);
 }
 
-/// Types `text` into the accent colour box on the Theme page and moves the focus away.
+/// Types `text` into the hex box of the accent colour picker on the Theme page and moves the focus away. The old control is a dropdown
+/// (`.picker`): a click on it opens the popup that holds the hex box (`<id>-hex`).
 fn type_accent(h: &mut Harness<'static, Win>, text: &str) {
     let id = "s-control-accentcolorhex";
-    // Focus the box, replace its whole content, then leave it
-    h.get_by(|n| n.author_id() == Some(id)).focus();
+    let hex = "s-control-accentcolorhex-hex";
+    // Open the picker, focus the hex box, replace its whole content, then leave it
+    h.get_by(|n| n.author_id() == Some(id)).click();
+    h.run();
+    h.get_by(|n| n.author_id() == Some(hex)).focus();
     h.run();
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
     h.run();
-    h.get_by(|n| n.author_id() == Some(id)).type_text(text);
+    h.get_by(|n| n.author_id() == Some(hex)).type_text(text);
     h.run();
     h.key_press(egui::Key::Tab);
     h.run();
@@ -397,5 +401,56 @@ fn the_personal_folder_browse_button_asks_for_the_personal_folder_dialog() {
     assert_eq!(
         h.state().actions.borrow().clone(),
         [Action::Run("change-personal-folder")]
+    );
+}
+
+/// Covers: [UI-S-04-03] Theme page (old picture `s-set-01-theme`): with "Follow system theme" on, the card holds only that switch; turning it off
+/// shows the Theme select, and turning it on again hides it.
+#[test]
+fn the_theme_select_shows_only_while_follow_system_theme_is_off() {
+    let mut h = window("theme", config_with_theme("UseSystemTheme", Value::Bool(true)));
+    let shown =
+        |h: &Harness<'static, Win>| h.query_by(|n| n.author_id() == Some("s-control-theme")).is_some();
+    // On: the select is not there
+    assert!(
+        !shown(&h),
+        "the Theme select is shown while Follow system theme is on"
+    );
+    // The user turns it off: the window reports the write, the host stores it, the next frame shows the select
+    h.get_by(|n| n.author_id() == Some("s-control-usesystemtheme"))
+        .click();
+    h.run();
+    assert_eq!(
+        sets(&h).last().map(|(p, v)| (p.as_str(), v.as_str())),
+        Some(("ThemeOptions.UseSystemTheme", "false"))
+    );
+    h.state_mut()
+        .config
+        .as_object_mut()
+        .unwrap()
+        .get_mut("ThemeOptions")
+        .unwrap()
+        .as_object_mut()
+        .unwrap()
+        .insert("UseSystemTheme", Value::Bool(false));
+    h.run();
+    assert!(
+        shown(&h),
+        "the Theme select is missing while Follow system theme is off"
+    );
+    // On again: gone again
+    h.state_mut()
+        .config
+        .as_object_mut()
+        .unwrap()
+        .get_mut("ThemeOptions")
+        .unwrap()
+        .as_object_mut()
+        .unwrap()
+        .insert("UseSystemTheme", Value::Bool(true));
+    h.run();
+    assert!(
+        !shown(&h),
+        "the Theme select stayed after Follow system theme went on"
     );
 }

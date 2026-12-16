@@ -1,0 +1,19 @@
+== red before the change (first run of UI-S-04-09): assertion left == right failed: the picker frame [[55.0 9.0] - [139.0 41.0]] left: 32.0 right: 34.0
+== break 36: the Theme select is always visible
+test the_theme_select_shows_only_while_follow_system_theme_is_off ... FAILED
+
+failures:
+
+--
+thread 'the_theme_select_shows_only_while_follow_system_theme_is_off' (4121929) panicked at features/core/settings/tests/e1_editors.rs:415:5:
+the Theme select is shown while Follow system theme is on
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+== break 37: the swatch is 20 px
+test a_colour_input_is_one_picker_frame_with_the_swatch_the_hex_and_a_chevron ... FAILED
+
+failures:
+
+--
+thread 'a_colour_input_is_one_picker_frame_with_the_swatch_the_hex_and_a_chevron' (4122518) panicked at crates/ui-kit/tests/kit_parity.rs:2560:5:
+the frame is 123.78125 px wide, 66 + the 59.78125 px text expected
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
