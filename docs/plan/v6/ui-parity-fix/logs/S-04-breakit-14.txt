@@ -1,0 +1,24 @@
+## B48-number-box-120: features/domain/workflows/src/ui/task_render.rs
+change: 'width: 110.0,\n        suffix: None,\n    };\n    // The label column, then the box' -> 'width: 120.0,\n        suffix: None,\n    };\n    // The label column, then the box'
+verdict: RED
+test a_colour_with_alpha_is_one_row_with_a_72_px_alpha_spinner ... FAILED
+thread 'a_colour_with_alpha_is_one_row_with_a_72_px_alpha_spinner' (4793012) panicked at features/domain/workflows/tests/f3_task_layout.rs:1160:5:
+test result: FAILED. 17 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.93s
+restored (diff -q clean): True
+
+## B49-alpha-spinner-40-px-from-picker: features/domain/workflows/src/ui/task_render.rs
+change: 'form_row(ui, draw.theme, &label, |ui| {\n        ui.spacing_mut().item_spacing.x = 8.0;\n        color_input(ui, draw.theme, &spec, &mut color' -> 'form_row(ui, draw.theme, &label, |ui| {\n        ui.spacing_mut().item_spacing.x = 40.0;\n        color_input(ui, draw.theme, &spec, &mut colo'
+verdict: RED
+test a_colour_with_alpha_is_one_row_with_a_72_px_alpha_spinner ... FAILED
+thread 'a_colour_with_alpha_is_one_row_with_a_72_px_alpha_spinner' (4793652) panicked at features/domain/workflows/tests/f3_task_layout.rs:1141:5:
+test result: FAILED. 17 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.87s
+restored (diff -q clean): True
+
+## B50-alpha-spinner-100-wide: features/domain/workflows/src/ui/task_render.rs
+change: 'enabled,\n            width: 72.0,' -> 'enabled,\n            width: 100.0,'
+verdict: RED
+test a_colour_with_alpha_is_one_row_with_a_72_px_alpha_spinner ... FAILED
+thread 'a_colour_with_alpha_is_one_row_with_a_72_px_alpha_spinner' (4794276) panicked at features/domain/workflows/tests/f3_task_layout.rs:1145:5:
+test result: FAILED. 17 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.89s
+restored (diff -q clean): True
+

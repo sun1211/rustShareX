@@ -266,7 +266,8 @@ fn render_number(
         max,
         step: control.step.unwrap_or(1.0),
         enabled,
-        width: 120.0,
+        // The `sm` width of the old number field (`.w-sm`, 110 px)
+        width: 110.0,
         suffix: None,
     };
     // The label column, then the box
@@ -543,21 +544,24 @@ pub fn render_color(
         label: &label,
         enabled,
     };
-    color_input(ui, draw.theme, &spec, &mut color);
-    // The alpha has its own number box
     let mut opacity = f64::from(alpha);
     let alpha_label = draw.i18n.tr("wf-task-alpha");
-    let alpha_spec = NumberFieldSpec {
-        id: &make_id(&[control.id, "alpha"]),
-        label: &alpha_label,
-        min: 0.0,
-        max: 255.0,
-        step: 1.0,
-        enabled,
-        width: 100.0,
-        suffix: None,
-    };
-    number_field(ui, draw.theme, &alpha_spec, &mut opacity);
+    // One row (`$TS` `renderColor`): the label column, the picker, and 8 px to its right the alpha spinner (`xs`, 72 px)
+    form_row(ui, draw.theme, &label, |ui| {
+        ui.spacing_mut().item_spacing.x = 8.0;
+        color_input(ui, draw.theme, &spec, &mut color);
+        let alpha_spec = NumberFieldSpec {
+            id: &make_id(&[control.id, "alpha"]),
+            label: &alpha_label,
+            min: 0.0,
+            max: 255.0,
+            step: 1.0,
+            enabled,
+            width: 72.0,
+            suffix: None,
+        };
+        number_field(ui, draw.theme, &alpha_spec, &mut opacity);
+    });
     // Written back only when the colour or the alpha moved
     let next = to_argb_hex(&hex_of(color), opacity);
     let before = to_argb_hex(&rgb, f64::from(alpha));

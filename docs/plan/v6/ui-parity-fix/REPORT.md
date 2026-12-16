@@ -1303,6 +1303,16 @@ Result (`cargo xtask parity` over the 34 `s-set-0[12]*` ids that have a Rust cap
 
 Gates: workflows suites (`f3_task_layout` 17 tests, `e1_*`, `ui_*`) green; kit suites green (form_row change); settings suites green; clippy `-D warnings` for workflows, kit, `sharex-desktop --features e2e` clean; `cargo xtask comments` ok; real-app e2e `settings_task` 2/2, `cov_c_task_editors` 3/3, `settings_window` 9/9.
 
+### Step 11 · Mouse highlighter page (`s-set-02-tools-mouse-highlighter`): the colour is one row, the number boxes are 110 px
+
+Old picture (pixel scan, native 950 x 720): *Primary button color:* is one 34 px row - label column, the picker (x 527..650, 124 px) and 8 px to its right the alpha spinner (x 659..730, 72 px = `xs`); every number box is 110 px (`sm`: x 527..636). Rust: the picker and the spinner each on a row of their own with no label, the spinner 100 px, and every number box of the Task window 120 px (a Rust-wide 10 px excess that earlier pages hid inside the tool's tolerance: Duration box right edge 646 against 636 on `s-set-02-general-notifications`).
+
+Change: `render_color` draws `form_row` + picker + 72 px alpha spinner with 8 px between; `render_number` width 120 -> 110.
+
+Test UI-S-04-32 `a_colour_with_alpha_is_one_row_with_a_72_px_alpha_spinner` (red: `picker [[281.0 183.0] - [402.3 217.0]]` where the control column starts at 527; after the row change, red: "the ripple spinner is 120 px wide"). Break-its B48 (box 120), B49 (spinner 40 px from the picker), B50 (spinner 100 px): all RED, restored (`logs/S-04-breakit-14.txt`).
+
+Result: `s-set-02-tools-mouse-highlighter` `size ok, layout ok` in both themes; all 21 `s-set-02*` ids with a Rust capture: **18 ok in both themes**, `-capture` (capability row *Show cursor*), `-upload-filters` (1 px tool artefact), `-upload-clipboard` dark (90 % rule) differ. The colour values shown differ from the old picture (#36A9E1 against #00A0E0 and alpha 166 against the masked 000): seeded data, not drawing. Gates: workflows suites, clippy `-D warnings`, `cargo xtask comments`, e2e `settings_task` 2/2 and `cov_c_task_editors` 3/3.
+
 ## Final runs of this stretch (after K-1..K-6, S-01)
 
 **E2E, `cargo xtask e2e --suite layout_parity`** (`logs/final-e2e-layout-parity-01.txt`): `105 passed; 1 failed` in 602 s. The failure was mine: `every_opened_id_is_an_electron_state` said

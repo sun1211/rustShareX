@@ -1113,3 +1113,53 @@ fn the_list_buttons_of_the_actions_and_watch_folders_pages_read_add_edit_remove(
         }
     }
 }
+
+/// Covers: [UI-S-04-32] Task settings, Mouse highlighter page (old picture `s-set-02-tools-mouse-highlighter`, `$TS control-view.tsx` `renderColor`, measured on the
+/// 950 x 720 picture): a colour with alpha is one row - the label in the label column (box 246 px right of the content edge), the colour picker (swatch,
+/// hex, caret; 34 px high) and, 8 px to its right, the alpha spinner 72 px wide (`xs`); the spinners of the other rows are 110 px wide (`sm`).
+#[test]
+fn a_colour_with_alpha_is_one_row_with_a_72_px_alpha_spinner() {
+    let h = window(
+        Mode::Default,
+        "t-tools-mouse-highlighter",
+        Vec2::new(950.0, 900.0),
+    );
+    let card = first_card(&h);
+    let picker = rect_of(&h, &make_id(&["control", "tprimaryColor"])).translate(-h.state().origin.to_vec2());
+    let alpha = frame_of(&h, &make_id(&["tprimaryColor", "alpha"]));
+    // 1. The picker starts in the control column and is 34 px high
+    assert!(
+        (picker.left() - (card.left() + 17.0 + 246.0)).abs() <= 1.0,
+        "picker {picker:?} in card {card:?}"
+    );
+    assert_eq!(picker.height(), 34.0, "{picker:?}");
+    // 2. The alpha spinner is on the same row, 8 px to the right, 72 px wide
+    assert!(
+        (alpha.center().y - picker.center().y).abs() <= 1.0,
+        "alpha {alpha:?} beside {picker:?}"
+    );
+    assert!(
+        (alpha.left() - picker.right() - 8.0).abs() <= 1.0,
+        "alpha {alpha:?} beside {picker:?}"
+    );
+    assert!(
+        (alpha.width() - 72.0).abs() <= 1.0,
+        "the alpha spinner is {} px wide",
+        alpha.width()
+    );
+    // 3. The label is in the label column, centred on the row
+    let (at, middle) = text_at(&h, "Primary button color:", 0.0).expect("no label for the primary colour");
+    assert!((at.x - (card.left() + 17.0)).abs() <= 1.0, "label at {at:?}");
+    assert!(
+        (middle - picker.center().y).abs() <= 1.5,
+        "label middle {middle} against the row's {}",
+        picker.center().y
+    );
+    // 4. The ripple spinner is 110 px wide
+    let ripple = frame_of(&h, &make_id(&["control", "trippleSize"]));
+    assert!(
+        (ripple.width() - 110.0).abs() <= 1.0,
+        "the ripple spinner is {} px wide",
+        ripple.width()
+    );
+}
