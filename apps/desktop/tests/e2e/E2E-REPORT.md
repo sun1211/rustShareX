@@ -537,15 +537,15 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| an effect without properties says so | | | pass | not run | not run | 2026-12-14 |
-| browse fills the assets folder and the package file from the native dialogs | | | pass | not run | not run | 2026-12-14 |
-| close closes the window | | | pass | not run | not run | 2026-12-14 |
-| load from clipboard takes the picture on the clipboard | | | pass | not run | not run | 2026-12-14 |
-| open image replaces the sample with the chosen picture | | | pass | not run | not run | 2026-12-14 |
-| save image writes the effected picture where the dialog says | | | pass | not run | not run | 2026-12-14 |
-| the gradient editor of draw border edits direction and colour stops | | | pass | not run | not run | 2026-12-14 |
-| the page button opens the image effects documentation in the browser | | | pass | not run | not run | 2026-12-14 |
-| the presets effects and preview panels are there the preview area is idle once rendered | | | pass | not run | not run | 2026-12-14 |
+| an effect without properties says so | | | pass | not run | not run | 2026-12-16 |
+| browse fills the assets folder and the package file from the native dialogs | | | pass | not run | not run | 2026-12-16 |
+| close closes the window | | | pass | not run | not run | 2026-12-16 |
+| load from clipboard takes the picture on the clipboard | | | pass | not run | not run | 2026-12-16 |
+| open image replaces the sample with the chosen picture | | | pass | not run | not run | 2026-12-16 |
+| save image writes the effected picture where the dialog says | | | pass | not run | not run | 2026-12-16 |
+| the gradient editor of draw border edits direction and colour stops | | | pass | not run | not run | 2026-12-16 |
+| the page button opens the image effects documentation in the browser | | | pass | not run | not run | 2026-12-16 |
+| the presets effects and preview panels are there the preview area is idle once rendered | | | pass | not run | not run | 2026-12-16 |
 | upload image sends the effected picture through a normal image task | | | not run | not run | not run | |
 
 ## cov-d-main-window  (Rust: apps/desktop/tests/e2e/cov_d_main_window.rs · card R5-20 · $TS: apps/desktop/e2e/cov-d-main-window.test.ts)
@@ -1042,29 +1042,29 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a package with every legacy effect imports previews and packages back with the same effects | | | pass | not run | not run | 2026-12-14 |
-| asks for a name first refuses an empty path and assets outside the effects folder never overwrites silently opens the folder | | | pass | not run | not run | 2026-12-14 |
-| new rename duplicate move up down and remove preset the list is saved to the settings | | | pass | not run | not run | 2026-12-14 |
-| rejects each with the reason no preset is added and nothing is written | | | pass | not run | not run | 2026-12-14 |
-| the add menu lists the 51 legacy effects by category every effect command delete refresh f5 and clear with no yes | | | pass | not run | not run | 2026-12-14 |
+| a package with every legacy effect imports previews and packages back with the same effects | | | pass | not run | not run | 2026-12-16 |
+| asks for a name first refuses an empty path and assets outside the effects folder never overwrites silently opens the folder | | | pass | not run | not run | 2026-12-16 |
+| new rename duplicate move up down and remove preset the list is saved to the settings | | | pass | not run | not run | 2026-12-16 |
+| rejects each with the reason no preset is added and nothing is written | | | pass | not run | not run | 2026-12-16 |
+| the add menu lists the 51 legacy effects by category every effect command delete refresh f5 and clear with no yes | | | pass | not run | not run | 2026-12-16 |
 
 ## image-effects-window  (Rust: apps/desktop/tests/e2e/image_effects_window.rs · card R6-07 · $TS: apps/desktop/e2e/image-effects-window.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| adding a preset lists it | S-FX-01, F-FX-03 | the preset-add button lists and selects a new preset | pass | not run | not run | 2026-12-14 |
-| the package button opens the packager | S-FX-02 | Package opens the packager dialog; its close button closes it | pass | not run | not run | 2026-12-14 |
-| the window opens with the preset and effect tools | S-FX-01 | the effects.open command opens the window with preset/effect tools and the manager footer | pass | not run | not run | 2026-12-14 |
+| adding a preset lists it | S-FX-01, F-FX-03 | the preset-add button lists and selects a new preset | pass | not run | not run | 2026-12-16 |
+| the package button opens the packager | S-FX-02 | Package opens the packager dialog; its close button closes it | pass | not run | not run | 2026-12-16 |
+| the window opens with the preset and effect tools | S-FX-01 | the effects.open command opens the window with preset/effect tools and the manager footer | pass | not run | not run | 2026-12-16 |
 
 ## image-effects-window-cases  (Rust: apps/desktop/tests/e2e/image_effects_window_cases.rs · card R6-07 · $TS: apps/desktop/e2e/image-effects-window.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| builds a preset, previews it, packages it to sxie, imports it by drop and applies it to a capture | F-PIPE-07, F-FX-03, F-FX-04, F-FX-05, S-FX-01, S-FX-02 | a preset built from the legacy effects is previewed, packaged to .sxie, imported again by dropping the package and applied to a workflow capture | pass | not run | not run | 2026-12-14 |
-| a preset stored while the app runs is the one the next capture applies | F-PIPE-07, F-FX-03 | a preset list written to the settings while the app runs is the one the next capture applies: a stored preset without effects leaves a 320 x 200 capture at 320 x 200 (the default preset makes it 320 x 230) | pass | not run | not run | 2026-12-14 |
-| the effects chooser opens after capture and applies the picked preset | F-PIPE-07, F-FX-03, S-FX-01 | FR-22: with "Show image effects window after capture" the capture waits at the `image-effects-choice` window (nothing saved); picking the second preset and Continue saves a 320 x 230 picture and stores index 1 as the selected preset | pass | not run | not run | 2026-12-14 |
-| cancel in the effects chooser keeps the selected preset and the capture goes on | F-PIPE-07, F-FX-03, S-FX-01 | FR-22 (`$TS` `chooseImageEffects`): Cancel after moving the pick keeps the preset the window opened on; the capture is not stopped (320 x 230) | pass | not run | not run | 2026-12-14 |
-| use random image effect applies one of the presets and without it an invalid index applies none | F-PIPE-07, F-FX-03 | FR-22: with the random switch off an index past the list leaves the picture 320 x 200; with it on one of the two presets applies (230 or 260 high) whatever is selected | pass | not run | not run | 2026-12-14 |
+| builds a preset, previews it, packages it to sxie, imports it by drop and applies it to a capture | F-PIPE-07, F-FX-03, F-FX-04, F-FX-05, S-FX-01, S-FX-02 | a preset built from the legacy effects is previewed, packaged to .sxie, imported again by dropping the package and applied to a workflow capture | pass | not run | not run | 2026-12-16 |
+| a preset stored while the app runs is the one the next capture applies | F-PIPE-07, F-FX-03 | a preset list written to the settings while the app runs is the one the next capture applies: a stored preset without effects leaves a 320 x 200 capture at 320 x 200 (the default preset makes it 320 x 230) | pass | not run | not run | 2026-12-16 |
+| the effects chooser opens after capture and applies the picked preset | F-PIPE-07, F-FX-03, S-FX-01 | FR-22: with "Show image effects window after capture" the capture waits at the `image-effects-choice` window (nothing saved); picking the second preset and Continue saves a 320 x 230 picture and stores index 1 as the selected preset | pass | not run | not run | 2026-12-16 |
+| cancel in the effects chooser keeps the selected preset and the capture goes on | F-PIPE-07, F-FX-03, S-FX-01 | FR-22 (`$TS` `chooseImageEffects`): Cancel after moving the pick keeps the preset the window opened on; the capture is not stopped (320 x 230) | pass | not run | not run | 2026-12-16 |
+| use random image effect applies one of the presets and without it an invalid index applies none | F-PIPE-07, F-FX-03 | FR-22: with the random switch off an index past the list leaves the picture 320 x 200; with it on one of the two presets applies (230 or 260 high) whatever is selected | pass | not run | not run | 2026-12-16 |
 
 ## image-tools  (Rust: apps/desktop/tests/e2e/image_tools.rs · card R9-13 · $TS: apps/desktop/e2e/image-tools.test.ts)
 

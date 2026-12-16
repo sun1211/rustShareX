@@ -34,7 +34,7 @@ Logs of the real command output are in `logs/`. Before/after side-by-side pictur
 | F-9 Integration rows (D3) | DONE (macOS behaviour) | UI-F-9-01..05: rows Start ShareX / Chrome / Firefox with the store buttons, backed by the integration service; `s-set-01-integration` still `size ok, layout differs` (S-04). Windows/Linux: no integration service is composed there, the platform's five switches stay (NOT VERIFIED on those systems) |
 | F-10 mouse highlighter form (D4) | DONE (behaviour) | UI-F-10-01..03: the window holds the page `t-tools-mouse-highlighter` (one definition, same code as Task settings); edits save below `DefaultTaskSettings.ToolsSettings.MouseHighlighterOptions`; `s-tool-25` and `s-set-02-tools-mouse-highlighter` both `size ok, layout differs` (form row layout is S-04 item 11) |
 | F-11 editor start screen | DONE (behaviour) | UI-F-11-01..03 + kit test; `s-ed-02` both themes `size ok, layout close` (720×440 element crop). Rust-vs-Rust `visual_editor` baselines were already red on 2026-12-14 and are not touched (owner rule) |
-| F-12 effects bottom bar | NOT STARTED | |
+| F-12 effects bottom bar | DONE (bar); OPEN (2 functions) | UI-F-12-01 + 3 break-its; `s-fx-01` footer matches the old picture (7 buttons, order, spacer, 28 px glyph buttons). The old *Open image…* / *Load from clipboard* LOAD a source picture; the Rust *Open image* / *Copy to clipboard* hand the RESULT away: labels kept, owner decision needed (`REPORT.md` §F-12). Picture overall still `layout differs` (column layout = S-09) |
 | F-13 scrolling capture states | NOT STARTED | |
 | F-14 viewer small images (D8) | NOT STARTED | |
 | F-15 pin placement (report only) | NOT STARTED | |

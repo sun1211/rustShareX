@@ -1,0 +1,17 @@
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/integration.rs (target/debug/build/sx-feature-effects/d70e529f67114b58/out/integration-d70e529f67114b58)
+
+--
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/ui_states.rs (target/debug/build/sx-feature-effects/5dc12fb0f6419e66/out/ui_states-5dc12fb0f6419e66)
+
+--
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+   Doc-tests sx_feature_effects
+
+--
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

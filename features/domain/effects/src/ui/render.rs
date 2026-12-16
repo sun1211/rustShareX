@@ -13,7 +13,7 @@ use sx_kernel::i18n::I18n;
 use sx_ui_kit::a11y::{describe_ui, make_id};
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
-use sx_ui_kit::theme::generated::H_MD;
+use sx_ui_kit::theme::generated::{H_MD, H_SM};
 use sx_ui_kit::widgets::{
     ButtonSpec, ButtonVariant, ColorInputSpec, ConfirmButton, ConfirmSpec, IconButtonSpec, ImageCanvasSpec,
     ListItem, MenuEntry, MenuItem, MenuKind, NumberFieldSpec, OverlayCardSpec, SelectOption, SelectSpec,
@@ -21,6 +21,11 @@ use sx_ui_kit::widgets::{
     confirm_dialog, empty_block, icon_button, image_canvas, list_box, menu_list, number_field, overlay_card,
     panel_head, select, status_icon, text_field, toggle,
 };
+
+/// The footer's padding at the sides and above and below (`.footer { padding: 12px 16px }`).
+const FOOTER_SIDE: i8 = 16;
+/// The footer's padding above and below.
+const FOOTER_TOP: i8 = 12;
 
 /// What a frame draws from.
 pub struct Draw<'a> {
@@ -51,7 +56,9 @@ pub fn show_effects(ui: &mut Ui, draw: &Draw<'_>) -> Frame {
         &draw.i18n.tr("fx-window"),
         "s-fx-01",
     );
-    egui::Panel::bottom("fx-footer").show(ui, |ui| render_footer(ui, draw, &mut frame));
+    egui::Panel::bottom("fx-footer")
+        .frame(get_footer_frame(draw))
+        .show(ui, |ui| render_footer(ui, draw, &mut frame));
     egui::Panel::left("fx-left")
         .exact_size(300.0)
         .show(ui, |ui| render_left(ui, draw, &mut frame));
@@ -117,39 +124,108 @@ fn render_tool(
     }
 }
 
-/// The buttons of the window: the tool's picture commands, then package, page and close.
+/// The footer (`.footer`: 12 px / 16 px of padding, 8 px between the buttons, the panel colour under a 1 px line).
+fn get_footer_frame(draw: &Draw<'_>) -> egui::Frame {
+    egui::Frame::new()
+        .fill(draw.theme.palette().bg_panel)
+        .inner_margin(egui::Margin::symmetric(FOOTER_SIDE, FOOTER_TOP))
+}
+
+/// The buttons of the window as the old one lays them out: the picture-loading ones, Package and Page on the left; Save,
+/// Upload and Close on the right of the spacer (the right group is laid out from the edge, so Close is added first).
 fn render_footer(ui: &mut Ui, draw: &Draw<'_>, frame: &mut Frame) {
+    // The line along the top of the band
+    let band = ui.max_rect();
+    ui.painter().hline(
+        band.x_range(),
+        band.top() - f32::from(FOOTER_TOP),
+        egui::Stroke::new(1.0, draw.theme.palette().border),
+    );
     ui.horizontal(|ui| {
+        // The buttons sit 8 px apart
+        ui.spacing_mut().item_spacing.x = 8.0;
         // Only a tool opened on a picture has a result to hand over
         if draw.view.tool_mode {
-            render_result_buttons(ui, draw, frame);
+            render_load_buttons(ui, draw, frame);
         }
-        render_action_button(ui, draw, frame, "s-fx-package", "fx-package", Action::PackOpen);
-        render_action_button(ui, draw, frame, "s-fx-page", "fx-page", Action::Page);
-        render_action_button(ui, draw, frame, "s-fx-close", "fx-close", Action::Close);
+        render_small_button(
+            ui,
+            draw,
+            frame,
+            ("s-fx-package", "fx-package", Icon::Package),
+            Action::PackOpen,
+        );
+        render_small_button(
+            ui,
+            draw,
+            frame,
+            ("s-fx-page", "fx-page", Icon::ExternalLink),
+            Action::Page,
+        );
+        // The spacer: the rest is laid out from the right edge
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            render_action_button(ui, draw, frame, "s-fx-close", "fx-close", Action::Close);
+            // Only a tool opened on a picture has a result to hand over
+            if draw.view.tool_mode {
+                render_output_buttons(ui, draw, frame);
+            }
+        });
     });
 }
 
-/// Open image, clipboard, save and upload.
-fn render_result_buttons(ui: &mut Ui, draw: &Draw<'_>, frame: &mut Frame) {
-    render_action_button(
+/// A small button (28 px) with its glyph that reports `action` when clicked.
+fn render_small_button(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    frame: &mut Frame,
+    (id, key, icon): (&str, &str, Icon),
+    action: Action,
+) {
+    let mut out = Vec::new();
+    render_footer_button_h(
+        ui,
+        draw,
+        &mut out,
+        ((id, key, Some(icon)), H_SM),
+        (ButtonVariant::Default, true, action),
+    );
+    frame.actions.extend(out);
+}
+
+/// Open image and the clipboard button: the left of the bar.
+fn render_load_buttons(ui: &mut Ui, draw: &Draw<'_>, frame: &mut Frame) {
+    render_small_button(
         ui,
         draw,
         frame,
-        "s-fx-open-image",
-        "fx-open-image",
+        ("s-fx-open-image", "fx-open-image", Icon::FolderOpen),
         Action::OpenImage,
     );
-    render_action_button(
+    render_small_button(
         ui,
         draw,
         frame,
-        "s-fx-clipboard",
-        "fx-clipboard",
+        ("s-fx-clipboard", "fx-clipboard", Icon::ClipboardPaste),
         Action::Clipboard,
     );
-    render_action_button(ui, draw, frame, "s-fx-save", "fx-save", Action::Save);
-    render_action_button(ui, draw, frame, "s-fx-upload", "fx-upload", Action::Upload);
+}
+
+/// Save and upload, added right to left so that they read Save, Upload, Close.
+fn render_output_buttons(ui: &mut Ui, draw: &Draw<'_>, frame: &mut Frame) {
+    render_small_button(
+        ui,
+        draw,
+        frame,
+        ("s-fx-upload", "fx-upload", Icon::CloudUpload),
+        Action::Upload,
+    );
+    render_small_button(
+        ui,
+        draw,
+        frame,
+        ("s-fx-save", "fx-save", Icon::Save),
+        Action::Save,
+    );
 }
 
 /// The presets and the effects of the selected one.
@@ -1108,7 +1184,18 @@ fn render_footer_button(
     ui: &mut Ui,
     draw: &Draw<'_>,
     out: &mut Vec<Action>,
-    (id, key, icon): (&str, &str, Option<Icon>),
+    button: (&str, &str, Option<Icon>),
+    look: (ButtonVariant, bool, Action),
+) {
+    render_footer_button_h(ui, draw, out, (button, H_MD), look);
+}
+
+/// [`render_footer_button`] of a given height (the window's footer uses the small one).
+fn render_footer_button_h(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    out: &mut Vec<Action>,
+    ((id, key, icon), height): ((&str, &str, Option<Icon>), f32),
     (variant, enabled, action): (ButtonVariant, bool, Action),
 ) {
     let label = draw.i18n.tr(key);
@@ -1120,7 +1207,7 @@ fn render_footer_button(
         variant,
         active: false,
         enabled,
-        height: H_MD,
+        height,
     };
     // A press reports the action
     if button_ex(ui, draw.theme, &spec).clicked() {

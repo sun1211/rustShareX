@@ -1,0 +1,14 @@
+test the_bottom_bar_has_the_seven_buttons_in_the_old_order ... FAILED
+
+failures:
+
+--
+thread 'the_bottom_bar_has_the_seven_buttons_in_the_old_order' (2804183) panicked at features/domain/effects/tests/ui_states.rs:269:9:
+s-fx-page is not left of s-fx-save
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+--
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.02s
+
+error: test failed, to rerun pass `-p sx-feature-effects --test ui_states`

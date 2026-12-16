@@ -1,0 +1,16 @@
+== image_effects_window
+    Finished `e2e` profile [optimized] target(s) in 1m 47s
+     Running tests/e2e/image_effects_window.rs (target/e2e/build/sharex-desktop/78d0d66d74377de1/out/image_effects_window-78d0d66d74377de1)
+xtask e2e: 1 suite(s), 3 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+== image_effects_window_cases
+    Finished `e2e` profile [optimized] target(s) in 8.29s
+     Running tests/e2e/image_effects_window_cases.rs (target/e2e/build/sharex-desktop/0d6cfb23dab4a193/out/image_effects_window_cases-0d6cfb23dab4a193)
+xtask e2e: 1 suite(s), 5 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+== image_effects_operations
+    Finished `e2e` profile [optimized] target(s) in 12.50s
+     Running tests/e2e/image_effects_operations.rs (target/e2e/build/sharex-desktop/71b057689874454d/out/image_effects_operations-71b057689874454d)
+xtask e2e: 1 suite(s), 5 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+== cov_d_image_effects
+    Finished `e2e` profile [optimized] target(s) in 3.67s
+     Running tests/e2e/cov_d_image_effects.rs (target/e2e/build/sharex-desktop/b90fc1aaa3d4cbf1/out/cov_d_image_effects-b90fc1aaa3d4cbf1)
+xtask e2e: 1 suite(s), 10 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated

@@ -239,6 +239,74 @@ fn footer_depends_on_the_mode() {
     }
 }
 
+/// The rectangle of the widget with this id.
+fn rect_of(h: &Harness<'_, Rig>, id: &str) -> egui::Rect {
+    h.get_by(|n| n.author_id() == Some(id)).rect()
+}
+
+/// Covers: [UI-F-12-01][S-FX-01] the bottom bar of a tool window has the seven buttons of the old window in its order: Open
+/// image, Load from clipboard, Package preset, Image effects page on the left, then (after the spacer) Save image, Upload image
+/// and Close on the right; the picture buttons are 28 px high with a glyph, Close is the plain 34 px one
+/// Spec: `$TS image-effects-window.tsx:360-380` (`footer`: `renderToolActions("load")`, Package, Page, `spacer`,
+/// `renderToolActions("output")`, Close). Plan A9 said the four picture buttons were missing: they are drawn in a tool window
+/// (`isTool`), the old picture had them too; the Rust picture was taken with the Add menu open.
+#[test]
+fn the_bottom_bar_has_the_seven_buttons_in_the_old_order() {
+    let h = harness(Rig::new(true));
+    // The ids, left to right as the old window draws them
+    let order = [
+        "s-fx-open-image",
+        "s-fx-clipboard",
+        "s-fx-package",
+        "s-fx-page",
+        "s-fx-save",
+        "s-fx-upload",
+        "s-fx-close",
+    ];
+    // Each button is right of the one before it, on the same row
+    for pair in order.windows(2) {
+        let (a, b) = (rect_of(&h, pair[0]), rect_of(&h, pair[1]));
+        assert!(a.max.x <= b.min.x + 0.5, "{} is not left of {}", pair[0], pair[1]);
+        assert!(
+            (a.center().y - b.center().y).abs() < 1.5,
+            "{} and {} are on different rows",
+            pair[0],
+            pair[1]
+        );
+    }
+    // The spacer pushes the output group to the right edge: a wide gap after the page button, none inside the groups
+    let gap = rect_of(&h, "s-fx-save").min.x - rect_of(&h, "s-fx-page").max.x;
+    assert!(gap > 100.0, "gap between the groups {gap}");
+    let inner = rect_of(&h, "s-fx-clipboard").min.x - rect_of(&h, "s-fx-open-image").max.x;
+    assert!(inner < 20.0, "gap inside the left group {inner}");
+    // The picture buttons are small (28 px), Close is the plain control height (34 px)
+    for id in &order[..6] {
+        assert!(
+            (rect_of(&h, id).height() - 28.0).abs() < 0.5,
+            "{id} height {}",
+            rect_of(&h, id).height()
+        );
+    }
+    assert!(
+        (rect_of(&h, "s-fx-close").height() - 34.0).abs() < 0.5,
+        "close height"
+    );
+    // The words of the actions whose function is the same in the old window
+    assert!(has_label(&h, "s-fx-package", "Package preset…"));
+    assert!(has_label(&h, "s-fx-page", "Image effects page…"));
+    assert!(has_label(&h, "s-fx-save", "Save image…"));
+    assert!(has_label(&h, "s-fx-upload", "Upload image"));
+}
+
+/// Whether the widget with this id reads `want`.
+fn has_label(h: &Harness<'_, Rig>, id: &str, want: &str) -> bool {
+    h.get_by(|n| n.author_id() == Some(id))
+        .accesskit_node()
+        .label()
+        .as_deref()
+        == Some(want)
+}
+
 /// Covers: [F-FX-04][S-FX-01] upload runs the result as an image task, save-as starts at the last saved file
 #[test]
 fn upload_and_save_use_the_result() {

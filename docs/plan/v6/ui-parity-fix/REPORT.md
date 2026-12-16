@@ -916,6 +916,21 @@ the `Task` row and the `Override actions` card are present (`evidence/s-set-02-a
 - Real window: `editor_start_and_dialogs` 21 results (20 pass, 1 ignored as before), `editor_start` 3, `cov_e_editor_panels` 11, all pass; `layout_parity s_ed_02` captures the element; parity `size ok, layout close` both themes (`logs/F-11-parity-11.txt`).
 - NOT VERIFIED / open: `visual_editor` (Rust-vs-Rust baselines, 8 cases) was red on 2026-12-14 and still is (`logs/F-11-visual-editor-12.txt`); the baselines are not updated per the owner's rule, so they need a decision at S-13. Recent rows have no old picture with files (the old picture shows the empty list only): list rows are NOT VERIFIED visually.
 
+### F-12 · Effects window bottom bar (A9; `s-fx-01`)
+
+**Step 1 (prove it is missing, per the plan)**: the plan said the four picture buttons were perhaps hidden by the open Add menu. The kittest of a tool window listed all seven ids (`footer_depends_on_the_mode`, already green): the buttons existed. What was wrong was the bar itself, measured in the real window (`evidence/s-fx-01.dark.jpg`, before: 1080 px wide capture, buttons in the order Open image, Copy to clipboard, Save, Upload, Package…, Help page, Close, all 34 px high, no glyphs, no spacer, no band colour).
+
+**Spec**: `$TS image-effects-window.tsx:360-380` and `.footer` (`sharex-design.html:444`): `padding 12px 16px; gap 8px; border-top; panel colour`; left group Open image…, Load from clipboard, Package preset…, Image effects page…; spacer; Save image…, Upload image (small buttons, 28 px, with glyphs `folder-open`, `clipboard-paste`, `package`, `external-link`, `save`, `cloud-upload`) and the plain Close.
+
+| id | red | green |
+|---|---|---|
+| UI-F-12-01 the seven buttons are in the old order on one row, the right group sits at the edge after a spacer (gap > 100, inside the left group < 20), picture buttons 28 px, Close 34 px, same labels for the four same-function buttons | `s-fx-page is not left of s-fx-save` (`logs/F-12-red-01.txt`) | `logs/F-12-green-02.txt` (10 passed) |
+
+- Break-its (`logs/F-12-breakit-04.txt`): right group laid left to right → `s-fx-save is not left of s-fx-upload`; picture buttons at 34 px → `s-fx-open-image height 34`; Package and Page swapped → `s-fx-package is not left of s-fx-page`. File restored (diff against the scratchpad copy empty), suite green again.
+- Real window: `layout_parity s_fx_01` captured at 1180×760 (before 1080×760); parity `size ok, layout differs` both themes (`logs/F-12-parity-03.txt`; the remaining differences are the column layout of presets / effects / options / preview = S-09, not the footer). Suites `image_effects_window` 3, `image_effects_window_cases` 5, `image_effects_operations` 5, `cov_d_image_effects` 10: all pass (`logs/F-12-e2e-05.txt`).
+- Labels changed to the `$TS` words where the function is the same (D2): *Package preset…*, *Image effects page…*, *Save image…*, *Upload image*.
+- **OPEN — owner decision (D10)**: the old *Open image…* and *Load from clipboard* take a new SOURCE picture into the window (`useSource`); the Rust *Open image* opens the finished result in the editor and *Copy to clipboard* copies the result. The functions differ, so I did not relabel them (a "Load from clipboard" label over a copy action would lie) and I did not invent the load behaviour (not in F-12). Needed: either port `useSource` (two new actions) or label the difference.
+
 ## Final runs of this stretch (after K-1..K-6, S-01)
 
 **E2E, `cargo xtask e2e --suite layout_parity`** (`logs/final-e2e-layout-parity-01.txt`): `105 passed; 1 failed` in 602 s. The failure was mine: `every_opened_id_is_an_electron_state` said

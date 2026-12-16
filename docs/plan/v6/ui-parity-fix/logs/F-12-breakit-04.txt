@@ -1,0 +1,21 @@
+== break 1: right group not pushed to the edge
+thread 'the_bottom_bar_has_the_seven_buttons_in_the_old_order' (2812228) panicked at features/domain/effects/tests/ui_states.rs:269:9:
+s-fx-save is not left of s-fx-upload
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.02s
+
+== break 2: picture buttons 34 px instead of 28 px
+thread 'the_bottom_bar_has_the_seven_buttons_in_the_old_order' (2812715) panicked at features/domain/effects/tests/ui_states.rs:284:9:
+s-fx-open-image height 34
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.02s
+
+== break 3: Package and Page swapped
+thread 'the_bottom_bar_has_the_seven_buttons_in_the_old_order' (2813963) panicked at features/domain/effects/tests/ui_states.rs:269:9:
+s-fx-package is not left of s-fx-page
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.02s
+
