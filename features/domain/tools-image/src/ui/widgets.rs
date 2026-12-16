@@ -1,16 +1,16 @@
 //! Shared drawing helpers of the image-tool windows. Every helper is one widget; what to show is decided in the models
 //! (convention §8). Actions come back through `out` so a frame applies them after drawing.
 
-use egui::{RichText, TextureHandle, Ui, Vec2};
+use egui::{Color32, RichText, TextureHandle, Ui, Vec2};
 use sx_kernel::i18n::I18n;
 use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::theme::generated::{H_MD, H_SM};
 use sx_ui_kit::widgets::{
-    ButtonSpec, ButtonVariant, IconButtonSpec, SegmentSpec, SelectOption, SelectSpec, TextAreaSpec,
-    TextFieldSpec, TextKind, ToggleKind, button, button_wide, icon_button_sized, segmented_choice, select,
-    text_area, text_field, text_field_mono, toggle,
+    ButtonSpec, ButtonVariant, ColorInputSpec, IconButtonSpec, SegmentSpec, SelectOption, SelectSpec,
+    TextAreaSpec, TextFieldSpec, TextKind, ToggleKind, button, button_wide, color_input, icon_button_sized,
+    measure_button_ex, segmented_choice, select, text_area, text_field, text_field_mono, toggle,
 };
 
 /// The theme and the translations a window is drawn with.
@@ -320,29 +320,37 @@ pub fn render_radio<A>(
     }
 }
 
-/// Secondary text of 12 px (`.small.muted`), wrapping, with a stable id.
+/// Secondary text of 12 px (`.small.muted`), wrapping, with a stable id. No words, no height (the old empty `div`).
 pub fn render_muted(ui: &mut Ui, look: &Look<'_>, id: &str, text: &str) {
     let ink = look.theme.palette().text_secondary;
-    let label = ui.add(egui::Label::new(RichText::new(text).size(12.0).color(ink)).wrap());
-    a11y::annotate(ui.ctx(), &label, id);
-    a11y::set_label(ui.ctx(), &label, text);
+    let words = RichText::new(text).size(12.0).color(ink);
+    render_line(ui, id, text, egui::Label::new(words).wrap());
 }
 
-/// A secondary path line in the fixed-width font (`.mono.small.muted`), cut short when too long.
+/// Draws `label`, or nothing of no height when `text` is empty, and names the node.
+fn render_line(ui: &mut Ui, id: &str, text: &str, label: egui::Label) {
+    // An empty line keeps its node for the tests and takes no room
+    let line = match text.is_empty() {
+        true => ui.allocate_response(Vec2::new(ui.available_width(), 0.0), egui::Sense::hover()),
+        false => ui.add(label),
+    };
+    a11y::annotate(ui.ctx(), &line, id);
+    a11y::set_label(ui.ctx(), &line, text);
+}
+
+/// A secondary path line in the fixed-width font (`.mono.small.muted`), cut short when too long; no height without a path.
 pub fn render_path(ui: &mut Ui, look: &Look<'_>, id: &str, text: &str) {
-    // One line, cut with an ellipsis when too long
     let ink = look.theme.palette().text_secondary;
     let words = RichText::new(text).monospace().size(12.0).color(ink);
-    let label = ui.add(egui::Label::new(words).truncate());
-    a11y::annotate(ui.ctx(), &label, id);
-    a11y::set_label(ui.ctx(), &label, text);
+    // One line, cut with an ellipsis when too long
+    render_line(ui, id, text, egui::Label::new(words).truncate());
 }
 
 /// What a push button with a glyph looks like.
 #[derive(Clone, Copy, Debug)]
 pub struct Push {
-    /// The glyph before the words.
-    pub icon: Icon,
+    /// The glyph before the words, when the old button has one.
+    pub icon: Option<Icon>,
     /// The accent fill (`.btn.primary`).
     pub primary: bool,
     /// Whether it reacts.
@@ -353,7 +361,7 @@ pub struct Push {
     pub width: f32,
 }
 
-/// A button with a glyph that reports `action` when clicked.
+/// A button that reports `action` when clicked.
 pub fn render_push<A>(
     ui: &mut Ui,
     look: &Look<'_>,
@@ -363,19 +371,30 @@ pub fn render_push<A>(
     action: A,
 ) {
     let label = look.i18n.tr(key);
-    let spec = ButtonSpec {
+    let spec = get_push_spec(id, &label, push);
+    // A click reports the action
+    if button_wide(ui, look.theme, &spec, push.width).clicked() {
+        out.push(action);
+    }
+}
+
+/// How wide the button of `push` is when it hugs its words.
+pub fn measure_push(ui: &Ui, look: &Look<'_>, (id, key): (&str, &str), push: Push) -> f32 {
+    let label = look.i18n.tr(key);
+    measure_button_ex(ui, &get_push_spec(id, &label, push))
+}
+
+/// The kit button of a [`Push`].
+fn get_push_spec<'a>(id: &'a str, label: &'a str, push: Push) -> ButtonSpec<'a> {
+    ButtonSpec {
         id,
-        label: &label,
-        icon: Some(push.icon),
+        label,
+        icon: push.icon,
         hint: None,
         variant: ButtonVariant::Default,
         active: push.primary,
         enabled: push.enabled,
         height: get_button_height(push.small),
-    };
-    // A click reports the action
-    if button_wide(ui, look.theme, &spec, push.width).clicked() {
-        out.push(action);
     }
 }
 
@@ -489,4 +508,32 @@ pub fn render_mono_field<A>(
     if text_field_mono(ui, look.theme, &spec, &mut text).changed() {
         out.push(make(text));
     }
+}
+
+/// A colour control (swatch, `#rrggbb`, chevron) over the colour `shown`; reports the picked colour as `#rrggbb` through `make`.
+pub fn render_color<A>(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    out: &mut Vec<A>,
+    (id, label): (&str, &str),
+    shown: &str,
+    make: impl Fn(String) -> A,
+) {
+    // The model holds the colour as text; the control edits it as a colour
+    let mut color = Color32::from_hex(shown).unwrap_or(Color32::WHITE);
+    let spec = ColorInputSpec {
+        id,
+        label,
+        enabled: true,
+    };
+    // A new colour is reported in the model's form
+    if color_input(ui, look.theme, &spec, &mut color).changed() {
+        out.push(make(get_hex(color)));
+    }
+}
+
+/// `#rrggbb` of a picked colour.
+fn get_hex(color: Color32) -> String {
+    let [r, g, b, _] = color.to_array();
+    format!("#{r:02x}{g:02x}{b:02x}")
 }

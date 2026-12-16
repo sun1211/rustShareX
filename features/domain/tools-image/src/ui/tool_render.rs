@@ -3,15 +3,16 @@
 
 use super::tool_model::{Field, Flag, ICON_SIZES, POSITIONS, Pick, Text, ToolAction, ToolView};
 use super::widgets::{
-    Choice, Field as TextField, Look, Push, render_button, render_check, render_field, render_icon_action,
-    render_mono_field, render_muted, render_number, render_path, render_picture, render_primary, render_push,
-    render_radio, render_seg, render_select, render_slider, render_text, render_unit_number,
+    Choice, Field as TextField, Look, Push, measure_push, render_button, render_check, render_color,
+    render_field, render_icon_action, render_mono_field, render_muted, render_number, render_path,
+    render_picture, render_primary, render_push, render_radio, render_seg, render_select, render_slider,
+    render_text, render_unit_number,
 };
 use crate::tools::Tool;
-use egui::{TextureHandle, Ui, Vec2};
+use egui::{TextureHandle, Ui, Vec2, accesskit};
 use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
-use sx_ui_kit::theme::generated::RADIUS_SM;
+use sx_ui_kit::theme::generated::{H_SM, RADIUS_SM};
 use sx_ui_kit::widgets::{
     CardActionSpec, ListRow, Pane, StatusKind, TextKind, ToolPart, ToolSpec, banner, card_action,
     empty_block, flush_list_box, tool_frame, tool_row,
@@ -25,12 +26,12 @@ const NUMBER_WIDTH: f32 = 110.0;
 const PREVIEW_MIN: f32 = 120.0;
 /// The room of the note under the combined preview.
 const NOTE_ROOM: f32 = 24.0;
-/// The height of the "No preview yet" block, to centre it.
-const EMPTY_HEIGHT: f32 = 140.0;
-/// What the Browse button and its gap take of the folder row.
-const BROWSE_ROOM: f32 = 90.0;
+/// The height of the "No preview yet" block, to centre it: 32 above, the glyph 36, 8, one title line 18, 32 below.
+const EMPTY_HEIGHT: f32 = 126.0;
 /// The narrowest a folder field is drawn.
 const FIELD_MIN: f32 = 80.0;
+/// The width of a select box of middle size (`width="md"`).
+const SELECT_WIDTH: f32 = 170.0;
 
 /// Everything a window is drawn with.
 pub struct Draw<'a> {
@@ -94,7 +95,7 @@ fn render_choice(
         selected: Some(at),
         placeholder: "",
         enabled: !draw.view.busy,
-        width: 220.0,
+        width: SELECT_WIDTH,
     };
     render_select(ui, &draw.look, out, &choice, move |i| ToolAction::Pick(pick, i));
 }
@@ -148,7 +149,8 @@ fn render_slide(
     value: f64,
     field: Field,
 ) {
-    render_slider(ui, &draw.look, out, ids, (0.0, 100.0), value, move |v| {
+    let how = (0.0, 100.0);
+    render_slider(ui, &draw.look, out, ids, how, value, move |v| {
         ToolAction::Num(field, v)
     });
 }
@@ -190,7 +192,11 @@ fn render_act(
 
 /// The file list pane: the button bar, then the empty words or the rows.
 fn render_list(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
-    ui.horizontal(|ui| render_list_bar(ui, draw, out));
+    // The bar is as high as its small buttons, not as a full control
+    ui.scope(|ui| {
+        ui.spacing_mut().interact_size.y = H_SM;
+        ui.horizontal(|ui| render_list_bar(ui, draw, out));
+    });
     // An empty list says how to fill it; only a filled one has the list
     if draw.view.empty {
         render_list_empty(ui, draw);
@@ -203,7 +209,7 @@ fn render_list(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
 fn render_list_bar(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
     ui.spacing_mut().item_spacing.x = BAR_GAP;
     let add = Push {
-        icon: Icon::Plus,
+        icon: Some(Icon::Plus),
         primary: false,
         enabled: !draw.view.busy,
         small: true,
@@ -387,32 +393,33 @@ fn render_output(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
 
 /// The folder field and its Browse button.
 fn render_folder(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>, label: &str) {
-    // The field takes what the Browse button leaves
+    let browse = ("s-it-folder-browse", "it-folder-browse");
+    let push = Push {
+        icon: None,
+        primary: false,
+        enabled: !draw.view.busy,
+        small: true,
+        width: 0.0,
+    };
+    // The field takes what the button and the gap before it leave
+    let taken = measure_push(ui, &draw.look, browse, push) + ui.spacing().item_spacing.x;
     let field = TextField {
         id: "s-it-folder",
         label,
         hint: "",
         kind: TextKind::Single,
         enabled: !draw.view.busy,
-        width: (ui.available_width() - BROWSE_ROOM).max(FIELD_MIN),
+        width: (ui.available_width() - taken).max(FIELD_MIN),
     };
     let make = |v| ToolAction::Text(Text::Folder, v);
     render_mono_field(ui, &draw.look, out, &field, &draw.values.output.0, make);
-    let browse = ("s-it-folder-browse", "it-folder-browse");
-    let push = Push {
-        icon: Icon::FolderOpen,
-        primary: false,
-        enabled: !draw.view.busy,
-        small: true,
-        width: 0.0,
-    };
     render_push(ui, &draw.look, out, browse, push, ToolAction::BrowseFolder);
 }
 
 /// The tool's action, as wide as its column, and the message line under it.
 fn render_foot(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
     let push = Push {
-        icon: get_tool_icon(draw.view.tool),
+        icon: Some(get_tool_icon(draw.view.tool)),
         primary: true,
         enabled: draw.view.can_run,
         small: false,
@@ -438,46 +445,52 @@ fn get_tool_icon(tool: Tool) -> Icon {
     }
 }
 
-/// The resizer's options.
+/// The resizer card: the target size and how the picture is fitted into it.
 fn render_resizer(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    // Width, height, then the three modes
     let rs = &draw.values.rs;
-    render_num(
-        ui,
-        draw,
-        out,
-        ("s-rs-width", "it-width"),
-        (1.0, 10000.0),
-        rs.0,
-        Field::RsWidth,
-    );
-    render_num(
-        ui,
-        draw,
-        out,
-        ("s-rs-height", "it-height"),
-        (1.0, 10000.0),
-        rs.1,
-        Field::RsHeight,
-    );
-    let modes = ["Fill".to_owned(), "Fit".to_owned(), "Stretch".to_owned()];
-    render_choices(
-        ui,
-        draw,
-        out,
-        ("s-rs-mode", "it-rs-mode"),
-        &modes,
-        rs.2,
-        Pick::RsMode,
-    );
-    render_choice(
-        ui,
-        draw,
-        out,
-        ("s-rs-format", "it-rs-format"),
-        &["PNG", "JPEG"],
-        rs.3,
-        Pick::RsFormat,
-    );
+    let width = ("s-rs-width", "it-width", Field::RsWidth);
+    render_pixels(ui, draw, out, width, rs.0);
+    let height = ("s-rs-height", "it-height", Field::RsHeight);
+    render_pixels(ui, draw, out, height, rs.1);
+    let options = ["Fill", "Fit", "Stretch"]
+        .map(|name| (format!("s-rs-mode-{}", name.to_lowercase()), name.to_owned()));
+    render_labelled(ui, draw, "it-rs-mode", |ui, label| {
+        let make = |i| ToolAction::Pick(Pick::RsMode, i);
+        let group = ("s-rs-mode", label);
+        render_seg(ui, &draw.look, out, group, &options, rs.2, make);
+    });
+}
+
+/// A side length in pixels.
+fn render_pixels(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    out: &mut Vec<ToolAction>,
+    (id, key, field): (&str, &str, Field),
+    value: f64,
+) {
+    render_labelled(ui, draw, key, |ui, label| {
+        let how = ((1.0, 10000.0), Some("px"), NUMBER_WIDTH);
+        let make = |v| ToolAction::Num(field, v);
+        render_unit_number(ui, &draw.look, out, (id, label), how, value, make);
+    });
+}
+
+/// The output format above the name template; JPEG adds its quality and background.
+fn render_resizer_output(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    render_labelled(ui, draw, "it-rs-format", |ui, _| {
+        let at = draw.values.rs.3;
+        render_choice(
+            ui,
+            draw,
+            out,
+            ("s-rs-format", "it-rs-format"),
+            &["PNG", "JPEG"],
+            at,
+            Pick::RsFormat,
+        );
+    });
     // The JPEG options appear with the JPEG format
     if draw.view.show_jpeg {
         render_resizer_jpeg(ui, draw, out);
@@ -486,23 +499,20 @@ fn render_resizer(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
 
 /// The resizer's JPEG quality and background.
 fn render_resizer_jpeg(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
-    render_text(ui, &draw.look, "s-rs-jpeg", &draw.look.i18n.tr("it-rs-quality"));
-    render_slide(
-        ui,
-        draw,
-        out,
-        ("s-rs-quality", "it-rs-quality"),
-        draw.values.rs.4,
-        Field::RsQuality,
-    );
-    render_line(
-        ui,
-        draw,
-        out,
-        ("s-rs-background", "it-background"),
-        &draw.view.background,
-        Text::Background,
-    );
+    // The quality row carries the group id the tests look for, then the background colour
+    let quality = draw.look.i18n.tr("it-rs-quality");
+    ui.vertical(|ui| {
+        a11y::describe_ui(ui, accesskit::Role::Group, &quality, "s-rs-jpeg");
+        render_labelled(ui, draw, "it-rs-quality", |ui, _| {
+            let ids = ("s-rs-quality", "it-rs-quality");
+            render_slide(ui, draw, out, ids, draw.values.rs.4, Field::RsQuality);
+        });
+    });
+    render_labelled(ui, draw, "it-background", |ui, label| {
+        let make = |v| ToolAction::Text(Text::Background, v);
+        let ids = ("s-rs-background", label);
+        render_color(ui, &draw.look, out, ids, &draw.view.background, make);
+    });
 }
 
 /// The thumbnailer's options.
@@ -960,10 +970,19 @@ fn render_output_card(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
         &head,
         |_| {},
         |ui| {
+            render_output_extra(ui, draw, out);
             render_output(ui, draw, out);
             render_foot(ui, draw, out);
         },
     );
+}
+
+/// The rows of the output card before the name template (only the resizer has its format there).
+fn render_output_extra(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    // One tool adds rows
+    if draw.view.tool == Tool::Resizer {
+        render_resizer_output(ui, draw, out);
+    }
 }
 
 /// A window with a file list: the list, the preview and the options pane.

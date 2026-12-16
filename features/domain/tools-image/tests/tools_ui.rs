@@ -814,6 +814,12 @@ fn combiner_shows_the_old_labels_in_order() {
     old_labels_are_in_order(&[Tool::Combiner]);
 }
 
+/// Covers: [UI-S-10-01] the resizer shows the old card titles, field labels and buttons, in the old order (s-tool-03)
+#[test]
+fn resizer_shows_the_old_labels_in_order() {
+    old_labels_are_in_order(&[Tool::Resizer]);
+}
+
 /// Covers: [UI-S-10-01] the combiner says how many pictures its preview put together (s-tool-01, `combiner.previewing`)
 #[test]
 fn combiner_says_how_many_pictures_it_previews() {

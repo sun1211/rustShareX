@@ -947,7 +947,8 @@ pub fn empty_block(
                 ui.label(
                     egui::RichText::new(title)
                         .font(crate::fonts::font(14.0, 600))
-                        .color(p.text),
+                        .color(p.text)
+                        .line_height(Some(EMPTY_TITLE_LINE)),
                 );
                 render_empty_hint(ui, p.text_secondary, description);
             },
@@ -963,6 +964,8 @@ const EMPTY_PAD: f32 = 32.0;
 const EMPTY_SIDE: f32 = 16.0;
 /// The side of an empty block's glyph.
 const EMPTY_GLYPH: f32 = 36.0;
+/// The line height of its title (the body line, `.empty .t`).
+const EMPTY_TITLE_LINE: f32 = 18.0;
 /// The widest an empty block's hint runs before it wraps.
 const EMPTY_HINT_WIDTH: f32 = 360.0;
 
