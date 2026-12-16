@@ -628,14 +628,35 @@ fn open_error_window(s: &mut Session) -> Result<Shot, String> {
     Ok(Shot::window("dialog"))
 }
 
-/// The actions strip with the two entries of `$TS` S-SHELL-09 (`[RectangleRegion, PrintScreen]`).
+/// The actions strip with the list the old driver set for S-SHELL-09 (`[RectangleRegion, PrintScreen, None]`, `driver/states.py`).
 fn open_actions_strip(s: &mut Session) -> Result<Shot, String> {
-    // The list is set before the strip opens, so it is drawn with these two entries
+    // The list is set before the strip opens, so it is drawn with these entries and the trailing separator
     sx_e2e_client::service_hosts::set_application(
         &mut s.client,
-        &[("ActionsToolbarList", json!(["RectangleRegion", "PrintScreen"]))],
+        &[(
+            "ActionsToolbarList",
+            json!(["RectangleRegion", "PrintScreen", "None"]),
+        )],
     )?;
     open_job(s, "ToggleActionsToolbar", "actions-toolbar")
+}
+
+/// The toolbar editor (`$TS` S-SHELL-10): the strip of `open_actions_strip`, its handle right-clicked, Edit picked (the old driver's path).
+fn open_actions_editor(s: &mut Session) -> Result<Shot, String> {
+    open_actions_strip(s)?;
+    wait_id(s, "actions-toolbar", "s-at-handle")?;
+    // The handle's menu opens on a right click at the middle of the handle
+    let tree = s.client.inspect("actions-toolbar")?;
+    let (x, y) = sx_e2e_client::main_window::center_of(&tree, "s-at-handle")?;
+    s.client.call(
+        "ui.click",
+        json!({ "x": x, "y": y, "button": "right", "viewport": "actions-toolbar" }),
+    )?;
+    wait_id(s, "actions-toolbar", "s-at-edit")?;
+    click_in(s, "actions-toolbar", "s-at-edit")?;
+    wait_id(s, "actions-toolbar-editor", "s-te-list")?;
+    wait_drawn(s, "actions-toolbar-editor")?;
+    Ok(Shot::window("actions-toolbar-editor"))
 }
 
 /// The effects window as `$TS` S-FX-01: a preset named Visual holding one Canvas effect, the effect selected so its options
@@ -1035,6 +1056,7 @@ states! {
     (s_com_05, "s-com-05", Plain, open_select_dialog),
     (s_com_08, "s-com-08", Update, open_update_question),
     (s_shell_09, "s-shell-09", Plain, open_actions_strip),
+    (s_shell_10, "s-shell-10", Plain, open_actions_editor),
     (s_set_01, "s-set-01", Plain, |s| open_application_page(s, "general")),
     (s_set_01_advanced, "s-set-01-advanced", Plain, |s| open_application_page(s, "advanced")),
     (s_set_01_checklist, "s-set-01-checklist", Plain, |s| open_application_page(s, "checklist")),

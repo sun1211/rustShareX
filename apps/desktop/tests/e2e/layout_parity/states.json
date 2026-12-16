@@ -764,8 +764,8 @@
     "id": "s-shell-10",
     "kind": "actions-toolbar-editor",
     "ts_open": "Right-click the strip handle > Edit: the toolbar editor of a fixed list.",
-    "capture": false,
-    "rust_open": "right-click the strip handle > Edit; opener not written"
+    "capture": true,
+    "rust_open": "`ActionsToolbarList` = [RectangleRegion, PrintScreen, None], `jobs.run ToggleActionsToolbar`, right-click the handle, Edit (`open_actions_editor`)"
   },
   {
     "id": "s-shell-11",

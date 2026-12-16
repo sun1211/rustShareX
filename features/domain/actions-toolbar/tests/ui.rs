@@ -229,6 +229,66 @@ fn the_strip_shows_the_handle_the_jobs_and_a_separator_and_a_click_runs_the_job(
     assert_eq!(fake.calls(), vec!["run FileUpload".to_owned()]);
 }
 
+/// The rectangle of the node with author id `id`, measured from the corner of the window (the harness insets the ui by 8).
+fn rect_of<S>(h: &Harness<'_, S>, id: &str) -> egui::Rect {
+    h.get_by(|n| n.author_id() == Some(id))
+        .rect()
+        .translate(vec2(-8.0, -8.0))
+}
+
+/// Covers: [UI-S-03-07][S-SHELL-09] the strip of the old picture `s-shell-09` (205 x 54 for a region, a screen and a separator): the pill is
+/// 4 px inside the window with 1 px of border and 4 px of padding, so the handle (91 x 36) starts at (9, 9); then its divider cell (9 wide),
+/// and 36 px buttons, each 2 px after the part before; the window the controller asks for is 205 wide, 2 px less than the pill needs (the old
+/// window cuts the pill's right border the same way).
+#[test]
+fn the_strip_is_a_pill_inside_the_window_and_the_window_is_as_wide_as_the_pill() {
+    let (hub, _fake) = make();
+    let mut h = Harness::builder()
+        .with_size(vec2(205.0 + 16.0, 54.0 + 16.0))
+        .build_ui_state(
+            |ui, s: &mut StripState| {
+                let theme = theme(ui);
+                run_strip_frame(ui, s, &theme, &i18n());
+            },
+            StripState::new(Arc::clone(&hub)),
+        );
+    h.run();
+    // 1. The handle: 91 x 36 at (9, 9); its divider cell follows 2 px later
+    let handle = rect_of(&h, "s-at-handle");
+    let rule = rect_of(&h, "s-at-handle-rule");
+    assert_eq!(
+        (handle.min.x, handle.min.y, handle.width(), handle.height()),
+        (9.0, 9.0, 91.0, 36.0),
+        "{handle:?}"
+    );
+    assert_eq!((rule.min.x, rule.width()), (handle.max.x + 2.0, 9.0), "{rule:?}");
+    // 2. The first job: a 36 px square 2 px after the divider cell; the separator is a 9 px cell, the next job 36 px
+    let first = rect_of(&h, "s-at-job-RectangleRegion");
+    let separator = rect_of(&h, "s-at-separator-1");
+    let last = rect_of(&h, "s-at-job-FileUpload");
+    assert_eq!(
+        (first.min.x, first.width(), first.height()),
+        (rule.max.x + 2.0, 36.0, 36.0),
+        "{first:?}"
+    );
+    assert_eq!(
+        (separator.min.x, separator.width()),
+        (first.max.x + 2.0, 9.0),
+        "{separator:?}"
+    );
+    assert_eq!(
+        (last.min.x, last.width()),
+        (separator.max.x + 2.0, 36.0),
+        "{last:?}"
+    );
+    // 3. The pill ends 4 px of padding, 1 px of border and 4 px of window after the last button: 207; the window is 205
+    assert_eq!(f64::from(last.max.x) + 9.0, 207.0);
+    assert_eq!(
+        sx_feature_actions_toolbar::controller::toolbar_width(&hub.strip_state().list),
+        205.0
+    );
+}
+
 /// Covers: [FS-19-05] the handle's menu has Close, the three flags and Edit; a change event redraws the strip
 #[test]
 fn the_handle_menu_reaches_the_host_and_a_pushed_state_redraws_the_strip() {
@@ -291,6 +351,63 @@ fn dropping_files_shows_the_hint_and_uploads_them() {
     h.run();
     assert_eq!(fake.calls(), vec!["drop /a.png,/b.png".to_owned()]);
     assert!(!has(&h, "s-at-drop"));
+}
+
+/// Covers: [UI-S-03-07][S-SHELL-10] the editor of the old picture `s-shell-10` (620 x 570): a 49 px toolbar band (the 28 px Add and Remove buttons
+/// 10 px from the left edge and 4 px apart, then two 36 px arrow buttons), 16 px of padding, and a list card (588 wide, from y = 65 to the bottom
+/// padding) whose 34 px rows touch its border; a separator is a row of its own.
+#[test]
+fn the_editor_is_a_toolbar_band_over_a_list_card_with_flush_rows() {
+    let (hub, _fake) = make();
+    let mut h = Harness::builder()
+        .with_size(vec2(620.0 + 16.0, 570.0 + 16.0))
+        .build_ui_state(
+            |ui, s: &mut EditorState| {
+                let theme = theme(ui);
+                run_editor_frame(ui, s, &theme, &i18n());
+            },
+            EditorState::new(Arc::clone(&hub)),
+        );
+    h.run();
+    // 1. The buttons: Add and Remove are 28 px high at y = 10, 10 px from the left and 4 px apart; the arrows are 36 px squares after them
+    let add = rect_of(&h, "s-te-add");
+    let remove = rect_of(&h, "s-te-remove");
+    let up = rect_of(&h, "s-te-up");
+    let down = rect_of(&h, "s-te-down");
+    assert_eq!(
+        (add.min.x, add.min.y, add.height()),
+        (10.0, 10.0, 28.0),
+        "{add:?}"
+    );
+    assert_eq!(
+        (remove.min.x, remove.min.y, remove.height()),
+        (add.max.x + 4.0, 10.0, 28.0),
+        "{remove:?}"
+    );
+    assert_eq!(
+        (up.min.x, up.min.y, up.width(), up.height()),
+        (remove.max.x + 4.0, 6.0, 36.0, 36.0),
+        "{up:?}"
+    );
+    assert_eq!((down.min.x, down.width()), (up.max.x + 4.0, 36.0), "{down:?}");
+    // 2. The rows: 34 px high, as wide as the card inside its border, one under the other from y = 66, the card 16 px from the window's sides
+    let rows: Vec<egui::Rect> = (0..3).map(|i| rect_of(&h, &format!("s-te-row-{i}"))).collect();
+    // Every row has the same x, width and height, and is a row lower than the one before
+    for (i, row) in rows.iter().enumerate() {
+        assert_eq!(
+            (row.min.x, row.width(), row.height()),
+            (17.0, 586.0, 34.0),
+            "row {i}: {row:?}"
+        );
+        assert_eq!(row.min.y, 66.0 + 34.0 * i as f32, "row {i}: {row:?}");
+    }
+    // 3. The card: its border at x = 16 and y = 65 and its bottom 16 px above the window's edge, so it reaches y = 554
+    let card = rect_of(&h, "s-te-list");
+    assert_eq!(
+        (card.min.x, card.min.y, card.max.x, card.max.y),
+        (16.0, 65.0, 604.0, 554.0),
+        "{card:?}"
+    );
 }
 
 /// Covers: [FS-19-05] adds from the menu after the selection, moves, removes, and Delete removes; every edit is saved

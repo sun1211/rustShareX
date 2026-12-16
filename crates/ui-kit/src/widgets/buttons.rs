@@ -7,7 +7,7 @@ use super::surfaces::kbd;
 use crate::a11y;
 use crate::icons::Icon;
 use crate::theme::Theme;
-use crate::theme::generated::{H_LG, H_SM, ICON_MD, SPACE_4, SPACE_6, SPACE_8, SPACE_10};
+use crate::theme::generated::{H_LG, H_SM, ICON_MD, ICON_SM, SPACE_4, SPACE_6, SPACE_8, SPACE_10};
 use egui::{
     Color32, Label, Pos2, Rect, Response, RichText, Stroke, StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo,
     accesskit,
@@ -346,15 +346,32 @@ fn render_big_label(ui: &mut Ui, at: Pos2, room: f32, (text, height): (RichText,
 
 /// A button whose icon follows the label (`Get started →`): the same look as [`button_ex`], the icon on the right.
 pub fn button_trailing(ui: &mut Ui, theme: &Theme, spec: &ButtonSpec<'_>, icon: Icon) -> Response {
+    render_button_trailing(ui, theme, spec, (icon, ICON_MD))
+}
+
+/// A button that opens a menu (`+ Add… ⌄`): the glyph of the spec before the label and a 14 px chevron after it.
+pub fn menu_button(ui: &mut Ui, theme: &Theme, spec: &ButtonSpec<'_>) -> Response {
+    render_button_trailing(ui, theme, spec, (Icon::ChevronDown, ICON_SM))
+}
+
+/// Draws a button with the glyph of the spec (if any) before the label and `trailing` (an icon and its size) after it.
+fn render_button_trailing(
+    ui: &mut Ui,
+    theme: &Theme,
+    spec: &ButtonSpec<'_>,
+    (icon, icon_size): (Icon, f32),
+) -> Response {
     let (font, pad, gap) = get_metrics(spec.height);
     let label = ui.painter().layout_no_wrap(
         spec.label.to_owned(),
         crate::fonts::font(font, 500),
         Color32::PLACEHOLDER,
     );
-    // Padding and border, the label, the gap, then the icon
+    // Padding and border, the glyph and its gap when there is one, the label, the gap, then the icon
     let edge = pad + BORDER;
-    let width = edge + label.size().x + gap + ICON_MD + edge;
+    // A leading glyph takes its own slot and the gap after it
+    let lead = if spec.icon.is_some() { ICON_MD + gap } else { 0.0 };
+    let width = edge + lead + label.size().x + gap + icon_size + edge;
     let (rect, response) =
         ui.allocate_exact_size(Vec2::new(width, spec.height), look::get_sense(spec.enabled));
     response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Button, spec.enabled, spec.label));
@@ -372,18 +389,28 @@ pub fn button_trailing(ui: &mut Ui, theme: &Theme, spec: &ButtonSpec<'_>, icon: 
         StrokeKind::Inside,
     );
     let middle = rect.center().y;
-    // The label first, then the icon after it
+    // The leading glyph, the label, then the icon after it
     let label_width = label.size().x;
+    spec.icon.iter().for_each(|lead_icon| {
+        let glyph = Rect::from_center_size(
+            Pos2::new(rect.left() + edge + ICON_MD / 2.0, middle),
+            Vec2::splat(ICON_MD),
+        );
+        lead_icon.image(ICON_MD).tint(look.text).paint_at(ui, glyph);
+    });
     ui.painter().galley(
-        Pos2::new(rect.left() + edge, middle - label.size().y / 2.0),
+        Pos2::new(rect.left() + edge + lead, middle - label.size().y / 2.0),
         label,
         look.text,
     );
     let glyph = Rect::from_center_size(
-        Pos2::new(rect.left() + edge + label_width + gap + ICON_MD / 2.0, middle),
-        Vec2::splat(ICON_MD),
+        Pos2::new(
+            rect.left() + edge + lead + label_width + gap + icon_size / 2.0,
+            middle,
+        ),
+        Vec2::splat(icon_size),
     );
-    icon.image(ICON_MD).tint(look.text).paint_at(ui, glyph);
+    icon.image(icon_size).tint(look.text).paint_at(ui, glyph);
     ui.painter().rect_stroke(
         rect.expand(2.0),
         look::get_radius(),

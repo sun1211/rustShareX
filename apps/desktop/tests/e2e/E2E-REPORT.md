@@ -1537,18 +1537,18 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| c01 c02 a click on a button runs its job the separator entry draws a divider | S-SHELL-09 | Button runs its job; divider. Ignored: toolbar not built (R9-07) | pass | not run | not run | 2026-12-14 |
+| c01 c02 a click on a button runs its job the separator entry draws a divider | S-SHELL-09 | Button runs its job; divider. Ignored: toolbar not built (R9-07) | pass | not run | not run | 2026-12-16 |
 | c01 text dropped on the window is uploaded as text | S-SHELL-11 | BLOCKED: waits for R7-13 (drop window) | not run | not run | not run | |
 | c02 an empty drop uploads nothing | S-SHELL-11 | BLOCKED: waits for R7-13 (drop window) | not run | not run | not run | |
-| c02 c03 c04 c05 c06 add creates a named item move reorders remove deletes reset restores the defaults | S-SHELL-13 | Item add/move/remove/reset. Ignored: editor not built (R9-07) | pass | not run | not run | 2026-12-14 |
-| c02 move down reorders and saves the list at once the strip follows | S-SHELL-10 | Move down saves at once. Ignored: toolbar editor not built (R9-07) | pass | not run | not run | 2026-12-14 |
-| c03 c04 add offers every job in a menu and inserts the chosen one after the selection remove and delete take rows out | S-SHELL-10 | Add menu, insert, remove, delete. Ignored: toolbar editor not built (R9-07) | pass | not run | not run | 2026-12-14 |
-| c03 the context menu has the lock stay on top run at start up edit and close entries | S-SHELL-09 | Context menu entries. Ignored: toolbar not built (R9-07) | pass | not run | not run | 2026-12-14 |
+| c02 c03 c04 c05 c06 add creates a named item move reorders remove deletes reset restores the defaults | S-SHELL-13 | Item add/move/remove/reset. Ignored: editor not built (R9-07) | pass | not run | not run | 2026-12-16 |
+| c02 move down reorders and saves the list at once the strip follows | S-SHELL-10 | Move down saves at once. Ignored: toolbar editor not built (R9-07) | pass | not run | not run | 2026-12-16 |
+| c03 c04 add offers every job in a menu and inserts the chosen one after the selection remove and delete take rows out | S-SHELL-10 | Add menu, insert, remove, delete. Ignored: toolbar editor not built (R9-07) | pass | not run | not run | 2026-12-16 |
+| c03 the context menu has the lock stay on top run at start up edit and close entries | S-SHELL-09 | Context menu entries. Ignored: toolbar not built (R9-07) | pass | not run | not run | 2026-12-16 |
 | c05 close closes the editor window | S-SHELL-10 | Close closes the editor. Ignored: toolbar editor not built (R9-07) | not run | not run | not run | |
-| c07 the item dialog s cancel adds nothing | S-SHELL-13 | Cancel adds nothing. Ignored: editor not built (R9-07) | pass | not run | not run | 2026-12-14 |
-| o1 c01 c02 lists the presets as buttons plus continue and cancel continue keeps the configured flags | S-SHELL-12 | o1/c01/c02: the menu opens with preset buttons, Continue and Cancel; Continue runs the configured flags (the file is saved); the window root id `s-shell-12` is not published by any dialog window: not verified | pass | not run | not run | 2026-12-14 |
-| o1 c01 c06 lists the quick tasks reset asks first and cancel keeps the list | S-SHELL-13 | Reset asks first. Ignored: editor not built (R9-07) | pass | not run | not run | 2026-12-14 |
-| o1 c01 lists one row per entry move up and move down are enabled only where they can act | S-SHELL-10 | Row per entry, move buttons enabled where they can act. Ignored: toolbar editor not built (R9-07) | pass | not run | not run | 2026-12-14 |
+| c07 the item dialog s cancel adds nothing | S-SHELL-13 | Cancel adds nothing. Ignored: editor not built (R9-07) | pass | not run | not run | 2026-12-16 |
+| o1 c01 c02 lists the presets as buttons plus continue and cancel continue keeps the configured flags | S-SHELL-12 | o1/c01/c02: the menu opens with preset buttons, Continue and Cancel; Continue runs the configured flags (the file is saved); the window root id `s-shell-12` is not published by any dialog window: not verified | pass | not run | not run | 2026-12-16 |
+| o1 c01 c06 lists the quick tasks reset asks first and cancel keeps the list | S-SHELL-13 | Reset asks first. Ignored: editor not built (R9-07) | pass | not run | not run | 2026-12-16 |
+| o1 c01 lists one row per entry move up and move down are enabled only where they can act | S-SHELL-10 | Row per entry, move buttons enabled where they can act. Ignored: toolbar editor not built (R9-07) | pass | not run | not run | 2026-12-16 |
 
 ## shell-toast  (Rust: apps/desktop/tests/e2e/shell_toast.rs · card R5-19 · $TS: apps/desktop/e2e/shell-toast.test.ts)
 

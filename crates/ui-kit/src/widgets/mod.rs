@@ -42,12 +42,15 @@ mod surfaces;
 mod surfaces_cards;
 mod toolbar_dialog;
 
-pub use buttons::{BigButtonSpec, ButtonSpec, big_button, button_ex, button_trailing, measure_button_ex};
+pub use buttons::{
+    BigButtonSpec, ButtonSpec, big_button, button_ex, button_trailing, measure_button_ex, menu_button,
+};
 pub use canvas::{CHECKER_CELL, ImageCanvasOut, ImageCanvasSpec, checker_cells, image_canvas};
 pub use card_action::{CardActionSpec, card_action};
 pub use collections::{
-    ListBoxOut, ListItem, MenuEntry, MenuItem, MenuKind, SettingsNavSpec, TabSpec, ToolbarItem, context_menu,
-    list_box, list_box_opening, menu_list, settings_navigation, tabs, toolbar, tree, virtual_list,
+    ListBoxOut, ListItem, ListRow, MenuEntry, MenuItem, MenuKind, SettingsNavSpec, TabSpec, ToolbarItem,
+    context_menu, flush_list_box, list_box, list_box_opening, menu_list, settings_navigation, tabs, toolbar,
+    tree, virtual_list,
 };
 pub use confirm::{ConfirmButton, ConfirmSpec, confirm_dialog, footer_buttons};
 pub use dialog::{DialogOutcome, DialogSpec, popup_dialog, window_frame};
@@ -67,7 +70,7 @@ pub use pickers::{
 pub use segmented::{SegmentSpec, segmented_fit, segmented_tabs};
 pub use surfaces::{
     IconButtonSpec, RadioOption, StatusKind, accent_swatch, card, classic_scroll_area, empty_block, field,
-    floating_bar, form_row, heading_block, icon_button, icon_button_sized, icon_tile, kbd,
+    floating_bar, form_row, heading_block, icon_button, icon_button_glyph, icon_button_sized, icon_tile, kbd,
     labeled_switch_row, logo_badge, page_title, panel_head, radio, radio_group, radio_group_sized,
     radio_sized, rule, separator, settings_nav, settings_page, status_icon, switch_row, text_link, tile,
     visible_scroll_bars,

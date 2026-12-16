@@ -43,6 +43,16 @@ pub fn icon_button(ui: &mut Ui, theme: &Theme, spec: &IconButtonSpec<'_>) -> Res
 
 /// Draws an icon button whose side is `side` points (title bars and floating bars use smaller buttons).
 pub fn icon_button_sized(ui: &mut Ui, theme: &Theme, spec: &IconButtonSpec<'_>, side: f32) -> Response {
+    icon_button_glyph(ui, theme, spec, (side, ICON_MD))
+}
+
+/// Draws an icon button of `side` points whose glyph is `glyph` points (`.btn.tool .ic { font-size: 18px }`).
+pub fn icon_button_glyph(
+    ui: &mut Ui,
+    theme: &Theme,
+    spec: &IconButtonSpec<'_>,
+    (side, glyph): (f32, f32),
+) -> Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::splat(side), look::get_sense(spec.enabled));
     response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Button, spec.enabled, spec.label));
     let look = look::get_button_look(
@@ -59,8 +69,8 @@ pub fn icon_button_sized(ui: &mut Ui, theme: &Theme, spec: &IconButtonSpec<'_>, 
         Stroke::new(1.0, look.border),
         StrokeKind::Inside,
     );
-    let glyph = Rect::from_center_size(rect.center(), Vec2::splat(ICON_MD));
-    spec.icon.image(ICON_MD).tint(look.text).paint_at(ui, glyph);
+    let glyph_rect = Rect::from_center_size(rect.center(), Vec2::splat(glyph));
+    spec.icon.image(glyph).tint(look.text).paint_at(ui, glyph_rect);
     ui.painter().rect_stroke(
         rect.expand(2.0),
         look::get_radius(),

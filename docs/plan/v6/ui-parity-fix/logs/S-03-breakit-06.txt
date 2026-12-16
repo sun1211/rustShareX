@@ -61,3 +61,34 @@ assertion `left == right` failed: text [[25.0 64.0] - [825.0 1864.0]]
   left: 1864.0
  right: 545.0
 test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+== break 11: the gap between parts is 6 px instead of 2 (window width formula untouched)
+test the_strip_is_a_pill_inside_the_window_and_the_window_is_as_wide_as_the_pill ... FAILED
+assertion `left == right` failed: [[104.0 9.0] - [113.0 45.0]]
+  left: (104.0, 9.0)
+ right: (100.0, 9.0)
+test result: FAILED. 9 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+== break 12: the controller still asks for the old width (64 + 36 per entry)
+test controller::tests::a_refresh_with_nothing_new_touches_nothing ... FAILED
+test controller::tests::refresh_toggle_and_run_at_startup ... FAILED
+test controller::tests::opens_where_it_was_left_sized_by_its_entries ... FAILED
+assertion `left == right` failed
+  left: ["topmost false", "size 102x54", "emit changed"]
+ right: ["topmost false", "size 156x54", "emit changed"]
+== break 13: the editor list has the design's 4 px padding (INSET margin) instead of flush rows
+test the_editor_is_a_toolbar_band_over_a_list_card_with_flush_rows ... FAILED
+assertion `left == right` failed: row 0: [[21.0 70.0] - [599.0 104.0]]
+  left: (21.0, 578.0, 34.0)
+ right: (17.0, 586.0, 34.0)
+test result: FAILED. 10 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+== break 14: the toolbar band has 12 px of padding at the sides instead of 10
+test the_editor_is_a_toolbar_band_over_a_list_card_with_flush_rows ... FAILED
+assertion `left == right` failed: [[12.0 10.0] - [110.2 38.0]]
+  left: (12.0, 10.0, 28.0)
+ right: (10.0, 10.0, 28.0)
+test result: FAILED. 10 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+== break 15: arrow buttons are 28 px instead of 36
+test the_editor_is_a_toolbar_band_over_a_list_card_with_flush_rows ... FAILED
+assertion `left == right` failed: [[206.2 10.0] - [234.2 38.0]]
+  left: (206.21875, 10.0, 28.0, 28.0)
+ right: (206.21875, 6.0, 36.0, 36.0)
+test result: FAILED. 10 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s

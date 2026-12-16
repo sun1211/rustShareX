@@ -269,7 +269,14 @@ fn c02_move_down_reorders_and_saves_the_list_at_once_the_strip_follows() {
         // 3. The strip follows: its first button is the swapped one
         wait_for(Duration::from_secs(10), "strip order", || {
             let jobs = nodes_with(&mut s.client, "actions-toolbar", "s-at-job-");
-            (jobs.first()?["id"] == json!("s-at-job-PrintScreen")).then_some(())
+            // The first button is the leftmost one: the accessibility tree does not list nodes in drawing order
+            let first = jobs.iter().min_by(|a, b| {
+                a["bounds"][0]
+                    .as_f64()
+                    .partial_cmp(&b["bounds"][0].as_f64())
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })?;
+            (first["id"] == json!("s-at-job-PrintScreen")).then_some(())
         })?;
         // 4. Moving back up restores the order (the moved row stays selected)
         click(&mut s.client, "actions-toolbar-editor", "s-te-up")?;

@@ -58,6 +58,8 @@ pub(crate) struct RowSpec<'a> {
     pub weight: u16,
     /// The design-kit class the row follows (its colours, corners and padding).
     pub kind: RowKind,
+    /// A group row: the label is a small uppercase caption centred between two rules (`.li.group`).
+    pub rule: bool,
 }
 
 impl<'a> RowSpec<'a> {
@@ -78,6 +80,7 @@ impl<'a> RowSpec<'a> {
             height: H_SM,
             weight: 400,
             kind: RowKind::Popup,
+            rule: false,
         }
     }
 }
@@ -179,7 +182,13 @@ pub(crate) fn row(ui: &mut Ui, theme: &Theme, spec: &RowSpec<'_>) -> Response {
     let colors = get_row_colors(theme, spec, is_highlighted(&response, spec.highlighted));
     let layout = get_row_layout(rect, spec);
     // Texts, then marks and icon, then the stable id
-    paint_row_text(ui.painter(), rect, spec, &layout, &colors);
+    paint_row_text(
+        ui.painter(),
+        rect,
+        spec,
+        (&layout, &colors),
+        theme.palette().separator,
+    );
     paint_row_marks(ui, spec, &layout, &colors);
     a11y::annotate(ui.ctx(), &response, spec.id);
     response
@@ -190,8 +199,8 @@ fn paint_row_text(
     painter: &Painter,
     rect: Rect,
     spec: &RowSpec<'_>,
-    layout: &RowLayout,
-    colors: &look::RowLook,
+    (layout, colors): (&RowLayout, &look::RowLook),
+    separator: Color32,
 ) {
     crate::gradient::render_fill(
         painter,
@@ -202,13 +211,12 @@ fn paint_row_text(
     );
     // The selected list row has the accent bar at its left edge
     render_row_bar(painter, rect, colors.bar);
-    let label = painter.layout_no_wrap(
-        spec.label.to_owned(),
-        crate::fonts::font(13.0, spec.weight),
-        colors.text,
-    );
-    let y = rect.center().y - label.size().y / 2.0;
-    painter.galley(Pos2::new(layout.label_x, y), label, colors.text);
+    // A group row shows its caption between rules, any other row its label at the left
+    if spec.rule {
+        render_row_caption(painter, rect, spec, (colors, separator));
+    } else {
+        render_row_label(painter, spec, layout, colors, rect);
+    }
     // The secondary text sits at the right edge
     if let Some(text) = spec.secondary {
         let galley = painter.layout_no_wrap(
@@ -222,6 +230,66 @@ fn paint_row_text(
         );
         painter.galley(at, galley, colors.secondary);
     }
+}
+
+/// Paints the label of a row, vertically centred, at the label slot.
+fn render_row_label(
+    painter: &Painter,
+    spec: &RowSpec<'_>,
+    layout: &RowLayout,
+    colors: &look::RowLook,
+    rect: Rect,
+) {
+    let label = painter.layout_no_wrap(
+        spec.label.to_owned(),
+        crate::fonts::font(13.0, spec.weight),
+        colors.text,
+    );
+    let y = rect.center().y - label.size().y / 2.0;
+    painter.galley(Pos2::new(layout.label_x, y), label, colors.text);
+}
+
+/// Letter spacing of a group caption (`letter-spacing: .06em` of 11 px).
+const CAPTION_SPACING: f32 = 0.66;
+/// The space between a group caption and its rules (`gap: 10px`).
+const CAPTION_GAP: f32 = 10.0;
+
+/// Paints the caption of a group row (`.li.group`: 11 px, uppercase, 600, tertiary) centred between a rule on each side that stretch
+/// to the row's 10 px padding.
+fn render_row_caption(
+    painter: &Painter,
+    rect: Rect,
+    spec: &RowSpec<'_>,
+    (colors, separator): (&look::RowLook, Color32),
+) {
+    let mut job = egui::text::LayoutJob::default();
+    // The letter spacing has no layout of its own: it is part of the text format
+    job.append(
+        &spec.label.to_uppercase(),
+        0.0,
+        egui::TextFormat {
+            font_id: crate::fonts::font(11.0, 600),
+            color: colors.secondary,
+            extra_letter_spacing: CAPTION_SPACING,
+            ..Default::default()
+        },
+    );
+    let galley = painter.layout_job(job);
+    let (left, right) = (
+        rect.left() + get_row_padding(spec.kind),
+        rect.right() - get_row_padding(spec.kind),
+    );
+    let mid = rect.center().x;
+    let half = galley.size().x / 2.0;
+    // Each rule is 1 px high at the middle of the row and ends a gap before the caption
+    let rule = Stroke::new(1.0, separator);
+    painter.hline(left..=(mid - half - CAPTION_GAP), rect.center().y, rule);
+    painter.hline((mid + half + CAPTION_GAP)..=right, rect.center().y, rule);
+    painter.galley(
+        Pos2::new(mid - half, rect.center().y - galley.size().y / 2.0),
+        galley,
+        colors.secondary,
+    );
 }
 
 /// Paints the 3 px accent bar of a selected list row, 7 px short of the top and the bottom (`.li.on::before`); nothing without a colour.
@@ -407,19 +475,56 @@ pub(crate) fn take_list_key(ui: &Ui, active: bool) -> ListKey {
 /// Height of a list row (`.li { min-height: 34px }`).
 const LIST_ROW_H: f32 = 34.0;
 
-/// Draws the inset frame of a list box (`.list`): the inset colour, a 1 px border, small corners, 4 px of padding and rows 1 px apart.
-fn render_list_frame<R>(ui: &mut Ui, theme: &Theme, add_rows: impl FnOnce(&mut Ui) -> R) -> R {
+/// How the frame of a list box lays its rows out.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct ListFrame {
+    /// Padding between the border and the rows.
+    margin: f32,
+    /// Space between two rows.
+    gap: f32,
+    /// The frame takes the height that is left and scrolls its rows (`.list.grow`).
+    fill: bool,
+}
+
+/// The design's list: 4 px of padding, rows 1 px apart, as high as its rows.
+const INSET_LIST: ListFrame = ListFrame {
+    margin: SPACE_4,
+    gap: ROW_GAP,
+    fill: false,
+};
+/// The list of the toolbar editors: rows flush with the border and 34 px apart, filling the room that is left.
+const FLUSH_LIST: ListFrame = ListFrame {
+    margin: 0.0,
+    gap: 0.0,
+    fill: true,
+};
+
+/// Draws the inset frame of a list box (`.list`): the inset colour, a 1 px border, small corners, the padding and gap of `frame`.
+fn render_list_frame<R>(
+    ui: &mut Ui,
+    theme: &Theme,
+    frame: ListFrame,
+    add_rows: impl FnOnce(&mut Ui) -> R,
+) -> R {
     let p = theme.palette();
     egui::Frame::new()
         .fill(p.bg_inset)
         .stroke(Stroke::new(1.0, p.border))
         .corner_radius(RADIUS_SM)
-        .inner_margin(SPACE_4)
+        .inner_margin(frame.margin)
         .show(ui, |ui| {
-            // The frame spans the width it is given; the rows are a pixel apart
+            // The frame spans the width it is given
             ui.set_width(ui.available_width());
-            ui.spacing_mut().item_spacing.y = ROW_GAP;
-            add_rows(ui)
+            ui.spacing_mut().item_spacing.y = frame.gap;
+            // A filling frame scrolls its rows in the height it has, any other is as high as they are
+            if frame.fill {
+                ScrollArea::vertical()
+                    .auto_shrink([false, false])
+                    .show(ui, add_rows)
+                    .inner
+            } else {
+                add_rows(ui)
+            }
         })
         .inner
 }
@@ -454,13 +559,59 @@ pub fn list_box_opening(
     items: &[ListItem<'_>],
     selected: Option<usize>,
 ) -> ListBoxOut {
+    // Each item is a plain list row
+    let rows: Vec<ListRow<'_>> = items
+        .iter()
+        .map(|item| ListRow {
+            id: item.id,
+            label: item.label,
+            icon: None,
+            rule: false,
+        })
+        .collect();
+    render_list_box(ui, theme, (id, label), &rows, (selected, INSET_LIST))
+}
+
+/// One row of a list box with a glyph: the rows of the toolbar editors.
+#[derive(Debug, Clone, Copy)]
+pub struct ListRow<'a> {
+    /// Stable `s-…` id.
+    pub id: &'a str,
+    /// Visible text and accessible name.
+    pub label: &'a str,
+    /// Glyph before the label.
+    pub icon: Option<Icon>,
+    /// A group row: the label is a caption between two rules (`.li.group`), still selectable.
+    pub rule: bool,
+}
+
+/// Draws a list box whose rows touch its border and fill the room that is left, scrolling when there are more; click and arrows
+/// select, as in [`list_box`]. Returns the newly selected index.
+pub fn flush_list_box(
+    ui: &mut Ui,
+    theme: &Theme,
+    (id, label): (&str, &str),
+    rows: &[ListRow<'_>],
+    selected: Option<usize>,
+) -> Option<usize> {
+    render_list_box(ui, theme, (id, label), rows, (selected, FLUSH_LIST)).selected
+}
+
+/// Draws the rows in a list frame and reads the pointer and the keys.
+fn render_list_box(
+    ui: &mut Ui,
+    theme: &Theme,
+    (id, label): (&str, &str),
+    items: &[ListRow<'_>],
+    (selected, frame): (Option<usize>, ListFrame),
+) -> ListBoxOut {
     let scope = ui.scope_builder(
         UiBuilder::new()
             .sense(Sense::focusable_noninteractive())
             .accessibility_role(accesskit::Role::ListBox),
         |ui| {
             a11y::describe_ui(ui, accesskit::Role::ListBox, label, id);
-            render_list_frame(ui, theme, |ui| {
+            render_list_frame(ui, theme, frame, |ui| {
                 items
                     .iter()
                     .enumerate()
@@ -469,12 +620,16 @@ pub fn list_box_opening(
                         spec.selected = selected == Some(i);
                         spec.kind = RowKind::List;
                         spec.height = LIST_ROW_H;
+                        spec.icon = item.icon;
+                        spec.rule = item.rule;
                         row(ui, theme, &spec)
                     })
                     .collect::<Vec<_>>()
             })
         },
     );
+    // The list node knows the rectangle of the frame it was drawn in
+    a11y::set_bounds(ui.ctx(), scope.response.id, scope.response.rect);
     let clicked = scope.inner.iter().position(Response::clicked);
     // The row a double click landed on
     let opened = scope.inner.iter().position(Response::double_clicked);

@@ -1,7 +1,7 @@
 //! The actions toolbar window controller (port of `$TS` `main/actions-toolbar.ts`, S-SHELL-09).
 
-/// Height of the strip in points.
-pub const TOOLBAR_HEIGHT: f64 = 48.0;
+/// Height of the strip in points: the 46 px pill (a 36 px button, 4 px of padding, the border) and 4 px of window around it.
+pub const TOOLBAR_HEIGHT: f64 = 54.0;
 
 /// The job name of a separator entry.
 const SEPARATOR: &str = "None";
@@ -56,12 +56,15 @@ pub trait ToolbarHost {
     fn save_position(&mut self, x: f64, y: f64);
 }
 
-/// The width of the strip: a handle and one button (or separator) per entry.
+/// The width of the strip: the handle part and one button (or separator) per entry. The old picture `s-shell-09` is 205 wide for a region, a
+/// screen and a separator (`121 + 36 + 36 + 12`, the `$TS` formula with the handle part measured from the picture): the pill it holds is 2 px
+/// wider than that window, so the window cuts its right border, as the old window does.
 pub fn toolbar_width(list: &[String]) -> f64 {
-    64.0 + list
-        .iter()
-        .map(|job| if job == SEPARATOR { 12.0 } else { 36.0 }) // a separator is narrower than a button
-        .sum::<f64>()
+    121.0
+        + list
+            .iter()
+            .map(|job| if job == SEPARATOR { 12.0 } else { 36.0 }) // a separator is narrower than a button
+            .sum::<f64>()
 }
 
 /// A saved position that is still on a display.
@@ -262,12 +265,12 @@ mod tests {
         let spec = &t.host().specs[0];
         assert_eq!(
             (spec.at, spec.width, spec.height, spec.always_on_top),
-            (Some((40.0, 50.0)), 148.0, 48.0, true)
+            (Some((40.0, 50.0)), 205.0, 54.0, true)
         );
         // A vanished monitor or nothing saved lets the window manager place it
         assert_eq!(saved_position(Some((9000.0, 0.0)), |x, _| x < 5000.0), None);
         assert_eq!(saved_position(None, |_, _| true), None);
-        assert_eq!(toolbar_width(&[]), 64.0);
+        assert_eq!(toolbar_width(&[]), 121.0);
     }
 
     /// Covers: [F-UI-15] [FS-19-05]
@@ -292,7 +295,7 @@ mod tests {
         let mut t = toolbar(&["RectangleRegion"], false);
         t.toggle();
         t.refresh();
-        assert_eq!(t.host().calls, ["topmost false", "size 100x48", "emit changed"]);
+        assert_eq!(t.host().calls, ["topmost false", "size 157x54", "emit changed"]);
         // An identical state causes refreshes that do nothing
         t.refresh();
         assert_eq!(t.host().calls.len(), 3);
@@ -302,14 +305,14 @@ mod tests {
         t.refresh();
         assert_eq!(
             t.host().calls[3..],
-            ["topmost false", "size 136x48", "emit changed"]
+            ["topmost false", "size 193x54", "emit changed"]
         );
         // Stay on top changes: applied
         t.host_mut().state.stay_top_most = true;
         t.refresh();
         assert_eq!(
             t.host().calls[6..],
-            ["topmost true", "size 136x48", "emit changed"]
+            ["topmost true", "size 193x54", "emit changed"]
         );
         // Closed, changed, reopened and changed back: the new window is refreshed
         t.toggle();
@@ -330,7 +333,7 @@ mod tests {
         assert!(t.host().calls.is_empty());
         t.toggle();
         t.refresh();
-        assert_eq!(t.host().calls, ["topmost false", "size 100x48", "emit changed"]);
+        assert_eq!(t.host().calls, ["topmost false", "size 157x54", "emit changed"]);
         t.toggle();
         assert_eq!(t.host().calls.last().map(String::as_str), Some("close"));
         // Startup opens only when set
