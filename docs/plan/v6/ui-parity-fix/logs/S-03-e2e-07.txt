@@ -1,0 +1,6 @@
+== cov_d_start_screen
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.30s
+xtask e2e: 1 suite(s), 3 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+== app_windows
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.76s
+xtask e2e: 1 suite(s), 2 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated

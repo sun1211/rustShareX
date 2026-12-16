@@ -1,0 +1,23 @@
+== break 1: hero panel 50 % wide
+test the_settings_rows_and_the_button_sit_where_the_old_picture_has_them ... FAILED
+test the_swatches_share_a_row_and_the_colour_input_wraps_under_them ... FAILED
+test the_hero_panel_has_the_mark_and_three_cards_where_the_old_picture_has_them ... FAILED
+thread 'the_settings_rows_and_the_button_sit_where_the_old_picture_has_them' (3325504) panicked at crates/shell/tests/app_windows.rs:395:5:
+  left: (552.0, 180.0, 404.0, 38.0)
+ right: (512.0, 180.0, 444.0, 38.0)
+== break 2: the colour input never wraps
+test the_swatches_share_a_row_and_the_colour_input_wraps_under_them ... FAILED
+thread 'the_swatches_share_a_row_and_the_colour_input_wraps_under_them' (3325990) panicked at crates/shell/tests/app_windows.rs:433:5:
+test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.06s
+== break 3: 12 px between the rows
+test the_settings_rows_and_the_button_sit_where_the_old_picture_has_them ... FAILED
+thread 'the_settings_rows_and_the_button_sit_where_the_old_picture_has_them' (3326543) panicked at crates/shell/tests/app_windows.rs:395:5:
+  left: (512.0, 172.0, 444.0, 38.0)
+ right: (512.0, 180.0, 444.0, 38.0)
+test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.06s
+== break 4: the startup action is dropped (real app e2e)
+test the_startup_switch_flips_on_a_click_and_flips_back ... FAILED
+thread 'the_startup_switch_flips_on_a_click_and_flips_back' (3368782) panicked at apps/desktop/tests/e2e/cov_d_start_screen.rs:143:9:
+  left: (String("False"), true)
+ right: (String("True"), true)
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.71s

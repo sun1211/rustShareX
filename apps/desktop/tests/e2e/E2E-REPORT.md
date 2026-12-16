@@ -178,9 +178,9 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| about opens from the navigation with the versions and links | S-SHELL-06 S-SHELL-07 S-SHELL-05 | About opens from the navigation with the versions and links | pass | not run | not run | 2026-12-14 |
+| about opens from the navigation with the versions and links | S-SHELL-06 S-SHELL-07 S-SHELL-05 | About opens from the navigation with the versions and links | pass | not run | not run | 2026-12-16 |
 | debug show debug log opens the log a secret written to the log is redacted | S-SHELL-06 S-SHELL-07 S-SHELL-05 | Ignored: needs a control hook that writes a line to the app log (`app.log.write`): B-19 follow-up | not run | not run | not run | |
-| f app 09 fs 01 11 the start screen opens while showstartscreen is on get started closes it for good | F-APP-09 FS-01-11 | the start screen opens while ShowStartScreen is on; Get started closes it for good | pass | not run | not run | 2026-12-14 |
+| f app 09 fs 01 11 the start screen opens while showstartscreen is on get started closes it for good | F-APP-09 FS-01-11 | the start screen opens while ShowStartScreen is on; Get started closes it for good | pass | not run | not run | 2026-12-16 |
 
 ## auto-capture-timing  (Rust: apps/desktop/tests/e2e/auto_capture_timing.rs · card R8-10 · $TS: apps/desktop/e2e/auto-capture-timing.test.ts)
 
@@ -580,9 +580,10 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the hero note names the platform | S-SHELL-05 F-APP-09 | the hero note names the platform | pass | not run | not run | 2026-12-14 |
-| theme and accent pickers save the choice the follow system switches lock them | S-SHELL-05 F-APP-09 | theme and accent pickers save the choice; the follow-system switches lock them | pass | not run | not run | 2026-12-14 |
+| the hero note names the platform | S-SHELL-05 F-APP-09 | the hero note names the platform | pass | not run | not run | 2026-12-16 |
+| theme and accent pickers save the choice the follow system switches lock them | S-SHELL-05 F-APP-09 | theme and accent pickers save the choice; the follow-system switches lock them | pass | not run | not run | 2026-12-16 |
 | the run at startup switch reads and changes the startup integration | S-SHELL-05 F-APP-09 | Ignored: the switch is disabled: the e2e build does not swap in the fake OS integration (`SHAREX_E2E_FAKE_INTEGRATION` is not consumed): B-51 | not run | not run | not run | |
+| the startup switch flips on a click and flips back | UI-S-03-01 S-SHELL-05 F-APP-09 | the startup switch of the rebuilt screen flips on a click and flips back, against the in-memory integration (`SHAREX_E2E_FAKE_INTEGRATION`): it starts off and enabled, the OS answer is read back every frame | pass | not run | not run | 2026-12-16 |
 
 ## cov-d-toast-viewer  (Rust: apps/desktop/tests/e2e/cov_d_toast_viewer.rs · card R5-19 · $TS: apps/desktop/e2e/cov-d-toast-viewer.test.ts)
 

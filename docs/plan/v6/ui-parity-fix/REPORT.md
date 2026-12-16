@@ -1030,6 +1030,25 @@ The plan says: report only, no code change until the owner decides. Nothing was 
 - Eight other e2e suites that mention the toast pass (`logs/S-03-e2e-03.txt`: `app_lifecycle` 45, `pipeline_dialogs` 26, `destination_sharing` 17, `capture_kinds` 3 (+1 ignored), `cov_c_task_editors` 3, `settings_task` 2, `cov_d_empty_states` 0 tests).
 - NOT VERIFIED: the hover growth on a real bottom placement (the e2e run places the toast at the default BottomRight, but only its size was read, not whether the grown window stays inside the work area).
 
+### S-03 · Step 1 Start screen (`s-shell-05`)
+
+**Spec**: old picture 1000 × 720: hero panel 46 % wide (divider at x = 459) with a 56 px gradient mark at (40, 44), caption "SHAREX", title 30 px/700, tagline, three 56 px feature cards at y = 222/286/350 (8 px apart), the note pinned to the bottom; settings panel with rows from x = 512 to 956, bordered 38 px switch rows (startup at y = 180), Dark | Light segmented control with icons, six 26 px swatches 8 px apart from x = 758, the hint, *Get started →* pinned bottom right (button bottom 28 px from the window's, right edge 44 px). Before: one plain column of Rust-only facts.
+
+| id | red | green |
+|---|---|---|
+| UI-S-03-01 hero panel: mark 56 px at (40, 44); three cards 380 × 56 at x = 40, y = 222 + 64 i | break 1 (hero 50 % wide): `the_hero_panel…` FAILED (`logs/S-03-breakit-06.txt`) | `app_windows` 9 passed |
+| UI-S-03-01 settings rows: startup row 444 × 38 at (512, 180); follow-theme row 16 px under it; *Get started* right edge 956, bottom 692, 40 high | break 3 (12 px between rows): `left: (512.0, 172.0, 444.0, 38.0) right: (512.0, 180.0, 444.0, 38.0)` | same run |
+| UI-S-03-01 six swatches 26 × 26, 34 px pitch from x = 758, one row; the colour input wraps under them | break 2 (input never wraps): `the_swatches_share_a_row…` FAILED | same run |
+| UI-S-03-01 (e2e, real app) the startup switch starts off and enabled, flips on a click, flips back (in-memory integration) | break 4 (startup action dropped): `left: (String("False"), true) right: (String("True"), true)` | `cov_d_start_screen` 3 passed (`logs/S-03-e2e-07.txt`) |
+
+- The first behaviour test of the old file (`start_screen_saves_choices…`) failed at the old 720 × 520 size once the layout was rebuilt (the Light segment sat outside the window); it now runs at the window's real default size 1000 × 720 (the spec outranks the old harness size). `cov_d_start_screen` dropped its `ui.resize` to 720 × 1000 for the same reason (the window is 1000 × 720 and its minimum width is larger than 720).
+- The `SHAREX_E2E_FAKE_INTEGRATION` switch was parsed but **never applied**, so the real OS integration was in use whenever an e2e started the app with it. It is now applied (`apps/desktop/src/lib.rs`, in memory), which is what makes the startup switch clickable in the e2e without touching the developer's LaunchAgents.
+- The panel's left padding is 52 px, not the CSS 44 px: the old picture has the rows start at x = 512 (460 + 52).
+- **Parity** (`evidence/s-shell-05.*.jpg`, `cargo xtask parity --ids s-shell-05`): dark boundary 91 %/92 % (was 90 %/79 %), the verdict stays `differs` because of one region, the accent picker. Light 87 %/89 % `differs`.
+- **Kept on purpose (D5)**: the old accent control is a native colour-dialog button (swatch + hex + chevron, 121 × 33). Rust keeps its editable hex input (swatch + 84 px edit): removing it would remove the only way to choose a custom accent colour. This is the remaining difference in the accent row (rows 8 px apart in height).
+- **Not matched**: the old picture shows *Follow system theme* **on** (so the Dark | Light control is dimmed) and a "SHARE X 00" caption; Rust shows the real defaults (`UseSystemTheme` false in `$TS`) and "ShareX 21". Seeding the follow-theme switch in the layout state would change the theme of the window itself and so the light/dark pairs.
+- NOT VERIFIED: the start screen on a 2× display; the text widths of the hero (the layout assertions are geometric, the glyph rows of the picture were compared by eye and by the measurement above).
+
 ## Final runs of this stretch (after K-1..K-6, S-01)
 
 **E2E, `cargo xtask e2e --suite layout_parity`** (`logs/final-e2e-layout-parity-01.txt`): `105 passed; 1 failed` in 602 s. The failure was mine: `every_opened_id_is_an_electron_state` said

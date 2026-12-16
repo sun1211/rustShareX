@@ -344,6 +344,56 @@ fn render_big_label(ui: &mut Ui, at: Pos2, room: f32, (text, height): (RichText,
     );
 }
 
+/// A button whose icon follows the label (`Get started →`): the same look as [`button_ex`], the icon on the right.
+pub fn button_trailing(ui: &mut Ui, theme: &Theme, spec: &ButtonSpec<'_>, icon: Icon) -> Response {
+    let (font, pad, gap) = get_metrics(spec.height);
+    let label = ui.painter().layout_no_wrap(
+        spec.label.to_owned(),
+        crate::fonts::font(font, 500),
+        Color32::PLACEHOLDER,
+    );
+    // Padding and border, the label, the gap, then the icon
+    let edge = pad + BORDER;
+    let width = edge + label.size().x + gap + ICON_MD + edge;
+    let (rect, response) =
+        ui.allocate_exact_size(Vec2::new(width, spec.height), look::get_sense(spec.enabled));
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Button, spec.enabled, spec.label));
+    let look = look::get_button_look(
+        theme,
+        spec.variant,
+        spec.active,
+        look::get_button_interaction(&response, spec.enabled),
+    );
+    crate::gradient::render_fill(ui.painter(), rect, look::get_radius(), look.fill, look.gradient);
+    ui.painter().rect_stroke(
+        rect,
+        look::get_radius(),
+        Stroke::new(1.0, look.border),
+        StrokeKind::Inside,
+    );
+    let middle = rect.center().y;
+    // The label first, then the icon after it
+    let label_width = label.size().x;
+    ui.painter().galley(
+        Pos2::new(rect.left() + edge, middle - label.size().y / 2.0),
+        label,
+        look.text,
+    );
+    let glyph = Rect::from_center_size(
+        Pos2::new(rect.left() + edge + label_width + gap + ICON_MD / 2.0, middle),
+        Vec2::splat(ICON_MD),
+    );
+    icon.image(ICON_MD).tint(look.text).paint_at(ui, glyph);
+    ui.painter().rect_stroke(
+        rect.expand(2.0),
+        look::get_radius(),
+        look.focus,
+        StrokeKind::Outside,
+    );
+    a11y::annotate(ui.ctx(), &response, spec.id);
+    response
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

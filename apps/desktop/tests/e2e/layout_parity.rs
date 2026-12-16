@@ -50,6 +50,9 @@ enum Launch {
     NoFfmpeg,
     /// The scripted update feed (`SHAREX_E2E_FAKE_UPDATE`): the release feed offers a newer version.
     Update,
+    /// The start screen opens first (`SHAREX_E2E_START_SCREEN`) over a fake OS integration registry, so the run-at-startup
+    /// switch never touches the real login items of this machine.
+    StartScreen,
     /// The one-display fake screen, the scripted scroll page (`SHAREX_E2E_FAKE_SCROLL`) and a 5 s scroll delay, so a capture
     /// keeps running (and its border stays up) for about 25 s.
     Scrolling,
@@ -99,6 +102,14 @@ fn options(launch: Launch) -> SessionOptions {
                 ..SessionOptions::default()
             }
         }
+        Launch::StartScreen => SessionOptions {
+            app: app.into(),
+            env: vec![
+                ("SHAREX_E2E_START_SCREEN".to_owned(), "1".to_owned()),
+                ("SHAREX_E2E_FAKE_INTEGRATION".to_owned(), "1".to_owned()),
+            ],
+            ..SessionOptions::default()
+        },
         // The feed offers the default scripted release (99.0.0)
         Launch::Update => SessionOptions {
             app: app.into(),
@@ -315,6 +326,35 @@ fn open_about(s: &mut Session) -> Result<Shot, String> {
     s.client.click_id("s-main-nav-about")?;
     wait_drawn(s, "about")?;
     Ok(Shot::window("about"))
+}
+
+/// The welcome window (`$TS` S-SHELL-05): opened first by the launch.
+fn open_start_screen(s: &mut Session) -> Result<Shot, String> {
+    wait_drawn(s, "start-screen")?;
+    // The old picture shows "Run ShareX when macOS starts" on: the in-memory integration starts off, so the switch is clicked
+    s.client.call(
+        "ui.clickId",
+        json!({ "id": "s-start-startup", "viewport": "start-screen" }),
+    )?;
+    s.client.settle(Duration::from_secs(5))?;
+    Ok(Shot::window("start-screen"))
+}
+
+/// Debug > Show debug log (`$TS` S-SHELL-07).
+fn open_debug_log(s: &mut Session) -> Result<Shot, String> {
+    wait_drawn(s, "main")?;
+    s.client.click_id("s-main-nav-debug")?;
+    // The entry id follows the menu model's `debug:show-log`
+    let entry = wait_for(Duration::from_secs(10), "the Debug menu", || {
+        s.client.inspect("main").ok().and_then(|tree| {
+            sx_e2e_client::screens::test_ids_in(&tree)
+                .into_iter()
+                .find(|id| id.starts_with("s-main-menu-") && id.ends_with("show-log"))
+        })
+    })?;
+    s.client.click_id(&entry)?;
+    wait_drawn(s, "debug-log")?;
+    Ok(Shot::window("debug-log"))
 }
 
 /// A page of the application settings window (`$TS` `openWindow("application-settings", …, page)`).
@@ -968,7 +1008,9 @@ states! {
     (s_shell_01a, "s-shell-01a", Mock, open_main_with_two_tiles),
     (s_shell_02, "s-shell-02", Plain, open_main_rail),
     (s_shell_03, "s-shell-03", Plain, open_tools_flyout),
+    (s_shell_05, "s-shell-05", StartScreen, open_start_screen),
     (s_shell_06, "s-shell-06", Plain, open_about),
+    (s_shell_07, "s-shell-07", Plain, open_debug_log),
     (s_shell_08, "s-shell-08", Plain, open_toast),
     (s_com_10, "s-com-10", Plain, open_toast),
     (s_com_01, "s-com-01", Plain, open_message_box),

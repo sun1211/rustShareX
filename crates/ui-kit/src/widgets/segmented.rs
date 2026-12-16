@@ -4,7 +4,7 @@ use super::look;
 use crate::a11y;
 use crate::icons::Icon;
 use crate::theme::Theme;
-use crate::theme::generated::{H_MD, H_SM, ICON_MD, RADIUS_SM, RADIUS_XS, SPACE_2, SPACE_6};
+use crate::theme::generated::{H_MD, H_SM, ICON_MD, RADIUS_SM, RADIUS_XS, SPACE_2, SPACE_6, SPACE_12};
 use egui::{Pos2, Rect, Response, Stroke, StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, accesskit};
 
 /// Space between the frame's border and the first segment: the border and the 2 px of padding.
@@ -131,6 +131,93 @@ pub fn segmented_tabs(
         }
     }
     // Electron's `.seg` is a row of buttons: Enter and Space press the focused one, arrow keys do nothing
+    *selected != before
+}
+
+/// The width of each segment of a control as wide as its content: `.seg > span { padding: 0 12px; gap: 6px }` around the icon
+/// and the label.
+fn get_fit_widths(label_widths: &[f32], icons: &[bool]) -> Vec<f32> {
+    label_widths
+        .iter()
+        .zip(icons)
+        // 12 px padding each side of the label, plus the icon and its 6 px gap when the segment has one
+        .map(|(label, has_icon)| 2.0 * SPACE_12 + label + if *has_icon { ICON_MD + SPACE_6 } else { 0.0 })
+        .collect()
+}
+
+/// The segments' rectangles inside `frame` when each is as wide as its content (`widths`), `SEGMENT_GAP` apart.
+fn get_fit_segments(frame: Rect, widths: &[f32]) -> Vec<Rect> {
+    let inner = frame.shrink(FRAME_INSET);
+    let top = inner.center().y - H_SM / 2.0;
+    let mut left = inner.left();
+    // Each segment starts where the last one and its gap end
+    widths
+        .iter()
+        .map(|width| {
+            let rect = Rect::from_min_size(Pos2::new(left, top), Vec2::new(*width, H_SM));
+            left += width + SEGMENT_GAP;
+            rect
+        })
+        .collect()
+}
+
+/// A segmented control as wide as its segments need (`.seg`, inline), [`H_MD`] high; the selection moves on a click. Returns
+/// whether it changed.
+pub fn segmented_fit(
+    ui: &mut Ui,
+    theme: &Theme,
+    id: &str,
+    label: &str,
+    specs: &[SegmentSpec<'_>],
+    selected: &mut usize,
+) -> bool {
+    let before = *selected;
+    let p = theme.palette();
+    // The width of each label in the font a segment draws it in
+    let label_widths: Vec<f32> = specs
+        .iter()
+        .map(|spec| {
+            ui.painter()
+                .layout_no_wrap(
+                    spec.label.to_owned(),
+                    crate::fonts::font(13.0, 500),
+                    egui::Color32::PLACEHOLDER,
+                )
+                .size()
+                .x
+        })
+        .collect();
+    let icons: Vec<bool> = specs.iter().map(|spec| spec.icon.is_some()).collect();
+    let widths = get_fit_widths(&label_widths, &icons);
+    // The frame: the segments, the gaps between them and the border and padding around
+    let gaps = specs.len().saturating_sub(1) as f32 * SEGMENT_GAP;
+    let total = widths.iter().sum::<f32>() + gaps + 2.0 * FRAME_INSET;
+    let (frame, _) = ui.allocate_exact_size(Vec2::new(total, H_MD), egui::Sense::hover());
+    ui.painter().rect(
+        frame,
+        RADIUS_SM,
+        p.bg_inset,
+        Stroke::new(1.0, p.border),
+        StrokeKind::Inside,
+    );
+    let responses = ui
+        .scope_builder(UiBuilder::new().max_rect(frame), |ui| {
+            a11y::describe_ui(ui, accesskit::Role::TabList, label, id);
+            get_fit_segments(frame, &widths)
+                .into_iter()
+                .zip(specs)
+                .enumerate()
+                .map(|(i, (rect, spec))| render_segment(ui, theme, rect, spec, i == before))
+                .collect::<Vec<_>>()
+        })
+        .inner;
+    // A click selects the clicked segment
+    for (i, response) in responses.iter().enumerate() {
+        // Only a click on this segment moves the selection
+        if response.clicked() {
+            *selected = i;
+        }
+    }
     *selected != before
 }
 

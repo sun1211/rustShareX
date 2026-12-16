@@ -71,6 +71,48 @@ pub fn render_fill(
     }
 }
 
+/// The cells per side of the glow's mesh: the gradient is smooth, so a coarse grid shows no steps.
+const GLOW_CELLS: usize = 24;
+
+/// The opacity of a radial glow at the point `p` of `rect`: `strength` at the top-left corner, falling in a straight line to
+/// nothing where the distance, measured in ellipse radii (`rx` of the width, `ry` of the height) reaches `reach` (CSS
+/// `radial-gradient(rx ry at 0% 0%, colour strength, transparent reach)`).
+pub fn get_glow_alpha(rect: Rect, p: Pos2, radii: (f32, f32), reach: f32, strength: f32) -> f32 {
+    // The distance in units of the ellipse's radii
+    let dx = (p.x - rect.left()) / (rect.width() * radii.0).max(1.0);
+    let dy = (p.y - rect.top()) / (rect.height() * radii.1).max(1.0);
+    let t = (dx * dx + dy * dy).sqrt();
+    // Linear fall-off to nothing at `reach`
+    (strength * (1.0 - t / reach)).clamp(0.0, strength)
+}
+
+/// A mesh that paints `color` over `rect` as a glow from its top-left corner (see [`get_glow_alpha`]).
+pub fn glow_mesh(rect: Rect, color: Color32, radii: (f32, f32), reach: f32, strength: f32) -> Shape {
+    let mut mesh = Mesh::default();
+    // One vertex per grid point, its alpha from the glow
+    for row in 0..=GLOW_CELLS {
+        for column in 0..=GLOW_CELLS {
+            let pos = Pos2::new(
+                rect.left() + rect.width() * column as f32 / GLOW_CELLS as f32,
+                rect.top() + rect.height() * row as f32 / GLOW_CELLS as f32,
+            );
+            let alpha = get_glow_alpha(rect, pos, radii, reach, strength);
+            mesh.colored_vertex(pos, color.gamma_multiply(alpha));
+        }
+    }
+    // Two triangles per cell
+    let stride = GLOW_CELLS as u32 + 1;
+    // One round per row of cells, then one per cell in it
+    for row in 0..GLOW_CELLS as u32 {
+        for column in 0..GLOW_CELLS as u32 {
+            let i = row * stride + column;
+            mesh.add_triangle(i, i + 1, i + stride);
+            mesh.add_triangle(i + 1, i + stride + 1, i + stride);
+        }
+    }
+    Shape::mesh(mesh)
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]

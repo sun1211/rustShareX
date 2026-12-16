@@ -227,6 +227,11 @@ pub fn run(args: &[String]) -> i32 {
         // Native pickers and the printer are scripted: a real dialog would block the test for ever
         platform.dialogs = Arc::new(fakes.dialogs.clone());
         platform.printer = Arc::new(fakes.printer.clone());
+        // `SHAREX_E2E_FAKE_INTEGRATION=1`: the run-at-login, shell-extension and browser-host switches live in memory, so a test can
+        // flip them without writing the developer's LaunchAgents or browser manifests
+        if e2e_fakes::E2eFakes::from_env(&env).fake_integration {
+            platform.integration = Arc::new(sx_platform::fake::FakeIntegration::new());
+        }
         // Secrets stay in memory: the real Keychain blocks startup on an unlock prompt and holds the developer's data
         platform.secure_store = Arc::new(sx_platform::fake::MemorySecureStore::new());
         e2e::register_fakes(fakes);

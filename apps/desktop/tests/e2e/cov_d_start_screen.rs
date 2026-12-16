@@ -58,12 +58,8 @@ fn theme_and_accent_pickers_save_the_choice_the_follow_system_switches_lock_them
     let mut s = Session::start(&options()).unwrap();
     let outcome = (|| -> Result<(), String> {
         drawn(&mut s, "s-start-theme-light")?;
-        // The lower rows sit below the fold of the 520-high window, so it is made taller first
-        s.client.call(
-            "ui.resize",
-            json!({ "width": 720, "height": 1000, "viewport": "start-screen" }),
-        )?;
-        s.client.settle(Duration::from_secs(5))?;
+        // The window opens at 1000 x 720 (`ViewportKind::StartScreen`, the old picture `s-shell-05`): every row is in view, and the
+        // window is not made narrower than its 840 px minimum
         let click = |s: &mut Session, id: &str| -> Result<(), String> {
             s.client
                 .call("ui.clickId", json!({ "id": id, "viewport": "start-screen" }))?;
@@ -114,6 +110,44 @@ fn theme_and_accent_pickers_save_the_choice_the_follow_system_switches_lock_them
         saved(&mut s, "UseSystemAccentColor", json!(false))?;
         assert!(enabled(&mut s, "s-start-theme-dark")?);
         assert!(enabled(&mut s, "s-start-accent-EF4444")?);
+        Ok(())
+    })();
+    s.close();
+    outcome.unwrap();
+}
+
+/// Covers: [UI-S-03-01][S-SHELL-05][F-APP-09] the startup switch of the rebuilt screen flips on a click and flips back, against the
+/// in-memory integration (`SHAREX_E2E_FAKE_INTEGRATION`): it starts off, is enabled, and the OS answer is read back every frame
+#[test]
+fn the_startup_switch_flips_on_a_click_and_flips_back() {
+    let mut s = Session::start(&options()).unwrap();
+    let outcome = (|| -> Result<(), String> {
+        drawn(&mut s, "s-start-startup")?;
+        // The switch's state and whether it takes clicks
+        let state = |s: &mut Session| -> Result<(Value, bool), String> {
+            let tree = s.client.inspect("start-screen")?;
+            tree["nodes"]
+                .as_array()
+                .and_then(|nodes| nodes.iter().find(|n| n["id"].as_str() == Some("s-start-startup")))
+                .map(|n| (n["toggled"].clone(), n["enabled"].as_bool().unwrap_or(false)))
+                .ok_or_else(|| "no startup switch".to_owned())
+        };
+        // 1. Off at the start, and enabled: the fake integration answers "off", not "unknown"
+        assert_eq!(state(&mut s)?, (json!("False"), true));
+        // 2. A click turns it on
+        s.client.call(
+            "ui.clickId",
+            json!({ "id": "s-start-startup", "viewport": "start-screen" }),
+        )?;
+        s.client.settle(Duration::from_secs(5))?;
+        assert_eq!(state(&mut s)?, (json!("True"), true));
+        // 3. A second click turns it off again
+        s.client.call(
+            "ui.clickId",
+            json!({ "id": "s-start-startup", "viewport": "start-screen" }),
+        )?;
+        s.client.settle(Duration::from_secs(5))?;
+        assert_eq!(state(&mut s)?, (json!("False"), true));
         Ok(())
     })();
     s.close();

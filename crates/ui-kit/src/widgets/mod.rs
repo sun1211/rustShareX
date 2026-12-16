@@ -42,7 +42,7 @@ mod surfaces;
 mod surfaces_cards;
 mod toolbar_dialog;
 
-pub use buttons::{BigButtonSpec, ButtonSpec, big_button, button_ex, measure_button_ex};
+pub use buttons::{BigButtonSpec, ButtonSpec, big_button, button_ex, button_trailing, measure_button_ex};
 pub use canvas::{CHECKER_CELL, ImageCanvasOut, ImageCanvasSpec, checker_cells, image_canvas};
 pub use card_action::{CardActionSpec, card_action};
 pub use collections::{
@@ -64,12 +64,13 @@ pub use pickers::{
     ChoiceCell, ColorPanelOut, ColorPanelSpec, OptionCard, SWATCH_SIZE, Swatch, choice_grid, click_menu,
     color_panel, option_cards, swatch_row,
 };
-pub use segmented::{SegmentSpec, segmented_tabs};
+pub use segmented::{SegmentSpec, segmented_fit, segmented_tabs};
 pub use surfaces::{
-    IconButtonSpec, RadioOption, StatusKind, card, classic_scroll_area, empty_block, field, floating_bar,
-    form_row, heading_block, icon_button, icon_button_sized, icon_tile, kbd, labeled_switch_row, logo_badge,
-    page_title, panel_head, radio, radio_group, radio_group_sized, radio_sized, rule, separator,
-    settings_nav, settings_page, status_icon, tile, visible_scroll_bars,
+    IconButtonSpec, RadioOption, StatusKind, accent_swatch, card, classic_scroll_area, empty_block, field,
+    floating_bar, form_row, heading_block, icon_button, icon_button_sized, icon_tile, kbd,
+    labeled_switch_row, logo_badge, page_title, panel_head, radio, radio_group, radio_group_sized,
+    radio_sized, rule, separator, settings_nav, settings_page, status_icon, switch_row, tile,
+    visible_scroll_bars,
 };
 pub use surfaces_cards::{
     banner, capsule, capsule_icon, drop_zone, kv_grid, status_bar, status_bar_icon, status_bar_with,

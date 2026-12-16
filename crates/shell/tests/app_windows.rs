@@ -204,8 +204,10 @@ fn start(startup: StartupState) -> Harness<'static, StartRig> {
         actions: Vec::new(),
     };
     // Steps: draw over the rig and apply each action to it as the host's settings would
+    // The window's default size (`ViewportKind::StartScreen`, the old picture `s-shell-05`) plus the 8 px the harness insets its ui by
+    // on every side
     let mut h = Harness::builder()
-        .with_size(eframe::egui::vec2(720.0, 520.0))
+        .with_size(eframe::egui::vec2(1016.0, 736.0))
         .build_ui_state(
             |ui, rig: &mut StartRig| {
                 sx_ui_kit::icons::install(ui.ctx());
@@ -348,4 +350,89 @@ fn a_locked_state_from_the_host_is_shown_with_its_reason_and_cannot_be_toggled()
     click(&mut h, "s-start-startup");
     assert_eq!(h.state().startup, StartupState::DisabledByPolicy);
     assert!(h.state().actions.is_empty());
+}
+
+/// The rectangle of the node with author id `id`, measured from the corner of the 1000 x 720 window (the harness insets the ui by 8).
+fn rect_of<S>(h: &Harness<'static, S>, id: &str) -> eframe::egui::Rect {
+    h.get_by(|n| n.author_id() == Some(id))
+        .rect()
+        .translate(eframe::egui::vec2(-8.0, -8.0))
+}
+
+/// Covers: [UI-S-03-01][S-SHELL-05] the hero panel of the old picture `s-shell-05` (1000 x 720): the 56 px mark 40 px from the left
+/// and 44 px from the top, three 56 px cards 8 px apart under the text block (the first at y = 222), as wide as the panel's content
+/// (380 px).
+#[test]
+fn the_hero_panel_has_the_mark_and_three_cards_where_the_old_picture_has_them() {
+    let h = start(StartupState::Disabled);
+    // 1. The mark
+    let mark = rect_of(&h, "s-start-mark");
+    assert_eq!(
+        (mark.min.x, mark.min.y, mark.width(), mark.height()),
+        (40.0, 44.0, 56.0, 56.0),
+        "mark {mark:?}"
+    );
+    // 2. The cards: 380 x 56 at x = 40, pitch 64 from y = 222
+    for (i, key) in ["capture", "workflows", "tools"].iter().enumerate() {
+        let card = rect_of(&h, &format!("s-start-feature-{key}"));
+        let want = (40.0, 222.0 + 64.0 * i as f32, 380.0, 56.0);
+        assert_eq!(
+            (card.min.x, card.min.y, card.width(), card.height()),
+            want,
+            "card {key} {card:?}"
+        );
+    }
+}
+
+/// Covers: [UI-S-03-01][S-SHELL-05] the settings panel of the old picture: the rows start at x = 512 and end at x = 956 (444 wide, border pixels at 512 and 955),
+/// the startup row is at y = 180, 38 high, and "Get started" is pinned to the bottom right, 28 px from the bottom and 44 px from the
+/// right edge.
+#[test]
+fn the_settings_rows_and_the_button_sit_where_the_old_picture_has_them() {
+    let h = start(StartupState::Disabled);
+    // 1. A bordered switch row: 444 x 38 at (512, 180)
+    let row = rect_of(&h, "s-start-startup");
+    assert_eq!(
+        (row.min.x, row.min.y, row.width(), row.height()),
+        (512.0, 180.0, 444.0, 38.0),
+        "row {row:?}"
+    );
+    // 2. The next one is 16 px under it
+    let follow = rect_of(&h, "s-start-follow-theme");
+    assert_eq!(follow.min.y, row.max.y + 16.0, "follow theme {follow:?}");
+    // 3. The button: 40 high, its right edge 44 px from the window's, its bottom 28 px from the window's
+    let button = rect_of(&h, "s-start-get-started");
+    assert_eq!(
+        (button.max.x, button.max.y, button.height()),
+        (956.0, 692.0, 40.0),
+        "button {button:?}"
+    );
+}
+
+/// Covers: [UI-S-03-01][S-SHELL-05] the six accent swatches are 26 px squares 8 px apart on one row starting at x = 758 (the label
+/// column is 230 px), and the colour input wraps to the row under them when the control column is too narrow for both.
+#[test]
+fn the_swatches_share_a_row_and_the_colour_input_wraps_under_them() {
+    let h = start(StartupState::Disabled);
+    // 1. Each swatch: 26 x 26, 8 px after the one before, all at one height
+    let first = rect_of(&h, "s-start-accent-09AAFF");
+    // One round per preset, in the order of the row
+    for (i, hex) in ["09AAFF", "3E83F2", "7C5CFF", "10B981", "F59E0B", "EF4444"]
+        .iter()
+        .enumerate()
+    {
+        let swatch = rect_of(&h, &format!("s-start-accent-{hex}"));
+        let want = (758.0 + 34.0 * i as f32, first.min.y, 26.0, 26.0);
+        assert_eq!(
+            (swatch.min.x, swatch.min.y, swatch.width(), swatch.height()),
+            want,
+            "{hex} {swatch:?}"
+        );
+    }
+    // 2. The colour input is under the swatches, at the same left edge
+    let input = rect_of(&h, "s-start-accent");
+    assert!(
+        input.min.y >= first.max.y + 8.0 - 0.5 && (input.min.x - 758.0) < 60.0,
+        "input {input:?}, swatch {first:?}"
+    );
 }

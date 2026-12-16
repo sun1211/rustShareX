@@ -254,6 +254,102 @@ pub fn labeled_switch_row(
     response
 }
 
+/// A bordered switch row (`.switch-row`): the label on the left, a switch on the right, `8px 12px` padding, the control fill, a
+/// 1 px border and the small radius, as wide as the room; the whole row toggles once. `on` flips on a click.
+pub fn switch_row(
+    ui: &mut Ui,
+    theme: &Theme,
+    id: &str,
+    label: &str,
+    on: &mut bool,
+    enabled: bool,
+) -> Response {
+    let p = theme.palette();
+    let title = ui
+        .painter()
+        .layout_no_wrap(label.to_owned(), get_label_font(), Color32::PLACEHOLDER);
+    let track_size = get_toggle_size(ToggleKind::Switch);
+    // The 18 px text line or the track, whichever is taller, inside the padding and the border
+    let height = title.size().y.max(18.0).max(track_size.y) + 2.0 * SPACE_8 + 2.0;
+    let (rect, response) =
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), height), look::get_sense(enabled));
+    *on = look::get_toggled(*on, response.clicked());
+    let value = *on;
+    response.widget_info(|| WidgetInfo::selected(accesskit::Role::Switch, enabled, value, label));
+    let look = look::get_toggle_look(
+        theme,
+        ToggleKind::Switch,
+        value,
+        look::get_interaction(&response, enabled),
+    );
+    // The row: a hovered one takes the hover fill, a disabled one is dimmed
+    let fill = if response.hovered() && enabled {
+        p.control_hover
+    } else {
+        p.control_bg
+    };
+    ui.painter().rect(
+        rect,
+        RADIUS_SM,
+        look::get_dimmed(fill, enabled),
+        Stroke::new(1.0, look::get_dimmed(p.border, enabled)),
+        StrokeKind::Inside,
+    );
+    // The label at the left, the track vertically centred at the right
+    ui.painter().galley(
+        Pos2::new(
+            rect.left() + SPACE_12 + 1.0,
+            rect.center().y - title.size().y / 2.0,
+        ),
+        title,
+        look.text,
+    );
+    let track = Rect::from_min_size(
+        Pos2::new(
+            rect.right() - SPACE_12 - 1.0 - track_size.x,
+            rect.center().y - track_size.y / 2.0,
+        ),
+        track_size,
+    );
+    paint_track(ui, track, ToggleKind::Switch, value, &look);
+    ui.painter()
+        .rect_stroke(rect.expand(2.0), RADIUS_SM, look.focus, StrokeKind::Outside);
+    a11y::annotate(ui.ctx(), &response, id);
+    response
+}
+
+/// The side of an accent swatch (`.sx-accent-swatch`).
+const SWATCH_SIDE: f32 = 26.0;
+
+/// A square colour swatch you can pick (`.sx-accent-swatch`: 26 px, 7 px radius; the chosen one has a 2 px outline 2 px away in
+/// the text colour; a disabled one is half transparent). `hex` is the colour it shows and its accessible name.
+pub fn accent_swatch(
+    ui: &mut Ui,
+    theme: &Theme,
+    id: &str,
+    hex: &str,
+    color: Color32,
+    selected: bool,
+    enabled: bool,
+) -> Response {
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(SWATCH_SIDE), look::get_sense(enabled));
+    response.widget_info(|| WidgetInfo::selected(accesskit::Role::RadioButton, enabled, selected, hex));
+    // A disabled swatch is half transparent
+    let shown = if enabled { color } else { color.gamma_multiply(0.5) };
+    ui.painter().rect_filled(rect, 7.0, shown);
+    // The chosen one is ringed
+    if selected {
+        ui.painter().rect_stroke(
+            rect.expand(3.0),
+            9.0,
+            Stroke::new(2.0, look::get_dimmed(theme.palette().text, enabled)),
+            StrokeKind::Outside,
+        );
+    }
+    a11y::annotate(ui.ctx(), &response, id);
+    response
+}
+
 /// A big square tile (capture mode picker, tool grid): an icon with a caption under it.
 pub fn tile(
     ui: &mut Ui,

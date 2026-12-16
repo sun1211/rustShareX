@@ -729,8 +729,8 @@
     "id": "s-shell-05",
     "kind": "start-screen",
     "ts_open": "App launched with `SHAREX_E2E_START_SCREEN=1`: the welcome window.",
-    "capture": false,
-    "rust_open": "needs a launch with the start screen on (`cov_d_start_screen.rs` has it); opener not written"
+    "capture": true,
+    "rust_open": "launch with `SHAREX_E2E_START_SCREEN=1` and a fake integration registry, window `start-screen` (`open_start_screen`)"
   },
   {
     "id": "s-shell-06",
@@ -743,8 +743,8 @@
     "id": "s-shell-07",
     "kind": "debug-log",
     "ts_open": "Debug > Show debug log; the log text is pinned to three fixed lines.",
-    "capture": false,
-    "rust_open": "Debug > Show debug log (`shell_app_windows.rs` `open_debug_log` has it); opener not written"
+    "capture": true,
+    "rust_open": "main rail > Debug > Show debug log (`open_debug_log`)"
   },
   {
     "id": "s-shell-08",
