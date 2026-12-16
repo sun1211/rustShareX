@@ -481,6 +481,90 @@ fn the_quick_editor_lists_the_tasks_with_their_summaries() {
     assert!(disabled(&h, "s-qt-edit"));
 }
 
+/// Covers: [UI-S-03-09][S-SHELL-13] the quick task editor of the old picture `s-shell-13` (1000 x 700): a 49 px toolbar band (28 px Add, Edit and Remove
+/// 10 px from the left edge and 4 px apart, 36 px arrows after them, Reset 10 px from the right edge), a list card from (16, 65) whose 49 px
+/// two-line rows touch its border and follow each other without a gap, a hint 8 px under the card, and a 59 px footer band with Close 16 px
+/// from the right edge.
+#[test]
+fn the_quick_editor_is_a_toolbar_band_over_a_card_of_two_line_rows_a_hint_and_a_footer() {
+    let (hub, _fake) = make();
+    let mut h = Harness::builder()
+        .with_size(vec2(1000.0 + 16.0, 700.0 + 16.0))
+        .build_ui_state(
+            |ui, s: &mut QuickState| {
+                let theme = theme(ui);
+                run_quick_frame(ui, s, &theme, &i18n());
+            },
+            QuickState::new(Arc::clone(&hub)),
+        );
+    h.run();
+    // 1. The band's buttons: three 28 px buttons at y = 10 from x = 10, 4 px apart; two 36 px arrows; Reset at the right end
+    let (add, edit, remove) = (
+        rect_of(&h, "s-qt-add"),
+        rect_of(&h, "s-qt-edit"),
+        rect_of(&h, "s-qt-remove"),
+    );
+    let (up, down, reset) = (
+        rect_of(&h, "s-qt-up"),
+        rect_of(&h, "s-qt-down"),
+        rect_of(&h, "s-qt-reset"),
+    );
+    assert_eq!(
+        (add.min.x, add.min.y, add.height()),
+        (10.0, 10.0, 28.0),
+        "{add:?}"
+    );
+    assert_eq!((edit.min.x, edit.min.y), (add.max.x + 4.0, 10.0), "{edit:?}");
+    assert_eq!(
+        (remove.min.x, remove.min.y),
+        (edit.max.x + 4.0, 10.0),
+        "{remove:?}"
+    );
+    assert_eq!(
+        (up.min.x, up.min.y, up.width(), up.height()),
+        (remove.max.x + 4.0, 6.0, 36.0, 36.0),
+        "{up:?}"
+    );
+    assert_eq!((down.min.x, down.width()), (up.max.x + 4.0, 36.0), "{down:?}");
+    assert_eq!(
+        (reset.max.x, reset.min.y, reset.height()),
+        (990.0, 10.0, 28.0),
+        "{reset:?}"
+    );
+    // 2. The rows: 49 px high, as wide as the card inside its border, one under the other from y = 66 (the old rows are 49 px apart)
+    let rows: Vec<egui::Rect> = (0..3).map(|i| rect_of(&h, &format!("s-qt-row-{i}"))).collect();
+    // Every row has the same x, width and height, and is a row lower than the one before
+    for (i, row) in rows.iter().enumerate() {
+        assert_eq!(
+            (row.min.x, row.width(), row.height()),
+            (17.0, 966.0, 49.0),
+            "row {i}: {row:?}"
+        );
+        assert_eq!(row.min.y, 66.0 + 49.0 * i as f32, "row {i}: {row:?}");
+    }
+    // 3. The card: its border at x = 16 and y = 65, 16 px from the window's side, ending 24 px above the footer's line (hint 16 px + gap 8 px)
+    let card = rect_of(&h, "s-qt-list");
+    assert_eq!(
+        (card.min.x, card.min.y, card.max.x, card.max.y),
+        (16.0, 65.0, 984.0, 601.0),
+        "{card:?}"
+    );
+    // 4. The hint: 8 px under the card, 16 px high, at the card's left edge
+    let hint = rect_of(&h, "s-qt-hint");
+    assert_eq!(
+        (hint.min.x, hint.min.y, hint.height()),
+        (16.0, 609.0, 16.0),
+        "{hint:?}"
+    );
+    // 5. The footer: Close is a 34 px button 16 px from the right edge and 12 px under the footer's line (y = 641)
+    let close = rect_of(&h, "s-qt-close");
+    assert_eq!(
+        (close.max.x, close.min.y, close.height()),
+        (984.0, 654.0, 34.0),
+        "{close:?}"
+    );
+}
+
 /// Covers: [F-PIPE-01] Add opens the editor overlay, Save appends the new task; Edit changes one; Cancel drops the draft
 #[test]
 fn the_quick_editor_adds_edits_and_cancels() {

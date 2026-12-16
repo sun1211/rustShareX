@@ -453,6 +453,8 @@ pub struct RowLook {
     pub text: Color32,
     /// Shortcut and secondary text colour.
     pub secondary: Color32,
+    /// Colour of the detail line under a label (`.s`): the secondary text colour of the palette.
+    pub detail: Color32,
     /// Leading glyph colour.
     pub icon: Color32,
     /// Colour of the 3 px bar at the left edge (the selected list row).
@@ -489,6 +491,7 @@ pub fn get_row_look(theme: &Theme, highlighted: bool, selected: bool, enabled: b
         gradient: None,
         text: get_dimmed(text, enabled),
         secondary: get_dimmed(p.text_tertiary, enabled),
+        detail: get_dimmed(p.text_secondary, enabled),
         icon: get_dimmed(p.text_tertiary, enabled),
         bar: None,
     }
@@ -573,6 +576,7 @@ pub fn get_css_row_look(
         gradient,
         text: get_dimmed(text, enabled),
         secondary: get_dimmed(secondary, enabled),
+        detail: get_dimmed(p.text_secondary, enabled),
         icon: get_dimmed(icon, enabled),
         bar,
     }

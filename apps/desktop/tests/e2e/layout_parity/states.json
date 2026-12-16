@@ -785,8 +785,8 @@
     "id": "s-shell-13",
     "kind": "quick-task-editor",
     "ts_open": "Open window `quick-task-editor` with the default list.",
-    "capture": false,
-    "rust_open": "`quick-task-editor` window; opener not written"
+    "capture": true,
+    "rust_open": "`quick_tasks.open_editor`, wait for `s-qt-list`, resize to 1000 x 700 (`open_quick_task_editor`)"
   },
   {
     "id": "s-tool-01",

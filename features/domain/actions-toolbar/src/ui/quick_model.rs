@@ -71,8 +71,10 @@ pub enum Followup {
 pub struct RowView {
     /// Stable id.
     pub id: String,
-    /// Title line and summary line.
+    /// The title line.
     pub label: String,
+    /// The summary line under it.
+    pub detail: String,
 }
 
 /// A checkbox of the draft.
@@ -323,7 +325,8 @@ impl QuickState {
 fn row(index: usize, q: &QuickTask) -> RowView {
     RowView {
         id: format!("s-qt-row-{index}"),
-        label: format!("{}\n{}", quick_task_row_title(q), quick_task_summary(q)),
+        label: quick_task_row_title(q),
+        detail: quick_task_summary(q),
     }
 }
 

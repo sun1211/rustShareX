@@ -999,6 +999,58 @@ fn menu_default_command_holds_the_focus_and_dividers_are_nine_pixels() {
     assert_eq!(gap, 41.0);
 }
 
+/// Covers: [UI-S-03-09] a list row with a detail is two lines high (49 px, no gap between rows) and its accessible name reads both lines.
+#[test]
+fn list_rows_with_a_detail_are_two_lines_high_and_read_both_lines() {
+    // Two rows with a summary and a third without one
+    let rows = [
+        super::ListRow {
+            id: "s-r-0",
+            label: "Title",
+            icon: None,
+            rule: false,
+            detail: Some("Summary"),
+        },
+        super::ListRow {
+            id: "s-r-1",
+            label: "Second",
+            icon: None,
+            rule: false,
+            detail: Some("More"),
+        },
+        super::ListRow {
+            id: "s-r-2",
+            label: "Plain",
+            icon: None,
+            rule: false,
+            detail: None,
+        },
+    ];
+    let mut harness = Harness::new_ui(|ui| {
+        let t = setup(ui);
+        super::flush_list_box(ui, &t, ("s-list", "Rows"), &rows, None);
+    });
+    harness.run();
+    // The name has the title and the summary, one under the other
+    assert_eq!(
+        by_id(&harness, "s-r-0").accesskit_node().label().as_deref(),
+        Some("Title\nSummary")
+    );
+    // A plain row keeps its label only
+    assert_eq!(
+        by_id(&harness, "s-r-2").accesskit_node().label().as_deref(),
+        Some("Plain")
+    );
+    // Two-line rows are 49 px high and follow each other directly; the plain row is the usual 34 px
+    let (first, second, plain) = (
+        by_id(&harness, "s-r-0").rect(),
+        by_id(&harness, "s-r-1").rect(),
+        by_id(&harness, "s-r-2").rect(),
+    );
+    assert_eq!((first.height(), second.min.y - first.min.y), (49.0, 49.0));
+    assert_eq!((plain.height(), plain.min.y - second.min.y), (34.0, 49.0));
+}
+
 /// Covers: [F-WIDGETS-MENU] a click activates an item once; disabled items never activate.
 #[test]
 fn menu_click() {

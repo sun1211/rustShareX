@@ -62,6 +62,8 @@ pub(crate) struct RowSpec<'a> {
     pub rule: bool,
     /// Focus alone does not highlight the row (an `autoFocus` button has no focus style); the pointer and the keyboard highlight still do.
     pub quiet_focus: bool,
+    /// A second, smaller line under the label (a task's summary); the row is then two lines high.
+    pub detail: Option<&'a str>,
 }
 
 impl<'a> RowSpec<'a> {
@@ -84,6 +86,7 @@ impl<'a> RowSpec<'a> {
             kind: RowKind::Popup,
             rule: false,
             quiet_focus: false,
+            detail: None,
         }
     }
 }
@@ -161,12 +164,22 @@ fn get_row_colors(theme: &Theme, spec: &RowSpec<'_>, highlighted: bool) -> look:
     }
 }
 
+/// The accessible name of a row: its label, then its detail line under it.
+fn get_row_name(spec: &RowSpec<'_>) -> String {
+    // A row with a detail line reads both lines, one under the other
+    match spec.detail {
+        Some(detail) => format!("{}\n{detail}", spec.label),
+        None => spec.label.to_owned(),
+    }
+}
+
 /// The accessibility info of a row: checkable rows publish their state.
 fn get_row_info(spec: &RowSpec<'_>) -> WidgetInfo {
+    let name = get_row_name(spec);
     // Checkable rows carry a toggled state, the others only a name
     match spec.toggled {
-        Some(on) => WidgetInfo::selected(spec.role, spec.enabled, on, spec.label),
-        None => WidgetInfo::labeled(spec.role, spec.enabled, spec.label),
+        Some(on) => WidgetInfo::selected(spec.role, spec.enabled, on, name),
+        None => WidgetInfo::labeled(spec.role, spec.enabled, name),
     }
 }
 
@@ -219,6 +232,7 @@ fn paint_row_text(
         render_row_caption(painter, rect, spec, (colors, separator));
     } else {
         render_row_label(painter, spec, layout, colors, rect);
+        render_row_detail(painter, spec, layout, colors, rect);
     }
     // The secondary text sits at the right edge
     if let Some(text) = spec.secondary {
@@ -248,8 +262,44 @@ fn render_row_label(
         crate::fonts::font(13.0, spec.weight),
         colors.text,
     );
-    let y = rect.center().y - label.size().y / 2.0;
+    let y = get_label_middle(rect, spec) - label.size().y / 2.0;
     painter.galley(Pos2::new(layout.label_x, y), label, colors.text);
+}
+
+/// The height of a two-line row (the old picture's rows are 49 px apart with no gap).
+pub(crate) const DETAIL_ROW_H: f32 = 49.0;
+/// How far below the top of a two-line row the middle of its label lies (the label's glyphs end 22 px under the top, as in the old picture).
+const LABEL_MIDDLE: f32 = 16.0;
+/// How far below the top of a two-line row the middle of its detail lies (the detail's glyphs start 27 px under the top).
+const DETAIL_MIDDLE: f32 = 33.0;
+
+/// The vertical middle of the label: the row's middle, or the middle of the upper line of a two-line row.
+fn get_label_middle(rect: Rect, spec: &RowSpec<'_>) -> f32 {
+    // A row with a detail line keeps its label in the upper line box
+    if spec.detail.is_some() {
+        rect.top() + LABEL_MIDDLE
+    } else {
+        rect.center().y
+    }
+}
+
+/// Paints the detail line of a two-line row (`.s`: 12 px, the secondary text colour) under the label; nothing without a detail.
+fn render_row_detail(
+    painter: &Painter,
+    spec: &RowSpec<'_>,
+    layout: &RowLayout,
+    colors: &look::RowLook,
+    rect: Rect,
+) {
+    // Only a two-line row has the second line
+    if let Some(detail) = spec.detail {
+        let galley = painter.layout_no_wrap(detail.to_owned(), crate::fonts::font(12.0, 400), colors.detail);
+        painter.galley(
+            Pos2::new(layout.label_x, rect.top() + DETAIL_MIDDLE - galley.size().y / 2.0),
+            galley,
+            colors.detail,
+        );
+    }
 }
 
 /// Letter spacing of a group caption (`letter-spacing: .06em` of 11 px).
@@ -570,6 +620,7 @@ pub fn list_box_opening(
             label: item.label,
             icon: None,
             rule: false,
+            detail: None,
         })
         .collect();
     render_list_box(ui, theme, (id, label), &rows, (selected, INSET_LIST))
@@ -586,6 +637,8 @@ pub struct ListRow<'a> {
     pub icon: Option<Icon>,
     /// A group row: the label is a caption between two rules (`.li.group`), still selectable.
     pub rule: bool,
+    /// A second, smaller line under the label; the row is then two lines high.
+    pub detail: Option<&'a str>,
 }
 
 /// Draws a list box whose rows touch its border and fill the room that is left, scrolling when there are more; click and arrows
@@ -598,6 +651,16 @@ pub fn flush_list_box(
     selected: Option<usize>,
 ) -> Option<usize> {
     render_list_box(ui, theme, (id, label), rows, (selected, FLUSH_LIST)).selected
+}
+
+/// The height of a list row: 34 px, or two lines high when it has a detail.
+fn get_list_row_height(detail: Option<&str>) -> f32 {
+    // A row with a detail line is higher
+    if detail.is_some() {
+        DETAIL_ROW_H
+    } else {
+        LIST_ROW_H
+    }
 }
 
 /// Draws the rows in a list frame and reads the pointer and the keys.
@@ -622,9 +685,10 @@ fn render_list_box(
                         let mut spec = RowSpec::new(item.id, item.label, accesskit::Role::ListBoxOption);
                         spec.selected = selected == Some(i);
                         spec.kind = RowKind::List;
-                        spec.height = LIST_ROW_H;
+                        spec.height = get_list_row_height(item.detail);
                         spec.icon = item.icon;
                         spec.rule = item.rule;
+                        spec.detail = item.detail;
                         row(ui, theme, &spec)
                     })
                     .collect::<Vec<_>>()

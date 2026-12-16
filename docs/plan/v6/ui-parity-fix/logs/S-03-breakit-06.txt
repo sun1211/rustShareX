@@ -176,3 +176,51 @@ thread 'enter_on_the_quick_task_menu_continues' (3838043) panicked at features/d
  right: [QuickContinue]
 test result: FAILED. 2 passed; 2 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.02s
 restored
+
+== break 24: two-line rows are 48 px (a 1 px gap's worth short)
+test the_quick_editor_is_a_toolbar_band_over_a_card_of_two_line_rows_a_hint_and_a_footer ... FAILED
+thread 'the_quick_editor_is_a_toolbar_band_over_a_card_of_two_line_rows_a_hint_and_a_footer' (3889268) panicked at features/domain/actions-toolbar/tests/ui.rs:538:9:
+  left: (17.0, 966.0, 48.0)
+ right: (17.0, 966.0, 49.0)
+test result: FAILED. 4 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.05s
+test widgets::kit_tests::list_rows_with_a_detail_are_two_lines_high_and_read_both_lines ... FAILED
+thread 'widgets::kit_tests::list_rows_with_a_detail_are_two_lines_high_and_read_both_lines' (3890835) panicked at crates/ui-kit/src/widgets/kit_tests.rs:1050:5:
+  left: (48.0, 48.0)
+ right: (49.0, 49.0)
+restored
+
+== break 25: the accessible name drops the detail line
+test the_quick_editor_lists_the_tasks_with_their_summaries ... FAILED
+test the_quick_editor_moves_removes_and_resets_after_a_confirmation ... FAILED
+test the_quick_editor_adds_edits_and_cancels ... FAILED
+thread 'the_quick_editor_lists_the_tasks_with_their_summaries' (3891797) panicked at features/domain/actions-toolbar/tests/ui.rs:472:5:
+  left: "Mine"
+ right: "Mine\nSave image to file • After upload: Copy URL to clipboard"
+thread 'the_quick_editor_moves_removes_and_resets_after_a_confirmation' (3891798) panicked at features/domain/actions-toolbar/tests/ui.rs:615:5:
+thread 'the_quick_editor_adds_edits_and_cancels' (3891794) panicked at features/domain/actions-toolbar/tests/ui.rs:595:5:
+  left: "New"
+ right: "New\nSave image to file • After upload: Open URL"
+test result: FAILED. 2 passed; 3 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.05s
+test widgets::kit_tests::list_rows_with_a_detail_are_two_lines_high_and_read_both_lines ... FAILED
+thread 'widgets::kit_tests::list_rows_with_a_detail_are_two_lines_high_and_read_both_lines' (3893324) panicked at crates/ui-kit/src/widgets/kit_tests.rs:1035:5:
+  left: Some("Title")
+ right: Some("Title\nSummary")
+restored
+
+== break 26: Reset is laid out left to right with the other buttons
+test the_quick_editor_is_a_toolbar_band_over_a_card_of_two_line_rows_a_hint_and_a_footer ... FAILED
+thread 'the_quick_editor_is_a_toolbar_band_over_a_card_of_two_line_rows_a_hint_and_a_footer' (3894267) panicked at features/domain/actions-toolbar/tests/ui.rs:529:5:
+  left: (434.09375, 10.0, 28.0)
+ right: (990.0, 10.0, 28.0)
+test result: FAILED. 4 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.06s
+test widgets::kit_tests::list_rows_with_a_detail_are_two_lines_high_and_read_both_lines ... ok
+restored
+
+== break 27: no gap between the card and the hint
+test the_quick_editor_is_a_toolbar_band_over_a_card_of_two_line_rows_a_hint_and_a_footer ... FAILED
+thread 'the_quick_editor_is_a_toolbar_band_over_a_card_of_two_line_rows_a_hint_and_a_footer' (3896285) panicked at features/domain/actions-toolbar/tests/ui.rs:547:5:
+  left: (16.0, 65.0, 984.0, 609.0)
+ right: (16.0, 65.0, 984.0, 601.0)
+test result: FAILED. 4 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.05s
+test widgets::kit_tests::list_rows_with_a_detail_are_two_lines_high_and_read_both_lines ... ok
+restored

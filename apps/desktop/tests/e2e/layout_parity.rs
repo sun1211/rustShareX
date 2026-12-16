@@ -941,6 +941,16 @@ fn open_capture_dialog(
     Ok(Shot::window(viewport))
 }
 
+/// The quick task editor (`$TS` S-SHELL-13): the settings' command opens it; the old picture is the window forced to 1000 x 700.
+fn open_quick_task_editor(s: &mut Session) -> Result<Shot, String> {
+    // 1. The command the settings page's "Edit quick task menu" button gives
+    trigger_job(&mut s.client, "quick_tasks.open_editor", json!({}))?;
+    wait_for_dialog(&mut s.client, "quick-task-editor", "s-qt-list")?;
+    wait_drawn(s, "quick-task-editor")?;
+    // 2. The old driver resized the window before the shot
+    at_size(s, Shot::window("quick-task-editor"), (1000.0, 700.0))
+}
+
 /// The quick task menu (`$TS` S-SHELL-12): a full-screen capture with the menu flag, which stops at the question.
 fn open_quick_task_menu(s: &mut Session) -> Result<Shot, String> {
     // 1. The mock host is every destination (the presets are the defaults)
@@ -1085,6 +1095,7 @@ states! {
     (s_shell_10, "s-shell-10", Plain, open_actions_editor),
     (s_shell_11, "s-shell-11", Plain, open_drop_window),
     (s_shell_12, "s-shell-12", Mock, open_quick_task_menu),
+    (s_shell_13, "s-shell-13", Plain, open_quick_task_editor),
     (s_set_01, "s-set-01", Plain, |s| open_application_page(s, "general")),
     (s_set_01_advanced, "s-set-01-advanced", Plain, |s| open_application_page(s, "advanced")),
     (s_set_01_checklist, "s-set-01-checklist", Plain, |s| open_application_page(s, "checklist")),

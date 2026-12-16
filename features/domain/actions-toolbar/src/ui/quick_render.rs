@@ -1,12 +1,15 @@
 //! Drawing of the quick task menu editor (S-SHELL-13). Every branch is one `render_*` call (convention §8).
 
 use super::quick_model::{BoxView, ConfirmView, DraftView, QuickAction, QuickView};
-use super::widgets::{Look, render_button, render_check, render_icon_button, render_input, render_text};
-use egui::Ui;
+use super::widgets::{
+    Look, render_arrow_button, render_band, render_button, render_check, render_hint, render_input,
+    render_text, render_tool_button,
+};
+use egui::{Align, Frame, Layout, Margin, Stroke, Ui};
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::widgets::{
-    ButtonVariant, ConfirmButton, ConfirmSpec, ListItem, OverlayCardSpec, TileTone, confirm_dialog, list_box,
-    overlay_card,
+    ButtonVariant, ConfirmButton, ConfirmSpec, ListRow, OverlayCardSpec, TileTone, confirm_dialog,
+    flush_list_box, overlay_card,
 };
 
 /// Everything the editor is drawn with.
@@ -17,82 +20,74 @@ pub struct Draw<'a> {
     pub view: &'a QuickView,
 }
 
-/// Add, Edit, Remove, Move up, Move down and Reset.
+/// The toolbar band on the top edge: Add, Edit, Remove, Move up and Move down, and Reset at the right end.
 fn render_buttons(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<QuickAction>) {
-    // The footer buttons
     let v = draw.view;
-    ui.horizontal(|ui| {
-        render_button(
+    let look = &draw.look;
+    render_band(ui, look, "s-qt-toolbar", |ui| {
+        render_tool_button(
             ui,
-            &draw.look,
+            look,
             out,
-            "s-qt-add",
-            &v.texts[0],
-            QuickAction::Add,
-            false,
-            true,
+            ("s-qt-add", &v.texts[0], Icon::Plus),
+            (QuickAction::Add, true),
         );
-        render_button(
+        render_tool_button(
             ui,
-            &draw.look,
+            look,
             out,
-            "s-qt-edit",
-            &v.texts[1],
-            QuickAction::Edit,
-            false,
-            v.selection_enabled,
+            ("s-qt-edit", &v.texts[1], Icon::Pencil),
+            (QuickAction::Edit, v.selection_enabled),
         );
-        render_button(
+        render_tool_button(
             ui,
-            &draw.look,
+            look,
             out,
-            "s-qt-remove",
-            &v.texts[2],
-            QuickAction::Remove,
-            false,
-            v.selection_enabled,
+            ("s-qt-remove", &v.texts[2], Icon::Trash2),
+            (QuickAction::Remove, v.selection_enabled),
         );
-        render_icon_button(
+        render_arrow_button(
             ui,
-            &draw.look,
+            look,
             out,
             ("s-qt-up", Icon::ArrowUp, &v.texts[3]),
-            QuickAction::Up,
-            v.up_enabled,
+            (QuickAction::Up, v.up_enabled),
         );
-        render_icon_button(
+        render_arrow_button(
             ui,
-            &draw.look,
+            look,
             out,
             ("s-qt-down", Icon::ArrowDown, &v.texts[4]),
-            QuickAction::Down,
-            v.down_enabled,
+            (QuickAction::Down, v.down_enabled),
         );
-        render_button(
-            ui,
-            &draw.look,
-            out,
-            "s-qt-reset",
-            &v.texts[5],
-            QuickAction::Reset,
-            false,
-            true,
-        );
+        // Reset sits at the right end of the band
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            render_tool_button(
+                ui,
+                look,
+                out,
+                ("s-qt-reset", &v.texts[5], Icon::RotateCcw),
+                (QuickAction::Reset, true),
+            );
+        });
     });
 }
 
-/// The list of tasks.
+/// The list of tasks: a card whose two-line rows (the title and the summary) touch its border and fill the room that is left.
 fn render_list(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<QuickAction>) {
     let v = draw.view;
-    let items: Vec<ListItem<'_>> = v
+    let rows: Vec<ListRow<'_>> = v
         .rows
         .iter()
-        .map(|r| ListItem {
+        .map(|r| ListRow {
             id: &r.id,
             label: &r.label,
+            icon: None,
+            rule: false,
+            detail: Some(&r.detail),
         })
         .collect();
-    let picked = list_box(ui, draw.look.theme, "s-qt-list", &v.texts[6], &items, v.selected);
+    let picked = flush_list_box(ui, draw.look.theme, ("s-qt-list", &v.texts[6]), &rows, v.selected);
     // A click selects the row
     out.extend(picked.map(QuickAction::Select));
 }
@@ -242,27 +237,75 @@ fn render_confirm(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<QuickAction>, c: &
     out.extend(picked.map(QuickAction::from_confirm));
 }
 
-/// The footer with Close.
+/// The padding of the footer band: 16 px at the sides, 12 above (and the line along its top) and 12 below.
+const FOOTER_PAD: Margin = Margin {
+    left: 16,
+    right: 16,
+    top: 13,
+    bottom: 12,
+};
+/// The padding around the list and the hint (`.p16`).
+const BODY_PAD: i8 = 16;
+/// The space between the list and the hint under it (`.g8`).
+const HINT_GAP: f32 = 8.0;
+/// The height of the hint line.
+const HINT_ROW: f32 = 16.0;
+
+/// The footer band on the bottom edge: the panel colour, a line along its top and Close at the right end.
 fn render_footer(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<QuickAction>) {
-    render_button(
-        ui,
-        &draw.look,
-        out,
-        "s-qt-close",
-        &draw.view.texts[8],
-        QuickAction::Close,
-        false,
-        true,
-    );
+    let p = draw.look.theme.palette();
+    let band = egui::Panel::bottom("s-qt-footer")
+        .frame(Frame::new().fill(p.bg_panel).inner_margin(FOOTER_PAD))
+        .show_separator_line(false)
+        .show(ui, |ui| {
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                render_button(
+                    ui,
+                    &draw.look,
+                    out,
+                    "s-qt-close",
+                    &draw.view.texts[8],
+                    QuickAction::Close,
+                    false,
+                    true,
+                );
+            });
+        });
+    // The line along the top of the band
+    let rect = band.response.rect;
+    ui.painter()
+        .hline(rect.x_range(), rect.top() + 0.5, Stroke::new(1.0, p.border));
+}
+
+/// The hint line at the bottom of the body, a gap under the list.
+fn render_hint_row(ui: &mut Ui, draw: &Draw<'_>) {
+    egui::Panel::bottom("s-qt-hint-row")
+        .exact_size(HINT_GAP + HINT_ROW)
+        .frame(Frame::NONE)
+        .show_separator_line(false)
+        .show(ui, |ui| {
+            ui.add_space(HINT_GAP);
+            render_hint(ui, &draw.look, "s-qt-hint", &draw.view.texts[7]);
+        });
+}
+
+/// The body between the band and the footer: the list and the hint under it, in 16 px of padding.
+fn render_body(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<QuickAction>) {
+    egui::CentralPanel::default()
+        .frame(Frame::new().inner_margin(Margin::same(BODY_PAD)))
+        .show(ui, |ui| {
+            render_hint_row(ui, draw);
+            render_list(ui, draw, out);
+        });
 }
 
 /// The whole editor; returns what the user asked for.
 pub fn show_quick(ui: &mut Ui, draw: &Draw<'_>) -> Vec<QuickAction> {
     let mut out = Vec::new();
+    // The band and the footer take their edges, the body fills what is between
     render_buttons(ui, draw, &mut out);
-    render_list(ui, draw, &mut out);
-    render_text(ui, &draw.look, "s-qt-hint", &draw.view.texts[7]);
     render_footer(ui, draw, &mut out);
+    render_body(ui, draw, &mut out);
     // The item editor exists only while adding or editing
     if let Some(d) = &draw.view.draft {
         render_draft(ui, draw, &mut out, d);
