@@ -37,7 +37,7 @@ tasks-trash_failed = The file could not be moved to the Trash.
 # dynamic: pipe-upload-
 pipe-capture-AddImageEffects = Add image effects
 pipe-capture-AnalyzeImage = Analyze image
-pipe-capture-AnnotateImage = Annotate image
+pipe-capture-AnnotateImage = Open in image editor
 pipe-capture-BeautifyImage = Beautify image
 pipe-capture-CopyFilePathToClipboard = Copy file path to clipboard
 pipe-capture-CopyFileToClipboard = Copy file to clipboard
@@ -54,7 +54,7 @@ pipe-capture-ScanQRCode = Scan QR code
 pipe-capture-SendImageToPrinter = Print image
 pipe-capture-ShowAfterCaptureWindow = Show "After capture" window
 pipe-capture-ShowBeforeUploadWindow = Show "Before upload" window
-pipe-capture-ShowInExplorer = Show in file manager
+pipe-capture-ShowInExplorer = Show file in explorer
 pipe-capture-ShowQuickTaskMenu = Show quick task menu
 pipe-capture-UploadImageToHost = Upload image to host
 pipe-upload-CopyURLToClipboard = Copy URL to clipboard

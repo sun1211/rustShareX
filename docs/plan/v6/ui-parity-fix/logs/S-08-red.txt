@@ -1,0 +1,115 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.25s
+     Running tests/f3_window_layout.rs (target/debug/build/sx-feature-tasks/3664acd256c35add/out/f3_window_layout-3664acd256c35add)
+
+running 31 tests
+test after_capture_has_the_preview_on_the_right_and_the_left_pane_440_px_wide ... ok
+test after_capture_head_has_the_tile_the_title_and_the_electron_subtitle ... ok
+test after_upload_head_has_the_tile_the_title_and_the_result ... ok
+test a_long_format_name_wraps_and_a_long_value_ends_in_an_ellipsis ... FAILED
+test after_capture_footer_bar_has_cancel_and_continue_at_the_right ... ok
+test clipboard_upload_has_the_head_the_mono_box_and_the_footer_of_the_old_window ... ok
+test before_upload_footer_bar_has_cancel_and_upload_at_the_right ... ok
+test after_upload_lists_the_formats_in_a_frame_and_wraps_the_small_buttons ... ok
+test after_upload_has_the_footer_bar_with_close_and_the_preview_on_the_right ... ok
+test before_upload_has_the_destination_card_the_radios_and_the_preview_on_the_right ... ok
+test file_exists_has_the_head_the_path_chip_the_field_and_four_action_rows_of_the_old_window ... ok
+test file_exists_breaks_a_long_path_at_the_edge_of_the_chip ... ok
+test before_upload_head_has_the_tile_the_title_and_the_prompt ... ok
+test large_file_confirm_has_the_head_the_checkbox_and_the_footer_of_the_old_window ... ok
+test text_upload_area_fills_the_window_and_the_count_is_right_aligned_under_it ... ok
+test multi_upload_confirm_has_a_head_without_a_subtitle_and_an_upload_button_with_its_icon ... ok
+test text_upload_head_has_the_tile_the_title_and_the_prompt ... ok
+test text_upload_footer_bar_has_cancel_and_upload_at_the_right ... ok
+test shorten_url_has_a_head_without_a_subtitle_and_a_shorten_button ... ok
+test format_rows_have_outlined_badges_and_an_accent_bar_on_the_selected_one ... FAILED
+test the_destination_card_heading_is_semibold_with_an_accent_icon ... FAILED
+test the_file_name_and_the_result_url_are_12_px_monospace ... FAILED
+test the_overflowing_after_capture_list_shows_the_old_scroll_bar ... FAILED
+test url_upload_has_the_head_the_labelled_field_and_the_footer_of_the_old_window ... ok
+test the_size_badge_is_dark_with_white_text ... FAILED
+test the_upload_button_has_no_ring_at_rest ... ok
+test the_preview_picture_is_in_the_middle_of_its_card ... FAILED
+test after_capture_left_column_stacks_tabs_one_scrolling_list_name_field_and_copy_button ... ok
+test the_before_upload_prompt_has_the_file_and_destination_in_bold ... FAILED
+test the_after_capture_list_has_the_old_labels ... FAILED
+test control_the_windows_have_the_electron_size_and_34_px_buttons ... ok
+
+failures:
+
+---- a_long_format_name_wraps_and_a_long_value_ends_in_an_ellipsis stdout ----
+
+thread 'a_long_format_name_wraps_and_a_long_value_ends_in_an_ellipsis' (6074104) panicked at features/domain/tasks/tests/f3_window_layout.rs:1508:5:
+assertion `left == right` failed: the long name takes two lines
+  left: 1
+ right: 2
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- format_rows_have_outlined_badges_and_an_accent_bar_on_the_selected_one stdout ----
+
+thread 'format_rows_have_outlined_badges_and_an_accent_bar_on_the_selected_one' (6074137) panicked at features/domain/tasks/tests/f3_window_layout.rs:1533:5:
+an outlined badge per row, found 0
+
+---- the_destination_card_heading_is_semibold_with_an_accent_icon stdout ----
+
+thread 'the_destination_card_heading_is_semibold_with_an_accent_icon' (6074153) panicked at features/domain/tasks/tests/f3_window_layout.rs:1604:5:
+assertion `left == right` failed
+  left: Some((Name("sx-w400"), 15.0))
+ right: Some((Name("sx-w600"), 15.0))
+
+---- the_file_name_and_the_result_url_are_12_px_monospace stdout ----
+
+thread 'the_file_name_and_the_result_url_are_12_px_monospace' (6074154) panicked at features/domain/tasks/tests/f3_window_layout.rs:1573:5:
+assertion `left == right` failed: file name
+  left: Some((Name("sx-w400"), 13.0))
+ right: Some((Monospace, 12.0))
+
+---- the_overflowing_after_capture_list_shows_the_old_scroll_bar stdout ----
+
+thread 'the_overflowing_after_capture_list_shows_the_old_scroll_bar' (6074156) panicked at features/domain/tasks/tests/f3_window_layout.rs:457:9:
+S-PIPE-01 differs from the Electron window in 2 places:
+track: not found
+handle: not found
+
+---- the_size_badge_is_dark_with_white_text stdout ----
+
+thread 'the_size_badge_is_dark_with_white_text' (6074164) panicked at features/domain/tasks/tests/f3_window_layout.rs:1549:5:
+no dark pill
+
+---- the_preview_picture_is_in_the_middle_of_its_card stdout ----
+
+thread 'the_preview_picture_is_in_the_middle_of_its_card' (6074157) panicked at features/domain/tasks/tests/f3_window_layout.rs:1464:5:
+[
+    "S-PIPE-01: the picture is [0.0 -44.0] from the card's middle",
+    "S-PIPE-02: the picture is [0.0 -34.0] from the card's middle",
+    "S-PIPE-03: the picture is [0.0 -140.0] from the card's middle",
+]
+
+---- the_before_upload_prompt_has_the_file_and_destination_in_bold stdout ----
+
+thread 'the_before_upload_prompt_has_the_file_and_destination_in_bold' (6074151) panicked at features/domain/tasks/tests/f3_window_layout.rs:1475:5:
+assertion `left == right` failed: file name
+  left: Some(Proportional)
+ right: Some(Name("sx-w700"))
+
+---- the_after_capture_list_has_the_old_labels stdout ----
+
+thread 'the_after_capture_list_has_the_old_labels' (6074150) panicked at features/domain/tasks/tests/f3_window_layout.rs:1439:5:
+assertion `left == right` failed
+  left: ["Beautify image", "Add image effects", "Annotate image", "Copy image to clipboard", "Pin to screen", "Print image", "Save image to file", "Save image to file as...", "Save thumbnail image to file", "Perform actions", "Copy file to clipboard", "Copy file path to clipboard", "Copy folder path to clipboard", "Show in file manager", "Analyze image", "Scan QR code", "Recognize text (OCR)", "Show \"Before upload\" window", "Upload image to host", "Delete file locally"]
+ right: ["Beautify image", "Add image effects", "Open in image editor", "Copy image to clipboard", "Pin to screen", "Print image", "Save image to file", "Save image to file as...", "Save thumbnail image to file", "Perform actions", "Copy file to clipboard", "Copy file path to clipboard", "Copy folder path to clipboard", "Show file in explorer", "Analyze image", "Scan QR code", "Recognize text (OCR)", "Show \"Before upload\" window", "Upload image to host", "Delete file locally"]
+
+
+failures:
+    a_long_format_name_wraps_and_a_long_value_ends_in_an_ellipsis
+    format_rows_have_outlined_badges_and_an_accent_bar_on_the_selected_one
+    the_after_capture_list_has_the_old_labels
+    the_before_upload_prompt_has_the_file_and_destination_in_bold
+    the_destination_card_heading_is_semibold_with_an_accent_icon
+    the_file_name_and_the_result_url_are_12_px_monospace
+    the_overflowing_after_capture_list_shows_the_old_scroll_bar
+    the_preview_picture_is_in_the_middle_of_its_card
+    the_size_badge_is_dark_with_white_text
+
+test result: FAILED. 22 passed; 9 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+
+error: test failed, to rerun pass `-p sx-feature-tasks --test f3_window_layout`

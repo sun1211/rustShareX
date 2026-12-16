@@ -11,9 +11,10 @@ use super::model::PreviewImage;
 use super::render::Draw;
 use egui::text::LayoutJob;
 use egui::{
-    Align, FontId, Label, Layout, Painter, Pos2, Rect, Response, RichText, Sense, Shape, Stroke, StrokeKind,
-    Ui, UiBuilder, Vec2,
+    Align, Color32, FontId, Label, Layout, Painter, Pos2, Rect, Response, RichText, Sense, Shape, Stroke,
+    StrokeKind, Ui, UiBuilder, Vec2,
 };
+use std::ops::Range;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::theme::generated::{RADIUS_MD, RADIUS_PILL, RADIUS_SM};
@@ -38,6 +39,8 @@ const TITLE_TRACKING: f32 = -0.44;
 const SUBTITLE_LINE: f32 = 18.0;
 /// The line box of a subtitle in the monospace font (an inline `.mono` run is taller than its line).
 const SUBTITLE_LINE_MONO: f32 = 20.0;
+/// The tracking of the 13 px subtitle (SF's table at 13 pt).
+const SUBTITLE_TRACKING: f32 = -0.08;
 /// The space under the head of a dialog (`.dlg-head` bottom padding).
 const HEAD_BOTTOM_DIALOG: f32 = 6.0;
 /// The space under a `PanelHead`: the dialog's 6 px and the 8 px of the panel's own gap.
@@ -200,20 +203,72 @@ fn get_head_geometry(pane: Rect, subtitle: f32, panel: bool) -> HeadGeometry {
 fn get_subtitle_style(mono: bool) -> (f32, FontId) {
     // The monospace run has its own taller line box
     if mono {
-        (SUBTITLE_LINE_MONO, FontId::monospace(13.0))
+        (SUBTITLE_LINE_MONO, FontId::monospace(12.0))
     } else {
         (SUBTITLE_LINE, FontId::proportional(13.0))
     }
 }
 
-/// The text of a subtitle laid out in `width` with lines `line` high.
-fn get_subtitle_job(text: &str, font: FontId, line: f32, width: f32, theme: &Theme) -> LayoutJob {
-    let mut job = LayoutJob::simple(text.to_owned(), font, theme.palette().text_secondary, width);
-    // Every line has the same box, whatever glyphs it holds
-    job.sections
-        .iter_mut()
-        .for_each(|s| s.format.line_height = Some(line));
+/// The text of a subtitle laid out in `width` with lines `line` high, the words in `bold` in the bold face.
+fn get_subtitle_job(spec: &HeadSpec<'_>, bold: &[String], width: f32, theme: &Theme) -> LayoutJob {
+    let (line, font) = get_subtitle_style(spec.mono);
+    let mut job = LayoutJob::default();
+    job.wrap.max_width = width;
+    // One section per run of the same weight
+    for (range, strong) in get_emphasis(spec.subtitle, bold) {
+        let mut format = egui::TextFormat::simple(font.clone(), theme.palette().text_secondary);
+        // `<b>` is the 700 face of the same size
+        if strong {
+            format.font_id.family = sx_ui_kit::fonts::weight_family(700);
+        }
+        // Every line has the same box, whatever glyphs it holds
+        format.line_height = Some(line);
+        format.extra_letter_spacing = get_subtitle_tracking(spec.mono);
+        job.append(&spec.subtitle[range], 0.0, format);
+    }
     job
+}
+
+/// The letter spacing of a subtitle: CoreText, which drew the old windows, tracks SF by -0.08 px at 13 px; the monospace run
+/// is not tracked.
+fn get_subtitle_tracking(mono: bool) -> f32 {
+    // Only the UI face has the tracking
+    if mono { 0.0 } else { SUBTITLE_TRACKING }
+}
+
+/// Where `values` occur in `text`: runs that cover the whole text, each bold or not (`$TS renderEmphasis`).
+fn get_emphasis(text: &str, values: &[String]) -> Vec<(Range<usize>, bool)> {
+    // The longest value first, so one that holds another is matched whole
+    let mut sorted: Vec<&String> = values.iter().filter(|v| !v.is_empty()).collect();
+    sorted.sort_by_key(|v| std::cmp::Reverse(v.len()));
+    let mut found: Vec<Range<usize>> = Vec::new();
+    // Every match that does not overlap one already taken
+    for value in sorted {
+        for (at, _) in text.match_indices(value.as_str()) {
+            let range = at..at + value.len();
+            // A match inside a longer one is bold already
+            if found.iter().all(|f| range.end <= f.start || range.start >= f.end) {
+                found.push(range);
+            }
+        }
+    }
+    found.sort_by_key(|r| r.start);
+    let mut runs = Vec::new();
+    let mut done = 0;
+    // The text between the matches stays regular
+    for range in found {
+        // Nothing between two matches that touch
+        if range.start > done {
+            runs.push((done..range.start, false));
+        }
+        done = range.end;
+        runs.push((range, true));
+    }
+    // What is left after the last match
+    if done < text.len() {
+        runs.push((done..text.len(), false));
+    }
+    runs
 }
 
 /// The fill and the glyph colour of a tile.
@@ -239,26 +294,35 @@ fn render_tile(ui: &mut Ui, draw: &Draw<'_>, tile: Rect, spec: &HeadSpec<'_>) {
 /// Draws the head of the pane `pane` (`.dlg-head`): the icon tile, then the title and the subtitle in a column. Returns
 /// the y where the head ends.
 pub(super) fn render_dlg_head(ui: &mut Ui, draw: &Draw<'_>, pane: Rect, spec: &HeadSpec<'_>) -> f32 {
-    let (line, font) = get_subtitle_style(spec.mono);
+    render_dlg_head_bold(ui, draw, pane, spec, &[])
+}
+
+/// [`render_dlg_head`] with the words in `bold` drawn bold in the subtitle.
+pub(super) fn render_dlg_head_bold(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    pane: Rect,
+    spec: &HeadSpec<'_>,
+    bold: &[String],
+) -> f32 {
     let width = get_body_width(pane) - TILE - TILE_GAP;
     // Lay the subtitle out first: its height places the tile and the text
-    let job = get_subtitle_job(spec.subtitle, font, line, width, draw.theme);
+    let job = get_subtitle_job(spec, bold, width, draw.theme);
     // No subtitle takes no room
     let height = if spec.subtitle.is_empty() {
         0.0
     } else {
-        ui.painter().layout_job(job).size().y
+        ui.painter().layout_job(job.clone()).size().y
     };
     let geometry = get_head_geometry(pane, height, spec.panel);
     render_tile(ui, draw, geometry.tile, spec);
-    render_head_text(ui, draw, geometry.text, spec);
+    render_head_text(ui, draw, geometry.text, spec, job);
     geometry.bottom
 }
 
 /// The title and the subtitle, one under the other in `text`.
-fn render_head_text(ui: &mut Ui, draw: &Draw<'_>, text: Rect, spec: &HeadSpec<'_>) {
+fn render_head_text(ui: &mut Ui, draw: &Draw<'_>, text: Rect, spec: &HeadSpec<'_>, subtitle: LayoutJob) {
     let p = draw.theme.palette();
-    let (line, font) = get_subtitle_style(spec.mono);
     // One column, the title and the subtitle 2 px apart
     let mut column = ui.new_child(UiBuilder::new().max_rect(text));
     column.spacing_mut().item_spacing.y = SUBTITLE_GAP;
@@ -274,15 +338,7 @@ fn render_head_text(ui: &mut Ui, draw: &Draw<'_>, text: Rect, spec: &HeadSpec<'_
     );
     // Only a head that has a subtitle draws its line
     if !spec.subtitle.is_empty() {
-        column.add(
-            Label::new(
-                RichText::new(spec.subtitle)
-                    .font(font)
-                    .line_height(Some(line))
-                    .color(p.text_secondary),
-            )
-            .wrap(),
-        );
+        column.add(Label::new(subtitle).wrap());
     }
 }
 
@@ -363,23 +419,24 @@ fn get_badge(surface: Rect, text: f32) -> Rect {
 }
 
 /// Paints the size badge (`.preview .size`, a `.badge`) in the bottom right corner of `surface`.
-pub(super) fn render_size_badge(ui: &mut Ui, draw: &Draw<'_>, surface: Rect, text: &str) {
-    let p = draw.theme.palette();
+pub(super) fn render_size_badge(ui: &mut Ui, surface: Rect, text: &str) {
+    // The badge sits on arbitrary pictures, so it is dark with white text in both themes (`rgba(15,16,20,.78)`, `#fff`)
+    let fill = Color32::from_rgba_unmultiplied(15, 16, 20, 199);
     let font = FontId::proportional(12.0);
     let width = ui
         .painter()
-        .layout_no_wrap(text.to_owned(), font.clone(), p.text_secondary)
+        .layout_no_wrap(text.to_owned(), font.clone(), Color32::WHITE)
         .size()
         .x;
     let pill = get_badge(surface, width);
-    ui.painter().rect_filled(pill, RADIUS_PILL, p.control_pressed);
+    ui.painter().rect_filled(pill, RADIUS_PILL, fill);
     // The text is centred in the pill; it is a label so the badge has an accessible name
     let mut inside = ui.new_child(
         UiBuilder::new()
             .max_rect(pill)
             .layout(Layout::centered_and_justified(egui::Direction::TopDown)),
     );
-    inside.add(Label::new(RichText::new(text).font(font).color(p.text_secondary)).extend());
+    inside.add(Label::new(RichText::new(text).font(font).color(Color32::WHITE)).extend());
 }
 
 /// The size text of a picture, when both sides are known.
@@ -457,6 +514,23 @@ mod tests {
         // the 44 px tile (middle y 40); the earlier 26 px block put the title 1 px too high
         let none = get_head_geometry(pane, 0.0, false);
         assert_eq!(none.text.top(), 18.0 + (44.0 - 24.0) / 2.0);
+    }
+
+    /// Covers: [UI-S-08-03] The runs cover the whole text; a value inside a longer one is bold once, and an empty value or one
+    /// that is not there changes nothing.
+    #[test]
+    fn emphasis_runs_cover_the_text_without_overlap() {
+        let values = [
+            "Mock host".to_owned(),
+            "Mock host.png".to_owned(),
+            String::new(),
+            "absent".to_owned(),
+        ];
+        assert_eq!(
+            get_emphasis("Mock host.png to Mock host.", &values),
+            vec![(0..13, true), (13..17, false), (17..26, true), (26..27, false)]
+        );
+        assert_eq!(get_emphasis("plain", &[]), vec![(0..5, false)]);
     }
 
     /// Covers: [F3] The badge ends 10 px from the corner and is as wide as its text plus 9 px either side.

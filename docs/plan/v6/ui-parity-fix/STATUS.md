@@ -45,7 +45,7 @@ Logs of the real command output are in `logs/`. Before/after side-by-side pictur
 | S-05 hotkey settings (1) | DONE | `s-set-03` size ok + layout ok both themes; UI-S-05-01..03 red -> green, B68..B71 red; e2e hotkey suites 14/14 (`REPORT.md` §S-05). Open: job menu still inline, no arrow-key selection, disabled-hotkeys notice not restyled |
 | S-06 destinations, custom uploader, remote storage (6) | NOT DONE | 10 of 12 pictures ok; light `s-dest-05` (88 % of 90 %) and light `s-dest-07` (capture-corner artifact) are not. UI-S-06-01..05 green, break-its B72..B95 (`REPORT.md` §S-06) |
 | S-07 capture and recording (9) | NOT DONE | 14 of 18 pictures ok, 4 close: `s-cap-01` (both themes, tool glyphs: owner decision), `s-cap-03` light and `s-cap-05` light (window-corner artifact). UI-S-07-01..07, UI-K-4-06, UI-P-2-07 green, break-its B96..B110 red. Recorder inputs (system audio, camera) never reach FFmpeg: not fixed, see `REPORT.md` §S-07 |
-| S-08 pipeline windows (3) | NOT STARTED | |
+| S-08 pipeline windows (3) | NOT DONE | `s-pipe-02` and `s-pipe-03` ok both themes; `s-pipe-01` close both themes: only rows inside the preview test picture differ, caused by the window capture (display gamut). The plan's "remove Annotate image" was wrong (it is the old "Open in image editor" row, relabelled). UI-S-08-01..11 pass; 12 break-its red (`REPORT.md` §S-08) |
 | S-09 editor, effects, viewer, pin, print (17) | NOT STARTED | |
 | S-10 tool windows (28) | NOT STARTED | |
 | S-11 permissions, import, OCR, update, downloader (6) | NOT STARTED | |

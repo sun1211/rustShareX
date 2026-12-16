@@ -224,15 +224,24 @@ pub fn size_mb(bytes: u64) -> String {
     format!("{}.{} MB", tenths / 10, tenths % 10)
 }
 
+/// The destination the upload would use now, when it is one of the choices.
+fn get_current_destination(view: &BeforeUploadView) -> Option<&Destination> {
+    view.current
+        .as_ref()
+        .and_then(|id| view.destinations.iter().find(|d| &d.id == id))
+}
+
+/// The words of the before-upload prompt drawn in bold: the file name and the current destination (`$TS renderEmphasis`).
+pub fn before_emphasis(i18n: &I18n, view: &BeforeUploadView) -> Vec<String> {
+    let target = get_current_destination(view).map(|d| destination_label(i18n, d));
+    std::iter::once(view.file_name.clone()).chain(target).collect()
+}
+
 /// The prompt line of the before-upload window: it names the file and the destination the upload would use, or asks to
 /// choose one when that destination is not among the choices (`$TS` `getPrompt`).
 pub fn before_prompt(i18n: &I18n, view: &BeforeUploadView) -> String {
-    // The destination the upload would use now, when it is one of the choices
-    let current = view
-        .current
-        .as_ref()
-        .and_then(|id| view.destinations.iter().find(|d| &d.id == id));
-    match current {
+    // The prompt names the current destination, or asks to choose one
+    match get_current_destination(view) {
         Some(destination) => i18n.tr_args(
             "pipe.before.prompt",
             &[

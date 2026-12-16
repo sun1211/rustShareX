@@ -370,6 +370,7 @@ enum Part {
     Right,
     Width,
     Height,
+    Bottom,
     MidX,
     MidY,
 }
@@ -384,6 +385,7 @@ impl Part {
             Part::Right => (r.right(), "right edge"),
             Part::Width => (r.width(), "width"),
             Part::Height => (r.height(), "height"),
+            Part::Bottom => (r.bottom(), "bottom edge"),
             Part::MidX => (r.center().x, "middle x"),
             Part::MidY => (r.center().y, "middle y"),
         }
@@ -1365,4 +1367,289 @@ fn multi_upload_confirm_has_a_head_without_a_subtitle_and_an_upload_button_with_
         || "the Upload button has no icon".into(),
     );
     d.finish("S-PIPE-06");
+}
+
+// ------------------------------------------------------------------------------------------------------ S-08
+
+/// `$TS packages/i18n/src/en.ts` `afterCapture.*` in the order of `WINDOW_AFTER_CAPTURE_FLAGS` (after-capture.tsx:36: every
+/// task but the two that open a window).
+const OLD_CAPTURE_LABELS: [&str; 20] = [
+    "Beautify image",
+    "Add image effects",
+    "Open in image editor",
+    "Copy image to clipboard",
+    "Pin to screen",
+    "Print image",
+    "Save image to file",
+    "Save image to file as...",
+    "Save thumbnail image to file",
+    "Perform actions",
+    "Copy file to clipboard",
+    "Copy file path to clipboard",
+    "Copy folder path to clipboard",
+    "Show file in explorer",
+    "Analyze image",
+    "Scan QR code",
+    "Recognize text (OCR)",
+    "Show \"Before upload\" window",
+    "Upload image to host",
+    "Delete file locally",
+];
+
+/// The text shape whose text holds `part`, the first one painted.
+fn painted(h: &Harness<'static, Rig>, part: &str) -> Option<TextShape> {
+    h.state().shapes.iter().find_map(|s| {
+        // Only text shapes, and only the one with the asked words
+        if let Shape::Text(t) = s {
+            return t.galley.text().contains(part).then(|| t.clone());
+        }
+        None
+    })
+}
+
+/// The font of the section that draws the first character of `part` in `text`.
+fn font_of(text: &TextShape, part: &str) -> Option<egui::FontId> {
+    let at = text.galley.text().find(part)?;
+    text.galley
+        .job
+        .sections
+        .iter()
+        .find(|s| s.byte_range.start.0 <= at && at < s.byte_range.end.0)
+        .map(|s| s.format.font_id.clone())
+}
+
+/// Covers: [UI-S-08-01] The after-capture list reads as `$TS`: its labels, in order, are the `afterCapture.*` words, so the
+/// image editor task is "Open in image editor" (no "Annotate image") and the explorer task is "Show file in explorer".
+#[test]
+fn the_after_capture_list_has_the_old_labels() {
+    let h = open(after_capture(), ViewportKind::AfterCapture);
+    // Every flag row with its height on screen, so the order is the drawn one
+    let mut rows: Vec<(f64, String)> = h
+        .query_all_by(|n| {
+            n.author_id()
+                .is_some_and(|id| id.starts_with("s-pipe-after-flag-"))
+        })
+        .map(|n| {
+            let node = n.accesskit_node();
+            (node.bounding_box().unwrap().y0, node.label().unwrap_or_default())
+        })
+        .collect();
+    rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let labels: Vec<String> = rows.into_iter().map(|(_, label)| label).collect();
+    assert_eq!(labels, OLD_CAPTURE_LABELS);
+}
+
+/// Covers: [UI-S-08-02] The preview picture sits in the middle of its card (`.preview { place-items: center }`): in the three
+/// pipeline windows the two centres differ by at most 1 px.
+#[test]
+fn the_preview_picture_is_in_the_middle_of_its_card() {
+    let mut off = Vec::new();
+    // Each window of the card that has a preview
+    for (name, scene, kind) in [
+        ("S-PIPE-01", after_capture(), ViewportKind::AfterCapture),
+        ("S-PIPE-02", before_upload(), ViewportKind::BeforeUpload),
+        ("S-PIPE-03", after_upload(), ViewportKind::AfterUpload),
+    ] {
+        let h = open(scene, kind);
+        // Both the card and the picture must be on screen
+        let (Some(card), Some(picture)) = (node(&h, "s-pipe-preview"), node(&h, "s-pipe-preview-image"))
+        else {
+            off.push(format!("{name}: no preview"));
+            continue;
+        };
+        let gap = picture.center() - card.center();
+        // More than 1 px off in either direction
+        if gap.x.abs() > 1.0 || gap.y.abs() > 1.0 {
+            off.push(format!("{name}: the picture is {gap:?} from the card's middle"));
+        }
+    }
+    assert!(off.is_empty(), "{off:#?}");
+}
+
+/// Covers: [UI-S-08-03] The before-upload prompt draws the file name and the destination in bold and the rest regular
+/// (before-upload.tsx:40 `renderEmphasis`).
+#[test]
+fn the_before_upload_prompt_has_the_file_and_destination_in_bold() {
+    let h = open(before_upload(), ViewportKind::BeforeUpload);
+    // The prompt is one text whose sections carry the fonts
+    let prompt = painted(&h, "is about to be uploaded").unwrap();
+    let family = |part: &str| font_of(&prompt, part).map(|f| f.family);
+    let bold = Some(sx_ui_kit::fonts::weight_family(700));
+    assert_eq!(family("shot.png"), bold, "file name");
+    assert_eq!(family("Custom ["), bold, "destination");
+    assert_ne!(family("is about"), bold, "the sentence around them");
+}
+
+/// Covers: [UI-S-08-04] The after-capture list overflows and shows the old window's classic scroll bar: in the old picture a
+/// 15 px track (grey 45) from x 404, y 154..525, with an 8 px handle (grey 107) at x 408 from y 157.
+#[test]
+fn the_overflowing_after_capture_list_shows_the_old_scroll_bar() {
+    let h = open(after_capture(), ViewportKind::AfterCapture);
+    let mut d = Diff::default();
+    // The track first, then the handle inside it
+    let track = rect_where(&h, |r| {
+        r.fill == Color32::from_gray(45) && (r.rect.width() - 15.0).abs() < 0.5
+    });
+    d.place(
+        "track",
+        track,
+        &[(Part::Left, 404.0), (Part::Top, 154.0), (Part::Bottom, 525.0)],
+    );
+    let handle = rect_where(&h, |r| {
+        r.fill == Color32::from_gray(107) && (r.rect.width() - 8.0).abs() < 0.5
+    });
+    d.place("handle", handle, &[(Part::Left, 408.0), (Part::Top, 157.0)]);
+    d.finish("S-PIPE-01");
+}
+
+/// Covers: [UI-S-08-05] A long format name wraps inside its 150 px column instead of running into the value
+/// (after-upload-window.tsx:25 `width: 150`), and the value is 12 px monospace cut with an ellipsis (`mono small ellipsis`).
+#[test]
+fn a_long_format_name_wraps_and_a_long_value_ends_in_an_ellipsis() {
+    let h = open(after_upload(), ViewportKind::AfterUpload);
+    // The name column starts at x 123 (row left 25 + 10 + the 78 px badge + 10)
+    let name = painted(&h, "Linked Thumbnail for Forums").unwrap();
+    assert_eq!(name.galley.rows.len(), 2, "the long name takes two lines");
+    assert!(
+        text_rect(&name).right() <= 123.0 + 150.0,
+        "{:?}",
+        text_rect(&name)
+    );
+    let value = painted(&h, "[url=").unwrap();
+    assert_eq!(
+        font_of(&value, "[url=").map(|f| (f.family, f.size)),
+        Some((egui::FontFamily::Monospace, 12.0))
+    );
+    assert!(value.galley.elided, "the long value ends in an ellipsis");
+}
+
+/// Covers: [UI-S-08-06] The format rows look as `.li` and `.badge.outline`: an outlined 78 x 22 pill at x 35, and the selected
+/// row has the 3 px accent bar at its left edge (x 25) with its name in the normal text colour.
+#[test]
+fn format_rows_have_outlined_badges_and_an_accent_bar_on_the_selected_one() {
+    let h = open(after_upload(), ViewportKind::AfterUpload);
+    let (accent, text) = (h.state().theme.accent.start, h.state().theme.palette().text);
+    // The pills: outlined, unfilled, one column wide
+    let pills = rects(&h)
+        .into_iter()
+        .filter(|r| {
+            r.stroke.color == CONTROL_BORDER
+                && r.fill.a() == 0
+                && (r.rect.size() - Vec2::new(78.0, 22.0)).abs().max_elem() < 0.5
+                && (r.rect.left() - 35.0).abs() < 1.0
+        })
+        .count();
+    assert!(pills >= 7, "an outlined badge per row, found {pills}");
+    let bar = rect_where(&h, |r| {
+        r.fill == accent && (r.rect.width() - 3.0).abs() < 0.5 && (r.rect.left() - 25.0).abs() < 1.0
+    });
+    assert!(bar.is_some(), "no accent bar on the selected row");
+    let selected = painted(&h, "Full URL").unwrap();
+    let colour = selected.galley.job.sections[0].format.color;
+    assert_eq!(colour, text, "the selected name keeps the text colour");
+}
+
+/// Covers: [UI-S-08-07] The preview's size badge is always dark with white text (preview-surface.tsx:89
+/// `rgba(15,16,20,.78)` / `#fff`).
+#[test]
+fn the_size_badge_is_dark_with_white_text() {
+    let h = open(after_capture(), ViewportKind::AfterCapture);
+    // 78 % of 255 is 199
+    let dark = Color32::from_rgba_unmultiplied(15, 16, 20, 199);
+    assert!(rect_where(&h, |r| r.fill == dark).is_some(), "no dark pill");
+    let size = painted(&h, "320").unwrap();
+    assert_eq!(size.galley.job.sections[0].format.color, Color32::WHITE);
+}
+
+/// Covers: [UI-S-08-08] Monospace where `$TS` has it, at 12 px (`.mono`): the after-capture file name field and the result
+/// URL under "Upload complete".
+#[test]
+fn the_file_name_and_the_result_url_are_12_px_monospace() {
+    let mono = Some((egui::FontFamily::Monospace, 12.0));
+    let h = open(after_capture(), ViewportKind::AfterCapture);
+    // The name alone, without its extension: list rows scrolled out of view are painted there too, so match the whole text
+    let typed = h
+        .state()
+        .shapes
+        .iter()
+        .find_map(|s| {
+            // Only the text that is exactly the name
+            if let Shape::Text(t) = s {
+                return (t.galley.text() == "shot").then(|| t.clone());
+            }
+            None
+        })
+        .unwrap();
+    assert_eq!(
+        font_of(&typed, "shot").map(|f| (f.family, f.size)),
+        mono,
+        "file name"
+    );
+    let h = open(after_upload(), ViewportKind::AfterUpload);
+    let url = h
+        .state()
+        .shapes
+        .iter()
+        .find_map(|s| {
+            // The result line is the URL alone, above the list (the rows are lower)
+            if let Shape::Text(t) = s {
+                return (t.galley.text().starts_with("http://") && text_rect(t).top() < 90.0)
+                    .then(|| t.clone());
+            }
+            None
+        })
+        .unwrap();
+    assert_eq!(
+        font_of(&url, "http").map(|f| (f.family, f.size)),
+        mono,
+        "result URL"
+    );
+}
+
+/// Covers: [UI-S-08-09] The "Destination" card heading is `.card-h`: 15 px at weight 600 with its icon in the accent colour
+/// (surfaces.tsx:80 `tone="accent"`).
+#[test]
+fn the_destination_card_heading_is_semibold_with_an_accent_icon() {
+    let h = open(before_upload(), ViewportKind::BeforeUpload);
+    let title = painted(&h, "Destination").unwrap();
+    assert_eq!(
+        font_of(&title, "Destination").map(|f| (f.family, f.size)),
+        Some((sx_ui_kit::fonts::weight_family(600), 15.0))
+    );
+    let accent = h.state().theme.accent.start;
+    // A picture shape (it has a texture brush), 16 px, on the title's line
+    let middle = text_rect(&title).center().y;
+    let icon = rects(&h).into_iter().find(|r| {
+        r.brush.is_some() && (r.rect.width() - 16.0).abs() < 0.5 && (r.rect.center().y - middle).abs() <= TOL
+    });
+    assert_eq!(icon.map(|r| r.fill), Some(accent), "the heading icon's tint");
+}
+
+/// Covers: [UI-S-08-10] No focus halo on *Upload* at rest, although it holds the focus so Enter answers it.
+#[test]
+fn the_upload_button_has_no_ring_at_rest() {
+    let h = open(before_upload(), ViewportKind::BeforeUpload);
+    let button = node(&h, "s-pipe-before-upload").unwrap();
+    let accent = h.state().theme.accent.start;
+    // A ring is an accent stroke around the button
+    let ring = rect_where(&h, |r| {
+        r.stroke.width > 0.0
+            && r.stroke.color == accent
+            && r.rect.expand(3.0).contains_rect(button)
+            && r.rect.width() < 160.0
+    });
+    assert_eq!(ring, None);
+}
+
+/// Covers: [UI-S-08-11] The 13 px subtitle breaks where the old picture breaks it: "happens" is the last word of the first
+/// line (`docs/old_screenshot/s-pipe-01`: CoreText tracks SF by -0.08 px at 13 px).
+#[test]
+fn the_after_capture_subtitle_breaks_after_happens() {
+    let h = open(after_capture(), ViewportKind::AfterCapture);
+    let subtitle = painted(&h, "Review the captured").unwrap();
+    let first = subtitle.galley.rows[0].text();
+    assert_eq!(
+        first.trim_end(),
+        "Review the captured content and choose what happens"
+    );
 }

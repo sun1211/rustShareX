@@ -5,12 +5,13 @@
 
 use super::chrome::{
     BODY_BOTTOM, BODY_GAP, BODY_TOP, HeadSpec, MARGIN, Panes, Tone, get_foot, get_panes, get_size_label,
-    render_divider, render_dlg_foot, render_dlg_head, render_in, render_size_badge, render_surface,
+    render_divider, render_dlg_foot, render_dlg_head, render_dlg_head_bold, render_in, render_size_badge,
+    render_surface,
 };
 use super::events::{Answer, copy_only};
 use super::logic::{
-    Destination, EnterRule, QuickPreset, before_prompt, can_use_new_name, destination_label, enter_rule,
-    file_uri, is_separator_preset, is_window_flag, join_flags, quick_task_label, size_mb,
+    Destination, EnterRule, QuickPreset, before_emphasis, before_prompt, can_use_new_name, destination_label,
+    enter_rule, file_uri, is_separator_preset, is_window_flag, join_flags, quick_task_label, size_mb,
 };
 use super::model::{
     AfterCaptureAnswer, AfterCaptureView, BeforeUploadView, EffectsView, FileExistsChoice, FileExistsView,
@@ -30,8 +31,8 @@ use sx_ui_kit::theme::generated::H_MD;
 use sx_ui_kit::widgets::{
     BigButtonSpec, ButtonSpec, ButtonVariant, IconButtonSpec, ListItem, MenuEntry, MenuItem, MenuKind,
     RadioOption, SegmentSpec, TextFieldSpec, TextKind, ToggleKind, big_button, button, button_ex, card,
-    context_menu, field, icon_button_sized, list_box, menu_card, menu_list, radio_group_sized,
-    segmented_tabs, text_field, text_field_mono, toggle,
+    classic_scroll_area, context_menu, field, icon_button_sized, list_box, menu_card, menu_list,
+    radio_group_sized, segmented_tabs, text_field_mono, toggle,
 };
 
 /// What a frame of any dialog reads.
@@ -263,7 +264,7 @@ pub fn show_preview(
     image
         .and_then(get_size_label)
         .iter()
-        .for_each(|text| render_size_badge(ui, draw, rect, text));
+        .for_each(|text| render_size_badge(ui, rect, text));
     image.and_then(|img| render_preview_menu(&response, draw, img))
 }
 
@@ -275,8 +276,15 @@ fn render_preview_body(ui: &mut Ui, draw: &Draw<'_>, image: Option<&PreviewImage
         ui.label(RichText::new(empty).color(p.text_secondary));
         return;
     };
-    let picture = egui::Image::new(file_uri(&img.path)).max_size(ui.max_rect().size());
-    let response = ui.add(picture);
+    let picture = egui::Image::new(file_uri(&img.path));
+    let area = ui.max_rect();
+    // The picture scaled into the area (`object-fit: contain`), then put in its middle (`.preview { place-items: center }`)
+    let source = picture
+        .load_for_size(ui.ctx(), area.size())
+        .ok()
+        .and_then(|p| p.size());
+    let size = picture.calc_size(area.size(), source);
+    let response = ui.put(Rect::from_center_size(area.center(), size), picture);
     a11y::annotate(ui.ctx(), &response, &wid("preview", &["image"]));
 }
 
@@ -473,7 +481,8 @@ fn render_after_name(
         enabled: true,
         width,
     };
-    text_field(ui, draw.theme, &spec, &mut state.name)
+    // `$TS` draws the name in monospace (`<TextField mono>`)
+    text_field_mono(ui, draw.theme, &spec, &mut state.name)
 }
 
 /// The icon button that copies the picture and nothing else; it needs a picture.
@@ -542,19 +551,16 @@ fn render_after_list(
     state: &mut AfterCaptureState,
     rect: Rect,
 ) {
-    egui::ScrollArea::vertical()
-        .id_salt("after-flags")
-        .max_height(rect.height())
-        .auto_shrink([false, false])
-        .show(ui, |ui| {
-            // Rows are 18 px high, 8 px apart, 2 px from the list's edge
-            ui.spacing_mut().item_spacing.y = 8.0;
+    // The old list shows Chromium's bar whenever it overflows
+    classic_scroll_area(ui, draw.theme, rect.height(), |ui| {
+        // Rows are 18 px high, 8 px apart, 2 px from the list's edge
+        ui.spacing_mut().item_spacing.y = 8.0;
+        ui.add_space(LIST_PAD);
+        ui.horizontal_top(|ui| {
             ui.add_space(LIST_PAD);
-            ui.horizontal_top(|ui| {
-                ui.add_space(LIST_PAD);
-                ui.vertical(|ui| render_after_tab_body(ui, draw, view, state));
-            });
+            ui.vertical(|ui| render_after_tab_body(ui, draw, view, state));
         });
+    });
 }
 
 /// The body of the selected tab.
@@ -1089,7 +1095,9 @@ fn render_before_side(
         mono: false,
         panel: true,
     };
-    let bottom = render_dlg_head(ui, draw, panes.side, &head);
+    // The file name and the destination are bold in the prompt
+    let bold = before_emphasis(draw.i18n, view);
+    let bottom = render_dlg_head_bold(ui, draw, panes.side, &head, &bold);
     let body = Rect::from_min_max(
         Pos2::new(panes.side.left() + MARGIN, bottom + BODY_TOP),
         Pos2::new(panes.side.right() - MARGIN, panes.foot.top() - BODY_BOTTOM),
@@ -1125,8 +1133,13 @@ fn render_card_heading(ui: &mut Ui, draw: &Draw<'_>, icon: Icon, title: &str) {
         // The icon and the title are 8 px apart
         ui.spacing_mut().item_spacing.x = 8.0;
         ui.horizontal(|ui| {
-            ui.add(icon.image(16.0).tint(p.text_secondary));
-            ui.label(RichText::new(title).size(15.0).strong().color(p.text));
+            // `.card-h`: the accent glyph and a 15 px semibold title
+            ui.add(icon.image(16.0).tint(draw.theme.accent.start));
+            ui.label(
+                RichText::new(title)
+                    .font(sx_ui_kit::fonts::font(15.0, 600))
+                    .color(p.text),
+            );
         });
     });
 }

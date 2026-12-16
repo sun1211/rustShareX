@@ -461,9 +461,9 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a picture capture shows the image preview surface with its size badge | S-PIPE-02, F-PIPE-23 | `$TS` cov-c-pipeline.test.ts:54. A picture capture with `ShowBeforeUploadWindow` shows the image preview surface (one `s-pipe-preview-image`, no `No preview available`) with the badge `320 × 200`. Was red in C5, fixed since: the before-upload question carried no picture, so the window drew `No preview available` and no badge | pass | not run | not run | 2026-12-14 |
+| a picture capture shows the image preview surface with its size badge | S-PIPE-02, F-PIPE-23 | `$TS` cov-c-pipeline.test.ts:54. A picture capture with `ShowBeforeUploadWindow` shows the image preview surface (one `s-pipe-preview-image`, no `No preview available`) with the badge `320 × 200`. Was red in C5, fixed since: the before-upload question carried no picture, so the window drew `No preview available` and no badge | pass | not run | not run | 2026-12-16 |
 | lists the presets and cancel answers the window and the task ends | S-PIPE-01, FS-14-04 | Ignored: the image effects choice window is not asked by the pipeline yet: B-14 follow-up (effects: B-24) | not run | not run | not run | |
-| the capture tab lists the capture flags and the upload tab lists the upload flags | S-PIPE-01, F-PIPE-02 | The capture tab lists the capture flags (not the upload ones), the upload tab swaps to the upload flags (not the capture ones), each with its own list | pass | not run | not run | 2026-12-14 |
+| the capture tab lists the capture flags and the upload tab lists the upload flags | S-PIPE-01, F-PIPE-02 | The capture tab lists the capture flags (not the upload ones), the upload tab swaps to the upload flags (not the capture ones), each with its own list | pass | not run | not run | 2026-12-16 |
 | without presets the window says so | S-PIPE-01, FS-14-04 | Ignored: the image effects choice window is not asked by the pipeline yet: B-14 follow-up (effects: B-24) | not run | not run | not run | |
 
 ## cov-c-service-cards  (Rust: apps/desktop/tests/e2e/cov_c_service_cards.rs · card R5-21 · $TS: apps/desktop/e2e/cov-c-service-cards.test.ts)

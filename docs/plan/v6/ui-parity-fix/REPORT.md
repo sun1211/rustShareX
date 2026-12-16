@@ -1485,9 +1485,56 @@ The plan's UI-S-07-04 counts "row 1 eight, row 2 three" buttons: those are the g
 
 **Capture states**: `s_cap_01..05`, `s_com_06`, `s_rec_01..03` added or changed in `layout_parity.rs`; the recorder states use the fake FFmpeg. `states.json`: also seven rows that the committed S-04 and S-05 work had left `"capture": false` (`s-new-02`, `s-set-01a`, `s-set-02a..d`, `s-set-03`), so `every_opened_id_is_an_electron_state` was red at those commits.
 
-**Real runs**: e2e `tools_screen_windows` 8/8, `capture_overlay` 31 passed (1 ignored), `recording_bar` 10/10, `recording_setup` 10/10, `auto_capture` 5/5, `scrolling` 5/6 (the failure is the known `the_options_dialog_saves_the_options_and_they_come_back_after_a_restart`), `layout_parity` @LP@. Unit and kittest: recording 138, auto-capture 27, tools-screen 117, capture 129, scrolling 10, ui-kit + shell 381, platform 71, all passed; clippy `-D warnings` and `cargo xtask comments` clean. `cargo xtask trace --card UI-S-07`: **0 ids checked** (no `UI-` card list), so it proves nothing.
+**Real runs**: e2e `tools_screen_windows` 8/8, `capture_overlay` 31 passed (1 ignored), `recording_bar` 10/10, `recording_setup` 10/10, `auto_capture` 5/5, `scrolling` 5/6 (the failure is the known `the_options_dialog_saves_the_options_and_they_come_back_after_a_restart`), `layout_parity` 128 passed, 3 failed (UI-P-3-02/04/05, broken by the earlier S-03 and S-06 commits, fixed in `2c25d8bf`; the 5 `ui_p_3` tests then passed). Unit and kittest: recording 138, auto-capture 27, tools-screen 117, capture 129, scrolling 10, ui-kit + shell 381, platform 71, all passed; clippy `-D warnings` and `cargo xtask comments` clean. `cargo xtask trace --card UI-S-07`: **0 ids checked** (no `UI-` card list), so it proves nothing.
 
 **NOT VERIFIED**: the frameless, see-through recorder windows on the real screen (window captures are opaque); Windows and Linux; 2x scale.
+
+## S-08 · Pipeline windows (`s-pipe-01`, `s-pipe-02`, `s-pipe-03`)
+
+**What can go wrong / what you should do**
+
+- `s-pipe-01` is still `close`, so the card's "3 ids ok" is **not** met. The cause is the window capture, not the app: this display cannot hold pure sRGB green, so `(0,255,51)` reads back as `(69,254,51)`. With the old picture's own pixels pasted into the preview, those 4 differences disappear (`logs/S-08-parity-preview-pixels-pasted.txt`). Either accept it at S-13, or set the display's colour profile to sRGB and let me capture again.
+- The same effect makes the accent blue `#09AAFF` read as `(42,170,255)` in **every** Rust picture of this report. The app draws the right colour.
+- I applied -0.08 px letter spacing to the 13 px window subtitle (CoreText's value for SF at 13 pt; the title already had the 18 pt value from S-01). Without it the after-capture line is 341.6 px in a 341 px column and wraps one word early. Please confirm when you sign.
+
+**Where the plan was wrong (old picture and `$TS` followed instead)**
+
+| Plan says | Evidence | Done |
+|---|---|---|
+| Remove the "Annotate image" row (D5) | `$TS` `WINDOW_AFTER_CAPTURE_FLAGS` contains `AnnotateImage`; `s-pipe-01.dark.png` shows the row as "Open in image editor" | Relabelled, not removed. Also "Show in file manager" -> "Show file in explorer" |
+| No ring on *Upload* at rest | Already fixed by K-1: kit buttons draw the ring only after a key press | No code; guard test UI-S-08-10 |
+| 6 px scroll bar | The old picture has Chromium's bar: 15 px track, 8 px handle | Reused the kit's `classic_scroll_area` |
+| Wrap labels at ≈100 px (`kv_grid`) | `after-upload-window.tsx:25` `width: 150` | Wrapped in the existing list's name column; no new widget |
+
+**Other differences from the old pictures, fixed**: bold file name and destination in the before-upload prompt; accent icon and 600 weight on the *Destination* heading; dark size badge with white text; 12 px monospace for the file name and the result URL; format rows with outlined 78 px badges, accent bar on the selected row, normal-coloured name, monospace value cut with an ellipsis.
+
+**Tests** (`features/domain/tasks/tests/f3_window_layout.rs`; plan ids 01-02, ids 03-11 added for the differences above)
+
+| Ids | Checks | Red before | Break-it (`logs/S-08-breakit.txt`) | Verdict |
+|---|---|---|---|---|
+| UI-S-08-01 | after-capture labels equal `$TS`, in order | yes | B1 red | PASS |
+| UI-S-08-02 | preview picture centred in its card, three windows (was 44 / 34 / 140 px high) | yes | B2 red | PASS |
+| UI-S-08-03 | bold names in the prompt; overlapping names | yes (unit: no) | B3, B12 red | PASS |
+| UI-S-08-04..09 | scroll bar, wrap and ellipsis, badges and accent bar, size badge, monospace, card heading | yes | B4..B9 red | PASS |
+| UI-S-08-10 | no ring on *Upload* at rest | no (already fixed) | B10 red | PASS |
+| UI-S-08-11 | subtitle breaks after "happens" | yes | B11 red | PASS |
+
+Red run: `logs/S-08-red.txt` (9 failed, 22 passed; UI-S-08-11 was added later and shown red on its own). UI-S-08-04 first expected the track top at y 170; that was my misreading (my pixel scan started at 170). Corrected to 154, the picture's value, before it went green.
+
+**Parity** (`logs/S-08-parity.txt`; pictures `evidence/s-pipe-0*.jpg`, `evidence/s-upl-0*.jpg`)
+
+| Window | Before this card | Now (dark / light) |
+|---|---|---|
+| `s-pipe-01` | differs | close / close (4 rows inside the test picture) |
+| `s-pipe-02` | differs | ok / ok |
+| `s-pipe-03` | differs | ok / ok |
+| `s-pipe-05` (shares the head) | differs | **ok** / differs (recall 86.6 -> 88.1 %) |
+| `s-pipe-04`, `s-pipe-06`, `s-upl-01..03` (share the head) | ok | ok / ok |
+| `s-upl-04` (shares the head) | close | close / close (resize grip, unchanged) |
+
+**Real runs**: e2e `pipeline_dialogs` 26/26, `pipeline_windows` 3/3, `cov_c_pipeline` 2/2 (rows updated in `E2E-REPORT.md`). Tasks crate 279 passed, ui-kit 242 passed, 0 failed. `clippy -D warnings` (tasks, ui-kit, desktop e2e) and `cargo xtask comments` clean.
+
+**NOT VERIFIED**: hover and keyboard-selection look of the format rows by eye; Windows and Linux; 2x scale; full `cargo xtask ci` (run at the end).
 
 ## Final runs of this stretch (after K-1..K-6, S-01)
 

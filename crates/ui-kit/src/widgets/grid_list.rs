@@ -6,9 +6,10 @@ use super::{get_label_font, logic, look};
 use crate::a11y;
 use crate::theme::Theme;
 use crate::theme::generated::{H_MD, RADIUS_PILL, RADIUS_SM, RADIUS_XS, SPACE_4, SPACE_10};
+use egui::text::{LayoutJob, TextWrapping};
 use egui::{
-    Color32, FontId, Pos2, Rect, Response, ScrollArea, Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2,
-    WidgetInfo, accesskit,
+    Align2, Color32, FontId, Painter, Pos2, Rect, Response, ScrollArea, Sense, Stroke, StrokeKind, Ui,
+    UiBuilder, Vec2, WidgetInfo, accesskit,
 };
 
 /// Width of the badge column (`78px`).
@@ -23,8 +24,8 @@ const ROW_GAP: f32 = 1.0;
 const FRAME_PAD: f32 = SPACE_4;
 /// Height of the badge pill (`.badge`).
 const BADGE_HEIGHT: f32 = 22.0;
-/// Side padding of the badge pill's text (`.badge { padding: 0 9px }`).
-const BADGE_PAD: f32 = 9.0;
+/// The line height of the name (`.li` body line).
+const NAME_LINE: f32 = 18.0;
 
 /// One row of a grid list.
 #[derive(Debug, Clone, Copy)]
@@ -72,6 +73,42 @@ fn is_highlighted(response: &Response, selected: bool) -> bool {
     selected || response.hovered() || response.has_focus()
 }
 
+/// The pill of a row's badge: outlined, as wide as its column (`.badge.outline` with `width: 78px`).
+fn render_badge(painter: &Painter, theme: &Theme, center: Pos2, text: &str) {
+    let p = theme.palette();
+    let pill = Rect::from_center_size(center, Vec2::new(BADGE_COLUMN, BADGE_HEIGHT));
+    painter.rect_stroke(
+        pill,
+        RADIUS_PILL,
+        Stroke::new(1.0, p.control_border),
+        StrokeKind::Inside,
+    );
+    painter.text(
+        center,
+        Align2::CENTER_CENTER,
+        text,
+        crate::fonts::font(12.0, 500),
+        p.text_secondary,
+    );
+}
+
+/// The name of a row in its column: a long one wraps onto a second line (`width: 150px`, 18 px lines).
+fn get_name_job(name: &str, color: Color32) -> LayoutJob {
+    let mut job = LayoutJob::simple(name.to_owned(), get_label_font(), color, NAME_COLUMN);
+    // Every line has the design's line box
+    job.sections
+        .iter_mut()
+        .for_each(|s| s.format.line_height = Some(NAME_LINE));
+    job
+}
+
+/// The value of a row in 12 px monospace, cut with an ellipsis at `width` (`.mono.small.ellipsis`).
+fn get_value_job(value: &str, color: Color32, width: f32) -> LayoutJob {
+    let mut job = LayoutJob::simple_singleline(value.to_owned(), FontId::monospace(12.0), color);
+    job.wrap = TextWrapping::truncate_at_width(width);
+    job
+}
+
 /// Draws one row and returns its response.
 fn render_row(ui: &mut Ui, theme: &Theme, spec: &GridRow<'_>, selected: bool) -> Response {
     let width = ui.available_width();
@@ -82,36 +119,42 @@ fn render_row(ui: &mut Ui, theme: &Theme, spec: &GridRow<'_>, selected: bool) ->
     // The row's own clip keeps a long value inside it
     let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
     painter.rect_filled(rect, RADIUS_XS, colors.fill);
+    // The selected row has the accent bar at its left edge (`.li.on::before`)
+    painter.rect_filled(get_bar(rect), 2.0, get_bar_color(theme, selected));
     let (badge_x, name_x, value_x) = get_cells(rect);
     let middle = rect.center().y;
-    // The badge: a pill with its text centred
-    let badge = painter.layout_no_wrap(
-        spec.badge.to_owned(),
-        FontId::proportional(12.0),
-        p.text_secondary,
-    );
-    let pill = Rect::from_center_size(
-        Pos2::new(badge_x, middle),
-        Vec2::new(badge.size().x + 2.0 * BADGE_PAD, BADGE_HEIGHT),
-    );
-    painter.rect_filled(pill, RADIUS_PILL, p.control_pressed);
-    painter.galley(
-        Pos2::new(badge_x - badge.size().x / 2.0, middle - badge.size().y / 2.0),
-        badge,
-        p.text_secondary,
-    );
-    // The name and the value, each on the row's middle line
-    let name = painter.layout_no_wrap(spec.name.to_owned(), get_label_font(), colors.text);
-    painter.galley(Pos2::new(name_x, middle - name.size().y / 2.0), name, colors.text);
-    let value = painter.layout_no_wrap(spec.value.to_owned(), get_label_font(), Color32::PLACEHOLDER);
+    render_badge(&painter, theme, Pos2::new(badge_x, middle), spec.badge);
+    // The name and the value, each centred on the row's middle line; the name keeps the text colour when selected
+    let name = painter.layout_job(get_name_job(spec.name, p.text));
+    painter.galley(Pos2::new(name_x, middle - name.size().y / 2.0), name, p.text);
+    let room = rect.right() - COLUMN_GAP - value_x;
+    let value = painter.layout_job(get_value_job(spec.value, p.text_secondary, room));
     painter.galley(
         Pos2::new(value_x, middle - value.size().y / 2.0),
         value,
-        colors.secondary,
+        p.text_secondary,
     );
     a11y::annotate(ui.ctx(), &response, spec.id);
     a11y::set_selected(ui.ctx(), &response, selected);
     response
+}
+
+/// Where the selected row's accent bar is: 3 px at the left edge, 7 px short of the top and the bottom.
+fn get_bar(row: Rect) -> Rect {
+    Rect::from_min_max(
+        Pos2::new(row.left(), row.top() + 7.0),
+        Pos2::new(row.left() + 3.0, row.bottom() - 7.0),
+    )
+}
+
+/// The colour of the bar: the accent on the selected row, nothing on the others.
+fn get_bar_color(theme: &Theme, selected: bool) -> Color32 {
+    // Only the selected row shows it
+    if selected {
+        theme.accent.start
+    } else {
+        Color32::TRANSPARENT
+    }
 }
 
 /// Draws a grid list: click and the arrows, Home and End select, a double click opens. A click puts the focus in the

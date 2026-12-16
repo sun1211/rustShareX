@@ -1,0 +1,65 @@
+== B1 old label back: RED (has_the_old_labels)
+thread 'the_after_capture_list_has_the_old_labels' (6128220) panicked at features/domain/tasks/tests/f3_window_layout.rs:1439:5:
+  left: ["Beautify image", "Add image effects", "Annotate image", "Copy image to clipboard", "Pin to screen", "Print image", "Save image to file", "Save image to file as...", "Save thumbnail image to file", "Perform actions", "Copy file to clipboard", "Copy file path to clipboard", "Copy folder path to clipboard", "Show file in explorer", "Analyze image", "Scan QR code", "Recognize text (OCR)", "Show \"Before upload\" window", "Upload image to host", "Delete file locally"]
+ right: ["Beautify image", "Add image effects", "Open in image editor", "Copy image to clipboard", "Pin to screen", "Print image", "Save image to file", "Save image to file as...", "Save thumbnail image to file", "Perform actions", "Copy file to clipboard", "Copy file path to clipboard", "Copy folder path to clipboard", "Show file in explorer", "Analyze image", "Scan QR code", "Recognize text (OCR)", "Show \"Before upload\" window", "Upload image to host", "Delete file locally"]
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 31 filtered out; finished in 0.29s
+error: test failed, to rerun pass `-p sx-feature-tasks --test f3_window_layout`
+== B2 picture top-aligned: RED (middle_of_its_card)
+thread 'the_preview_picture_is_in_the_middle_of_its_card' (6128887) panicked at features/domain/tasks/tests/f3_window_layout.rs:1465:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 31 filtered out; finished in 0.33s
+error: test failed, to rerun pass `-p sx-feature-tasks --test f3_window_layout`
+== B3 no bold words: RED (destination_in_bold)
+thread 'the_before_upload_prompt_has_the_file_and_destination_in_bold' (6129489) panicked at features/domain/tasks/tests/f3_window_layout.rs:1476:5:
+  left: Some(Proportional)
+ right: Some(Name("sx-w700"))
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 31 filtered out; finished in 0.28s
+error: test failed, to rerun pass `-p sx-feature-tasks --test f3_window_layout`
+== B4 floating scroll bar: RED (old_scroll_bar)
+thread 'the_overflowing_after_capture_list_shows_the_old_scroll_bar' (6130101) panicked at features/domain/tasks/tests/f3_window_layout.rs:457:9:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 31 filtered out; finished in 0.29s
+error: test failed, to rerun pass `-p sx-feature-tasks --test f3_window_layout`
+== B5 name does not wrap: RED (long_format_name)
+thread 'a_long_format_name_wraps_and_a_long_value_ends_in_an_ellipsis' (6131204) panicked at features/domain/tasks/tests/f3_window_layout.rs:1509:5:
+  left: 1
+ right: 2
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 31 filtered out; finished in 0.29s
+error: test failed, to rerun pass `-p sx-feature-tasks --test f3_window_layout`
+== B6 filled badge: RED (outlined_badges)
+thread 'format_rows_have_outlined_badges_and_an_accent_bar_on_the_selected_one' (6132306) panicked at features/domain/tasks/tests/f3_window_layout.rs:1538:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 31 filtered out; finished in 0.28s
+error: test failed, to rerun pass `-p sx-feature-tasks --test f3_window_layout`
+== B7 grey size badge: RED (size_badge_is_dark)
+thread 'the_size_badge_is_dark_with_white_text' (6133419) panicked at features/domain/tasks/tests/f3_window_layout.rs:1554:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 31 filtered out; finished in 0.29s
+error: test failed, to rerun pass `-p sx-feature-tasks --test f3_window_layout`
+== B8 name field not mono: RED (12_px_monospace)
+thread 'the_file_name_and_the_result_url_are_12_px_monospace' (6134034) panicked at features/domain/tasks/tests/f3_window_layout.rs:1578:5:
+  left: Some((Name("sx-w400"), 13.0))
+ right: Some((Monospace, 12.0))
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 31 filtered out; finished in 0.29s
+error: test failed, to rerun pass `-p sx-feature-tasks --test f3_window_layout`
+== B9 grey heading icon: RED (semibold_with_an_accent)
+thread 'the_destination_card_heading_is_semibold_with_an_accent_icon' (6134659) panicked at features/domain/tasks/tests/f3_window_layout.rs:1620:5:
+  left: Some(#A7_AA_B3_FF)
+ right: Some(#09_AA_FF_FF)
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 31 filtered out; finished in 0.28s
+error: test failed, to rerun pass `-p sx-feature-tasks --test f3_window_layout`
+B10 ring at rest MUTATION NOT APPLIED 3
+== B11 no tracking: RED (breaks_after_happens)
+thread 'the_after_capture_subtitle_breaks_after_happens' (6135261) panicked at features/domain/tasks/tests/f3_window_layout.rs:1646:5:
+  left: "Review the captured content and choose what"
+ right: "Review the captured content and choose what happens"
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 31 filtered out; finished in 0.29s
+error: test failed, to rerun pass `-p sx-feature-tasks --test f3_window_layout`
+== B12 overlapping bold runs: RED (emphasis_runs)
+thread 'ui::chrome::tests::emphasis_runs_cover_the_text_without_overlap' (6135796) panicked at features/domain/tasks/src/ui/chrome.rs:529:9:
+  left: [(0..13, true), (0..9, true), (9..17, false), (17..26, true), (26..27, false)]
+ right: [(0..13, true), (13..17, false), (17..26, true), (26..27, false)]
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p sx-feature-tasks --lib`
+== B10 ring at rest: RED (no_ring_at_rest)
+thread 'the_upload_button_has_no_ring_at_rest' (6137074) panicked at features/domain/tasks/tests/f3_window_layout.rs:1636:5:
+  left: Some([[278.7 512.0] - [381.0 550.0]])
+ right: None
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 31 filtered out; finished in 0.28s
+error: test failed, to rerun pass `-p sx-feature-tasks --test f3_window_layout`
