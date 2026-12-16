@@ -855,8 +855,8 @@
     "id": "s-tool-10",
     "kind": "ocr",
     "ts_open": "`OCR` job on an 80x40 picture; the pack download fails its checksum, so the window ends on its fixed error.",
-    "capture": false,
-    "rust_open": "needs a picture and a failing pack download; opener not written"
+    "capture": true,
+    "rust_open": "`ocr.start` on a blue 80x40 picture in Hebrew, the mock host sends a broken pack (macOS needs no English pack, ADR 0014)"
   },
   {
     "id": "s-tool-11",
@@ -876,43 +876,43 @@
     "id": "s-tool-13",
     "kind": "analyze-image",
     "ts_open": "`AnalyzeImage` job on an 80x40 picture, no key configured.",
-    "capture": false,
-    "rust_open": "needs a picture; opener not written"
+    "capture": true,
+    "rust_open": "`jobs.run AnalyzeImage` with a blue 80x40 picture, no key"
   },
   {
     "id": "s-tool-14",
     "kind": "video-converter",
     "ts_open": "`VideoConverter` job on the fake FFmpeg: default options.",
-    "capture": false,
-    "rust_open": "needs the fake FFmpeg (without it the downloader prompt opens); opener not written"
+    "capture": true,
+    "rust_open": "`jobs.run VideoConverter` with the FFmpeg found on this machine"
   },
   {
     "id": "s-tool-15",
     "kind": "video-trimmer",
     "ts_open": "`VideoTrimmer` job: no video.",
-    "capture": false,
-    "rust_open": "needs the fake FFmpeg (without it the downloader prompt opens); opener not written"
+    "capture": true,
+    "rust_open": "`jobs.run VideoTrimmer` with the FFmpeg found on this machine"
   },
   {
     "id": "s-tool-16",
     "kind": "video-thumbnailer",
     "ts_open": "`VideoThumbnailer` job: no video.",
-    "capture": false,
-    "rust_open": "needs the fake FFmpeg (without it the downloader prompt opens); opener not written"
+    "capture": true,
+    "rust_open": "`jobs.run VideoThumbnailer` with the FFmpeg found on this machine"
   },
   {
     "id": "s-tool-17",
     "kind": "video-player",
     "ts_open": "Tools flyout > Video player.",
-    "capture": false,
-    "rust_open": "opened from the Tools flyout (no hotkey job); opener not written"
+    "capture": true,
+    "rust_open": "`tray.pick tool:VideoPlayer`"
   },
   {
     "id": "s-tool-18",
     "kind": "gif-maker",
     "ts_open": "Tools flyout > Animated GIF maker.",
-    "capture": false,
-    "rust_open": "opened from the Tools flyout (no hotkey job); opener not written"
+    "capture": true,
+    "rust_open": "`tray.pick tool:AnimatedGifMaker`"
   },
   {
     "id": "s-tool-19",
@@ -939,15 +939,15 @@
     "id": "s-tool-22",
     "kind": "borderless-window",
     "ts_open": "`BorderlessWindow` job: the window list of the fake window set.",
-    "capture": false,
-    "rust_open": "lists the real windows of the Mac running the test (needs the fake window set and the overlay launch); opener not written"
+    "capture": true,
+    "rust_open": "`jobs.run BorderlessWindow` with the fake window set"
   },
   {
     "id": "s-tool-23",
     "kind": "inspect-window",
     "ts_open": "`InspectWindow` job: nothing picked yet.",
-    "capture": false,
-    "rust_open": "lists the real windows of the Mac running the test (needs the fake window set and the overlay launch); opener not written"
+    "capture": true,
+    "rust_open": "`jobs.run InspectWindow` with the fake window set"
   },
   {
     "id": "s-tool-24",
@@ -967,15 +967,15 @@
     "id": "s-tool-26",
     "kind": "clipboard-viewer",
     "ts_open": "Fixed text on the clipboard, `ClipboardViewer` job.",
-    "capture": false,
-    "rust_open": "shows the clipboard (needs a fixed clipboard so the user's content is never photographed); opener not written"
+    "capture": true,
+    "rust_open": "\"clipboard viewer text\" on the fake clipboard, `jobs.run ClipboardViewer`"
   },
   {
     "id": "s-tool-27",
     "kind": "monitor-test",
     "ts_open": "`MonitorTest` job: only the control panel `mt-panel` (the window goes full screen).",
-    "capture": false,
-    "rust_open": "the window goes full screen; only the control panel is compared; element crop not wired",
+    "capture": true,
+    "rust_open": "`jobs.run MonitorTest`, the element `mt-panel`",
     "note": "Electron picture is the control panel only."
   },
   {

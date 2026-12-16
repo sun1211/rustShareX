@@ -66,6 +66,10 @@ enum Launch {
     Permissions,
     /// One fake display of 300 x 200, the first display of the old picture run (`s-cap-02` was taken on it).
     Picker,
+    /// One fake desktop window (`SHAREX_E2E_FAKE_WINDOWS`), so the window tools never list what is open on this Mac.
+    Windows,
+    /// The one-display fake screen of 320 x 200 (`single`): the frozen screen behind the old ruler picture.
+    Single,
 }
 
 /// A layout folder with that one display at the origin: the picture of display 1 of the `negative-origin` fixture.
@@ -174,6 +178,16 @@ fn options(launch: Launch) -> SessionOptions {
                 "ApplicationConfig.json".to_owned(),
                 json!({ "ScrollingCaptureOptions": { "ScrollDelay": 5000 } }).to_string(),
             )],
+            ..SessionOptions::default()
+        },
+        Launch::Single => SessionOptions {
+            app: app.into(),
+            env: vec![("SHAREX_E2E_FAKE_CAPTURE".to_owned(), layout("single"))],
+            ..SessionOptions::default()
+        },
+        Launch::Windows => SessionOptions {
+            app: app.into(),
+            env: vec![("SHAREX_E2E_FAKE_WINDOWS".to_owned(), FAKE_WINDOWS.to_owned())],
             ..SessionOptions::default()
         },
         Launch::Picker => SessionOptions {
@@ -1143,6 +1157,82 @@ fn open_directory_indexer(s: &mut Session) -> Result<Shot, String> {
     Ok(Shot::window("directory-indexer"))
 }
 
+/// The tool window of `job` at the size its old picture was taken at: wider than the screen, or smaller than the display.
+fn open_job_at(s: &mut Session, job: &str, viewport: &str, size: (f64, f64)) -> Result<Shot, String> {
+    let shot = open_job(s, job, viewport)?;
+    at_size(s, shot, size)
+}
+
+/// A blue 80 x 40 picture named `name` in the personal folder (the input of the old pictures of OCR and Analyze image).
+fn blue_picture(s: &Session, name: &str) -> Result<PathBuf, String> {
+    let file = s.personal_folder.join(name);
+    sx_e2e_client::editor::write_png(&file, 80, 40, [40, 120, 220, 255])?;
+    Ok(file)
+}
+
+/// The OCR window after a refused language pack (`$TS` S-TOOL-10). macOS reads English with no pack (ADR 0014), so the pack
+/// refused here is Hebrew's, one of the languages Vision does not list: the same window state with another language name.
+fn open_ocr(s: &mut Session) -> Result<Shot, String> {
+    let file = blue_picture(s, "ocr.png")?;
+    // The mock host answers the pack download with bytes that are not the pack
+    s.server.reply(
+        "GET /__host/github.com/tesseract-ocr/tessdata_fast/raw/main/heb.traineddata",
+        sx_e2e_client::mock_http::MockReply {
+            body: b"not a traineddata file".to_vec(),
+            ..Default::default()
+        },
+    );
+    let language = json!({ "captureSettings": { "ocrOptions": { "language": "he" } } });
+    trigger_job(
+        &mut s.client,
+        "ocr.start",
+        json!({ "file": file.to_string_lossy(), "taskSettings": language }),
+    )?;
+    // The picture is taken once the refusal is on screen
+    wait_for(Duration::from_secs(20), "the OCR error", || {
+        let tree = s.client.inspect("ocr").ok()?;
+        sx_e2e_client::main_window::node_in(&tree, "s-ocr-error").map(|_| ())
+    })?;
+    wait_drawn(s, "ocr")?;
+    Ok(Shot::window("ocr"))
+}
+
+/// The Analyze image window on the blue picture, with no API key configured (`$TS` S-TOOL-13).
+fn open_analyze_image(s: &mut Session) -> Result<Shot, String> {
+    let file = blue_picture(s, "analyze.png")?;
+    trigger_job(
+        &mut s.client,
+        "jobs.run",
+        json!({ "job": "AnalyzeImage", "file": file.to_string_lossy() }),
+    )?;
+    wait_drawn(s, "analyze-image")?;
+    Ok(Shot::window("analyze-image"))
+}
+
+/// A tool window that the tray's Tools menu opens (no hotkey job).
+fn open_tray_tool(s: &mut Session, tool: &str, viewport: &str) -> Result<Shot, String> {
+    s.client
+        .call("tray.pick", json!({ "id": format!("tool:{tool}") }))?;
+    wait_drawn(s, viewport)?;
+    Ok(Shot::window(viewport))
+}
+
+/// The clipboard viewer on the text the old picture shows.
+fn open_clipboard_viewer(s: &mut Session) -> Result<Shot, String> {
+    s.client.call(
+        "platform.fake.clipboard.write",
+        json!({ "text": "clipboard viewer text" }),
+    )?;
+    open_job(s, "ClipboardViewer", "clipboard-viewer")
+}
+
+/// The monitor test's control panel: the old picture is the panel alone (the window itself fills the screen).
+fn open_monitor_test(s: &mut Session) -> Result<Shot, String> {
+    trigger_job(&mut s.client, "jobs.run", json!({ "job": "MonitorTest" }))?;
+    wait_drawn(s, "monitor-test")?;
+    Ok(Shot::element("monitor-test", "mt-panel"))
+}
+
 /// The destination settings window on one page (`$TS` `nav-imgur`).
 fn open_destination_page(s: &mut Session, page: &str) -> Result<Shot, String> {
     sx_e2e_client::destinations::open_page(&mut s.client, page)?;
@@ -1543,11 +1633,11 @@ states! {
     (s_pipe_02, "s-pipe-02", Mock, |s| open_capture_dialog(s, ("SaveImageToFile, UploadImageToHost, ShowBeforeUploadWindow", "CopyURLToClipboard"), "before-upload", "s-pipe-before-upload")),
     (s_pipe_03, "s-pipe-03", Mock, open_after_upload),
     (s_tool_02, "s-tool-02", Plain, |s| open_job(s, "ImageSplitter", "image-splitter")),
-    (s_tool_03, "s-tool-03", Plain, |s| open_job(s, "ImageResizer", "image-resizer")),
-    (s_tool_04, "s-tool-04", Plain, |s| open_job(s, "ImageConverter", "image-converter")),
-    (s_tool_05, "s-tool-05", Plain, |s| open_job(s, "ImageWatermark", "image-watermark")),
+    (s_tool_03, "s-tool-03", Plain, |s| open_job_at(s, "ImageResizer", "image-resizer", (1180.0, 650.0))),
+    (s_tool_04, "s-tool-04", Plain, |s| open_job_at(s, "ImageConverter", "image-converter", (1180.0, 740.0))),
+    (s_tool_05, "s-tool-05", Plain, |s| open_job_at(s, "ImageWatermark", "image-watermark", (1220.0, 930.0))),
     (s_tool_06, "s-tool-06", Plain, |s| open_job(s, "ImageThumbnailer", "image-thumbnailer")),
-    (s_tool_07, "s-tool-07", Plain, |s| open_job(s, "ImageComparer", "image-comparer")),
+    (s_tool_07, "s-tool-07", Plain, |s| open_job_at(s, "ImageComparer", "image-comparer", (1180.0, 760.0))),
     (s_tool_08, "s-tool-08", Plain, |s| open_job(s, "IconConverter", "icon-converter")),
     (s_tool_09, "s-tool-09", Plain, |s| open_job(s, "BackgroundRemover", "background-remover")),
     (s_tool_11, "s-tool-11", Plain, |s| open_job(s, "QRCode", "qr-code")),
@@ -1602,7 +1692,21 @@ states! {
         // The old picture is 460 x 498 (the `$TS` default is 460 x 530)
         at_size(s, shot, (460.0, 498.0))
     }),
-    (s_tool_24, "s-tool-24", Overlay, |s| open_job(s, "Ruler", "ruler")),
+    (s_tool_24, "s-tool-24", Single, |s| open_job_at(s, "Ruler", "ruler", (320.0, 200.0))),
+    (s_tool_10, "s-tool-10", Mock, open_ocr),
+    (s_tool_13, "s-tool-13", Plain, open_analyze_image),
+    (s_tool_14, "s-tool-14", Plain, |s| open_job(s, "VideoConverter", "video-converter")),
+    (s_tool_15, "s-tool-15", Plain, |s| open_job(s, "VideoTrimmer", "video-trimmer")),
+    (s_tool_16, "s-tool-16", Plain, |s| open_job(s, "VideoThumbnailer", "video-thumbnailer")),
+    (s_tool_17, "s-tool-17", Plain, |s| open_tray_tool(s, "VideoPlayer", "video-player")),
+    (s_tool_18, "s-tool-18", Plain, |s| {
+        let shot = open_tray_tool(s, "AnimatedGifMaker", "gif-maker")?;
+        at_size(s, shot, (1120.0, 650.0))
+    }),
+    (s_tool_22, "s-tool-22", Windows, |s| open_job(s, "BorderlessWindow", "borderless-window")),
+    (s_tool_23, "s-tool-23", Windows, |s| open_job(s, "InspectWindow", "inspect-window")),
+    (s_tool_26, "s-tool-26", Plain, open_clipboard_viewer),
+    (s_tool_27, "s-tool-27", Plain, open_monitor_test),
     (s_cu_01, "s-cu-01", Mock, |s| {
         let shot = open_mock_host(s, "tab-request")?;
         // The old picture is 1000 x 700 (the `$TS` default is 1120 x 760)

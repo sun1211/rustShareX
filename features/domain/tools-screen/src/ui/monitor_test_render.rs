@@ -5,7 +5,7 @@
 
 use super::monitor_test_model::{GRADIENTS, Keys, MOTIONS, MonitorTestAction, PATTERNS, key_actions};
 use super::widgets::{Choice, Look, render_button, render_primary, render_select, render_text};
-use egui::{Color32, Mesh, Pos2, Rect, Sense, Shape, Ui, pos2, vec2};
+use egui::{Color32, Mesh, Pos2, Rect, Sense, Shape, Ui, WidgetInfo, accesskit, pos2, vec2};
 use sx_tools_data::monitor_test::{
     GradientDirection, MONITOR_TEST_MODES, MonitorPattern, MonitorTestMode, MonitorTestState,
     MotionDirection, PaintCommand, Rgb, gradient_line, hex_of, monitor_test_commands, to_byte,
@@ -446,6 +446,10 @@ fn render_panel(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<MonitorTestAction>) 
                 ui.set_max_width(320.0);
                 render_panel_body(ui, draw, out);
             });
+            // Naming the group gives its node a rectangle: the panel is found and cropped by it
+            panel
+                .response
+                .widget_info(|| WidgetInfo::labeled(accesskit::Role::Group, true, "Monitor test"));
             a11y::annotate(ui.ctx(), &panel.response, "mt-panel");
         });
 }
