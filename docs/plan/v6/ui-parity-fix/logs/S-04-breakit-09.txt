@@ -1,0 +1,35 @@
+=== B13 Edit is always on
+test the_clipboard_formats_page_has_a_list_box_and_buttons_with_icons ... FAILED
+
+failures:
+--
+thread 'the_clipboard_formats_page_has_a_list_box_and_buttons_with_icons' (4314737) panicked at features/core/settings/tests/f3_settings_layout.rs:504:5:
+assertion failed: !on(&h, "s-format-edit") && !on(&h, "s-format-remove")
+=== B14 the buttons have no icon
+test the_clipboard_formats_page_has_a_list_box_and_buttons_with_icons ... FAILED
+
+failures:
+--
+thread 'the_clipboard_formats_page_has_a_list_box_and_buttons_with_icons' (4315280) panicked at features/core/settings/tests/f3_settings_layout.rs:495:9:
+no 16 px icon inside s-format-add [[289.0 284.0] - [356.0 318.0]]
+=== B15 the editor draws no hint of its own
+test the_clipboard_formats_page_has_a_list_box_and_buttons_with_icons ... FAILED
+
+failures:
+--
+thread 'the_clipboard_formats_page_has_a_list_box_and_buttons_with_icons' (4315809) panicked at features/core/settings/tests/f3_settings_layout.rs:472:5:
+assertion `left == right` failed: the hint is painted by the card and by the editor: ["Search settings", "", "General", "Theme", "Integration", "Paths", "Settings", "Main window", "Clipboard formats", "Upload", "History", "Print", "Proxy", "Advanced", "Checklist", "Clipboard formats", "Clipboard formats", "These formats appear under the Copy submenu in the main window context menu.", "URL", "$url", "Short URL", "$shorturl", "Add…", "Edit…", "Remove"]
+=== B16 the list box has another id
+test the_clipboard_formats_page_has_a_list_box_and_buttons_with_icons ... FAILED
+
+failures:
+--
+thread 'the_clipboard_formats_page_has_a_list_box_and_buttons_with_icons' (4316413) panicked at features/core/settings/tests/f3_settings_layout.rs:456:5:
+no list box
+=== B17 the hint is in the secondary colour
+test the_clipboard_formats_page_has_a_list_box_and_buttons_with_icons ... FAILED
+
+failures:
+--
+thread 'the_clipboard_formats_page_has_a_list_box_and_buttons_with_icons' (4316967) panicked at features/core/settings/tests/f3_settings_layout.rs:487:17:
+assertion `left == right` failed: hint colour

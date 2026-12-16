@@ -18,8 +18,9 @@ use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::generated::{H_MD, H_SM};
 use sx_ui_kit::widgets::{
-    ButtonSpec, ButtonVariant, NumberFieldSpec, TextFieldSpec, TextKind, ToggleKind, button, button_ex,
-    form_row, measure_button_ex, number_field, text_field, text_field_mono, toggle,
+    ButtonSpec, ButtonVariant, ListRow, NumberFieldSpec, TextFieldSpec, TextKind, ToggleKind, button,
+    button_ex, form_row, hint_label, inset_list_box, measure_button_ex, number_field, text_field,
+    text_field_mono, toggle,
 };
 
 /// What the editors read beyond the configuration.
@@ -330,50 +331,101 @@ fn render_format_form(ui: &mut Ui, draw: &Draw<'_>, form: &Form) -> Vec<Action> 
     actions
 }
 
-/// The format list with Add, Edit and Remove.
+/// A `.hint` line (`$TS kit.css`: 12 px text in the tertiary colour on a 16 px line): a note, the hint under a control.
+pub fn render_hint_line(ui: &mut Ui, draw: &Draw<'_>, text: &str) {
+    hint_label(ui, draw.theme, text);
+}
+
+/// One small-icon button of the formats editor (`<Button><Icon/>label</Button>`, 34 px high); returns whether it was pressed.
+fn render_format_button(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    (id, label, icon): (&str, &str, Icon),
+    enabled: bool,
+) -> bool {
+    let spec = ButtonSpec {
+        id,
+        label,
+        icon: Some(icon),
+        hint: None,
+        variant: ButtonVariant::Default,
+        active: false,
+        enabled,
+        height: H_MD,
+    };
+    button_ex(ui, draw.theme, &spec).clicked()
+}
+
+/// The formats editor (`ClipboardFormatsEditor`): its hint, an inset list box with a row per format (the description, the format under it) and the
+/// buttons *+ Add…*, *Edit…* and *Remove*, 8 px apart (`.v`).
 fn render_format_list(ui: &mut Ui, draw: &Draw<'_>) -> Vec<Action> {
-    // Rows first, then the Add, Edit and Remove buttons
-    // A row button selects it
-    let mut actions = Vec::new();
     let editor = draw.editors.formats;
-    // One button per stored format
-    for (row, format) in formats(draw.config).iter().enumerate() {
-        let id = a11y::make_id(&["format", "row", &row.to_string()]);
-        let label = format!("{} — {}", format.description, format.format);
-        let picked = render_button(ui, draw, &id, &label, editor.selected == Some(row), true);
-        actions.extend(picked.then_some(Action::Format(FormatAction::Select(row))));
-    }
+    let list = formats(draw.config);
+    // The stable id of each row
+    let ids: Vec<String> = (0..list.len())
+        .map(|row| a11y::make_id(&["format", "row", &row.to_string()]))
+        .collect();
+    let rows: Vec<ListRow<'_>> = list
+        .iter()
+        .zip(&ids)
+        .map(|(format, id)| ListRow {
+            id,
+            label: &format.description,
+            icon: None,
+            rule: false,
+            detail: Some(&format.format),
+        })
+        .collect();
     let has_selection = editor.can_edit_or_remove(draw.config);
-    ui.horizontal(|ui| {
-        let add = render_button(
+    let (add, edit, remove) = (
+        draw.i18n.tr("set-fmt-add"),
+        draw.i18n.tr("set-fmt-edit"),
+        draw.i18n.tr("set-fmt-remove"),
+    );
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = 8.0;
+        let mut actions = Vec::new();
+        // 1. The hint, then the list box; a click on a row selects it
+        render_hint_line(ui, draw, &draw.i18n.tr("set-c-clipboardHint"));
+        let picked = inset_list_box(
             ui,
-            draw,
-            "s-format-add",
-            &draw.i18n.tr("set-fmt-add"),
-            false,
-            true,
+            draw.theme,
+            ("s-format-list", &draw.i18n.tr("set-page-clipboard-formats")),
+            &rows,
+            editor.selected,
         );
-        actions.extend(add.then_some(Action::Format(FormatAction::Add)));
-        let edit = render_button(
-            ui,
-            draw,
-            "s-format-edit",
-            &draw.i18n.tr("set-fmt-edit"),
-            false,
-            has_selection,
-        );
-        actions.extend(edit.then_some(Action::Format(FormatAction::Edit)));
-        let remove = render_button(
-            ui,
-            draw,
-            "s-format-remove",
-            &draw.i18n.tr("set-fmt-remove"),
-            false,
-            has_selection,
-        );
-        actions.extend(remove.then_some(Action::Format(FormatAction::Remove)));
-    });
-    actions
+        actions.extend(picked.map(|row| Action::Format(FormatAction::Select(row))));
+        // 2. The buttons: Edit and Remove need a selected row
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 8.0;
+            let pressed = [
+                ("s-format-add", &add, Icon::Plus, true, FormatAction::Add),
+                (
+                    "s-format-edit",
+                    &edit,
+                    Icon::Pencil,
+                    has_selection,
+                    FormatAction::Edit,
+                ),
+                (
+                    "s-format-remove",
+                    &remove,
+                    Icon::Trash2,
+                    has_selection,
+                    FormatAction::Remove,
+                ),
+            ];
+            // A press of a button is the action of its row
+            for (id, label, icon, enabled, action) in pressed {
+                actions.extend(
+                    render_format_button(ui, draw, (id, label, icon), enabled)
+                        .then_some(Action::Format(action)),
+                );
+            }
+        });
+        actions
+    })
+    .inner
 }
 
 /// The clipboard formats: the list, or the form while one is open.

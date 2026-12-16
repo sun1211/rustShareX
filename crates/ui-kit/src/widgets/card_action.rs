@@ -42,6 +42,16 @@ pub fn card_heading(ui: &mut Ui, theme: &Theme, title: &str) -> egui::Response {
     heading
 }
 
+/// A hint line (`.hint`: 12 px text in the tertiary colour on a 16 px line): a note in a card, the line under a control.
+pub fn hint_label(ui: &mut Ui, theme: &Theme, text: &str) -> egui::Response {
+    ui.add(egui::Label::new(
+        RichText::new(text)
+            .size(12.0)
+            .color(theme.palette().text_tertiary)
+            .line_height(Some(16.0)),
+    ))
+}
+
 /// Draws the accent icon of a heading, when it has one.
 fn render_icon(ui: &mut Ui, theme: &Theme, icon: Option<Icon>) {
     // A heading without an icon starts with its title

@@ -18,8 +18,8 @@ use sx_ui_kit::a11y::make_id;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::widgets::{
     ButtonVariant, ColorInputSpec, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, TextFieldSpec,
-    TextKind, ToggleKind, TreeNode, button, card, card_heading, color_input, form_row, number_field,
-    page_title, select, settings_nav, settings_navigation, settings_page, text_field, toggle,
+    TextKind, ToggleKind, TreeNode, button, card, card_heading, color_input, form_row, hint_label,
+    number_field, page_title, select, settings_nav, settings_navigation, settings_page, text_field, toggle,
 };
 
 /// What one frame of the window reads.
@@ -386,7 +386,8 @@ fn render_select(
 }
 
 fn render_note(ui: &mut Ui, draw: &TaskDraw<'_>, control: &Control) -> Option<TaskAction> {
-    ui.label(draw.i18n.tr(&control.label_key()));
+    // A note is a `.hint` line (`$TS control-view.tsx` `case "note"`)
+    hint_label(ui, draw.theme, &draw.i18n.tr(&control.label_key()));
     None
 }
 
@@ -436,7 +437,7 @@ pub fn render_pending(ui: &mut Ui, draw: &TaskDraw<'_>, control: &Control) -> Op
 fn render_hint(ui: &mut Ui, draw: &TaskDraw<'_>, control: &Control) {
     // Only controls flagged with a hint have a message
     if control.hint {
-        ui.weak(draw.i18n.tr(&format!("set-h-{}", control.id)));
+        hint_label(ui, draw.theme, &draw.i18n.tr(&format!("set-h-{}", control.id)));
     }
 }
 

@@ -395,7 +395,7 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
 | a search without a match shows the empty message and clearing it brings the page back | S-SET-01 F-UI-18 | Ignored: the navigation search filters page titles only and has no empty message: B-16 follow-up (R5-13 application settings window) | not run | not run | not run | |
-| rows select edit and the close button of the overlay the variable list and remove work | S-SET-01a F-SET-14 | rows select, Edit… and Cancel of the overlay, the variable buttons and Remove work | pass | not run | not run | 2026-12-14 |
+| rows select edit and the close button of the overlay the variable list and remove work | S-SET-01a F-SET-14 | rows select, Edit… and Cancel of the overlay, the variable buttons and Remove work | pass | not run | not run | 2026-12-16 |
 
 ## cov-c-backup  (Rust: apps/desktop/tests/e2e/cov_c_backup.rs · card R5-16 · $TS: apps/desktop/e2e/cov-c-backup.test.ts)
 

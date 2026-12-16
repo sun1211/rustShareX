@@ -539,3 +539,68 @@ fn every_navigation_row_has_a_16_px_icon() {
         wrong.join("\n")
     );
 }
+
+/// Covers: [UI-S-04-16] Task settings, Actions page (old picture `s-set-02-actions`, `$TS editors.tsx` `ActionsEditor`): the programs are in an inset list box
+/// (`.list`: the inset colour, a 1 px border, 4 px padding, so an empty one is 10 px high) and the buttons *+ Add…*, *Edit…*, *Remove* and *Duplicate* have a
+/// 16 px icon each; the hint under them is a `.hint` line (12 px, tertiary) and reads "→" where the old text has it.
+#[test]
+fn the_actions_page_has_an_inset_list_box_buttons_with_icons_and_a_grey_hint() {
+    let h = window(Mode::Default, "t-actions", Vec2::new(950.0, 720.0));
+    let p = h.state().theme.palette();
+    // 1. The list frame: the inset colour, 10 px high (4 + 4 padding, 2 border), above the buttons
+    let add = rect_of(&h, "s-program-add");
+    let frame = h
+        .state()
+        .shapes
+        .iter()
+        .find_map(|s| {
+            // The filled rectangle in the inset colour that sits above the Add button
+            if let Shape::Rect(r) = s
+                && r.fill == p.bg_inset
+                && r.rect.bottom() <= add.top()
+            {
+                // Its rectangle is the list frame
+                return Some(r.rect);
+            }
+            None
+        })
+        .expect("no inset list frame above the buttons");
+    assert_eq!(frame.height(), 10.0, "an empty list is 10 px high: {frame:?}");
+    // The frame is the width of the card's content: the Add button starts at its left edge
+    assert_eq!(frame.left(), add.left(), "{frame:?} against {add:?}");
+    // The editor is a column with 8 px between its lines (`.v`)
+    assert_eq!(add.top() - frame.bottom(), 8.0, "{frame:?} above {add:?}");
+    // 2. Four buttons, each with a 16 px icon inside it
+    for id in [
+        "s-program-add",
+        "s-program-edit",
+        "s-program-remove",
+        "s-program-duplicate",
+    ] {
+        let button = rect_of(&h, id);
+        let icon = h.state().shapes.iter().any(|s| {
+            // A textured 16 px rectangle inside the button
+            if let Shape::Rect(r) = s {
+                return r.brush.is_some()
+                    && (r.rect.width() - 16.0).abs() < 0.5
+                    && button.contains_rect(r.rect);
+            }
+            false
+        });
+        assert!(icon, "no 16 px icon inside {id} {button:?}");
+    }
+    // 3. The hint is the old text, 12 px in the tertiary colour
+    let hint = "You can enable or disable actions from After capture tasks → Perform actions.";
+    let found = h.state().shapes.iter().find_map(|s| {
+        // The text shape that reads as the hint
+        if let Shape::Text(t) = s
+            && t.galley.text() == hint
+        {
+            // Its text format is what the hint is painted with
+            return Some(t.galley.job.sections[0].format.clone());
+        }
+        None
+    });
+    let format = found.expect("the hint text is not painted");
+    assert_eq!((format.font_id.size, format.color), (12.0, p.text_tertiary));
+}

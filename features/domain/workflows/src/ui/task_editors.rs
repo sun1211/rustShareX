@@ -18,9 +18,11 @@ use sx_settings_model::{Choice, Control};
 use sx_sharex_json::{Object, Value};
 use sx_ui_kit::a11y::make_id;
 use sx_ui_kit::icons::Icon;
+use sx_ui_kit::theme::generated::H_MD;
 use sx_ui_kit::widgets::{
-    ButtonVariant, ConfirmButton, ConfirmSpec, ListItem, OverlayCardSpec, TextFieldSpec, TextKind, TileTone,
-    ToggleKind, button, confirm_dialog, form_row, list_box, overlay_card, text_field, toggle,
+    ButtonSpec, ButtonVariant, ConfirmButton, ConfirmSpec, ListItem, OverlayCardSpec, TextFieldSpec,
+    TextKind, TileTone, ToggleKind, button, button_ex, confirm_dialog, form_row, inset_list_frame, list_box,
+    overlay_card, text_field, toggle,
 };
 
 /// The editor a custom control names.
@@ -382,21 +384,37 @@ fn render_rows(
     }
 }
 
-/// A row of buttons; the position of the pressed one.
+/// The icon a list button has in the old window (`ListToolbar` in `$TS editors.tsx`); the others have none.
+fn get_list_button_icon(name: &str) -> Option<Icon> {
+    // One icon per button of the toolbar
+    match name {
+        "add" => Some(Icon::Plus),
+        "edit" => Some(Icon::Pencil),
+        "remove" => Some(Icon::Trash2),
+        "duplicate" => Some(Icon::Copy),
+        _ => None,
+    }
+}
+
+/// A row of buttons, 8 px apart; the position of the pressed one.
 fn render_buttons(ui: &mut Ui, draw: &TaskDraw<'_>, prefix: &str, items: &[(&str, bool)]) -> Option<usize> {
     let mut pressed = None;
     ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 8.0;
         // One button per entry, labelled by its name
         for (position, (name, enabled)) in items.iter().enumerate() {
-            let response = button(
-                ui,
-                draw.theme,
-                &make_id(&[prefix, name]),
-                &draw.i18n.tr(&format!("wf-task-{name}")),
-                ButtonVariant::Default,
-                false,
-                *enabled,
-            );
+            let label = draw.i18n.tr(&format!("wf-task-{name}"));
+            let spec = ButtonSpec {
+                id: &make_id(&[prefix, name]),
+                label: &label,
+                icon: get_list_button_icon(name),
+                hint: None,
+                variant: ButtonVariant::Default,
+                active: false,
+                enabled: *enabled,
+                height: H_MD,
+            };
+            let response = button_ex(ui, draw.theme, &spec);
             pressed = pressed.or(response.clicked().then_some(position));
         }
     });
@@ -417,15 +435,23 @@ fn render_actions_list(
 ) -> Option<TaskAction> {
     let rows = rows_of(draw, control);
     let path = control.path.unwrap_or("ExternalPrograms");
-    let toggled = render_program_checks(ui, draw, path, &rows);
     let selected = get_selected(state, rows.len());
     let has = selected.is_some();
-    let pressed = render_buttons(
-        ui,
-        draw,
-        "program",
-        &[("add", true), ("edit", has), ("remove", has), ("duplicate", has)],
-    );
+    // The editor is a column with 8 px between the list and the buttons (`.v`); the card's own spacing comes back after it
+    let (toggled, pressed) = ui
+        .scope(|ui| {
+            ui.spacing_mut().item_spacing.y = 8.0;
+            // The programs sit in the inset list box (`.list`)
+            let toggled = inset_list_frame(ui, draw.theme, |ui| render_program_checks(ui, draw, path, &rows));
+            let pressed = render_buttons(
+                ui,
+                draw,
+                "program",
+                &[("add", true), ("edit", has), ("remove", has), ("duplicate", has)],
+            );
+            (toggled, pressed)
+        })
+        .inner;
     // The button press becomes an overlay or a rewritten list
     let reply = act_on_programs(state, (path, &rows), selected, pressed);
     toggled.or(reply)

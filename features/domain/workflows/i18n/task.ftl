@@ -1,5 +1,5 @@
 # Task settings window (S-SET-02): page, card and control labels ported from the $TS task pages.
-set-c-t-actionsHint = You can enable or disable actions from After capture tasks > Perform actions.
+set-c-t-actionsHint = You can enable or disable actions from After capture tasks → Perform actions.
 set-c-t-activeMonitorMode = Restrict capture and cursor to the active monitor
 set-c-t-afterCaptureJob = After capture tasks
 set-c-t-afterUploadJob = After upload tasks

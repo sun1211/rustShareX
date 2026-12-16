@@ -1,0 +1,28 @@
+=== B18 programs not in the inset list frame
+test the_actions_page_has_an_inset_list_box_buttons_with_icons_and_a_grey_hint ... FAILED
+
+failures:
+--
+thread 'the_actions_page_has_an_inset_list_box_buttons_with_icons_and_a_grey_hint' (4349527) panicked at features/domain/workflows/tests/f3_task_layout.rs:566:10:
+no inset list frame above the buttons
+=== B19 Duplicate has no icon
+test the_actions_page_has_an_inset_list_box_buttons_with_icons_and_a_grey_hint ... FAILED
+
+failures:
+--
+thread 'the_actions_page_has_an_inset_list_box_buttons_with_icons_and_a_grey_hint' (4350080) panicked at features/domain/workflows/tests/f3_task_layout.rs:587:9:
+no 16 px icon inside s-program-duplicate [[597.3 137.0] - [686.1 171.0]]
+=== B20 hint text with > instead of the arrow
+test the_actions_page_has_an_inset_list_box_buttons_with_icons_and_a_grey_hint ... FAILED
+
+failures:
+--
+thread 'the_actions_page_has_an_inset_list_box_buttons_with_icons_and_a_grey_hint' (4350583) panicked at features/domain/workflows/tests/f3_task_layout.rs:600:24:
+the hint text is not painted
+=== B21 the note is a plain label again
+test the_actions_page_has_an_inset_list_box_buttons_with_icons_and_a_grey_hint ... FAILED
+
+failures:
+--
+thread 'the_actions_page_has_an_inset_list_box_buttons_with_icons_and_a_grey_hint' (4351152) panicked at features/domain/workflows/tests/f3_task_layout.rs:601:5:
+assertion `left == right` failed

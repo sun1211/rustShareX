@@ -641,6 +641,23 @@ pub struct ListRow<'a> {
     pub detail: Option<&'a str>,
 }
 
+/// Draws the inset frame of a list box (`.list`) around rows the caller draws itself (a row with a check box), as high as the rows are.
+pub fn inset_list_frame<R>(ui: &mut Ui, theme: &Theme, add_rows: impl FnOnce(&mut Ui) -> R) -> R {
+    render_list_frame(ui, theme, INSET_LIST, add_rows)
+}
+
+/// Draws an inset list box (`.list`) whose rows can have a glyph and a second line, as tall as its rows are; click and arrows select, as in
+/// [`list_box`]. Returns the newly selected index.
+pub fn inset_list_box(
+    ui: &mut Ui,
+    theme: &Theme,
+    (id, label): (&str, &str),
+    rows: &[ListRow<'_>],
+    selected: Option<usize>,
+) -> Option<usize> {
+    render_list_box(ui, theme, (id, label), rows, (selected, INSET_LIST)).selected
+}
+
 /// Draws a list box whose rows touch its border and fill the room that is left, scrolling when there are more; click and arrows
 /// select, as in [`list_box`]. Returns the newly selected index.
 pub fn flush_list_box(

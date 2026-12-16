@@ -10,7 +10,7 @@
 
 use egui::{Color32, Rect, Shape, Vec2};
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use std::collections::BTreeSet;
 use sx_config::codec::default_value;
 use sx_feature_settings::SETTINGS_EN;
@@ -35,6 +35,10 @@ struct Rig {
     shapes: Vec<Shape>,
     /// Where the window's content starts. The real window's root ui starts at (0, 0); the test harness insets it by 8 points.
     origin: egui::Pos2,
+    /// The state of the clipboard formats editor (the selected row).
+    formats: sx_feature_settings::ui::editors::FormatsEditor,
+    /// What the window reported in the last frame.
+    actions: Vec<sx_feature_settings::ui::events::Action>,
 }
 
 /// Adds `shape` to `out`, unpacking nested lists.
@@ -71,6 +75,8 @@ fn window(page: &str, size: Vec2) -> Harness<'static, Rig> {
         theme: Theme::new(Mode::Dark, Accent::default_accent()),
         shapes: Vec::new(),
         origin: egui::Pos2::ZERO,
+        formats: sx_feature_settings::ui::editors::FormatsEditor::default(),
+        actions: Vec::new(),
     };
     let mut harness = Harness::builder().with_size(size).build_ui_state(
         |ui, rig: &mut Rig| {
@@ -93,10 +99,11 @@ fn window(page: &str, size: Vec2) -> Harness<'static, Rig> {
                     personal: "/Users/me/Documents/ShareX",
                     integrations: &[],
                     integration_error: "",
-                    formats: &sx_feature_settings::ui::editors::FormatsEditor::default(),
+                    formats: &rig.formats,
                 },
             };
-            show_settings(ui, &draw);
+            let reported = show_settings(ui, &draw);
+            rig.actions.extend(reported);
             // The top left of the area the window draws in
             rig.origin = ui.max_rect().min;
             // The shapes are handed over at the end of the pass, so read them before the frame ends
@@ -398,4 +405,117 @@ fn the_tray_actions_show_job_names_in_260_px_selects_and_the_quick_menu_button_h
         false
     });
     assert!(icon, "no 16 px icon inside the button {button:?}");
+}
+
+/// The texts painted in the last frame.
+fn painted_texts(harness: &Harness<'static, Rig>) -> Vec<String> {
+    harness
+        .state()
+        .shapes
+        .iter()
+        .filter_map(|s| {
+            // The texts painted in the frame
+            if let Shape::Text(t) = s {
+                return Some(t.galley.text().to_owned());
+            }
+            None
+        })
+        .collect()
+}
+
+/// Whether a 16 px textured rectangle (an icon) is painted inside `area`.
+fn has_icon_in(harness: &Harness<'static, Rig>, area: Rect) -> bool {
+    harness.state().shapes.iter().any(|s| {
+        // A textured 16 px rectangle inside the area
+        if let Shape::Rect(r) = s {
+            return r.brush.is_some() && (r.rect.width() - 16.0).abs() < 0.5 && area.contains_rect(r.rect);
+        }
+        false
+    })
+}
+
+/// Covers: [UI-S-04-04] Clipboard formats page (old picture `s-set-01-clipboard-formats`, `$TS clipboard-formats-editor.tsx`): the editor is its own hint (the card has
+/// the same note: the old page shows it twice), an inset list box (`.list`) with a row per format — the description and the format under it — and the buttons
+/// *+ Add…*, *Edit…* and *Remove* with a 16 px icon each; *Edit…* and *Remove* are off until a row is selected, and a click on a row selects it.
+#[test]
+fn the_clipboard_formats_page_has_a_list_box_and_buttons_with_icons() {
+    let mut h = window("clipboard-formats", Vec2::new(950.0, 720.0));
+    // The two formats of the page
+    let list = sx_sharex_json::read_json(
+        r#"[{"Description":"URL","Format":"$url"},{"Description":"Short URL","Format":"$shorturl"}]"#,
+    )
+    .unwrap();
+    h.state_mut()
+        .config
+        .as_object_mut()
+        .unwrap()
+        .insert("ClipboardContentFormats", list);
+    h.run();
+    h.run();
+    // 1. The list box and its two rows
+    assert!(
+        h.query_by(|n| n.author_id() == Some("s-format-list")).is_some(),
+        "no list box"
+    );
+    // Both rows are in the list
+    for id in ["s-format-row-0", "s-format-row-1"] {
+        assert!(h.query_by(|n| n.author_id() == Some(id)).is_some(), "no row {id}");
+    }
+    // 2. Each row paints its description and its format; the hint is painted twice (the card's note and the editor's own)
+    let texts = painted_texts(&h);
+    // Each description and each format is painted
+    for text in ["URL", "$url", "Short URL", "$shorturl"] {
+        assert!(
+            texts.iter().any(|t| t == text),
+            "{text:?} is not painted: {texts:?}"
+        );
+    }
+    let hint = "These formats appear under the Copy submenu in the main window context menu.";
+    assert_eq!(
+        texts.iter().filter(|t| *t == hint).count(),
+        2,
+        "the hint is painted by the card and by the editor: {texts:?}"
+    );
+    // Both hints are `.hint` lines: 12 px, the tertiary colour (`#7A7D88` in the dark theme), a 16 px line
+    let tertiary = Theme::new(Mode::Dark, Accent::default_accent())
+        .palette()
+        .text_tertiary;
+    // The hint texts among the painted ones
+    for shape in &h.state().shapes {
+        // Only a text shape that reads as the hint
+        if let Shape::Text(t) = shape
+            && t.galley.text() == hint
+        {
+            let section = &t.galley.job.sections[0].format;
+            assert_eq!(section.font_id.size, 12.0, "hint font size");
+            assert_eq!(section.color, tertiary, "hint colour");
+            assert_eq!(section.line_height, Some(16.0), "hint line height");
+        }
+    }
+    // 3. Each button has a 16 px icon inside it
+    // The three buttons
+    for id in ["s-format-add", "s-format-edit", "s-format-remove"] {
+        let button: Rect = h.get_by(|n| n.author_id() == Some(id)).rect();
+        assert!(has_icon_in(&h, button), "no 16 px icon inside {id} {button:?}");
+    }
+    // 4. Nothing is selected: Add is on, Edit and Remove are off
+    let on = |h: &Harness<'static, Rig>, id: &'static str| {
+        !h.get_by(move |n| n.author_id() == Some(id))
+            .accesskit_node()
+            .is_disabled()
+    };
+    assert!(on(&h, "s-format-add"));
+    assert!(!on(&h, "s-format-edit") && !on(&h, "s-format-remove"));
+    // 5. A click on a row reports its selection; with a row selected the two buttons are on
+    h.get_by(|n| n.author_id() == Some("s-format-row-1")).click();
+    h.run();
+    assert_eq!(
+        h.state().actions,
+        [sx_feature_settings::ui::events::Action::Format(
+            sx_feature_settings::ui::events::FormatAction::Select(1)
+        )]
+    );
+    h.state_mut().formats.select(1);
+    h.run();
+    assert!(on(&h, "s-format-edit") && on(&h, "s-format-remove"));
 }

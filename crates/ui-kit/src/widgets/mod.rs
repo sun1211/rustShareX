@@ -46,11 +46,11 @@ pub use buttons::{
     BigButtonSpec, ButtonSpec, big_button, button_ex, button_trailing, measure_button_ex, menu_button,
 };
 pub use canvas::{CHECKER_CELL, ImageCanvasOut, ImageCanvasSpec, checker_cells, image_canvas};
-pub use card_action::{CardActionSpec, card_action, card_heading};
+pub use card_action::{CardActionSpec, card_action, card_heading, hint_label};
 pub use collections::{
     ListBoxOut, ListItem, ListRow, MenuEntry, MenuItem, MenuKind, SettingsNavSpec, TabSpec, ToolbarItem,
-    context_menu, flush_list_box, list_box, list_box_opening, menu_list, settings_navigation, tabs, toolbar,
-    tree, virtual_list,
+    context_menu, flush_list_box, inset_list_box, inset_list_frame, list_box, list_box_opening, menu_list,
+    settings_navigation, tabs, toolbar, tree, virtual_list,
 };
 pub use confirm::{ConfirmButton, ConfirmSpec, confirm_dialog, footer_buttons};
 pub use dialog::{DialogOutcome, DialogSpec, popup_dialog, window_frame};

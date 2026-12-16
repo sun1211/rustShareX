@@ -10,8 +10,8 @@ use super::model::{
 };
 use super::page_icons::{get_action_icon, get_page_icon};
 use super::render_editors::{
-    EditorsView, render_browse, render_checklist, render_clipboard_formats, render_integrations,
-    render_personal_folder, render_screenshots_folder, render_size,
+    EditorsView, render_browse, render_checklist, render_clipboard_formats, render_hint_line,
+    render_integrations, render_personal_folder, render_screenshots_folder, render_size,
 };
 use egui::{Color32, Ui};
 use serde_json::Value as Json;
@@ -450,7 +450,8 @@ fn choice_value(choice: &Choice, numeric: bool) -> Json {
 }
 
 fn render_note(ui: &mut Ui, draw: &Draw<'_>, control: &Control) -> Option<Action> {
-    ui.label(draw.i18n.tr(&control.label_key()));
+    // A note is a `.hint` line (`$TS control-view.tsx` `case "note"`)
+    render_hint_line(ui, draw, &draw.i18n.tr(&control.label_key()));
     None
 }
 
@@ -489,6 +490,6 @@ fn render_pending(ui: &mut Ui, draw: &Draw<'_>, control: &Control) -> Option<Act
 fn render_hint(ui: &mut Ui, draw: &Draw<'_>, control: &Control) {
     // Only controls flagged with a hint have a message
     if control.hint {
-        ui.weak(draw.i18n.tr(&format!("set-h-{}", control.id)));
+        render_hint_line(ui, draw, &draw.i18n.tr(&format!("set-h-{}", control.id)));
     }
 }
