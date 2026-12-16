@@ -15,11 +15,14 @@ use sx_settings_model::{
 };
 use sx_sharex_json::{Object, Value};
 use sx_ui_kit::a11y::make_id;
+use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
+use sx_ui_kit::theme::generated::H_MD;
 use sx_ui_kit::widgets::{
-    ButtonVariant, ColorInputSpec, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, TextFieldSpec,
-    TextKind, ToggleKind, TreeNode, button, card, card_heading, color_input, form_row, hint_label,
-    number_field, page_title, select, settings_nav, settings_navigation, settings_page, text_field, toggle,
+    ButtonSpec, ButtonVariant, ColorInputSpec, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec,
+    TextFieldSpec, TextKind, ToggleKind, TreeNode, button, button_ex, card, card_heading, color_input, field,
+    form_row, hint_label, number_field, page_title, select, settings_nav, settings_navigation, settings_page,
+    text_field, text_field_mono, toggle,
 };
 
 /// What one frame of the window reads.
@@ -277,6 +280,17 @@ fn render_number(
         .flatten()
 }
 
+/// How a committing text box looks: whether it can be edited, how wide it is, and whether its text is monospace (a path).
+#[derive(Debug, Clone, Copy)]
+pub struct BoxLook {
+    /// Whether it can be edited.
+    pub enabled: bool,
+    /// Outer width in points.
+    pub width: f32,
+    /// 12 px monospace text (`.input.mono`).
+    pub mono: bool,
+}
+
 /// A text box that commits when it loses the focus; `None` when nothing changed.
 pub fn text_commit(
     ui: &mut Ui,
@@ -284,7 +298,7 @@ pub fn text_commit(
     id: &str,
     label: &str,
     before: &str,
-    enabled: bool,
+    look: BoxLook,
 ) -> Option<String> {
     // The typed text lives in memory until the field loses focus
     let draft_id = ui.make_persistent_id((id, "draft"));
@@ -297,10 +311,15 @@ pub fn text_commit(
         hint: "",
         kind: TextKind::Single,
         invalid: false,
-        enabled,
-        width: 320.0,
+        enabled: look.enabled,
+        width: look.width,
     };
-    let response = text_field(ui, draw.theme, &spec, &mut text);
+    // A path is drawn in the monospace font, the other texts in the proportional one
+    let response = if look.mono {
+        text_field_mono(ui, draw.theme, &spec, &mut text)
+    } else {
+        text_field(ui, draw.theme, &spec, &mut text)
+    };
     ui.data_mut(|d| d.insert_temp(draft_id, text.clone()));
     // Leaving the field commits the text
     let committed = response.lost_focus() && text != before;
@@ -314,9 +333,21 @@ fn render_text(ui: &mut Ui, draw: &TaskDraw<'_>, control: &Control, enabled: boo
         .unwrap_or_default()
         .to_owned();
     let label = draw.i18n.tr(&control.label_key());
-    // The label column, then the box
+    // The label column, then the box, which fills the rest of the row (`.row .ctl`)
     let text = form_row(ui, draw.theme, &label, |ui| {
-        text_commit(ui, draw, &control_id(control), &label, &before, enabled)
+        let width = ui.available_width();
+        text_commit(
+            ui,
+            draw,
+            &control_id(control),
+            &label,
+            &before,
+            BoxLook {
+                enabled,
+                width,
+                mono: false,
+            },
+        )
     })
     .inner;
     text.and_then(|t| set_action(control, Value::from(t)))
@@ -576,6 +607,70 @@ pub fn render_pair(
     changed.then(|| set_action(control, Value::Object(now))).flatten()
 }
 
+/// The preconfigured region (`$TS` `renderRegion`): the boxes `fields` in one row of equal columns 8 px apart, each with its label above, then the
+/// *Select region…* button 8 px under them. The host cannot pick a region yet, so the button stays disabled.
+pub fn render_region(
+    ui: &mut Ui,
+    draw: &TaskDraw<'_>,
+    control: &Control,
+    fields: &[(&str, f64, f64)],
+    enabled: bool,
+) -> Option<TaskAction> {
+    // The stored members, then the object the boxes build
+    let stored = draw.stored(control).cloned().unwrap_or(Value::Null);
+    let before = region_of(&stored);
+    let mut now = Object::new();
+    let mut changed = false;
+    ui.scope(|ui| {
+        // Columns and lines are 8 px apart (`.grid.cols4`, `.v`)
+        ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
+        ui.columns(fields.len(), |columns| {
+            // One labelled number box per member, in the order of the table
+            for (column, (key, min, max)) in columns.iter_mut().zip(fields) {
+                let slot = ["X", "Y", "Width", "Height"]
+                    .iter()
+                    .position(|k| k == key)
+                    .unwrap_or(0);
+                let mut value = before[slot];
+                let label = draw.i18n.tr(&format!("wf-task-region-{key}"));
+                field(column, draw.theme, &label, None, |ui| {
+                    let spec = NumberFieldSpec {
+                        id: &make_id(&[control.id, key]),
+                        label: &label,
+                        min: *min,
+                        max: *max,
+                        step: 1.0,
+                        enabled,
+                        width: ui.available_width(),
+                        suffix: None,
+                    };
+                    number_field(ui, draw.theme, &spec, &mut value)
+                });
+                changed |= value != before[slot];
+                now.insert(*key, number_value(value));
+            }
+        });
+        render_select_region(ui, draw, control);
+    });
+    changed.then(|| set_action(control, Value::Object(now))).flatten()
+}
+
+/// The *Select region…* button of a region editor: disabled, because the host has no region picker for this window.
+fn render_select_region(ui: &mut Ui, draw: &TaskDraw<'_>, control: &Control) {
+    let label = draw.i18n.tr("wf-task-region-select");
+    let spec = ButtonSpec {
+        id: &make_id(&["control", control.id, "select"]),
+        label: &label,
+        icon: Some(Icon::Scan),
+        hint: None,
+        variant: ButtonVariant::Default,
+        active: false,
+        enabled: false,
+        height: H_MD,
+    };
+    button_ex(ui, draw.theme, &spec);
+}
+
 /// The job of a workflow as a combo over every job of the picker.
 fn render_job(ui: &mut Ui, draw: &TaskDraw<'_>, control: &Control, enabled: bool) -> Option<TaskAction> {
     // Every job of every category of the picker
@@ -583,7 +678,11 @@ fn render_job(ui: &mut Ui, draw: &TaskDraw<'_>, control: &Control, enabled: bool
         .into_iter()
         .flat_map(|c| c.jobs)
         .map(|job| Choice {
-            label: sx_settings_model::build::words(&job),
+            // The old app's name of the job (`$TS en.ts` `job.*`); a job without one reads as its member name
+            label: draw.i18n.tr_or(
+                &format!("set-c-t-job-{job}"),
+                &sx_settings_model::build::words(&job),
+            ),
             value: job,
         })
         .collect();

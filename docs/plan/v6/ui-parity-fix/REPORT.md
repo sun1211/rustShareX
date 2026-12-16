@@ -1275,6 +1275,34 @@ Gates: kit 157 lib tests + 52 kit_parity + dialog suites, settings 13 suites, wo
 
 Environment note (for the owner): the data volume was full (277 MiB free) because `target/debug/build` held 40 GiB of old test binaries; a half-written `target/e2e/sharex-desktop` (320 bytes of garbage, `Permission denied` on start) was the first symptom. I removed `target/debug/incremental` and the build output directories older than 5 hours (48 GiB free afterwards) and relinked the app with `cargo clean -p sharex-desktop --profile e2e`. Nothing outside `target/` was touched.
 
+### Step 10 · Task settings window: names from the old catalog, boxes that fill, the region grid, the filters editor, sound rows, the defaults window
+
+What the old pictures show and what Rust drew (pixel scans of `docs/old_screenshot/s-set-02*.png` against `target/parity/rust/*.png`, native 950 x 720):
+
+| Page | Old | Rust before |
+|---|---|---|
+| `s-set-02` Task | Task select reads "Capture region"; the Description box ends 17 px inside the card (x 527..893); the after-capture check boxes are 26 px apart (18 px row + `.v` gap 8), sentence-case names from `$TS en.ts` ("Open in image editor", "Save image to file as..."), **enabled** while *Override after capture tasks* is off | "Rectangle Region"; box 320 px (x 527..847); 30 px apart; "Show Quick Task Menu", "Annotate Image"; greyed |
+| `s-set-02-upload-file-naming` | each pattern is a column: label above (13/500), full-width box, `Preview:` as a 12 px hint 4 px under it | no visible label, 248 px boxes, preview in the weak 13 px colour |
+| `s-set-02-capture` | the preconfigured region = four boxes in one row (151 px columns, 8 px apart, labels "X:" "Y:" "Width:" "Height:" above) and a *Select region…* button (147 x 34, scan icon) under them | four rows, label column, no button |
+| `s-set-02-upload-filters` | rows *Uploader:* and *Extensions:* (label column 246 px, box to the card edge), hint "Separate extensions with commas, for example: png, jpg, jpeg", buttons *Add* *Update* *Remove* without icons, 8 px between all parts | two unlabelled 248 px boxes, "Add…", icons |
+| `s-set-02-general-notifications` | page scroll bar with a handle (y 4..419 = content 1.7 x the window) | no handle: the *Custom sounds* rows (320 px box + default button + 16 px gap) made the page wider than its window, and egui paints no handle then |
+| `s-set-02-defaults` | the **default** task settings window: no Task row, no override card, opens on General | the capture opened a workflow's window |
+
+Changes (`features/domain/workflows`, kit `form_row`, capture helper):
+- `i18n/task.ftl`: 51 names ported verbatim from `$TS packages/i18n/src/en.ts` (`set-c-t-flag-<member>` for the 22 after-capture and 6 after-upload flags, `set-c-t-job-<job>` for the 23 jobs it names); a job without a `$TS` name keeps its member name. `i18n/en.ftl`: region labels with colon, *Select region…*, the filters hint, *Add* (key family `wf-task-btn-<editor>-<button>`).
+- `task_editors.rs`: flag list = column with 8 px gaps, never greyed (the `$TS` `FlagsEditor` has no disabled state; the spec says "the list is enabled"); name pattern / string list = `field()` column (label above, box fills, `.hint` preview 4 px under); filters editor = `.v` column with two `form_row`s (box fills, hint under the second, label centred on box + hint), buttons without icons; sound row = 260 px mono box + small (28 px) *Browse…* 8 px apart, as `renderPath`.
+- `task_render.rs`: text boxes of label rows fill the row (`BoxLook {enabled, width, mono}` replaces the fixed 320 px); `render_region` (four columns via `ui.columns`, labels above, *Select region…* button).
+- kit `form_row`: the label is painted after the control and centred on the whole row (so a box with a hint under it has its label centred on both).
+- `layout_parity.rs`: `s_set_02_defaults` opens the default task window (`open_default_task_page`).
+
+**BLOCKED (behaviour): *Select region…* has no host region picker in this window yet**, so the button is drawn (icon, 147 x 34) but stays disabled; the old button works when the override is on. Nothing was invented for it.
+
+Tests (red first, each seen failing for the stated reason): UI-S-04-25 `the_task_page_names_the_jobs_and_the_task_lists_as_the_old_app` (red: `Show Quick Task Menu` against `Show quick task menu`), -26 `text_boxes_fill_the_card_and_a_name_pattern_has_its_label_above` (red: box ends at 847, expected 893), -27 `the_preconfigured_region_is_four_boxes_in_one_row_and_a_select_region_button` (red: box at x 527, column at 281), -28 `the_uploader_filters_are_two_rows_a_hint_and_three_text_buttons` (red: box at 125..., then label middle 184 against 196), -29 `a_sound_row_is_a_260_px_box_and_a_small_browse_button_inside_the_card` (red: "the box is 320 px wide"), -31 `the_list_buttons_of_the_actions_and_watch_folders_pages_read_add_edit_remove` (added after the full parity run showed my own button-label change had turned "Add…" into "Add watch folder"; red proven by break-it B47), -01 `every_page_of_the_task_window_draws_the_old_card_titles_in_order` (20 pages, titles typed from `$TS task-pages.ts`; green at first run, because titles were right: proven able to fail by B46), -02 `the_task_row_is_on_screen_on_every_page` (green at first run for the same reason, B45). Break-its B32..B47 (`logs/S-04-breakit-13.txt`): all RED, all restored with `diff -q`.
+
+Result (`cargo xtask parity` over the 34 `s-set-0[12]*` ids that have a Rust capture state; 10 more ids have none): **26 of 34 ids `size ok, layout ok` in both themes** (before step 9/10: 20; before the nav change: ~12). Newly ok: `s-set-02`, `-advanced`, `-defaults`, `-upload-file-naming`, `-general-notifications` (handle now y 1..421 against the old 4..419). Still `differs`: `s-set-01-checklist` light, `-paths`, `-settings`, `-theme` (see steps 3, 4, 8, 9), `s-set-02-capture` (Rust also shows *Show cursor in screenshots*: the row is gated by capability `capture.cursor`, which this macOS build has and the Electron app did not, so the cards differ by one row; not changed, a truthful capability), `s-set-02-upload-filters` (pixel rows identical within 1 px: old label 191..201, Rust 191..200; the tool's band grouping), `s-set-02-upload-clipboard` dark (boundary length 90 % rule), `s-set-02-tools-mouse-highlighter` (step 11).
+
+Gates: workflows suites (`f3_task_layout` 17 tests, `e1_*`, `ui_*`) green; kit suites green (form_row change); settings suites green; clippy `-D warnings` for workflows, kit, `sharex-desktop --features e2e` clean; `cargo xtask comments` ok; real-app e2e `settings_task` 2/2, `cov_c_task_editors` 3/3, `settings_window` 9/9.
+
 ## Final runs of this stretch (after K-1..K-6, S-01)
 
 **E2E, `cargo xtask e2e --suite layout_parity`** (`logs/final-e2e-layout-parity-01.txt`): `105 passed; 1 failed` in 602 s. The failure was mine: `every_opened_id_is_an_electron_state` said

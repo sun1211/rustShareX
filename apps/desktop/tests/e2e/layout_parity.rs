@@ -379,6 +379,15 @@ fn open_application_page(s: &mut Session, page: &str) -> Result<Shot, String> {
     Ok(Shot::window("settings"))
 }
 
+/// The default task settings window (no Task page, no override cards) on the page it opens on: the old picture `s-set-02-defaults`.
+fn open_default_task_page(s: &mut Session) -> Result<Shot, String> {
+    // 1. The window from the main window's navigation entry
+    settings_sweep::open_window(s, &settings_sweep::TASK)?;
+    // 2. Its first page is General
+    wait_drawn(s, "task-settings")?;
+    Ok(Shot::window("task-settings"))
+}
+
 /// Clicks the widget `id` of the window `viewport` and lets the app settle.
 fn click_in(s: &mut Session, viewport: &str, id: &str) -> Result<(), String> {
     s.client
@@ -1136,7 +1145,7 @@ states! {
     (s_set_02_upload_filters, "s-set-02-upload-filters", Plain, |s| open_workflow_task_page(s, "upload-filters")),
     (s_set_02_upload, "s-set-02-upload", Plain, |s| open_workflow_task_page(s, "upload")),
     (s_set_02_watch_folders, "s-set-02-watch-folders", Plain, |s| open_workflow_task_page(s, "watch-folders")),
-    (s_set_02_defaults, "s-set-02-defaults", Plain, |s| open_workflow_task_page(s, "general")),
+    (s_set_02_defaults, "s-set-02-defaults", Plain, open_default_task_page),
     (s_dest_01, "s-dest-01", Mock, |s| {
         let shot = open_destination_page(s, "imgur")?;
         // The old picture is 1000 x 700 (the `$TS` default is 1100 x 760)

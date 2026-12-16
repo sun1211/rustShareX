@@ -4,8 +4,8 @@
 //! `$TS packages/ui-dom/src/settings/task/editors.tsx`. Every `if` and `match` arm is one `render_*` call.
 
 use super::task_render::{
-    TaskDraw, control_id, listed, pick_option, render_color, render_list, render_pair, render_pending,
-    set_action, text_commit,
+    BoxLook, TaskDraw, control_id, listed, pick_option, render_color, render_list, render_pair,
+    render_pending, render_region, set_action, text_commit,
 };
 use super::task_state::{Overlay, TaskAction, TaskState};
 use super::task_toolbar::{render_toolbar_overlay, render_toolbar_row};
@@ -18,11 +18,11 @@ use sx_settings_model::{Choice, Control};
 use sx_sharex_json::{Object, Value};
 use sx_ui_kit::a11y::make_id;
 use sx_ui_kit::icons::Icon;
-use sx_ui_kit::theme::generated::H_MD;
+use sx_ui_kit::theme::generated::{H_MD, H_SM};
 use sx_ui_kit::widgets::{
     ButtonSpec, ButtonVariant, ConfirmButton, ConfirmSpec, ListItem, OverlayCardSpec, TextFieldSpec,
-    TextKind, TileTone, ToggleKind, button, button_ex, confirm_dialog, form_row, inset_list_frame, list_box,
-    overlay_card, text_field, toggle,
+    TextKind, TileTone, ToggleKind, button, button_ex, confirm_dialog, field, form_row, hint_label,
+    inset_list_frame, list_box, overlay_card, text_field, toggle,
 };
 
 /// The editor a custom control names.
@@ -84,13 +84,15 @@ pub fn render_custom_editor(
 ) -> Vec<TaskAction> {
     // One drawing function per editor; an unnamed one draws the pending note
     match get_editor(editor) {
+        // The two task lists are never greyed out: the old app's flag editor has no disabled state, so the boxes stay
+        // usable while the "Override ..." box above them is off (old picture `s-set-02`)
         Editor::AfterCapture => listed(render_flags(
             ui,
             draw,
             control,
             "AfterCaptureTasks",
             "flags-capture",
-            enabled,
+            true,
         )),
         Editor::AfterUpload => listed(render_flags(
             ui,
@@ -98,7 +100,7 @@ pub fn render_custom_editor(
             control,
             "AfterUploadTasks",
             "flags-upload",
-            enabled,
+            true,
         )),
         Editor::NamePattern => listed(render_pattern(ui, draw, control, editor, enabled)),
         Editor::Toolbar => listed(render_toolbar_row(ui, draw, state, control, enabled)),
@@ -117,7 +119,7 @@ pub fn render_custom_editor(
             &[("Width", 100.0, 2000.0), ("Height", 50.0, 2000.0)],
             enabled,
         )),
-        Editor::Region => listed(render_pair(
+        Editor::Region => listed(render_region(
             ui,
             draw,
             control,
@@ -152,6 +154,9 @@ fn encode_flags(members: &[&str], on: &[String]) -> String {
     chosen.join(", ")
 }
 
+/// Space between the check boxes of a flag list (`.v { gap: 8px }`).
+const FLAG_GAP: f32 = 8.0;
+
 /// One check box per member of a flags enum.
 fn render_flags(
     ui: &mut Ui,
@@ -166,25 +171,29 @@ fn render_flags(
         .unwrap_or_default();
     let before = flags_of(draw.stored(control));
     let mut on = before.clone();
-    // Toggling a member rewrites the whole value
-    for member in &members {
-        let mut shown = before.iter().any(|b| b == member);
-        let was = shown;
-        toggle(
-            ui,
-            draw.theme,
-            &make_id(&[prefix, member]),
-            &words(member),
-            &mut shown,
-            ToggleKind::Checkbox,
-            enabled,
-        );
-        on.retain(|o| o != member || shown);
-        // A newly checked member joins the set
-        if shown && !was {
-            on.push((*member).to_owned());
+    // The boxes are a column with 8 px between its lines (`$TS` `FlagsEditor`, a `.v`)
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = FLAG_GAP;
+        // Toggling a member rewrites the whole value
+        for member in &members {
+            let mut shown = before.iter().any(|b| b == member);
+            let was = shown;
+            toggle(
+                ui,
+                draw.theme,
+                &make_id(&[prefix, member]),
+                &draw.i18n.tr_or(&format!("set-c-t-flag-{member}"), &words(member)),
+                &mut shown,
+                ToggleKind::Checkbox,
+                enabled,
+            );
+            on.retain(|o| o != member || shown);
+            // A newly checked member joins the set
+            if shown && !was {
+                on.push((*member).to_owned());
+            }
         }
-    }
+    });
     let next = encode_flags(&members, &on);
     let prior = encode_flags(&members, &before);
     (next != prior)
@@ -201,7 +210,11 @@ fn get_preview(pattern: &str) -> String {
     preview_name_pattern(pattern, now, 0, NameParserType::FileName).unwrap_or_default()
 }
 
-/// A text box; patterns also show their live preview.
+/// The width of the box of a sound row (`.w-lg`), which shares its row with the Browse... button.
+const SOUND_BOX_WIDTH: f32 = 260.0;
+
+/// A column of a labelled box and the line under it (`$TS` `NamePatternEditor`: a `.v.g4` of a `TextField` and a `.hint`): the label above
+/// the box, the box as wide as the card's content, the hint 4 px under the box.
 fn render_pattern(
     ui: &mut Ui,
     draw: &TaskDraw<'_>,
@@ -215,11 +228,58 @@ fn render_pattern(
         .unwrap_or_default()
         .to_owned();
     let label = draw.i18n.tr(&control.label_key());
-    let text = text_commit(ui, draw, &control_id(control), &label, &before, enabled);
-    // Only the patterns have a preview
-    if editor == "name-pattern" {
-        render_preview(ui, draw, text.as_deref().unwrap_or(&before));
-    }
+    ui.scope(|ui| {
+        // The box, its label above, then the hint 4 px under the box
+        ui.spacing_mut().item_spacing.y = 4.0;
+        let text = field(ui, draw.theme, &label, None, |ui| {
+            let width = ui.available_width();
+            text_commit(
+                ui,
+                draw,
+                &control_id(control),
+                &label,
+                &before,
+                BoxLook {
+                    enabled,
+                    width,
+                    mono: false,
+                },
+            )
+        });
+        // Only the patterns have a preview
+        if editor == "name-pattern" {
+            render_preview(ui, draw, text.as_deref().unwrap_or(&before));
+        }
+        text.and_then(|t| set_action(control, Value::from(t)))
+    })
+    .inner
+}
+
+/// The path box of a sound row: the file stored under the row's path.
+fn render_sound_box(
+    ui: &mut Ui,
+    draw: &TaskDraw<'_>,
+    control: &Control,
+    enabled: bool,
+) -> Option<TaskAction> {
+    let before = draw
+        .stored(control)
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    let label = draw.i18n.tr(&control.label_key());
+    let text = text_commit(
+        ui,
+        draw,
+        &control_id(control),
+        &label,
+        &before,
+        BoxLook {
+            enabled,
+            width: SOUND_BOX_WIDTH,
+            mono: true,
+        },
+    );
     text.and_then(|t| set_action(control, Value::from(t)))
 }
 
@@ -234,7 +294,9 @@ fn render_sound(
     let label = draw.i18n.tr(&control.label_key());
     // The box and the button share the row
     form_row(ui, draw.theme, &label, |ui| {
-        let typed = render_pattern(ui, draw, control, "path:sound", enabled);
+        // The box and the button are 8 px apart (`.row .ctl { gap: 8px }`)
+        ui.spacing_mut().item_spacing.x = 8.0;
+        let typed = render_sound_box(ui, draw, control, enabled);
         render_browse(ui, draw, state, control, enabled);
         typed
     })
@@ -244,16 +306,19 @@ fn render_sound(
 /// The Browse… button of a path row: a press asks the window for a file to store under the row's path.
 fn render_browse(ui: &mut Ui, draw: &TaskDraw<'_>, state: &mut TaskState, control: &Control, enabled: bool) {
     let id = make_id(&["control", control.id, "browse"]);
-    let pressed = button(
-        ui,
-        draw.theme,
-        &id,
-        &draw.i18n.tr("wf-task-browse"),
-        ButtonVariant::Default,
-        false,
+    // A small button (`<Button size="sm">`, 28 px high)
+    let label = draw.i18n.tr("wf-task-browse");
+    let spec = ButtonSpec {
+        id: &id,
+        label: &label,
+        icon: None,
+        hint: None,
+        variant: ButtonVariant::Default,
+        active: false,
         enabled,
-    )
-    .clicked();
+        height: H_SM,
+    };
+    let pressed = button_ex(ui, draw.theme, &spec).clicked();
     // A press files the request the window answers after the frame
     pressed.then(|| request_pick(ui, state, control));
 }
@@ -265,13 +330,13 @@ fn request_pick(ui: &Ui, state: &mut TaskState, control: &Control) {
     ui.data_mut(|d| d.remove_temp::<String>(draft));
 }
 
-/// The live preview under a pattern box.
+/// The live preview under a pattern box (a `.hint` line).
 fn render_preview(ui: &mut Ui, draw: &TaskDraw<'_>, pattern: &str) {
-    ui.weak(format!(
-        "{} {}",
-        draw.i18n.tr("wf-task-preview"),
-        get_preview(pattern)
-    ));
+    hint_label(
+        ui,
+        draw.theme,
+        &format!("{} {}", draw.i18n.tr("wf-task-preview"), get_preview(pattern)),
+    );
 }
 
 /// A comma separated list as a text box.
@@ -288,7 +353,22 @@ fn render_string_list(
         .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect())
         .unwrap_or_default();
     let label = draw.i18n.tr(&control.label_key());
-    let text = text_commit(ui, draw, &control_id(control), &label, &items.join(", "), enabled);
+    // The label above the box, the box as wide as the card's content (`$TS` `StringListEditor`, a labelled `TextField`)
+    let text = field(ui, draw.theme, &label, None, |ui| {
+        let width = ui.available_width();
+        text_commit(
+            ui,
+            draw,
+            &control_id(control),
+            &label,
+            &items.join(", "),
+            BoxLook {
+                enabled,
+                width,
+                mono: false,
+            },
+        )
+    });
     text.and_then(|t| {
         set_action(
             control,
@@ -384,14 +464,16 @@ fn render_rows(
     }
 }
 
-/// The icon a list button has in the old window (`ListToolbar` in `$TS editors.tsx`); the others have none.
-fn get_list_button_icon(name: &str) -> Option<Icon> {
+/// The icon a list button has in the old window (`ListToolbar` in `$TS editors.tsx`); the others have none, and the buttons of the
+/// uploader filters (plain `Button`s) never have one.
+fn get_list_button_icon(prefix: &str, name: &str) -> Option<Icon> {
     // One icon per button of the toolbar
-    match name {
-        "add" => Some(Icon::Plus),
-        "edit" => Some(Icon::Pencil),
-        "remove" => Some(Icon::Trash2),
-        "duplicate" => Some(Icon::Copy),
+    match (prefix, name) {
+        ("filter", _) => None,
+        (_, "add") => Some(Icon::Plus),
+        (_, "edit") => Some(Icon::Pencil),
+        (_, "remove") => Some(Icon::Trash2),
+        (_, "duplicate") => Some(Icon::Copy),
         _ => None,
     }
 }
@@ -403,11 +485,15 @@ fn render_buttons(ui: &mut Ui, draw: &TaskDraw<'_>, prefix: &str, items: &[(&str
         ui.spacing_mut().item_spacing.x = 8.0;
         // One button per entry, labelled by its name
         for (position, (name, enabled)) in items.iter().enumerate() {
-            let label = draw.i18n.tr(&format!("wf-task-{name}"));
+            // An editor may word a button its own way (`wf-task-btn-<editor>-<button>`)
+            let label = draw.i18n.tr_or(
+                &format!("wf-task-btn-{prefix}-{name}"),
+                &draw.i18n.tr(&format!("wf-task-{name}")),
+            );
             let spec = ButtonSpec {
                 id: &make_id(&[prefix, name]),
                 label: &label,
-                icon: get_list_button_icon(name),
+                icon: get_list_button_icon(prefix, name),
                 hint: None,
                 variant: ButtonVariant::Default,
                 active: false,
@@ -675,29 +761,34 @@ fn render_filters(
         .map(|r| format!("{}: {}", text_member(r, "Uploader"), extensions_text(r)))
         .collect();
     let before = state.row;
-    render_rows(
-        ui,
-        draw,
-        "filter",
-        &draw.i18n.tr("wf-task-filters"),
-        &labels,
-        state,
-    );
-    // Selecting a row loads it into the two boxes for Update
-    load_filter_boxes(state, &rows, before);
-    render_filter_boxes(ui, draw, state);
-    let selected = get_selected(state, rows.len());
-    let has = selected.is_some();
-    let pressed = render_buttons(
-        ui,
-        draw,
-        "filter",
-        &[("add", true), ("update", has), ("remove", has)],
-    );
-    // The button press becomes a rewritten list
-    act_on_filters(state, (&path, &rows), selected, pressed)
-        .into_iter()
-        .collect()
+    // The editor is a column with 8 px between its parts (`.v`)
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = 8.0;
+        render_rows(
+            ui,
+            draw,
+            "filter",
+            &draw.i18n.tr("wf-task-filters"),
+            &labels,
+            state,
+        );
+        // Selecting a row loads it into the two boxes for Update
+        load_filter_boxes(state, &rows, before);
+        render_filter_boxes(ui, draw, state);
+        let selected = get_selected(state, rows.len());
+        let has = selected.is_some();
+        let pressed = render_buttons(
+            ui,
+            draw,
+            "filter",
+            &[("add", true), ("update", has), ("remove", has)],
+        );
+        // The button press becomes a rewritten list
+        act_on_filters(state, (&path, &rows), selected, pressed)
+            .into_iter()
+            .collect()
+    })
+    .inner
 }
 
 /// Loads the chosen filter into the two boxes when the choice moved.
@@ -774,21 +865,58 @@ fn edit_text(ui: &mut Ui, draw: &TaskDraw<'_>, id: &str, label: &str, text: &mut
     text_field(ui, draw.theme, &spec, text);
 }
 
+/// A labelled row of the filter editor: the label column, then the box filling the row, then (when there is one) a hint line under the box;
+/// the label is centred on the box and the hint together (`$TS` `TextField row`).
+fn render_filter_row(
+    ui: &mut Ui,
+    draw: &TaskDraw<'_>,
+    (id, label): (&str, &str),
+    text: &mut String,
+    hint: Option<&str>,
+) {
+    form_row(ui, draw.theme, label, |ui| {
+        // The box and its hint are one column, 8 px apart
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = 8.0;
+            let spec = TextFieldSpec {
+                id,
+                label,
+                hint: "",
+                kind: TextKind::Single,
+                invalid: false,
+                enabled: true,
+                width: ui.available_width(),
+            };
+            text_field(ui, draw.theme, &spec, text);
+            // The hint is optional
+            hint.iter().for_each(|hint| {
+                hint_label(ui, draw.theme, hint);
+            });
+        });
+    });
+}
+
 /// The two boxes of the filter editor.
 fn render_filter_boxes(ui: &mut Ui, draw: &TaskDraw<'_>, state: &mut TaskState) {
-    edit_text(
+    render_filter_row(
         ui,
         draw,
-        &make_id(&["filter", "uploader"]),
-        &draw.i18n.tr("wf-task-filter-uploader"),
+        (
+            &make_id(&["filter", "uploader"]),
+            &draw.i18n.tr("wf-task-filter-uploader"),
+        ),
         &mut state.filter_uploader,
+        None,
     );
-    edit_text(
+    render_filter_row(
         ui,
         draw,
-        &make_id(&["filter", "extensions"]),
-        &draw.i18n.tr("wf-task-filter-extensions"),
+        (
+            &make_id(&["filter", "extensions"]),
+            &draw.i18n.tr("wf-task-filter-extensions"),
+        ),
         &mut state.filter_extensions,
+        Some(&draw.i18n.tr("wf-task-filter-hint")),
     );
 }
 

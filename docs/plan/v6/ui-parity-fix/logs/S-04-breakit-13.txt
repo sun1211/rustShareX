@@ -1,0 +1,132 @@
+## B32-flag-names-from-member-words: features/domain/workflows/src/ui/task_editors.rs
+change: '&draw.i18n.tr_or(&format!("set-c-t-flag-{member}"), &words(member)),' -> '&words(member),'
+verdict: RED
+test the_task_page_names_the_jobs_and_the_task_lists_as_the_old_app ... FAILED
+thread 'the_task_page_names_the_jobs_and_the_task_lists_as_the_old_app' (4615370) panicked at features/domain/workflows/tests/f3_task_layout.rs:664:9:
+test result: FAILED. 9 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.81s
+restored (diff -q clean): True
+
+## B33-after-capture-list-greyed: features/domain/workflows/src/ui/task_editors.rs
+change: '"flags-capture",\n            true,' -> '"flags-capture",\n            enabled,'
+verdict: RED
+test the_task_page_names_the_jobs_and_the_task_lists_as_the_old_app ... FAILED
+thread 'the_task_page_names_the_jobs_and_the_task_lists_as_the_old_app' (4615981) panicked at features/domain/workflows/tests/f3_task_layout.rs:665:9:
+test result: FAILED. 9 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.86s
+restored (diff -q clean): True
+
+## B34-job-names-from-member-words: features/domain/workflows/src/ui/task_render.rs
+change: 'label: draw.i18n.tr_or(\n                &format!("set-c-t-job-{job}"),\n                &sx_settings_model::build::words(&job),\n            )' -> 'label: sx_settings_model::build::words(&job),'
+verdict: RED
+test the_task_page_names_the_jobs_and_the_task_lists_as_the_old_app ... FAILED
+thread 'the_task_page_names_the_jobs_and_the_task_lists_as_the_old_app' (4616988) panicked at features/domain/workflows/tests/f3_task_layout.rs:677:5:
+test result: FAILED. 9 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.83s
+restored (diff -q clean): True
+
+## B35-text-row-box-fixed-320: features/domain/workflows/src/ui/task_render.rs
+change: 'let text = form_row(ui, draw.theme, &label, |ui| {\n        let width = ui.available_width();' -> 'let text = form_row(ui, draw.theme, &label, |ui| {\n        let width = 320.0;'
+verdict: RED
+test text_boxes_fill_the_card_and_a_name_pattern_has_its_label_above ... FAILED
+thread 'text_boxes_fill_the_card_and_a_name_pattern_has_its_label_above' (4647687) panicked at features/domain/workflows/tests/f3_task_layout.rs:695:5:
+test result: FAILED. 10 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.82s
+restored (diff -q clean): True
+
+## B36-flag-gap-12: features/domain/workflows/src/ui/task_editors.rs
+change: 'const FLAG_GAP: f32 = 8.0;' -> 'const FLAG_GAP: f32 = 12.0;'
+verdict: RED
+test text_boxes_fill_the_card_and_a_name_pattern_has_its_label_above ... FAILED
+thread 'text_boxes_fill_the_card_and_a_name_pattern_has_its_label_above' (4648300) panicked at features/domain/workflows/tests/f3_task_layout.rs:702:5:
+test result: FAILED. 10 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.83s
+restored (diff -q clean): True
+
+## B37-pattern-box-fixed-width: features/domain/workflows/src/ui/task_editors.rs
+change: 'let text = field(ui, draw.theme, &label, None, |ui| {\n            let width = ui.available_width();' -> 'let text = field(ui, draw.theme, &label, None, |ui| {\n            let width = 320.0;'
+verdict: RED
+test text_boxes_fill_the_card_and_a_name_pattern_has_its_label_above ... FAILED
+thread 'text_boxes_fill_the_card_and_a_name_pattern_has_its_label_above' (4648897) panicked at features/domain/workflows/tests/f3_task_layout.rs:707:5:
+test result: FAILED. 10 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.84s
+restored (diff -q clean): True
+
+## B38-region-as-rows: features/domain/workflows/src/ui/task_editors.rs
+change: 'Editor::Region => listed(render_region(' -> 'Editor::Region => listed(render_pair('
+verdict: RED
+test the_preconfigured_region_is_four_boxes_in_one_row_and_a_select_region_button ... FAILED
+thread 'the_preconfigured_region_is_four_boxes_in_one_row_and_a_select_region_button' (4673945) panicked at features/domain/workflows/tests/f3_task_layout.rs:787:9:
+test result: FAILED. 11 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.84s
+restored (diff -q clean): True
+
+## B39-select-region-enabled: features/domain/workflows/src/ui/task_render.rs
+change: 'active: false,\n        enabled: false,\n        height: H_MD,\n    };\n    button_ex(ui, draw.theme, &spec);' -> 'active: false,\n        enabled: true,\n        height: H_MD,\n    };\n    button_ex(ui, draw.theme, &spec);'
+verdict: RED
+test the_preconfigured_region_is_four_boxes_in_one_row_and_a_select_region_button ... FAILED
+thread 'the_preconfigured_region_is_four_boxes_in_one_row_and_a_select_region_button' (4674562) panicked at features/domain/workflows/tests/f3_task_layout.rs:830:5:
+test result: FAILED. 11 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.82s
+restored (diff -q clean): True
+
+## B40-form-row-label-on-first-line: crates/ui-kit/src/widgets/surfaces.rs
+change: 'let middle = ui.min_rect().center().y;' -> 'let middle = rect.center().y;'
+verdict: RED
+test the_uploader_filters_are_two_rows_a_hint_and_three_text_buttons ... FAILED
+thread 'the_uploader_filters_are_two_rows_a_hint_and_three_text_buttons' (4692333) panicked at features/domain/workflows/tests/f3_task_layout.rs:879:5:
+test result: FAILED. 12 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.85s
+restored (diff -q clean): True
+
+## B41-filter-buttons-with-icons: features/domain/workflows/src/ui/task_editors.rs
+change: '("filter", _) => None,' -> ''
+verdict: RED
+test the_uploader_filters_are_two_rows_a_hint_and_three_text_buttons ... FAILED
+thread 'the_uploader_filters_are_two_rows_a_hint_and_three_text_buttons' (4693471) panicked at features/domain/workflows/tests/f3_task_layout.rs:906:9:
+test result: FAILED. 12 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.84s
+restored (diff -q clean): True
+
+## B42-filter-editor-spacing-12: features/domain/workflows/src/ui/task_editors.rs
+change: '// The editor is a column with 8 px between its parts (`.v`)\n    ui.scope(|ui| {\n        ui.spacing_mut().item_spacing.y = 8.0;\n        rend' -> '// The editor is a column with 8 px between its parts (`.v`)\n    ui.scope(|ui| {\n        ui.spacing_mut().item_spacing.y = 12.0;\n        ren'
+verdict: RED
+test the_uploader_filters_are_two_rows_a_hint_and_three_text_buttons ... FAILED
+thread 'the_uploader_filters_are_two_rows_a_hint_and_three_text_buttons' (4694087) panicked at features/domain/workflows/tests/f3_task_layout.rs:860:5:
+test result: FAILED. 12 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.84s
+restored (diff -q clean): True
+
+## B43-sound-box-320: features/domain/workflows/src/ui/task_editors.rs
+change: 'const SOUND_BOX_WIDTH: f32 = 260.0;' -> 'const SOUND_BOX_WIDTH: f32 = 320.0;'
+verdict: RED
+test a_sound_row_is_a_260_px_box_and_a_small_browse_button_inside_the_card ... FAILED
+thread 'a_sound_row_is_a_260_px_box_and_a_small_browse_button_inside_the_card' (4718278) panicked at features/domain/workflows/tests/f3_task_layout.rs:933:5:
+test result: FAILED. 13 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.84s
+restored (diff -q clean): True
+
+## B44-sound-row-16-px-gap: features/domain/workflows/src/ui/task_editors.rs
+change: 'ui.spacing_mut().item_spacing.x = 8.0;\n        let typed = render_sound_box(ui, draw, control, enabled);' -> 'let typed = render_sound_box(ui, draw, control, enabled);'
+verdict: RED
+test a_sound_row_is_a_260_px_box_and_a_small_browse_button_inside_the_card ... FAILED
+thread 'a_sound_row_is_a_260_px_box_and_a_small_browse_button_inside_the_card' (4718892) panicked at features/domain/workflows/tests/f3_task_layout.rs:946:5:
+test result: FAILED. 13 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.85s
+restored (diff -q clean): True
+
+## B45-task-row-not-in-nav: features/domain/workflows/src/ui/task_render.rs
+change: '.filter(|page| page.parent.is_none())\n        .map(|page| {' -> '.filter(|page| page.parent.is_none() && page.id != "t-task")\n        .map(|page| {'
+verdict: RED
+test every_navigation_row_has_a_16_px_icon ... FAILED
+test the_task_row_is_on_screen_on_every_page ... FAILED
+thread 'every_navigation_row_has_a_16_px_icon' (4746565) panicked at features/domain/workflows/tests/f3_task_layout.rs:129:13:
+thread 'the_task_row_is_on_screen_on_every_page' (4746594) panicked at features/domain/workflows/tests/f3_task_layout.rs:129:13:
+test result: FAILED. 14 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.89s
+restored (diff -q clean): True
+
+## B46-card-title-changed: features/domain/workflows/i18n/task.ftl
+change: 'set-card-t-name-patterns = Name patterns' -> 'set-card-t-name-patterns = Name pattern list'
+verdict: RED
+test every_page_of_the_task_window_draws_the_old_card_titles_in_order ... FAILED
+thread 'every_page_of_the_task_window_draws_the_old_card_titles_in_order' (4747208) panicked at features/domain/workflows/tests/f3_task_layout.rs:1052:5:
+test result: FAILED. 15 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.87s
+restored (diff -q clean): True
+
+## B47-button-label-key-collides-with-dialog-names: features/domain/workflows/src/ui/task_editors.rs
+change: '&format!("wf-task-btn-{prefix}-{name}"),' -> '&format!("wf-task-{prefix}-{name}"),'
+verdict: RED
+test the_list_buttons_of_the_actions_and_watch_folders_pages_read_add_edit_remove ... FAILED
+test the_uploader_filters_are_two_rows_a_hint_and_three_text_buttons ... FAILED
+thread 'the_list_buttons_of_the_actions_and_watch_folders_pages_read_add_edit_remove' (4772236) panicked at features/domain/workflows/tests/f3_task_layout.rs:1108:13:
+thread 'the_uploader_filters_are_two_rows_a_hint_and_three_text_buttons' (4772242) panicked at features/domain/workflows/tests/f3_task_layout.rs:890:9:
+test result: FAILED. 15 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.97s
+restored (diff -q clean): True
+

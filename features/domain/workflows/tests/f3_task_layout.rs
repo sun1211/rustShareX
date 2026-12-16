@@ -12,7 +12,7 @@
 
 use egui::{Color32, Rect, Shape, Vec2};
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use std::collections::BTreeSet;
 use sx_config::task::create_task_settings;
 use sx_feature_workflows::WORKFLOWS_EN;
@@ -603,4 +603,513 @@ fn the_actions_page_has_an_inset_list_box_buttons_with_icons_and_a_grey_hint() {
     });
     let format = found.expect("the hint text is not painted");
     assert_eq!((format.font_id.size, format.color), (12.0, p.text_tertiary));
+}
+
+/// The after-capture names of `$TS packages/i18n/src/en.ts` (`afterCapture.*`), in the order of the enum `AfterCaptureTasks`
+/// (the order of the old picture `s-set-02`); one name is the label of one check box.
+const AFTER_CAPTURE: [(&str, &str); 22] = [
+    ("ShowQuickTaskMenu", "Show quick task menu"),
+    ("ShowAfterCaptureWindow", "Show \"After capture\" window"),
+    ("BeautifyImage", "Beautify image"),
+    ("AddImageEffects", "Add image effects"),
+    ("AnnotateImage", "Open in image editor"),
+    ("CopyImageToClipboard", "Copy image to clipboard"),
+    ("PinToScreen", "Pin to screen"),
+    ("SendImageToPrinter", "Print image"),
+    ("SaveImageToFile", "Save image to file"),
+    ("SaveImageToFileWithDialog", "Save image to file as..."),
+    ("SaveThumbnailImageToFile", "Save thumbnail image to file"),
+    ("PerformActions", "Perform actions"),
+    ("CopyFileToClipboard", "Copy file to clipboard"),
+    ("CopyFilePathToClipboard", "Copy file path to clipboard"),
+    ("CopyFolderPathToClipboard", "Copy folder path to clipboard"),
+    ("ShowInExplorer", "Show file in explorer"),
+    ("AnalyzeImage", "Analyze image"),
+    ("ScanQRCode", "Scan QR code"),
+    ("DoOCR", "Recognize text (OCR)"),
+    ("ShowBeforeUploadWindow", "Show \"Before upload\" window"),
+    ("UploadImageToHost", "Upload image to host"),
+    ("DeleteFile", "Delete file locally"),
+];
+
+/// The after-upload names of the same file (`afterUpload.*`), in the order of `AfterUploadTasks`.
+const AFTER_UPLOAD: [(&str, &str); 6] = [
+    ("ShowAfterUploadWindow", "Show \"After upload\" window"),
+    ("UseURLShortener", "Shorten URL"),
+    ("ShareURL", "Share URL"),
+    ("CopyURLToClipboard", "Copy URL to clipboard"),
+    ("OpenURL", "Open URL"),
+    ("ShowQRCode", "Show QR code window"),
+];
+
+/// Covers: [UI-S-04-25] Task settings, Task page (old picture `s-set-02`, `$TS en.ts` `afterCapture.*`, `afterUpload.*`, `job.*`): the check
+/// boxes of the two task lists carry the names of the old app (sentence case, "Open in image editor" for the editor, "Save image to file as..."),
+/// every one of them is enabled while "Override after capture tasks" is off (the old list is never greyed), and the Task select shows the name
+/// of the job ("Capture region"), not the member name ("Rectangle Region").
+#[test]
+fn the_task_page_names_the_jobs_and_the_task_lists_as_the_old_app() {
+    let mut h = window(Mode::Workflow, "t-task", Vec2::new(950.0, 2000.0));
+    // 1. The job stored in the task decides what the select shows
+    h.state_mut()
+        .config
+        .as_object_mut()
+        .unwrap()
+        .insert("Job", Value::from("RectangleRegion"));
+    h.run();
+    h.run();
+    // 2. Every after-capture and after-upload name is a check box with this text that is not disabled
+    for (member, name) in AFTER_CAPTURE {
+        let id = make_id(&["flags-capture", member]);
+        let node = h.get_by(|n| n.author_id() == Some(id.as_str()));
+        assert_eq!(node.accesskit_node().label().as_deref(), Some(name), "{id}");
+        assert!(!node.accesskit_node().is_disabled(), "{id} is greyed out");
+    }
+    // The upload list is on the same page and is named the same way
+    for (member, name) in AFTER_UPLOAD {
+        let id = make_id(&["flags-upload", member]);
+        let node = h.get_by(|n| n.author_id() == Some(id.as_str()));
+        assert_eq!(node.accesskit_node().label().as_deref(), Some(name), "{id}");
+        assert!(!node.accesskit_node().is_disabled(), "{id} is greyed out");
+    }
+    // 3. The job select shows the old name: the closed box reports the text it paints as its value
+    let id = make_id(&["control", "tjob"]);
+    let select = h.get_by(|n| n.author_id() == Some(id.as_str()));
+    assert_eq!(
+        select.accesskit_node().value().as_deref(),
+        Some("Capture region"),
+        "the Task select"
+    );
+}
+
+/// Covers: [UI-S-04-26] Task settings, Task and File naming pages (old pictures `s-set-02`, `s-set-02-upload-file-naming`, measured on the 950 x 720
+/// pictures): a text box fills the card's content to its right padding (the Description box ends 17 px inside the card edge, 1 px border + 16 px
+/// padding); the check boxes of the task lists are 26 px apart (an 18 px row and the `.v` gap of 8); a name pattern is a column - its label above
+/// the box (box top 15 px under the label's middle), the box as wide as the card's content, the `Preview:` hint 12 px under the box and the next
+/// label 29 px under the hint's middle.
+#[test]
+fn text_boxes_fill_the_card_and_a_name_pattern_has_its_label_above() {
+    // 1. The Task page: the Description box ends at the card's content edge
+    let task = window(Mode::Workflow, "t-task", Vec2::new(950.0, 2000.0));
+    let card = first_card(&task);
+    let description = frame_of(&task, &make_id(&["control", "tdescription"]));
+    assert!(
+        (description.right() - (card.right() - 17.0)).abs() <= 1.0,
+        "the Description box {description:?} does not end 17 px inside the card {card:?}"
+    );
+    // The check boxes of the list are 26 px apart
+    let first = rect_of(&task, &make_id(&["flags-capture", "ShowQuickTaskMenu"]));
+    let second = rect_of(&task, &make_id(&["flags-capture", "ShowAfterCaptureWindow"]));
+    assert_eq!(second.top() - first.top(), 26.0, "{first:?} then {second:?}");
+    // 2. The File naming page: label, box, preview, label
+    let naming = window(Mode::Default, "t-upload-file-naming", Vec2::new(950.0, 720.0));
+    let card = first_card(&naming);
+    let pattern = frame_of(&naming, &make_id(&["control", "tnameFormatPattern"]));
+    assert!(
+        (pattern.right() - (card.right() - 17.0)).abs() <= 1.0,
+        "the pattern box {pattern:?} does not end 17 px inside the card {card:?}"
+    );
+    // The label is painted above the box, at the box's left edge
+    let (label, label_middle) =
+        text_at(&naming, "Capture or clipboard upload:", 0.0).expect("no label above the pattern box");
+    assert!(
+        (label.x - pattern.left()).abs() <= 1.0,
+        "label {label:?} against box {pattern:?}"
+    );
+    assert!(
+        (pattern.top() - label_middle - 15.0).abs() <= 1.0,
+        "the box top {} is not 15 px under the label's middle {label_middle}",
+        pattern.top()
+    );
+    // The preview hint is 12 px under the box and the next label 29 px under the hint
+    let hint = naming
+        .state()
+        .shapes
+        .iter()
+        .find_map(|s| {
+            // The first painted text that starts with "Preview:"
+            if let Shape::Text(t) = s
+                && t.galley.text().starts_with("Preview:")
+            {
+                // Its vertical middle, from the window origin
+                return Some(t.pos.y - naming.state().origin.y + t.galley.rect.center().y);
+            }
+            None
+        })
+        .expect("no preview line");
+    assert!(
+        (hint - pattern.bottom() - 12.0).abs() <= 1.0,
+        "preview middle {hint} under the box {pattern:?}"
+    );
+    let (_, next) = text_at(&naming, "Window capture:", 0.0).expect("no label above the second pattern box");
+    assert!(
+        (next - hint - 29.0).abs() <= 1.0,
+        "second label middle {next} under the preview middle {hint}"
+    );
+}
+
+/// Covers: [UI-S-04-27] Task settings, Capture page (old picture `s-set-02-capture`, `$TS control-view.tsx` `renderRegion`): the preconfigured region is four
+/// boxes in one row (X, Y, Width, Height: equal columns 8 px apart, each with its label "X:" … above, box top 15 px under the label's middle), and
+/// under them, 8 px lower, the button "Select region…" with a 16 px icon, 147 px wide (130-155) and 34 px high; the host cannot pick a region
+/// yet, so the button is disabled (BLOCKED, `REPORT.md` step 10).
+#[test]
+fn the_preconfigured_region_is_four_boxes_in_one_row_and_a_select_region_button() {
+    let h = window(Mode::Default, "t-capture", Vec2::new(950.0, 900.0));
+    let card = h
+        .state()
+        .shapes
+        .iter()
+        .filter_map(|s| {
+            // The card that holds the region boxes: the card rectangle that contains the X box
+            if let Shape::Rect(r) = s {
+                return (r.fill == CARD_BG && r.stroke.width > 0.0).then_some(r.rect);
+            }
+            None
+        })
+        .filter(|c| c.contains(rect_of(&h, &make_id(&["tcaptureCustomRegion", "X"])).center()))
+        .min_by(|a, b| a.area().total_cmp(&b.area()))
+        .expect("no card around the region boxes");
+    let content = card.shrink2(Vec2::new(17.0, 0.0));
+    let width = (content.width() - 24.0) / 4.0;
+    // 1. Four boxes, one row, equal columns, each with its label above
+    let mut tops = Vec::new();
+    // One labelled box per member, left to right
+    for (i, (part, label)) in [
+        ("X", "X:"),
+        ("Y", "Y:"),
+        ("Width", "Width:"),
+        ("Height", "Height:"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let frame = frame_of(&h, &make_id(&["tcaptureCustomRegion", part]));
+        let column = content.left() - h.state().origin.x + i as f32 * (width + 8.0);
+        assert!(
+            (frame.left() - column).abs() <= 1.0 && (frame.width() - width).abs() <= 1.0,
+            "{part}: box {frame:?} is not the column at x {column} of {width} px"
+        );
+        // The label sits at the box's left edge, its middle 15 px above the box top
+        let (at, middle) =
+            text_at(&h, label, 0.0).unwrap_or_else(|| panic!("no label {label:?} above the {part} box"));
+        assert!(
+            (at.x - frame.left()).abs() <= 1.0,
+            "{label:?} at {at:?} against {frame:?}"
+        );
+        assert!(
+            (frame.top() - middle - 15.0).abs() <= 1.0,
+            "{label:?}: box top {} under middle {middle}",
+            frame.top()
+        );
+        tops.push(frame.top());
+    }
+    assert!(
+        tops.windows(2).all(|w| (w[0] - w[1]).abs() <= 0.5),
+        "the boxes are not on one row: {tops:?}"
+    );
+    // 2. The button 8 px under the boxes, 34 px high, with an icon, disabled
+    let id = make_id(&["control", "tcaptureCustomRegion", "select"]);
+    let button = rect_of(&h, &id).translate(-h.state().origin.to_vec2());
+    let boxes_bottom = frame_of(&h, &make_id(&["tcaptureCustomRegion", "X"])).bottom();
+    assert!(
+        (button.top() - boxes_bottom - 8.0).abs() <= 1.0,
+        "button {button:?} under the boxes (bottom {boxes_bottom})"
+    );
+    assert_eq!(button.height(), 34.0, "{button:?}");
+    assert!((130.0..=155.0).contains(&button.width()), "{button:?}");
+    let icon = h.state().shapes.iter().any(|s| {
+        // A textured 16 px rectangle inside the button
+        if let Shape::Rect(r) = s {
+            return r.brush.is_some()
+                && (r.rect.width() - 16.0).abs() < 0.5
+                && (button.translate(h.state().origin.to_vec2())).contains_rect(r.rect);
+        }
+        false
+    });
+    assert!(icon, "no 16 px icon inside the button {button:?}");
+    let node = h.get_by(|n| n.author_id() == Some(id.as_str()));
+    assert!(
+        node.accesskit_node().is_disabled(),
+        "the Select region… button is enabled"
+    );
+}
+
+/// Covers: [UI-S-04-28] Task settings, Uploader filters page (old picture `s-set-02-upload-filters`, `$TS editors.tsx` `UploaderFiltersEditor`; measured on the
+/// 950 x 720 picture): the editor is a column with 8 px between its parts - the list box, the row *Uploader:* and the row *Extensions:* (label column
+/// 246 px, the box filling the rest to 17 px inside the card edge, 34 px high), the hint "Separate extensions with commas, for example: png, jpg,
+/// jpeg" 8 px under the box (a 16 px line) and the buttons *Add*, *Update*, *Remove* (34 px high, text only, no icon) 8 px under the hint; the
+/// label of the second row is centred on the box and its hint together.
+#[test]
+fn the_uploader_filters_are_two_rows_a_hint_and_three_text_buttons() {
+    let h = window(Mode::Default, "t-upload-filters", Vec2::new(950.0, 720.0));
+    let card = first_card(&h);
+    let origin = h.state().origin;
+    let uploader = frame_of(&h, &make_id(&["filter", "uploader"]));
+    let extensions = frame_of(&h, &make_id(&["filter", "extensions"]));
+    // 1. Both boxes: 246 px right of the content edge, ending 17 px inside the card, 34 px high, 8 px apart
+    for (name, frame) in [("uploader", uploader), ("extensions", extensions)] {
+        assert!(
+            (frame.left() - (card.left() + 17.0 + 246.0)).abs() <= 1.0,
+            "{name} box {frame:?} in card {card:?}"
+        );
+        assert!(
+            (frame.right() - (card.right() - 17.0)).abs() <= 1.0,
+            "{name} box {frame:?} in card {card:?}"
+        );
+        assert_eq!(frame.height(), 34.0, "{name} {frame:?}");
+    }
+    assert!(
+        (extensions.top() - uploader.bottom() - 8.0).abs() <= 1.0,
+        "{uploader:?} then {extensions:?}"
+    );
+    // 2. The first box is 8 px under the list box
+    let list = rect_of(&h, &make_id(&["filter", "list"])).translate(-origin.to_vec2());
+    assert!(
+        (uploader.top() - list.bottom() - 8.0).abs() <= 1.5,
+        "list {list:?} then {uploader:?}"
+    );
+    // 3. The hint under the second box (16 px line, 8 px gap), and the label centred on box and hint together
+    let hint = "Separate extensions with commas, for example: png, jpg, jpeg";
+    let (_, hint_middle) = text_at(&h, hint, 0.0).expect("no hint under the Extensions box");
+    assert!(
+        (hint_middle - extensions.bottom() - 16.0).abs() <= 1.0,
+        "hint middle {hint_middle} under {extensions:?}"
+    );
+    let (_, label_middle) = text_at(&h, "Extensions:", 0.0).expect("no Extensions label");
+    let group_middle = (extensions.top() + extensions.bottom() + 24.0) / 2.0;
+    assert!(
+        (label_middle - group_middle).abs() <= 1.5,
+        "label middle {label_middle} against the group's {group_middle}"
+    );
+    // 4. Three text buttons 8 px under the hint's line, 34 px high, without an icon
+    for (id, label) in [
+        ("s-filter-add", "Add"),
+        ("s-filter-update", "Update"),
+        ("s-filter-remove", "Remove"),
+    ] {
+        let node = h.get_by(|n| n.author_id() == Some(id));
+        assert_eq!(node.accesskit_node().label().as_deref(), Some(label), "{id}");
+        let button = node.rect().translate(-origin.to_vec2());
+        assert!(
+            (button.top() - extensions.bottom() - 32.0).abs() <= 1.0,
+            "{id} {button:?} under {extensions:?}"
+        );
+        assert_eq!(button.height(), 34.0, "{id} {button:?}");
+        let icon = h.state().shapes.iter().any(|s| {
+            // A textured 16 px rectangle inside the button
+            if let Shape::Rect(r) = s {
+                return r.brush.is_some()
+                    && (r.rect.width() - 16.0).abs() < 0.5
+                    && node.rect().contains_rect(r.rect);
+            }
+            false
+        });
+        assert!(!icon, "{id} has an icon");
+    }
+}
+
+/// Covers: [UI-S-04-29] Task settings, Notifications page, *Custom sounds* card (`$TS control-view.tsx` `renderPath`: a mono text box of the `lg` width, 260 px, and a
+/// small *Browse…* button, 28 px high, 8 px to its right, on a row with the label column): the row fits inside the card, so the page does not grow wider
+/// than its window and the page's scroll bar keeps its handle.
+#[test]
+fn a_sound_row_is_a_260_px_box_and_a_small_browse_button_inside_the_card() {
+    let h = window(Mode::Default, "t-general-notifications", Vec2::new(950.0, 1700.0));
+    let card = h
+        .state()
+        .shapes
+        .iter()
+        .filter_map(|s| {
+            // The card that holds the first sound box: the smallest card rectangle around it
+            if let Shape::Rect(r) = s {
+                return (r.fill == CARD_BG && r.stroke.width > 0.0).then_some(r.rect);
+            }
+            None
+        })
+        .filter(|c| c.contains(rect_of(&h, &make_id(&["control", "tcustomCaptureSoundPath"])).center()))
+        .min_by(|a, b| a.area().total_cmp(&b.area()))
+        .expect("no card around the capture sound box");
+    let origin = h.state().origin;
+    let frame = frame_of(&h, &make_id(&["control", "tcustomCaptureSoundPath"]));
+    // 1. A 260 px box in the control column, 246 px right of the content edge
+    assert!(
+        (frame.width() - 260.0).abs() <= 1.0,
+        "the box is {} px wide",
+        frame.width()
+    );
+    assert!(
+        (frame.left() - (card.left() - origin.x + 17.0 + 246.0)).abs() <= 1.0,
+        "{frame:?} in {card:?}"
+    );
+    // 2. The small button 8 px to its right, 28 px high, inside the card
+    let id = make_id(&["control", "tcustomCaptureSoundPath", "browse"]);
+    let node = h.get_by(|n| n.author_id() == Some(id.as_str()));
+    let button = node.rect().translate(-origin.to_vec2());
+    assert!(
+        (button.left() - frame.right() - 8.0).abs() <= 1.0,
+        "{button:?} next to {frame:?}"
+    );
+    assert_eq!(button.height(), 28.0, "{button:?}");
+    assert!(
+        button.right() <= card.right() - origin.x - 17.0 + 1.0,
+        "{button:?} sticks out of {card:?}"
+    );
+}
+
+/// The card titles of every page of the old Task window, in their order (`$TS task-pages.ts` `card(…)`, with the override card first on the five
+/// pages that have one: its title is the text of its check box).
+const OLD_CARDS: [(&str, &[&str]); 20] = [
+    (
+        "t-task",
+        &[
+            "Task",
+            "After capture tasks",
+            "After upload tasks",
+            "Destinations",
+            "Uploader accounts",
+            "Screenshots folder",
+        ],
+    ),
+    ("t-general", &["Override general settings", "Upload result"]),
+    (
+        "t-general-notifications",
+        &["Sounds", "Toast notification", "Custom sounds"],
+    ),
+    (
+        "t-image",
+        &["Override image settings", "Image quality", "Automatic JPEG"],
+    ),
+    ("t-image-effects", &["Image effects"]),
+    ("t-image-thumbnail", &["Thumbnail"]),
+    (
+        "t-capture",
+        &[
+            "Override capture settings",
+            "Screenshots",
+            "Preconfigured region",
+            "Preconfigured window",
+        ],
+    ),
+    (
+        "t-capture-region",
+        &["Selection", "Mouse actions", "Information and magnifier"],
+    ),
+    (
+        "t-capture-screen-recorder",
+        &["Recording", "Encoding and capture", "Camera overlay"],
+    ),
+    ("t-capture-ocr", &["Optical character recognition"]),
+    ("t-upload", &["Override upload settings", "Upload"]),
+    (
+        "t-upload-file-naming",
+        &["Name patterns", "Time zone", "URL replacement"],
+    ),
+    ("t-upload-clipboard", &["Clipboard content"]),
+    ("t-upload-filters", &["Filters"]),
+    ("t-tools", &["Override tools settings", "Screen color picker"]),
+    ("t-tools-image-editor", &["General"]),
+    ("t-tools-mouse-highlighter", &["Mouse highlighter"]),
+    ("t-actions", &["Override actions", "Actions"]),
+    ("t-watch-folders", &["Watch folders"]),
+    (
+        "t-advanced",
+        &[
+            "Override advanced settings",
+            "General",
+            "Capture",
+            "Upload",
+            "Upload text",
+            "After upload",
+            "Name pattern",
+        ],
+    ),
+];
+
+/// Covers: [UI-S-04-01] Task settings, the 20 pages of the workflow window (old pictures `s-set-02*`, `$TS task-pages.ts`): every page draws the card titles of the
+/// old page, in the old order, each below the one before (the Task page's own title and the nav rows are left of or above the cards).
+#[test]
+fn every_page_of_the_task_window_draws_the_old_card_titles_in_order() {
+    let mut missing: Vec<String> = Vec::new();
+    // One page after the other
+    for (page, titles) in OLD_CARDS {
+        let h = window(Mode::Workflow, page, Vec2::new(950.0, 4000.0));
+        let mut below = 56.0;
+        // The titles one after the other, each found below the previous one
+        for title in titles {
+            let found = h.state().shapes.iter().find_map(|s| {
+                // A text painted as the title in the page area, below the previous title
+                if let Shape::Text(t) = s {
+                    let at = (t.pos - h.state().origin).to_pos2();
+                    return (t.galley.text() == *title && at.x >= 260.0 && at.y > below).then_some(at.y);
+                }
+                None
+            });
+            // A title that is not there, or not below the previous one, is a difference
+            match found {
+                Some(y) => below = y,
+                None => missing.push(format!("{page}: {title:?} (after y {below})")),
+            }
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "{} old card title(s) not drawn in order:\n{}",
+        missing.len(),
+        missing.join("\n")
+    );
+}
+
+/// Covers: [UI-S-04-02] Task settings, the navigation (old pictures `s-set-02*`): the *Task* row is the first row of the column and is on screen on every page of
+/// the 950 x 720 window, together with the page's own row.
+#[test]
+fn the_task_row_is_on_screen_on_every_page() {
+    let mut hidden: Vec<String> = Vec::new();
+    // One page after the other
+    for (page, _) in OLD_CARDS {
+        let h = window(Mode::Workflow, page, Vec2::new(950.0, 720.0));
+        let row = rect_of(&h, "t-task");
+        // The row must lie inside the window's content, under its top edge
+        if row.top() < 8.0 || row.bottom() > 712.0 {
+            hidden.push(format!("{page}: the Task row is at {row:?}"));
+        }
+    }
+    assert!(
+        hidden.is_empty(),
+        "the Task row is off screen on:\n{}",
+        hidden.join("\n")
+    );
+}
+
+/// Covers: [UI-S-04-31] Task settings, Actions and Watch folders pages (old pictures `s-set-02-actions`, `s-set-02-watch-folders`, `$TS editors.tsx` `ListToolbar`): the list
+/// buttons read *Add…*, *Edit…*, *Remove* (and *Duplicate* on the Actions page), not the longer names of the dialogs they open.
+#[test]
+fn the_list_buttons_of_the_actions_and_watch_folders_pages_read_add_edit_remove() {
+    // 1. Each page with the ids of its buttons and what they say in the old window
+    for (page, prefix, expected) in [
+        (
+            "t-actions",
+            "program",
+            vec![
+                ("add", "Add…"),
+                ("edit", "Edit…"),
+                ("remove", "Remove"),
+                ("duplicate", "Duplicate"),
+            ],
+        ),
+        (
+            "t-watch-folders",
+            "watch",
+            vec![("add", "Add…"), ("edit", "Edit…"), ("remove", "Remove")],
+        ),
+    ] {
+        let h = window(Mode::Default, page, Vec2::new(950.0, 720.0));
+        // 2. One button after the other
+        for (name, label) in expected {
+            let id = make_id(&[prefix, name]);
+            let node = h.get_by(|n| n.author_id() == Some(id.as_str()));
+            assert_eq!(
+                node.accesskit_node().label().as_deref(),
+                Some(label),
+                "{page}: {id}"
+            );
+        }
+    }
 }

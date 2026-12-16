@@ -498,8 +498,16 @@ pub fn form_row<R>(
             .painter()
             .layout(label.to_owned(), crate::fonts::font(13.0, 500), ink, column);
         let (rect, _) = ui.allocate_exact_size(Vec2::new(column, galley.size().y), Sense::hover());
-        ui.painter().galley(rect.min, galley, ink);
-        add_control(ui)
+        let control = add_control(ui);
+        // A control taller than the first line (a box with a hint under it) makes the row taller: the label is centred on the whole row,
+        // so it is painted once the row's height is known
+        let middle = ui.min_rect().center().y;
+        ui.painter().galley(
+            egui::pos2(rect.left(), middle - galley.size().y / 2.0),
+            galley,
+            ink,
+        );
+        control
     })
 }
 
