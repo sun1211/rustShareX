@@ -737,6 +737,8 @@ const TREE_ROW_H: f32 = 34.0;
 const TREE_CHILD_ROW_H: f32 = 30.0;
 /// Space between rows (`.tree { gap: 1px }`).
 const TREE_GAP: f32 = 1.0;
+/// What the first page row is lower than the window style's own spacing under the search box (the old gap is 10 px, the style's is 8).
+const SEARCH_GAP: f32 = 2.0;
 /// Indent of the children of a row (`.tree .ti.child { margin-left: 22px }`).
 const TREE_INDENT: f32 = 22.0;
 
@@ -1133,15 +1135,10 @@ pub fn settings_navigation(
             // The search box carries the old window's magnifier in front of its text
             text_field_icon(ui, theme, &field, Icon::Search, &mut query);
             let visible = logic::filter_tree(nodes, &query);
-            // The page tree is longer than the column: it scrolls under the search box, its bar always shown
-            super::surfaces::visible_scroll_bars(ui);
-            ScrollArea::vertical()
-                .id_salt(&tree_id)
-                .auto_shrink([false, false])
-                .show(ui, |ui| {
-                    tree(ui, theme, &tree_id, spec.tree_label, &visible, selected)
-                })
-                .inner
+            // The first page row is 10 px under the search box (`.shell .nav` gap): 2 px more than the rows' own spacing
+            ui.add_space(SEARCH_GAP);
+            // The whole column scrolls (`settings_nav` holds the scroll area), so the tree is drawn in flow
+            tree(ui, theme, &tree_id, spec.tree_label, &visible, selected)
         })
         .inner;
     ui.data_mut(|d| d.insert_temp(query_key, query));

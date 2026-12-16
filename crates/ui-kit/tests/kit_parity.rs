@@ -21,7 +21,7 @@ use sx_ui_kit::widgets::{
     NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, SliderSpec, StatusKind, TextAreaSpec,
     TextFieldSpec, TextKind, ToggleKind, TreeNode, banner, big_button, button, capsule, capsule_icon, card,
     card_action, classic_scroll_area, color_input, drop_zone, field, kv_grid, list_box, menu_list, mono_box,
-    number_field, progress_bar, select, settings_navigation, settings_page, slider, status_bar,
+    number_field, progress_bar, select, settings_nav, settings_navigation, settings_page, slider, status_bar,
     status_bar_icon, text_area, text_area_filling, text_field, text_field_mono, toggle, tree,
 };
 
@@ -2362,11 +2362,31 @@ fn the_settings_navigation_scrolls_and_shows_its_scroll_bar() {
             search_label: "Search settings",
             tree_label: "Pages",
         };
-        settings_navigation(ui, theme, &spec, &nodes, Some("n0"));
+        // The column (`settings_nav`) holds the scroll area: the bar sits at the column's right edge, inside its 240 px
+        settings_nav(ui, theme, "nav-panel", |ui| {
+            settings_navigation(ui, theme, &spec, &nodes, Some("n0"));
+        });
     });
+    // An 8 px handle in the track at the right edge of the column (the harness insets the window's content by 8 px)
+    let handles: Vec<Rect> = harness
+        .state()
+        .shapes
+        .iter()
+        .filter_map(|s| {
+            // The 8 px wide handle grey
+            if let Shape::Rect(r) = s {
+                return (r.fill == Color32::from_gray(107)
+                    && r.rect.width() == 8.0
+                    && r.rect.right() > 225.0
+                    && r.rect.right() < 248.0)
+                    .then_some(r.rect);
+            }
+            None
+        })
+        .collect();
     assert!(
-        !scroll_handles(harness.state()).is_empty(),
-        "no scroll bar handle at the right edge"
+        !handles.is_empty(),
+        "no scroll bar handle at the right edge of the column"
     );
 }
 
@@ -2414,6 +2434,114 @@ fn the_classic_scroll_bar_has_a_15_px_track_and_an_8_px_handle() {
         "handle in track {:?} {:?}",
         handles[0],
         track
+    );
+}
+
+/// The frame of a classic scroll bar in `mode`: 200 px of viewport, 600 px of content, the shapes of what was painted.
+fn classic_bar_shapes(mode: Mode) -> Vec<Shape> {
+    let mut harness = Harness::builder()
+        .with_size(Vec2::new(500.0, 400.0))
+        .build_ui_state(
+            move |ui, seen: &mut Seen| {
+                let theme = Theme::new(mode, Accent::default_accent());
+                theme.apply(ui.ctx());
+                // A 200 px high area holding 600 px of content: it overflows, so the bar shows
+                classic_scroll_area(ui, &theme, 200.0, |ui| {
+                    ui.allocate_space(Vec2::new(100.0, 600.0));
+                });
+                // The shapes are handed over at the end of the pass, so read them before the frame ends
+                let layer = ui.layer_id();
+                let mut shapes = Vec::new();
+                ui.ctx().graphics(|g| {
+                    // Only the layer of the root ui holds the bar
+                    if let Some(list) = g.get(layer) {
+                        list.all_entries().for_each(|e| flatten(&e.shape, &mut shapes));
+                    }
+                });
+                seen.shapes = shapes;
+            },
+            Seen::default(),
+        );
+    harness.run();
+    harness.run();
+    harness.state().shapes.clone()
+}
+
+/// Covers: [UI-S-04-23] The classic bar's track has the 1 px lines Chromium draws at its two sides (old pictures `s-set-01-advanced`, `s-set-02-image`): a
+/// left line (dark 61, light 232) and a right line (dark 81, light 237), each as high as the track and 1 px wide, the track colour between them.
+#[test]
+fn the_classic_scroll_bar_track_has_a_line_at_each_side() {
+    // Dark and light, each with the grey values measured in the old pictures
+    for (mode, left, right) in [(Mode::Dark, 61u8, 81u8), (Mode::Light, 232, 237)] {
+        let shapes = classic_bar_shapes(mode);
+        let lines = |grey: u8| -> Vec<Rect> {
+            shapes
+                .iter()
+                .filter_map(|s| {
+                    // A filled rectangle of that grey, 1 px wide and as high as the viewport
+                    if let Shape::Rect(r) = s {
+                        return (r.fill == Color32::from_gray(grey)
+                            && r.rect.width() == 1.0
+                            && r.rect.height() == 200.0)
+                            .then_some(r.rect);
+                    }
+                    None
+                })
+                .collect()
+        };
+        let (l, r) = (lines(left), lines(right));
+        assert_eq!((l.len(), r.len()), (1, 1), "{mode:?}: left {l:?} right {r:?}");
+        // They are the two ends of the 15 px track: 14 px apart
+        assert_eq!(
+            r[0].left() - l[0].left(),
+            14.0,
+            "{mode:?}: left {l:?} right {r:?}"
+        );
+    }
+}
+
+/// Covers: [UI-S-04-24] The settings navigation column scrolls as a whole, the search box with the tree (old picture `s-set-02-image`: the bar's track runs the full height of the
+/// column from the top edge, the search box 12 px in), and the first page row is 10 px under the search box.
+#[test]
+fn the_navigation_column_scrolls_as_a_whole_with_a_10_px_gap_under_the_search_box() {
+    // Thirty pages, more than the 400 px window holds
+    let nodes: Vec<TreeNode> = (0..30)
+        .map(|n| TreeNode::leaf(&format!("n{n}"), &format!("Page {n}")))
+        .collect();
+    let harness = draw(move |ui, theme, _| {
+        let spec = SettingsNavSpec {
+            id: "s-nav",
+            search_label: "Search settings",
+            tree_label: "Pages",
+        };
+        settings_nav(ui, theme, "nav-panel", |ui| {
+            settings_navigation(ui, theme, &spec, &nodes, Some("n0"));
+        });
+    });
+    // The track (the 15 px rectangle in the track grey) starts at the top of the column, above the search box
+    let track = harness
+        .state()
+        .shapes
+        .iter()
+        .filter_map(|s| {
+            // The 15 px wide rectangle in the dark track colour
+            if let Shape::Rect(r) = s {
+                return (r.fill == Color32::from_gray(45) && r.rect.width() == 15.0).then_some(r.rect);
+            }
+            None
+        })
+        .next()
+        .expect("a track");
+    let search = harness.get_by(|n| n.author_id() == Some("s-nav-search")).rect();
+    assert!(
+        track.top() < search.top(),
+        "track {track:?}, search box {search:?}"
+    );
+    // The first page row is 10 px under the search box's frame (the node is the edit area inside the 1 px border)
+    let first = harness.get_by_label("Page 0").rect();
+    assert!(
+        (first.top() - (search.bottom() + 1.0) - 10.0).abs() < 0.5,
+        "search {search:?}, first row {first:?}"
     );
 }
 

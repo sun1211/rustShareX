@@ -411,6 +411,13 @@ fn open_workflow_task_page(s: &mut Session, page: &str) -> Result<Shot, String> 
     // 4. The page, by its navigation row `t-<page>` (the window opens on `t-task`)
     if page != "task" {
         settings_sweep::goto_page(s, &settings_sweep::TASK, &format!("t-{page}"))?;
+        // 5. A page below the fold was reached through the search box: the box keeps the keyboard focus and the pointer rests on the
+        // first row. The old picture has neither (its driver clicked the row in the scrolled list), so a click on the empty top
+        // margin of the page takes both away
+        s.client.call(
+            "ui.click",
+            json!({ "x": 930.0, "y": 10.0, "viewport": "task-settings" }),
+        )?;
     }
     wait_drawn(s, "task-settings")?;
     Ok(Shot::window("task-settings"))

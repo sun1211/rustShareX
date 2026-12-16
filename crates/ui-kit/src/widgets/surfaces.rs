@@ -551,6 +551,11 @@ pub fn classic_scroll_area<R>(
         crate::theme::Mode::Dark => (45, 107, 125, 166),
         crate::theme::Mode::Light => (250, 193, 168, 120),
     };
+    // The 1 px lines Chromium draws at the track's two sides (old pictures: dark 61 and 81, light 232 and 237)
+    let (line_left, line_right) = match theme.mode {
+        crate::theme::Mode::Dark => (61, 81),
+        crate::theme::Mode::Light => (232, 237),
+    };
     // The track is painted below the area, in a slot kept now and filled once the area's size is known
     let slot = ui.painter().add(egui::Shape::Noop);
     let output = ui
@@ -585,9 +590,21 @@ pub fn classic_scroll_area<R>(
             Pos2::new(output.inner_rect.right(), output.inner_rect.top()),
             Vec2::new(15.0, output.inner_rect.height()),
         );
+        // The track, then the line at each of its sides
+        let line = |x: f32, grey: u8| {
+            egui::Shape::rect_filled(
+                Rect::from_min_size(Pos2::new(x, rect.top()), Vec2::new(1.0, rect.height())),
+                0.0,
+                Color32::from_gray(grey),
+            )
+        };
         ui.painter().set(
             slot,
-            egui::Shape::rect_filled(rect, 0.0, Color32::from_gray(track)),
+            egui::Shape::Vec(vec![
+                egui::Shape::rect_filled(rect, 0.0, Color32::from_gray(track)),
+                line(rect.left(), line_left),
+                line(rect.right() - 1.0, line_right),
+            ]),
         );
     }
     output.inner
@@ -596,14 +613,21 @@ pub fn classic_scroll_area<R>(
 /// The navigation column of a settings window (`.shell > .nav`): 240 px wide with its border, on the panel colour, its
 /// content inside the padding. `id` names the panel.
 pub fn settings_nav<N>(ui: &mut Ui, theme: &Theme, id: &str, add_nav: impl FnOnce(&mut Ui) -> N) -> N {
-    let frame = egui::Frame::new()
-        .fill(theme.palette().bg_panel)
-        .inner_margin(NAV_PADDING);
-    // The width is the column's, margins included
+    let frame = egui::Frame::new().fill(theme.palette().bg_panel);
+    // The width is the column's; the padding is inside the scrolled content, so the whole column (the search box too) scrolls and its
+    // bar runs the column's full height, as in the old window
     egui::Panel::left(id)
         .exact_size(SETTINGS_NAV_W)
         .frame(frame)
-        .show(ui, add_nav)
+        .show(ui, |ui| {
+            let height = ui.available_height();
+            classic_scroll_area(ui, theme, height, |ui| {
+                egui::Frame::NONE
+                    .inner_margin(NAV_PADDING)
+                    .show(ui, add_nav)
+                    .inner
+            })
+        })
         .inner
 }
 

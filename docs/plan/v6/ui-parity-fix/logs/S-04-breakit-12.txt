@@ -1,0 +1,26 @@
+## B29-track-without-side-lines: crates/ui-kit/src/widgets/surfaces.rs
+change: 'line(rect.left(), line_left),' -> 'line(rect.left() - 100.0, line_left),'
+verdict: RED
+test the_classic_scroll_bar_track_has_a_line_at_each_side ... FAILED
+thread 'the_classic_scroll_bar_track_has_a_line_at_each_side' (4534376) panicked at crates/ui-kit/tests/kit_parity.rs:2495:9:
+test result: FAILED. 51 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+restored (diff -q clean): True
+
+## B30-search-gap-zero: crates/ui-kit/src/widgets/collections.rs
+change: 'const SEARCH_GAP: f32 = 2.0;' -> 'const SEARCH_GAP: f32 = 0.0;'
+verdict: RED
+test the_navigation_column_scrolls_as_a_whole_with_a_10_px_gap_under_the_search_box ... FAILED
+thread 'the_navigation_column_scrolls_as_a_whole_with_a_10_px_gap_under_the_search_box' (4535035) panicked at crates/ui-kit/tests/kit_parity.rs:2542:5:
+test result: FAILED. 51 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+restored (diff -q clean): True
+
+## B31-nav-column-without-scroll-area: crates/ui-kit/src/widgets/surfaces.rs
+change: 'let height = ui.available_height();\n            classic_scroll_area(ui, theme, height, |ui| {\n                egui::Frame::NONE\n            ' -> 'let _height = ui.available_height();\n            egui::Frame::NONE\n                .inner_margin(NAV_PADDING)\n                .show(ui, add_'
+verdict: RED
+test the_settings_navigation_scrolls_and_shows_its_scroll_bar ... FAILED
+test the_navigation_column_scrolls_as_a_whole_with_a_10_px_gap_under_the_search_box ... FAILED
+thread 'the_settings_navigation_scrolls_and_shows_its_scroll_bar' (4536652) panicked at crates/ui-kit/tests/kit_parity.rs:2387:5:
+thread 'the_navigation_column_scrolls_as_a_whole_with_a_10_px_gap_under_the_search_box' (4536649) panicked at crates/ui-kit/tests/kit_parity.rs:2534:10:
+test result: FAILED. 50 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+restored (diff -q clean): True
+
