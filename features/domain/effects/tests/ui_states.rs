@@ -13,7 +13,7 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use sx_effects::PresetsState;
 use sx_feature_effects::EFFECTS_EN;
 use sx_feature_effects::session::{Action, EffectsSession, Outgoing};
-use sx_feature_effects::ui::{Draw, build_view, show_effects};
+use sx_feature_effects::ui::{Draw, build_view, get_window_title, show_effects};
 use sx_kernel::i18n::{I18n, KERNEL_EN};
 use sx_raster::RgbaImage;
 use sx_ui_kit::theme::{Accent, Mode, Theme};
@@ -114,7 +114,7 @@ fn names(state: &PresetsState) -> Vec<String> {
 fn preset_commands_are_saved() {
     let mut h = harness(Rig::new(false));
     // A fresh list has one unnamed preset
-    assert!(has(&h, "s-fx-preset-0"));
+    assert!(has(&h, "s-fx-preset-select"));
     click(&mut h, "s-fx-preset-add");
     assert_eq!(saved(h.state()).unwrap().presets.len(), 2);
     // The rename goes through the name field
@@ -343,8 +343,10 @@ fn dropped_package_becomes_a_preset() {
     let state = saved(&rig).unwrap();
     assert_eq!(state.selected, 1);
     assert_eq!(names(&state), ["Logo", "Logo"]);
-    let h = harness(rig);
-    assert!(has(&h, "s-fx-preset-1"));
+    let mut h = harness(rig);
+    // The preset list box offers the new one
+    click(&mut h, "s-fx-preset-select");
+    assert!(has(&h, "s-fx-preset-select-opt-1"));
 }
 
 /// Covers: [F-FX-03][S-FX-01] gradient editor: Edit opens the stops, Add adds one, Done closes it
@@ -376,4 +378,225 @@ fn options_state_follows_the_selection() {
     let h = harness(rig);
     assert!(label(&h, "s-fx-options-head").contains("Brightness"));
     assert!(has(&h, "s-fx-param-value"));
+}
+
+/// Covers: [UI-S-09-01][S-FX-03] the confirmation reads "Continue?" and its card is the old 460 x 174 (`packager-dialog.tsx:17`)
+#[test]
+fn the_clear_confirmation_is_the_old_card() {
+    let mut rig = Rig::new(false);
+    // The confirmation is asked only when there is an effect to clear
+    rig.session
+        .apply(Action::EffectAdd("legacy.Brightness".to_owned()), &rig.host);
+    let mut h = harness(rig);
+    click(&mut h, "s-fx-effect-clear");
+    // The heading of the card is a text node
+    assert!(h.query_all_by_label("Continue?").next().is_some());
+    let card = rect_of(&h, "s-fx-03");
+    assert_eq!((card.width(), card.height()), (460.0, 174.0), "{card:?}");
+}
+
+/// Covers: [UI-S-09-06][S-FX-02] the packager is the old dialog: "Package preset", a label above each path, an overwrite switch,
+/// and *Open effects folder*, *Create package*, *Close* (`packager-dialog.tsx:55`), 680 x 354
+#[test]
+fn the_packager_is_the_old_dialog() {
+    // A named preset, as the old picture has: nothing is said under the switch
+    let mut rig = Rig::new(false);
+    rig.session
+        .apply(Action::PresetRename("Visual".to_owned()), &rig.host);
+    let mut h = harness(rig);
+    click(&mut h, "s-fx-package");
+    // The dialog's heading and its two field labels, each above its field
+    assert!(h.query_all_by_label("Package preset").next().is_some());
+    // Each label stands above its field
+    for (label, field) in [
+        ("Assets folder", "s-fx-pack-assets"),
+        ("Package file", "s-fx-pack-output"),
+    ] {
+        let text = h
+            .get_by(|n| n.role() == egui::accesskit::Role::Label && n.value().as_deref() == Some(label))
+            .rect();
+        let input = rect_of(&h, field);
+        assert!(
+            text.bottom() <= input.top(),
+            "{label} is above its field: {text:?} {input:?}"
+        );
+        // The label starts at the body's left edge and the browse button ends at its right edge, after the path
+        let browse = rect_of(&h, &format!("{field}-browse"));
+        let card = rect_of(&h, "s-fx-02");
+        assert!(
+            (text.left() - card.left() - 21.0).abs() <= 1.0,
+            "{text:?} {card:?}"
+        );
+        assert!(
+            (card.right() - browse.right() - 21.0).abs() <= 1.0,
+            "{browse:?} {card:?}"
+        );
+        // The path's text area ends its padding and the 8 px gap before the button
+        let gap = browse.left() - input.right();
+        assert!((8.0..=20.0).contains(&gap), "gap {gap}: {input:?} {browse:?}");
+    }
+    // The overwrite choice is a switch
+    let overwrite = h.get_by(|n| n.author_id() == Some("s-fx-pack-overwrite"));
+    assert_eq!(overwrite.accesskit_node().role(), egui::accesskit::Role::Switch);
+    // The footer, left to right
+    let ids = ["s-fx-pack-open-folder", "s-fx-pack-create", "s-fx-pack-close"];
+    let words = ["Open effects folder", "Create package", "Close"];
+    // Each footer button carries its wording
+    for (id, word) in ids.iter().zip(words) {
+        assert!(label(&h, id).contains(word), "{id}: {}", label(&h, id));
+    }
+    assert!(rect_of(&h, ids[0]).right() < rect_of(&h, ids[1]).left());
+    assert!(rect_of(&h, ids[1]).right() < rect_of(&h, ids[2]).left());
+    let card = rect_of(&h, "s-fx-02");
+    assert_eq!((card.width(), card.height()), (680.0, 354.0), "{card:?}");
+}
+
+/// Covers: [UI-S-09-07][S-FX-02] *Open effects folder* opens the image effects folder, before any package was written and also when the
+/// package file points elsewhere (`packager-dialog.tsx:55`: `openFolder(effectsFolder)`)
+#[test]
+fn open_effects_folder_opens_the_effects_folder() {
+    let mut rig = Rig::new(false);
+    // A named preset whose package goes somewhere else: the button still opens the effects folder
+    rig.session
+        .apply(Action::PresetRename("Logo".to_owned()), &rig.host);
+    rig.session.apply(Action::PackOpen, &rig.host);
+    rig.session
+        .apply(Action::PackOutput("/elsewhere/a.sxie".to_owned()), &rig.host);
+    let mut h = harness(rig);
+    click(&mut h, "s-fx-pack-open-folder");
+    assert_eq!(h.state().host.calls(), vec![Call::OpenFolder("/fx".to_owned())]);
+}
+
+/// The window at the old 1180 x 760, with a Canvas effect selected (the harness draws inside an 8 px margin).
+fn old_window() -> Harness<'static, Rig> {
+    let mut rig = Rig::new(true);
+    // A tool window on a picture with one Canvas effect, as in the old picture
+    rig.session
+        .apply(Action::EffectAdd("legacy.Canvas".to_owned()), &rig.host);
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1196.0, 776.0))
+        .build_ui_state(|ui, rig: &mut Rig| rig.frame(ui), rig);
+    h.input_mut().focused = true;
+    h.run();
+    h
+}
+
+/// Where a node is, measured from the window's top left corner.
+fn at(h: &Harness<'_, Rig>, id: &str) -> egui::Rect {
+    h.get_by(|n| n.author_id() == Some(id))
+        .rect()
+        .translate(egui::vec2(-8.0, -8.0))
+}
+
+/// Covers: [UI-S-09-23][S-FX-01] the window is the old four columns: Presets (260 px), Effects, the effect's options (260 px
+/// each, 8 px apart) and the preview, over the footer bar (`image-effects-window.tsx`, picture 1180 x 760)
+#[test]
+fn the_window_is_the_old_four_columns() {
+    let h = old_window();
+    let near = |a: f32, b: f32| (a - b).abs() < 1.0;
+    // The headings start at the columns' left padding
+    for (id, left) in [
+        ("s-fx-presets", 16.0),
+        ("s-fx-effects", 284.0),
+        ("s-fx-options-head", 552.0),
+    ] {
+        assert!(near(at(&h, id).left(), left), "{id} {:?}", at(&h, id));
+    }
+    // The preset is chosen from a list box as wide as the column, its name is typed under it
+    let (select, name) = (at(&h, "s-fx-preset-select"), at(&h, "s-fx-preset-name"));
+    assert!(
+        near(select.width(), 227.0) && near(select.top(), 52.0),
+        "{select:?}"
+    );
+    // The kit publishes a text field's inner box, centred in the framed field that spans the column
+    assert!(
+        name.top() > select.bottom() && near(name.center().x, 129.5) && name.width() > 200.0,
+        "{name:?}"
+    );
+    // The custom name box, the effect's row and the effect commands under the list, in the second column
+    let (custom, row) = (at(&h, "s-fx-effect-name"), at(&h, "s-fx-effect-0"));
+    assert!(
+        near(custom.center().x, 397.5) && custom.width() > 200.0,
+        "{custom:?}"
+    );
+    assert!(row.top() > custom.bottom() && row.right() < 527.0, "{row:?}");
+    let tools =
+        ["add", "remove", "duplicate", "up", "down", "clear"].map(|t| at(&h, &format!("s-fx-effect-{t}")));
+    assert!(tools.windows(2).all(|p| p[0].right() <= p[1].left()), "{tools:?}");
+    // The old buttons cover the pixel rows 657 to 684
+    assert!(
+        near(tools[0].top(), 657.0) && near(tools[0].bottom(), 685.0),
+        "{tools:?}"
+    );
+    let presets = ["add", "remove", "duplicate", "up", "down"].map(|t| at(&h, &format!("s-fx-preset-{t}")));
+    assert!(
+        presets.windows(2).all(|p| p[0].right() <= p[1].left()),
+        "{presets:?}"
+    );
+    assert!(at(&h, "s-fx-refresh").left() > 470.0);
+    // The preview box fills the fourth column
+    let preview = at(&h, "s-fx-preview-area");
+    assert!(
+        near(preview.left(), 820.0) && near(preview.right(), 1164.0),
+        "{preview:?}"
+    );
+    assert!(
+        near(preview.top(), 16.0) && near(preview.bottom(), 685.0),
+        "{preview:?}"
+    );
+}
+
+/// Covers: [UI-S-09-24][F-FX-03][S-FX-01] a custom effect name is saved with the effect and shown in its row; Refresh
+/// renders the preview again
+#[test]
+fn a_custom_name_is_saved_and_refresh_renders_again() {
+    let mut h = old_window();
+    // Type a name for the selected effect
+    h.get_by(|n| n.author_id() == Some("s-fx-effect-name")).click();
+    h.run();
+    h.get_by(|n| n.author_id() == Some("s-fx-effect-name"))
+        .type_text("Wide");
+    h.run();
+    let saved = saved(h.state()).unwrap();
+    assert_eq!(saved.presets[0].effects[0].name.as_deref(), Some("Wide"));
+    assert!(
+        label(&h, "s-fx-effect-0").contains("Wide"),
+        "{}",
+        label(&h, "s-fx-effect-0")
+    );
+    let before = h.state().session.preview.version;
+    click(&mut h, "s-fx-refresh");
+    assert!(h.state().session.preview.version > before);
+}
+
+/// Covers: [UI-S-09-25][F-FX-03][S-FX-01] the window title carries the preview's size and render time once there is one
+#[test]
+fn the_window_title_carries_the_preview_size_and_time() {
+    let rig = Rig::new(true);
+    let mut view = build_view(&rig.session);
+    view.preview_millis = 12;
+    // With a rendered preview, then without one
+    assert_eq!(
+        get_window_title(&rig.i18n, &view),
+        "ShareX - Image effects - 64 × 48 - 12 ms"
+    );
+    view.preview_size = None;
+    assert_eq!(get_window_title(&rig.i18n, &view), "ShareX - Image effects");
+}
+
+/// Covers: [UI-S-09-26][S-FX-01] a margin's boxes wrap as the old ones do: two on the first line, two 8 px under them
+#[test]
+fn margin_boxes_wrap_onto_a_second_line() {
+    let h = old_window();
+    // Left and top on the first line, right and bottom on the second (old picture rows 72 and 114)
+    let (left, top, right) = (
+        at(&h, "s-fx-param-margin-l"),
+        at(&h, "s-fx-param-margin-t"),
+        at(&h, "s-fx-param-margin-r"),
+    );
+    assert!((left.center().y - top.center().y).abs() < 0.5, "{left:?} {top:?}");
+    assert!(
+        (right.center().y - left.center().y - 42.0).abs() < 0.5,
+        "{left:?} {right:?}"
+    );
 }

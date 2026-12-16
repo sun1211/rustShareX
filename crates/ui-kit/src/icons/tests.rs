@@ -1,7 +1,8 @@
 //! Icon tests: the generated list is current, the folder mirrors the design files, every icon rasterises.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use super::{Icon, generator};
+use super::lucide::LUCIDE_NAMES;
+use super::{Icon, generator, named_icon};
 use egui::{Color32, SizeHint, load::ImagePoll};
 use std::path::{Path, PathBuf};
 
@@ -108,4 +109,44 @@ fn every_icon_rasterises_to_visible_pixels() {
         SizeHint::default(),
         ImagePoll::Pending { size: None },
     );
+}
+
+/// Covers: [UI-S-09-17] the extra Lucide glyphs the effect catalog names resolve by name and rasterise; `_` reads as `-`, a
+/// design glyph comes from the design set and an unknown name has none (`$TS primitives/icon.tsx:35`)
+#[test]
+fn named_icons_cover_the_extra_lucide_glyphs() {
+    assert!(named_icon("scaling", 16.0).is_some() && named_icon("sun_medium", 16.0).is_some());
+    assert!(
+        named_icon("rotate_cw", 16.0).is_some(),
+        "a design glyph named with `_`"
+    );
+    assert!(
+        named_icon("square_round_corner", 16.0).is_none(),
+        "the old set has no such glyph"
+    );
+    // A context with the image loaders, to decode the pictures for real
+    let ctx = egui::Context::default();
+    crate::icons::install(&ctx);
+    // Every bundled extra parses and rasterises to a picture
+    for name in LUCIDE_NAMES {
+        let image = named_icon(name, 16.0).unwrap();
+        let uri = image.uri().unwrap().to_owned();
+        // The source is the bundled bytes, never a file
+        let egui::ImageSource::Bytes { bytes, .. } = image.source(&ctx) else {
+            panic!("{name}: not a bytes image");
+        };
+        ctx.include_bytes(uri.clone(), bytes.clone());
+        let poll = ctx.try_load_image(
+            &uri,
+            SizeHint::Size {
+                width: 32,
+                height: 32,
+                maintain_aspect_ratio: true,
+            },
+        );
+        assert!(
+            matches!(poll, Ok(ImagePoll::Ready { .. })),
+            "{name} does not rasterise"
+        );
+    }
 }

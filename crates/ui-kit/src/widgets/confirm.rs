@@ -66,6 +66,12 @@ fn get_answer(pressed: Option<usize>, cancelled: bool, cancel: Option<usize>) ->
     pressed.or(cancel.filter(|_| cancelled))
 }
 
+/// The line height of a message: 16 px for a small one (`--sx-text-small-line`), the body line of 18 px otherwise.
+fn get_message_line(size: f32) -> f32 {
+    // Only the small (12 px) messages have the tighter line
+    if size <= 12.0 { 16.0 } else { 18.0 }
+}
+
 /// Draws the message of the body.
 fn render_message(ui: &mut Ui, theme: &Theme, spec: &ConfirmSpec<'_>) {
     // Secondary ink for a muted message, the main text colour otherwise
@@ -75,7 +81,8 @@ fn render_message(ui: &mut Ui, theme: &Theme, spec: &ConfirmSpec<'_>) {
     ui.label(
         RichText::new(spec.message)
             .font(crate::fonts::font(spec.size, 400))
-            .color(ink),
+            .color(ink)
+            .line_height(Some(get_message_line(spec.size))),
     );
 }
 

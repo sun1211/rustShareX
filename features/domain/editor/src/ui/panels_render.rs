@@ -6,13 +6,16 @@ use super::bars_render::BarDraw;
 use super::panels::{FxDialogView, GroupView, ItemView, PanelAction, PanelsView, ParamValue};
 use crate::effects_browser::ParamRow;
 use crate::operations::{AutoCropDraft, Draft, ResizeCanvasDraft, ResizeImageDraft, RotateDraft};
-use egui::{Context, Ui};
+use egui::{Context, Ui, Vec2};
+use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
+use sx_ui_kit::theme::generated::H_MD;
 use sx_ui_kit::widgets::{
     ButtonVariant, DialogSpec, MenuEntry, MenuItem, MenuKind, NumberFieldSpec, OverlayCardSpec, SelectOption,
-    SelectSpec, SliderSpec, TextFieldSpec, TextKind, TileTone, ToggleKind, button, context_menu, icon_tile,
-    number_field, overlay_card, popup_dialog, select, slider, text_field, toggle,
+    SelectSpec, SliderSpec, TextFieldSpec, TextKind, TileTone, ToggleKind, button, caption_label,
+    classic_scroll_area, context_menu, effect_row, field, hint_label, icon_tile_named, number_field,
+    overlay_card, popup_dialog, select, slider, text_field, text_field_icon, toggle,
 };
 
 /// A translation with its English fallback.
@@ -67,18 +70,42 @@ fn render_notice(ui: &mut Ui, notice: &str) {
 /// The right-hand panel: the effect browser (the operations run from it, as in `$TS`).
 fn render_side(ui: &mut Ui, draw: &BarDraw<'_>, view: &PanelsView, out: &mut Vec<BarAction>) {
     // The panel scrolls so the long browser stays reachable
-    egui::Panel::right("editor-effects")
-        .default_size(300.0)
+    let title = text(draw, "editor-fx-title", "Image effects");
+    // The panel's own frame: its colour, no margin (the content pads itself inside the scroll area)
+    let frame = egui::Frame::new().fill(draw.theme.palette().bg_panel);
+    let panel = egui::Panel::right("editor-effects")
+        .exact_size(SIDEBAR_WIDTH)
+        .resizable(false)
+        .frame(frame)
         .show(ui, |ui| {
-            egui::ScrollArea::vertical().show(ui, |ui| {
-                render_browser(ui, draw, view, out);
+            // The panel is one named group (`$TS` `effects-browser`, S-ED-07), so it can be found and pictured
+            a11y::describe_ui(ui, egui::accesskit::Role::Group, &title, "s-ed-07");
+            let height = ui.available_height();
+            classic_scroll_area(ui, draw.theme, height, |ui| {
+                let padding = egui::Margin::same(SIDEBAR_PAD);
+                egui::Frame::new().inner_margin(padding).show(ui, |ui| {
+                    render_browser(ui, draw, view, out);
+                });
             });
+            ui.unique_id()
         });
+    // Its rectangle is known only after it is drawn
+    a11y::set_bounds(ui.ctx(), panel.inner, panel.response.rect);
 }
 
-/// The search box and the groups.
+/// The width of the sidebar (`--sx-sidebar-w`).
+const SIDEBAR_WIDTH: f32 = 282.0;
+/// Its padding, and the gap between its parts (`.sidebar { padding: 14px; gap: 14px }`).
+const SIDEBAR_PAD: i8 = 14;
+/// The gap between the parts of the sidebar.
+const SIDEBAR_GAP: f32 = 14.0;
+/// The gap between the parts of one group (`.v.g6`).
+const GROUP_GAP: f32 = 6.0;
+
+/// The title, the search box and the groups.
 fn render_browser(ui: &mut Ui, draw: &BarDraw<'_>, view: &PanelsView, out: &mut Vec<BarAction>) {
-    ui.strong(text(draw, "editor-fx-title", "Image effects"));
+    ui.spacing_mut().item_spacing.y = SIDEBAR_GAP;
+    render_sidebar_title(ui, draw);
     render_search(ui, draw, view, out);
     // One block per group
     for group in &view.groups {
@@ -86,7 +113,26 @@ fn render_browser(ui: &mut Ui, draw: &BarDraw<'_>, view: &PanelsView, out: &mut 
     }
 }
 
-/// The search box.
+/// "Image effects" after the accent sparkles (`.sidebar-title`).
+fn render_sidebar_title(ui: &mut Ui, draw: &BarDraw<'_>) {
+    let title = text(draw, "editor-fx-title", "Image effects");
+    // The row is the 18 px line of the title, not a control high
+    let row = Vec2::new(ui.available_width(), 18.0);
+    ui.allocate_ui_with_layout(row, egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        ui.spacing_mut().item_spacing.x = 8.0;
+        ui.add(Icon::Sparkles.image(18.0).tint(draw.theme.accent.start));
+        let font = sx_ui_kit::fonts::font(16.0, 600);
+        // The line is the row's 18 px: the face's own line is taller and would push the sidebar 1 px down
+        ui.label(
+            egui::RichText::new(title)
+                .font(font)
+                .line_height(Some(18.0))
+                .color(draw.theme.palette().text),
+        );
+    });
+}
+
+/// The search box, with its magnifier.
 fn render_search(ui: &mut Ui, draw: &BarDraw<'_>, view: &PanelsView, out: &mut Vec<BarAction>) {
     let spec = TextFieldSpec {
         id: "fx-search",
@@ -95,27 +141,43 @@ fn render_search(ui: &mut Ui, draw: &BarDraw<'_>, view: &PanelsView, out: &mut V
         kind: TextKind::Single,
         invalid: false,
         enabled: true,
-        width: 260.0,
+        width: ui.available_width(),
     };
     let mut query = view.query.clone();
     // A typed change reports the new text
-    if text_field(ui, draw.theme, &spec, &mut query).changed() {
+    if text_field_icon(ui, draw.theme, &spec, Icon::Search, &mut query).changed() {
         push(out, PanelAction::Query(query));
     }
 }
 
-/// A header, its hint and its items.
+/// A caption, its hint and its items.
 fn render_group(ui: &mut Ui, draw: &BarDraw<'_>, group: &GroupView, out: &mut Vec<BarAction>) {
-    ui.add_space(6.0);
-    ui.strong(text(draw, &format!("editor-fx-group-{}", group.key), group.title));
-    // `if let Some(hint) = group.hint`: decided here
-    if let Some(hint) = group.hint {
-        ui.weak(text(draw, &format!("editor-fx-hint-{}", group.key), hint));
-    }
-    // One button per effect
-    for item in &group.items {
-        render_item(ui, draw, group, item, out);
-    }
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = GROUP_GAP;
+        caption_label(
+            ui,
+            draw.theme,
+            &text(draw, &format!("editor-fx-group-{}", group.key), group.title),
+        );
+        render_group_hint(ui, draw, group);
+        // One row per effect
+        for item in &group.items {
+            render_item(ui, draw, group, item, out);
+        }
+    });
+}
+
+/// The hint of the groups that explain themselves; nothing for the others.
+fn render_group_hint(ui: &mut Ui, draw: &BarDraw<'_>, group: &GroupView) {
+    // Only Recent and Favorites have a hint
+    let Some(hint) = group.hint else {
+        return;
+    };
+    hint_label(
+        ui,
+        draw.theme,
+        &text(draw, &format!("editor-fx-hint-{}", group.key), hint),
+    );
 }
 
 /// An effect item with its context menu.
@@ -127,16 +189,8 @@ fn render_item(
     out: &mut Vec<BarAction>,
 ) {
     let id = format!("fx-item-{}-{}", group.key, item.id);
-    let response = button(
-        ui,
-        draw.theme,
-        &id,
-        &item.label,
-        ButtonVariant::Picker,
-        false,
-        item.enabled,
-    )
-    .on_hover_text(&item.description);
+    let response = effect_row(ui, draw.theme, &id, &item.label, &item.icon, item.enabled)
+        .on_hover_text(&item.description);
     // A click chooses the effect
     if response.clicked() {
         push(out, PanelAction::Choose(item.id.clone()));
@@ -425,6 +479,8 @@ fn render_fx_dialog(ctx: &Context, draw: &BarDraw<'_>, view: &FxDialogView, out:
 
 /// The head, the description, the rows and the footer.
 fn render_fx_body(ui: &mut Ui, draw: &BarDraw<'_>, view: &FxDialogView, out: &mut Vec<BarAction>) {
+    // The parts of the popup are 12 px apart (`.popup v g12`)
+    ui.spacing_mut().item_spacing.y = 12.0;
     render_fx_head(ui, draw, view);
     // One control per parameter
     for row in &view.rows {
@@ -437,12 +493,19 @@ fn render_fx_body(ui: &mut Ui, draw: &BarDraw<'_>, view: &FxDialogView, out: &mu
 /// radius 6, glyph 16; the two sit 10 px apart).
 fn render_fx_head(ui: &mut Ui, draw: &BarDraw<'_>, view: &FxDialogView) {
     // The tile, the name and the description are read once per frame
-    ui.horizontal(|ui| {
+    // The row is the tile's 32 px, not a control's height
+    let row = Vec2::new(ui.available_width(), 32.0);
+    ui.allocate_ui_with_layout(row, egui::Layout::left_to_right(egui::Align::Center), |ui| {
         ui.spacing_mut().item_spacing.x = 10.0;
-        icon_tile(ui, draw.theme, view.icon, 32.0);
+        icon_tile_named(ui, draw.theme, &view.icon, 32.0);
         ui.heading(&view.name);
     });
-    ui.add(egui::Label::new(egui::RichText::new(&view.description).small().weak()).wrap());
+    // The description in the small muted text on a 16 px line (`.small.muted`)
+    let description = egui::RichText::new(&view.description)
+        .font(sx_ui_kit::fonts::font(12.0, 400))
+        .color(draw.theme.palette().text_secondary)
+        .line_height(Some(16.0));
+    ui.add(egui::Label::new(description).wrap());
 }
 
 /// Cancel then the primary Apply, pushed to the right edge (`.h.end.g8`).
@@ -522,6 +585,9 @@ fn render_param_row(ui: &mut Ui, theme: &Theme, row: &ParamRow, out: &mut Vec<Ba
     }
 }
 
+/// The height of a slider's row in the old popup (a range input).
+const SLIDER_ROW: f32 = 18.0;
+
 /// A slider row.
 fn render_param_slider(
     ui: &mut Ui,
@@ -544,9 +610,17 @@ fn render_param_slider(
         width: 320.0,
     };
     let mut next = value;
-    ui.label(label);
+    // The label above its slider (`.field`), the slider in an 18 px row as the old range input is
+    let changed = field(ui, theme, label, None, |ui| {
+        let row = Vec2::new(ui.available_width(), SLIDER_ROW);
+        let (rect, _) = ui.allocate_exact_size(row, egui::Sense::hover());
+        // The kit's slider is a control high; it is centred on the row without growing it
+        let area = rect.expand2(Vec2::new(0.0, (H_MD - SLIDER_ROW) / 2.0));
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
+        slider(&mut child, theme, &spec, &mut next).changed()
+    });
     // A moved thumb reports the number
-    if slider(ui, theme, &spec, &mut next).changed() {
+    if changed {
         push(out, PanelAction::Param(key.to_owned(), ParamValue::Number(next)));
     }
 }

@@ -1,0 +1,106 @@
+S-09 parity, cargo xtask parity --ids <17 ids of S-09>
+
+s-com-07  dark  ok             rust [470, 420] old [470, 420] rows [8, 8] matched 8 boundaries recall 0.941 precision 0.956
+s-com-07  light ok             rust [470, 420] old [470, 420] rows [8, 8] matched 8 boundaries recall 0.914 precision 0.948
+s-ed-01   dark  layout differs rust [1238, 640] old [1238, 640] rows [7, 10] matched 7 boundaries recall 1.000 precision 1.000
+      region 0: Rust row y=52-57 (x 82-1158) has no Electron row near it
+      region 0: Rust row y=106-111 (x 408-831) has no Electron row near it
+      region 0: Rust row y=622-627 (x 448-791) has no Electron row near it
+s-ed-01   light layout differs rust [1238, 640] old [1238, 640] rows [7, 8] matched 7 boundaries recall 1.000 precision 1.000
+      region 0: Rust row y=584-591 (x 448-789) has no Electron row near it
+s-ed-02   dark  ok             rust [720, 441] old [720, 440] rows [7, 7] matched 7 boundaries recall 0.968 precision 0.983
+s-ed-02   light ok             rust [720, 441] old [720, 440] rows [7, 7] matched 7 boundaries recall 0.968 precision 0.996
+s-ed-03   dark  ok             rust [420, 312] old [420, 312] rows [6, 6] matched 6 boundaries recall 0.908 precision 0.913
+s-ed-03   light ok             rust [420, 312] old [420, 312] rows [6, 6] matched 6 boundaries recall 0.936 precision 0.953
+s-ed-04   dark  layout differs rust [480, 194] old [480, 194] rows [3, 3] matched 3 boundaries recall 0.812 precision 0.886
+      boundary length: 81 % of Electron's is in Rust, 89 % of Rust's is in Electron (each must be at least 90 %)
+s-ed-04   light layout differs rust [480, 194] old [480, 194] rows [3, 3] matched 3 boundaries recall 0.832 precision 0.894
+      boundary length: 83 % of Electron's is in Rust, 89 % of Rust's is in Electron (each must be at least 90 %)
+s-ed-05   dark  layout differs rust [620, 312] old [620, 312] rows [7, 5] matched 4 boundaries recall 0.989 precision 0.933
+      region 0: row at y=204-226 (x 95-519) in Electron is at y=204-273 (x 44-580) in Rust (+23 px)
+      region 0: Electron row y=230-261 (x 44-580) has no Rust row near it
+      region 0: Electron row y=265-271 (x 487-521) has no Rust row near it
+s-ed-05   light layout differs rust [620, 312] old [620, 312] rows [5, 6] matched 5 boundaries recall 0.964 precision 0.935
+      region 0: Rust row y=165-170 (x 94-527) has no Electron row near it
+      matched rows are off vertically by +0.8 px on average, worst +6
+s-ed-06   dark  layout differs rust [560, 575] old [560, 576] rows [9, 11] matched 9 boundaries recall 0.984 precision 0.981
+      region 0: Rust row y=541-548 (x 481-507) has no Electron row near it
+      region 1: Rust row y=543-548 (x 511-521) has no Electron row near it
+s-ed-06   light layout differs rust [560, 575] old [560, 576] rows [9, 11] matched 9 boundaries recall 0.969 precision 0.944
+      region 0: Rust row y=541-548 (x 481-507) has no Electron row near it
+      region 1: Rust row y=543-548 (x 511-521) has no Electron row near it
+s-ed-07   dark  layout differs rust [282, 640] old [282, 640] rows [18, 17] matched 16 boundaries recall 0.953 precision 0.980
+      region 0: row at y=116-129 (x 16-229) in Electron is at y=117-144 (x 16-229) in Rust (+8 px)
+      region 0: Electron row y=133-143 (x 16-88) has no Rust row near it
+s-ed-07   light ok             rust [282, 640] old [282, 640] rows [17, 17] matched 17 boundaries recall 0.953 precision 0.981
+s-ed-07a  dark  ok             rust [380, 186] old [380, 186] rows [5, 5] matched 5 boundaries recall 0.910 precision 0.946
+      1 matched row(s) moved sideways by more than 12 px
+s-ed-07a  light ok             rust [380, 186] old [380, 186] rows [5, 5] matched 5 boundaries recall 0.959 precision 0.949
+      1 matched row(s) moved sideways by more than 12 px
+s-ed-08   dark  ok             rust [760, 538] old [760, 538] rows [14, 14] matched 14 boundaries recall 0.960 precision 0.978
+s-ed-08   light ok             rust [760, 538] old [760, 538] rows [14, 14] matched 14 boundaries recall 0.971 precision 0.973
+s-fx-01   dark  layout differs rust [1180, 760] old [1180, 760] rows [24, 27] matched 24 boundaries recall 0.987 precision 0.983
+      region 3: Rust row y=730-736 (x 515-525) has no Electron row near it
+      region 6: Rust row y=332-338 (x 954-1030) has no Electron row near it
+      region 6: Rust row y=342-349 (x 974-1010) has no Electron row near it
+s-fx-01   light layout differs rust [1180, 760] old [1180, 760] rows [24, 27] matched 24 boundaries recall 0.987 precision 0.987
+      region 3: Rust row y=731-736 (x 515-525) has no Electron row near it
+      region 6: Rust row y=332-338 (x 954-1030) has no Electron row near it
+      region 6: Rust row y=342-349 (x 974-1010) has no Electron row near it
+s-fx-02   dark  ok             rust [680, 354] old [680, 354] rows [7, 7] matched 7 boundaries recall 0.936 precision 0.968
+s-fx-02   light ok             rust [680, 354] old [680, 354] rows [7, 7] matched 7 boundaries recall 0.957 precision 0.972
+s-fx-03   dark  ok             rust [460, 174] old [460, 174] rows [3, 3] matched 3 boundaries recall 1.000 precision 1.000
+s-fx-03   light ok             rust [460, 174] old [460, 174] rows [3, 3] matched 3 boundaries recall 0.977 precision 1.000
+s-pin-01  dark  ok             rust [560, 360] old [560, 360] rows [4, 4] matched 4 boundaries recall 0.984 precision 0.965
+s-pin-01  light ok             rust [560, 360] old [560, 360] rows [4, 4] matched 4 boundaries recall 0.963 precision 0.964
+s-pin-02  dark  layout differs rust [224, 124] old [224, 124] rows [1, 0] matched 0 boundaries recall 0.000 precision 1.000
+      the pictures split into a different number of columns (2 vs 0 full-height boundaries)
+      horizontal boundary y=10 (x 10-214) in Electron; nothing near it in Rust
+      horizontal boundary y=112 (x 10-214) in Electron; nothing near it in Rust
+      vertical boundary x=10 (y 10-114) in Electron; nothing near it in Rust
+      vertical boundary x=212 (y 10-114) in Electron; nothing near it in Rust
+      boundary length: 0 % of Electron's is in Rust, 100 % of Rust's is in Electron (each must be at least 90 %)
+      region 0: Electron row y=12-110 (x 12-215) has no Rust row near it
+s-pin-02  light layout differs rust [224, 124] old [224, 124] rows [1, 0] matched 0 boundaries recall 0.000 precision 1.000
+      the pictures split into a different number of columns (2 vs 0 full-height boundaries)
+      horizontal boundary y=10 (x 10-214) in Electron; nothing near it in Rust
+      horizontal boundary y=112 (x 10-214) in Electron; nothing near it in Rust
+      vertical boundary x=10 (y 10-114) in Electron; nothing near it in Rust
+      vertical boundary x=212 (y 10-114) in Electron; nothing near it in Rust
+      boundary length: 0 % of Electron's is in Rust, 100 % of Rust's is in Electron (each must be at least 90 %)
+      region 0: Electron row y=12-110 (x 12-215) has no Rust row near it
+s-pin-03  dark  ok             rust [760, 560] old [760, 560] rows [25, 25] matched 25 boundaries recall 0.939 precision 0.977
+      matched rows are off vertically by -2.0 px on average, worst -4
+s-pin-03  light ok             rust [760, 560] old [760, 560] rows [25, 25] matched 25 boundaries recall 0.932 precision 0.970
+      matched rows are off vertically by -2.0 px on average, worst -4
+s-view-01 dark  size differs   rust [1080, 1920] old [2560, 1440] rows [2, 1] matched 0 boundaries recall 0.000 precision 0.000
+      size: Electron 2560x1440, Rust 1080x1920
+      horizontal boundary y=618 (x 1120-1440) in Electron; nothing near it in Rust
+      horizontal boundary y=818 (x 1120-1440) in Electron; nothing near it in Rust
+      vertical boundary x=1120 (y 618-818) in Electron; nothing near it in Rust
+      vertical boundary x=1440 (y 618-818) in Electron; nothing near it in Rust
+      horizontal boundary y=1394 (x 1190-1371) in Electron; nothing near it in Rust
+      horizontal boundary y=1425 (x 1190-1371) in Electron; nothing near it in Rust
+      horizontal boundary y=858 (x 380-700) in Rust; nothing near it in Electron
+      horizontal boundary y=1058 (x 380-700) in Rust; nothing near it in Electron
+      vertical boundary x=380 (y 858-1058) in Rust; nothing near it in Electron
+      vertical boundary x=700 (y 858-1058) in Rust; nothing near it in Electron
+      boundary length: 0 % of Electron's is in Rust, 0 % of Rust's is in Electron (each must be at least 90 %)
+      region 0: Electron row y=714-727 (x 34-41) has no Rust row near it
+      region 0: Electron row y=1402-1418 (x 1182-1380) has no Rust row near it
+      region 0: Rust row y=1900-1913 (x 472-609) has no Electron row near it
+s-view-01 light size differs   rust [1080, 1920] old [2560, 1440] rows [2, 0] matched 0 boundaries recall 0.000 precision 0.000
+      size: Electron 2560x1440, Rust 1080x1920
+      horizontal boundary y=618 (x 1120-1440) in Electron; nothing near it in Rust
+      horizontal boundary y=818 (x 1120-1440) in Electron; nothing near it in Rust
+      vertical boundary x=1120 (y 618-818) in Electron; nothing near it in Rust
+      vertical boundary x=1440 (y 618-818) in Electron; nothing near it in Rust
+      horizontal boundary y=1394 (x 1190-1370) in Electron; nothing near it in Rust
+      horizontal boundary y=1425 (x 1190-1370) in Electron; nothing near it in Rust
+      horizontal boundary y=858 (x 380-700) in Rust; nothing near it in Electron
+      horizontal boundary y=1058 (x 380-700) in Rust; nothing near it in Electron
+      vertical boundary x=380 (y 858-1058) in Rust; nothing near it in Electron
+      vertical boundary x=700 (y 858-1058) in Rust; nothing near it in Electron
+      boundary length: 0 % of Electron's is in Rust, 0 % of Rust's is in Electron (each must be at least 90 %)
+      region 0: Electron row y=714-727 (x 34-41) has no Rust row near it
+      region 0: Electron row y=1404-1418 (x 1183-1380) has no Rust row near it

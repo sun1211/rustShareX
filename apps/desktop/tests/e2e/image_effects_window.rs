@@ -71,9 +71,10 @@ fn adding_a_preset_lists_it() {
     let mut s = Session::start(&options()).unwrap();
     let outcome = (|| -> Result<(), String> {
         open(&mut s)?;
-        // The new preset is appended to the default list
+        // The new preset is appended to the default list, so the list offers a second row
         click(&mut s, "s-fx-preset-add")?;
-        drawn(&mut s, "s-fx-preset-0").map(|_| ())
+        click(&mut s, "s-fx-preset-select")?;
+        drawn(&mut s, "s-fx-preset-select-opt-1").map(|_| ())
     })();
     s.close();
     outcome.unwrap();

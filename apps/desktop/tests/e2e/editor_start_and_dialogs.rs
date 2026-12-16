@@ -98,10 +98,20 @@ fn new_opens_the_new_image_dialog_cancel_returns_to_the_start_screen_ok_creates_
         fill(&mut s.client, "editor", "editor-new-height", "200")?;
         click_ed(&mut s.client, "editor-new-solid")?;
         wait_id(&mut s.client, "editor-new-color")?;
-        // Type into #FF0000
-        fill(&mut s.client, "editor", "editor-new-color", "#FF0000")?;
+        // The colour button opens its hex box (`$TS` `ColorPicker`); type #FF0000 there
+        click_ed(&mut s.client, "editor-new-color")?;
+        wait_id(&mut s.client, "editor-new-color-hex")?;
+        fill(&mut s.client, "editor", "editor-new-color-hex", "#FF0000")?;
         let shown = text_of(&mut s.client, "editor", "editor-new-color");
         check(shown == "#FF0000", || format!("colour box shows {shown:?}"))?;
+        // The colour panel lies over the dialog's buttons: a press on the dialog's own head, outside the panel, closes it
+        let card = sx_e2e_client::editor::node(&mut s.client, "editor", "s-ed-03").ok_or("no dialog")?;
+        let corner = |index: usize| card["bounds"][index].as_f64().unwrap_or(0.0) + 24.0;
+        s.client.call(
+            "ui.click",
+            json!({ "x": corner(0), "y": corner(1), "viewport": "editor" }),
+        )?;
+        wait_no_id(&mut s.client, "editor-new-color-hex")?;
         click_ed(&mut s.client, "editor-new-ok")?;
         wait_probe(&mut s.client, "300x200", |p| {
             num(p, "width") as u32 == 300 && num(p, "height") as u32 == 200

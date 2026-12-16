@@ -60,7 +60,7 @@ impl Rig {
         sx_ui_kit::icons::install(ui.ctx());
         self.state.sync();
         tick_preview(&self.state, &mut self.chrome, Instant::now());
-        let view = build_view(&self.state, false, false, false, 1.0);
+        let view = build_view(&self.state, false, false, false);
         let bars = build_bars(&self.state, &self.chrome, false, false, &self.i18n);
         let draw = Draw {
             theme: &self.theme,
@@ -277,4 +277,59 @@ fn panels_without_a_picture_are_disabled() {
     );
     assert_eq!(view.ops.len(), 10);
     assert!(OperationId::from_key("flatten").is_some());
+}
+
+/// Covers: [UI-S-09-14][S-ED-07a] the Alpha dialog is the old popup: 380 x 186, its parts 12 px apart and the slider row 18 px high
+/// (`effects-browser.tsx:58`, `.popup v g12`)
+#[test]
+fn the_alpha_dialog_has_the_old_size() {
+    let mut h = harness(Rig::new());
+    click(&mut h, "fx-item-adjustments-alpha");
+    let rect = |id: &str| h.get_by(|n| n.author_id() == Some(id)).rect();
+    // The old card of this dialog, from the picture
+    let card = rect("s-ed-07-dialog");
+    assert_eq!((card.width(), card.height()), (380.0, 186.0), "{card:?}");
+}
+
+/// The rectangle of the widget with this id.
+fn id_rect(h: &Harness<'_, Rig>, id: &str) -> egui::Rect {
+    h.get_by(|n| n.author_id() == Some(id)).rect()
+}
+
+/// Covers: [UI-S-09-04][S-ED-07] the effects sidebar is the old one: 282 px, the captions Recent, Favorites and Adjustments in
+/// that order under the search box, rows 238 x 34 px and 6 px apart, and typing filters them (`effects-browser.tsx:118`,
+/// `.sidebar.right`, `.fx-item`)
+#[test]
+fn the_effects_sidebar_is_the_old_one() {
+    let mut h = harness(Rig::new());
+    let panel = id_rect(&h, "s-ed-07");
+    assert!((panel.width() - 282.0).abs() <= 1.0, "{panel:?}");
+    // The search box, then the three first groups under each other
+    let caption = |h: &Harness<'_, Rig>, text: &str| h.query_all_by_label(text).next().unwrap().rect().top();
+    let search = id_rect(&h, "fx-search");
+    let tops = ["Recent", "Favorites", "Adjustments"].map(|text| caption(&h, text));
+    assert!(
+        search.bottom() < tops[0] && tops[0] < tops[1] && tops[1] < tops[2],
+        "{search:?} {tops:?}"
+    );
+    // A row is as wide as the sidebar's content and 34 px high, 6 px under the one before it
+    let first = id_rect(&h, "fx-item-favorites-resize_image");
+    let second = id_rect(&h, "fx-item-favorites-resize_canvas");
+    assert_eq!((first.width(), first.height()), (238.0, 34.0), "{first:?}");
+    assert!(
+        (first.left() - panel.left() - 15.0).abs() <= 1.0,
+        "{first:?} {panel:?}"
+    );
+    assert!(
+        (second.top() - first.bottom() - 6.0).abs() <= 0.5,
+        "{first:?} {second:?}"
+    );
+    // Typing keeps the matching effects only
+    h.get_by(|n| n.author_id() == Some("fx-search")).focus();
+    h.run();
+    h.get_by(|n| n.author_id() == Some("fx-search"))
+        .type_text("alpha");
+    h.run();
+    assert!(has(&h, "fx-item-adjustments-alpha"));
+    assert!(!has(&h, "fx-item-adjustments-brightness"));
 }

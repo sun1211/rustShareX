@@ -563,7 +563,7 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| shows the defaults saves edited values and loads them again cancel keeps the saved ones | | | pass | not run | not run | 2026-12-14 |
+| shows the defaults saves edited values and loads them again cancel keeps the saved ones | | | pass | not run | not run | 2026-12-16 |
 
 ## cov-d-print  (Rust: apps/desktop/tests/e2e/cov_d_print.rs · card R9-13 · $TS: apps/desktop/e2e/cov-d-print.test.ts)
 
@@ -604,16 +604,16 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a click just below a text being typed starts a third text instead of appending to the open box | | | pass | not run | not run | 2026-12-14 |
-| apply crop crops to the region cancel drops it and keeps the picture | | | pass | not run | not run | 2026-12-14 |
-| click a type first click b type second ctrl enter two text annotations at the two points | | | pass | not run | not run | 2026-12-14 |
-| delete removes the selection delete all clears every annotation both are disabled when they cannot act | | | pass | not run | not run | 2026-12-14 |
-| enter adds a line a click outside finishes the text which stays drawn at its place and can be moved and edited | | | pass | not run | not run | 2026-12-14 |
-| right click lists every command with its shortcut hint the scrim and a command close it | | | pass | not run | not run | 2026-12-14 |
-| right click on image effects lists the favourite effects choosing one applies it | | | pass | not run | not run | 2026-12-14 |
-| shows the zoom list and the standalone actions the zoom choice changes the canvas zoom | | | pass | not run | not run | 2026-12-14 |
-| speech balloon a drag or a plain click each start a new balloon with its own text | | | pass | not run | not run | 2026-12-14 |
-| the file menu lists new open save save as and exit exit closes the editor | | | pass | not run | not run | 2026-12-14 |
+| a click just below a text being typed starts a third text instead of appending to the open box | | | pass | not run | not run | 2026-12-16 |
+| apply crop crops to the region cancel drops it and keeps the picture | | | pass | not run | not run | 2026-12-16 |
+| click a type first click b type second ctrl enter two text annotations at the two points | | | pass | not run | not run | 2026-12-16 |
+| delete removes the selection delete all clears every annotation both are disabled when they cannot act | | | pass | not run | not run | 2026-12-16 |
+| enter adds a line a click outside finishes the text which stays drawn at its place and can be moved and edited | | | pass | not run | not run | 2026-12-16 |
+| right click lists every command with its shortcut hint the scrim and a command close it | | | pass | not run | not run | 2026-12-16 |
+| right click on image effects lists the favourite effects choosing one applies it | | | pass | not run | not run | 2026-12-16 |
+| shows the zoom list and the standalone actions the zoom choice changes the canvas zoom | | | pass | not run | not run | 2026-12-16 |
+| speech balloon a drag or a plain click each start a new balloon with its own text | | | pass | not run | not run | 2026-12-16 |
+| the file menu lists new open save save as and exit exit closes the editor | | | pass | not run | not run | 2026-12-16 |
 
 ## cov-e-editor-panels  (Rust: apps/desktop/tests/e2e/cov_e_editor_panels.rs · card R6-07 · $TS: apps/desktop/e2e/cov-e-editor-panels.test.ts)
 
@@ -811,8 +811,8 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| opens from the toolbar continue returns the picture framed by a red margin | | | pass | not run | not run | 2026-12-14 |
-| opens the panel by itself every type slider smart padding and ratio drives core continue saves the framed picture | | | pass | not run | not run | 2026-12-14 |
+| opens from the toolbar continue returns the picture framed by a red margin | | | pass | not run | not run | 2026-12-16 |
+| opens the panel by itself every type slider smart padding and ratio drives core continue saves the framed picture | | | pass | not run | not run | 2026-12-16 |
 
 ## editor-canvas  (Rust: apps/desktop/tests/e2e/editor_canvas.rs · card R6-07 · $TS: apps/desktop/e2e/editor-canvas.test.ts)
 
@@ -825,21 +825,21 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| applies an immediate effect a previewable effect with parameters and a raster effect undo restores the pixels | | | pass | not run | not run | 2026-12-14 |
-| the browser lists the live effects of the original 32 adjustments 32 manipulations 13 drawings and 153 filters | | | pass | not run | not run | 2026-12-14 |
+| applies an immediate effect a previewable effect with parameters and a raster effect undo restores the pixels | | | pass | not run | not run | 2026-12-16 |
+| the browser lists the live effects of the original 32 adjustments 32 manipulations 13 drawings and 153 filters | | | pass | not run | not run | 2026-12-16 |
 
 ## editor-operations  (Rust: apps/desktop/tests/e2e/editor_operations.rs · card R6-07 · $TS: apps/desktop/e2e/editor-operations.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the beautifier job opens the background panel | F-BEA-01, FS-14-01 | editor.beautify opens the editor with the Background panel (margin slider drawn) | pass | not run | not run | 2026-12-14 |
-| the effects button opens the effects browser | F-ED-18, S-ED-05 | the Image effects toolbar button opens the browser with its search box | pass | not run | not run | 2026-12-14 |
+| the beautifier job opens the background panel | F-BEA-01, FS-14-01 | editor.beautify opens the editor with the Background panel (margin slider drawn) | pass | not run | not run | 2026-12-16 |
+| the effects button opens the effects browser | F-ED-18, S-ED-05 | the Image effects toolbar button opens the browser with its search box | pass | not run | not run | 2026-12-16 |
 
 ## editor-pickers  (Rust: apps/desktop/tests/e2e/editor_pickers.rs · card R6-07 · $TS: apps/desktop/e2e/editor-pickers.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the emoji tool picks a glyph from the catalog and the cursor tool places a cursor picture | | | pass | not run | not run | 2026-12-14 |
+| the emoji tool picks a glyph from the catalog and the cursor tool places a cursor picture | | | pass | not run | not run | 2026-12-16 |
 
 ## editor-save-as  (Rust: apps/desktop/tests/e2e/editor_save_as.rs · card R6-07 · $TS: apps/desktop/e2e/editor-save-as.test.ts)
 
@@ -877,25 +877,25 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| crop with quick crop off esc drops the region enter applies it after the corners were dragged in | | | pass | not run | not run | 2026-12-14 |
-| each parameter kind renders its control cancel leaves the picture apply changes it | | | pass | not run | not run | 2026-12-14 |
-| editing keys undo redo duplicate delete delete all nudging z order annotation cut copy paste flatten crop enter esc | | | pass | not run | not run | 2026-12-14 |
-| every command of the menu undo redo delete delete all flatten cut copy paste duplicate z order hide show toolbars | | | pass | not run | not run | 2026-12-14 |
-| every tool hotkey of the default toolbar selects its tool | | | pass | not run | not run | 2026-12-14 |
-| n51 edits keep 50 undo steps 6 canvas operations keep 5 | | | pass | not run | not run | 2026-12-14 |
+| crop with quick crop off esc drops the region enter applies it after the corners were dragged in | | | pass | not run | not run | 2026-12-16 |
+| each parameter kind renders its control cancel leaves the picture apply changes it | | | pass | not run | not run | 2026-12-16 |
+| editing keys undo redo duplicate delete delete all nudging z order annotation cut copy paste flatten crop enter esc | | | pass | not run | not run | 2026-12-16 |
+| every command of the menu undo redo delete delete all flatten cut copy paste duplicate z order hide show toolbars | | | pass | not run | not run | 2026-12-16 |
+| every tool hotkey of the default toolbar selects its tool | | | pass | not run | not run | 2026-12-16 |
+| n51 edits keep 50 undo steps 6 canvas operations keep 5 | | | pass | not run | not run | 2026-12-16 |
 | reorder begin group hide a key press hotkey and a rejected duplicate the editor follows reset restores the defaults | | | not run | not run | not run | |
-| the smart eraser samples the picture and the cut out tool removes a strip | | | pass | not run | not run | 2026-12-14 |
-| tools without options show an empty bar the shadow toggle opens the shadow popup on right click | | | pass | not run | not run | 2026-12-14 |
-| window keys ctrl c copies ctrl s saves ctrl shift s saves as ctrl n new ctrl o open ctrl v pastes ctrl h toolbars ctrl p pin ctrl shift p print esc cl | | | pass | not run | not run | 2026-12-14 |
-| the show notifications setting decides whether the editor says it saved | F-ED-01, S-SET-01 | FR-54 A-11: with ShowNotifications off the editor shows no `Image saved to file` notice after Save; with it on (default) the notice is visible | pass | not run | not run | 2026-12-14 |
-| the zoom to fit on open setting decides how a picture opens | F-ED-01, S-SET-01 | FR-54 A-11: a picture larger than the window opens at 100% when ZoomToFitOnOpen is off (default) and fitted to the window when it is on | pass | not run | not run | 2026-12-14 |
+| the smart eraser samples the picture and the cut out tool removes a strip | | | pass | not run | not run | 2026-12-16 |
+| tools without options show an empty bar the shadow toggle opens the shadow popup on right click | | | pass | not run | not run | 2026-12-16 |
+| window keys ctrl c copies ctrl s saves ctrl shift s saves as ctrl n new ctrl o open ctrl v pastes ctrl h toolbars ctrl p pin ctrl shift p print esc cl | | | pass | not run | not run | 2026-12-16 |
+| the show notifications setting decides whether the editor says it saved | F-ED-01, S-SET-01 | FR-54 A-11: with ShowNotifications off the editor shows no `Image saved to file` notice after Save; with it on (default) the notice is visible | pass | not run | not run | 2026-12-16 |
+| the zoom to fit on open setting decides how a picture opens | F-ED-01, S-SET-01 | FR-54 A-11: a picture larger than the window opens at 100% when ZoomToFitOnOpen is off (default) and fitted to the window when it is on | pass | not run | not run | 2026-12-16 |
 
 ## editor-tools  (Rust: apps/desktop/tests/e2e/editor_tools.rs · card R6-07 · $TS: apps/desktop/e2e/editor-tools.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
 | the toolbar customization in the task settings hides a tool in the editor | | | not run | not run | not run | |
-| tool buttons and hotkeys select tools the options bar styles the next shape options are saved | | | pass | not run | not run | 2026-12-14 |
+| tool buttons and hotkeys select tools the options bar styles the next shape options are saved | | | pass | not run | not run | 2026-12-16 |
 
 ## editor-window  (Rust: apps/desktop/tests/e2e/editor_window.rs · card R6-07 · $TS: apps/desktop/e2e/editor-window.test.ts)
 
@@ -1210,21 +1210,21 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a file pins into a window and close all removes it | | | pass | not run | not run | 2026-12-14 |
-| the startup window offers region clipboard and file | | | pass | not run | not run | 2026-12-14 |
+| a file pins into a window and close all removes it | | | pass | not run | not run | 2026-12-16 |
+| the startup window offers region clipboard and file | | | pass | not run | not run | 2026-12-16 |
 
 ## pin-to-screen-cases  (Rust: apps/desktop/tests/e2e/pin_to_screen_cases.rs · card R6-07 · $TS: apps/desktop/e2e/pin-to-screen.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| pintoscreenfromscreen pins the dragged region over its place on the screen | F-PIN-02, F-PIN-03, FS-14-05 | The job `PinToScreenFromScreen` shows the region overlay; a drag of a region (twice, two sizes and places, one app) pins a window of picture + 24 px at the region's place minus the 12 px frame (1x or 2x points); the overlay goes and the hub no longer waits. 50 of 50 runs passed (the old intermittent panic `the user callback was never called` did not occur; fixed by `show_immediate`, 8cf480ed). The pin's pixels are not readable through `pin.probe`: only its size | pass | not run | not run | 2026-12-14 |
-| arrows move 1 px shift arrows 10 px zoom ctrl c copies the picture a drag moves the window right click closes | | | pass | not run | not run | 2026-12-14 |
-| fromclipboard without a picture pins nothing fromfile pins the given file closeall closes every pin | | | pass | not run | not run | 2026-12-14 |
-| opens from the toolbar a saved border size resizes the pin the initial scale applies to the next pin cancel changes nothing | | | pass | not run | not run | 2026-12-14 |
-| pintoscreen opens the startup window the clipboard source shows the original s message then pins and closes the window | | | pass | not run | not run | 2026-12-14 |
-| pintoscreenfromclipboard pins a 200 100 picture in a 224 124 window picture 2 px border 10 px shadow | | | pass | not run | not run | 2026-12-14 |
-| the hover toolbar copies resets the scale opens the options and closes | | | pass | not run | not run | 2026-12-14 |
-| wheel scales ctrl wheel changes opacity middle click resets double click minimizes and restores | | | pass | not run | not run | 2026-12-14 |
+| pintoscreenfromscreen pins the dragged region over its place on the screen | F-PIN-02, F-PIN-03, FS-14-05 | The job `PinToScreenFromScreen` shows the region overlay; a drag of a region (twice, two sizes and places, one app) pins a window of picture + 24 px at the region's place minus the 12 px frame (1x or 2x points); the overlay goes and the hub no longer waits. 50 of 50 runs passed (the old intermittent panic `the user callback was never called` did not occur; fixed by `show_immediate`, 8cf480ed). The pin's pixels are not readable through `pin.probe`: only its size | pass | not run | not run | 2026-12-16 |
+| arrows move 1 px shift arrows 10 px zoom ctrl c copies the picture a drag moves the window right click closes | | | pass | not run | not run | 2026-12-16 |
+| fromclipboard without a picture pins nothing fromfile pins the given file closeall closes every pin | | | pass | not run | not run | 2026-12-16 |
+| opens from the toolbar a saved border size resizes the pin the initial scale applies to the next pin cancel changes nothing | | | pass | not run | not run | 2026-12-16 |
+| pintoscreen opens the startup window the clipboard source shows the original s message then pins and closes the window | | | pass | not run | not run | 2026-12-16 |
+| pintoscreenfromclipboard pins a 200 100 picture in a 224 124 window picture 2 px border 10 px shadow | | | pass | not run | not run | 2026-12-16 |
+| the hover toolbar copies resets the scale opens the options and closes | | | pass | not run | not run | 2026-12-16 |
+| wheel scales ctrl wheel changes opacity middle click resets double click minimizes and restores | | | pass | not run | not run | 2026-12-16 |
 
 ## pipeline-capture-flags  (Rust: apps/desktop/tests/e2e/pipeline_capture_flags.rs · card R5-19 · $TS: apps/desktop/e2e/pipeline-capture-flags.test.ts)
 
@@ -2190,8 +2190,8 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a file opens the canvas with its bars | S-ED-02, F-ED-04 | the canvas, the File button and the bottom bar's Save are drawn | pass | not run | not run | 2026-12-14 |
-| a tool button click keeps the editor responsive | S-ED-02, F-ED-05 | clicking the Rectangle button leaves the canvas drawn | pass | not run | not run | 2026-12-14 |
+| a file opens the canvas with its bars | S-ED-02, F-ED-04 | the canvas, the File button and the bottom bar's Save are drawn | pass | not run | not run | 2026-12-16 |
+| a tool button click keeps the editor responsive | S-ED-02, F-ED-05 | clicking the Rectangle button leaves the canvas drawn | pass | not run | not run | 2026-12-16 |
 
 ## ocr-packs  (Rust: apps/desktop/tests/e2e/ocr_packs.rs · card R9-01 · port of $TS ocr-packs.test.ts)
 

@@ -47,7 +47,7 @@ impl Rig {
     fn frame(&mut self, ui: &mut egui::Ui) {
         self.theme.apply(ui.ctx());
         sx_ui_kit::icons::install(ui.ctx());
-        let mut view = build_view(&self.state, false, false, false, 1.0);
+        let mut view = build_view(&self.state, false, false, false);
         view.start = build_start(&self.start, self.new_image.as_ref(), &self.recent);
         let draw = Draw {
             theme: &self.theme,
@@ -180,6 +180,21 @@ fn new_image_dialog_state_validates_the_draft() {
     assert!(!has(&h, "s-ed-03"));
 }
 
+/// A real pointer press and release on the widget: unlike the accessibility click it moves the keyboard focus.
+fn press(h: &mut Harness<'_, Rig>, id: &str) {
+    let at = h.get_by(|n| n.author_id() == Some(id)).rect().center();
+    // Down then up at the widget's middle
+    for pressed in [true, false] {
+        h.event(egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::default(),
+        });
+    }
+    h.run();
+}
+
 /// The top-left y of the node with this id.
 fn top(h: &Harness<'_, Rig>, id: &str) -> f32 {
     h.get_by(|n| n.author_id() == Some(id)).rect().min.y
@@ -274,4 +289,112 @@ fn a_recent_file_shows_its_name_and_a_click_reports_its_path() {
         h.state().reported,
         vec![StartAction::Recent("/pics/deep/a.png".to_owned())]
     );
+}
+
+/// The texts painted by the last frame, each with its rectangle: the words of a unit or a painted label have no node.
+fn painted(h: &Harness<'_, Rig>) -> Vec<(String, egui::Rect)> {
+    fn visit(shape: &egui::Shape, out: &mut Vec<(String, egui::Rect)>) {
+        // A group paints each of its shapes
+        if let egui::Shape::Vec(shapes) = shape {
+            shapes.iter().for_each(|s| visit(s, out));
+        }
+        // A painted text is what is collected
+        if let egui::Shape::Text(t) = shape {
+            let rect = t.galley.rect.translate(t.pos.to_vec2());
+            out.push((t.galley.text().to_owned(), rect));
+        }
+    }
+    let mut out = Vec::new();
+    // Every clipped shape of the frame
+    for clipped in &h.output().shapes {
+        visit(&clipped.shape, &mut out);
+    }
+    out
+}
+
+/// The rectangle of the widget with this id.
+fn rect_of(h: &Harness<'_, Rig>, id: &str) -> egui::Rect {
+    h.get_by(|n| n.author_id() == Some(id)).rect()
+}
+
+/// Covers: [UI-S-09-03][F-ED-03][S-ED-03] the old New Image dialog: 420 x 312, "Width:" and "Height:" left of fields with
+/// "pixels", "Background:" with its two choices (`session/dialogs.tsx:36`)
+#[test]
+fn the_new_image_dialog_is_the_old_one() {
+    let mut h = harness(Rig::new());
+    click(&mut h, "editor-start-new");
+    let card = rect_of(&h, "s-ed-03");
+    assert_eq!((card.width(), card.height()), (420.0, 312.0), "{card:?}");
+    let words = painted(&h);
+    // The title and the three row labels are on screen as the old dialog words them
+    for word in ["New Image", "Width:", "Height:", "Background:"] {
+        assert!(words.iter().any(|(t, _)| t == word), "{word}: {words:?}");
+    }
+    // One unit in each of the two fields
+    assert_eq!(
+        words.iter().filter(|(t, _)| t == "pixels").count(),
+        2,
+        "{words:?}"
+    );
+    // Each label is left of its field, on the field's row
+    for (word, field) in [("Width:", "editor-new-width"), ("Height:", "editor-new-height")] {
+        let label = words.iter().find(|(t, _)| t == word).unwrap().1;
+        let input = rect_of(&h, field);
+        assert!(label.right() < input.left(), "{word}: {label:?} {input:?}");
+        assert!(
+            (label.center().y - input.center().y).abs() <= 2.0,
+            "{word}: {label:?} {input:?}"
+        );
+    }
+}
+
+/// Covers: [UI-S-09-11][F-ED-03][S-ED-03] a width of 0 becomes the least size 1 (`NumberField` clamps: `fields.tsx:176`)
+#[test]
+fn a_zero_width_is_clamped_to_one() {
+    let mut h = harness(Rig::new());
+    click(&mut h, "editor-start-new");
+    click(&mut h, "editor-new-width");
+    // Replace the text with 0, then leave the field
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    h.run();
+    h.get_by(|n| n.author_id() == Some("editor-new-width"))
+        .type_text("0");
+    h.run();
+    press(&mut h, "editor-new-height");
+    assert_eq!(h.state().new_image.as_ref().unwrap().width, "1");
+}
+
+/// Covers: [UI-S-09-12][F-ED-03][S-ED-03] the solid background has a colour button, and its hex box changes the draft
+/// (`ColorPicker`, `dialogs.tsx:62`)
+#[test]
+fn the_solid_background_picks_its_colour_from_a_swatch_button() {
+    let mut h = harness(Rig::new());
+    click(&mut h, "editor-start-new");
+    // Transparent: no colour control
+    assert!(!has(&h, "editor-new-color"));
+    click(&mut h, "editor-new-solid");
+    let button = h.get_by(|n| n.author_id() == Some("editor-new-color"));
+    assert_eq!(button.accesskit_node().role(), egui::accesskit::Role::Button);
+    // The button opens the hex box; typed colour becomes the draft's colour
+    click(&mut h, "editor-new-color");
+    click(&mut h, "editor-new-color-hex");
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    h.run();
+    h.get_by(|n| n.author_id() == Some("editor-new-color-hex"))
+        .type_text("#FF0000");
+    h.run();
+    assert_eq!(h.state().new_image.as_ref().unwrap().color, "#FF0000");
+}
+
+/// Covers: [UI-S-09-21][S-ED-02] the recent files column is the old one: the spaced `.caption` on a 14 px line and the list
+/// box 220 px high with its border (`minHeight: 220`, `dialogs.tsx:176`)
+#[test]
+fn the_recent_column_is_the_old_one() {
+    let h = harness(Rig::new());
+    let node = |id: &str| h.get_by(|n| n.author_id() == Some(id)).rect();
+    // The caption line and the list box under it, sized as in the old picture
+    let caption = node("editor-start-recent");
+    assert!((caption.height() - 14.0).abs() < 0.5, "{caption:?}");
+    let list = node("editor-start-recent-list");
+    assert!((list.height() - 220.0).abs() < 0.5, "{list:?}");
 }

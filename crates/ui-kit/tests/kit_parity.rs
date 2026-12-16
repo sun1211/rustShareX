@@ -911,7 +911,8 @@ fn option_card_set() -> [sx_ui_kit::widgets::OptionCard<'static>; 3] {
 }
 
 /// Covers: [D-4 row 5] a grid of option cards (`.grid.cols3` of `<button class="card">`): three equal cells 8 px apart, one height
-/// for the row, a 44 px tile 16 px below the top edge, and the pressed card is reported.
+/// for the row, a 44 px tile 17 px below the top edge (the card's 1 px border + its 16 px padding), and the pressed card is
+/// reported.
 #[test]
 fn option_cards_follow_the_design_grid() {
     use sx_ui_kit::widgets::option_cards;
@@ -948,7 +949,8 @@ fn option_cards_follow_the_design_grid() {
     );
     // One height for the row
     assert!((a.height() - b.height()).abs() < 0.6 && (b.height() - c.height()).abs() < 0.6);
-    // The tile: 44 px, 16 px under the card's top edge and centred, painted in the accent tint
+    // The tile: 44 px, under the 1 px border and the 16 px padding (old picture s-ed-05: card edge at y=109, tile at y=126),
+    // centred, painted in the accent tint
     let tiles: Vec<Rect> = harness
         .state()
         .shapes
@@ -961,7 +963,7 @@ fn option_cards_follow_the_design_grid() {
         .collect();
     assert_eq!(tiles.len(), 3, "one tile per card: {tiles:?}");
     assert!(
-        (tiles[0].top() - a.top() - 16.0).abs() < 0.6,
+        (tiles[0].top() - a.top() - 17.0).abs() < 0.6,
         "tile top {} card top {}",
         tiles[0].top(),
         a.top()
@@ -2814,4 +2816,53 @@ fn a_scroll_area_does_not_fade_its_edge() {
         strength <= 0.0,
         "scroll areas fade their edge with strength {strength}"
     );
+}
+
+/// Covers: [UI-S-09-13][F-WIDGETS-NUMBER] typed text survives leaving the field with a click on another widget: the value is
+/// committed (`NumberField` calls `onChange` on every keystroke, `fields.tsx:196`, so no typing is ever lost)
+#[test]
+fn a_number_field_keeps_its_typed_text_when_another_field_is_clicked() {
+    let mut h = Harness::builder()
+        .with_size(Vec2::new(400.0, 200.0))
+        .build_ui_state(
+            |ui, values: &mut (f64, f64)| {
+                let theme = Theme::new(Mode::Dark, Accent::default_accent());
+                theme.apply(ui.ctx());
+                icons::install(ui.ctx());
+                let spec = |id| NumberFieldSpec {
+                    id,
+                    label: "n",
+                    min: 0.0,
+                    max: 100.0,
+                    step: 1.0,
+                    enabled: true,
+                    width: 120.0,
+                    suffix: None,
+                };
+                number_field(ui, &theme, &spec("s-a"), &mut values.0);
+                number_field(ui, &theme, &spec("s-b"), &mut values.1);
+            },
+            (5.0, 6.0),
+        );
+    h.run();
+    // Type a new value into the first field and leave it with the pointer
+    h.get_by(|n| n.author_id() == Some("s-a")).click();
+    h.run();
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    h.run();
+    h.get_by(|n| n.author_id() == Some("s-a")).type_text("40");
+    h.run();
+    // A real pointer press on the second field
+    let at = h.get_by(|n| n.author_id() == Some("s-b")).rect().center();
+    // Press, then release
+    for pressed in [true, false] {
+        h.event(egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::default(),
+        });
+    }
+    h.run();
+    assert_eq!(*h.state(), (40.0, 6.0));
 }

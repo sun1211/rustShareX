@@ -3,10 +3,12 @@
 mod generated;
 #[cfg(test)]
 mod generator;
+mod lucide;
 #[cfg(test)]
 mod tests;
 
 pub use generated::Icon;
+pub use lucide::named_icon;
 
 use egui::{Color32, Response, Ui, Vec2};
 

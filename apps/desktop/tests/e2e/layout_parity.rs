@@ -16,7 +16,10 @@
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::time::Duration;
-use sx_e2e_client::editor::{blank, drag_image, resize, select_tool};
+use sx_e2e_client::editor::{
+    answer_dialog, blank, click_image, drag_image, fill_number, put_clipboard_image, resize, select_tool,
+    write_png,
+};
 use sx_e2e_client::harness::{trigger_job, wait_for, when_idle};
 use sx_e2e_client::parity::{Shot, capture, rust_dir};
 use sx_e2e_client::pipeline::wait_for_dialog;
@@ -865,19 +868,187 @@ fn open_drop_window(s: &mut Session) -> Result<Shot, String> {
 /// The effects window as `$TS` S-FX-01: a preset named Visual holding one Canvas effect, the effect selected so its options
 /// show, the preview rendered, the Add menu closed.
 fn open_effects_window(s: &mut Session) -> Result<Shot, String> {
-    use sx_e2e_client::effects::{open_tool_sized, press, set_presets, stored_effect, wait_id};
+    use sx_e2e_client::effects::{press, set_presets, stored_effect, wait_id, wait_preview};
     // 1. The stored preset the window opens on (the preset list is read when the window opens)
     set_presets(
         &mut s.client,
         json!([{ "Name": "Visual", "Effects": [stored_effect("Canvas")] }]),
     )?;
-    // 2. The window on its 720 x 480 sample; Canvas with margin 0 keeps the size
-    open_tool_sized(s, "720", "480")?;
+    // 2. The window on the built-in sample (the cube of the old picture), passed as a file so the tool's buttons show;
+    //    Canvas with margin 0 keeps its 720 x 480
+    let file = s.personal_folder.join("fx-cube.png");
+    let sample = sx_effects::create_sample_image().map_err(|e| e.to_string())?;
+    let color = image::ExtendedColorType::Rgba8;
+    image::save_buffer(&file, sample.data(), sample.width(), sample.height(), color)
+        .map_err(|e| e.to_string())?;
+    s.client.call(
+        "engine.execute",
+        json!({ "id": "effects.open", "params": { "file": file.to_string_lossy() } }),
+    )?;
+    wait_id(&mut s.client, "s-fx-01")?;
+    wait_preview(&mut s.client, "720", "480")?;
+    // The old window is 1180 x 760, wider than a portrait display would open it
+    resize(&mut s.client, "image-effects", 1180.0, 760.0)?;
     // 3. The Canvas row is selected, so its options are drawn beside the list
     wait_id(&mut s.client, "s-fx-effect-0")?;
     press(&mut s.client, "s-fx-effect-0")?;
     wait_drawn(s, "image-effects")?;
     Ok(Shot::window("image-effects"))
+}
+
+/// The editor on a white 400 x 300 picture at the design's window size, where the editor's dialog states start.
+fn editor_picture(s: &mut Session) -> Result<(), String> {
+    blank(s, 400, 300)?;
+    resize(&mut s.client, "editor", 1238.0, 640.0)
+}
+
+/// `$TS` S-ED-03: Start screen > New, a 1280 x 720 solid picture; the picture is the dialog.
+fn open_editor_new_image(s: &mut Session) -> Result<Shot, String> {
+    // 1. The start screen, then New
+    sx_e2e_client::editor::open_start(&mut s.client)?;
+    resize(&mut s.client, "editor", 1238.0, 640.0)?;
+    click_in(s, "editor", "editor-start-new")?;
+    wait_id(s, "editor", "s-ed-03")?;
+    // 2. The size and the solid background of the old picture
+    fill_number(&mut s.client, "editor-new-width", "1280")?;
+    fill_number(&mut s.client, "editor-new-height", "720")?;
+    click_in(s, "editor", "editor-new-solid")?;
+    wait_drawn(s, "editor")?;
+    Ok(Shot::element("editor", "s-ed-03"))
+}
+
+/// `$TS` S-ED-04: File > Exit on a changed picture; the picture is the confirmation.
+fn open_editor_exit_confirmation(s: &mut Session) -> Result<Shot, String> {
+    // 1. One rectangle makes the picture changed, so Exit asks first
+    editor_picture(s)?;
+    select_tool(&mut s.client, "Rectangle")?;
+    drag_image(&mut s.client, (60.0, 60.0), (220.0, 180.0))?;
+    // 2. File > Exit
+    click_in(s, "editor", "tb-File")?;
+    wait_id(s, "editor", "file-exit")?;
+    click_in(s, "editor", "file-exit")?;
+    wait_id(s, "editor", "s-ed-04")?;
+    wait_drawn(s, "editor")?;
+    Ok(Shot::element("editor", "s-ed-04"))
+}
+
+/// `$TS` S-ED-05: the Image tool picks a 100 x 50 file; the picture is the insert dialog.
+fn open_editor_insert_dialog(s: &mut Session) -> Result<Shot, String> {
+    // 1. The file the fake open dialog answers with
+    editor_picture(s)?;
+    let incoming = s.personal_folder.join("visual-inputs").join("incoming.png");
+    write_png(&incoming, 100, 50, [128, 128, 128, 255])?;
+    select_tool(&mut s.client, "Image")?;
+    answer_dialog(&mut s.client, "open", Some(&incoming))?;
+    // 2. A click on the picture asks for the file, then how to place it
+    click_image(&mut s.client, (50.0, 50.0))?;
+    wait_id(s, "editor", "s-ed-05")?;
+    wait_drawn(s, "editor")?;
+    Ok(Shot::element("editor", "s-ed-05"))
+}
+
+/// `$TS` S-ED-06: the Emoji tool's picker in its browse state.
+fn open_editor_emoji_picker(s: &mut Session) -> Result<Shot, String> {
+    editor_picture(s)?;
+    // The Emoji tool opens its picker on a click in the picture
+    select_tool(&mut s.client, "Emoji")?;
+    click_image(&mut s.client, (20.0, 20.0))?;
+    wait_id(s, "editor", "s-ed-06")?;
+    wait_drawn(s, "editor")?;
+    Ok(Shot::element("editor", "s-ed-06"))
+}
+
+/// `$TS` S-ED-07: the effects browser panel.
+fn open_editor_effects_panel(s: &mut Session) -> Result<Shot, String> {
+    editor_picture(s)?;
+    // The toolbar button opens the effects sidebar
+    click_in(s, "editor", "tb-ImageEffects")?;
+    wait_id(s, "editor", "s-ed-07")?;
+    wait_drawn(s, "editor")?;
+    Ok(Shot::element("editor", "s-ed-07"))
+}
+
+/// `$TS` S-ED-08: Customize toolbar; the picture is the dialog.
+fn open_editor_customize(s: &mut Session) -> Result<Shot, String> {
+    editor_picture(s)?;
+    // The editor core opens the dialog that customizes the toolbar
+    sx_e2e_client::editor::core(&mut s.client, json!({ "op": "customize" }))?;
+    wait_id(s, "editor", "s-ed-08")?;
+    wait_drawn(s, "editor")?;
+    Ok(Shot::element("editor", "s-ed-08"))
+}
+
+/// `$TS` S-FX-02: the packager dialog over the effects window of S-FX-01.
+fn open_effects_packager(s: &mut Session) -> Result<Shot, String> {
+    open_effects_window(s)?;
+    // The footer button opens the packager over the window
+    sx_e2e_client::effects::press(&mut s.client, "s-fx-package")?;
+    wait_id(s, "image-effects", "s-fx-02")?;
+    // The old picture shows the two paths shortened to the effects folder; the run's own temporary folder would put other text there
+    let fill = sx_e2e_client::editor::fill;
+    fill(
+        &mut s.client,
+        "image-effects",
+        "s-fx-pack-assets",
+        "…/ImageEffects/Visual",
+    )?;
+    fill(
+        &mut s.client,
+        "image-effects",
+        "s-fx-pack-output",
+        "…/ImageEffects/Visual.sxie",
+    )?;
+    // A click on the card's empty head takes the focus ring off the second field
+    sx_e2e_client::effects::press(&mut s.client, "s-fx-02")?;
+    wait_drawn(s, "image-effects")?;
+    Ok(Shot::element("image-effects", "s-fx-02"))
+}
+
+/// `$TS` S-FX-03: the confirmation to clear the effects of S-FX-01's preset.
+fn open_effects_clear_confirmation(s: &mut Session) -> Result<Shot, String> {
+    open_effects_window(s)?;
+    // Clearing the effects asks first
+    sx_e2e_client::effects::press(&mut s.client, "s-fx-effect-clear")?;
+    wait_id(s, "image-effects", "s-fx-03")?;
+    wait_drawn(s, "image-effects")?;
+    Ok(Shot::element("image-effects", "s-fx-03"))
+}
+
+/// `$TS` S-COM-07: a 120 x 80 grey picture in the editor, then the Print button: the print options.
+fn open_print_options(s: &mut Session) -> Result<Shot, String> {
+    let file = s.personal_folder.join("visual-inputs").join("print.png");
+    write_png(&file, 120, 80, [128, 128, 128, 255])?;
+    // A picture on the editor is what the Print button of its bottom bar prints
+    sx_e2e_client::editor::open_file(s, &file, 120, 80)?;
+    resize(&mut s.client, "editor", 1238.0, 640.0)?;
+    click_in(s, "editor", "bb-print")?;
+    wait_drawn(s, "print-options")?;
+    Ok(Shot::window("print-options"))
+}
+
+/// A grey 200 x 100 picture pinned from the clipboard, as the pin states start.
+fn pinned_picture(s: &mut Session) -> Result<(), String> {
+    put_clipboard_image(s, 200, 100)?;
+    trigger_job(&mut s.client, "pin.from_clipboard", json!({}))?;
+    sx_e2e_client::pin::wait_new_pin(&mut s.client, 0).map(|_| ())
+}
+
+/// `$TS` S-PIN-02: the pinned window at rest.
+fn open_pinned_window(s: &mut Session) -> Result<Shot, String> {
+    pinned_picture(s)?;
+    wait_drawn(s, "pin")?;
+    Ok(Shot::window("pin"))
+}
+
+/// `$TS` S-PIN-03: the options opened from the pinned window's hover toolbar.
+fn open_pin_options(s: &mut Session) -> Result<Shot, String> {
+    pinned_picture(s)?;
+    // The toolbar shows while the pointer is over the pin
+    sx_e2e_client::pin::hover(&mut s.client, sx_e2e_client::pin::centre(224, 124))?;
+    wait_id(s, "pin", "pin-options")?;
+    click_in(s, "pin", "pin-options")?;
+    wait_drawn(s, "pin-options")?;
+    Ok(Shot::window("pin-options"))
 }
 
 /// The editor opened without a picture (`$TS` S-ED-02): the start screen; the picture is the card `s-ed-02`.
@@ -1344,6 +1515,17 @@ states! {
     (s_fx_01, "s-fx-01", Plain, open_effects_window),
     (s_ed_02, "s-ed-02", Plain, open_editor_start_screen),
     (s_ed_07a, "s-ed-07a", Mock, open_editor_alpha_dialog),
+    (s_ed_03, "s-ed-03", Plain, open_editor_new_image),
+    (s_ed_04, "s-ed-04", Mock, open_editor_exit_confirmation),
+    (s_ed_05, "s-ed-05", Mock, open_editor_insert_dialog),
+    (s_ed_06, "s-ed-06", Mock, open_editor_emoji_picker),
+    (s_ed_07, "s-ed-07", Mock, open_editor_effects_panel),
+    (s_ed_08, "s-ed-08", Mock, open_editor_customize),
+    (s_fx_02, "s-fx-02", Plain, open_effects_packager),
+    (s_fx_03, "s-fx-03", Plain, open_effects_clear_confirmation),
+    (s_com_07, "s-com-07", Mock, open_print_options),
+    (s_pin_02, "s-pin-02", Mock, open_pinned_window),
+    (s_pin_03, "s-pin-03", Mock, open_pin_options),
     (s_new_03, "s-new-03", Plain, |s| {
         let shot = open_import_wizard(s)?;
         // The old picture is the 560 x 464 card of the wizard (`$TS` shows it inside the settings window)

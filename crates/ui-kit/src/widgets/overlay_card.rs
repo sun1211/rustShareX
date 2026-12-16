@@ -5,13 +5,14 @@
 //! functions, the `render_*` functions only draw.
 
 use super::dialog::{CardLook, DialogSpec, mark_shown, show_modal};
+use super::surfaces::classic_scroll;
 use super::{ButtonVariant, IconButtonSpec, icon_button};
 use crate::icons::Icon;
 use crate::theme::Theme;
 use crate::theme::generated::{H_MD, RADIUS_LG, RADIUS_MD, TILE};
 use egui::{
-    Align, Color32, Context, CornerRadius, Frame, Id, Layout, Margin, Pos2, Rect, ScrollArea, Sense, Ui,
-    UiBuilder, Vec2, accesskit,
+    Align, Color32, Context, CornerRadius, Frame, Id, Layout, Margin, Pos2, Rect, Sense, Ui, UiBuilder, Vec2,
+    accesskit,
 };
 
 /// The card's own border, outside its content.
@@ -126,10 +127,15 @@ pub(super) fn get_foot_height() -> f32 {
     BORDER + FOOT_PAD_Y + H_MD + FOOT_PAD_Y
 }
 
-/// The most height the body may take in a window `window` high: what the scrim leaves of it less the head, the footer (`foot`
-/// high, 0 for a card without one) and the card's border, but never less than [`BODY_MIN`].
+/// The share of the window a card may take (`.overlay-card { max-height: 90vh }`).
+const CARD_SHARE: f32 = 0.9;
+
+/// The most height the body may take in a window `window` high: what the card may take of it (90 %, and never more than the
+/// scrim leaves) less the head, the footer (`foot` high, 0 for a card without one) and the card's border, but never less than
+/// [`BODY_MIN`].
 fn get_body_max_height(window: f32, (head, foot): (f32, f32)) -> f32 {
-    (window - 2.0 * SCRIM_PAD - 2.0 * BORDER - head - foot).max(BODY_MIN)
+    let card = (window * CARD_SHARE).floor().min(window - 2.0 * SCRIM_PAD);
+    (card - 2.0 * BORDER - head - foot).max(BODY_MIN)
 }
 
 /// The fill and the glyph colour of the tile (`sharex-design.html:240-246`, `:366`).
@@ -205,9 +211,16 @@ fn measure_head_column(ui: &Ui, theme: &Theme, spec: &OverlayCardSpec<'_>, width
     })
 }
 
-/// The height of the head: the 18 px above, the taller of the tile's box and the text column, and the 6 px under.
+/// The height of the head: the 18 px above, the row of the tile and the text column, and the 6 px under.
 fn get_wrapped_head_height(column: f32) -> f32 {
-    HEAD_TOP + HEAD_ROW.max(column) + HEAD_BOTTOM
+    HEAD_TOP + get_head_row(column) + HEAD_BOTTOM
+}
+
+/// The height of the head's row: a text column as tall as the tile or taller sets it (`s-ed-05`: a one-line subtitle makes the
+/// column 44 px and the head 68); a title alone sits in the 45 px box the old pictures measure.
+fn get_head_row(column: f32) -> f32 {
+    // Only a column shorter than the tile leaves the measured box
+    if column >= TILE { column } else { HEAD_ROW }
 }
 
 /// Paints the head's tile, title and subtitle and, when asked for, the close button; true when the close button was pressed.
@@ -216,7 +229,7 @@ fn render_head(ui: &mut Ui, theme: &Theme, spec: &OverlayCardSpec<'_>, width: f3
     // The column of text sets the height; the tile, the column and the close button are centred on each other (`align-items: center`)
     let column = measure_head_column(ui, theme, spec, width);
     let (head, _) = ui.allocate_exact_size(Vec2::new(width, get_wrapped_head_height(column)), Sense::hover());
-    let middle = head.top() + HEAD_TOP + HEAD_ROW.max(column) / 2.0;
+    let middle = head.top() + HEAD_TOP + get_head_row(column) / 2.0;
     // The tile: 44 px, 20 px from the left
     let tile = Rect::from_center_size(
         Pos2::new(head.left() + SIDE + TILE / 2.0, middle),
@@ -279,22 +292,22 @@ fn render_close(ui: &mut Ui, theme: &Theme, spec: &OverlayCardSpec<'_>, tile: Re
     icon_button(&mut child, theme, &button).clicked()
 }
 
-/// The body: 20 px at the sides, 12 px above and 16 px under, 14 px between blocks; it scrolls when it is taller than `max`. A
+/// The body: 20 px at the sides, 12 px above and 16 px under, 14 px between blocks; it scrolls when it is taller than `max`, with
+/// the old windows' classic bar. A
 /// card's body shrinks to its content; a window's body (`fill`) takes the whole of `max`, so the footer sits on the window's bottom.
 pub(super) fn render_body<B>(
     ui: &mut Ui,
+    theme: &Theme,
     width: f32,
     (max, fill): (f32, bool),
     opened: bool,
     body: impl FnOnce(&mut Ui, bool) -> B,
 ) -> B {
     // The scroll area keeps the card inside the window; the frame pads the content and the content runs with the design's gap
-    ScrollArea::vertical()
-        .max_height(max)
+    classic_scroll(ui, theme, max, |area, ui| {
         // egui keeps a scrolling area at least 64 px high; a window's body must be able to shrink to its padding
-        .min_scrolled_height(0.0)
-        .auto_shrink([false, !fill])
-        .show(ui, |ui| {
+        let area = area.min_scrolled_height(0.0).auto_shrink([false, !fill]);
+        area.show(ui, |ui| {
             Frame::new()
                 .inner_margin(Margin {
                     left: SIDE as i8,
@@ -303,13 +316,15 @@ pub(super) fn render_body<B>(
                     bottom: BODY_BOTTOM,
                 })
                 .show(ui, |ui| {
-                    ui.set_width(width - 2.0 * SIDE);
+                    // The width the bar leaves, less the padding at both sides
+                    let room = ui.available_width().min(width - 2.0 * SIDE);
+                    ui.set_width(room);
                     ui.spacing_mut().item_spacing = Vec2::new(8.0, BODY_GAP);
                     body(ui, opened)
                 })
                 .inner
         })
-        .inner
+    })
 }
 
 /// The footer bar: the panel colour with a 1 px line along its top and rounded bottom corners; the buttons are laid out from
@@ -424,7 +439,7 @@ fn show_card<B, T>(
         // grow past it: the room is the whole card at its tallest
         ui.set_max_height(get_card_head_height(spec.head) + max + tail_height);
         let close = render_card_head(ui, theme, spec, width);
-        let body = render_body(ui, width, (max, false), opened, body);
+        let body = render_body(ui, theme, width, (max, false), opened, body);
         let foot = tail(ui, width, opened);
         (body, foot, close)
     });
@@ -451,13 +466,14 @@ mod tests {
         assert_eq!(get_foot_height(), 59.0);
     }
 
-    /// Covers: [LAY-HIST] The body of a tall overlay is capped: in a 700 px window the scrim's 2 x 20, the card's two borders,
-    /// the head and the footer leave 700 - 40 - 2 - 69 - 59 = 530 px; a tiny window still leaves 80.
+    /// Covers: [LAY-HIST] The body of a tall overlay is capped: in a 700 px window the card takes at most 90 % (`.overlay-card`
+    /// `max-height: 90vh`, 630 px), and its two borders, the head and the footer leave 630 - 2 - 69 - 59 = 500 px; a tiny
+    /// window still leaves 80.
     #[test]
     fn the_body_cap_follows_the_window_height() {
         assert_eq!(
             get_body_max_height(700.0, (get_head_height(), get_foot_height())),
-            530.0
+            500.0
         );
         assert_eq!(
             get_body_max_height(100.0, (get_head_height(), get_foot_height())),
@@ -466,7 +482,7 @@ mod tests {
         // Without a head the body gets its 68 px too
         assert_eq!(
             get_body_max_height(700.0, (get_card_head_height(false), get_foot_height())),
-            599.0
+            569.0
         );
     }
 

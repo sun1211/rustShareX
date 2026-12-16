@@ -83,7 +83,10 @@ impl WindowContent for PinStartupWindow {
             theme: cx.theme,
             i18n: cx.i18n,
         };
+        // The window lays out its own paddings on the app background, so the panel adds none
+        let page = egui::Frame::new().fill(look.theme.palette().bg_app);
         let actions = egui::CentralPanel::default()
+            .frame(page)
             .show(ui, |ui| render_startup(ui, &look, &view))
             .inner;
         // Each button of the frame
@@ -322,7 +325,10 @@ impl WindowContent for PinOptionsWindow {
             theme: cx.theme,
             i18n: cx.i18n,
         };
+        // The window lays out its own paddings on the app background, so the panel adds none
+        let page = egui::Frame::new().fill(look.theme.palette().bg_app);
         let action = egui::CentralPanel::default()
+            .frame(page)
             .show(ui, |ui| render_options(ui, &look, draft))
             .inner;
         // A pressed button

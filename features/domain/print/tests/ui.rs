@@ -312,3 +312,65 @@ fn preview_shows_one_page_and_prints() {
     click(&mut h2, "s-pp-close");
     assert!(h2.state().closed);
 }
+
+/// The options window at its real size: the harness keeps an 8 px margin round the drawn area, which is the 470 x 420 window.
+fn options_window_at_size(host: &PrintUiHost) -> Harness<'static, OptionsRig> {
+    // The old window's size, drawn twice so the layout settles
+    let mut h = options_window(host);
+    h.set_size(vec2(486.0, 436.0));
+    h.step();
+    h.step();
+    h
+}
+
+/// The rectangle of the widget with this id.
+fn rect_of<S>(h: &Harness<'_, S>, id: &str) -> egui::Rect {
+    h.get_by(|n| n.author_id() == Some(id)).rect()
+}
+
+/// Covers: [UI-S-09-05][S-COM-07] the old dialog: four checkboxes at a 32 px pitch under the margin, the small Preview button under
+/// them, and *Cancel*, *Print...* right-aligned in the footer band (`print-windows.tsx:69`)
+#[test]
+fn the_options_window_is_the_old_dialog() {
+    let (host, _rec) = make(true, PrintOptions::default(), None);
+    let h = options_window_at_size(&host);
+    // Everything is measured from the window's own corner, 8 px inside the harness
+    let at = |id: &str| rect_of(&h, id).translate(vec2(-8.0, -8.0));
+    let checks = ["s-pr-rotate", "s-pr-scale", "s-pr-enlarge", "s-pr-center"].map(at);
+    // One body gap (14) and one checkbox line (18) from each to the next, all on the body's left edge
+    for pair in checks.windows(2) {
+        assert!((pair[1].top() - pair[0].top() - 32.0).abs() <= 0.5, "{pair:?}");
+        assert!((pair[1].left() - pair[0].left()).abs() <= 0.5, "{pair:?}");
+    }
+    assert!((checks[0].left() - 20.0).abs() <= 1.0, "{:?}", checks[0]);
+    // The label column is 230 px wide and the 170 px field follows it after 16 px
+    let label = at("s-pr-margin-label");
+    let unit = at("s-pr-margin-unit");
+    assert!((label.left() - 20.0).abs() <= 1.0, "{label:?}");
+    assert!(
+        (unit.right() - (20.0 + 230.0 + 16.0 + 170.0 - 23.0)).abs() <= 2.0,
+        "{unit:?}"
+    );
+    // The Preview button is the small one, under the checkboxes
+    let preview = at("s-pr-preview");
+    assert!((preview.height() - 28.0).abs() <= 0.5, "{preview:?}");
+    assert!(preview.top() > checks[3].bottom());
+    // The footer band: Cancel then the primary button, ending 20 px from the right edge, 12 px above the window's bottom
+    let (cancel, print) = (at("s-pr-cancel"), at("s-pr-print"));
+    assert!(cancel.right() < print.left(), "{cancel:?} {print:?}");
+    assert!((470.0 - print.right() - 20.0).abs() <= 1.0, "{print:?}");
+    assert!((420.0 - print.bottom() - 12.0).abs() <= 1.0, "{print:?}");
+}
+
+/// Covers: [UI-S-09-09][S-COM-07] Escape is Cancel: the dialog closes and the session ends (`Dialog onCancel={close}`)
+#[test]
+fn escape_cancels_the_print_options() {
+    let (host, _rec) = make(true, PrintOptions::default(), None);
+    let mut h = options_window_at_size(&host);
+    // Escape answers Cancel: the window closes and the session ends
+    h.key_press(egui::Key::Escape);
+    h.step();
+    h.step();
+    assert_eq!(h.state().followup, Followup::Close);
+    assert!(host.service.session().is_none());
+}

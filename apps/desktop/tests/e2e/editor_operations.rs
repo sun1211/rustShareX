@@ -78,6 +78,21 @@ fn the_effects_button_opens_the_effects_browser() {
             json!({ "file": file.to_string_lossy() }),
         )?;
         wait_id(&mut s, "tb-ImageEffects")?;
+        // The window opens 1200 wide and a narrower screen then shrinks it, which slides the centred bar: wait until the
+        // button stays put before the press (Playwright's `click` waits for that by itself)
+        let place = |s: &mut Session| {
+            sx_e2e_client::editor::node(&mut s.client, "editor", "tb-ImageEffects")
+                .map(|n| n["bounds"].clone())
+        };
+        let mut last = place(&mut s);
+        wait_for(Duration::from_secs(15), "a button that stays put", || {
+            std::thread::sleep(Duration::from_millis(500));
+            let now = place(&mut s);
+            // The same place twice in a row: it has stopped moving
+            let still = now == last;
+            last = now;
+            still.then_some(())
+        })?;
         s.client.call(
             "ui.clickId",
             json!({ "id": "tb-ImageEffects", "viewport": "editor" }),

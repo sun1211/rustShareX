@@ -6,15 +6,18 @@ use crate::insert_image::InsertPlacement;
 use crate::option_bar::{Choice, Control, OptionValue};
 use crate::toolbar::{BarButton, BarKind, ToolbarAction, ToolbarEntry};
 use egui::{Color32, Context, Ui};
+use sx_contracts::message::MessageArg;
 use sx_editor_core::DraftRow;
 use sx_kernel::i18n::I18n;
+use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::widgets::{
-    ButtonVariant, ChoiceCell, ColorPanelSpec, IconButtonSpec, MenuEntry, MenuItem, MenuKind, OptionCard,
-    OverlayCardSpec, SelectOption, SelectSpec, SliderSpec, Swatch, TextFieldSpec, TextKind, TileTone,
-    ToggleKind, button, choice_grid, click_menu, color_panel, icon_button, option_cards, overlay_card,
-    separator, slider, text_field, toggle,
+    ButtonVariant, ColorPanelSpec, IconButtonSpec, LineSample, MenuEntry, MenuItem, MenuKind, OptionCard,
+    OverlayCardSpec, PickerLead, SelectOption, SelectSpec, SliderSpec, Swatch, TextFieldSpec, TextKind,
+    TileTone, button, capsule_separator, classic_scroll_rows, click_menu, color_panel, framed_picker_button,
+    icon_button_glyph, icon_tile_named, named_toggle, option_cards, overlay_card, overlay_card_plain,
+    picker_button, picture_button, slider, text_field,
 };
 use sx_ui_kit::widgets::{ToolbarDialogSpec, ToolbarLabels, ToolbarRow, toolbar_dialog};
 
@@ -42,8 +45,36 @@ fn text(draw: &BarDraw<'_>, key: &str, default: &str) -> String {
     draw.i18n.tr_or(key, default)
 }
 
+/// The height of a capsule bar's divider (`.capsule-bar .vsep`).
+const SEP_HEIGHT: f32 = 20.0;
+/// The space between the emoji picker's blocks (`.v.g12`) and between its search box and group list (`.h.g8`).
+const EMOJI_BLOCK_GAP: f32 = 12.0;
+/// The gap between the search box and the group list.
+const EMOJI_ROW_GAP: f32 = 8.0;
+/// The width of the group list (`Select width="md"`, old picture).
+const EMOJI_GROUP_W: f32 = 128.0;
+/// The side of a grid cell (`.emoji-cell`: 8 to a row of 488 px with 2 px gaps; the old picture's cells are 61.25 px apart).
+const EMOJI_SIDE: f32 = 59.25;
+/// The gap between the cells.
+const EMOJI_GAP: f32 = 2.0;
+/// The cells in a row (`repeat(8, 1fr)`).
+const EMOJI_COLUMNS: usize = 8;
+/// The most height of the grid (`maxHeight: 360`).
+const EMOJI_GRID_H: f32 = 360.0;
+/// The side of a tool button (`--sx-toolbar-button`) and of its glyph (`.btn.tool .ic`).
+const TOOL_SIDE: f32 = 36.0;
+/// The glyph of a tool button.
+const TOOL_GLYPH: f32 = 18.0;
+/// The size of the chevron after the File button.
+const CARET: f32 = 12.0;
+/// The gap between the tools of a capsule bar.
+const TOOL_GAP: f32 = 2.0;
+
 /// The main toolbar row.
 pub fn render_toolbar(ui: &mut Ui, draw: &BarDraw<'_>, out: &mut Vec<BarAction>) {
+    // The tools of `.capsule-bar` are 2 px apart on a 36 px row (set before the row is made, so it starts that high)
+    ui.spacing_mut().item_spacing.x = TOOL_GAP;
+    ui.spacing_mut().interact_size.y = TOOL_SIDE;
     ui.horizontal_wrapped(|ui| {
         // One button or divider per entry
         for entry in &draw.view.toolbar {
@@ -61,9 +92,9 @@ fn render_toolbar_entry(ui: &mut Ui, draw: &BarDraw<'_>, entry: &ToolbarEntry, o
     }
 }
 
-/// A vertical divider between groups.
+/// A vertical divider between groups: 1 x 20 px with 4 px at its sides (`.capsule-bar .vsep`).
 fn render_divider(ui: &mut Ui, draw: &BarDraw<'_>) {
-    separator(ui, draw.theme, "editor-toolbar-separator", true);
+    capsule_separator(ui, draw.theme, "editor-toolbar-separator", SEP_HEIGHT);
 }
 
 /// One icon button; the File button also owns the File menu.
@@ -82,11 +113,24 @@ fn render_toolbar_button(
         active: item.pressed,
         enabled: item.enabled,
     };
-    let response = icon_button(ui, draw.theme, &spec);
+    let response = icon_button_glyph(ui, draw.theme, &spec, (TOOL_SIDE, TOOL_GLYPH));
+    render_file_caret(ui, draw, item.action);
     // The File button opens the menu, the others report themselves
     render_file_menu(draw, &response, item.action, out);
     render_favorites_menu(draw, &response, item.action, out);
     push_if_clicked(&response, item.action, out);
+}
+
+/// The 12 px muted chevron right after the File button (`main-toolbar.tsx:89`); nothing after the other buttons.
+fn render_file_caret(ui: &mut Ui, draw: &BarDraw<'_>, action: ToolbarAction) {
+    // Only File opens a menu below it
+    if action != ToolbarAction::File {
+        return;
+    }
+    // The chevron sits against the button: the row's gap is taken back
+    ui.add_space(-TOOL_GAP);
+    let ink = draw.theme.palette().text_tertiary;
+    ui.add(Icon::ChevronDown.image(CARET).tint(ink));
 }
 
 /// Reports a click of a button that is not the File button.
@@ -165,9 +209,14 @@ fn menu_entry_of<'a>(id: &'a str, label: &'a str, divider: bool) -> MenuEntry<'a
 
 /// The options of the active tool, then the colour panel when one is open.
 pub fn render_options(ui: &mut Ui, draw: &BarDraw<'_>, out: &mut Vec<BarAction>) {
+    // The parts of `.opt-bar` are 4 px apart on a 32 px row
+    ui.spacing_mut().item_spacing.x = 4.0;
+    ui.spacing_mut().interact_size.y = OPTION_ROW;
     ui.horizontal_wrapped(|ui| {
+        render_tool_tile(ui, draw);
         // One control per option
         for control in &draw.view.options {
+            render_separator_before(ui, draw, control);
             render_control(ui, draw, control, out);
         }
     });
@@ -178,6 +227,30 @@ pub fn render_options(ui: &mut Ui, draw: &BarDraw<'_>, out: &mut Vec<BarAction>)
     // The open colour panel sits under the bar
     if let Some(panel) = &draw.view.panel {
         render_panel(ui, draw, panel, out);
+    }
+}
+
+/// The height of the option bar's parts.
+const OPTION_ROW: f32 = 36.0;
+
+/// The tile of the tool whose options show (`<span class="tile sm">`).
+fn render_tool_tile(ui: &mut Ui, draw: &BarDraw<'_>) {
+    let tile = icon_tile_named(ui, draw.theme, draw.view.options_icon, 32.0);
+    let name = text(draw, "editor-tool-options", "Tool options");
+    tile.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Image, true, &name));
+    a11y::annotate(ui.ctx(), &tile, "editor-tool-tile");
+}
+
+/// Whether a control is set apart from the ones before it: the shadow toggle.
+fn get_is_shadow(control: &Control) -> bool {
+    control.id() == "opt-shadow"
+}
+
+/// The divider before the shadow toggle; nothing before the other controls.
+fn render_separator_before(ui: &mut Ui, draw: &BarDraw<'_>, control: &Control) {
+    // The shadow toggle is the last control, after a divider
+    if get_is_shadow(control) {
+        capsule_separator(ui, draw.theme, "editor-options-separator", OPTION_ROW);
     }
 }
 
@@ -260,8 +333,8 @@ fn render_control(ui: &mut Ui, draw: &BarDraw<'_>, control: &Control, out: &mut 
             label,
             value,
             choices,
-            ..
-        } => render_choice_control(ui, draw, id, label, value, choices, out),
+            icon_only,
+        } => render_choice_control(ui, draw, (id, label), (value, choices, *icon_only), out),
         Control::Toggle { id, label, pressed } => render_toggle_control(ui, draw, id, label, *pressed, out),
         Control::Strength {
             id,
@@ -281,7 +354,7 @@ fn get_color(hex: &str) -> Color32 {
     })
 }
 
-/// A swatch that opens its panel.
+/// A swatch picker that opens its panel.
 fn render_color_control(
     ui: &mut Ui,
     draw: &BarDraw<'_>,
@@ -291,49 +364,70 @@ fn render_color_control(
     out: &mut Vec<BarAction>,
 ) {
     let name = text(draw, &format!("editor-opt-{id}"), label);
-    let swatch = [Swatch {
-        id,
-        label: &name,
-        color: get_color(hex),
-        selected: false,
-    }];
+    let lead = PickerLead::Swatch(get_color(hex));
     // The click opens or closes the panel
-    if sx_ui_kit::widgets::swatch_row(ui, draw.theme, &swatch).is_some() {
+    if picker_button(ui, draw.theme, (id, &name), lead, None).clicked() {
         out.push(BarAction::TogglePanel(id.to_owned()));
     }
 }
 
-/// A drop-down list.
+/// What a choice picker shows before its text: the dot of the thickness, the line of the style, a square for the corner, the
+/// alignment's glyph.
+fn get_lead<'a>(id: &str, value: &str) -> PickerLead<'a> {
+    // One lead per picker that has one (`options-bar.tsx` `lead`)
+    match (id, value) {
+        ("opt-thickness", _) => PickerLead::Dot,
+        ("opt-border-style", style) => PickerLead::Line(get_line_sample(style)),
+        ("opt-corner-radius", _) => PickerLead::Icon("square"),
+        ("opt-alignment", "Center") => PickerLead::Icon("align-center"),
+        ("opt-alignment", "Right") => PickerLead::Icon("align-right"),
+        ("opt-alignment", _) => PickerLead::Icon("align-left"),
+        _ => PickerLead::None,
+    }
+}
+
+/// The line sample of a border style.
+fn get_line_sample(style: &str) -> LineSample {
+    // The same rule as the old preview
+    match crate::option_bar::border_line_style(style) {
+        "dotted" => LineSample::Dotted,
+        "dashed" => LineSample::Dashed,
+        _ => LineSample::Solid,
+    }
+}
+
+/// The text of the chosen value; a value outside the list is shown as it is.
+fn get_choice_text<'a>(choices: &'a [Choice], value: &'a str) -> &'a str {
+    choices
+        .iter()
+        .find(|c| c.value == value)
+        .map_or(value, |c| c.text.as_str())
+}
+
+/// The text of a picker; none when its lead says it all (`iconOnly`).
+fn get_picker_text<'a>(icon_only: bool, choices: &'a [Choice], value: &'a str) -> Option<&'a str> {
+    (!icon_only).then(|| get_choice_text(choices, value))
+}
+
+/// A picker whose list opens on a click.
 fn render_choice_control(
     ui: &mut Ui,
     draw: &BarDraw<'_>,
-    id: &str,
-    label: &str,
-    value: &str,
-    choices: &[Choice],
+    (id, label): (&str, &str),
+    (value, choices, icon_only): (&str, &[Choice], bool),
     out: &mut Vec<BarAction>,
 ) {
     let name = text(draw, &format!("editor-opt-{id}"), label);
-    let options: Vec<SelectOption<'_>> = choices
+    let shown = get_picker_text(icon_only, choices, value);
+    let response = picker_button(ui, draw.theme, (id, &name), get_lead(id, value), shown);
+    let ids: Vec<String> = (0..choices.len()).map(|n| format!("{id}-opt-{n}")).collect();
+    let entries: Vec<MenuEntry<'_>> = choices
         .iter()
-        .map(|c| SelectOption {
-            label: &c.text,
-            enabled: true,
-        })
+        .zip(&ids)
+        .map(|(choice, row)| choice_entry(row, choice, value))
         .collect();
-    let spec = SelectSpec {
-        id,
-        label: &name,
-        options: &options,
-        placeholder: &name,
-        enabled: true,
-        width: 140.0,
-    };
-    let mut selected = choices.iter().position(|c| c.value == value);
-    let before = selected;
-    sx_ui_kit::widgets::select(ui, draw.theme, &spec, &mut selected);
-    // A different pick reports its canonical value
-    if let Some(index) = selected.filter(|i| Some(*i) != before) {
+    // A picked row reports its canonical value
+    if let Some(index) = click_menu(&response, draw.theme, &format!("{id}-menu"), &entries) {
         out.push(BarAction::Option(
             id.to_owned(),
             OptionValue::Text(choices[index].value.clone()),
@@ -341,7 +435,33 @@ fn render_choice_control(
     }
 }
 
-/// A switch button.
+/// A row of a picker's list, the chosen one marked.
+fn choice_entry<'a>(id: &'a str, choice: &'a Choice, value: &str) -> MenuEntry<'a> {
+    MenuEntry::Item(MenuItem {
+        id,
+        label: &choice.text,
+        icon: None,
+        shortcut: None,
+        kind: MenuKind::Radio(choice.value == value),
+        enabled: true,
+    })
+}
+
+/// The glyph of a toggle.
+fn get_toggle_icon(id: &str) -> &'static str {
+    // One glyph per toggle (`options-bar.tsx` `ToggleButton icon`)
+    match id {
+        "opt-bold" => "bold",
+        "opt-italic" => "italic",
+        "opt-underline" => "underline",
+        "opt-ellipse" => "circle",
+        "opt-freehand-arrow" => "move-up-right",
+        "opt-tail" => "message-circle",
+        _ => "square-dashed",
+    }
+}
+
+/// An icon button that is on or off.
 fn render_toggle_control(
     ui: &mut Ui,
     draw: &BarDraw<'_>,
@@ -350,25 +470,22 @@ fn render_toggle_control(
     pressed: bool,
     out: &mut Vec<BarAction>,
 ) {
+    // The old name carries the usage hint on a second line
     let name = text(draw, &format!("editor-opt-{id}"), label);
-    let mut on = pressed;
-    // Only the first line is the visible label; the rest (a usage hint) is the tooltip
-    let (shown, hint) = name.split_once('\n').unwrap_or((name.as_str(), ""));
-    let response = toggle(ui, draw.theme, id, shown, &mut on, ToggleKind::Switch, true);
-    // A hint becomes the hover text
-    let response = if hint.is_empty() {
-        response
-    } else {
-        response.on_hover_text(hint)
-    };
-    // A flip reports the new state
-    if on != pressed {
-        out.push(BarAction::Option(id.to_owned(), OptionValue::Flag(on)));
+    let response = named_toggle(ui, draw.theme, (id, &name), get_toggle_icon(id), pressed);
+    // A click flips the option
+    if response.clicked() {
+        out.push(BarAction::Option(id.to_owned(), OptionValue::Flag(!pressed)));
     }
     // The shadow toggle's right click opens its popup (the shadow colour, blur, opacity and offsets)
-    if id == "opt-shadow" && response.secondary_clicked() {
+    if get_opens_shadow(id, &response) {
         out.push(BarAction::ShadowPopup);
     }
+}
+
+/// A right click on the shadow toggle.
+fn get_opens_shadow(id: &str, response: &egui::Response) -> bool {
+    id == "opt-shadow" && response.secondary_clicked()
 }
 
 /// A slider with its value.
@@ -466,6 +583,9 @@ fn report_panel(
 
 /// The bottom bar: zoom and the action or task buttons.
 pub fn render_bottom(ui: &mut Ui, draw: &BarDraw<'_>, out: &mut Vec<BarAction>) {
+    // The same capsule bar as the toolbar
+    ui.spacing_mut().item_spacing.x = TOOL_GAP;
+    ui.spacing_mut().interact_size.y = TOOL_SIDE;
     ui.horizontal(|ui| {
         render_zoom(ui, draw, out);
         // One button per kind
@@ -475,32 +595,44 @@ pub fn render_bottom(ui: &mut Ui, draw: &BarDraw<'_>, out: &mut Vec<BarAction>) 
     });
 }
 
-/// The zoom dropdown.
+/// The zoom picker: the magnifier, the percent and the chevron, then the divider of `.capsule-bar`.
 fn render_zoom(ui: &mut Ui, draw: &BarDraw<'_>, out: &mut Vec<BarAction>) {
     let bottom = &draw.view.bottom;
-    let options: Vec<SelectOption<'_>> = bottom
+    let lead = PickerLead::Icon("zoom-in");
+    let response = framed_picker_button(
+        ui,
+        draw.theme,
+        ("bb-zoom", &bottom.zoom_tooltip),
+        lead,
+        Some(&bottom.zoom_text),
+    )
+    .on_hover_text(&bottom.zoom_tooltip);
+    let ids: Vec<String> = (0..bottom.options.len())
+        .map(|n| format!("bb-zoom-opt-{n}"))
+        .collect();
+    let entries: Vec<MenuEntry<'_>> = bottom
         .options
         .iter()
-        .map(|o| SelectOption {
-            label: &o.label,
-            enabled: true,
-        })
+        .zip(&ids)
+        .map(|(option, id)| zoom_entry(id, &option.label, option.value == bottom.zoom_value))
         .collect();
-    let spec = SelectSpec {
-        id: "bb-zoom",
-        label: &bottom.zoom_tooltip,
-        options: &options,
-        placeholder: &bottom.zoom_text,
-        enabled: true,
-        width: 110.0,
-    };
-    let mut selected = bottom.options.iter().position(|o| o.value == bottom.zoom_value);
-    let before = selected;
-    sx_ui_kit::widgets::select(ui, draw.theme, &spec, &mut selected);
-    // A different pick reports its value
-    if let Some(index) = selected.filter(|i| Some(*i) != before) {
+    // A picked row reports its value
+    if let Some(index) = click_menu(&response, draw.theme, "bb-zoom-menu", &entries) {
         out.push(BarAction::Zoom(bottom.options[index].value.clone()));
     }
+    capsule_separator(ui, draw.theme, "editor-bottom-separator", SEP_HEIGHT);
+}
+
+/// A row of the zoom list, the current one marked.
+fn zoom_entry<'a>(id: &'a str, label: &'a str, chosen: bool) -> MenuEntry<'a> {
+    MenuEntry::Item(MenuItem {
+        id,
+        label,
+        icon: None,
+        shortcut: None,
+        kind: MenuKind::Radio(chosen),
+        enabled: true,
+    })
 }
 
 /// An icon button of the action group, or a labelled button of the task group.
@@ -555,7 +687,7 @@ fn render_icon_bar_button(ui: &mut Ui, draw: &BarDraw<'_>, item: &BarButton) -> 
         active: false,
         enabled: item.enabled,
     };
-    icon_button(ui, draw.theme, &spec)
+    icon_button_glyph(ui, draw.theme, &spec, (TOOL_SIDE, TOOL_GLYPH))
 }
 
 /// The picker dialogs and the customisation dialog, whichever is open.
@@ -652,12 +784,26 @@ fn render_emoji(ctx: &Context, draw: &BarDraw<'_>, view: &EmojiView, out: &mut V
     }
 }
 
-/// The search box, the group list, the summary and the grid.
+/// The search box beside the group list, the summary and the grid, 12 px apart (`.v.g12`).
 fn render_emoji_body(ui: &mut Ui, draw: &BarDraw<'_>, view: &EmojiView, out: &mut Vec<BarAction>) {
-    render_emoji_search(ui, draw, view, out);
-    render_emoji_group(ui, draw, view, out);
-    ui.label(&view.summary);
+    ui.spacing_mut().item_spacing.y = EMOJI_BLOCK_GAP;
+    ui.horizontal(|ui| {
+        // `.h.g8`: the search box takes what the group list leaves
+        ui.spacing_mut().item_spacing.x = EMOJI_ROW_GAP;
+        render_emoji_search(ui, draw, view, out);
+        render_emoji_group(ui, draw, view, out);
+    });
+    render_emoji_summary(ui, draw, view);
     render_emoji_cells(ui, draw, view, out);
+}
+
+/// The summary line (`.small.muted`: 12 px on a 16 px line, secondary).
+fn render_emoji_summary(ui: &mut Ui, draw: &BarDraw<'_>, view: &EmojiView) {
+    let ink = draw.theme.palette().text_secondary;
+    let words = egui::RichText::new(&view.summary)
+        .size(12.0)
+        .line_height(Some(16.0));
+    ui.label(words.color(ink));
 }
 
 /// The footer: Cancel closes without inserting; true when it was pressed.
@@ -675,17 +821,23 @@ fn render_emoji_footer(ui: &mut Ui, draw: &BarDraw<'_>) -> bool {
     .clicked()
 }
 
-/// The search box.
+/// The search box; its placeholder says how many emojis there are.
 fn render_emoji_search(ui: &mut Ui, draw: &BarDraw<'_>, view: &EmojiView, out: &mut Vec<BarAction>) {
     let label = text(draw, "editor-emoji-search", "Search emojis");
+    let count = [("count", MessageArg::Int(view.count as i64))];
+    let hint = draw.i18n.tr_args(
+        "editor-emoji-search-placeholder",
+        &count,
+        Some("Search emojis... (1595)"),
+    );
     let spec = TextFieldSpec {
         id: "emoji-search",
         label: &label,
-        hint: &label,
+        hint: &hint,
         kind: TextKind::Single,
         invalid: false,
         enabled: true,
-        width: 520.0,
+        width: ui.available_width() - EMOJI_GROUP_W - EMOJI_ROW_GAP,
     };
     let mut query = view.query.clone();
     // A typed change reports the new text
@@ -711,7 +863,7 @@ fn render_emoji_group(ui: &mut Ui, draw: &BarDraw<'_>, view: &EmojiView, out: &m
         options: &options,
         placeholder: &label,
         enabled: true,
-        width: 240.0,
+        width: EMOJI_GROUP_W,
     };
     let mut selected = view.groups.iter().position(|g| *g == view.group);
     let before = selected;
@@ -732,28 +884,35 @@ fn render_emoji_cells(ui: &mut Ui, draw: &BarDraw<'_>, view: &EmojiView, out: &m
     }
 }
 
-/// The scrolling grid of cells.
+/// The scrolling grid of cells, 8 to a row and 360 px high at most; only the rows in view are laid out.
 fn render_emoji_grid(ui: &mut Ui, draw: &BarDraw<'_>, view: &EmojiView, out: &mut Vec<BarAction>) {
-    let cells: Vec<ChoiceCell<'_>> = view
-        .cells
-        .iter()
-        .map(|c| ChoiceCell {
-            id: &c.id,
-            label: &c.text,
-            selected: false,
-            enabled: true,
-        })
-        .collect();
-    // The picked cell reports its sequence
-    if let Some(index) = egui::ScrollArea::vertical()
-        .max_height(280.0)
-        .show(ui, |ui| choice_grid(ui, draw.theme, &cells, 8))
-        .inner
-    {
-        out.push(BarAction::EmojiPick(
-            view.cells[index].id.trim_start_matches("emoji-").to_owned(),
-        ));
-    }
+    // The rows are a cell gap apart, which `show_rows` adds to each row's height
+    ui.spacing_mut().item_spacing.y = EMOJI_GAP;
+    let rows = view.cells.len().div_ceil(EMOJI_COLUMNS);
+    classic_scroll_rows(ui, draw.theme, EMOJI_GRID_H, (EMOJI_SIDE, rows), |ui, range| {
+        // One row of cells per index in view
+        for row in range {
+            render_emoji_row(ui, draw, view, row, out);
+        }
+    });
+}
+
+/// One row of the grid: a pick reports the cell's sequence.
+fn render_emoji_row(ui: &mut Ui, draw: &BarDraw<'_>, view: &EmojiView, row: usize, out: &mut Vec<BarAction>) {
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = EMOJI_GAP;
+        // The cells of this row, in catalog order
+        for cell in view.cells.iter().skip(row * EMOJI_COLUMNS).take(EMOJI_COLUMNS) {
+            let uri = format!("bytes://{}.svg", cell.id);
+            let words = (cell.id.as_str(), cell.text.as_str(), cell.name.as_str());
+            // A click picks the emoji
+            if picture_button(ui, draw.theme, words, (&uri, cell.picture), EMOJI_SIDE).clicked() {
+                out.push(BarAction::EmojiPick(
+                    cell.id.trim_start_matches("emoji-").to_owned(),
+                ));
+            }
+        }
+    });
 }
 
 /// "No emojis match this search."
@@ -792,13 +951,10 @@ fn render_insert(ctx: &Context, draw: &BarDraw<'_>, view: &InsertView, out: &mut
         role: egui::accesskit::Role::Dialog,
         child_focus: false,
     };
-    let shown = overlay_card(
-        ctx,
-        draw.theme,
-        &spec,
-        |ui, _| render_insert_body(ui, draw, view, out),
-        |_, _| (),
-    );
+    // `Dialog` without a footer: the cards end the dialog
+    let shown = overlay_card_plain(ctx, draw.theme, &spec, |ui, _| {
+        render_insert_body(ui, draw, view, out);
+    });
     // The close button, Escape and a scrim press all close
     if shown.close || shown.cancelled {
         out.push(BarAction::InsertClose);
@@ -807,7 +963,9 @@ fn render_insert(ctx: &Context, draw: &BarDraw<'_>, view: &InsertView, out: &mut
 
 /// The size line and the three placement cards.
 fn render_insert_body(ui: &mut Ui, draw: &BarDraw<'_>, view: &InsertView, out: &mut Vec<BarAction>) {
-    ui.label(&view.size_text);
+    // The old rows are 12 px apart (`.v.g12`)
+    ui.spacing_mut().item_spacing.y = 12.0;
+    ui.label(get_size_job(draw.theme, &view.size_text));
     let cards: Vec<OptionCard<'_>> = view
         .rows
         .iter()
@@ -823,6 +981,29 @@ fn render_insert_body(ui: &mut Ui, draw: &BarDraw<'_>, view: &InsertView, out: &
     // A press on a card places the picture
     if let Some(index) = option_cards(ui, draw.theme, &cards, 3) {
         out.push(BarAction::Insert(view.rows[index].placement));
+    }
+}
+
+/// The size line in the small muted text, the "W x H" part bold (`<b>{width} x {height}</b>`).
+fn get_size_job(theme: &Theme, line: &str) -> egui::text::LayoutJob {
+    let ink = theme.palette().text_secondary;
+    let (from, to) = get_bold_span(line);
+    let mut job = egui::text::LayoutJob::default();
+    // The words before the numbers, the numbers, the unit after them
+    for (part, weight) in [(&line[..from], 400), (&line[from..to], 700), (&line[to..], 400)] {
+        let mut format = egui::TextFormat::simple(sx_ui_kit::fonts::font(12.0, weight), ink);
+        format.line_height = Some(16.0);
+        job.append(part, 0.0, format);
+    }
+    job
+}
+
+/// The byte range of the "W x H" part of the size line: from the first digit to the last one; empty without digits.
+fn get_bold_span(line: &str) -> (usize, usize) {
+    let is_digit = |c: char| c.is_ascii_digit();
+    match (line.find(is_digit), line.rfind(is_digit)) {
+        (Some(first), Some(last)) => (first, last + 1),
+        _ => (0, 0),
     }
 }
 

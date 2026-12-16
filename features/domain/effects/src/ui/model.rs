@@ -162,8 +162,8 @@ pub struct PackagerView {
     pub overwrite: bool,
     /// Catalog key and success flag of the message.
     pub message: Option<(&'static str, bool)>,
-    /// The package exists, so its folder can be opened.
-    pub created: bool,
+    /// The image effects folder is known, so it can be opened.
+    pub can_open_folder: bool,
 }
 
 /// Everything the window draws.
@@ -177,6 +177,8 @@ pub struct EffectsView {
     pub preset_name: String,
     /// The effects of the selected preset.
     pub effects: Vec<EffectRow>,
+    /// The selected effect's own name, empty when it has none.
+    pub effect_name: String,
     /// The add-effect menu.
     pub groups: Vec<MenuGroup>,
     /// Name of the selected effect, for the options title.
@@ -477,8 +479,20 @@ fn get_packager(session: &EffectsSession) -> Option<PackagerView> {
                 m == PackMessage::Result(crate::service::PackStatus::Created),
             )
         }),
-        created: form.message == Some(PackMessage::Result(crate::service::PackStatus::Created)),
+        can_open_folder: !form.effects_folder.is_empty(),
     })
+}
+
+/// The name the user gave the selected effect, empty without one.
+fn get_effect_name(session: &EffectsSession) -> String {
+    session
+        .presets
+        .presets
+        .get(session.presets.selected)
+        .zip(session.selected_effect)
+        .and_then(|(preset, index)| preset.effects.get(index))
+        .and_then(|entry| entry.name.clone())
+        .unwrap_or_default()
 }
 
 /// The view of a session.
@@ -521,6 +535,7 @@ pub fn build_view(session: &EffectsSession) -> EffectsView {
         preset_selected: selected,
         preset_name: session.preset_name().to_owned(),
         effects,
+        effect_name: get_effect_name(session),
         groups: get_groups(),
         options_name,
         params,

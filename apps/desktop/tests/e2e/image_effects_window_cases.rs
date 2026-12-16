@@ -6,9 +6,10 @@
 
 use serde_json::{Value, json};
 use std::time::Duration;
-use sx_e2e_client::editor::{fill, nodes_with, run_on_screen, text_of};
+use sx_e2e_client::editor::{fill, run_on_screen, text_of};
 use sx_e2e_client::effects::{
-    add_effect_scrolled, has_text, open_tool, press, set_presets, wait_id, wait_no_id, wait_preview,
+    add_effect_scrolled, has_text, open_tool, preset_names, press, select_preset, set_presets, wait_id,
+    wait_no_id, wait_preview,
 };
 use sx_e2e_client::harness::{screenshot_files, wait_for};
 use sx_e2e_client::pipeline::{configure_pipeline, start_capture};
@@ -16,18 +17,9 @@ use sx_e2e_client::pipeline::{configure_pipeline, start_capture};
 /// The app under test.
 const APP: &str = env!("CARGO_BIN_EXE_sharex-desktop");
 
-/// How many presets the window lists.
+/// How many presets the window offers (0 while the list cannot be read, so a wait keeps polling).
 fn preset_count(client: &mut sx_e2e_client::client::Client) -> usize {
-    nodes_with(client, "image-effects", "s-fx-preset-")
-        .iter()
-        .filter(|n| {
-            // Only the numbered rows are presets; the tools share the prefix
-            n["id"]
-                .as_str()
-                .and_then(|i| i.rsplit('-').next())
-                .is_some_and(|t| t.parse::<usize>().is_ok())
-        })
-        .count()
+    preset_names(client).map_or(0, |names| names.len())
 }
 
 /// Covers: [F-PIPE-07][F-FX-03][F-FX-04][F-FX-05][S-FX-01][S-FX-02] builds a preset, previews it, packages it to .sxie, imports it by drop, and applies it to a capture
@@ -78,7 +70,7 @@ fn builds_a_preset_previews_it_packages_it_to_sxie_imports_it_by_drop_and_applie
             (text_of(&mut s.client, "image-effects", "s-fx-preset-name") == "E2E").then_some(())
         })?;
         // 5. Select the first preset again so the capture uses the edited one
-        press(&mut s.client, &format!("s-fx-preset-{}", before - 1))?;
+        select_preset(&mut s.client, before - 1)?;
         wait_for(Duration::from_secs(10), "the edited preset", || {
             (text_of(&mut s.client, "image-effects", "s-fx-preset-name") == "E2E").then_some(())
         })?;

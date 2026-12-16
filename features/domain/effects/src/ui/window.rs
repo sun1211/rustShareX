@@ -2,7 +2,7 @@
 //! pause, draws, and turns what the session asks for into intents.
 
 use super::model::build_view;
-use super::render::{Draw, show_effects};
+use super::render::{Draw, get_window_title, show_effects};
 use crate::feature::EffectsWindowState;
 use crate::host::EffectsHost;
 use crate::session::{Action, EffectsSession, Outgoing};
@@ -293,6 +293,7 @@ impl WindowContent for EffectsWindow {
             return;
         };
         let view = build_view(session);
+        send_title(ui.ctx(), get_window_title(cx.i18n, &view));
         let draw = Draw {
             theme: cx.theme,
             i18n: cx.i18n,
@@ -312,4 +313,16 @@ impl WindowContent for EffectsWindow {
         // A new open request that this window has not shown yet
         (opens > self.seen_opens.get()).then_some(true)
     }
+}
+
+/// Sends the window title only when the OS window does not show it yet: every viewport command asks egui for another
+/// frame, so a title sent on every frame would keep the window from ever going idle.
+fn send_title(ctx: &egui::Context, title: String) {
+    // The title the OS window had when this pass began (also right after a window was reopened)
+    let shown = ctx.input(|i| i.viewport().title.clone());
+    // A window that already shows the title needs no command
+    if shown.as_deref() == Some(title.as_str()) {
+        return;
+    }
+    ctx.send_viewport_cmd(egui::ViewportCommand::Title(title));
 }

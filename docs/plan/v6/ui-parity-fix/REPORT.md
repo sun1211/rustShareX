@@ -1536,6 +1536,85 @@ Red run: `logs/S-08-red.txt` (9 failed, 22 passed; UI-S-08-11 was added later an
 
 **NOT VERIFIED**: hover and keyboard-selection look of the format rows by eye; Windows and Linux; 2x scale; full `cargo xtask ci` (run at the end).
 
+## S-09 · Editor, effects, viewer, pin, print (17 screens), with K-7 emoji
+
+**Result: NOT DONE.** The plan's "Done when" is all 17 ids `ok`. Measured (`logs/S-09-parity.txt`, both themes unless said):
+
+| Ids | Verdict | Why it is not `ok` |
+|---|---|---|
+| `s-com-07`, `s-ed-02`, `s-ed-03`, `s-ed-07a`, `s-ed-08`, `s-fx-02`, `s-fx-03`, `s-pin-01`, `s-pin-03` (9) | `ok` | |
+| `s-ed-07` | light `ok`, dark differs | the two lines of the group hint are read as one row (font rasteriser) |
+| `s-ed-01` | size ok, differs | only rows at rounded corners of the bars (no Electron row near); 100 % boundary recall and precision |
+| `s-ed-04` | size ok, differs | boundary share 81/83 %: the only differing segments are inside the title and message (text weight) |
+| `s-ed-05` | size ok, differs | row grouping of the three card texts; the pictures match by eye |
+| `s-ed-06` | size ok, differs | only the *Cancel* label (drawn heavier than the old one) |
+| `s-fx-01` | size ok, differs | 3 rows: footer (the two labels of D10 are another width) and the preview picture's edges (the old one is downscaled more smoothly) |
+| `s-pin-02` | **BLOCKED** | the Rust picture is black: the pin opens off screen on this Mac (F-15, report only; no code change by plan) |
+| `s-view-01` | **BLOCKED** | needs a 2560 × 1440 display; this Mac is 1080 × 1920. Command: `cargo test --profile e2e -p sharex-desktop --features e2e --test layout_parity -- s_view_01 --test-threads=1 && cargo xtask parity --ids s-view-01` |
+
+**Changed, by screen** (tests first where noted in "Red checks"):
+
+- Editor (`s-ed-01`): capsule tool bar with 36 px tools 2 px apart and the caret after *File*; option bar with icon controls; the picture re-centres when the canvas is resized and the user has not zoomed or panned. UI-S-09-08, -19, -20.
+- **Removed:** the Rust-only bottom status strip ("100 %", "400 × 300"), per D5. **The picture's size is no longer shown anywhere in the editor.** The test of the strip was replaced by UI-S-09-18.
+- Start screen (`s-ed-02`), New Image (`s-ed-03`), Exit confirmation (`s-ed-04`), Insert image (`s-ed-05`): old cards. UI-S-09-02, -03, -10, -11, -12, -21.
+- Effects sidebar (`s-ed-07`, `-07a`), customize dialog (`-08`). UI-S-09-04, -14. 90 Lucide SVGs added under `crates/ui-kit/assets/lucide/` for the names the effect catalog uses (UI-S-09-17).
+- **K-7 emoji (`s-ed-06`, D6):** Noto Emoji SVGs (googlefonts/noto-emoji `v2.047`, Apache 2.0; notice in `features/domain/editor/data/LICENSE-noto-emoji.txt`), 1595 pictures, `emoji-noto.tsv` 9.0 MB (about 2.2 MB compressed) built into the editor; `resvg` (already a workspace dependency) added to `sx-feature-editor`. UI-K-7-01, -02, UI-S-09-22.
+- **Bug fixed on the way:** a picked emoji drew nothing and ignored the clicked point. It is now a 160 px colour picture where the picture was clicked (UI-K-7-02).
+- Image effects window (`s-fx-01`): the old four columns (Presets with a list box and name field; Effects with *Refresh*, custom name, list and the commands under it; options with their labels, wrapping margin boxes; preview box with the size in its corner), footer unchanged. The render time moved from a badge to the window title, as the old one. New behaviour the old window has and Rust did not: naming an effect, a *Refresh* button. UI-S-09-23..26.
+- `s-fx-02`, `s-fx-03`: packager wording and layout, *Open effects folder*, title "Continue?". UI-S-09-01, -06, -07.
+- `s-pin-01`, `-03`, `s-com-07`: old layouts. UI-S-09-05, -09, -15, -16.
+- Kit changes that also affect other screens: overlay card body scrolls with the classic bar and is capped at `min(90 % of the window, window - 40)`; toggle labels wrap; a number field no longer loses typed text when another widget is clicked (UI-S-09-13); picker and bar looks.
+
+**Tests changed to match the spec (owner may veto any):**
+
+1. Kit `the_body_cap_follows_the_window_height`: 530 → 500 and 599 → 569 (`.overlay-card { max-height: 90vh }`).
+2. Kit `option_cards_follow_the_design_grid`: tile offset 16 → 17.
+3. Editor status-strip test replaced by UI-S-09-18 (strip removed).
+4. Effects `preset_commands_are_saved`, `dropped_package_becomes_a_preset` and four e2e files (`image_effects_window.rs`, `image_effects_window_cases.rs`, `image_effects_operations.rs`, `cov_d_image_effects.rs`): presets are a list box now, not rows; same expectations, read through the box.
+5. e2e `editor_start_and_dialogs`, New Image: the colour is typed in the colour panel, then the panel is closed by a press on the dialog's head before *OK*. The panel lies over *OK*, as the old panel does (`.color-panel { position: absolute; top: calc(100% + 6px) }`).
+6. e2e `image_effects_operations`, legacy package: **expected preview size changed** from 720 × 480 to the size the effects library computes for that package (742 × 742 here). The old line passed only by reading the previous preset's picture before the new render; the `$TS` test waits for the render and no error, no size (`image-effects-operations.test.ts:271`). Output: `DBG computed 742 x 742` / `DBG shown after 4 s 742 × 742`. Whether `$TS` renders this package at 742 × 742 too is NOT VERIFIED.
+7. e2e `cov_d_pin_options`: placements read "Bottom Right" / "Top Left" (the old app's wording, `cov-d-pin-options.test.ts:34-35`), not "Bottom right" / "Top left".
+8. `layout_parity` openers: `s-fx-01` opens on the built-in cube picture at 1180 × 760; `s-fx-02` types the two shortened paths the old picture shows.
+9. e2e `cov_d_pin_options`: the two colours are typed in the colour panel (the old control is a native colour input the old test fills).
+10. e2e `editor_operations`, Effects button: waits for the button to stop moving before the press.
+
+**Open, for the owner:**
+
+- D10 (still): old *Open image…* / *Load from clipboard* load a source picture; Rust *Open image* / *Copy to clipboard* hand the result away. Labels kept.
+- Old pressed *Begin group* in the customize dialog is nearly invisible (CSS `.btn.ghost` overrides `.btn.active`); Rust shows it filled. Keep, or copy the old?
+- Clicking the effects preview opens it in the viewer in the old app; Rust has no such action (not in the plan's step).
+- A transparent colour reads `#00000000` in Rust and `#00FFFFFF` in the old app (egui stores colours premultiplied), and its swatch has no checkerboard.
+
+**Tests failing first:** `logs/S-09-red-editor.txt` (three red runs before the editor changes); UI-S-09-23, -24 and -26 were run red before the effects layout code. Others were written with the code; the break-it checks below cover the main ones.
+
+**Break-it checks** (one change to the product code, run the named test, restore; all 7 went red):
+
+| Broken on purpose | Test that failed |
+|---|---|
+| emoji pictures turned gray | `the_grinning_face_cell_is_a_colour_picture` |
+| picked emoji gets no picture | `a_picked_emoji_is_a_picture_where_the_picture_was_clicked` |
+| no re-centre after a resize | `a_resized_canvas_recentres_an_untouched_view` |
+| render time left out of the title | `the_window_title_carries_the_preview_size_and_time` |
+| effect name not saved | `a_custom_name_is_saved_and_refresh_renders_again` |
+| margin boxes never wrap | `margin_boxes_wrap_onto_a_second_line` |
+| old confirmation title gone | `the_clear_confirmation_is_the_old_card` |
+
+**Real-app runs** (`cargo xtask e2e`; rows in `E2E-REPORT.md`). The first run of the affected suites found **5 failing cases**; each was diagnosed, then re-run green:
+
+| Case | Cause | Fix |
+|---|---|---|
+| New Image with a solid colour | colour panel lies over *OK* | test closes the panel first (test change 5) |
+| legacy effect package | test read the previous preset's preview | test change 6 |
+| pin options | wording; and `.fill()` on the colour button types nothing since `5b34bc08` (my S-04 work, case not re-run then) | test changes 7 and 9 |
+| empty option bar | **my bug:** the tool tile had the id `opt-tool`, the prefix of option controls | product: id is now `editor-tool-tile` |
+| Effects button | the window opens 1200 wide, this 1080-wide screen shrinks it, the centred bar moves 41 px under the click | test waits until the button stays put (test change 10) |
+
+Green after the fixes: `editor_operations` 2/2, `editor_tool_matrix` 11/11 (1 ignored), `cov_d_pin_options` 1/1, `editor_background` 2/2, `editor_tools` 1/1, `tools_screen_windows` 8/8, `image_effects_operations` 5/5.
+
+**Gates:** `cargo xtask comments`, `boundaries`, `layers`, `duplicates`, `contracts`, `settings-readers`, `deny`, `orig-check`, `budget` ok (`budget` missed once on `ascii_art` 0.34 ms, passed on the re-run at 0.23 ms); clippy `-D warnings` clean; unit/UI tests of the touched crates 940 passed, 0 failed. **Failing, older than this work:** `ui-rule` 1 (`tools-screen/src/ui/screen_render.rs:180`), `i18n` 7 unused `shell: dialog-trust-*` keys. 14 `ui-rule` findings from my earlier cards were fixed (separate commit). `trace --card UI-S-09` checks 0 ids (it does not know `UI-` ids).
+
+**NOT VERIFIED:** Windows and Linux; 2x scale; hover looks by eye; the editor at a width above 1080; emoji picker scrolling speed with 1595 pictures by hand; full `cargo xtask ci` and the full e2e run (after this commit).
+
 ## Final runs of this stretch (after K-1..K-6, S-01)
 
 **E2E, `cargo xtask e2e --suite layout_parity`** (`logs/final-e2e-layout-parity-01.txt`): `105 passed; 1 failed` in 602 s. The failure was mine: `every_opened_id_is_an_electron_state` said

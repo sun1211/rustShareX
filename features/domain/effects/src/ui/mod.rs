@@ -9,5 +9,5 @@ pub mod render;
 pub mod window;
 
 pub use model::{EffectsView, build_view};
-pub use render::{Draw, show_effects};
+pub use render::{Draw, get_window_title, show_effects};
 pub use window::EffectsWindow;

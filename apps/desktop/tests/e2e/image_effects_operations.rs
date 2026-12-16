@@ -159,18 +159,9 @@ fn the_add_menu_lists_the_51_legacy_effects_by_category_every_effect_command_del
     });
 }
 
-/// The names of the preset list, in order (each row is `s-fx-preset-<n>`).
+/// The names the preset list box offers, in order (empty while it cannot be read, so a wait keeps polling).
 fn preset_names(s: &mut Session) -> Vec<String> {
-    let mut rows: Vec<(usize, String)> = nodes_with(&mut s.client, "image-effects", "s-fx-preset-")
-        .into_iter()
-        .filter_map(|n| {
-            // Only the numbered rows are presets; the tools share the prefix
-            let index = n["id"].as_str()?.rsplit('-').next()?.parse::<usize>().ok()?;
-            Some((index, n["label"].as_str().unwrap_or_default().to_owned()))
-        })
-        .collect();
-    rows.sort();
-    rows.into_iter().map(|(_, name)| name).collect()
+    sx_e2e_client::effects::preset_names(&mut s.client).unwrap_or_default()
 }
 
 /// The presets the settings file holds.
@@ -224,7 +215,7 @@ fn new_rename_duplicate_move_up_down_and_remove_preset_the_list_is_saved_to_the_
             (preset_names(s)[start..] == tail).then_some(())
         })?;
         // 4. Choosing a preset from the list selects it: its row is the selected one
-        press(&mut s.client, &format!("s-fx-preset-{start}"))?;
+        sx_e2e_client::effects::select_preset(&mut s.client, start)?;
         wait_for(Duration::from_secs(10), "P1 selected", || {
             (text_of(&mut s.client, "image-effects", "s-fx-preset-name") == "P1").then_some(())
         })?;
@@ -457,7 +448,26 @@ fn a_package_with_every_legacy_effect_imports_previews_and_packages_back_with_th
         wait_for(Duration::from_secs(10), "51 effects", || {
             (effect_names(s).len() == 51).then_some(())
         })?;
-        wait_preview(&mut s.client, "720", "480")?;
+        // The preview renders the imported preset (`$TS` waits for the render and then for no error). The size awaited is the
+        // one the library gives for this package on the tool's picture, so the previous preset's picture does not pass
+        let imported = import_preset_package(&std::fs::read(&package).map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?
+            .preset;
+        let picture = image::open(s.personal_folder.join("fx-sample.png"))
+            .map_err(|e| e.to_string())?
+            .into_rgba8();
+        let (width, height) = picture.dimensions();
+        let picture =
+            sx_raster::RgbaImage::new(width, height, picture.into_raw()).map_err(|e| e.to_string())?;
+        let context = sx_effects::EffectContext::new(true);
+        let rendered = sx_effects::apply_preset(effect_catalog(), &imported, &picture, &context)
+            .map_err(|e| e.to_string())?
+            .image;
+        wait_preview(
+            &mut s.client,
+            &rendered.width().to_string(),
+            &rendered.height().to_string(),
+        )?;
         assert!(
             !ids(&mut s.client).iter().any(|i| i == "s-fx-preview-error"),
             "the preview has no error"

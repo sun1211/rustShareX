@@ -86,7 +86,7 @@ impl Rig {
         self.theme.apply(ui.ctx());
         sx_ui_kit::icons::install(ui.ctx());
         self.state.sync();
-        let view = build_view(&self.state, false, false, false, 1.0);
+        let view = build_view(&self.state, false, false, false);
         let bars = build_bars(&self.state, &self.chrome, false, false, &self.i18n);
         let draw = Draw {
             theme: &self.theme,

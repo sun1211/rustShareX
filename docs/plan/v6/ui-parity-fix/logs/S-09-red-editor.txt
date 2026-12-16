@@ -1,0 +1,53 @@
+     Running tests/bars_ui.rs (target/debug/build/sx-feature-editor/34cb197cf8195c6b/out/bars_ui-34cb197cf8195c6b)
+
+running 10 tests
+test bottom_bar_state_shows_zoom_and_actions ... ok
+--
+thread 'the_insert_dialog_is_the_old_one' (6190684) panicked at features/domain/editor/tests/bars_ui.rs:211:5:
+assertion `left == right` failed: [[290.0 218.0] - [910.0 583.0]]
+  left: (620.0, 365.0)
+ right: (620.0, 312.0)
+--
+test result: FAILED. 9 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+error: test failed, to rerun pass `-p sx-feature-editor --test bars_ui`
+     Running tests/start_ui.rs (target/debug/build/sx-feature-editor/909f5db99c7a8678/out/start_ui-909f5db99c7a8678)
+
+running 11 tests
+test recent_state_lists_files_and_reports_the_click ... ok
+--
+thread 'the_new_image_dialog_is_the_old_one' (6190706) panicked at features/domain/editor/tests/start_ui.rs:312:5:
+assertion `left == right` failed: [[290.0 182.0] - [710.0 518.0]]
+  left: (420.0, 336.0)
+ right: (420.0, 312.0)
+--
+thread 'a_zero_width_is_clamped_to_one' (6190700) panicked at features/domain/editor/tests/start_ui.rs:342:5:
+assertion `left == right` failed
+  left: "0"
+ right: "1"
+--
+thread 'the_solid_background_picks_its_colour_from_a_swatch_button' (6190707) panicked at features/domain/editor/tests/start_ui.rs:355:5:
+assertion `left == right` failed
+  left: TextInput
+ right: Button
+--
+test result: FAILED. 8 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+error: test failed, to rerun pass `-p sx-feature-editor --test start_ui`
+     Running tests/ui_states.rs (target/debug/build/sx-feature-editor/321b2d54e7c9d452/out/ui_states-321b2d54e7c9d452)
+
+running 7 tests
+test modifiers_are_translated_for_keys ... ok
+--
+thread 'the_exit_confirmation_is_the_old_one' (6190717) panicked at features/domain/editor/tests/ui_states.rs:224:5:
+assertion failed: h.query_all_by_label("Exit Confirmation").next().is_some()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+--
+test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+error: test failed, to rerun pass `-p sx-feature-editor --test ui_states`
+error: 3 targets failed:
+    `-p sx-feature-editor --test bars_ui`
+    `-p sx-feature-editor --test start_ui`
+    `-p sx-feature-editor --test ui_states`

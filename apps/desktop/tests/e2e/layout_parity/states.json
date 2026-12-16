@@ -84,8 +84,8 @@
     "id": "s-com-07",
     "kind": "print-options",
     "ts_open": "A 120x80 grey picture in the editor, then the Print button: print options.",
-    "capture": false,
-    "rust_open": "needs a picture in the editor then Print; opener not written"
+    "capture": true,
+    "rust_open": "`open_print_options`: a 120 x 80 grey picture in the editor, then Print"
   },
   {
     "id": "s-com-08",
@@ -194,36 +194,36 @@
     "id": "s-ed-03",
     "kind": "editor",
     "ts_open": "Start screen > New: the New image dialog, 1280x720 solid (element `s-ed-03`).",
-    "capture": false,
-    "rust_open": "an element of the editor window; needs the editor helpers (`editor.rs`, `effects.rs`) and element crops; opener not written"
+    "capture": true,
+    "rust_open": "`open_editor_new_image`: start screen > New, 1280 x 720 solid; element `s-ed-03`"
   },
   {
     "id": "s-ed-04",
     "kind": "editor",
     "ts_open": "File > Exit on a changed picture: the exit confirmation (element `s-ed-04`).",
-    "capture": false,
-    "rust_open": "an element of the editor window; needs the editor helpers (`editor.rs`, `effects.rs`) and element crops; opener not written"
+    "capture": true,
+    "rust_open": "`open_editor_exit_confirmation`: a rectangle, then File > Exit; element `s-ed-04`"
   },
   {
     "id": "s-ed-05",
     "kind": "editor",
     "ts_open": "Image tool picks a 100x50 file: the insert dialog (element `s-ed-05`).",
-    "capture": false,
-    "rust_open": "an element of the editor window; needs the editor helpers (`editor.rs`, `effects.rs`) and element crops; opener not written"
+    "capture": true,
+    "rust_open": "`open_editor_insert_dialog`: Image tool with the fake open dialog answering a 100 x 50 file; element `s-ed-05`"
   },
   {
     "id": "s-ed-06",
     "kind": "editor",
     "ts_open": "Emoji tool click: the emoji picker in browse state (element `s-ed-06`).",
-    "capture": false,
-    "rust_open": "an element of the editor window; needs the editor helpers (`editor.rs`, `effects.rs`) and element crops; opener not written"
+    "capture": true,
+    "rust_open": "`open_editor_emoji_picker`: Emoji tool, click on the picture; element `s-ed-06`"
   },
   {
     "id": "s-ed-07",
     "kind": "editor",
     "ts_open": "Effects toolbar button: the effect browser panel (element `effects-browser`).",
-    "capture": false,
-    "rust_open": "an element of the editor window; needs the editor helpers (`editor.rs`, `effects.rs`) and element crops; opener not written"
+    "capture": true,
+    "rust_open": "`open_editor_effects_panel`: the effects toolbar button; element `s-ed-07`"
   },
   {
     "id": "s-ed-07a",
@@ -236,8 +236,8 @@
     "id": "s-ed-08",
     "kind": "editor",
     "ts_open": "Task settings > Image editor > Customize toolbar: the toolbar customisation dialog.",
-    "capture": false,
-    "rust_open": "an element of the editor window; needs the editor helpers (`editor.rs`, `effects.rs`) and element crops; opener not written"
+    "capture": true,
+    "rust_open": "`open_editor_customize`: `editor.core` customize; element `s-ed-08`"
   },
   {
     "id": "s-fx-01",
@@ -251,15 +251,15 @@
     "id": "s-fx-02",
     "kind": "image-effects",
     "ts_open": "Package button: the packager dialog (element `s-fx-02`).",
-    "capture": false,
-    "rust_open": "needs the `Visual` preset with the Canvas effect (`effects.rs` helpers); opener not written"
+    "capture": true,
+    "rust_open": "`open_effects_packager`: the Package button over S-FX-01; element `s-fx-02`"
   },
   {
     "id": "s-fx-03",
     "kind": "image-effects",
     "ts_open": "Clear effects: the confirmation (element `s-fx-03`).",
-    "capture": false,
-    "rust_open": "needs the `Visual` preset with the Canvas effect (`effects.rs` helpers); opener not written"
+    "capture": true,
+    "rust_open": "`open_effects_clear_confirmation`: Clear over S-FX-01; element `s-fx-03`"
   },
   {
     "id": "s-hist-01",
@@ -337,15 +337,15 @@
     "id": "s-pin-02",
     "kind": "pin",
     "ts_open": "A grey 200x100 clipboard picture pinned (no hover toolbar).",
-    "capture": false,
-    "rust_open": "needs a pinned picture (`pin.rs` helpers); opener not written"
+    "capture": true,
+    "rust_open": "`open_pinned_window`: a clipboard picture pinned"
   },
   {
     "id": "s-pin-03",
     "kind": "pin-options",
     "ts_open": "Hover the pinned window, click Options: the pin options window.",
-    "capture": false,
-    "rust_open": "needs a pinned picture (`pin.rs` helpers); opener not written"
+    "capture": true,
+    "rust_open": "`open_pin_options`: hover the pin, click Options"
   },
   {
     "id": "s-pipe-01",

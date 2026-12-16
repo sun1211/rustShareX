@@ -58,7 +58,7 @@ impl Rig {
         self.theme.apply(ui.ctx());
         sx_ui_kit::icons::install(ui.ctx());
         self.state.sync();
-        let view = build_view(&self.state, false, false, self.exit_dialog, 1.0);
+        let view = build_view(&self.state, false, false, self.exit_dialog);
         let draw = Draw {
             theme: &self.theme,
             i18n: &self.i18n,
@@ -104,16 +104,14 @@ fn start_state_offers_a_new_image() {
     assert!(h.state().actions.contains(&Action::Start(StartAction::NewDialog)));
 }
 
-/// Covers: [F-ED-28][S-ED-01] a picture is loaded: the canvas, the zoom and the size show
+/// Covers: [F-ED-28][S-ED-01][UI-S-09-18] a picture is loaded: the canvas shows and the zoom is in the bottom bar; the old
+/// editor has no status strip under the canvas (`editor-view.tsx`, plan S-09 step 2, D5)
 #[test]
-fn picture_state_shows_the_canvas_zoom_and_size() {
+fn picture_state_shows_the_canvas_and_no_status_strip() {
     let h = harness(Rig::new(true));
     assert!(has(&h, "editor-canvas"));
     assert!(!has(&h, "editor-start-new"));
-    // 400x300 fits the view, so it is 100%
-    let status = h.get_by(|n| n.author_id() == Some("editor-status"));
-    let text = format!("{:?}", status.accesskit_node().label());
-    assert!(text.contains("100%") && text.contains("400 × 300"), "{text}");
+    assert!(!has(&h, "editor-status"));
 }
 
 /// Covers: [F-ED-28][S-ED-01] drawing: a drag with the rectangle tool adds one annotation and selects it
@@ -212,4 +210,38 @@ fn modifiers_are_translated_for_keys() {
             }
         }]
     );
+}
+
+/// Covers: [UI-S-09-02][F-ED-01][S-ED-04] the old Exit Confirmation: its title and message, *Cancel*, *No*, *Yes* from left to
+/// right, 480 x 194, and Escape is Cancel (`dialogs.tsx:205`)
+#[test]
+fn the_exit_confirmation_is_the_old_one() {
+    let mut rig = Rig::new(true);
+    rig.exit_dialog = true;
+    let mut h = harness(rig);
+    // The old title and question
+    assert!(h.query_all_by_label("Exit Confirmation").next().is_some());
+    assert!(
+        h.query_all_by_label(
+            "There are unsaved changes. Would you like to save the changes before closing the image editor?"
+        )
+        .next()
+        .is_some()
+    );
+    let rect = |h: &Harness<'_, Rig>, id: &str| h.get_by(|n| n.author_id() == Some(id)).rect();
+    // The card's size, the order of its buttons and Escape as Cancel
+    let card = rect(&h, "s-ed-04");
+    assert_eq!((card.width(), card.height()), (480.0, 194.0), "{card:?}");
+    let (cancel, no, yes) = (
+        rect(&h, "editor-exit-cancel"),
+        rect(&h, "editor-exit-no"),
+        rect(&h, "editor-exit-yes"),
+    );
+    assert!(
+        cancel.right() < no.left() && no.right() < yes.left(),
+        "{cancel:?} {no:?} {yes:?}"
+    );
+    h.key_press(egui::Key::Escape);
+    h.run();
+    assert!(h.state().actions.contains(&Action::Exit(ExitAnswer::Cancel)));
 }

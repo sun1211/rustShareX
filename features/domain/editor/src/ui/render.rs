@@ -11,7 +11,7 @@ use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::widgets::{
     ButtonVariant, ConfirmButton, ConfirmSpec, ImageCanvasSpec, MenuEntry as KitEntry, MenuItem, MenuKind,
-    TileTone, confirm_dialog, context_menu, floating_bar, image_canvas, status_bar,
+    TileTone, confirm_dialog, context_menu, floating_bar, image_canvas,
 };
 
 /// Gap between the canvas edge and a floating bar.
@@ -83,9 +83,8 @@ fn render_start(ui: &mut Ui, draw: &Draw<'_>, frame: &mut Frame) {
     super::start_render::render_start_screen(ui, draw, &draw.view.start, frame);
 }
 
-/// S-ED-01: the canvas with floating bars over a status bar.
+/// S-ED-01: the canvas with floating bars.
 fn render_editor(ui: &mut Ui, draw: &Draw<'_>, frame: &mut Frame) {
-    egui::Panel::bottom("editor-status").show(ui, |ui| render_status(ui, draw));
     // The side panels take their space before the canvas fills the rest
     render_side_panels(ui, draw, frame);
     render_canvas(ui, draw, frame);
@@ -140,16 +139,6 @@ fn render_bars(ui: &mut Ui, draw: &Draw<'_>, bars: &BarsView, canvas: Rect, fram
         render_bottom(ui, &bar, &mut frame.bar_actions);
     });
     render_dialogs(ui.ctx(), &bar, &mut frame.bar_actions);
-}
-
-/// The zoom and the picture size.
-fn render_status(ui: &mut Ui, draw: &Draw<'_>) {
-    status_bar(
-        ui,
-        draw.theme,
-        "editor-status",
-        &[&draw.view.zoom_text, &draw.view.size_text],
-    );
 }
 
 /// The picture with its handles, and the context menu on it.

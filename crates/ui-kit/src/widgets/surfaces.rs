@@ -53,13 +53,55 @@ pub fn icon_button_glyph(
     spec: &IconButtonSpec<'_>,
     (side, glyph): (f32, f32),
 ) -> Response {
-    let (rect, response) = ui.allocate_exact_size(Vec2::splat(side), look::get_sense(spec.enabled));
-    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Button, spec.enabled, spec.label));
+    let image = Some(spec.icon.image(glyph));
+    let response = paint_icon_button(ui, theme, spec_look(spec), spec.label, (side, glyph), image);
+    a11y::annotate(ui.ctx(), &response, spec.id);
+    response.on_hover_text(logic::tooltip_text(spec.label, spec.shortcut))
+}
+
+/// A toolbar toggle (`.btn.tool`: 36 px, an 18 px glyph) whose glyph is named ([`crate::icons::named_icon`]); `label` is the accessible name and the
+/// tooltip (`.btn.toolbar.active`, the option bar's bold, italic, shadow ...).
+pub fn named_toggle(
+    ui: &mut Ui,
+    theme: &Theme,
+    (id, label): (&str, &str),
+    icon: &str,
+    pressed: bool,
+) -> Response {
+    let image = crate::icons::named_icon(icon, TOGGLE_GLYPH);
+    // `.btn.tool`: a toolbar look, pressed while on
+    let look = (ButtonVariant::Toolbar, pressed, true);
+    let response = paint_icon_button(ui, theme, look, label, (TOGGLE_SIDE, TOGGLE_GLYPH), image);
+    a11y::annotate(ui.ctx(), &response, id);
+    response.on_hover_text(label)
+}
+
+/// The side of a [`named_toggle`] (`--sx-toolbar-button`).
+const TOGGLE_SIDE: f32 = 36.0;
+/// Its glyph (`.btn.tool .ic`).
+const TOGGLE_GLYPH: f32 = 18.0;
+
+/// The look of an icon button: its variant, whether it is pressed and whether it reacts.
+fn spec_look(spec: &IconButtonSpec<'_>) -> (ButtonVariant, bool, bool) {
+    (spec.variant, spec.active, spec.enabled)
+}
+
+/// The square of an icon button with its glyph, if it has one.
+fn paint_icon_button(
+    ui: &mut Ui,
+    theme: &Theme,
+    (variant, active, enabled): (ButtonVariant, bool, bool),
+    label: &str,
+    (side, glyph): (f32, f32),
+    image: Option<egui::Image<'static>>,
+) -> Response {
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(side), look::get_sense(enabled));
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Button, enabled, label));
     let look = look::get_button_look(
         theme,
-        spec.variant,
-        spec.active,
-        look::get_button_interaction(&response, spec.enabled),
+        variant,
+        active,
+        look::get_button_interaction(&response, enabled),
     );
     // Background, glyph centred, focus ring
     ui.painter().rect(
@@ -70,15 +112,17 @@ pub fn icon_button_glyph(
         StrokeKind::Inside,
     );
     let glyph_rect = Rect::from_center_size(rect.center(), Vec2::splat(glyph));
-    spec.icon.image(glyph).tint(look.text).paint_at(ui, glyph_rect);
+    // A name neither icon set has leaves the button empty
+    if let Some(image) = image {
+        image.tint(look.text).paint_at(ui, glyph_rect);
+    }
     ui.painter().rect_stroke(
         rect.expand(2.0),
         look::get_radius(),
         look.focus,
         StrokeKind::Outside,
     );
-    a11y::annotate(ui.ctx(), &response, spec.id);
-    response.on_hover_text(logic::tooltip_text(spec.label, spec.shortcut))
+    response
 }
 
 /// Draws one radio button with its label.
@@ -97,17 +141,57 @@ pub fn radio_sized(
     enabled: bool,
     height: f32,
 ) -> Response {
-    // Width is the 16pt ring, a gap and the label
+    // The label stays on one line
     let galley = ui
         .painter()
         .layout_no_wrap(label.to_owned(), get_label_font(), Color32::PLACEHOLDER);
     let size = Vec2::new(16.0 + SPACE_10 + galley.size().x, height);
+    radio_laid(ui, theme, (id, label), (selected, enabled), (size, galley))
+}
+
+/// The line height of a radio's label (`.radio { line-height: 18px }`).
+const RADIO_LINE: f32 = 18.0;
+
+/// A radio whose label wraps in `label_width` points (`.radio { align-items: flex-start }`): the ring sits on the first line and
+/// the row is as tall as the label.
+pub fn radio_wrapped(
+    ui: &mut Ui,
+    theme: &Theme,
+    id: &str,
+    label: &str,
+    selected: bool,
+    label_width: f32,
+) -> Response {
+    let mut job = egui::text::LayoutJob::simple(
+        label.to_owned(),
+        get_label_font(),
+        Color32::PLACEHOLDER,
+        label_width,
+    );
+    // One section holds the whole label
+    job.sections
+        .iter_mut()
+        .for_each(|s| s.format.line_height = Some(RADIO_LINE));
+    let galley = ui.painter().layout_job(job);
+    let size = Vec2::new(16.0 + SPACE_10 + label_width, galley.size().y.max(RADIO_LINE));
+    radio_laid(ui, theme, (id, label), (selected, true), (size, galley))
+}
+
+/// Draws the ring, the dot and the laid-out label in a box of `size`.
+fn radio_laid(
+    ui: &mut Ui,
+    theme: &Theme,
+    (id, label): (&str, &str),
+    (selected, enabled): (bool, bool),
+    (size, galley): (Vec2, std::sync::Arc<egui::Galley>),
+) -> Response {
     let (rect, response) = ui.allocate_exact_size(size, look::get_sense(enabled));
     response.widget_info(|| WidgetInfo::selected(accesskit::Role::RadioButton, enabled, selected, label));
     let interaction = look::get_interaction(&response, enabled);
     let (ring, dot) = look::get_radio_look(theme, selected, interaction);
-    // Ring, inner dot, label, focus ring
-    let centre = Pos2::new(rect.left() + 8.0, rect.center().y);
+    // The ring sits in the middle of the first line: the whole row when the label is one line
+    let first = get_first_line_middle(rect, galley.size().y);
+    let centre = Pos2::new(rect.left() + 8.0, first);
     let painter = ui.painter();
     // `.radio .box`: 16 px, a 1.5 px ring inside the edge, the control fill; `.radio.on .box::after` is an 8 px dot
     painter.circle(centre, 7.25, theme.palette().control_bg, Stroke::new(1.5, ring));
@@ -123,6 +207,16 @@ pub fn radio_sized(
     );
     a11y::annotate(ui.ctx(), &response, id);
     response
+}
+
+/// The middle of the first line of a label `text_height` tall centred in `rect`.
+fn get_first_line_middle(rect: Rect, text_height: f32) -> f32 {
+    // A one-line label is centred in the row; a wrapped one has its first line at the top
+    if text_height <= RADIO_LINE {
+        rect.center().y
+    } else {
+        rect.top() + RADIO_LINE / 2.0
+    }
 }
 
 /// One option of a radio group.
@@ -198,6 +292,23 @@ pub fn separator(ui: &mut Ui, theme: &Theme, id: &str, vertical: bool) -> Respon
     response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Splitter, true, "Separator"));
     ui.painter().rect_filled(rect, 0.0, theme.palette().separator);
     a11y::annotate(ui.ctx(), &response, id);
+    response
+}
+
+/// The space at each side of a floating bar's divider (`.vsep { margin: 0 4px }`).
+const CAPSULE_SEP_SIDE: f32 = 4.0;
+
+/// The divider between the groups of a floating bar: 1 px wide and `height` high with 4 px at its sides, on the row's middle
+/// (20 px in the capsule bars, the whole 32 px row in the option bar).
+pub fn capsule_separator(ui: &mut Ui, theme: &Theme, id: &str, height: f32) -> Response {
+    // The same space on both sides of the line (`.vsep { margin: 6px 4px }`)
+    ui.add_space(CAPSULE_SEP_SIDE);
+    let size = Vec2::new(1.0, height);
+    let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Splitter, true, "Separator"));
+    ui.painter().rect_filled(rect, 0.0, theme.palette().separator);
+    a11y::annotate(ui.ctx(), &response, id);
+    ui.add_space(CAPSULE_SEP_SIDE);
     response
 }
 
@@ -554,6 +665,61 @@ pub fn classic_scroll_area<R>(
     max_height: f32,
     add_contents: impl FnOnce(&mut Ui) -> R,
 ) -> R {
+    classic_scroll(ui, theme, max_height, |area, ui| area.show(ui, add_contents))
+}
+
+/// [`classic_scroll_area`] over `rows` equal rows of `row_height` that only lays out the rows in view (a long grid: the emoji
+/// picker). `add_rows` draws the rows of the range it is given.
+pub fn classic_scroll_rows<R>(
+    ui: &mut Ui,
+    theme: &Theme,
+    max_height: f32,
+    (row_height, rows): (f32, usize),
+    add_rows: impl FnOnce(&mut Ui, std::ops::Range<usize>) -> R,
+) -> R {
+    classic_scroll(ui, theme, max_height, |area, ui| {
+        // The rows keep their height inside a scrolling body: that body scrolls, the grid does not shrink to its viewport
+        let area = area.min_scrolled_height(max_height);
+        area.show_rows(ui, row_height, rows, add_rows)
+    })
+}
+
+/// Fills the track of a [`classic_scroll`] bar right of the viewport `inner`, with the line at each of its sides.
+fn paint_classic_track(
+    ui: &Ui,
+    slot: egui::layers::ShapeIdx,
+    inner: Rect,
+    (track, line_left, line_right): (u8, u8, u8),
+) {
+    let rect = Rect::from_min_size(
+        Pos2::new(inner.right(), inner.top()),
+        Vec2::new(15.0, inner.height()),
+    );
+    // The track, then the line at each of its sides
+    let line = |x: f32, grey: u8| {
+        egui::Shape::rect_filled(
+            Rect::from_min_size(Pos2::new(x, rect.top()), Vec2::new(1.0, rect.height())),
+            0.0,
+            Color32::from_gray(grey),
+        )
+    };
+    ui.painter().set(
+        slot,
+        egui::Shape::Vec(vec![
+            egui::Shape::rect_filled(rect, 0.0, Color32::from_gray(track)),
+            line(rect.left(), line_left),
+            line(rect.right() - 1.0, line_right),
+        ]),
+    );
+}
+
+/// The classic bar around whatever `run` shows in the scroll area it is given.
+pub(super) fn classic_scroll<R>(
+    ui: &mut Ui,
+    theme: &Theme,
+    max_height: f32,
+    run: impl FnOnce(egui::ScrollArea, &mut Ui) -> egui::scroll_area::ScrollAreaOutput<R>,
+) -> R {
     // Chromium's two palettes: the track, the handle and the handle under the pointer and while dragged
     let (track, handle, hover, drag) = match theme.mode {
         crate::theme::Mode::Dark => (45, 107, 125, 166),
@@ -587,35 +753,16 @@ pub fn classic_scroll_area<R>(
             visuals.widgets.inactive.corner_radius = egui::CornerRadius::same(3);
             visuals.widgets.hovered.corner_radius = egui::CornerRadius::same(3);
             visuals.widgets.active.corner_radius = egui::CornerRadius::same(3);
-            egui::ScrollArea::vertical()
+            let area = egui::ScrollArea::vertical()
                 // The viewport spans the width, so the bar sits at the area's right edge
                 .auto_shrink([false, true])
-                .max_height(max_height)
-                .show(ui, add_contents)
+                .max_height(max_height);
+            run(area, ui)
         })
         .inner;
     // Only an overflowing area has a bar; its track is the 15 px right of the viewport
     if output.content_size.y > output.inner_rect.height() {
-        let rect = Rect::from_min_size(
-            Pos2::new(output.inner_rect.right(), output.inner_rect.top()),
-            Vec2::new(15.0, output.inner_rect.height()),
-        );
-        // The track, then the line at each of its sides
-        let line = |x: f32, grey: u8| {
-            egui::Shape::rect_filled(
-                Rect::from_min_size(Pos2::new(x, rect.top()), Vec2::new(1.0, rect.height())),
-                0.0,
-                Color32::from_gray(grey),
-            )
-        };
-        ui.painter().set(
-            slot,
-            egui::Shape::Vec(vec![
-                egui::Shape::rect_filled(rect, 0.0, Color32::from_gray(track)),
-                line(rect.left(), line_left),
-                line(rect.right() - 1.0, line_right),
-            ]),
-        );
+        paint_classic_track(ui, slot, output.inner_rect, (track, line_left, line_right));
     }
     output.inner
 }
@@ -840,14 +987,26 @@ const SMALL_TILE: f32 = 32.0;
 
 /// A rounded square of the accent tint with an accent glyph (`.tile`: window headings, the head of a popup); `size` is 44 or 32.
 pub fn icon_tile(ui: &mut Ui, theme: &Theme, icon: Icon, size: f32) -> Response {
+    let (_, glyph_size) = get_tile_metrics(size);
+    paint_tile(ui, theme, Some(icon.image(glyph_size)), size)
+}
+
+/// An [`icon_tile`] whose glyph is named ([`crate::icons::named_icon`]); an unknown name leaves the tile empty.
+pub fn icon_tile_named(ui: &mut Ui, theme: &Theme, name: &str, size: f32) -> Response {
+    let (_, glyph_size) = get_tile_metrics(size);
+    paint_tile(ui, theme, crate::icons::named_icon(name, glyph_size), size)
+}
+
+/// The tinted square with its glyph, if it has one, centred in the accent colour.
+fn paint_tile(ui: &mut Ui, theme: &Theme, image: Option<egui::Image<'static>>, size: f32) -> Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
-    // Tinted square, glyph centred in the accent colour
     let (radius, glyph_size) = get_tile_metrics(size);
     ui.painter().rect_filled(rect, radius, theme.accent.subtle);
     let glyph = Rect::from_center_size(rect.center(), Vec2::splat(glyph_size));
-    icon.image(glyph_size)
-        .tint(theme.accent.start)
-        .paint_at(ui, glyph);
+    // Nothing is drawn for a glyph that is not bundled
+    if let Some(image) = image {
+        image.tint(theme.accent.start).paint_at(ui, glyph);
+    }
     response
 }
 
@@ -1094,7 +1253,7 @@ pub fn floating_bar(
             .sizing_pass()
             .invisible(),
     );
-    let width = bar_frame(theme)
+    let width = capsule_frame(theme)
         .show(&mut measure, &mut add_contents)
         .response
         .rect
@@ -1103,17 +1262,7 @@ pub fn floating_bar(
     let left = anchor.x - width / 2.0;
     let area = Rect::from_min_size(Pos2::new(left, anchor.y), area.size());
     ui.scope_builder(UiBuilder::new().max_rect(area), |ui| {
-        bar_frame(theme).show(ui, &mut add_contents).response.rect
+        capsule_frame(theme).show(ui, &mut add_contents).response.rect
     })
     .inner
-}
-
-/// The rounded elevated frame of a floating bar.
-fn bar_frame(theme: &Theme) -> egui::Frame {
-    let palette = theme.palette();
-    egui::Frame::new()
-        .fill(palette.bg_elevated)
-        .stroke(Stroke::new(1.0, palette.border_strong))
-        .corner_radius(RADIUS_LG)
-        .inner_margin(SPACE_6)
 }

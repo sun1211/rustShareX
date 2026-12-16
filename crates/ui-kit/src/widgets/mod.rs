@@ -45,10 +45,12 @@ mod toolbar_dialog;
 
 pub use buttons::{
     BigButtonSpec, ButtonSpec, ChoiceSpec, KeysSpec, big_button, button_ex, button_trailing, button_wide,
-    choice_button, keys_button, measure_button_ex, menu_button,
+    choice_button, effect_row, keys_button, measure_button_ex, menu_button,
 };
 pub use canvas::{CHECKER_CELL, ImageCanvasOut, ImageCanvasSpec, checker_cells, image_canvas};
-pub use card_action::{CardActionSpec, card_action, card_heading, card_heading_action, hint_label};
+pub use card_action::{
+    CardActionSpec, caption_label, card_action, card_heading, card_heading_action, hint_label,
+};
 pub use collections::{
     ListBoxOut, ListItem, ListRow, MenuEntry, MenuItem, MenuKind, SettingsNavSpec, TabSpec, ToolbarItem,
     button_tree, context_menu, flush_list_box, inset_list_box, inset_list_frame, list_box, list_box_opening,
@@ -61,25 +63,27 @@ pub use dialog_window::{
 };
 pub use fields::{
     AutoCompleteSpec, ColorInputSpec, NumberFieldSpec, SelectOption, SelectSpec, SliderSpec, TextAreaSpec,
-    TextFieldSpec, TextKind, autocomplete, autocomplete_icon, color_input, key_box, mono_box, mono_log_box,
-    number_field, select, slider, text_area, text_area_filling, text_field, text_field_icon, text_field_mono,
-    value_box,
+    TextFieldSpec, TextKind, autocomplete, autocomplete_icon, color_input, color_swatch_input, key_box,
+    mono_box, mono_log_box, number_field, select, slider, text_area, text_area_filling, text_field,
+    text_field_icon, text_field_mono, value_box,
 };
 pub use grid_list::{GridListSpec, GridRow, grid_list};
 pub use logic::TreeNode;
 pub use overlay_card::{OverlayCardSpec, OverlayOutcome, TileTone, overlay_card, overlay_card_plain};
 pub use pickers::{
-    ChoiceCell, ColorPanelOut, ColorPanelSpec, OptionCard, SWATCH_SIZE, Swatch, choice_grid, click_menu,
-    color_panel, option_cards, swatch_grid, swatch_row,
+    ChoiceCell, ColorPanelOut, ColorPanelSpec, LineSample, OptionCard, PickerLead, SWATCH_SIZE, Swatch,
+    choice_grid, click_menu, color_panel, framed_picker_button, option_cards, picker_button, picture_button,
+    swatch_grid, swatch_row,
 };
 pub use segmented::{SegmentSpec, segmented_bar, segmented_fit, segmented_tabs};
 pub use status_pill::{status_pill, status_tile};
 pub use surfaces::{
     CapsuleButtonSpec, IconButtonSpec, RadioOption, StatusKind, accent_swatch, capsule_button, capsule_frame,
-    card, classic_scroll_area, empty_block, field, floating_bar, form_row, heading_block, icon_button,
-    icon_button_glyph, icon_button_sized, icon_tile, kbd, labeled_switch_row, logo_badge, page_title,
-    panel_head, radio, radio_group, radio_group_sized, radio_sized, rule, separator, settings_nav,
-    settings_page, status_icon, switch_row, text_link, tile, visible_scroll_bars,
+    capsule_separator, card, classic_scroll_area, classic_scroll_rows, empty_block, field, floating_bar,
+    form_row, heading_block, icon_button, icon_button_glyph, icon_button_sized, icon_tile, icon_tile_named,
+    kbd, labeled_switch_row, logo_badge, named_toggle, page_title, panel_head, radio, radio_group,
+    radio_group_sized, radio_sized, radio_wrapped, rule, separator, settings_nav, settings_page, status_icon,
+    switch_row, text_link, tile, visible_scroll_bars,
 };
 pub use surfaces_cards::{
     badge, banner, capsule, capsule_icon, drop_tile, drop_zone, kv_grid, measure_badge, menu_card,
@@ -311,6 +315,42 @@ pub fn toggle_unlabelled(
     toggle_with_text(ui, theme, (id, label), (on, kind), (enabled, false))
 }
 
+/// The least room a toggle's label is wrapped to.
+const LABEL_MIN_WRAP: f32 = 40.0;
+/// The line height of a wrapped checkbox label (`.check { line-height: 18px }`).
+const CHECK_LINE: f32 = 18.0;
+
+/// The label of a toggle on one line while it fits `room`, else wrapped in it on 18 px lines.
+fn layout_toggle_label(ui: &Ui, label: &str, room: f32) -> std::sync::Arc<egui::Galley> {
+    let painter = ui.painter();
+    let single = painter.layout_no_wrap(label.to_owned(), get_label_font(), Color32::PLACEHOLDER);
+    // A label that fits stays as it is laid out
+    if single.size().x <= room {
+        return single;
+    }
+    let mut job = egui::text::LayoutJob::simple(
+        label.to_owned(),
+        get_label_font(),
+        Color32::PLACEHOLDER,
+        room.max(LABEL_MIN_WRAP),
+    );
+    // One section holds the whole label
+    job.sections
+        .iter_mut()
+        .for_each(|s| s.format.line_height = Some(CHECK_LINE));
+    painter.layout_job(job)
+}
+
+/// Where the box sits: on the row's middle, or on the first line of a wrapped checkbox label.
+fn get_toggle_middle(rect: Rect, kind: ToggleKind, text_height: f32) -> f32 {
+    // Only a checkbox whose label took more than one line moves its box up
+    if matches!(kind, ToggleKind::Checkbox) && text_height > CHECK_LINE + 1.0 {
+        rect.top() + CHECK_LINE / 2.0
+    } else {
+        rect.center().y
+    }
+}
+
 /// [`toggle`] and [`toggle_unlabelled`]: `show_label` says whether the label is painted next to the box.
 fn toggle_with_text(
     ui: &mut Ui,
@@ -320,17 +360,20 @@ fn toggle_with_text(
     (enabled, show_label): (bool, bool),
 ) -> Response {
     // Measure label and box so the row is box + gap + text (the box alone without a drawn label)
-    let galley = ui
-        .painter()
-        .layout_no_wrap(label.to_owned(), get_label_font(), Color32::PLACEHOLDER);
     let box_size = get_toggle_size(kind);
+    let galley = layout_toggle_label(ui, label, ui.available_width() - box_size.x - SPACE_10);
     // The gap and the text belong to the row only when the label is drawn
     let text_width = if show_label {
         SPACE_10 + galley.size().x
     } else {
         0.0
     };
-    let size = Vec2::new(box_size.x + text_width, get_toggle_row_height(kind));
+    // A wrapped label makes the row taller (`.check { align-items: flex-start }`)
+    let text_height = if show_label { galley.size().y } else { 0.0 };
+    let size = Vec2::new(
+        box_size.x + text_width,
+        get_toggle_row_height(kind).max(text_height),
+    );
     let (rect, mut response) = ui.allocate_exact_size(size, look::get_sense(enabled));
     // A click flips the value (disabled controls get no clicks)
     let before = *on;
@@ -343,11 +386,9 @@ fn toggle_with_text(
     // Accessible name and checked state
     response.widget_info(|| WidgetInfo::selected(accesskit::Role::CheckBox, enabled, value, label));
     let look = look::get_toggle_look(theme, kind, value, look::get_interaction(&response, enabled));
-    // Box or track vertically centred in the row
-    let track = Rect::from_min_size(
-        Pos2::new(rect.left(), rect.center().y - box_size.y / 2.0),
-        box_size,
-    );
+    // Box or track on the row's middle; beside a wrapped label it sits on the first line
+    let middle = get_toggle_middle(rect, kind, text_height);
+    let track = Rect::from_min_size(Pos2::new(rect.left(), middle - box_size.y / 2.0), box_size);
     // Paint track, knob, label and focus ring, then publish id and role
     paint_track(ui, track, kind, value, &look);
     let painter = ui.painter();

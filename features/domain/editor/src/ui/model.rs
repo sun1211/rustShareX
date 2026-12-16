@@ -3,7 +3,7 @@
 use crate::context_menu::{ContextMenuState, MenuEntry, context_menu_entries};
 use crate::session::Screen;
 use crate::state::EditorState;
-use crate::viewport::{image_to_screen, zoom_percent_text};
+use crate::viewport::image_to_screen;
 
 /// One row of the context menu with its text resolved.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -27,10 +27,6 @@ pub struct EditorView {
     pub screen: Screen,
     /// A task-mode session (continue and cancel instead of save).
     pub task_mode: bool,
-    /// The zoom, e.g. `110%`.
-    pub zoom_text: String,
-    /// The picture size, e.g. `400 × 300`.
-    pub size_text: String,
     /// The picture's size in image pixels.
     pub image_size: (u32, u32),
     /// Zoom and offset of the picture on the canvas.
@@ -49,13 +45,7 @@ pub struct EditorView {
 
 /// Builds the view of a state.
 #[must_use]
-pub fn build_view(
-    state: &EditorState,
-    task_mode: bool,
-    mac: bool,
-    exit_dialog: bool,
-    pixel_ratio: f64,
-) -> EditorView {
+pub fn build_view(state: &EditorState, task_mode: bool, mac: bool, exit_dialog: bool) -> EditorView {
     let viewport = state.viewport();
     let (width, height) = state.core.canvas_size();
     // Handles are stored in image coordinates and drawn at screen positions
@@ -86,8 +76,6 @@ pub fn build_view(
     EditorView {
         screen: state.session.screen(),
         task_mode,
-        zoom_text: zoom_percent_text(viewport.zoom, pixel_ratio),
-        size_text: format!("{width} × {height}"),
         image_size: (width, height),
         zoom: viewport.zoom,
         offset: (viewport.offset_x, viewport.offset_y),

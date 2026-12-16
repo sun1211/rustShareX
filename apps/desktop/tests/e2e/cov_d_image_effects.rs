@@ -25,12 +25,12 @@ fn the_presets_effects_and_preview_panels_are_there_the_preview_area_is_idle_onc
         open_tool(s)?;
         let shown = ids(&mut s.client);
         // 1. The three panels with their headings
-        for id in ["s-fx-presets", "s-fx-effects", "s-fx-preview-head"] {
+        for id in ["s-fx-presets", "s-fx-effects", "s-fx-preview-area"] {
             // Each panel head must be in the tree
             assert!(shown.iter().any(|i| i == id), "{id} in {shown:?}");
         }
         // 2. The preset panel holds the preset list, the effects panel the add tool
-        for id in ["s-fx-preset-list", "s-fx-effect-add"] {
+        for id in ["s-fx-preset-select", "s-fx-effect-add"] {
             // The tools of each panel must be drawn
             assert!(shown.iter().any(|i| i == id), "{id} in {shown:?}");
         }

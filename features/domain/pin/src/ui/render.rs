@@ -8,9 +8,11 @@ use sx_capture_math::pin::Placement;
 use sx_kernel::i18n::I18n;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
+use sx_ui_kit::theme::generated::{H_MD, RADIUS_MD};
 use sx_ui_kit::widgets::{
-    ButtonVariant, ColorInputSpec, IconButtonSpec, NumberFieldSpec, SelectOption, SelectSpec, ToggleKind,
-    button, color_input, icon_button, number_field, select, toggle,
+    BigButtonSpec, ButtonVariant, ColorInputSpec, ConfirmButton, DialogHead, HeadTile, IconButtonSpec,
+    NumberFieldSpec, SelectOption, SelectSpec, TileTone, ToggleKind, big_button, button, classic_scroll_area,
+    color_input, dialog_head, field, footer_buttons, hint_label, icon_button, number_field, select, toggle,
 };
 
 /// What the start-up window asked for.
@@ -69,36 +71,81 @@ pub struct Look<'a> {
     pub i18n: &'a I18n,
 }
 
-/// The start-up window body.
+/// The padding round the start-up window's content (`.sx-pin-startup { padding: 24px }`).
+const STARTUP_PAD: i8 = 24;
+/// The space between the head and the first row: the column's 12 px gap and the body's 12 px top padding.
+const STARTUP_HEAD_GAP: f32 = 24.0;
+/// The side padding of the body (`.dlg-body`).
+const BODY_SIDE: i8 = 20;
+/// The space between two source rows (`.v.g8`).
+const SOURCE_GAP: f32 = 8.0;
+
+/// The start-up window body (`pin-startup.tsx:30`): the head with its pin tile, then one full-width row per source.
 pub fn render_startup(ui: &mut Ui, look: &Look<'_>, view: &StartupView) -> Vec<StartupAction> {
-    // Heading, body, the three source buttons and the optional error line
     let mut actions = Vec::new();
-    ui.vertical(|ui| {
-        ui.add_space(16.0);
-        ui.heading(look.i18n.tr("pin-startup-heading"));
-        ui.label(look.i18n.tr("pin-startup-body"));
-        ui.add_space(12.0);
-        ui.horizontal(|ui| render_startup_buttons(ui, look, &mut actions));
-        render_startup_error(ui, look, view);
-    });
+    egui::Frame::new()
+        .inner_margin(egui::Margin::same(STARTUP_PAD))
+        .show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            // The head tile and titles, then the three source rows and the last error
+            render_startup_head(ui, look);
+            ui.add_space(STARTUP_HEAD_GAP);
+            egui::Frame::new()
+                .inner_margin(egui::Margin::symmetric(BODY_SIDE, 0))
+                .show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = SOURCE_GAP;
+                    render_startup_buttons(ui, look, &mut actions);
+                    render_startup_error(ui, look, view);
+                });
+        });
     actions
 }
 
-/// The three source buttons.
+/// The head: the pin tile, "Choose an image" and what the window is for.
+fn render_startup_head(ui: &mut Ui, look: &Look<'_>) {
+    let title = look.i18n.tr("pin-startup-heading");
+    let body = look.i18n.tr("pin-startup-body");
+    let head = DialogHead {
+        text: &title,
+        text_id: None,
+        subtitle: Some(&body),
+        tile: Some(HeadTile {
+            icon: Icon::Pin,
+            tone: TileTone::Accent,
+            id: None,
+            label: "",
+        }),
+    };
+    dialog_head(ui, look.theme, &head);
+}
+
+/// The three source rows.
 fn render_startup_buttons(ui: &mut Ui, look: &Look<'_>, actions: &mut Vec<StartupAction>) {
     let rows = [
-        ("pin-startup-screen", "pin-startup-screen", StartupAction::Region),
+        ("pin-startup-screen", Icon::Scan, StartupAction::Region),
         (
             "pin-startup-clipboard",
-            "pin-startup-clipboard",
+            Icon::ClipboardPaste,
             StartupAction::Clipboard,
         ),
-        ("pin-startup-file", "pin-startup-file", StartupAction::File),
+        ("pin-startup-file", Icon::FolderOpen, StartupAction::File),
     ];
-    // One button per source
-    for (id, key, action) in rows {
-        let label = look.i18n.tr(key);
-        let clicked = button(ui, look.theme, id, &label, ButtonVariant::Default, false, true).clicked();
+    let width = ui.available_width();
+    // One row per source; the id is also the label's message key
+    for (id, icon, action) in rows {
+        let label = look.i18n.tr(id);
+        let spec = BigButtonSpec {
+            id,
+            title: &label,
+            line: None,
+            icon,
+            hint: None,
+            primary: false,
+            enabled: true,
+            width,
+        };
+        // A press asks for that source
+        let clicked = big_button(ui, look.theme, &spec).clicked();
         actions.extend(clicked.then_some(action));
     }
 }
@@ -238,40 +285,162 @@ fn render_toolbar_icon(
     actions.extend(icon_button(ui, look.theme, &spec).clicked().then_some(action));
 }
 
-/// The options window body.
+/// The padding round the options window (`.win-body.sx-pin-options { padding: 16px }`) and the gap between its two columns.
+const OPTIONS_PAD: f32 = 16.0;
+/// The gap between the two columns, and between two cards.
+const GRID_GAP: f32 = 12.0;
+/// The padding of the scrolled column (`.p20`).
+const COLUMN_PAD: i8 = 20;
+/// The padding of a card with its border (`.card { padding: 16px }`).
+const CARD_PAD: f32 = 17.0;
+/// The space between two parts of a card (`.card { gap: 12px }`).
+const CARD_GAP: f32 = 12.0;
+/// The size of a card title's glyph, and its distance to the title (`.card-h { gap: 8px }`).
+const TITLE_ICON: f32 = 18.0;
+/// The distance between the glyph and the title.
+const TITLE_ICON_GAP: f32 = 8.0;
+/// The line height of a card title (`.card-h { line-height: 20px }`).
+const TITLE_LINE: f32 = 20.0;
+
+/// One card of the options grid: its glyph, its title's message key and what draws its rows.
+type CardSpec = (Icon, &'static str, fn(&mut Ui, &Look<'_>, &mut OptionsDraft));
+
+/// The options window body (`pin-options.tsx:28`): a scrolled 2 x 2 grid of cards on the left, Cancel and Save on the right.
 pub fn render_options(ui: &mut Ui, look: &Look<'_>, draft: &mut OptionsDraft) -> Option<OptionsAction> {
-    // The footer stays at the bottom of the window; the groups scroll above it when the window is short
-    let action = egui::Panel::bottom("pin-opt-footer")
-        .show(ui, |ui| render_options_buttons(ui, look))
-        .inner;
-    // The groups' bar stays on screen while they overflow
-    sx_ui_kit::widgets::visible_scroll_bars(ui);
-    egui::ScrollArea::vertical().show(ui, |ui| {
-        render_options_size(ui, look, draft);
-        render_options_placement(ui, look, draft);
-        render_options_appearance(ui, look, draft);
-        render_options_minimize(ui, look, draft);
-        ui.label(look.i18n.tr("pin-opt-hint"));
-    });
+    let area = ui.available_rect_before_wrap().shrink(OPTIONS_PAD);
+    let column = (area.width() - GRID_GAP) / 2.0;
+    let left = Rect::from_min_size(area.min, Vec2::new(column, area.height()));
+    let right = Rect::from_min_max(pos2(left.right() + GRID_GAP, area.top()), area.max);
+    let mut cards = ui.new_child(UiBuilder::new().max_rect(left));
+    render_options_cards(&mut cards, look, draft);
+    let action = render_options_footer(ui, look, right);
+    // The window's content is the whole area
+    ui.allocate_rect(area, Sense::hover());
     action
 }
 
-/// One labelled number.
+/// The left column: the two rows of cards and the hint, with the classic scroll bar while they overflow.
+fn render_options_cards(ui: &mut Ui, look: &Look<'_>, draft: &mut OptionsDraft) {
+    let height = ui.available_height();
+    classic_scroll_area(ui, look.theme, height, |ui| {
+        egui::Frame::new()
+            .inner_margin(egui::Margin::same(COLUMN_PAD))
+            .show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = GRID_GAP;
+                // Two rows of two cards: size and placement, appearance and minimized preview
+                let size: CardSpec = (Icon::Maximize, "pin-opt-size-section", render_options_size);
+                let placement: CardSpec = (Icon::Move, "pin-opt-placement-section", render_options_placement);
+                render_card_row(ui, look, draft, [size, placement]);
+                let appearance: CardSpec = (
+                    Icon::Paintbrush,
+                    "pin-opt-appearance-section",
+                    render_options_appearance,
+                );
+                let minimize: CardSpec = (
+                    Icon::Minimize2,
+                    "pin-opt-minimize-section",
+                    render_options_minimize,
+                );
+                render_card_row(ui, look, draft, [appearance, minimize]);
+                hint_label(ui, look.theme, &look.i18n.tr("pin-opt-hint"));
+            });
+    });
+}
+
+/// Two cards side by side, both as tall as the taller one (a grid row). The card surfaces are painted under the rows once the
+/// height is known.
+fn render_card_row(ui: &mut Ui, look: &Look<'_>, draft: &mut OptionsDraft, cards: [CardSpec; 2]) {
+    let total = ui.available_width();
+    let width = (total - GRID_GAP) / 2.0;
+    let top = ui.cursor().min;
+    let surfaces = [
+        ui.painter().add(egui::Shape::Noop),
+        ui.painter().add(egui::Shape::Noop),
+    ];
+    let lefts = [top.x, top.x + width + GRID_GAP];
+    let mut height = 0.0_f32;
+    // Each card draws in its own column from the row's top
+    for ((icon, title, rows), x) in cards.into_iter().zip(lefts) {
+        let inner = Rect::from_min_size(
+            pos2(x + CARD_PAD, top.y + CARD_PAD),
+            Vec2::new(width - 2.0 * CARD_PAD, f32::INFINITY),
+        );
+        let mut child = ui.new_child(UiBuilder::new().max_rect(inner));
+        child.spacing_mut().item_spacing.y = CARD_GAP;
+        render_card_title(&mut child, look, icon, &look.i18n.tr(title));
+        rows(&mut child, look, draft);
+        height = height.max(child.min_rect().height() + 2.0 * CARD_PAD);
+    }
+    let palette = look.theme.palette();
+    // Both surfaces get the row's height
+    for (slot, x) in surfaces.into_iter().zip(lefts) {
+        let rect = Rect::from_min_size(pos2(x, top.y), Vec2::new(width, height));
+        let surface = egui::epaint::RectShape::new(
+            rect,
+            RADIUS_MD,
+            palette.bg_card,
+            Stroke::new(1.0, palette.border),
+            StrokeKind::Inside,
+        );
+        ui.painter().set(slot, surface);
+    }
+    ui.allocate_rect(Rect::from_min_size(top, Vec2::new(total, height)), Sense::hover());
+}
+
+/// A card's title: the accent glyph, then the words wrapped in what the card leaves (`.card-h`), the glyph on their middle.
+fn render_card_title(ui: &mut Ui, look: &Look<'_>, icon: Icon, title: &str) {
+    let width = ui.available_width();
+    // A word is never cut in two: one wider than the room runs over, as in the old window
+    let longest = title
+        .split_whitespace()
+        .map(|word| {
+            let font = sx_ui_kit::fonts::font(15.0, 600);
+            ui.painter()
+                .layout_no_wrap(word.to_owned(), font, Color32::PLACEHOLDER)
+                .size()
+                .x
+        })
+        .fold(0.0_f32, f32::max);
+    let room = (width - TITLE_ICON - TITLE_ICON_GAP).max(longest);
+    let mut job = egui::text::LayoutJob::simple(
+        title.to_owned(),
+        sx_ui_kit::fonts::font(15.0, 600),
+        look.theme.palette().text,
+        room,
+    );
+    // One section holds the whole title
+    job.sections
+        .iter_mut()
+        .for_each(|s| s.format.line_height = Some(TITLE_LINE));
+    let galley = ui.painter().layout_job(job);
+    let height = galley.size().y.max(TITLE_LINE);
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(width, height), Sense::hover());
+    let glyph = Rect::from_center_size(
+        pos2(rect.left() + TITLE_ICON / 2.0, rect.center().y),
+        Vec2::splat(TITLE_ICON),
+    );
+    icon.image(TITLE_ICON)
+        .tint(look.theme.accent.start)
+        .paint_at(ui, glyph);
+    let at = pos2(rect.left() + TITLE_ICON + TITLE_ICON_GAP, rect.top());
+    ui.painter().galley(at, galley, look.theme.palette().text);
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Heading, true, title));
+}
+
+/// One number under its label, as wide as the card.
 fn render_number(ui: &mut Ui, look: &Look<'_>, id: &str, min: f64, max: f64, enabled: bool, value: &mut f64) {
-    // A labelled drag value clamped to its range
     let label = look.i18n.tr(id);
-    let spec = NumberFieldSpec {
-        id,
-        label: &label,
-        min,
-        max,
-        step: 1.0,
-        enabled,
-        width: 120.0,
-        suffix: None,
-    };
-    ui.horizontal(|ui| {
-        ui.label(&label);
+    field(ui, look.theme, &label, None, |ui| {
+        let spec = NumberFieldSpec {
+            id,
+            label: &label,
+            min,
+            max,
+            step: 1.0,
+            enabled,
+            width: ui.available_width(),
+            suffix: None,
+        };
         number_field(ui, look.theme, &spec, value);
     });
 }
@@ -282,25 +451,22 @@ fn render_flag(ui: &mut Ui, look: &Look<'_>, id: &str, value: &mut bool) {
     toggle(ui, look.theme, id, &label, value, ToggleKind::Checkbox, true);
 }
 
-/// One labelled colour.
+/// One colour under its label.
 fn render_color(ui: &mut Ui, look: &Look<'_>, id: &str, enabled: bool, value: &mut Color32) {
-    // A labelled colour button bound to the draft value
     let label = look.i18n.tr(id);
-    let spec = ColorInputSpec {
-        id,
-        label: &label,
-        enabled,
-    };
-    ui.horizontal(|ui| {
-        ui.label(&label);
+    field(ui, look.theme, &label, None, |ui| {
+        let spec = ColorInputSpec {
+            id,
+            label: &label,
+            enabled,
+        };
         color_input(ui, look.theme, &spec, value);
     });
 }
 
 /// Initial and step values of scale and opacity.
 fn render_options_size(ui: &mut Ui, look: &Look<'_>, d: &mut OptionsDraft) {
-    // The width and height fields of the initial size
-    ui.strong(look.i18n.tr("pin-opt-size-section"));
+    // The numbers of the size card, then its switch
     render_number(
         ui,
         look,
@@ -342,8 +508,7 @@ fn render_options_size(ui: &mut Ui, look: &Look<'_>, d: &mut OptionsDraft) {
 
 /// Where new pins appear.
 fn render_options_placement(ui: &mut Ui, look: &Look<'_>, d: &mut OptionsDraft) {
-    // The placement combo and the offset fields
-    ui.strong(look.i18n.tr("pin-opt-placement-section"));
+    // The placement names are translated by their stored key
     let labels: Vec<String> = Placement::ALL
         .iter()
         .map(|p| look.i18n.tr(&format!("pin-placement-{}", p.name())))
@@ -356,16 +521,15 @@ fn render_options_placement(ui: &mut Ui, look: &Look<'_>, d: &mut OptionsDraft) 
         })
         .collect();
     let name = look.i18n.tr("pin-opt-placement");
-    let spec = SelectSpec {
-        id: "pin-opt-placement",
-        label: &name,
-        options: &options,
-        placeholder: "",
-        enabled: true,
-        width: 200.0,
-    };
-    ui.horizontal(|ui| {
-        ui.label(&name);
+    field(ui, look.theme, &name, None, |ui| {
+        let spec = SelectSpec {
+            id: "pin-opt-placement",
+            label: &name,
+            options: &options,
+            placeholder: "",
+            enabled: true,
+            width: ui.available_width(),
+        };
         select(ui, look.theme, &spec, &mut d.placement);
     });
     render_number(
@@ -382,8 +546,7 @@ fn render_options_placement(ui: &mut Ui, look: &Look<'_>, d: &mut OptionsDraft) 
 
 /// Window flags and colours.
 fn render_options_appearance(ui: &mut Ui, look: &Look<'_>, d: &mut OptionsDraft) {
-    // Opacity, scale, border and shadow fields
-    ui.strong(look.i18n.tr("pin-opt-appearance-section"));
+    // Three switches; the border numbers follow the border switch
     render_flag(ui, look, "pin-opt-top-most", &mut d.top_most);
     render_flag(ui, look, "pin-opt-shadow", &mut d.shadow);
     render_flag(ui, look, "pin-opt-border", &mut d.border);
@@ -403,7 +566,6 @@ fn render_options_appearance(ui: &mut Ui, look: &Look<'_>, d: &mut OptionsDraft)
 
 /// The minimised preview size.
 fn render_options_minimize(ui: &mut Ui, look: &Look<'_>, d: &mut OptionsDraft) {
-    ui.strong(look.i18n.tr("pin-opt-minimize-section"));
     render_number(
         ui,
         look,
@@ -424,36 +586,36 @@ fn render_options_minimize(ui: &mut Ui, look: &Look<'_>, d: &mut OptionsDraft) {
     );
 }
 
-/// Save and Cancel.
-fn render_options_buttons(ui: &mut Ui, look: &Look<'_>) -> Option<OptionsAction> {
-    // The Save and Cancel footer buttons
-    let mut out = None;
-    ui.horizontal(|ui| {
-        let save = look.i18n.tr("pin-opt-save");
-        let cancel = look.i18n.tr("pin-opt-cancel");
-        let saved = button(
-            ui,
-            look.theme,
-            "pin-opt-save",
-            &save,
-            ButtonVariant::Default,
-            true,
-            true,
-        )
-        .clicked();
-        let cancelled = button(
-            ui,
-            look.theme,
-            "pin-opt-cancel",
-            &cancel,
-            ButtonVariant::Default,
-            false,
-            true,
-        )
-        .clicked();
-        out = saved
-            .then_some(OptionsAction::Save)
-            .or(cancelled.then_some(OptionsAction::Cancel));
-    });
-    out
+/// The right column (the old footer stretched in its grid cell): the panel with its top line, Cancel and Save on its middle.
+fn render_options_footer(ui: &mut Ui, look: &Look<'_>, column: Rect) -> Option<OptionsAction> {
+    let palette = look.theme.palette();
+    ui.painter().rect_filled(column, 0.0, palette.bg_panel);
+    let line = Rect::from_min_size(column.min, Vec2::new(column.width(), 1.0));
+    ui.painter().rect_filled(line, 0.0, palette.border);
+    let row = Rect::from_center_size(
+        column.center(),
+        Vec2::new(column.width() - 2.0 * OPTIONS_PAD, H_MD),
+    );
+    let layout = egui::Layout::right_to_left(egui::Align::Center);
+    let mut child = ui.new_child(UiBuilder::new().max_rect(row).layout(layout));
+    child.spacing_mut().item_spacing.x = SOURCE_GAP;
+    let save = look.i18n.tr("pin-opt-save");
+    let cancel = look.i18n.tr("pin-opt-cancel");
+    let buttons = [
+        ConfirmButton {
+            id: "pin-opt-cancel",
+            label: &cancel,
+            variant: ButtonVariant::Default,
+            icon: None,
+        },
+        ConfirmButton {
+            id: "pin-opt-save",
+            label: &save,
+            variant: ButtonVariant::Primary,
+            icon: None,
+        },
+    ];
+    // The pressed button, left to right
+    footer_buttons(&mut child, look.theme, &buttons, None, false)
+        .map(|index| [OptionsAction::Cancel, OptionsAction::Save][index])
 }

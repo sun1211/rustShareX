@@ -273,6 +273,15 @@ pub struct KeysSpec<'a> {
     pub width: f32,
 }
 
+/// The text of a hotkey button with no key to show, in its middle.
+fn render_keys_text(ui: &Ui, rect: Rect, label: &str, ink: Color32) {
+    let text = ui
+        .painter()
+        .layout_no_wrap(label.to_owned(), crate::fonts::font(13.0, 500), ink);
+    let at = rect.center() - text.size() / 2.0;
+    ui.painter().galley(at, text, ink);
+}
+
 /// Draws a hotkey button and returns its response.
 pub fn keys_button(ui: &mut Ui, theme: &Theme, spec: &KeysSpec<'_>) -> Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::new(spec.width, H_MD), Sense::click());
@@ -280,11 +289,7 @@ pub fn keys_button(ui: &mut Ui, theme: &Theme, spec: &KeysSpec<'_>) -> Response 
     let ink = paint_button_box(ui, theme, rect, &response, spec.active);
     // The text stands in for the caps when there is no key to show
     if spec.caps.is_empty() {
-        let text = ui
-            .painter()
-            .layout_no_wrap(spec.label.to_owned(), crate::fonts::font(13.0, 500), ink);
-        let at = rect.center() - text.size() / 2.0;
-        ui.painter().galley(at, text, ink);
+        render_keys_text(ui, rect, spec.label, ink);
     }
     let widths: Vec<f32> = spec
         .caps
@@ -572,6 +577,75 @@ fn render_button_trailing(
         StrokeKind::Outside,
     );
     a11y::annotate(ui.ctx(), &response, spec.id);
+    response
+}
+
+/// The height of an [`effect_row`]: 8 px padding, a 16 px line and a 1 px border on each side.
+const ROW_BUTTON_H: f32 = 34.0;
+/// The padding and border at the left of a row (`.fx-item { padding: 8px 10px; border: 1px }`).
+const ROW_BUTTON_LEFT: f32 = 11.0;
+/// The gap between the glyph and the text (`.fx-item { gap: 10px }`).
+const ROW_BUTTON_GAP: f32 = 10.0;
+
+/// The opacity of a row that does nothing.
+fn get_row_opacity(enabled: bool) -> f32 {
+    // A disabled control fades (`.disabled { opacity: .45 }`)
+    if enabled { 1.0 } else { 0.45 }
+}
+
+/// The fill of a row: the control colour, the hover colour under the pointer.
+fn get_row_fill(theme: &Theme, hovered: bool, enabled: bool) -> Color32 {
+    let palette = theme.palette();
+    // Only a row that reacts lights up
+    if hovered && enabled {
+        palette.control_hover
+    } else {
+        palette.control_bg
+    }
+}
+
+/// A full-width button row with an accent glyph and its text at the left (`.fx-item`, one effect of the editor's browser).
+pub fn effect_row(ui: &mut Ui, theme: &Theme, id: &str, label: &str, icon: &str, enabled: bool) -> Response {
+    let size = Vec2::new(ui.available_width(), ROW_BUTTON_H);
+    let (rect, response) = ui.allocate_exact_size(size, look::get_sense(enabled));
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Button, enabled, label));
+    let opacity = get_row_opacity(enabled);
+    let palette = theme.palette();
+    let fill = get_row_fill(theme, response.hovered(), enabled);
+    ui.painter().rect(
+        rect,
+        look::get_radius(),
+        fill.gamma_multiply(opacity),
+        Stroke::new(1.0, palette.border.gamma_multiply(opacity)),
+        StrokeKind::Inside,
+    );
+    // The glyph, then the text, both on the row's middle line
+    let glyph = Rect::from_center_size(
+        Pos2::new(rect.left() + ROW_BUTTON_LEFT + ICON_MD / 2.0, rect.center().y),
+        Vec2::splat(ICON_MD),
+    );
+    // A name neither icon set has leaves its place empty, as the old window did
+    if let Some(image) = crate::icons::named_icon(icon, ICON_MD) {
+        image
+            .tint(theme.accent.start.gamma_multiply(opacity))
+            .paint_at(ui, glyph);
+    }
+    let ink = palette.text.gamma_multiply(opacity);
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label.to_owned(), crate::fonts::font(13.0, 400), ink);
+    let at = Pos2::new(
+        glyph.right() + ROW_BUTTON_GAP,
+        rect.center().y - galley.size().y / 2.0,
+    );
+    ui.painter().galley(at, galley, ink);
+    ui.painter().rect_stroke(
+        rect.expand(2.0),
+        look::get_radius(),
+        look::get_focus_stroke(theme, response.has_focus()),
+        StrokeKind::Outside,
+    );
+    a11y::annotate(ui.ctx(), &response, id);
     response
 }
 

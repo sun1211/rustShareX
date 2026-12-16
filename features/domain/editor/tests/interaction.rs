@@ -260,3 +260,26 @@ fn right_click_opens_the_menu_and_a_change_makes_the_document_dirty() {
     release(&mut state, 400.0, 350.0, PointerButton::Left);
     assert!(state.is_dirty());
 }
+
+/// Covers: [UI-S-09-19][S-ED-01] while the user has not zoomed or panned, a resized canvas re-centres the picture; after a zoom
+/// the view is kept, and *Actual size* starts following again (`$TS` `editor-canvas.tsx:248`)
+#[test]
+fn a_resized_canvas_recentres_an_untouched_view() {
+    let size = |width: f64, height: f64| sx_feature_editor::viewport::Size { width, height };
+    let mut state = sx_feature_editor::state::EditorState::new(false, 1.0, false);
+    state.resize(size(1000.0, 800.0));
+    state.load_picture(sx_raster::RgbaImage::new(400, 300, vec![255; 400 * 300 * 4]).unwrap());
+    // A smaller canvas: the picture stays at 100 % in the middle
+    state.resize(size(1000.0, 600.0));
+    let offset = |s: &sx_feature_editor::state::EditorState| (s.viewport().offset_x, s.viewport().offset_y);
+    assert_eq!(offset(&state), (300.0, 150.0));
+    // A zoom is the user's own view: a resize leaves it
+    state.zoom_by(2.0);
+    let zoomed = state.viewport();
+    state.resize(size(900.0, 500.0));
+    assert_eq!(state.viewport(), zoomed);
+    // Actual size is an automatic layout again
+    state.actual();
+    state.resize(size(1200.0, 700.0));
+    assert_eq!(offset(&state), (400.0, 200.0));
+}

@@ -26,6 +26,8 @@ pub struct PackagerDefaults {
     pub assets_folder: String,
     /// The package file.
     pub output: String,
+    /// The image effects folder, which the packages and their assets live in.
+    pub effects_folder: String,
 }
 
 /// What came of a packaging request.
@@ -88,6 +90,7 @@ impl EffectsFiles {
         PackagerDefaults {
             assets_folder: get_text(&self.folder.join(&name)),
             output: get_text(&self.folder.join(format!("{name}.sxie"))),
+            effects_folder: get_text(&self.folder),
         }
     }
 

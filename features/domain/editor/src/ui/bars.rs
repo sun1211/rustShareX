@@ -5,7 +5,10 @@
 
 use crate::colors::{PALETTE, parse_hex, with_opacity};
 use crate::customization::Draft;
-use crate::emoji::{Emoji, emoji_summary, emoji_text, groups, search_emoji};
+use crate::emoji::{
+    EMOJI_COUNT, Emoji, PICTURE_SIDE, emoji_summary, emoji_svg, emoji_text, groups, render_emoji_image,
+    search_emoji,
+};
 use crate::insert_image::{InsertPlacement, incoming_size_text, place_incoming_image};
 use crate::keys::KeyEvent;
 use crate::option_bar::{Control, OptionValue, apply_option, apply_shadow, option_controls};
@@ -14,21 +17,21 @@ use crate::toolbar::{
     BarKind, BottomBarView, FileCommand, ToolbarAction, ToolbarEntry, bottom_bar, file_command,
     file_menu_entries, toolbar_entries,
 };
-use sx_editor_core::{EditorTool, create_toolbar_from_options};
+use sx_annotations::Pt;
+use sx_editor_core::{EditorTool, create_toolbar_from_options, option_tool_for, tool_icon};
 use sx_kernel::i18n::I18n;
 use sx_raster::RgbaImage;
 use sx_ui_kit::widgets::ToolbarDialogAction;
 
-/// How many emoji cells one frame draws (the full list is searched, the grid shows the first part).
-pub const EMOJI_CELLS: usize = 160;
-
 /// The emoji picker's state.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct EmojiDialog {
     /// The search text.
     pub query: String,
     /// The selected group (`All` for every group).
     pub group: String,
+    /// Where on the picture the emoji tool was pressed: the emoji goes there (centred on the canvas when none).
+    pub at: Option<Pt>,
 }
 
 /// What the bars keep between frames (not part of the document).
@@ -114,6 +117,8 @@ pub struct EmojiCellView {
     pub text: String,
     /// Its name (the accessible name).
     pub name: String,
+    /// The SVG of its colour picture.
+    pub picture: &'static str,
 }
 
 /// The emoji picker (S-ED-06).
@@ -127,6 +132,8 @@ pub struct EmojiView {
     pub groups: Vec<String>,
     /// The line above the grid.
     pub summary: String,
+    /// How many emojis the catalog holds (the search box says it).
+    pub count: usize,
     /// The cells shown.
     pub cells: Vec<EmojiCellView>,
     /// Nothing matches.
@@ -174,6 +181,8 @@ pub struct BarsView {
     pub file_menu: Vec<FileRow>,
     /// The options of the active tool.
     pub options: Vec<Control>,
+    /// The glyph of the tool whose options show.
+    pub options_icon: &'static str,
     /// The bottom bar.
     pub bottom: BottomBarView,
     /// The open colour panel.
@@ -282,6 +291,7 @@ fn emoji_cell(emoji: &Emoji) -> EmojiCellView {
         id: format!("emoji-{}", emoji.sequence.replace(' ', "-")),
         text: emoji_text(emoji),
         name: emoji.name.to_owned(),
+        picture: emoji_svg(emoji.sequence).unwrap_or_default(),
     }
 }
 
@@ -293,8 +303,9 @@ fn emoji_view(dialog: &EmojiDialog) -> EmojiView {
         group: dialog.group.clone(),
         groups: group_names(),
         summary: emoji_summary(&dialog.query, &dialog.group, found.len()),
+        count: EMOJI_COUNT,
         empty: found.is_empty(),
-        cells: found.iter().take(EMOJI_CELLS).map(emoji_cell).collect(),
+        cells: found.iter().map(emoji_cell).collect(),
     }
 }
 
@@ -427,7 +438,9 @@ pub fn build_bars(state: &EditorState, ui: &ChromeUi, mac: bool, task_mode: bool
     let fonts = vec![state.core.style().font_family.clone()];
     let options = option_controls(&state.core, &fonts);
     let shadow = shadow_view(state);
+    let options_tool = option_tool_for(state.core.active_tool(), state.core.selected_annotation());
     BarsView {
+        options_icon: tool_icon(options_tool),
         toolbar: toolbar_entries(&state.core, ui.background_open, ui.effects_open, mac, i18n),
         file_menu: file_rows(&ui.recent_files, i18n),
         panel: panel_view(state, ui, &with_shadow_color(&options, shadow.as_ref())),
@@ -614,10 +627,11 @@ pub fn open_customize(state: &EditorState, ui: &mut ChromeUi) {
 }
 
 /// Opens the emoji picker on All, with an empty search.
-pub fn open_emoji(ui: &mut ChromeUi) {
+pub fn open_emoji(ui: &mut ChromeUi, at: Option<Pt>) {
     ui.emoji = Some(EmojiDialog {
         query: String::new(),
         group: "All".to_owned(),
+        at,
     });
 }
 
@@ -637,9 +651,12 @@ fn run_emoji(state: &mut EditorState, ui: &mut ChromeUi, action: BarAction) {
             let found = search_emoji("", "All")
                 .into_iter()
                 .find(|e| e.sequence.replace(' ', "-") == sequence);
+            let at = dialog.at;
             // An unknown id inserts nothing
             if let Some(entry) = found {
-                state.core.insert_emoji(entry.sequence, entry.name, None, None);
+                // The picture the annotation draws, where the tool was pressed (`$TS` pickEmoji)
+                let picture = render_emoji_image(entry.sequence, PICTURE_SIDE);
+                state.core.insert_emoji(entry.sequence, entry.name, picture, at);
             }
             state.session.on_changed();
             ui.emoji = None;

@@ -43,6 +43,8 @@ pub struct PackagerForm {
     pub output: String,
     /// Replace an existing package.
     pub overwrite: bool,
+    /// The image effects folder that *Open effects folder* shows.
+    pub effects_folder: String,
     /// The last message.
     pub message: Option<PackMessage>,
 }
@@ -92,6 +94,8 @@ pub enum Action {
     EffectSelect(usize),
     /// Enable or disable an effect.
     EffectEnable(usize, bool),
+    /// Give the selected effect a name of its own; an empty text removes it.
+    EffectRename(String),
     /// Add the catalog effect with this id after the selected one.
     EffectAdd(String),
     /// Remove the selected effect.
@@ -335,6 +339,7 @@ impl EffectsSession {
             Action::PresetSelect(index) => self.select_preset(index),
             Action::EffectSelect(index) => self.select_effect(index),
             Action::EffectEnable(index, on) => self.enable_effect(index, on),
+            Action::EffectRename(name) => self.rename_effect(name),
             Action::EffectAdd(id) => {
                 self.commit_effects(add_effect(&self.effects_state(), new_entry_for(&id)))
             }
@@ -402,6 +407,20 @@ impl EffectsSession {
         let next = update_entry(&self.effects_state(), index, |entry| {
             let mut changed = entry.clone();
             changed.enabled = on;
+            changed
+        });
+        self.commit_effects(next);
+    }
+
+    /// Names the selected effect; an empty name goes back to the effect's own.
+    fn rename_effect(&mut self, name: String) {
+        // Without a selected effect there is nothing to name
+        let Some(index) = self.selected_effect else {
+            return;
+        };
+        let next = update_entry(&self.effects_state(), index, |entry| {
+            let mut changed = entry.clone();
+            changed.name = (!name.is_empty()).then(|| name.clone());
             changed
         });
         self.commit_effects(next);
@@ -618,16 +637,10 @@ impl EffectsSession {
                 }
             }
             Action::PackClose => self.packager = None,
-            Action::PackOpenFolder => host.open_folder(&Self::parent_of(&form.output)),
+            Action::PackOpenFolder => host.open_folder(&form.effects_folder),
             Action::PackCreate => self.create_package(host),
             _ => {}
         }
-    }
-
-    /// The folder part of a path (the text up to the last separator).
-    fn parent_of(path: &str) -> String {
-        path.rsplit_once('/')
-            .map_or_else(String::new, |(parent, _)| parent.to_owned())
     }
 
     /// Opens the packager with the defaults of the preset's name.
@@ -639,6 +652,8 @@ impl EffectsSession {
                 assets_folder: String::new(),
                 output: String::new(),
                 overwrite: false,
+                // The folder does not depend on the name
+                effects_folder: host.packager_defaults("").effects_folder,
                 message: Some(PackMessage::NeedName),
             });
             // Leave early: nothing more to do here
@@ -649,6 +664,7 @@ impl EffectsSession {
             assets_folder: defaults.assets_folder,
             output: defaults.output,
             overwrite: false,
+            effects_folder: defaults.effects_folder,
             message: None,
         });
     }

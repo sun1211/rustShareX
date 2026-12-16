@@ -44,6 +44,21 @@ fn set(s: &mut Session, id: &str, text: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Types `hex` into the colour field `id` (`$TS` `ColorInput` is filled directly): its button opens the hex box, and a press
+/// on the window's corner closes the panel again.
+fn set_colour(s: &mut Session, id: &str, hex: &str) -> Result<(), String> {
+    click(&mut s.client, VP, id)?;
+    // The hex box of the panel carries the field's id with `-hex`
+    let box_id = format!("{id}-hex");
+    wait_drawn(&mut s.client, VP, &box_id)?;
+    fill(&mut s.client, VP, &box_id, hex)?;
+    s.client
+        .call("ui.click", json!({ "x": 4.0, "y": 4.0, "viewport": VP }))?;
+    wait_until(s, "colour panel closed", |s| {
+        node(&mut s.client, VP, &box_id).is_none()
+    })
+}
+
 /// Covers: [F-PIN-05][S-PIN-03] shows the defaults, saves edited values and loads them again; Cancel keeps the saved ones
 #[test]
 fn shows_the_defaults_saves_edited_values_and_loads_them_again_cancel_keeps_the_saved_ones() {
@@ -51,7 +66,7 @@ fn shows_the_defaults_saves_edited_values_and_loads_them_again_cancel_keeps_the_
         // 1. Defaults of PinToScreenOptions
         open_options(s, true)?;
         let placement = value(s, "pin-opt-placement");
-        check(placement == "Bottom right", || format!("placement {placement:?}"))?;
+        check(placement == "Bottom Right", || format!("placement {placement:?}"))?;
         // Both minimized sizes default to 100
         for (id, want) in [
             ("pin-opt-minimize-width", "100"),
@@ -69,10 +84,10 @@ fn shows_the_defaults_saves_edited_values_and_loads_them_again_cancel_keeps_the_
         click(&mut s.client, VP, "pin-opt-placement")?;
         wait_drawn(&mut s.client, VP, "pin-opt-placement-opt-8")?;
         // The first click after a layout change can be swallowed: choose until the value changes
-        wait_until(s, "Top left chosen", |s| {
+        wait_until(s, "Top Left chosen", |s| {
             let _ = click(&mut s.client, VP, "pin-opt-placement-opt-0");
             std::thread::sleep(std::time::Duration::from_millis(300));
-            value(s, "pin-opt-placement") == "Top left"
+            value(s, "pin-opt-placement") == "Top Left"
         })?;
         // 3. The border colour is disabled while the border is off and enabled after switching it on
         let enabled =
@@ -85,8 +100,8 @@ fn shows_the_defaults_saves_edited_values_and_loads_them_again_cancel_keeps_the_
         click(&mut s.client, VP, "pin-opt-border")?;
         wait_until(s, "border colour enabled", |s| enabled(s) == Some(true))?;
         // 4. Edit the colours and the minimized size, then save
-        set(s, "pin-opt-border-color", "#ff0000")?;
-        set(s, "pin-opt-background", "#00ff00")?;
+        set_colour(s, "pin-opt-border-color", "#ff0000")?;
+        set_colour(s, "pin-opt-background", "#00ff00")?;
         set(s, "pin-opt-minimize-width", "150")?;
         set(s, "pin-opt-minimize-height", "80")?;
         click(&mut s.client, VP, "pin-opt-save")?;
@@ -95,7 +110,7 @@ fn shows_the_defaults_saves_edited_values_and_loads_them_again_cancel_keeps_the_
         open_options(s, false)?;
         // Every saved value comes back in the new window
         for (id, want) in [
-            ("pin-opt-placement", "Top left"),
+            ("pin-opt-placement", "Top Left"),
             ("pin-opt-border-color", "#ff0000"),
             ("pin-opt-background", "#00ff00"),
             ("pin-opt-minimize-width", "150"),

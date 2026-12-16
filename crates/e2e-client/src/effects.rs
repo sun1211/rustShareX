@@ -244,6 +244,51 @@ pub fn stored_effect(type_name: &str) -> Value {
     json!({ "$type": format!("ShareX.ImageEffectsLib.{type_name}, ShareX.ImageEffectsLib") })
 }
 
+/// The select that chooses the preset.
+const PRESETS: &str = "s-fx-preset-select";
+
+/// Opens the preset select, unless its rows are already on screen.
+fn open_presets(client: &mut Client) -> Result<(), String> {
+    let first = format!("{PRESETS}-opt-0");
+    let deadline = Instant::now() + WAIT;
+    // The first click after a layout change is often swallowed and the rows are drawn a frame late: repeat it
+    while !ids(client).contains(&first) {
+        click(client, VP, PRESETS)?;
+        std::thread::sleep(Duration::from_millis(400));
+        // Out of time
+        if Instant::now() >= deadline {
+            return Err("the preset list did not open".to_owned());
+        }
+    }
+    Ok(())
+}
+
+/// The names the preset select offers, in order; the list is closed again afterwards.
+pub fn preset_names(client: &mut Client) -> Result<Vec<String>, String> {
+    open_presets(client)?;
+    let prefix = format!("{PRESETS}-opt-");
+    // Each row carries its position in its id; the tree may list them in any order
+    let mut rows: Vec<(usize, String)> = crate::editor::nodes_with(client, VP, &prefix)
+        .into_iter()
+        .filter_map(|n| {
+            let index = n["id"].as_str()?.strip_prefix(&prefix)?.parse::<usize>().ok()?;
+            Some((index, n["label"].as_str().unwrap_or_default().to_owned()))
+        })
+        .collect();
+    rows.sort();
+    // Escape closes the list again, so later clicks reach the window
+    client.call("ui.key", json!({ "key": "Escape", "viewport": VP }))?;
+    client.settle(Duration::from_secs(5))?;
+    Ok(rows.into_iter().map(|(_, name)| name).collect())
+}
+
+/// Picks preset `index` in the select.
+pub fn select_preset(client: &mut Client, index: usize) -> Result<(), String> {
+    open_presets(client)?;
+    click(client, VP, &format!("{PRESETS}-opt-{index}"))?;
+    client.settle(Duration::from_secs(5))
+}
+
 /// Opens the select `id` and picks its row number `index`, retrying until the shown text changes.
 pub fn choose(client: &mut Client, id: &str, index: usize) -> Result<(), String> {
     let before = crate::editor::text_of(client, VP, id);

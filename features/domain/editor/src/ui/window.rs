@@ -188,8 +188,8 @@ impl EditorWindow {
         // Keep what this window does not handle for the next consumer
         for event in events {
             // The emoji tool opens the picker, the Image tool asks for its file
-            if matches!(event, EditorEvent::EmojiRequested { .. }) {
-                open_emoji(&mut self.chrome);
+            if let EditorEvent::EmojiRequested { point } = event {
+                open_emoji(&mut self.chrome, Some(point));
             } else if matches!(event, EditorEvent::ImageRequested { .. }) {
                 self.request_image(cx);
             } else if let EditorEvent::TextCreationRequested { draft, point } = event {
@@ -304,7 +304,7 @@ impl WindowContent for EditorWindow {
             ui.ctx().request_repaint_after(Duration::from_millis(50));
         }
         let task = self.is_task();
-        let mut view = build_view(&self.state, task, self.mac, self.exit_dialog, 1.0);
+        let mut view = build_view(&self.state, task, self.mac, self.exit_dialog);
         view.start = build_start(&self.start, self.new_image.as_ref(), &self.chrome.recent_files);
         let bars = build_bars(&self.state, &self.chrome, self.mac, task, cx.i18n);
         let draw = Draw {

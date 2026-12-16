@@ -642,7 +642,12 @@ pub fn number_field(ui: &mut Ui, theme: &Theme, spec: &NumberFieldSpec<'_>, valu
     let shown = logic::format_field_number(*value, decimals);
     let focused = ui.memory(|m| m.has_focus(edit_id));
     let key_steps = take_number_steps(ui, is_keyboard_active(focused, spec.enabled));
-    let mut text = load_buffer(ui, buffer_key, focused, &shown);
+    // A field that was being typed into keeps its text for the pass on which the focus leaves it, so the blur below commits
+    // what was typed; egui can report that loss a pass after another widget took the focus
+    let editing_key = buffer_key.with("editing");
+    let was_editing = ui.data(|d| d.get_temp::<bool>(editing_key)).unwrap_or(false);
+    let is_typing = focused || was_editing;
+    let mut text = load_buffer(ui, buffer_key, is_typing, &shown);
     let (mut edit, up, down) = number_row(ui, theme, spec, edit_id, &mut text);
     let before = *value;
     // Leaving the field commits the typed text (junk keeps the old value)
@@ -658,7 +663,10 @@ pub fn number_field(ui: &mut Ui, theme: &Theme, spec: &NumberFieldSpec<'_>, valu
     // whether the typed text survives to the next frame
     let editing = ui.memory(|m| m.has_focus(edit_id));
     let next = get_buffer_to_keep(editing, &text, *value, decimals);
-    ui.data_mut(|d| d.insert_temp(buffer_key, next));
+    ui.data_mut(|d| {
+        d.insert_temp(buffer_key, next);
+        d.insert_temp(editing_key, editing);
+    });
     publish_number(ui, &edit, spec, *value);
     edit
 }
@@ -1154,13 +1162,22 @@ const PICKER_GAP: f32 = 8.0;
 /// The size of the chevron (`.picker > .ic:last-child { font-size: 12px }`).
 const PICKER_CHEVRON: f32 = 12.0;
 
+/// The width of the picker that shows its swatch and chevron only.
+const PICKER_COMPACT_W: f32 = PICKER_PAD.0 + SWATCH_SIDE + PICKER_GAP + PICKER_CHEVRON + PICKER_PAD.1;
+
 /// The size of the picker frame around a hex text of `text_w` points.
 fn get_picker_width(text_w: f32) -> f32 {
     PICKER_PAD.0 + SWATCH_SIDE + PICKER_GAP + text_w + PICKER_GAP + PICKER_CHEVRON + PICKER_PAD.1
 }
 
 /// Paints the closed picker: the frame, the swatch, the hex and the chevron (`.picker`, hover `control-hover`).
-fn render_picker(ui: &Ui, theme: &Theme, rect: Rect, response: &Response, (color, hex): (Color32, &str)) {
+fn render_picker(
+    ui: &Ui,
+    theme: &Theme,
+    rect: Rect,
+    response: &Response,
+    (color, hex): (Color32, Option<&str>),
+) {
     let p = theme.palette();
     let look = look::get_field_look(theme, look::get_interaction(response, true), false);
     // The frame is the control fill, one step lighter under the pointer
@@ -1190,13 +1207,9 @@ fn render_picker(ui: &Ui, theme: &Theme, rect: Rect, response: &Response, (color
         Stroke::new(1.0, p.control_border_hover),
         StrokeKind::Inside,
     );
-    // The hex after the swatch, 13 px / 500, centred on the row
-    let galley = painter.layout_no_wrap(hex.to_owned(), crate::fonts::font(13.0, 500), p.text);
-    let at = Pos2::new(
-        swatch.right() + PICKER_GAP,
-        rect.center().y - galley.size().y / 2.0,
-    );
-    painter.galley(at, galley, p.text);
+    // The hex after the swatch, when the picker shows one
+    hex.iter()
+        .for_each(|hex| render_picker_hex(ui, theme, rect, swatch.right(), hex));
     // The chevron ends 8 px before the border
     let chevron = Rect::from_center_size(
         Pos2::new(
@@ -1209,6 +1222,16 @@ fn render_picker(ui: &Ui, theme: &Theme, rect: Rect, response: &Response, (color
         .image(PICKER_CHEVRON)
         .tint(p.text_tertiary)
         .paint_at(ui, chevron);
+}
+
+/// The hex after the swatch, 13 px / 500, centred on the row.
+fn render_picker_hex(ui: &Ui, theme: &Theme, rect: Rect, swatch_right: f32, hex: &str) {
+    let p = theme.palette();
+    let painter = ui.painter();
+    // The hex text stands after the swatch, centred on the box
+    let galley = painter.layout_no_wrap(hex.to_owned(), crate::fonts::font(13.0, 500), p.text);
+    let at = Pos2::new(swatch_right + PICKER_GAP, rect.center().y - galley.size().y / 2.0);
+    painter.galley(at, galley, p.text);
 }
 
 /// The popup of a picker: a hex edit. Valid hex text updates `color`, invalid text keeps it.
@@ -1251,11 +1274,30 @@ pub fn color_input(ui: &mut Ui, theme: &Theme, spec: &ColorInputSpec<'_>, color:
     let galley =
         ui.painter()
             .layout_no_wrap(hex.clone(), crate::fonts::font(13.0, 500), theme.palette().text);
-    let (rect, mut response) = ui.allocate_exact_size(
-        Vec2::new(get_picker_width(galley.size().x), H_MD),
-        look::get_sense(spec.enabled),
-    );
-    render_picker(ui, theme, rect, &response, (*color, &hex));
+    let shown = (get_picker_width(galley.size().x), Some(hex.as_str()));
+    color_picker_sized(ui, theme, spec, color, shown)
+}
+
+/// [`color_input`] without the hex text: the swatch and the chevron only (the New Image dialog, the editor's option bar).
+pub fn color_swatch_input(
+    ui: &mut Ui,
+    theme: &Theme,
+    spec: &ColorInputSpec<'_>,
+    color: &mut Color32,
+) -> Response {
+    color_picker_sized(ui, theme, spec, color, (PICKER_COMPACT_W, None))
+}
+
+/// The picker `width` wide, showing `hex` when given.
+fn color_picker_sized(
+    ui: &mut Ui,
+    theme: &Theme,
+    spec: &ColorInputSpec<'_>,
+    color: &mut Color32,
+    (width, hex): (f32, Option<&str>),
+) -> Response {
+    let (rect, mut response) = ui.allocate_exact_size(Vec2::new(width, H_MD), look::get_sense(spec.enabled));
+    render_picker(ui, theme, rect, &response, (*color, hex));
     response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Button, spec.enabled, spec.label));
     let before = *color;
     // A click toggles the popup, which stays open while the pointer works inside it
@@ -1271,7 +1313,7 @@ pub fn color_input(ui: &mut Ui, theme: &Theme, spec: &ColorInputSpec<'_>, color:
     }
     a11y::annotate(ui.ctx(), &response, spec.id);
     a11y::set_expanded(ui.ctx(), &response, open);
-    a11y::set_value(ui.ctx(), &response, &hex);
+    a11y::set_value(ui.ctx(), &response, &logic::format_hex_color(*color));
     response
 }
 

@@ -85,6 +85,35 @@ pub fn hint_label(ui: &mut Ui, theme: &Theme, text: &str) -> egui::Response {
     ))
 }
 
+/// The size of a caption's text (`.caption`).
+const CAPTION_SIZE: f32 = 11.0;
+/// Its line height.
+const CAPTION_LINE: f32 = 14.0;
+/// Its letter spacing (`.06em`).
+const CAPTION_SPACING: f32 = CAPTION_SIZE * 0.06;
+
+/// A section caption (`.caption`: 11 px, 600, uppercase, spaced, tertiary). The accessible name is the text as given; the
+/// uppercase is only what is painted.
+pub fn caption_label(ui: &mut Ui, theme: &Theme, text: &str) -> egui::Response {
+    let ink = theme.palette().text_tertiary;
+    let mut job = egui::text::LayoutJob::simple_singleline(
+        text.to_uppercase(),
+        crate::fonts::font(CAPTION_SIZE, 600),
+        ink,
+    );
+    // One section holds the whole caption
+    job.sections.iter_mut().for_each(|s| {
+        s.format.extra_letter_spacing = CAPTION_SPACING;
+        s.format.line_height = Some(CAPTION_LINE);
+    });
+    let galley = ui.painter().layout_job(job);
+    let size = egui::Vec2::new(galley.size().x, CAPTION_LINE);
+    let (rect, response) = ui.allocate_exact_size(size, egui::Sense::hover());
+    ui.painter().galley(rect.min, galley, ink);
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Heading, true, text));
+    response
+}
+
 /// Draws the accent icon of a heading, when it has one.
 fn render_icon(ui: &mut Ui, theme: &Theme, icon: Option<Icon>) {
     // A heading without an icon starts with its title

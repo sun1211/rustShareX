@@ -138,6 +138,13 @@ fn measure_head_column(ui: &Ui, texts: &(RichText, Option<RichText>), width: f32
     height(&texts.0) + texts.1.iter().map(|t| SUBTITLE_GAP + height(t)).sum::<f32>()
 }
 
+/// The stable id of a subtitle: the title's id with `-title` turned into `-subtitle`; none for a title without such an id.
+fn get_subtitle_id(text_id: Option<&str>) -> Option<String> {
+    text_id
+        .and_then(|id| id.strip_suffix("-title"))
+        .map(|stem| format!("{stem}-subtitle"))
+}
+
 /// The head: 18 px above, the tile and the text column side by side (the column centred on the tile), 6 px under. The text wraps at
 /// the right padding and the head is as tall as the taller of the tile and the text.
 fn render_window_head(ui: &mut Ui, theme: &Theme, head: &DialogHead<'_>) {
@@ -160,9 +167,16 @@ fn render_window_head(ui: &mut Ui, theme: &Theme, head: &DialogHead<'_>) {
             ui.add_space(offset);
             render_head_label(ui, texts.0, head.text, head.text_id);
             // The line under the text, 2 px below it
+            // Under a text named `…-title`, the subtitle is named `…-subtitle`
+            let subtitle_id = get_subtitle_id(head.text_id);
             texts.1.into_iter().for_each(|text| {
                 ui.add_space(SUBTITLE_GAP);
-                render_head_label(ui, text, head.subtitle.unwrap_or_default(), None);
+                render_head_label(
+                    ui,
+                    text,
+                    head.subtitle.unwrap_or_default(),
+                    subtitle_id.as_deref(),
+                );
             });
         });
     });
@@ -207,7 +221,7 @@ pub fn dialog_window<B, F>(
         // The body takes what the head (as tall as it came out) and the footer (when there is one) leave
         let head_height = (ui.cursor().top() - top).max(get_head_min_height(spec.head.is_some()));
         let room = (height - head_height - get_footer_height(spec.footer)).max(WINDOW_BODY_MIN);
-        let body = render_body(ui, width, (room, true), opened, body);
+        let body = render_body(ui, theme, width, (room, true), opened, body);
         // A dialog without a footer draws no band and leaves its closure alone
         let foot = spec
             .footer

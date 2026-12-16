@@ -3,14 +3,16 @@
 
 use super::render::{Action, Draw, Frame};
 use super::start::{NewImageView, StartAction, StartView, UrlView};
-use egui::{Context, Sense, Ui};
+use egui::{Color32, Context, Sense, Ui};
 use sx_contracts::message::MessageArg;
 use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::generated::RADIUS_MD;
+use sx_ui_kit::widgets::logic::{format_hex_color, parse_hex_color};
 use sx_ui_kit::widgets::{
-    BigButtonSpec, ButtonVariant, OverlayCardSpec, RadioOption, TextFieldSpec, TextKind, TileTone,
-    big_button, button, overlay_card, overlay_card_plain, radio_group, text_field,
+    BigButtonSpec, ButtonVariant, ColorInputSpec, NumberFieldSpec, OverlayCardSpec, TextFieldSpec, TextKind,
+    TileTone, big_button, button, caption_label, color_swatch_input, form_row, number_field, overlay_card,
+    overlay_card_plain, radio_sized, radio_wrapped, text_field,
 };
 
 /// A translation with its English fallback.
@@ -232,7 +234,7 @@ fn render_url_footer(ui: &mut Ui, draw: &Draw<'_>, can_load: bool, frame: &mut F
     });
 }
 
-/// The caption above the list: a history glyph and the upper-case words (`.caption`: 11 px, 600, tertiary).
+/// The caption above the list: a history glyph and the kit's `.caption` (11 px, 600, spaced, upper case, tertiary).
 fn render_recent_caption(ui: &mut Ui, draw: &Draw<'_>) {
     let colour = draw.theme.palette().text_tertiary;
     let words = text(draw, "editor-start-recent", "Recent files");
@@ -242,15 +244,9 @@ fn render_recent_caption(ui: &mut Ui, draw: &Draw<'_>) {
         ui.spacing_mut().item_spacing.x = 6.0;
         ui.horizontal(|ui| {
             ui.add(Icon::History.image(12.0).tint(colour));
-            let label = ui.label(
-                egui::RichText::new(words.to_uppercase())
-                    .size(11.0)
-                    .strong()
-                    .color(colour),
-            );
             // The accessible name keeps the words as written
+            let label = caption_label(ui, draw.theme, &words);
             a11y::annotate(ui.ctx(), &label, "editor-start-recent");
-            a11y::set_label(ui.ctx(), &label, &words);
         });
     });
 }
@@ -283,32 +279,38 @@ fn render_recent_row(ui: &mut Ui, draw: &Draw<'_>, (index, path): (usize, &str),
 /// The framed list of recent files, at least 220 high even when empty.
 fn render_recent_list(ui: &mut Ui, draw: &Draw<'_>, view: &StartView, frame: &mut Frame) {
     let p = draw.theme.palette();
-    egui::Frame::new()
+    let list = egui::Frame::new()
         .fill(p.bg_app)
         .stroke(egui::Stroke::new(1.0, p.border))
         .corner_radius(RADIUS_MD)
         .show(ui, |ui| {
             // The frame fills the column and keeps its height without rows
             ui.set_width(ui.available_width());
-            ui.set_min_height(RECENT_MIN_HEIGHT);
+            // The 220 px include the frame's 1 px border at the top and the bottom (`box-sizing: border-box`)
+            ui.set_min_height(RECENT_MIN_HEIGHT - 2.0);
             // One row per recent path, newest first
             for (index, path) in view.recent.iter().enumerate() {
                 render_recent_row(ui, draw, (index, path), frame);
             }
         });
+    // The box itself is a node, so its size can be checked
+    let response = list.response;
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::List, true, "Recent files"));
+    a11y::annotate(ui.ctx(), &response, "editor-start-recent-list");
 }
 
 /// The note under the list while nothing was opened before.
 fn render_recent_empty(ui: &mut Ui, draw: &Draw<'_>, view: &StartView) {
     // A list with rows needs no note
-    if view.recent.is_empty() {
-        let words = text(draw, "editor-start-recent-empty", "No recent image files yet.");
-        ui.label(
-            egui::RichText::new(words)
-                .size(12.0)
-                .color(draw.theme.palette().text_tertiary),
-        );
+    if !view.recent.is_empty() {
+        return;
     }
+    let words = text(draw, "editor-start-recent-empty", "No recent image files yet.");
+    ui.label(
+        egui::RichText::new(words)
+            .size(12.0)
+            .color(draw.theme.palette().text_tertiary),
+    );
 }
 
 /// The right column: the caption, the list and the empty note.
@@ -325,7 +327,7 @@ fn render_recent(ui: &mut Ui, draw: &Draw<'_>, view: &StartView, frame: &mut Fra
 /// S-ED-03 (`session/dialogs.tsx:36`): 420 wide, an `image-plus` tile with the title, the fields in the body and a footer with
 /// Cancel then the primary OK; Escape and a press on the scrim cancel.
 pub fn render_new_image(ctx: &Context, draw: &Draw<'_>, view: &NewImageView, frame: &mut Frame) {
-    let title = text(draw, "editor-new-title", "New image");
+    let title = text(draw, "editor-new-title", "New Image");
     let spec = OverlayCardSpec {
         id: "s-ed-03",
         title: &title,
@@ -355,8 +357,21 @@ pub fn render_new_image(ctx: &Context, draw: &Draw<'_>, view: &NewImageView, fra
     }
 }
 
-/// One text field of the dialog.
-fn render_new_field(
+/// The space between two rows of the dialog's body (`.v.g12`).
+const FORM_GAP: f32 = 12.0;
+/// The space between the two background choices (`.v.g8`).
+const CHOICE_GAP: f32 = 8.0;
+/// The widest a size field grows (`.num.md`).
+const SIZE_WIDTH: f32 = 170.0;
+/// The space between the "Solid color" radio and its colour button (`.h.g12`).
+const SWATCH_GAP: f32 = 12.0;
+/// The width of the colour button: swatch and chevron.
+const SWATCH_BUTTON: f32 = 58.0;
+/// The ring and its gap before a radio's label.
+const RING_ROOM: f32 = 26.0;
+
+/// One size row: the label left, a number field with its "pixels" (`NumberField row suffix="pixels"`); the field clamps to 1..10000.
+fn render_size_row(
     ui: &mut Ui,
     draw: &Draw<'_>,
     (id, label): (&str, &str),
@@ -365,77 +380,116 @@ fn render_new_field(
     frame: &mut Frame,
 ) {
     let label = text(draw, id, label);
-    let spec = TextFieldSpec {
-        id,
-        label: &label,
-        hint: &label,
-        kind: TextKind::Single,
-        invalid: false,
-        enabled: true,
-        width: 200.0,
-    };
-    let mut next = value.to_owned();
-    // Typing reports the text
-    if text_field(ui, draw.theme, &spec, &mut next).changed() {
-        push(frame, make(next));
-    }
+    let unit = text(draw, "editor-new-pixels", "pixels");
+    let mut number = get_side_value(value);
+    form_row(ui, draw.theme, &label, |ui| {
+        let spec = NumberFieldSpec {
+            id,
+            label: &label,
+            min: 1.0,
+            max: 10_000.0,
+            step: 1.0,
+            enabled: true,
+            width: ui.available_width().min(SIZE_WIDTH),
+            suffix: Some(&unit),
+        };
+        // A committed or stepped value reports its text
+        if number_field(ui, draw.theme, &spec, &mut number).changed() {
+            push(frame, make(format!("{number}")));
+        }
+    });
+}
+
+/// The number a size field shows for the draft's text; a text that is not a number shows 0, which OK refuses.
+fn get_side_value(text: &str) -> f64 {
+    text.trim().parse().unwrap_or(0.0)
 }
 
 /// The fields, the background choice and the footer.
 fn render_new_body(ui: &mut Ui, draw: &Draw<'_>, view: &NewImageView, frame: &mut Frame) {
     let d = &view.draft;
-    render_new_field(
+    ui.spacing_mut().item_spacing.y = FORM_GAP;
+    // Width, height, then the background, one row each
+    render_size_row(
         ui,
         draw,
-        ("editor-new-width", "Width"),
+        ("editor-new-width", "Width:"),
         &d.width,
         StartAction::NewWidth,
         frame,
     );
-    render_new_field(
+    render_size_row(
         ui,
         draw,
-        ("editor-new-height", "Height"),
+        ("editor-new-height", "Height:"),
         &d.height,
         StartAction::NewHeight,
         frame,
     );
-    let transparent = text(draw, "editor-new-transparent", "Transparent");
-    let solid = text(draw, "editor-new-solid", "Solid color");
-    let options = [
-        RadioOption {
-            id: "editor-new-transparent",
-            label: &transparent,
-            enabled: true,
-        },
-        RadioOption {
-            id: "editor-new-solid",
-            label: &solid,
-            enabled: true,
-        },
-    ];
-    let mut chosen = usize::from(d.solid);
-    // A changed choice reports solid or transparent
-    if radio_group(
-        ui,
-        draw.theme,
-        "editor-new-background",
-        &solid,
-        &options,
-        &mut chosen,
-    ) {
-        push(frame, StartAction::NewSolid(chosen == 1));
-    }
-    // The colour box exists only for a solid background (the original shows its colour button then)
-    if d.solid {
-        render_new_field(
+    let label = text(draw, "editor-new-background", "Background:");
+    form_row(ui, draw.theme, &label, |ui| {
+        render_background(ui, draw, view, frame);
+    });
+}
+
+/// The two background choices, one under the other and centred in the control column (`.ctl.v`).
+fn render_background(ui: &mut Ui, draw: &Draw<'_>, view: &NewImageView, frame: &mut Frame) {
+    let width = ui.available_width();
+    ui.vertical_centered(|ui| {
+        ui.spacing_mut().item_spacing.y = CHOICE_GAP;
+        let transparent = text(draw, "editor-new-transparent", "Transparent");
+        let id = "editor-new-transparent";
+        // A press on the unchosen radio switches to a transparent picture
+        if radio_sized(
             ui,
-            draw,
-            ("editor-new-color", "Color"),
-            &d.color,
-            StartAction::NewColor,
-            frame,
-        );
+            draw.theme,
+            id,
+            &transparent,
+            !view.draft.solid,
+            true,
+            RADIO_HEIGHT,
+        )
+        .clicked()
+        {
+            push(frame, StartAction::NewSolid(false));
+        }
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = SWATCH_GAP;
+            render_solid_choice(ui, draw, view, width, frame);
+        });
+    });
+}
+
+/// The height of a one-line radio (`.radio { line-height: 18px }`).
+const RADIO_HEIGHT: f32 = 18.0;
+
+/// "Solid color" and, while it is chosen, the colour button beside it.
+fn render_solid_choice(ui: &mut Ui, draw: &Draw<'_>, view: &NewImageView, width: f32, frame: &mut Frame) {
+    let solid = text(draw, "editor-new-solid", "Solid color");
+    // The label wraps in what the colour button leaves of the column
+    let room = width - SWATCH_BUTTON - SWATCH_GAP - RING_ROOM;
+    // A press on the unchosen radio switches to a solid picture
+    if radio_wrapped(ui, draw.theme, "editor-new-solid", &solid, view.draft.solid, room).clicked() {
+        push(frame, StartAction::NewSolid(true));
+    }
+    // The colour applies to the solid choice only
+    if view.draft.solid {
+        render_new_color(ui, draw, &view.draft.color, frame);
+    }
+}
+
+/// The colour button of a solid background; a picked colour reports its hex text.
+fn render_new_color(ui: &mut Ui, draw: &Draw<'_>, value: &str, frame: &mut Frame) {
+    let label = text(draw, "editor-new-color", "Color");
+    let spec = ColorInputSpec {
+        id: "editor-new-color",
+        label: &label,
+        enabled: true,
+    };
+    let mut color = parse_hex_color(value).unwrap_or(Color32::WHITE);
+    // A changed colour becomes the draft's colour text
+    if color_swatch_input(ui, draw.theme, &spec, &mut color).changed() {
+        push(frame, StartAction::NewColor(format_hex_color(color)));
     }
 }
 

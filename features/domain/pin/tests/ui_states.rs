@@ -240,3 +240,117 @@ fn options_save_reports_and_draft_round_trips() {
     let base = settings();
     assert_eq!(OptionsDraft::from_settings(&base).to_settings(&base), base);
 }
+
+/// The rectangle of the widget with this id.
+fn rect_of<S>(h: &Harness<'_, S>, id: &str) -> egui::Rect {
+    h.get_by(|n| n.author_id() == Some(id)).rect()
+}
+
+/// The start-up window at its real size (560 x 360), filling the harness without a margin.
+fn startup_window() -> Harness<'static, Startup> {
+    // The old window's size plus the harness margin
+    let state = StartupState {
+        open: true,
+        hidden: false,
+        error: None,
+        pick_file: false,
+    };
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(576.0, 376.0))
+        .build_ui_state(
+            |ui, s: &mut Startup| {
+                let (i18n, theme) = rig();
+                prepare(ui, &theme);
+                let look = Look {
+                    theme: &theme,
+                    i18n: &i18n,
+                };
+                s.actions
+                    .extend(render_startup(ui, &look, &build_startup_view(&s.state)));
+            },
+            Startup {
+                state,
+                actions: Vec::new(),
+            },
+        );
+    h.input_mut().focused = true;
+    h.run();
+    h
+}
+
+/// Covers: [UI-S-09-15][S-PIN-01] the old start-up: a head with the pin tile, then three full-width rows with icon tiles, 62 px
+/// high and 8 px apart (`pin-startup.tsx:30`)
+#[test]
+fn the_startup_window_is_the_old_one() {
+    let h = startup_window();
+    assert!(h.query_all_by_label("Choose an image").next().is_some());
+    // The harness keeps an 8 px margin round the window's content
+    let at = |id: &str| rect_of(&h, id).translate(egui::vec2(-8.0, -8.0));
+    let rows = ["pin-startup-screen", "pin-startup-clipboard", "pin-startup-file"].map(at);
+    // Every row is as wide as the body and as high as the old one
+    for row in rows {
+        // 24 px of window padding and 20 px of body padding on each side of the 560 px window
+        assert!(
+            (row.left() - 44.0).abs() <= 1.0 && (row.width() - 472.0).abs() <= 1.0,
+            "{row:?}"
+        );
+        assert!((row.height() - 62.0).abs() <= 1.0, "{row:?}");
+    }
+    assert!((rows[0].top() - 116.0).abs() <= 1.0, "{:?}", rows[0]);
+    // The rows are the same distance apart
+    for pair in rows.windows(2) {
+        assert!((pair[1].top() - pair[0].bottom() - 8.0).abs() <= 0.5, "{pair:?}");
+    }
+}
+
+/// Covers: [UI-S-09-16][S-PIN-03] the old options: two columns, four cards in a 2 x 2 grid on the left, *Cancel* and *Save* in
+/// the middle of the right one (`pin-options.tsx:28`)
+#[test]
+fn the_options_window_is_the_old_grid() {
+    let mut draft = OptionsDraft::from_settings(&settings());
+    draft.border = true;
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(776.0, 576.0))
+        .build_ui_state(
+            |ui, s: &mut Options| {
+                let (i18n, theme) = rig();
+                prepare(ui, &theme);
+                let look = Look {
+                    theme: &theme,
+                    i18n: &i18n,
+                };
+                s.action = render_options(ui, &look, &mut s.draft).or(s.action);
+            },
+            Options { draft, action: None },
+        );
+    h.run();
+    let at = |r: egui::Rect| r.translate(egui::vec2(-8.0, -8.0));
+    let heading = |label: &str| {
+        at(
+            h.get_by(|n| n.role() == egui::accesskit::Role::Heading && n.label().as_deref() == Some(label))
+                .rect(),
+        )
+    };
+    let (size, placement) = (heading("Size and opacity"), heading("Placement"));
+    let (appearance, preview) = (heading("Appearance"), heading("Minimized preview"));
+    // Two cards in a row share a top edge; the second row is under the first
+    assert!(
+        (size.center().y - placement.center().y).abs() <= 11.0,
+        "{size:?} {placement:?}"
+    );
+    assert!((appearance.center().y - preview.center().y).abs() <= 11.0);
+    assert!(appearance.top() > size.bottom() + 100.0);
+    // A title is never cut inside a word: "Appearance" stays on one 20 px line
+    assert!(appearance.height() <= 21.0, "{appearance:?}");
+    assert!((size.left() - appearance.left()).abs() <= 1.0);
+    assert!((placement.left() - preview.left()).abs() <= 1.0);
+    assert!(
+        placement.left() > size.left() + 140.0 && placement.right() < 360.0,
+        "{placement:?}"
+    );
+    // The footer column: the buttons on the middle line of the window, ending 16 + 16 px from its right edge
+    let (cancel, save) = (at(rect_of(&h, "pin-opt-cancel")), at(rect_of(&h, "pin-opt-save")));
+    assert!(cancel.right() < save.left(), "{cancel:?} {save:?}");
+    assert!((save.center().y - 280.0).abs() <= 2.0, "{save:?}");
+    assert!((760.0 - save.right() - 32.0).abs() <= 1.0, "{save:?}");
+}

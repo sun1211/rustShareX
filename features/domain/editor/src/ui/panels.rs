@@ -8,7 +8,6 @@ use sx_editor_core::{BrowserGroupId, EditorCore};
 use sx_effects::{EffectCategory, browser_label, effect_catalog, number_value};
 use sx_raster::RgbaImage;
 use sx_sharex_json::Value;
-use sx_ui_kit::icons::Icon;
 
 use super::bars::ChromeUi;
 use crate::composite::Composite;
@@ -23,6 +22,8 @@ use crate::state::EditorState;
 pub struct ItemView {
     /// Effect id.
     pub id: String,
+    /// The name of the effect's glyph (the catalog's icon key).
+    pub icon: String,
     /// The text of the item (an effect with a panel ends with an ellipsis).
     pub label: String,
     /// Tooltip.
@@ -54,7 +55,7 @@ pub struct FxDialogView {
     /// Shown name.
     pub name: String,
     /// The glyph of the effect (`effect.iconKey`), drawn on the small tile.
-    pub icon: Icon,
+    pub icon: String,
     /// What the effect does (`effect.description`), the muted line under the name.
     pub description: String,
     /// One row per parameter.
@@ -170,6 +171,7 @@ fn group_views(core: &EditorCore, fx: &EffectsBrowser) -> Vec<GroupView> {
                     .iter()
                     .map(|e| ItemView {
                         id: e.id.clone(),
+                        icon: item_icon(&e.id),
                         label: item_label(&e.id, &e.name),
                         description: e.description.clone(),
                         enabled,
@@ -179,6 +181,13 @@ fn group_views(core: &EditorCore, fx: &EffectsBrowser) -> Vec<GroupView> {
             }
         })
         .collect()
+}
+
+/// The catalog's icon key of an item's effect; empty (no glyph) for an unknown effect.
+fn item_icon(id: &str) -> String {
+    effect_catalog()
+        .get(id)
+        .map_or_else(String::new, |effect| effect.icon_key().to_owned())
 }
 
 /// The text of an item: the name, with an ellipsis for effects that open a panel.
@@ -217,12 +226,8 @@ fn fx_dialog_view(fx: &EffectsBrowser) -> Option<FxDialogView> {
     let effect = effect_catalog().get(&dialog.effect_id)?;
     Some(FxDialogView {
         name: dialog.name.clone(),
-        // The catalog names the glyph by its icon key; an unknown key falls back to the sparkles
-        icon: Icon::ALL
-            .iter()
-            .copied()
-            .find(|icon| icon.name() == effect.icon_key())
-            .unwrap_or(Icon::Sparkles),
+        // The catalog names the glyph by its icon key
+        icon: effect.icon_key().to_owned(),
         description: effect.description().to_owned(),
         rows: parameter_rows(effect.parameters(), &dialog.values),
     })
