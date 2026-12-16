@@ -77,12 +77,22 @@ pub fn card_heading_action<R>(
 
 /// A hint line (`.hint`: 12 px text in the tertiary colour on a 16 px line): a note in a card, the line under a control.
 pub fn hint_label(ui: &mut Ui, theme: &Theme, text: &str) -> egui::Response {
-    ui.add(egui::Label::new(
-        RichText::new(text)
-            .size(12.0)
-            .color(theme.palette().text_tertiary)
-            .line_height(Some(16.0)),
-    ))
+    let words = RichText::new(text)
+        .size(12.0)
+        .color(theme.palette().text_tertiary)
+        .line_height(Some(16.0));
+    let lift = get_hint_lift(ui.layout().is_vertical());
+    // egui sets the glyphs on the bottom of their 16 px line, CSS in its middle: lift them, then give the pixel back
+    ui.add_space(-lift);
+    let line = ui.add(egui::Label::new(words));
+    ui.add_space(lift);
+    line
+}
+
+/// How far a hint is lifted: in a row the space would move it sideways instead.
+fn get_hint_lift(vertical: bool) -> f32 {
+    // Only a column can take the pixel back
+    if vertical { 1.0 } else { 0.0 }
 }
 
 /// The size of a caption's text (`.caption`).

@@ -296,6 +296,14 @@ fn combiner_options_json(options: &CombinerOptions) -> serde_json::Value {
     })
 }
 
+/// The converter's words that depend on its options.
+struct ConverterTexts {
+    quality_key: &'static str,
+    effort_hint: String,
+    png_hint: String,
+    jpeg_hint: String,
+}
+
 /// Everything the drawing needs.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ToolView {
@@ -349,9 +357,13 @@ pub struct ToolView {
     pub cv_quality: bool,
     /// The converter format has a background.
     pub cv_background: bool,
-    /// The WebP effort hint.
-    pub cv_hint: String,
-    /// The JPEG subsampling hint.
+    /// The message key of the quality row (the effort for lossless WebP).
+    pub cv_quality_key: &'static str,
+    /// What the effort means, for lossless WebP only.
+    pub cv_effort_hint: String,
+    /// What the compression level means.
+    pub cv_png_hint: String,
+    /// What the chroma subsampling changes.
     pub cv_jpeg_hint: String,
     /// The three alignment names for the orientation.
     pub alignments: [String; 3],
@@ -840,13 +852,20 @@ impl ToolState {
     }
 
     /// The hint under the WebP and JPEG options.
-    fn converter_hints(&self, i18n: &I18n) -> (String, String) {
-        // Lossless WebP keeps every value of the effort slider
-        let webp = match self.cv.webp_lossless {
-            true => i18n.tr("it-cv-effort-lossless"),
-            false => i18n.tr("it-cv-effort-lossy"),
+    fn converter_texts(&self, i18n: &I18n) -> ConverterTexts {
+        // Lossless WebP keeps every value, so its slider is the effort and says so
+        let lossless = self.cv.format == ConverterFormat::Webp && self.cv.webp_lossless;
+        // The row's words follow that one switch
+        let (quality_key, effort_hint) = match lossless {
+            true => ("it-cv-effort", i18n.tr("it-cv-effort-lossless")),
+            false => ("it-cv-quality", String::new()),
         };
-        (webp, i18n.tr("it-cv-jpeg-hint"))
+        ConverterTexts {
+            quality_key,
+            effort_hint,
+            png_hint: i18n.tr("it-cv-level-hint"),
+            jpeg_hint: i18n.tr("it-cv-jpeg-hint"),
+        }
     }
 
     /// Everything the drawing needs.
@@ -858,7 +877,7 @@ impl ToolState {
             .map(|f| f.rsplit(['/', '\\']).next().unwrap_or(f).to_owned())
             .collect();
         let (status, similarity) = self.comparer_texts(i18n);
-        let (cv_hint, cv_jpeg_hint) = self.converter_hints(i18n);
+        let cv_texts = self.converter_texts(i18n);
         let (rows_n, columns_n) = grid_size(self.sp_rows, self.sp_columns);
         ToolView {
             tool: self.tool,
@@ -886,8 +905,10 @@ impl ToolState {
             cv_webp: self.cv.format == ConverterFormat::Webp,
             cv_quality: has_quality(self.cv.format),
             cv_background: has_background_color(&self.cv),
-            cv_hint,
-            cv_jpeg_hint,
+            cv_quality_key: cv_texts.quality_key,
+            cv_effort_hint: cv_texts.effort_hint,
+            cv_png_hint: cv_texts.png_hint,
+            cv_jpeg_hint: cv_texts.jpeg_hint,
             alignments: self.alignment_names(i18n),
             wm_text: self.wm.kind == WatermarkType::Text,
             grid: format!("{rows_n} × {columns_n}"),

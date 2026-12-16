@@ -51,7 +51,9 @@ it-cp-mode = Tilstand
 it-cp-slider = Placering
 it-cv-depth = Bitdybde
 it-cv-effort-lossless = Lavere værdier giver hurtigere kodning. Højere værdier giver mindre filer. Alle værdier bevarer billedkvaliteten.
+it-cv-gif = Kvalitet
 it-cv-jpeg-hint = 4:4:4 bevarer flere farvedetaljer omkring tekst og skarpe kanter, men giver normalt større filer.
+it-cv-level-hint = 0 = ingen komprimering, 1 = hurtigst, 9 = mindste filer. Alle niveauer er tabsfrie.
 it-cv-lossless = Tabsfri
 it-cv-quality = Kvalitet
 it-done-combined = Billederne blev kombineret og sendt til det konfigurerede arbejdsforløb efter optagelse.
@@ -64,6 +66,7 @@ it-remove = Fjern
 it-rs-mode = Skaleringstilstand
 it-rs-quality = JPEG-kvalitet
 it-run-combine = Kombinér billeder
+it-run-convert = Konvertér billeder
 it-run-resize = Skift billedstørrelse
 it-run-thumbnails = Generér miniaturer
 it-run-watermark = Anvend vandmærke

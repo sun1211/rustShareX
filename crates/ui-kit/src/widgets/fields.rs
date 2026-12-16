@@ -1270,6 +1270,33 @@ fn show_picker_popup(ui: &mut Ui, theme: &Theme, spec: &ColorInputSpec<'_>, colo
 /// Draws the colour picker of the old windows (`.picker`: swatch, hex, chevron); a click opens the popup with the hex edit. Valid hex text updates `color`, invalid text keeps it. `changed()` reports a new colour.
 pub fn color_input(ui: &mut Ui, theme: &Theme, spec: &ColorInputSpec<'_>, color: &mut Color32) -> Response {
     let hex = logic::format_hex_color(*color);
+    render_hex_input(ui, theme, spec, color, hex)
+}
+
+/// [`color_input`] with its hex in lower case, as the tool windows that format the value themselves show it.
+pub fn color_input_lower(
+    ui: &mut Ui,
+    theme: &Theme,
+    spec: &ColorInputSpec<'_>,
+    color: &mut Color32,
+) -> Response {
+    render_hex_input(
+        ui,
+        theme,
+        spec,
+        color,
+        logic::format_hex_color(*color).to_lowercase(),
+    )
+}
+
+/// The picker as wide as its shown hex text needs.
+fn render_hex_input(
+    ui: &mut Ui,
+    theme: &Theme,
+    spec: &ColorInputSpec<'_>,
+    color: &mut Color32,
+    hex: String,
+) -> Response {
     // The frame is as wide as its hex text needs
     let galley =
         ui.painter()

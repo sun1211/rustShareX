@@ -826,6 +826,34 @@ fn thumbnailer_shows_the_old_labels_in_order() {
     old_labels_are_in_order(&[Tool::Thumbnailer]);
 }
 
+/// Covers: [UI-S-10-01] the converter shows the old card titles, field labels and buttons, in the old order (s-tool-04)
+#[test]
+fn converter_shows_the_old_labels_in_order() {
+    old_labels_are_in_order(&[Tool::Converter]);
+}
+
+/// Covers: [UI-S-10-10] only lossless WebP has the effort hint, and its slider is then "Compression effort:"
+/// (`converter.effort`, `converter.effortHint`)
+#[test]
+fn converter_names_the_effort_only_for_lossless_webp() {
+    // Scenario: WebP lossy shows "Quality:" without a hint; lossless renames the row and explains it
+    let (host, _io, _p) = host();
+    let mut h = window(&host, Tool::Converter, &["/pics/a.png"]);
+    let webp = sx_feature_tools_image::ui::tool_model::Pick::CvFormat;
+    h.state_mut().state.apply(ToolAction::Pick(webp, 2));
+    pump(&mut h);
+    assert!(!has(&h, "s-cv-effort-hint"));
+    assert!(h.query_by_role_and_label(Role::Label, "Quality:").is_some());
+    let lossless = sx_feature_tools_image::ui::tool_model::Flag::CvLossless;
+    h.state_mut().state.apply(ToolAction::Flag(lossless, true));
+    pump(&mut h);
+    assert!(has(&h, "s-cv-effort-hint"));
+    assert!(
+        h.query_by_role_and_label(Role::Label, "Compression effort:")
+            .is_some()
+    );
+}
+
 /// Covers: [UI-S-10-01] the combiner says how many pictures its preview put together (s-tool-01, `combiner.previewing`)
 #[test]
 fn combiner_says_how_many_pictures_it_previews() {

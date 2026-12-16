@@ -64,9 +64,9 @@ pub use dialog_window::{
 };
 pub use fields::{
     AutoCompleteSpec, ColorInputSpec, NumberFieldSpec, SelectOption, SelectSpec, SliderSpec, TextAreaSpec,
-    TextFieldSpec, TextKind, autocomplete, autocomplete_icon, color_input, color_swatch_input, key_box,
-    mono_box, mono_log_box, number_field, select, slider, slider_row, text_area, text_area_filling,
-    text_field, text_field_icon, text_field_mono, value_box,
+    TextFieldSpec, TextKind, autocomplete, autocomplete_icon, color_input, color_input_lower,
+    color_swatch_input, key_box, mono_box, mono_log_box, number_field, select, slider, slider_row, text_area,
+    text_area_filling, text_field, text_field_icon, text_field_mono, value_box,
 };
 pub use grid_list::{GridListSpec, GridRow, grid_list};
 pub use logic::TreeNode;

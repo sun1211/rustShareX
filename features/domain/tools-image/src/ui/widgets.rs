@@ -9,8 +9,9 @@ use sx_ui_kit::theme::Theme;
 use sx_ui_kit::theme::generated::{H_MD, H_SM};
 use sx_ui_kit::widgets::{
     ButtonSpec, ButtonVariant, ColorInputSpec, IconButtonSpec, SegmentSpec, SelectOption, SelectSpec,
-    TextAreaSpec, TextFieldSpec, TextKind, ToggleKind, button, button_wide, color_input, icon_button_sized,
-    measure_button_ex, segmented_choice, select, text_area, text_field, text_field_mono, toggle,
+    TextAreaSpec, TextFieldSpec, TextKind, ToggleKind, button, button_wide, color_input_lower, hint_label,
+    icon_button_sized, measure_button_ex, segmented_choice, select, text_area, text_field, text_field_mono,
+    toggle,
 };
 
 /// The theme and the translations a window is drawn with.
@@ -230,9 +231,21 @@ pub fn render_check<A>(
     make: impl Fn(bool) -> A,
 ) {
     let label = look.i18n.tr(key);
+    render_check_text(ui, look, out, (id, &label), value, make);
+}
+
+/// [`render_check`] with its words already chosen.
+pub fn render_check_text<A>(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    out: &mut Vec<A>,
+    (id, label): (&str, &str),
+    value: bool,
+    make: impl Fn(bool) -> A,
+) {
     let mut on = value;
     // A flip reports the new value
-    if toggle(ui, look.theme, id, &label, &mut on, ToggleKind::Checkbox, true).changed() {
+    if toggle(ui, look.theme, id, label, &mut on, ToggleKind::Checkbox, true).changed() {
         out.push(make(on));
     }
 }
@@ -326,6 +339,17 @@ pub fn render_muted(ui: &mut Ui, look: &Look<'_>, id: &str, text: &str) {
     let ink = look.theme.palette().text_secondary;
     let words = RichText::new(text).size(12.0).color(ink);
     render_line(ui, id, text, egui::Label::new(words).wrap());
+}
+
+/// A note under its row (`.hint`). No words, no node.
+pub fn render_hint(ui: &mut Ui, look: &Look<'_>, id: &str, text: &str) {
+    // Only rows that have something to explain get a note
+    if text.is_empty() {
+        return;
+    }
+    let note = hint_label(ui, look.theme, text);
+    a11y::annotate(ui.ctx(), &note, id);
+    a11y::set_label(ui.ctx(), &note, text);
 }
 
 /// Draws `label`, or nothing of no height when `text` is empty, and names the node.
@@ -528,7 +552,7 @@ pub fn render_color<A>(
         enabled: true,
     };
     // A new colour is reported in the model's form
-    if color_input(ui, look.theme, &spec, &mut color).changed() {
+    if color_input_lower(ui, look.theme, &spec, &mut color).changed() {
         out.push(make(get_hex(color)));
     }
 }

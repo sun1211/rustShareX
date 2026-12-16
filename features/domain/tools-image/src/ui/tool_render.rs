@@ -3,10 +3,10 @@
 
 use super::tool_model::{Field, Flag, ICON_SIZES, POSITIONS, Pick, Text, ToolAction, ToolView};
 use super::widgets::{
-    Choice, Field as TextField, Look, Push, measure_push, render_button, render_check, render_color,
-    render_field, render_icon_action, render_mono_field, render_muted, render_number, render_path,
-    render_picture, render_primary, render_push, render_radio, render_seg, render_select, render_slider,
-    render_text, render_unit_number,
+    Choice, Field as TextField, Look, Push, measure_push, render_button, render_check, render_check_text,
+    render_color, render_field, render_hint, render_icon_action, render_mono_field, render_muted,
+    render_number, render_path, render_picture, render_primary, render_push, render_radio, render_seg,
+    render_select, render_slider, render_text, render_unit_number,
 };
 use crate::tools::Tool;
 use egui::{TextureHandle, Ui, Vec2, accesskit};
@@ -32,6 +32,9 @@ const EMPTY_HEIGHT: f32 = 126.0;
 const FIELD_MIN: f32 = 80.0;
 /// The width of a select box of middle size (`width="md"`).
 const SELECT_WIDTH: f32 = 170.0;
+/// The gap of the PNG rows (`.v`) and of a row and its note (`.v.g6`).
+const PNG_GAP: f32 = 8.0;
+const NOTE_GAP: f32 = 6.0;
 
 /// Everything a window is drawn with.
 pub struct Draw<'a> {
@@ -81,7 +84,36 @@ fn render_choice(
     ui: &mut Ui,
     draw: &Draw<'_>,
     out: &mut Vec<ToolAction>,
-    (id, key): (&str, &str),
+    ids: (&str, &str),
+    names: &[&str],
+    at: usize,
+    pick: Pick,
+) {
+    render_pick(ui, draw, out, (ids, SELECT_WIDTH), names, at, pick);
+}
+
+/// A select under or beside its row label, as wide as the card.
+fn render_labelled_pick(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    out: &mut Vec<ToolAction>,
+    ids: (&str, &str),
+    names: &[&str],
+    at: usize,
+    pick: Pick,
+) {
+    render_labelled(ui, draw, ids.1, |ui, _| {
+        let width = ui.available_width();
+        render_pick(ui, draw, out, (ids, width), names, at, pick);
+    });
+}
+
+/// A select `width` wide that reports the picked index.
+fn render_pick(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    out: &mut Vec<ToolAction>,
+    ((id, key), width): ((&str, &str), f32),
     names: &[&str],
     at: usize,
     pick: Pick,
@@ -95,9 +127,18 @@ fn render_choice(
         selected: Some(at),
         placeholder: "",
         enabled: !draw.view.busy,
-        width: SELECT_WIDTH,
+        width,
     };
     render_select(ui, &draw.look, out, &choice, move |i| ToolAction::Pick(pick, i));
+}
+
+/// Rows that belong together, `gap` apart, under one named group (the old wrapper `div`).
+fn render_group(ui: &mut Ui, (id, name, gap): (&str, &str, f32), add: impl FnOnce(&mut Ui)) {
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = gap;
+        a11y::describe_ui(ui, accesskit::Role::Group, name, id);
+        add(ui);
+    });
 }
 
 /// A radio group whose ids are `<id>-<name>`.
@@ -440,6 +481,21 @@ fn render_message(ui: &mut Ui, draw: &Draw<'_>) {
     render_muted(ui, &draw.look, "s-it-message", &draw.view.message);
 }
 
+/// The glyph on a tool's options card: the converter's card has its own, the others repeat the action's.
+fn get_card_icon(tool: Tool) -> Icon {
+    // `optionsIcon` differs from `actionIcon` only there
+    match tool {
+        Tool::Converter => Icon::Repeat,
+        Tool::Combiner
+        | Tool::Resizer
+        | Tool::Watermark
+        | Tool::Thumbnailer
+        | Tool::Splitter
+        | Tool::Comparer
+        | Tool::Icon => get_tool_icon(tool),
+    }
+}
+
 /// The glyph of a batch tool, on its card and on its action.
 fn get_tool_icon(tool: Tool) -> Icon {
     // One glyph per tool, as the old windows have them
@@ -539,18 +595,9 @@ fn render_thumbnailer(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
     });
 }
 
-/// The converter's options.
+/// The converter's options: the format, the quality when it has one, that format's own rows, then the background.
 fn render_converter(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
-    let cv = &draw.values.cv;
-    render_choice(
-        ui,
-        draw,
-        out,
-        ("s-cv-format", "it-cv-format"),
-        &["PNG", "JPEG", "WEBP", "GIF", "BMP"],
-        cv.0,
-        Pick::CvFormat,
-    );
+    render_format(ui, draw, out);
     // Only JPEG and WebP have a quality
     if draw.view.cv_quality {
         render_converter_quality(ui, draw, out);
@@ -559,103 +606,114 @@ fn render_converter(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
     if draw.view.cv_png {
         render_converter_png(ui, draw, out);
     }
-    // BMP has no extra options, only its note
+    // BMP has only its bit depth
     if draw.view.cv_bmp {
-        render_choice(
-            ui,
-            draw,
-            out,
-            ("s-cv-bmp-depth", "it-cv-depth"),
-            &["Automatic", "32 bits", "24 bits"],
-            cv.5,
-            Pick::CvBmpDepth,
-        );
+        render_bmp(ui, draw, out);
     }
-    // GIF has no extra options, only its note
+    // GIF has only its quantiser
     if draw.view.cv_gif {
-        render_choice(
-            ui,
-            draw,
-            out,
-            ("s-cv-gif-quality", "it-cv-gif"),
-            &["Default", "Bit8", "Octree", "Adaptive"],
-            cv.6,
-            Pick::CvGif,
-        );
+        render_gif(ui, draw, out);
     }
-    // JPEG shows quality and chroma rows
+    // JPEG has the chroma rows
     if draw.view.cv_jpeg {
         render_converter_jpeg(ui, draw, out);
     }
-    // WebP shows the lossless switch
+    // WebP has the lossless box
     if draw.view.cv_webp {
-        render_check(
-            ui,
-            &draw.look,
-            out,
-            ("s-cv-webp-lossless", "it-cv-lossless"),
-            draw.values.cv_lossless,
-            |on| ToolAction::Flag(Flag::CvLossless, on),
-        );
+        render_lossless(ui, draw, out);
     }
     // Formats without alpha get a background colour
     if draw.view.cv_background {
-        render_line(
-            ui,
-            draw,
-            out,
-            ("s-cv-background", "it-background"),
-            &draw.view.background,
-            Text::Background,
-        );
+        render_background(ui, draw, out);
     }
 }
 
-/// The quality row with the WebP effort hint.
+/// The output format, in a box of the usual width.
+fn render_format(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    // A format box is narrower than the other rows' controls
+    let names = ["PNG", "JPEG", "WEBP", "GIF", "BMP"];
+    let at = draw.values.cv.0;
+    render_labelled(ui, draw, "it-cv-format", |ui, _| {
+        let ids = (("s-cv-format", "it-cv-format"), SELECT_WIDTH);
+        render_pick(ui, draw, out, ids, &names, at, Pick::CvFormat);
+    });
+}
+
+/// BMP's bit depth.
+fn render_bmp(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    let names = ["Automatic", "32 bits", "24 bits"];
+    let ids = ("s-cv-bmp-depth", "it-cv-depth");
+    let at = draw.values.cv.5;
+    render_labelled_pick(ui, draw, out, ids, &names, at, Pick::CvBmpDepth);
+}
+
+/// GIF's quantiser.
+fn render_gif(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    let names = ["Default", "Bit8", "Octree", "Adaptive"];
+    let ids = ("s-cv-gif-quality", "it-cv-gif");
+    let at = draw.values.cv.6;
+    render_labelled_pick(ui, draw, out, ids, &names, at, Pick::CvGif);
+}
+
+/// WebP's lossless box.
+fn render_lossless(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    // The old box is labelled like a row, with its colon
+    let label = with_colon(draw.look.i18n.tr("it-cv-lossless"));
+    let ids = ("s-cv-webp-lossless", label.as_str());
+    let on = draw.values.cv_lossless;
+    render_check_text(ui, &draw.look, out, ids, on, |on| {
+        ToolAction::Flag(Flag::CvLossless, on)
+    });
+}
+
+/// The background colour of a format without alpha.
+fn render_background(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    render_labelled(ui, draw, "it-background", |ui, label| {
+        let ids = ("s-cv-background", label);
+        render_color(ui, &draw.look, out, ids, &draw.view.background, |v| {
+            ToolAction::Text(Text::Background, v)
+        });
+    });
+}
+
+/// The quality row; lossless WebP calls it the effort and explains it.
 fn render_converter_quality(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
-    render_text(
-        ui,
-        &draw.look,
-        "s-cv-quality-row",
-        &draw.look.i18n.tr("it-cv-quality"),
-    );
-    render_slide(
-        ui,
-        draw,
-        out,
-        ("s-cv-quality", "it-cv-quality"),
-        draw.values.cv.1,
-        Field::CvQuality,
-    );
-    // Only the lossless WebP has the hint
-    if draw.view.cv_webp {
-        render_text(ui, &draw.look, "s-cv-effort-hint", &draw.view.cv_hint);
-    }
+    let key = draw.view.cv_quality_key;
+    let name = draw.look.i18n.tr(key);
+    // The slider row and its note are one group
+    render_group(ui, ("s-cv-quality-row", &name, NOTE_GAP), |ui| {
+        render_labelled(ui, draw, key, |ui, _| {
+            let ids = ("s-cv-quality", key);
+            render_slide(ui, draw, out, ids, draw.values.cv.1, Field::CvQuality);
+        });
+        render_hint(ui, &draw.look, "s-cv-effort-hint", &draw.view.cv_effort_hint);
+    });
 }
 
 /// The PNG rows.
 fn render_converter_png(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
-    // PNG card: filter and compression level
+    let name = draw.look.i18n.tr("it-cv-png");
+    render_group(ui, ("s-cv-png", &name, PNG_GAP), |ui| {
+        render_png_rows(ui, draw, out);
+    });
+}
+
+/// Bit depth, compression level with its note, then the filter.
+fn render_png_rows(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    // Depth first
     let cv = &draw.values.cv;
-    render_text(ui, &draw.look, "s-cv-png", &draw.look.i18n.tr("it-cv-png"));
-    render_choice(
-        ui,
-        draw,
-        out,
-        ("s-cv-png-depth", "it-cv-depth"),
-        &["Automatic", "32 bits", "24 bits"],
-        cv.3,
-        Pick::CvPngDepth,
-    );
-    render_num(
-        ui,
-        draw,
-        out,
-        ("s-cv-png-level", "it-cv-level"),
-        (0.0, 9.0),
-        cv.2,
-        Field::CvPngLevel,
-    );
+    let depths = ["Automatic", "32 bits", "24 bits"];
+    let depth = ("s-cv-png-depth", "it-cv-depth");
+    render_labelled_pick(ui, draw, out, depth, &depths, cv.3, Pick::CvPngDepth);
+    // The level box is as wide as the card
+    render_labelled(ui, draw, "it-cv-level", |ui, label| {
+        let how = ((0.0, 9.0), None, ui.available_width());
+        let make = |v| ToolAction::Num(Field::CvPngLevel, v);
+        let ids = ("s-cv-png-level", label);
+        render_unit_number(ui, &draw.look, out, ids, how, cv.2, make);
+    });
+    render_hint(ui, &draw.look, "s-cv-png-hint", &draw.view.cv_png_hint);
+    // The filter names are the original's
     let filters = [
         "Automatic (all filters)",
         "No filtering",
@@ -664,34 +722,25 @@ fn render_converter_png(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>)
         "Average (left and above)",
         "Paeth (prediction)",
     ];
-    render_choice(
-        ui,
-        draw,
-        out,
-        ("s-cv-png-filter", "it-cv-filter"),
-        &filters,
-        cv.4,
-        Pick::CvPngFilter,
-    );
+    let filter = ("s-cv-png-filter", "it-cv-filter");
+    render_labelled_pick(ui, draw, out, filter, &filters, cv.4, Pick::CvPngFilter);
 }
 
-/// The JPEG rows with the subsampling hint.
+/// The JPEG rows with the subsampling note.
 fn render_converter_jpeg(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
-    render_text(ui, &draw.look, "s-cv-jpeg", &draw.view.cv_jpeg_hint);
-    let names = [
-        "4:2:0 (smaller files)",
-        "4:2:2 (balanced)",
-        "4:4:4 (full color resolution)",
-    ];
-    render_choice(
-        ui,
-        draw,
-        out,
-        ("s-cv-jpeg-sub", "it-cv-sub"),
-        &names,
-        draw.values.cv.7,
-        Pick::CvJpegSub,
-    );
+    let name = draw.look.i18n.tr("it-cv-sub");
+    // The select and its note are one group
+    render_group(ui, ("s-cv-jpeg", &name, NOTE_GAP), |ui| {
+        let names = [
+            "4:2:0 (smaller files)",
+            "4:2:2 (balanced)",
+            "4:4:4 (full color resolution)",
+        ];
+        let ids = ("s-cv-jpeg-sub", "it-cv-sub");
+        let at = draw.values.cv.7;
+        render_labelled_pick(ui, draw, out, ids, &names, at, Pick::CvJpegSub);
+        render_hint(ui, &draw.look, "s-cv-jpeg-hint", &draw.view.cv_jpeg_hint);
+    });
 }
 
 /// The watermark's options.
@@ -937,7 +986,7 @@ fn render_options_card(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) 
     let head = CardActionSpec {
         id: "s-it-options",
         title: &title,
-        icon: Some(get_tool_icon(draw.view.tool)),
+        icon: Some(get_card_icon(draw.view.tool)),
     };
     card_action(
         ui,
