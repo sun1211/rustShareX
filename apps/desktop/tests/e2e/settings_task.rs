@@ -31,7 +31,7 @@ fn the_default_task_settings_open_from_the_navigation_and_a_change_is_saved() {
         // 1. No Task page for the defaults
         let tree = s.client.inspect("task-settings")?;
         assert!(node(&tree, "t-task").is_none(), "the defaults have a Task page");
-        // 2. A change on the Notifications page (the Capture parent page cannot be opened: see the sweep) is saved
+        // 2. A change on the Notifications page is saved
         goto_page(s, &TASK, "t-general-notifications")?;
         reveal(s, &TASK, "s-control-ttoastduration")?;
         type_text(s, &TASK, "s-control-ttoastduration", "7")?;
@@ -42,6 +42,33 @@ fn the_default_task_settings_open_from_the_navigation_and_a_change_is_saved() {
                 || config["DefaultTaskSettings"]["GeneralSettings"]["ToastWindowDuration"] == json!(7))
             .then_some(())
         })?;
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Covers: [UI-F-7-01][S-SET-02] a click on the Tools group row opens the group's own page (the Screen color picker card), not its first child
+#[test]
+fn ui_f_7_01_a_group_row_opens_the_group_page_in_the_real_window() {
+    run_test(&APP, &options(), "settings_task", "group page", |s| {
+        open_window(s, &TASK)?;
+        // 1. Tools is a group row near the bottom of the list
+        goto_page(s, &TASK, "t-tools")?;
+        // 2. The page shows the colour picker's Format field, which only the group page has
+        wait_for(
+            Duration::from_secs(15),
+            "the Format field of the Screen color picker",
+            || {
+                let tree = s.client.inspect("task-settings").ok()?;
+                node(&tree, "s-control-tcolorformat").map(|_| ())
+            },
+        )?;
+        // 3. And not the Image editor page it used to open
+        let tree = s.client.inspect("task-settings")?;
+        assert!(
+            node(&tree, "s-control-tquickcrop").is_none(),
+            "the first child page is shown"
+        );
         Ok(())
     })
     .unwrap();

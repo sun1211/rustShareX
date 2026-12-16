@@ -826,6 +826,25 @@ sections are `<details>` (open up to 5 lines), *Reconnect* per account, *Copy re
 - **Deviation stated**: history detail is `History.db` (the Rust import copies the database; `$TS` counts items).
 - **NOT VERIFIED**: the import wizard e2e file `import_wizard.rs` has no cases (native dialogs), so no real-app assertion of the report toggle exists; `Accounts to reconnect` with a DPAPI blob; known device/font lists.
 
+### F-7 · Task settings: group pages, override cards, Screen color picker card
+
+**Real-run finding that changes the plan's diagnosis**: the plan says the Task nav row, the override cards (Actions, Advanced, Tools) and the Screen color picker card are missing. In the real app they exist: the old pictures are all taken in the **workflow's** task settings window
+(`$TS visual-settings.test.ts:117-126`: Hotkey settings ▸ first workflow ▸ Edit), but 17 of the 21 Rust openers used the **default** task settings window (no Task page, no override cards). After switching those openers to `open_workflow_task_page`
+the `Task` row and the `Override actions` card are present (`evidence/s-set-02-actions.dark.jpg`). The one real defect: a click on a **group row** (General, Image, Capture, Upload, Tools) opened its first child page, so the group's own page (override card, Upload result, Screen color picker) could not be reached.
+`$TS settings-shell.tsx` passes no `redirects` for the task window, so the group row opens its own page.
+
+| id | red | green |
+|---|---|---|
+| UI-F-7-01 click each of the five group rows → `selected` is the group (kittest) | `left: "t-general-notifications" right: "t-general"` (`logs/F-7-red-03.txt`) | `logs/F-7-green-04.txt`: ui_task 10 passed; kit 155 + others passed |
+| UI-F-7-01 real app: Tools row → `s-control-tcolorformat` drawn, no Image editor control | break-it (`own_page: false`): `Timed out waiting for the Format field of the Screen color picker` (`logs/F-7-breakit-06.txt`) | `logs/F-7-e2e-05.txt` 1 passed |
+| UI-F-7-02 Tools page: override card + the four colour picker controls and titles (ids from `$TS task-pages.ts:340-344`); UI-F-7-03 General page: override + Upload result + Destinations…; UI-F-7-04 Upload page: override + hint | **no red**: pass at once (the cards were already in the model, only unreachable) | ui_task 10 passed |
+| sweep of the Tools group page in the real app (`page_t_tools`: every control's state, change, save, revert) | the old sweep refused parent pages ("a parent page cannot be opened") | `logs/F-7-sweep-08.txt` 3 passed |
+
+- **What changed**: kit `TreeNode.own_page` (default false: the application settings keep "a parent selects its first leaf"); `task_render.rs` marks the five groups `own_page: true`; `layout_parity.rs` opens every `s-set-02-*` page through the workflow window (`open_task_page` removed, unused).
+- **Test changed with evidence**: `settings_task_sweep.rs` asserted "t-… is a parent page" before sweeping; that guard existed only because parent pages could not be opened, which is the defect fixed here. It was removed, the module doc updated; `E2E-REPORT.md` rows of the five parents re-worded (Tools now `pass`).
+- **Parity**: 40 pictures of the 20 task pages: 39 `size ok, layout differs`, `s-set-02-tools-image-editor` dark `ok` (`logs/F-7-parity-07.txt`). The remaining differences are S-04 (field widths, nav scroll bar and search icon, ...).
+- **Observed, not changed**: the old Tools page shows the Screen color picker fields in placeholder grey (`$r000, $g000, $b000`) where Rust shows the stored default `$r255, $g255, $b255` (fixture data).
+
 ## Final runs of this stretch (after K-1..K-6, S-01)
 
 **E2E, `cargo xtask e2e --suite layout_parity`** (`logs/final-e2e-layout-parity-01.txt`): `105 passed; 1 failed` in 602 s. The failure was mine: `every_opened_id_is_an_electron_state` said

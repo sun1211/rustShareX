@@ -29,7 +29,7 @@ Logs of the real command output are in `logs/`. Before/after side-by-side pictur
 | F-4 editor Print button opens Print options | DONE (behaviour) | UI-F-4-01 (click `bb-print` -> `print-options`) and UI-F-4-02 (`Print…` -> one job on the recording printer) in one real-app test, no longer `#[ignore]`; window content/look is S-09 step 9 (`REPORT.md` §F-4) |
 | F-5 flyout rows Index folder / Animated GIF maker | DONE (behaviour) | UI-F-5-01 (GIF maker, already worked: R-13), UI-F-5-02 (Index folder: fixed), UI-F-5-03 (tray click keeps the job); plan wording "asks for a folder first" differs from `$TS` (`REPORT.md` §F-5) |
 | F-6 import report: inert, details, collapsible, footer | DONE (behaviour); `s-new-04` still `size ok, layout differs` | UI-F-6-01 (inert, detail, accounts), 02 (toggle), 03 (footer); real-app picture shows the same sections and lines as the old one (`REPORT.md` §F-6) |
-| F-7 task settings pages and cards | NOT STARTED | |
+| F-7 task settings pages and cards | DONE (behaviour) | UI-F-7-01 (a group row opens its own page: fixed), 02-04 (Tools / General / Upload cards: already existed); (a) Task row and (b) override cards were opener problems (`REPORT.md` §F-7). `s-set-02-*` still `size ok, layout differs` except `s-set-02-tools-image-editor` dark `ok` (S-04) |
 | F-8 checklist FFmpeg row | NOT STARTED | |
 | F-9 Integration rows (D3) | NOT STARTED | |
 | F-10 mouse highlighter form (D4) | NOT STARTED | |

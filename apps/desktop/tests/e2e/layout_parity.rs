@@ -210,15 +210,6 @@ fn open_application_page(s: &mut Session, page: &str) -> Result<Shot, String> {
     Ok(Shot::window("settings"))
 }
 
-/// A page of the default task settings window.
-fn open_task_page(s: &mut Session, page: &str) -> Result<Shot, String> {
-    settings_sweep::open_window(s, &settings_sweep::TASK)?;
-    // The page is reached by its navigation row, `t-<page>`
-    settings_sweep::goto_page(s, &settings_sweep::TASK, &format!("t-{page}"))?;
-    wait_drawn(s, "task-settings")?;
-    Ok(Shot::window("task-settings"))
-}
-
 /// Clicks the widget `id` of the window `viewport` and lets the app settle.
 fn click_in(s: &mut Session, viewport: &str, id: &str) -> Result<(), String> {
     s.client
@@ -874,26 +865,26 @@ states! {
     (s_set_01_theme, "s-set-01-theme", Plain, |s| open_application_page(s, "theme")),
     (s_set_01_upload, "s-set-01-upload", Plain, |s| open_application_page(s, "upload")),
     (s_set_02, "s-set-02", Plain, |s| open_workflow_task_page(s, "task")),
-    (s_set_02_actions, "s-set-02-actions", Plain, |s| open_task_page(s, "actions")),
-    (s_set_02_advanced, "s-set-02-advanced", Plain, |s| open_task_page(s, "advanced")),
-    (s_set_02_capture_ocr, "s-set-02-capture-ocr", Plain, |s| open_task_page(s, "capture-ocr")),
-    (s_set_02_capture_region, "s-set-02-capture-region", Plain, |s| open_task_page(s, "capture-region")),
-    (s_set_02_capture_screen_recorder, "s-set-02-capture-screen-recorder", Plain, |s| open_task_page(s, "capture-screen-recorder")),
-    (s_set_02_capture, "s-set-02-capture", Plain, |s| open_task_page(s, "capture")),
-    (s_set_02_general_notifications, "s-set-02-general-notifications", Plain, |s| open_task_page(s, "general-notifications")),
+    (s_set_02_actions, "s-set-02-actions", Plain, |s| open_workflow_task_page(s, "actions")),
+    (s_set_02_advanced, "s-set-02-advanced", Plain, |s| open_workflow_task_page(s, "advanced")),
+    (s_set_02_capture_ocr, "s-set-02-capture-ocr", Plain, |s| open_workflow_task_page(s, "capture-ocr")),
+    (s_set_02_capture_region, "s-set-02-capture-region", Plain, |s| open_workflow_task_page(s, "capture-region")),
+    (s_set_02_capture_screen_recorder, "s-set-02-capture-screen-recorder", Plain, |s| open_workflow_task_page(s, "capture-screen-recorder")),
+    (s_set_02_capture, "s-set-02-capture", Plain, |s| open_workflow_task_page(s, "capture")),
+    (s_set_02_general_notifications, "s-set-02-general-notifications", Plain, |s| open_workflow_task_page(s, "general-notifications")),
     (s_set_02_general, "s-set-02-general", Plain, |s| open_workflow_task_page(s, "general")),
-    (s_set_02_image_effects, "s-set-02-image-effects", Plain, |s| open_task_page(s, "image-effects")),
-    (s_set_02_image_thumbnail, "s-set-02-image-thumbnail", Plain, |s| open_task_page(s, "image-thumbnail")),
-    (s_set_02_image, "s-set-02-image", Plain, |s| open_task_page(s, "image")),
-    (s_set_02_tools_image_editor, "s-set-02-tools-image-editor", Plain, |s| open_task_page(s, "tools-image-editor")),
-    (s_set_02_tools_mouse_highlighter, "s-set-02-tools-mouse-highlighter", Plain, |s| open_task_page(s, "tools-mouse-highlighter")),
+    (s_set_02_image_effects, "s-set-02-image-effects", Plain, |s| open_workflow_task_page(s, "image-effects")),
+    (s_set_02_image_thumbnail, "s-set-02-image-thumbnail", Plain, |s| open_workflow_task_page(s, "image-thumbnail")),
+    (s_set_02_image, "s-set-02-image", Plain, |s| open_workflow_task_page(s, "image")),
+    (s_set_02_tools_image_editor, "s-set-02-tools-image-editor", Plain, |s| open_workflow_task_page(s, "tools-image-editor")),
+    (s_set_02_tools_mouse_highlighter, "s-set-02-tools-mouse-highlighter", Plain, |s| open_workflow_task_page(s, "tools-mouse-highlighter")),
     (s_set_02_tools, "s-set-02-tools", Plain, |s| open_workflow_task_page(s, "tools")),
-    (s_set_02_upload_clipboard, "s-set-02-upload-clipboard", Plain, |s| open_task_page(s, "upload-clipboard")),
-    (s_set_02_upload_file_naming, "s-set-02-upload-file-naming", Plain, |s| open_task_page(s, "upload-file-naming")),
-    (s_set_02_upload_filters, "s-set-02-upload-filters", Plain, |s| open_task_page(s, "upload-filters")),
+    (s_set_02_upload_clipboard, "s-set-02-upload-clipboard", Plain, |s| open_workflow_task_page(s, "upload-clipboard")),
+    (s_set_02_upload_file_naming, "s-set-02-upload-file-naming", Plain, |s| open_workflow_task_page(s, "upload-file-naming")),
+    (s_set_02_upload_filters, "s-set-02-upload-filters", Plain, |s| open_workflow_task_page(s, "upload-filters")),
     (s_set_02_upload, "s-set-02-upload", Plain, |s| open_workflow_task_page(s, "upload")),
-    (s_set_02_watch_folders, "s-set-02-watch-folders", Plain, |s| open_task_page(s, "watch-folders")),
-    (s_set_02_defaults, "s-set-02-defaults", Plain, |s| open_task_page(s, "general")),
+    (s_set_02_watch_folders, "s-set-02-watch-folders", Plain, |s| open_workflow_task_page(s, "watch-folders")),
+    (s_set_02_defaults, "s-set-02-defaults", Plain, |s| open_workflow_task_page(s, "general")),
     (s_dest_01, "s-dest-01", Mock, |s| {
         let shot = open_destination_page(s, "imgur")?;
         // The old picture is 1000 x 700 (the `$TS` default is 1100 x 760)

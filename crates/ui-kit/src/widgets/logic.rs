@@ -341,6 +341,8 @@ pub struct TreeNode {
     pub icon: Option<crate::icons::Icon>,
     /// Nested pages; empty for a leaf.
     pub children: Vec<TreeNode>,
+    /// The node has a page of its own: a click selects it, not its first leaf (the task settings window passes no `redirects`).
+    pub own_page: bool,
 }
 
 impl TreeNode {
@@ -351,6 +353,7 @@ impl TreeNode {
             label: label.to_owned(),
             icon: None,
             children: Vec::new(),
+            own_page: false,
         }
     }
 
@@ -361,14 +364,16 @@ impl TreeNode {
             label: label.to_owned(),
             icon: None,
             children,
+            own_page: false,
         }
     }
 }
 
-/// The id a click on `node` selects: selecting a parent selects its first leaf (settings navigation rule).
+/// The id a click on `node` selects: selecting a parent selects its first leaf (settings navigation rule), unless the parent has a
+/// page of its own.
 pub fn resolve_selection(node: &TreeNode) -> &str {
-    // Follow the first child down to a leaf
-    match node.children.first() {
+    // Follow the first child down to a leaf; a parent with its own page stops here
+    match node.children.first().filter(|_| !node.own_page) {
         Some(first) => resolve_selection(first),
         None => &node.id,
     }

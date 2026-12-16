@@ -104,6 +104,8 @@ fn get_nodes(draw: &TaskDraw<'_>) -> Vec<TreeNode> {
                 .collect();
             TreeNode {
                 icon: Some(get_page_icon(page.id)),
+                // A group is a page with its own cards (the override card, Upload result, Screen color picker)
+                own_page: true,
                 ..TreeNode::parent(page.id, &draw.i18n.tr(&page.title_key()), children)
             }
         })

@@ -1,0 +1,6 @@
+test page_t_tools ... ok
+test page_t_tools_image_editor ... ok
+test page_t_tools_mouse_highlighter ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 29.34s
+

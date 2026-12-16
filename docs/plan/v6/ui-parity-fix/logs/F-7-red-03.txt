@@ -1,0 +1,15 @@
+test a_group_row_opens_the_group_page ... FAILED
+test the_action_editor_validates_and_adds_an_entry ... ok
+test the_notification_buttons_overlay_edits_a_copy ... ok
+
+failures:
+--
+thread 'a_group_row_opens_the_group_page' (2392345) panicked at features/domain/workflows/tests/ui_task.rs:136:9:
+assertion `left == right` failed: t-general
+  left: "t-general-notifications"
+ right: "t-general"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+test result: FAILED. 9 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+error: test failed, to rerun pass `-p sx-feature-workflows --test ui_task`

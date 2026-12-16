@@ -111,6 +111,12 @@ fn tree_selection_and_filter() {
     let tree = sample_tree();
     // Selecting a parent resolves to its first leaf
     assert_eq!(resolve_selection(&tree[0]), "theme");
+    // A parent with a page of its own is selected itself (the task settings window has no redirects)
+    let own = TreeNode {
+        own_page: true,
+        ..tree[0].clone()
+    };
+    assert_eq!(resolve_selection(&own), tree[0].id);
     // A leaf match keeps its parent only
     assert_eq!(ids_of(&filter_tree(&tree, "the")), ["app", "theme"]);
     // No match leaves nothing; a blank query keeps everything

@@ -125,6 +125,75 @@ fn a_check_box_writes_the_flag_at_its_document_path() {
     );
 }
 
+/// Covers: [UI-F-7-01][S-SET-02] a click on a group row of the page tree opens the group's own page, not its first child
+/// (`$TS` `settings-shell.tsx`: the task window passes no `redirects`; the old pictures `s-set-02-general/-upload/-tools` show the group pages)
+#[test]
+fn a_group_row_opens_the_group_page() {
+    // The five groups of the old task window
+    for group in ["t-general", "t-image", "t-capture", "t-upload", "t-tools"] {
+        let mut h = harness(rig(Mode::Workflow, "t-task"));
+        click(&mut h, group);
+        assert_eq!(h.state().state.selected, group, "{group}");
+    }
+}
+
+/// Covers: [UI-F-7-02][S-SET-02] the Tools page: the override card above the Screen color picker card with its four controls
+/// (ids and titles from `$TS` `task-pages.ts:340-344`)
+#[test]
+fn the_tools_page_has_the_override_card_and_the_screen_color_picker_card() {
+    let h = harness(rig(Mode::Workflow, "t-tools"));
+    // The override card and the four controls of the colour picker
+    for id in [
+        "t-override-tools",
+        "t-colorFormat",
+        "t-colorFormatCtrl",
+        "t-colorInfoText",
+        "t-colorShowMagnifier",
+    ] {
+        assert!(exists(&h, &make_id(&["control", id])), "{id}");
+    }
+    // The card titles, and the labels of the controls
+    for text in [
+        "Override tools settings",
+        "Screen color picker",
+        "Format:",
+        "Format (Ctrl + click):",
+        "Info text:",
+        "Show magnifier",
+    ] {
+        assert!(h.query_all_by_label(text).count() > 0, "{text}");
+    }
+}
+
+/// Covers: [UI-F-7-03][S-SET-02] the General page: the override card and the Upload result card with its Destinations… button
+/// (`$TS` `task-pages.ts:119`)
+#[test]
+fn the_general_page_has_the_override_card_and_the_upload_result_card() {
+    let h = harness(rig(Mode::Workflow, "t-general"));
+    // The ids of the two controls
+    for id in ["t-override-general", "t-generalDestinations"] {
+        assert!(exists(&h, &make_id(&["control", id])), "{id}");
+    }
+    // The card titles and the button label
+    for text in ["Override general settings", "Upload result", "Destinations…"] {
+        assert!(h.query_all_by_label(text).count() > 0, "{text}");
+    }
+}
+
+/// Covers: [UI-F-7-04][S-SET-02] the Upload page: the override card and the hint that the other settings are on the pages below
+#[test]
+fn the_upload_page_has_the_override_card_and_its_hint() {
+    let h = harness(rig(Mode::Workflow, "t-upload"));
+    assert!(exists(&h, &make_id(&["control", "t-override-upload"])));
+    // The override card and the hint under the Upload heading
+    for text in [
+        "Override upload settings",
+        "Naming, clipboard upload and filters are on the pages below.",
+    ] {
+        assert!(h.query_all_by_label(text).count() > 0, "{text}");
+    }
+}
+
 /// Ported: "a workflow greys a section until its override card is switched on"
 /// Covers: [F-UI-19]
 /// Covers: [S-SET-02]

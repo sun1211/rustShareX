@@ -1449,37 +1449,38 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
 | a workflow with overridden after capture tasks uses them when its hotkey is pressed | F-HK-02 FS-03-01 | Ignored: needs the workflow editing flow and a capture through the hotkey: B-15 (pipeline and tasks E2E) | not run | not run | not run | |
-| the default task settings open from the navigation and a change is saved | S-SET-02 F-UI-19 | the default task settings open from the navigation and a change is saved | pass | not run | not run | 2026-12-14 |
+| the default task settings open from the navigation and a change is saved | S-SET-02 F-UI-19 | the default task settings open from the navigation and a change is saved | pass | not run | not run | 2026-12-16 |
+| ui f 7 01 a group row opens the group page in the real window | | | pass | not run | not run | 2026-12-16 |
 
 ## settings-task-sweep  (Rust: apps/desktop/tests/e2e/settings_task_sweep.rs · card R5-21 · $TS: apps/desktop/e2e/settings-task-sweep.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
 | capture preconfigured region boxes save as a rectangle the shadow options are windows only | S-SET-02 F-UI-19 | Ignored: the region editor is still the 'not available yet' placeholder: B-17 follow-up (R5-14 task settings custom editors) | not run | not run | not run | |
-| notifications configure edits the toast buttons in the overlay save writes them cancel does not | S-SET-02c | Notifications ▸ Configure… edits the toast buttons in the overlay; Save writes them, Cancel does not | pass | not run | not run | 2026-12-14 |
+| notifications configure edits the toast buttons in the overlay save writes them cancel does not | S-SET-02c | Notifications ▸ Configure… edits the toast buttons in the overlay; Save writes them, Cancel does not | pass | not run | not run | 2026-12-16 |
 | notifications toast options follow the toast switch browse fills a custom sound path | S-SET-02 F-UI-19 | Ignored: needs a native file dialog answer hook for Browse… (R5-14 gap): B-19 follow-up | not run | not run | not run | |
 | ocr language and time zone are combos | S-SET-02 F-UI-19 | Ignored: the OCR language and time zone editors are still placeholders: B-42 (OCR languages) and B-17 follow-up | not run | not run | not run | |
-| page t actions | P3-32 S-SET-02 F-UI-19 | page t-actions: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-12-14 |
-| page t advanced | P3-32 S-SET-02 F-UI-19 | page t-advanced: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-12-14 |
-| page t capture | P3-32 S-SET-02 F-UI-19 | Ignored: the ui-kit navigation selects the first leaf of a parent row, so the parent page cannot be opened: B-17 follow-up (R5-14 task settings window) | not run | not run | not run | |
-| page t capture ocr | P3-32 S-SET-02 F-UI-19 | page t-capture-ocr: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-12-14 |
-| page t capture region | P3-32 S-SET-02 F-UI-19 | page t-capture-region: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-12-14 |
-| page t capture screen recorder | P3-32 S-SET-02 F-UI-19 | page t-capture-screen-recorder: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-12-14 |
-| page t general | P3-32 S-SET-02 F-UI-19 | Ignored: the ui-kit navigation selects the first leaf of a parent row, so the parent page cannot be opened: B-17 follow-up (R5-14 task settings window) | not run | not run | not run | |
-| page t general notifications | P3-32 S-SET-02 F-UI-19 | page t-general-notifications: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-12-14 |
-| page t image | P3-32 S-SET-02 F-UI-19 | Ignored: the ui-kit navigation selects the first leaf of a parent row, so the parent page cannot be opened: B-17 follow-up (R5-14 task settings window) | not run | not run | not run | |
-| page t image effects | P3-32 S-SET-02 F-UI-19 | page t-image-effects: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-12-14 |
-| page t image thumbnail | P3-32 S-SET-02 F-UI-19 | page t-image-thumbnail: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-12-14 |
-| page t tools | P3-32 S-SET-02 F-UI-19 | Ignored: the ui-kit navigation selects the first leaf of a parent row, so the parent page cannot be opened: B-17 follow-up (R5-14 task settings window) | not run | not run | not run | |
-| page t tools image editor | P3-32 S-SET-02 F-UI-19 | page t-tools-image-editor: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-12-14 |
-| page t tools mouse highlighter | P3-32 S-SET-02 F-UI-19 | page t-tools-mouse-highlighter: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-12-14 |
-| page t upload | P3-32 S-SET-02 F-UI-19 | Ignored: the ui-kit navigation selects the first leaf of a parent row, so the parent page cannot be opened: B-17 follow-up (R5-14 task settings window) | not run | not run | not run | |
-| page t upload clipboard | P3-32 S-SET-02 F-UI-19 | page t-upload-clipboard: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-12-14 |
-| page t upload file naming | P3-32 S-SET-02 F-UI-19 | page t-upload-file-naming: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-12-14 |
-| page t upload filters | P3-32 S-SET-02 F-UI-19 | page t-upload-filters: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-12-14 |
-| page t watch folders | P3-32 S-SET-02 F-UI-19 | page t-watch-folders: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-12-14 |
-| screen recorder device combos list default first mouse highlighter options opens its page | S-SET-02 F-UI-19 | the three recorder device combos (system audio, microphone, camera) list their Default entry first and then the devices the system's FFmpeg reports (BlackHole 2ch, Test Microphone, Test Camera of the fake); Mouse highlighter options… opens the highlighter page | pass | not run | not run | 2026-12-14 |
-| the ocr language combo lists the ocr hosts languages | S-SET-02 F-UI-19 | FR-30: the OCR language combo of the task settings lists the OCR host's languages (more than one), sorted by display name, English among them | pass | not run | not run | 2026-12-14 |
+| page t actions | P3-32 S-SET-02 F-UI-19 | page t-actions: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-12-16 |
+| page t advanced | P3-32 S-SET-02 F-UI-19 | page t-advanced: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-12-16 |
+| page t capture | P3-32 S-SET-02 F-UI-19 | Ignored: the page opens since UI-F-7-01 but holds only the override card, buttons and hints (no persisted control of its own to sweep); its content is checked by the kittest `ui_task.rs` UI-F-7-02..04 | not run | not run | not run | |
+| page t capture ocr | P3-32 S-SET-02 F-UI-19 | page t-capture-ocr: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-12-16 |
+| page t capture region | P3-32 S-SET-02 F-UI-19 | page t-capture-region: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-12-16 |
+| page t capture screen recorder | P3-32 S-SET-02 F-UI-19 | page t-capture-screen-recorder: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-12-16 |
+| page t general | P3-32 S-SET-02 F-UI-19 | Ignored: the page opens since UI-F-7-01 but holds only the override card, buttons and hints (no persisted control of its own to sweep); its content is checked by the kittest `ui_task.rs` UI-F-7-02..04 | not run | not run | not run | |
+| page t general notifications | P3-32 S-SET-02 F-UI-19 | page t-general-notifications: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-12-16 |
+| page t image | P3-32 S-SET-02 F-UI-19 | Ignored: the page opens since UI-F-7-01 but holds only the override card, buttons and hints (no persisted control of its own to sweep); its content is checked by the kittest `ui_task.rs` UI-F-7-02..04 | not run | not run | not run | |
+| page t image effects | P3-32 S-SET-02 F-UI-19 | page t-image-effects: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-12-16 |
+| page t image thumbnail | P3-32 S-SET-02 F-UI-19 | page t-image-thumbnail: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-12-16 |
+| page t tools | P3-32 S-SET-02 F-UI-19 | page t-tools: every control's state, and every change saves to DefaultTaskSettings and reverts (the Screen color picker card; the parent row opens its own page since UI-F-7-01) | pass | not run | not run | 2026-12-16 |
+| page t tools image editor | P3-32 S-SET-02 F-UI-19 | page t-tools-image-editor: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-12-16 |
+| page t tools mouse highlighter | P3-32 S-SET-02 F-UI-19 | page t-tools-mouse-highlighter: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-12-16 |
+| page t upload | P3-32 S-SET-02 F-UI-19 | Ignored: the page opens since UI-F-7-01 but holds only the override card, buttons and hints (no persisted control of its own to sweep); its content is checked by the kittest `ui_task.rs` UI-F-7-02..04 | not run | not run | not run | |
+| page t upload clipboard | P3-32 S-SET-02 F-UI-19 | page t-upload-clipboard: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-12-16 |
+| page t upload file naming | P3-32 S-SET-02 F-UI-19 | page t-upload-file-naming: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-12-16 |
+| page t upload filters | P3-32 S-SET-02 F-UI-19 | page t-upload-filters: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-12-16 |
+| page t watch folders | P3-32 S-SET-02 F-UI-19 | page t-watch-folders: every control's state, and every change saves to DefaultTaskSettings and reverts | pass | not run | not run | 2026-12-16 |
+| screen recorder device combos list default first mouse highlighter options opens its page | S-SET-02 F-UI-19 | the three recorder device combos (system audio, microphone, camera) list their Default entry first and then the devices the system's FFmpeg reports (BlackHole 2ch, Test Microphone, Test Camera of the fake); Mouse highlighter options… opens the highlighter page | pass | not run | not run | 2026-12-16 |
+| the ocr language combo lists the ocr hosts languages | S-SET-02 F-UI-19 | FR-30: the OCR language combo of the task settings lists the OCR host's languages (more than one), sorted by display name, English among them | pass | not run | not run | 2026-12-16 |
 
 ## settings-workflows  (Rust: apps/desktop/tests/e2e/settings_workflows.rs · card R5-17 · $TS: apps/desktop/e2e/settings-workflows.test.ts)
 

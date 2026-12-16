@@ -2,9 +2,8 @@
 //! task settings window is opened, each control's state is compared with the page model, every editable control is
 //! changed, saved and put back (`settings_sweep.rs`).
 //!
-//! The navigation selects the first leaf when a parent row is clicked, so a parent page (General, Image, Capture, Upload,
-//! Tools) cannot be opened in the Rust window; those five cases have no test yet and are listed in `E2E-REPORT.md`
-//! as "Ignored" rows with their owner step (B-17 follow-up, R5-14).
+//! A click on a parent row opens the parent's own page (UI-F-7-01), so the parent pages are swept too; only Tools holds controls
+//! of its own there (the Screen color picker card), General, Image, Capture and Upload hold buttons and hints.
 #![cfg(feature = "e2e")]
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
@@ -33,7 +32,7 @@ fn options() -> SessionOptions {
     }
 }
 
-/// One sweep test per leaf page of the default task settings window.
+/// One sweep test per page of the default task settings window that holds controls.
 macro_rules! page_sweep {
     ($name:ident, $page:literal) => {
         /// Covers: [P3-32][S-SET-02][F-UI-19] every control's state, and every change saves to DefaultTaskSettings and reverts
@@ -48,12 +47,6 @@ macro_rules! page_sweep {
                     .iter()
                     .find(|p| p.id == $page)
                     .ok_or("page not in the model")?;
-                // A leaf page: no other page names it as its parent
-                assert!(
-                    !all.iter().any(|p| p.parent == Some(page.id)),
-                    "{} is a parent page",
-                    $page
-                );
                 // 2. The sweep finds no difference from the model and every change saves and reverts
                 let report = sweep_page(s, &TASK, page)?;
                 assert!(report.problems.is_empty(), "{:#?}", report);
@@ -64,7 +57,8 @@ macro_rules! page_sweep {
     };
 }
 
-// The five parent pages (General, Image, Capture, Upload, Tools) have no case here; see the module doc.
+// The parent pages with controls of their own: Tools (the Screen color picker card). General, Image, Capture and Upload hold only buttons and hints.
+page_sweep!(page_t_tools, "t-tools");
 page_sweep!(page_t_general_notifications, "t-general-notifications");
 page_sweep!(page_t_image_effects, "t-image-effects");
 page_sweep!(page_t_image_thumbnail, "t-image-thumbnail");
