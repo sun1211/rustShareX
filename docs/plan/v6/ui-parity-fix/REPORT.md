@@ -955,6 +955,21 @@ the `Task` row and the `Override actions` card are present (`evidence/s-set-02-a
 - New state `s_cap_04` (`Launch::Scrolling`: fixture screen + scripted page + 5 s delay; a 300 × 168 region is dragged on the overlay; the border window is photographed while the capture runs): size 300×168 equal to the old; parity `size ok, layout differs` (`logs/F-13-parity-07.txt`). **Finding for S-07**: the old frame is `2px dashed #ff4d4d` (dash 5 px, gap 5 px, measured on the old picture); the Rust frame is a solid 2 px line (`window.rs ScrollBorderWindow`), and the recorder border (`s-rec-01`) paints the same solid line over its comment "a dashed frame is the window's own".
 - NOT VERIFIED: the *Ready* text with the real job, the help button's tooltip drawing (the kit button sets it; not read in a picture), light theme by eye (`evidence/s-cap-03.light.jpg` composed, not examined).
 
+### F-14 · The viewer shows small pictures at their size (D8; `s-view-01`)
+
+**Spec**: `$TS` `.sx-viewer-image { max-width: 100%; max-height: 100%; object-fit: contain }` inside `.sx-viewer-layer { padding: 50px 90px 54px }` (`shell-styles.ts:118-120`) and owner decision D8: a picture that fits is drawn at its own size, a larger one is fitted down into the padded layer; zoom by the user still enlarges. Before: `picture_rect` fitted to the whole stage and enlarged (a 320 × 200 picture became 2304 × 1440 on the 2560 × 1440 stage).
+
+| id | red | green |
+|---|---|---|
+| UI-F-14-01 a 320 × 200 picture on a 2560 × 1440 stage is 320 × 200, centred on the padded layer (1280, 718); zoom 2 gives 640 × 400 | `left: [2304.0 1440.0] right: [320.0 200.0]` (`logs/F-14-red-01.txt`) | `logs/F-14-green-02.txt` 9 passed |
+| UI-F-14-02 a 4000 × 3000 picture is 1336 high (the layer's height), ratio kept, inside 90..2470 × 50..1386 | `height 1440` | same |
+| `picture_fits_then_zooms` (existing, S-VIEW-01) | red with the new rule: it enlarged a 40 × 20 picture to the 400 × 200 stage, which D8 forbids | its data changed to a picture twice the area (the fit and the zoom around the area's centre are still what it checks); this is the one existing expectation changed, because the owner decision outranks the old test |
+
+- Break-its (`logs/F-14-breakit-03.txt`): without `.min(1.0)` → `left: [2137.6 1336.0] right: [320.0 200.0]`; without the padding → `height 1440` and `left: [1280.0 720.0] right: [1280.0 718.0]`.
+- `stage_local` (the pointer for zoom-at-pointer) now measures from the centre of the padded layer, so the zoom keeps the picture under the pointer.
+- Real app: viewer suites `image_viewer` 1, `image_viewer_cases` 6, `cov_d_toast_viewer` 2 pass (`logs/F-14-e2e-04.txt`). New state `s_view_01` (a 320 × 200 grey file, `viewer.open`): the picture in the window stays 320 × 200.
+- **NOT VERIFIED**: the parity verdict. The viewer fills the display, and this Mac's display is 1080 × 1920 (portrait), so the Rust picture is 1080 × 1920 against the old 2560 × 1440 (`size differs`, `logs/F-14-parity-05.txt`). Command for the owner on a 2560 × 1440 display: `cargo xtask e2e --suite layout_parity` then `cargo xtask parity --ids s-view-01`. Seen in the pictures and left for S-12: the old window has a darker backdrop (`rgba(6, 7, 9, .96)`; Rust paints (10, 10, 12)), the status pill reads "2 / 2 | viewer.png | 320 × 200" (the old run had two files), and a previous arrow.
+
 ## Final runs of this stretch (after K-1..K-6, S-01)
 
 **E2E, `cargo xtask e2e --suite layout_parity`** (`logs/final-e2e-layout-parity-01.txt`): `105 passed; 1 failed` in 602 s. The failure was mine: `every_opened_id_is_an_electron_state` said

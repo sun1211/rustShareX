@@ -1017,8 +1017,8 @@
     "id": "s-view-01",
     "kind": "viewer",
     "ts_open": "`ImageViewer` job on a 320x200 grey file.",
-    "capture": false,
-    "rust_open": "needs a 320x200 file and the viewer job; the picture is the whole 2560x1440 display; opener not written",
+    "capture": true,
+    "rust_open": "A 320x200 grey file opened with `viewer.open`; the picture is the whole viewer window (`open_viewer_on_a_grey_picture`)",
     "note": "The Electron picture is 2560x1440: the viewer filled the display."
   }
 ]

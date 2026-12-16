@@ -1,0 +1,9 @@
+== image_viewer
+     Running tests/e2e/image_viewer.rs (target/e2e/build/sharex-desktop/000061579f39e6ec/out/image_viewer-000061579f39e6ec)
+xtask e2e: 1 suite(s), 1 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+== image_viewer_cases
+     Running tests/e2e/image_viewer_cases.rs (target/e2e/build/sharex-desktop/0f794bbd50c846b7/out/image_viewer_cases-0f794bbd50c846b7)
+xtask e2e: 1 suite(s), 6 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+== cov_d_toast_viewer
+     Running tests/e2e/cov_d_toast_viewer.rs (target/e2e/build/sharex-desktop/d5bf9d0d01f10fc9/out/cov_d_toast_viewer-d5bf9d0d01f10fc9)
+xtask e2e: 1 suite(s), 2 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated

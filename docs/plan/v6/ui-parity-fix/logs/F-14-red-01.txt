@@ -1,0 +1,30 @@
+test keys_and_wheel_map_to_inputs ... ok
+test a_large_picture_is_fitted_down_into_the_padded_layer ... FAILED
+test a_small_picture_keeps_its_size_and_sits_in_the_middle_of_the_padded_layer ... FAILED
+test picture_fits_then_zooms ... FAILED
+test single_picture_has_no_chevrons ... ok
+test first_of_a_list_has_only_next ... ok
+test last_of_a_list_has_only_previous ... ok
+test empty_viewer_shows_no_chrome ... ok
+test middle_of_a_list_has_both_chevrons ... ok
+
+failures:
+
+--
+thread 'a_large_picture_is_fitted_down_into_the_padded_layer' (2981741) panicked at features/domain/viewer/tests/ui_states.rs:161:5:
+height 1440
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+--
+thread 'a_small_picture_keeps_its_size_and_sits_in_the_middle_of_the_padded_layer' (2981742) panicked at features/domain/viewer/tests/ui_states.rs:139:5:
+assertion `left == right` failed
+  left: [2304.0 1440.0]
+ right: [320.0 200.0]
+--
+thread 'picture_fits_then_zooms' (2981748) panicked at features/domain/viewer/tests/ui_states.rs:119:5:
+assertion `left == right` failed
+  left: [720.0 394.7]
+ right: [540.0 296.0]
+--
+test result: FAILED. 6 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

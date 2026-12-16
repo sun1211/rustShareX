@@ -231,6 +231,28 @@ fn open_scroll_border(s: &mut Session) -> Result<Shot, String> {
     Ok(Shot::window("scroll-border"))
 }
 
+/// The image viewer on a 320 x 200 grey file (`$TS` `visual-editor` S-VIEW-01): the viewer fills the display, the picture keeps its size.
+fn open_viewer_on_a_grey_picture(s: &mut Session) -> Result<Shot, String> {
+    // 1. The 320 x 200 grey file the old picture was taken of
+    let file = s.personal_folder.join("visual-inputs").join("viewer.png");
+    sx_e2e_client::editor::write_png(&file, 320, 200, [128, 128, 128, 255])?;
+    trigger_job(
+        &mut s.client,
+        "viewer.open",
+        json!({ "file": file.to_string_lossy() }),
+    )?;
+    // 2. The viewer is open once its probe says so and it has a rectangle
+    wait_for(Duration::from_secs(15), "the viewer opens", || {
+        let state = s.client.call("viewer.probe", json!({})).ok()?;
+        // The window has drawn once it reports its rectangle
+        (state["open"] == true && state["window"].is_array()).then_some(())
+    })?;
+    // 3. The picture is decoded and painted over a few frames
+    let _ = s.client.settle(Duration::from_secs(5));
+    std::thread::sleep(Duration::from_millis(1000));
+    Ok(Shot::window("viewer"))
+}
+
 /// The window of a job (`$TS` `triggerJob` + `windowPage`).
 fn open_job(s: &mut Session, job: &str, viewport: &str) -> Result<Shot, String> {
     trigger_job(&mut s.client, "jobs.run", json!({ "job": job }))?;
@@ -1040,6 +1062,7 @@ states! {
         at_size(s, shot, (900.0, 618.0))
     }),
     (s_cap_04, "s-cap-04", Scrolling, open_scroll_border),
+    (s_view_01, "s-view-01", Plain, open_viewer_on_a_grey_picture),
     (s_cap_05, "s-cap-05", Plain, |s| {
         let shot = open_job(s, "AutoCapture", "auto-capture")?;
         // The old picture is 460 x 498 (the `$TS` default is 460 x 530)

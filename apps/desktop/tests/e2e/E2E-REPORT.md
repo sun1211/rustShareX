@@ -588,8 +588,8 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| holds the picture the wheel over the stage steps to the next picture of the folder | S-VIEW-01, F-VIEW-01 | Ignored: the image viewer window is not built yet: B-28 | pass | not run | not run | 2026-12-14 |
-| the completion toast of an uploaded picture shows the picture as its thumbnail | S-SHELL-08, F-TASK-07 | `$TS` cov-d-toast-viewer.test.ts:42. The completion toast of an uploaded picture (mock host) draws the picture as its thumbnail: an Image node of the picture's 2:1 shape (a 64 × 32 file reads 68 × 34 points). NOT VERIFIED: the decoded pixels (the tree has the node and its size only). Red proofs: expected shape 1:1 fails; production mutation (`toast_params` without `imagePath`) fails | pass | not run | not run | 2026-12-14 |
+| holds the picture the wheel over the stage steps to the next picture of the folder | S-VIEW-01, F-VIEW-01 | Ignored: the image viewer window is not built yet: B-28 | pass | not run | not run | 2026-12-16 |
+| the completion toast of an uploaded picture shows the picture as its thumbnail | S-SHELL-08, F-TASK-07 | `$TS` cov-d-toast-viewer.test.ts:42. The completion toast of an uploaded picture (mock host) draws the picture as its thumbnail: an Image node of the picture's 2:1 shape (a 64 × 32 file reads 68 × 34 points). NOT VERIFIED: the decoded pixels (the tree has the node and its size only). Red proofs: expected shape 1:1 fails; production mutation (`toast_params` without `imagePath`) fails | pass | not run | not run | 2026-12-16 |
 
 ## cov-d-update  (Rust: apps/desktop/tests/e2e/cov_d_update.rs · card R9-14 · $TS: apps/desktop/e2e/cov-d-update.test.ts)
 
@@ -1076,17 +1076,17 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a file opens with its folder and closes | | | pass | not run | not run | 2026-12-14 |
+| a file opens with its folder and closes | | | pass | not run | not run | 2026-12-16 |
 
 ## image-viewer-cases  (Rust: apps/desktop/tests/e2e/image_viewer_cases.rs · card R6-07 · $TS: apps/desktop/e2e/image-viewer.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| opens over the screen with the folder s pictures at the given file arrows wheel and the chevrons navigate without wrapping | F-VIEW-01, S-VIEW-01, FS-14-13 | `open()` has no fixed sleep: it waits until the viewer is open, drawn and idle (the e2e bridge reports every window focused, so no OS focus has to be waited for). 10 of 10 runs passed before the merge; the 20-run loop on the final build is still to be run | pass | not run | not run | 2026-12-14 |
-| ctrl wheel zooms by 1 2 per notch within 0 1 10 and a middle click resets a new picture starts unzoomed | F-VIEW-01, S-VIEW-01, FS-14-13 | Same `open()` | pass | not run | not run | 2026-12-14 |
-| esc enter space and a left or right click close the viewer a non picture file opens nothing | F-VIEW-01, S-VIEW-01, FS-14-13 | Same `open()` | pass | not run | not run | 2026-12-14 |
-| losing focus closes the viewer | F-VIEW-01, S-VIEW-01, FS-14-13 | Same `open()`, then a `ui.blur` closes the viewer | pass | not run | not run | 2026-12-14 |
-| the imageviewer job without a file asks for one no dialog answer closes it | F-VIEW-01, S-VIEW-01, FS-14-13 | The job asks for a file; no dialog answer closes the viewer (does not use `open()`) | pass | not run | not run | 2026-12-14 |
+| opens over the screen with the folder s pictures at the given file arrows wheel and the chevrons navigate without wrapping | F-VIEW-01, S-VIEW-01, FS-14-13 | `open()` has no fixed sleep: it waits until the viewer is open, drawn and idle (the e2e bridge reports every window focused, so no OS focus has to be waited for). 10 of 10 runs passed before the merge; the 20-run loop on the final build is still to be run | pass | not run | not run | 2026-12-16 |
+| ctrl wheel zooms by 1 2 per notch within 0 1 10 and a middle click resets a new picture starts unzoomed | F-VIEW-01, S-VIEW-01, FS-14-13 | Same `open()` | pass | not run | not run | 2026-12-16 |
+| esc enter space and a left or right click close the viewer a non picture file opens nothing | F-VIEW-01, S-VIEW-01, FS-14-13 | Same `open()` | pass | not run | not run | 2026-12-16 |
+| losing focus closes the viewer | F-VIEW-01, S-VIEW-01, FS-14-13 | Same `open()`, then a `ui.blur` closes the viewer | pass | not run | not run | 2026-12-16 |
+| the imageviewer job without a file asks for one no dialog answer closes it | F-VIEW-01, S-VIEW-01, FS-14-13 | The job asks for a file; no dialog answer closes the viewer (does not use `open()`) | pass | not run | not run | 2026-12-16 |
 | the default thumbnail click on a picture tile opens the viewer on the shown pictures ctrl click only selects | | | not run | not run | not run | |
 
 ## import-wizard  (Rust: apps/desktop/tests/e2e/import_wizard.rs · card R5-16 · $TS: apps/desktop/e2e/import-wizard.test.ts)

@@ -38,20 +38,41 @@ pub fn build_viewer_view(
     }
 }
 
-/// Where the picture lies in `stage`: fitted (never enlarged past the stage), then scaled and moved by `t`.
-pub fn picture_rect(stage: Rect, image: Vec2, t: &ViewerTransform) -> Rect {
-    // A degenerate picture or stage has no rectangle
-    if image.x <= 0.0 || image.y <= 0.0 || stage.width() <= 0.0 || stage.height() <= 0.0 {
-        return Rect::from_min_size(stage.min, Vec2::ZERO);
+/// The padding of the picture layer: above, at the sides and below (`.sx-viewer-layer { padding: 50px 90px 54px }`).
+const LAYER_PAD: (f32, f32, f32) = (50.0, 90.0, 54.0);
+
+/// The area of `stage` the picture lies in: the stage less the layer's padding (the arrows and the status pill sit in the padding); the
+/// whole stage when the padding would leave nothing.
+pub fn picture_area(stage: Rect) -> Rect {
+    let (top, side, bottom) = LAYER_PAD;
+    let area = Rect::from_min_max(
+        pos2(stage.left() + side, stage.top() + top),
+        pos2(stage.right() - side, stage.bottom() - bottom),
+    );
+    // A stage too small for the padding keeps all of itself
+    if area.width() <= 0.0 || area.height() <= 0.0 {
+        return stage;
     }
-    let fit = (stage.width() / image.x).min(stage.height() / image.y);
+    area
+}
+
+/// Where the picture lies in `stage`: fitted down into the picture area, never enlarged (`max-width: 100%; max-height: 100%`), then scaled
+/// and moved by `t`; it is centred on the area.
+pub fn picture_rect(stage: Rect, image: Vec2, t: &ViewerTransform) -> Rect {
+    let area = picture_area(stage);
+    // A degenerate picture or stage has no rectangle
+    if image.x <= 0.0 || image.y <= 0.0 || area.width() <= 0.0 || area.height() <= 0.0 {
+        return Rect::from_min_size(area.min, Vec2::ZERO);
+    }
+    // The picture shrinks to fit but keeps its own size when it already fits
+    let fit = (area.width() / image.x).min(area.height() / image.y).min(1.0);
     let size = image * fit * t.scale as f32;
-    let centre = stage.center() + Vec2::new(t.x as f32, t.y as f32);
+    let centre = area.center() + Vec2::new(t.x as f32, t.y as f32);
     Rect::from_center_size(pos2(centre.x, centre.y), size)
 }
 
-/// The pointer in stage coordinates measured from the stage centre (where `zoom_viewer_at` keeps the fit).
+/// The pointer in stage coordinates measured from the centre of the picture area (where `zoom_viewer_at` keeps the fit).
 pub fn stage_local(stage: Rect, pointer: egui::Pos2) -> (f64, f64) {
-    let d = pointer - stage.center();
+    let d = pointer - picture_area(stage).center();
     (f64::from(d.x), f64::from(d.y))
 }

@@ -1,0 +1,27 @@
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/kernel.rs (target/debug/build/sx-feature-viewer/a81877bcba1a37a8/out/kernel-a81877bcba1a37a8)
+
+--
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/rules.rs (target/debug/build/sx-feature-viewer/863ae580547bdadf/out/rules-863ae580547bdadf)
+
+--
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/session.rs (target/debug/build/sx-feature-viewer/fba0ef65e7d5adc0/out/session-fba0ef65e7d5adc0)
+
+--
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/ui_states.rs (target/debug/build/sx-feature-viewer/a5b4140fe25fff8e/out/ui_states-a5b4140fe25fff8e)
+
+--
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests sx_feature_viewer
+
+--
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

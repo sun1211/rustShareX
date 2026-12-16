@@ -1,0 +1,20 @@
+== break 1: the picture may be enlarged again
+thread 'a_small_picture_keeps_its_size_and_sits_in_the_middle_of_the_padded_layer' (2983799) panicked at features/domain/viewer/tests/ui_states.rs:139:5:
+assertion `left == right` failed
+  left: [2137.6 1336.0]
+ right: [320.0 200.0]
+--
+test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p sx-feature-viewer --test ui_states`
+== break 2: no padding around the layer
+thread 'a_large_picture_is_fitted_down_into_the_padded_layer' (2984260) panicked at features/domain/viewer/tests/ui_states.rs:161:5:
+height 1440
+
+---- a_small_picture_keeps_its_size_and_sits_in_the_middle_of_the_padded_layer stdout ----
+--
+thread 'a_small_picture_keeps_its_size_and_sits_in_the_middle_of_the_padded_layer' (2984261) panicked at features/domain/viewer/tests/ui_states.rs:141:5:
+assertion `left == right` failed
+  left: [1280.0 720.0]
+ right: [1280.0 718.0]
+--
