@@ -189,3 +189,40 @@ fn every_integration_of_the_table_has_the_old_label() {
         assert!(h.query_all_by_label(label).count() > 0, "{id}: {label}");
     }
 }
+
+/// Covers: [UI-S-04-14][S-SET-01] the rows of the old page are 8 px apart and the lines inside a row (switch, store button) 4 px apart
+/// (`$TS integrations-editor.tsx`: the page is `.v`, a row is `.v.g4`; measured in the old picture `s-set-01-integration`: switch rows 26 px apart,
+/// switch to its button 5 px, button to the next switch 9 px, each 1 px more than the gap because the switch's line is 18 px high around a 16 px box)
+#[test]
+fn the_rows_are_8_px_apart_and_the_lines_inside_a_row_4_px() {
+    let h = harness(mac_rows(true, true));
+    let rect = |id: &'static str| h.get_by(move |n| n.author_id() == Some(id)).rect();
+    let (startup, chrome, chrome_button, firefox, firefox_button) = (
+        rect("s-integration-startup-toggle"),
+        rect("s-integration-chrome-toggle"),
+        rect("s-integration-chrome-store"),
+        rect("s-integration-firefox-toggle"),
+        rect("s-integration-firefox-store"),
+    );
+    // Between two rows: 8 px; inside a row: 4 px
+    assert_eq!(
+        chrome.top() - startup.bottom(),
+        8.0,
+        "{startup:?} then {chrome:?}"
+    );
+    assert_eq!(
+        chrome_button.top() - chrome.bottom(),
+        4.0,
+        "{chrome:?} then {chrome_button:?}"
+    );
+    assert_eq!(
+        firefox.top() - chrome_button.bottom(),
+        8.0,
+        "{chrome_button:?} then {firefox:?}"
+    );
+    assert_eq!(
+        firefox_button.top() - firefox.bottom(),
+        4.0,
+        "{firefox:?} then {firefox_button:?}"
+    );
+}

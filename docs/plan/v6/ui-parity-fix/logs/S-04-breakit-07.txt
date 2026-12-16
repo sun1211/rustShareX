@@ -1,0 +1,14 @@
+=== B8 rows 12 px apart
+test the_rows_are_8_px_apart_and_the_lines_inside_a_row_4_px ... FAILED
+
+--
+thread 'the_rows_are_8_px_apart_and_the_lines_inside_a_row_4_px' (4273784) panicked at features/core/settings/tests/ui_integration.rs:208:5:
+assertion `left == right` failed: [[289.0 115.0] - [553.2 133.0]] then [[289.0 145.0] - [523.2 163.0]]
+  left: 12.0
+=== B9 lines inside a row 8 px apart
+test the_rows_are_8_px_apart_and_the_lines_inside_a_row_4_px ... FAILED
+
+--
+thread 'the_rows_are_8_px_apart_and_the_lines_inside_a_row_4_px' (4274337) panicked at features/core/settings/tests/ui_integration.rs:213:5:
+assertion `left == right` failed: [[289.0 141.0] - [523.2 159.0]] then [[289.0 167.0] - [556.5 201.0]]
+  left: 8.0

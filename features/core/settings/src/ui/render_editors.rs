@@ -403,45 +403,53 @@ fn render_store_button(ui: &mut Ui, draw: &Draw<'_>, row: &IntegrationRow) -> Op
         .then_some(Action::OpenUrl(url))
 }
 
-/// One integration row: its switch and, for a locked state, why.
+/// One integration row: its switch and, for a locked state, why, then the store button; the lines are 4 px apart (`.v.g4`).
 fn render_integration_row(ui: &mut Ui, draw: &Draw<'_>, row: &IntegrationRow) -> Option<Action> {
-    let mut on = row.on;
-    let id = a11y::make_id(&["integration", &row.id, "toggle"]);
-    let label = draw.i18n.tr(&format!("set-int-{}", row.id));
-    toggle(
-        ui,
-        draw.theme,
-        &id,
-        &label,
-        &mut on,
-        ToggleKind::Checkbox,
-        row.toggleable,
-    );
-    let note = state_note(row.state).map(|key| draw.i18n.tr(key));
-    // A locked row says why
-    if let Some(text) = note {
-        ui.weak(text);
-    }
-    let switched = (on != row.on).then(|| Action::Integration {
-        id: row.id.clone(),
-        on,
-    });
-    // The store button follows the switch; a press of the button wins over nothing else in the frame
-    render_store_button(ui, draw, row).or(switched)
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = 4.0;
+        let mut on = row.on;
+        let id = a11y::make_id(&["integration", &row.id, "toggle"]);
+        let label = draw.i18n.tr(&format!("set-int-{}", row.id));
+        toggle(
+            ui,
+            draw.theme,
+            &id,
+            &label,
+            &mut on,
+            ToggleKind::Checkbox,
+            row.toggleable,
+        );
+        let note = state_note(row.state).map(|key| draw.i18n.tr(key));
+        // A locked row says why
+        if let Some(text) = note {
+            ui.weak(text);
+        }
+        let switched = (on != row.on).then(|| Action::Integration {
+            id: row.id.clone(),
+            on,
+        });
+        // The store button follows the switch; a press of the button wins over nothing else in the frame
+        render_store_button(ui, draw, row).or(switched)
+    })
+    .inner
 }
 
-/// The integrations list and the last refusal.
+/// The integrations list and the last refusal; the rows are 8 px apart (`.v`).
 pub fn render_integrations(ui: &mut Ui, draw: &Draw<'_>, _control: &Control) -> Vec<Action> {
-    let mut actions = Vec::new();
-    // One toggle per integration the host reports
-    for row in draw.editors.integrations {
-        actions.extend(render_integration_row(ui, draw, row));
-    }
-    // The OS's reason for the last refusal
-    if !draw.editors.integration_error.is_empty() {
-        ui.colored_label(draw.theme.palette().error, draw.editors.integration_error);
-    }
-    actions
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = 8.0;
+        let mut actions = Vec::new();
+        // One toggle per integration the host reports
+        for row in draw.editors.integrations {
+            actions.extend(render_integration_row(ui, draw, row));
+        }
+        // The OS's reason for the last refusal
+        if !draw.editors.integration_error.is_empty() {
+            ui.colored_label(draw.theme.palette().error, draw.editors.integration_error);
+        }
+        actions
+    })
+    .inner
 }
 
 /// The panel's own heading, intro and rows.
