@@ -198,6 +198,17 @@ fn click(s: &mut Session, id: &str) -> Result<Value, String> {
         .call("ui.clickId", json!({ "id": id, "viewport": "settings" }))
 }
 
+/// Right-clicks the middle of a control, which opens its context menu.
+fn right_click(s: &mut Session, id: &str) -> Result<(), String> {
+    let tree = s.client.inspect("settings")?;
+    let (x, y) = sx_e2e_client::main_window::center_of(&tree, id)?;
+    s.client.call(
+        "ui.click",
+        json!({ "x": x, "y": y, "button": "right", "viewport": "settings" }),
+    )?;
+    s.client.settle(Duration::from_secs(5))
+}
+
 /// Waits until the settings window shows a control.
 fn wait_control(s: &mut Session, id: &str) -> Result<Value, String> {
     sx_e2e_client::harness::wait_for(Duration::from_secs(10), id, || {
@@ -296,6 +307,8 @@ fn a_clipboard_format_is_added_with_a_variable_and_removed() {
         wait_control(s, "s-format-save")?;
         // The form lays out over a few frames; a click before it settles can miss its button
         when_idle(&mut s.client)?;
+        right_click(s, "s-format-text")?;
+        wait_control(s, "s-variable-url")?;
         click(s, "s-variable-url")?;
         when_idle(&mut s.client)?;
         click(s, "s-format-save")?;

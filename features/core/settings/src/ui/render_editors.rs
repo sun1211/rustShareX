@@ -18,9 +18,10 @@ use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::generated::{H_MD, H_SM};
 use sx_ui_kit::widgets::{
-    ButtonSpec, ButtonVariant, ListRow, NumberFieldSpec, TextFieldSpec, TextKind, ToggleKind, button,
-    button_ex, form_row, hint_label, inset_list_box, measure_button_ex, number_field, text_field,
-    text_field_mono, toggle,
+    ButtonSpec, ButtonVariant, ConfirmButton, ListRow, MenuEntry, MenuItem, MenuKind, NumberFieldSpec,
+    OverlayCardSpec, TextAreaSpec, TextFieldSpec, TextKind, TileTone, ToggleKind, button_ex, context_menu,
+    field, footer_buttons, form_row, hint_label, inset_list_box, measure_button_ex, number_field,
+    overlay_card, text_area, text_field, text_field_mono, toggle,
 };
 
 /// What the editors read beyond the configuration.
@@ -44,11 +45,6 @@ pub struct ChecklistHook<'a> {
     pub panel: &'a dyn PagePanel,
     /// The store the panel reads.
     pub view: &'a ReadView,
-}
-
-/// A button with a stable id.
-fn render_button(ui: &mut Ui, draw: &Draw<'_>, id: &str, label: &str, active: bool, enabled: bool) -> bool {
-    button(ui, draw.theme, id, label, ButtonVariant::Default, active, enabled).clicked()
 }
 
 /// A number box; returns the new value when it changed.
@@ -267,28 +263,119 @@ pub fn screenshots_preview(use_custom: bool, custom: &str, personal: &str) -> St
     format!("{personal}/Screenshots")
 }
 
-/// One text box of the format form; returns the new text when it changed.
+/// One text box of the format card, its label above it (`$TS TextField`); returns the new text when it changed.
 fn render_form_text(ui: &mut Ui, draw: &Draw<'_>, id: &str, label_key: &str, value: &str) -> Option<String> {
     // Edit a copy of the text and report only a change
     let mut text = value.to_owned();
     let label = draw.i18n.tr(label_key);
-    let spec = TextFieldSpec {
-        id,
-        label: &label,
-        hint: "",
-        kind: TextKind::Single,
-        invalid: false,
-        enabled: true,
-        width: 360.0,
-    };
-    text_field(ui, draw.theme, &spec, &mut text);
+    field(ui, draw.theme, &label, None, |ui| {
+        let spec = TextFieldSpec {
+            id,
+            label: &label,
+            hint: "",
+            kind: TextKind::Single,
+            invalid: false,
+            enabled: true,
+            width: ui.available_width(),
+        };
+        text_field(ui, draw.theme, &spec, &mut text);
+    });
     (text != value).then_some(text)
 }
 
-/// The add/edit form with the variable buttons, Save and Cancel.
-fn render_format_form(ui: &mut Ui, draw: &Draw<'_>, form: &Form) -> Vec<Action> {
-    // The description and format boxes report changes as actions
+/// The format box (`$TS TextArea`, mono, 4 rows, with the hint under it); returns the new text when it changed and the box's response (the variable
+/// menu opens on it).
+fn render_format_area(ui: &mut Ui, draw: &Draw<'_>, value: &str) -> (Option<String>, egui::Response) {
+    // Edit a copy of the text and report only a change
+    let mut text = value.to_owned();
+    let label = draw.i18n.tr("set-fmt-format");
+    let hint = draw.i18n.tr("set-fmt-variables-hint");
+    let response = field(ui, draw.theme, &label, Some(&hint), |ui| {
+        let spec = TextAreaSpec {
+            id: "s-format-text",
+            label: &label,
+            hint: "",
+            rows: 4,
+            read_only: false,
+            mono: true,
+            enabled: true,
+            width: ui.available_width(),
+        };
+        text_area(ui, draw.theme, &spec, &mut text)
+    });
+    ((text != value).then_some(text), response)
+}
+
+/// The variables menu of the format box: the group caption, then one item per variable; the picked variable.
+fn render_variable_menu(draw: &Draw<'_>, target: &egui::Response) -> Option<&'static str> {
+    let caption = draw.i18n.tr("set-fmt-upload-result");
+    let ids: Vec<String> = VARIABLES
+        .iter()
+        .map(|variable| a11y::make_id(&["variable", variable.trim_start_matches('$')]))
+        .collect();
+    // The caption is a disabled first item, the variables follow it
+    let mut entries = vec![MenuEntry::Item(MenuItem {
+        id: "s-format-variables-caption",
+        label: &caption,
+        icon: None,
+        shortcut: None,
+        kind: MenuKind::Normal,
+        enabled: false,
+    })];
+    entries.extend(VARIABLES.iter().zip(&ids).map(|(variable, id)| {
+        MenuEntry::Item(MenuItem {
+            id,
+            label: variable,
+            icon: None,
+            shortcut: None,
+            kind: MenuKind::Normal,
+            enabled: true,
+        })
+    }));
+    // The caption takes the first index
+    context_menu(target, draw.theme, "s-format-variables", &entries)
+        .and_then(|picked| picked.checked_sub(1))
+        .and_then(|index| VARIABLES.get(index).copied())
+}
+
+/// The line under the format box: "Supported variables:" and every variable in monospace, comma separated (`.small.muted` with a `<code>` each).
+fn render_supported_variables(ui: &mut Ui, draw: &Draw<'_>) {
+    let ink = draw.theme.palette().text_secondary;
+    let plain = egui::TextFormat {
+        font_id: sx_ui_kit::fonts::font(12.0, 400),
+        color: ink,
+        // Two lines of the old picture are 18 px apart; the mono glyphs add a pixel to a 17 px line
+        line_height: Some(17.0),
+        ..egui::TextFormat::default()
+    };
+    let code = egui::TextFormat {
+        font_id: egui::FontId::monospace(11.0),
+        ..plain.clone()
+    };
+    let mut job = egui::text::LayoutJob::default();
+    job.wrap.max_width = ui.available_width();
+    job.append(&draw.i18n.tr("set-fmt-supported"), 0.0, plain.clone());
+    // Each variable follows the previous one after a comma
+    for (index, variable) in VARIABLES.iter().enumerate() {
+        job.append(get_variable_separator(index), 0.0, plain.clone());
+        job.append(variable, 0.0, code.clone());
+    }
+    ui.add(egui::Label::new(job));
+}
+
+/// What stands before variable `index`: the first follows the colon with a space, the others follow a comma.
+fn get_variable_separator(index: usize) -> &'static str {
+    // Only the first one has no comma before it
+    match index {
+        0 => " ",
+        _ => ", ",
+    }
+}
+
+/// The body of the format card: the two boxes, the variable menu and the supported variables.
+fn render_format_body(ui: &mut Ui, draw: &Draw<'_>, form: &Form) -> Vec<Action> {
     let mut actions = Vec::new();
+    // 1. The description box, then the format box: a change is an action
     let description = render_form_text(
         ui,
         draw,
@@ -297,38 +384,81 @@ fn render_format_form(ui: &mut Ui, draw: &Draw<'_>, form: &Form) -> Vec<Action> 
         &form.value.description,
     );
     actions.extend(description.map(|t| Action::Format(FormatAction::Description(t))));
-    let format = render_form_text(ui, draw, "s-format-text", "set-fmt-format", &form.value.format);
+    let (format, area) = render_format_area(ui, draw, &form.value.format);
     actions.extend(format.map(|t| Action::Format(FormatAction::Text(t))));
-    // One button per variable inserts it
-    ui.horizontal_wrapped(|ui| {
-        // One button per variable
-        for variable in VARIABLES {
-            let id = a11y::make_id(&["variable", variable.trim_start_matches('$')]);
-            actions.extend(
-                render_button(ui, draw, &id, variable, false, true)
-                    .then_some(Action::Format(FormatAction::Insert(variable))),
-            );
-        }
-    });
-    let save = render_button(
-        ui,
-        draw,
-        "s-format-save",
-        &draw.i18n.tr("set-fmt-save"),
-        true,
-        true,
+    // 2. A right click on the format box lists the variables; a pick inserts it
+    actions.extend(
+        render_variable_menu(draw, &area).map(|variable| Action::Format(FormatAction::Insert(variable))),
     );
-    actions.extend(save.then_some(Action::Format(FormatAction::Save)));
-    let cancel = render_button(
-        ui,
-        draw,
-        "s-format-cancel",
-        &draw.i18n.tr("set-fmt-cancel"),
-        false,
-        true,
-    );
-    actions.extend(cancel.then_some(Action::Format(FormatAction::Cancel)));
+    // 3. The variables the format may use
+    render_supported_variables(ui, draw);
     actions
+}
+
+/// The footer of the format card: Cancel, then the primary Save; the pressed answer (`0` Cancel, `1` Save).
+fn render_format_footer(ui: &mut Ui, draw: &Draw<'_>, opened: bool) -> Option<usize> {
+    let (cancel, save) = (draw.i18n.tr("set-fmt-cancel"), draw.i18n.tr("set-fmt-save"));
+    let answers = [
+        ConfirmButton {
+            id: "s-format-cancel",
+            label: &cancel,
+            variant: ButtonVariant::Default,
+            icon: None,
+        },
+        ConfirmButton {
+            id: "s-format-save",
+            label: &save,
+            variant: ButtonVariant::Primary,
+            icon: None,
+        },
+    ];
+    footer_buttons(ui, draw.theme, &answers, None, opened)
+}
+
+/// The add/edit form as a card over the page (`$TS FormatOverlay`, `s-set-01a`): the clipboard tile with the title and what it is for, the two boxes,
+/// and Cancel and Save in the footer; Escape, a press on the scrim and the close button cancel.
+fn render_format_card(ui: &mut Ui, draw: &Draw<'_>, form: &Form) -> Vec<Action> {
+    let title = draw.i18n.tr(get_form_title_key(form));
+    let subtitle = draw.i18n.tr("set-fmt-subtitle");
+    let close = draw.i18n.tr("set-fmt-close");
+    let spec = OverlayCardSpec {
+        id: "s-set-01a",
+        title: &title,
+        width: 520.0,
+        icon: Icon::ClipboardList,
+        tone: TileTone::Accent,
+        subtitle: Some(&subtitle),
+        head: true,
+        close_id: Some("s-format-close"),
+        close_label: &close,
+        dismissable: true,
+        role: egui::accesskit::Role::Dialog,
+        child_focus: false,
+    };
+    let shown = overlay_card(
+        ui.ctx(),
+        draw.theme,
+        &spec,
+        |ui, _| render_format_body(ui, draw, form),
+        |ui, opened| render_format_footer(ui, draw, opened),
+    );
+    let mut actions = shown.body;
+    // Save wins; Cancel, the close button, Escape and the scrim close without saving
+    actions.extend(match shown.foot {
+        Some(1) => Some(Action::Format(FormatAction::Save)),
+        Some(_) => Some(Action::Format(FormatAction::Cancel)),
+        None => (shown.close || shown.cancelled).then_some(Action::Format(FormatAction::Cancel)),
+    });
+    actions
+}
+
+/// The translation key of the card's title: a new row or an existing one.
+fn get_form_title_key(form: &Form) -> &'static str {
+    // A form on a row edits it, any other adds
+    match form.row {
+        Some(_) => "set-fmt-title-edit",
+        None => "set-fmt-title-add",
+    }
 }
 
 /// A `.hint` line (`$TS kit.css`: 12 px text in the tertiary colour on a 16 px line): a note, the hint under a control.
@@ -428,13 +558,18 @@ fn render_format_list(ui: &mut Ui, draw: &Draw<'_>) -> Vec<Action> {
     .inner
 }
 
-/// The clipboard formats: the list, or the form while one is open.
+/// The clipboard formats: the list, and over it the form's card while one is open.
 pub fn render_clipboard_formats(ui: &mut Ui, draw: &Draw<'_>, _control: &Control) -> Vec<Action> {
-    // The form replaces the list while it is open
-    match &draw.editors.formats.form {
-        Some(form) => render_format_form(ui, draw, form),
-        None => render_format_list(ui, draw),
-    }
+    let mut actions = render_format_list(ui, draw);
+    // The form is a card over the page
+    actions.extend(
+        draw.editors
+            .formats
+            .form
+            .iter()
+            .flat_map(|form| render_format_card(ui, draw, form)),
+    );
+    actions
 }
 
 /// The store button of a browser row: off until the integration is on; a press asks the host to open the store page.

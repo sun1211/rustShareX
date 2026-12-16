@@ -11,7 +11,9 @@ use sx_e2e_client::session::{FileSession, Session, SessionOptions, run_test};
 
 #[path = "settings_sweep.rs"]
 mod settings_sweep;
-use settings_sweep::{APPLICATION, goto_page, materialise_config, node, open_window, reveal, type_text};
+use settings_sweep::{
+    APPLICATION, goto_page, materialise_config, node, open_window, reveal, right_click, type_text,
+};
 
 static APP: FileSession = OnceLock::new();
 
@@ -143,6 +145,7 @@ fn a_clipboard_format_is_added_through_the_overlay_and_saved() {
         goto_page(s, &APPLICATION, "clipboard-formats")?;
         // 1. Add… opens the overlay; a variable button fills the format text; Save stores the row
         click(s, "s-format-add")?;
+        right_click(s, &APPLICATION, "s-format-text")?;
         click(s, "s-variable-url")?;
         click(s, "s-format-save")?;
         wait_for(Duration::from_secs(15), "the format saved", || {

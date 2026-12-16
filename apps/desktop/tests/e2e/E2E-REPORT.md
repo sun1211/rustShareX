@@ -1376,10 +1376,10 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a checkbox a number and a combo are saved to application config json | S-SET-01 F-UI-18 | a checkbox, a number and a combo are saved to ApplicationConfig.json | pass | not run | not run | 2026-12-14 |
-| a clipboard format is added through the overlay and saved | S-SET-01 F-UI-18 | a clipboard format is added through the overlay and saved | pass | not run | not run | 2026-12-14 |
-| language needs a restart the banner appears | S-SET-01 F-UI-18 | language needs a restart: the banner appears | pass | not run | not run | 2026-12-14 |
-| opens from the navigation with the design s pages and general selected | S-SET-01 F-UI-18 | opens from the navigation with the design's pages and General selected | pass | not run | not run | 2026-12-14 |
+| a checkbox a number and a combo are saved to application config json | S-SET-01 F-UI-18 | a checkbox, a number and a combo are saved to ApplicationConfig.json | pass | not run | not run | 2026-12-16 |
+| a clipboard format is added through the overlay and saved | S-SET-01 F-UI-18 | a clipboard format is added through the overlay and saved | pass | not run | not run | 2026-12-16 |
+| language needs a restart the banner appears | S-SET-01 F-UI-18 | language needs a restart: the banner appears | pass | not run | not run | 2026-12-16 |
+| opens from the navigation with the design s pages and general selected | S-SET-01 F-UI-18 | opens from the navigation with the design's pages and General selected | pass | not run | not run | 2026-12-16 |
 | search finds the proxy page s controls | S-SET-01 F-UI-18 | Ignored: the navigation search filters page titles only, there is no control search result view: B-16 follow-up (R5-13 application settings window) | not run | not run | not run | |
 
 ## settings-application-sweep  (Rust: apps/desktop/tests/e2e/settings_application_sweep.rs · card R5-21 · $TS: apps/desktop/e2e/settings-application-sweep.test.ts)

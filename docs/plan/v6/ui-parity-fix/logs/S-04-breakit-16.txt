@@ -1,0 +1,18 @@
+## B61-format-box-3-rows: features/core/settings/src/ui/render_editors.rs
+change: 'rows: 4,' -> 'rows: 3,'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B62-menu-pick-ignored: features/core/settings/src/ui/render_editors.rs
+change: '.and_then(|index| VARIABLES.get(index).copied())' -> '.and_then(|_| None)'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B63-add-titled-edit: features/core/settings/src/ui/render_editors.rs
+change: 'None => "set-fmt-title-add",' -> 'None => "set-fmt-title-edit",'
+verdict: RED
+
+restored (diff -q clean): True
+

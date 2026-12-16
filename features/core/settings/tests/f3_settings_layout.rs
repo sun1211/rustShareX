@@ -519,3 +519,86 @@ fn the_clipboard_formats_page_has_a_list_box_and_buttons_with_icons() {
     h.run();
     assert!(on(&h, "s-format-edit") && on(&h, "s-format-remove"));
 }
+
+/// Covers: [UI-S-04-38] the *Add clipboard format* form is a card over the page (old picture `s-set-01a`, 520 x 414, `$TS clipboard-formats-editor.tsx`
+/// `FormatOverlay`): the head names it and says what it is for, *Description* and *Format* have their label above the box, the format box is 4 lines,
+/// *Right-click to insert a variable.* is under it and *Supported variables:* closes the body; the variable buttons are gone, a right click on the
+/// format box lists the variables and a pick reports the insert.
+#[test]
+fn the_add_clipboard_format_form_is_a_card_with_a_variable_menu() {
+    use sx_feature_settings::ui::events::{Action, FormatAction};
+    let mut h = window("clipboard-formats", Vec2::new(950.0, 900.0));
+    // 1. Add opens the form
+    h.state_mut().formats.begin_add();
+    h.run();
+    h.run();
+    let at =
+        |h: &Harness<'static, Rig>, id: &'static str| h.get_by(move |n| n.author_id() == Some(id)).rect();
+    let card = at(&h, "s-set-01a");
+    // 2. The card is 520 x 414 and says what it is
+    assert!(
+        (card.width() - 520.0).abs() <= 1.0 && (card.height() - 414.0).abs() <= 2.0,
+        "card {card:?}"
+    );
+    // Every text of the card is shown
+    for text in [
+        "Add clipboard format",
+        "Customize the text copied from completed uploads.",
+        "Description",
+        "Format",
+        "Right-click to insert a variable.",
+    ] {
+        assert!(h.query_all_by_label(text).count() >= 1, "{text:?} is not shown");
+    }
+    // 3. The labels are above their boxes, all 21 px inside the card
+    // The field's own label node (the box carries the same accessible name)
+    let label = |h: &Harness<'static, Rig>, text: &str| {
+        h.get_by_role_and_label(egui::accesskit::Role::Label, text).rect()
+    };
+    let (description, format) = (label(&h, "Description"), label(&h, "Format"));
+    assert!(
+        (description.left() - (card.left() + 21.0)).abs() <= 1.5,
+        "label {description:?} in {card:?}"
+    );
+    assert!(
+        description.bottom() <= at(&h, "s-format-description").top()
+            && format.bottom() <= at(&h, "s-format-text").top(),
+        "a label is not above its box"
+    );
+    // 4. The format box is 4 lines of 18 px (the old frame is 90 px with its padding)
+    let area = at(&h, "s-format-text");
+    assert!((area.height() - 72.0).abs() <= 2.0, "format box {area:?}");
+    // 5. The hint is under the box and the supported variables under the hint
+    let hint = label(&h, "Right-click to insert a variable.");
+    let supported = h
+        .query_by_label_contains("Supported variables:")
+        .expect("no supported variables line")
+        .rect();
+    assert!(
+        hint.top() >= area.bottom() && supported.top() >= hint.bottom(),
+        "{area:?} {hint:?} {supported:?}"
+    );
+    // 6. No variable button is drawn; the footer has Cancel and Save
+    assert!(
+        h.query_by(|n| n.author_id() == Some("s-variable-url")).is_none(),
+        "a variable button is drawn"
+    );
+    // The footer's two answers and the head's close button exist
+    for id in ["s-format-cancel", "s-format-save", "s-format-close"] {
+        assert!(h.query_by(|n| n.author_id() == Some(id)).is_some(), "no {id}");
+    }
+    // 7. A right click on the format box lists the variables; picking one reports the insert
+    h.get_by(|n| n.author_id() == Some("s-format-text"))
+        .click_secondary();
+    h.run();
+    h.run();
+    h.get_by(|n| n.author_id() == Some("s-variable-url")).click();
+    h.run();
+    assert!(
+        h.state()
+            .actions
+            .contains(&Action::Format(FormatAction::Insert("$url"))),
+        "{:?}",
+        h.state().actions
+    );
+}

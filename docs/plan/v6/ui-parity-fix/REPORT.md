@@ -1345,6 +1345,16 @@ Break-its B51..B60 (`logs/S-04-breakit-15.txt`, all RED, restored with `diff -q`
 
 Gates: `cargo test -p sx-ui-kit` (all green), `cargo test -p sx-feature-workflows --features ui` (all green, f3_task_layout 22 tests), clippy `-D warnings` for `sx-ui-kit`, `sx-feature-workflows --features ui`, `sx-feature-editor --features ui`, `sharex-desktop --features e2e`; `cargo xtask comments` ok; real-app e2e `settings_task` 2/2, `cov_c_task_editors` 3/3, `settings_task_sweep` 18/18, `settings_task_hotkey` 4/4, `cov_e_editor_panels` 11/11 (the editor opens the same toolbar dialog).
 
+### Step 12 (part 2) · `s-set-01a`, *Add clipboard format*
+
+Old picture (520 x 414) is a card over the page; Rust showed an inline form that replaced the list, with 360 px boxes and one button per variable. `$TS clipboard-formats-editor.tsx` `FormatOverlay` is ported: clipboard tile, title (*Add* / *Edit clipboard format*), subtitle, *Description* and *Format* with labels above, a 4-row mono area with the hint "Right-click to insert a variable.", the "Supported variables:" line with mono names, Cancel / Save. The variable buttons are replaced by the old right-click menu (caption *Upload result*, six variables; the menu item ids stay `s-variable-*`). The old menu has an uppercase caption; the kit menu has no caption item, so it is drawn as a disabled first item.
+
+Test UI-S-04-38 (`f3_settings_layout.rs`): card 520 x 414, the texts, labels above the boxes, 4 rows, order of hint and variables, no variable button, right-click then pick reports the insert. Red first (no `s-set-01a` node). Break-its B61..B63 (`logs/S-04-breakit-16.txt`, all RED, restored).
+
+Result: dark `size ok, layout ok`; light size exact (520 x 414), `layout` not ok at 88 % of the old boundary length (the composed pictures are identical by eye, rows within 1 px). e2e `settings_window` 9/9, `cov_c_application_settings` 1/1, `settings_application` 4/4 (the three now right-click the format box before picking a variable). Gates: settings crate tests, clippy `-D warnings`, `cargo xtask comments`.
+
+After step 12, `s-set-0[12]*`: 39 ids with a Rust capture, **30 ok in both themes**; not ok: `s-set-01-checklist` (light), `-paths`, `-settings`, `-theme`, `s-set-01a` (light), `s-set-02-capture`, `-upload-clipboard` (dark), `-upload-filters`, `s-set-02c` (causes above).
+
 ## Final runs of this stretch (after K-1..K-6, S-01)
 
 **E2E, `cargo xtask e2e --suite layout_parity`** (`logs/final-e2e-layout-parity-01.txt`): `105 passed; 1 failed` in 602 s. The failure was mine: `every_opened_id_is_an_electron_state` said

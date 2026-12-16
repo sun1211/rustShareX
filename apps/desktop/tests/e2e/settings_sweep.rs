@@ -91,6 +91,16 @@ fn click(s: &mut Session, win: &Win, id: &str) -> Result<(), String> {
     s.client.settle(Duration::from_secs(5))
 }
 
+/// Right-clicks the middle of the widget `id`, which opens its context menu.
+pub fn right_click(s: &mut Session, win: &Win, id: &str) -> Result<(), String> {
+    let (x, y) = sx_e2e_client::main_window::center_of(&tree(s, win)?, id)?;
+    s.client.call(
+        "ui.click",
+        json!({ "x": x, "y": y, "button": "right", "viewport": win.viewport }),
+    )?;
+    s.client.settle(Duration::from_secs(5))
+}
+
 /// Scrolls the window until the widget is inside the visible area.
 pub fn reveal(s: &mut Session, win: &Win, id: &str) -> Result<(), String> {
     // A page is at most a few screens long; 80 wheel steps always reach the end

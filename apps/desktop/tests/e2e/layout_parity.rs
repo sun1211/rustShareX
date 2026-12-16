@@ -388,6 +388,17 @@ fn open_default_task_page(s: &mut Session) -> Result<Shot, String> {
     Ok(Shot::window("task-settings"))
 }
 
+/// The *Add clipboard format* card of the Application settings window, cropped to the card (old picture `s-set-01a`).
+fn open_format_card(s: &mut Session) -> Result<Shot, String> {
+    // 1. The window on the clipboard formats page
+    open_application_page(s, "clipboard-formats")?;
+    // 2. Add opens the card
+    click_in(s, "settings", "s-format-add")?;
+    wait_id(s, "settings", "s-set-01a")?;
+    wait_drawn(s, "settings")?;
+    Ok(Shot::element("settings", "s-set-01a"))
+}
+
 /// An overlay of the default task settings window: the window on `page`, the button `opener` pressed (a button below the fold is brought into
 /// view first) and the overlay card `card` cropped (old pictures `s-set-02a` to `s-set-02d`, cut to the card).
 fn open_task_overlay(s: &mut Session, page: &str, (opener, card): (&str, &str)) -> Result<Shot, String> {
@@ -1161,6 +1172,7 @@ states! {
     (s_set_02_upload, "s-set-02-upload", Plain, |s| open_workflow_task_page(s, "upload")),
     (s_set_02_watch_folders, "s-set-02-watch-folders", Plain, |s| open_workflow_task_page(s, "watch-folders")),
     (s_set_02_defaults, "s-set-02-defaults", Plain, open_default_task_page),
+    (s_set_01a, "s-set-01a", Plain, open_format_card),
     (s_set_02a, "s-set-02a", Plain, |s| open_task_overlay(s, "t-actions", ("s-program-add", "s-sset02a"))),
     (s_set_02b, "s-set-02b", Plain, |s| open_task_overlay(s, "t-watch-folders", ("s-watch-add", "s-sset02b"))),
     (s_set_02c, "s-set-02c", Plain, |s| open_task_overlay(s, "t-general-notifications", ("s-toast-buttons-configure", "s-sset02c"))),

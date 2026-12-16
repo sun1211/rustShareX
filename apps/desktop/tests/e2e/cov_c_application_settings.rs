@@ -11,7 +11,7 @@ use sx_e2e_client::session::{FileSession, Session, SessionOptions, run_test};
 
 #[path = "settings_sweep.rs"]
 mod settings_sweep;
-use settings_sweep::{APPLICATION, goto_page, node, open_window};
+use settings_sweep::{APPLICATION, goto_page, node, open_window, right_click};
 
 static APP: FileSession = OnceLock::new();
 
@@ -77,6 +77,7 @@ fn rows_select_edit_and_the_close_button_of_the_overlay_the_variable_list_and_re
         );
         // 4. A variable button inserts its variable into the format text
         click(s, "s-format-edit")?;
+        right_click(s, &APPLICATION, "s-format-text")?;
         click(s, "s-variable-filename")?;
         let tree = s.client.inspect("settings")?;
         let text = node(&tree, "s-format-text")
