@@ -278,8 +278,8 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| an unhandled exception opens the error window and continue keeps the app | F-UI-20, UI-F-2-01, UI-F-2-02, UI-F-2-04 | A real panic (`app.panic`, D9 panic hook) opens the error window with the message and details without the secret, read-only details, Continue + Quit + Open log file and no OK; Open log file hands `ShareX-Log-yyyy-MM.txt` to the launcher and the window stays; Continue closes it and the app runs on | pass | not run | not run | 2026-12-15 |
-| quit on the error window closes the app | F-UI-20, UI-F-2-03 | Quit on the error window ends the process | pass | not run | not run | 2026-12-15 |
+| an unhandled exception opens the error window and continue keeps the app | F-UI-20, UI-F-2-01, UI-F-2-02, UI-F-2-04 | A real panic (`app.panic`, D9 panic hook) opens the error window with the message and details without the secret, read-only details, Continue + Quit + Open log file and no OK; Open log file hands `ShareX-Log-yyyy-MM.txt` to the launcher and the window stays; Continue closes it and the app runs on | pass | not run | not run | 2026-12-16 |
+| quit on the error window closes the app | F-UI-20, UI-F-2-03 | Quit on the error window ends the process | pass | not run | not run | 2026-12-16 |
 
 ## common-windows  (Rust: apps/desktop/tests/e2e/common_windows.rs · card R5-16 · $TS: apps/desktop/e2e/common-windows.test.ts)
 
@@ -296,9 +296,9 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 | c05 reset options asks first cancel keeps the choice and reset restores the encoding defaults but keeps the ffmpeg path | S-REC-03 F-REC-03 | Ignored: needs the screen recording options window (S-REC-03): B-36 | not run | not run | not run | |
 | stop keeps the recorded file and closes the bar (`recording_bar`, fake FFmpeg) | S-REC-01 | A custom-region recording starts, the bar shows Recording, Stop keeps the file under `<Documents>/ShareX/Screenshots` and the bar closes | pass | not run | not run | 2026-11-29 |
 | abort removes the recording and closes the bar (`recording_bar`, fake FFmpeg) | S-REC-01 | Abort leaves no file and the bar closes | pass | not run | not run | 2026-11-29 |
-| s com 02 o1 c01 c02 asks with the default value selected ok sends the typed value cancel ends the upload | S-COM-02 F-CU-06 F-UI-20 | A capture uploads through a custom uploader whose URL holds an inputbox titled "Your name" with the default "Bob" and an outputbox titled "Result" with the text "shown", against the mock host: the input box opens as "ShareX - Your name", 520 x 220, pre-filled "Bob"; typing Ada and OK sends `/upload/Ada`; the output box follows and Close ends the task; a second run with Cancel sends `/upload/` (empty text: the original `InputBox.Show` returns null and `$TS` `inputBox` returns undefined, so Cancel does not end the upload, whatever the `$TS` title says: open question). "Selected" is the next row. Red check: the input answer replaced by a fixed text gives "Timed out waiting for the typed name in the request" | pass | not run | not run | 2026-12-15 |
-| s com 03 c01 c02 shows the text read only copy all puts it on the clipboard | S-COM-03 F-CU-06 F-UI-20 | Same flow with the default answered: the output box shows `shown`; Copy all puts `shown` on the clipboard (fake clipboard); Close ends a completed task. NOT VERIFIED: read-only (no hook reads the flag or the focus, and the box redraws its text each frame; the mutation `read_only: false` left an earlier typing check green, so it was removed). Red check: Copy all sending an empty text gives "Timed out waiting for the copied output" | pass | not run | not run | 2026-12-15 |
-| s com 02 the default value is selected so typing replaces it | S-COM-02 F-UI-20 | Design S-COM-02 "pre-filled default value, selected"; Original `InputBoxWindow.OnOpened`: `InputTextBox.Focus(); InputTextBox.SelectAll()`. The input box opens with "Bob"; typing "Ada" without selecting first must leave "Ada". The cleanup answers the open question first (`dismiss_questions`: Cancel of the input box, then Close of the output box that follows), because `tasks.stop_all` does not end an open question (the input box is modal, as in the original). Red check: with the `render_select_all_once` call of `render_input_box` commented out the case fails with `left: "BobAda"`, `right: "Ada"` | pass | not run | not run | 2026-12-15 |
+| s com 02 o1 c01 c02 asks with the default value selected ok sends the typed value cancel ends the upload | S-COM-02 F-CU-06 F-UI-20 | A capture uploads through a custom uploader whose URL holds an inputbox titled "Your name" with the default "Bob" and an outputbox titled "Result" with the text "shown", against the mock host: the input box opens as "ShareX - Your name", 520 x 220, pre-filled "Bob"; typing Ada and OK sends `/upload/Ada`; the output box follows and Close ends the task; a second run with Cancel sends `/upload/` (empty text: the original `InputBox.Show` returns null and `$TS` `inputBox` returns undefined, so Cancel does not end the upload, whatever the `$TS` title says: open question). "Selected" is the next row. Red check: the input answer replaced by a fixed text gives "Timed out waiting for the typed name in the request" | pass | not run | not run | 2026-12-16 |
+| s com 03 c01 c02 shows the text read only copy all puts it on the clipboard | S-COM-03 F-CU-06 F-UI-20 | Same flow with the default answered: the output box shows `shown`; Copy all puts `shown` on the clipboard (fake clipboard); Close ends a completed task. NOT VERIFIED: read-only (no hook reads the flag or the focus, and the box redraws its text each frame; the mutation `read_only: false` left an earlier typing check green, so it was removed). Red check: Copy all sending an empty text gives "Timed out waiting for the copied output" | pass | not run | not run | 2026-12-16 |
+| s com 02 the default value is selected so typing replaces it | S-COM-02 F-UI-20 | Design S-COM-02 "pre-filled default value, selected"; Original `InputBoxWindow.OnOpened`: `InputTextBox.Focus(); InputTextBox.SelectAll()`. The input box opens with "Bob"; typing "Ada" without selecting first must leave "Ada". The cleanup answers the open question first (`dismiss_questions`: Cancel of the input box, then Close of the output box that follows), because `tasks.stop_all` does not end an open question (the input box is modal, as in the original). Red check: with the `render_select_all_once` call of `render_input_box` commented out the case fails with `left: "BobAda"`, `right: "Ada"` | pass | not run | not run | 2026-12-16 |
 
 ## cov-a-analyze  (Rust: apps/desktop/tests/e2e/cov_a_analyze.rs · card R9-13 · $TS: apps/desktop/e2e/cov-a-analyze.test.ts)
 
@@ -404,9 +404,9 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 | an encrypted export with history imports back the form asks for the password offers the history and then asks for a restart | S-SET-01 F-SET-14 F-SET-15 | Ignored: needs a native file dialog answer hook and a password-encrypted export (R5-13 gap): B-19 follow-up | not run | not run | not run | |
 | restart now relaunches the app and quits it | S-SET-01 F-SET-14 F-SET-15 | Ignored: needs a native file dialog answer hook and a relaunch recorder (R5-13 gap): B-19 follow-up | not run | not run | not run | |
 | choosing a folder says to restart choosing the same folder again says it could not be saved | S-SET-01 F-APP-06 | First half ported as `personal_folder_chosen_in_the_folder_dialog_is_stored_and_the_dialog_says_to_restart` (app-lifecycle, red). Second half (same folder again says it could not be saved): Ignored, no flow 01 line asks for it | not run | not run | not run | |
-| an export with a password keeps the secrets out of the sxb in plain text | F-SET-14 FS-02-06 | R-17 / ADR 0021. A token and the proxy password are set through `settings.set`; the export with a password has no plain secret in the file or in any unpacked entry, `Secrets.enc` opens with that password only (WrongPassword for another), and an export without a password carries no `Secrets.enc` (`hasSecrets` false). | pass | not run | not run | 2026-12-14 |
-| an export with a password imports into an empty folder and the token is back in the secure store | F-SET-14 F-SET-15 FS-02-06 | The archive asks for its password (`needsPassword`), the import with it reports `secretsRestored` and `restartRequired`; the second app's own export under a new password holds the token and the proxy password; no settings file of the second app holds a secret in plain text. | pass | not run | not run | 2026-12-14 |
-| an import with a wrong password is refused with import wrong password and changes nothing on disk | F-SET-15 FS-02-06 | A wrong password and a damaged bundle give `settings.import_wrong_password`, a missing password only asks for one; the personal folder (every file and its bytes) is identical before and after, no secret is restored, and the right password then changes the folder (the comparison can fail). | pass | not run | not run | 2026-12-14 |
+| an export with a password keeps the secrets out of the sxb in plain text | F-SET-14 FS-02-06 | R-17 / ADR 0021. A token and the proxy password are set through `settings.set`; the export with a password has no plain secret in the file or in any unpacked entry, `Secrets.enc` opens with that password only (WrongPassword for another), and an export without a password carries no `Secrets.enc` (`hasSecrets` false). | pass | not run | not run | 2026-12-16 |
+| an export with a password imports into an empty folder and the token is back in the secure store | F-SET-14 F-SET-15 FS-02-06 | The archive asks for its password (`needsPassword`), the import with it reports `secretsRestored` and `restartRequired`; the second app's own export under a new password holds the token and the proxy password; no settings file of the second app holds a secret in plain text. | pass | not run | not run | 2026-12-16 |
+| an import with a wrong password is refused with import wrong password and changes nothing on disk | F-SET-15 FS-02-06 | A wrong password and a damaged bundle give `settings.import_wrong_password`, a missing password only asks for one; the personal folder (every file and its bytes) is identical before and after, no secret is restored, and the right password then changes the folder (the comparison can fail). | pass | not run | not run | 2026-12-16 |
 
 ## cov-c-custom-uploader  (Rust: apps/desktop/tests/e2e/cov_c_custom_uploader.rs · card R7-16 · $TS: apps/desktop/e2e/cov-c-custom-uploader.test.ts)
 
@@ -662,7 +662,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | new duplicate remove search and clear all edit the library saved on disk | S-CU-01 FS-09-10 F-CU-02 F-CU-03 | New, Duplicate, Remove, search ("1 of 2", "No uploaders match this search.") and Clear all (Cancel keeps item-0, Yes empties) with their status lines; the saved file no longer holds first.example.com | pass | not run | not run | 2026-12-16 |
 | opening a sxcu from the os no only adds it cancel imports nothing | FS-09-13 F-CU-09 F-INT-09 | A launch with `-CustomUploader <file>` asks Yes/No/Cancel (S-COM-01): No adds the uploader, Cancel imports nothing. Was red until fixed: the deferred `import-custom-uploader` intent had no handler, so no question opened | pass | not run | not run | 2026-12-16 |
 | opening a sxcu from the os yes adds it and makes it the active uploader for its types switching the default destinations | FS-09-13 F-CU-09 F-INT-09 | A launch with `-CustomUploader <file>` asks "Would you like to set \"Opened\" as the active custom uploader for images/urls?"; Yes adds it and sets ImageDestination CustomImageUploader. Was red until fixed: the deferred `import-custom-uploader` intent had no handler, so no question opened | pass | not run | not run | 2026-12-16 |
-| opens from the main navigation at 1120 by 760 with the empty library and the applied immediately status | S-CU-01 FS-09-10 F-CU-02 F-CU-03 | Window "ShareX - Custom uploader settings" opens at 1120 x 760 with "Create a custom uploader or import an .sxcu file.", "Select an uploader to edit", "0 uploaders", "Changes are applied immediately." and Duplicate, Remove, Clear all disabled. NOT VERIFIED: minimum size 900 x 620 and `resizable` (Stage F F1: no minimum size in the window spec) | pass | not run | not run | 2026-12-16 |
+| opens from the main navigation at 1120 by 760 with the empty library and the applied immediately status | S-CU-01 FS-09-10 F-CU-02 F-CU-03 | Window "ShareX - Custom uploader settings" opens at 1120 x 760 with "Create a custom uploader or import an .sxcu file.", "Select an uploader to edit", "0 uploaders", "Changes are applied immediately." and Duplicate, Remove, Clear all disabled. NOT VERIFIED: minimum size 900 x 620 and `resizable` (Stage F F1: no minimum size in the window spec) | fail | not run | not run | 2026-12-16 |
 | select asks through the parser select window one button per option in a sharex select window the clicked option goes into the request | S-DEST-06 FS-09-02 F-CU-06 F-UI-20 | `{select:alpha\ | pass | gamma}` in the request URL opens a "ShareX - Select" window (`s-dest-06`) with one button per option; clicking beta sends `/upload/beta` and the task completes. RED (known production gap, plan step C4): no select window exists, `{select:...}` becomes empty and the request goes to `/upload/`. NOT VERIFIED: `resizable == false` | fail | 2026-12-16 |
 | test runs each destination type against the mock host and shows the response the text test asks for its text first | S-CU-01 FS-09-10 F-CU-02 F-CU-03 | Image test posts once to the mock host and the result dialog shows "URL: https://mock.example/x.png" with status "Test completed."; text test asks for the text first (Cancel runs nothing), the typed text reaches the host; a 500 host gives "Test failed." | pass | not run | not run | 2026-12-16 |
 | the url syntax overlay opens with the sample response and the result url template evaluates live and close returns | S-CU-01a F-CU-06 FS-09-10 | Overlay defaults (sample response with `link`, expression `{json:data.link}`, result `https://example.com/image.png`); changing the expression to `{json:status}` gives 200, the response to `{"status": 404}` gives 404; Close detaches the overlay and leaves the Result URL template empty | pass | not run | not run | 2026-12-16 |
@@ -672,52 +672,52 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| mediafire gets a session token posts the file polls the upload and copies the quick key link | F-DST-034 | In order: POST get_session_token.php, POST upload/simple.php, POST upload/poll_upload.php; the clipboard holds `http://www.mediafire.com/view/qk1` | pass | not run | not run | 2026-12-14 |
-| pushbullet requests the upload posts the file to the slot then pushes it and copies the push link | F-DST-035 | In order: POST v2/upload-request with `Basic` of `pbk:`, POST to the answered slot, POST v2/pushes with `Basic` of `pbk:`; the clipboard holds `https://www.pushbullet.com/pushes?push_iden=push1` | pass | not run | not run | 2026-12-14 |
-| sendspace asks the anonymous upload info then posts the file and copies the file page link | F-DST-036 | In order: GET api.sendspace.com/rest/, POST to the answered upload URL; the clipboard holds `http://www.sendspace.com/file/abc123` | pass | not run | not run | 2026-12-14 |
+| mediafire gets a session token posts the file polls the upload and copies the quick key link | F-DST-034 | In order: POST get_session_token.php, POST upload/simple.php, POST upload/poll_upload.php; the clipboard holds `http://www.mediafire.com/view/qk1` | pass | not run | not run | 2026-12-16 |
+| pushbullet requests the upload posts the file to the slot then pushes it and copies the push link | F-DST-035 | In order: POST v2/upload-request with `Basic` of `pbk:`, POST to the answered slot, POST v2/pushes with `Basic` of `pbk:`; the clipboard holds `https://www.pushbullet.com/pushes?push_iden=push1` | pass | not run | not run | 2026-12-16 |
+| sendspace asks the anonymous upload info then posts the file and copies the file page link | F-DST-036 | In order: GET api.sendspace.com/rest/, POST to the answered upload URL; the clipboard holds `http://www.sendspace.com/file/abc123` | pass | not run | not run | 2026-12-16 |
 
 ## destination-cloud-files  (Rust: apps/desktop/tests/e2e/destination_cloud_files.rs · card R7-16 · $TS: apps/desktop/e2e/destination-cloud-files.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| onedrive creates the upload session puts the file then creates the share link and copies it | F-DST-023 | With a connected account (token valid for an hour), in order: POST createUploadSession with `Bearer od-token`, PUT to the session URL, POST createLink with `Bearer od-token`; the clipboard holds `https://1drv.ms/u/shared` | pass | not run | not run | 2026-12-14 |
-| box posts the file with the bearer token then shares the answered file and copies the link | F-DST-026 | In order: POST to upload.box.com files/content and PUT to api.box.com files/file9, both with `Bearer box-token`; the clipboard holds `https://app.box.com/s/abc` | pass | not run | not run | 2026-12-14 |
-| google cloud storage posts the object with the bearer token and copies the public object url | F-DST-029 | The POST to the bucket upload route carries `Bearer gcs-token`; the clipboard holds `https://storage.googleapis.com/my-bucket/report.bin` | pass | not run | not run | 2026-12-14 |
-| azure storage puts the blob signed with the shared key and copies the blob url | F-DST-030 | The PUT to acct.blob.core.windows.net/shots/report.bin carries an `Authorization` that contains `SharedKey acct:` (signed with the base64 account key); the clipboard holds `https://acct.blob.core.windows.net/shots/report.bin` | pass | not run | not run | 2026-12-14 |
-| backblaze b2 authorizes looks up the bucket asks the upload url posts the file and copies the download link | F-DST-031 | In order: GET b2_authorize_account with `Basic` of `keyid:appkey`, POST b2_list_buckets and b2_get_upload_url with `auth-tok`, POST to the pod upload URL with `up-tok`; the clipboard holds `https://f001.b2.example/file/bucket1/report.bin` | pass | not run | not run | 2026-12-14 |
+| onedrive creates the upload session puts the file then creates the share link and copies it | F-DST-023 | With a connected account (token valid for an hour), in order: POST createUploadSession with `Bearer od-token`, PUT to the session URL, POST createLink with `Bearer od-token`; the clipboard holds `https://1drv.ms/u/shared` | pass | not run | not run | 2026-12-16 |
+| box posts the file with the bearer token then shares the answered file and copies the link | F-DST-026 | In order: POST to upload.box.com files/content and PUT to api.box.com files/file9, both with `Bearer box-token`; the clipboard holds `https://app.box.com/s/abc` | pass | not run | not run | 2026-12-16 |
+| google cloud storage posts the object with the bearer token and copies the public object url | F-DST-029 | The POST to the bucket upload route carries `Bearer gcs-token`; the clipboard holds `https://storage.googleapis.com/my-bucket/report.bin` | pass | not run | not run | 2026-12-16 |
+| azure storage puts the blob signed with the shared key and copies the blob url | F-DST-030 | The PUT to acct.blob.core.windows.net/shots/report.bin carries an `Authorization` that contains `SharedKey acct:` (signed with the base64 account key); the clipboard holds `https://acct.blob.core.windows.net/shots/report.bin` | pass | not run | not run | 2026-12-16 |
+| backblaze b2 authorizes looks up the bucket asks the upload url posts the file and copies the download link | F-DST-031 | In order: GET b2_authorize_account with `Basic` of `keyid:appkey`, POST b2_list_buckets and b2_get_upload_url with `auth-tok`, POST to the pod upload URL with `up-tok`; the clipboard holds `https://f001.b2.example/file/bucket1/report.bin` | pass | not run | not run | 2026-12-16 |
 
 ## destination-file-hosts  (Rust: apps/desktop/tests/e2e/destination_file_hosts.rs · card R7-16 · $TS: apps/desktop/e2e/destination-file-hosts.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| puush posts the file with the api key and copies the answered link | F-DST-025 | `report.bin` is uploaded with `jobs.run FileUpload`; the POST to puush.me/api/up has `k=pk1` and the file name `report.bin`; the clipboard holds `http://puush.me/abc` (second field of the answer) | pass | not run | not run | 2026-12-14 |
-| hostr posts the file with basic authentication and copies the answered href | F-DST-037 | The POST to api.hostr.co/file carries `Authorization: Basic` of `me@example.org:pw`; the clipboard holds the answered `href` `https://hostr.co/h1` | pass | not run | not run | 2026-12-14 |
-| lambda puts the file with the api key and copies the upload url with the answered path | F-DST-038 | The PUT to lbda.net/api/upload has `api_key=lk`; the clipboard holds the upload URL plus the answered path `https://lbda.net/f/abc` | pass | not run | not run | 2026-12-14 |
-| imgfish posts the file with the id length and the api key header and copies the answered link | F-DST-039 | The POST to img.fish/up has `length=10` and header `X-API-Key: ik`; the clipboard holds `https://img.fish/abc` | pass | not run | not run | 2026-12-14 |
-| pomf posts the file as files and copies the result url with the answered file | F-DST-040 | The POST to the configured upload URL has the multipart field `files[]`; the clipboard holds the result URL plus the answered file `https://cdn.example.org/abc.txt` | pass | not run | not run | 2026-12-14 |
-| uguu posts the file as files with the text output and copies the answered text | F-DST-041 | The POST to uguu.se/upload.php has `output=text` and the multipart field `files[]`; the clipboard holds the answered text `https://a.uguu.se/abc.txt` | pass | not run | not run | 2026-12-14 |
-| sul posts the file with the api key and wizard and copies the link built from the answer | F-DST-044 | The POST to s-ul.eu/api/v1/upload has `key=sk` and `wizard=true`; the clipboard holds the link built from protocol, domain, filename and extension `https://s-ul.eu/ab.txt` | pass | not run | not run | 2026-12-14 |
-| lobfile posts the file with the api key and copies the answered url | F-DST-045 | The POST to lobfile.com/api/v3/upload has `api_key=lbk`; the clipboard holds the answered URL `https://lobfile.com/f/1` | pass | not run | not run | 2026-12-14 |
-| transfersh posts the file as file and copies the answered link | F-DST-046 | The POST to transfer.sh/ has the multipart field `file`; the clipboard holds the answered link with its trailing newline trimmed `https://transfer.sh/abc/report.bin` | pass | not run | not run | 2026-12-14 |
+| puush posts the file with the api key and copies the answered link | F-DST-025 | `report.bin` is uploaded with `jobs.run FileUpload`; the POST to puush.me/api/up has `k=pk1` and the file name `report.bin`; the clipboard holds `http://puush.me/abc` (second field of the answer) | pass | not run | not run | 2026-12-16 |
+| hostr posts the file with basic authentication and copies the answered href | F-DST-037 | The POST to api.hostr.co/file carries `Authorization: Basic` of `me@example.org:pw`; the clipboard holds the answered `href` `https://hostr.co/h1` | pass | not run | not run | 2026-12-16 |
+| lambda puts the file with the api key and copies the upload url with the answered path | F-DST-038 | The PUT to lbda.net/api/upload has `api_key=lk`; the clipboard holds the upload URL plus the answered path `https://lbda.net/f/abc` | pass | not run | not run | 2026-12-16 |
+| imgfish posts the file with the id length and the api key header and copies the answered link | F-DST-039 | The POST to img.fish/up has `length=10` and header `X-API-Key: ik`; the clipboard holds `https://img.fish/abc` | pass | not run | not run | 2026-12-16 |
+| pomf posts the file as files and copies the result url with the answered file | F-DST-040 | The POST to the configured upload URL has the multipart field `files[]`; the clipboard holds the result URL plus the answered file `https://cdn.example.org/abc.txt` | pass | not run | not run | 2026-12-16 |
+| uguu posts the file as files with the text output and copies the answered text | F-DST-041 | The POST to uguu.se/upload.php has `output=text` and the multipart field `files[]`; the clipboard holds the answered text `https://a.uguu.se/abc.txt` | pass | not run | not run | 2026-12-16 |
+| sul posts the file with the api key and wizard and copies the link built from the answer | F-DST-044 | The POST to s-ul.eu/api/v1/upload has `key=sk` and `wizard=true`; the clipboard holds the link built from protocol, domain, filename and extension `https://s-ul.eu/ab.txt` | pass | not run | not run | 2026-12-16 |
+| lobfile posts the file with the api key and copies the answered url | F-DST-045 | The POST to lobfile.com/api/v3/upload has `api_key=lbk`; the clipboard holds the answered URL `https://lobfile.com/f/1` | pass | not run | not run | 2026-12-16 |
+| transfersh posts the file as file and copies the answered link | F-DST-046 | The POST to transfer.sh/ has the multipart field `file`; the clipboard holds the answered link with its trailing newline trimmed `https://transfer.sh/abc/report.bin` | pass | not run | not run | 2026-12-16 |
 
 ## destination-hosted-files  (Rust: apps/desktop/tests/e2e/destination_hosted_files.rs · card R7-16 · $TS: apps/desktop/e2e/destination-hosted-files.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| owncloud puts the file with basic authentication then creates the share and copies its url | F-DST-032 | In order: PUT to the WebDAV path `/Shots/report.bin` with `Authorization: Basic` of `me:pw`, then the share POST with `OCS-APIRequest: true`; the clipboard holds `https://cloud.example.org/s/tok` | pass | not run | not run | 2026-12-14 |
-| immich posts the asset with the api key and copies the photo page of the asset id | F-DST-033 | The POST to photos.example.org/api/assets carries `x-api-key: imk`; the clipboard holds the photo page of the asset id `https://photos.example.org/photos/asset-1` | pass | not run | not run | 2026-12-14 |
-| seafile asks the upload link posts the file then creates the shared link and copies its location | F-DST-042 | In order: GET of the upload link with `Authorization: Token tok`, POST to the answered upload URL, PUT of the shared link; the clipboard holds the answered `Location` `https://sea.example.org/f/shared1/` | pass | not run | not run | 2026-12-14 |
-| streamable posts the video with basic authentication then polls the shortcode and copies the page url | F-DST-043 | In order: POST to api.streamable.com/upload with `Authorization: Basic` of `me@example.org:pw`, then GET of videos/sc1; the clipboard holds `https://streamable.com/sc1` | pass | not run | not run | 2026-12-14 |
-| plik creates the upload with the api token then posts the file with the upload token and copies the file url | F-DST-047 | In order: POST to /upload with `X-PlikToken: plk`, then POST to /file/up1/f1/report.bin with `X-UploadToken: utok`; the clipboard holds `https://plik.example.org/file/up1/f1/report.bin` | pass | not run | not run | 2026-12-14 |
+| owncloud puts the file with basic authentication then creates the share and copies its url | F-DST-032 | In order: PUT to the WebDAV path `/Shots/report.bin` with `Authorization: Basic` of `me:pw`, then the share POST with `OCS-APIRequest: true`; the clipboard holds `https://cloud.example.org/s/tok` | pass | not run | not run | 2026-12-16 |
+| immich posts the asset with the api key and copies the photo page of the asset id | F-DST-033 | The POST to photos.example.org/api/assets carries `x-api-key: imk`; the clipboard holds the photo page of the asset id `https://photos.example.org/photos/asset-1` | pass | not run | not run | 2026-12-16 |
+| seafile asks the upload link posts the file then creates the shared link and copies its location | F-DST-042 | In order: GET of the upload link with `Authorization: Token tok`, POST to the answered upload URL, PUT of the shared link; the clipboard holds the answered `Location` `https://sea.example.org/f/shared1/` | pass | not run | not run | 2026-12-16 |
+| streamable posts the video with basic authentication then polls the shortcode and copies the page url | F-DST-043 | In order: POST to api.streamable.com/upload with `Authorization: Basic` of `me@example.org:pw`, then GET of videos/sc1; the clipboard holds `https://streamable.com/sc1` | pass | not run | not run | 2026-12-16 |
+| plik creates the upload with the api token then posts the file with the upload token and copies the file url | F-DST-047 | In order: POST to /upload with `X-PlikToken: plk`, then POST to /file/up1/f1/report.bin with `X-UploadToken: utok`; the clipboard holds `https://plik.example.org/file/up1/f1/report.bin` | pass | not run | not run | 2026-12-16 |
 
 ## destination-image-hosts  (Rust: apps/desktop/tests/e2e/destination_image_hosts.rs · card R7-16 · $TS: apps/desktop/e2e/destination-image-hosts.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| flickr uploads the photo with oauth and title and copies the largest size link | F-DST-003 | The capture is saved as shot.png and uploaded through the real engine; the POST to up.flickr.com/services/upload/ has the `photo` form field, `shot.png`, `oauth_consumer_key=ck`, `oauth_token=ut` and `title=My shot` (query or form field); the size lookup answer picks the biggest size and the clipboard holds `https://farm.example/big.png` | pass | not run | not run | 2026-12-14 |
-| photobucket uploads to the account subdomain with album and type and copies the image link | F-DST-004 | The capture is saved as shot.png and uploaded through the real engine; the POST to the account subdomain `api1.pb.example.org/album/!/upload` has the `uploadfile` field, `id=album1`, `type=image` and `oauth_consumer_key=ck`; the clipboard holds `https://pb.example.org/i.png` | pass | not run | not run | 2026-12-14 |
-| chevereto uploads the source with key and format and copies the direct image link | F-DST-005 | The capture is saved as shot.png and uploaded through the real engine; the POST to the configured API URL has the `source` field, `key=chk` and `format=json`; the clipboard holds `https://chev.example.org/i.png` | pass | not run | not run | 2026-12-14 |
-| vgyme uploads the file with the user key and copies the image link | F-DST-006 | The capture is saved as shot.png and uploaded through the real engine; the POST to vgy.me/upload has the `file` field and `userkey=vk`; the clipboard holds `https://i.vgy.me/abc.png` | pass | not run | not run | 2026-12-14 |
+| flickr uploads the photo with oauth and title and copies the largest size link | F-DST-003 | The capture is saved as shot.png and uploaded through the real engine; the POST to up.flickr.com/services/upload/ has the `photo` form field, `shot.png`, `oauth_consumer_key=ck`, `oauth_token=ut` and `title=My shot` (query or form field); the size lookup answer picks the biggest size and the clipboard holds `https://farm.example/big.png` | pass | not run | not run | 2026-12-16 |
+| photobucket uploads to the account subdomain with album and type and copies the image link | F-DST-004 | The capture is saved as shot.png and uploaded through the real engine; the POST to the account subdomain `api1.pb.example.org/album/!/upload` has the `uploadfile` field, `id=album1`, `type=image` and `oauth_consumer_key=ck`; the clipboard holds `https://pb.example.org/i.png` | pass | not run | not run | 2026-12-16 |
+| chevereto uploads the source with key and format and copies the direct image link | F-DST-005 | The capture is saved as shot.png and uploaded through the real engine; the POST to the configured API URL has the `source` field, `key=chk` and `format=json`; the clipboard holds `https://chev.example.org/i.png` | pass | not run | not run | 2026-12-16 |
+| vgyme uploads the file with the user key and copies the image link | F-DST-006 | The capture is saved as shot.png and uploaded through the real engine; the POST to vgy.me/upload has the `file` field and `userkey=vk`; the clipboard holds `https://i.vgy.me/abc.png` | pass | not run | not run | 2026-12-16 |
 
 ## destination-sharing  (Rust: apps/desktop/tests/e2e/destination_sharing.rs · card R7-16 · $TS: apps/desktop/e2e/destination-sharing.test.ts)
 
@@ -745,33 +745,33 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| isgd gets the simple format with the url and copies the answered short link | F-DST-053 | Clipboard URL `https://example.com/a/very/long/url` goes through the Shorten URL window (prefilled, Enter submits); the GET to is.gd/create.php holds `format=simple` and `url=https://example.com` (decoded); the clipboard holds the answered `https://is.gd/abc` | pass | not run | not run | 2026-12-14 |
-| vgd gets the simple format and copies the answered short link | F-DST-054 | The GET to v.gd/create.php holds `format=simple`; the clipboard holds the answered `https://v.gd/xyz` | pass | not run | not run | 2026-12-14 |
-| tinyurl gets the url and copies the answered short link | F-DST-055 | The GET to tinyurl.com/api-create.php holds `url=https://example.com`; the clipboard holds the answered `https://tinyurl.com/t1` | pass | not run | not run | 2026-12-14 |
-| turl gets the url and copies the link built from the success code | F-DST-056 | The GET to turl.ca/api.php holds `url=`; the answer `SUCCESS:q9` becomes `http://turl.ca/q9` on the clipboard | pass | not run | not run | 2026-12-14 |
-| yourls posts the signature and the shorturl action and copies the answered short link | F-DST-057 | With the API URL and signature `sig1` configured, the POST to y.example.org/yourls-api.php holds `sig1` and `shorturl`; the clipboard holds `https://y.example.org/k` | pass | not run | not run | 2026-12-14 |
-| qr net gets the longurl and copies the url of the answered json | F-DST-058 | The GET to qr.net/api/short holds `longurl=`; the clipboard holds the `url` of the answered JSON, `http://qr.net/q` | pass | not run | not run | 2026-12-14 |
-| vurl gets the url and copies the answered short link | F-DST-059 | The GET to vurl.com/api.php holds `url=`; the clipboard holds the answered `http://vurl.com/v1` | pass | not run | not run | 2026-12-14 |
-| two gp gets the longurl and copies the url of the answered json | F-DST-060 | The GET to 2.gp/api/short holds `longurl=`; the clipboard holds the `url` of the answered JSON, `http://2.gp/g` | pass | not run | not run | 2026-12-14 |
-| polr gets the key and the url from the configured api and copies the answered short link | F-DST-061 | With host and key `pk` configured, the GET to polr.example.org/api/v2/action/shorten holds `key=pk` and `url=`; the clipboard holds `https://polr.example.org/p` | pass | not run | not run | 2026-12-14 |
-| firebase posts the key and the link domain and copies the answered short link | F-DST-062 | The POST to firebasedynamiclinks.googleapis.com/v1/shortLinks holds `key=fk` and the domain `x.page.link`; the clipboard holds the answered `shortLink` `https://x.page.link/f` | pass | not run | not run | 2026-12-14 |
-| kutt posts the target to the hosts links api and copies the answered link | F-DST-063 | With host `https://kutt.example.org` and API key configured, the POST to kutt.example.org/api/v2/links holds `"target"`; the clipboard holds the answered `link` `https://kutt.example.org/k` | pass | not run | not run | 2026-12-14 |
-| zero width posts the url to the default api and copies the link built from the short code | F-DST-064 | With an empty `ZeroWidthShortenerURL`, the POST to api.zws.im/ holds `"url"`; the answered `short` code `zw` becomes `https://zws.im/zw` on the clipboard | pass | not run | not run | 2026-12-14 |
-| bitly posts the long url and the domain with the account and copies the answered link | F-DST-052 | With a connected bit.ly account (token `bit-token`), the POST to api-ssl.bitly.com/v4/shorten holds `long_url` and the default domain `bit.ly`; the clipboard holds the answered `link` `https://bit.ly/b1` | pass | not run | not run | 2026-12-14 |
+| isgd gets the simple format with the url and copies the answered short link | F-DST-053 | Clipboard URL `https://example.com/a/very/long/url` goes through the Shorten URL window (prefilled, Enter submits); the GET to is.gd/create.php holds `format=simple` and `url=https://example.com` (decoded); the clipboard holds the answered `https://is.gd/abc` | pass | not run | not run | 2026-12-16 |
+| vgd gets the simple format and copies the answered short link | F-DST-054 | The GET to v.gd/create.php holds `format=simple`; the clipboard holds the answered `https://v.gd/xyz` | pass | not run | not run | 2026-12-16 |
+| tinyurl gets the url and copies the answered short link | F-DST-055 | The GET to tinyurl.com/api-create.php holds `url=https://example.com`; the clipboard holds the answered `https://tinyurl.com/t1` | pass | not run | not run | 2026-12-16 |
+| turl gets the url and copies the link built from the success code | F-DST-056 | The GET to turl.ca/api.php holds `url=`; the answer `SUCCESS:q9` becomes `http://turl.ca/q9` on the clipboard | pass | not run | not run | 2026-12-16 |
+| yourls posts the signature and the shorturl action and copies the answered short link | F-DST-057 | With the API URL and signature `sig1` configured, the POST to y.example.org/yourls-api.php holds `sig1` and `shorturl`; the clipboard holds `https://y.example.org/k` | pass | not run | not run | 2026-12-16 |
+| qr net gets the longurl and copies the url of the answered json | F-DST-058 | The GET to qr.net/api/short holds `longurl=`; the clipboard holds the `url` of the answered JSON, `http://qr.net/q` | pass | not run | not run | 2026-12-16 |
+| vurl gets the url and copies the answered short link | F-DST-059 | The GET to vurl.com/api.php holds `url=`; the clipboard holds the answered `http://vurl.com/v1` | pass | not run | not run | 2026-12-16 |
+| two gp gets the longurl and copies the url of the answered json | F-DST-060 | The GET to 2.gp/api/short holds `longurl=`; the clipboard holds the `url` of the answered JSON, `http://2.gp/g` | pass | not run | not run | 2026-12-16 |
+| polr gets the key and the url from the configured api and copies the answered short link | F-DST-061 | With host and key `pk` configured, the GET to polr.example.org/api/v2/action/shorten holds `key=pk` and `url=`; the clipboard holds `https://polr.example.org/p` | pass | not run | not run | 2026-12-16 |
+| firebase posts the key and the link domain and copies the answered short link | F-DST-062 | The POST to firebasedynamiclinks.googleapis.com/v1/shortLinks holds `key=fk` and the domain `x.page.link`; the clipboard holds the answered `shortLink` `https://x.page.link/f` | pass | not run | not run | 2026-12-16 |
+| kutt posts the target to the hosts links api and copies the answered link | F-DST-063 | With host `https://kutt.example.org` and API key configured, the POST to kutt.example.org/api/v2/links holds `"target"`; the clipboard holds the answered `link` `https://kutt.example.org/k` | pass | not run | not run | 2026-12-16 |
+| zero width posts the url to the default api and copies the link built from the short code | F-DST-064 | With an empty `ZeroWidthShortenerURL`, the POST to api.zws.im/ holds `"url"`; the answered `short` code `zw` becomes `https://zws.im/zw` on the clipboard | pass | not run | not run | 2026-12-16 |
+| bitly posts the long url and the domain with the account and copies the answered link | F-DST-052 | With a connected bit.ly account (token `bit-token`), the POST to api-ssl.bitly.com/v4/shorten holds `long_url` and the default domain `bit.ly`; the clipboard holds the answered `link` `https://bit.ly/b1` | pass | not run | not run | 2026-12-16 |
 
 ## destination-text-hosts  (Rust: apps/desktop/tests/e2e/destination_text_hosts.rs · card R7-16 · $TS: apps/desktop/e2e/destination-text-hosts.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| paste2 posts the text with the lang field | F-DST-010 | Clipboard text `hello destination` goes to the text destination with no content window; the POST to paste2.org/ holds the text and the `lang` form field; the last task has a name (no link is asserted: the real link is the page the site redirects to, the mock cannot redirect) | pass | not run | not run | 2026-12-14 |
-| slexy posts the text with the raw paste and permissions fields | F-DST-011 | The POST to slexy.org/index.php/submit holds the text and the `raw_paste` and `permissions` form fields; the last task has a name (no link asserted, redirect) | pass | not run | not run | 2026-12-14 |
-| paste ee posts the sections with the auth token and copies the answered link | F-DST-012 | The POST to api.paste.ee/v1/pastes holds the text and `"sections"` with header `X-Auth-Token: pe-key`; the clipboard holds `https://paste.ee/p/abc` | pass | not run | not run | 2026-12-14 |
-| gist posts a public gist with the token and copies the answered link | F-DST-013 | The POST to api.github.com/gists holds the text and `"public":true` with header `Authorization: token gh-token`; the clipboard holds `https://gist.github.com/u/1` | pass | not run | not run | 2026-12-14 |
-| upaste posts the text with the privacy field and the user key and copies the answered link | F-DST-014 | The POST to upaste.me/api/v2/paste holds the text and the `privacy` form field with header `Authorization: up-key`; the clipboard holds `https://upaste.me/abc` | pass | not run | not run | 2026-12-14 |
-| hastebin posts the text to the custom domain and copies the domain with the answered key | F-DST-015 | The POST to haste.example.org/documents holds the text; the clipboard holds the domain plus the answered key `https://haste.example.org/kkk` | pass | not run | not run | 2026-12-14 |
-| onetimesecret posts the secret with basic authentication and copies the secret page link | F-DST-016 | The POST to onetimesecret.com/api/v1/share holds the text and the `secret` form field with `Authorization: Basic` of `me@example.org:otk`; the clipboard holds `https://onetimesecret.com/secret/sk1` | pass | not run | not run | 2026-12-14 |
-| pastie posts the body and restricted form fields for a private paste | F-DST-017 | The POST to pastie.org/pastes holds `paste[body]=hello destination` and `paste[restricted]=1` (form encoding decoded); the last task has a name (no link asserted, redirect) | pass | not run | not run | 2026-12-14 |
-| privatebin posts an encrypted v2 paste with the one week expiry and the json request header | F-DST-018 | The POST to bin.example.org/ holds `"v":2`, `"ct"` and `"expire":"1week"` (expiry W1) with header `X-Requested-With: JSONHttpRequest`; the last task has a name (no link asserted) | pass | not run | not run | 2026-12-14 |
+| paste2 posts the text with the lang field | F-DST-010 | Clipboard text `hello destination` goes to the text destination with no content window; the POST to paste2.org/ holds the text and the `lang` form field; the last task has a name (no link is asserted: the real link is the page the site redirects to, the mock cannot redirect) | pass | not run | not run | 2026-12-16 |
+| slexy posts the text with the raw paste and permissions fields | F-DST-011 | The POST to slexy.org/index.php/submit holds the text and the `raw_paste` and `permissions` form fields; the last task has a name (no link asserted, redirect) | pass | not run | not run | 2026-12-16 |
+| paste ee posts the sections with the auth token and copies the answered link | F-DST-012 | The POST to api.paste.ee/v1/pastes holds the text and `"sections"` with header `X-Auth-Token: pe-key`; the clipboard holds `https://paste.ee/p/abc` | pass | not run | not run | 2026-12-16 |
+| gist posts a public gist with the token and copies the answered link | F-DST-013 | The POST to api.github.com/gists holds the text and `"public":true` with header `Authorization: token gh-token`; the clipboard holds `https://gist.github.com/u/1` | pass | not run | not run | 2026-12-16 |
+| upaste posts the text with the privacy field and the user key and copies the answered link | F-DST-014 | The POST to upaste.me/api/v2/paste holds the text and the `privacy` form field with header `Authorization: up-key`; the clipboard holds `https://upaste.me/abc` | pass | not run | not run | 2026-12-16 |
+| hastebin posts the text to the custom domain and copies the domain with the answered key | F-DST-015 | The POST to haste.example.org/documents holds the text; the clipboard holds the domain plus the answered key `https://haste.example.org/kkk` | pass | not run | not run | 2026-12-16 |
+| onetimesecret posts the secret with basic authentication and copies the secret page link | F-DST-016 | The POST to onetimesecret.com/api/v1/share holds the text and the `secret` form field with `Authorization: Basic` of `me@example.org:otk`; the clipboard holds `https://onetimesecret.com/secret/sk1` | pass | not run | not run | 2026-12-16 |
+| pastie posts the body and restricted form fields for a private paste | F-DST-017 | The POST to pastie.org/pastes holds `paste[body]=hello destination` and `paste[restricted]=1` (form encoding decoded); the last task has a name (no link asserted, redirect) | pass | not run | not run | 2026-12-16 |
+| privatebin posts an encrypted v2 paste with the one week expiry and the json request header | F-DST-018 | The POST to bin.example.org/ holds `"v":2`, `"ct"` and `"expire":"1week"` (expiry W1) with header `X-Requested-With: JSONHttpRequest`; the last task has a name (no link asserted) | pass | not run | not run | 2026-12-16 |
 
 ## destinations  (Rust: apps/desktop/tests/e2e/destinations.rs · card R7-16 · $TS: apps/desktop/e2e/destinations.test.ts)
 
@@ -805,7 +805,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| draws moves edits text and undoes the saved picture shows the result | | | pass | not run | not run | 2026-12-14 |
+| draws moves edits text and undoes the saved picture shows the result | | | pass | not run | not run | 2026-12-16 |
 
 ## editor-background  (Rust: apps/desktop/tests/e2e/editor_background.rs · card R6-07 · $TS: apps/desktop/e2e/editor-background.test.ts)
 
@@ -818,8 +818,8 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| draws a rectangle with the mouse through canvaskit and shows it on the canvas the wheel zooms | | | pass | not run | not run | 2026-12-14 |
-| opens un maximized wide enough for the whole toolbar and shows every toolbar icon | | | pass | not run | not run | 2026-12-14 |
+| draws a rectangle with the mouse through canvaskit and shows it on the canvas the wheel zooms | | | pass | not run | not run | 2026-12-16 |
+| opens un maximized wide enough for the whole toolbar and shows every toolbar icon | | | pass | not run | not run | 2026-12-16 |
 
 ## editor-effects  (Rust: apps/desktop/tests/e2e/editor_effects.rs · card R6-07 · $TS: apps/desktop/e2e/editor-effects.test.ts)
 
@@ -845,7 +845,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| jpeg gif bmp and png files carry their format s signature and decode to the 400 300 picture with no codec call on the main thread for it | | | pass | not run | not run | 2026-12-14 |
+| jpeg gif bmp and png files carry their format s signature and decode to the 400 300 picture with no codec call on the main thread for it | | | pass | not run | not run | 2026-12-16 |
 
 ## editor-start-and-dialogs  (Rust: apps/desktop/tests/e2e/editor_start_and_dialogs.rs · card R6-07 · $TS: apps/desktop/e2e/editor-start-and-dialogs.test.ts)
 
@@ -901,9 +901,9 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| cancel stops the task nothing is saved | | | pass | not run | not run | 2026-12-14 |
-| draw a rectangle continue the saved file contains the annotation | | | pass | not run | not run | 2026-12-14 |
-| the same round trip with a jpeg plan continue hands the pixels over the host encodes them once as jpeg and the annotation is in the file | | | pass | not run | not run | 2026-12-14 |
+| cancel stops the task nothing is saved | | | pass | not run | not run | 2026-12-16 |
+| draw a rectangle continue the saved file contains the annotation | | | pass | not run | not run | 2026-12-16 |
+| the same round trip with a jpeg plan continue hands the pixels over the host encodes them once as jpeg and the annotation is in the file | | | pass | not run | not run | 2026-12-16 |
 
 ## editor-window-fit  (Rust: apps/desktop/tests/e2e/editor_window_fit.rs · card R6-07 · $TS: apps/desktop/e2e/editor-window-fit.test.ts)
 
@@ -921,66 +921,66 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| starts the app connects and resets between tests | F-APP-01 | Rust-only: the client starts the real app, authenticates, and every test begins from a reset. | pass | not run | not run | 2026-12-14 |
+| starts the app connects and resets between tests | F-APP-01 | Rust-only: the client starts the real app, authenticates, and every test begins from a reset. | pass | not run | not run | 2026-12-16 |
 | reset empties the clipboard and the logs | F-APP-01 | Ignored: needs the clipboard and the shell, toast and sound logs (fakes of B-7 and later) | not run | not run | not run | |
 | starts each test from a reset app | F-APP-01 | Ignored: needs the clipboard fake (B-7 and later) | not run | not run | not run | |
-| reset closes extra windows but keeps the main one | F-APP-01 | Ignored: needs open_window and the editor window (R6-07) | pass | not run | not run | 2026-12-14 |
-| records requests answers from the script and resets | F-APP-01 | records requests, answers from the script and resets | pass | not run | not run | 2026-12-14 |
+| reset closes extra windows but keeps the main one | F-APP-01 | Ignored: needs open_window and the editor window (R6-07) | pass | not run | not run | 2026-12-16 |
+| records requests answers from the script and resets | F-APP-01 | records requests, answers from the script and resets | pass | not run | not run | 2026-12-16 |
 
 ## history-actions  (Rust: apps/desktop/tests/e2e/history_actions.rs · card R7-17 · $TS: apps/desktop/e2e/history-actions.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| an existing picture shows in the preview and a click opens the viewer | F-HIST-03 F-HIST-05 | an existing picture shows in the preview and a click on it opens the viewer | pass | not run | not run | 2026-12-14 |
-| click shift and ctrl select rows | F-HIST-03 F-HIST-05 | a plain click selects one row, Shift takes a range, Ctrl takes one out | pass | not run | not run | 2026-12-14 |
-| copy file puts the file on the clipboard | F-HIST-05 FS-17-10 | Copy file puts the file itself on the clipboard | pass | not run | not run | 2026-12-14 |
-| copy image and copy text put the picture and the text on the clipboard | F-HIST-05 FS-17-10 | Copy image puts the picture on the clipboard and Copy text the content of the text file | pass | not run | not run | 2026-12-14 |
-| delete asks first and cancel keeps the row | F-HIST-06 FS-17-03 FS-17-07 | Delete asks first and Cancel keeps the row | pass | not run | not run | 2026-12-14 |
-| edit item shows every field saves a new url and cancel keeps it | F-HIST-06 FS-17-03 | Edit item shows every field with a read-only date; Save stores a new URL and Cancel keeps the row | pass | not run | not run | 2026-12-14 |
-| edit tag stores the tag and makes it searchable | F-HIST-06 FS-17-03 | Edit tag stores the tag and makes it searchable | pass | not run | not run | 2026-12-14 |
-| enter double click and the open shortcuts open url file and folder | F-HIST-05 F-HIST-07 FS-17-07 | Enter, Ctrl+Enter, Shift+Enter and double-click open the shortened URL, the file and its folder | pass | not run | not run | 2026-12-14 |
-| every copy entry puts the urls and link formats on the clipboard | F-HIST-05 FS-17-10 | every Copy entry that writes a URL or a link format puts the original's text on the clipboard | pass | not run | not run | 2026-12-14 |
-| every open entry opens its url file or folder | F-HIST-05 FS-17-10 | every Open entry opens its URL, file or folder | pass | not run | not run | 2026-12-14 |
-| favorite stars the row and unfavorite takes the star away | F-HIST-06 FS-17-03 | Favorite stars the row and a second time takes the star away; the stored tag follows | pass | not run | not run | 2026-12-14 |
-| favorites shows only the starred rows | F-HIST-04 FS-17-08 | favourites shows only the starred rows and ignores the other filters | pass | not run | not run | 2026-12-14 |
-| import adds the folders images skips duplicates and reports a missing folder | F-HIST-09 FS-17-05 | import adds the folder's images, skips duplicates and reports a missing folder | pass | not run | not run | 2026-12-14 |
-| pin opens a pin window on the row picture | F-HIST-05 FS-17-10 | Pin opens a pin window on the row's picture | pass | not run | not run | 2026-12-14 |
-| remember search text keeps the search for the next window | F-HIST-10 | the remember-search switch stores the search text and the next window starts with it | pass | not run | not run | 2026-12-14 |
-| rename file renames the file and the row | F-HIST-06 FS-17-03 | Rename file renames the file on disk and the row | pass | not run | not run | 2026-12-14 |
-| search filters by name wildcard and tag value | F-HIST-04 FS-17-02 FS-17-08 | search filters by name, wildcard and tag value; no match shows the filtered text | pass | not run | not run | 2026-12-14 |
-| stats shows the statistics of every item and closes | F-HIST-08 FS-17-04 | statistics shows the numbers of every item and closes | pass | not run | not run | 2026-12-14 |
-| the copy shortcuts copy url path file and picture | F-HIST-05 F-HIST-07 FS-17-07 | Ctrl+C copies the URL, Ctrl+Shift+C the file path, Shift+C the file, Alt+C the picture | pass | not run | not run | 2026-12-14 |
-| the list shows the rows newest first with the count and the columns | F-HIST-03 S-HIST-01 | the list shows the rows newest first with the count in its heading and the three columns | pass | not run | not run | 2026-12-14 |
-| the menu of several rows hides the single row entries | F-HIST-05 FS-17-10 | the menu of several rows hides the single-row entries and keeps Copy and Delete | pass | not run | not run | 2026-12-14 |
-| the name url type host and date filters and reset | F-HIST-04 FS-17-02 | the name, URL, type, host and date filters narrow the list and Reset brings every row back | pass | not run | not run | 2026-12-14 |
-| the preview says what it has for no selection and a text row | F-HIST-03 F-HIST-05 | the preview says "Select an item" with no selection and "No image preview" for text | pass | not run | not run | 2026-12-14 |
-| the search box suggests names and a pick fills the box | F-HIST-04 FS-17-02 | the search box suggests the matching names and a picked suggestion fills the box | pass | not run | not run | 2026-12-14 |
-| the tool entries open the viewer editor pin and analyze windows | F-HIST-05 FS-17-10 | the tool entries open the viewer, editor, pin and analyze windows on the row's file | pass | not run | not run | 2026-12-14 |
-| the two deletes ask then remove the row and for the second the file | F-HIST-06 FS-17-03 | Delete from history asks for one item and keeps the file; Delete file and history item removes the file too | pass | not run | not run | 2026-12-14 |
-| upload sends the rows file to the destination and adds a row | F-HIST-05 FS-17-10 | Upload sends the row's file to the image destination and the finished upload is a new row | pass | not run | not run | 2026-12-14 |
+| an existing picture shows in the preview and a click opens the viewer | F-HIST-03 F-HIST-05 | an existing picture shows in the preview and a click on it opens the viewer | pass | not run | not run | 2026-12-16 |
+| click shift and ctrl select rows | F-HIST-03 F-HIST-05 | a plain click selects one row, Shift takes a range, Ctrl takes one out | pass | not run | not run | 2026-12-16 |
+| copy file puts the file on the clipboard | F-HIST-05 FS-17-10 | Copy file puts the file itself on the clipboard | pass | not run | not run | 2026-12-16 |
+| copy image and copy text put the picture and the text on the clipboard | F-HIST-05 FS-17-10 | Copy image puts the picture on the clipboard and Copy text the content of the text file | pass | not run | not run | 2026-12-16 |
+| delete asks first and cancel keeps the row | F-HIST-06 FS-17-03 FS-17-07 | Delete asks first and Cancel keeps the row | pass | not run | not run | 2026-12-16 |
+| edit item shows every field saves a new url and cancel keeps it | F-HIST-06 FS-17-03 | Edit item shows every field with a read-only date; Save stores a new URL and Cancel keeps the row | pass | not run | not run | 2026-12-16 |
+| edit tag stores the tag and makes it searchable | F-HIST-06 FS-17-03 | Edit tag stores the tag and makes it searchable | pass | not run | not run | 2026-12-16 |
+| enter double click and the open shortcuts open url file and folder | F-HIST-05 F-HIST-07 FS-17-07 | Enter, Ctrl+Enter, Shift+Enter and double-click open the shortened URL, the file and its folder | pass | not run | not run | 2026-12-16 |
+| every copy entry puts the urls and link formats on the clipboard | F-HIST-05 FS-17-10 | every Copy entry that writes a URL or a link format puts the original's text on the clipboard | pass | not run | not run | 2026-12-16 |
+| every open entry opens its url file or folder | F-HIST-05 FS-17-10 | every Open entry opens its URL, file or folder | pass | not run | not run | 2026-12-16 |
+| favorite stars the row and unfavorite takes the star away | F-HIST-06 FS-17-03 | Favorite stars the row and a second time takes the star away; the stored tag follows | pass | not run | not run | 2026-12-16 |
+| favorites shows only the starred rows | F-HIST-04 FS-17-08 | favourites shows only the starred rows and ignores the other filters | pass | not run | not run | 2026-12-16 |
+| import adds the folders images skips duplicates and reports a missing folder | F-HIST-09 FS-17-05 | import adds the folder's images, skips duplicates and reports a missing folder | pass | not run | not run | 2026-12-16 |
+| pin opens a pin window on the row picture | F-HIST-05 FS-17-10 | Pin opens a pin window on the row's picture | pass | not run | not run | 2026-12-16 |
+| remember search text keeps the search for the next window | F-HIST-10 | the remember-search switch stores the search text and the next window starts with it | pass | not run | not run | 2026-12-16 |
+| rename file renames the file and the row | F-HIST-06 FS-17-03 | Rename file renames the file on disk and the row | pass | not run | not run | 2026-12-16 |
+| search filters by name wildcard and tag value | F-HIST-04 FS-17-02 FS-17-08 | search filters by name, wildcard and tag value; no match shows the filtered text | pass | not run | not run | 2026-12-16 |
+| stats shows the statistics of every item and closes | F-HIST-08 FS-17-04 | statistics shows the numbers of every item and closes | pass | not run | not run | 2026-12-16 |
+| the copy shortcuts copy url path file and picture | F-HIST-05 F-HIST-07 FS-17-07 | Ctrl+C copies the URL, Ctrl+Shift+C the file path, Shift+C the file, Alt+C the picture | pass | not run | not run | 2026-12-16 |
+| the list shows the rows newest first with the count and the columns | F-HIST-03 S-HIST-01 | the list shows the rows newest first with the count in its heading and the three columns | pass | not run | not run | 2026-12-16 |
+| the menu of several rows hides the single row entries | F-HIST-05 FS-17-10 | the menu of several rows hides the single-row entries and keeps Copy and Delete | pass | not run | not run | 2026-12-16 |
+| the name url type host and date filters and reset | F-HIST-04 FS-17-02 | the name, URL, type, host and date filters narrow the list and Reset brings every row back | pass | not run | not run | 2026-12-16 |
+| the preview says what it has for no selection and a text row | F-HIST-03 F-HIST-05 | the preview says "Select an item" with no selection and "No image preview" for text | pass | not run | not run | 2026-12-16 |
+| the search box suggests names and a pick fills the box | F-HIST-04 FS-17-02 | the search box suggests the matching names and a picked suggestion fills the box | pass | not run | not run | 2026-12-16 |
+| the tool entries open the viewer editor pin and analyze windows | F-HIST-05 FS-17-10 | the tool entries open the viewer, editor, pin and analyze windows on the row's file | pass | not run | not run | 2026-12-16 |
+| the two deletes ask then remove the row and for the second the file | F-HIST-06 FS-17-03 | Delete from history asks for one item and keeps the file; Delete file and history item removes the file too | pass | not run | not run | 2026-12-16 |
+| upload sends the rows file to the destination and adds a row | F-HIST-05 FS-17-10 | Upload sends the row's file to the image destination and the finished upload is a new row | pass | not run | not run | 2026-12-16 |
 
 ## history-append  (Rust: apps/desktop/tests/e2e/history_append.rs · card R7-17 · $TS: apps/desktop/e2e/history-append.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a window capture is appended with the window title and the process as tags | FS-17-01 F-HIST-01 F-HIST-02 | a window capture is appended with the window title and the process as tags | pass | not run | not run | 2026-12-14 |
-| history check url keeps a link less capture out and turning it off lets it in | FS-17-01 F-HIST-01 | HistoryCheckURL keeps a link-less capture out and turning it off lets it in | pass | not run | not run | 2026-12-14 |
-| sandbox completes the task and never creates the database | FS-17-01 F-HIST-01 | -sandbox completes the task and never creates the database | pass | not run | not run | 2026-12-14 |
+| a window capture is appended with the window title and the process as tags | FS-17-01 F-HIST-01 F-HIST-02 | a window capture is appended with the window title and the process as tags | pass | not run | not run | 2026-12-16 |
+| history check url keeps a link less capture out and turning it off lets it in | FS-17-01 F-HIST-01 | HistoryCheckURL keeps a link-less capture out and turning it off lets it in | pass | not run | not run | 2026-12-16 |
+| sandbox completes the task and never creates the database | FS-17-01 F-HIST-01 | -sandbox completes the task and never creates the database | pass | not run | not run | 2026-12-16 |
 
 ## history-image  (Rust: apps/desktop/tests/e2e/history_image.rs · card R7-17 · $TS: apps/desktop/e2e/history-image.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| batches load near the end of the grid and all at once when it does not fill the window | F-HIST-11 FS-17-06 | batches: one batch at first, the next near the end of the grid, all when the grid does not fill the window | pass | not run | not run | 2026-12-15 |
-| enter opens a video arrows move the selection and double click opens the viewer | F-HIST-05 F-HIST-11 FS-17-07 | Enter opens a video at once; arrows move the selection; double-click opens the viewer | pass | not run | not run | 2026-12-15 |
-| images only off shows other files that ask first and hide missing drops the missing picture | F-HIST-11 FS-17-06 | settings: images only off shows other files, which ask before opening; hide missing drops the picture | pass | not run | not run | 2026-12-15 |
-| remember search text keeps the search for the next window | F-HIST-10 | remember search text keeps the search for the next window | pass | not run | not run | 2026-12-15 |
-| search with wildcards tag values suggestions favourites and the no match state | F-HIST-04 FS-17-02 FS-17-08 | search with wildcards and tag values, suggestions, favourites and the no-match state | pass | not run | not run | 2026-12-15 |
-| the grid shows pictures and videos newest first counts them and has the toolbar | F-HIST-11 FS-17-06 | the grid shows pictures and videos newest first, counts them in the heading and has the toolbar | pass | not run | not run | 2026-12-15 |
-| the item menu has open image first toggle favorite and no show image preview | F-HIST-05 FS-17-10 | the item menu: Open image first, Toggle favorite, no Show image preview | pass | not run | not run | 2026-12-15 |
-| thumbnail size and header position change the tiles and are stored | F-HIST-11 | settings: thumbnail size and header position change the tiles at once and are stored | fail | not run | not run | 2026-12-15 |
-| tiles have a header on top a play badge a star and a placeholder for a missing file | F-HIST-11 FS-17-06 | tiles: header on top, play badge on videos, star on favourites, placeholder for a missing file | fail | not run | not run | 2026-12-15 |
-| a reopened grid starts at the top | F-HIST-11 FS-17-04 | Not a `$TS` case, derived from the original (a new form per open) and the `$TS` page lifetime: a reopened image history window starts at the top of the grid | pass | not run | not run | 2026-12-15 |
+| batches load near the end of the grid and all at once when it does not fill the window | F-HIST-11 FS-17-06 | batches: one batch at first, the next near the end of the grid, all when the grid does not fill the window | pass | not run | not run | 2026-12-16 |
+| enter opens a video arrows move the selection and double click opens the viewer | F-HIST-05 F-HIST-11 FS-17-07 | Enter opens a video at once; arrows move the selection; double-click opens the viewer | pass | not run | not run | 2026-12-16 |
+| images only off shows other files that ask first and hide missing drops the missing picture | F-HIST-11 FS-17-06 | settings: images only off shows other files, which ask before opening; hide missing drops the picture | pass | not run | not run | 2026-12-16 |
+| remember search text keeps the search for the next window | F-HIST-10 | remember search text keeps the search for the next window | pass | not run | not run | 2026-12-16 |
+| search with wildcards tag values suggestions favourites and the no match state | F-HIST-04 FS-17-02 FS-17-08 | search with wildcards and tag values, suggestions, favourites and the no-match state | pass | not run | not run | 2026-12-16 |
+| the grid shows pictures and videos newest first counts them and has the toolbar | F-HIST-11 FS-17-06 | the grid shows pictures and videos newest first, counts them in the heading and has the toolbar | pass | not run | not run | 2026-12-16 |
+| the item menu has open image first toggle favorite and no show image preview | F-HIST-05 FS-17-10 | the item menu: Open image first, Toggle favorite, no Show image preview | pass | not run | not run | 2026-12-16 |
+| thumbnail size and header position change the tiles and are stored | F-HIST-11 | settings: thumbnail size and header position change the tiles at once and are stored | fail | not run | not run | 2026-12-16 |
+| tiles have a header on top a play badge a star and a placeholder for a missing file | F-HIST-11 FS-17-06 | tiles: header on top, play badge on videos, star on favourites, placeholder for a missing file | fail | not run | not run | 2026-12-16 |
+| a reopened grid starts at the top | F-HIST-11 FS-17-04 | Not a `$TS` case, derived from the original (a new form per open) and the `$TS` page lifetime: a reopened image history window starts at the top of the grid | pass | not run | not run | 2026-12-16 |
 
 ## history-no-os-thumbnails  (Rust: apps/desktop/tests/e2e/history_no_os_thumbnails.rs · card R7-17 · $TS: apps/desktop/e2e/history-no-os-thumbnails.test.ts)
 
@@ -992,27 +992,27 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a file name filter is kept and reset clears it | F-HIST-04 | a file-name filter keeps its text and Reset clears it | pass | not run | not run | 2026-12-14 |
-| a fresh profile shows the empty state and all toolbar controls | F-HIST-01 S-HIST-01 | a fresh profile shows the empty state and every toolbar control exactly once | pass | not run | not run | 2026-12-14 |
-| filter value controls are disabled until their checkbox is ticked | F-HIST-04 | the date inputs are disabled until their checkbox is ticked | pass | not run | not run | 2026-12-14 |
-| import opens and cancels | F-HIST-09 FS-17-05 | Import opens a popup with Browse, Import and Cancel; Cancel closes it | pass | not run | not run | 2026-12-14 |
-| settings opens and is done | F-HIST-10 | Settings opens a popup that Done dismisses | pass | not run | not run | 2026-12-14 |
-| stats opens and closes | F-HIST-08 FS-17-04 | Statistics opens a popup that Close dismisses | pass | not run | not run | 2026-12-14 |
-| the advanced toggle opens and closes the filter panel | F-HIST-01 F-HIST-04 | the Advanced button opens and closes the filter panel with every filter field | pass | not run | not run | 2026-12-14 |
-| the favorites button toggles the favourites only list | F-HIST-04 FS-17-08 | the Favorites button toggles the favourites-only list on and off | pass | not run | not run | 2026-12-14 |
-| a reopened window starts clean | F-HIST-10 FS-17-04 | Not a `$TS` case, derived from the original (a new form per open) and the `$TS` page lifetime: a reopened window starts with no search, no panels and no selection | pass | not run | not run | 2026-12-14 |
+| a file name filter is kept and reset clears it | F-HIST-04 | a file-name filter keeps its text and Reset clears it | pass | not run | not run | 2026-12-16 |
+| a fresh profile shows the empty state and all toolbar controls | F-HIST-01 S-HIST-01 | a fresh profile shows the empty state and every toolbar control exactly once | pass | not run | not run | 2026-12-16 |
+| filter value controls are disabled until their checkbox is ticked | F-HIST-04 | the date inputs are disabled until their checkbox is ticked | pass | not run | not run | 2026-12-16 |
+| import opens and cancels | F-HIST-09 FS-17-05 | Import opens a popup with Browse, Import and Cancel; Cancel closes it | pass | not run | not run | 2026-12-16 |
+| settings opens and is done | F-HIST-10 | Settings opens a popup that Done dismisses | pass | not run | not run | 2026-12-16 |
+| stats opens and closes | F-HIST-08 FS-17-04 | Statistics opens a popup that Close dismisses | pass | not run | not run | 2026-12-16 |
+| the advanced toggle opens and closes the filter panel | F-HIST-01 F-HIST-04 | the Advanced button opens and closes the filter panel with every filter field | pass | not run | not run | 2026-12-16 |
+| the favorites button toggles the favourites only list | F-HIST-04 FS-17-08 | the Favorites button toggles the favourites-only list on and off | pass | not run | not run | 2026-12-16 |
+| a reopened window starts clean | F-HIST-10 FS-17-04 | Not a `$TS` case, derived from the original (a new form per open) and the `$TS` page lifetime: a reopened window starts with no search, no panels and no selection | pass | not run | not run | 2026-12-16 |
 
 ## history-windows  (Rust: apps/desktop/tests/e2e/history_windows.rs · card R7-17 · $TS: apps/desktop/e2e/history.test.ts (open cases))
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the history window opens with its search box | F-HIST-01 | the history window opens with its search box | pass | not run | not run | 2026-12-14 |
-| the image history window opens with its search box | F-HIST-02 | the image history window opens with its search box | pass | not run | not run | 2026-12-14 |
-| the open history job opens the window | F-HIST-01 | the OpenHistory job opens the history window | pass | not run | not run | 2026-12-14 |
-| the open image history job opens the window | F-HIST-02 | the OpenImageHistory job opens the image history window | pass | not run | not run | 2026-12-14 |
-| a history window opens at its saved size and place | F-HIST-10, S-HIST-01, S-HIST-02 | with Remember window state on a history window opens at the saved size and place, a place on no display is dropped and the size stays, and with it off the default 1300 x 700 is used | fail | not run | not run | 2026-12-14 |
-| a resized history window stores its size and opens at it again | F-HIST-10, S-HIST-02 | a resized image history window writes `ImageHistorySettings.WindowState.Size` to ApplicationConfig.json and opens at that size after it was closed | pass | not run | not run | 2026-12-14 |
-| nothing is stored while a history window does not remember | F-HIST-10, S-HIST-01 | with Remember window state off a resize writes no `WindowState` | pass | not run | not run | 2026-12-14 |
+| the history window opens with its search box | F-HIST-01 | the history window opens with its search box | pass | not run | not run | 2026-12-16 |
+| the image history window opens with its search box | F-HIST-02 | the image history window opens with its search box | pass | not run | not run | 2026-12-16 |
+| the open history job opens the window | F-HIST-01 | the OpenHistory job opens the history window | pass | not run | not run | 2026-12-16 |
+| the open image history job opens the window | F-HIST-02 | the OpenImageHistory job opens the image history window | pass | not run | not run | 2026-12-16 |
+| a history window opens at its saved size and place | F-HIST-10, S-HIST-01, S-HIST-02 | with Remember window state on a history window opens at the saved size and place, a place on no display is dropped and the size stays, and with it off the default 1300 x 700 is used | fail | not run | not run | 2026-12-16 |
+| a resized history window stores its size and opens at it again | F-HIST-10, S-HIST-02 | a resized image history window writes `ImageHistorySettings.WindowState.Size` to ApplicationConfig.json and opens at that size after it was closed | pass | not run | not run | 2026-12-16 |
+| nothing is stored while a history window does not remember | F-HIST-10, S-HIST-01 | with Remember window state off a resize writes no `WindowState` | pass | not run | not run | 2026-12-16 |
 
 ## host-impls  (Rust: apps/desktop/tests/e2e/host_impls.rs · card R9-14 · $TS: apps/desktop/e2e/host-impls.test.ts)
 
@@ -1024,12 +1024,12 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a second press inside the repeat limit is ignored | | | pass | not run | not run | 2026-12-14 |
+| a second press inside the repeat limit is ignored | | | pass | not run | not run | 2026-12-16 |
 | only failed hotkeys are listed in the one warning | | | not run | not run | not run | |
 | task before the bare file applies to it | | | not run | not run | not run | |
-| task uploads a bare file with the settings of the named workflow | | | pass | not run | not run | 2026-12-14 |
+| task uploads a bare file with the settings of the named workflow | | | pass | not run | not run | 2026-12-16 |
 | workflow runs the saved workflow with its own settings | | | not run | not run | not run | |
-| task before the bare file applies to it and a different case does not match | | | pass | not run | not run | 2026-12-14 |
+| task before the bare file applies to it and a different case does not match | | | pass | not run | not run | 2026-12-16 |
 
 ## idle-release  (Rust: apps/desktop/tests/e2e/idle_release.rs · card R5-16 · $TS: apps/desktop/e2e/idle-release.test.ts)
 
@@ -1104,15 +1104,15 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a bare file is uploaded by the first instance | | | pass | not run | not run | 2026-12-15 |
-| a bare url is downloaded and uploaded by the first instance | | | pass | not run | not run | 2026-12-15 |
-| a native message file that is no message is deleted and uploads nothing | | | pass | not run | not run | 2026-12-15 |
-| a native message shorten url sends the link to the shortener | | | pass | not run | not run | 2026-12-15 |
-| a native message upload image with a data url uploads the decoded picture | | | pass | not run | not run | 2026-12-15 |
-| a native message upload text uploads the text and deletes the message file | | | pass | not run | not run | 2026-12-15 |
-| a native message with an unknown action and text uploads the text | | | pass | not run | not run | 2026-12-15 |
-| image effect answered no adds nothing | | | pass | not run | not run | 2026-12-15 |
-| image effect asks before it adds the preset and then offers to enable the effects | | | pass | not run | not run | 2026-12-15 |
+| a bare file is uploaded by the first instance | | | pass | not run | not run | 2026-12-16 |
+| a bare url is downloaded and uploaded by the first instance | | | pass | not run | not run | 2026-12-16 |
+| a native message file that is no message is deleted and uploads nothing | | | pass | not run | not run | 2026-12-16 |
+| a native message shorten url sends the link to the shortener | | | pass | not run | not run | 2026-12-16 |
+| a native message upload image with a data url uploads the decoded picture | | | pass | not run | not run | 2026-12-16 |
+| a native message upload text uploads the text and deletes the message file | | | pass | not run | not run | 2026-12-16 |
+| a native message with an unknown action and text uploads the text | | | pass | not run | not run | 2026-12-16 |
+| image effect answered no adds nothing | | | pass | not run | not run | 2026-12-16 |
+| image effect asks before it adds the preset and then offers to enable the effects | | | pass | not run | not run | 2026-12-16 |
 
 ## interaction-dialogs  (Rust: apps/desktop/tests/e2e/interaction_dialogs.rs · card R5-16 · $TS: apps/desktop/e2e/interaction-dialogs.test.ts)
 
@@ -1127,14 +1127,14 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| every capture upload recording and tool job passes the capability check of this os | FS-04-01 FS-04-02 FS-04-03 | The jobs feature holds the capability table (`jobs.unsupported` says configured); on macOS the refused list is empty, on other systems no refused job is PrintScreen, FileUpload, ClipboardUpload or ShortenURL | pass | not run | not run | 2026-12-14 |
-| jobs status reports every job handled and none pending | FS-04-01 | Rust-only: `jobs.status` reports 81 handled, no job pending and none unhandled (what the five jobs that had no handler then do is checked by their `w3_mac_jobs` cases) | pass | not run | not run | 2026-12-14 |
+| every capture upload recording and tool job passes the capability check of this os | FS-04-01 FS-04-02 FS-04-03 | The jobs feature holds the capability table (`jobs.unsupported` says configured); on macOS the refused list is empty, on other systems no refused job is PrintScreen, FileUpload, ClipboardUpload or ShortenURL | pass | not run | not run | 2026-12-16 |
+| jobs status reports every job handled and none pending | FS-04-01 | Rust-only: `jobs.status` reports 81 handled, no job pending and none unhandled (what the five jobs that had no handler then do is checked by their `w3_mac_jobs` cases) | pass | not run | not run | 2026-12-16 |
 
 ## log-file  (Rust: apps/desktop/tests/e2e/log_file.rs · card R5-16 · $TS: apps/desktop/e2e/log-file.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the lines the app logs at start up reach the monthly file by themselves | F-APP-21 PS-18 | the lines the app logs at start-up reach the monthly file by themselves | pass | not run | not run | 2026-12-14 |
+| the lines the app logs at start up reach the monthly file by themselves | F-APP-21 PS-18 | the lines the app logs at start-up reach the monthly file by themselves | pass | not run | not run | 2026-12-16 |
 | the line of an uncaught exception is in the file while its window is still open | F-APP-21 PS-18 | Ignored: needs the error window and the panic hook of the app (not built yet) | not run | not run | not run | |
 
 ## login-launch  (Rust: apps/desktop/tests/e2e/login_launch.rs · card R5-16 · $TS: apps/desktop/e2e/login-launch.test.ts)
@@ -1165,12 +1165,12 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| an http error from the server is shown with its status | | | pass | not run | not run | 2026-12-14 |
-| download shows progress with the button disabled then the refusal reason | | | pass | not run | not run | 2026-12-14 |
-| manage languages lists every pack with its code size and state and the licence | | | pass | not run | not run | 2026-12-14 |
-| remove deletes the pack from the tessdata folder and brings download back | | | pass | not run | not run | 2026-12-14 |
-| the first ocr in a language the engine does not read downloads its pack and a corrupt pack is refused | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | OCR started in Hebrew (`he`): the `heb` pack request reaches the mock host, the reason is "The downloaded Hebrew language pack is corrupted and was discarded." and nothing is kept. Changed 2026-12-13: on macOS Vision reads English with no pack (ADR 0014, D5 `833be03d`), so the English first run no longer fails; the four manager cases now wait for the OCR window's Manage languages button instead of that error. Red check: with every language treated as needing no pack the case failed; with Remove deleting nothing the Remove case failed | pass | not run | not run | 2026-12-14 |
-| the ocr windows switch survives a restart | F-T-01 S-TOOL-10 S-SET-01 | fresh install: Single line is off; turned on it is saved as `DefaultTaskSettings.CaptureSettings.OCROptions.SingleLine` in `ApplicationConfig.json`; a second launch over that file shows it on | pass | pass | not run | 2026-12-14 |
+| an http error from the server is shown with its status | | | pass | not run | not run | 2026-12-16 |
+| download shows progress with the button disabled then the refusal reason | | | pass | not run | not run | 2026-12-16 |
+| manage languages lists every pack with its code size and state and the licence | | | pass | not run | not run | 2026-12-16 |
+| remove deletes the pack from the tessdata folder and brings download back | | | pass | not run | not run | 2026-12-16 |
+| the first ocr in a language the engine does not read downloads its pack and a corrupt pack is refused | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | OCR started in Hebrew (`he`): the `heb` pack request reaches the mock host, the reason is "The downloaded Hebrew language pack is corrupted and was discarded." and nothing is kept. Changed 2026-12-13: on macOS Vision reads English with no pack (ADR 0014, D5 `833be03d`), so the English first run no longer fails; the four manager cases now wait for the OCR window's Manage languages button instead of that error. Red check: with every language treated as needing no pack the case failed; with Remove deleting nothing the Remove case failed | pass | not run | not run | 2026-12-16 |
+| the ocr windows switch survives a restart | F-T-01 S-TOOL-10 S-SET-01 | fresh install: Single line is off; turned on it is saved as `DefaultTaskSettings.CaptureSettings.OCROptions.SingleLine` in `ApplicationConfig.json`; a second launch over that file shows it on | pass | pass | not run | 2026-12-16 |
 
 ## onboarding  (Rust: apps/desktop/tests/e2e/onboarding.rs · card R5-16 · $TS: apps/desktop/e2e/onboarding.test.ts)
 
@@ -1204,7 +1204,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| opens sized to a 1280 x 720 capture without decoding it on the main thread | F-ED-03, S-ED-01, PS-13 | Ignored: the editor window is not built yet: B-22 | pass | not run | not run | 2026-12-14 |
+| opens sized to a 1280 x 720 capture without decoding it on the main thread | F-ED-03, S-ED-01, PS-13 | Ignored: the editor window is not built yet: B-22 | pass | not run | not run | 2026-12-16 |
 
 ## pin-to-screen  (Rust: apps/desktop/tests/e2e/pin_to_screen.rs · card R6-07 · $TS: apps/desktop/e2e/pin-to-screen.test.ts)
 
@@ -1230,35 +1230,35 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a custom path is used when it is missing the secondary path takes over | F-PIPE-28, FS-06-06 | Custom path missing: the pipeline saves under the secondary path (B-16: the pipeline reads the folder from the application settings) | pass | not run | not run | 2026-12-14 |
-| a png above the limit is saved as jpeg one below it stays png | F-PIPE-27, FS-06-03 | auto JPEG over the size limit: a PNG above the limit is saved as JPEG, one below it stays PNG | pass | not run | not run | 2026-12-14 |
-| copies the folder of the saved file as text | F-PIPE-18, FS-06-01 | CopyFolderPathToClipboard copies the folder of the saved file as text | pass | not run | not run | 2026-12-14 |
-| copies the saved files full path as text | F-PIPE-17, FS-06-01 | CopyFilePathToClipboard copies the saved file's full path as text | pass | not run | not run | 2026-12-14 |
+| a custom path is used when it is missing the secondary path takes over | F-PIPE-28, FS-06-06 | Custom path missing: the pipeline saves under the secondary path (B-16: the pipeline reads the folder from the application settings) | pass | not run | not run | 2026-12-16 |
+| a png above the limit is saved as jpeg one below it stays png | F-PIPE-27, FS-06-03 | auto JPEG over the size limit: a PNG above the limit is saved as JPEG, one below it stays PNG | pass | not run | not run | 2026-12-16 |
+| copies the folder of the saved file as text | F-PIPE-18, FS-06-01 | CopyFolderPathToClipboard copies the folder of the saved file as text | pass | not run | not run | 2026-12-16 |
+| copies the saved files full path as text | F-PIPE-17, FS-06-01 | CopyFilePathToClipboard copies the saved file's full path as text | pass | not run | not run | 2026-12-16 |
 | h reads the chosen zone when use custom time zone is on and the local clock when it is off | F-PIPE-31, FS-06-11 | Ignored: the pipeline name pattern has no UseCustomTimeZone setting yet (the settings page only stores it) | not run | not run | not run | |
-| jpeg gif bmp and png are written with their own signature and extension | F-PIPE-26, FS-06-11 | encoding by image format: JPEG, GIF, BMP and PNG are written with their own signature and extension | pass | not run | not run | 2026-12-14 |
-| opens a pin window with the captured picture | F-PIPE-10, FS-06-01 | Ignored: the pin window is built by B-27 (pin to screen) | pass | not run | not run | 2026-12-14 |
+| jpeg gif bmp and png are written with their own signature and extension | F-PIPE-26, FS-06-11 | encoding by image format: JPEG, GIF, BMP and PNG are written with their own signature and extension | pass | not run | not run | 2026-12-16 |
+| opens a pin window with the captured picture | F-PIPE-10, FS-06-01 | Ignored: the pin window is built by B-27 (pin to screen) | pass | not run | not run | 2026-12-16 |
 | opens the ocr window for the capture | F-PIPE-22, FS-06-01 | Ignored: the OCR window is built by B-30 (tool windows) | not run | not run | not run | |
 | opens the qr code window scanning the saved picture | F-PIPE-21, FS-06-01 | Ignored: the QR code window is built by B-30 (tool windows) | not run | not run | not run | |
-| overwrite reuses the name unique name appends a number cancel skips the save but the task finishes | FS-06-04 | file exists: Overwrite reuses the name, UniqueName appends a number, Cancel skips the save but the task finishes | pass | not run | not run | 2026-12-14 |
-| puts the captured picture on the clipboard | F-PIPE-09, FS-06-01 | CopyImageToClipboard puts the captured picture on the clipboard | pass | not run | not run | 2026-12-14 |
-| puts the saved file not its pixels on the clipboard as a file reference | F-PIPE-16, FS-06-01 | CopyFileToClipboard puts the saved file (not its pixels) on the clipboard as a file reference | pass | not run | not run | 2026-12-14 |
-| reveals the saved file in the file manager | F-PIPE-19, FS-06-01 | ShowInExplorer reveals the saved file in the file manager | pass | not run | not run | 2026-12-14 |
+| overwrite reuses the name unique name appends a number cancel skips the save but the task finishes | FS-06-04 | file exists: Overwrite reuses the name, UniqueName appends a number, Cancel skips the save but the task finishes | pass | not run | not run | 2026-12-16 |
+| puts the captured picture on the clipboard | F-PIPE-09, FS-06-01 | CopyImageToClipboard puts the captured picture on the clipboard | pass | not run | not run | 2026-12-16 |
+| puts the saved file not its pixels on the clipboard as a file reference | F-PIPE-16, FS-06-01 | CopyFileToClipboard puts the saved file (not its pixels) on the clipboard as a file reference | pass | not run | not run | 2026-12-16 |
+| reveals the saved file in the file manager | F-PIPE-19, FS-06-01 | ShowInExplorer reveals the saved file in the file manager | pass | not run | not run | 2026-12-16 |
 | runs an active external program on the saved file | F-PIPE-15, FS-06-01 | Ignored: the tasks file job does not call `actions::run::run_all` yet, so PerformActions runs nothing (not B-17: the list editor is in settings-task-hotkey) | not run | not run | not run | |
 | saves the capture and opens the analyze image window | F-PIPE-20, FS-06-01 | Ignored: the Analyze image window is built by B-30 (tool windows) | not run | not run | not run | |
-| the sub folder pattern names the folder under the screenshots root | F-PIPE-28, FS-06-06 | `daily-%y` names the folder under the screenshots root (B-16) | pass | not run | not run | 2026-12-14 |
-| the thumbnail is a jpeg file | F-PIPE-30, FS-06-01 | thumbnails are JPEG 90: the thumbnail is a JPEG file | pass | not run | not run | 2026-12-14 |
-| with auto quality the jpeg quality is searched to fit the limit | F-PIPE-27, FS-06-03 | with auto quality the JPEG quality is searched to fit the limit | pass | not run | not run | 2026-12-14 |
-| with thumbnail check size a picture smaller than the thumbnail is not thumbnailed | F-PIPE-14, FS-06-01 | with ThumbnailCheckSize a picture smaller than the thumbnail is not thumbnailed | pass | not run | not run | 2026-12-14 |
-| writes a thumbnail next to the picture as a jpeg with the suffix on the name | F-PIPE-14, FS-06-01 | SaveThumbnailImageToFile writes a thumbnail next to the picture as a JPEG with the suffix on the name | pass | not run | not run | 2026-12-14 |
-| writes the capture to the screenshots folder under the name pattern | F-PIPE-03, F-PIPE-12, FS-06-01 | SaveImageToFile writes the capture to the screenshots folder under the name pattern | pass | not run | not run | 2026-12-14 |
+| the sub folder pattern names the folder under the screenshots root | F-PIPE-28, FS-06-06 | `daily-%y` names the folder under the screenshots root (B-16) | pass | not run | not run | 2026-12-16 |
+| the thumbnail is a jpeg file | F-PIPE-30, FS-06-01 | thumbnails are JPEG 90: the thumbnail is a JPEG file | pass | not run | not run | 2026-12-16 |
+| with auto quality the jpeg quality is searched to fit the limit | F-PIPE-27, FS-06-03 | with auto quality the JPEG quality is searched to fit the limit | pass | not run | not run | 2026-12-16 |
+| with thumbnail check size a picture smaller than the thumbnail is not thumbnailed | F-PIPE-14, FS-06-01 | with ThumbnailCheckSize a picture smaller than the thumbnail is not thumbnailed | pass | not run | not run | 2026-12-16 |
+| writes a thumbnail next to the picture as a jpeg with the suffix on the name | F-PIPE-14, FS-06-01 | SaveThumbnailImageToFile writes a thumbnail next to the picture as a JPEG with the suffix on the name | pass | not run | not run | 2026-12-16 |
+| writes the capture to the screenshots folder under the name pattern | F-PIPE-03, F-PIPE-12, FS-06-01 | SaveImageToFile writes the capture to the screenshots folder under the name pattern | pass | not run | not run | 2026-12-16 |
 | writes the picture to the path chosen in the save dialog cancelling writes nothing | F-PIPE-13, FS-06-01 | Ignored: the dialogs fake cannot be answered over the control channel yet: B-14 follow-up (platform.fake.dialogs) | not run | not run | not run | |
-| a workflow with its own image format saves in that format and the default run does not | F-PIPE-26, FS-06-11 | a PrintScreen job whose workflow owns its image settings (JPEG) saves a .jpg with the JPEG signature, and an ordinary run saves a .png (ADR 0023) | pass | not run | not run | 2026-12-14 |
-| a workflow with its own screenshots folder saves there and the default run does not | F-PIPE-28, FS-06-06 | a PrintScreen job whose workflow overrides the screenshots folder saves its PNG into that folder (the whole folder, not below the root); an ordinary run saves under the screenshots root and leaves the workflow's folder uncreated (`TaskHelpers.GetScreenshotsFolder`) | pass | not run | not run | 2026-12-14 |
-| the image format set in the settings document decides the saved file | F-PIPE-26 | JPEG then GIF chosen through settings.set are saved with their own extension and signature | pass | not run | not run | 2026-12-14 |
-| a relative screenshots folder starts at the application folder | | | pass | not run | not run | 2026-12-14 |
-| a screenshots folder with a variable is expanded to the documents folder | | | pass | not run | not run | 2026-12-14 |
-| a custom path with a variable is expanded and used when its folder exists | | | pass | not run | not run | 2026-12-14 |
-| a workflow folder with a variable is expanded before the capture is saved | | | pass | not run | not run | 2026-12-14 |
+| a workflow with its own image format saves in that format and the default run does not | F-PIPE-26, FS-06-11 | a PrintScreen job whose workflow owns its image settings (JPEG) saves a .jpg with the JPEG signature, and an ordinary run saves a .png (ADR 0023) | pass | not run | not run | 2026-12-16 |
+| a workflow with its own screenshots folder saves there and the default run does not | F-PIPE-28, FS-06-06 | a PrintScreen job whose workflow overrides the screenshots folder saves its PNG into that folder (the whole folder, not below the root); an ordinary run saves under the screenshots root and leaves the workflow's folder uncreated (`TaskHelpers.GetScreenshotsFolder`) | pass | not run | not run | 2026-12-16 |
+| the image format set in the settings document decides the saved file | F-PIPE-26 | JPEG then GIF chosen through settings.set are saved with their own extension and signature | pass | not run | not run | 2026-12-16 |
+| a relative screenshots folder starts at the application folder | | | pass | not run | not run | 2026-12-16 |
+| a screenshots folder with a variable is expanded to the documents folder | | | pass | not run | not run | 2026-12-16 |
+| a custom path with a variable is expanded and used when its folder exists | | | pass | not run | not run | 2026-12-16 |
+| a workflow folder with a variable is expanded before the capture is saved | | | pass | not run | not run | 2026-12-16 |
 
 ## pipeline-dialogs  (Rust: apps/desktop/tests/e2e/pipeline_dialogs.rs · card R5-19 · $TS: apps/desktop/e2e/pipeline-dialogs.test.ts)
 
@@ -1305,15 +1305,15 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| every file below the folder is uploaded on its own without a zip | F-UP-02, FS-08-08 | `$TS` :139. Every file below a folder is uploaded on its own, without a zip. Was red in C5, fixed since: `FileUpload` on a folder did not walk it (the path went as one file; `FolderUpload` walks), 0 uploads, expected a.txt, b.txt, c.txt | pass | not run | not run | 2026-12-14 |
-| every upload entry refuses with the message and nothing reaches the host | F-UP-39, F-UP-40, FS-08-12 | `$TS` :194. With `DisableUpload` every upload entry refuses with the message and nothing reaches the host. Was red in C5, fixed since: the document's `DisableUpload` was not followed (only `tasks.configure_upload` set it), so 3 uploads reached the host, expected 0 | pass | not run | not run | 2026-12-14 |
-| file upload use name pattern renames the upload process images during file upload runs the image pipeline | F-UP-06, FS-08-09 | `$TS` :153. `FileUploadUseNamePattern` renames the upload; `ProcessImagesDuringFileUpload` runs the image pipeline. Was red in C5, fixed since: `ProcessImagesDuringFileUpload` was read by no production code (it existed only in the config schema and workflow defs), so the picture was not saved as a capture first (saved: none, expected `shot.png`) | pass | not run | not run | 2026-12-14 |
-| never more uploads at once than upload limit the next starts as one ends | F-TASK-02, F-TASK-03, FS-07-01 | `$TS` :97. Never more uploads at once than `UploadLimit`; the next starts as one ends. Was red in C5, fixed since: the document's `UploadLimit` was not followed (only `tasks.configure_upload` set it): 4 uploads ran at once, expected 1 | pass | not run | not run | 2026-12-14 |
-| off the clipboard picture is only uploaded on it runs the after capture tasks first | F-UP-08, FS-08-02 | `$TS` :178. Off: the clipboard picture is only uploaded; on: it runs the after-capture tasks first. Was red in C5, fixed since: `ProcessImagesDuringClipboardUpload` was read by no production code, so with it on the picture was not saved first (saved: none, expected `shot.png`) | pass | not run | not run | 2026-12-14 |
-| stop uploads ends a running upload as stopped and keeps the file | F-TASK-06, FS-07-02 | `$TS` :122. The `StopUploads` job ends a held upload as stopped (`cancelled`) and keeps the file. Passes. Red proofs: expected the file gone fails; production mutation (`tasks.stop_all` a no-op) fails (`completed` instead of `cancelled`) | pass | not run | not run | 2026-12-14 |
-| the file is deleted after a successful upload and kept when the upload fails | F-PIPE-24, F-PIPE-25, F-PIPE-32, FS-06-07 | `$TS` :80. With `DeleteFile` after the upload the host has the picture and the local copy is gone; on an HTTP 500 the capture is kept and the task fails. Passes. Red proofs: expected 2 uploads fails; production mutation (the delete effect of features/domain/tasks/src/pipeline/complete.rs:240-249 skipped) fails | pass | not run | not run | 2026-12-14 |
+| every file below the folder is uploaded on its own without a zip | F-UP-02, FS-08-08 | `$TS` :139. Every file below a folder is uploaded on its own, without a zip. Was red in C5, fixed since: `FileUpload` on a folder did not walk it (the path went as one file; `FolderUpload` walks), 0 uploads, expected a.txt, b.txt, c.txt | pass | not run | not run | 2026-12-16 |
+| every upload entry refuses with the message and nothing reaches the host | F-UP-39, F-UP-40, FS-08-12 | `$TS` :194. With `DisableUpload` every upload entry refuses with the message and nothing reaches the host. Was red in C5, fixed since: the document's `DisableUpload` was not followed (only `tasks.configure_upload` set it), so 3 uploads reached the host, expected 0 | pass | not run | not run | 2026-12-16 |
+| file upload use name pattern renames the upload process images during file upload runs the image pipeline | F-UP-06, FS-08-09 | `$TS` :153. `FileUploadUseNamePattern` renames the upload; `ProcessImagesDuringFileUpload` runs the image pipeline. Was red in C5, fixed since: `ProcessImagesDuringFileUpload` was read by no production code (it existed only in the config schema and workflow defs), so the picture was not saved as a capture first (saved: none, expected `shot.png`) | pass | not run | not run | 2026-12-16 |
+| never more uploads at once than upload limit the next starts as one ends | F-TASK-02, F-TASK-03, FS-07-01 | `$TS` :97. Never more uploads at once than `UploadLimit`; the next starts as one ends. Was red in C5, fixed since: the document's `UploadLimit` was not followed (only `tasks.configure_upload` set it): 4 uploads ran at once, expected 1 | pass | not run | not run | 2026-12-16 |
+| off the clipboard picture is only uploaded on it runs the after capture tasks first | F-UP-08, FS-08-02 | `$TS` :178. Off: the clipboard picture is only uploaded; on: it runs the after-capture tasks first. Was red in C5, fixed since: `ProcessImagesDuringClipboardUpload` was read by no production code, so with it on the picture was not saved first (saved: none, expected `shot.png`) | pass | not run | not run | 2026-12-16 |
+| stop uploads ends a running upload as stopped and keeps the file | F-TASK-06, FS-07-02 | `$TS` :122. The `StopUploads` job ends a held upload as stopped (`cancelled`) and keeps the file. Passes. Red proofs: expected the file gone fails; production mutation (`tasks.stop_all` a no-op) fails (`completed` instead of `cancelled`) | pass | not run | not run | 2026-12-16 |
+| the file is deleted after a successful upload and kept when the upload fails | F-PIPE-24, F-PIPE-25, F-PIPE-32, FS-06-07 | `$TS` :80. With `DeleteFile` after the upload the host has the picture and the local copy is gone; on an HTTP 500 the capture is kept and the task fails. Passes. Red proofs: expected 2 uploads fails; production mutation (the delete effect of features/domain/tasks/src/pipeline/complete.rs:240-249 skipped) fails | pass | not run | not run | 2026-12-16 |
 | the output file replaces the captured file as the one that is uploaded | FS-06-08 | Ignored: `$TS` :215. `PerformActions` is not wired into the running pipeline (`PipelineHooks::run_actions` is the unavailable default of features/domain/tasks/src/pipeline/store.rs:44 and `PinHooks` of image_host.rs:56 does not override it): B-16. The upload half runs against the mock host | not run | not run | not run | |
-| the capture is named by the name format pattern of the document | | Rust-only. `DefaultTaskSettings.UploadSettings.NameFormatPattern` names the capture (`$TS` sets `nameFormatPattern: "shot"` in `beforeEach` and every case reads `shot.png`). Was red in C5, fixed since: `runtime_settings::frame_hook` handed the pipeline only the save folder and the completion settings, so the capture kept the default name | pass | not run | not run | 2026-12-14 |
+| the capture is named by the name format pattern of the document | | Rust-only. `DefaultTaskSettings.UploadSettings.NameFormatPattern` names the capture (`$TS` sets `nameFormatPattern: "shot"` in `beforeEach` and every case reads `shot.png`). Was red in C5, fixed since: `runtime_settings::frame_hook` handed the pipeline only the save folder and the completion settings, so the capture kept the default name | pass | not run | not run | 2026-12-16 |
 
 ## recorder-setup  (Rust: apps/desktop/tests/e2e/recorder_setup.rs · card R8-09 · $TS: apps/desktop/e2e/recorder-setup.test.ts)
 
@@ -1359,11 +1359,11 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a manual proxy entered in the settings is used by the next upload none goes direct again | FS-01-10 F-APP-14 | `$TS` runtime-settings.test.ts:111. A manual proxy typed in the settings (Manual, host, port) is saved and used by the next upload; None goes direct again (a recording forward proxy sees the mock host's request, then nothing). Was red in C5, fixed since: the settings were saved but no upload used them, the proxy saw no request (`HttpConfig.proxy_url` had no producer from `ProxySettings`) | pass | not run | not run | 2026-12-14 |
+| a manual proxy entered in the settings is used by the next upload none goes direct again | FS-01-10 F-APP-14 | `$TS` runtime-settings.test.ts:111. A manual proxy typed in the settings (Manual, host, port) is saved and used by the next upload; None goes direct again (a recording forward proxy sees the mock host's request, then nothing). Was red in C5, fixed since: the settings were saved but no upload used them, the proxy saw no request (`HttpConfig.proxy_url` had no producer from `ProxySettings`) | pass | not run | not run | 2026-12-16 |
 | a new tray left click action runs on the next click | FS-01-10 | Ignored: the control channel has no tray icon click: B-10 (tray and menus E2E) | not run | not run | not run | |
 | disable hotkeys unregisters the workflow hotkeys and re enabling registers them again | FS-01-10 F-APP-14 | Ignored: the app does not re-register hotkeys after a DisableHotkeys edit (the saved flag changes, the registered set does not): B-9 (the `DisableHotkeys` job itself is handled since plan step B3 and toggles the registered set, but nothing writes its result to ApplicationConfig or applies an edited flag at run time) | not run | not run | not run | |
 | show tray icon off hides the tray icon at once on brings it back | FS-01-10 S-SET-01 | Ignored: the control channel cannot tell whether the tray icon is shown: B-10 (tray and menus E2E) | not run | not run | not run | |
-| a manual proxy with credentials sends basic proxy authorization and keeps the password out of state and files | FS-01-10 F-APP-14 | Manual proxy with a user name and a password that hold `:`, `@` and `%` (`pa:ss@wo%41:rd`): a request to the mock host reaches the proxy with `Proxy-Authorization: Basic cHJveHktdXNlcjpwYTpzc0B3byU0MTpyZA==` (the base64 of `proxy-user:pa:ss@wo%41:rd`); the password (raw, percent-escaped and base64) is absent from `state.inspect` and from every saved JSON file of the personal folder; an empty user name sends no `Proxy-Authorization`. Red check: with the userinfo escaping disabled the header was `Basic cHJveHktdXNlcjpwYTpzc0B3b0E6cmQ=` and the case failed | pass | not run | not run | 2026-12-14 |
+| a manual proxy with credentials sends basic proxy authorization and keeps the password out of state and files | FS-01-10 F-APP-14 | Manual proxy with a user name and a password that hold `:`, `@` and `%` (`pa:ss@wo%41:rd`): a request to the mock host reaches the proxy with `Proxy-Authorization: Basic cHJveHktdXNlcjpwYTpzc0B3byU0MTpyZA==` (the base64 of `proxy-user:pa:ss@wo%41:rd`); the password (raw, percent-escaped and base64) is absent from `state.inspect` and from every saved JSON file of the personal folder; an empty user name sends no `Proxy-Authorization`. Red check: with the userinfo escaping disabled the header was `Basic cHJveHktdXNlcjpwYTpzc0B3b0E6cmQ=` and the case failed | pass | not run | not run | 2026-12-16 |
 
 ## settings-appearance  (Rust: apps/desktop/tests/e2e/settings_appearance.rs · card R5-21 · $TS: apps/desktop/e2e/settings-appearance.test.ts)
 
@@ -1431,18 +1431,18 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| fs 02 08 f set 01 f set 08 f hk 07 checkprereleaseupdates becomes updatechannel prerelease fs 02 11 hotkeyrepeatlimit 50 loads as 200 the save stamps the version | FS-02-08 F-SET-01 F-SET-08 F-HK-07 | CheckPreReleaseUpdates becomes UpdateChannel PreRelease; [FS-02-11] HotkeyRepeatLimit 50 loads as 200; the save stamps the version | pass | not run | not run | 2026-12-14 |
-| fs 02 09 no migration updatechannel stays release fs 02 11 the repeat limit floor still applies | FS-02-09 | no migration: UpdateChannel stays Release; [FS-02-11] the repeat limit floor still applies | pass | not run | not run | 2026-12-14 |
-| fs 02 13 path and device values written by windows survive the load save cycle untouched | FS-02-13 | path and device values written by Windows survive the load → save cycle untouched | pass | not run | not run | 2026-12-14 |
-| fs 02 02 the wrong typed playsoundaftercapture falls back to its default alone fs 02 14 unknown values are written back | FS-02-02 | the wrong-typed PlaySoundAfterCapture falls back to its default alone; [FS-02-14] unknown values are written back | pass | not run | not run | 2026-12-14 |
+| fs 02 08 f set 01 f set 08 f hk 07 checkprereleaseupdates becomes updatechannel prerelease fs 02 11 hotkeyrepeatlimit 50 loads as 200 the save stamps the version | FS-02-08 F-SET-01 F-SET-08 F-HK-07 | CheckPreReleaseUpdates becomes UpdateChannel PreRelease; [FS-02-11] HotkeyRepeatLimit 50 loads as 200; the save stamps the version | pass | not run | not run | 2026-12-16 |
+| fs 02 09 no migration updatechannel stays release fs 02 11 the repeat limit floor still applies | FS-02-09 | no migration: UpdateChannel stays Release; [FS-02-11] the repeat limit floor still applies | pass | not run | not run | 2026-12-16 |
+| fs 02 13 path and device values written by windows survive the load save cycle untouched | FS-02-13 | path and device values written by Windows survive the load → save cycle untouched | pass | not run | not run | 2026-12-16 |
+| fs 02 02 the wrong typed playsoundaftercapture falls back to its default alone fs 02 14 unknown values are written back | FS-02-02 | the wrong-typed PlaySoundAfterCapture falls back to its default alone; [FS-02-14] unknown values are written back | pass | not run | not run | 2026-12-16 |
 | fs 02 12 the plaintext proxy password leaves the json for the secret store and is still in use | FS-02-12 | Ignored: needs a secret-store read hook: B-19 follow-up (control hook `platform.fake.secrets`) | not run | not run | not run | |
 | fs 02 05 f set 03 usemachinespecificuploadersconfig uploadersconfig machine json is created from the shared file | FS-02-05 F-SET-03 | Ignored: needs the machine name of the e2e platform: B-29 | not run | not run | not run | |
 | fs 02 10 f set 04 f set 02 the custom hotkeys folder is loaded and saved fs 02 04 a default using section is written as null | FS-02-10 F-SET-04 F-SET-02 | Ignored: needs the hotkey settings document written by the app: B-17 | not run | not run | not run | |
 | fs 02 03 f set 10 f set 11 saves go through a temp file and keep a per save backup and one weekly backup | FS-02-03 F-SET-10 F-SET-11 | Ignored: needs the backup naming of the settings store checked end to end: B-16 follow-up | not run | not run | not run | |
 | fs 02 06 f set 15 export writes the archive after a change import restores the exported file keeps the old one and asks for a restart | FS-02-06 F-SET-15 | Ignored: needs a native file dialog answer hook (R5-13 gap): B-19 follow-up | not run | not run | not run | |
-| fs 02 01 f set 06 a corrupt file falls back to temp then the per save backup then the newest weekly backup then defaults | FS-02-01 F-SET-06 | a corrupt file falls back to .temp, then the per-save backup, then the newest weekly backup, then defaults | pass | not run | not run | 2026-12-14 |
+| fs 02 01 f set 06 a corrupt file falls back to temp then the per save backup then the newest weekly backup then defaults | FS-02-01 F-SET-06 | a corrupt file falls back to .temp, then the per-save backup, then the newest weekly backup, then defaults | pass | not run | not run | 2026-12-16 |
 | fs 02 07 f set 17 the temp folder is deleted and only the newest n backups and logs are kept | FS-02-07 F-SET-17 | Ignored: needs the start-up cleanup run on the seeded folder: B-16 follow-up | not run | not run | not run | |
-| f set 16 reset settings deletes the files and loads the defaults | F-SET-16 | Reset settings deletes the files and loads the defaults | pass | not run | not run | 2026-12-14 |
+| f set 16 reset settings deletes the files and loads the defaults | F-SET-16 | Reset settings deletes the files and loads the defaults | pass | not run | not run | 2026-12-16 |
 
 ## settings-secrets  (Rust: apps/desktop/tests/e2e/settings_secrets.rs · card R5-16 · $TS: apps/desktop/e2e/settings-secrets.test.ts)
 
@@ -1492,9 +1492,9 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| add a workflow pick its job and record a hotkey | | | pass | not run | not run | 2026-12-14 |
-| lists the default workflows with statuses and the toolbar state | | | pass | not run | not run | 2026-12-14 |
-| reset asks for confirmation and restores the default list | | | pass | not run | not run | 2026-12-14 |
+| add a workflow pick its job and record a hotkey | | | pass | not run | not run | 2026-12-16 |
+| lists the default workflows with statuses and the toolbar state | | | pass | not run | not run | 2026-12-16 |
+| reset asks for confirmation and restores the default list | | | pass | not run | not run | 2026-12-16 |
 
 ## shell-app-windows  (Rust: apps/desktop/tests/e2e/shell_app_windows.rs · card R5-20 · $TS: apps/desktop/e2e/shell-app-windows.test.ts)
 
@@ -1602,7 +1602,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| starts with an empty personal folder and shows the main window | F-APP-01 FS-01-01 | launch: starts with an empty personal folder and shows the main window (tray menu and default hotkeys: B-18) | pass | not run | not run | 2026-12-14 |
+| starts with an empty personal folder and shows the main window | F-APP-01 FS-01-01 | launch: starts with an empty personal folder and shows the main window (tray menu and default hotkeys: B-18) | pass | not run | not run | 2026-12-16 |
 | printscreen on one display saves the exact pixels of the fixture | F-CAP-01 FS-05-01 | Ignored: needs the display fake (SHAREX_E2E_FAKE_CAPTURE, R5-13) and the capture pipeline | not run | not run | not run | |
 | two displays with different scale factors are stitched into one virtual screen | F-CAP-01 FS-05-01 | Ignored: needs the display fake (SHAREX_E2E_FAKE_CAPTURE, R5-13) and the capture pipeline | not run | not run | not run | |
 | a drag on the overlay saves exactly the selected rectangle and the rectangle is remembered | F-RGN-02 FS-05-03 | Ignored: needs the region overlay (B-24) and the display fake | not run | not run | not run | |
@@ -1641,17 +1641,17 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| f task 04 a completed upload is appended to the history with its link | F-TASK-04, FS-07-03 | a completed upload is appended to the history with its link | pass | not run | not run | 2026-12-14 |
-| f task 04 history save tasks off keeps the task out of the history | F-TASK-04 | HistorySaveTasks off keeps the task out of the history | pass | not run | not run | 2026-12-14 |
-| f task 04 history check url skips a task that has no link | F-TASK-04 | HistoryCheckURL skips a task that has no link | pass | not run | not run | 2026-12-14 |
-| fs 07 03 a failed upload shows an error toast with the first error and plays the error sound | FS-07-03, F-TASK-10 | a failed upload shows an error toast with the first error and plays the error sound | pass | not run | not run | 2026-12-14 |
-| f task 05 recent tasks max count caps the list newest first by default | F-TASK-05 | RecentTasksMaxCount caps the list, newest first by default | pass | not run | not run | 2026-12-14 |
-| fs 16 07 recent tasks tray menu most recent first off lists the oldest first | FS-16-07 | RecentTasksTrayMenuMostRecentFirst off lists the oldest first | pass | not run | not run | 2026-12-14 |
-| fs 16 07 recent tasks save decides whether the list is kept in application config | FS-16-07, F-TASK-05 | RecentTasksSave decides whether the list is kept in ApplicationConfig.json | pass | not run | not run | 2026-12-14 |
-| f task 08 the settings are saved once after a task only when save settings after task completed is on | F-TASK-08, FS-07-05 | the settings are saved once after a task, and only when SaveSettingsAfterTaskCompleted is on | pass | not run | not run | 2026-12-14 |
-| f task 10 the task completed sound plays after an upload and play sound after upload off silences it | F-TASK-10, FS-07-08 | the task-completed sound plays after an upload, and PlaySoundAfterUpload off silences it | pass | not run | not run | 2026-12-14 |
-| f task 10 a custom file replaces the built in sound | F-TASK-10 | a custom file replaces the built-in sound | pass | not run | not run | 2026-12-14 |
-| fs 07 08 the error sound is gated by play sound after upload | FS-07-08 | the error sound is gated by PlaySoundAfterUpload | pass | not run | not run | 2026-12-14 |
+| f task 04 a completed upload is appended to the history with its link | F-TASK-04, FS-07-03 | a completed upload is appended to the history with its link | pass | not run | not run | 2026-12-16 |
+| f task 04 history save tasks off keeps the task out of the history | F-TASK-04 | HistorySaveTasks off keeps the task out of the history | pass | not run | not run | 2026-12-16 |
+| f task 04 history check url skips a task that has no link | F-TASK-04 | HistoryCheckURL skips a task that has no link | pass | not run | not run | 2026-12-16 |
+| fs 07 03 a failed upload shows an error toast with the first error and plays the error sound | FS-07-03, F-TASK-10 | a failed upload shows an error toast with the first error and plays the error sound | pass | not run | not run | 2026-12-16 |
+| f task 05 recent tasks max count caps the list newest first by default | F-TASK-05 | RecentTasksMaxCount caps the list, newest first by default | pass | not run | not run | 2026-12-16 |
+| fs 16 07 recent tasks tray menu most recent first off lists the oldest first | FS-16-07 | RecentTasksTrayMenuMostRecentFirst off lists the oldest first | pass | not run | not run | 2026-12-16 |
+| fs 16 07 recent tasks save decides whether the list is kept in application config | FS-16-07, F-TASK-05 | RecentTasksSave decides whether the list is kept in ApplicationConfig.json | pass | not run | not run | 2026-12-16 |
+| f task 08 the settings are saved once after a task only when save settings after task completed is on | F-TASK-08, FS-07-05 | the settings are saved once after a task, and only when SaveSettingsAfterTaskCompleted is on | pass | not run | not run | 2026-12-16 |
+| f task 10 the task completed sound plays after an upload and play sound after upload off silences it | F-TASK-10, FS-07-08 | the task-completed sound plays after an upload, and PlaySoundAfterUpload off silences it | pass | not run | not run | 2026-12-16 |
+| f task 10 a custom file replaces the built in sound | F-TASK-10 | a custom file replaces the built-in sound | pass | not run | not run | 2026-12-16 |
+| fs 07 08 the error sound is gated by play sound after upload | FS-07-08 | the error sound is gated by PlaySoundAfterUpload | pass | not run | not run | 2026-12-16 |
 
 ## task-drop-remove  (Rust: apps/desktop/tests/e2e/task_drop_remove.rs · card R5-19 · $TS: apps/desktop/e2e/task-drop-remove.test.ts)
 
@@ -1679,26 +1679,26 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| f task 07 the toast text is balloon tip content format applied to the result | F-TASK-07, FS-07-09 | the toast text is BalloonTipContentFormat applied to the result | pass | not run | not run | 2026-12-15 |
-| f task 11 an informational tip is a toast with the default title | F-TASK-11 | an informational tip is a toast with the default title | pass | not run | not run | 2026-12-15 |
-| f task 13 close notification closes the toast | F-TASK-13, FS-16-01 | CloseNotification closes the toast | pass | not run | not run | 2026-12-15 |
-| f task 14 annotate image opens the file in the editor | F-TASK-14, FS-16-01 | AnnotateImage opens the file in the editor | pass | not run | not run | 2026-12-15 |
-| f task 15 copy image to clipboard puts the picture on the clipboard | F-TASK-15, FS-16-01 | CopyImageToClipboard puts the picture on the clipboard | pass | not run | not run | 2026-12-15 |
-| f task 16 copy file puts the file on the clipboard | F-TASK-16, FS-16-01 | CopyFile puts the file on the clipboard | pass | not run | not run | 2026-12-15 |
-| f task 17 copy file path copies the path as text | F-TASK-17, FS-16-01 | CopyFilePath copies the path as text | pass | not run | not run | 2026-12-15 |
-| f task 18 copy url copies the link | F-TASK-18, FS-16-01 | CopyUrl copies the link | pass | not run | not run | 2026-12-15 |
-| f task 19 open file opens the file with the system | F-TASK-19, FS-16-01 | OpenFile opens the file with the system | pass | not run | not run | 2026-12-15 |
-| f task 20 open folder reveals the file in its folder | F-TASK-20, FS-16-01 | OpenFolder reveals the file in its folder | pass | not run | not run | 2026-12-15 |
-| f task 21 open url opens the link in the browser | F-TASK-21, FS-16-01 | OpenUrl opens the link in the browser | pass | not run | not run | 2026-12-15 |
-| f task 22 upload queues a new upload task for the file | F-TASK-22, FS-16-01 | Upload queues a new upload task for the file | pass | not run | not run | 2026-12-15 |
-| f task 23 pin to screen opens a pin window with the picture | F-TASK-23, FS-16-01 | PinToScreen opens a pin window with the picture | pass | not run | not run | 2026-12-15 |
-| f task 24 delete file asks first and sends the file to the trash when confirmed | F-TASK-24, FS-16-01 | DeleteFile asks first (the confirmation dialog); Yes moves the file into the user's `~/.Trash` under its own unique name (original: `FileHelpers.DeleteFile(path, true)` = Recycle Bin; `$TS` deleted for good, not followed); the test removes only that Trash entry. FAIL until `FileSystem::trash` is built: the file is deleted for good (gone from its place, no Trash entry) | pass | not run | not run | 2026-12-15 |
-| fs 16 02 a second toast replaces the first and its buttons show on hover | FS-16-02, F-TASK-12 | a second toast replaces the first and its buttons show on hover | pass | not run | not run | 2026-12-15 |
-| fs 16 03 a text only tip offers only close | FS-16-03, F-TASK-12 | a text-only tip offers no file buttons | pass | not run | not run | 2026-12-15 |
-| fs 16 03 a non image file offers no image actions | FS-16-03, F-TASK-12 | a non-image file offers no image actions | pass | not run | not run | 2026-12-15 |
-| fs 16 04 the default buttons fit inside the toast window | FS-16-03, F-TASK-12 | the four default buttons are all inside the 320 px toast window (they share its width), so each one can be pressed | pass | not run | not run | 2026-12-15 |
-| fs 16 01 toast window auto hide closes the toast when a new capture starts | FS-16-01 | ToastWindowAutoHide closes the toast when a new capture starts | pass | not run | not run | 2026-12-15 |
-| f task 24 no keeps the file | F-TASK-24, FS-16-01 | DeleteFile asks first and No keeps the file | pass | not run | not run | 2026-12-15 |
+| f task 07 the toast text is balloon tip content format applied to the result | F-TASK-07, FS-07-09 | the toast text is BalloonTipContentFormat applied to the result | pass | not run | not run | 2026-12-16 |
+| f task 11 an informational tip is a toast with the default title | F-TASK-11 | an informational tip is a toast with the default title | pass | not run | not run | 2026-12-16 |
+| f task 13 close notification closes the toast | F-TASK-13, FS-16-01 | CloseNotification closes the toast | pass | not run | not run | 2026-12-16 |
+| f task 14 annotate image opens the file in the editor | F-TASK-14, FS-16-01 | AnnotateImage opens the file in the editor | pass | not run | not run | 2026-12-16 |
+| f task 15 copy image to clipboard puts the picture on the clipboard | F-TASK-15, FS-16-01 | CopyImageToClipboard puts the picture on the clipboard | pass | not run | not run | 2026-12-16 |
+| f task 16 copy file puts the file on the clipboard | F-TASK-16, FS-16-01 | CopyFile puts the file on the clipboard | pass | not run | not run | 2026-12-16 |
+| f task 17 copy file path copies the path as text | F-TASK-17, FS-16-01 | CopyFilePath copies the path as text | pass | not run | not run | 2026-12-16 |
+| f task 18 copy url copies the link | F-TASK-18, FS-16-01 | CopyUrl copies the link | pass | not run | not run | 2026-12-16 |
+| f task 19 open file opens the file with the system | F-TASK-19, FS-16-01 | OpenFile opens the file with the system | pass | not run | not run | 2026-12-16 |
+| f task 20 open folder reveals the file in its folder | F-TASK-20, FS-16-01 | OpenFolder reveals the file in its folder | pass | not run | not run | 2026-12-16 |
+| f task 21 open url opens the link in the browser | F-TASK-21, FS-16-01 | OpenUrl opens the link in the browser | pass | not run | not run | 2026-12-16 |
+| f task 22 upload queues a new upload task for the file | F-TASK-22, FS-16-01 | Upload queues a new upload task for the file | pass | not run | not run | 2026-12-16 |
+| f task 23 pin to screen opens a pin window with the picture | F-TASK-23, FS-16-01 | PinToScreen opens a pin window with the picture | pass | not run | not run | 2026-12-16 |
+| f task 24 delete file asks first and sends the file to the trash when confirmed | F-TASK-24, FS-16-01 | DeleteFile asks first (the confirmation dialog); Yes moves the file into the user's `~/.Trash` under its own unique name (original: `FileHelpers.DeleteFile(path, true)` = Recycle Bin; `$TS` deleted for good, not followed); the test removes only that Trash entry. FAIL until `FileSystem::trash` is built: the file is deleted for good (gone from its place, no Trash entry) | pass | not run | not run | 2026-12-16 |
+| fs 16 02 a second toast replaces the first and its buttons show on hover | FS-16-02, F-TASK-12 | a second toast replaces the first and its buttons show on hover | pass | not run | not run | 2026-12-16 |
+| fs 16 03 a text only tip offers only close | FS-16-03, F-TASK-12 | a text-only tip offers no file buttons | pass | not run | not run | 2026-12-16 |
+| fs 16 03 a non image file offers no image actions | FS-16-03, F-TASK-12 | a non-image file offers no image actions | pass | not run | not run | 2026-12-16 |
+| fs 16 04 the default buttons fit inside the toast window | FS-16-03, F-TASK-12 | the four default buttons are all inside the 320 px toast window (they share its width), so each one can be pressed | pass | not run | not run | 2026-12-16 |
+| fs 16 01 toast window auto hide closes the toast when a new capture starts | FS-16-01 | ToastWindowAutoHide closes the toast when a new capture starts | pass | not run | not run | 2026-12-16 |
+| f task 24 no keeps the file | F-TASK-24, FS-16-01 | DeleteFile asks first and No keeps the file | pass | not run | not run | 2026-12-16 |
 
 ## tool-windows  (Rust: apps/desktop/tests/e2e/tool_windows.rs · card R9-13 · $TS: apps/desktop/e2e/tool-windows.test.ts)
 
@@ -1746,50 +1746,50 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| copy url to clipboard copies the uploaded link | F-UP-34 FS-08-07 | `$TS` `upload-after-flags` :47. After-upload flag `CopyURLToClipboard` (`DefaultTaskSettings.AfterUploadJob`), one capture to the mock host: the clipboard holds `<host>/i/shot.png`. Was red until fixed: the clipboard was empty because the document's `AfterUploadJob` never reached the upload step (`follow_settings` followed only the image, text and file destinations). | pass | not run | not run | 2026-12-14 |
-| a workflow with its own after upload tasks runs them and the default run does not | F-UP-34 FS-08-07 | FR-21 (ADR 0023): a `PrintScreen` job whose workflow owns its after-upload job (`UseDefaultAfterUploadJob` false, `CopyURLToClipboard`) copies the uploaded link; the same job without a workflow of its own leaves the clipboard alone | pass | not run | not run | 2026-12-14 |
-| use url shortener sends the link to the shortener and copies the short link | F-UP-32 FS-08-07 | `$TS` :54. `UseURLShortener, CopyURLToClipboard`: the clipboard holds `<host>/s/1` and the shortener's body holds the uploaded link. Was red until fixed: empty clipboard, `AfterUploadJob` and `URLShortenerDestination` of the document were not followed. | pass | not run | not run | 2026-12-14 |
-| share url opens the sharing page with the link and after shortening with the short link | F-UP-33 FS-08-07 | `$TS` :64. `ShareURL` opens the Facebook sharer page whose decoded address holds the uploaded link; `UseURLShortener, ShareURL` holds the short link. Was red until fixed: no page opened, same cause. | pass | not run | not run | 2026-12-14 |
-| open url opens the uploaded link in the browser | F-UP-35 FS-08-07 | `$TS` :76. `OpenURL`: the launcher fake got the uploaded link. Was red until fixed: the launcher got nothing, same cause. | pass | not run | not run | 2026-12-14 |
-| show qr code opens the qr code window for the uploaded link | F-UP-36 FS-08-07 | `$TS` :83. `ShowQRCode`: the `qr-code` window opens. Was red until fixed: two causes: the flag was not followed, and `DesktopUploads` (apps/desktop/src/upload_host.rs) did not override `UploadPort::show_qr`, which is a no-op by default. | pass | not run | not run | 2026-12-14 |
-| the url regex rewrites the link before it is copied | F-UP-37 FS-08-07 | `$TS` :90. `URLRegexReplace` with pattern `/i/` and replacement `/img/`: the clipboard holds `<host>/img/shot.png`. Was red until fixed: empty clipboard; `UploadSettingsPatch` had no URL-regex members, so no command could set it either. | pass | not run | not run | 2026-12-14 |
-| result force https turns http into https | F-UP-37 FS-08-07 | `$TS` :96. `AdvancedSettings.ResultForceHTTPS`: the clipboard holds `https://<host>/i/shot.png`. Was red until fixed: empty clipboard, `AfterUploadJob` and `ResultForceHTTPS` of the document were not followed. | pass | not run | not run | 2026-12-14 |
-| auto shorten url length shortens a longer link and keeps a shorter one | F-UP-37 FS-08-07 | `$TS` :102. `AutoShortenURLLength` 10: the clipboard holds the short link; 500: the uploaded link. Was red until fixed: empty clipboard; `UploadSettingsPatch` had no auto-shorten member. | pass | not run | not run | 2026-12-14 |
+| copy url to clipboard copies the uploaded link | F-UP-34 FS-08-07 | `$TS` `upload-after-flags` :47. After-upload flag `CopyURLToClipboard` (`DefaultTaskSettings.AfterUploadJob`), one capture to the mock host: the clipboard holds `<host>/i/shot.png`. Was red until fixed: the clipboard was empty because the document's `AfterUploadJob` never reached the upload step (`follow_settings` followed only the image, text and file destinations). | pass | not run | not run | 2026-12-16 |
+| a workflow with its own after upload tasks runs them and the default run does not | F-UP-34 FS-08-07 | FR-21 (ADR 0023): a `PrintScreen` job whose workflow owns its after-upload job (`UseDefaultAfterUploadJob` false, `CopyURLToClipboard`) copies the uploaded link; the same job without a workflow of its own leaves the clipboard alone | pass | not run | not run | 2026-12-16 |
+| use url shortener sends the link to the shortener and copies the short link | F-UP-32 FS-08-07 | `$TS` :54. `UseURLShortener, CopyURLToClipboard`: the clipboard holds `<host>/s/1` and the shortener's body holds the uploaded link. Was red until fixed: empty clipboard, `AfterUploadJob` and `URLShortenerDestination` of the document were not followed. | pass | not run | not run | 2026-12-16 |
+| share url opens the sharing page with the link and after shortening with the short link | F-UP-33 FS-08-07 | `$TS` :64. `ShareURL` opens the Facebook sharer page whose decoded address holds the uploaded link; `UseURLShortener, ShareURL` holds the short link. Was red until fixed: no page opened, same cause. | pass | not run | not run | 2026-12-16 |
+| open url opens the uploaded link in the browser | F-UP-35 FS-08-07 | `$TS` :76. `OpenURL`: the launcher fake got the uploaded link. Was red until fixed: the launcher got nothing, same cause. | pass | not run | not run | 2026-12-16 |
+| show qr code opens the qr code window for the uploaded link | F-UP-36 FS-08-07 | `$TS` :83. `ShowQRCode`: the `qr-code` window opens. Was red until fixed: two causes: the flag was not followed, and `DesktopUploads` (apps/desktop/src/upload_host.rs) did not override `UploadPort::show_qr`, which is a no-op by default. | pass | not run | not run | 2026-12-16 |
+| the url regex rewrites the link before it is copied | F-UP-37 FS-08-07 | `$TS` :90. `URLRegexReplace` with pattern `/i/` and replacement `/img/`: the clipboard holds `<host>/img/shot.png`. Was red until fixed: empty clipboard; `UploadSettingsPatch` had no URL-regex members, so no command could set it either. | pass | not run | not run | 2026-12-16 |
+| result force https turns http into https | F-UP-37 FS-08-07 | `$TS` :96. `AdvancedSettings.ResultForceHTTPS`: the clipboard holds `https://<host>/i/shot.png`. Was red until fixed: empty clipboard, `AfterUploadJob` and `ResultForceHTTPS` of the document were not followed. | pass | not run | not run | 2026-12-16 |
+| auto shorten url length shortens a longer link and keeps a shorter one | F-UP-37 FS-08-07 | `$TS` :102. `AutoShortenURLLength` 10: the clipboard holds the short link; 500: the uploaded link. Was red until fixed: empty clipboard; `UploadSettingsPatch` had no auto-shorten member. | pass | not run | not run | 2026-12-16 |
 
 ## upload-entries  (Rust: apps/desktop/tests/e2e/upload_entries.rs · card R7-16 · $TS: apps/desktop/e2e/upload-entries.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the picked file is uploaded and its folder becomes the dialogs start folder | F-UP-01 FS-08-01 | `$TS` `upload-entries` :79. `FileUpload` without a file, the open-dialog fake answers with a file: `/file` receives it and `FileUploadDefaultDirectory` is saved; a cancelled dialog uploads nothing. Was red until fixed: nothing was uploaded and no picker was shown (`platform.fake.dialogs.shown` was empty): `tasks.job_file` answered `no file to upload` and left the dialog to "the shell", which had none. | pass | not run | not run | 2026-12-14 |
-| image text and other files go to their own uploader and the lists decide | F-UP-04 FS-08-01 | `$TS` :99. `a.png`, `a.txt`, `a.bin` go to `/img`, `/txt`, `/file`; `TextExtensions [".BIN"]` sends `b.bin` to `/txt`. Was red until fixed: the result was `[/img, /file, /file]`: `UploadStep::load` passed fixed image extensions and an empty text list to `data_type_by_extension`, not the document's lists. | pass | not run | not run | 2026-12-14 |
-| the first filter listing the extension picks the service and unknown or non-generic names are ignored | F-UP-22 FS-08-06 FS-08-10 | `$TS` :111. `UploaderFilters` `[CustomFileUploader: png]` sends `f.png` to `/file`; filters naming an unknown service or a shortener are ignored (`g.png` to `/img`). Was red until fixed: the result was `[/img]`, expected `[/file]`: the document's `UploaderFilters` did not reach `UploadSettings.filters` (`follow_settings`). | pass | not run | not run | 2026-12-14 |
-| file upload use name pattern names the upload after the pattern and keeps the extension | F-UP-05 FS-08-01 | `$TS` :124. `FileUploadUseNamePattern`: the part header holds `filename="shot.bin"`. Was red until fixed: the header held `filename="original.bin"`: the option was not followed (no `UploadSettingsPatch` member set it). | pass | not run | not run | 2026-12-14 |
-| bidi controls are always removed and reserved characters become underscores only when the option is on | F-UP-28 FS-08-06 | `$TS` :132. `a<RLO>b c.bin` uploads as `ab c.bin` (passes); with `FileUploadReplaceProblematicCharacters` `d e.bin` uploads as `d_e.bin`. The second step was red until fixed: the header held `filename="d e.bin"`, the option was not followed. | pass | not run | not run | 2026-12-14 |
-| a failing upload is retried max upload fail retry times then succeeds and at zero retries it fails after one try | F-UP-29 FS-08-06 | `$TS` :145. `MaxUploadFailRetry` 2 with two 500s then success: three requests and a completed task; 0: one request and a failed task. Was red until fixed: the result was `[/file, /file]`, expected three: the step kept its own default of 1 retry (`UploadSettings::default`) and did not follow the document's value. | pass | not run | not run | 2026-12-14 |
-| the clipboard is emptied when a task with an upload starts and left alone when the option is off | F-UP-30 FS-08-06 | `$TS` :163. `AutoClearClipboard` off: the old clipboard text survives an upload; on: the clipboard is empty. The first step was red until fixed: the clipboard was `""`, expected `"old clipboard"`, because `PipelineSettings` started with `auto_clear_clipboard: true` and did not follow the document. | pass | not run | not run | 2026-12-14 |
-| any buffer size power uploads the file with identical bytes | F-UP-26 | `$TS` :177. `BufferSizePower` 0 and 15: a 300 000 byte file uploads whole (multipart body longer than the file) and the task completes. | pass | not run | not run | 2026-12-14 |
-| clipboard url contents download and upload then shorten then share in that precedence | F-UP-09 FS-08-03 | `$TS` :193. URL on the clipboard with contents, shorten and share on: the file is downloaded and uploaded to `/img` (passes); contents off: one request to `/shorten`; shorten off: the Facebook sharer page opens. The second step was red until fixed: 0 requests, expected 1, because the URL shortener destination of the document was not followed (the shortener of the step stayed `BITLY`). | pass | not run | not run | 2026-12-14 |
-| a clipboard folder path is indexed and the index uploaded as text | F-UP-10 FS-08-03 | `$TS` :218. `ClipboardUploadAutoIndexFolder`: the folder is indexed and `alpha.bin` is in the text upload on `/txt`. Was red until fixed: the index task `index-<ts>.html` completed but the host got no request: `start_uploads` started it with `tasks.start_file` without `upload: true`, so the file task followed the capture flags and did not upload. | pass | not run | not run | 2026-12-14 |
-| text custom wraps the clipboard text at input html encoded when asked | F-UP-12 FS-08-03 | `$TS` :231. `TextCustom` `<p>%input</p>` with `TextCustomEncodeInput`: the text upload holds `<p>a&lt;b&gt;&amp;c</p>`. Was red until fixed: the upload held `a<b>&c`: the wrapper was not followed. | pass | not run | not run | 2026-12-14 |
-| text task save as file uploads the text as a named txt file | F-UP-14 FS-08-03 | `$TS` :244. `TextTaskSaveAsFile`: the text uploads with a `filename="….txt"` part holding `plain text`. | pass | not run | not run | 2026-12-14 |
-| the early link is on the clipboard while the upload runs and is cleared when it fails | F-UP-27 FS-08-06 | `$TS` :256. `EarlyCopyURL` with Azure Storage held back 4 s: the blob address is on the clipboard within 3.5 s; a failing PUT clears it again. Was red until fixed: the PUT reached the host but the clipboard stayed empty, because `EarlyCopyURL` was not followed. | pass | not run | not run | 2026-12-14 |
+| the picked file is uploaded and its folder becomes the dialogs start folder | F-UP-01 FS-08-01 | `$TS` `upload-entries` :79. `FileUpload` without a file, the open-dialog fake answers with a file: `/file` receives it and `FileUploadDefaultDirectory` is saved; a cancelled dialog uploads nothing. Was red until fixed: nothing was uploaded and no picker was shown (`platform.fake.dialogs.shown` was empty): `tasks.job_file` answered `no file to upload` and left the dialog to "the shell", which had none. | pass | not run | not run | 2026-12-16 |
+| image text and other files go to their own uploader and the lists decide | F-UP-04 FS-08-01 | `$TS` :99. `a.png`, `a.txt`, `a.bin` go to `/img`, `/txt`, `/file`; `TextExtensions [".BIN"]` sends `b.bin` to `/txt`. Was red until fixed: the result was `[/img, /file, /file]`: `UploadStep::load` passed fixed image extensions and an empty text list to `data_type_by_extension`, not the document's lists. | pass | not run | not run | 2026-12-16 |
+| the first filter listing the extension picks the service and unknown or non-generic names are ignored | F-UP-22 FS-08-06 FS-08-10 | `$TS` :111. `UploaderFilters` `[CustomFileUploader: png]` sends `f.png` to `/file`; filters naming an unknown service or a shortener are ignored (`g.png` to `/img`). Was red until fixed: the result was `[/img]`, expected `[/file]`: the document's `UploaderFilters` did not reach `UploadSettings.filters` (`follow_settings`). | pass | not run | not run | 2026-12-16 |
+| file upload use name pattern names the upload after the pattern and keeps the extension | F-UP-05 FS-08-01 | `$TS` :124. `FileUploadUseNamePattern`: the part header holds `filename="shot.bin"`. Was red until fixed: the header held `filename="original.bin"`: the option was not followed (no `UploadSettingsPatch` member set it). | pass | not run | not run | 2026-12-16 |
+| bidi controls are always removed and reserved characters become underscores only when the option is on | F-UP-28 FS-08-06 | `$TS` :132. `a<RLO>b c.bin` uploads as `ab c.bin` (passes); with `FileUploadReplaceProblematicCharacters` `d e.bin` uploads as `d_e.bin`. The second step was red until fixed: the header held `filename="d e.bin"`, the option was not followed. | pass | not run | not run | 2026-12-16 |
+| a failing upload is retried max upload fail retry times then succeeds and at zero retries it fails after one try | F-UP-29 FS-08-06 | `$TS` :145. `MaxUploadFailRetry` 2 with two 500s then success: three requests and a completed task; 0: one request and a failed task. Was red until fixed: the result was `[/file, /file]`, expected three: the step kept its own default of 1 retry (`UploadSettings::default`) and did not follow the document's value. | pass | not run | not run | 2026-12-16 |
+| the clipboard is emptied when a task with an upload starts and left alone when the option is off | F-UP-30 FS-08-06 | `$TS` :163. `AutoClearClipboard` off: the old clipboard text survives an upload; on: the clipboard is empty. The first step was red until fixed: the clipboard was `""`, expected `"old clipboard"`, because `PipelineSettings` started with `auto_clear_clipboard: true` and did not follow the document. | pass | not run | not run | 2026-12-16 |
+| any buffer size power uploads the file with identical bytes | F-UP-26 | `$TS` :177. `BufferSizePower` 0 and 15: a 300 000 byte file uploads whole (multipart body longer than the file) and the task completes. | pass | not run | not run | 2026-12-16 |
+| clipboard url contents download and upload then shorten then share in that precedence | F-UP-09 FS-08-03 | `$TS` :193. URL on the clipboard with contents, shorten and share on: the file is downloaded and uploaded to `/img` (passes); contents off: one request to `/shorten`; shorten off: the Facebook sharer page opens. The second step was red until fixed: 0 requests, expected 1, because the URL shortener destination of the document was not followed (the shortener of the step stayed `BITLY`). | pass | not run | not run | 2026-12-16 |
+| a clipboard folder path is indexed and the index uploaded as text | F-UP-10 FS-08-03 | `$TS` :218. `ClipboardUploadAutoIndexFolder`: the folder is indexed and `alpha.bin` is in the text upload on `/txt`. Was red until fixed: the index task `index-<ts>.html` completed but the host got no request: `start_uploads` started it with `tasks.start_file` without `upload: true`, so the file task followed the capture flags and did not upload. | pass | not run | not run | 2026-12-16 |
+| text custom wraps the clipboard text at input html encoded when asked | F-UP-12 FS-08-03 | `$TS` :231. `TextCustom` `<p>%input</p>` with `TextCustomEncodeInput`: the text upload holds `<p>a&lt;b&gt;&amp;c</p>`. Was red until fixed: the upload held `a<b>&c`: the wrapper was not followed. | pass | not run | not run | 2026-12-16 |
+| text task save as file uploads the text as a named txt file | F-UP-14 FS-08-03 | `$TS` :244. `TextTaskSaveAsFile`: the text uploads with a `filename="….txt"` part holding `plain text`. | pass | not run | not run | 2026-12-16 |
+| the early link is on the clipboard while the upload runs and is cleared when it fails | F-UP-27 FS-08-06 | `$TS` :256. `EarlyCopyURL` with Azure Storage held back 4 s: the blob address is on the clipboard within 3.5 s; a failing PUT clears it again. Was red until fixed: the PUT reached the host but the clipboard stayed empty, because `EarlyCopyURL` was not followed. | pass | not run | not run | 2026-12-16 |
 
 ## upload-entry-windows  (Rust: apps/desktop/tests/e2e/upload_entry_windows.rs · card R7-16 · $TS: apps/desktop/e2e/upload-entry-windows.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| text on the clipboard shows the summary and the preview and upload sends it | S-UPL-01 F-UP-07 F-UP-11 FS-08-11 | `$TS` `upload-entry-windows` :44. `ClipboardUploadWithContentViewer` with `hello clipboard`: root `s-upl-01`, title `ShareX - Clipboard upload`, summary `Clipboard content: Text, Length: 15`, preview text, no "don't show again" box; Upload sends the text. Every check passes (summary, preview, no box, upload, root, title). Was red until fixed: the root `s-upl-01` was not drawn and the window title was the kind id `clipboard-upload`. NOT VERIFIED: minimum size 480 x 380, `resizable` and the preview's read-only attribute (`window.state` and the tree do not report them). | pass | not run | not run | 2026-12-14 |
-| a picture on the clipboard shows its size and the preview and upload sends it to the host | S-UPL-01 F-UP-07 F-UP-11 FS-08-02 FS-08-11 | `$TS` :62. A 40 x 30 picture: summary `Clipboard content: Image, Size: 40 x 30`, picture preview, Upload sends a PNG and the link is copied. Every check passes (summary, picture preview, PNG upload, copied link). Was red until fixed: the window drew no picture preview and the link was not copied (`AfterUploadJob` of the document was not followed). | pass | not run | not run | 2026-12-14 |
-| an empty clipboard says so and upload is disabled and cancel and esc upload nothing | S-UPL-01 F-UP-07 F-UP-11 FS-08-11 | `$TS` :75. Empty clipboard: `Clipboard is empty or contains unsupported data.`, Upload disabled, Cancel closes, Esc on a text clipboard uploads nothing. | pass | not run | not run | 2026-12-14 |
-| the tray upload from clipboard offers dont show again and ticking it turns the viewer off | S-UPL-01 F-UP-07 FS-08-11 | `$TS` :89. Tray Upload > Upload from clipboard with the viewer on opens the window with the box; ticking it and Upload saves `ShowClipboardContentViewer` false; the next use uploads at once. Was red until fixed: the tray item was the `ClipboardUpload` job, not the viewer variant, and uploaded at once, so the window never opened. | pass | not run | not run | 2026-12-14 |
-| the clipboard upload hotkey job uploads directly without the window | S-UPL-01 F-UP-07 FS-08-11 | `$TS` :107. The `ClipboardUpload` job uploads the clipboard text at once and opens no window. | pass | not run | not run | 2026-12-14 |
-| the url window is prefilled from a clipboard url and upload downloads the file and uploads it | S-UPL-02 F-UP-15 F-UP-16 FS-08-04 FS-08-11 | `$TS` :118. `UploadURL` with a URL on the clipboard: root `s-upl-02`, title `ShareX - URL upload`, field holds the URL, button `Upload`; Upload downloads `doc.txt` and uploads it. Every check passes (prefill, button, download, upload, root, title). Was red until fixed: the root `s-upl-02` was not drawn and the window title was the kind id `url-upload`. NOT VERIFIED: `resizable: false`, `alwaysOnTop: true`, the placeholder (no read path). Not ported: the last `$TS` line `expect(server.received).toHaveLength(0)` contradicts the upload check before it (`uploadsOf` filters `received`). | pass | not run | not run | 2026-12-14 |
-| a typed text that is no http or ftp url disables upload with the message and esc cancels | S-UPL-02 F-UP-15 F-UP-16 FS-08-04 FS-08-11 | `$TS` :138. Plain words are not prefilled; `mailto:` shows `Enter a valid HTTP, HTTPS, or FTP URL.`, disables Upload and Enter keeps the window; `ftp://` enables it; Esc sends nothing. | pass | not run | not run | 2026-12-14 |
-| the shorten window is titled and prefilled and enter shortens and copies the short link | S-UPL-03 F-UP-17 FS-08-11 | `$TS` :160. `ShortenURL` with a long URL: root `s-upl-03`, title `ShareX - Shorten URL`, prefilled field, button `Shorten`; Enter sends the URL to the shortener and the short link is copied. Every check passes (prefill, button, root, title, the shortener's request, the copied short link). Was red until fixed: the root `s-upl-03` was not drawn, the title was the kind id `url-upload`, the shortener got no request (the shortener destination of the document was not followed) and the clipboard kept the long URL. NOT VERIFIED: `resizable: false`, the placeholder. | pass | not run | not run | 2026-12-14 |
-| an empty shorten box disables shorten and cancel sends nothing | S-UPL-03 F-UP-17 FS-08-11 | `$TS` :178. Empty clipboard: Shorten is disabled; Cancel sends nothing to the host. | pass | not run | not run | 2026-12-14 |
-| the text window is prefilled from the clipboard with a counter and upload sends the edited text | S-UPL-04 F-UP-13 FS-08-11 | `$TS` :190. `UploadText` with `abc` on the clipboard: root `s-upl-04`, title `ShareX - Text upload`, field `abc`, counter `3 character(s)`, `1,234 character(s)` for a long text; Upload sends the edited text. Every check passes (root, title, prefill, counter, upload). Was red until fixed: the root `s-upl-04` was not drawn, the title was the kind id `text-upload`, the field was empty (`Prompt::Text` had no initial text) and the counter read `0 character(s)`. NOT VERIFIED: minimum size 480 x 380 and `resizable`. | pass | not run | not run | 2026-12-14 |
-| empty text disables upload and cancel and esc send nothing | S-UPL-04 F-UP-13 FS-08-11 | `$TS` :208. Empty clipboard: empty field, Upload disabled; Cancel closes; typed text dropped by Esc sends nothing. | pass | not run | not run | 2026-12-14 |
-| a second clipboard picture in the same session shows its own size and preview | S-UPL-01 F-UP-07 F-UP-11 | Two clipboard pictures in one session: 40 x 30 shows "Clipboard content: Image, Size: 40 × 30" and a 4:3 preview; after Cancel a 120 x 50 picture shows "Size: 120 × 50" and a 12:5 preview (the first picture's preview is not reused); no upload reaches the host. Red check: with the picture cache not forgotten the second preview stayed at the first picture's size | pass | not run | not run | 2026-12-14 |
+| text on the clipboard shows the summary and the preview and upload sends it | S-UPL-01 F-UP-07 F-UP-11 FS-08-11 | `$TS` `upload-entry-windows` :44. `ClipboardUploadWithContentViewer` with `hello clipboard`: root `s-upl-01`, title `ShareX - Clipboard upload`, summary `Clipboard content: Text, Length: 15`, preview text, no "don't show again" box; Upload sends the text. Every check passes (summary, preview, no box, upload, root, title). Was red until fixed: the root `s-upl-01` was not drawn and the window title was the kind id `clipboard-upload`. NOT VERIFIED: minimum size 480 x 380, `resizable` and the preview's read-only attribute (`window.state` and the tree do not report them). | pass | not run | not run | 2026-12-16 |
+| a picture on the clipboard shows its size and the preview and upload sends it to the host | S-UPL-01 F-UP-07 F-UP-11 FS-08-02 FS-08-11 | `$TS` :62. A 40 x 30 picture: summary `Clipboard content: Image, Size: 40 x 30`, picture preview, Upload sends a PNG and the link is copied. Every check passes (summary, picture preview, PNG upload, copied link). Was red until fixed: the window drew no picture preview and the link was not copied (`AfterUploadJob` of the document was not followed). | pass | not run | not run | 2026-12-16 |
+| an empty clipboard says so and upload is disabled and cancel and esc upload nothing | S-UPL-01 F-UP-07 F-UP-11 FS-08-11 | `$TS` :75. Empty clipboard: `Clipboard is empty or contains unsupported data.`, Upload disabled, Cancel closes, Esc on a text clipboard uploads nothing. | pass | not run | not run | 2026-12-16 |
+| the tray upload from clipboard offers dont show again and ticking it turns the viewer off | S-UPL-01 F-UP-07 FS-08-11 | `$TS` :89. Tray Upload > Upload from clipboard with the viewer on opens the window with the box; ticking it and Upload saves `ShowClipboardContentViewer` false; the next use uploads at once. Was red until fixed: the tray item was the `ClipboardUpload` job, not the viewer variant, and uploaded at once, so the window never opened. | pass | not run | not run | 2026-12-16 |
+| the clipboard upload hotkey job uploads directly without the window | S-UPL-01 F-UP-07 FS-08-11 | `$TS` :107. The `ClipboardUpload` job uploads the clipboard text at once and opens no window. | pass | not run | not run | 2026-12-16 |
+| the url window is prefilled from a clipboard url and upload downloads the file and uploads it | S-UPL-02 F-UP-15 F-UP-16 FS-08-04 FS-08-11 | `$TS` :118. `UploadURL` with a URL on the clipboard: root `s-upl-02`, title `ShareX - URL upload`, field holds the URL, button `Upload`; Upload downloads `doc.txt` and uploads it. Every check passes (prefill, button, download, upload, root, title). Was red until fixed: the root `s-upl-02` was not drawn and the window title was the kind id `url-upload`. NOT VERIFIED: `resizable: false`, `alwaysOnTop: true`, the placeholder (no read path). Not ported: the last `$TS` line `expect(server.received).toHaveLength(0)` contradicts the upload check before it (`uploadsOf` filters `received`). | pass | not run | not run | 2026-12-16 |
+| a typed text that is no http or ftp url disables upload with the message and esc cancels | S-UPL-02 F-UP-15 F-UP-16 FS-08-04 FS-08-11 | `$TS` :138. Plain words are not prefilled; `mailto:` shows `Enter a valid HTTP, HTTPS, or FTP URL.`, disables Upload and Enter keeps the window; `ftp://` enables it; Esc sends nothing. | pass | not run | not run | 2026-12-16 |
+| the shorten window is titled and prefilled and enter shortens and copies the short link | S-UPL-03 F-UP-17 FS-08-11 | `$TS` :160. `ShortenURL` with a long URL: root `s-upl-03`, title `ShareX - Shorten URL`, prefilled field, button `Shorten`; Enter sends the URL to the shortener and the short link is copied. Every check passes (prefill, button, root, title, the shortener's request, the copied short link). Was red until fixed: the root `s-upl-03` was not drawn, the title was the kind id `url-upload`, the shortener got no request (the shortener destination of the document was not followed) and the clipboard kept the long URL. NOT VERIFIED: `resizable: false`, the placeholder. | pass | not run | not run | 2026-12-16 |
+| an empty shorten box disables shorten and cancel sends nothing | S-UPL-03 F-UP-17 FS-08-11 | `$TS` :178. Empty clipboard: Shorten is disabled; Cancel sends nothing to the host. | pass | not run | not run | 2026-12-16 |
+| the text window is prefilled from the clipboard with a counter and upload sends the edited text | S-UPL-04 F-UP-13 FS-08-11 | `$TS` :190. `UploadText` with `abc` on the clipboard: root `s-upl-04`, title `ShareX - Text upload`, field `abc`, counter `3 character(s)`, `1,234 character(s)` for a long text; Upload sends the edited text. Every check passes (root, title, prefill, counter, upload). Was red until fixed: the root `s-upl-04` was not drawn, the title was the kind id `text-upload`, the field was empty (`Prompt::Text` had no initial text) and the counter read `0 character(s)`. NOT VERIFIED: minimum size 480 x 380 and `resizable`. | pass | not run | not run | 2026-12-16 |
+| empty text disables upload and cancel and esc send nothing | S-UPL-04 F-UP-13 FS-08-11 | `$TS` :208. Empty clipboard: empty field, Upload disabled; Cancel closes; typed text dropped by Esc sends nothing. | pass | not run | not run | 2026-12-16 |
+| a second clipboard picture in the same session shows its own size and preview | S-UPL-01 F-UP-07 F-UP-11 | Two clipboard pictures in one session: 40 x 30 shows "Clipboard content: Image, Size: 40 × 30" and a 4:3 preview; after Cancel a 120 x 50 picture shows "Size: 120 × 50" and a 12:5 preview (the first picture's preview is not reused); no upload reaches the host. Red check: with the picture cache not forgotten the second preview stayed at the first picture's size | pass | not run | not run | 2026-12-16 |
 
 ## uploads  (Rust: apps/desktop/tests/e2e/uploads.rs · card R7-16 · $TS: apps/desktop/e2e/uploads.test.ts)
 
@@ -1811,7 +1811,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| s cap 01 region capture overlay | D20, S-CAP-01 | The overlay picture's dimmed-only pixels (five points outside the window frame, label, magnifier and toolbar) equal the fixture under the spec's 20 % dim (`BackgroundDimStrength` default 20, ±2 per channel), then both baselines match. Changed 2026-12-13: the 2026-11-29 baselines came from another colour pipeline (red 44 became 0) and failed in 73.76 % of pixels while today's picture is exactly fixture × 0.8; the spec check was added and the baselines regenerated (`UPDATE_BASELINES=all`) with the owner's OK. Red check: with the expected dim at 30 % the spec check failed | fail | not run | not run | 2026-12-14 |
+| s cap 01 region capture overlay | D20, S-CAP-01 | The overlay picture's dimmed-only pixels (five points outside the window frame, label, magnifier and toolbar) equal the fixture under the spec's 20 % dim (`BackgroundDimStrength` default 20, ±2 per channel), then both baselines match. Changed 2026-12-13: the 2026-11-29 baselines came from another colour pipeline (red 44 became 0) and failed in 73.76 % of pixels while today's picture is exactly fixture × 0.8; the spec check was added and the baselines regenerated (`UPDATE_BASELINES=all`) with the owner's OK. Red check: with the expected dim at 30 % the spec check failed | fail | not run | not run | 2026-12-16 |
 
 ## visual-common  (Rust: apps/desktop/tests/e2e/visual_common.rs · card R5-16 · $TS: apps/desktop/e2e/visual-common.test.ts)
 
@@ -1890,10 +1890,10 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| s shell 01 main window with its hotkey empty state | D20, S-SHELL-01 | Screenshot equals the dark baseline (light waits for theme follow-setting) | fail | not run | not run | 2026-12-14 |
+| s shell 01 main window with its hotkey empty state | D20, S-SHELL-01 | Screenshot equals the dark baseline (light waits for theme follow-setting) | fail | not run | not run | 2026-12-16 |
 | s shell 01a main window with thumbnails | D20, S-SHELL-01a | Ignored: needs capture fake (R5-10) | not run | not run | not run | |
-| s shell 02 navigation rail | D20, S-SHELL-02 | Screenshot equals the dark baseline | fail | not run | not run | 2026-12-14 |
-| s shell 03 tools flyout | D20, S-SHELL-03 | Screenshot with the Tools grid open equals the dark baseline | fail | not run | not run | 2026-12-14 |
+| s shell 02 navigation rail | D20, S-SHELL-02 | Screenshot equals the dark baseline | fail | not run | not run | 2026-12-16 |
+| s shell 03 tools flyout | D20, S-SHELL-03 | Screenshot with the Tools grid open equals the dark baseline | fail | not run | not run | 2026-12-16 |
 | s shell 05 start screen | D20, S-SHELL-05 | Ignored: baseline not recorded; the window is covered by unit tests (R5-15) | not run | not run | not run | |
 | s shell 06 about | D20, S-SHELL-06 | Ignored: About baseline not recorded (R5-15) | not run | not run | not run | |
 | s shell 07 debug log | D20, S-SHELL-07 | Ignored: debug log baseline not recorded (R5-15) | not run | not run | not run | |
@@ -1965,95 +1965,95 @@ One app per job (see the file's header). "Ignored" rows have no Rust test: the j
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the table covers every job but none | MAC-39 | The ported jobs and the not-ported ones together are exactly the 81 jobs of the catalog (the `$TS` table of 81 entries) | pass | not run | not run | 2026-12-14 |
-| file upload | MAC-39 | FileUpload: The run carries the fixture picture (the shell's dialog answer); the upload task completes and the mock host got one upload | pass | not run | not run | 2026-12-14 |
-| folder upload | MAC-39 | FolderUpload: The run carries the fixture folder; its file's upload task completes and the mock host got one upload | pass | not run | not run | 2026-12-14 |
-| clipboard upload | MAC-39 | ClipboardUpload: The clipboard holds text; the text upload task completes against the mock host | pass | not run | not run | 2026-12-14 |
-| clipboard upload with content viewer | MAC-39 | ClipboardUploadWithContentViewer: The `clipboard-upload` window draws (the `$TS` `dialog`) | pass | not run | not run | 2026-12-14 |
-| upload text | MAC-39 | UploadText: The `text-upload` window draws (the `$TS` `dialog`) | pass | not run | not run | 2026-12-14 |
-| upload url | MAC-39 | UploadURL: The `url-upload` window draws (the `$TS` `dialog`) | pass | not run | not run | 2026-12-14 |
-| drag drop upload | MAC-39 | DragDropUpload: The `drop` window draws (the job opens the drag-and-drop upload window; before FR-52 it opened a file dialog) | pass | not run | not run | 2026-12-14 |
-| shorten url | MAC-39 | ShortenURL: The `url-upload` window draws (the `$TS` `dialog`) | pass | not run | not run | 2026-12-14 |
-| stop uploads | MAC-39 | StopUploads: An upload held 15 s by the mock host is running; the job stops it: the task ends cancelled, never completed, within 5 s of firing the job (measured about 0.1 s; before the upload engine handed the task's stop token to the HTTP client it ended 15.07 s after the stop, when the host answered) | pass | not run | not run | 2026-12-14 |
-| print screen | MAC-39 | PrintScreen: Full-screen capture saved: a task completes and one picture is on disk | pass | not run | not run | 2026-12-14 |
+| the table covers every job but none | MAC-39 | The ported jobs and the not-ported ones together are exactly the 81 jobs of the catalog (the `$TS` table of 81 entries) | pass | not run | not run | 2026-12-16 |
+| file upload | MAC-39 | FileUpload: The run carries the fixture picture (the shell's dialog answer); the upload task completes and the mock host got one upload | pass | not run | not run | 2026-12-16 |
+| folder upload | MAC-39 | FolderUpload: The run carries the fixture folder; its file's upload task completes and the mock host got one upload | pass | not run | not run | 2026-12-16 |
+| clipboard upload | MAC-39 | ClipboardUpload: The clipboard holds text; the text upload task completes against the mock host | pass | not run | not run | 2026-12-16 |
+| clipboard upload with content viewer | MAC-39 | ClipboardUploadWithContentViewer: The `clipboard-upload` window draws (the `$TS` `dialog`) | pass | not run | not run | 2026-12-16 |
+| upload text | MAC-39 | UploadText: The `text-upload` window draws (the `$TS` `dialog`) | pass | not run | not run | 2026-12-16 |
+| upload url | MAC-39 | UploadURL: The `url-upload` window draws (the `$TS` `dialog`) | pass | not run | not run | 2026-12-16 |
+| drag drop upload | MAC-39 | DragDropUpload: The `drop` window draws (the job opens the drag-and-drop upload window; before FR-52 it opened a file dialog) | pass | not run | not run | 2026-12-16 |
+| shorten url | MAC-39 | ShortenURL: The `url-upload` window draws (the `$TS` `dialog`) | pass | not run | not run | 2026-12-16 |
+| stop uploads | MAC-39 | StopUploads: An upload held 15 s by the mock host is running; the job stops it: the task ends cancelled, never completed, within 5 s of firing the job (measured about 0.1 s; before the upload engine handed the task's stop token to the HTTP client it ended 15.07 s after the stop, when the host answered) | pass | not run | not run | 2026-12-16 |
+| print screen | MAC-39 | PrintScreen: Full-screen capture saved: a task completes and one picture is on disk | pass | not run | not run | 2026-12-16 |
 | active window | MAC-39 | Ignored: ActiveWindow: the fake capture cannot capture a window: the capture ends with error.capture | not run | not run | not run | |
 | custom window | MAC-39 | Ignored: CustomWindow: the fake capture cannot capture a window: the capture ends with error.capture | not run | not run | not run | |
-| active monitor | MAC-39 | ActiveMonitor: Capture of the active monitor saved: a task completes and one picture is on disk | pass | not run | not run | 2026-12-14 |
-| rectangle region | MAC-39 | RectangleRegion: The region overlay shows; Escape cancels it and no task starts | pass | not run | not run | 2026-12-14 |
-| custom region | MAC-39 | CustomRegion: Capture of the configured custom region saved: a task completes and one picture is on disk | pass | not run | not run | 2026-12-14 |
-| last region | MAC-39 | LastRegion: The region overlay shows; Escape cancels it and no task starts | pass | not run | not run | 2026-12-14 |
-| scrolling capture | MAC-39 | ScrollingCapture: The `scrolling-capture` window draws | pass | not run | not run | 2026-12-14 |
-| auto capture | MAC-39 | AutoCapture: The `auto-capture` window draws | pass | not run | not run | 2026-12-14 |
-| start auto capture | MAC-39 | StartAutoCapture: Auto capture starts without its window (repeat time 1 s, no wait for uploads, no minimise): a capture task completes; StopAutoCapture ends it | pass | not run | not run | 2026-12-14 |
-| stop auto capture | MAC-39 | StopAutoCapture: Auto capture started (repeat time 1 s, no wait for uploads), first shot taken; after the job no further shot is taken in 3 intervals | pass | not run | not run | 2026-12-14 |
-| screen recorder | MAC-39 | ScreenRecorder: The region overlay shows; Escape cancels it and the recorder records nothing (the recorder bar stays on `Waiting...`: finding) | pass | not run | not run | 2026-12-14 |
-| screen recorder active window | MAC-39, F-REC-01 | ScreenRecorderActiveWindow (R-08): the fake active window is 200 × 120 at (20, 30); the recording starts (the bar reads Recording, the engine is running) and the first recording run of the fake FFmpeg crops that window: `crop=200:120:20:30`. Was "not started" until R-08 | pass | not run | not run | 2026-12-14 |
-| screen recorder custom region | MAC-39 | ScreenRecorderCustomRegion: A recording of the custom region starts (fake FFmpeg): the bar reads Recording and the engine is running | pass | not run | not run | 2026-12-14 |
+| active monitor | MAC-39 | ActiveMonitor: Capture of the active monitor saved: a task completes and one picture is on disk | pass | not run | not run | 2026-12-16 |
+| rectangle region | MAC-39 | RectangleRegion: The region overlay shows; Escape cancels it and no task starts | pass | not run | not run | 2026-12-16 |
+| custom region | MAC-39 | CustomRegion: Capture of the configured custom region saved: a task completes and one picture is on disk | pass | not run | not run | 2026-12-16 |
+| last region | MAC-39 | LastRegion: The region overlay shows; Escape cancels it and no task starts | pass | not run | not run | 2026-12-16 |
+| scrolling capture | MAC-39 | ScrollingCapture: The `scrolling-capture` window draws | pass | not run | not run | 2026-12-16 |
+| auto capture | MAC-39 | AutoCapture: The `auto-capture` window draws | pass | not run | not run | 2026-12-16 |
+| start auto capture | MAC-39 | StartAutoCapture: Auto capture starts without its window (repeat time 1 s, no wait for uploads, no minimise): a capture task completes; StopAutoCapture ends it | pass | not run | not run | 2026-12-16 |
+| stop auto capture | MAC-39 | StopAutoCapture: Auto capture started (repeat time 1 s, no wait for uploads), first shot taken; after the job no further shot is taken in 3 intervals | pass | not run | not run | 2026-12-16 |
+| screen recorder | MAC-39 | ScreenRecorder: The region overlay shows; Escape cancels it and the recorder records nothing (the recorder bar stays on `Waiting...`: finding) | pass | not run | not run | 2026-12-16 |
+| screen recorder active window | MAC-39, F-REC-01 | ScreenRecorderActiveWindow (R-08): the fake active window is 200 × 120 at (20, 30); the recording starts (the bar reads Recording, the engine is running) and the first recording run of the fake FFmpeg crops that window: `crop=200:120:20:30`. Was "not started" until R-08 | pass | not run | not run | 2026-12-16 |
+| screen recorder custom region | MAC-39 | ScreenRecorderCustomRegion: A recording of the custom region starts (fake FFmpeg): the bar reads Recording and the engine is running | pass | not run | not run | 2026-12-16 |
 | start screen recorder | MAC-39 | Ignored: StartScreenRecorder: without a last region the recorder answers not started; $TS falls back to the custom region | not run | not run | not run | |
-| screen recorder gif | MAC-39 | ScreenRecorderGIF: The region overlay shows; Escape cancels it and the recorder records nothing (the recorder bar stays on `Waiting...`: finding) | pass | not run | not run | 2026-12-14 |
-| screen recorder gif active window | MAC-39, F-REC-01 | ScreenRecorderGIFActiveWindow (R-08): the same fake active window; the GIF recording starts (the bar reads Recording, the engine is running) and FFmpeg crops `crop=200:120:20:30`. Was "not started" until R-08 | pass | not run | not run | 2026-12-14 |
-| screen recorder gif custom region | MAC-39 | ScreenRecorderGIFCustomRegion: A GIF recording of the custom region starts (fake FFmpeg): the bar reads Recording and the engine is running | pass | not run | not run | 2026-12-14 |
+| screen recorder gif | MAC-39 | ScreenRecorderGIF: The region overlay shows; Escape cancels it and the recorder records nothing (the recorder bar stays on `Waiting...`: finding) | pass | not run | not run | 2026-12-16 |
+| screen recorder gif active window | MAC-39, F-REC-01 | ScreenRecorderGIFActiveWindow (R-08): the same fake active window; the GIF recording starts (the bar reads Recording, the engine is running) and FFmpeg crops `crop=200:120:20:30`. Was "not started" until R-08 | pass | not run | not run | 2026-12-16 |
+| screen recorder gif custom region | MAC-39 | ScreenRecorderGIFCustomRegion: A GIF recording of the custom region starts (fake FFmpeg): the bar reads Recording and the engine is running | pass | not run | not run | 2026-12-16 |
 | start screen recorder gif | MAC-39 | Ignored: StartScreenRecorderGIF: without a last region the recorder answers not started; $TS falls back to the custom region | not run | not run | not run | |
-| stop screen recording | MAC-39 | StopScreenRecording: A custom-region recording is running; the job stops it, the bar goes and a video file is saved | pass | not run | not run | 2026-12-14 |
-| pause screen recording | MAC-39 | PauseScreenRecording: A recording is running; the job pauses it (bar reads Paused) and again resumes it (Recording) | pass | not run | not run | 2026-12-14 |
-| abort screen recording | MAC-39 | AbortScreenRecording: A recording is running; the job aborts it: the bar goes, no file is saved and the engine counts one abort | pass | not run | not run | 2026-12-14 |
-| color picker | MAC-39 | ColorPicker: The `color-picker` window draws | pass | not run | not run | 2026-12-14 |
-| screen color picker | MAC-39 | ScreenColorPicker: The `screen-color-picker` window draws | pass | not run | not run | 2026-12-14 |
-| ruler | MAC-39 | Ruler: The `ruler` window draws | pass | not run | not run | 2026-12-14 |
-| mouse highlighter | MAC-39 | MouseHighlighter: The `mouse-highlighter` window draws | pass | not run | not run | 2026-12-14 |
-| pin to screen | MAC-39 | PinToScreen: The `pin-startup` window draws | pass | not run | not run | 2026-12-14 |
-| pin to screen from screen | MAC-39 | PinToScreenFromScreen: The region overlay shows and Escape cancels it (the drag that pins a region is `pin-to-screen-cases`). Was Ignored for an intermittent egui panic; 50 of 50 runs passed | pass | not run | not run | 2026-12-14 |
-| pin to screen from clipboard | MAC-39 | PinToScreenFromClipboard: A picture is on the clipboard; a `pin` window draws | pass | not run | not run | 2026-12-14 |
-| pin to screen from file | MAC-39 | PinToScreenFromFile: The open dialog answers with the fixture picture; a `pin` window draws | pass | not run | not run | 2026-12-14 |
-| pin to screen close all | MAC-39 | PinToScreenCloseAll: A pin is open (from a file); the job closes every pin | pass | not run | not run | 2026-12-14 |
-| image editor | MAC-39 | ImageEditor: The open dialog answers with the fixture picture; the `editor` window draws | pass | not run | not run | 2026-12-14 |
-| image beautifier | MAC-39 | ImageBeautifier: The open dialog answers with the fixture picture; the `editor` window draws | pass | not run | not run | 2026-12-14 |
-| image effects | MAC-39 | ImageEffects: The open dialog answers with the fixture picture; the `image-effects` window draws | pass | not run | not run | 2026-12-14 |
-| image viewer | MAC-39 | ImageViewer: The open dialog answers with the fixture picture; the `viewer` window draws | pass | not run | not run | 2026-12-14 |
-| background remover | MAC-39 | BackgroundRemover: The `background-remover` window draws | pass | not run | not run | 2026-12-14 |
-| image comparer | MAC-39 | ImageComparer: The `image-comparer` window draws | pass | not run | not run | 2026-12-14 |
-| icon converter | MAC-39 | IconConverter: The `icon-converter` window draws | pass | not run | not run | 2026-12-14 |
-| image combiner | MAC-39 | ImageCombiner: The `image-combiner` window draws | pass | not run | not run | 2026-12-14 |
-| image splitter | MAC-39 | ImageSplitter: The `image-splitter` window draws | pass | not run | not run | 2026-12-14 |
-| image resizer | MAC-39 | ImageResizer: The `image-resizer` window draws | pass | not run | not run | 2026-12-14 |
-| image converter | MAC-39 | ImageConverter: The `image-converter` window draws | pass | not run | not run | 2026-12-14 |
-| image watermark | MAC-39 | ImageWatermark: The `image-watermark` window draws | pass | not run | not run | 2026-12-14 |
-| image thumbnailer | MAC-39 | ImageThumbnailer: The `image-thumbnailer` window draws | pass | not run | not run | 2026-12-14 |
-| video converter | MAC-39 | VideoConverter: The `video-converter` window draws | pass | not run | not run | 2026-12-14 |
-| video trimmer | MAC-39 | VideoTrimmer: The `video-trimmer` window draws | pass | not run | not run | 2026-12-14 |
-| video thumbnailer | MAC-39 | VideoThumbnailer: The `video-thumbnailer` window draws | pass | not run | not run | 2026-12-14 |
-| analyze image | MAC-39 | AnalyzeImage: The `analyze-image` window draws | pass | not run | not run | 2026-12-14 |
-| ocr | MAC-39, F-T-10 | OCR (R-03): the region overlay shows while no `ocr` window exists; a drag of 100 × 60 at (20, 20) closes the overlay and opens the `ocr` window with its picture frame; the OCR feature counts one job started and none refused. Was "the job opens nothing" (NoRegion) until R-03 | pass | not run | not run | 2026-12-14 |
-| qr code | MAC-39 | QRCode: The `qr-code` window draws | pass | not run | not run | 2026-12-14 |
-| qr code decode from screen | MAC-39 | QRCodeDecodeFromScreen: The `qr-code` window draws | pass | not run | not run | 2026-12-14 |
-| qr code scan region | MAC-39 | QRCodeScanRegion: The `qr-code` window draws | pass | not run | not run | 2026-12-14 |
-| hash check | MAC-39 | HashCheck: The `hash-checker` window draws | pass | not run | not run | 2026-12-14 |
-| metadata | MAC-39 | Metadata: The `metadata-tool` window draws | pass | not run | not run | 2026-12-14 |
+| stop screen recording | MAC-39 | StopScreenRecording: A custom-region recording is running; the job stops it, the bar goes and a video file is saved | pass | not run | not run | 2026-12-16 |
+| pause screen recording | MAC-39 | PauseScreenRecording: A recording is running; the job pauses it (bar reads Paused) and again resumes it (Recording) | pass | not run | not run | 2026-12-16 |
+| abort screen recording | MAC-39 | AbortScreenRecording: A recording is running; the job aborts it: the bar goes, no file is saved and the engine counts one abort | pass | not run | not run | 2026-12-16 |
+| color picker | MAC-39 | ColorPicker: The `color-picker` window draws | pass | not run | not run | 2026-12-16 |
+| screen color picker | MAC-39 | ScreenColorPicker: The `screen-color-picker` window draws | pass | not run | not run | 2026-12-16 |
+| ruler | MAC-39 | Ruler: The `ruler` window draws | pass | not run | not run | 2026-12-16 |
+| mouse highlighter | MAC-39 | MouseHighlighter: The `mouse-highlighter` window draws | pass | not run | not run | 2026-12-16 |
+| pin to screen | MAC-39 | PinToScreen: The `pin-startup` window draws | pass | not run | not run | 2026-12-16 |
+| pin to screen from screen | MAC-39 | PinToScreenFromScreen: The region overlay shows and Escape cancels it (the drag that pins a region is `pin-to-screen-cases`). Was Ignored for an intermittent egui panic; 50 of 50 runs passed | pass | not run | not run | 2026-12-16 |
+| pin to screen from clipboard | MAC-39 | PinToScreenFromClipboard: A picture is on the clipboard; a `pin` window draws | pass | not run | not run | 2026-12-16 |
+| pin to screen from file | MAC-39 | PinToScreenFromFile: The open dialog answers with the fixture picture; a `pin` window draws | pass | not run | not run | 2026-12-16 |
+| pin to screen close all | MAC-39 | PinToScreenCloseAll: A pin is open (from a file); the job closes every pin | pass | not run | not run | 2026-12-16 |
+| image editor | MAC-39 | ImageEditor: The open dialog answers with the fixture picture; the `editor` window draws | pass | not run | not run | 2026-12-16 |
+| image beautifier | MAC-39 | ImageBeautifier: The open dialog answers with the fixture picture; the `editor` window draws | pass | not run | not run | 2026-12-16 |
+| image effects | MAC-39 | ImageEffects: The open dialog answers with the fixture picture; the `image-effects` window draws | pass | not run | not run | 2026-12-16 |
+| image viewer | MAC-39 | ImageViewer: The open dialog answers with the fixture picture; the `viewer` window draws | pass | not run | not run | 2026-12-16 |
+| background remover | MAC-39 | BackgroundRemover: The `background-remover` window draws | pass | not run | not run | 2026-12-16 |
+| image comparer | MAC-39 | ImageComparer: The `image-comparer` window draws | pass | not run | not run | 2026-12-16 |
+| icon converter | MAC-39 | IconConverter: The `icon-converter` window draws | pass | not run | not run | 2026-12-16 |
+| image combiner | MAC-39 | ImageCombiner: The `image-combiner` window draws | pass | not run | not run | 2026-12-16 |
+| image splitter | MAC-39 | ImageSplitter: The `image-splitter` window draws | pass | not run | not run | 2026-12-16 |
+| image resizer | MAC-39 | ImageResizer: The `image-resizer` window draws | pass | not run | not run | 2026-12-16 |
+| image converter | MAC-39 | ImageConverter: The `image-converter` window draws | pass | not run | not run | 2026-12-16 |
+| image watermark | MAC-39 | ImageWatermark: The `image-watermark` window draws | pass | not run | not run | 2026-12-16 |
+| image thumbnailer | MAC-39 | ImageThumbnailer: The `image-thumbnailer` window draws | pass | not run | not run | 2026-12-16 |
+| video converter | MAC-39 | VideoConverter: The `video-converter` window draws | pass | not run | not run | 2026-12-16 |
+| video trimmer | MAC-39 | VideoTrimmer: The `video-trimmer` window draws | pass | not run | not run | 2026-12-16 |
+| video thumbnailer | MAC-39 | VideoThumbnailer: The `video-thumbnailer` window draws | pass | not run | not run | 2026-12-16 |
+| analyze image | MAC-39 | AnalyzeImage: The `analyze-image` window draws | pass | not run | not run | 2026-12-16 |
+| ocr | MAC-39, F-T-10 | OCR (R-03): the region overlay shows while no `ocr` window exists; a drag of 100 × 60 at (20, 20) closes the overlay and opens the `ocr` window with its picture frame; the OCR feature counts one job started and none refused. Was "the job opens nothing" (NoRegion) until R-03 | pass | not run | not run | 2026-12-16 |
+| qr code | MAC-39 | QRCode: The `qr-code` window draws | pass | not run | not run | 2026-12-16 |
+| qr code decode from screen | MAC-39 | QRCodeDecodeFromScreen: The `qr-code` window draws | pass | not run | not run | 2026-12-16 |
+| qr code scan region | MAC-39 | QRCodeScanRegion: The `qr-code` window draws | pass | not run | not run | 2026-12-16 |
+| hash check | MAC-39 | HashCheck: The `hash-checker` window draws | pass | not run | not run | 2026-12-16 |
+| metadata | MAC-39 | Metadata: The `metadata-tool` window draws | pass | not run | not run | 2026-12-16 |
 | strip metadata | MAC-39 | Ignored: StripMetadata: the result message has no toast yet (the data tools' silent-mode sink is empty) | not run | not run | not run | |
-| index folder | MAC-39 | IndexFolder: The folder dialog answers with the fixture folder; the index file task completes | pass | not run | not run | 2026-12-14 |
-| clipboard viewer | MAC-39 | ClipboardViewer: The `clipboard-viewer` window draws | pass | not run | not run | 2026-12-14 |
-| borderless window | MAC-39 | BorderlessWindow: The `borderless-window` window draws | pass | not run | not run | 2026-12-14 |
+| index folder | MAC-39 | IndexFolder: The folder dialog answers with the fixture folder; the index file task completes | pass | not run | not run | 2026-12-16 |
+| clipboard viewer | MAC-39 | ClipboardViewer: The `clipboard-viewer` window draws | pass | not run | not run | 2026-12-16 |
+| borderless window | MAC-39 | BorderlessWindow: The `borderless-window` window draws | pass | not run | not run | 2026-12-16 |
 | active window borderless | MAC-39 | Ignored: ActiveWindowBorderless: the fake window controller keeps no call log to read | not run | not run | not run | |
 | active window top most | MAC-39 | Ignored: ActiveWindowTopMost: the fake window controller keeps no call log to read | not run | not run | not run | |
-| inspect window | MAC-39 | InspectWindow: The `inspect-window` window draws | pass | not run | not run | 2026-12-14 |
-| network monitor | MAC-39 | NetworkMonitor: The `network-monitor` window draws | pass | not run | not run | 2026-12-14 |
-| monitor test | MAC-39 | MonitorTest: The `monitor-test` window draws | pass | not run | not run | 2026-12-14 |
-| disable hotkeys | MAC-39 | DisableHotkeys: Registered accelerators drop to none with the tip `Hotkeys disabled.`; a second press restores them | pass | not run | not run | 2026-12-14 |
-| open main window | MAC-39 | OpenMainWindow: with `ShowTray` on, closing hides the main window to the tray (`window.state` visible false); the job shows it again (visible true). Was "no subscriber" until R-21 | pass | not run | not run | 2026-12-14 |
-| open screenshots folder | MAC-39 | OpenScreenshotsFolder: the shell is asked to open the screenshots folder (launcher log `path`, the default folder below the personal folder). Was "no subscriber" until B4 | pass | not run | not run | 2026-12-14 |
-| open history | MAC-39 | OpenHistory: The `history` window draws | pass | not run | not run | 2026-12-14 |
-| open image history | MAC-39 | OpenImageHistory: The `image-history` window draws | pass | not run | not run | 2026-12-14 |
-| toggle actions toolbar | MAC-39 | ToggleActionsToolbar: the job opens the strip (the `actions-toolbar` window draws), a second run closes it. Was ignored as "unknown viewport actions-toolbar"; the viewport is registered in `apps/desktop/src/e2e.rs` | pass | not run | not run | 2026-12-14 |
+| inspect window | MAC-39 | InspectWindow: The `inspect-window` window draws | pass | not run | not run | 2026-12-16 |
+| network monitor | MAC-39 | NetworkMonitor: The `network-monitor` window draws | pass | not run | not run | 2026-12-16 |
+| monitor test | MAC-39 | MonitorTest: The `monitor-test` window draws | pass | not run | not run | 2026-12-16 |
+| disable hotkeys | MAC-39 | DisableHotkeys: Registered accelerators drop to none with the tip `Hotkeys disabled.`; a second press restores them | pass | not run | not run | 2026-12-16 |
+| open main window | MAC-39 | OpenMainWindow: with `ShowTray` on, closing hides the main window to the tray (`window.state` visible false); the job shows it again (visible true). Was "no subscriber" until R-21 | pass | not run | not run | 2026-12-16 |
+| open screenshots folder | MAC-39 | OpenScreenshotsFolder: the shell is asked to open the screenshots folder (launcher log `path`, the default folder below the personal folder). Was "no subscriber" until B4 | pass | not run | not run | 2026-12-16 |
+| open history | MAC-39 | OpenHistory: The `history` window draws | pass | not run | not run | 2026-12-16 |
+| open image history | MAC-39 | OpenImageHistory: The `image-history` window draws | pass | not run | not run | 2026-12-16 |
+| toggle actions toolbar | MAC-39 | ToggleActionsToolbar: the job opens the strip (the `actions-toolbar` window draws), a second run closes it. Was ignored as "unknown viewport actions-toolbar"; the viewport is registered in `apps/desktop/src/e2e.rs` | pass | not run | not run | 2026-12-16 |
 | toggle tray menu | MAC-39 | Ignored: ToggleTrayMenu: the job pops the real macOS menu up and blocks in the menu's own event loop until a person closes it, so no E2E can run it. The job reaching the app is `wiring_shell_jobs`, the app acting on it is `app_shell_jobs` (fake tray), the request on the icon is a `sx-platform` test. By hand (macOS, 2026-12-13, `-sandbox` build): a second launch `-ToggleTrayMenu` popped the real menu up under the icon, with the main window shown and hidden, and Escape closed it; a `-ToggleTrayMenu` in the app's own start-up arguments showed no menu (open edge, see plan 8.3 R-21) | not run | not run | not run | |
-| animated gif trimmer | MAC-39 | AnimatedGifTrimmer: The `gif-trimmer` window draws | pass | not run | not run | 2026-12-14 |
-| exit sharex | MAC-39, FS-01-05 | ExitShareX with nothing recording: the app process ends with exit code 0 within 20 s. Was "no subscriber: the app keeps running" until R-21 | pass | not run | not run | 2026-12-14 |
-| a recording of the active window without one answers not started | MAC-39, F-REC-01 | R-08: with no active window in the fake window list the job ScreenRecorderActiveWindow ends as not started: the engine is not running and counts one `notStarted`, no media file is written and FFmpeg never starts a recording run | pass | not run | not run | 2026-12-14 |
-| analyze image captures a region through the overlay | MAC-39, F-T-12 | R-03: in the `analyze-image` window the Region button shows the overlay; a drag of 100 × 60 at (20, 20) gives the window a picture named "Captured region" and closes the overlay | pass | not run | not run | 2026-12-14 |
-| qr code scan region decodes a drawn code in the picked region | MAC-39, F-T-11 | R-03: the screen shows the QR code of `https://example.test/qr-region?id=42` (300 × 300 display, code 200 × 200 centred); QRCodeScanRegion opens the `qr-code` window and the overlay with the content box empty; a drag around the code puts exactly that text in the content box | pass | not run | not run | 2026-12-14 |
-| the gif trimmer job opens the window on its file and length | MAC-39, F-T-19 | R-10: AnimatedGifTrimmer with a missing file opens `gif-trimmer` with "This is not a valid animated GIF."; with a 2 s GIF (made by the machine's FFmpeg) it shows that path in `gt-file` and "Duration: 00:02…" in `gt-duration` | pass | not run | not run | 2026-12-14 |
-| the ocr region job keeps the app answering until the user decides | MAC-39, F-T-10 | R-03 freeze test: the OCR job is started and left unanswered for 2 s; `state.inspect` answers at least 10 times (every 100 ms), the overlay stays and no `ocr` window opens; Escape closes the overlay, no window opens and no job is refused; a second start shows the overlay again | pass | not run | not run | 2026-12-14 |
-| the video converter job opens the window on its file | MAC-39, F-T-16 | R-10: VideoConverter without a file opens `video-converter` with an empty `vc-input`; the same job with a file puts that path in `vc-input` | pass | not run | not run | 2026-12-14 |
-| the video trimmer job opens the window on its file and length | MAC-39, F-T-18 | R-10: VideoTrimmer with a missing file opens `video-trimmer` with "The video could not be read."; with a 2 s video (made by the machine's FFmpeg) it shows that path in `vt-file` and "Duration: 00:02…" in `vt-duration` | pass | not run | not run | 2026-12-14 |
+| animated gif trimmer | MAC-39 | AnimatedGifTrimmer: The `gif-trimmer` window draws | pass | not run | not run | 2026-12-16 |
+| exit sharex | MAC-39, FS-01-05 | ExitShareX with nothing recording: the app process ends with exit code 0 within 20 s. Was "no subscriber: the app keeps running" until R-21 | pass | not run | not run | 2026-12-16 |
+| a recording of the active window without one answers not started | MAC-39, F-REC-01 | R-08: with no active window in the fake window list the job ScreenRecorderActiveWindow ends as not started: the engine is not running and counts one `notStarted`, no media file is written and FFmpeg never starts a recording run | pass | not run | not run | 2026-12-16 |
+| analyze image captures a region through the overlay | MAC-39, F-T-12 | R-03: in the `analyze-image` window the Region button shows the overlay; a drag of 100 × 60 at (20, 20) gives the window a picture named "Captured region" and closes the overlay | pass | not run | not run | 2026-12-16 |
+| qr code scan region decodes a drawn code in the picked region | MAC-39, F-T-11 | R-03: the screen shows the QR code of `https://example.test/qr-region?id=42` (300 × 300 display, code 200 × 200 centred); QRCodeScanRegion opens the `qr-code` window and the overlay with the content box empty; a drag around the code puts exactly that text in the content box | pass | not run | not run | 2026-12-16 |
+| the gif trimmer job opens the window on its file and length | MAC-39, F-T-19 | R-10: AnimatedGifTrimmer with a missing file opens `gif-trimmer` with "This is not a valid animated GIF."; with a 2 s GIF (made by the machine's FFmpeg) it shows that path in `gt-file` and "Duration: 00:02…" in `gt-duration` | pass | not run | not run | 2026-12-16 |
+| the ocr region job keeps the app answering until the user decides | MAC-39, F-T-10 | R-03 freeze test: the OCR job is started and left unanswered for 2 s; `state.inspect` answers at least 10 times (every 100 ms), the overlay stays and no `ocr` window opens; Escape closes the overlay, no window opens and no job is refused; a second start shows the overlay again | pass | not run | not run | 2026-12-16 |
+| the video converter job opens the window on its file | MAC-39, F-T-16 | R-10: VideoConverter without a file opens `video-converter` with an empty `vc-input`; the same job with a file puts that path in `vc-input` | pass | not run | not run | 2026-12-16 |
+| the video trimmer job opens the window on its file and length | MAC-39, F-T-18 | R-10: VideoTrimmer with a missing file opens `video-trimmer` with "The video could not be read."; with a 2 s video (made by the machine's FFmpeg) it shows that path in `vt-file` and "Duration: 00:02…" in `vt-duration` | pass | not run | not run | 2026-12-16 |
 
 ## w3-mac-permissions  (Rust: apps/desktop/tests/e2e/w3_mac_permissions.rs · card R5-16 · $TS: apps/desktop/e2e/w3-mac-permissions.test.ts)
 
@@ -2207,24 +2207,24 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the remover opens empty with its actions disabled | S-TOOL-BGREMOVER | empty remover: Browse enabled, run/save disabled | pass | not run | not run | 2026-12-14 |
-| browse loads the chosen picture | S-TOOL-BGREMOVER | Browse answered by the open dialog loads the picture | pass | not run | not run | 2026-12-14 |
-| a picture handed over by the job loads at once | S-TOOL-BGREMOVER | job file shows in the remover | pass | not run | not run | 2026-12-14 |
-| analyze opens empty and with a file | S-TOOL-ANALYZE | analyze window empty and with a job file | pass | not run | not run | 2026-12-14 |
-| the options window opens and cancel closes it | S-TOOL-ANALYZE | options opens; Cancel (pinned footer) closes it | pass | not run | not run | 2026-12-14 |
-| the removers device survives a restart | F-T-10 S-TOOL-09 S-SET-01 | fresh install: device is `Auto`; choosing `CPU` is saved as `ToolsSettings.BackgroundRemoverOptions.SelectedDevice`; a second launch over that file shows `CPU` | pass | pass | not run | 2026-12-14 |
-| the analyze switches survive a restart | F-T-13 S-TOOL-13a S-SET-01 | fresh install: auto region and auto analyze on, auto copy off (`$TS` defaults); flipping copy on and region off is saved as `ToolsSettings.AIOptions.AutoCopyResult` / `AutoStartRegion`; a second launch shows the flipped switches and the untouched one on | pass | pass | not run | 2026-12-14 |
+| the remover opens empty with its actions disabled | S-TOOL-BGREMOVER | empty remover: Browse enabled, run/save disabled | pass | not run | not run | 2026-12-16 |
+| browse loads the chosen picture | S-TOOL-BGREMOVER | Browse answered by the open dialog loads the picture | pass | not run | not run | 2026-12-16 |
+| a picture handed over by the job loads at once | S-TOOL-BGREMOVER | job file shows in the remover | pass | not run | not run | 2026-12-16 |
+| analyze opens empty and with a file | S-TOOL-ANALYZE | analyze window empty and with a job file | pass | not run | not run | 2026-12-16 |
+| the options window opens and cancel closes it | S-TOOL-ANALYZE | options opens; Cancel (pinned footer) closes it | pass | not run | not run | 2026-12-16 |
+| the removers device survives a restart | F-T-10 S-TOOL-09 S-SET-01 | fresh install: device is `Auto`; choosing `CPU` is saved as `ToolsSettings.BackgroundRemoverOptions.SelectedDevice`; a second launch over that file shows `CPU` | pass | pass | not run | 2026-12-16 |
+| the analyze switches survive a restart | F-T-13 S-TOOL-13a S-SET-01 | fresh install: auto region and auto analyze on, auto copy off (`$TS` defaults); flipping copy on and region off is saved as `ToolsSettings.AIOptions.AutoCopyResult` / `AutoStartRegion`; a second launch shows the flipped switches and the untouched one on | pass | pass | not run | 2026-12-16 |
 
 ## tools-system-windows  (Rust: apps/desktop/tests/e2e/tools_system_windows.rs · card R9-13 · $TS: apps/desktop/e2e/w3-tools-b-window-tools.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the inspect window picks a window and a control and copies them | F-T-25, FS-15-12, S-TOOL-23 | Pick window snaps to the window under the click, Copy all puts its details on the clipboard, Pick control picks the control and hides the window settings | pass | not run | not run | 2026-12-14 |
-| the window settings are disabled where the platform refuses them | F-T-25, S-TOOL-23 | FR-11: with a platform that allows both, Always on top and Opacity are enabled and no reason is drawn; with one that refuses (macOS), both are disabled and the two `$TS` reasons are drawn word for word | pass | not run | not run | 2026-12-14 |
-| the clipboard viewer lists text and an image and clears | F-T-28, FS-15-14, S-TOOL-26 | Text is listed and previewed, an image gets a picture preview, Clear empties it | pass | not run | not run | 2026-12-14 |
-| the monitor test switches modes and closes | F-T-29, FS-15-14, S-TOOL-27 | The test starts in grayscale with its panel, a mode shows its controls, Close closes | pass | not run | not run | 2026-12-14 |
-| the borderless window lists windows and saves its options | F-T-24, FS-15-11, S-TOOL-22 | The window list is shown, a chosen window fills the title and the options are saved | pass | not run | not run | 2026-12-14 |
-| the network monitor shows events and writes the log | F-T-30, FS-15-14, S-TOOL-28 | A good line shows the tiles and a Connected event, a drop counts a disconnect, the log is written | pass | not run | not run | 2026-12-14 |
+| the inspect window picks a window and a control and copies them | F-T-25, FS-15-12, S-TOOL-23 | Pick window snaps to the window under the click, Copy all puts its details on the clipboard, Pick control picks the control and hides the window settings | pass | not run | not run | 2026-12-16 |
+| the window settings are disabled where the platform refuses them | F-T-25, S-TOOL-23 | FR-11: with a platform that allows both, Always on top and Opacity are enabled and no reason is drawn; with one that refuses (macOS), both are disabled and the two `$TS` reasons are drawn word for word | pass | not run | not run | 2026-12-16 |
+| the clipboard viewer lists text and an image and clears | F-T-28, FS-15-14, S-TOOL-26 | Text is listed and previewed, an image gets a picture preview, Clear empties it | pass | not run | not run | 2026-12-16 |
+| the monitor test switches modes and closes | F-T-29, FS-15-14, S-TOOL-27 | The test starts in grayscale with its panel, a mode shows its controls, Close closes | pass | not run | not run | 2026-12-16 |
+| the borderless window lists windows and saves its options | F-T-24, FS-15-11, S-TOOL-22 | The window list is shown, a chosen window fills the title and the options are saved | pass | not run | not run | 2026-12-16 |
+| the network monitor shows events and writes the log | F-T-30, FS-15-14, S-TOOL-28 | A good line shows the tiles and a Connected event, a drop counts a disconnect, the log is written | pass | not run | not run | 2026-12-16 |
 
 ## tools-screen-windows  (Rust: apps/desktop/tests/e2e/tools_screen_windows.rs · card R9-03 · $TS: apps/desktop/e2e/tools-color-picker.test.ts, tools-ruler.test.ts)
 
@@ -2255,15 +2255,15 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 | hash compare adds the second file | S-TOOL-20 | second row appears | pass | not run | not run | 2026-11-29 |
 | indexer lists the folder, honours depth | S-TOOL-21 | locked until a folder, text lists both files, depth 1 drops the nested one | pass | not run | not run | 2026-11-29 |
 | indexer Save as writes the listing | S-TOOL-21 | file written, notice "Saved." | pass | not run | not run | 2026-11-29 |
-| the hash window compare adds the second file | | | pass | not run | not run | 2026-12-14 |
-| the hash window hashes the job file and compares the target | | | pass | not run | not run | 2026-12-14 |
-| the indexer window lists the folder and honours the depth | | | pass | not run | not run | 2026-12-14 |
-| the indexer window saves the listing | | | pass | not run | not run | 2026-12-14 |
-| the metadata window reads the job file | | | pass | not run | not run | 2026-12-14 |
-| the metadata window starts empty and opens a file | | | pass | not run | not run | 2026-12-14 |
-| the qr window saves a png and scans it back | | | pass | not run | not run | 2026-12-14 |
-| the qr window starts empty and copies a typed code | | | pass | not run | not run | 2026-12-14 |
-| the indexers format and depth survive a restart | F-T-08 S-TOOL-21 S-SET-01 | fresh install: HTML chosen; choosing text and depth 2 is saved as `ToolsSettings.IndexerSettings.Output` `Txt` and `MaxDepthLevel` 2; a second launch shows text chosen and depth 2 | pass | pass | not run | 2026-12-14 |
+| the hash window compare adds the second file | | | pass | not run | not run | 2026-12-16 |
+| the hash window hashes the job file and compares the target | | | pass | not run | not run | 2026-12-16 |
+| the indexer window lists the folder and honours the depth | | | pass | not run | not run | 2026-12-16 |
+| the indexer window saves the listing | | | pass | not run | not run | 2026-12-16 |
+| the metadata window reads the job file | | | pass | not run | not run | 2026-12-16 |
+| the metadata window starts empty and opens a file | | | pass | not run | not run | 2026-12-16 |
+| the qr window saves a png and scans it back | | | pass | not run | not run | 2026-12-16 |
+| the qr window starts empty and copies a typed code | | | pass | not run | not run | 2026-12-16 |
+| the indexers format and depth survive a restart | F-T-08 S-TOOL-21 S-SET-01 | fresh install: HTML chosen; choosing text and depth 2 is saved as `ToolsSettings.IndexerSettings.Output` `Txt` and `MaxDepthLevel` 2; a second launch shows text chosen and depth 2 | pass | pass | not run | 2026-12-16 |
 
 ## tools-image-batch-windows  (Rust: apps/desktop/tests/e2e/tools_image_batch_windows.rs · card R9-05 · $TS: apps/desktop/e2e/tools-image.test.ts)
 
@@ -2293,14 +2293,14 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the thumbnailer creates files from a chosen video | S-TOOL-15 F-T-17 | Browse picks the video, Create ends with `Created N file(s).`, the sheet is below `<personal>/Screenshots` and not in the app's working folder | pass | not run | not run | 2026-12-14 |
-| the trimmer saves a cut of a chosen video | S-TOOL-16 F-T-18 | open, save dialog answer, status `Saved: …`, file exists | pass | not run | not run | 2026-12-14 |
-| the player opens on a video and loads its length | S-TOOL-17 F-T-25 | window opens on `video_player.open`, loading hint goes once FFmpeg reports the length | pass | not run | not run | 2026-12-14 |
-| the gif maker creates a gif from two pictures | S-TOOL-18 F-T-19 | two pictures added, output via Browse, `Animated GIF created.`, file exists | pass | not run | not run | 2026-12-14 |
-| the gif trimmer saves a cut of a chosen gif | S-TOOL-19 F-T-20 | open, save dialog answer, status `Saved: …`, file exists | pass | not run | not run | 2026-12-14 |
-| the idle window asks for a video and a conversion reports its output | S-TOOL-14 F-T-16 | idle status, Browse picks the video, real FFmpeg writes the file, status `Conversion complete` | pass | not run | not run | 2026-12-14 |
-| the thumbnailers options survive a restart | S-TOOL-15 F-T-17 S-SET-01 | fresh install: 9 thumbnails, random frame off; 5 and on are saved as `ToolsSettings.VideoThumbnailOptions.ThumbnailCount` / `RandomFrame`; a second launch shows them (the window re-reads the options each time it opens) | pass | pass | not run | 2026-12-14 |
-| a video dropped on the player opens and loads it | F-T-21 S-TOOL-17 | With the player on a first video, a second video dropped on its window opens once (the open count moves by one, not more) and loads: the loading hint goes (real FFmpeg; skipped without it) | pass | not run | not run | 2026-12-14 |
+| the thumbnailer creates files from a chosen video | S-TOOL-15 F-T-17 | Browse picks the video, Create ends with `Created N file(s).`, the sheet is below `<personal>/Screenshots` and not in the app's working folder | pass | not run | not run | 2026-12-16 |
+| the trimmer saves a cut of a chosen video | S-TOOL-16 F-T-18 | open, save dialog answer, status `Saved: …`, file exists | pass | not run | not run | 2026-12-16 |
+| the player opens on a video and loads its length | S-TOOL-17 F-T-25 | window opens on `video_player.open`, loading hint goes once FFmpeg reports the length | pass | not run | not run | 2026-12-16 |
+| the gif maker creates a gif from two pictures | S-TOOL-18 F-T-19 | two pictures added, output via Browse, `Animated GIF created.`, file exists | pass | not run | not run | 2026-12-16 |
+| the gif trimmer saves a cut of a chosen gif | S-TOOL-19 F-T-20 | open, save dialog answer, status `Saved: …`, file exists | pass | not run | not run | 2026-12-16 |
+| the idle window asks for a video and a conversion reports its output | S-TOOL-14 F-T-16 | idle status, Browse picks the video, real FFmpeg writes the file, status `Conversion complete` | pass | not run | not run | 2026-12-16 |
+| the thumbnailers options survive a restart | S-TOOL-15 F-T-17 S-SET-01 | fresh install: 9 thumbnails, random frame off; 5 and on are saved as `ToolsSettings.VideoThumbnailOptions.ThumbnailCount` / `RandomFrame`; a second launch shows them (the window re-reads the options each time it opens) | pass | pass | not run | 2026-12-16 |
+| a video dropped on the player opens and loads it | F-T-21 S-TOOL-17 | With the player on a first video, a second video dropped on its window opens once (the open count moves by one, not more) and loads: the loading hint goes (real FFmpeg; skipped without it) | pass | not run | not run | 2026-12-16 |
 
 ## auto-capture  (Rust: apps/desktop/tests/e2e/auto_capture.rs · card R8-10 · $TS: cov-b-auto-capture; 4 cases, the rest not run)
 
@@ -2505,3 +2505,14 @@ pictures against the Electron baselines; the result per state is in `target/pari
 | s shell 12 | | | pass | not run | not run | 2026-12-16 |
 | s shell 13 | | | pass | not run | not run | 2026-12-16 |
 | s view 01 | | | pass | not run | not run | 2026-12-16 |
+| s com 07 | | | pass | not run | not run | 2026-12-16 |
+| s ed 03 | | | pass | not run | not run | 2026-12-16 |
+| s ed 04 | | | pass | not run | not run | 2026-12-16 |
+| s ed 05 | | | pass | not run | not run | 2026-12-16 |
+| s ed 06 | | | pass | not run | not run | 2026-12-16 |
+| s ed 07 | | | pass | not run | not run | 2026-12-16 |
+| s ed 08 | | | pass | not run | not run | 2026-12-16 |
+| s fx 02 | | | pass | not run | not run | 2026-12-16 |
+| s fx 03 | | | pass | not run | not run | 2026-12-16 |
+| s pin 02 | | | pass | not run | not run | 2026-12-16 |
+| s pin 03 | | | pass | not run | not run | 2026-12-16 |

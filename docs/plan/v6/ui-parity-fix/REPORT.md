@@ -1613,7 +1613,9 @@ Green after the fixes: `editor_operations` 2/2, `editor_tool_matrix` 11/11 (1 ig
 
 **Gates:** `cargo xtask comments`, `boundaries`, `layers`, `duplicates`, `contracts`, `settings-readers`, `deny`, `orig-check`, `budget` ok (`budget` missed once on `ascii_art` 0.34 ms, passed on the re-run at 0.23 ms); clippy `-D warnings` clean; unit/UI tests of the touched crates 940 passed, 0 failed. **Failing, older than this work:** `ui-rule` 1 (`tools-screen/src/ui/screen_render.rs:180`), `i18n` 7 unused `shell: dialog-trust-*` keys. 14 `ui-rule` findings from my earlier cards were fixed (separate commit). `trace --card UI-S-09` checks 0 ids (it does not know `UI-` ids).
 
-**NOT VERIFIED:** Windows and Linux; 2x scale; hover looks by eye; the editor at a width above 1080; emoji picker scrolling speed with 1595 pictures by hand; full `cargo xtask ci` and the full e2e run (after this commit).
+**NOT VERIFIED:** Windows and Linux; 2x scale; hover looks by eye; the editor at a width above 1080; emoji picker scrolling speed with 1595 pictures by hand; full `cargo xtask ci`.
+
+**Full real-app run after the commit** (`cargo xtask e2e`, on `9a7d2cdd`): 141 suites, 1019 passed, **18 failed**, 7 ignored. All 18 were already `fail` in the report before this work (`47f3f906`), and the messages match the notes of 2026-12-14 in `E2E-REPORT.md`: history tiles 248 wide for 250 and a timeout (cause not examined), uploader window 1080 wide for 1120 and history window 1080 for 1300 (this display), main window at x 80 for 120, the options-dialog case of `scrolling`, `s_cap_01`, `visual_editor` 8, `visual_shell` 3. The `visual_*` cases compare Rust with older Rust pictures; the screens changed on purpose and the baselines were not regenerated (needs your review).
 
 ## Final runs of this stretch (after K-1..K-6, S-01)
 
