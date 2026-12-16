@@ -4,9 +4,10 @@
 use super::tool_model::{Field, Flag, ICON_SIZES, Pick, Text, ToolAction, ToolView};
 use super::widgets::{
     Choice, Field as TextField, Look, Push, measure_push, render_button, render_check, render_check_text,
-    render_color, render_field, render_hint, render_icon_action, render_mono_field, render_muted,
-    render_number, render_path, render_picture, render_position_grid, render_primary, render_push,
-    render_radio, render_seg, render_select, render_slider, render_text, render_unit_number,
+    render_color, render_field, render_grid_size, render_hint, render_icon_action, render_mono_field,
+    render_muted, render_path, render_picture, render_position_grid, render_primary, render_push,
+    render_radio, render_seg, render_select, render_slider, render_split_grid, render_text,
+    render_unit_number,
 };
 use crate::tools::Tool;
 use egui::{TextureHandle, Ui, Vec2, accesskit};
@@ -15,7 +16,7 @@ use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::generated::{H_SM, RADIUS_SM};
 use sx_ui_kit::widgets::{
     CardActionSpec, ListRow, Pane, StatusKind, TextKind, ToolPart, ToolSpec, banner, card_action,
-    empty_block, flush_list_box, tool_frame, tool_row,
+    empty_block, field, flush_list_box, tool_frame, tool_row,
 };
 
 /// Space between the buttons of the list's bar.
@@ -37,6 +38,12 @@ const PNG_GAP: f32 = 8.0;
 const NOTE_GAP: f32 = 6.0;
 /// The gap of the watermark's source rows (`.v`).
 const SOURCE_GAP: f32 = 8.0;
+/// The one column of the single-picture tools: 20 px around, 16 px between its blocks.
+const COLUMN: Pane = Pane {
+    width: 0.0,
+    pad: 20,
+    gap: 16.0,
+};
 /// The nine squares, row by row: node id and the old name, in the order of [`POSITIONS`].
 const PLACES: [(&str, &str); 9] = [
     ("s-wm-position-top-left", "TopLeft"),
@@ -174,27 +181,6 @@ fn render_choices(
     });
 }
 
-/// A number box.
-fn render_num(
-    ui: &mut Ui,
-    draw: &Draw<'_>,
-    out: &mut Vec<ToolAction>,
-    ids: (&str, &str),
-    range: (f64, f64),
-    value: f64,
-    field: Field,
-) {
-    render_number(
-        ui,
-        &draw.look,
-        out,
-        ids,
-        (range.0, range.1, 1.0),
-        value,
-        move |v| ToolAction::Num(field, v),
-    );
-}
-
 /// A slider.
 fn render_slide(
     ui: &mut Ui,
@@ -207,29 +193,6 @@ fn render_slide(
     let how = (0.0, 100.0);
     render_slider(ui, &draw.look, out, ids, how, value, move |v| {
         ToolAction::Num(field, v)
-    });
-}
-
-/// A single-line text box.
-fn render_line(
-    ui: &mut Ui,
-    draw: &Draw<'_>,
-    out: &mut Vec<ToolAction>,
-    ids: (&str, &str),
-    value: &str,
-    text: Text,
-) {
-    let label = draw.look.i18n.tr(ids.1);
-    let field = TextField {
-        id: ids.0,
-        label: &label,
-        hint: "",
-        kind: TextKind::Single,
-        enabled: !draw.view.busy,
-        width: 220.0,
-    };
-    render_field(ui, &draw.look, out, &field, value, move |v| {
-        ToolAction::Text(text, v)
     });
 }
 
@@ -1132,62 +1095,130 @@ fn render_cards_main(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
     render_run(ui, draw, out);
 }
 
-/// The splitter.
+/// The splitter: the picture, the output folder, the split layout card, the message and the action.
 fn render_splitter(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
-    // Splitter card: the picture, grid size and split action
-    render_text(ui, &draw.look, "s-sp-image", &draw.view.first);
-    render_act(
-        ui,
-        draw,
-        out,
-        ("s-sp-browse-image", "it-folder-browse"),
-        ToolAction::BrowseSlot(0),
-        !draw.view.busy,
-    );
-    render_num(
-        ui,
-        draw,
-        out,
-        ("s-sp-rows", "it-sp-rows"),
-        (1.0, 100.0),
-        draw.values.sp.0,
-        Field::SpRows,
-    );
-    render_num(
-        ui,
-        draw,
-        out,
-        ("s-sp-columns", "it-sp-columns"),
-        (1.0, 100.0),
-        draw.values.sp.1,
-        Field::SpColumns,
-    );
-    render_text(ui, &draw.look, "s-sp-grid", &draw.view.grid);
-    render_line(
-        ui,
-        draw,
-        out,
-        ("s-sp-folder", "it-folder"),
-        &draw.values.output.0,
-        Text::Folder,
-    );
-    render_act(
-        ui,
-        draw,
-        out,
-        ("s-it-folder-browse", "it-folder-browse"),
-        ToolAction::BrowseFolder,
-        !draw.view.busy,
-    );
-    render_text(ui, &draw.look, "s-sp-message", &draw.view.message);
-    render_primary(
-        ui,
-        &draw.look,
-        out,
-        ("s-sp-run", draw.view.run_key),
-        ToolAction::Run,
-        draw.view.can_run,
-    );
+    let image = PathBox {
+        ids: ("s-sp-image", "it-sp-image"),
+        value: &draw.view.first,
+        text: Text::Image,
+        browse: "s-sp-browse-image",
+        action: ToolAction::BrowseSlot(0),
+    };
+    render_path_box(ui, draw, out, image);
+    // Where the pieces are written
+    let folder = PathBox {
+        ids: ("s-sp-folder", "it-folder"),
+        value: &draw.values.output.0,
+        text: Text::Folder,
+        browse: "s-it-folder-browse",
+        action: ToolAction::BrowseFolder,
+    };
+    render_path_box(ui, draw, out, folder);
+    render_split_card(ui, draw, out);
+    render_muted(ui, &draw.look, "s-sp-message", &draw.view.message);
+    render_end_run(ui, draw, out, "s-sp-run");
+}
+
+/// A path typed or browsed: its label above, the box, then Browse….
+struct PathBox<'a> {
+    ids: (&'a str, &'a str),
+    value: &'a str,
+    text: Text,
+    browse: &'a str,
+    action: ToolAction,
+}
+
+/// Draws a [`PathBox`].
+fn render_path_box(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>, path: PathBox<'_>) {
+    let label = draw.look.i18n.tr(path.ids.1);
+    field(ui, draw.look.theme, &label, None, |ui| {
+        ui.horizontal(|ui| render_path_row(ui, draw, out, &label, path));
+    });
+}
+
+/// The box takes what the button leaves.
+fn render_path_row(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>, label: &str, path: PathBox<'_>) {
+    // These Browse buttons are of the full control height
+    let browse = (path.browse, "it-folder-browse");
+    let push = Push {
+        small: false,
+        ..get_browse_push(draw)
+    };
+    let entry = TextField {
+        id: path.ids.0,
+        label,
+        hint: "",
+        kind: TextKind::Single,
+        enabled: !draw.view.busy,
+        width: get_field_width(ui, draw, browse, push),
+    };
+    let text = path.text;
+    let make = |v| ToolAction::Text(text, v);
+    render_field(ui, &draw.look, out, &entry, path.value, make);
+    render_push(ui, &draw.look, out, browse, push, path.action);
+}
+
+/// The columns, the rows and a drawing of the grid.
+fn render_split_card(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    let title = draw.look.i18n.tr("it-sp-layout");
+    let head = CardActionSpec {
+        id: "s-sp-card",
+        title: &title,
+        icon: Some(get_tool_icon(draw.view.tool)),
+    };
+    let body = |ui: &mut Ui| render_split_rows(ui, draw, out);
+    card_action(ui, draw.look.theme, &head, |_| {}, body);
+}
+
+/// The rows of the split layout card, columns first as the old card lists them.
+fn render_split_rows(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    let columns = ("s-sp-columns", "it-sp-columns", Field::SpColumns);
+    render_count(ui, draw, out, columns, draw.values.sp.1);
+    // Then the rows
+    let rows = ("s-sp-rows", "it-sp-rows", Field::SpRows);
+    render_count(ui, draw, out, rows, draw.values.sp.0);
+    ui.horizontal(|ui| render_grid_line(ui, draw));
+}
+
+/// A count from 1 to 100 under or beside its label.
+fn render_count(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    out: &mut Vec<ToolAction>,
+    (id, key, field): (&str, &str, Field),
+    value: f64,
+) {
+    render_labelled(ui, draw, key, |ui, label| {
+        let how = ((1.0, 100.0), None, NUMBER_WIDTH);
+        let make = |v| ToolAction::Num(field, v);
+        render_unit_number(ui, &draw.look, out, (id, label), how, value, make);
+    });
+}
+
+/// The drawing of the grid and its size in words.
+fn render_grid_line(ui: &mut Ui, draw: &Draw<'_>) {
+    render_split_grid(ui, &draw.look, draw.view.grid_cells);
+    let words = with_colon(draw.look.i18n.tr("it-sp-grid"));
+    render_grid_size(ui, &draw.look, "s-sp-grid", (&words, &draw.view.grid));
+}
+
+/// The action alone at the right end of its row.
+fn render_end_run(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>, id: &str) {
+    let push = Push {
+        icon: Some(get_tool_icon(draw.view.tool)),
+        primary: true,
+        enabled: draw.view.can_run,
+        small: false,
+        width: 0.0,
+    };
+    // The row is as high as the button
+    ui.horizontal(|ui| {
+        let right = egui::Layout::right_to_left(egui::Align::Center);
+        ui.with_layout(right, |ui| {
+            let run = (id, draw.view.run_key);
+            render_push(ui, &draw.look, out, run, push, ToolAction::Run);
+        });
+    });
 }
 
 /// The comparer's picture slots and result.
@@ -1341,9 +1372,24 @@ pub fn show_tool(ui: &mut Ui, draw: &Draw<'_>) -> Vec<ToolAction> {
     out
 }
 
-/// The splitter in a panel.
+/// The splitter's window: one padded column.
 fn render_splitter_panel(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
-    egui::CentralPanel::default().show(ui, |ui| render_splitter(ui, draw, out));
+    let spec = get_column_spec("s-sp");
+    tool_frame(ui, draw.look.theme, &spec, |ui, _| {
+        render_splitter(ui, draw, out);
+    });
+}
+
+/// A window that is one padded column (`.p20 .v.g16`).
+fn get_column_spec(id: &str) -> ToolSpec<'_> {
+    ToolSpec {
+        id,
+        toolbar: false,
+        left: None,
+        right: None,
+        footer: false,
+        main: COLUMN,
+    }
 }
 
 /// The comparer in a panel.

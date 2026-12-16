@@ -883,6 +883,45 @@ fn watermark_position_is_a_grid_of_squares() {
     assert_eq!(toggled(&h, "s-wm-position-bottom-right"), Some(Toggled::False));
 }
 
+/// Covers: [UI-S-10-01] the splitter shows the old field labels, card and buttons, in the old order (s-tool-02)
+#[test]
+fn splitter_shows_the_old_labels_in_order() {
+    old_labels_are_in_order(&[Tool::Splitter]);
+}
+
+/// Covers: [UI-S-10-12] the grid size reads columns × rows, as the old `sp-grid` does
+#[test]
+fn splitter_grid_reads_columns_by_rows() {
+    // Scenario: three columns and two rows, so the two orders differ
+    let (host, _io, _p) = host();
+    let mut h = window(&host, Tool::Splitter, &["/pics/a.png"]);
+    let columns = sx_feature_tools_image::ui::tool_model::Field::SpColumns;
+    h.state_mut().state.apply(ToolAction::Num(columns, 3.0));
+    pump(&mut h);
+    assert_eq!(label(&h, "s-sp-grid"), "3 × 2");
+}
+
+/// Covers: [UI-S-10-13] a path typed into the splitter's Image box is taken as the picture: the empty folder box follows it, and
+/// emptying the box disables Split (`choose`, `canSplit`)
+#[test]
+fn splitter_takes_a_typed_picture_path() {
+    // Scenario: the window opens empty, a path is typed, then cleared
+    let (host, _io, _p) = host();
+    let mut h = window(&host, Tool::Splitter, &[]);
+    assert!(disabled(&h, "s-sp-run"));
+    let image = sx_feature_tools_image::ui::tool_model::Text::Image;
+    h.state_mut()
+        .state
+        .apply(ToolAction::Text(image, "/pics/wide.png".to_owned()));
+    pump(&mut h);
+    let folder = h.get_by(|n| n.author_id() == Some("s-sp-folder"));
+    assert_eq!(folder.accesskit_node().value().as_deref(), Some("/pics"));
+    assert!(!disabled(&h, "s-sp-run"));
+    h.state_mut().state.apply(ToolAction::Text(image, String::new()));
+    pump(&mut h);
+    assert!(disabled(&h, "s-sp-run"));
+}
+
 /// Covers: [UI-S-10-01] the combiner says how many pictures its preview put together (s-tool-01, `combiner.previewing`)
 #[test]
 fn combiner_says_how_many_pictures_it_previews() {

@@ -250,34 +250,6 @@ pub fn render_check_text<A>(
     }
 }
 
-/// A number box with spinner buttons that reports the edited value through `make`.
-pub fn render_number<A>(
-    ui: &mut Ui,
-    look: &Look<'_>,
-    out: &mut Vec<A>,
-    (id, key): (&str, &str),
-    range: (f64, f64, f64),
-    value: f64,
-    make: impl Fn(f64) -> A,
-) {
-    let label = look.i18n.tr(key);
-    let spec = sx_ui_kit::widgets::NumberFieldSpec {
-        id,
-        label: &label,
-        min: range.0,
-        max: range.1,
-        step: range.2,
-        enabled: true,
-        width: 110.0,
-        suffix: None,
-    };
-    let mut edited = value;
-    // An edit reports the new number
-    if sx_ui_kit::widgets::number_field(ui, look.theme, &spec, &mut edited).changed() {
-        out.push(make(edited));
-    }
-}
-
 /// A slider that reports the moved value through `make`.
 pub fn render_slider<A>(
     ui: &mut Ui,
@@ -481,6 +453,58 @@ pub fn render_seg<A>(
     if segmented_choice(ui, look.theme, id, label, &specs, &mut selected) {
         out.push(make(selected));
     }
+}
+
+/// The drawing of a split grid (`.tool-split-grid`): 120×80, tiles 2 px apart.
+const GRID: Vec2 = Vec2::new(120.0, 80.0);
+const GRID_GAP: f32 = 2.0;
+const GRID_RADIUS: f32 = 6.0;
+
+/// Draws `columns` × `rows` tiles. Decoration only, as the old one is hidden from screen readers.
+pub fn render_split_grid(ui: &mut Ui, look: &Look<'_>, (columns, rows): (usize, usize)) {
+    let (rect, _) = ui.allocate_exact_size(GRID, egui::Sense::hover());
+    let painter = ui.painter();
+    painter.rect_filled(rect, GRID_RADIUS, look.theme.accent.subtle_hover);
+    // The gaps are lines of the card's own colour cut through the tiles
+    let card = look.theme.palette().bg_card;
+    // Down the tiles first
+    for x in get_cuts(GRID.x, columns) {
+        let cut = egui::Rect::from_min_size(rect.min + Vec2::new(x, 0.0), Vec2::new(GRID_GAP, GRID.y));
+        painter.rect_filled(cut, 0.0, card);
+    }
+    // And the same across
+    for y in get_cuts(GRID.y, rows) {
+        let cut = egui::Rect::from_min_size(rect.min + Vec2::new(0.0, y), Vec2::new(GRID.x, GRID_GAP));
+        painter.rect_filled(cut, 0.0, card);
+    }
+}
+
+/// Where the gaps of `count` tiles over `length` start. More gaps than pixels draw none, so a huge grid stays a plain block.
+fn get_cuts(length: f32, count: usize) -> Vec<f32> {
+    let gaps = count.saturating_sub(1);
+    let tile = (length - GRID_GAP * gaps as f32) / count.max(1) as f32;
+    // No room for tiles, no cuts
+    if tile <= 0.0 {
+        return Vec::new();
+    }
+    (1..count)
+        .map(|k| k as f32 * (tile + GRID_GAP) - GRID_GAP)
+        .collect()
+}
+
+/// "Grid size:" and the size in bold beside the drawing; the node is the size alone.
+pub fn render_grid_size(ui: &mut Ui, look: &Look<'_>, id: &str, (words, size): (&str, &str)) {
+    let ink = look.theme.palette().text_secondary;
+    let name = ui.label(RichText::new(words).color(ink));
+    a11y::set_label(ui.ctx(), &name, words);
+    // The space between the two is a word space, not a control gap
+    ui.add_space(4.0 - ui.spacing().item_spacing.x);
+    let bold = RichText::new(size)
+        .font(sx_ui_kit::fonts::font(13.0, 700))
+        .color(ink);
+    let value = ui.label(bold);
+    a11y::annotate(ui.ctx(), &value, id);
+    a11y::set_label(ui.ctx(), &value, size);
 }
 
 /// The side of a position square and the gap between two (`.tool-position-grid`).

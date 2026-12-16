@@ -137,6 +137,8 @@ pub enum Text {
     Background,
     /// The watermark text colour, as `#rrggbb`.
     WmColor,
+    /// The picture path typed into a single-picture window.
+    Image,
 }
 
 /// What the user asked for in a frame.
@@ -296,6 +298,11 @@ fn combiner_options_json(options: &CombinerOptions) -> serde_json::Value {
     })
 }
 
+/// A grid count as a number of cells to draw: at least one.
+fn get_cell_count(count: i64) -> usize {
+    usize::try_from(count.max(1)).unwrap_or(1)
+}
+
 /// The converter's words that depend on its options.
 struct ConverterTexts {
     quality_key: &'static str,
@@ -369,8 +376,10 @@ pub struct ToolView {
     pub alignments: [String; 3],
     /// The watermark is a text.
     pub wm_text: bool,
-    /// The splitter grid ("2 × 2").
+    /// The splitter grid as columns × rows ("2 × 2").
     pub grid: String,
+    /// The columns and rows of its drawing.
+    pub grid_cells: (usize, usize),
     /// The comparer similarity text.
     pub similarity: String,
     /// The comparer status text.
@@ -911,7 +920,8 @@ impl ToolState {
             cv_jpeg_hint: cv_texts.jpeg_hint,
             alignments: self.alignment_names(i18n),
             wm_text: self.wm.kind == WatermarkType::Text,
-            grid: format!("{rows_n} × {columns_n}"),
+            grid: format!("{columns_n} × {rows_n}"),
+            grid_cells: (get_cell_count(columns_n), get_cell_count(rows_n)),
             similarity,
             status,
             has_comparison: self.comparison.is_some(),
@@ -1081,6 +1091,7 @@ impl ToolState {
             Text::Folder => self.folder = value,
             Text::WmText => self.wm.text = value,
             Text::WmImage => self.wm_image = value,
+            Text::Image => self.type_image(value),
             Text::Background => self.set_background(&value),
             Text::WmColor => {
                 // A text that is not a colour keeps the old one
@@ -1295,6 +1306,16 @@ impl ToolState {
     }
 
     /// Puts a picture into a single-picture slot.
+    fn type_image(&mut self, path: String) {
+        // An emptied box means no picture at all, not a picture with an empty name
+        if path.is_empty() {
+            self.files.clear();
+            return;
+        }
+        self.set_slot(0, path);
+    }
+
+    /// Puts a picture in a slot of a fixed-slot tool.
     fn set_slot(&mut self, slot: usize, path: String) {
         // A slot beyond the list is reached through empty slots
         while self.files.len() <= slot {
