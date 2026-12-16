@@ -5,9 +5,10 @@
 
 use sx_feature_remote_storage::model::{BrowserColumn, RemoteItem};
 use sx_feature_remote_storage::ui::logic::{
-    Action, NameError, Status, actions_for, can_go_up, date_text, delete_key, is_enabled, next_sort,
-    status_of, up_path, valid_name,
+    Action, NameError, Status, actions_for, can_go_up, date_text, delete_key, get_item_icon, is_enabled,
+    next_sort, status_of, up_path, valid_name,
 };
+use sx_ui_kit::icons::Icon;
 
 fn file(name: &str) -> RemoteItem {
     RemoteItem {
@@ -140,4 +141,14 @@ fn the_modified_column_shows_the_utc_date_and_nothing_without_one() {
     assert_eq!(date_text(Some(1_714_653_060_000)), "2024-05-02 12:31");
     assert_eq!(date_text(Some(0)), "1970-01-01 00:00");
     assert_eq!(date_text(None), "");
+}
+
+/// Covers: [UI-S-06-04] a row's glyph says what it is: a folder, a picture by its name, or any other file
+#[test]
+fn a_row_shows_a_folder_a_picture_or_a_file_glyph() {
+    assert_eq!(get_item_icon(&folder("old")), Icon::Folder);
+    assert_eq!(get_item_icon(&file("b.PNG")), Icon::Image);
+    assert_eq!(get_item_icon(&file("notes.txt")), Icon::File);
+    // A folder named like a picture is still a folder
+    assert_eq!(get_item_icon(&folder("x.png")), Icon::Folder);
 }

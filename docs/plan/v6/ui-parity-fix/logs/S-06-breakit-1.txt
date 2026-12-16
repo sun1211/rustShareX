@@ -34,3 +34,21 @@ verdict: RED
 
 restored (diff -q clean): True
 
+## B78-taller-rows: features/domain/remote-storage/src/ui/render.rs
+change: 'const ROW_HEIGHT: f32 = 32.0;' -> 'const ROW_HEIGHT: f32 = 26.0;'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B79-no-status-room: features/domain/remote-storage/src/ui/window.rs
+change: '(ui.available_height() - STATUS_H).max(0.0)' -> '(ui.available_height() - STATUS_H * 3.0).max(0.0)'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B80-picture-as-file: features/domain/remote-storage/src/ui/logic.rs
+change: '(false, true) => Icon::Image,' -> '(false, true) => Icon::File,'
+verdict: RED
+
+restored (diff -q clean): True
+

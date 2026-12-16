@@ -7,12 +7,12 @@ use super::logic::{
     Action, NameError, actions_for, can_go_up, delete_key, next_sort, status_of, up_path, valid_name,
 };
 use super::render::{
-    Draw, RowEvents, TopEvents, menu_labels, render_delete_prompt, render_drop, render_empty, render_header,
-    render_location_row, render_provider_row, render_rows, render_status, render_text_prompt,
+    Draw, RowEvents, STATUS_H, TopEvents, menu_labels, render_delete_prompt, render_drop, render_empty,
+    render_header, render_location_row, render_provider_row, render_rows, render_status, render_text_prompt,
 };
 use crate::model::{BrowserColumn, RemoteItem, child_path, filter_items, parent_folder, sort_items};
 use crate::state::RemoteState;
-use egui::{Ui, ViewportCommand};
+use egui::{Ui, Vec2, ViewportCommand};
 use serde_json::json;
 use sx_contracts::message::MessageArg;
 use sx_contracts::origin::Origin;
@@ -404,6 +404,31 @@ impl RemoteStorageWindow {
     }
 }
 
+impl RemoteStorageWindow {
+    /// The rows, or the text of an empty list.
+    fn show_list(
+        &mut self,
+        ui: &mut Ui,
+        draw: &Draw<'_>,
+        (items, selected): (&[RemoteItem], Option<usize>),
+        cx: &mut WindowCx<'_>,
+        state: &RemoteState,
+    ) {
+        // An empty folder, or no account, shows its text instead of rows
+        if items.is_empty() {
+            let filtered = !self.search.trim().is_empty();
+            render_empty(ui, draw, filtered, state.providers.is_empty());
+            return; // there are no rows to act on
+        }
+        let menu = |index: Option<usize>| {
+            let item = index.and_then(|i| items.get(i));
+            menu_labels(draw, &actions_for(item), item)
+        };
+        let events = render_rows(ui, draw, items, selected, &menu);
+        self.apply_rows(&events, items, cx, state);
+    }
+}
+
 impl WindowContent for RemoteStorageWindow {
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         // The state is copied out of the view so the frame reads one consistent snapshot
@@ -426,6 +451,8 @@ impl WindowContent for RemoteStorageWindow {
             .iter()
             .position(|p| p.id == state.provider)
             .unwrap_or(0);
+        // The bands of the window touch each other
+        ui.spacing_mut().item_spacing = Vec2::ZERO;
         let mut top = TopEvents::default();
         render_provider_row(ui, &draw, &state.providers, current, state.busy, &mut top);
         let root = Self::root(&state);
@@ -437,22 +464,12 @@ impl WindowContent for RemoteStorageWindow {
             self.sort = Some(next_sort(self.order(), column));
         }
         let selected = self.selected_index(&items);
-        // An empty folder, or no account, shows its text instead of rows
-        if items.is_empty() {
-            render_empty(
-                ui,
-                &draw,
-                !self.search.trim().is_empty(),
-                state.providers.is_empty(),
-            );
-        } else {
-            let menu = |index: Option<usize>| {
-                let item = index.and_then(|i| items.get(i));
-                menu_labels(&draw, &actions_for(item), item)
-            };
-            let events = render_rows(ui, &draw, &items, selected, &menu);
-            self.apply_rows(&events, &items, cx, &state);
-        }
+        // The list takes what the status bar leaves at the bottom of the window
+        let room = Vec2::new(ui.available_width(), (ui.available_height() - STATUS_H).max(0.0));
+        ui.allocate_ui(room, |ui| {
+            ui.set_min_size(room);
+            self.show_list(ui, &draw, (&items, selected), cx, &state);
+        });
         // Files over the window offer the upload; dropping them sends them
         if ui.input(|i| !i.raw.hovered_files.is_empty()) {
             render_drop(ui, &draw);

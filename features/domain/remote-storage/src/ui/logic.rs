@@ -4,6 +4,7 @@
 //! Original: `RemoteStorageBrowserViewModel`. Ported from: `$TS packages/ui-dom/src/tools/remote-storage/*`.
 
 use crate::model::{BrowserColumn, RemoteItem, format_size, parent_folder, summary_of};
+use sx_ui_kit::icons::Icon;
 
 /// What the context menu can do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -81,6 +82,17 @@ fn is_image(item: &RemoteItem) -> bool {
     item.name
         .rsplit_once('.')
         .is_some_and(|(_, extension)| IMAGE_EXTENSIONS.contains(&extension.to_lowercase().as_str()))
+}
+
+/// The glyph of a row (`$TS` `getItemIcon`): a folder, a picture by its name, or any other file.
+#[must_use]
+pub fn get_item_icon(item: &RemoteItem) -> Icon {
+    // A folder first: its name may end like a picture's
+    match (item.is_directory, is_image(item)) {
+        (true, _) => Icon::Folder,
+        (false, true) => Icon::Image,
+        (false, false) => Icon::File,
+    }
 }
 
 /// Whether the menu entry `action` works on `item` (`None` is the empty area): View opens pictures only, the other

@@ -2278,16 +2278,16 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 | Splitter grid and tiles | S-TOOL-02 | grid fields, tiles written | pass | not run | not run | 2026-11-29 |
 | Comparer two pictures and similarity | S-TOOL-07 | asks for two, then similarity | pass | not run | not run | 2026-11-29 |
 | Icon converter sizes, depths, saves | S-TOOL-08 | six sizes, two depths, icon on disk | pass | not run | not run | 2026-11-29 |
-| the combiner needs two pictures | | | pass | not run | not run | 2026-12-14 |
-| the comparer shows the similarity | | | pass | not run | not run | 2026-12-14 |
-| the converter shows png options and converts | | | pass | not run | not run | 2026-12-14 |
-| the icon converter saves an icon | | | pass | not run | not run | 2026-12-14 |
-| the resizer removes the selected row | | | pass | not run | not run | 2026-12-14 |
-| the resizer resizes the listed picture | | | pass | not run | not run | 2026-12-14 |
-| the splitter splits into tiles | | | pass | not run | not run | 2026-12-14 |
-| the thumbnailer writes a thumbnail | | | pass | not run | not run | 2026-12-14 |
-| the watermark switches cards | | | pass | not run | not run | 2026-12-14 |
-| the combiner layout is saved in the task settings and a new window starts from them | | | pass | not run | not run | 2026-12-14 |
+| the combiner needs two pictures | | | pass | not run | not run | 2026-12-16 |
+| the comparer shows the similarity | | | pass | not run | not run | 2026-12-16 |
+| the converter shows png options and converts | | | pass | not run | not run | 2026-12-16 |
+| the icon converter saves an icon | | | pass | not run | not run | 2026-12-16 |
+| the resizer removes the selected row | | | pass | not run | not run | 2026-12-16 |
+| the resizer resizes the listed picture | | | pass | not run | not run | 2026-12-16 |
+| the splitter splits into tiles | | | pass | not run | not run | 2026-12-16 |
+| the thumbnailer writes a thumbnail | | | pass | not run | not run | 2026-12-16 |
+| the watermark switches cards | | | pass | not run | not run | 2026-12-16 |
+| the combiner layout is saved in the task settings and a new window starts from them | | | pass | not run | not run | 2026-12-16 |
 
 ## video-tools  (Rust: apps/desktop/tests/e2e/video_tools.rs · card R8-10 · $TS: cov-b-video-converter, cov-b-video-thumbnailer, cov-b-video-trimmer, cov-b-video-player, cov-b-gif-maker, cov-b-gif-trimmer; 6 of the $TS cases ported, the rest not run)
 
@@ -2345,9 +2345,9 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the browser opens and says that no account is configured | S-DEST-07 F-T-31 | window drawn with Upload and the empty text | pass | not run | not run | 2026-12-14 |
-| the browser controls provider location refresh upload drop and the row context menu work on the sftp account | S-DEST-07 F-T-31 | `$TS` cov-b-remote-storage.test.ts:35 on a real SFTP server (own app): the provider combo shows "SFTP: Mock SFTP" with one option and the location shows the account's folder; re-choosing lists `keep.txt` again; Refresh shows a file added on the server; the Upload prompt (a local path, no file chooser) sends `from-chooser.txt` and `via-input.txt` with their content; a dropped file lands on the server and no overlay stays; the row menu offers download, upload, create, rename, delete, view, openurl and copyurl once each, Download enabled and View disabled for a file that is not an image; a click elsewhere closes it. NOT VERIFIED: the drop overlay while files hover (the control channel only drops). | pass | not run | not run | 2026-12-14 |
-| the browser opened again after an account is added lists the account | S-DEST-07 F-T-31 | Rust-only case found while porting cov-b: the browser opened with no account ("No remote storage account is configured."), closed, an SFTP account added, opened again: it lists the account's `keep.txt`. | pass | not run | not run | 2026-12-14 |
+| the browser opens and says that no account is configured | S-DEST-07 F-T-31 | window drawn with Upload and the empty text | pass | not run | not run | 2026-12-16 |
+| the browser controls provider location refresh upload drop and the row context menu work on the sftp account | S-DEST-07 F-T-31 | `$TS` cov-b-remote-storage.test.ts:35 on a real SFTP server (own app): the provider combo shows "SFTP: Mock SFTP" with one option and the location shows the account's folder; re-choosing lists `keep.txt` again; Refresh shows a file added on the server; the Upload prompt (a local path, no file chooser) sends `from-chooser.txt` and `via-input.txt` with their content; a dropped file lands on the server and no overlay stays; the row menu offers download, upload, create, rename, delete, view, openurl and copyurl once each, Download enabled and View disabled for a file that is not an image; a click elsewhere closes it. NOT VERIFIED: the drop overlay while files hover (the control channel only drops). | pass | not run | not run | 2026-12-16 |
+| the browser opened again after an account is added lists the account | S-DEST-07 F-T-31 | Rust-only case found while porting cov-b: the browser opened with no account ("No remote storage account is configured."), closed, an SFTP account added, opened again: it lists the account's `keep.txt`. | pass | not run | not run | 2026-12-16 |
 
 ## update-feed  (Rust: apps/desktop/tests/e2e/update_feed.rs · plan v6 ui-parity F-3 · $TS: apps/desktop/e2e/cov-d-update.test.ts, update-flow.test.ts; the scripted feed, the opening of the window and the manual clock, not the download)
 

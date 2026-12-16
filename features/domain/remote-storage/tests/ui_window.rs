@@ -288,3 +288,72 @@ fn enter_in_the_create_prompt_makes_the_folder() {
     assert!(h.state().files.lock().unwrap().contains_key("/pics/New folder"));
     assert!(!has(&h, "s-rs-prompt-create-input"), "the prompt is still open");
 }
+
+/// The window at the old picture's size (`s-dest-07`, 1000 x 650), drawn without the panel margin a window of the app
+/// does not have.
+fn old_window() -> Harness<'static, Rig> {
+    // The window draws into the whole of the harness
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1000.0, 650.0))
+        .build_ui_state(
+            |ui, rig: &mut Rig| {
+                let room = ui.ctx().content_rect();
+                let mut window = ui.new_child(egui::UiBuilder::new().max_rect(room));
+                rig.frame(&mut window);
+            },
+            Rig::new(),
+        );
+    h.input_mut().focused = true;
+    h.run_steps(8);
+    h
+}
+
+/// The rectangle of the node `id` as `[left, top, right, bottom]`.
+fn rect_of(h: &Harness<'_, Rig>, id: &str) -> [f32; 4] {
+    let node = h.query_by(|n| n.author_id() == Some(id));
+    let r = node.unwrap_or_else(|| panic!("no node {id}")).rect();
+    [r.left(), r.top(), r.right(), r.bottom()]
+}
+
+/// Every side within 2 points of the old picture's.
+fn assert_at(h: &Harness<'_, Rig>, id: &str, want: [f32; 4]) {
+    let got = rect_of(h, id);
+    // Side by side, so a failure names the whole rectangle
+    let near = got.iter().zip(want).all(|(g, w)| (g - w).abs() <= 2.0);
+    assert!(near, "{id}: {got:?}, the old picture has {want:?}");
+}
+
+/// Covers: [UI-S-06-04] the window is laid out as the old one: the provider over its box with the two buttons at the right,
+/// the location box over Up, Refresh and the search, the column chips, rows a line apart and the status bar at the bottom
+#[test]
+fn the_window_is_laid_out_as_the_old_picture() {
+    let h = old_window();
+    // The first toolbar
+    assert_at(&h, "s-rs-provider", [10.0, 30.0, 180.0, 64.0]);
+    assert_at(&h, "s-rs-create", [761.0, 21.0, 890.0, 49.0]);
+    assert_at(&h, "s-rs-upload", [894.0, 21.0, 990.0, 49.0]);
+    // The second: the location over the three controls
+    assert_at(&h, "s-rs-up", [10.0, 118.0, 38.0, 146.0]);
+    assert_at(&h, "s-rs-refresh", [42.0, 118.0, 70.0, 146.0]);
+    let location = rect_of(&h, "s-rs-location");
+    assert!(
+        location[1] >= 77.0 && location[3] <= 111.0,
+        "location {location:?}"
+    );
+    // The column chips start where the old columns do
+    for (id, left) in [("name", 12.0), ("size", 315.0), ("modified", 547.0)] {
+        let chip = rect_of(&h, &format!("s-rs-col-{id}"));
+        assert!((chip[0] - left).abs() <= 2.0, "{id} chip {chip:?}");
+        assert!((chip[1] - 164.0).abs() <= 2.0, "{id} chip {chip:?}");
+    }
+    // The rows, one line apart
+    assert_at(&h, "s-rs-row-0", [0.0, 201.0, 1000.0, 233.0]);
+    assert_at(&h, "s-rs-row-1", [0.0, 234.0, 1000.0, 266.0]);
+    // The status bar holds the counts at the bottom of the window
+    let status = h.get_by_label_contains("2 file(s), 2 folder(s)").rect();
+    assert!(
+        status.top() >= 618.0 && status.bottom() <= 650.0,
+        "status {status:?}"
+    );
+    assert!(h.query_by_label_contains("total").is_some(), "the total");
+}
