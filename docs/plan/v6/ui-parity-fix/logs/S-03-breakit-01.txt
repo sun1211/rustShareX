@@ -1,0 +1,18 @@
+== break 1: the hovered toast never grows
+test the_window_is_the_card_and_grows_by_the_button_row_while_hovered ... FAILED
+test each_placement_sends_the_window_to_its_corner_edge_or_centre ... ok
+--
+thread 'the_window_is_the_card_and_grows_by_the_button_row_while_hovered' (3202099) panicked at features/core/notifications/tests/ui_placement.rs:206:5:
+assertion `left == right` failed
+  left: []
+ right: [[400.0 103.0]]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+== break 2: the old 320 x 96 kind size
+test the_window_is_the_card_and_grows_by_the_button_row_while_hovered ... FAILED
+test a_toast_without_buttons_keeps_the_card_size_when_hovered ... FAILED
+test the_window_is_placed_once_per_toast ... FAILED
+test each_placement_sends_the_window_to_its_corner_edge_or_centre ... FAILED
+
+--
+thread 'the_window_is_the_card_and_grows_by_the_button_row_while_hovered' (3202812) panicked at features/core/notifications/tests/ui_placement.rs:198:5:
+assertion `left == right` failed

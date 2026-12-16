@@ -156,7 +156,8 @@ window_kinds! {
     AutoCapture => ("auto-capture", "s-cap-05", Tool, 460, 530),
     Downloader => ("downloader", "s-com-09", Tool, 560, 310),
     FfmpegMissing => ("ffmpeg-missing", "s-new-06", Tool, 520, 320),
-    Toast => ("toast", "s-shell-08", Toast, 320, 96),
+    // S-SHELL-08: the card of the old picture is 400 wide and 68 high; the buttons of a hovered toast grow the window (`toast_height`)
+    Toast => ("toast", "s-shell-08", Toast, 400, 68),
     Dialog => ("dialog", "s-com-01", Tool, 480, 180, min 360, 0),
     AfterCapture => ("after-capture", "s-pipe-01", Tool, 1040, 680, min 820, 540),
     BeforeUpload => ("before-upload", "s-pipe-02", Tool, 900, 560, min 720, 460),

@@ -12,7 +12,7 @@ use sx_e2e_client::harness::{trigger_job, wait_for, when_idle};
 use sx_e2e_client::main_window::tasks_of;
 use sx_e2e_client::pipeline::configure_pipeline;
 use sx_e2e_client::service_hosts::set_application;
-use sx_e2e_client::session::FileSession;
+use sx_e2e_client::session::{FileSession, SessionOptions, run_test};
 use sx_e2e_client::upload_suites::{run_upload_case, trigger_job_on_file, use_mock_uploader};
 
 /// The app under test.
@@ -145,6 +145,70 @@ fn the_completion_toast_of_an_uploaded_picture_shows_the_picture_as_its_thumbnai
                     .map(|t| sx_e2e_client::screens::texts_in(&t))
             );
             Ok(())
+        },
+    )
+    .unwrap();
+}
+
+/// The app of the window-size case: its own launch, no uploads.
+static TOAST_APP: FileSession = OnceLock::new();
+
+/// The size of the toast's OS window in points: its screenshot's pixels (the PNG header holds them) over the scale the app states.
+/// The card's own bounds are not used: they grow with the button row even when the window does not.
+fn toast_window_size(client: &mut sx_e2e_client::client::Client) -> Option<(f64, f64)> {
+    let (png, scale) = client.screenshot_scaled("toast").ok()?;
+    // A PNG starts with 8 bytes of signature, the IHDR chunk header (8 bytes), then the width and the height, 4 bytes each
+    let (w, h) = (png.get(16..20)?, png.get(20..24)?);
+    let px = |b: &[u8]| f64::from(u32::from_be_bytes([b[0], b[1], b[2], b[3]]));
+    Some((px(w) / scale, px(h) / scale))
+}
+
+/// Covers: [UI-S-03-03][S-SHELL-08] the toast window is the card, 400 x 68; while the pointer is over a toast that has buttons
+/// the window is 35 points higher for the button row, and back to 400 x 68 when the pointer leaves
+#[test]
+fn the_toast_is_400_by_68_and_its_window_grows_by_the_button_row_while_hovered() {
+    run_test(
+        &TOAST_APP,
+        &SessionOptions {
+            app: APP.into(),
+            ..SessionOptions::default()
+        },
+        "cov_d_toast_viewer",
+        "toast window size",
+        |s| {
+            when_idle(&mut s.client)?;
+            // 1. A toast of an image file (it has the default buttons), shown for a long time and without a fade
+            let file = s.personal_folder.join("toast-inputs").join("size.png");
+            write_png(&file, 64, 32, [0x90, 0x90, 0x90, 0xff])?;
+            trigger_job(
+                &mut s.client,
+                "notifications.show",
+                json!({
+                    "context": {
+                        "title": "ShareX",
+                        "text": "Unable to find a window with specified window title",
+                        "filePath": file.to_string_lossy(),
+                        "isImageFile": true,
+                    },
+                    "settings": { "toastWindowDuration": 60.0, "toastWindowFadeDuration": 0.0 },
+                }),
+            )?;
+            let size_is = |s: &mut sx_e2e_client::session::Session, height: f64| {
+                wait_for(Duration::from_secs(15), "the toast window's size", || {
+                    toast_window_size(&mut s.client)
+                        .filter(|(w, h)| (*w - 400.0).abs() < 1.0 && (*h - height).abs() < 1.0)
+                })
+            };
+            // 2. Unhovered the window is the card alone: 400 x 68
+            size_is(s, 68.0)?;
+            // 3. The pointer over the card adds the button row: 400 x 103
+            s.client
+                .call("ui.hover", json!({ "x": 200.0, "y": 30.0, "viewport": "toast" }))?;
+            size_is(s, 103.0)?;
+            // 4. The pointer away from the window brings it back to 400 x 68
+            s.client
+                .call("ui.hover", json!({ "x": -50.0, "y": -50.0, "viewport": "toast" }))?;
+            size_is(s, 68.0).map(|_| ())
         },
     )
     .unwrap();

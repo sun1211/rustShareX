@@ -1,0 +1,10 @@
+test the_toast_is_a_400_by_68_card_with_a_tile_a_bold_title_and_one_grey_line ... FAILED
+
+failures:
+
+--
+thread 'the_toast_is_a_400_by_68_card_with_a_tile_a_bold_title_and_one_grey_line' (3210351) panicked at features/core/notifications/tests/ui_card.rs:164:5:
+assertion `left == right` failed: title weight
+  left: Name("sx-w600")
+ right: Name("sx-w500")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

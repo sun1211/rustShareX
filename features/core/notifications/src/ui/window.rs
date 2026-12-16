@@ -3,7 +3,7 @@
 //! Original: `NotificationWindow`. Ported from: `$TS` toast host in `apps/desktop/src/renderer`.
 
 use super::events::{Action, apply_actions};
-use super::logic::{ToastClock, ToastPhase, toast_position};
+use super::logic::{ToastClock, ToastPhase, toast_height, toast_position};
 use super::render::{Draw, show_toast};
 use crate::state::{NotificationsState, Toast};
 use sx_kernel::ReadView;
@@ -15,8 +15,9 @@ use sx_shell::windows::{WindowContent, WindowCx};
 pub struct ToastWindow {
     shown: Option<(u64, ToastClock)>,
     hovered: bool,
-    /// The toast the OS window was last moved for (a toast is placed once, so a drag by the user stays).
-    placed: Option<u64>,
+    /// The toast and the window height the OS window was last placed for (a toast is placed once, so a drag by the user
+    /// stays; a change of height places it again, so a bottom placement keeps the card's bottom edge).
+    placed: Option<(u64, f32)>,
 }
 
 /// The toast on screen, if any.
@@ -40,26 +41,22 @@ impl ToastWindow {
 }
 
 impl ToastWindow {
-    /// Moves the OS window to the place the toast's placement names, once per toast (`$TS` `toastPosition`).
-    fn place(&mut self, ctx: &egui::Context, toast: &Toast) {
-        // A toast is placed once; its later frames leave the window where it is
-        if self.placed == Some(toast.id) {
+    /// Sizes the OS window to `height` and moves it to the place the toast's placement names, once per toast and again when
+    /// the height changes (`$TS` `toastPosition`).
+    fn place(&mut self, ctx: &egui::Context, toast: &Toast, height: f32) {
+        // A toast is placed once at one height; its later frames leave the window where it is
+        if self.placed == Some((toast.id, height)) {
             return;
         }
-        self.placed = Some(toast.id);
+        self.placed = Some((toast.id, height));
+        // The width is the kind's, the height the card's (with the button row while it shows)
+        let width = ViewportKind::Toast.default_size().0 as f32;
+        ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(width, height)));
         // Without a known display the window stays where the shell opened it
         let Some(area) = toast.work_area else {
             return;
         };
-        // The size the OS gave the window, else the size the shell opens it with
-        let size = ctx.input(|i| i.viewport().outer_rect).map_or_else(
-            || {
-                let (w, h) = ViewportKind::Toast.default_size();
-                (w as f32, h as f32)
-            },
-            |rect| (rect.width(), rect.height()),
-        );
-        let (x, y) = toast_position(toast.placement, area, size);
+        let (x, y) = toast_position(toast.placement, area, (width, height));
         ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(x, y)));
     }
 }
@@ -70,10 +67,10 @@ impl WindowContent for ToastWindow {
         let Some(toast) = current(cx.view) else {
             return;
         };
-        // A new toast moves the window to its place
-        self.place(ui.ctx(), &toast);
         let dt = f64::from(ui.input(|i| i.stable_dt));
         let hovered = ui.rect_contains_pointer(ui.max_rect());
+        // A new toast, or a change of the window's height, moves the window to its place
+        self.place(ui.ctx(), &toast, toast_height(!toast.buttons.is_empty(), hovered));
         let was_hovered = self.hovered;
         self.hovered = hovered;
         let clock = self.clock_of(&toast);

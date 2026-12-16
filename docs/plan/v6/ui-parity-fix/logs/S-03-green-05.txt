@@ -1,0 +1,4 @@
+test holds_the_picture_the_wheel_over_the_stage_steps_to_the_next_picture_of_the_folder ... ok
+test the_completion_toast_of_an_uploaded_picture_shows_the_picture_as_its_thumbnail ... ok
+test the_toast_is_400_by_68_and_its_window_grows_by_the_button_row_while_hovered ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 17.54s

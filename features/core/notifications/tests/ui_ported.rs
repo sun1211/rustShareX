@@ -409,7 +409,7 @@ fn a_click_on_delete_file_asks_first_and_every_other_click_runs_at_once() {
 
 /// Ported: `shell-styles.ts` `.toast .actions button { flex: 1 }` (the buttons share one row of the toast) and the e2e
 /// case `fs_16_04_the_default_buttons_fit_inside_the_toast_window`.
-/// Covers: [FS-16-01][F-TASK-12] in the 320 point toast window every button ends inside it, for the four defaults and for all
+/// Covers: [FS-16-01][F-TASK-12] in the 400 point toast window every button ends inside it, for the four defaults and for all
 /// twelve actions, and a press on the last one still reports its own action.
 #[test]
 fn the_buttons_share_the_toast_width_so_each_ends_inside_it() {
@@ -445,15 +445,16 @@ fn the_buttons_share_the_toast_width_so_each_ends_inside_it() {
         t.buttons = actions.iter().copied().map(button).collect();
         let mut r = rig(t);
         r.hovered = true;
-        let mut h = harness_sized(r, egui::vec2(320.0, 96.0));
+        // The hovered window: the 68 point card and the 35 point button row
+        let mut h = harness_sized(r, egui::vec2(400.0, 103.0));
         h.run();
         // Each button is drawn, inside the window
         for action in &actions {
             let id = sx_ui_kit::a11y::make_id(&["shell", "08", "button", &format!("{action:?}")]);
             let right = h.get_by(|n| n.author_id() == Some(id.as_str())).rect().right();
             assert!(
-                right <= 320.0,
-                "{id} ends at {right}, the window at 320 ({} buttons)",
+                right <= 400.0,
+                "{id} ends at {right}, the window at 400 ({} buttons)",
                 actions.len()
             );
         }
@@ -467,4 +468,24 @@ fn the_buttons_share_the_toast_width_so_each_ends_inside_it() {
             vec![Action::Click(format!("{last:?}"))]
         );
     }
+}
+
+/// Covers: [UI-S-03-03][S-SHELL-08] a message of 300 characters stays on its one line and the card stays 400 x 68, a fixed size
+/// (the owner's rule; the harness insets the toast by 8 px, so its window is 416 x 84).
+#[test]
+fn a_long_message_stays_on_one_line_and_the_card_stays_400_by_68() {
+    let mut t = toast();
+    t.title = "ShareX".into();
+    t.text = "word ".repeat(60);
+    t.buttons.clear();
+    let h = harness_sized(rig(t), egui::vec2(416.0, 84.0));
+    // 1. The card is the size of the old picture
+    let card = h.get_by(|n| n.author_id() == Some("s-shell-08")).rect();
+    assert_eq!((card.width(), card.height()), (400.0, 68.0), "card {card:?}");
+    // 2. The text is one 18 px line that starts right of the tile and ends inside the 14 px padding
+    let text = h.get_by_label_contains("word word").rect();
+    assert!(
+        text.min.x >= card.min.x + 57.0 && text.max.x <= card.max.x - 14.0 && text.height() <= 18.0,
+        "text {text:?} in {card:?}"
+    );
 }

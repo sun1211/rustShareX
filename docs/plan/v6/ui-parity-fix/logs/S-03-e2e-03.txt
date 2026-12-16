@@ -1,0 +1,24 @@
+== cov_d_toast_viewer
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.11s
+xtask e2e: 1 suite(s), 2 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+== app_lifecycle
+test result: ok. 45 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 110.59s
+xtask e2e: 1 suite(s), 45 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+== capture_kinds
+test result: ok. 3 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 9.92s
+xtask e2e: 1 suite(s), 4 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+== cov_c_task_editors
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.61s
+xtask e2e: 1 suite(s), 3 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+== cov_d_empty_states
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+xtask e2e: 1 suite(s), 0 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+== destination_sharing
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.19s
+xtask e2e: 1 suite(s), 17 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+== pipeline_dialogs
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 153.91s
+xtask e2e: 1 suite(s), 26 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+== settings_task
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.48s
+xtask e2e: 1 suite(s), 2 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated

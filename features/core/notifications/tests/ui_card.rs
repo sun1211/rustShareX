@@ -107,8 +107,9 @@ fn text_of(seen: &Seen, wanted: &str) -> egui::epaint::TextShape {
         .expect("the text was painted")
 }
 
-/// Covers: [UI-K-6-04] `.toast` (`sharex-design.html:487-488`, old picture 400 x 68): a card of the elevated colour with a 1 px strong border and 12 px corners fills the window; a 32 px info tile
-/// sits 15 px from the left and 13 px from the top; the title ("ShareX", 13 px / 600) and the grey line (13 px, secondary colour) start 10 px after the tile, the line 4 px under the title's 20 px line.
+/// Covers: [UI-K-6-04][UI-S-03-01] `.toast` (`sharex-design.html:487-488`, old picture 400 x 68): a card of the elevated colour with a 1 px strong border and 12 px corners fills the window; a 32 px info tile
+/// sits 15 px from the left and 13 px from the top; the title ("ShareX", `.medium`: 13 px / 500 on an 18 px line) and the grey line (`.small.muted.mt8`: 12 px on a 16 px line, secondary
+/// colour) start 10 px after the tile, the line under the title's line (egui lines of 20 + 4 + 18 px put the glyphs where the picture has them). The old picture's text measures 43 px (title) and 288 px (line) wide, which is 13 px / 500 and 12 px.
 #[test]
 fn the_toast_is_a_400_by_68_card_with_a_tile_a_bold_title_and_one_grey_line() {
     let harness = draw();
@@ -156,13 +157,13 @@ fn the_toast_is_a_400_by_68_card_with_a_tile_a_bold_title_and_one_grey_line() {
         "tile y {}",
         tile.top() - card.rect.top()
     );
-    // The title: 13 px / 600, 10 px after the tile
+    // The title: 13 px / 500, 10 px after the tile
     let title = text_of(seen, "ShareX");
     let format = &title.galley.job.sections[0].format;
     assert_eq!(format.font_id.size, 13.0, "title size");
     assert_eq!(
         format.font_id.family,
-        sx_ui_kit::fonts::weight_family(600),
+        sx_ui_kit::fonts::weight_family(500),
         "title weight"
     );
     assert!(
@@ -170,12 +171,13 @@ fn the_toast_is_a_400_by_68_card_with_a_tile_a_bold_title_and_one_grey_line() {
         "title x {}",
         title.pos.x - tile.right()
     );
-    // The grey line: the secondary colour, one row, 4 px under the title's 20 px line
+    // The grey line: 12 px, the secondary colour, one row, 4 px under the title's 20 px line (the CSS 18 + 8 + 16 split the same 42 px)
     let line = text_of(seen, "Unable to find a window with specified window title");
     assert_eq!(
         line.galley.job.sections[0].format.color, p.text_secondary,
         "line colour"
     );
+    assert_eq!(line.galley.job.sections[0].format.font_id.size, 12.0, "line size");
     assert_eq!(line.galley.rows.len(), 1, "the line wraps");
     let step = line.pos.y - title.pos.y;
     assert!(

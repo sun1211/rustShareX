@@ -78,7 +78,9 @@ pub fn show_toast(ui: &mut Ui, draw: &Draw<'_>) -> Vec<Action> {
         "s-shell-08",
     );
     // The card holds the body and, while hovered, the buttons under it
-    let buttons = render_card(ui, draw);
+    let (buttons, card) = render_card(ui, draw);
+    // The group's node covers the card (a picture of the toast is cropped to it)
+    a11y::set_bounds(ui.ctx(), ui.unique_id(), card);
     let mut actions = body_actions(&body, draw.toast);
     actions.extend(buttons);
     actions
@@ -113,16 +115,22 @@ const CARD_PAD: egui::Margin = egui::Margin {
     top: 12,
     bottom: 12,
 };
-/// The line height of the title and of the message.
+/// The line height of the title. The CSS is an 18 px line, 8 px, a 16 px line (`.medium`, `.small.mt8`); egui centres a glyph in
+/// its line differently from a browser, so the same 42 px are split 20 + 4 + 18, which puts the glyph rows of the title and of the
+/// message where the old picture has them (measured: title ink rows 17..27, message 41..52).
 const TITLE_LINE: f32 = 20.0;
-/// The line height of the message line.
+/// The size of the message line (`.small`: 12 px).
+const TEXT_SIZE: f32 = 12.0;
+/// The line height of the message line (see `TITLE_LINE`).
 const TEXT_LINE: f32 = 18.0;
+/// The space between the title and the message line (see `TITLE_LINE`).
+const LINES_GAP: f32 = 4.0;
 
 /// The card: the elevated colour, a 1 px strong border and 12 px corners, as large as the window, with the body and, while hovered, the button row under it.
-fn render_card(ui: &mut Ui, draw: &Draw<'_>) -> Vec<Action> {
+fn render_card(ui: &mut Ui, draw: &Draw<'_>) -> (Vec<Action>, egui::Rect) {
     let p = draw.theme.palette();
     let size = ui.available_size();
-    egui::Frame::new()
+    let card = egui::Frame::new()
         .fill(p.bg_elevated)
         .stroke(egui::Stroke::new(1.0, p.border_strong))
         .corner_radius(RADIUS_LG)
@@ -132,8 +140,9 @@ fn render_card(ui: &mut Ui, draw: &Draw<'_>) -> Vec<Action> {
             ui.spacing_mut().item_spacing.y = 0.0;
             render_body(ui, draw);
             render_buttons(ui, draw)
-        })
-        .inner
+        });
+    // What the buttons did, and where the card is
+    (card.inner, card.response.rect)
 }
 
 /// The body: the picture or tile on the left, the lines on the right, 10 px apart, inside the card padding.
@@ -141,7 +150,7 @@ fn render_body(ui: &mut Ui, draw: &Draw<'_>) {
     egui::Frame::new().inner_margin(CARD_PAD).show(ui, |ui| {
         // The body spans the card so the button row under it does too
         ui.set_width(ui.available_width());
-        ui.spacing_mut().item_spacing = egui::vec2(10.0, 4.0);
+        ui.spacing_mut().item_spacing = egui::vec2(10.0, 0.0);
         ui.horizontal_top(|ui| {
             render_picture(ui, draw);
             render_lines(ui, draw);
@@ -168,21 +177,23 @@ fn render_info_tile(ui: &mut Ui, draw: &Draw<'_>) {
     icon_tile(ui, draw.theme, Icon::Info, TILE_SIDE);
 }
 
-/// The title (13 px / 600) over one grey line (13 px, secondary colour) that is cut where the card ends.
+/// The title (13 px / 500) over one grey line (12 px, secondary colour) that is cut where the card ends.
 fn render_lines(ui: &mut Ui, draw: &Draw<'_>) {
     let p = draw.theme.palette();
     ui.vertical(|ui| {
+        // The two lines are apart by the margin of the message, not by egui's row spacing
+        ui.spacing_mut().item_spacing.y = LINES_GAP;
         ui.label(
             egui::RichText::new(&draw.toast.title)
                 .size(13.0)
-                .family(sx_ui_kit::fonts::weight_family(600))
+                .family(sx_ui_kit::fonts::weight_family(500))
                 .line_height(Some(TITLE_LINE))
                 .color(p.text),
         );
         ui.add(
             egui::Label::new(
                 egui::RichText::new(&draw.toast.text)
-                    .size(13.0)
+                    .size(TEXT_SIZE)
                     .line_height(Some(TEXT_LINE))
                     .color(p.text_secondary),
             )

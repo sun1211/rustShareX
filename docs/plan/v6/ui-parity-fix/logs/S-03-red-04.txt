@@ -1,0 +1,4 @@
+test the_toast_is_400_by_68_and_its_window_grows_by_the_button_row_while_hovered ... FAILED
+thread 'the_toast_is_400_by_68_and_its_window_grows_by_the_button_row_while_hovered' (3269584) panicked at apps/desktop/tests/e2e/cov_d_toast_viewer.rs:214:6:
+called `Result::unwrap()` on an `Err` value: "Timed out waiting for the toast window's size"
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 15.99s

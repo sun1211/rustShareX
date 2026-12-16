@@ -3,8 +3,10 @@
 //! Spec (`$TS` = commit `6f1119d1`): `toast-notifier.ts` shows the window at `toastPosition(placement, workArea, size)`
 //! with the work area of the display nearest the cursor (`notifications.ts`), the margin 10 and `Math.round` centring;
 //! the original `NotificationForm` does the same for `ToastWindowPlacement`. The fake screen of these tests is the
-//! `single` layout (320x200 at 1x, primary), the toast window 320x96 points (`ViewportKind::Toast`).
-//! Covers: [FS-16-01] [S-SHELL-08]
+//! `single` layout (320x200 at 1x, primary), the toast window 400x68 points, the size of the card in the old picture
+//! `s-shell-08` (`ViewportKind::Toast`); while the pointer is over a toast with buttons the window is 35 points higher
+//! for the button row (`toast_height`).
+//! Covers: [FS-16-01] [S-SHELL-08] [UI-S-03-03]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use egui_kittest::Harness;
@@ -67,14 +69,23 @@ impl Rig {
 
 fn harness() -> Harness<'static, Rig> {
     Harness::builder()
-        .with_size(egui::vec2(320.0, 96.0))
+        .with_size(egui::vec2(400.0, 68.0))
         .build_ui_state(|ui, rig: &mut Rig| rig.frame(ui), Rig::new())
 }
 
 /// Shows a toast with `placement` ("TopLeft", …) and runs one frame; the positions the window asked the OS for.
 fn positions_after_show(h: &mut Harness<'_, Rig>, placement: &str) -> Vec<egui::Pos2> {
+    positions_after_show_context(h, placement, json!({ "title": "ShareX", "text": "Done" }))
+}
+
+/// Shows a toast of `context` with `placement` and runs one frame; the positions the window asked the OS for.
+fn positions_after_show_context(
+    h: &mut Harness<'_, Rig>,
+    placement: &str,
+    context: Value,
+) -> Vec<egui::Pos2> {
     let params: Value = json!({
-        "context": { "title": "ShareX", "text": "Done" },
+        "context": context,
         "settings": { "toastWindowPlacement": placement },
     });
     h.state_mut()
@@ -106,20 +117,21 @@ fn positions(h: &Harness<'_, Rig>) -> Vec<egui::Pos2> {
         .collect()
 }
 
-/// The nine placements put the 320x96 window in the 320x200 work area with a 10 point margin.
+/// The nine placements put the 400x68 window in the 320x200 work area with a 10 point margin (the window is wider than this
+/// small screen, so the right and centre columns have negative x).
 #[test]
 fn each_placement_sends_the_window_to_its_corner_edge_or_centre() {
     // One row per placement: the top-left corner of the window
     let rows = [
         ("TopLeft", (10.0, 10.0)),
-        ("TopCenter", (0.0, 10.0)),
-        ("TopRight", (-10.0, 10.0)),
-        ("MiddleLeft", (10.0, 52.0)),
-        ("MiddleCenter", (0.0, 52.0)),
-        ("MiddleRight", (-10.0, 52.0)),
-        ("BottomLeft", (10.0, 94.0)),
-        ("BottomCenter", (0.0, 94.0)),
-        ("BottomRight", (-10.0, 94.0)),
+        ("TopCenter", (-40.0, 10.0)),
+        ("TopRight", (-90.0, 10.0)),
+        ("MiddleLeft", (10.0, 66.0)),
+        ("MiddleCenter", (-40.0, 66.0)),
+        ("MiddleRight", (-90.0, 66.0)),
+        ("BottomLeft", (10.0, 122.0)),
+        ("BottomCenter", (-40.0, 122.0)),
+        ("BottomRight", (-90.0, 122.0)),
     ];
     // Each placement is checked on its own window
     for (placement, (x, y)) in rows {
@@ -149,6 +161,82 @@ fn the_window_is_placed_once_per_toast() {
     // A new toast with another placement moves the window again
     assert_eq!(
         positions_after_show(&mut h, "BottomRight"),
-        vec![egui::pos2(-10.0, 94.0)]
+        vec![egui::pos2(-90.0, 122.0)]
+    );
+}
+
+/// The `InnerSize` commands of the last frame.
+fn sizes(h: &Harness<'_, Rig>) -> Vec<egui::Vec2> {
+    // A frame with no output for the window has no resizes
+    let Some(root) = h.output().viewport_output.get(&egui::ViewportId::ROOT) else {
+        // Nothing was sent
+        return Vec::new();
+    };
+    // Only the resizes of the window matter here
+    root.commands
+        .iter()
+        .filter_map(|command| {
+            // A resize carries its size, every other command is skipped
+            if let egui::ViewportCommand::InnerSize(v) = command {
+                Some(*v)
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
+/// The window is the card's size, 400 x 68, and while the pointer is over a toast with buttons it is 35 points higher (the
+/// 1 px line and the 34 px button row); a bottom placement keeps its 10 point margin, so the window moves up by the same
+/// 35 points, and back when the pointer leaves.
+#[test]
+fn the_window_is_the_card_and_grows_by_the_button_row_while_hovered() {
+    let mut h = harness();
+    // 1. A toast of an image file has the default buttons: the card alone, 400 x 68, at the bottom margin
+    let context =
+        json!({ "title": "ShareX", "text": "Done", "filePath": "/tmp/shot.png", "isImageFile": true });
+    assert_eq!(
+        positions_after_show_context(&mut h, "BottomRight", context),
+        vec![egui::pos2(-90.0, 122.0)]
+    );
+    assert_eq!(sizes(&h), vec![egui::vec2(400.0, 68.0)]);
+    // 2. The pointer comes over it: 103 high, its top edge 35 points higher
+    h.hover_at(egui::pos2(200.0, 30.0));
+    h.step();
+    assert_eq!(sizes(&h), vec![egui::vec2(400.0, 103.0)]);
+    assert_eq!(positions(&h), vec![egui::pos2(-90.0, 87.0)]);
+    // 3. The pointer stays: nothing more is sent
+    h.step();
+    assert!(
+        sizes(&h).is_empty() && positions(&h).is_empty(),
+        "{:?} {:?}",
+        sizes(&h),
+        positions(&h)
+    );
+    // 4. The pointer leaves: back to the card alone
+    h.hover_at(egui::pos2(900.0, 900.0));
+    h.step();
+    assert_eq!(sizes(&h), vec![egui::vec2(400.0, 68.0)]);
+    assert_eq!(positions(&h), vec![egui::pos2(-90.0, 122.0)]);
+}
+
+/// A toast without a file has no executable button (`can_execute`), so hovering it adds no row: the window stays 400 x 68.
+#[test]
+fn a_toast_without_buttons_keeps_the_card_size_when_hovered() {
+    let mut h = harness();
+    // 1. The old picture's toast: a title and a text, nothing to act on
+    assert_eq!(
+        positions_after_show(&mut h, "BottomRight"),
+        vec![egui::pos2(-90.0, 122.0)]
+    );
+    assert_eq!(sizes(&h), vec![egui::vec2(400.0, 68.0)]);
+    // 2. The pointer over it changes nothing
+    h.hover_at(egui::pos2(200.0, 30.0));
+    h.step();
+    assert!(
+        sizes(&h).is_empty() && positions(&h).is_empty(),
+        "{:?} {:?}",
+        sizes(&h),
+        positions(&h)
     );
 }

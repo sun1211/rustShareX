@@ -1011,6 +1011,25 @@ The plan says: report only, no code change until the owner decides. Nothing was 
 - **NOT VERIFIED**: light theme of `s-shell-01a/02` examined only through the measures, not by eye; 2× Retina; Windows/Linux.
 - **Status**: behaviour DONE; parity of the four ids **not all `ok`** (`s-shell-03` light ok, the other seven pictures differ by the boundary-length rule). S-02 stays PARTIAL.
 
+### S-03 · Step 4 Toast (`s-shell-08`, `s-com-10`)
+
+**Spec**: old picture 400 × 68 (card with 32 px tile at (15, 13), title and one grey line); `notifications.ts:27,74` opens a 400-wide window; owner rule: fixed size. Before: the toast window was 320 × 96 (`kinds.rs`), so the card was 320 × 96.
+
+| id | red | green |
+|---|---|---|
+| UI-S-03-03 window: 400 × 68 placed with the 10 pt margin; a toast with buttons grows to 400 × 103 (68 + the 1 px line + 34 px row) while hovered and moves so a bottom placement keeps its margin; back on leave; a toast without buttons never grows | with the rule off: `left: [] right: [[400.0 103.0]]` (`ui_placement.rs`, break 1 in `logs/S-03-breakit-01.txt`); with the old `kinds.rs` size 320 × 96: 4 placement tests red (break 2) | `ui_placement` 4 passed |
+| UI-S-03-03 a 300-character message stays one line, the card stays 400 × 68 | — (the card was already `toast()`-tested at K-6; this adds the long text) | `ui_ported` green |
+| UI-S-03-03 (e2e, real app) the OS window is 400 × 68, 400 × 103 under the pointer, 400 × 68 after | rule off: `Timed out waiting for the toast window's size` (`logs/S-03-red-04.txt`) | `cov_d_toast_viewer` 3 passed (`logs/S-03-green-05.txt`) |
+| UI-K-6-04 / UI-S-03-01 text sizes: title 13 px / **500**, grey line **12 px** (old picture: title 43 px wide, line 288 px wide; with 13 px / 600 and 13 px it was 46 and 312) | `title weight left: Name("sx-w600") right: Name("sx-w500")` (`logs/S-03-red-02.txt`) | `notifications` crate green |
+
+- The test measured one thing the first attempt got wrong: the card's own node bounds grow with the button row even when the OS window does not, so the e2e reads the window's screenshot size instead (the first version of the e2e stayed green with the rule disabled, which showed it tested nothing).
+- Existing tests moved with the spec (the spec outranks them): `ui_placement` expected corners for a 320 × 96 window; the button-width test used a 320 × 96 window and now uses 400 × 103.
+- **Decision I took and the owner may change**: the plan says the card is 400 × 68 and keeps a fixed size, and also that the hover buttons keep working. The old app has a 300 px high transparent window; the Rust shell has no transparent window, so the window itself grows by the button row while hovered. A toast without buttons (the old picture's) never changes size.
+- **Parity** (`logs/S-03-e2e-03.txt` for the suites, pictures `evidence/s-shell-08.*.jpg`): size now equal 400 × 68; boundary 39 %/37 % (dark) → 94 %/94 %: **dark `layout ok` for both ids**; light stays `differs` (87 %/84 %): the old window is transparent outside the card's 12 px corners (corner pixels alpha ~0) and the Rust window is opaque, so its corners show the window colour. A transparent toast window needs a shell capability that no plan step and no spec describes: **BLOCKED** (needs the owner's decision).
+- **BLOCKED**: the second half of UI-S-03-03, *the main window shows a red notice when the message does not fit*. No spec says what the notice looks like, where in the main window it sits, how long it stays or how it is dismissed, and nothing carries the toast's overflow to the main window today. I did not invent it.
+- Eight other e2e suites that mention the toast pass (`logs/S-03-e2e-03.txt`: `app_lifecycle` 45, `pipeline_dialogs` 26, `destination_sharing` 17, `capture_kinds` 3 (+1 ignored), `cov_c_task_editors` 3, `settings_task` 2, `cov_d_empty_states` 0 tests).
+- NOT VERIFIED: the hover growth on a real bottom placement (the e2e run places the toast at the default BottomRight, but only its size was read, not whether the grown window stays inside the work area).
+
 ## Final runs of this stretch (after K-1..K-6, S-01)
 
 **E2E, `cargo xtask e2e --suite layout_parity`** (`logs/final-e2e-layout-parity-01.txt`): `105 passed; 1 failed` in 602 s. The failure was mine: `every_opened_id_is_an_electron_state` said
