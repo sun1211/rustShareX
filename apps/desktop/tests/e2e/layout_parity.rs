@@ -58,6 +58,9 @@ enum Launch {
     /// The one-display fake screen, the scripted scroll page (`SHAREX_E2E_FAKE_SCROLL`) and a 5 s scroll delay, so a capture
     /// keeps running (and its border stays up) for about 25 s.
     Scrolling,
+    /// The permission answers the old checklist picture shows: Screen Recording refused, Accessibility granted, Input
+    /// Monitoring unknown (`SHAREX_E2E_PERMISSIONS`).
+    Permissions,
 }
 
 /// The fake desktop window of the overlay state, in physical virtual-screen pixels (`$TS` `visual-capture.test.ts`).
@@ -80,6 +83,15 @@ fn options(launch: Launch) -> SessionOptions {
     match launch {
         Launch::Plain => SessionOptions {
             app: app.into(),
+            ..SessionOptions::default()
+        },
+        Launch::Permissions => SessionOptions {
+            app: app.into(),
+            env: vec![(
+                "SHAREX_E2E_PERMISSIONS".to_owned(),
+                r#"{"screen-recording":"denied","accessibility":"granted","input-monitoring":"unknown"}"#
+                    .to_owned(),
+            )],
             ..SessionOptions::default()
         },
         // The same launch the upload suites use, so the pipeline states match their E2E suites
@@ -386,6 +398,14 @@ fn open_default_task_page(s: &mut Session) -> Result<Shot, String> {
     // 2. Its first page is General
     wait_drawn(s, "task-settings")?;
     Ok(Shot::window("task-settings"))
+}
+
+/// The Checklist card of the Application settings window, cropped to the card (old picture `s-new-02`).
+fn open_checklist_card(s: &mut Session) -> Result<Shot, String> {
+    open_application_page(s, "checklist")?;
+    wait_id(s, "settings", "s-card-checklist")?;
+    wait_drawn(s, "settings")?;
+    Ok(Shot::element("settings", "s-card-checklist"))
 }
 
 /// The *Add clipboard format* card of the Application settings window, cropped to the card (old picture `s-set-01a`).
@@ -1173,6 +1193,7 @@ states! {
     (s_set_02_watch_folders, "s-set-02-watch-folders", Plain, |s| open_workflow_task_page(s, "watch-folders")),
     (s_set_02_defaults, "s-set-02-defaults", Plain, open_default_task_page),
     (s_set_01a, "s-set-01a", Plain, open_format_card),
+    (s_new_02, "s-new-02", Permissions, open_checklist_card),
     (s_set_02a, "s-set-02a", Plain, |s| open_task_overlay(s, "t-actions", ("s-program-add", "s-sset02a"))),
     (s_set_02b, "s-set-02b", Plain, |s| open_task_overlay(s, "t-watch-folders", ("s-watch-add", "s-sset02b"))),
     (s_set_02c, "s-set-02c", Plain, |s| open_task_overlay(s, "t-general-notifications", ("s-toast-buttons-configure", "s-sset02c"))),

@@ -541,6 +541,22 @@ fn panel_harness(selected: &str, with_panel: bool) -> Harness<'static, Rig> {
     h
 }
 
+/// Covers: [UI-S-04-40] every card is a named group of the window (`$TS` `card-<id>`): the Checklist card holds the panel's body
+/// inside its 1 px border and 16 px padding, which is what the old picture `s-new-02` is cut to
+#[test]
+fn a_card_of_a_page_is_a_node_around_its_content() {
+    // The checklist page with the panel drawn inside its card
+    let h = panel_harness("checklist", true);
+    let card = h.get_by(|n| n.author_id() == Some("s-card-checklist")).rect();
+    let body = h.get_by(|n| n.author_id() == Some("s-fake-panel")).rect();
+    assert!(card.contains_rect(body), "{card:?} does not hold {body:?}");
+    let inset = body.left() - card.left();
+    assert!(
+        (16.0..=18.0).contains(&inset),
+        "the body sits {inset} inside the card"
+    );
+}
+
 /// Covers: [S-NEW-02]
 #[test]
 fn the_checklist_page_draws_the_hosts_panel_and_passes_its_events_on() {

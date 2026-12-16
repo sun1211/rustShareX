@@ -1355,6 +1355,25 @@ Result: dark `size ok, layout ok`; light size exact (520 x 414), `layout` not ok
 
 After step 12, `s-set-0[12]*`: 39 ids with a Rust capture, **30 ok in both themes**; not ok: `s-set-01-checklist` (light), `-paths`, `-settings`, `-theme`, `s-set-01a` (light), `s-set-02-capture`, `-upload-clipboard` (dark), `-upload-filters`, `s-set-02c` (causes above).
 
+### Step 8 (rest) · `s-new-02`, the onboarding checklist card
+
+The old picture is the Checklist card alone, with Screen Recording refused, Accessibility granted and Input Monitoring "Needs attention". Three small changes:
+- every settings card is now a named group of the window (`$TS` `card-<id>`, `publish_card` in `settings/src/ui/render.rs`), so a picture can be cut to it (UI-S-04-40);
+- the e2e permission answers understand `"unknown"` as `$TS` does: the fake cannot read that permission, so the row says "Needs attention" (before, it said "Not granted"; UI-S-04-39; `FakePermissions::fail_reads`);
+- new capture state `s_new_02` with those answers.
+
+Result: size exact (662 x 538) in both themes; dark `size ok, layout ok`; light `layout` not ok because egui wraps "Detect windows and move the cursor with" one word earlier than Chromium (the text column is 238 px in both; the text advance differs by about 2 px). Break-its B64, B65 (`logs/S-04-breakit-17.txt`, RED, restored). e2e: `shell_app_windows` 10/10, `settings_application` 4/4, `cov_c_application_settings` 1/1, `settings_window` 9/9; `onboarding`, `cov_c_onboarding`, `w3_mac_permissions` contain 0 tests on this run.
+
+### Step 1 (follow-up) · navigation row weight, and the number boxes
+
+Re-reading the pictures showed two differences that step 1 and step 9 had left in:
+- **Navigation rows were too heavy.** The plan says weight 400. The kit used 500 from `.tree .ti`, but the old settings pages draw each row as a `<button class="ti">` and `.tree button.ti { font: inherit }` wins the cascade, so they are 400. Evidence: ink of top rows vs child rows (child is 400 in both) was 1.45 vs 1.29 (Rust / old) before, 1.29 vs 1.28 after. Only `settings_navigation` changes; the plain `tree` keeps 500 (UI-K-6-01). UI-S-04-41, B66.
+- **A number box printed "0.0"** where the old one prints "0" (`value={value}`: shortest form). UI-S-04-42, B67 (`logs/S-04-breakit-18.txt`).
+
+Gates: kit, settings, workflows and editor crate tests; clippy `-D warnings` (`sx-ui-kit`, `sx-platform`, `sx-feature-settings --features ui`, `sharex-desktop --features e2e`); `cargo xtask comments`; e2e `settings_task` 2/2, `settings_task_sweep` 18/18, `cov_c_task_editors` 3/3.
+
+`s-set-02*` after these: 25 ids with a Rust capture, **21 ok in both themes**; not ok: `-capture` (Rust shows the *Show cursor in screenshots* row, which the old macOS window hides; the Rust capture can draw the cursor, so the row is kept, D5), `-upload-clipboard` (dark, boundary 90 %), `-upload-filters` and `s-set-02c` (1 px glyph band artefacts).
+
 ## Final runs of this stretch (after K-1..K-6, S-01)
 
 **E2E, `cargo xtask e2e --suite layout_parity`** (`logs/final-e2e-layout-parity-01.txt`): `105 passed; 1 failed` in 602 s. The failure was mine: `every_opened_id_is_an_electron_state` said

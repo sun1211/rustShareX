@@ -144,7 +144,7 @@ fn render_banner(ui: &mut Ui, draw: &Draw<'_>) -> Option<Action> {
 /// One card: its heading and its visible controls.
 fn render_card(ui: &mut Ui, draw: &Draw<'_>, page_card: &Card) -> Vec<Action> {
     let mut actions = Vec::new();
-    card(ui, draw.theme, |ui| {
+    let shown = card(ui, draw.theme, |ui| {
         // The card spans the page, headed by its title
         ui.set_width(ui.available_width());
         actions.extend(render_card_head(ui, draw, page_card));
@@ -153,7 +153,15 @@ fn render_card(ui: &mut Ui, draw: &Draw<'_>, page_card: &Card) -> Vec<Action> {
             actions.extend(render_control(ui, draw, control));
         }
     });
+    publish_card(ui, draw, page_card, &shown.response);
     actions
+}
+
+/// Names the card's frame as a group of the window (`$TS` `card-<id>`), so a picture can be cut to it.
+fn publish_card(ui: &Ui, draw: &Draw<'_>, page_card: &Card, frame: &egui::Response) {
+    let title = draw.i18n.tr(&page_card.heading_key());
+    frame.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Group, true, title.as_str()));
+    a11y::annotate(ui.ctx(), frame, &a11y::make_id(&["card", page_card.id]));
 }
 
 /// The host panel whose button sits in the heading of `card`: only the Checklist card has one, and only when the host supplies the panel.

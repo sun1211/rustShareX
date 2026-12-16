@@ -1,0 +1,16 @@
+## B66-nav-rows-medium: crates/ui-kit/src/widgets/collections.rs
+change: 'tree_rows(ui, theme, (&tree_id, spec.tree_label), rows, TREE_REGULAR)' -> 'tree_rows(ui, theme, (&tree_id, spec.tree_label), rows, TREE_MEDIUM)'
+verdict: RED
+test the_settings_navigation_rows_are_regular ... FAILED
+thread 'the_settings_navigation_rows_are_regular' (5210432) panicked at crates/ui-kit/tests/kit_parity.rs:2314:9:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 54 filtered out; finished in 0.01s
+restored (diff -q clean): True
+
+## B67-number-keeps-zeros: crates/ui-kit/src/widgets/logic.rs
+change: "true => text.trim_end_matches('0').trim_end_matches('.').to_owned()," -> 'true => text,'
+verdict: RED
+test a_number_field_prints_the_shortest_form_of_its_value ... FAILED
+thread 'a_number_field_prints_the_shortest_form_of_its_value' (5211031) panicked at crates/ui-kit/tests/kit_parity.rs:2652:9:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 54 filtered out; finished in 0.01s
+restored (diff -q clean): True
+

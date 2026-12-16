@@ -18,7 +18,7 @@ use crate::sound::{Sound, SoundPlayer};
 use crate::time::{Clock, Random};
 use crate::tray::{Tray, TrayEvent, TrayMenuItem, TraySink};
 use crate::updater::{StagedUpdate, Updater};
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -562,6 +562,7 @@ impl PolicySource for FakePolicySource {
 pub struct FakePermissions {
     status: Arc<Mutex<BTreeMap<PermissionKind, PermissionStatus>>>,
     on_request: Arc<Mutex<BTreeMap<PermissionKind, PermissionStatus>>>,
+    unreadable: Arc<Mutex<BTreeSet<PermissionKind>>>,
 }
 
 impl FakePermissions {
@@ -572,7 +573,13 @@ impl FakePermissions {
 
     /// Sets the current status.
     pub fn set(&self, kind: PermissionKind, status: PermissionStatus) {
+        lock(&self.unreadable).remove(&kind);
         lock(&self.status).insert(kind, status);
+    }
+
+    /// Makes reading `kind` fail, as an OS that cannot tell (the checklist then says "unknown"), until it is set again.
+    pub fn fail_reads(&self, kind: PermissionKind) {
+        lock(&self.unreadable).insert(kind);
     }
 
     /// Sets what the user answers when asked.
@@ -583,6 +590,10 @@ impl FakePermissions {
 
 impl PermissionInspector for FakePermissions {
     fn status(&self, kind: PermissionKind) -> PlatformResult<PermissionStatus> {
+        // A permission the test made unreadable has no answer
+        if lock(&self.unreadable).contains(&kind) {
+            return Err(PlatformError::Unsupported("reading this permission"));
+        }
         Ok(lock(&self.status)
             .get(&kind)
             .copied()

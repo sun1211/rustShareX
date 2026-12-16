@@ -1,0 +1,16 @@
+## B64-unknown-reads-as-undecided: apps/desktop/src/e2e.rs
+change: 'Some("unknown") => fake.fail_reads(kind),' -> ''
+verdict: RED
+test e2e::tests::an_unknown_permission_answer_cannot_be_read ... FAILED
+thread 'e2e::tests::an_unknown_permission_answer_cannot_be_read' (5111055) panicked at apps/desktop/src/e2e.rs:1213:9:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 36 filtered out; finished in 0.00s
+restored (diff -q clean): True
+
+## B65-card-not-named: features/core/settings/src/ui/render.rs
+change: 'publish_card(ui, draw, page_card, &shown.response);' -> 'let _ = shown;'
+verdict: RED
+test a_card_of_a_page_is_a_node_around_its_content ... FAILED
+thread 'a_card_of_a_page_is_a_node_around_its_content' (5111645) panicked at features/core/settings/tests/ui_ported.rs:549:18:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 19 filtered out; finished in 0.02s
+restored (diff -q clean): True
+

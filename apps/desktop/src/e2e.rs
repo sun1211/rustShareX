@@ -124,6 +124,8 @@ pub fn fake_permissions(json: &str) -> sx_platform::fake::FakePermissions {
             Some("denied") => {
                 fake.set(kind, PermissionStatus::Denied);
             }
+            // The OS cannot tell (`$TS` "unknown")
+            Some("unknown") => fake.fail_reads(kind),
             _ => fake.set(kind, PermissionStatus::NotDetermined),
         }
     }
@@ -1202,6 +1204,27 @@ pub fn start(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Covers: [UI-S-04-39] The e2e permission answers (`$TS` `PermissionState`): "unknown" is a permission the OS cannot tell
+    /// about (the checklist shows "Needs attention"); a slug the text does not name stays undecided.
+    #[test]
+    fn an_unknown_permission_answer_cannot_be_read() {
+        use sx_platform::permissions::{PermissionInspector, PermissionKind, PermissionStatus};
+        // One answer of each kind: refused, unknown, and a permission left out
+        let fake = fake_permissions(r#"{"screen-recording":"denied","input-monitoring":"unknown"}"#);
+        assert!(
+            fake.status(PermissionKind::InputMonitoring).is_err(),
+            "unknown must not read as a status"
+        );
+        assert_eq!(
+            fake.status(PermissionKind::ScreenRecording).ok(),
+            Some(PermissionStatus::Denied)
+        );
+        assert_eq!(
+            fake.status(PermissionKind::Camera).ok(),
+            Some(PermissionStatus::NotDetermined)
+        );
+    }
 
     /// The watcher ends the app once the test process that launched it is gone (the leak of a never-dropped session).
     #[test]
