@@ -19,21 +19,33 @@ use egui::{
 };
 use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
-use sx_ui_kit::theme::generated::{SPACE_4, SPACE_8, SPACE_12, SPACE_16};
+use sx_ui_kit::theme::generated::{RADIUS_MD, SPACE_4, SPACE_8, SPACE_12};
 use sx_ui_kit::widgets::{empty_block, heading_block, kbd, progress_bar, virtual_list};
 
-/// Gap between tiles.
-const GAP: f32 = 8.0;
-/// Height of the title line of a tile.
-const TITLE_H: f32 = 20.0;
-/// Space above the empty state's heading.
-const EMPTY_TOP: f32 = 22.0;
+/// Gap between tiles (`.sx-grid { gap: 12px }`).
+const GAP: f32 = 12.0;
+/// Height of the title bar of a tile (`.cap`: an 18 px line with 7 px above and below).
+const CAP_H: f32 = 32.0;
+/// Space left of the title text (`.cap { padding: 7px 10px }`).
+const CAP_PAD_X: f32 = 10.0;
+/// The border of a tile card.
+const TILE_BORDER: f32 = 1.0;
+/// Space between the content panel's margin and the first tile: left 24 and top 16 in the old picture, less the panel's 8.
+const GRID_INSET: Vec2 = Vec2::new(16.0, 8.0);
+/// Space from the picture area's corner to a badge (`.badge-tl { top: 6px; left: 6px }`).
+const BADGE_INSET: f32 = 6.0;
+/// Height of the progress bar along the foot of the picture (`.thumb .progress { height: 4px }`).
+const PROGRESS_H: f32 = 4.0;
+/// Space above the empty state's heading: `.sx-empty { padding: 28px 32px }` less the 8 px the content panel adds.
+const EMPTY_TOP: f32 = 20.0;
 /// Space left and right of the empty state.
 const EMPTY_SIDE: i8 = 32;
-/// Height of one hotkey tip row.
-const TIP_ROW_H: f32 = 36.0;
-/// Padding inside a tile.
-const PAD: f32 = 8.0;
+/// Height of one hotkey tip row (`.hotkey-row`: a 20 px key cap with 7 px above and below).
+const TIP_ROW_H: f32 = 34.0;
+/// Space between two hotkey tip rows (`.v.g2`), so the rows are 36 px apart.
+const TIP_ROW_GAP: f32 = 2.0;
+/// Space between the heading and the first hotkey tip row (`.sx-empty { gap: 14px }`).
+const EMPTY_GAP: f32 = 14.0;
 
 /// The content panel: empty state or grid, then the overlays.
 pub fn render_content(
@@ -44,7 +56,9 @@ pub fn render_content(
     out: &mut Vec<Action>,
 ) {
     // The parts of render content, in order
-    CentralPanel::default().show(ui, |ui| {
+    // The stage is the app background (`.stage`), darker than the rail
+    let stage = Frame::central_panel(ui.style()).fill(d.theme.palette().bg_app);
+    CentralPanel::default().frame(stage).show(ui, |ui| {
         render_background(ui, d, state);
         render_body(ui, d, state, order, out);
     });
@@ -86,10 +100,12 @@ fn render_empty_state(ui: &mut Ui, d: &Draw<'_>) {
     Frame::new()
         .inner_margin(Margin::symmetric(EMPTY_SIDE, 0))
         .show(ui, |ui| {
-            heading_block(ui, d.theme, "s-main-empty", Icon::Keyboard, &title, &description);
-            // The tip rows sit on a fixed pitch with no extra row gap
+            // No row gap of egui's own: the heading and the rows are `.sx-empty { gap: 14px }` apart
             ui.spacing_mut().item_spacing.y = 0.0;
-            ui.add_space(SPACE_16);
+            heading_block(ui, d.theme, "s-main-empty", Icon::Keyboard, &title, &description);
+            ui.add_space(EMPTY_GAP);
+            // The tip rows are 34 px high with a 2 px gap between them
+            ui.spacing_mut().item_spacing.y = TIP_ROW_GAP;
             // Only configured hotkeys are listed
             for (n, tip) in configured_tips(&tips).into_iter().enumerate() {
                 render_hotkey_tip(ui, d, n, tip);
@@ -103,7 +119,7 @@ fn render_hotkey_tip(ui: &mut Ui, d: &Draw<'_>, n: usize, tip: &HotkeyTip) {
     let keys = tip_keys(tip);
     let label = format!("{} {}", keys.join("+"), tip.description);
     let size = Vec2::new(ui.available_width(), TIP_ROW_H);
-    ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
+    let row = ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
         a11y::describe_ui(
             ui,
             accesskit::Role::Group,
@@ -122,10 +138,13 @@ fn render_hotkey_tip(ui: &mut Ui, d: &Draw<'_>, n: usize, tip: &HotkeyTip) {
         ui.add_space(SPACE_8);
         ui.label(
             RichText::new(&tip.description)
-                .size(14.0)
+                .size(13.0)
                 .color(d.theme.palette().text_secondary),
         );
+        ui.unique_id()
     });
+    // The row's rectangle is known only now, so the node gets it here
+    a11y::set_bounds(ui.ctx(), row.inner, row.response.rect);
 }
 
 /// The grid of tiles on the virtual list: only the visible rows draw.
@@ -134,14 +153,24 @@ fn render_grid(ui: &mut Ui, d: &Draw<'_>, state: &mut MainState, order: &[String
     let total = d.data.tasks.len();
     // Pictures the workers finished since the last frame become textures
     state.pictures.poll(ui.ctx());
-    let columns = columns_for(ui.available_width(), tile_w, GAP);
+    let columns = columns_for(ui.available_width() - GRID_INSET.x, tile_w, GAP);
     let rows = total.div_ceil(columns);
     let row_h = tile_h + GAP;
     state.rects.clear();
     let label = d.i18n.tr("main.grid");
-    let visible = virtual_list(ui, d.theme, "s-main-grid", &label, rows, row_h, |ui, row| {
-        render_grid_row(ui, d, state, order, out, row, columns);
-    });
+    // The tiles start 24 px from the rail and 16 px from the title bar
+    let visible = Frame::new()
+        .inner_margin(Margin {
+            left: GRID_INSET.x as i8,
+            top: GRID_INSET.y as i8,
+            ..Margin::ZERO
+        })
+        .show(ui, |ui| {
+            virtual_list(ui, d.theme, "s-main-grid", &label, rows, row_h, |ui, row| {
+                render_grid_row(ui, d, state, order, out, row, columns);
+            })
+        })
+        .inner;
     // Remember what drew and which pictures may load
     state.drawn = tiles_of_rows(&visible, columns, total);
     let near = near_range(&visible, columns, total, row_h, ui.ctx().content_rect().height());
@@ -162,6 +191,8 @@ fn render_grid_row(
     columns: usize,
 ) {
     ui.horizontal(|ui| {
+        // The tiles of a row are one gap apart
+        ui.spacing_mut().item_spacing.x = GAP;
         // Visit each entry for render grid row
         for index in row_indices(row, columns, d.data.tasks.len()) {
             render_tile(ui, d, state, order, out, index);
@@ -208,10 +239,10 @@ fn render_tile_frame(ui: &mut Ui, d: &Draw<'_>, rect: Rect, selected: bool, hove
     let fill = tile_fill(d, selected, hovered);
     let stroke = egui::Stroke::new(if_selected_width(selected), tile_stroke(d, selected));
     ui.painter()
-        .rect(rect, 6.0, fill, stroke, egui::StrokeKind::Inside);
+        .rect(rect, RADIUS_MD, fill, stroke, egui::StrokeKind::Inside);
 }
 
-/// Picture, title and badges.
+/// Title bar, picture area and badges.
 fn render_tile_parts(
     ui: &mut Ui,
     d: &Draw<'_>,
@@ -221,28 +252,72 @@ fn render_tile_parts(
     index: usize,
 ) {
     let kind = tile_kind(&view.tile);
-    render_tile_picture(ui, d, state, view, rect, index, kind);
+    let (cap, picture) = get_tile_areas(d, rect);
+    render_tile_picture(ui, d, state, view, picture, index, kind);
     // The title shows unless ShowThumbnailTitle is off
     if d.data.show_title {
-        render_tile_title(ui, d, view, rect);
+        render_tile_title(ui, d, view, cap);
     }
-    render_tile_badges(ui, d, view, rect, kind);
+    render_tile_badges(ui, d, view, picture, kind);
 }
 
-/// The picture area: the real picture once it loaded, else the kind's glyph.
+/// The title bar and the picture area inside a tile's border: the bar on top, or at the foot when the setting says Bottom.
+fn get_tile_areas(d: &Draw<'_>, rect: Rect) -> (Rect, Rect) {
+    let inner = rect.shrink(TILE_BORDER);
+    let cap_h = get_cap_h(d);
+    // Top title: the bar over the picture
+    if !d.data.title_at_bottom {
+        let (cap, picture) = inner.split_top_bottom_at_y(inner.top() + cap_h);
+        return (cap, picture);
+    }
+    // Bottom title: the picture over the bar
+    let (picture, cap) = inner.split_top_bottom_at_y(inner.bottom() - cap_h);
+    (cap, picture)
+}
+
+/// The corners of the picture area that follow the card's rounded corners: the side away from the title bar, or all four without one.
+fn get_picture_corners(d: &Draw<'_>) -> egui::CornerRadius {
+    let r = (RADIUS_MD - TILE_BORDER) as u8;
+    // No title bar: the picture area holds the whole card
+    if !d.data.show_title {
+        return egui::CornerRadius::same(r);
+    }
+    // A bottom title leaves the top corners to the picture
+    if d.data.title_at_bottom {
+        egui::CornerRadius {
+            nw: r,
+            ne: r,
+            sw: 0,
+            se: 0,
+        }
+    } else {
+        egui::CornerRadius {
+            nw: 0,
+            ne: 0,
+            sw: r,
+            se: r,
+        }
+    }
+}
+
+/// The height of the title bar: none when titles are off.
+fn get_cap_h(d: &Draw<'_>) -> f32 {
+    // ShowThumbnailTitle off leaves the whole card to the picture
+    if d.data.show_title { CAP_H } else { 0.0 }
+}
+
+/// The picture area: the real picture once it loaded, else the kind's glyph, on the inset colour.
 fn render_tile_picture(
     ui: &mut Ui,
     d: &Draw<'_>,
     state: &mut MainState,
     view: &TaskView,
-    rect: Rect,
+    area: Rect,
     index: usize,
     kind: TileKind,
 ) {
-    let area = Rect::from_min_size(
-        rect.min + Vec2::new(PAD, PAD),
-        Vec2::new(rect.width() - 2.0 * PAD, rect.height() - TITLE_H - 2.0 * PAD),
-    );
+    ui.painter()
+        .rect_filled(area, get_picture_corners(d), d.theme.palette().bg_inset);
     let texture = tile_texture(ui.ctx(), d, state, view, index, kind);
     // One call per branch
     match texture {
@@ -326,14 +401,10 @@ fn kind_name(kind: TileKind) -> &'static str {
     }
 }
 
-/// The title line (when titles show).
-fn render_tile_title(ui: &mut Ui, d: &Draw<'_>, view: &TaskView, rect: Rect) {
-    let line = Rect::from_min_size(
-        Pos2::new(rect.min.x + PAD, rect.max.y - TITLE_H - 2.0),
-        Vec2::new(rect.width() - 2.0 * PAD, TITLE_H),
-    );
+/// The title text in its bar (when titles show).
+fn render_tile_title(ui: &mut Ui, d: &Draw<'_>, view: &TaskView, cap: Rect) {
     ui.painter().text(
-        line.left_center(),
+        cap.left_center() + Vec2::new(CAP_PAD_X, 0.0),
         Align2::LEFT_CENTER,
         &view.tile.file_name,
         FontId::proportional(12.0),
@@ -341,7 +412,7 @@ fn render_tile_title(ui: &mut Ui, d: &Draw<'_>, view: &TaskView, rect: Rect) {
     );
     node_of(
         ui,
-        line,
+        cap,
         &aid(&["main", "tile", "title", &view.tile.id]),
         accesskit::Role::Label,
         &view.tile.file_name,
@@ -349,26 +420,27 @@ fn render_tile_title(ui: &mut Ui, d: &Draw<'_>, view: &TaskView, rect: Rect) {
 }
 
 /// Progress, failed and play badges.
-fn render_tile_badges(ui: &mut Ui, d: &Draw<'_>, view: &TaskView, rect: Rect, kind: TileKind) {
+fn render_tile_badges(ui: &mut Ui, d: &Draw<'_>, view: &TaskView, picture: Rect, kind: TileKind) {
     // Progress while the task works
     if let Some(percent) = view.progress {
-        render_tile_progress(ui, d, view, rect, percent);
+        render_tile_progress(ui, d, view, picture, percent);
     }
     // A failed task shows the warning badge
     if is_tile_failed(&view.tile) {
-        render_badge(ui, d, view, rect, Icon::TriangleAlert, "failed");
+        render_badge(ui, d, view, picture, Icon::TriangleAlert, "failed");
     }
     // Videos show the play badge
     if kind == TileKind::Video {
-        render_badge(ui, d, view, rect, Icon::Play, "play");
+        render_badge(ui, d, view, picture, Icon::Play, "play");
     }
 }
 
 /// The progress bar along the bottom of the picture.
-fn render_tile_progress(ui: &mut Ui, d: &Draw<'_>, view: &TaskView, rect: Rect, percent: u8) {
+fn render_tile_progress(ui: &mut Ui, d: &Draw<'_>, view: &TaskView, picture: Rect, percent: u8) {
+    // The bar is as wide as the picture area, flush with its foot
     let bar = Rect::from_min_size(
-        Pos2::new(rect.min.x + PAD, rect.max.y - TITLE_H - 12.0),
-        Vec2::new(rect.width() - 2.0 * PAD, 6.0),
+        Pos2::new(picture.min.x, picture.max.y - PROGRESS_H),
+        Vec2::new(picture.width(), PROGRESS_H),
     );
     let id = aid(&["main", "tile", "progress", &view.tile.id]);
     ui.scope_builder(UiBuilder::new().max_rect(bar), |ui| {
@@ -376,9 +448,12 @@ fn render_tile_progress(ui: &mut Ui, d: &Draw<'_>, view: &TaskView, rect: Rect, 
     });
 }
 
-/// A small icon badge at the top right of a tile.
-fn render_badge(ui: &mut Ui, d: &Draw<'_>, view: &TaskView, rect: Rect, icon: Icon, name: &str) {
-    let area = Rect::from_min_size(rect.right_top() + Vec2::new(-PAD - 18.0, PAD), Vec2::splat(18.0));
+/// A small icon badge in the top right corner of a tile's picture area.
+fn render_badge(ui: &mut Ui, d: &Draw<'_>, view: &TaskView, picture: Rect, icon: Icon, name: &str) {
+    let area = Rect::from_min_size(
+        picture.right_top() + Vec2::new(-BADGE_INSET - 18.0, BADGE_INSET),
+        Vec2::splat(18.0),
+    );
     let tint = d.theme.palette().warning;
     icon.image(18.0).tint(tint).paint_at(ui, area);
     node_of(
@@ -635,7 +710,8 @@ fn pos_of(response: &egui::Response) -> (f32, f32) {
 /// The tile size (picture plus title and padding).
 fn tile_size(d: &Draw<'_>) -> (f32, f32) {
     let (w, h) = d.data.thumbnail_size;
-    (w as f32 + 2.0 * PAD, h as f32 + TITLE_H + 2.0 * PAD)
+    // The card is as wide as the setting; it is the picture area, the title bar and the border high
+    (w as f32, h as f32 + get_cap_h(d) + 2.0 * TILE_BORDER)
 }
 
 /// The tile indices of a grid row.

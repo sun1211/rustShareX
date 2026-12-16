@@ -556,6 +556,8 @@ fn not_encoded() -> StepReport {
 fn saved(path: &Path) -> StepReport {
     let mut report = StepReport::done();
     report.patch.file_path = Some(path.to_string_lossy().into_owned());
+    // The task is named by the file it saved, so a numbered name (`shot (2).png`) shows as it was written
+    report.patch.file_name = path.file_name().map(|n| n.to_string_lossy().into_owned());
     report.patch.persisted = Some(true);
     report
 }

@@ -216,6 +216,8 @@ fn default_data(view: &ReadView, capabilities: &Capabilities, catalog: &[Catalog
             .get("ShowThumbnailTitle")
             .and_then(Value::as_bool)
             .unwrap_or(true),
+        // The title is on top unless the setting says Bottom
+        title_at_bottom: settings.get("ThumbnailTitleLocation").and_then(Value::as_str) == Some("Bottom"),
         application: Some(settings),
         mac: platform == Platform::Macos,
         ..MainData::default()

@@ -706,23 +706,23 @@
     "id": "s-shell-01a",
     "kind": "main",
     "ts_open": "Two `PrintScreen` captures (name `shot`) fill the grid with thumbnails (visual-shell).",
-    "capture": false,
-    "rust_open": "needs two captures in the tile grid (helper `main_window::capture_tiles` exists); opener not written"
+    "capture": true,
+    "rust_open": "Two captures through `main_window::capture_tiles` (name `shot`); the whole main window (`open_main_with_two_tiles`)"
   },
   {
     "id": "s-shell-02",
     "kind": "main",
     "ts_open": "Navigation rail, nothing expanded: element `s-shell-02` of the main window.",
-    "capture": false,
-    "rust_open": "an element of `main` (the rail) with no accessibility bounds of its own; a region crop is not built; `s-shell-01` shows the rail inside the whole window",
+    "capture": true,
+    "rust_open": "The element `s-shell-02`: the rail panel with its bounds (`open_main_rail`)",
     "note": "Electron picture is the rail element only."
   },
   {
     "id": "s-shell-03",
     "kind": "tools",
     "ts_open": "Click Tools in the rail: element `s-shell-03`, the tools flyout.",
-    "capture": false,
-    "rust_open": "the flyout is a menu node with no bounds (`s-shell-03` in the `main` tree), so it cannot be cropped; click Tools in the rail opens it",
+    "capture": true,
+    "rust_open": "Click Tools in the rail, then the element `s-shell-03`: the flyout card with its bounds (`open_tools_flyout`)",
     "note": "Electron picture is the flyout element only."
   },
   {

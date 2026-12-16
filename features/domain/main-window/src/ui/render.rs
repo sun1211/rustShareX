@@ -151,6 +151,8 @@ fn render_title_bar(ui: &mut Ui, d: &Draw<'_>, state: &mut MainState, out: &mut 
     // The parts of render title bar, in order
     Panel::top("main-title-bar")
         .exact_size(TITLEBAR_H)
+        // The bar draws its own one-pixel line, so the panel adds none (two lines were 2 px thick)
+        .show_separator_line(false)
         .frame(Frame::new().fill(d.theme.palette().bg_toolbar))
         .show(ui, |ui| {
             let bar = ui.max_rect();
@@ -262,16 +264,20 @@ fn render_nav_panel(
 ) -> Vec<(String, Rect)> {
     // The parts of render nav panel, in order
     let mut rects = Vec::new();
-    Panel::left("main-nav")
+    let panel = Panel::left("main-nav")
         .exact_size(NAV_WIDTH)
         .resizable(false)
+        // Only the right edge has a line (`.navrail { border-right: 1px }`), drawn below
+        .show_separator_line(false)
         .frame(
             Frame::new()
                 .fill(d.theme.palette().bg_panel)
-                .stroke(Stroke::new(1.0, d.theme.palette().border))
                 .inner_margin(NAV_PAD),
         )
         .show(ui, |ui| {
+            // The rail is the screen `s-shell-02`; its rectangle is set below, once it is known
+            a11y::describe_unnamed_ui(ui, accesskit::Role::Navigation, "s-shell-02");
+            let node = ui.unique_id();
             ui.spacing_mut().item_spacing.y = 0.0;
             egui::ScrollArea::vertical().show(ui, |ui| {
                 // Visit each entry for render nav panel
@@ -279,8 +285,20 @@ fn render_nav_panel(
                     render_nav_node(ui, d, state, node, &mut rects, out);
                 }
             });
+            node
         });
+    a11y::set_bounds(ui.ctx(), panel.inner, panel.response.rect);
+    render_nav_border(ui, d, panel.response.rect);
     rects
+}
+
+/// The one-pixel line on the right edge of the navigation panel.
+fn render_nav_border(ui: &mut Ui, d: &Draw<'_>, panel: Rect) {
+    ui.painter().vline(
+        panel.right() - 0.5,
+        panel.y_range(),
+        Stroke::new(1.0, d.theme.palette().border),
+    );
 }
 
 /// One navigation node.

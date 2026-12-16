@@ -76,7 +76,27 @@ fn tools_row_opens(row: &str, viewport: &str, marker: &str) {
         // 1. The row is drawn in the flyout
         let ids = test_ids_in(&s.client.inspect("main")?);
         assert!(ids.contains(&row.to_owned()), "{row} not in {ids:?}");
-        // 2. A click on it opens the window of the tool
+        // 2. The flyout is 80 % of the window high and scrolls (`max-height: 80vh`), so a row below the fold is scrolled into the card first
+        for _ in 0..10 {
+            let tree = s.client.inspect("main")?;
+            let bounds = |id: &str| {
+                sx_e2e_client::main_window::node_in(&tree, id)
+                    .and_then(|n| n["bounds"].as_array().cloned())
+                    .map(|b| b.iter().filter_map(|v| v.as_f64()).collect::<Vec<f64>>())
+            };
+            let (card, at) = (bounds("s-shell-03").expect("the flyout"), bounds(row).expect("the row"));
+            // The row is inside the card once its bottom is above the card's bottom
+            if at[3] <= card[3] {
+                break;
+            }
+            // A wheel turn over the card moves the content up
+            s.client.call(
+                "ui.wheel",
+                json!({ "x": (card[0] + card[2]) / 2.0, "y": (card[1] + card[3]) / 2.0, "dy": -300.0, "viewport": "main" }),
+            )?;
+            s.client.settle(std::time::Duration::from_secs(5))?;
+        }
+        // 3. A click on it opens the window of the tool
         s.client.click_id(row)?;
         sx_e2e_client::harness::wait_for(std::time::Duration::from_secs(15), marker, || {
             test_ids_in(&s.client.inspect(viewport).unwrap_or_default())

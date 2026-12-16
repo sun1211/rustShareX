@@ -1,0 +1,9 @@
+# UI-S-02-03 with the old labels (before the change)
+test the_tools_flyout_rows_are_labelled_as_the_old_menu ... FAILED
+
+failures:
+
+---- the_tools_flyout_rows_are_labelled_as_the_old_menu stdout ----
+
+thread 'the_tools_flyout_rows_are_labelled_as_the_old_menu' (3086365) panicked at features/domain/main-window/tests/ui_states.rs:354:9:
+assertion `left == right` failed: row s-main-tool-tool-animatedgifmaker

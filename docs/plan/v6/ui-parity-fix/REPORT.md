@@ -974,6 +974,43 @@ the `Task` row and the `Override actions` card are present (`evidence/s-set-02-a
 
 The plan says: report only, no code change until the owner decides. Nothing was changed. What the code does today (re-read at `features/domain/pin/src/ui/window.rs:137-160`): `sync_bounds` takes the size of the *current* monitor (`viewport().monitor_size`), asks the hub to place a pin without bounds in the rectangle `(0, 0, monitor width, monitor height)` and then moves the OS window to the hub's answer. The hub places the pin inside that rectangle, which assumes the display starts at the origin (0, 0) of the virtual screen. On a Mac with two displays the second display does not start at (0, 0), so a pin can land outside every display (A19: it opened at (2326, 1482) below a 2560 × 1440 display). Effect on this plan: `s-pin-02` (pin 224 × 124) cannot be photographed on that machine. NOT VERIFIED on a single display; not a `$TS` parity item. **Decision for the owner**: place the pin from the display that holds the pointer (or the primary display's work area) instead of the origin; until then `s-pin-02` needs a one-display machine.
 
+### S-02 · Main window, rail, tile and Tools flyout (`s-shell-01`, `s-shell-01a`, `s-shell-02`, `s-shell-03`)
+
+**Spec** (plan S-02, `03-measurements.md`, design CSS): the stage is the app background; the rail has one right border and no frame stroke; the empty state is a 50 px heading block, a 14 px gap and 34 px hotkey rows 2 px apart; a tile is a card with a 32 px caption bar on top and the picture below (`ThumbnailTitleLocation` Top/Bottom); the Tools flyout is 640 wide, at most 80 % of the window high, scrolls with the old classic 15 px bar, has a 28 px header (*Tools* 18 px, *Edit tools* with the pencil on the left), 11 px/600 upper-case captions with a line, two 34 px columns 2 px apart, and the `$TS` labels.
+
+| id | red (before the change) | green (after) |
+|---|---|---|
+| UI-S-02-06 (e2e) a tile is titled by the name of its saved file | `left: Some("shot.png") right: Some("shot (2).png")` (`logs/S-02-red-02.txt`) | `main_window` 5 passed (`logs/S-02-green-03.txt`, `logs/S-02-e2e-10.txt`) |
+| UI-S-02-04 a tile is a card, title bar above the picture, 12 px apart; Bottom puts it below | `left: (216.0, 186.0) right: (200.0, 184.0)` (`logs/S-02-red-04.txt`) | `main-window` crate green (`logs/S-02-green-05.txt`; 14 tests in `ui_states.rs`) |
+| UI-S-02-05 the hotkey rows sit below the heading as the old picture (heading 50, gap 14, pitch 36, row 34) | gap 15 / 13 / 17 on the way (egui's default row spacing), final value from the picture | same |
+| UI-S-02-02 the Tools flyout is 80 % of the window high and the wheel scrolls it | `left: 400.0 right: 560.0` (`logs/S-02-red-06.txt`) | same |
+| UI-S-02-03 the flyout rows are labelled as the old menu (22 labels, real `build_main_menu`) | red with the old labels: `row s-main-tool-tool-animatedgifmaker` (`logs/S-02-red-07.txt`, labels restored, `diff -q` ok) | same |
+| UI-S-02-07 the classic scroll bar has a 15 px track and an 8 px handle (kit) | track 8 wide, handle at x=112 | `sx-ui-kit` 155 + 47 passed |
+| UI-F-5 / UI-K-5-06 (existing) | | still green |
+
+- **Break-its** (`logs/S-02-breakit-09.txt`, files backed up to the scratchpad, restored, `diff -q` ok): title setting read the wrong way round → `title [[269.0 213.0] - [467.0 245.0]] in tile [[268.0 62.0] - [468.0 246.0]] left: 151.0 right: 1.0`; 18 px instead of 14 px under the heading → `gap to the first row … left: 18.0 right: 14.0`; a 12 px track → `track [[477.0 8.0] - [489.0 208.0]] … left: 12.0 right: 15.0`.
+- **Behaviour fixed on the way**: after a capture is saved the tile now shows the saved file's name (`tasks/src/pipeline/image_steps.rs` `saved()` sets `report.patch.file_name`), as the old tile does.
+- **Two existing e2e tests had to change, with the reason** (the plan's spec outranks the old tests):
+  1. `cov_e_navigation::ui_f_5_02…` clicked *Index folder* at y=717 in a 720 px window. The flyout is now `max-height: 80vh` and scrolls (the old picture is 576 of 720), so the row is below the fold. The test now wheels the card until the row is inside it, then clicks. Two runs of the suite: 6 passed each.
+  2. `task_actions::fs_16_04_show_most_recent_task_first…` failed (`left: ["4","3"] right: ["3","4"]`, `["2","1"]` vs `["1","2"]`) because `tile_ids` read the node list of `ui.inspect`, whose order is not the drawing order (the tile bounds were `[260,54..]` for tile 1 and `[472,54..]` for tile 2, so the grid itself was right). `crates/e2e-client/src/main_window.rs::tile_ids` now sorts by the tile's position (top, then left). Task actions suite 10 passed, twice.
+- **Real-app runs**: `main_window` 5, `cov_d_main_window` 4, `cov_e_navigation` 6, `destinations` 23, `shell_main_window` 12, `task_actions` 10, `task_drop_remove` 2, `shell_tray_menu` 18 — all passed (`logs/S-02-e2e-08.txt`, then the three changed suites again in `logs/S-02-e2e-10.txt`).
+- **Lint**: `cargo clippy … --all-targets -- -D warnings` for `sx-ui-kit`, `sx-feature-main-window` (ui), `sx-feature-tasks`, `sx-e2e-client`, and `sharex-desktop --features e2e`: no warning; `cargo xtask comments`: `ok (2019 files, 0 baseline exceptions)`.
+
+**Parity** (`cargo xtask parity --ids s-shell-01,s-shell-01a,s-shell-02,s-shell-03`; pictures `evidence/s-shell-0*.jpg`):
+
+| picture | before this step | now |
+|---|---|---|
+| `s-shell-01` (empty window) d / l | "Close" by eye in `02-differences.md` (no measured numbers kept) | size ok, layout **differs** by the boundary-length rule only: 90 %/90 % (dark: precision 0.899, recall 0.895), 89 %/93 % (light). Each side must reach 90 %, light recall is 0.894 |
+| `s-shell-01a` (two tiles, fixture picture) d / l | not captured | size ok, layout differs; card 260..459 × 54..237, caption 55..87, picture 100..224 are the same as the old pixel rows; what remains are lines inside the gradient picture (resampling) |
+| `s-shell-02` (rail) d / l | not captured | size ok, layout differs: boundary 86 %/83 %, 85 %/88 %; all 17 rows match (`rows [17, 17]`) |
+| `s-shell-03` (Tools flyout) d / l | flyout 400 high (UI-S-02-02 red), size differs | 640 × 576 = old; **light: layout ok**; dark: 91 %/89 % (needs 90 % each) |
+
+- **What is left in these pictures, and what I think it is** (a hypothesis, not proven): the old rail and window text is drawn by Chromium and the Rust text by egui, so glyph edges, the 600-weight tracking and the kbd chips differ by 1–3 px. I did not change `kbd`: it has a 12 px regular face and no border in its width, the spec says 11 px/500 + 2 px, and the buttons' hint caps use the same widget. The same boundary-length rule is what keeps `s-shell-01/02` from `ok`, so I will not call them done.
+- **Open, cause not investigated**: the last two flyout rows (*Video converter*, *Video player*) are drawn dimmed (disabled) in the Rust picture and enabled in the old one. I guessed FFmpeg is not found by the e2e app, but I did not check: `which ffmpeg` in my shell prints `/opt/homebrew/bin/ffmpeg`, and I did not look at where the menu builder sets `disabled`. This difference is therefore NOT explained and is part of why the dark flyout picture is still at 91 %/89 %.
+- **Difference found, not changed**: the second saved file is named `shot (2).png` by Rust and `shot (0).png` by the old app (different counter start); the spec does not list it, so no change (owner decision).
+- **NOT VERIFIED**: light theme of `s-shell-01a/02` examined only through the measures, not by eye; 2× Retina; Windows/Linux.
+- **Status**: behaviour DONE; parity of the four ids **not all `ok`** (`s-shell-03` light ok, the other seven pictures differ by the boundary-length rule). S-02 stays PARTIAL.
+
 ## Final runs of this stretch (after K-1..K-6, S-01)
 
 **E2E, `cargo xtask e2e --suite layout_parity`** (`logs/final-e2e-layout-parity-01.txt`): `105 passed; 1 failed` in 602 s. The failure was mine: `every_opened_id_is_an_electron_state` said

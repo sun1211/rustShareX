@@ -8,7 +8,7 @@
 
 mod support;
 
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use support::*;
 use sx_feature_main_window::ui::render::aid;
 
@@ -173,4 +173,187 @@ fn the_tools_flyout_rows_are_34_px_high_and_36_px_apart() {
         .fold(f32::MAX, f32::min);
     assert_eq!(pitch, 36.0, "row pitch");
     assert_eq!(rows[0].height(), 34.0, "row height");
+}
+
+/// Covers: [UI-S-02-05] the empty state follows the design's `.sx-empty`: the heading block is 50 px high (a 24 px title line, 8 px and
+/// an 18 px description line, the 44 px tile centred beside it), the first hotkey row starts 14 px below it and the rows are 36 px apart
+/// (the old picture `s-shell-01`: first key cap at y = 137, then 173, 209).
+#[test]
+fn the_hotkey_rows_sit_below_the_heading_as_the_old_picture() {
+    // Two configured hotkeys, so the pitch of the rows can be read
+    let mut rig = Rig::new(Vec::new());
+    rig.data.workflows = vec![
+        serde_json::json!({ "hotkeyInfo": { "hotkey": "Control, PrintScreen" }, "taskSettings": { "job": "PrintScreen" } }),
+        serde_json::json!({ "hotkeyInfo": { "hotkey": "Control, Alt, 1" }, "taskSettings": { "job": "PrintScreen" } }),
+    ];
+    rig.data.statuses = vec!["registered".to_owned(), "registered".to_owned()];
+    let h = harness(rig);
+    let bounds = |id: &str| {
+        h.get_by(|n| n.author_id() == Some(id))
+            .accesskit_node()
+            .bounding_box()
+            .unwrap_or_else(|| panic!("{id} has no bounds"))
+    };
+    let (heading, first, second) = (
+        bounds("s-main-empty"),
+        bounds("s-main-hotkey-tip-0"),
+        bounds("s-main-hotkey-tip-1"),
+    );
+    assert_eq!(heading.y1 - heading.y0, 50.0, "heading block height: {heading:?}");
+    assert_eq!(
+        first.y0 - heading.y1,
+        14.0,
+        "gap to the first row: {heading:?} {first:?}"
+    );
+    assert_eq!(second.y0 - first.y0, 36.0, "row pitch: {first:?} {second:?}");
+    assert_eq!(first.y1 - first.y0, 34.0, "row height: {first:?}");
+}
+
+/// The rectangle of the node with this id.
+fn rect_of(h: &egui_kittest::Harness<'static, Rig>, id: &str) -> egui::Rect {
+    h.get_by(|n| n.author_id() == Some(id)).rect()
+}
+
+/// Covers: [UI-S-02-04] a tile is the design's `.thumb`: a card as wide as the thumbnail setting (200), a 32 px title bar on top, then the
+/// picture area as high as the setting (150), one border around; two tiles are 12 px apart (the old picture `s-shell-01a`: card
+/// 200 x 184, the title `shot.png` above the picture). `ThumbnailTitleLocation: Bottom` puts the title below the picture.
+#[test]
+fn a_tile_is_a_card_with_its_title_bar_above_the_picture() {
+    let h = harness(Rig::new(vec![view("a"), view("b")]));
+    let (tile, title, next) = (
+        rect_of(&h, "s-main-tile-a"),
+        rect_of(&h, "s-main-tile-title-a"),
+        rect_of(&h, "s-main-tile-b"),
+    );
+    assert_eq!((tile.width(), tile.height()), (200.0, 184.0), "tile {tile:?}");
+    // The title bar fills the top of the card inside its 1 px border
+    assert_eq!(title.top() - tile.top(), 1.0, "title {title:?} in tile {tile:?}");
+    assert_eq!(title.height(), 32.0, "title bar height {title:?}");
+    // The next tile is 12 px to the right
+    assert_eq!(next.left() - tile.right(), 12.0, "tiles {tile:?} {next:?}");
+    // With the setting on Bottom the title bar sits at the foot of the card
+    let mut rig = Rig::new(vec![view("a")]);
+    rig.data.title_at_bottom = true;
+    let h = harness(rig);
+    let (tile, title) = (rect_of(&h, "s-main-tile-a"), rect_of(&h, "s-main-tile-title-a"));
+    assert_eq!(
+        tile.bottom() - title.bottom(),
+        1.0,
+        "bottom title {title:?} in tile {tile:?}"
+    );
+}
+
+/// A Tools menu with five categories of eight tools, taller than the flyout may be.
+fn many_tools_rig() -> Rig {
+    // The five categories of the real menu, each with eight tools of one job kind
+    let mut rig = Rig::new(Vec::new());
+    let categories = ["screen", "images", "video", "data", "system"];
+    // One submenu per category, its tools numbered
+    let nodes = categories
+        .iter()
+        .map(|name| {
+            let tools = (0..8)
+                .map(|n| {
+                    sx_menu_model::MenuNode::Item(sx_menu_model::MenuItem::new(
+                        format!("job:{name}{n}"),
+                        "job.ColorPicker",
+                        sx_menu_model::MenuAction::Job {
+                            job: sx_contracts::jobs::JobKind::ColorPicker,
+                            main_window: false,
+                        },
+                    ))
+                })
+                .collect();
+            sx_menu_model::MenuNode::Submenu(sx_menu_model::Submenu::new(
+                format!("tools:{name}"),
+                format!("menu.tools.{name}"),
+                tools,
+            ))
+        })
+        .collect();
+    // The categories sit under the one Tools entry of the navigation
+    rig.data.menu = vec![sx_menu_model::MenuNode::Submenu(sx_menu_model::Submenu::new(
+        "tools",
+        "menu.tools",
+        nodes,
+    ))];
+    rig
+}
+
+/// Covers: [UI-S-02-02] the Tools flyout is as high as 80 % of the window while its content is taller (the old picture `s-shell-03` is
+/// 576 high in the 720 window; `max-height: 80vh`), and it scrolls: the wheel brings the last category into view.
+#[test]
+fn the_tools_flyout_takes_80_percent_of_the_window_and_scrolls() {
+    let mut h = harness(many_tools_rig());
+    click(&mut h, "s-main-nav-tools");
+    let card = rect_of(&h, "s-shell-03");
+    // 80 % of the 700 px window
+    assert_eq!(card.height(), 560.0, "flyout {card:?}");
+    // The last category's caption is below the visible part at first
+    let last = "s-main-tool-category-tools-system";
+    assert!(
+        rect_of(&h, last).top() > card.bottom(),
+        "the last caption is already in view"
+    );
+    // The wheel scrolls it into view
+    // The pointer rests over the flyout (a tooltip may keep repainting, so a few steps are run)
+    h.hover_at(card.center());
+    h.run_steps(5);
+    h.input_mut().events.push(egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: egui::vec2(0.0, -2000.0),
+        phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Wheel,
+        modifiers: egui::Modifiers::NONE,
+    });
+    h.run_steps(10);
+    assert!(
+        rect_of(&h, last).bottom() <= card.bottom(),
+        "the wheel did not reach the last caption"
+    );
+}
+
+/// Covers: [UI-S-02-03] the flyout rows read as the `$TS` menu and the old picture `s-shell-03` (decision D2): the window tools end in `...`
+/// (`menu.tool.AnimatedGifMaker`, `menu.tool.VideoPlayer`), the GIF trimmer is spelled `Animated gif trimmer`.
+#[test]
+fn the_tools_flyout_rows_are_labelled_as_the_old_menu() {
+    // The real menu of the application (every tool listed, none supported on this fake platform)
+    let mut rig = Rig::new(Vec::new());
+    let context = sx_menu_model::MenuContext::new(
+        sx_menu_model::Platform::Windows,
+        sx_menu_model::Capabilities::default(),
+    );
+    rig.data.menu = sx_menu_model::build_main_menu(&context);
+    let mut h = harness(rig);
+    click(&mut h, "s-main-nav-tools");
+    // Item id of each tool and the text of the old picture (rows of the first four categories, in picture order)
+    let expected = [
+        ("job:ColorPicker", "Color picker"),
+        ("job:MouseHighlighter", "Mouse highlighter"),
+        ("job:PinToScreen", "Pin to screen"),
+        ("job:Ruler", "Ruler"),
+        ("job:ScreenColorPicker", "Screen color picker"),
+        ("job:BackgroundRemover", "Background remover"),
+        ("job:IconConverter", "Icon converter"),
+        ("job:ImageBeautifier", "Image beautifier"),
+        ("job:ImageCombiner", "Image combiner"),
+        ("job:ImageComparer", "Image comparer"),
+        ("job:ImageConverter", "Image converter"),
+        ("job:ImageEditor", "Image editor"),
+        ("job:ImageEffects", "Image effects"),
+        ("job:ImageResizer", "Image resizer"),
+        ("job:ImageSplitter", "Image splitter"),
+        ("job:ImageThumbnailer", "Image thumbnailer"),
+        ("job:ImageViewer", "Image viewer"),
+        ("job:ImageWatermark", "Image watermark"),
+        ("tool:AnimatedGifMaker", "Animated GIF maker..."),
+        ("job:AnimatedGifTrimmer", "Animated gif trimmer"),
+        ("job:VideoConverter", "Video converter"),
+        ("tool:VideoPlayer", "Video player..."),
+    ];
+    // Rows below the fold are in the tree too, so every label can be read
+    for (item, text) in expected {
+        let id = aid(&["main", "tool", item]);
+        assert_eq!(label(&h, &id).as_deref(), Some(text), "row {id}");
+    }
 }

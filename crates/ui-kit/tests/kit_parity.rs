@@ -19,10 +19,10 @@ use sx_ui_kit::theme::{Accent, Mode, Theme};
 use sx_ui_kit::widgets::{
     BigButtonSpec, ButtonVariant, CardActionSpec, ListItem, MenuEntry, MenuItem, MenuKind, NumberFieldSpec,
     SelectOption, SelectSpec, SettingsNavSpec, SliderSpec, StatusKind, TextAreaSpec, TextFieldSpec, TextKind,
-    ToggleKind, TreeNode, banner, big_button, button, capsule, capsule_icon, card, card_action, drop_zone,
-    field, kv_grid, list_box, menu_list, mono_box, number_field, progress_bar, select, settings_navigation,
-    settings_page, slider, status_bar, status_bar_icon, text_area, text_area_filling, text_field,
-    text_field_mono, toggle, tree,
+    ToggleKind, TreeNode, banner, big_button, button, capsule, capsule_icon, card, card_action,
+    classic_scroll_area, drop_zone, field, kv_grid, list_box, menu_list, mono_box, number_field,
+    progress_bar, select, settings_navigation, settings_page, slider, status_bar, status_bar_icon, text_area,
+    text_area_filling, text_field, text_field_mono, toggle, tree,
 };
 
 /// `--sx-accent` of the default accent, dark theme.
@@ -2341,5 +2341,52 @@ fn the_settings_navigation_scrolls_and_shows_its_scroll_bar() {
     assert!(
         !scroll_handles(harness.state()).is_empty(),
         "no scroll bar handle at the right edge"
+    );
+}
+
+/// Covers: [UI-S-02-07] the classic scroll bar of the old flyout (`s-shell-03`): a 15 px track in the track colour (dark: 45) at the
+/// right edge of the scrolled area, always drawn while the content overflows, with an 8 px handle (dark: 107) 4 px inside it.
+#[test]
+fn the_classic_scroll_bar_has_a_15_px_track_and_an_8_px_handle() {
+    let harness = draw(|ui, theme, _| {
+        // A 200 px high area holding 600 px of content: it overflows, so the bar shows
+        classic_scroll_area(ui, theme, 200.0, |ui| {
+            ui.allocate_space(Vec2::new(100.0, 600.0));
+        });
+    });
+    let filled = |color: Color32| -> Vec<Rect> {
+        harness
+            .state()
+            .shapes
+            .iter()
+            .filter_map(|s| {
+                // Only filled rectangles of that colour
+                if let Shape::Rect(r) = s
+                    && r.fill == color
+                {
+                    // This one is wanted
+                    return Some(r.rect);
+                }
+                None
+            })
+            .collect()
+    };
+    let tracks = filled(Color32::from_gray(45));
+    let handles = filled(Color32::from_gray(107));
+    // The widest rectangle in the track colour is the track
+    let track = tracks
+        .iter()
+        .copied()
+        .max_by(|a, b| a.width().total_cmp(&b.width()))
+        .expect("a track");
+    assert_eq!(track.width(), 15.0, "track {track:?} among {tracks:?}");
+    assert_eq!(handles.len(), 1, "one handle: {handles:?}");
+    assert_eq!(handles[0].width(), 8.0, "handle {:?}", handles[0]);
+    assert_eq!(
+        handles[0].left() - track.left(),
+        4.0,
+        "handle in track {:?} {:?}",
+        handles[0],
+        track
     );
 }

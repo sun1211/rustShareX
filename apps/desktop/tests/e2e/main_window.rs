@@ -241,3 +241,47 @@ fn a_double_click_on_a_tile_opens_its_file_under_select_and_the_click_action_set
     )
     .unwrap();
 }
+
+/// Covers: [UI-S-02-06] a tile is titled by the file that was saved: the second capture with the same name is saved under a
+/// numbered name, and its tile shows that name (the old picture `s-shell-01a`: `shot.png` and `shot (0).png`)
+#[test]
+fn a_tile_is_titled_by_the_name_of_its_saved_file() {
+    run_test(
+        &CAPTURE_APP,
+        &capture_options(),
+        "main_window",
+        "tile titles",
+        |s| {
+            // 1. Two captures with the fixed name `shot`: the second file gets a number
+            let ids = capture_tiles(&mut s.client, &s.personal_folder, 2)?;
+            let tasks = tasks_of(&mut s.client)?;
+            let tree = s.client.inspect("main")?;
+            // 2. Each tile is titled by the base name of the file its task saved
+            for id in &ids {
+                let task = tasks
+                    .iter()
+                    .find(|t| t["id"].as_u64().map(|n| n.to_string()).as_deref() == Some(id.as_str()))
+                    .expect("the task of the tile");
+                let saved = std::path::Path::new(task["filePath"].as_str().expect("a saved file"))
+                    .file_name()
+                    .expect("a file name")
+                    .to_string_lossy()
+                    .into_owned();
+                let title = node_in(&tree, &format!("s-main-tile-title-{id}")).expect("the title node");
+                assert_eq!(
+                    title["value"].as_str(),
+                    Some(saved.as_str()),
+                    "title of tile {id}: {title}"
+                );
+            }
+            // 3. The two titles differ, since the two files do
+            let titles: Vec<&str> = ids
+                .iter()
+                .filter_map(|id| node_in(&tree, &format!("s-main-tile-title-{id}"))?["value"].as_str())
+                .collect();
+            assert_ne!(titles[0], titles[1], "two tiles, one title: {titles:?}");
+            Ok(())
+        },
+    )
+    .unwrap();
+}

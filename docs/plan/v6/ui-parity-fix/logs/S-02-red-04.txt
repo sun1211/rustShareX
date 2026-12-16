@@ -1,0 +1,11 @@
+thread 'a_tile_is_a_card_with_its_title_bar_above_the_picture' (3065097) panicked at features/domain/main-window/tests/ui_states.rs:228:5:
+assertion `left == right` failed: tile [[252.0 54.0] - [468.0 240.0]]
+  left: (216.0, 186.0)
+ right: (200.0, 184.0)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+--
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p sx-feature-main-window --test ui_states`

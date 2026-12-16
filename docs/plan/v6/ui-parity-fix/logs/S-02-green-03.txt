@@ -1,0 +1,8 @@
+test a_capture_appears_as_a_tile_double_click_the_context_menu_and_shortcuts_act_on_its_file ... ok
+test a_double_click_on_a_tile_opens_its_file_under_select_and_the_click_action_setting_picks_what_a_click_does ... ok
+test a_tile_is_titled_by_the_name_of_its_saved_file ... ok
+test opens_with_the_navigation_the_hotkey_tips_and_no_tiles ... ok
+test the_capture_submenu_offers_the_cursor_toggle_and_the_delay_radios_choosing_a_delay_is_saved_and_marked ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.04s
+

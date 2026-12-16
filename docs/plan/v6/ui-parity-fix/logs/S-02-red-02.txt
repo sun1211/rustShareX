@@ -1,0 +1,11 @@
+thread 'a_tile_is_titled_by_the_name_of_its_saved_file' (3052190) panicked at apps/desktop/tests/e2e/main_window.rs:271:17:
+assertion `left == right` failed: title of tile 2: {"bounds":[476.0,210.0,676.0,230.0],"children":[],"enabled":true,"id":"s-main-tile-title-2","label":null,"nodeId":16944833211073019251,"numeric":null,"role":"Label","selected":null,"shortcut":null,"toggled":null,"value":"shot.png"}
+  left: Some("shot.png")
+ right: Some("shot (2).png")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+--
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.69s
+
+error: test failed, to rerun pass `-p sharex-desktop --test main_window`

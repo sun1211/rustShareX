@@ -57,6 +57,7 @@ impl Rig {
             menu: nav_menu(),
             thumbnail_size: (200, 150),
             show_title: true,
+            title_at_bottom: false,
             mac: false,
             system_dark: true,
         };

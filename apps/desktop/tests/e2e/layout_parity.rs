@@ -274,6 +274,34 @@ fn open_main(s: &mut Session) -> Result<Shot, String> {
     Ok(Shot::window("main"))
 }
 
+/// The main window with the two captures of `visual-shell.test.ts` (`$TS` S-SHELL-01a): a fixed name `shot`, so the tiles read
+/// `shot.png` and `shot (0).png`.
+fn open_main_with_two_tiles(s: &mut Session) -> Result<Shot, String> {
+    wait_drawn(s, "main")?;
+    sx_e2e_client::main_window::capture_tiles(&mut s.client, &s.personal_folder, 2)?;
+    Ok(Shot::window("main"))
+}
+
+/// The rail of the main window on its own (`$TS` S-SHELL-02: the element `s-shell-02`).
+fn open_main_rail(s: &mut Session) -> Result<Shot, String> {
+    wait_drawn(s, "main")?;
+    Ok(Shot::element("main", "s-shell-02"))
+}
+
+/// The Tools flyout of the main window (`$TS` S-SHELL-03: click Tools, then the element `s-shell-03`).
+fn open_tools_flyout(s: &mut Session) -> Result<Shot, String> {
+    wait_drawn(s, "main")?;
+    s.client.click_id("s-main-nav-tools")?;
+    // The flyout is open once its card has a rectangle
+    wait_for(Duration::from_secs(10), "the tools flyout", || {
+        let tree = s.client.inspect("main").ok()?;
+        // The card has a rectangle once it is laid out
+        sx_e2e_client::main_window::node_in(&tree, "s-shell-03").filter(|n| n["bounds"].is_array())?;
+        Some(())
+    })?;
+    Ok(Shot::element("main", "s-shell-03"))
+}
+
 /// The custom uploader window (`$TS` `nav-custom-uploaders`), with the empty library.
 fn open_custom_uploaders(s: &mut Session) -> Result<Shot, String> {
     sx_e2e_client::custom_uploaders::open_window(&mut s.client)?;
@@ -937,6 +965,9 @@ macro_rules! states {
 
 states! {
     (s_shell_01, "s-shell-01", Plain, open_main),
+    (s_shell_01a, "s-shell-01a", Mock, open_main_with_two_tiles),
+    (s_shell_02, "s-shell-02", Plain, open_main_rail),
+    (s_shell_03, "s-shell-03", Plain, open_tools_flyout),
     (s_shell_06, "s-shell-06", Plain, open_about),
     (s_shell_08, "s-shell-08", Plain, open_toast),
     (s_com_10, "s-com-10", Plain, open_toast),

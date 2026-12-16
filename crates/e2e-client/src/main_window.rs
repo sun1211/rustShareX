@@ -31,14 +31,27 @@ pub fn node_in<'a>(tree: &'a Value, id: &str) -> Option<&'a Value> {
         .find(|n| n["id"].as_str() == Some(id))
 }
 
-/// The ids of the tiles in the grid, in tree order: `s-main-tile-<digits>` only (the parts have another prefix).
+/// The ids of the tiles in the grid, in the order they are drawn: top to bottom, then left to right. The reply of `ui.inspect`
+/// lists the nodes in no particular order, so the position of each tile decides, not its place in the list.
 pub fn tile_ids(tree: &Value) -> Vec<String> {
-    crate::screens::test_ids_in(tree)
+    let mut tiles: Vec<(f64, f64, String)> = tree["nodes"]
+        .as_array()
         .into_iter()
-        .filter_map(|id| id.strip_prefix("s-main-tile-").map(str::to_owned))
-        // A tile id is the task number; the title, picture and badges start with a word
-        .filter(|rest| !rest.is_empty() && rest.chars().all(|c| c.is_ascii_digit()))
-        .collect()
+        .flatten()
+        .filter_map(|node| {
+            let id = node["id"].as_str()?.strip_prefix("s-main-tile-")?;
+            // A tile id is the task number; the title, picture and badges start with a word
+            if id.is_empty() || !id.chars().all(|c| c.is_ascii_digit()) {
+                return None;
+            }
+            // The tile's top-left corner, as the drawn position
+            let bounds = node["bounds"].as_array()?;
+            Some((bounds.get(1)?.as_f64()?, bounds.first()?.as_f64()?, id.to_owned()))
+        })
+        .collect();
+    // Rows first (top), then the columns of a row (left)
+    tiles.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    tiles.into_iter().map(|(_, _, id)| id).collect()
 }
 
 /// The ids of the selected tiles (`$TS` `selectedIds`).

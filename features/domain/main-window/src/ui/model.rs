@@ -44,6 +44,8 @@ pub struct MainData {
     pub thumbnail_size: (u32, u32),
     /// Whether tile titles show.
     pub show_title: bool,
+    /// The title sits below the picture (`ThumbnailTitleLocation: Bottom`), else above it.
+    pub title_at_bottom: bool,
     /// Cmd replaces Ctrl in shortcuts.
     pub mac: bool,
     /// The system prefers a dark theme.

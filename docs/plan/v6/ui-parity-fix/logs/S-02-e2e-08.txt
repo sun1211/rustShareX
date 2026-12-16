@@ -1,0 +1,38 @@
+== main_window
+xtask e2e: not a [[test]] target of apps/desktop/Cargo.toml, not run: history_support, task_support
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.11s
+xtask e2e: 1 suite(s), 5 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+== cov_d_main_window
+xtask e2e: not a [[test]] target of apps/desktop/Cargo.toml, not run: history_support, task_support
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.94s
+xtask e2e: 1 suite(s), 4 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+== cov_e_navigation
+xtask e2e: not a [[test]] target of apps/desktop/Cargo.toml, not run: history_support, task_support
+test ui_f_5_02_the_tools_flyout_row_index_folder_opens_the_directory_indexer_window ... FAILED
+thread 'ui_f_5_02_the_tools_flyout_row_index_folder_opens_the_directory_indexer_window' (3129718) panicked at apps/desktop/tests/e2e/cov_e_navigation.rs:88:6:
+test result: FAILED. 5 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.99s
+error: test failed, to rerun pass `-p sharex-desktop --test cov_e_navigation`
+xtask e2e: 1 suite(s), 6 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+== destinations
+xtask e2e: not a [[test]] target of apps/desktop/Cargo.toml, not run: history_support, task_support
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 52.62s
+xtask e2e: 1 suite(s), 23 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+== shell_main_window
+xtask e2e: not a [[test]] target of apps/desktop/Cargo.toml, not run: history_support, task_support
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.46s
+xtask e2e: 1 suite(s), 12 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+== task_actions
+xtask e2e: not a [[test]] target of apps/desktop/Cargo.toml, not run: history_support, task_support
+test fs_16_04_show_most_recent_task_first_puts_the_newest_tile_first ... FAILED
+thread 'fs_16_04_show_most_recent_task_first_puts_the_newest_tile_first' (3136002) panicked at apps/desktop/tests/e2e/task_actions.rs:569:9:
+assertion `left == right` failed
+test result: FAILED. 9 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.84s
+error: test failed, to rerun pass `-p sharex-desktop --test task_actions`
+== task_drop_remove
+xtask e2e: not a [[test]] target of apps/desktop/Cargo.toml, not run: history_support, task_support
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.73s
+xtask e2e: 1 suite(s), 2 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+== shell_tray_menu
+xtask e2e: not a [[test]] target of apps/desktop/Cargo.toml, not run: history_support, task_support
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 23.17s
+xtask e2e: 1 suite(s), 18 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated

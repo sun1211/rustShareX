@@ -1,0 +1,9 @@
+# UI-S-02-02 red run (before `ui.set_max_height(max_height)` in the flyout's area), command:
+#   cargo test -p sx-feature-main-window --features ui --test ui_states the_tools_flyout_takes
+thread 'the_tools_flyout_takes_80_percent_of_the_window_and_scrolls' panicked at features/domain/main-window/tests/ui_states.rs:286:5:
+assertion `left == right` failed: flyout [[244.0 46.0] - [884.0 446.0]]
+  left: 400.0
+ right: 560.0
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out
+# Green after the fix:
+test the_tools_flyout_takes_80_percent_of_the_window_and_scrolls ... ok

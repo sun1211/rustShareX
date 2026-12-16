@@ -1,0 +1,21 @@
+== break 1: the title location setting is read the wrong way round
+thread 'a_tile_is_a_card_with_its_title_bar_above_the_picture' (3155879) panicked at features/domain/main-window/tests/ui_states.rs:230:5:
+assertion `left == right` failed: title [[269.0 213.0] - [467.0 245.0]] in tile [[268.0 62.0] - [468.0 246.0]]
+  left: 151.0
+ right: 1.0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+== break 2: 18 px between the heading and the first hotkey row
+thread 'the_hotkey_rows_sit_below_the_heading_as_the_old_picture' (3156420) panicked at features/domain/main-window/tests/ui_states.rs:203:5:
+assertion `left == right` failed: gap to the first row: Rect { x0: 284.0, y0: 74.0, x1: 822.59375, y1: 124.0 } Rect { x0: 284.0, y0: 142.0, x1: 583.5, y1: 176.0 }
+  left: 18.0
+ right: 14.0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+== break 3: a 12 px track
+thread 'the_classic_scroll_bar_has_a_15_px_track_and_an_8_px_handle' (3156969) panicked at crates/ui-kit/tests/kit_parity.rs:2377:5:
+assertion `left == right` failed: track [[477.0 8.0] - [489.0 208.0]] among [[[477.0 8.0] - [489.0 208.0]], [[481.0 8.0] - [489.0 208.0]]]
+  left: 12.0
+ right: 15.0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+

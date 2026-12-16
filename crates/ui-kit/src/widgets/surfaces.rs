@@ -416,6 +416,62 @@ pub fn visible_scroll_bars(ui: &mut Ui) {
     ui.spacing_mut().scroll = egui::style::ScrollStyle::thin();
 }
 
+/// A vertical scroll area with the look of Chromium's classic bar in the old windows: a 15 px track at the right edge that is always
+/// drawn while the content overflows, with an 8 px handle 4 px inside it (`s-shell-03`: dark track 45, handle 107; light track 250,
+/// handle 193). The track takes its 15 px from the area's width, as the old bar did. Returns what `add_contents` returns.
+pub fn classic_scroll_area<R>(
+    ui: &mut Ui,
+    theme: &Theme,
+    max_height: f32,
+    add_contents: impl FnOnce(&mut Ui) -> R,
+) -> R {
+    // Chromium's two palettes: the track, the handle and the handle under the pointer and while dragged
+    let (track, handle, hover, drag) = match theme.mode {
+        crate::theme::Mode::Dark => (45, 107, 125, 166),
+        crate::theme::Mode::Light => (250, 193, 168, 120),
+    };
+    // The track is painted below the area, in a slot kept now and filled once the area's size is known
+    let slot = ui.painter().add(egui::Shape::Noop);
+    let output = ui
+        .scope(|ui| {
+            // A solid bar: 4 px before the handle, the 8 px handle, 3 px after it
+            ui.spacing_mut().scroll = egui::style::ScrollStyle {
+                bar_width: 8.0,
+                bar_inner_margin: 4.0,
+                bar_outer_margin: 3.0,
+                handle_min_length: 20.0,
+                ..egui::style::ScrollStyle::solid()
+            };
+            let visuals = ui.visuals_mut();
+            visuals.extreme_bg_color = Color32::from_gray(track);
+            visuals.widgets.inactive.bg_fill = Color32::from_gray(handle);
+            visuals.widgets.hovered.bg_fill = Color32::from_gray(hover);
+            visuals.widgets.active.bg_fill = Color32::from_gray(drag);
+            // The handle's corners (the area's own track column shares them)
+            visuals.widgets.inactive.corner_radius = egui::CornerRadius::same(3);
+            visuals.widgets.hovered.corner_radius = egui::CornerRadius::same(3);
+            visuals.widgets.active.corner_radius = egui::CornerRadius::same(3);
+            egui::ScrollArea::vertical()
+                // The viewport spans the width, so the bar sits at the area's right edge
+                .auto_shrink([false, true])
+                .max_height(max_height)
+                .show(ui, add_contents)
+        })
+        .inner;
+    // Only an overflowing area has a bar; its track is the 15 px right of the viewport
+    if output.content_size.y > output.inner_rect.height() {
+        let rect = Rect::from_min_size(
+            Pos2::new(output.inner_rect.right(), output.inner_rect.top()),
+            Vec2::new(15.0, output.inner_rect.height()),
+        );
+        ui.painter().set(
+            slot,
+            egui::Shape::rect_filled(rect, 0.0, Color32::from_gray(track)),
+        );
+    }
+    output.inner
+}
+
 /// The navigation column of a settings window (`.shell > .nav`): 240 px wide with its border, on the panel colour, its
 /// content inside the padding. `id` names the panel.
 pub fn settings_nav<N>(ui: &mut Ui, theme: &Theme, id: &str, add_nav: impl FnOnce(&mut Ui) -> N) -> N {
@@ -627,7 +683,11 @@ pub fn logo_badge(ui: &mut Ui, theme: &Theme, icon: Icon, size: f32) -> Response
     response
 }
 
-/// A heading block: an accent icon tile on the left, a large title and a muted description beside it.
+/// Height of the text column of a heading block: the 24 px title line, 8 px, the 18 px description line.
+const HEADING_TEXT_H: f32 = 24.0 + 8.0 + 18.0;
+
+/// A heading block: an accent icon tile on the left, a large title and a muted description beside it (`.h.g12`: the tile is
+/// centred against the text column, which is the 24 px title line, 8 px, then the 18 px description line).
 pub fn heading_block(
     ui: &mut Ui,
     theme: &Theme,
@@ -638,8 +698,10 @@ pub fn heading_block(
 ) -> Response {
     let p = theme.palette();
     // Tile on the left, the title over the description on the right
-    ui.horizontal_top(|ui| {
+    let block = ui.horizontal(|ui| {
         a11y::describe_ui(ui, accesskit::Role::Group, title, id);
+        // The row is as high as the text column from the start, so the tile (placed first) is centred against it
+        ui.set_min_height(HEADING_TEXT_H);
         icon_tile(ui, theme, icon, TILE);
         ui.add_space(SPACE_4);
         ui.vertical(|ui| {
@@ -647,17 +709,22 @@ pub fn heading_block(
             ui.label(
                 egui::RichText::new(title)
                     .size(18.0)
+                    .line_height(Some(24.0))
                     .family(crate::fonts::weight_family(600))
                     .color(p.text),
             );
             ui.label(
                 egui::RichText::new(description)
                     .size(13.0)
+                    .line_height(Some(18.0))
                     .color(p.text_secondary),
             );
         });
-    })
-    .response
+        ui.unique_id()
+    });
+    // The block's rectangle is known only now, so the node gets it here
+    a11y::set_bounds(ui.ctx(), block.inner, block.response.rect);
+    block.response
 }
 
 /// A keyboard key cap (`Ctrl`, `S`) for shortcut hints.

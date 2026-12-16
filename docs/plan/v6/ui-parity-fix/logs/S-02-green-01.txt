@@ -1,0 +1,12 @@
+test pinned_state_marks_the_pin_toggle_selected ... ok
+test populated_state_shows_the_grid_and_hides_the_empty_card ... ok
+test the_screenshot_delay_label_carries_its_seconds ... ok
+test popup_rows_are_30_high_200_wide_and_one_pixel_apart ... ok
+test the_hotkey_rows_sit_below_the_heading_as_the_old_picture ... ok
+test selected_state_marks_the_clicked_tile_only ... ok
+test empty_state_shows_the_empty_card_and_no_tiles ... ok
+test context_menu_state_opens_on_a_secondary_click_and_closes_on_escape ... ok
+test navigation_popup_state_lists_the_submenu_rows ... ok
+test tools_flyout_state_shows_the_categories ... ok
+test the_tools_flyout_rows_are_34_px_high_and_36_px_apart ... ok
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
