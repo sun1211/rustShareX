@@ -41,6 +41,7 @@ mod segmented;
 mod status_pill;
 mod surfaces;
 mod surfaces_cards;
+mod tool_frame;
 mod toolbar_dialog;
 
 pub use buttons::{
@@ -75,7 +76,7 @@ pub use pickers::{
     choice_grid, click_menu, color_panel, framed_picker_button, option_cards, picker_button, picture_button,
     swatch_grid, swatch_row,
 };
-pub use segmented::{SegmentSpec, segmented_bar, segmented_fit, segmented_tabs};
+pub use segmented::{SegmentSpec, segmented_bar, segmented_choice, segmented_fit, segmented_tabs};
 pub use status_pill::{status_pill, status_tile};
 pub use surfaces::{
     CapsuleButtonSpec, IconButtonSpec, RadioOption, StatusKind, accent_swatch, capsule_button, capsule_frame,
@@ -89,6 +90,7 @@ pub use surfaces_cards::{
     badge, banner, capsule, capsule_icon, drop_tile, drop_zone, kv_grid, measure_badge, menu_card,
     region_frame, status_bar, status_bar_icon, status_bar_with,
 };
+pub use tool_frame::{Pane, ToolPart, ToolSpec, tool_frame, tool_row};
 pub use toolbar_dialog::{
     ToolbarDialogAction, ToolbarDialogSpec, ToolbarLabels, ToolbarRow, code_of, toolbar_dialog,
 };

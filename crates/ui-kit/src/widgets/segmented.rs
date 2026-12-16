@@ -49,17 +49,47 @@ fn get_content_left(segment: Rect, label: f32, has_icon: bool) -> (f32, f32) {
     (left, icon)
 }
 
+/// What a segmented control is to an assistive tool: the tabs of a view, or one choice of a radio group (the old `.seg` of a
+/// tool window, `role="radio" aria-checked`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SegmentRole {
+    /// A tab of a tab list.
+    Tab,
+    /// An option of a radio group.
+    Radio,
+}
+
+/// The role of the frame around the segments.
+fn get_group_role(role: SegmentRole) -> accesskit::Role {
+    // A radio's frame is a radio group, a tab's a tab list
+    match role {
+        SegmentRole::Tab => accesskit::Role::TabList,
+        SegmentRole::Radio => accesskit::Role::RadioGroup,
+    }
+}
+
+/// What one segment publishes: a radio also says whether it is checked.
+fn get_segment_info(role: SegmentRole, spec: &SegmentSpec<'_>, selected: bool) -> WidgetInfo {
+    // Only the radio form has a checked state
+    match role {
+        SegmentRole::Tab => WidgetInfo::labeled(accesskit::Role::Tab, spec.enabled, spec.label),
+        SegmentRole::Radio => {
+            WidgetInfo::selected(accesskit::Role::RadioButton, spec.enabled, selected, spec.label)
+        }
+    }
+}
+
 /// Draws one segment inside `rect` and returns its response.
 fn render_segment(
     ui: &mut Ui,
     theme: &Theme,
     rect: Rect,
-    spec: &SegmentSpec<'_>,
+    (spec, role): (&SegmentSpec<'_>, SegmentRole),
     selected: bool,
 ) -> Response {
     let mut child = ui.new_child(UiBuilder::new().max_rect(rect));
     let (rect, response) = child.allocate_exact_size(rect.size(), look::get_sense(spec.enabled));
-    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Tab, spec.enabled, spec.label));
+    response.widget_info(|| get_segment_info(role, spec, selected));
     let colors = look::get_segment_look(theme, selected, look::get_interaction(&response, spec.enabled));
     // The raised fill, then the icon and the label centred
     ui.painter().rect_filled(rect, RADIUS_XS, colors.fill);
@@ -119,7 +149,9 @@ pub fn segmented_tabs(
                 .into_iter()
                 .zip(specs)
                 .enumerate()
-                .map(|(i, (rect, spec))| render_segment(ui, theme, rect, spec, i == before))
+                .map(|(i, (rect, spec))| {
+                    render_segment(ui, theme, rect, (spec, SegmentRole::Tab), i == before)
+                })
                 .collect::<Vec<_>>()
         })
         .inner;
@@ -172,7 +204,19 @@ pub fn segmented_fit(
     selected: &mut usize,
 ) -> bool {
     // The frame is only as wide as its segments
-    render_fit(ui, theme, (id, label), specs, selected, 0.0)
+    render_fit(ui, theme, (id, label), specs, selected, (0.0, SegmentRole::Tab))
+}
+
+/// A [`segmented_fit`] that is a radio group: a choice of the tool windows (`.seg`), each option checked or not.
+pub fn segmented_choice(
+    ui: &mut Ui,
+    theme: &Theme,
+    id: &str,
+    label: &str,
+    specs: &[SegmentSpec<'_>],
+    selected: &mut usize,
+) -> bool {
+    render_fit(ui, theme, (id, label), specs, selected, (0.0, SegmentRole::Radio))
 }
 
 /// A [`segmented_fit`] whose frame takes the whole width (`.seg` stretched by a column): the segments stay as wide as their text,
@@ -186,7 +230,7 @@ pub fn segmented_bar(
     selected: &mut usize,
 ) -> bool {
     let width = ui.available_width();
-    render_fit(ui, theme, (id, label), specs, selected, width)
+    render_fit(ui, theme, (id, label), specs, selected, (width, SegmentRole::Tab))
 }
 
 /// Draws the segments at their natural widths in a frame at least `min_width` wide; returns whether the selection moved.
@@ -196,7 +240,7 @@ fn render_fit(
     (id, label): (&str, &str),
     specs: &[SegmentSpec<'_>],
     selected: &mut usize,
-    min_width: f32,
+    (min_width, role): (f32, SegmentRole),
 ) -> bool {
     let before = *selected;
     let p = theme.palette();
@@ -229,12 +273,12 @@ fn render_fit(
     );
     let responses = ui
         .scope_builder(UiBuilder::new().max_rect(frame), |ui| {
-            a11y::describe_ui(ui, accesskit::Role::TabList, label, id);
+            a11y::describe_ui(ui, get_group_role(role), label, id);
             get_fit_segments(frame, &widths)
                 .into_iter()
                 .zip(specs)
                 .enumerate()
-                .map(|(i, (rect, spec))| render_segment(ui, theme, rect, spec, i == before))
+                .map(|(i, (rect, spec))| render_segment(ui, theme, rect, (spec, role), i == before))
                 .collect::<Vec<_>>()
         })
         .inner;

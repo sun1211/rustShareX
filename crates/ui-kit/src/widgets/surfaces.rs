@@ -600,6 +600,27 @@ pub fn form_row<R>(
     label: &str,
     add_control: impl FnOnce(&mut Ui) -> R,
 ) -> InnerResponse<R> {
+    render_form_row(ui, theme, (label, false), add_control)
+}
+
+/// A [`form_row`] whose label is also a node of the accessibility tree (the rows of a tool window, which tests read in order).
+pub(super) fn form_row_named<R>(
+    ui: &mut Ui,
+    theme: &Theme,
+    label: &str,
+    add_control: impl FnOnce(&mut Ui) -> R,
+) -> InnerResponse<R> {
+    // The label's box publishes its words; a plain `form_row` publishes nothing
+    render_form_row(ui, theme, (label, true), add_control)
+}
+
+/// The row both forms draw; `named` also publishes the label's words as a node.
+fn render_form_row<R>(
+    ui: &mut Ui,
+    theme: &Theme,
+    (label, named): (&str, bool),
+    add_control: impl FnOnce(&mut Ui) -> R,
+) -> InnerResponse<R> {
     let column = get_label_column(ui.available_width());
     let ink = theme.palette().text_secondary;
     ui.horizontal(|ui| {
@@ -608,7 +629,9 @@ pub fn form_row<R>(
         let galley = ui
             .painter()
             .layout(label.to_owned(), crate::fonts::font(13.0, 500), ink, column);
-        let (rect, _) = ui.allocate_exact_size(Vec2::new(column, galley.size().y), Sense::hover());
+        let (rect, response) = ui.allocate_exact_size(Vec2::new(column, galley.size().y), Sense::hover());
+        // Only a named row's label is a node
+        named.then(|| response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Label, true, label)));
         let control = add_control(ui);
         // A control taller than the first line (a box with a hint under it) makes the row taller: the label is centred on the whole row,
         // so it is painted once the row's height is known
