@@ -4,10 +4,13 @@
 use egui::{RichText, TextureHandle, Ui, Vec2};
 use sx_kernel::i18n::I18n;
 use sx_ui_kit::a11y;
+use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
+use sx_ui_kit::theme::generated::{H_MD, H_SM};
 use sx_ui_kit::widgets::{
-    ButtonVariant, SelectOption, SelectSpec, TextAreaSpec, TextFieldSpec, TextKind, ToggleKind, button,
-    select, text_area, text_field, toggle,
+    ButtonSpec, ButtonVariant, IconButtonSpec, SegmentSpec, SelectOption, SelectSpec, TextAreaSpec,
+    TextFieldSpec, TextKind, ToggleKind, button, button_wide, icon_button_sized, segmented_choice, select,
+    text_area, text_field, text_field_mono, toggle,
 };
 
 /// The theme and the translations a window is drawn with.
@@ -314,5 +317,176 @@ pub fn render_radio<A>(
     // A pick reports the new index
     if sx_ui_kit::widgets::radio_group(ui, look.theme, id, &label, &list, &mut selected) {
         out.push(make(selected));
+    }
+}
+
+/// Secondary text of 12 px (`.small.muted`), wrapping, with a stable id.
+pub fn render_muted(ui: &mut Ui, look: &Look<'_>, id: &str, text: &str) {
+    let ink = look.theme.palette().text_secondary;
+    let label = ui.add(egui::Label::new(RichText::new(text).size(12.0).color(ink)).wrap());
+    a11y::annotate(ui.ctx(), &label, id);
+    a11y::set_label(ui.ctx(), &label, text);
+}
+
+/// A secondary path line in the fixed-width font (`.mono.small.muted`), cut short when too long.
+pub fn render_path(ui: &mut Ui, look: &Look<'_>, id: &str, text: &str) {
+    // One line, cut with an ellipsis when too long
+    let ink = look.theme.palette().text_secondary;
+    let words = RichText::new(text).monospace().size(12.0).color(ink);
+    let label = ui.add(egui::Label::new(words).truncate());
+    a11y::annotate(ui.ctx(), &label, id);
+    a11y::set_label(ui.ctx(), &label, text);
+}
+
+/// What a push button with a glyph looks like.
+#[derive(Clone, Copy, Debug)]
+pub struct Push {
+    /// The glyph before the words.
+    pub icon: Icon,
+    /// The accent fill (`.btn.primary`).
+    pub primary: bool,
+    /// Whether it reacts.
+    pub enabled: bool,
+    /// The control height, or the small one (`.btn.sm`).
+    pub small: bool,
+    /// The width of its column, or 0 to hug its words.
+    pub width: f32,
+}
+
+/// A button with a glyph that reports `action` when clicked.
+pub fn render_push<A>(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    out: &mut Vec<A>,
+    (id, key): (&str, &str),
+    push: Push,
+    action: A,
+) {
+    let label = look.i18n.tr(key);
+    let spec = ButtonSpec {
+        id,
+        label: &label,
+        icon: Some(push.icon),
+        hint: None,
+        variant: ButtonVariant::Default,
+        active: push.primary,
+        enabled: push.enabled,
+        height: get_button_height(push.small),
+    };
+    // A click reports the action
+    if button_wide(ui, look.theme, &spec, push.width).clicked() {
+        out.push(action);
+    }
+}
+
+/// The height of a button.
+fn get_button_height(small: bool) -> f32 {
+    // `.btn.sm` is the only shorter one
+    match small {
+        true => H_SM,
+        false => H_MD,
+    }
+}
+
+/// A small ghost icon button that reports `action` when clicked.
+pub fn render_icon_action<A>(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    out: &mut Vec<A>,
+    (id, key): (&str, &str),
+    (icon, enabled): (Icon, bool),
+    action: A,
+) {
+    let label = look.i18n.tr(key);
+    let spec = IconButtonSpec {
+        id,
+        icon,
+        label: &label,
+        shortcut: None,
+        variant: ButtonVariant::Ghost,
+        active: false,
+        enabled,
+    };
+    // A click reports the action
+    if icon_button_sized(ui, look.theme, &spec, H_SM).clicked() {
+        out.push(action);
+    }
+}
+
+/// A radio group drawn as the old segmented control; `options` are (id, words), `at` the picked one.
+pub fn render_seg<A>(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    out: &mut Vec<A>,
+    (id, label): (&str, &str),
+    options: &[(String, String)],
+    at: usize,
+    make: impl Fn(usize) -> A,
+) {
+    let specs: Vec<SegmentSpec<'_>> = options
+        .iter()
+        .map(|(oid, words)| SegmentSpec {
+            id: oid,
+            label: words,
+            icon: None,
+            enabled: true,
+        })
+        .collect();
+    let mut selected = at;
+    // A pick reports the new index
+    if segmented_choice(ui, look.theme, id, label, &specs, &mut selected) {
+        out.push(make(selected));
+    }
+}
+
+/// A number box with a unit, `width` wide, that reports the edited value through `make`.
+pub fn render_unit_number<A>(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    out: &mut Vec<A>,
+    (id, label): (&str, &str),
+    (range, suffix, width): ((f64, f64), Option<&str>, f32),
+    value: f64,
+    make: impl Fn(f64) -> A,
+) {
+    let spec = sx_ui_kit::widgets::NumberFieldSpec {
+        id,
+        label,
+        min: range.0,
+        max: range.1,
+        step: 1.0,
+        enabled: true,
+        width,
+        suffix,
+    };
+    let mut edited = value;
+    // An edit reports the new number
+    if sx_ui_kit::widgets::number_field(ui, look.theme, &spec, &mut edited).changed() {
+        out.push(make(edited));
+    }
+}
+
+/// A fixed-width text field that reports the edited text through `make`.
+pub fn render_mono_field<A>(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    out: &mut Vec<A>,
+    field: &Field<'_>,
+    value: &str,
+    make: impl Fn(String) -> A,
+) {
+    let spec = TextFieldSpec {
+        id: field.id,
+        label: field.label,
+        hint: field.hint,
+        kind: field.kind,
+        invalid: false,
+        enabled: field.enabled,
+        width: field.width,
+    };
+    let mut text = value.to_owned();
+    // An edit is reported with the new text
+    if text_field_mono(ui, look.theme, &spec, &mut text).changed() {
+        out.push(make(text));
     }
 }

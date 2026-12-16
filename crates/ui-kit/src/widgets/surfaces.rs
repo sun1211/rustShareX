@@ -938,12 +938,20 @@ pub fn empty_block(
         ui.add_space(EMPTY_PAD);
         ui.add(icon.image(EMPTY_GLYPH).tint(p.text_tertiary));
         ui.add_space(SPACE_8);
-        ui.label(
-            egui::RichText::new(title)
-                .font(crate::fonts::font(14.0, 600))
-                .color(p.text),
+        // The words keep 16 points from the sides (`.empty { padding: 32px 16px }`)
+        let inner = (ui.available_width() - 2.0 * EMPTY_SIDE).max(0.0);
+        ui.allocate_ui_with_layout(
+            Vec2::new(inner, 0.0),
+            egui::Layout::top_down(egui::Align::Center),
+            |ui| {
+                ui.label(
+                    egui::RichText::new(title)
+                        .font(crate::fonts::font(14.0, 600))
+                        .color(p.text),
+                );
+                render_empty_hint(ui, p.text_secondary, description);
+            },
         );
-        render_empty_hint(ui, p.text_secondary, description);
         ui.add_space(EMPTY_PAD);
     })
     .response
@@ -951,6 +959,8 @@ pub fn empty_block(
 
 /// Space above and below an empty block.
 const EMPTY_PAD: f32 = 32.0;
+/// Space between an empty block's words and its sides.
+const EMPTY_SIDE: f32 = 16.0;
 /// The side of an empty block's glyph.
 const EMPTY_GLYPH: f32 = 36.0;
 /// The widest an empty block's hint runs before it wraps.

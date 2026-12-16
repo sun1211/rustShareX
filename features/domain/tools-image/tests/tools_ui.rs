@@ -3,6 +3,7 @@
 #![cfg(feature = "ui")]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+use egui::accesskit::Role;
 use egui::vec2;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
@@ -532,4 +533,295 @@ fn icon_without_a_picture_shows_the_drop_hint() {
     let h = window(&host, Tool::Icon, &[]);
     assert!(has(&h, "s-ic-drop"));
     assert!(disabled(&h, "s-ic-run"));
+}
+
+/// What a node of an old window is: a card title, a line of text, or a control.
+#[derive(Clone, Copy, Debug)]
+enum Kind {
+    Head,
+    Text,
+    Button,
+    Radio,
+    Check,
+}
+
+/// The accessibility role of a kind.
+fn role(kind: Kind) -> Role {
+    // One role per kind of node
+    match kind {
+        Kind::Head => Role::Heading,
+        Kind::Text => Role::Label,
+        Kind::Button => Role::Button,
+        Kind::Radio => Role::RadioButton,
+        Kind::Check => Role::CheckBox,
+    }
+}
+
+/// Every entry of `wanted` is a node, each one after the one before it: lower, or further right on the same line.
+fn assert_in_order(h: &Harness<'static, Rig>, tool: Tool, wanted: &[(Kind, &str)]) {
+    let mut last = egui::pos2(-1.0, -1.0);
+    // The list is read top to bottom, as the old picture is
+    for (kind, text) in wanted {
+        let next = h
+            .query_all_by_role_and_label(role(*kind), text)
+            .map(|n| n.rect().left_center())
+            // Only a node after the previous one keeps the order
+            .filter(|p| p.y > last.y + 6.0 || ((p.y - last.y).abs() <= 6.0 && p.x > last.x))
+            .min_by(|a, b| (a.y, a.x).partial_cmp(&(b.y, b.x)).unwrap());
+        last = next.unwrap_or_else(|| panic!("{tool:?}: no {kind:?} {text:?} after {last:?}"));
+    }
+}
+
+/// The window of `tool` at the old window's size, with nothing added yet.
+fn sized(host: &ImageToolsHost, tool: Tool, (width, height): (f32, f32)) -> Harness<'static, Rig> {
+    // Open the tool empty, as the old pictures show it
+    host.hub().open_tool(tool, Vec::new());
+    let mut h = Harness::builder().with_size(vec2(width, height)).build_ui_state(
+        |ui, r: &mut Rig| {
+            let theme = theme(ui);
+            run_tool_frame(ui, &mut r.state, &theme, &i18n(), None);
+        },
+        Rig {
+            state: ToolState::new(host.clone(), tool),
+        },
+    );
+    h.input_mut().focused = true;
+    pump(&mut h);
+    h
+}
+
+/// The panes of one old window: its size and, per pane, the labels from top to bottom.
+type OldWindow = (Tool, (f32, f32), &'static [&'static [(Kind, &'static str)]]);
+
+use Kind::{Button as B, Check as C, Head as H, Radio as R, Text as T};
+
+/// The file list at the left of the batch windows.
+const LIST: &[(Kind, &str)] = &[
+    (B, "Add…"),
+    (B, "Remove"),
+    (T, "0 image(s)"),
+    (T, "Drop images here or use the Add button"),
+];
+
+/// The image tool windows of the old app (`docs/old_screenshot/s-tool-01..08`).
+const OLD_WINDOWS: &[OldWindow] = &[
+    (
+        Tool::Combiner,
+        (980.0, 650.0),
+        &[
+            &[
+                (B, "Add…"),
+                (B, "Remove"),
+                (B, "Move up"),
+                (B, "Move down"),
+                (T, "0 image(s)"),
+                (T, "Drop images here or use the Add button"),
+            ],
+            &[
+                (H, "Layout"),
+                (T, "Orientation:"),
+                (R, "Horizontal"),
+                (R, "Vertical"),
+                (T, "Alignment:"),
+                (R, "Left"),
+                (R, "Center"),
+                (R, "Right"),
+                (T, "Spacing:"),
+                (T, "Wrap after:"),
+                (C, "Auto fill background"),
+                (B, "Combine images"),
+                (T, "Add at least two images to combine."),
+            ],
+        ],
+    ),
+    (
+        Tool::Resizer,
+        (1180.0, 650.0),
+        &[
+            LIST,
+            &[(T, "No preview yet")],
+            &[
+                (H, "Resize image"),
+                (T, "Width:"),
+                (T, "Height:"),
+                (T, "Resize mode:"),
+                (R, "Fill"),
+                (R, "Fit"),
+                (R, "Stretch"),
+                (H, "Output"),
+                (T, "Output format:"),
+                (T, "File name template:"),
+                (T, "Output folder:"),
+                (B, "Browse…"),
+                (B, "Resize image"),
+            ],
+        ],
+    ),
+    (
+        Tool::Converter,
+        (1180.0, 740.0),
+        &[
+            LIST,
+            &[(T, "No preview yet")],
+            &[
+                (H, "Output"),
+                (T, "Output format:"),
+                (T, "Bit depth:"),
+                (T, "Compression level:"),
+                (
+                    T,
+                    "0 = no compression, 1 = fastest, 9 = smallest files. All levels are lossless.",
+                ),
+                (T, "Filter:"),
+                (T, "Background color:"),
+                (H, "Output"),
+                (T, "File name template:"),
+                (T, "Output folder:"),
+                (B, "Browse…"),
+                (B, "Convert images"),
+            ],
+        ],
+    ),
+    (
+        Tool::Watermark,
+        (1220.0, 930.0),
+        &[
+            LIST,
+            &[(T, "No preview yet")],
+            &[
+                (H, "Watermark"),
+                (T, "Type:"),
+                (R, "Text"),
+                (R, "Image"),
+                (T, "Text:"),
+                (T, "Font size:"),
+                (T, "Color:"),
+                (T, "Position:"),
+                (R, "TopLeft"),
+                (R, "TopCenter"),
+                (R, "TopRight"),
+                (R, "MiddleLeft"),
+                (R, "Center"),
+                (R, "MiddleRight"),
+                (R, "BottomLeft"),
+                (R, "BottomCenter"),
+                (R, "BottomRight"),
+                (T, "Margin:"),
+                (T, "Opacity:"),
+                (T, "Rotation:"),
+                (H, "Output"),
+                (T, "File name template:"),
+                (T, "Output folder:"),
+                (B, "Browse…"),
+                (B, "Apply watermark"),
+            ],
+        ],
+    ),
+    (
+        Tool::Thumbnailer,
+        (900.0, 590.0),
+        &[
+            LIST,
+            &[
+                (H, "Thumbnail size"),
+                (T, "Width:"),
+                (T, "Height:"),
+                (T, "JPEG quality:"),
+                (H, "Output"),
+                (T, "File name template:"),
+                (T, "Output folder:"),
+                (B, "Browse…"),
+                (B, "Generate thumbnails"),
+            ],
+        ],
+    ),
+    (
+        Tool::Splitter,
+        (680.0, 520.0),
+        &[&[
+            (T, "Image"),
+            (B, "Browse…"),
+            (T, "Output folder"),
+            (B, "Browse…"),
+            (H, "Split layout"),
+            (T, "Columns:"),
+            (T, "Rows:"),
+            (T, "Grid size:"),
+            (T, "2 × 2"),
+            (B, "Split image"),
+        ]],
+    ),
+    (
+        Tool::Icon,
+        (860.0, 570.0),
+        &[
+            &[
+                (T, "Image"),
+                (B, "Browse…"),
+                (T, "Drop an image here"),
+                (T, "or use Browse to choose a file"),
+            ],
+            &[
+                (H, "Sizes"),
+                (C, "16 pixels"),
+                (C, "32 pixels"),
+                (C, "48 pixels"),
+                (C, "64 pixels"),
+                (C, "128 pixels"),
+                (C, "256 pixels"),
+                (H, "Bit depth"),
+                (R, "8 bits (256 colors)"),
+                (R, "32 bits (16.7M colors)"),
+                (B, "Convert…"),
+            ],
+        ],
+    ),
+    (
+        Tool::Comparer,
+        (1180.0, 760.0),
+        &[
+            &[
+                (T, "Image 1"),
+                (B, "Choose…"),
+                (T, "Image 2"),
+                (B, "Choose…"),
+                (R, "Slider"),
+                (R, "Diff View"),
+            ],
+            &[
+                (T, "Select Image 1 and Image 2 to show the comparison preview."),
+                (T, "Select two images to compare."),
+            ],
+        ],
+    ),
+];
+
+/// Checks the windows of `tools` against the old labels.
+fn old_labels_are_in_order(tools: &[Tool]) {
+    let (host, _io, _p) = host();
+    // One window per old picture
+    for (tool, size, panes) in OLD_WINDOWS.iter().filter(|w| tools.contains(&w.0)) {
+        let h = sized(&host, *tool, *size);
+        // Each pane is its own top-to-bottom list
+        for pane in *panes {
+            assert_in_order(&h, *tool, pane);
+        }
+    }
+}
+
+/// Covers: [UI-S-10-01] the combiner shows the old card title, field labels and buttons, in the old order (s-tool-01)
+#[test]
+fn combiner_shows_the_old_labels_in_order() {
+    old_labels_are_in_order(&[Tool::Combiner]);
+}
+
+/// Covers: [UI-S-10-01] the combiner says how many pictures its preview put together (s-tool-01, `combiner.previewing`)
+#[test]
+fn combiner_says_how_many_pictures_it_previews() {
+    // Scenario: two pictures preview together; with none the line is absent
+    let (host, _io, _p) = host();
+    let h = window(&host, Tool::Combiner, &["/pics/a.png", "/pics/b.png"]);
+    assert_eq!(label(&h, "s-it-preview-note"), "Previewing 2 images.");
+    let empty = sized(&host, Tool::Combiner, (980.0, 650.0));
+    assert!(!has(&empty, "s-it-preview-note"));
 }

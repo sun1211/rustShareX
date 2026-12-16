@@ -3,13 +3,34 @@
 
 use super::tool_model::{Field, Flag, ICON_SIZES, POSITIONS, Pick, Text, ToolAction, ToolView};
 use super::widgets::{
-    Choice, Field as TextField, Look, render_button, render_check, render_error, render_field, render_number,
-    render_picture, render_primary, render_radio, render_select, render_slider, render_text,
+    Choice, Field as TextField, Look, Push, render_button, render_check, render_field, render_icon_action,
+    render_mono_field, render_muted, render_number, render_path, render_picture, render_primary, render_push,
+    render_radio, render_seg, render_select, render_slider, render_text, render_unit_number,
 };
 use crate::tools::Tool;
 use egui::{TextureHandle, Ui, Vec2};
 use sx_ui_kit::a11y;
-use sx_ui_kit::widgets::TextKind;
+use sx_ui_kit::icons::Icon;
+use sx_ui_kit::theme::generated::RADIUS_SM;
+use sx_ui_kit::widgets::{
+    CardActionSpec, ListRow, Pane, StatusKind, TextKind, ToolPart, ToolSpec, banner, card_action,
+    empty_block, flush_list_box, tool_frame, tool_row,
+};
+
+/// Space between the buttons of the list's bar.
+const BAR_GAP: f32 = 6.0;
+/// The width of a short number box (`.num` with `width="sm"`).
+const NUMBER_WIDTH: f32 = 110.0;
+/// The smallest height of the preview box (`.preview { min-height: 120px }`).
+const PREVIEW_MIN: f32 = 120.0;
+/// The room of the note under the combined preview.
+const NOTE_ROOM: f32 = 24.0;
+/// The height of the "No preview yet" block, to centre it.
+const EMPTY_HEIGHT: f32 = 140.0;
+/// What the Browse button and its gap take of the folder row.
+const BROWSE_ROOM: f32 = 90.0;
+/// The narrowest a folder field is drawn.
+const FIELD_MIN: f32 = 80.0;
 
 /// Everything a window is drawn with.
 pub struct Draw<'a> {
@@ -167,111 +188,254 @@ fn render_act(
     render_button(ui, &draw.look, out, ids, action, enabled);
 }
 
-/// The file list: count, rows and the buttons.
+/// The file list pane: the button bar, then the empty words or the rows.
 fn render_list(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
-    render_text(ui, &draw.look, "s-it-count", &draw.view.count);
-    // An empty list says how to fill it
+    ui.horizontal(|ui| render_list_bar(ui, draw, out));
+    // An empty list says how to fill it; only a filled one has the list
     if draw.view.empty {
-        render_text(ui, &draw.look, "s-it-empty", &draw.look.i18n.tr("it-empty"));
+        render_list_empty(ui, draw);
+    } else {
+        render_rows(ui, draw, out);
     }
-    // One selectable row per picture
-    for (index, name) in draw.view.rows.iter().enumerate() {
-        render_row(ui, draw, out, index, name);
-    }
-    ui.horizontal(|ui| {
-        render_act(
-            ui,
-            draw,
-            out,
-            ("s-it-add", "it-add"),
-            ToolAction::Add,
-            !draw.view.busy,
-        );
-        render_act(
-            ui,
-            draw,
-            out,
-            ("s-it-remove", "it-remove"),
-            ToolAction::Remove,
-            draw.view.selected.is_some(),
-        );
-    });
+}
+
+/// Add, Remove, the combiner's Up and Down, and the count at the right.
+fn render_list_bar(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    ui.spacing_mut().item_spacing.x = BAR_GAP;
+    let add = Push {
+        icon: Icon::Plus,
+        primary: false,
+        enabled: !draw.view.busy,
+        small: true,
+        width: 0.0,
+    };
+    render_push(ui, &draw.look, out, ("s-it-add", "it-add"), add, ToolAction::Add);
+    let picked = draw.view.selected.is_some();
+    render_icon_action(
+        ui,
+        &draw.look,
+        out,
+        ("s-it-remove", "it-remove"),
+        (Icon::Trash2, picked),
+        ToolAction::Remove,
+    );
     // Only the combiner orders its pictures
     if draw.view.has_move {
         render_move(ui, draw, out);
     }
+    let at_right = egui::Layout::right_to_left(egui::Align::Center);
+    ui.with_layout(at_right, |ui| {
+        render_muted(ui, &draw.look, "s-it-count", &draw.view.count);
+    });
 }
 
 /// Up and Down.
 fn render_move(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
-    let enabled = draw.view.selected.is_some();
-    ui.horizontal(|ui| {
-        render_act(ui, draw, out, ("s-it-up", "it-up"), ToolAction::Up, enabled);
-        render_act(ui, draw, out, ("s-it-down", "it-down"), ToolAction::Down, enabled);
+    // Both move the selected picture one place
+    let picked = draw.view.selected.is_some();
+    let up = ("s-it-up", "it-up");
+    render_icon_action(ui, &draw.look, out, up, (Icon::ArrowUp, picked), ToolAction::Up);
+    let down = ("s-it-down", "it-down");
+    render_icon_action(
+        ui,
+        &draw.look,
+        out,
+        down,
+        (Icon::ArrowDown, picked),
+        ToolAction::Down,
+    );
+}
+
+/// The empty list: the picture glyph and how to fill it.
+fn render_list_empty(ui: &mut Ui, draw: &Draw<'_>) {
+    let words = draw.look.i18n.tr("it-empty");
+    empty_block(ui, draw.look.theme, "s-it-empty", Icon::ImagePlus, &words, "");
+}
+
+/// One selectable row per picture.
+fn render_rows(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    let ids: Vec<String> = (0..draw.view.rows.len())
+        .map(|i| format!("s-it-row-{i}"))
+        .collect();
+    let rows: Vec<ListRow<'_>> = ids
+        .iter()
+        .zip(&draw.view.rows)
+        .map(|(id, name)| ListRow {
+            id,
+            label: name,
+            icon: Some(Icon::Image),
+            rule: false,
+            detail: None,
+        })
+        .collect();
+    let list = ("s-it-list", "Images");
+    // A click selects the row
+    out.extend(flush_list_box(ui, draw.look.theme, list, &rows, draw.view.selected).map(ToolAction::Select));
+}
+
+/// The middle of a batch window: the chosen file's path, the preview, and the combiner's note.
+fn render_preview(ui: &mut Ui, draw: &Draw<'_>) {
+    // The combiner previews the whole list, not one file
+    if draw.view.has_output {
+        render_path(ui, &draw.look, "s-it-preview-title", &draw.view.preview_title);
+    }
+    render_preview_body(ui, draw);
+}
+
+/// A failed preview shows only its reason; otherwise the picture's box.
+fn render_preview_body(ui: &mut Ui, draw: &Draw<'_>) {
+    // The reason replaces the picture
+    if draw.view.preview_error.is_empty() {
+        render_preview_box(ui, draw);
+    } else {
+        render_preview_failure(ui, draw);
+    }
+}
+
+/// Why the preview failed.
+fn render_preview_failure(ui: &mut Ui, draw: &Draw<'_>) {
+    let text = &draw.view.preview_error;
+    banner(ui, draw.look.theme, "s-it-preview-error", StatusKind::Error, text);
+}
+
+/// The bordered box that fills the middle, with room for the combiner's note under it.
+fn render_preview_box(ui: &mut Ui, draw: &Draw<'_>) {
+    let p = draw.look.theme.palette();
+    let note = !draw.view.preview_note.is_empty();
+    let height = ui.available_height() - get_note_room(note);
+    let size = Vec2::new(ui.available_width(), height.max(PREVIEW_MIN));
+    let (rect, response) = ui.allocate_exact_size(size, egui::Sense::hover());
+    ui.painter().rect(
+        rect,
+        RADIUS_SM,
+        p.bg_inset,
+        egui::Stroke::new(1.0, p.border),
+        egui::StrokeKind::Inside,
+    );
+    a11y::annotate(ui.ctx(), &response, "s-it-preview");
+    a11y::set_label(ui.ctx(), &response, &draw.view.preview_title);
+    let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink(1.0)));
+    render_preview_content(&mut inside, draw);
+    // The combiner says how many pictures it put together
+    if note {
+        render_muted(ui, &draw.look, "s-it-preview-note", &draw.view.preview_note);
+    }
+}
+
+/// The room the note under the preview takes.
+fn get_note_room(note: bool) -> f32 {
+    // Only a combined preview has the line
+    match note {
+        true => NOTE_ROOM,
+        false => 0.0,
+    }
+}
+
+/// The picture, never enlarged, in the middle of the box; without one, the old "No preview yet".
+fn render_preview_content(ui: &mut Ui, draw: &Draw<'_>) {
+    let room = ui.available_size();
+    // A loaded texture is drawn centred
+    if let Some(texture) = draw.texture {
+        ui.centered_and_justified(|ui| ui.add(egui::Image::new(texture).max_size(room)));
+    } else if draw.view.has_output {
+        render_no_preview(ui, draw);
+    }
+}
+
+/// The empty preview of a batch tool (the combiner's box stays blank).
+fn render_no_preview(ui: &mut Ui, draw: &Draw<'_>) {
+    // The block is centred in the box
+    ui.add_space((ui.available_height() - EMPTY_HEIGHT).max(0.0) / 2.0);
+    let words = draw.look.i18n.tr("it-no-preview");
+    empty_block(ui, draw.look.theme, "s-it-no-preview", Icon::Image, &words, "");
+}
+
+/// A label above or beside its control, as the card is wide.
+fn render_labelled(ui: &mut Ui, draw: &Draw<'_>, key: &str, add: impl FnOnce(&mut Ui, &str)) {
+    let label = with_colon(draw.look.i18n.tr(key));
+    tool_row(ui, draw.look.theme, &label, |ui| add(ui, &label));
+}
+
+/// A row label ends with a colon; the translated words may or may not have one already.
+fn with_colon(words: String) -> String {
+    // Full-width colons of the Asian languages count too
+    if words.ends_with(':') || words.ends_with('：') {
+        return words;
+    }
+    words + ":"
+}
+
+/// The output card's rows: name template, then the folder with its Browse button.
+fn render_output(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    // Name template first, then the folder, as the old card lists them
+    render_labelled(ui, draw, "it-template", |ui, label| {
+        let field = TextField {
+            id: "s-it-template",
+            label,
+            hint: "",
+            kind: TextKind::Single,
+            enabled: !draw.view.busy,
+            width: ui.available_width(),
+        };
+        let make = |v| ToolAction::Text(Text::Template, v);
+        render_mono_field(ui, &draw.look, out, &field, &draw.values.output.1, make);
+    });
+    render_labelled(ui, draw, "it-folder", |ui, label| {
+        ui.horizontal(|ui| render_folder(ui, draw, out, label));
     });
 }
 
-/// One row of the list.
-fn render_row(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>, index: usize, name: &str) {
-    let selected = draw.view.selected == Some(index);
-    let response = ui.selectable_label(selected, name);
-    a11y::annotate(ui.ctx(), &response, &format!("s-it-row-{index}"));
-    a11y::set_label(ui.ctx(), &response, name);
-    // A click selects the row
-    if response.clicked() {
-        out.push(ToolAction::Select(index));
-    }
+/// The folder field and its Browse button.
+fn render_folder(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>, label: &str) {
+    // The field takes what the Browse button leaves
+    let field = TextField {
+        id: "s-it-folder",
+        label,
+        hint: "",
+        kind: TextKind::Single,
+        enabled: !draw.view.busy,
+        width: (ui.available_width() - BROWSE_ROOM).max(FIELD_MIN),
+    };
+    let make = |v| ToolAction::Text(Text::Folder, v);
+    render_mono_field(ui, &draw.look, out, &field, &draw.values.output.0, make);
+    let browse = ("s-it-folder-browse", "it-folder-browse");
+    let push = Push {
+        icon: Icon::FolderOpen,
+        primary: false,
+        enabled: !draw.view.busy,
+        small: true,
+        width: 0.0,
+    };
+    render_push(ui, &draw.look, out, browse, push, ToolAction::BrowseFolder);
 }
 
-/// The preview picture with its title and failure.
-fn render_preview(ui: &mut Ui, draw: &Draw<'_>) {
-    render_text(ui, &draw.look, "s-it-preview-title", &draw.view.preview_title);
-    render_picture(
-        ui,
-        "s-it-preview",
-        &draw.view.preview_title,
-        draw.texture,
-        Vec2::new(300.0, 260.0),
-    );
-    // A failed preview says why
-    if !draw.view.preview_error.is_empty() {
-        render_error(ui, &draw.look, "s-it-preview-error", &draw.view.preview_error);
-    }
-}
-
-/// The output card: folder, name template and the tool's own extra rows.
-fn render_output(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
-    render_line(
-        ui,
-        draw,
-        out,
-        ("s-it-folder", "it-folder"),
-        &draw.values.output.0,
-        Text::Folder,
-    );
-    render_act(
-        ui,
-        draw,
-        out,
-        ("s-it-folder-browse", "it-folder-browse"),
-        ToolAction::BrowseFolder,
-        !draw.view.busy,
-    );
-    render_line(
-        ui,
-        draw,
-        out,
-        ("s-it-template", "it-template"),
-        &draw.values.output.1,
-        Text::Template,
-    );
-}
-
-/// The message line and the run button.
+/// The tool's action, as wide as its column, and the message line under it.
 fn render_foot(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
-    render_text(ui, &draw.look, "s-it-message", &draw.view.message);
+    let push = Push {
+        icon: get_tool_icon(draw.view.tool),
+        primary: true,
+        enabled: draw.view.can_run,
+        small: false,
+        width: ui.available_width(),
+    };
     let run = ("s-it-run", draw.view.run_key);
-    render_primary(ui, &draw.look, out, run, ToolAction::Run, draw.view.can_run);
+    render_push(ui, &draw.look, out, run, push, ToolAction::Run);
+    render_muted(ui, &draw.look, "s-it-message", &draw.view.message);
+}
+
+/// The glyph of a batch tool, on its card and on its action.
+fn get_tool_icon(tool: Tool) -> Icon {
+    // One glyph per tool, as the old windows have them
+    match tool {
+        Tool::Combiner => Icon::LayoutGrid,
+        Tool::Resizer => Icon::Maximize2,
+        Tool::Converter => Icon::RefreshCw,
+        Tool::Watermark => Icon::Stamp,
+        Tool::Thumbnailer => Icon::Images,
+        Tool::Splitter => Icon::Grid2x2,
+        Tool::Comparer => Icon::Columns2,
+        Tool::Icon => Icon::FileImage,
+    }
 }
 
 /// The resizer's options.
@@ -665,47 +829,22 @@ fn render_positions(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
     );
 }
 
-/// The combiner's options.
+/// The combiner's layout rows.
 fn render_combiner(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
-    // Combiner card: orientation, alignment and spacing
+    // Orientation, alignment, spacing, wrap, then the background switch
+    render_orientation(ui, draw, out);
+    render_alignment(ui, draw, out);
     let cb = &draw.values.cb;
-    let orientations = ["Vertical".to_owned(), "Horizontal".to_owned()];
-    render_choices(
-        ui,
-        draw,
-        out,
-        ("s-cb-orientation", "it-cb-orientation"),
-        &orientations,
-        cb.0,
-        Pick::CbOrientation,
-    );
-    render_choices(
-        ui,
-        draw,
-        out,
-        ("s-cb-alignment", "it-cb-alignment"),
-        &draw.view.alignments,
-        cb.1,
-        Pick::CbAlignment,
-    );
-    render_num(
-        ui,
-        draw,
-        out,
-        ("s-cb-space", "it-cb-space"),
-        (0.0, 1000.0),
-        cb.2,
-        Field::CbSpace,
-    );
-    render_num(
-        ui,
-        draw,
-        out,
-        ("s-cb-wrap", "it-cb-wrap"),
-        (0.0, 1000.0),
-        cb.3,
-        Field::CbWrap,
-    );
+    render_labelled(ui, draw, "it-cb-space", |ui, label| {
+        let how = ((0.0, 1000.0), Some("px"), NUMBER_WIDTH);
+        let make = |v| ToolAction::Num(Field::CbSpace, v);
+        render_unit_number(ui, &draw.look, out, ("s-cb-space", label), how, cb.2, make);
+    });
+    render_labelled(ui, draw, "it-cb-wrap", |ui, label| {
+        let how = ((0.0, 1000.0), None, NUMBER_WIDTH);
+        let make = |v| ToolAction::Num(Field::CbWrap, v);
+        render_unit_number(ui, &draw.look, out, ("s-cb-wrap", label), how, cb.3, make);
+    });
     render_check(
         ui,
         &draw.look,
@@ -714,6 +853,43 @@ fn render_combiner(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
         draw.values.cb_fill,
         |on| ToolAction::Flag(Flag::CbFill, on),
     );
+}
+
+/// Horizontal, then Vertical, as the old window lists them; the model counts Vertical first.
+fn render_orientation(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    // The options are shown in the old order, the model keeps its own
+    let options = [
+        ("s-cb-orientation-horizontal", "it-cb-horizontal"),
+        ("s-cb-orientation-vertical", "it-cb-vertical"),
+    ]
+    .map(|(id, key)| (id.to_owned(), draw.look.i18n.tr(key)));
+    render_labelled(ui, draw, "it-cb-orientation", |ui, label| {
+        let shown = get_other_of_two(draw.values.cb.0);
+        let make = |i| ToolAction::Pick(Pick::CbOrientation, get_other_of_two(i));
+        let group = ("s-cb-orientation", label);
+        render_seg(ui, &draw.look, out, group, &options, shown, make);
+    });
+}
+
+/// The place of an option in a list of two that is drawn the other way round.
+fn get_other_of_two(at: usize) -> usize {
+    1_usize.saturating_sub(at)
+}
+
+/// The three alignments, named for the orientation.
+fn render_alignment(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    // The option ids carry the shown names
+    let options: Vec<(String, String)> = draw
+        .view
+        .alignments
+        .iter()
+        .map(|name| (format!("s-cb-alignment-{}", name.to_lowercase()), name.clone()))
+        .collect();
+    render_labelled(ui, draw, "it-cb-alignment", |ui, label| {
+        let make = |i| ToolAction::Pick(Pick::CbAlignment, i);
+        let group = ("s-cb-alignment", label);
+        render_seg(ui, &draw.look, out, group, &options, draw.values.cb.1, make);
+    });
 }
 
 /// The options of a batch tool.
@@ -729,29 +905,91 @@ fn render_options(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
     }
 }
 
-/// The right column of a batch window: options, output, message and the run button.
+/// The right pane of a batch window: the options card, then the output card with the action, or (combiner) the action alone.
 fn render_side(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
-    render_options(ui, draw, out);
+    render_options_card(ui, draw, out);
     // The combiner has no output card, its result goes to the workflow
     if draw.view.has_output {
-        render_output(ui, draw, out);
+        render_output_card(ui, draw, out);
+    } else {
+        render_foot(ui, draw, out);
     }
-    render_foot(ui, draw, out);
 }
 
-/// A window with a file list.
+/// The title of a tool's options card.
+fn get_options_title(tool: Tool) -> &'static str {
+    // One title per tool, as the old windows have them
+    match tool {
+        Tool::Resizer => "it-run-resize",
+        Tool::Converter => "it-output",
+        Tool::Watermark => "it-watermark",
+        Tool::Thumbnailer => "it-th-size",
+        Tool::Combiner | Tool::Splitter | Tool::Comparer | Tool::Icon => "it-cb-layout",
+    }
+}
+
+/// The options card: the tool's glyph and title above its rows.
+fn render_options_card(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    let title = draw.look.i18n.tr(get_options_title(draw.view.tool));
+    let head = CardActionSpec {
+        id: "s-it-options",
+        title: &title,
+        icon: Some(get_tool_icon(draw.view.tool)),
+    };
+    card_action(
+        ui,
+        draw.look.theme,
+        &head,
+        |_| {},
+        |ui| render_options(ui, draw, out),
+    );
+}
+
+/// The output card: the template and folder rows, then the action.
+fn render_output_card(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    // The action sits inside the card, under the rows
+    let title = draw.look.i18n.tr("it-output");
+    let head = CardActionSpec {
+        id: "s-it-output",
+        title: &title,
+        icon: Some(Icon::Download),
+    };
+    card_action(
+        ui,
+        draw.look.theme,
+        &head,
+        |_| {},
+        |ui| {
+            render_output(ui, draw, out);
+            render_foot(ui, draw, out);
+        },
+    );
+}
+
+/// A window with a file list: the list, the preview and the options pane.
 fn render_batch(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
-    egui::Panel::left("s-it-list-panel")
-        .exact_size(210.0)
-        .show(ui, |ui| render_list(ui, draw, out));
-    egui::Panel::right("s-it-side-panel")
-        .exact_size(330.0)
-        .show(ui, |ui| {
-            egui::ScrollArea::vertical()
-                .show(ui, |ui| render_side(ui, draw, out))
-                .inner
-        });
-    egui::CentralPanel::default().show(ui, |ui| render_preview(ui, draw));
+    let spec = ToolSpec {
+        id: "s-it",
+        toolbar: false,
+        left: Some(Pane::LIST),
+        right: Some(Pane::SIDE),
+        footer: false,
+        main: Pane::MAIN,
+    };
+    tool_frame(ui, draw.look.theme, &spec, |ui, part| {
+        render_batch_part(ui, draw, out, part);
+    });
+}
+
+/// One part of a batch window.
+fn render_batch_part(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>, part: ToolPart) {
+    // A batch window has no bands
+    match part {
+        ToolPart::Left => render_list(ui, draw, out),
+        ToolPart::Right => render_side(ui, draw, out),
+        ToolPart::Centre => render_preview(ui, draw),
+        ToolPart::Toolbar | ToolPart::Footer => {}
+    }
 }
 
 /// The splitter.

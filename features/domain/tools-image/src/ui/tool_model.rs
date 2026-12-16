@@ -329,6 +329,8 @@ pub struct ToolView {
     pub preview_title: String,
     /// The preview failed.
     pub preview_error: String,
+    /// "Previewing n images." under the combiner's picture, or empty.
+    pub preview_note: String,
     /// The output name and folder card is shown.
     pub has_output: bool,
     /// The resizer shows its JPEG options.
@@ -869,6 +871,7 @@ impl ToolState {
             message_is_error: matches!(self.notice, Notice::Failed(_) | Notice::CombineFailed(_)),
             preview_title: self.preview_title.clone(),
             preview_error: self.preview_error.clone(),
+            preview_note: self.preview_note(i18n),
             has_output: self.tool != Tool::Combiner,
             show_jpeg: self.rs_format == 1,
             cv_png: self.cv.format == ConverterFormat::Png,
@@ -904,6 +907,15 @@ impl ToolState {
             second: self.files.get(1).cloned().unwrap_or_default(),
             first: self.files.first().cloned().unwrap_or_default(),
         }
+    }
+
+    /// How many pictures the combined preview shows; only the combiner says it, and only once there is a preview.
+    fn preview_note(&self, i18n: &I18n) -> String {
+        // Nothing to say without a combined picture
+        if self.tool != Tool::Combiner || self.preview.is_none() {
+            return String::new();
+        }
+        Self::counted(i18n, "it-previewing", self.files.len() as i64)
     }
 
     /// Applies one action of the frame.
