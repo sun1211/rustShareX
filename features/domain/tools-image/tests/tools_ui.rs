@@ -3,7 +3,7 @@
 #![cfg(feature = "ui")]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use egui::accesskit::Role;
+use egui::accesskit::{Role, Toggled};
 use egui::vec2;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
@@ -320,7 +320,6 @@ fn combiner_layout_is_saved_and_reloaded() {
     // (starts from the options object) and `:226-237` (every change writes it back), `$TS image-batch-windows.tsx:282-291`
     // and `service-map.ts:729-737` (both use `defaultTaskSettings.toolsSettings.imageCombinerOptions`). So: choose Horizontal
     // and a space; the window sends the layout as `settings.set`; a new window over a settings view that holds it starts with it.
-    use egui::accesskit::Toggled;
     use sx_contracts::shared::app_config_view::AppConfigView;
     use sx_feature_tools_image::ui::ToolWindow;
     use sx_kernel::testing::TestKernel;
@@ -824,4 +823,21 @@ fn combiner_says_how_many_pictures_it_previews() {
     assert_eq!(label(&h, "s-it-preview-note"), "Previewing 2 images.");
     let empty = sized(&host, Tool::Combiner, (980.0, 650.0));
     assert!(!has(&empty, "s-it-preview-note"));
+}
+
+/// Covers: [UI-S-10-08] the tools start with the old values: the resizer fits (`RESIZER_DEFAULTS`, ImageResizerViewModel), the
+/// thumbnail quality is 90 (`THUMBNAILER_DEFAULTS`, ImageThumbnailerViewModel), the watermark text is "Watermark"
+#[test]
+fn the_tools_start_with_the_old_values() {
+    // Scenario: each window opened fresh, nothing changed yet
+    let (host, _io, _p) = host();
+    let resizer = sized(&host, Tool::Resizer, (1180.0, 650.0));
+    let fit = resizer.get_by(|n| n.author_id() == Some("s-rs-mode-fit"));
+    assert_eq!(fit.accesskit_node().toggled(), Some(Toggled::True));
+    let thumbnailer = sized(&host, Tool::Thumbnailer, (900.0, 590.0));
+    let quality = thumbnailer.get_by(|n| n.author_id() == Some("s-th-quality"));
+    assert_eq!(quality.accesskit_node().numeric_value(), Some(90.0));
+    let watermark = sized(&host, Tool::Watermark, (1220.0, 930.0));
+    let text = watermark.get_by(|n| n.author_id() == Some("s-wm-text"));
+    assert_eq!(text.accesskit_node().value().as_deref(), Some("Watermark"));
 }

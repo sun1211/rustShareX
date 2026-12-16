@@ -461,16 +461,21 @@ impl ToolState {
             template: default_template(tool).to_owned(),
             rs_width: 1920.0,
             rs_height: 1080.0,
-            rs_mode: 0,
+            // Fit, the original's and `$TS`'s default (the list is Fill, Fit, Stretch)
+            rs_mode: 1,
             rs_format: 0,
             rs_quality: 90.0,
             rs_background: [255, 255, 255, 255],
             th_width: 150.0,
             th_height: 150.0,
-            th_quality: 80.0,
+            th_quality: 90.0,
             cv: ConverterOptions::default(),
             cb: CombinerOptions::default(),
-            wm: WatermarkOptions::default(),
+            // The window starts with the word "Watermark", not the library's "ShareX"
+            wm: WatermarkOptions {
+                text: "Watermark".to_owned(),
+                ..WatermarkOptions::default()
+            },
             wm_image: String::new(),
             sp_rows: 2.0,
             sp_columns: 2.0,
