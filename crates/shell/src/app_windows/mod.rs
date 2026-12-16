@@ -5,4 +5,5 @@
 
 pub mod about;
 pub mod model;
+mod parts;
 pub mod start_screen;

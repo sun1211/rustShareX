@@ -26,7 +26,13 @@ fn options(env: &[(&str, &str)]) -> SessionOptions {
 fn about_opens_from_the_navigation_with_the_versions_and_links() {
     let mut s = Session::start(&options(&[])).unwrap();
     let outcome = (|| -> Result<(), String> {
-        // 1. The About entry of the navigation opens the window
+        // 1. The main window is drawn first (a click before its tree exists fails with "no tree yet"), then its About entry opens the window
+        wait_for(Duration::from_secs(15), "the main window", || {
+            s.client
+                .inspect("main")
+                .ok()
+                .filter(|tree| test_ids_in(tree).iter().any(|i| i == "s-main-nav-about"))
+        })?;
         s.client.click_id("s-main-nav-about")?;
         let tree = wait_for(Duration::from_secs(10), "the About window", || {
             s.client

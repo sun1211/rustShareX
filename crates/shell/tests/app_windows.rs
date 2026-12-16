@@ -42,18 +42,39 @@ struct AboutRig {
     theme: Theme,
     update: AboutUpdateState,
     actions: Vec<AboutAction>,
+    /// How many 15 px scroll bar tracks (the dark classic bar's colour, gray 45) the last frame painted.
+    bar_tracks: usize,
 }
 
+/// Adds the rectangles of `shape` to `out`, unpacking nested lists.
+fn flatten_rects(shape: &eframe::egui::Shape, out: &mut Vec<eframe::egui::epaint::RectShape>) {
+    // A list holds more shapes: unpack it
+    if let eframe::egui::Shape::Vec(inner) = shape {
+        inner.iter().for_each(|s| flatten_rects(s, out));
+    }
+    // A rectangle is kept; everything else is not of interest
+    if let eframe::egui::Shape::Rect(r) = shape {
+        out.push(r.clone());
+    }
+}
+
+/// The About window at its default size 920 x 540 (`ViewportKind::About`, the old picture `s-shell-06`).
 fn about(update: AboutUpdateState) -> Harness<'static, AboutRig> {
+    about_sized(update, 920.0, 540.0)
+}
+
+/// The About window in a window of this size, in points (the harness insets the ui by 8 on every side).
+fn about_sized(update: AboutUpdateState, width: f32, height: f32) -> Harness<'static, AboutRig> {
     let rig = AboutRig {
         i18n: i18n(),
         theme: Theme::new(Mode::Dark, Accent::default_accent()),
         update,
         actions: Vec::new(),
+        bar_tracks: 0,
     };
     // Steps: install the kit and the theme, draw the window over the rig, collect what it reports
     let mut h = Harness::builder()
-        .with_size(eframe::egui::vec2(520.0, 420.0))
+        .with_size(eframe::egui::vec2(width + 16.0, height + 16.0))
         .build_ui_state(
             |ui, rig: &mut AboutRig| {
                 sx_ui_kit::icons::install(ui.ctx());
@@ -69,6 +90,20 @@ fn about(update: AboutUpdateState) -> Harness<'static, AboutRig> {
                 };
                 let actions = show_about(ui, &draw);
                 rig.actions.extend(actions);
+                // The scroll bar tracks of this frame: filled gray 45, 15 px wide
+                let layer = ui.layer_id();
+                let mut rects = Vec::new();
+                ui.ctx().graphics(|g| {
+                    // Only the root layer holds the window's widgets
+                    if let Some(list) = g.get(layer) {
+                        list.all_entries()
+                            .for_each(|e| flatten_rects(&e.shape, &mut rects));
+                    }
+                });
+                rig.bar_tracks = rects
+                    .iter()
+                    .filter(|r| r.fill == eframe::egui::Color32::from_gray(45) && r.rect.width() == 15.0)
+                    .count();
             },
             rig,
         );
@@ -434,5 +469,113 @@ fn the_swatches_share_a_row_and_the_colour_input_wraps_under_them() {
     assert!(
         input.min.y >= first.max.y + 8.0 - 0.5 && (input.min.x - 758.0) < 60.0,
         "input {input:?}, swatch {first:?}"
+    );
+}
+
+/// Covers: [UI-S-03-02][S-SHELL-06] the brand column of the old picture `s-shell-06` (920 x 540): the 64 px mark at (28, 36), the
+/// versions list 16 px a line from y = 135 (36 + 64 + 14 + the 17 px name + 4), the 264 x 52 update card 14 px under it with the
+/// column's padding on both sides, and the copyright line pinned to the bottom (its bottom 36 px above the window's).
+#[test]
+fn the_brand_column_has_the_mark_the_versions_the_update_card_and_the_pinned_copyright() {
+    let h = about(AboutUpdateState::UpToDate);
+    // 1. The mark
+    let mark = rect_of(&h, "s-about-mark");
+    assert_eq!(
+        (mark.min.x, mark.min.y, mark.width(), mark.height()),
+        (28.0, 36.0, 64.0, 64.0),
+        "mark {mark:?}"
+    );
+    // 2. The versions: one 16 px line each, the first at y = 135
+    let ids = ["s-about-version", "s-about-commit", "s-about-platform"];
+    // One round per line
+    for (i, id) in ids.iter().enumerate() {
+        let line = rect_of(&h, id);
+        assert_eq!(
+            (line.min.y, line.height()),
+            (135.0 + 16.0 * i as f32, 16.0),
+            "{id} {line:?}"
+        );
+    }
+    // 3. The card: 264 x 52 (16 padding, an 18 px line, the border), 14 px under the last version
+    let card = rect_of(&h, "s-about-update");
+    let last = rect_of(&h, "s-about-platform");
+    assert_eq!(
+        (card.min.x, card.width(), card.height()),
+        (28.0, 264.0, 52.0),
+        "card {card:?}"
+    );
+    assert_eq!(
+        card.min.y,
+        last.max.y + 14.0,
+        "card {card:?}, last version {last:?}"
+    );
+    // 4. The copyright: its left edge at the padding, its bottom 36 px above the window's
+    let copy = rect_of(&h, "s-about-copyright");
+    assert_eq!((copy.min.x, copy.max.y), (28.0, 504.0), "copyright {copy:?}");
+}
+
+/// Covers: [UI-S-03-02][S-SHELL-06] the sections column: it starts at x = 320 + 32, the headings are 20 px lines, the team sits two to
+/// a row 6 px under the heading's 8 px space, links are 24 px apart (an 18 px line and a 6 px gap) and a section starts 20 px under the
+/// one before.
+#[test]
+fn the_sections_column_has_the_team_in_a_row_and_the_links_in_a_list() {
+    let h = about(AboutUpdateState::UpToDate);
+    // 1. Team heading at the padding, its members 8 px under it and on one row
+    let team = rect_of(&h, "s-about-heading-team");
+    let jaex = rect_of(&h, "s-about-link-jaex");
+    let mcored = rect_of(&h, "s-about-link-mcored");
+    assert_eq!(
+        (team.min.x, team.min.y, team.height()),
+        (352.0, 28.0, 20.0),
+        "team {team:?}"
+    );
+    assert_eq!(
+        (jaex.min.x, jaex.min.y, jaex.height()),
+        (352.0, team.max.y + 8.0, 18.0),
+        "jaex {jaex:?}"
+    );
+    assert_eq!(mcored.min.y, jaex.min.y, "both members on one row");
+    // The second member is 24 px after the first
+    assert_eq!(mcored.min.x, jaex.max.x + 24.0, "jaex {jaex:?} mcored {mcored:?}");
+    // 2. The Links heading is 20 px under the team row; the first link 8 px under the heading
+    let links = rect_of(&h, "s-about-heading-links");
+    let website = rect_of(&h, "s-about-link-website");
+    assert_eq!(links.min.y, jaex.max.y + 20.0, "links {links:?}");
+    assert_eq!(website.min.y, links.max.y + 8.0, "website {website:?}");
+    // 3. The links are 24 px apart
+    let github = rect_of(&h, "s-about-link-github");
+    assert_eq!(
+        github.min.y - website.min.y,
+        24.0,
+        "website {website:?} github {github:?}"
+    );
+}
+
+/// Covers: [UI-S-03-02][S-SHELL-06] in a window too short for the sections, the column scrolls: the last link starts below the window,
+/// a wheel turn brings it inside, and the first one is gone from the top.
+#[test]
+fn a_short_window_scrolls_the_sections_column_to_the_links() {
+    let mut h = about_sized(AboutUpdateState::UpToDate, 920.0, 200.0);
+    // 1. Reddit, the last link, is below the 200 px window
+    let before = rect_of(&h, "s-about-link-reddit");
+    assert!(before.min.y > 200.0, "reddit starts at {before:?}");
+    // 2. A wheel turn over the column moves it up into view
+    h.hover_at(eframe::egui::pos2(600.0 + 8.0, 100.0 + 8.0));
+    h.event(eframe::egui::Event::MouseWheel {
+        unit: eframe::egui::MouseWheelUnit::Point,
+        delta: eframe::egui::vec2(0.0, -300.0),
+        phase: eframe::egui::TouchPhase::Move,
+        source: eframe::egui::MouseWheelSource::Unknown,
+        modifiers: eframe::egui::Modifiers::NONE,
+    });
+    h.run_steps(5);
+    let after = rect_of(&h, "s-about-link-reddit");
+    assert!(after.max.y <= 200.0, "reddit after the wheel: {after:?}");
+    // 3. The bar is drawn while the content overflows (a 15 px track), and not in a window that holds everything
+    assert_eq!(h.state().bar_tracks, 1, "track of the short window");
+    assert_eq!(
+        about(AboutUpdateState::UpToDate).state().bar_tracks,
+        0,
+        "track of the full window"
     );
 }

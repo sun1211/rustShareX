@@ -4,11 +4,12 @@
 //! Every `if` and `match` arm in a drawing function is one `render_*` call; the rules are in [`super::model`].
 
 use super::model::{StartupRow, accent_of, get_hero_note, get_startup_row};
+use super::parts::{Glow, render_brand_ground, render_brand_mark, styled};
 use crate::host::{AppHost, HostOs};
 use crate::intents::{Intent, Intents};
 use crate::kinds::ViewportKind;
 use crate::windows::{WindowContent, WindowCx};
-use eframe::egui::{self, Color32, RichText, Ui, UiBuilder, accesskit};
+use eframe::egui::{self, Color32, Ui, UiBuilder, accesskit};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use sx_contracts::origin::Origin;
@@ -115,12 +116,16 @@ const HERO_SHARE: f32 = 0.46;
 const HERO_PAD: egui::Vec2 = egui::vec2(40.0, 44.0);
 /// The space between the blocks of the hero panel (`.sx-start-hero { gap: 20px }`).
 const HERO_GAP: f32 = 20.0;
-/// The side and the corner radius of the product mark (`.sx-start-mark`).
+/// The side of the product mark (`.sx-start-mark`).
 const MARK_SIDE: f32 = 56.0;
 /// The corner radius of the product mark.
 const MARK_RADIUS: f32 = 16.0;
-/// The side of the glyph in the mark (`.sx-start-mark .ic { font-size: 16px }`).
-const MARK_GLYPH: f32 = 16.0;
+/// The glow of the hero panel: `radial-gradient(120% 90% at 0% 0%, accent 28%, transparent 60%)`.
+const HERO_GLOW: Glow = Glow {
+    radii: (1.2, 0.9),
+    reach: 0.6,
+    strength: 0.28,
+};
 /// The space between the three feature cards (`.v.g8`).
 const FEATURE_GAP: f32 = 8.0;
 /// The padding of a feature card (`.sx-start-feature { padding: 10px 12px }`).
@@ -168,56 +173,6 @@ fn get_panels(window: egui::Rect) -> (egui::Rect, egui::Rect) {
     let hero = egui::Rect::from_min_size(window.min, egui::vec2(hero_width, window.height()));
     let settings = egui::Rect::from_min_max(egui::pos2(hero.right(), window.top()), window.max);
     (hero, settings)
-}
-
-/// A line of text with the size, weight, line height and tracking of a style of the design.
-fn styled(text: &str, size: f32, weight: u16, line: f32, tracking: f32, color: Color32) -> RichText {
-    RichText::new(text)
-        .size(size)
-        .family(sx_ui_kit::fonts::weight_family(weight))
-        .line_height(Some(line))
-        .extra_letter_spacing(tracking)
-        .color(color)
-}
-
-/// The hero panel's ground: the panel colour, the accent glow from the top-left corner and the 1 px line at its right edge.
-fn render_hero_ground(ui: &Ui, theme: &Theme, rect: egui::Rect) {
-    let p = theme.palette();
-    ui.painter().rect_filled(rect, 0.0, p.bg_panel);
-    // `radial-gradient(120% 90% at 0% 0%, accent 28%, transparent 60%)`
-    ui.painter().add(sx_ui_kit::gradient::glow_mesh(
-        rect,
-        theme.accent.start,
-        (1.2, 0.9),
-        0.6,
-        0.28,
-    ));
-    ui.painter().rect_filled(
-        egui::Rect::from_min_max(egui::pos2(rect.right() - 1.0, rect.top()), rect.max),
-        0.0,
-        p.border,
-    );
-}
-
-/// The product mark: the accent gradient in a 56 px square with the logo.
-fn render_mark(ui: &mut Ui, draw: &StartDraw<'_>) {
-    let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(MARK_SIDE), egui::Sense::hover());
-    // The mark is a named group with its bounds; the tests and the readers find it by id
-    annotate(ui.ctx(), &response, "s-start-mark");
-    set_bounds(ui.ctx(), response.id, rect);
-    // The accent gradient fills the rounded square, the share glyph sits in its middle in the accent's foreground
-    ui.painter().add(sx_ui_kit::gradient::gradient_rect(
-        ui.ctx(),
-        rect,
-        MARK_RADIUS,
-        draw.theme.accent.start,
-        draw.theme.accent.end,
-    ));
-    let glyph = egui::Rect::from_center_size(rect.center(), egui::Vec2::splat(MARK_GLYPH));
-    Icon::Share2
-        .image(MARK_GLYPH)
-        .tint(draw.theme.accent.foreground)
-        .paint_at(ui, glyph);
 }
 
 /// The version caption, the welcome title and the tagline (`.sx-start-version`, `.sx-start-title`, `.sx-start-tagline`).
@@ -305,12 +260,12 @@ fn render_feature(ui: &mut Ui, draw: &StartDraw<'_>, icon: Icon, key: &str) {
 
 /// The hero panel: product mark, welcome, the feature cards and, at the bottom, the OS note.
 fn render_hero(ui: &mut Ui, draw: &StartDraw<'_>, rect: egui::Rect) {
-    render_hero_ground(ui, draw.theme, rect);
+    render_brand_ground(ui, draw.theme, rect, HERO_GLOW);
     let content = rect.shrink2(HERO_PAD);
     // The blocks from the top, 20 px apart
     let mut top = ui.new_child(UiBuilder::new().max_rect(content));
     top.spacing_mut().item_spacing = egui::Vec2::ZERO;
-    render_mark(&mut top, draw);
+    render_brand_mark(&mut top, draw.theme, "s-start-mark", MARK_SIDE, MARK_RADIUS);
     top.add_space(HERO_GAP);
     render_welcome(&mut top, draw);
     top.add_space(HERO_GAP);

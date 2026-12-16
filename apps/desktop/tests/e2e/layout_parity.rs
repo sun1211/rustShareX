@@ -50,6 +50,8 @@ enum Launch {
     NoFfmpeg,
     /// The scripted update feed (`SHAREX_E2E_FAKE_UPDATE`): the release feed offers a newer version.
     Update,
+    /// The scripted update feed answers "up to date", as the old About picture shows (`SHAREX_E2E_FAKE_UPDATE`).
+    UpToDate,
     /// The start screen opens first (`SHAREX_E2E_START_SCREEN`) over a fake OS integration registry, so the run-at-startup
     /// switch never touches the real login items of this machine.
     StartScreen,
@@ -114,6 +116,15 @@ fn options(launch: Launch) -> SessionOptions {
         Launch::Update => SessionOptions {
             app: app.into(),
             env: vec![("SHAREX_E2E_FAKE_UPDATE".to_owned(), "{}".to_owned())],
+            ..SessionOptions::default()
+        },
+        // The feed says the app is current, so the About window's update card reads "ShareX is up to date."
+        Launch::UpToDate => SessionOptions {
+            app: app.into(),
+            env: vec![(
+                "SHAREX_E2E_FAKE_UPDATE".to_owned(),
+                r#"{"check":"up-to-date"}"#.to_owned(),
+            )],
             ..SessionOptions::default()
         },
         Launch::Scrolling => SessionOptions {
@@ -1009,7 +1020,7 @@ states! {
     (s_shell_02, "s-shell-02", Plain, open_main_rail),
     (s_shell_03, "s-shell-03", Plain, open_tools_flyout),
     (s_shell_05, "s-shell-05", StartScreen, open_start_screen),
-    (s_shell_06, "s-shell-06", Plain, open_about),
+    (s_shell_06, "s-shell-06", UpToDate, open_about),
     (s_shell_07, "s-shell-07", Plain, open_debug_log),
     (s_shell_08, "s-shell-08", Plain, open_toast),
     (s_com_10, "s-com-10", Plain, open_toast),

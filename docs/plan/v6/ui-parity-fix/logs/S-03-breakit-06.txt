@@ -21,3 +21,25 @@ thread 'the_startup_switch_flips_on_a_click_and_flips_back' (3368782) panicked a
   left: (String("False"), true)
  right: (String("True"), true)
 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.71s
+== break 5: brand column 240 px (the plan's wrong number) instead of 320
+test the_sections_column_has_the_team_in_a_row_and_the_links_in_a_list ... FAILED
+test the_brand_column_has_the_mark_the_versions_the_update_card_and_the_pinned_copyright ... FAILED
+assertion `left == right` failed: team [[272.0 28.0] - [311.7 48.0]]
+  left: (272.0, 28.0, 20.0)
+ right: (352.0, 28.0, 20.0)
+assertion `left == right` failed: card [[28.0 197.0] - [215.4 249.0]]
+== break 7: links 8 px apart instead of 6
+test the_sections_column_has_the_team_in_a_row_and_the_links_in_a_list ... FAILED
+assertion `left == right` failed: website [[352.0 122.0] - [451.4 140.0]] github [[352.0 148.0] - [479.8 166.0]]
+  left: 26.0
+ right: 24.0
+test result: FAILED. 11 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+== break 6: the sections column does not scroll (ScrollArea::neither)
+test a_short_window_scrolls_the_sections_column_to_the_links ... FAILED
+test update_probe_maps_to_panel_states_and_the_link_offers_the_update ... ok
+test the_settings_rows_and_the_button_sit_where_the_old_picture_has_them ... ok
+test the_hero_panel_has_the_mark_and_three_cards_where_the_old_picture_has_them ... ok
+--
+reddit after the wheel: [[352.0 290.0] - [441.1 308.0]]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+

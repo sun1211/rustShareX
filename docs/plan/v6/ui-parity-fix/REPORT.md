@@ -1049,6 +1049,23 @@ The plan says: report only, no code change until the owner decides. Nothing was 
 - **Not matched**: the old picture shows *Follow system theme* **on** (so the Dark | Light control is dimmed) and a "SHARE X 00" caption; Rust shows the real defaults (`UseSystemTheme` false in `$TS`) and "ShareX 21". Seeding the follow-theme switch in the layout state would change the theme of the window itself and so the light/dark pairs.
 - NOT VERIFIED: the start screen on a 2× display; the text widths of the hero (the layout assertions are geometric, the glyph rows of the picture were compared by eye and by the measurement above).
 
+### S-03 · Step 2 About (`s-shell-06`)
+
+**Spec**: old picture 920 × 540 and `$TS` `shell-styles.ts` (`.sx-about-*`): brand column **320 px** (divider at x = 319; the plan text says 240 px, the picture and the CSS say 320, so the picture is followed) on the panel colour with a glow, padding 36/28, gap 14; mark 64 px / radius 18 at (28, 36); name 22 px / 700; versions list (`auto 1fr`, gap 0/10, 12/16) from y = 135; update card 264 × 52 with a 16 px accent-toned glyph and a bold 13 px status; copyright pinned to the bottom (bottom 36 px above the window's). Sections column from x = 320: padding 28/32, headings 15/20/600, team in rows of two (gap 24/6), links 18 px lines 6 px apart, 20 px between sections, scrolls with the classic bar. Before: one plain column from x = 0 whose Team/Links ran off the 540 px window.
+
+| id | red | green |
+|---|---|---|
+| UI-S-03-02 brand column: mark (28, 36, 64 x 64); version lines 16 px from y = 135; card 264 x 52, 14 px under the last line; copyright at x = 28, bottom 504 | break 5 (brand column 240 px): `card [[28.0 197.0] - [215.4 249.0]]` (`logs/S-03-breakit-06.txt`) | `app_windows` 12 passed |
+| UI-S-03-02 sections: Team heading at (352, 28), members 8 px under it on one row 24 px apart; Links heading 20 px under that row; links 24 px apart | break 5: `team [[272.0 28.0] - [311.7 48.0]]` (left 272 right 352); break 7 (links 8 px apart): `left: 26.0 right: 24.0` | same run |
+| UI-S-03-02 a 200 px window: Reddit starts below it, a wheel turn brings it inside; the 15 px bar track is painted only while the column overflows (1 track; 0 in the full-size window) | break 6 (column that does not scroll): `reddit after the wheel: [[352.0 290.0] - [441.1 308.0]]` | same run |
+| existing ports `about_shows_versions…`, `update_probe_maps…`, `checking_shows…` | — | green at the new size 920 × 540 (they ran at 520 × 420 before; the spec outranks the harness size) |
+
+- Real app: `shell_app_windows` 10 passed (About opens, brand panel, update panel states, links reach the launcher, every link is a named button), `shell_main_window` 12, `shell_tray_menu` 18, `app_windows` 2 (`logs/S-03-e2e-08.txt`).
+- The About e2e `about_opens_from_the_navigation_with_the_versions_and_links` was **flaky** (2 red in 12 runs: `"no tree yet"`, the click on the navigation came before the main window's tree existed). I added the wait for the main window's tree before the click (same expectation); 8 of 8 runs green after.
+- The layout state `s-shell-06` now uses a scripted release feed that answers *up to date* (`Launch::UpToDate`), so the card reads "ShareX is up to date." as the old picture does, instead of the failure the sandbox's missing network produced.
+- **Parity** (`evidence/s-shell-06.*.jpg`): the brand column agrees with the picture row by row (mark, name, version lines, card text size, copyright); the verdict stays `differs` (dark 53 %/58 %), for two reasons I did not remove: (1) the old list has **Electron, Chromium, Node.js** lines, which a Rust app has no value for (three lines = 48 px, so the card sits 49 px higher); (2) the old picture shows the right column **empty** (the `$TS` component hides it: `TEMPORARY: the right-hand team/links column is hidden`), the plan keeps Team and Links in a scroll area (test UI-S-03-02) and removing them would delete working, tested links (D5), so they stay.
+- NOT VERIFIED: the About window on a 2× display; the name's glyph rows against the picture beyond the measured version lines (region 0 reports no difference for the name and version lines).
+
 ## Final runs of this stretch (after K-1..K-6, S-01)
 
 **E2E, `cargo xtask e2e --suite layout_parity`** (`logs/final-e2e-layout-parity-01.txt`): `105 passed; 1 failed` in 602 s. The failure was mine: `every_opened_id_is_an_electron_state` said

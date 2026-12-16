@@ -1,0 +1,17 @@
+== app_windows
+test about_opens_from_the_navigation_with_the_versions_and_links ... FAILED
+thread 'about_opens_from_the_navigation_with_the_versions_and_links' (3431443) panicked at apps/desktop/tests/e2e/app_windows.rs:46:13:
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.68s
+xtask e2e: 1 suite(s), 2 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+== shell_app_windows
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.01s
+xtask e2e: 1 suite(s), 10 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+== shell_main_window
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.25s
+xtask e2e: 1 suite(s), 12 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+== shell_tray_menu
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 22.63s
+xtask e2e: 1 suite(s), 18 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+== cov_d_start_screen
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.30s
+xtask e2e: 1 suite(s), 3 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
