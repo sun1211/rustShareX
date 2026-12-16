@@ -951,13 +951,16 @@ fn open_remote_listing(s: &mut Session) -> Result<Shot, String> {
     Ok(Shot::window("remote-storage"))
 }
 
+/// The link the mock host answers for the response window: the text the old picture shows (`$TS`
+/// `visual-destinations.test.ts` masks the address's digits).
+const RESPONSE_LINK: &str = "http://000.0.0.0/up/shot.png";
+
 /// The response window of a finished custom-uploader task (`$TS` S-DEST-05): a file is uploaded to the mock host, and the task's
 /// Show response command opens the window.
 fn open_response_window(s: &mut Session) -> Result<Shot, String> {
     // 1. The mock host is every destination (the custom uploader answers pictures, files and text)
     pipeline_defaults(s)?;
-    // The answer's link is the text the old picture shows (`$TS` `visual-destinations.test.ts` masks the address's digits)
-    let link = json!({ "link": "http://000.0.0.0/up/shot.png" }).to_string();
+    let link = json!({ "link": RESPONSE_LINK }).to_string();
     s.server
         .reply("POST /upload", sx_e2e_client::service_hosts::body_reply(&link));
     // 2. One file upload, finished when the queue is idle
@@ -1469,14 +1472,16 @@ fn ui_p_3_02_the_strip_has_two_entries_and_the_toast_is_open() {
     open_toast(&mut s).expect("the toast opens");
     let toast = s.client.inspect("toast").expect("the toast tree");
     s.close();
-    // The strip's job buttons, in order
-    let jobs: Vec<&str> = strip["nodes"]
+    // The strip's job buttons, left to right as drawn (the accessibility tree does not list them in that order)
+    let mut placed: Vec<(f64, &str)> = strip["nodes"]
         .as_array()
         .expect("nodes")
         .iter()
-        .filter_map(|n| n["id"].as_str())
-        .filter(|id| id.starts_with("s-at-job-"))
+        .filter_map(|n| Some((n["bounds"][0].as_f64()?, n["id"].as_str()?)))
+        .filter(|(_, id)| id.starts_with("s-at-job-"))
         .collect();
+    placed.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let jobs: Vec<&str> = placed.iter().map(|(_, id)| *id).collect();
     assert_eq!(jobs, ["s-at-job-RectangleRegion", "s-at-job-PrintScreen"]);
     // The toast's root
     assert!(find_node(&toast, "s-shell-08").is_some(), "no toast root");
@@ -1586,7 +1591,7 @@ fn ui_p_3_04_the_listener_waits_and_the_remote_listing_has_its_two_rows() {
     // The two entries are drawn, and the status line counts one file and one folder (the texts come in no fixed order)
     let texts = sx_e2e_client::screens::texts_in(&browser);
     // Each wanted text is drawn somewhere in the browser
-    for wanted in ["old", "b.png", "1 file(s), 1 folder(s) • 0 B"] {
+    for wanted in ["old", "b.png", "1 file(s), 1 folder(s) • 0 B total"] {
         assert!(texts.iter().any(|t| t == wanted), "no `{wanted}` in {texts:?}");
     }
     // One row per entry
@@ -1594,20 +1599,20 @@ fn ui_p_3_04_the_listener_waits_and_the_remote_listing_has_its_two_rows() {
     assert!(find_node(&browser, "s-rs-row-2").is_none(), "a third row");
 }
 
-/// Covers: [UI-P-3-05] The response window of a finished custom-uploader task shows the link the mock host answered (the
-/// link ends in `/i/shot.png`, the path the mock host's `/upload` answer names).
+/// Covers: [UI-P-3-05] The response window of a finished custom-uploader task shows the link the mock host answered.
 #[test]
 fn ui_p_3_05_the_response_window_shows_the_link_of_the_finished_upload() {
     let mut s = Session::start(&options(Launch::Mock)).expect("the app starts");
     when_idle(&mut s.client).expect("the app is idle");
     open_response_window(&mut s).expect("the response window opens");
     let texts = sx_e2e_client::screens::texts_in(&s.client.inspect("response").expect("the response tree"));
-    let host = s.server.url();
     s.close();
     // The window's title and the link of the upload that finished
     assert!(texts.iter().any(|t| t == "Upload response"), "texts: {texts:?}");
-    let link = format!("{host}/i/shot.png");
-    assert!(texts.contains(&link), "no `{link}` in {texts:?}");
+    assert!(
+        texts.iter().any(|t| t == RESPONSE_LINK),
+        "no `{RESPONSE_LINK}` in {texts:?}"
+    );
 }
 
 /// Waits until `prompts.result {id}` says the asked prompt was answered, and returns the answer.
