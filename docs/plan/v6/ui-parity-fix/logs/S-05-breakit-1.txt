@@ -1,0 +1,24 @@
+## B68-job-member-name: features/domain/workflows/src/ui/job_picker.rs
+change: '&format!("set-c-t-job-{job}"),' -> '&format!("missing-{job}"),'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B69-row-press-ignored: features/domain/workflows/src/ui/hotkey_render.rs
+change: 'actions.extend(surface.clicked().then_some(HotkeyAction::Select(row.index)));' -> 'let _ = surface;'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B70-row-too-short: features/domain/workflows/src/ui/hotkey_render.rs
+change: 'const ROW_H: f32 = 46.0;' -> 'const ROW_H: f32 = 42.0;'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B71-no-accent-bar: crates/ui-kit/src/widgets/collections.rs
+change: 'render_row_bar(ui.painter(), rect, colors.bar);\n    a11y::annotate' -> 'a11y::annotate'
+verdict: RED
+
+restored (diff -q clean): True
+

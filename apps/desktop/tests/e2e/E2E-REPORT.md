@@ -438,8 +438,8 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| reset asks first and an empty list shows its message | | | pass | not run | not run | 2026-12-14 |
-| the job menu opens from a row and an edited workflow has the marker | | | pass | not run | not run | 2026-12-14 |
+| reset asks first and an empty list shows its message | | | pass | not run | not run | 2026-12-16 |
+| the job menu opens from a row and an edited workflow has the marker | | | pass | not run | not run | 2026-12-16 |
 
 ## cov-c-import-integrations  (Rust: apps/desktop/tests/e2e/cov_c_import_integrations.rs · card R9-14 · $TS: apps/desktop/e2e/cov-c-import-integrations.test.ts)
 
@@ -1414,17 +1414,17 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a duplicate hotkey marks both rows and the second fails | | | pass | not run | not run | 2026-12-14 |
-| add job and record saves and registers | | | pass | not run | not run | 2026-12-14 |
-| command is the win flag and escape clears | | | pass | not run | not run | 2026-12-14 |
-| duplicate move and remove change the saved list | | | pass | not run | not run | 2026-12-14 |
-| edit task opens the task settings | | | pass | not run | not run | 2026-12-14 |
+| a duplicate hotkey marks both rows and the second fails | | | pass | not run | not run | 2026-12-16 |
+| add job and record saves and registers | | | pass | not run | not run | 2026-12-16 |
+| command is the win flag and escape clears | | | pass | not run | not run | 2026-12-16 |
+| duplicate move and remove change the saved list | | | pass | not run | not run | 2026-12-16 |
+| edit task opens the task settings | | | pass | not run | not run | 2026-12-16 |
 | only edited workflows show in the tray menu | | | not run | not run | not run | |
-| recording ignores presses of other hotkeys | | | pass | not run | not run | 2026-12-14 |
+| recording ignores presses of other hotkeys | | | pass | not run | not run | 2026-12-16 |
 | the disable hotkeys workflow toggles off and on | | | not run | not run | not run | 2026-11-27 |
 | the job picker disables what this mac cannot run | | | not run | not run | not run | |
-| the macos defaults are registered | | | pass | not run | not run | 2026-12-14 |
-| the toolbar needs a selection | | | pass | not run | not run | 2026-12-14 |
+| the macos defaults are registered | | | pass | not run | not run | 2026-12-16 |
+| the toolbar needs a selection | | | pass | not run | not run | 2026-12-16 |
 | the tray disables and the banner enables | | | not run | not run | not run | |
 
 ## settings-lifecycle  (Rust: apps/desktop/tests/e2e/settings_lifecycle.rs · card R5-16 · $TS: apps/desktop/e2e/settings-lifecycle.test.ts)

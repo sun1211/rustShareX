@@ -3,14 +3,16 @@
 
 use super::look::{self, ButtonVariant};
 use super::look::{SPACE_14, SPACE_18};
-use super::surfaces::kbd;
+use super::surfaces::{CAP_TEXT, kbd};
 use crate::a11y;
 use crate::icons::Icon;
 use crate::theme::Theme;
-use crate::theme::generated::{H_LG, H_SM, ICON_MD, ICON_SM, SPACE_4, SPACE_6, SPACE_8, SPACE_10};
+use crate::theme::generated::{
+    H_LG, H_MD, H_SM, ICON_MD, ICON_SM, ICON_XS, SPACE_4, SPACE_6, SPACE_8, SPACE_10,
+};
 use egui::{
-    Color32, Label, Pos2, Rect, Response, RichText, Stroke, StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo,
-    accesskit,
+    Color32, Label, Pos2, Rect, Response, RichText, Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2,
+    WidgetInfo, accesskit,
 };
 
 /// Height of a key cap (`.kbd`).
@@ -112,7 +114,7 @@ fn measure(ui: &Ui, spec: &ButtonSpec<'_>) -> Measured {
     let cap_text = spec.hint.unwrap_or_default().to_owned();
     let cap = ui
         .painter()
-        .layout_no_wrap(cap_text, crate::fonts::font(12.0, 500), Color32::PLACEHOLDER);
+        .layout_no_wrap(cap_text, crate::fonts::font(CAP_TEXT, 500), Color32::PLACEHOLDER);
     let cap_width = spec.hint.map(|_| get_cap_width(cap.size().x));
     // The border sits outside the padding on both sides, so the parts start one border in from the button's edge
     let parts = get_parts(label.size().x, cap_width, spec.icon.is_some(), pad + BORDER, gap);
@@ -183,6 +185,145 @@ pub fn button_ex(ui: &mut Ui, theme: &Theme, spec: &ButtonSpec<'_>) -> Response 
     );
     a11y::annotate(ui.ctx(), &response, spec.id);
     response
+}
+
+/// The side padding of a `.btn`.
+const BTN_PAD: f32 = 14.0;
+/// The gap between the parts of a `.btn`.
+const BTN_GAP: f32 = 8.0;
+
+/// A button that names the chosen item of a list: a glyph and the name at the left, a chevron at the right
+/// (`.btn` with `justify-content: space-between`).
+#[derive(Debug, Clone, Copy)]
+pub struct ChoiceSpec<'a> {
+    /// Stable `s-…` id.
+    pub id: &'a str,
+    /// The chosen name; also the accessible name.
+    pub label: &'a str,
+    /// The glyph of the chosen item, in the accent colour.
+    pub icon: Icon,
+    /// A small muted mark after the name: its stable id, accessible name and glyph.
+    pub mark: Option<(&'a str, &'a str, Icon)>,
+    /// Outer width.
+    pub width: f32,
+}
+
+/// Draws a button that names the chosen item and returns its response.
+pub fn choice_button(ui: &mut Ui, theme: &Theme, spec: &ChoiceSpec<'_>) -> Response {
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(spec.width, H_MD), Sense::click());
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Button, true, spec.label));
+    let ink = paint_button_box(ui, theme, rect, &response, false);
+    let middle = rect.center().y;
+    let glyph_at =
+        |x: f32, side: f32| Rect::from_center_size(Pos2::new(x + side / 2.0, middle), Vec2::splat(side));
+    let left = rect.left() + BORDER + BTN_PAD;
+    spec.icon
+        .image(ICON_MD)
+        .tint(theme.accent.start)
+        .paint_at(ui, glyph_at(left, ICON_MD));
+    // The name, one gap after the glyph
+    let name = ui
+        .painter()
+        .layout_no_wrap(spec.label.to_owned(), crate::fonts::font(13.0, 500), ink);
+    let name_left = left + ICON_MD + BTN_GAP;
+    let name_width = name.size().x;
+    ui.painter()
+        .galley(Pos2::new(name_left, middle - name.size().y / 2.0), name, ink);
+    // The mark follows the name; it is a node of its own so it can be told apart
+    spec.mark.iter().for_each(|(id, label, icon)| {
+        let at = glyph_at(name_left + name_width + BTN_GAP, ICON_XS);
+        icon.image(ICON_XS)
+            .tint(theme.palette().text_tertiary)
+            .paint_at(ui, at);
+        let node = ui.interact(at, ui.make_persistent_id(id), Sense::hover());
+        node.widget_info(|| WidgetInfo::labeled(accesskit::Role::Image, true, *label));
+        a11y::annotate(ui.ctx(), &node, id);
+    });
+    let chevron = glyph_at(rect.right() - BORDER - BTN_PAD - ICON_SM, ICON_SM);
+    Icon::ChevronDown.image(ICON_SM).tint(ink).paint_at(ui, chevron);
+    a11y::annotate(ui.ctx(), &response, spec.id);
+    response
+}
+
+/// A button that shows a hotkey: one key cap per key, or a text when there are no keys to show.
+#[derive(Debug, Clone, Copy)]
+pub struct KeysSpec<'a> {
+    /// Stable `s-…` id.
+    pub id: &'a str,
+    /// The accessible name, and the text shown when `caps` is empty.
+    pub label: &'a str,
+    /// The keys, one cap each.
+    pub caps: &'a [&'a str],
+    /// The accent fill (a key is being recorded).
+    pub active: bool,
+    /// Outer width.
+    pub width: f32,
+}
+
+/// Draws a hotkey button and returns its response.
+pub fn keys_button(ui: &mut Ui, theme: &Theme, spec: &KeysSpec<'_>) -> Response {
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(spec.width, H_MD), Sense::click());
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Button, true, spec.label));
+    let ink = paint_button_box(ui, theme, rect, &response, spec.active);
+    // The text stands in for the caps when there is no key to show
+    if spec.caps.is_empty() {
+        let text = ui
+            .painter()
+            .layout_no_wrap(spec.label.to_owned(), crate::fonts::font(13.0, 500), ink);
+        let at = rect.center() - text.size() / 2.0;
+        ui.painter().galley(at, text, ink);
+    }
+    let widths: Vec<f32> = spec
+        .caps
+        .iter()
+        .map(|cap| {
+            let text = ui.painter().layout_no_wrap(
+                (*cap).to_owned(),
+                crate::fonts::font(CAP_TEXT, 500),
+                Color32::PLACEHOLDER,
+            );
+            get_cap_width(text.size().x)
+        })
+        .collect();
+    let row: f32 = widths.iter().sum::<f32>() + BTN_GAP * widths.len().saturating_sub(1) as f32;
+    let mut x = rect.center().x - row / 2.0;
+    // The caps sit side by side in the middle of the button
+    for (cap, width) in spec.caps.iter().zip(widths) {
+        let at = Rect::from_min_size(
+            Pos2::new(x, rect.center().y - CAP_HEIGHT / 2.0),
+            Vec2::new(width, CAP_HEIGHT),
+        );
+        let mut child = ui.new_child(UiBuilder::new().max_rect(at));
+        kbd(&mut child, theme, cap);
+        x += width + BTN_GAP;
+    }
+    a11y::annotate(ui.ctx(), &response, spec.id);
+    response
+}
+
+/// Paints the fill, border and focus ring of a default `.btn` over `rect` and returns the colour of its text.
+fn paint_button_box(ui: &Ui, theme: &Theme, rect: Rect, response: &Response, active: bool) -> Color32 {
+    // The same colours as a kit button that is not disabled
+    let look = look::get_button_look(
+        theme,
+        ButtonVariant::Default,
+        active,
+        look::get_button_interaction(response, true),
+    );
+    crate::gradient::render_fill(ui.painter(), rect, look::get_radius(), look.fill, look.gradient);
+    ui.painter().rect_stroke(
+        rect,
+        look::get_radius(),
+        Stroke::new(1.0, look.border),
+        StrokeKind::Inside,
+    );
+    ui.painter().rect_stroke(
+        rect.expand(2.0),
+        look::get_radius(),
+        look.focus,
+        StrokeKind::Outside,
+    );
+    look.text
 }
 
 /// The padding of a big button at the sides (`.btn.big { padding: 14px 16px }`).
@@ -269,7 +410,7 @@ pub fn big_button(ui: &mut Ui, theme: &Theme, spec: &BigButtonSpec<'_>) -> Respo
     spec.hint.iter().for_each(|text| {
         let cap = ui.painter().layout_no_wrap(
             (*text).to_owned(),
-            crate::fonts::font(12.0, 500),
+            crate::fonts::font(CAP_TEXT, 500),
             Color32::PLACEHOLDER,
         );
         let width = get_cap_width(cap.size().x);

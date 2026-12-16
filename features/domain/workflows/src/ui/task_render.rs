@@ -682,11 +682,8 @@ fn render_job(ui: &mut Ui, draw: &TaskDraw<'_>, control: &Control, enabled: bool
         .into_iter()
         .flat_map(|c| c.jobs)
         .map(|job| Choice {
-            // The old app's name of the job (`$TS en.ts` `job.*`); a job without one reads as its member name
-            label: draw.i18n.tr_or(
-                &format!("set-c-t-job-{job}"),
-                &sx_settings_model::build::words(&job),
-            ),
+            // The old app's name of the job
+            label: crate::ui::job_picker::get_job_name(draw.i18n, &job),
             value: job,
         })
         .collect();

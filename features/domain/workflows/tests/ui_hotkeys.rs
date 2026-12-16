@@ -199,7 +199,7 @@ fn the_list_has_one_row_per_workflow_with_key_buttons() {
     // The first key button reads the platform label
     assert_eq!(h.query_all_by_label("Ctrl + PrtSc").count(), 2);
     // The failed and conflicting rows say so
-    h.get_by_label("Failed");
+    h.get_by_label("Registration failed");
     assert_eq!(h.query_all_by_label("Conflict").count(), 2);
 }
 
@@ -378,4 +378,192 @@ fn reset_is_sent_without_params() {
     let (id, params) = sx_feature_workflows::ui::hotkey_window::request_of(&HotkeyCommand::Reset);
     assert_eq!(id, "workflows.reset_defaults");
     assert!(params.is_null(), "{params}");
+}
+
+/// The five default hotkeys of the old picture `s-set-03` (macOS labels).
+fn defaults() -> Vec<Value> {
+    let keyed = |job: &str, key: &str| {
+        let binding = Binding {
+            key: key.to_owned(),
+            ctrl: true,
+            shift: false,
+            alt: true,
+            meta: false,
+        };
+        create_workflow(job, Some(&binding)).unwrap()
+    };
+    vec![
+        keyed("RectangleRegion", "D1"),
+        keyed("PrintScreen", "D2"),
+        keyed("ActiveWindow", "D3"),
+        keyed("ScreenRecorder", "D4"),
+        keyed("ScreenRecorderGIF", "D5"),
+    ]
+}
+
+/// The window as the old picture has it: 680 x 600, the five defaults registered, the first row chosen.
+fn old_window() -> Harness<'static, Rig> {
+    let mut rig = rig();
+    rig.rows = build_hotkey_rows(
+        &defaults(),
+        &[HotkeyOutcome::Registered; 5],
+        HotkeyPlatform::Macos,
+    );
+    rig.state.selected = Some(0);
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(680.0, 600.0))
+        .build_ui_state(
+            |ui, rig: &mut Rig| {
+                // The theme, the icons and the fonts, as the shell installs them
+                rig.theme.apply(ui.ctx());
+                sx_ui_kit::icons::install(ui.ctx());
+                sx_ui_kit::fonts::install(ui.ctx());
+                let draw = HotkeyDraw {
+                    theme: &rig.theme,
+                    i18n: &rig.i18n,
+                    rows: &rig.rows,
+                    state: &rig.state,
+                    categories: &rig.categories,
+                    job_enabled: &|_| true,
+                    hotkeys_enabled: rig.enabled,
+                };
+                // The window content has no margin: draw over the whole harness window, as the shell does
+                let mut full = ui.new_child(egui::UiBuilder::new().max_rect(ui.ctx().content_rect()));
+                // What the window reported is applied to its memory
+                for action in show_hotkeys(&mut full, &draw) {
+                    let produced = rig.state.apply(action, rig.rows.len());
+                    rig.commands.extend(produced);
+                }
+            },
+            rig,
+        );
+    h.run();
+    h.run();
+    h
+}
+
+/// The rectangle of the widget `id`.
+fn rect_of(h: &Harness<'static, Rig>, id: &str) -> egui::Rect {
+    h.get_by(|n| n.author_id() == Some(id)).rect()
+}
+
+/// Asserts that every edge of `got` is within 1 px of `want`.
+fn assert_near(got: egui::Rect, want: [f32; 4], what: &str) {
+    let edges = [got.left(), got.top(), got.right(), got.bottom()];
+    // Each edge on its own
+    for (got, want) in edges.iter().zip(want) {
+        assert!((got - want).abs() <= 1.0, "{what}: {edges:?}, expected {want:?}");
+    }
+}
+
+/// Covers: [UI-S-05-01] A row names its job as the old app does (old picture `s-set-03`, `$TS en.ts` `job.*`), never by the
+/// member name of the job.
+#[test]
+fn every_row_names_its_job_as_the_old_app() {
+    let h = old_window();
+    let names = [
+        "Capture region",
+        "Capture entire screen",
+        "Capture active window",
+        "Screen recording",
+        "Screen recording (GIF)",
+    ];
+    // One job button per row, in the order of the list
+    for (i, name) in names.into_iter().enumerate() {
+        let id = format!("s-hotkeys-job-{i}");
+        let node = h.get_by(|n| n.author_id() == Some(id.as_str()));
+        assert_eq!(node.accesskit_node().label().as_deref(), Some(name), "{id}");
+    }
+}
+
+/// Covers: [UI-S-05-02] The list has the "TASK" and "HOTKEY" headers; a press on a row chooses it, *Remove* takes the chosen
+/// row, the arrows move it and a row's pencil opens its task (`$TS hotkey-settings.tsx`: the whole row selects).
+#[test]
+fn the_rows_are_chosen_moved_removed_and_edited() {
+    let mut h = old_window();
+    h.get_by_label("TASK");
+    h.get_by_label("HOTKEY");
+    // A press on the empty part of the second row chooses it
+    click(&mut h, "s-hotkeys-row-1");
+    assert_eq!(h.state().state.selected, Some(1));
+    click(&mut h, "s-hotkeys-down");
+    click(&mut h, "s-hotkeys-up");
+    click(&mut h, "s-hotkeys-remove");
+    // The pencil of the third row edits that row's task
+    click(&mut h, "s-hotkeys-edit-2");
+    assert_eq!(
+        h.state().commands,
+        [
+            HotkeyCommand::Move { from: 1, to: 2 },
+            HotkeyCommand::Move { from: 2, to: 1 },
+            HotkeyCommand::Remove(1),
+            HotkeyCommand::EditTask(2),
+        ]
+    );
+}
+
+/// Covers: [UI-S-05-03] The window is laid out as the old picture `s-set-03` (680 x 600): a toolbar of small buttons with
+/// their glyphs (the arrows are glyphs only, *Reset…* at the right end), the column headers, 46 px rows 2 px apart with a
+/// 230 px job button, the pencil, a 210 px key button and the status mark, and an accent bar on the chosen row.
+#[test]
+fn the_window_is_laid_out_as_the_old_picture() {
+    let h = old_window();
+    // The toolbar: buttons 28 px high, 10 px from the sides, 4 px apart
+    let add = rect_of(&h, "s-hotkeys-add");
+    assert!(
+        (add.left() - 10.0).abs() <= 1.0 && (add.top() - 6.0).abs() <= 1.0,
+        "{add:?}"
+    );
+    assert!((add.height() - 28.0).abs() <= 1.0, "{add:?}");
+    assert!((rect_of(&h, "s-hotkeys-remove").left() - add.right() - 4.0).abs() <= 1.0);
+    let (up, down) = (rect_of(&h, "s-hotkeys-up"), rect_of(&h, "s-hotkeys-down"));
+    assert!((up.width() - 28.0).abs() <= 1.0 && (down.left() - up.right() - 4.0).abs() <= 1.0);
+    assert!((rect_of(&h, "s-hotkeys-reset").right() - 670.0).abs() <= 1.0);
+    // The headers, and the rows under them
+    assert!((h.get_by_label("TASK").rect().left() - 16.0).abs() <= 1.0);
+    assert!((h.get_by_label("HOTKEY").rect().left() - 290.0).abs() <= 2.0);
+    assert_near(
+        rect_of(&h, "s-hotkeys-row-0"),
+        [12.0, 79.0, 668.0, 125.0],
+        "row 0",
+    );
+    assert_near(
+        rect_of(&h, "s-hotkeys-row-1"),
+        [12.0, 127.0, 668.0, 173.0],
+        "row 1",
+    );
+    // Inside a row
+    assert_near(
+        rect_of(&h, "s-hotkeys-job-0"),
+        [22.0, 85.0, 252.0, 119.0],
+        "job button",
+    );
+    assert_near(
+        rect_of(&h, "s-hotkeys-edit-0"),
+        [262.0, 88.0, 290.0, 116.0],
+        "pencil",
+    );
+    assert_near(
+        rect_of(&h, "s-hotkeys-key-0"),
+        [410.0, 85.0, 620.0, 119.0],
+        "key button",
+    );
+    let status = rect_of(&h, "s-hotkeys-status-0").center();
+    assert!(
+        (status.x - 644.0).abs() <= 1.0 && (status.y - 102.0).abs() <= 1.0,
+        "{status:?}"
+    );
+    // The chosen row has the accent bar at its left edge, 7 px in from the top and bottom
+    let accent = h.state().theme.accent.start;
+    let bar = h.output().shapes.iter().any(|s| {
+        // Only a rectangle can be the bar
+        let egui::Shape::Rect(r) = &s.shape else {
+            return false; // text, lines and meshes
+        };
+        r.fill == accent
+            && (r.rect.left() - 12.0).abs() <= 1.0
+            && (r.rect.width() - 3.0).abs() <= 1.0
+            && (r.rect.top() - 86.0).abs() <= 1.0
+    });
+    assert!(bar, "no accent bar on the chosen row");
 }

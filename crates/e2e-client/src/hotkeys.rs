@@ -74,7 +74,7 @@ pub fn status_of(s: &mut Session, row: usize) -> String {
     // The window shows the English status text; the `$TS` data attribute is its kebab-case form
     match text.as_str() {
         "Registered" => "registered",
-        "Failed" => "failed",
+        "Registration failed" => "failed",
         "Not configured" => "not-configured",
         _ => "",
     }

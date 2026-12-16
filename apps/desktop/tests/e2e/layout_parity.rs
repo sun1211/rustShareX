@@ -408,6 +408,22 @@ fn open_checklist_card(s: &mut Session) -> Result<Shot, String> {
     Ok(Shot::element("settings", "s-card-checklist"))
 }
 
+/// The Hotkey settings window with the five default workflows and the first row chosen (old picture `s-set-03`).
+fn open_hotkey_settings(s: &mut Session) -> Result<Shot, String> {
+    // 1. The window from the rail
+    wait_drawn(s, "main")?;
+    click_in(s, "main", "s-main-nav-window-hotkey-settings")?;
+    wait_id(s, "hotkey-settings", "s-hotkeys-add")?;
+    // 2. The five default workflows in every run
+    click_in(s, "hotkey-settings", "s-hotkeys-reset")?;
+    click_in(s, "hotkey-settings", "s-hotkeys-reset-confirm")?;
+    wait_id(s, "hotkey-settings", "s-hotkeys-row-4")?;
+    // 3. The first row chosen
+    click_in(s, "hotkey-settings", "s-hotkeys-row-0")?;
+    wait_drawn(s, "hotkey-settings")?;
+    Ok(Shot::window("hotkey-settings"))
+}
+
 /// The *Add clipboard format* card of the Application settings window, cropped to the card (old picture `s-set-01a`).
 fn open_format_card(s: &mut Session) -> Result<Shot, String> {
     // 1. The window on the clipboard formats page
@@ -1193,6 +1209,7 @@ states! {
     (s_set_02_watch_folders, "s-set-02-watch-folders", Plain, |s| open_workflow_task_page(s, "watch-folders")),
     (s_set_02_defaults, "s-set-02-defaults", Plain, open_default_task_page),
     (s_set_01a, "s-set-01a", Plain, open_format_card),
+    (s_set_03, "s-set-03", Plain, open_hotkey_settings),
     (s_new_02, "s-new-02", Permissions, open_checklist_card),
     (s_set_02a, "s-set-02a", Plain, |s| open_task_overlay(s, "t-actions", ("s-program-add", "s-sset02a"))),
     (s_set_02b, "s-set-02b", Plain, |s| open_task_overlay(s, "t-watch-folders", ("s-watch-add", "s-sset02b"))),

@@ -210,6 +210,40 @@ pub(crate) fn row(ui: &mut Ui, theme: &Theme, spec: &RowSpec<'_>) -> Response {
     response
 }
 
+/// The surface of a selectable list row with content of its own (`.li`, and `.li.on` with its accent bar): takes `height`
+/// across the width, paints the hover and selected look and reports presses. What is drawn over it afterwards takes its own
+/// presses.
+pub fn list_row_surface(
+    ui: &mut Ui,
+    theme: &Theme,
+    (id, label): (&str, &str),
+    selected: bool,
+    height: f32,
+) -> (Response, Rect) {
+    let size = Vec2::new(ui.available_width(), height);
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    response.widget_info(|| WidgetInfo::selected(accesskit::Role::ListBoxOption, true, selected, label));
+    // The row stays lit while the pointer is over one of the things on it
+    let colors = look::get_css_row_look(
+        theme,
+        RowKind::List,
+        ui.rect_contains_pointer(rect),
+        selected,
+        true,
+    );
+    crate::gradient::render_fill(
+        ui.painter(),
+        rect,
+        get_row_radius(RowKind::List),
+        colors.fill,
+        colors.gradient,
+    );
+    render_row_bar(ui.painter(), rect, colors.bar);
+    a11y::annotate(ui.ctx(), &response, id);
+    a11y::set_selected(ui.ctx(), &response, selected);
+    (response, rect)
+}
+
 /// Paints the background and the texts of a row.
 fn paint_row_text(
     painter: &Painter,

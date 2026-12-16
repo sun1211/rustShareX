@@ -880,22 +880,32 @@ pub fn heading_block(
     block.response
 }
 
+/// The text size of a key cap (`.kbd { font: 500 11px/1 }`).
+pub(crate) const CAP_TEXT: f32 = 11.0;
+
 /// A keyboard key cap (`Ctrl`, `S`) for shortcut hints.
 pub fn kbd(ui: &mut Ui, theme: &Theme, text: &str) -> Response {
     let p = theme.palette();
-    let galley = ui
-        .painter()
-        .layout_no_wrap(text.to_owned(), FontId::proportional(12.0), p.text_secondary);
+    let galley = ui.painter().layout_no_wrap(
+        text.to_owned(),
+        crate::fonts::font(CAP_TEXT, 500),
+        p.text_secondary,
+    );
     let (rect, response) =
         ui.allocate_exact_size(Vec2::new(galley.size().x + 2.0 * SPACE_6, 20.0), Sense::hover());
     response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Label, true, text));
-    // Cap with a border, text centred
+    // Cap with a border that is 2 px at the bottom, text centred
     ui.painter().rect(
         rect,
         4.0,
         p.control_bg,
         Stroke::new(1.0, p.control_border),
         StrokeKind::Inside,
+    );
+    ui.painter().hline(
+        rect.shrink2(Vec2::new(2.0, 0.0)).x_range(),
+        rect.bottom() - 1.5,
+        Stroke::new(1.0, p.control_border),
     );
     ui.painter().galley(
         Pos2::new(

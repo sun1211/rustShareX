@@ -1374,6 +1374,27 @@ Gates: kit, settings, workflows and editor crate tests; clippy `-D warnings` (`s
 
 `s-set-02*` after these: 25 ids with a Rust capture, **21 ok in both themes**; not ok: `-capture` (Rust shows the *Show cursor in screenshots* row, which the old macOS window hides; the Rust capture can draw the cursor, so the row is kept, D5), `-upload-clipboard` (dark, boundary 90 %), `-upload-filters` and `s-set-02c` (1 px glyph band artefacts).
 
+## S-05 · Hotkey settings (`s-set-03`)
+
+**Spec**: old picture `s-set-03` (680 x 600) and `$TS hotkey-settings.tsx`. The plan's widths (215 / 190 px) do not match the picture (230 / 210 px, the values in `JOB_STYLE` / `KEY_STYLE`); the picture and the source are followed.
+
+**Before**: rows as separate cards with a number button, the raw job id ("RectangleRegion"), "Registered" as text, plain word buttons.
+**After**: small toolbar with glyphs (arrows glyph only, *Reset…* at the right), "TASK" / "HOTKEY" headers, full-width 46 px rows (select with job glyph and name, pencil, key button with key caps, status glyph), accent bar and tint on the chosen row. A press anywhere on a row chooses it.
+
+| test | what it proves | red first | break-it (`logs/S-05-breakit-1.txt`) |
+|---|---|---|---|
+| UI-S-05-01 | job buttons carry the old names | `RectangleRegion` instead of "Capture region" | B68 RED |
+| UI-S-05-02 | headers; row press selects; move, remove, row pencil | no "TASK" node | B69 RED |
+| UI-S-05-03 | toolbar, header, row and part rectangles from the old picture; accent bar | toolbar at the wrong place | B70, B71 RED |
+
+**Real run**: `layout_parity s_set_03` then `cargo xtask parity --ids s-set-03`: **size ok, layout ok in both themes** (99 % / 99 %, 100 % / 99 %); picture `evidence/s-set-03.{dark,light}.jpg`. e2e `settings_hotkeys` 8/8, `cov_c_hotkeys` 2/2, `settings_task_hotkey` 4/4.
+
+**Behaviour changes taken from the old source** (D2, D5): the arrows are enabled with a chosen row and more than one row (`canMove`; before, the end rows disabled one arrow); texts are the old ones ("Global hotkeys are currently disabled.", "Registration failed", "Reset hotkeys?", "Screen capture", ...); the visible "Custom" and "Conflict" words are gone: a custom task shows the old small pencil, a clash is said by the status tooltip and an accessibility node.
+**Kit**: key caps are 11 px with a 2 px bottom border (`.kbd`), so the start screen's hotkey list now has the old cap size (its parity row is `layout differs` before and after: 90/90 % before, 90/89 % after, dark).
+**Test changes**: the ported list test reads "Registration failed" (was "Failed"), and the e2e status reader maps the same new word.
+
+**Left open** (not in the picture or not in the step): the job menu is still drawn under the row (old: a popup with submenus); arrow keys do not move the selection (old: they do; Rust never did); the "hotkeys are off" notice is not restyled as the old warning banner.
+
 ## Final runs of this stretch (after K-1..K-6, S-01)
 
 **E2E, `cargo xtask e2e --suite layout_parity`** (`logs/final-e2e-layout-parity-01.txt`): `105 passed; 1 failed` in 602 s. The failure was mine: `every_opened_id_is_an_electron_state` said
