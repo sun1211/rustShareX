@@ -1,0 +1,6 @@
+== shell_app_windows
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.92s
+xtask e2e: 1 suite(s), 10 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+== shell_main_window
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.36s
+xtask e2e: 1 suite(s), 12 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated

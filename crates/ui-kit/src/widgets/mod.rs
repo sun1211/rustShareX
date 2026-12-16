@@ -54,8 +54,8 @@ pub use dialog::{DialogOutcome, DialogSpec, popup_dialog, window_frame};
 pub use dialog_window::{DialogHead, DialogWindowOutcome, DialogWindowSpec, HeadTile, dialog_window};
 pub use fields::{
     AutoCompleteSpec, ColorInputSpec, NumberFieldSpec, SelectOption, SelectSpec, SliderSpec, TextAreaSpec,
-    TextFieldSpec, TextKind, autocomplete, autocomplete_icon, color_input, mono_box, number_field, select,
-    slider, text_area, text_area_filling, text_field, text_field_icon, text_field_mono,
+    TextFieldSpec, TextKind, autocomplete, autocomplete_icon, color_input, mono_box, mono_log_box,
+    number_field, select, slider, text_area, text_area_filling, text_field, text_field_icon, text_field_mono,
 };
 pub use grid_list::{GridListSpec, GridRow, grid_list};
 pub use logic::TreeNode;
@@ -69,7 +69,7 @@ pub use surfaces::{
     IconButtonSpec, RadioOption, StatusKind, accent_swatch, card, classic_scroll_area, empty_block, field,
     floating_bar, form_row, heading_block, icon_button, icon_button_sized, icon_tile, kbd,
     labeled_switch_row, logo_badge, page_title, panel_head, radio, radio_group, radio_group_sized,
-    radio_sized, rule, separator, settings_nav, settings_page, status_icon, switch_row, tile,
+    radio_sized, rule, separator, settings_nav, settings_page, status_icon, switch_row, text_link, tile,
     visible_scroll_bars,
 };
 pub use surfaces_cards::{

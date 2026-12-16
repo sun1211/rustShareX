@@ -512,6 +512,21 @@ pub fn visible_scroll_bars(ui: &mut Ui) {
     ui.spacing_mut().scroll = egui::style::ScrollStyle::thin();
 }
 
+/// A link in running text (`button.link`: no border, the link colour, no underline): `size` is the font size, the label is the accessible
+/// name; the pointer turns to a hand over it.
+pub fn text_link(ui: &mut Ui, theme: &Theme, id: &str, label: &str, size: f32) -> Response {
+    let text = egui::RichText::new(label)
+        .size(size)
+        .color(theme.palette().text_link);
+    let response = ui
+        .add(egui::Label::new(text).sense(Sense::click()).selectable(false))
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    // The link is a named button for readers and tests
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Button, true, label));
+    a11y::annotate(ui.ctx(), &response, id);
+    response
+}
+
 /// A vertical scroll area with the look of Chromium's classic bar in the old windows: a 15 px track at the right edge that is always
 /// drawn while the content overflows, with an 8 px handle 4 px inside it (`s-shell-03`: dark track 45, handle 107; light track 250,
 /// handle 193). The track takes its 15 px from the area's width, as the old bar did. Returns what `add_contents` returns.

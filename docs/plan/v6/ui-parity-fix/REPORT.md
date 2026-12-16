@@ -1066,6 +1066,23 @@ The plan says: report only, no code change until the owner decides. Nothing was 
 - **Parity** (`evidence/s-shell-06.*.jpg`): the brand column agrees with the picture row by row (mark, name, version lines, card text size, copyright); the verdict stays `differs` (dark 53 %/58 %), for two reasons I did not remove: (1) the old list has **Electron, Chromium, Node.js** lines, which a Rust app has no value for (three lines = 48 px, so the card sits 49 px higher); (2) the old picture shows the right column **empty** (the `$TS` component hides it: `TEMPORARY: the right-hand team/links column is hidden`), the plan keeps Team and Links in a scroll area (test UI-S-03-02) and removing them would delete working, tested links (D5), so they stay.
 - NOT VERIFIED: the About window on a 2× display; the name's glyph rows against the picture beyond the measured version lines (region 0 reports no difference for the name and version lines).
 
+### S-03 · Step 3 Debug log (`s-shell-07`)
+
+**Spec**: old picture 850 × 600: toolbar band 40 px (+ the 1 px line at y = 40) with four bordered 28 px buttons with glyphs (*Loaded components, Copy all, Open log file…, Upload log…*) 10 px from the left, 6 px from the top, 4 px apart; the log well 12 px in from the sides, from y = 53 to 556, an inset box with the border; the 32 px footer at the bottom edge (top line at y = 568) with "Startup path:" and the link in the link colour. Before: text-only toolbar buttons, a text area of 18 rows, the footer straight under it.
+
+| id | red | green |
+|---|---|---|
+| UI-S-03-06 toolbar: four 28 px buttons at (10, 6), 4 px apart | break 8 (8 px apart): `the_toolbar_has_four_small_bordered_buttons…` FAILED (`logs/S-03-breakit-06.txt`) | `ui_debug_log` 7 passed |
+| UI-S-03-06 well: text at x = 25, 800 wide, from y = 64 to 545; footer bar 568..600 with the link inside | break 9 (well padding 20): `left: (33.0, 784.0, 537.0) right: (25.0, 800.0, 545.0)` | same run |
+| UI-S-03-06 / F-APP-21 the newest line stays in view in a 100-line log | break 10 (box does not follow): `left: 1864.0 right: 545.0` | same run |
+| existing ports (history, live lines, buttons call the host, upload asks first, Esc, copy all, empty log) | — | green unchanged (window size 866 × 616 harness = the 850 × 600 window) |
+
+- New kit parts: `mono_log_box` (the mono box that follows its end) and `text_link` (`button.link`: link colour, no border). The mono box of the prompts keeps its old behaviour.
+- Real app: `shell_app_windows` 10 passed (debug log opens from Debug, new lines arrive live, Loaded components, Copy all, Open log file, Startup path link, Upload log asks first and sends, Esc cancels) and `shell_main_window` 12 (`logs/S-03-e2e-09.txt`).
+- The toolbar band needs 7 px below the buttons, not 6: the old line is its own 1 px row under the 6 px padding (found by measuring the well's top, 1 px off).
+- **Parity** (`evidence/s-shell-07.*.jpg`): 0.295/0.166 → dark 86 %/97 %, light 87 %/97 %; the verdict stays `differs` for one reason I cannot remove: the old picture's log has three scripted lines, the Rust window shows the app's real log (four longer lines), so one Rust text row has no old row near it.
+- NOT VERIFIED: very long lines wrapping at the well's edge (not compared with the old picture); the footer on a 2× display.
+
 ## Final runs of this stretch (after K-1..K-6, S-01)
 
 **E2E, `cargo xtask e2e --suite layout_parity`** (`logs/final-e2e-layout-parity-01.txt`): `105 passed; 1 failed` in 602 s. The failure was mine: `every_opened_id_is_an_electron_state` said

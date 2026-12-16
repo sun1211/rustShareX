@@ -80,7 +80,7 @@ fn harness(lines: &[&str]) -> Harness<'static, Rig> {
     };
     // Steps: install the kit, draw the window over the rig's lines
     let mut h = Harness::builder()
-        .with_size(egui::vec2(800.0, 500.0))
+        .with_size(egui::vec2(866.0, 616.0))
         .build_ui_state(
             |ui, rig: &mut Rig| {
                 sx_ui_kit::icons::install(ui.ctx());
@@ -189,4 +189,77 @@ fn an_empty_log_asks_for_no_upload_confirmation() {
     click(&mut h, "s-debuglog-upload");
     assert!(!has(&h, "s-debuglog-upload-dialog"));
     assert!(calls(&h).is_empty());
+}
+
+/// The rectangle of the node with author id `id`, measured from the corner of the 850 x 600 window (the harness insets the ui by 8).
+fn rect_of(h: &Harness<'static, Rig>, id: &str) -> egui::Rect {
+    h.get_by(|n| n.author_id() == Some(id))
+        .rect()
+        .translate(egui::vec2(-8.0, -8.0))
+}
+
+/// Covers: [UI-S-03-06][S-SHELL-07] the toolbar of the old picture `s-shell-07` (850 x 600): four bordered 28 px buttons with their glyphs
+/// start 10 px from the left and 6 px from the top, 4 px apart, in a band 40 px high with its line at y = 40.
+#[test]
+fn the_toolbar_has_four_small_bordered_buttons_4_px_apart_in_a_40_px_band() {
+    let h = harness(&["a"]);
+    let ids = [
+        "s-debuglog-versions",
+        "s-debuglog-copy",
+        "s-debuglog-open",
+        "s-debuglog-upload",
+    ];
+    let rects: Vec<egui::Rect> = ids.iter().map(|id| rect_of(&h, id)).collect();
+    // 1. The first button: 10 px from the left, 6 px from the top, 28 px high
+    assert_eq!(
+        (rects[0].min.x, rects[0].min.y, rects[0].height()),
+        (10.0, 6.0, 28.0),
+        "{rects:?}"
+    );
+    // 2. Every button is as high as the first and starts 4 px after the one before
+    for pair in rects.windows(2) {
+        assert_eq!((pair[1].min.y, pair[1].height()), (6.0, 28.0), "{pair:?}");
+        assert!(
+            (pair[1].min.x - pair[0].max.x - 4.0).abs() < 0.01,
+            "gap of {pair:?}"
+        );
+    }
+}
+
+/// Covers: [UI-S-03-06][S-SHELL-07] the log well fills the window between the toolbar and the footer: its box is 12 px in from the sides and
+/// below the band's line, the text inside the border and the 12 px / 10 px padding (x = 25, width 800, bottom 545), and the footer is
+/// the 32 px bar at the bottom edge with the link in it.
+#[test]
+fn the_log_well_fills_the_window_between_the_toolbar_and_the_footer() {
+    let h = harness(&["a", "b"]);
+    // 1. The text: 800 wide from x = 25; its box ends 12 px above the footer (545 + 10 + 1 + 12 = 568)
+    let text = rect_of(&h, "s-debuglog-text");
+    assert_eq!(
+        (text.min.x, text.width(), text.max.y),
+        (25.0, 800.0, 545.0),
+        "text {text:?}"
+    );
+    // 2. The first line starts below the band (41) and the well's 12 px, the border and the 10 px padding
+    assert_eq!(text.min.y, 64.0, "text {text:?}");
+    // 3. The footer: the bar is 32 px high at the bottom edge; the link sits in it
+    let bar = rect_of(&h, "s-debuglog-status");
+    let link = rect_of(&h, "s-debuglog-startup");
+    assert_eq!((bar.min.y, bar.height()), (568.0, 32.0), "bar {bar:?}");
+    assert!(
+        link.min.y >= bar.min.y && link.max.y <= bar.max.y,
+        "link {link:?} in bar {bar:?}"
+    );
+}
+
+/// Covers: [UI-S-03-06][S-SHELL-07][F-APP-21] the newest line stays in view: with a hundred lines the end of the text sits at the bottom
+/// of the box, and the first lines are scrolled out above it.
+#[test]
+fn the_newest_line_stays_in_view_in_a_long_log() {
+    let lines: Vec<String> = (0..100).map(|i| format!("line {i}")).collect();
+    let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+    let h = harness(&refs);
+    let text = rect_of(&h, "s-debuglog-text");
+    // The end of the text is at the box's bottom edge, the start far above the window
+    assert_eq!(text.max.y, 545.0, "text {text:?}");
+    assert!(text.min.y < 0.0, "text {text:?}");
 }

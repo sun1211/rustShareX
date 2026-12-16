@@ -384,6 +384,28 @@ pub fn mono_box(
     size: (f32, f32),
     text: &str,
 ) -> Response {
+    render_mono_box(ui, theme, (id, label), size, (text, false))
+}
+
+/// A mono box of a log: as [`mono_box`], and the newest line (the end of the text) stays in view while lines arrive.
+pub fn mono_log_box(
+    ui: &mut Ui,
+    theme: &Theme,
+    (id, label): (&str, &str),
+    size: (f32, f32),
+    text: &str,
+) -> Response {
+    render_mono_box(ui, theme, (id, label), size, (text, true))
+}
+
+/// The mono box; `(text, stick)` is the shown text and whether the view follows its end.
+fn render_mono_box(
+    ui: &mut Ui,
+    theme: &Theme,
+    (id, label): (&str, &str),
+    size: (f32, f32),
+    (text, stick): (&str, bool),
+) -> Response {
     let p = theme.palette();
     // The box: inset fill, 1 px border, 6 px corners, padding 10 px above and below, 12 px at the sides
     let frame = egui::Frame::new()
@@ -415,6 +437,7 @@ pub fn mono_box(
         egui::ScrollArea::vertical()
             .max_height(room.y)
             .auto_shrink([false, false])
+            .stick_to_bottom(stick)
             .show(ui, |ui| {
                 // A shared `&str` is a read-only buffer: the text can be selected and copied but not changed
                 let mut shown = text;

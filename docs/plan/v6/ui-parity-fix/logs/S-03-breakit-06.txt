@@ -43,3 +43,21 @@ test the_hero_panel_has_the_mark_and_three_cards_where_the_old_picture_has_them 
 reddit after the wheel: [[352.0 290.0] - [441.1 308.0]]
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 
+== break 8: toolbar buttons 8 px apart
+test the_toolbar_has_four_small_bordered_buttons_4_px_apart_in_a_40_px_band ... FAILED
+test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+== break 9: well padding 20 px instead of 12
+test the_log_well_fills_the_window_between_the_toolbar_and_the_footer ... FAILED
+test the_newest_line_stays_in_view_in_a_long_log ... FAILED
+assertion `left == right` failed: text [[33.0 72.0] - [817.0 537.0]]
+  left: (33.0, 784.0, 537.0)
+ right: (25.0, 800.0, 545.0)
+assertion `left == right` failed: text [[33.0 -1263.0] - [817.0 537.0]]
+  left: 537.0
+ right: 545.0
+== break 10: the log box does not follow the newest line
+test the_newest_line_stays_in_view_in_a_long_log ... FAILED
+assertion `left == right` failed: text [[25.0 64.0] - [825.0 1864.0]]
+  left: 1864.0
+ right: 545.0
+test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
