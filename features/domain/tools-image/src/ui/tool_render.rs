@@ -1,12 +1,12 @@
 //! Drawing of the eight image tool windows (S-TOOL-01..08). Every branch is one `render_*` call (convention §8); what
 //! to show was decided by the model's view.
 
-use super::tool_model::{Field, Flag, ICON_SIZES, POSITIONS, Pick, Text, ToolAction, ToolView};
+use super::tool_model::{Field, Flag, ICON_SIZES, Pick, Text, ToolAction, ToolView};
 use super::widgets::{
     Choice, Field as TextField, Look, Push, measure_push, render_button, render_check, render_check_text,
     render_color, render_field, render_hint, render_icon_action, render_mono_field, render_muted,
-    render_number, render_path, render_picture, render_primary, render_push, render_radio, render_seg,
-    render_select, render_slider, render_text, render_unit_number,
+    render_number, render_path, render_picture, render_position_grid, render_primary, render_push,
+    render_radio, render_seg, render_select, render_slider, render_text, render_unit_number,
 };
 use crate::tools::Tool;
 use egui::{TextureHandle, Ui, Vec2, accesskit};
@@ -35,6 +35,20 @@ const SELECT_WIDTH: f32 = 170.0;
 /// The gap of the PNG rows (`.v`) and of a row and its note (`.v.g6`).
 const PNG_GAP: f32 = 8.0;
 const NOTE_GAP: f32 = 6.0;
+/// The gap of the watermark's source rows (`.v`).
+const SOURCE_GAP: f32 = 8.0;
+/// The nine squares, row by row: node id and the old name, in the order of [`POSITIONS`].
+const PLACES: [(&str, &str); 9] = [
+    ("s-wm-position-top-left", "TopLeft"),
+    ("s-wm-position-top-center", "TopCenter"),
+    ("s-wm-position-top-right", "TopRight"),
+    ("s-wm-position-middle-left", "MiddleLeft"),
+    ("s-wm-position-center", "Center"),
+    ("s-wm-position-middle-right", "MiddleRight"),
+    ("s-wm-position-bottom-left", "BottomLeft"),
+    ("s-wm-position-bottom-center", "BottomCenter"),
+    ("s-wm-position-bottom-right", "BottomRight"),
+];
 
 /// Everything a window is drawn with.
 pub struct Draw<'a> {
@@ -434,27 +448,38 @@ fn render_output(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
 
 /// The folder field and its Browse button.
 fn render_folder(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>, label: &str) {
+    // The field first, the button after it
     let browse = ("s-it-folder-browse", "it-folder-browse");
-    let push = Push {
-        icon: None,
-        primary: false,
-        enabled: !draw.view.busy,
-        small: true,
-        width: 0.0,
-    };
-    // The field takes what the button and the gap before it leave
-    let taken = measure_push(ui, &draw.look, browse, push) + ui.spacing().item_spacing.x;
+    let push = get_browse_push(draw);
+    let width = get_field_width(ui, draw, browse, push);
     let field = TextField {
         id: "s-it-folder",
         label,
         hint: "",
         kind: TextKind::Single,
         enabled: !draw.view.busy,
-        width: (ui.available_width() - taken).max(FIELD_MIN),
+        width,
     };
     let make = |v| ToolAction::Text(Text::Folder, v);
     render_mono_field(ui, &draw.look, out, &field, &draw.values.output.0, make);
     render_push(ui, &draw.look, out, browse, push, ToolAction::BrowseFolder);
+}
+
+/// The small Browse… button beside a path.
+fn get_browse_push(draw: &Draw<'_>) -> Push {
+    Push {
+        icon: None,
+        primary: false,
+        enabled: !draw.view.busy,
+        small: true,
+        width: 0.0,
+    }
+}
+
+/// What a path field gets: the row less the button and the gap before it.
+fn get_field_width(ui: &Ui, draw: &Draw<'_>, browse: (&str, &str), push: Push) -> f32 {
+    let taken = measure_push(ui, &draw.look, browse, push) + ui.spacing().item_spacing.x;
+    (ui.available_width() - taken).max(FIELD_MIN)
 }
 
 /// The tool's action, as wide as its column, and the message line under it.
@@ -743,19 +768,10 @@ fn render_converter_jpeg(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>
     });
 }
 
-/// The watermark's options.
+/// The watermark's options: its type, that type's rows, the position grid, then margin, opacity and rotation.
 fn render_watermark(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
     let wm = &draw.values.wm;
-    let types = ["Text".to_owned(), "Image".to_owned()];
-    render_choices(
-        ui,
-        draw,
-        out,
-        ("s-wm-type", "it-wm-type"),
-        &types,
-        wm.0,
-        Pick::WmType,
-    );
+    render_watermark_type(ui, draw, out);
     // A text watermark has its text and colour, an image watermark its picture and scale
     if draw.view.wm_text {
         render_watermark_text(ui, draw, out);
@@ -763,122 +779,144 @@ fn render_watermark(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
         render_watermark_image(ui, draw, out);
     }
     render_positions(ui, draw, out);
-    render_num(
-        ui,
-        draw,
-        out,
-        ("s-wm-margin", "it-wm-margin"),
-        (0.0, 10000.0),
-        wm.3,
-        Field::WmMargin,
-    );
-    render_slide(
-        ui,
-        draw,
-        out,
-        ("s-wm-opacity", "it-wm-opacity"),
-        wm.4,
-        Field::WmOpacity,
-    );
-    render_num(
-        ui,
-        draw,
-        out,
-        ("s-wm-rotation", "it-wm-rotation"),
-        (-180.0, 180.0),
-        wm.6,
-        Field::WmRotation,
-    );
+    // Then the three numbers, in the old order
+    render_labelled(ui, draw, "it-wm-margin", |ui, label| {
+        let how = ((0.0, 10000.0), Some("px"), NUMBER_WIDTH);
+        let make = |v| ToolAction::Num(Field::WmMargin, v);
+        let ids = ("s-wm-margin", label);
+        render_unit_number(ui, &draw.look, out, ids, how, wm.3, make);
+    });
+    render_labelled(ui, draw, "it-wm-opacity", |ui, _| {
+        let ids = ("s-wm-opacity", "it-wm-opacity");
+        render_slide(ui, draw, out, ids, wm.4, Field::WmOpacity);
+    });
+    render_labelled(ui, draw, "it-wm-rotation", |ui, label| {
+        let how = ((-180.0, 180.0), Some("°"), NUMBER_WIDTH);
+        let make = |v| ToolAction::Num(Field::WmRotation, v);
+        let ids = ("s-wm-rotation", label);
+        render_unit_number(ui, &draw.look, out, ids, how, wm.6, make);
+    });
+}
+
+/// Text or picture.
+fn render_watermark_type(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    let at = draw.values.wm.0;
+    // The two words are the original's
+    let options = [
+        ("s-wm-type-text".to_owned(), "Text".to_owned()),
+        ("s-wm-type-image".to_owned(), "Image".to_owned()),
+    ];
+    render_labelled(ui, draw, "it-wm-type", |ui, label| {
+        let ids = ("s-wm-type", label);
+        render_seg(ui, &draw.look, out, ids, &options, at, |i| {
+            ToolAction::Pick(Pick::WmType, i)
+        });
+    });
 }
 
 /// The text watermark rows.
 fn render_watermark_text(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
-    // Text watermark card: text, font and colour
+    let name = draw.look.i18n.tr("it-wm-text");
+    render_group(ui, ("s-wm-text-card", &name, SOURCE_GAP), |ui| {
+        render_text_rows(ui, draw, out);
+    });
+}
+
+/// The text, its size and its colour.
+fn render_text_rows(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
     let wm = &draw.values.wm;
-    render_text(ui, &draw.look, "s-wm-text-card", &draw.look.i18n.tr("it-wm-text"));
-    render_line(ui, draw, out, ("s-wm-text", "it-wm-text"), &wm.1, Text::WmText);
-    render_num(
-        ui,
-        draw,
-        out,
-        ("s-wm-size", "it-wm-size"),
-        (1.0, 500.0),
-        wm.2,
-        Field::WmSize,
-    );
-    render_line(
-        ui,
-        draw,
-        out,
-        ("s-wm-color", "it-wm-color"),
-        &draw.view.wm_color,
-        Text::WmColor,
-    );
+    let text = ("s-wm-text", "it-wm-text");
+    render_wide_line(ui, draw, out, text, &wm.1, Text::WmText);
+    // The size is a short number
+    render_labelled(ui, draw, "it-wm-size", |ui, label| {
+        let how = ((1.0, 500.0), Some("px"), NUMBER_WIDTH);
+        let make = |v| ToolAction::Num(Field::WmSize, v);
+        let ids = ("s-wm-size", label);
+        render_unit_number(ui, &draw.look, out, ids, how, wm.2, make);
+    });
+    render_labelled(ui, draw, "it-wm-color", |ui, label| {
+        let ids = ("s-wm-color", label);
+        render_color(ui, &draw.look, out, ids, &draw.view.wm_color, |v| {
+            ToolAction::Text(Text::WmColor, v)
+        });
+    });
 }
 
 /// The image watermark rows.
 fn render_watermark_image(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
-    render_text(
-        ui,
-        &draw.look,
-        "s-wm-image-card",
-        &draw.look.i18n.tr("it-wm-image"),
-    );
-    render_line(
-        ui,
-        draw,
-        out,
-        ("s-wm-image", "it-wm-image"),
-        &draw.values.wm_image,
-        Text::WmImage,
-    );
-    render_act(
-        ui,
-        draw,
-        out,
-        ("s-wm-image-browse", "it-folder-browse"),
-        ToolAction::BrowseWatermark,
-        !draw.view.busy,
-    );
-    render_num(
-        ui,
-        draw,
-        out,
-        ("s-wm-scale", "it-wm-scale"),
-        (1.0, 100.0),
-        draw.values.wm.5,
-        Field::WmScale,
-    );
+    let name = draw.look.i18n.tr("it-wm-image");
+    render_group(ui, ("s-wm-image-card", &name, SOURCE_GAP), |ui| {
+        render_image_rows(ui, draw, out);
+    });
+}
+
+/// The picture with its Browse button, and the scale.
+fn render_image_rows(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    let wm = &draw.values.wm;
+    render_labelled(ui, draw, "it-wm-image", |ui, label| {
+        render_image_path(ui, draw, out, label);
+    });
+    // Percent of the picture's own size
+    render_labelled(ui, draw, "it-wm-scale", |ui, label| {
+        let how = ((1.0, 100.0), Some("%"), NUMBER_WIDTH);
+        let make = |v| ToolAction::Num(Field::WmScale, v);
+        let ids = ("s-wm-scale", label);
+        render_unit_number(ui, &draw.look, out, ids, how, wm.5, make);
+    });
+}
+
+/// The watermark picture's path and its Browse button.
+fn render_image_path(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>, label: &str) {
+    let browse = ("s-wm-image-browse", "it-folder-browse");
+    let push = get_browse_push(draw);
+    let width = get_field_width(ui, draw, browse, push);
+    let field = TextField {
+        id: "s-wm-image",
+        label,
+        hint: "",
+        kind: TextKind::Single,
+        enabled: !draw.view.busy,
+        width,
+    };
+    // The field first, the button after it
+    let make = |v| ToolAction::Text(Text::WmImage, v);
+    render_field(ui, &draw.look, out, &field, &draw.values.wm_image, make);
+    render_push(ui, &draw.look, out, browse, push, ToolAction::BrowseWatermark);
+}
+
+/// A labelled text box as wide as the card.
+fn render_wide_line(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    out: &mut Vec<ToolAction>,
+    (id, key): (&str, &str),
+    value: &str,
+    text: Text,
+) {
+    render_labelled(ui, draw, key, |ui, label| {
+        let field = TextField {
+            id,
+            label,
+            hint: "",
+            kind: TextKind::Single,
+            enabled: !draw.view.busy,
+            width: ui.available_width(),
+        };
+        let make = |v| ToolAction::Text(text, v);
+        render_field(ui, &draw.look, out, &field, value, make);
+    });
 }
 
 /// The nine position squares.
 fn render_positions(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
-    // The squares are named after their place in the picture
-    let places = [
-        "top-left",
-        "top-center",
-        "top-right",
-        "middle-left",
-        "center",
-        "middle-right",
-        "bottom-left",
-        "bottom-center",
-        "bottom-right",
-    ];
-    let names: Vec<String> = places
-        .iter()
-        .take(POSITIONS.len())
-        .map(|n| (*n).to_owned())
-        .collect();
-    render_choices(
-        ui,
-        draw,
-        out,
-        ("s-wm-position", "it-wm-position"),
-        &names,
-        draw.view.position,
-        Pick::WmPosition,
-    );
+    // One grid under its label
+    render_labelled(ui, draw, "it-wm-position", |ui, label| {
+        let ids = ("s-wm-position", label);
+        let at = draw.view.position;
+        render_position_grid(ui, &draw.look, out, ids, &PLACES, at, |i| {
+            ToolAction::Pick(Pick::WmPosition, i)
+        });
+    });
 }
 
 /// The combiner's layout rows.

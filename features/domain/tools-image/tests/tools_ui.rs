@@ -854,6 +854,35 @@ fn converter_names_the_effort_only_for_lossless_webp() {
     );
 }
 
+/// Covers: [UI-S-10-01] the watermark shows the old card titles, field labels and buttons, in the old order (s-tool-05)
+#[test]
+fn watermark_shows_the_old_labels_in_order() {
+    old_labels_are_in_order(&[Tool::Watermark]);
+}
+
+/// Covers: [UI-S-10-11] the position is a 3×3 grid of 22 px squares, 4 px apart; the chosen one is checked and a click moves it
+#[test]
+fn watermark_position_is_a_grid_of_squares() {
+    // Scenario: bottom right is the start; clicking the top left square picks it
+    let (host, _io, _p) = host();
+    let mut h = sized(&host, Tool::Watermark, (1220.0, 930.0));
+    let rect = |h: &Harness<'_, Rig>, id: &'static str| h.get_by(move |n| n.author_id() == Some(id)).rect();
+    let first = rect(&h, "s-wm-position-top-left");
+    assert_eq!((first.width(), first.height()), (22.0, 22.0));
+    // The next square across and the next one down
+    assert_eq!(rect(&h, "s-wm-position-top-center").left() - first.right(), 4.0);
+    assert_eq!(rect(&h, "s-wm-position-middle-left").top() - first.bottom(), 4.0);
+    let toggled = |h: &Harness<'_, Rig>, id: &'static str| {
+        h.get_by(move |n| n.author_id() == Some(id))
+            .accesskit_node()
+            .toggled()
+    };
+    assert_eq!(toggled(&h, "s-wm-position-bottom-right"), Some(Toggled::True));
+    click(&mut h, "s-wm-position-top-left");
+    assert_eq!(toggled(&h, "s-wm-position-top-left"), Some(Toggled::True));
+    assert_eq!(toggled(&h, "s-wm-position-bottom-right"), Some(Toggled::False));
+}
+
 /// Covers: [UI-S-10-01] the combiner says how many pictures its preview put together (s-tool-01, `combiner.previewing`)
 #[test]
 fn combiner_says_how_many_pictures_it_previews() {

@@ -1,12 +1,12 @@
 //! Shared drawing helpers of the image-tool windows. Every helper is one widget; what to show is decided in the models
 //! (convention §8). Actions come back through `out` so a frame applies them after drawing.
 
-use egui::{Color32, RichText, TextureHandle, Ui, Vec2};
+use egui::{Color32, RichText, TextureHandle, Ui, Vec2, accesskit};
 use sx_kernel::i18n::I18n;
 use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
-use sx_ui_kit::theme::generated::{H_MD, H_SM};
+use sx_ui_kit::theme::generated::{H_MD, H_SM, RADIUS_SM};
 use sx_ui_kit::widgets::{
     ButtonSpec, ButtonVariant, ColorInputSpec, IconButtonSpec, SegmentSpec, SelectOption, SelectSpec,
     TextAreaSpec, TextFieldSpec, TextKind, ToggleKind, button, button_wide, color_input_lower, hint_label,
@@ -481,6 +481,87 @@ pub fn render_seg<A>(
     if segmented_choice(ui, look.theme, id, label, &specs, &mut selected) {
         out.push(make(selected));
     }
+}
+
+/// The side of a position square and the gap between two (`.tool-position-grid`).
+const CELL: f32 = 22.0;
+const CELL_GAP: f32 = 4.0;
+
+/// A 3×3 grid of squares as one radio group; the chosen square is filled with the accent. `cells` are node ids and names.
+pub fn render_position_grid<A>(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    out: &mut Vec<A>,
+    (id, label): (&str, &str),
+    cells: &[(&str, &str); 9],
+    at: usize,
+    make: impl Fn(usize) -> A,
+) {
+    ui.vertical(|ui| {
+        a11y::describe_ui(ui, accesskit::Role::RadioGroup, label, id);
+        // Rows of three, no taller than their squares
+        ui.spacing_mut().item_spacing = Vec2::splat(CELL_GAP);
+        ui.spacing_mut().interact_size = Vec2::ZERO;
+        // Three rows of three squares
+        for (row, three) in cells.chunks(3).enumerate() {
+            ui.horizontal(|ui| render_cells(ui, look, out, three, (row * 3, at), &make));
+        }
+    });
+}
+
+/// One row of the grid; `first` is the index of its left square.
+fn render_cells<A>(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    out: &mut Vec<A>,
+    three: &[(&str, &str)],
+    (first, at): (usize, usize),
+    make: &impl Fn(usize) -> A,
+) {
+    // Left to right
+    for (i, cell) in three.iter().enumerate() {
+        // A click picks the square under it
+        if render_cell(ui, look, *cell, first + i == at) {
+            out.push(make(first + i));
+        }
+    }
+}
+
+/// One square, a radio button named after its place; true when it was clicked.
+fn render_cell(ui: &mut Ui, look: &Look<'_>, (id, name): (&str, &str), on: bool) -> bool {
+    // The square: 22 px, 1 px border, small corners
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(CELL), egui::Sense::click());
+    let (fill, border) = get_cell_colors(look, on);
+    let radius = RADIUS_SM;
+    let line = egui::Stroke::new(1.0, border);
+    ui.painter()
+        .rect(rect, radius, fill, line, egui::StrokeKind::Inside);
+    // The keyboard focus is shown as on the other controls
+    if response.has_focus() {
+        paint_ring(ui, look, rect, radius);
+    }
+    // A screen reader hears a radio button with its place
+    let info = || egui::WidgetInfo::selected(accesskit::Role::RadioButton, true, on, name);
+    response.widget_info(info);
+    a11y::annotate(ui.ctx(), &response, id);
+    response.clicked()
+}
+
+/// The focus ring around a square.
+fn paint_ring(ui: &Ui, look: &Look<'_>, rect: egui::Rect, radius: f32) {
+    let ring = egui::Stroke::new(2.0, look.theme.accent.start);
+    ui.painter()
+        .rect_stroke(rect, radius, ring, egui::StrokeKind::Outside);
+}
+
+/// Fill and border of a square.
+fn get_cell_colors(look: &Look<'_>, on: bool) -> (Color32, Color32) {
+    let p = look.theme.palette();
+    // The chosen one is accent all over
+    if on {
+        return (look.theme.accent.start, look.theme.accent.start);
+    }
+    (p.control_bg, p.control_border)
 }
 
 /// A number box with a unit, `width` wide, that reports the edited value through `make`.
