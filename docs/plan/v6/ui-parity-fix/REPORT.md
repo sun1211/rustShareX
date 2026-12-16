@@ -880,6 +880,23 @@ the `Task` row and the `Override actions` card are present (`evidence/s-set-02-a
 - **Gate fix found on the way**: `e2e_fakes.rs` unit test UI-F-3-04 (commit 9764756d) lacked `#[cfg(feature = "e2e")]`, so `cargo clippy -p sharex-desktop --all-targets` without the e2e feature failed (`scripted_update` not found); gated now.
 - **Parity**: `s-set-01-integration` both themes `size ok, layout differs` (`logs/F-9-parity-08.txt`); structure now equal to the old picture. Differences left for S-04: checkbox/label text weight, row spacing (~2 px), the *Start ShareX* box is unchecked here (the old picture's fixture had it on: data), card height.
 
+### F-10 · Mouse highlighter form in its window (D4)
+
+**Real-run finding**: the window drew one sentence ("The highlighter options are in Task settings → …") and the Start button on a bare panel; the old window holds the full form in a titled card, then the button and a tip with an info glyph (`evidence/s-tool-25.dark.jpg`).
+
+**Design that keeps the rules**: architect I4 forbids a feature to reference another feature, so `tools-screen` cannot call the Task page of `workflows`. The page is drawn by `workflows` (`TaskSettingsWindow::show_page`, the same `render_card`/`render_control` code as the Task settings window, no copy) and the app hands it to the highlighter window as a closure (`MouseHighlighterWindow::with_form`, wired in `apps/desktop`: `app::task_page_form` → `image_host`).
+
+| id | red | green |
+|---|---|---|
+| UI-F-10-01 the form draws the fifteen controls of the old window by id and no page tree (kittest over a real kernel) | compile error: no `show_page` (`logs/F-10-red-01.txt`) | `logs/F-10-green-02.txt` 2 passed; break-it (show_page draws the whole window) → `no node s-control-thighlightmode` (`logs/F-10-breakit-06.txt`) |
+| UI-F-10-02 an edit is one `settings.set` with `section application` and the path `DefaultTaskSettings.ToolsSettings.MouseHighlighterOptions.AutoActivate` (the path `highlighter_spec` reads) | same | same |
+| UI-F-10-03 the window puts title, form, button and tip top to bottom, keeps the container id `mh-settings` of `$TS`, and the old sentence is gone | compile error: `run_highlighter_frame` takes 3 arguments (`logs/F-10-red-03.txt`) | `logs/F-10-green-04.txt` 8 passed |
+| real window: the fifteen ids are drawn; Ripple size typed and committed saves `RippleSize` 123 in `ApplicationConfig.json` | break-it (window built without the form) → `Timed out waiting for s-control-thighlightmode` | `logs/F-10-e2e-05.txt` 1 passed; suite `tools_screen_windows` 8 passed |
+
+- Also changed because the window needed them: kit-level `render_card_heading` moved from `network_render.rs` to `widgets.rs` (same drawing, now shared), `render_glyph_button` (the small button's code with a height; the toggle has its glyph and 34 px height), the tip with its info glyph, body padding 20 / gap 12 and scrolling. The text key `mh-settings` was removed (no node uses it).
+- **What the picture still differs in** (`logs/F-10-parity-08.txt`: both screens `size ok, layout differs`): colour rows (swatch, hex and alpha on one row), 90 px ripple spinners, labels in a left column: plan S-04 item 11, one change for both screens. The window is taller than 820 px until then, so the tip is scrolled out of the 620×820 picture.
+- NOT VERIFIED: that the running highlighter *draws* the new size (needs the Input Monitoring grant); the test proves the saved path equals the path the highlighter's option reader uses.
+
 ## Final runs of this stretch (after K-1..K-6, S-01)
 
 **E2E, `cargo xtask e2e --suite layout_parity`** (`logs/final-e2e-layout-parity-01.txt`): `105 passed; 1 failed` in 602 s. The failure was mine: `every_opened_id_is_an_electron_state` said

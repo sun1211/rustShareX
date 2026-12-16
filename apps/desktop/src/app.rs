@@ -511,6 +511,31 @@ fn install_hotkey_window(shell: &mut Shell, log: &Logger, capabilities: &Capabil
     }
 }
 
+/// The support of a feature on this machine: a control's feature name is a platform feature id; a name nobody knows is
+/// treated as unsupported.
+fn support_of(capabilities: &Capabilities) -> impl Fn(&str) -> Support + 'static {
+    let capabilities = capabilities.clone();
+    move |name: &str| {
+        // Only a known and supported feature is shown as available
+        match serde_json::from_value::<PlatformFeature>(serde_json::Value::from(name)) {
+            Ok(feature) if capabilities.is_supported(feature) => Support::Yes,
+            _ => Support::No,
+        }
+    }
+}
+
+/// The cards of the Task settings page `page` as a form another window draws (the mouse highlighter window holds the
+/// page `t-tools-mouse-highlighter`, as `$TS` `TaskPageControls` does).
+pub fn task_page_form(
+    capabilities: &Capabilities,
+    lists: sx_feature_workflows::ui::ListSource,
+    page: &'static str,
+) -> sx_feature_tools_screen::ui::window::FormFn {
+    let mut window = TaskSettingsWindow::new(std::env::consts::OS, Box::new(support_of(capabilities)), lists);
+    // Each frame draws the page's cards and applies the edits as the Task settings window does
+    Box::new(move |ui, cx| window.show_page(ui, cx, page))
+}
+
 /// Registers the task settings window; its controls follow what this machine supports, and its device and OCR language
 /// combos list what `lists` reports.
 fn install_task_window(
@@ -522,16 +547,7 @@ fn install_task_window(
         sx_feature_workflows::ui::ListSource,
     ),
 ) {
-    let capabilities = capabilities.clone();
-    // A control's feature name is a platform feature id; a name nobody knows is treated as unsupported
-    let support = move |name: &str| {
-        // Only a known and supported feature is shown as available
-        match serde_json::from_value::<PlatformFeature>(serde_json::Value::from(name)) {
-            Ok(feature) if capabilities.is_supported(feature) => Support::Yes,
-            _ => Support::No,
-        }
-    };
-    let window = TaskSettingsWindow::new(std::env::consts::OS, Box::new(support), lists);
+    let window = TaskSettingsWindow::new(std::env::consts::OS, Box::new(support_of(capabilities)), lists);
     // The Browse… buttons of the sound rows pick files through the native dialog, when the host has one
     let window = match dialogs {
         Some(dialogs) => window.with_dialogs(Arc::clone(dialogs)),

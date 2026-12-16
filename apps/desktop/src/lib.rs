@@ -527,6 +527,12 @@ fn show(
                     data_tools: data_tools.clone(),
                     tools_image: image_tools.clone(),
                     screen_tools: screen_tools.clone(),
+                    // The window holds the same page the Task settings list under Tools
+                    highlighter_form: app::task_page_form(
+                        &capabilities,
+                        task_lists.source(),
+                        "t-tools-mouse-highlighter",
+                    ),
                 },
             );
             toolbar_host::install_toolbar_windows(&mut shell, &app_log, &toolbar);

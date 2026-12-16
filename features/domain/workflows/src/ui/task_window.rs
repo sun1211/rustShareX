@@ -4,7 +4,7 @@
 //! Original: `TaskSettingsForm`. Ported from: `$TS packages/ui-dom/src/settings/task/task.tsx`. The default settings are
 //! saved through `settings.set` (`DefaultTaskSettings.<path>`); a workflow keeps its own copy through
 //! `workflows.set_task_settings`.
-use super::task_render::{TaskDraw, show_task};
+use super::task_render::{TaskDraw, show_page_cards, show_task};
 use super::task_state::{Overlay, TaskAction, TaskState};
 use crate::state::{TaskTarget, WorkflowsState};
 use crate::task::edit::{Change, Refusal, Target, get, read_doc, set, set_checked};
@@ -208,10 +208,24 @@ impl TaskSettingsWindow {
     }
 }
 
-impl WindowContent for TaskSettingsWindow {
-    fn show(&mut self, ui: &mut egui::Ui, cx: &mut WindowCx<'_>) {
-        // The target and the settings in the store
-        let index = cx.view.get::<TaskTarget>().and_then(|t| t.index);
+/// What one frame draws of the settings.
+#[derive(Clone, Copy)]
+enum Shown<'a> {
+    /// The whole window: the page tree, the title and the cards of the chosen page.
+    Window,
+    /// The cards of one page alone (the form another window holds, `$TS` `TaskPageControls`).
+    Page(&'a str),
+}
+
+impl TaskSettingsWindow {
+    /// Draws the cards of the page `page` of the default task settings inside another window: no title, no page tree.
+    /// An edit is the same checked `settings.set` the Task settings window sends.
+    pub fn show_page(&mut self, ui: &mut egui::Ui, cx: &mut WindowCx<'_>, page: &str) {
+        self.show_in(ui, cx, None, Shown::Page(page));
+    }
+
+    /// One frame of `shown` for the target `index` (a workflow, or the defaults when `None`).
+    fn show_in(&mut self, ui: &mut egui::Ui, cx: &mut WindowCx<'_>, index: Option<usize>, shown: Shown<'_>) {
         // Without a store or a target there is nothing to draw
         let Some(store) = cx.view.get::<WorkflowsState>() else {
             // No store
@@ -251,8 +265,11 @@ impl WindowContent for TaskSettingsWindow {
             platform: &self.platform,
             lists: &zones,
         };
-        // Draw, then apply the actions to the settings
-        let actions = show_task(ui, &draw, &mut self.state);
+        // Draw what this frame shows, then apply the actions to the settings
+        let actions = match shown {
+            Shown::Window => show_task(ui, &draw, &mut self.state),
+            Shown::Page(page) => show_page_cards(ui, &draw, &mut self.state, page),
+        };
         let defaults = store.defaults.clone();
         let workflows = store.workflows.clone();
         // A Browse… press is answered by the file dialog; the picked file goes through the same checked edit
@@ -261,5 +278,13 @@ impl WindowContent for TaskSettingsWindow {
         for action in actions.into_iter().chain(picked) {
             self.apply(action, (target, &defaults, &workflows), cx.intents);
         }
+    }
+}
+
+impl WindowContent for TaskSettingsWindow {
+    fn show(&mut self, ui: &mut egui::Ui, cx: &mut WindowCx<'_>) {
+        // The window shows the target the store points at: a workflow, or the defaults
+        let index = cx.view.get::<TaskTarget>().and_then(|t| t.index);
+        self.show_in(ui, cx, index, Shown::Window);
     }
 }

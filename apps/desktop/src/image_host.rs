@@ -259,6 +259,8 @@ pub struct ImageHubs {
     pub tools_image: ImageToolsHost,
     /// The screen tools (colour picker, ruler, …).
     pub screen_tools: ScreenToolsHost,
+    /// The settings form the mouse highlighter window holds (a page of the Task settings).
+    pub highlighter_form: sx_feature_tools_screen::ui::window::FormFn,
 }
 
 /// Adds the catalogs and the contents of the pin and viewer viewports.
@@ -271,6 +273,7 @@ pub fn install_image_windows(shell: &mut Shell, log: &Logger, platform: ImagePla
         data_tools,
         tools_image,
         screen_tools,
+        highlighter_form,
     } = hubs;
     // A rejected catalog leaves the keys showing as themselves; say so
     for (name, text) in [
@@ -369,7 +372,7 @@ pub fn install_image_windows(shell: &mut Shell, log: &Logger, platform: ImagePla
         ),
         (
             ViewportKind::MouseHighlighter,
-            Box::new(MouseHighlighterWindow::new(screen_tools.clone())),
+            Box::new(MouseHighlighterWindow::new(screen_tools.clone()).with_form(highlighter_form)),
         ),
         (
             ViewportKind::MouseOverlay,

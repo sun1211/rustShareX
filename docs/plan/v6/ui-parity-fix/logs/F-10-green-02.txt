@@ -1,0 +1,5 @@
+test the_form_draws_every_control_of_the_old_window_and_no_navigation ... ok
+test an_edit_of_the_form_saves_below_the_path_the_highlighter_reads ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+

@@ -1,0 +1,9 @@
+error[E0599]: no method named `show_page` found for struct `TaskSettingsWindow` in the current scope
+  --> features/domain/workflows/tests/ui_page_form.rs:73:22
+   |
+73 |             win.form.show_page(ui, &mut cx, PAGE);
+   |                      ^^^^^^^^^ method not found in `TaskSettingsWindow`
+
+For more information about this error, try `rustc --explain E0599`.
+--
+error: could not compile `sx-feature-workflows` (test "ui_page_form") due to 1 previous error; 1 warning emitted

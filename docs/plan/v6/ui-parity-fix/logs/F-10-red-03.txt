@@ -1,0 +1,10 @@
+error[E0061]: this function takes 3 arguments but 4 arguments were supplied
+   --> features/domain/tools-screen/tests/highlighter_ui.rs:113:27
+    |
+113 |               let actions = run_highlighter_frame(ui, &r.state, &look, &mut |ui| {
+    |  ___________________________^^^^^^^^^^^^^^^^^^^^^______________________-
+114 | |                 render_text(ui, &look, "mh-form-probe", "form probe");
+115 | |             });
+    | |_____________- unexpected argument #4 of type `&mut {closure@features/domain/tools-screen/tests/highlighter_ui.rs:113:75: 113:79}`
+--
+error: could not compile `sx-feature-tools-screen` (test "highlighter_ui") due to 1 previous error

@@ -1,0 +1,23 @@
+warning: use of deprecated method `egui::Ui::id`: Renamed to `Ui::scope_id`
+  --> features/domain/tools-screen/src/ui/highlighter_render.rs:69:52
+   |
+69 |     let node = ui.interact(block.response.rect, ui.id().with("mh-settings"), Sense::hover());
+   |                                                    ^^
+   |
+--
+warning: `sx-feature-tools-screen` (lib) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.93s
+     Running tests/highlighter_ui.rs (target/debug/build/sx-feature-tools-screen/83f870e36100f3e1/out/highlighter_ui-83f870e36100f3e1)
+
+running 8 tests
+test css_colours_are_read ... ok
+test the_overlay_paints_the_frame_while_active ... ok
+test a_refused_start_shows_the_reason ... ok
+test the_window_offers_start_with_its_tip ... ok
+test the_form_is_drawn_inside_the_card_between_the_title_and_the_toggle ... ok
+test clicking_the_toggle_reports_it ... ok
+test a_system_without_buttons_says_so ... ok
+test the_toggle_wording_follows_the_state ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+

@@ -3,11 +3,21 @@
 //!
 //! Original: `MouseHighlighterWindow`, `MouseHighlighterOverlay`. Ported from `$TS mouse-highlighter-windows.tsx`.
 
-use super::highlighter_model::{HighlighterAction, HighlighterView, css_to_rgba};
-use super::widgets::{Look, render_button, render_error, render_primary, render_text};
-use egui::{Color32, Pos2, Rect, Sense, Stroke, Ui, pos2};
+use super::highlighter_model::{HighlighterAction, HighlighterView, ToggleKind, css_to_rgba};
+use super::widgets::{Look, render_card_heading, render_error, render_glyph_button, render_text};
+use egui::{Color32, Margin, Pos2, Rect, RichText, Sense, Stroke, Ui, pos2};
 use sx_tools_data::mouse_highlighter::DrawCommand;
 use sx_ui_kit::a11y;
+use sx_ui_kit::icons::Icon;
+use sx_ui_kit::theme::generated::H_MD;
+use sx_ui_kit::widgets::card;
+
+/// The padding of the window body (`.p20`).
+const BODY_PADDING: i8 = 20;
+/// The space between the blocks of the body (`.g12`).
+const BODY_GAP: f32 = 12.0;
+/// The space between the glyph and the text of the tip (`.hint.h.g8`).
+const TIP_GAP: f32 = 8.0;
 
 /// The failure's prefix is the original's text; the reason follows.
 fn failure_text(look: &Look<'_>, reason: &str) -> String {
@@ -30,27 +40,101 @@ fn render_failure(ui: &mut Ui, look: &Look<'_>, view: &HighlighterView) {
     }
 }
 
-/// The Start / Stop button; Start and Keep are the primary ones.
-fn render_toggle(ui: &mut Ui, look: &Look<'_>, view: &HighlighterView, out: &mut Vec<HighlighterAction>) {
-    let target = ("mh-toggle", view.toggle.key());
-    // The primary actions carry the accent
-    if view.toggle.primary() {
-        render_primary(ui, look, out, target, HighlighterAction::Toggle, true);
+/// The glyph of the toggle: Start and Keep play, Stop (by hand, outside a recording) and Stop-after stop.
+fn get_toggle_icon(toggle: ToggleKind) -> Icon {
+    // A running highlighter offers a square
+    if matches!(toggle, ToggleKind::Stop) {
+        Icon::Square
     } else {
-        render_button(ui, look, out, target, HighlighterAction::Toggle, true);
+        Icon::Play
     }
 }
 
-/// The settings block: the options live in Task settings, so the window points there.
-fn render_settings(ui: &mut Ui, look: &Look<'_>) {
-    render_text(ui, look, "mh-settings", &look.i18n.tr("mh-settings"));
+/// The Start / Stop button with its glyph; Start and Keep are the primary ones.
+fn render_toggle(ui: &mut Ui, look: &Look<'_>, view: &HighlighterView, out: &mut Vec<HighlighterAction>) {
+    render_glyph_button(
+        ui,
+        look,
+        out,
+        ("mh-toggle", view.toggle.key()),
+        ((get_toggle_icon(view.toggle), view.toggle.primary()), H_MD),
+        (HighlighterAction::Toggle, true),
+    );
 }
 
-/// Draws the window and returns what the user did.
+/// The settings block: the form of the Task settings page `tools-mouse-highlighter` the host draws, in its container.
+fn render_settings(ui: &mut Ui, form: &mut dyn FnMut(&mut Ui)) {
+    let block = ui.scope(|ui| form(ui));
+    // The container carries the id the old window gave its settings
+    let node = ui.interact(
+        block.response.rect,
+        ui.scope_id().with("mh-settings"),
+        Sense::hover(),
+    );
+    a11y::annotate(ui.ctx(), &node, "mh-settings");
+}
+
+/// The card of the window: its heading, the settings form and the line that says buttons cannot be seen.
+fn render_form_card(ui: &mut Ui, look: &Look<'_>, view: &HighlighterView, form: &mut dyn FnMut(&mut Ui)) {
+    card(ui, look.theme, |ui| {
+        // The card spans the window
+        ui.set_width(ui.available_width());
+        render_card_heading(ui, look, Icon::MousePointerClick, ("mh-title", "mh-title"));
+        render_settings(ui, form);
+        render_no_buttons(ui, look, view);
+    });
+}
+
+/// The tip under the button: an info glyph and the sentence, in the secondary colour.
+fn render_tip(ui: &mut Ui, look: &Look<'_>) {
+    let text = look.i18n.tr("mh-tip");
+    ui.horizontal_top(|ui| {
+        // The glyph first, then the sentence wrapping beside it
+        ui.spacing_mut().item_spacing.x = TIP_GAP;
+        ui.add(Icon::Info.image(16.0).tint(look.theme.palette().text_secondary));
+        let label = ui.label(
+            RichText::new(&text)
+                .size(12.0)
+                .color(look.theme.palette().text_secondary),
+        );
+        a11y::annotate(ui.ctx(), &label, "mh-tip");
+        a11y::set_label(ui.ctx(), &label, &text);
+    });
+}
+
+/// The body: the card, the failure line, the button and the tip, 12 px apart in a 20 px padding; it scrolls when they do
+/// not fit.
+fn render_body(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    view: &HighlighterView,
+    out: &mut Vec<HighlighterAction>,
+    form: &mut dyn FnMut(&mut Ui),
+) {
+    // The blocks scroll together when the window is too small for them
+    egui::ScrollArea::vertical()
+        .id_salt("mh-body")
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            egui::Frame::NONE
+                .inner_margin(Margin::same(BODY_PADDING))
+                .show(ui, |ui| {
+                    // The blocks sit a body gap apart: card, failure line, button, tip
+                    ui.spacing_mut().item_spacing.y = BODY_GAP;
+                    render_form_card(ui, look, view, form);
+                    render_failure(ui, look, view);
+                    render_toggle(ui, look, view, out);
+                    render_tip(ui, look);
+                });
+        });
+}
+
+/// Draws the window and returns what the user did; `form` draws the settings form inside the card.
 pub fn show_highlighter(
     ui: &mut Ui,
     look: &Look<'_>,
     view: Option<&HighlighterView>,
+    form: &mut dyn FnMut(&mut Ui),
 ) -> Vec<HighlighterAction> {
     let mut out = Vec::new();
     // The window shows its own state through one root node
@@ -61,12 +145,7 @@ pub fn show_highlighter(
     let Some(view) = view else {
         return out;
     };
-    render_text(ui, look, "mh-title", &look.i18n.tr("mh-title"));
-    render_settings(ui, look);
-    render_no_buttons(ui, look, view);
-    render_failure(ui, look, view);
-    render_toggle(ui, look, view, &mut out);
-    render_text(ui, look, "mh-tip", &look.i18n.tr("mh-tip"));
+    render_body(ui, look, view, &mut out, form);
     out
 }
 

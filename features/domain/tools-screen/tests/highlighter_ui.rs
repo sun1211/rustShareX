@@ -18,7 +18,7 @@ use sx_feature_tools_screen::ui::highlighter_model::{
     HighlighterAction, HighlighterWindowState, OverlayState, css_to_rgba,
 };
 use sx_feature_tools_screen::ui::highlighter_render::show_overlay;
-use sx_feature_tools_screen::ui::widgets::Look;
+use sx_feature_tools_screen::ui::widgets::{Look, render_text};
 use sx_feature_tools_screen::ui::window::run_highlighter_frame;
 use sx_kernel::i18n::{I18n, KERNEL_EN};
 use sx_platform::fake::RecordingClipboard;
@@ -105,15 +105,14 @@ fn window(host: &ScreenToolsHost) -> Harness<'static, Rig> {
             theme.apply(ui.ctx());
             sx_ui_kit::icons::install(ui.ctx());
             let i18n = i18n();
-            // Run one frame and keep what the user did
-            let actions = run_highlighter_frame(
-                ui,
-                &r.state,
-                &Look {
-                    theme: &theme,
-                    i18n: &i18n,
-                },
-            );
+            // Run one frame and keep what the user did; the form of the settings is a one-line probe here
+            let look = Look {
+                theme: &theme,
+                i18n: &i18n,
+            };
+            let actions = run_highlighter_frame(ui, &r.state, &look, &mut |ui| {
+                render_text(ui, &look, "mh-form-probe", "form probe");
+            });
             r.actions.extend(actions);
         },
         Rig {
@@ -146,6 +145,41 @@ fn the_window_offers_start_with_its_tip() {
     assert!(has(&h, "s-tool-25") && has(&h, "mh-tip") && has(&h, "mh-settings"));
     assert_eq!(label(&h, "mh-toggle"), "Start highlighting");
     assert!(!has(&h, "mh-no-buttons") && !has(&h, "mh-error"));
+}
+
+/// Covers: [UI-F-10-03][S-TOOL-25] the settings form sits in the card under the title, above the start button and the tip,
+/// and the one sentence that pointed to Task settings is gone
+/// Spec: `$TS mouse-highlighter-windows.tsx:40`: a card titled "Mouse highlighter" holds `TaskPageControls`
+/// (`testId="mh-settings"`), then the failure line, the toggle button and the tip.
+#[test]
+fn the_form_is_drawn_inside_the_card_between_the_title_and_the_toggle() {
+    // Scenario: idle highlighter; the window's own nodes and the form's probe are placed top to bottom
+    let h = window(&host(true));
+    let top = |id: &str| {
+        h.get_by(|n| n.author_id() == Some(id))
+            .accesskit_node()
+            .raw_bounds()
+            .map(|b| b.y0)
+            .unwrap_or_default()
+    };
+    // Title, then the form, then the button, then the tip
+    assert!(
+        top("mh-title") < top("mh-form-probe"),
+        "title is not above the form"
+    );
+    assert!(
+        top("mh-form-probe") < top("mh-toggle"),
+        "form is not above the toggle"
+    );
+    assert!(top("mh-toggle") < top("mh-tip"), "toggle is not above the tip");
+    // The container the form sits in has the id of `$TS`
+    assert!(has(&h, "mh-settings"));
+    // The old pointer to Task settings is not a node any more
+    assert_eq!(
+        h.query_all_by_label_contains("The highlighter options are in Task settings")
+            .count(),
+        0
+    );
 }
 
 /// Covers: [F-APP-12][S-TOOL-25] clicking the toggle reports the action

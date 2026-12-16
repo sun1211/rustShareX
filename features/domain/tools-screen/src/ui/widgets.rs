@@ -78,8 +78,21 @@ pub fn render_small_button<A>(
     ui: &mut Ui,
     look: &Look<'_>,
     out: &mut Vec<A>,
+    ids: (&str, &str),
+    glyph: (Icon, bool),
+    act: (A, bool),
+) {
+    render_glyph_button(ui, look, out, ids, (glyph, H_SM), act);
+}
+
+/// A button of `height` with a glyph in front of its label, drawn with the accent fill when `primary`, that reports
+/// `action` when clicked.
+pub fn render_glyph_button<A>(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    out: &mut Vec<A>,
     (id, key): (&str, &str),
-    (icon, primary): (Icon, bool),
+    ((icon, primary), height): ((Icon, bool), f32),
     (action, enabled): (A, bool),
 ) {
     let label = look.i18n.tr(key);
@@ -91,12 +104,38 @@ pub fn render_small_button<A>(
         variant: ButtonVariant::Default,
         active: primary,
         enabled,
-        height: H_SM,
+        height,
     };
     // A click reports the action
     if button_ex(ui, look.theme, &spec).clicked() {
         out.push(action);
     }
+}
+
+/// The heading of a card: the glyph and the title (15 px on a 20 px line), 8 px apart; the title carries `id`.
+pub fn render_card_heading(ui: &mut Ui, look: &Look<'_>, icon: Icon, (id, key): (&str, &str)) {
+    let p = look.theme.palette();
+    let title = look.i18n.tr(key);
+    ui.scope(|ui| {
+        // The row is the heading's 20 px line, not the theme's control height; the glyph and the title are 8 px apart
+        ui.spacing_mut().interact_size.y = 20.0;
+        ui.spacing_mut().item_spacing = egui::vec2(8.0, 0.0);
+        ui.horizontal(|ui| {
+            ui.add(icon.image(16.0).tint(look.theme.accent.start));
+            render_styled(
+                ui,
+                id,
+                &title,
+                RichText::new(&title)
+                    .size(15.0)
+                    .strong()
+                    .line_height(Some(20.0))
+                    .color(p.text),
+            );
+        });
+        // The heading's own 2 px margin
+        ui.add_space(2.0);
+    });
 }
 
 /// A switch row that reports the new value through `make`.

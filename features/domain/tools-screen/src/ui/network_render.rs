@@ -4,7 +4,9 @@
 //! Original: `NetworkMonitorWindow`. Ported from `$TS network-monitor-window.tsx`.
 
 use super::network_model::NetworkAction;
-use super::widgets::{Choice, Look, render_select, render_small_button, render_styled, render_text};
+use super::widgets::{
+    Choice, Look, render_card_heading, render_select, render_small_button, render_styled, render_text,
+};
 use crate::system::network::MonitorView;
 use egui::{Align, Layout, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Ui, UiBuilder, pos2, vec2};
 use sx_contracts::message::MessageArg;
@@ -474,38 +476,12 @@ fn render_chart(ui: &mut Ui, draw: &Draw<'_>) {
     render_chart_max(ui, draw, rect, geometry.max_latency);
 }
 
-/// The heading of a card: the glyph and the title (15 px on a 20 px line), 8 px apart; the title carries `id`.
-fn render_card_heading(ui: &mut Ui, draw: &Draw<'_>, icon: Icon, (id, key): (&str, &str)) {
-    let p = draw.look.theme.palette();
-    let title = draw.look.i18n.tr(key);
-    ui.scope(|ui| {
-        // The row is the heading's 20 px line, not the theme's control height; the glyph and the title are 8 px apart
-        ui.spacing_mut().interact_size.y = 20.0;
-        ui.spacing_mut().item_spacing = vec2(8.0, 0.0);
-        ui.horizontal(|ui| {
-            ui.add(icon.image(16.0).tint(draw.look.theme.accent.start));
-            render_styled(
-                ui,
-                id,
-                &title,
-                RichText::new(&title)
-                    .size(15.0)
-                    .strong()
-                    .line_height(Some(20.0))
-                    .color(p.text),
-            );
-        });
-        // The heading's own 2 px margin
-        ui.add_space(2.0);
-    });
-}
-
 /// The "Latency history" card: its heading, the range row and the chart.
 fn render_history(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<NetworkAction>) {
     card(ui, draw.look.theme, |ui| {
         // The card is as wide as the room there is
         ui.set_min_width(ui.available_width());
-        render_card_heading(ui, draw, Icon::ChartSpline, ("nm-history", "nm-history"));
+        render_card_heading(ui, &draw.look, Icon::ChartSpline, ("nm-history", "nm-history"));
         render_ranges(ui, draw, out);
         render_chart(ui, draw);
     });
@@ -635,7 +611,7 @@ fn render_events_card(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<NetworkAction>
     card(ui, draw.look.theme, |ui| {
         // The card is as wide as the room there is
         ui.set_min_width(ui.available_width());
-        render_card_heading(ui, draw, Icon::List, ("nm-events", "nm-events"));
+        render_card_heading(ui, &draw.look, Icon::List, ("nm-events", "nm-events"));
         render_event_buttons(ui, draw, out);
         render_events(ui, draw);
     });

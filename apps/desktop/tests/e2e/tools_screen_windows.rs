@@ -9,7 +9,7 @@ use serde_json::json;
 use std::path::PathBuf;
 use std::time::Duration;
 use sx_e2e_client::editor::{click, fill, node, text_of};
-use sx_e2e_client::harness::{input_monitoring_granted, trigger_job, wait_for};
+use sx_e2e_client::harness::{input_monitoring_granted, read_application_config, trigger_job, wait_for};
 use sx_e2e_client::pipeline::read_clipboard;
 use sx_e2e_client::screens::test_ids_in;
 use sx_e2e_client::session::{Session, SessionOptions};
@@ -397,5 +397,55 @@ fn the_highlighter_starts_with_the_app_when_activate_on_startup_is_saved() {
         // 3. Stop returns it to the first state
         click(&mut s.client, HIGHLIGHTER, "mh-toggle")?;
         wait_text(s, HIGHLIGHTER, "mh-toggle", "Start highlighting")
+    });
+}
+
+/// Covers: [UI-F-10-01][UI-F-10-02][S-TOOL-25] the highlighter window holds the form of the Task settings page: every control
+/// of the old window is drawn, and an edit of Ripple size is saved where the highlighter reads its options
+/// Spec: `$TS mouse-highlighter-windows.tsx:40` (`TaskPageControls pageId="tools-mouse-highlighter"`); the options are
+/// `DefaultTaskSettings.ToolsSettings.MouseHighlighterOptions` (`highlighter_spec`), the same document the Task settings write.
+#[test]
+fn the_highlighter_window_holds_the_form_and_an_edit_is_saved_where_the_highlighter_reads() {
+    run(|s| {
+        // 1. The window opens
+        trigger_job(&mut s.client, "tools_screen.highlighter.open", json!({}))?;
+        wait_id(s, HIGHLIGHTER, "s-tool-25")?;
+        // 2. The fifteen controls of the old window (Ripple mode), each by its id
+        for id in [
+            "thighlightmode",
+            "thighlightprimaryclicks",
+            "tprimarycolor",
+            "tshowprimaryreleasecrosshairs",
+            "thighlightsecondaryclicks",
+            "tsecondarycolor",
+            "tshowsecondaryreleasecrosshairs",
+            "thighlightmiddleclicks",
+            "tmiddlecolor",
+            "tshowmiddlereleasecrosshairs",
+            "tripplesize",
+            "trippleintensity",
+            "trippleduration",
+            "tfollowcursorwhileheld",
+            "thighlighterautoactivate",
+        ] {
+            wait_id(s, HIGHLIGHTER, &format!("s-control-{id}"))?;
+        }
+        // 3. Ripple size is typed and committed (the field commits when it loses the focus)
+        fill(&mut s.client, HIGHLIGHTER, "s-control-tripplesize", "123")?;
+        s.client
+            .call("ui.key", json!({ "key": "Enter", "viewport": HIGHLIGHTER }))?;
+        // 4. The size is in the saved document, below the path the highlighter reads
+        wait_for(Duration::from_secs(10), "RippleSize saved", || {
+            read_application_config(&s.personal_folder)
+                .ok()
+                .flatten()
+                .and_then(|config| {
+                    config
+                        .pointer("/DefaultTaskSettings/ToolsSettings/MouseHighlighterOptions/RippleSize")
+                        .and_then(serde_json::Value::as_f64)
+                })
+                .filter(|size| (*size - 123.0).abs() < f64::EPSILON)
+                .map(|_| ())
+        })
     });
 }

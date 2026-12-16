@@ -1,0 +1,22 @@
+== break-it 1: the window gets no form
+test the_highlighter_window_holds_the_form_and_an_edit_is_saved_where_the_highlighter_reads ... FAILED
+
+failures:
+
+--
+thread 'the_highlighter_window_holds_the_form_and_an_edit_is_saved_where_the_highlighter_reads' (2614307) panicked at apps/desktop/tests/e2e/tools_screen_windows.rs:95:13:
+called `Result::unwrap()` on an `Err` value: "Timed out waiting for s-control-thighlightmode"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+== break-it 2: show_page draws the whole window
+test the_form_draws_every_control_of_the_old_window_and_no_navigation ... FAILED
+test an_edit_of_the_form_saves_below_the_path_the_highlighter_reads ... FAILED
+
+failures:
+
+--
+thread 'the_form_draws_every_control_of_the_old_window_and_no_navigation' (2615607) panicked at features/domain/workflows/tests/ui_page_form.rs:116:9:
+no node s-control-thighlightmode
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+--
+thread 'an_edit_of_the_form_saves_below_the_path_the_highlighter_reads' (2615606) panicked at features/domain/workflows/tests/ui_page_form.rs:136:7:

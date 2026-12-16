@@ -319,9 +319,10 @@ pub fn run_highlighter_frame(
     ui: &mut Ui,
     state: &HighlighterWindowState,
     look: &Look<'_>,
+    form: &mut dyn FnMut(&mut Ui),
 ) -> Vec<HighlighterAction> {
     let view = state.view();
-    show_highlighter(ui, look, view.as_ref())
+    show_highlighter(ui, look, view.as_ref(), form)
 }
 
 /// Asks the host to switch the highlighting on or off.
@@ -330,17 +331,30 @@ fn push_toggle(ctx: &Context, cx: &mut WindowCx<'_>, on: bool) {
     push_run(ctx, cx, "tools_screen.highlighter.toggle", json!({ "on": on }));
 }
 
+/// Draws the settings form inside the window: the host knows where the settings pages live.
+pub type FormFn = Box<dyn FnMut(&mut Ui, &mut WindowCx<'_>)>;
+
 /// The mouse highlighter window (S-TOOL-25).
 pub struct MouseHighlighterWindow {
     state: HighlighterWindowState,
+    form: Option<FormFn>,
 }
 
 impl MouseHighlighterWindow {
-    /// A window over `host`.
+    /// A window over `host`, with no settings form.
     pub fn new(host: ScreenToolsHost) -> Self {
         Self {
             state: HighlighterWindowState::new(host),
+            form: None,
         }
+    }
+
+    /// The settings form the window holds (the Task settings page of the highlighter); a feature may not reach another
+    /// feature's page, so the host hands the drawing in.
+    #[must_use]
+    pub fn with_form(mut self, form: FormFn) -> Self {
+        self.form = Some(form);
+        self
     }
 }
 
@@ -356,7 +370,13 @@ impl WindowContent for MouseHighlighterWindow {
             theme: cx.theme,
             i18n: cx.i18n,
         };
-        let actions = run_highlighter_frame(ui, &self.state, &look);
+        let form = &mut self.form;
+        let actions = run_highlighter_frame(ui, &self.state, &look, &mut |ui| {
+            // Without a form the card holds only its heading
+            if let Some(draw) = form.as_mut() {
+                draw(ui, cx);
+            }
+        });
         // The toggle asks for the opposite of the manual state
         for action in actions {
             // Toggle is the only action the window offers

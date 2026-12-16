@@ -127,17 +127,44 @@ fn render_navigation(ui: &mut Ui, draw: &TaskDraw<'_>, state: &mut TaskState) {
     }
 }
 
-/// The cards of the chosen page.
+/// The cards of the chosen page, under its title.
 fn render_page_area(ui: &mut Ui, draw: &TaskDraw<'_>, state: &mut TaskState) -> Vec<TaskAction> {
     let mut actions = Vec::new();
     let selected = state.selected.clone();
     // An unknown page id draws nothing
     for page in draw.pages.iter().filter(|p| p.id == selected) {
         render_title(ui, draw, page);
-        // Then its cards, top to bottom
-        for page_card in &page.cards {
-            actions.extend(render_card(ui, draw, state, page_card));
-        }
+        actions.extend(render_page_cards(ui, draw, state, page));
+    }
+    actions
+}
+
+/// The cards of one page, top to bottom (the form `$TS` `TaskPageControls` draws inside other windows).
+fn render_page_cards(
+    ui: &mut Ui,
+    draw: &TaskDraw<'_>,
+    state: &mut TaskState,
+    page: &Page,
+) -> Vec<TaskAction> {
+    let mut actions = Vec::new();
+    // One card after the other
+    for page_card in &page.cards {
+        actions.extend(render_card(ui, draw, state, page_card));
+    }
+    actions
+}
+
+/// Draws the cards of the page `page` alone, with no title and no navigation, and returns what the user did.
+pub fn show_page_cards(
+    ui: &mut Ui,
+    draw: &TaskDraw<'_>,
+    state: &mut TaskState,
+    page: &str,
+) -> Vec<TaskAction> {
+    let mut actions = Vec::new();
+    // An unknown page id draws nothing
+    for found in draw.pages.iter().filter(|p| p.id == page) {
+        actions.extend(render_page_cards(ui, draw, state, found));
     }
     actions
 }

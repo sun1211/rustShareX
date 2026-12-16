@@ -35,7 +35,6 @@ cp-cancel = Cancel
 ruler-tolerance = Tolerance: { $percent }%
 mh-window-title = ShareX - Mouse highlighter
 mh-title = Mouse highlighter
-mh-settings = The highlighter options are in Task settings → Tools → Mouse highlighter.
 mh-start = Start highlighting
 mh-stop = Stop highlighting
 mh-keep = Keep highlighting after recording
