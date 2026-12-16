@@ -29,6 +29,8 @@ pub enum Pick {
 pub trait SettingsHost: Send + Sync {
     /// Shows the file dialog and returns the chosen path.
     fn pick(&self, kind: Pick) -> Option<String>;
+    /// Opens a web page in the user's browser (the store pages of the Integration page).
+    fn open_url(&self, url: &str);
 }
 
 /// A command request from the UI.

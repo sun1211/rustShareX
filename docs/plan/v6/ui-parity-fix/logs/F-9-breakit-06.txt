@@ -1,0 +1,18 @@
+test the_chrome_store_button_follows_the_switch_and_opens_the_store_page ... FAILED
+
+failures:
+
+---- the_chrome_store_button_follows_the_switch_and_opens_the_store_page stdout ----
+--
+thread 'the_chrome_store_button_follows_the_switch_and_opens_the_store_page' (2557240) panicked at apps/desktop/tests/e2e/integration_page.rs:97:9:
+assertion `left == right` failed
+  left: "https://chrome.google.com/webstore/detail/sharex/nlkoigbdolhchiicbonbihbphgamnaocX"
+test a_switch_reaches_its_adapter_and_a_refusal_says_why ... FAILED
+test the_list_holds_the_rows_of_this_os_with_their_states ... FAILED
+
+failures:
+
+---- a_switch_reaches_its_adapter_and_a_refusal_says_why stdout ----
+--
+thread 'a_switch_reaches_its_adapter_and_a_refusal_says_why' (2558392) panicked at apps/desktop/tests/settings_integrations.rs:90:31:
+called `Result::unwrap()` on an `Err` value: "unknown integration chrome"

@@ -277,6 +277,8 @@ fn recent_labels_of(view: &sx_kernel::ReadView) -> Vec<String> {
 pub struct SettingsExtras {
     /// The OS integrations the Integration page lists.
     pub integrations: Arc<dyn sx_feature_settings::ui::editors::IntegrationList>,
+    /// Opens the store pages of the browser rows of the Integration page.
+    pub launcher: Arc<dyn sx_platform::launcher::Launcher>,
     /// The personal folder in use.
     pub personal_folder: String,
     /// The facts the About, start screen and debug log windows show.
@@ -568,6 +570,7 @@ fn install_settings_window(
     let window = match dialogs {
         Some(dialogs) => window.with_host(Arc::new(crate::settings_host::NativeSettingsHost::new(
             Arc::clone(dialogs),
+            Arc::clone(&settings.launcher),
         ))),
         None => window,
     };

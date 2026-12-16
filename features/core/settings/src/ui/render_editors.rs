@@ -4,8 +4,8 @@
 //! `match` arm below is one `render_*` call; the state rules are in `editors`.
 
 use super::editors::{
-    DEFAULT_THUMBNAIL, Form, IntegrationRow, VARIABLES, formats, size_json, state_note, thumbnail_size,
-    with_height, with_width,
+    DEFAULT_THUMBNAIL, Form, IntegrationRow, VARIABLES, formats, size_json, state_note, store_page,
+    thumbnail_size, with_height, with_width,
 };
 use super::events::{Action, FormatAction};
 use super::model::{Control, read_path};
@@ -14,9 +14,11 @@ use egui::Ui;
 use sx_kernel::ReadView;
 use sx_shell::panels::PagePanel;
 use sx_ui_kit::a11y;
+use sx_ui_kit::icons::Icon;
+use sx_ui_kit::theme::generated::H_MD;
 use sx_ui_kit::widgets::{
-    ButtonVariant, NumberFieldSpec, TextFieldSpec, TextKind, ToggleKind, button, number_field, text_field,
-    toggle,
+    ButtonSpec, ButtonVariant, NumberFieldSpec, TextFieldSpec, TextKind, ToggleKind, button, button_ex,
+    number_field, text_field, toggle,
 };
 
 /// What the editors read beyond the configuration.
@@ -292,6 +294,27 @@ pub fn render_clipboard_formats(ui: &mut Ui, draw: &Draw<'_>, _control: &Control
     }
 }
 
+/// The store button of a browser row: off until the integration is on; a press asks the host to open the store page.
+fn render_store_button(ui: &mut Ui, draw: &Draw<'_>, row: &IntegrationRow) -> Option<Action> {
+    // Only the browser rows have a store page
+    let (url, label_key) = store_page(&row.id)?;
+    let label = draw.i18n.tr(label_key);
+    let spec = ButtonSpec {
+        id: &a11y::make_id(&["integration", &row.id, "store"]),
+        label: &label,
+        icon: Some(Icon::Puzzle),
+        hint: None,
+        variant: ButtonVariant::Default,
+        active: false,
+        enabled: row.on,
+        height: H_MD,
+    };
+    // A press reports the page to open
+    button_ex(ui, draw.theme, &spec)
+        .clicked()
+        .then_some(Action::OpenUrl(url))
+}
+
 /// One integration row: its switch and, for a locked state, why.
 fn render_integration_row(ui: &mut Ui, draw: &Draw<'_>, row: &IntegrationRow) -> Option<Action> {
     let mut on = row.on;
@@ -311,10 +334,12 @@ fn render_integration_row(ui: &mut Ui, draw: &Draw<'_>, row: &IntegrationRow) ->
     if let Some(text) = note {
         ui.weak(text);
     }
-    (on != row.on).then(|| Action::Integration {
+    let switched = (on != row.on).then(|| Action::Integration {
         id: row.id.clone(),
         on,
-    })
+    });
+    // The store button follows the switch; a press of the button wins over nothing else in the frame
+    render_store_button(ui, draw, row).or(switched)
 }
 
 /// The integrations list and the last refusal.

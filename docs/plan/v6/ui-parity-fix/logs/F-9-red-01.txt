@@ -1,0 +1,24 @@
+test the_page_lists_the_old_rows_and_the_browser_rows_have_a_store_button ... FAILED
+test a_store_button_opens_its_page_once_the_integration_is_on ... FAILED
+test every_integration_of_the_table_has_the_old_label ... FAILED
+
+failures:
+
+--
+thread 'the_page_lists_the_old_rows_and_the_browser_rows_have_a_store_button' (2531115) panicked at features/core/settings/tests/ui_integration.rs:125:9:
+Enable Chrome extension support
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+--
+thread 'a_store_button_opens_its_page_once_the_integration_is_on' (2531113) panicked at features/core/settings/tests/ui_integration.rs:139:22:
+No nodes found matching the query:
+By {
+    predicate: "<function>",
+--
+thread 'every_integration_of_the_table_has_the_old_label' (2531114) panicked at features/core/settings/tests/ui_integration.rs:187:9:
+shell-upload: Show “Upload with ShareX” in the file manager context menu
+
+
+--
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

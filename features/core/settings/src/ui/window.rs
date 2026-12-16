@@ -165,6 +165,8 @@ impl SettingsWindow {
                 Action::Format(format) => produced.extend(self.format_set(format, config)),
                 Action::Integration { id, on } => self.switch_integration(id, *on),
                 Action::Browse { path } => produced.extend(self.browse(path)),
+                // The store page is opened by the host, if the window has one
+                Action::OpenUrl(url) => self.host.iter().for_each(|host| host.open_url(url)),
                 // Every other action is handled by the intent mapping
                 Action::Run(_) | Action::RestartNow | Action::Panel(_) => {}
             }

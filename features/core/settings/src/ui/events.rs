@@ -41,6 +41,8 @@ pub enum Action {
         /// The new state of the switch.
         on: bool,
     },
+    /// A store button of a browser row asked the host to open its page.
+    OpenUrl(&'static str),
 }
 
 /// What the user did in the clipboard formats editor.
@@ -72,6 +74,8 @@ pub fn action_intent(action: &Action) -> Option<Intent> {
     let (command, params) = match action {
         // The window's own actions (pages, editors) never leave it
         Action::Navigate(_) | Action::Format(_) | Action::Integration { .. } => return None,
+        // A store page is opened by the window's host, not by a command
+        Action::OpenUrl(_) => return None,
         // A Browse… press is answered by the window's folder dialog, not by a command
         Action::Browse { .. } => return None,
         Action::Set { path, value } => (

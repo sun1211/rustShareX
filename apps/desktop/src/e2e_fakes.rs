@@ -287,6 +287,7 @@ mod tests {
     }
 
     /// Covers: [UI-F-3-04] the scripted update feed reads the three answers and the defaults (`$TS` `parseFakeUpdate`)
+    #[cfg(feature = "e2e")]
     #[test]
     fn the_scripted_update_feed_reads_its_answers_and_keeps_the_defaults() {
         use sx_feature_update::{UpdateCheck, UpdateSource};

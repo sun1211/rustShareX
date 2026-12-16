@@ -1382,23 +1382,23 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| general install dev build is shown and enabled | S-SET-01 F-UPD-04 | General ▸ Install dev build… is shown and enabled (it checks the Dev channel; not clicked: network) | pass | not run | not run | 2026-12-14 |
-| page advanced | P3-32 S-SET-01 F-UI-18 | page advanced: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-12-14 |
-| page checklist | P3-32 S-SET-01 F-UI-18 | page checklist: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-12-14 |
-| page clipboard formats | P3-32 S-SET-01 F-UI-18 | page clipboard-formats: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-12-14 |
-| page general | P3-32 S-SET-01 F-UI-18 | page general: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-12-14 |
-| page history | P3-32 S-SET-01 F-UI-18 | page history: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-12-14 |
-| page integration | P3-32 S-SET-01 F-UI-18 | page integration: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-12-14 |
-| page main window | P3-32 S-SET-01 F-UI-18 | page main-window: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-12-14 |
-| page paths | P3-32 S-SET-01 F-UI-18 | page paths: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-12-14 |
-| page print | P3-32 S-SET-01 F-UI-18 | page print: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-12-14 |
-| page proxy | P3-32 S-SET-01 F-UI-18 | page proxy: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-12-14 |
-| page settings | P3-32 S-SET-01 F-UI-18 | page settings: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-12-14 |
-| page theme | P3-32 S-SET-01 F-UI-18 | page theme: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-12-14 |
-| page upload | P3-32 S-SET-01 F-UI-18 | page upload: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-12-14 |
+| general install dev build is shown and enabled | S-SET-01 F-UPD-04 | General ▸ Install dev build… is shown and enabled (it checks the Dev channel; not clicked: network) | pass | not run | not run | 2026-12-16 |
+| page advanced | P3-32 S-SET-01 F-UI-18 | page advanced: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-12-16 |
+| page checklist | P3-32 S-SET-01 F-UI-18 | page checklist: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-12-16 |
+| page clipboard formats | P3-32 S-SET-01 F-UI-18 | page clipboard-formats: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-12-16 |
+| page general | P3-32 S-SET-01 F-UI-18 | page general: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-12-16 |
+| page history | P3-32 S-SET-01 F-UI-18 | page history: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-12-16 |
+| page integration | P3-32 S-SET-01 F-UI-18 | page integration: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-12-16 |
+| page main window | P3-32 S-SET-01 F-UI-18 | page main-window: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-12-16 |
+| page paths | P3-32 S-SET-01 F-UI-18 | page paths: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-12-16 |
+| page print | P3-32 S-SET-01 F-UI-18 | page print: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-12-16 |
+| page proxy | P3-32 S-SET-01 F-UI-18 | page proxy: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-12-16 |
+| page settings | P3-32 S-SET-01 F-UI-18 | page settings: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-12-16 |
+| page theme | P3-32 S-SET-01 F-UI-18 | page theme: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-12-16 |
+| page upload | P3-32 S-SET-01 F-UI-18 | page upload: every control's state, and every change saves to ApplicationConfig.json and reverts | pass | not run | not run | 2026-12-16 |
 | paths the personal folder previews the folder in use browse cancelled keeps it open opens both folders | S-SET-01 F-APP-06 | Ignored: needs a native folder dialog answer hook and a shell-open log (R5-13 gap): B-19 follow-up | not run | not run | not run | |
-| settings export settings and history choices export is disabled with neither | S-SET-01 F-SET-14 | Settings ▸ Export…: Settings and History choices; Export is disabled with neither | pass | not run | not run | 2026-12-14 |
-| the proxy password is a secret typing it never writes it to application config json | S-SET-01 F-SET-13 | the proxy password is a secret: typing it never writes it to ApplicationConfig.json | pass | not run | not run | 2026-12-14 |
+| settings export settings and history choices export is disabled with neither | S-SET-01 F-SET-14 | Settings ▸ Export…: Settings and History choices; Export is disabled with neither | pass | not run | not run | 2026-12-16 |
+| the proxy password is a secret typing it never writes it to application config json | S-SET-01 F-SET-13 | the proxy password is a secret: typing it never writes it to ApplicationConfig.json | pass | not run | not run | 2026-12-16 |
 
 ## settings-fanout  (Rust: apps/desktop/tests/e2e/settings_fanout.rs · card R5-21 · $TS: apps/desktop/e2e/settings-fanout.test.ts)
 
@@ -2151,16 +2151,16 @@ One app per job (see the file's header). "Ignored" rows have no Rust test: the j
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the tray row opens the settings window on the general page | S-SET-01 | window opens on General | pass | not run | not run | 2026-12-14 |
-| a checkbox change is saved to the application config | S-SET-01 | ApplicationConfig.json holds the new value | pass | not run | not run | 2026-12-14 |
-| the export button opens the backup dialog and close closes it | S-NEW-03 | dialog viewport opens and closes | pass | not run | not run | 2026-12-14 |
-| the import existing button opens the wizard | S-NEW-03 | wizard viewport opens | pass | not run | not run | 2026-12-14 |
-| the integration page lists the os integrations | F-SET-14 | five toggles present | pass | not run | not run | 2026-12-14 |
-| the thumbnail size editor is shown and its value is saved | F-SET-14 | boxes and Reset shown, object saved | pass | not run | not run | 2026-12-14 |
-| a clipboard format is added with a variable and removed | F-SET-14 | row saved as `$url`, then removed | pass | not run | not run | 2026-12-14 |
+| the tray row opens the settings window on the general page | S-SET-01 | window opens on General | pass | not run | not run | 2026-12-16 |
+| a checkbox change is saved to the application config | S-SET-01 | ApplicationConfig.json holds the new value | pass | not run | not run | 2026-12-16 |
+| the export button opens the backup dialog and close closes it | S-NEW-03 | dialog viewport opens and closes | pass | not run | not run | 2026-12-16 |
+| the import existing button opens the wizard | S-NEW-03 | wizard viewport opens | pass | not run | not run | 2026-12-16 |
+| the integration page lists the os integrations | F-SET-14, UI-F-9-01 | macOS: the switches of Start ShareX, Chrome and Firefox and a store button on the two browser rows, none of the Windows rows; other systems: the platform's five toggles | pass | not run | not run | 2026-12-16 |
+| the thumbnail size editor is shown and its value is saved | F-SET-14 | boxes and Reset shown, object saved | pass | not run | not run | 2026-12-16 |
+| a clipboard format is added with a variable and removed | F-SET-14 | row saved as `$url`, then removed | pass | not run | not run | 2026-12-16 |
 | restart now relaunches (app_lifecycle) | S-SET-01 | quit with relaunch request | pass | not run | not run | 2026-11-27 |
-| the edit quick task menu button opens the quick task editor | F-APP-19 | the General page button opens the quick task editor window | pass | not run | not run | 2026-12-14 |
-| the image print settings button opens the print options window | F-APP-19 | the Print page button opens the print options window (no image) | pass | not run | not run | 2026-12-14 |
+| the edit quick task menu button opens the quick task editor | F-APP-19 | the General page button opens the quick task editor window | pass | not run | not run | 2026-12-16 |
+| the image print settings button opens the print options window | F-APP-19 | the Print page button opens the print options window (no image) | pass | not run | not run | 2026-12-16 |
 
 Flake root cause: debounced saves are kernel timers fired once per frame; an idle shell requested no repaint for the
 next timer deadline, so a save waited for some other event. Fixed in `Shell::schedule_repaint`; 4 consecutive green runs.
@@ -2348,6 +2348,12 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 |---|---|---|---|---|---|---|
 | a scripted feed opens the update window with its version | S-COM-08, UI-F-3-01 | `SHAREX_E2E_FAKE_UPDATE={"latestVersion":"77.1.0"}` then `update.check`: the `update-message` window shows 77.1.0 | pass | not run | not run | 2026-12-16 |
 | without the switch a check opens no update window | S-COM-08, UI-F-3-02 | a build with no feed repository: `update.check` opens no window | pass | not run | not run | 2026-12-16 |
+
+## integration-page  (Rust: apps/desktop/tests/e2e/integration_page.rs · plan v6 ui-parity F-9 · $TS: packages/ui-dom/src/settings/application/integrations-editor.tsx; runs on macOS with its own `HOME` so the manifest goes to a test folder)
+
+| Test | Ids | Expectation | macOS | Windows | Linux | Last run |
+|---|---|---|---|---|---|---|
+| the chrome store button follows the switch and opens the store page | S-SET-01, F-INT-05, UI-F-9-02, UI-F-9-05 | both store buttons are off at first; the Chrome switch writes the browser's manifest below `HOME` and turns its button on (Firefox stays off); the button puts the Chrome Web Store page of `$TS` in the launcher log | pass | not run | not run | 2026-12-16 |
 
 ## layout-parity  (Rust: apps/desktop/tests/e2e/layout_parity.rs · plan v3 Stage F, `docs/plan/v3/07-layout-audit.md` · no `$TS` counterpart)
 

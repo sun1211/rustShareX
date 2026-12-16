@@ -147,6 +147,7 @@ impl Parts {
             &targets,
             SettingsExtras {
                 integrations: Arc::new(PlatformIntegrations::new(Arc::clone(&self.platform.integration))),
+                launcher: Arc::clone(&self.platform.launcher),
                 personal_folder: PERSONAL.to_owned(),
                 host: Arc::new(DesktopHost::new(
                     Arc::clone(&self.platform.launcher),

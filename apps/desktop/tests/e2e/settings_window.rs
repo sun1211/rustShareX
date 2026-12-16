@@ -208,22 +208,47 @@ fn wait_control(s: &mut Session, id: &str) -> Result<Value, String> {
     })
 }
 
-/// Covers: [F-INT-05][FS-18-05] the Integration page lists the OS integrations as switches
+/// Covers: [F-INT-05][FS-18-05][UI-F-9-01] the Integration page lists the OS integrations as switches: on a Mac the three rows of the
+/// old page (Start ShareX, Chrome, Firefox) with a store button on the two browser rows; the other systems keep the platform's five
 #[test]
 fn the_integration_page_lists_the_os_integrations() {
     run_test(&APP, &options(), "settings_window", "integrations", |s| {
         let tree = open_page(s, "Integration", "s-integration-startup-toggle")?;
         let ids = test_ids_in(&tree);
-        // Every row the platform lists has its switch
-        for row in [
-            "startup",
-            "shellverbs",
-            "sendto",
-            "fileassociations",
-            "nativemessaging",
-        ] {
+        // The rows of this OS
+        let (rows, absent): (&[&str], &[&str]) = if cfg!(target_os = "macos") {
+            (
+                &["startup", "chrome", "firefox"],
+                &["shellverbs", "sendto", "fileassociations", "nativemessaging"],
+            )
+        } else {
+            (
+                &[
+                    "startup",
+                    "shellverbs",
+                    "sendto",
+                    "fileassociations",
+                    "nativemessaging",
+                ],
+                &[],
+            )
+        };
+        // Every row the OS lists has its switch
+        for row in rows {
             let id = format!("s-integration-{row}-toggle");
             assert!(ids.contains(&id), "{id} in {ids:?}");
+        }
+        // The rows of the other systems are not drawn
+        for row in absent {
+            let id = format!("s-integration-{row}-toggle");
+            assert!(!ids.contains(&id), "{id} in {ids:?}");
+        }
+        // The browser rows have their store button (a Mac)
+        if cfg!(target_os = "macos") {
+            // Each browser row's button
+            for id in ["s-integration-chrome-store", "s-integration-firefox-store"] {
+                assert!(ids.iter().any(|i| i == id), "{id} in {ids:?}");
+            }
         }
         Ok(())
     })

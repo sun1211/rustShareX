@@ -233,6 +233,23 @@ pub struct IntegrationRow {
     pub toggleable: bool,
 }
 
+/// The store page of a browser row of the Integration page (`$TS` `integrations-editor.tsx` `BROWSER_STORES`), and the text key of
+/// its button; the other rows have none.
+pub fn store_page(id: &str) -> Option<(&'static str, &'static str)> {
+    // Chrome and Firefox have a store; every other integration is a plain switch
+    match id {
+        "chrome" => Some((
+            "https://chrome.google.com/webstore/detail/sharex/nlkoigbdolhchiicbonbihbphgamnaoc",
+            "set-int-chrome-store",
+        )),
+        "firefox" => Some((
+            "https://addons.mozilla.org/en-US/firefox/addon/sharex/",
+            "set-int-firefox-store",
+        )),
+        _ => None,
+    }
+}
+
 /// The OS integrations the editor lists and switches.
 pub trait IntegrationList: Send + Sync {
     /// The rows with their live state.

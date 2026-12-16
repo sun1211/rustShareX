@@ -1,0 +1,9 @@
+error[E0046]: not all trait items implemented, missing: `open_url`
+  --> apps/desktop/src/settings_host.rs:21:1
+   |
+21 | impl SettingsHost for NativeSettingsHost {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ missing `open_url` in implementation
+   |
+   = help: implement the missing item: `fn open_url(&self, _: &str) { todo!() }`
+--
+error: could not compile `sharex-desktop` (lib) due to 1 previous error

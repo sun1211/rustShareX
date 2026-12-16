@@ -796,3 +796,8 @@ required-features = ["e2e"]
 name = "layout_parity"
 path = "tests/e2e/layout_parity.rs"
 required-features = ["e2e"]
+
+[[test]]
+name = "integration_page"
+path = "tests/e2e/integration_page.rs"
+required-features = ["e2e"]

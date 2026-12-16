@@ -304,6 +304,19 @@ pub fn run(args: &[String]) -> i32 {
     code
 }
 
+/// The OS integrations of the Integration page: the integration service of the kernel when this OS has one (the rows of `$TS`
+/// `integration/model.ts` for the OS), else the platform's own five switches.
+fn settings_integrations(
+    dispatcher: &sx_kernel::Dispatcher,
+    integration: &Arc<dyn sx_platform::integration::Integration>,
+) -> Arc<dyn sx_feature_settings::ui::editors::IntegrationList> {
+    // The service sits in the kernel only where a backend was composed
+    match dispatcher.view().get::<sx_feature_integration::IntegrationEnv>() {
+        Some(env) => Arc::new(settings_host::ServiceIntegrations::new(Arc::clone(&env.0))),
+        None => Arc::new(settings_host::PlatformIntegrations::new(Arc::clone(integration))),
+    }
+}
+
 /// Routes the presses of the OS hotkeys into the kernel's inbox; without it no registered hotkey does anything.
 fn install_hotkey_sink(shell: &mut Shell, hotkeys: &Arc<dyn sx_platform::input::GlobalHotkeys>) {
     // The runtime exists once the shell is built; without one there is nobody to post to
@@ -479,15 +492,16 @@ fn show(
                         .collect()
                 })
             });
+            // The list is chosen before the shell is lent to the install
+            let integrations = settings_integrations(shell.dispatcher(), &integration);
             let (menu, rows) = install_main_window_with(
                 &mut shell,
                 &app_log,
                 &capabilities,
                 &targets,
                 app::SettingsExtras {
-                    integrations: Arc::new(settings_host::PlatformIntegrations::new(Arc::clone(
-                        &integration,
-                    ))),
+                    integrations,
+                    launcher: Arc::clone(&launcher),
                     personal_folder: personal.to_string_lossy().into_owned(),
                     host: Arc::new(app_host::DesktopHost::new(
                         Arc::clone(&launcher),
@@ -562,7 +576,10 @@ fn show(
             app::install_settings_dialogs(
                 &mut shell,
                 &app_log,
-                Arc::new(settings_host::NativeSettingsHost::new(Arc::clone(&dialogs))),
+                Arc::new(settings_host::NativeSettingsHost::new(
+                    Arc::clone(&dialogs),
+                    Arc::clone(&launcher),
+                )),
             );
             // The start screen opens while the setting is on (an e2e run opens it only when a test asks)
             #[cfg(feature = "e2e")]
