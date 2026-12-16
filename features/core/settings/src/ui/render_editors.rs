@@ -19,7 +19,7 @@ use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::generated::{H_MD, H_SM};
 use sx_ui_kit::widgets::{
     ButtonSpec, ButtonVariant, NumberFieldSpec, TextFieldSpec, TextKind, ToggleKind, button, button_ex,
-    measure_button_ex, number_field, text_field, text_field_mono, toggle,
+    form_row, measure_button_ex, number_field, text_field, text_field_mono, toggle,
 };
 
 /// What the editors read beyond the configuration.
@@ -62,7 +62,7 @@ fn render_side(ui: &mut Ui, draw: &Draw<'_>, id: &str, label_key: &str, value: i
         max: 10000.0,
         step: 1.0,
         enabled: true,
-        width: 120.0,
+        width: 110.0,
         suffix: None,
     };
     number_field(ui, draw.theme, &spec, &mut edited);
@@ -70,7 +70,8 @@ fn render_side(ui: &mut Ui, draw: &Draw<'_>, id: &str, label_key: &str, value: i
     (edited != value).then_some(edited)
 }
 
-/// The thumbnail size: a width, a height and Reset.
+/// The thumbnail size, one row (`renderSize`): the label column, then the width box, "×", the height box and the small *Reset*, 8 px apart
+/// (`.ctl` is a flex row with `gap: 8px`).
 pub fn render_size(ui: &mut Ui, draw: &Draw<'_>, control: &Control) -> Option<Action> {
     let (width, height) = thumbnail_size(draw.config);
     let path = control.path.map(super::model::document_path)?;
@@ -78,34 +79,36 @@ pub fn render_size(ui: &mut Ui, draw: &Draw<'_>, control: &Control) -> Option<Ac
         path: path.clone(),
         value,
     };
-    ui.label(draw.i18n.tr(&control.label_key()));
-    let new_width = render_side(
-        ui,
-        draw,
-        &a11y::make_id(&["control", control.id, "width"]),
-        "set-size-width",
-        width,
-    );
-    let new_height = render_side(
-        ui,
-        draw,
-        &a11y::make_id(&["control", control.id, "height"]),
-        "set-size-height",
-        height,
-    );
-    let reset = render_button(
-        ui,
-        draw,
-        &a11y::make_id(&["control", control.id, "reset"]),
-        &draw.i18n.tr("set-size-reset"),
-        false,
-        true,
-    );
-    // Reset wins over an edit of the same frame
-    reset
-        .then(|| set(size_json(DEFAULT_THUMBNAIL.0, DEFAULT_THUMBNAIL.1)))
-        .or_else(|| new_width.map(|w| set(with_width(draw.config, w))))
-        .or_else(|| new_height.map(|h| set(with_height(draw.config, h))))
+    let label = draw.i18n.tr(&control.label_key());
+    let reset_label = draw.i18n.tr("set-size-reset");
+    let reset_id = a11y::make_id(&["control", control.id, "reset"]);
+    form_row(ui, draw.theme, &label, |ui| {
+        // The boxes, the sign and the button are 8 px apart
+        ui.spacing_mut().item_spacing.x = 8.0;
+        // 1. The width box, the sign, the height box and the small Reset, left to right
+        let new_width = render_side(
+            ui,
+            draw,
+            &a11y::make_id(&["control", control.id, "width"]),
+            "set-size-width",
+            width,
+        );
+        ui.label("×");
+        let new_height = render_side(
+            ui,
+            draw,
+            &a11y::make_id(&["control", control.id, "height"]),
+            "set-size-height",
+            height,
+        );
+        let reset = button_ex(ui, draw.theme, &small_button(&reset_id, &reset_label)).clicked();
+        // Reset wins over an edit of the same frame
+        reset
+            .then(|| set(size_json(DEFAULT_THUMBNAIL.0, DEFAULT_THUMBNAIL.1)))
+            .or_else(|| new_width.map(|w| set(with_width(draw.config, w))))
+            .or_else(|| new_height.map(|h| set(with_height(draw.config, h))))
+    })
+    .inner
 }
 
 /// The "Preview: <path>" line under a folder row (`.small.faint.mono`: 12 px monospace in the tertiary colour, a 16 px line), addressable by

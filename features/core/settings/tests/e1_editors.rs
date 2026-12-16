@@ -546,3 +546,52 @@ fn a_text_row_fills_its_column_and_a_folder_row_is_a_260_px_box_with_a_small_bro
     assert_eq!(folder.width() + 18.0, 260.0, "the folder box {folder:?}");
     assert_eq!(browse.height(), 28.0, "the Browse… button {browse:?}");
 }
+
+/// Covers: [UI-S-04-15] Main window page (old picture `s-set-01-main-window`, `$TS control-view.tsx` `renderSize`): "Thumbnail size:" is one row — the label column,
+/// then the width box, "×", the height box and the small *Reset*, 8 px apart; the boxes are 110 px wide (`width="sm"`), *Reset* is 28 px high.
+#[test]
+fn the_thumbnail_size_is_one_row_with_two_110_px_boxes_a_times_sign_and_a_small_reset() {
+    let h = window("main-window", default_value("ApplicationConfig").unwrap());
+    let rect = |id: &'static str| h.get_by(move |n| n.author_id() == Some(id)).rect();
+    // The id of a number box sits on its edit; the frame is the edit, the 8 px margin on its left, the 22 px spinner column and the two 1 px borders
+    let (width, height, reset) = (
+        rect("s-control-thumbnailsize-width"),
+        rect("s-control-thumbnailsize-height"),
+        rect("s-control-thumbnailsize-reset"),
+    );
+    // 1. One row: the boxes and the button share a middle line
+    assert!(
+        (width.center().y - height.center().y).abs() <= 1.0
+            && (width.center().y - reset.center().y).abs() <= 1.0,
+        "not one row: {width:?} {height:?} {reset:?}"
+    );
+    // 2. Reset is the small button, the width box starts in the control column of the other rows (x 527 in the 950 px window)
+    assert_eq!(reset.height(), 28.0, "{reset:?}");
+    let title_location = rect("s-control-thumbnailtitlelocation");
+    assert_eq!(
+        width.left() - 9.0,
+        title_location.left(),
+        "{width:?} against {title_location:?}"
+    );
+    // 3. The two boxes are 110 px wide in all (edit, spinner column and borders), the gap to "×" and from it is 8 px
+    let frame = |r: egui::Rect| r.width() + 8.0 + 22.0 + 2.0;
+    assert_eq!(frame(width), 110.0, "{width:?}");
+    assert_eq!(frame(height), 110.0, "{height:?}");
+    // The sign sits between the boxes: 8 px after the first frame and 8 px before the second one
+    let times = h.get_by_label("×").rect();
+    assert_eq!(
+        times.left() - (width.right() + 22.0 + 1.0),
+        8.0,
+        "{times:?} after {width:?}"
+    );
+    assert_eq!(
+        height.left() - 9.0 - times.right(),
+        8.0,
+        "{times:?} before {height:?}"
+    );
+    assert_eq!(
+        reset.left() - (height.right() + 22.0 + 1.0),
+        8.0,
+        "{reset:?} after {height:?}"
+    );
+}

@@ -1,0 +1,21 @@
+=== B10 gaps 12 px
+test the_thumbnail_size_is_one_row_with_two_110_px_boxes_a_times_sign_and_a_small_reset ... FAILED
+
+--
+thread 'the_thumbnail_size_is_one_row_with_two_110_px_boxes_a_times_sign_and_a_small_reset' (4287207) panicked at features/core/settings/tests/e1_editors.rs:582:5:
+assertion `left == right` failed: [[657.0 200.0] - [665.6 216.0]] after [[544.0 192.0] - [622.0 224.0]]
+  left: 12.0
+=== B11 boxes 120 px
+test the_thumbnail_size_is_one_row_with_two_110_px_boxes_a_times_sign_and_a_small_reset ... FAILED
+
+--
+thread 'the_thumbnail_size_is_one_row_with_two_110_px_boxes_a_times_sign_and_a_small_reset' (4287735) panicked at features/core/settings/tests/e1_editors.rs:578:5:
+assertion `left == right` failed: [[544.0 192.0] - [632.0 224.0]]
+  left: 120.0
+=== B12 no times sign
+test the_thumbnail_size_is_one_row_with_two_110_px_boxes_a_times_sign_and_a_small_reset ... FAILED
+
+--
+thread 'the_thumbnail_size_is_one_row_with_two_110_px_boxes_a_times_sign_and_a_small_reset' (4288253) panicked at features/core/settings/tests/e1_editors.rs:581:19:
+No nodes found matching the query:
+By {
