@@ -3,7 +3,8 @@
 //! `openMissingSettings`, `shouldShowOnboarding`).
 
 use crate::rules::{
-    ChecklistStatus, Inputs, PermissionName, Reading, applicable, build_checklist, should_show_onboarding,
+    ChecklistStatus, FfmpegInfo, Inputs, PermissionName, Reading, applicable, build_checklist,
+    should_show_onboarding,
 };
 use crate::state::{PermissionsEnv, PermissionsState, STARTUP_PERMISSIONS};
 use serde::{Deserialize, Serialize};
@@ -28,11 +29,13 @@ fn read_all(env: &PermissionsEnv, os: Os) -> Vec<(PermissionName, Reading)> {
     readings
 }
 
-/// The completion that carries fresh readings back to the state.
-fn refreshed(readings: &[(PermissionName, Reading)]) -> CommandRequest {
+/// The completion that carries fresh readings, and the FFmpeg lookup when the composition has one, back to the state.
+fn refreshed(env: &PermissionsEnv, os: Os) -> CommandRequest {
+    // The lookup is asked at every read, so an FFmpeg installed meanwhile shows on the next refresh
+    let ffmpeg = env.ffmpeg.as_ref().map(|lookup| lookup());
     CommandRequest {
         id: Refreshed::ID.into(),
-        params: json!({ "readings": readings }),
+        params: json!({ "readings": read_all(env, os), "ffmpeg": ffmpeg }),
     }
 }
 
@@ -97,7 +100,7 @@ impl Command for Refresh {
         // The OS call runs off the command; its answer comes back as `permissions.refreshed`.
         ctx.effect(Effect {
             name: "permissions.read",
-            run: Box::new(move |_env| Some(refreshed(&read_all(&env, os)))),
+            run: Box::new(move |_env| Some(refreshed(&env, os))),
             failure: None,
         });
         Ok(())
@@ -109,6 +112,9 @@ impl Command for Refresh {
 pub struct RefreshedParams {
     /// What the inspector said.
     pub readings: Vec<(PermissionName, Reading)>,
+    /// What the FFmpeg lookup said; absent when the composition has none.
+    #[serde(default)]
+    pub ffmpeg: Option<FfmpegInfo>,
 }
 
 /// Builds the checklist from the readings (completion of the OS reads).
@@ -125,6 +131,10 @@ impl Command for Refreshed {
 
     fn run(ctx: &mut Ctx, p: RefreshedParams) -> Result<(), CommandError> {
         ctx.write::<PermissionsState, _>(|s| {
+            // A lookup answer replaces the FFmpeg input; without one the input of the refresh request stays
+            if p.ffmpeg.is_some() {
+                s.inputs.ffmpeg = p.ffmpeg;
+            }
             s.items = build_checklist(s.os, &p.readings, &s.inputs);
             s.show_onboarding = should_show_onboarding(&s.items, s.onboarding_done);
             s.revision += 1;
@@ -163,7 +173,7 @@ impl Command for OpenSettings {
             run: Box::new(move |_env| {
                 request_then_open(&env, p.permission);
                 // The user may have answered the prompt: show the new state.
-                Some(refreshed(&read_all(&env, os)))
+                Some(refreshed(&env, os))
             }),
             failure: None,
         });
@@ -202,7 +212,7 @@ impl Command for RequestMissing {
                         let _ = env.inspector.request(name.kind());
                     }
                 }
-                Some(refreshed(&read_all(&env, os)))
+                Some(refreshed(&env, os))
             }),
             failure: None,
         });

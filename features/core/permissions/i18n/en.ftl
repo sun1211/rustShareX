@@ -7,7 +7,6 @@ cmd-permissions-mark_onboarding_done = Finish onboarding
 
 perm-card-title = Checklist
 perm-intro = Things ShareX needs from this computer. Fix anything marked as not granted.
-perm-legend = Legend:
 # dynamic: perm-status-
 perm-status-granted = Granted
 perm-status-warning = Needs attention

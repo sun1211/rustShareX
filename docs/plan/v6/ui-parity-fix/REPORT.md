@@ -845,6 +845,23 @@ the `Task` row and the `Override actions` card are present (`evidence/s-set-02-a
 - **Parity**: 40 pictures of the 20 task pages: 39 `size ok, layout differs`, `s-set-02-tools-image-editor` dark `ok` (`logs/F-7-parity-07.txt`). The remaining differences are S-04 (field widths, nav scroll bar and search icon, ...).
 - **Observed, not changed**: the old Tools page shows the Screen color picker fields in placeholder grey (`$r000, $g000, $b000`) where Rust shows the stored default `$r255, $g255, $b255` (fixture data).
 
+### F-8 · Checklist: the FFmpeg row, no legend
+
+**Real-run finding**: the Checklist model, order and tests already had the FFmpeg row (`rules.rs` `build_checklist`), but it is only built when the refresh request carries `inputs.ffmpeg`, and **nothing in the app ever sent it** (`startup::read_permissions` sends `os` and the marker only; the panel's Refresh re-sends the stored inputs). So the real page had 6 rows. The kittest cases passed because they feed the row directly.
+
+| id | red | green |
+|---|---|---|
+| UI-F-8-01 real app (macOS), PATH = the fake FFmpeg: the page lists `screen-recording … camera, ffmpeg, hotkeys` in that order, FFmpeg `Granted`; PATH empty: the row is there, `Not granted` | `left: [... "camera", "hotkeys"]  right: [... "camera", "ffmpeg", "hotkeys"]` (`logs/F-8-red-02.txt`) | `logs/F-8-e2e-04.txt` 2 passed |
+| UI-F-8-02 no `s-checklist-legend` node, no "Legend" text | `assertion failed: !has(&h, "s-checklist-legend")` (`logs/F-8-red-01.txt`) | `logs/F-8-green-03.txt` (permissions: 13 + 1 + 11 + 5 passed) |
+| UI-F-8-03 the lookup is asked at **every** refresh: first answer "not found" → row Missing; second answer "found /opt/homebrew/bin/ffmpeg 7.1" → Granted with that detail; asked twice | compile error: no `Permissions::with_ffmpeg` (`logs/F-8-red-01.txt`) | green; break-it (lookup never asked) → `assertion left == right failed` (`logs/F-8-breakit-05.txt`) |
+| UI-F-8-04 the row shows the detail line (path and version) and grows with it: the next row's text starts ≥ 24 px below it | `the detail [[48 448] - [233.6 463]] runs out of its row, the next row's text is at [[48 478] ...` (`logs/F-8-red-07.txt`) | `logs/F-8-green-08.txt` |
+| break-it of the real wiring: a found FFmpeg reported `found: false` | e2e `left: "Not granted" right: "Granted"` (`logs/F-8-breakit-05.txt`) | restored, diff clean |
+
+- **What changed**: `PermissionsEnv.ffmpeg` (`FfmpegLookup`) + `Permissions::with_ffmpeg`; every re-read (`permissions.refresh`, after `open_settings`, after `request_missing`) asks it and the answer replaces `inputs.ffmpeg`; `sx-catalog` gives it the recorder's locator (`video::checklist_ffmpeg`); `Row.detail` drawn under the reason, the row is 16 px taller with it; the legend (function, constant, `perm-legend` text) removed. `$TS checklist-list.tsx:128` has `{/* <ChecklistLegend /> */}` (switched off) and the old picture has none.
+- **Test changed with evidence**: `ui_checklist.rs` asserted the legend text (`"Legend: Granted, Needs attention, …"`); that assertion was removed and the case renamed; the spec (old picture, `$TS` line 128) outranks it.
+- **Not the same as `$TS`**: the lookup uses the PATH/app-folder locator without the custom CLI path of the recording options (`checklist_ffmpeg` calls `check(false, "")`, as `RecordingLocator` does); a user who chose a custom FFmpeg path sees `Not granted` here while recording works. NOT VERIFIED/open: `FfmpegSettings` lives in the recording feature's state, not reachable from the core permissions feature without a new dependency.
+- **Parity**: `s-set-01-checklist` both themes `size ok, layout differs` (`logs/F-8-parity-09.txt`); the picture now has the 7th row below the window bottom (the page scrolls) because Rust rows are separate 64 px cards: S-04 step 8. `s-new-02` is an element crop by id prefix (`s-checklist-`) and has no Rust capture state; not captured, no picture claimed.
+
 ## Final runs of this stretch (after K-1..K-6, S-01)
 
 **E2E, `cargo xtask e2e --suite layout_parity`** (`logs/final-e2e-layout-parity-01.txt`): `105 passed; 1 failed` in 602 s. The failure was mine: `every_opened_id_is_an_electron_state` said

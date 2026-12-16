@@ -11,6 +11,8 @@ use crate::VideoAdapters;
 use std::sync::Arc;
 use sx_contracts::image::RgbaImage;
 use sx_contracts::os::Os;
+use sx_feature_permissions::FfmpegLookup;
+use sx_feature_permissions::rules::FfmpegInfo;
 use sx_feature_recording::ffmpeg::locate::{FfmpegStatus, Locator};
 use sx_feature_recording::ffmpeg::source::Arch;
 use sx_feature_recording::ffmpeg::state::FfmpegDeps as RecordingFfmpeg;
@@ -32,6 +34,21 @@ impl FfmpegLocator for RecordingLocator {
             FfmpegStatus::Missing | FfmpegStatus::Unusable { .. } => None,
         }
     }
+}
+
+/// The FFmpeg lookup of the Checklist: the locator of the recorder, so the page says what the recorder will find.
+pub fn checklist_ffmpeg(platform: &Platform, os: Os, arch: Arch, path_env: &str) -> FfmpegLookup {
+    let locator = RecordingFfmpeg::new(platform, os, arch, path_env.to_owned()).locator();
+    Arc::new(move || match locator.check(false, "") {
+        // A working program: where it is and which version
+        FfmpegStatus::Ready { path, version, .. } => FfmpegInfo {
+            found: true,
+            path: Some(path),
+            version: Some(version),
+        },
+        // Nothing usable: the row reads Not granted
+        FfmpegStatus::Missing | FfmpegStatus::Unusable { .. } => FfmpegInfo::default(),
+    })
 }
 
 /// The sentence a picture step answers where no picture adapter exists.

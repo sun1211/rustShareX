@@ -1,0 +1,12 @@
+test the_ffmpeg_row_shows_its_path_and_version ... FAILED
+
+failures:
+
+---- the_ffmpeg_row_shows_its_path_and_version stdout ----
+
+thread 'the_ffmpeg_row_shows_its_path_and_version' (2500034) panicked at features/core/permissions/tests/ui_checklist.rs:184:5:
+the detail [[48.0 448.0] - [233.6 463.0]] runs out of its row, the next row's text is at [[48.0 478.0] - [138.9 494.0]]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:

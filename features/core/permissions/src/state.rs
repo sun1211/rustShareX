@@ -1,6 +1,6 @@
 //! State of the permissions feature.
 
-use crate::rules::{ChecklistItem, Inputs, PermissionName};
+use crate::rules::{ChecklistItem, FfmpegInfo, Inputs, PermissionName};
 use serde::{Serialize, Serializer};
 use std::sync::Arc;
 use sx_contracts::os::Os;
@@ -38,6 +38,9 @@ impl Default for PermissionsState {
     }
 }
 
+/// Looks FFmpeg up (`$TS` `permission-service.ts` `ffmpeg()` hook); asked at every read of the checklist.
+pub type FfmpegLookup = Arc<dyn Fn() -> FfmpegInfo + Send + Sync>;
+
 /// The OS handles, reachable from commands through a slice. Never written.
 #[derive(Clone)]
 pub struct PermissionsEnv {
@@ -45,6 +48,8 @@ pub struct PermissionsEnv {
     pub inspector: Arc<dyn PermissionInspector>,
     /// Opens the OS pages.
     pub launcher: Arc<dyn Launcher>,
+    /// The FFmpeg lookup of the composition; without one the checklist has no FFmpeg row.
+    pub ffmpeg: Option<FfmpegLookup>,
 }
 
 impl Serialize for PermissionsEnv {

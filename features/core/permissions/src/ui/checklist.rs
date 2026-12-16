@@ -1,13 +1,13 @@
-//! Draws the checklist: the heading with its Refresh button, the intro, the legend and one row per item.
+//! Draws the checklist: the heading with its Refresh button, the intro and one row per item.
 //!
 //! Original: none. Ported from: `$TS packages/ui-dom/src/checklist/checklist-list.tsx` and `checklist-page.tsx`. Every
 //! `if` and `match` arm below is one `render_*` call or a `get_*` helper; the rules are in [`super::model`].
 
 use super::model::{Row, Tone, status_key, tone_of};
-use crate::rules::{ChecklistKind, ChecklistStatus, PermissionName};
+use crate::rules::{ChecklistKind, PermissionName};
 use egui::{Align, Color32, Layout, RichText, Sense, Ui, UiBuilder, accesskit};
 use sx_kernel::i18n::I18n;
-use sx_ui_kit::a11y::{annotate, describe_ui, make_id, set_label, set_role};
+use sx_ui_kit::a11y::{annotate, make_id, set_label, set_role};
 use sx_ui_kit::icons::{self, Icon};
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::theme::generated::RADIUS_LG;
@@ -123,20 +123,6 @@ fn get_row_label(i18n: &I18n, row: &Row) -> String {
     )
 }
 
-/// The statuses of the legend, in the design's order.
-const LEGEND: [ChecklistStatus; 4] = [
-    ChecklistStatus::Granted,
-    ChecklistStatus::Warning,
-    ChecklistStatus::Missing,
-    ChecklistStatus::NotNeeded,
-];
-
-/// The accessible text of the legend.
-fn get_legend_label(i18n: &I18n) -> String {
-    let words: Vec<String> = LEGEND.iter().map(|s| i18n.tr(status_key(*s))).collect();
-    format!("{} {}", i18n.tr("perm-legend"), words.join(", "))
-}
-
 /// A text that does not take clicks, so a click on it reaches its row.
 fn render_text(ui: &mut Ui, text: RichText) -> egui::Response {
     ui.add(egui::Label::new(text).selectable(false))
@@ -178,9 +164,19 @@ fn render_row_end(ui: &mut Ui, cx: &RowCx<'_>, row: &Row) -> Option<ChecklistAct
     .inner
 }
 
+/// The extra line of a row (FFmpeg: path and version), when it has one.
+fn render_row_detail(ui: &mut Ui, cx: &RowCx<'_>, row: &Row) {
+    let p = cx.theme.palette();
+    // Most rows have no extra text
+    if let Some(detail) = &row.detail {
+        render_text(ui, RichText::new(detail).color(p.text_secondary).size(12.0));
+    }
+}
+
 /// The name and the reason of a row.
 fn render_row_text(ui: &mut Ui, cx: &RowCx<'_>, row: &Row) {
     let p = cx.theme.palette();
+    // Name, reason and the extra line, one under the other
     ui.vertical(|ui| {
         render_text(
             ui,
@@ -192,6 +188,7 @@ fn render_row_text(ui: &mut Ui, cx: &RowCx<'_>, row: &Row) {
                 .color(p.text_secondary)
                 .size(12.0),
         );
+        render_row_detail(ui, cx, row);
     });
 }
 
@@ -203,10 +200,22 @@ fn render_row_icon(ui: &mut Ui, cx: &RowCx<'_>, row: &Row) {
     set_label(ui.ctx(), &response, &cx.i18n.tr(status_key(row.status)));
 }
 
-/// The height of a row.
+/// The height of a row without an extra line.
 const ROW_HEIGHT: f32 = 64.0;
+/// What the extra line of a row adds: the line (12 px text) and the gap above it.
+const DETAIL_HEIGHT: f32 = 16.0;
 /// The space between a row's border and its content.
 const ROW_PAD: f32 = 12.0;
+
+/// The height of a row: it grows by the extra line when it has one.
+fn get_row_height(row: &Row) -> f32 {
+    // A row with a detail line is taller
+    if row.detail.is_some() {
+        ROW_HEIGHT + DETAIL_HEIGHT
+    } else {
+        ROW_HEIGHT
+    }
+}
 
 /// The border colour of a row: the strong one while it has the keyboard focus.
 fn get_row_border(theme: &Theme, focused: bool) -> Color32 {
@@ -237,7 +246,8 @@ fn render_row_body(ui: &mut Ui, cx: &RowCx<'_>, row: &Row) -> Option<ChecklistAc
 pub fn render_row(ui: &mut Ui, cx: &RowCx<'_>, row: &Row) -> Option<ChecklistAction> {
     let sense = get_row_sense(cx.style, row);
     // The row is allocated first so the button inside it is above it and takes its own clicks
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), ROW_HEIGHT), sense);
+    let (rect, response) =
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), get_row_height(row)), sense);
     render_row_frame(ui, cx, rect, &response);
     let mut body = ui.new_child(UiBuilder::new().max_rect(rect.shrink(ROW_PAD)));
     let inner = render_row_body(&mut body, cx, row);
@@ -283,26 +293,6 @@ fn render_refresh(ui: &mut Ui, draw: &ChecklistDraw<'_>) -> Option<ChecklistActi
         .then_some(ChecklistAction::Refresh)
 }
 
-/// The legend of the statuses.
-fn render_legend(ui: &mut Ui, draw: &ChecklistDraw<'_>) {
-    ui.scope_builder(UiBuilder::new().sense(Sense::hover()), |ui| {
-        describe_ui(
-            ui,
-            accesskit::Role::Group,
-            &get_legend_label(draw.i18n),
-            "s-checklist-legend",
-        );
-        ui.horizontal(|ui| {
-            ui.weak(draw.i18n.tr("perm-legend"));
-            // One coloured word per status
-            for status in LEGEND {
-                let color = get_tone_color(draw.theme, tone_of(status));
-                ui.label(RichText::new(draw.i18n.tr(status_key(status))).color(color));
-            }
-        });
-    });
-}
-
 /// Draws the checklist and returns what the user did.
 pub fn show_checklist(ui: &mut Ui, draw: &ChecklistDraw<'_>) -> Vec<ChecklistAction> {
     let mut actions = Vec::new();
@@ -315,7 +305,6 @@ pub fn show_checklist(ui: &mut Ui, draw: &ChecklistDraw<'_>) -> Vec<ChecklistAct
         .inner,
     );
     ui.weak(draw.i18n.tr("perm-intro"));
-    render_legend(ui, draw);
     let cx = RowCx {
         theme: draw.theme,
         i18n: draw.i18n,

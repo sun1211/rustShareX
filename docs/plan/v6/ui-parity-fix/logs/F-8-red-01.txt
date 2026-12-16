@@ -1,0 +1,34 @@
+error[E0599]: no method named `with_ffmpeg` found for struct `sx_feature_permissions::Permissions` in the current scope
+   --> features/core/permissions/tests/permissions.rs:251:55
+    |
+251 |         KernelBuilder::new().add(Permissions::new(&p).with_ffmpeg(Arc::new(move || {
+    |                                                       ^^^^^^^^^^^ method not found in `sx_feature_permissions::Permissions`
+
+For more information about this error, try `rustc --explain E0599`.
+error: could not compile `sx-feature-permissions` (test "permissions") due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+test the_checklist_has_no_legend ... FAILED
+test a_row_with_a_button_opens_its_pane_once ... ok
+test the_ffmpeg_row_shows_its_path_and_version ... FAILED
+test clicking_the_microphone_or_camera_row_opens_its_pane ... ok
+test the_ffmpeg_and_hotkeys_rows_open_nothing ... ok
+test the_rows_come_in_the_design_order_with_status_text_and_tones ... ok
+test the_refresh_button_reads_again_and_spins_at_least_a_moment ... ok
+
+--
+thread 'the_checklist_has_no_legend' (2446968) panicked at features/core/permissions/tests/ui_checklist.rs:156:5:
+assertion failed: !has(&h, "s-checklist-legend")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- the_ffmpeg_row_shows_its_path_and_version stdout ----
+
+thread 'the_ffmpeg_row_shows_its_path_and_version' (2446971) panicked at features/core/permissions/tests/ui_checklist.rs:180:7:
+No nodes found matching the query:
+By {
+    label: "/opt/homebrew/bin/ffmpeg 0.0.0",
+}
+
+--
+test result: FAILED. 9 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+error: test failed, to rerun pass `-p sx-feature-permissions --test ui_checklist`

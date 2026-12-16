@@ -1,0 +1,4 @@
+parity: 4 pictures measured
+     2  element not cropped (not measured)
+     2  size ok, layout differs
+report: target/parity/report.json   sheet: target/parity/sheet.html

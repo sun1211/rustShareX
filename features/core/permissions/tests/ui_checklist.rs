@@ -101,11 +101,12 @@ fn click(h: &mut Harness<'static, Rig>, id: &str) {
     h.run();
 }
 
-/// Ported: "lists the rows with a status tile, a coloured badge and the legend, as in the design"
+/// Ported: "lists the rows with a status tile and a coloured badge, as in the design" (the legend of the design is switched off in
+/// `$TS checklist-list.tsx:128` and absent from the old pictures, see `UI-F-8-02`)
 /// Covers: [S-NEW-02]
 /// Covers: [S-SET-01]
 #[test]
-fn the_rows_come_in_the_design_order_with_status_text_tones_and_legend() {
+fn the_rows_come_in_the_design_order_with_status_text_and_tones() {
     // The store may give the rows in any order: the list sorts them
     let mut shuffled = items();
     shuffled.reverse();
@@ -127,7 +128,7 @@ fn the_rows_come_in_the_design_order_with_status_text_tones_and_legend() {
     assert_eq!(tone_of(ChecklistStatus::Warning), Tone::Warning);
     assert_eq!(tone_of(ChecklistStatus::Missing), Tone::Error);
     assert_eq!(tone_of(ChecklistStatus::NotNeeded), Tone::Neutral);
-    // The drawn texts: status per row, the legend and the intro
+    // The drawn texts: status per row and the intro
     let h = harness(rig());
     // Each row shows its status text
     for (slug, text) in [
@@ -139,15 +140,51 @@ fn the_rows_come_in_the_design_order_with_status_text_tones_and_legend() {
         let id = format!("s-checklist-status-{slug}");
         assert_eq!(node(&h, &id).accesskit_node().label().unwrap(), text, "{slug}");
     }
-    assert_eq!(
-        node(&h, "s-checklist-legend").accesskit_node().label().unwrap(),
-        "Legend: Granted, Needs attention, Not granted, Not needed"
-    );
     h.get_by_label("Things ShareX needs from this computer. Fix anything marked as not granted.");
     // The row texts come from the catalog
     h.get_by_label("Screen Recording");
     h.get_by_label("Capture screenshots and recordings");
     h.get_by_label("Global hotkeys");
+}
+
+/// Covers: [UI-F-8-02][S-NEW-02] no legend line under the intro (`$TS checklist-list.tsx:128` has it commented out; the old picture
+/// `s-set-01-checklist` has none)
+#[test]
+fn the_checklist_has_no_legend() {
+    let h = harness(rig());
+    // Neither the legend group nor its words are drawn
+    assert!(!has(&h, "s-checklist-legend"));
+    assert!(h.query_by_label_contains("Legend").is_none());
+}
+
+/// Covers: [UI-F-8-04][S-NEW-02] the FFmpeg row shows the path and the version under its reason (`$TS checklist.tsx` `renderDetail`)
+#[test]
+fn the_ffmpeg_row_shows_its_path_and_version() {
+    let mut r = rig();
+    // A found FFmpeg carries its path and version as the detail
+    r.items = r
+        .items
+        .into_iter()
+        .map(|i| {
+            // Only the FFmpeg row gets the detail
+            if i.id == "ffmpeg" {
+                ChecklistItem {
+                    detail: Some("/opt/homebrew/bin/ffmpeg 0.0.0".to_owned()),
+                    ..i
+                }
+            } else {
+                i
+            }
+        })
+        .collect();
+    let h = harness(r);
+    // The detail is drawn, and the next row's text starts a bottom and a top padding (2 × 12 px) below it: the row grows with its text
+    let detail = h.get_by_label("/opt/homebrew/bin/ffmpeg 0.0.0").rect();
+    let next = h.get_by_label("Global hotkeys").rect();
+    assert!(
+        next.top() - detail.bottom() >= 24.0,
+        "the detail {detail:?} runs out of its row, the next row's text is at {next:?}"
+    );
 }
 
 /// Ported: "has an Open System Settings button on Screen Recording, Accessibility and Input Monitoring only"

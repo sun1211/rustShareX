@@ -1,0 +1,24 @@
+test ui_f_8_01_the_checklist_page_lists_seven_rows_with_ffmpeg_sixth ... FAILED
+test ui_f_8_01_the_ffmpeg_row_is_not_granted_when_no_program_is_found ... FAILED
+
+failures:
+
+---- ui_f_8_01_the_checklist_page_lists_seven_rows_with_ffmpeg_sixth stdout ----
+
+thread 'ui_f_8_01_the_checklist_page_lists_seven_rows_with_ffmpeg_sixth' (2458045) panicked at apps/desktop/tests/e2e/checklist_page.rs:123:13:
+assertion `left == right` failed
+  left: ["screen-recording", "accessibility", "input-monitoring", "microphone", "camera", "hotkeys"]
+ right: ["screen-recording", "accessibility", "input-monitoring", "microphone", "camera", "ffmpeg", "hotkeys"]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+--
+thread 'ui_f_8_01_the_ffmpeg_row_is_not_granted_when_no_program_is_found' (2458207) panicked at apps/desktop/tests/e2e/checklist_page.rs:141:13:
+assertion `left == right` failed
+  left: ["screen-recording", "accessibility", "input-monitoring", "microphone", "camera", "hotkeys"]
+ right: ["screen-recording", "accessibility", "input-monitoring", "microphone", "camera", "ffmpeg", "hotkeys"]
+
+
+--
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.17s
+
+error: test failed, to rerun pass `-p sharex-desktop --test checklist_page`

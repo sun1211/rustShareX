@@ -1,0 +1,18 @@
+test every_refresh_asks_the_ffmpeg_lookup_again ... FAILED
+
+failures:
+
+---- every_refresh_asks_the_ffmpeg_lookup_again stdout ----
+--
+thread 'every_refresh_asks_the_ffmpeg_lookup_again' (2474904) panicked at features/core/permissions/tests/permissions.rs:273:5:
+assertion `left == right` failed
+test ui_f_8_01_the_checklist_page_lists_seven_rows_with_ffmpeg_sixth ... FAILED
+
+failures:
+
+---- ui_f_8_01_the_checklist_page_lists_seven_rows_with_ffmpeg_sixth stdout ----
+--
+thread 'ui_f_8_01_the_checklist_page_lists_seven_rows_with_ffmpeg_sixth' (2480953) panicked at apps/desktop/tests/e2e/checklist_page.rs:124:13:
+assertion `left == right` failed
+  left: "Not granted"
+ right: "Granted"

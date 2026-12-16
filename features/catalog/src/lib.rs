@@ -200,7 +200,13 @@ pub fn all_with(
         .add(Appearance::new(&languages))
         .add(Logs::new(platform))
         .add(Notifications::new(platform))
-        .add(Permissions::new(platform))
+        // The Checklist page lists FFmpeg as the recorder finds it
+        .add(Permissions::new(platform).with_ffmpeg(video::checklist_ffmpeg(
+            platform,
+            cfg.os,
+            cfg.arch,
+            &cfg.path_env,
+        )))
         .add(Recent::new(platform))
         .add(Recovery::new(platform, cfg.recovery_folder));
     // Domain features; none of them declares a requirement today, so the order follows the architect's list.

@@ -1,0 +1,39 @@
+     Running unittests src/lib.rs (target/debug/build/sx-feature-permissions/c04ca74520db7c64/out/sx_feature_permissions-c04ca74520db7c64)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/permissions.rs (target/debug/build/sx-feature-permissions/42e338f8a1d77f8e/out/permissions-42e338f8a1d77f8e)
+
+running 13 tests
+test empty_checklist_needs_no_onboarding ... ok
+--
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/robustness.rs (target/debug/build/sx-feature-permissions/7eaa95cae912f8d3/out/robustness-7eaa95cae912f8d3)
+
+running 1 test
+test junk_params_never_panic_or_change_state_on_error ... ok
+--
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/ui_checklist.rs (target/debug/build/sx-feature-permissions/f62cecfc34b9d48c/out/ui_checklist-f62cecfc34b9d48c)
+
+running 11 tests
+test coming_back_to_the_window_reads_again_without_a_spin ... ok
+--
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/ui_onboarding.rs (target/debug/build/sx-feature-permissions/0b1bd62ec5975b69/out/ui_onboarding-0b1bd62ec5975b69)
+
+running 5 tests
+test a_permission_granted_from_the_start_needs_no_restart ... ok
+--
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+   Doc-tests sx_feature_permissions
+
+--
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

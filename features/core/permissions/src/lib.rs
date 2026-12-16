@@ -13,7 +13,7 @@ pub mod ui;
 /// The English catalog of the feature (commands, the checklist and the onboarding window).
 pub const PERMISSIONS_EN: &str = include_str!("../i18n/en.ftl");
 
-pub use state::{PermissionsEnv, PermissionsState};
+pub use state::{FfmpegLookup, PermissionsEnv, PermissionsState};
 
 use std::sync::Arc;
 use sx_kernel::{Feature, FeatureKind, InstallError, Installer};
@@ -31,8 +31,16 @@ impl Permissions {
             env: PermissionsEnv {
                 inspector: Arc::clone(&platform.permissions),
                 launcher: Arc::clone(&platform.launcher),
+                ffmpeg: None,
             },
         }
+    }
+
+    /// The same feature with an FFmpeg lookup: the checklist gets its FFmpeg row, read again at every refresh.
+    #[must_use]
+    pub fn with_ffmpeg(mut self, lookup: FfmpegLookup) -> Self {
+        self.env.ffmpeg = Some(lookup);
+        self
     }
 }
 

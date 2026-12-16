@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use sx_contracts::origin::Origin;
-use sx_feature_permissions::rules::{ChecklistStatus, should_show_onboarding};
+use sx_feature_permissions::rules::{ChecklistStatus, FfmpegInfo, should_show_onboarding};
 use sx_feature_permissions::{Permissions, PermissionsState};
 use sx_kernel::KernelBuilder;
 use sx_kernel::testing::{TestKernel, fake_platform};
@@ -236,6 +236,59 @@ fn ffmpeg_and_hotkey_rows() {
         (ffmpeg.status, ffmpeg.can_open_settings),
         (ChecklistStatus::Missing, false)
     );
+}
+
+/// Covers: [UI-F-8-03][S-NEW-02] the app gives the checklist a lookup of FFmpeg; every refresh asks it again (`$TS`
+/// `permission-service.ts` calls its `ffmpeg()` hook on each `checklist()`), so an FFmpeg installed later shows on the next refresh
+#[test]
+fn every_refresh_asks_the_ffmpeg_lookup_again() {
+    // The answer the lookup gives, changed between two refreshes
+    let answer = Arc::new(Mutex::new(FfmpegInfo::default()));
+    let asked = Arc::new(Mutex::new(0_u32));
+    let (lookup_answer, lookup_asked) = (answer.clone(), asked.clone());
+    let p = fake_platform();
+    let mut k = TestKernel::with(
+        KernelBuilder::new().add(Permissions::new(&p).with_ffmpeg(Arc::new(move || {
+            // One more question; the current answer
+            *lookup_asked.lock().unwrap() += 1;
+            lookup_answer.lock().unwrap().clone()
+        }))),
+    )
+    .platform(p)
+    .start()
+    .unwrap();
+    let row = |k: &TestKernel| {
+        k.view()
+            .get::<PermissionsState>()
+            .unwrap()
+            .items
+            .iter()
+            .find(|i| i.id == "ffmpeg")
+            .map(|i| (i.status, i.detail.clone()))
+    };
+    // 1. Nothing found: the row is there and missing (the request names no FFmpeg input)
+    k.dispatch_as(Origin::Ui, "permissions.refresh", json!({ "os": "macos" }))
+        .unwrap();
+    k.settle().unwrap();
+    assert_eq!(row(&k), Some((ChecklistStatus::Missing, None)));
+    // 2. FFmpeg appears; the next refresh shows it with its path and version
+    *answer.lock().unwrap() = FfmpegInfo {
+        found: true,
+        path: Some("/opt/homebrew/bin/ffmpeg".to_owned()),
+        version: Some("7.1".to_owned()),
+    };
+    k.dispatch_as(Origin::Ui, "permissions.refresh", json!({ "os": "macos" }))
+        .unwrap();
+    k.settle().unwrap();
+    assert_eq!(
+        row(&k),
+        Some((
+            ChecklistStatus::Granted,
+            Some("/opt/homebrew/bin/ffmpeg 7.1".to_owned())
+        ))
+    );
+    // 3. One question per refresh
+    assert_eq!(*asked.lock().unwrap(), 2);
 }
 
 /// Covers: [S-NEW-02]

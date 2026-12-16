@@ -36,6 +36,8 @@ pub struct Row {
     pub pane: Option<PermissionName>,
     /// The row has an "Open System Settings" button.
     pub has_button: bool,
+    /// The extra line under the reason (FFmpeg: path and version).
+    pub detail: Option<String>,
 }
 
 /// The row order of the design: the five permissions, FFmpeg, then the hotkeys.
@@ -74,6 +76,7 @@ fn row_of(item: &ChecklistItem) -> Row {
         status: item.status,
         pane,
         has_button: pane.is_some_and(has_button) && item.status != ChecklistStatus::NotNeeded,
+        detail: item.detail.clone().filter(|d| !d.is_empty()),
     }
 }
 

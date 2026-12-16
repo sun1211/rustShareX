@@ -30,7 +30,7 @@ Logs of the real command output are in `logs/`. Before/after side-by-side pictur
 | F-5 flyout rows Index folder / Animated GIF maker | DONE (behaviour) | UI-F-5-01 (GIF maker, already worked: R-13), UI-F-5-02 (Index folder: fixed), UI-F-5-03 (tray click keeps the job); plan wording "asks for a folder first" differs from `$TS` (`REPORT.md` §F-5) |
 | F-6 import report: inert, details, collapsible, footer | DONE (behaviour); `s-new-04` still `size ok, layout differs` | UI-F-6-01 (inert, detail, accounts), 02 (toggle), 03 (footer); real-app picture shows the same sections and lines as the old one (`REPORT.md` §F-6) |
 | F-7 task settings pages and cards | DONE (behaviour) | UI-F-7-01 (a group row opens its own page: fixed), 02-04 (Tools / General / Upload cards: already existed); (a) Task row and (b) override cards were opener problems (`REPORT.md` §F-7). `s-set-02-*` still `size ok, layout differs` except `s-set-02-tools-image-editor` dark `ok` (S-04) |
-| F-8 checklist FFmpeg row | NOT STARTED | |
+| F-8 checklist FFmpeg row | DONE (behaviour) | UI-F-8-01 (real app: 7 rows, FFmpeg 6th), 02 (no legend), 03 (lookup asked at every refresh), 04 (detail line, row grows). `s-set-01-checklist` still `size ok, layout differs` (S-04: one list with dividers, status pills, double title); `s-new-02` has no Rust capture state (element crop by id prefix, P-2) |
 | F-9 Integration rows (D3) | NOT STARTED | |
 | F-10 mouse highlighter form (D4) | NOT STARTED | |
 | F-11 editor start screen | NOT STARTED | |
