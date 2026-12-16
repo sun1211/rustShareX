@@ -778,8 +778,8 @@
     "id": "s-shell-12",
     "kind": "quick-task-menu",
     "ts_open": "`PrintScreen` with flag `ShowQuickTaskMenu`: the popup listing the presets.",
-    "capture": false,
-    "rust_open": "PrintScreen with `ShowQuickTaskMenu`; opener not written (Rust draws a 320x460 window, the spec a popup at the cursor)"
+    "capture": true,
+    "rust_open": "mock host, `capture.fullscreen` with `ShowQuickTaskMenu`, wait for `quick-task-menu` (`open_quick_task_menu`)"
   },
   {
     "id": "s-shell-13",

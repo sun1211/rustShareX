@@ -962,6 +962,43 @@ fn menu_roles_and_state() {
     );
 }
 
+/// Covers: [UI-S-03-04] the default command of a menu takes the focus while nothing else has it, and a divider is a 9 px box (a
+/// 1 px line between 4 px margins) between two rows that are one gap apart.
+#[test]
+fn menu_default_command_holds_the_focus_and_dividers_are_nine_pixels() {
+    // A default command, a divider, then a plain command
+    let entries = [
+        MenuEntry::Item(MenuItem {
+            id: "s-m-first",
+            label: "First",
+            icon: None,
+            shortcut: None,
+            kind: MenuKind::Primary,
+            enabled: true,
+        }),
+        MenuEntry::Separator,
+        MenuEntry::Item(MenuItem {
+            id: "s-m-second",
+            label: "Second",
+            icon: None,
+            shortcut: None,
+            kind: MenuKind::Normal,
+            enabled: true,
+        }),
+    ];
+    let mut harness = Harness::new_ui(|ui| {
+        let t = setup(ui);
+        menu_list(ui, &t, "s-menu", &entries);
+    });
+    harness.run();
+    // The default command holds the focus and the plain one does not
+    assert!(by_id(&harness, "s-m-first").is_focused());
+    assert!(!by_id(&harness, "s-m-second").is_focused());
+    // 30 px row, 1 px gap, 9 px divider, 1 px gap: the next row starts 41 px below the first
+    let gap = by_id(&harness, "s-m-second").rect().min.y - by_id(&harness, "s-m-first").rect().min.y;
+    assert_eq!(gap, 41.0);
+}
+
 /// Covers: [F-WIDGETS-MENU] a click activates an item once; disabled items never activate.
 #[test]
 fn menu_click() {

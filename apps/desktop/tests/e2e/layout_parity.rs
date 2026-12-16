@@ -941,6 +941,18 @@ fn open_capture_dialog(
     Ok(Shot::window(viewport))
 }
 
+/// The quick task menu (`$TS` S-SHELL-12): a full-screen capture with the menu flag, which stops at the question.
+fn open_quick_task_menu(s: &mut Session) -> Result<Shot, String> {
+    // 1. The mock host is every destination (the presets are the defaults)
+    pipeline_defaults(s)?;
+    // 2. One capture with only the menu flag; the task waits for the answer
+    with_flags(s, "ShowQuickTaskMenu", "None")?;
+    trigger_hotkey_job(&mut s.client, "PrintScreen")?;
+    wait_for_dialog(&mut s.client, "quick-task-menu", "s-pipe-quick-continue")?;
+    wait_drawn(s, "quick-task-menu")?;
+    Ok(Shot::window("quick-task-menu"))
+}
+
 /// The window of an upload that finished with the after-upload window on (`$TS` S-PIPE-03).
 fn open_after_upload(s: &mut Session) -> Result<Shot, String> {
     // 1. The mock host is every destination; the upload is followed by the result window
@@ -1072,6 +1084,7 @@ states! {
     (s_shell_09, "s-shell-09", Plain, open_actions_strip),
     (s_shell_10, "s-shell-10", Plain, open_actions_editor),
     (s_shell_11, "s-shell-11", Plain, open_drop_window),
+    (s_shell_12, "s-shell-12", Mock, open_quick_task_menu),
     (s_set_01, "s-set-01", Plain, |s| open_application_page(s, "general")),
     (s_set_01_advanced, "s-set-01-advanced", Plain, |s| open_application_page(s, "advanced")),
     (s_set_01_checklist, "s-set-01-checklist", Plain, |s| open_application_page(s, "checklist")),

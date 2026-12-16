@@ -1,0 +1,22 @@
+=== shell_quick_windows
+test c01_c02_a_click_on_a_button_runs_its_job_the_separator_entry_draws_a_divider ... ok
+test c02_c03_c04_c05_c06_add_creates_a_named_item_move_reorders_remove_deletes_reset_restores_the_defaults ... ok
+test c02_move_down_reorders_and_saves_the_list_at_once_the_strip_follows ... ok
+test c03_c04_add_offers_every_job_in_a_menu_and_inserts_the_chosen_one_after_the_selection_remove_and_delete_take_rows_out ... ok
+test c03_the_context_menu_has_the_lock_stay_on_top_run_at_start_up_edit_and_close_entries ... ok
+test c07_the_item_dialog_s_cancel_adds_nothing ... ok
+test o1_c01_c02_lists_the_presets_as_buttons_plus_continue_and_cancel_continue_keeps_the_configured_flags ... ok
+test o1_c01_c06_lists_the_quick_tasks_reset_asks_first_and_cancel_keeps_the_list ... ok
+test o1_c01_lists_one_row_per_entry_move_up_and_move_down_are_enabled_only_where_they_can_act ... ok
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.56s
+=== interaction_dialogs
+test a_preset_replaces_the_flags_for_this_run_save_writes_the_file_cancel_writes_nothing ... ok
+test continue_with_a_new_file_name_saves_under_that_name_cancel_saves_nothing ... ok
+test copy_puts_the_image_on_the_clipboard_only_no_file ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.40s
+=== pipeline_windows
+test a_notification_opens_the_toast_window_which_repaints_until_it_closes ... ok
+test a_waiting_quick_task_question_opens_the_menu_and_continue_answers_it ... ok
+test no_pipeline_dialog_is_open_while_no_task_waits ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.94s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 23.33s

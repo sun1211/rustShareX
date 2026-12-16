@@ -110,3 +110,69 @@ assertion `left == right` failed
   left: []
  right: [("jobs.run", Object {"file": String("/in/a.png"), "job": String("FileUpload")}), ("jobs.run", Object {"file": String("/in/b.txt"), "job": String("FileUpload")})]
 test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+== break 19: menu divider is 6 px (the old ui.separator spacing) instead of the 9 px box
+test quick_task_labels_and_separators ... ok
+test the_quick_task_menu_is_a_menu_card_of_rows_and_dividers ... FAILED
+test quick_task_menu_answers ... ok
+thread 'the_quick_task_menu_is_a_menu_card_of_rows_and_dividers' (3797713) panicked at features/domain/tasks/tests/ui_ported.rs:251:5:
+  left: 38.0
+ right: 41.0
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.02s
+test widgets::kit_tests::menu_default_command_holds_the_focus_and_dividers_are_nine_pixels ... FAILED
+thread 'widgets::kit_tests::menu_default_command_holds_the_focus_and_dividers_are_nine_pixels' (3799273) panicked at crates/ui-kit/src/widgets/kit_tests.rs:999:5:
+  left: 38.0
+ right: 41.0
+restored
+
+== break 20: the card has no minimum width (rows only as wide as the text)
+Traceback (most recent call last):
+  File "<stdin>", line 4, in <module>
+AssertionError
+test quick_task_labels_and_separators ... ok
+test quick_task_menu_answers ... ok
+test the_quick_task_menu_is_a_menu_card_of_rows_and_dividers ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.02s
+test widgets::kit_tests::menu_default_command_holds_the_focus_and_dividers_are_nine_pixels ... ok
+restored
+
+== break 21: Continue is a plain command (does not take the focus)
+test quick_task_labels_and_separators ... ok
+test quick_task_menu_answers ... FAILED
+test the_quick_task_menu_is_a_menu_card_of_rows_and_dividers ... ok
+thread 'quick_task_menu_answers' (3802409) panicked at features/domain/tasks/tests/ui_ported.rs:204:5:
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.02s
+test widgets::kit_tests::menu_default_command_holds_the_focus_and_dividers_are_nine_pixels ... ok
+restored
+
+== break 22: a separator preset draws a row that answers a preset (no divider)
+test quick_task_labels_and_separators ... ok
+test the_quick_task_menu_is_a_menu_card_of_rows_and_dividers ... FAILED
+test quick_task_menu_answers ... FAILED
+thread 'the_quick_task_menu_is_a_menu_card_of_rows_and_dividers' (3802999) panicked at /Users/tam/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/egui_kittest-0.37.0/src/lib.rs:520:18:
+thread 'quick_task_menu_answers' (3802998) panicked at /Users/tam/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/egui_kittest-0.37.0/src/lib.rs:520:18:
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.01s
+test widgets::kit_tests::menu_default_command_holds_the_focus_and_dividers_are_nine_pixels ... ok
+restored
+
+== break 20 (redone, the first try did not apply): the card has no minimum width (rows only as wide as the text)
+test quick_task_labels_and_separators ... ok
+test the_quick_task_menu_is_a_menu_card_of_rows_and_dividers ... FAILED
+test quick_task_menu_answers ... ok
+thread 'the_quick_task_menu_is_a_menu_card_of_rows_and_dividers' (3803943) panicked at features/domain/tasks/tests/ui_ported.rs:247:9:
+  left: 103.03125
+ right: 250.0
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.02s
+restored
+
+== break 23: Continue is a plain command (Enter test)
+test quick_task_labels_and_separators ... ok
+test quick_task_menu_answers ... FAILED
+test enter_on_the_quick_task_menu_continues ... FAILED
+test the_quick_task_menu_is_a_menu_card_of_rows_and_dividers ... ok
+thread 'quick_task_menu_answers' (3838045) panicked at features/domain/tasks/tests/ui_ported.rs:204:5:
+thread 'enter_on_the_quick_task_menu_continues' (3838043) panicked at features/domain/tasks/tests/ui_ported.rs:231:5:
+  left: []
+ right: [QuickContinue]
+test result: FAILED. 2 passed; 2 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.02s
+restored

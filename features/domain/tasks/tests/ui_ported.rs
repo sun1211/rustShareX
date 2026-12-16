@@ -221,6 +221,56 @@ fn quick_task_menu_answers() {
     );
 }
 
+/// Enter continues: Continue holds the focus without showing it, so Enter alone answers `QuickContinue`.
+/// Covers: [UI-S-03-04][F-PIPE-01] Enter on the menu answers Continue.
+#[test]
+fn enter_on_the_quick_task_menu_continues() {
+    let mut h = harness(rig(Scene::Quick(presets())));
+    h.key_press(egui::Key::Enter);
+    h.run();
+    assert_eq!(h.state().answers, vec![Answer::QuickContinue]);
+}
+
+/// The quick task menu is the old menu card: rows 30 px high one pixel apart, a 9 px divider (a 1 px line between 4 px
+/// margins) after Continue, in place of a separator preset and before Cancel, in a card 260 px wide.
+/// Covers: [UI-S-03-04][S-SHELL-12] the menu's rows, dividers and width.
+#[test]
+fn the_quick_task_menu_is_a_menu_card_of_rows_and_dividers() {
+    // Two named presets and a separator: the labels are short, so the card keeps its 260 px
+    let short = vec![
+        QuickPreset::new("Save", "SaveImageToFile", "None"),
+        QuickPreset::new("Copy", "CopyImageToClipboard", "None"),
+        QuickPreset::new("", "None", "None"),
+    ];
+    let h = harness(rig(Scene::Quick(short)));
+    // The top and left of each row, and its size
+    let rect = |id: &str| by_id!(h, id).rect();
+    let (continue_row, first, second, cancel) = (
+        rect("s-pipe-quick-continue"),
+        rect("s-pipe-quick-preset-0"),
+        rect("s-pipe-quick-preset-1"),
+        rect("s-pipe-quick-cancel"),
+    );
+    // Every row is 30 px high and fills the card inside its 1 px border and 4 px padding (260 - 2 - 8)
+    for row in [continue_row, first, second, cancel] {
+        assert_eq!(row.height(), 30.0, "row {row:?}");
+        assert_eq!(row.width(), 250.0, "row {row:?}");
+        assert_eq!(row.min.x, continue_row.min.x, "row {row:?}");
+    }
+    // Continue, a divider (1 + 9 + 1 px of gaps and box), then the first preset
+    assert_eq!(first.min.y - continue_row.min.y, 41.0);
+    // Two rows of the list are one gap apart
+    assert_eq!(second.min.y - first.min.y, 31.0);
+    // After the second preset come the separator preset's divider and the divider before Cancel
+    assert_eq!(cancel.min.y - second.min.y, 51.0);
+    // A label longer than the card widens it (`min-width: 260px`, not a fixed width)
+    let wide = harness(rig(Scene::Quick(presets())));
+    assert!(
+        by_id!(wide, "s-pipe-quick-preset-1").rect().width() > 250.0,
+        "the long label did not widen the card"
+    );
+}
+
 /// Ported: "lists a check per after-capture flag (without the two menu flags), keeps the extension out of the name
 /// field and shows the size badge".
 /// Covers: [F-PIPE-02][S-PIPE-01][FS-06-09] a check per flag, the name without extension, the size badge.

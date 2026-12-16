@@ -360,6 +360,32 @@ pub fn drop_tile(ui: &mut Ui, theme: &Theme, id: &str, (icon, text): (Icon, &str
     response
 }
 
+// ---------------------------------------------------------------- menu card
+
+/// The padding of a menu card (`.menu { padding: 4px }`).
+const MENU_PAD: i8 = 4;
+
+/// The card of a menu that fills its own window (`.menu`): the elevated fill, a 1 px strong border, medium corners and 4 px of padding. It is
+/// `width` wide (border included) and as high as its rows; the rows are laid out by `add`.
+pub fn menu_card<R>(
+    ui: &mut Ui,
+    theme: &Theme,
+    width: f32,
+    add: impl FnOnce(&mut Ui) -> R,
+) -> egui::InnerResponse<R> {
+    let p = theme.palette();
+    egui::Frame::new()
+        .fill(p.bg_elevated)
+        .stroke(Stroke::new(1.0, p.border_strong))
+        .corner_radius(RADIUS_MD)
+        .inner_margin(Margin::same(MENU_PAD))
+        .show(ui, |ui| {
+            // The rows fill the card inside its border and padding
+            ui.set_width(width - 2.0 - 2.0 * f32::from(MENU_PAD));
+            add(ui)
+        })
+}
+
 // ---------------------------------------------------------------- key / value grid
 
 /// The width of the label column (`.kv { grid-template-columns: 180px 1fr }`).

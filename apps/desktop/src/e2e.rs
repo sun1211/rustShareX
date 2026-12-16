@@ -281,18 +281,31 @@ fn window_shot(ctx: Context, params: &Value) -> Option<Result<Value, String>> {
         // Tell the caller which viewport is unplaced
         return Some(Err(format!("viewport `{name}` has no window rectangle")));
     };
+    // The level the app gave the window, to put it back after the shot
+    let level = ctx.viewport_for(id, |viewport| viewport.builder.window_level);
     // 1. The window's own pixels, when the window says where it is
     if let Some(outer) = outer {
+        // The OS does not paint a window that other windows (an IDE, a terminal) cover completely, so its picture would be the
+        // empty window: float it above them for the shot (a floating level activates nothing) and give it time to paint
+        ctx.send_viewport_cmd_to(
+            id,
+            eframe::egui::ViewportCommand::WindowLevel(eframe::egui::WindowLevel::AlwaysOnTop),
+        );
+        std::thread::sleep(std::time::Duration::from_millis(600));
+        let content = own_window_content(capturer, title, (rect, outer), ppp);
+        // The picture is taken (or failed): the window goes back to the level the app gave it
+        ctx.send_viewport_cmd_to(
+            id,
+            eframe::egui::ViewportCommand::WindowLevel(level.unwrap_or(eframe::egui::WindowLevel::Normal)),
+        );
         // Each outcome: a picture, a refusal to pass on, or "this OS cannot" (then the crop below)
-        match own_window_content(capturer, title, (rect, outer), ppp) {
+        match content {
             Ok((w, h, rgba)) => return Some(shot_reply((w, h, &rgba), ppp, Some(outer), params)),
             Err(Some(message)) => return Some(Err(message)),
             Err(None) => {}
         }
     }
     // 2. Fallback for an OS without the call: crop a screen capture
-    // The level the app gave the window, to put it back after the shot
-    let level = ctx.viewport_for(id, |viewport| viewport.builder.window_level);
     // The shot is a crop of the screen, so any window on top of this one (an IDE, a terminal) would be in it:
     // float the window above the other apps' windows and give the OS time to restack. `Focus` would do the same but
     // also make the test app the active app, which takes the keyboard from the developer's own app (and the e2e build

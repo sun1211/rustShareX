@@ -1117,9 +1117,9 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a preset replaces the flags for this run save writes the file cancel writes nothing | F-PIPE-01 FS-06-02 | A preset replaces the flags for this run: Save writes the file; Cancel creates no task and writes nothing | pass | not run | not run | 2026-12-14 |
-| continue with a new file name saves under that name cancel saves nothing | F-PIPE-02 FS-06-02 | Continue with a new file name saves under that name; Cancel saves nothing | pass | not run | not run | 2026-12-14 |
-| copy puts the image on the clipboard only no file | F-PIPE-02 FS-06-02 | Copy puts the image on the clipboard only: no file | pass | not run | not run | 2026-12-14 |
+| a preset replaces the flags for this run save writes the file cancel writes nothing | F-PIPE-01 FS-06-02 | A preset replaces the flags for this run: Save writes the file; Cancel creates no task and writes nothing | pass | not run | not run | 2026-12-16 |
+| continue with a new file name saves under that name cancel saves nothing | F-PIPE-02 FS-06-02 | Continue with a new file name saves under that name; Cancel saves nothing | pass | not run | not run | 2026-12-16 |
+| copy puts the image on the clipboard only no file | F-PIPE-02 FS-06-02 | Copy puts the image on the clipboard only: no file | pass | not run | not run | 2026-12-16 |
 | overwrite keeps one file unique name makes a second a new name uses it cancel skips the save | F-PIPE-29 FS-06-05 | Ignored: ported and run in pipeline_dialogs.rs (the file-exists dialog); not repeated here | not run | not run | not run | |
 
 ## jobs  (Rust: apps/desktop/tests/e2e/jobs.rs · card R5-17 · $TS: apps/desktop/e2e/jobs.test.ts)
@@ -1295,10 +1295,10 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a notification opens the toast window which repaints until it closes | F-TASK-10, S-SHELL-08, S-COM-10 | `notifications.show` opens the toast viewport (the app stays busy while it counts down); closing it lets the app settle | pass | not run | not run | 2026-12-14 |
-| no pipeline dialog is open while no task waits | S-SHELL-12, F-PIPE-01, S-PIPE-01, S-PIPE-04 | An idle app has no dialog open and settles | pass | not run | not run | 2026-12-14 |
+| a notification opens the toast window which repaints until it closes | F-TASK-10, S-SHELL-08, S-COM-10 | `notifications.show` opens the toast viewport (the app stays busy while it counts down); closing it lets the app settle | pass | not run | not run | 2026-12-16 |
+| no pipeline dialog is open while no task waits | S-SHELL-12, F-PIPE-01, S-PIPE-01, S-PIPE-04 | An idle app has no dialog open and settles | pass | not run | not run | 2026-12-16 |
 | the toast window shows the title and the text of the notification | S-SHELL-08 | Ignored: the bridge records one tree for all immediate viewports | not run | not run | not run | |
-| a waiting quick task question opens the menu and continue answers it | S-SHELL-12, F-PIPE-01, FS-06-09 | A capture whose flags name the menu opens it with Continue, the presets and Cancel; nothing runs while it is open; Continue answers it and the configured flags run | pass | not run | not run | 2026-12-14 |
+| a waiting quick task question opens the menu and continue answers it | S-SHELL-12, F-PIPE-01, FS-06-09 | A capture whose flags name the menu opens it with Continue, the presets and Cancel; nothing runs while it is open; Continue answers it and the configured flags run | pass | not run | not run | 2026-12-16 |
 
 ## pipeline-flows  (Rust: apps/desktop/tests/e2e/pipeline_flows.rs · card R5-19 · $TS: apps/desktop/e2e/pipeline-flows.test.ts)
 

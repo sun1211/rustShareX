@@ -60,6 +60,8 @@ pub(crate) struct RowSpec<'a> {
     pub kind: RowKind,
     /// A group row: the label is a small uppercase caption centred between two rules (`.li.group`).
     pub rule: bool,
+    /// Focus alone does not highlight the row (an `autoFocus` button has no focus style); the pointer and the keyboard highlight still do.
+    pub quiet_focus: bool,
 }
 
 impl<'a> RowSpec<'a> {
@@ -81,6 +83,7 @@ impl<'a> RowSpec<'a> {
             weight: 400,
             kind: RowKind::Popup,
             rule: false,
+            quiet_focus: false,
         }
     }
 }
@@ -167,9 +170,9 @@ fn get_row_info(spec: &RowSpec<'_>) -> WidgetInfo {
     }
 }
 
-/// Whether the row is drawn highlighted: by the keyboard, the pointer or focus.
-fn is_highlighted(response: &Response, keyboard: bool) -> bool {
-    keyboard || response.hovered() || response.has_focus()
+/// Whether the row is drawn highlighted: by the keyboard, the pointer or focus (unless the row ignores focus).
+fn is_highlighted(response: &Response, spec: &RowSpec<'_>) -> bool {
+    spec.highlighted || response.hovered() || (response.has_focus() && !spec.quiet_focus)
 }
 
 /// Draws one row and returns its response.
@@ -179,7 +182,7 @@ pub(crate) fn row(ui: &mut Ui, theme: &Theme, spec: &RowSpec<'_>) -> Response {
     let (rect, response) = ui.allocate_exact_size(size, look::get_sense(spec.enabled));
     response.widget_info(|| get_row_info(spec));
     // The colours follow hover, selection and the enabled state
-    let colors = get_row_colors(theme, spec, is_highlighted(&response, spec.highlighted));
+    let colors = get_row_colors(theme, spec, is_highlighted(&response, spec));
     let layout = get_row_layout(rect, spec);
     // Texts, then marks and icon, then the stable id
     paint_row_text(
@@ -798,6 +801,8 @@ pub fn toolbar(
 pub enum MenuKind {
     /// A plain command.
     Normal,
+    /// The menu's default command (`.mi.bold`): bold, and it takes the focus while nothing else has it, without showing it.
+    Primary,
     /// A checkable command with its state.
     Check(bool),
     /// One of a radio set with its state.
@@ -843,7 +848,7 @@ fn is_entry_enabled(entry: &MenuEntry<'_>) -> bool {
 fn get_menu_row<'a>(item: &MenuItem<'a>, highlighted: bool, gutter: bool) -> RowSpec<'a> {
     // The role and the state published for each kind of item
     let (role, toggled, mark) = match item.kind {
-        MenuKind::Normal => (accesskit::Role::MenuItem, None, RowMark::None),
+        MenuKind::Normal | MenuKind::Primary => (accesskit::Role::MenuItem, None, RowMark::None),
         MenuKind::Check(on) => (accesskit::Role::MenuItemCheckBox, Some(on), RowMark::Check),
         MenuKind::Radio(on) => (accesskit::Role::MenuItemRadio, Some(on), RowMark::Dot),
     };
@@ -857,7 +862,16 @@ fn get_menu_row<'a>(item: &MenuItem<'a>, highlighted: bool, gutter: bool) -> Row
     spec.gutter = gutter;
     spec.kind = RowKind::Menu;
     spec.height = MENU_ROW_H;
+    // The default command is bold and its focus is not shown
+    spec.weight = get_menu_weight(item.kind);
+    spec.quiet_focus = item.kind == MenuKind::Primary;
     spec
+}
+
+/// The CSS weight of a menu label: 600 for the default command (`.mi.bold`), 400 otherwise.
+fn get_menu_weight(kind: MenuKind) -> u16 {
+    // Only the default command is bold
+    if kind == MenuKind::Primary { 600 } else { 400 }
 }
 
 /// Height of a menu row (`.menu .mi { height: 30px }`).
@@ -867,7 +881,7 @@ const MENU_ROW_H: f32 = 30.0;
 fn has_gutter(entries: &[MenuEntry<'_>]) -> bool {
     entries
         .iter()
-        .any(|e| matches!(e, MenuEntry::Item(i) if i.kind != MenuKind::Normal))
+        .any(|e| matches!(e, MenuEntry::Item(i) if matches!(i.kind, MenuKind::Check(_) | MenuKind::Radio(_))))
 }
 
 /// Draws a menu item row and publishes its shortcut to assistive technology.
@@ -879,6 +893,10 @@ fn menu_item_row(
     gutter: bool,
 ) -> Response {
     let response = row(ui, theme, &get_menu_row(item, highlighted, gutter));
+    // The default command takes the focus while nothing else has it
+    if item.kind == MenuKind::Primary && ui.memory(|m| m.focused().is_none()) {
+        response.request_focus();
+    }
     // Only commands that have a shortcut publish one
     if let Some(shortcut) = item.shortcut {
         a11y::set_shortcut(ui.ctx(), &response, shortcut);
@@ -897,13 +915,30 @@ fn menu_entry(
     // Dividers are plain lines, items are rows
     match entry {
         MenuEntry::Item(item) => Some(menu_item_row(ui, theme, item, highlighted, gutter)),
-        MenuEntry::Separator => render_menu_separator(ui),
+        MenuEntry::Separator => render_menu_separator(ui, theme),
     }
 }
 
-/// Draws a menu divider; it has no response.
-fn render_menu_separator(ui: &mut Ui) -> Option<Response> {
-    ui.separator();
+/// The height of a menu divider with its margin (`.menu .ms`: a 1 px line with 4 px above and 4 px below).
+const MENU_SEPARATOR_BOX: f32 = 9.0;
+/// The margin above (and below) the line of a menu divider.
+const MENU_SEPARATOR_MARGIN: f32 = 4.0;
+/// The space left and right of the line of a menu divider (`margin: 4px 6px`).
+const MENU_SEPARATOR_INSET: f32 = 6.0;
+
+/// Draws a menu divider: a 1 px line in the separator colour with the margins of `.menu .ms`; it has no response.
+fn render_menu_separator(ui: &mut Ui, theme: &Theme) -> Option<Response> {
+    // The box spans the menu's width; the line sits inside it, inset on both sides and 4 px below its top
+    let (area, _) = ui.allocate_exact_size(
+        Vec2::new(ui.available_width(), MENU_SEPARATOR_BOX),
+        Sense::hover(),
+    );
+    let top = area.top() + MENU_SEPARATOR_MARGIN;
+    let line = Rect::from_min_max(
+        Pos2::new(area.left() + MENU_SEPARATOR_INSET, top),
+        Pos2::new(area.right() - MENU_SEPARATOR_INSET, top + 1.0),
+    );
+    ui.painter().rect_filled(line, 0.0, theme.palette().separator);
     None
 }
 

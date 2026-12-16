@@ -30,8 +30,8 @@ use sx_ui_kit::theme::generated::H_MD;
 use sx_ui_kit::widgets::{
     BigButtonSpec, ButtonSpec, ButtonVariant, IconButtonSpec, ListItem, MenuEntry, MenuItem, MenuKind,
     RadioOption, SegmentSpec, TextFieldSpec, TextKind, ToggleKind, big_button, button, button_ex, card,
-    context_menu, field, icon_button_sized, list_box, radio_group_sized, segmented_tabs, separator,
-    text_field, text_field_mono, toggle,
+    context_menu, field, icon_button_sized, list_box, menu_card, menu_list, radio_group_sized,
+    segmented_tabs, text_field, text_field_mono, toggle,
 };
 
 /// What a frame of any dialog reads.
@@ -107,68 +107,135 @@ fn flag_text(draw: &Draw<'_>, prefix: &str, flag: &str) -> String {
 
 // ---------------------------------------------------------------- quick task menu (S-SHELL-12)
 
-/// Draws the quick task menu: Continue, one button per preset (a rule for a separator) and Cancel.
-pub fn show_quick_task(ui: &mut Ui, draw: &Draw<'_>, presets: &[QuickPreset]) -> Option<Answer> {
-    // Escape cancels, then Continue, one row per preset and Cancel; the first answer wins
-    let escape = escape_answer(ui);
-    let mut answers = vec![escape];
-    answers.push(render_quick_continue(ui, draw));
-    answers.extend(
-        presets
-            .iter()
-            .enumerate()
-            .map(|(i, p)| render_quick_row(ui, draw, i, p)),
-    );
-    ui.add_space(8.0);
-    answers.push(render_answer_button(
-        ui,
-        draw,
-        &wid("quick", &["cancel"]),
-        &draw.i18n.tr("pipe.quick.cancel"),
-        false,
-        true,
+/// The least width of the menu card (`.sx-quick-menu { min-width: 260px }`).
+const QUICK_MIN_WIDTH: f32 = 260.0;
+/// What a row adds to its label: 10 px of padding on each side, plus the card's 1 px border and 4 px padding on each side.
+const QUICK_ROW_EXTRA: f32 = 20.0 + 10.0;
+
+/// One entry of the quick task menu: a row that answers when pressed, or a divider.
+enum QuickEntry {
+    /// A row with its id, text, glyph, kind and the answer it gives.
+    Row(String, String, Option<Icon>, MenuKind, Answer),
+    /// A divider line.
+    Rule,
+}
+
+/// The entries of the menu in order: Continue, a divider, the presets (a separator preset is a divider), a divider and Cancel.
+fn get_quick_entries(draw: &Draw<'_>, presets: &[QuickPreset]) -> Vec<QuickEntry> {
+    let humanize = |flag: &str| flag_text(draw, "capture", flag);
+    let mut entries = vec![
+        QuickEntry::Row(
+            wid("quick", &["continue"]),
+            draw.i18n.tr("pipe.quick.continue"),
+            Some(Icon::Play),
+            MenuKind::Primary,
+            Answer::QuickContinue,
+        ),
+        QuickEntry::Rule,
+    ];
+    // Each preset is a row, or a divider when it has no after-capture tasks
+    entries.extend(presets.iter().enumerate().map(|(i, preset)| {
+        // A separator preset is a divider and answers nothing
+        if is_separator_preset(preset) {
+            return QuickEntry::Rule;
+        }
+        QuickEntry::Row(
+            wid("quick", &["preset", &i.to_string()]),
+            quick_task_label(preset, &humanize),
+            None,
+            MenuKind::Normal,
+            Answer::QuickPreset(i),
+        )
+    }));
+    entries.push(QuickEntry::Rule);
+    entries.push(QuickEntry::Row(
+        wid("quick", &["cancel"]),
+        draw.i18n.tr("pipe.quick.cancel"),
+        Some(Icon::X),
+        MenuKind::Normal,
         Answer::Cancel,
     ));
-    first_answer(answers)
+    entries
 }
 
-/// The Continue button; it holds the focus while nothing else does.
-fn render_quick_continue(ui: &mut Ui, draw: &Draw<'_>) -> Option<Answer> {
-    let id = wid("quick", &["continue"]);
-    let r = button(
-        ui,
-        draw.theme,
-        &id,
-        &draw.i18n.tr("pipe.quick.continue"),
-        ButtonVariant::Default,
-        true,
-        true,
-    );
-    focus_if_idle(&r);
-    r.clicked().then_some(Answer::QuickContinue)
+/// The kit menu entries for `entries`: a row is an item with its id and kind, a divider is a separator.
+fn get_quick_menu(entries: &[QuickEntry]) -> Vec<MenuEntry<'_>> {
+    entries
+        .iter()
+        // One kit entry per quick entry
+        .map(|entry| match entry {
+            QuickEntry::Row(id, label, icon, kind, _) => MenuEntry::Item(MenuItem {
+                id,
+                label,
+                icon: *icon,
+                shortcut: None,
+                kind: *kind,
+                enabled: true,
+            }),
+            QuickEntry::Rule => MenuEntry::Separator,
+        })
+        .collect()
 }
 
-/// One preset: a button, or a rule for a separator.
-fn render_quick_row(ui: &mut Ui, draw: &Draw<'_>, index: usize, preset: &QuickPreset) -> Option<Answer> {
-    // A separator preset is a divider and answers nothing
-    if is_separator_preset(preset) {
-        return render_quick_rule(ui, draw, index);
+/// The answer of the entry at `index`: a row gives its answer, a divider gives none.
+fn get_quick_answer(entries: &[QuickEntry], index: usize) -> Option<Answer> {
+    // Only a row answers
+    if let Some(QuickEntry::Row(.., answer)) = entries.get(index) {
+        Some(answer.clone())
+    } else {
+        None
     }
-    let humanize = |flag: &str| flag_text(draw, "capture", flag);
-    let label = quick_task_label(preset, &humanize);
-    let id = wid("quick", &["preset", &index.to_string()]);
-    render_answer_button(ui, draw, &id, &label, false, true, Answer::QuickPreset(index))
 }
 
-/// The divider of a separator preset.
-fn render_quick_rule(ui: &mut Ui, draw: &Draw<'_>, index: usize) -> Option<Answer> {
-    separator(
-        ui,
-        draw.theme,
-        &wid("quick", &["rule", &index.to_string()]),
-        false,
-    );
-    None
+/// The width of the card: the least width, or what the longest row needs, at most the window.
+fn get_quick_width(ui: &Ui, entries: &[QuickEntry]) -> f32 {
+    let widest = entries
+        .iter()
+        // Each entry's width: a row needs its text, and room for the glyph when it has one; a divider needs none
+        .map(|entry| match entry {
+            QuickEntry::Row(_, label, icon, _, _) => {
+                let text = ui.painter().layout_no_wrap(
+                    label.clone(),
+                    sx_ui_kit::fonts::font(13.0, 600),
+                    egui::Color32::PLACEHOLDER,
+                );
+                // The glyph and its gap are 26 px
+                text.size().x + if icon.is_some() { 26.0 } else { 0.0 }
+            }
+            QuickEntry::Rule => 0.0,
+        })
+        .fold(0.0, f32::max);
+    (widest + QUICK_ROW_EXTRA)
+        .max(QUICK_MIN_WIDTH)
+        .min(ui.available_width())
+}
+
+/// Asks the window to be as high as the card (the old window is as high as its menu): only when it is not already.
+fn render_fit_height(ui: &Ui, height: f32) {
+    let ctx = ui.ctx();
+    let size = ctx.content_rect().size();
+    // A window of another height is resized, one that fits is left alone
+    if (size.y - height).abs() > 0.5 {
+        ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(Vec2::new(size.x, height)));
+        // The card is drawn again once the window has its new size
+        ctx.request_repaint();
+    }
+}
+
+/// Draws the quick task menu: Continue, a row per preset (a divider for a separator) and Cancel, in a menu card.
+pub fn show_quick_task(ui: &mut Ui, draw: &Draw<'_>, presets: &[QuickPreset]) -> Option<Answer> {
+    // Escape cancels; then the card's rows, the first answer wins
+    let escape = escape_answer(ui);
+    let entries = get_quick_entries(draw, presets);
+    let menu = get_quick_menu(&entries);
+    let width = get_quick_width(ui, &entries);
+    let card = menu_card(ui, draw.theme, width, |ui| {
+        menu_list(ui, draw.theme, &wid("quick", &["menu"]), &menu)
+    });
+    render_fit_height(ui, card.response.rect.height());
+    // The picked entry's answer, when it is a row
+    let picked = card.inner.and_then(|i| get_quick_answer(&entries, i));
+    first_answer(vec![escape, picked])
 }
 
 // ---------------------------------------------------------------- preview
