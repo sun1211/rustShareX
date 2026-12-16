@@ -2173,10 +2173,10 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the navigation opens the hotkey settings window | S-SET-03, F-UI-19, F-HK-01 | window opens with the Add and Reset buttons | pass | not run | not run | 2026-12-14 |
-| adding a hotkey lists a new row | S-SET-03, F-UI-19, F-HK-01 | Add draws the new row's job button | pass | not run | not run | 2026-12-14 |
-| the navigation opens the task settings window | S-SET-02, F-UI-19, F-WF-04 | window opens with the page tree and its search box | pass | not run | not run | 2026-12-14 |
-| the action editor saves a program after approval | S-SET-02a, F-UI-19, F-ACT-01 | empty save keeps the editor open; valid save asks for approval (RF-24); ApplicationConfig.json holds the program | pass | not run | not run | 2026-12-14 |
+| the navigation opens the hotkey settings window | S-SET-03, F-UI-19, F-HK-01 | window opens with the Add and Reset buttons | pass | not run | not run | 2026-12-16 |
+| adding a hotkey lists a new row | S-SET-03, F-UI-19, F-HK-01 | Add draws the new row's job button | pass | not run | not run | 2026-12-16 |
+| the navigation opens the task settings window | S-SET-02, F-UI-19, F-WF-04 | window opens with the page tree and its search box | pass | not run | not run | 2026-12-16 |
+| the action editor saves a program after approval | S-SET-02a, F-UI-19, F-ACT-01 | empty save keeps the editor open; valid save asks for approval (RF-24); ApplicationConfig.json holds the program | pass | not run | not run | 2026-12-16 |
 
 ## editor-start  (Rust: apps/desktop/tests/e2e/editor_start.rs · card R6-04 · Rust-only: the $TS start cases live in editor-start-and-dialogs)
 

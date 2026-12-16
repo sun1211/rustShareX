@@ -100,13 +100,19 @@ fn window(mode: Mode, page: &str, size: Vec2) -> Harness<'static, Rig> {
             show_task(ui, &draw, &mut rig.state);
             // The top left of the area the window draws in
             rig.origin = ui.max_rect().min;
-            // The shapes are handed over at the end of the pass, so read them before the frame ends
-            let layer = ui.layer_id();
+            // The shapes are handed over at the end of the pass, so read them before the frame ends; an overlay card is a layer of its own,
+            // so the shapes of every layer are read, the window's own first
+            let layers: Vec<egui::LayerId> = ui.ctx().memory(|m| m.layer_ids().collect());
             let mut shapes = Vec::new();
             ui.ctx().graphics(|g| {
-                // The window's widgets are all in the root layer
-                if let Some(list) = g.get(layer) {
-                    list.all_entries().for_each(|e| flatten(&e.shape, &mut shapes));
+                // The window's own layer first, then the others (an open overlay)
+                for layer in std::iter::once(ui.layer_id())
+                    .chain(layers.iter().copied().filter(|l| *l != ui.layer_id()))
+                {
+                    // A layer without shapes adds nothing
+                    if let Some(list) = g.get(layer) {
+                        list.all_entries().for_each(|e| flatten(&e.shape, &mut shapes));
+                    }
                 }
             });
             rig.shapes = shapes;
@@ -1161,5 +1167,208 @@ fn a_colour_with_alpha_is_one_row_with_a_72_px_alpha_spinner() {
         (ripple.width() - 110.0).abs() <= 1.0,
         "the ripple spinner is {} px wide",
         ripple.width()
+    );
+}
+
+/// Covers: [UI-S-04-33] Task settings, *Add action* overlay (old picture `s-set-02a`, `$TS editors.tsx` `ProgramForm`; measured on the 520 x 590 picture): every box
+/// has its label above it (box top 15 px under the label's middle), the boxes fill the card from 22 px inside its left edge to 22 px inside its right
+/// edge (476 px), consecutive boxes are 72 px apart, and the *Arguments* box has the hint "Right-click to insert an input or output file token.
+/// $input, $output" 6 px under it, which makes the next box 94 px (not 72) below the Arguments box.
+#[test]
+fn the_add_action_overlay_has_labels_above_full_width_boxes_and_the_arguments_hint() {
+    let mut h = window(Mode::Default, "t-actions", Vec2::new(950.0, 900.0));
+    // 1. The Add button opens the overlay
+    h.get_by(|n| n.author_id() == Some("s-program-add")).click();
+    h.run();
+    h.run();
+    let origin = h.state().origin;
+    let card = rect_of(&h, "s-sset02a").translate(-origin.to_vec2());
+    let boxes: Vec<(&str, &str)> = vec![
+        ("name", "Name"),
+        ("path", "File path"),
+        ("args", "Arguments"),
+        (
+            "output",
+            "Output file name extension (empty uses the same file name)",
+        ),
+        ("extensions", "Extension filter (example: jpg png mp4)"),
+    ];
+    let mut tops = Vec::new();
+    // 2. One box after the other: its frame, and its label above
+    for (name, label) in &boxes {
+        let frame = frame_of(&h, &make_id(&["program", name]));
+        assert!(
+            (frame.left() - (card.left() + 22.0)).abs() <= 1.0,
+            "{name}: box {frame:?} in card {card:?}"
+        );
+        assert!(
+            (frame.right() - (card.right() - 22.0)).abs() <= 1.0,
+            "{name}: box {frame:?} in card {card:?}"
+        );
+        let (at, middle) = text_at(&h, label, 0.0).unwrap_or_else(|| panic!("no label {label:?}"));
+        assert!(
+            (at.x - frame.left()).abs() <= 1.0,
+            "{label:?} at {at:?} against {frame:?}"
+        );
+        assert!(
+            (frame.top() - middle - 15.0).abs() <= 1.0,
+            "{label:?}: box top {} under middle {middle}",
+            frame.top()
+        );
+        tops.push(frame.top());
+    }
+    // 3. Name, File path and Arguments are 72 px apart; the hint under Arguments adds 22 px before the next box
+    assert!(
+        (tops[1] - tops[0] - 72.0).abs() <= 1.0 && (tops[2] - tops[1] - 72.0).abs() <= 1.0,
+        "tops {tops:?}"
+    );
+    assert!(
+        (tops[3] - tops[2] - 94.0).abs() <= 1.0,
+        "the hint does not take 22 px: tops {tops:?}"
+    );
+    let hint = "Right-click to insert an input or output file token. $input, $output";
+    let (_, hint_middle) = text_at(&h, hint, 0.0).expect("no hint under the Arguments box");
+    let args = frame_of(&h, &make_id(&["program", "args"]));
+    assert!(
+        (hint_middle - args.bottom() - 14.0).abs() <= 1.5,
+        "hint middle {hint_middle} under {args:?}"
+    );
+}
+
+/// Covers: [UI-S-04-35] Task settings, *Notification buttons* overlay (old picture `s-set-02c`, 520 x 366, `$TS editors.tsx` `NotificationButtonsList`): the
+/// rows carry the `$TS` words (Copy image, Edit image, Pin to screen, Upload), the list is 478 px wide and 149 high (4 rows 35 px apart) at 21 px from the
+/// card's left edge, the toolbar sits 8 px under it with *Add…* 90 px, *Remove* 103 px and two 34 px square arrow buttons 8 px apart, there is no
+/// text under the list (the subtitle says it already) and the subtitle wraps into two lines (card 366 high).
+#[test]
+fn the_notification_buttons_overlay_has_the_old_words_list_and_toolbar() {
+    let mut h = window(Mode::Default, "t-general-notifications", Vec2::new(950.0, 900.0));
+    // 1. Configure opens the overlay
+    h.get_by(|n| n.author_id() == Some("s-toast-buttons-configure"))
+        .click();
+    h.run();
+    h.run();
+    let origin = h.state().origin;
+    let card = rect_of(&h, "s-sset02c").translate(-origin.to_vec2());
+    // 2. The card is two subtitle lines tall: 366 in the picture
+    assert!((card.height() - 366.0).abs() <= 1.5, "card {card:?}");
+    // 3. The words of the rows
+    for (i, word) in ["Copy image", "Edit image", "Pin to screen", "Upload"]
+        .iter()
+        .enumerate()
+    {
+        let row = frame_text(&h, &make_id(&["toast", "button", &i.to_string()]));
+        assert_eq!(row, *word, "row {i}");
+    }
+    // 4. The list box
+    let list = rect_of(&h, "s-toast-buttons-list").translate(-origin.to_vec2());
+    assert!(
+        (list.left() - (card.left() + 21.0)).abs() <= 1.0 && (list.width() - 478.0).abs() <= 1.5,
+        "list {list:?} card {card:?}"
+    );
+    assert!((list.height() - 149.0).abs() <= 2.0, "list {list:?}");
+    // 5. The toolbar: 8 px under the list, 34 px high, the buttons 8 px apart
+    let sizes = [("add", 90.0), ("remove", 103.0), ("up", 34.0), ("down", 34.0)];
+    let mut left = list.left();
+    // Each button starts where the previous ended plus the gap
+    for (name, width) in sizes {
+        let b = rect_of(&h, &make_id(&["toast-buttons", name])).translate(-origin.to_vec2());
+        assert!(
+            (b.top() - list.bottom() - 8.0).abs() <= 1.5 && (b.height() - 34.0).abs() <= 1.0,
+            "{name}: {b:?} under {list:?}"
+        );
+        assert!(
+            (b.left() - left).abs() <= 1.5 && (b.width() - width).abs() <= 2.0,
+            "{name}: {b:?}, expected left {left} width {width}"
+        );
+        left = b.right() + 8.0;
+    }
+    // 6. The words of the two move buttons are not drawn
+    assert!(
+        text_at(&h, "Move up", 0.0).is_none() && text_at(&h, "Move down", 0.0).is_none(),
+        "the move buttons carry text"
+    );
+    // 7. The subtitle is not repeated under the list
+    let subtitle = "Choose the actions shown at the bottom of after-capture notifications.";
+    assert_eq!(
+        h.query_all_by_label(subtitle).count(),
+        1,
+        "the subtitle is drawn twice"
+    );
+}
+
+/// The painted text of the node `id` (a list row).
+fn frame_text(h: &Harness<'_, Rig>, id: &str) -> String {
+    h.get_by(|n| n.author_id() == Some(id))
+        .accesskit_node()
+        .label()
+        .unwrap_or_default()
+}
+
+/// Covers: [UI-S-04-36] Task settings, *Customize Toolbar* overlay (old picture `s-set-02d`, 760 x 538, `$TS toolbar-customization.tsx`): the list is an inset box
+/// 340 px high from 122 px under the card's top, rows 35 px apart; a row has the accent icon at 37, the name at 65, the 100 x 28 hotkey box at 226, then 28 px
+/// ghost arrow buttons (up, down, begin group) 12 px apart and the 34 px switch whose label is not drawn (the picture has no *Show / Hide* text).
+#[test]
+fn the_customize_toolbar_overlay_has_the_old_list_rows_and_no_switch_text() {
+    let mut h = window(Mode::Default, "t-tools-image-editor", Vec2::new(950.0, 900.0));
+    // 1. Customize toolbar opens the overlay
+    h.get_by(|n| n.author_id() == Some("s-control-ttoolbaritems"))
+        .click();
+    h.run();
+    h.run();
+    // The pointer that pressed the button leaves, so that no box is drawn under it
+    h.hover_at(egui::Pos2::new(2.0, 2.0));
+    h.run();
+    let origin = h.state().origin;
+    let card = rect_of(&h, "s-ed-08").translate(-origin.to_vec2());
+    assert!(
+        (card.width() - 760.0).abs() <= 1.0 && (card.height() - 538.0).abs() <= 2.0,
+        "card {card:?}"
+    );
+    // 2. The rows: the first two, their hotkey boxes and what follows on the same line
+    let at = |id: &str| rect_of(&h, id).translate(-origin.to_vec2());
+    let frame = |id: &str| frame_of(&h, id);
+    let (first, second) = (frame("tbc-hotkey-File"), frame("tbc-hotkey-Select"));
+    assert!(
+        (first.left() - (card.left() + 226.0)).abs() <= 1.5,
+        "hotkey {first:?} card {card:?}"
+    );
+    assert!(
+        (first.width() - 100.0).abs() <= 1.0 && (first.height() - 28.0).abs() <= 1.0,
+        "hotkey {first:?}"
+    );
+    assert!(
+        (first.top() - (card.top() + 130.0)).abs() <= 1.5,
+        "first row {first:?} card {card:?}"
+    );
+    assert!(
+        (second.top() - first.top() - 35.0).abs() <= 1.0,
+        "row pitch {first:?} {second:?}"
+    );
+    // 3. The three arrow buttons are 28 px squares 12 px apart; the switch follows 12 px after the last
+    let (up, down, group) = (at("tbc-up-Select"), at("tbc-down-Select"), at("tbc-group-Select"));
+    // Every one of the three is a 28 px square
+    for (name, b) in [("up", up), ("down", down), ("group", group)] {
+        assert!(
+            (b.width() - 28.0).abs() <= 1.0 && (b.height() - 28.0).abs() <= 1.0,
+            "{name} {b:?}"
+        );
+    }
+    assert!(
+        (down.left() - up.right() - 12.0).abs() <= 1.5 && (group.left() - down.right() - 12.0).abs() <= 1.5,
+        "{up:?} {down:?} {group:?}"
+    );
+    let switch = at("tbc-visible-Select");
+    assert!(
+        (switch.left() - group.right() - 12.0).abs() <= 1.5 && (switch.width() - 34.0).abs() <= 1.0,
+        "switch {switch:?} after {group:?}"
+    );
+    assert!(
+        (switch.left() - (card.left() + 675.0)).abs() <= 1.5,
+        "switch {switch:?} card {card:?}"
+    );
+    // 4. The switch carries no text
+    assert!(
+        text_at(&h, "Show / Hide", 0.0).is_none(),
+        "the switch draws its label"
     );
 }

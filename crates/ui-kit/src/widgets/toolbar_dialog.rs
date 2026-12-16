@@ -6,12 +6,30 @@
 
 use super::{
     ButtonSpec, ButtonVariant, IconButtonSpec, OverlayCardSpec, TileTone, ToggleKind, button, button_ex,
-    icon_button, overlay_card, toggle,
+    classic_scroll_area, icon_button_sized, key_box, overlay_card, toggle_unlabelled,
 };
 use crate::icons::Icon;
 use crate::theme::Theme;
-use crate::theme::generated::H_SM;
-use egui::{Align, Color32, Context, Event, Key, Layout, Modifiers, RichText, Ui};
+use crate::theme::generated::{H_MD, H_SM, ICON_MD, RADIUS_SM};
+use egui::{
+    Align, Color32, Context, Event, Frame, Key, Layout, Margin, Modifiers, Rect, RichText, Sense, Stroke, Ui,
+    UiBuilder, Vec2,
+};
+
+/// The height the list of rows grows to before it scrolls (`style="maxHeight: 340"`), borders included.
+const LIST_MAX_HEIGHT: f32 = 340.0;
+/// The space between the blocks of the body (`.v.g12`) and between the parts of a row (`.li { gap: 12px }`).
+const GAP: f32 = 12.0;
+/// The padding of the list (`.list`) and of a row at its sides (`.li { padding: 6px 10px }`).
+const LIST_PAD: i8 = 4;
+/// The space a row keeps before its first and after its last part.
+const ROW_PAD: f32 = 10.0;
+/// The height of a row (`.li { min-height: 34px }`) and the space between two rows (`.list { gap: 1px }`).
+const ROW_HEIGHT: f32 = H_MD;
+/// The width of the name column (`style="width: 150px"`).
+const NAME_WIDTH: f32 = 150.0;
+/// The side of the small icon buttons of a row (`IconButton size="sm"`).
+const ROW_BUTTON: f32 = H_SM;
 
 /// One item row of the dialog.
 #[derive(Debug, Clone, Copy)]
@@ -212,16 +230,35 @@ pub fn toolbar_dialog(
     out
 }
 
-/// The hint with Reset, the rows and the error.
+/// The hint with Reset, the rows and the error, 12 px apart (`.v.g12`).
 fn render_body(ui: &mut Ui, theme: &Theme, spec: &ToolbarDialogSpec<'_>, out: &mut Vec<ToolbarDialogAction>) {
+    ui.spacing_mut().item_spacing.y = GAP;
     render_hint_row(ui, theme, spec, out);
-    egui::ScrollArea::vertical().max_height(340.0).show(ui, |ui| {
-        // One row per item
-        for (index, row) in spec.rows.iter().enumerate() {
-            render_row(ui, theme, spec.labels, (index, row), out);
-        }
-    });
+    render_list(ui, theme, spec, out);
     render_error(ui, spec.error);
+}
+
+/// The rows in an inset list box that is at most 340 px high and scrolls under the classic bar (`.list` with `overflow: auto`).
+fn render_list(ui: &mut Ui, theme: &Theme, spec: &ToolbarDialogSpec<'_>, out: &mut Vec<ToolbarDialogAction>) {
+    let p = theme.palette();
+    Frame::new()
+        .fill(p.bg_inset)
+        .stroke(Stroke::new(1.0, p.border))
+        .corner_radius(RADIUS_SM)
+        .show(ui, |ui| {
+            // The box spans the body; its two borders come off the height it may grow to
+            ui.set_width(ui.available_width());
+            classic_scroll_area(ui, theme, LIST_MAX_HEIGHT - 2.0, |ui| {
+                // The padding is part of the scrolled content, so the bar sits at the box's edge
+                Frame::new().inner_margin(Margin::same(LIST_PAD)).show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = 1.0;
+                    // One row per item
+                    for (index, row) in spec.rows.iter().enumerate() {
+                        render_row(ui, theme, spec.labels, (index, row), out);
+                    }
+                });
+            });
+        });
 }
 
 /// The muted hint at the left and the small Reset button at the right (`.h.between`).
@@ -231,28 +268,33 @@ fn render_hint_row(
     spec: &ToolbarDialogSpec<'_>,
     out: &mut Vec<ToolbarDialogAction>,
 ) {
-    ui.horizontal(|ui| {
-        ui.label(
-            RichText::new(&spec.labels.hint)
-                .small()
-                .color(theme.palette().text_secondary),
-        );
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            // Reset restores the default items
-            let reset = ButtonSpec {
-                id: "tbc-reset",
-                label: &spec.labels.reset,
-                icon: Some(Icon::RotateCcw),
-                hint: None,
-                variant: ButtonVariant::Default,
-                active: false,
-                enabled: true,
-                height: H_SM,
-            };
-            // A press on Reset reports it
-            if button_ex(ui, theme, &reset).clicked() {
-                out.push(ToolbarDialogAction::Reset);
-            }
+    // The row is as high as the small Reset button (`.h.between` centres the hint on it); the row takes its height from the spacing when
+    // it starts, so the spacing is set before it
+    ui.scope(|ui| {
+        ui.spacing_mut().interact_size.y = H_SM;
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new(&spec.labels.hint)
+                    .small()
+                    .color(theme.palette().text_secondary),
+            );
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                // Reset restores the default items
+                let reset = ButtonSpec {
+                    id: "tbc-reset",
+                    label: &spec.labels.reset,
+                    icon: Some(Icon::RotateCcw),
+                    hint: None,
+                    variant: ButtonVariant::Default,
+                    active: false,
+                    enabled: true,
+                    height: H_SM,
+                };
+                // A press on Reset reports it
+                if button_ex(ui, theme, &reset).clicked() {
+                    out.push(ToolbarDialogAction::Reset);
+                }
+            });
         });
     });
 }
@@ -299,7 +341,8 @@ fn render_footer(ui: &mut Ui, theme: &Theme, spec: &ToolbarDialogSpec<'_>) -> Ve
     out
 }
 
-/// One item row: icon, name, hotkey box, move buttons, group and visibility.
+/// One item row, 34 px high with 12 px between its parts: the accent icon, the name, the hotkey box, then at the right edge the move buttons, the
+/// group button and the switch (`.li` of `toolbar-customization.tsx`).
 fn render_row(
     ui: &mut Ui,
     theme: &Theme,
@@ -307,16 +350,48 @@ fn render_row(
     (index, row): (usize, &ToolbarRow<'_>),
     out: &mut Vec<ToolbarDialogAction>,
 ) {
-    // Steps of `render_row`, in order
-    ui.horizontal(|ui| {
-        crate::icons::show(ui, get_icon(row.icon), 16.0, theme.palette().text);
-        ui.label(row.name);
-        render_hotkey_box(ui, theme, row, out);
-        render_move_button(ui, theme, labels, (index, -1), row, out);
-        render_move_button(ui, theme, labels, (index, 1), row, out);
-        render_group_button(ui, theme, labels, row, out);
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ROW_HEIGHT), Sense::hover());
+    // The parts are laid out in a child ui on the row's rectangle, centred on its middle line
+    let inner = Rect::from_min_max(
+        rect.min + Vec2::new(ROW_PAD, 0.0),
+        rect.max - Vec2::new(ROW_PAD, 0.0),
+    );
+    let mut child = ui.new_child(
+        UiBuilder::new()
+            .max_rect(inner)
+            .layout(Layout::left_to_right(Align::Center)),
+    );
+    child.spacing_mut().item_spacing.x = GAP;
+    crate::icons::show(&mut child, get_icon(row.icon), ICON_MD, theme.accent.start);
+    render_name(&mut child, theme, row.name);
+    render_hotkey_box(&mut child, theme, row, out);
+    // The rest sits at the right edge, the last part first
+    child.with_layout(Layout::right_to_left(Align::Center), |ui| {
+        ui.spacing_mut().item_spacing.x = GAP;
         render_visible_switch(ui, theme, labels, row, out);
+        render_group_button(ui, theme, labels, row, out);
+        render_move_button(ui, theme, labels, (index, 1), row, out);
+        render_move_button(ui, theme, labels, (index, -1), row, out);
     });
+}
+
+/// The name of an item in the 150 px column (`.medium`: 13 px, weight 500).
+fn render_name(ui: &mut Ui, theme: &Theme, name: &str) {
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(NAME_WIDTH, ROW_HEIGHT), Sense::hover());
+    // A child ui keeps the label at the column's left edge, on its middle line
+    let mut child = ui.new_child(
+        UiBuilder::new()
+            .max_rect(rect)
+            .layout(Layout::left_to_right(Align::Center)),
+    );
+    child.add(
+        egui::Label::new(
+            RichText::new(name)
+                .font(crate::fonts::font(13.0, 500))
+                .color(theme.palette().text),
+        )
+        .truncate(),
+    );
 }
 
 /// The key press a focused hotkey box takes: web-style code and modifiers.
@@ -339,19 +414,12 @@ fn take_key_press(ui: &Ui, focused: bool) -> Option<(String, Modifiers)> {
     })
 }
 
-/// The hotkey box: a button that records the next key press while focused.
+/// The hotkey box: a read-only box that records the next key press while it has the focus.
 fn render_hotkey_box(ui: &mut Ui, theme: &Theme, row: &ToolbarRow<'_>, out: &mut Vec<ToolbarDialogAction>) {
-    let shown = Some(row.hotkey).filter(|h| !h.is_empty()).unwrap_or("—");
     let id = format!("tbc-hotkey-{}", row.id);
-    let response = button(
-        ui,
-        theme,
-        &id,
-        shown,
-        ButtonVariant::Default,
-        false,
-        row.hotkey_editable,
-    );
+    // The accessible name is what the box shows: the hotkey, or the dash of an empty one
+    let shown = Some(row.hotkey).filter(|h| !h.is_empty()).unwrap_or("—");
+    let response = key_box(ui, theme, (&id, shown), (row.hotkey, "—"), row.hotkey_editable);
     // A key pressed while the box has the focus is recorded
     if let Some((code, m)) = take_key_press(ui, response.has_focus()) {
         out.push(key_action(row.id, code, m));
@@ -373,12 +441,12 @@ fn render_move_button(
         icon,
         label: &labels.move_item,
         shortcut: None,
-        variant: ButtonVariant::Toolbar,
+        variant: ButtonVariant::Ghost,
         active: false,
         enabled: up,
     };
     // A click moves the item by the step
-    if icon_button(ui, theme, &spec).clicked() {
+    if icon_button_sized(ui, theme, &spec, ROW_BUTTON).clicked() {
         out.push(ToolbarDialogAction::Move(at.0, at.1));
     }
 }
@@ -406,17 +474,17 @@ fn render_group_button(
         icon: Icon::ArrowRightFromLine,
         label: &labels.begin_group,
         shortcut: None,
-        variant: ButtonVariant::Toolbar,
+        variant: ButtonVariant::Ghost,
         active: row.group,
         enabled: true,
     };
     // A click flips the group start
-    if icon_button(ui, theme, &spec).clicked() {
+    if icon_button_sized(ui, theme, &spec, ROW_BUTTON).clicked() {
         out.push(ToolbarDialogAction::Group(row.id.to_owned()));
     }
 }
 
-/// The show/hide switch.
+/// The show/hide switch; its label is its accessible name only (the picture has no text next to it).
 fn render_visible_switch(
     ui: &mut Ui,
     theme: &Theme,
@@ -426,13 +494,11 @@ fn render_visible_switch(
 ) {
     let mut on = row.visible;
     let id = format!("tbc-visible-{}", row.id);
-    toggle(
+    toggle_unlabelled(
         ui,
         theme,
-        &id,
-        &labels.show_hide,
-        &mut on,
-        ToggleKind::Switch,
+        (&id, &labels.show_hide),
+        (&mut on, ToggleKind::Switch),
         row.visible_editable,
     );
     // A flip reports the item

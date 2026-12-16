@@ -145,5 +145,7 @@ pub(crate) fn apply(ctx: &egui::Context, theme: &Theme) {
         style.spacing.item_spacing = Vec2::splat(generated::SPACE_8);
         style.spacing.button_padding = Vec2::new(generated::SPACE_12, generated::SPACE_6);
         style.spacing.interact_size = Vec2::new(generated::H_MD, generated::H_MD);
+        // The old windows are Chromium's: a scrolled list cuts a row at its edge without fading it (egui fades the edge by default)
+        style.spacing.scroll.fade.strength = 0.0;
     });
 }

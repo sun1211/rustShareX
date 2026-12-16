@@ -449,3 +449,73 @@ fn the_card_node_has_the_rectangle_of_the_card() {
     );
     assert!(card.y1 - card.y0 > 68.0, "the card is {} high", card.y1 - card.y0);
 }
+
+/// Covers: [UI-S-04-34] a head's subtitle wraps (`.dlg-head .s` is a block in a flex column, the old *Notification buttons* card of picture
+/// `s-set-02c`): a 520 px card with the 71-character subtitle takes two 18 px lines, so the head is 18 px taller (86 instead of 68), the tile and the
+/// close button stay centred on the head's text, and the text column ends 14 px before the close button (the flex gap): 520 - 1 - 20 - 34 - 14 = 451.
+#[test]
+fn a_long_subtitle_wraps_and_the_head_grows_with_it() {
+    use sx_ui_kit::widgets::{OverlayCardSpec, TileTone, overlay_card};
+    const LONG: &str = "Choose the actions shown at the bottom of after-capture notifications.";
+    let mut harness = Harness::builder()
+        .with_size(Vec2::new(800.0, 600.0))
+        .build_ui(move |ui| {
+            let theme = Theme::new(Mode::Dark, Accent::default_accent());
+            theme.apply(ui.ctx());
+            icons::install(ui.ctx());
+            let spec = OverlayCardSpec {
+                id: "s-wrap",
+                title: "Notification buttons",
+                width: 520.0,
+                icon: icons::Icon::Bell,
+                tone: TileTone::Accent,
+                subtitle: Some(LONG),
+                head: true,
+                close_id: Some("s-wrap-close"),
+                close_label: "Close",
+                dismissable: true,
+                role: egui::accesskit::Role::Dialog,
+                child_focus: false,
+            };
+            overlay_card(ui.ctx(), &theme, &spec, |ui, _| ui.label("Body"), |_, _| ());
+        });
+    harness.run();
+    harness.run();
+    // 1. The subtitle is cut into two lines: its label is two lines high and ends before the close button
+    let subtitle = harness
+        .get_by_role_and_label(egui::accesskit::Role::Label, LONG)
+        .accesskit_node()
+        .bounding_box()
+        .unwrap();
+    assert!(
+        (subtitle.y1 - subtitle.y0 - 36.0).abs() < 1.0,
+        "the subtitle is {} high",
+        subtitle.y1 - subtitle.y0
+    );
+    let card = bounds_of(&harness, "s-wrap");
+    assert!(
+        subtitle.x1 as f32 <= card.left() + 451.0 + 0.5,
+        "the text column reaches {}, card {card:?}",
+        subtitle.x1
+    );
+    // 2. The close button is centred on the head's text: card top + border 1 + 18 + (24 + 2 + 36) / 2 = card top + 50
+    let close = bounds_of(&harness, "s-wrap-close");
+    assert!(
+        (close.center().y - (card.top() + 50.0)).abs() < 1.0,
+        "the close button is centred on {}, card {card:?}",
+        close.center().y
+    );
+}
+
+/// The bounds of the node with the stable id `id` (a harness of any state).
+fn bounds_of(harness: &Harness<'_>, id: &str) -> egui::Rect {
+    let b = harness
+        .get_by(|n| n.author_id() == Some(id))
+        .accesskit_node()
+        .bounding_box()
+        .unwrap();
+    egui::Rect::from_min_max(
+        Pos2::new(b.x0 as f32, b.y0 as f32),
+        Pos2::new(b.x1 as f32, b.y1 as f32),
+    )
+}

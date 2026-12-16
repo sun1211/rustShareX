@@ -1,0 +1,60 @@
+## B51-overlay-box-380-wide: features/domain/workflows/src/ui/task_editors.rs
+change: 'enabled: true,\n            width: ui.available_width(),\n        };\n        text_field(ui, draw.theme, &spec, text);' -> 'enabled: true,\n            width: 380.0,\n        };\n        text_field(ui, draw.theme, &spec, text);'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B52-no-arguments-hint: features/domain/workflows/src/ui/task_editors.rs
+change: '("program", "args") => Some("wf-task-program-args-hint"),' -> '("program", "args") => None,'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B53-subtitle-does-not-wrap: crates/ui-kit/src/widgets/overlay_card.rs
+change: 'child.add(egui::Label::new(get_subtitle_text(theme, text)));' -> 'child.add(egui::Label::new(get_subtitle_text(theme, text)).truncate());'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B54-toast-words-spelled-out: features/domain/workflows/src/ui/task_editors.rs
+change: 'draw.i18n\n        .tr_or(&format!("wf-task-toast-{action}"), &words(action))' -> 'words(action)'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B55-buttons-overlay-14-px-gaps: features/domain/workflows/src/ui/task_editors.rs
+change: '// The editor is a column with 8 px between its blocks (`.v`)\n        ui.spacing_mut().item_spacing.y = 8.0;\n        next = render_buttons_b' -> '// The editor is a column with 8 px between its blocks (`.v`)\n        ui.spacing_mut().item_spacing.y = 14.0;\n        next = render_buttons_'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B56-move-buttons-with-text: features/domain/workflows/src/ui/task_editors.rs
+change: '"up" => Some(Icon::ArrowUp),' -> '"up" => None,'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B57-switch-label-drawn: crates/ui-kit/src/widgets/mod.rs
+change: 'toggle_with_text(ui, theme, (id, label), (on, kind), (enabled, false))' -> 'toggle_with_text(ui, theme, (id, label), (on, kind), (enabled, true))'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B58-hotkey-box-90-wide: crates/ui-kit/src/widgets/fields.rs
+change: 'const KEY_BOX_SIZE: Vec2 = Vec2::new(100.0, 28.0);' -> 'const KEY_BOX_SIZE: Vec2 = Vec2::new(90.0, 28.0);'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B59-scroll-fade-on: crates/ui-kit/src/theme/style.rs
+change: 'style.spacing.scroll.fade.strength = 0.0;' -> 'style.spacing.scroll.fade.strength = 0.5;'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B60-head-box-44: crates/ui-kit/src/widgets/overlay_card.rs
+change: 'const HEAD_ROW: f32 = TILE + 1.0;' -> 'const HEAD_ROW: f32 = TILE;'
+verdict: RED
+
+restored (diff -q clean): True
+

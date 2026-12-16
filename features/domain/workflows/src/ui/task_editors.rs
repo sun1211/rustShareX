@@ -20,9 +20,9 @@ use sx_ui_kit::a11y::make_id;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::generated::{H_MD, H_SM};
 use sx_ui_kit::widgets::{
-    ButtonSpec, ButtonVariant, ConfirmButton, ConfirmSpec, ListItem, OverlayCardSpec, TextFieldSpec,
-    TextKind, TileTone, ToggleKind, button, button_ex, confirm_dialog, field, form_row, hint_label,
-    inset_list_frame, list_box, overlay_card, text_field, toggle,
+    ButtonSpec, ButtonVariant, ConfirmButton, ConfirmSpec, IconButtonSpec, ListItem, OverlayCardSpec,
+    TextFieldSpec, TextKind, TileTone, ToggleKind, button, button_ex, confirm_dialog, field, form_row,
+    hint_label, icon_button, inset_list_frame, list_box, overlay_card, text_field, toggle,
 };
 
 /// The editor a custom control names.
@@ -485,26 +485,85 @@ fn render_buttons(ui: &mut Ui, draw: &TaskDraw<'_>, prefix: &str, items: &[(&str
         ui.spacing_mut().item_spacing.x = 8.0;
         // One button per entry, labelled by its name
         for (position, (name, enabled)) in items.iter().enumerate() {
-            // An editor may word a button its own way (`wf-task-btn-<editor>-<button>`)
-            let label = draw.i18n.tr_or(
-                &format!("wf-task-btn-{prefix}-{name}"),
-                &draw.i18n.tr(&format!("wf-task-{name}")),
-            );
-            let spec = ButtonSpec {
-                id: &make_id(&[prefix, name]),
-                label: &label,
-                icon: get_list_button_icon(prefix, name),
-                hint: None,
-                variant: ButtonVariant::Default,
-                active: false,
-                enabled: *enabled,
-                height: H_MD,
-            };
-            let response = button_ex(ui, draw.theme, &spec);
+            let response = render_list_button(ui, draw, prefix, (name, *enabled));
             pressed = pressed.or(response.clicked().then_some(position));
         }
     });
     pressed
+}
+
+/// One button of a list's toolbar: the move buttons are icon-only (`$TS` `IconButton`), the others carry their label.
+fn render_list_button(
+    ui: &mut Ui,
+    draw: &TaskDraw<'_>,
+    prefix: &str,
+    (name, enabled): (&str, bool),
+) -> egui::Response {
+    // An editor may word a button its own way (`wf-task-btn-<editor>-<button>`)
+    let label = draw.i18n.tr_or(
+        &format!("wf-task-btn-{prefix}-{name}"),
+        &draw.i18n.tr(&format!("wf-task-{name}")),
+    );
+    let id = make_id(&[prefix, name]);
+    // The two move buttons are squares with an arrow (the label is the tooltip and the accessible name), the others carry their label
+    match get_move_icon(name) {
+        Some(icon) => render_move_button(ui, draw, (&id, &label, icon), enabled),
+        None => render_text_button(
+            ui,
+            draw,
+            (&id, &label, get_list_button_icon(prefix, name)),
+            enabled,
+        ),
+    }
+}
+
+/// The arrow of a move button; `None` for the buttons that carry a label.
+fn get_move_icon(name: &str) -> Option<Icon> {
+    // Only up and down are icon-only
+    match name {
+        "up" => Some(Icon::ArrowUp),
+        "down" => Some(Icon::ArrowDown),
+        _ => None,
+    }
+}
+
+/// A square icon-only button.
+fn render_move_button(
+    ui: &mut Ui,
+    draw: &TaskDraw<'_>,
+    (id, label, icon): (&str, &str, Icon),
+    enabled: bool,
+) -> egui::Response {
+    let spec = IconButtonSpec {
+        id,
+        icon,
+        label,
+        shortcut: None,
+        variant: ButtonVariant::Default,
+        active: false,
+        enabled,
+    };
+    icon_button(ui, draw.theme, &spec)
+}
+
+/// A button with its label and an optional icon.
+fn render_text_button(
+    ui: &mut Ui,
+    draw: &TaskDraw<'_>,
+    (id, label, icon): (&str, &str, Option<Icon>),
+    enabled: bool,
+) -> egui::Response {
+    let spec = ButtonSpec {
+        id,
+        label,
+        icon,
+        hint: None,
+        variant: ButtonVariant::Default,
+        active: false,
+        enabled,
+        height: H_MD,
+    };
+    button_ex(ui, draw.theme, &spec)
 }
 
 /// The valid selected row of a list of `count` rows.
@@ -698,6 +757,12 @@ fn new_watch() -> Value {
     Value::Object(object)
 }
 
+/// The words of a toast action (`$TS` `toastAction.<Action>`); an action the catalog does not name shows its member name spelled out.
+fn get_toast_label(draw: &TaskDraw<'_>, action: &str) -> String {
+    draw.i18n
+        .tr_or(&format!("wf-task-toast-{action}"), &words(action))
+}
+
 /// The notification buttons row: the summary and Configure.
 fn render_buttons_row(
     ui: &mut Ui,
@@ -741,7 +806,11 @@ fn get_summary(draw: &TaskDraw<'_>, actions: &[String]) -> String {
     if actions.is_empty() {
         return draw.i18n.tr("wf-task-none");
     }
-    actions.iter().map(|a| words(a)).collect::<Vec<_>>().join(", ")
+    actions
+        .iter()
+        .map(|a| get_toast_label(draw, a))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// The uploader filters: rows, two boxes and Add, Update and Remove.
@@ -851,18 +920,21 @@ fn filter_entry(state: &TaskState) -> Value {
     Value::Object(object)
 }
 
-/// A labelled text box over a draft string.
-fn edit_text(ui: &mut Ui, draw: &TaskDraw<'_>, id: &str, label: &str, text: &mut String) {
-    let spec = TextFieldSpec {
-        id,
-        label,
-        hint: "",
-        kind: TextKind::Single,
-        invalid: false,
-        enabled: true,
-        width: 380.0,
-    };
-    text_field(ui, draw.theme, &spec, text);
+/// A labelled text box over a draft string: the label above, the box filling the card's body, then (when there is one) a hint line under it
+/// (`$TS` `TextField` with a `hint`).
+fn edit_text(ui: &mut Ui, draw: &TaskDraw<'_>, id: &str, label: &str, text: &mut String, hint: Option<&str>) {
+    field(ui, draw.theme, label, hint, |ui| {
+        let spec = TextFieldSpec {
+            id,
+            label,
+            hint: "",
+            kind: TextKind::Single,
+            invalid: false,
+            enabled: true,
+            width: ui.available_width(),
+        };
+        text_field(ui, draw.theme, &spec, text);
+    });
 }
 
 /// A labelled row of the filter editor: the label column, then the box filling the row, then (when there is one) a hint line under the box;
@@ -1014,16 +1086,29 @@ fn render_frame_footer(ui: &mut Ui, draw: &TaskDraw<'_>, id: &str) -> (bool, boo
 fn edit_member(ui: &mut Ui, draw: &TaskDraw<'_>, entry: &mut Value, key: &str, prefix: &str, name: &str) {
     let mut text = text_member(entry, key);
     let before = text.clone();
+    // Only some members have a hint under their box
+    let hint = get_member_hint(prefix, name).map(|key| draw.i18n.tr(key));
     edit_text(
         ui,
         draw,
         &make_id(&[prefix, name]),
         &draw.i18n.tr(&format!("wf-task-{prefix}-{name}")),
         &mut text,
+        hint.as_deref(),
     );
     // Only a change rewrites the entry
     if text != before {
         *entry = with_member(entry, key, Value::from(text));
+    }
+}
+
+/// The translation key of the hint under a member's box (`$TS` `ProgramForm` Arguments, `WatchFolderForm` Filter); `None` for the others.
+fn get_member_hint(prefix: &str, name: &str) -> Option<&'static str> {
+    // The two editors that have a hint draw it under one box
+    match (prefix, name) {
+        ("program", "args") => Some("wf-task-program-args-hint"),
+        ("watch", "filter") => Some("wf-task-watch-filter-hint"),
+        _ => None,
     }
 }
 
@@ -1193,7 +1278,7 @@ fn get_watch_title(index: Option<usize>) -> String {
 }
 
 /// The toast actions that can still be added: every one but "close", not in the draft yet.
-fn get_available(draft: &[String]) -> Vec<Choice> {
+fn get_available(draw: &TaskDraw<'_>, draft: &[String]) -> Vec<Choice> {
     sx_config::enum_def("ToastClickAction")
         .map(|d| {
             d.members
@@ -1202,7 +1287,7 @@ fn get_available(draft: &[String]) -> Vec<Choice> {
                 .filter(|m| *m != "CloseNotification" && !draft.iter().any(|a| a == m))
                 .map(|m| Choice {
                     value: m.to_owned(),
-                    label: words(m),
+                    label: get_toast_label(draw, m),
                 })
                 .collect()
         })
@@ -1231,6 +1316,8 @@ fn render_buttons_overlay(
     let title = draw.i18n.tr("wf-task-buttons-title");
     let subtitle = draw.i18n.tr("wf-task-buttons-hint");
     let result = render_frame(ui, draw, "s-set-02c", (&title, Icon::Bell, &subtitle), |ui| {
+        // The editor is a column with 8 px between its blocks (`.v`)
+        ui.spacing_mut().item_spacing.y = 8.0;
         next = render_buttons_body(ui, draw, &draft, selected, adding);
     });
     state.overlay = Some(Overlay::Buttons {
@@ -1276,7 +1363,7 @@ fn render_buttons_body(
     selected: Option<usize>,
     adding: bool,
 ) -> (Vec<String>, Option<usize>, bool) {
-    let labels: Vec<String> = draft.iter().map(|a| words(a)).collect();
+    let labels: Vec<String> = draft.iter().map(|a| get_toast_label(draw, a)).collect();
     let ids: Vec<String> = (0..labels.len())
         .map(|i| make_id(&["toast", "button", &i.to_string()]))
         .collect();
@@ -1294,8 +1381,10 @@ fn render_buttons_body(
         selected,
     );
     let mut state = (draft.to_vec(), chosen.or(selected), adding);
-    // An empty list explains what that means
-    ui.weak(draw.i18n.tr(&get_empty_key(draft.len())));
+    // An empty list explains what that means (`$TS renderEmptyNote`: a non-empty list needs no explanation)
+    get_empty_key(draft.len()).iter().for_each(|key| {
+        hint_label(ui, draw.theme, &draw.i18n.tr(key));
+    });
     let has = state.1.is_some_and(|i| i < draft.len());
     let pressed = render_buttons(
         ui,
@@ -1321,13 +1410,10 @@ fn apply_move(state: &mut (Vec<String>, Option<usize>, bool), draft: &[String], 
     }
 }
 
-/// The key of the note under the list.
-fn get_empty_key(count: usize) -> String {
+/// The key of the note under the list: only an empty list has one.
+fn get_empty_key(count: usize) -> Option<&'static str> {
     // A non-empty list needs no explanation
-    match count {
-        0 => "wf-task-buttons-empty".to_owned(),
-        _ => "wf-task-buttons-hint".to_owned(),
-    }
+    (count == 0).then_some("wf-task-buttons-empty")
 }
 
 /// The add menu as a combo over the actions left; picking one appends it.
@@ -1336,7 +1422,7 @@ fn render_add_menu(
     draw: &TaskDraw<'_>,
     mut state: (Vec<String>, Option<usize>, bool),
 ) -> (Vec<String>, Option<usize>, bool) {
-    let available = get_available(&state.0);
+    let available = get_available(draw, &state.0);
     let picked = pick_option(
         ui,
         draw,

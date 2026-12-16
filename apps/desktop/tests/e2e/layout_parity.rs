@@ -388,6 +388,21 @@ fn open_default_task_page(s: &mut Session) -> Result<Shot, String> {
     Ok(Shot::window("task-settings"))
 }
 
+/// An overlay of the default task settings window: the window on `page`, the button `opener` pressed (a button below the fold is brought into
+/// view first) and the overlay card `card` cropped (old pictures `s-set-02a` to `s-set-02d`, cut to the card).
+fn open_task_overlay(s: &mut Session, page: &str, (opener, card): (&str, &str)) -> Result<Shot, String> {
+    // 1. The window and its page
+    settings_sweep::open_window(s, &settings_sweep::TASK)?;
+    settings_sweep::goto_page(s, &settings_sweep::TASK, page)?;
+    // 2. The button that opens the overlay
+    settings_sweep::reveal(s, &settings_sweep::TASK, opener)?;
+    click_in(s, "task-settings", opener)?;
+    // 3. The card is open and drawn
+    wait_id(s, "task-settings", card)?;
+    wait_drawn(s, "task-settings")?;
+    Ok(Shot::element("task-settings", card))
+}
+
 /// Clicks the widget `id` of the window `viewport` and lets the app settle.
 fn click_in(s: &mut Session, viewport: &str, id: &str) -> Result<(), String> {
     s.client
@@ -1146,6 +1161,10 @@ states! {
     (s_set_02_upload, "s-set-02-upload", Plain, |s| open_workflow_task_page(s, "upload")),
     (s_set_02_watch_folders, "s-set-02-watch-folders", Plain, |s| open_workflow_task_page(s, "watch-folders")),
     (s_set_02_defaults, "s-set-02-defaults", Plain, open_default_task_page),
+    (s_set_02a, "s-set-02a", Plain, |s| open_task_overlay(s, "t-actions", ("s-program-add", "s-sset02a"))),
+    (s_set_02b, "s-set-02b", Plain, |s| open_task_overlay(s, "t-watch-folders", ("s-watch-add", "s-sset02b"))),
+    (s_set_02c, "s-set-02c", Plain, |s| open_task_overlay(s, "t-general-notifications", ("s-toast-buttons-configure", "s-sset02c"))),
+    (s_set_02d, "s-set-02d", Plain, |s| open_task_overlay(s, "t-tools-image-editor", ("s-control-ttoolbaritems", "s-ed-08"))),
     (s_dest_01, "s-dest-01", Mock, |s| {
         let shot = open_destination_page(s, "imgur")?;
         // The old picture is 1000 x 700 (the `$TS` default is 1100 x 760)

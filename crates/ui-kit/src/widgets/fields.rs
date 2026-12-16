@@ -192,6 +192,46 @@ pub fn text_field_mono(ui: &mut Ui, theme: &Theme, spec: &TextFieldSpec<'_>, tex
     text_field_with(ui, theme, spec, (None, true), text)
 }
 
+/// The frame of a [`key_box`]: 100 px wide (`.input.w-sm`) and 28 px high (`min-height: 28px`).
+const KEY_BOX_SIZE: Vec2 = Vec2::new(100.0, 28.0);
+/// The size of its text, a notch under the mono boxes' 12 px (old picture `s-set-02d`: the letter is about 8 px high).
+const KEY_BOX_FONT: f32 = 11.0;
+
+/// A read-only box in 12 px monospace that shows `text` (`placeholder` while it is empty) and takes the focus on a click, so that the caller
+/// can record the next key press in it (`$TS toolbar-customization.tsx` hotkey box: `.input.w-sm.mono` with a read-only `<input>`).
+pub fn key_box(
+    ui: &mut Ui,
+    theme: &Theme,
+    (id, label): (&str, &str),
+    (text, placeholder): (&str, &str),
+    enabled: bool,
+) -> Response {
+    // The edit works on a copy: whatever is typed is dropped, so the box stays read-only
+    let mut shown = text.to_owned();
+    // The box is placed in a room of its own size: in a row that is taller (and centres its parts) a frame would take the row's whole height
+    let inner = ui
+        .allocate_ui(KEY_BOX_SIZE, |ui| {
+            add_inert_ui(ui, enabled, |ui| {
+                framed(ui, theme, LINE_MARGIN, enabled, false, |ui| {
+                    // The frame's 28 px less its two borders is the edit's row
+                    ui.spacing_mut().interact_size.y = KEY_BOX_SIZE.y - 2.0;
+                    ui.add(
+                        TextEdit::singleline(&mut shown)
+                            .font(FontId::monospace(KEY_BOX_FONT))
+                            .align(Align2::LEFT_CENTER)
+                            .frame(egui::Frame::NONE)
+                            .text_color(get_ink(theme, enabled))
+                            .desired_width(get_edit_width(KEY_BOX_SIZE.x, LINE_MARGIN))
+                            .hint_text(get_hint(theme, placeholder)),
+                    )
+                })
+            })
+        })
+        .inner;
+    publish_text(ui, &inner, id, label);
+    inner.inner
+}
+
 /// A text field with or without a glyph in front of its text, in the proportional font or (`mono`) in 12 px monospace.
 fn text_field_with(
     ui: &mut Ui,

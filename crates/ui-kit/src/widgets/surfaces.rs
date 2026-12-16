@@ -574,6 +574,8 @@ pub fn classic_scroll_area<R>(
                 bar_inner_margin: 4.0,
                 bar_outer_margin: 3.0,
                 handle_min_length: 20.0,
+                // The theme's edge fade (none): Chromium's bar does not fade the rows it cuts
+                fade: ui.spacing().scroll.fade,
                 ..egui::style::ScrollStyle::solid()
             };
             let visuals = ui.visuals_mut();

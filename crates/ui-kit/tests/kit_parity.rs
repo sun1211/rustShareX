@@ -2731,3 +2731,19 @@ fn a_colour_input_is_one_picker_frame_with_the_swatch_the_hex_and_a_chevron() {
         "the chevron {chevron:?} in {frame:?}"
     );
 }
+
+/// Covers: [UI-S-04-37] no scroll area fades the content at its edge: the old windows are Chromium's, whose scrolled lists cut a row at the
+/// edge with its full brightness (picture `s-set-02d`: the last, half-visible row of the toolbar list is as bright as the others), so the
+/// theme switches egui's edge fade (default strength 0.5) off for every area.
+#[test]
+fn a_scroll_area_does_not_fade_its_edge() {
+    let ctx = egui::Context::default();
+    // 1. The theme is installed as every window installs it
+    Theme::new(Mode::Dark, Accent::default_accent()).apply(&ctx);
+    // 2. The strength of the fade is zero in the style every area reads
+    let strength = ctx.global_style().spacing.scroll.fade.strength;
+    assert!(
+        strength <= 0.0,
+        "scroll areas fade their edge with strength {strength}"
+    );
+}

@@ -105,9 +105,14 @@ pub struct OverlayOutcome<B, F> {
     pub opened: bool,
 }
 
-/// The height of the head: the 18 px above the tile, the tile and the 6 px under it.
+/// The height of the tile's box in the head: one pixel more than the 44 px tile painted in it. The old pictures measure a head of 69 px with its border
+/// (`s-set-02a`, `-02b`, `-02d`: the first body row sits 1 px lower than 18 + 44 + 6 would put it), and the tile centred in a taller text column
+/// keeps the same offset (`-02c`).
+const HEAD_ROW: f32 = TILE + 1.0;
+
+/// The height of the head: the 18 px above the tile's box, the box and the 6 px under it.
 pub(super) fn get_head_height() -> f32 {
-    HEAD_TOP + TILE + HEAD_BOTTOM
+    HEAD_TOP + HEAD_ROW + HEAD_BOTTOM
 }
 
 /// The height the head takes in a card: none when the card has no head.
@@ -169,12 +174,54 @@ fn render_head_text(ui: &mut Ui, at: Rect, text: egui::RichText) {
     child.add(egui::Label::new(text).truncate());
 }
 
+/// The subtitle as the head draws it.
+fn get_subtitle_text(theme: &Theme, text: &str) -> egui::RichText {
+    egui::RichText::new(text)
+        .font(crate::fonts::font(SUBTITLE_SIZE, 400))
+        .color(theme.palette().text_secondary)
+        .line_height(Some(SUBTITLE_LINE))
+}
+
+/// The width of the head's text column: from the tile's gap to the close button's gap (`.dlg-head` is a flex row with a 14 px gap).
+fn get_head_room(width: f32) -> f32 {
+    (width - SIDE - TILE - TILE_GAP - TILE_GAP - H_MD - SIDE).max(0.0)
+}
+
+/// The height of the head's text column: the title line, and the subtitle (wrapped in the column) 2 px under it.
+fn measure_head_column(ui: &Ui, theme: &Theme, spec: &OverlayCardSpec<'_>, width: f32) -> f32 {
+    // Without a subtitle the column is the title line
+    spec.subtitle.map_or(TITLE_LINE, |text| {
+        let lines = egui::WidgetText::from(get_subtitle_text(theme, text))
+            .into_galley(
+                ui,
+                Some(egui::TextWrapMode::Wrap),
+                get_head_room(width),
+                egui::TextStyle::Body,
+            )
+            .size()
+            .y;
+        // The lines are at least the line height of one body line
+        TITLE_LINE + SUBTITLE_GAP + lines.max(SUBTITLE_LINE)
+    })
+}
+
+/// The height of the head: the 18 px above, the taller of the tile's box and the text column, and the 6 px under.
+fn get_wrapped_head_height(column: f32) -> f32 {
+    HEAD_TOP + HEAD_ROW.max(column) + HEAD_BOTTOM
+}
+
 /// Paints the head's tile, title and subtitle and, when asked for, the close button; true when the close button was pressed.
 fn render_head(ui: &mut Ui, theme: &Theme, spec: &OverlayCardSpec<'_>, width: f32) -> bool {
     let p = theme.palette();
-    let (head, _) = ui.allocate_exact_size(Vec2::new(width, get_head_height()), Sense::hover());
-    // The tile: 44 px, 20 px from the left and 18 px from the top
-    let tile = Rect::from_min_size(head.min + Vec2::new(SIDE, HEAD_TOP), Vec2::splat(TILE));
+    // The column of text sets the height; the tile, the column and the close button are centred on each other (`align-items: center`)
+    let column = measure_head_column(ui, theme, spec, width);
+    let (head, _) = ui.allocate_exact_size(Vec2::new(width, get_wrapped_head_height(column)), Sense::hover());
+    let middle = head.top() + HEAD_TOP + HEAD_ROW.max(column) / 2.0;
+    // The tile: 44 px, 20 px from the left
+    let tile = Rect::from_center_size(
+        Pos2::new(head.left() + SIDE + TILE / 2.0, middle),
+        Vec2::splat(TILE),
+    );
     let (fill, glyph) = get_tile_colors(theme, spec.tone);
     ui.painter().rect_filled(tile, RADIUS_MD, fill);
     spec.icon
@@ -183,42 +230,28 @@ fn render_head(ui: &mut Ui, theme: &Theme, spec: &OverlayCardSpec<'_>, width: f3
         .paint_at(ui, Rect::from_center_size(tile.center(), Vec2::splat(TILE_GLYPH)));
     // The text column: 14 px after the tile, as wide as the room up to the close button's side
     let left = tile.right() + TILE_GAP;
-    let room = (head.right() - SIDE - H_MD - left).max(0.0);
-    // The title alone sits on the tile's middle line; with a subtitle the two lines fill the tile's height
-    let title_top = get_title_top(tile, spec.subtitle.is_some());
+    let room = get_head_room(width);
+    // The column is centred on the tile
+    let title_top = middle - column / 2.0;
     let title_rect = Rect::from_min_size(Pos2::new(left, title_top), Vec2::new(room, TITLE_LINE));
     render_head_text(
         ui,
         title_rect,
         egui::RichText::new(spec.title)
             .font(crate::fonts::font(TITLE_SIZE, 600))
-            .color(p.text),
+            .color(p.text)
+            // The glyphs sit in the middle of the 24 px line (`.dlg-head .t`)
+            .line_height(Some(TITLE_LINE)),
     );
-    // The subtitle under it
+    // The subtitle under it, wrapped in the column
     spec.subtitle.iter().for_each(|text| {
-        let at = Rect::from_min_size(
-            Pos2::new(left, title_top + TITLE_LINE + SUBTITLE_GAP),
-            Vec2::new(room, SUBTITLE_SIZE + 5.0),
-        );
-        render_head_text(
-            ui,
-            at,
-            egui::RichText::new(*text)
-                .font(crate::fonts::font(SUBTITLE_SIZE, 400))
-                .color(p.text_secondary),
-        );
+        let top = title_top + TITLE_LINE + SUBTITLE_GAP;
+        let at = Rect::from_min_max(Pos2::new(left, top), Pos2::new(left + room, title_top + column));
+        // A child ui places the wrapped label without moving the head's cursor
+        let mut child = ui.new_child(UiBuilder::new().max_rect(at));
+        child.add(egui::Label::new(get_subtitle_text(theme, text)));
     });
     render_close(ui, theme, spec, tile, head.right())
-}
-
-/// The top of the title line: centred on the tile, or at the tile's top when a subtitle follows (24 + 2 + 18 = 44 px).
-fn get_title_top(tile: Rect, has_subtitle: bool) -> f32 {
-    // With a subtitle the two lines are as tall as the tile
-    if has_subtitle {
-        tile.top()
-    } else {
-        tile.center().y - TITLE_LINE / 2.0
-    }
 }
 
 /// The ghost close button at the right end of the head (20 px from the edge, on the tile's middle line); true when pressed.
@@ -410,21 +443,21 @@ mod tests {
     use super::*;
     use crate::theme::{Accent, Mode};
 
-    /// Covers: [LAY-HIST] The head is 68 px (18 above the 44 px tile, 6 under it) and the footer bar 59 px (a 1 px line, 12 px of
-    /// padding either side of the 34 px buttons), as in the design.
+    /// Covers: [LAY-HIST][UI-S-04-12] The head is 69 px (18 above the 45 px box of the 44 px tile, 6 under it: the old pictures `s-set-02a`, `-02b`
+    /// and `-02d` measure 1 px more than the CSS's 68) and the footer bar 59 px (a 1 px line, 12 px of padding either side of the 34 px buttons).
     #[test]
     fn head_and_foot_have_the_design_heights() {
-        assert_eq!(get_head_height(), 68.0);
+        assert_eq!(get_head_height(), 69.0);
         assert_eq!(get_foot_height(), 59.0);
     }
 
     /// Covers: [LAY-HIST] The body of a tall overlay is capped: in a 700 px window the scrim's 2 x 20, the card's two borders,
-    /// the head and the footer leave 700 - 40 - 2 - 68 - 59 = 531 px; a tiny window still leaves 80.
+    /// the head and the footer leave 700 - 40 - 2 - 69 - 59 = 530 px; a tiny window still leaves 80.
     #[test]
     fn the_body_cap_follows_the_window_height() {
         assert_eq!(
             get_body_max_height(700.0, (get_head_height(), get_foot_height())),
-            531.0
+            530.0
         );
         assert_eq!(
             get_body_max_height(100.0, (get_head_height(), get_foot_height())),

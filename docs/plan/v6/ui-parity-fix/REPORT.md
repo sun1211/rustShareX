@@ -1313,6 +1313,38 @@ Test UI-S-04-32 `a_colour_with_alpha_is_one_row_with_a_72_px_alpha_spinner` (red
 
 Result: `s-set-02-tools-mouse-highlighter` `size ok, layout ok` in both themes; all 21 `s-set-02*` ids with a Rust capture: **18 ok in both themes**, `-capture` (capability row *Show cursor*), `-upload-filters` (1 px tool artefact), `-upload-clipboard` dark (90 % rule) differ. The colour values shown differ from the old picture (#36A9E1 against #00A0E0 and alpha 166 against the masked 000): seeded data, not drawing. Gates: workflows suites, clippy `-D warnings`, `cargo xtask comments`, e2e `settings_task` 2/2 and `cov_c_task_editors` 3/3.
 
+### Step 12 (part 1) · The four task overlays `s-set-02a` to `s-set-02d`, cut to the card
+
+New capture states `s_set_02a` to `s_set_02d` (`apps/desktop/tests/e2e/layout_parity.rs`, `open_task_overlay`): the Task window on the page, the opener button pressed (scrolled into view), the picture cropped to the overlay card with `Shot::element`. Old pictures: 520 x 590, 520 x 374, 520 x 366, 760 x 538.
+
+| What the old picture shows (pixel scan) | Rust before | Change |
+| --- | --- | --- |
+| Add action / Add watch folder: label **above** a box that fills the card (476 px), boxes 72 px apart, hint "Right-click to insert an input or output file token. $input, $output" under *Arguments*, "Example: *.png" under *Filter* | boxes 380 px with no visible label, 48 px apart, no hints | `edit_text` is a `field` (label above, box fills, hint); hint key picked by `get_member_hint` (two members); test UI-S-04-33 |
+| Head: a subtitle that is too long wraps into two 18 px lines, the tile and the close button stay centred on the text, the text column ends 14 px before the close button | one line, cut off ("...after-capture notifi") | `overlay_card.rs` head measures the wrapped subtitle, centres tile / column / close on each other; test UI-S-04-34 (kit) |
+| Head is 69 px high with the border (first body row 1 px lower than 18 + 44 + 6) in `-02a`, `-02b`, `-02d`; `-02c` (two lines) is 62 high as computed | 68 px | the tile's box is 45 px (`HEAD_ROW`); `get_head_height` 69, its unit test (`LAY-HIST`) and the body-cap test changed from 68 / 531 to 69 / 530 **because the pictures measure 69** (spec outranks test) |
+| Notification buttons: words "Copy image, Edit image, Pin to screen, Upload" (`$TS toastAction.*`), list 478 x 149, toolbar 8 px under it: *Add...* 90, *Remove* 103, two 34 px arrow buttons; no text under the list | "Copy Image To Clipboard", "Annotate Image", the subtitle repeated under the list, "Move up" / "Move down" as text buttons, 14 px gaps | `get_toast_label` (7 `wf-task-toast-*` keys from `$TS`, other names spelled out), note only when the list is empty, `render_list_button` draws the two move buttons as icon buttons, 8 px column gap; test UI-S-04-35. The e2e `cov_c_task_editors` expectations "Copy Image To Clipboard" / "Annotate Image" were changed to "Copy image" / "Edit image" for the same reason (the pictures and `$TS` say so) |
+| Customize Toolbar: inset list 340 px high with the classic bar, rows 35 px apart, accent icon at 37, name column 150 px, 100 x 28 hotkey box at 226, three 28 px ghost arrow buttons 12 px apart, a 34 px switch **with no "Show / Hide" text** (D5) | list without a frame, 82 px hotkey box (button), 34 px arrow buttons, switch with text, hint row 34 px, last half row dimmed | `toolbar_dialog.rs` rows rebuilt (`render_list`, `render_row`, `render_name`), new kit `key_box` (read-only 100 x 28 mono box) and `toggle_unlabelled`; test UI-S-04-36 |
+| A cut row at the bottom of a scrolled list is as bright as the others | egui fades the edge of every scroll area (strength 0.5): the "last two rows dimmed" open point of the flyout was the same cause | `style.rs` sets `spacing.scroll.fade.strength = 0.0`; the classic bar inherits it; test UI-S-04-37 |
+
+Evidence (real captures, `cargo test --profile e2e ... layout_parity -- s_set_02a s_set_02b s_set_02c s_set_02d`, then `cargo xtask parity --ids s-set-02a,s-set-02b,s-set-02c,s-set-02d`):
+
+```
+s-set-02a    dark  size=ok layout=ok P=0.97 R=0.95      s-set-02b    dark  size=ok layout=ok P=0.99 R=0.94
+s-set-02a    light size=ok layout=ok P=0.98 R=0.95      s-set-02b    light size=ok layout=ok P=0.99 R=0.96
+s-set-02c    dark  size=ok layout=X  P=0.99 R=0.92      s-set-02d    dark  size=ok layout=ok P=0.98 R=0.96
+s-set-02c    light size=ok layout=X  P=0.99 R=0.93      s-set-02d    light size=ok layout=ok P=0.97 R=0.97
+```
+
+All four sizes equal the old pictures exactly (520 x 590, 374, 366, 760 x 538). `-02c`: the only reported difference is "Rust row y=67-78 has no Electron row near it": the first subtitle line is rows 67..76 in Rust and 67..77 in the old picture, a 1 px glyph height difference that moves a band edge (tool artefact, the composed pictures are identical by eye).
+
+Whole `s-set-0[12]*` set after this step (38 ids with a Rust capture state, `cargo xtask parity`): **30 ok in both themes**; not ok: `s-set-01-checklist` (light, grouping artefact), `-paths` (long temp path), `-settings` (band-gap artefact), `-theme` (old has follow-system on), `s-set-02-capture` (capability row), `-upload-clipboard` dark (90 % rule), `-upload-filters` (1 px artefact), `s-set-02c` (1 px artefact).
+
+Open points of this step: (1) the *Begin group* button of the *Select* row is drawn active (accent fill) in Rust and almost invisible in the old picture (the old ghost-active button has a dark glyph on no fill): not changed, owner decision; (2) in the capture one hotkey box shows the hover border because the pointer that pressed the opener rests on it; (3) the old name column text looks a little lighter than Rust weight 500.
+
+Break-its B51..B60 (`logs/S-04-breakit-15.txt`, all RED, restored with `diff -q`): box 380 px, no Arguments hint, subtitle not wrapped, words spelled out, 14 px gaps, move buttons with text, switch label drawn, hotkey box 90 px, fade on, head box 44.
+
+Gates: `cargo test -p sx-ui-kit` (all green), `cargo test -p sx-feature-workflows --features ui` (all green, f3_task_layout 22 tests), clippy `-D warnings` for `sx-ui-kit`, `sx-feature-workflows --features ui`, `sx-feature-editor --features ui`, `sharex-desktop --features e2e`; `cargo xtask comments` ok; real-app e2e `settings_task` 2/2, `cov_c_task_editors` 3/3, `settings_task_sweep` 18/18, `settings_task_hotkey` 4/4, `cov_e_editor_panels` 11/11 (the editor opens the same toolbar dialog).
+
 ## Final runs of this stretch (after K-1..K-6, S-01)
 
 **E2E, `cargo xtask e2e --suite layout_parity`** (`logs/final-e2e-layout-parity-01.txt`): `105 passed; 1 failed` in 602 s. The failure was mine: `every_opened_id_is_an_electron_state` said

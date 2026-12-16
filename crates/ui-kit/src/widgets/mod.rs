@@ -58,7 +58,7 @@ pub use dialog::{DialogOutcome, DialogSpec, popup_dialog, window_frame};
 pub use dialog_window::{DialogHead, DialogWindowOutcome, DialogWindowSpec, HeadTile, dialog_window};
 pub use fields::{
     AutoCompleteSpec, ColorInputSpec, NumberFieldSpec, SelectOption, SelectSpec, SliderSpec, TextAreaSpec,
-    TextFieldSpec, TextKind, autocomplete, autocomplete_icon, color_input, mono_box, mono_log_box,
+    TextFieldSpec, TextKind, autocomplete, autocomplete_icon, color_input, key_box, mono_box, mono_log_box,
     number_field, select, slider, text_area, text_area_filling, text_field, text_field_icon, text_field_mono,
 };
 pub use grid_list::{GridListSpec, GridRow, grid_list};
@@ -293,15 +293,40 @@ pub fn toggle(
     kind: ToggleKind,
     enabled: bool,
 ) -> Response {
-    // Measure label and box so the row is box + gap + text
+    toggle_with_text(ui, theme, (id, label), (on, kind), (enabled, true))
+}
+
+/// A switch or checkbox whose label is only its accessible name, not drawn (`$TS Switch` in a row that names it already).
+pub fn toggle_unlabelled(
+    ui: &mut Ui,
+    theme: &Theme,
+    (id, label): (&str, &str),
+    (on, kind): (&mut bool, ToggleKind),
+    enabled: bool,
+) -> Response {
+    toggle_with_text(ui, theme, (id, label), (on, kind), (enabled, false))
+}
+
+/// [`toggle`] and [`toggle_unlabelled`]: `show_label` says whether the label is painted next to the box.
+fn toggle_with_text(
+    ui: &mut Ui,
+    theme: &Theme,
+    (id, label): (&str, &str),
+    (on, kind): (&mut bool, ToggleKind),
+    (enabled, show_label): (bool, bool),
+) -> Response {
+    // Measure label and box so the row is box + gap + text (the box alone without a drawn label)
     let galley = ui
         .painter()
         .layout_no_wrap(label.to_owned(), get_label_font(), Color32::PLACEHOLDER);
     let box_size = get_toggle_size(kind);
-    let size = Vec2::new(
-        box_size.x + SPACE_10 + galley.size().x,
-        get_toggle_row_height(kind),
-    );
+    // The gap and the text belong to the row only when the label is drawn
+    let text_width = if show_label {
+        SPACE_10 + galley.size().x
+    } else {
+        0.0
+    };
+    let size = Vec2::new(box_size.x + text_width, get_toggle_row_height(kind));
     let (rect, mut response) = ui.allocate_exact_size(size, look::get_sense(enabled));
     // A click flips the value (disabled controls get no clicks)
     let before = *on;
@@ -322,11 +347,14 @@ pub fn toggle(
     // Paint track, knob, label and focus ring, then publish id and role
     paint_track(ui, track, kind, value, &look);
     let painter = ui.painter();
-    painter.galley(
-        Pos2::new(track.right() + SPACE_10, rect.center().y - galley.size().y / 2.0),
-        galley,
-        look.text,
-    );
+    // The label is painted only when the row shows it
+    show_label.then(|| {
+        painter.galley(
+            Pos2::new(track.right() + SPACE_10, rect.center().y - galley.size().y / 2.0),
+            galley,
+            look.text,
+        );
+    });
     painter.rect_stroke(
         track.expand(2.0),
         get_toggle_radius(kind),

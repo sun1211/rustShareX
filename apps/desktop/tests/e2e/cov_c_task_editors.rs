@@ -61,17 +61,18 @@ fn shows_the_summary_the_overlay_lists_the_buttons_adds_from_the_menu_moves_up_a
         materialise_config(s)?;
         open_window(s, &TASK)?;
         goto_page(s, &TASK, "t-general-notifications")?;
-        // 1. Configure… opens the overlay with the saved buttons listed, in order
+        // 1. Configure… opens the overlay with the saved buttons listed, in order, worded as the old window words them (picture
+        // `s-set-02c`, `$TS toastAction.*`: Copy image, Edit image)
         reveal(s, &TASK, "s-toast-buttons-configure")?;
         click(s, "s-toast-buttons-configure")?;
         let tree = s.client.inspect("task-settings")?;
         assert_eq!(
             node(&tree, "s-toast-button-0").map(|n| n["label"].clone()),
-            Some(json!("Copy Image To Clipboard"))
+            Some(json!("Copy image"))
         );
         assert_eq!(
             node(&tree, "s-toast-button-1").map(|n| n["label"].clone()),
-            Some(json!("Annotate Image"))
+            Some(json!("Edit image"))
         );
         // 2. Move up / down / Remove wait for a selection
         for id in [
@@ -87,14 +88,14 @@ fn shows_the_summary_the_overlay_lists_the_buttons_adds_from_the_menu_moves_up_a
         let tree = s.client.inspect("task-settings")?;
         assert_eq!(
             node(&tree, "s-toast-button-0").map(|n| n["label"].clone()),
-            Some(json!("Annotate Image"))
+            Some(json!("Edit image"))
         );
         // 4. Moving it down puts it back
         click(s, "s-toastbuttons-down")?;
         let tree = s.client.inspect("task-settings")?;
         assert_eq!(
             node(&tree, "s-toast-button-1").map(|n| n["label"].clone()),
-            Some(json!("Annotate Image"))
+            Some(json!("Edit image"))
         );
         // 5. Cancel closes the overlay without a change
         click(s, "s-sset02c-cancel")?;
