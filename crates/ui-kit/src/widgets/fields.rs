@@ -1403,9 +1403,33 @@ fn get_pointer_value(response: &Response, track: Rect, spec: &SliderSpec<'_>) ->
 
 /// Draws a slider: a track with a thumb and, optionally, the value with its unit at the right.
 pub fn slider(ui: &mut Ui, theme: &Theme, spec: &SliderSpec<'_>, value: &mut f64) -> Response {
+    render_slider_high(ui, theme, spec, value, H_MD)
+}
+
+/// The height of a slider in a card row: the line of its value (`.slider` is as high as its tallest part).
+const SLIDER_LINE: f32 = 18.0;
+
+/// A [`slider`] one line high, for the rows of a tool window's cards.
+pub fn slider_row(ui: &mut Ui, theme: &Theme, spec: &SliderSpec<'_>, value: &mut f64) -> Response {
+    ui.scope(|ui| {
+        // A row is otherwise as high as a full control
+        ui.spacing_mut().interact_size.y = SLIDER_LINE;
+        render_slider_high(ui, theme, spec, value, SLIDER_LINE)
+    })
+    .inner
+}
+
+/// Draws a slider `height` high.
+fn render_slider_high(
+    ui: &mut Ui,
+    theme: &Theme,
+    spec: &SliderSpec<'_>,
+    value: &mut f64,
+    height: f32,
+) -> Response {
     // The track leaves room for the value label when it is shown
     let value_w = get_value_width(spec.show_value);
-    let track_size = Vec2::new((spec.width - value_w).max(40.0), H_MD);
+    let track_size = Vec2::new((spec.width - value_w).max(40.0), height);
     let decimals = logic::decimals_for_step(spec.step);
     let before = *value;
     let inner = ui.horizontal(|ui| {
@@ -1415,7 +1439,7 @@ pub fn slider(ui: &mut Ui, theme: &Theme, spec: &SliderSpec<'_>, value: &mut f64
         // Pointer first, then keys; both snap to the step grid
         update_slider_value(ui, &response, rect, spec, value);
         paint_slider(ui, theme, &response, rect, spec, *value);
-        show_slider_value(ui, theme, spec, *value, decimals);
+        show_slider_value(ui, theme, spec, (*value, decimals), height);
         response
     });
     let mut response = inner.inner;
@@ -1515,15 +1539,21 @@ fn paint_slider(ui: &Ui, theme: &Theme, response: &Response, rect: Rect, spec: &
 }
 
 /// Draws the value label (a real label, so it is in the accessibility tree too).
-fn show_slider_value(ui: &mut Ui, theme: &Theme, spec: &SliderSpec<'_>, value: f64, decimals: usize) {
+fn show_slider_value(ui: &mut Ui, theme: &Theme, spec: &SliderSpec<'_>, shown: (f64, usize), height: f32) {
     // Hidden values draw nothing
     if spec.show_value {
-        render_slider_value(ui, theme, spec, value, decimals);
+        render_slider_value(ui, theme, spec, shown, height);
     }
 }
 
 /// Draws the value label with its unit.
-fn render_slider_value(ui: &mut Ui, theme: &Theme, spec: &SliderSpec<'_>, value: f64, decimals: usize) {
+fn render_slider_value(
+    ui: &mut Ui,
+    theme: &Theme,
+    spec: &SliderSpec<'_>,
+    (value, decimals): (f64, usize),
+    height: f32,
+) {
     let text = format!("{}{}", format_value(value, decimals), spec.suffix);
     // The label is never interactive, so it takes the idle text colour
     let idle = look::Interaction {
@@ -1535,7 +1565,7 @@ fn render_slider_value(ui: &mut Ui, theme: &Theme, spec: &SliderSpec<'_>, value:
     let color = look::get_slider_look(theme, idle).text;
     // `.slider .out`: 12 px secondary text, at least 36 px wide, right-aligned
     ui.allocate_ui_with_layout(
-        Vec2::new(36.0, H_MD),
+        Vec2::new(36.0, height),
         egui::Layout::right_to_left(egui::Align::Center),
         |ui| {
             ui.label(

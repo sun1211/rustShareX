@@ -418,6 +418,12 @@ fn render_folder(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>, label:
 
 /// The tool's action, as wide as its column, and the message line under it.
 fn render_foot(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    render_run(ui, draw, out);
+    render_message(ui, draw);
+}
+
+/// The tool's action.
+fn render_run(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
     let push = Push {
         icon: Some(get_tool_icon(draw.view.tool)),
         primary: true,
@@ -427,6 +433,10 @@ fn render_foot(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
     };
     let run = ("s-it-run", draw.view.run_key);
     render_push(ui, &draw.look, out, run, push, ToolAction::Run);
+}
+
+/// What the last action said, or how to get there.
+fn render_message(ui: &mut Ui, draw: &Draw<'_>) {
     render_muted(ui, &draw.look, "s-it-message", &draw.view.message);
 }
 
@@ -515,35 +525,18 @@ fn render_resizer_jpeg(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) 
     });
 }
 
-/// The thumbnailer's options.
+/// The thumbnail size card: width and height in pixels, then the JPEG quality.
 fn render_thumbnailer(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    // Two sizes and the quality slider
     let th = draw.values.th;
-    render_num(
-        ui,
-        draw,
-        out,
-        ("s-th-width", "it-width"),
-        (1.0, 10000.0),
-        th.0,
-        Field::ThWidth,
-    );
-    render_num(
-        ui,
-        draw,
-        out,
-        ("s-th-height", "it-height"),
-        (1.0, 10000.0),
-        th.1,
-        Field::ThHeight,
-    );
-    render_slide(
-        ui,
-        draw,
-        out,
-        ("s-th-quality", "it-th-quality"),
-        th.2,
-        Field::ThQuality,
-    );
+    let width = ("s-th-width", "it-width", Field::ThWidth);
+    render_pixels(ui, draw, out, width, th.0);
+    let height = ("s-th-height", "it-height", Field::ThHeight);
+    render_pixels(ui, draw, out, height, th.1);
+    render_labelled(ui, draw, "it-th-quality", |ui, _| {
+        let ids = ("s-th-quality", "it-th-quality");
+        render_slide(ui, draw, out, ids, th.2, Field::ThQuality);
+    });
 }
 
 /// The converter's options.
@@ -972,9 +965,17 @@ fn render_output_card(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
         |ui| {
             render_output_extra(ui, draw, out);
             render_output(ui, draw, out);
-            render_foot(ui, draw, out);
+            render_output_foot(ui, draw, out);
         },
     );
+}
+
+/// The action inside the output card; the thumbnailer has it under the cards.
+fn render_output_foot(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    // The thumbnailer's window has no side pane
+    if draw.view.tool != Tool::Thumbnailer {
+        render_foot(ui, draw, out);
+    }
 }
 
 /// The rows of the output card before the name template (only the resizer has its format there).
@@ -1009,6 +1010,39 @@ fn render_batch_part(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>, pa
         ToolPart::Centre => render_preview(ui, draw),
         ToolPart::Toolbar | ToolPart::Footer => {}
     }
+}
+
+/// The thumbnailer: no preview, its cards fill the middle.
+fn render_cards_window(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    let spec = ToolSpec {
+        id: "s-it",
+        toolbar: false,
+        left: Some(Pane::LIST),
+        right: None,
+        footer: false,
+        main: Pane::MAIN,
+    };
+    tool_frame(ui, draw.look.theme, &spec, |ui, part| {
+        render_cards_part(ui, draw, out, part);
+    });
+}
+
+/// One part of the thumbnailer's window.
+fn render_cards_part(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>, part: ToolPart) {
+    // Only a list and a middle
+    match part {
+        ToolPart::Left => render_list(ui, draw, out),
+        ToolPart::Centre => render_cards_main(ui, draw, out),
+        ToolPart::Right | ToolPart::Toolbar | ToolPart::Footer => {}
+    }
+}
+
+/// The two cards, the message, then the action.
+fn render_cards_main(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    render_options_card(ui, draw, out);
+    render_output_card(ui, draw, out);
+    render_message(ui, draw);
+    render_run(ui, draw, out);
 }
 
 /// The splitter.
@@ -1212,7 +1246,8 @@ pub fn show_tool(ui: &mut Ui, draw: &Draw<'_>) -> Vec<ToolAction> {
         Tool::Splitter => render_splitter_panel(ui, draw, &mut out),
         Tool::Comparer => render_comparer_panel(ui, draw, &mut out),
         Tool::Icon => render_icon_panel(ui, draw, &mut out),
-        Tool::Combiner | Tool::Resizer | Tool::Converter | Tool::Watermark | Tool::Thumbnailer => {
+        Tool::Thumbnailer => render_cards_window(ui, draw, &mut out),
+        Tool::Combiner | Tool::Resizer | Tool::Converter | Tool::Watermark => {
             render_batch(ui, draw, &mut out);
         }
     }

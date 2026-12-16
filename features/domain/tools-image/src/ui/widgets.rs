@@ -285,11 +285,12 @@ pub fn render_slider<A>(
         suffix: "",
         show_value: true,
         enabled: true,
-        width: 300.0,
+        // As wide as the column it sits in, the value included
+        width: ui.available_width(),
     };
     let mut moved = value;
     // A move reports the new value
-    if sx_ui_kit::widgets::slider(ui, look.theme, &spec, &mut moved).changed() {
+    if sx_ui_kit::widgets::slider_row(ui, look.theme, &spec, &mut moved).changed() {
         out.push(make(moved));
     }
 }

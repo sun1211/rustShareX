@@ -212,8 +212,28 @@ pub fn tool_row<R>(ui: &mut Ui, theme: &Theme, label: &str, add_control: impl Fn
     if ui.available_width() <= STACK_AT {
         render_stacked(ui, theme, label, add_control)
     } else {
-        form_row_named(ui, theme, label, add_control).inner
+        render_beside(ui, theme, label, add_control)
     }
+}
+
+/// Space between the controls of one row (`.row .ctl { gap: 8px }`).
+const CONTROL_GAP: f32 = 8.0;
+
+/// The label in its column, the controls beside it with their own gap rather than the label's. The row is as high as what it
+/// holds (a slider's line is lower than a box).
+fn render_beside<R>(ui: &mut Ui, theme: &Theme, label: &str, add_control: impl FnOnce(&mut Ui) -> R) -> R {
+    let full = ui.spacing().interact_size.y;
+    ui.scope(|ui| {
+        ui.spacing_mut().interact_size.y = 0.0;
+        let row = form_row_named(ui, theme, label, |ui| {
+            // Inside the row the controls keep their usual height and gap
+            ui.spacing_mut().interact_size.y = full;
+            ui.spacing_mut().item_spacing.x = CONTROL_GAP;
+            add_control(ui)
+        });
+        row.inner
+    })
+    .inner
 }
 
 /// The label above the control.
@@ -238,7 +258,7 @@ fn render_stacked<R>(ui: &mut Ui, theme: &Theme, label: &str, add_control: impl 
 mod tests {
     use super::*;
     use crate::theme::{Accent, Mode};
-    use crate::widgets::{SegmentSpec, segmented_choice};
+    use crate::widgets::{SegmentSpec, SliderSpec, segmented_choice, slider_row};
     use egui::accesskit::{Role, Toggled};
     use egui_kittest::Harness;
     use egui_kittest::kittest::{NodeT, Queryable};
@@ -318,6 +338,51 @@ mod tests {
         assert!(control.top() >= label.bottom(), "{label:?} {control:?}");
         let (label, control) = draw(700.0);
         assert!(control.left() > label.right(), "{label:?} {control:?}");
+    }
+
+    /// Covers: [UI-S-10-09] In a wide row the controls sit 8 px apart (`.row .ctl { gap: 8px }`), not the 16 px of the label's
+    /// gap; a row holding the slider is one 18 px line, as the old `.slider` row is.
+    #[test]
+    fn a_wide_rows_controls_are_8_apart_and_its_slider_row_is_one_line() {
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(700.0, 200.0))
+            .build_ui_state(
+                |ui, row: &mut f32| {
+                    let theme = theme(ui);
+                    tool_row(ui, &theme, "Folder:", |ui| {
+                        ui.horizontal(|ui| {
+                            // Two controls next to each other, as a field and its Browse button are
+                            for id in ["s-t-one", "s-t-two"] {
+                                let control = ui.button(id);
+                                crate::a11y::annotate(ui.ctx(), &control, id);
+                            }
+                        });
+                    });
+                    let top = ui.cursor().top();
+                    tool_row(ui, &theme, "Quality:", |ui| {
+                        let spec = SliderSpec {
+                            id: "s-t-slider",
+                            label: "Quality",
+                            min: 0.0,
+                            max: 100.0,
+                            step: 1.0,
+                            suffix: "",
+                            show_value: true,
+                            enabled: true,
+                            width: 300.0,
+                        };
+                        slider_row(ui, &theme, &spec, &mut 50.0);
+                    });
+                    // What the slider's row took, without the space after it
+                    *row = ui.cursor().top() - top - ui.spacing().item_spacing.y;
+                },
+                0.0_f32,
+            );
+        h.run_steps(3);
+        let rect = |id: &'static str| h.get_by(move |n| n.author_id() == Some(id)).rect();
+        let gap = rect("s-t-two").left() - rect("s-t-one").right();
+        assert_eq!(gap, 8.0);
+        assert_eq!(*h.state(), 18.0);
     }
 
     /// Covers: [UI-S-10-07] The choice of a tool window is a radio group whose picked option is checked.
