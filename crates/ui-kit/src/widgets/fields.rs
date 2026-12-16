@@ -773,14 +773,34 @@ fn get_select_text<'a>(spec: &SelectSpec<'a>, selected: Option<usize>) -> (&'a s
     }
 }
 
+/// The space from the select's edge to its text: the 1 px border and the 10 px padding (`.select { padding: 0 10px }`).
+const SELECT_INSET: f32 = 11.0;
+/// The size of the chevron (`.select > .ic:last-child { font-size: 14px }`).
+const SELECT_CHEVRON: f32 = 14.0;
+/// The gap between the text and the chevron (`.select { gap: 6px }`).
+const SELECT_GAP: f32 = 6.0;
+
+/// The text of a select laid out on one line, cut with "…" where it would run past `room` (`.select .val { text-overflow: ellipsis }`).
+fn get_select_galley(ui: &Ui, text: &str, ink: Color32, room: f32) -> std::sync::Arc<egui::Galley> {
+    let mut job = egui::text::LayoutJob::simple_singleline(text.to_owned(), get_label_font(), ink);
+    // One row, as wide as the room; what does not fit is replaced by an ellipsis
+    job.wrap = egui::text::TextWrapping {
+        max_width: room,
+        max_rows: 1,
+        break_anywhere: true,
+        overflow_character: Some('…'),
+    };
+    ui.painter().layout_job(job)
+}
+
 /// Draws the closed select box.
 fn select_button(ui: &mut Ui, theme: &Theme, spec: &SelectSpec<'_>, text: &str, has_value: bool) -> Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::new(spec.width, H_MD), look::get_sense(spec.enabled));
     let colors = look::get_field_look(theme, look::get_interaction(&response, spec.enabled), false);
     let ink = get_select_ink(&colors, has_value);
-    let galley = ui
-        .painter()
-        .layout_no_wrap(text.to_owned(), get_label_font(), ink);
+    // The room for the text: between the padding and the chevron's box, a gap before it
+    let room = spec.width - 2.0 * SELECT_INSET - SELECT_CHEVRON - SELECT_GAP;
+    let galley = get_select_galley(ui, text, ink, room);
     // Frame, text at the left, chevron at the right, focus ring
     let painter = ui.painter();
     painter.rect(
@@ -791,14 +811,23 @@ fn select_button(ui: &mut Ui, theme: &Theme, spec: &SelectSpec<'_>, text: &str, 
         StrokeKind::Inside,
     );
     painter.galley(
-        Pos2::new(rect.left() + SPACE_8, rect.center().y - galley.size().y / 2.0),
+        Pos2::new(
+            rect.left() + SELECT_INSET,
+            rect.center().y - galley.size().y / 2.0,
+        ),
         galley,
         ink,
     );
     painter.rect_stroke(rect.expand(2.0), RADIUS_SM, colors.focus, StrokeKind::Outside);
-    let chevron = Rect::from_center_size(Pos2::new(rect.right() - 14.0, rect.center().y), Vec2::splat(14.0));
+    let chevron = Rect::from_center_size(
+        Pos2::new(
+            rect.right() - SELECT_INSET - SELECT_CHEVRON / 2.0,
+            rect.center().y,
+        ),
+        Vec2::splat(SELECT_CHEVRON),
+    );
     Icon::ChevronDown
-        .image(14.0)
+        .image(SELECT_CHEVRON)
         .tint(colors.hint)
         .paint_at(ui, chevron);
     response

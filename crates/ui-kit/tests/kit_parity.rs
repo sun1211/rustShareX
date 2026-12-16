@@ -2456,3 +2456,82 @@ fn a_disabled_number_field_keeps_its_border_and_takes_the_disabled_fill() {
         p.control_border
     );
 }
+
+/// Covers: [UI-S-04-07] A select is the old `.select` (`s-set-01`, 260 px): the text starts 11 px from the left edge (1 px border + 10 px padding), the
+/// 14 px chevron's box ends 11 px from the right edge, and a text too long for the room between them is cut with "…" (the old "Clipboard upload with
+/// content vie…") instead of running under the chevron (the test's text is longer than the old one: it must not fit in 260 px).
+#[test]
+fn a_select_pads_its_text_and_cuts_a_long_one_with_an_ellipsis() {
+    let harness = draw(|ui, theme, seen| {
+        let options = [
+            SelectOption {
+                label: "Open main window",
+                enabled: true,
+            },
+            SelectOption {
+                label: "Clipboard upload with content viewer and a much longer tail",
+                enabled: true,
+            },
+        ];
+        // Two selects, 260 px wide, the second showing the long option
+        for (n, id) in ["s-short", "s-long"].into_iter().enumerate() {
+            let spec = SelectSpec {
+                id,
+                label: "Job",
+                options: &options,
+                placeholder: "",
+                enabled: true,
+                width: 260.0,
+            };
+            let mut chosen = Some(n);
+            let picked = ui.scope(|ui| {
+                select(ui, theme, &spec, &mut chosen);
+            });
+            // The first select is remembered as the short one, the second as the long one
+            let name = if n == 0 { "short" } else { "long" };
+            seen.rects.insert(name, picked.response.rect);
+        }
+    });
+    let seen = harness.state();
+    let short = seen.rects["short"];
+    // The short text sits 11 px from the left edge
+    let text = text_shape(seen, "Open main window");
+    assert_eq!(
+        text.pos.x - short.left(),
+        11.0,
+        "the text starts {} px from the left edge",
+        text.pos.x - short.left()
+    );
+    // The long one is cut (the galley keeps the whole text, the painted line ends with the ellipsis)
+    let long = seen.rects["long"];
+    let cut = seen
+        .shapes
+        .iter()
+        .find_map(|s| {
+            // The text shape of the long option
+            if let Shape::Text(t) = s {
+                return t.galley.text().starts_with("Clipboard upload").then(|| t.clone());
+            }
+            None
+        })
+        .expect("the long option was painted");
+    // The painted line ends with the ellipsis glyph
+    let last = cut
+        .galley
+        .rows
+        .first()
+        .and_then(|row| row.glyphs.last())
+        .map(|g| g.chr);
+    assert_eq!(
+        last,
+        Some('…'),
+        "the long option's line does not end with an ellipsis"
+    );
+    // Room: from 11 px in to 6 px before the 14 px chevron, which ends 11 px from the right edge
+    let room = long.width() - 11.0 - (11.0 + 14.0 + 6.0);
+    assert!(
+        cut.galley.size().x <= room + 0.5,
+        "the cut text is {} px wide, the room is {room}",
+        cut.galley.size().x
+    );
+}

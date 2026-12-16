@@ -336,3 +336,66 @@ fn the_frame_has_a_search_magnifier_and_the_classic_page_bar() {
         "no 8 px handle 3 px inside the track: {greys:?}"
     );
 }
+
+/// Covers: [UI-S-04-08] The tray-action selects of `s-set-01` (old picture) show the job's name as the app's catalog has it ("Open main window",
+/// "Capture region", "Clipboard upload with content viewer") in a 260 px select (`.w-lg`; measured 527..786 in the old picture), and *Edit quick
+/// task menu…* has a 16 px icon before its text.
+#[test]
+fn the_tray_actions_show_job_names_in_260_px_selects_and_the_quick_menu_button_has_an_icon() {
+    let mut harness = general();
+    // The catalog of the whole app holds the job names (`job-<Name>`, the main window's); the test loads the three the picture shows
+    harness.state_mut().i18n.add_resource(
+        "en",
+        "jobs",
+        "job-OpenMainWindow = Open main window\njob-RectangleRegion = Capture region\njob-ClipboardUploadWithContentViewer = Clipboard upload with content viewer\n",
+    ).unwrap();
+    harness.run();
+    harness.run();
+    let texts: Vec<String> = harness
+        .state()
+        .shapes
+        .iter()
+        .filter_map(|s| {
+            // The texts painted in the frame
+            if let Shape::Text(t) = s {
+                return Some(t.galley.text().to_owned());
+            }
+            None
+        })
+        .collect();
+    // The three names, and none of the Title Case ids the page showed before
+    for name in [
+        "Open main window",
+        "Capture region",
+        "Clipboard upload with content viewer",
+    ] {
+        assert!(
+            texts.iter().any(|t| t == name),
+            "no select shows {name:?}: {texts:?}"
+        );
+    }
+    // Every tray select is 260 px wide
+    // (the stable ids are lower case)
+    for id in [
+        "trayleftdoubleclickaction",
+        "trayleftclickaction",
+        "traymiddleclickaction",
+    ] {
+        let select: Rect = harness
+            .get_by(|n| n.author_id().is_some_and(|a| a.ends_with(id)))
+            .rect();
+        assert_eq!(select.width(), 260.0, "the select {id} is {select:?}");
+    }
+    // The button's 16 px icon sits inside it, left of the text
+    let button: Rect = harness
+        .get_by(|n| n.author_id().is_some_and(|a| a.ends_with("editquicktaskmenu")))
+        .rect();
+    let icon = harness.state().shapes.iter().any(|s| {
+        // A textured 16 px rectangle inside the button
+        if let Shape::Rect(r) = s {
+            return r.brush.is_some() && (r.rect.width() - 16.0).abs() < 0.5 && button.contains_rect(r.rect);
+        }
+        false
+    });
+    assert!(icon, "no 16 px icon inside the button {button:?}");
+}

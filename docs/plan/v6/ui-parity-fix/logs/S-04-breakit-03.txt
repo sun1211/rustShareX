@@ -1,0 +1,12 @@
+== red before the change (first run of UI-S-04-07, before select_button was changed)
+assertion `left == right` failed: the text starts 8 px from the left edge / left: 8.0 / right: 11.0
+== break 32 (first try, assertion read `galley.elided`): no overflow character -> test stayed GREEN, so the assertion was too weak; changed it to read the last glyph of the painted line
+== break 32 (second try, last-glyph assertion): no overflow character
+test a_select_pads_its_text_and_cuts_a_long_one_with_an_ellipsis ... FAILED
+
+failures:
+
+--
+thread 'a_select_pads_its_text_and_cuts_a_long_one_with_an_ellipsis' (4043734) panicked at crates/ui-kit/tests/kit_parity.rs:2524:5:
+assertion `left == right` failed: the long option's line does not end with an ellipsis
+  left: Some('w')

@@ -8,7 +8,7 @@ use super::model::{
     Card, Choice, Control, ControlKind, ControlState, Ctx, Page, Support, check_shown, clamp_number,
     control_state, document_path, read_path, visible_controls,
 };
-use super::page_icons::get_page_icon;
+use super::page_icons::{get_action_icon, get_page_icon};
 use super::render_editors::{
     EditorsView, render_browse, render_checklist, render_clipboard_formats, render_integrations,
     render_personal_folder, render_screenshots_folder, render_size,
@@ -16,14 +16,15 @@ use super::render_editors::{
 use egui::{Color32, Ui};
 use serde_json::Value as Json;
 use sx_kernel::i18n::I18n;
-use sx_settings_model::build::words;
 use sx_sharex_json::Value;
 use sx_ui_kit::a11y;
 use sx_ui_kit::theme::Theme;
+use sx_ui_kit::theme::generated::H_MD;
 use sx_ui_kit::widgets::{
-    ButtonVariant, ColorInputSpec, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, TextFieldSpec,
-    TextKind, ToggleKind, TreeNode, button, card, card_heading, color_input, form_row, logic, number_field,
-    page_title, select, settings_nav, settings_navigation, settings_page, text_field, toggle,
+    ButtonSpec, ButtonVariant, ColorInputSpec, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec,
+    TextFieldSpec, TextKind, ToggleKind, TreeNode, button, button_ex, card, card_heading, color_input,
+    form_row, logic, number_field, page_title, select, settings_nav, settings_navigation, settings_page,
+    text_field, toggle,
 };
 
 /// The accent shown while no valid `#RRGGBB` is stored (`$TS control-view.tsx` `colorValue`).
@@ -373,7 +374,8 @@ fn render_select(
         options: &shown,
         placeholder: "",
         enabled,
-        width: 240.0,
+        // The old selects are 260 px wide (`<Select row width="lg">`, `.w-lg`)
+        width: 260.0,
     };
     // The label column, then the combo
     form_row(ui, draw.theme, &label, |ui| {
@@ -423,7 +425,8 @@ fn render_job(ui: &mut Ui, draw: &Draw<'_>, control: &Control, enabled: bool) ->
         .iter()
         .map(|member| Choice {
             value: (*member).to_owned(),
-            label: words(member),
+            // The name the catalog gives the job, as the main window and the hotkeys show it (`job-<Name>`)
+            label: draw.i18n.tr(&format!("job.{member}")),
         })
         .collect();
     render_select(ui, draw, control, &options, false, enabled)
@@ -450,16 +453,21 @@ fn render_action(
     command: &'static str,
     enabled: bool,
 ) -> Option<Action> {
-    let pressed = button(
-        ui,
-        draw.theme,
-        &control_id(control),
-        &draw.i18n.tr(&control.label_key()),
-        ButtonVariant::Default,
-        false,
+    let label = draw.i18n.tr(&control.label_key());
+    // The design's icon in front of the label, for the buttons that have one
+    let spec = ButtonSpec {
+        id: &control_id(control),
+        label: &label,
+        icon: get_action_icon(control.id),
+        hint: None,
+        variant: ButtonVariant::Default,
+        active: false,
         enabled,
-    );
-    pressed.clicked().then_some(Action::Run(command))
+        height: H_MD,
+    };
+    button_ex(ui, draw.theme, &spec)
+        .clicked()
+        .then_some(Action::Run(command))
 }
 
 /// A control whose editor is not built yet: its label and a note saying so.

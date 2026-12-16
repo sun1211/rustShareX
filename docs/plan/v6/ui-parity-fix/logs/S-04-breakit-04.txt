@@ -1,0 +1,25 @@
+== red before the change (first run of UI-S-04-08): no select shows "Open main window": [... "Open Main Window", ... "Rectangle Region", ... "Clipboard Upload With Content Viewer" ...]
+== break 33: width 240 again
+test the_tray_actions_show_job_names_in_260_px_selects_and_the_quick_menu_button_has_an_icon ... FAILED
+
+failures:
+
+--
+thread 'the_tray_actions_show_job_names_in_260_px_selects_and_the_quick_menu_button_has_an_icon' (4053021) panicked at features/core/settings/tests/f3_settings_layout.rs:387:9:
+assertion `left == right` failed: the select trayleftdoubleclickaction is [[535.0 443.0] - [775.0 477.0]]
+== break 34: no icon for the button
+test the_tray_actions_show_job_names_in_260_px_selects_and_the_quick_menu_button_has_an_icon ... FAILED
+
+failures:
+
+--
+thread 'the_tray_actions_show_job_names_in_260_px_selects_and_the_quick_menu_button_has_an_icon' (4053524) panicked at features/core/settings/tests/f3_settings_layout.rs:400:5:
+no 16 px icon inside the button [[289.0 581.0] - [459.7 615.0]]
+== break 35: the catalog is not asked (the member name split into words)
+test the_tray_actions_show_job_names_in_260_px_selects_and_the_quick_menu_button_has_an_icon ... FAILED
+
+failures:
+
+--
+thread 'the_tray_actions_show_job_names_in_260_px_selects_and_the_quick_menu_button_has_an_icon' (4054061) panicked at features/core/settings/tests/f3_settings_layout.rs:372:9:
+no select shows "Open main window": ["Search settings", "", "General", "Theme", "Integration", "Paths", "Settings", "Main window", "Clipboard formats", "Upload", "History", "Print", "Proxy", "Advanced", "Checklist", "General", "Application", "Language:", "Auto

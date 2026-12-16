@@ -5,6 +5,21 @@
 
 use sx_ui_kit::icons::Icon;
 
+/// The icon in front of the label of the action button `id`: the one `$TS control-view.tsx` `ACTION_ICONS` names, none for a button it
+/// does not list.
+pub fn get_action_icon(id: &str) -> Option<Icon> {
+    // One arm per button of the application pages that has an icon
+    match id {
+        "editQuickTaskMenu" => Some(Icon::Zap),
+        "installDevBuild" => Some(Icon::Download),
+        "export" => Some(Icon::Upload),
+        "import" => Some(Icon::Download),
+        "reset" => Some(Icon::RotateCcw),
+        "printSettings" => Some(Icon::SlidersHorizontal),
+        _ => None,
+    }
+}
+
 /// The icon of the page `id`: the one the `$TS` page table names, a dot for a page it does not list.
 pub fn get_page_icon(id: &str) -> Icon {
     // One arm per page, in navigation order
