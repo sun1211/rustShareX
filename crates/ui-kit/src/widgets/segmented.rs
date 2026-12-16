@@ -171,6 +171,33 @@ pub fn segmented_fit(
     specs: &[SegmentSpec<'_>],
     selected: &mut usize,
 ) -> bool {
+    // The frame is only as wide as its segments
+    render_fit(ui, theme, (id, label), specs, selected, 0.0)
+}
+
+/// A [`segmented_fit`] whose frame takes the whole width (`.seg` stretched by a column): the segments stay as wide as their text,
+/// at the left.
+pub fn segmented_bar(
+    ui: &mut Ui,
+    theme: &Theme,
+    id: &str,
+    label: &str,
+    specs: &[SegmentSpec<'_>],
+    selected: &mut usize,
+) -> bool {
+    let width = ui.available_width();
+    render_fit(ui, theme, (id, label), specs, selected, width)
+}
+
+/// Draws the segments at their natural widths in a frame at least `min_width` wide; returns whether the selection moved.
+fn render_fit(
+    ui: &mut Ui,
+    theme: &Theme,
+    (id, label): (&str, &str),
+    specs: &[SegmentSpec<'_>],
+    selected: &mut usize,
+    min_width: f32,
+) -> bool {
     let before = *selected;
     let p = theme.palette();
     // The width of each label in the font a segment draws it in
@@ -192,7 +219,7 @@ pub fn segmented_fit(
     // The frame: the segments, the gaps between them and the border and padding around
     let gaps = specs.len().saturating_sub(1) as f32 * SEGMENT_GAP;
     let total = widths.iter().sum::<f32>() + gaps + 2.0 * FRAME_INSET;
-    let (frame, _) = ui.allocate_exact_size(Vec2::new(total, H_MD), egui::Sense::hover());
+    let (frame, _) = ui.allocate_exact_size(Vec2::new(total.max(min_width), H_MD), egui::Sense::hover());
     ui.painter().rect(
         frame,
         RADIUS_SM,

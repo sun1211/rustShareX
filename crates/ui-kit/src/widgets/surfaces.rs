@@ -9,7 +9,7 @@ use crate::a11y;
 use crate::icons::Icon;
 use crate::theme::Theme;
 use crate::theme::generated::{
-    H_MD, ICON_MD, ICON_XL, RADIUS_LG, RADIUS_MD, RADIUS_SM, SETTINGS_NAV_W, SPACE_4, SPACE_6, SPACE_8,
+    H_MD, H_SM, ICON_MD, ICON_XL, RADIUS_LG, RADIUS_MD, RADIUS_SM, SETTINGS_NAV_W, SPACE_4, SPACE_6, SPACE_8,
     SPACE_10, SPACE_12, SPACE_16, TILE,
 };
 use egui::{
@@ -760,22 +760,47 @@ pub fn empty_block(
     title: &str,
     description: &str,
 ) -> Response {
-    // Icon, title and description stacked and centred as one group
+    // The kit's `.empty`: glyph, title and hint stacked and centred, 8 apart, inside 32 points above and below
     let p = theme.palette();
     ui.vertical_centered(|ui| {
         a11y::describe_ui(ui, accesskit::Role::Group, title, id);
-        ui.add_space(SPACE_16);
-        ui.add(icon.image(40.0).tint(p.text_tertiary));
+        ui.spacing_mut().item_spacing.y = 0.0;
+        ui.add_space(EMPTY_PAD);
+        ui.add(icon.image(EMPTY_GLYPH).tint(p.text_tertiary));
         ui.add_space(SPACE_8);
         ui.label(
             egui::RichText::new(title)
-                .family(crate::fonts::weight_family(600))
+                .font(crate::fonts::font(14.0, 600))
                 .color(p.text),
         );
-        ui.label(egui::RichText::new(description).color(p.text_secondary));
-        ui.add_space(SPACE_4);
+        render_empty_hint(ui, p.text_secondary, description);
+        ui.add_space(EMPTY_PAD);
     })
     .response
+}
+
+/// Space above and below an empty block.
+const EMPTY_PAD: f32 = 32.0;
+/// The side of an empty block's glyph.
+const EMPTY_GLYPH: f32 = 36.0;
+/// The widest an empty block's hint runs before it wraps.
+const EMPTY_HINT_WIDTH: f32 = 360.0;
+
+/// The hint line of an empty block, left out when there is none.
+fn render_empty_hint(ui: &mut Ui, colour: egui::Color32, hint: &str) {
+    // No words, no line and no gap
+    if hint.is_empty() {
+        return;
+    }
+    ui.add_space(SPACE_8);
+    let width = EMPTY_HINT_WIDTH.min(ui.available_width());
+    ui.allocate_ui_with_layout(
+        Vec2::new(width, 0.0),
+        egui::Layout::top_down(egui::Align::Center),
+        |ui| {
+            ui.label(egui::RichText::new(hint).size(12.0).color(colour));
+        },
+    );
 }
 
 /// A thick horizontal rule that separates the groups of a navigation list, inset `inset` points on both sides.
@@ -916,6 +941,138 @@ pub fn kbd(ui: &mut Ui, theme: &Theme, text: &str) -> Response {
         p.text_secondary,
     );
     response
+}
+
+/// Padding inside a capsule (`.capsule-bar { padding: 4px }`).
+const CAPSULE_PAD: i8 = 4;
+/// Room between the parts of a button of a capsule (`.btn.sm { padding: 0 10px; gap: 6px }`).
+const CAPSULE_BUTTON: (f32, f32) = (10.0, 6.0);
+/// The size of the words of a button of a capsule (`.btn.sm { font-size: 12px }`).
+const CAPSULE_FONT: f32 = 12.0;
+/// The share of the error colour an outlined glyph keeps while its source is off (`opacity: .6`).
+const STRUCK_OPACITY: f32 = 0.6;
+
+/// The pill of a floating toolbar (`.capsule-bar`): the raised surface at 92 %, the strong border, the large radius and the
+/// medium shadow.
+pub fn capsule_frame(theme: &Theme) -> egui::Frame {
+    let p = theme.palette();
+    let shadow = crate::shadow::get_frame_shadow(crate::shadow::get_shadow_token(
+        theme,
+        crate::shadow::Elevation::Md,
+    ));
+    egui::Frame::new()
+        .fill(p.bg_elevated.gamma_multiply(0.92))
+        .stroke(Stroke::new(1.0, p.border_strong))
+        .corner_radius(RADIUS_LG)
+        .shadow(shadow)
+        .inner_margin(egui::Margin::same(CAPSULE_PAD))
+}
+
+/// A button of a capsule (`.capsule-bar .btn.sm`).
+#[derive(Debug, Clone, Copy)]
+pub struct CapsuleButtonSpec<'a> {
+    /// Stable `s-…` id.
+    pub id: &'a str,
+    /// Accessible name and tooltip.
+    pub label: &'a str,
+    /// The glyph.
+    pub icon: Icon,
+    /// Words painted beside the glyph.
+    pub text: Option<&'a str>,
+    /// `.btn.icon`: a 28 px square around a glyph of this size.
+    pub square: Option<f32>,
+    /// `Ghost`, `Danger` or `Primary`.
+    pub variant: ButtonVariant,
+    /// The `.active` state of a ghost button.
+    pub active: bool,
+    /// The glyph is dimmed and struck through: the source it stands for is off.
+    pub struck: bool,
+    /// Whether it can be pressed.
+    pub enabled: bool,
+}
+
+/// The ink of a capsule button. The old `.btn.ghost` rule follows `.btn.active` in the style sheet: it takes away the accent
+/// fill of an active ghost button and leaves its `--sx-accent-fg` ink.
+fn get_capsule_ink(theme: &Theme, spec: &CapsuleButtonSpec<'_>, flat: Color32) -> Color32 {
+    // Only an active ghost button changes its ink
+    if spec.active && spec.variant == ButtonVariant::Ghost {
+        look::get_dimmed(theme.accent.foreground, spec.enabled)
+    } else {
+        flat
+    }
+}
+
+/// The width of a capsule button whose words are `words` wide, and the size of its glyph.
+fn get_capsule_size(square: Option<f32>, words: Option<f32>) -> (f32, f32) {
+    let (pad, gap) = CAPSULE_BUTTON;
+    let text = words.map_or(0.0, |w| gap + w);
+    // A square button is as wide as it is high; any other holds its glyph, its words and the padding and border
+    square.map_or((2.0 * pad + 2.0 + ICON_MD + text, ICON_MD), |glyph| (H_SM, glyph))
+}
+
+/// The diagonal stroke across a struck glyph.
+fn paint_strike(ui: &Ui, centre: Pos2, ink: Color32) {
+    let half = egui::vec2(5.0, -5.0);
+    ui.painter()
+        .line_segment([centre - half, centre + half], Stroke::new(2.0, ink));
+}
+
+/// Draws a capsule button and returns its response.
+pub fn capsule_button(ui: &mut Ui, theme: &Theme, spec: &CapsuleButtonSpec<'_>) -> Response {
+    let font = crate::fonts::font(CAPSULE_FONT, 500);
+    let words = spec.text.map(|text| {
+        ui.painter()
+            .layout_no_wrap(text.to_owned(), font.clone(), Color32::PLACEHOLDER)
+    });
+    let (width, glyph) = get_capsule_size(spec.square, words.as_ref().map(|g| g.size().x));
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(width, H_SM), look::get_sense(spec.enabled));
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Button, spec.enabled, spec.label));
+    // The active state is the ink's, not the fill's: the look is taken without it
+    let look = look::get_button_look(
+        theme,
+        spec.variant,
+        false,
+        look::get_button_interaction(&response, spec.enabled),
+    );
+    let ink = get_capsule_ink(theme, spec, look.text);
+    crate::gradient::render_fill(ui.painter(), rect, look::get_radius(), look.fill, look.gradient);
+    ui.painter().rect_stroke(
+        rect,
+        look::get_radius(),
+        Stroke::new(1.0, look.border),
+        StrokeKind::Inside,
+    );
+    // With words the glyph stands left of them, else in the middle
+    let left = words.as_ref().map_or(rect.center().x - glyph / 2.0, |_| {
+        rect.left() + CAPSULE_BUTTON.0 + 1.0
+    });
+    let at = Rect::from_min_size(Pos2::new(left, rect.center().y - glyph / 2.0), Vec2::splat(glyph));
+    // A struck glyph gets its diagonal stroke
+    let shade = if spec.struck {
+        ink.gamma_multiply(STRUCK_OPACITY)
+    } else {
+        ink
+    };
+    spec.icon.image(glyph).tint(shade).paint_at(ui, at);
+    // A source that is off is struck through
+    if spec.struck {
+        paint_strike(ui, at.center(), shade);
+    }
+    words.into_iter().for_each(|galley| {
+        let origin = Pos2::new(
+            at.right() + CAPSULE_BUTTON.1,
+            rect.center().y - galley.size().y / 2.0,
+        );
+        ui.painter().galley_with_override_text_color(origin, galley, ink);
+    });
+    ui.painter().rect_stroke(
+        rect.expand(2.0),
+        look::get_radius(),
+        look.focus,
+        StrokeKind::Outside,
+    );
+    a11y::annotate(ui.ctx(), &response, spec.id);
+    response.on_hover_text(spec.label)
 }
 
 /// A rounded bar floating over the content, centred horizontally on `anchor`'s x with its top at `anchor`'s y and

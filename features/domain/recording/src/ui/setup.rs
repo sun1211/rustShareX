@@ -4,7 +4,7 @@
 //! Original: `ScreenRecorderBarWindow`. Ported from: `$TS packages/ui-dom/src/recording/recorder-setup.tsx`. The model
 //! (source views, toggles, delay labels) is `sx_recording_model::setup_bar`; here is only the draft state and drawing.
 
-use super::render::Look;
+use super::render::{Look, render_line};
 use egui::{Key, RichText, Ui};
 use sx_recording_model::devices::DeviceCatalog;
 use sx_recording_model::setup_bar::{
@@ -12,9 +12,10 @@ use sx_recording_model::setup_bar::{
     setup_source_view, start_delay_label, start_delay_tooltip, toggle_setup_source,
 };
 use sx_ui_kit::icons::Icon;
+use sx_ui_kit::theme::generated::{ICON_MD, ICON_SM};
 use sx_ui_kit::widgets::{
-    ButtonVariant, IconButtonSpec, NumberFieldSpec, SelectOption, SelectSpec, TabSpec, ToggleKind, button,
-    icon_button, number_field, select, tabs, toggle,
+    ButtonVariant, CapsuleButtonSpec, NumberFieldSpec, SelectOption, SelectSpec, TabSpec, ToggleKind, button,
+    capsule_button, capsule_frame, number_field, select, tabs, toggle,
 };
 
 /// The mouse highlighter's options the bar edits.
@@ -153,26 +154,46 @@ fn source_icon(kind: SetupSourceKind) -> Icon {
     }
 }
 
+/// The height of the row inside the pill (the 20 px separator and its 6 px margins).
+const PILL_ROW: f32 = 32.0;
+/// Room between the parts of the pill (`.capsule-bar { gap: 2px }`).
+const PILL_GAP: f32 = 2.0;
+
 /// An icon button of the toolbar; true when clicked.
 fn render_tool(
     ui: &mut Ui,
     look: &Look<'_>,
-    id: &str,
-    icon: Icon,
-    label: &str,
-    active: bool,
-    enabled: bool,
+    (id, icon, label): (&str, Icon, &str),
+    (active, enabled): (bool, bool),
 ) -> bool {
-    let spec = IconButtonSpec {
+    let spec = CapsuleButtonSpec {
         id,
-        icon,
         label,
-        shortcut: None,
-        variant: ButtonVariant::Toolbar,
+        icon,
+        text: None,
+        square: None,
+        variant: ButtonVariant::Ghost,
         active,
+        struck: false,
         enabled,
     };
-    icon_button(ui, look.theme, &spec).clicked()
+    capsule_button(ui, look.theme, &spec).clicked()
+}
+
+/// The small square button beside a tool that opens its panel; true when clicked.
+fn render_arrow(ui: &mut Ui, look: &Look<'_>, id: &str, label: &str) -> bool {
+    let spec = CapsuleButtonSpec {
+        id,
+        label,
+        icon: Icon::ChevronDown,
+        text: None,
+        square: Some(ICON_SM),
+        variant: ButtonVariant::Ghost,
+        active: false,
+        struck: false,
+        enabled: true,
+    };
+    capsule_button(ui, look.theme, &spec).clicked()
 }
 
 /// The bar. Returns the answer in the frame the user pressed Record, Cancel or Escape.
@@ -183,11 +204,54 @@ pub fn render_setup(ui: &mut Ui, look: &Look<'_>, state: &mut SetupState) -> Opt
     let error = setup_error(&views);
     let mut decision = None;
     ui.vertical(|ui| {
-        decision = render_toolbar(ui, look, state, &views, error.is_none());
+        // The pill is only as wide as its buttons
+        capsule_frame(look.theme).show(ui, |ui| {
+            decision = render_toolbar(ui, look, state, &views, error.is_none());
+        });
         render_error(ui, look, error);
         render_open_panel(ui, look, state, &views);
     });
     decision.or(escape).map(|record| state.answer(record))
+}
+
+/// The record button, outlined in the error colour; true when clicked.
+fn render_record(ui: &mut Ui, look: &Look<'_>, can_record: bool) -> bool {
+    let label = look.i18n.tr("recorder-setup-record");
+    let spec = CapsuleButtonSpec {
+        id: "rec-setup-record",
+        label: &label,
+        icon: Icon::Circle,
+        text: None,
+        square: None,
+        variant: ButtonVariant::Danger,
+        active: false,
+        struck: false,
+        enabled: can_record,
+    };
+    capsule_button(ui, look.theme, &spec).clicked()
+}
+
+/// The options button and Cancel at the end of the pill; `Some(false)` is Cancel.
+fn render_end_tools(ui: &mut Ui, look: &Look<'_>, state: &mut SetupState) -> Option<bool> {
+    let options = look.i18n.tr("recorder-setup-options");
+    let shown = (state.panel == Some(Panel::Options), true);
+    // A click opens or closes the options
+    if render_tool(ui, look, ("rec-setup-options", Icon::Settings, &options), shown) {
+        state.toggle_panel(Panel::Options);
+    }
+    let cancel = look.i18n.tr("recorder-setup-cancel");
+    let spec = CapsuleButtonSpec {
+        id: "rec-setup-cancel",
+        label: &cancel,
+        icon: Icon::X,
+        text: None,
+        square: Some(ICON_MD),
+        variant: ButtonVariant::Ghost,
+        active: false,
+        struck: false,
+        enabled: true,
+    };
+    capsule_button(ui, look.theme, &spec).clicked().then_some(false)
 }
 
 /// The toolbar; `Some(true)` is Record, `Some(false)` Cancel.
@@ -200,38 +264,19 @@ fn render_toolbar(
 ) -> Option<bool> {
     // The steps of render toolbar, in order
     let mut decision = None;
+    ui.spacing_mut().interact_size.y = PILL_ROW;
     ui.horizontal(|ui| {
-        let record = look.i18n.tr("recorder-setup-record");
-        let recorded = render_tool(
-            ui,
-            look,
-            "rec-setup-record",
-            Icon::Circle,
-            &record,
-            false,
-            can_record,
-        );
-        decision = decision.or(recorded.then_some(true));
+        ui.spacing_mut().item_spacing = egui::vec2(PILL_GAP, 0.0);
+        ui.set_min_height(PILL_ROW);
+        decision = render_record(ui, look, can_record).then_some(true);
+        render_line(ui, look);
         views.iter().for_each(|view| render_source(ui, look, state, view));
+        // The second line parts the sources from the delay, cursor and highlighter
+        render_line(ui, look);
         render_delay_tools(ui, look, state);
         render_cursor_tools(ui, look, state);
-        let options = look.i18n.tr("recorder-setup-options");
-        let options_active = state.panel == Some(Panel::Options);
-        // Branch taken only when `render_tool(`
-        if render_tool(
-            ui,
-            look,
-            "rec-setup-options",
-            Icon::Settings,
-            &options,
-            options_active,
-            true,
-        ) {
-            state.toggle_panel(Panel::Options);
-        }
-        let cancel = look.i18n.tr("recorder-setup-cancel");
-        let cancelled = render_tool(ui, look, "rec-setup-cancel", Icon::X, &cancel, false, true);
-        decision = decision.or(cancelled.then_some(false));
+        render_line(ui, look);
+        decision = decision.or(render_end_tools(ui, look, state));
     });
     decision
 }
@@ -240,16 +285,9 @@ fn render_toolbar(
 fn render_source(ui: &mut Ui, look: &Look<'_>, state: &mut SetupState, view: &SetupSourceView) {
     let id = format!("rec-setup-{}", slug(view.kind));
     let label = format!("{}: {}", view.label, view.device_name);
-    // Branch taken only when `render_tool(`
-    if render_tool(
-        ui,
-        look,
-        &id,
-        source_icon(view.kind),
-        &label,
-        view.enabled,
-        view.toggle_enabled,
-    ) {
+    let shown = (view.enabled, view.toggle_enabled);
+    // A click switches the source on or off
+    if render_tool(ui, look, (&id, source_icon(view.kind), &label), shown) {
         state.capture = toggle_setup_source(&state.capture, view, !view.enabled);
     }
     let panel_id = format!("{id}-panel");
@@ -261,8 +299,8 @@ fn render_source(ui: &mut Ui, look: &Look<'_>, state: &mut SetupState, view: &Se
         )],
         None,
     );
-    // Branch taken only when `render_tool(ui, look, &panel_id, Icon::ChevronDown, &setting`
-    if render_tool(ui, look, &panel_id, Icon::ChevronDown, &settings, false, true) {
+    // The arrow opens or closes the source's panel
+    if render_arrow(ui, look, &panel_id, &settings) {
         state.toggle_panel(Panel::Source(view.kind));
     }
 }
@@ -275,21 +313,18 @@ fn render_delay_tools(ui: &mut Ui, look: &Look<'_>, state: &mut SetupState) {
         look.i18n.tr("recorder-setup-delay"),
         start_delay_tooltip(&state.capture)
     );
-    // Branch taken only when `render_tool(ui, look, "rec-setup-delay", Icon::Timer, &label`
-    if render_tool(ui, look, "rec-setup-delay", Icon::Timer, &label, enabled, true) {
-        state.capture.start_delay_enabled = !enabled;
-    }
-    let settings = look.i18n.tr("recorder-setup-delay-settings");
-    // Branch taken only when `render_tool(`
+    // A click switches the start delay
     if render_tool(
         ui,
         look,
-        "rec-setup-delay-panel",
-        Icon::ChevronDown,
-        &settings,
-        false,
-        true,
+        ("rec-setup-delay", Icon::Timer, &label),
+        (enabled, true),
     ) {
+        state.capture.start_delay_enabled = !enabled;
+    }
+    let settings = look.i18n.tr("recorder-setup-delay-settings");
+    // The arrow opens or closes the delay panel
+    if render_arrow(ui, look, "rec-setup-delay-panel", &settings) {
         state.toggle_panel(Panel::Delay);
     }
 }
@@ -297,43 +332,26 @@ fn render_delay_tools(ui: &mut Ui, look: &Look<'_>, state: &mut SetupState) {
 /// The cursor toggle, the highlighter toggle and its panel arrow.
 fn render_cursor_tools(ui: &mut Ui, look: &Look<'_>, state: &mut SetupState) {
     let cursor = look.i18n.tr("recorder-setup-cursor");
-    // Branch taken only when `render_tool(`
+    let shown = (state.capture.show_cursor, true);
+    // A click switches the cursor in the recording
     if render_tool(
         ui,
         look,
-        "rec-setup-cursor",
-        Icon::MousePointer2,
-        &cursor,
-        state.capture.show_cursor,
-        true,
+        ("rec-setup-cursor", Icon::MousePointer2, &cursor),
+        shown,
     ) {
         state.capture.show_cursor = !state.capture.show_cursor;
     }
     let highlighter = look.i18n.tr("recorder-setup-highlighter");
     let on = state.capture.mouse_highlighter;
-    // Branch taken only when `render_tool(`
-    if render_tool(
-        ui,
-        look,
-        "rec-setup-highlighter",
-        Icon::Sparkles,
-        &highlighter,
-        on,
-        true,
-    ) {
+    let spec = ("rec-setup-highlighter", Icon::Sparkles, highlighter.as_str());
+    // A click switches the mouse highlighter
+    if render_tool(ui, look, spec, (on, true)) {
         state.capture.mouse_highlighter = !on;
     }
     let settings = look.i18n.tr("recorder-setup-highlighter-settings");
-    // Branch taken only when `render_tool(`
-    if render_tool(
-        ui,
-        look,
-        "rec-setup-highlighter-panel",
-        Icon::ChevronDown,
-        &settings,
-        false,
-        true,
-    ) {
+    // The arrow opens or closes the highlighter panel
+    if render_arrow(ui, look, "rec-setup-highlighter-panel", &settings) {
         state.toggle_panel(Panel::Highlighter);
     }
 }

@@ -715,6 +715,8 @@ fn show(
             #[cfg(feature = "e2e")]
             e2e::register_viewer(viewer.clone());
             #[cfg(feature = "e2e")]
+            e2e::register_scrolling(Arc::clone(&scrolling));
+            #[cfg(feature = "e2e")]
             let hook = e2e::start(
                 &ctx,
                 shell.quit_intent(),

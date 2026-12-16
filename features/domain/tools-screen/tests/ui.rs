@@ -60,9 +60,11 @@ fn i18n() -> I18n {
 }
 
 fn theme(ui: &egui::Ui) -> Theme {
+    // The design's theme, glyphs and fonts, as the app installs them
     let theme = Theme::new(Mode::Dark, Accent::default_accent());
     theme.apply(ui.ctx());
     sx_ui_kit::icons::install(ui.ctx());
+    sx_ui_kit::fonts::install(ui.ctx());
     theme
 }
 
@@ -92,7 +94,9 @@ fn window(host: &ScreenToolsHost) -> (Harness<'static, Rig>, Arc<Mutex<Vec<Follo
     let mut h = Harness::builder().with_size(vec2(790.0, 520.0)).build_ui_state(
         |ui, r: &mut Rig| {
             let theme = theme(ui);
-            let next = run_color_frame(ui, &mut r.state, &theme, &i18n());
+            // Over the whole window, as the shell gives it to a window's content
+            let whole = egui::UiBuilder::new().max_rect(ui.ctx().content_rect());
+            let next = run_color_frame(&mut ui.new_child(whole), &mut r.state, &theme, &i18n());
             // Every non-trivial follow-up is kept for the test
             if next != Followup::Stay {
                 r.followups.lock().unwrap().push(next);
@@ -387,4 +391,128 @@ fn dialog_mode_hands_the_colour_back_on_ok_and_nothing_on_cancel() {
     steps(&mut h);
     click(&mut h, "cp-cancel");
     assert_eq!(followups.lock().unwrap().last().copied(), Some(Followup::Close));
+}
+
+/// Every painted text with the point it starts at.
+fn painted(h: &Harness<'static, Rig>) -> Vec<(String, egui::Pos2)> {
+    h.output()
+        .shapes
+        .iter()
+        .filter_map(|clipped| {
+            // Only a text shape says where words stand
+            let egui::Shape::Text(t) = &clipped.shape else {
+                return None;
+            };
+            Some((t.galley.job.text.clone(), t.pos + t.galley.rect.min.to_vec2()))
+        })
+        .collect()
+}
+
+/// Covers: [UI-S-07-03] the colour picker is the old window (`$TS color-picker-window.tsx`, picture `s-com-06`, 790 x 600): the field
+/// and slider left, two rows of mode and name, fifteen labelled boxes four in a row in the old order, then the swatch row and the tabs
+#[test]
+fn the_boxes_are_labelled_and_stand_in_the_old_order() {
+    let (host, _) = host(None);
+    host.hub().open_color(None);
+    let (mut h, _) = window(&host);
+    h.set_size(vec2(790.0, 600.0));
+    steps(&mut h);
+    let words = painted(&h);
+    // The word `text` in the right column (which starts at 314) below `top`; "Red" is also the colour's name further up
+    let find = |text: &str, top: f32| {
+        words
+            .iter()
+            .find(|(t, pos)| t == text && pos.x > 300.0 && pos.y > top)
+            .unwrap_or_else(|| panic!("'{text}' is not painted: {words:?}"))
+            .1
+    };
+    // Mode and name stand over the grid with their label in the left column
+    for (text, top) in [("Color mode", 20.0), ("Color name", 62.0)] {
+        let at = find(text, top);
+        assert!(
+            (at.x - 314.0).abs() <= 1.0 && at.y > top && at.y < top + 34.0,
+            "{text}: {at:?}"
+        );
+    }
+    // Four labelled boxes in a row, 108 wide and 8 apart, a row every 66 points from 104
+    let labels = [
+        "Hex",
+        "Decimal",
+        "Alpha",
+        "Red",
+        "Green",
+        "Blue",
+        "Hue °",
+        "Saturation %",
+        "Brightness %",
+        "Cyan %",
+        "Magenta %",
+        "Yellow %",
+        "Key %",
+    ];
+    // Box `i` stands in column `i % 4` of line `i / 4`
+    for (i, text) in labels.iter().enumerate() {
+        let at = find(text, 100.0);
+        let want = egui::pos2(314.0 + (i % 4) as f32 * 116.0, 104.0 + (i / 4) as f32 * 66.0);
+        assert!(
+            (at - want).length() <= 3.0,
+            "{text} stands at {at:?}, not {want:?}"
+        );
+    }
+    // The swatch row under the boxes, the two glyph buttons at its right end, the tabs under it
+    let rect = |id: &str| h.get_by(|n| n.author_id() == Some(id)).rect();
+    let (swatch, clipboard) = (rect("cp-current"), rect("cp-pick-clipboard"));
+    assert!(
+        (swatch.width() - 48.0).abs() < 0.5 && (swatch.height() - 24.0).abs() < 0.5,
+        "{swatch:?}"
+    );
+    assert!(
+        (clipboard.max.x - 770.0).abs() <= 1.0 && (clipboard.height() - 28.0).abs() < 0.5,
+        "{clipboard:?}"
+    );
+    assert!(rect("cp-pick-screen").max.x <= clipboard.min.x);
+    let (recent, standard) = (rect("cp-recent"), rect("cp-standard"));
+    assert!(
+        recent.min.y >= clipboard.max.y && recent.max.x <= standard.min.x,
+        "{recent:?} {standard:?}"
+    );
+    assert!((recent.height() - 28.0).abs() < 0.5, "{recent:?}");
+    // The frame of the tabs spans the page from padding to padding
+    let framed = h.output().shapes.iter().any(|c| {
+        matches!(&c.shape, egui::Shape::Rect(r) if (r.rect.width() - 750.0).abs() < 1.0 && (r.rect.height() - 34.0).abs() < 0.5)
+    });
+    assert!(framed, "no 750 x 34 frame");
+    // The standard palette stands twelve to a line across the page, in square cells
+    click(&mut h, "cp-standard");
+    let rect = |id: &str| h.get_by(|n| n.author_id() == Some(id)).rect();
+    let (first, last, next) = (rect("cp-swatch-0"), rect("cp-swatch-11"), rect("cp-swatch-12"));
+    assert!(
+        (first.min.x - 20.0).abs() <= 1.0 && (last.max.x - 770.0).abs() <= 1.0,
+        "{first:?} {last:?}"
+    );
+    assert!(
+        (first.min.y - last.min.y).abs() < 0.5 && next.min.y >= first.max.y,
+        "{first:?} {next:?}"
+    );
+    assert!((first.width() - first.height()).abs() < 0.5, "{first:?}");
+}
+
+/// Covers: [UI-S-07-03] a colour typed into Hex fills the Red, Green and Blue boxes
+#[test]
+fn typing_a_hex_colour_fills_the_red_green_and_blue_boxes() {
+    // Scenario: select the whole hex text and type a new colour over it
+    let (host, _) = host(None);
+    host.hub().open_color(None);
+    let (mut h, _) = window(&host);
+    steps(&mut h);
+    h.get_by(|n| n.author_id() == Some("cp-hex")).focus();
+    h.step();
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    h.step();
+    // The typed text replaces the selection
+    h.get_by(|n| n.author_id() == Some("cp-hex")).type_text("#336699");
+    steps(&mut h);
+    assert_eq!(value(&h, "cp-red"), "51");
+    assert_eq!(value(&h, "cp-green"), "102");
+    assert_eq!(value(&h, "cp-blue"), "153");
 }

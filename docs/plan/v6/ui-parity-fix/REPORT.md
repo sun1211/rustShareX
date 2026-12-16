@@ -1426,6 +1426,69 @@ Break-its (`logs/S-06-breakit-1.txt`, B72..B95): all RED except **B87**, which s
 
 **Not compared**: the custom uploader's Overview, Body, Response and Test tabs and its dialogs (no old picture); the other destination pages than Imgur.
 
+## S-07 · Capture and recording (9 screens)
+
+**Spec**: old pictures `s-cap-01..05`, `s-com-06`, `s-rec-01..03` and their `$TS` sources. **Status: NOT DONE** — the gate is "the 9 ids `ok`"; 14 of 18 pictures are `ok`, 4 are `close` (`logs/S-07-parity.txt`, side by side in `evidence/`).
+
+| picture | dark | light | what still differs |
+|---|---|---|---|
+| `s-cap-01` | **close** 98/100 % | **close** 98/100 % | icon rows only: the old overlay page had no styles, so its tool glyphs are black (several are invisible on the dark bar). Kept the visible outline glyphs. **Owner decision needed** |
+| `s-cap-02` | ok 100/100 % | ok 100/100 % | nothing reported |
+| `s-cap-03` | ok 97/96 % | **close** 98/94 % | one row "Electron y=595-612 has no Rust row": the Rust capture has transparent rounded window corners, the old page capture has none. The compare tool was not changed |
+| `s-cap-04` | ok 100/100 % | ok 100/100 % | nothing reported |
+| `s-cap-05` | ok 96/95 % | **close** 96/93 % | same corner artifact (y=476-491, the status bar's left end) |
+| `s-com-06` | ok 99/98 % | ok 99/97 % | the old picture shows masked numbers ("000"); Rust shows the real values (kept) |
+| `s-rec-01` | ok 100/100 % | ok 100/100 % | the timer shows the seconds already run (old picture 00:00:00); the tool notes a 5 px row offset although the pill edges are at the same pixels (y=5, 6, 46, 47) |
+| `s-rec-02` | ok 100/100 % | ok 100/100 % | the speaker is dim: see "behaviour gaps" below |
+| `s-rec-03` | ok 96/95 % | ok 97/94 % | nothing reported |
+
+**A fault in the measuring tool, found and fixed.** After the Mac's main display became a DELL P2319H (1080 x 1920), three verdicts turned from `ok` to not ok with no change to those screens. `app.windowshot` returned the pixels in the display's colour space: the page read (20,20,22) and the card (29,29,33) for theme colours (19,20,23) and (31,32,37). The window picture is now redrawn into sRGB (`crates/platform/src/native/macos/capture.rs`, used by the e2e screenshot only); the page then reads (20,20,23), the card (32,32,37), and the three verdicts returned to their earlier numbers. Earlier steps' pictures were taken before this change.
+
+**What changed**
+
+| screen | change |
+|---|---|
+| `s-cap-01` | the toolbar is the old wrapping bar (32 px buttons, 4 px gaps, 384 px wide on a small display); the pointer text is monospace on its baseline |
+| `s-cap-02` | preview card as the old one (140 x 184); the state runs on a 300 x 200 fake display (P-3) |
+| `s-cap-03/04` | scrolling window (F-13) and the dashed capture frame (`region_frame`, new in the kit); the empty block follows the kit padding |
+| `s-cap-05` | two cards, radios, mono region text, number box with "seconds", *Start* at the right, status bar |
+| `s-com-06` | colour field and slider, labelled boxes four to a row, swatch row, *Recent/Standard* segment |
+| `s-rec-01/02` | one pill (new kit `capsule_frame`, `capsule_button`), no visible state word, sizes 420 x 52 and 860 x 470, both windows frameless and see-through |
+| `s-rec-03` | head with tile, two cards, source rows, footer band with *Reset options*; the reset question's answers at the right |
+
+The plan says "label column 180 px + 450 px selects" for `s-rec-03`; the old picture measures 246 px to the select and a 620 px select. The picture was followed.
+
+| test | what it proves | red seen |
+|---|---|---|
+| UI-S-07-01 (`ui_auto.rs`) | *Start* at the right with the play glyph, two radios in the old order | B99 |
+| UI-S-07-02 (`ui_bar.rs`, `ui_setup.rs`) | no painted state word, outlined Stop, pill 42 high and as wide as its buttons | before the change; B102..B104 |
+| UI-S-07-03 (`ui.rs`, 2) | labelled boxes in the old order; typing Hex fills Red/Green/Blue | B100, B101 |
+| UI-S-07-04 (`ui_toolbar.rs`, 3) | toolbar wraps and centres like the old; text on its baseline | B96..B98 |
+| UI-S-07-05 (`screen_ui.rs`) | preview card parts where the old card has them | B110 |
+| UI-S-07-06 (`region_frame.rs`) | the capture frame is dashed on four sides | B108 |
+| UI-S-07-07 (`ui_ffmpeg_options.rs`) | cards, rows, path box, footer and reset answers where the old window has them | before the change; B105, B106 |
+| UI-K-4-06 (`empty_block.rs`, 2) | empty block padding and gaps | B109 |
+| UI-P-2-07 (`capture.rs`) | a picture in the display's colour space reads in sRGB | B107 |
+
+The plan's UI-S-07-04 counts "row 1 eight, row 2 three" buttons: those are the glyphs visible in the old picture. The old source has 10 and 4; the test checks those.
+
+**Behaviour gaps found on the way (not fixed, not part of a screen step)**
+
+1. The recorder never gives FFmpeg the system audio, camera or extra microphone inputs: `build_recording_extras` has no caller and `features/domain/recording/src/recorder.rs` passes `extras: None` (lines 449, 780). So the speaker button stays off; the old app enables it on macOS through its "System output" helper.
+2. The setup bar saves only microphone, system audio, cursor, frame rate, show timer, start delay and fixed duration. Camera, mouse highlighter, gain, bit rate, show bar and show labels are not saved.
+3. The recorder bar and setup bar are not placed next to the recorded region, and the bar cannot be dragged over it.
+
+**Owner should know**
+
+- An active toggle in the two recorder bars is drawn as in the old app, whose style rules give it dark accent ink on a clear background: in the dark theme it is nearly unreadable. The dim cursor in `s-rec-02` is the **on** state; the plan reads it as "cursor icon disabled when the feature is off", but the old source marks the button active when the cursor is shown. The source was followed.
+- The Video, Audio and Advanced tabs of the options window keep their plain headings (the old window used cards; its audio card glyph `audio-lines` is not in the icon set). They are not pictured.
+
+**Capture states**: `s_cap_01..05`, `s_com_06`, `s_rec_01..03` added or changed in `layout_parity.rs`; the recorder states use the fake FFmpeg. `states.json`: also seven rows that the committed S-04 and S-05 work had left `"capture": false` (`s-new-02`, `s-set-01a`, `s-set-02a..d`, `s-set-03`), so `every_opened_id_is_an_electron_state` was red at those commits.
+
+**Real runs**: e2e `tools_screen_windows` 8/8, `capture_overlay` 31 passed (1 ignored), `recording_bar` 10/10, `recording_setup` 10/10, `auto_capture` 5/5, `scrolling` 5/6 (the failure is the known `the_options_dialog_saves_the_options_and_they_come_back_after_a_restart`), `layout_parity` @LP@. Unit and kittest: recording 138, auto-capture 27, tools-screen 117, capture 129, scrolling 10, ui-kit + shell 381, platform 71, all passed; clippy `-D warnings` and `cargo xtask comments` clean. `cargo xtask trace --card UI-S-07`: **0 ids checked** (no `UI-` card list), so it proves nothing.
+
+**NOT VERIFIED**: the frameless, see-through recorder windows on the real screen (window captures are opaque); Windows and Linux; 2x scale.
+
 ## Final runs of this stretch (after K-1..K-6, S-01)
 
 **E2E, `cargo xtask e2e --suite layout_parity`** (`logs/final-e2e-layout-parity-01.txt`): `105 passed; 1 failed` in 602 s. The failure was mine: `every_opened_id_is_an_electron_state` said

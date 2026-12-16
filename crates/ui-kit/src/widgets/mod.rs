@@ -70,20 +70,20 @@ pub use logic::TreeNode;
 pub use overlay_card::{OverlayCardSpec, OverlayOutcome, TileTone, overlay_card, overlay_card_plain};
 pub use pickers::{
     ChoiceCell, ColorPanelOut, ColorPanelSpec, OptionCard, SWATCH_SIZE, Swatch, choice_grid, click_menu,
-    color_panel, option_cards, swatch_row,
+    color_panel, option_cards, swatch_grid, swatch_row,
 };
-pub use segmented::{SegmentSpec, segmented_fit, segmented_tabs};
+pub use segmented::{SegmentSpec, segmented_bar, segmented_fit, segmented_tabs};
 pub use status_pill::{status_pill, status_tile};
 pub use surfaces::{
-    IconButtonSpec, RadioOption, StatusKind, accent_swatch, card, classic_scroll_area, empty_block, field,
-    floating_bar, form_row, heading_block, icon_button, icon_button_glyph, icon_button_sized, icon_tile, kbd,
-    labeled_switch_row, logo_badge, page_title, panel_head, radio, radio_group, radio_group_sized,
-    radio_sized, rule, separator, settings_nav, settings_page, status_icon, switch_row, text_link, tile,
-    visible_scroll_bars,
+    CapsuleButtonSpec, IconButtonSpec, RadioOption, StatusKind, accent_swatch, capsule_button, capsule_frame,
+    card, classic_scroll_area, empty_block, field, floating_bar, form_row, heading_block, icon_button,
+    icon_button_glyph, icon_button_sized, icon_tile, kbd, labeled_switch_row, logo_badge, page_title,
+    panel_head, radio, radio_group, radio_group_sized, radio_sized, rule, separator, settings_nav,
+    settings_page, status_icon, switch_row, text_link, tile, visible_scroll_bars,
 };
 pub use surfaces_cards::{
     badge, banner, capsule, capsule_icon, drop_tile, drop_zone, kv_grid, measure_badge, menu_card,
-    status_bar, status_bar_icon, status_bar_with,
+    region_frame, status_bar, status_bar_icon, status_bar_with,
 };
 pub use toolbar_dialog::{
     ToolbarDialogAction, ToolbarDialogSpec, ToolbarLabels, ToolbarRow, code_of, toolbar_dialog,

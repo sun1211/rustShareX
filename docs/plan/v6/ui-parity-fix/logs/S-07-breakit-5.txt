@@ -1,0 +1,23 @@
+== B108: region frame drawn as solid lines
+   exit 101
+   thread 'the_region_frame_is_dashed_on_all_four_sides' (5983533) panicked at crates/ui-kit/tests/region_frame.rs:29:5:
+   6 dashes
+   test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+   error: test failed, to rerun pass `-p sx-ui-kit --test region_frame`
+   restored: True
+== B109: empty block padding halved
+   exit 101
+   thread 'a_block_without_a_hint_ends_under_its_title' (5984043) panicked at crates/ui-kit/tests/empty_block.rs:81:5:
+   [[8.0 8.0] - [392.0 101.0]] [[161.0 68.0] - [238.9 85.0]]
+   thread 'the_empty_block_has_the_kit_padding_gaps_and_glyph_size' (5984044) panicked at crates/ui-kit/tests/empty_block.rs:61:5:
+   [[8.0 8.0] - [392.0 124.0]] [[161.0 68.0] - [238.9 85.0]]
+   test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+   error: test failed, to rerun pass `-p sx-ui-kit --test empty_block`
+   restored: True
+== B110: preview swatch 10 points narrower
+   exit 101
+   thread 'the_preview_card_holds_its_parts_where_the_old_card_has_them' (5985866) panicked at features/domain/tools-screen/tests/screen_ui.rs:272:5:
+   [([[8.0 8.0] - [8.0 8.0]], #1B_1B_1B_FF, 0.0), ([[0.0 0.0] - [300.0 200.0]], #00_00_00_FF, 0.0), ([[59.0 0.0] - [199.0 184.0]], #16_16_16_EB, 0.0), ([[59.0 0.0] - [199.0 184.0]], #00_00_00_00, 1.0), ([[67.0 8.0] - [75.0 16.0]], #14_0D_07_FF, 0.0), ([[75.0 8.0] - [83.0 16.0]], #15_0D_07_FF, 0.0), ([[
+   test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+   error: test failed, to rerun pass `-p sx-feature-tools-screen --test screen_ui`
+   restored: True

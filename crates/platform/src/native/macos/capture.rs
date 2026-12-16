@@ -15,16 +15,48 @@ use crate::capture::{
 use crate::error::{PlatformError, PlatformResult};
 use crate::native::frame;
 use crate::windows::WindowInspector;
-use objc2_core_foundation::{CGPoint, CGRect, CGSize};
+use objc2_core_foundation::{CFRetained, CFString, CGPoint, CGRect, CGSize};
 // ADR 0008: the deprecated grabs are the documented primary backend
 #[allow(deprecated)]
 use objc2_core_graphics::{
-    CGDisplayCreateImage, CGDisplayCreateImageForRect, CGWindowImageOption, CGWindowListCreateImage,
-    CGWindowListOption,
+    CGBitmapContextCreate, CGBitmapContextCreateImage, CGColorSpace, CGContext, CGDisplayCreateImage,
+    CGDisplayCreateImageForRect, CGImage, CGImageAlphaInfo, CGWindowImageOption, CGWindowListCreateImage,
+    CGWindowListOption, kCGColorSpaceSRGB,
 };
 use sx_contracts::cancel::Cancel;
 use sx_contracts::image::RgbaImage;
 use sx_geometry::{Physical, Rect};
+
+/// The picture redrawn into sRGB. A grab comes in the colour space of the display (a calibrated or wide-gamut monitor),
+/// whose numbers differ from the colours the app drew: a theme colour would read a few levels off.
+fn to_srgb(image: &CGImage) -> PlatformResult<CFRetained<CGImage>> {
+    // SAFETY: the constant is a CFString that lives as long as the process
+    redraw_in(image, unsafe { kCGColorSpaceSRGB })
+}
+
+/// The picture converted into the colour space called `name`, 8 bits per channel with its transparency.
+fn redraw_in(image: &CGImage, name: &CFString) -> PlatformResult<CFRetained<CGImage>> {
+    let failed = || PlatformError::Io("the picture could not be converted to another colour space".into());
+    let (w, h) = (CGImage::width(Some(image)), CGImage::height(Some(image)));
+    let space = CGColorSpace::with_name(Some(name)).ok_or_else(failed)?;
+    // SAFETY: a null data pointer lets CoreGraphics own the pixels; 0 bytes per row lets it choose the row length
+    let context = unsafe {
+        CGBitmapContextCreate(
+            std::ptr::null_mut(),
+            w,
+            h,
+            8,
+            0,
+            Some(&space),
+            CGImageAlphaInfo::PremultipliedLast.0,
+        )
+    }
+    .ok_or_else(failed)?;
+    let whole = CGRect::new(CGPoint::new(0.0, 0.0), CGSize::new(w as f64, h as f64));
+    // Drawing converts from the picture's own colour space into the context's
+    CGContext::draw_image(Some(&context), whole, Some(image));
+    CGBitmapContextCreateImage(Some(&context)).ok_or_else(failed)
+}
 
 /// Fails with `Permission` unless Screen Recording is granted (a grab without it returns wallpaper only).
 fn require_screen_recording() -> PlatformResult<()> {
@@ -287,7 +319,8 @@ impl ScreenCapturer for MacPlatform {
             ))
         })?;
         // Straight alpha: a see-through window (the ruler) keeps its transparent parts
-        let rgba = cg_image_to_rgba(&image, false)?;
+        let srgb = to_srgb(&image)?;
+        let rgba = cg_image_to_rgba(&srgb, false)?;
         // Pixels per point of this window: the picture's width over the window's width in points
         let scale = f64::from(rgba.width) / request.outer[2].max(1.0);
         Ok(CapturedFrame {
@@ -300,5 +333,51 @@ impl ScreenCapturer for MacPlatform {
             image: rgba,
             scale_factor: scale,
         })
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::expect_used)]
+mod tests {
+    use super::*;
+    use objc2_core_graphics::kCGColorSpaceDisplayP3;
+
+    /// A 2 x 2 sRGB picture of one colour.
+    fn flat(rgba: [u8; 4]) -> CFRetained<CGImage> {
+        let mut pixels = [rgba; 4];
+        // SAFETY: the constant is a CFString that lives as long as the process
+        let space = CGColorSpace::with_name(Some(unsafe { kCGColorSpaceSRGB })).expect("sRGB");
+        // SAFETY: the buffer holds 2 rows of 8 bytes and outlives the context; the image below is a copy of it
+        let context = unsafe {
+            CGBitmapContextCreate(
+                pixels.as_mut_ptr().cast(),
+                2,
+                2,
+                8,
+                8,
+                Some(&space),
+                CGImageAlphaInfo::PremultipliedLast.0,
+            )
+        }
+        .expect("context");
+        CGBitmapContextCreateImage(Some(&context)).expect("picture")
+    }
+
+    /// Covers: [UI-P-2-07] a window picture that arrives in the display's colour space reads in the app's own sRGB
+    /// colours again
+    #[test]
+    fn a_picture_in_the_display_colour_space_reads_in_srgb() {
+        let accent = [0, 120, 212, 255];
+        // SAFETY: the constant is a CFString that lives as long as the process
+        let p3 = redraw_in(&flat(accent), unsafe { kCGColorSpaceDisplayP3 }).expect("P3 picture");
+        let raw = cg_image_to_rgba(&p3, false).expect("P3 pixels").data[..4].to_vec();
+        // The same colour has other numbers on a wide-gamut display
+        assert_ne!(raw, accent);
+        let back = cg_image_to_rgba(&to_srgb(&p3).expect("sRGB picture"), false).expect("pixels");
+        let read = &back.data[..4];
+        // Rounding may move a channel by one level on each of the two conversions
+        for (got, want) in read.iter().zip(accent) {
+            assert!(got.abs_diff(want) <= 2, "{read:?} instead of {accent:?}");
+        }
     }
 }

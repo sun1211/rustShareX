@@ -1,0 +1,18 @@
+s-cap-01 dark True False 0.981 1.0 ['region 0: Electron row y=236-241 (x 18-35) has no Rust row near it', 'region 3: Electron row y=162-168 (x 286-290) has no Rust row near it', 'region 1: Rust row y=224-241 (x 99-150) has no Electron 
+s-cap-01 light True False 0.981 1.0 ['region 0: Electron row y=236-241 (x 18-35) has no Rust row near it', 'region 3: Electron row y=162-168 (x 286-290) has no Rust row near it', 'region 1: Rust row y=224-241 (x 99-150) has no Electron 
+s-cap-02 dark True True 1.0 1.0 []
+s-cap-02 light True True 1.0 1.0 []
+s-cap-03 dark True True 0.972 0.962 []
+s-cap-03 light True False 0.984 0.939 ['region 0: Electron row y=595-612 (x 14-78) has no Rust row near it']
+s-cap-04 dark True True 1.0 1.0 []
+s-cap-04 light True True 1.0 1.0 []
+s-cap-05 dark True True 0.955 0.949 []
+s-cap-05 light True False 0.958 0.933 ['region 0: Electron row y=476-491 (x 16-78) has no Rust row near it']
+s-com-06 dark True True 0.991 0.98 []
+s-com-06 light True True 0.989 0.972 []
+s-rec-01 dark True True 1.0 1.0 ['matched rows are off vertically by +5.0 px on average, worst +5']
+s-rec-01 light True True 1.0 1.0 ['matched rows are off vertically by +5.0 px on average, worst +5']
+s-rec-02 dark True True 1.0 1.0 []
+s-rec-02 light True True 1.0 1.0 []
+s-rec-03 dark True True 0.957 0.945 []
+s-rec-03 light True True 0.969 0.944 []

@@ -29,6 +29,11 @@ impl ScrollingSignal {
         self.start.store(true, Ordering::SeqCst);
     }
 
+    /// Asks for the window alone, without a capture: the test hook `app.openWindow` shows it at rest.
+    pub fn show(&self) {
+        self.open.store(true, Ordering::SeqCst);
+    }
+
     /// True once per request: the window opens.
     pub fn take_open(&self) -> bool {
         self.open.swap(false, Ordering::SeqCst)

@@ -66,9 +66,14 @@ struct Rig {
 }
 
 fn overlay(env: &Arc<Env>) -> (Harness<'static, Rig>, ScreenColorPickerService) {
+    overlay_sized(env, vec2(200.0, 100.0))
+}
+
+/// The overlay on a window `size` points big.
+fn overlay_sized(env: &Arc<Env>, size: egui::Vec2) -> (Harness<'static, Rig>, ScreenColorPickerService) {
     let picker = ScreenColorPickerService::new(Arc::new(Freezer), env.clone());
     assert!(picker.begin(PickMode::Copy));
-    let mut h = Harness::builder().with_size(vec2(200.0, 100.0)).build_ui_state(
+    let mut h = Harness::builder().with_size(size).build_ui_state(
         |ui, r: &mut Rig| {
             let next = run_screen_frame(ui, &mut r.state, None);
             // Every close is kept for the test
@@ -223,4 +228,64 @@ fn the_preview_flips_near_the_edges_and_stays_inside() {
     assert_eq!(preview_position((480.0, 10.0), 500.0, 400.0), (322.0, 28.0));
     assert_eq!(preview_position((10.0, 390.0), 500.0, 400.0), (28.0, 182.0));
     assert_eq!(preview_position((5.0, 5.0), 100.0, 100.0), (0.0, 0.0));
+}
+
+/// Covers: [UI-S-07-05] the card is the old one's (`$TS screen-color-picker-window.tsx`, picture `s-cap-02`): 140 wide and
+/// as high as its parts, the 122 magnifier and the 22 high swatch 6 apart inside a 1 point frame and 6 of padding, and no
+/// mark on the middle pixel of the magnifier
+#[test]
+fn the_preview_card_holds_its_parts_where_the_old_card_has_them() {
+    let env = Arc::new(Env::default());
+    let (mut h, _picker) = overlay_sized(&env, vec2(300.0, 200.0));
+    send(&mut h, Event::PointerMoved(pos2(41.0, 31.0)));
+    let painted = |h: &Harness<'static, Rig>| {
+        h.output()
+            .shapes
+            .iter()
+            .filter_map(|clipped| {
+                // The card, its parts and their frames are all rectangles
+                let egui::Shape::Rect(shape) = &clipped.shape else {
+                    return None;
+                };
+                Some((shape.rect, shape.fill, shape.stroke.width))
+            })
+            .collect::<Vec<_>>()
+    };
+    let rects = painted(&h);
+    let card = rects
+        .iter()
+        .find(|(r, ..)| r.min == pos2(59.0, 0.0) && (r.width() - 140.0).abs() < 0.5)
+        .unwrap_or_else(|| panic!("no card at the pointer: {rects:?}"))
+        .0;
+    assert!((card.height() - 184.0).abs() < 1.5, "{card:?}");
+    // The magnifier is 120 of pixels in a 1 point frame
+    let magnifier = egui::Rect::from_min_size(pos2(66.0, 7.0), vec2(122.0, 122.0));
+    assert!(
+        rects
+            .iter()
+            .any(|(r, _, stroke)| *r == magnifier && *stroke == 1.0),
+        "{rects:?}"
+    );
+    // The picture is 200 wide over 300 points (`frame.width / window.innerWidth`), so (41, 31) is its pixel (27, 20)
+    let swatch = egui::Rect::from_min_size(pos2(66.0, 135.0), vec2(126.0, 22.0));
+    let colour = egui::Color32::from_rgb(27, 20, 7);
+    assert!(
+        rects.iter().any(|(r, fill, _)| *r == swatch && *fill == colour),
+        "{rects:?}"
+    );
+    let info = h.output().shapes.iter().find_map(|clipped| {
+        // The one text of the card
+        let egui::Shape::Text(text) = &clipped.shape else {
+            return None;
+        };
+        Some(text.pos)
+    });
+    assert_eq!(info, Some(pos2(66.0, 163.0)));
+    // A square of one magnified pixel drawn with a line would mark the middle: the old magnifier draws the pixels only
+    assert!(
+        !rects
+            .iter()
+            .any(|(r, _, stroke)| *stroke > 0.0 && r.width() < 12.0),
+        "the middle pixel is outlined"
+    );
 }

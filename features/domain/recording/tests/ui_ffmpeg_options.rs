@@ -346,3 +346,88 @@ fn macos_lists_its_own_screen_grabber() {
             .contains(&"avfoundation".to_owned())
     );
 }
+
+/// Covers: [UI-S-07-07] the window at the old size: a head with its tile, two cards, the sources as label-and-select rows that
+/// fill the card, and Reset options in the band at the bottom (`$TS ffmpeg-options-window.tsx`, the s-rec-03 picture)
+#[test]
+fn the_sources_tab_is_laid_out_as_the_old_window() {
+    let options = FfmpegOptions {
+        override_cli_path: true,
+        cli_path: "/opt/ffmpeg".to_owned(),
+        ..FfmpegOptions::default()
+    };
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(940.0, 688.0))
+        .build_ui_state(
+            |ui, app: &mut App| {
+                let mut i18n = I18n::new();
+                i18n.add_resource("en", "kernel", KERNEL_EN).unwrap();
+                i18n.add_resource("en", "recording", RECORDING_EN).unwrap();
+                let theme = Theme::new(Mode::Dark, Accent::default_accent());
+                sx_ui_kit::icons::install(ui.ctx());
+                sx_ui_kit::fonts::install(ui.ctx());
+                theme.apply(ui.ctx());
+                let look = Look {
+                    theme: &theme,
+                    i18n: &i18n,
+                };
+                // The real window has no margin of its own around the page
+                let whole = egui::UiBuilder::new().max_rect(ui.ctx().content_rect());
+                app.events
+                    .extend(render_options(&mut ui.new_child(whole), &look, &mut app.state));
+            },
+            App {
+                state: OptionsState::new(options, Os::Macos),
+                events: Vec::new(),
+            },
+        );
+    h.run_steps(4);
+    let rect = |id: &str| h.get_by(|n| n.author_id() == Some(id)).rect();
+    let near = |got: f32, want: f32, what: &str| {
+        assert!((got - want).abs() <= 3.0, "{what}: {got} instead of {want}")
+    };
+    // The two cards of the sources tab, each with its own heading
+    near(rect("fo-card-executable").center().y, 152.0, "executable heading");
+    near(rect("fo-card-sources").center().y, 299.0, "sources heading");
+    // The path box and Browse share one row that ends at the card's inner edge
+    // The box itself is painted around the edit: find the rectangle that starts at the card's inner edge
+    let mut queue: Vec<egui::Shape> = h.output().shapes.iter().map(|c| c.shape.clone()).collect();
+    let mut boxes = Vec::new();
+    // Groups are opened until only single shapes are left
+    while let Some(shape) = queue.pop() {
+        // A painted rectangle is kept
+        if let egui::Shape::Rect(r) = &shape {
+            boxes.push(r.rect);
+        }
+        // A group of shapes is opened
+        if let egui::Shape::Vec(group) = shape {
+            queue.extend(group);
+        }
+    }
+    assert!(
+        boxes.iter().any(|b| (b.left() - 37.0).abs() <= 2.0
+            && (b.right() - 808.0).abs() <= 2.0
+            && (b.top() - 205.0).abs() <= 3.0),
+        "no path box from 37 to 808 at 205: {boxes:?}"
+    );
+    near(rect("fo-browse").right(), 903.0, "browse right");
+    // The sources are rows: a label column, then a select as wide as what is left
+    near(rect("fo-video-source").left(), 283.0, "video source left");
+    near(rect("fo-video-source").right(), 903.0, "video source right");
+    near(rect("fo-video-source").top(), 363.0, "video source top");
+    near(rect("fo-audio-source").top(), 409.0, "audio source top");
+    // The line under the sources is small text, so the second card ends right under it
+    near(rect("fo-device-status").center().y, 462.0, "device status");
+    // The footer band holds Reset options at its left
+    near(rect("fo-reset").left(), 16.0, "reset left");
+    near(rect("fo-reset").top(), 642.0, "reset top");
+    // The question takes the band: the text at the left, Cancel then Reset at the right (`.footer` with a spacer)
+    click(&mut h, "fo-reset");
+    let right = |id: &str| h.get_by(|n| n.author_id() == Some(id)).rect().right();
+    assert!(
+        (right("fo-reset-confirm-button") - 924.0).abs() <= 3.0,
+        "{}",
+        right("fo-reset-confirm-button")
+    );
+    assert!(right("fo-reset-cancel") < right("fo-reset-confirm-button"));
+}

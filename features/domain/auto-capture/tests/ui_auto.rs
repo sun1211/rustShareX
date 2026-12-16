@@ -33,7 +33,7 @@ fn disabled<S>(h: &Harness<'_, S>, id: &str) -> bool {
 fn window(options: AutoCaptureOptions) -> Harness<'static, Rig> {
     // The window over a rig, stepped twice so the accessibility tree exists
     let mut h = Harness::builder()
-        .with_size(egui::vec2(520.0, 420.0))
+        .with_size(egui::vec2(460.0, 498.0))
         .build_ui_state(
             |ui, s: &mut Rig| {
                 let mut i18n = I18n::new();
@@ -47,8 +47,12 @@ fn window(options: AutoCaptureOptions) -> Harness<'static, Rig> {
                     i18n: &i18n,
                 };
                 // The view comes from the rig, and the actions flow back into it
+                sx_ui_kit::icons::install(ui.ctx());
+                sx_ui_kit::fonts::install(ui.ctx());
                 let view = build_view(&s.options, &s.state, s.window.picked);
-                let actions = render_window(ui, &look, &view, &mut s.window);
+                // Over the whole window, as the shell's panel without a margin gives it
+                let whole = egui::UiBuilder::new().max_rect(ui.ctx().content_rect());
+                let actions = render_window(&mut ui.new_child(whole), &look, &view, &mut s.window);
                 s.actions.extend(actions);
             },
             Rig {
@@ -148,4 +152,65 @@ fn options_write_through_and_a_running_status_locks_them() {
     h.state_mut().actions.clear();
     click(&mut h, "auto-start-stop");
     assert_eq!(h.state().actions, vec![AutoAction::Stop]);
+}
+
+/// Every painted text with the point it starts at.
+fn painted(h: &Harness<'static, Rig>) -> Vec<(String, egui::Pos2)> {
+    h.output()
+        .shapes
+        .iter()
+        .filter_map(|clipped| {
+            // Only a text shape says where words stand
+            let egui::Shape::Text(t) = &clipped.shape else {
+                return None;
+            };
+            Some((t.galley.job.text.clone(), t.pos + t.galley.rect.min.to_vec2()))
+        })
+        .collect()
+}
+
+/// Covers: [UI-S-07-01] the window is the old one (`$TS auto-capture-window.tsx`, picture `s-cap-05`, 460 x 498): two cards,
+/// the radios "Custom region" over "Fullscreen", a Start with the play glyph at the right and the status bar at the bottom
+#[test]
+fn the_window_is_laid_out_as_the_old_one() {
+    let h = window(AutoCaptureOptions::default());
+    let at = |id: &str| h.get_by(|n| n.author_id() == Some(id)).rect();
+    let words = painted(&h);
+    let word = |text: &str| {
+        words
+            .iter()
+            .find(|(t, _)| t == text)
+            .unwrap_or_else(|| panic!("'{text}' is not painted: {words:?}"))
+            .1
+    };
+    // The headings of the two cards and the old labels
+    for text in [
+        "Capture area",
+        "Timing",
+        "Custom region",
+        "Fullscreen",
+        "Repeat time:",
+        "seconds",
+        "Automatically minimize to tray",
+        "Wait until tasks complete",
+    ] {
+        word(text);
+    }
+    assert!(word("Capture area").y < word("Timing").y);
+    // The radios stand under each other, custom first, inside 20 of page and 16 of card padding and its line
+    let (region, full) = (at("auto-mode-region"), at("auto-mode-fullscreen"));
+    assert!(region.max.y <= full.min.y, "{region:?} {full:?}");
+    assert!((region.min.x - 37.0).abs() < 1.5 && (full.min.x - 37.0).abs() < 1.5);
+    // Start is a control-high button at the right of the page, with a glyph before its word
+    let start = at("auto-start-stop");
+    assert!((start.max.x - 440.0).abs() < 1.0, "{start:?}");
+    assert!((start.height() - 34.0).abs() < 0.5, "{start:?}");
+    assert!(word("Start").x - start.min.x > 28.0, "no glyph in {start:?}");
+    // The status bar takes the last 32 points, edge to edge
+    let bar = at("auto-status-bar");
+    assert!(
+        (bar.max.y - 498.0).abs() < 0.5 && (bar.height() - 32.0).abs() < 0.5,
+        "{bar:?}"
+    );
+    assert!((bar.width() - 460.0).abs() < 0.5, "{bar:?}");
 }

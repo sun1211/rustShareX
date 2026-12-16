@@ -1,0 +1,30 @@
+== B102: recorder bar paints the state word
+   exit 101
+   thread 'the_bar_is_a_capsule_with_a_red_outlined_stop_and_no_state_word' (5897535) panicked at features/domain/recording/tests/ui_bar.rs:369:5:
+   ["Recording", "00:00:00"]
+   test result: FAILED. 10 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+   restored: True
+== B103: stop button loses its error outline
+   exit 101
+   thread 'the_bar_is_a_capsule_with_a_red_outlined_stop_and_no_state_word' (5898136) panicked at features/domain/recording/tests/ui_bar.rs:384:5:
+   no error outline around [[117.0 18.0] - [155.0 46.0]]
+   test result: FAILED. 10 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+   restored: True
+== B104: setup pill parts 8 px apart
+   exit 101
+   thread 'the_setup_bar_is_one_capsule_as_wide_as_its_buttons' (5898691) panicked at features/domain/recording/tests/ui_setup.rs:165:5:
+   [[8.0 8.0] - [645.0 50.0]]
+   test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+   restored: True
+== B105: options footer band padding lost
+   exit 101
+   thread 'the_sources_tab_is_laid_out_as_the_old_window' (5899380) panicked at features/domain/recording/tests/ui_ffmpeg_options.rs:387:9:
+   reset left: 8 instead of 16
+   test result: FAILED. 10 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+   restored: True
+== B106: source selects keep a fixed narrow width
+   exit 101
+   thread 'the_sources_tab_is_laid_out_as_the_old_window' (5900013) panicked at features/domain/recording/tests/ui_ffmpeg_options.rs:387:9:
+   video source right: 543 instead of 903
+   test result: FAILED. 10 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+   restored: True

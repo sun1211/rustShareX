@@ -229,6 +229,45 @@ pub fn swatch_row(ui: &mut Ui, theme: &Theme, swatches: &[Swatch<'_>]) -> Option
     picked
 }
 
+/// Space between the cells of a [`swatch_grid`] (`.chk-grid { gap: 4px }`).
+const GRID_GAP: f32 = 4.0;
+/// Corner radius of a cell of a [`swatch_grid`] (`.sw-cell { border-radius: 5px }`).
+const CELL_RADIUS: u8 = 5;
+
+/// A grid of square colour cells `columns` across the whole width (`.chk-grid` of `.sw-cell`); returns the picked index.
+pub fn swatch_grid(ui: &mut Ui, theme: &Theme, swatches: &[Swatch<'_>], columns: usize) -> Option<usize> {
+    let p = theme.palette();
+    // The cells share what the gaps leave of the width
+    let side = (ui.available_width() - GRID_GAP * columns.saturating_sub(1) as f32) / columns.max(1) as f32;
+    let mut picked = None;
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::splat(GRID_GAP);
+        // One line per `columns` swatches
+        for (line, cells) in swatches.chunks(columns.max(1)).enumerate() {
+            ui.horizontal(|ui| {
+                // One square per colour of the line
+                for (place, swatch) in cells.iter().enumerate() {
+                    let (rect, response) = ui.allocate_exact_size(Vec2::splat(side), Sense::click());
+                    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Button, true, swatch.label));
+                    a11y::annotate(ui.ctx(), &response, swatch.id);
+                    ui.painter().rect(
+                        rect,
+                        CELL_RADIUS,
+                        swatch.color,
+                        Stroke::new(1.0, p.border_strong),
+                        StrokeKind::Inside,
+                    );
+                    // The first click of the frame wins
+                    if response.clicked() && picked.is_none() {
+                        picked = Some(line * columns + place);
+                    }
+                }
+            });
+        }
+    });
+    picked
+}
+
 /// Paints one swatch: its colour, a border, and a ring when selected.
 fn paint_swatch(ui: &Ui, theme: &Theme, rect: Rect, swatch: &Swatch<'_>) {
     let p = theme.palette();

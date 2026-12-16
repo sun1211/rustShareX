@@ -1,9 +1,7 @@
 //! Drawing and input of the screen colour picker overlay (S-CAP-02). Every branch is one `render_*` call
 //! (convention §8); what to show was decided in `screen_model`.
 
-use super::screen_model::{
-    MAGNIFIER_PIXELS, MAGNIFIER_ZOOM, PREVIEW_HEIGHT, PREVIEW_WIDTH, PreviewView, ScreenAction,
-};
+use super::screen_model::{MAGNIFIER_PIXELS, MAGNIFIER_ZOOM, PREVIEW_WIDTH, PreviewView, ScreenAction};
 use egui::{Color32, Event, Key, Pos2, Rect, Sense, Stroke, StrokeKind, TextureHandle, Ui, Vec2, pos2, vec2};
 use sx_color::Rgba;
 use sx_ui_kit::a11y;
@@ -119,10 +117,21 @@ fn render_node(ui: &mut Ui, id: &str, rect: Rect, label: &str) {
     a11y::set_label(ui.ctx(), &response, label);
 }
 
-/// The magnified pixels around the pointer, unsmoothed, with the centre pixel outlined.
-fn render_magnifier(ui: &mut Ui, preview: &PreviewView, origin: Pos2) {
-    let side = MAGNIFIER_PIXELS as f32 * MAGNIFIER_ZOOM;
-    let rect = Rect::from_min_size(origin, Vec2::splat(side));
+/// The card's frame and padding (`border: 1px`, `padding: 6`).
+const EDGE: f32 = 1.0 + 6.0;
+/// Room above and below the swatch (`margin: 6px 0`).
+const PART_GAP: f32 = 6.0;
+/// The height of the swatch, its frame included.
+const SWATCH_HEIGHT: f32 = 22.0;
+/// The card's ground (`rgba(24, 24, 24, 0.92)`), its frame (`#666`) and the frame of the parts (`#888`).
+const CARD: Color32 = Color32::from_rgba_premultiplied(22, 22, 22, 235);
+const CARD_LINE: Color32 = Color32::from_gray(0x66);
+const PART_LINE: Color32 = Color32::from_gray(0x88);
+
+/// The magnified pixels around the pointer, unsmoothed, in their frame.
+fn render_magnifier(ui: &mut Ui, preview: &PreviewView, rect: Rect) {
+    // The frame takes one point on every side
+    let origin = rect.min + Vec2::splat(1.0);
     // One square per source pixel; pixels outside the picture stay black
     for (n, cell) in preview.cells.iter().enumerate() {
         let (col, row) = (n as i32 % MAGNIFIER_PIXELS, n as i32 / MAGNIFIER_PIXELS);
@@ -134,74 +143,71 @@ fn render_magnifier(ui: &mut Ui, preview: &PreviewView, origin: Pos2) {
         ui.painter()
             .rect_filled(Rect::from_min_size(at, Vec2::splat(MAGNIFIER_ZOOM)), 0.0, color);
     }
-    let middle = MAGNIFIER_PIXELS / 2;
-    let centre = Rect::from_min_size(
-        pos2(
-            origin.x + middle as f32 * MAGNIFIER_ZOOM,
-            origin.y + middle as f32 * MAGNIFIER_ZOOM,
-        ),
-        Vec2::splat(MAGNIFIER_ZOOM),
-    );
     ui.painter()
-        .rect_stroke(centre, 0.0, Stroke::new(1.0, Color32::WHITE), StrokeKind::Outside);
-    ui.painter()
-        .rect_stroke(rect, 0.0, Stroke::new(1.0, Color32::GRAY), StrokeKind::Outside);
+        .rect_stroke(rect, 0.0, Stroke::new(1.0, PART_LINE), StrokeKind::Inside);
     render_node(ui, "scp-magnifier", rect, "magnifier");
 }
 
 /// The swatch of the colour under the pointer.
 fn render_swatch(ui: &mut Ui, preview: &PreviewView, rect: Rect) {
-    ui.painter().rect_filled(rect, 3.0, paint_color(preview.color));
+    ui.painter().rect_filled(rect, 0.0, paint_color(preview.color));
     ui.painter()
-        .rect_stroke(rect, 3.0, Stroke::new(1.0, Color32::GRAY), StrokeKind::Inside);
+        .rect_stroke(rect, 0.0, Stroke::new(1.0, PART_LINE), StrokeKind::Inside);
     let c = preview.color;
     render_node(ui, "scp-swatch", rect, &format!("rgb({}, {}, {})", c.r, c.g, c.b));
 }
 
-/// The info text under the swatch.
-fn render_info(ui: &mut Ui, preview: &PreviewView, rect: Rect) {
-    let font = egui::FontId::proportional(12.0);
-    ui.painter().text(
-        rect.left_top(),
-        egui::Align2::LEFT_TOP,
-        &preview.info_text,
-        font,
-        Color32::WHITE,
-    );
+/// The info text under the swatch, wrapped to the card.
+fn render_info(ui: &mut Ui, preview: &PreviewView, galley: std::sync::Arc<egui::Galley>, at: Pos2) {
+    let rect = Rect::from_min_size(at, galley.size());
+    ui.painter().galley(at, galley, Color32::WHITE);
     render_node(ui, "scp-info", rect, &preview.info_text);
 }
 
-/// The magnifier of the preview, when it is on.
-fn render_magnifier_part(ui: &mut Ui, preview: &PreviewView, origin: Pos2) {
-    // The option leaves the magnifier out
+/// How high the magnifier is in the card: nothing when the option leaves it out.
+fn get_magnifier_height(preview: &PreviewView) -> f32 {
+    // Its pixels and the frame around them
     if preview.show_magnifier {
-        render_magnifier(ui, preview, origin);
+        MAGNIFIER_PIXELS as f32 * MAGNIFIER_ZOOM + 2.0
+    } else {
+        0.0
     }
 }
 
-/// The preview box that follows the pointer.
+/// The magnifier of the preview, when it is on.
+fn render_magnifier_part(ui: &mut Ui, preview: &PreviewView, at: Pos2) {
+    // The option leaves the magnifier out
+    if preview.show_magnifier {
+        let side = get_magnifier_height(preview);
+        render_magnifier(ui, preview, Rect::from_min_size(at, Vec2::splat(side)));
+    }
+}
+
+/// The preview box that follows the pointer, as high as its parts.
 fn render_preview(ui: &mut Ui, preview: &PreviewView) {
-    // The box, its frame and the three parts inside it
     let (x, y) = preview.position;
-    let rect = Rect::from_min_size(pos2(x, y), vec2(PREVIEW_WIDTH, PREVIEW_HEIGHT));
-    ui.painter()
-        .rect_filled(rect, 6.0, Color32::from_black_alpha(235));
-    ui.painter()
-        .rect_stroke(rect, 6.0, Stroke::new(1.0, Color32::GRAY), StrokeKind::Inside);
-    render_node(ui, "scp-preview", rect, "preview");
-    let inner = rect.shrink(6.0);
-    let side = MAGNIFIER_PIXELS as f32 * MAGNIFIER_ZOOM;
-    render_magnifier_part(ui, preview, inner.left_top());
-    render_swatch(
-        ui,
-        preview,
-        Rect::from_min_size(inner.left_top() + vec2(0.0, side + 6.0), vec2(side, 20.0)),
+    let inner = PREVIEW_WIDTH - 2.0 * EDGE;
+    let galley = ui.painter().layout(
+        preview.info_text.clone(),
+        egui::FontId::proportional(12.0),
+        Color32::WHITE,
+        inner,
     );
-    render_info(
-        ui,
-        preview,
-        Rect::from_min_size(inner.left_top() + vec2(0.0, side + 32.0), vec2(side, 20.0)),
-    );
+    // Magnifier, swatch with its margins, then the text
+    let left = x + EDGE;
+    let swatch_top = y + EDGE + get_magnifier_height(preview) + PART_GAP;
+    let info_top = swatch_top + SWATCH_HEIGHT + PART_GAP;
+    let height = info_top + galley.size().y + EDGE - y;
+    // The card is painted first, its parts over it
+    let card = Rect::from_min_size(pos2(x, y), vec2(PREVIEW_WIDTH, height));
+    ui.painter().rect_filled(card, 6.0, CARD);
+    ui.painter()
+        .rect_stroke(card, 6.0, Stroke::new(1.0, CARD_LINE), StrokeKind::Inside);
+    render_node(ui, "scp-preview", card, "preview");
+    render_magnifier_part(ui, preview, pos2(left, y + EDGE));
+    let swatch = Rect::from_min_size(pos2(left, swatch_top), vec2(inner, SWATCH_HEIGHT));
+    render_swatch(ui, preview, swatch);
+    render_info(ui, preview, galley, pos2(left, info_top));
 }
 
 /// The preview, once there is one.

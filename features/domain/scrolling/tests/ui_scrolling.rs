@@ -278,7 +278,7 @@ fn the_status_bar_is_the_32_px_bar_at_the_bottom_and_the_size_is_at_its_right_en
 /// stands under the title as well as in the status bar (`EmptyBlock icon="scan-line" title subtitle`)
 #[test]
 fn the_empty_state_is_a_centred_block_with_a_glyph() {
-    // 1. At rest: the title is centred in the 520 px window and a 40 px glyph sits above it, under the toolbar (about 41 px high)
+    // 1. At rest: the title is centred in the 520 px window and a 36 px glyph sits above it, under the toolbar (41 px high)
     let ready = window(snapshot());
     let title = ready
         .query_all_by_label("Select a scrollable window to begin")
@@ -291,6 +291,12 @@ fn the_empty_state_is_a_centred_block_with_a_glyph() {
     assert!(
         title.y0 > 41.0 + 16.0 + 40.0,
         "no room for the glyph above the title: {title:?}"
+    );
+    // The kit block starts right under the 40 px band and its 1 px line: 32 of padding, the glyph and a gap of 8 (picture
+    // `s-cap-03`: the glyph starts at y = 76)
+    assert!(
+        (title.y0 - (41.0 + 76.0)).abs() < 1.0,
+        "the block is not under the toolbar: {title:?}"
     );
     // 2. At rest the status bar is the only place that says "Ready"; no hint under the title
     assert_eq!(ready.query_all_by_label("Capturing...").count(), 0);

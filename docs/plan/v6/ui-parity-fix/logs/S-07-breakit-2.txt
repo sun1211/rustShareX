@@ -1,0 +1,26 @@
+## B99: features/domain/auto-capture/src/ui/render.rs
+change: 'let row = Vec2::new(ui.available_width(), H_MD);\n    ui.allocate_ui_with_layout(row, Layout::right_to_left(Align::Center)' -> 'let row = Vec2::new(ui.available_width(), H_MD);\n    ui.allocate_ui_with_layout(row, Layout::left_to_right(Align::Center)'
+verdict: RED
+test the_window_is_laid_out_as_the_old_one ... FAILED
+thread 'the_window_is_laid_out_as_the_old_one' (5804120) panicked at features/domain/auto-capture/tests/ui_auto.rs:206:5:
+test result: FAILED. 4 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+restored (diff -q clean): True
+
+## B100: features/domain/tools-screen/src/ui/color_render.rs
+change: 'for row in BOXES.chunks(4) {' -> 'for row in BOXES.chunks(3) {'
+verdict: RED
+test the_boxes_are_labelled_and_stand_in_the_old_order ... FAILED
+thread 'the_boxes_are_labelled_and_stand_in_the_old_order' (5804715) panicked at features/domain/tools-screen/tests/ui.rs:457:9:
+test result: FAILED. 9 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+restored (diff -q clean): True
+
+## B101: features/domain/tools-screen/src/ui/color_model.rs
+change: 'BoxId::Red => boxes.red,' -> 'BoxId::Red => boxes.green,'
+verdict: RED
+test opens_on_red_with_every_box_and_no_previous_or_dialog_buttons ... FAILED
+test typing_a_hex_colour_fills_the_red_green_and_blue_boxes ... FAILED
+thread 'opens_on_red_with_every_box_and_no_previous_or_dialog_buttons' (5805325) panicked at features/domain/tools-screen/tests/ui.rs:202:5:
+thread 'typing_a_hex_colour_fills_the_red_green_and_blue_boxes' (5805331) panicked at features/domain/tools-screen/tests/ui.rs:515:5:
+test result: FAILED. 8 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+restored (diff -q clean): True
+

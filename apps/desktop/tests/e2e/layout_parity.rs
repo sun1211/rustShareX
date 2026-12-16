@@ -61,6 +61,28 @@ enum Launch {
     /// The permission answers the old checklist picture shows: Screen Recording refused, Accessibility granted, Input
     /// Monitoring unknown (`SHAREX_E2E_PERMISSIONS`).
     Permissions,
+    /// One fake display of 300 x 200, the first display of the old picture run (`s-cap-02` was taken on it).
+    Picker,
+}
+
+/// A layout folder with that one display at the origin: the picture of display 1 of the `negative-origin` fixture.
+fn picker_layout() -> String {
+    // Written on each launch under `target/`, so the committed fixtures stay the generated ones
+    let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/e2e/picker-layout");
+    std::fs::create_dir_all(&folder).expect("the layout folder");
+    let picture = sx_e2e_client::editor::layout("negative-origin").join("display-1.png");
+    std::fs::copy(picture, folder.join("display-1.png")).expect("the display picture");
+    let bounds = json!({ "x": 0, "y": 0, "width": 300, "height": 200 });
+    let layout = json!({ "displays": [{
+        "id": "1", "name": "Fake 1", "bounds": bounds, "workArea": bounds,
+        "scaleFactor": 1, "isPrimary": true, "image": "display-1.png",
+    }] });
+    std::fs::write(folder.join("layout.json"), layout.to_string()).expect("the layout file");
+    folder
+        .canonicalize()
+        .expect("exists")
+        .to_string_lossy()
+        .into_owned()
 }
 
 /// The fake desktop window of the overlay state, in physical virtual-screen pixels (`$TS` `visual-capture.test.ts`).
@@ -151,6 +173,11 @@ fn options(launch: Launch) -> SessionOptions {
             )],
             ..SessionOptions::default()
         },
+        Launch::Picker => SessionOptions {
+            app: app.into(),
+            env: vec![("SHAREX_E2E_FAKE_CAPTURE".to_owned(), picker_layout())],
+            ..SessionOptions::default()
+        },
         Launch::Overlay => SessionOptions {
             app: app.into(),
             env: vec![
@@ -205,38 +232,26 @@ fn wait_drawn(s: &mut Session, viewport: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// The screen colour picker over the frozen 300 x 200 screen with the pointer at (41, 31) (`$TS` `visual-capture.test.ts`).
+fn open_screen_picker(s: &mut Session) -> Result<Shot, String> {
+    trigger_job(&mut s.client, "jobs.run", json!({ "job": "ScreenColorPicker" }))?;
+    wait_drawn(s, "screen-color-picker")?;
+    // Two moves, as the old test made them
+    for (x, y) in [(40.0, 30.0), (41.0, 31.0)] {
+        s.client.call(
+            "ui.hover",
+            json!({ "x": x, "y": y, "viewport": "screen-color-picker" }),
+        )?;
+    }
+    std::thread::sleep(Duration::from_millis(500));
+    Ok(Shot::window("screen-color-picker"))
+}
+
 /// The update question: a check on the scripted feed (the old driver advanced the fake clock by a minute for the first automatic check).
 fn open_update_question(s: &mut Session) -> Result<Shot, String> {
     trigger_job(&mut s.client, "update.check", json!({ "manual": false }))?;
     wait_drawn(s, "update-message")?;
     Ok(Shot::window("update-message"))
-}
-
-/// Cancels the region pick the scrolling capture job started, so the window is at rest (its button offers Capture again).
-fn cancel_the_region_pick(s: &mut Session) -> Result<(), String> {
-    // 1. The overlay of the first display is up
-    wait_for(Duration::from_secs(15), "the overlay", || {
-        s.client
-            .inspect("region-overlay-1")
-            .ok()
-            .filter(|t| t["nodes"].is_array())
-    })?;
-    // 2. Keys are ignored for 500 ms after the overlay appears
-    std::thread::sleep(Duration::from_millis(700));
-    s.client.call(
-        "ui.key",
-        json!({ "key": "Escape", "viewport": "region-overlay-1" }),
-    )?;
-    // 3. The window is at rest again: Capture instead of Stop
-    wait_for(Duration::from_secs(15), "the window at rest", || {
-        let tree = s.client.inspect("scrolling-capture").ok()?;
-        let nodes = tree["nodes"].as_array()?;
-        // The capture button reads Capture... once the run has ended
-        nodes
-            .iter()
-            .any(|n| n["id"].as_str() == Some("sc-capture") && n["label"].as_str() == Some("Capture..."))
-            .then_some(())
-    })
 }
 
 /// The scroll border (`$TS` S-CAP-04) while a capture of a 300 x 168 region runs on the scripted page: the frame around the region.
@@ -683,6 +698,62 @@ fn write_input(s: &Session, name: &str, size: usize) -> Result<PathBuf, String> 
     let file = dir.join(name);
     std::fs::write(&file, vec![0u8; size]).map_err(|e| e.to_string())?;
     Ok(file)
+}
+
+/// The task settings of the recorder pictures (the old driver's `REC`): the fake FFmpeg, a 200 x 120 custom region, no sound and
+/// no camera. A recording ends by itself after 60 s (both pictures take about 20 s), so the fake FFmpeg never runs on for ever.
+fn recorder_settings(show_bar: bool) -> serde_json::Value {
+    let fake = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/fake-ffmpeg/ffmpeg")
+        .canonicalize()
+        .expect("run `cargo xtask fixtures build-fake-ffmpeg` first");
+    json!({ "UseDefaultAfterCaptureJob": false, "AfterCaptureJob": "SaveImageToFile", "CaptureSettings": {
+        "CaptureCustomRegion": { "X": 0, "Y": 0, "Width": 200, "Height": 120 },
+        "ScreenRecordShowBar": show_bar, "ScreenRecordSystemAudio": false, "ScreenRecordMicrophone": false,
+        "ScreenRecordCamera": false, "ScreenRecordFixedDuration": true, "ScreenRecordDuration": 60,
+        "FFmpegOptions": { "OverrideCLIPath": true, "CLIPath": fake.to_string_lossy() }
+    } })
+}
+
+/// Saves the fake FFmpeg as the app's own custom program, so the device lists come from it (it lists none) and not from the
+/// hardware of this Mac.
+fn use_fake_ffmpeg(s: &mut Session) -> Result<(), String> {
+    let options = recorder_settings(false)["CaptureSettings"]["FFmpegOptions"].clone();
+    // The switch and the path the options window shows in its first card
+    for key in ["OverrideCLIPath", "CLIPath"] {
+        trigger_job(
+            &mut s.client,
+            "settings.set",
+            json!({ "section": "application", "path": format!("DefaultTaskSettings.CaptureSettings.FFmpegOptions.{key}"), "value": options[key] }),
+        )?;
+    }
+    Ok(())
+}
+
+/// The recording of the custom region, and the window of the recorder `viewport` once its element `id` is there.
+fn open_recorder_window(
+    s: &mut Session,
+    show_bar: bool,
+    (viewport, id): (&str, &str),
+) -> Result<Shot, String> {
+    // The device lists must come from the fake before the setup window asks for them
+    use_fake_ffmpeg(s)?;
+    trigger_job(
+        &mut s.client,
+        "recording.screen_custom_region",
+        json!({ "settings": recorder_settings(show_bar) }),
+    )?;
+    wait_id(s, viewport, id)?;
+    wait_drawn(s, viewport)?;
+    Ok(Shot::window(viewport))
+}
+
+/// The FFmpeg options window with the fake FFmpeg as the custom program and no devices (the old picture's state).
+fn open_ffmpeg_options(s: &mut Session) -> Result<Shot, String> {
+    use_fake_ffmpeg(s)?;
+    trigger_job(&mut s.client, "recording.open_options", json!({}))?;
+    wait_drawn(s, "ffmpeg-options")?;
+    at_size(s, Shot::window("ffmpeg-options"), (940.0, 688.0))
 }
 
 /// The FFmpeg missing prompt of the old picture (S-NEW-06): a screen recording without FFmpeg asks to download it or to choose a copy.
@@ -1285,6 +1356,7 @@ states! {
     }),
     (s_tool_21, "s-tool-21", Plain, open_directory_indexer),
     (s_cap_01, "s-cap-01", Overlay, open_region_overlay),
+    (s_cap_02, "s-cap-02", Picker, open_screen_picker),
     (s_pipe_01, "s-pipe-01", Mock, |s| open_capture_dialog(s, ("SaveImageToFile, ShowAfterCaptureWindow", "CopyURLToClipboard"), "after-capture", "s-pipe-after-continue")),
     (s_pipe_02, "s-pipe-02", Mock, |s| open_capture_dialog(s, ("SaveImageToFile, UploadImageToHost, ShowBeforeUploadWindow", "CopyURLToClipboard"), "before-upload", "s-pipe-before-upload")),
     (s_pipe_03, "s-pipe-03", Mock, open_after_upload),
@@ -1332,14 +1404,17 @@ states! {
     (s_com_06, "s-com-06", Plain, |s| open_job(s, "ColorPicker", "color-picker")),
     (s_pin_01, "s-pin-01", Plain, |s| open_job(s, "PinToScreen", "pin-startup")),
     (s_cap_03, "s-cap-03", Plain, |s| {
-        let shot = open_job(s, "ScrollingCapture", "scrolling-capture")?;
-        // The job starts a capture at once; the old picture is the window at rest, so the region pick is cancelled
-        cancel_the_region_pick(s)?;
+        // The window at rest, never run: the job would start a capture at once (the old test used the hook `openWindow`)
+        s.client.call("app.openWindow", json!({ "kind": "scrolling-capture" }))?;
+        wait_drawn(s, "scrolling-capture")?;
         // The old picture is 900 x 618 (the `$TS` default is 900 x 650)
-        at_size(s, shot, (900.0, 618.0))
+        at_size(s, Shot::window("scrolling-capture"), (900.0, 618.0))
     }),
     (s_cap_04, "s-cap-04", Scrolling, open_scroll_border),
     (s_view_01, "s-view-01", Plain, open_viewer_on_a_grey_picture),
+    (s_rec_01, "s-rec-01", Mock, |s| open_recorder_window(s, false, ("recorder-bar", "rec-handle"))),
+    (s_rec_02, "s-rec-02", Mock, |s| open_recorder_window(s, true, ("recorder-setup", "rec-setup-record"))),
+    (s_rec_03, "s-rec-03", Mock, open_ffmpeg_options),
     (s_cap_05, "s-cap-05", Plain, |s| {
         let shot = open_job(s, "AutoCapture", "auto-capture")?;
         // The old picture is 460 x 498 (the `$TS` default is 460 x 530)

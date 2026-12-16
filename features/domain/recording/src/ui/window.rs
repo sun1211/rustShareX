@@ -13,7 +13,7 @@ use super::setup::{SetupState, render_setup};
 use crate::commands::RecordingState;
 use crate::ffmpeg::state::{FfmpegState, Phase};
 use crate::hub::RecorderHub;
-use egui::{Color32, Context, Pos2, Stroke, StrokeKind, Ui, Vec2, ViewportBuilder, ViewportCommand};
+use egui::{Context, Pos2, Ui, Vec2, ViewportBuilder, ViewportCommand};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -119,7 +119,9 @@ impl WindowContent for RecorderBarWindow {
             theme: cx.theme,
             i18n: cx.i18n,
         };
+        // The window has no title bar and no fill of its own: only the pill is drawn
         let actions = egui::CentralPanel::default()
+            .frame(egui::Frame::NONE)
             .show(ui, |ui| render_bar(ui, &look, &view))
             .inner;
         // Each button of the frame
@@ -146,7 +148,10 @@ impl WindowContent for RecorderBarWindow {
     }
 
     fn configure(&self, builder: ViewportBuilder) -> ViewportBuilder {
+        // As the old bar: frameless and see-through around the pill
         builder
+            .with_decorations(false)
+            .with_transparent(true)
             .with_always_on_top()
             .with_resizable(false)
             .with_maximize_button(false)
@@ -205,12 +210,7 @@ impl WindowContent for RecorderBorderWindow {
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE)
             .show(ui, |ui| {
-                ui.painter().rect_stroke(
-                    ui.max_rect().shrink(1.0),
-                    0.0,
-                    Stroke::new(2.0, Color32::from_rgb(0xff, 0x4d, 0x4d)),
-                    StrokeKind::Inside,
-                );
+                sx_ui_kit::widgets::region_frame(ui.painter(), ui.max_rect());
                 render_border(ui, &look, &view);
             });
     }
@@ -337,7 +337,9 @@ impl WindowContent for RecorderSetupWindow {
             theme: cx.theme,
             i18n: cx.i18n,
         };
+        // The window has no title bar and no fill of its own: the pill and its panels are drawn
         let answer = egui::CentralPanel::default()
+            .frame(egui::Frame::NONE)
             .show(ui, |ui| render_setup(ui, &look, &mut self.state))
             .inner;
         // Nothing answered yet
@@ -383,6 +385,15 @@ impl WindowContent for RecorderSetupWindow {
         }
         // An answered bar closes; otherwise the user decides
         self.answered.swap(false, Ordering::SeqCst).then_some(false)
+    }
+
+    fn configure(&self, builder: ViewportBuilder) -> ViewportBuilder {
+        // As the old setup window: frameless, see-through and above the recorded region
+        builder
+            .with_decorations(false)
+            .with_transparent(true)
+            .with_always_on_top()
+            .with_resizable(false)
     }
 }
 
@@ -518,7 +529,10 @@ impl WindowContent for FfmpegOptionsWindow {
             theme: cx.theme,
             i18n: cx.i18n,
         };
+        // The window lays out its own paddings and footer band, so the panel adds none
+        let page = egui::Frame::new().fill(look.theme.palette().bg_app);
         let events = egui::CentralPanel::default()
+            .frame(page)
             .show(ui, |ui| render_options(ui, &look, &mut self.state))
             .inner;
         // Each event of the frame becomes a settings write, a listing or the file dialog

@@ -139,3 +139,43 @@ fn the_panels_open_one_at_a_time_with_their_controls() {
     click(&mut h, "rec-setup-record");
     assert!((h.state().answers[0].capture.start_delay - 3.0).abs() < f64::EPSILON);
 }
+
+/// Covers: [UI-S-07-02] the setup bar is the old capsule (`$TS recorder-setup.tsx`, picture `s-rec-02`): one pill 42 high and 541
+/// wide with the record button first; icon buttons 38 wide, their arrows and Cancel 28
+#[test]
+fn the_setup_bar_is_one_capsule_as_wide_as_its_buttons() {
+    let h = setup(|_| {});
+    let rect = |id: &str| h.get_by(|n| n.author_id() == Some(id)).rect();
+    let mut queue: Vec<egui::Shape> = h.output().shapes.iter().map(|c| c.shape.clone()).collect();
+    let mut pill = None;
+    // Groups are opened until the rectangle 42 high is found
+    while let Some(shape) = queue.pop() {
+        // The pill is the rectangle 42 high
+        if let egui::Shape::Rect(r) = &shape
+            && (r.rect.height() - 42.0).abs() < 0.5
+        {
+            pill = Some(r.rect);
+        }
+        // A group of shapes is opened
+        if let egui::Shape::Vec(group) = shape {
+            queue.extend(group);
+        }
+    }
+    let pill = pill.expect("a pill 42 high");
+    assert!((pill.width() - 541.0).abs() <= 2.0, "{pill:?}");
+    // Offsets from the pill's left edge, as measured on the picture
+    for (id, left, width) in [
+        ("rec-setup-record", 5.0, 38.0),
+        ("rec-setup-system-audio", 56.0, 38.0),
+        ("rec-setup-system-audio-panel", 96.0, 28.0),
+        ("rec-setup-cursor", 347.0, 38.0),
+        ("rec-setup-cancel", 508.0, 28.0),
+    ] {
+        let at = rect(id);
+        assert!(
+            (at.min.x - pill.min.x - left).abs() <= 1.5 && (at.width() - width).abs() < 0.5,
+            "{id}: {at:?} in {pill:?}"
+        );
+        assert!((at.center().y - pill.center().y).abs() < 0.5, "{id}: {at:?}");
+    }
+}

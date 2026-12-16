@@ -12,10 +12,16 @@ use sx_ui_kit::icons::Icon;
 const BAR: Color32 = Color32::from_rgba_premultiplied(13, 14, 18, 224);
 /// The pressed button (`#09AAFF`).
 const ACCENT: Color32 = Color32::from_rgb(0x09, 0xAA, 0xFF);
-/// Width the bar wraps at.
-const WIDTH: f32 = 420.0;
 /// Side of a button.
 const BUTTON: f32 = 32.0;
+/// Room between two things of a row and between two rows (`gap: 4px`).
+const GAP: f32 = 4.0;
+/// Room between the frame and the buttons (`padding: 4px`).
+const PAD: f32 = 4.0;
+/// Width of the line between groups: one point of line and two of room on each side.
+const LINE: f32 = 5.0;
+/// Room the bar leaves to the display's edges together (`max-width: calc(100% - 16px)`).
+const EDGES: f32 = 16.0;
 
 /// What the user pressed on the bar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -99,69 +105,201 @@ pub fn render_toolbar(ui: &mut Ui, view: &ToolbarView) -> (Option<ToolbarCommand
     (command, area.response.rect)
 }
 
-/// The bar's frame and rows.
-// The bar is a rounded dark frame holding the wrapped buttons
+/// One button of the bar.
+struct Button {
+    /// What a press asks for.
+    command: ToolbarCommand,
+    /// Its glyph.
+    icon: Icon,
+    /// Its author id.
+    id: String,
+    /// Its tooltip and name.
+    label: &'static str,
+    /// Drawn in the accent.
+    pressed: bool,
+    /// Dimmed and dead when not.
+    enabled: bool,
+}
+
+/// One thing on the bar.
+enum Item {
+    /// A button.
+    Button(Button),
+    /// The thin line between two groups.
+    Line,
+}
+
+/// A button that is never dimmed or pressed, the undo and end buttons.
+fn plain_button(command: ToolbarCommand, icon: Icon, id: &str, label: &'static str) -> Button {
+    Button {
+        command,
+        icon,
+        id: id.to_owned(),
+        label,
+        pressed: false,
+        enabled: true,
+    }
+}
+
+/// The bar's things in the old order: region, line, the tools, line, undo, confirm, cancel.
+fn get_items(view: &ToolbarView) -> Vec<Item> {
+    let region = Button {
+        pressed: view.active.is_none(),
+        ..plain_button(
+            ToolbarCommand::Region,
+            Icon::Scan,
+            "region-tool-region",
+            "Rectangle region (Tab)",
+        )
+    };
+    let mut items = vec![Item::Button(region), Item::Line];
+    // One button per capture-time tool, the pressed one in accent
+    items.extend(annotation_tools().into_iter().map(|tool| {
+        Item::Button(Button {
+            command: ToolbarCommand::Tool(tool),
+            icon: tool_icon(tool),
+            id: format!("region-tool-{}", tool.name().to_lowercase()),
+            label: tool.name(),
+            pressed: view.active == Some(tool),
+            enabled: true,
+        })
+    }));
+    let undo = Button {
+        enabled: view.can_undo,
+        ..plain_button(ToolbarCommand::Undo, Icon::Undo2, "region-undo", "Undo (Ctrl+Z)")
+    };
+    items.extend([
+        Item::Line,
+        Item::Button(undo),
+        Item::Button(plain_button(
+            ToolbarCommand::Confirm,
+            Icon::Check,
+            "region-confirm",
+            "Confirm (Enter)",
+        )),
+        Item::Button(plain_button(
+            ToolbarCommand::Cancel,
+            Icon::X,
+            "region-cancel",
+            "Cancel (Esc)",
+        )),
+    ]);
+    items
+}
+
+/// The room one thing takes in a row.
+fn get_width(item: &Item) -> f32 {
+    // A line is narrow, a button square
+    match item {
+        Item::Button(_) => BUTTON,
+        Item::Line => LINE,
+    }
+}
+
+/// Which things share a row of `limit` points, and how wide each row is (a wrapping flex bar).
+fn get_rows(widths: &[f32], limit: f32) -> Vec<(std::ops::Range<usize>, f32)> {
+    let mut rows: Vec<(std::ops::Range<usize>, f32)> = Vec::new();
+    // Each thing joins the last row while it fits, else it starts the next
+    for (index, width) in widths.iter().enumerate() {
+        // The last row with room for one more grows
+        if let Some((range, used)) = rows.last_mut()
+            && *used + GAP + width <= limit
+        {
+            range.end = index + 1;
+            *used += GAP + width;
+            continue;
+        }
+        rows.push((index..index + 1, *width));
+    }
+    rows
+}
+
+/// The bar's frame and its centred rows.
+// The bar is a rounded dark frame; a bar that fits one row is as wide as its buttons, a wrapped one as wide as allowed
 fn render_bar(ui: &mut Ui, view: &ToolbarView) -> Option<ToolbarCommand> {
-    // Frame, width cap and wrapping row keep the bar compact
+    // Lay the things into rows first, then draw each row in the middle
+    let items = get_items(view);
+    let widths: Vec<f32> = items.iter().map(get_width).collect();
+    let limit = view.width - EDGES - 2.0 * PAD;
+    let rows = get_rows(&widths, limit);
+    let content = get_content_width(&rows, limit);
     let mut command = None;
     egui::Frame::new()
         .fill(BAR)
         .corner_radius(CornerRadius::same(10))
-        .inner_margin(4.0)
+        .inner_margin(PAD)
         .show(ui, |ui| {
-            // A bar never exceeds the display (16 pt of margin) so a small display wraps it
-            ui.set_max_width(WIDTH.min(view.width - 16.0));
-            ui.spacing_mut().item_spacing = Vec2::splat(4.0);
-            ui.horizontal_wrapped(|ui| {
-                command = render_buttons(ui, view);
-            });
+            ui.set_width(content);
+            ui.spacing_mut().item_spacing = Vec2::splat(GAP);
+            // A row is as high as its buttons, whatever height the app's theme gives other rows
+            ui.spacing_mut().interact_size.y = BUTTON;
+            // One line of buttons per row, the first press wins
+            for (range, used) in rows {
+                let pressed = render_row(ui, &items[range], (content - used) / 2.0);
+                command = command.or(pressed);
+            }
         });
     command
 }
 
-/// The buttons in order: region, tools, undo, confirm, cancel.
-// Buttons are ordered region, tools, undo, confirm, cancel; the first click wins
-fn render_buttons(ui: &mut Ui, view: &ToolbarView) -> Option<ToolbarCommand> {
-    // Region button, tools, then undo/confirm/cancel
-    let mut command = None;
-    let region = render_button(
-        ui,
-        Icon::Scan,
-        "region-tool-region",
-        "Rectangle region (Tab)",
-        view.active.is_none(),
-        true,
-    );
-    command = command.or_else(|| region.clicked().then_some(ToolbarCommand::Region));
-    // A thin divider sets the region button apart from the tools
-    ui.add(egui::Separator::default().vertical().spacing(2.0));
-    // One button per capture-time tool, the pressed one in accent
-    for tool in annotation_tools() {
-        let id = format!("region-tool-{}", tool.name().to_lowercase());
-        let pressed = view.active == Some(tool);
-        let response = render_button(ui, tool_icon(tool), &id, tool.name(), pressed, true);
-        command = command.or_else(|| response.clicked().then_some(ToolbarCommand::Tool(tool)));
+/// How wide the inside of the bar is: the whole limit once it wraps, else its one row.
+fn get_content_width(rows: &[(std::ops::Range<usize>, f32)], limit: f32) -> f32 {
+    // A single row keeps its own width
+    match rows {
+        [(_, used)] => *used,
+        _ => limit,
     }
-    // A second divider sets undo and the end buttons apart from the tools
-    ui.add(egui::Separator::default().vertical().spacing(2.0));
-    let undo = render_button(
-        ui,
-        Icon::Undo2,
-        "region-undo",
-        "Undo (Ctrl+Z)",
-        false,
-        view.can_undo,
+}
+
+/// One row, pushed `lead` points to the right so that it is centred.
+fn render_row(ui: &mut Ui, items: &[Item], lead: f32) -> Option<ToolbarCommand> {
+    let mut command = None;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = GAP;
+        ui.add_space(lead);
+        // Left to right, the pressed one is told
+        for item in items {
+            command = command.or(render_item(ui, item));
+        }
+    });
+    command
+}
+
+/// One thing of a row.
+fn render_item(ui: &mut Ui, item: &Item) -> Option<ToolbarCommand> {
+    // A line says nothing, a button its command
+    match item {
+        Item::Button(button) => render_button(ui, button)
+            .clicked()
+            .then_some(button.command)
+            .filter(|_| button.enabled),
+        Item::Line => render_line(ui),
+    }
+}
+
+/// The thin upright line between two groups.
+fn render_line(ui: &mut Ui) -> Option<ToolbarCommand> {
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(LINE, BUTTON), Sense::hover());
+    // A quarter-white point of line, four points short of the row at both ends
+    ui.painter().vline(
+        rect.center().x,
+        rect.y_range().shrink(4.0),
+        Stroke::new(1.0, Color32::from_white_alpha(64)),
     );
-    let confirm = render_button(ui, Icon::Check, "region-confirm", "Confirm (Enter)", false, true);
-    let cancel = render_button(ui, Icon::X, "region-cancel", "Cancel (Esc)", false, true);
-    command = command.or_else(|| (undo.clicked() && view.can_undo).then_some(ToolbarCommand::Undo));
-    command = command.or_else(|| confirm.clicked().then_some(ToolbarCommand::Confirm));
-    command.or_else(|| cancel.clicked().then_some(ToolbarCommand::Cancel))
+    None
 }
 
 /// One 32 px button: accent when pressed, dimmed when disabled.
 // A square icon button: fill shows pressed/hover, the tint shows enabled
-fn render_button(ui: &mut Ui, icon: Icon, id: &str, label: &str, pressed: bool, enabled: bool) -> Response {
+fn render_button(ui: &mut Ui, button: &Button) -> Response {
+    let Button {
+        icon,
+        ref id,
+        label,
+        pressed,
+        enabled,
+        ..
+    } = *button;
     let (rect, response) = ui.allocate_exact_size(Vec2::splat(BUTTON), Sense::click());
     let hovered = response.hovered() && enabled;
     // Pressed buttons use the accent, hovered ones a light veil

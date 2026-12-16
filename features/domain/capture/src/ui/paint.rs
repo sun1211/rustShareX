@@ -5,9 +5,7 @@
 
 use super::magnifier::{MagnifierTexture, render_magnifier};
 use crate::overlay::draw::{Color, LocalRect, Op};
-use egui::{
-    Align2, Color32, FontId, Painter, Pos2, Rect, Stroke, StrokeKind, TextureHandle, Vec2, pos2, vec2,
-};
+use egui::{Color32, FontId, Painter, Pos2, Rect, Stroke, StrokeKind, TextureHandle, Vec2, pos2, vec2};
 
 /// Where and how big the overlay paints.
 pub struct Surface<'a> {
@@ -149,14 +147,24 @@ fn render_lines(surface: &Surface<'_>, segments: &[[f64; 4]], color: Color, widt
     }
 }
 
-/// One line of text with its baseline at `at.1`.
+/// One line of HUD text with its baseline at `at.1`, in the monospace face the old overlay names (`HUD_FAMILY`).
 fn render_text(surface: &Surface<'_>, text: &str, at: (f64, f64), size: f64, color: Color) {
     let pos = surface.origin + vec2(at.0 as f32, at.1 as f32) / surface.scale;
-    surface.painter.text(
-        pos,
-        Align2::LEFT_BOTTOM,
-        text,
-        FontId::proportional(surface.len(size)),
-        color32(color),
-    );
+    let font = FontId::monospace(surface.len(size));
+    let galley = surface
+        .painter
+        .layout_no_wrap(text.to_owned(), font, color32(color));
+    // The old canvas `fillText` takes the baseline, egui the top of the line
+    let top = pos2(pos.x, pos.y - get_baseline(&galley));
+    surface.painter.galley(top, galley, color32(color));
+}
+
+/// How far below its top the letters of a one-line text stand.
+fn get_baseline(galley: &egui::Galley) -> f32 {
+    // An empty text has no letter to stand
+    galley
+        .rows
+        .first()
+        .and_then(|row| row.glyphs.first().map(|glyph| row.pos.y + glyph.pos.y))
+        .unwrap_or(0.0)
 }

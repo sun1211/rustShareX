@@ -47,7 +47,13 @@ pub struct WindowState {
 fn get_toolbar_frame(look: &Look<'_>) -> egui::Frame {
     egui::Frame::new()
         .fill(look.theme.palette().bg_toolbar)
-        .inner_margin(egui::Margin::symmetric(10, 6))
+        // 6 above and below the buttons, and below them the point of the bottom line (`.toolbar` with its border)
+        .inner_margin(egui::Margin {
+            left: 10,
+            right: 10,
+            top: 6,
+            bottom: 7,
+        })
 }
 
 /// One small toolbar button (28 px) with its glyph; `(id, label key, glyph)` and `(look, enabled)`.
@@ -433,7 +439,11 @@ pub fn render_window(
         .frame(egui::Frame::NONE)
         .show_separator_line(false)
         .show(ui, |ui| render_status(ui, look, view));
+    // The body starts right under the band, without the usual room between two widgets
+    let gap = ui.spacing().item_spacing.y;
+    ui.spacing_mut().item_spacing.y = 0.0;
     render_toolbar(ui, look, view, options, state, &mut actions);
+    ui.spacing_mut().item_spacing.y = gap;
     render_body(ui, look, view, texture, state, &mut actions);
     actions
 }

@@ -1,0 +1,18 @@
+## B96: features/domain/capture/src/ui/toolbar.rs
+change: 'ui.add_space(lead);' -> 'ui.add_space(0.0 * lead);'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B97: features/domain/capture/src/ui/toolbar.rs
+change: '_ => limit,' -> '_ => limit - 30.0,'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B98: features/domain/capture/src/ui/paint.rs
+change: 'FontId::monospace(surface.len(size))' -> 'FontId::proportional(surface.len(size))'
+verdict: RED
+
+restored (diff -q clean): True
+

@@ -292,6 +292,28 @@ pub fn drop_zone(ui: &mut Ui, theme: &Theme, id: &str, icon: Icon, text: &str) -
     response
 }
 
+// ---------------------------------------------------------------- region frame
+
+/// The width of the frame around a region (`border: 2px dashed #ff4d4d`).
+const REGION_LINE: f32 = 2.0;
+/// The length of its dashes and of the gaps between them (measured on the old picture `s-cap-04`).
+const REGION_DASH: f32 = 5.0;
+
+/// The frame around the region being captured or recorded: red dashes just inside `area`.
+pub fn region_frame(painter: &egui::Painter, area: Rect) {
+    // The line runs half its width inside the region
+    let inner = area.shrink(REGION_LINE / 2.0);
+    let outline = [
+        inner.left_top(),
+        inner.right_top(),
+        inner.right_bottom(),
+        inner.left_bottom(),
+        inner.left_top(),
+    ];
+    let stroke = Stroke::new(REGION_LINE, egui::Color32::from_rgb(0xff, 0x4d, 0x4d));
+    painter.extend(Shape::dashed_line(&outline, stroke, REGION_DASH, REGION_DASH));
+}
+
 // ---------------------------------------------------------------- drop tile
 
 /// The corner radius of the drop window's card (`.sx-drop { border-radius: 22px }`).

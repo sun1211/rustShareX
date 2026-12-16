@@ -5,10 +5,7 @@ use super::render::{Look, ScrollAction, WindowState, render_window};
 use crate::HELP_URL;
 use crate::ScrollingSignal;
 use crate::hub::ScrollingHub;
-use egui::{
-    Color32, ColorImage, Pos2, Stroke, StrokeKind, TextureHandle, TextureOptions, Ui, Vec2, ViewportBuilder,
-    ViewportCommand,
-};
+use egui::{ColorImage, Pos2, TextureHandle, TextureOptions, Ui, Vec2, ViewportBuilder, ViewportCommand};
 use std::sync::Arc;
 use sx_kernel::ReadView;
 use sx_shell::windows::{WindowContent, WindowCx};
@@ -162,12 +159,7 @@ impl WindowContent for ScrollBorderWindow {
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE)
             .show(ui, |ui| {
-                ui.painter().rect_stroke(
-                    ui.max_rect().shrink(1.0),
-                    0.0,
-                    Stroke::new(2.0, Color32::from_rgb(0xff, 0x4d, 0x4d)),
-                    StrokeKind::Inside,
-                );
+                sx_ui_kit::widgets::region_frame(ui.painter(), ui.max_rect());
             });
         ctx.request_repaint_after(std::time::Duration::from_millis(250));
     }

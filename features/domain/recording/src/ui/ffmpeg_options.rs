@@ -6,7 +6,7 @@
 
 use super::render::Look;
 use super::setup::{mark_body, render_check, render_choice_when};
-use egui::{RichText, Ui};
+use egui::{Align, Layout, Margin, RichText, Ui, Vec2};
 use serde_json::Value;
 use std::collections::HashSet;
 use sx_contracts::os::Os;
@@ -20,9 +20,12 @@ use sx_recording_model::options_model::{
     number_or_default, opus_bitrates, uses_bayer_scale, video_codec_info, video_source_choices,
     vorbis_qualities, with_stored_choice,
 };
+use sx_ui_kit::icons::Icon;
+use sx_ui_kit::theme::generated::{H_MD, H_SM, ICON_SM};
 use sx_ui_kit::widgets::{
-    ButtonVariant, NumberFieldSpec, TabSpec, TextAreaSpec, TextFieldSpec, TextKind, button, number_field,
-    tabs, text_area, text_field,
+    ButtonSpec, ButtonVariant, CardActionSpec, DialogHead, HeadTile, NumberFieldSpec, SelectOption,
+    SelectSpec, TabSpec, TextAreaSpec, TextFieldSpec, TextKind, TileTone, button, button_ex, card_action,
+    dialog_head, form_row, number_field, select, tabs, text_area, text_field, text_field_mono,
 };
 
 /// The settings section the options live in.
@@ -265,23 +268,60 @@ fn number_pairs(list: &[u32]) -> Vec<(String, String)> {
     list.iter().map(|n| (n.to_string(), n.to_string())).collect()
 }
 
+/// Room around the page under the tabs (`.p20`) and between its cards (`.g16`).
+const PAGE: (i8, f32) = (20, 16.0);
+/// Room left and right of the tab strip (`.px16`).
+const TABS_SIDE: i8 = 16;
+/// Room between a button and the box or line beside it.
+const BESIDE: f32 = 8.0;
+/// The height of the line that says what the device listing found.
+const INFO_LINE: f32 = 16.0;
+
 /// The window. Returns the writes and requests of this frame.
 pub fn render_options(ui: &mut Ui, look: &Look<'_>, state: &mut OptionsState) -> Vec<OptionsEvent> {
     // The options as JSON, so one helper can show any field by its wire name
     let json = serde_json::to_value(&state.options).unwrap_or(Value::Null);
-    ui.vertical(|ui| {
-        ui.heading(look.i18n.tr("fo-title"));
-        ui.label(look.i18n.tr("fo-subtitle"));
-        render_tabs(ui, look, state);
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .max_height(520.0)
-            .show(ui, |ui| {
-                render_tab_body(ui, look, state, &json);
-            });
-        render_footer(ui, look, state);
-    });
+    // The footer band goes in first, so the page takes what is left above it
+    let band = egui::Frame::new()
+        .fill(look.theme.palette().bg_panel)
+        .inner_margin(Margin::symmetric(16, 12));
+    egui::Panel::bottom("fo-footer")
+        .frame(band)
+        .show(ui, |ui| render_footer(ui, look, state));
+    let spacing = ui.spacing().item_spacing;
+    ui.spacing_mut().item_spacing = Vec2::ZERO;
+    render_head(ui, look);
+    egui::Frame::new()
+        .inner_margin(Margin::symmetric(TABS_SIDE, 0))
+        .show(ui, |ui| render_tabs(ui, look, state));
+    egui::ScrollArea::vertical()
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            egui::Frame::new()
+                .inner_margin(Margin::same(PAGE.0))
+                .show(ui, |ui| {
+                    ui.spacing_mut().item_spacing = spacing;
+                    render_tab_body(ui, look, state, &json);
+                });
+        });
     std::mem::take(&mut state.pending)
+}
+
+/// The head: the video tile, the title and what the window is for.
+fn render_head(ui: &mut Ui, look: &Look<'_>) {
+    let (title, subtitle) = (look.i18n.tr("fo-title"), look.i18n.tr("fo-subtitle"));
+    let head = DialogHead {
+        text: &title,
+        text_id: None,
+        subtitle: Some(&subtitle),
+        tile: Some(HeadTile {
+            icon: Icon::Video,
+            tone: TileTone::Accent,
+            id: None,
+            label: &title,
+        }),
+    };
+    dialog_head(ui, look.theme, &head);
 }
 
 /// The four tabs.
@@ -442,87 +482,164 @@ fn render_warning(ui: &mut Ui, look: &Look<'_>, id: &str, key: &str) {
     sx_ui_kit::a11y::annotate(ui.ctx(), &response, id);
 }
 
-/// The sources tab: executable, refresh, the two source combos and the device status.
+/// The sources tab: the executable card and the capture sources card.
 fn render_sources(ui: &mut Ui, look: &Look<'_>, state: &mut OptionsState, json: &Value) {
-    // The steps of render sources, in order
     mark_body(ui, "fo-sources");
-    ui.strong(look.i18n.tr("fo-executable"));
-    render_option_check(
-        ui,
-        look,
-        state,
-        json,
-        ("fo-custom-path", "fo-custom-path", "overrideCLIPath"),
-    );
-    render_executable_row(ui, look, state, json);
-    ui.strong(look.i18n.tr("fo-sources-card"));
-    // Branch taken only when `button(`
-    if button(
+    ui.spacing_mut().item_spacing.y = PAGE.1;
+    render_executable_card(ui, look, state, json);
+    render_sources_card(ui, look, state, json);
+}
+
+/// The custom path switch, the path box and Browse.
+fn render_executable_card(ui: &mut Ui, look: &Look<'_>, state: &mut OptionsState, json: &Value) {
+    // A card with the terminal glyph, as the old window
+    let title = look.i18n.tr("fo-executable");
+    let spec = CardActionSpec {
+        id: "fo-card-executable",
+        title: &title,
+        icon: Some(Icon::Terminal),
+    };
+    card_action(
         ui,
         look.theme,
-        "fo-refresh",
-        &look.i18n.tr("fo-refresh"),
-        ButtonVariant::Default,
-        false,
-        true,
-    )
-    .clicked()
-    {
+        &spec,
+        |_| {},
+        |ui| {
+            render_option_check(
+                ui,
+                look,
+                state,
+                json,
+                ("fo-custom-path", "fo-custom-path", "overrideCLIPath"),
+            );
+            render_executable_row(ui, look, state, json);
+        },
+    );
+}
+
+/// Refresh, the two source rows and what the listing found.
+fn render_sources_card(ui: &mut Ui, look: &Look<'_>, state: &mut OptionsState, json: &Value) {
+    // A card with the cable glyph: refresh, the two rows and the status line
+    let title = look.i18n.tr("fo-sources-card");
+    let spec = CardActionSpec {
+        id: "fo-card-sources",
+        title: &title,
+        icon: Some(Icon::Cable),
+    };
+    card_action(
+        ui,
+        look.theme,
+        &spec,
+        |_| {},
+        |ui| {
+            render_refresh(ui, look, state);
+            let video = state.video_sources();
+            let spec = ("fo-video-source", "fo-video-source", "videoSource");
+            render_source_row(ui, look, state, json, spec, &video);
+            let audio = state.audio_sources();
+            let spec = ("fo-audio-source", "fo-audio-source", "audioSource");
+            render_source_row(ui, look, state, json, spec, &audio);
+            render_device_status(ui, look, state);
+        },
+    );
+}
+
+/// The small Refresh devices button.
+fn render_refresh(ui: &mut Ui, look: &Look<'_>, state: &mut OptionsState) {
+    let label = look.i18n.tr("fo-refresh");
+    let spec = ButtonSpec {
+        id: "fo-refresh",
+        label: &label,
+        icon: Some(Icon::RefreshCw),
+        hint: None,
+        variant: ButtonVariant::Default,
+        active: false,
+        enabled: true,
+        height: H_SM,
+    };
+    // A click lists the devices again
+    if button_ex(ui, look.theme, &spec).clicked() {
         state.pending.push(OptionsEvent::Refresh);
     }
-    let video = state.video_sources();
-    render_option_choice(
-        ui,
-        look,
-        state,
-        json,
-        ("fo-video-source", "fo-video-source", "videoSource"),
-        &video,
-    );
-    let audio = state.audio_sources();
-    render_option_choice(
-        ui,
-        look,
-        state,
-        json,
-        ("fo-audio-source", "fo-audio-source", "audioSource"),
-        &audio,
-    );
-    let status = ui.label(device_status_text(state.status));
-    sx_ui_kit::a11y::annotate(ui.ctx(), &status, "fo-device-status");
+}
+
+/// One source as a row: its name in the label column and a select as wide as the rest.
+fn render_source_row(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    state: &mut OptionsState,
+    json: &Value,
+    (id, label_key, name): (&str, &str, &str),
+    list: &[(String, String)],
+) {
+    let label = look.i18n.tr(label_key);
+    let entries: Vec<SelectOption<'_>> = list
+        .iter()
+        .map(|(_, text)| SelectOption {
+            label: text,
+            enabled: true,
+        })
+        .collect();
+    let mut selected = list.iter().position(|(value, _)| value == text_of(json, name));
+    let before = selected;
+    form_row(ui, look.theme, &label, |ui| {
+        let spec = SelectSpec {
+            id,
+            label: &label,
+            options: &entries,
+            placeholder: "",
+            enabled: true,
+            width: ui.available_width(),
+        };
+        select(ui, look.theme, &spec, &mut selected);
+    });
+    // Only a changed selection is stored
+    if selected != before
+        && let Some((value, _)) = selected.and_then(|i| list.get(i))
+    {
+        state.set(name, Value::from(value.clone()));
+    }
+}
+
+/// What the device listing found, after an info glyph.
+fn render_device_status(ui: &mut Ui, look: &Look<'_>, state: &OptionsState) {
+    let muted = look.theme.palette().text_tertiary;
+    ui.scope(|ui| {
+        // A line of small text, not as high as a control
+        ui.spacing_mut().interact_size.y = INFO_LINE;
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 4.0;
+            ui.add(Icon::Info.image(ICON_SM).tint(muted));
+            let text = RichText::new(device_status_text(state.status))
+                .size(12.0)
+                .color(muted);
+            let status = ui.label(text);
+            sx_ui_kit::a11y::annotate(ui.ctx(), &status, "fo-device-status");
+        });
+    });
 }
 
 /// The path box and Browse; both off until the custom path is on.
 fn render_executable_row(ui: &mut Ui, look: &Look<'_>, state: &mut OptionsState, json: &Value) {
     let custom = bool_of(json, "overrideCLIPath");
-    // Branch taken only when `let hint_key = if state.os == Os::Windows`
+    // The placeholder names the program of this OS
     let hint_key = if state.os == Os::Windows {
         "fo-path-windows"
     } else {
         "fo-path-other"
     };
     let (label, hint) = (look.i18n.tr("fo-path"), look.i18n.tr(hint_key));
-    let spec = TextFieldSpec {
-        id: "fo-path",
-        label: &label,
-        hint: &hint,
-        kind: TextKind::Single,
-        invalid: false,
-        enabled: custom,
-        width: 360.0,
-    };
-    let mut path = text_of(json, "cliPath").to_owned();
-    ui.horizontal(|ui| {
-        // Only an edit is stored
-        if text_field(ui, look.theme, &spec, &mut path).changed() {
-            state.type_text("cliPath", &path);
-        }
-        // Branch taken only when `button(`
+    let row = Vec2::new(ui.available_width(), H_MD);
+    // Browse is placed first, at the right, and the box fills what it leaves
+    ui.allocate_ui_with_layout(row, Layout::right_to_left(Align::Center), |ui| {
+        ui.spacing_mut().item_spacing.x = BESIDE;
+        let browse = look.i18n.tr("fo-browse");
+        // A click opens the file picker
         if button(
             ui,
             look.theme,
             "fo-browse",
-            &look.i18n.tr("fo-browse"),
+            &browse,
             ButtonVariant::Default,
             false,
             custom,
@@ -530,6 +647,20 @@ fn render_executable_row(ui: &mut Ui, look: &Look<'_>, state: &mut OptionsState,
         .clicked()
         {
             state.pending.push(OptionsEvent::Browse);
+        }
+        let spec = TextFieldSpec {
+            id: "fo-path",
+            label: &label,
+            hint: &hint,
+            kind: TextKind::Single,
+            invalid: false,
+            enabled: custom,
+            width: ui.available_width(),
+        };
+        let mut path = text_of(json, "cliPath").to_owned();
+        // Only an edit is stored
+        if text_field_mono(ui, look.theme, &spec, &mut path).changed() {
+            state.type_text("cliPath", &path);
         }
     });
 }
@@ -896,53 +1027,67 @@ fn render_footer(ui: &mut Ui, look: &Look<'_>, state: &mut OptionsState) {
 
 /// The Reset button.
 fn render_reset_button(ui: &mut Ui, look: &Look<'_>, state: &mut OptionsState) {
-    if button(
-        ui,
-        look.theme,
-        "fo-reset",
-        &look.i18n.tr("fo-reset-options"),
-        ButtonVariant::Default,
-        false,
-        true,
-    )
-    .clicked()
-    {
+    let label = look.i18n.tr("fo-reset-options");
+    let spec = ButtonSpec {
+        id: "fo-reset",
+        label: &label,
+        icon: Some(Icon::RotateCcw),
+        hint: None,
+        variant: ButtonVariant::Default,
+        active: false,
+        enabled: true,
+        height: H_MD,
+    };
+    // A click asks before anything is reset
+    if button_ex(ui, look.theme, &spec).clicked() {
         state.confirming_reset = true;
     }
 }
 
 /// "Reset all options?" with Cancel and Reset.
 fn render_reset_confirm(ui: &mut Ui, look: &Look<'_>, state: &mut OptionsState) {
-    ui.horizontal(|ui| {
+    let row = Vec2::new(ui.available_width(), H_MD);
+    ui.allocate_ui_with_layout(row, Layout::left_to_right(Align::Center), |ui| {
         let ask = ui.label(look.i18n.tr("fo-reset-ask"));
         sx_ui_kit::a11y::annotate(ui.ctx(), &ask, "fo-reset-confirm");
-        // Branch taken only when `button(`
-        if button(
-            ui,
-            look.theme,
-            "fo-reset-cancel",
-            &look.i18n.tr("fo-reset-cancel"),
-            ButtonVariant::Default,
-            false,
-            true,
-        )
-        .clicked()
-        {
-            state.confirming_reset = false;
-        }
-        // Branch taken only when `button(`
-        if button(
-            ui,
-            look.theme,
-            "fo-reset-confirm-button",
-            &look.i18n.tr("fo-reset"),
-            ButtonVariant::Default,
-            true,
-            true,
-        )
-        .clicked()
-        {
-            state.reset();
-        }
+        // The answers stand at the right end of the band
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            ui.spacing_mut().item_spacing.x = BESIDE;
+            render_reset_answers(ui, look, state);
+        });
     });
+}
+
+/// Reset, then Cancel, placed right to left.
+fn render_reset_answers(ui: &mut Ui, look: &Look<'_>, state: &mut OptionsState) {
+    let reset = look.i18n.tr("fo-reset");
+    // Reset restores the encoding options
+    if button(
+        ui,
+        look.theme,
+        "fo-reset-confirm-button",
+        &reset,
+        ButtonVariant::Default,
+        true,
+        true,
+    )
+    .clicked()
+    {
+        state.reset();
+    }
+    let cancel = look.i18n.tr("fo-reset-cancel");
+    // Cancel keeps everything
+    if button(
+        ui,
+        look.theme,
+        "fo-reset-cancel",
+        &cancel,
+        ButtonVariant::Default,
+        false,
+        true,
+    )
+    .clicked()
+    {
+        state.confirming_reset = false;
+    }
 }

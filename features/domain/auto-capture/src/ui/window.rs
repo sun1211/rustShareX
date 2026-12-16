@@ -68,7 +68,9 @@ impl WindowContent for AutoCaptureWindow {
             theme: cx.theme,
             i18n: cx.i18n,
         };
+        // The status bar runs edge to edge, so the panel has no margin of its own
         let actions = egui::CentralPanel::default()
+            .frame(egui::Frame::NONE)
             .show(ui, |ui| render_window(ui, &look, &view, &mut self.state))
             .inner;
         // The countdown is a timer in the kernel: keep reading it

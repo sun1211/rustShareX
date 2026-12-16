@@ -57,7 +57,8 @@ fn bar(input: BarInput) -> Harness<'static, Bar> {
                 actions: Vec::new(),
             },
         );
-    h.run();
+    // A fixed number of frames: the encoding spinner never stops asking for another
+    h.run_steps(4);
     h
 }
 
@@ -81,7 +82,7 @@ fn label<S>(h: &Harness<'_, S>, id: &str) -> String {
 
 fn click<S>(h: &mut Harness<'_, S>, id: &str) {
     h.get_by(|n| n.author_id() == Some(id)).click();
-    h.run();
+    h.run_steps(4);
 }
 
 /// Covers: [F-REC-05], [F-REC-08], [F-REC-09]
@@ -322,4 +323,77 @@ fn the_timer_ticks_four_times_a_second_only_while_recording() {
     // A new recording starts from zero
     clock.observe(RecorderState::BeforeStart, 12_000.0);
     assert_eq!(clock.elapsed(13_000.0), 0.0);
+}
+
+/// Every painted text of the last frame.
+fn painted(h: &Harness<'static, Bar>) -> Vec<String> {
+    h.output()
+        .shapes
+        .iter()
+        .filter_map(|clipped| {
+            // Only a text shape says what is written
+            let egui::Shape::Text(t) = &clipped.shape else {
+                return None;
+            };
+            Some(t.galley.job.text.clone())
+        })
+        .collect()
+}
+
+/// Every painted rectangle of the last frame (a frame with a shadow paints its parts as one group).
+fn boxes<S>(h: &Harness<'static, S>) -> Vec<egui::epaint::RectShape> {
+    let mut queue: Vec<egui::Shape> = h.output().shapes.iter().map(|c| c.shape.clone()).collect();
+    let mut found = Vec::new();
+    // Groups are opened until only single shapes are left
+    while let Some(shape) = queue.pop() {
+        // A painted rectangle is kept
+        if let egui::Shape::Rect(r) = &shape {
+            found.push(r.clone());
+        }
+        // A group of shapes is opened
+        if let egui::Shape::Vec(group) = shape {
+            queue.extend(group);
+        }
+    }
+    found
+}
+
+/// Covers: [UI-S-07-02] the recording bar is the old capsule (`$TS recorder-bar.tsx`, picture `s-rec-01`): no word "Recording", a stop
+/// outlined in the error colour, 38 x 28 buttons two points apart in a pill 42 high
+#[test]
+fn the_bar_is_a_capsule_with_a_red_outlined_stop_and_no_state_word() {
+    let mut recording = input(RecorderState::Recording);
+    recording.settings.show_timer = true;
+    let h = bar(recording);
+    // The state is for assistive technology only: nothing paints it
+    assert!(!painted(&h).iter().any(|t| t == "Recording"), "{:?}", painted(&h));
+    assert!(painted(&h).iter().any(|t| t == "00:00:00"), "{:?}", painted(&h));
+    let rect = |id: &str| h.get_by(|n| n.author_id() == Some(id)).rect();
+    let (stop, voice) = (rect("rec-stop"), rect("rec-voice"));
+    assert!(
+        (stop.width() - 38.0).abs() < 0.5 && (stop.height() - 28.0).abs() < 0.5,
+        "{stop:?}"
+    );
+    assert!((voice.min.x - stop.max.x - 2.0).abs() < 0.5, "{stop:?} {voice:?}");
+    // The outline of the stop button is the error colour at 45 %
+    let (_, theme) = rig();
+    let outline = theme.palette().error.gamma_multiply(0.45);
+    let outlined = boxes(&h)
+        .iter()
+        .any(|r| r.stroke.color == outline && (r.rect.center() - stop.center()).length() < 1.0);
+    assert!(outlined, "no error outline around {stop:?}");
+    // The pill: 42 high, the buttons in its middle, the stop 104 points from its left edge (picture: 109 - 5 padding)
+    let pill = boxes(&h)
+        .into_iter()
+        .find(|r| (r.rect.height() - 42.0).abs() < 0.5)
+        .expect("a pill 42 high")
+        .rect;
+    assert!(
+        (pill.center().y - stop.center().y).abs() < 0.5,
+        "{pill:?} {stop:?}"
+    );
+    assert!(
+        (stop.min.x - pill.min.x - 108.5).abs() <= 1.5,
+        "{pill:?} {stop:?}"
+    );
 }

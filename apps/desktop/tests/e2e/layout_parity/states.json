@@ -11,15 +11,15 @@
     "id": "s-cap-02",
     "kind": "screen-color-picker",
     "ts_open": "`ScreenColorPicker` job, pointer at (41, 31) on the frozen fake screen.",
-    "capture": false,
-    "rust_open": "`jobs.run ScreenColorPicker` on the fake display (`capture_overlay.rs`); opener not written"
+    "capture": true,
+    "rust_open": "`jobs.run ScreenColorPicker` on one fake display of 300x200 (display 1 of `negative-origin`), `ui.hover` (41, 31)"
   },
   {
     "id": "s-cap-03",
     "kind": "scrolling-capture",
     "ts_open": "Window `scrolling-capture` opened and resized to 900x650 (setSize: the picture is the 900x618 content).",
     "capture": true,
-    "rust_open": "`jobs.run ScrollingCapture`; $TS resized the window to 900x650",
+    "rust_open": "`app.openWindow {kind: scrolling-capture}` (at rest, never run), resized to 900x618",
     "note": "$TS forced the outer size 900x650."
   },
   {
@@ -286,8 +286,8 @@
     "id": "s-new-02",
     "kind": "backup-dialog",
     "ts_open": "Application settings > Checklist: the whole card `card-checklist` (element, not the window).",
-    "capture": false,
-    "rust_open": "an element (`card-checklist`) of the settings window; element crop not wired; opener not written",
+    "capture": true,
+    "rust_open": "`settings.open` page checklist with the permission answers of `SHAREX_E2E_PERMISSIONS`, element `card-checklist`",
     "note": "Electron picture is the checklist card only."
   },
   {
@@ -393,22 +393,22 @@
     "id": "s-rec-01",
     "kind": "recorder-bar",
     "ts_open": "`ScreenRecorderCustomRegion` job on the fake FFmpeg, state `recording`: the recorder bar.",
-    "capture": false,
-    "rust_open": "needs the fake FFmpeg and a recorder state; opener not written"
+    "capture": true,
+    "rust_open": "`recording.screen_custom_region` on the fake FFmpeg with the setup bar off: the window `recorder-bar`"
   },
   {
     "id": "s-rec-02",
     "kind": "recorder-setup",
     "ts_open": "`ScreenRecorderCustomRegion` with the setup bar on: the recorder setup bar, ready.",
-    "capture": false,
-    "rust_open": "needs the fake FFmpeg and a recorder state; opener not written"
+    "capture": true,
+    "rust_open": "`recording.screen_custom_region` with the setup bar on: the window `recorder-setup`"
   },
   {
     "id": "s-rec-03",
     "kind": "ffmpeg-options",
     "ts_open": "Window `ffmpeg-options` resized to 940x720 (the picture is the 940x688 content), first tab.",
-    "capture": false,
-    "rust_open": "needs the fake FFmpeg and a recorder state; opener not written",
+    "capture": true,
+    "rust_open": "custom FFmpeg path set, `recording.open_options`, window `ffmpeg-options` at 940x688",
     "note": "$TS forced the outer size 940x720."
   },
   {
@@ -507,8 +507,8 @@
     "id": "s-set-01a",
     "kind": "settings",
     "ts_open": "Clipboard formats page > Add: the empty format editor overlay (element `s-set-01a`).",
-    "capture": false,
-    "rust_open": "an element (overlay editor) of the settings window; element crop not wired; opener not written"
+    "capture": true,
+    "rust_open": "application settings, Clipboard formats page, `s-format-add`, element of the format form"
   },
   {
     "id": "s-set-02",
@@ -664,36 +664,36 @@
     "id": "s-set-02a",
     "kind": "task-settings",
     "ts_open": "Actions page > Add: the empty action editor (element `s-set-02a`).",
-    "capture": false,
-    "rust_open": "an element (overlay editor) of the settings window; element crop not wired; opener not written"
+    "capture": true,
+    "rust_open": "Task settings, Actions page, `s-program-add`, element `s-sset02a`"
   },
   {
     "id": "s-set-02b",
     "kind": "task-settings",
     "ts_open": "Watch folders page > Add: the empty watch folder editor (element `s-set-02b`).",
-    "capture": false,
-    "rust_open": "an element (overlay editor) of the settings window; element crop not wired; opener not written"
+    "capture": true,
+    "rust_open": "Task settings, Watch folders page, `s-watch-add`, element `s-sset02b`"
   },
   {
     "id": "s-set-02c",
     "kind": "task-settings",
     "ts_open": "Notifications page > Configure...: the notification buttons editor (element `s-set-02c`).",
-    "capture": false,
-    "rust_open": "an element (overlay editor) of the settings window; element crop not wired; opener not written"
+    "capture": true,
+    "rust_open": "Task settings, Notifications page, `s-toast-buttons-configure`, element `s-sset02c`"
   },
   {
     "id": "s-set-02d",
     "kind": "task-settings",
     "ts_open": "Image editor page > Customize toolbar...: the editor's toolbar dialog (element `s-ed-08`).",
-    "capture": false,
-    "rust_open": "an element (overlay editor) of the settings window; element crop not wired; opener not written"
+    "capture": true,
+    "rust_open": "Task settings, Image editor page, `s-control-ttoolbaritems`, element `s-ed-08`"
   },
   {
     "id": "s-set-03",
     "kind": "hotkey-settings",
     "ts_open": "Hotkey settings after Reset to the macOS defaults, first row selected.",
-    "capture": false,
-    "rust_open": "`hotkey-settings` window; opener not written"
+    "capture": true,
+    "rust_open": "`hotkey-settings` window after Reset to the macOS defaults, first row selected"
   },
   {
     "id": "s-shell-01",

@@ -214,38 +214,38 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a quick drag saves exactly the dragged rectangle | | | pass | not run | not run | 2026-12-14 |
-| an annotation drawn in the overlay is flattened into the saved file | | | pass | not run | not run | 2026-12-14 |
-| the overlay appears within 150 ms of the request | | | pass | not run | not run | 2026-12-14 |
-| a double click inside the selection confirms it | | | pass | not run | not run | 2026-12-14 |
-| a right click with nothing selected cancels | | | pass | not run | not run | 2026-12-14 |
-| a right press while creating cancels only the creation | | | pass | not run | not run | 2026-12-14 |
-| a tiny drag on a window captures the window | | | pass | not run | not run | 2026-12-14 |
+| a quick drag saves exactly the dragged rectangle | | | pass | not run | not run | 2026-12-16 |
+| an annotation drawn in the overlay is flattened into the saved file | | | pass | not run | not run | 2026-12-16 |
+| the overlay appears within 150 ms of the request | | | pass | not run | not run | 2026-12-16 |
+| a double click inside the selection confirms it | | | pass | not run | not run | 2026-12-16 |
+| a right click with nothing selected cancels | | | pass | not run | not run | 2026-12-16 |
+| a right press while creating cancels only the creation | | | pass | not run | not run | 2026-12-16 |
+| a tiny drag on a window captures the window | | | pass | not run | not run | 2026-12-16 |
 | active monitor mode shows one overlay | | | not run | not run | not run | |
-| adjust mode moves the selection and enter saves it | | | pass | not run | not run | 2026-12-14 |
-| arrow keys warp the cursor | | | pass | not run | not run | 2026-12-14 |
-| ctrl moves the selection while it is created | | | pass | not run | not run | 2026-12-14 |
-| delete and escape clear then cancel | | | pass | not run | not run | 2026-12-14 |
-| dragging a resize node changes the size | | | pass | not run | not run | 2026-12-14 |
-| keys in the first 500 ms are ignored | | | pass | not run | not run | 2026-12-14 |
-| last region repeats the last rectangle | | | pass | not run | not run | 2026-12-14 |
-| last region without a memory opens the overlay | | | pass | not run | not run | 2026-12-14 |
-| shift makes the selection square | | | pass | not run | not run | 2026-12-14 |
-| space captures the whole virtual screen | | | pass | not run | not run | 2026-12-14 |
-| tab selects the region tool and ctrl h toggles the toolbar | | | pass | not run | not run | 2026-12-14 |
-| the crosshair draws lines through the pointer | | | pass | not run | not run | 2026-12-14 |
-| the dim strength darkens the frame | | | pass | not run | not run | 2026-12-14 |
-| the info text expands a custom format | | | pass | not run | not run | 2026-12-14 |
-| the magnifier can be switched off | | | pass | not run | not run | 2026-12-14 |
-| the middle button swaps the tool type | | | pass | not run | not run | 2026-12-14 |
-| the selection label shows the size | | | pass | not run | not run | 2026-12-14 |
-| the smallest window wins and a click captures it | | | pass | not run | not run | 2026-12-14 |
-| the wheel changes the magnifier pixel count | | | pass | not run | not run | 2026-12-14 |
-| tilde captures the display under the pointer | | | pass | not run | not run | 2026-12-14 |
-| with control detection off only the window is found | | | pass | not run | not run | 2026-12-14 |
-| with window detection off nothing is highlighted | | | pass | not run | not run | 2026-12-14 |
-| x1 saves the whole virtual screen | | | pass | not run | not run | 2026-12-14 |
-| x2 saves the clicked display | | | pass | not run | not run | 2026-12-14 |
+| adjust mode moves the selection and enter saves it | | | pass | not run | not run | 2026-12-16 |
+| arrow keys warp the cursor | | | pass | not run | not run | 2026-12-16 |
+| ctrl moves the selection while it is created | | | pass | not run | not run | 2026-12-16 |
+| delete and escape clear then cancel | | | pass | not run | not run | 2026-12-16 |
+| dragging a resize node changes the size | | | pass | not run | not run | 2026-12-16 |
+| keys in the first 500 ms are ignored | | | pass | not run | not run | 2026-12-16 |
+| last region repeats the last rectangle | | | pass | not run | not run | 2026-12-16 |
+| last region without a memory opens the overlay | | | pass | not run | not run | 2026-12-16 |
+| shift makes the selection square | | | pass | not run | not run | 2026-12-16 |
+| space captures the whole virtual screen | | | pass | not run | not run | 2026-12-16 |
+| tab selects the region tool and ctrl h toggles the toolbar | | | pass | not run | not run | 2026-12-16 |
+| the crosshair draws lines through the pointer | | | pass | not run | not run | 2026-12-16 |
+| the dim strength darkens the frame | | | pass | not run | not run | 2026-12-16 |
+| the info text expands a custom format | | | pass | not run | not run | 2026-12-16 |
+| the magnifier can be switched off | | | pass | not run | not run | 2026-12-16 |
+| the middle button swaps the tool type | | | pass | not run | not run | 2026-12-16 |
+| the selection label shows the size | | | pass | not run | not run | 2026-12-16 |
+| the smallest window wins and a click captures it | | | pass | not run | not run | 2026-12-16 |
+| the wheel changes the magnifier pixel count | | | pass | not run | not run | 2026-12-16 |
+| tilde captures the display under the pointer | | | pass | not run | not run | 2026-12-16 |
+| with control detection off only the window is found | | | pass | not run | not run | 2026-12-16 |
+| with window detection off nothing is highlighted | | | pass | not run | not run | 2026-12-16 |
+| x1 saves the whole virtual screen | | | pass | not run | not run | 2026-12-16 |
+| x2 saves the clicked display | | | pass | not run | not run | 2026-12-16 |
 
 ## capture-scrolling  (Rust: apps/desktop/tests/e2e/capture_scrolling.rs · card R8-10 · $TS: apps/desktop/e2e/capture-scrolling.test.ts)
 
@@ -1332,16 +1332,16 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a recording without ffmpeg opens the prompt and cancel closes it | S-NEW-06 S-COM-09 | a recording on an app with no FFmpeg on the PATH opens the FFmpeg-missing prompt; Cancel closes it | pass | not run | not run | 2026-12-14 |
-| record on the setup bar starts the recording | S-REC-02 F-REC-21 | Record on the setup bar continues into the recorder bar | pass | not run | not run | 2026-12-14 |
-| the ffmpeg options window lists the devices ffmpeg reports | F-REC-02 S-REC-03 | FR-30: the options window asks for the device list when it opens; its status line counts the camera, the microphone and the loopback device of the fake (3), not the screen | pass | not run | not run | 2026-12-14 |
-| the ffmpeg options window opens | S-REC-03 | the `recording.open_options` job opens the window and it draws its content | pass | not run | not run | 2026-12-14 |
-| the setup bar offers the microphone ffmpeg reports | F-REC-21 S-REC-02 | FR-30: the bar opens, asks for the device list, and its microphone button then names `Test Microphone` | pass | not run | not run | 2026-12-14 |
-| the setup bar opens first and cancel records nothing | S-REC-02 F-REC-21 | with the bar on, the setup bar opens first and nothing records; Cancel closes it and starts nothing | pass | not run | not run | 2026-12-14 |
-| browse in the ffmpeg options window stores the picked program | F-REC-03 S-REC-03 | FR-31: with the custom path on, Browse… asks the (scripted) file dialog; the picked program is in the path box and in `ApplicationConfig.json` | pass | not run | not run | 2026-12-14 |
-| the ffmpeg options window shows the saved options and reset keeps the path and sources | F-REC-03 S-REC-03 | FR-31: the window opens on the saved custom path; Reset asks first, then the file has the default codec, the saved path and audio source, all under the file's own keys (no `cliPath`) | pass | not run | not run | 2026-12-14 |
-| the video tab shows the panel of the saved codec | F-REC-03 S-REC-03 | FR-31 (`$TS` cov-c-ffmpeg-options, NVIDIA panel): a saved `h264_nvenc` shows the NVENC panel and not the x264 one | pass | not run | not run | 2026-12-14 |
-| the device list uses the custom ffmpeg path of the settings | | | pass | not run | not run | 2026-12-14 |
+| a recording without ffmpeg opens the prompt and cancel closes it | S-NEW-06 S-COM-09 | a recording on an app with no FFmpeg on the PATH opens the FFmpeg-missing prompt; Cancel closes it | pass | not run | not run | 2026-12-16 |
+| record on the setup bar starts the recording | S-REC-02 F-REC-21 | Record on the setup bar continues into the recorder bar | pass | not run | not run | 2026-12-16 |
+| the ffmpeg options window lists the devices ffmpeg reports | F-REC-02 S-REC-03 | FR-30: the options window asks for the device list when it opens; its status line counts the camera, the microphone and the loopback device of the fake (3), not the screen | pass | not run | not run | 2026-12-16 |
+| the ffmpeg options window opens | S-REC-03 | the `recording.open_options` job opens the window and it draws its content | pass | not run | not run | 2026-12-16 |
+| the setup bar offers the microphone ffmpeg reports | F-REC-21 S-REC-02 | FR-30: the bar opens, asks for the device list, and its microphone button then names `Test Microphone` | pass | not run | not run | 2026-12-16 |
+| the setup bar opens first and cancel records nothing | S-REC-02 F-REC-21 | with the bar on, the setup bar opens first and nothing records; Cancel closes it and starts nothing | pass | not run | not run | 2026-12-16 |
+| browse in the ffmpeg options window stores the picked program | F-REC-03 S-REC-03 | FR-31: with the custom path on, Browse… asks the (scripted) file dialog; the picked program is in the path box and in `ApplicationConfig.json` | pass | not run | not run | 2026-12-16 |
+| the ffmpeg options window shows the saved options and reset keeps the path and sources | F-REC-03 S-REC-03 | FR-31: the window opens on the saved custom path; Reset asks first, then the file has the default codec, the saved path and audio source, all under the file's own keys (no `cliPath`) | pass | not run | not run | 2026-12-16 |
+| the video tab shows the panel of the saved codec | F-REC-03 S-REC-03 | FR-31 (`$TS` cov-c-ffmpeg-options, NVIDIA panel): a saved `h264_nvenc` shows the NVENC panel and not the x264 one | pass | not run | not run | 2026-12-16 |
+| the device list uses the custom ffmpeg path of the settings | | | pass | not run | not run | 2026-12-16 |
 
 ## recording-options  (Rust: apps/desktop/tests/e2e/recording_options.rs · card R8-09 · $TS: apps/desktop/e2e/recording-options.test.ts)
 
@@ -2306,11 +2306,11 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the timing options lock while the run is active and unlock on stop | S-CAP-05 F-AUTO-02 | Ready status; repeat, minimize, wait disabled while running, enabled after Stop | pass | not run | not run | 2026-12-14 |
-| auto capture shots follow the screenshots folder and name pattern | S-CAP-05 F-AUTO-02 | FR-23: a shot is an image task of the pipeline: the file is `shot.png` (the pattern's name) under the screenshots root of the settings, a 320 x 200 picture; no `AutoCapture-<time>.png` in a folder of the host's own | pass | not run | not run | 2026-12-14 |
-| auto capture runs the after-capture tasks of the default task settings | S-CAP-05 F-AUTO-02 | FR-23: with the default tasks `CopyImageToClipboard` the clipboard holds the 320 x 200 shot and no file is saved | pass | not run | not run | 2026-12-14 |
-| auto capture drops the annotation task of the default task settings | S-CAP-05 F-AUTO-02 | FR-23: a default `AnnotateImage, SaveImageToFile` still saves the shot (no editor in the way, `$TS` `flags.delete("AnnotateImage")`) | pass | not run | not run | 2026-12-14 |
-| the options are saved and come back after a restart | | | pass | not run | not run | 2026-12-14 |
+| the timing options lock while the run is active and unlock on stop | S-CAP-05 F-AUTO-02 | Ready status; repeat, minimize, wait disabled while running, enabled after Stop | pass | not run | not run | 2026-12-16 |
+| auto capture shots follow the screenshots folder and name pattern | S-CAP-05 F-AUTO-02 | FR-23: a shot is an image task of the pipeline: the file is `shot.png` (the pattern's name) under the screenshots root of the settings, a 320 x 200 picture; no `AutoCapture-<time>.png` in a folder of the host's own | pass | not run | not run | 2026-12-16 |
+| auto capture runs the after-capture tasks of the default task settings | S-CAP-05 F-AUTO-02 | FR-23: with the default tasks `CopyImageToClipboard` the clipboard holds the 320 x 200 shot and no file is saved | pass | not run | not run | 2026-12-16 |
+| auto capture drops the annotation task of the default task settings | S-CAP-05 F-AUTO-02 | FR-23: a default `AnnotateImage, SaveImageToFile` still saves the shot (no editor in the way, `$TS` `flags.delete("AnnotateImage")`) | pass | not run | not run | 2026-12-16 |
+| the options are saved and come back after a restart | | | pass | not run | not run | 2026-12-16 |
 
 ## scrolling  (Rust: apps/desktop/tests/e2e/scrolling.rs · card R8-10 · $TS: cov-b-scrolling; the fixture screen does not scroll, the stitching runs on the scripted page of `SHAREX_E2E_FAKE_SCROLL=1`; the options dialog case was red before plan v6 ui-parity: the saved settings file stays empty)
 
@@ -2330,16 +2330,16 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 - Not ported: start delay/countdown, GIF, recorder tray (no separate recorder tray in Rust), recording-options, recorder-setup, cov-b-recorder, cov-c-ffmpeg-options, ffmpeg-missing, w3-tools-b-ffmpeg-download.
 | abort asks inline cancel keeps recording abort ends it | | | fail | not run | not run | 2026-11-29 |
 | abort removes the recording and closes the bar | | | fail | not run | not run | 2026-11-29 |
-| controls argv pause resume and a joined file | | | pass | not run | not run | 2026-12-14 |
-| restart records again from scratch | | | pass | not run | not run | 2026-12-14 |
-| stop keeps the recorded file and closes the bar | | | pass | not run | not run | 2026-12-14 |
-| abort asks inline cancel keeps recording abort ends it | | | pass | not run | not run | 2026-12-14 |
-| abort removes the recording and closes the bar | | | pass | not run | not run | 2026-12-14 |
-| a finished recording follows the after capture flags of its run | F-REC-22, F-PIPE-17 | G-1 (ADR 0023): a recording whose run only saves copies nothing, a recording whose run asks for CopyFilePathToClipboard puts the path of its own joined file on the clipboard | pass | not run | not run | 2026-12-14 |
-| exit while recording and yes aborts the recording but the app stays | FS-01-05, S-REC-01 | ExitShareX during a recording asks on the bar; Yes aborts: the bar goes, no media file is left, and the app still answers `window.state` 1.5 s later | pass | not run | not run | 2026-12-14 |
-| exit while recording asks and no keeps both running | FS-01-05, S-REC-01 | ExitShareX during a recording asks on the bar; No: the question goes, the bar still reads Recording, the app answers; Stop then ends the recording | pass | not run | not run | 2026-12-14 |
-| a finished recording shows the after capture window and its answer decides the file | F-REC-22, S-PIPE-01 | R-09: a recording whose run has `ShowAfterCaptureWindow` shows the `after-capture` window on stop, with the recording's own name (`ScreenRecording-…`) while its file is on disk under that name; Continue with the name `Holiday` renames the file to `Holiday.mp4`; a second recording's Cancel leaves its file in place and adds no task row | pass | not run | not run | 2026-12-14 |
-| a recording with the highlighter flag turns it on and off | F-T-27 S-TOOL-25 | A recording whose settings have `ScreenRecordMouseHighlighter`: while it records the highlighter window offers "Keep highlighting after recording"; after Stop it offers "Start highlighting" again. Ends with a message when the Input Monitoring grant is missing (NOT VERIFIED there) | pass | not run | not run | 2026-12-14 |
+| controls argv pause resume and a joined file | | | pass | not run | not run | 2026-12-16 |
+| restart records again from scratch | | | pass | not run | not run | 2026-12-16 |
+| stop keeps the recorded file and closes the bar | | | pass | not run | not run | 2026-12-16 |
+| abort asks inline cancel keeps recording abort ends it | | | pass | not run | not run | 2026-12-16 |
+| abort removes the recording and closes the bar | | | pass | not run | not run | 2026-12-16 |
+| a finished recording follows the after capture flags of its run | F-REC-22, F-PIPE-17 | G-1 (ADR 0023): a recording whose run only saves copies nothing, a recording whose run asks for CopyFilePathToClipboard puts the path of its own joined file on the clipboard | pass | not run | not run | 2026-12-16 |
+| exit while recording and yes aborts the recording but the app stays | FS-01-05, S-REC-01 | ExitShareX during a recording asks on the bar; Yes aborts: the bar goes, no media file is left, and the app still answers `window.state` 1.5 s later | pass | not run | not run | 2026-12-16 |
+| exit while recording asks and no keeps both running | FS-01-05, S-REC-01 | ExitShareX during a recording asks on the bar; No: the question goes, the bar still reads Recording, the app answers; Stop then ends the recording | pass | not run | not run | 2026-12-16 |
+| a finished recording shows the after capture window and its answer decides the file | F-REC-22, S-PIPE-01 | R-09: a recording whose run has `ShowAfterCaptureWindow` shows the `after-capture` window on stop, with the recording's own name (`ScreenRecording-…`) while its file is on disk under that name; Continue with the name `Holiday` renames the file to `Holiday.mp4`; a second recording's Cancel leaves its file in place and adds no task row | pass | not run | not run | 2026-12-16 |
+| a recording with the highlighter flag turns it on and off | F-T-27 S-TOOL-25 | A recording whose settings have `ScreenRecordMouseHighlighter`: while it records the highlighter window offers "Keep highlighting after recording"; after Stop it offers "Start highlighting" again. Ends with a message when the Input Monitoring grant is missing (NOT VERIFIED there) | pass | not run | not run | 2026-12-16 |
 
 ## remote-storage-window  (Rust: apps/desktop/tests/e2e/remote_storage_window.rs · card R7-15 · $TS: apps/desktop/e2e/remote-storage.test.ts; 3 cases: the empty browser, the controls and the reopen case on a real SFTP server (`sx_e2e_client::sftp_host`))
 
@@ -2374,110 +2374,134 @@ pictures against the Electron baselines; the result per state is in `target/pari
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| every opened id is an electron state | | | pass | not run | not run | 2026-12-15 |
-| s cap 01 | | | pass | not run | not run | 2026-12-15 |
-| s cap 03 | | | pass | not run | not run | 2026-12-15 |
-| s cap 05 | | | pass | not run | not run | 2026-12-15 |
-| s com 06 | | | pass | not run | not run | 2026-12-15 |
-| s cu 01 | | | pass | not run | not run | 2026-12-15 |
-| s dest 01 | | | pass | not run | not run | 2026-12-15 |
-| s ed 01 | | | pass | not run | not run | 2026-12-15 |
-| s pin 01 | | | pass | not run | not run | 2026-12-15 |
-| s pipe 01 | | | pass | not run | not run | 2026-12-15 |
-| s pipe 02 | | | pass | not run | not run | 2026-12-15 |
-| s pipe 03 | | | pass | not run | not run | 2026-12-15 |
-| s set 01 | | | pass | not run | not run | 2026-12-15 |
-| s set 01 advanced | | | pass | not run | not run | 2026-12-15 |
-| s set 01 checklist | | | pass | not run | not run | 2026-12-15 |
-| s set 01 clipboard formats | | | pass | not run | not run | 2026-12-15 |
-| s set 01 history | | | pass | not run | not run | 2026-12-15 |
-| s set 01 integration | | | pass | not run | not run | 2026-12-15 |
-| s set 01 main window | | | pass | not run | not run | 2026-12-15 |
-| s set 01 paths | | | pass | not run | not run | 2026-12-15 |
-| s set 01 print | | | pass | not run | not run | 2026-12-15 |
-| s set 01 proxy | | | pass | not run | not run | 2026-12-15 |
-| s set 01 settings | | | pass | not run | not run | 2026-12-15 |
-| s set 01 theme | | | pass | not run | not run | 2026-12-15 |
-| s set 01 upload | | | pass | not run | not run | 2026-12-15 |
-| s set 02 actions | | | pass | not run | not run | 2026-12-15 |
-| s set 02 advanced | | | pass | not run | not run | 2026-12-15 |
-| s set 02 capture | | | pass | not run | not run | 2026-12-15 |
-| s set 02 capture ocr | | | pass | not run | not run | 2026-12-15 |
-| s set 02 capture region | | | pass | not run | not run | 2026-12-15 |
-| s set 02 capture screen recorder | | | pass | not run | not run | 2026-12-15 |
-| s set 02 defaults | | | pass | not run | not run | 2026-12-15 |
-| s set 02 general | | | pass | not run | not run | 2026-12-15 |
-| s set 02 general notifications | | | pass | not run | not run | 2026-12-15 |
-| s set 02 image | | | pass | not run | not run | 2026-12-15 |
-| s set 02 image effects | | | pass | not run | not run | 2026-12-15 |
-| s set 02 image thumbnail | | | pass | not run | not run | 2026-12-15 |
-| s set 02 tools | | | pass | not run | not run | 2026-12-15 |
-| s set 02 tools image editor | | | pass | not run | not run | 2026-12-15 |
-| s set 02 tools mouse highlighter | | | pass | not run | not run | 2026-12-15 |
-| s set 02 upload | | | pass | not run | not run | 2026-12-15 |
-| s set 02 upload clipboard | | | pass | not run | not run | 2026-12-15 |
-| s set 02 upload file naming | | | pass | not run | not run | 2026-12-15 |
-| s set 02 upload filters | | | pass | not run | not run | 2026-12-15 |
-| s set 02 watch folders | | | pass | not run | not run | 2026-12-15 |
-| s shell 01 | | | pass | not run | not run | 2026-12-15 |
-| s shell 06 | | | pass | not run | not run | 2026-12-15 |
-| s shell 09 | | | pass | not run | not run | 2026-12-15 |
-| s tool 01 | | | pass | not run | not run | 2026-12-15 |
-| s tool 02 | | | pass | not run | not run | 2026-12-15 |
-| s tool 03 | | | pass | not run | not run | 2026-12-15 |
-| s tool 04 | | | pass | not run | not run | 2026-12-15 |
-| s tool 05 | | | pass | not run | not run | 2026-12-15 |
-| s tool 06 | | | pass | not run | not run | 2026-12-15 |
-| s tool 07 | | | pass | not run | not run | 2026-12-15 |
-| s tool 08 | | | pass | not run | not run | 2026-12-15 |
-| s tool 09 | | | pass | not run | not run | 2026-12-15 |
-| s tool 11 | | | pass | not run | not run | 2026-12-15 |
-| s tool 12 | | | pass | not run | not run | 2026-12-15 |
-| s tool 19 | | | pass | not run | not run | 2026-12-15 |
-| s tool 20 | | | pass | not run | not run | 2026-12-15 |
-| s tool 24 | | | pass | not run | not run | 2026-12-15 |
-| s tool 25 | | | pass | not run | not run | 2026-12-15 |
-| s tool 28 | | | pass | not run | not run | 2026-12-15 |
-| s upl 04 | | | pass | not run | not run | 2026-12-15 |
-| s hist 01 | | | pass | not run | not run | 2026-12-15 |
-| s hist 02 | | | pass | not run | not run | 2026-12-15 |
-| ui p 1 03 a screenshot reply states its display scale | | | pass | not run | not run | 2026-12-15 |
-| ui p 2 01 a window picture is the window and only the window | | | pass | not run | not run | 2026-12-15 |
-| ui p 2 02 a window covered by another app is photographed whole | | | pass | not run | not run | 2026-12-15 |
-| ui p 2 03 an element picture is the size of the element | | | pass | not run | not run | 2026-12-15 |
-| ui p 2 04 a window that is not open is an error | | | pass | not run | not run | 2026-12-15 |
-| s com 10 | | | pass | not run | not run | 2026-12-15 |
-| s dest 02 | | | pass | not run | not run | 2026-12-15 |
-| s dest 05 | | | pass | not run | not run | 2026-12-15 |
-| s dest 07 | | | pass | not run | not run | 2026-12-15 |
-| s ed 07a | | | pass | not run | not run | 2026-12-15 |
-| s fx 01 | | | pass | not run | not run | 2026-12-15 |
-| s new 03 | | | pass | not run | not run | 2026-12-15 |
-| s new 04 | | | pass | not run | not run | 2026-12-15 |
-| s set 02 | | | pass | not run | not run | 2026-12-15 |
-| s shell 08 | | | pass | not run | not run | 2026-12-15 |
-| s tool 21 | | | pass | not run | not run | 2026-12-15 |
-| ui p 3 01 the workflow task window opens on its task page | | | pass | not run | not run | 2026-12-15 |
-| ui p 3 02 the strip has two entries and the toast is open | | | pass | not run | not run | 2026-12-15 |
-| ui p 3 03 the openers reach the states of the old pictures | | | pass | not run | not run | 2026-12-15 |
-| ui p 3 04 the listener waits and the remote listing has its two rows | | | pass | not run | not run | 2026-12-15 |
-| ui p 3 05 the response window shows the link of the finished upload | | | pass | not run | not run | 2026-12-15 |
-| s com 01 | | | pass | not run | not run | 2026-12-15 |
-| s com 02 | | | pass | not run | not run | 2026-12-15 |
-| s com 03 | | | pass | not run | not run | 2026-12-15 |
-| s com 04 | | | pass | not run | not run | 2026-12-15 |
-| s com 05 | | | pass | not run | not run | 2026-12-15 |
+| every opened id is an electron state | | | pass | not run | not run | 2026-12-16 |
+| s cap 01 | | | pass | not run | not run | 2026-12-16 |
+| s cap 03 | | | pass | not run | not run | 2026-12-16 |
+| s cap 05 | | | pass | not run | not run | 2026-12-16 |
+| s com 06 | | | pass | not run | not run | 2026-12-16 |
+| s cu 01 | | | pass | not run | not run | 2026-12-16 |
+| s dest 01 | | | pass | not run | not run | 2026-12-16 |
+| s ed 01 | | | pass | not run | not run | 2026-12-16 |
+| s pin 01 | | | pass | not run | not run | 2026-12-16 |
+| s pipe 01 | | | pass | not run | not run | 2026-12-16 |
+| s pipe 02 | | | pass | not run | not run | 2026-12-16 |
+| s pipe 03 | | | pass | not run | not run | 2026-12-16 |
+| s set 01 | | | pass | not run | not run | 2026-12-16 |
+| s set 01 advanced | | | pass | not run | not run | 2026-12-16 |
+| s set 01 checklist | | | pass | not run | not run | 2026-12-16 |
+| s set 01 clipboard formats | | | pass | not run | not run | 2026-12-16 |
+| s set 01 history | | | pass | not run | not run | 2026-12-16 |
+| s set 01 integration | | | pass | not run | not run | 2026-12-16 |
+| s set 01 main window | | | pass | not run | not run | 2026-12-16 |
+| s set 01 paths | | | pass | not run | not run | 2026-12-16 |
+| s set 01 print | | | pass | not run | not run | 2026-12-16 |
+| s set 01 proxy | | | pass | not run | not run | 2026-12-16 |
+| s set 01 settings | | | pass | not run | not run | 2026-12-16 |
+| s set 01 theme | | | pass | not run | not run | 2026-12-16 |
+| s set 01 upload | | | pass | not run | not run | 2026-12-16 |
+| s set 02 actions | | | pass | not run | not run | 2026-12-16 |
+| s set 02 advanced | | | pass | not run | not run | 2026-12-16 |
+| s set 02 capture | | | pass | not run | not run | 2026-12-16 |
+| s set 02 capture ocr | | | pass | not run | not run | 2026-12-16 |
+| s set 02 capture region | | | pass | not run | not run | 2026-12-16 |
+| s set 02 capture screen recorder | | | pass | not run | not run | 2026-12-16 |
+| s set 02 defaults | | | pass | not run | not run | 2026-12-16 |
+| s set 02 general | | | pass | not run | not run | 2026-12-16 |
+| s set 02 general notifications | | | pass | not run | not run | 2026-12-16 |
+| s set 02 image | | | pass | not run | not run | 2026-12-16 |
+| s set 02 image effects | | | pass | not run | not run | 2026-12-16 |
+| s set 02 image thumbnail | | | pass | not run | not run | 2026-12-16 |
+| s set 02 tools | | | pass | not run | not run | 2026-12-16 |
+| s set 02 tools image editor | | | pass | not run | not run | 2026-12-16 |
+| s set 02 tools mouse highlighter | | | pass | not run | not run | 2026-12-16 |
+| s set 02 upload | | | pass | not run | not run | 2026-12-16 |
+| s set 02 upload clipboard | | | pass | not run | not run | 2026-12-16 |
+| s set 02 upload file naming | | | pass | not run | not run | 2026-12-16 |
+| s set 02 upload filters | | | pass | not run | not run | 2026-12-16 |
+| s set 02 watch folders | | | pass | not run | not run | 2026-12-16 |
+| s shell 01 | | | pass | not run | not run | 2026-12-16 |
+| s shell 06 | | | pass | not run | not run | 2026-12-16 |
+| s shell 09 | | | pass | not run | not run | 2026-12-16 |
+| s tool 01 | | | pass | not run | not run | 2026-12-16 |
+| s tool 02 | | | pass | not run | not run | 2026-12-16 |
+| s tool 03 | | | pass | not run | not run | 2026-12-16 |
+| s tool 04 | | | pass | not run | not run | 2026-12-16 |
+| s tool 05 | | | pass | not run | not run | 2026-12-16 |
+| s tool 06 | | | pass | not run | not run | 2026-12-16 |
+| s tool 07 | | | pass | not run | not run | 2026-12-16 |
+| s tool 08 | | | pass | not run | not run | 2026-12-16 |
+| s tool 09 | | | pass | not run | not run | 2026-12-16 |
+| s tool 11 | | | pass | not run | not run | 2026-12-16 |
+| s tool 12 | | | pass | not run | not run | 2026-12-16 |
+| s tool 19 | | | pass | not run | not run | 2026-12-16 |
+| s tool 20 | | | pass | not run | not run | 2026-12-16 |
+| s tool 24 | | | pass | not run | not run | 2026-12-16 |
+| s tool 25 | | | pass | not run | not run | 2026-12-16 |
+| s tool 28 | | | pass | not run | not run | 2026-12-16 |
+| s upl 04 | | | pass | not run | not run | 2026-12-16 |
+| s hist 01 | | | pass | not run | not run | 2026-12-16 |
+| s hist 02 | | | pass | not run | not run | 2026-12-16 |
+| ui p 1 03 a screenshot reply states its display scale | | | pass | not run | not run | 2026-12-16 |
+| ui p 2 01 a window picture is the window and only the window | | | pass | not run | not run | 2026-12-16 |
+| ui p 2 02 a window covered by another app is photographed whole | | | pass | not run | not run | 2026-12-16 |
+| ui p 2 03 an element picture is the size of the element | | | pass | not run | not run | 2026-12-16 |
+| ui p 2 04 a window that is not open is an error | | | pass | not run | not run | 2026-12-16 |
+| s com 10 | | | pass | not run | not run | 2026-12-16 |
+| s dest 02 | | | pass | not run | not run | 2026-12-16 |
+| s dest 05 | | | pass | not run | not run | 2026-12-16 |
+| s dest 07 | | | pass | not run | not run | 2026-12-16 |
+| s ed 07a | | | pass | not run | not run | 2026-12-16 |
+| s fx 01 | | | pass | not run | not run | 2026-12-16 |
+| s new 03 | | | pass | not run | not run | 2026-12-16 |
+| s new 04 | | | pass | not run | not run | 2026-12-16 |
+| s set 02 | | | pass | not run | not run | 2026-12-16 |
+| s shell 08 | | | pass | not run | not run | 2026-12-16 |
+| s tool 21 | | | pass | not run | not run | 2026-12-16 |
+| ui p 3 01 the workflow task window opens on its task page | | | pass | not run | not run | 2026-12-16 |
+| ui p 3 02 the strip has two entries and the toast is open | | | pass | not run | not run | 2026-12-16 |
+| ui p 3 03 the openers reach the states of the old pictures | | | pass | not run | not run | 2026-12-16 |
+| ui p 3 04 the listener waits and the remote listing has its two rows | | | pass | not run | not run | 2026-12-16 |
+| ui p 3 05 the response window shows the link of the finished upload | | | pass | not run | not run | 2026-12-16 |
+| s com 01 | | | pass | not run | not run | 2026-12-16 |
+| s com 02 | | | pass | not run | not run | 2026-12-16 |
+| s com 03 | | | pass | not run | not run | 2026-12-16 |
+| s com 04 | | | pass | not run | not run | 2026-12-16 |
+| s com 05 | | | pass | not run | not run | 2026-12-16 |
 | s com 08 | | | pass | not run | not run | 2026-12-16 |
-| s dest 03 | | | pass | not run | not run | 2026-12-15 |
-| s dest 04 | | | pass | not run | not run | 2026-12-15 |
-| s dest 06 | | | pass | not run | not run | 2026-12-15 |
-| s new 06 | | | pass | not run | not run | 2026-12-15 |
-| s new 10 | | | pass | not run | not run | 2026-12-15 |
-| s pipe 04 | | | pass | not run | not run | 2026-12-15 |
-| s pipe 05 | | | pass | not run | not run | 2026-12-15 |
-| s pipe 06 | | | pass | not run | not run | 2026-12-15 |
-| s upl 01 | | | pass | not run | not run | 2026-12-15 |
-| s upl 02 | | | pass | not run | not run | 2026-12-15 |
-| s upl 03 | | | pass | not run | not run | 2026-12-15 |
-| ui f 1 01 the select dialog has a head and full width option buttons | | | pass | not run | not run | 2026-12-15 |
-| ui p 5 01 the prompt hooks open the select and error dialogs and return the answer | | | pass | not run | not run | 2026-12-15 |
+| s dest 03 | | | pass | not run | not run | 2026-12-16 |
+| s dest 04 | | | pass | not run | not run | 2026-12-16 |
+| s dest 06 | | | pass | not run | not run | 2026-12-16 |
+| s new 06 | | | pass | not run | not run | 2026-12-16 |
+| s new 10 | | | pass | not run | not run | 2026-12-16 |
+| s pipe 04 | | | pass | not run | not run | 2026-12-16 |
+| s pipe 05 | | | pass | not run | not run | 2026-12-16 |
+| s pipe 06 | | | pass | not run | not run | 2026-12-16 |
+| s upl 01 | | | pass | not run | not run | 2026-12-16 |
+| s upl 02 | | | pass | not run | not run | 2026-12-16 |
+| s upl 03 | | | pass | not run | not run | 2026-12-16 |
+| ui f 1 01 the select dialog has a head and full width option buttons | | | pass | not run | not run | 2026-12-16 |
+| ui p 5 01 the prompt hooks open the select and error dialogs and return the answer | | | pass | not run | not run | 2026-12-16 |
+| s cap 02 | | | pass | not run | not run | 2026-12-16 |
+| s cap 04 | | | pass | not run | not run | 2026-12-16 |
+| s cu 01a | | | pass | not run | not run | 2026-12-16 |
+| s ed 02 | | | pass | not run | not run | 2026-12-16 |
+| s new 02 | | | pass | not run | not run | 2026-12-16 |
+| s rec 01 | | | pass | not run | not run | 2026-12-16 |
+| s rec 02 | | | pass | not run | not run | 2026-12-16 |
+| s rec 03 | | | pass | not run | not run | 2026-12-16 |
+| s set 01a | | | pass | not run | not run | 2026-12-16 |
+| s set 02a | | | pass | not run | not run | 2026-12-16 |
+| s set 02b | | | pass | not run | not run | 2026-12-16 |
+| s set 02c | | | pass | not run | not run | 2026-12-16 |
+| s set 02d | | | pass | not run | not run | 2026-12-16 |
+| s set 03 | | | pass | not run | not run | 2026-12-16 |
+| s shell 01a | | | pass | not run | not run | 2026-12-16 |
+| s shell 02 | | | pass | not run | not run | 2026-12-16 |
+| s shell 03 | | | pass | not run | not run | 2026-12-16 |
+| s shell 05 | | | pass | not run | not run | 2026-12-16 |
+| s shell 07 | | | pass | not run | not run | 2026-12-16 |
+| s shell 10 | | | pass | not run | not run | 2026-12-16 |
+| s shell 11 | | | pass | not run | not run | 2026-12-16 |
+| s shell 12 | | | pass | not run | not run | 2026-12-16 |
+| s shell 13 | | | pass | not run | not run | 2026-12-16 |
+| s view 01 | | | pass | not run | not run | 2026-12-16 |

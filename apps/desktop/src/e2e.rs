@@ -387,6 +387,36 @@ pub fn note_main_window_visible(visible: bool) {
     }
 }
 
+/// The scrolling window's signal of this process, set once when the app is composed.
+static SCROLLING: OnceLock<Arc<sx_feature_scrolling::ScrollingSignal>> = OnceLock::new();
+
+/// Registers the signal so `app.openWindow` can show the scrolling capture window at rest.
+pub fn register_scrolling(signal: Arc<sx_feature_scrolling::ScrollingSignal>) {
+    // A second registration is ignored: the first signal is the one in use
+    let _ = SCROLLING.set(signal);
+}
+
+/// `app.openWindow {kind}` opens a window without running its job, as the old test hook `openWindow` did. Only the scrolling
+/// capture window needs it: its job starts a capture at once.
+fn open_window_extension(signal: Arc<sx_feature_scrolling::ScrollingSignal>, ctx: Context) -> Extension {
+    Arc::new(move |method, params| {
+        // Only `app.openWindow` is answered here
+        if method != "app.openWindow" {
+            return None;
+        }
+        let kind = text_param(params, "kind").unwrap_or_default();
+        // The other windows open through their own jobs
+        if kind != "scrolling-capture" {
+            return Some(Err(format!(
+                "unsupported: `app.openWindow` opens scrolling-capture only, not `{kind}`"
+            )));
+        }
+        signal.show();
+        ctx.request_repaint();
+        Some(Ok(json!("opened")))
+    })
+}
+
 /// The toolbar hub of this process, set once when the app is composed.
 static TOOLBAR: OnceLock<Arc<sx_feature_actions_toolbar::ToolbarHub>> = OnceLock::new();
 
@@ -1168,6 +1198,11 @@ pub fn start(
     // The viewer probe joins when the app registered its hub
     let extension = match VIEWER.get() {
         Some(hub) => chain(extension, viewer_extension(hub.clone())),
+        None => extension,
+    };
+    // The window hook joins when the app registered the scrolling signal
+    let extension = match SCROLLING.get() {
+        Some(signal) => chain(extension, open_window_extension(Arc::clone(signal), ctx.clone())),
         None => extension,
     };
     // Secondary windows are shot from the real screen

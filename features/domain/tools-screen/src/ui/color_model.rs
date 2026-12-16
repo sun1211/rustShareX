@@ -48,6 +48,25 @@ pub enum BoxId {
     Decimal,
 }
 
+/// The number a numeric box shows.
+pub fn get_box_value(boxes: &ColorBoxValues, id: BoxId) -> i32 {
+    // Each box has its own field of the values
+    match id {
+        BoxId::Red => boxes.red,
+        BoxId::Green => boxes.green,
+        BoxId::Blue => boxes.blue,
+        BoxId::Alpha => boxes.alpha,
+        BoxId::Hue => boxes.hue,
+        BoxId::Saturation => boxes.saturation,
+        BoxId::Brightness => boxes.brightness,
+        BoxId::Cyan => boxes.cyan,
+        BoxId::Magenta => boxes.magenta,
+        BoxId::Yellow => boxes.yellow,
+        BoxId::Key => boxes.key,
+        BoxId::Decimal => boxes.decimal,
+    }
+}
+
 /// What the user asked for.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ColorAction {

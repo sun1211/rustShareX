@@ -1,0 +1,10 @@
+== B107: window pictures stay in the display colour space (to_srgb converts to Display P3 instead)
+thread 'native::macos::capture::tests::a_picture_in_the_display_colour_space_reads_in_srgb' (5980762) panicked at crates/platform/src/native/macos/capture.rs:382:13:
+[51, 118, 205, 255] instead of [0, 120, 212, 255]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+--
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 69 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p sx-platform --lib`
+   restored: True
