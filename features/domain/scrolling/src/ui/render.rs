@@ -1,12 +1,15 @@
 //! Drawing of the scrolling capture window (S-CAP-03). Each branch of an `if`/`match` is one `render_*` call.
 
-use super::model::{WindowView, amount_key, method_key, method_values};
-use egui::{RichText, TextureHandle, Ui};
+use super::model::{StatusLead, WindowView, amount_key, method_key, method_values};
+use egui::{Color32, Response, RichText, TextureHandle, Ui};
 use sx_kernel::i18n::I18n;
 use sx_stitching::ScrollingOptions;
+use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
+use sx_ui_kit::theme::generated::{H_SM, ICON_SM};
 use sx_ui_kit::widgets::{
-    ButtonVariant, NumberFieldSpec, SelectOption, SelectSpec, ToggleKind, button, number_field, select,
+    ButtonSpec, ButtonVariant, IconButtonSpec, NumberFieldSpec, SelectOption, SelectSpec, StatusKind,
+    ToggleKind, button, button_ex, empty_block, icon_button_sized, number_field, select, status_bar_with,
     toggle,
 };
 
@@ -40,7 +43,50 @@ pub struct WindowState {
     pub draft: Option<ScrollingOptions>,
 }
 
-/// Capture, Upload, Copy, Options and Help.
+/// The toolbar band (`.toolbar`: 6 px above and below, 10 px at the sides, the toolbar colour, a line along its bottom).
+fn get_toolbar_frame(look: &Look<'_>) -> egui::Frame {
+    egui::Frame::new()
+        .fill(look.theme.palette().bg_toolbar)
+        .inner_margin(egui::Margin::symmetric(10, 6))
+}
+
+/// One small toolbar button (28 px) with its glyph; `(id, label key, glyph)` and `(look, enabled)`.
+fn render_toolbar_button(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    (id, key, icon): (&str, &str, Icon),
+    (variant, enabled): (ButtonVariant, bool),
+) -> Response {
+    let label = look.i18n.tr(key);
+    let spec = ButtonSpec {
+        id,
+        label: &label,
+        icon: Some(icon),
+        hint: None,
+        variant,
+        active: false,
+        enabled,
+        height: H_SM,
+    };
+    button_ex(ui, look.theme, &spec)
+}
+
+/// The help: a ghost button with the glyph only; its words are the tooltip and the accessible name.
+fn render_help_button(ui: &mut Ui, look: &Look<'_>) -> Response {
+    let label = look.i18n.tr("scrolling-help");
+    let spec = IconButtonSpec {
+        id: "sc-help",
+        icon: Icon::CircleHelp,
+        label: &label,
+        shortcut: None,
+        variant: ButtonVariant::Ghost,
+        active: false,
+        enabled: true,
+    };
+    icon_button_sized(ui, look.theme, &spec, H_SM)
+}
+
+/// Capture, Upload and Copy on the left; after the spacer Options and the help at the right end.
 fn render_toolbar(
     ui: &mut Ui,
     look: &Look<'_>,
@@ -49,76 +95,72 @@ fn render_toolbar(
     state: &mut WindowState,
     actions: &mut Vec<ScrollAction>,
 ) {
-    ui.horizontal(|ui| {
-        let t = |key: &str| look.i18n.tr(key);
-        let theme = look.theme;
-        let capture = button(
-            ui,
-            theme,
-            "sc-capture",
-            &t(view.capture_key),
-            ButtonVariant::Default,
-            true,
-            view.capture_enabled,
-        );
-        let upload = button(
-            ui,
-            theme,
-            "sc-upload",
-            &t("scrolling-upload"),
-            ButtonVariant::Default,
-            false,
-            view.result_enabled,
-        );
-        let copy = button(
-            ui,
-            theme,
-            "sc-copy",
-            &t("scrolling-copy"),
-            ButtonVariant::Default,
-            false,
-            view.result_enabled,
-        );
-        let opts = button(
-            ui,
-            theme,
-            "sc-options",
-            &t("scrolling-options"),
-            ButtonVariant::Default,
-            false,
-            view.options_enabled,
-        );
-        let help = button(
-            ui,
-            theme,
-            "sc-help",
-            &t("scrolling-help"),
-            ButtonVariant::Toolbar,
-            false,
-            true,
-        );
-        // Each click of the frame becomes one action
-        for (clicked, action) in [
-            (capture.clicked(), ScrollAction::StartStop),
-            (upload.clicked(), ScrollAction::Upload),
-            (copy.clicked(), ScrollAction::Copy),
-            (help.clicked(), ScrollAction::Help),
-        ] {
-            actions.extend(clicked.then_some(action));
-        }
-        // Options open a draft of the stored options
-        if opts.clicked() {
-            state.draft = Some(options);
-        }
+    let band = get_toolbar_frame(look).show(ui, |ui| {
+        // The band spans the window; its row is as high as its small buttons and they sit 4 px apart
+        ui.set_width(ui.available_width());
+        ui.spacing_mut().interact_size.y = H_SM;
+        ui.spacing_mut().item_spacing.x = 4.0;
+        ui.horizontal(|ui| {
+            let capture = render_toolbar_button(
+                ui,
+                look,
+                ("sc-capture", view.capture_key, view.capture_icon),
+                (view.capture_variant, view.capture_enabled),
+            );
+            let upload = render_toolbar_button(
+                ui,
+                look,
+                ("sc-upload", "scrolling-upload", Icon::CloudUpload),
+                (ButtonVariant::Default, view.result_enabled),
+            );
+            let copy = render_toolbar_button(
+                ui,
+                look,
+                ("sc-copy", "scrolling-copy", Icon::Copy),
+                (ButtonVariant::Default, view.result_enabled),
+            );
+            // The rest is laid out from the right edge, so the help is added first
+            let (opts, help) = ui
+                .with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let help = render_help_button(ui, look);
+                    let opts = render_toolbar_button(
+                        ui,
+                        look,
+                        ("sc-options", "scrolling-options", Icon::SlidersHorizontal),
+                        (ButtonVariant::Default, view.options_enabled),
+                    );
+                    (opts, help)
+                })
+                .inner;
+            // Each click of the frame becomes one action
+            for (clicked, action) in [
+                (capture.clicked(), ScrollAction::StartStop),
+                (upload.clicked(), ScrollAction::Upload),
+                (copy.clicked(), ScrollAction::Copy),
+                (help.clicked(), ScrollAction::Help),
+            ] {
+                actions.extend(clicked.then_some(action));
+            }
+            // Options open a draft of the stored options
+            if opts.clicked() {
+                state.draft = Some(options);
+            }
+        });
     });
+    // The line along the bottom of the band
+    let rect = band.response.rect;
+    ui.painter().hline(
+        rect.x_range(),
+        rect.bottom() - 0.5,
+        egui::Stroke::new(1.0, look.theme.palette().border),
+    );
 }
 
 /// The empty hint, or the stitched picture.
 fn render_preview(ui: &mut Ui, look: &Look<'_>, view: &WindowView, texture: Option<&TextureHandle>) {
     // A missing value ends the step here
     let Some(texture) = texture.filter(|_| view.has_preview) else {
-        let hint = ui.label(look.i18n.tr("scrolling-empty"));
-        sx_ui_kit::a11y::annotate(ui.ctx(), &hint, "sc-empty");
+        render_empty(ui, look, view);
         // Nothing more to do on this path
         return;
     };
@@ -130,24 +172,66 @@ fn render_preview(ui: &mut Ui, look: &Look<'_>, view: &WindowView, texture: Opti
     });
 }
 
+/// The empty state: the scan frame glyph, the title and, while a capture works, "Capturing..." under it (`EmptyBlock`).
+fn render_empty(ui: &mut Ui, look: &Look<'_>, view: &WindowView) {
+    let title = look.i18n.tr("scrolling-empty");
+    let hint = view.empty_hint.map(|key| look.i18n.tr(key)).unwrap_or_default();
+    empty_block(ui, look.theme, "sc-empty", Icon::ScanLine, &title, &hint);
+}
+
 /// The size of a finished capture.
 fn render_size(ui: &mut Ui, size: &str) {
     let label = ui.label(RichText::new(size).monospace());
     sx_ui_kit::a11y::annotate(ui.ctx(), &label, "sc-size");
 }
 
-/// The status text, a spinner while working, and the size of a result.
+/// The colour of a status glyph: its tone, or the secondary text colour of the neutral one.
+fn get_status_colour(theme: &Theme, tone: Option<StatusKind>) -> Color32 {
+    let p = theme.palette();
+    // One colour per tone
+    match tone {
+        None => p.text_secondary,
+        Some(StatusKind::Success) => p.success,
+        Some(StatusKind::Warning) => p.warning,
+        Some(StatusKind::Error) => p.error,
+        Some(StatusKind::Info) => p.info,
+    }
+}
+
+/// The spinner of a capture that works.
+fn render_spinner(ui: &mut Ui) {
+    ui.spinner();
+}
+
+/// The glyph of a status, 14 px, in its tone.
+fn render_status_glyph(ui: &mut Ui, look: &Look<'_>, icon: Icon, tone: Option<StatusKind>) {
+    ui.add(icon.image(ICON_SM).tint(get_status_colour(look.theme, tone)));
+}
+
+/// The spinner of a capture that works, or the glyph of the status in its tone.
+fn render_status_lead(ui: &mut Ui, look: &Look<'_>, lead: StatusLead) {
+    // One arm per kind of lead
+    match lead {
+        StatusLead::Spinner => render_spinner(ui),
+        StatusLead::Glyph(icon, tone) => render_status_glyph(ui, look, icon, tone),
+    }
+}
+
+/// The status bar: the lead, the status text, and at the right end the size of a finished capture.
 fn render_status(ui: &mut Ui, look: &Look<'_>, view: &WindowView) {
-    ui.horizontal(|ui| {
-        // Working shows a spinner; every other status only its text
-        if view.busy {
-            ui.spinner();
-        }
-        let text = ui.label(look.i18n.tr(view.status_key));
-        sx_ui_kit::a11y::annotate(ui.ctx(), &text, "sc-status");
-        // A finished capture reports its size
+    let words = look.i18n.tr(view.status_key);
+    status_bar_with(ui, look.theme, ("sc-status", &words), |row| {
+        render_status_lead(row, look, view.lead);
+        row.label(
+            RichText::new(&words)
+                .size(12.0)
+                .color(look.theme.palette().text_secondary),
+        );
+        // A finished capture reports its size at the right end
         if let Some(size) = &view.size {
-            render_size(ui, size);
+            row.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                render_size(ui, size);
+            });
         }
     });
 }
@@ -333,7 +417,7 @@ fn render_body(
     }
 }
 
-/// The whole window: tool bar, body, status bar.
+/// The whole window: the status bar at the bottom edge, the tool bar at the top, the body between them.
 pub fn render_window(
     ui: &mut Ui,
     look: &Look<'_>,
@@ -344,10 +428,12 @@ pub fn render_window(
 ) -> Vec<ScrollAction> {
     // The steps of render window, in order
     let mut actions = Vec::new();
+    // The bar is placed first so the body takes what is left
+    egui::Panel::bottom("sc-status-bar")
+        .frame(egui::Frame::NONE)
+        .show_separator_line(false)
+        .show(ui, |ui| render_status(ui, look, view));
     render_toolbar(ui, look, view, options, state, &mut actions);
-    ui.separator();
     render_body(ui, look, view, texture, state, &mut actions);
-    ui.separator();
-    render_status(ui, look, view);
     actions
 }

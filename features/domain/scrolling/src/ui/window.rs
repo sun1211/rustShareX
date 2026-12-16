@@ -84,7 +84,9 @@ impl WindowContent for ScrollingCaptureWindow {
         };
         let ctx = ui.ctx().clone();
         let texture = self.texture_of(&ctx, snapshot.preview.as_ref()).cloned();
+        // The toolbar and the status bar run edge to edge, so the panel has no margin of its own
         let actions = egui::CentralPanel::default()
+            .frame(egui::Frame::NONE)
             .show(ui, |ui| {
                 render_window(
                     ui,

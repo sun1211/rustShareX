@@ -1105,6 +1105,8 @@ pub fn start(
         ViewportKind::PrintPreview,
         // The update question (S-COM-08)
         ViewportKind::UpdateMessage,
+        // The frame around the region a scrolling capture scrolls (S-CAP-04)
+        ViewportKind::ScrollBorder,
     ] {
         ui.name_viewport(kind.id());
     }

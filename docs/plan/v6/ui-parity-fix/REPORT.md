@@ -936,6 +936,25 @@ the `Task` row and the `Override actions` card are present (`evidence/s-set-02-a
 - Labels changed to the `$TS` words where the function is the same (D2): *Package preset…*, *Image effects page…*, *Save image…*, *Upload image*.
 - **OPEN — owner decision (D10)**: the old *Open image…* and *Load from clipboard* take a new SOURCE picture into the window (`useSource`); the Rust *Open image* opens the finished result in the editor and *Copy to clipboard* copies the result. The functions differ, so I did not relabel them (a "Load from clipboard" label over a copy action would lie) and I did not invent the load behaviour (not in F-12). Needed: either port `useSource` (two new actions) or label the difference.
 
+### F-13 · Scrolling capture window states (A15; `s-cap-03`, `s-cap-04`)
+
+**Step 1 (F-3 `fake_scroll`)**: done in the F-3 commit (`6376d787`); a capture on the scripted page runs for as long as the scroll delay says, so Stop can be pressed in the middle of a run.
+
+**Spec**: `$TS scrolling-capture-window.tsx:70-110`: toolbar band (`.toolbar` 6 px / 10 px, 4 px gap): *Capture...* (primary, glyph `scan-line`; while working *Stop*, danger, glyph `square`), *Upload* (`cloud-upload`), *Copy* (`copy`), spacer, *Options...* (`sliders-horizontal`), a ghost **icon-only** help button (`circle-help`, tooltip text); the body: empty block (glyph, "Select a scrollable window to begin", "Capturing..." under it while the capture works); `StatusBar` (32 px): spinner while capturing / tone glyph + the status text, the size `w × h` in mono at the right end.
+
+| id | red | green |
+|---|---|---|
+| UI-F-13-01 help is a 28 px icon-only button at the right end after Options (Options right of Upload/Copy, not beside them); toolbar buttons 28 px; band 6 px above and below | `help [[346.8 8.0] - [534.2 42.0]]`: a 187 px text button (`logs/F-13-red-01.txt`, 3 red) | `logs/F-13-green-02.txt` 9 passed |
+| UI-F-13-02 the status bar is 32 px, full width, at the window's bottom edge; the size is at its right end | `bar [[8.0 111.0] - [46.5 127.0]]`: a 16 px text row under the body | same |
+| UI-F-13-03 the empty state is a centred block with a glyph above the title; "Capturing..." under the title while working | `block [[8.0 64.0] - [224.8 80.0]]`: one 16 px label at the left | same |
+| UI-F-13-04 (e2e, real app, scripted page, 5 s scroll delay) Stop brings a running capture back to rest within 10 s | n/a (new case; proven by break-it) | `logs/F-13-e2e-05.txt` 1 passed in 2.2 s; with Stop ignored by the host: `Timed out waiting for the window at rest` after 12.5 s (`logs/F-13-breakit-06.txt`) |
+
+- Break-its (`logs/F-13-breakit-04.txt`): toolbar row left at the 34 px control height → `help [[482.0 9.0] - [510.0 37.0]]`; no hint under the empty title → `no hint under the title`; status bar drawn after the body → `bar [[0.0 180.0] - [520.0 212.0]]`.
+- Changes: `crates/ui-kit` `status_bar_with` (the bar's frame with caller-drawn content; `status_bar` / `status_bar_icon` now use it, kit suite 227 passed); `features/domain/scrolling` `model.rs` (`StatusLead`, `capture_icon`, `capture_variant`, `empty_hint`), `render.rs` (toolbar band, `render_toolbar_button`, `render_help_button`, `render_empty`, bar), `window.rs` (the central panel has no margin), `i18n/en.ftl` (*Options...* as in `$TS`); the viewport `scroll-border` is named for the e2e inspector (`e2e.rs`).
+- Real window: `layout_parity s_cap_03` opens the job, cancels the region pick with Escape (the job starts a capture at once; the old picture is the window at rest) and captures 900×618; parity `size ok, layout differs` (`logs/F-13-parity-03.txt`). Left in the picture: the status text reads "Window selection cancelled" where the old reads "Ready" (the Rust job cannot open the window without a capture, so *Ready* is not reachable); the empty title sits about 6 px lower than the old one.
+- New state `s_cap_04` (`Launch::Scrolling`: fixture screen + scripted page + 5 s delay; a 300 × 168 region is dragged on the overlay; the border window is photographed while the capture runs): size 300×168 equal to the old; parity `size ok, layout differs` (`logs/F-13-parity-07.txt`). **Finding for S-07**: the old frame is `2px dashed #ff4d4d` (dash 5 px, gap 5 px, measured on the old picture); the Rust frame is a solid 2 px line (`window.rs ScrollBorderWindow`), and the recorder border (`s-rec-01`) paints the same solid line over its comment "a dashed frame is the window's own".
+- NOT VERIFIED: the *Ready* text with the real job, the help button's tooltip drawing (the kit button sets it; not read in a picture), light theme by eye (`evidence/s-cap-03.light.jpg` composed, not examined).
+
 ## Final runs of this stretch (after K-1..K-6, S-01)
 
 **E2E, `cargo xtask e2e --suite layout_parity`** (`logs/final-e2e-layout-parity-01.txt`): `105 passed; 1 failed` in 602 s. The failure was mine: `every_opened_id_is_an_electron_state` said

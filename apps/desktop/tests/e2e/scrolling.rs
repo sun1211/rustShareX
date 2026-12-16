@@ -21,6 +21,9 @@ static APP_ON_SCREEN: FileSession = OnceLock::new();
 /// The app with the fixture screen and the scripted page (`SHAREX_E2E_FAKE_SCROLL=1`).
 static APP_SCRIPTED: FileSession = OnceLock::new();
 
+/// The app with the scripted page, for the Stop button.
+static APP_STOPPED: FileSession = OnceLock::new();
+
 /// The same app for the Upload button, in a session of its own: Auto upload is off there, as on a fresh install.
 static APP_BUTTON: FileSession = OnceLock::new();
 
@@ -244,6 +247,69 @@ fn the_scripted_page_is_stitched_taller_than_the_region() {
             // 3. As wide as the region, taller than it, within the page (the sticky footer rows repeat)
             assert_eq!(width, 200, "width {width}");
             assert!(height > 130 && height <= 240, "height {height}");
+            Ok(())
+        },
+    )
+    .unwrap();
+}
+
+/// The words of a node of the scrolling window.
+fn words_of(s: &mut Session, id: &str) -> Option<String> {
+    let found = node(s, id)?;
+    // A text node carries its words as the label or as the value
+    found["label"]
+        .as_str()
+        .or(found["value"].as_str())
+        .map(str::to_owned)
+}
+
+/// Covers: [UI-F-13-04] Stop ends a running capture on the scripted page (scroll delay 5 s: the run would end by itself only after about 25 s, Stop must do it within 10 s): the
+/// button reads Stop while it works; after Stop it offers Capture... again, Options is usable again and the bar no longer says it works
+#[test]
+fn stop_brings_a_running_capture_back_to_ready() {
+    // A 5 s scroll delay makes a run last about 25 s: only Stop can bring the window to rest within the 10 s wait below
+    let mut slow = options_on_scripted_page();
+    slow.seed = vec![(
+        "ApplicationConfig.json".to_owned(),
+        json!({ "ScrollingCaptureOptions": { "ScrollDelay": 5000 } }).to_string(),
+    )];
+    run_test(
+        &APP_STOPPED,
+        &slow,
+        "scrolling",
+        "stop",
+        |s| {
+            when_idle(&mut s.client)?;
+            // 1. The job opens the window and starts the capture: the button reads Stop
+            trigger_job(&mut s.client, "jobs.run", json!({ "job": "ScrollingCapture" }))?;
+            wait_for(Duration::from_secs(20), "the window", || node(s, "sc-capture"))?;
+            wait_for(Duration::from_secs(10), "the Stop button", || {
+                words_of(s, "sc-capture").filter(|w| w == "Stop")
+            })?;
+            // 2. The region is picked: the scripted page starts to scroll (about 300 ms per step)
+            let overlay_up = wait_for(Duration::from_secs(15), "the overlay", || {
+                s.client
+                    .inspect("region-overlay-1")
+                    .ok()
+                    .filter(|t| t["nodes"].is_array())
+            });
+            overlay_up?;
+            std::thread::sleep(Duration::from_millis(700));
+            s.client.call(
+                "ui.drag",
+                json!({ "from": { "x": 20.0, "y": 20.0 }, "to": { "x": 220.0, "y": 150.0 }, "viewport": "region-overlay-1", "modifiers": [] }),
+            )?;
+            // 3. Stop while it works
+            click(s, "sc-capture")?;
+            // 4. The window is at rest: Capture..., Options usable, the bar does not say Capturing... any more
+            wait_for(Duration::from_secs(10), "the window at rest", || {
+                words_of(s, "sc-capture").filter(|w| w == "Capture...")
+            })?;
+            wait_for(Duration::from_secs(10), "Options usable", || {
+                node(s, "sc-options").filter(|n| n["enabled"].as_bool() == Some(true))
+            })?;
+            let status = words_of(s, "sc-status").unwrap_or_default();
+            assert!(!status.contains("Capturing"), "status {status}");
             Ok(())
         },
     )

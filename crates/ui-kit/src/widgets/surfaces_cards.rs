@@ -96,12 +96,42 @@ fn render_status_bar(
     (icon, segments): (Option<Icon>, &[&str]),
 ) -> Response {
     let p = theme.palette();
+    status_bar_with(ui, theme, (id, &segments.join(" · ")), |row| {
+        // The glyph first, when there is one
+        icon.iter().for_each(|icon| {
+            row.add(icon.image(ICON_SM).tint(p.text_secondary));
+        });
+        // Dividers go between segments only
+        for (i, text) in segments.iter().enumerate() {
+            // The first segment has nothing before it
+            if i > 0 {
+                separator(
+                    row,
+                    theme,
+                    &a11y::make_id(&["status", "sep", &i.to_string()]),
+                    true,
+                );
+            }
+            row.label(RichText::new(*text).color(p.text_secondary).size(12.0));
+        }
+    })
+}
+
+/// A status bar whose items the caller draws on the bar's row (`content` gets the row: left to right, on the middle line, 12 px apart);
+/// `(id, label)` name it as one status region.
+pub fn status_bar_with(
+    ui: &mut Ui,
+    theme: &Theme,
+    (id, label): (&str, &str),
+    content: impl FnOnce(&mut Ui),
+) -> Response {
+    let p = theme.palette();
     let (rect, response) =
         ui.allocate_exact_size(Vec2::new(ui.available_width(), STATUS_HEIGHT), Sense::hover());
     ui.painter().rect_filled(rect, 0.0, p.bg_toolbar);
     ui.painter()
         .hline(rect.x_range(), rect.top() + 0.5, Stroke::new(1.0, p.border));
-    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Status, true, segments.join(" · ")));
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Status, true, label));
     a11y::annotate(ui.ctx(), &response, id);
     // The items in a child that starts after the padding and is as high as the bar
     let mut row = ui.new_child(
@@ -113,23 +143,7 @@ fn render_status_bar(
             .layout(egui::Layout::left_to_right(egui::Align::Center)),
     );
     row.spacing_mut().item_spacing.x = SPACE_12;
-    // The glyph first, when there is one
-    icon.iter().for_each(|icon| {
-        row.add(icon.image(ICON_SM).tint(p.text_secondary));
-    });
-    // Dividers go between segments only
-    for (i, text) in segments.iter().enumerate() {
-        // The first segment has nothing before it
-        if i > 0 {
-            separator(
-                &mut row,
-                theme,
-                &a11y::make_id(&["status", "sep", &i.to_string()]),
-                true,
-            );
-        }
-        row.label(RichText::new(*text).color(p.text_secondary).size(12.0));
-    }
+    content(&mut row);
     response
 }
 

@@ -50,6 +50,9 @@ enum Launch {
     NoFfmpeg,
     /// The scripted update feed (`SHAREX_E2E_FAKE_UPDATE`): the release feed offers a newer version.
     Update,
+    /// The one-display fake screen, the scripted scroll page (`SHAREX_E2E_FAKE_SCROLL`) and a 5 s scroll delay, so a capture
+    /// keeps running (and its border stays up) for about 25 s.
+    Scrolling,
 }
 
 /// The fake desktop window of the overlay state, in physical virtual-screen pixels (`$TS` `visual-capture.test.ts`).
@@ -100,6 +103,18 @@ fn options(launch: Launch) -> SessionOptions {
         Launch::Update => SessionOptions {
             app: app.into(),
             env: vec![("SHAREX_E2E_FAKE_UPDATE".to_owned(), "{}".to_owned())],
+            ..SessionOptions::default()
+        },
+        Launch::Scrolling => SessionOptions {
+            app: app.into(),
+            env: vec![
+                ("SHAREX_E2E_FAKE_CAPTURE".to_owned(), layout("single")),
+                ("SHAREX_E2E_FAKE_SCROLL".to_owned(), "1".to_owned()),
+            ],
+            seed: vec![(
+                "ApplicationConfig.json".to_owned(),
+                json!({ "ScrollingCaptureOptions": { "ScrollDelay": 5000 } }).to_string(),
+            )],
             ..SessionOptions::default()
         },
         Launch::Overlay => SessionOptions {
@@ -161,6 +176,59 @@ fn open_update_question(s: &mut Session) -> Result<Shot, String> {
     trigger_job(&mut s.client, "update.check", json!({ "manual": false }))?;
     wait_drawn(s, "update-message")?;
     Ok(Shot::window("update-message"))
+}
+
+/// Cancels the region pick the scrolling capture job started, so the window is at rest (its button offers Capture again).
+fn cancel_the_region_pick(s: &mut Session) -> Result<(), String> {
+    // 1. The overlay of the first display is up
+    wait_for(Duration::from_secs(15), "the overlay", || {
+        s.client
+            .inspect("region-overlay-1")
+            .ok()
+            .filter(|t| t["nodes"].is_array())
+    })?;
+    // 2. Keys are ignored for 500 ms after the overlay appears
+    std::thread::sleep(Duration::from_millis(700));
+    s.client.call(
+        "ui.key",
+        json!({ "key": "Escape", "viewport": "region-overlay-1" }),
+    )?;
+    // 3. The window is at rest again: Capture instead of Stop
+    wait_for(Duration::from_secs(15), "the window at rest", || {
+        let tree = s.client.inspect("scrolling-capture").ok()?;
+        let nodes = tree["nodes"].as_array()?;
+        // The capture button reads Capture... once the run has ended
+        nodes
+            .iter()
+            .any(|n| n["id"].as_str() == Some("sc-capture") && n["label"].as_str() == Some("Capture..."))
+            .then_some(())
+    })
+}
+
+/// The scroll border (`$TS` S-CAP-04) while a capture of a 300 x 168 region runs on the scripted page: the frame around the region.
+fn open_scroll_border(s: &mut Session) -> Result<Shot, String> {
+    trigger_job(&mut s.client, "jobs.run", json!({ "job": "ScrollingCapture" }))?;
+    // 1. The region overlay is up: the capture asks where to scroll
+    wait_for(Duration::from_secs(15), "the overlay", || {
+        s.client
+            .inspect("region-overlay-1")
+            .ok()
+            .filter(|t| t["nodes"].is_array())
+    })?;
+    // 2. Keys and the first clicks are ignored for 500 ms after the overlay appears
+    std::thread::sleep(Duration::from_millis(700));
+    // 3. The region is 300 x 168 (the size of the old picture, which is the window without its title bar)
+    s.client.call(
+        "ui.drag",
+        json!({ "from": { "x": 10.0, "y": 10.0 }, "to": { "x": 310.0, "y": 178.0 }, "viewport": "region-overlay-1", "modifiers": [] }),
+    )?;
+    // 4. The border window is up around it while the capture scrolls (it only paints a frame: it has no element to wait for)
+    wait_for(Duration::from_secs(20), "the scroll-border window", || {
+        s.client.inspect("scroll-border").ok().map(|_| ())
+    })?;
+    // The window is placed and painted over a few frames
+    std::thread::sleep(Duration::from_millis(1000));
+    Ok(Shot::window("scroll-border"))
 }
 
 /// The window of a job (`$TS` `triggerJob` + `windowPage`).
@@ -966,9 +1034,12 @@ states! {
     (s_pin_01, "s-pin-01", Plain, |s| open_job(s, "PinToScreen", "pin-startup")),
     (s_cap_03, "s-cap-03", Plain, |s| {
         let shot = open_job(s, "ScrollingCapture", "scrolling-capture")?;
+        // The job starts a capture at once; the old picture is the window at rest, so the region pick is cancelled
+        cancel_the_region_pick(s)?;
         // The old picture is 900 x 618 (the `$TS` default is 900 x 650)
         at_size(s, shot, (900.0, 618.0))
     }),
+    (s_cap_04, "s-cap-04", Scrolling, open_scroll_border),
     (s_cap_05, "s-cap-05", Plain, |s| {
         let shot = open_job(s, "AutoCapture", "auto-capture")?;
         // The old picture is 460 x 498 (the `$TS` default is 460 x 530)

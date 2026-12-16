@@ -71,7 +71,9 @@ pub use surfaces::{
     radio, radio_group, radio_group_sized, radio_sized, rule, separator, settings_nav, settings_page,
     status_icon, tile, visible_scroll_bars,
 };
-pub use surfaces_cards::{banner, capsule, capsule_icon, drop_zone, kv_grid, status_bar, status_bar_icon};
+pub use surfaces_cards::{
+    banner, capsule, capsule_icon, drop_zone, kv_grid, status_bar, status_bar_icon, status_bar_with,
+};
 pub use toolbar_dialog::{
     ToolbarDialogAction, ToolbarDialogSpec, ToolbarLabels, ToolbarRow, code_of, toolbar_dialog,
 };

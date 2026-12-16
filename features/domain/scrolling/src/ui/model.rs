@@ -3,12 +3,27 @@
 
 use crate::hub::ScrollSnapshot;
 use sx_stitching::{ScrollMethod, ScrollingMessage, ScrollingState};
+use sx_ui_kit::icons::Icon;
+use sx_ui_kit::widgets::{ButtonVariant, StatusKind};
+
+/// What leads the status text: the spinner of a capture that works, or a glyph in its tone (`None`: the neutral one).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StatusLead {
+    /// A capture in progress.
+    Spinner,
+    /// A status glyph and its tone.
+    Glyph(Icon, Option<StatusKind>),
+}
 
 /// The tool bar and status bar of one frame.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WindowView {
     /// Capture while ready, Stop otherwise.
     pub capture_key: &'static str,
+    /// The glyph of that button: the scan frame while ready, a square while working.
+    pub capture_icon: Icon,
+    /// The look of that button: primary while ready, danger while working.
+    pub capture_variant: ButtonVariant,
     /// Stopping cannot be stopped again.
     pub capture_enabled: bool,
     /// Upload and Copy need a finished capture.
@@ -19,6 +34,10 @@ pub struct WindowView {
     pub status_key: &'static str,
     /// A capture in progress shows a spinner instead of a tone.
     pub busy: bool,
+    /// The spinner or the glyph before the status text.
+    pub lead: StatusLead,
+    /// The line under the empty state's title: "Capturing..." while the capture works, none at rest.
+    pub empty_hint: Option<&'static str>,
     /// The size of a finished capture, shown as `w × h`.
     pub size: Option<String>,
     /// A picture exists.
@@ -36,6 +55,18 @@ pub fn status_key(message: ScrollingMessage) -> &'static str {
         ScrollingMessage::Partial => "scrolling-status-partial",
         ScrollingMessage::Failed => "scrolling-status-failed",
         ScrollingMessage::Ready => "scrolling-status-ready",
+    }
+}
+
+/// The glyph and tone of one message (`getStatusIcon`, `getStatusTone`); a capture that works shows the spinner.
+pub fn status_lead(message: ScrollingMessage) -> StatusLead {
+    // One glyph per message; the working ones have none
+    match message {
+        ScrollingMessage::Capturing | ScrollingMessage::Stopping => StatusLead::Spinner,
+        ScrollingMessage::Failed => StatusLead::Glyph(Icon::CircleX, Some(StatusKind::Error)),
+        ScrollingMessage::Successful => StatusLead::Glyph(Icon::CircleCheck, Some(StatusKind::Success)),
+        ScrollingMessage::Partial => StatusLead::Glyph(Icon::TriangleAlert, Some(StatusKind::Warning)),
+        ScrollingMessage::Cancelled | ScrollingMessage::Ready => StatusLead::Glyph(Icon::Info, None),
     }
 }
 
@@ -66,6 +97,16 @@ pub fn build_view(snapshot: &ScrollSnapshot) -> WindowView {
         } else {
             "scrolling-stop"
         },
+        // Ready captures (primary, scan frame); anything else stops (danger, square)
+        capture_icon: if ready { Icon::ScanLine } else { Icon::Square },
+        capture_variant: if ready {
+            ButtonVariant::Primary
+        } else {
+            ButtonVariant::Danger
+        },
+        lead: status_lead(snapshot.message),
+        // Only a window at rest has no word about the work
+        empty_hint: (!ready).then_some("scrolling-status-capturing"),
         capture_enabled: snapshot.state != ScrollingState::Stopping,
         result_enabled: has_result,
         options_enabled: ready,

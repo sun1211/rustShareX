@@ -26,8 +26,8 @@
     "id": "s-cap-04",
     "kind": "scroll-border",
     "ts_open": "Window `scroll-border` resized to 300x200 (a bare native frame, no theme).",
-    "capture": false,
-    "rust_open": "`scroll-border` is an overlay window; opener not written",
+    "capture": true,
+    "rust_open": "Scripted scroll page (`SHAREX_E2E_FAKE_SCROLL`, 5 s scroll delay) on the one-display fixture; region 300 x 168 dragged on the overlay; the border window while the capture runs (`open_scroll_border`)",
     "note": "$TS forced 300x200."
   },
   {

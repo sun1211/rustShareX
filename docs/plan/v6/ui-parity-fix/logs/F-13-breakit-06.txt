@@ -1,0 +1,7 @@
+== break: Stop is ignored by the host
+thread 'stop_brings_a_running_capture_back_to_ready' (2949566) panicked at apps/desktop/tests/e2e/scrolling.rs:316:6:
+called `Result::unwrap()` on an `Err` value: "Timed out waiting for the window at rest"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 12.46s
+

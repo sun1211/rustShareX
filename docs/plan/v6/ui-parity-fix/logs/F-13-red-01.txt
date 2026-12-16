@@ -1,0 +1,31 @@
+test the_border_window_follows_the_hub_border ... ok
+test the_help_is_an_icon_button_at_the_right_end_of_the_toolbar ... FAILED
+test the_empty_state_is_a_centred_block_with_a_glyph ... FAILED
+test help_opens_the_scrolling_screenshot_docs ... ok
+test the_status_bar_is_the_32_px_bar_at_the_bottom_and_the_size_is_at_its_right_end ... FAILED
+test starts_empty_and_ready_upload_and_copy_disabled_capture_asks_the_host_to_start ... ok
+test each_status_has_its_own_text ... ok
+test follows_the_capture_from_stop_to_a_finished_picture ... ok
+test the_options_overlay_cancel_drops_the_draft_and_ok_saves_it ... ok
+
+failures:
+
+--
+thread 'the_help_is_an_icon_button_at_the_right_end_of_the_toolbar' (2916288) panicked at features/domain/scrolling/tests/ui_scrolling.rs:222:5:
+help [[346.8 8.0] - [534.2 42.0]]
+
+---- the_empty_state_is_a_centred_block_with_a_glyph stdout ----
+--
+thread 'the_empty_state_is_a_centred_block_with_a_glyph' (2916287) panicked at features/domain/scrolling/tests/ui_scrolling.rs:275:5:
+block [[8.0 64.0] - [224.8 80.0]]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+--
+thread 'the_status_bar_is_the_32_px_bar_at_the_bottom_and_the_size_is_at_its_right_end' (2916290) panicked at features/domain/scrolling/tests/ui_scrolling.rs:248:5:
+bar [[8.0 111.0] - [46.5 127.0]]
+
+
+--
+test result: FAILED. 6 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+error: test failed, to rerun pass `-p sx-feature-scrolling --test ui_scrolling`

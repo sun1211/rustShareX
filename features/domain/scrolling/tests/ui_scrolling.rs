@@ -75,7 +75,10 @@ fn window(snapshot: ScrollSnapshot) -> Harness<'static, Rig> {
                     )
                 });
                 let options = s.snapshot.options;
-                let actions = render_window(ui, &look, &view, options, texture.as_ref(), &mut s.state);
+                // The window's content fills the whole window, as its margin-less central panel does
+                let mut whole = ui.new_child(egui::UiBuilder::new().max_rect(ui.ctx().content_rect()));
+                let actions =
+                    render_window(&mut whole, &look, &view, options, texture.as_ref(), &mut s.state);
                 s.actions.extend(actions);
             },
             Rig {
@@ -200,6 +203,115 @@ fn help_opens_the_scrolling_screenshot_docs() {
     assert_eq!(text(&h, "sc-help"), "Scrolling screenshot help");
     click(&mut h, "sc-help");
     assert_eq!(h.state().actions, vec![ScrollAction::Help]);
+}
+
+/// The rectangle of the widget with this id.
+fn rect_of<S>(h: &Harness<'_, S>, id: &str) -> egui::Rect {
+    h.get_by(|n| n.author_id() == Some(id)).rect()
+}
+
+/// Covers: [UI-F-13-01] the help is an icon-only button: 28 px square, at the right edge of the toolbar after Options, named by its
+/// tooltip text; no visible text "Scrolling screenshot help" and Options sits right of Upload and Copy, not beside them
+/// (`$TS scrolling-capture-window.tsx:96-98`: `<span className="grow" />`, Options, ghost icon button)
+#[test]
+fn the_help_is_an_icon_button_at_the_right_end_of_the_toolbar() {
+    let h = window(snapshot());
+    let (help, options, copy) = (
+        rect_of(&h, "sc-help"),
+        rect_of(&h, "sc-options"),
+        rect_of(&h, "sc-copy"),
+    );
+    // 1. An icon button: as wide as it is high, small size
+    assert!(
+        (help.width() - 28.0).abs() < 0.5 && (help.height() - 28.0).abs() < 0.5,
+        "help {help:?}"
+    );
+    // 2. Only one thing carries the words: the button's name
+    assert_eq!(h.query_all_by_label("Scrolling screenshot help").count(), 1);
+    // 3. Options and help are at the right edge, away from Copy
+    assert!(help.max.x > 520.0 - 20.0, "help ends at {}", help.max.x);
+    assert!(options.max.x <= help.min.x, "options {options:?} help {help:?}");
+    assert!(
+        options.min.x > copy.max.x + 40.0,
+        "options {options:?} copy {copy:?}"
+    );
+    // 4. The band is the 28 px buttons with 6 px above and below, its line included: 41 px, so the body starts at 41
+    assert!(
+        (help.min.y - 6.0).abs() < 0.5 && (help.max.y + 6.0 - 40.0).abs() < 0.5,
+        "help {help:?}"
+    );
+    // 5. Every toolbar button is the small 28 px one
+    for id in ["sc-capture", "sc-upload", "sc-copy", "sc-options"] {
+        assert!((rect_of(&h, id).height() - 28.0).abs() < 0.5, "{id} height");
+    }
+}
+
+/// Covers: [UI-F-13-02] the window ends in a 32 px status bar across its whole width (`StatusBar`: info glyph + "Ready"), and a
+/// finished capture puts its size at the bar's right end
+#[test]
+fn the_status_bar_is_the_32_px_bar_at_the_bottom_and_the_size_is_at_its_right_end() {
+    // 1. At rest: the bar is 32 px high, spans the window and ends at its bottom edge
+    let mut s = snapshot();
+    let ready = window(s.clone());
+    let bar = rect_of(&ready, "sc-status");
+    assert!((bar.height() - 32.0).abs() < 0.5, "bar {bar:?}");
+    assert!(
+        (bar.max.y - 620.0).abs() < 1.5 && bar.width() >= 519.0,
+        "bar {bar:?}"
+    );
+    assert_eq!(text(&ready, "sc-status"), "Ready");
+    // A finished capture: the size is on the right, inside the bar
+    s.state = ScrollingState::Ready;
+    s.message = ScrollingMessage::Successful;
+    s.size = Some((800, 1500));
+    s.preview = Some(Arc::new(vec![1]));
+    let done = window(s);
+    let (bar, size) = (rect_of(&done, "sc-status"), rect_of(&done, "sc-size"));
+    assert_eq!(text(&done, "sc-size"), "800 × 1500");
+    assert!(
+        size.max.x > bar.max.x - 20.0 && size.min.y >= bar.min.y,
+        "size {size:?} bar {bar:?}"
+    );
+}
+
+/// Covers: [UI-F-13-03] the empty state is a centred block with a glyph above the title, and while a capture works "Capturing..."
+/// stands under the title as well as in the status bar (`EmptyBlock icon="scan-line" title subtitle`)
+#[test]
+fn the_empty_state_is_a_centred_block_with_a_glyph() {
+    // 1. At rest: the title is centred in the 520 px window and a 40 px glyph sits above it, under the toolbar (about 41 px high)
+    let ready = window(snapshot());
+    let title = ready
+        .query_all_by_label("Select a scrollable window to begin")
+        .find_map(|n| n.accesskit_node().bounding_box())
+        .expect("the title is drawn");
+    assert!(
+        ((title.x0 + title.x1) / 2.0 - 260.0).abs() < 4.0,
+        "title {title:?}"
+    );
+    assert!(
+        title.y0 > 41.0 + 16.0 + 40.0,
+        "no room for the glyph above the title: {title:?}"
+    );
+    // 2. At rest the status bar is the only place that says "Ready"; no hint under the title
+    assert_eq!(ready.query_all_by_label("Capturing...").count(), 0);
+    // 3. While capturing the block says so under the title, and so does the bar at the bottom
+    let mut s = snapshot();
+    s.state = ScrollingState::Capturing;
+    s.message = ScrollingMessage::Capturing;
+    let busy = window(s);
+    let heights: Vec<f64> = busy
+        .query_all_by_label("Capturing...")
+        .filter_map(|n| n.accesskit_node().bounding_box())
+        .map(|b| b.y0)
+        .collect();
+    assert!(
+        heights.iter().any(|y| *y > title.y0 && *y < 400.0),
+        "no hint under the title: {heights:?}"
+    );
+    assert!(
+        heights.iter().any(|y| *y > 580.0),
+        "no text in the bar: {heights:?}"
+    );
 }
 
 /// Covers: [F-SCR-04] the border window exists exactly while the loop shows a border.

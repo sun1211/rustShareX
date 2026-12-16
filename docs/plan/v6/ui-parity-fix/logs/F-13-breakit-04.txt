@@ -1,0 +1,21 @@
+== break 1: the toolbar row keeps the control height (34 px)
+thread 'the_help_is_an_icon_button_at_the_right_end_of_the_toolbar' (2932810) panicked at features/domain/scrolling/tests/ui_scrolling.rs:239:5:
+help [[482.0 9.0] - [510.0 37.0]]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+== break 2: no hint under the empty title
+thread 'the_empty_state_is_a_centred_block_with_a_glyph' (2933244) panicked at features/domain/scrolling/tests/ui_scrolling.rs:307:5:
+no hint under the title: [588.0, 597.5]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+== break 3: the status bar follows the body instead of the window's bottom edge
+thread 'the_status_bar_is_the_32_px_bar_at_the_bottom_and_the_size_is_at_its_right_end' (2933661) panicked at features/domain/scrolling/tests/ui_scrolling.rs:258:5:
+bar [[0.0 180.0] - [520.0 212.0]]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+thread 'the_empty_state_is_a_centred_block_with_a_glyph' (2933658) panicked at features/domain/scrolling/tests/ui_scrolling.rs:311:5:
+no text in the bar: [144.0, 180.0, 189.5]
