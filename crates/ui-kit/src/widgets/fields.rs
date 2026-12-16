@@ -232,6 +232,37 @@ pub fn key_box(
     inner.inner
 }
 
+/// The height of a [`value_box`] (`.input { min-height: 34px }`) and the size of its monospace text, as the old pictures show it.
+const VALUE_H: f32 = 34.0;
+/// The size of the text of a value box.
+const VALUE_FONT: f32 = 11.0;
+
+/// A read-only value in an inset box `width` wide (`.input.mono.ro`): the text can be selected and copied but not changed.
+pub fn value_box(ui: &mut Ui, theme: &Theme, (id, label): (&str, &str), text: &str, width: f32) -> Response {
+    // The edit works on a copy: whatever is typed is dropped, so the box stays read-only
+    let mut shown = text.to_owned();
+    let p = theme.palette();
+    let inner = egui::Frame::new()
+        .fill(p.bg_inset)
+        .stroke(Stroke::new(1.0, p.control_border))
+        .corner_radius(RADIUS_SM)
+        .inner_margin(ICON_MARGIN)
+        .show(ui, |ui| {
+            // The frame's 34 px less its two borders is the edit's row
+            ui.spacing_mut().interact_size.y = VALUE_H - 2.0;
+            ui.add(
+                TextEdit::singleline(&mut shown)
+                    .font(FontId::monospace(VALUE_FONT))
+                    .align(Align2::LEFT_CENTER)
+                    .frame(egui::Frame::NONE)
+                    .text_color(p.text)
+                    .desired_width((width - 2.0 * 10.0 - 2.0).max(20.0)),
+            )
+        });
+    publish_text(ui, &inner, id, label);
+    inner.inner
+}
+
 /// A text field with or without a glyph in front of its text, in the proportional font or (`mono`) in 12 px monospace.
 fn text_field_with(
     ui: &mut Ui,

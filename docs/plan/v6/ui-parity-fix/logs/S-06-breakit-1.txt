@@ -1,0 +1,36 @@
+## B72-cancel-ignored: features/domain/upload/src/ui/oauth.rs
+change: 'outcome.foot == Some(true) || outcome.cancelled' -> 'outcome.cancelled'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B73-no-footer: features/domain/upload/src/ui/oauth.rs
+change: 'footer: true,' -> 'footer: false,'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B74-bar-with-value: features/domain/upload/src/ui/oauth.rs
+change: 'progress_bar(ui, theme, &part_id("progress"), None, width);' -> 'progress_bar(ui, theme, &part_id("progress"), Some(0.5), width);'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B75-section-press-ignored: features/domain/tasks/src/ui/upload_windows.rs
+change: 'state.section = section;' -> 'let _ = section;'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B76-narrow-section-list: features/domain/tasks/src/ui/upload_windows.rs
+change: 'const NAV_W: f32 = 176.0;' -> 'const NAV_W: f32 = 150.0;'
+verdict: RED
+
+restored (diff -q clean): True
+
+## B77-box-loses-the-url: crates/ui-kit/src/widgets/fields.rs
+change: 'let mut shown = text.to_owned();\n    let p = theme.palette();\n    let inner = egui::Frame::new()' -> 'let mut shown = String::new();\n    let p = theme.palette();\n    let inner = egui::Frame::new()'
+verdict: RED
+
+restored (diff -q clean): True
+

@@ -852,6 +852,18 @@ pub fn tree(
     tree_rows(ui, theme, (id, label), (nodes, selected), TREE_MEDIUM)
 }
 
+/// A [`tree`] whose rows the old window draws as buttons (`.tree button.ti { font: inherit }`): the body weight.
+pub fn button_tree(
+    ui: &mut Ui,
+    theme: &Theme,
+    id: &str,
+    label: &str,
+    nodes: &[TreeNode],
+    selected: Option<&str>,
+) -> Option<String> {
+    tree_rows(ui, theme, (id, label), (nodes, selected), TREE_REGULAR)
+}
+
 /// The tree with its top rows at `top_weight`.
 fn tree_rows(
     ui: &mut Ui,

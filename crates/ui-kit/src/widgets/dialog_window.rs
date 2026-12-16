@@ -16,6 +16,9 @@ use crate::theme::Theme;
 use crate::theme::generated::{RADIUS_MD, TILE};
 use egui::{Id, Label, RichText, Sense, Ui, Vec2, WidgetInfo, accesskit};
 
+/// The letter spacing of a title (`.dlg-head .t { letter-spacing: -.01em }` of 18 px).
+const TITLE_SPACING: f32 = -0.18;
+
 /// The tile at the left of a head.
 #[derive(Debug, Clone, Copy)]
 pub struct HeadTile<'a> {
@@ -101,8 +104,9 @@ fn render_head_label(ui: &mut Ui, text: RichText, plain: &str, id: Option<&str>)
 /// The texts of a head as they are drawn: the title and the subtitle, each with its font, colour and line height.
 fn get_head_texts(theme: &Theme, head: &DialogHead<'_>) -> (RichText, Option<RichText>) {
     let p = theme.palette();
-    // The title is 18 px / 600 on a 24 px line, the subtitle 13 px / 400 in the secondary colour
+    // The title is 18 px / 600 on a 24 px line, its letters drawn a little closer; the subtitle 13 px / 400 in the secondary colour
     let title = RichText::new(head.text)
+        .extra_letter_spacing(TITLE_SPACING)
         .font(crate::fonts::font(TITLE_SIZE, 600))
         .color(p.text)
         .line_height(Some(TITLE_LINE));
@@ -163,6 +167,15 @@ fn render_window_head(ui: &mut Ui, theme: &Theme, head: &DialogHead<'_>) {
         });
     });
     ui.add_space(HEAD_BOTTOM);
+}
+
+/// The head of a dialog on its own (`.dlg-head`), for a window that lays out its own body under it.
+pub fn dialog_head(ui: &mut Ui, theme: &Theme, head: &DialogHead<'_>) {
+    // The head spaces its own parts, whatever the page around it does
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::ZERO;
+        render_window_head(ui, theme, head);
+    });
 }
 
 /// The height the head takes at least: its 18 + 44 + 6 px, or nothing without a head.

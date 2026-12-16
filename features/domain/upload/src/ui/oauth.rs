@@ -13,80 +13,90 @@ use sx_shell::ViewportKind;
 use sx_shell::intents::Intent;
 use sx_shell::windows::{WindowContent, WindowCx};
 use sx_ui_kit::a11y;
+use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
-use sx_ui_kit::widgets::{ButtonVariant, DialogOutcome, button, progress_bar, window_frame};
+use sx_ui_kit::widgets::{
+    ButtonVariant, ConfirmButton, DialogHead, DialogWindowSpec, HeadTile, TileTone, dialog_window,
+    footer_buttons, progress_bar,
+};
 
 /// The title of the OS window (`configure` has no translations at hand, so this is the English text of the design).
 const TITLE: &str = "ShareX - Authorization";
-
-/// Margin between the window's edge and its content, in points.
-const MARGIN: f32 = 16.0;
-
-/// Width of the indeterminate bar: the 500 point window less the margin on both sides.
-const BAR_WIDTH: f32 = 468.0;
-
-/// Space between the text, the bar and Cancel, in points.
-const GAP: f32 = 12.0;
 
 /// The id of a part of the window (`s-dest-02-<part>`).
 fn part_id(part: &str) -> String {
     a11y::make_id(&["dest", "02", part])
 }
 
-/// The waiting text.
+/// The line height of the dialog's text (`.dlg-body`).
+const TEXT_LINE: f32 = 18.0;
+
+/// The waiting text, on the dialog's 18 px line.
 fn render_waiting_text(ui: &mut Ui, i18n: &I18n) {
-    let text = ui.label(i18n.tr("dest-waiting-text"));
+    let words = egui::RichText::new(i18n.tr("dest-waiting-text")).line_height(Some(TEXT_LINE));
+    let text = ui.label(words);
     a11y::annotate(ui.ctx(), &text, &part_id("text"));
 }
 
-/// The indeterminate bar.
+/// The indeterminate bar, as wide as the body.
 fn render_waiting_bar(ui: &mut Ui, theme: &Theme) {
-    progress_bar(ui, theme, &part_id("progress"), None, BAR_WIDTH);
+    let width = ui.available_width();
+    progress_bar(ui, theme, &part_id("progress"), None, width);
 }
 
-/// Cancel; true when pressed.
-fn render_cancel(ui: &mut Ui, theme: &Theme, i18n: &I18n) -> bool {
-    button(
+/// Cancel at the right of the footer; true when pressed.
+fn render_cancel(ui: &mut Ui, theme: &Theme, i18n: &I18n, opened: bool) -> bool {
+    let (id, label) = (part_id("cancel"), i18n.tr("common-cancel"));
+    let cancel = ConfirmButton {
+        id: &id,
+        label: &label,
+        icon: None,
+        variant: ButtonVariant::Default,
+    };
+    footer_buttons(ui, theme, &[cancel], None, opened).is_some()
+}
+
+/// Draws the window as the old dialog (a shield tile and "Authorization", the text over the bar, Cancel in the footer) and
+/// says whether the user asked to cancel (the button or Escape).
+pub fn show_authorization(ui: &mut Ui, theme: &Theme, i18n: &I18n) -> bool {
+    let (title, head, tile) = (
+        i18n.tr("dest-waiting-title"),
+        i18n.tr("dest-waiting-head"),
+        part_id("tile"),
+    );
+    // The frame is the whole window: it publishes the root id and takes Escape as a cancel
+    let spec = DialogWindowSpec {
+        id: ViewportKind::OauthListener.root_a11y_id(),
+        title: &title,
+        head: Some(DialogHead {
+            text: &head,
+            text_id: None,
+            subtitle: None,
+            tile: Some(HeadTile {
+                icon: Icon::ShieldCheck,
+                tone: TileTone::Accent,
+                id: Some(&tile),
+                label: "shield",
+            }),
+        }),
+        dismissable: true,
+        footer: true,
+    };
+    // The window is the old dialog card, so it has the card's colour, not the colour of a page
+    ui.painter()
+        .rect_filled(ui.max_rect(), 0.0, theme.palette().bg_elevated);
+    let outcome = dialog_window(
         ui,
         theme,
-        &part_id("cancel"),
-        &i18n.tr("common-cancel"),
-        ButtonVariant::Default,
-        false,
-        true,
-    )
-    .clicked()
-}
-
-/// The frame of the window with its text, bar and Cancel; true when Cancel was pressed.
-fn render_frame(ui: &mut Ui, theme: &Theme, i18n: &I18n) -> DialogOutcome<bool> {
-    let title = i18n.tr("dest-waiting-title");
-    // The frame is the whole window: it publishes the root id and takes Escape as a cancel
-    window_frame(
-        ui,
-        ViewportKind::OauthListener.root_a11y_id(),
-        &title,
-        true,
-        |ui| {
-            // The text, then the bar, then Cancel, a gap apart
+        &spec,
+        |ui, _| {
             render_waiting_text(ui, i18n);
-            ui.add_space(GAP);
             render_waiting_bar(ui, theme);
-            ui.add_space(GAP);
-            render_cancel(ui, theme, i18n)
         },
-    )
-}
-
-/// Draws the window and says whether the user asked to cancel (the button or Escape).
-pub fn show_authorization(ui: &mut Ui, theme: &Theme, i18n: &I18n) -> bool {
-    // The content keeps its distance from the window's edge
-    let outcome = egui::Frame::new()
-        .inner_margin(MARGIN)
-        .show(ui, |ui| render_frame(ui, theme, i18n))
-        .inner;
+        |ui, opened| render_cancel(ui, theme, i18n, opened),
+    );
     // Either the button or Escape cancels
-    outcome.inner || outcome.cancelled
+    outcome.foot == Some(true) || outcome.cancelled
 }
 
 /// Whether the store says a browser sign-in is being waited for.

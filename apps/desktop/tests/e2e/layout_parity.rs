@@ -916,6 +916,10 @@ fn open_remote_listing(s: &mut Session) -> Result<Shot, String> {
 fn open_response_window(s: &mut Session) -> Result<Shot, String> {
     // 1. The mock host is every destination (the custom uploader answers pictures, files and text)
     pipeline_defaults(s)?;
+    // The answer's link is the text the old picture shows (`$TS` `visual-destinations.test.ts` masks the address's digits)
+    let link = json!({ "link": "http://000.0.0.0/up/shot.png" }).to_string();
+    s.server
+        .reply("POST /upload", sx_e2e_client::service_hosts::body_reply(&link));
     // 2. One file upload, finished when the queue is idle
     let file = sx_e2e_client::service_hosts::write_input_file(&s.personal_folder)?;
     trigger_job(

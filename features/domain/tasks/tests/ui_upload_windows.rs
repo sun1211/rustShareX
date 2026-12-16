@@ -432,6 +432,74 @@ fn the_info_and_text_panels_work() {
     assert_eq!(h.state().0.answers, [ResponseAnswer::OpenResponseUrl]);
 }
 
+/// The response window at the old picture's size (`s-dest-05`, 820 x 600), with the theme applied, drawn without the
+/// panel margin a window of the app does not have.
+fn old_response() -> Harness<'static, (Resp, I18n, Theme)> {
+    let view = response_view_of(&source());
+    let state = ResponseUiState::new(&view);
+    // The harness window is the size of the old picture
+    let mut h = rig_sized(
+        egui::vec2(820.0, 600.0),
+        Resp {
+            view,
+            state,
+            answers: Vec::new(),
+        },
+        |ui, r, draw| {
+            draw.theme.apply(ui.ctx());
+            let room = ui.ctx().content_rect();
+            let mut window = ui.new_child(egui::UiBuilder::new().max_rect(room));
+            let answers = show_response(&mut window, draw, &r.view, &mut r.state);
+            r.answers.extend(answers);
+        },
+    );
+    h.run_steps(6);
+    h
+}
+
+/// The rectangle of the node `id`, within 2 points of the old picture's.
+fn assert_at(h: &Harness<'_, (Resp, I18n, Theme)>, id: &str, want: [f32; 4]) {
+    let node = h.query_by(|n| n.author_id() == Some(id));
+    let r = node.unwrap_or_else(|| panic!("no node {id}")).rect();
+    let got = [r.left(), r.top(), r.right(), r.bottom()];
+    // Side by side, so a failure names the whole rectangle
+    let near = got.iter().zip(want).all(|(g, w)| (g - w).abs() <= 2.0);
+    assert!(near, "{id}: {got:?}, the old picture has {want:?}");
+}
+
+/// Covers: [UI-S-06-03] the window is laid out as the old one: tile and heading, the sections as a list at the left, the
+/// buttons and the URL box at its right
+#[test]
+fn the_response_window_is_laid_out_as_the_old_picture() {
+    let h = old_response();
+    assert_at(&h, "s-upl-response-tile", [20.0, 18.0, 64.0, 62.0]);
+    // The sections: one under the other in a column 176 wide
+    assert_at(&h, "s-upl-response-nav-result", [12.0, 80.0, 188.0, 114.0]);
+    assert_at(&h, "s-upl-response-nav-info", [12.0, 115.0, 188.0, 149.0]);
+    assert_at(&h, "s-upl-response-nav-text", [12.0, 150.0, 188.0, 184.0]);
+    // The panel: the small buttons, then the URL in a box of the panel's width
+    assert_at(&h, "s-upl-response-copyurl", [224.0, 84.0, 325.0, 112.0]);
+    // The node is the edit, which sits 11 points (border and 10 px padding) inside the sides of the old box [224, 148, 804, 182]
+    assert_at(&h, "s-upl-response-url", [235.0, 149.0, 793.0, 181.0]);
+}
+
+/// Covers: [UI-S-06-03] the box shows the URL and keeps it: typing into it changes nothing
+#[test]
+fn the_url_box_of_the_response_is_read_only() {
+    let mut h = old_response();
+    let shown = |h: &Harness<'_, (Resp, I18n, Theme)>| {
+        h.get_by(|n| n.author_id() == Some("s-upl-response-url")).value()
+    };
+    assert_eq!(shown(&h).as_deref(), Some("https://i/a.png"));
+    // Type into the box as a user would
+    h.get_by(|n| n.author_id() == Some("s-upl-response-url")).focus();
+    h.get_by(|n| n.author_id() == Some("s-upl-response-url"))
+        .type_text("x");
+    h.run_steps(4);
+    assert_eq!(shown(&h).as_deref(), Some("https://i/a.png"));
+    assert_eq!(h.state().0.view.url, "https://i/a.png");
+}
+
 /// Covers: [F-TASK-27][F-UP-38][S-DEST-05] credentials in the headers are redacted; the state follows errors and responses
 #[test]
 fn headers_with_credentials_are_redacted() {

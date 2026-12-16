@@ -51,16 +51,19 @@ pub use canvas::{CHECKER_CELL, ImageCanvasOut, ImageCanvasSpec, checker_cells, i
 pub use card_action::{CardActionSpec, card_action, card_heading, card_heading_action, hint_label};
 pub use collections::{
     ListBoxOut, ListItem, ListRow, MenuEntry, MenuItem, MenuKind, SettingsNavSpec, TabSpec, ToolbarItem,
-    context_menu, flush_list_box, inset_list_box, inset_list_frame, list_box, list_box_opening,
+    button_tree, context_menu, flush_list_box, inset_list_box, inset_list_frame, list_box, list_box_opening,
     list_row_surface, menu_list, settings_navigation, tabs, toolbar, tree, virtual_list,
 };
 pub use confirm::{ConfirmButton, ConfirmSpec, confirm_dialog, footer_buttons};
 pub use dialog::{DialogOutcome, DialogSpec, popup_dialog, window_frame};
-pub use dialog_window::{DialogHead, DialogWindowOutcome, DialogWindowSpec, HeadTile, dialog_window};
+pub use dialog_window::{
+    DialogHead, DialogWindowOutcome, DialogWindowSpec, HeadTile, dialog_head, dialog_window,
+};
 pub use fields::{
     AutoCompleteSpec, ColorInputSpec, NumberFieldSpec, SelectOption, SelectSpec, SliderSpec, TextAreaSpec,
     TextFieldSpec, TextKind, autocomplete, autocomplete_icon, color_input, key_box, mono_box, mono_log_box,
     number_field, select, slider, text_area, text_area_filling, text_field, text_field_icon, text_field_mono,
+    value_box,
 };
 pub use grid_list::{GridListSpec, GridRow, grid_list};
 pub use logic::TreeNode;

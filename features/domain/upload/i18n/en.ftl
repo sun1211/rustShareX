@@ -67,6 +67,7 @@ dest-account-connect = Connect account
 dest-account-refresh = Refresh token
 dest-account-disconnect = Disconnect
 dest-waiting-title = ShareX - Authorization
+dest-waiting-head = Authorization
 dest-waiting-text = Waiting for authorization in your browser to complete...
 dest-list-add = Add
 dest-list-duplicate = Duplicate

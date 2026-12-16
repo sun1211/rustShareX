@@ -11,17 +11,34 @@ use super::chrome::{
     render_in,
 };
 use super::render::{Draw, render_heading};
-use egui::{Align, Key, Layout, Pos2, Rect, RichText, Ui};
+use egui::{Align, Key, Layout, Margin, Pos2, Rect, RichText, Ui, Vec2};
 use sx_contracts::message::MessageArg;
 use sx_name_pattern::is_supported_input_url;
 use sx_shell::kinds::ViewportKind;
 use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
-use sx_ui_kit::theme::generated::H_MD;
+use sx_ui_kit::theme::generated::{H_MD, H_SM};
 use sx_ui_kit::widgets::{
-    ButtonSpec, ButtonVariant, TabSpec, TextAreaSpec, TextFieldSpec, TextKind, ToggleKind, button, button_ex,
-    drop_tile, field, mono_box, tabs, text_area, text_area_filling, text_field, toggle,
+    ButtonSpec, ButtonVariant, DialogHead, HeadTile, TextAreaSpec, TextFieldSpec, TextKind, TileTone,
+    ToggleKind, TreeNode, button, button_ex, button_tree, dialog_head, drop_tile, field, mono_box, text_area,
+    text_area_filling, text_field, toggle, value_box,
 };
+
+/// The width of the section list of the response window (`.nav { width: 200px; padding: 12px }`) and its padding.
+const NAV_W: f32 = 176.0;
+/// The padding around the section list: with its width, 208 px to the panel (the 8 px of `.h` included).
+const NAV_PAD: Margin = Margin {
+    left: 12,
+    right: 20,
+    top: 12,
+    bottom: 12,
+};
+/// The padding of the panel (`.p16`).
+const PANEL_PAD: Margin = Margin::same(16);
+/// The space between the rows of the panel (`.g12`) and between its buttons (`.g6`).
+const PANEL_GAP: f32 = 12.0;
+/// The space between two buttons.
+const BUTTON_GAP: f32 = 6.0;
 
 /// The id of a widget of the window `window`: `s-upl-<window>-<parts…>`.
 fn wid(window: &str, parts: &[&str]) -> String {
@@ -750,26 +767,42 @@ fn response_summary(draw: &Draw<'_>, state: ResponseState) -> String {
 
 /// One small button of the response window; true when clicked.
 fn response_button(ui: &mut Ui, draw: &Draw<'_>, id: &str, key: &str, enabled: bool) -> bool {
-    button(
-        ui,
-        draw.theme,
-        &wid("response", &[id]),
-        &draw.i18n.tr(key),
-        ButtonVariant::Default,
-        false,
-        enabled,
-    )
-    .clicked()
+    response_icon_button(ui, draw, (id, key, None), enabled)
 }
 
-/// One URL of the Result panel: its label and value, nothing when absent. True when its Copy button was clicked.
-fn render_response_url(ui: &mut Ui, draw: &Draw<'_>, label_key: &str, value: &str) {
+/// [`response_button`] with a glyph in front of its text (`.btn.sm` with an `.ic`).
+fn response_icon_button(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    (id, key, icon): (&str, &str, Option<Icon>),
+    enabled: bool,
+) -> bool {
+    let (id, label) = (wid("response", &[id]), draw.i18n.tr(key));
+    let spec = ButtonSpec {
+        id: &id,
+        label: &label,
+        icon,
+        hint: None,
+        variant: ButtonVariant::Default,
+        active: false,
+        enabled,
+        height: H_SM,
+    };
+    button_ex(ui, draw.theme, &spec).clicked()
+}
+
+/// One URL of the Result panel: its label over a read-only box, nothing when absent.
+fn render_response_url(ui: &mut Ui, draw: &Draw<'_>, (key, label_key): (&str, &str), value: &str) {
     // The original shows only the values that exist
     if value.is_empty() {
         return;
     }
-    ui.label(RichText::new(draw.i18n.tr(label_key)).color(draw.theme.palette().text_secondary));
-    ui.label(RichText::new(value).monospace());
+    let label = draw.i18n.tr(label_key);
+    let id = wid("response", &[key]);
+    field(ui, draw.theme, &label, None, |ui| {
+        let width = ui.available_width();
+        value_box(ui, draw.theme, (&id, &label), value, width)
+    });
 }
 
 /// The Result panel: the copy row, the URLs and the error.
@@ -777,6 +810,7 @@ fn render_result_panel(ui: &mut Ui, draw: &Draw<'_>, view: &ResponseView) -> Vec
     let mut answers = Vec::new();
     // The design's action row: Copy URL, Copy shortened URL, Open URL, Copy thumbnail URL, Copy deletion URL
     ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::splat(BUTTON_GAP);
         let copies = [
             ("url", "resp.copy.url", &view.url),
             ("shortenedurl", "resp.copy.shortened", &view.shortened_url),
@@ -784,8 +818,9 @@ fn render_result_panel(ui: &mut Ui, draw: &Draw<'_>, view: &ResponseView) -> Vec
         render_copy_buttons(ui, draw, &copies, &mut answers);
         // Open URL only makes sense with a URL
         let has_url = !view.url.is_empty() || !view.shortened_url.is_empty();
+        let open = ("open-url", "resp.open.url", Some(Icon::ExternalLink));
         // Open URL is offered only when there is a URL
-        if has_url && response_button(ui, draw, "open-url", "resp.open.url", true) {
+        if has_url && response_icon_button(ui, draw, open, true) {
             answers.push(ResponseAnswer::OpenUrl);
         }
         let more = [
@@ -794,10 +829,16 @@ fn render_result_panel(ui: &mut Ui, draw: &Draw<'_>, view: &ResponseView) -> Vec
         ];
         render_copy_buttons(ui, draw, &more, &mut answers);
     });
-    render_response_url(ui, draw, "resp.shortened.url", &view.shortened_url);
-    render_response_url(ui, draw, "resp.url", &view.url);
-    render_response_url(ui, draw, "resp.thumbnail.url", &view.thumbnail_url);
-    render_response_url(ui, draw, "resp.deletion.url", &view.deletion_url);
+    let urls = [
+        ("shortened-url", "resp.shortened.url", &view.shortened_url),
+        ("url", "resp.url", &view.url),
+        ("thumbnail-url", "resp.thumbnail.url", &view.thumbnail_url),
+        ("deletion-url", "resp.deletion.url", &view.deletion_url),
+    ];
+    // One labelled box per URL the upload returned
+    for (key, label, value) in urls {
+        render_response_url(ui, draw, (key, label), value);
+    }
     render_response_error(ui, draw, &view.error);
     answers
 }
@@ -811,8 +852,9 @@ fn render_copy_buttons(
 ) {
     // Absent URLs have no button
     for (id, key, value) in copies {
+        let copy = (&*format!("copy-{id}"), *key, Some(Icon::Copy));
         // An empty value has nothing to copy
-        if !value.is_empty() && response_button(ui, draw, &format!("copy-{id}"), key, true) {
+        if !value.is_empty() && response_icon_button(ui, draw, copy, true) {
             answers.push(ResponseAnswer::Copy((*value).clone()));
         }
     }
@@ -833,18 +875,19 @@ fn render_response_error(ui: &mut Ui, draw: &Draw<'_>, error: &str) {
 fn render_info_panel(ui: &mut Ui, draw: &Draw<'_>, view: &ResponseView) -> Vec<ResponseAnswer> {
     let mut answers = Vec::new();
     ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = BUTTON_GAP;
+        let copy = ("copy-info", "resp.copy.info", Some(Icon::Copy));
         // Copy puts the info text on the clipboard
-        if response_button(ui, draw, "copy-info", "resp.copy.info", true) {
+        if response_icon_button(ui, draw, copy, true) {
             answers.push(ResponseAnswer::Copy(view.info_text.clone()));
         }
-        // The response URL may be unknown
-        if response_button(
-            ui,
-            draw,
+        let open = (
             "open-response-url",
             "resp.open.response.url",
-            !view.response_url.is_empty(),
-        ) {
+            Some(Icon::ExternalLink),
+        );
+        // The response URL may be unknown
+        if response_icon_button(ui, draw, open, !view.response_url.is_empty()) {
             answers.push(ResponseAnswer::OpenResponseUrl);
         }
     });
@@ -857,7 +900,7 @@ fn render_info_panel(ui: &mut Ui, draw: &Draw<'_>, view: &ResponseView) -> Vec<R
         read_only: true,
         mono: true,
         enabled: true,
-        width: 520.0,
+        width: ui.available_width(),
     };
     text_area(ui, draw.theme, &spec, &mut view.info_text.clone());
     answers
@@ -869,6 +912,7 @@ fn render_text_panel(ui: &mut Ui, draw: &Draw<'_>, state: &mut ResponseUiState) 
     // Each button answers or reformats
     let mut answers = Vec::new();
     ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::splat(BUTTON_GAP);
         // A text the formatter rejects stays as it is and says so
         if response_button(ui, draw, "format-json", "resp.format.json", true) {
             apply_format(draw, state, format_json_text(&state.text));
@@ -877,8 +921,9 @@ fn render_text_panel(ui: &mut Ui, draw: &Draw<'_>, state: &mut ResponseUiState) 
         if response_button(ui, draw, "format-xml", "resp.format.xml", true) {
             apply_format(draw, state, format_xml_text(&state.text));
         }
+        let copy = ("copy-text", "resp.copy.response", Some(Icon::Copy));
         // Copy the text as it stands
-        if response_button(ui, draw, "copy-text", "resp.copy.response", true) {
+        if response_icon_button(ui, draw, copy, true) {
             answers.push(ResponseAnswer::Copy(state.text.clone()));
         }
         ui.label(RichText::new(&state.message).color(draw.theme.palette().error));
@@ -892,7 +937,7 @@ fn render_text_panel(ui: &mut Ui, draw: &Draw<'_>, state: &mut ResponseUiState) 
         read_only: false,
         mono: true,
         enabled: true,
-        width: 520.0,
+        width: ui.available_width(),
     };
     text_area(ui, draw.theme, &spec, &mut state.text);
     answers
@@ -917,33 +962,104 @@ pub fn show_response(
     view: &ResponseView,
     state: &mut ResponseUiState,
 ) -> Vec<ResponseAnswer> {
-    // Heading, tabs and the panel of the open tab, answers joined
-    render_heading(
-        ui,
-        draw,
-        &draw.i18n.tr("resp.heading"),
-        &response_summary(draw, view.state),
-    );
-    let labels = ["result", "info", "text"].map(|s| draw.i18n.tr(&format!("resp.section.{s}")));
-    let ids = ["result", "info", "text"].map(|s| wid("response", &["nav", s]));
-    let specs: Vec<TabSpec<'_>> = ids
+    // The head, then the sections at the left and the panel of the open one at the right, touching each other
+    ui.spacing_mut().item_spacing = Vec2::ZERO;
+    render_response_head(ui, draw, view.state);
+    ui.horizontal_top(|ui| {
+        render_response_nav(ui, draw, state);
+        egui::Frame::new()
+            .inner_margin(PANEL_PAD)
+            .show(ui, |ui| render_response_scroll(ui, draw, view, state))
+            .inner
+    })
+    .inner
+}
+
+/// The panel at the right, one row under the other, scrolling when it is taller than the window.
+fn render_response_scroll(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    view: &ResponseView,
+    state: &mut ResponseUiState,
+) -> Vec<ResponseAnswer> {
+    ui.vertical(|ui| {
+        ui.set_width(ui.available_width());
+        egui::ScrollArea::vertical()
+            .id_salt("response-panel")
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(BUTTON_GAP, PANEL_GAP);
+                // A row of small buttons is as high as they are
+                ui.spacing_mut().interact_size.y = H_SM;
+                render_response_panel(ui, draw, view, state)
+            })
+            .inner
+    })
+    .inner
+}
+
+/// The head of the window: the server tile, "Upload response" and the line of the task's state.
+fn render_response_head(ui: &mut Ui, draw: &Draw<'_>, state: ResponseState) {
+    let title = draw.i18n.tr("resp.heading");
+    let summary = response_summary(draw, state);
+    let tile = wid("response", &["tile"]);
+    // The same head as a dialog's
+    let head = DialogHead {
+        text: &title,
+        text_id: None,
+        subtitle: Some(&summary),
+        tile: Some(HeadTile {
+            icon: Icon::Server,
+            tone: TileTone::Accent,
+            id: Some(&tile),
+            label: "server",
+        }),
+    };
+    dialog_head(ui, draw.theme, &head);
+}
+
+/// The list of the sections at the left; a press opens one.
+fn render_response_nav(ui: &mut Ui, draw: &Draw<'_>, state: &mut ResponseUiState) {
+    let sections = [
+        ("result", Icon::CircleCheck),
+        ("info", Icon::Info),
+        ("text", Icon::CodeXml),
+    ];
+    let nodes: Vec<TreeNode> = sections
         .iter()
-        .zip(&labels)
-        .map(|(id, label)| TabSpec {
-            id,
-            label,
-            enabled: true,
+        .map(|(key, icon)| {
+            let label = draw.i18n.tr(&format!("resp.section.{key}"));
+            let mut node = TreeNode::leaf(&wid("response", &["nav", key]), &label);
+            node.icon = Some(*icon);
+            node
         })
         .collect();
-    tabs(
-        ui,
-        draw.theme,
-        &wid("response", &["nav"]),
-        &draw.i18n.tr("resp.heading"),
-        &specs,
-        &mut state.section,
-    );
-    render_response_panel(ui, draw, view, state)
+    let open = nodes.get(state.section).map(|n| n.id.clone());
+    // The list is a column of its own: the row around it lays out sideways
+    let frame = egui::Frame::new().inner_margin(NAV_PAD);
+    frame.show(ui, |ui| {
+        ui.vertical(|ui| render_response_tree(ui, draw, &nodes, open.as_deref(), state));
+    });
+}
+
+/// The rows of the section list; a press opens its section.
+fn render_response_tree(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    nodes: &[TreeNode],
+    open: Option<&str>,
+    state: &mut ResponseUiState,
+) {
+    ui.scope(|ui| {
+        ui.set_width(NAV_W);
+        ui.set_min_height(ui.available_height());
+        let title = draw.i18n.tr("resp.heading");
+        let picked = button_tree(ui, draw.theme, &wid("response", &["nav"]), &title, nodes, open);
+        // A press on a section opens it
+        if let Some(section) = picked.and_then(|id| nodes.iter().position(|n| n.id == id)) {
+            state.section = section;
+        }
+    });
 }
 
 /// The panel of the open section.

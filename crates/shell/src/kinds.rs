@@ -106,7 +106,7 @@ window_kinds! {
     RemoteStorage => ("remote-storage", "s-dest-07", Normal, 1000, 650, min 760, 480),
     DestinationSettings => ("destination-settings", "s-dest-01", Normal, 1100, 760, min 880, 620),
     CustomUploaderSettings => ("custom-uploader-settings", "s-cu-01", Normal, 1120, 760, min 900, 620),
-    OauthListener => ("oauth-listener", "s-dest-02", Tool, 500, 120),
+    OauthListener => ("oauth-listener", "s-dest-02", Tool, 500, 196),
     VideoConverter => ("video-converter", "s-tool-14", Tool, 850, 600, min 700, 600),
     VideoTrimmer => ("video-trimmer", "s-tool-15", Tool, 900, 720, min 760, 620),
     VideoPlayer => ("video-player", "s-tool-17", Tool, 960, 600, min 540, 320),
