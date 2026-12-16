@@ -1,0 +1,29 @@
+test a_dirty_editor_asks_before_closing_cancel_stays_no_closes_without_saving ... ok
+test a_picture_dropped_on_an_open_editor_asks_where_to_put_it ... ok
+test a_picture_dropped_on_the_start_screen_opens_without_binding_its_file ... ok
+test a_recent_file_that_no_longer_exists_shows_the_original_s_status_and_leaves_the_list ... FAILED
+test a_transparent_new_image_is_fully_transparent ... ok
+test an_empty_box_disables_load_a_non_web_url_a_404_and_a_non_picture_answer_show_the_original_s_messages ... ok
+test exit_on_the_start_screen_closes_the_editor ... ok
+test lists_every_emoji_narrows_by_group_shows_the_empty_state_for_no_match_and_cancel_places_nothing ... ok
+test new_opens_the_new_image_dialog_cancel_returns_to_the_start_screen_ok_creates_a_solid_picture_of_the_chosen_size ... ok
+test open_loads_the_chosen_file_a_cancelled_dialog_keeps_the_start_screen_the_file_is_listed_under_recent_next_time ... ok
+test paste_without_a_picture_shows_the_status_with_a_picture_it_loads_it ... ok
+test pin_opens_a_pinned_window_with_the_picture_print_opens_the_print_options ... ok
+test save_without_a_path_writes_the_name_pattern_into_the_screenshots_folder_save_as_writes_the_chosen_jpeg_copy_fills_the_clipboard ... ok
+test the_image_tool_asks_where_to_put_the_picture_centre_keeps_the_canvas_below_and_right_grow_it ... ok
+test the_url_box_is_prefilled_from_a_clipboard_url_load_downloads_and_opens_the_picture_cancel_hides_the_box ... ok
+test upload_runs_an_image_task_that_sends_the_picture_to_the_image_destination ... ignored, B-30: the editor's Upload only logs until the upload feature (lane C, R7-*) runs an image task to the image destination
+test with_autocloseeditorontask_a_task_action_closes_the_editor_with_autocopyimagetoclipboard_the_loaded_picture_is_copied ... ok
+test with_showexitconfirmation_off_a_dirty_editor_closes_at_once ... ok
+test with_showinsertimagedialog_off_dropped_pictures_go_to_the_centre_without_asking ... ok
+test with_showinsertimagedialog_off_the_picture_goes_to_the_centre_without_asking ... ok
+test yes_saves_the_picture_then_closes ... ok
+
+failures:
+thread 'a_recent_file_that_no_longer_exists_shows_the_original_s_status_and_leaves_the_list' (2721926) panicked at crates/e2e-client/src/editor.rs:397:29:
+status "The file no longer exists.\n"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test result: FAILED. 19 passed; 1 failed; 1 ignored; 0 measured; 0 filtered out; finished in 59.88s
+
+error: test failed, to rerun pass `-p sharex-desktop --test editor_start_and_dialogs`

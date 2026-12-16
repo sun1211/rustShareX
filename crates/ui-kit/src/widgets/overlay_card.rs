@@ -121,10 +121,10 @@ pub(super) fn get_foot_height() -> f32 {
     BORDER + FOOT_PAD_Y + H_MD + FOOT_PAD_Y
 }
 
-/// The most height the body may take in a window `window` high: what the scrim leaves of it less the head, the footer and
-/// the card's border, but never less than [`BODY_MIN`].
-fn get_body_max_height(window: f32, head: f32) -> f32 {
-    (window - 2.0 * SCRIM_PAD - 2.0 * BORDER - head - get_foot_height()).max(BODY_MIN)
+/// The most height the body may take in a window `window` high: what the scrim leaves of it less the head, the footer (`foot`
+/// high, 0 for a card without one) and the card's border, but never less than [`BODY_MIN`].
+fn get_body_max_height(window: f32, (head, foot): (f32, f32)) -> f32 {
+    (window - 2.0 * SCRIM_PAD - 2.0 * BORDER - head - foot).max(BODY_MIN)
 }
 
 /// The fill and the glyph colour of the tile (`sharex-design.html:240-246`, `:366`).
@@ -341,6 +341,34 @@ pub fn overlay_card<B, F>(
     body: impl FnOnce(&mut Ui, bool) -> B,
     foot: impl FnOnce(&mut Ui, bool) -> F,
 ) -> OverlayOutcome<B, F> {
+    // The footer bar closes the card
+    show_card(
+        ctx,
+        theme,
+        spec,
+        (body, get_foot_height()),
+        |ui, width, opened| render_foot(ui, theme, width, (opened, true), foot),
+    )
+}
+
+/// [`overlay_card`] with no footer bar (`$TS` `Dialog` without `footer`): the body ends the card.
+pub fn overlay_card_plain<B>(
+    ctx: &Context,
+    theme: &Theme,
+    spec: &OverlayCardSpec<'_>,
+    body: impl FnOnce(&mut Ui, bool) -> B,
+) -> OverlayOutcome<B, ()> {
+    show_card(ctx, theme, spec, (body, 0.0), |_, _, _| ())
+}
+
+/// The card of [`overlay_card`] and [`overlay_card_plain`]: the head, the body and what `tail` draws under it (`tail_height` high).
+fn show_card<B, T>(
+    ctx: &Context,
+    theme: &Theme,
+    spec: &OverlayCardSpec<'_>,
+    (body, tail_height): (impl FnOnce(&mut Ui, bool) -> B, f32),
+    tail: impl FnOnce(&mut Ui, f32, bool) -> T,
+) -> OverlayOutcome<B, T> {
     let opened = mark_shown(ctx, Id::unique((spec.id, "overlay-shown")));
     // The content is as wide as the card less its two borders
     let width = spec.width - 2.0 * BORDER;
@@ -352,13 +380,19 @@ pub fn overlay_card<B, F>(
         role: spec.role,
         child_focus: spec.child_focus,
     };
-    let max = get_body_max_height(ctx.content_rect().height(), get_card_head_height(spec.head));
+    let max = get_body_max_height(
+        ctx.content_rect().height(),
+        (get_card_head_height(spec.head), tail_height),
+    );
     let shown = show_modal(ctx, theme, &dialog, &get_card_look(theme), |ui| {
         // The head, the body and the footer touch each other: they pad themselves
         ui.spacing_mut().item_spacing = Vec2::ZERO;
+        // An area offers its content only the size it had on the last frame (400 high on the first), so a card could never
+        // grow past it: the room is the whole card at its tallest
+        ui.set_max_height(get_card_head_height(spec.head) + max + tail_height);
         let close = render_card_head(ui, theme, spec, width);
         let body = render_body(ui, width, (max, false), opened, body);
-        let foot = render_foot(ui, theme, width, (opened, true), foot);
+        let foot = tail(ui, width, opened);
         (body, foot, close)
     });
     let (body, foot, close) = shown.inner;
@@ -388,10 +422,19 @@ mod tests {
     /// the head and the footer leave 700 - 40 - 2 - 68 - 59 = 531 px; a tiny window still leaves 80.
     #[test]
     fn the_body_cap_follows_the_window_height() {
-        assert_eq!(get_body_max_height(700.0, get_head_height()), 531.0);
-        assert_eq!(get_body_max_height(100.0, get_head_height()), 80.0);
+        assert_eq!(
+            get_body_max_height(700.0, (get_head_height(), get_foot_height())),
+            531.0
+        );
+        assert_eq!(
+            get_body_max_height(100.0, (get_head_height(), get_foot_height())),
+            80.0
+        );
         // Without a head the body gets its 68 px too
-        assert_eq!(get_body_max_height(700.0, get_card_head_height(false)), 599.0);
+        assert_eq!(
+            get_body_max_height(700.0, (get_card_head_height(false), get_foot_height())),
+            599.0
+        );
     }
 
     /// Covers: [LAY-HIST] The warning tile is the warning colour at 16 % over a transparent fill, the accent tile the accent's subtle

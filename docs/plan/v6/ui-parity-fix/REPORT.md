@@ -897,6 +897,25 @@ the `Task` row and the `Override actions` card are present (`evidence/s-set-02-a
 - **What the picture still differs in** (`logs/F-10-parity-08.txt`: both screens `size ok, layout differs`): colour rows (swatch, hex and alpha on one row), 90 px ripple spinners, labels in a left column: plan S-04 item 11, one change for both screens. The window is taller than 820 px until then, so the tip is scrolled out of the 620×820 picture.
 - NOT VERIFIED: that the running highlighter *draws* the new size (needs the Input Monitoring grant); the test proves the saved path equals the path the highlighter's option reader uses.
 
+### F-11 · Editor start screen (A8; `s-ed-02`)
+
+**Real-run finding**: the editor without a picture drew a bare window with a title, four small buttons in a column and a plain "Recent files" text; the old app shows a 720×440 card "Start Screen" (`evidence/s-ed-02.dark.jpg`, before: Rust 1238×640 window).
+
+**Source of truth**: `$TS dialogs.tsx:176` (not the plan's "276 px": the code says `width: 300`; the old picture measures 299 px): a `Dialog` `s-ed-02`, width 720, head icon `image` + "Start Screen" + close button; body: error line, then a 300 px column of five big rows (Create new image…, Open image file…, Load image from clipboard, Load image from URL…, Exit; each a tile + title, 62 px, 8 px apart) beside the list of recent files (caption with a history glyph, framed list at least 220 px high, "No recent image files yet." under it); the URL box under both columns; no footer.
+
+| id | red | green |
+|---|---|---|
+| UI-F-11-01 the card `s-ed-02` is 720 wide and 440 high, five rows 300 wide in the old order inside it, the recent caption beside them | no node `s-ed-02` (`logs/F-11-red-01.txt`, 3 red) | `logs/F-11-green-07.txt` all editor tests pass |
+| UI-F-11-02 the Exit row, the close button and Escape each report `Exit` | same | same |
+| UI-F-11-03 a recent file shows its file name (not the path) and a click reports the whole path | `no row named a.png` | same |
+| kit: a card with no footer is as tall as its content, even above egui's 400-point first-frame area (`a_tall_card_without_a_footer_is_not_cut_short`) | `card height 400` (`logs/F-11-red-03.txt`) | `logs/F-11-green-06.txt`; break-it (the room-to-grow line removed) → kit test `card height 400`, `start_ui` card test `card height 400` and the URL box test (the box did not appear) (`logs/F-11-breakit-09.txt`) |
+
+- **Real finding on the way**: an egui `Area` gives its content only the size it had on the previous frame (400 high on the first), so any overlay card taller than that, or growing later, was cut by its scroll area. `show_card` now offers the card the room of head + body cap + footer (`ui.set_max_height`); `overlay_card_plain` (no footer) added next to `overlay_card` so the old dialog without a footer can be drawn.
+- Existing cases kept as they were: `editor-start` (screen marker node) stays as a root node; the URL box now opens *under* the columns and the URL row stays (as in `$TS`); the label of the first row is `$TS`'s "Create new image…" (was "New image…").
+- **Harness fix** (`crates/e2e-client/src/editor.rs wait_text`): it answered the first text containing the needle, which is now a single wrapped row of the error label; it answers the longest match (the whole label). The case `a_recent_file_that_no_longer_exists…` was red with the new tree and green after; its expectation is unchanged.
+- Real window: `editor_start_and_dialogs` 21 results (20 pass, 1 ignored as before), `editor_start` 3, `cov_e_editor_panels` 11, all pass; `layout_parity s_ed_02` captures the element; parity `size ok, layout close` both themes (`logs/F-11-parity-11.txt`).
+- NOT VERIFIED / open: `visual_editor` (Rust-vs-Rust baselines, 8 cases) was red on 2026-12-14 and still is (`logs/F-11-visual-editor-12.txt`); the baselines are not updated per the owner's rule, so they need a decision at S-13. Recent rows have no old picture with files (the old picture shows the empty list only): list rows are NOT VERIFIED visually.
+
 ## Final runs of this stretch (after K-1..K-6, S-01)
 
 **E2E, `cargo xtask e2e --suite layout_parity`** (`logs/final-e2e-layout-parity-01.txt`): `105 passed; 1 failed` in 602 s. The failure was mine: `every_opened_id_is_an_electron_state` said

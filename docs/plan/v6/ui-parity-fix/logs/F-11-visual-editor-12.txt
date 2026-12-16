@@ -1,0 +1,20 @@
+test s_ed_01_editor_with_a_rectangle_s_ed_04_exit_confirmation ... FAILED
+test s_ed_02_start_screen_and_s_ed_03_new_image ... FAILED
+test s_ed_05_insert_image_s_ed_06_emoji_picker ... FAILED
+test s_ed_07_effect_parameter_dialog ... FAILED
+test s_ed_08_toolbar_customization ... FAILED
+test s_fx_01_the_window_s_fx_02_the_packager_s_fx_03_the_clear_confirmation ... FAILED
+test s_pin_01_startup_s_pin_02_pinned_picture_s_pin_03_options ... FAILED
+test s_view_01_the_image_viewer_on_a_grey_picture ... FAILED
+thread 's_ed_01_editor_with_a_rectangle_s_ed_04_exit_confirmation' (2797921) panicked at crates/e2e-client/src/editor.rs:397:29:
+s-ed-01 (dark) differs from its baseline in 4.26% of pixels
+thread 's_ed_02_start_screen_and_s_ed_03_new_image' (2798286) panicked at crates/e2e-client/src/editor.rs:397:29:
+s-ed-02 (dark) differs from its baseline in 99.83% of pixels
+thread 's_ed_05_insert_image_s_ed_06_emoji_picker' (2798601) panicked at crates/e2e-client/src/editor.rs:397:29:
+s-ed-05 (dark) differs from its baseline in 17.41% of pixels
+thread 's_ed_07_effect_parameter_dialog' (2798950) panicked at crates/e2e-client/src/editor.rs:397:29:
+s-ed-07 (dark) differs from its baseline in 6.65% of pixels
+thread 's_ed_08_toolbar_customization' (2799268) panicked at crates/e2e-client/src/editor.rs:397:29:
+s-ed-08 (dark) differs from its baseline in 16.13% of pixels
+thread 's_fx_01_the_window_s_fx_02_the_packager_s_fx_03_the_clear_confirmation' (2799649) panicked at crates/e2e-client/src/editor.rs:397:29:
+s-fx-01 (dark) differs from its baseline in 100.00% of pixels

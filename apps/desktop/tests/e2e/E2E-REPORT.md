@@ -616,18 +616,18 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| an effect with parameters opens the dialog with its controls over a modal scrim a click on the scrim cancels | | | pass | not run | not run | 2026-12-14 |
-| auto crop the tolerance slider is in the dialog apply crops the uniform border | | | pass | not run | not run | 2026-12-14 |
+| an effect with parameters opens the dialog with its controls over a modal scrim a click on the scrim cancels | | | pass | not run | not run | 2026-12-16 |
+| auto crop the tolerance slider is in the dialog apply crops the uniform border | | | pass | not run | not run | 2026-12-16 |
 | browse shows the chosen picture s path the colour picker offers pick color from screen | | | not run | not run | not run | |
-| lists the groups right click adds removes a favourite and removes a recent entry | | | pass | not run | not run | 2026-12-14 |
-| move down puts a tool below its successor the last row s button is disabled | | | pass | not run | not run | 2026-12-14 |
-| resize canvas the side fields and the colour grow the canvas | | | pass | not run | not run | 2026-12-14 |
-| resize image keep ratio ties height to width off decouples them cancel changes nothing | | | pass | not run | not run | 2026-12-14 |
-| rotate custom angle the angle and the resize to fit switch decide the new size | | | pass | not run | not run | 2026-12-14 |
-| the emoji summary follows the search and the group the insert dialog closes with its x | | | pass | not run | not run | 2026-12-14 |
-| the manipulations panel of the old design is not mounted operations run from the effects browser | | | pass | not run | not run | 2026-12-14 |
-| with no recent files the hint shows the x closes the editor | | | pass | not run | not run | 2026-12-14 |
-| browse shows the chosen picture s path | | | pass | not run | not run | 2026-12-14 |
+| lists the groups right click adds removes a favourite and removes a recent entry | | | pass | not run | not run | 2026-12-16 |
+| move down puts a tool below its successor the last row s button is disabled | | | pass | not run | not run | 2026-12-16 |
+| resize canvas the side fields and the colour grow the canvas | | | pass | not run | not run | 2026-12-16 |
+| resize image keep ratio ties height to width off decouples them cancel changes nothing | | | pass | not run | not run | 2026-12-16 |
+| rotate custom angle the angle and the resize to fit switch decide the new size | | | pass | not run | not run | 2026-12-16 |
+| the emoji summary follows the search and the group the insert dialog closes with its x | | | pass | not run | not run | 2026-12-16 |
+| the manipulations panel of the old design is not mounted operations run from the effects browser | | | pass | not run | not run | 2026-12-16 |
+| with no recent files the hint shows the x closes the editor | | | pass | not run | not run | 2026-12-16 |
+| browse shows the chosen picture s path | | | pass | not run | not run | 2026-12-16 |
 | the colour picker offers pick color from screen | | | not run | not run | not run | |
 
 ## cov-e-navigation  (Rust: apps/desktop/tests/e2e/cov_e_navigation.rs · card R5-20 · $TS: apps/desktop/e2e/cov-e-navigation.test.ts)
@@ -848,27 +848,27 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a dirty editor asks before closing cancel stays no closes without saving | | | pass | not run | not run | 2026-12-14 |
-| a recent file that no longer exists shows the original s status and leaves the list | | | pass | not run | not run | 2026-12-14 |
-| a transparent new image is fully transparent | | | pass | not run | not run | 2026-12-14 |
-| an empty box disables load a non web url a 404 and a non picture answer show the original s messages | | | pass | not run | not run | 2026-12-14 |
-| exit on the start screen closes the editor | | | pass | not run | not run | 2026-12-14 |
-| lists every emoji narrows by group shows the empty state for no match and cancel places nothing | | | pass | not run | not run | 2026-12-14 |
-| new opens the new image dialog cancel returns to the start screen ok creates a solid picture of the chosen size | | | pass | not run | not run | 2026-12-14 |
-| open loads the chosen file a cancelled dialog keeps the start screen the file is listed under recent next time | | | pass | not run | not run | 2026-12-14 |
-| paste without a picture shows the status with a picture it loads it | | | pass | not run | not run | 2026-12-14 |
+| a dirty editor asks before closing cancel stays no closes without saving | | | pass | not run | not run | 2026-12-16 |
+| a recent file that no longer exists shows the original s status and leaves the list | | | pass | not run | not run | 2026-12-16 |
+| a transparent new image is fully transparent | | | pass | not run | not run | 2026-12-16 |
+| an empty box disables load a non web url a 404 and a non picture answer show the original s messages | | | pass | not run | not run | 2026-12-16 |
+| exit on the start screen closes the editor | | | pass | not run | not run | 2026-12-16 |
+| lists every emoji narrows by group shows the empty state for no match and cancel places nothing | | | pass | not run | not run | 2026-12-16 |
+| new opens the new image dialog cancel returns to the start screen ok creates a solid picture of the chosen size | | | pass | not run | not run | 2026-12-16 |
+| open loads the chosen file a cancelled dialog keeps the start screen the file is listed under recent next time | | | pass | not run | not run | 2026-12-16 |
+| paste without a picture shows the status with a picture it loads it | | | pass | not run | not run | 2026-12-16 |
 | pin opens a pinned window with the picture print opens the print options | | | pass | not run | not run | 2026-12-16 |
-| save without a path writes the name pattern into the screenshots folder save as writes the chosen jpeg copy fills the clipboard | | | pass | not run | not run | 2026-12-14 |
-| the image tool asks where to put the picture centre keeps the canvas below and right grow it | | | pass | not run | not run | 2026-12-14 |
-| the url box is prefilled from a clipboard url load downloads and opens the picture cancel hides the box | | | pass | not run | not run | 2026-12-14 |
+| save without a path writes the name pattern into the screenshots folder save as writes the chosen jpeg copy fills the clipboard | | | pass | not run | not run | 2026-12-16 |
+| the image tool asks where to put the picture centre keeps the canvas below and right grow it | | | pass | not run | not run | 2026-12-16 |
+| the url box is prefilled from a clipboard url load downloads and opens the picture cancel hides the box | | | pass | not run | not run | 2026-12-16 |
 | upload runs an image task that sends the picture to the image destination | | | not run | not run | not run | |
-| with autocloseeditorontask a task action closes the editor with autocopyimagetoclipboard the loaded picture is copied | | | pass | not run | not run | 2026-12-14 |
-| with showexitconfirmation off a dirty editor closes at once | | | pass | not run | not run | 2026-12-14 |
-| with showinsertimagedialog off the picture goes to the centre without asking | | | pass | not run | not run | 2026-12-14 |
-| yes saves the picture then closes | | | pass | not run | not run | 2026-12-14 |
-| a picture dropped on an open editor asks where to put it | F-ED-15 S-ED-05 | A picture file dropped on an editor that has a picture opens the placement dialog ("Incoming image: 100 x 50px") and places nothing yet; Centre places it as one image object, keeps the 400 x 300 canvas and says "Image inserted." | pass | not run | not run | 2026-12-14 |
-| a picture dropped on the start screen opens without binding its file | F-ED-02 S-ED-02 | A dropped text file leaves the start screen; a dropped picture (with a text file beside it) opens as the 200 x 120 canvas, the start screen goes, `file` stays null and it is not a recent file | pass | not run | not run | 2026-12-14 |
-| with showinsertimagedialog off dropped pictures go to the centre without asking | F-ED-15 S-ED-05 | With `ShowInsertImageDialog` false two dropped pictures are both placed at the centre (two image objects) and the dialog never opens | pass | not run | not run | 2026-12-14 |
+| with autocloseeditorontask a task action closes the editor with autocopyimagetoclipboard the loaded picture is copied | | | pass | not run | not run | 2026-12-16 |
+| with showexitconfirmation off a dirty editor closes at once | | | pass | not run | not run | 2026-12-16 |
+| with showinsertimagedialog off the picture goes to the centre without asking | | | pass | not run | not run | 2026-12-16 |
+| yes saves the picture then closes | | | pass | not run | not run | 2026-12-16 |
+| a picture dropped on an open editor asks where to put it | F-ED-15 S-ED-05 | A picture file dropped on an editor that has a picture opens the placement dialog ("Incoming image: 100 x 50px") and places nothing yet; Centre places it as one image object, keeps the 400 x 300 canvas and says "Image inserted." | pass | not run | not run | 2026-12-16 |
+| a picture dropped on the start screen opens without binding its file | F-ED-02 S-ED-02 | A dropped text file leaves the start screen; a dropped picture (with a text file beside it) opens as the 200 x 120 canvas, the start screen goes, `file` stays null and it is not a recent file | pass | not run | not run | 2026-12-16 |
+| with showinsertimagedialog off dropped pictures go to the centre without asking | F-ED-15 S-ED-05 | With `ShowInsertImageDialog` false two dropped pictures are both placed at the centre (two image objects) and the dialog never opens | pass | not run | not run | 2026-12-16 |
 
 ## editor-tool-matrix  (Rust: apps/desktop/tests/e2e/editor_tool_matrix.rs · card R6-07 · $TS: apps/desktop/e2e/editor-tool-matrix.test.ts)
 
@@ -1834,18 +1834,18 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| s ed 01 editor with a rectangle s ed 04 exit confirmation | | | fail | not run | not run | 2026-12-14 |
-| s ed 02 start screen and s ed 03 new image | | | fail | not run | not run | 2026-12-14 |
+| s ed 01 editor with a rectangle s ed 04 exit confirmation | | | fail | not run | not run | 2026-12-16 |
+| s ed 02 start screen and s ed 03 new image | | | fail | not run | not run | 2026-12-16 |
 | s ed 05 insert image and s ed 06 emoji picker | | | not run | not run | not run | |
-| s ed 07 effect parameter dialog | | | fail | not run | not run | 2026-12-14 |
-| s ed 08 toolbar customization | | | fail | not run | not run | 2026-12-14 |
+| s ed 07 effect parameter dialog | | | fail | not run | not run | 2026-12-16 |
+| s ed 08 toolbar customization | | | fail | not run | not run | 2026-12-16 |
 | the image viewer on a grey picture | | | not run | not run | not run | |
 | the startup window a pinned picture and its options | | | not run | not run | not run | |
 | the window with one effect the packager and the clear confirmation | | | not run | not run | not run | |
-| s ed 05 insert image s ed 06 emoji picker | | | fail | not run | not run | 2026-12-14 |
-| s fx 01 the window s fx 02 the packager s fx 03 the clear confirmation | | | fail | not run | not run | 2026-12-14 |
-| s pin 01 startup s pin 02 pinned picture s pin 03 options | | | fail | not run | not run | 2026-12-14 |
-| s view 01 the image viewer on a grey picture | | | fail | not run | not run | 2026-12-14 |
+| s ed 05 insert image s ed 06 emoji picker | | | fail | not run | not run | 2026-12-16 |
+| s fx 01 the window s fx 02 the packager s fx 03 the clear confirmation | | | fail | not run | not run | 2026-12-16 |
+| s pin 01 startup s pin 02 pinned picture s pin 03 options | | | fail | not run | not run | 2026-12-16 |
+| s view 01 the image viewer on a grey picture | | | fail | not run | not run | 2026-12-16 |
 
 ## visual-history  (Rust: apps/desktop/tests/e2e/visual_history.rs · card R7-17 · $TS: apps/desktop/e2e/visual-history.test.ts)
 
@@ -2178,9 +2178,9 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the editor job without a file shows the start screen | S-ED-01, F-ED-01 | the entries New, Open, Clipboard, URL and Exit are drawn; editor.close removes them | pass | not run | not run | 2026-12-14 |
-| new image opens the size dialog | S-ED-03, F-ED-01 | clicking New draws the width field of the dialog | pass | not run | not run | 2026-12-14 |
-| a text file is refused | F-ED-01 | editor.open on a .txt fails and no canvas is drawn | pass | not run | not run | 2026-12-14 |
+| the editor job without a file shows the start screen | S-ED-01, F-ED-01 | the entries New, Open, Clipboard, URL and Exit are drawn; editor.close removes them | pass | not run | not run | 2026-12-16 |
+| new image opens the size dialog | S-ED-03, F-ED-01 | clicking New draws the width field of the dialog | pass | not run | not run | 2026-12-16 |
+| a text file is refused | F-ED-01 | editor.open on a .txt fails and no canvas is drawn | pass | not run | not run | 2026-12-16 |
 
 ## editor-toolbars  (Rust: apps/desktop/tests/e2e/editor_toolbars.rs · card R6-02 · Rust-only: the $TS toolbar cases live in editor-canvas)
 

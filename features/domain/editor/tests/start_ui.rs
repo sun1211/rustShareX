@@ -179,3 +179,99 @@ fn new_image_dialog_state_validates_the_draft() {
     click(&mut h, "editor-new-cancel");
     assert!(!has(&h, "s-ed-03"));
 }
+
+/// The top-left y of the node with this id.
+fn top(h: &Harness<'_, Rig>, id: &str) -> f32 {
+    h.get_by(|n| n.author_id() == Some(id)).rect().min.y
+}
+
+/// Covers: [UI-F-11-01][S-ED-02] the start screen is a 720 wide card with the five rows in the old order, 300 wide, and the
+/// recent files list beside them
+/// Spec: `$TS packages/ui-dom/src/editor/session/dialogs.tsx:176`: a `Dialog` `s-ed-02` of width 720; a column of 300 with
+/// Create new image…, Open image file…, Load image from clipboard, Load image from URL…, Exit; the list of recent files right of it.
+#[test]
+fn the_start_screen_is_a_card_with_five_rows_and_the_recent_list_beside_them() {
+    let h = harness(Rig::new());
+    // The card itself is the dialog of the old app
+    let card = h.get_by(|n| n.author_id() == Some("s-ed-02")).rect();
+    assert!((card.width() - 720.0).abs() < 1.5, "card width {}", card.width());
+    // The rows run top to bottom in the old order
+    let ids = [
+        "editor-start-new",
+        "editor-start-open",
+        "editor-start-clipboard",
+        "editor-start-url",
+        "editor-start-exit",
+    ];
+    // Every row is under the one before it
+    for pair in ids.windows(2) {
+        assert!(
+            top(&h, pair[0]) < top(&h, pair[1]),
+            "{} is not above {}",
+            pair[0],
+            pair[1]
+        );
+    }
+    // Each row is the left column wide (300) and inside the card
+    // (the old card is 440 high: head, five 62 px rows 8 px apart, body padding)
+    assert!(
+        (card.height() - 440.0).abs() < 2.0,
+        "card height {}",
+        card.height()
+    );
+    // Each row is as wide as the column
+    for id in ids {
+        let row = h.get_by(|n| n.author_id() == Some(id)).rect();
+        assert!((row.width() - 300.0).abs() < 1.5, "{id} width {}", row.width());
+        assert!(card.contains_rect(row), "{id} sticks out of the card");
+    }
+    // The recent files caption is beside the rows, not under them
+    let recent = h.get_by(|n| n.author_id() == Some("editor-start-recent")).rect();
+    assert!(
+        recent.min.x
+            > h.get_by(|n| n.author_id() == Some("editor-start-new"))
+                .rect()
+                .max
+                .x
+    );
+}
+
+/// Covers: [UI-F-11-02][S-ED-02] Exit, the close button of the head and Escape all leave the editor
+/// Spec: `dialogs.tsx:176` `onCancel={props.onExit}` and the `start-close` button; the Exit row calls `onExit`.
+#[test]
+fn exit_the_close_button_and_escape_all_ask_to_leave() {
+    // Each way of leaving, on a fresh screen
+    for how in ["exit", "close", "escape"] {
+        let mut h = harness(Rig::new());
+        // The way under test
+        match how {
+            "exit" => click(&mut h, "editor-start-exit"),
+            "close" => click(&mut h, "editor-start-close"),
+            _ => {
+                h.key_press(egui::Key::Escape);
+                h.run();
+            }
+        }
+        assert_eq!(h.state().reported, vec![StartAction::Exit], "{how}");
+    }
+}
+
+/// Covers: [UI-F-11-03][S-ED-02] a recent file is listed by its file name and a click reports its path
+/// Spec: `dialogs.tsx` `renderRecent`: each row shows `getFileName(path)` with the full path as its tooltip; a click opens it.
+#[test]
+fn a_recent_file_shows_its_name_and_a_click_reports_its_path() {
+    let mut rig = Rig::new();
+    rig.recent = vec!["/pics/deep/a.png".to_owned()];
+    let mut h = harness(rig);
+    // The row reads the file name, not the path
+    assert!(h.query_by_label("a.png").is_some(), "no row named a.png");
+    assert!(
+        h.query_by_label("/pics/deep/a.png").is_none(),
+        "the row shows the whole path"
+    );
+    click(&mut h, "editor-start-recent-0");
+    assert_eq!(
+        h.state().reported,
+        vec![StartAction::Recent("/pics/deep/a.png".to_owned())]
+    );
+}

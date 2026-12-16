@@ -3,12 +3,14 @@
 
 use super::render::{Action, Draw, Frame};
 use super::start::{NewImageView, StartAction, StartView, UrlView};
-use egui::{Context, Ui};
+use egui::{Context, Sense, Ui};
 use sx_contracts::message::MessageArg;
+use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
+use sx_ui_kit::theme::generated::RADIUS_MD;
 use sx_ui_kit::widgets::{
-    ButtonVariant, OverlayCardSpec, RadioOption, TextFieldSpec, TextKind, TileTone, button, empty_block,
-    overlay_card, radio_group, text_field,
+    BigButtonSpec, ButtonVariant, OverlayCardSpec, RadioOption, TextFieldSpec, TextKind, TileTone,
+    big_button, button, overlay_card, overlay_card_plain, radio_group, text_field,
 };
 
 /// A translation with its English fallback.
@@ -21,53 +23,113 @@ fn push(frame: &mut Frame, action: StartAction) {
     frame.actions.push(Action::Start(action));
 }
 
-/// S-ED-02: the entries, the error line and the recent files.
+/// The width of the column of entry rows (`dialogs.tsx:176`: `style={{ width: 300 }}`).
+const ENTRY_WIDTH: f32 = 300.0;
+/// The space between the two columns (`.h.g16`) and between the rows of a column (`.v.g8`).
+const COLUMN_GAP: f32 = 16.0;
+/// The space between the rows of a column.
+const ROW_GAP: f32 = 8.0;
+/// The line height of the caption above the list (`--sx-text-caption-line`).
+const CAPTION_LINE: f32 = 14.0;
+/// The least height of the recent files list (`minHeight: 220`).
+const RECENT_MIN_HEIGHT: f32 = 220.0;
+
+/// S-ED-02 (`session/dialogs.tsx:176`): a 720 wide card with the head "Start Screen" and a close button; the error line, the
+/// entry rows and the recent files in its body. The close button, Escape and a press on the scrim leave the editor.
 pub fn render_start_screen(ui: &mut Ui, draw: &Draw<'_>, view: &StartView, frame: &mut Frame) {
-    ui.columns(2, |cols| {
-        render_entries(&mut cols[0], draw, view, frame);
-        render_recent(&mut cols[1], draw, view, frame);
+    // The window's own node says which screen is up
+    let root = ui.interact(ui.max_rect(), ui.scope_id().with("editor-start"), Sense::hover());
+    a11y::annotate(ui.ctx(), &root, "editor-start");
+    let title = text(draw, "editor-start-card-title", "Start Screen");
+    let close = text(draw, "editor-start-close", "Close");
+    let spec = OverlayCardSpec {
+        id: "s-ed-02",
+        title: &title,
+        width: 720.0,
+        icon: Icon::Image,
+        tone: TileTone::Accent,
+        subtitle: None,
+        head: true,
+        close_id: Some("editor-start-close"),
+        close_label: &close,
+        dismissable: true,
+        role: egui::accesskit::Role::Dialog,
+        child_focus: false,
+    };
+    let shown = overlay_card_plain(ui.ctx(), draw.theme, &spec, |ui, _| {
+        render_start_body(ui, draw, view, frame);
     });
+    // The close button, Escape and the scrim all mean Exit
+    if shown.close || shown.cancelled {
+        push(frame, StartAction::Exit);
+    }
 }
 
-/// The title, the error and the buttons.
-fn render_entries(ui: &mut Ui, draw: &Draw<'_>, view: &StartView, frame: &mut Frame) {
+/// The body: the error line, the entries beside the recent files, and the URL box under them when it is open.
+fn render_start_body(ui: &mut Ui, draw: &Draw<'_>, view: &StartView, frame: &mut Frame) {
+    render_error_line(ui, draw, view.error.as_ref());
+    ui.horizontal_top(|ui| {
+        // The columns sit a gap apart
+        ui.spacing_mut().item_spacing.x = COLUMN_GAP;
+        render_entries(ui, draw, frame);
+        render_recent(ui, draw, view, frame);
+    });
+    render_url_box_row(ui, draw, view.url.as_ref(), frame);
+}
+
+/// The error line, when a load failed.
+fn render_error_line(ui: &mut Ui, draw: &Draw<'_>, error: Option<&(&'static str, String)>) {
+    // Only a failed attempt shows it
+    if let Some(error) = error {
+        render_error(ui, draw, error);
+    }
+}
+
+/// The column of the five entry rows.
+fn render_entries(ui: &mut Ui, draw: &Draw<'_>, frame: &mut Frame) {
     ui.vertical(|ui| {
-        ui.add_space(24.0);
-        empty_block(
-            ui,
-            draw.theme,
-            "editor-start",
-            Icon::ImagePlus,
-            &draw.i18n.tr("editor-start-title"),
-            &draw.i18n.tr("editor-start-description"),
-        );
-        // `if let Some(error) = &view.error`: decided here
-        if let Some(error) = &view.error {
-            render_error(ui, draw, error);
-        }
+        // The rows are the column wide and a row gap apart
+        ui.set_width(ENTRY_WIDTH);
+        ui.spacing_mut().item_spacing.y = ROW_GAP;
         render_entry(
             ui,
             draw,
-            ("editor-start-new", "New image…"),
+            ("editor-start-new", "Create new image…", Icon::ImagePlus),
             StartAction::NewDialog,
             frame,
         );
         render_entry(
             ui,
             draw,
-            ("editor-start-open", "Open image file…"),
+            ("editor-start-open", "Open image file…", Icon::FolderOpen),
             StartAction::OpenFile,
             frame,
         );
         render_entry(
             ui,
             draw,
-            ("editor-start-clipboard", "Load image from clipboard"),
+            (
+                "editor-start-clipboard",
+                "Load image from clipboard",
+                Icon::ClipboardPaste,
+            ),
             StartAction::Clipboard,
             frame,
         );
-        render_url(ui, draw, view.url.as_ref(), frame);
-        render_entry(ui, draw, ("editor-start-exit", "Exit"), StartAction::Exit, frame);
+        render_entry(
+            ui,
+            draw,
+            ("editor-start-url", "Load image from URL…", Icon::Link),
+            StartAction::UrlOpen,
+            frame,
+        );
+        render_entry(
+            ui,
+            draw,
+            ("editor-start-exit", "Exit", Icon::LogOut),
+            StartAction::Exit,
+            frame,
+        );
     });
 }
 
@@ -78,33 +140,36 @@ fn render_error(ui: &mut Ui, draw: &Draw<'_>, (key, detail): &(&'static str, Str
     ui.colored_label(draw.theme.palette().error, message);
 }
 
-/// One start button.
+/// One entry row: a tile with its glyph, then the title (`.btn.big.block`).
 fn render_entry(
     ui: &mut Ui,
     draw: &Draw<'_>,
-    (id, label): (&str, &str),
+    (id, label, icon): (&str, &str, Icon),
     action: StartAction,
     frame: &mut Frame,
 ) {
     let label = text(draw, id, label);
+    let spec = BigButtonSpec {
+        id,
+        title: &label,
+        line: None,
+        icon,
+        hint: None,
+        primary: false,
+        enabled: true,
+        width: ENTRY_WIDTH,
+    };
     // A click reports its action
-    if button(ui, draw.theme, id, &label, ButtonVariant::Default, false, true).clicked() {
+    if big_button(ui, draw.theme, &spec).clicked() {
         push(frame, action);
     }
 }
 
-/// The URL button, or the inline box when it is open.
-fn render_url(ui: &mut Ui, draw: &Draw<'_>, url: Option<&UrlView>, frame: &mut Frame) {
-    // The box replaces the button while open
-    match url {
-        Some(view) => render_url_box(ui, draw, view, frame),
-        None => render_entry(
-            ui,
-            draw,
-            ("editor-start-url", "Load image from URL…"),
-            StartAction::UrlOpen,
-            frame,
-        ),
+/// The inline URL box under the columns, once the URL row opened it.
+fn render_url_box_row(ui: &mut Ui, draw: &Draw<'_>, url: Option<&UrlView>, frame: &mut Frame) {
+    // Closed: nothing under the columns
+    if let Some(view) = url {
+        render_url_box(ui, draw, view, frame);
     }
 }
 
@@ -167,26 +232,94 @@ fn render_url_footer(ui: &mut Ui, draw: &Draw<'_>, can_load: bool, frame: &mut F
     });
 }
 
-/// The recent files, or the empty note.
-fn render_recent(ui: &mut Ui, draw: &Draw<'_>, view: &StartView, frame: &mut Frame) {
-    ui.add_space(24.0);
-    ui.strong(text(draw, "editor-start-recent", "Recent files"));
-    // The empty note replaces the list
+/// The caption above the list: a history glyph and the upper-case words (`.caption`: 11 px, 600, tertiary).
+fn render_recent_caption(ui: &mut Ui, draw: &Draw<'_>) {
+    let colour = draw.theme.palette().text_tertiary;
+    let words = text(draw, "editor-start-recent", "Recent files");
+    ui.scope(|ui| {
+        // The row is the caption's 14 px line, not the theme's control height; the glyph and the words sit 6 px apart
+        ui.spacing_mut().interact_size.y = CAPTION_LINE;
+        ui.spacing_mut().item_spacing.x = 6.0;
+        ui.horizontal(|ui| {
+            ui.add(Icon::History.image(12.0).tint(colour));
+            let label = ui.label(
+                egui::RichText::new(words.to_uppercase())
+                    .size(11.0)
+                    .strong()
+                    .color(colour),
+            );
+            // The accessible name keeps the words as written
+            a11y::annotate(ui.ctx(), &label, "editor-start-recent");
+            a11y::set_label(ui.ctx(), &label, &words);
+        });
+    });
+}
+
+/// The name a recent row shows: the last segment of the path, whichever separator it uses (`getFileName`).
+fn get_file_name(path: &str) -> &str {
+    path.rsplit(['/', '\\']).next().unwrap_or(path)
+}
+
+/// One row of the list: the file name, with the whole path as its hint; a click opens the file.
+fn render_recent_row(ui: &mut Ui, draw: &Draw<'_>, (index, path): (usize, &str), frame: &mut Frame) {
+    let id = format!("editor-start-recent-{index}");
+    // A click opens the file
+    if button(
+        ui,
+        draw.theme,
+        &id,
+        get_file_name(path),
+        ButtonVariant::Picker,
+        false,
+        true,
+    )
+    .on_hover_text(path)
+    .clicked()
+    {
+        push(frame, StartAction::Recent(path.to_owned()));
+    }
+}
+
+/// The framed list of recent files, at least 220 high even when empty.
+fn render_recent_list(ui: &mut Ui, draw: &Draw<'_>, view: &StartView, frame: &mut Frame) {
+    let p = draw.theme.palette();
+    egui::Frame::new()
+        .fill(p.bg_app)
+        .stroke(egui::Stroke::new(1.0, p.border))
+        .corner_radius(RADIUS_MD)
+        .show(ui, |ui| {
+            // The frame fills the column and keeps its height without rows
+            ui.set_width(ui.available_width());
+            ui.set_min_height(RECENT_MIN_HEIGHT);
+            // One row per recent path, newest first
+            for (index, path) in view.recent.iter().enumerate() {
+                render_recent_row(ui, draw, (index, path), frame);
+            }
+        });
+}
+
+/// The note under the list while nothing was opened before.
+fn render_recent_empty(ui: &mut Ui, draw: &Draw<'_>, view: &StartView) {
+    // A list with rows needs no note
     if view.recent.is_empty() {
-        ui.label(text(
-            draw,
-            "editor-start-recent-empty",
-            "No recent image files yet.",
-        ));
+        let words = text(draw, "editor-start-recent-empty", "No recent image files yet.");
+        ui.label(
+            egui::RichText::new(words)
+                .size(12.0)
+                .color(draw.theme.palette().text_tertiary),
+        );
     }
-    // One button per recent path
-    for (index, path) in view.recent.iter().enumerate() {
-        let id = format!("editor-start-recent-{index}");
-        // A click opens the file
-        if button(ui, draw.theme, &id, path, ButtonVariant::Picker, false, true).clicked() {
-            push(frame, StartAction::Recent(path.clone()));
-        }
-    }
+}
+
+/// The right column: the caption, the list and the empty note.
+fn render_recent(ui: &mut Ui, draw: &Draw<'_>, view: &StartView, frame: &mut Frame) {
+    ui.vertical(|ui| {
+        // The blocks are a row gap apart
+        ui.spacing_mut().item_spacing.y = ROW_GAP;
+        render_recent_caption(ui, draw);
+        render_recent_list(ui, draw, view, frame);
+        render_recent_empty(ui, draw, view);
+    });
 }
 
 /// S-ED-03 (`session/dialogs.tsx:36`): 420 wide, an `image-plus` tile with the title, the fields in the body and a footer with

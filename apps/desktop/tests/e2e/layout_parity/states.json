@@ -187,8 +187,8 @@
     "id": "s-ed-02",
     "kind": "editor",
     "ts_open": "Editor opened without a picture: the start screen.",
-    "capture": false,
-    "rust_open": "an element of the editor window; needs the editor helpers (`editor.rs`, `effects.rs`) and element crops; opener not written"
+    "capture": true,
+    "rust_open": "Editor opened with no picture; the picture is the card `s-ed-02` (`open_editor_start_screen`)"
   },
   {
     "id": "s-ed-03",

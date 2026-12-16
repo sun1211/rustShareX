@@ -306,6 +306,66 @@ fn the_card_has_the_strong_border_and_the_large_shadow() {
     assert!(shadow, "no 40 px blurred shadow under the card");
 }
 
+/// Covers: [UI-F-11-01] a card without a footer is as tall as its head and body, even when that is more than the 400 points egui
+/// gives a new area: head 68 + body padding 12 + 16 + a 600 high body + the two borders = 698.
+/// Spec: the old start screen is a 440 high card with no footer (`dialogs.tsx:176`); a card must not be cut at the area's default size.
+#[test]
+fn a_tall_card_without_a_footer_is_not_cut_short() {
+    use sx_ui_kit::widgets::{OverlayCardSpec, TileTone, overlay_card_plain};
+    let ctx = egui::Context::default();
+    let theme = Theme::new(Mode::Dark, Accent::default_accent());
+    theme.apply(&ctx);
+    icons::install(&ctx);
+    let strong = theme.palette().border_strong;
+    let mut height = 0.0_f32;
+    // Frames far enough apart in time for the modal to finish fading in
+    for pass in 0..8 {
+        let input = egui::RawInput {
+            time: Some(f64::from(pass) * 0.25),
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::Vec2::new(1000.0, 900.0),
+            )),
+            ..egui::RawInput::default()
+        };
+        let mut output = ctx.run_ui(input, |ui| {
+            let spec = OverlayCardSpec {
+                id: "s-tall",
+                title: "Tall",
+                width: 400.0,
+                icon: icons::Icon::Settings,
+                tone: TileTone::Accent,
+                subtitle: None,
+                head: true,
+                close_id: None,
+                close_label: "",
+                dismissable: true,
+                role: egui::accesskit::Role::Dialog,
+                child_focus: false,
+            };
+            // A body that is 600 points high
+            overlay_card_plain(ui.ctx(), &theme, &spec, |ui, _| {
+                ui.allocate_space(egui::Vec2::new(10.0, 600.0));
+            });
+        });
+        // egui insists that texture deltas are applied or cleared before they are dropped
+        output.textures_delta.clear();
+        let shapes: Vec<egui::Shape> = output.shapes.into_iter().flat_map(|c| flatten(c.shape)).collect();
+        // The card's frame is the rectangle stroked with the strong border colour
+        height = shapes
+            .iter()
+            .filter_map(|shape| {
+                // Only a rectangle can be the frame
+                let egui::Shape::Rect(r) = shape else {
+                    return None;
+                };
+                (r.stroke.color == strong && r.stroke.width == 1.0).then(|| r.rect.height())
+            })
+            .fold(height, f32::max);
+    }
+    assert!((height - 698.0).abs() < 2.0, "card height {height}");
+}
+
 /// The shapes of `shape`, nested lists unpacked.
 fn flatten(shape: egui::Shape) -> Vec<egui::Shape> {
     // A list holds more shapes; everything else is one

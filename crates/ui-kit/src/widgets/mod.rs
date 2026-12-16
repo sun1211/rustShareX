@@ -59,7 +59,7 @@ pub use fields::{
 };
 pub use grid_list::{GridListSpec, GridRow, grid_list};
 pub use logic::TreeNode;
-pub use overlay_card::{OverlayCardSpec, OverlayOutcome, TileTone, overlay_card};
+pub use overlay_card::{OverlayCardSpec, OverlayOutcome, TileTone, overlay_card, overlay_card_plain};
 pub use pickers::{
     ChoiceCell, ColorPanelOut, ColorPanelSpec, OptionCard, SWATCH_SIZE, Swatch, choice_grid, click_menu,
     color_panel, option_cards, swatch_row,

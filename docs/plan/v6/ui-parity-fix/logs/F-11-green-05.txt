@@ -1,0 +1,28 @@
+test default_start_lists_the_entries_and_no_recent_files ... ok
+test recent_state_lists_files_and_reports_the_click ... ok
+test a_recent_file_shows_its_name_and_a_click_reports_its_path ... ok
+test the_start_screen_is_a_card_with_five_rows_and_the_recent_list_beside_them ... FAILED
+test new_image_dialog_state_validates_the_draft ... ok
+test error_state_shows_the_message ... ok
+test url_state_shows_the_box_and_load_needs_a_valid_url ... FAILED
+test exit_the_close_button_and_escape_all_ask_to_leave ... ok
+
+failures:
+
+---- the_start_screen_is_a_card_with_five_rows_and_the_recent_list_beside_them stdout ----
+--
+thread 'the_start_screen_is_a_card_with_five_rows_and_the_recent_list_beside_them' (2671756) panicked at /Users/tam/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/egui_kittest-0.37.0/src/node.rs:173:14:
+Every egui node should have a rect
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- url_state_shows_the_box_and_load_needs_a_valid_url stdout ----
+--
+thread 'url_state_shows_the_box_and_load_needs_a_valid_url' (2671757) panicked at features/domain/editor/tests/start_ui.rs:140:5:
+assertion failed: !has(&h, "editor-start-url-field")
+
+
+failures:
+--
+test result: FAILED. 6 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+error: test failed, to rerun pass `-p sx-feature-editor --test start_ui`

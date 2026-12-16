@@ -1,0 +1,12 @@
+test a_tall_card_without_a_footer_is_not_cut_short ... FAILED
+
+failures:
+
+--
+thread 'a_tall_card_without_a_footer_is_not_cut_short' (2668858) panicked at crates/ui-kit/tests/dialog_parity.rs:366:5:
+card height 400
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+--
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.02s

@@ -487,6 +487,16 @@ fn open_effects_window(s: &mut Session) -> Result<Shot, String> {
     Ok(Shot::window("image-effects"))
 }
 
+/// The editor opened without a picture (`$TS` S-ED-02): the start screen; the picture is the card `s-ed-02`.
+fn open_editor_start_screen(s: &mut Session) -> Result<Shot, String> {
+    // 1. The editor opens on its start screen and the entries are drawn
+    sx_e2e_client::editor::open_start(&mut s.client)?;
+    // 2. The card itself is drawn (it is placed on the second frame)
+    wait_id(s, "editor", "s-ed-02")?;
+    wait_drawn(s, "editor")?;
+    Ok(Shot::element("editor", "s-ed-02"))
+}
+
 /// The editor's Alpha effect dialog (`$TS` S-ED-07a): the effects browser, the Alpha row, the dialog; the picture is the dialog.
 fn open_editor_alpha_dialog(s: &mut Session) -> Result<Shot, String> {
     // 1. A white 400 x 300 picture in an editor of the design's size
@@ -894,6 +904,7 @@ states! {
     (s_dest_07, "s-dest-07", Plain, open_remote_listing),
     (s_dest_05, "s-dest-05", Mock, open_response_window),
     (s_fx_01, "s-fx-01", Plain, open_effects_window),
+    (s_ed_02, "s-ed-02", Plain, open_editor_start_screen),
     (s_ed_07a, "s-ed-07a", Mock, open_editor_alpha_dialog),
     (s_new_03, "s-new-03", Plain, |s| {
         let shot = open_import_wizard(s)?;

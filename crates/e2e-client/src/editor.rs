@@ -335,8 +335,8 @@ pub fn wait_text(client: &mut Client, needle: &str) -> Result<String, String> {
     // Poll until a text contains the needle
     loop {
         let all = texts(client);
-        // Found: answer the whole text
-        if let Some(found) = all.iter().find(|t| t.contains(needle)) {
+        // Found: answer the whole text (a wrapped label also lists each row on its own, so the longest match is the label)
+        if let Some(found) = all.iter().filter(|t| t.contains(needle)).max_by_key(|t| t.len()) {
             return Ok(found.clone());
         }
         // A timeout lists the texts that were there instead
