@@ -2308,14 +2308,15 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 | auto capture drops the annotation task of the default task settings | S-CAP-05 F-AUTO-02 | FR-23: a default `AnnotateImage, SaveImageToFile` still saves the shot (no editor in the way, `$TS` `flags.delete("AnnotateImage")`) | pass | not run | not run | 2026-12-14 |
 | the options are saved and come back after a restart | | | pass | not run | not run | 2026-12-14 |
 
-## scrolling  (Rust: apps/desktop/tests/e2e/scrolling.rs · card R8-10 · $TS: cov-b-scrolling; 3 cases, the frames do not scroll on the fixture screen, so the stitching itself is not run)
+## scrolling  (Rust: apps/desktop/tests/e2e/scrolling.rs · card R8-10 · $TS: cov-b-scrolling; the fixture screen does not scroll, the stitching runs on the scripted page of `SHAREX_E2E_FAKE_SCROLL=1`; the options dialog case was red before plan v6 ui-parity: the saved settings file stays empty)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the scrolling job opens the window with capture and options | S-CAP-03 F-SCR-01 | window drawn with Capture, no preview before a capture | pass | not run | not run | 2026-12-14 |
-| auto upload hands the result to the image pipeline | S-CAP-03 F-SCR-01 | FR-23 (D-7): a capture with Auto upload off saves nothing; with it on the result runs the default tasks (Save): `shot.png` in the screenshots folder (the real region overlay is dragged on the fixture screen) | pass | not run | not run | 2026-12-14 |
-| the upload button hands the result to the image pipeline | S-CAP-03 F-SCR-01 | FR-23 (D-7): after a capture with Auto upload off, nothing is saved until Upload is pressed; then `shot.png` is saved by the pipeline | pass | not run | not run | 2026-12-14 |
-| the options dialog saves the options and they come back after a restart | | | fail | not run | not run | 2026-12-14 |
+| the scrolling job opens the window with capture and options | S-CAP-03 F-SCR-01 | window drawn with Capture, no preview before a capture | pass | not run | not run | 2026-12-16 |
+| auto upload hands the result to the image pipeline | S-CAP-03 F-SCR-01 | FR-23 (D-7): a capture with Auto upload off saves nothing; with it on the result runs the default tasks (Save): `shot.png` in the screenshots folder (the real region overlay is dragged on the fixture screen) | pass | not run | not run | 2026-12-16 |
+| the upload button hands the result to the image pipeline | S-CAP-03 F-SCR-01 | FR-23 (D-7): after a capture with Auto upload off, nothing is saved until Upload is pressed; then `shot.png` is saved by the pipeline | pass | not run | not run | 2026-12-16 |
+| the options dialog saves the options and they come back after a restart | | | fail | not run | not run | 2026-12-16 |
+| the scripted page is stitched taller than the region | UI-F-3-03 | `SHAREX_E2E_FAKE_SCROLL=1`: a capture of the 200 × 130 region ends with a picture 200 wide, taller than 130 and at most 240 (the scripted page), not the region's own size | pass | not run | not run | 2026-12-16 |
 
 ## recording-bar  (Rust: apps/desktop/tests/e2e/recording_bar.rs · card R8-09 · $TS: apps/desktop/e2e/recording.test.ts)
 - 7 cases pass, macOS, 2026-12-13 (R-21): `caffeinate -d cargo xtask e2e --suite recording_bar` = `7 passed; 0 failed; finished in 20.01s` (fake FFmpeg, unlocked screen). The 2 new cases fire the `ExitShareX` job during a recording: the abort question shows on the bar; No keeps the recording and the app, Yes aborts the recording, leaves no file, and the app still answers (it does not exit in that call). The tray's Exit row calls the same `request_exit`, but no E2E picks that row during a recording.
@@ -2343,12 +2344,14 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 | the browser controls provider location refresh upload drop and the row context menu work on the sftp account | S-DEST-07 F-T-31 | `$TS` cov-b-remote-storage.test.ts:35 on a real SFTP server (own app): the provider combo shows "SFTP: Mock SFTP" with one option and the location shows the account's folder; re-choosing lists `keep.txt` again; Refresh shows a file added on the server; the Upload prompt (a local path, no file chooser) sends `from-chooser.txt` and `via-input.txt` with their content; a dropped file lands on the server and no overlay stays; the row menu offers download, upload, create, rename, delete, view, openurl and copyurl once each, Download enabled and View disabled for a file that is not an image; a click elsewhere closes it. NOT VERIFIED: the drop overlay while files hover (the control channel only drops). | pass | not run | not run | 2026-12-14 |
 | the browser opened again after an account is added lists the account | S-DEST-07 F-T-31 | Rust-only case found while porting cov-b: the browser opened with no account ("No remote storage account is configured."), closed, an SFTP account added, opened again: it lists the account's `keep.txt`. | pass | not run | not run | 2026-12-14 |
 
-## update-feed  (Rust: apps/desktop/tests/e2e/update_feed.rs · plan v6 ui-parity F-3 · $TS: apps/desktop/e2e/cov-d-update.test.ts, update-flow.test.ts; only the scripted feed and the opening of the window, not the download or the clock)
+## update-feed  (Rust: apps/desktop/tests/e2e/update_feed.rs · plan v6 ui-parity F-3 · $TS: apps/desktop/e2e/cov-d-update.test.ts, update-flow.test.ts; the scripted feed, the opening of the window and the manual clock, not the download)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
 | a scripted feed opens the update window with its version | S-COM-08, UI-F-3-01 | `SHAREX_E2E_FAKE_UPDATE={"latestVersion":"77.1.0"}` then `update.check`: the `update-message` window shows 77.1.0 | pass | not run | not run | 2026-12-16 |
 | without the switch a check opens no update window | S-COM-08, UI-F-3-02 | a build with no feed repository: `update.check` opens no window | pass | not run | not run | 2026-12-16 |
+| moving the clock without the switch is an explicit error | UI-F-3-07 | without `SHAREX_E2E_FAKE_CLOCK` the call `platform.fake.clock.advance` answers `unsupported…` | pass | not run | not run | 2026-12-16 |
+| the manual clock brings the first automatic check only when moved | UI-F-3-06 | `SHAREX_E2E_FAKE_CLOCK=1`: no update window after 3 s of real time or 59 s of manual time; at 60 s it opens with the scripted version | pass | not run | not run | 2026-12-16 |
 
 ## integration-page  (Rust: apps/desktop/tests/e2e/integration_page.rs · plan v6 ui-parity F-9 · $TS: packages/ui-dom/src/settings/application/integrations-editor.tsx; runs on macOS with its own `HOME` so the manifest goes to a test folder)
 

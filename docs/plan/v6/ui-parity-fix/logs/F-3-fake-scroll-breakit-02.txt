@@ -1,0 +1,9 @@
+== break: the scripted page is never scrolled
+thread 'the_scripted_page_is_stitched_taller_than_the_region' (2852028) panicked at apps/desktop/tests/e2e/scrolling.rs:246:13:
+height 130
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+--
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 2.25s
+
+error: test failed, to rerun pass `-p sharex-desktop --test scrolling`

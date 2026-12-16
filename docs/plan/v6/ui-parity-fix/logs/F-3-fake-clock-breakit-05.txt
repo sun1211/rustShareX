@@ -1,0 +1,7 @@
+== break: the shell ignores the manual clock
+thread 'the_manual_clock_brings_the_first_automatic_check_only_when_moved' (2892629) panicked at apps/desktop/tests/e2e/update_feed.rs:99:23:
+the update window opens: "Timed out waiting for the update window"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 25.72s
+

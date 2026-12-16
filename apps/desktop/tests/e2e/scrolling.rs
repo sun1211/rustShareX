@@ -18,6 +18,9 @@ static APP: FileSession = OnceLock::new();
 /// The app with the fixture screen (its own session: the plain app has the real screen).
 static APP_ON_SCREEN: FileSession = OnceLock::new();
 
+/// The app with the fixture screen and the scripted page (`SHAREX_E2E_FAKE_SCROLL=1`).
+static APP_SCRIPTED: FileSession = OnceLock::new();
+
 /// The same app for the Upload button, in a session of its own: Auto upload is off there, as on a fresh install.
 static APP_BUTTON: FileSession = OnceLock::new();
 
@@ -196,6 +199,51 @@ fn the_upload_button_hands_the_result_to_the_image_pipeline() {
                 Some("shot.png"),
                 "{saved:?}"
             );
+            Ok(())
+        },
+    )
+    .unwrap();
+}
+
+/// The app with the one-display fixture and `SHAREX_E2E_FAKE_SCROLL=1`: the scrolled window is the scripted tall page.
+fn options_on_scripted_page() -> SessionOptions {
+    let mut options = options_on_fixture_screen();
+    options
+        .env
+        .push(("SHAREX_E2E_FAKE_SCROLL".to_owned(), "1".to_owned()));
+    options
+}
+
+/// The size the window reports for the finished capture, e.g. `(200, 240)`.
+fn reported_size(s: &mut Session) -> Option<(u32, u32)> {
+    let size = node(s, "sc-size")?;
+    // A text node carries its words as the label or as the value
+    let text = size["label"].as_str().or(size["value"].as_str())?.to_owned();
+    let (width, height) = text.split_once('×')?;
+    Some((width.trim().parse().ok()?, height.trim().parse().ok()?))
+}
+
+/// Covers: [UI-F-3-03] `SHAREX_E2E_FAKE_SCROLL=1` scrolls the scripted 240 px page under the region: the capture ends with a picture
+/// taller than the 130 px region (a static screen would end with the region's own size) and no taller than the page
+#[test]
+fn the_scripted_page_is_stitched_taller_than_the_region() {
+    run_test(
+        &APP_SCRIPTED,
+        &options_on_scripted_page(),
+        "scrolling",
+        "scripted page",
+        |s| {
+            when_idle(&mut s.client)?;
+            // 1. The job opens the window and starts the capture; the region (20,20)-(220,150) is 200 x 130
+            trigger_job(&mut s.client, "jobs.run", json!({ "job": "ScrollingCapture" }))?;
+            wait_for(Duration::from_secs(20), "the window", || node(s, "sc-capture"))?;
+            pick_region(s)?;
+            // 2. The run ended with a result: the preview and its size are drawn
+            wait_for(Duration::from_secs(20), "the preview", || node(s, "sc-preview"))?;
+            let (width, height) = wait_for(Duration::from_secs(20), "the size", || reported_size(s))?;
+            // 3. As wide as the region, taller than it, within the page (the sticky footer rows repeat)
+            assert_eq!(width, 200, "width {width}");
+            assert!(height > 130 && height <= 240, "height {height}");
             Ok(())
         },
     )

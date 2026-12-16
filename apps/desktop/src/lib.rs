@@ -214,6 +214,10 @@ pub fn run(args: &[String]) -> i32 {
             hotkeys: sx_platform::fake::FakeGlobalHotkeys::new(),
             dialogs: sx_platform::fake::ScriptedDialogs::new(),
             printer: sx_platform::fake::RecordingPrinter::new(),
+            // `SHAREX_E2E_FAKE_CLOCK=1` replaces the shell's clock by one a test moves
+            clock: e2e_fakes::E2eFakes::from_env(&env)
+                .fake_clock
+                .then(sx_kernel::scheduler::FakeClock::new),
         };
         platform.clipboard = Arc::new(fakes.clipboard.clone());
         platform.launcher = Arc::new(fakes.launcher.clone());
@@ -459,7 +463,11 @@ fn show(
         native,
         Box::new(move |cc| {
             let ctx = cc.egui_ctx.clone();
-            let mut shell = Shell::new(&ctx, dispatcher, Arc::new(SystemClock::new()))?;
+            #[cfg(feature = "e2e")]
+            let clock = e2e::shell_clock();
+            #[cfg(not(feature = "e2e"))]
+            let clock: Arc<dyn sx_kernel::scheduler::Clock> = Arc::new(SystemClock::new());
+            let mut shell = Shell::new(&ctx, dispatcher, clock)?;
             // Presses of the OS hotkeys reach the kernel as `hotkeys.press`, stamped with the clock
             install_hotkey_sink(&mut shell, &hotkeys);
             // File events of the watched folders reach the kernel the same way
@@ -564,6 +572,12 @@ fn show(
                 Arc::clone(recorder.services()),
                 Arc::clone(&scrolling),
                 editor_uploads.clone(),
+                // The e2e build scrolls a scripted page when `SHAREX_E2E_FAKE_SCROLL` is `1` or `true`
+                #[cfg(feature = "e2e")]
+                e2e_fakes::E2eFakes::from_env(&|key| std::env::var(key).ok())
+                    .fake_scroll
+                    .filter(|value| matches!(value.as_str(), "1" | "true"))
+                    .map(|_| Arc::new(e2e_fakes::ScrollPage::new())),
             );
             auto_capture_host::install_auto_capture(
                 &mut shell,

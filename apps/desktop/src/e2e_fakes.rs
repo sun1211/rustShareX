@@ -164,6 +164,77 @@ pub fn scripted_update(json: &str, current: &str) -> ScriptedUpdate {
     }
 }
 
+/// The height of the whole page the scripted viewport scrolls over (`$TS` `FAKE_PAGE_HEIGHT`).
+#[cfg(feature = "e2e")]
+const SCROLL_PAGE_HEIGHT: u32 = 240;
+/// Rows at the bottom of the viewport that never move, a sticky footer (`$TS` `FAKE_FOOTER_ROWS`).
+#[cfg(feature = "e2e")]
+const SCROLL_FOOTER_ROWS: u32 = 6;
+/// Pixels one unit of the scroll amount moves the page, whatever the method (`$TS` `PIXELS_PER_UNIT`).
+#[cfg(feature = "e2e")]
+const SCROLL_PIXELS_PER_UNIT: u32 = 15;
+
+/// The stand-in for a scrollable window of `SHAREX_E2E_FAKE_SCROLL=1` (`$TS` `fake-scroll.ts`): a tall picture with a sticky footer that the
+/// fake input scrolls, so the scrolling capture can stitch a page without the OS permission or a real window.
+#[cfg(feature = "e2e")]
+#[derive(Debug, Default)]
+pub struct ScrollPage {
+    /// How far the page is scrolled, in rows.
+    offset: std::sync::atomic::AtomicU32,
+}
+
+#[cfg(feature = "e2e")]
+impl ScrollPage {
+    /// A page at its top.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Scrolls the page down by `amount` units.
+    pub fn scroll(&self, amount: u32) {
+        self.offset.fetch_add(
+            amount.saturating_mul(SCROLL_PIXELS_PER_UNIT),
+            std::sync::atomic::Ordering::SeqCst,
+        );
+    }
+
+    /// Scrolls back to the top.
+    pub fn to_top(&self) {
+        self.offset.store(0, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// The viewport of `width` x `height` at the current scroll position.
+    pub fn grab(&self, width: u32, height: u32) -> Result<sx_raster::RgbaImage, String> {
+        // The page ends where the last viewport fits: scrolling further shows the same picture again
+        let last = SCROLL_PAGE_HEIGHT.saturating_sub(height);
+        let offset = self.offset.load(std::sync::atomic::Ordering::SeqCst).min(last);
+        self.offset.store(offset, std::sync::atomic::Ordering::SeqCst);
+        let mut data = Vec::with_capacity(width as usize * height as usize * 4);
+        // One row at a time, top to bottom
+        for y in 0..height {
+            // The footer rows are painted in the viewport itself, the rest comes from the page
+            let is_footer = y + SCROLL_FOOTER_ROWS >= height;
+            // Every pixel of the row
+            for x in 0..width {
+                // Every page row differs, so the stitcher can find the overlap
+                let row = offset + y;
+                // The footer is one flat colour, a page row has its own
+                let [r, g, b] = if is_footer {
+                    [200, 30, 30]
+                } else {
+                    [
+                        (row.wrapping_mul(37).wrapping_add(x) & 255) as u8,
+                        (row.wrapping_mul(91).wrapping_add(13) & 255) as u8,
+                        (row.wrapping_mul(row).wrapping_shr(2) & 255) as u8,
+                    ]
+                };
+                data.extend_from_slice(&[r, g, b, 255]);
+            }
+        }
+        sx_raster::RgbaImage::new(width, height, data).map_err(|e| e.to_string())
+    }
+}
+
 /// The fake window list of `SHAREX_E2E_FAKE_WINDOWS` (`{"windows":[{id,title,processName,bounds,parentId?}],"active":id,"refuseWindowSettings":bool?}`) as an
 /// inspector, so a test knows which rectangles the region overlay snaps to.
 #[cfg(feature = "e2e")]
@@ -284,6 +355,32 @@ mod tests {
             Some("101".to_owned())
         );
         assert!(scripted_windows("not json").is_err());
+    }
+
+    /// Covers: [UI-F-3-05] the scripted page shows the next rows after a scroll, keeps its footer in place and stops at its end (`$TS`
+    /// `fake-scroll.ts`: 240 rows, 6 footer rows, 15 px per unit)
+    #[cfg(feature = "e2e")]
+    #[test]
+    fn the_scripted_page_scrolls_keeps_its_footer_and_stops_at_its_end() {
+        let page = ScrollPage::new();
+        let row =
+            |image: &sx_raster::RgbaImage, y: usize| image.data()[y * 4 * 20..(y * 4 * 20) + 4 * 20].to_vec();
+        let top = page.grab(20, 60).unwrap();
+        // Two units move the page 30 rows: row 30 of the top view is now row 0
+        page.scroll(2);
+        let moved = page.grab(20, 60).unwrap();
+        assert_eq!(row(&top, 30), row(&moved, 0));
+        assert_ne!(row(&top, 0), row(&moved, 0));
+        // The six footer rows are the same colour in both views
+        assert_eq!(row(&top, 59), row(&moved, 59));
+        assert_eq!(&row(&top, 59)[..4], &[200, 30, 30, 255]);
+        // Scrolling past the end shows the last view again, and `to_top` goes back
+        page.scroll(100);
+        let end = page.grab(20, 60).unwrap();
+        page.scroll(100);
+        assert_eq!(end.data(), page.grab(20, 60).unwrap().data());
+        page.to_top();
+        assert_eq!(top.data(), page.grab(20, 60).unwrap().data());
     }
 
     /// Covers: [UI-F-3-04] the scripted update feed reads the three answers and the defaults (`$TS` `parseFakeUpdate`)

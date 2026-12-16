@@ -1,0 +1,4 @@
+     Running tests/e2e/update_feed.rs (target/e2e/build/sharex-desktop/f1aef6384b397dc3/out/update_feed-f1aef6384b397dc3)
+xtask e2e: 1 suite(s), 4 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+xtask e2e: 1 suite(s), 5 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+xtask e2e: failing suite(s): scrolling

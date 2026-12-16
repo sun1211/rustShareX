@@ -1,0 +1,7 @@
+test a_scripted_feed_opens_the_update_window_with_its_version ... ok
+test moving_the_clock_without_the_switch_is_an_explicit_error ... ok
+test the_manual_clock_brings_the_first_automatic_check_only_when_moved ... ok
+test without_the_switch_a_check_opens_no_update_window ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.45s
+

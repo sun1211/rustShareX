@@ -145,10 +145,21 @@ pub struct Fakes {
     pub dialogs: sx_platform::fake::ScriptedDialogs,
     /// The printer: the jobs it was given.
     pub printer: sx_platform::fake::RecordingPrinter,
+    /// The shell's clock when `SHAREX_E2E_FAKE_CLOCK` is on: it moves only by `platform.fake.clock.advance`.
+    pub clock: Option<sx_kernel::scheduler::FakeClock>,
 }
 
 /// The fakes of this process, set once before the platform is composed.
 static FAKES: OnceLock<Fakes> = OnceLock::new();
+
+/// The clock the shell runs on: the manual one of `SHAREX_E2E_FAKE_CLOCK`, or the real one.
+pub fn shell_clock() -> Arc<dyn sx_kernel::scheduler::Clock> {
+    // A registered manual clock replaces the real one
+    match FAKES.get().and_then(|fakes| fakes.clock.clone()) {
+        Some(clock) => Arc::new(clock),
+        None => Arc::new(sx_kernel::scheduler::SystemClock::new()),
+    }
+}
 
 /// Registers the fakes for the control channel.
 pub fn register_fakes(fakes: Fakes) {
@@ -827,6 +838,20 @@ fn fakes_extension(fakes: Fakes, queue: Arc<EngineQueue>) -> Extension {
                 })
                 .collect(),
         ))),
+        // `{ms}` moves the manual clock; the timers that fell due fire on the frame this call waits for
+        "platform.fake.clock.advance" => {
+            // Without the switch there is no manual clock to move
+            let Some(clock) = &fakes.clock else {
+                return Some(Err(
+                    "unsupported: `platform.fake.clock.advance` needs SHAREX_E2E_FAKE_CLOCK=1".to_owned(),
+                ));
+            };
+            let ms = params["ms"].as_u64().unwrap_or(0);
+            clock.advance(std::time::Duration::from_millis(ms));
+            // A frame ran when the answer came back: the due timers were moved into the inbox
+            let _ = queue.busy();
+            Some(Ok(json!({ "advancedMs": ms })))
+        }
         // The accelerators registered with the OS, as spelled by the registering feature
         "platform.fake.hotkeys.list" => Some(Ok(json!(fakes.hotkeys.accelerators()))),
         // A press of the registered accelerator `params.accelerator`; `pressed` is false when none matches

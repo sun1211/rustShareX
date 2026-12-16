@@ -1,0 +1,17 @@
+test auto_upload_hands_the_result_to_the_image_pipeline ... ok
+test the_options_dialog_saves_the_options_and_they_come_back_after_a_restart ... FAILED
+test the_scripted_page_is_stitched_taller_than_the_region ... ok
+test the_scrolling_job_opens_the_window_with_capture_and_options ... ok
+test the_upload_button_hands_the_result_to_the_image_pipeline ... ok
+
+failures:
+
+--
+thread 'the_options_dialog_saves_the_options_and_they_come_back_after_a_restart' (2867890) panicked at apps/desktop/tests/e2e/scrolling.rs:313:6:
+called `Result::unwrap()` on an `Err` value: "Timed out waiting for the options in the saved settings; saved options Err(Error(\"EOF while parsing a value\", line: 1, column: 0)); log \"\""
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+--
+test result: FAILED. 4 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 33.02s
+
+error: test failed, to rerun pass `-p sharex-desktop --test scrolling`

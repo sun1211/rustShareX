@@ -5,6 +5,8 @@
 //! region comes from the shared region overlay, frames from the screen capturer, scrolling from the input
 //! synthesizer. Real scrolling needs the macOS Screen Recording and Accessibility permissions (NOT-VERIFIED).
 
+#[cfg(feature = "e2e")]
+use crate::e2e_fakes::ScrollPage;
 use crate::editor_host::{EditorUploads, RunTasks};
 use crate::logging::Logger;
 use std::sync::{Arc, Mutex, PoisonError, Weak};
@@ -35,6 +37,9 @@ struct PlatformHost {
     uploads: EditorUploads,
     region: Option<FrameBounds>,
     started: std::time::Instant,
+    /// The e2e build's scripted page: when set it is the scrolled window (`SHAREX_E2E_FAKE_SCROLL`).
+    #[cfg(feature = "e2e")]
+    page: Option<Arc<ScrollPage>>,
 }
 
 impl PlatformHost {
@@ -75,6 +80,12 @@ impl ScrollingHost for PlatformHost {
     }
 
     fn grab(&mut self, rect: FrameBounds) -> Result<RgbaImage, HostError> {
+        #[cfg(feature = "e2e")]
+        // The scripted page answers with its own viewport instead of the screen
+        if let Some(page) = &self.page {
+            // The page's picture ends the function
+            return page.grab(rect.width, rect.height).map_err(HostError::new);
+        }
         let request = DisplayCaptureRequest {
             display_ids: None,
             include_cursor: false,
@@ -139,10 +150,24 @@ impl ScrollingHost for PlatformHost {
     }
 
     fn scroll_to_top(&mut self, _window: &()) -> Result<(), HostError> {
+        #[cfg(feature = "e2e")]
+        // The scripted page goes back to its top without a key press
+        if let Some(page) = &self.page {
+            page.to_top();
+            // No key was pressed
+            return Ok(());
+        }
         self.input.key("Home").map_err(|e| HostError::new(e.to_string()))
     }
 
     fn scroll(&mut self, _window: &(), method: ScrollMethod, amount: u32) -> Result<(), HostError> {
+        #[cfg(feature = "e2e")]
+        // The scripted page moves by the amount whatever the method
+        if let Some(page) = &self.page {
+            page.scroll(amount);
+            // No input was synthesized
+            return Ok(());
+        }
         let at = self.centre();
         let lines = amount as i32;
         // Each method has its own input
@@ -178,6 +203,9 @@ struct DesktopScrolling {
     last: Mutex<Option<Arc<Vec<u8>>>>,
     last_image: Mutex<Option<RgbaImage>>,
     me: Mutex<Weak<DesktopScrolling>>,
+    /// The e2e build's scripted page, handed to every capture run.
+    #[cfg(feature = "e2e")]
+    page: Option<Arc<ScrollPage>>,
 }
 
 impl DesktopScrolling {
@@ -201,6 +229,8 @@ fn run_capture(me: Arc<DesktopScrolling>, mut service: ScrollingCapture, hub: Ar
         uploads: me.uploads.clone(),
         region: None,
         started: std::time::Instant::now(),
+        #[cfg(feature = "e2e")]
+        page: me.page.clone(),
     };
     let events = Arc::clone(&hub);
     service.start(&mut host, &mut |event: &ScrollingEvent| events.apply(event));
@@ -293,6 +323,7 @@ pub fn install_scrolling_window(
     screens: Arc<dyn ScreenServices>,
     signal: Arc<ScrollingSignal>,
     uploads: EditorUploads,
+    #[cfg(feature = "e2e")] page: Option<Arc<ScrollPage>>,
 ) -> Arc<ScrollingHub> {
     // A rejected catalog only costs the texts
     if let Err(error) = shell.i18n_mut().add_resource("en", "scrolling", SCROLLING_EN) {
@@ -313,6 +344,8 @@ pub fn install_scrolling_window(
         last: Mutex::new(None),
         last_image: Mutex::new(None),
         me: Mutex::new(me.clone()),
+        #[cfg(feature = "e2e")]
+        page,
     });
     let hub = ScrollingHub::new(backend.clone(), ScrollingOptions::default());
     *backend.hub.lock().unwrap_or_else(PoisonError::into_inner) = Arc::downgrade(&hub);

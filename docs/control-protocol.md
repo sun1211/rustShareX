@@ -69,12 +69,18 @@ the shell launcher and the sound player:
 | `platform.fake.sound.log` | `{}` | `["builtin:<name>"\|"file:<path>"]` |
 | `platform.fake.hotkeys.list` | `{}` | `["Control+Shift+K", …]` the registered accelerators, as registered |
 | `platform.fake.hotkeys.press` | `{accelerator}` | `{pressed}` presses the registered accelerator (false when none matches) |
+| `platform.fake.clock.advance` | `{ms}` | `{advancedMs}` moves the manual clock of `SHAREX_E2E_FAKE_CLOCK=1` (it replaces the shell's clock, so timers such as the update check 60 s after the start fire when it passes them); without the switch it replies `unsupported: …` |
 | `app.windowshot` | `{viewport, path?}` | `{width, height, scale, outer, png}`: the picture of a secondary window (the main window uses `ui.screenshot`); `scale` is the window's pixels per point; `outer` is `[x, y, width, height]`, the whole window (title bar included) on the screen in points |
 | `app.reset` | `{}` | `"reset"`; clears the three recorders |
 | `app.panic` | `{message?}` | `"queued"`: panics on a new thread named `e2e-panic` (the app keeps running). The panic hook (owner decision D9) logs the redacted text and opens the error window (S-COM-04: Continue / Quit / Open log file); a test uses it to reach that window the way a bug would |
 | `prompts.select` | `{title, message?, options: [{id, label}]}` | `{id}`: opens the select dialog (S-COM-05) as a product prompt would; test hook, nothing in the product asks it yet |
 | `prompts.error` | `{message, details?, unhandled?, can_send_bug_report?, has_log_file?}` | `{id}`: opens the error window (S-COM-04); test hook |
 | `prompts.result` | `{id}` of one of the two above | `{done, answer}`: `answer` is `{selected: <option id or null>}` for a select and `{action: "Continue"\|"Quit"\|"Ok"\|"OpenLog"\|"SendBugReport"}` for an error window, null until answered |
+
+Environment switches read by the e2e build (`apps/desktop/src/e2e_fakes.rs`), besides those above: `SHAREX_E2E_FAKE_UPDATE` (the scripted
+update feed as JSON `{check?, latestVersion?, isPreRelease?}`), `SHAREX_E2E_FAKE_CLOCK=1` (see `platform.fake.clock.advance`) and
+`SHAREX_E2E_FAKE_SCROLL=1` (the scrolling capture scrolls a scripted 240 px page with a 6 px sticky footer, 15 px per scroll unit, in place of
+the real window; the region is still picked on the overlay, as in `$TS` `fake-scroll.ts`).
 
 Other `platform.fake.*` methods are not built yet and reply `error: "unsupported: …"`, never a silent success; they
 need the fakes behind the `SHAREX_E2E_*` switches, which the cards that own them add (`apps/desktop/src/e2e_fakes.rs`).
