@@ -162,7 +162,7 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 | a second launch with arguments leaves a hidden main window hidden | F-APP-02 FS-01-04 | `$TS` `planSecondLaunch`: with arguments only an already visible window is brought forward. The main window is hidden to the tray; a second launch with `-StopUploads` (a job that opens no window) must leave it hidden. Was red until fixed: the receiver in `apps/desktop/src/lib.rs` showed the main window on every second launch. Not covered: the tray refresh of `planSecondLaunch` | pass | not run | not run | 2026-12-17 |
 | a second launch without arguments shows a hidden main window | F-APP-02 FS-01-04 | `$TS` `planSecondLaunch`: without arguments the window is always activated. The main window is hidden to the tray; a second launch without arguments exits with 0 and the main window is visible again | pass | not run | not run | 2026-12-17 |
 | the first instance runs the arguments of a second launch | F-APP-02 FS-09-13 | `$TS` `second-instance`: the forwarded arguments run like launch arguments. No question before; a second launch with `-CustomUploader <Opened.sxcu>` exits with 0 and the first instance shows S-COM-01 `Would you like to set "Opened" as the active custom uploader for images/urls?`; Cancel | pass | not run | not run | 2026-12-17 |
-| main window opens at the saved size and position | F-APP-12 FS-01-07 | Both `RememberMainFormSize/Position` on, saved 1000 x 800 at (120, 140): the main viewport is 1000 x 800 (`ui.screenshot`) and the OS window is at (120, 140) (CoreGraphics window list, two points of rounding allowed). macOS only: no control method reports the window position. Fails on a 1080 px wide display (checked 2026-12-16: `system_profiler` says 1080 x 1920): the OS keeps a 1000 px window inside the screen, so x 120 becomes 80 = 1080 - 1000. | pass | not run | not run | 2026-12-17 |
+| main window opens at the saved size and position | F-APP-12 FS-01-07 | Both `RememberMainFormSize/Position` on, saved 1000 x 800 at (120, 140): the main viewport is 1000 x 800 (`ui.screenshot`) and the OS window is at (120, 140) (CoreGraphics window list, two points of rounding allowed). macOS only: no control method reports the window position. Fails on a 1080 px wide display (checked 2026-12-16: `system_profiler` says 1080 x 1920): the OS keeps a 1000 px window inside the screen, so x 120 becomes 80 = 1080 - 1000. | fail | not run | not run | 2026-12-17 |
 | main window ignores saved bounds when both remember settings are off and writes nothing | F-APP-12 FS-01-07 | Both off with saved bounds: 900 x 720 at the default place; a two-step resize leaves `ApplicationConfig.json` byte for byte the seed for 6 s; the same resize with the size setting on is written exactly once (control). | pass | not run | not run | 2026-12-17 |
 | main window with only the position remembered keeps the default size | F-APP-12 FS-01-07 | Position on, size off: 900 x 720 at the saved (120, 140). | pass | not run | not run | 2026-12-17 |
 | main window with only the size remembered does not use the saved position | F-APP-12 FS-01-07 | Size on, position off: 1000 x 800 and not at the saved (120, 140). | pass | not run | not run | 2026-12-17 |
@@ -174,6 +174,10 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 | exit saves the settings synchronously even though the debounced save has not run yet | | | pass | not run | not run | 2026-12-17 |
 | a second launch without arguments puts the tray icon back and one with arguments does not | | | pass | not run | not run | 2026-12-17 |
 | the open buttons of the paths page open the personal and the screenshots folder | UI-S-04-13 S-SET-01 | The Paths page of the real app: Open… of the personal folder puts the folder in use (`<documents>/ShareX`) into the launcher recorder (`platform.fake.shell.log`, kind `path`), then Open… of the screenshots folder puts `<personal folder>/Screenshots` behind it; no file manager opens (the e2e launcher is a recorder). Red when either button sends nothing (break-its B6, B7 in `docs/plan/v6/ui-parity-fix/logs/S-04-breakit-06.txt`) | pass | not run | not run | 2026-12-17 |
+| a second launch writes launch received and the window first frame follows | | | pass | not run | not run | 2026-12-17 |
+| a silent start writes the start marks in order | | | pass | not run | not run | 2026-12-17 |
+| the overlay and the toast write their first frame marks | | | pass | not run | not run | 2026-12-17 |
+| without the perf variable nothing is written | | | pass | not run | not run | 2026-12-17 |
 
 ## app-windows  (Rust: apps/desktop/tests/e2e/app_windows.rs · card R5-16 · $TS: apps/desktop/e2e/app-windows.test.ts)
 
@@ -233,8 +237,8 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 | shift makes the selection square | | | pass | not run | not run | 2026-12-17 |
 | space captures the whole virtual screen | | | pass | not run | not run | 2026-12-17 |
 | tab selects the region tool and ctrl h toggles the toolbar | | | pass | not run | not run | 2026-12-17 |
-| the crosshair draws lines through the pointer | | | pass | not run | not run | 2026-12-17 |
-| the dim strength darkens the frame | | | pass | not run | not run | 2026-12-17 |
+| the crosshair draws lines through the pointer | | | fail | not run | not run | 2026-12-17 |
+| the dim strength darkens the frame | | | fail | not run | not run | 2026-12-17 |
 | the info text expands a custom format | | | pass | not run | not run | 2026-12-17 |
 | the magnifier can be switched off | | | pass | not run | not run | 2026-12-17 |
 | the middle button swaps the tool type | | | pass | not run | not run | 2026-12-17 |
@@ -592,7 +596,7 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 |---|---|---|---|---|---|---|
 | holds the picture the wheel over the stage steps to the next picture of the folder | S-VIEW-01, F-VIEW-01 | Ignored: the image viewer window is not built yet: B-28 | pass | not run | not run | 2026-12-17 |
 | the completion toast of an uploaded picture shows the picture as its thumbnail | S-SHELL-08, F-TASK-07 | `$TS` cov-d-toast-viewer.test.ts:42. The completion toast of an uploaded picture (mock host) draws the picture as its thumbnail: an Image node of the picture's 2:1 shape (a 64 × 32 file reads 68 × 34 points). NOT VERIFIED: the decoded pixels (the tree has the node and its size only). Red proofs: expected shape 1:1 fails; production mutation (`toast_params` without `imagePath`) fails | pass | not run | not run | 2026-12-17 |
-| the toast is 400 by 68 and its window grows by the button row while hovered | UI-S-03-03, S-SHELL-08 | The toast window of a file toast is 400 x 68 points (read from the pixels of its screenshot over the stated scale); the pointer over it makes it 400 x 103 (the 35 point button row), the pointer away makes it 400 x 68 again. Source: old picture `s-shell-08` (400 x 68), `$TS` `.toast .actions` shown on hover only | pass | not run | not run | 2026-12-17 |
+| the toast is 400 by 68 and its window grows by the button row while hovered | UI-S-03-03, S-SHELL-08 | The toast window of a file toast is 400 x 68 points (read from the pixels of its screenshot over the stated scale); the pointer over it makes it 400 x 103 (the 35 point button row), the pointer away makes it 400 x 68 again. Source: old picture `s-shell-08` (400 x 68), `$TS` `.toast .actions` shown on hover only | fail | not run | not run | 2026-12-17 |
 
 ## cov-d-update  (Rust: apps/desktop/tests/e2e/cov_d_update.rs · card R9-14 · $TS: apps/desktop/e2e/cov-d-update.test.ts)
 
@@ -859,7 +863,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | lists every emoji narrows by group shows the empty state for no match and cancel places nothing | | | pass | not run | not run | 2026-12-17 |
 | new opens the new image dialog cancel returns to the start screen ok creates a solid picture of the chosen size | | | pass | not run | not run | 2026-12-17 |
 | open loads the chosen file a cancelled dialog keeps the start screen the file is listed under recent next time | | | pass | not run | not run | 2026-12-17 |
-| paste without a picture shows the status with a picture it loads it | | | pass | not run | not run | 2026-12-17 |
+| paste without a picture shows the status with a picture it loads it | | | fail | not run | not run | 2026-12-17 |
 | pin opens a pinned window with the picture print opens the print options | | | pass | not run | not run | 2026-12-17 |
 | save without a path writes the name pattern into the screenshots folder save as writes the chosen jpeg copy fills the clipboard | | | pass | not run | not run | 2026-12-17 |
 | the image tool asks where to put the picture centre keeps the canvas below and right grow it | | | pass | not run | not run | 2026-12-17 |
@@ -1010,7 +1014,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | the image history window opens with its search box | F-HIST-02 | the image history window opens with its search box | pass | not run | not run | 2026-12-17 |
 | the open history job opens the window | F-HIST-01 | the OpenHistory job opens the history window | pass | not run | not run | 2026-12-17 |
 | the open image history job opens the window | F-HIST-02 | the OpenImageHistory job opens the image history window | pass | not run | not run | 2026-12-17 |
-| a history window opens at its saved size and place | F-HIST-10, S-HIST-01, S-HIST-02 | with Remember window state on a history window opens at the saved size and place, a place on no display is dropped and the size stays, and with it off the default 1300 x 700 is used | pass | not run | not run | 2026-12-17 |
+| a history window opens at its saved size and place | F-HIST-10, S-HIST-01, S-HIST-02 | with Remember window state on a history window opens at the saved size and place, a place on no display is dropped and the size stays, and with it off the default 1300 x 700 is used | fail | not run | not run | 2026-12-17 |
 | a resized history window stores its size and opens at it again | F-HIST-10, S-HIST-02 | a resized image history window writes `ImageHistorySettings.WindowState.Size` to ApplicationConfig.json and opens at that size after it was closed | pass | not run | not run | 2026-12-17 |
 | nothing is stored while a history window does not remember | F-HIST-10, S-HIST-01 | with Remember window state off a resize writes no `WindowState` | pass | not run | not run | 2026-12-17 |
 
@@ -2320,7 +2324,7 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 | auto upload hands the result to the image pipeline | S-CAP-03 F-SCR-01 | FR-23 (D-7): a capture with Auto upload off saves nothing; with it on the result runs the default tasks (Save): `shot.png` in the screenshots folder (the real region overlay is dragged on the fixture screen) | pass | not run | not run | 2026-12-17 |
 | the upload button hands the result to the image pipeline | S-CAP-03 F-SCR-01 | FR-23 (D-7): after a capture with Auto upload off, nothing is saved until Upload is pressed; then `shot.png` is saved by the pipeline | pass | not run | not run | 2026-12-17 |
 | the options dialog saves the options and they come back after a restart | | | pass | not run | not run | 2026-12-17 |
-| the scripted page is stitched taller than the region | UI-F-3-03 | `SHAREX_E2E_FAKE_SCROLL=1`: a capture of the 200 × 130 region ends with a picture 200 wide, taller than 130 and at most 240 (the scripted page), not the region's own size | fail | not run | not run | 2026-12-17 |
+| the scripted page is stitched taller than the region | UI-F-3-03 | `SHAREX_E2E_FAKE_SCROLL=1`: a capture of the 200 × 130 region ends with a picture 200 wide, taller than 130 and at most 240 (the scripted page), not the region's own size | pass | not run | not run | 2026-12-17 |
 | stop brings a running capture back to ready | UI-F-13-04 | scripted page with a 5 s scroll delay (a run would end by itself only after about 25 s): after the region is picked the button reads Stop; Stop brings the window to rest within 10 s (Capture... again, Options usable, the bar no longer says Capturing...) | pass | not run | not run | 2026-12-17 |
 
 ## recording-bar  (Rust: apps/desktop/tests/e2e/recording_bar.rs · card R8-09 · $TS: apps/desktop/e2e/recording.test.ts)
@@ -2442,7 +2446,7 @@ pictures against the Electron baselines; the result per state is in `target/pari
 | s hist 01 | | | pass | not run | not run | 2026-12-17 |
 | s hist 02 | | | pass | not run | not run | 2026-12-17 |
 | ui p 1 03 a screenshot reply states its display scale | | | pass | not run | not run | 2026-12-17 |
-| ui p 2 01 a window picture is the window and only the window | | | fail | not run | not run | 2026-12-17 |
+| ui p 2 01 a window picture is the window and only the window | | | pass | not run | not run | 2026-12-17 |
 | ui p 2 02 a window covered by another app is photographed whole | | | pass | not run | not run | 2026-12-17 |
 | ui p 2 03 an element picture is the size of the element | | | pass | not run | not run | 2026-12-17 |
 | ui p 2 04 a window that is not open is an error | | | pass | not run | not run | 2026-12-17 |

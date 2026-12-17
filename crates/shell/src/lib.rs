@@ -101,6 +101,10 @@ pub struct Shell {
     // The parked kinds (toasts, the dialog) whose native window was last shown (the others sit hidden, parked)
     shown_parked: HashSet<ViewportKind>,
     last_copied: Option<String>,
+    // Told the kind of each window whose content was drawn for the first time since it opened (the perf marks)
+    first_frame_hook: Option<Box<dyn Fn(ViewportKind)>>,
+    // The kinds whose content has been drawn since they opened, so the hook is told once per opening
+    first_drawn: HashSet<ViewportKind>,
 }
 
 impl Shell {
@@ -145,6 +149,8 @@ impl Shell {
             windows: WindowRegistry::default(),
             shown_parked: HashSet::new(),
             last_copied: None,
+            first_frame_hook: None,
+            first_drawn: HashSet::new(),
         })
     }
 
@@ -190,6 +196,12 @@ impl Shell {
     /// Handle to ask for a quit from any thread.
     pub fn quit_intent(&self) -> QuitIntent {
         self.quit.clone()
+    }
+
+    /// Tells `hook` the kind of every window the first time its content is drawn after the window opened (the perf marks
+    /// `toast_first_frame` and the like); a window that closes and opens again is told again.
+    pub fn on_first_frame(&mut self, hook: Box<dyn Fn(ViewportKind)>) {
+        self.first_frame_hook = Some(hook);
     }
 
     /// Number of frames run so far; flat while the app is idle.
@@ -540,8 +552,12 @@ impl Shell {
             i18n,
             intents,
             windows,
+            first_frame_hook,
+            first_drawn,
             ..
         } = self;
+        // A window that closed is told again when it opens next
+        first_drawn.retain(|kind| viewports.is_open(*kind));
         // Main and Dialog are drawn elsewhere; the rest need content to draw
         let kinds: Vec<ViewportKind> = viewports
             .visible()
@@ -557,6 +573,8 @@ impl Shell {
             let builder = get_min_size_builder(builder, kind);
             // The content may ask for a borderless or always-on-top window
             let builder = windows.configure_with_view(kind, builder, &view);
+            // Whether this pass drew the content: the pass that creates the OS window draws none
+            let drew = std::cell::Cell::new(false);
             // The window is created through `show_immediate`, which also works while the main window is hidden
             sx_ui_kit::viewport::show_immediate(
                 ctx,
@@ -570,8 +588,16 @@ impl Shell {
                         intents,
                     };
                     windows.show(kind, ui, &mut cx);
+                    drew.set(true);
                 },
             );
+            // The first drawn content of this opening is told to the hook once
+            if drew.get()
+                && first_drawn.insert(kind)
+                && let Some(hook) = first_frame_hook
+            {
+                hook(kind);
+            }
         }
     }
 

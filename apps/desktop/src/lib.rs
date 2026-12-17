@@ -23,6 +23,7 @@ pub mod image_tools_host;
 pub mod launch_router;
 pub mod logging;
 pub mod main_bounds;
+pub mod perf;
 pub mod recent_settings;
 pub mod recorder_host;
 pub mod region_source;
@@ -83,6 +84,9 @@ fn folder_policies(env: &dyn Fn(&str) -> Option<String>) -> sx_config::paths::Po
 
 /// Runs the app until it quits and returns the process exit code. `args` excludes the program name.
 pub fn run(args: &[String]) -> i32 {
+    // The perf trace starts here, so every mark is the time since the app began
+    perf::init();
+    perf::mark(perf::MAIN_ENTERED);
     let env = |key: &str| std::env::var(key).ok();
     // Step 2: the flags
     let startup = config::parse(args);
@@ -286,6 +290,7 @@ pub fn run(args: &[String]) -> i32 {
             return EXIT_FAILED;
         }
     };
+    perf::mark(perf::KERNEL_READY);
     // The screenshots folder expands `%MyDocuments%`-style variables and anchors a relative path at the application's folder
     composed.pipeline.set_folder_resolver(config::folder_resolver(
         variables,
@@ -332,7 +337,12 @@ fn install_hotkey_sink(shell: &mut Shell, hotkeys: &Arc<dyn sx_platform::input::
     let Some(runtime) = shell.dispatcher().runtime() else {
         return;
     };
-    let sink = sx_feature_hotkeys::press_sink(runtime.sender(), Arc::new(SystemClock::new()));
+    let post = sx_feature_hotkeys::press_sink(runtime.sender(), Arc::new(SystemClock::new()));
+    // The press is marked before it is posted, so the mark is the moment the OS told the app
+    let sink: sx_platform::input::HotkeySink = Box::new(move |id| {
+        perf::mark(perf::HOTKEY_PRESSED);
+        post(id);
+    });
     // A platform without global hotkeys refuses the sink; the registrations fail on their own then
     let _ = hotkeys.set_sink(sink);
 }
@@ -473,6 +483,13 @@ fn show(
             #[cfg(not(feature = "e2e"))]
             let clock: Arc<dyn sx_kernel::scheduler::Clock> = Arc::new(SystemClock::new());
             let mut shell = Shell::new(&ctx, dispatcher, clock)?;
+            // A toast window's first drawn content is the toast's first frame
+            shell.on_first_frame(Box::new(|kind| {
+                // Only the toast kinds are marked; the other windows have no mark
+                if kind.class() == sx_shell::ViewportClass::Toast {
+                    perf::mark(perf::TOAST_FIRST_FRAME);
+                }
+            }));
             // Presses of the OS hotkeys reach the kernel as `hotkeys.press`, stamped with the clock
             install_hotkey_sink(&mut shell, &hotkeys);
             // File events of the watched folders reach the kernel the same way
@@ -651,7 +668,10 @@ fn show(
             prepare_tray(&tray, &ctx, menu, &picks);
             // A missing icon leaves the window as the only way in
             let host = match TrayHost::new(&tray, tray_icon_rgba(), 32, 32) {
-                Ok(host) => Some(host),
+                Ok(host) => {
+                    perf::mark(perf::TRAY_READY);
+                    Some(host)
+                }
                 Err(error) => {
                     app_log.info(&format!("tray unavailable: {error}"));
                     None
@@ -668,6 +688,7 @@ fn show(
             let wake_ctx = ctx.clone();
             let forwarded = launches.clone();
             let _ = single.set_receiver(Box::new(move |args| {
+                perf::mark(perf::LAUNCH_RECEIVED);
                 // Decided before the arguments move into the queue
                 let activate = app::should_activate_for_second_launch(!args.is_empty(), wake.is_visible());
                 // A launch without arguments also puts the tray icon back (`planSecondLaunch`: `refreshTray`)
@@ -827,6 +848,7 @@ fn show(
             if let Some(hook) = hook {
                 app.add_frame_hook(hook);
             }
+            perf::mark(perf::UI_READY);
             Ok(Box::new(app))
         }),
     );

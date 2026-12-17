@@ -1985,3 +1985,258 @@ fn a_second_launch_without_arguments_puts_the_tray_icon_back_and_one_with_argume
     assert_eq!(first.client.call("tray.state", json!({})).unwrap()["shown"], true);
     first.close();
 }
+
+/// A file name no other test of this process uses, in the OS temp folder, with nothing in it yet.
+fn perf_file(label: &str) -> PathBuf {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let path = std::env::temp_dir().join(format!(
+        "sx-perf-{label}-{}-{}.txt",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::SeqCst)
+    ));
+    let _ = std::fs::remove_file(&path);
+    path
+}
+
+/// The launch of a perf test: the tray on, `args`, and `SHAREX_PERF_FILE` (plus `SHAREX_PERF=1` when `perf` is true).
+fn perf_options(args: &[&str], file: &Path, perf: bool) -> SessionOptions {
+    let mut env = vec![("SHAREX_PERF_FILE".to_owned(), file.to_string_lossy().into_owned())];
+    // The switch that turns the marks on; a launch without it must write nothing
+    if perf {
+        env.push(("SHAREX_PERF".to_owned(), "1".to_owned()));
+    }
+    SessionOptions {
+        args: args.iter().map(|a| (*a).to_owned()).collect(),
+        env,
+        seed: vec![(
+            "ApplicationConfig.json".to_owned(),
+            r#"{"ShowTray": true}"#.to_owned(),
+        )],
+        ..options()
+    }
+}
+
+/// The lines of the perf file, empty when the file is not there.
+fn perf_lines(file: &Path) -> Vec<String> {
+    std::fs::read_to_string(file)
+        .map(|text| text.lines().map(str::to_owned).collect())
+        .unwrap_or_default()
+}
+
+/// The index of the lines that name `mark`.
+fn mark_lines(lines: &[String], mark: &str) -> Vec<usize> {
+    lines
+        .iter()
+        .enumerate()
+        .filter(|(_, line)| line.split_whitespace().last() == Some(mark))
+        .map(|(index, _)| index)
+        .collect()
+}
+
+/// A silent start without the control channel (a start that hides its window does not settle for it), stopped and removed on
+/// drop. `perf` turns the marks on; `SHAREX_PERF_FILE` is always set.
+struct SilentLaunch {
+    child: Child,
+    folder: PathBuf,
+    file: PathBuf,
+}
+
+impl SilentLaunch {
+    fn start(label: &str, perf: bool) -> Self {
+        let file = perf_file(label);
+        let folder = file.with_extension("d");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("ApplicationConfig.json"), r#"{"ShowTray": true}"#).unwrap();
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sharex-desktop"));
+        command
+            .args(["-silent", "-multi"])
+            .env("SHAREX_PERSONAL_FOLDER", &folder)
+            .env("SHAREX_DOCUMENTS_FOLDER", folder.join("Documents"))
+            .env("SHAREX_E2E_SHELL_STUB", "1")
+            .env("SHAREX_PERF_FILE", &file)
+            // The app ends itself if this test process dies without cleaning up
+            .env("SHAREX_E2E_PARENT_PID", std::process::id().to_string())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        // The switch that turns the marks on; a launch without it must write nothing
+        if perf {
+            command.env("SHAREX_PERF", "1");
+        } else {
+            command.env_remove("SHAREX_PERF");
+        }
+        // macOS App Nap would slow an app other windows cover (see `Session::start`)
+        #[cfg(target_os = "macos")]
+        command.args(["-NSAppSleepDisabled", "YES"]);
+        Self {
+            child: command.spawn().unwrap(),
+            folder,
+            file,
+        }
+    }
+
+    /// Whether the app's own log (in the personal folder) has a line with `needle`.
+    fn log_has(&self, needle: &str) -> bool {
+        std::fs::read_dir(self.folder.join("Logs"))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|entry| std::fs::read_to_string(entry.path()).ok())
+            .any(|text| text.contains(needle))
+    }
+}
+
+impl Drop for SilentLaunch {
+    fn drop(&mut self) {
+        // The app and its folder are this test's own
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        let _ = std::fs::remove_dir_all(&self.folder);
+        let _ = std::fs::remove_file(&self.file);
+    }
+}
+
+/// Covers: [T3a][P2] a silent start writes `main_entered`, `kernel_ready` and `tray_ready` once each and in that order, and
+/// no mark line holds a path or a value (`/` or `=`)
+#[test]
+fn a_silent_start_writes_the_start_marks_in_order() {
+    let app = SilentLaunch::start("start", true);
+    // The last start mark of the three is written when the tray exists
+    let lines = wait_for(Duration::from_secs(30), "the tray_ready mark", || {
+        let lines = perf_lines(&app.file);
+        (!mark_lines(&lines, "tray_ready").is_empty()).then_some(lines)
+    })
+    .unwrap();
+    // 1. Each start mark is written exactly once
+    let at = |mark: &str| {
+        let found = mark_lines(&lines, mark);
+        assert_eq!(found.len(), 1, "`{mark}` in {lines:?}");
+        found[0]
+    };
+    let (entered, kernel, tray) = (at("main_entered"), at("kernel_ready"), at("tray_ready"));
+    // 2. In the order the start runs them
+    assert!(entered < kernel && kernel < tray, "order in {lines:?}");
+    // 3. A mark is a name and a time: no path, no title, no setting value
+    for line in &lines {
+        assert!(
+            !line.contains('/') && !line.contains('='),
+            "mark line with content: {line}"
+        );
+    }
+}
+
+/// Covers: [P2] without `SHAREX_PERF=1` nothing is measured and no file is written, even when `SHAREX_PERF_FILE` is set
+#[test]
+fn without_the_perf_variable_nothing_is_written() {
+    let app = SilentLaunch::start("off", false);
+    // The app has run its whole start when the window hid itself (the line the SilentRun test waits for)
+    wait_for(Duration::from_secs(30), "the silent start to finish", || {
+        app.log_has("main window: silent start, hidden").then_some(())
+    })
+    .unwrap();
+    // The file is still not there
+    assert!(
+        !app.file.exists(),
+        "a perf file was written without SHAREX_PERF=1: {:?}",
+        perf_lines(&app.file)
+    );
+}
+
+/// Covers: [T3c][P2] a second launch without arguments writes `launch_received` once, and the main window's first frame
+/// mark follows it (the frame that shows the window again)
+#[test]
+fn a_second_launch_writes_launch_received_and_the_window_first_frame_follows() {
+    let file = perf_file("wake");
+    let mut first = Session::start(&SessionOptions {
+        single_instance: true,
+        ..perf_options(&[], &file, true)
+    })
+    .unwrap();
+    // 1. The window is hidden to the tray; the marks so far are the start's
+    hide_main_window(&mut first);
+    let before = perf_lines(&file).len();
+    // 2. A second launch without arguments wakes the window
+    assert_eq!(second_launch(&first, &[]), Some(0), "second launch");
+    wait_for(Duration::from_secs(10), "the main window to show", || {
+        (first.client.call("window.state", json!({})).ok()?["visible"] == true).then_some(())
+    })
+    .unwrap();
+    // 3. The first frame of the shown window comes a moment after the window is reported visible
+    let lines = wait_for(
+        Duration::from_secs(10),
+        "the first frame mark after the wake",
+        || {
+            let lines = perf_lines(&file);
+            (mark_lines(&lines[before.min(lines.len())..], "main_window_first_frame").len() == 1)
+                .then_some(lines)
+        },
+    )
+    .unwrap();
+    let received = mark_lines(&lines, "launch_received");
+    assert_eq!(received.len(), 1, "`launch_received` in {lines:?}");
+    // 4. The frame mark of the wake is the one after `launch_received`
+    let frames = mark_lines(&lines, "main_window_first_frame");
+    assert!(
+        frames.iter().any(|f| *f > received[0]),
+        "no first frame after the wake: {lines:?}"
+    );
+    first.close();
+    let _ = std::fs::remove_file(&file);
+}
+
+/// Covers: [T3e][P2] a region capture writes `overlay_first_frame` when its overlay window draws, and a toast writes
+/// `toast_first_frame` when its window draws
+#[test]
+fn the_overlay_and_the_toast_write_their_first_frame_marks() {
+    let file = perf_file("windows");
+    let layout = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/display-layouts/single")
+        .canonicalize()
+        .unwrap();
+    let mut options = perf_options(&[], &file, true);
+    // One fake display: the overlay window of display 1
+    options.env.push((
+        "SHAREX_E2E_FAKE_CAPTURE".to_owned(),
+        layout.to_string_lossy().into_owned(),
+    ));
+    let mut app = Session::start(&options).unwrap();
+    when_idle(&mut app.client).unwrap();
+    // 1. Neither mark exists before the windows open
+    assert!(mark_lines(&perf_lines(&file), "overlay_first_frame").is_empty());
+    assert!(mark_lines(&perf_lines(&file), "toast_first_frame").is_empty());
+    // 2. A region capture opens the overlay; its first drawn frame is marked
+    trigger_job(
+        &mut app.client,
+        "capture.region",
+        json!({ "settings": { "UseDefaultAfterCaptureJob": false, "AfterCaptureJob": "SaveImageToFile" } }),
+    )
+    .unwrap();
+    wait_for(Duration::from_secs(15), "the overlay_first_frame mark", || {
+        (!mark_lines(&perf_lines(&file), "overlay_first_frame").is_empty()).then_some(())
+    })
+    .unwrap();
+    // Escape closes the overlay after its input delay
+    std::thread::sleep(Duration::from_millis(700));
+    app.client
+        .call(
+            "ui.key",
+            json!({ "key": "Escape", "viewport": "region-overlay-1" }),
+        )
+        .unwrap();
+    when_idle(&mut app.client).unwrap();
+    // 3. A toast opens its window; its first drawn content is marked
+    trigger_job(
+        &mut app.client,
+        "notifications.show",
+        json!({
+            "context": { "title": "ShareX", "text": "A toast", "isImageFile": false },
+            "settings": { "toastWindowDuration": 60.0, "toastWindowFadeDuration": 0.0 },
+        }),
+    )
+    .unwrap();
+    wait_for(Duration::from_secs(15), "the toast_first_frame mark", || {
+        (!mark_lines(&perf_lines(&file), "toast_first_frame").is_empty()).then_some(())
+    })
+    .unwrap();
+    app.close();
+    let _ = std::fs::remove_file(&file);
+}

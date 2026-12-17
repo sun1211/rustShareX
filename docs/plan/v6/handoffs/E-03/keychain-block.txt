@@ -1,0 +1,28 @@
+Release build with the perf marks (cargo build --release -p sharex-desktop, 54,451,680 B), RR-2 tray launch with SHAREX_PERF=1:
+perf file after 6 s, 14 s (two launches) and 60 s: only the first two marks.
+
+[perf] +0.0ms main_entered
+[perf] +62.7ms kernel_ready
+
+App log (Logs/ShareX-Log-2026-12.txt) holds only the two start lines; the process is alive and idle (rss 99 MB, cpu 0.18 s).
+
+`sample <pid> 2` (main thread, frames of the app are unsymbolised; the OS frames, verbatim):
+  -[NSApplication _postDidFinishNotification]  (in AppKit)
+   ... sharex-desktop frames (the window loop's creator) ...
+   SecKeychainFindGenericPassword  (in Security) + 404
+    Security::KeychainCore::ItemImpl::getData(Security::CssmDataContainer&)  (in Security)
+     Security::CssmClient::SSGroupImpl::decodeDataBlob(...)  (in Security)
+      CSSM_DecryptDataFinal  (in Security)
+       Security::SecurityServer::ClientSession::decrypt(...)  (in Security)
+        mach_msg  (in libsystem_kernel.dylib)      <- waits for securityd / the user
+
+Window list while it waited: `SecurityAgent layer=1000 [323,441 434x182]`.
+Text of that dialog, read through System Events (not touched):
+  "sharex-desktop wants to use your confidential information stored in “ShareX” in your keychain."
+  "To allow this, enter the “login” keychain password."   buttons: Always Allow, Deny, Allow
+
+Source of the read: features/core/settings/src/store.rs:223/231/240 (`deps.secrets.get(&index_key(scope))` while a settings
+document loads), through crates/platform/src/native/desktop/secure_store.rs (`keyring`, Apple Keychain).
+Observed: the release binary of E-02 (54,434,672 B, built earlier) started without a prompt in every launch of that row.
+Hypothesis, not verified: the keychain item allows the code identity of that earlier build (an ad-hoc signature, so a hash of
+the binary), and a new build has a new identity, so the OS asks again; every rebuilt release binary would then ask once.
