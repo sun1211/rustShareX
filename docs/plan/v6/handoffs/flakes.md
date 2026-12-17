@@ -26,3 +26,14 @@ Found by the P0.6 probe (`handoffs/P0/p06_probe.py`, `-silent`): with the window
 | `ui_p_2_01_a_window_picture_is_the_window_and_only_the_window` | `layout_parity.rs:2269: ruler: 25 % of the picture is wallpaper blue` | first 10 runs after `ci`: **0 of 10 ok, the same message every time**; about 45 minutes later: 10 of 10 ok (`p201.txt`: 20:58 to 21:08), and 3 of 3 on the pre-P0.6 build | **Listed as an unexplained, state-dependent failure.** It is not the P0.6 change (it failed before and passed after, on the same code). Not explained: see below |
 
 **What is known about `ui_p_2_01`:** `app.windowshot` (`apps/desktop/src/e2e.rs:263`) takes the window's own pixels after floating the window on top for a fixed 600 ms, because "the OS does not paint a window that other windows (an IDE, a terminal) cover completely". At the time the window list showed VS Code over the left 60 % of the primary display and three Finder windows (`allwin`, owner names and bounds only, no titles). **Hypothesis, not verified:** the 600 ms is a race against the OS repaint of a covered window, and a loaded or busy Mac (the run right after a 70-minute `ci`) loses it. To verify: run the case alone while the machine is deliberately loaded (a CPU burner) and with the window fully covered, and see whether the share of blue pixels rises; no test, wait or threshold was touched.
+
+## Environment event 2026-12-17, about 21:15: the 2560 x 1440 display is gone (STOP-3)
+
+`preflight` at the start of this session: `display 2: 2560x1440 scale=1.0 main=true`, `display 1: 1080x1920 scale=1.0 main=false`, `displays=2`. At 20:20 the window list still showed VS Code at `[3,30 1547x1324]`. At about 21:15, before the second try of P0.7 pass 1:
+
+```
+display 1: 1080x1920 scale=1.0 main=true
+displays=1
+```
+
+`system_profiler SPDisplaysDataType` lists only `DELL P2319H, Resolution: 1080 x 1920, Main Display: Yes, Online: Yes`; `NSScreen.screens` has one screen, `frame=(0, 0, 1080, 1920)`; a `caffeinate -u` wake and a 20 s wait did not bring the other display back. The plan's card P0 says "Fit: local-mac with the primary display at least 1300 px wide (2560 here)", and the 12 display-width cases of P0.1 failed on exactly this 1080 px display. A pass started now would be red for that reason alone, and no value, test or baseline may be edited for it (EC2, EC7). **Pass 1b is not started; the owner must reconnect (or wake) the 2560 x 1440 display.**
