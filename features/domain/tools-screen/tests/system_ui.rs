@@ -359,6 +359,144 @@ fn a_stored_title_is_shown_when_remembering() {
     assert_eq!(value(&h, "bw-title"), "Calc");
 }
 
+/// The borderless window as the old one opens: 580 x 520 (the harness keeps 8 px at every side).
+fn borderless_at_old_size(w: &World) -> Harness<'static, BRig> {
+    // The window opens at the standard size
+    let mut h = borderless(w);
+    h.set_size(vec2(596.0, 536.0));
+    settle(&mut h);
+    h
+}
+
+/// Where the node `id` is.
+fn rect_of<S>(h: &Harness<'static, S>, id: &str) -> egui::Rect {
+    h.get_by(|n| n.author_id() == Some(id)).rect()
+}
+
+/// Asserts that `rect` is `x`, `y`, `w` by `h` in the old window (+ the harness's 8 px) within 2 px.
+fn assert_old_rect(rect: egui::Rect, (x, y, w, h): (f32, f32, f32, f32), what: &str) {
+    let want = egui::Rect::from_min_size(egui::pos2(8.0 + x, 8.0 + y), vec2(w, h));
+    // Each edge may be off by the rounding of the old picture only
+    assert!(
+        (rect.min - want.min).abs().max_elem() <= 2.0 && (rect.size() - want.size()).abs().max_elem() <= 2.0,
+        "{what}: {rect:?}, the old window has {want:?}"
+    );
+}
+
+/// The wide rectangles in the card colour, top to bottom: the cards of the window.
+fn card_rects<S>(h: &Harness<'static, S>) -> Vec<egui::Rect> {
+    let card = theme().palette().bg_card;
+    let mut cards: Vec<egui::Rect> = h
+        .output()
+        .shapes
+        .iter()
+        .filter_map(|s| {
+            // Only rectangles can be cards
+            if let egui::Shape::Rect(r) = &s.shape {
+                // A card is the wide one in the card colour
+                return (r.fill == card && r.rect.width() > 200.0).then_some(r.rect);
+            }
+            None
+        })
+        .collect();
+    cards.sort_by(|a, b| a.top().partial_cmp(&b.top()).expect("numbers"));
+    cards
+}
+
+/// The ink of the words `wanted`, as painted.
+fn ink_of<S>(h: &Harness<'static, S>, wanted: &str) -> Option<egui::Color32> {
+    h.output().shapes.iter().find_map(|s| {
+        // Only text shapes carry words
+        if let egui::Shape::Text(t) = &s.shape {
+            // The ink is the galley's own, or the shape's when the galley leaves it to the painter
+            let ink = match t.galley.job.sections[0].format.color {
+                egui::Color32::PLACEHOLDER => t.fallback_color,
+                own => own,
+            };
+            // The one with the wanted words
+            return (t.galley.text() == wanted).then_some(ink);
+        }
+        None
+    })
+}
+
+/// Covers: [UI-S-10-01] the borderless window is the old dialog: a 44 px tile with the title, the cards Window (list and title rows
+/// side by side) and Options (three check boxes 30 px apart), the hint, and a footer band with Toggle borderless at its right (s-tool-22)
+#[test]
+fn borderless_shows_the_old_layout() {
+    // Scenario: the window as it opens
+    let h = borderless_at_old_size(&world(vec![ok(1.0)], false));
+    // The tile and the two cards, 14 px apart, each as wide as the body's 20 px padding leaves
+    assert_old_rect(rect_of(&h, "bw-icon"), (20.0, 18.0, 44.0, 44.0), "tile");
+    let cards = card_rects(&h);
+    assert!(cards.len() >= 2, "{cards:?}");
+    assert_old_rect(cards[0], (20.0, 80.0, 540.0, 148.0), "Window card");
+    assert_old_rect(cards[1], (20.0, 242.0, 540.0, 146.0), "Options card");
+    // The list and the title box are on the right of their labels, 12 px apart, ending at the card's padding (x 543); the node of a
+    // text box is inset by 9 px at each side of the box it stands for
+    let (list, title) = (rect_of(&h, "bw-list"), rect_of(&h, "bw-title"));
+    assert!((list.right() - (8.0 + 543.0)).abs() <= 2.0, "{list:?}");
+    assert!((title.right() + 9.0 - (8.0 + 543.0)).abs() <= 3.0, "{title:?}");
+    assert!(title.center().y - list.center().y > 40.0 && title.center().y - list.center().y < 52.0);
+    // Three check boxes 30 px apart (18 px rows and the card's 12 px gap)
+    let ys: Vec<f32> = ["bw-remember", "bw-close", "bw-taskbar"]
+        .iter()
+        .map(|id| rect_of(&h, id).center().y)
+        .collect();
+    assert!(
+        (ys[1] - ys[0] - 30.0).abs() <= 1.5 && (ys[2] - ys[1] - 30.0).abs() <= 1.5,
+        "{ys:?}"
+    );
+    // The hint is under the cards, 14 px below the second one
+    let hint = rect_of(&h, "bw-hint");
+    assert!((hint.top() - (8.0 + 402.0)).abs() <= 3.0, "{hint:?}");
+    // The footer button ends at the footer's 20 px padding and is 34 high, the band's line is 461 px down
+    assert_old_rect(
+        rect_of(&h, "bw-toggle"),
+        (395.0, 474.0, 165.0, 34.0),
+        "Toggle borderless",
+    );
+}
+
+/// Covers: [UI-S-10-02] the three options are check boxes (`Checkbox`), not switches (`LabeledSwitchRow` is only for the contact sheet
+/// and the package overwrite), and Toggle borderless is the accent button once it works
+#[test]
+fn borderless_options_are_checkboxes_and_toggle_is_the_accent_button() {
+    // Scenario: a window is chosen so that Toggle works
+    let mut h = borderless_at_old_size(&world(vec![ok(1.0)], false));
+    // Each of the three options
+    for id in ["bw-remember", "bw-close", "bw-taskbar"] {
+        let node = h.get_by(|n| n.author_id() == Some(id));
+        assert_eq!(
+            node.accesskit_node().role(),
+            egui::accesskit::Role::CheckBox,
+            "{id}"
+        );
+    }
+    h.state_mut().state.apply(BorderlessAction::Select(1));
+    settle(&mut h);
+    let ink = theme().accent.foreground;
+    assert_eq!(ink_of(&h, "Toggle borderless"), Some(ink));
+}
+
+/// Covers: [UI-S-10-44] a refused toggle is a line with the failure glyph inside the Window card, under the title box, and not
+/// a line under the whole window
+#[test]
+fn a_refusal_is_a_line_inside_the_window_card() {
+    // Scenario: the hub holds an error
+    let w = world(vec![ok(1.0)], false);
+    let mut h = borderless_at_old_size(&w);
+    w.system
+        .hub
+        .set_error(Some("Unable to find a window.".to_owned()));
+    settle(&mut h);
+    let (error, title) = (rect_of(&h, "bw-error"), rect_of(&h, "bw-title"));
+    let window_card = card_rects(&h)[0];
+    // Under the title box and inside the card that holds it
+    assert!(error.top() >= title.bottom() - 1.0, "{error:?} {title:?}");
+    assert!(window_card.contains_rect(error), "{error:?} in {window_card:?}");
+}
+
 // ------------------------------------------------------------------- inspect
 
 struct IRig {

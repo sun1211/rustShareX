@@ -2219,12 +2219,12 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the inspect window picks a window and a control and copies them | F-T-25, FS-15-12, S-TOOL-23 | Pick window snaps to the window under the click, Copy all puts its details on the clipboard, Pick control picks the control and hides the window settings | pass | not run | not run | 2026-12-16 |
-| the window settings are disabled where the platform refuses them | F-T-25, S-TOOL-23 | FR-11: with a platform that allows both, Always on top and Opacity are enabled and no reason is drawn; with one that refuses (macOS), both are disabled and the two `$TS` reasons are drawn word for word | pass | not run | not run | 2026-12-16 |
-| the clipboard viewer lists text and an image and clears | F-T-28, FS-15-14, S-TOOL-26 | Text is listed and previewed, an image gets a picture preview, Clear empties it | pass | not run | not run | 2026-12-16 |
-| the monitor test switches modes and closes | F-T-29, FS-15-14, S-TOOL-27 | The test starts in grayscale with its panel, a mode shows its controls, Close closes | pass | not run | not run | 2026-12-16 |
-| the borderless window lists windows and saves its options | F-T-24, FS-15-11, S-TOOL-22 | The window list is shown, a chosen window fills the title and the options are saved | pass | not run | not run | 2026-12-16 |
-| the network monitor shows events and writes the log | F-T-30, FS-15-14, S-TOOL-28 | A good line shows the tiles and a Connected event, a drop counts a disconnect, the log is written | pass | not run | not run | 2026-12-16 |
+| the inspect window picks a window and a control and copies them | F-T-25, FS-15-12, S-TOOL-23 | Pick window snaps to the window under the click, Copy all puts its details on the clipboard, Pick control picks the control and hides the window settings | pass | not run | not run | 2026-12-17 |
+| the window settings are disabled where the platform refuses them | F-T-25, S-TOOL-23 | FR-11: with a platform that allows both, Always on top and Opacity are enabled and no reason is drawn; with one that refuses (macOS), both are disabled and the two `$TS` reasons are drawn word for word | pass | not run | not run | 2026-12-17 |
+| the clipboard viewer lists text and an image and clears | F-T-28, FS-15-14, S-TOOL-26 | Text is listed and previewed, an image gets a picture preview, Clear empties it | pass | not run | not run | 2026-12-17 |
+| the monitor test switches modes and closes | F-T-29, FS-15-14, S-TOOL-27 | The test starts in grayscale with its panel, a mode shows its controls, Close closes | pass | not run | not run | 2026-12-17 |
+| the borderless window lists windows and saves its options | F-T-24, FS-15-11, S-TOOL-22 | The window list is shown, a chosen window fills the title and the options are saved | pass | not run | not run | 2026-12-17 |
+| the network monitor shows events and writes the log | F-T-30, FS-15-14, S-TOOL-28 | A good line shows the tiles and a Connected event, a drop counts a disconnect, the log is written | pass | not run | not run | 2026-12-17 |
 
 ## tools-screen-windows  (Rust: apps/desktop/tests/e2e/tools_screen_windows.rs · card R9-03 · $TS: apps/desktop/e2e/tools-color-picker.test.ts, tools-ruler.test.ts)
 
