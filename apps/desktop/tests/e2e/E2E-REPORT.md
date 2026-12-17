@@ -2255,15 +2255,15 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 | hash compare adds the second file | S-TOOL-20 | second row appears | pass | not run | not run | 2026-11-29 |
 | indexer lists the folder, honours depth | S-TOOL-21 | locked until a folder, text lists both files, depth 1 drops the nested one | pass | not run | not run | 2026-11-29 |
 | indexer Save as writes the listing | S-TOOL-21 | file written, notice "Saved." | pass | not run | not run | 2026-11-29 |
-| the hash window compare adds the second file | | | pass | not run | not run | 2026-12-16 |
-| the hash window hashes the job file and compares the target | | | pass | not run | not run | 2026-12-16 |
-| the indexer window lists the folder and honours the depth | | | pass | not run | not run | 2026-12-16 |
-| the indexer window saves the listing | | | pass | not run | not run | 2026-12-16 |
-| the metadata window reads the job file | | | pass | not run | not run | 2026-12-16 |
-| the metadata window starts empty and opens a file | | | pass | not run | not run | 2026-12-16 |
-| the qr window saves a png and scans it back | | | pass | not run | not run | 2026-12-16 |
-| the qr window starts empty and copies a typed code | | | pass | not run | not run | 2026-12-16 |
-| the indexers format and depth survive a restart | F-T-08 S-TOOL-21 S-SET-01 | fresh install: HTML chosen; choosing text and depth 2 is saved as `ToolsSettings.IndexerSettings.Output` `Txt` and `MaxDepthLevel` 2; a second launch shows text chosen and depth 2 | pass | pass | not run | 2026-12-16 |
+| the hash window compare adds the second file | | | pass | not run | not run | 2026-12-17 |
+| the hash window hashes the job file and compares the target | | | pass | not run | not run | 2026-12-17 |
+| the indexer window lists the folder and honours the depth | | | pass | not run | not run | 2026-12-17 |
+| the indexer window saves the listing | | | pass | not run | not run | 2026-12-17 |
+| the metadata window reads the job file | | | pass | not run | not run | 2026-12-17 |
+| the metadata window starts empty and opens a file | | | pass | not run | not run | 2026-12-17 |
+| the qr window saves a png and scans it back | | | pass | not run | not run | 2026-12-17 |
+| the qr window starts empty and copies a typed code | | | pass | not run | not run | 2026-12-17 |
+| the indexers format and depth survive a restart | F-T-08 S-TOOL-21 S-SET-01 | fresh install: HTML chosen; choosing text and depth 2 is saved as `ToolsSettings.IndexerSettings.Output` `Txt` and `MaxDepthLevel` 2; a second launch shows text chosen and depth 2 | pass | pass | not run | 2026-12-17 |
 
 ## tools-image-batch-windows  (Rust: apps/desktop/tests/e2e/tools_image_batch_windows.rs · card R9-05 · $TS: apps/desktop/e2e/tools-image.test.ts)
 

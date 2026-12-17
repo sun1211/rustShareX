@@ -502,7 +502,8 @@ fn sizes_read_in_kb_below_one_mb_and_mb_above() {
 /// The window on a picture, at the old window's size.
 fn at_old_size() -> Harness<'static, Rig> {
     let (mut h, _io, _hub) = opened();
-    h.set_size(vec2(940.0, 680.0));
+    // The old window is 940 x 680; the harness keeps 8 px at every side, so a pane scrolls (and shows its bar) only as it does there
+    h.set_size(vec2(956.0, 696.0));
     pump(&mut h);
     h
 }

@@ -178,9 +178,15 @@ fn get_magnifier_height(preview: &PreviewView) -> f32 {
 fn render_magnifier_part(ui: &mut Ui, preview: &PreviewView, at: Pos2) {
     // The option leaves the magnifier out
     if preview.show_magnifier {
-        let side = get_magnifier_height(preview);
-        render_magnifier(ui, preview, Rect::from_min_size(at, Vec2::splat(side)));
+        render_magnifier_square(ui, preview, at);
     }
+}
+
+/// The magnifier square whose top left corner is `at`.
+fn render_magnifier_square(ui: &mut Ui, preview: &PreviewView, at: Pos2) {
+    // A square as high as the magnifier is
+    let side = get_magnifier_height(preview);
+    render_magnifier(ui, preview, Rect::from_min_size(at, Vec2::splat(side)));
 }
 
 /// The preview box that follows the pointer, as high as its parts.

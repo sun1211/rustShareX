@@ -53,6 +53,8 @@ pub enum IndexerAction {
     CustomCss(bool),
     /// The CSS file path was edited.
     CssPath(String),
+    /// Choose the CSS file.
+    BrowseCss,
     /// Save the output to a file.
     Save,
     /// Upload the output.
@@ -225,6 +227,15 @@ impl IndexerState {
             IndexerAction::LimitPath(on) => self.edit(|s| s.display_path_limited = on),
             IndexerAction::CustomCss(on) => self.edit(|s| s.use_custom_css_file = on),
             IndexerAction::CssPath(path) => self.edit(|s| s.custom_css_file_path = path),
+            IndexerAction::BrowseCss => self.browse_css(),
+        }
+    }
+
+    /// Asks for the CSS file; a cancelled picker changes nothing.
+    fn browse_css(&mut self) {
+        // Cancelling the picker changes nothing
+        if let Some(path) = self.tools.io().pick_file() {
+            self.edit(|s| s.custom_css_file_path = path);
         }
     }
 

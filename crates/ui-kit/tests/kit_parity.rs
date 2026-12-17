@@ -18,12 +18,13 @@ use sx_ui_kit::icons::{self, Icon};
 use sx_ui_kit::theme::{Accent, Mode, Theme};
 use sx_ui_kit::widgets::{
     BigButtonSpec, ButtonVariant, CardActionSpec, ColorInputSpec, ListItem, ListRow, MenuEntry, MenuItem,
-    MenuKind, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, SliderSpec, StatusKind,
-    TextAreaSpec, TextFieldSpec, TextKind, ToggleKind, TreeNode, banner, big_button, button, capsule,
-    capsule_icon, card, card_action, classic_scroll_area, color_input, drop_zone, field,
-    inset_filling_list_box, kv_grid, list_box, menu_list, mono_box, number_field, progress_bar, select,
-    settings_nav, settings_navigation, settings_page, slider, status_bar, status_bar_icon, switch_row,
-    text_area, text_area_filling, text_field, text_field_mono, toggle, tree,
+    MenuKind, NumberFieldSpec, Pane, SelectOption, SelectSpec, SettingsNavSpec, SliderSpec, StatusKind,
+    TextAreaSpec, TextFieldSpec, TextKind, ToggleKind, ToolPart, ToolSpec, TreeNode, badge_success, banner,
+    big_button, button, capsule, capsule_icon, card, card_action, classic_scroll_area, color_input,
+    drop_zone, field, inset_filling_list_box, kv_grid, list_box, menu_list, mono_box, number_field,
+    progress_bar, select, settings_nav, settings_navigation, settings_page, slider, status_bar,
+    status_bar_icon, switch_row, text_area, text_area_filling, text_field, text_field_mono, toggle,
+    tool_frame, tree,
 };
 
 /// `--sx-accent` of the default accent, dark theme.
@@ -3040,4 +3041,74 @@ fn a_filling_list_takes_the_room_it_is_given() {
         .collect();
     assert!((heights[0] - 300.0).abs() < 1.5, "one row: {}", heights[0]);
     assert!((heights[1] - 300.0).abs() < 1.5, "a hundred rows: {}", heights[1]);
+}
+
+/// Covers: [UI-S-10-38] `.badge.success`: the pill is the success colour at 16 % and its words are in the success colour
+#[test]
+fn a_success_badge_is_green_ink_on_a_light_green_pill() {
+    let harness = draw(|ui, theme, _seen| {
+        badge_success(ui, theme, "s-ok", "Ready");
+    });
+    let seen = harness.state();
+    let success = Theme::new(Mode::Dark, Accent::default_accent()).palette().success;
+    // The pill: a 22 px high rectangle of the success colour at 16 % (alpha 41 of 255), within one level per channel
+    let pill = rects_of(seen)
+        .into_iter()
+        .find(|r| (r.rect.height() - 22.0).abs() < 0.01)
+        .expect("a 22 px pill");
+    let expected = Color32::from_rgba_unmultiplied(success.r(), success.g(), success.b(), 41);
+    let near = |a: u8, b: u8| a.abs_diff(b) <= 1;
+    assert!(
+        near(pill.fill.r(), expected.r())
+            && near(pill.fill.g(), expected.g())
+            && near(pill.fill.b(), expected.b())
+            && near(pill.fill.a(), expected.a()),
+        "the pill {:?}, expected {expected:?}",
+        pill.fill
+    );
+    // The words in the success colour
+    let ink = seen.shapes.iter().find_map(|s| {
+        // Only the text shape of the badge
+        if let Shape::Text(t) = s {
+            return (t.galley.text() == "Ready").then_some(t.fallback_color);
+        }
+        None
+    });
+    assert_eq!(ink, Some(success));
+}
+
+/// Covers: [UI-S-10-43] the toolbar band of a tool window is its row, 6 px of padding above and below, and the 1 px line under them
+/// (`.toolbar { padding: 6px 10px; border-bottom: 1px }`): 47 px for a 34 px row, as in the old pictures `s-tool-09` and `s-tool-21`
+#[test]
+fn the_toolbar_band_is_its_row_the_padding_and_the_line() {
+    let harness = draw(|ui, theme, _| {
+        let spec = ToolSpec {
+            id: "s-band",
+            toolbar: Some(34.0),
+            left: None,
+            right: None,
+            footer: false,
+            main: Pane {
+                width: 0.0,
+                pad: 16,
+                gap: 8.0,
+            },
+        };
+        tool_frame(ui, theme, &spec, |ui, part| {
+            // Only the bar has something in it
+            if part == ToolPart::Toolbar {
+                ui.label("bar");
+            }
+        });
+    });
+    let toolbar = dark().palette().bg_toolbar;
+    let band = rects_of(harness.state())
+        .into_iter()
+        .find(|r| r.fill == toolbar)
+        .expect("the band is painted in the toolbar colour");
+    assert!(
+        (band.rect.height() - 47.0).abs() < 0.01,
+        "the band {:?}",
+        band.rect
+    );
 }

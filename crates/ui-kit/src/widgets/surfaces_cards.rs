@@ -46,15 +46,28 @@ pub fn measure_badge(ui: &Ui, text: &str) -> f32 {
 /// Draws a grey count pill (`.badge`): 12 px secondary text on the pressed-control colour.
 pub fn badge(ui: &mut Ui, theme: &Theme, id: &str, text: &str) -> Response {
     let p = theme.palette();
+    render_badge(ui, id, text, (p.control_pressed, p.text_secondary))
+}
+
+/// How much of the colour the pill of a toned badge shows (`color-mix(in srgb, <tone> 16%, transparent)`).
+const BADGE_TONE_SHARE: f32 = 0.16;
+
+/// Draws a green pill (`.badge.success`): the success colour as the words and at 16 % as the pill.
+pub fn badge_success(ui: &mut Ui, theme: &Theme, id: &str, text: &str) -> Response {
+    let tone = theme.palette().success;
+    render_badge(ui, id, text, (tone.gamma_multiply(BADGE_TONE_SHARE), tone))
+}
+
+/// The pill of a badge in `fill` with the words in `ink`.
+fn render_badge(ui: &mut Ui, id: &str, text: &str, (fill, ink): (Color32, Color32)) -> Response {
     let size = Vec2::new(measure_badge(ui, text), BADGE_HEIGHT);
     let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
     response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Label, true, text));
     // The pill, then the words on its middle
-    ui.painter().rect_filled(rect, RADIUS_PILL, p.control_pressed);
+    ui.painter().rect_filled(rect, RADIUS_PILL, fill);
     let font = crate::fonts::font(12.0, 500);
     let align = egui::Align2::CENTER_CENTER;
-    ui.painter()
-        .text(rect.center(), align, text, font, p.text_secondary);
+    ui.painter().text(rect.center(), align, text, font, ink);
     a11y::annotate(ui.ctx(), &response, id);
     response
 }

@@ -5,7 +5,7 @@
 //! `.tool-main`, `.tool-side`, `.toolbar`, `.footer` rules of `theme/styles.ts` and `theme/generated/kit-css.ts`, and the
 //! `.row` rule with its `@container (max-width: 400px)` form.
 
-use super::surfaces::form_row_named;
+use super::surfaces::{classic_scroll_area, form_row_named};
 use crate::theme::Theme;
 use egui::{Frame, Margin, RichText, Stroke, Ui};
 
@@ -80,6 +80,8 @@ const BAR_PAD: Margin = Margin {
     top: 6,
     bottom: 6,
 };
+/// The line along the bottom of the toolbar band (`border-bottom: 1px`), which comes after the padding.
+const BAR_LINE: i8 = 1;
 /// Space between the things of a toolbar band.
 const BAR_GAP: f32 = 4.0;
 /// The bottom band's padding (`.footer { padding: 12px 16px }`).
@@ -118,10 +120,13 @@ pub fn tool_frame(ui: &mut Ui, theme: &Theme, spec: &ToolSpec<'_>, mut add: impl
 
 /// The toolbar band with its line along the bottom.
 fn render_toolbar(ui: &mut Ui, theme: &Theme, id: &str, row: f32, add: &mut impl FnMut(&mut Ui, ToolPart)) {
-    // One row on the toolbar fill, the line painted over its last pixel
+    // One row on the toolbar fill, the line painted on the last pixel, under the padding
     let p = theme.palette();
     let band = egui::Panel::top(format!("{id}-toolbar"))
-        .frame(Frame::new().fill(p.bg_toolbar).inner_margin(BAR_PAD))
+        .frame(Frame::new().fill(p.bg_toolbar).inner_margin(Margin {
+            bottom: BAR_PAD.bottom + BAR_LINE,
+            ..BAR_PAD
+        }))
         .show_separator_line(false)
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.x = BAR_GAP;
@@ -163,8 +168,8 @@ fn render_side(
         .exact_size(pane.width)
         .resizable(false)
         .show_separator_line(false)
-        .frame(Frame::new().fill(p.bg_panel).inner_margin(pane.pad))
-        .show(ui, |ui| render_pane_rows(ui, pane, (part, add)));
+        .frame(Frame::new().fill(p.bg_panel))
+        .show(ui, |ui| render_pane_rows(ui, theme, pane, (part, add)));
     let rect = shown.response.rect;
     // The line is on the edge that touches the middle
     let edge = get_inner_edge(part, rect);
@@ -182,22 +187,31 @@ fn get_inner_edge(part: ToolPart, rect: egui::Rect) -> f32 {
 }
 
 /// The rows of a pane, scrolled when they do not fit.
-fn render_pane_rows(ui: &mut Ui, pane: &Pane, (part, add): (ToolPart, &mut impl FnMut(&mut Ui, ToolPart))) {
-    egui::ScrollArea::vertical()
-        .id_salt(part as u8)
-        .auto_shrink([false, false])
-        .show(ui, |ui| {
+fn render_pane_rows(
+    ui: &mut Ui,
+    theme: &Theme,
+    pane: &Pane,
+    (part, add): (ToolPart, &mut impl FnMut(&mut Ui, ToolPart)),
+) {
+    // The pane scrolls with the classic bar at its edge, and its padding is inside what scrolls (`.tool-side { padding: 16px;
+    // overflow: auto }`), so the bar takes 15 px from the room between the padding and the edge
+    let height = ui.available_height();
+    classic_scroll_area(ui, theme, height, |ui| {
+        Frame::new().inner_margin(pane.pad).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = pane.gap;
             add(ui, part);
         });
+    });
 }
 
 /// The middle.
 fn render_main(ui: &mut Ui, theme: &Theme, pane: &Pane, add: &mut impl FnMut(&mut Ui, ToolPart)) {
     let fill = theme.palette().bg_app;
     egui::CentralPanel::default()
-        .frame(Frame::new().fill(fill).inner_margin(pane.pad))
-        .show(ui, |ui| render_pane_rows(ui, pane, (ToolPart::Centre, add)));
+        .frame(Frame::new().fill(fill))
+        .show(ui, |ui| {
+            render_pane_rows(ui, theme, pane, (ToolPart::Centre, add))
+        });
 }
 
 /// Widest card whose labels go above their controls (`@container (max-width: 400px) { .row { grid-template-columns: 1fr } }`).

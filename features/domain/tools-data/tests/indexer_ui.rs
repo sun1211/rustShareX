@@ -123,3 +123,209 @@ fn save_and_upload_use_the_output() {
     click(&mut h, "s-ix-upload");
     assert_eq!(f.tools.hub().take_uploads().len(), 1);
 }
+
+/// The window as the old one opens: 980 x 680 (the harness keeps 8 px at every side).
+fn window_at_old_size(name: &str) -> (Harness<'static, IndexerState>, Fixture) {
+    // The window opens at the standard size
+    let (mut h, f) = window(name);
+    h.set_size(vec2(996.0, 696.0));
+    frames(&mut h);
+    (h, f)
+}
+
+fn rect(h: &Harness<'static, IndexerState>, id: &str) -> egui::Rect {
+    h.get_by(|n| n.author_id() == Some(id)).rect()
+}
+
+/// Asserts that `rect` is `x`, `y`, `w` by `h` in the old window (+ the harness's 8 px) within 2 px.
+fn assert_old(rect: egui::Rect, (x, y, w, h): (f32, f32, f32, f32), what: &str) {
+    let want = egui::Rect::from_min_size(egui::pos2(8.0 + x, 8.0 + y), vec2(w, h));
+    // Each edge may be off by the rounding of the old picture only
+    assert!(
+        (rect.min - want.min).abs().max_elem() <= 2.0 && (rect.size() - want.size()).abs().max_elem() <= 2.0,
+        "{what}: {rect:?}, the old window has {want:?}"
+    );
+}
+
+/// The wide rectangles in the card colour, top to bottom and left to right: the cards.
+fn cards(h: &Harness<'static, IndexerState>) -> Vec<egui::Rect> {
+    let card = theme_of(h).palette().bg_card;
+    let mut cards: Vec<egui::Rect> = h
+        .output()
+        .shapes
+        .iter()
+        .filter_map(|s| {
+            // Only rectangles can be cards
+            if let egui::Shape::Rect(r) = &s.shape {
+                // A card is the wide one in the card colour
+                return (r.fill == card && r.rect.width() > 200.0).then_some(r.rect);
+            }
+            None
+        })
+        .collect();
+    cards.sort_by(|a, b| {
+        (a.top(), a.left())
+            .partial_cmp(&(b.top(), b.left()))
+            .expect("numbers")
+    });
+    cards
+}
+
+/// The theme the fixture draws with.
+fn theme_of(_h: &Harness<'static, IndexerState>) -> sx_ui_kit::theme::Theme {
+    sx_ui_kit::theme::Theme::new(
+        sx_ui_kit::theme::Mode::Dark,
+        sx_ui_kit::theme::Accent::default_accent(),
+    )
+}
+
+/// Where `wanted` was painted, and in what colour.
+fn painted(h: &Harness<'static, IndexerState>, wanted: &str) -> Option<(egui::Pos2, egui::Color32)> {
+    h.output().shapes.iter().find_map(|s| {
+        // Only text shapes carry words
+        if let egui::Shape::Text(t) = &s.shape {
+            // The ink is the galley's own, or the shape's when the galley leaves it to the painter
+            let ink = match t.galley.job.sections[0].format.color {
+                egui::Color32::PLACEHOLDER => t.fallback_color,
+                own => own,
+            };
+            // The one with the wanted words
+            return (t.galley.text() == wanted).then_some((t.pos, ink));
+        }
+        None
+    })
+}
+
+/// Covers: [UI-S-10-01] the indexer is a toolbar over two panes as the old window: the folder box with Browse and Generate output
+/// on the bar, the two option cards on the left, the generated output with Save as and Upload at the right (s-tool-21)
+#[test]
+fn indexer_shows_the_old_layout() {
+    // Scenario: the window as it opens
+    let (h, _f) = window_at_old_size("ix-layout");
+    // The bar: Browse and Generate output are small buttons 4 px apart on its middle line
+    assert_old(rect(&h, "s-ix-browse"), (374.0, 10.0, 75.0, 28.0), "Browse");
+    assert_old(
+        rect(&h, "s-ix-generate"),
+        (453.0, 10.0, 138.0, 28.0),
+        "Generate output",
+    );
+    // The two cards of the left pane, 12 px apart, each as wide as the pane's padding leaves
+    let cards = cards(&h);
+    assert!(cards.len() >= 2, "{cards:?}");
+    assert_old(cards[0], (16.0, 63.0, 282.0, 374.0), "Index options card");
+    assert_old(cards[1], (16.0, 449.0, 282.0, 216.0), "HTML output card");
+    // The rows of the first card: the format choice, the depth with its hint and the five checkboxes at a 30 px pitch
+    let ys: Vec<f32> = [
+        "s-ix-format-html",
+        "s-ix-depth",
+        "s-ix-skip-hidden-folders",
+        "s-ix-skip-hidden-files",
+        "s-ix-folders-only",
+        "s-ix-show-sizes",
+        "s-ix-footer",
+    ]
+    .iter()
+    .map(|id| rect(&h, id).center().y)
+    .collect();
+    assert!(ys.windows(2).all(|w| w[0] < w[1]), "{ys:?}");
+    assert!(
+        (ys[3] - ys[2] - 30.0).abs() <= 1.5 && (ys[6] - ys[2] - 120.0).abs() <= 2.0,
+        "{ys:?}"
+    );
+    // The output pane: Save as and Upload end at its 16 px padding, 8 px apart
+    assert_old(rect(&h, "s-ix-save"), (745.0, 622.0, 113.0, 34.0), "Save as");
+    assert_old(rect(&h, "s-ix-upload"), (866.0, 622.0, 98.0, 34.0), "Upload");
+    // The invitation is in the middle of the room the output has: its block is 144 high with the hint on the last line, which is
+    // 32 px of padding and half of that line (9 px) above the block's foot (old picture: block centre 357, so the hint's 388)
+    let hint = rect(&h, "s-ix-hint");
+    assert!(
+        (hint.center().x - (8.0 + 655.0)).abs() <= 6.0 && (hint.center().y - (8.0 + 388.0)).abs() <= 6.0,
+        "{hint:?}"
+    );
+}
+
+/// Covers: [UI-S-10-02] Generate output and Upload are the accent buttons (`variant="primary"`): their words are painted in the
+/// accent's ink while they work, Save as stays plain
+#[test]
+fn generate_and_upload_are_the_accent_buttons() {
+    // Scenario: a folder is set and its index generated, so that both buttons work
+    let (mut h, _f) = window_at_old_size("ix-accent");
+    text_index(&mut h);
+    click(&mut h, "s-ix-generate");
+    let ink = theme_of(&h).accent.foreground;
+    assert_eq!(painted(&h, "Generate output").expect("Generate").1, ink);
+    assert_eq!(painted(&h, "Upload").expect("Upload").1, ink);
+    assert_ne!(painted(&h, "Save as…").expect("Save as").1, ink);
+}
+
+/// Covers: [UI-S-10-39] the output format is the segmented choice HTML | Text | XML | JSON with the chosen one selected; a click
+/// on another segment changes the format and the card under the options follows it
+#[test]
+fn the_format_is_a_segmented_choice_and_the_second_card_follows_it() {
+    // Scenario: HTML is the default
+    let (mut h, _f) = window_at_old_size("ix-seg");
+    assert!(has(&h, "s-ix-card-html") && !has(&h, "s-ix-card-xml"));
+    click(&mut h, "s-ix-format-xml");
+    // The XML card replaced the HTML one
+    assert!(has(&h, "s-ix-card-xml") && !has(&h, "s-ix-card-html"));
+    assert!(
+        h.get_by(|n| n.author_id() == Some("s-ix-format-xml"))
+            .accesskit_node()
+            .is_selected()
+            == Some(true)
+    );
+}
+
+/// Covers: [UI-S-10-40] a failed generation shows its reason in a box above the output area, which keeps its invitation
+#[test]
+fn a_failed_generation_is_a_box_above_the_invitation() {
+    // Scenario: the folder does not exist
+    let (mut h, _f) = window_at_old_size("ix-fail");
+    h.state_mut()
+        .apply(IndexerAction::Folder("/no/such/folder".to_owned()));
+    frames(&mut h);
+    click(&mut h, "s-ix-generate");
+    // The reason is a node of its own and the invitation is still there under it
+    assert!(!text(&h, "s-ix-error").is_empty());
+    assert!(rect(&h, "s-ix-error").bottom() <= rect(&h, "s-ix-hint").top());
+}
+
+/// Covers: [UI-S-10-41] once the output is ready the state is a pill beside the heading
+#[test]
+fn the_ready_state_is_a_pill_beside_the_heading() {
+    // Scenario: generate a text index
+    let (mut h, _f) = window_at_old_size("ix-ready");
+    text_index(&mut h);
+    click(&mut h, "s-ix-generate");
+    assert_eq!(text(&h, "s-ix-state"), "Ready to save or upload");
+    let (heading, pill) = (
+        painted(&h, "Generated output").expect("heading").0,
+        rect(&h, "s-ix-state"),
+    );
+    // The pill is at the right end of the heading's row
+    assert!(
+        pill.left() > heading.x + 100.0 && (pill.center().y - heading.y).abs() < 12.0,
+        "{heading:?} {pill:?}"
+    );
+}
+
+fn has(h: &Harness<'static, IndexerState>, id: &str) -> bool {
+    h.query_by(|n| n.author_id() == Some(id)).is_some()
+}
+
+/// Covers: [UI-S-10-42] the CSS file's Browse button asks the picker for a file and puts its path in the CSS box; a cancelled
+/// picker leaves the box as it was
+#[test]
+fn browse_css_puts_the_chosen_file_in_the_css_box() {
+    // Scenario: custom CSS on, the picker answers once and then cancels
+    let (mut h, f) = window_at_old_size("ix-css");
+    h.state_mut().apply(IndexerAction::CustomCss(true));
+    frames(&mut h);
+    *f.io.file.lock().unwrap() = Some("/css/mine.css".to_owned());
+    click(&mut h, "s-ix-css-browse");
+    assert_eq!(text(&h, "s-ix-css-path"), "/css/mine.css");
+    // Cancelled: the path stays
+    *f.io.file.lock().unwrap() = None;
+    click(&mut h, "s-ix-css-browse");
+    assert_eq!(text(&h, "s-ix-css-path"), "/css/mine.css");
+}
