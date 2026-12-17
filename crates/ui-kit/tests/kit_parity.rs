@@ -22,7 +22,7 @@ use sx_ui_kit::widgets::{
     TextFieldSpec, TextKind, ToggleKind, TreeNode, banner, big_button, button, capsule, capsule_icon, card,
     card_action, classic_scroll_area, color_input, drop_zone, field, kv_grid, list_box, menu_list, mono_box,
     number_field, progress_bar, select, settings_nav, settings_navigation, settings_page, slider, status_bar,
-    status_bar_icon, text_area, text_area_filling, text_field, text_field_mono, toggle, tree,
+    status_bar_icon, switch_row, text_area, text_area_filling, text_field, text_field_mono, toggle, tree,
 };
 
 /// `--sx-accent` of the default accent, dark theme.
@@ -1424,6 +1424,57 @@ fn dragging_the_grip_resizes_the_text_area_down_to_its_rows() {
     );
 }
 
+/// Covers: [UI-S-10-22] a text area that fills a given height has the browser's resize grip too (old pictures `s-tool-10`,
+/// `s-upl-04`), and dragging it changes the height, down to 80 px
+#[test]
+fn a_filling_text_area_has_the_grip_and_it_resizes() {
+    let mut harness = draw(|ui, theme, _| {
+        // A box 200 px high whatever its text
+        let spec = TextAreaSpec {
+            id: "s-fill",
+            label: "Result",
+            hint: "",
+            rows: 6,
+            read_only: false,
+            mono: false,
+            enabled: true,
+            width: 300.0,
+        };
+        ui.set_width(300.0);
+        let mut text = String::from("one");
+        text_area_filling(ui, theme, &spec, 200.0, &mut text);
+    });
+    let before = area_frame(&harness);
+    let corner = before.max;
+    // Both strokes lie in the 12 px square at the corner
+    let strokes = harness
+        .state()
+        .shapes
+        .iter()
+        .filter(|s| {
+            // Only line segments can be the grip's strokes
+            matches!(s, Shape::LineSegment { points, .. } if points
+                .iter()
+                .all(|p| (corner.x - p.x).abs() <= 12.0 && (corner.y - p.y).abs() <= 12.0))
+        })
+        .count();
+    assert_eq!(strokes, 2, "the strokes in the corner");
+    let grip = corner - Vec2::splat(6.0);
+    harness.drag_at(grip);
+    harness.run();
+    harness.hover_at(grip - Vec2::new(0.0, 50.0));
+    harness.run();
+    harness.drop_at(grip - Vec2::new(0.0, 50.0));
+    harness.run();
+    let after = area_frame(&harness);
+    assert!(
+        (before.height() - after.height() - 50.0).abs() < 1.0,
+        "from {} to {}",
+        before.height(),
+        after.height()
+    );
+}
+
 /// A big action button of the file-exists window: 540 wide, `Use new name` over a file name, the key cap `Enter` at the right.
 fn draw_big(primary: bool) -> Harness<'static, Seen> {
     draw(move |ui, theme, _| {
@@ -1629,6 +1680,33 @@ fn a_mono_fields_placeholder_is_monospace() {
     let font = &text.galley.job.sections[0].format.font_id;
     assert_eq!(font.size, 12.0, "text size");
     assert_eq!(font.family, egui::FontFamily::Monospace, "text family");
+}
+
+/// Covers: [UI-S-10-19] a switch row whose label does not fit wraps it onto a second 18 px line, left of the switch
+/// (`.switch-row`)
+#[test]
+fn a_switch_rows_long_label_wraps() {
+    const WORDS: &str = "Copy recognized text automatically";
+    let harness = draw(|ui, theme, seen| {
+        // The width the OCR card leaves its rows
+        ui.set_width(254.0);
+        let mut on = false;
+        let row = switch_row(ui, theme, "s-long", WORDS, &mut on, true);
+        seen.rects.insert("long", row.rect);
+    });
+    let seen = harness.state();
+    let row = seen.rects["long"];
+    assert!(
+        (row.height() - 54.0).abs() < 1.5,
+        "the row is {} high",
+        row.height()
+    );
+    let text = text_shape(seen, WORDS);
+    let right = text.pos.x + text.galley.rect.right();
+    assert!(
+        right <= row.right() - 40.0,
+        "the words run into the switch: {right}"
+    );
 }
 
 /// Covers: [UI-K-3-06] `.num .suffix` (`sharex-design.html:316`): the unit of a number field ("px") is 12 px text in the tertiary colour inside the frame, 8 px before the 22 px spin column

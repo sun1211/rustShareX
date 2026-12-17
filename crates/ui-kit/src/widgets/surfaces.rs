@@ -375,6 +375,9 @@ pub fn labeled_switch_row(
     response
 }
 
+/// The line height of a switch row's label (`.switch-row { line-height: 18px }`).
+const SWITCH_LINE: f32 = 18.0;
+
 /// A bordered switch row (`.switch-row`): the label on the left, a switch on the right, `8px 12px` padding, the control fill, a
 /// 1 px border and the small radius, as wide as the room; the whole row toggles once. `on` flips on a click.
 pub fn switch_row(
@@ -386,12 +389,15 @@ pub fn switch_row(
     enabled: bool,
 ) -> Response {
     let p = theme.palette();
-    let title = ui
-        .painter()
-        .layout_no_wrap(label.to_owned(), get_label_font(), Color32::PLACEHOLDER);
     let track_size = get_toggle_size(ToggleKind::Switch);
-    // The 18 px text line or the track, whichever is taller, inside the padding and the border
-    let height = title.size().y.max(18.0).max(track_size.y) + 2.0 * SPACE_8 + 2.0;
+    // The label wraps in what the padding, the border, the switch and the 10 px between them leave
+    let room = ui.available_width() - 2.0 * SPACE_12 - 2.0 - track_size.x - SPACE_10;
+    let mut job =
+        egui::text::LayoutJob::simple(label.to_owned(), get_label_font(), Color32::PLACEHOLDER, room);
+    job.sections[0].format.line_height = Some(SWITCH_LINE);
+    let title = ui.painter().layout_job(job);
+    // The text lines or the track, whichever is taller, inside the padding and the border
+    let height = title.size().y.max(SWITCH_LINE).max(track_size.y) + 2.0 * SPACE_8 + 2.0;
     let (rect, response) =
         ui.allocate_exact_size(Vec2::new(ui.available_width(), height), look::get_sense(enabled));
     *on = look::get_toggled(*on, response.clicked());
@@ -420,7 +426,8 @@ pub fn switch_row(
     ui.painter().galley(
         Pos2::new(
             rect.left() + SPACE_12 + 1.0,
-            rect.center().y - title.size().y / 2.0,
+            // egui sets the glyphs on the bottom of their line, CSS in its middle: a pixel higher
+            rect.center().y - title.size().y / 2.0 - 1.0,
         ),
         title,
         look.text,

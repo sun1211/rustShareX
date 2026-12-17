@@ -231,6 +231,10 @@ fn copy_open_service_and_help_use_the_host() {
     assert!(io.calls().contains(&"copy Hello".to_owned()));
     click(&mut h, "s-ocr-help");
     assert!(io.calls().contains(&"help".to_owned()));
+    // The test window is lower than the real one, so the left column is scrolled to its last button first, as a user would
+    h.get_by(|n| n.author_id() == Some("s-ocr-open-service"))
+        .scroll_to_me();
+    pump(&mut h);
     // The fake only knows service 0, so service 1 opens nothing and the window stays
     click(&mut h, "s-ocr-open-service");
     assert_eq!(h.state().followup, Followup::Stay);
@@ -492,5 +496,92 @@ fn sizes_read_in_kb_below_one_mb_and_mb_above() {
             format_pack_size(4_113_088)
         ],
         ["421 KB", "1.0 MB", "3.9 MB"]
+    );
+}
+
+/// The window on a picture, at the old window's size.
+fn at_old_size() -> Harness<'static, Rig> {
+    let (mut h, _io, _hub) = opened();
+    h.set_size(vec2(940.0, 680.0));
+    pump(&mut h);
+    h
+}
+
+/// Every entry of `wanted` is a node, each one after the one before it: lower, or further right on the same line.
+fn assert_in_order(h: &Harness<'static, Rig>, wanted: &[&str]) {
+    let mut last = egui::pos2(-1.0, -1.0);
+    // The list is read top to bottom, as the old picture is
+    for text in wanted {
+        let next = h
+            .query_all_by_label(text)
+            // A node without a rectangle has no place in the order
+            .filter(|n| n.accesskit_node().bounding_box().is_some())
+            .map(|n| n.rect().left_center())
+            // Only a node below the previous one, or further right on its line, keeps the order
+            .filter(|p| p.y > last.y + 6.0 || ((p.y - last.y).abs() <= 6.0 && p.x > last.x))
+            .min_by(|a, b| (a.y, a.x).partial_cmp(&(b.y, b.x)).unwrap());
+        last = next.unwrap_or_else(|| panic!("no {text:?} after {last:?}"));
+    }
+}
+
+/// Whether `wanted` was painted.
+fn is_painted(h: &Harness<'static, Rig>, wanted: &str) -> bool {
+    h.output()
+        .shapes
+        .iter()
+        .any(|s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.text() == wanted))
+}
+
+/// The rectangle of the node `id`.
+fn rect(h: &Harness<'static, Rig>, id: &str) -> egui::Rect {
+    h.get_by(|n| n.author_id() == Some(id)).rect()
+}
+
+/// Covers: [UI-S-10-01] the OCR window shows the old buttons, card titles, row labels and switches, in the old order (s-tool-10)
+#[test]
+fn ocr_shows_the_old_labels_in_order() {
+    // Scenario: the window on a picture
+    let h = at_old_size();
+    assert_in_order(
+        &h,
+        &[
+            "Select region…",
+            "Select image…",
+            "Recognition",
+            "Manage languages…",
+            "OCR help…",
+            "Single line",
+            "Copy recognized text automatically",
+            "Services",
+            "Close after opening",
+            "Open service…",
+        ],
+    );
+    assert_in_order(&h, &["Result", "Copy all"]);
+    // The row labels are words on the screen, not only the fields' names
+    for words in ["Language:", "Scale factor:"] {
+        assert!(is_painted(&h, words), "{words:?} is not on the screen");
+    }
+}
+
+/// Covers: [UI-S-10-20] the buttons of a card are as wide as the card, and the result box fills the column (s-tool-10)
+#[test]
+fn card_buttons_and_the_result_box_fill_their_column() {
+    // Scenario: the window on a picture
+    let h = at_old_size();
+    let (manage, help, open) = (
+        rect(&h, "s-ocr-manage-languages"),
+        rect(&h, "s-ocr-help"),
+        rect(&h, "s-ocr-open-service"),
+    );
+    assert!(manage.width() > 240.0, "{manage:?}");
+    assert!((help.width() - manage.width()).abs() < 1.0, "{help:?}");
+    assert!((open.width() - manage.width()).abs() < 1.0, "{open:?}");
+    // The box runs from under the picture to near the bottom edge, as wide as the picture less its own 11 px of frame a side
+    let (text, picture) = (rect(&h, "s-ocr-text"), rect(&h, "s-ocr-picture"));
+    assert!(text.height() > 400.0, "{text:?}");
+    assert!(
+        (picture.width() - text.width() - 22.0).abs() < 2.0,
+        "{text:?} in {picture:?}"
     );
 }

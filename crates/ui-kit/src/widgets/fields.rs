@@ -358,6 +358,8 @@ pub struct TextAreaSpec<'a> {
     pub width: f32,
 }
 
+/// The lowest a filling text area can be dragged to (`.textarea { min-height: 80px }`).
+const AREA_LEAST: f32 = 80.0;
 /// Side of the square at the frame's bottom-right corner that takes the resize drag (the browser's `resize` handle).
 const AREA_GRIP: f32 = 12.0;
 /// Draws the resize grip in the corner of `frame` in `ink` (the secondary text colour: dark on the light fill, light on the dark one, as the
@@ -442,7 +444,11 @@ pub fn text_area_filling(
     height: f32,
     text: &mut String,
 ) -> Response {
-    let room = get_area_room(height);
+    // How much the user's drag of the grip changed the height, kept as in `text_area`
+    let grown_key = ui.make_persistent_id((spec.id, "area-grown"));
+    let grown: f32 = ui.data_mut(|d| d.get_temp(grown_key)).unwrap_or(0.0);
+    let outer = (height + grown).max(AREA_LEAST);
+    let room = get_area_room(outer);
     let width = get_edit_width(spec.width, AREA_MARGIN);
     let inner = add_inert_ui(ui, spec.enabled, |ui| {
         framed(ui, theme, AREA_MARGIN, spec.enabled, false, |ui| {
@@ -467,6 +473,11 @@ pub fn text_area_filling(
                 .inner
         })
     });
+    let ink = theme.palette().text_secondary;
+    let dragged = render_area_grip(ui, grown_key.with("grip"), inner.response.rect, ink);
+    // The next frame is as high as what was dragged to
+    let kept = (grown + dragged).max(AREA_LEAST - height);
+    ui.data_mut(|d| d.insert_temp(grown_key, kept));
     publish_text(ui, &inner, spec.id, spec.label);
     inner.inner
 }
