@@ -120,7 +120,8 @@ fn only_the_permission_rows_show_with_status_and_guidance() {
         shown(&h, "Let ShareX capture your screen"),
         "Let ShareX capture your screen"
     );
-    h.get_by_label("ShareX needs a few permissions. You can change them later in Settings > Checklist.");
+    // The sentence of `$TS` `onboarding.tsx:36` (the arrow is part of it)
+    h.get_by_label("ShareX needs a few permissions. You can change them later in Settings → Checklist.");
     assert!(
         shown(&h, "Capture screenshots and recordings"),
         "Capture screenshots and recordings"
@@ -203,4 +204,73 @@ fn a_permission_granted_from_the_start_needs_no_restart() {
     // Once seen, the offer stays even if the next read fails to show the row
     assert!(open.observe(&[permission("screen-recording", ChecklistStatus::Granted)]));
     assert!(open.observe(&[]));
+}
+
+/// The window as the old one opens: 640 x 560 (the harness keeps 8 px at every side).
+fn at_old_size(rig: Rig) -> Harness<'static, Rig> {
+    // The window opens at the standard size
+    let mut h = harness(rig);
+    h.set_size(egui::vec2(656.0, 576.0));
+    h.run();
+    h
+}
+
+/// The five permissions as the old picture shows them: Screen Recording refused, Accessibility granted, Input Monitoring needing
+/// attention, Microphone and Camera not needed.
+fn old_items() -> Vec<ChecklistItem> {
+    vec![
+        permission("screen-recording", ChecklistStatus::Missing),
+        permission("accessibility", ChecklistStatus::Granted),
+        permission("input-monitoring", ChecklistStatus::Warning),
+        permission("microphone", ChecklistStatus::NotNeeded),
+        permission("camera", ChecklistStatus::NotNeeded),
+    ]
+}
+
+/// Asserts that `rect` is `x`, `y`, `w` by `h` in the old window (+ the harness's 8 px) within `slack` px.
+fn assert_old(rect: egui::Rect, (x, y, w, h): (f32, f32, f32, f32), slack: f32, what: &str) {
+    let want = egui::Rect::from_min_size(egui::pos2(8.0 + x, 8.0 + y), egui::vec2(w, h));
+    // Each edge may be off by the rounding of the old picture only
+    assert!(
+        (rect.min - want.min).abs().max_elem() <= slack
+            && (rect.size() - want.size()).abs().max_elem() <= slack,
+        "{what}: {rect:?}, the old window has {want:?}"
+    );
+}
+
+/// Covers: [UI-S-11-01][S-NEW-01] the onboarding is the old window: 20 px of padding, the title and the subtitle, one framed list
+/// whose rows touch (icon, name over reason, a grey status pill, a 28 px *Open System Settings*), and the footer band with *Skip*
+/// and the primary *Continue* on the window's bottom edge (s-new-01)
+#[test]
+fn onboarding_is_the_old_window() {
+    // Scenario: the five permissions of the old picture
+    let h = at_old_size(rig(old_items()));
+    // Row 1 and row 3 are two lines high, row 2 is three (its reason wraps in the column the pill and the button leave): the
+    // buttons, centred in their rows, are 59 px apart both times (50 / 2 - 14 + 1 + 66 / 2 - 14 = 59)
+    let (b1, b2, b3) = (
+        node(&h, "s-onboarding-open-screen-recording").rect(),
+        node(&h, "s-onboarding-open-accessibility").rect(),
+        node(&h, "s-onboarding-open-input-monitoring").rect(),
+    );
+    assert!((b2.top() - b1.top() - 59.0).abs() <= 2.0, "{b1:?} {b2:?}");
+    assert!((b3.top() - b2.top() - 59.0).abs() <= 2.0, "{b2:?} {b3:?}");
+    // The first button is 28 high, 150 wide, ends 11 px (10 padding + the frame's border) before the list's right edge (x 608)
+    assert_old(
+        b1,
+        (459.0, 104.0, 150.0, 28.0),
+        6.0,
+        "Open System Settings of the first row",
+    );
+    // The pill is 10 px before the button
+    let pill = node(&h, "s-onboarding-status-screen-recording").rect();
+    assert!((b1.left() - pill.right() - 10.0).abs() <= 2.0, "{pill:?} {b1:?}");
+    assert!((pill.height() - 22.0).abs() <= 1.0, "{pill:?}");
+    // The footer: Continue ends 16 px before the window's padding, 34 high, 12 px under the band's top line (y 482)
+    let (skip, go) = (
+        node(&h, "s-onboarding-skip").rect(),
+        node(&h, "s-onboarding-continue").rect(),
+    );
+    assert_old(go, (519.0, 494.0, 85.0, 34.0), 6.0, "Continue");
+    assert!((go.left() - skip.right() - 8.0).abs() <= 2.0, "{skip:?} {go:?}");
+    assert!((skip.top() - go.top()).abs() <= 1.0, "{skip:?} {go:?}");
 }

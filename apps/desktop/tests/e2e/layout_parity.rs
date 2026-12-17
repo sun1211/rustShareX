@@ -1170,6 +1170,36 @@ fn blue_picture(s: &Session, name: &str) -> Result<PathBuf, String> {
     Ok(file)
 }
 
+/// The permission onboarding (`$TS` S-NEW-01) under the answers the old picture shows (`Launch::Permissions`): the refresh finds
+/// Screen Recording refused, so the window asks to be shown. The app does not refresh at start-up yet (R5-15), so the test asks.
+fn open_onboarding(s: &mut Session) -> Result<Shot, String> {
+    trigger_job(
+        &mut s.client,
+        "permissions.refresh",
+        json!({ "os": "macos", "onboardingDone": false }),
+    )?;
+    wait_drawn(s, "onboarding")?;
+    Ok(Shot::window("onboarding"))
+}
+
+/// The OCR language manager (`$TS` S-NEW-09): the OCR window on a picture, then *Manage languages…*, as the old driver did.
+fn open_ocr_packs(s: &mut Session) -> Result<Shot, String> {
+    // Open the OCR window on a picture, press Manage languages…, then wait for the manager's window
+    let file = blue_picture(s, "ocr.png")?;
+    trigger_job(
+        &mut s.client,
+        "ocr.start",
+        json!({ "file": file.to_string_lossy() }),
+    )?;
+    wait_for(Duration::from_secs(20), "the Manage languages button", || {
+        let tree = s.client.inspect("ocr").ok()?;
+        sx_e2e_client::main_window::node_in(&tree, "s-ocr-manage-languages").map(|_| ())
+    })?;
+    sx_e2e_client::editor::click(&mut s.client, "ocr", "s-ocr-manage-languages")?;
+    wait_drawn(s, "ocr-packs")?;
+    Ok(Shot::window("ocr-packs"))
+}
+
 /// The OCR window after a refused language pack (`$TS` S-TOOL-10). macOS reads English with no pack (ADR 0014), so the pack
 /// refused here is Hebrew's, one of the languages Vision does not list: the same window state with another language name.
 fn open_ocr(s: &mut Session) -> Result<Shot, String> {
@@ -1616,6 +1646,8 @@ states! {
     (s_com_07, "s-com-07", Mock, open_print_options),
     (s_pin_02, "s-pin-02", Mock, open_pinned_window),
     (s_pin_03, "s-pin-03", Mock, open_pin_options),
+    (s_new_01, "s-new-01", Permissions, open_onboarding),
+    (s_new_09, "s-new-09", Mock, open_ocr_packs),
     (s_new_03, "s-new-03", Plain, |s| {
         let shot = open_import_wizard(s)?;
         // The old picture is the 560 x 464 card of the wizard (`$TS` shows it inside the settings window)

@@ -279,8 +279,8 @@
     "id": "s-new-01",
     "kind": "onboarding",
     "ts_open": "Launch with a denied Screen Recording permission (`SHAREX_E2E_PERMISSIONS`): the onboarding window.",
-    "capture": false,
-    "rust_open": "needs a launch with a denied Screen Recording permission (`cov_c_onboarding.rs`); opener not written"
+    "capture": true,
+    "rust_open": "Launch with the denied Screen Recording answer (`SHAREX_E2E_PERMISSIONS`), `permissions.refresh`: the onboarding window (`open_onboarding`)"
   },
   {
     "id": "s-new-02",
@@ -316,8 +316,8 @@
     "id": "s-new-09",
     "kind": "ocr-packs",
     "ts_open": "OCR window > Manage languages: the language pack manager.",
-    "capture": false,
-    "rust_open": "OCR window > Manage languages; opener not written"
+    "capture": true,
+    "rust_open": "OCR window on a picture > Manage languages… (`open_ocr_packs`)"
   },
   {
     "id": "s-new-10",

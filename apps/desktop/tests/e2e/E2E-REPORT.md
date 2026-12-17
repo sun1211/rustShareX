@@ -2452,8 +2452,10 @@ pictures against the Electron baselines; the result per state is in `target/pari
 | s dest 07 | | | pass | not run | not run | 2026-12-16 |
 | s ed 07a | | | pass | not run | not run | 2026-12-16 |
 | s fx 01 | | | pass | not run | not run | 2026-12-16 |
+| s new 01 | | | pass | not run | not run | 2026-12-17 |
 | s new 03 | | | pass | not run | not run | 2026-12-16 |
 | s new 04 | | | pass | not run | not run | 2026-12-16 |
+| s new 09 | | | pass | not run | not run | 2026-12-17 |
 | s set 02 | | | pass | not run | not run | 2026-12-16 |
 | s shell 08 | | | pass | not run | not run | 2026-12-16 |
 | s tool 21 | | | pass | not run | not run | 2026-12-16 |
