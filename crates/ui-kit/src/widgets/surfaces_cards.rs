@@ -46,7 +46,24 @@ pub fn measure_badge(ui: &Ui, text: &str) -> f32 {
 /// Draws a grey count pill (`.badge`): 12 px secondary text on the pressed-control colour.
 pub fn badge(ui: &mut Ui, theme: &Theme, id: &str, text: &str) -> Response {
     let p = theme.palette();
-    render_badge(ui, id, text, (p.control_pressed, p.text_secondary))
+    render_badge(ui, id, text, (p.control_pressed, p.text_secondary, Stroke::NONE))
+}
+
+/// Draws the accent pill (`.badge.accent`): the accent colour with the accent's ink (the current step of a wizard).
+pub fn badge_accent(ui: &mut Ui, theme: &Theme, id: &str, text: &str) -> Response {
+    render_badge(
+        ui,
+        id,
+        text,
+        (theme.accent.start, theme.accent.foreground, Stroke::NONE),
+    )
+}
+
+/// Draws the outlined pill (`.badge.outline`): no fill, a 1 px control border, secondary words (a step that is not the current one).
+pub fn badge_outline(ui: &mut Ui, theme: &Theme, id: &str, text: &str) -> Response {
+    let p = theme.palette();
+    let border = Stroke::new(1.0, p.control_border);
+    render_badge(ui, id, text, (Color32::TRANSPARENT, p.text_secondary, border))
 }
 
 /// How much of the colour the pill of a toned badge shows (`color-mix(in srgb, <tone> 16%, transparent)`).
@@ -55,16 +72,27 @@ const BADGE_TONE_SHARE: f32 = 0.16;
 /// Draws a green pill (`.badge.success`): the success colour as the words and at 16 % as the pill.
 pub fn badge_success(ui: &mut Ui, theme: &Theme, id: &str, text: &str) -> Response {
     let tone = theme.palette().success;
-    render_badge(ui, id, text, (tone.gamma_multiply(BADGE_TONE_SHARE), tone))
+    render_badge(
+        ui,
+        id,
+        text,
+        (tone.gamma_multiply(BADGE_TONE_SHARE), tone, Stroke::NONE),
+    )
 }
 
 /// The pill of a badge in `fill` with the words in `ink`.
-fn render_badge(ui: &mut Ui, id: &str, text: &str, (fill, ink): (Color32, Color32)) -> Response {
+fn render_badge(
+    ui: &mut Ui,
+    id: &str,
+    text: &str,
+    (fill, ink, stroke): (Color32, Color32, Stroke),
+) -> Response {
     let size = Vec2::new(measure_badge(ui, text), BADGE_HEIGHT);
     let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
     response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Label, true, text));
     // The pill, then the words on its middle
-    ui.painter().rect_filled(rect, RADIUS_PILL, fill);
+    ui.painter()
+        .rect(rect, RADIUS_PILL, fill, stroke, egui::StrokeKind::Inside);
     let font = crate::fonts::font(12.0, 500);
     let align = egui::Align2::CENTER_CENTER;
     ui.painter().text(rect.center(), align, text, font, ink);

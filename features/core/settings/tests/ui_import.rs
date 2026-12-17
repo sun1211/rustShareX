@@ -276,6 +276,84 @@ fn the_wizard_preselects_the_detected_folder_and_runs_the_chosen_items() {
     assert!(h.query_by_label("History: Skipped").is_some());
 }
 
+/// Where the words `wanted` were painted: the galley's own rectangle.
+fn painted(h: &Harness<'static, Rig>, wanted: &str) -> Option<egui::Rect> {
+    h.output().shapes.iter().find_map(|s| {
+        // Only text shapes carry words
+        if let egui::Shape::Text(t) = &s.shape {
+            // The one with the wanted words
+            return (t.galley.text() == wanted).then(|| t.galley.rect.translate(t.pos.to_vec2()));
+        }
+        None
+    })
+}
+
+/// Covers: [UI-S-11-02][S-NEW-03] the wizard is the old dialog: the three step pills on top (the current one in the accent), the step's
+/// body under them with no heading of its own, the six items 26 px apart with the old names, and the footer band with Back, the accent
+/// Import and Cancel at the right end (old picture `s-new-03`, 560 x 464, step 2)
+#[test]
+fn the_wizard_is_the_old_dialog_with_step_pills_and_a_footer_band() {
+    // Scenario: the second step of a detected install, in the window as the old one opens (the harness keeps 8 px at every side)
+    let mut h = wizard(detected());
+    by_id(&h, "s-import-next").click();
+    h.run();
+    h.set_size(egui::vec2(576.0, 480.0));
+    h.run();
+    // The pills: 22 high, 8 px apart, from the body's padding (x 20, y 12)
+    let (source, items, progress) = (
+        by_id(&h, "s-import-step-source").rect(),
+        by_id(&h, "s-import-step-items").rect(),
+        by_id(&h, "s-import-step-progress").rect(),
+    );
+    assert!(
+        (source.left() - 28.0).abs() <= 2.0 && (source.top() - 20.0).abs() <= 2.0,
+        "{source:?}"
+    );
+    assert!((source.height() - 22.0).abs() <= 1.0, "{source:?}");
+    assert!(
+        (items.left() - source.right() - 8.0).abs() <= 1.5
+            && (progress.left() - items.right() - 8.0).abs() <= 1.5
+    );
+    // The wizard has no heading of its own: the window's title says what it is
+    assert!(painted(&h, "Import from an existing ShareX").is_none());
+    // The items have the names of the old wizard and are 26 px apart
+    assert!(
+        painted(&h, "Workflows and hotkeys").is_some() && painted(&h, "Destinations and accounts").is_some()
+    );
+    let (first, second) = (
+        by_id(&h, "s-import-item-settings").rect(),
+        by_id(&h, "s-import-item-workflows").rect(),
+    );
+    assert!(
+        (second.top() - first.top() - 26.0).abs() <= 1.5,
+        "{first:?} {second:?}"
+    );
+    // The footer: Cancel ends 20 px before the window's edge, 34 high, Import (accent) 8 px before it, Back 8 px before that
+    let (back, run, cancel) = (
+        by_id(&h, "s-import-back").rect(),
+        by_id(&h, "s-import-run").rect(),
+        by_id(&h, "s-import-cancel").rect(),
+    );
+    assert!(
+        (cancel.right() - (8.0 + 540.0)).abs() <= 2.0 && (cancel.height() - 34.0).abs() <= 1.0,
+        "{cancel:?}"
+    );
+    assert!(
+        (cancel.left() - run.right() - 8.0).abs() <= 1.5 && (run.left() - back.right() - 8.0).abs() <= 1.5,
+        "{back:?} {run:?} {cancel:?}"
+    );
+    assert!((back.top() - (8.0 + 418.0 - 2.0)).abs() <= 6.0, "{back:?}");
+    let ink = rig().theme.accent.foreground;
+    let accent = h.output().shapes.iter().any(|s| {
+        // The words of the Import button in the accent's ink
+        if let egui::Shape::Text(t) = &s.shape {
+            return t.galley.text() == "Import" && t.fallback_color == ink;
+        }
+        false
+    });
+    assert!(accent, "Import is not the accent button");
+}
+
 /// Ported: "nothing found points at Browse…; a folder without settings and an unreadable folder keep Next disabled"
 /// Covers: [F-SET-20][S-NEW-03]
 #[test]

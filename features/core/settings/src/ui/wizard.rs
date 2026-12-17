@@ -3,11 +3,16 @@
 //! Original: none (rebuild screen). Ported from: `$TS packages/ui-dom/src/settings/import-report/import-wizard.tsx`.
 
 use crate::flows::ImportFlow;
-use egui::Ui;
+use egui::{RichText, Ui};
+use std::cell::RefCell;
 use sx_kernel::i18n::I18n;
 use sx_ui_kit::a11y;
 use sx_ui_kit::theme::Theme;
-use sx_ui_kit::widgets::{ButtonVariant, ListItem, ToggleKind, button, list_box, toggle, window_frame};
+use sx_ui_kit::theme::generated::H_MD;
+use sx_ui_kit::widgets::{
+    ButtonSpec, ButtonVariant, DialogWindowSpec, ListItem, ToggleKind, badge_accent, badge_outline, button,
+    button_ex, dialog_window, list_box, toggle,
+};
 
 /// The six things an import can bring over, in the order of the wizard.
 pub const ITEMS: [&str; 6] = [
@@ -136,28 +141,110 @@ fn ticked(form: &WizardForm) -> Vec<String> {
         .collect()
 }
 
+/// The space between the pills and the step's body (`.v.g12`) and between the lines of the body (`section.v.g8`).
+const BLOCK_GAP: f32 = 12.0;
+const LINE_GAP: f32 = 8.0;
+/// The space between the pills (`.h.g8`) and their height (`.badge`).
+const PILL_GAP: f32 = 8.0;
+const PILL_HEIGHT: f32 = 22.0;
+/// The steps with the ids of their pills and the keys of their names, in order.
+const STEPS: [(WizardStep, &str, &str); 3] = [
+    (WizardStep::Source, "source", "set-import-step-source"),
+    (WizardStep::Items, "items", "set-import-step-items"),
+    (WizardStep::Progress, "progress", "set-import-step-progress"),
+];
+
+/// One step pill: the accent one is the step on show, the others are outlined.
+fn render_pill(ui: &mut Ui, draw: &WizardDraw<'_>, (current, step): (WizardStep, &(WizardStep, &str, &str))) {
+    let id = a11y::make_id(&["import", "step", step.1]);
+    let text = draw.i18n.tr(step.2);
+    // The current step is the accent badge
+    let pill = match current == step.0 {
+        true => badge_accent(ui, draw.theme, &id, &text),
+        false => badge_outline(ui, draw.theme, &id, &text),
+    };
+    a11y::set_label(ui.ctx(), &pill, &text);
+}
+
+/// The three step pills, 8 px apart.
+fn render_pills(ui: &mut Ui, draw: &WizardDraw<'_>, current: WizardStep) {
+    // The row is as high as its pills, not as a control
+    ui.spacing_mut().interact_size.y = PILL_HEIGHT;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = PILL_GAP;
+        // One pill per step, in order
+        for step in &STEPS {
+            render_pill(ui, draw, (current, step));
+        }
+    });
+}
+
+/// The body: the pills, then the body of the step, 12 px apart.
+fn render_body(ui: &mut Ui, draw: &WizardDraw<'_>, form: &mut WizardForm) -> Option<WizardAction> {
+    ui.spacing_mut().item_spacing.y = BLOCK_GAP;
+    render_pills(ui, draw, form.step);
+    // The body of the step lays out its lines 8 px apart
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = LINE_GAP;
+        render_step(ui, draw, form)
+    })
+    .inner
+}
+
+/// The body of the step on show; only the source step can ask for something.
+fn render_step(ui: &mut Ui, draw: &WizardDraw<'_>, form: &mut WizardForm) -> Option<WizardAction> {
+    // One body per step
+    match form.step {
+        WizardStep::Source => render_source(ui, draw, form),
+        WizardStep::Items => render_items_only(ui, draw, form),
+        WizardStep::Progress => render_progress_only(ui, draw, form),
+    }
+}
+
+/// The items step; it asks for nothing.
+fn render_items_only(ui: &mut Ui, draw: &WizardDraw<'_>, form: &mut WizardForm) -> Option<WizardAction> {
+    render_items(ui, draw, form);
+    None
+}
+
+/// The progress step; it asks for nothing.
+fn render_progress_only(ui: &mut Ui, draw: &WizardDraw<'_>, form: &WizardForm) -> Option<WizardAction> {
+    render_progress(ui, draw, form);
+    None
+}
+
 /// Draws the wizard and returns what the user asked.
 pub fn show_wizard(ui: &mut Ui, draw: &WizardDraw<'_>, form: &mut WizardForm) -> Option<WizardAction> {
     let id = a11y::make_id(&["import", "wizard"]);
     let title = draw.i18n.tr("set-import-title");
-    let mut action = None;
-    // The wizard is the window's whole content
-    window_frame(ui, &id, &title, true, |ui| {
-        ui.heading(&title);
-        // One step body, then the navigation row
-        match form.step {
-            WizardStep::Source => action = render_source(ui, draw, form),
-            WizardStep::Items => render_items(ui, draw, form),
-            WizardStep::Progress => render_progress(ui, draw, form),
-        }
-        action = action.take().or(render_navigation(ui, draw, form));
-    });
-    action
+    // What the footer needs is read before the body may change the form
+    let busy = running(draw.flow, form);
+    let cell = RefCell::new(form);
+    // The wizard stands on the card colour (the old one is a card), the footer band on its own
+    ui.painter()
+        .rect_filled(ui.max_rect(), 0.0, draw.theme.palette().bg_card);
+    let spec = DialogWindowSpec {
+        id: &id,
+        title: &title,
+        head: None,
+        dismissable: false,
+        footer: true,
+    };
+    // The wizard is the window's whole content: the body of the step and the footer band with its buttons
+    let shown = dialog_window(
+        ui,
+        draw.theme,
+        &spec,
+        |ui, _| render_body(ui, draw, &mut cell.borrow_mut()),
+        |ui, _| render_footer(ui, draw, &cell.borrow(), busy),
+    );
+    shown.body.or(shown.foot.flatten())
 }
 
 /// Step 1: the folders, the note for the chosen one, Browse and the `.sxb` option.
 fn render_source(ui: &mut Ui, draw: &WizardDraw<'_>, form: &mut WizardForm) -> Option<WizardAction> {
     let all = folders(draw.flow);
+    ui.label(draw.i18n.tr("set-import-source-hint"));
     // Nothing to choose from yet: say how to find one
     if all.is_empty() {
         ui.label(draw.i18n.tr("set-import-none"));
@@ -227,6 +314,7 @@ fn render_source_buttons(ui: &mut Ui, draw: &WizardDraw<'_>) -> Option<WizardAct
 
 /// Step 2: the six items and the keychain note.
 fn render_items(ui: &mut Ui, draw: &WizardDraw<'_>, form: &mut WizardForm) {
+    ui.label(draw.i18n.tr("set-import-items-hint"));
     // One check box per item
     for (item, on) in ITEMS.iter().zip(form.items.iter_mut()) {
         toggle(
@@ -239,7 +327,12 @@ fn render_items(ui: &mut Ui, draw: &WizardDraw<'_>, form: &mut WizardForm) {
             true,
         );
     }
-    ui.weak(draw.i18n.tr("set-import-keychain-note"));
+    // The note under the items: 12 px on a 16 px line in the tertiary colour (`.hint`)
+    let note = RichText::new(draw.i18n.tr("set-import-keychain-note"))
+        .size(12.0)
+        .line_height(Some(16.0))
+        .color(draw.theme.palette().text_tertiary);
+    ui.label(note);
 }
 
 /// Step 3: one row per item, and the failure when there is one.
@@ -286,34 +379,30 @@ fn can_go_back(form: &WizardForm, busy: bool) -> bool {
     form.step != WizardStep::Source && !busy
 }
 
-/// Back, Next or Import, and Cancel.
-fn render_navigation(ui: &mut Ui, draw: &WizardDraw<'_>, form: &WizardForm) -> Option<WizardAction> {
-    let busy = running(draw.flow, form);
+/// The footer buttons, right to left: Cancel at the edge, the forward button of the step, then Back.
+fn render_footer(ui: &mut Ui, draw: &WizardDraw<'_>, form: &WizardForm, busy: bool) -> Option<WizardAction> {
     let folder = selected_folder(draw.flow, form);
-    let mut action = None;
-    ui.horizontal(|ui| {
-        // Back is locked on the first step and while running
-        action = action.take().or(render_nav_button(
-            ui,
-            draw,
-            "back",
-            "set-import-back",
-            can_go_back(form, busy),
-            WizardAction::Back,
-        ));
-        // The forward button of the step
-        action = action.take().or(render_forward(ui, draw, form, folder));
-        // Cancel is locked while running
-        action = action.take().or(render_nav_button(
-            ui,
-            draw,
-            "cancel",
-            "set-import-cancel",
-            !busy,
-            WizardAction::Cancel,
-        ));
-    });
-    action
+    // Cancel is locked while running
+    let cancel = render_nav_button(
+        ui,
+        draw,
+        "cancel",
+        "set-import-cancel",
+        (!busy, false),
+        WizardAction::Cancel,
+    );
+    // The forward button of the step (none on the last step)
+    let forward = render_forward(ui, draw, form, folder);
+    // Back is locked on the first step and while running
+    let back = render_nav_button(
+        ui,
+        draw,
+        "back",
+        "set-import-back",
+        (can_go_back(form, busy), false),
+        WizardAction::Back,
+    );
+    back.or(forward).or(cancel)
 }
 
 /// Next on the source step, Import on the items step, nothing while the run goes on.
@@ -334,7 +423,14 @@ fn render_forward(
 /// Next on the source step; enabled once a folder was found.
 fn render_next(ui: &mut Ui, draw: &WizardDraw<'_>, form: &WizardForm) -> Option<WizardAction> {
     let ready = state_of(draw.flow, form) == Some("found");
-    render_nav_button(ui, draw, "next", "set-import-next", ready, WizardAction::Next)
+    render_nav_button(
+        ui,
+        draw,
+        "next",
+        "set-import-next",
+        (ready, true),
+        WizardAction::Next,
+    )
 }
 
 /// Import on the items step; enabled when an item is ticked.
@@ -348,27 +444,41 @@ fn render_run(
         folder: folder.unwrap_or_default(),
         items: ticked(form),
     };
-    render_nav_button(ui, draw, "run", "set-import-run", form.items.contains(&true), run)
+    render_nav_button(
+        ui,
+        draw,
+        "run",
+        "set-import-run",
+        (form.items.contains(&true), true),
+        run,
+    )
 }
 
-/// One navigation button.
+/// One footer button, the accent one when `primary`; `enabled` says whether it can be pressed.
 fn render_nav_button(
     ui: &mut Ui,
     draw: &WizardDraw<'_>,
     name: &str,
     key: &str,
-    enabled: bool,
+    (enabled, primary): (bool, bool),
     action: WizardAction,
 ) -> Option<WizardAction> {
     let id = a11y::make_id(&["import", name]);
-    let pressed = button(
-        ui,
-        draw.theme,
-        &id,
-        &draw.i18n.tr(key),
-        ButtonVariant::Default,
-        false,
+    let label = draw.i18n.tr(key);
+    // The forward button is the accent one
+    let variant = match primary {
+        true => ButtonVariant::Primary,
+        false => ButtonVariant::Default,
+    };
+    let spec = ButtonSpec {
+        id: &id,
+        label: &label,
+        icon: None,
+        hint: None,
+        variant,
+        active: false,
         enabled,
-    );
-    pressed.clicked().then_some(action)
+        height: H_MD,
+    };
+    button_ex(ui, draw.theme, &spec).clicked().then_some(action)
 }

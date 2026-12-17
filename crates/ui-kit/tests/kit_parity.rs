@@ -19,12 +19,12 @@ use sx_ui_kit::theme::{Accent, Mode, Theme};
 use sx_ui_kit::widgets::{
     BigButtonSpec, ButtonVariant, CardActionSpec, ColorInputSpec, ListItem, ListRow, MenuEntry, MenuItem,
     MenuKind, NumberFieldSpec, Pane, SelectOption, SelectSpec, SettingsNavSpec, SliderSpec, StatusKind,
-    TextAreaSpec, TextFieldSpec, TextKind, ToggleKind, ToolPart, ToolSpec, TreeNode, badge_success, banner,
-    big_button, button, capsule, capsule_icon, card, card_action, card_padded, card_row, classic_scroll_area,
-    color_input, drop_zone, field, flush_mono_list_box, inset_filling_list_box, kv_grid, list_box, menu_list,
-    mono_box, number_field, progress_bar, select, settings_nav, settings_navigation, settings_page, slider,
-    status_bar, status_bar_icon, switch_row, text_area, text_area_filling, text_area_short, text_field,
-    text_field_mono, toggle, tool_frame, tree,
+    TextAreaSpec, TextFieldSpec, TextKind, ToggleKind, ToolPart, ToolSpec, TreeNode, badge_accent,
+    badge_outline, badge_success, banner, big_button, button, capsule, capsule_icon, card, card_action,
+    card_padded, card_row, classic_scroll_area, color_input, drop_zone, field, flush_mono_list_box,
+    inset_filling_list_box, kv_grid, list_box, menu_list, mono_box, number_field, progress_bar, select,
+    settings_nav, settings_navigation, settings_page, slider, status_bar, status_bar_icon, switch_row,
+    text_area, text_area_filling, text_area_short, text_field, text_field_mono, toggle, tool_frame, tree,
 };
 
 /// `--sx-accent` of the default accent, dark theme.
@@ -3258,4 +3258,44 @@ fn a_card_can_have_its_own_padding() {
         "{first:?} in {card:?}"
     );
     assert!((second.top() - first.bottom() - 12.0).abs() < 0.01, "{second:?}");
+}
+
+/// Covers: [UI-S-11-06] the step pills of the import wizard: `.badge.accent` is the accent colour with the accent's ink, `.badge.outline` has no
+/// fill and a 1 px control border, both 22 high with 9 px at the sides of their words
+#[test]
+fn the_accent_and_outline_pills_have_their_own_look() {
+    let harness = draw(|ui, theme, seen| {
+        let accent = badge_accent(ui, theme, "s-accent", "What to import");
+        let outline = badge_outline(ui, theme, "s-outline", "Source");
+        seen.rects.insert("accent", accent.rect);
+        seen.rects.insert("outline", outline.rect);
+    });
+    let seen = harness.state();
+    let theme = dark();
+    let (accent, outline) = (seen.rects["accent"], seen.rects["outline"]);
+    assert!((accent.height() - 22.0).abs() < 0.01 && (outline.height() - 22.0).abs() < 0.01);
+    // The accent pill is filled with the accent colour; the outline pill is not filled
+    let fill_of = |rect: Rect| {
+        rects_of(seen)
+            .into_iter()
+            .find(|r| (r.rect.min - rect.min).length() < 0.5 && (r.rect.size() - rect.size()).length() < 0.5)
+            .map(|r| (r.fill, r.stroke.width, r.stroke.color))
+    };
+    let (accent_fill, _, _) = fill_of(accent).expect("the accent pill is painted");
+    assert_eq!(accent_fill, theme.accent.start);
+    let (outline_fill, width, colour) = fill_of(outline).expect("the outline pill is painted");
+    assert_eq!(outline_fill, Color32::TRANSPARENT);
+    assert!(
+        (width - 1.0).abs() < 0.01 && colour == theme.palette().control_border,
+        "{width} {colour:?}"
+    );
+    // The words of the accent pill are in the accent's ink
+    let ink = seen.shapes.iter().find_map(|s| {
+        // Only the text shape of the pill
+        if let Shape::Text(t) = s {
+            return (t.galley.text() == "What to import").then_some(t.fallback_color);
+        }
+        None
+    });
+    assert_eq!(ink, Some(theme.accent.foreground));
 }
