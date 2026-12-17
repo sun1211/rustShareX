@@ -409,7 +409,7 @@ pub fn text_area(ui: &mut Ui, theme: &Theme, spec: &TextAreaSpec<'_>, text: &mut
                 .font(get_area_font(spec.mono))
                 .layouter(&mut layouter)
                 .desired_rows(1)
-                .min_size(Vec2::new(width, spec.rows as f32 * AREA_LINE + grown))
+                .min_size(Vec2::new(width, get_rows_height(spec.rows) + grown))
                 .desired_width(width)
                 .interactive(!spec.read_only)
                 .hint_text(get_hint(theme, spec.hint));
@@ -426,6 +426,12 @@ pub fn text_area(ui: &mut Ui, theme: &Theme, spec: &TextAreaSpec<'_>, text: &mut
     ui.data_mut(|d| d.insert_temp(grown_key, (grown + dragged).max(0.0)));
     publish_text(ui, &inner, spec.id, spec.label);
     inner.inner
+}
+
+/// The height of the edit of a text area of `rows` rows: the rows' own, but never under what the 80 px minimum frame leaves
+/// (`.textarea { min-height: 80px }`).
+fn get_rows_height(rows: usize) -> f32 {
+    (rows as f32 * AREA_LINE).max(get_area_room(AREA_LEAST))
 }
 
 /// The height the scrolling part of a text area has inside a frame of `frame` outer height: the frame less its two

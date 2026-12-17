@@ -12,7 +12,7 @@ use sx_feature_tools_image::TOOLS_IMAGE_EN;
 use sx_feature_tools_image::analyze_host::Analysis;
 use sx_feature_tools_image::host::{Behavior, ImageToolsHost, ToolsImageIo};
 use sx_feature_tools_image::real::platform_deps;
-use sx_feature_tools_image::ui::analyze_model::{AnalyzeState, Followup as AnalyzeFollowup};
+use sx_feature_tools_image::ui::analyze_model::{AnalyzeAction, AnalyzeState, Followup as AnalyzeFollowup};
 use sx_feature_tools_image::ui::options_model::{
     Family, Followup as OptionsFollowup, OptionsAction, OptionsState,
 };
@@ -573,7 +573,7 @@ fn options_switching_provider_switches_the_section() {
 }
 
 /// Where `wanted` was painted, if it was.
-fn painted_at(h: &Harness<'static, RemoverRig>, wanted: &str) -> Option<egui::Pos2> {
+fn painted_at<S>(h: &Harness<'static, S>, wanted: &str) -> Option<egui::Pos2> {
     h.output().shapes.iter().find_map(|s| {
         // Only text shapes carry words
         if let egui::Shape::Text(t) = &s.shape {
@@ -670,4 +670,88 @@ fn remover_preview_fills_the_window() {
         biggest.width() > 1000.0 && biggest.height() > 540.0,
         "{biggest:?}"
     );
+}
+
+/// Covers: [UI-S-10-01] the Analyze window has the old order: the name and the two pick buttons over the picture, the prompt's
+/// list, box and the full-width Analyze button at the left; Result with its three buttons, the answer box and the failure banner
+/// at the right (s-tool-13)
+#[test]
+fn analyze_shows_the_old_labels_in_order() {
+    // Scenario: a picture and no key, as the old picture shows it
+    let (host, _io, _a) = host(false);
+    host.hub().open_analyze(Some(vec![1]), "analyze.png", None);
+    let mut h = analyze_window(&host);
+    // The harness keeps 8 px at every side: the window itself is 1000 x 650
+    h.set_size(vec2(1016.0, 666.0));
+    pump_analyze(&mut h);
+    let by_id = |id: &str| h.get_by(|n| n.author_id() == Some(id)).rect();
+    // The header row: the name, then the two buttons, all on one line
+    let head = [by_id("s-ai-name"), by_id("s-ai-region"), by_id("s-ai-image")];
+    assert!(
+        head.windows(2).all(|w| w[0].right() <= w[1].left() + 0.5),
+        "{head:?}"
+    );
+    assert!(head.iter().all(|r| r.center().y < 50.0), "{head:?}");
+    // The left column, top to bottom, no wider than its 380 px
+    let left = [
+        by_id("s-ai-picture"),
+        by_id("s-ai-preset"),
+        by_id("s-ai-prompt"),
+        by_id("s-ai-analyze"),
+    ];
+    assert!(
+        left.windows(2).all(|w| w[0].bottom() <= w[1].top() + 0.5),
+        "{left:?}"
+    );
+    assert!(left.iter().all(|r| r.right() < 396.0), "{left:?}");
+    let prompt = painted_at(&h, "Prompt").expect("the Prompt label");
+    assert!(
+        prompt.y > left[0].bottom() && prompt.y < left[1].top(),
+        "{prompt:?}"
+    );
+    // Analyze is as wide as the column
+    assert!(left[3].width() > 330.0, "{:?}", left[3]);
+    // The right column: the heading, its three buttons, the answer box, the banner under it
+    let buttons = [by_id("s-ai-options"), by_id("s-ai-reload"), by_id("s-ai-copy")];
+    assert!(
+        buttons.windows(2).all(|w| w[0].right() <= w[1].left() + 0.5),
+        "{buttons:?}"
+    );
+    let answer = by_id("s-ai-result");
+    assert!(
+        answer.left() > 390.0 && answer.width() > 500.0 && answer.height() > 400.0,
+        "{answer:?}"
+    );
+    assert!(
+        buttons.iter().all(|r| r.bottom() <= answer.top()),
+        "{buttons:?} {answer:?}"
+    );
+    assert!(
+        by_id("s-ai-error").top() >= answer.bottom(),
+        "the banner is under the box"
+    );
+}
+
+/// Covers: [UI-S-10-26] the preset list starts with its own "Choose a preset prompt" entry, shown as the chosen one; picking that
+/// entry leaves the prompt, picking another puts its text in the box (s-tool-13)
+#[test]
+fn analyze_preset_list_starts_with_the_choose_entry() {
+    // Scenario: a window with a prompt typed in
+    let (host, _io, _a) = host(true);
+    host.hub().open_analyze(Some(vec![1]), "a.png", None);
+    let mut h = analyze_window(&host);
+    pump_analyze(&mut h);
+    let view = h.state().state.view(&i18n());
+    assert_eq!(
+        view.presets.first().map(String::as_str),
+        Some("Choose a preset prompt")
+    );
+    assert!(view.presets.len() > 1, "{:?}", view.presets);
+    // The first entry changes nothing
+    let before = h.state().state.prompt.clone();
+    h.state_mut().state.apply(AnalyzeAction::Preset(0));
+    assert_eq!(h.state().state.prompt, before);
+    // The next one is the first preset
+    h.state_mut().state.apply(AnalyzeAction::Preset(1));
+    assert_eq!(h.state().state.prompt, view.presets[1]);
 }

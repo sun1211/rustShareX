@@ -23,7 +23,7 @@ pub enum AnalyzeAction {
     Options,
     /// Read the options and keys again.
     Reload,
-    /// A preset prompt (index into the presets).
+    /// An entry of the presets list: 0 is the "choose" entry, then each preset prompt.
     Preset(usize),
 }
 
@@ -81,7 +81,7 @@ pub struct AnalyzeView {
     pub has_picture: bool,
     /// The hint of the empty frame.
     pub show_hint: bool,
-    /// The preset entries.
+    /// The preset entries; the first is the "choose" entry.
     pub presets: Vec<String>,
     /// Analyze may start.
     pub can_analyze: bool,
@@ -261,7 +261,10 @@ impl AnalyzeState {
             name,
             has_picture: self.image.is_some(),
             show_hint: self.image.is_none(),
-            presets: PRESET_PROMPTS.iter().map(|p| (*p).to_owned()).collect(),
+            // The list starts with its own "choose" entry, as the old select's empty option
+            presets: std::iter::once(i18n.tr("ai-preset"))
+                .chain(PRESET_PROMPTS.iter().map(|p| (*p).to_owned()))
+                .collect(),
             can_analyze: self.can_analyze(),
             busy: self.busy,
             has_result: !self.result.is_empty(),
@@ -284,8 +287,8 @@ impl AnalyzeState {
             AnalyzeAction::Options => return Followup::OpenOptions,
             AnalyzeAction::Reload => self.reload(),
             AnalyzeAction::Preset(i) => {
-                // A preset replaces the prompt
-                if let Some(p) = PRESET_PROMPTS.get(i) {
+                // The first entry is "choose": it leaves the prompt; any other replaces it
+                if let Some(p) = i.checked_sub(1).and_then(|n| PRESET_PROMPTS.get(n)) {
                     self.prompt = (*p).to_owned();
                 }
             }

@@ -198,21 +198,6 @@ pub fn render_area(
     text_area(ui, look.theme, &spec, text);
 }
 
-/// A picture preview (or an empty frame of the same size) with a stable id.
-pub fn render_picture(ui: &mut Ui, id: &str, label: &str, texture: Option<&TextureHandle>, size: Vec2) {
-    // A loaded texture is drawn; without one the space is reserved
-    let response = match texture {
-        Some(texture) => ui.add(
-            egui::Image::new(texture)
-                .max_size(size)
-                .sense(egui::Sense::hover()),
-        ),
-        None => ui.allocate_response(size, egui::Sense::hover()),
-    };
-    a11y::annotate(ui.ctx(), &response, id);
-    a11y::set_label(ui.ctx(), &response, label);
-}
-
 /// Uploads a picture as a texture; `None` when the bytes are not a picture.
 pub fn upload(ctx: &egui::Context, name: &str, bytes: &[u8]) -> Option<TextureHandle> {
     let image = sx_codecs::decode_image(bytes, true).ok()?;

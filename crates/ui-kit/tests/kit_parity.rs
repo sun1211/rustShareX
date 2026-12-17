@@ -2967,3 +2967,33 @@ fn a_number_field_keeps_its_typed_text_when_another_field_is_clicked() {
     h.run();
     assert_eq!(*h.state(), (40.0, 6.0));
 }
+
+/// Covers: [UI-S-10-27] a text area of only a few rows is still 80 px high (`.textarea { min-height: 80px }`; old picture
+/// `s-tool-13`: the prompt box of 3 rows), while one of six rows keeps its own height
+#[test]
+fn a_text_area_is_at_least_80_high() {
+    // Two areas: one of 3 rows, one of 6 rows
+    let heights: Vec<f32> = [3_usize, 6]
+        .into_iter()
+        .map(|rows| {
+            let harness = draw(move |ui, theme, _| {
+                let spec = TextAreaSpec {
+                    id: "s-rows",
+                    label: "Rows",
+                    hint: "",
+                    rows,
+                    read_only: false,
+                    mono: false,
+                    enabled: true,
+                    width: 300.0,
+                };
+                ui.set_width(300.0);
+                let mut text = String::new();
+                text_area(ui, theme, &spec, &mut text);
+            });
+            area_frame(&harness).height()
+        })
+        .collect();
+    assert!((heights[0] - 80.0).abs() < 0.5, "3 rows: {}", heights[0]);
+    assert!((heights[1] - 126.0).abs() < 0.5, "6 rows: {}", heights[1]);
+}
