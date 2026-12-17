@@ -4,9 +4,13 @@
 //! The current frame's picture is not drawn (see handoff B-39); the frame counter, times and cut work.
 
 use super::host::{PickKind, VideoHost};
+use super::parts::{
+    How, Spans, Stage, render_caption_row, render_icon_push, render_mono, render_progress, render_push,
+    render_row, render_small, render_stage, render_timeline, render_word,
+};
 use super::{Look, VideoCmd};
 use crate::gif::{GifState, TrimStatusView};
-use egui::Ui;
+use egui::{Align, Layout, RichText, Ui};
 use serde_json::json;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -15,10 +19,25 @@ use sx_kernel::ReadView;
 use sx_shell::intents::Intent;
 use sx_shell::windows::{WindowContent, WindowCx};
 use sx_tools_data::video::{format_trim_time, parse_trim_time};
+use sx_ui_kit::icons::Icon;
+use sx_ui_kit::theme::generated::H_MD;
 use sx_ui_kit::widgets::{
-    ButtonVariant, RadioOption, SliderSpec, TextFieldSpec, TextKind, button, progress_bar, radio_group,
-    slider, text_field,
+    Pane, RadioOption, SliderSpec, StatusKind, TextFieldSpec, TextKind, ToolPart, ToolSpec, banner,
+    radio_group, slider, text_field_mono, tool_frame,
 };
+
+/// The one column of the window (`.v.p16.g8`).
+const MAIN: Pane = Pane {
+    width: 0.0,
+    pad: 16,
+    gap: 8.0,
+};
+/// The height of the stage (`.tool-trim-preview`).
+const STAGE_HEIGHT: f32 = 270.0;
+/// The gap in the transport, the time row and the mode row (`.h.g12`).
+const ROW_GAP: f32 = 12.0;
+/// The width of a time box (`.w-sm`).
+const TIME_WIDTH: f32 = 110.0;
 
 /// The window's own data: the shown frame, the playback clock and the time boxes while they are edited.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -33,8 +52,8 @@ pub struct GifTrimUi {
     pub start_text: String,
     /// The end box.
     pub end_text: String,
-    /// The selection the boxes were last set from.
-    shown: (usize, usize, usize),
+    /// The selection the boxes were last set from; none before the first sync, so that the boxes start from the kernel's times.
+    shown: Option<(usize, usize, usize)>,
 }
 
 /// The start and end of a selection in seconds.
@@ -46,7 +65,7 @@ fn selection_times(state: &GifState) -> (f64, f64) {
 impl GifTrimUi {
     /// Takes the kernel's selection into the boxes when it changed there, and keeps the frame in range.
     pub fn sync(&mut self, state: &GifState) {
-        let now = (state.first, state.end_exclusive, state.frame_count);
+        let now = Some((state.first, state.end_exclusive, state.frame_count));
         // Only a change in the kernel overwrites what the user is typing
         if self.shown != now {
             let (start, end) = selection_times(state);
@@ -74,21 +93,7 @@ fn status_text(look: &Look<'_>, state: &GifState) -> String {
     }
 }
 
-/// A button.
-fn render_tool(ui: &mut Ui, look: &Look<'_>, id: &str, label_key: &str, enabled: bool) -> bool {
-    button(
-        ui,
-        look.theme,
-        id,
-        &look.i18n.tr(label_key),
-        ButtonVariant::Toolbar,
-        false,
-        enabled,
-    )
-    .clicked()
-}
-
-/// The GIF row: the file and Open.
+/// The GIF row: the caption, the file and Open.
 fn render_open(
     ui: &mut Ui,
     look: &Look<'_>,
@@ -96,99 +101,142 @@ fn render_open(
     host: &dyn VideoHost,
     out: &mut Vec<VideoCmd>,
 ) {
-    ui.horizontal(|ui| {
-        ui.label(look.i18n.tr("gt-gif"));
-        let file = ui.label(state.source.clone().unwrap_or_default());
-        sx_ui_kit::a11y::annotate(ui.ctx(), &file, "gt-file");
-        // A cancelled picker keeps the current GIF
-        if render_tool(ui, look, "gt-open", "gt-open", !state.trimming)
-            && let Some(path) = host.pick(PickKind::Gif)
-        {
-            out.push(VideoCmd::new("gif_tools.open", json!({ "path": path })));
-        }
-    });
+    let path = state.source.clone().unwrap_or_default();
+    let caption = look.i18n.tr("gt-gif");
+    let open = ("gt-open", How::small(!state.trimming));
+    // A cancelled picker keeps the current GIF
+    if render_caption_row(ui, look, &caption, ("gt-file", &path), open)
+        && let Some(path) = host.pick(PickKind::Gif)
+    {
+        out.push(VideoCmd::new("gif_tools.open", json!({ "path": path })));
+    }
 }
 
-/// The picture area: the invitation, an error, or the frame's box.
+/// The why of a refused file, in a box above the picture (`.banner.error`); nothing while no file was refused.
+fn render_refusal(ui: &mut Ui, look: &Look<'_>, state: &GifState) {
+    // Only a refused file has a reason to show
+    if let TrimStatusView::Failed { message } = &state.trim_status
+        && !state.opened
+    {
+        banner(ui, look.theme, "gt-error", StatusKind::Error, message);
+    }
+}
+
+/// The id of the picture's box: the frame's while a GIF is open, else the box that invites opening one.
+fn get_picture_id(opened: bool) -> &'static str {
+    // Only an open GIF has a frame to show
+    match opened {
+        true => "gt-picture",
+        false => "gt-stage",
+    }
+}
+
+/// The picture area: the board of the open GIF's frame, or the invitation to open one.
 fn render_picture(ui: &mut Ui, look: &Look<'_>, state: &GifState) {
-    // An open GIF has a picture box
-    if state.opened {
-        render_frame_box(ui);
-    } else {
-        render_unopened(ui, look, state);
+    let name = look.i18n.tr("gt-picture");
+    let invitation = look.i18n.tr("gt-empty");
+    let stage = Stage {
+        id: get_picture_id(state.opened),
+        name: &name,
+        picture: None,
+        opened: state.opened,
+        invitation: ("gt-empty", &invitation),
+    };
+    render_stage(ui, look.theme, &stage, STAGE_HEIGHT);
+}
+
+/// The glyph and the words of the play button: Pause while the frames play.
+fn get_play(playing: bool) -> (Icon, &'static str) {
+    // The button shows what a click does next
+    match playing {
+        true => (Icon::Pause, "gt-pause"),
+        false => (Icon::Play, "gt-play-label"),
     }
 }
 
-/// The box of the shown frame.
-fn render_frame_box(ui: &mut Ui) {
-    let picture = ui.label("");
-    sx_ui_kit::a11y::annotate(ui.ctx(), &picture, "gt-picture");
-}
-
-/// The why of a refused file.
-fn render_refusal(ui: &mut Ui, message: &str) {
-    let error = ui.label(message.to_owned());
-    sx_ui_kit::a11y::annotate(ui.ctx(), &error, "gt-error");
-}
-
-/// The invitation, with the reason when a file was refused.
-fn render_unopened(ui: &mut Ui, look: &Look<'_>, state: &GifState) {
-    // A refused file shows why
-    if let TrimStatusView::Failed { message } = &state.trim_status {
-        render_refusal(ui, message);
+/// Previous frame, Play and Next frame.
+fn render_steps(ui: &mut Ui, look: &Look<'_>, form: &mut GifTrimUi, state: &GifState) {
+    let locked = !state.opened || state.trimming;
+    let can_prev = !locked && form.frame > 0;
+    let can_next = !locked && form.frame + 1 < state.frame_count;
+    // One frame back, kept inside the GIF
+    if render_icon_push(
+        ui,
+        look,
+        ("gt-prev", "gt-prev"),
+        Icon::SkipBack,
+        How::plain(can_prev),
+    ) {
+        form.frame -= 1;
     }
-    let hint = ui.label(look.i18n.tr("gt-empty"));
-    sx_ui_kit::a11y::annotate(ui.ctx(), &hint, "gt-empty");
+    let (icon, key) = get_play(form.playing);
+    // Play or pause the preview
+    if render_icon_push(ui, look, ("gt-play", key), icon, How::accent(!locked)) {
+        form.playing = !form.playing;
+    }
+    // One frame forward, kept inside the GIF
+    if render_icon_push(
+        ui,
+        look,
+        ("gt-next", "gt-next"),
+        Icon::SkipForward,
+        How::plain(can_next),
+    ) {
+        form.frame += 1;
+    }
+}
+
+/// The frame bar, as wide as the row leaves.
+fn render_seek(ui: &mut Ui, look: &Look<'_>, form: &mut GifTrimUi, state: &GifState) {
+    let spec = SliderSpec {
+        id: "gt-seek",
+        label: &look.i18n.tr("gt-seek"),
+        min: 0.0,
+        max: state.frame_count.saturating_sub(1) as f64,
+        step: 1.0,
+        suffix: "",
+        show_value: false,
+        enabled: state.opened && !state.trimming,
+        width: ui.available_width(),
+    };
+    let mut value = form.frame as f64;
+    slider(ui, look.theme, &spec, &mut value);
+    form.frame = value.round() as usize;
 }
 
 /// Previous, Play, Next, the counter and the frame bar.
 fn render_transport(ui: &mut Ui, look: &Look<'_>, form: &mut GifTrimUi, state: &GifState) {
-    let locked = !state.opened || state.trimming;
-    let can_prev = !locked && form.frame > 0;
-    let can_next = !locked && form.frame + 1 < state.frame_count;
-    ui.horizontal(|ui| {
-        // One frame back, kept inside the GIF
-        if render_tool(ui, look, "gt-prev", "gt-prev", can_prev) {
-            form.frame -= 1;
-        }
-        // Branch on the current state
-        let play_key = if form.playing { "gt-pause" } else { "gt-play-label" };
-        // Play or pause the preview
-        if render_tool(ui, look, "gt-play", play_key, !locked) {
-            form.playing = !form.playing;
-        }
-        // One frame forward, kept inside the GIF
-        if render_tool(ui, look, "gt-next", "gt-next", can_next) {
-            form.frame += 1;
-        }
-        let text = look.i18n.tr_args(
+    // The row holds the three round buttons, the counter and the bar, in that order
+    // The row holds the three round buttons, the counter and the bar, in that order
+    render_row(ui, (H_MD, ROW_GAP), |ui| {
+        render_steps(ui, look, form, state);
+        let args = [
+            ("n", MessageArg::Text((form.frame + 1).to_string())),
+            ("total", MessageArg::Text(state.frame_count.to_string())),
+        ];
+        render_mono(
+            ui,
+            look.theme,
             "gt-frame",
-            &[
-                ("n", MessageArg::Text((form.frame + 1).to_string())),
-                ("total", MessageArg::Text(state.frame_count.to_string())),
-            ],
-            None,
+            &look.i18n.tr_args("gt-frame", &args, None),
         );
-        let label = ui.label(text);
-        sx_ui_kit::a11y::annotate(ui.ctx(), &label, "gt-frame");
-        let spec = SliderSpec {
-            id: "gt-seek",
-            label: &look.i18n.tr("gt-seek"),
-            min: 0.0,
-            max: state.frame_count.saturating_sub(1) as f64,
-            step: 1.0,
-            suffix: "",
-            show_value: false,
-            enabled: !locked,
-            width: 220.0,
-        };
-        let mut value = form.frame as f64;
-        slider(ui, look.theme, &spec, &mut value);
-        form.frame = value.round() as usize;
+        render_seek(ui, look, form, state);
     });
 }
 
-/// One time box.
+/// The timeline strip: the selected frames framed, the shown frame marked, all in shares of the frame count.
+fn render_strip(ui: &mut Ui, look: &Look<'_>, form: &GifTrimUi, state: &GifState) {
+    let spans = Spans {
+        start: state.first as f64,
+        end: state.end_exclusive as f64,
+        position: form.frame as f64,
+        length: state.frame_count as f64,
+    };
+    let name = look.i18n.tr("gt-timeline");
+    render_timeline(ui, look.theme, ("gt-timeline", &name), spans);
+}
+
+/// One time box; true when the user left it.
 fn render_time(ui: &mut Ui, look: &Look<'_>, id: &str, buffer: &mut String, enabled: bool) -> bool {
     let spec = TextFieldSpec {
         id,
@@ -197,12 +245,41 @@ fn render_time(ui: &mut Ui, look: &Look<'_>, id: &str, buffer: &mut String, enab
         kind: TextKind::Single,
         invalid: false,
         enabled,
-        width: 110.0,
+        width: TIME_WIDTH,
     };
-    text_field(ui, look.theme, &spec, buffer).lost_focus()
+    text_field_mono(ui, look.theme, &spec, buffer).lost_focus()
 }
 
-/// The start and end boxes, the marks, the length and Reset.
+/// A word, its time box and the button that takes the shown frame into it; true when the box was left, and the button.
+fn render_bound(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    buffer: &mut String,
+    (word, id, jump): (&str, &str, (&str, Icon)),
+    enabled: bool,
+) -> (bool, bool) {
+    render_word(ui, look.theme, &look.i18n.tr(word));
+    let left = render_time(ui, look, id, buffer, enabled);
+    let pressed = render_icon_push(ui, look, (jump.0, jump.0), jump.1, How::small(enabled));
+    (left, pressed)
+}
+
+/// The length of the selection (`.muted`).
+fn render_length(ui: &mut Ui, look: &Look<'_>, state: &GifState) {
+    // The length is the selection's end less its start, in the muted ink
+    // The length is the selection's end less its start, in the muted ink
+    let (start, end) = selection_times(state);
+    let length = format_trim_time((end - start).max(0.0));
+    let text = look
+        .i18n
+        .tr_args("gt-duration", &[("value", MessageArg::Text(length))], None);
+    let ink = look.theme.palette().text_secondary;
+    let label = ui.label(RichText::new(&text).color(ink));
+    sx_ui_kit::a11y::annotate(ui.ctx(), &label, "gt-duration");
+    sx_ui_kit::a11y::set_label(ui.ctx(), &label, &text);
+}
+
+/// The start and end boxes with their jump buttons, the length and Reset.
 fn render_times(
     ui: &mut Ui,
     look: &Look<'_>,
@@ -211,41 +288,42 @@ fn render_times(
     out: &mut Vec<VideoCmd>,
 ) {
     let enabled = state.opened && !state.trimming;
-    ui.horizontal(|ui| {
-        ui.label(look.i18n.tr("gt-start-label"));
-        let start_done = render_time(ui, look, "gt-start", &mut form.start_text, enabled);
+    render_row(ui, (H_MD, ROW_GAP), |ui| {
+        let start = ("gt-start-label", "gt-start", ("gt-set-start", Icon::ChevronFirst));
+        let (start_done, set_start) = render_bound(ui, look, &mut form.start_text, start, enabled);
         // Mark the start at the shown frame
-        if render_tool(ui, look, "gt-set-start", "gt-set-start", enabled) {
-            out.push(VideoCmd::new(
-                "gif_tools.select_frames",
-                json!({ "first": form.frame }),
-            ));
+        if set_start {
+            out.push(get_mark("first", form.frame));
         }
-        ui.label(look.i18n.tr("gt-end-label"));
-        let end_done = render_time(ui, look, "gt-end", &mut form.end_text, enabled);
+        let end = ("gt-end-label", "gt-end", ("gt-set-end", Icon::ChevronLast));
+        let (end_done, set_end) = render_bound(ui, look, &mut form.end_text, end, enabled);
         // Mark the end at the shown frame (inclusive)
-        if render_tool(ui, look, "gt-set-end", "gt-set-end", enabled) {
-            out.push(VideoCmd::new(
-                "gif_tools.select_frames",
-                json!({ "last": form.frame }),
-            ));
+        if set_end {
+            out.push(get_mark("last", form.frame));
         }
         // Leaving a box commits both times; unreadable text returns to the last good selection
         if start_done || end_done {
             commit_times(form, state, out);
         }
-        let (start, end) = selection_times(state);
-        let length = format_trim_time((end - start).max(0.0));
-        let text = look
-            .i18n
-            .tr_args("gt-duration", &[("value", MessageArg::Text(length))], None);
-        let label = ui.label(text);
-        sx_ui_kit::a11y::annotate(ui.ctx(), &label, "gt-duration");
+        render_length(ui, look, state);
         // Reset selects every frame again
-        if render_tool(ui, look, "gt-reset", "gt-reset", enabled) {
+        if render_icon_push(
+            ui,
+            look,
+            ("gt-reset", "gt-reset"),
+            Icon::RotateCcw,
+            How::small(enabled),
+        ) {
             out.push(reset_command(state));
         }
     });
+}
+
+/// The command that marks the frame `index` as the `edge` ("first" or "last") of the selection.
+fn get_mark(edge: &str, index: usize) -> VideoCmd {
+    let mut params = serde_json::Map::new();
+    params.insert(edge.to_owned(), json!(index));
+    VideoCmd::new("gif_tools.select_frames", params.into())
 }
 
 /// The command that selects every frame again.
@@ -274,16 +352,10 @@ fn commit_times(form: &mut GifTrimUi, state: &GifState, out: &mut Vec<VideoCmd>)
 fn render_status(ui: &mut Ui, look: &Look<'_>, state: &GifState) {
     // The bar shows only while a cut runs
     if state.trimming {
-        progress_bar(
-            ui,
-            look.theme,
-            "gt-progress",
-            Some((state.percent / 100.0) as f32),
-            300.0,
-        );
+        render_progress(ui, look.theme, "gt-progress", (state.percent / 100.0) as f32);
     }
-    let label = ui.label(status_text(look, state));
-    sx_ui_kit::a11y::annotate(ui.ctx(), &label, "gt-status");
+    let ink = look.theme.palette().text_secondary;
+    render_small(ui, "gt-status", &status_text(look, state), ink);
 }
 
 /// The Lossless / Re-encode choice.
@@ -302,15 +374,16 @@ fn render_mode(ui: &mut Ui, look: &Look<'_>, state: &GifState, out: &mut Vec<Vid
         },
     ];
     let mut selected = usize::from(state.reencode);
-    // A new choice goes to the kernel
-    if radio_group(
+    let changed = radio_group(
         ui,
         look.theme,
         "gt-mode",
         &look.i18n.tr("gt-mode"),
         &options,
         &mut selected,
-    ) {
+    );
+    // A new choice goes to the kernel
+    if changed {
         out.push(VideoCmd::new(
             "gif_tools.set_reencode",
             json!({ "reencode": selected == 1 }),
@@ -332,17 +405,41 @@ fn render_save(
     } else {
         render_export(ui, look, state, host, out);
     }
+}
+
+/// Show output folder; on only after a saved cut.
+fn render_folder(ui: &mut Ui, look: &Look<'_>, state: &GifState, host: &dyn VideoHost) {
     let saved = state.trim_status == TrimStatusView::Saved;
+    let show = ("gt-show-folder", "gt-show-folder");
     // The saved file's folder opens
-    if render_tool(ui, look, "gt-show-folder", "gt-show-folder", saved) {
+    if render_push(ui, look, show, Some(Icon::FolderOpen), How::plain(saved)) {
         host.reveal(&state.trim_output);
     }
+}
+
+/// The mode row: its word and choices at the left, Save and the folder button at the right.
+fn render_mode_row(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    state: &GifState,
+    host: &dyn VideoHost,
+    out: &mut Vec<VideoCmd>,
+) {
+    render_row(ui, (H_MD, ROW_GAP), |ui| {
+        render_word(ui, look.theme, &look.i18n.tr("gt-mode-label"));
+        render_mode(ui, look, state, out);
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            // From the right edge: the folder button, then Save
+            render_folder(ui, look, state, host);
+            render_save(ui, look, state, host, out);
+        });
+    });
 }
 
 /// Stop, which ends the running cut.
 fn render_stop(ui: &mut Ui, look: &Look<'_>, out: &mut Vec<VideoCmd>) {
     // Stop asks the kernel to end the run
-    if render_tool(ui, look, "gt-cancel", "gt-cancel", true) {
+    if render_push(ui, look, ("gt-cancel", "gt-cancel"), None, How::accent(true)) {
         out.push(VideoCmd::new("gif_tools.cancel_trim", json!({})));
     }
 }
@@ -355,8 +452,9 @@ fn render_export(
     host: &dyn VideoHost,
     out: &mut Vec<VideoCmd>,
 ) {
+    let save = ("gt-save", "gt-save");
     // A cancelled picker cancels the export
-    if render_tool(ui, look, "gt-save", "gt-save", state.opened)
+    if render_push(ui, look, save, Some(Icon::Scissors), How::accent(state.opened))
         && let Some(path) = host.pick(PickKind::SaveGif)
     {
         out.extend(get_export_commands(&path));
@@ -396,6 +494,26 @@ fn get_tick(dt: f64, form: &mut GifTrimUi, state: &GifState) {
     }
 }
 
+/// The column: caption row, picture, transport, timeline, times, status and mode.
+fn render_column(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    form: &mut GifTrimUi,
+    state: &GifState,
+    host: &dyn VideoHost,
+    out: &mut Vec<VideoCmd>,
+) {
+    // Top to bottom as the old window
+    render_open(ui, look, state, host, out);
+    render_refusal(ui, look, state);
+    render_picture(ui, look, state);
+    render_transport(ui, look, form, state);
+    render_strip(ui, look, form, state);
+    render_times(ui, look, form, state, out);
+    render_status(ui, look, state);
+    render_mode_row(ui, look, state, host, out);
+}
+
 /// The whole window; returns the commands the user asked for.
 pub fn render_window(
     ui: &mut Ui,
@@ -410,16 +528,20 @@ pub fn render_window(
     // Playback advances by the frame time and keeps the repaints coming
     get_tick(f64::from(ui.input(|i| i.unstable_dt)), form, state);
     request_repaint_while(ui, form);
-    ui.vertical(|ui| {
-        render_open(ui, look, state, host, &mut out);
-        render_picture(ui, look, state);
-        render_transport(ui, look, form, state);
-        render_times(ui, look, form, state, &mut out);
-        render_status(ui, look, state);
-        ui.horizontal(|ui| {
-            render_mode(ui, look, state, &mut out);
-            render_save(ui, look, state, host, &mut out);
-        });
+    // One column under the shell's frame
+    let spec = ToolSpec {
+        id: "gt",
+        toolbar: None,
+        left: None,
+        right: None,
+        footer: false,
+        main: MAIN,
+    };
+    tool_frame(ui, look.theme, &spec, |ui, part| {
+        // Only the middle part is used
+        if part == ToolPart::Centre {
+            render_column(ui, look, form, state, host, &mut out);
+        }
     });
     out
 }
@@ -450,9 +572,8 @@ impl WindowContent for GifTrimmerWindow {
             i18n: cx.i18n,
         };
         let host = Arc::clone(&self.host);
-        let commands = egui::CentralPanel::default()
-            .show(ui, |ui| render_window(ui, &look, &mut self.form, &state, &*host))
-            .inner;
+        // The tool frame draws its own margins and panels, straight on the window's area
+        let commands = render_window(ui, &look, &mut self.form, &state, &*host);
         // Progress arrives from the kernel while a cut runs
         ui.ctx()
             .request_repaint_after(std::time::Duration::from_millis(200));

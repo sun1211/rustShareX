@@ -7,13 +7,13 @@
 use super::feed::FrameFeed;
 use super::host::{FrameSource, PickKind, VideoHost};
 use super::parts::{
-    How, Spans, Stage, measure_push, render_icon_push, render_mono, render_push, render_row, render_small,
-    render_stage, render_timeline, render_word,
+    How, Spans, Stage, render_caption_row, render_icon_push, render_mono, render_progress, render_push,
+    render_row, render_small, render_stage, render_timeline, render_word,
 };
 use super::{Look, VideoCmd};
 use crate::player::FRAME;
 use crate::trimmer::{TrimmerState, TrimmerStatus};
-use egui::{Align, Layout, RichText, Ui, vec2};
+use egui::{Align, Layout, RichText, Ui};
 use serde_json::json;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -23,10 +23,9 @@ use sx_shell::intents::Intent;
 use sx_shell::windows::{WindowContent, WindowCx};
 use sx_tools_data::video::format_trim_time;
 use sx_ui_kit::icons::Icon;
-use sx_ui_kit::theme::generated::{H_MD, H_SM};
+use sx_ui_kit::theme::generated::H_MD;
 use sx_ui_kit::widgets::{
-    Pane, RadioOption, TextFieldSpec, TextKind, ToolPart, ToolSpec, caption_label, progress_bar, radio_group,
-    text_field_mono, tool_frame,
+    Pane, RadioOption, TextFieldSpec, TextKind, ToolPart, ToolSpec, radio_group, text_field_mono, tool_frame,
 };
 
 /// The one column of the window (`.v.p16.g8`).
@@ -39,12 +38,8 @@ const MAIN: Pane = Pane {
 const STAGE_HEIGHT: f32 = 270.0;
 /// The gap in the transport, the time row and the mode row (`.h.g12`).
 const ROW_GAP: f32 = 12.0;
-/// The gap in the caption row (`.h.g8`).
-const CAPTION_GAP: f32 = 8.0;
 /// The width of a time box (`.w-sm`).
 const TIME_WIDTH: f32 = 110.0;
-/// The size of the file name (`.mono.small`).
-const FILE_SIZE: f32 = 11.0;
 
 /// The window's own data: the two time boxes while they are edited, the playhead and the frame on the stage.
 #[derive(Default)]
@@ -129,37 +124,15 @@ fn render_open(
     host: &dyn VideoHost,
     out: &mut Vec<VideoCmd>,
 ) {
-    let how = How::small(!state.running);
-    let open = ("vt-open", "vt-open");
-    // The path takes what the button leaves
-    let room = ui.available_width() - measure_push(ui, look, open, Some(Icon::FolderOpen), how);
-    render_row(ui, (H_SM, CAPTION_GAP), |ui| {
-        caption_label(ui, look.theme, &look.i18n.tr("vt-video"));
-        // The caption, the path and the button are two gaps apart
-        render_file(ui, look, state, room - ui.min_rect().width() - 2.0 * CAPTION_GAP);
-        // A cancelled picker keeps the current video
-        if render_push(ui, look, open, Some(Icon::FolderOpen), how)
-            && let Some(path) = host.pick(PickKind::Video)
-        {
-            out.push(VideoCmd::new("video_trimmer.open", json!({ "path": path })));
-        }
-    });
-}
-
-/// The opened file's path, as much of it as fits (`.mono.small.ellipsis.grow`).
-fn render_file(ui: &mut Ui, look: &Look<'_>, state: &TrimmerState, width: f32) {
-    // The path is cut with an ellipsis where it does not fit, on the middle line of the row
     let path = state.input.clone().unwrap_or_default();
-    let ink = look.theme.palette().text;
-    let size = vec2(width.max(0.0), H_SM);
-    ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
-        // The box keeps its width whatever the path is, so that Open video… stays at the right edge
-        ui.set_min_width(size.x);
-        let words = RichText::new(&path).monospace().size(FILE_SIZE).color(ink);
-        let label = ui.add(egui::Label::new(words).truncate());
-        sx_ui_kit::a11y::annotate(ui.ctx(), &label, "vt-file");
-        sx_ui_kit::a11y::set_label(ui.ctx(), &label, &path);
-    });
+    let caption = look.i18n.tr("vt-video");
+    let open = ("vt-open", How::small(!state.running));
+    // A cancelled picker keeps the current video
+    if render_caption_row(ui, look, &caption, ("vt-file", &path), open)
+        && let Some(path) = host.pick(PickKind::Video)
+    {
+        out.push(VideoCmd::new("video_trimmer.open", json!({ "path": path })));
+    }
 }
 
 /// The stage: the frame at the playhead, or the invitation to open a video.
@@ -356,23 +329,11 @@ fn render_length(ui: &mut Ui, look: &Look<'_>, state: &TrimmerState) {
     sx_ui_kit::a11y::set_label(ui.ctx(), &label, &text);
 }
 
-/// The progress bar of a running cut, as wide as the column.
-fn render_progress(ui: &mut Ui, look: &Look<'_>, state: &TrimmerState) {
-    let width = ui.available_width();
-    progress_bar(
-        ui,
-        look.theme,
-        "vt-progress",
-        Some((state.percent / 100.0) as f32),
-        width,
-    );
-}
-
 /// The progress bar of a running cut and the status line.
 fn render_status(ui: &mut Ui, look: &Look<'_>, state: &TrimmerState) {
     // The bar shows only while a cut runs
     if state.running {
-        render_progress(ui, look, state);
+        render_progress(ui, look.theme, "vt-progress", (state.percent / 100.0) as f32);
     }
     let ink = look.theme.palette().text_secondary;
     render_small(ui, "vt-status", &status_text(look, state), ink);

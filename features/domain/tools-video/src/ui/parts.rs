@@ -12,8 +12,8 @@ use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::theme::generated::{H_MD, H_SM, RADIUS_SM};
 use sx_ui_kit::widgets::{
-    ButtonSpec, ButtonVariant, CardActionSpec, IconButtonSpec, button_ex, button_wide, card_action,
-    checker_cells, icon_button_sized, measure_button_ex,
+    ButtonSpec, ButtonVariant, CardActionSpec, IconButtonSpec, button_ex, button_wide, caption_label,
+    card_action, checker_cells, icon_button_sized, measure_button_ex, progress_bar,
 };
 
 /// The height of the timeline strip (`.timeline`).
@@ -230,6 +230,52 @@ pub fn render_small(ui: &mut Ui, id: &str, text: &str, ink: Color32) {
         true => render_blank(ui, id),
         false => render_line(ui, id, text, ink),
     }
+}
+
+/// The gap in the caption row (`.h.g8`).
+const CAPTION_GAP: f32 = 8.0;
+
+/// The opened file's path, as much of it as fits (`.mono.small.ellipsis.grow`), in a box `width` wide.
+fn render_file(ui: &mut Ui, look: &Look<'_>, (id, path): (&str, &str), width: f32) {
+    // The path is cut with an ellipsis where it does not fit, on the middle line of the row
+    let ink = look.theme.palette().text;
+    let size = vec2(width.max(0.0), H_SM);
+    ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
+        // The box keeps its width whatever the path is, so that the button stays at the right edge
+        ui.set_min_width(size.x);
+        let words = RichText::new(path).monospace().size(MONO_SIZE).color(ink);
+        let label = ui.add(egui::Label::new(words).truncate());
+        a11y::annotate(ui.ctx(), &label, id);
+        a11y::set_label(ui.ctx(), &label, path);
+    });
+}
+
+/// The caption row of a window over a file: the caption, the file's path and the small button that opens another; true when it
+/// was clicked. `file` is the id and the path, `open` the id (also the key of the words) and the look of the button.
+pub fn render_caption_row(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    caption: &str,
+    file: (&str, &str),
+    (open, how): (&str, How),
+) -> bool {
+    let button = (open, open);
+    // The path takes what the button leaves
+    let room = ui.available_width() - measure_push(ui, look, button, Some(Icon::FolderOpen), how);
+    let mut clicked = false;
+    render_row(ui, (H_SM, CAPTION_GAP), |ui| {
+        caption_label(ui, look.theme, caption);
+        // The caption, the path and the button are two gaps apart
+        render_file(ui, look, file, room - ui.min_rect().width() - 2.0 * CAPTION_GAP);
+        clicked = render_push(ui, look, button, Some(Icon::FolderOpen), how);
+    });
+    clicked
+}
+
+/// The progress bar of a running cut, as wide as the column, named `id`; `share` is 0..=1.
+pub fn render_progress(ui: &mut Ui, theme: &Theme, id: &str, share: f32) {
+    let width = ui.available_width();
+    progress_bar(ui, theme, id, Some(share), width);
 }
 
 /// A named node that takes no room and leaves no gap, as an element that is not there.

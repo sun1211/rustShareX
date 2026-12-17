@@ -518,3 +518,113 @@ fn the_preview_fills_the_middle_and_the_list_rows_carry_the_file_names() {
     assert_eq!(text(&h, "gm-row-0"), "a.png");
     assert_eq!(text(&h, "gm-row-1"), "b.png");
 }
+
+/// The GIF trimmer as the old window opens: 900 x 720 (the harness keeps 8 px at every side).
+fn trimmer_at_old_size(state: GifState) -> Harness<'static, Rig<GifTrimUi>> {
+    // The window opens at the standard size
+    let mut h = trimmer(state);
+    h.set_size(egui::vec2(916.0, 736.0));
+    settle(&mut h);
+    h
+}
+
+/// Asserts that `rect` starts at (`x`, `y`) of the old window (+ the harness's 8 px) and is `size` big, within 2 px.
+fn assert_old(rect: egui::Rect, (x, y): (f32, f32), size: (f32, f32), what: &str) {
+    let want = egui::Rect::from_min_size(egui::pos2(8.0 + x, 8.0 + y), egui::vec2(size.0, size.1));
+    // Each edge may be off by the rounding of the old picture only
+    assert!(
+        (rect.min - want.min).abs().max_elem() <= 2.0 && (rect.size() - want.size()).abs().max_elem() <= 2.0,
+        "{what}: {rect:?}, the old window has {want:?}"
+    );
+}
+
+/// Covers: [UI-S-10-01] the GIF trimmer is one column as the old window: the GIF row, the picture box, the transport with the
+/// frame counter and bar, the strip, the times, the mode row with Save and Show output folder at the right (s-tool-19)
+#[test]
+fn gif_trimmer_shows_the_old_rows_in_order() {
+    // Scenario: the window as it opens, without a GIF
+    let h = trimmer_at_old_size(GifState::default());
+    // Open GIF… is the small button at the right end of the caption row, the picture box is 270 high
+    assert_old(rect(&h, "gt-open"), (777.0, 16.0), (107.0, 28.0), "Open GIF…");
+    assert_old(rect(&h, "gt-stage"), (16.0, 52.0), (868.0, 270.0), "picture box");
+    // The three round buttons are 34 px wide and 12 px apart, the counter 12 px after them
+    assert_old(rect(&h, "gt-prev"), (16.0, 330.0), (34.0, 34.0), "previous");
+    assert_old(rect(&h, "gt-play"), (62.0, 330.0), (34.0, 34.0), "play");
+    assert_old(rect(&h, "gt-next"), (108.0, 330.0), (34.0, 34.0), "next");
+    assert!(
+        (rect(&h, "gt-frame").left() - (8.0 + 154.0)).abs() <= 2.0,
+        "{:?}",
+        rect(&h, "gt-frame")
+    );
+    // The strip is 56 high under the transport, as wide as the column
+    assert_old(rect(&h, "gt-timeline"), (16.0, 372.0), (868.0, 56.0), "strip");
+    // The times: the jump buttons are 28 wide and follow the 110 wide boxes, which sit on the middle line of the 34 high row
+    assert_old(
+        rect(&h, "gt-set-start"),
+        (185.0, 439.0),
+        (28.0, 28.0),
+        "set start",
+    );
+    assert_old(rect(&h, "gt-set-end"), (386.0, 439.0), (28.0, 28.0), "set end");
+    assert_old(rect(&h, "gt-reset"), (561.0, 439.0), (28.0, 28.0), "reset");
+    let middle = rect(&h, "gt-start").center().y;
+    assert!((middle - (8.0 + 453.0)).abs() <= 1.0, "{middle}");
+    // The mode row: Save and Show output folder end at the right edge, 12 px apart; their widths follow the words, which the
+    // fonts set to within 4 px of the old picture
+    let (save, folder) = (rect(&h, "gt-save"), rect(&h, "gt-show-folder"));
+    assert!((folder.right() - (8.0 + 884.0)).abs() <= 2.0, "{folder:?}");
+    assert!(
+        (folder.width() - 182.0).abs() <= 4.0 && (save.width() - 173.0).abs() <= 4.0,
+        "{save:?} {folder:?}"
+    );
+    assert!(
+        (folder.left() - save.right() - 12.0).abs() <= 1.0,
+        "{save:?} {folder:?}"
+    );
+    assert!(
+        (save.top() - (8.0 + 486.0)).abs() <= 2.0 && (save.height() - 34.0).abs() <= 1.0,
+        "{save:?}"
+    );
+}
+
+/// Covers: [UI-S-10-02] Save trimmed GIF… is the accent button (`variant="primary"`): its words are painted in the accent's ink
+#[test]
+fn save_trimmed_gif_is_the_accent_button() {
+    // Scenario: an open GIF, so that Save works
+    let h = trimmer_at_old_size(four_frames());
+    let ink = Theme::new(ThemeMode::Dark, Accent::default_accent())
+        .accent
+        .foreground;
+    assert_eq!(painted(&h, "Save trimmed GIF…").expect("Save").1, ink);
+}
+
+/// Covers: [UI-S-10-35] a refused file is told in a box above the picture, and the picture box stays
+#[test]
+fn a_refused_gif_is_a_box_above_the_picture() {
+    // Scenario: the file was not a GIF
+    let state = GifState {
+        trim_status: TrimStatusView::Failed {
+            message: "This is not a valid animated GIF.".into(),
+        },
+        ..GifState::default()
+    };
+    let h = trimmer_at_old_size(state);
+    let error = rect(&h, "gt-error");
+    let stage = rect(&h, "gt-stage");
+    // The box is over the picture box, which keeps its invitation
+    assert!(
+        error.bottom() <= stage.top() && error.width() > 800.0,
+        "{error:?} {stage:?}"
+    );
+    assert!(has(&h, "gt-empty"));
+}
+
+/// Covers: [UI-S-10-36] the time boxes of a window that has no GIF yet read 00:00.000, as the old window's do
+#[test]
+fn the_time_boxes_of_an_empty_trimmer_read_zero() {
+    // Scenario: the window as it opens
+    let h = trimmer_at_old_size(GifState::default());
+    // Both boxes hold the zero time, not an empty text
+    assert_eq!(text(&h, "gt-start"), "00:00.000");
+    assert_eq!(text(&h, "gt-end"), "00:00.000");
+}
