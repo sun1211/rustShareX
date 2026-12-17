@@ -15,6 +15,8 @@ native-tests = ["fake", "native-shell", "native-desktop"]
 native-shell = ["dep:rusqlite", "dep:notify", "dep:interprocess", "dep:fs4", "dep:rfd", "dep:rustix", "dep:png"]
 # R5-04: global hotkeys, tray and menus, secure store (the Keychain, Credential Manager, Secret Service).
 native-desktop = ["dep:global-hotkey", "dep:tray-icon", "dep:muda", "dep:keyring"]
+# Plan v6 card P3: a global allocator that logs every allocation of 1 MiB or more; a diagnostic build only.
+alloc-trace = []
 # R7-01: the e2e build reads SHAREX_E2E_UPLOAD_SERVER and sends provider hosts to the mock host (never in a normal build).
 e2e = []
 

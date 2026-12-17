@@ -15,6 +15,8 @@ name = "sharex-desktop"
 path = "src/main.rs"
 
 [features]
+# Logs every allocation of 1 MiB or more to SHAREX_ALLOC_TRACE_FILE (plan v6 card P3); a diagnostic build, never shipped.
+alloc-trace = ["sx-platform/alloc-trace"]
 # The control channel and the SHAREX_E2E_* fakes; a release build never has them (invariant I14).
 e2e = ["dep:sx-control", "sx-shell/e2e", "sx-platform/fake", "sx-platform/e2e", "dep:winit"]
 
