@@ -16,6 +16,13 @@ after the fixes every design needs.
   answers (§0.5), the new card **P0** (§5.0), the linear **execution script with a real-run proof per step** (§12), the
   **pre-flight and blocker register** and the real-run recipes (§13, Appendix D). The real runs found three baseline errors
   (Appendix C, C-11 … C-13). **Start at §12.**
+- **Revision 4:** 2026-12-17, refined after the review of the UI parity plan and of its one full execution
+  (`docs/plan/v6/PLAN_REVIEW_ui_parity_readiness.md`). The base commit `e77f4460` is 119 commits old; this revision records what
+  drifted (a 9 MB emoji table in the binary, five files whose cited lines moved, the red list, today's displays and disks),
+  makes the trace gate honest (`trace --card V6-*` checks 0 ids), corrects the count of `catch_unwind` sites (12, not 13), and
+  adds two execution rules (EC11 regression sweep, EC12 a gate must prove it can fail), a flake rule, a resume rule, a
+  borderline measuring rule and three owner decisions (D12-D14). **Every change is in Appendix E**, split into facts
+  corrected and contract additions the owner confirms (D12). Start at §12 as before.
 - **How to work:** `CLAUDE.md`, `docs/convention.md` §0, §7, §7.1, §8, §17.2, `docs/plan/migrations_rust/AGENT_PROTOCOL.md`.
   This file is the spec; a card is done only when its **Accept** lines **and the real-run proof of its row in §12** are shown
   true with command output (§0.4, §4).
@@ -116,6 +123,8 @@ These rules bind whoever carries out the plan (a person or an agent). The step l
 | EC8 | Stop, never work around | The only places that may stop the script are in §12.3. Any other failure is written to `handoffs/<step>.md` with the failing command and its output and raised as a new STOP; the step is never replaced by something that passes. |
 | EC9 | Owner-run is a closed list | Only the items of §13.3 are `NOT VERIFIED (owner)`; everything else the AI runs itself (owner answer 2026-12-15). Owner **sign-offs** (looking at a screen, §12.4) do not stop the script. |
 | EC10 | Commits | Local commits on the v6 branch only, one per step (sub-steps as listed), Conventional Commits, `Refs: V6-<id>`, no AI trailer (CLAUDE.md rule 8). Pushing needs a separate instruction from the owner. |
+| EC11 | Regression sweep after a product change (Revision 4, D12) | From E-03 on, a row that changes product code is not `done` until its **after** run also covers the other targets: the size of the stripped binary (`ls -l`; `cargo xtask resource --scenario size` once E-16 exists), one `idle-real` run (once E-02 exists) and the suites the row names, each compared with the table of the previous `done` row. A number worse by more than the ±10 % reproducibility band of E-09 (T4a: more than the +100 KB of the Z1 ratchet) is a FAIL of the row: the two outputs go in its handoff and the fix is a new commit. Reason: in the UI parity work one change to a shared widget broke 2 tests and 13 pictures of another stage and was found only by the last sweep |
+| EC12 | A gate must prove it can fail (Revision 4, D12) | Every gate command a row names prints how many items it checked; **0 checked is not a pass**. `cargo xtask trace --card V6-<id>` prints `0 ids checked, 0 with gaps` and exits 0 today (the V6 card ids are in no Ports line), so it is **not** a gate: the proof of a card's tests is its exact `cargo test` command with the ids it names and an `N passed` line. A new check or gate is shown failing on a deliberate break before anything relies on it (EC5) |
 
 **Evidence block**, pasted for every RP line: `step · criterion · command · verbatim output · verdict PASS | FAIL | NOT VERIFIED`.
 A FAIL is not done: the fix is a new commit and the proof is run again from the start.
@@ -134,6 +143,16 @@ A FAIL is not done: the fix is a new commit and the proof is run again from the 
 
 D10 (F-HIST-11, A or B) and D11 (visual baselines) in §9 are needed by P0. The script can start without them, but P0.3 and P0.4
 stop until they are given. Giving them now removes the stop.
+
+**Revision 4: ask these in one message before E-00.** Each has a recommendation; none is an answer until the owner gives it.
+
+| # | Question | Recommendation | Without the answer |
+|---|---|---|---|
+| D10 | F-HIST-11, A or B (§9) | A (`docs/plan/v5/03-implementation-status.md` §3 recommends it: the Electron pixels are the evidence) | STOP-1 at P0.3 |
+| D11 | Which red visual baselines are approved. The id list is re-derived at P0.1: the UI parity work changed windows on purpose, so more than the four ids of §9 may be red (its last full run listed `visual_editor` 8, `visual_shell` 3, `visual_capture` 1) | decide per id after the side-by-side | STOP-2 at P0.4 |
+| D12 | Confirm the Revision 4 contract additions: EC11, EC12, §12.1 rules 5 and 6, the borderline rule of §1.2, the ±1 MB check of E-02 (Appendix E.2) | confirm | they stay in the file, not accepted (EC2) |
+| D13 | The 9 MB emoji table (`features/domain/editor/data/emoji-noto.tsv`, `include_str!`) is in the binary, so T4a's "today" is stale (B-25): measure it at E-09 and E-16, then shrink it (new work) or accept the larger binary | measure first, then ask | T4a hard gate at E-58 (STOP-9) |
+| D14 | Execution mode: §4 rule 9 (TEST, IMPL and VERIFY agents; the orchestrator edits no file) or one agent doing everything directly (the mode of the UI parity work) | the owner's word per run | rule 9 and a direct run contradict each other |
 
 ---
 
@@ -172,13 +191,15 @@ no other heavy app running. The e2e build is used only for logic and soak tests,
 | T3d | idle → active, UI Up (linger) | same | same | ≤ 100 ms | ≤ 50 ms | e2e: 116 ms restore from tray |
 | T3e | hotkey → overlay visible | 2 displays | `[perf]` `hotkey_pressed` → `overlay_first_frame` | ≤ 150 ms (architect §16) | ≤ 100 ms | **not measured on the current code**: RS1's 52 / 146 ms are the retired park design (F11); e2e with a fake capture passes the 150 ms case (2026-12-14); P4 adds the real-hotkey run (RR-5, run by the AI) |
 | T3f | start CPU | `-silent` to +5 s | `ps -o time` | ≤ 0.30 s | ≤ 0.15 s | 0.45 s |
-| T4a | stripped binary | – | `ls -l`, `strip` | **≤ 38 MB** | **≤ 30 MB** | 43.7 MB (43,745,768 B) |
+| T4a | stripped binary | – | `ls -l`, `strip` | **≤ 38 MB** | **≤ 30 MB** | 43.7 MB (43,745,768 B) at `e77f4460`; **stale since the 9 MB emoji table (B-25)** |
 | T4b | compressed binary | – | `gzip -9`, `xz -9e` | ≤ 17 MB / ≤ 11 MB | ≤ 14 / ≤ 9 MB | 20.3 / 13.0 MB |
 | T4c | `.app` on disk | – | `du -sk` | ≤ binary + 2 MB | – | needs R9-11 [NV] |
 | T4d | no size regression | CI | `cargo xtask resource --check` | ratchet (X1) | – | – |
 
 **Reading rule.** T1a, T1b, T2a and T2b are read on `idle-real` (the way users launch the app). A card may take its
 before/after from `idle-tray` (the mode of §2, so deltas stay comparable), but the gate verdict is `idle-real`.
+
+**Borderline rule (Revision 4, D12).** If the 3-run median of a hard gate lies within the ±10 % reproducibility band of E-09 around its limit (T1a: 36-44 MB), seven more runs are made (ten in all) before the verdict and the table shows min, median and max. The limit does not move and a median over it is a FAIL; the extra runs only keep a 2 MB noise from deciding. The same rule applies to every hard gate at E-58.
 
 Windows numbers (study phase 4.4: glow backend 26–31 MB hello-world vs 90–142 MB DX12) are **not measured here**; track
 G5 gives the owner the commands. Where a gate needs a Windows or Retina machine the card says **NOT VERIFIED (owner)**.
@@ -300,7 +321,7 @@ Retina footprint, Windows.
 | F10 | About 24 production sites hold an `egui::Context`; `DesktopApp::logic` mixes kernel work with window commands | report §3.8; `apps/desktop/src/app.rs:1765–1830` | B1, B2, B3 |
 | F11 | The **toast kinds with content and the dialog** are parked windows, created at the first root pass and only shown and hidden (`parked_kinds`, `render_parked_window`). The **region overlay is not parked**: since 2026-12-11 it is created on demand through `show_immediate` and draws nothing while the hub holds no request. ADR 0004 ("overlays parked") and RS1's 52 / 146 ms describe the retired design | `crates/shell/src/lib.rs:476–486,527–530`, `features/domain/capture/src/ui/overlay.rs:94–98`, `E2E-REPORT.md:70`, ADR 0004, RS1 | B8, G2, B10 |
 | F12 | egui-wgpu asks for 2 frames of latency (3 drawables); the glyph atlas is as wide as the GPU limit (up to 16384 px) | `egui-wgpu-0.37.0/src/lib.rs:99`, `epaint-0.37.0/src/text/glyph_atlas.rs:221–224` | G1 |
-| F13 | `catch_unwind` guards **13 production sites**: 3 macOS FFI sites, 5 in the kernel (command, after-commit hook, effect, event handler, job), 2 in the capture flow, 2 XPath wrappers. `panic = "abort"` turns a panic at any of them into a process abort | `hooks.rs:188`, `ml.rs:55,151`, `kernel/src/dispatcher/mod.rs:414,445`, `effects.rs:109`, `events.rs:109`, `jobs/mod.rs:175`, `features/domain/capture/src/flow.rs:163,216`, `libs/sxcu/src/xpath.rs:14`, `libs/uploaders/src/destinations/xml.rs:12` | Z2 |
+| F13 | `catch_unwind` guards **12 production sites**: 3 macOS FFI sites, 5 in the kernel (command, after-commit hook, effect, event handler, job), 2 in the capture flow, 2 XPath wrappers. `panic = "abort"` turns a panic at any of them into a process abort | `hooks.rs:188`, `ml.rs:55,151`, `kernel/src/dispatcher/mod.rs:414,445`, `effects.rs:109`, `events.rs:109`, `jobs/mod.rs:175`, `features/domain/capture/src/flow.rs:163,216`, `libs/sxcu/src/xpath.rs:14`, `libs/uploaders/src/destinations/xml.rs:12` | Z2 |
 | F14 | The e2e control bridge sits on eframe's hooks (input, accesskit, viewport commands) | `crates/control/src/bridge.rs`, `apps/desktop/src/e2e.rs:780–850` | B5 |
 | F15 | The tests of S2, S3, G2, B6, B7, B9 assert app counters (`history_opened`, `window_contents_built`, `window_contents_dropped`, `gpu_surface_created`, `toast_requested`, `parked_windows`) that do not exist; `state.inspect` is the kernel store view, not a counter list. `ui.inspect.frame` does exist (T2c is measurable) | `docs/control-protocol.md:41` (`{version, slices, documents, active, blobs}`), `crates/control/src/bridge.rs:917`; no match for the names in `crates`, `apps` | P2b |
 | F16 | The capture pixels change type at every hand-off: `Arc<[u8]>` (capture frame) → `Arc<Vec<u8>>` (blob) → `Vec<u8>` (pipeline store), so each hand-off is a copy and a move is impossible without a type change; `take_blob` runs while the blob table still owns its `Arc` | `crates/contracts/src/image.rs:33`, `crates/kernel/src/blobs.rs:19`, `libs/raster/src/image.rs:12`, `features/domain/tasks/src/pipeline/store.rs:586`, `features/domain/tasks/src/commands.rs:381` | L2 |
@@ -326,8 +347,8 @@ Retina footprint, Windows.
 6. **UI parity.** A visible change (toast picture, overlay timing, window open) keeps the design: existing visual suites
    stay green and the owner signs a side-by-side for any screen whose look could change (toast, preview, overlay). Toast
    size stays fixed; long text goes to the main window (owner policy).
-7. **Gates before merge:** `cargo build --workspace --all-targets`, `cargo xtask ci`, `cargo xtask trace --card <id>` when
-   the card names `Covers:` ids, `cargo xtask e2e --suite <name>` for UI/E2E cards, `cargo xtask resource --check` once P1 and
+7. **Gates before merge:** `cargo build --workspace --all-targets`, `cargo xtask ci`, `cargo xtask trace --card <id>` only when
+   it prints more than 0 checked ids (EC12: a `V6-*` card prints 0 today) and always the card's own `cargo test` command with its `N passed` line, `cargo xtask e2e --suite <name>` for UI/E2E cards, `cargo xtask resource --check` once P1 and
    X1 exist. Update `apps/desktop/tests/e2e/E2E-REPORT.md` for every E2E case added, changed or re-run (CLAUDE.md rule 9). `cargo xtask budget` fails only past a 20 % slack
    (`xtask/src/budget.rs`, `RUST_SLACK`): wherever a card says "within 5 %", its handoff shows the medians of the same
    bench before and after on the same machine and their ratio.
@@ -385,7 +406,7 @@ shared step of the research report, "Study x.y" to the owner's phase table.
   4. `idle_matrix_runs_each_flag_combination_exactly_once` (the pure argv builder returns the four argument sets, no duplicate; red: scenario absent).
   5. `only_idle_first_run_leaves_the_start_screen_on` (the seed writer: every scenario's personal folder holds `"ShowStartScreen": false` except `idle-first-run`; red: seed absent).
   Red check: change the parser's unit (MB → KB) and the budget comparison; tests must fail.
-- **Verify:** `cargo test -p xtask resource`; `cargo xtask resource --scenario idle-tray --runs 1` prints a table whose +30 s footprint is within ±5 MB of a manual `footprint -p <pid>` taken at the same second (show both outputs).
+- **Verify:** `cargo test -p xtask resource`; `cargo xtask resource --scenario idle-tray --runs 1` prints a table whose +30 s footprint is within ±1 MB of a manual `footprint -p <pid>` taken at the same second (show both outputs).
 - **Accept:** [ ] the 9 release-build scenarios (`start-silent`, `start-window`, `idle-real`, `idle-first-run`, `idle-tray`, `idle-matrix`, `idle-window`, `wake-main`, `size`) run; [ ] the 2 `--e2e` scenarios (`wake-capture`, `soak-35`) run on the e2e build; [ ] `--check` exits 1 when `T1a` is set below today's value and 0 at the plan's gate; [ ] the doc comment lists the JSON schema.
 - **Gain:** enables every other card. **Risk:** `top` wakeup units differ by macOS version: the card records the exact column meaning from one `top -l 2 -s 10` run in the module doc.
 
@@ -638,7 +659,7 @@ benches, `cargo xtask e2e --suite app_lifecycle --suite pipeline_flows` (`--suit
 
 #### Z2 · Build-profile matrix
 - **Depends:** Z1 · **Size:** M · **Fit:** local-mac (3 min per variant)
-- **Variants, each alone and then the passing ones together:** (a) `lto = "fat"`; (b) `opt-level = "s"` through `[profile.release.package.<name>]` for cold crates only (`russh`, `rustls`, `lettre`, `rxing`, `naga`, `zip`, `image` codecs, `sx-uploaders`; **not** `sx-raster`, `sx-effects`, `egui`, `wgpu-*` which are hot); (c) `opt-level = "s"` for everything (upper bound of the gain, expected to fail the bench rule); (d) `panic = "abort"` — removes the landing pads and most exception tables of Rust code (the three sections are `__eh_frame` 2.65 MB + `__gcc_except_tab` 1.18 MB + `__unwind_info` 0.47 MB = 4.3 MB of the 43.7, but the C++/Skia frames and backtrace support keep part of `__eh_frame`, so the real gain is smaller than the sections suggest) **but** `catch_unwind` guards **13 production sites** (F13): three macOS FFI sites (a panic must not cross the boundary), five in the kernel (command, after-commit hook, effect, event handler, job: a panic there today becomes a failed command or job), two in the capture flow and two XPath wrappers; under abort every one of them ends the process in the middle of a pipeline, against CLAUDE.md rule 2 "never lose a capture" (decision D3: the card measures the gain first and the owner decides; recommended: no); (e) `-C link-arg=-Wl,-dead_strip_dylibs`; (f) `codegen-units = 16` is **not** tried (it grows the binary).
+- **Variants, each alone and then the passing ones together:** (a) `lto = "fat"`; (b) `opt-level = "s"` through `[profile.release.package.<name>]` for cold crates only (`russh`, `rustls`, `lettre`, `rxing`, `naga`, `zip`, `image` codecs, `sx-uploaders`; **not** `sx-raster`, `sx-effects`, `egui`, `wgpu-*` which are hot); (c) `opt-level = "s"` for everything (upper bound of the gain, expected to fail the bench rule); (d) `panic = "abort"` — removes the landing pads and most exception tables of Rust code (the three sections are `__eh_frame` 2.65 MB + `__gcc_except_tab` 1.18 MB + `__unwind_info` 0.47 MB = 4.3 MB of the 43.7, but the C++/Skia frames and backtrace support keep part of `__eh_frame`, so the real gain is smaller than the sections suggest) **but** `catch_unwind` guards **12 production sites** (F13): three macOS FFI sites (a panic must not cross the boundary), five in the kernel (command, after-commit hook, effect, event handler, job: a panic there today becomes a failed command or job), two in the capture flow and two XPath wrappers; under abort every one of them ends the process in the middle of a pipeline, against CLAUDE.md rule 2 "never lose a capture" (decision D3: the card measures the gain first and the owner decides; recommended: no); (e) `-C link-arg=-Wl,-dead_strip_dylibs`; (f) `codegen-units = 16` is **not** tried (it grows the binary).
 - **Test first:** a table in the handoff is the test: for each variant `size`, `gzip`, bench deltas, E2E result; the card fails if the table is missing a column. For (d): a platform test `crates/platform/tests/panic_boundary.rs` that today proves "a panic in the hook callback does not cross FFI" and the same test **must fail under `panic = "abort"`**, proving why D3 exists; the same for one kernel site (a panicking job completes as failed, `crates/kernel/tests/jobs_effects.rs`, the case is added there if none exists).
 - **Accept:** [ ] T4a ≤ 38 MB by the passing set; [ ] every rejected variant has its reason with numbers; [ ] `Cargo.toml` comments say why each setting exists (§7.1).
 - **Gain:** (d) ≈ −1 to −3 MB, (a) ≈ −1 MB, (b) ≈ −2 to −4 MB **[E]**.
@@ -888,7 +909,7 @@ Note: L5 adds `WindowContent::on_release` (a default no-op) before B2 splits the
 | R6 | L3 drops pixels something still needs | pipeline safety tests, retry-from-file test | keep the raw pixels until the last consumer; the saved file is the source of truth |
 | R7 | Size gains are smaller than estimated | Z1 table | the ratchet records only what was measured; the plan reports the final number, not the target |
 | R8 | CI runner timings are noisy | X1 scope split | only deterministic metrics hard-fail in CI; latency warns in CI, gates locally |
-| R9 | `panic = "abort"` changes how every panic ends (13 `catch_unwind` sites, F13) | `panic_boundary` test red under abort | owner decision D3; default: not adopted |
+| R9 | `panic = "abort"` changes how every panic ends (12 `catch_unwind` sites, F13) | `panic_boundary` test red under abort | owner decision D3; default: not adopted |
 | R10 | UI on demand changes the feel of "click tray → window" | T3c/T3d marks, owner use | Linger 60 s (D4); raise it if the owner notices |
 | R11 | Windows has a different memory story (the study: DX12 90–142 MB vs GL 26–31 MB hello-world) | G5, owner-run | Windows gates stay NOT VERIFIED; choose backend by G5 numbers |
 | R12 | Allocator timing hides or fakes a gain (47 MB at one run, 97 MB at another) | 3-run medians, L4, fixed settle time | measure after +30 s and again at +100 s; L4 makes it deterministic |
@@ -904,7 +925,7 @@ Note: L5 adds `WindowContent::on_release` (a default no-op) before B2 splits the
 |---|---|---|---|
 | D1 | Are perf marks (names + timings, no content, off unless `SHAREX_PERF=1`) compiled into the shipped release build? | yes | P2, all T3 measures on release |
 | D2 | Confirm or change the gates of §1.2 (T1a ≤ 40 hard / < 30 goal; T3 ≤ 200 ms; T4a ≤ 38 / 30 MB) | as written | P1 budgets file |
-| D3 | May the release profile use `panic = "abort"` (≈ −1 to −3 MB [E]; **13** production `catch_unwind` sites change meaning, F13: a panic in a command, hook, event handler, effect, job or capture flow becomes a process abort mid-pipeline)? | **no** (recommended), measure only | Z2 (d) |
+| D3 | May the release profile use `panic = "abort"` (≈ −1 to −3 MB [E]; **12** production `catch_unwind` sites change meaning, F13: a panic in a command, hook, event handler, effect, job or capture flow becomes a process abort mid-pipeline)? | **no** (recommended), measure only | Z2 (d) |
 | D4 | Linger time 60 s and the pre-warm policy (hotkey, second launch) | 60 s, pre-warm on | B6, B8 |
 | D5 | May the "after capture" toast become an OS notification (setting, off by default)? | no | C6 |
 | D6 | Windows graphics backend rule: keep GL/Vulkan only if it saves ≥ 15 MB in S1 and passes visual suites | as written | G5 |
@@ -913,8 +934,11 @@ Note: L5 adds `WindowContent::on_release` (a default no-op) before B2 splits the
 | D9 | Close the five `idle-release` `$TS` cases (F-PIPE-06, F-RGN-01, F-TASK-10, PERF-SOAK) with the Rust soak tests of X3, with the same ids | yes | X3 |
 | D10 | F-HIST-11, the image-history tile: **A** keep the Electron layout (tile 250, picture 248) and change the expected picture width to 248 in the two ported cases, or **B** keep 250 for the picture and change two `layout_history` expectations (`docs/plan/v5/03-implementation-status.md` §3; that file recommends A: the Electron pixels are the evidence) | ask (STOP-1) | P0.3 |
 | D11 | Visual baselines that are red at the start (`s_cap_01`, `s_shell_01/02/03`): a baseline is updated only for an id the owner marks approved after the side-by-side; otherwise the code is fixed | ask per id (STOP-2) | P0.4 |
+| D12 | Confirm the Revision 4 contract additions: EC11, EC12, §12.1 rules 5 and 6, the borderline rule of §1.2, the ±1 MB check of E-02 (Appendix E.2) | confirm | E-03 on (EC11, EC12), E-02 |
+| D13 | T4a and the 9 MB emoji table (`features/domain/editor/data/emoji-noto.tsv`, `include_str!`): measure it at E-09 and E-16, then shrink it (new work) or accept the larger binary | measure first, then ask | E-16, E-58 |
+| D14 | Execution mode: §4 rule 9 (TEST, IMPL and VERIFY agents, the orchestrator edits no file) or one agent doing everything directly | ask per run | §4 rule 9 |
 
-**Answered 2026-12-15:** D1 yes · D2 as written · D3 **no** · D4 60 s and pre-warm on · D5 **no** (C6 closed) · D6 as written · D7 ask · D8 crate `sx-shell-core` · D9 yes. **Open:** D10, D11 (§0.6).
+**Answered 2026-12-15:** D1 yes · D2 as written · D3 **no** · D4 60 s and pre-warm on · D5 **no** (C6 closed) · D6 as written · D7 ask · D8 crate `sx-shell-core` · D9 yes. **Open:** D10, D11 (§0.6); **open since Revision 4:** D12, D13, D14 (§0.6).
 
 ---
 
@@ -1039,14 +1063,15 @@ helpers of Appendix D. `RR-n` are the recipes of §13.4.
 
 1. **A row is `done` only when:** (a) its new tests were shown red for the right reason, then green, then red-checked (EC5);
    (b) **every RP line below is shown PASS** with the pasted output (EC4); (c) each number has its before and after from the
-   same command (EC6); (d) `cargo xtask ci` shows no failure (P0 made it green, so any red is new) and `cargo xtask trace --card
-   <id>` is green when the card names `Covers:` ids; (e) `apps/desktop/tests/e2e/E2E-REPORT.md` is updated when an E2E case was
+   same command (EC6); (d) `cargo xtask ci` shows no failure (P0 made it green, so any red is new) (a red that the row cannot explain is run alone 10 times first: rule 5) and the card's own `cargo test` command shows its ids and `N passed`; `cargo xtask trace --card <id>` counts only when it prints more than 0 ids checked (EC12); (e) `apps/desktop/tests/e2e/E2E-REPORT.md` is updated when an E2E case was
    added, changed or run (CLAUDE.md rule 10); (f) `docs/plan/v6/handoffs/<row>.md` and the §10 board row change in the same commit.
 2. **The "before" of a row** is measured at the start of the row on the binary built from the commit before it. Rows that
    change a number say which scenario; a row that cannot be measured before and after is `blocked`.
 3. **Rows are not reordered, merged or split** except where this section lists a split (E-23, E-27, E-28, E-34 with E-50,
    E-10 with E-53, E-40 … E-43 with E-49).
 4. **After a row** the AI stops only for a STOP of §12.3; it never waits for a verdict or a sign-off of §12.4.
+5. **A red that may be a flake (Revision 4, D12).** The full runs of the UI parity work showed tests that wait for threads or for a settle and pass alone: one in the workspace run (`hash_ui::compare_two_files_shows_the_second_row`; `ocr_ui::select_region_recognizes_again_and_cancel_changes_nothing` flaked earlier), three `task_toast_actions` cases in the E2E run under load. A red that the row's change cannot explain is run alone 10 times: 10 of 10 green is a flake, written to `handoffs/flakes.md` with the command and the count, and the row goes on; any red among the 10 is a bug of the row. A flaky test is never wrapped in a retry, edited or ignored (as in P0.6).
+6. **Resume after a break (Revision 4).** The state of the script is the §10 board and the last `handoffs/<row>.md`. A new session reads §0.4, §12.1, §12.3 and §13, then **only its row and the card the row names**, not the whole file (about 210 KB). Before the first command of a session: `git status`, `git log -1`, and the PF lines that read the machine (PF-4, PF-5, PF-13), because displays, disk and running apps change between sessions.
 
 ### 12.2 The script
 
@@ -1061,7 +1086,7 @@ helpers of Appendix D. `RR-n` are the recipes of §13.4.
 
 | Step | Card · part | Real-run proof | Stops |
 |---|---|---|---|
-| E-02 | P1 `cargo xtask resource` | On a real release binary: `cargo xtask resource --scenario idle-tray --runs 1` prints a table whose +30 s footprint is within ±5 MB of a manual `footprint -p <pid>` taken the same second (both outputs pasted); each of the other release scenarios runs once and leaves its JSON (`idle-real`, `idle-first-run`, `idle-matrix`, `start-silent`, `start-window`, `idle-window`, `wake-main`, `size`); the two `--e2e` scenarios (`wake-capture`, `soak-35`) run on `$E2E`; `--check` exits 1 with T1a set below today's value and 0 at the gate; the module doc records the `top` column meaning from one `top -l 2 -s 10` run | — |
+| E-02 | P1 `cargo xtask resource` | On a real release binary: `cargo xtask resource --scenario idle-tray --runs 1` prints a table whose +30 s footprint is within ±1 MB of a manual `footprint -p <pid>` taken the same second (both outputs pasted); each of the other release scenarios runs once and leaves its JSON (`idle-real`, `idle-first-run`, `idle-matrix`, `start-silent`, `start-window`, `idle-window`, `wake-main`, `size`); the two `--e2e` scenarios (`wake-capture`, `soak-35`) run on `$E2E`; `--check` exits 1 with T1a set below today's value and 0 at the gate; the module doc records the `top` column meaning from one `top -l 2 -s 10` run | — |
 | E-03 | P2 perf marks | RR-2 with `SHAREX_PERF=1` on `$BIN`: `cat $RR/perf.txt` shows `main_entered`, `kernel_ready`, `tray_ready` once each and in that order; the same launch without the variable leaves no file; no mark text holds `/` or `=` (grep output) | — |
 | E-04 | P2b `app.counters` | `cargo xtask e2e --suite app_lifecycle` passes with the six names listed at 0; `strings $BIN \| grep -c app.counters` prints `0` | — |
 | E-05 | P3 allocation tracer | Traced build (P3 command) run three ways for 10 s each and the ≥ 1 MiB allocations of the first 5 s resolved with `atos`: (1) first-run state, Screen Recording granted (RR-2 `first-run`); (2) tray-only seeded state, granted (RR-2 `tray`); (3) first-run state **without** Screen Recording (RR-9). The report names the owner of each block per run. This is the evidence for E-12 | no owner found → recorded, decided at E-12 |
@@ -1216,6 +1241,10 @@ Written so that no step discovers a blocker after it has started. Everything in 
 | PF-14 | Git remote | `git remote -v`, `gh auth status` | an SSH remote on GitHub; `gh` is not logged in | CI proof stays `NOT VERIFIED (owner)` (§13.3) |
 | PF-15 | Root tools | `sudo -n true` | needs a password: no `fs_usage`, `dtruss`, `eslogger` | replaced by `kidwatch` (B-4) |
 | PF-16 | Start line | `cargo xtask ci` on HEAD | red (v5: 17 E2E failures); P0 turns it green | P0 |
+| PF-17 | Plan drift (Revision 4) | `git rev-list --count e77f4460..HEAD`; `git diff --name-only e77f4460..HEAD` against the paths this file names; `git diff -U0` against the cited lines | 2026-12-17: 119 commits; 12 of the 101 paths the Revision 3 text names changed; 10 cited lines sit in 5 changed files (`apps/desktop/src/{app,e2e,lib}.rs`, `crates/control/src/bridge.rs`, `features/core/notifications/src/ui/window.rs`); no cited line is inside a changed hunk, but insertions above them move the numbers | read by symbol, not by line; the handoff lists the files re-read |
+| PF-18 | Gate validity (Revision 4, EC12) | run each gate command a row names once and read how many items it checked | 2026-12-17: `cargo xtask trace --card V6-L7` prints `trace (card, unit): 0 ids checked, 0 with gaps` | do not use that command as a gate; use the card's `cargo test` line |
+
+**Read-only lines re-run on 2026-12-17 (Revision 4).** PF-1 every tool present. PF-4 `DELL U2520D` 2560×1440 (main) and `DELL P2319H` 1080×1920: P0's width rule is met today (the UI parity work ran for a while on a single 1080×1920 display, where the display-width cases cannot pass, so PF-4 is re-read at the start of every session, §12.1 rule 6). PF-5 system volume 122 GiB free (65 % used); repo volume `/Users/tam/data` **4.2 GiB free, 96 % used** (17 GiB and 82 % on 2026-12-15). The 40 GiB rule is read on the volume of `$WT` and `$TGT` (the system volume); the repo volume holds `.git` and the handoffs and must not be built on; making room there is the owner's call. PF-13 no `sharex-desktop` running. PF-15 `sudo: a password is required`. Not re-run today (they need a build or the app): PF-3, PF-6 … PF-12, PF-14.
 
 ### 13.2 Blockers found before the first step, and how each is closed
 
@@ -1243,6 +1272,12 @@ Written so that no step discovers a blocker after it has started. Everything in 
 | B-20 | A real capture with the default after-capture job overwrites the owner's **clipboard** | PF-8 (the clipboard held a screenshot afterwards) | every real-run state is seeded with `"AfterCaptureJob": "SaveImageToFile"`; shown: the clipboard listing is byte-identical before and after a seeded capture |
 | B-21 | G3 asks for "4K editor redraw frame time not worse than +2 ms (editor bench or marks)": the only editor bench is a CPU render bench (`xtask/budgets/imaging.toml`), and P2 has no editor frame mark | `imaging.toml`, P2 marks | **Default instrument:** in the e2e build open the editor on a 4K picture, make the harness pan it for 60 frames and divide the wall time by the `ui.inspect` frame delta; if the control protocol has no way to pan, STOP-11 |
 | B-22 | Hotkey conflict if the owner's own ShareX is running | PF-13 | STOP-0 check before every real run |
+| B-23 | The base `e77f4460` is 119 commits old: the UI parity work changed windows, the control bridge and the capture call of `crates/platform`; the "Today" cells of §1.2 and §2 were taken before it | PF-17 | E-00 builds from the commit chosen on the day; E-09 re-measures `$BASE` and replaces every "Today" cell; until then those cells are history |
+| B-24 | `cargo xtask trace --card V6-*` is not a gate: it checks 0 ids and exits 0 | PF-18 | EC12, §4 rule 7, §12.1 (d) |
+| B-25 | `features/domain/editor/data/emoji-noto.tsv` (8,994,611 B, added since the base) is `include_str!`-ed at `features/domain/editor/src/emoji.rs:101`: T4a's "43.7 MB today" and "no growth" no longer describe the tree. The size of the release binary with it is **not measured** [NV] | `git diff --diff-filter=A --name-only e77f4460..HEAD` and `stat` | E-09 and E-16 measure the delta; D13 |
+| B-26 | P0's red list is stale: the last full E2E run of the UI parity work had 21 failures (18 older, 3 load flakes) against the 17 of §5.0; `history_image` 2 are the F-HIST-11 cases; the display-width cases fail only on a 1080-wide display | `apps/desktop/tests/e2e/E2E-REPORT.md`; PF-4 passes today | P0.1 re-measures; the counts above are not a gate |
+| B-27 | Flaky tests that wait for threads turn `cargo xtask ci` red at random, so "any red is new" (§12.1 (d)) is false | the UI parity work's last workspace run: 1 failure, 50 of 50 green when run alone | §12.1 rule 5 |
+| B-28 | The control bridge grew: seven new methods (`platform.fake.clock.advance`, `app.windowshot`, `app.openWindow`, `app.panic`, `prompts.select`, `prompts.error`, `prompts.result`), `ui.screenshot` now reports `scale`, and `SHAREX_E2E_FAKE_UPDATE`, `_CLOCK` and `_SCROLL` are read; `apps/desktop/src/e2e.rs` grew by 402 lines | `git diff e77f4460..HEAD -- docs/control-protocol.md apps/desktop/src/e2e.rs` | B5's "whole E2E set green" already includes the suites that use them; B5 reads `e2e.rs` by symbol (`name_viewport`, `launch_without_activation`), not by `e2e.rs:780–850` |
 
 ### 13.3 `NOT VERIFIED (owner)`: the closed list (pre-approved 2026-12-15)
 
@@ -1406,7 +1441,7 @@ the line citations of F1–F5, F7, F8 and the C1 audit sites matched. The rows b
 | C-3 | F11 / G2 / B8: the region overlay is a parked window; T3e baseline 52 / 146 ms | The overlay is created on demand since 2026-12-11 (`apps/desktop/tests/e2e/E2E-REPORT.md:70`, `features/domain/capture/src/ui/overlay.rs:94–98`); only the toast kinds with content and the dialog are parked (`crates/shell/src/lib.rs:476–486`); RS1's numbers are the retired park design | F11, T3e, G2, B8, S3 accept, Appendix B corrected; G2 and B8 carry a premise check and the overlay test is a green guard, not a red test; P4 adds the real-hotkey baseline; ADR 0004 note moved to X4 |
 | C-4 | S2, S3, B6, B7, B9 assert counters "from `state.inspect`" | No such counters exist; `state.inspect` is the kernel store view (`docs/control-protocol.md:41`). `ui.inspect.frame` does exist (`crates/control/src/bridge.rs:917`) | New card P2b (`app.counters`, e2e build only); S2, G2, B6 depend on it; F15 |
 | C-5 | Accept-loop effect measured as "the only difference"; T1a read with `-multi` | The `single` run also lacked `-NSAppSleepDisabled YES`; 20 ms predicts ≈ 50 wakeups/s and ≈ 11/s were measured (App Nap coalescing); the real launch is 13 MB above `-multi` at +100 s with only 2.3 MB of it in Malloc Large | §2.2 reworded with the confound and a third reading; S0, T1a, T1b read on `idle-real` (§1.1, §1.2); P1 gets `idle-matrix`; P4 gets the `vmmap` diff and the real-hotkey run; §0.2 states the 0.7 MB margin; Appendix A caveat |
-| C-6 | D3 / Z2 (d): three `catch_unwind` sites | 13 production sites (list in F13), five of them in the kernel | F13, Z2 (d), D3, R9 updated; D3 recommends "no" |
+| C-6 | D3 / Z2 (d): three `catch_unwind` sites | 13 production sites (list in F13), five of them in the kernel; **Revision 4: the list has 12 entries and grep finds the same 12, Appendix E R4-1** | F13, Z2 (d), D3, R9 updated; D3 recommends "no" |
 | C-7 | Wave 0 has B1, §7.2 orders S1 before B1; X2 registered in `cargo xtask ci` while red on the repo; §7.3 draws `L5 ◄─ B2` | The hot-file order contradicted the wave table; X2's checks are red until L1, C2, B1, L2 land (waves 2–3); L5 adds `on_release` first | §7.2 order B1 → S1; X2 rollout rule (warn mode, the fixing card flips it); §7.3 arrow reversed; control files added to §7.2 |
 | C-8 | Handoffs in `docs/plan/v6_improve_resource_consume/handoffs/`; the research report links to `…/PLAN.md` there | The plan lives in `docs/plan/v6/`; the old directory does not exist | §4 rule 10 and the link in `docs/reseach/memory-and-resource-reduction-macos.md` corrected |
 | C-9 | "within 5 %" proved by `cargo xtask budget` | `budget` fails only past 20 % slack (`xtask/src/budget.rs`, `RUST_SLACK = 1.20`) | §4 rule 7: the handoff shows before/after medians and their ratio |
@@ -1586,3 +1621,58 @@ int main(int argc, char **argv) {
     return 0;
 }
 ```
+
+
+## Appendix E · Revision 4 corrections (2026-12-17)
+
+Source: the review of the UI parity plan and of its one full execution (`docs/plan/v6/PLAN_REVIEW_ui_parity_readiness.md`, §3 blockers B1-B13), applied to this plan, and read-only checks run on 2026-12-17 (outputs in the rows). **E.1** corrects facts. **E.2** adds rules that change how the script is run: they need the owner's confirmation (D12) and are marked in the text as Revision 4. **E.3** says what was reviewed and kept. Nothing in a card's Spec, Test first or Accept lines was changed.
+
+### E.1 Facts corrected or added
+
+| # | Was | Is | Evidence | Where |
+|---|---|---|---|---|
+| R4-1 | `catch_unwind` guards 13 production sites | **12**: the four groups of F13 add to 3 + 5 + 2 + 2 and its list has 12 `file:line` entries; `grep -rn "catch_unwind(" --include=*.rs crates features apps libs`, minus comments, `tests/`, `crates/e2e-client` and `crates/kernel/src/testing`, lists the same 12 | the list in F13; the grep above, run 2026-12-17 | F13, Z2 (d), R9, D3 (C-6 keeps its history with a note) |
+| R4-2 | `cargo xtask trace --card <id>` is green when the card names `Covers:` ids | for `V6-L7` it prints `trace (card, unit): 0 ids checked, 0 with gaps` and exits 0: it checks nothing | run 2026-12-17; the same finding for the UI parity cards | §4 rule 7, §12.1 (d), EC12, PF-18, B-24 |
+| R4-3 | the plan's numbers and `file:line` citations describe `e77f4460` | the branch is 119 commits ahead; 12 of 101 paths named by the Revision 3 text changed; 10 cited lines sit in 5 changed files (moved, none rewritten); counted with the snippet of the review file, §11 | `git rev-list --count`, `git diff --name-only`, `git diff -U0` | PF-17, B-23 |
+| R4-4 | T4a: 43.7 MB today, "no growth" | `features/domain/editor/data/emoji-noto.tsv` (8,994,611 B) is `include_str!`-ed into the editor crate; the binary size with it is not measured [NV] | `git diff --diff-filter=A --name-only`, `stat`, `emoji.rs:101` | §1.2 T4a, B-25, D13 |
+| R4-5 | P0's red list is 17 failures | the last full E2E run of the UI parity work: 21 failed (18 older, 3 load flakes) | `apps/desktop/tests/e2e/E2E-REPORT.md`; `docs/plan/v6/ui-parity-fix/logs/S-13-e2e-full.txt` | B-26, §0.6 D11 |
+| R4-6 | PF-4 and PF-5 were taken on 2026-12-15 | 2026-12-17: two displays 2560×1440 and 1080×1920 (PF-4 holds); system volume 122 GiB free; **repo volume 4.2 GiB free, 96 % used** (was 17 GiB, 82 %) | `system_profiler SPDisplaysDataType`, `df -h` | §13.1 readings |
+| R4-7 | B5 names only `ui.state` and `e2e.rs:780-850` | seven new control methods, `ui.screenshot` reports `scale`, the three fake switches are read, `e2e.rs` grew by 402 lines | `git diff e77f4460..HEAD -- docs/control-protocol.md` | B-28 |
+
+### E.2 Contract additions (need the owner's confirmation, D12)
+
+| Rule | What it adds | Why (review blocker) | Cost |
+|---|---|---|---|
+| EC11 regression sweep | after each row that changes code: binary size, one `idle-real` run and the row's suites against the previous `done` row; worse than the E-09 band (T4a: +100 KB) is a FAIL | B7: a shared change broke other screens and was found by the last sweep only | one extra `ls -l`, one 2-minute run per row |
+| EC12 a gate must prove it can fail | a gate prints its checked count; 0 is not a pass; `trace --card V6-*` is not a gate | B5: the UI parity plan relied on a gate that checked nothing | none |
+| §12.1 rule 5 flakes | red that the row cannot explain: run alone 10 times; 10 of 10 green = flake, list it, go on | B11: 1-3 flaky tests per full run in the UI parity work | 10 runs of one test |
+| §12.1 rule 6 resume | read §0.4, §12.1, §12.3, §13 and only the current row and card; re-read PF-4, PF-5, PF-13 each session | B9 (a 210 KB plan) and B1/B10 (display and disk change between sessions) | none |
+| §1.2 borderline rule | median within ±10 % of a hard gate: ten runs and min/median/max before the verdict; the limit does not move | B2: a noisy measure decides a hard gate (first-run 47-61 MB) | seven more runs at the gate |
+| E-02 / P1 check ±1 MB | the harness reading matches a manual `footprint -p` of the same second within ±1 MB (was ±5 MB: 12 % of the 40 MB gate, 17 % of the 30 MB goal) | B12: a harness fault must be visible against the gate it serves | none; the state is flat from +30 s (52 MB at every sample, §0.2 item 0) |
+| §0.6 one batch, D12-D14 | all open questions asked once before E-00 | B3: decisions that appeared mid-run each stopped a stage | none |
+
+### E.3 Reviewed and kept (these already close the review's blockers)
+
+| Review blocker | Where this plan closes it | Verdict |
+|---|---|---|
+| B1 display | PF-4, P0 "Fit" (primary display at least 1300 px), STOP-0 | covered; holds today |
+| B2 acceptance unreachable | numeric gates, EC7 (nothing edited to pass), STOP-9, verdict items (§12.4) | gap on noise: borderline rule added |
+| B3 decisions appear late | D1-D11, the STOP table, the closed list of §13.3, §12.4 | covered; D12-D14 added |
+| B4 plan numbers wrong | labels [M] [C] [D] [E] [NV], EC6 before/after, Appendix C (16 corrections) | covered by method; one arithmetic slip found (R4-1) |
+| B5 vacuous gate | EC4, EC5 (deliberate break for static checks) | gap on `trace --card`: EC12 |
+| B6 verify too coarse | every row of §12.2 names its real-run proof and command; recipes RR-1 … RR-13 | covered |
+| B7 no regression step | §7.2 hot files, `resource --check` after X1 | gap before X1: EC11 |
+| B8 tests under-specified | each card names a test file and function and its red reason | covered |
+| B9 plan size | §12 is the index; "Start at §12" | partly: resume rule added |
+| B10 environment | PF-5, STOP-0, own worktree and `CARGO_TARGET_DIR` (B-19, B-18) | covered; PF-5 reading clarified, repo volume at 4.2 GiB |
+| B11 flaky tests | P0.6 for one control test | gap: §12.1 rule 5 |
+| B12 harness faults | PF-8 … PF-12, RR recipes, the manual cross-check of E-02 | covered; tolerance tightened |
+| B13 NOT VERIFIED | §13.3 closed list, §12.4 | covered |
+
+### E.4 Not verified in this revision
+
+- A release build of today's tree: the size with the emoji table, the footprint and the start-up numbers are still the 2026-12-15 values on `e77f4460` (E-09 and E-16 measure them).
+- PF-3 and PF-6 … PF-12, PF-14 were not re-run (they need a build or the app).
+- That `PICTURES` in `emoji.rs` is linked into the release binary is read from the declaration only [C]; no `size`/`nm` was run.
+- The drift of line numbers is checked by `git diff -U0` (old-side hunks), not by reading each cited line again.
+- Whether the three-agent roles of §4 rule 9 or a direct run applies is the owner's word (D14).
