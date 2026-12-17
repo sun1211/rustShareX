@@ -52,6 +52,11 @@ video_tools-busy = A video job is already running, or the input is missing.
 video_tools-nothing_running = Nothing is running.
 
 vc-input = Input file:
+vc-input-title = Input file
+vc-encoding = Encoding
+vc-quality-title = Quality
+vc-output-title = Output
+vc-constant-quality-label = Constant quality:
 vc-browse = Browse…
 vc-encoder = Video encoder:
 vc-use-bitrate = Use a target bitrate

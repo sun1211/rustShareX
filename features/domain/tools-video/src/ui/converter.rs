@@ -3,9 +3,13 @@
 //! Original: `VideoConverterWindow`. Ported from: `$TS packages/ui-dom/src/tools/video-converter/video-converter-window.tsx`.
 
 use super::host::{PickKind, VideoHost, join_path};
+use super::parts::{
+    Browse, Columns, How, render_browse, render_icon_push, render_note, render_note_mono, render_progress,
+    render_push, render_row, render_section,
+};
 use super::{Look, VideoCmd};
 use crate::video_tools::state::{JobView, VideoState};
-use egui::Ui;
+use egui::{Align, Layout, Ui};
 use serde_json::json;
 use std::sync::Arc;
 use sx_contracts::message::MessageArg;
@@ -17,9 +21,40 @@ use sx_tools_data::video::{
     BITRATE_MAX, BITRATE_MIN, can_start_conversion, converter_codec_label, default_quality,
     has_quality_control, offers_bitrate_choice, quality_range, uses_bitrate, video_converter_output_path,
 };
+use sx_ui_kit::icons::Icon;
+use sx_ui_kit::theme::generated::H_MD;
 use sx_ui_kit::widgets::{
-    ButtonVariant, NumberFieldSpec, SelectOption, SelectSpec, SliderSpec, TextFieldSpec, TextKind,
-    ToggleKind, button, number_field, progress_bar, select, slider, text_field, toggle,
+    NumberFieldSpec, Pane, SelectOption, SelectSpec, SliderSpec, TextFieldSpec, TextKind, ToggleKind,
+    ToolPart, ToolSpec, hint_label, number_field, select, slider_row, text_field, text_field_mono, toggle,
+    tool_frame, tool_row,
+};
+
+/// The one column of the window (`.p20.v.g12`).
+const MAIN: Pane = Pane {
+    width: 0.0,
+    pad: 20,
+    gap: 12.0,
+};
+/// The gap between the two cards of a row (`.grid { gap: 8px }`).
+const GRID_GAP: f32 = 8.0;
+/// The width of the output folder's box: an `input` keeps its own width inside a flex row (measured on `s-tool-14`).
+const FOLDER_WIDTH: f32 = 164.0;
+/// The width of the quality control: the slider's own width, which the two words over it follow.
+const QUALITY_WIDTH: f32 = 150.0;
+/// The width of the bitrate box.
+const BITRATE_WIDTH: f32 = 160.0;
+/// The height of the line of the two words over the quality slider (`.small` on a 16 px line).
+const WORDS_LINE: f32 = 16.0;
+/// The space between the words over the slider and the slider (`.v.g2`).
+const QUALITY_GAP: f32 = 2.0;
+/// The space between the bar and the status line (`.v.g6`).
+const STATUS_GAP: f32 = 6.0;
+/// The box of the input file and its Browse button.
+const INPUT: Browse = Browse {
+    id: "vc-input",
+    button: "vc-browse",
+    button_key: "vc-browse",
+    hint_key: None,
 };
 
 /// The form the user fills in.
@@ -124,40 +159,18 @@ fn render_change_codec(form: &mut ConverterUi, index: usize) {
     form.quality = f64::from(default_quality(form.codec_of()));
 }
 
-/// The input row: path (read only) and Browse.
+/// The input row: the path and Browse. The old box takes no typing (its `onChange` does nothing), so what is typed is dropped.
 fn render_input(ui: &mut Ui, look: &Look<'_>, form: &mut ConverterUi, host: &dyn VideoHost, locked: bool) {
-    ui.horizontal(|ui| {
-        ui.label(look.i18n.tr("vc-input"));
-        let mut shown = form.input.clone();
-        let spec = TextFieldSpec {
-            id: "vc-input",
-            label: &look.i18n.tr("vc-input"),
-            hint: "",
-            kind: TextKind::Single,
-            invalid: false,
-            enabled: false,
-            width: 360.0,
-        };
-        text_field(ui, look.theme, &spec, &mut shown);
-        let browse = button(
-            ui,
-            look.theme,
-            "vc-browse",
-            &look.i18n.tr("vc-browse"),
-            ButtonVariant::Default,
-            false,
-            !locked,
-        );
-        // A cancelled picker keeps the old input
-        if browse.clicked()
-            && let Some(path) = host.pick(PickKind::Video)
-        {
-            form.choose(host, path);
-        }
-    });
+    let mut shown = form.input.clone();
+    // A cancelled picker keeps the old input
+    if render_browse(ui, look, &INPUT, (&mut shown, !locked))
+        && let Some(path) = host.pick(PickKind::Video)
+    {
+        form.choose(host, path);
+    }
 }
 
-/// The encoder combo.
+/// The encoder combo, in a row that stacks in a narrow card.
 fn render_codec(ui: &mut Ui, look: &Look<'_>, form: &mut ConverterUi, locked: bool) {
     let labels: Vec<&str> = CONVERTER_VIDEO_CODECS
         .iter()
@@ -170,17 +183,17 @@ fn render_codec(ui: &mut Ui, look: &Look<'_>, form: &mut ConverterUi, locked: bo
             enabled: true,
         })
         .collect();
-    let spec = SelectSpec {
-        id: "vc-codec",
-        label: &look.i18n.tr("vc-encoder"),
-        options: &options,
-        placeholder: "",
-        enabled: !locked,
-        width: 220.0,
-    };
+    let label = look.i18n.tr("vc-encoder");
     let mut selected = Some(form.codec);
-    ui.horizontal(|ui| {
-        ui.label(look.i18n.tr("vc-encoder"));
+    tool_row(ui, look.theme, &label, |ui| {
+        let spec = SelectSpec {
+            id: "vc-codec",
+            label: &label,
+            options: &options,
+            placeholder: "",
+            enabled: !locked,
+            width: ui.available_width(),
+        };
         select(ui, look.theme, &spec, &mut selected);
     });
     // A changed selection resets the quality for the new codec
@@ -189,31 +202,54 @@ fn render_codec(ui: &mut Ui, look: &Look<'_>, form: &mut ConverterUi, locked: bo
     }
 }
 
-/// The quality slider with its two end labels.
-fn render_slider(ui: &mut Ui, look: &Look<'_>, form: &mut ConverterUi, locked: bool) {
-    // Set up the pieces used below
-    let (min, max) = quality_range(form.codec_of());
-    ui.horizontal(|ui| {
-        ui.small(look.i18n.tr("vc-higher"));
-        ui.small(look.i18n.tr("vc-smaller"));
+/// The two words over the slider: the best quality at the left end, the smallest file at the right.
+fn render_ends(ui: &mut Ui, look: &Look<'_>) {
+    let ink = look.theme.palette().text_secondary;
+    render_row(ui, (WORDS_LINE, 0.0), |ui| {
+        ui.label(
+            egui::RichText::new(look.i18n.tr("vc-higher"))
+                .size(12.0)
+                .color(ink),
+        );
+        // The second word sits at the right end of the row
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            ui.label(
+                egui::RichText::new(look.i18n.tr("vc-smaller"))
+                    .size(12.0)
+                    .color(ink),
+            );
+        });
     });
-    let spec = SliderSpec {
-        id: "vc-quality",
-        label: &look.i18n.tr("vc-constant-quality"),
-        min: f64::from(min),
-        max: f64::from(max),
-        step: 1.0,
-        suffix: "",
-        show_value: true,
-        enabled: !locked,
-        width: 260.0,
-    };
-    slider(ui, look.theme, &spec, &mut form.quality);
 }
 
-/// The bitrate box.
+/// The quality slider with its two end words over it, as wide as the slider itself.
+fn render_slider(ui: &mut Ui, look: &Look<'_>, form: &mut ConverterUi, locked: bool) {
+    let (min, max) = quality_range(form.codec_of());
+    let label = look.i18n.tr("vc-constant-quality-label");
+    tool_row(ui, look.theme, &label, |ui| {
+        // The control is as wide as the slider; the words and the slider are 2 px apart
+        ui.vertical(|ui| {
+            ui.set_width(QUALITY_WIDTH);
+            ui.spacing_mut().item_spacing.y = QUALITY_GAP;
+            render_ends(ui, look);
+            let spec = SliderSpec {
+                id: "vc-quality",
+                label: &look.i18n.tr("vc-constant-quality"),
+                min: f64::from(min),
+                max: f64::from(max),
+                step: 1.0,
+                suffix: "",
+                show_value: true,
+                enabled: !locked,
+                width: QUALITY_WIDTH,
+            };
+            slider_row(ui, look.theme, &spec, &mut form.quality);
+        });
+    });
+}
+
+/// The bitrate box, in a row that stacks in a narrow card.
 fn render_bitrate(ui: &mut Ui, look: &Look<'_>, form: &mut ConverterUi, locked: bool) {
-    // Set up the pieces used below
     let label = look.i18n.tr("vc-bitrate-label");
     let spec = NumberFieldSpec {
         id: "vc-bitrate",
@@ -222,19 +258,20 @@ fn render_bitrate(ui: &mut Ui, look: &Look<'_>, form: &mut ConverterUi, locked: 
         max: f64::from(BITRATE_MAX),
         step: 100.0,
         enabled: !locked,
-        width: 160.0,
+        width: BITRATE_WIDTH,
         suffix: None,
     };
-    ui.horizontal(|ui| {
-        ui.label(&label);
-        number_field(ui, look.theme, &spec, &mut form.bitrate);
+    tool_row(ui, look.theme, &label, |ui| {
+        number_field(ui, look.theme, &spec, &mut form.bitrate)
     });
 }
 
-/// The note of encoders without a quality setting.
+/// The note of encoders without a quality setting (`.hint`).
 fn render_no_quality(ui: &mut Ui, look: &Look<'_>) {
-    let note = ui.label(look.i18n.tr("vc-no-quality"));
+    let text = look.i18n.tr("vc-no-quality");
+    let note = hint_label(ui, look.theme, &text);
     sx_ui_kit::a11y::annotate(ui.ctx(), &note, "vc-no-quality");
+    sx_ui_kit::a11y::set_label(ui.ctx(), &note, &text);
 }
 
 /// The quality control the codec and the bitrate choice call for.
@@ -261,52 +298,104 @@ fn render_quality(ui: &mut Ui, look: &Look<'_>, form: &mut ConverterUi, locked: 
     }
 }
 
-/// The output folder, file name, resulting path and the open-folder box.
-fn render_output(ui: &mut Ui, look: &Look<'_>, form: &mut ConverterUi, host: &dyn VideoHost, locked: bool) {
-    // Set up the pieces used below
-    ui.horizontal(|ui| {
-        ui.label(look.i18n.tr("vc-folder-label"));
-        let spec = TextFieldSpec {
-            id: "vc-folder",
-            label: &look.i18n.tr("vc-folder-label"),
-            hint: &look.i18n.tr("vc-folder-hint"),
-            kind: TextKind::Single,
-            invalid: false,
-            enabled: !locked,
-            width: 300.0,
-        };
-        text_field(ui, look.theme, &spec, &mut form.folder);
-        let pick = button(
-            ui,
-            look.theme,
-            "vc-folder-browse",
-            &look.i18n.tr("vc-folder-browse"),
-            ButtonVariant::Default,
-            false,
-            !locked,
-        );
-        // A cancelled picker keeps the old folder
-        if pick.clicked()
-            && let Some(path) = host.pick(PickKind::Folder)
-        {
-            form.folder = path;
-        }
+/// The Input file card.
+fn render_input_card(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    form: &mut ConverterUi,
+    host: &dyn VideoHost,
+    locked: bool,
+) {
+    let card = ("vc-card-input", "vc-input-title", Icon::Film);
+    render_section(ui, look, card, |ui| render_input(ui, look, form, host, locked));
+}
+
+/// A card of the row: its body, then it grows to the height the higher contents of the row had, and says how high its own
+/// contents are.
+fn render_cell(
+    ui: &mut Ui,
+    (columns, card): (&Columns, (&str, &str, Icon)),
+    look: &Look<'_>,
+    add_body: impl FnOnce(&mut Ui),
+) -> f32 {
+    render_section(ui, look, card, |ui| {
+        add_body(ui);
+        let natural = ui.min_rect().height();
+        // Down to the height the row's higher contents had, counted from the top of this card's contents
+        let top = ui.min_rect().top();
+        ui.expand_to_include_y(top + columns.known(ui));
+        natural
+    })
+}
+
+/// The Encoding and Quality cards side by side, as high as the higher one.
+fn render_cards(ui: &mut Ui, look: &Look<'_>, form: &mut ConverterUi, locked: bool) {
+    let columns = Columns::remembering(ui, GRID_GAP, "vc-cards");
+    let encoding = ("vc-card-encoding", "vc-encoding", Icon::Cpu);
+    let (first, first_high) = columns.cell(ui, 0, |ui| {
+        render_cell(ui, (&columns, encoding), look, |ui| {
+            render_codec(ui, look, form, locked)
+        })
     });
-    ui.horizontal(|ui| {
-        ui.label(look.i18n.tr("vc-name-label"));
+    let quality = ("vc-card-quality", "vc-quality-title", Icon::SlidersHorizontal);
+    let (second, second_high) = columns.cell(ui, 1, |ui| {
+        render_cell(ui, (&columns, quality), look, |ui| {
+            render_quality(ui, look, form, locked)
+        })
+    });
+    // The contents' heights are kept for the next frame; the row is as high as its higher card
+    columns.remember(ui, first.max(second));
+    columns.finish(ui, first_high.max(second_high));
+}
+
+/// The output folder: its mono box, which keeps the width of an `input`, and the small folder button.
+fn render_folder(ui: &mut Ui, look: &Look<'_>, form: &mut ConverterUi, host: &dyn VideoHost, locked: bool) {
+    let label = look.i18n.tr("vc-folder-label");
+    tool_row(ui, look.theme, &label, |ui| {
+        ui.horizontal(|ui| {
+            let spec = TextFieldSpec {
+                id: "vc-folder",
+                label: &label,
+                hint: &look.i18n.tr("vc-folder-hint"),
+                kind: TextKind::Single,
+                invalid: false,
+                enabled: !locked,
+                width: FOLDER_WIDTH,
+            };
+            text_field_mono(ui, look.theme, &spec, &mut form.folder);
+            let pick = ("vc-folder-browse", "vc-folder-browse");
+            // A cancelled picker keeps the old folder
+            if render_icon_push(ui, look, pick, Icon::FolderOpen, How::small(!locked))
+                && let Some(path) = host.pick(PickKind::Folder)
+            {
+                form.folder = path;
+            }
+        });
+    });
+}
+
+/// The file name box, as wide as the control column.
+fn render_name(ui: &mut Ui, look: &Look<'_>, form: &mut ConverterUi, locked: bool) {
+    let label = look.i18n.tr("vc-name-label");
+    tool_row(ui, look.theme, &label, |ui| {
         let spec = TextFieldSpec {
             id: "vc-name",
-            label: &look.i18n.tr("vc-name-label"),
+            label: &label,
             hint: "video-output",
             kind: TextKind::Single,
             invalid: false,
             enabled: !locked,
-            width: 300.0,
+            width: ui.available_width(),
         };
-        text_field(ui, look.theme, &spec, &mut form.name);
+        text_field(ui, look.theme, &spec, &mut form.name)
     });
-    let path = ui.label(form.output());
-    sx_ui_kit::a11y::annotate(ui.ctx(), &path, "vc-output-path");
+}
+
+/// The output folder, file name, resulting path and the open-folder box.
+fn render_output(ui: &mut Ui, look: &Look<'_>, form: &mut ConverterUi, host: &dyn VideoHost, locked: bool) {
+    render_folder(ui, look, form, host, locked);
+    render_name(ui, look, form, locked);
+    render_note_mono(ui, look.theme, "vc-output-path", &form.output());
     toggle(
         ui,
         look.theme,
@@ -318,49 +407,51 @@ fn render_output(ui: &mut Ui, look: &Look<'_>, form: &mut ConverterUi, host: &dy
     );
 }
 
-/// The status line and, while running, the progress bar.
+/// The status line and, while running, the progress bar over it.
 fn render_status(ui: &mut Ui, look: &Look<'_>, form: &ConverterUi, job: &JobView) {
-    // The bar shows only while a job runs
-    if job.is_running() {
-        progress_bar(
-            ui,
-            look.theme,
-            "vc-progress",
-            Some(job.progress as f32 / 100.0),
-            300.0,
-        );
-    }
-    let (key, args) = form.status_key(job);
-    let args: Vec<(&str, MessageArg)> = args.into_iter().map(|(k, v)| (k, MessageArg::Text(v))).collect();
-    let text = look.i18n.tr_args(key, &args, None);
-    let label = ui.label(text);
-    sx_ui_kit::a11y::annotate(ui.ctx(), &label, "vc-status");
+    // The bar and the line are one block, 6 px apart
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = STATUS_GAP;
+        // The bar shows only while a job runs
+        if job.is_running() {
+            render_progress(ui, look.theme, "vc-progress", job.progress as f32 / 100.0);
+        }
+        let (key, args) = form.status_key(job);
+        let args: Vec<(&str, MessageArg)> = args.into_iter().map(|(k, v)| (k, MessageArg::Text(v))).collect();
+        let text = look.i18n.tr_args(key, &args, None);
+        render_note(ui, "vc-status", &text, look.theme.palette().text_secondary);
+    });
 }
 
-/// Start or Stop.
+/// The glyph and the id and key of the words of the button: Stop while a job runs, else Start.
+fn get_action(running: bool) -> (Icon, &'static str) {
+    // The same id and key name the button
+    match running {
+        true => (Icon::Square, "vc-stop"),
+        false => (Icon::Play, "vc-start"),
+    }
+}
+
+/// Stop is always on; Start needs a video and a path.
+fn is_enabled(running: bool, can_start: bool) -> bool {
+    running || can_start
+}
+
+/// Start or Stop, at the right end of its row.
 fn render_action(ui: &mut Ui, look: &Look<'_>, form: &ConverterUi, job: &JobView, out: &mut Vec<VideoCmd>) {
     let running = job.is_running();
     let output = form.output();
     let can_start = can_start_conversion(&form.input, &output, running);
-    // Branch on the current state
-    let (id, key, enabled) = if running {
-        ("vc-stop", "vc-stop", true)
-    } else {
-        ("vc-start", "vc-start", can_start)
-    };
-    let response = button(
-        ui,
-        look.theme,
-        id,
-        &look.i18n.tr(key),
-        ButtonVariant::Default,
-        false,
-        enabled,
-    );
-    // The click starts or stops through the kernel
-    if response.clicked() {
-        out.push(action_command(form, running, output));
-    }
+    let (icon, id) = get_action(running);
+    let how = How::accent(is_enabled(running, can_start));
+    render_row(ui, (H_MD, 0.0), |ui| {
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            // The click starts or stops through the kernel
+            if render_push(ui, look, (id, id), Some(icon), how) {
+                out.push(action_command(form, running, output));
+            }
+        });
+    });
 }
 
 /// The command of the Start/Stop click.
@@ -394,6 +485,23 @@ fn render_reveal(form: &mut ConverterUi, job: &JobView, host: &dyn VideoHost) {
     }
 }
 
+/// The column: the cards, the status line and the button.
+fn render_column(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    form: &mut ConverterUi,
+    (job, host): (&JobView, &dyn VideoHost),
+    (locked, out): (bool, &mut Vec<VideoCmd>),
+) {
+    // Top to bottom as the old window
+    render_input_card(ui, look, form, host, locked);
+    render_cards(ui, look, form, locked);
+    let output = ("vc-card-output", "vc-output-title", Icon::Download);
+    render_section(ui, look, output, |ui| render_output(ui, look, form, host, locked));
+    render_status(ui, look, form, job);
+    render_action(ui, look, form, job, out);
+}
+
 /// The whole window; returns the commands the user asked for.
 pub fn render_window(
     ui: &mut Ui,
@@ -406,13 +514,20 @@ pub fn render_window(
     let locked = ConverterUi::is_running(job);
     let mut out = Vec::new();
     render_reveal(form, job, host);
-    ui.vertical(|ui| {
-        render_input(ui, look, form, host, locked);
-        render_codec(ui, look, form, locked);
-        render_quality(ui, look, form, locked);
-        render_output(ui, look, form, host, locked);
-        render_status(ui, look, form, job);
-        render_action(ui, look, form, job, &mut out);
+    // One column under the shell's frame
+    let spec = ToolSpec {
+        id: "vc",
+        toolbar: None,
+        left: None,
+        right: None,
+        footer: false,
+        main: MAIN,
+    };
+    tool_frame(ui, look.theme, &spec, |ui, part| {
+        // Only the middle part is used
+        if part == ToolPart::Centre {
+            render_column(ui, look, form, (job, host), (locked, &mut out));
+        }
     });
     out
 }
@@ -475,9 +590,8 @@ impl WindowContent for VideoConverterWindow {
             i18n: cx.i18n,
         };
         let host = Arc::clone(&self.host);
-        let commands = egui::CentralPanel::default()
-            .show(ui, |ui| render_window(ui, &look, &mut self.form, &job, &*host))
-            .inner;
+        // The tool frame draws its own margins and panels, straight on the window's area
+        let commands = render_window(ui, &look, &mut self.form, &job, &*host);
         // Progress arrives from the kernel while a job runs
         ui.ctx()
             .request_repaint_after(std::time::Duration::from_millis(200));

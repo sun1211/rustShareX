@@ -4,11 +4,12 @@
 
 use super::host::{PickKind, VideoHost};
 use super::parts::{
-    How, measure_push, render_absent, render_failure, render_push, render_section, render_small,
+    Browse, Columns, How, render_absent, render_browse, render_failure, render_push, render_section,
+    render_small,
 };
 use super::{Look, VideoCmd};
 use crate::video_tools::state::{JobView, VideoState};
-use egui::{Align, Layout, Pos2, Rect, Sense, Ui, UiBuilder, vec2};
+use egui::{Align, Layout, Ui};
 use serde_json::json;
 use std::sync::Arc;
 use sx_contracts::message::MessageArg;
@@ -236,18 +237,6 @@ fn render_check(ui: &mut Ui, look: &Look<'_>, id: &str, key: &str, value: &mut b
     );
 }
 
-/// A box with its Browse button: the ids, the label's key and the hint of the empty box.
-struct Browse {
-    /// The id of the box.
-    id: &'static str,
-    /// The id of the button.
-    button: &'static str,
-    /// The key of the button's words.
-    button_key: &'static str,
-    /// The key of the hint of the empty box, if it has one.
-    hint_key: Option<&'static str>,
-}
-
 /// The video's box and button.
 const VIDEO: Browse = Browse {
     id: "vth-video",
@@ -263,34 +252,9 @@ const FOLDER: Browse = Browse {
     hint_key: Some("vth-folder-hint"),
 };
 
-/// A row of a label, a box that takes the room and a small Browse button; true when the button was clicked.
-fn render_browse(ui: &mut Ui, look: &Look<'_>, browse: &Browse, text: &mut String) -> bool {
-    let label = look.i18n.tr(browse.id);
-    let hint = browse.hint_key.map(|key| look.i18n.tr(key)).unwrap_or_default();
-    tool_row(ui, look.theme, &label, |ui| {
-        ui.horizontal(|ui| {
-            // The button keeps its own width; the box takes what is left of the row
-            let button = (browse.button, browse.button_key);
-            let room = ui.available_width() - measure_push(ui, look, button, None, How::small(true));
-            let spec = TextFieldSpec {
-                id: browse.id,
-                label: &label,
-                hint: &hint,
-                kind: TextKind::Single,
-                invalid: false,
-                enabled: true,
-                width: (room - ui.spacing().item_spacing.x).max(0.0),
-            };
-            text_field(ui, look.theme, &spec, text);
-            render_push(ui, look, button, None, How::small(true))
-        })
-        .inner
-    })
-}
-
 /// The video row.
 fn render_video(ui: &mut Ui, look: &Look<'_>, form: &mut ThumbnailerUi, host: &dyn VideoHost) {
-    let browse = render_browse(ui, look, &VIDEO, &mut form.video);
+    let browse = render_browse(ui, look, &VIDEO, (&mut form.video, true));
     // A cancelled picker keeps the old video
     if browse && let Some(path) = host.pick(PickKind::Video) {
         form.video = path;
@@ -361,7 +325,12 @@ fn render_thumbnails(ui: &mut Ui, look: &Look<'_>, form: &mut ThumbnailerUi) {
 
 /// The custom folder box and its Browse button.
 fn render_folder(ui: &mut Ui, look: &Look<'_>, form: &mut ThumbnailerUi, host: &dyn VideoHost) {
-    let browse = render_browse(ui, look, &FOLDER, &mut form.options.custom_output_directory);
+    let browse = render_browse(
+        ui,
+        look,
+        &FOLDER,
+        (&mut form.options.custom_output_directory, true),
+    );
     // A cancelled picker keeps the old folder
     if browse && let Some(path) = host.pick(PickKind::Folder) {
         form.options.custom_output_directory = path;
@@ -422,47 +391,6 @@ fn render_output(ui: &mut Ui, look: &Look<'_>, form: &mut ThumbnailerUi, host: &
         "vth-open-folder",
         &mut form.options.open_directory,
     );
-}
-
-/// Two cells side by side, each half of the row less the gap between them (`.grid.cols2`).
-struct Columns {
-    /// Where the row starts.
-    origin: Pos2,
-    /// The width of one cell.
-    width: f32,
-    /// The space between the cells.
-    gap: f32,
-}
-
-impl Columns {
-    /// The two cells of the row that starts at the cursor.
-    fn new(ui: &Ui, gap: f32) -> Self {
-        Self {
-            origin: ui.cursor().min,
-            width: ((ui.available_width() - gap) / 2.0).max(0.0),
-            gap,
-        }
-    }
-
-    /// Draws `add` in the cell `index` (0 or 1); returns what it returned and how high it is.
-    fn cell<R>(&self, ui: &mut Ui, index: usize, add: impl FnOnce(&mut Ui) -> R) -> (R, f32) {
-        // The cell starts after the cells before it and their gaps
-        let left = self.origin.x + index as f32 * (self.width + self.gap);
-        let area = Rect::from_min_size(Pos2::new(left, self.origin.y), vec2(self.width, 0.0));
-        let builder = UiBuilder::new()
-            .id_salt(("vth-cell", index))
-            .max_rect(area)
-            .layout(Layout::top_down(Align::Min));
-        let mut cell = ui.new_child(builder);
-        let result = add(&mut cell);
-        (result, cell.min_rect().height())
-    }
-
-    /// Takes the room of the row, as high as its higher cell.
-    fn finish(&self, ui: &mut Ui, high: f32) {
-        let size = vec2(2.0 * self.width + self.gap, high);
-        ui.allocate_rect(Rect::from_min_size(self.origin, size), Sense::hover());
-    }
 }
 
 /// Draws two cells side by side; the row is as high as the higher one.

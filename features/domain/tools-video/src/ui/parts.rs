@@ -3,8 +3,8 @@
 
 use super::Look;
 use egui::{
-    Align, Color32, Layout, Rect, RichText, Sense, Stroke, StrokeKind, TextureHandle, Ui, WidgetInfo, pos2,
-    vec2,
+    Align, Color32, Id, Layout, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, TextureHandle, Ui,
+    UiBuilder, WidgetInfo, pos2, vec2,
 };
 use sx_ui_kit::a11y;
 use sx_ui_kit::fonts;
@@ -12,8 +12,9 @@ use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::theme::generated::{H_MD, H_SM, RADIUS_SM};
 use sx_ui_kit::widgets::{
-    ButtonSpec, ButtonVariant, CardActionSpec, IconButtonSpec, button_ex, button_wide, caption_label,
-    card_action, checker_cells, icon_button_sized, measure_button_ex, progress_bar,
+    ButtonSpec, ButtonVariant, CardActionSpec, IconButtonSpec, TextFieldSpec, TextKind, button_ex,
+    button_wide, caption_label, card_action, checker_cells, icon_button_sized, measure_button_ex,
+    progress_bar, text_field, tool_row,
 };
 
 /// The height of the timeline strip (`.timeline`).
@@ -302,6 +303,40 @@ fn render_line(ui: &mut Ui, id: &str, text: &str, ink: Color32) {
     a11y::set_label(ui.ctx(), &label, text);
 }
 
+/// The height of a note line (`.small` in the column of a tool window: 12 px on a 16 px line, measured on `s-tool-14`).
+const NOTE_LINE: f32 = 16.0;
+
+/// A note (`.small.muted`) on its own 16 px line, named `id`; an empty text takes no room, as an empty `div` does.
+pub fn render_note(ui: &mut Ui, id: &str, text: &str, ink: Color32) {
+    // An empty line is a node of no size
+    match text.is_empty() {
+        true => render_blank(ui, id),
+        false => render_note_line(ui, id, text, (ink, false)),
+    }
+}
+
+/// A path or another monospace note (`.mono.small.faint`) on its own line, named `id`; empty takes no room.
+pub fn render_note_mono(ui: &mut Ui, theme: &Theme, id: &str, text: &str) {
+    // An empty line is a node of no size
+    match text.is_empty() {
+        true => render_blank(ui, id),
+        false => render_note_line(ui, id, text, (theme.palette().text_tertiary, true)),
+    }
+}
+
+/// One note line: 16 px high, in `ink`, monospace when `mono`.
+fn render_note_line(ui: &mut Ui, id: &str, text: &str, (ink, mono): (Color32, bool)) {
+    let words = RichText::new(text).line_height(Some(NOTE_LINE)).color(ink);
+    // A path is monospace at 11 px, the other notes are 12 px
+    let words = match mono {
+        true => words.monospace().size(MONO_SIZE),
+        false => words.size(SMALL_SIZE),
+    };
+    let label = ui.label(words);
+    a11y::annotate(ui.ctx(), &label, id);
+    a11y::set_label(ui.ctx(), &label, text);
+}
+
 /// The size of the glyph of a failure line and the space between it and the words.
 const FAILURE_GLYPH: f32 = 14.0;
 /// The space between the glyph and the words of a failure line (`.err { gap: 6px }`).
@@ -465,4 +500,120 @@ fn render_selection(ui: &Ui, theme: &Theme, inside: Rect, (from, to): (f32, f32)
 fn render_playhead(ui: &Ui, inside: Rect, x: f32) {
     let head = Rect::from_min_max(pos2(x, inside.top()), pos2(x + SEL_BORDER, inside.bottom()));
     ui.painter().rect_filled(head, 0.0, Color32::WHITE);
+}
+
+/// A box with its Browse button: the ids, the label's key and the hint of the empty box.
+pub struct Browse {
+    /// The id of the box.
+    pub id: &'static str,
+    /// The id of the button.
+    pub button: &'static str,
+    /// The key of the button's words.
+    pub button_key: &'static str,
+    /// The key of the hint of the empty box, if it has one.
+    pub hint_key: Option<&'static str>,
+}
+
+/// A row of a label, a box that takes the room and a small Browse button; true when the button was clicked.
+pub fn render_browse(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    browse: &Browse,
+    (text, enabled): (&mut String, bool),
+) -> bool {
+    let label = look.i18n.tr(browse.id);
+    let hint = browse.hint_key.map(|key| look.i18n.tr(key)).unwrap_or_default();
+    tool_row(ui, look.theme, &label, |ui| {
+        ui.horizontal(|ui| {
+            // The button keeps its own width; the box takes what is left of the row
+            let button = (browse.button, browse.button_key);
+            let room = ui.available_width() - measure_push(ui, look, button, None, How::small(enabled));
+            let spec = TextFieldSpec {
+                id: browse.id,
+                label: &label,
+                hint: &hint,
+                kind: TextKind::Single,
+                invalid: false,
+                enabled,
+                width: (room - ui.spacing().item_spacing.x).max(0.0),
+            };
+            text_field(ui, look.theme, &spec, text);
+            render_push(ui, look, button, None, How::small(enabled))
+        })
+        .inner
+    })
+}
+
+/// Two cells side by side, each half of the row less the gap between them (`.grid.cols2`).
+pub struct Columns {
+    /// Where the row starts.
+    origin: Pos2,
+    /// The width of one cell.
+    width: f32,
+    /// The space between the cells.
+    gap: f32,
+    /// Where the row keeps what it learns about its cells, if it does.
+    memory: Option<Id>,
+}
+
+impl Columns {
+    /// The two cells of the row that starts at the cursor.
+    pub fn new(ui: &Ui, gap: f32) -> Self {
+        Self {
+            origin: ui.cursor().min,
+            width: ((ui.available_width() - gap) / 2.0).max(0.0),
+            gap,
+            memory: None,
+        }
+    }
+
+    /// The two cells of the row that starts at the cursor, remembering from frame to frame how high the contents of its cells
+    /// are under the name `key` (see [`Columns::known`]).
+    pub fn remembering(ui: &Ui, gap: f32, key: &str) -> Self {
+        let mut columns = Self::new(ui, gap);
+        columns.memory = Some(ui.scope_id().with(("columns", key)));
+        columns
+    }
+
+    /// How high the higher contents were in the last frame; 0 before the first one. A cell that grows to this height is as high
+    /// as its neighbour (a grid row stretches its cells) without knowing it before it is drawn.
+    pub fn known(&self, ui: &Ui) -> f32 {
+        self.memory
+            .and_then(|id| ui.data(|d| d.get_temp::<f32>(id)))
+            .unwrap_or(0.0)
+    }
+
+    /// Keeps `high`, the natural height of the higher contents of this frame; another frame is asked for when it is not what
+    /// the cells grew to.
+    pub fn remember(&self, ui: &Ui, high: f32) {
+        // A row that remembers nothing has nothing to settle
+        let Some(id) = self.memory else {
+            return;
+        };
+        // A new height needs one more frame for the cells to take it
+        if (self.known(ui) - high).abs() > 0.5 {
+            ui.ctx().request_repaint();
+        }
+        ui.data_mut(|d| d.insert_temp(id, high));
+    }
+
+    /// Draws `add` in the cell `index` (0 or 1); returns what it returned and how high it is.
+    pub fn cell<R>(&self, ui: &mut Ui, index: usize, add: impl FnOnce(&mut Ui) -> R) -> (R, f32) {
+        // The cell starts after the cells before it and their gaps
+        let left = self.origin.x + index as f32 * (self.width + self.gap);
+        let area = Rect::from_min_size(Pos2::new(left, self.origin.y), vec2(self.width, 0.0));
+        let builder = UiBuilder::new()
+            .id_salt(("cell", index))
+            .max_rect(area)
+            .layout(Layout::top_down(Align::Min));
+        let mut cell = ui.new_child(builder);
+        let result = add(&mut cell);
+        (result, cell.min_rect().height())
+    }
+
+    /// Takes the room of the row, as high as its higher cell.
+    pub fn finish(&self, ui: &mut Ui, high: f32) {
+        let size = vec2(2.0 * self.width + self.gap, high);
+        ui.allocate_rect(Rect::from_min_size(self.origin, size), Sense::hover());
+    }
 }
