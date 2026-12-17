@@ -3,13 +3,13 @@
 //! Original: `FFmpegDownloader` form and `DownloaderForm`. Ported from: `$TS packages/ui-dom/src/tools/ffmpeg/ffmpeg-windows.tsx`.
 
 use super::render::Look;
-use egui::{RichText, Ui};
+use egui::{Align, Layout, RichText, Ui, vec2};
 use sx_contracts::message::MessageArg;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::generated::H_MD;
 use sx_ui_kit::widgets::{
-    ButtonSpec, ButtonVariant, DialogHead, DialogWindowSpec, HeadTile, TileTone, button, button_ex,
-    dialog_window, progress_bar,
+    ButtonSpec, ButtonVariant, DialogHead, DialogWindowSpec, HeadTile, TileTone, button_ex, dialog_window,
+    progress_bar,
 };
 
 /// What the prompt answers.
@@ -213,39 +213,66 @@ fn status_key(phase: DownloadPhase) -> &'static str {
     }
 }
 
-/// The downloader. Returns true in the frame Cancel was pressed.
-pub fn render_downloader(ui: &mut Ui, look: &Look<'_>, view: &DownloadView, bytes_per_second: f64) -> bool {
-    // The steps of render downloader, in order
-    let mut cancelled = false;
-    ui.vertical(|ui| {
-        ui.heading(look.i18n.tr("downloader-title"));
-        ui.label(look.i18n.tr("downloader-subtitle"));
-        render_downloader_rows(ui, look, view);
-        render_downloader_progress(ui, look, view, bytes_per_second);
-        let cancel = look.i18n.tr("downloader-cancel");
-        cancelled = button(
-            ui,
-            look.theme,
-            "downloader-cancel",
-            &cancel,
-            ButtonVariant::Default,
-            false,
-            true,
-        )
-        .clicked();
+/// The width of the label column of the file and status rows and the gap after it (`.kv { grid-template-columns: 180px 1fr; gap: 6px 14px }`).
+const KV_LABEL: f32 = 180.0;
+const KV_GAP: (f32, f32) = (14.0, 6.0);
+/// The margin of the list above and below it (`dl { margin: 1em 0 }`).
+const KV_MARGIN: f32 = 13.0;
+/// The line of the rows and of the progress line (13 px on the body line; 12 px on a 16 px line).
+const ROW_LINE: f32 = 18.0;
+const NOTE_LINE: f32 = 16.0;
+
+/// A text of the downloader: 13 px on the body line, in the secondary colour when `muted`; `id` names the node when there is one.
+fn render_row_text(ui: &mut Ui, look: &Look<'_>, (id, text): (Option<&str>, &str), muted: bool) {
+    let p = look.theme.palette();
+    // A muted text is in the secondary colour
+    let ink = match muted {
+        true => p.text_secondary,
+        false => p.text,
+    };
+    let label = ui.label(
+        RichText::new(text)
+            .size(13.0)
+            .line_height(Some(ROW_LINE))
+            .color(ink),
+    );
+    // Only the texts that tests and readers look for have an id
+    id.iter().for_each(|id| {
+        sx_ui_kit::a11y::annotate(ui.ctx(), &label, id);
+        sx_ui_kit::a11y::set_label(ui.ctx(), &label, text);
     });
-    cancelled
 }
 
-/// The file name and the status.
+/// One row of the list: its name in the column, then its value.
+fn render_downloader_row(ui: &mut Ui, look: &Look<'_>, key: &str, (id, value): (&str, &str)) {
+    ui.horizontal(|ui| {
+        // The name keeps its column whatever it is
+        ui.allocate_ui_with_layout(
+            vec2(KV_LABEL, ROW_LINE),
+            Layout::left_to_right(Align::Min),
+            |ui| {
+                ui.set_min_width(KV_LABEL);
+                render_row_text(ui, look, (None, &look.i18n.tr(key)), true);
+            },
+        );
+        render_row_text(ui, look, (Some(id), value), false);
+    });
+}
+
+/// The file name and the status, 6 px apart.
 fn render_downloader_rows(ui: &mut Ui, look: &Look<'_>, view: &DownloadView) {
-    // The steps of render downloader rows, in order
-    ui.label(look.i18n.tr("downloader-file"));
-    let file = ui.label(&view.file_name);
-    sx_ui_kit::a11y::annotate(ui.ctx(), &file, "downloader-file");
-    ui.label(look.i18n.tr("downloader-status"));
-    let status = ui.label(look.i18n.tr(status_key(view.phase)));
-    sx_ui_kit::a11y::annotate(ui.ctx(), &status, "downloader-status");
+    ui.scope(|ui| {
+        // The cells of a row are 14 px apart, the rows 6 px, and a row is as high as its text
+        ui.spacing_mut().item_spacing = vec2(KV_GAP.0, KV_GAP.1);
+        ui.spacing_mut().interact_size.y = ROW_LINE;
+        render_downloader_row(ui, look, "downloader-file", ("downloader-file", &view.file_name));
+        render_downloader_row(
+            ui,
+            look,
+            "downloader-status",
+            ("downloader-status", &look.i18n.tr(status_key(view.phase))),
+        );
+    });
 }
 
 /// The bar and the progress line.
@@ -253,7 +280,8 @@ fn render_downloader_progress(ui: &mut Ui, look: &Look<'_>, view: &DownloadView,
     // The steps of render downloader progress, in order
     let (percent, speed, received, total) = build_progress_text(view, bytes_per_second);
     let fraction = percent.parse::<f32>().unwrap_or(0.0) / 100.0;
-    progress_bar(ui, look.theme, "downloader-bar", Some(fraction), 320.0);
+    let width = ui.available_width();
+    progress_bar(ui, look.theme, "downloader-bar", Some(fraction), width);
     let line = look.i18n.tr_args(
         "downloader-progress",
         &[
@@ -264,6 +292,67 @@ fn render_downloader_progress(ui: &mut Ui, look: &Look<'_>, view: &DownloadView,
         ],
         None,
     );
-    let response = ui.label(line);
+    let words = RichText::new(&line)
+        .size(12.0)
+        .line_height(Some(NOTE_LINE))
+        .color(look.theme.palette().text_secondary);
+    let response = ui.label(words);
     sx_ui_kit::a11y::annotate(ui.ctx(), &response, "downloader-progress");
+}
+
+/// The body: the list between its margins, the bar and the progress line.
+fn render_downloader_body(ui: &mut Ui, look: &Look<'_>, view: &DownloadView, bytes_per_second: f64) {
+    // The list has 13 px of margin above and below it, besides the body's 14 px between blocks
+    ui.add_space(KV_MARGIN);
+    render_downloader_rows(ui, look, view);
+    ui.add_space(KV_MARGIN);
+    render_downloader_progress(ui, look, view, bytes_per_second);
+}
+
+/// The footer: Cancel at the right end; reports a press.
+fn render_downloader_footer(ui: &mut Ui, look: &Look<'_>) -> bool {
+    let spec = ButtonSpec {
+        id: "downloader-cancel",
+        label: &look.i18n.tr("downloader-cancel"),
+        icon: None,
+        hint: None,
+        variant: ButtonVariant::Default,
+        active: false,
+        enabled: true,
+        height: H_MD,
+    };
+    button_ex(ui, look.theme, &spec).clicked()
+}
+
+/// The downloader as the old window: the dialog window with the download tile, the title over its subtitle, the file and status list, the
+/// bar with the progress line and a footer with Cancel. Returns true in the frame Cancel was pressed.
+pub fn render_downloader(ui: &mut Ui, look: &Look<'_>, view: &DownloadView, bytes_per_second: f64) -> bool {
+    // The head holds the tile, the title and the subtitle; the body the list and the bar; the footer Cancel
+    let title = look.i18n.tr("downloader-title");
+    let subtitle = look.i18n.tr("downloader-subtitle");
+    let spec = DialogWindowSpec {
+        id: "s-com-09",
+        title: &title,
+        head: Some(DialogHead {
+            text: &title,
+            text_id: Some("s-com-09-title"),
+            subtitle: Some(&subtitle),
+            tile: Some(HeadTile {
+                icon: Icon::Download,
+                tone: TileTone::Accent,
+                id: Some("s-com-09-icon"),
+                label: "download",
+            }),
+        }),
+        dismissable: false,
+        footer: true,
+    };
+    let shown = dialog_window(
+        ui,
+        look.theme,
+        &spec,
+        |ui, _| render_downloader_body(ui, look, view, bytes_per_second),
+        |ui, _| render_downloader_footer(ui, look),
+    );
+    shown.foot.unwrap_or(false)
 }

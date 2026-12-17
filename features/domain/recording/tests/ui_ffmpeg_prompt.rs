@@ -292,3 +292,82 @@ fn the_prompt_has_the_head_the_wrapped_text_and_the_footer_of_the_old_window() {
         diffs.join("\n")
     );
 }
+
+/// Where the words `wanted` were painted: the galley's own rectangle.
+fn painted(h: &Harness<'static, Downloader>, wanted: &str) -> egui::Rect {
+    h.output()
+        .shapes
+        .iter()
+        .find_map(|s| {
+            // Only text shapes carry words
+            if let egui::Shape::Text(t) = &s.shape {
+                // The one with the wanted words
+                return (t.galley.text() == wanted).then(|| t.galley.rect.translate(t.pos.to_vec2()));
+            }
+            None
+        })
+        .unwrap_or_else(|| panic!("{wanted:?} is not painted"))
+}
+
+/// Covers: [UI-S-11-05][S-COM-09] the downloader is the old dialog: a 44 px tile with the title over its subtitle, the file and status
+/// rows in two columns (the values 214 px in, 24 px apart), the bar as wide as the body, the progress line under it, and a footer band with
+/// *Cancel* at the right end on the window's bottom edge (s-com-09, old picture 560 x 310)
+#[test]
+fn the_downloader_is_the_old_dialog() {
+    // Scenario: a download that has not started, in the window as the old one opens (the harness keeps 8 px at every side)
+    let mut h = downloader(view(DownloadPhase::Waiting, 0, None), 0.0);
+    h.set_size(egui::vec2(576.0, 326.0));
+    h.run();
+    let at = |id: &str| h.get_by(|n| n.author_id() == Some(id)).rect();
+    // The tile and the title
+    let tile = at("s-com-09-icon");
+    assert!(
+        (tile.left() - 28.0).abs() <= 2.0 && (tile.top() - 26.0).abs() <= 2.0,
+        "{tile:?}"
+    );
+    assert!((tile.width() - 44.0).abs() <= 1.0, "{tile:?}");
+    let (title, subtitle) = (
+        painted(&h, "File downloader"),
+        painted(&h, "Download ShareX updates and other required files."),
+    );
+    assert!((title.left() - (8.0 + 78.0)).abs() <= 3.0, "{title:?}");
+    assert!(
+        (subtitle.left() - title.left()).abs() <= 2.0 && subtitle.top() > title.bottom() - 4.0,
+        "{title:?} {subtitle:?}"
+    );
+    // The file and status rows: the labels 20 px in, the values 214 px in, one row 24 px under the other
+    let (file, status) = (painted(&h, "Filename"), painted(&h, "Status"));
+    assert!((file.left() - (8.0 + 20.0)).abs() <= 3.0, "{file:?}");
+    assert!(
+        (status.top() - file.top() - 24.0).abs() <= 1.5,
+        "{file:?} {status:?}"
+    );
+    let waiting = painted(&h, "Waiting...");
+    assert!((waiting.left() - (8.0 + 214.0)).abs() <= 3.0, "{waiting:?}");
+    // The bar is as wide as the body (the window less 20 px at each side) and 6 high, 14 px under the list's margin
+    // The bar's track is the one painted rectangle that is 6 high and wider than 100
+    let bar = h
+        .output()
+        .shapes
+        .iter()
+        .find_map(|s| {
+            // Only rectangles can be the track
+            if let egui::Shape::Rect(r) = &s.shape {
+                return ((r.rect.height() - 6.0).abs() < 0.01 && r.rect.width() > 100.0).then_some(r.rect);
+            }
+            None
+        })
+        .expect("the bar's track is painted");
+    assert!(
+        (bar.width() - 520.0).abs() <= 2.0 && (bar.height() - 6.0).abs() <= 1.0,
+        "{bar:?}"
+    );
+    assert!((bar.top() - (8.0 + 162.0)).abs() <= 4.0, "{bar:?}");
+    // Cancel ends 20 px before the window's edge, 34 high, 12 px under the band's line
+    let cancel = at("downloader-cancel");
+    assert!((cancel.right() - (8.0 + 540.0)).abs() <= 2.0, "{cancel:?}");
+    assert!(
+        (cancel.height() - 34.0).abs() <= 1.0 && (cancel.top() - (8.0 + 264.0)).abs() <= 3.0,
+        "{cancel:?}"
+    );
+}

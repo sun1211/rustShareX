@@ -631,9 +631,8 @@ impl WindowContent for FfmpegDownloaderWindow {
             total: None,
             file_name: "ffmpeg".to_owned(),
         };
-        let cancel = egui::CentralPanel::default()
-            .show(ui, |ui| render_downloader(ui, &look, &view, 0.0))
-            .inner;
+        // The downloader is a dialog window: it fills the viewport itself
+        let cancel = render_downloader(ui, &look, &view, 0.0);
         // The cancel button stops the download job; the command takes the empty `NoParams` struct, which does not
         // accept a missing (null) params value
         if cancel {
