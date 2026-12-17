@@ -1,0 +1,15 @@
+sx-feature-tools-data: 90 passed 0 failed
+sx-feature-tools-video: 101 passed 0 failed
+sx-feature-tools-image: 84 passed 0 failed
+sx-feature-tools-screen: 128 passed 0 failed
+sx-ui-kit: 259 passed 0 failed
+e2e tools_data_windows: test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.16s
+e2e tools_image_windows: test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.57s
+e2e tools_image_batch_windows: test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.81s
+e2e video_tools: test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.40s
+e2e tools_system_windows: test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.38s
+e2e tools_screen_windows: test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.17s
+xtask comments: ok (2032 files, 0 baseline exceptions)
+xtask ui-rule: ok (282 files)
+    Checking sx-e2e-client v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/e2e-client)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 46.85s

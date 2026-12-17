@@ -1617,6 +1617,57 @@ Green after the fixes: `editor_operations` 2/2, `editor_tool_matrix` 11/11 (1 ig
 
 **Full real-app run after the commit** (`cargo xtask e2e`, on `9a7d2cdd`): 141 suites, 1019 passed, **18 failed**, 7 ignored. All 18 were already `fail` in the report before this work (`47f3f906`), and the messages match the notes of 2026-12-14 in `E2E-REPORT.md`: history tiles 248 wide for 250 and a timeout (cause not examined), uploader window 1080 wide for 1120 and history window 1080 for 1300 (this display), main window at x 80 for 120, the options-dialog case of `scrolling`, `s_cap_01`, `visual_editor` 8, `visual_shell` 3. The `visual_*` cases compare Rust with older Rust pictures; the screens changed on purpose and the baselines were not regenerated (needs your review).
 
+## S-10 · Tool windows (28 screens)
+
+**Result: NOT DONE.** The plan's "Done when" is all 28 ids `ok` in both themes. Measured (`logs/S-10-parity.txt`, 28 pictures captured by
+`cargo test --profile e2e -p sharex-desktop --features e2e --test layout_parity -- s_tool_` (28 passed) and read by `cargo xtask parity`):
+**every size is exact (56 of 56 pictures); 22 of 28 ids are `ok` in both themes.** Side-by-side pictures: `evidence/s-tool-NN.{dark,light}.jpg` (old left, Rust right).
+
+| Ids | Verdict | Why it is not `ok` |
+|---|---|---|
+| `s-tool-02, 03, 05..13, 15, 16, 18..24, 26, 28` (22 ids, with 24 and 28 already `ok` before this work) | `ok` both themes | |
+| `s-tool-01` | size ok, layout differs | one Rust row (x 694-748) the checker finds no Electron row for: a checker artefact on the preview picture (pixels read by eye match) |
+| `s-tool-04` | light `ok`, dark differs | one Electron row (x 895-1098) not found in Rust: anti-aliasing of a thin line |
+| `s-tool-14` | size ok, layout differs both themes | the **kit slider thumb is drawn about 1 px wider** than the old one, so the row "Higher quality / Smaller file" merges with the slider row. I proved that a thumb circle radius of 5 instead of 6 makes both themes `ok`, then **reverted it**: it contradicts the kit test `a_slider_has_a_pressed_track_a_gradient_fill_and_a_white_thumb` (radius 6, stroke 2) and I do not change a test to pass. **Owner decision** below |
+| `s-tool-17` | light `ok`, dark differs | the disabled seek track differs by one colour level after rounding; the checker sees a boundary 21 px away |
+| `s-tool-25` | size ok, layout differs both themes | the form matches (F-10). The tip under the button now wraps like the old one and its glyph is on the middle line; ink rows measured separately: glyph rows 772-787 in both pictures, text rows 766-778 / 782-792 (old) against 767-778 / 783-792 (Rust). The checker still joins the two text rows at its threshold |
+| `s-tool-27` | dark `ok`, light differs | the size was wrong (Rust 319 x 398, old 320 x 226); now exact. Light: the second subtitle line is 1 px lower than the old one (ink row 52 against 51); the checker joins the two lines. **Four line-height variants tried (16 / 15.5 / 15 and a 17.5 / 17 title), none changed the light verdict; the measured 18 / 16 are kept** |
+
+**Changed, by screen** (each its own commit, `Refs: UI-S-10`; tests `UI-S-10-01` order and geometry against the old picture, `UI-S-10-02` accent / danger buttons):
+
+- Image (`s-tool-01..08`), data and AI (`s-tool-09..13`, `s-tool-20`), video and GIF (`s-tool-14..19`): earlier commits `5150bc65` .. `5739ea97`; they use the kit `tool_frame` (bar, panes), `tool_row`, `card_action`, `segmented_choice`, `inset_filling_list_box`.
+- `s-tool-21` directory indexer (`b4ce497c`): bar with the folder box, *Browse* and the accent *Generate output*; options cards at the left (format as a segmented choice, depth, five check boxes; a second card for the chosen format); the output at the right with the state pill (green when ready, new kit `badge_success`), the failure in a box above the invitation, *Save as…* and *Upload* at the right of their row. The CSS file's *Browse…* button now works (it was drawn but did nothing; `UI-S-10-42`).
+- `s-tool-22` borderless window (`d1acfe1b`): the old dialog (44 px tile, cards Window and Options, hint, footer band with the accent *Toggle borderless* and its glyph); **the three options are check boxes, not switches (B8)**; the failure is a line with the failure glyph inside the Window card.
+- `s-tool-23` window information (`8f98f3ae`): bar [*Pick window* accent, *Pick control*, rule, list], header card with tile, title over subtitle and the Window / Control pill, *Window settings* card (switch row, opacity row) for a top-level window only, *Window information* card with *Copy all* / *Refresh* over the properties in read-only boxes or the empty state.
+- `s-tool-26` clipboard viewer (`88648c06`): two panes; flush list of monospace rows with glyphs, count pill, title / detail, *Refresh* and the **danger** *Clear*, a 38 px read-only monospace box.
+- `s-tool-27` monitor test (`f1b99eb3`): a 320 px card with 14 px padding, title over a two-line subtitle with a 28 px ghost close button (the word *Close* is gone), five chips with glyphs in a wrapping row, fields with their labels above; the controls of each mode are a group node, as in the old window.
+- `s-tool-25` mouse highlighter (`007e4c09`): tip wraps and centres its glyph.
+
+**Kit changes that also affect other screens** (`crates/ui-kit`; all kit tests green, 259): the panes of `tool_frame` scroll with the classic 15 px bar and keep their padding inside what scrolls; the toolbar band is 47 px (row + 6 + 6 + the 1 px line, was 46); `badge_success`; `card_row` (12 px padding, parts on one line); `card_padded`; `flush_mono_list_box` (rows flush with the border, 12 px monospace); `text_area_short` (no 80 px minimum, 2 px padding); `inset_filling_list_box` (earlier). Because `tool_frame` changed, **all 28 windows were captured and measured again** after the change (`logs/S-10-parity.txt`).
+
+**Tests changed to match the spec (owner may veto any):**
+
+1. `features/domain/tools-data/tests/ocr_ui.rs::at_old_size`: window 940 x 680 -> 956 x 696. The harness keeps 8 px at every side; at 940 x 680 the left pane scrolled and drew a bar the old window does not have at its size. Expectations unchanged.
+2. Earlier in S-10 (same reason, harness margin): the remover test window 1096 x 736, the trimmer tests 916 x 736, one `scroll_to_me` step in an OCR test (window 900 x 640 lower than the app's 940 x 680).
+3. `E2E-REPORT.md`: last-run dates of `tools-data-windows` and `tools-system-windows` rows set to 2026-12-17 from the runs below.
+
+**Open, for the owner:**
+
+- **D-slider:** change the kit slider thumb radius 6 -> 5 and the constant of the kit test above (makes `s-tool-14` `ok`; also used by every other slider)? Not done.
+- Icon set: the player uses substitutes for `volume-x` and `minimize` (not in the bundled Lucide set); adding them raises the design-mirror test counts 223 -> 225. Not done.
+- Kept Rust-only behaviour (D5, working feedback): the line shown while a pick waits (`iw-picking`) in the inspect window (the old window hides instead); the opacity-unsupported note is visible text where the old one is a tooltip.
+- Open from earlier windows: comparer "Slider" mode and batch-tool preview lack the old slider, badge and progress; remover result layer order and "source shown before removal"; failure notices keep the error colour; hash drop target; thumbnailer video box is editable (the old one too); GIF trimmer does not draw the frame picture (B-39); the converter's bitrate box width and the output-path line height have no old picture.
+- **NOT VERIFIED (no old picture shows them):** the inspect window with a target (rows, settings card, badge), the other four modes of the monitor test (RGB, Gradient, Pattern, Motion), the clipboard viewer's empty-clipboard note and image preview, the highlighter's failure line, `s-tool-24` (the ruler's frame; state S0).
+- The Rust pictures show rounded bottom corners (macOS window corners in the window capture); the tool does not measure them.
+- Kit: `empty_block_hinted` has 32 px above its glyph but none under its text; `s-tool-23` adds the bottom 32 px itself, `s-tool-21` centres by the 144 px block. Left as is.
+
+**Tests failing first** (quoted from the runs in this session; windows 01..20 were red first in earlier sessions, their output was not saved as files):
+`s-tool-21`: 5 of 9 red (`Index options card: [[24.0 70.0] - [322.0 444.0]], the old window has [[24.0 71.0] - [306.0 445.0]]`); `s-tool-22`: 3 red (`bw-remember ... left: Switch right: CheckBox`; `index out of bounds: the len is 0` for the card of the refusal); `s-tool-23`: `Pick window: [[8.0 8.0] - [116.2 42.0]], the old window has [[18.0 17.0] - [134.0 45.0]]`, `left: "Window title: Notepad"` (one line, not a box), `[93.0 97.0] [218.2 98.0]` (title beside the subtitle), `column centre 101, tile centre 106`; `s-tool-26`: both red on the old window; `s-tool-27`: `[[16.0 16.0] - [334.2 416.0]]` (panel 400 high, old 226); `s-tool-25`: `the tip runs out of the window: [[52.0 170.0] - [709.2 185.0]]`; kit: `the band [[8.0 8.0] - [492.0 54.0]]` (46 px, old 47), and compile errors for `card_row`, `card_padded`, `flush_mono_list_box`, `text_area_short`. **Not red first:** `pick_window_is_the_accent_button` was already green (the old code drew the default button with the accent flag); it stays as a guard.
+
+**Break-it checks** (`logs/S-10-breakit.txt`; one change to the product code, run the named test, restore, `diff -q` silent; all 3 red): borderless options as switches -> `borderless_options_are_checkboxes_and_toggle_is_the_accent_button`; *Clear* as a plain button -> `clear_is_the_danger_button`; tip no longer wraps -> `the_tip_wraps_inside_the_window`.
+
+**Real-app runs** (green, `logs/S-10-crates.txt`): `tools_data_windows` 9, `tools_image_windows` 7, `tools_image_batch_windows` 10, `video_tools` 8, `tools_system_windows` 6, `tools_screen_windows` 8. Unit and UI tests: tools-data 90, tools-video 101, tools-image 84, tools-screen 128, ui-kit 259, all 0 failed. `cargo xtask comments` ok, `ui-rule` ok (one finding in `screen_render.rs:180` from S-07 fixed on the way), clippy `-D warnings` clean for the workspace.
+
 ## Final runs of this stretch (after K-1..K-6, S-01)
 
 **E2E, `cargo xtask e2e --suite layout_parity`** (`logs/final-e2e-layout-parity-01.txt`): `105 passed; 1 failed` in 602 s. The failure was mine: `every_opened_id_is_an_electron_state` said

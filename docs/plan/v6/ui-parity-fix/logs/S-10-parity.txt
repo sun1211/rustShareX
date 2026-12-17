@@ -1,0 +1,31 @@
+command: cargo test --profile e2e -p sharex-desktop --features e2e --test layout_parity -- s_tool_ --test-threads=1 ; cargo xtask parity --ids s-tool-01..s-tool-28
+id         dark(size,layout)   light(size,layout)   first difference
+s-tool-01  ok/DIFF      ok/DIFF      dark: region 4: Rust row y=211-224 (x 694-748) has no Electron row near it
+s-tool-02  ok/ok        ok/ok        
+s-tool-03  ok/ok        ok/ok        
+s-tool-04  ok/DIFF      ok/ok        dark: region 4: Electron row y=288-298 (x 895-1098) has no Rust row near it
+s-tool-05  ok/ok        ok/ok        
+s-tool-06  ok/ok        ok/ok        
+s-tool-07  ok/ok        ok/ok        
+s-tool-08  ok/ok        ok/ok        
+s-tool-09  ok/ok        ok/ok        
+s-tool-10  ok/ok        ok/ok        
+s-tool-11  ok/ok        ok/ok        
+s-tool-12  ok/ok        ok/ok        
+s-tool-13  ok/ok        ok/ok        
+s-tool-14  ok/DIFF      ok/DIFF      dark: region 0: row at y=241-254 (x 447-596) in Electron is at y=242-275 (x 447-597) in Rust (+1
+s-tool-15  ok/ok        ok/ok        
+s-tool-16  ok/ok        ok/ok        
+s-tool-17  ok/DIFF      ok/ok        dark: horizontal boundary y=557 (x 343-745) in Rust; nearest in Electron: y=536 (off by 21)
+s-tool-18  ok/ok        ok/ok        
+s-tool-19  ok/ok        ok/ok        
+s-tool-20  ok/ok        ok/ok        
+s-tool-21  ok/ok        ok/ok        
+s-tool-22  ok/ok        ok/ok        
+s-tool-23  ok/ok        ok/ok        
+s-tool-24  ok/ok        ok/ok        
+s-tool-25  ok/DIFF      ok/DIFF      dark: region 2: row at y=766-779 (x 44-579) in Electron is at y=767-794 (x 44-579) in Rust (+8 p
+s-tool-26  ok/ok        ok/ok        
+s-tool-27  ok/ok        ok/DIFF      light: region 0: row at y=35-52 (x 15-297) in Electron is at y=35-65 (x 15-297) in Rust (+7 px)
+s-tool-28  ok/ok        ok/ok        
+both-themes-ok ids: 22 of 28

@@ -1,0 +1,15 @@
+=== BREAK: borderless options drawn as switches again
+changed: >         ToggleKind::Switch, 
+test borderless_options_are_checkboxes_and_toggle_is_the_accent_button ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 34 filtered out; finished in 0.02s
+restored features/domain/tools-screen/src/ui/borderless_render.rs (diff -q silent)
+=== BREAK: Clear drawn as a plain button
+changed: >     let clear = (Icon::Eraser, ButtonVariant::Default); 
+test clear_is_the_danger_button ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 34 filtered out; finished in 0.01s
+restored features/domain/tools-screen/src/ui/clipboard_render.rs (diff -q silent)
+=== BREAK: tip no longer wraps
+changed: >     let label = ui.add(egui::Label::new(get_tip_words(look, text)).extend()); 
+test the_tip_wraps_inside_the_window ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.02s
+restored features/domain/tools-screen/src/ui/highlighter_render.rs (diff -q silent)
