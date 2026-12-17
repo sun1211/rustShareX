@@ -182,3 +182,76 @@ fn cancelled_pickers_change_nothing() {
     assert_eq!(label(&h, "s-qr-status"), "");
     assert!(!f.fs.exists(Path::new("/out/qr-saved.png")));
 }
+
+/// The window at the old window's size.
+fn at_old_size(name: &str) -> (Harness<'static, QrState>, Fixture) {
+    let (mut h, f) = window(name);
+    h.set_size(egui::vec2(940.0, 610.0));
+    settle(&mut h);
+    (h, f)
+}
+
+/// Whether `wanted` was painted, and where.
+fn painted_at(h: &Harness<'static, QrState>, wanted: &str) -> Option<egui::Pos2> {
+    h.output().shapes.iter().find_map(|s| {
+        // Only text shapes carry words
+        if let egui::Shape::Text(t) = &s.shape {
+            // The one with the wanted words
+            return (t.galley.text() == wanted).then_some(t.pos);
+        }
+        None
+    })
+}
+
+/// Covers: [UI-S-10-01] the QR window shows the old scan buttons, the content box with its hint, the size row and the code
+/// column's words, each where the old window has it (s-tool-11)
+#[test]
+fn qr_shows_the_old_labels_in_order() {
+    // Scenario: the window as it opens
+    let (h, _f) = at_old_size("qr-labels");
+    let at = |words: &str| painted_at(&h, words).unwrap_or_else(|| panic!("{words:?} is not on the screen"));
+    // The toolbar, left to right
+    let bar = [at("Scan screen"), at("Scan region…"), at("Scan image…")];
+    assert!(
+        bar[0].x < bar[1].x && bar[1].x < bar[2].x && bar[2].y < 46.0,
+        "{bar:?}"
+    );
+    // The left column, top to bottom
+    let left = [
+        at("Content"),
+        at("Enter text or a URL to encode"),
+        at("QR code size:"),
+    ];
+    assert!(
+        left[0].y < left[1].y && left[1].y < left[2].y && left[2].x < 560.0,
+        "{left:?}"
+    );
+    // The code column at the right: the box's words above the three buttons
+    let empty = at("Enter content to generate a QR code");
+    let buttons = [at("Copy image"), at("Save…"), at("Upload")];
+    assert!(empty.x > 560.0 && buttons[0].y > empty.y, "{empty:?} {buttons:?}");
+    assert!(
+        buttons[0].x < buttons[1].x && buttons[1].x < buttons[2].x,
+        "{buttons:?}"
+    );
+}
+
+/// Covers: [UI-S-10-23] the code box is a white square of 260 px in the right column, in the dark theme too (`.tool-qr-box`)
+#[test]
+fn the_code_box_is_a_white_square() {
+    // Scenario: the window as it opens (the tests draw the dark theme)
+    let (h, _f) = at_old_size("qr-box");
+    let boxed = h.output().shapes.iter().find_map(|s| {
+        // Only a white rectangle can be the box
+        if let egui::Shape::Rect(r) = &s.shape {
+            return (r.fill == egui::Color32::WHITE && r.rect.width() > 200.0).then_some(r.rect);
+        }
+        None
+    });
+    let boxed = boxed.expect("a white box");
+    assert!(
+        (boxed.width() - 260.0).abs() < 0.5 && (boxed.height() - 260.0).abs() < 0.5,
+        "{boxed:?}"
+    );
+    assert!(boxed.left() > 560.0, "{boxed:?}");
+}

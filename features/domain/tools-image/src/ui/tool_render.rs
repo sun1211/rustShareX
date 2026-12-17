@@ -1028,7 +1028,7 @@ fn render_output_extra(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) 
 fn render_batch(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
     let spec = ToolSpec {
         id: "s-it",
-        toolbar: false,
+        toolbar: None,
         left: Some(Pane::LIST),
         right: Some(Pane::SIDE),
         footer: false,
@@ -1054,7 +1054,7 @@ fn render_batch_part(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>, pa
 fn render_cards_window(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
     let spec = ToolSpec {
         id: "s-it",
-        toolbar: false,
+        toolbar: None,
         left: Some(Pane::LIST),
         right: None,
         footer: false,
@@ -1535,7 +1535,7 @@ fn render_splitter_panel(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>
 fn get_column_spec(id: &str) -> ToolSpec<'_> {
     ToolSpec {
         id,
-        toolbar: false,
+        toolbar: None,
         left: None,
         right: None,
         footer: false,
@@ -1547,7 +1547,7 @@ fn get_column_spec(id: &str) -> ToolSpec<'_> {
 fn render_comparer_panel(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
     let spec = ToolSpec {
         id: "s-cp",
-        toolbar: true,
+        toolbar: Some(sx_ui_kit::theme::generated::H_MD),
         left: None,
         right: None,
         footer: false,
@@ -1562,7 +1562,7 @@ fn render_comparer_panel(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>
 fn render_icon_panel(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
     let spec = ToolSpec {
         id: "s-ic",
-        toolbar: false,
+        toolbar: None,
         left: None,
         right: Some(Pane::SIDE),
         footer: false,

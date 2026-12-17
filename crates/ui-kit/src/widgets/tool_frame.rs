@@ -46,8 +46,8 @@ impl Pane {
 pub struct ToolSpec<'a> {
     /// Prefix of the panes' own ids.
     pub id: &'a str,
-    /// A toolbar band at the top (`.toolbar`).
-    pub toolbar: bool,
+    /// The height of the toolbar's row, `None` for a window without the bar.
+    pub toolbar: Option<f32>,
     /// The pane at the left, when the window has one.
     pub left: Option<Pane>,
     /// The pane at the right, when the window has one.
@@ -96,9 +96,9 @@ const FOOT_GAP: f32 = 8.0;
 /// the middle.
 pub fn tool_frame(ui: &mut Ui, theme: &Theme, spec: &ToolSpec<'_>, mut add: impl FnMut(&mut Ui, ToolPart)) {
     // The toolbar band at the top
-    if spec.toolbar {
-        render_toolbar(ui, theme, spec.id, &mut add);
-    }
+    spec.toolbar.iter().for_each(|row| {
+        render_toolbar(ui, theme, spec.id, *row, &mut add);
+    });
     // The band at the bottom
     if spec.footer {
         render_footer(ui, theme, spec.id, &mut add);
@@ -117,7 +117,7 @@ pub fn tool_frame(ui: &mut Ui, theme: &Theme, spec: &ToolSpec<'_>, mut add: impl
 }
 
 /// The toolbar band with its line along the bottom.
-fn render_toolbar(ui: &mut Ui, theme: &Theme, id: &str, add: &mut impl FnMut(&mut Ui, ToolPart)) {
+fn render_toolbar(ui: &mut Ui, theme: &Theme, id: &str, row: f32, add: &mut impl FnMut(&mut Ui, ToolPart)) {
     // One row on the toolbar fill, the line painted over its last pixel
     let p = theme.palette();
     let band = egui::Panel::top(format!("{id}-toolbar"))
@@ -125,6 +125,8 @@ fn render_toolbar(ui: &mut Ui, theme: &Theme, id: &str, add: &mut impl FnMut(&mu
         .show_separator_line(false)
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.x = BAR_GAP;
+            // The row is as high as the window's controls from its start
+            ui.spacing_mut().interact_size.y = row;
             ui.horizontal(|ui| add(ui, ToolPart::Toolbar));
         });
     let rect = band.response.rect;
@@ -276,7 +278,7 @@ mod tests {
     fn the_panes_have_the_old_widths_and_paddings() {
         let spec = ToolSpec {
             id: "t",
-            toolbar: false,
+            toolbar: None,
             left: Some(Pane::LIST),
             right: Some(Pane::SIDE),
             footer: false,

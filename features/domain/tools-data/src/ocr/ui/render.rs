@@ -551,7 +551,7 @@ pub fn show_ocr(ui: &mut Ui, draw: &Draw<'_>, text: &mut String) -> Vec<OcrActio
     }
     let spec = ToolSpec {
         id: "s-ocr",
-        toolbar: false,
+        toolbar: None,
         left: Some(SIDE),
         right: None,
         footer: false,
