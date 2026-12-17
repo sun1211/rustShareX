@@ -400,6 +400,91 @@ fn packs_pump(h: &mut Harness<'static, PacksRig>) {
     h.step();
 }
 
+/// The manager as the old one opens: 620 x 560 (the harness keeps 8 px at every side).
+fn packs_at_old_size() -> (Harness<'static, PacksRig>, Arc<FakeIo>, OcrHub) {
+    // The manager opens at the standard size
+    let (mut h, io, hub) = packs(Script::default());
+    h.set_size(vec2(636.0, 576.0));
+    h.step();
+    h.step();
+    (h, io, hub)
+}
+
+/// Where the words `wanted` were painted: the galley's own rectangle.
+fn painted_rect(h: &Harness<'static, PacksRig>, wanted: &str) -> Option<egui::Rect> {
+    h.output().shapes.iter().find_map(|s| {
+        // Only text shapes carry words
+        if let egui::Shape::Text(t) = &s.shape {
+            // The one with the wanted words
+            return (t.galley.text() == wanted).then(|| t.galley.rect.translate(t.pos.to_vec2()));
+        }
+        None
+    })
+}
+
+/// Covers: [UI-S-11-03][S-NEW-09] the manager is the old window: the intro, one white card holding the table (a header of 11 px
+/// capitals over rows 43 px high, the Download buttons in one column ending 12 px before the bar), the licence under it (s-new-09)
+#[test]
+fn the_pack_manager_is_the_old_table() {
+    // Scenario: English installed, the others not
+    let (h, _io, _hub) = packs_at_old_size();
+    let at = |id: &str| h.get_by(|n| n.author_id() == Some(id)).rect();
+    // The header is in capitals, 12 px in from the card's border (x 13 + 12)
+    let head = painted_rect(&h, "LANGUAGE").expect("the header is in capitals");
+    assert!((head.left() - (8.0 + 25.0)).abs() <= 3.0, "{head:?}");
+    // The buttons of two neighbouring rows are 43 px apart, 28 px high, the first ends at the table's padding (x 580)
+    let (first, second) = (at("s-ocrp-remove-eng"), at("s-ocrp-download-ara"));
+    assert!(
+        (second.top() - first.top() - 43.0).abs() <= 1.5,
+        "{first:?} {second:?}"
+    );
+    assert!(
+        (first.height() - 28.0).abs() <= 1.0 && (second.height() - 28.0).abs() <= 1.0,
+        "{first:?}"
+    );
+    assert!((first.top() - (8.0 + 95.0)).abs() <= 3.0, "{first:?}");
+    assert!((second.right() - (8.0 + 580.0)).abs() <= 3.0, "{second:?}");
+    // Download is the accent button
+    let ink = theme_of_packs().accent.foreground;
+    assert_eq!(painted_ink(&h, "Download"), Some(ink));
+    // The size ends at the column's padding (x 339), the status is one line
+    let size = painted_rect(&h, "3.9 MB").expect("the size is painted");
+    assert!((size.right() - (8.0 + 339.0)).abs() <= 4.0, "{size:?}");
+    let status = painted_rect(&h, "Not installed").expect("the status is painted");
+    assert!(
+        status.height() <= 20.0 && (status.left() - (8.0 + 366.0)).abs() <= 4.0,
+        "{status:?}"
+    );
+    // The licence is under the card, 10 px below it
+    let licence = at("s-ocrp-licence");
+    assert!(licence.top() > 8.0 + 507.0, "{licence:?}");
+}
+
+/// The theme the fixture draws with.
+fn theme_of_packs() -> sx_ui_kit::theme::Theme {
+    sx_ui_kit::theme::Theme::new(
+        sx_ui_kit::theme::Mode::Dark,
+        sx_ui_kit::theme::Accent::default_accent(),
+    )
+}
+
+/// The ink of the words `wanted`, as painted.
+fn painted_ink(h: &Harness<'static, PacksRig>, wanted: &str) -> Option<egui::Color32> {
+    h.output().shapes.iter().find_map(|s| {
+        // Only text shapes carry words
+        if let egui::Shape::Text(t) = &s.shape {
+            // The ink is the galley's own, or the shape's when the galley leaves it to the painter
+            let ink = match t.galley.job.sections[0].format.color {
+                egui::Color32::PLACEHOLDER => t.fallback_color,
+                own => own,
+            };
+            // The one with the wanted words
+            return (t.galley.text() == wanted).then_some(ink);
+        }
+        None
+    })
+}
+
 /// Covers: [F-T-01][S-NEW-09] lists name, code, size and state; Download shows progress then Installed; Remove brings
 /// Download back
 #[test]
