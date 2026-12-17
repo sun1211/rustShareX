@@ -43,6 +43,12 @@ pub fn decode_image_raw(bytes: &[u8]) -> Result<RgbaImage, CodecError> {
     Ok(RgbaImage::new(rgba.width(), rgba.height(), rgba.into_raw())?)
 }
 
+/// The width and height a picture's header states, without decoding it; `None` for unknown or broken data.
+pub fn image_size(bytes: &[u8]) -> Option<(u32, u32)> {
+    let reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?;
+    reader.into_dimensions().ok()
+}
+
 /// Original: `decodeImage`: decode, then optionally rotate/mirror by the file's EXIF orientation.
 pub fn decode_image(bytes: &[u8], apply_orientation: bool) -> Result<RgbaImage, CodecError> {
     let pixels = decode_image_raw(bytes)?;

@@ -280,6 +280,9 @@ pub fn render_slider<A>(
     }
 }
 
+/// The line height of a radio row.
+const RADIO_LINE: f32 = 18.0;
+
 /// A radio group whose option ids are `<id>-<name>`; reports the picked index through `make`.
 pub fn render_radio<A>(
     ui: &mut Ui,
@@ -300,8 +303,10 @@ pub fn render_radio<A>(
         })
         .collect();
     let mut selected = value;
+    // Rows one line high, as `.radio` is
+    let height = RADIO_LINE;
     // A pick reports the new index
-    if sx_ui_kit::widgets::radio_group(ui, look.theme, id, &label, &list, &mut selected) {
+    if sx_ui_kit::widgets::radio_group_sized(ui, look.theme, id, &label, &list, &mut selected, height) {
         out.push(make(selected));
     }
 }

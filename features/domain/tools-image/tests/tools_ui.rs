@@ -922,6 +922,33 @@ fn splitter_takes_a_typed_picture_path() {
     assert!(disabled(&h, "s-sp-run"));
 }
 
+/// Covers: [UI-S-10-01] the icon converter shows the old field, drop zone, cards and button, in the old order (s-tool-08)
+#[test]
+fn icon_converter_shows_the_old_labels_in_order() {
+    old_labels_are_in_order(&[Tool::Icon]);
+}
+
+/// Covers: [UI-S-10-14] under the chosen picture the icon converter tells its size as width × height pixels (`ic-size`), and
+/// nothing before a picture is chosen
+#[test]
+fn icon_tells_the_size_of_the_picture() {
+    // Scenario: the fake picture is 8 by 4 pixels
+    let (host, _io, _p) = host();
+    let empty = window(&host, Tool::Icon, &[]);
+    assert!(!has(&empty, "s-ic-size"));
+    let mut h = window(&host, Tool::Icon, &["/pics/a.png"]);
+    // The picture is loaded on a thread of its own
+    for _ in 0..600 {
+        h.step();
+        // The line appears once the picture is there
+        if has(&h, "s-ic-size") {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert_eq!(label(&h, "s-ic-size"), "8 × 4 pixels");
+}
+
 /// Covers: [UI-S-10-01] the combiner says how many pictures its preview put together (s-tool-01, `combiner.previewing`)
 #[test]
 fn combiner_says_how_many_pictures_it_previews() {

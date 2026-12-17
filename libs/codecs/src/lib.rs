@@ -24,7 +24,7 @@ mod prepare;
 
 pub use background::fill_background;
 pub use bmp::{BmpBitDepth, encode_bmp};
-pub use decode::{decode_image, decode_image_raw};
+pub use decode::{decode_image, decode_image_raw, image_size};
 pub use error::CodecError;
 pub use ico::{
     ICON_SIZES, IconBitDepth, IconColor, IconEntry, encode_icon_bitmap, encode_icon_entry,

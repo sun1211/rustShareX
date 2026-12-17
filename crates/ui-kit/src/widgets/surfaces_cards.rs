@@ -228,12 +228,12 @@ pub fn banner(ui: &mut Ui, theme: &Theme, id: &str, kind: StatusKind, text: &str
 
 /// The padding of a drop zone (`.dropzone { padding: 24px }`).
 const DROP_PAD: f32 = 24.0;
-/// The border of a drop zone (`.dashed { border: 1.5px dashed }`).
-const DROP_BORDER: f32 = 1.5;
+/// The border of a drop zone (`.dashed { border: 1.5px dashed }`, which the old app draws 1 px wide).
+const DROP_BORDER: f32 = 1.0;
 /// The size of the glyph of a drop zone.
 const DROP_ICON: f32 = 28.0;
-/// The length of a dash and of the gap after it.
-const DASH: f32 = 4.0;
+/// The length of a dash and of the gap after it, as the old picture `s-tool-08` draws them.
+const DASH: (f32, f32) = (3.0, 2.0);
 
 /// The outline of a rounded rectangle as a list of points: the corners are quarter circles of 6 steps.
 fn get_rounded_outline(rect: Rect, radius: f32) -> Vec<Pos2> {
@@ -259,6 +259,7 @@ fn get_rounded_outline(rect: Rect, radius: f32) -> Vec<Pos2> {
 
 /// A place to drop files (`.dropzone`): the 28 px glyph in the tertiary colour with the text 6 px under it, centred, inside a 1.5 px dashed border in the hover border colour.
 pub fn drop_zone(ui: &mut Ui, theme: &Theme, id: &str, icon: Icon, text: &str) -> Response {
+    // As wide as the column, the content inside the padding
     let p = theme.palette();
     let width = ui.available_width();
     let inner = egui::Frame::new()
@@ -277,17 +278,59 @@ pub fn drop_zone(ui: &mut Ui, theme: &Theme, id: &str, icon: Icon, text: &str) -
                 );
             });
         });
-    // The dashes run along the outline, half a border inside the zone's rectangle
-    let outline = get_rounded_outline(inner.response.rect.shrink(DROP_BORDER / 2.0), RADIUS_MD);
-    let dashes = Shape::dashed_line(
-        &outline,
-        Stroke::new(DROP_BORDER, p.control_border_hover),
-        DASH,
-        DASH,
-    );
-    ui.painter().extend(dashes);
+    paint_drop_border(ui, theme, inner.response.rect);
     let response = ui.interact(inner.response.rect, ui.scope_id().with(id), Sense::hover());
     response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Group, true, text));
+    a11y::annotate(ui.ctx(), &response, id);
+    response
+}
+
+/// The dashes of a drop zone, half a border inside its rectangle.
+fn paint_drop_border(ui: &Ui, theme: &Theme, rect: Rect) {
+    let outline = get_rounded_outline(rect.shrink(DROP_BORDER / 2.0), RADIUS_MD);
+    let line = Stroke::new(DROP_BORDER, theme.palette().control_border_hover);
+    ui.painter()
+        .extend(Shape::dashed_line(&outline, line, DASH.0, DASH.1));
+}
+
+/// The height of a filling drop zone's words: glyph 28, 6, title 18, 6, hint 16.
+const DROP_BLOCK: f32 = 74.0;
+
+/// A [`drop_zone`] that takes `height` and centres a glyph, a medium title and a faint hint line in it (`.dropzone .medium`,
+/// `.small.faint`).
+pub fn drop_zone_filling(
+    ui: &mut Ui,
+    theme: &Theme,
+    id: &str,
+    icon: Icon,
+    (title, hint): (&str, &str),
+    height: f32,
+) -> Response {
+    // All the width, and the height asked for but never less than the words need
+    let p = theme.palette();
+    let size = Vec2::new(ui.available_width(), height.max(DROP_BLOCK + 2.0 * DROP_PAD));
+    let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
+    paint_drop_border(ui, theme, rect);
+    // The block sits in the middle, inside the padding
+    let room = Vec2::new(rect.width() - 2.0 * DROP_PAD, DROP_BLOCK);
+    let block = UiBuilder::new().max_rect(Rect::from_center_size(rect.center(), room));
+    ui.new_child(block).vertical_centered(|ui| {
+        ui.spacing_mut().item_spacing.y = SPACE_6;
+        ui.add(icon.image(DROP_ICON).tint(p.text_tertiary));
+        ui.label(
+            RichText::new(title)
+                .font(crate::fonts::font(13.0, 500))
+                .line_height(Some(18.0))
+                .color(p.text_secondary),
+        );
+        ui.label(
+            RichText::new(hint)
+                .size(12.0)
+                .line_height(Some(16.0))
+                .color(p.text_tertiary),
+        );
+    });
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Group, true, title));
     a11y::annotate(ui.ctx(), &response, id);
     response
 }

@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use sx_beautify::{WatermarkOptions, WatermarkPosition, WatermarkType};
 use sx_codecs::IconBitDepth;
+use sx_codecs::image_size;
 use sx_contracts::message::MessageArg;
 use sx_contracts::shared::app_config_view::AppConfigView;
 use sx_kernel::ReadView;
@@ -386,8 +387,8 @@ pub struct ToolView {
     pub status: String,
     /// A comparison exists.
     pub has_comparison: bool,
-    /// The icon size label ("48 pixels").
-    pub icon_label: String,
+    /// The chosen picture's size in words ("8 × 4 pixels"); empty until it is loaded.
+    pub picture_size: String,
     /// The background colour (`#rrggbb`).
     pub background: String,
     /// The watermark colour (`#rrggbb`).
@@ -925,14 +926,7 @@ impl ToolState {
             similarity,
             status,
             has_comparison: self.comparison.is_some(),
-            icon_label: i18n.tr_args(
-                "it-icon-size",
-                &[(
-                    "size",
-                    MessageArg::Int(i64::from(self.ic_sizes.iter().copied().max().unwrap_or(0))),
-                )],
-                None,
-            ),
+            picture_size: self.picture_size(i18n),
             background: self.background_text(),
             wm_color: hex([
                 self.wm.text_color.r,
@@ -943,6 +937,22 @@ impl ToolState {
             second: self.files.get(1).cloned().unwrap_or_default(),
             first: self.files.first().cloned().unwrap_or_default(),
         }
+    }
+
+    /// The size of the icon converter's picture as the old window words it.
+    fn picture_size(&self, i18n: &I18n) -> String {
+        // Only that window tells it, and only once the picture is there
+        let shown = self.preview.as_deref().filter(|_| self.tool == Tool::Icon);
+        // The header of the preview states it
+        let Some((width, height)) = shown.and_then(|bytes| image_size(bytes)) else {
+            // Nothing to say yet
+            return String::new();
+        };
+        let args = [
+            ("width", MessageArg::Int(i64::from(width))),
+            ("height", MessageArg::Int(i64::from(height))),
+        ];
+        i18n.tr_args("it-ic-dims", &args, None)
     }
 
     /// How many pictures the combined preview shows; only the combiner says it, and only once there is a preview.

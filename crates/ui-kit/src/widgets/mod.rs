@@ -87,8 +87,8 @@ pub use surfaces::{
     switch_row, text_link, tile, visible_scroll_bars,
 };
 pub use surfaces_cards::{
-    badge, banner, capsule, capsule_icon, drop_tile, drop_zone, kv_grid, measure_badge, menu_card,
-    region_frame, status_bar, status_bar_icon, status_bar_with,
+    badge, banner, capsule, capsule_icon, drop_tile, drop_zone, drop_zone_filling, kv_grid, measure_badge,
+    menu_card, region_frame, status_bar, status_bar_icon, status_bar_with,
 };
 pub use tool_frame::{Pane, ToolPart, ToolSpec, tool_frame, tool_row};
 pub use toolbar_dialog::{

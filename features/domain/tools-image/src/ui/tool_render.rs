@@ -5,18 +5,18 @@ use super::tool_model::{Field, Flag, ICON_SIZES, Pick, Text, ToolAction, ToolVie
 use super::widgets::{
     Choice, Field as TextField, Look, Push, measure_push, render_button, render_check, render_check_text,
     render_color, render_field, render_grid_size, render_hint, render_icon_action, render_mono_field,
-    render_muted, render_path, render_picture, render_position_grid, render_primary, render_push,
-    render_radio, render_seg, render_select, render_slider, render_split_grid, render_text,
-    render_unit_number,
+    render_muted, render_path, render_picture, render_position_grid, render_push, render_radio, render_seg,
+    render_select, render_slider, render_split_grid, render_text, render_unit_number,
 };
 use crate::tools::Tool;
 use egui::{TextureHandle, Ui, Vec2, accesskit};
+use sx_contracts::message::MessageArg;
 use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::generated::{H_SM, RADIUS_SM};
 use sx_ui_kit::widgets::{
     CardActionSpec, ListRow, Pane, StatusKind, TextKind, ToolPart, ToolSpec, banner, card_action,
-    empty_block, field, flush_list_box, tool_frame, tool_row,
+    drop_zone_filling, empty_block, field, flush_list_box, tool_frame, tool_row,
 };
 
 /// Space between the buttons of the list's bar.
@@ -38,6 +38,8 @@ const PNG_GAP: f32 = 8.0;
 const NOTE_GAP: f32 = 6.0;
 /// The gap of the watermark's source rows (`.v`).
 const SOURCE_GAP: f32 = 8.0;
+/// The height of one 12 px line.
+const LINE_HEIGHT: f32 = 15.0;
 /// The one column of the single-picture tools: 20 px around, 16 px between its blocks.
 const COLUMN: Pane = Pane {
     width: 0.0,
@@ -1291,50 +1293,130 @@ fn render_comparison(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
     );
 }
 
-/// The icon converter.
-fn render_icon(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
-    // Without a picture the drop hint shows
+/// The icon converter's picture side: the path, then the drop zone or the picture, then its size.
+fn render_icon_main(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    let image = PathBox {
+        ids: ("s-ic-image", "it-sp-image"),
+        value: &draw.view.first,
+        text: Text::Image,
+        browse: "s-ic-browse",
+        action: ToolAction::BrowseSlot(0),
+    };
+    render_path_box(ui, draw, out, image);
+    // Without a picture the drop zone takes its place
     if draw.view.empty {
-        render_text(ui, &draw.look, "s-ic-drop", &draw.look.i18n.tr("it-ic-drop"));
+        render_icon_drop(ui, draw);
+    } else {
+        render_icon_picture(ui, draw);
     }
-    render_text(ui, &draw.look, "s-ic-image", &draw.view.first);
-    render_act(
-        ui,
-        draw,
-        out,
-        ("s-ic-browse", "it-folder-browse"),
-        ToolAction::BrowseSlot(0),
-        !draw.view.busy,
-    );
-    render_picture(
-        ui,
-        "s-ic-preview",
-        &draw.view.first,
-        draw.texture,
-        Vec2::new(96.0, 96.0),
-    );
-    // The standard sizes sit in one row
-    ui.horizontal_wrapped(|ui| render_icon_sizes(ui, draw, out));
-    render_text(ui, &draw.look, "s-ic-size", &draw.view.icon_label);
-    let depths = ["32".to_owned(), "8".to_owned()];
-    render_choices(
-        ui,
-        draw,
-        out,
-        ("s-ic-depth", "it-ic-depth"),
-        &depths,
-        draw.values.ic_depth,
-        Pick::IcDepth,
-    );
-    render_text(ui, &draw.look, "s-ic-message", &draw.view.message);
-    render_primary(
-        ui,
-        &draw.look,
-        out,
-        ("s-ic-run", draw.view.run_key),
-        ToolAction::Run,
-        draw.view.can_run,
-    );
+}
+
+/// Where to drop a picture.
+fn render_icon_drop(ui: &mut Ui, draw: &Draw<'_>) {
+    // The two lines of the old zone, over all the height left
+    let title = draw.look.i18n.tr("it-ic-drop");
+    let hint = draw.look.i18n.tr("it-ic-drop-hint");
+    let words = (title.as_str(), hint.as_str());
+    let height = ui.available_height();
+    drop_zone_filling(ui, draw.look.theme, "s-ic-drop", Icon::ImagePlus, words, height);
+}
+
+/// The chosen picture in its box, its size in pixels under it.
+fn render_icon_picture(ui: &mut Ui, draw: &Draw<'_>) {
+    let size = &draw.view.picture_size;
+    // The size line needs its own room under the box
+    let room = get_line_room(size, ui.spacing().item_spacing.y);
+    let alt = draw.look.i18n.tr("it-ic-preview");
+    render_picture_box(ui, draw, ("s-ic-preview", &alt), ui.available_height() - room);
+    render_hint_line(ui, draw, "s-ic-size", size);
+}
+
+/// What the size line and the gap above it take.
+fn get_line_room(line: &str, gap: f32) -> f32 {
+    // No line, no room
+    if line.is_empty() {
+        return 0.0;
+    }
+    LINE_HEIGHT + gap
+}
+
+/// A secondary line under a box; without words it is left out altogether.
+fn render_hint_line(ui: &mut Ui, draw: &Draw<'_>, id: &str, text: &str) {
+    // An empty line would still take a gap
+    if !text.is_empty() {
+        render_muted(ui, &draw.look, id, text);
+    }
+}
+
+/// A bordered box `height` high with the picture in its middle, never enlarged.
+fn render_picture_box(ui: &mut Ui, draw: &Draw<'_>, (id, name): (&str, &str), height: f32) {
+    // Inset fill and a 1 px border, as `.preview`
+    let p = draw.look.theme.palette();
+    let size = Vec2::new(ui.available_width(), height.max(PREVIEW_MIN));
+    let (rect, response) = ui.allocate_exact_size(size, egui::Sense::hover());
+    let line = egui::Stroke::new(1.0, p.border);
+    ui.painter()
+        .rect(rect, RADIUS_SM, p.bg_inset, line, egui::StrokeKind::Inside);
+    a11y::annotate(ui.ctx(), &response, id);
+    a11y::set_label(ui.ctx(), &response, name);
+    let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink(1.0)));
+    render_preview_content(&mut inside, draw);
+}
+
+/// The icon converter's cards, the message and Convert….
+fn render_icon_side(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    // The two cards, the message, then the action as wide as the side
+    render_sizes_card(ui, draw, out);
+    render_depth_card(ui, draw, out);
+    render_muted(ui, &draw.look, "s-ic-message", &draw.view.message);
+    // The action as wide as the side
+    let push = Push {
+        icon: Some(get_tool_icon(draw.view.tool)),
+        primary: true,
+        enabled: draw.view.can_run,
+        small: false,
+        width: ui.available_width(),
+    };
+    let run = ("s-ic-run", draw.view.run_key);
+    render_push(ui, &draw.look, out, run, push, ToolAction::Run);
+}
+
+/// One box per standard size.
+fn render_sizes_card(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    let title = draw.look.i18n.tr("it-ic-sizes");
+    let head = CardActionSpec {
+        id: "s-ic-sizes",
+        title: &title,
+        icon: Some(Icon::Ruler),
+    };
+    let body = |ui: &mut Ui| render_icon_sizes(ui, draw, out);
+    card_action(ui, draw.look.theme, &head, |_| {}, body);
+}
+
+/// The two bit depths.
+fn render_depth_card(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    let title = draw.look.i18n.tr("it-ic-depth");
+    let head = CardActionSpec {
+        id: "s-ic-depth-card",
+        title: &title,
+        icon: None,
+    };
+    let body = |ui: &mut Ui| render_depths(ui, draw, out);
+    card_action(ui, draw.look.theme, &head, |_| {}, body);
+}
+
+/// 8 bits first, as the old card lists them; the model counts 32 bits first.
+fn render_depths(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    // Words as the old radios say them
+    let options = [
+        ("s-ic-depth-8".to_owned(), draw.look.i18n.tr("it-ic-depth-8")),
+        ("s-ic-depth-32".to_owned(), draw.look.i18n.tr("it-ic-depth-32")),
+    ];
+    let at = get_other_of_two(draw.values.ic_depth);
+    let ids = ("s-ic-depth", "it-ic-depth");
+    render_radio(ui, &draw.look, out, ids, &options, at, |i| {
+        ToolAction::Pick(Pick::IcDepth, get_other_of_two(i))
+    });
 }
 
 /// One check box per standard size.
@@ -1350,8 +1432,9 @@ fn render_icon_size(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>, siz
     // One icon size checkbox, ticked when selected
     let on = draw.values.ic_sizes.contains(&size);
     let id = format!("s-ic-size-{size}");
-    let key = format!("it-ic-size-{size}");
-    render_check(ui, &draw.look, out, (&id, &key), on, move |checked| {
+    let args = [("size", MessageArg::Int(i64::from(size)))];
+    let label = draw.look.i18n.tr_args("it-icon-size", &args, None);
+    render_check_text(ui, &draw.look, out, (&id, &label), on, move |checked| {
         ToolAction::IconSize(size, checked)
     });
 }
@@ -1397,7 +1480,27 @@ fn render_comparer_panel(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>
     egui::CentralPanel::default().show(ui, |ui| render_comparer(ui, draw, out));
 }
 
-/// The icon converter in a panel.
+/// The icon converter's window: the picture and, at the right, its options.
 fn render_icon_panel(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
-    egui::CentralPanel::default().show(ui, |ui| render_icon(ui, draw, out));
+    let spec = ToolSpec {
+        id: "s-ic",
+        toolbar: false,
+        left: None,
+        right: Some(Pane::SIDE),
+        footer: false,
+        main: Pane::MAIN,
+    };
+    tool_frame(ui, draw.look.theme, &spec, |ui, part| {
+        render_icon_part(ui, draw, out, part);
+    });
+}
+
+/// One part of the icon converter's window.
+fn render_icon_part(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>, part: ToolPart) {
+    // Only a middle and a side
+    match part {
+        ToolPart::Centre => render_icon_main(ui, draw, out),
+        ToolPart::Right => render_icon_side(ui, draw, out),
+        ToolPart::Left | ToolPart::Toolbar | ToolPart::Footer => {}
+    }
 }
