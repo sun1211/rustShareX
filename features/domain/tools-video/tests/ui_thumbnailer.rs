@@ -289,3 +289,163 @@ fn reopening_shows_the_options_the_app_keeps_now_without_saving_them_back() {
             .contains(&"save count=5 video=/v/a.mp4".to_string())
     );
 }
+
+/// The window as the old one opens: 900 x 820 (the harness keeps 8 px at every side).
+fn at_old_size(video: Option<&str>) -> Harness<'static, Rig> {
+    // The window opens at the standard size
+    let mut h = window(video);
+    h.set_size(egui::vec2(916.0, 836.0));
+    h.step();
+    h.step();
+    h
+}
+
+/// Where the row label or text `wanted` is: of the nodes with those words the one first from the top, then from the left (a
+/// control named like its label comes after it).
+fn at<S>(h: &Harness<'_, S>, wanted: &str) -> egui::Pos2 {
+    h.get_all_by_label(wanted)
+        .map(|n| n.rect().left_top())
+        .min_by(|a, b| (a.y, a.x).partial_cmp(&(b.y, b.x)).expect("numbers"))
+        .unwrap_or_else(|| panic!("no `{wanted}`"))
+}
+
+/// Where `wanted` was painted, and in what colour.
+fn painted<S>(h: &Harness<'_, S>, wanted: &str) -> Option<(egui::Pos2, egui::Color32)> {
+    h.output().shapes.iter().find_map(|s| {
+        // Only text shapes carry words
+        if let egui::Shape::Text(t) = &s.shape {
+            // The ink is the galley's own, or the shape's when the galley leaves it to the painter
+            let ink = match t.galley.job.sections[0].format.color {
+                egui::Color32::PLACEHOLDER => t.fallback_color,
+                own => own,
+            };
+            // The one with the wanted words
+            return (t.galley.text() == wanted).then_some((t.pos, ink));
+        }
+        None
+    })
+}
+
+/// Covers: [UI-S-10-01] the thumbnailer reads as the old window: the Video row, the Thumbnails and Output cards side by side,
+/// the Combined contact sheet card with its switch, the sheet options in two columns, and Create thumbnails at the right (s-tool-16)
+#[test]
+fn thumbnailer_shows_the_old_labels_in_order() {
+    // Scenario: the window as it opens, with the sheet on (the default)
+    let h = at_old_size(None);
+    // The first column of the Thumbnails card, top to bottom
+    let left = [
+        "Thumbnails",
+        "Count:",
+        "Image format:",
+        "Maximum width:",
+        "0 keeps original size",
+        "Filename suffix:",
+        "Choose a random frame for each thumbnail",
+    ];
+    let ys: Vec<f32> = left.iter().map(|w| at(&h, w).y).collect();
+    assert!(
+        at(&h, "Video:").y < ys[0] && ys.windows(2).all(|w| w[0] < w[1]),
+        "{ys:?}"
+    );
+    // The Output card is beside it, its rows in order
+    let right = [
+        "Output",
+        "Save to:",
+        "Upload created thumbnails",
+        "Open output folder when finished",
+    ];
+    let xs: Vec<f32> = right.iter().map(|w| at(&h, w).x).collect();
+    let ry: Vec<f32> = right.iter().map(|w| at(&h, w).y).collect();
+    assert!(
+        xs[0] > at(&h, "Thumbnails").x + 300.0 && ry.windows(2).all(|w| w[0] < w[1]),
+        "{xs:?} {ry:?}"
+    );
+    // The contact sheet card is under both, with its switch row first
+    let sheet = at(&h, "Combined contact sheet");
+    let switch = at(&h, "Create contact sheet");
+    assert!(
+        sheet.y > at(&h, "Choose a random frame for each thumbnail").y && switch.y > sheet.y,
+        "{sheet:?} {switch:?}"
+    );
+    // Columns and Outer padding share a row; Thumbnail spacing is under Columns
+    let (columns, padding, spacing) = (
+        at(&h, "Columns:"),
+        at(&h, "Outer padding:"),
+        at(&h, "Thumbnail spacing:"),
+    );
+    assert!(
+        (columns.y - padding.y).abs() < 2.0
+            && padding.x > columns.x + 300.0
+            && spacing.y > columns.y
+            && (spacing.x - columns.x).abs() < 2.0,
+        "{columns:?} {padding:?} {spacing:?}"
+    );
+    // The five checkboxes fill two columns row by row
+    let first = at(&h, "Add video information");
+    let second = at(&h, "Show timestamps");
+    let third = at(&h, "Draw thumbnail shadows");
+    let fourth = at(&h, "Draw thumbnail borders");
+    let fifth = at(&h, "Keep individual screenshots");
+    assert!(
+        (first.y - second.y).abs() < 2.0
+            && second.x > first.x + 300.0
+            && (third.y - fourth.y).abs() < 2.0
+            && third.y > first.y
+            && fifth.y > third.y
+            && (fifth.x - first.x).abs() < 2.0,
+        "{first:?} {second:?} {third:?} {fourth:?} {fifth:?}"
+    );
+    // Create thumbnails is last, at the right end of the window
+    let create = h.get_by(|n| n.author_id() == Some("vth-create")).rect();
+    assert!(
+        create.top() > fifth.y && create.right() > 880.0 && create.right() < 892.0,
+        "{create:?}"
+    );
+}
+
+/// Covers: [UI-S-10-31] the Output card is as high as the Thumbnails card beside it (a grid row stretches its cells)
+#[test]
+fn the_two_cards_of_a_row_are_equally_high() {
+    // Scenario: the window as it opens; the cards are the rects filled with the card colour
+    let h = at_old_size(None);
+    let card = Theme::new(ThemeMode::Dark, Accent::default_accent())
+        .palette()
+        .bg_card;
+    // Only rectangles filled with the card colour and wider than a control are cards
+    let mut cards: Vec<egui::Rect> = h
+        .output()
+        .shapes
+        .iter()
+        .filter_map(|s| {
+            // Only rectangles can be cards
+            if let egui::Shape::Rect(r) = &s.shape {
+                // A card is the wide one in the card colour
+                return (r.fill == card && r.rect.width() > 300.0).then_some(r.rect);
+            }
+            None
+        })
+        .collect();
+    cards.sort_by(|a, b| {
+        (a.top(), a.left())
+            .partial_cmp(&(b.top(), b.left()))
+            .expect("numbers")
+    });
+    // Thumbnails and Output first (same top, same bottom), the contact sheet under them
+    assert!(cards.len() >= 3, "{cards:?}");
+    assert!(
+        (cards[0].top() - cards[1].top()).abs() < 1.0 && (cards[0].bottom() - cards[1].bottom()).abs() < 1.0,
+        "{cards:?}"
+    );
+    assert!(cards[2].top() > cards[0].bottom(), "{cards:?}");
+}
+
+/// Covers: [UI-S-10-02] Create thumbnails is the accent button: its words are painted in the accent's ink (`.btn.primary`)
+#[test]
+fn create_thumbnails_is_the_accent_button() {
+    // Scenario: a video chosen, so that Create works
+    let h = at_old_size(Some("/v/a.mp4"));
+    let ink = Theme::new(ThemeMode::Dark, Accent::default_accent())
+        .accent
+        .foreground;
+    assert_eq!(painted(&h, "Create thumbnails").expect("Create").1, ink);
+}

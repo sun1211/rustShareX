@@ -143,6 +143,13 @@ pub fn render_small(ui: &mut Ui, id: &str, text: &str, ink: Color32) {
     }
 }
 
+/// A named node that takes no room and leaves no gap, as an element that is not there.
+pub fn render_absent(ui: &mut Ui, id: &str) {
+    render_blank(ui, id);
+    // The gap the empty node would add to the column is taken back
+    ui.add_space(-ui.spacing().item_spacing.y);
+}
+
 /// A named node that takes no room.
 fn render_blank(ui: &mut Ui, id: &str) {
     let (_, response) = ui.allocate_exact_size(vec2(0.0, 0.0), Sense::hover());
@@ -158,6 +165,20 @@ fn render_line(ui: &mut Ui, id: &str, text: &str, ink: Color32) {
     let label = ui.label(words);
     a11y::annotate(ui.ctx(), &label, id);
     a11y::set_label(ui.ctx(), &label, text);
+}
+
+/// The size of the glyph of a failure line and the space between it and the words.
+const FAILURE_GLYPH: f32 = 14.0;
+/// The space between the glyph and the words of a failure line (`.err { gap: 6px }`).
+const FAILURE_GAP: f32 = 6.0;
+
+/// A failure line (`.err`): the error colour, a circle-x glyph and the words, named `id`.
+pub fn render_failure(ui: &mut Ui, theme: &Theme, id: &str, text: &str) {
+    let ink = theme.palette().error;
+    render_row(ui, (SMALL_LINE, FAILURE_GAP), |ui| {
+        ui.add(Icon::CircleX.image(FAILURE_GLYPH).tint(ink));
+        render_line(ui, id, text, ink);
+    });
 }
 
 /// A monospace text (`.mono`), named `id`.
