@@ -100,3 +100,4 @@ hist-tool-advanced = Gelişmiş
 hist-tool-favorites = Sık Kullanılanlar
 hist-tool-import = İçe aktar
 hist-tool-settings = Ayarlar
+hist-tool-stats = İstatistikler

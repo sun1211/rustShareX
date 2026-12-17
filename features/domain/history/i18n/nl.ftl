@@ -94,3 +94,4 @@ hist-tool-advanced = Geavanceerd
 hist-tool-favorites = Favorieten
 hist-tool-import = Importeren
 hist-tool-settings = Instellingen
+hist-tool-stats = Statistieken

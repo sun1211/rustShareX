@@ -95,3 +95,4 @@ hist-tool-advanced = Lanjutan
 hist-tool-favorites = Favorit
 hist-tool-import = Impor
 hist-tool-settings = Pengaturan
+hist-tool-stats = Statistik

@@ -6,7 +6,7 @@
 
 use egui::Key;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use serde::Deserialize;
 use std::sync::Arc;
 use sx_contracts::shared::app_config_view::AppConfigView;
@@ -375,6 +375,22 @@ fn keys_act_on_the_selection_but_not_while_typing() {
     h.key_press(Key::Delete);
     h.run_steps(4);
     assert!(!has(&h, "s-hist-prompt-delete-ok"));
+}
+
+/// Covers: [UI-S-12-01][S-HIST-01][S-HIST-02] the statistics button of both toolbars says "Stats", as the old window does
+/// (`$TS history.stats`), not "Statistics"
+#[test]
+fn the_toolbar_says_stats() {
+    // Scenario: the list window and the image window with the texts of the catalogue
+    for image in [false, true] {
+        let h = harness(image);
+        let button = h.get_by(|n| n.author_id() == Some("s-hist-tool-stats"));
+        assert_eq!(
+            button.accesskit_node().label().as_deref(),
+            Some("Stats"),
+            "image window: {image}"
+        );
+    }
 }
 
 /// Covers: [F-HIST-01] statistics open as an overlay and close again

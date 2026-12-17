@@ -100,3 +100,4 @@ hist-tool-advanced = Speciális
 hist-tool-favorites = Kedvencek
 hist-tool-import = Importálás
 hist-tool-settings = Beállítások
+hist-tool-stats = Statisztika

@@ -1713,6 +1713,19 @@ Green after the fixes: `editor_operations` 2/2, `editor_tool_matrix` 11/11 (1 ig
 
 **Real-app runs** (green): `update_feed` 4, `ocr_packs` 6, `recording_setup` 10, `settings_window` 9; `import_wizard` and the onboarding suites contain no runnable cases (they wait for native dialogs and the start-up wiring, R5-13 / R5-15). Unit and UI tests: permissions 36, tools-data 91, update 57, recording 139, settings 129, shell 139, ui-kit 260, all 0 failed (the one OCR flake above excepted). `cargo xtask comments` and `ui-rule` ok, clippy `-D warnings` clean for the touched crates.
 
+## S-12 · History (`s-hist-01`, `s-hist-02`)
+
+**Result: NOT DONE.** The plan's "Done when" is the 2 ids `ok`. Measured (`logs/S-12-parity.txt`): **both ids have the wrong size on this machine in both themes** (Electron 1300 x 700 and 1100 x 720, Rust 1080 x 700 and 1080 x 720): the display is 1080 pixels wide and the window cannot be wider (the same limit as P-4's wide windows). The size rows therefore cannot be `ok` here; the layout rows (boundary length 88 / 76 % and 5 rows) are measured on pictures of different widths and prove nothing either way.
+
+| Step of the plan | Result |
+|---|---|
+| 1a. label "Stats" | **DONE.** `hist-tool-stats` was "Statistics"; the catalogue now says "Stats" as `$TS history.stats` does. `UI-S-12-01` `the_toolbar_says_stats` red -> green (`Some("Statistics")` against `Some("Stats")`, then 84 passed). The layout test used to patch the catalogue to "Stats" for its measurements; it now reads the catalogue (`layout_history.rs`, setup only) |
+| 1b. file names at weight 400 | **No change needed.** The names use egui's `Proportional` family, which the app installs as the 400 face (`crates/ui-kit/src/fonts.rs:203`; test `stacks_put_bundled_faces_in_the_right_place` pins `sx-ui-w400` first). The names look heavier in the picture only through the window capture's rasteriser |
+| 1c. the *Advanced*, *Stats* and *Import* glyphs | **BLOCKED: owner decision.** The old toolbar uses `list-filter`, `chart-column` and `folder-down` (`history-window.tsx:162-165`); the Rust set has `filter`, `bar-chart-3` and `download`. The three are not in the bundled design set, and the toolbar buttons take the `Icon` enum, whose members mirror the design file (adding glyphs changes the design-mirror test counts: the same decision as the player's `volume-x` / `minimize`). Options: (a) add the glyphs to the set and update the count the mirror test pins; (b) keep the Rust glyphs |
+| 1d. thumbnails drawn from the files | **BLOCKED: owner decision.** `history/src/ui/render.rs:1209` says it: "the frame carries the picture glyph until the decoded thumbnail arrives with the image library"; no thumbnail was ever decoded, with or without the fixture. `UI-S-12-02` cannot be satisfied by a fixture fix. A picture needs a path from the file to a texture: the windows are built without file access (`HistoryWindow::default()`), and the history state is serialised into `state.inspect`, so the pixels may not live there. Options: (a) the host gives the window a file reader, as the main window's `Pictures` is given one (needs `Pictures` moved to a lower layer, because a feature must not import another feature); (b) the `history.thumbnail` job decodes and the pixels go to a side store that is not serialised. I did not start either |
+
+**Real-app runs:** `history_window` 9 passed. `history_image` 2 failed and `history_windows` 1 failed: the same cases as in the S-09 run (tiles 248 wide for 250, the saved-size case on this display); not caused by this change. history unit and UI tests 84 passed, comments and clippy clean.
+
 ## Final runs of this stretch (after K-1..K-6, S-01)
 
 **E2E, `cargo xtask e2e --suite layout_parity`** (`logs/final-e2e-layout-parity-01.txt`): `105 passed; 1 failed` in 602 s. The failure was mine: `every_opened_id_is_an_electron_state` said

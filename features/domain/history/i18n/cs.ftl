@@ -101,3 +101,4 @@ hist-tool-advanced = Pokročilé
 hist-tool-favorites = Oblíbené
 hist-tool-import = Importovat
 hist-tool-settings = Nastavení
+hist-tool-stats = Statistiky

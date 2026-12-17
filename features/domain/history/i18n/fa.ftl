@@ -100,3 +100,4 @@ hist-tool-advanced = پیشرفته
 hist-tool-favorites = موارد دلخواه
 hist-tool-import = درون‌ریزی
 hist-tool-settings = تنظیمات
+hist-tool-stats = آمار

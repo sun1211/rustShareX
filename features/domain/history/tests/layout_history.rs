@@ -163,14 +163,8 @@ impl Rig {
         let mut i18n = I18n::new();
         i18n.add_resource("en", "kernel", KERNEL_EN).unwrap();
         i18n.add_resource("en", "shell", sx_shell::SHELL_EN).unwrap();
-        // The Electron and design toolbar say "Stats" where `en.ftl` says "Statistics" (a 21 px wider button): the text file is not
-        // part of this card, so the layout is measured with the label of the pictures; see the report
-        i18n.add_resource(
-            "en",
-            "history",
-            &HISTORY_EN.replace("hist-tool-stats = Statistics", "hist-tool-stats = Stats"),
-        )
-        .unwrap();
+        // The catalogue says "Stats" as the old toolbar does (it said "Statistics" before S-12)
+        i18n.add_resource("en", "history", HISTORY_EN).unwrap();
         // The image window and the list window are different contents
         let window: Box<dyn WindowContent> = if image {
             Box::new(ImageHistoryWindow::default())

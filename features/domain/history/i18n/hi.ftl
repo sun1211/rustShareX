@@ -100,3 +100,4 @@ hist-tool-advanced = उन्नत
 hist-tool-favorites = पसंदीदा
 hist-tool-import = आयात करें
 hist-tool-settings = सेटिंग
+hist-tool-stats = आँकड़े

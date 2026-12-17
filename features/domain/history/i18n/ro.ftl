@@ -100,3 +100,4 @@ hist-tool-advanced = Avansat
 hist-tool-favorites = Favorite
 hist-tool-import = Importă
 hist-tool-settings = Setări
+hist-tool-stats = Statistici

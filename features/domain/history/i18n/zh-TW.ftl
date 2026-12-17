@@ -101,3 +101,4 @@ hist-tool-advanced = 進階
 hist-tool-favorites = 我的最愛
 hist-tool-import = 匯入
 hist-tool-settings = 設定
+hist-tool-stats = 統計

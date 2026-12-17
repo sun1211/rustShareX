@@ -100,3 +100,4 @@ hist-tool-advanced = Nâng cao
 hist-tool-favorites = Yêu thích
 hist-tool-import = Nhập
 hist-tool-settings = Cài đặt
+hist-tool-stats = Thống kê

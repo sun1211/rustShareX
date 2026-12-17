@@ -100,3 +100,4 @@ hist-tool-advanced = ขั้นสูง
 hist-tool-favorites = รายการโปรด
 hist-tool-import = นำเข้า
 hist-tool-settings = การตั้งค่า
+hist-tool-stats = สถิติ

@@ -1,0 +1,5 @@
+command: layout_parity -- s_hist ; cargo xtask parity --ids s-hist-01,s-hist-02 (display 1080 x 1920: the windows are clamped to 1080 wide)
+s-hist-01 dark size_ok False layout_ok False [1300, 700] [1080, 700] ['size: Electron 1300x700, Rust 1080x700', "boundary length: 88 % of Electron's is in Rust, 94 % of Rust's is in Electron (each must be at least 90 %)"]
+s-hist-01 light size_ok False layout_ok False [1300, 700] [1080, 700] ['size: Electron 1300x700, Rust 1080x700', "boundary length: 76 % of Electron's is in Rust, 86 % of Rust's is in Electron (each must be at least 90 %)"]
+s-hist-02 dark size_ok False layout_ok False [1100, 720] [1080, 720] ['size: Electron 1100x720, Rust 1080x720', 'region 0: row at y=140-155 (x 374-388) in Electron is at y=154-177 (x 124-934) in Rust (+18 px)']
+s-hist-02 light size_ok False layout_ok False [1100, 720] [1080, 720] ['size: Electron 1100x720, Rust 1080x720', 'region 0: row at y=131-164 (x 364-397) in Electron is at y=147-180 (x 124-934) in Rust (+16 px)']

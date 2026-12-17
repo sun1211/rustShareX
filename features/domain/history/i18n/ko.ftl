@@ -100,3 +100,4 @@ hist-tool-advanced = 고급
 hist-tool-favorites = 즐겨찾기
 hist-tool-import = 가져오기
 hist-tool-settings = 설정
+hist-tool-stats = 통계

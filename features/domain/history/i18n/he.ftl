@@ -101,3 +101,4 @@ hist-tool-advanced = מתקדם
 hist-tool-favorites = מועדפים
 hist-tool-import = ייבוא
 hist-tool-settings = הגדרות
+hist-tool-stats = סטטיסטיקה
