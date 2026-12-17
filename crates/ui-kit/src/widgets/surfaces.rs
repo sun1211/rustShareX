@@ -967,6 +967,7 @@ pub fn empty_block_hinted(
     (title, hint): (&str, &str),
 ) {
     let p = theme.palette();
+    // Glyph, title and hint, 8 apart and centred
     ui.vertical_centered(|ui| {
         a11y::describe_ui(ui, accesskit::Role::Group, title, id);
         ui.spacing_mut().item_spacing.y = SPACE_8;
@@ -978,16 +979,23 @@ pub fn empty_block_hinted(
                 .color(p.text)
                 .line_height(Some(EMPTY_TITLE_LINE)),
         );
-        // The hint is found by its own id
-        let line = ui.label(
-            egui::RichText::new(hint)
-                .size(12.0)
-                .color(p.text_secondary)
-                .line_height(Some(EMPTY_TITLE_LINE)),
-        );
-        a11y::annotate(ui.ctx(), &line, hint_id);
-        a11y::set_label(ui.ctx(), &line, hint);
+        render_hinted_line(ui, theme, hint_id, hint);
     });
+}
+
+/// The hint of [`empty_block_hinted`], found by its own id; nothing without one.
+fn render_hinted_line(ui: &mut Ui, theme: &Theme, id: &str, hint: &str) {
+    // A block without a hint is its glyph and title only
+    if hint.is_empty() {
+        return;
+    }
+    let words = egui::RichText::new(hint)
+        .size(12.0)
+        .color(theme.palette().text_secondary)
+        .line_height(Some(EMPTY_TITLE_LINE));
+    let line = ui.label(words);
+    a11y::annotate(ui.ctx(), &line, id);
+    a11y::set_label(ui.ctx(), &line, hint);
 }
 
 /// The glyph of [`empty_block_hinted`].

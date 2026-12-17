@@ -182,3 +182,105 @@ fn declining_the_strip_changes_nothing() {
     assert_eq!(rows(&h), before);
     assert_eq!(std::fs::read(&path).unwrap(), before_bytes);
 }
+
+/// The window at the old window's size, without a file.
+fn empty_at_old_size(name: &str) -> (Harness<'static, MetadataState>, Fixture) {
+    let (mut h, f) = window(name, None);
+    h.set_size(vec2(900.0, 650.0));
+    h.run();
+    (h, f)
+}
+
+/// Covers: [UI-S-10-01] the metadata window shows the old header, count line and empty state, in the old order (s-tool-12)
+#[test]
+fn metadata_shows_the_old_labels_in_order() {
+    // Scenario: open the window without a file
+    let (h, _f) = empty_at_old_size("md-labels");
+    // The header is two columns side by side, so each is its own list
+    assert_in_order(&h, &["No file selected", "Open or drop any supported file"]);
+    assert_in_order(&h, &["Open…", "Copy all", "Strip metadata…"]);
+    assert_in_order(
+        &h,
+        &[
+            "Strip metadata…",
+            "Metadata",
+            "0 tags",
+            "Open or drop a file to inspect its metadata",
+            "Open or drop any supported file",
+        ],
+    );
+}
+
+/// Every entry of `wanted` is a node, each one after the one before it: lower, or further right on the same line.
+fn assert_in_order(h: &Harness<'static, MetadataState>, wanted: &[&str]) {
+    let mut last = egui::pos2(-1.0, -1.0);
+    // The list is read top to bottom, as the old picture is
+    for text in wanted {
+        let next = h
+            .query_all_by_label(text)
+            // The group around the empty state has the same words but no rectangle of its own
+            .filter(|n| n.accesskit_node().bounding_box().is_some())
+            .map(|n| n.rect().left_center())
+            // Only a node below the previous one, or further right on its line, keeps the order
+            .filter(|p| p.y > last.y + 6.0 || ((p.y - last.y).abs() <= 6.0 && p.x > last.x))
+            .min_by(|a, b| (a.y, a.x).partial_cmp(&(b.y, b.x)).unwrap());
+        last = next.unwrap_or_else(|| panic!("no {text:?} after {last:?}"));
+    }
+}
+
+/// Covers: [UI-S-10-02] Strip metadata… is a danger button: its words are painted in the error colour (`.btn.danger`)
+#[test]
+fn strip_is_a_danger_button() {
+    // Scenario: with a file that can be stripped the button is on
+    let f0 = fixture("md-danger-src");
+    let path = f0.disk_file("d.png", &common::png_with_metadata());
+    let (h, _f) = window("md-danger", Some(path));
+    assert!(!disabled(&h, "s-md-strip"));
+    // The painted label, found by its words
+    let words = h
+        .output()
+        .shapes
+        .iter()
+        .find_map(|s| {
+            // Only text shapes carry words
+            if let egui::Shape::Text(t) = &s.shape {
+                // The one with the label's words
+                return (t.galley.text() == "Strip metadata…").then(|| t.clone());
+            }
+            None
+        })
+        .expect("the label was painted");
+    let error = sx_ui_kit::theme::Theme::new(
+        sx_ui_kit::theme::Mode::Dark,
+        sx_ui_kit::theme::Accent::default_accent(),
+    )
+    .palette()
+    .error;
+    // A laid out colour wins over the fallback one
+    let laid = words.galley.job.sections[0].format.color;
+    // A placeholder means the painter chose the colour
+    let painter_chose = laid == egui::Color32::PLACEHOLDER;
+    let colour = [laid, words.fallback_color][usize::from(painter_chose)];
+    assert_eq!(colour, error);
+}
+
+/// Covers: [UI-S-10-16] a search without hits leaves Copy all and the search box usable: the old window disables them only
+/// when the file has no rows (`disabled={rows.length === 0}`)
+#[test]
+fn a_search_without_hits_keeps_copy_and_search_on() {
+    // Scenario: open a PNG, search for text no tag has
+    let f0 = fixture("md-keep-src");
+    let path = f0.disk_file("k.png", &common::png_with_metadata());
+    let (mut h, _f) = window("md-keep", Some(path));
+    h.get_by(|n| n.author_id() == Some("s-md-search")).focus();
+    h.run();
+    h.get_by(|n| n.author_id() == Some("s-md-search"))
+        .type_text("zzzz-no-such-tag");
+    // Every item is handled in turn
+    for _ in 0..4 {
+        h.step();
+    }
+    assert_eq!(rows(&h), 0);
+    assert!(!disabled(&h, "s-md-copy"));
+    assert!(!disabled(&h, "s-md-search"));
+}

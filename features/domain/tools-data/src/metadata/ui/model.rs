@@ -82,7 +82,7 @@ pub struct MetadataView {
     pub path: String,
     /// The translated row count.
     pub count: String,
-    /// Whether any row is drawn.
+    /// Whether the file has rows; Copy all and the search box need them.
     pub has_rows: bool,
     /// Whether the file can be stripped.
     pub can_strip: bool,
@@ -96,6 +96,8 @@ pub struct MetadataView {
     pub groups: Vec<GroupView>,
     /// The translated line that replaces the rows (empty when rows are drawn).
     pub message: String,
+    /// The second line of that block, shown only before a file is chosen.
+    pub hint: String,
 }
 
 /// The state of the metadata window.
@@ -306,11 +308,24 @@ impl MetadataState {
             true => i18n.tr("metadata-no-file"),
             false => self.name.clone(),
         };
+        // Before a file is chosen both the path line and the empty block say what to do
+        let invitation = i18n.tr("metadata-hint");
+        // Without a file the path line holds the invitation
+        let path = match self.path.is_empty() {
+            true => invitation.clone(),
+            false => self.path.clone(),
+        };
+        // Only the empty phase has a second line
+        let hint = match self.phase {
+            Phase::Empty => invitation,
+            Phase::Reading | Phase::Failed(_) | Phase::Loaded => String::new(),
+        };
         MetadataView {
             name,
-            path: self.path.clone(),
+            path,
+            hint,
             count,
-            has_rows: !shown.is_empty(),
+            has_rows: !self.rows.is_empty(),
             can_strip: self.can_strip && self.phase == Phase::Loaded,
             search: self.search.clone(),
             notice,
