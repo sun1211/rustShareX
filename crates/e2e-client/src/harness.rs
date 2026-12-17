@@ -40,6 +40,19 @@ pub fn input_monitoring_granted(client: &mut Client) -> Result<bool, String> {
     })
 }
 
+/// The counters of the app by name (`app.counters`).
+pub fn app_counters(client: &mut Client) -> Result<std::collections::BTreeMap<String, u64>, String> {
+    let answer = client.call("app.counters", json!({}))?;
+    let counters = answer["counters"]
+        .as_object()
+        .ok_or("`counters` is not an object")?;
+    // Every value is a whole number
+    Ok(counters
+        .iter()
+        .filter_map(|(name, value)| value.as_u64().map(|v| (name.clone(), v)))
+        .collect())
+}
+
 /// Waits until the engine and the UI are idle (`$TS` `whenIdle`).
 pub fn when_idle(client: &mut Client) -> Result<(), String> {
     client.settle(Duration::from_secs(15))

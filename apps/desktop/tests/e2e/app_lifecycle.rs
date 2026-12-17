@@ -2240,3 +2240,36 @@ fn the_overlay_and_the_toast_write_their_first_frame_marks() {
     app.close();
     let _ = std::fs::remove_file(&file);
 }
+
+/// Covers: [P2b] after a silent start `app.counters` lists the six counters the app registers (their values belong to the
+/// cards that count the events)
+#[test]
+fn app_counters_answers_after_a_silent_start() {
+    let mut app = Session::start(&SessionOptions {
+        args: vec!["-silent".to_owned()],
+        seed: vec![(
+            "ApplicationConfig.json".to_owned(),
+            r#"{"ShowTray": true}"#.to_owned(),
+        )],
+        // The hidden main window keeps repainting, which a settle would call busy
+        busy_windows: vec!["main".to_owned()],
+        ..options()
+    })
+    .unwrap();
+    let counters = sx_e2e_client::harness::app_counters(&mut app.client).unwrap();
+    // Every registered name answers, each a number
+    for name in [
+        "history_opened",
+        "window_contents_built",
+        "window_contents_dropped",
+        "gpu_surface_created",
+        "toast_requested",
+        "parked_windows",
+    ] {
+        assert!(
+            counters.contains_key(name),
+            "`{name}` is not listed: {counters:?}"
+        );
+    }
+    app.close();
+}

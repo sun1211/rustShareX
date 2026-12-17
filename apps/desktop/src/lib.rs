@@ -10,6 +10,7 @@ pub mod capture_bridge;
 pub mod capture_options;
 pub mod compose;
 pub mod config;
+pub mod counters;
 #[cfg(feature = "e2e")]
 pub mod e2e;
 pub mod e2e_fakes;
@@ -87,6 +88,9 @@ pub fn run(args: &[String]) -> i32 {
     // The perf trace starts here, so every mark is the time since the app began
     perf::init();
     perf::mark(perf::MAIN_ENTERED);
+    // The e2e build lists its counters at 0 from the start
+    #[cfg(feature = "e2e")]
+    counters::register();
     let env = |key: &str| std::env::var(key).ok();
     // Step 2: the flags
     let startup = config::parse(args);
