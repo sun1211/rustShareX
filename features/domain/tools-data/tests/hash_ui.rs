@@ -149,3 +149,141 @@ fn a_missing_file_leaves_no_digest() {
     assert_eq!(node_value(&h, "s-hc-result"), "");
     assert!(!disabled(&h, "s-hc-check"));
 }
+
+/// The window at the old window's size.
+fn at_old_size(name: &str) -> (Harness<'static, HashState>, Fixture) {
+    let (mut h, f) = window(name);
+    h.set_size(vec2(700.0, 560.0));
+    h.run();
+    (h, f)
+}
+
+/// Every entry of `wanted` is a node, each one after the one before it: lower, or further right on the same line.
+fn assert_in_order(h: &Harness<'static, HashState>, wanted: &[&str]) {
+    let mut last = egui::pos2(-1.0, -1.0);
+    // The list is read top to bottom, as the old picture is
+    for text in wanted {
+        let next = h
+            .query_all_by_label(text)
+            // A node without a rectangle has no place in the order
+            .filter(|n| n.accesskit_node().bounding_box().is_some())
+            .map(|n| n.rect().left_center())
+            // Only a node below the previous one, or further right on its line, keeps the order
+            .filter(|p| p.y > last.y + 6.0 || ((p.y - last.y).abs() <= 6.0 && p.x > last.x))
+            .min_by(|a, b| (a.y, a.x).partial_cmp(&(b.y, b.x)).unwrap());
+        last = next.unwrap_or_else(|| panic!("no {text:?} after {last:?}"));
+    }
+}
+
+/// The colour the words `wanted` were painted in.
+fn painted_colour(h: &Harness<'static, HashState>, wanted: &str) -> egui::Color32 {
+    let words = h
+        .output()
+        .shapes
+        .iter()
+        .find_map(|s| {
+            // Only text shapes carry words
+            if let egui::Shape::Text(t) = &s.shape {
+                // The one with the wanted words
+                return (t.galley.text() == wanted).then(|| t.clone());
+            }
+            None
+        })
+        .expect("the words were painted");
+    let laid = words.galley.job.sections[0].format.color;
+    // A placeholder means the painter chose the colour
+    let painter_chose = laid == egui::Color32::PLACEHOLDER;
+    [laid, words.fallback_color][usize::from(painter_chose)]
+}
+
+/// The theme the fixture draws with.
+fn dark() -> sx_ui_kit::theme::Theme {
+    sx_ui_kit::theme::Theme::new(
+        sx_ui_kit::theme::Mode::Dark,
+        sx_ui_kit::theme::Accent::default_accent(),
+    )
+}
+
+/// Covers: [UI-S-10-01] the hash checker shows the old card titles, row labels and buttons, in the old order (s-tool-20)
+#[test]
+fn hash_checker_shows_the_old_labels_in_order() {
+    // Scenario: the window as it opens
+    let (h, _f) = at_old_size("hash-labels");
+    assert_in_order(
+        &h,
+        &[
+            "Files",
+            "Compare two files",
+            "File:",
+            "Browse…",
+            "Hash type:",
+            "Results",
+            "Result",
+            "Target hash",
+            "Check",
+        ],
+    );
+    // The row labels are words on the screen, not only the fields' names
+    for words in ["File:", "Hash type:", "Result", "Target hash"] {
+        assert!(is_painted(&h, words), "{words:?} is not on the screen");
+    }
+    // The old window has no line saying that nothing was compared
+    assert!(!is_painted(&h, "No comparison"));
+}
+
+/// Whether `wanted` was painted.
+fn is_painted(h: &Harness<'static, HashState>, wanted: &str) -> bool {
+    h.output()
+        .shapes
+        .iter()
+        .any(|s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.text() == wanted))
+}
+
+/// Covers: [UI-S-10-03] the progress bar is inside the Files card, under Hash type, and as wide as the card (s-tool-20)
+#[test]
+fn the_progress_bar_is_inside_the_files_card() {
+    // Scenario: the window as it opens
+    let (h, _f) = at_old_size("hash-progress-bar");
+    let rect = |id: &str| h.get_by(|n| n.author_id() == Some(id)).rect();
+    let (kind, next) = (rect("s-hc-type"), rect("s-hc-results"));
+    // The bar's track is the only rectangle 6 px high
+    let bar = h
+        .output()
+        .shapes
+        .iter()
+        .find_map(|s| {
+            // Only rectangles can be the track
+            if let egui::Shape::Rect(r) = &s.shape {
+                return ((r.rect.height() - 6.0).abs() < 0.5).then_some(r.rect);
+            }
+            None
+        })
+        .expect("the progress track was painted");
+    assert!(bar.top() > kind.bottom(), "{bar:?} under {kind:?}");
+    assert!(bar.bottom() < next.top(), "{bar:?} above {next:?}");
+    assert!(bar.width() > 600.0, "{bar:?}");
+}
+
+/// Covers: [UI-S-10-02] Check is the accent button: its words are painted in the accent's ink (`.btn.primary`)
+#[test]
+fn check_is_the_accent_button() {
+    // Scenario: the window as it opens
+    let (h, _f) = at_old_size("hash-primary");
+    assert_eq!(painted_colour(&h, "Check"), dark().accent.foreground);
+}
+
+/// Covers: [UI-S-10-17] matching hashes are told in the success colour (`.success-t`)
+#[test]
+fn matching_hashes_are_told_in_green() {
+    // Scenario: hash "abc", target is its digest
+    let (mut h, f) = window("hash-green");
+    let path = f.disk_file("abc.txt", b"abc");
+    h.state().drop_file(&path);
+    f.tools.hash().set_target_hash(ABC);
+    click(&mut h, "s-hc-check");
+    wait_for_result(&mut h);
+    h.run();
+    let status = node_value(&h, "s-hc-status");
+    assert!(!status.is_empty());
+    assert_eq!(painted_colour(&h, &status), dark().palette().success);
+}

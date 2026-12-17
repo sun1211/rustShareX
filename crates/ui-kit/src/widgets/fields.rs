@@ -319,7 +319,16 @@ fn get_edit<'t>(
     edit.frame(egui::Frame::NONE)
         .text_color(get_ink(theme, spec.enabled))
         .desired_width(width)
-        .hint_text(get_hint(theme, spec.hint))
+        .hint_text(get_field_hint(theme, spec.hint, mono))
+}
+
+/// The placeholder of a one-line field: in a mono box it is mono as well, as CSS inherits the box's font.
+fn get_field_hint(theme: &Theme, hint: &str, mono: bool) -> RichText {
+    // Only the mono box changes the face
+    match mono {
+        true => get_hint(theme, hint).monospace().size(MONO_BOX_SIZE),
+        false => get_hint(theme, hint),
+    }
 }
 
 /// Publishes the stable id and the accessible name of an edit.

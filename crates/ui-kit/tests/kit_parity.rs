@@ -1608,6 +1608,29 @@ fn a_mono_field_has_12_px_monospace_text_in_the_plain_frame() {
     assert_eq!(font.family, egui::FontFamily::Monospace, "text family");
 }
 
+/// Covers: [UI-S-10-18] the placeholder of a mono field is 12 px monospace too: it inherits the box's font (`.input.mono`)
+#[test]
+fn a_mono_fields_placeholder_is_monospace() {
+    let harness = draw(|ui, theme, _| {
+        // An empty field, so the placeholder shows
+        let spec = TextFieldSpec {
+            id: "s-mono-hint",
+            label: "Result",
+            hint: "Paste a hash",
+            kind: TextKind::Single,
+            invalid: false,
+            enabled: true,
+            width: 300.0,
+        };
+        let mut text = String::new();
+        text_field_mono(ui, theme, &spec, &mut text);
+    });
+    let text = text_shape(harness.state(), "Paste a hash");
+    let font = &text.galley.job.sections[0].format.font_id;
+    assert_eq!(font.size, 12.0, "text size");
+    assert_eq!(font.family, egui::FontFamily::Monospace, "text family");
+}
+
 /// Covers: [UI-K-3-06] `.num .suffix` (`sharex-design.html:316`): the unit of a number field ("px") is 12 px text in the tertiary colour inside the frame, 8 px before the 22 px spin column
 /// and centred on the frame's middle line; the number keeps the room that is left.
 #[test]
