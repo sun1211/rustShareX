@@ -530,12 +530,22 @@ const CARD_GAP: f32 = SPACE_12;
 
 /// A bordered card surface around `add_contents`: 8 px corners, 16 px of padding, rows 12 px apart (`.card`).
 pub fn card<R>(ui: &mut Ui, theme: &Theme, add_contents: impl FnOnce(&mut Ui) -> R) -> InnerResponse<R> {
+    card_padded(ui, theme, SPACE_16, add_contents)
+}
+
+/// A [`card`] with `padding` points of room inside its border instead of 16 (`.tool-monitor-panel { padding: 14px }`).
+pub fn card_padded<R>(
+    ui: &mut Ui,
+    theme: &Theme,
+    padding: f32,
+    add_contents: impl FnOnce(&mut Ui) -> R,
+) -> InnerResponse<R> {
     let p = theme.palette();
     egui::Frame::new()
         .fill(p.bg_card)
         .stroke(Stroke::new(1.0, p.border))
         .corner_radius(RADIUS_MD)
-        .inner_margin(SPACE_16)
+        .inner_margin(padding)
         .show(ui, |ui| {
             // The rows of the card sit a card gap apart, whatever the page's own spacing is
             ui.spacing_mut().item_spacing.y = CARD_GAP;

@@ -20,11 +20,11 @@ use sx_ui_kit::widgets::{
     BigButtonSpec, ButtonVariant, CardActionSpec, ColorInputSpec, ListItem, ListRow, MenuEntry, MenuItem,
     MenuKind, NumberFieldSpec, Pane, SelectOption, SelectSpec, SettingsNavSpec, SliderSpec, StatusKind,
     TextAreaSpec, TextFieldSpec, TextKind, ToggleKind, ToolPart, ToolSpec, TreeNode, badge_success, banner,
-    big_button, button, capsule, capsule_icon, card, card_action, card_row, classic_scroll_area, color_input,
-    drop_zone, field, flush_mono_list_box, inset_filling_list_box, kv_grid, list_box, menu_list, mono_box,
-    number_field, progress_bar, select, settings_nav, settings_navigation, settings_page, slider, status_bar,
-    status_bar_icon, switch_row, text_area, text_area_filling, text_area_short, text_field, text_field_mono,
-    toggle, tool_frame, tree,
+    big_button, button, capsule, capsule_icon, card, card_action, card_padded, card_row, classic_scroll_area,
+    color_input, drop_zone, field, flush_mono_list_box, inset_filling_list_box, kv_grid, list_box, menu_list,
+    mono_box, number_field, progress_bar, select, settings_nav, settings_navigation, settings_page, slider,
+    status_bar, status_bar_icon, switch_row, text_area, text_area_filling, text_area_short, text_field,
+    text_field_mono, toggle, tool_frame, tree,
 };
 
 /// `--sx-accent` of the default accent, dark theme.
@@ -3230,4 +3230,32 @@ fn a_short_text_area_is_as_high_as_it_is_told() {
     assert_eq!(frames.len(), 1, "{frames:?}");
     assert!((frames[0].height() - 38.0).abs() < 0.6, "{:?}", frames[0]);
     assert!((frames[0].width() - 300.0).abs() < 0.6, "{:?}", frames[0]);
+}
+
+/// Covers: [UI-S-10-52] a card with its own padding (`.tool-monitor-panel { padding: 14px }`) keeps the card's border and the 12 px between
+/// its rows: two 20 px rows make a card 2 + 28 + 20 + 12 + 20 = 82 px high
+#[test]
+fn a_card_can_have_its_own_padding() {
+    let harness = draw(|ui, theme, seen| {
+        let card = card_padded(ui, theme, 14.0, |ui| {
+            // Two rows of 20 px
+            let first = ui
+                .allocate_exact_size(Vec2::new(100.0, 20.0), egui::Sense::hover())
+                .0;
+            let second = ui
+                .allocate_exact_size(Vec2::new(100.0, 20.0), egui::Sense::hover())
+                .0;
+            seen.rects.insert("first", first);
+            seen.rects.insert("second", second);
+        });
+        seen.rects.insert("card", card.response.rect);
+    });
+    let rects = &harness.state().rects;
+    let (card, first, second) = (rects["card"], rects["first"], rects["second"]);
+    assert!((card.height() - 82.0).abs() < 0.01, "{card:?}");
+    assert!(
+        (first.left() - card.left() - 15.0).abs() < 0.01,
+        "{first:?} in {card:?}"
+    );
+    assert!((second.top() - first.bottom() - 12.0).abs() < 0.01, "{second:?}");
 }

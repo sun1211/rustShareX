@@ -81,7 +81,7 @@ pub use segmented::{SegmentSpec, segmented_bar, segmented_choice, segmented_fit,
 pub use status_pill::{status_pill, status_tile};
 pub use surfaces::{
     CapsuleButtonSpec, IconButtonSpec, RadioOption, StatusKind, accent_swatch, capsule_button, capsule_frame,
-    capsule_separator, card, card_row, classic_scroll_area, classic_scroll_rows, empty_block,
+    capsule_separator, card, card_padded, card_row, classic_scroll_area, classic_scroll_rows, empty_block,
     empty_block_hinted, field, floating_bar, form_row, heading_block, icon_button, icon_button_glyph,
     icon_button_sized, icon_tile, icon_tile_named, kbd, labeled_switch_row, logo_badge, named_toggle,
     page_title, panel_head, radio, radio_group, radio_group_sized, radio_sized, radio_wrapped, rule,

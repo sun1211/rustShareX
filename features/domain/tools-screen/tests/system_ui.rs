@@ -1005,6 +1005,58 @@ fn the_monitor_test_starts_in_grayscale_with_the_panel() {
     assert_eq!(h.state().model.state().gray, 255);
 }
 
+/// Covers: [UI-S-10-01] the monitor test panel is the old card: 320 px wide (14 px of padding), the title over a two-line subtitle with
+/// a 28 px close button at the right, the five mode chips in two rows of 28 px, and the field Brightness with its label above (s-tool-27)
+#[test]
+fn the_monitor_test_panel_is_the_old_card() {
+    // Scenario: a fresh window in Grayscale
+    let h = monitor_test();
+    let panel = rect_of(&h, "mt-panel");
+    // Everything is told from the panel's corner, as the old picture is cropped to the panel
+    let at = |rect: egui::Rect| rect.translate(-panel.min.to_vec2());
+    assert!((panel.width() - 320.0).abs() <= 1.0, "{panel:?}");
+    assert!((panel.height() - 226.0).abs() <= 2.0, "{panel:?}");
+    // The close button is a 28 px square at the right padding (x 277..305), centred on the 50 px head (y 26..54)
+    let close = at(rect_of(&h, "mt-close"));
+    assert!(
+        (close.width() - 28.0).abs() <= 1.0 && (close.height() - 28.0).abs() <= 1.0,
+        "{close:?}"
+    );
+    assert!(
+        (close.right() - 305.0).abs() <= 2.0 && (close.top() - 26.0).abs() <= 2.0,
+        "{close:?}"
+    );
+    // The chips: Grayscale, RGB and Gradient on the first row (y 77), Pattern and Motion under them (y 113), all 28 high
+    let (gray, rgb, pattern) = (
+        at(rect_of(&h, "mt-mode-grayscale")),
+        at(rect_of(&h, "mt-mode-rgb")),
+        at(rect_of(&h, "mt-mode-pattern")),
+    );
+    assert!(
+        (gray.left() - 15.0).abs() <= 2.0 && (gray.top() - 77.0).abs() <= 2.0,
+        "{gray:?}"
+    );
+    assert!((gray.height() - 28.0).abs() <= 1.0, "{gray:?}");
+    assert!(
+        (rgb.left() - gray.right() - 8.0).abs() <= 2.0 && (rgb.top() - gray.top()).abs() <= 1.0,
+        "{rgb:?}"
+    );
+    assert!(
+        (pattern.left() - 15.0).abs() <= 2.0 && (pattern.top() - 113.0).abs() <= 2.0,
+        "{pattern:?}"
+    );
+    // The brightness box is 34 high and as wide as the panel's padding leaves it (x 15..305), its label above it
+    let gray_box = at(rect_of(&h, "mt-gray"));
+    assert!(
+        (gray_box.center().y - (177.0 + 17.0)).abs() <= 3.0,
+        "{gray_box:?}"
+    );
+    assert!(
+        ink_of(&h, "Brightness").is_some(),
+        "the label Brightness is painted"
+    );
+}
+
 /// Covers: [F-T-24][FS-15-11][S-TOOL-27] each mode button swaps the controls
 #[test]
 fn a_mode_button_shows_its_controls() {
