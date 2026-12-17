@@ -1,0 +1,17 @@
+S-01 dialogs re-measured after the parser-select fix (layout_parity for these ids, then cargo xtask parity --ids ...)
+s-com-01 {'dark': 'size ok / differs', 'light': 'size ok / differs'}
+s-com-02 {'dark': 'ok', 'light': 'ok'}
+s-com-03 {'dark': 'size ok / differs', 'light': 'size ok / differs'}
+s-com-04 {'dark': 'ok', 'light': 'ok'}
+s-com-05 {'dark': 'size ok / differs', 'light': 'size ok / differs'}
+s-dest-03 {'dark': 'ok', 'light': 'size ok / differs'}
+s-dest-04 {'dark': 'ok', 'light': 'ok'}
+s-dest-06 {'dark': 'ok', 'light': 'ok'}
+s-new-06 {'dark': 'size ok / differs', 'light': 'size ok / differs'}
+s-new-10 {'dark': 'size ok / differs', 'light': 'size ok / differs'}
+s-pipe-04 {'dark': 'ok', 'light': 'ok'}
+s-pipe-05 {'dark': 'ok', 'light': 'size ok / differs'}
+s-pipe-06 {'dark': 'ok', 'light': 'ok'}
+s-upl-01 {'dark': 'ok', 'light': 'ok'}
+s-upl-02 {'dark': 'ok', 'light': 'ok'}
+s-upl-03 {'dark': 'ok', 'light': 'ok'}

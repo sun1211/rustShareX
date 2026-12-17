@@ -816,12 +816,20 @@ fn render_parser_select_body(
                     let first = column == 0 && position == 0;
                     let clicked = render_choice(ui, theme, prompt, &id, text, (first, false), width);
                     chosen = chosen.take().or(clicked.then(|| (*text).to_owned()));
-                    ui.add_space(row - H_MD + OPTION_GAP);
+                    // The room under a button is the rest of its row and the grid's gap; the last button of a column has none, so the
+                    // body is exactly as tall as the room it was given and shows no scroll bar
+                    ui.add_space(get_row_room(row, position + 1 == options.len()));
                 }
             });
         }
     });
     chosen.map(|text| PromptEvent::Answer(PromptAnswer::ParserSelect(Some(text))))
+}
+
+/// The space under a button of the parser select: the rest of its row and the grid's gap, nothing under the last button of a column.
+fn get_row_room(row: f32, last: bool) -> f32 {
+    // The last button ends the column
+    if last { 0.0 } else { row - H_MD + OPTION_GAP }
 }
 
 /// A one-line text field with its label above (`field`); `hint` is the placeholder. The field's response is returned.

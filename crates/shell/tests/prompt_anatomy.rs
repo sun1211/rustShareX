@@ -427,7 +427,9 @@ fn label_top(h: &Harness<'static, State>, root: Rect, text: &str) -> f64 {
 /// the message area 126 px high (6 lines of 18 px and 18 px of frame) and as wide as the body (the window less 40 px).
 #[test]
 fn the_email_window_stacks_labelled_fields_as_the_old_app_does() {
-    let h = open_sized(email(), Some((620, 480)));
+    // The embedded window has a title bar of its own, so its content is shorter than the 480 asked for; with the body's classic bar (an
+    // overflowing body scrolls) 40 px more keep the content whole, as in the real window (picture `s-dest-03`: no bar)
+    let h = open_sized(email(), Some((620, 520)));
     let root = bounds(&h, "s-dest-03");
     // Each label's top, from the window's top
     for (text, top) in [("To email", 80.0), ("Subject", 152.0), ("Message", 224.0)] {
