@@ -37,8 +37,9 @@ use sx_shell::intents::{Intent, Intents};
 use sx_shell::windows::{WindowContent, WindowCx};
 use sx_ui_kit::theme::{Accent, Mode, Theme};
 
-/// The size of the window: plan row S-COM-08, `ViewportKind::UpdateMessage` (400 x 240).
-const WINDOW: egui::Vec2 = vec2(400.0, 240.0);
+/// The size of the window: `ViewportKind::UpdateMessage` (400 x 300), the default of `$TS` (`video-tools-windows.ts:41`, owner decision D1);
+/// it was 400 x 240 before the window was drawn as the old dialog (a tile, the list, the question, the link and a footer band need 300).
+const WINDOW: egui::Vec2 = vec2(400.0, 300.0);
 /// `update-message-window.tsx:71`: the status that replaces the question while the download runs (one ellipsis sign).
 const DOWNLOADING: &str = "Downloading the update\u{2026}";
 
@@ -85,24 +86,27 @@ struct Screen {
 
 /// Draws the window contents for `view` once.
 fn screen(view: UpdateView) -> Harness<'static, Screen> {
-    let mut h = Harness::builder().with_size(WINDOW).build_ui_state(
-        |ui, s: &mut Screen| {
-            // The theme and the icons are installed the way the shell does before the content
-            let (i18n, theme) = (i18n(), theme());
-            theme.apply(ui.ctx());
-            sx_ui_kit::icons::install(ui.ctx());
-            let look = Look {
-                theme: &theme,
-                i18n: &i18n,
-            };
-            // One action per frame at most
-            s.actions.extend(render_update(ui, &look, &s.view));
-        },
-        Screen {
-            view,
-            actions: Vec::new(),
-        },
-    );
+    // The harness keeps 8 px at every side of what it draws, so the window sits at (8, 8) in a screen 16 px larger
+    let mut h = Harness::builder()
+        .with_size(WINDOW + vec2(16.0, 16.0))
+        .build_ui_state(
+            |ui, s: &mut Screen| {
+                // The theme and the icons are installed the way the shell does before the content
+                let (i18n, theme) = (i18n(), theme());
+                theme.apply(ui.ctx());
+                sx_ui_kit::icons::install(ui.ctx());
+                let look = Look {
+                    theme: &theme,
+                    i18n: &i18n,
+                };
+                // One action per frame at most
+                s.actions.extend(render_update(ui, &look, &s.view));
+            },
+            Screen {
+                view,
+                actions: Vec::new(),
+            },
+        );
     h.run();
     h
 }
@@ -215,11 +219,11 @@ fn yes_no_and_the_changelog_link_each_give_their_one_action() {
 /// Covers: [S-COM-08]
 ///
 /// Spec `update-message-window.tsx:86-89` (No, then Yes as the primary button, in the footer) and plan row S-COM-08
-/// (400 x 240): the controls of the fullest screen (portable pre-release) fit in the window and No is left of Yes.
+/// (400 x 300): the controls of the fullest screen (portable pre-release) fit in the window and No is left of Yes.
 #[test]
-fn the_buttons_and_the_link_fit_the_400_by_240_window_and_no_stands_left_of_yes() {
+fn the_buttons_and_the_link_fit_the_400_by_300_window_and_no_stands_left_of_yes() {
     let h = screen(view(true, true, None));
-    let window = egui::Rect::from_min_size(egui::Pos2::ZERO, WINDOW);
+    let window = egui::Rect::from_min_size(egui::pos2(8.0, 8.0), WINDOW);
     // 1. Every control lies inside the window
     for text in ["Yes", "No", "View changelog"] {
         let rect = control(&h, text).rect();
@@ -414,26 +418,29 @@ struct Shell {
 
 /// Draws the window content over `view`.
 fn show_window(view: sx_kernel::ReadView) -> Harness<'static, Shell> {
-    let mut h = Harness::builder().with_size(WINDOW).build_ui_state(
-        |ui, s: &mut Shell| {
-            // The shell hands the content the theme, the state, the strings and the intent list
-            let (i18n, theme) = (i18n(), theme());
-            theme.apply(ui.ctx());
-            sx_ui_kit::icons::install(ui.ctx());
-            let mut cx = WindowCx {
-                theme: &theme,
-                view: &s.view,
-                i18n: &i18n,
-                intents: &mut s.intents,
-            };
-            s.window.show(ui, &mut cx);
-        },
-        Shell {
-            window: UpdateWindow::new(),
-            view,
-            intents: Intents::default(),
-        },
-    );
+    // The harness keeps 8 px at every side of what it draws, so the window sits at (8, 8) in a screen 16 px larger
+    let mut h = Harness::builder()
+        .with_size(WINDOW + vec2(16.0, 16.0))
+        .build_ui_state(
+            |ui, s: &mut Shell| {
+                // The shell hands the content the theme, the state, the strings and the intent list
+                let (i18n, theme) = (i18n(), theme());
+                theme.apply(ui.ctx());
+                sx_ui_kit::icons::install(ui.ctx());
+                let mut cx = WindowCx {
+                    theme: &theme,
+                    view: &s.view,
+                    i18n: &i18n,
+                    intents: &mut s.intents,
+                };
+                s.window.show(ui, &mut cx);
+            },
+            Shell {
+                window: UpdateWindow::new(),
+                view,
+                intents: Intents::default(),
+            },
+        );
     h.run();
     h
 }
@@ -551,4 +558,72 @@ fn a_window_without_a_question_draws_no_controls() {
     assert!(!text.contains("Would you like"), "{text:?}");
     // Drawing the empty window pushed no intent
     assert!(h.state().intents.is_empty());
+}
+
+/// The window as the old one opens: 400 x 300 (the harness keeps 8 px at every side).
+fn at_old_size(view: UpdateView) -> Harness<'static, Screen> {
+    // The window opens at the standard size
+    let mut h = screen(view);
+    h.set_size(vec2(416.0, 316.0));
+    h.run();
+    h
+}
+
+/// Where the words `wanted` were painted: the galley's own rectangle.
+fn painted<S>(h: &Harness<'_, S>, wanted: &str) -> egui::Rect {
+    h.output()
+        .shapes
+        .iter()
+        .find_map(|s| {
+            // Only text shapes carry words
+            if let egui::Shape::Text(t) = &s.shape {
+                // The one with the wanted words
+                return (t.galley.text() == wanted).then(|| t.galley.rect.translate(t.pos.to_vec2()));
+            }
+            None
+        })
+        .unwrap_or_else(|| panic!("{wanted:?} is not painted"))
+}
+
+/// Covers: [UI-S-11-04][S-COM-08] the update window is the old dialog: a 44 px tile and the title, the two version rows with the
+/// versions in a column 214 px in (24 px apart), the question, the changelog link in the middle, and a footer band with *No* and the
+/// primary *Yes* on the bottom edge (s-com-08)
+#[test]
+fn the_update_window_is_the_old_dialog() {
+    // Scenario: a stable release asked on an installer build
+    let h = at_old_size(view(false, false, None));
+    let at = |id: &str| h.get_by(|n| n.author_id() == Some(id)).rect();
+    // The tile and the title: 20 px in and 18 down, the title 14 px after the tile
+    let tile = at("s-com-08-icon");
+    assert!(
+        (tile.left() - 28.0).abs() <= 2.0 && (tile.top() - 26.0).abs() <= 2.0,
+        "{tile:?}"
+    );
+    assert!((tile.width() - 44.0).abs() <= 1.0, "{tile:?}");
+    let title = painted(&h, "ShareX update is available");
+    assert!((title.left() - (8.0 + 78.0)).abs() <= 3.0, "{title:?}");
+    // The versions start 194 px after the labels (180 + 14), the rows are 24 px apart
+    let (current, latest) = (painted(&h, "1.0.0"), painted(&h, "1.1.0"));
+    assert!((current.left() - (8.0 + 214.0)).abs() <= 3.0, "{current:?}");
+    assert!(
+        (latest.top() - current.top() - 24.0).abs() <= 1.5,
+        "{current:?} {latest:?}"
+    );
+    // The question is 27 px under the second row's line (13 of the list's margin and the body gap of 14)
+    let question = painted(&h, "Would you like to download and install it?");
+    assert!(
+        (question.top() - latest.top() - 18.0 - 27.0).abs() <= 3.0,
+        "{latest:?} {question:?}"
+    );
+    // The link is in the middle of the window
+    let link = painted(&h, "View changelog");
+    assert!((link.center().x - (8.0 + 200.0)).abs() <= 4.0, "{link:?}");
+    // The footer: Yes ends 20 px before the window's edge, 34 high, 13 px above its bottom; No is 8 px before it
+    let (yes, no) = (at("s-com-08-yes"), at("s-com-08-no"));
+    assert!((yes.right() - (8.0 + 380.0)).abs() <= 2.0, "{yes:?}");
+    assert!(
+        (yes.height() - 34.0).abs() <= 1.0 && (yes.top() - (8.0 + 254.0)).abs() <= 3.0,
+        "{yes:?}"
+    );
+    assert!((yes.left() - no.right() - 8.0).abs() <= 2.0, "{no:?} {yes:?}");
 }

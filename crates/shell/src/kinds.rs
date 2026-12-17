@@ -127,7 +127,7 @@ window_kinds! {
     Ruler => ("ruler", "s-tool-24", Tool, 600, 100),
     MouseHighlighter => ("mouse-highlighter", "s-tool-25", Tool, 620, 820),
     MouseOverlay => ("mouse-overlay", "s-tool-25a", Overlay, 800, 600),
-    UpdateMessage => ("update-message", "s-com-08", Tool, 400, 240),
+    UpdateMessage => ("update-message", "s-com-08", Tool, 400, 300),
     AnalyzeImage => ("analyze-image", "s-tool-13", Tool, 1000, 650, min 820, 560),
     AnalyzeOptions => ("analyze-options", "s-tool-13a", Tool, 480, 360),
     BackgroundRemover => ("background-remover", "s-tool-09", Tool, 1080, 720, min 760, 520),
