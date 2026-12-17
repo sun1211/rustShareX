@@ -16,7 +16,7 @@ const HEADING_LINE: f32 = 20.0;
 const HEADING_MARGIN: f32 = 2.0;
 /// The height of a heading row that carries an action: a small button (`IconButton size="sm"`).
 const ACTION_ROW: f32 = crate::theme::generated::H_SM;
-use egui::{Align, InnerResponse, Layout, RichText, Ui, WidgetInfo, accesskit};
+use egui::{Align, InnerResponse, Layout, RichText, Sense, TextStyle, Ui, WidgetInfo, WidgetText, accesskit};
 
 /// The heading of an action card.
 #[derive(Debug, Clone, Copy)]
@@ -77,16 +77,16 @@ pub fn card_heading_action<R>(
 
 /// A hint line (`.hint`: 12 px text in the tertiary colour on a 16 px line): a note in a card, the line under a control.
 pub fn hint_label(ui: &mut Ui, theme: &Theme, text: &str) -> egui::Response {
-    let words = RichText::new(text)
-        .size(12.0)
-        .color(theme.palette().text_tertiary)
-        .line_height(Some(16.0));
+    let ink = theme.palette().text_tertiary;
+    let words = WidgetText::from(RichText::new(text).size(12.0).color(ink).line_height(Some(16.0)));
+    let galley = words.into_galley(ui, Some(ui.wrap_mode()), ui.available_width(), TextStyle::Body);
+    let (rect, response) = ui.allocate_exact_size(galley.size(), Sense::hover());
+    // egui sets the glyphs on the bottom of their 16 px line, CSS in its middle: the glyphs are painted a pixel higher while the line
+    // keeps its place in the layout (a move of the cursor would change the spacing round it)
     let lift = get_hint_lift(ui.layout().is_vertical());
-    // egui sets the glyphs on the bottom of their 16 px line, CSS in its middle: lift them, then give the pixel back
-    ui.add_space(-lift);
-    let line = ui.add(egui::Label::new(words));
-    ui.add_space(lift);
-    line
+    ui.painter().galley(rect.min - egui::vec2(0.0, lift), galley, ink);
+    response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Label, true, text));
+    response
 }
 
 /// How far a hint is lifted: in a row the space would move it sideways instead.
