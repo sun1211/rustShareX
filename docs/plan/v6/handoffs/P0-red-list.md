@@ -1,6 +1,6 @@
 # P0.1 · Freeze: the red list at `9062779e` (2026-12-17)
 
-- **State:** partial. P0.1 to P0.5 done; P0.6 and P0.7 not started.
+- **State:** partial. P0.1 to P0.6 done; P0.7 not started.
 - **Where:** worktree `$HOME/sharex-v6` (branch `v6/resource`, clean checkout of `9062779e`), `CARGO_TARGET_DIR=$HOME/sharex-v6-target`, macOS 27.3, Apple M1, displays 2560x1440 (main) and 1080x1920. Raw logs: `$HOME/sharex-v6-target/logs/P0.1-*.txt`.
 
 ## Runs
@@ -112,3 +112,33 @@ The write was not missing, truncated or racing: it was refused. Before this fix 
 | fmt, clippy, comments | `cargo fmt --all -- --check`, `cargo clippy -q -p sharex-desktop --all-targets --features e2e -- -D warnings`, pre-commit `xtask comments` | no output, no warning | PASS |
 
 **Not fixed here (noted, EC3 forbids extra work):** `store()` still discards a refused `settings.set`; that silence is why the defect lived unnoticed. A follow-up could log a refusal. **Environment event** during this step: see `flakes.md` (140 `layout_parity` cases failed once with `not found: window`, then passed).
+
+## P0.6 · control test flake done (root cause: `app.settle` said `ok` before the first frame)
+
+**What failed:** `cargo xtask ci` step 4, `control::the_running_app_answers_auth_inspect_and_quits_with_code_zero`, `control.rs:85:52: nodes` (`.expect("nodes")` on the `ui.inspect` reply). The case passed 10 of 10 alone, so the reason had to be found by reproducing it, not by re-running.
+
+**Reproduction on the real app** (`handoffs/P0/p06_probe.py`: starts the e2e-built app, connects the moment the control port listens, calls `app.settle`, then `ui.inspect` of `main`, prints the verbatim replies). Unfixed binary, warm, 10 launches, 5 of them:
+
+```
+connect@0.26s settle->{"id": 1, "result": "ok"} @0.28s inspect-> {"error": "no tree yet for `main`", "id": 1}
+```
+
+The other 5 reached the first frame in time (`@0.39s inspect-> 80 nodes`). So `ui.inspect` had no `result`, which is exactly `.expect("nodes")`. A heavily loaded machine (the `xtask ci` run) makes the first frame later, so the race is hit more often than in a quiet run.
+
+**Root cause:** `UiBridge::settle` (`crates/control/src/bridge.rs`) calls the UI settled when two polls see an unmoving pass counter, an empty input queue and no repaint delay of 100 ms or less. Before the window has ended its first pass all three hold trivially (counter 0, no delays recorded, `Iterator::all` of an empty map is true), so a client that connects early is told `ok` about a window that has no tree. `docs/control-protocol.md:59,90` say `ok` means the UI is idle and that a client reads after it.
+
+**Fix:** `settle` counts the UI as settled only after the root window has ended one pass (`root_passes > 0`), with a step comment. The router's `app.settle` loop keeps retrying until its timeout, so a late first frame makes it wait and not fail.
+
+| Criterion | Command | Result (verbatim) | Verdict |
+|---|---|---|---|
+| RED: the new unit test fails on the unfixed code, for the right reason | `cargo test -q -p sx-control the_ui_is_not_settled` | `settled before the first pass` · `test result: FAILED. 0 passed; 1 failed` | RED as intended |
+| the test's second half models a still window, not a window that keeps repainting | first version of the second half failed on the fixed code; diagnostic print: `DIAG repaint_delay=0ns` (egui asks for an immediate repaint after a first frame) | fixture changed to a long delay, with a comment; the assertion and its meaning did not change | fixture was wrong, product right |
+| GREEN | `cargo test -q -p sx-control` | `test result: ok. 10 passed` and `ok. 16 passed` | PASS |
+| red check: take the condition out again | same test with `if now == last && self.is_idle()` | `settled before the first pass` · `1 failed`; restored, `10 passed` | PASS |
+| Real app, same probe, 10 launches (after one discarded warm-up) | `python3 -I p06_probe.py <bin> <port>` | unfixed: 5 of 10 `no tree yet`. **Fixed: 10 of 10 `inspect-> 80 nodes`**, `settle ok` at 0.37 to 0.47 s (it now waits for the first frame) | PASS |
+| The named case, alone, 10 times | `cargo test -q --profile e2e -p sharex-desktop --features e2e --test control the_running_app_answers_auth_inspect_and_quits_with_code_zero -- --test-threads=1 --exact` | `pass=10 fail=0`; whole suite `test result: ok. 3 passed` | PASS |
+| fmt, clippy | `cargo fmt --all -- --check`, `cargo clippy -q -p sx-control --all-targets -- -D warnings` | no output | PASS |
+
+**Edge case checked (silent start, the window is created invisible):** a root pass still happens there (`settle` returned `ok` with 80 nodes in 9 of 10 fixed runs), so the new condition does not hang it. The probe found a second, older problem that this fix does not touch and does not cause: see `flakes.md`, "Open observation".
+
+**NOT VERIFIED:** the fix removes the race for any machine load only by construction (the condition is "first root pass ended"); the original failing `xtask ci` run could not be replayed under the same load. P0.7 runs `cargo xtask ci` again in full.
