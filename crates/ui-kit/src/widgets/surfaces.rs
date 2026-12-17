@@ -543,6 +543,23 @@ pub fn card<R>(ui: &mut Ui, theme: &Theme, add_contents: impl FnOnce(&mut Ui) ->
         })
 }
 
+/// A card laid out as one row (`.card.tool-inspect-head`: `flex-direction: row; align-items: center; gap: 12px; padding: 12px`): its
+/// parts sit on one middle line, 12 px apart.
+pub fn card_row<R>(ui: &mut Ui, theme: &Theme, add_contents: impl FnOnce(&mut Ui) -> R) -> InnerResponse<R> {
+    let p = theme.palette();
+    egui::Frame::new()
+        .fill(p.bg_card)
+        .stroke(Stroke::new(1.0, p.border))
+        .corner_radius(RADIUS_MD)
+        .inner_margin(SPACE_12)
+        .show(ui, |ui| {
+            // The card spans the width it is given; its parts keep a card gap between them
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.x = CARD_GAP;
+            ui.horizontal(add_contents).inner
+        })
+}
+
 /// The space between a field's label, its control and its hint (`.field { gap: 6px }`).
 const FIELD_GAP: f32 = SPACE_6;
 /// The line height of a field's label: the design's body line (`--sx-text-body-line`).

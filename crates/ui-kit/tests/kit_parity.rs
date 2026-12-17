@@ -20,7 +20,7 @@ use sx_ui_kit::widgets::{
     BigButtonSpec, ButtonVariant, CardActionSpec, ColorInputSpec, ListItem, ListRow, MenuEntry, MenuItem,
     MenuKind, NumberFieldSpec, Pane, SelectOption, SelectSpec, SettingsNavSpec, SliderSpec, StatusKind,
     TextAreaSpec, TextFieldSpec, TextKind, ToggleKind, ToolPart, ToolSpec, TreeNode, badge_success, banner,
-    big_button, button, capsule, capsule_icon, card, card_action, classic_scroll_area, color_input,
+    big_button, button, capsule, capsule_icon, card, card_action, card_row, classic_scroll_area, color_input,
     drop_zone, field, inset_filling_list_box, kv_grid, list_box, menu_list, mono_box, number_field,
     progress_bar, select, settings_nav, settings_navigation, settings_page, slider, status_bar,
     status_bar_icon, switch_row, text_area, text_area_filling, text_field, text_field_mono, toggle,
@@ -3111,4 +3111,39 @@ fn the_toolbar_band_is_its_row_the_padding_and_the_line() {
         "the band {:?}",
         band.rect
     );
+}
+
+/// Covers: [UI-S-10-46] a card laid out as a row (`.card.tool-inspect-head`) has 12 px of padding inside its border, its parts sit on
+/// one middle line 12 px apart: a 44 px tile and a 20 px high part make a card 70 px high
+#[test]
+fn a_row_card_has_twelve_px_of_padding_and_its_parts_twelve_px_apart() {
+    let harness = draw(|ui, theme, seen| {
+        let card = card_row(ui, theme, |ui| {
+            // A tile and a lower part
+            let first = ui
+                .allocate_exact_size(Vec2::new(44.0, 44.0), egui::Sense::hover())
+                .0;
+            let second = ui
+                .allocate_exact_size(Vec2::new(50.0, 20.0), egui::Sense::hover())
+                .0;
+            seen.rects.insert("first", first);
+            seen.rects.insert("second", second);
+        });
+        seen.rects.insert("card", card.response.rect);
+    });
+    let rects = &harness.state().rects;
+    let (card, first, second) = (rects["card"], rects["first"], rects["second"]);
+    // 1 px border and 12 px of padding at every side of the 44 px tile
+    assert!((card.height() - 70.0).abs() < 0.01, "{card:?}");
+    assert!(
+        (first.left() - card.left() - 13.0).abs() < 0.01,
+        "{first:?} in {card:?}"
+    );
+    assert!(
+        (first.top() - card.top() - 13.0).abs() < 0.01,
+        "{first:?} in {card:?}"
+    );
+    // The second part is 12 px from the first and on its middle line
+    assert!((second.left() - first.right() - 12.0).abs() < 0.01, "{second:?}");
+    assert!((second.center().y - first.center().y).abs() < 0.01, "{second:?}");
 }

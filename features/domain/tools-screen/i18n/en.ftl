@@ -72,6 +72,7 @@ iw-control = Control
 iw-settings = Window settings
 iw-topmost = Always on top
 iw-opacity = Opacity
+iw-opacity-label = Opacity:
 iw-topmost-impossible = Not possible on macOS: there is no public API to keep another application's window always on top.
 iw-opacity-unsupported = Changing the opacity of a window is not supported on this platform
 iw-empty = Pick a target to inspect its window properties

@@ -40,6 +40,22 @@ pub fn render_error(ui: &mut Ui, look: &Look<'_>, id: &str, text: &str) {
     a11y::set_label(ui.ctx(), &label, text);
 }
 
+/// The size of the glyph in front of a failure (`<Icon size={14}>`) and the space after it (`.err { gap: 6px }`).
+const FAILURE_GLYPH: f32 = 14.0;
+const FAILURE_GAP: f32 = 6.0;
+
+/// A failure line (`.err`): the failure glyph and the reason on one middle line, 6 px apart, 12 px high words in the error colour.
+pub fn render_failure_line(ui: &mut Ui, look: &Look<'_>, id: &str, text: &str) {
+    let ink = look.theme.palette().error;
+    ui.horizontal(|ui| {
+        // The glyph first, then the reason
+        ui.spacing_mut().item_spacing.x = FAILURE_GAP;
+        ui.add(Icon::CircleX.image(FAILURE_GLYPH).tint(ink));
+        let words = RichText::new(text).size(12.0).line_height(Some(16.0)).color(ink);
+        render_styled(ui, id, text, words);
+    });
+}
+
 /// A push button that reports `action` when clicked.
 pub fn render_button<A>(
     ui: &mut Ui,

@@ -5,7 +5,7 @@
 //! Original: `BorderlessWindowWindow`. Ported from `$TS window-tools-windows.tsx`.
 
 use super::borderless_model::{BorderlessAction, BorderlessView};
-use super::widgets::{Choice, Field, Look, render_field, render_select, render_styled};
+use super::widgets::{Choice, Field, Look, render_failure_line, render_field, render_select, render_styled};
 use egui::{RichText, Ui};
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::generated::H_MD;
@@ -18,10 +18,6 @@ use sx_ui_kit::widgets::{
 const CONTROL_WIDTH: f32 = 260.0;
 /// The line of the hint and of the failure (`.hint`, `.err`: 12 px on a 16 px line).
 const NOTE_LINE: f32 = 16.0;
-/// The size of the glyph in front of a failure (`<Icon size={14}>`) and the space after it (`.err { gap: 6px }`).
-const FAILURE_GLYPH: f32 = 14.0;
-const FAILURE_GAP: f32 = 6.0;
-
 /// Everything the window is drawn with.
 pub struct Draw<'a> {
     /// Theme and translations.
@@ -82,27 +78,12 @@ fn render_title(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<BorderlessAction>) {
     });
 }
 
-/// The failure line of the last toggle: the failure glyph and the reason, 6 px apart, in the error colour.
+/// The failure line of the last toggle.
 fn render_failure(ui: &mut Ui, draw: &Draw<'_>) {
     // Only a refused toggle shows it
     if let Some(reason) = &draw.view.error {
-        render_failure_line(ui, draw, reason);
+        render_failure_line(ui, &draw.look, "bw-error", reason);
     }
-}
-
-/// The line itself.
-fn render_failure_line(ui: &mut Ui, draw: &Draw<'_>, reason: &str) {
-    // The glyph first, then the reason in a line of its own
-    let ink = draw.look.theme.palette().error;
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = FAILURE_GAP;
-        ui.add(Icon::CircleX.image(FAILURE_GLYPH).tint(ink));
-        let words = RichText::new(reason)
-            .size(12.0)
-            .line_height(Some(NOTE_LINE))
-            .color(ink);
-        render_styled(ui, "bw-error", reason, words);
-    });
 }
 
 /// The card Window: its list, its title box and the last failure.

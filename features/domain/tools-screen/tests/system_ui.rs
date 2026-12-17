@@ -420,6 +420,18 @@ fn ink_of<S>(h: &Harness<'static, S>, wanted: &str) -> Option<egui::Color32> {
     })
 }
 
+/// Where the words `wanted` were painted: the galley's own rectangle (a centred text has its anchor in the middle).
+fn text_rect<S>(h: &Harness<'static, S>, wanted: &str) -> Option<egui::Rect> {
+    h.output().shapes.iter().find_map(|s| {
+        // Only text shapes carry words
+        if let egui::Shape::Text(t) = &s.shape {
+            // The one with the wanted words
+            return (t.galley.text() == wanted).then(|| t.galley.rect.translate(t.pos.to_vec2()));
+        }
+        None
+    })
+}
+
 /// Covers: [UI-S-10-01] the borderless window is the old dialog: a 44 px tile with the title, the cards Window (list and title rows
 /// side by side) and Options (three check boxes 30 px apart), the hint, and a footer band with Toggle borderless at its right (s-tool-22)
 #[test]
@@ -654,6 +666,108 @@ fn the_inspect_actions_become_commands() {
         (opacity.id, opacity.params["percent"].as_i64()),
         ("tools_screen.inspect.opacity", Some(55))
     );
+}
+
+/// The inspect window as the old one opens: 940 x 650 (the harness keeps 8 px at every side).
+fn inspect_at_old_size(w: &World) -> Harness<'static, IRig> {
+    // The window opens at the standard size
+    let mut h = inspect(w);
+    h.set_size(vec2(956.0, 666.0));
+    settle(&mut h);
+    h
+}
+
+/// Covers: [UI-S-10-01] the inspect window is a toolbar over one column: Pick window, Pick control, a rule and the list on the bar;
+/// the header card with its 44 px tile; the card Window information with Copy all and Refresh over the empty state (s-tool-23)
+#[test]
+fn inspect_shows_the_old_layout() {
+    // Scenario: no target, a picker wired
+    let h = inspect_at_old_size(&world(vec![ok(1.0)], true));
+    // The bar: two small buttons 4 px apart, the rule, then the list 260 px wide
+    assert_old_rect(
+        rect_of(&h, "iw-pick-window"),
+        (10.0, 9.0, 116.0, 28.0),
+        "Pick window",
+    );
+    assert_old_rect(
+        rect_of(&h, "iw-pick-control"),
+        (130.0, 9.0, 112.0, 28.0),
+        "Pick control",
+    );
+    assert_old_rect(rect_of(&h, "iw-list"), (259.0, 6.0, 260.0, 34.0), "list");
+    // The two cards, 12 px apart, as wide as the 16 px of padding leave
+    let cards = card_rects(&h);
+    assert!(cards.len() >= 2, "{cards:?}");
+    assert_old_rect(cards[0], (16.0, 63.0, 908.0, 70.0), "header card");
+    assert_old_rect(cards[1], (16.0, 145.0, 908.0, 226.0), "information card");
+    assert_old_rect(rect_of(&h, "iw-icon"), (29.0, 76.0, 44.0, 44.0), "tile");
+    // Copy all and Refresh are 28 px high and 6 px apart
+    let (copy, refresh) = (rect_of(&h, "iw-copy"), rect_of(&h, "iw-refresh"));
+    assert_old_rect(copy, (33.0, 196.0, 90.0, 28.0), "Copy all");
+    assert!((refresh.left() - copy.right() - 6.0).abs() <= 2.0 && (refresh.top() - copy.top()).abs() <= 1.0);
+    // The empty state is centred in the card: its words are 303 px wide, from x 319 to 621 in the old picture, on the line 313 px down
+    let words =
+        text_rect(&h, "Pick a target to inspect its window properties").expect("the invitation is painted");
+    assert!((words.center().x - (8.0 + 470.0)).abs() <= 4.0, "{words:?}");
+    assert!((words.center().y - (8.0 + 313.5)).abs() <= 4.0, "{words:?}");
+}
+
+/// Covers: [UI-S-10-47] the header's title is over its subtitle (two lines in one column, 44 px high with the tile), not beside it
+#[test]
+fn the_header_title_is_over_its_subtitle() {
+    // Scenario: no target
+    let h = inspect_at_old_size(&world(vec![ok(1.0)], true));
+    let at = |wanted: &str| text_rect(&h, wanted).expect("painted").min;
+    let (title, subtitle) = (
+        at("No target selected"),
+        at("Pick a window or control to inspect its properties"),
+    );
+    // The same left edge (old picture: both start at x 86), the subtitle 16-18 px under the title
+    assert!((title.x - subtitle.x).abs() <= 1.0, "{title:?} {subtitle:?}");
+    assert!(
+        subtitle.y - title.y > 12.0 && subtitle.y - title.y < 22.0,
+        "{title:?} {subtitle:?}"
+    );
+    assert!((title.x - (8.0 + 86.0)).abs() <= 2.0, "{title:?}");
+    // The two lines are centred on the 44 px tile: the column is 34 px high, 5 px under the tile's top
+    let (first, second) = (
+        text_rect(&h, "No target selected").expect("painted"),
+        text_rect(&h, "Pick a window or control to inspect its properties").expect("painted"),
+    );
+    let column = (first.top() + second.bottom()) / 2.0;
+    let tile = rect_of(&h, "iw-icon").center().y;
+    assert!(
+        (column - tile).abs() <= 2.0,
+        "column centre {column}, tile centre {tile}"
+    );
+}
+
+/// Covers: [UI-S-10-02] Pick window is the accent button once a picker is wired, Pick control stays plain
+#[test]
+fn pick_window_is_the_accent_button() {
+    // Scenario: a picker is wired
+    let h = inspect_at_old_size(&world(vec![ok(1.0)], true));
+    let ink = theme().accent.foreground;
+    assert_eq!(ink_of(&h, "Pick window"), Some(ink));
+    assert_ne!(ink_of(&h, "Pick control"), Some(ink));
+}
+
+/// Covers: [UI-S-10-45] a property of the target is a label beside a read-only box, not one line of text: the box holds the value
+/// and cannot be changed
+#[test]
+fn a_property_row_is_a_label_beside_a_value_box() {
+    // Scenario: Notepad is the target
+    let w = world(vec![ok(1.0)], true);
+    let mut h = inspect_at_old_size(&w);
+    w.system.hub.set_target(Some("1".to_owned()));
+    settle(&mut h);
+    let row = h.get_by(|n| n.author_id() == Some("iw-row-window-title"));
+    let shown = row.accesskit_node().value().unwrap_or_default();
+    // The box holds the value alone, and the name stands apart in front of it
+    assert_eq!(shown, "Notepad");
+    assert!(ink_of(&h, "Window title:").is_some());
+    let name = text_rect(&h, "Window title:").expect("the name is painted").min;
+    assert!(name.x < row.rect().left(), "{name:?} {:?}", row.rect());
 }
 
 // ----------------------------------------------------------------- clipboard
