@@ -678,8 +678,21 @@ impl UiBridge {
                 data: None,
             })],
         )?;
-        self.wait_stable(viewport);
-        Ok(self.locate(viewport, what, &matches)?.1.center())
+        // The scroll shows in a pass after the one that took the request, and that first pass can already say that no
+        // repaint is pending: the tree read right after `wait_stable` is then the one from before the scroll, and a click
+        // on its point lands outside the window. So the tree is read again until the widget is where a click reaches it
+        let start = Instant::now();
+        // Read until the widget is reachable; the bound ends the wait for a widget no scroll can bring into view
+        loop {
+            self.wait_stable(viewport);
+            let centre = self.locate(viewport, what, &matches)?.1.center();
+            // Reachable, or out of time: act on the newest layout, as before
+            if self.is_reachable(viewport, id, centre) || start.elapsed() >= STABLE_WAIT {
+                return Ok(centre);
+            }
+            // The next pass is a moment away
+            std::thread::sleep(Duration::from_millis(1));
+        }
     }
 
     /// Runs a `ui.*` method; `None` when the method is not one of them.

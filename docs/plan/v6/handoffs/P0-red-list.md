@@ -1,6 +1,6 @@
 # P0.1 · Freeze: the red list at `9062779e` (2026-12-17)
 
-- **State:** partial. P0.1 to P0.6 done; P0.7 not started.
+- **State:** partial. P0.1 to P0.6 done; P0.7 in progress (pass 1 red, see P0.7a).
 - **Where:** worktree `$HOME/sharex-v6` (branch `v6/resource`, clean checkout of `9062779e`), `CARGO_TARGET_DIR=$HOME/sharex-v6-target`, macOS 27.3, Apple M1, displays 2560x1440 (main) and 1080x1920. Raw logs: `$HOME/sharex-v6-target/logs/P0.1-*.txt`.
 
 ## Runs
@@ -142,3 +142,30 @@ The other 5 reached the first frame in time (`@0.39s inspect-> 80 nodes`). So `u
 **Edge case checked (silent start, the window is created invisible):** a root pass still happens there (`settle` returned `ok` with 80 nodes in 9 of 10 fixed runs), so the new condition does not hang it. The probe found a second, older problem that this fix does not touch and does not cause: see `flakes.md`, "Open observation".
 
 **NOT VERIFIED:** the fix removes the race for any machine load only by construction (the condition is "first root pass ended"); the original failing `xtask ci` run could not be replayed under the same load. P0.7 runs `cargo xtask ci` again in full.
+
+## P0.7a · pass 1 was red: `ui.clickId` read the layout from before its own scroll (found while closing P0)
+
+Pass 1 of P0.7 (`cargo xtask ci`, HEAD `ee01bb10`): 1093 passed, 2 failed (`layout_parity` only). One of them is a defect of the control bridge, which the green runs of P0.1 and P0.5 had not shown (it fails 15 to 25 % of the runs, with and without the P0.6 change).
+
+**Trace (real app, temporary diagnostics, all reverted):**
+
+| Step | Evidence (verbatim) |
+|---|---|
+| The About entry is on screen at the end, the window is visible, but the `about` window has no tree | `s-main-nav-about bounds=[8.0,515.0,228.0,547.0]` · `about viewport: Err("no tree yet for `about`")` · `window.state: visible: true` |
+| A second click on the same button opens About, every time (3 of 3 failing runs) | `second click -> Ok(())` |
+| `find` (`bridge.rs`) first sees the button below the window (555 high), asks egui to scroll it into view, and reads the tree again after `wait_stable` | `reachable=false rect=[[8.0 597.0] - [228.0 629.0]] pass=54` · `after scroll rect=[[8.0 597.0] - [228.0 629.0]] pass_at_inject_return=57 pass_now=62` (same rectangle: the click point is y = 613, outside the window) |
+| The scroll shows 1 to 3 passes later; there is no long animation | timeline, failing run: `wait_stable returned after 9 ms at pass 64 rect.y0=597` and, next sample, `t=9ms pass=66 rect.y0=515`; passing run: `wait_stable returned after 13 ms at pass 63 rect.y0=515` |
+
+**Root cause:** `wait_stable` returns when the viewport reports a repaint delay above zero. The pass that took the `ScrollIntoView` request can report that, and the pass that shows the scroll comes after it, so the tree read right after is the one from before the scroll, and the click is injected at a point the window no longer has the button on.
+
+**Fix (`crates/control/src/bridge.rs`, `find`):** after the scroll request the tree is read again until the widget is reachable by the click (`is_reachable`), bounded by the module's existing `STABLE_WAIT` (250 ms); past the bound it acts on the newest layout as before.
+
+| Criterion | Command | Result (verbatim) | Verdict |
+|---|---|---|---|
+| RED: the case fails alone on the unfixed code | `cargo test -q --profile e2e -p sharex-desktop --features e2e --test layout_parity ui_p_1_03_a_screenshot_reply_states_its_display_scale -- --test-threads=1 --exact` ×10, ×20, ×10 | `pass=6 fail=4`; `pass=7 fail=3`; interleaved A/B `pass=9 fail=1 / pass=7 fail=3 / pass=8 fail=2 / pass=8 fail=2` | RED (15 to 40 %) |
+| GREEN: the same command ×40 with the fix | same | `pass=40 fail=0` | PASS |
+| red check on the same tree: loop exit forced on the first read (the old behaviour) | same ×30 | `OLD behaviour x30: pass=23 fail=7` | RED as intended; fix restored (`cmp` identical) |
+| new test `clicking_a_button_below_the_fold_scrolls_to_it_and_reaches_it` (`crates/control/tests/channel.rs`, a button 40 rows down a 60-point scroll area) | `cargo test -q -p sx-control --test channel` | `test result: ok. 17 passed`; with `ScrollIntoView` replaced by `Focus`: `left: 0 right: 1` · `FAILED`; restored `17 passed` | PASS. **Honest limit:** this test does not reproduce the race (30 of 30 pass on the unfixed code; the test rig scrolls in the same pass, also with frames paced at 16 ms); it guards the scroll-then-click path, the race itself is shown by the e2e numbers above |
+| fmt, clippy, crate tests | `cargo fmt --all -- --check`, `cargo clippy -q -p sx-control --all-targets -- -D warnings`, `cargo test -q -p sx-control` | no output; `10 passed`, `17 passed` | PASS |
+
+`ui_p_2_01` (the other red of pass 1) is not explained: see `flakes.md`, "P0.7 pass 1". Pass 1 must be run again in full.
