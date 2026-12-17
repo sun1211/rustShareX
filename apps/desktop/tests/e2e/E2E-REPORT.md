@@ -1165,12 +1165,12 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| an http error from the server is shown with its status | | | pass | not run | not run | 2026-12-16 |
-| download shows progress with the button disabled then the refusal reason | | | pass | not run | not run | 2026-12-16 |
-| manage languages lists every pack with its code size and state and the licence | | | pass | not run | not run | 2026-12-16 |
-| remove deletes the pack from the tessdata folder and brings download back | | | pass | not run | not run | 2026-12-16 |
-| the first ocr in a language the engine does not read downloads its pack and a corrupt pack is refused | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | OCR started in Hebrew (`he`): the `heb` pack request reaches the mock host, the reason is "The downloaded Hebrew language pack is corrupted and was discarded." and nothing is kept. Changed 2026-12-13: on macOS Vision reads English with no pack (ADR 0014, D5 `833be03d`), so the English first run no longer fails; the four manager cases now wait for the OCR window's Manage languages button instead of that error. Red check: with every language treated as needing no pack the case failed; with Remove deleting nothing the Remove case failed | pass | not run | not run | 2026-12-16 |
-| the ocr windows switch survives a restart | F-T-01 S-TOOL-10 S-SET-01 | fresh install: Single line is off; turned on it is saved as `DefaultTaskSettings.CaptureSettings.OCROptions.SingleLine` in `ApplicationConfig.json`; a second launch over that file shows it on | pass | pass | not run | 2026-12-16 |
+| an http error from the server is shown with its status | | | pass | not run | not run | 2026-12-17 |
+| download shows progress with the button disabled then the refusal reason | | | pass | not run | not run | 2026-12-17 |
+| manage languages lists every pack with its code size and state and the licence | | | pass | not run | not run | 2026-12-17 |
+| remove deletes the pack from the tessdata folder and brings download back | | | pass | not run | not run | 2026-12-17 |
+| the first ocr in a language the engine does not read downloads its pack and a corrupt pack is refused | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | OCR started in Hebrew (`he`): the `heb` pack request reaches the mock host, the reason is "The downloaded Hebrew language pack is corrupted and was discarded." and nothing is kept. Changed 2026-12-13: on macOS Vision reads English with no pack (ADR 0014, D5 `833be03d`), so the English first run no longer fails; the four manager cases now wait for the OCR window's Manage languages button instead of that error. Red check: with every language treated as needing no pack the case failed; with Remove deleting nothing the Remove case failed | pass | not run | not run | 2026-12-17 |
+| the ocr windows switch survives a restart | F-T-01 S-TOOL-10 S-SET-01 | fresh install: Single line is off; turned on it is saved as `DefaultTaskSettings.CaptureSettings.OCROptions.SingleLine` in `ApplicationConfig.json`; a second launch over that file shows it on | pass | pass | not run | 2026-12-17 |
 
 ## onboarding  (Rust: apps/desktop/tests/e2e/onboarding.rs · card R5-16 · $TS: apps/desktop/e2e/onboarding.test.ts)
 
@@ -1332,16 +1332,16 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a recording without ffmpeg opens the prompt and cancel closes it | S-NEW-06 S-COM-09 | a recording on an app with no FFmpeg on the PATH opens the FFmpeg-missing prompt; Cancel closes it | pass | not run | not run | 2026-12-16 |
-| record on the setup bar starts the recording | S-REC-02 F-REC-21 | Record on the setup bar continues into the recorder bar | pass | not run | not run | 2026-12-16 |
-| the ffmpeg options window lists the devices ffmpeg reports | F-REC-02 S-REC-03 | FR-30: the options window asks for the device list when it opens; its status line counts the camera, the microphone and the loopback device of the fake (3), not the screen | pass | not run | not run | 2026-12-16 |
-| the ffmpeg options window opens | S-REC-03 | the `recording.open_options` job opens the window and it draws its content | pass | not run | not run | 2026-12-16 |
-| the setup bar offers the microphone ffmpeg reports | F-REC-21 S-REC-02 | FR-30: the bar opens, asks for the device list, and its microphone button then names `Test Microphone` | pass | not run | not run | 2026-12-16 |
-| the setup bar opens first and cancel records nothing | S-REC-02 F-REC-21 | with the bar on, the setup bar opens first and nothing records; Cancel closes it and starts nothing | pass | not run | not run | 2026-12-16 |
-| browse in the ffmpeg options window stores the picked program | F-REC-03 S-REC-03 | FR-31: with the custom path on, Browse… asks the (scripted) file dialog; the picked program is in the path box and in `ApplicationConfig.json` | pass | not run | not run | 2026-12-16 |
-| the ffmpeg options window shows the saved options and reset keeps the path and sources | F-REC-03 S-REC-03 | FR-31: the window opens on the saved custom path; Reset asks first, then the file has the default codec, the saved path and audio source, all under the file's own keys (no `cliPath`) | pass | not run | not run | 2026-12-16 |
-| the video tab shows the panel of the saved codec | F-REC-03 S-REC-03 | FR-31 (`$TS` cov-c-ffmpeg-options, NVIDIA panel): a saved `h264_nvenc` shows the NVENC panel and not the x264 one | pass | not run | not run | 2026-12-16 |
-| the device list uses the custom ffmpeg path of the settings | | | pass | not run | not run | 2026-12-16 |
+| a recording without ffmpeg opens the prompt and cancel closes it | S-NEW-06 S-COM-09 | a recording on an app with no FFmpeg on the PATH opens the FFmpeg-missing prompt; Cancel closes it | pass | not run | not run | 2026-12-17 |
+| record on the setup bar starts the recording | S-REC-02 F-REC-21 | Record on the setup bar continues into the recorder bar | pass | not run | not run | 2026-12-17 |
+| the ffmpeg options window lists the devices ffmpeg reports | F-REC-02 S-REC-03 | FR-30: the options window asks for the device list when it opens; its status line counts the camera, the microphone and the loopback device of the fake (3), not the screen | pass | not run | not run | 2026-12-17 |
+| the ffmpeg options window opens | S-REC-03 | the `recording.open_options` job opens the window and it draws its content | pass | not run | not run | 2026-12-17 |
+| the setup bar offers the microphone ffmpeg reports | F-REC-21 S-REC-02 | FR-30: the bar opens, asks for the device list, and its microphone button then names `Test Microphone` | pass | not run | not run | 2026-12-17 |
+| the setup bar opens first and cancel records nothing | S-REC-02 F-REC-21 | with the bar on, the setup bar opens first and nothing records; Cancel closes it and starts nothing | pass | not run | not run | 2026-12-17 |
+| browse in the ffmpeg options window stores the picked program | F-REC-03 S-REC-03 | FR-31: with the custom path on, Browse… asks the (scripted) file dialog; the picked program is in the path box and in `ApplicationConfig.json` | pass | not run | not run | 2026-12-17 |
+| the ffmpeg options window shows the saved options and reset keeps the path and sources | F-REC-03 S-REC-03 | FR-31: the window opens on the saved custom path; Reset asks first, then the file has the default codec, the saved path and audio source, all under the file's own keys (no `cliPath`) | pass | not run | not run | 2026-12-17 |
+| the video tab shows the panel of the saved codec | F-REC-03 S-REC-03 | FR-31 (`$TS` cov-c-ffmpeg-options, NVIDIA panel): a saved `h264_nvenc` shows the NVENC panel and not the x264 one | pass | not run | not run | 2026-12-17 |
+| the device list uses the custom ffmpeg path of the settings | | | pass | not run | not run | 2026-12-17 |
 
 ## recording-options  (Rust: apps/desktop/tests/e2e/recording_options.rs · card R8-09 · $TS: apps/desktop/e2e/recording-options.test.ts)
 
@@ -2155,16 +2155,16 @@ One app per job (see the file's header). "Ignored" rows have no Rust test: the j
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the tray row opens the settings window on the general page | S-SET-01 | window opens on General | pass | not run | not run | 2026-12-16 |
-| a checkbox change is saved to the application config | S-SET-01 | ApplicationConfig.json holds the new value | pass | not run | not run | 2026-12-16 |
-| the export button opens the backup dialog and close closes it | S-NEW-03 | dialog viewport opens and closes | pass | not run | not run | 2026-12-16 |
-| the import existing button opens the wizard | S-NEW-03 | wizard viewport opens | pass | not run | not run | 2026-12-16 |
-| the integration page lists the os integrations | F-SET-14, UI-F-9-01 | macOS: the switches of Start ShareX, Chrome and Firefox and a store button on the two browser rows, none of the Windows rows; other systems: the platform's five toggles | pass | not run | not run | 2026-12-16 |
-| the thumbnail size editor is shown and its value is saved | F-SET-14 | boxes and Reset shown, object saved | pass | not run | not run | 2026-12-16 |
-| a clipboard format is added with a variable and removed | F-SET-14 | row saved as `$url`, then removed | pass | not run | not run | 2026-12-16 |
+| the tray row opens the settings window on the general page | S-SET-01 | window opens on General | pass | not run | not run | 2026-12-17 |
+| a checkbox change is saved to the application config | S-SET-01 | ApplicationConfig.json holds the new value | pass | not run | not run | 2026-12-17 |
+| the export button opens the backup dialog and close closes it | S-NEW-03 | dialog viewport opens and closes | pass | not run | not run | 2026-12-17 |
+| the import existing button opens the wizard | S-NEW-03 | wizard viewport opens | pass | not run | not run | 2026-12-17 |
+| the integration page lists the os integrations | F-SET-14, UI-F-9-01 | macOS: the switches of Start ShareX, Chrome and Firefox and a store button on the two browser rows, none of the Windows rows; other systems: the platform's five toggles | pass | not run | not run | 2026-12-17 |
+| the thumbnail size editor is shown and its value is saved | F-SET-14 | boxes and Reset shown, object saved | pass | not run | not run | 2026-12-17 |
+| a clipboard format is added with a variable and removed | F-SET-14 | row saved as `$url`, then removed | pass | not run | not run | 2026-12-17 |
 | restart now relaunches (app_lifecycle) | S-SET-01 | quit with relaunch request | pass | not run | not run | 2026-11-27 |
-| the edit quick task menu button opens the quick task editor | F-APP-19 | the General page button opens the quick task editor window | pass | not run | not run | 2026-12-16 |
-| the image print settings button opens the print options window | F-APP-19 | the Print page button opens the print options window (no image) | pass | not run | not run | 2026-12-16 |
+| the edit quick task menu button opens the quick task editor | F-APP-19 | the General page button opens the quick task editor window | pass | not run | not run | 2026-12-17 |
+| the image print settings button opens the print options window | F-APP-19 | the Print page button opens the print options window (no image) | pass | not run | not run | 2026-12-17 |
 
 Flake root cause: debounced saves are kernel timers fired once per frame; an idle shell requested no repaint for the
 next timer deadline, so a save waited for some other event. Fixed in `Shell::schedule_repaint`; 4 consecutive green runs.
@@ -2197,11 +2197,11 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the first OCR in a language the engine does not read downloads its pack and a corrupt pack is refused | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | Hebrew (not read by Vision, ADR 0014): the `heb` pack request reaches the mock host; the checksum failure reason is shown and nothing is kept | pass | not run | not run | 2026-12-13 |
-| Manage languages lists every pack with its code, size and state, and the licence | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | 27 rows, Installed/Not installed, Download or Remove, sizes, licence text | pass | not run | not run | 2026-12-13 |
-| Download shows progress with the button disabled, then the refusal reason | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | "Downloading…" with the button disabled, then the row's refusal and the button back | pass | not run | not run | 2026-12-13 |
-| an HTTP error from the server is shown with its status | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | 503 shows "could not be downloaded (HTTP 503)" | pass | not run | not run | 2026-12-13 |
-| Remove deletes the pack from the Tessdata folder and brings Download back | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | the file is gone and Download returns | pass | not run | not run | 2026-12-13 |
+| the first OCR in a language the engine does not read downloads its pack and a corrupt pack is refused | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | Hebrew (not read by Vision, ADR 0014): the `heb` pack request reaches the mock host; the checksum failure reason is shown and nothing is kept | pass | not run | not run | 2026-12-17 |
+| Manage languages lists every pack with its code, size and state, and the licence | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | 27 rows, Installed/Not installed, Download or Remove, sizes, licence text | pass | not run | not run | 2026-12-17 |
+| Download shows progress with the button disabled, then the refusal reason | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | "Downloading…" with the button disabled, then the row's refusal and the button back | pass | not run | not run | 2026-12-17 |
+| an HTTP error from the server is shown with its status | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | 503 shows "could not be downloaded (HTTP 503)" | pass | not run | not run | 2026-12-17 |
+| Remove deletes the pack from the Tessdata folder and brings Download back | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | the file is gone and Download returns | pass | not run | not run | 2026-12-17 |
 
 ## tools-image-windows  (Rust: apps/desktop/tests/e2e/tools_image_windows.rs · card R9-02 · $TS: apps/desktop/e2e/tools-background-remover.test.ts)
 
@@ -2353,10 +2353,10 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a scripted feed opens the update window with its version | S-COM-08, UI-F-3-01 | `SHAREX_E2E_FAKE_UPDATE={"latestVersion":"77.1.0"}` then `update.check`: the `update-message` window shows 77.1.0 | pass | not run | not run | 2026-12-16 |
-| without the switch a check opens no update window | S-COM-08, UI-F-3-02 | a build with no feed repository: `update.check` opens no window | pass | not run | not run | 2026-12-16 |
-| moving the clock without the switch is an explicit error | UI-F-3-07 | without `SHAREX_E2E_FAKE_CLOCK` the call `platform.fake.clock.advance` answers `unsupported…` | pass | not run | not run | 2026-12-16 |
-| the manual clock brings the first automatic check only when moved | UI-F-3-06 | `SHAREX_E2E_FAKE_CLOCK=1`: no update window after 3 s of real time or 59 s of manual time; at 60 s it opens with the scripted version | pass | not run | not run | 2026-12-16 |
+| a scripted feed opens the update window with its version | S-COM-08, UI-F-3-01 | `SHAREX_E2E_FAKE_UPDATE={"latestVersion":"77.1.0"}` then `update.check`: the `update-message` window shows 77.1.0 | pass | not run | not run | 2026-12-17 |
+| without the switch a check opens no update window | S-COM-08, UI-F-3-02 | a build with no feed repository: `update.check` opens no window | pass | not run | not run | 2026-12-17 |
+| moving the clock without the switch is an explicit error | UI-F-3-07 | without `SHAREX_E2E_FAKE_CLOCK` the call `platform.fake.clock.advance` answers `unsupported…` | pass | not run | not run | 2026-12-17 |
+| the manual clock brings the first automatic check only when moved | UI-F-3-06 | `SHAREX_E2E_FAKE_CLOCK=1`: no update window after 3 s of real time or 59 s of manual time; at 60 s it opens with the scripted version | pass | not run | not run | 2026-12-17 |
 
 ## integration-page  (Rust: apps/desktop/tests/e2e/integration_page.rs · plan v6 ui-parity F-9 · $TS: packages/ui-dom/src/settings/application/integrations-editor.tsx; runs on macOS with its own `HOME` so the manifest goes to a test folder)
 

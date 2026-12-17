@@ -1668,6 +1668,51 @@ Green after the fixes: `editor_operations` 2/2, `editor_tool_matrix` 11/11 (1 ig
 
 **Real-app runs** (green, `logs/S-10-crates.txt`): `tools_data_windows` 9, `tools_image_windows` 7, `tools_image_batch_windows` 10, `video_tools` 8, `tools_system_windows` 6, `tools_screen_windows` 8. Unit and UI tests: tools-data 90, tools-video 101, tools-image 84, tools-screen 128, ui-kit 259, all 0 failed. `cargo xtask comments` ok, `ui-rule` ok (one finding in `screen_render.rs:180` from S-07 fixed on the way), clippy `-D warnings` clean for the workspace.
 
+## S-11 · Permissions, import wizard and report, OCR languages, update, downloader (6 screens)
+
+**Result: NOT DONE.** The plan's "Done when" is the 6 ids `ok`. Measured (`logs/S-11-parity.txt`, both themes unless said):
+
+| Id | Verdict | Why it is not `ok` |
+|---|---|---|
+| `s-new-01` permissions | `ok` | |
+| `s-new-09` OCR languages | `ok` | |
+| `s-com-08` update | dark `ok`, light differs | boundary length 89 % (the rule is 90 %). The old picture is a portable build ("Would you like to download it?"); the Rust app is the installer build ("... download and install it?"), a longer line, and the versions are masked digits in the old picture. Size was wrong (400 x 240, now 400 x 300) |
+| `s-new-03` import wizard | size ok, differs | the rows match (10 of 10); the only differing boundaries are the old window's **horizontal scroll bar** (its body is a fixed 680 px in a 560 px card). Not replicated: owner decision |
+| `s-new-04` import report | size ok, differs | F-6 (earlier): same sections and lines; Rust shows the whole source path where the old one shows `.../ShareX`, and the card colour and spacing differ. Not changed in this stage |
+| `s-com-09` downloader | **NOT VERIFIED in the real app** | the Rust window needs a download held by the mock host to be reached and its state differs from the old fixture (file `zip`, *Waiting...*); no opener written. The layout is tested against the old picture (UI-S-11-05 below) |
+
+**Changed, by screen** (each its own commit, `Refs: UI-S-11`):
+
+- `s-new-01` (`0800773c`): the permissions window is the old one: 20 px of padding, the title (18 px, 600, tracked -0.01 em) and subtitle, one framed list whose rows touch (accent glyph, name over reason, grey status pill, small *Open System Settings*) and a footer band with *Skip* and the primary *Continue* on the bottom edge. The shared checklist rows get a third look (`RowLook::Plain`) beside the card and list looks; the Checklist page is unchanged (re-measured). The subtitle now reads "Settings → Checklist." as `$TS` does. `layout_parity` got openers for `s-new-01` and `s-new-09`.
+- `s-new-09` (`0ff41ac9`): one white card holding the table: a fixed header of 11 px capitals, rows 43 px high (language, code, size right-aligned, status on one line, accent *Download* or *Remove*), cells that never wrap, the intro above and the licence below.
+- `s-com-08` (`6b16db65`): the old dialog (44 px tile and title, version list in two columns, question, centred link, footer band *No* | accent *Yes*); the default window height is the `$TS` one, 300.
+- `s-com-09` (`a440ca38`): the dialog window with the download tile, the title over its subtitle, the file and status list, the bar and the progress line, and a footer with *Cancel*; the window fills the viewport.
+- `s-new-03` (`08312576`): the wizard is the dialog window on the card colour: three step pills (the current one accent, the others outlined, new kit `badge_accent` / `badge_outline`), the body of the step without a heading, the items with the old names, the footer band *Back* | accent *Next* / *Import* | *Cancel*.
+- **A regression of mine found on the way** (`064f9991`): since S-09 the dialog windows' body shows a classic scroll bar when it overflows; the parser select (`s-dest-06`, `ok` at S-01) added a 6 px gap under every column and so overflowed by 6 px, and showed a bar in the real app. Found because `cargo test -p sx-shell` was red in two tests (`the_parser_select_has_the_head_and_the_columns_of_the_old_app`, `the_email_window_stacks_labelled_fields_as_the_old_app_does`) that I had not run since S-09 (bisected: green at `4e8ed6ec`, red at `9a7d2cdd`). Fixed in the product; the 16 S-01 dialog ids were measured again (`logs/S-11-s01-recheck.txt`): `s-dest-06` `ok` both themes again; `s-com-04` now `ok` both themes (was 89.9 % dark); the others as recorded in S-01.
+
+**Tests changed to match the spec or the harness (owner may veto any):**
+
+1. `permissions/tests/ui_onboarding.rs`: the expected subtitle uses the arrow of `$TS` (`onboarding.tsx:36`): "Settings → Checklist." (the Rust catalogue had ">").
+2. `update/tests/ui.rs`: the window constant 400 x 240 -> 400 x 300 (`$TS` default, `video-tools-windows.ts:41`; D1) and the harness window is 16 px larger than the window (its 8 px margin); the fit test is renamed `..._fit_the_400_by_300_window...`. Expectations unchanged.
+3. `crates/shell/tests/prompt_anatomy.rs`, the email window: the embedded window is asked 620 x 520 instead of 620 x 480 (its own title bar made its content shorter, so the body's bar showed there; the real window has none, picture `s-dest-03`). Expectations unchanged.
+4. `settings` `set-import-sxb`, `set-import-item-workflows`, `-destinations`: texts now those of `$TS` ("Import a .sxb backup…", "Workflows and hotkeys", "Destinations and accounts"); no test read them.
+5. `E2E-REPORT.md`: rows for `layout_parity` `s new 01` and `s new 09` added; last-run dates of `update-feed`, `ocr-packs`, `recording-setup` and `settings-window` set to 2026-12-17 (their suites ran green below).
+
+**Open, for the owner:**
+
+- The wizard's horizontal scroll bar (above): copy it or not?
+- `s-com-08`: the old picture is a portable build; no switch makes the e2e app portable. Which build should the picture show?
+- The packs table's header is fixed (the old one is sticky inside the scrolling area, so its bar also covers the header's height): the Rust bar starts under the header.
+- Kit: `empty_block_hinted` still lacks its bottom 32 px (S-10).
+- **A flaky test**: `ocr_ui::select_region_recognizes_again_and_cancel_changes_nothing` failed once in about eight full runs of its crate and 0 times in 65 stress runs (alone 40, whole file 25); `render.rs` and `model.rs` were untouched; it waits for a recognition thread. Not fixed.
+- **NOT VERIFIED (no old picture or no opener):** `s-com-09` in the real app; the wizard's steps 1 and 3; the update window with a progress bar and with the pre-release marker; the onboarding restart banner; the packs window while a download runs and after a failure; `s-new-04` after this stage.
+
+**Tests failing first** (this stage): `s-new-01` `UI-S-11-01`: `[[468.2 67.0] - [636.0 101.0]] [[468.2 134.0] - [636.0 168.0]]` (buttons 67 px apart, old 59); `s-new-09` `UI-S-11-03`: `the header is in capitals`; `s-com-08` `UI-S-11-04`: `No nodes found matching the query` (no tile node); `s-com-09` `UI-S-11-05`: `No nodes found matching the query`; `s-new-03` `UI-S-11-02`: `No nodes found matching the query` (no step pills); kit `UI-S-11-06`: unresolved imports `badge_accent`, `badge_outline`; two shell tests red from S-09 (above) went green with the fix without a change of expectation.
+
+**Break-it checks** (`logs/S-11-breakit.txt`; one change, run the named test, restore, `diff -q` silent; all 4 red): *Import* as a plain button -> `the_wizard_is_the_old_dialog_with_step_pills_and_a_footer_band`; *Download* as a plain button -> `the_pack_manager_is_the_old_table`; the margin above the version list removed -> `the_update_window_is_the_old_dialog` (**which first stayed green: the test did not pin the first row's position; I added that assertion** (`current.top()` 93 px) and repeated the check); the footer not pushed to the bottom -> `onboarding_is_the_old_window`.
+
+**Real-app runs** (green): `update_feed` 4, `ocr_packs` 6, `recording_setup` 10, `settings_window` 9; `import_wizard` and the onboarding suites contain no runnable cases (they wait for native dialogs and the start-up wiring, R5-13 / R5-15). Unit and UI tests: permissions 36, tools-data 91, update 57, recording 139, settings 129, shell 139, ui-kit 260, all 0 failed (the one OCR flake above excepted). `cargo xtask comments` and `ui-rule` ok, clippy `-D warnings` clean for the touched crates.
+
 ## Final runs of this stretch (after K-1..K-6, S-01)
 
 **E2E, `cargo xtask e2e --suite layout_parity`** (`logs/final-e2e-layout-parity-01.txt`): `105 passed; 1 failed` in 602 s. The failure was mine: `every_opened_id_is_an_electron_state` said

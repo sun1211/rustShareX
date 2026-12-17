@@ -1,0 +1,12 @@
+command: cargo test --profile e2e -p sharex-desktop --features e2e --test layout_parity -- s_new_01 s_new_03 s_new_04 s_new_09 s_com_08 ; cargo xtask parity --ids ...
+s-com-08 {'dark': 'ok', 'light': 'size ok / layout differs'}
+     light boundary length: 89 % of Electron's is in Rust, 94 % of Rust's is in Electron (each must be at least 90 %)
+s-new-01 {'dark': 'ok', 'light': 'ok'}
+s-new-03 {'dark': 'size ok / layout differs', 'light': 'size ok / layout differs'}
+     dark horizontal boundary y=389 (x 1-559) in Electron; nearest in Rust: y=405 (off by 16)
+     light horizontal boundary y=389 (x 1-559) in Electron; nearest in Rust: y=405 (off by 16)
+s-new-04 {'dark': 'size ok / layout differs', 'light': 'size ok / layout differs'}
+     dark the pictures split into a different number of columns (2 vs 1 full-height boundaries)
+     light the pictures split into a different number of columns (2 vs 1 full-height boundaries)
+s-new-09 {'dark': 'ok', 'light': 'ok'}
+s-com-09: no Rust picture (opener not written: needs a download held by the mock host); old picture compared by test UI-S-11-05

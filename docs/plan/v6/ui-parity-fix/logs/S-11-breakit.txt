@@ -1,0 +1,20 @@
+=== BREAK: Download is a plain button
+changed: >         false => ButtonVariant::Default, 
+test the_pack_manager_is_the_old_table ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.04s
+restored features/domain/tools-data/src/ocr/ui/packs_render.rs (diff -q silent)
+=== BREAK: footer not on the bottom edge
+changed: >     ui.add_space(0.0); 
+test onboarding_is_the_old_window ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.02s
+restored features/core/permissions/src/ui/onboarding.rs (diff -q silent)
+=== BREAK: Import is a plain button
+changed: >         (form.items.contains(&true), false), 
+test the_wizard_is_the_old_dialog_with_step_pills_and_a_footer_band ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.03s
+restored features/core/settings/src/ui/wizard.rs (diff -q silent)
+=== BREAK: no margin above the version list (removes a line)
+changed: 
+test the_update_window_is_the_old_dialog ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.02s
+restored features/domain/update/src/ui/render.rs (diff -q silent)

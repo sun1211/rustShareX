@@ -605,6 +605,8 @@ fn the_update_window_is_the_old_dialog() {
     // The versions start 194 px after the labels (180 + 14), the rows are 24 px apart
     let (current, latest) = (painted(&h, "1.0.0"), painted(&h, "1.1.0"));
     assert!((current.left() - (8.0 + 214.0)).abs() <= 3.0, "{current:?}");
+    // The first row starts 93 px down: the head (68), the body's 12 px and the list's 13 px of margin
+    assert!((current.top() - (8.0 + 93.0)).abs() <= 3.0, "{current:?}");
     assert!(
         (latest.top() - current.top() - 24.0).abs() <= 1.5,
         "{current:?} {latest:?}"
