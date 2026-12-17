@@ -182,6 +182,26 @@ fn the_form_is_drawn_inside_the_card_between_the_title_and_the_toggle() {
     );
 }
 
+/// Covers: [UI-S-10-54][S-TOOL-25] the tip under the button wraps inside the window's 20 px of padding (old picture: two lines, the
+/// second one starting with "→ Screen recorder.") instead of running out of the window on one line
+#[test]
+fn the_tip_wraps_inside_the_window() {
+    // Scenario: the window as the old one opens, 620 x 820 (the harness keeps 8 px at every side)
+    let mut h = window(&host(true));
+    h.set_size(vec2(636.0, 836.0));
+    // A few frames settle the new size
+    for _ in 0..4 {
+        h.step();
+    }
+    let tip = h.get_by(|n| n.author_id() == Some("mh-tip")).rect();
+    // The text ends before the right padding (x 600 in the window) and is more than one 16 px line high
+    assert!(
+        tip.right() <= 8.0 + 600.0 + 1.0,
+        "the tip runs out of the window: {tip:?}"
+    );
+    assert!(tip.height() >= 28.0, "the tip is one line high: {tip:?}");
+}
+
 /// Covers: [F-APP-12][S-TOOL-25] clicking the toggle reports the action
 #[test]
 fn clicking_the_toggle_reports_it() {

@@ -5,7 +5,7 @@
 
 use super::highlighter_model::{HighlighterAction, HighlighterView, ToggleKind, css_to_rgba};
 use super::widgets::{Look, render_card_heading, render_error, render_glyph_button, render_text};
-use egui::{Color32, Margin, Pos2, Rect, RichText, Sense, Stroke, Ui, pos2};
+use egui::{Align, Color32, Layout, Margin, Pos2, Rect, RichText, Sense, Stroke, Ui, Vec2, pos2};
 use sx_tools_data::mouse_highlighter::DrawCommand;
 use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
@@ -85,20 +85,50 @@ fn render_form_card(ui: &mut Ui, look: &Look<'_>, view: &HighlighterView, form: 
     });
 }
 
-/// The tip under the button: an info glyph and the sentence, in the secondary colour.
+/// The size of the tip's glyph (`<Icon size={16}>`) and its line (`.hint`: 12 px on a 16 px line).
+const TIP_GLYPH: f32 = 16.0;
+const TIP_LINE: f32 = 16.0;
+
+/// The tip's words: 12 px on a 16 px line in the secondary colour.
+fn get_tip_words(look: &Look<'_>, text: &str) -> RichText {
+    RichText::new(text)
+        .size(12.0)
+        .line_height(Some(TIP_LINE))
+        .color(look.theme.palette().text_secondary)
+}
+
+/// How high the tip's text is when it wraps in `width`: one line or two.
+fn measure_tip(ui: &Ui, look: &Look<'_>, text: &str, width: f32) -> f32 {
+    let words = egui::WidgetText::from(get_tip_words(look, text));
+    words
+        .into_galley(ui, Some(egui::TextWrapMode::Wrap), width, egui::TextStyle::Body)
+        .size()
+        .y
+}
+
+/// The sentence of the tip, wrapping in the room the glyph leaves.
+fn render_tip_text(ui: &mut Ui, look: &Look<'_>, text: &str) {
+    let label = ui.add(egui::Label::new(get_tip_words(look, text)).wrap());
+    a11y::annotate(ui.ctx(), &label, "mh-tip");
+    a11y::set_label(ui.ctx(), &label, text);
+}
+
+/// The tip under the button: an info glyph and the sentence, in the secondary colour, the glyph on the middle line of the text.
 fn render_tip(ui: &mut Ui, look: &Look<'_>) {
     let text = look.i18n.tr("mh-tip");
-    ui.horizontal_top(|ui| {
+    // The row is as high as the sentence is once wrapped in what the glyph and the gap before it leave
+    let room = (ui.available_width() - TIP_GLYPH - TIP_GAP).max(0.0);
+    let height = measure_tip(ui, look, &text, room).max(TIP_GLYPH);
+    let size = Vec2::new(ui.available_width(), height);
+    ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
         // The glyph first, then the sentence wrapping beside it
         ui.spacing_mut().item_spacing.x = TIP_GAP;
-        ui.add(Icon::Info.image(16.0).tint(look.theme.palette().text_secondary));
-        let label = ui.label(
-            RichText::new(&text)
-                .size(12.0)
-                .color(look.theme.palette().text_secondary),
+        ui.add(
+            Icon::Info
+                .image(TIP_GLYPH)
+                .tint(look.theme.palette().text_secondary),
         );
-        a11y::annotate(ui.ctx(), &label, "mh-tip");
-        a11y::set_label(ui.ctx(), &label, &text);
+        render_tip_text(ui, look, &text);
     });
 }
 
