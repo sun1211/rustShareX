@@ -37,3 +37,23 @@ displays=1
 ```
 
 `system_profiler SPDisplaysDataType` lists only `DELL P2319H, Resolution: 1080 x 1920, Main Display: Yes, Online: Yes`; `NSScreen.screens` has one screen, `frame=(0, 0, 1080, 1920)`; a `caffeinate -u` wake and a 20 s wait did not bring the other display back. The plan's card P0 says "Fit: local-mac with the primary display at least 1300 px wide (2560 here)", and the 12 display-width cases of P0.1 failed on exactly this 1080 px display. A pass started now would be red for that reason alone, and no value, test or baseline may be edited for it (EC2, EC7). **Pass 1b is not started; the owner must reconnect (or wake) the 2560 x 1440 display.**
+
+## P0.7 pass 1c (HEAD `611ab621`, both displays on): `cargo xtask ci` red in one platform test, not in e2e
+
+`ci` ran its 141 e2e suites first and they were all green (`layout_parity: 155 passed; 0 failed` in 1022 s, so both cases of pass 1 passed). Its last step, `cargo test --workspace`, stopped at one case (`passed=5166 failed=1 ignored=15 targets=615`, 22:01 to 23:13):
+
+```
+test a_file_written_again_later_is_reported_as_changed_not_created_again ... FAILED
+crates/platform/tests/native_watcher.rs:93:9:
+assertion `left == right` failed: shot0.png: every file's kinds: {"shot0.png": [Created], "shot1.png": [Created, Changed], ... "shot7.png": [Created, Changed]}
+  left: Some([Created])
+ right: Some([Created, Changed])
+```
+
+Only the first of the 8 files lacked its `Changed` (the append at +350 ms was never reported); the other 7 were right. Nothing in `crates/platform` was touched since the run in which it passed (P0.2: workspace 5264 passed, 0 failed; pass 1: the same step green).
+
+| Case | In `ci` | Alone ×10 (same build) | Verdict |
+|---|---|---|---|
+| `native_watcher::a_file_written_again_later_is_reported_as_changed_not_created_again` | red once (above) | `cargo test -p sx-platform --features native-shell --test native_watcher`: **10 of 10 ok** (5.67 to 5.78 s); the same with ten `yes` CPU burners running: **10 of 10 ok** | **Flake, cause not found.** The test asserts that the OS (FSEvents) delivers a later write 350 ms after the creation; one lost or merged OS event shows as a missing `Changed`. CPU load does not reproduce it. No test, wait or limit was touched. |
+
+The pass is re-run under a new label (1d) on the commit that records this note.
