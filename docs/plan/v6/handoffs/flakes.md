@@ -57,3 +57,19 @@ Only the first of the 8 files lacked its `Changed` (the append at +350 ms was ne
 | `native_watcher::a_file_written_again_later_is_reported_as_changed_not_created_again` | red once (above) | `cargo test -p sx-platform --features native-shell --test native_watcher`: **10 of 10 ok** (5.67 to 5.78 s); the same with ten `yes` CPU burners running: **10 of 10 ok** | **Flake, cause not found.** The test asserts that the OS (FSEvents) delivers a later write 350 ms after the creation; one lost or merged OS event shows as a missing `Changed`. CPU load does not reproduce it. No test, wait or limit was touched. |
 
 The pass is re-run under a new label (1d) on the commit that records this note.
+
+## Environment event 2026-12-18, P0.7 pass 1d (HEAD `b33eb1b3`): the Mac was in use, 11 window cases failed
+
+`ci` stopped after its e2e step (`passed=1084 failed=11 ignored=7 targets=144`, 23:17 to 00:13); `cargo test --workspace` never ran. All 11 failures are "the window is not on screen", in 5 of 141 suites, each suite otherwise green:
+
+| Suite | Failed cases | Message |
+|---|---|---|
+| `app_lifecycle` | 6 of 46 (`main_window_*`) | `app_lifecycle.rs:1698: no on-screen ShareX window in "ShareX|830|360|900|752|0\ndialog|…|0\ntoast|…|0"` (the last field, `kCGWindowIsOnscreen`, is `0` for every window of the app) |
+| `capture_overlay` | 2 of 32 | `not found: window "region-overlay-2" at [0.0, 30.0, 400.0, 300.0]` |
+| `cov_d_toast_viewer` | 1 of 3 | `cov_d_toast_viewer.rs:214` |
+| `editor_start_and_dialogs` | 1 of 21 | `crates/e2e-client/src/editor.rs:397` |
+| `history_windows` | 1 of 7 | `history_windows.rs:180` |
+
+Evidence for the cause (read at 00:13, right after the run): `HIDIdleTime` was 0.21 s and then 0.09 s (someone is typing or moving the mouse), the frontmost app was Google Chrome, and the window list showed Chrome at `[1484,52 1066x1320]`, Terminal at `[1941,866 597x507]` and three Finder windows on the primary display. It is the same signature as the first P0.5 event above (140 of 155 `layout_parity` cases, `not found: window`). The rule recorded there stands: the Mac must not be used while a window suite runs. **Not proven for each of the 11 cases**; the proof is that the same 5 suites pass in a pass run on an idle Mac. No test, wait or limit was touched.
+
+Pass 1e starts only when the Mac has had no keyboard or mouse input for 10 minutes (`HIDIdleTime` gate in `p07_pass.zsh`, a script outside the repo).
