@@ -53,6 +53,7 @@ vp-pause = مکث
 vp-play-label = پخش
 vp-prev = فریم قبلی
 vp-unmute = فعال کردن صدا
+vp-video = ویدئو
 vp-volume = میزان صدای پخش
 vt-cancel = انصراف
 vt-end = پایان

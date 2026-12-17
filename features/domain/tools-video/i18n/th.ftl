@@ -53,6 +53,7 @@ vp-pause = หยุดชั่วคราว
 vp-play-label = เล่น
 vp-prev = เฟรมก่อนหน้า
 vp-unmute = เปิดเสียง
+vp-video = วิดีโอ
 vp-volume = ระดับเสียงการเล่น
 vt-cancel = ยกเลิก
 vt-end = สิ้นสุด

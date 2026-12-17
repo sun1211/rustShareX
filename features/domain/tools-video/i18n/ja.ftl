@@ -53,6 +53,7 @@ vp-pause = 一時停止
 vp-play-label = 再生
 vp-prev = 前のフレーム
 vp-unmute = ミュート解除
+vp-video = 映像
 vp-volume = 再生音量
 vt-cancel = キャンセル
 vt-end = 終点のみ

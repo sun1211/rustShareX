@@ -142,6 +142,7 @@ vt-status-saved = Saved: { $path }
 vt-status-cancelled = Cancelled.
 vt-status-noffmpeg = FFmpeg is unavailable.
 vp-empty = Open or drop a video to begin
+vp-video = Video
 vp-loading = Loading video...
 vp-open = Open video…
 vp-prev = Previous frame

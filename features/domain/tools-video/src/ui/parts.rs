@@ -38,6 +38,8 @@ pub struct How {
     pub small: bool,
     /// Whether it reacts.
     pub enabled: bool,
+    /// Whether it shows its on state (a toggle that is on).
+    pub active: bool,
 }
 
 impl How {
@@ -47,6 +49,7 @@ impl How {
             variant: ButtonVariant::Default,
             small: false,
             enabled,
+            active: false,
         }
     }
 
@@ -56,7 +59,33 @@ impl How {
             variant: ButtonVariant::Default,
             small: true,
             enabled,
+            active: false,
         }
+    }
+
+    /// A small button without fill or border until hovered (`.btn.ghost.sm`).
+    pub const fn ghost(enabled: bool) -> Self {
+        Self {
+            variant: ButtonVariant::Ghost,
+            small: true,
+            enabled,
+            active: false,
+        }
+    }
+
+    /// The accent small button (`.btn.primary.sm`).
+    pub const fn accent_small(enabled: bool) -> Self {
+        Self {
+            variant: ButtonVariant::Primary,
+            small: true,
+            enabled,
+            active: false,
+        }
+    }
+
+    /// The same button showing its on state.
+    pub const fn on(self, active: bool) -> Self {
+        Self { active, ..self }
     }
 
     /// The accent button (`.btn.primary`).
@@ -65,6 +94,7 @@ impl How {
             variant: ButtonVariant::Primary,
             small: false,
             enabled,
+            active: false,
         }
     }
 }
@@ -86,7 +116,7 @@ fn get_spec<'a>(id: &'a str, label: &'a str, icon: Option<Icon>, how: How) -> Bu
         icon,
         hint: None,
         variant: how.variant,
-        active: false,
+        active: how.active,
         enabled: how.enabled,
         height: get_height(how),
     }
@@ -119,7 +149,7 @@ pub fn render_icon_push(ui: &mut Ui, look: &Look<'_>, (id, key): (&str, &str), i
         label: &label,
         shortcut: None,
         variant: how.variant,
-        active: false,
+        active: how.active,
         enabled: how.enabled,
     };
     icon_button_sized(ui, look.theme, &spec, get_height(how)).clicked()

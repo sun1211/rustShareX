@@ -53,6 +53,7 @@ vp-pause = रोकें
 vp-play-label = चलाएँ
 vp-prev = पिछला फ़्रेम
 vp-unmute = आवाज़ चालू करें
+vp-video = वीडियो
 vp-volume = प्लेबैक की आवाज़
 vt-cancel = रद्द करें
 vt-end = अंत

@@ -53,6 +53,7 @@ vp-pause = 일시 중지
 vp-play-label = 재생
 vp-prev = 이전 프레임
 vp-unmute = 음소거 해제
+vp-video = 비디오
 vp-volume = 재생 볼륨
 vt-cancel = 취소
 vt-end = 끝

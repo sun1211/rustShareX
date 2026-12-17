@@ -252,3 +252,127 @@ fn a_dropped_file_opens_like_open_file_and_the_first_of_several_plays() {
         vec!["/v/dropped.mkv".to_owned(), "/v/other.mp4".to_owned()]
     );
 }
+
+/// The window as the old one opens: 960 x 600 (the harness keeps 8 px at every side).
+fn at_old_size(state: PlayerState) -> Harness<'static, Rig> {
+    // The window opens at the standard size
+    let mut h = window(state);
+    h.set_size(egui::vec2(976.0, 616.0));
+    h.step();
+    h.step();
+    h
+}
+
+fn rect<S>(h: &Harness<'_, S>, id: &str) -> egui::Rect {
+    h.get_by(|n| n.author_id() == Some(id)).rect()
+}
+
+/// Covers: [UI-S-10-01] the player is a black stage with the invitation in its middle and, over its foot, one pill bar with Open,
+/// Previous frame, Play, Next frame, the time, the seek bar, Mute, the volume bar and Fullscreen in a row (s-tool-17)
+#[test]
+fn player_shows_the_old_controls_in_order() {
+    // Scenario: the window as it opens, without a video
+    let h = at_old_size(PlayerState::default());
+    // The stage is black and covers the window
+    let black = h.output().shapes.iter().any(|s| {
+        // Only rectangles can be the stage
+        if let egui::Shape::Rect(r) = &s.shape {
+            // The black one that spans the window
+            return r.fill == egui::Color32::BLACK && r.rect.width() > 940.0 && r.rect.height() > 580.0;
+        }
+        false
+    });
+    assert!(black, "no black stage");
+    // The invitation is in the middle of the stage
+    let empty = rect(&h, "vp-empty");
+    assert!(
+        (empty.center().x - 488.0).abs() < 4.0 && (empty.center().y - 308.0).abs() < 60.0,
+        "{empty:?}"
+    );
+    // The controls are one row, left to right
+    let ids = [
+        "vp-open",
+        "vp-prev",
+        "vp-play",
+        "vp-next",
+        "vp-time",
+        "vp-seek",
+        "vp-mute",
+        "vp-volume",
+        "vp-fullscreen",
+    ];
+    let row: Vec<egui::Rect> = ids.iter().map(|id| rect(&h, id)).collect();
+    assert!(
+        row.windows(2).all(|w| w[0].right() <= w[1].left() + 0.5),
+        "{row:?}"
+    );
+    assert!(
+        row.iter().all(|r| (r.center().y - row[0].center().y).abs() < 2.0),
+        "{row:?}"
+    );
+    // The buttons are 28 px squares, the bar is 24 px from the sides and sits near the foot
+    assert!(
+        [row[0], row[1], row[2], row[3], row[6], row[8]]
+            .iter()
+            .all(|r| (r.width() - 28.0).abs() < 1.0 && (r.height() - 28.0).abs() < 1.0),
+        "{row:?}"
+    );
+    assert!(
+        row[0].left() > 8.0 + 24.0 && row[8].right() < 968.0 - 24.0 && row[8].bottom() > 520.0,
+        "{row:?}"
+    );
+    // The volume bar is 90 px wide
+    assert!((row[7].width() - 90.0).abs() < 2.0, "{:?}", row[7]);
+}
+
+/// Covers: [UI-S-10-02] Play is the accent icon button (`IconButton variant="primary"`): its fill is the accent's
+#[test]
+fn play_is_the_accent_icon_button() {
+    // Scenario: an open video, so that Play works
+    let h = at_old_size(opened());
+    let accent = Theme::new(ThemeMode::Dark, Accent::default_accent()).accent.start;
+    let play = rect(&h, "vp-play");
+    // Some shape of the button is filled with the accent colour (a plain rectangle or a gradient mesh)
+    let filled = h.output().shapes.iter().any(|s| match &s.shape {
+        egui::Shape::Rect(r) => r.fill == accent && play.contains_rect(r.rect),
+        egui::Shape::Mesh(m) => {
+            m.vertices.iter().any(|v| v.color == accent) && play.expand(1.0).contains_rect(m.calc_bounds())
+        }
+        egui::Shape::Noop
+        | egui::Shape::Vec(_)
+        | egui::Shape::Circle(_)
+        | egui::Shape::Ellipse(_)
+        | egui::Shape::LineSegment { .. }
+        | egui::Shape::Path(_)
+        | egui::Shape::Band(_)
+        | egui::Shape::Text(_)
+        | egui::Shape::QuadraticBezier(_)
+        | egui::Shape::CubicBezier(_)
+        | egui::Shape::Callback(_) => false,
+    });
+    assert!(filled, "{play:?}");
+}
+
+/// Covers: [UI-S-10-32] the decoded frame is fitted to the whole stage (`object-fit: contain`): centred, as high as the window
+#[test]
+fn the_frame_fills_the_stage_and_is_centred() {
+    // Scenario: an open video whose frames are 2 x 2: the picture is a square
+    let mut h = at_old_size(opened());
+    // The decoder works on its own thread: step until the picture is there
+    for _ in 0..200 {
+        h.step();
+        // The placeholder is tiny, the picture is not
+        if rect(&h, "vp-video").height() > 100.0 {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    let picture = rect(&h, "vp-video");
+    // A square as high as the stage (600), in the middle
+    assert!(
+        (picture.height() - 600.0).abs() < 2.0
+            && (picture.center().x - 488.0).abs() < 2.0
+            && (picture.center().y - 308.0).abs() < 2.0,
+        "{picture:?}"
+    );
+}

@@ -53,6 +53,7 @@ vp-pause = 暫停
 vp-play-label = 播放
 vp-prev = 上一個影格
 vp-unmute = 取消靜音
+vp-video = 視訊
 vp-volume = 播放音量
 vt-cancel = 取消
 vt-end = 尾端

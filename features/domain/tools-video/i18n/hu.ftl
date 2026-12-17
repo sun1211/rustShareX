@@ -53,6 +53,7 @@ vp-pause = Szünet
 vp-play-label = Lejátszás
 vp-prev = Előző képkocka
 vp-unmute = Hang visszakapcsolása
+vp-video = Videó
 vp-volume = Lejátszási hangerő
 vt-cancel = Mégse
 vt-end = Vége

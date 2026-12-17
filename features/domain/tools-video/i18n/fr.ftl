@@ -51,6 +51,7 @@ vp-open = Ouvrir une vidéo…
 vp-play-label = Lire
 vp-prev = Image précédente
 vp-unmute = Rétablir le son
+vp-video = Vidéo
 vp-volume = Volume de lecture
 vt-cancel = Annuler
 vt-end = Fin

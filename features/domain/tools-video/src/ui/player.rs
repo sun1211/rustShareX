@@ -6,16 +6,43 @@
 
 use super::feed::FrameFeed;
 use super::host::{FrameSource, PickKind, VideoHost};
+use super::parts::{How, render_icon_push, render_mono, render_row};
 use super::{Look, VideoCmd};
 use crate::player::{FRAME, PlayerState, SEEK_STEP, VOLUME_STEP, seek_max, window_title};
-use egui::{Key, TextureHandle, Ui};
+use egui::{Align, Color32, Key, Layout, Margin, Rect, RichText, TextureHandle, Ui, UiBuilder, pos2, vec2};
 use serde_json::json;
 use std::sync::Arc;
 use sx_kernel::ReadView;
 use sx_shell::intents::Intent;
 use sx_shell::windows::{WindowContent, WindowCx};
 use sx_tools_data::video::format_trim_time;
-use sx_ui_kit::widgets::{ButtonVariant, SliderSpec, button, slider};
+use sx_ui_kit::icons::Icon;
+use sx_ui_kit::theme::generated::H_SM;
+use sx_ui_kit::widgets::{SliderSpec, capsule_frame, slider_row};
+
+/// The black of the stage (`.tool-player-stage { background: #000 }`).
+const STAGE: Color32 = Color32::BLACK;
+/// The room between the bar and the sides of the stage (`.tool-player-bar { left: 24px; right: 24px }`).
+const BAR_SIDE: f32 = 24.0;
+/// The room between the bar and the foot of the stage (`bottom: 18px`).
+const BAR_FOOT: f32 = 18.0;
+/// The padding inside the bar (`.tool-player-capsule { padding: 8px 12px }`).
+const BAR_PAD: Margin = Margin {
+    left: 12,
+    right: 12,
+    top: 8,
+    bottom: 8,
+};
+/// The space between the parts of the bar (`gap: 10px`).
+const BAR_GAP: f32 = 10.0;
+/// The width of the volume bar (`.tool-player-volume`).
+const VOLUME_WIDTH: f32 = 90.0;
+/// The room the loading hint keeps from the corner (`.tool-player-loading { top: 12px; left: 12px }`).
+const LOADING_EDGE: f32 = 12.0;
+/// The size of the glyph of the invitation and the height of its block: glyph, 8 px, one 18 px line.
+const INVITATION_GLYPH: f32 = 32.0;
+/// The height of the invitation block.
+const INVITATION_HEIGHT: f32 = INVITATION_GLYPH + 8.0 + 18.0;
 
 /// The window's own data: decoder results, the picture and the playback clock.
 #[derive(Default)]
@@ -205,69 +232,125 @@ fn get_tick_commands(dt: f64, form: &mut PlayerUi, state: &PlayerState) -> Vec<V
 }
 
 /// The picture, or the placeholder of a video without a frame yet.
-fn render_video(ui: &mut Ui, look: &Look<'_>, form: &PlayerUi, state: &PlayerState) {
+fn render_video(ui: &mut Ui, look: &Look<'_>, form: &PlayerUi, (state, stage): (&PlayerState, Rect)) {
     // Without a video the window invites opening one
     if state.opened {
-        render_opened(ui, look, form, state);
+        render_opened(ui, look, form, (state, stage));
     } else {
-        render_invitation(ui, look);
+        render_invitation(ui, look, stage);
     }
 }
 
-/// The hint before a video is open.
-fn render_invitation(ui: &mut Ui, look: &Look<'_>) {
-    let hint = ui.label(look.i18n.tr("vp-empty"));
-    sx_ui_kit::a11y::annotate(ui.ctx(), &hint, "vp-empty");
+/// The hint before a video is open: a film glyph over the words, in the middle of the stage.
+fn render_invitation(ui: &mut Ui, look: &Look<'_>, stage: Rect) {
+    // The block is as wide as the stage and centred on it
+    let block = Rect::from_center_size(stage.center(), vec2(stage.width(), INVITATION_HEIGHT));
+    let builder = UiBuilder::new()
+        .max_rect(block)
+        .layout(Layout::top_down(Align::Center));
+    ui.scope_builder(builder, |ui| {
+        let p = look.theme.palette();
+        ui.spacing_mut().item_spacing.y = 8.0;
+        // The glyph of an empty block is drawn with a thinner line (`.empty .ic { stroke-width: 1.25 }`)
+        ui.add(
+            Icon::Film
+                .image_stroked(INVITATION_GLYPH, 1.25)
+                .tint(p.text_tertiary),
+        );
+        // The words are the `.empty .t` title: 14 px, 600, the text colour
+        let words = RichText::new(look.i18n.tr("vp-empty"))
+            .size(14.0)
+            .family(sx_ui_kit::fonts::weight_family(600))
+            .color(p.text)
+            .line_height(Some(18.0));
+        let hint = ui.label(words);
+        sx_ui_kit::a11y::annotate(ui.ctx(), &hint, "vp-empty");
+    });
 }
 
 /// The frame of an open video and the loading hint.
-fn render_opened(ui: &mut Ui, look: &Look<'_>, form: &PlayerUi, state: &PlayerState) {
+fn render_opened(ui: &mut Ui, look: &Look<'_>, form: &PlayerUi, (state, stage): (&PlayerState, Rect)) {
     // A decoded frame is drawn, else an empty box stands for it
+    let name = look.i18n.tr("vp-video");
+    // The picture is there once the decoder answered
     match form.feed.texture() {
-        Some(texture) => render_picture(ui, texture),
-        None => render_placeholder(ui),
+        Some(texture) => render_picture(ui, texture, (stage, &name)),
+        None => render_placeholder(ui, (stage, &name)),
     }
     // The loading hint shows until the length is known
     if state.loading {
-        render_loading(ui, look);
+        render_loading(ui, look, stage);
     }
 }
 
-/// The loading hint.
-fn render_loading(ui: &mut Ui, look: &Look<'_>) {
-    let loading = ui.label(look.i18n.tr("vp-loading"));
-    sx_ui_kit::a11y::annotate(ui.ctx(), &loading, "vp-loading");
+/// The loading hint, in the top left corner of the stage.
+fn render_loading(ui: &mut Ui, look: &Look<'_>, stage: Rect) {
+    // A spinner and the words side by side on the first line of the stage
+    // A spinner and the words side by side on the first line of the stage
+    let corner = stage.left_top() + vec2(LOADING_EDGE, LOADING_EDGE);
+    let builder = UiBuilder::new()
+        .max_rect(Rect::from_min_size(corner, vec2(stage.width(), H_SM)))
+        .layout(Layout::left_to_right(Align::Center));
+    ui.scope_builder(builder, |ui| {
+        ui.spacing_mut().item_spacing.x = 8.0;
+        ui.add(egui::Spinner::new().size(14.0));
+        let words = RichText::new(look.i18n.tr("vp-loading")).color(look.theme.palette().text_secondary);
+        let loading = ui.label(words);
+        sx_ui_kit::a11y::annotate(ui.ctx(), &loading, "vp-loading");
+    });
 }
 
-/// The decoded frame, fitted to the width.
-fn render_picture(ui: &mut Ui, texture: &TextureHandle) {
-    let width = ui.available_width();
-    let response = ui.add(
-        egui::Image::new(texture)
-            .max_width(width)
-            .maintain_aspect_ratio(true),
-    );
-    sx_ui_kit::a11y::annotate(ui.ctx(), &response, "vp-video");
+/// The decoded frame, as large as the stage lets it be and centred (`object-fit: contain`).
+fn render_picture(ui: &mut Ui, texture: &TextureHandle, (stage, name): (Rect, &str)) {
+    // The scale at which the frame touches the stage on its tighter side
+    let full = texture.size_vec2();
+    let share = (stage.width() / full.x).min(stage.height() / full.y);
+    let target = Rect::from_center_size(stage.center(), full * share);
+    let whole = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+    ui.painter().image(texture.id(), target, whole, Color32::WHITE);
+    // A node of the picture's size stands for it
+    let response = ui.allocate_rect(target, egui::Sense::hover());
+    render_video_node(ui, &response, name);
 }
 
-/// The box shown before the first frame arrived.
-fn render_placeholder(ui: &mut Ui) {
-    let response = ui.label("");
-    sx_ui_kit::a11y::annotate(ui.ctx(), &response, "vp-video");
+/// Names the node that stands for the video on the stage.
+fn render_video_node(ui: &Ui, response: &egui::Response, name: &str) {
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Image, true, name));
+    sx_ui_kit::a11y::annotate(ui.ctx(), response, "vp-video");
 }
 
-/// A control-bar button.
-fn render_tool(ui: &mut Ui, look: &Look<'_>, id: &str, label_key: &str, enabled: bool) -> bool {
-    button(
-        ui,
-        look.theme,
-        id,
-        &look.i18n.tr(label_key),
-        ButtonVariant::Toolbar,
-        false,
-        enabled,
-    )
-    .clicked()
+/// The box shown before the first frame arrived: nothing to see on the black.
+fn render_placeholder(ui: &mut Ui, (stage, name): (Rect, &str)) {
+    let middle = Rect::from_center_size(stage.center(), egui::Vec2::ZERO);
+    let response = ui.allocate_rect(middle, egui::Sense::hover());
+    render_video_node(ui, &response, name);
+}
+
+/// The glyph and the name of Play (Pause while it plays).
+fn get_play(playing: bool) -> (Icon, &'static str) {
+    // The button shows what a click does next
+    match playing {
+        true => (Icon::Pause, "vp-pause"),
+        false => (Icon::Play, "vp-play-label"),
+    }
+}
+
+/// The glyph and the name of Mute (Unmute while muted).
+fn get_mute(muted: bool) -> (Icon, &'static str) {
+    // The button shows what a click does next
+    match muted {
+        true => (Icon::Volume2, "vp-unmute"),
+        false => (Icon::Volume2, "vp-mute"),
+    }
+}
+
+/// The glyph and the name of Fullscreen (Exit fullscreen while it is on).
+fn get_fullscreen(fullscreen: bool) -> (Icon, &'static str) {
+    // The button shows what a click does next
+    match fullscreen {
+        true => (Icon::Minimize2, "vp-exit-fullscreen"),
+        false => (Icon::Maximize, "vp-fullscreen"),
+    }
 }
 
 /// Open, the frame steps and Play.
@@ -279,41 +362,56 @@ fn render_transport(
     out: &mut Vec<VideoCmd>,
 ) {
     // Open asks the picker
-    if render_tool(ui, look, "vp-open", "vp-open", true) {
+    if render_icon_push(
+        ui,
+        look,
+        ("vp-open", "vp-open"),
+        Icon::FolderOpen,
+        How::ghost(true),
+    ) {
         out.extend(get_open_commands(host));
     }
     // One frame back
-    if render_tool(ui, look, "vp-prev", "vp-prev", state.opened) {
+    if render_icon_push(
+        ui,
+        look,
+        ("vp-prev", "vp-prev"),
+        Icon::SkipBack,
+        How::ghost(state.opened),
+    ) {
         out.push(VideoCmd::new(
             "video_player.seek_by",
             json!({ "seconds": -FRAME }),
         ));
     }
-    // Branch on the current state
-    let play_key = if state.playing {
-        "vp-pause"
-    } else {
-        "vp-play-label"
-    };
-    // Play or pause
-    if render_tool(ui, look, "vp-play", play_key, state.opened) {
+    // Play or pause, in the accent
+    let (icon, key) = get_play(state.playing);
+    // A click toggles playback
+    if render_icon_push(ui, look, ("vp-play", key), icon, How::accent_small(state.opened)) {
         out.push(VideoCmd::new("video_player.toggle", json!({})));
     }
     // One frame forward
-    if render_tool(ui, look, "vp-next", "vp-next", state.opened) {
+    if render_icon_push(
+        ui,
+        look,
+        ("vp-next", "vp-next"),
+        Icon::SkipForward,
+        How::ghost(state.opened),
+    ) {
         out.push(VideoCmd::new("video_player.seek_by", json!({ "seconds": FRAME })));
     }
 }
 
-/// The time text and the seek bar.
+/// The time text and the seek bar, which takes the room the other parts leave.
 fn render_seek(ui: &mut Ui, look: &Look<'_>, state: &PlayerState, out: &mut Vec<VideoCmd>) {
     let text = format!(
         "{} / {}",
         format_trim_time(state.time),
         format_trim_time(state.length)
     );
-    let label = ui.label(text);
-    sx_ui_kit::a11y::annotate(ui.ctx(), &label, "vp-time");
+    render_mono(ui, look.theme, "vp-time", &text);
+    // Mute, the volume bar and Fullscreen follow, each a gap away
+    let after = BAR_GAP + H_SM + BAR_GAP + VOLUME_WIDTH + BAR_GAP + H_SM;
     let spec = SliderSpec {
         id: "vp-seek",
         label: &look.i18n.tr("vp-seek"),
@@ -323,21 +421,22 @@ fn render_seek(ui: &mut Ui, look: &Look<'_>, state: &PlayerState, out: &mut Vec<
         suffix: "",
         show_value: false,
         enabled: state.opened,
-        width: 260.0,
+        width: (ui.available_width() - after).max(40.0),
     };
     let mut value = state.time;
     // Dragging the bar seeks to the new position
-    if slider(ui, look.theme, &spec, &mut value).changed() {
+    if slider_row(ui, look.theme, &spec, &mut value).changed() {
         out.push(VideoCmd::new("video_player.seek_to", json!({ "seconds": value })));
     }
 }
 
 /// Mute, the volume bar and Fullscreen.
 fn render_sound(ui: &mut Ui, look: &Look<'_>, state: &PlayerState, out: &mut Vec<VideoCmd>) {
-    // Branch on the current state
-    let mute_key = if state.muted { "vp-unmute" } else { "vp-mute" };
-    // Mute or unmute
-    if render_tool(ui, look, "vp-mute", mute_key, state.opened) {
+    // Mute or unmute; a muted player shows the button on
+    let (icon, key) = get_mute(state.muted);
+    let mute = How::ghost(state.opened).on(state.muted);
+    // A click toggles the sound
+    if render_icon_push(ui, look, ("vp-mute", key), icon, mute) {
         out.push(VideoCmd::new("video_player.toggle_mute", json!({})));
     }
     let spec = SliderSpec {
@@ -349,26 +448,51 @@ fn render_sound(ui: &mut Ui, look: &Look<'_>, state: &PlayerState, out: &mut Vec
         suffix: "",
         show_value: false,
         enabled: true,
-        width: 100.0,
+        width: VOLUME_WIDTH,
     };
     let mut volume = state.volume;
     // Dragging the volume bar sets the volume
-    if slider(ui, look.theme, &spec, &mut volume).changed() {
+    if slider_row(ui, look.theme, &spec, &mut volume).changed() {
         out.push(VideoCmd::new(
             "video_player.set_volume",
             json!({ "volume": volume }),
         ));
     }
-    // Branch on the current state
-    let screen_key = if state.fullscreen {
-        "vp-exit-fullscreen"
-    } else {
-        "vp-fullscreen"
-    };
     // Enter or leave fullscreen
-    if render_tool(ui, look, "vp-fullscreen", screen_key, true) {
+    let (icon, key) = get_fullscreen(state.fullscreen);
+    // A click toggles fullscreen
+    if render_icon_push(ui, look, ("vp-fullscreen", key), icon, How::ghost(true)) {
         out.push(VideoCmd::new("video_player.toggle_fullscreen", json!({})));
     }
+}
+
+/// The pill over the foot of the stage: the controls in one row.
+fn render_bar(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    (state, stage): (&PlayerState, Rect),
+    host: &dyn VideoHost,
+    out: &mut Vec<VideoCmd>,
+) {
+    // The bar is 24 px from the sides and 18 px above the foot; it is placed from the bottom up
+    let area = Rect::from_min_max(
+        pos2(stage.left() + BAR_SIDE, stage.top()),
+        pos2(stage.right() - BAR_SIDE, stage.bottom() - BAR_FOOT),
+    );
+    let builder = UiBuilder::new()
+        .max_rect(area)
+        .layout(Layout::bottom_up(Align::Min));
+    ui.scope_builder(builder, |ui| {
+        capsule_frame(look.theme).inner_margin(BAR_PAD).show(ui, |ui| {
+            // The pill spans the width the stage gives it
+            ui.set_width(ui.available_width());
+            render_row(ui, (H_SM, BAR_GAP), |ui| {
+                render_transport(ui, look, state, host, out);
+                render_seek(ui, look, state, out);
+                render_sound(ui, look, state, out);
+            });
+        });
+    });
 }
 
 /// Runs the probe and the frame decode when the host has a decoder.
@@ -409,14 +533,11 @@ pub fn render_window(
     out.extend(get_drop_commands(&dropped));
     out.extend(get_tick_commands(dt, form, state));
     update_decoder(form, state, host, ui.ctx().clone(), &mut out);
-    ui.vertical(|ui| {
-        render_video(ui, look, form, state);
-        ui.horizontal(|ui| {
-            render_transport(ui, look, state, host, &mut out);
-            render_seek(ui, look, state, &mut out);
-            render_sound(ui, look, state, &mut out);
-        });
-    });
+    // The black stage covers the window; the picture and the bar are drawn over it
+    let stage = ui.available_rect_before_wrap();
+    ui.painter().rect_filled(stage, 0.0, STAGE);
+    render_video(ui, look, form, (state, stage));
+    render_bar(ui, look, (state, stage), host, &mut out);
     out
 }
 
@@ -464,9 +585,8 @@ impl WindowContent for VideoPlayerWindow {
             i18n: cx.i18n,
         };
         let host = Arc::clone(&self.host);
-        let commands = egui::CentralPanel::default()
-            .show(ui, |ui| render_window(ui, &look, &mut self.form, &state, &*host))
-            .inner;
+        // The stage draws straight on the window's area, with no margin of its own
+        let commands = render_window(ui, &look, &mut self.form, &state, &*host);
         self.sync_viewport(ui.ctx().clone(), &state);
         schedule_repaint(ui.ctx(), &state);
         // Every asked command becomes an intent

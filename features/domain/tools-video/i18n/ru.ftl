@@ -53,6 +53,7 @@ vp-pause = Пауза
 vp-play-label = Воспроизвести
 vp-prev = Предыдущий кадр
 vp-unmute = Включить звук
+vp-video = Видео
 vp-volume = Громкость воспроизведения
 vt-cancel = Отмена
 vt-end = Конец

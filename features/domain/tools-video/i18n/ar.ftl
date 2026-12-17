@@ -53,6 +53,7 @@ vp-pause = إيقاف مؤقت
 vp-play-label = تشغيل
 vp-prev = الإطار السابق
 vp-unmute = إلغاء كتم الصوت
+vp-video = الفيديو
 vp-volume = مستوى صوت التشغيل
 vt-cancel = إلغاء
 vt-end = نهاية

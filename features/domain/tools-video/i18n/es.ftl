@@ -53,6 +53,7 @@ vp-pause = Pausar
 vp-play-label = Reproducir
 vp-prev = Fotograma anterior
 vp-unmute = Activar sonido
+vp-video = Vídeo
 vp-volume = Volumen de reproducción
 vt-cancel = Cancelar
 vt-end = Fin

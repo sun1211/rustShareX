@@ -53,6 +53,7 @@ vp-pause = השהה
 vp-play-label = נגן
 vp-prev = התמונה הקודמת
 vp-unmute = ביטול השתקה
+vp-video = וידאו
 vp-volume = עוצמת השמע
 vt-cancel = ביטול
 vt-end = סוף
