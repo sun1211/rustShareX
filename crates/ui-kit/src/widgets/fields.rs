@@ -431,13 +431,13 @@ pub fn text_area(ui: &mut Ui, theme: &Theme, spec: &TextAreaSpec<'_>, text: &mut
 /// The height of the edit of a text area of `rows` rows: the rows' own, but never under what the 80 px minimum frame leaves
 /// (`.textarea { min-height: 80px }`).
 fn get_rows_height(rows: usize) -> f32 {
-    (rows as f32 * AREA_LINE).max(get_area_room(AREA_LEAST))
+    (rows as f32 * AREA_LINE).max(get_area_room(AREA_LEAST, AREA_MARGIN))
 }
 
 /// The height the scrolling part of a text area has inside a frame of `frame` outer height: the frame less its two
-/// borders and its vertical padding.
-fn get_area_room(frame: f32) -> f32 {
-    let padding = f32::from(AREA_MARGIN.top) + f32::from(AREA_MARGIN.bottom);
+/// borders and the vertical padding of `margin`.
+fn get_area_room(frame: f32, margin: Margin) -> f32 {
+    let padding = f32::from(margin.top) + f32::from(margin.bottom);
     (frame - 2.0 - padding).max(1.0)
 }
 
@@ -450,20 +450,74 @@ pub fn text_area_filling(
     height: f32,
     text: &mut String,
 ) -> Response {
+    render_area_sized(ui, theme, spec, height, &FILLING_AREA, text)
+}
+
+/// What differs between the areas that take a height: the least they are high, the margin inside and the least their scrolling part is
+/// (egui keeps a scroll area at 64 px unless told otherwise).
+struct AreaLook {
+    /// The least the frame is high.
+    least: f32,
+    /// The inner margin of the frame.
+    margin: Margin,
+    /// The least the scrolling part is high.
+    scrolled: f32,
+}
+
+/// The area of [`text_area_filling`]: 80 px at least, 8 px above and below.
+const FILLING_AREA: AreaLook = AreaLook {
+    least: AREA_LEAST,
+    margin: AREA_MARGIN,
+    scrolled: 64.0,
+};
+
+/// The area of [`text_area_short`]: its two borders, 2 px above and below (a browser's own padding of a `<textarea>`) and one line at
+/// least; 10 px at the sides.
+const SHORT_AREA: AreaLook = AreaLook {
+    least: 2.0 + 2.0 * 2.0 + AREA_LINE,
+    margin: Margin::symmetric(10, 2),
+    scrolled: 0.0,
+};
+
+/// A text area [`text_area_filling`] without the 80 px minimum, for a box of a row or two (`.input.tool-fill`, whose `min-height: 0`
+/// takes the minimum away): `height` high, never under one line, with the browser's 2 px of padding above and below.
+pub fn text_area_short(
+    ui: &mut Ui,
+    theme: &Theme,
+    spec: &TextAreaSpec<'_>,
+    height: f32,
+    text: &mut String,
+) -> Response {
+    render_area_sized(ui, theme, spec, height, &SHORT_AREA, text)
+}
+
+/// The area both [`text_area_filling`] and [`text_area_short`] draw: a frame `height` high (never under what `look` allows).
+fn render_area_sized(
+    ui: &mut Ui,
+    theme: &Theme,
+    spec: &TextAreaSpec<'_>,
+    height: f32,
+    look: &AreaLook,
+    text: &mut String,
+) -> Response {
+    let (least, margin) = (look.least, look.margin);
     // How much the user's drag of the grip changed the height, kept as in `text_area`
     let grown_key = ui.make_persistent_id((spec.id, "area-grown"));
     let grown: f32 = ui.data_mut(|d| d.get_temp(grown_key)).unwrap_or(0.0);
-    let outer = (height + grown).max(AREA_LEAST);
-    let room = get_area_room(outer);
-    let width = get_edit_width(spec.width, AREA_MARGIN);
+    let outer = (height + grown).max(least);
+    let room = get_area_room(outer, margin);
+    let width = get_edit_width(spec.width, margin);
     let inner = add_inert_ui(ui, spec.enabled, |ui| {
-        framed(ui, theme, AREA_MARGIN, spec.enabled, false, |ui| {
+        framed(ui, theme, margin, spec.enabled, false, |ui| {
             // The scrolling part is exactly as high as the frame leaves room for; the edit is at least as big, so a click
             // anywhere in the frame lands in it
             egui::ScrollArea::vertical()
                 .max_height(room)
+                .min_scrolled_height(look.scrolled)
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
+                    // The edit is never higher than the room: a control's 34 px would overflow a short frame
+                    ui.spacing_mut().interact_size.y = room.min(ui.spacing().interact_size.y);
                     ui.add(
                         TextEdit::multiline(text)
                             .frame(egui::Frame::NONE)
@@ -482,7 +536,7 @@ pub fn text_area_filling(
     let ink = theme.palette().text_secondary;
     let dragged = render_area_grip(ui, grown_key.with("grip"), inner.response.rect, ink);
     // The next frame is as high as what was dragged to
-    let kept = (grown + dragged).max(AREA_LEAST - height);
+    let kept = (grown + dragged).max(least - height);
     ui.data_mut(|d| d.insert_temp(grown_key, kept));
     publish_text(ui, &inner, spec.id, spec.label);
     inner.inner

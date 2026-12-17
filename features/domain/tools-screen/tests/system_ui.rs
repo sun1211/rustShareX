@@ -823,6 +823,68 @@ fn png(width: u32, height: u32) -> Vec<u8> {
     out
 }
 
+/// The clipboard viewer as the old one opens: 900 x 580 with "clipboard viewer text" on the clipboard (the harness keeps 8 px at every
+/// side).
+fn clipboard_at_old_size() -> Harness<'static, CRig> {
+    // The text is the first format and is shown at once
+    let w = world(vec![ok(1.0)], false);
+    w.clipboard.write_text("clipboard viewer text").unwrap();
+    let mut h = clipboard(&w);
+    h.set_size(vec2(916.0, 596.0));
+    settle(&mut h);
+    h
+}
+
+/// Covers: [UI-S-10-01] the clipboard viewer is two panes as the old window: at the left the heading Formats with its count pill and the
+/// list of formats down to the bottom, at the right the title with its detail, Refresh and Clear, over the text box (s-tool-26)
+#[test]
+fn clipboard_shows_the_old_layout() {
+    // Scenario: text on the clipboard
+    let h = clipboard_at_old_size();
+    // The list is a frame 287 px wide from y 50 to the pane's padding, its first row inside the border and selected
+    assert_old_rect(
+        rect_of(&h, "cv-formats"),
+        (16.0, 50.0, 287.0, 514.0),
+        "format list",
+    );
+    assert_old_rect(
+        rect_of(&h, "cv-format-text"),
+        (17.0, 51.0, 285.0, 34.0),
+        "text row",
+    );
+    // The count pill ends at the list's right edge, 22 px high on the heading's line
+    let count = rect_of(&h, "cv-count");
+    assert!(
+        (count.right() - (8.0 + 303.0)).abs() <= 2.0 && (count.height() - 22.0).abs() <= 1.0,
+        "{count:?}"
+    );
+    // Refresh and Clear are 28 px high, 8 px apart, the last ending at the pane's padding (x 884)
+    let (refresh, clear) = (rect_of(&h, "cv-refresh"), rect_of(&h, "cv-clear"));
+    assert!((clear.right() - (8.0 + 884.0)).abs() <= 2.0, "{clear:?}");
+    assert!(
+        (clear.left() - refresh.right() - 8.0).abs() <= 2.0,
+        "{refresh:?} {clear:?}"
+    );
+    assert!((refresh.height() - 28.0).abs() <= 1.0 && (clear.height() - 28.0).abs() <= 1.0);
+    assert!((refresh.top() - (8.0 + 19.0)).abs() <= 2.0, "{refresh:?}");
+    // The text box is a frame 38 px high (two rows, no minimum) 8 px under the header; its node is the edit inside the frame's border
+    // (1 px) and padding (2 px above and below, 10 px at the sides)
+    let text = rect_of(&h, "cv-text");
+    assert!((text.height() - 32.0).abs() <= 1.0, "{text:?}");
+    assert!((text.top() - (8.0 + 58.0 + 3.0)).abs() <= 2.0, "{text:?}");
+    assert!((text.left() - (8.0 + 336.0 + 11.0)).abs() <= 2.0, "{text:?}");
+}
+
+/// Covers: [UI-S-10-02] Clear is the danger button (`variant="danger"`): its words are in the error colour, Refresh stays plain
+#[test]
+fn clear_is_the_danger_button() {
+    // Scenario: text on the clipboard
+    let h = clipboard_at_old_size();
+    let error = theme().palette().error;
+    assert_eq!(ink_of(&h, "Clear"), Some(error));
+    assert_ne!(ink_of(&h, "Refresh"), Some(error));
+}
+
 /// Covers: [F-T-28][FS-15-12][S-TOOL-26] an empty clipboard shows no formats and says so
 #[test]
 fn an_empty_clipboard_is_announced() {

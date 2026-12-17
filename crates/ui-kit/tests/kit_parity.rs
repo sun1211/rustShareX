@@ -21,10 +21,10 @@ use sx_ui_kit::widgets::{
     MenuKind, NumberFieldSpec, Pane, SelectOption, SelectSpec, SettingsNavSpec, SliderSpec, StatusKind,
     TextAreaSpec, TextFieldSpec, TextKind, ToggleKind, ToolPart, ToolSpec, TreeNode, badge_success, banner,
     big_button, button, capsule, capsule_icon, card, card_action, card_row, classic_scroll_area, color_input,
-    drop_zone, field, inset_filling_list_box, kv_grid, list_box, menu_list, mono_box, number_field,
-    progress_bar, select, settings_nav, settings_navigation, settings_page, slider, status_bar,
-    status_bar_icon, switch_row, text_area, text_area_filling, text_field, text_field_mono, toggle,
-    tool_frame, tree,
+    drop_zone, field, flush_mono_list_box, inset_filling_list_box, kv_grid, list_box, menu_list, mono_box,
+    number_field, progress_bar, select, settings_nav, settings_navigation, settings_page, slider, status_bar,
+    status_bar_icon, switch_row, text_area, text_area_filling, text_area_short, text_field, text_field_mono,
+    toggle, tool_frame, tree,
 };
 
 /// `--sx-accent` of the default accent, dark theme.
@@ -3146,4 +3146,88 @@ fn a_row_card_has_twelve_px_of_padding_and_its_parts_twelve_px_apart() {
     // The second part is 12 px from the first and on its middle line
     assert!((second.left() - first.right() - 12.0).abs() < 0.01, "{second:?}");
     assert!((second.center().y - first.center().y).abs() < 0.01, "{second:?}");
+}
+
+/// Covers: [UI-S-10-48] a flush list whose words are monospace (`ul.list.grow` of the clipboard viewer, rows `.mono.small`): the rows
+/// touch the frame's border (1 px in), are 34 px high and carry their words in 12 px monospace
+#[test]
+fn a_flush_mono_list_has_rows_on_its_border_and_words_in_monospace() {
+    let harness = draw(|ui, theme, _| {
+        let rows = [
+            ListRow {
+                id: "s-a",
+                label: "Text",
+                icon: Some(Icon::FileText),
+                rule: false,
+                detail: None,
+            },
+            ListRow {
+                id: "s-b",
+                label: "Image",
+                icon: Some(Icon::Image),
+                rule: false,
+                detail: None,
+            },
+        ];
+        // A frame 300 wide and 200 high holds the list
+        ui.allocate_ui_with_layout(
+            Vec2::new(300.0, 200.0),
+            egui::Layout::top_down(egui::Align::Min),
+            |ui| {
+                flush_mono_list_box(ui, theme, ("s-list", "Formats"), &rows, Some(0));
+            },
+        );
+    });
+    let frame = frames_of(harness.state(), dark().palette().border)
+        .first()
+        .copied()
+        .expect("the list frame");
+    let row = harness.get_by(|n| n.author_id() == Some("s-a")).rect();
+    // The row is inside the 1 px border and as wide as the frame leaves it
+    assert!(
+        (row.left() - frame.left() - 1.0).abs() < 0.6,
+        "{row:?} in {frame:?}"
+    );
+    assert!(
+        (row.top() - frame.top() - 1.0).abs() < 0.6,
+        "{row:?} in {frame:?}"
+    );
+    assert!((row.height() - 34.0).abs() < 0.6, "{row:?}");
+    // The words are 12 px monospace
+    let font = harness.state().shapes.iter().find_map(|s| {
+        // Only the text shape of the first row
+        if let Shape::Text(t) = s {
+            return (t.galley.text() == "Text").then(|| t.galley.job.sections[0].format.font_id.clone());
+        }
+        None
+    });
+    let font = font.expect("the words are painted");
+    assert_eq!(font.family, egui::FontFamily::Monospace);
+    assert!((font.size - 12.0).abs() < 0.01, "{font:?}");
+}
+
+/// Covers: [UI-S-10-49] a short text area (`<textarea class="input mono tool-fill">` of the clipboard viewer: two rows, no 80 px
+/// minimum) is as high as it is told, 38 px, and is not made higher than that by its own minimum
+#[test]
+fn a_short_text_area_is_as_high_as_it_is_told() {
+    let harness = draw(|ui, theme, _| {
+        let spec = TextAreaSpec {
+            id: "s-short",
+            label: "Text",
+            hint: "",
+            rows: 1,
+            read_only: true,
+            mono: true,
+            enabled: true,
+            width: 300.0,
+        };
+        // One line of text in a column 300 wide; the area is told to be 38 px high
+        let mut text = String::from("one line");
+        ui.set_width(300.0);
+        text_area_short(ui, theme, &spec, 38.0, &mut text);
+    });
+    let frames = frames_of(harness.state(), CONTROL_BORDER);
+    assert_eq!(frames.len(), 1, "{frames:?}");
+    assert!((frames[0].height() - 38.0).abs() < 0.6, "{:?}", frames[0]);
+    assert!((frames[0].width() - 300.0).abs() < 0.6, "{:?}", frames[0]);
 }

@@ -64,6 +64,8 @@ pub(crate) struct RowSpec<'a> {
     pub quiet_focus: bool,
     /// A second, smaller line under the label (a task's summary); the row is then two lines high.
     pub detail: Option<&'a str>,
+    /// The label is 12 px monospace (`.mono.small`) instead of the 13 px of the design's face.
+    pub mono: bool,
 }
 
 impl<'a> RowSpec<'a> {
@@ -87,6 +89,7 @@ impl<'a> RowSpec<'a> {
             rule: false,
             quiet_focus: false,
             detail: None,
+            mono: false,
         }
     }
 }
@@ -291,13 +294,19 @@ fn render_row_label(
     colors: &look::RowLook,
     rect: Rect,
 ) {
-    let label = painter.layout_no_wrap(
-        spec.label.to_owned(),
-        crate::fonts::font(13.0, spec.weight),
-        colors.text,
-    );
+    let label = painter.layout_no_wrap(spec.label.to_owned(), get_row_font(spec), colors.text);
     let y = get_label_middle(rect, spec) - label.size().y / 2.0;
     painter.galley(Pos2::new(layout.label_x, y), label, colors.text);
+}
+
+/// The font of a row's label: 12 px monospace for a mono row, the design's 13 px otherwise.
+fn get_row_font(spec: &RowSpec<'_>) -> egui::FontId {
+    // A mono row is the code face
+    if spec.mono {
+        egui::FontId::monospace(12.0)
+    } else {
+        crate::fonts::font(13.0, spec.weight)
+    }
 }
 
 /// The height of a two-line row (the old picture's rows are 49 px apart with no gap).
@@ -583,6 +592,8 @@ struct ListFrame {
     gap: f32,
     /// The frame takes the height that is left and scrolls its rows (`.list.grow`).
     fill: bool,
+    /// The rows' words are 12 px monospace (`.mono.small`).
+    mono: bool,
 }
 
 /// The design's list: 4 px of padding, rows 1 px apart, as high as its rows.
@@ -590,18 +601,26 @@ const INSET_LIST: ListFrame = ListFrame {
     margin: SPACE_4,
     gap: ROW_GAP,
     fill: false,
+    mono: false,
 };
 /// The design's list that takes the height it is given and scrolls its rows (`.list.grow`): 4 px of padding, rows 1 px apart.
 const INSET_FILLING_LIST: ListFrame = ListFrame {
     margin: SPACE_4,
     gap: ROW_GAP,
     fill: true,
+    mono: false,
 };
 /// The list of the toolbar editors: rows flush with the border and 34 px apart, filling the room that is left.
 const FLUSH_LIST: ListFrame = ListFrame {
     margin: 0.0,
     gap: 0.0,
     fill: true,
+    mono: false,
+};
+/// The flush list whose rows carry their words in 12 px monospace (the clipboard viewer's formats).
+const FLUSH_MONO_LIST: ListFrame = ListFrame {
+    mono: true,
+    ..FLUSH_LIST
 };
 
 /// Draws the inset frame of a list box (`.list`): the inset colour, a 1 px border, small corners, the padding and gap of `frame`.
@@ -734,6 +753,17 @@ pub fn flush_list_box(
     render_list_box(ui, theme, (id, label), rows, (selected, FLUSH_LIST)).selected
 }
 
+/// [`flush_list_box`] whose rows carry their words in 12 px monospace (`.li > .mono.small`). Returns the newly selected index.
+pub fn flush_mono_list_box(
+    ui: &mut Ui,
+    theme: &Theme,
+    (id, label): (&str, &str),
+    rows: &[ListRow<'_>],
+    selected: Option<usize>,
+) -> Option<usize> {
+    render_list_box(ui, theme, (id, label), rows, (selected, FLUSH_MONO_LIST)).selected
+}
+
 /// The height of a list row: 34 px, or two lines high when it has a detail.
 fn get_list_row_height(detail: Option<&str>) -> f32 {
     // A row with a detail line is higher
@@ -770,6 +800,7 @@ fn render_list_box(
                         spec.icon = item.icon;
                         spec.rule = item.rule;
                         spec.detail = item.detail;
+                        spec.mono = frame.mono;
                         row(ui, theme, &spec)
                     })
                     .collect::<Vec<_>>()
