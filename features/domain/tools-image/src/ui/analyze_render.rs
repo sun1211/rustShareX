@@ -64,6 +64,8 @@ fn render_name(ui: &mut Ui, draw: &Draw<'_>, width: f32) {
     // The name keeps the middle line of the row and is cut with an ellipsis
     let row = Layout::left_to_right(Align::Center);
     ui.allocate_ui_with_layout(vec2(width, H_SM), row, |ui| {
+        // The box keeps its width whatever the name is, so that the buttons stay at the right edge
+        ui.set_min_width(width);
         let ink = draw.look.theme.palette().text;
         let words = RichText::new(&draw.view.name)
             .font(fonts::font(13.0, 500))

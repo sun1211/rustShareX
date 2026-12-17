@@ -2,9 +2,11 @@
 //! functions (every branch one call, convention §8) and shell content. The OS (pickers, reveal) is the [`host`].
 
 pub mod converter;
+pub mod feed;
 pub mod gif_maker;
 pub mod gif_trimmer;
 pub mod host;
+pub mod parts;
 pub mod player;
 pub mod thumbnailer;
 pub mod trimmer;

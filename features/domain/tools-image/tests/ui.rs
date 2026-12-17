@@ -755,3 +755,18 @@ fn analyze_preset_list_starts_with_the_choose_entry() {
     h.state_mut().state.apply(AnalyzeAction::Preset(1));
     assert_eq!(h.state().state.prompt, view.presets[1]);
 }
+
+/// Covers: [UI-S-10-30] a short picture name leaves the two pick buttons at the right edge of the column (`.grow` name)
+#[test]
+fn analyze_pick_buttons_stay_at_the_right_with_a_short_name() {
+    // Scenario: a name much shorter than the room the header has
+    let (host, _io, _a) = host(true);
+    host.hub().open_analyze(Some(vec![1]), "a.png", None);
+    let mut h = analyze_window(&host);
+    // The harness keeps 8 px at every side: the window itself is 1000 x 650
+    h.set_size(vec2(1016.0, 666.0));
+    pump_analyze(&mut h);
+    let image = h.get_by(|n| n.author_id() == Some("s-ai-image")).rect();
+    // The column's 380 px less its 16 px padding and the 8 px margin of the harness end at 372
+    assert!(image.right() > 360.0, "{image:?}");
+}

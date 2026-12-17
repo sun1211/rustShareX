@@ -1,0 +1,312 @@
+//! Pieces the video windows share: small and icon buttons, the bordered stage, the position text and the timeline strip. Every
+//! branch is one `render_*` call (convention §8).
+
+use super::Look;
+use egui::{
+    Align, Color32, Layout, Rect, RichText, Sense, Stroke, StrokeKind, TextureHandle, Ui, WidgetInfo, pos2,
+    vec2,
+};
+use sx_ui_kit::a11y;
+use sx_ui_kit::fonts;
+use sx_ui_kit::icons::Icon;
+use sx_ui_kit::theme::Theme;
+use sx_ui_kit::theme::generated::{H_MD, H_SM, RADIUS_SM};
+use sx_ui_kit::widgets::{
+    ButtonSpec, ButtonVariant, IconButtonSpec, button_ex, checker_cells, icon_button_sized, measure_button_ex,
+};
+
+/// The height of the timeline strip (`.timeline`).
+pub const TIMELINE_HEIGHT: f32 = 56.0;
+/// The side of the selection's border (`.timeline .sel { border: 2px }`) and of the playhead.
+const SEL_BORDER: f32 = 2.0;
+/// The corner radius of the selection box.
+const SEL_RADIUS: f32 = 4.0;
+/// How dark the part outside the selection is (`rgba(0,0,0,.62)`).
+const DIM: f32 = 0.62;
+/// The size of the small texts (`.small`) and the line they sit on.
+const SMALL_SIZE: f32 = 12.0;
+const SMALL_LINE: f32 = 18.0;
+/// The size of the monospace texts (`.mono`).
+const MONO_SIZE: f32 = 11.0;
+
+/// How a button looks and whether it reacts.
+#[derive(Clone, Copy)]
+pub struct How {
+    /// The look.
+    pub variant: ButtonVariant,
+    /// The small size (`.btn.sm`), else the control one.
+    pub small: bool,
+    /// Whether it reacts.
+    pub enabled: bool,
+}
+
+impl How {
+    /// A plain bordered button of the control size.
+    pub const fn plain(enabled: bool) -> Self {
+        Self {
+            variant: ButtonVariant::Default,
+            small: false,
+            enabled,
+        }
+    }
+
+    /// A plain bordered small button.
+    pub const fn small(enabled: bool) -> Self {
+        Self {
+            variant: ButtonVariant::Default,
+            small: true,
+            enabled,
+        }
+    }
+
+    /// The accent button (`.btn.primary`).
+    pub const fn accent(enabled: bool) -> Self {
+        Self {
+            variant: ButtonVariant::Primary,
+            small: false,
+            enabled,
+        }
+    }
+}
+
+/// The height of a button of `how`.
+fn get_height(how: How) -> f32 {
+    // `.btn.sm` is the only shorter one
+    match how.small {
+        true => H_SM,
+        false => H_MD,
+    }
+}
+
+/// The kit spec of a button with a glyph before its words.
+fn get_spec<'a>(id: &'a str, label: &'a str, icon: Option<Icon>, how: How) -> ButtonSpec<'a> {
+    ButtonSpec {
+        id,
+        label,
+        icon,
+        hint: None,
+        variant: how.variant,
+        active: false,
+        enabled: how.enabled,
+        height: get_height(how),
+    }
+}
+
+/// A button with a glyph and words; true when it was clicked.
+pub fn render_push(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    (id, key): (&str, &str),
+    icon: Option<Icon>,
+    how: How,
+) -> bool {
+    let label = look.i18n.tr(key);
+    button_ex(ui, look.theme, &get_spec(id, &label, icon, how)).clicked()
+}
+
+/// How wide a button of the key's words is.
+pub fn measure_push(ui: &Ui, look: &Look<'_>, (id, key): (&str, &str), icon: Option<Icon>, how: How) -> f32 {
+    let label = look.i18n.tr(key);
+    measure_button_ex(ui, &get_spec(id, &label, icon, how))
+}
+
+/// A button of a glyph alone, named `key`; true when it was clicked.
+pub fn render_icon_push(ui: &mut Ui, look: &Look<'_>, (id, key): (&str, &str), icon: Icon, how: How) -> bool {
+    let label = look.i18n.tr(key);
+    let spec = IconButtonSpec {
+        id,
+        icon,
+        label: &label,
+        shortcut: None,
+        variant: how.variant,
+        active: false,
+        enabled: how.enabled,
+    };
+    icon_button_sized(ui, look.theme, &spec, get_height(how)).clicked()
+}
+
+/// A word before a control (`.lbl`: 13 px, 500).
+pub fn render_word(ui: &mut Ui, theme: &Theme, text: &str) {
+    ui.label(
+        RichText::new(text)
+            .font(fonts::font(13.0, 500))
+            .color(theme.palette().text),
+    );
+}
+
+/// A line of a small text in the given ink, named `id`; an empty text takes no room, as an empty `div` does.
+pub fn render_small(ui: &mut Ui, id: &str, text: &str, ink: Color32) {
+    // An empty line is a node of no size
+    match text.is_empty() {
+        true => render_blank(ui, id),
+        false => render_line(ui, id, text, ink),
+    }
+}
+
+/// A named node that takes no room.
+fn render_blank(ui: &mut Ui, id: &str) {
+    let (_, response) = ui.allocate_exact_size(vec2(0.0, 0.0), Sense::hover());
+    a11y::annotate(ui.ctx(), &response, id);
+}
+
+/// One line of small text on the 18 px body line.
+fn render_line(ui: &mut Ui, id: &str, text: &str, ink: Color32) {
+    let words = RichText::new(text)
+        .size(SMALL_SIZE)
+        .line_height(Some(SMALL_LINE))
+        .color(ink);
+    let label = ui.label(words);
+    a11y::annotate(ui.ctx(), &label, id);
+    a11y::set_label(ui.ctx(), &label, text);
+}
+
+/// A monospace text (`.mono`), named `id`.
+pub fn render_mono(ui: &mut Ui, theme: &Theme, id: &str, text: &str) {
+    let ink = theme.palette().text;
+    let label = ui.label(RichText::new(text).monospace().size(MONO_SIZE).color(ink));
+    a11y::annotate(ui.ctx(), &label, id);
+    a11y::set_label(ui.ctx(), &label, text);
+}
+
+/// A row as high as `height` whose parts sit on the middle line, `gap` apart.
+pub fn render_row(ui: &mut Ui, (height, gap): (f32, f32), add_parts: impl FnOnce(&mut Ui)) {
+    let size = vec2(ui.available_width(), height);
+    ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
+        ui.spacing_mut().item_spacing.x = gap;
+        add_parts(ui);
+    });
+}
+
+/// What the stage shows: a picture on the checker board, or words on the inset.
+pub struct Stage<'a> {
+    /// The id of the box.
+    pub id: &'a str,
+    /// The accessible name of the box.
+    pub name: &'a str,
+    /// The picture, when the video has one.
+    pub picture: Option<&'a TextureHandle>,
+    /// Whether a video is open (its board is drawn even before the first frame).
+    pub opened: bool,
+    /// The id and the words of the invitation, shown while no video is open.
+    pub invitation: (&'a str, &'a str),
+}
+
+/// The 1 px bordered box of the preview, `height` high.
+pub fn render_stage(ui: &mut Ui, theme: &Theme, stage: &Stage<'_>, height: f32) {
+    // The inset fill, the content, then the 1 px border over it
+    let p = theme.palette();
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
+    response.widget_info(|| WidgetInfo::labeled(egui::accesskit::Role::Image, true, stage.name));
+    a11y::annotate(ui.ctx(), &response, stage.id);
+    a11y::set_label(ui.ctx(), &response, stage.name);
+    ui.painter().rect_filled(rect, RADIUS_SM, p.bg_inset);
+    render_stage_content(ui, theme, stage, rect);
+    let line = Stroke::new(1.0, p.border);
+    ui.painter()
+        .rect_stroke(rect, RADIUS_SM, line, StrokeKind::Inside);
+}
+
+/// The inside of the stage.
+fn render_stage_content(ui: &mut Ui, theme: &Theme, stage: &Stage<'_>, rect: Rect) {
+    // A video has the board; without one the stage invites opening it
+    match stage.opened {
+        true => render_board(ui, theme, stage.picture, rect),
+        false => render_invitation(ui, theme, stage.invitation, rect),
+    }
+}
+
+/// The words in the middle of an empty stage (`.muted.small`).
+fn render_invitation(ui: &mut Ui, theme: &Theme, (id, text): (&str, &str), rect: Rect) {
+    let ink = theme.palette().text_secondary;
+    let label = ui.put(
+        rect,
+        egui::Label::new(RichText::new(text).size(SMALL_SIZE).color(ink)),
+    );
+    a11y::annotate(ui.ctx(), &label, id);
+    a11y::set_label(ui.ctx(), &label, text);
+}
+
+/// The checker board with the picture in its middle, shrunk when it does not fit and never enlarged.
+fn render_board(ui: &mut Ui, theme: &Theme, picture: Option<&TextureHandle>, rect: Rect) {
+    let p = theme.palette();
+    // Two colours in turn, starting inside the border
+    for (cell, second) in checker_cells(rect.shrink(1.0)) {
+        let fill = [p.checker_a, p.checker_b][usize::from(second)];
+        ui.painter().rect_filled(cell, 0.0, fill);
+    }
+    // Nothing more until the first frame is there
+    let Some(texture) = picture else {
+        return;
+    };
+    let full = texture.size_vec2();
+    let share = (rect.width() / full.x).min(rect.height() / full.y).min(1.0);
+    let target = Rect::from_center_size(rect.center(), full * share);
+    let whole = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+    ui.painter().image(texture.id(), target, whole, Color32::WHITE);
+}
+
+/// Where a time lies on the strip, 0..=1 (0 when the length is unknown).
+pub fn get_timeline_share(time: f64, length: f64) -> f32 {
+    // Without a length nothing can be placed
+    match length > 0.0 {
+        true => (time / length).clamp(0.0, 1.0) as f32,
+        false => 0.0,
+    }
+}
+
+/// The selection and the playhead of a timeline, in seconds.
+#[derive(Clone, Copy)]
+pub struct Spans {
+    /// Selected start.
+    pub start: f64,
+    /// Selected end.
+    pub end: f64,
+    /// The playhead.
+    pub position: f64,
+    /// The whole length.
+    pub length: f64,
+}
+
+/// The timeline strip (`.timeline`): the parts outside the selection dimmed, the selection in an accent frame, the playhead.
+pub fn render_timeline(ui: &mut Ui, theme: &Theme, (id, name): (&str, &str), spans: Spans) {
+    // The strip's parts from the back to the front: the inset, the dimmed ends, the selection, the playhead, the border
+    let p = theme.palette();
+    let (rect, response) =
+        ui.allocate_exact_size(vec2(ui.available_width(), TIMELINE_HEIGHT), Sense::hover());
+    response.widget_info(|| WidgetInfo::labeled(egui::accesskit::Role::Group, true, name));
+    a11y::annotate(ui.ctx(), &response, id);
+    a11y::set_label(ui.ctx(), &response, name);
+    ui.painter().rect_filled(rect, RADIUS_SM, p.bg_inset);
+    let inside = rect.shrink(1.0);
+    let at = |time: f64| inside.left() + inside.width() * get_timeline_share(time, spans.length);
+    // The two ends outside the selection are dimmed
+    render_dim(ui, inside, (inside.left(), at(spans.start)));
+    render_dim(ui, inside, (at(spans.end), inside.right()));
+    render_selection(ui, theme, inside, (at(spans.start), at(spans.end)));
+    render_playhead(ui, inside, at(spans.position));
+    let line = Stroke::new(1.0, p.border);
+    ui.painter()
+        .rect_stroke(rect, RADIUS_SM, line, StrokeKind::Inside);
+}
+
+/// A dimmed part of the strip between the two x positions.
+fn render_dim(ui: &Ui, inside: Rect, (from, to): (f32, f32)) {
+    let part = Rect::from_min_max(pos2(from, inside.top()), pos2(to.max(from), inside.bottom()));
+    ui.painter()
+        .rect_filled(part, 0.0, Color32::BLACK.gamma_multiply(DIM));
+}
+
+/// The accent frame of the selection: its borders take 2 px each, so an empty selection is still 4 px wide.
+fn render_selection(ui: &Ui, theme: &Theme, inside: Rect, (from, to): (f32, f32)) {
+    let wide = to.max(from + 2.0 * SEL_BORDER);
+    let frame = Rect::from_min_max(pos2(from, inside.top()), pos2(wide, inside.bottom()));
+    let line = Stroke::new(SEL_BORDER, theme.accent.start);
+    ui.painter()
+        .rect_stroke(frame, SEL_RADIUS, line, StrokeKind::Inside);
+}
+
+/// The white playhead, 2 px wide.
+fn render_playhead(ui: &Ui, inside: Rect, x: f32) {
+    let head = Rect::from_min_max(pos2(x, inside.top()), pos2(x + SEL_BORDER, inside.bottom()));
+    ui.painter().rect_filled(head, 0.0, Color32::WHITE);
+}

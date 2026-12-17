@@ -1,12 +1,19 @@
 //! The video trimmer window (S-TOOL-15).
 //!
 //! Original: `VideoTrimmerForm`. Ported from: `$TS packages/ui-dom/src/tools/video-trimmer/video-trimmer-window.tsx`.
-//! The preview and the timeline need decoded frames and come with the player's frame source (see handoff B-39).
+//! The stage shows the frame at the playhead when the host has a decoder (see handoff B-39); the playhead, the frame steps and
+//! the jump buttons belong to the window, the cut to the kernel.
 
-use super::host::{PickKind, VideoHost};
+use super::feed::FrameFeed;
+use super::host::{FrameSource, PickKind, VideoHost};
+use super::parts::{
+    How, Spans, Stage, measure_push, render_icon_push, render_mono, render_push, render_row, render_small,
+    render_stage, render_timeline, render_word,
+};
 use super::{Look, VideoCmd};
+use crate::player::FRAME;
 use crate::trimmer::{TrimmerState, TrimmerStatus};
-use egui::Ui;
+use egui::{Align, Layout, RichText, Ui, vec2};
 use serde_json::json;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -15,12 +22,32 @@ use sx_kernel::ReadView;
 use sx_shell::intents::Intent;
 use sx_shell::windows::{WindowContent, WindowCx};
 use sx_tools_data::video::format_trim_time;
+use sx_ui_kit::icons::Icon;
+use sx_ui_kit::theme::generated::{H_MD, H_SM};
 use sx_ui_kit::widgets::{
-    ButtonVariant, RadioOption, TextFieldSpec, TextKind, button, progress_bar, radio_group, text_field,
+    Pane, RadioOption, TextFieldSpec, TextKind, ToolPart, ToolSpec, caption_label, progress_bar, radio_group,
+    text_field_mono, tool_frame,
 };
 
-/// The two time boxes while they are edited.
-#[derive(Clone, Debug, Default, PartialEq)]
+/// The one column of the window (`.v.p16.g8`).
+const MAIN: Pane = Pane {
+    width: 0.0,
+    pad: 16,
+    gap: 8.0,
+};
+/// The height of the stage (`.tool-trim-preview`).
+const STAGE_HEIGHT: f32 = 270.0;
+/// The gap in the transport, the time row and the mode row (`.h.g12`).
+const ROW_GAP: f32 = 12.0;
+/// The gap in the caption row (`.h.g8`).
+const CAPTION_GAP: f32 = 8.0;
+/// The width of a time box (`.w-sm`).
+const TIME_WIDTH: f32 = 110.0;
+/// The size of the file name (`.mono.small`).
+const FILE_SIZE: f32 = 11.0;
+
+/// The window's own data: the two time boxes while they are edited, the playhead and the frame on the stage.
+#[derive(Default)]
 pub struct TrimmerUi {
     /// The start box.
     pub start_text: String,
@@ -28,10 +55,18 @@ pub struct TrimmerUi {
     pub end_text: String,
     /// The state texts the boxes were last set from.
     shown: (String, String),
+    /// The playhead in seconds.
+    pub position: f64,
+    /// The playhead moves.
+    pub playing: bool,
+    /// The video the playhead belongs to.
+    opened: Option<String>,
+    /// The decoded frame of the playhead.
+    feed: FrameFeed,
 }
 
 impl TrimmerUi {
-    /// Takes the kernel's texts into the boxes when they changed there.
+    /// Takes the kernel's texts into the boxes when they changed there, and keeps the playhead on the clip.
     pub fn sync(&mut self, state: &TrimmerState) {
         let now = (state.start_text.clone(), state.end_text.clone());
         // Only a change in the kernel overwrites what the user is typing
@@ -39,6 +74,32 @@ impl TrimmerUi {
             self.start_text = now.0.clone();
             self.end_text = now.1.clone();
             self.shown = now;
+        }
+        // Another video starts from its beginning
+        if self.opened != state.input {
+            self.opened.clone_from(&state.input);
+            self.position = 0.0;
+            self.playing = false;
+            self.feed.forget();
+        }
+        self.position = self.position.clamp(0.0, state.duration.max(0.0));
+    }
+
+    /// Moves the playhead by `seconds`, never off the clip.
+    fn step(&mut self, seconds: f64, state: &TrimmerState) {
+        self.position = (self.position + seconds).clamp(0.0, state.duration.max(0.0));
+    }
+
+    /// Moves a playing playhead by the time that passed; the end stops it.
+    fn tick(&mut self, dt: f64, state: &TrimmerState) {
+        // Nothing moves while paused
+        if !self.playing {
+            return;
+        }
+        self.step(dt, state);
+        // The end stops the playback
+        if self.position >= state.duration {
+            self.playing = false;
         }
     }
 }
@@ -60,7 +121,7 @@ fn status_text(look: &Look<'_>, state: &TrimmerState) -> String {
     }
 }
 
-/// The video row: the file and Open.
+/// The caption row: VIDEO, the file's path and Open video…
 fn render_open(
     ui: &mut Ui,
     look: &Look<'_>,
@@ -68,21 +129,16 @@ fn render_open(
     host: &dyn VideoHost,
     out: &mut Vec<VideoCmd>,
 ) {
-    ui.horizontal(|ui| {
-        ui.label(look.i18n.tr("vt-video"));
-        let file = ui.label(state.input.clone().unwrap_or_default());
-        sx_ui_kit::a11y::annotate(ui.ctx(), &file, "vt-file");
-        let open = button(
-            ui,
-            look.theme,
-            "vt-open",
-            &look.i18n.tr("vt-open"),
-            ButtonVariant::Default,
-            false,
-            !state.running,
-        );
+    let how = How::small(!state.running);
+    let open = ("vt-open", "vt-open");
+    // The path takes what the button leaves
+    let room = ui.available_width() - measure_push(ui, look, open, Some(Icon::FolderOpen), how);
+    render_row(ui, (H_SM, CAPTION_GAP), |ui| {
+        caption_label(ui, look.theme, &look.i18n.tr("vt-video"));
+        // The caption, the path and the button are two gaps apart
+        render_file(ui, look, state, room - ui.min_rect().width() - 2.0 * CAPTION_GAP);
         // A cancelled picker keeps the current video
-        if open.clicked()
+        if render_push(ui, look, open, Some(Icon::FolderOpen), how)
             && let Some(path) = host.pick(PickKind::Video)
         {
             out.push(VideoCmd::new("video_trimmer.open", json!({ "path": path })));
@@ -90,10 +146,87 @@ fn render_open(
     });
 }
 
-/// The hint before a video is open.
-fn render_empty(ui: &mut Ui, look: &Look<'_>) {
-    let hint = ui.label(look.i18n.tr("vt-empty"));
-    sx_ui_kit::a11y::annotate(ui.ctx(), &hint, "vt-empty");
+/// The opened file's path, as much of it as fits (`.mono.small.ellipsis.grow`).
+fn render_file(ui: &mut Ui, look: &Look<'_>, state: &TrimmerState, width: f32) {
+    // The path is cut with an ellipsis where it does not fit, on the middle line of the row
+    let path = state.input.clone().unwrap_or_default();
+    let ink = look.theme.palette().text;
+    let size = vec2(width.max(0.0), H_SM);
+    ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
+        // The box keeps its width whatever the path is, so that Open video… stays at the right edge
+        ui.set_min_width(size.x);
+        let words = RichText::new(&path).monospace().size(FILE_SIZE).color(ink);
+        let label = ui.add(egui::Label::new(words).truncate());
+        sx_ui_kit::a11y::annotate(ui.ctx(), &label, "vt-file");
+        sx_ui_kit::a11y::set_label(ui.ctx(), &label, &path);
+    });
+}
+
+/// The stage: the frame at the playhead, or the invitation to open a video.
+fn render_preview(ui: &mut Ui, look: &Look<'_>, form: &TrimmerUi, state: &TrimmerState) {
+    let name = look.i18n.tr("vt-video");
+    let invitation = look.i18n.tr("vt-empty");
+    let stage = Stage {
+        id: "vt-stage",
+        name: &name,
+        picture: form.feed.texture(),
+        opened: state.opened,
+        invitation: ("vt-empty", &invitation),
+    };
+    render_stage(ui, look.theme, &stage, STAGE_HEIGHT);
+}
+
+/// Previous frame, Play, Next frame and the position.
+fn render_transport(ui: &mut Ui, look: &Look<'_>, form: &mut TrimmerUi, state: &TrimmerState) {
+    let loaded = state.opened;
+    render_row(ui, (H_MD, ROW_GAP), |ui| {
+        // One frame back
+        if render_icon_push(
+            ui,
+            look,
+            ("vt-prev", "vt-prev"),
+            Icon::SkipBack,
+            How::plain(loaded),
+        ) {
+            form.step(-FRAME, state);
+        }
+        // Play and pause share the accent button
+        if render_icon_push(ui, look, ("vt-play", "vt-play"), Icon::Play, How::accent(loaded)) {
+            form.playing = !form.playing;
+        }
+        // One frame forward
+        if render_icon_push(
+            ui,
+            look,
+            ("vt-next", "vt-next"),
+            Icon::SkipForward,
+            How::plain(loaded),
+        ) {
+            form.step(FRAME, state);
+        }
+        let text = format!(
+            "{} / {}",
+            format_trim_time(form.position),
+            format_trim_time(state.duration)
+        );
+        render_mono(ui, look.theme, "vt-position", &text);
+    });
+}
+
+/// The timeline strip.
+fn render_strip(ui: &mut Ui, look: &Look<'_>, form: &TrimmerUi, state: &TrimmerState) {
+    let spans = Spans {
+        start: state.start,
+        end: state.end,
+        position: form.position,
+        length: state.duration,
+    };
+    render_timeline(
+        ui,
+        look.theme,
+        ("vt-timeline", &look.i18n.tr("vt-timeline")),
+        spans,
+    );
 }
 
 /// One time box; leaving it commits the text.
@@ -115,9 +248,9 @@ fn render_time(
         kind: TextKind::Single,
         invalid: false,
         enabled,
-        width: 110.0,
+        width: TIME_WIDTH,
     };
-    let response = text_field(ui, look.theme, &spec, buffer);
+    let response = text_field_mono(ui, look.theme, &spec, buffer);
     // Enter or leaving the box commits a changed text
     if response.lost_focus() && buffer.as_str() != committed {
         out.push(take_time(field, buffer, committed));
@@ -135,7 +268,25 @@ fn take_time(field: &str, buffer: &mut String, committed: &str) -> VideoCmd {
     command
 }
 
-/// The start and end boxes, the length and Reset.
+/// The command that selects `start` to `end`.
+fn get_select(start: f64, end: f64) -> VideoCmd {
+    VideoCmd::new("video_trimmer.select", json!({ "start": start, "end": end }))
+}
+
+/// A word, its time box and the button that takes the playhead into it.
+fn render_bound(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    form_box: (&mut String, &str),
+    (word, id, field, jump): (&str, &str, &str, (&'static str, Icon, &'static str)),
+    (enabled, out): (bool, &mut Vec<VideoCmd>),
+) -> bool {
+    render_word(ui, look.theme, &look.i18n.tr(word));
+    render_time(ui, look, id, field, form_box.0, form_box.1, enabled, out);
+    render_icon_push(ui, look, (jump.0, jump.2), jump.1, How::small(enabled))
+}
+
+/// The start and end boxes with their jump buttons, the length and Reset.
 fn render_times(
     ui: &mut Ui,
     look: &Look<'_>,
@@ -143,73 +294,91 @@ fn render_times(
     state: &TrimmerState,
     out: &mut Vec<VideoCmd>,
 ) {
-    // Set up the pieces used below
-    let locked = !state.opened || state.running;
-    ui.horizontal(|ui| {
-        ui.label(look.i18n.tr("vt-start-label"));
-        render_time(
-            ui,
-            look,
+    let enabled = state.opened && !state.running;
+    let position = form.position;
+    render_row(ui, (H_MD, ROW_GAP), |ui| {
+        let start = (
+            "vt-start-label",
             "vt-start",
             "start",
-            &mut form.start_text,
-            &state.start_text,
-            !locked,
-            out,
+            ("vt-set-start", Icon::ChevronFirst, "vt-set-start"),
         );
-        ui.label(look.i18n.tr("vt-end-label"));
-        render_time(
+        // Set start here keeps the end
+        if render_bound(
             ui,
             look,
+            (&mut form.start_text, &state.start_text),
+            start,
+            (enabled, out),
+        ) {
+            out.push(get_select(position, state.end));
+        }
+        let end = (
+            "vt-end-label",
             "vt-end",
             "end",
-            &mut form.end_text,
-            &state.end_text,
-            !locked,
-            out,
+            ("vt-set-end", Icon::ChevronLast, "vt-set-end"),
         );
-        let length = format_trim_time((state.end - state.start).max(0.0));
-        let text = look
-            .i18n
-            .tr_args("vt-duration", &[("value", MessageArg::Text(length))], None);
-        let label = ui.label(text);
-        sx_ui_kit::a11y::annotate(ui.ctx(), &label, "vt-duration");
-        let reset = button(
+        // Set end here keeps the start
+        if render_bound(
             ui,
-            look.theme,
-            "vt-reset",
-            &look.i18n.tr("vt-reset"),
-            ButtonVariant::Default,
-            false,
-            !locked,
-        );
+            look,
+            (&mut form.end_text, &state.end_text),
+            end,
+            (enabled, out),
+        ) {
+            out.push(get_select(state.start, position));
+        }
+        render_length(ui, look, state);
         // Reset selects the whole clip again
-        if reset.clicked() {
-            out.push(VideoCmd::new(
-                "video_trimmer.select",
-                json!({ "start": 0.0, "end": state.duration }),
-            ));
+        if render_icon_push(
+            ui,
+            look,
+            ("vt-reset", "vt-reset"),
+            Icon::RotateCcw,
+            How::small(enabled),
+        ) {
+            out.push(get_select(0.0, state.duration));
         }
     });
+}
+
+/// The length of the selection (`.muted`).
+fn render_length(ui: &mut Ui, look: &Look<'_>, state: &TrimmerState) {
+    // The selection's length in the muted ink
+    let length = format_trim_time((state.end - state.start).max(0.0));
+    let text = look
+        .i18n
+        .tr_args("vt-duration", &[("value", MessageArg::Text(length))], None);
+    let ink = look.theme.palette().text_secondary;
+    let label = ui.label(RichText::new(&text).color(ink));
+    sx_ui_kit::a11y::annotate(ui.ctx(), &label, "vt-duration");
+    sx_ui_kit::a11y::set_label(ui.ctx(), &label, &text);
+}
+
+/// The progress bar of a running cut, as wide as the column.
+fn render_progress(ui: &mut Ui, look: &Look<'_>, state: &TrimmerState) {
+    let width = ui.available_width();
+    progress_bar(
+        ui,
+        look.theme,
+        "vt-progress",
+        Some((state.percent / 100.0) as f32),
+        width,
+    );
 }
 
 /// The progress bar of a running cut and the status line.
 fn render_status(ui: &mut Ui, look: &Look<'_>, state: &TrimmerState) {
     // The bar shows only while a cut runs
     if state.running {
-        progress_bar(
-            ui,
-            look.theme,
-            "vt-progress",
-            Some((state.percent / 100.0) as f32),
-            300.0,
-        );
+        render_progress(ui, look, state);
     }
-    let label = ui.label(status_text(look, state));
-    sx_ui_kit::a11y::annotate(ui.ctx(), &label, "vt-status");
+    let ink = look.theme.palette().text_secondary;
+    render_small(ui, "vt-status", &status_text(look, state), ink);
 }
 
-/// The Lossless / Re-encode choice and its hint.
+/// The Lossless / Re-encode choice.
 fn render_mode(ui: &mut Ui, look: &Look<'_>, state: &TrimmerState, out: &mut Vec<VideoCmd>) {
     let enabled = !state.running;
     let options = [
@@ -242,17 +411,16 @@ fn render_mode(ui: &mut Ui, look: &Look<'_>, state: &TrimmerState, out: &mut Vec
     }
 }
 
-/// The hint under the mode choice.
+/// The hint under the mode choice (`.small.faint`).
 fn render_hint(ui: &mut Ui, look: &Look<'_>, state: &TrimmerState) {
-    // Branch on the current state
-    // Set up the pieces used below
+    // The hint follows the chosen mode
     let key = if state.precise {
         "vt-hint-reencode"
     } else {
         "vt-hint-lossless"
     };
-    let hint = ui.label(look.i18n.tr(key));
-    sx_ui_kit::a11y::annotate(ui.ctx(), &hint, "vt-mode-hint");
+    let ink = look.theme.palette().text_tertiary;
+    render_small(ui, "vt-mode-hint", &look.i18n.tr(key), ink);
 }
 
 /// Save (asks for the file first) or Cancel while a cut runs.
@@ -273,17 +441,8 @@ fn render_save(
 
 /// Stop, which ends the running cut.
 fn render_cancel(ui: &mut Ui, look: &Look<'_>, out: &mut Vec<VideoCmd>) {
-    let stop = button(
-        ui,
-        look.theme,
-        "vt-cancel",
-        &look.i18n.tr("vt-cancel"),
-        ButtonVariant::Default,
-        false,
-        true,
-    );
     // Stop asks the kernel to end the run
-    if stop.clicked() {
+    if render_push(ui, look, ("vt-cancel", "vt-cancel"), None, How::accent(true)) {
         out.push(VideoCmd::new("video_trimmer.cancel", json!({})));
     }
 }
@@ -296,19 +455,15 @@ fn render_start(
     host: &dyn VideoHost,
     out: &mut Vec<VideoCmd>,
 ) {
-    let save = button(
+    let save = render_push(
         ui,
-        look.theme,
-        "vt-save",
-        &look.i18n.tr("vt-save"),
-        ButtonVariant::Default,
-        false,
-        state.opened,
+        look,
+        ("vt-save", "vt-save"),
+        Some(Icon::Scissors),
+        How::accent(state.opened),
     );
     // A cancelled picker cancels the export
-    if save.clicked()
-        && let Some(path) = host.pick(PickKind::SaveVideo)
-    {
+    if save && let Some(path) = host.pick(PickKind::SaveVideo) {
         out.extend(get_start_commands(&path));
     }
 }
@@ -324,19 +479,74 @@ fn get_start_commands(path: &str) -> Vec<VideoCmd> {
 /// Show output folder; on only after a saved cut.
 fn render_folder(ui: &mut Ui, look: &Look<'_>, state: &TrimmerState, host: &dyn VideoHost) {
     let saved = state.status == TrimmerStatus::Saved;
-    let show = button(
-        ui,
-        look.theme,
-        "vt-show-folder",
-        &look.i18n.tr("vt-show-folder"),
-        ButtonVariant::Default,
-        false,
-        saved,
-    );
     // The saved file's folder opens
-    if show.clicked() {
+    if render_icon_push(
+        ui,
+        look,
+        ("vt-show-folder", "vt-show-folder"),
+        Icon::FolderOpen,
+        How::plain(saved),
+    ) {
         host.reveal(&state.output);
     }
+}
+
+/// The mode row: its word and choices at the left, Save and the folder button at the right.
+fn render_mode_row(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    state: &TrimmerState,
+    host: &dyn VideoHost,
+    out: &mut Vec<VideoCmd>,
+) {
+    render_row(ui, (H_MD, ROW_GAP), |ui| {
+        render_word(ui, look.theme, &look.i18n.tr("vt-mode-label"));
+        render_mode(ui, look, state, out);
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            // From the right edge: the folder button, then Save
+            render_folder(ui, look, state, host);
+            render_save(ui, look, state, host, out);
+        });
+    });
+}
+
+/// The column: caption row, stage, transport, timeline, times, status, mode and hint.
+fn render_column(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    form: &mut TrimmerUi,
+    state: &TrimmerState,
+    host: &dyn VideoHost,
+    out: &mut Vec<VideoCmd>,
+) {
+    // Top to bottom as the old window
+    render_open(ui, look, state, host, out);
+    render_preview(ui, look, form, state);
+    render_transport(ui, look, form, state);
+    render_strip(ui, look, form, state);
+    render_times(ui, look, form, state, out);
+    render_status(ui, look, state);
+    render_mode_row(ui, look, state, host, out);
+    render_hint(ui, look, state);
+}
+
+/// Decodes the frame of the playhead when the host has a decoder.
+fn update_frame(ui: &Ui, form: &mut TrimmerUi, state: &TrimmerState, host: &dyn VideoHost) {
+    // The decoder exists only in builds that have one
+    if let Some(source) = host.frames() {
+        request_frame(ui, form, state, &source);
+    }
+}
+
+/// Asks the decoder for the opened file's frame at the playhead.
+fn request_frame(ui: &Ui, form: &mut TrimmerUi, state: &TrimmerState, source: &Arc<dyn FrameSource>) {
+    // Only an open video has frames
+    let wanted = state
+        .input
+        .as_deref()
+        .filter(|_| state.opened)
+        .map(|file| (file, form.position));
+    form.feed.update(wanted, source, ui.ctx());
 }
 
 /// The whole window; returns the commands the user asked for.
@@ -347,23 +557,24 @@ pub fn render_window(
     state: &TrimmerState,
     host: &dyn VideoHost,
 ) -> Vec<VideoCmd> {
-    // Set up the pieces used below
     let mut out = Vec::new();
     form.sync(state);
-    ui.vertical(|ui| {
-        render_open(ui, look, state, host, &mut out);
-        // Without a video the window invites opening one
-        if !state.opened {
-            render_empty(ui, look);
+    form.tick(f64::from(ui.input(|i| i.unstable_dt)), state);
+    update_frame(ui, form, state, host);
+    // One column under the shell's frame
+    let spec = ToolSpec {
+        id: "vt",
+        toolbar: None,
+        left: None,
+        right: None,
+        footer: false,
+        main: MAIN,
+    };
+    tool_frame(ui, look.theme, &spec, |ui, part| {
+        // Only the middle part is used
+        if part == ToolPart::Centre {
+            render_column(ui, look, form, state, host, &mut out);
         }
-        render_times(ui, look, form, state, &mut out);
-        render_status(ui, look, state);
-        ui.horizontal(|ui| {
-            render_mode(ui, look, state, &mut out);
-            render_save(ui, look, state, host, &mut out);
-            render_folder(ui, look, state, host);
-        });
-        render_hint(ui, look, state);
     });
     out
 }
@@ -394,9 +605,8 @@ impl WindowContent for VideoTrimmerWindow {
             i18n: cx.i18n,
         };
         let host = Arc::clone(&self.host);
-        let commands = egui::CentralPanel::default()
-            .show(ui, |ui| render_window(ui, &look, &mut self.form, &state, &*host))
-            .inner;
+        // The tool frame draws its own margins and panels, straight on the window's area
+        let commands = render_window(ui, &look, &mut self.form, &state, &*host);
         // Progress arrives from the kernel while a cut runs
         ui.ctx()
             .request_repaint_after(std::time::Duration::from_millis(200));

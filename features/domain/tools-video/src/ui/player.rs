@@ -4,47 +4,25 @@
 //! The `$TS` window wraps a media element; here frames come from the host's [`FrameSource`] (FFmpeg frame extraction
 //! through the process seam, decision OI-B2). Sound is not played (see handoff B-39).
 
-use super::host::{Frame, FrameSource, PickKind, VideoHost};
+use super::feed::FrameFeed;
+use super::host::{FrameSource, PickKind, VideoHost};
 use super::{Look, VideoCmd};
 use crate::player::{FRAME, PlayerState, SEEK_STEP, VOLUME_STEP, seek_max, window_title};
-use egui::{ColorImage, Key, TextureHandle, TextureOptions, Ui};
+use egui::{Key, TextureHandle, Ui};
 use serde_json::json;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use sx_kernel::ReadView;
 use sx_shell::intents::Intent;
 use sx_shell::windows::{WindowContent, WindowCx};
 use sx_tools_data::video::format_trim_time;
 use sx_ui_kit::widgets::{ButtonVariant, SliderSpec, button, slider};
 
-/// What the decoding threads hand back.
-#[derive(Default)]
-struct Slot {
-    /// The length the probe found.
-    length: Option<f64>,
-    /// A decoded frame not yet on the screen.
-    frame: Option<Frame>,
-    /// A frame is being decoded.
-    busy: bool,
-}
-
 /// The window's own data: decoder results, the picture and the playback clock.
 #[derive(Default)]
 pub struct PlayerUi {
-    slot: Arc<Mutex<Slot>>,
-    texture: Option<TextureHandle>,
+    feed: FrameFeed,
     probed: Option<String>,
-    shown: Option<(String, i64)>,
     clock: f64,
-}
-
-/// Milliseconds of a time, the key of a frame.
-fn millis(seconds: f64) -> i64 {
-    (seconds * 1000.0).round() as i64
-}
-
-/// Locks the slot even after a panicked decoder.
-fn lock(slot: &Mutex<Slot>) -> std::sync::MutexGuard<'_, Slot> {
-    slot.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// The keys pressed in one frame.
@@ -158,48 +136,46 @@ fn update_probe(
     form: &mut PlayerUi,
     state: &PlayerState,
     source: &Arc<dyn FrameSource>,
-    ctx: egui::Context,
+    ctx: &egui::Context,
     out: &mut Vec<VideoCmd>,
 ) {
     // A new file needs its length
     if state.opened && form.probed != state.file {
-        form.probed.clone_from(&state.file);
-        form.shown = None;
-        let path = state.file.clone().unwrap_or_default();
-        let (slot, source, ctx) = (Arc::clone(&form.slot), Arc::clone(source), ctx.clone());
-        std::thread::spawn(move || {
-            let length = source.length(&path).unwrap_or(0.0);
-            lock(&slot).length = Some(length);
-            ctx.request_repaint();
-        });
+        restart_probe(form, state, source, ctx);
     }
     // The probe's answer goes to the kernel once
-    if let Some(length) = lock(&form.slot).length.take() {
+    if let Some(length) = form.feed.take_length() {
         out.push(VideoCmd::new("video_player.loaded", json!({ "length": length })));
     }
 }
 
+/// Forgets the old file's frame and reads the length of the newly opened one.
+fn restart_probe(
+    form: &mut PlayerUi,
+    state: &PlayerState,
+    source: &Arc<dyn FrameSource>,
+    ctx: &egui::Context,
+) {
+    form.probed.clone_from(&state.file);
+    form.feed.forget();
+    form.feed
+        .probe(state.file.clone().unwrap_or_default(), source, ctx);
+}
+
 /// Decodes the frame of the current time when it is not the one on the screen.
-fn update_frame(form: &mut PlayerUi, state: &PlayerState, source: &Arc<dyn FrameSource>, ctx: egui::Context) {
-    // A finished frame becomes the picture
-    if let Some(frame) = lock(&form.slot).frame.take() {
-        let image = ColorImage::from_rgba_unmultiplied([frame.width, frame.height], &frame.rgba);
-        form.texture = Some(ctx.load_texture("video-frame", image, TextureOptions::LINEAR));
-    }
-    let key = (state.file.clone().unwrap_or_default(), millis(state.time));
-    // One decode at a time, only for a time not shown yet
-    if state.opened && form.shown.as_ref() != Some(&key) && !lock(&form.slot).busy {
-        lock(&form.slot).busy = true;
-        form.shown = Some(key.clone());
-        let (slot, source, ctx) = (Arc::clone(&form.slot), Arc::clone(source), ctx.clone());
-        std::thread::spawn(move || {
-            let frame = source.frame(&key.0, key.1 as f64 / 1000.0);
-            let mut guard = lock(&slot);
-            guard.frame = frame;
-            guard.busy = false;
-            ctx.request_repaint();
-        });
-    }
+fn update_frame(
+    form: &mut PlayerUi,
+    state: &PlayerState,
+    source: &Arc<dyn FrameSource>,
+    ctx: &egui::Context,
+) {
+    // Only an open video has frames
+    let wanted = state
+        .file
+        .as_deref()
+        .filter(|_| state.opened)
+        .map(|file| (file, state.time));
+    form.feed.update(wanted, source, ctx);
 }
 
 /// Moves the position while playing, one small step per elapsed tenth of a second.
@@ -247,7 +223,7 @@ fn render_invitation(ui: &mut Ui, look: &Look<'_>) {
 /// The frame of an open video and the loading hint.
 fn render_opened(ui: &mut Ui, look: &Look<'_>, form: &PlayerUi, state: &PlayerState) {
     // A decoded frame is drawn, else an empty box stands for it
-    match &form.texture {
+    match form.feed.texture() {
         Some(texture) => render_picture(ui, texture),
         None => render_placeholder(ui),
     }
@@ -405,8 +381,8 @@ fn update_decoder(
 ) {
     // The decoder exists only in builds that have one
     if let Some(source) = host.frames() {
-        update_probe(form, state, &source, ctx.clone(), out);
-        update_frame(form, state, &source, ctx);
+        update_probe(form, state, &source, &ctx, out);
+        update_frame(form, state, &source, &ctx);
     }
 }
 
