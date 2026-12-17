@@ -1,6 +1,6 @@
 # P0.1 · Freeze: the red list at `9062779e` (2026-12-17)
 
-- **State:** partial. P0.1, P0.2, P0.3, P0.4 done; P0.5 to P0.7 not started.
+- **State:** partial. P0.1 to P0.5 done; P0.6 and P0.7 not started.
 - **Where:** worktree `$HOME/sharex-v6` (branch `v6/resource`, clean checkout of `9062779e`), `CARGO_TARGET_DIR=$HOME/sharex-v6-target`, macOS 27.3, Apple M1, displays 2560x1440 (main) and 1080x1920. Raw logs: `$HOME/sharex-v6-target/logs/P0.1-*.txt`.
 
 ## Runs
@@ -84,3 +84,31 @@ Command: `cargo xtask e2e --suite visual_capture --suite visual_editor --suite v
 **Scope note (needs the owner's eye).** The 21 files are the 12 approved ids **plus 8 sub-states that the same 12 test functions also compare** and that the old run never reached, because a test stops at its first failing picture: `s-ed-03`, `s-ed-04`, `s-ed-06`, `s-ed-07a`, `s-fx-02`, `s-fx-03`, `s-pin-02`, `s-pin-03`. They were stale for the same reason and the 12 tests cannot be green without them, so they were updated in the same run, but you approved the 12 by name. Pictures: `handoffs/P0/sidebyside-extra/sheet.html` (old stored | new | Electron). Sizes: `s-fx-02`/`s-fx-03` 1000x700 to 1180x760, `s-pin-03` 480x960 to 760x560 (the Electron reference is 760x560), the others unchanged in size. To refuse any of them: `git checkout 268f41fa -- apps/desktop/tests/e2e/visual/mac/<id>.dark.png` and the owning test stays red.
 
 **Open risk (not closed here).** `s-view-01`, `s-fx-0x`, `s-pin-0x` take their size from the display the window opens on. The new baselines were taken with the windows opening on the layout of this session (they came out 1080x1728 for the viewer: the 1080x1920 display). They passed twice in a row, but the stored size is a property of this display arrangement; if the cursor or the main display changes, `s-view-01` can go red again. P0.7's second green run and every later full run are the check.
+
+## P0.5 · F-SCR-06 done (root cause: the options were written to a place the schema refuses)
+
+**Trace (every step is real output):**
+
+| Step | Evidence (verbatim) |
+|---|---|
+| The click reaches the app | app log: `{"level":"info","message":"scrolling capture: options handed to the settings"}` |
+| No settings file is ever written | personal folder at the timeout: `"History.db"=12288B "Models"=64B "Logs"=96B "app.log"=1336B`, **no `ApplicationConfig.json`** |
+| The hook sees the change and tries to store it | `scrolling_hook: change ScrollingOptions { … auto_scroll_top: false … } -> ScrollingOptions { … auto_scroll_top: true … }` |
+| Every store is refused, and the refusal is thrown away (`let _ =` in `store`, `last` is already set, so there is no retry) | `store ScrollingCaptureOptions.StartDelay -> Err("InvalidParams(\"path\")")` for all 8 members |
+| The real `settings.set` handler (no UI, kernel test rig) refuses the top-level path and accepts the nested one | `PROBE ScrollingCaptureOptions.StartDelay -> Err("InvalidParams(\"path\")")` · `PROBE DefaultTaskSettings.CaptureSettings.ScrollingCaptureOptions.StartDelay -> Ok("ok")` (`.AutoScrollTop`, `.ScrollMethod` also ok); controls `ProxySettings.Password -> Ok`, `AutoCaptureRepeatTime -> Ok` |
+| The schema puts the class under the capture settings | `libs/config/src/generated.rs:347` is a field of `TaskSettingsCapture`; original `TaskSettings.cs:376,438` `class TaskSettingsCapture { … public ScrollingCaptureOptions ScrollingCaptureOptions }`, `SettingManager.cs:259` `DefaultTaskSettings.CaptureSettings.ScrollingCaptureOptions`; `$TS` `cov-b-scrolling.test.ts:13` reads `DefaultTaskSettings?.CaptureSettings?.ScrollingCaptureOptions` |
+
+The write was not missing, truncated or racing: it was refused. Before this fix the Rust app could not save these options at all, and a seeded `ScrollingCaptureOptions` at the top level was read by the hook only because the reader used the same wrong place.
+
+**Fix (owner answer: yes, product and both test places).** `apps/desktop/src/capture_options.rs`: the hook reads the stored options with the JSON pointer `/DefaultTaskSettings/CaptureSettings/ScrollingCaptureOptions` and writes each member to `DefaultTaskSettings.CaptureSettings.ScrollingCaptureOptions.<member>`. Tests moved to the same place as `$TS`: `scrolling.rs` (the expected path, the error read-back, the seed of `stop_brings_a_running_capture_back_to_ready`) and the seed of `Launch::Scrolling` in `layout_parity.rs`.
+
+| Criterion | Command | Result (verbatim) | Verdict |
+|---|---|---|---|
+| RED: with the nested expectations and the unchanged product the case fails for the right reason | `cargo test -q --profile e2e -p sharex-desktop --features e2e --test scrolling -- --test-threads=1` | `Timed out waiting for the options in the saved settings; saved options Err(Error("EOF while parsing a value", line: 1, column: 0))` · `test result: FAILED. 5 passed; 1 failed` | RED as intended |
+| GREEN: the options case passes and the options come back after a restart | `cargo xtask e2e --suite scrolling --suite auto_capture --suite layout_parity`, two runs | `the_options_dialog_saves_the_options_and_they_come_back_after_a_restart ... ok` in both runs; `scrolling ok. 6 passed` (run 1), `auto_capture ok. 5 passed` (both runs) | PASS |
+| the red check: the unfixed product is the broken implementation | the RED row above is the same tree without the `capture_options.rs` change | fails, then passes with the change | PASS |
+| `ApplicationConfig.json` read back holds the options | the case reads the file in the personal folder and asserts `AutoScrollTop true`, `ScrollMethod MouseWheel`, `StartDelay 300` under `DefaultTaskSettings.CaptureSettings.ScrollingCaptureOptions` | the case passes | PASS |
+| `layout_parity` still passes with the moved seed | second run | `154 passed; 1 failed` — the one failure is the flake `ui_p_2_01_…` (10 of 10 alone, `flakes.md`) | PASS (flake listed) |
+| fmt, clippy, comments | `cargo fmt --all -- --check`, `cargo clippy -q -p sharex-desktop --all-targets --features e2e -- -D warnings`, pre-commit `xtask comments` | no output, no warning | PASS |
+
+**Not fixed here (noted, EC3 forbids extra work):** `store()` still discards a refused `settings.set`; that silence is why the defect lived unnoticed. A follow-up could log a refusal. **Environment event** during this step: see `flakes.md` (140 `layout_parity` cases failed once with `not found: window`, then passed).

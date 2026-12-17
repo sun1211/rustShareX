@@ -1,6 +1,7 @@
 //! Keeps the options of the auto capture window, the scrolling capture window and the FFmpeg path in step with the settings.
 //!
-//! Original: `Program.Settings.AutoCapture*` and `Program.Settings.ScrollingCaptureOptions`, saved with the application settings.
+//! Original: `Program.Settings.AutoCapture*` and `TaskSettingsCapture.ScrollingCaptureOptions` (kept in
+//! `DefaultTaskSettings.CaptureSettings`), saved with the application settings.
 //! Each hook loads the stored values once, at the first frame whose settings are loaded, and writes a change back as soon as
 //! the window changed the options (F-AUTO-01, F-SCR-06).
 
@@ -152,6 +153,12 @@ fn scrolling_options_of(stored: &Value) -> ScrollingOptions {
     }
 }
 
+/// Where the original and `$TS` keep the scrolling options: `TaskSettingsCapture.ScrollingCaptureOptions` of the default task
+/// (`settings.set` path, and the same place as a JSON pointer into the stored document).
+const SCROLLING_OPTIONS_PATH: &str = "DefaultTaskSettings.CaptureSettings.ScrollingCaptureOptions";
+/// The same place as a JSON pointer.
+const SCROLLING_OPTIONS_POINTER: &str = "/DefaultTaskSettings/CaptureSettings/ScrollingCaptureOptions";
+
 /// The frame hook of the scrolling capture options.
 pub fn scrolling_hook(hub: Arc<ScrollingHub>) -> FrameHook {
     let mut last: Option<ScrollingOptions> = None;
@@ -162,8 +169,9 @@ pub fn scrolling_hook(hub: Arc<ScrollingHub>) -> FrameHook {
         };
         // The first frame with loaded settings applies the stored options
         let Some(before) = last else {
+            // The options are a member of the capture settings of the default task, not of the application document itself
             let stored = app
-                .get("ScrollingCaptureOptions")
+                .pointer(SCROLLING_OPTIONS_POINTER)
                 .map_or_else(ScrollingOptions::default, scrolling_options_of);
             hub.set_options(stored);
             last = Some(stored);
@@ -187,7 +195,8 @@ pub fn scrolling_hook(hub: Arc<ScrollingHub>) -> FrameHook {
             ("AutoUpload", json!(current.auto_upload)),
             ("ShowRegion", json!(current.show_region)),
         ] {
-            store(dispatcher, &format!("ScrollingCaptureOptions.{member}"), value);
+            // The settings schema refuses a path that is not a member of the document, so the nested path is exact
+            store(dispatcher, &format!("{SCROLLING_OPTIONS_PATH}.{member}"), value);
         }
     })
 }

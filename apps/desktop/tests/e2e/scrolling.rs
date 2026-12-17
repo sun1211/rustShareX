@@ -268,10 +268,12 @@ fn words_of(s: &mut Session, id: &str) -> Option<String> {
 #[test]
 fn stop_brings_a_running_capture_back_to_ready() {
     // A 5 s scroll delay makes a run last about 25 s: only Stop can bring the window to rest within the 10 s wait below
+    // The options live in the capture settings of the default task (original `TaskSettingsCapture`, `$TS` cov-b-scrolling)
     let mut slow = options_on_scripted_page();
     slow.seed = vec![(
         "ApplicationConfig.json".to_owned(),
-        json!({ "ScrollingCaptureOptions": { "ScrollDelay": 5000 } }).to_string(),
+        json!({ "DefaultTaskSettings": { "CaptureSettings": { "ScrollingCaptureOptions": { "ScrollDelay": 5000 } } } })
+            .to_string(),
     )];
     run_test(
         &APP_STOPPED,
@@ -362,7 +364,8 @@ fn the_options_dialog_saves_the_options_and_they_come_back_after_a_restart() {
         || {
             let text = std::fs::read_to_string(&file).ok()?;
             let document: serde_json::Value = serde_json::from_str(&text).ok()?;
-            let options = &document["ScrollingCaptureOptions"];
+            // Where the original and `$TS` keep them: the capture settings of the default task
+            let options = &document["DefaultTaskSettings"]["CaptureSettings"]["ScrollingCaptureOptions"];
             (options["AutoScrollTop"] == true
                 && options["ScrollMethod"] == "MouseWheel"
                 && options["StartDelay"] == 300)
@@ -372,8 +375,8 @@ fn the_options_dialog_saves_the_options_and_they_come_back_after_a_restart() {
     // The file and the app's log say what was written instead
     .map_err(|e| {
         let kept = std::fs::read_to_string(&file).unwrap_or_default();
-        let options =
-            serde_json::from_str::<serde_json::Value>(&kept).map(|d| d["ScrollingCaptureOptions"].clone());
+        let options = serde_json::from_str::<serde_json::Value>(&kept)
+            .map(|d| d["DefaultTaskSettings"]["CaptureSettings"]["ScrollingCaptureOptions"].clone());
         format!("{e}; saved options {options:?}; log {:?}", first.log_tail(40))
     })
     .unwrap();

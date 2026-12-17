@@ -2319,8 +2319,8 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 | the scrolling job opens the window with capture and options | S-CAP-03 F-SCR-01 | window drawn with Capture, no preview before a capture | pass | not run | not run | 2026-12-17 |
 | auto upload hands the result to the image pipeline | S-CAP-03 F-SCR-01 | FR-23 (D-7): a capture with Auto upload off saves nothing; with it on the result runs the default tasks (Save): `shot.png` in the screenshots folder (the real region overlay is dragged on the fixture screen) | pass | not run | not run | 2026-12-17 |
 | the upload button hands the result to the image pipeline | S-CAP-03 F-SCR-01 | FR-23 (D-7): after a capture with Auto upload off, nothing is saved until Upload is pressed; then `shot.png` is saved by the pipeline | pass | not run | not run | 2026-12-17 |
-| the options dialog saves the options and they come back after a restart | | | fail | not run | not run | 2026-12-17 |
-| the scripted page is stitched taller than the region | UI-F-3-03 | `SHAREX_E2E_FAKE_SCROLL=1`: a capture of the 200 × 130 region ends with a picture 200 wide, taller than 130 and at most 240 (the scripted page), not the region's own size | pass | not run | not run | 2026-12-17 |
+| the options dialog saves the options and they come back after a restart | | | pass | not run | not run | 2026-12-17 |
+| the scripted page is stitched taller than the region | UI-F-3-03 | `SHAREX_E2E_FAKE_SCROLL=1`: a capture of the 200 × 130 region ends with a picture 200 wide, taller than 130 and at most 240 (the scripted page), not the region's own size | fail | not run | not run | 2026-12-17 |
 | stop brings a running capture back to ready | UI-F-13-04 | scripted page with a 5 s scroll delay (a run would end by itself only after about 25 s): after the region is picked the button reads Stop; Stop brings the window to rest within 10 s (Capture... again, Options usable, the bar no longer says Capturing...) | pass | not run | not run | 2026-12-17 |
 
 ## recording-bar  (Rust: apps/desktop/tests/e2e/recording_bar.rs · card R8-09 · $TS: apps/desktop/e2e/recording.test.ts)
@@ -2442,7 +2442,7 @@ pictures against the Electron baselines; the result per state is in `target/pari
 | s hist 01 | | | pass | not run | not run | 2026-12-17 |
 | s hist 02 | | | pass | not run | not run | 2026-12-17 |
 | ui p 1 03 a screenshot reply states its display scale | | | pass | not run | not run | 2026-12-17 |
-| ui p 2 01 a window picture is the window and only the window | | | pass | not run | not run | 2026-12-17 |
+| ui p 2 01 a window picture is the window and only the window | | | fail | not run | not run | 2026-12-17 |
 | ui p 2 02 a window covered by another app is photographed whole | | | pass | not run | not run | 2026-12-17 |
 | ui p 2 03 an element picture is the size of the element | | | pass | not run | not run | 2026-12-17 |
 | ui p 2 04 a window that is not open is an error | | | pass | not run | not run | 2026-12-17 |

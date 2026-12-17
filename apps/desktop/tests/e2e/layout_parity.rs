@@ -174,9 +174,11 @@ fn options(launch: Launch) -> SessionOptions {
                 ("SHAREX_E2E_FAKE_CAPTURE".to_owned(), layout("single")),
                 ("SHAREX_E2E_FAKE_SCROLL".to_owned(), "1".to_owned()),
             ],
+            // The options live in the capture settings of the default task (original `TaskSettingsCapture`)
             seed: vec![(
                 "ApplicationConfig.json".to_owned(),
-                json!({ "ScrollingCaptureOptions": { "ScrollDelay": 5000 } }).to_string(),
+                json!({ "DefaultTaskSettings": { "CaptureSettings": { "ScrollingCaptureOptions": { "ScrollDelay": 5000 } } } })
+                    .to_string(),
             )],
             ..SessionOptions::default()
         },
