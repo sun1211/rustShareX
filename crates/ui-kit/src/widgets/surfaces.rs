@@ -958,6 +958,41 @@ pub fn empty_block(
     .response
 }
 
+/// An [`empty_block`] as the windows that draw it with a 28 px glyph do: the hint is a node of its own, on an 18 px line.
+pub fn empty_block_hinted(
+    ui: &mut Ui,
+    theme: &Theme,
+    (id, hint_id): (&str, &str),
+    icon: Icon,
+    (title, hint): (&str, &str),
+) {
+    let p = theme.palette();
+    ui.vertical_centered(|ui| {
+        a11y::describe_ui(ui, accesskit::Role::Group, title, id);
+        ui.spacing_mut().item_spacing.y = SPACE_8;
+        ui.add_space(EMPTY_PAD);
+        ui.add(icon.image(EMPTY_SMALL_GLYPH).tint(p.text_tertiary));
+        ui.label(
+            egui::RichText::new(title)
+                .font(crate::fonts::font(14.0, 600))
+                .color(p.text)
+                .line_height(Some(EMPTY_TITLE_LINE)),
+        );
+        // The hint is found by its own id
+        let line = ui.label(
+            egui::RichText::new(hint)
+                .size(12.0)
+                .color(p.text_secondary)
+                .line_height(Some(EMPTY_TITLE_LINE)),
+        );
+        a11y::annotate(ui.ctx(), &line, hint_id);
+        a11y::set_label(ui.ctx(), &line, hint);
+    });
+}
+
+/// The glyph of [`empty_block_hinted`].
+const EMPTY_SMALL_GLYPH: f32 = 28.0;
+
 /// Space above and below an empty block.
 const EMPTY_PAD: f32 = 32.0;
 /// Space between an empty block's words and its sides.

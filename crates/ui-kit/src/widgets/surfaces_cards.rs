@@ -228,12 +228,15 @@ pub fn banner(ui: &mut Ui, theme: &Theme, id: &str, kind: StatusKind, text: &str
 
 /// The padding of a drop zone (`.dropzone { padding: 24px }`).
 const DROP_PAD: f32 = 24.0;
-/// The border of a drop zone (`.dashed { border: 1.5px dashed }`, which the old app draws 1 px wide).
-const DROP_BORDER: f32 = 1.0;
+/// The border of a drop zone (`.dashed { border: 1.5px dashed }`).
+const DROP_BORDER: f32 = 1.5;
 /// The size of the glyph of a drop zone.
 const DROP_ICON: f32 = 28.0;
-/// The length of a dash and of the gap after it, as the old picture `s-tool-08` draws them.
-const DASH: (f32, f32) = (3.0, 2.0);
+/// The length of a dash and of the gap after it.
+const DASH: f32 = 4.0;
+/// The border of a filling drop zone as the old app's window draws it (`s-tool-08`): its 1.5 px come out 1 px wide, dashes of
+/// 3 with gaps of 2.
+const FILL_BORDER: (f32, f32, f32) = (1.0, 3.0, 2.0);
 
 /// The outline of a rounded rectangle as a list of points: the corners are quarter circles of 6 steps.
 fn get_rounded_outline(rect: Rect, radius: f32) -> Vec<Pos2> {
@@ -278,19 +281,18 @@ pub fn drop_zone(ui: &mut Ui, theme: &Theme, id: &str, icon: Icon, text: &str) -
                 );
             });
         });
-    paint_drop_border(ui, theme, inner.response.rect);
+    paint_drop_border(ui, theme, inner.response.rect, (DROP_BORDER, DASH, DASH));
     let response = ui.interact(inner.response.rect, ui.scope_id().with(id), Sense::hover());
     response.widget_info(|| WidgetInfo::labeled(accesskit::Role::Group, true, text));
     a11y::annotate(ui.ctx(), &response, id);
     response
 }
 
-/// The dashes of a drop zone, half a border inside its rectangle.
-fn paint_drop_border(ui: &Ui, theme: &Theme, rect: Rect) {
-    let outline = get_rounded_outline(rect.shrink(DROP_BORDER / 2.0), RADIUS_MD);
-    let line = Stroke::new(DROP_BORDER, theme.palette().control_border_hover);
-    ui.painter()
-        .extend(Shape::dashed_line(&outline, line, DASH.0, DASH.1));
+/// The dashes of a drop zone, half a border inside its rectangle: `border` is the width, the dash and the gap.
+fn paint_drop_border(ui: &Ui, theme: &Theme, rect: Rect, (width, dash, gap): (f32, f32, f32)) {
+    let outline = get_rounded_outline(rect.shrink(width / 2.0), RADIUS_MD);
+    let line = Stroke::new(width, theme.palette().control_border_hover);
+    ui.painter().extend(Shape::dashed_line(&outline, line, dash, gap));
 }
 
 /// The height of a filling drop zone's words: glyph 28, 6, title 18, 6, hint 16.
@@ -310,7 +312,7 @@ pub fn drop_zone_filling(
     let p = theme.palette();
     let size = Vec2::new(ui.available_width(), height.max(DROP_BLOCK + 2.0 * DROP_PAD));
     let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
-    paint_drop_border(ui, theme, rect);
+    paint_drop_border(ui, theme, rect, FILL_BORDER);
     // The block sits in the middle, inside the padding
     let room = Vec2::new(rect.width() - 2.0 * DROP_PAD, DROP_BLOCK);
     let block = UiBuilder::new().max_rect(Rect::from_center_size(rect.center(), room));

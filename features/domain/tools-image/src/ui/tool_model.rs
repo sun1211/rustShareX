@@ -138,8 +138,10 @@ pub enum Text {
     Background,
     /// The watermark text colour, as `#rrggbb`.
     WmColor,
-    /// The picture path typed into a single-picture window.
+    /// The picture path typed into a single-picture window, or the comparer's first.
     Image,
+    /// The path typed into the comparer's second box.
+    SecondImage,
 }
 
 /// What the user asked for in a frame.
@@ -1101,7 +1103,8 @@ impl ToolState {
             Text::Folder => self.folder = value,
             Text::WmText => self.wm.text = value,
             Text::WmImage => self.wm_image = value,
-            Text::Image => self.type_image(value),
+            Text::Image => self.type_image(0, value),
+            Text::SecondImage => self.type_image(1, value),
             Text::Background => self.set_background(&value),
             Text::WmColor => {
                 // A text that is not a colour keeps the old one
@@ -1316,13 +1319,13 @@ impl ToolState {
     }
 
     /// Puts a picture into a single-picture slot.
-    fn type_image(&mut self, path: String) {
-        // An emptied box means no picture at all, not a picture with an empty name
-        if path.is_empty() {
+    fn type_image(&mut self, slot: usize, path: String) {
+        // An emptied box means no picture at all, not a picture with an empty name; the comparer keeps its other picture
+        if path.is_empty() && self.tool != Tool::Comparer {
             self.files.clear();
             return;
         }
-        self.set_slot(0, path);
+        self.set_slot(slot, path);
     }
 
     /// Puts a picture in a slot of a fixed-slot tool.

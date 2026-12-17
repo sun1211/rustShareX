@@ -3,10 +3,10 @@
 
 use super::tool_model::{Field, Flag, ICON_SIZES, Pick, Text, ToolAction, ToolView};
 use super::widgets::{
-    Choice, Field as TextField, Look, Push, measure_push, render_button, render_check, render_check_text,
-    render_color, render_field, render_grid_size, render_hint, render_icon_action, render_mono_field,
-    render_muted, render_path, render_picture, render_position_grid, render_push, render_radio, render_seg,
-    render_select, render_slider, render_split_grid, render_text, render_unit_number,
+    Choice, Field as TextField, Look, Push, measure_push, render_check, render_check_text, render_color,
+    render_field, render_grid_size, render_hint, render_icon_action, render_mono_field, render_muted,
+    render_path, render_position_grid, render_push, render_radio, render_seg, render_select, render_slider,
+    render_split_grid, render_strong, render_text, render_unit_number,
 };
 use crate::tools::Tool;
 use egui::{TextureHandle, Ui, Vec2, accesskit};
@@ -16,7 +16,7 @@ use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::generated::{H_SM, RADIUS_SM};
 use sx_ui_kit::widgets::{
     CardActionSpec, ListRow, Pane, StatusKind, TextKind, ToolPart, ToolSpec, banner, card_action,
-    drop_zone_filling, empty_block, field, flush_list_box, tool_frame, tool_row,
+    drop_zone_filling, empty_block, empty_block_hinted, field, flush_list_box, tool_frame, tool_row,
 };
 
 /// Space between the buttons of the list's bar.
@@ -38,6 +38,23 @@ const PNG_GAP: f32 = 8.0;
 const NOTE_GAP: f32 = 6.0;
 /// The gap of the watermark's source rows (`.v`).
 const SOURCE_GAP: f32 = 8.0;
+/// The comparer's path boxes (`.w-lg`) and the extra space before the second (`.tool-gap` less the bar's own gap).
+const SLOT_WIDTH: f32 = 260.0;
+const SLOT_GAP: f32 = 12.0;
+/// What the rest of the bar takes (two names, two buttons, the switch and the gaps), and the narrowest a box gets.
+const SLOT_FIXED: f32 = 440.0;
+const SLOT_MIN: f32 = 80.0;
+/// The middle of the comparer has no padding of its own.
+const BARE: Pane = Pane {
+    width: 0.0,
+    pad: 0,
+    gap: 0.0,
+};
+/// The height of the comparer's empty state: 32, glyph 28, 8, title 18, 8, hint 18, 32.
+const COMPARE_EMPTY: f32 = 144.0;
+/// The padding and row gap of the comparer's result (`.p16 .v.g8`).
+const RESULT_PAD: i8 = 16;
+const RESULT_GAP: f32 = 8.0;
 /// The height of one 12 px line.
 const LINE_HEIGHT: f32 = 15.0;
 /// The one column of the single-picture tools: 20 px around, 16 px between its blocks.
@@ -164,25 +181,6 @@ fn render_group(ui: &mut Ui, (id, name, gap): (&str, &str, f32), add: impl FnOnc
     });
 }
 
-/// A radio group whose ids are `<id>-<name>`.
-fn render_choices(
-    ui: &mut Ui,
-    draw: &Draw<'_>,
-    out: &mut Vec<ToolAction>,
-    (id, key): (&str, &str),
-    names: &[String],
-    at: usize,
-    pick: Pick,
-) {
-    let options: Vec<(String, String)> = names
-        .iter()
-        .map(|n| (format!("{id}-{}", n.to_lowercase()), n.clone()))
-        .collect();
-    render_radio(ui, &draw.look, out, (id, key), &options, at, move |i| {
-        ToolAction::Pick(pick, i)
-    });
-}
-
 /// A slider.
 fn render_slide(
     ui: &mut Ui,
@@ -196,18 +194,6 @@ fn render_slide(
     render_slider(ui, &draw.look, out, ids, how, value, move |v| {
         ToolAction::Num(field, v)
     });
-}
-
-/// A button.
-fn render_act(
-    ui: &mut Ui,
-    draw: &Draw<'_>,
-    out: &mut Vec<ToolAction>,
-    ids: (&str, &str),
-    action: ToolAction,
-    enabled: bool,
-) {
-    render_button(ui, &draw.look, out, ids, action, enabled);
 }
 
 /// The file list pane: the button bar, then the empty words or the rows.
@@ -1223,27 +1209,98 @@ fn render_end_run(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>, id: &
     });
 }
 
-/// The comparer's picture slots and result.
-fn render_comparer(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
-    render_text(ui, &draw.look, "s-cp-first", &draw.view.first);
-    render_act(
-        ui,
-        draw,
-        out,
-        ("s-cp-choose-first", "it-cp-first"),
-        ToolAction::BrowseSlot(0),
-        true,
-    );
-    render_text(ui, &draw.look, "s-cp-second", &draw.view.second);
-    render_act(
-        ui,
-        draw,
-        out,
-        ("s-cp-choose-second", "it-cp-second"),
-        ToolAction::BrowseSlot(1),
-        true,
-    );
-    // Without a comparison the placeholder and the status explain what is missing
+/// The comparer: the two boxes and the view switch in the top bar, the empty state or the result under it.
+fn render_comparer_part(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>, part: ToolPart) {
+    // Only a top bar and a middle
+    match part {
+        ToolPart::Toolbar => render_compare_bar(ui, draw, out),
+        ToolPart::Centre => render_compare_body(ui, draw, out),
+        ToolPart::Left | ToolPart::Right | ToolPart::Footer => {}
+    }
+}
+
+/// Image 1, Image 2 and, at the right end, how to compare them.
+fn render_compare_bar(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    // The boxes give way when the window is narrower than the old one
+    let width = get_slot_width(ui.available_width());
+    let first = PathBox {
+        ids: ("s-cp-first", "it-cp-image1"),
+        value: &draw.view.first,
+        text: Text::Image,
+        browse: "s-cp-choose-first",
+        action: ToolAction::BrowseSlot(0),
+    };
+    render_compare_slot(ui, draw, out, first, width);
+    // The second picture stands a little apart (`.tool-gap`)
+    ui.add_space(SLOT_GAP);
+    let second = PathBox {
+        ids: ("s-cp-second", "it-cp-image2"),
+        value: &draw.view.second,
+        text: Text::SecondImage,
+        browse: "s-cp-choose-second",
+        action: ToolAction::BrowseSlot(1),
+    };
+    render_compare_slot(ui, draw, out, second, width);
+    let right = egui::Layout::right_to_left(egui::Align::Center);
+    ui.with_layout(right, |ui| render_compare_modes(ui, draw, out));
+}
+
+/// How wide each path box is in a bar `bar` wide: half of what the names, buttons and the switch leave, at most `.w-lg`.
+fn get_slot_width(bar: f32) -> f32 {
+    ((bar - SLOT_FIXED) / 2.0).clamp(SLOT_MIN, SLOT_WIDTH)
+}
+
+/// One picture of the top bar: its name, its path and Choose….
+fn render_compare_slot(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    out: &mut Vec<ToolAction>,
+    path: PathBox<'_>,
+    width: f32,
+) {
+    let label = draw.look.i18n.tr(path.ids.1);
+    render_strong(ui, &draw.look, &label);
+    let entry = TextField {
+        id: path.ids.0,
+        label: &label,
+        hint: "",
+        kind: TextKind::Single,
+        enabled: true,
+        width,
+    };
+    // A typed path is taken at once
+    let text = path.text;
+    let make = |v| ToolAction::Text(text, v);
+    render_mono_field(ui, &draw.look, out, &entry, path.value, make);
+    let push = Push {
+        icon: None,
+        primary: false,
+        enabled: true,
+        small: true,
+        width: 0.0,
+    };
+    let choose = (path.browse, "it-cp-choose");
+    render_push(ui, &draw.look, out, choose, push, path.action);
+}
+
+/// Slider or Diff View.
+fn render_compare_modes(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    // The two words of the old segmented control
+    let options = [
+        ("s-cp-mode-slider".to_owned(), draw.look.i18n.tr("it-cp-slider")),
+        ("s-cp-mode-diff".to_owned(), draw.look.i18n.tr("it-cp-diff")),
+    ];
+    let label = draw.look.i18n.tr("it-cp-mode");
+    let ids = ("s-cp-mode", label.as_str());
+    let at = draw.values.cp.1;
+    render_seg(ui, &draw.look, out, ids, &options, at, |i| {
+        ToolAction::Pick(Pick::CpMode, i)
+    });
+}
+
+/// Until both pictures are compared, what to do; then the result.
+fn render_compare_body(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    // The result replaces the placeholder
     if draw.view.has_comparison {
         render_comparison(ui, draw, out);
     } else {
@@ -1251,46 +1308,57 @@ fn render_comparer(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
     }
 }
 
-/// The comparer before two pictures are chosen.
+/// The comparer before two pictures are chosen, in the middle of the window.
 fn render_comparer_empty(ui: &mut Ui, draw: &Draw<'_>) {
-    render_text(
-        ui,
-        &draw.look,
-        "s-cp-placeholder",
-        &draw.look.i18n.tr("it-cp-placeholder"),
-    );
-    render_text(ui, &draw.look, "s-cp-status", &draw.view.status);
+    // Glyph, what to do, and why nothing shows yet
+    ui.add_space((ui.available_height() - COMPARE_EMPTY).max(0.0) / 2.0);
+    let words = draw.look.i18n.tr("it-cp-placeholder");
+    let ids = ("s-cp-placeholder", "s-cp-status");
+    let text = (words.as_str(), draw.view.status.as_str());
+    empty_block_hinted(ui, draw.look.theme, ids, Icon::Columns2, text);
 }
 
-/// The comparer's result: similarity, mode, slider and the difference picture.
+/// The comparer's result: the picture, the slider of its mode and the similarity line.
 fn render_comparison(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
-    // Comparer card: similarity text and the view mode
+    let frame = egui::Frame::new().inner_margin(RESULT_PAD);
+    frame.show(ui, |ui| render_comparison_rows(ui, draw, out));
+}
+
+/// The rows of the result, the picture taking what the others leave.
+fn render_comparison_rows(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    ui.spacing_mut().item_spacing.y = RESULT_GAP;
+    let height = ui.available_height() - get_result_room(draw.values.cp.1);
+    let name = draw.view.preview_title.clone();
+    render_picture_box(ui, draw, ("s-cp-diff", &name), height);
+    // Only the Slider mode has the slider
+    if draw.values.cp.1 == 0 {
+        render_compare_slider(ui, draw, out);
+    }
+    ui.horizontal(|ui| render_compare_line(ui, draw));
+}
+
+/// What the rows under the picture take: the similarity line, and the slider in its mode.
+fn get_result_room(mode: usize) -> f32 {
+    // A slider row is a text line high too
+    match mode {
+        0 => 2.0 * (LINE_HEIGHT + RESULT_GAP),
+        _ => LINE_HEIGHT + RESULT_GAP,
+    }
+}
+
+/// The slider of the Slider mode.
+fn render_compare_slider(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
+    let ids = ("s-cp-slider", "it-cp-position");
+    render_slide(ui, draw, out, ids, draw.values.cp.0, Field::CpSlider);
+}
+
+/// The similarity at the left, the status at the right.
+fn render_compare_line(ui: &mut Ui, draw: &Draw<'_>) {
     render_text(ui, &draw.look, "s-cp-similarity", &draw.view.similarity);
-    let modes = ["Slider".to_owned(), "Diff".to_owned()];
-    render_choices(
-        ui,
-        draw,
-        out,
-        ("s-cp-mode", "it-cp-mode"),
-        &modes,
-        draw.values.cp.1,
-        Pick::CpMode,
-    );
-    render_slide(
-        ui,
-        draw,
-        out,
-        ("s-cp-slider", "it-cp-slider"),
-        draw.values.cp.0,
-        Field::CpSlider,
-    );
-    render_picture(
-        ui,
-        "s-cp-diff",
-        &draw.view.preview_title,
-        draw.texture,
-        Vec2::new(400.0, 300.0),
-    );
+    let right = egui::Layout::right_to_left(egui::Align::Center);
+    ui.with_layout(right, |ui| {
+        render_muted(ui, &draw.look, "s-cp-status", &draw.view.status);
+    });
 }
 
 /// The icon converter's picture side: the path, then the drop zone or the picture, then its size.
@@ -1475,9 +1543,19 @@ fn get_column_spec(id: &str) -> ToolSpec<'_> {
     }
 }
 
-/// The comparer in a panel.
+/// The comparer's window: the top bar over the middle.
 fn render_comparer_panel(ui: &mut Ui, draw: &Draw<'_>, out: &mut Vec<ToolAction>) {
-    egui::CentralPanel::default().show(ui, |ui| render_comparer(ui, draw, out));
+    let spec = ToolSpec {
+        id: "s-cp",
+        toolbar: true,
+        left: None,
+        right: None,
+        footer: false,
+        main: BARE,
+    };
+    tool_frame(ui, draw.look.theme, &spec, |ui, part| {
+        render_comparer_part(ui, draw, out, part);
+    });
 }
 
 /// The icon converter's window: the picture and, at the right, its options.

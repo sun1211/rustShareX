@@ -311,6 +311,13 @@ pub fn render_radio<A>(
     }
 }
 
+/// A medium label of the body size (`.lbl.medium`), beside the control it names.
+pub fn render_strong(ui: &mut Ui, look: &Look<'_>, text: &str) {
+    let font = sx_ui_kit::fonts::font(13.0, 500);
+    let words = RichText::new(text).font(font).color(look.theme.palette().text);
+    ui.label(words);
+}
+
 /// Secondary text of 12 px (`.small.muted`), wrapping, with a stable id. No words, no height (the old empty `div`).
 pub fn render_muted(ui: &mut Ui, look: &Look<'_>, id: &str, text: &str) {
     let ink = look.theme.palette().text_secondary;

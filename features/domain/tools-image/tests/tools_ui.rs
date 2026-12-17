@@ -949,6 +949,44 @@ fn icon_tells_the_size_of_the_picture() {
     assert_eq!(label(&h, "s-ic-size"), "8 × 4 pixels");
 }
 
+/// Covers: [UI-S-10-01] the comparer shows the old top bar and empty state, in the old order (s-tool-07)
+#[test]
+fn comparer_shows_the_old_labels_in_order() {
+    old_labels_are_in_order(&[Tool::Comparer]);
+}
+
+/// Covers: [UI-S-10-15] both paths typed into the comparer's boxes are compared; emptying the first drops the result and keeps
+/// the second
+#[test]
+fn comparer_takes_typed_paths() {
+    // Scenario: the window opens empty; two paths are typed, then the first is cleared
+    let (host, _io, _p) = host();
+    let mut h = window(&host, Tool::Comparer, &[]);
+    let first = sx_feature_tools_image::ui::tool_model::Text::Image;
+    let second = sx_feature_tools_image::ui::tool_model::Text::SecondImage;
+    h.state_mut()
+        .state
+        .apply(ToolAction::Text(first, "/pics/a.png".to_owned()));
+    h.state_mut()
+        .state
+        .apply(ToolAction::Text(second, "/pics/b.png".to_owned()));
+    // The comparison runs on a thread of its own
+    for _ in 0..600 {
+        h.step();
+        // The similarity line appears with the result
+        if has(&h, "s-cp-similarity") {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert!(label(&h, "s-cp-similarity").starts_with("Similarity:"));
+    h.state_mut().state.apply(ToolAction::Text(first, String::new()));
+    pump(&mut h);
+    assert!(has(&h, "s-cp-placeholder") && !has(&h, "s-cp-similarity"));
+    let kept = h.get_by(|n| n.author_id() == Some("s-cp-second"));
+    assert_eq!(kept.accesskit_node().value().as_deref(), Some("/pics/b.png"));
+}
+
 /// Covers: [UI-S-10-01] the combiner says how many pictures its preview put together (s-tool-01, `combiner.previewing`)
 #[test]
 fn combiner_says_how_many_pictures_it_previews() {
