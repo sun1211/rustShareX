@@ -3,7 +3,9 @@
 //! Original: `VideoThumbnailerWindow`. Ported from: `$TS packages/ui-dom/src/tools/video-thumbnailer/video-thumbnailer-window.tsx`.
 
 use super::host::{PickKind, VideoHost};
-use super::parts::{How, measure_push, render_absent, render_failure, render_push, render_small};
+use super::parts::{
+    How, measure_push, render_absent, render_failure, render_push, render_section, render_small,
+};
 use super::{Look, VideoCmd};
 use crate::video_tools::state::{JobView, VideoState};
 use egui::{Align, Layout, Pos2, Rect, Sense, Ui, UiBuilder, vec2};
@@ -18,9 +20,8 @@ use sx_tools_data::video::{
 };
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::widgets::{
-    CardActionSpec, NumberFieldSpec, Pane, SelectOption, SelectSpec, TextFieldSpec, TextKind, ToggleKind,
-    ToolPart, ToolSpec, card_action, hint_label, number_field, progress_bar, select, switch_row, text_field,
-    toggle, tool_frame, tool_row,
+    NumberFieldSpec, Pane, SelectOption, SelectSpec, TextFieldSpec, TextKind, ToggleKind, ToolPart, ToolSpec,
+    hint_label, number_field, progress_bar, select, switch_row, text_field, toggle, tool_frame, tool_row,
 };
 
 /// The one column of the window (`.p20.v.g12`).
@@ -470,22 +471,6 @@ fn render_pair(ui: &mut Ui, gap: f32, (left, right): (impl FnOnce(&mut Ui), impl
     let ((), first) = columns.cell(ui, 0, left);
     let ((), second) = columns.cell(ui, 1, right);
     columns.finish(ui, first.max(second));
-}
-
-/// One card of the window, its glyph beside its title; returns what the body returned.
-fn render_section<R>(
-    ui: &mut Ui,
-    look: &Look<'_>,
-    (id, key, icon): (&str, &str, Icon),
-    body: impl FnOnce(&mut Ui) -> R,
-) -> R {
-    let title = look.i18n.tr(key);
-    let head = CardActionSpec {
-        id,
-        title: &title,
-        icon: Some(icon),
-    };
-    card_action(ui, look.theme, &head, |_| {}, body).inner.1
 }
 
 /// The Thumbnails and Output cards side by side, the Output card as high as the other (a grid row stretches its cells).

@@ -389,3 +389,132 @@ fn the_trimmer_shows_the_error_of_a_file_that_is_not_a_gif() {
     assert_eq!(text(&h, "gt-error"), "This is not a valid animated GIF.");
     assert!(has(&h, "gt-empty"));
 }
+
+/// The maker as the old window opens: 1120 x 650 (the harness keeps 8 px at every side).
+fn maker_at_old_size(state: GifState) -> Harness<'static, Rig<MakerUi>> {
+    // The window opens at the standard size
+    let mut h = maker(state);
+    h.set_size(egui::vec2(1136.0, 666.0));
+    settle(&mut h);
+    h
+}
+
+fn rect<S>(h: &Harness<'_, S>, id: &str) -> egui::Rect {
+    h.get_by(|n| n.author_id() == Some(id)).rect()
+}
+
+/// Where the node with the words `wanted` is: of those the one first from the top, then from the left.
+fn at<S>(h: &Harness<'_, S>, wanted: &str) -> egui::Pos2 {
+    h.get_all_by_label(wanted)
+        .map(|n| n.rect().left_top())
+        .min_by(|a, b| (a.y, a.x).partial_cmp(&(b.y, b.x)).expect("numbers"))
+        .unwrap_or_else(|| panic!("no `{wanted}`"))
+}
+
+/// Where `wanted` was painted, and in what colour.
+fn painted<S>(h: &Harness<'_, S>, wanted: &str) -> Option<(egui::Pos2, egui::Color32)> {
+    h.output().shapes.iter().find_map(|s| {
+        // Only text shapes carry words
+        if let egui::Shape::Text(t) = &s.shape {
+            // The ink is the galley's own, or the shape's when the galley leaves it to the painter
+            let ink = match t.galley.job.sections[0].format.color {
+                egui::Color32::PLACEHOLDER => t.fallback_color,
+                own => own,
+            };
+            // The one with the wanted words
+            return (t.galley.text() == wanted).then_some((t.pos, ink));
+        }
+        None
+    })
+}
+
+/// Covers: [UI-S-10-01] the maker is three columns as the old window: the image list with its buttons and count at the left,
+/// the preview with its summary in the middle, the Animation and Output cards with Create GIF… at the right (s-tool-18)
+#[test]
+fn gif_maker_shows_the_old_labels_in_order() {
+    // Scenario: the window as it opens, without images
+    let h = maker_at_old_size(GifState::default());
+    // The buttons of the list are one row, left to right, with the count at the right end of the column
+    let row: Vec<egui::Rect> = ["gm-add", "gm-remove", "gm-up", "gm-down", "gm-count"]
+        .iter()
+        .map(|id| rect(&h, id))
+        .collect();
+    assert!(
+        row.windows(2).all(|w| w[0].right() <= w[1].left() + 0.5)
+            && row.iter().all(|r| (r.center().y - row[0].center().y).abs() < 2.0),
+        "{row:?}"
+    );
+    assert!(
+        row[4].right() > 8.0 + 270.0 - 14.0 && row[4].right() < 8.0 + 270.0,
+        "{:?}",
+        row[4]
+    );
+    // The list is under them and fills the column down to the hint
+    let list = rect(&h, "gm-list");
+    let empty = rect(&h, "gm-empty");
+    assert!(
+        list.top() >= row[0].bottom() && list.height() > 450.0 && empty.top() >= list.bottom(),
+        "{list:?} {empty:?}"
+    );
+    // The preview is in the middle: its heading at the left, the summary at the right, the hint in the box
+    let heading = at(&h, "Preview");
+    let summary = rect(&h, "gm-summary");
+    let hint = rect(&h, "gm-preview-empty");
+    assert!(
+        heading.x > 8.0 + 270.0 && summary.right() < 8.0 + 1120.0 - 320.0 && summary.left() > heading.x,
+        "{heading:?} {summary:?}"
+    );
+    assert!(
+        hint.center().x > 400.0 && hint.center().x < 700.0 && hint.center().y > heading.y + 100.0,
+        "{hint:?}"
+    );
+    // The right column: the two cards, their rows in order, and Create GIF… last at the full width of the column
+    let right = [
+        "Animation",
+        "Frame delay:",
+        "Repeat count:",
+        "0 repeats forever.",
+        "Output",
+        "Output file",
+    ];
+    let ys: Vec<f32> = right.iter().map(|w| at(&h, w).y).collect();
+    assert!(
+        ys.windows(2).all(|w| w[0] < w[1]) && at(&h, "Animation").x > 8.0 + 1120.0 - 320.0,
+        "{ys:?}"
+    );
+    let browse = rect(&h, "gm-browse");
+    let create = rect(&h, "gm-create");
+    // Browse ends inside the card (old picture: 1087 of 1120), Create at the column's 16 px padding (1104)
+    assert!(
+        (browse.right() - (8.0 + 1087.0)).abs() < 3.0
+            && create.top() > browse.bottom()
+            && create.width() > 280.0
+            && (create.right() - (8.0 + 1104.0)).abs() < 2.0,
+        "{browse:?} {create:?}"
+    );
+}
+
+/// Covers: [UI-S-10-02] Create GIF… is the accent button (`variant="primary"`): its words are painted in the accent's ink
+#[test]
+fn create_gif_is_the_accent_button() {
+    // Scenario: two images, so that Create works
+    let h = maker_at_old_size(two_images());
+    let ink = Theme::new(ThemeMode::Dark, Accent::default_accent())
+        .accent
+        .foreground;
+    assert_eq!(painted(&h, "Create GIF…").expect("Create").1, ink);
+}
+
+/// Covers: [UI-S-10-33] the preview box is a box that fills the middle column, with the hint in it, and the list shows each
+/// image as a row of its file name
+#[test]
+fn the_preview_fills_the_middle_and_the_list_rows_carry_the_file_names() {
+    // Scenario: two images
+    let h = maker_at_old_size(two_images());
+    // The animation box is as high as the window less the heading row and the paddings
+    let preview = rect(&h, "gm-preview");
+    assert!(preview.height() > 500.0 && preview.width() > 400.0, "{preview:?}");
+    // One row per image, named by its file
+    assert_eq!(text(&h, "gm-row-0"), "a.png");
+    assert_eq!(text(&h, "gm-row-1"), "b.png");
+}

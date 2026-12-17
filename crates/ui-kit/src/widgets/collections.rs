@@ -591,6 +591,12 @@ const INSET_LIST: ListFrame = ListFrame {
     gap: ROW_GAP,
     fill: false,
 };
+/// The design's list that takes the height it is given and scrolls its rows (`.list.grow`): 4 px of padding, rows 1 px apart.
+const INSET_FILLING_LIST: ListFrame = ListFrame {
+    margin: SPACE_4,
+    gap: ROW_GAP,
+    fill: true,
+};
 /// The list of the toolbar editors: rows flush with the border and 34 px apart, filling the room that is left.
 const FLUSH_LIST: ListFrame = ListFrame {
     margin: 0.0,
@@ -702,6 +708,18 @@ pub fn inset_list_box(
     selected: Option<usize>,
 ) -> Option<usize> {
     render_list_box(ui, theme, (id, label), rows, (selected, INSET_LIST)).selected
+}
+
+/// Draws an inset list box (`.list.grow`) that fills the room it is given and scrolls its rows when there are more; the padding, the
+/// rows and the keys are those of [`inset_list_box`]. Returns the newly selected index.
+pub fn inset_filling_list_box(
+    ui: &mut Ui,
+    theme: &Theme,
+    (id, label): (&str, &str),
+    rows: &[ListRow<'_>],
+    selected: Option<usize>,
+) -> Option<usize> {
+    render_list_box(ui, theme, (id, label), rows, (selected, INSET_FILLING_LIST)).selected
 }
 
 /// Draws a list box whose rows touch its border and fill the room that is left, scrolling when there are more; click and arrows

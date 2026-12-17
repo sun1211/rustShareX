@@ -17,12 +17,13 @@ use sx_ui_kit::fonts;
 use sx_ui_kit::icons::{self, Icon};
 use sx_ui_kit::theme::{Accent, Mode, Theme};
 use sx_ui_kit::widgets::{
-    BigButtonSpec, ButtonVariant, CardActionSpec, ColorInputSpec, ListItem, MenuEntry, MenuItem, MenuKind,
-    NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, SliderSpec, StatusKind, TextAreaSpec,
-    TextFieldSpec, TextKind, ToggleKind, TreeNode, banner, big_button, button, capsule, capsule_icon, card,
-    card_action, classic_scroll_area, color_input, drop_zone, field, kv_grid, list_box, menu_list, mono_box,
-    number_field, progress_bar, select, settings_nav, settings_navigation, settings_page, slider, status_bar,
-    status_bar_icon, switch_row, text_area, text_area_filling, text_field, text_field_mono, toggle, tree,
+    BigButtonSpec, ButtonVariant, CardActionSpec, ColorInputSpec, ListItem, ListRow, MenuEntry, MenuItem,
+    MenuKind, NumberFieldSpec, SelectOption, SelectSpec, SettingsNavSpec, SliderSpec, StatusKind,
+    TextAreaSpec, TextFieldSpec, TextKind, ToggleKind, TreeNode, banner, big_button, button, capsule,
+    capsule_icon, card, card_action, classic_scroll_area, color_input, drop_zone, field,
+    inset_filling_list_box, kv_grid, list_box, menu_list, mono_box, number_field, progress_bar, select,
+    settings_nav, settings_navigation, settings_page, slider, status_bar, status_bar_icon, switch_row,
+    text_area, text_area_filling, text_field, text_field_mono, toggle, tree,
 };
 
 /// `--sx-accent` of the default accent, dark theme.
@@ -2996,4 +2997,47 @@ fn a_text_area_is_at_least_80_high() {
         .collect();
     assert!((heights[0] - 80.0).abs() < 0.5, "3 rows: {}", heights[0]);
     assert!((heights[1] - 126.0).abs() < 0.5, "6 rows: {}", heights[1]);
+}
+
+/// Covers: [UI-S-10-34] an inset list that fills (`.list.grow`) is as high as the room it is given, with few rows and with many
+/// (the image list of the GIF maker, old picture `s-tool-18`: an empty box down to the hint)
+#[test]
+fn a_filling_list_takes_the_room_it_is_given() {
+    // Two lists in a 300 high box: one with a single row, one with a hundred
+    let heights: Vec<f32> = [1_usize, 100]
+        .into_iter()
+        .map(|count| {
+            let harness = draw(move |ui, theme, _| {
+                let names: Vec<String> = (0..count).map(|i| format!("row {i}")).collect();
+                let ids: Vec<String> = (0..count).map(|i| format!("s-row-{i}")).collect();
+                let rows: Vec<ListRow<'_>> = names
+                    .iter()
+                    .zip(&ids)
+                    .map(|(label, id)| ListRow {
+                        id,
+                        label,
+                        icon: None,
+                        rule: false,
+                        detail: None,
+                    })
+                    .collect();
+                ui.set_width(300.0);
+                // The room the list is given
+                ui.allocate_ui_with_layout(
+                    Vec2::new(300.0, 300.0),
+                    egui::Layout::top_down(egui::Align::Min),
+                    |ui| {
+                        inset_filling_list_box(ui, theme, ("s-list", "Items"), &rows, None);
+                    },
+                );
+            });
+            frames_of(harness.state(), dark().palette().border)
+                .first()
+                .copied()
+                .expect("the list frame")
+                .height()
+        })
+        .collect();
+    assert!((heights[0] - 300.0).abs() < 1.5, "one row: {}", heights[0]);
+    assert!((heights[1] - 300.0).abs() < 1.5, "a hundred rows: {}", heights[1]);
 }

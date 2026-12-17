@@ -54,8 +54,9 @@ pub use card_action::{
 };
 pub use collections::{
     ListBoxOut, ListItem, ListRow, MenuEntry, MenuItem, MenuKind, SettingsNavSpec, TabSpec, ToolbarItem,
-    button_tree, context_menu, flush_list_box, inset_list_box, inset_list_frame, list_box, list_box_opening,
-    list_row_surface, menu_list, settings_navigation, tabs, toolbar, tree, virtual_list,
+    button_tree, context_menu, flush_list_box, inset_filling_list_box, inset_list_box, inset_list_frame,
+    list_box, list_box_opening, list_row_surface, menu_list, settings_navigation, tabs, toolbar, tree,
+    virtual_list,
 };
 pub use confirm::{ConfirmButton, ConfirmSpec, confirm_dialog, footer_buttons};
 pub use dialog::{DialogOutcome, DialogSpec, popup_dialog, window_frame};

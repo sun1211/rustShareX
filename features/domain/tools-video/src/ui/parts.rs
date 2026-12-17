@@ -12,7 +12,8 @@ use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::theme::generated::{H_MD, H_SM, RADIUS_SM};
 use sx_ui_kit::widgets::{
-    ButtonSpec, ButtonVariant, IconButtonSpec, button_ex, checker_cells, icon_button_sized, measure_button_ex,
+    ButtonSpec, ButtonVariant, CardActionSpec, IconButtonSpec, button_ex, button_wide, card_action,
+    checker_cells, icon_button_sized, measure_button_ex,
 };
 
 /// The height of the timeline strip (`.timeline`).
@@ -132,6 +133,64 @@ pub fn render_push(
 ) -> bool {
     let label = look.i18n.tr(key);
     button_ex(ui, look.theme, &get_spec(id, &label, icon, how)).clicked()
+}
+
+/// A button as wide as the column, its glyph and words in the middle (`.btn` stretched by a column); true when it was clicked.
+pub fn render_wide_push(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    (id, key): (&str, &str),
+    icon: Option<Icon>,
+    how: How,
+) -> bool {
+    let label = look.i18n.tr(key);
+    let width = ui.available_width();
+    button_wide(ui, look.theme, &get_spec(id, &label, icon, how), width).clicked()
+}
+
+/// One card of a window, its glyph beside its title; returns what the body returned.
+pub fn render_section<R>(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    (id, key, icon): (&str, &str, Icon),
+    body: impl FnOnce(&mut Ui) -> R,
+) -> R {
+    let title = look.i18n.tr(key);
+    let head = CardActionSpec {
+        id,
+        title: &title,
+        icon: Some(icon),
+    };
+    card_action(ui, look.theme, &head, |_| {}, body).inner.1
+}
+
+/// The height of a hint's line (`.hint`: 12 px on a 16 px line).
+const HINT_LINE: f32 = 16.0;
+
+/// A hint (`.hint`: 12 px, tertiary, on a 16 px line) that may close a card: it takes its line and nothing after it.
+pub fn render_hint(ui: &mut Ui, theme: &Theme, text: &str) {
+    // The words sit on the middle of their line, as in a browser
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), HINT_LINE), Sense::hover());
+    response.widget_info(|| WidgetInfo::labeled(egui::accesskit::Role::Label, true, text));
+    let font = fonts::font(SMALL_SIZE, 400);
+    ui.painter().text(
+        rect.left_center(),
+        egui::Align2::LEFT_CENTER,
+        text,
+        font,
+        theme.palette().text_tertiary,
+    );
+}
+
+/// A heading (`.heading`: 15 px, 600, on a 20 px line); the words are the node's name.
+pub fn render_heading(ui: &mut Ui, theme: &Theme, text: &str) {
+    let words = RichText::new(text)
+        .size(15.0)
+        .family(fonts::weight_family(600))
+        .color(theme.palette().text)
+        .line_height(Some(20.0));
+    let heading = ui.label(words);
+    heading.widget_info(|| WidgetInfo::labeled(egui::accesskit::Role::Heading, true, text));
 }
 
 /// How wide a button of the key's words is.
