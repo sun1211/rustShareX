@@ -571,3 +571,103 @@ fn options_switching_provider_switches_the_section() {
     state.apply(OptionsAction::Provider(2));
     assert_eq!(state.view(&i18n()).family, Family::OpenRouter);
 }
+
+/// Where `wanted` was painted, if it was.
+fn painted_at(h: &Harness<'static, RemoverRig>, wanted: &str) -> Option<egui::Pos2> {
+    h.output().shapes.iter().find_map(|s| {
+        // Only text shapes carry words
+        if let egui::Shape::Text(t) = &s.shape {
+            // The one with the wanted words
+            return (t.galley.text() == wanted).then_some(t.pos);
+        }
+        None
+    })
+}
+
+/// The remover window at the old window's size, without a picture.
+fn remover_at_old_size() -> Harness<'static, RemoverRig> {
+    // The window starts without a picture
+    let (host, _io, _a) = host(true);
+    host.hub().open_remover(None);
+    let mut h = remover_window(&host);
+    // The harness keeps 8 px at every side: the window itself is 1080 x 720
+    h.set_size(vec2(1096.0, 736.0));
+    pump_remover(&mut h);
+    h
+}
+
+/// Covers: [UI-S-10-01] the remover's bar, preview words and actions read as the old window's, and Refresh and the folder are
+/// icon buttons without words (s-tool-09)
+#[test]
+fn remover_shows_the_old_labels_in_order() {
+    // Scenario: the window as it opens
+    let h = remover_at_old_size();
+    // The bar's things are found by their nodes: a label in a wrapping row reports an odd text position
+    let by_id = |id: &str| h.get_by(|n| n.author_id() == Some(id)).rect();
+    // The list named "Device" follows the word, so the first node of that name is the word
+    let by_words = |words: &str| {
+        h.get_all_by_label(words)
+            .next()
+            .expect("the words are drawn")
+            .rect()
+    };
+    let bar = [
+        by_id("s-bgr-path"),
+        by_id("s-bgr-browse"),
+        by_words("Models"),
+        by_id("s-bgr-model"),
+        by_id("s-bgr-refresh"),
+        by_id("s-bgr-folder"),
+        by_id("s-bgr-guide"),
+        by_words("Device"),
+        by_id("s-bgr-device"),
+    ];
+    // Left to right and on one row
+    assert!(
+        bar.windows(2).all(|w| w[0].right() <= w[1].left() + 0.5),
+        "{bar:?}"
+    );
+    assert!(bar.iter().all(|r| r.center().y < 48.0), "one row: {bar:?}");
+    let at = |words: &str| painted_at(&h, words).unwrap_or_else(|| panic!("{words:?} is not on the screen"));
+    let empty = at("Select an image to preview it here.");
+    let actions = [at("Remove Background"), at("Save"), at("Save as…")];
+    assert!(
+        empty.y > 250.0 && actions.iter().all(|p| p.y > 640.0),
+        "{empty:?} {actions:?}"
+    );
+    assert!(
+        actions[0].x < 100.0 && actions[1].x > 800.0 && actions[1].x < actions[2].x,
+        "{actions:?}"
+    );
+    // The two folder actions have a glyph, not words
+    assert!(painted_at(&h, "Refresh models").is_none());
+    assert!(painted_at(&h, "Open models folder").is_none());
+}
+
+/// Covers: [UI-S-10-24] the preview is one bordered box that fills the window between the bar and the actions (s-tool-09)
+#[test]
+fn remover_preview_fills_the_window() {
+    // Scenario: the window as it opens
+    let h = remover_at_old_size();
+    // The tests draw the dark theme
+    let inset = Theme::new(Mode::Dark, Accent::default_accent())
+        .palette()
+        .bg_inset;
+    let biggest = h
+        .output()
+        .shapes
+        .iter()
+        .filter_map(|s| {
+            // Only a filled rectangle can be the box
+            if let egui::Shape::Rect(r) = &s.shape {
+                return (r.fill == inset && r.stroke.width > 0.0).then_some(r.rect);
+            }
+            None
+        })
+        .max_by(|a, b| a.area().total_cmp(&b.area()))
+        .expect("a bordered inset box");
+    assert!(
+        biggest.width() > 1000.0 && biggest.height() > 540.0,
+        "{biggest:?}"
+    );
+}
