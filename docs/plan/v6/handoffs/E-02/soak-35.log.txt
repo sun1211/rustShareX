@@ -1,0 +1,4 @@
+xtask resource: soak-35 on $HOME/sharex-v6-target/e2e/sharex-desktop (1 run(s))
+[soak-35] run 1: S0 50.0 MB
+[soak-35] run 1: S0' 251.0 MB (+201.0 MB)
+xtask resource: wrote $HOME/sharex-v6-target/logs/E-02/resource/soak-35.json

@@ -19,6 +19,7 @@ mod parity;
 mod parity_image;
 mod parity_report;
 mod port_count;
+mod resource;
 mod settings_readers;
 mod status;
 mod structure;
@@ -92,6 +93,7 @@ fn run(command: &str, rest: &[String]) -> Result<(), String> {
         "gen-config" => gen_config::run(rest),
         "gen-theme" => gen_theme::run(rest),
         "port-count" => port_count::run(rest),
+        "resource" => resource::run(rest),
         "settings-readers" => settings_readers::run(rest),
         // Every other known name is a stub until its card lands (plan README §8).
         other => match STUBS.iter().find(|(name, _)| *name == other) {
@@ -116,6 +118,7 @@ fn command_list() -> String {
         "i18n-import",
         "orig-check",
         "parity",
+        "resource",
         "ui-rule",
         "layers",
         "boundaries",

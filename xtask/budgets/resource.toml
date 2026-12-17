@@ -1,0 +1,149 @@
+# The gates of plan v6 §1.2, one row per gate id, read by `cargo xtask resource --check`.
+#
+# `hard`   : a median above it fails the check (exit 1).
+# `goal`   : a median above it prints a warning.
+# `ratchet`: the value the last accepted build reached; a median above it fails (card X1 / Z1 writes it).
+# `metric` : the key of the results files when it is not the id.
+# Units: T1* are MiB (the "MB" of `footprint -p`); T4* are decimal megabytes (10^6 bytes); T3* milliseconds except T3f (s).
+# Gates that two numbers bound in the plan (T3a 200 / 250 ms, T1d 55 / 70 MB at 1x / Retina, T4b gzip / xz) carry the
+# first number here; the second one (p95, Retina) is read from the same results file by the report of card P4 / E-58.
+
+[[gate]]
+id = "T1a"
+what = "physical footprint, tray idle (idle-real), +30 s to +5 min"
+unit = "MB"
+hard = 40.0
+goal = 30.0
+
+[[gate]]
+id = "T1b"
+what = "footprint at +5 s (idle-real)"
+unit = "MB"
+hard = 60.0
+goal = 40.0
+
+[[gate]]
+id = "T1c"
+what = "footprint growth after the session (soak, release build)"
+unit = "MB"
+hard = 3.0
+goal = 1.0
+
+[[gate]]
+id = "T1d"
+what = "footprint with the main window open, 90 s after the start (1x display)"
+unit = "MB"
+hard = 55.0
+goal = 45.0
+
+[[gate]]
+id = "T1e"
+what = "growth over 50 window open/close cycles (design B)"
+unit = "MB"
+hard = 2.0
+goal = 0.0
+
+[[gate]]
+id = "T2a"
+what = "CPU share over the 5 minute window (idle-real)"
+unit = "%"
+hard = 0.05
+goal = 0.01
+
+[[gate]]
+id = "T2b"
+what = "interrupt wake-ups per second (idle-real, real launch)"
+unit = "/s"
+hard = 1.0
+goal = 0.2
+
+[[gate]]
+id = "T2c"
+what = "egui frames in 5 s with the window open and no input"
+unit = "frames"
+hard = 0.0
+goal = 0.0
+
+[[gate]]
+id = "T2d"
+what = "threads at idle (idle-real)"
+unit = "threads"
+hard = 12.0
+goal = 9.0
+
+[[gate]]
+id = "T3a"
+what = "start to tray ready, p50"
+unit = "ms"
+hard = 200.0
+goal = 120.0
+
+[[gate]]
+id = "T3b"
+what = "start to the first frame of the main window"
+unit = "ms"
+hard = 300.0
+goal = 200.0
+
+[[gate]]
+id = "T3c"
+what = "idle to active, UI down (second launch to first frame)"
+unit = "ms"
+hard = 200.0
+goal = 150.0
+
+[[gate]]
+id = "T3d"
+what = "idle to active, UI up (linger)"
+unit = "ms"
+hard = 100.0
+goal = 50.0
+
+[[gate]]
+id = "T3e"
+what = "hotkey to overlay visible (real hotkey)"
+unit = "ms"
+hard = 150.0
+goal = 100.0
+
+[[gate]]
+id = "T3f"
+what = "CPU time from the start to +5 s"
+unit = "s"
+hard = 0.30
+goal = 0.15
+
+[[gate]]
+id = "T4a"
+what = "stripped binary"
+unit = "MB"
+hard = 38.0
+goal = 30.0
+
+[[gate]]
+id = "T4b-gzip"
+what = "binary, gzip -9"
+unit = "MB"
+hard = 17.0
+goal = 14.0
+
+[[gate]]
+id = "T4b-xz"
+what = "binary, xz -9e"
+unit = "MB"
+hard = 11.0
+goal = 9.0
+
+[[gate]]
+id = "T4c"
+what = ".app on disk (du -sk)"
+unit = "MB"
+goal = 38.0
+
+# T4d is the ratchet on T4a: card X1 / Z1 writes the number of the last accepted build into `ratchet` below. Until then the
+# row has no limit and the check prints the value as `ok`.
+[[gate]]
+id = "T4d"
+metric = "T4a"
+what = "no size regression against the last accepted build"
+unit = "MB"

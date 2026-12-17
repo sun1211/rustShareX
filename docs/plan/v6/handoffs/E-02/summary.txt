@@ -1,0 +1,22 @@
+E-02 all scenarios start 2026-12-18 00:34:32 HEAD b69cfcdb
+idle-real start 00:34:32
+idle-real exit=0 end 00:41:04
+idle-first-run start 00:41:04
+idle-first-run exit=0 end 00:43:35
+idle-matrix start 00:43:35
+idle-matrix exit=0 end 00:54:20
+idle-window start 00:54:20
+idle-window exit=0 end 00:56:52
+start-silent start 00:56:52
+start-silent exit=0 end 00:57:47
+start-window start 00:57:47
+start-window exit=0 end 00:58:41
+wake-main start 00:58:41
+wake-main exit=0 end 01:01:13
+size start 01:01:13
+size exit=0 end 01:01:34
+wake-capture start 01:01:34
+wake-capture exit=0 end 01:01:44
+soak-35 start 01:01:44
+soak-35 exit=0 end 01:06:43
+DONE 01:06:43

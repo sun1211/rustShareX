@@ -1,0 +1,918 @@
+//! The scenarios: how each launches the app, which state it seeds, when it samples and which gate ids it fills.
+//!
+//! Original: none. Spec: plan v6 card P1 (scenario list) and recipes RR-2 … RR-7, RR-10 (§13.4). The app is started by
+//! argv in a fresh personal folder, sampled only through the OS tools of `sample.rs`, and stopped by its own pid.
+
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::time::{Duration, Instant};
+
+use serde_json::json;
+
+use super::report::{Metrics, Outcome, Run};
+use super::sample::{Footprint, ProcessSample, Sampler, wakeups_in_window};
+
+/// Every scenario of the card, in the order of the plan's list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Scenario {
+    /// Spawn → `tray_ready` mark, CPU to +5 s.
+    StartSilent,
+    /// Spawn → `main_window_first_frame` mark.
+    StartWindow,
+    /// The gate state: `-silent` as a user launches it, tray seed, footprint at fixed times, then a CPU / wake-up window.
+    IdleReal,
+    /// The same without the seed: the start screen opens.
+    IdleFirstRun,
+    /// The diagnostic of plan §2: `-multi -NSAppSleepDisabled YES`.
+    IdleTray,
+    /// The two flags varied independently.
+    IdleMatrix,
+    /// Main window open, nothing running.
+    IdleWindow,
+    /// A second launch without arguments wakes the first.
+    WakeMain,
+    /// e2e build: a capture request until the overlay is drawn.
+    WakeCapture,
+    /// e2e build: 35 captures and 5 editor open/close cycles, footprint before and after.
+    Soak35,
+    /// The binary on disk.
+    Size,
+}
+
+impl Scenario {
+    /// All scenarios, in the order `--help` lists them.
+    pub(crate) const ALL: [Scenario; 11] = [
+        Scenario::StartSilent,
+        Scenario::StartWindow,
+        Scenario::IdleReal,
+        Scenario::IdleFirstRun,
+        Scenario::IdleTray,
+        Scenario::IdleMatrix,
+        Scenario::IdleWindow,
+        Scenario::WakeMain,
+        Scenario::WakeCapture,
+        Scenario::Soak35,
+        Scenario::Size,
+    ];
+
+    /// The name used on the command line and in the file name of the results.
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Scenario::StartSilent => "start-silent",
+            Scenario::StartWindow => "start-window",
+            Scenario::IdleReal => "idle-real",
+            Scenario::IdleFirstRun => "idle-first-run",
+            Scenario::IdleTray => "idle-tray",
+            Scenario::IdleMatrix => "idle-matrix",
+            Scenario::IdleWindow => "idle-window",
+            Scenario::WakeMain => "wake-main",
+            Scenario::WakeCapture => "wake-capture",
+            Scenario::Soak35 => "soak-35",
+            Scenario::Size => "size",
+        }
+    }
+
+    /// The scenario called `name`, if there is one.
+    pub(crate) fn parse(name: &str) -> Option<Scenario> {
+        Scenario::ALL.iter().copied().find(|s| s.name() == name)
+    }
+
+    /// Whether the scenario starts the app (every one except `size`).
+    pub(crate) fn launches_app(self) -> bool {
+        self != Scenario::Size
+    }
+
+    /// Whether the scenario needs the e2e build and its control channel.
+    pub(crate) fn needs_e2e(self) -> bool {
+        matches!(self, Scenario::WakeCapture | Scenario::Soak35)
+    }
+
+    /// Runs when `--runs` is not given: 3 for state scenarios, 10 for latency scenarios (plan §1.2: medians of 3, 10 for
+    /// latency), 1 for the size.
+    pub(crate) fn default_runs(self) -> usize {
+        match self {
+            Scenario::StartSilent | Scenario::StartWindow | Scenario::WakeMain | Scenario::WakeCapture => 10,
+            Scenario::IdleReal
+            | Scenario::IdleFirstRun
+            | Scenario::IdleTray
+            | Scenario::IdleMatrix
+            | Scenario::IdleWindow
+            | Scenario::Soak35 => 3,
+            Scenario::Size => 1,
+        }
+    }
+}
+
+/// `-silent` plus the two flags that separate the allocator, the accept loop and App Nap (plan C-5).
+fn silent_args(multi: bool, app_nap_off: bool) -> Vec<String> {
+    let mut args = vec!["-silent".to_owned()];
+    // `-multi` skips the single-instance accept loop
+    if multi {
+        args.push("-multi".to_owned());
+    }
+    // `-NSAppSleepDisabled YES` is the macOS default-domain override that turns App Nap off
+    if app_nap_off {
+        args.extend(["-NSAppSleepDisabled".to_owned(), "YES".to_owned()]);
+    }
+    args
+}
+
+/// The four argument sets of `idle-matrix`: `-multi` on and off × App Nap off and on, each exactly once.
+pub(crate) fn idle_matrix_args() -> Vec<Vec<String>> {
+    let mut sets = Vec::new();
+    // Both flags are varied independently, so every pair appears once
+    for multi in [false, true] {
+        for app_nap_off in [false, true] {
+            sets.push(silent_args(multi, app_nap_off));
+        }
+    }
+    sets
+}
+
+/// The arguments the app is launched with in `scenario` (RR-2).
+pub(crate) fn launch_args(scenario: Scenario) -> Vec<String> {
+    match scenario {
+        // A user's launch: the single-instance loop runs and App Nap is on
+        Scenario::StartSilent
+        | Scenario::IdleReal
+        | Scenario::IdleFirstRun
+        | Scenario::IdleMatrix
+        | Scenario::WakeMain
+        | Scenario::WakeCapture
+        | Scenario::Soak35 => silent_args(false, false),
+        // The mode plan §2 measured
+        Scenario::IdleTray => silent_args(true, true),
+        // A start that opens the main window
+        Scenario::StartWindow | Scenario::IdleWindow | Scenario::Size => Vec::new(),
+    }
+}
+
+/// The tray state of recipe RR-2: no start screen, and an after-capture job that only saves (a capture must not overwrite
+/// the clipboard of the person running the measurement).
+const TRAY_SEED: &str = r#"{"ShowStartScreen": false, "DefaultTaskSettings": {"UseDefaultAfterCaptureJob": true, "AfterCaptureJob": "SaveImageToFile"}}"#;
+
+/// The settings file the seed writes.
+const SEED_FILE: &str = "ApplicationConfig.json";
+
+/// Puts the state of `scenario` into the empty personal `folder` before the launch: the tray seed, except in
+/// `idle-first-run`, which must open the start screen (C-11).
+pub(crate) fn seed_personal_folder(folder: &Path, scenario: Scenario) -> std::io::Result<()> {
+    // The first-run state is a folder with nothing in it, and `size` starts no app at all
+    if scenario == Scenario::IdleFirstRun || !scenario.launches_app() {
+        return Ok(());
+    }
+    std::fs::write(folder.join(SEED_FILE), TRAY_SEED)
+}
+
+/// One mebibyte in bytes, the unit of `footprint`.
+const MIB: f64 = 1024.0 * 1024.0;
+
+/// Bytes as MiB.
+fn mib(bytes: u64) -> f64 {
+    bytes as f64 / MIB
+}
+
+/// The moments of the idle scenarios at which `footprint` and `ps` are read, in seconds after the launch (RR-3).
+const IDLE_OFFSETS: [u64; 5] = [5, 15, 30, 60, 90];
+
+/// Length of the CPU and wake-up window of the idle scenarios: 5 minutes (gate T2a).
+const DEFAULT_WINDOW_SECS: u64 = 300;
+
+/// `idle-matrix` reads one footprint at +100 s and a 60 s window (plan P1).
+const MATRIX_OFFSET: u64 = 100;
+/// The window of `idle-matrix`.
+const MATRIX_WINDOW_SECS: u64 = 60;
+
+/// How long a latency run waits for its perf mark; a build without marks costs this much per run.
+const MARK_WAIT: Duration = Duration::from_secs(5);
+
+/// What every scenario function needs.
+pub(crate) struct Ctx<'a> {
+    /// The app binary: the release build, or the e2e build for the e2e scenarios.
+    pub bin: PathBuf,
+    /// The OS tools.
+    pub sampler: &'a dyn Sampler,
+    /// How many runs to make.
+    pub runs: usize,
+    /// Overrides the window length of the idle scenarios (for a short try; the gate runs use the default).
+    pub window_secs: Option<u64>,
+    /// A `.app` bundle to measure for T4c, when there is one.
+    pub app_bundle: Option<PathBuf>,
+}
+
+/// A fresh personal and documents folder under the OS temp folder, removed again when dropped.
+struct Workspace {
+    root: PathBuf,
+}
+
+impl Workspace {
+    /// Creates `<temp>/sx-resource-<pid>-<n>/{p,d}`.
+    fn new() -> Result<Workspace, String> {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let root = std::env::temp_dir().join(format!("sx-resource-{}-{n}", std::process::id()));
+        // A folder left by an earlier run of the same pid would seed the wrong state
+        let _ = std::fs::remove_dir_all(&root);
+        // Both folders the app is given must exist before the launch
+        for sub in ["p", "d"] {
+            std::fs::create_dir_all(root.join(sub)).map_err(|e| format!("{}: {e}", root.display()))?;
+        }
+        Ok(Workspace { root })
+    }
+
+    /// The personal folder (`SHAREX_PERSONAL_FOLDER`).
+    fn personal(&self) -> PathBuf {
+        self.root.join("p")
+    }
+
+    /// The perf mark file (`SHAREX_PERF_FILE`).
+    fn perf_file(&self) -> PathBuf {
+        self.root.join("perf.txt")
+    }
+}
+
+impl Drop for Workspace {
+    fn drop(&mut self) {
+        // Only the folder this run created
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+/// A running app started by this harness.
+struct App {
+    child: Child,
+    started: Instant,
+    ws: Workspace,
+}
+
+/// Starts `bin args…` in the environment of RR-2; `started` is taken just before the spawn.
+fn spawn(bin: &Path, args: &[String], ws: &Workspace) -> Result<(Child, Instant), String> {
+    let log = std::fs::File::create(ws.root.join("app.log")).map_err(|e| e.to_string())?;
+    let started = Instant::now();
+    let child = Command::new(bin)
+        .args(args)
+        .env("SHAREX_PERSONAL_FOLDER", ws.personal())
+        .env("SHAREX_DOCUMENTS_FOLDER", ws.root.join("d"))
+        .env("SHAREX_PERF", "1")
+        .env("SHAREX_PERF_FILE", ws.perf_file())
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(log)
+        .spawn()
+        .map_err(|e| format!("cannot start {}: {e}", bin.display()))?;
+    Ok((child, started))
+}
+
+impl App {
+    /// Seeds `scenario`'s state into a fresh workspace and starts the app with `args`.
+    fn launch(bin: &Path, args: &[String], scenario: Scenario) -> Result<App, String> {
+        let ws = Workspace::new()?;
+        seed_personal_folder(&ws.personal(), scenario).map_err(|e| format!("seed: {e}"))?;
+        let (child, started) = spawn(bin, args, &ws)?;
+        Ok(App { child, started, ws })
+    }
+
+    /// The process id of the app.
+    fn pid(&self) -> u32 {
+        self.child.id()
+    }
+
+    /// Sleeps until `secs` seconds after the launch (a moment already past returns at once).
+    fn wait_until(&self, secs: u64) {
+        let due = self.started + Duration::from_secs(secs);
+        // The deadline may be behind us when the previous sample took long
+        if let Some(left) = due.checked_duration_since(Instant::now()) {
+            std::thread::sleep(left);
+        }
+    }
+
+    /// Fails when the app has exited: a sample of a dead process says nothing.
+    fn require_alive(&mut self, when: &str) -> Result<(), String> {
+        match self.child.try_wait() {
+            Ok(None) => Ok(()),
+            Ok(Some(status)) => Err(format!("the app exited ({status}) before {when}")),
+            Err(e) => Err(format!("cannot ask the app's state: {e}")),
+        }
+    }
+
+    /// Waits for a line naming `mark` in the perf file; the time since `from`, or `None` when it did not come.
+    fn wait_mark(&self, mark: &str, from: Instant, within: Duration) -> Option<Duration> {
+        let file = self.ws.perf_file();
+        // Poll every 2 ms, which is finer than the gates (150 ms and up)
+        loop {
+            // A file that is not there yet has no marks
+            if std::fs::read_to_string(&file).is_ok_and(|text| text.lines().any(|l| l.contains(mark))) {
+                return Some(from.elapsed());
+            }
+            // The build does not write the mark, or too late
+            if from.elapsed() > within {
+                return None;
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+
+    /// Stops the app: SIGTERM by its pid (RR-10), five seconds to leave, then a kill. Only the child this harness spawned.
+    fn stop(&mut self) {
+        // Already gone
+        if matches!(self.child.try_wait(), Ok(Some(_))) {
+            return;
+        }
+        let _ = Command::new("kill").arg(self.pid().to_string()).status();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        // Give it five seconds to leave on its own
+        while Instant::now() < deadline {
+            // The app left within the five seconds
+            if matches!(self.child.try_wait(), Ok(Some(_))) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+impl Drop for App {
+    fn drop(&mut self) {
+        // A run that fails half way must not leave the app running
+        self.stop();
+    }
+}
+
+/// Records the sample taken `at` seconds after the launch under the names the report uses, and prints it.
+fn record(metrics: &mut Metrics, tag: &str, at: &str, footprint: &Footprint, process: &ProcessSample) {
+    // Everything one sample tells, stored under the names the report and the gates use
+    let large = footprint.categories.get("Malloc Large").copied().unwrap_or(0);
+    let mut put = |name: String, value: f64| {
+        metrics.insert(name, Some(value));
+    };
+    put(format!("footprint_{at}_mb"), mib(footprint.total_bytes));
+    put(format!("malloc_large_{at}_mb"), mib(large));
+    put(format!("rss_{at}_mb"), process.rss_kb as f64 / 1024.0);
+    put(format!("cpu_{at}_ms"), process.cpu_ms as f64);
+    put(format!("threads_{at}"), f64::from(process.threads));
+    put(format!("fds_{at}"), f64::from(process.fds));
+    println!(
+        "[{tag}] +{at}: footprint {:.1} MB, Malloc Large {:.1} MB, rss {:.1} MB, cpu {} ms, threads {}, fds {}",
+        mib(footprint.total_bytes),
+        mib(large),
+        process.rss_kb as f64 / 1024.0,
+        process.cpu_ms,
+        process.threads,
+        process.fds
+    );
+}
+
+/// The largest of the metrics named `names` that were measured.
+fn max_of(metrics: &Metrics, names: &[String]) -> Option<f64> {
+    names
+        .iter()
+        .filter_map(|name| metrics.get(name).copied().flatten())
+        .max_by(f64::total_cmp)
+}
+
+/// One run of an idle scenario: footprint and process facts at each of `offsets`, then one CPU / wake-up window of
+/// `window` seconds, then a last footprint.
+fn idle_run(
+    ctx: &Ctx,
+    scenario: Scenario,
+    label: &str,
+    args: &[String],
+    offsets: &[u64],
+    window: u64,
+) -> Result<Run, String> {
+    let mut app = App::launch(&ctx.bin, args, scenario)?;
+    let pid = app.pid();
+    let tag = format!("{} {label}", scenario.name());
+    println!("[{tag}] pid {pid}, arguments {args:?}");
+    let mut metrics = Metrics::new();
+    // 1. The footprint samples at the fixed moments; no sample is taken inside the window that follows
+    for &at in offsets {
+        app.wait_until(at);
+        app.require_alive(&format!("+{at} s"))?;
+        let (footprint, process) = (ctx.sampler.footprint(pid)?, ctx.sampler.process(pid)?);
+        record(&mut metrics, &tag, &format!("{at}s"), &footprint, &process);
+    }
+    // 2. The CPU window: `ps` CPU time before and after (10 ms steps) and the wake-ups `top` counts in between
+    app.require_alive("the CPU window")?;
+    let cpu_before = ctx.sampler.cpu_ms(pid)?;
+    let window_start = Instant::now();
+    let samples = ctx.sampler.top_window(pid, window)?;
+    // The second sample is the end of the window; the wake-ups are how far the counter grew from the first
+    let top = samples.last().ok_or("top printed no sample")?;
+    let wakeups = wakeups_in_window(&samples)?;
+    let wakeups_per_s = wakeups as f64 / window as f64;
+    // `top -l 2` also spends about a second on its first sample, so the window is what the clock says it was
+    let window_s = window_start.elapsed().as_secs_f64();
+    let cpu_after = ctx.sampler.cpu_ms(pid)?;
+    let cpu_ms = cpu_after.saturating_sub(cpu_before) as f64;
+    let mut put = |name: &str, value: f64| {
+        metrics.insert(name.to_owned(), Some(value));
+    };
+    put("window_s", window_s);
+    put("cpu_window_ms", cpu_ms);
+    put("cpu_window_pct", cpu_ms / (window_s * 1000.0) * 100.0);
+    put("top_cpu_pct", top.cpu_percent);
+    put("wakeups_window", wakeups as f64);
+    put("wakeups_per_s", wakeups_per_s);
+    put("wakeups_total", top.idle_wakeups as f64);
+    put("power", top.power);
+    put("top_threads", f64::from(top.threads));
+    println!(
+        "[{tag}] window {window_s:.1} s: cpu {cpu_ms} ms ({:.4} %), top cpu {} %, wake-ups {wakeups} in {window} s ({wakeups_per_s:.2}/s, {} since the start), power {}",
+        cpu_ms / (window_s * 1000.0) * 100.0,
+        top.cpu_percent,
+        top.idle_wakeups,
+        top.power
+    );
+    // 3. The last footprint, taken after the window (+5 minutes for the gate run)
+    app.require_alive("the last sample")?;
+    let (footprint, process) = (ctx.sampler.footprint(pid)?, ctx.sampler.process(pid)?);
+    record(&mut metrics, &tag, "end", &footprint, &process);
+    app.stop();
+    // 4. The gate ids this scenario owns
+    gate_metrics(scenario, offsets, &mut metrics);
+    Ok(Run {
+        label: label.to_owned(),
+        metrics,
+    })
+}
+
+/// Adds the gate ids (`T1a` …) of the scenarios that are gate runs; the diagnostic scenarios keep their raw names only.
+fn gate_metrics(scenario: Scenario, offsets: &[u64], metrics: &mut Metrics) {
+    // Footprint and thread names at +30 s or later, plus the last sample: the state after the allocator settled
+    let settled: Vec<String> = offsets
+        .iter()
+        .filter(|at| **at >= 30)
+        .map(|at| format!("footprint_{at}s_mb"))
+        .chain(["footprint_end_mb".to_owned()])
+        .collect();
+    let settled_threads: Vec<String> = offsets
+        .iter()
+        .filter(|at| **at >= 30)
+        .map(|at| format!("threads_{at}s"))
+        .chain(["threads_end".to_owned()])
+        .collect();
+    // Only the gate scenarios own gate ids; every other scenario keeps its raw readings
+    match scenario {
+        // S0: the gate scenario
+        Scenario::IdleReal => {
+            let t1a = max_of(metrics, &settled);
+            let t2d = max_of(metrics, &settled_threads);
+            let pick = |name: &str| metrics.get(name).copied().flatten();
+            let (t1b, t2a, t2b) = (
+                pick("footprint_5s_mb"),
+                pick("cpu_window_pct"),
+                pick("wakeups_per_s"),
+            );
+            metrics.insert("T1a".to_owned(), t1a);
+            metrics.insert("T1b".to_owned(), t1b);
+            metrics.insert("T2a".to_owned(), t2a);
+            metrics.insert("T2b".to_owned(), t2b);
+            metrics.insert("T2d".to_owned(), t2d);
+        }
+        // S1: the window state, 90 s after the start
+        Scenario::IdleWindow => {
+            let t1d = metrics.get("footprint_90s_mb").copied().flatten();
+            metrics.insert("T1d".to_owned(), t1d);
+        }
+        // The other scenarios own no gate id of this shape
+        Scenario::StartSilent
+        | Scenario::StartWindow
+        | Scenario::IdleFirstRun
+        | Scenario::IdleTray
+        | Scenario::IdleMatrix
+        | Scenario::WakeMain
+        | Scenario::WakeCapture
+        | Scenario::Soak35
+        | Scenario::Size => {}
+    }
+}
+
+/// `idle-real`, `idle-first-run`, `idle-tray`, `idle-window`: the same schedule with different arguments and seed.
+fn idle(ctx: &Ctx, scenario: Scenario) -> Result<Outcome, String> {
+    let window = ctx.window_secs.unwrap_or(DEFAULT_WINDOW_SECS);
+    let mut outcome = Outcome::default();
+    // The runs are independent launches, one after the other
+    for n in 1..=ctx.runs {
+        outcome.runs.push(idle_run(
+            ctx,
+            scenario,
+            &format!("run {n}"),
+            &launch_args(scenario),
+            &IDLE_OFFSETS,
+            window,
+        )?);
+    }
+    // Say it when the window is not the 5 minutes of the gate
+    if window != DEFAULT_WINDOW_SECS {
+        outcome.notes.push(format!(
+            "the CPU window was {window} s, not the 5 minutes of gate T2a"
+        ));
+    }
+    Ok(outcome)
+}
+
+/// `idle-matrix`: each of the four argument sets `runs` times, a footprint at +100 s and a 60 s window.
+fn matrix(ctx: &Ctx) -> Result<Outcome, String> {
+    let window = ctx.window_secs.unwrap_or(MATRIX_WINDOW_SECS);
+    let mut outcome = Outcome::default();
+    // Every argument set, each repeated; the label names the set so the report can group the runs
+    for args in idle_matrix_args() {
+        let label = args.join(" ");
+        // Each repetition is an independent launch
+        for n in 1..=ctx.runs {
+            let run_label = label.clone();
+            println!("[idle-matrix] set `{label}`, run {n} of {}", ctx.runs);
+            outcome.runs.push(idle_run(
+                ctx,
+                Scenario::IdleMatrix,
+                &run_label,
+                &args,
+                &[MATRIX_OFFSET],
+                window,
+            )?);
+        }
+    }
+    Ok(outcome)
+}
+
+/// `start-silent` and `start-window`: spawn → the first appearance of a perf mark, and the CPU time to +5 s.
+fn start(ctx: &Ctx, scenario: Scenario) -> Result<Outcome, String> {
+    // The mark that ends the latency: the tray for a silent start, the first frame for a windowed one
+    let mark = if scenario == Scenario::StartSilent {
+        "tray_ready"
+    } else {
+        "main_window_first_frame"
+    };
+    let args = launch_args(scenario);
+    let mut outcome = Outcome::default();
+    // The first launch of a new binary is slow (the OS checks it): one start whose numbers are thrown away
+    {
+        let mut warm = App::launch(&ctx.bin, &args, scenario)?;
+        warm.wait_until(3);
+        warm.stop();
+    }
+    outcome
+        .notes
+        .push("one start before the runs was discarded: the first launch of a new binary is slow".to_owned());
+    let mut missing = 0;
+    // The measured runs
+    for n in 1..=ctx.runs {
+        let mut app = App::launch(&ctx.bin, &args, scenario)?;
+        let seen = app.wait_mark(mark, app.started, MARK_WAIT);
+        app.wait_until(5);
+        app.require_alive("+5 s")?;
+        let cpu = ctx.sampler.cpu_ms(app.pid())?;
+        let mut metrics = Metrics::new();
+        metrics.insert("mark_ms".to_owned(), seen.map(|d| d.as_secs_f64() * 1000.0));
+        metrics.insert("cpu_5s_ms".to_owned(), Some(cpu as f64));
+        // Gate ids: T3a (tray ready) and T3f (start CPU, seconds) or T3b (first frame of the main window)
+        if scenario == Scenario::StartSilent {
+            metrics.insert("T3a".to_owned(), seen.map(|d| d.as_secs_f64() * 1000.0));
+            metrics.insert("T3f".to_owned(), Some(cpu as f64 / 1000.0));
+        } else {
+            metrics.insert("T3b".to_owned(), seen.map(|d| d.as_secs_f64() * 1000.0));
+        }
+        println!(
+            "[{}] run {n}: mark `{mark}` {}, cpu to +5 s {cpu} ms",
+            scenario.name(),
+            seen.map_or("not written".to_owned(), |d| format!(
+                "after {:.0} ms",
+                d.as_secs_f64() * 1000.0
+            ))
+        );
+        // A missing mark is counted so the notes can say how many runs lack it
+        if seen.is_none() {
+            missing += 1;
+        }
+        app.stop();
+        outcome.runs.push(Run {
+            label: String::new(),
+            metrics,
+        });
+    }
+    // A build without the mark leaves the latency unmeasured, which the reader must not take for zero
+    if missing > 0 {
+        outcome.notes.push(format!(
+            "the build wrote no `{mark}` mark in {missing} of {} run(s) within {} s (SHAREX_PERF=1 and SHAREX_PERF_FILE were set): that latency is not measured (card P2 adds the marks)",
+            ctx.runs,
+            MARK_WAIT.as_secs()
+        ));
+    }
+    Ok(outcome)
+}
+
+/// `wake-main`: a tray-only app, then a second launch without arguments; the second launch's exit and the time until the
+/// main window's first frame mark.
+fn wake_main(ctx: &Ctx) -> Result<Outcome, String> {
+    let mut outcome = Outcome::default();
+    let mut missing = 0;
+    // Each run starts its own app so every wake comes from the same state
+    for n in 1..=ctx.runs {
+        let mut app = App::launch(&ctx.bin, &launch_args(Scenario::WakeMain), Scenario::WakeMain)?;
+        // The tray state has settled after ten seconds
+        app.wait_until(10);
+        app.require_alive("the second launch")?;
+        let (mut second, second_started) = spawn(&ctx.bin, &[], &app.ws)?;
+        let status = second.wait().map_err(|e| format!("second launch: {e}"))?;
+        let exit_ms = second_started.elapsed().as_secs_f64() * 1000.0;
+        let seen = app.wait_mark("main_window_first_frame", second_started, MARK_WAIT);
+        let mut metrics = Metrics::new();
+        metrics.insert("second_launch_exit_code".to_owned(), status.code().map(f64::from));
+        metrics.insert("second_launch_ms".to_owned(), Some(exit_ms));
+        metrics.insert(
+            "wake_to_first_frame_ms".to_owned(),
+            seen.map(|d| d.as_secs_f64() * 1000.0),
+        );
+        // T3c: idle → active from the state the app is in today (tray only, the window never opened)
+        metrics.insert("T3c".to_owned(), seen.map(|d| d.as_secs_f64() * 1000.0));
+        println!(
+            "[wake-main] run {n}: second launch exit {:?} after {exit_ms:.0} ms, first frame {}",
+            status.code(),
+            seen.map_or("mark not written".to_owned(), |d| format!(
+                "after {:.0} ms",
+                d.as_secs_f64() * 1000.0
+            ))
+        );
+        // A missing mark is counted so the notes can say how many runs lack it
+        if seen.is_none() {
+            missing += 1;
+        }
+        app.stop();
+        outcome.runs.push(Run {
+            label: String::new(),
+            metrics,
+        });
+    }
+    outcome.notes.push(
+        "state measured: tray only, the main window never opened (the app today has no Down or linger state; the linger variant arrives with design B)".to_owned(),
+    );
+    // A build without the mark leaves the latency unmeasured, which the reader must not take for zero
+    if missing > 0 {
+        outcome.notes.push(format!(
+            "the build wrote no `main_window_first_frame` mark in {missing} of {} run(s): the wake latency is not measured (card P2 adds the marks)",
+            ctx.runs
+        ));
+    }
+    Ok(outcome)
+}
+
+/// Bytes of the output of `program args…` without keeping it (the compressed binary is tens of megabytes).
+fn output_len(program: &str, args: &[&str]) -> Result<u64, String> {
+    // Counts the bytes of the tool's output as they stream by, so a compressed binary is never held in memory
+    let mut child = Command::new(program)
+        .args(args)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| format!("cannot start {program}: {e}"))?;
+    let mut stdout = child.stdout.take().ok_or("no stdout")?;
+    let n = std::io::copy(&mut stdout, &mut std::io::sink()).map_err(|e| e.to_string())?;
+    child.wait().map_err(|e| e.to_string())?;
+    Ok(n)
+}
+
+/// `size`: the binary on disk. T4a and T4b are in decimal megabytes (10^6 bytes), the unit of the plan's "43.7 MB".
+fn size(ctx: &Ctx) -> Result<Outcome, String> {
+    let bin = ctx.bin.to_string_lossy().into_owned();
+    let bytes = std::fs::metadata(&ctx.bin)
+        .map_err(|e| format!("{bin}: {e}"))?
+        .len();
+    let mut metrics = Metrics::new();
+    metrics.insert("binary_bytes".to_owned(), Some(bytes as f64));
+    metrics.insert("T4a".to_owned(), Some(bytes as f64 / 1e6));
+    // Compressed sizes: the plan's gzip -9 and xz -9e
+    let gzip = output_len("gzip", &["-9", "-c", &bin])?;
+    let xz = output_len("xz", &["-9e", "-c", &bin])?;
+    metrics.insert("gzip_bytes".to_owned(), Some(gzip as f64));
+    metrics.insert("xz_bytes".to_owned(), Some(xz as f64));
+    metrics.insert("T4b-gzip".to_owned(), Some(gzip as f64 / 1e6));
+    metrics.insert("T4b-xz".to_owned(), Some(xz as f64 / 1e6));
+    // `size -m`: `Segment __TEXT: n` and `\tSection __text: n` lines become `section__TEXT.__text_bytes`
+    let sections = Command::new("size")
+        .args(["-m", &bin])
+        .output()
+        .map_err(|e| format!("cannot start size: {e}"))?;
+    let mut segment = String::new();
+    // `Segment` opens a segment and `Section` belongs to the last segment seen
+    for line in String::from_utf8_lossy(&sections.stdout).lines() {
+        let words: Vec<&str> = line.split_whitespace().collect();
+        // `Segment <name>: <bytes>` opens a segment, `Section <name>: <bytes>` belongs to the last one
+        match words.as_slice() {
+            ["Segment", name, bytes, ..] => {
+                segment = name.trim_end_matches(':').to_owned();
+                metrics.insert(format!("segment_{segment}_bytes"), bytes.parse::<f64>().ok());
+            }
+            ["Section", name, bytes, ..] => {
+                metrics.insert(
+                    format!("section_{segment}.{}_bytes", name.trim_end_matches(':')),
+                    bytes.parse::<f64>().ok(),
+                );
+            }
+            _ => {}
+        }
+    }
+    let mut outcome = Outcome::default();
+    // T4c: the bundle on disk, when one was given (`du -sk`, kilobytes of disk)
+    if let Some(app) = &ctx.app_bundle {
+        let du = Command::new("du")
+            .args(["-sk", &app.to_string_lossy()])
+            .output()
+            .map_err(|e| format!("cannot start du: {e}"))?;
+        let kib = String::from_utf8_lossy(&du.stdout)
+            .split_whitespace()
+            .next()
+            .and_then(|n| n.parse::<f64>().ok());
+        metrics.insert("app_kib".to_owned(), kib);
+        metrics.insert("T4c".to_owned(), kib.map(|k| k * 1024.0 / 1e6));
+    } else {
+        outcome.notes.push(
+            "no `.app` bundle was given (`--app <path>`): T4c is not measured (needs card R9-11)".to_owned(),
+        );
+    }
+    println!(
+        "[size] {bin}: {bytes} B ({:.2} MB), gzip -9 {gzip} B, xz -9e {xz} B",
+        bytes as f64 / 1e6
+    );
+    outcome.runs.push(Run {
+        label: String::new(),
+        metrics,
+    });
+    Ok(outcome)
+}
+
+/// The e2e build with the one-display fake screen; the personal folder is seeded like the other scenarios.
+fn e2e_options(ctx: &Ctx) -> Result<sx_e2e_client::SessionOptions, String> {
+    let layout = Path::new("fixtures/display-layouts/single")
+        .canonicalize()
+        .map_err(|e| format!("fixtures/display-layouts/single: {e}"))?;
+    Ok(sx_e2e_client::SessionOptions {
+        app: ctx.bin.clone(),
+        env: vec![(
+            "SHAREX_E2E_FAKE_CAPTURE".to_owned(),
+            layout.to_string_lossy().into_owned(),
+        )],
+        seed: vec![(SEED_FILE.to_owned(), TRAY_SEED.to_owned())],
+        ..sx_e2e_client::SessionOptions::default()
+    })
+}
+
+/// The settings of a capture that only saves the file.
+fn save_only() -> serde_json::Value {
+    json!({ "UseDefaultAfterCaptureJob": false, "AfterCaptureJob": "SaveImageToFile" })
+}
+
+/// `wake-capture` (e2e build): one session; the first overlay (one-off costs) is thrown away, then `runs` requests, each
+/// timed from the call to the moment the overlay window publishes its state. Regression only: the gate T3e is the real
+/// hotkey on the release build.
+fn wake_capture(ctx: &Ctx) -> Result<Outcome, String> {
+    let mut session = sx_e2e_client::Session::start(&e2e_options(ctx)?)?;
+    let mut outcome = Outcome::default();
+    let result = (|| -> Result<(), String> {
+        sx_e2e_client::harness::when_idle(&mut session.client)?;
+        // Round 0 is the warm-up; rounds 1.. are the runs
+        for round in 0..=ctx.runs {
+            let started = Instant::now();
+            sx_e2e_client::harness::trigger_job(
+                &mut session.client,
+                "capture.region",
+                json!({ "settings": save_only() }),
+            )?;
+            let give_up = started + Duration::from_secs(15);
+            // Poll tightly so the poll interval does not hide the latency
+            let took = loop {
+                let state = session.client.inspect("region-overlay-1").ok().and_then(|tree| {
+                    tree["nodes"]
+                        .as_array()?
+                        .iter()
+                        .find(|n| n["id"].as_str() == Some("s-cap-01"))
+                        .map(|_| ())
+                });
+                // The overlay has drawn its state line
+                if state.is_some() {
+                    break started.elapsed();
+                }
+                // It never came
+                if Instant::now() > give_up {
+                    return Err("the overlay never appeared".to_owned());
+                }
+            };
+            println!(
+                "[wake-capture] round {round}: overlay after {:.0} ms{}",
+                took.as_secs_f64() * 1000.0,
+                if round == 0 { " (warm-up, discarded)" } else { "" }
+            );
+            // Escape closes it after the 500 ms input delay
+            std::thread::sleep(Duration::from_millis(700));
+            session.client.call(
+                "ui.key",
+                json!({ "key": "Escape", "viewport": "region-overlay-1" }),
+            )?;
+            sx_e2e_client::harness::when_idle(&mut session.client)?;
+            // Round 0 only warms the app up
+            if round > 0 {
+                let mut metrics = Metrics::new();
+                metrics.insert("overlay_ms_e2e".to_owned(), Some(took.as_secs_f64() * 1000.0));
+                outcome.runs.push(Run {
+                    label: String::new(),
+                    metrics,
+                });
+            }
+        }
+        Ok(())
+    })();
+    session.close();
+    result?;
+    outcome.notes.push("e2e build, fake display 320x200, engine command `capture.region`; regression only (the gate T3e is the real hotkey on the release build, card P4)".to_owned());
+    Ok(outcome)
+}
+
+/// Captures in one soak and editor cycles in it (plan §1.1 S0′).
+const SOAK_CAPTURES: usize = 35;
+/// Editor open/close cycles of the soak.
+const SOAK_EDITOR_CYCLES: usize = 5;
+
+/// `soak-35` (e2e build): S0 at +60 s, 35 full-screen captures, 5 editor open/close cycles, S0′ 90 s later.
+fn soak(ctx: &Ctx) -> Result<Outcome, String> {
+    let mut outcome = Outcome::default();
+    // Each run is a session of its own
+    for n in 1..=ctx.runs {
+        let mut session = sx_e2e_client::Session::start(&e2e_options(ctx)?)?;
+        let pid = session.pid();
+        let result = (|| -> Result<Run, String> {
+            let started = Instant::now();
+            sx_e2e_client::harness::when_idle(&mut session.client)?;
+            // S0: the state 60 s after the start
+            std::thread::sleep(Duration::from_secs(60).saturating_sub(started.elapsed()));
+            let s0 = mib(ctx.sampler.footprint(pid)?.total_bytes);
+            println!("[soak-35] run {n}: S0 {s0:.1} MB");
+            // 35 captures that only save
+            for _ in 0..SOAK_CAPTURES {
+                sx_e2e_client::harness::trigger_job(
+                    &mut session.client,
+                    "capture.fullscreen",
+                    json!({ "settings": save_only() }),
+                )?;
+                sx_e2e_client::harness::when_idle(&mut session.client)?;
+            }
+            // 5 editor cycles on a picture file written into the personal folder
+            let picture = session.personal_folder.join("soak-source.png");
+            sx_e2e_client::editor::write_png(&picture, 1920, 1080, [200, 200, 200, 255])?;
+            // Open the picture in the editor, wait for its canvas, close it again
+            for _ in 0..SOAK_EDITOR_CYCLES {
+                sx_e2e_client::harness::trigger_job(
+                    &mut session.client,
+                    "editor.open",
+                    json!({ "file": picture.to_string_lossy() }),
+                )?;
+                sx_e2e_client::harness::wait_for(Duration::from_secs(15), "the editor canvas", || {
+                    session.client.inspect("editor").ok().and_then(|tree| {
+                        tree["nodes"]
+                            .as_array()?
+                            .iter()
+                            .find(|n| n["id"].as_str() == Some("editor-canvas"))
+                            .map(|_| ())
+                    })
+                })?;
+                // Escape on a clean editor closes it
+                session
+                    .client
+                    .call("ui.key", json!({ "key": "Escape", "viewport": "editor" }))?;
+                sx_e2e_client::editor::wait_closed(&mut session.client)?;
+            }
+            // S0′: 90 s after the last step
+            std::thread::sleep(Duration::from_secs(90));
+            let after = mib(ctx.sampler.footprint(pid)?.total_bytes);
+            println!("[soak-35] run {n}: S0' {after:.1} MB (+{:.1} MB)", after - s0);
+            let mut metrics = Metrics::new();
+            metrics.insert("s0_mb".to_owned(), Some(s0));
+            metrics.insert("s0_after_mb".to_owned(), Some(after));
+            metrics.insert("growth_mb".to_owned(), Some(after - s0));
+            Ok(Run {
+                label: String::new(),
+                metrics,
+            })
+        })();
+        session.close();
+        outcome.runs.push(result?);
+    }
+    outcome.notes.push("e2e build, fake display 320x200: the pictures are small, so this is the count of captures and editor cycles, not the 1080p / 4K / 5760x2160 mix of plan §1.1 (the release build's real soak is recipe RR-12); the gate T1c is read on the release build".to_owned());
+    Ok(outcome)
+}
+
+/// Runs `scenario` and returns its runs.
+pub(crate) fn run(ctx: &Ctx, scenario: Scenario) -> Result<Outcome, String> {
+    match scenario {
+        Scenario::StartSilent | Scenario::StartWindow => start(ctx, scenario),
+        Scenario::IdleReal | Scenario::IdleFirstRun | Scenario::IdleTray | Scenario::IdleWindow => {
+            idle(ctx, scenario)
+        }
+        Scenario::IdleMatrix => matrix(ctx),
+        Scenario::WakeMain => wake_main(ctx),
+        Scenario::WakeCapture => wake_capture(ctx),
+        Scenario::Soak35 => soak(ctx),
+        Scenario::Size => size(ctx),
+    }
+}

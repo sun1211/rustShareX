@@ -1,0 +1,6 @@
+[[gate]]
+id = "T1a"
+what = "physical footprint, tray idle (idle-real)"
+unit = "MB"
+hard = 61.0
+goal = 30.0

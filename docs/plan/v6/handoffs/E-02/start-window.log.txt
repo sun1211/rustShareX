@@ -1,0 +1,12 @@
+xtask resource: start-window on $HOME/sharex-v6-target/release/sharex-desktop (10 run(s))
+[start-window] run 1: mark `main_window_first_frame` not written, cpu to +5 s 310 ms
+[start-window] run 2: mark `main_window_first_frame` not written, cpu to +5 s 310 ms
+[start-window] run 3: mark `main_window_first_frame` not written, cpu to +5 s 310 ms
+[start-window] run 4: mark `main_window_first_frame` not written, cpu to +5 s 310 ms
+[start-window] run 5: mark `main_window_first_frame` not written, cpu to +5 s 310 ms
+[start-window] run 6: mark `main_window_first_frame` not written, cpu to +5 s 310 ms
+[start-window] run 7: mark `main_window_first_frame` not written, cpu to +5 s 330 ms
+[start-window] run 8: mark `main_window_first_frame` not written, cpu to +5 s 310 ms
+[start-window] run 9: mark `main_window_first_frame` not written, cpu to +5 s 310 ms
+[start-window] run 10: mark `main_window_first_frame` not written, cpu to +5 s 310 ms
+xtask resource: wrote $HOME/sharex-v6-target/logs/E-02/resource/start-window.json
