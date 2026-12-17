@@ -23,6 +23,7 @@ dialog-email-subject = Chủ đề
 dialog-email-subjectPlaceholder = Chủ đề email
 dialog-email-to = Email người nhận
 dialog-error-heading = Đã xảy ra lỗi
+dialog-error-hint = Xem lại chi tiết bên dưới hoặc sử dụng các tùy chọn hỗ trợ hiện có.
 dialog-error-openLogFile = Mở tệp nhật ký
 dialog-error-sendBugReport = Gửi báo cáo lỗi
 dialog-error-title = Lỗi

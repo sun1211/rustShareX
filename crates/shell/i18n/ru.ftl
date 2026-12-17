@@ -24,6 +24,7 @@ dialog-email-subject = Тема
 dialog-email-subjectPlaceholder = Тема письма
 dialog-email-to = Адрес получателя
 dialog-error-heading = Произошла ошибка
+dialog-error-hint = Просмотрите сведения ниже или воспользуйтесь доступными вариантами поддержки.
 dialog-error-openLogFile = Открыть файл журнала
 dialog-error-sendBugReport = Отправить отчёт об ошибке
 dialog-error-title = Ошибка

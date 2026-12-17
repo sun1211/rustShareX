@@ -23,6 +23,7 @@ dialog-email-subject = Předmět
 dialog-email-subjectPlaceholder = Předmět e-mailu
 dialog-email-to = E-mail příjemce
 dialog-error-heading = Došlo k chybě
+dialog-error-hint = Prohlédněte si podrobnosti níže nebo využijte dostupné možnosti podpory.
 dialog-error-openLogFile = Otevřít soubor protokolu
 dialog-error-sendBugReport = Odeslat hlášení o chybě
 dialog-error-title = Chyba

@@ -24,6 +24,7 @@ dialog-email-subject = 제목
 dialog-email-subjectPlaceholder = 이메일 제목
 dialog-email-to = 받는 사람 이메일
 dialog-error-heading = 오류가 발생했습니다
+dialog-error-hint = 아래 세부 정보를 검토하거나 사용 가능한 지원 옵션을 이용하세요.
 dialog-error-openLogFile = 로그 파일 열기
 dialog-error-sendBugReport = 버그 보고서 보내기
 dialog-error-title = 오류

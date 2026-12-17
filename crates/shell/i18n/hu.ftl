@@ -23,6 +23,7 @@ dialog-email-subject = Tárgy
 dialog-email-subjectPlaceholder = E-mail tárgya
 dialog-email-to = Címzett e-mail-címe
 dialog-error-heading = Hiba történt
+dialog-error-hint = Tekintse át az alábbi részleteket, vagy használja az elérhető támogatási lehetőségeket.
 dialog-error-openLogFile = Naplófájl megnyitása
 dialog-error-sendBugReport = Hibajelentés küldése
 dialog-error-title = Hiba

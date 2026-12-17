@@ -24,6 +24,7 @@ dialog-email-subject = Konu
 dialog-email-subjectPlaceholder = E-posta konusu
 dialog-email-to = Alıcı e-posta adresi
 dialog-error-heading = Bir hata oluştu
+dialog-error-hint = Aşağıdaki ayrıntıları inceleyin veya kullanılabilir destek seçeneklerini kullanın.
 dialog-error-openLogFile = Günlük dosyasını aç
 dialog-error-sendBugReport = Hata raporu gönder
 dialog-error-title = Hata

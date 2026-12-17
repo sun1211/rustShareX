@@ -23,6 +23,7 @@ dialog-email-subject = Subjek
 dialog-email-subjectPlaceholder = Subjek email
 dialog-email-to = Email penerima
 dialog-error-heading = Terjadi kesalahan
+dialog-error-hint = Tinjau detail di bawah atau gunakan opsi dukungan yang tersedia.
 dialog-error-openLogFile = Buka berkas log
 dialog-error-sendBugReport = Kirim laporan kesalahan
 dialog-error-title = Kesalahan

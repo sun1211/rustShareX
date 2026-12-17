@@ -24,6 +24,7 @@ dialog-email-subject = विषय
 dialog-email-subjectPlaceholder = ईमेल विषय
 dialog-email-to = प्राप्तकर्ता ईमेल
 dialog-error-heading = एक त्रुटि हुई
+dialog-error-hint = नीचे दिए गए विवरण की समीक्षा करें या उपलब्ध सहायता विकल्पों का उपयोग करें।
 dialog-error-openLogFile = लॉग फ़ाइल खोलें
 dialog-error-sendBugReport = बग रिपोर्ट भेजें
 dialog-error-title = त्रुटि

@@ -24,6 +24,7 @@ dialog-email-subject = נושא
 dialog-email-subjectPlaceholder = נושא הדוא״ל
 dialog-email-to = דוא״ל של הנמען
 dialog-error-heading = אירעה שגיאה
+dialog-error-hint = עיין בפרטים הבאים או השתמש באפשרויות התמיכה הזמינות.
 dialog-error-openLogFile = פתיחת קובץ יומן
 dialog-error-sendBugReport = שליחת דוח באגים
 dialog-error-title = שגיאה

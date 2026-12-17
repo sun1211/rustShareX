@@ -24,6 +24,7 @@ dialog-email-subject = 主题
 dialog-email-subjectPlaceholder = 电子邮件主题
 dialog-email-to = 收件人电子邮件
 dialog-error-heading = 发生错误
+dialog-error-hint = 请查看下面的详细信息或使用可用的支持选项。
 dialog-error-openLogFile = 打开日志文件
 dialog-error-sendBugReport = 发送错误报告
 dialog-error-title = 错误

@@ -24,6 +24,7 @@ dialog-email-subject = Тема
 dialog-email-subjectPlaceholder = Тема листа
 dialog-email-to = Адреса одержувача
 dialog-error-heading = Сталася помилка
+dialog-error-hint = Перегляньте відомості нижче або скористайтеся доступними варіантами підтримки.
 dialog-error-openLogFile = Відкрити файл журналу
 dialog-error-sendBugReport = Надіслати звіт про помилку
 dialog-error-title = Помилка

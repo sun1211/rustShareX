@@ -20,6 +20,7 @@ dialog-email-subject = Emne
 dialog-email-subjectPlaceholder = E-mailemne
 dialog-email-to = E-post til
 dialog-error-heading = En fejl opstod
+dialog-error-hint = Gennemgå oplysningerne nedenfor, eller brug de tilgængelige supportmuligheder.
 dialog-error-openLogFile = Åbn logfil
 dialog-error-sendBugReport = Send fejlrapport
 dialog-error-title = Fejl

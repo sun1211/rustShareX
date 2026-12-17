@@ -23,6 +23,7 @@ dialog-email-subject = 件名
 dialog-email-subjectPlaceholder = メールの件名
 dialog-email-to = 宛先メール
 dialog-error-heading = エラーが発生しました
+dialog-error-hint = 以下の詳細を確認するか、利用可能なサポートオプションを使用してください。
 dialog-error-openLogFile = ログファイルを開く
 dialog-error-sendBugReport = バグレポートを送信
 dialog-error-title = エラー

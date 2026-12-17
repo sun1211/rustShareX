@@ -24,6 +24,7 @@ dialog-email-subject = หัวเรื่อง
 dialog-email-subjectPlaceholder = อีเมล หัวเรื่อง
 dialog-email-to = เพื่อ อีเมล
 dialog-error-heading = เกิดข้อผิดพลาด
+dialog-error-hint = ตรวจสอบรายละเอียดด้านล่างหรือใช้ตัวเลือกการสนับสนุนที่มีอยู่
 dialog-error-openLogFile = เปิด ไฟล์บันทึก
 dialog-error-sendBugReport = ส่ง ข้อบกพร่อง รายงาน
 dialog-error-title = ข้อผิดพลาด

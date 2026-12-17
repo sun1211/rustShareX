@@ -4,6 +4,7 @@
 # dynamic: dialog.error.
 # The About and start screen texts are chosen at run time from their section and state tables.
 # dynamic: about.
+# dynamic: dialog.trust.
 # dynamic: start.
 app-name = ShareX
 common-ok = OK

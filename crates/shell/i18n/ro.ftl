@@ -23,6 +23,7 @@ dialog-email-subject = Subiect
 dialog-email-subjectPlaceholder = Subiect e-mail
 dialog-email-to = E-mail destinatar
 dialog-error-heading = A apărut o eroare
+dialog-error-hint = Consultați detaliile de mai jos sau utilizați opțiunile de asistență disponibile.
 dialog-error-openLogFile = Deschideți fișierul jurnal
 dialog-error-sendBugReport = Trimiteți raport de eroare
 dialog-error-title = Eroare

@@ -23,6 +23,7 @@ dialog-email-subject = Temat
 dialog-email-subjectPlaceholder = Temat wiadomości
 dialog-email-to = Adres odbiorcy
 dialog-error-heading = Wystąpił błąd
+dialog-error-hint = Sprawdź poniższe szczegóły lub skorzystaj z dostępnych opcji pomocy.
 dialog-error-openLogFile = Otwórz plik dziennika
 dialog-error-sendBugReport = Wyślij raport o błędzie
 dialog-error-title = Błąd

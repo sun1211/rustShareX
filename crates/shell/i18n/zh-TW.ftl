@@ -24,6 +24,7 @@ dialog-email-subject = 主旨
 dialog-email-subjectPlaceholder = 電子郵件主旨
 dialog-email-to = 收件者電子郵件
 dialog-error-heading = 發生錯誤
+dialog-error-hint = 請檢閱下方詳細資料或使用可用的支援選項。
 dialog-error-openLogFile = 開啟記錄檔
 dialog-error-sendBugReport = 傳送錯誤報告
 dialog-error-title = 錯誤

@@ -21,6 +21,7 @@ dialog-email-subject = Oggetto
 dialog-email-subjectPlaceholder = Oggetto e-mail
 dialog-email-to = E-mail destinatario
 dialog-error-heading = Si è verificato un errore
+dialog-error-hint = Esamina i dettagli seguenti o usa le opzioni di supporto disponibili.
 dialog-error-openLogFile = Apri file di registro
 dialog-error-sendBugReport = Invia segnalazione errore
 dialog-error-title = Errore

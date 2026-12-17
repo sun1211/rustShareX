@@ -24,6 +24,7 @@ dialog-email-subject = الموضوع
 dialog-email-subjectPlaceholder = موضوع البريد الإلكتروني
 dialog-email-to = البريد الإلكتروني للمستلم
 dialog-error-heading = حدث خطأ
+dialog-error-hint = راجع التفاصيل أدناه أو استخدم خيارات الدعم المتاحة.
 dialog-error-openLogFile = فتح ملف السجل
 dialog-error-sendBugReport = إرسال تقرير خطأ
 dialog-error-title = خطأ

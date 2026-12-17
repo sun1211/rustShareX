@@ -21,6 +21,7 @@ dialog-email-subject = Onderwerp
 dialog-email-subjectPlaceholder = E-mailonderwerp
 dialog-email-to = E-mail van ontvanger
 dialog-error-heading = Er is een fout opgetreden
+dialog-error-hint = Bekijk de onderstaande details of gebruik de beschikbare ondersteuningsopties.
 dialog-error-openLogFile = Logboekbestand openen
 dialog-error-sendBugReport = Foutrapport verzenden
 dialog-error-title = Fout
