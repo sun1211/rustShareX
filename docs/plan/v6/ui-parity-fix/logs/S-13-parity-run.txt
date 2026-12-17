@@ -1,0 +1,8 @@
+parity: 286 pictures measured
+     2  not captured
+     2  size differs, layout close
+     4  size differs, layout differs
+    41  size ok, layout close
+    50  size ok, layout differs
+   187  size ok, layout ok
+report: target/parity/report.json   sheet: target/parity/sheet.html

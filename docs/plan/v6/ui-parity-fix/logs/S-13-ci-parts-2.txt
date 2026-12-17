@@ -1,0 +1,185 @@
+=== cargo clippy --workspace --all-targets -- -D warnings
+    Checking sx-ui-kit v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/ui-kit)
+    Checking sx-feature-tray v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tray)
+    Checking sx-shell v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/shell)
+    Checking sx-feature-capture v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/capture)
+    Checking sx-feature-editor v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/editor)
+    Checking sx-feature-upload v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/upload)
+    Checking sx-feature-tasks v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tasks)
+    Checking sx-feature-recording v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/recording)
+    Checking sx-feature-tools-data v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-data)
+    Checking sx-feature-tools-screen v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-screen)
+    Checking sx-feature-tools-video v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-video)
+    Checking sx-feature-settings v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/settings)
+    Checking sx-feature-workflows v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/workflows)
+    Checking sx-feature-tools-image v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-image)
+    Checking sx-feature-main-window v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/main-window)
+    Checking sx-feature-update v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/update)
+    Checking sx-feature-history v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/history)
+    Checking sx-feature-notifications v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/notifications)
+    Checking sx-feature-remote-storage v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/remote-storage)
+    Checking sx-feature-auto-capture v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/auto-capture)
+    Checking sx-feature-permissions v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/permissions)
+    Checking sx-feature-viewer v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/viewer)
+    Checking sx-feature-pin v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/pin)
+    Checking sx-feature-logs v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/logs)
+    Checking sx-feature-effects v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/effects)
+    Checking sx-feature-print v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/print)
+    Checking sx-feature-actions-toolbar v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/actions-toolbar)
+    Checking sx-feature-scrolling v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/scrolling)
+    Checking sx-catalog v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/catalog)
+    Checking sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Checking sharex-cli v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/cli)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 17.26s
+--- exit 0
+=== cargo clippy -p sharex-desktop --all-targets --features e2e -- -D warnings
+    Checking sx-ui-kit v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/ui-kit)
+    Checking sx-codecs v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/codecs)
+    Checking sx-effects v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/effects)
+    Checking sx-tools-image v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/tools-image)
+    Checking sx-editor-core v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/editor-core)
+    Checking sx-shell v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/shell)
+    Checking sx-feature-capture v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/capture)
+    Checking sx-feature-permissions v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/permissions)
+    Checking sx-feature-tasks v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tasks)
+    Checking sx-feature-editor v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/editor)
+    Checking sx-feature-tools-data v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-data)
+    Checking sx-feature-scrolling v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/scrolling)
+    Checking sx-feature-tools-video v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-video)
+    Checking sx-feature-recording v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/recording)
+    Checking sx-feature-main-window v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/main-window)
+    Checking sx-feature-upload v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/upload)
+    Checking sx-feature-workflows v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/workflows)
+    Checking sx-feature-auto-capture v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/auto-capture)
+    Checking sx-feature-pin v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/pin)
+    Checking sx-feature-remote-storage v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/remote-storage)
+    Checking sx-feature-effects v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/effects)
+    Checking sx-feature-tools-image v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-image)
+    Checking sx-feature-update v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/update)
+    Checking sx-feature-actions-toolbar v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/actions-toolbar)
+    Checking sx-feature-notifications v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/notifications)
+    Checking sx-feature-history v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/history)
+    Checking sx-feature-viewer v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/viewer)
+    Checking sx-feature-print v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/print)
+    Checking sx-feature-tools-screen v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-screen)
+    Checking sx-feature-logs v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/logs)
+    Checking sx-feature-settings v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/settings)
+    Checking sx-catalog v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/catalog)
+    Checking sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 11.92s
+--- exit 0
+=== cargo test -p sharex-desktop --features e2e --lib --test control --test startup
+   Compiling sx-platform v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/platform)
+   Compiling sx-ui-kit v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/ui-kit)
+   Compiling sx-codecs v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/codecs)
+   Compiling sx-e2e-client v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/e2e-client)
+   Compiling sx-effects v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/effects)
+   Compiling sx-tools-image v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/tools-image)
+   Compiling sx-editor-core v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/editor-core)
+   Compiling sx-kernel v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/kernel)
+   Compiling sx-feature-tray v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tray)
+   Compiling sx-shell v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/shell)
+   Compiling sx-feature-jobs v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/jobs)
+   Compiling sx-feature-appearance v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/appearance)
+   Compiling sx-feature-recovery v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/recovery)
+   Compiling sx-feature-capture v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/capture)
+   Compiling sx-feature-integration v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/integration)
+   Compiling sx-feature-watch-folders v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/watch-folders)
+   Compiling sx-feature-hotkeys v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/hotkeys)
+   Compiling sx-feature-recent v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/recent)
+   Compiling sx-feature-actions v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/actions)
+   Compiling sx-feature-effects v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/effects)
+   Compiling sx-feature-update v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/update)
+   Compiling sx-feature-tasks v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tasks)
+   Compiling sx-feature-notifications v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/notifications)
+   Compiling sx-feature-viewer v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/viewer)
+   Compiling sx-feature-scrolling v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/scrolling)
+   Compiling sx-feature-history v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/history)
+   Compiling sx-feature-print v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/print)
+   Compiling sx-feature-tools-screen v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-screen)
+   Compiling sx-feature-logs v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/logs)
+   Compiling sx-feature-auto-capture v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/auto-capture)
+   Compiling sx-feature-remote-storage v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/remote-storage)
+   Compiling sx-feature-permissions v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/permissions)
+   Compiling sx-feature-tools-data v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-data)
+   Compiling sx-feature-editor v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/editor)
+   Compiling sx-feature-actions-toolbar v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/actions-toolbar)
+   Compiling sx-feature-tools-video v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-video)
+   Compiling sx-feature-recording v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/recording)
+   Compiling sx-feature-main-window v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/main-window)
+   Compiling sx-feature-upload v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/upload)
+   Compiling sx-feature-pin v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/pin)
+   Compiling sx-feature-workflows v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/workflows)
+   Compiling sx-feature-tools-image v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-image)
+   Compiling sx-feature-settings v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/settings)
+   Compiling sx-control v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/control)
+   Compiling sx-catalog v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/catalog)
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 20.32s
+     Running unittests src/lib.rs (target/debug/build/sharex-desktop/4b76f6a522460642/out/sharex_desktop-4b76f6a522460642)
+
+running 37 tests
+test capture_bridge::tests::a_hidden_window_is_not_hidden_or_restored_again ... ok
+test capture_bridge::tests::a_visible_window_is_hidden_once_and_restored_by_the_handle ... ok
+test app::tests::menu_is_valid_for_the_tray ... ok
+test app::tests::click_shows_and_unknown_rows_do_nothing ... ok
+test app::tests::menu_ids_route_to_the_right_intent ... ok
+test capture_bridge::tests::messages_wait_for_the_ui_thread ... ok
+test capture_bridge::tests::the_screenshots_go_under_the_personal_folder ... ok
+test config::tests::flags_are_read_in_both_spellings ... ok
+test compose::tests::the_macos_table_supports_what_the_native_backends_offer ... ok
+test compose::tests::wayland_turns_off_hotkeys_and_the_region_overlay ... ok
+test config::tests::override_beats_portable_but_not_sandbox ... ok
+test config::tests::portable_uses_the_program_folder ... ok
+test config::tests::default_folder_is_documents ... ok
+test config::tests::empty_override_is_ignored ... ok
+test app_host::tests::a_dotted_path_reads_nested_keys ... ok
+test e2e::tests::an_unknown_permission_answer_cannot_be_read ... ok
+test e2e::tests::tray_rows_json_keeps_nesting_and_state ... ok
+test e2e_fakes::tests::nothing_set_means_every_real_service ... ok
+test e2e_fakes::tests::the_scripted_update_feed_reads_its_answers_and_keeps_the_defaults ... ok
+test e2e_fakes::tests::fake_windows_parse_into_an_inspector ... ok
+test e2e_fakes::tests::switches_parse_into_typed_values ... ok
+test e2e_fakes::tests::the_scripted_page_scrolls_keeps_its_footer_and_stops_at_its_end ... ok
+test error_reporter::tests::the_answers_map_to_the_steps_of_the_reporter ... ok
+test logging::tests::civil_time_of_known_instants ... ok
+test e2e::tests::tray_methods_queue_picks_and_answer_the_menu ... ok
+test app::tests::the_first_tray_icon_is_the_sharex_logo_at_32_px ... ok
+test e2e::tests::orphan_watch_fires_when_the_parent_changes ... ok
+test toolbar_host::tests::the_defaults_are_the_nine_original_quick_tasks ... ok
+test window_tool_host::tests::the_smallest_visible_window_under_the_point_wins ... ok
+test window_tool_settings::tests::options_are_written_and_read_back ... ok
+test effects_host::tests::a_handed_over_preset_is_applied_and_none_leaves_the_picture ... ok
+test error_reporter::tests::the_report_is_redacted_and_names_the_place_and_the_thread ... ok
+test logging::tests::secrets_are_redacted_before_storage ... ok
+test logging::tests::file_gets_the_line ... ok
+test logging::tests::memory_copy_is_bounded ... ok
+test app::tests::the_dock_icon_is_the_logo_inside_the_margin_of_a_macos_icon ... ok
+test effects_host::tests::the_selection_of_the_effects_window_is_saved_once_in_the_next_frame ... ok
+
+test result: ok. 37 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/control.rs (target/debug/build/sharex-desktop/e90621aebdfdbe23/out/control-e90621aebdfdbe23)
+
+running 3 tests
+test the_app_ends_when_its_launcher_exits_without_closing_it ... ok
+test the_running_app_answers_auth_inspect_and_quits_with_code_zero ... ok
+test a_port_without_a_token_opens_nothing ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.02s
+
+     Running tests/startup.rs (target/debug/build/sharex-desktop/5a48af09e2cba8b6/out/startup-5a48af09e2cba8b6)
+
+running 5 tests
+test second_instance_forwards_its_arguments_to_the_first ... ok
+test no_hotkeys_flag_reaches_the_hotkey_options ... ok
+test startup_commands_run_in_the_documented_order_and_succeed ... ok
+test startup_gives_the_jobs_feature_the_capability_table_before_anything_else ... ok
+test a_table_without_global_hotkeys_refuses_the_jobs_that_need_them ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+--- exit 0
+=== I14
+0
+--- (0 above means no sx-control without the e2e feature)

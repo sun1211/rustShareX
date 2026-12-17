@@ -1,0 +1,55 @@
+command: cargo xtask e2e (full) ; cargo test --profile e2e ... --test layout_parity (re-run after the hint fix) ; cargo xtask parity
+ids 143 | ok in both themes 90 | size ok, layout differs 52 | size differs 0 | no Rust picture 1
+s-cap-01 dark: size ok / layout differs | light: size ok / layout differs | region 0: Electron row y=236-241 (x 18-35) has no Rust row near it
+s-cap-03 dark: ok | light: size ok / layout differs | region 0: Electron row y=595-612 (x 14-78) has no Rust row near it
+s-cap-05 dark: ok | light: size ok / layout differs | region 0: Electron row y=476-491 (x 16-78) has no Rust row near it
+s-com-01 dark: size ok / layout differs | light: size ok / layout differs | boundary length: 87 % of Electron's is in Rust, 94 % of Rust's is in Electron (each must b
+s-com-03 dark: size ok / layout differs | light: size ok / layout differs | region 1: Rust row y=60-68 (x 50-86) has no Electron row near it
+s-com-05 dark: size ok / layout differs | light: size ok / layout differs | region 0: Rust row y=168-175 (x 227-255) has no Electron row near it
+s-com-08 dark: ok | light: size ok / layout differs | boundary length: 89 % of Electron's is in Rust, 94 % of Rust's is in Electron (each must b
+s-com-09 dark: NO PICTURE | light: NO PICTURE | 
+s-com-10 dark: ok | light: size ok / layout differs | boundary length: 84 % of Electron's is in Rust, 87 % of Rust's is in Electron (each must b
+s-dest-03 dark: ok | light: size ok / layout differs | region 0: Electron row y=229-235 (x 21-76) has no Rust row near it
+s-dest-05 dark: ok | light: size ok / layout differs | boundary length: 88 % of Electron's is in Rust, 91 % of Rust's is in Electron (each must b
+s-dest-07 dark: ok | light: size ok / layout differs | region 0: Electron row y=629-642 (x 15-184) has no Rust row near it
+s-ed-01 dark: size ok / layout differs | light: size ok / layout differs | region 0: Rust row y=52-57 (x 82-1158) has no Electron row near it
+s-ed-04 dark: size ok / layout differs | light: size ok / layout differs | boundary length: 81 % of Electron's is in Rust, 89 % of Rust's is in Electron (each must b
+s-ed-05 dark: size ok / layout differs | light: size ok / layout differs | region 0: row at y=204-226 (x 95-519) in Electron is at y=204-273 (x 44-580) in Rust (+23 
+s-ed-06 dark: size ok / layout differs | light: size ok / layout differs | region 0: Rust row y=541-548 (x 481-507) has no Electron row near it
+s-ed-07 dark: size ok / layout differs | light: ok | region 0: row at y=116-129 (x 16-229) in Electron is at y=116-143 (x 16-229) in Rust (+7 p
+s-fx-01 dark: size ok / layout differs | light: size ok / layout differs | region 3: Rust row y=730-736 (x 515-525) has no Electron row near it
+s-hist-01 dark: size ok / layout differs | light: size ok / layout differs | boundary length: 88 % of Electron's is in Rust, 95 % of Rust's is in Electron (each must b
+s-hist-02 dark: size ok / layout differs | light: size ok / layout differs | boundary length: 88 % of Electron's is in Rust, 89 % of Rust's is in Electron (each must b
+s-new-02 dark: ok | light: size ok / layout differs | region 1: row at y=159-189 (x 39-622) in Electron is at y=159-207 (x 39-632) in Rust (+9 p
+s-new-03 dark: size ok / layout differs | light: size ok / layout differs | horizontal boundary y=389 (x 1-559) in Electron; nearest in Rust: y=405 (off by 16)
+s-new-04 dark: size ok / layout differs | light: size ok / layout differs | the pictures split into a different number of columns (2 vs 1 full-height boundaries)
+s-new-10 dark: size ok / layout differs | light: size ok / layout differs | boundary length: 69 % of Electron's is in Rust, 68 % of Rust's is in Electron (each must b
+s-pipe-01 dark: size ok / layout differs | light: size ok / layout differs | region 0: Rust row y=71-77 (x 79-108) has no Electron row near it
+s-pipe-05 dark: ok | light: size ok / layout differs | boundary length: 88 % of Electron's is in Rust, 97 % of Rust's is in Electron (each must b
+s-set-01-checklist dark: ok | light: size ok / layout differs | region 2: row at y=215-245 (x 303-886) in Electron is at y=215-263 (x 303-896) in Rust (+9
+s-set-01-paths dark: size ok / layout differs | light: size ok / layout differs | horizontal boundary y=513 (x 267-923) in Electron; nearest in Rust: y=512 (off by 1)
+s-set-01-settings dark: size ok / layout differs | light: size ok / layout differs | region 1: row at y=110-122 (x 282-865) in Electron is at y=109-138 (x 282-865) in Rust (+7
+s-set-01-theme dark: size ok / layout differs | light: size ok / layout differs | horizontal boundary y=141 (x 267-923) in Electron; nearest in Rust: y=137 (off by 4)
+s-set-01a dark: ok | light: size ok / layout differs | boundary length: 88 % of Electron's is in Rust, 93 % of Rust's is in Electron (each must b
+s-set-02-capture dark: size ok / layout differs | light: size ok / layout differs | horizontal boundary y=259 (x 267-923) in Electron; nearest in Rust: y=259 (off by 0)
+s-set-02-upload-clipboard dark: size ok / layout differs | light: ok | boundary length: 90 % of Electron's is in Rust, 94 % of Rust's is in Electron (each must b
+s-set-02-upload-filters dark: size ok / layout differs | light: size ok / layout differs | region 2: Rust row y=191-197 (x 282-353) has no Electron row near it
+s-set-02c dark: size ok / layout differs | light: size ok / layout differs | region 0: Rust row y=67-78 (x 80-156) has no Electron row near it
+s-shell-01 dark: size ok / layout differs | light: size ok / layout differs | boundary length: 89 % of Electron's is in Rust, 90 % of Rust's is in Electron (each must b
+s-shell-01a dark: size ok / layout differs | light: size ok / layout differs | horizontal boundary y=109 (x 261-459) in Rust; nearest in Electron: y=100 (off by 9)
+s-shell-02 dark: size ok / layout differs | light: size ok / layout differs | boundary length: 86 % of Electron's is in Rust, 83 % of Rust's is in Electron (each must b
+s-shell-05 dark: size ok / layout differs | light: size ok / layout differs | horizontal boundary y=426 (x 760-881) in Electron; nearest in Rust: y=434 (off by 8)
+s-shell-06 dark: size ok / layout differs | light: size ok / layout differs | horizontal boundary y=297 (x 31-288) in Electron; nearest in Rust: y=248 (off by 49)
+s-shell-07 dark: size ok / layout differs | light: size ok / layout differs | boundary length: 97 % of Electron's is in Rust, 84 % of Rust's is in Electron (each must b
+s-shell-08 dark: ok | light: size ok / layout differs | boundary length: 84 % of Electron's is in Rust, 87 % of Rust's is in Electron (each must b
+s-shell-09 dark: size ok / layout differs | light: ok | region 1: Rust row y=44-49 (x 6-202) has no Electron row near it
+s-shell-11 dark: size ok / layout differs | light: size ok / layout differs | boundary length: 100 % of Electron's is in Rust, 0 % of Rust's is in Electron (each must b
+s-shell-12 dark: size ok / layout differs | light: ok | region 0: Electron row y=227-232 (x 16-45) has no Rust row near it
+s-shell-13 dark: size ok / layout differs | light: ok | region 1: Electron row y=376-381 (x 28-57) has no Rust row near it
+s-tool-01 dark: size ok / layout differs | light: size ok / layout differs | region 4: Rust row y=211-224 (x 694-748) has no Electron row near it
+s-tool-04 dark: size ok / layout differs | light: ok | region 4: Electron row y=288-298 (x 895-1098) has no Rust row near it
+s-tool-14 dark: size ok / layout differs | light: size ok / layout differs | region 0: row at y=241-254 (x 447-596) in Electron is at y=242-275 (x 447-597) in Rust (+1
+s-tool-17 dark: size ok / layout differs | light: ok | horizontal boundary y=557 (x 343-745) in Rust; nearest in Electron: y=536 (off by 21)
+s-tool-25 dark: size ok / layout differs | light: size ok / layout differs | region 2: row at y=766-779 (x 44-579) in Electron is at y=767-794 (x 44-579) in Rust (+8 p
+s-tool-27 dark: ok | light: size ok / layout differs | region 0: row at y=35-52 (x 15-297) in Electron is at y=35-65 (x 15-297) in Rust (+7 px)
+s-view-01 dark: size ok / layout differs | light: size ok / layout differs | horizontal boundary y=1394 (x 1190-1371) in Electron; nearest in Rust: y=1423 (off by 29)
