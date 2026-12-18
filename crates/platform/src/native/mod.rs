@@ -8,8 +8,8 @@ pub mod frame;
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 pub mod macos;
-// The file mapper of plan v6 card L6 and, in the diagnostic builds, the allocation tracer of card P3
-#[cfg(any(feature = "alloc-trace", feature = "file-map"))]
+// The large-block allocator (plan v6 card L4), the file mapper (card L6) and, in the diagnostic builds, the allocation
+// tracer (card P3)
 #[allow(unsafe_code)]
 pub mod memory;
 #[cfg(all(target_os = "macos", feature = "native-shell", feature = "native-desktop"))]

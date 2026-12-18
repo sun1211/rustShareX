@@ -96,3 +96,11 @@ Pass 1e started at 15:20:00 on a Mac that had had no input for 604 s (the gate o
 Two of the eight cases changed size with the display; the other six keep their size, so their cause is **not shown** to be the display. Only a re-run with the 2560 display on tells (STOP-3). Not edited: no baseline, no test, no gate. `E2E-REPORT.md` was rewritten by the runner from this run (all dates, 8 rows fail); I restored it with `git checkout` because the run does not count, a valid run rewrites it. The input log of the pass (`P0.7-pass1e-input.txt`) shows short keyboard or mouse activity at 15:21, 16:19, 16:29, 16:31, 16:45, 17:15, 17:16, 17:29 and 17:30; no window case of `ci` or of the 133 passing `e2e` suites failed.
 
 Pass 1f runs when `preflight` prints `displays=2` and the Mac has had no input for 10 minutes.
+
+## 2026-12-18, E-14: `native::macos::tests::include_cursor_draws_only_around_the_pointer` fails when someone is using the mouse
+
+| Date | Case | Where it failed | Command run alone | Result | Row that met it |
+|---|---|---|---|---|---|
+| 2026-12-18 | `include_cursor_draws_only_around_the_pointer` | once in `cargo test -p sx-platform --features native-tests` (137 passed in E-12's and E-13's runs), then 2 of 10 and 1 of 12 alone: `macos/tests.rs:158:5: the cursor changed no pixel` | `cargo test -p sx-platform --features native-tests --lib include_cursor_draws_only_around_the_pointer` | runs 1 to 10 of the last series: **10 of 10 ok**, each started with 7 to 19 s without keyboard or mouse input (`HIDIdleTime`); the one failure of that series started with 0 s (input just before); run 12 at 0 s was ok | E-14 (the row does not touch capture; the cursor wrapper last changed in E-12, `a6720c01`) |
+
+Reading: the test reads the real pointer and the real screen, so input during it can change the picture it compares; the failures follow input. **Not proven** as the cause: it was not run on the older binary with input on purpose. Listed here, no edit, no retry wrapper (plan §12.1 rule 5).

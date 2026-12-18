@@ -57,6 +57,8 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 rustix = { version = "1", features = ["process"], optional = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+# Plan v6 card L4 (docs/dependencies.md): `mmap` and `munmap` for the large-block allocator.
+libc = "0.2"
 objc2.workspace = true
 objc2-app-kit.workspace = true
 objc2-core-foundation.workspace = true
