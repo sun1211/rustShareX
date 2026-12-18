@@ -44,10 +44,13 @@ fn map(len: usize) -> *mut u8 {
     }
 }
 
+// Each method is `#[inline(never)]`: with link-time inlining the body of the allocator would be copied into every one of the
+// allocation sites of the program (the first build of this card was 1.9 MB larger), where one call is enough.
 // SAFETY: a mapped block is a private mapping of exactly the requested length, page aligned (so aligned for every layout
 // `is_mapped` accepts), valid until the `munmap` of `dealloc`; any other request is handed to `System` with the caller's own
 // layout. `is_mapped` depends only on the layout, so `dealloc` and `realloc` classify a block as `alloc` did.
 unsafe impl GlobalAlloc for LargeAllocator {
+    #[inline(never)]
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         // Big blocks get their own mapping
         if is_mapped(layout) {
@@ -57,6 +60,7 @@ unsafe impl GlobalAlloc for LargeAllocator {
         unsafe { System.alloc(layout) }
     }
 
+    #[inline(never)]
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
         // A fresh mapping is already zero: no memset, and the pages stay untouched until they are used
         if is_mapped(layout) {
@@ -66,6 +70,7 @@ unsafe impl GlobalAlloc for LargeAllocator {
         unsafe { System.alloc_zeroed(layout) }
     }
 
+    #[inline(never)]
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
         // A mapped block goes back to the OS now
         if is_mapped(layout) {
@@ -78,6 +83,7 @@ unsafe impl GlobalAlloc for LargeAllocator {
         unsafe { System.dealloc(ptr, layout) }
     }
 
+    #[inline(never)]
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
         // SAFETY: the caller guarantees `new_size`, rounded up to the alignment, does not overflow `isize`
         let new_layout = unsafe { Layout::from_size_align_unchecked(new_size, layout.align()) };
