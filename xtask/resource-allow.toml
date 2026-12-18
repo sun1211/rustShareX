@@ -3,20 +3,6 @@
 # nothing fails the run, so the card that fixes a site deletes its entry in the same commit and flips its check to enforcing.
 
 [[allow]]
-check = "no-bare-repaint"
-path = "apps/desktop/src/app.rs"
-pattern = "ctx.request_repaint();"
-reason = "a repaint with no reason or delay; C2 gives each one a reason"
-card = "C2"
-
-[[allow]]
-check = "no-bare-repaint"
-path = "apps/desktop/src/window_state.rs"
-pattern = "ctx.request_repaint();"
-reason = "a repaint with no reason or delay; C2 gives each one a reason"
-card = "C2"
-
-[[allow]]
 check = "idle-audit"
 path = "crates/platform/src/native/common/net/http.rs"
 pattern = "match result.recv_timeout(POLL) {"
@@ -59,102 +45,11 @@ reason = "the back-off after a failed accept: it runs only after an error, never
 card = "none"
 
 [[allow]]
-check = "no-bare-repaint"
-path = "crates/ui-kit/src/waker.rs"
-pattern = "None => ctx.request_repaint(),"
-reason = "a repaint with no reason or delay; C2 gives each one a reason"
-card = "C2"
-
-[[allow]]
-check = "no-bare-repaint"
-path = "features/core/notifications/src/ui/window.rs"
-pattern = "ui.ctx().request_repaint();"
-reason = "a repaint with no reason or delay; C2 gives each one a reason"
-card = "C2"
-
-[[allow]]
-check = "no-bare-repaint"
-path = "features/core/permissions/src/ui/panel.rs"
-pattern = "ui.ctx().request_repaint();"
-reason = "a repaint with no reason or delay; C2 gives each one a reason"
-card = "C2"
-
-[[allow]]
 check = "no-large-vec-clone"
 path = "features/domain/capture/src/ui/overlay.rs"
 pattern = "data: view.frame.data.to_vec(),"
 reason = "the overlay keeps its own copy of the frame for the magnifier and the colour picker: the sampler type `sx_capture_math::RgbaImage` owns a `Vec`, and sharing the capture frame needs that type to hold an `Arc<[u8]>` (a change of every literal of it in `libs/capture-math` and its tests, not in the file list of card L2)"
 card = "L2b"
-
-[[allow]]
-check = "no-bare-repaint"
-path = "features/domain/capture/src/ui/overlay.rs"
-pattern = "ctx.request_repaint();"
-reason = "a repaint with no reason or delay; C2 gives each one a reason"
-card = "C2"
-
-[[allow]]
-check = "no-bare-repaint"
-path = "features/domain/editor/src/ui/window.rs"
-pattern = "ui.ctx().request_repaint();"
-reason = "a repaint with no reason or delay; C2 gives each one a reason"
-card = "C2"
-
-[[allow]]
-check = "no-bare-repaint"
-path = "features/domain/main-window/src/ui/grid.rs"
-pattern = "ctx.request_repaint();"
-reason = "a repaint with no reason or delay; C2 gives each one a reason"
-card = "C2"
-
-[[allow]]
-check = "no-bare-repaint"
-path = "features/domain/tasks/src/ui/after_upload.rs"
-pattern = "ctx.request_repaint();"
-reason = "a repaint with no reason or delay; C2 gives each one a reason"
-card = "C2"
-
-[[allow]]
-check = "no-bare-repaint"
-path = "features/domain/tasks/src/ui/render.rs"
-pattern = "ctx.request_repaint();"
-reason = "a repaint with no reason or delay; C2 gives each one a reason"
-card = "C2"
-
-[[allow]]
-check = "no-bare-repaint"
-path = "features/domain/tools-data/src/data_tools/ui/mod.rs"
-pattern = "ctx.request_repaint();"
-reason = "a repaint with no reason or delay; C2 gives each one a reason"
-card = "C2"
-
-[[allow]]
-check = "no-bare-repaint"
-path = "features/domain/tools-data/src/indexer/ui/window.rs"
-pattern = "ui.ctx().request_repaint();"
-reason = "a repaint with no reason or delay; C2 gives each one a reason"
-card = "C2"
-
-[[allow]]
-check = "no-bare-repaint"
-path = "features/domain/tools-data/src/metadata/ui/window.rs"
-pattern = "ui.ctx().request_repaint();"
-reason = "a repaint with no reason or delay; C2 gives each one a reason"
-card = "C2"
-
-[[allow]]
-check = "no-bare-repaint"
-path = "features/domain/tools-data/src/ocr/ui/window.rs"
-pattern = "ctx.request_repaint();"
-reason = "a repaint with no reason or delay; C2 gives each one a reason"
-card = "C2"
-
-[[allow]]
-check = "no-bare-repaint"
-path = "features/domain/tools-image/src/ui/window.rs"
-pattern = "ctx.request_repaint();"
-reason = "a repaint with no reason or delay; C2 gives each one a reason"
-card = "C2"
 
 [[allow]]
 check = "idle-audit"
@@ -164,43 +59,8 @@ reason = "the network tool's own interval timer: runs only while the user has st
 card = "none"
 
 [[allow]]
-check = "no-bare-repaint"
-path = "features/domain/tools-screen/src/ui/system_window.rs"
-pattern = "ui.ctx().request_repaint();"
-reason = "a repaint with no reason or delay; C2 gives each one a reason"
-card = "C2"
-
-[[allow]]
-check = "no-bare-repaint"
-path = "features/domain/tools-screen/src/ui/window.rs"
-pattern = "ctx.request_repaint();"
-reason = "a repaint with no reason or delay; C2 gives each one a reason"
-card = "C2"
-
-[[allow]]
-check = "no-bare-repaint"
-path = "features/domain/tools-video/src/ui/gif_trimmer.rs"
-pattern = "ui.ctx().request_repaint();"
-reason = "a repaint with no reason or delay; C2 gives each one a reason"
-card = "C2"
-
-[[allow]]
-check = "no-bare-repaint"
-path = "features/domain/tools-video/src/ui/parts.rs"
-pattern = "ui.ctx().request_repaint();"
-reason = "a repaint with no reason or delay; C2 gives each one a reason"
-card = "C2"
-
-[[allow]]
 check = "idle-audit"
 path = "features/domain/upload/src/transport.rs"
 pattern = "match rx.recv_timeout(POLL) {"
 reason = "a 20 ms slice that lives only while one upload runs, to forward its progress and re-check the cancel token"
 card = "none"
-
-[[allow]]
-check = "no-bare-repaint"
-path = "features/domain/upload/src/ui/custom.rs"
-pattern = "ui.ctx().request_repaint();"
-reason = "a repaint with no reason or delay; C2 gives each one a reason"
-card = "C2"

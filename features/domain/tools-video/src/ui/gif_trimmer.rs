@@ -473,7 +473,7 @@ fn get_export_commands(path: &str) -> Vec<VideoCmd> {
 fn request_repaint_while(ui: &Ui, form: &GifTrimUi) {
     // Only a playing preview needs the next frame
     if form.playing {
-        ui.ctx().request_repaint();
+        sx_ui_kit::repaint::animate(ui.ctx(), sx_ui_kit::repaint::FADE_PERIOD);
     }
 }
 

@@ -18,7 +18,7 @@ mod resource_rules;
 
 /// The cases, in a module whose name holds `resource_rules` so `cargo test -p xtask resource_rules` runs them.
 mod resource_rules_cases {
-    use super::resource_rules::{scan_source, scan_tree};
+    use super::resource_rules::{Mode, scan_source, scan_tree, scan_tree_with};
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -155,17 +155,30 @@ mod resource_rules_cases {
         );
     }
 
-    /// Covers: [X2-modes] a warn-mode check prints its offender with `file:line` and the run still passes; an enforcing
-    /// check fails the run and names the offender.
+    /// Covers: [X2-modes] a warn-mode check prints its offender with `file:line` and the run still passes; an enforcing check
+    /// fails the run and names the offender. (Every check of the repository enforces now, so the warn mode is given here.)
     #[test]
     fn a_warn_mode_check_prints_and_exits_zero_and_an_enforcing_one_exits_one() {
-        // `no-bare-repaint` is in warn mode
+        // `no-bare-repaint` made to warn, as the checks were before their cards landed
         let warn = tree(&[(
             "crates/shell/src/lib.rs",
             "fn wake(ctx: &egui::Context) {\n    ctx.request_repaint();\n}\n",
         )]);
-        let report = scan_tree(&warn).unwrap();
+        let report = scan_tree_with(&warn, &[("no-bare-repaint", Mode::Warn)]).unwrap();
         assert_eq!(report.failures, 0, "{:?}", report.lines);
+        assert!(
+            report
+                .lines
+                .iter()
+                .any(|l| l.starts_with("crates/shell/src/lib.rs:2:")
+                    && l.contains("[no-bare-repaint]")
+                    && l.contains("(warn)")),
+            "{:?}",
+            report.lines
+        );
+        // The same file with the check enforcing fails the run and names the offender
+        let report = scan_tree(&warn).unwrap();
+        assert_eq!(report.failures, 1, "{:?}", report.lines);
         assert!(
             report
                 .lines
@@ -174,7 +187,7 @@ mod resource_rules_cases {
             "{:?}",
             report.lines
         );
-        // `idle-audit` is enforcing
+        // `idle-audit` enforces too
         let hard = tree(&[(
             "crates/platform/src/native/x.rs",
             "fn a() {\n    std::thread::sleep(std::time::Duration::from_millis(20));\n}\n",

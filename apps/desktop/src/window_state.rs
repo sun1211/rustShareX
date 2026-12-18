@@ -253,7 +253,7 @@ impl RememberedWindow {
         }
         // The shell applies a window's intents at the start of its next frame, and an idle app has none coming
         if !edits.is_empty() {
-            ctx.request_repaint();
+            sx_ui_kit::repaint::for_intent(ctx);
         }
         // Each edit is one `settings.set`
         for (path, value) in edits {

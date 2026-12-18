@@ -426,6 +426,11 @@ path = "tests/e2e/cov_d_dialogs.rs"
 required-features = ["e2e"]
 
 [[test]]
+name = "idle_frames"
+path = "tests/e2e/idle_frames.rs"
+required-features = ["e2e"]
+
+[[test]]
 name = "idle_release"
 path = "tests/e2e/idle_release.rs"
 required-features = ["e2e"]

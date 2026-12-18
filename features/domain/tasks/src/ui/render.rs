@@ -226,7 +226,7 @@ fn render_fit_height(ui: &Ui, height: f32) {
     }
     ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(Vec2::new(size.x, height)));
     // The card is drawn again once the window has its new size
-    ctx.request_repaint();
+    sx_ui_kit::repaint::for_change(ctx);
 }
 
 /// Draws the quick task menu: Continue, a row per preset (a divider for a separator) and Cancel, in a menu card.

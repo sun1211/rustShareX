@@ -59,7 +59,7 @@ impl Memory {
         self.spin.set(spin);
         // The icon turns on its own clock: ask for the next frame
         if on {
-            ui.ctx().request_repaint();
+            sx_ui_kit::repaint::animate(ui.ctx(), sx_ui_kit::repaint::SPINNER_PERIOD);
         }
         on
     }

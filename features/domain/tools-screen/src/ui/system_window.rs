@@ -259,7 +259,7 @@ pub fn run_monitor_test_frame(
     }
     // Motion animates every frame; the panel's idle timer needs one frame when it is due
     if model.state().mode == sx_tools_data::monitor_test::MonitorTestMode::Motion {
-        ui.ctx().request_repaint();
+        sx_ui_kit::repaint::animate(ui.ctx(), sx_ui_kit::repaint::MOTION_PERIOD);
     } else if model.state().controls_visible {
         ui.ctx().request_repaint_after(IDLE);
     }

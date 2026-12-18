@@ -1730,7 +1730,7 @@ impl DesktopApp {
     fn hide_silent_start(&mut self, ctx: &Context) {
         // The first frame has run: eframe shows the window after it, so hide on the next one
         if self.shell.frames() < 2 {
-            ctx.request_repaint();
+            sx_ui_kit::repaint::for_change(ctx);
             return;
         }
         self.hide_after_first_frame = false;

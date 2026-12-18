@@ -233,7 +233,7 @@ impl EditorWindow {
         });
         // Input may change what the next frame shows (a fitted viewport, a stroke); an idle canvas asks for nothing
         if !events.is_empty() {
-            ui.ctx().request_repaint();
+            sx_ui_kit::repaint::for_change(ui.ctx());
         }
         // A press, release or key changes what the bars enable (Delete, Undo): draw this frame again at once, so a click
         // that follows never meets the buttons as they were before

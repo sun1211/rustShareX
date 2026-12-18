@@ -32,7 +32,7 @@ const BUSY_POLL: Duration = Duration::from_millis(50);
 fn push_run(ctx: &Context, cx: &mut WindowCx<'_>, id: &str, params: serde_json::Value) {
     cx.intents
         .push(Intent::Run(Request::new(id, Origin::Ui).params(params)));
-    ctx.request_repaint();
+    sx_ui_kit::repaint::for_intent(ctx);
 }
 
 /// A picture kept as a texture while its bytes stay the same.

@@ -20,7 +20,7 @@ use sx_ui_kit::theme::Theme;
 /// Queues a command for the shell and asks for a frame, which is where the shell runs its intents.
 fn push_run(ctx: &Context, cx: &mut WindowCx<'_>, request: Request) {
     cx.intents.push(Intent::Run(request));
-    ctx.request_repaint();
+    sx_ui_kit::repaint::for_intent(ctx);
 }
 
 /// How often a busy window looks for a finished background job.

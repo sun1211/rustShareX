@@ -29,7 +29,7 @@ const BUSY_POLL: Duration = Duration::from_millis(50);
 pub(super) fn push_run(ctx: &Context, cx: &mut WindowCx<'_>, id: &str, params: serde_json::Value) {
     cx.intents
         .push(Intent::Run(Request::new(id, Origin::Ui).params(params)));
-    ctx.request_repaint();
+    sx_ui_kit::repaint::for_intent(ctx);
 }
 
 /// One frame of the colour picker: takes over the session, polls the eyedropper, draws and applies the actions.
@@ -185,7 +185,7 @@ impl WindowContent for ScreenPickerWindow {
         self.frozen.sync(&ctx, &self.state);
         // A finished pick closes the window by ending the pick
         if run_screen_frame(ui, &mut self.state, self.frozen.texture.as_ref()) == ScreenFollowup::Close {
-            ctx.request_repaint();
+            sx_ui_kit::repaint::for_change(&ctx);
         }
     }
 

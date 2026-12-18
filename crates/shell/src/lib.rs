@@ -54,9 +54,6 @@ use windows::{WindowCx, WindowRegistry};
 /// Most inbox items one frame runs; the rest wait for the next frame (which the waker already requested).
 const PUMP_BATCH: usize = 256;
 
-/// While a task reports progress the bar is redrawn at about 60 frames per second.
-const PROGRESS_REPAINT: Duration = Duration::from_millis(16);
-
 /// Cheap handle other threads use to ask the shell to quit.
 #[derive(Clone, Default)]
 pub struct QuitIntent(Arc<AtomicBool>, Arc<AtomicBool>);
@@ -427,13 +424,13 @@ impl Shell {
 
     /// Asks for the next frame only when something on screen still moves.
     fn schedule_repaint(&mut self, ctx: &Context, now: Duration) {
-        // Progress animates at frame rate
+        // A bar moves visibly at 10 frames a second (plan v6 card C2); it was 60
         if self.progress.active() > 0 {
-            ctx.request_repaint_after(PROGRESS_REPAINT);
+            sx_ui_kit::repaint::animate(ctx, sx_ui_kit::repaint::PROGRESS_PERIOD);
         }
         // A toast needs a frame when it expires
         if let Some(at) = self.toasts.next_expiry() {
-            ctx.request_repaint_after(at.saturating_sub(now));
+            sx_ui_kit::repaint::at(ctx, at.saturating_sub(now));
         }
         // A timer (a debounced settings save) fires on a frame, so an idle UI must wake for the earliest one
         self.schedule_timer_repaint(ctx, now);
@@ -453,7 +450,7 @@ impl Shell {
             .and_then(|runtime| runtime.scheduler.next_deadline());
         // Only a pending timer asks
         if let Some(at) = deadline {
-            ctx.request_repaint_after(at.saturating_sub(now));
+            sx_ui_kit::repaint::at(ctx, at.saturating_sub(now));
         }
     }
 

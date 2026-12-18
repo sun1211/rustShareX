@@ -151,6 +151,17 @@ impl ToastClock {
         self.hovered = hovered;
     }
 
+    /// Seconds until the fade starts, for a toast that only waits: no frame changes anything before then. `None` while the pointer
+    /// holds the toast (it does not age) and once the fade has started.
+    pub fn until_fade(&self) -> Option<f64> {
+        // A hovered toast is paused, and a fading or closed one is not waiting for the fade
+        if self.hovered || self.elapsed >= self.duration {
+            None
+        } else {
+            Some(self.duration - self.elapsed)
+        }
+    }
+
     /// The phase now.
     pub fn phase(&self) -> ToastPhase {
         // Hovering keeps the toast fully shown

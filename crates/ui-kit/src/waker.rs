@@ -40,8 +40,8 @@ impl UiWaker {
         Self::from_fn(move |delay| {
             // A delayed wake asks for one frame after the delay; an immediate one asks for the next frame
             match delay {
-                None => ctx.request_repaint(),
-                Some(delay) => ctx.request_repaint_after(delay),
+                None => crate::repaint::for_result(&ctx),
+                Some(delay) => crate::repaint::at(&ctx, delay),
             }
         })
     }

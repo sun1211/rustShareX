@@ -386,7 +386,7 @@ fn fitted(area: Rect, size: Vec2) -> Rect {
 fn request_repaint_on_change(ctx: &Context, before: &std::ops::Range<usize>, after: &std::ops::Range<usize>) {
     // A new range means pictures may start loading
     if before != after {
-        ctx.request_repaint();
+        sx_ui_kit::repaint::for_change(ctx);
     }
 }
 

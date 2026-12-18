@@ -661,7 +661,7 @@ impl AfterUploadWindow {
         self.dismissed.insert(task);
         cx.intents.push(Intent::CloseViewport(ViewportKind::AfterUpload));
         // The shell applies the intent in its next frame, and without input none would come
-        ctx.request_repaint();
+        sx_ui_kit::repaint::for_intent(ctx);
     }
 
     /// Starts the window on a new upload: a new list with its first row selected, and its minute from `now`.

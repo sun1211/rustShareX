@@ -2,7 +2,7 @@
 //!
 //! Original: `TaskInfo.Progress` polled by the task list timer. Ported from: `$TS` progress store. A worker owns a
 //! [`Progress`] handle and calls `set` as often as it likes; only the latest value is kept (an atomic), so a fast
-//! worker can never flood the frame loop. While any task runs the shell repaints every 16 ms; otherwise it does not.
+//! worker can never flood the frame loop. While any task runs the shell repaints every 100 ms (`sx_ui_kit::repaint::PROGRESS_PERIOD`); otherwise it does not.
 
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};

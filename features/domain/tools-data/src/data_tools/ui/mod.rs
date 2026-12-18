@@ -12,7 +12,7 @@ use sx_shell::windows::WindowCx;
 /// Queues a command for the shell and asks for a frame, which is where the shell runs its intents.
 pub fn push_run(ctx: &Context, cx: &mut WindowCx<'_>, request: Request) {
     cx.intents.push(Intent::Run(request));
-    ctx.request_repaint();
+    sx_ui_kit::repaint::for_intent(ctx);
 }
 
 /// Starts every file the tools queued for upload as a task (the files already exist on disk, §11.4).

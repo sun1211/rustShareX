@@ -24,7 +24,7 @@ const IDLE_LIMIT_MS: f64 = 1000.0;
 
 /// Whether a check only prints its offenders or also fails the run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Mode {
+pub(crate) enum Mode {
     /// Prints every offender, exits 0.
     Warn,
     /// An offender that is not in the allow-list fails the run.
@@ -32,10 +32,10 @@ enum Mode {
 }
 
 /// The checks and their mode. (3) and (4) have no offender left after cards B1 and C1, so they enforce from the start; (1)
-/// flipped with card L1, (5) with card L2; (2) flips with card C2.
+/// flipped with card L1, (2) with card C2 and (5) with card L2.
 const CHECKS: [(&str, Mode); 5] = [
     ("no-file-uri", Mode::Enforce),
-    ("no-bare-repaint", Mode::Warn),
+    ("no-bare-repaint", Mode::Enforce),
     ("no-stored-context", Mode::Enforce),
     ("idle-audit", Mode::Enforce),
     ("no-large-vec-clone", Mode::Enforce),
@@ -653,8 +653,13 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
     Ok(())
 }
 
-/// Scans the repository at `root` and applies the allow-list.
+/// Scans the repository at `root` and applies the allow-list, with the modes of [`CHECKS`].
 pub(crate) fn scan_tree(root: &Path) -> Result<Report, String> {
+    scan_tree_with(root, &CHECKS)
+}
+
+/// [`scan_tree`] with the given mode of each check (a test makes one check warn; every check of the repository enforces).
+pub(crate) fn scan_tree_with(root: &Path, checks: &[(&str, Mode)]) -> Result<Report, String> {
     let allow_path = root.join(ALLOW_FILE);
     // No allow file is an empty allow-list
     let allow = if allow_path.is_file() {
@@ -700,7 +705,7 @@ pub(crate) fn scan_tree(root: &Path) -> Result<Report, String> {
                 && entry.path == offender.file
                 && offender.text.contains(&entry.pattern)
         });
-        let mode = CHECKS
+        let mode = checks
             .iter()
             .find(|(name, _)| *name == offender.check)
             .map_or(Mode::Enforce, |(_, mode)| *mode);
@@ -754,7 +759,7 @@ pub(crate) fn scan_tree(root: &Path) -> Result<Report, String> {
     // The summary: offenders per check with their mode, and the allow-list by the card that deletes each entry
     let mut per_check = Vec::new();
     // One summary entry per check
-    for (name, mode) in CHECKS {
+    for (name, mode) in checks.iter().copied() {
         let (found, allowed) = counts.get(name).copied().unwrap_or_default();
         // The mode as a word
         let mode = if mode == Mode::Warn { "warn" } else { "enforce" };
