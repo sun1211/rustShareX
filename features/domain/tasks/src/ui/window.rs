@@ -22,7 +22,7 @@ use crate::state::TasksState;
 use serde_json::Value;
 use sx_kernel::ReadView;
 use sx_shell::kinds::ViewportKind;
-use sx_shell::windows::{WindowContent, WindowCx};
+use sx_shell::windows::{WindowContent, WindowCx, is_close_requested};
 
 /// The dialog of the task on screen, with its edits.
 enum Open {
@@ -211,7 +211,9 @@ impl WindowContent for PipelineWindow {
         let answer = self
             .shown
             .as_mut()
-            .and_then(|(_, open)| show_open(ui, &draw, open));
+            .and_then(|(_, open)| show_open(ui, &draw, open))
+            // The OS close button is Cancel
+            .or_else(|| is_close_requested(ui).then_some(Answer::Cancel));
         // One answer, one request; a copy of the preview is a request, not an answer: the window stays open
         let decided = answer.as_ref().is_some_and(is_decision);
         // A ticked "Don't show this message again" saves its setting beside the answer

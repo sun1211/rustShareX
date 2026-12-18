@@ -23,7 +23,7 @@ use sx_contracts::origin::Origin;
 use sx_kernel::{ReadView, Request};
 use sx_shell::intents::Intent;
 use sx_shell::kinds::ViewportKind;
-use sx_shell::windows::{WindowContent, WindowCx};
+use sx_shell::windows::{WindowContent, WindowCx, is_close_requested};
 use sx_tokens::{
     FORUM_IMAGE, FORUM_LINKED_IMAGE, HTML_IMAGE, HTML_LINKED_IMAGE, UploadInfoInput, UploadResult,
     WIKI_IMAGE, WIKI_LINKED_IMAGE, format_upload_info,
@@ -724,7 +724,9 @@ impl WindowContent for AfterUploadWindow {
                 None,
             ),
         );
-        let answer = show_after_upload(ui, &draw, view, state);
+        let answer = show_after_upload(ui, &draw, view, state)
+            // The OS close button is Close
+            .or_else(|| is_close_requested(ui).then_some(AfterUploadAnswer::Close));
         // Closing dismisses this upload so the window does not come back for it
         if answer == Some(AfterUploadAnswer::Close) {
             self.dismissed.insert(view.task);

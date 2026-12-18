@@ -21,7 +21,7 @@ use std::sync::Arc;
 use sx_contracts::origin::Origin;
 use sx_kernel::{ReadView, Request};
 use sx_shell::intents::Intent;
-use sx_shell::windows::{WindowContent, WindowCx};
+use sx_shell::windows::{WindowContent, WindowCx, is_close_requested};
 
 /// The prompt that is open, if any.
 fn open_prompt(view: &ReadView) -> Option<Prompt> {
@@ -127,7 +127,12 @@ impl WindowContent for ClipboardUploadWindow {
         self.load_picture(ui.ctx(), open_prompt_seq(cx.view), &snapshot);
         // Only the Upload menu's variant offers the box
         let offer_box = is_box_offered(cx.view);
-        let answer = show_clipboard_upload(ui, &draw, &content_of(&snapshot), offer_box, &mut self.dont_show);
+        let answer = show_clipboard_upload(ui, &draw, &content_of(&snapshot), offer_box, &mut self.dont_show)
+            // The OS close button is Cancel, with the box as it stands
+            .or(is_close_requested(ui).then_some(ClipboardAnswer {
+                upload: false,
+                dont_show_again: self.dont_show,
+            }));
         // Upload starts the job, Cancel only closes; both carry the box, which starts unticked the next time
         let intent = answer.map(|answer| clipboard_answer_request(&answer));
         intent.into_iter().for_each(|intent| {
@@ -196,7 +201,11 @@ impl WindowContent for UrlUploadWindow {
         };
         send_title(ui.ctx(), cx.i18n.tr(get_url_title_key(purpose)));
         // A submitted URL starts the job, a cancel only closes; the field starts empty the next time
-        let intent = match show_url_upload(ui, &draw, purpose, &mut self.value) {
+        let answer = show_url_upload(ui, &draw, purpose, &mut self.value)
+            // The OS close button is Cancel
+            .or_else(|| is_close_requested(ui).then_some(UrlAnswer::Cancel));
+        // One request per answer
+        let intent = match answer {
             Some(UrlAnswer::Submit(url)) => Some(answer_request(false, Some(url))),
             Some(UrlAnswer::Cancel) => Some(answer_request(true, None)),
             None => None,
@@ -245,7 +254,11 @@ impl WindowContent for TextUploadWindow {
         };
         send_title(ui.ctx(), cx.i18n.tr("upl.text.title"));
         // Submit starts the upload with the typed text; the next opening starts from its own prefill
-        let intent = match show_text_upload(ui, &draw, &mut self.text) {
+        let answer = show_text_upload(ui, &draw, &mut self.text)
+            // The OS close button is Cancel
+            .or_else(|| is_close_requested(ui).then_some(TextAnswer::Cancel));
+        // One request per answer
+        let intent = match answer {
             Some(TextAnswer::Submit(text)) => Some(answer_request(false, Some(text))),
             Some(TextAnswer::Cancel) => Some(answer_request(true, None)),
             None => None,
@@ -327,6 +340,12 @@ impl WindowContent for ResponseWindow {
         let Some(task) = response_task(cx.view) else {
             return;
         };
+        // The OS close button takes the ask for the window back, so the shell closes it and does not open it again
+        if is_close_requested(ui) {
+            cx.intents.push(Intent::Run(
+                Request::new("tasks.show_response", Origin::Ui).params(json!({ "task": null })),
+            ));
+        }
         // A different task starts a fresh view
         if self.shown.as_ref().is_none_or(|(t, ..)| *t != task) {
             self.shown = fresh_response(cx.view, task);

@@ -26,7 +26,7 @@ use sx_platform::dialogs::{Dialogs, FileDialogOptions};
 use sx_recording_model::options_model::DeviceStatus;
 use sx_recording_model::state_machine::RecorderState;
 use sx_shell::intents::{Intent, Intents};
-use sx_shell::windows::{WindowContent, WindowCx};
+use sx_shell::windows::{WindowContent, WindowCx, is_close_requested};
 
 /// The recorder bar window.
 pub struct RecorderBarWindow {
@@ -632,7 +632,9 @@ impl WindowContent for FfmpegDownloaderWindow {
             file_name: "ffmpeg".to_owned(),
         };
         // The downloader is a dialog window: it fills the viewport itself
-        let cancel = render_downloader(ui, &look, &view, 0.0);
+        let cancel = render_downloader(ui, &look, &view, 0.0)
+            // The OS close button is the cancel button
+            || is_close_requested(ui);
         // The cancel button stops the download job; the command takes the empty `NoParams` struct, which does not
         // accept a missing (null) params value
         if cancel {
@@ -665,7 +667,9 @@ impl WindowContent for FfmpegPromptWindow {
                 .unwrap_or_default(),
         };
         // The prompt is a dialog window: it fills the viewport itself
-        let answer = render_prompt(ui, &look, &view);
+        let answer = render_prompt(ui, &look, &view)
+            // The OS close button is Cancel
+            .or_else(|| is_close_requested(ui).then_some(PromptAnswer::Cancel));
         // Each answer is one command; a cancelled file dialog asks again
         match answer {
             Some(PromptAnswer::Download) => cx.intents.push(answer_intent("download", None)),

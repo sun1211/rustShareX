@@ -120,6 +120,13 @@ impl WindowRegistry {
     }
 }
 
+/// Whether the OS close button (the X of the title bar) of the window `ui` belongs to was pressed in this pass. The shell
+/// closes the windows the user opened by itself; the content of a window the store keeps open answers it with what its own
+/// Cancel or Close button does.
+pub fn is_close_requested(ui: &Ui) -> bool {
+    ui.ctx().input(|i| i.viewport().close_requested())
+}
+
 /// Draws one window's content on the window background.
 fn render_content(ui: &mut Ui, content: &mut dyn WindowContent, cx: &mut WindowCx<'_>) {
     // The background goes down first, so the content draws on it and not on the clear colour

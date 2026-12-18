@@ -13,7 +13,7 @@ use sx_contracts::origin::Origin;
 use sx_kernel::{ReadView, Request};
 use sx_shell::intents::{Intent, Intents};
 use sx_shell::panels::PanelEvent;
-use sx_shell::windows::{WindowContent, WindowCx};
+use sx_shell::windows::{WindowContent, WindowCx, is_close_requested};
 
 /// The window content registered for `ViewportKind::Onboarding`.
 #[derive(Default)]
@@ -77,6 +77,10 @@ impl WindowContent for OnboardingWindow {
         // One round per action
         for action in show_onboarding(ui, &draw) {
             self.apply(action, cx.intents);
+        }
+        // The OS close button finishes the onboarding like the Finish button, so it does not come back
+        if is_close_requested(ui) {
+            self.finish(cx.intents);
         }
     }
 

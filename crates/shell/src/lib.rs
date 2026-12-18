@@ -100,6 +100,9 @@ pub struct Shell {
     windows: WindowRegistry,
     // The parked kinds (toasts, the dialog) whose native window was last shown (the others sit hidden, parked)
     shown_parked: HashSet<ViewportKind>,
+    // The kinds whose content asked the store-driven open or close at the last sync: the OS close button of these is
+    // answered by their content, which closes them through the store
+    store_driven: HashSet<ViewportKind>,
     last_copied: Option<String>,
 }
 
@@ -144,6 +147,7 @@ impl Shell {
             progress: ProgressTracker::default(),
             windows: WindowRegistry::default(),
             shown_parked: HashSet::new(),
+            store_driven: HashSet::new(),
             last_copied: None,
         })
     }
@@ -378,8 +382,11 @@ impl Shell {
     fn sync_state_windows(&mut self) {
         let now = self.clock.now();
         let view = self.dispatcher.view();
+        let wishes = self.windows.wishes(&view);
+        // A content that states a wish every frame is driven by the store, not by the user's own open and close
+        self.store_driven = wishes.iter().map(|(kind, _)| *kind).collect();
         // One wish per window: only a change of state touches the registry
-        for (kind, wanted) in self.windows.wishes(&view) {
+        for (kind, wanted) in wishes {
             let open = self.viewports.is_open(kind);
             // Only a window whose wish differs from its state is opened or closed
             if wanted && !open {
@@ -540,6 +547,7 @@ impl Shell {
             i18n,
             intents,
             windows,
+            store_driven,
             ..
         } = self;
         // Main and Dialog are drawn elsewhere; the rest need content to draw
@@ -570,6 +578,10 @@ impl Shell {
                         intents,
                     };
                     windows.show(kind, ui, &mut cx);
+                    // The OS close button closes the window the user opened
+                    if let Some(intent) = get_close_intent(ui.ctx(), kind, store_driven) {
+                        cx.intents.push(intent);
+                    }
                 },
             );
         }
@@ -644,6 +656,20 @@ impl Shell {
 
 /// The size of the dialog window, parked and drawn, so showing it resizes nothing.
 const DIALOG_SIZE: [f32; 2] = [480.0, 220.0];
+
+/// What the OS close button of `kind`'s window asks for in this pass: the window closes, unless the store keeps it open.
+fn get_close_intent(
+    ctx: &Context,
+    kind: ViewportKind,
+    store_driven: &HashSet<ViewportKind>,
+) -> Option<Intent> {
+    // The close button was not pressed in this pass
+    if !ctx.input(|i| i.viewport().close_requested()) {
+        return None;
+    }
+    // A window the store keeps open would be opened again at the next frame: its content closes it through the store
+    (!store_driven.contains(&kind)).then_some(Intent::CloseViewport(kind))
+}
 
 /// The builder with the minimum size of `kind`'s screen; a kind with no minimum keeps the builder as it is.
 fn get_min_size_builder(builder: ViewportBuilder, kind: ViewportKind) -> ViewportBuilder {

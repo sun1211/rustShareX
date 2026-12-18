@@ -12,7 +12,7 @@ use std::sync::Arc;
 use sx_contracts::origin::Origin;
 use sx_kernel::{ReadView, Request};
 use sx_shell::intents::{Intent, Intents};
-use sx_shell::windows::{WindowContent, WindowCx};
+use sx_shell::windows::{WindowContent, WindowCx, is_close_requested};
 
 /// The kind of file dialog a window needs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -124,6 +124,10 @@ impl BackupWindow {
 
 impl WindowContent for BackupWindow {
     fn show(&mut self, ui: &mut egui::Ui, cx: &mut WindowCx<'_>) {
+        // The OS close button does what the Close button does
+        if is_close_requested(ui) {
+            plain(cx.intents, "settings.backup.close");
+        }
         // Nothing to draw before the flow exists
         let Some(flow) = cx.view.get::<BackupFlow>() else {
             return;
@@ -198,6 +202,10 @@ impl ImportWizardWindow {
 
 impl WindowContent for ImportWizardWindow {
     fn show(&mut self, ui: &mut egui::Ui, cx: &mut WindowCx<'_>) {
+        // The OS close button does what Cancel does
+        if is_close_requested(ui) {
+            plain(cx.intents, "settings.wizard.close");
+        }
         // Nothing to draw before the flow exists
         let Some(flow) = cx.view.get::<ImportFlow>() else {
             return;
@@ -234,6 +242,10 @@ pub struct ImportReportWindow;
 
 impl WindowContent for ImportReportWindow {
     fn show(&mut self, ui: &mut egui::Ui, cx: &mut WindowCx<'_>) {
+        // The OS close button does what the Close button does
+        if is_close_requested(ui) {
+            plain(cx.intents, "settings.wizard.close");
+        }
         // Nothing to draw before a report exists
         let Some(flow) = cx.view.get::<ImportFlow>() else {
             return;
