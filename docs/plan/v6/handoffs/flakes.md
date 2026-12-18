@@ -73,3 +73,26 @@ The pass is re-run under a new label (1d) on the commit that records this note.
 Evidence for the cause (read at 00:13, right after the run): `HIDIdleTime` was 0.21 s and then 0.09 s (someone is typing or moving the mouse), the frontmost app was Google Chrome, and the window list showed Chrome at `[1484,52 1066x1320]`, Terminal at `[1941,866 597x507]` and three Finder windows on the primary display. It is the same signature as the first P0.5 event above (140 of 155 `layout_parity` cases, `not found: window`). The rule recorded there stands: the Mac must not be used while a window suite runs. **Not proven for each of the 11 cases**; the proof is that the same 5 suites pass in a pass run on an idle Mac. No test, wait or limit was touched.
 
 Pass 1e starts only when the Mac has had no keyboard or mouse input for 10 minutes (`HIDIdleTime` gate in `p07_pass.zsh`, a script outside the repo).
+
+## Environment event 2026-12-18, P0.7 pass 1e (HEAD `a6720c01`): `ci` green, `e2e` red because only the 1080 x 1920 display was on
+
+Pass 1e started at 15:20:00 on a Mac that had had no input for 604 s (the gate of `p07_pass.zsh`). I did **not** run `preflight` before it; that was a miss of STOP-0, which lists the displays.
+
+| Step | Result (verbatim from `P0.7-pass1e-summary.txt`) |
+|---|---|
+| `cargo xtask ci` | `ci exit=0 passed=6383 failed=0 ignored=15 targets=775 end 16:47:28` (15:20:00 to 16:47:28): the first green `ci` of the branch |
+| `cargo xtask e2e` | `e2e exit=1 passed=1047 failed=8 ignored=7 targets=141 end 17:45:39`; `xtask e2e: failing suite(s): visual_capture, visual_editor` |
+
+`preflight` after the run: `display 1: 1080x1920 scale=1.0 main=true`, `displays=1`. The 2560 x 1440 display that the P0.4 baselines were taken on was off. Picture sizes (`sips`, metadata only, the pictures were not opened):
+
+| Case | Stored baseline (P0.4, 2026-12-17) | This run | Message |
+|---|---|---|---|
+| `s-view-01` dark | 2560 x 1296 | 1080 x 1728 | `differs from its baseline in 100.00% of pixels` |
+| `s-fx-01` dark | 1180 x 760 | 1080 x 760 | `100.00%` (the window is clamped to the only display) |
+| `s-pin-02` dark | 224 x 124 | 224 x 124 | `100.00%` |
+| `s-cap-01` light and dark | 400 x 300 | 400 x 300 | `6.78%` |
+| `s-ed-04`, `s-ed-03`, `s-ed-07a`, `s-ed-08` dark | 1238 x 640 | 1238 x 640 | `0.22%`, `0.25%`, `0.36%`, `0.81%` |
+
+Two of the eight cases changed size with the display; the other six keep their size, so their cause is **not shown** to be the display. Only a re-run with the 2560 display on tells (STOP-3). Not edited: no baseline, no test, no gate. `E2E-REPORT.md` was rewritten by the runner from this run (all dates, 8 rows fail); I restored it with `git checkout` because the run does not count, a valid run rewrites it. The input log of the pass (`P0.7-pass1e-input.txt`) shows short keyboard or mouse activity at 15:21, 16:19, 16:29, 16:31, 16:45, 17:15, 17:16, 17:29 and 17:30; no window case of `ci` or of the 133 passing `e2e` suites failed.
+
+Pass 1f runs when `preflight` prints `displays=2` and the Mac has had no input for 10 minutes.
