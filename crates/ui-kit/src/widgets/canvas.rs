@@ -43,6 +43,18 @@ pub fn image_screen_rect(origin: Pos2, offset: Vec2, zoom: f32, image_size: Vec2
     Rect::from_min_size(origin + offset, image_size * zoom)
 }
 
+/// `rect` with its corner and its size on whole device pixels. A half-pixel position or size (centring on a 150 % display)
+/// would make the GPU resample the picture and blur it (`$TS editor-canvas.tsx`: `snap`).
+#[must_use]
+pub fn snap_to_device(rect: Rect, pixels_per_point: f32) -> Rect {
+    // One value on the device grid
+    let snap = |value: f32| (value * pixels_per_point).round() / pixels_per_point;
+    Rect::from_min_size(
+        Pos2::new(snap(rect.min.x), snap(rect.min.y)),
+        Vec2::new(snap(rect.width()), snap(rect.height())),
+    )
+}
+
 /// The checkerboard cells inside `area`, each with whether it takes the second colour; edge cells are clipped.
 #[must_use]
 pub fn checker_cells(area: Rect) -> Vec<(Rect, bool)> {
@@ -121,7 +133,10 @@ pub fn image_canvas(ui: &mut Ui, theme: &Theme, id: &str, spec: &ImageCanvasSpec
         render_picture(
             &painter,
             texture,
-            image_screen_rect(rect.min, spec.offset, spec.zoom, spec.image_size),
+            snap_to_device(
+                image_screen_rect(rect.min, spec.offset, spec.zoom, spec.image_size),
+                ui.ctx().pixels_per_point(),
+            ),
         );
     }
     // 4. Handles on top, white with an accent outline

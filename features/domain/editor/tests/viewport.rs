@@ -3,7 +3,8 @@
 
 use sx_feature_editor::viewport::{
     MAX_ZOOM, MIN_ZOOM, Pt, Rect, Size, Viewport, actual_size, centered, clamp_pan, fit_viewport,
-    image_to_screen, pan_by, screen_to_image, visible_image_rect, wheel_factor, zoom_at, zoom_percent_text,
+    image_to_screen, is_smoothed, pan_by, screen_to_image, visible_image_rect, wheel_factor, zoom_at,
+    zoom_percent_text,
 };
 
 const fn vp(zoom: f64, offset_x: f64, offset_y: f64) -> Viewport {
@@ -144,4 +145,19 @@ fn nothing_is_stretched_at_150_percent_scaling() {
     assert_eq!(zoom_percent_text(2.0 / 3.0, 1.5), "100%");
     // 3. A big capture still shrinks to fit.
     assert_eq!(fit_viewport(view, sz(1000.0, 500.0), 0.0, false, 1.5).zoom, 0.4);
+}
+
+/// Covers: [F-ED-28][S-ED-01] the picture is smoothed while it shows below 2 device pixels per picture pixel, crisp from there
+#[test]
+fn smooths_the_picture_only_below_two_device_pixels_per_picture_pixel() {
+    // 1. Shrunk or near 100% on a normal display: smoothed.
+    assert!(is_smoothed(0.32, 1.0));
+    assert!(is_smoothed(1.0, 1.0));
+    assert!(is_smoothed(1.99, 1.0));
+    // 2. From 2 device pixels per picture pixel on, pixels stay square (pixel art, text edges).
+    assert!(!is_smoothed(2.0, 1.0));
+    assert!(!is_smoothed(8.0, 1.0));
+    // 3. The device pixel ratio counts: 100% on a 2x display is 2 device pixels per picture pixel, 75% is 1.5.
+    assert!(!is_smoothed(1.0, 2.0));
+    assert!(is_smoothed(0.75, 2.0));
 }

@@ -91,6 +91,13 @@ pub fn native_zoom(pixel_ratio: f64) -> f64 {
     1.0 / pixel_ratio.max(0.1)
 }
 
+/// Whether the picture is drawn smoothed: below 2 device pixels per picture pixel it is, from there on pixels stay square so
+/// pixel art and text edges stay crisp (`$TS editor-canvas.tsx`: `imageSmoothingEnabled = zoom * dpr < 2`).
+#[must_use]
+pub fn is_smoothed(zoom: f64, pixel_ratio: f64) -> bool {
+    zoom * pixel_ratio < 2.0
+}
+
 /// "Zoom to fit": the whole image visible with a margin, never beyond 100% unless `allow_enlarge`.
 #[must_use]
 pub fn fit_viewport(view: Size, image: Size, margin: f64, allow_enlarge: bool, pixel_ratio: f64) -> Viewport {

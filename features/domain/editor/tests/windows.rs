@@ -425,3 +425,41 @@ fn windows_the_insert_dialog_on_asks_about_the_first_dropped_picture_only() {
     assert!(!has(&h, "insert-close"));
     assert!(h.state_mut().window.state_mut().core.annotations().is_empty());
 }
+
+/// How the editor's picture texture is sampled now.
+fn picture_filter(h: &Harness<'_, Rig>) -> egui::TextureFilter {
+    let manager = h.ctx.tex_manager();
+    let manager = manager.read();
+    // The picture is the texture named `editor-picture`
+    let meta = manager
+        .allocated()
+        .map(|(_, meta)| meta)
+        .find(|meta| meta.name == "editor-picture")
+        .expect("the editor uploaded its picture");
+    meta.options.magnification
+}
+
+/// Covers: [F-ED-28][S-ED-01] windows: the picture is sampled smoothed below 2 device pixels per picture pixel, crisp from there
+#[test]
+fn windows_picture_is_smoothed_when_shrunk_and_crisp_when_magnified() {
+    let rig = Rig::new();
+    let hub = rig.hub.clone();
+    hub.open(SessionRequest {
+        image: Some(picture()),
+        ..SessionRequest::default()
+    });
+    let mut h = harness(rig);
+    // 1. Opened at 100 %: smoothed
+    assert_eq!(picture_filter(&h), egui::TextureFilter::Linear);
+    // 2. 300 %: crisp pixels
+    h.state_mut().window.state_mut().zoom_to(3.0);
+    h.run_steps(3);
+    assert_eq!(picture_filter(&h), egui::TextureFilter::Nearest);
+    // 3. The border: 200 % is crisp, 150 % smoothed again
+    h.state_mut().window.state_mut().zoom_to(2.0);
+    h.run_steps(3);
+    assert_eq!(picture_filter(&h), egui::TextureFilter::Nearest);
+    h.state_mut().window.state_mut().zoom_to(1.5);
+    h.run_steps(3);
+    assert_eq!(picture_filter(&h), egui::TextureFilter::Linear);
+}

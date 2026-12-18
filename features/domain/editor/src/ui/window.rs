@@ -10,20 +10,38 @@ use super::start::build_start;
 use crate::composite::SyncOutcome;
 use crate::session::CancelStep;
 use crate::state::{CanvasEvent, EditorState, Mods};
-use crate::viewport::Size;
+use crate::viewport::{Size, is_smoothed};
 use egui::{ColorImage, TextureHandle, TextureOptions, Ui};
 use std::time::{Duration, Instant};
 use sx_editor_core::EditorEvent;
 use sx_shell::windows::{WindowContent, WindowCx};
 
+/// How the picture texture is sampled: smoothed while it is shrunk or near 100 %, crisp pixels when it is magnified.
+const fn picture_options(smooth: bool) -> TextureOptions {
+    // The filter is a property of the texture, so the caller makes the texture again when the choice changes
+    if smooth {
+        TextureOptions::LINEAR
+    } else {
+        TextureOptions::NEAREST
+    }
+}
+
+/// A preview version no real preview has: the next `upload_preview` makes the preview texture again.
+const STALE_PREVIEW: u64 = u64::MAX;
+
 /// Patches the part of the texture the region covers.
-fn patch_texture(texture: &mut TextureHandle, state: &EditorState, rect: sx_annotations::PixelRect) {
+fn patch_texture(
+    texture: &mut TextureHandle,
+    state: &EditorState,
+    rect: sx_annotations::PixelRect,
+    smooth: bool,
+) {
     // A region outside the picture has nothing to upload
     let Some(bytes) = state.composite.region_rgba(rect) else {
         return;
     };
     let patch = ColorImage::from_rgba_unmultiplied([rect.width as usize, rect.height as usize], &bytes);
-    texture.set_partial([rect.x as usize, rect.y as usize], patch, TextureOptions::NEAREST);
+    texture.set_partial([rect.x as usize, rect.y as usize], patch, picture_options(smooth));
 }
 
 /// The window content registered for `ViewportKind::Editor`.
@@ -32,6 +50,8 @@ pub struct EditorWindow {
     pub(super) texture: Option<TextureHandle>,
     preview_texture: Option<TextureHandle>,
     preview_version: u64,
+    /// Whether the textures are sampled smoothed (see `is_smoothed`).
+    smooth: bool,
     pub(super) exit_dialog: bool,
     pub(super) show_exit_confirmation: bool,
     pub(super) settings: crate::hub::EditorSettings,
@@ -55,6 +75,7 @@ impl EditorWindow {
             texture: None,
             preview_texture: None,
             preview_version: 0,
+            smooth: true,
             exit_dialog: false,
             show_exit_confirmation: true,
             settings: crate::hub::EditorSettings::default(),
@@ -94,6 +115,20 @@ impl EditorWindow {
         &mut self.state
     }
 
+    /// Makes the textures again when the zoom crossed the point where the picture goes from smoothed to crisp.
+    fn sync_filter(&mut self, ctx: &egui::Context) {
+        let smooth = is_smoothed(self.state.viewport().zoom, f64::from(ctx.pixels_per_point()));
+        // The same filter keeps the textures as they are
+        if smooth == self.smooth {
+            return;
+        }
+        self.smooth = smooth;
+        // `upload` and `upload_preview` make them again with the new filter
+        self.texture = None;
+        self.preview_texture = None;
+        self.preview_version = STALE_PREVIEW;
+    }
+
     /// Brings the texture up to date with what the composite shows.
     fn upload(&mut self, ctx: &egui::Context) {
         let outcome = self.state.sync();
@@ -105,7 +140,9 @@ impl EditorWindow {
         let size = [width as usize, height as usize];
         // A region patches the texture in place, anything else (or a missing texture) uploads it whole
         match (outcome, self.texture.as_mut()) {
-            (SyncOutcome::Region(rect), Some(texture)) => patch_texture(texture, &self.state, rect),
+            (SyncOutcome::Region(rect), Some(texture)) => {
+                patch_texture(texture, &self.state, rect, self.smooth)
+            }
             (_, None) | (SyncOutcome::Full, _) => self.upload_full(ctx, size),
             _ => {}
         }
@@ -118,11 +155,12 @@ impl EditorWindow {
             return;
         }
         self.preview_version = self.chrome.fx.preview_version();
+        let smooth = self.smooth;
         // A cleared preview shows the editor's own picture again
         self.preview_texture = self.chrome.fx.preview().map(|image| {
             let size = [image.width() as usize, image.height() as usize];
             let pixels = ColorImage::from_rgba_unmultiplied(size, image.data());
-            ctx.load_texture("editor-preview", pixels, TextureOptions::NEAREST)
+            ctx.load_texture("editor-preview", pixels, picture_options(smooth))
         });
     }
 
@@ -133,7 +171,7 @@ impl EditorWindow {
             return;
         };
         let image = ColorImage::from_rgba_unmultiplied(size, pixels);
-        self.texture = Some(ctx.load_texture("editor-picture", image, TextureOptions::NEAREST));
+        self.texture = Some(ctx.load_texture("editor-picture", image, picture_options(self.smooth)));
     }
 
     /// Carries out what the user asked for.
@@ -295,6 +333,7 @@ impl WindowContent for EditorWindow {
         self.apply_probe_commands();
         self.take_dropped_pictures(ui.ctx(), cx);
         self.handle_close_request(ui.ctx());
+        self.sync_filter(ui.ctx());
         self.upload(ui.ctx());
         // The effect dialog's preview is requested after its pause and replaces the picture while open
         tick_preview(&self.state, &mut self.chrome, Instant::now());

@@ -62,3 +62,56 @@ fn canvas_publishes_its_id_and_fills_the_space() {
     );
     assert!(size.get().x > 10.0 && size.get().y > 10.0);
 }
+
+/// Covers: [F-ED-28][S-ED-01] the picture is painted on whole device pixels, so a 150 % display does not resample it
+#[test]
+fn the_picture_lands_on_whole_device_pixels() {
+    let theme = Theme::new(Mode::Dark, Accent::default_accent());
+    let ctx = egui::Context::default();
+    // A 150 % display: one point is 1.5 device pixels
+    ctx.set_pixels_per_point(1.5);
+    let texture = ctx.load_texture(
+        "picture",
+        egui::ColorImage::filled([4, 4], egui::Color32::WHITE),
+        egui::TextureOptions::LINEAR,
+    );
+    let raw = egui::RawInput {
+        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(800.0, 600.0))),
+        ..egui::RawInput::default()
+    };
+    let mut output = ctx.run_ui(raw, |ui| {
+        // A shrunk picture at an offset that falls between device pixels
+        let spec = ImageCanvasSpec {
+            texture: Some(&texture),
+            image_size: Vec2::new(333.0, 211.0),
+            zoom: 0.4,
+            offset: Vec2::new(10.3, 7.1),
+            markers: &[],
+            label: "Editor canvas",
+        };
+        image_canvas(ui, &theme, "editor-canvas", &spec);
+    });
+    // No renderer takes the texture uploads in this test
+    output.textures_delta.clear();
+    // The picture is the mesh that samples the texture
+    let mut corners: Vec<Pos2> = Vec::new();
+    // Every painted shape is looked at once
+    for clipped in &output.shapes {
+        // Only a mesh of the picture's texture counts; the surface and the checkerboard are plain rectangles
+        if let egui::Shape::Mesh(mesh) = &clipped.shape {
+            // A mesh of another texture (none here) is skipped
+            if mesh.texture_id == texture.id() {
+                corners.extend(mesh.vertices.iter().map(|v| v.pos));
+            }
+        }
+    }
+    assert_eq!(corners.len(), 4, "one quad for the picture");
+    // Every corner is a whole number of device pixels
+    for corner in corners {
+        let (x, y) = (corner.x * 1.5, corner.y * 1.5);
+        assert!(
+            (x - x.round()).abs() < 1e-3 && (y - y.round()).abs() < 1e-3,
+            "corner {corner:?} is at device pixel ({x}, {y})"
+        );
+    }
+}
