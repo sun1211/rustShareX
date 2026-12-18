@@ -20,6 +20,7 @@ mod parity_image;
 mod parity_report;
 mod port_count;
 mod resource;
+mod resource_rules;
 mod settings_readers;
 mod status;
 mod structure;
@@ -41,6 +42,7 @@ const CI_CHECKS: &[&str] = &[
     "comments",
     "ui-rule",
     "settings-readers",
+    "resource-rules",
     "i18n",
     "deny",
 ];
@@ -95,6 +97,7 @@ fn run(command: &str, rest: &[String]) -> Result<(), String> {
         "port-count" => port_count::run(rest),
         "resource" => resource::run(rest),
         "settings-readers" => settings_readers::run(rest),
+        "resource-rules" => resource_rules::run(rest),
         // Every other known name is a stub until its card lands (plan README §8).
         other => match STUBS.iter().find(|(name, _)| *name == other) {
             Some((name, card)) => {
@@ -129,6 +132,7 @@ fn command_list() -> String {
         "gen-theme",
         "e2e",
         "settings-readers",
+        "resource-rules",
     ]);
     names.sort_unstable();
     format!("commands: {}", names.join(", "))
