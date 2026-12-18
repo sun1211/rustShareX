@@ -289,6 +289,10 @@ fn show_display(ctx: &Context, window: &mut DisplayWindow, session: &Session, no
         .with_decorations(false)
         .with_resizable(false)
         .with_taskbar(false)
+        // A window that is not opaque does not count as covering the main window on macOS, so the main window keeps
+        // presenting its frames. An opaque overlay lets the first paint of the covered main window block for a whole
+        // second (`nextDrawable`), the UI thread stands still, and the overlay shows an empty board until it ends
+        .with_transparent(true)
         .with_always_on_top();
     let id = ViewportId::from_hash_of(window.name.as_str());
     let mut effects = Vec::new();
