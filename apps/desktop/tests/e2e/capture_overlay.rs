@@ -749,7 +749,8 @@ fn the_smallest_window_wins_and_a_click_captures_it() {
         // 2. Between the control and the window edge the window is highlighted
         hover(s, (120.0, 100.0))?;
         field_is(s, "hover", "101")?;
-        // 3. A click adopts it; the saved picture is that window and its name carries the process name
+        // 3. A click adopts it; the saved picture is that window and its name is the date and time (X17: the window pattern
+        //    no longer leads with the process name)
         click(s, "2", (120.0, 100.0), "left", false)?;
         let png = result(s, 1)?;
         assert_eq!((png.0, png.1), (120, 80));
@@ -757,11 +758,17 @@ fn the_smallest_window_wins_and_a_click_captures_it() {
             .iter()
             .filter_map(|f| f.file_name().map(|n| n.to_string_lossy().into_owned()))
             .collect();
-        // The default window pattern is `%pn_<date>`: the process name leads the file name
-        assert!(
-            names.len() == 1 && names[0].starts_with("notes_") && names[0].ends_with(".png"),
-            "{names:?}"
-        );
+        // The default window pattern is the date-time pattern: `2026-12-18_08-47-50.png`, digits where the date and time are
+        let shape: Vec<String> = names
+            .iter()
+            .map(|n| {
+                n.chars()
+                    // Every digit becomes a 9, so only the shape of the name is compared
+                    .map(|c| if c.is_ascii_digit() { '9' } else { c })
+                    .collect()
+            })
+            .collect();
+        assert!(shape == ["9999-99-99_99-99-99.png"], "{names:?}");
         Ok(())
     })
     .unwrap();
