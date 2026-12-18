@@ -326,7 +326,7 @@ impl Feature for Pin {
             // Only a picture blob carries pixels
             if let Some(blob) = view.blob(e.blob)
                 && let BlobData::Rgba { width, height, bytes } = &*blob
-                && let Some(picture) = PinPicture::new(*width, *height, Arc::clone(bytes))
+                && let Some(picture) = PinPicture::new(*width, *height, Arc::new(bytes.to_vec()))
             {
                 hub.pin_region(e.x, e.y, picture);
             }

@@ -3,14 +3,44 @@
 use crate::{RasterError, checked_size};
 use skia_safe::image::CachingHint;
 use skia_safe::{AlphaType, ColorType, Data, ImageInfo, images};
+use std::sync::Arc;
+
+/// The pixel bytes of a picture: its own, or shared with whoever made them (a capture frame, a blob).
+#[derive(Clone)]
+enum Pixels {
+    /// A buffer only this picture holds.
+    Owned(Vec<u8>),
+    /// A buffer shared with its maker: cloning the picture clones a pointer, not the bytes.
+    Shared(Arc<[u8]>),
+}
+
+impl Pixels {
+    /// The bytes, whichever way they are held.
+    fn as_slice(&self) -> &[u8] {
+        // Both ways hold the same kind of bytes
+        match self {
+            Pixels::Owned(bytes) => bytes,
+            Pixels::Shared(bytes) => bytes,
+        }
+    }
+}
 
 /// An 8-bit RGBA picture with straight (non-premultiplied) alpha, rows top to bottom.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone)]
 pub struct RgbaImage {
     width: u32,
     height: u32,
-    data: Vec<u8>,
+    data: Pixels,
 }
+
+impl PartialEq for RgbaImage {
+    fn eq(&self, other: &Self) -> bool {
+        // Equal pictures have the same size and the same bytes, however each holds them
+        self.width == other.width && self.height == other.height && self.data() == other.data()
+    }
+}
+
+impl Eq for RgbaImage {}
 
 impl std::fmt::Debug for RgbaImage {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -19,20 +49,37 @@ impl std::fmt::Debug for RgbaImage {
     }
 }
 
+/// Refuses a size that is zero or huge, and a buffer that is not one RGBA quadruple per pixel.
+fn check(width: u32, height: u32, actual: usize) -> Result<(), RasterError> {
+    // The size first, so an overflowing byte count is "too large" and never a wrapped length
+    checked_size(width, height)?;
+    let expected = width as usize * height as usize * 4;
+    // The buffer must hold exactly one RGBA quadruple per pixel
+    if actual != expected {
+        return Err(RasterError::BadBuffer { expected, actual });
+    }
+    Ok(())
+}
+
 impl RgbaImage {
     /// A picture from `width * height * 4` bytes; zero, huge or mismatched sizes are refused.
     pub fn new(width: u32, height: u32, data: Vec<u8>) -> Result<Self, RasterError> {
-        // The size first, so an overflowing byte count is "too large" and never a wrapped length
-        checked_size(width, height)?;
-        let expected = width as usize * height as usize * 4;
-        // The buffer must hold exactly one RGBA quadruple per pixel
-        if data.len() != expected {
-            return Err(RasterError::BadBuffer {
-                expected,
-                actual: data.len(),
-            });
-        }
-        Ok(Self { width, height, data })
+        check(width, height, data.len())?;
+        Ok(Self {
+            width,
+            height,
+            data: Pixels::Owned(data),
+        })
+    }
+
+    /// A picture over a buffer it shares with its maker (a capture frame): no byte is copied. The same checks as [`RgbaImage::new`].
+    pub fn from_shared(width: u32, height: u32, data: Arc<[u8]>) -> Result<Self, RasterError> {
+        check(width, height, data.len())?;
+        Ok(Self {
+            width,
+            height,
+            data: Pixels::Shared(data),
+        })
     }
 
     /// Width in pixels.
@@ -47,12 +94,26 @@ impl RgbaImage {
 
     /// The straight RGBA bytes.
     pub fn data(&self) -> &[u8] {
-        &self.data
+        self.data.as_slice()
     }
 
-    /// Gives the buffer back without a copy.
+    /// The shared buffer, when the picture holds one rather than owning its bytes.
+    pub fn shared(&self) -> Option<&Arc<[u8]>> {
+        // Only a picture made over a shared buffer has one
+        match &self.data {
+            Pixels::Shared(bytes) => Some(bytes),
+            Pixels::Owned(_) => None,
+        }
+    }
+
+    /// Gives the buffer back: without a copy when the picture owns it, with the one copy that cannot be avoided when it
+    /// shares it with its maker.
     pub fn into_data(self) -> Vec<u8> {
-        self.data
+        // An owned buffer moves out; a shared one is copied, since others still hold it
+        match self.data {
+            Pixels::Owned(bytes) => bytes,
+            Pixels::Shared(bytes) => bytes.to_vec(),
+        }
     }
 }
 
@@ -82,9 +143,9 @@ impl Image {
     pub fn from_rgba(image: &RgbaImage) -> Result<Self, RasterError> {
         let (w, h) = checked_size(image.width, image.height)?;
         let info = ImageInfo::new((w, h), ColorType::RGBA8888, AlphaType::Premul, None);
-        let mut premul = Vec::with_capacity(image.data.len());
+        let mut premul = Vec::with_capacity(image.data().len());
         // The buffer length is a multiple of 4 (checked by RgbaImage::new), so no remainder is dropped
-        let (pixels, _) = image.data.as_chunks::<4>();
+        let (pixels, _) = image.data().as_chunks::<4>();
         // One pass: every pixel's colour scaled by its alpha
         for px in pixels {
             let alpha = u32::from(px[3]);

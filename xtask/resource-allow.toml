@@ -81,31 +81,10 @@ card = "C2"
 
 [[allow]]
 check = "no-large-vec-clone"
-path = "features/domain/capture/src/commands/mod.rs"
-pattern = "bytes: Arc::new(image.data.to_vec()),"
-reason = "copies the whole pixel buffer; L2 shares one buffer"
-card = "L2"
-
-[[allow]]
-check = "no-large-vec-clone"
-path = "features/domain/capture/src/commands/mod.rs"
-pattern = "bytes: Arc::new(shot.image.data.to_vec()),"
-reason = "copies the whole pixel buffer; L2 shares one buffer"
-card = "L2"
-
-[[allow]]
-check = "no-large-vec-clone"
-path = "features/domain/capture/src/overlay/annotate.rs"
-pattern = "let base = sx_raster::RgbaImage::new(frame.width, frame.height, frame.data.to_vec()).ok()?;"
-reason = "copies the whole pixel buffer; L2 shares one buffer"
-card = "L2"
-
-[[allow]]
-check = "no-large-vec-clone"
 path = "features/domain/capture/src/ui/overlay.rs"
 pattern = "data: view.frame.data.to_vec(),"
-reason = "copies the whole pixel buffer; L2 shares one buffer"
-card = "L2"
+reason = "the overlay keeps its own copy of the frame for the magnifier and the colour picker: the sampler type `sx_capture_math::RgbaImage` owns a `Vec`, and sharing the capture frame needs that type to hold an `Arc<[u8]>` (a change of every literal of it in `libs/capture-math` and its tests, not in the file list of card L2)"
+card = "L2b"
 
 [[allow]]
 check = "no-bare-repaint"
@@ -127,13 +106,6 @@ path = "features/domain/main-window/src/ui/grid.rs"
 pattern = "ctx.request_repaint();"
 reason = "a repaint with no reason or delay; C2 gives each one a reason"
 card = "C2"
-
-[[allow]]
-check = "no-large-vec-clone"
-path = "features/domain/tasks/src/pipeline/store.rs"
-pattern = "BlobData::Rgba { width, height, bytes } => RgbaImage::new(*width, *height, bytes.to_vec()).ok(),"
-reason = "copies the whole pixel buffer; L2 shares one buffer"
-card = "L2"
 
 [[allow]]
 check = "no-bare-repaint"

@@ -585,8 +585,11 @@ pub(crate) fn take_blob(pipe: &Pipeline, task: TaskId, blob: Option<Arc<sx_kerne
     };
     // The pixels of the blob, by kind.
     let image = match blob.as_ref() {
-        // Raw pixels are copied.
-        BlobData::Rgba { width, height, bytes } => RgbaImage::new(*width, *height, bytes.to_vec()).ok(),
+        // Raw pixels are shared with the blob and the capture frame, not copied (plan v6 card L2): the picture is read-only
+        // everywhere, and a step that changes it makes a new one.
+        BlobData::Rgba { width, height, bytes } => {
+            RgbaImage::from_shared(*width, *height, Arc::clone(bytes)).ok()
+        }
         // An encoded file is decoded, honouring its orientation.
         BlobData::Encoded { bytes, .. } => sx_codecs::decode_image(bytes, true).ok(),
     };

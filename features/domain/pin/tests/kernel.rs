@@ -38,7 +38,7 @@ impl Command for StubRegion {
             let blob = ctx.txn().blob_insert(BlobData::Rgba {
                 width: 4,
                 height: 2,
-                bytes: Arc::new(vec![7; 32]),
+                bytes: Arc::from(vec![7; 32]),
             });
             ctx.emit(RegionPicked {
                 blob,

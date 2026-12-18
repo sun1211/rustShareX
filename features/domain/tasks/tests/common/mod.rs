@@ -68,6 +68,44 @@ recorder!(RecordRecent, "recent.add");
 recorder!(RecordToast, "notifications.show");
 recorder!(RecordSound, "notifications.play_sound");
 
+/// The frame the next `test.capture_frame` hands to the blob table (a command's params are JSON, so the buffer waits here).
+static FRAME: Mutex<Option<WaitingFrame>> = Mutex::new(None);
+
+/// Width, height and the shared pixels of a frame waiting for `test.capture_frame`.
+type WaitingFrame = (u32, u32, Arc<[u8]>);
+
+/// Puts the waiting frame in a blob and announces the capture, as the capture feature does.
+struct CaptureFrame;
+
+impl Command for CaptureFrame {
+    const ID: &'static str = "test.capture_frame";
+    type Params = Value;
+    type Output = ();
+    fn metadata() -> CommandMeta {
+        CommandMeta {
+            origins: &Origin::ALL,
+            reaction_safe: true,
+            ..CommandMeta::new("cmd.test.capture_frame")
+        }
+    }
+    fn run(ctx: &mut Ctx, p: Value) -> Result<(), CommandError> {
+        let (width, height, bytes) = FRAME.lock().unwrap().take().expect("a frame is waiting");
+        // The blob shares the frame's buffer
+        let blob = ctx
+            .txn()
+            .blob_insert(sx_kernel::blobs::BlobData::Rgba { width, height, bytes });
+        ctx.emit(sx_contracts::events::capture::ImageCaptured {
+            task: TaskId(p["task"].as_u64().unwrap()),
+            blob,
+            after_capture: None,
+            window_title: None,
+            process_name: None,
+            task_settings: None,
+        });
+        Ok(())
+    }
+}
+
 /// Installs the recorders.
 struct Probe;
 
@@ -88,7 +126,8 @@ impl Feature for Probe {
         ins.command::<RecordCleanup>()?;
         ins.command::<RecordRecent>()?;
         ins.command::<RecordToast>()?;
-        ins.command::<RecordSound>()
+        ins.command::<RecordSound>()?;
+        ins.command::<CaptureFrame>()
     }
 }
 
@@ -123,7 +162,10 @@ impl PipelineHooks for TestHooks {
             // Answer with no picture.
             return Ok(None);
         }
-        Ok(Some(image.clone()))
+        // A real effect makes a new picture with a buffer of its own: so does the double (a clone now shares the buffer)
+        Ok(Some(
+            RgbaImage::new(image.width(), image.height(), image.data().to_vec()).unwrap(),
+        ))
     }
     fn effect_preset_selected(&self, index: usize) {
         self.selected_seen.lock().unwrap().push(index);
@@ -238,6 +280,16 @@ impl Rig {
                 "tasks.start_image",
                 json!({ "task": task, "blob": 0 }),
             )
+            .unwrap();
+        self.pump();
+    }
+
+    /// Starts an image task the way the capture feature does: the frame goes into a blob that shares its buffer, and the
+    /// capture is announced (`take_blob` then moves the pixels into the pipeline).
+    pub fn capture_frame(&mut self, task: u64, width: u32, height: u32, frame: Arc<[u8]>) {
+        *FRAME.lock().unwrap() = Some((width, height, frame));
+        self.k
+            .dispatch_as(Origin::Control, "test.capture_frame", json!({ "task": task }))
             .unwrap();
         self.pump();
     }

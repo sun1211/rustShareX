@@ -32,13 +32,13 @@ enum Mode {
 }
 
 /// The checks and their mode. (3) and (4) have no offender left after cards B1 and C1, so they enforce from the start; (1)
-/// flipped with card L1; (2) and (5) flip to `Enforce` with the cards C2 and L2.
+/// flipped with card L1, (5) with card L2; (2) flips with card C2.
 const CHECKS: [(&str, Mode); 5] = [
     ("no-file-uri", Mode::Enforce),
     ("no-bare-repaint", Mode::Warn),
     ("no-stored-context", Mode::Enforce),
     ("idle-audit", Mode::Enforce),
-    ("no-large-vec-clone", Mode::Warn),
+    ("no-large-vec-clone", Mode::Enforce),
 ];
 
 /// One site a check objects to.
