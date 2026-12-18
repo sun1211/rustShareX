@@ -72,6 +72,7 @@
 pub(crate) mod report;
 pub(crate) mod sample;
 pub(crate) mod scenario;
+pub(crate) mod size;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -163,6 +164,7 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
         runs,
         window_secs,
         app_bundle: flag_value(args, "--app")?.map(PathBuf::from),
+        by_crate: args.iter().any(|a| a == "--by-crate"),
     };
     println!(
         "xtask resource: {} on {} ({runs} run(s))",
@@ -170,6 +172,10 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
         bin.display()
     );
     let outcome = scenario::run(&ctx, scenario)?;
+    // `--update-ratchet` (a human accepts a smaller binary): store this build's size as the ratchet, if it is lower
+    if args.iter().any(|a| a == "--update-ratchet") {
+        update_size_ratchet(scenario, &outcome)?;
+    }
     // The document that goes next to the others
     let commit = first_line("git", &["rev-parse", "--short", "HEAD"]);
     let os = format!("macOS {}", first_line("sw_vers", &["-productVersion"]));
@@ -182,6 +188,27 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
     // `report.md` is rebuilt from every results file in the folder, with the gate lines when the budget file is there
     write_report(&out_dir)?;
     println!("xtask resource: wrote {}", file.display());
+    Ok(())
+}
+
+/// Writes the size of the measured binary into the ratchet of the budget file, rounded up to a kilobyte; only the `size`
+/// scenario has one, and the ratchet only goes down (`size::update_ratchet`).
+fn update_size_ratchet(scenario: Scenario, outcome: &report::Outcome) -> Result<(), String> {
+    // Only the size scenario measures T4a
+    if scenario != Scenario::Size {
+        return Err("`--update-ratchet` belongs to `--scenario size`".to_owned());
+    }
+    let megabytes = outcome
+        .runs
+        .first()
+        .and_then(|run| run.metrics.get("T4a").copied().flatten())
+        .ok_or("the size run measured no T4a")?;
+    // Rounded up to a kilobyte so the build that was accepted passes its own check
+    let value = (megabytes * 1000.0).ceil() / 1000.0;
+    let text = std::fs::read_to_string(BUDGET).map_err(|e| format!("{BUDGET}: {e}"))?;
+    let updated = size::update_ratchet(&text, value)?;
+    std::fs::write(BUDGET, updated).map_err(|e| format!("{BUDGET}: {e}"))?;
+    println!("xtask resource: the size ratchet of {BUDGET} is now {value} MB");
     Ok(())
 }
 

@@ -11,6 +11,7 @@ use serde_json::json;
 
 use super::report::{Metrics, Outcome, Run};
 use super::sample::{Footprint, ProcessSample, Sampler, wakeups_in_window};
+use super::size as size_report;
 
 /// Every scenario of the card, in the order of the plan's list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -198,6 +199,8 @@ pub(crate) struct Ctx<'a> {
     pub window_secs: Option<u64>,
     /// A `.app` bundle to measure for T4c, when there is one.
     pub app_bundle: Option<PathBuf>,
+    /// `size` only: also print the code size per crate (the binary must have its symbols, `strip = none`).
+    pub by_crate: bool,
 }
 
 /// A fresh personal and documents folder under the OS temp folder, removed again when dropped.
@@ -674,6 +677,44 @@ fn output_len(program: &str, args: &[&str]) -> Result<u64, String> {
     Ok(n)
 }
 
+/// The 25 crates with the most code, from `nm -n` of a build with symbols (plan §2.1's method): printed, and kept as metrics
+/// `crate_<name>_bytes`.
+fn by_crate_table(bin: &str, metrics: &mut Metrics, outcome: &mut Outcome) -> Result<(), String> {
+    let nm = Command::new("nm")
+        .args(["-n", bin])
+        .output()
+        .map_err(|e| format!("cannot start nm: {e}"))?;
+    let sections = Command::new("size")
+        .args(["-m", "-l", bin])
+        .output()
+        .map_err(|e| format!("cannot start size: {e}"))?;
+    let range = size_report::text_range(&String::from_utf8_lossy(&sections.stdout))
+        .ok_or("`size -m -l` shows no `__text` section")?;
+    let per_crate = size_report::attribute(&String::from_utf8_lossy(&nm.stdout), range);
+    let rust_crates = per_crate
+        .keys()
+        .filter(|name| name.as_str() != size_report::OTHER)
+        .count();
+    // A stripped binary has no Rust symbols to attribute
+    if rust_crates == 0 {
+        outcome.notes.push(
+            "`--by-crate` found no Rust symbols: build with `CARGO_PROFILE_RELEASE_STRIP=none` and pass that binary".to_owned(),
+        );
+        // Nothing to attribute: the note says how to get a build with symbols
+        return Ok(());
+    }
+    let mut ranked: Vec<(&String, &u64)> = per_crate.iter().collect();
+    ranked.sort_by(|a, b| b.1.cmp(a.1));
+    let total: u64 = per_crate.values().sum();
+    println!("[size] code size by crate ({total} B of `__text` attributed):");
+    // The biggest first; the rest stays in the total
+    for (name, bytes) in ranked.into_iter().take(25) {
+        println!("[size]   {:>6.2} MB  {name}", *bytes as f64 / 1e6);
+        metrics.insert(format!("crate_{name}_bytes"), Some(*bytes as f64));
+    }
+    Ok(())
+}
+
 /// `size`: the binary on disk. T4a and T4b are in decimal megabytes (10^6 bytes), the unit of the plan's "43.7 MB".
 fn size(ctx: &Ctx) -> Result<Outcome, String> {
     let bin = ctx.bin.to_string_lossy().into_owned();
@@ -715,6 +756,10 @@ fn size(ctx: &Ctx) -> Result<Outcome, String> {
         }
     }
     let mut outcome = Outcome::default();
+    // The code size per crate, from the symbols of a build that kept them
+    if ctx.by_crate {
+        by_crate_table(&bin, &mut metrics, &mut outcome)?;
+    }
     // T4c: the bundle on disk, when one was given (`du -sk`, kilobytes of disk)
     if let Some(app) = &ctx.app_bundle {
         let du = Command::new("du")

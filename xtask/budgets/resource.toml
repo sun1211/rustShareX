@@ -140,10 +140,12 @@ what = ".app on disk (du -sk)"
 unit = "MB"
 goal = 38.0
 
-# T4d is the ratchet on T4a: card X1 / Z1 writes the number of the last accepted build into `ratchet` below. Until then the
-# row has no limit and the check prints the value as `ok`.
+# T4d is the ratchet on T4a: `cargo xtask resource --scenario size --update-ratchet` (a human runs it, after accepting a build)
+# writes the size of the last accepted build into `ratchet` below, and never raises it. `tolerance` is the 100 KB a build may
+# grow over it. Until a ratchet is written the row has no limit and the check prints the value as `ok`.
 [[gate]]
 id = "T4d"
 metric = "T4a"
 what = "no size regression against the last accepted build"
 unit = "MB"
+tolerance = 0.1

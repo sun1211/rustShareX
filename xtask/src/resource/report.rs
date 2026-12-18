@@ -181,16 +181,18 @@ pub(crate) fn check(budget: &str, results: &[String]) -> Result<Verdict, String>
             continue;
         };
         let (hard, goal, ratchet) = (number(row, "hard"), number(row, "goal"), number(row, "ratchet"));
+        // A ratchet may carry a tolerance in the row's unit (the size ratchet allows 0.1 MB = 100 KB)
+        let tolerance = number(row, "tolerance").unwrap_or(0.0);
         // The hard gate and the ratchet fail the check; the goal only warns
         if let Some(limit) = hard.filter(|limit| value > limit) {
             failed = true;
             lines.push(format!(
                 "FAIL  {id}: {value:.2} {unit} is above the hard gate {limit} {unit} (scenario {scenario})"
             ));
-        } else if let Some(limit) = ratchet.filter(|limit| value > limit) {
+        } else if let Some(limit) = ratchet.filter(|limit| *value > limit + tolerance) {
             failed = true;
             lines.push(format!(
-                "FAIL  {id}: {value:.2} {unit} is above the ratchet {limit} {unit} (scenario {scenario})"
+                "FAIL  {id}: {value:.2} {unit} is above the ratchet {limit} {unit} + {tolerance} {unit} (scenario {scenario})"
             ));
         } else if let Some(limit) = goal.filter(|limit| value > limit) {
             lines.push(format!(

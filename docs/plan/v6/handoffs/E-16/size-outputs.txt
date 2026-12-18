@@ -1,0 +1,64 @@
+# E-16 size scenario outputs, 2026-12-18
+
+## plan base e77f4460, stripped
+{'binary_bytes': 43760240.0, 'gzip_bytes': 20307671.0, 'section___TEXT.__const_bytes': 5712200.0, 'section___TEXT.__cstring_bytes': 398082.0, 'section___TEXT.__eh_frame_bytes': 2654860.0, 'section___TEXT.__gcc_except_tab_bytes': 1175128.0, 'section___TEXT.__text_bytes': 30447232.0, 'section___TEXT.__unwind_info_bytes': 472384.0, 'xz_bytes': 13039692.0}
+
+## HEAD c5fedf31, stripped
+{'binary_bytes': 54452128.0, 'gzip_bytes': 23237086.0, 'section___TEXT.__const_bytes': 14756168.0, 'section___TEXT.__cstring_bytes': 398865.0, 'section___TEXT.__eh_frame_bytes': 2763680.0, 'section___TEXT.__gcc_except_tab_bytes': 1252760.0, 'section___TEXT.__text_bytes': 31764352.0, 'section___TEXT.__unwind_info_bytes': 490064.0, 'xz_bytes': 15212976.0}
+## by crate, plan base e77f4460 (symbols kept)
+[size] code size by crate (30441984 B of `__text` attributed):
+[size]     3.99 MB  core
+[size]     3.34 MB  (C, ObjC, system)
+[size]     1.15 MB  sx_effects
+[size]     1.15 MB  alloc
+[size]     0.91 MB  naga
+[size]     0.89 MB  sx_kernel
+[size]     0.82 MB  egui
+[size]     0.65 MB  wgpu_core
+[size]     0.62 MB  sx_feature_tasks
+[size]     0.61 MB  std
+[size]     0.52 MB  sx_feature_upload
+[size]     0.50 MB  sx_ui_kit
+[size]     0.47 MB  sharex_desktop
+[size]     0.43 MB  sx_platform
+[size]     0.40 MB  hashbrown
+[size]     0.39 MB  rustls
+[size]     0.39 MB  russh
+[size]     0.36 MB  harfrust
+[size]     0.36 MB  sx_uploaders
+[size]     0.34 MB  image_webp
+[size]     0.32 MB  serde_json
+[size]     0.30 MB  zune_jpeg
+[size]     0.30 MB  sx_feature_tools_video
+[size]     0.29 MB  rxing
+[size]     0.28 MB  skrifa
+[size] /Users/tam/sharex-v6-target-sym/bin-plan-base: 52223456 B (52.22 MB), gzip -9 21579060 B, xz -9e 13772092 B
+
+## by crate, HEAD-based c5fedf31 without the allocator installed (symbols kept)
+[size] code size by crate (31755392 B of `__text` attributed):
+[size]     4.04 MB  core
+[size]     3.34 MB  (C, ObjC, system)
+[size]     1.23 MB  sx_ui_kit
+[size]     1.15 MB  alloc
+[size]     1.15 MB  sx_effects
+[size]     0.91 MB  naga
+[size]     0.91 MB  egui
+[size]     0.89 MB  sx_kernel
+[size]     0.65 MB  wgpu_core
+[size]     0.64 MB  sx_feature_tasks
+[size]     0.62 MB  std
+[size]     0.54 MB  sx_feature_upload
+[size]     0.47 MB  sharex_desktop
+[size]     0.44 MB  sx_platform
+[size]     0.40 MB  hashbrown
+[size]     0.39 MB  rustls
+[size]     0.39 MB  russh
+[size]     0.36 MB  harfrust
+[size]     0.36 MB  sx_uploaders
+[size]     0.34 MB  image_webp
+[size]     0.32 MB  serde_json
+[size]     0.32 MB  sx_feature_tools_video
+[size]     0.31 MB  sx_feature_editor
+[size]     0.30 MB  zune_jpeg
+[size]     0.29 MB  rxing
+[size] /Users/tam/sharex-v6-target-sym/bin-noalloc: 63267520 B (63.27 MB), gzip -9 24544506 B, xz -9e 15976808 B
