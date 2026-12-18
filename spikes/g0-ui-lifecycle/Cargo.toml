@@ -1,0 +1,33 @@
+[package]
+name = "g0-ui-lifecycle"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "Spike G0 (plan v6 card B0): can the UI stack leave the process? Five variants of one tray app."
+
+# Own workspace: the spike is outside the main build, like the removed RS spikes.
+[workspace]
+
+[dependencies]
+# The same eframe the app builds (workspace Cargo.toml): variants V2 and V4
+eframe = { version = "0.37", default-features = false, features = ["wgpu", "accesskit", "default_fonts", "wayland", "x11"] }
+egui = { version = "0.37", default-features = false, features = ["default_fonts"] }
+# The pieces eframe is made of, used directly by variants V1, V3 and V0
+egui-wgpu = { version = "0.37", features = ["winit"] }
+egui-winit = "0.37"
+winit = { version = "0.30.13", features = ["rwh_06"] }
+pollster = "1"
+# The OS shell of the real app: tray icon with a menu, one global hotkey
+tray-icon = "0.27"
+global-hotkey = "0.10"
+# `proc_pidinfo` (thread count) and the process id
+libc = "0.2"
+serde_json = "1"
+# The real font set (embedded files and the system font, L6) comes from the app's own UI kit
+sx-ui-kit = { path = "../../crates/ui-kit" }
+
+# The app's release profile (workspace Cargo.toml), so sizes and timings are comparable
+[profile.release]
+codegen-units = 1
+lto = "thin"
+strip = true
