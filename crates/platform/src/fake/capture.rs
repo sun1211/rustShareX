@@ -80,6 +80,20 @@ fn decode_png(bytes: &[u8]) -> PlatformResult<RgbaImage> {
     })
 }
 
+/// The top-left corner of `image`, at most `limit` pixels on a side; the whole picture without a limit or under it.
+fn limit_pixels(image: &RgbaImage, limit: Option<u32>) -> RgbaImage {
+    // No limit: the whole display
+    let Some(limit) = limit else {
+        return image.clone();
+    };
+    let (w, h) = (image.width.min(limit), image.height.min(limit));
+    // A picture already under the limit is returned as it is
+    if (w, h) == (image.width, image.height) {
+        return image.clone();
+    }
+    crop(image, 0, 0, w, h)
+}
+
 /// Cuts `area` (pixels, already inside the image) out of `image`.
 fn crop(image: &RgbaImage, x: u32, y: u32, w: u32, h: u32) -> RgbaImage {
     let stride = image.width as usize * 4;
@@ -215,6 +229,10 @@ impl ScreenCapturer for FixtureScreenCapturer {
         cancel: &dyn Cancel,
     ) -> PlatformResult<Vec<CapturedFrame>> {
         self.check(cancel)?;
+        // No pixels at all is a bad request
+        if request.max_pixels == Some(0) {
+            return Err(PlatformError::Invalid("max_pixels must be positive".into()));
+        }
         // An unknown display id is an error, not an empty result.
         if let Some(ids) = &request.display_ids {
             if let Some(bad) = ids
@@ -235,7 +253,7 @@ impl ScreenCapturer for FixtureScreenCapturer {
                     .is_none_or(|ids| ids.contains(&d.info.id))
             })
             .map(|d| CapturedFrame {
-                image: d.image.clone(),
+                image: limit_pixels(&d.image, request.max_pixels),
                 bounds: d.info.bounds,
                 scale_factor: d.info.scale_factor,
             })

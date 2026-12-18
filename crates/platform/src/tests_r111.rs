@@ -337,6 +337,7 @@ fn capture_window_cursor_and_input_suites_accept_the_fakes() {
     let cap = fixture("two-mixed-dpi");
     let list = contract::displays(&cap);
     contract::screen_capturer(&cap, &list);
+    contract::max_pixels_limits_the_frame(&cap, &list);
     // Windows: one top-level window on the first display
     let win = ScriptedWindowInspector::new();
     win.set_windows(

@@ -47,6 +47,7 @@ impl WindowPicker for OverlayWindowPicker {
         let request = DisplayCaptureRequest {
             display_ids: None,
             include_cursor: false,
+            max_pixels: None,
         };
         // No permission or a failed grab leaves nothing to pick on
         let frames = self

@@ -140,7 +140,8 @@ impl ScreenCapturer for WithCursor {
         cancel: &dyn Cancel,
     ) -> PlatformResult<Vec<CapturedFrame>> {
         // Screen and cursor are read back to back, so the cursor matches the moment of the grab
-        let snapshot = self.read(request.include_cursor);
+        // A frame cut to a corner has no pointer painted into it
+        let snapshot = self.read(request.include_cursor && request.max_pixels.is_none());
         let frames = self.inner.capture_displays(request, cancel)?;
         Ok(frames.into_iter().map(|f| paint(f, snapshot.as_ref())).collect())
     }
@@ -343,6 +344,7 @@ mod tests {
             &DisplayCaptureRequest {
                 display_ids: None,
                 include_cursor: false,
+                max_pixels: None,
             },
             &cancel,
         );
@@ -350,6 +352,7 @@ mod tests {
             &DisplayCaptureRequest {
                 display_ids: None,
                 include_cursor: true,
+                max_pixels: None,
             },
             &cancel,
         );
@@ -381,6 +384,7 @@ mod tests {
         let request = DisplayCaptureRequest {
             display_ids: None,
             include_cursor: true,
+            max_pixels: None,
         };
         let failing = with_cursor(
             base(),

@@ -89,6 +89,7 @@ fn every_display_is_captured_at_its_pixel_size() {
         return;
     }
     contract::screen_capturer(&MacPlatform, &list);
+    contract::max_pixels_limits_the_frame(&MacPlatform, &list);
     // The two displays are captured with their own sizes (mixed-DPI machines differ per display)
     let frames = MacPlatform
         .capture_displays(&DisplayCaptureRequest::default(), &CancelToken::default())
@@ -121,6 +122,7 @@ fn include_cursor_draws_only_around_the_pointer() {
     let request = |cursor| DisplayCaptureRequest {
         display_ids: Some(vec![first.id.clone()]),
         include_cursor: cursor,
+        max_pixels: None,
     };
     let plain = &MacPlatform.capture_displays(&request(false), &cancel).unwrap()[0];
     let drawn = &MacPlatform.capture_displays(&request(true), &cancel).unwrap()[0];
@@ -216,6 +218,7 @@ fn region_capture_is_exact_and_rejects_bad_rectangles() {
                 &DisplayCaptureRequest {
                     display_ids: Some(vec![display.id.clone()]),
                     include_cursor: false,
+                    max_pixels: None,
                 },
                 &cancel,
             )

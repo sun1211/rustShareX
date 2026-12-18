@@ -39,8 +39,12 @@ pub enum CaptureSupport {
 pub struct DisplayCaptureRequest {
     /// Display ids; `None` captures every display.
     pub display_ids: Option<Vec<String>>,
-    /// Draw the cursor into the frames.
+    /// Draw the cursor into the frames. Ignored when `max_pixels` is set.
     pub include_cursor: bool,
+    /// When set, each frame is cut to at most this many pixels on a side, taken from the display's top-left corner, before it
+    /// is handed over (a warm-up needs the OS set-up of a grab, not the picture). `bounds` and `scale_factor` still describe
+    /// the whole display. `Some(0)` is `Invalid`; `None` is the whole display.
+    pub max_pixels: Option<u32>,
 }
 
 /// Which window of this process to photograph by its own pixels ([`ScreenCapturer::capture_own_window`]).

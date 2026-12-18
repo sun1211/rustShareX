@@ -89,6 +89,7 @@ impl ScrollingHost for PlatformHost {
         let request = DisplayCaptureRequest {
             display_ids: None,
             include_cursor: false,
+            max_pixels: None,
         };
         let frames = self
             .capturer

@@ -17,8 +17,8 @@ mod process;
 mod system;
 
 pub use capture::{
-    center_of, cursor_source, displays, input_synthesizer_rejects_bad_input, is_not_blank, screen_capturer,
-    wallpaper_reader, window_controller, window_inspector,
+    center_of, cursor_source, displays, input_synthesizer_rejects_bad_input, is_not_blank,
+    max_pixels_limits_the_frame, screen_capturer, wallpaper_reader, window_controller, window_inspector,
 };
 pub use data::{clipboard, history_db, http_client, secure_store};
 pub use engines::{ml_runtime, ocr_engine};

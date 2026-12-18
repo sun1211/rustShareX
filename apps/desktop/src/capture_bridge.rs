@@ -252,6 +252,9 @@ impl MenuTargets {
     }
 }
 
+/// The side of the corner a warm-up grabs from each display, in pixels.
+const WARM_UP_PIXELS: u32 = 64;
+
 /// The warm-up host: permission decides whether warming is allowed, a tiny grab is the warm call.
 pub struct DesktopWarmHost {
     /// Reads the Screen Recording status without prompting.
@@ -276,9 +279,11 @@ impl WarmupHost for DesktopWarmHost {
     }
 
     fn call(&self, _command: &str) -> Result<(), String> {
+        // A tiny corner of each display: the OS-side set-up of a grab is what the warm-up buys, never a whole display
         let request = DisplayCaptureRequest {
             display_ids: None,
             include_cursor: false,
+            max_pixels: Some(WARM_UP_PIXELS),
         };
         // The pictures are dropped: only the OS-side set-up matters
         self.capturer

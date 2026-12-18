@@ -282,6 +282,7 @@ impl CaptureFlow {
             &DisplayCaptureRequest {
                 display_ids: ids,
                 include_cursor: cursor,
+                max_pixels: None,
             },
             cancel,
         )?;
@@ -533,6 +534,7 @@ impl CaptureFlow {
             &DisplayCaptureRequest {
                 display_ids: ids,
                 include_cursor: s.show_cursor,
+                max_pixels: None,
             },
             cancel,
         )?;
@@ -565,6 +567,7 @@ impl CaptureFlow {
                 &DisplayCaptureRequest {
                     display_ids: (!ids.is_empty()).then_some(ids),
                     include_cursor: s.show_cursor,
+                    max_pixels: None,
                 },
                 cancel,
             )?)
