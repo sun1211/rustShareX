@@ -14,6 +14,14 @@ displays 2560×1440 and 1080×1920, **both at scale 1 (not Retina)**.
 > build, not 68 MB, and design A's estimate (34–40 MB) starts from a lower base than §6 assumes. Raw numbers, the code-size
 > breakdown and the plan that uses them: [`../plan/v6/PLAN_v6_improve_resource_consume.md`](../plan/v6/PLAN_v6_improve_resource_consume.md) §2.
 
+> **Second correction, 2026-12-18 (plan v6, rows E-02, E-03 and E-08).** "About 11 wake-ups/s" above came from reading the
+> `IDLEW` column of `top` as a rate; it is a counter since the start of the process. Read as the growth between two samples, a real
+> launch idles at **0.65 to 2.2 wake-ups per second** (`docs/plan/v6/handoffs/E-02.md`; 1.95 per second in
+> `docs/plan/v6/handoffs/E-03/idle-real-1run.txt`). The 20 ms poll of the accept loop is real but small: its thread used 1.5 to
+> 2.4 ms of CPU in 2 s, about 0.1 % of a core, before the change of row E-08 (`docs/plan/v6/handoffs/E-08.md` §2). Release tray idle
+> varies from run to run on the same build: 51 MB (`idle-real`, +30 s) and 68 MB (`idle-matrix`, `-silent`, +100 s) on the P0 build, 75 MB in
+> one run of the build of row E-03, so "47 to 61 MB" is a lower bound of the spread, not its range.
+
 The owner's goal: macOS physical footprint **below 30 MB**, and **other resource consumption −50 %**, measured against
 [`../review/app-resource-bench-macos.md`](../review/app-resource-bench-macos.md) (called "the bench" below).
 
