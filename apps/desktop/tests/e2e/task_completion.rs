@@ -192,9 +192,6 @@ fn local_capture(s: &mut Session) -> Result<(), String> {
     // The job's own flags name the save, as the original's PrintScreen with only SaveImageToFile does
     let settings = json!({ "UseDefaultAfterCaptureJob": false, "AfterCaptureJob": "SaveImageToFile" });
     let before = tasks_of(&mut s.client)?.len();
-    // The file name carries the second (X17): a capture right after another one would meet its file and ask what to do
-    // with the name, so each capture starts in a second of its own
-    std::thread::sleep(Duration::from_millis(1100));
     trigger_job(
         &mut s.client,
         "capture.fullscreen",

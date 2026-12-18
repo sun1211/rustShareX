@@ -11,8 +11,9 @@ use sx_sharex_json::Value;
 const FACTORY_NAME_PATTERN: &str = "%ra{10}";
 /// The original's factory `NameFormatPatternActiveWindow`: the process name and ten random letters and digits.
 const FACTORY_NAME_PATTERN_ACTIVE_WINDOW: &str = "%pn_%ra{10}";
-/// X17: the name of a screenshot is its date and time (`2026-12-18_14-30-05`), for a window capture too.
-pub const DATE_TIME_NAME_PATTERN: &str = "%y-%mo-%d_%h-%mi-%s";
+/// X17: the name of a screenshot is its date and time down to the millisecond as one number (`20261218143005123`), for a
+/// window capture too; two captures never share a name.
+pub const DATE_TIME_NAME_PATTERN: &str = "%y%mo%d%h%mi%s%ms";
 
 /// Replaces the member `key` of `upload` with the date-time pattern while it still holds the factory value `factory`.
 fn replace_factory_pattern(upload: &mut Value, key: &str, factory: &str) {

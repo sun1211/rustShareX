@@ -1,6 +1,6 @@
 //! The date-time default of the screenshot file names (deviation X17 of `docs/flow/README.md`).
 //!
-//! Spec: a screenshot is named by its date and time (`2026-12-18_14-30-05.png`). The original's factory patterns
+//! Spec: a screenshot is named by its date and time (`20261218143005123.png`: year, month, day, hour, minute, second and millisecond as one number, so two captures never share a name). The original's factory patterns
 //! (`%ra{10}`, `%pn_%ra{10}`) are random letters; a value the user wrote is never replaced.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -11,8 +11,8 @@ use serde_json::{Value, json};
 
 const APP: &str = "/test/ShareX/ApplicationConfig.json";
 const HOTKEYS: &str = "/test/ShareX/HotkeysConfig.json";
-/// The date-time pattern: year-month-day_hour-minute-second.
-const DATE_TIME: &str = "%y-%mo-%d_%h-%mi-%s";
+/// The date-time pattern: year, month, day, hour, minute, second and millisecond, digits only.
+const DATE_TIME: &str = "%y%mo%d%h%mi%s%ms";
 
 /// The two name patterns of the default task settings of the loaded document.
 fn default_patterns(r: &Rig) -> (Value, Value) {

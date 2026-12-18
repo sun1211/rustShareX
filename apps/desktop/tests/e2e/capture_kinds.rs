@@ -127,9 +127,7 @@ fn a_monitor_capture_and_a_second_fullscreen_each_save_a_file() {
         wait_for(Duration::from_secs(20), "the monitor screenshot", || {
             Some(screenshot_files(&personal)).filter(|f| f.len() == 1)
         })?;
-        // 2. A second capture does not overwrite the first. The names carry the second (X17), so the second capture waits for
-        //    the next second; in the same second it would meet the first file and ask what to do with the name
-        std::thread::sleep(Duration::from_millis(1100));
+        // 2. A second capture does not overwrite the first
         trigger_job(
             &mut s.client,
             "capture.fullscreen",

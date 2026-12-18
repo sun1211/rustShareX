@@ -758,7 +758,7 @@ fn the_smallest_window_wins_and_a_click_captures_it() {
             .iter()
             .filter_map(|f| f.file_name().map(|n| n.to_string_lossy().into_owned()))
             .collect();
-        // The default window pattern is the date-time pattern: `2026-12-18_08-47-50.png`, digits where the date and time are
+        // The default window pattern is the date-time pattern: `20261218084750123.png`, 17 digits (date, time, millisecond)
         let shape: Vec<String> = names
             .iter()
             .map(|n| {
@@ -768,7 +768,7 @@ fn the_smallest_window_wins_and_a_click_captures_it() {
                     .collect()
             })
             .collect();
-        assert!(shape == ["9999-99-99_99-99-99.png"], "{names:?}");
+        assert!(shape == ["99999999999999999.png"], "{names:?}");
         Ok(())
     })
     .unwrap();
