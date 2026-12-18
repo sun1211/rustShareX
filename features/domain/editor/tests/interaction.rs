@@ -261,10 +261,11 @@ fn right_click_opens_the_menu_and_a_change_makes_the_document_dirty() {
     assert!(state.is_dirty());
 }
 
-/// Covers: [UI-S-09-19][S-ED-01] while the user has not zoomed or panned, a resized canvas re-centres the picture; after a zoom
-/// the view is kept, and *Actual size* starts following again (`$TS` `editor-canvas.tsx:248`)
+/// Covers: [UI-S-09-19][S-ED-01] while the user has not zoomed or panned, a resized canvas re-centres the picture (`$TS`
+/// `editor-canvas.tsx:248`); after a zoom or pan it keeps its distance from the middle of the canvas, so a picture that was
+/// centred stays centred when the window is maximized or restored (owner request; flow X18). *Actual size* follows again.
 #[test]
-fn a_resized_canvas_recentres_an_untouched_view() {
+fn a_resized_canvas_keeps_the_picture_in_the_middle() {
     let size = |width: f64, height: f64| sx_feature_editor::viewport::Size { width, height };
     let mut state = sx_feature_editor::state::EditorState::new(false, 1.0, false);
     state.resize(size(1000.0, 800.0));
@@ -273,11 +274,25 @@ fn a_resized_canvas_recentres_an_untouched_view() {
     state.resize(size(1000.0, 600.0));
     let offset = |s: &sx_feature_editor::state::EditorState| (s.viewport().offset_x, s.viewport().offset_y);
     assert_eq!(offset(&state), (300.0, 150.0));
-    // A zoom is the user's own view: a resize leaves it
+    // A zoom is the user's own view: the zoom stays and the picture stays in the middle of the new canvas
     state.zoom_by(2.0);
-    let zoomed = state.viewport();
     state.resize(size(900.0, 500.0));
-    assert_eq!(state.viewport(), zoomed);
+    assert_eq!(state.viewport().zoom, 2.0);
+    assert_eq!(offset(&state), (50.0, -50.0));
+    // A picture panned 120 px right and 30 px down keeps that distance from the middle while the canvas grows and shrinks
+    state.handle(
+        &sx_feature_editor::state::CanvasEvent::KeyDown {
+            code: "Space".into(),
+            mods: NONE,
+        },
+        0.0,
+    );
+    press(&mut state, 100.0, 100.0, PointerButton::Left);
+    mv(&mut state, 220.0, 130.0);
+    release(&mut state, 220.0, 130.0, PointerButton::Left);
+    assert_eq!(offset(&state), (170.0, -20.0));
+    state.resize(size(1300.0, 700.0));
+    assert_eq!(offset(&state), (370.0, 80.0));
     // Actual size is an automatic layout again
     state.actual();
     state.resize(size(1200.0, 700.0));

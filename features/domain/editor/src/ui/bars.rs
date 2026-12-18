@@ -528,9 +528,8 @@ fn run_zoom(state: &mut EditorState, value: &str) {
     if value == crate::toolbar::FIT_CHOICE {
         state.fit();
     } else if let Ok(percent) = value.parse::<f64>() {
-        // Zoom by the ratio between the wanted and the current zoom
-        let current = state.viewport().zoom;
-        state.zoom_by(percent / 100.0 / current);
+        // The wanted zoom, with the picture in the middle of the canvas
+        state.zoom_to(percent / 100.0);
     }
 }
 

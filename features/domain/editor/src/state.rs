@@ -9,7 +9,8 @@ use crate::keys::{KeyEvent, editor_key_name, editor_modifiers};
 use crate::option_bar::Chrome;
 use crate::session::DocumentSession;
 use crate::viewport::{
-    Pt, Size, Viewport, actual_size, fit_viewport, pan_by, screen_to_image, wheel_factor, zoom_at,
+    Pt, Size, Viewport, actual_size, centered, clamp_zoom, fit_viewport, pan_by, screen_to_image,
+    wheel_factor, zoom_at,
 };
 use sx_annotations::{RenderContext, TypefaceResolver};
 use sx_editor_core::{
@@ -236,26 +237,34 @@ impl EditorState {
         self.show_opened();
     }
 
-    /// The canvas got a new size; a view that had none yet fits the picture, an untouched one is laid out again.
+    /// The canvas got a new size; a view that had none yet fits the picture, any other is laid out again.
     pub fn resize(&mut self, view: Size) {
         let first = self.view.width <= 0.0 || self.view.height <= 0.0;
         let changed = view != self.view;
+        let previous = self.view;
         self.view = view;
-        // The first real size fits the picture; later resizes keep the user's zoom and pan
+        // The first real size fits the picture; later resizes lay the view out again
         if first && self.has_picture {
             self.show_opened();
         } else if changed && self.has_picture {
-            self.relayout();
+            self.relayout(previous);
         }
     }
 
-    /// An automatic layout is computed again for the new size, so the picture stays in the middle (`$TS` `autoLayout`).
-    fn relayout(&mut self) {
-        // A view the user zoomed or panned stays as it is
+    /// The view is laid out again for the new size, so the picture stays in the middle (`$TS` `autoLayout`).
+    fn relayout(&mut self, previous: Size) {
         match self.auto_layout {
             Some(AutoLayout::Fit) => self.fit(),
             Some(AutoLayout::Actual) => self.actual(),
-            None => {}
+            // A view the user zoomed or panned keeps its zoom and its distance from the middle of the canvas, so a picture
+            // that was in the middle stays there when the window is maximized or restored (flow X18; `$TS` leaves the offset)
+            None => {
+                self.viewport = pan_by(
+                    self.viewport,
+                    (self.view.width - previous.width) / 2.0,
+                    (self.view.height - previous.height) / 2.0,
+                );
+            }
         }
     }
 
@@ -279,6 +288,13 @@ impl EditorState {
     pub fn actual(&mut self) {
         self.auto_layout = Some(AutoLayout::Actual);
         self.viewport = actual_size(self.view, self.image_size(), self.pixel_ratio);
+    }
+
+    /// Zooms to `zoom` with the picture in the middle of the canvas: a percent chosen in the zoom list (flow X18; `$TS`
+    /// zooms around the middle of the canvas, which leaves a panned picture aside).
+    pub fn zoom_to(&mut self, zoom: f64) {
+        self.auto_layout = None;
+        self.viewport = centered(self.view, self.image_size(), clamp_zoom(zoom));
     }
 
     /// Zooms around the center of the canvas.

@@ -200,6 +200,49 @@ fn zoom_action_changes_the_viewport() {
     assert!((rig.state.viewport().zoom - 2.0).abs() < 1e-6);
 }
 
+/// Covers: [F-ED-05][S-ED-01] a percent chosen in the zoom list puts the picture in the middle of the canvas, also when a
+/// wheel zoom had pushed it aside (owner request; flow X18)
+#[test]
+fn a_zoom_percent_puts_the_picture_in_the_middle_of_the_canvas() {
+    let mut rig = Rig::new();
+    // A wheel zoom at a corner moves the picture off the middle of the 1000 x 600 canvas
+    rig.state.handle(
+        &sx_feature_editor::state::CanvasEvent::Wheel {
+            pos: sx_feature_editor::viewport::Pt { x: 100.0, y: 80.0 },
+            delta_y: -300.0,
+            pinch: false,
+        },
+        0.0,
+    );
+    let aside = rig.state.viewport();
+    assert!(
+        (aside.offset_x + 400.0 * aside.zoom / 2.0 - 500.0).abs() > 1.0,
+        "the wheel must move the picture aside"
+    );
+    // Each percent, a smaller and a larger one: the middle of the picture is the middle of the canvas
+    for percent in ["50", "200", "100"] {
+        apply_bar_action(
+            &mut rig.state,
+            &mut rig.chrome,
+            BarAction::Zoom(percent.into()),
+            false,
+        );
+        let v = rig.state.viewport();
+        assert!(
+            (v.zoom - percent.parse::<f64>().unwrap() / 100.0).abs() < 1e-9,
+            "{percent}: zoom"
+        );
+        assert!(
+            (v.offset_x + 400.0 * v.zoom / 2.0 - 500.0).abs() < 1e-9,
+            "{percent}: x"
+        );
+        assert!(
+            (v.offset_y + 300.0 * v.zoom / 2.0 - 300.0).abs() < 1e-9,
+            "{percent}: y"
+        );
+    }
+}
+
 /// Covers: [UI-S-09-10][S-ED-05] the old insert dialog: 620 x 312 with no footer band, three cards 186 high
 /// (`pickers/insert-image.tsx:51`)
 #[test]
