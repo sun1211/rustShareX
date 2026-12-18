@@ -456,6 +456,121 @@ fn single_instance_contract_over_sockets() {
     contract::single_instance(&first, &second);
 }
 
+/// Covers: [C1] the accept thread sleeps in the kernel until a peer connects. The card says "at most 5 ms in 2 s", but the 20 ms
+/// poll of today's code already measures 1.9 to 2.4 ms there (STOP-5, `handoffs/E-08.md`), so the bound is taken from the gate it
+/// serves: T2a is 0.05 % of a core for the whole process, 1 ms in 2 s, and this one thread may use half of it.
+#[cfg(target_os = "macos")]
+#[test]
+fn the_accept_thread_does_not_wake_while_nothing_connects() {
+    let dir = Scratch::new();
+    let primary = NativeSingleInstance::new(dir.path(), "idle");
+    assert_eq!(primary.acquire().unwrap(), InstanceRole::Primary);
+    // The thread starts and registers itself, then settles
+    std::thread::sleep(Duration::from_millis(300));
+    let before = primary
+        .accept_thread_cpu_micros()
+        .expect("the accept thread registered");
+    std::thread::sleep(Duration::from_secs(2));
+    let after = primary
+        .accept_thread_cpu_micros()
+        .expect("the accept thread is still there");
+    let used = after - before;
+    println!("accept thread CPU over 2 s with no peer: {used} us");
+    assert!(
+        used <= 500,
+        "the accept thread used {used} us of CPU in 2 s while nothing connected"
+    );
+    primary.release().unwrap();
+}
+
+/// Covers: [C1] the watcher's delivery thread blocks without a timeout while its batch is empty, and waits one quiet window only
+/// while paths are pending.
+#[test]
+fn an_empty_batch_blocks_without_a_timeout() {
+    use super::watcher::wait_for_event;
+    use crate::fs::WatchKind;
+    let (sender, receiver) = std::sync::mpsc::channel::<(PathBuf, WatchKind)>();
+    let quiet = Duration::from_millis(10);
+    // 1. A batch with paths pending: silence for one window ends it
+    assert!(matches!(
+        wait_for_event(&receiver, false, quiet),
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+    ));
+    // 2. An empty batch: the call does not come back after 15 quiet windows, it waits for an event
+    let (done, finished) = std::sync::mpsc::channel();
+    // The receiver moves to the waiting thread (it can be sent, not shared)
+    std::thread::spawn(move || {
+        let _ = done.send(wait_for_event(&receiver, true, quiet).is_ok());
+    });
+    assert!(
+        finished.recv_timeout(Duration::from_millis(150)).is_err(),
+        "an empty batch must not wake on a timer"
+    );
+    // 3. The event wakes it
+    sender.send((PathBuf::from("a.png"), WatchKind::Created)).unwrap();
+    assert!(
+        finished
+            .recv_timeout(Duration::from_secs(2))
+            .expect("the event must wake the wait")
+    );
+}
+
+/// Covers: [C1] stopping the primary wakes its blocked accept: `release` returns within 100 ms and the socket file is gone.
+#[cfg(unix)]
+#[test]
+fn stop_returns_within_100_ms_and_removes_the_socket() {
+    let dir = Scratch::new();
+    let primary = NativeSingleInstance::new(dir.path(), "stop");
+    assert_eq!(primary.acquire().unwrap(), InstanceRole::Primary);
+    let socket = dir.path().join("stop.sock");
+    assert!(socket.exists(), "the primary owns a socket file");
+    // `release` runs on a helper thread, so a hang fails this test instead of blocking it
+    let (done, finished) = std::sync::mpsc::channel();
+    let started = std::time::Instant::now();
+    std::thread::spawn(move || {
+        primary.release().unwrap();
+        let _ = done.send(());
+    });
+    // The stop must wake the blocked accept at once, not at the next poll
+    finished
+        .recv_timeout(Duration::from_millis(100))
+        .expect("release must return within 100 ms");
+    println!("release took {:?}", started.elapsed());
+    // The listener drops with the accept loop, and its file with it
+    assert!(
+        !socket.exists(),
+        "the socket file is removed when the primary stops"
+    );
+}
+
+/// Covers: [C1] a connection that sends no line (a probe, the wake-up of a stop) is not a launch: the receiver hears nothing,
+/// and a real forward after it still arrives.
+#[cfg(unix)]
+#[test]
+fn a_connection_that_sends_no_line_is_not_a_launch() {
+    let dir = Scratch::new();
+    let primary = NativeSingleInstance::new(dir.path(), "silent");
+    let second = NativeSingleInstance::new(dir.path(), "silent");
+    assert_eq!(primary.acquire().unwrap(), InstanceRole::Primary);
+    assert_eq!(second.acquire().unwrap(), InstanceRole::Secondary);
+    let got: Arc<Mutex<Vec<Vec<String>>>> = Arc::default();
+    let sink = got.clone();
+    primary
+        .set_receiver(Box::new(move |args| sink.lock().unwrap().push(args)))
+        .unwrap();
+    // A peer that connects and hangs up without a word
+    drop(std::os::unix::net::UnixStream::connect(dir.path().join("silent.sock")).unwrap());
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(
+        got.lock().unwrap().is_empty(),
+        "a silent connection must not reach the receiver"
+    );
+    // A real forward still works afterwards
+    second.forward(vec!["x.png".into()]).unwrap();
+    assert_eq!(*got.lock().unwrap(), [vec!["x.png"]]);
+    primary.release().unwrap();
+}
+
 /// A socket file left by a crashed primary does not block the next start.
 #[cfg(unix)]
 #[test]

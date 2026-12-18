@@ -32,6 +32,21 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, SystemTime};
 
+/// The next event for the delivery thread. With nothing collected yet it blocks until an event (or the end of the watch)
+/// arrives, with no timeout and so no wake-up of its own; with paths pending it waits one `quiet` window, and silence ends
+/// the batch.
+pub(super) fn wait_for_event(
+    incoming: &mpsc::Receiver<(PathBuf, WatchKind)>,
+    batch_is_empty: bool,
+    quiet: Duration,
+) -> Result<(PathBuf, WatchKind), mpsc::RecvTimeoutError> {
+    // Nothing pending: there is no batch to close, so no timer is needed
+    if batch_is_empty {
+        return incoming.recv().map_err(|_| mpsc::RecvTimeoutError::Disconnected);
+    }
+    incoming.recv_timeout(quiet)
+}
+
 /// How long a path must stay quiet before its event is delivered.
 const QUIET_WINDOW: Duration = Duration::from_millis(120);
 
@@ -206,8 +221,8 @@ impl FileWatcher for NativeFileWatcher {
             let mut reported = Reported::default();
             // Collect, wait for quiet, deliver
             loop {
-                // A new event joins the batch; silence ends it
-                match incoming.recv_timeout(QUIET_WINDOW) {
+                // A new event joins the batch; silence ends it (an empty batch has nothing to end, so it just waits)
+                match wait_for_event(&incoming, pending.is_empty(), QUIET_WINDOW) {
                     Ok((path, kind)) => {
                         // Direct children, or any depth when recursive, and only names passing the filter
                         let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
