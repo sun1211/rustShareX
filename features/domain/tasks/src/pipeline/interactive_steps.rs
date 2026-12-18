@@ -11,6 +11,7 @@ use crate::actions::base_name;
 use crate::model::{AwaitKind, Decision, Outcome, StepReport, StepSpec};
 use crate::pipeline::plan::{plan_after_menu, plan_file, plan_run};
 use crate::pipeline::store::Pipeline;
+use crate::pipeline::thumbs::{PREVIEW_EDGE, fitted_png};
 use crate::pipeline::upload::{Choice, current_image_destination};
 use crate::registry::StepCx;
 use serde::Deserialize;
@@ -116,7 +117,7 @@ pub(crate) fn after_capture_window(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> 
         return ask_after_capture(p, cx);
     };
     // The preview picture has done its job once the window is answered
-    let _ = p.fs.delete(&p.preview_path(cx.task));
+    p.remove_preview(cx.task);
     // The window's choices; a plain yes (or an answer that cannot be read) keeps the run as it is
     let reply = match answer {
         Decision::Choice(text) => serde_json::from_str::<Reply>(text).ok(),
@@ -316,8 +317,9 @@ fn destination_choices(p: &Pipeline) -> (Vec<Choice>, Option<String>) {
     )
 }
 
-/// Writes the picture the window previews and describes it; none when it cannot be written (the window then says
-/// that no preview is available).
+/// Writes the pictures the window previews and describes it: the whole picture (the preview menu copies that file) and a
+/// copy of at most 1024 px for egui to load (`preview_view_of` names it); none when they cannot be written (the window then
+/// says that no preview is available).
 pub(crate) fn preview_of(p: &Pipeline, task: TaskId, image: &RgbaImage) -> Option<Value> {
     // The fast level: the preview is looked at once, not kept
     let options = PngOptions {
@@ -328,6 +330,9 @@ pub(crate) fn preview_of(p: &Pipeline, task: TaskId, image: &RgbaImage) -> Optio
     let path = p.preview_path(task);
     // A refused write leaves the window without a picture, never the task without its capture
     p.write(&path, &bytes).ok()?;
+    // The copy egui loads is never bigger than 1024 px; a picture that fits is written again as it is, so the copy always exists
+    let small = fitted_png(image, PREVIEW_EDGE)?;
+    p.write(&p.preview_view_path(task), &small).ok()?;
     Some(json!({
         "path": path.to_string_lossy(),
         "width": image.width(),

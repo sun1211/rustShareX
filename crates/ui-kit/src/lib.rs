@@ -11,6 +11,7 @@ pub mod gradient;
 pub mod icons;
 pub mod shadow;
 pub mod theme;
+pub mod thumb;
 pub mod viewport;
 pub mod waker;
 pub mod widgets;

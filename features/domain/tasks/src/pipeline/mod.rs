@@ -14,6 +14,7 @@ mod register;
 pub use register::PLAN_TEXT;
 mod settings;
 mod store;
+mod thumbs;
 pub mod upload;
 
 pub(crate) use complete::plan_job;
@@ -26,4 +27,6 @@ pub use settings::{
 };
 pub(crate) use store::take_blob;
 pub use store::{HookError, Pipeline, PipelineHooks};
+pub(crate) use thumbs::PREVIEW_EDGE;
+pub use thumbs::preview_view_of;
 pub use upload::{overlay_task_settings, overlay_upload_settings};

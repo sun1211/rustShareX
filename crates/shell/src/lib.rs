@@ -131,6 +131,9 @@ impl Shell {
         let runtime = Runtime::new(RuntimeConfig::default(), Arc::clone(&clock), Some(waker.as_fn()))?;
         let sender = runtime.sender();
         dispatcher.attach_runtime(runtime);
+        // A picture shown keeps only its texture: egui forgets the file's bytes and the decoded pixels once the texture exists
+        // (plan v6 card L1 (5); `ThumbCache` forgets the texture itself when the picture is evicted)
+        ctx.options_mut(|options| options.reduce_texture_memory = true);
         // Theme, icons and fonts once, at start-up
         // Fonts first: `Theme::apply` installs the bundled faces when none were installed
         sx_ui_kit::fonts::install_for_app(ctx, mapper);

@@ -320,7 +320,7 @@ impl Pipeline {
             .unwrap_or_else(PoisonError::into_inner)
             .remove(&task.0);
         // A task removed while its window was open leaves no preview picture behind (a missing file is no error)
-        let _ = self.fs.delete(&self.preview_path(task));
+        self.remove_preview(task);
     }
 
     /// Remembers the effective task settings of one task's own run (a workflow's sections, the defaults for the rest).
@@ -500,12 +500,15 @@ impl Pipeline {
             })
     }
 
-    /// Where the after-capture window's preview picture of `task` is kept while the window is open.
+    /// The folder of the pictures made for the windows: previews and toast thumbnails.
+    pub(crate) fn preview_dir(&self) -> std::path::PathBuf {
+        self.paths.temp().join("sharex-preview")
+    }
+
+    /// Where the after-capture window's preview picture of `task` is kept while the window is open (the whole picture:
+    /// the preview menu copies this file; egui loads the downscaled copy of `preview_view_path`).
     pub(crate) fn preview_path(&self, task: TaskId) -> std::path::PathBuf {
-        self.paths
-            .temp()
-            .join("sharex-preview")
-            .join(format!("capture-{}.png", task.0))
+        self.preview_dir().join(format!("capture-{}.png", task.0))
     }
 
     /// A copy of the task's slot.

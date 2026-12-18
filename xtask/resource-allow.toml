@@ -66,13 +66,6 @@ reason = "a repaint with no reason or delay; C2 gives each one a reason"
 card = "C2"
 
 [[allow]]
-check = "no-file-uri"
-path = "features/core/notifications/src/ui/logic.rs"
-pattern = "toast.image_path.as_ref().map(|path| format!(\"file://{path}\"))"
-reason = "the picture is loaded from the full file; L1 gives egui a 192 px thumbnail"
-card = "L1"
-
-[[allow]]
 check = "no-bare-repaint"
 path = "features/core/notifications/src/ui/window.rs"
 pattern = "ui.ctx().request_repaint();"
@@ -150,25 +143,11 @@ reason = "a repaint with no reason or delay; C2 gives each one a reason"
 card = "C2"
 
 [[allow]]
-check = "no-file-uri"
-path = "features/domain/tasks/src/ui/logic.rs"
-pattern = "format!(\"file://{path}\")"
-reason = "the picture is loaded from the full file; L1 gives egui a 192 px thumbnail"
-card = "L1"
-
-[[allow]]
 check = "no-bare-repaint"
 path = "features/domain/tasks/src/ui/render.rs"
 pattern = "ctx.request_repaint();"
 reason = "a repaint with no reason or delay; C2 gives each one a reason"
 card = "C2"
-
-[[allow]]
-check = "no-file-uri"
-path = "features/domain/tasks/src/ui/render.rs"
-pattern = "let picture = egui::Image::new(file_uri(&img.path));"
-reason = "the picture is loaded from the full file; L1 gives egui a 192 px thumbnail"
-card = "L1"
 
 [[allow]]
 check = "no-bare-repaint"

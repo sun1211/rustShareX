@@ -4,7 +4,7 @@
 //! one `render_*` call.
 
 use super::events::Action;
-use super::logic::{ClickButton, action_for_click, button_share, closes_toast, picture_uri};
+use super::logic::{ClickButton, action_for_click, button_share, closes_toast};
 use crate::rules::TOAST_ACTIONS;
 use crate::settings::ToastButton;
 use crate::state::Toast;
@@ -15,7 +15,11 @@ use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::generated::{H_MD, RADIUS_LG};
 use sx_ui_kit::theme::{Palette, Theme};
+use sx_ui_kit::thumb::decoded_cost;
 use sx_ui_kit::widgets::icon_tile;
+
+/// The long side of the toast thumbnail the pipeline makes (card L1), the most egui decodes for a toast picture.
+const THUMBNAIL_EDGE: u32 = 192;
 
 /// The size of a button label (`$TS` `.toast .actions button { font-size: 11px }`).
 const LABEL_SIZE: f32 = 11.0;
@@ -161,14 +165,17 @@ fn render_body(ui: &mut Ui, draw: &Draw<'_>) {
 /// The picture of the toast, or the info tile when it has none.
 fn render_picture(ui: &mut Ui, draw: &Draw<'_>) {
     // A toast with a picture shows it; the others show the tile
-    match picture_uri(draw.toast) {
-        Some(uri) => render_image(ui, uri),
+    match draw.toast.image_path.as_deref() {
+        Some(path) => render_image(ui, path),
         None => render_info_tile(ui, draw),
     }
 }
 
-/// The picture of a capture, no larger than the tile's side.
-fn render_image(ui: &mut Ui, uri: String) {
+/// The thumbnail of a capture (a file of at most 192 px made by the pipeline), no larger than the tile's side. The kit's
+/// cache owns its URI: it counts what egui keeps for it and forgets it when it is the oldest over the budget.
+fn render_image(ui: &mut Ui, path: &str) {
+    let cost = decoded_cost(THUMBNAIL_EDGE, THUMBNAIL_EDGE);
+    let uri = sx_ui_kit::thumb::file(ui.ctx(), "toast", path, cost);
     ui.add(egui::Image::new(uri).max_size(egui::vec2(TILE_SIDE, TILE_SIDE)));
 }
 

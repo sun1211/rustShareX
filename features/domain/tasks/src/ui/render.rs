@@ -11,7 +11,7 @@ use super::chrome::{
 use super::events::{Answer, copy_only};
 use super::logic::{
     Destination, EnterRule, QuickPreset, before_emphasis, before_prompt, can_use_new_name, destination_label,
-    enter_rule, file_uri, is_separator_preset, is_window_flag, join_flags, quick_task_label, size_mb,
+    enter_rule, is_separator_preset, is_window_flag, join_flags, quick_task_label, size_mb,
 };
 use super::model::{
     AfterCaptureAnswer, AfterCaptureView, BeforeUploadView, EffectsView, FileExistsChoice, FileExistsView,
@@ -28,6 +28,7 @@ use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::theme::generated::H_MD;
+use sx_ui_kit::thumb::decoded_cost;
 use sx_ui_kit::widgets::{
     BigButtonSpec, ButtonSpec, ButtonVariant, IconButtonSpec, ListItem, MenuEntry, MenuItem, MenuKind,
     RadioOption, SegmentSpec, TextFieldSpec, TextKind, ToggleKind, big_button, button, button_ex, card,
@@ -281,7 +282,14 @@ fn render_preview_body(ui: &mut Ui, draw: &Draw<'_>, image: Option<&PreviewImage
         ui.label(RichText::new(empty).color(p.text_secondary));
         return;
     };
-    let picture = egui::Image::new(file_uri(&img.path));
+    // egui loads the downscaled copy of the preview (at most 1024 px), never the whole capture; the kit's cache owns its URI
+    let view = sx_ui_kit::thumb::file(
+        ui.ctx(),
+        "after-capture",
+        &crate::pipeline::preview_view_of(&img.path),
+        decoded_cost(crate::pipeline::PREVIEW_EDGE, crate::pipeline::PREVIEW_EDGE),
+    );
+    let picture = egui::Image::new(view);
     let area = ui.max_rect();
     // The picture scaled into the area (`object-fit: contain`), then put in its middle (`.preview { place-items: center }`)
     let source = picture

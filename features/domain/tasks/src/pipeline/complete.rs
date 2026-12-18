@@ -193,9 +193,45 @@ impl Command for Complete {
                     copy_text_of(&s.balloon_tip_content_format, &rec),
                 ),
             };
-            ctx.enqueue(CommandRequest {
-                id: "notifications.show".into(),
-                params: toast_params(title, &body, &rec, url.as_deref(), &s.notification),
+            // The toast's picture is a 192 px thumbnail, made off this thread from the pixels the task still holds (taken
+            // now: step 6 lets the task's pixels go). A toast that cannot get one, or whose effect fails, shows no picture.
+            let pixels = deps.pipeline.task_image(rec.id);
+            let (pipeline, task_rec, task_url, notification) = (
+                std::sync::Arc::clone(&deps.pipeline),
+                rec.clone(),
+                url.clone(),
+                s.notification.clone(),
+            );
+            let (title_text, without_picture) = (
+                title.to_owned(),
+                toast_params(title, &body, &rec, url.as_deref(), &s.notification, None),
+            );
+            ctx.effect(Effect {
+                name: "tasks.toast_thumbnail",
+                run: Box::new(move |_env| {
+                    // Only a picture file has a picture to show
+                    let thumbnail = task_rec
+                        .file_path
+                        .as_deref()
+                        .filter(|file| is_image_file(file))
+                        .and_then(|file| pipeline.make_toast_thumbnail(task_rec.id, pixels, Some(file)))
+                        .map(|path| path.to_string_lossy().into_owned());
+                    Some(CommandRequest {
+                        id: "notifications.show".into(),
+                        params: toast_params(
+                            &title_text,
+                            &body,
+                            &task_rec,
+                            task_url.as_deref(),
+                            &notification,
+                            thumbnail.as_deref(),
+                        ),
+                    })
+                }),
+                failure: Some(CommandRequest {
+                    id: "notifications.show".into(),
+                    params: without_picture,
+                }),
             });
         }
         // 4. The result to the clipboard, when the after-upload flag asks and the task produced one; the flags of this
@@ -257,8 +293,16 @@ impl Command for Complete {
     }
 }
 
-/// The params of `notifications.show` for a finished task.
-fn toast_params(title: &str, body: &str, rec: &TaskRecord, url: Option<&str>, notification: &Value) -> Value {
+/// The params of `notifications.show` for a finished task; `thumbnail` is the small picture file the toast shows (the actions
+/// of the toast keep acting on the task's own file).
+fn toast_params(
+    title: &str,
+    body: &str,
+    rec: &TaskRecord,
+    url: Option<&str>,
+    notification: &Value,
+    thumbnail: Option<&str>,
+) -> Value {
     let image = rec.file_path.as_deref().filter(|p| is_image_file(p));
     json!({
         "context": {
@@ -267,7 +311,7 @@ fn toast_params(title: &str, body: &str, rec: &TaskRecord, url: Option<&str>, no
             "url": url,
             "filePath": rec.file_path,
             "isImageFile": image.is_some(),
-            "imagePath": image,
+            "imagePath": thumbnail,
         },
         "settings": notification,
         "fullscreenActive": false,
