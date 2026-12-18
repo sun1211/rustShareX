@@ -505,9 +505,20 @@ fn update_decoder(
 ) {
     // The decoder exists only in builds that have one
     if let Some(source) = host.frames() {
-        update_probe(form, state, &source, ctx, out);
-        update_frame(form, state, &source, ctx);
+        render_decoder_update(form, state, &source, ctx, out);
     }
+}
+
+/// The probe and the frame decode of one frame, against the host's decoder.
+fn render_decoder_update(
+    form: &mut PlayerUi,
+    state: &PlayerState,
+    source: &Arc<dyn FrameSource>,
+    ctx: &egui::Context,
+    out: &mut Vec<VideoCmd>,
+) {
+    update_probe(form, state, source, ctx, out);
+    update_frame(form, state, source, ctx);
 }
 
 /// The whole window; returns the commands the user asked for.
@@ -566,14 +577,24 @@ impl VideoPlayerWindow {
     fn sync_viewport(&mut self, ctx: &egui::Context, state: &PlayerState) {
         // The title follows the file
         if self.titled != state.file {
-            self.titled.clone_from(&state.file);
-            ctx.send_viewport_cmd(egui::ViewportCommand::Title(window_title(state.file.as_deref())));
+            self.render_title_change(ctx, state);
         }
         // Fullscreen follows the state
         if self.fullscreen != state.fullscreen {
-            self.fullscreen = state.fullscreen;
-            ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(state.fullscreen));
+            self.render_fullscreen_change(ctx, state);
         }
+    }
+
+    /// Remembers the new file and puts its name in the OS window's title.
+    fn render_title_change(&mut self, ctx: &egui::Context, state: &PlayerState) {
+        self.titled.clone_from(&state.file);
+        ctx.send_viewport_cmd(egui::ViewportCommand::Title(window_title(state.file.as_deref())));
+    }
+
+    /// Remembers the new mode and asks the OS window to enter or leave fullscreen.
+    fn render_fullscreen_change(&mut self, ctx: &egui::Context, state: &PlayerState) {
+        self.fullscreen = state.fullscreen;
+        ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(state.fullscreen));
     }
 }
 
