@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use sx_config::application::{self, CLASS as APPLICATION_CLASS};
 use sx_config::backup::naming::{load_candidates, weekly_backup_name};
+use sx_config::deviations::{apply_application_deviations, apply_hotkeys_deviations};
 use sx_config::migrations::{MigrationContext, migrate_application_config, migrate_hotkeys_config};
 use sx_config::paths::PathApi;
 use sx_config::platform::Platform as ConfigOs;
@@ -338,6 +339,8 @@ pub fn load(deps: &SettingsDeps, kind: Kind, app: &Value) -> Result<Loaded, Conf
         Kind::Application => {
             value = join_scope(deps, APPLICATION_CLASS, value, "app")?;
             migrate_application_config(&mut value, &migration_context(deps));
+            // X17: date-time screenshot names instead of the original's factory patterns
+            apply_application_deviations(&mut value);
         }
         Kind::Uploaders => {
             value = join_scope(deps, UPLOADERS_CLASS, value, "uploaders")?;
@@ -345,6 +348,8 @@ pub fn load(deps: &SettingsDeps, kind: Kind, app: &Value) -> Result<Loaded, Conf
         Kind::Hotkeys => {
             scopes = join_workflows(deps, &mut value)?;
             migrate_hotkeys_config(&mut value, &migration_context(deps));
+            // X17: the same date-time names for the task settings of every workflow
+            apply_hotkeys_deviations(&mut value);
         }
     }
     Ok(Loaded {
@@ -358,9 +363,18 @@ pub fn load(deps: &SettingsDeps, kind: Kind, app: &Value) -> Result<Loaded, Conf
 
 /// Runs the upgrade migrations of a kind over a document (used by the loader and by install import).
 pub fn migrate(deps: &SettingsDeps, kind: Kind, value: &mut Value) {
+    // Each kind has its own migrations, then the deviations of this build
     match kind {
-        Kind::Application => migrate_application_config(value, &migration_context(deps)),
-        Kind::Hotkeys => migrate_hotkeys_config(value, &migration_context(deps)),
+        Kind::Application => {
+            migrate_application_config(value, &migration_context(deps));
+            // X17 applies to an imported document too
+            apply_application_deviations(value);
+        }
+        Kind::Hotkeys => {
+            migrate_hotkeys_config(value, &migration_context(deps));
+            // X17 applies to an imported document too
+            apply_hotkeys_deviations(value);
+        }
         // The uploaders file has no version migrations.
         Kind::Uploaders => {}
     }

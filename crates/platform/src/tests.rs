@@ -438,3 +438,23 @@ fn name_matches_wildcards() {
     ];
     assert_eq!(got, [true, false, true, false, true, true, true, true, false]);
 }
+
+/// Covers: [F-PIPE-31] the system clock reports the offset of the OS time zone, so a date-time file name shows the local
+/// time of the user and not UTC (the regression: the offset was always 0, a UTC+7 user got names 7 hours behind).
+#[cfg(target_os = "macos")]
+#[test]
+fn the_system_clock_reports_the_local_time_zone_offset() {
+    // The independent oracle is the OS itself: `date +%z` prints the local offset as `+0700` or `-0330`
+    let output = std::process::Command::new("date").arg("+%z").output().unwrap();
+    let text = String::from_utf8(output.stdout).unwrap();
+    let text = text.trim();
+    // Sign, then two digits of hours and two of minutes
+    let sign = if text.starts_with('-') { -1 } else { 1 };
+    let hours: i32 = text.get(1..3).unwrap().parse().unwrap();
+    let minutes: i32 = text.get(3..5).unwrap().parse().unwrap();
+    assert_eq!(
+        crate::time::SystemClock.utc_offset_minutes(),
+        sign * (hours * 60 + minutes),
+        "`date +%z` said {text}"
+    );
+}

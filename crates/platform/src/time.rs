@@ -16,7 +16,8 @@ pub trait Random: Send + Sync {
     fn fill(&self, buf: &mut [u8]);
 }
 
-/// The system clock (UTC offset 0 until a native card reads the time zone).
+/// The system clock. The UTC offset is the OS time zone where a native reader exists (macOS); the other systems report
+/// 0 (UTC) until their native card reads the time zone.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct SystemClock;
 
@@ -29,6 +30,18 @@ impl Clock for SystemClock {
     }
 
     fn utc_offset_minutes(&self) -> i32 {
-        0
+        local_utc_offset_minutes()
     }
+}
+
+/// macOS: the zone the user chose in System Settings, so a date-time file name shows local time.
+#[cfg(target_os = "macos")]
+fn local_utc_offset_minutes() -> i32 {
+    crate::native::macos::local_utc_offset_minutes()
+}
+
+/// Elsewhere no native reader exists yet: UTC.
+#[cfg(not(target_os = "macos"))]
+fn local_utc_offset_minutes() -> i32 {
+    0
 }

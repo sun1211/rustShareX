@@ -18,10 +18,13 @@ mod ocr;
 mod permissions;
 mod support;
 mod system_audio;
+mod time_zone;
 #[cfg(all(test, feature = "native-tests"))]
 mod tests;
 mod wallpaper;
 mod windows;
+
+pub use time_zone::local_utc_offset_minutes;
 
 /// The real macOS implementation of every trait of R5-02 and R5-03.
 #[derive(Clone, Copy, Debug, Default)]

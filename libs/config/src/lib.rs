@@ -9,6 +9,7 @@
 
 pub mod application;
 pub mod codec;
+pub mod deviations;
 pub mod error;
 // Generated tables keep the layout the generator writes; `cargo xtask gen-config --check` guards them.
 #[rustfmt::skip]

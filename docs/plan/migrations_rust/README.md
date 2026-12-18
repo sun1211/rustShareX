@@ -46,7 +46,7 @@ Decisions marked **owner** are proposals waiting for the owner (report §8); the
 | RD3 | Raster engine = `skia-safe` (same Skia as the original and `$TS`), unless spike RS2 shows `tiny-skia` meets parity and size budgets | owner, RS2 |
 | RD4 | No async runtime below the platform layer; blocking I/O pool; network stack chosen by RS7 | RS7 |
 | RD5 | Native code via the `windows` and `objc2-*` crates and `x11rb`/`ashpd`; **no helper processes** (the `$TS` Swift helper, PowerShell/C# helper and system-audio helper are replaced) | owner |
-| RD6 | **Behaviour target = `$TS` v1.1.0**, which is the original plus the labelled deviations X1–X16 (`docs/flow/README.md`). A `$TS` behaviour that differs from the original without an X-row is a `$TS` bug: follow the original and note it in the card's handoff | owner |
+| RD6 | **Behaviour target = `$TS` v1.1.0**, which is the original plus the labelled deviations X1–X17 (`docs/flow/README.md`). A `$TS` behaviour that differs from the original without an X-row is a `$TS` bug: follow the original and note it in the card's handoff | owner |
 | RD7 | **Rewrite in parallel, no mixed runtime.** `$TS` stays on `main` and keeps shipping fixes; the Rust app grows on `rust_migrate` and replaces it at cut-over (R9-18). No napi bridge, no Electron shell around Rust code | owner |
 | RD8 | `$TS` is the **oracle**: its unit cases, E2E scenarios, fixtures, recorded HTTP exchanges, FFmpeg argv and CanvasKit outputs are ported or exported and become the Rust tests' expected values (R0-08, R0-09) | — |
 | RD9 | Traceability unchanged: the same F/FS/S-IDs and settings keys, tagged `/// Covers: [ID]…` in Rust tests; ownership flows from `$TS` cards to Rust cards through each card's **Ports:** line (§5) | — |
