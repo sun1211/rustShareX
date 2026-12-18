@@ -76,6 +76,8 @@ sx-beautify = { path = "../../libs/beautify", version = "0.0.0" }
 sx-codecs = { path = "../../libs/codecs", version = "0.0.0" }
 sx-sharex-json = { path = "../../libs/sharex-json", version = "0.0.0" }
 sx-shell = { path = "../../crates/shell", version = "0.0.0" }
+# The UiWaker (card B1): how threads wake the UI without holding an egui context
+sx-ui-kit = { path = "../../crates/ui-kit", version = "0.0.0" }
 
 # The e2e app on macOS starts without activating itself (`EventLoopBuilderExtMacOS`, see `e2e::launch_without_activation`).
 # Same version and features as eframe pulls in, so the lockfile gains no new package.
@@ -93,7 +95,6 @@ sx-settings-model = { path = "../../libs/settings-model", version = "0.0.0" }
 sx-platform = { path = "../../crates/platform", version = "0.0.0", features = ["fake"] }
 # tests/editor_toolbar_persist.rs draws the real editor window in a kittest harness (the theme comes from ui-kit).
 egui_kittest = { version = "0.37", default-features = false }
-sx-ui-kit = { path = "../../crates/ui-kit", version = "0.0.0" }
 
 # E2E suites: one file each in tests/e2e/, run by `cargo xtask e2e` (plan R5-07c, App. D §4).
 [[test]]

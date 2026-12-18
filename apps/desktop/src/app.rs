@@ -54,6 +54,7 @@ use sx_shell::prompts::{
     MessageBoxButtons, MessageBoxIcon, MessageBoxRequest, PromptAnswer, PromptId, PromptKind,
 };
 use sx_shell::{QuitIntent, Shell, ViewportKind};
+use sx_ui_kit::waker::UiWaker;
 
 /// The OS double-click interval the tray waits for a second click (the original asks the OS; 500 ms is its default).
 const DOUBLE_CLICK_MS: u32 = 500;
@@ -1317,8 +1318,8 @@ impl DesktopApp {
     }
 
     /// Gives the app the region overlay: its windows draw while the hub holds a request, and the hub repaints `ctx` when one arrives.
-    pub fn set_overlay(&mut self, hub: Arc<sx_feature_capture::overlay::hub::OverlayHub>, ctx: Context) {
-        hub.set_wake(Arc::new(move || ctx.request_repaint()));
+    pub fn set_overlay(&mut self, hub: Arc<sx_feature_capture::overlay::hub::OverlayHub>, waker: &UiWaker) {
+        hub.set_wake(waker.as_fn());
         // The control protocol names the windows up front, so nothing is told here
         // Each overlay window tells its name when its content is first drawn: that is the overlay's first frame
         self.overlay = Some(OverlayWindows::new(
@@ -1894,12 +1895,12 @@ impl eframe::App for DesktopApp {
 }
 
 /// Makes the tray state: visible, tooltip and menu; its events wait in `picks` for the UI thread.
-pub fn prepare_tray(tray: &NativeTray, ctx: &Context, menu: Vec<TrayMenuItem>, picks: &TrayPicks) {
+pub fn prepare_tray(tray: &NativeTray, waker: &UiWaker, menu: Vec<TrayMenuItem>, picks: &TrayPicks) {
     // Setters on `NativeTray` only fail on an invalid menu; ours is fixed and valid
     let _ = tray.set_visible(true);
     let _ = tray.set_tooltip("ShareX");
     let _ = tray.set_menu(menu);
-    let (ctx, picks) = (ctx.clone(), picks.clone());
+    let (waker, picks) = (waker.clone(), picks.clone());
     let _ = tray.set_sink(Box::new(move |event| {
         // A chosen row or a click waits for the UI thread
         match event {
@@ -1910,7 +1911,7 @@ pub fn prepare_tray(tray: &NativeTray, ctx: &Context, menu: Vec<TrayMenuItem>, p
             TrayEvent::MiddleClick => picks.push(PICK_MIDDLE_CLICK.to_owned()),
         }
         // The window may be hidden: the repaint makes the next frame act on the intent
-        ctx.request_repaint();
+        waker.wake();
     }));
 }
 

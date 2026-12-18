@@ -45,6 +45,7 @@ use sx_kernel::scheduler::Clock;
 use sx_kernel::{CommandError, Dispatcher, Request};
 use sx_ui_kit::a11y;
 use sx_ui_kit::theme::{Accent, Mode, Theme};
+use sx_ui_kit::waker::UiWaker;
 use toasts::{ToastQueue, toast_for_error};
 pub use viewports::Viewports;
 use windows::{WindowCx, WindowRegistry};
@@ -90,7 +91,10 @@ pub struct Shell {
     quit: QuitIntent,
     frames: Arc<AtomicU64>,
     sender: InboxSender,
-    ctx: Context,
+    // How every other thread (and this shell) asks the UI for a frame; the context itself is not kept
+    waker: UiWaker,
+    // A new mode or accent waits here for the frame's own context, which applies it
+    theme_dirty: bool,
     clock: Arc<dyn Clock>,
     i18n: I18n,
     intents: Intents,
@@ -110,10 +114,9 @@ pub struct Shell {
 impl Shell {
     /// Attaches a runtime whose waker repaints `ctx`, and applies the theme.
     pub fn new(ctx: &Context, mut dispatcher: Dispatcher, clock: Arc<dyn Clock>) -> Result<Self, PoolError> {
-        // The waker is how a post from any thread becomes a frame
-        let waker_ctx = ctx.clone();
-        let waker: Arc<dyn Fn() + Send + Sync> = Arc::new(move || waker_ctx.request_repaint());
-        let runtime = Runtime::new(RuntimeConfig::default(), Arc::clone(&clock), Some(waker))?;
+        // The waker is how a post from any thread becomes a frame; the shell keeps it, not the context
+        let waker = UiWaker::from_context(ctx);
+        let runtime = Runtime::new(RuntimeConfig::default(), Arc::clone(&clock), Some(waker.as_fn()))?;
         let sender = runtime.sender();
         dispatcher.attach_runtime(runtime);
         // Theme, icons and fonts once, at start-up
@@ -139,7 +142,8 @@ impl Shell {
             quit: QuitIntent::default(),
             frames: Arc::new(AtomicU64::new(0)),
             sender,
-            ctx: ctx.clone(),
+            waker,
+            theme_dirty: false,
             clock,
             i18n,
             intents: Intents::default(),
@@ -163,8 +167,9 @@ impl Shell {
             return;
         }
         self.theme = Theme::new(mode, self.theme.accent);
-        self.theme.apply(&self.ctx);
-        self.ctx.request_repaint();
+        // The frame that draws next applies it with its own context
+        self.theme_dirty = true;
+        self.waker.wake();
     }
 
     /// Switches every window to the accent of `rgb` (`None` is the design's default accent); the mode stays, and the accent
@@ -179,8 +184,9 @@ impl Shell {
             return;
         }
         self.theme = Theme::new(self.theme.mode, accent);
-        self.theme.apply(&self.ctx);
-        self.ctx.request_repaint();
+        // The frame that draws next applies it with its own context
+        self.theme_dirty = true;
+        self.waker.wake();
     }
 
     /// The dispatcher (reads and direct dispatch on the UI thread).
@@ -222,7 +228,7 @@ impl Shell {
     /// Queues an intent for the next logic phase and wakes the loop.
     pub fn push_intent(&mut self, intent: Intent) {
         self.intents.push(intent);
-        self.ctx.request_repaint();
+        self.waker.wake();
     }
 
     /// Queues a prompt now; the answer is read with [`Shell::take_answer`].
@@ -230,7 +236,7 @@ impl Shell {
         let id = self.prompts.push(kind, None);
         // The dialog is open from here on, so this frame's draw already treats its window as shown, not parked
         self.sync_dialog();
-        self.ctx.request_repaint();
+        self.waker.wake();
         id
     }
 
@@ -239,7 +245,7 @@ impl Shell {
         let id = self.prompts.push_sized(kind, None, Some(size));
         // The dialog is open from here on, so this frame's draw already treats its window as shown, not parked
         self.sync_dialog();
-        self.ctx.request_repaint();
+        self.waker.wake();
         id
     }
 
@@ -336,8 +342,8 @@ impl Shell {
         }
     }
 
-    /// Applies one intent.
-    fn apply_intent(&mut self, intent: Intent) {
+    /// Applies one intent (the clipboard needs the frame's own context).
+    fn apply_intent(&mut self, intent: Intent, ctx: &Context) {
         // One arm per intent, each a single call
         match intent {
             Intent::Run(request) => self.run_request(request),
@@ -346,14 +352,14 @@ impl Shell {
             Intent::ShowPrompt { kind, force_on_yes } => drop(self.prompts.push(kind, force_on_yes)),
             Intent::AnswerPrompt(id, answer) => self.answer_prompt(id, answer),
             Intent::DismissToast(id) => drop(self.toasts.dismiss(id)),
-            Intent::CopyText(text) => self.copy_text(text),
+            Intent::CopyText(text) => self.copy_text(ctx, text),
             Intent::Restart => self.quit.request_restart(),
         }
     }
 
     /// Puts `text` on the clipboard and remembers it for tests.
-    fn copy_text(&mut self, text: String) {
-        self.ctx.copy_text(text.clone());
+    fn copy_text(&mut self, ctx: &Context, text: String) {
+        ctx.copy_text(text.clone());
         self.last_copied = Some(text);
     }
 
@@ -439,12 +445,14 @@ impl Shell {
     /// Runs the pre-draw part of a frame: inbox, shortcuts, intents, timers, repaint policy and quit.
     pub fn logic(&mut self, ctx: &Context) {
         self.frames.fetch_add(1, Ordering::SeqCst);
+        // A mode or accent chosen since the last frame reaches the style first
+        self.apply_pending_theme(ctx);
         // Everything other threads posted since the last frame
         self.dispatcher.pump(PUMP_BATCH);
         self.collect_shortcuts(ctx);
         // Apply what the last draw and the shortcuts asked for
         for intent in self.intents.drain() {
-            self.apply_intent(intent);
+            self.apply_intent(intent, ctx);
         }
         let now = self.clock.now();
         self.toasts.expire(now);
@@ -463,8 +471,24 @@ impl Shell {
         }
     }
 
+    /// Applies the mode or accent chosen since the last frame, once, with the context of the frame that draws.
+    fn apply_pending_theme(&mut self, ctx: &Context) {
+        // Only a real change restyles; an idle app stays idle
+        if std::mem::take(&mut self.theme_dirty) {
+            self.theme.apply(ctx);
+        }
+    }
+
+    /// The waker of this shell: how any thread asks the UI for a frame. Clones share one switch, so a host that takes the UI
+    /// down detaches them all with one call.
+    pub fn waker(&self) -> UiWaker {
+        self.waker.clone()
+    }
+
     /// Draws the open windows' content into the root `ui`.
     pub fn ui(&mut self, ui: &mut egui::Ui) {
+        // A choice made during this frame's logic (the tray, the settings) styles this frame's windows, as before
+        self.apply_pending_theme(ui.ctx());
         self.draw_main(ui);
         self.draw_areas(ui);
         self.draw_windows(ui.ctx());

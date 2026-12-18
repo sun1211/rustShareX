@@ -481,12 +481,14 @@ fn show(
         "ShareX",
         native,
         Box::new(move |cc| {
-            let ctx = cc.egui_ctx.clone();
+            let ctx = &cc.egui_ctx;
             #[cfg(feature = "e2e")]
             let clock = e2e::shell_clock();
             #[cfg(not(feature = "e2e"))]
             let clock: Arc<dyn sx_kernel::scheduler::Clock> = Arc::new(SystemClock::new());
-            let mut shell = Shell::new(&ctx, dispatcher, clock)?;
+            let mut shell = Shell::new(ctx, dispatcher, clock)?;
+            // Everything off the UI thread that must nudge the UI holds a clone of this waker, never the context
+            let waker = shell.waker();
             // A toast window's first drawn content is the toast's first frame
             shell.on_first_frame(Box::new(|kind| {
                 // Only the toast kinds are marked; the other windows have no mark
@@ -614,11 +616,9 @@ fn show(
             );
             video_host::install_video_windows(&mut shell, &app_log, video_host_slot.clone());
             // A recorder note off the UI thread wakes it
-            let waker_ctx = ctx.clone();
-            recorder.set_waker(Arc::new(move || waker_ctx.request_repaint()));
+            recorder.set_waker(waker.as_fn());
             // A picture queued off the UI thread (auto capture, scrolling capture) wakes it the same way
-            let waker_ctx = ctx.clone();
-            editor_uploads.set_waker(Arc::new(move || waker_ctx.request_repaint()));
+            editor_uploads.set_waker(waker.as_fn());
             app::install_settings_dialogs(
                 &mut shell,
                 &app_log,
@@ -641,35 +641,22 @@ fn show(
                 ));
             }
             // The capture threads queue window changes and messages for this UI thread
-            bridge.attach(&ctx);
+            bridge.attach(waker.clone());
             // A pin or viewer opened off the UI thread wakes it
-            let waker_ctx = ctx.clone();
-            pin.set_waker(Arc::new(move || waker_ctx.request_repaint()));
-            let waker_ctx = ctx.clone();
-            viewer.set_waker(Arc::new(move || waker_ctx.request_repaint()));
-            let waker_ctx = ctx.clone();
-            editor.set_waker(Arc::new(move || waker_ctx.request_repaint()));
-            let waker_ctx = ctx.clone();
-            ocr.hub().set_waker(Arc::new(move || waker_ctx.request_repaint()));
-            let waker_ctx = ctx.clone();
-            data_tools
-                .hub()
-                .set_waker(Arc::new(move || waker_ctx.request_repaint()));
-            let waker_ctx = ctx.clone();
-            image_tools
-                .hub()
-                .set_waker(Arc::new(move || waker_ctx.request_repaint()));
-            let waker_ctx = ctx.clone();
-            screen_tools
-                .hub()
-                .set_waker(Arc::new(move || waker_ctx.request_repaint()));
+            pin.set_waker(waker.as_fn());
+            viewer.set_waker(waker.as_fn());
+            editor.set_waker(waker.as_fn());
+            ocr.hub().set_waker(waker.as_fn());
+            data_tools.hub().set_waker(waker.as_fn());
+            image_tools.hub().set_waker(waker.as_fn());
+            screen_tools.hub().set_waker(waker.as_fn());
             bridge.set_visible(!silent);
             // The native path is warmed once at start, off the UI thread, only with the permission granted
             std::thread::spawn(move || warmup.warm_started());
             let picks = TrayPicks::default();
             // What the tray shows, kept current by the app and read by the e2e control channel
             let tray_observer = app::TrayObserver::default();
-            prepare_tray(&tray, &ctx, menu, &picks);
+            prepare_tray(&tray, &waker, menu, &picks);
             // A missing icon leaves the window as the only way in
             let host = match TrayHost::new(&tray, tray_icon_rgba(), 32, 32) {
                 Ok(host) => {
@@ -689,7 +676,7 @@ fn show(
             launches.push(launch_args);
             // A second launch queues its command line; whether it also shows this window is `$TS` `planSecondLaunch`
             let wake = show.clone();
-            let wake_ctx = ctx.clone();
+            let wake_waker = waker.clone();
             let forwarded = launches.clone();
             let _ = single.set_receiver(Box::new(move |args| {
                 perf::mark(perf::LAUNCH_RECEIVED);
@@ -705,7 +692,7 @@ fn show(
                     wake.request();
                 }
                 // The queue is read by a frame either way: the arguments run without the window
-                wake_ctx.request_repaint();
+                wake_waker.wake();
             }));
             // An uploader that needs an answer (email, YouTube, server trust, a custom uploader's select) asks through the dialog
             // window: the engine, read from the upload feature's slice, gets the host, and the pump below shows the questions
@@ -714,10 +701,7 @@ fn show(
                 .view()
                 .get::<sx_feature_upload::state::UploadEnv>()
                 .and_then(|env| env.0.services.clone());
-            let waker_ctx = ctx.clone();
-            let upload_dialogs = Arc::new(upload_host::UploadDialogs::new(Arc::new(move || {
-                waker_ctx.request_repaint();
-            })));
+            let upload_dialogs = Arc::new(upload_host::UploadDialogs::new(waker.as_fn()));
             // A build without the upload engine has no uploader to ask
             if let Some(engine) = &upload_engine {
                 engine.set_dialogs(upload_dialogs.clone());
@@ -743,7 +727,7 @@ fn show(
             e2e::register_scrolling(Arc::clone(&scrolling));
             #[cfg(feature = "e2e")]
             let hook = e2e::start(
-                &ctx,
+                ctx,
                 shell.quit_intent(),
                 &app_log,
                 e2e::TrayProbe {
@@ -796,11 +780,13 @@ fn show(
                     let _ = clipboard.write_text(text);
                 }));
             }
+            // The minimize hook asks the bridge for the window change; the bridge moves into the app next
+            let minimize_bridge = bridge.clone();
             app.set_capture(bridge, capabilities, targets);
             // The region overlay windows answer the capture flow waiting on the hub
-            app.set_overlay(overlay.clone(), cc.egui_ctx.clone());
+            app.set_overlay(overlay.clone(), &waker);
             // A minimized auto capture run hides the main window
-            app.add_frame_hook(auto_capture_host::minimize_hook(cc.egui_ctx.clone()));
+            app.add_frame_hook(auto_capture_host::minimize_hook(minimize_bridge));
             // The options of the auto capture and scrolling capture windows come back after a restart (F-AUTO-01, F-SCR-06)
             app.add_frame_hook(capture_options::auto_capture_hook());
             // The FFmpeg path of the settings reaches the recording feature (the device lists and the checks)

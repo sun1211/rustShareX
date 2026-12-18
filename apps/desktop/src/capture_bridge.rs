@@ -6,7 +6,7 @@
 
 use eframe::egui::{Context, ViewportCommand};
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use sx_contracts::flags::AfterCaptureTasks;
 use sx_contracts::message::Message as UiMessage;
@@ -19,6 +19,7 @@ use sx_platform::capture::{DisplayCaptureRequest, ScreenCapturer};
 use sx_platform::displays::Displays;
 use sx_platform::permissions::{PermissionInspector, PermissionKind, PermissionStatus};
 use sx_platform::windows::WindowInspector;
+use sx_ui_kit::waker::UiWaker;
 
 /// Pipeline hooks for the features that own no screen yet: every optional step reports itself unavailable.
 pub struct NoHooks;
@@ -32,9 +33,19 @@ struct Requests {
     show: AtomicBool,
     visible: AtomicBool,
     close_toast: AtomicBool,
+    /// The window state an auto-capture run asked for: `MINIMIZE_NONE`, `MINIMIZE_HIDE` or `MINIMIZE_SHOW`.
+    minimize: AtomicU8,
     messages: Mutex<Vec<Message>>,
-    ctx: Mutex<Option<Context>>,
+    /// How a capture thread wakes the UI (the context itself is not kept).
+    waker: Mutex<Option<UiWaker>>,
 }
+
+/// No window change is waiting.
+const MINIMIZE_NONE: u8 = 0;
+/// An auto-capture run hides the window while it goes.
+const MINIMIZE_HIDE: u8 = 1;
+/// The run is over: the window comes back (without taking the focus).
+const MINIMIZE_SHOW: u8 = 2;
 
 /// The shared queue between the capture threads and the UI thread.
 #[derive(Clone)]
@@ -48,9 +59,17 @@ impl CaptureBridge {
         Self(Arc::new(requests))
     }
 
-    /// Remembers the egui context so a capture thread can wake the UI.
-    pub fn attach(&self, ctx: &Context) {
-        *self.0.ctx.lock().unwrap_or_else(PoisonError::into_inner) = Some(ctx.clone());
+    /// Remembers the waker so a capture thread can wake the UI.
+    pub fn attach(&self, waker: UiWaker) {
+        *self.0.waker.lock().unwrap_or_else(PoisonError::into_inner) = Some(waker);
+    }
+
+    /// An auto-capture run hides the window (`minimized`) or gives it back; the next frame applies it.
+    pub fn set_minimized(&self, minimized: bool) {
+        // A run that hides the window asks for a hide; the end of the run asks for the window back
+        let request = if minimized { MINIMIZE_HIDE } else { MINIMIZE_SHOW };
+        self.0.minimize.store(request, Ordering::SeqCst);
+        self.wake();
     }
 
     /// Records that the user showed or hid the window by hand.
@@ -60,9 +79,15 @@ impl CaptureBridge {
 
     /// Wakes the UI so it applies what was queued.
     fn wake(&self) {
-        // Without a context (tests, headless) there is no frame to wake
-        if let Some(ctx) = self.0.ctx.lock().unwrap_or_else(PoisonError::into_inner).as_ref() {
-            ctx.request_repaint();
+        // Without a waker (tests, headless) there is no frame to wake
+        if let Some(waker) = self
+            .0
+            .waker
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+        {
+            waker.wake();
         }
     }
 
@@ -73,6 +98,13 @@ impl CaptureBridge {
 
     /// UI thread: applies the queued hide and show, and returns the messages to show.
     pub fn apply(&self, ctx: &Context) -> (Vec<Message>, bool) {
+        // The window change of an auto-capture run: a plain show or hide, no focus change
+        match self.0.minimize.swap(MINIMIZE_NONE, Ordering::SeqCst) {
+            MINIMIZE_HIDE => ctx.send_viewport_cmd(ViewportCommand::Visible(false)),
+            MINIMIZE_SHOW => ctx.send_viewport_cmd(ViewportCommand::Visible(true)),
+            // Nothing waits
+            _ => {}
+        }
         // A hide asked for and not yet applied
         if self.0.hide.swap(false, Ordering::SeqCst) {
             ctx.send_viewport_cmd(ViewportCommand::Visible(false));
