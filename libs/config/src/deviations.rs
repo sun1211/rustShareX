@@ -31,7 +31,11 @@ fn replace_factory_pattern(upload: &mut Value, key: &str, factory: &str) {
 /// date-time pattern; a pattern the user wrote is never touched.
 pub fn apply_name_patterns(task: &mut Value) {
     // A task settings value that is not an object (a workflow without its own settings) has no patterns
-    let Some(upload) = task.as_object_mut().and_then(|object| object.get_mut("UploadSettings")) else {
+    let Some(upload) = task
+        .as_object_mut()
+        .and_then(|object| object.get_mut("UploadSettings"))
+    else {
+        // Nothing to upgrade
         return;
     };
     // The two patterns are independent: one custom pattern does not keep the other one at its factory value

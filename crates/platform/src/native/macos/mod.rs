@@ -18,9 +18,9 @@ mod ocr;
 mod permissions;
 mod support;
 mod system_audio;
-mod time_zone;
 #[cfg(all(test, feature = "native-tests"))]
 mod tests;
+mod time_zone;
 mod wallpaper;
 mod windows;
 

@@ -27,12 +27,8 @@ fn default_patterns(r: &Rig) -> (Value, Value) {
 /// A rig whose main file is `document`.
 fn rig_with_app(document: &Value) -> Rig {
     Rig::with(Options::default(), |p| {
-        p.fs.write_atomic(
-            std::path::Path::new(APP),
-            document.to_string().as_bytes(),
-            false,
-        )
-        .unwrap();
+        p.fs.write_atomic(std::path::Path::new(APP), document.to_string().as_bytes(), false)
+            .unwrap();
     })
 }
 
@@ -106,7 +102,8 @@ fn workflow_task_settings_follow_the_same_rule() {
     );
     r.load();
     let plain = serde_json::to_value(r.docs().hotkeys.to_plain()).unwrap();
-    let pattern = |index: usize, key: &str| plain["Hotkeys"][index]["TaskSettings"]["UploadSettings"][key].clone();
+    let pattern =
+        |index: usize, key: &str| plain["Hotkeys"][index]["TaskSettings"]["UploadSettings"][key].clone();
     // The factory workflow is upgraded, the custom one keeps its own plain pattern but its factory window pattern changes
     assert_eq!(pattern(0, "NameFormatPattern"), json!(DATE_TIME));
     assert_eq!(pattern(0, "NameFormatPatternActiveWindow"), json!(DATE_TIME));
