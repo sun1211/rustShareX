@@ -13,9 +13,10 @@ pub struct Content {
 }
 
 impl Content {
-    /// Installs the app's font set on `ctx`: the embedded faces and the system font mapped as in card L6.
+    /// Installs the app's font set on `ctx`: the embedded faces and the system font read onto the heap (as when B0 was
+    /// measured, before card L6 mapped it).
     pub fn new(ctx: &egui::Context) -> Self {
-        ctx.set_fonts(sx_ui_kit::fonts::definitions_for_app());
+        ctx.set_fonts(sx_ui_kit::fonts::definitions_for_app(&sx_platform::fs::ReadingFileMapper));
         Content { texture: None }
     }
 

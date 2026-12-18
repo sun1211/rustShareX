@@ -1,7 +1,7 @@
 //! Contract suites for `FileSystem` and `FileWatcher`.
 
 use crate::error::PlatformError;
-use crate::fs::{FileSystem, FileWatcher, WatchEvent, WatchKind, WatchSpec};
+use crate::fs::{FileMapper, FileSystem, FileWatcher, WatchEvent, WatchKind, WatchSpec};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -122,4 +122,39 @@ pub fn file_watcher_recursive(watcher: &dyn FileWatcher, folder: &Path, touch: &
     assert_eq!(deep_events.len(), 1, "{deep_events:?}");
     assert_eq!(deep_events[0].path, folder.join("sub").join("shot1.png"));
     assert!(flat.lock().unwrap().is_empty(), "a flat watch ignores subfolders");
+}
+
+/// A mapped file has the bytes of the file (`full` holds `expected`), an empty file maps to no bytes, a missing file is
+/// `NotFound`, and two maps of one file agree and outlive each other.
+pub fn a_mapped_file_equals_a_read_file(
+    mapper: &dyn FileMapper,
+    full: &Path,
+    expected: &[u8],
+    empty: &Path,
+    missing: &Path,
+) {
+    // The mapped bytes equal what a read gives
+    let first = mapper.map(full).unwrap();
+    let first_bytes: &[u8] = (*first).as_ref();
+    assert_eq!(first_bytes.len(), expected.len(), "mapped length");
+    assert!(first_bytes == expected, "mapped bytes differ from the file");
+    // A second map is its own handle: dropping the first leaves it readable
+    let second = mapper.map(full).unwrap();
+    drop(first);
+    let second_bytes: &[u8] = (*second).as_ref();
+    assert!(
+        second_bytes == expected,
+        "the second map changed after the first was dropped"
+    );
+    // An empty file has no pages to map, yet it is not an error
+    let none = mapper.map(empty).unwrap();
+    assert!(
+        <_ as AsRef<[u8]>>::as_ref(&*none).is_empty(),
+        "an empty file maps to no bytes"
+    );
+    // A missing file says so
+    assert!(
+        matches!(mapper.map(missing), Err(PlatformError::NotFound(_))),
+        "a missing file is NotFound"
+    );
 }

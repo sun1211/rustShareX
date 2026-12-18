@@ -43,6 +43,7 @@ use sx_kernel::jobs::PoolError;
 use sx_kernel::runtime::{Runtime, RuntimeConfig};
 use sx_kernel::scheduler::Clock;
 use sx_kernel::{CommandError, Dispatcher, Request};
+use sx_platform::fs::{FileMapper, ReadingFileMapper};
 use sx_ui_kit::a11y;
 use sx_ui_kit::theme::{Accent, Mode, Theme};
 use sx_ui_kit::waker::UiWaker;
@@ -112,8 +113,19 @@ pub struct Shell {
 }
 
 impl Shell {
-    /// Attaches a runtime whose waker repaints `ctx`, and applies the theme.
-    pub fn new(ctx: &Context, mut dispatcher: Dispatcher, clock: Arc<dyn Clock>) -> Result<Self, PoolError> {
+    /// [`Shell::with_file_mapper`] with a mapper that reads the system font onto the heap: the shell of tests and tools.
+    /// The app passes the native mapper.
+    pub fn new(ctx: &Context, dispatcher: Dispatcher, clock: Arc<dyn Clock>) -> Result<Self, PoolError> {
+        Self::with_file_mapper(ctx, dispatcher, clock, &ReadingFileMapper)
+    }
+
+    /// Attaches a runtime whose waker repaints `ctx`, and applies the theme; `mapper` supplies the system UI font.
+    pub fn with_file_mapper(
+        ctx: &Context,
+        mut dispatcher: Dispatcher,
+        clock: Arc<dyn Clock>,
+        mapper: &dyn FileMapper,
+    ) -> Result<Self, PoolError> {
         // The waker is how a post from any thread becomes a frame; the shell keeps it, not the context
         let waker = UiWaker::from_context(ctx);
         let runtime = Runtime::new(RuntimeConfig::default(), Arc::clone(&clock), Some(waker.as_fn()))?;
@@ -121,7 +133,7 @@ impl Shell {
         dispatcher.attach_runtime(runtime);
         // Theme, icons and fonts once, at start-up
         // Fonts first: `Theme::apply` installs the bundled faces when none were installed
-        sx_ui_kit::fonts::install_for_app(ctx);
+        sx_ui_kit::fonts::install_for_app(ctx, mapper);
         let theme = Theme::new(Mode::Dark, Accent::default_accent());
         theme.apply(ctx);
         sx_ui_kit::icons::install(ctx);

@@ -16,9 +16,10 @@ use super::sound::NativeSoundPlayer;
 use super::watcher::NativeFileWatcher;
 use crate::contract;
 use crate::error::PlatformError;
-use crate::fs::{FileSystem, FileWatcher, Paths};
+use crate::fs::{FileSystem, FileWatcher, Paths, ReadingFileMapper};
 use crate::history_db::{HistoryDb, HistoryFilter, HistoryItem, HistoryRecord};
 use crate::launcher::Launcher;
+use crate::native::memory::map::NativeFileMapper;
 use crate::process::{OutputLine, OutputStream, ProcessRunner, SpawnRequest};
 use crate::single_instance::{InstanceRole, SingleInstance};
 use std::path::{Path, PathBuf};
@@ -69,6 +70,35 @@ fn recorder() -> (Arc<Mutex<Vec<Argv>>>, Arc<super::launcher::OpenerRun>) {
 fn file_system_contract_on_real_files() {
     let dir = Scratch::new();
     contract::file_system(&NativeFileSystem, dir.path());
+}
+
+/// The files the mapper contract needs: a file that spans several pages and does not end on a page boundary, an empty
+/// file, and a path that does not exist. Returns (full, bytes, empty, missing).
+fn mapper_fixture(dir: &Path) -> (PathBuf, Vec<u8>, PathBuf, PathBuf) {
+    // 70,001 bytes: 17 pages of 4 KiB and one byte; the pattern differs from page to page
+    let bytes: Vec<u8> = (0..70_001_u32)
+        .map(|i| u8::try_from(i.wrapping_mul(31) % 251).unwrap())
+        .collect();
+    let (full, empty) = (dir.join("full.bin"), dir.join("empty.bin"));
+    std::fs::write(&full, &bytes).unwrap();
+    std::fs::write(&empty, []).unwrap();
+    (full, bytes, empty, dir.join("missing.bin"))
+}
+
+/// Covers: [F-FILE-MAP-CONTRACT] the reading mapper (the reference of the mapping one).
+#[test]
+fn a_mapped_file_equals_a_read_file_by_reading() {
+    let dir = Scratch::new();
+    let (full, bytes, empty, missing) = mapper_fixture(dir.path());
+    contract::a_mapped_file_equals_a_read_file(&ReadingFileMapper, &full, &bytes, &empty, &missing);
+}
+
+/// Covers: [F-FILE-MAP-CONTRACT] the native mapper gives the same bytes as a read.
+#[test]
+fn a_mapped_file_equals_a_read_file_by_mapping() {
+    let dir = Scratch::new();
+    let (full, bytes, empty, missing) = mapper_fixture(dir.path());
+    contract::a_mapped_file_equals_a_read_file(&NativeFileMapper, &full, &bytes, &empty, &missing);
 }
 
 /// A failed atomic write leaves the old file untouched and no temp sibling behind.

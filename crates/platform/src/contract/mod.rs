@@ -22,7 +22,7 @@ pub use capture::{
 };
 pub use data::{clipboard, history_db, http_client, secure_store};
 pub use engines::{ml_runtime, ocr_engine};
-pub use files::{file_system, file_watcher, file_watcher_recursive};
+pub use files::{a_mapped_file_equals_a_read_file, file_system, file_watcher, file_watcher_recursive};
 pub use input::{global_hotkeys, input_hooks};
 pub use media::{media_devices, system_audio};
 pub use net::{Connect, remote_connect, remote_session, smtp_client};

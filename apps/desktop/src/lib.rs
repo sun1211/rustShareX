@@ -58,6 +58,7 @@ use std::sync::Arc;
 use sx_kernel::scheduler::SystemClock;
 use sx_platform::fs::Paths;
 use sx_platform::native::desktop::tray::TrayHost;
+use sx_platform::native::memory::map::NativeFileMapper;
 use sx_platform::native::shell::paths::NativePaths;
 use sx_platform::single_instance::InstanceRole;
 use sx_shell::Shell;
@@ -486,7 +487,8 @@ fn show(
             let clock = e2e::shell_clock();
             #[cfg(not(feature = "e2e"))]
             let clock: Arc<dyn sx_kernel::scheduler::Clock> = Arc::new(SystemClock::new());
-            let mut shell = Shell::new(ctx, dispatcher, clock)?;
+            // The system font is mapped, not read onto the heap (plan v6 card L6)
+            let mut shell = Shell::with_file_mapper(ctx, dispatcher, clock, &NativeFileMapper)?;
             // Everything off the UI thread that must nudge the UI holds a clone of this waker, never the context
             let waker = shell.waker();
             // A toast window's first drawn content is the toast's first frame

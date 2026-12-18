@@ -7884,6 +7884,7 @@ dependencies = [
  "keyring",
  "lettre",
  "libunftp",
+ "memmap2",
  "muda",
  "notify",
  "objc2 0.6.5",
@@ -7969,6 +7970,7 @@ dependencies = [
  "serde_json",
  "sx-contracts",
  "sx-kernel",
+ "sx-platform",
  "sx-ui-kit",
  "thiserror 2.0.21",
 ]
@@ -8051,6 +8053,7 @@ dependencies = [
  "egui_extras",
  "egui_kittest",
  "image",
+ "sx-platform",
 ]
 
 [[package]]

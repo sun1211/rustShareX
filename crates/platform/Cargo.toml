@@ -12,9 +12,12 @@ fake = ["dep:png"]
 # need a permission say so when it is missing).
 native-tests = ["fake", "native-shell", "native-desktop"]
 # R5-01: files, paths, watcher, processes, launcher, sound, single instance, policies, dialogs, SQLite history.
-native-shell = ["dep:rusqlite", "dep:notify", "dep:interprocess", "dep:fs4", "dep:rfd", "dep:rustix", "dep:png"]
+native-shell = ["dep:rusqlite", "dep:notify", "dep:interprocess", "dep:fs4", "dep:rfd", "dep:rustix", "dep:png", "file-map"]
 # R5-04: global hotkeys, tray and menus, secure store (the Keychain, Credential Manager, Secret Service).
 native-desktop = ["dep:global-hotkey", "dep:tray-icon", "dep:muda", "dep:keyring"]
+# Plan v6 card L6: `NativeFileMapper`, a read-only memory map of a file (the system font), so its clean pages are not
+# part of the footprint.
+file-map = ["dep:memmap2"]
 # Plan v6 card P3: a global allocator that logs every allocation of 1 MiB or more; a diagnostic build only.
 alloc-trace = []
 # R7-01: the e2e build reads SHAREX_E2E_UPLOAD_SERVER and sends provider hosts to the mock host (never in a normal build).
@@ -25,6 +28,8 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 png = { workspace = true, optional = true }
+# Plan v6 card L6 (docs/dependencies.md), behind `file-map`.
+memmap2 = { version = "0.9", optional = true }
 # R5-01 / R5-04 native crates (docs/dependencies.md), behind `native-shell` and `native-desktop`.
 rusqlite = { version = "0.43", features = ["bundled"], optional = true }
 notify = { version = "9", optional = true }
