@@ -1,0 +1,144 @@
+# E-07 start-silent, 10 alternating pairs, A = 48df4d2a (before the UiWaker), B = 4bbc4dd8; empty HOME on both sides; 2026-12-18 23:19 to 23:28
+
+## A-1
+xtask resource: start-silent on /Users/tam/sharex-v6-target/bins/p-e05 (1 run(s))
+[start-silent] run 1: mark `tray_ready` after 256 ms, cpu to +5 s 350 ms
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e07-start-silent/A-1/start-silent.json
+
+## B-1
+xtask resource: start-silent on /Users/tam/sharex-v6-target/bins/p-e07 (1 run(s))
+[start-silent] run 1: mark `tray_ready` after 285 ms, cpu to +5 s 350 ms
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e07-start-silent/B-1/start-silent.json
+
+## A-2
+xtask resource: start-silent on /Users/tam/sharex-v6-target/bins/p-e05 (1 run(s))
+[start-silent] run 1: mark `tray_ready` after 287 ms, cpu to +5 s 350 ms
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e07-start-silent/A-2/start-silent.json
+
+## B-2
+xtask resource: start-silent on /Users/tam/sharex-v6-target/bins/p-e07 (1 run(s))
+[start-silent] run 1: mark `tray_ready` after 264 ms, cpu to +5 s 360 ms
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e07-start-silent/B-2/start-silent.json
+
+## A-3
+xtask resource: start-silent on /Users/tam/sharex-v6-target/bins/p-e05 (1 run(s))
+[start-silent] run 1: mark `tray_ready` after 282 ms, cpu to +5 s 370 ms
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e07-start-silent/A-3/start-silent.json
+
+## B-3
+xtask resource: start-silent on /Users/tam/sharex-v6-target/bins/p-e07 (1 run(s))
+[start-silent] run 1: mark `tray_ready` after 287 ms, cpu to +5 s 380 ms
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e07-start-silent/B-3/start-silent.json
+
+## A-4
+xtask resource: start-silent on /Users/tam/sharex-v6-target/bins/p-e05 (1 run(s))
+[start-silent] run 1: mark `tray_ready` after 285 ms, cpu to +5 s 390 ms
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e07-start-silent/A-4/start-silent.json
+
+## B-4
+xtask resource: start-silent on /Users/tam/sharex-v6-target/bins/p-e07 (1 run(s))
+[start-silent] run 1: mark `tray_ready` after 254 ms, cpu to +5 s 380 ms
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e07-start-silent/B-4/start-silent.json
+
+## A-5
+xtask resource: start-silent on /Users/tam/sharex-v6-target/bins/p-e05 (1 run(s))
+[start-silent] run 1: mark `tray_ready` after 262 ms, cpu to +5 s 380 ms
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e07-start-silent/A-5/start-silent.json
+
+## B-5
+xtask resource: start-silent on /Users/tam/sharex-v6-target/bins/p-e07 (1 run(s))
+[start-silent] run 1: mark `tray_ready` after 333 ms, cpu to +5 s 370 ms
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e07-start-silent/B-5/start-silent.json
+
+## A-6
+xtask resource: start-silent on /Users/tam/sharex-v6-target/bins/p-e05 (1 run(s))
+[start-silent] run 1: mark `tray_ready` after 305 ms, cpu to +5 s 390 ms
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e07-start-silent/A-6/start-silent.json
+
+## B-6
+xtask resource: start-silent on /Users/tam/sharex-v6-target/bins/p-e07 (1 run(s))
+[start-silent] run 1: mark `tray_ready` after 263 ms, cpu to +5 s 390 ms
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e07-start-silent/B-6/start-silent.json
+
+## A-7
+xtask resource: start-silent on /Users/tam/sharex-v6-target/bins/p-e05 (1 run(s))
+[start-silent] run 1: mark `tray_ready` after 259 ms, cpu to +5 s 340 ms
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e07-start-silent/A-7/start-silent.json
+
+## B-7
+xtask resource: start-silent on /Users/tam/sharex-v6-target/bins/p-e07 (1 run(s))
+[start-silent] run 1: mark `tray_ready` after 299 ms, cpu to +5 s 370 ms
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e07-start-silent/B-7/start-silent.json
+
+## A-8
+xtask resource: start-silent on /Users/tam/sharex-v6-target/bins/p-e05 (1 run(s))
+[start-silent] run 1: mark `tray_ready` after 299 ms, cpu to +5 s 350 ms
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e07-start-silent/A-8/start-silent.json
+
+## B-8
+xtask resource: start-silent on /Users/tam/sharex-v6-target/bins/p-e07 (1 run(s))
+[start-silent] run 1: mark `tray_ready` after 283 ms, cpu to +5 s 360 ms
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e07-start-silent/B-8/start-silent.json
+
+## A-9
+xtask resource: start-silent on /Users/tam/sharex-v6-target/bins/p-e05 (1 run(s))
+[start-silent] run 1: mark `tray_ready` after 318 ms, cpu to +5 s 360 ms
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e07-start-silent/A-9/start-silent.json
+
+## B-9
+xtask resource: start-silent on /Users/tam/sharex-v6-target/bins/p-e07 (1 run(s))
+[start-silent] run 1: mark `tray_ready` after 293 ms, cpu to +5 s 330 ms
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e07-start-silent/B-9/start-silent.json
+
+## A-10
+xtask resource: start-silent on /Users/tam/sharex-v6-target/bins/p-e05 (1 run(s))
+[start-silent] run 1: mark `tray_ready` after 257 ms, cpu to +5 s 330 ms
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e07-start-silent/A-10/start-silent.json
+
+## B-10
+xtask resource: start-silent on /Users/tam/sharex-v6-target/bins/p-e07 (1 run(s))
+[start-silent] run 1: mark `tray_ready` after 264 ms, cpu to +5 s 330 ms
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e07-start-silent/B-10/start-silent.json
+
+## progress
+23:19:50 round 1 side A bin /Users/tam/sharex-v6-target/bins/p-e05 load 72.55 41.04 21.34
+23:19:59 round 1 side A exit=0
+23:19:59 round 1 side B bin /Users/tam/sharex-v6-target/bins/p-e07 load 63.17 40.07 21.22
+23:20:07 round 1 side B exit=0
+23:20:07 round 2 side A bin /Users/tam/sharex-v6-target/bins/p-e05 load 58.67 39.52 21.14
+23:20:15 round 2 side A exit=0
+23:22:36 round 2 side B bin /Users/tam/sharex-v6-target/bins/p-e07 load 8.79 25.57 18.39
+23:22:44 round 2 side B exit=0
+23:22:44 round 3 side A bin /Users/tam/sharex-v6-target/bins/p-e05 load 8.04 24.86 18.22
+23:22:52 round 3 side A exit=0
+23:22:53 round 3 side B bin /Users/tam/sharex-v6-target/bins/p-e07 load 7.11 24.11 18.03
+23:23:01 round 3 side B exit=0
+23:23:01 round 4 side A bin /Users/tam/sharex-v6-target/bins/p-e05 load 6.62 23.72 17.93
+23:23:09 round 4 side A exit=0
+23:23:09 round 4 side B bin /Users/tam/sharex-v6-target/bins/p-e07 load 9.14 23.72 18.00
+23:23:17 round 4 side B exit=0
+23:25:28 round 5 side A bin /Users/tam/sharex-v6-target/bins/p-e05 load 3.90 16.18 15.81
+23:25:36 round 5 side A exit=0
+23:25:36 round 5 side B bin /Users/tam/sharex-v6-target/bins/p-e07 load 3.75 15.94 15.73
+23:25:44 round 5 side B exit=0
+23:25:44 round 6 side A bin /Users/tam/sharex-v6-target/bins/p-e05 load 3.65 15.52 15.58
+23:25:53 round 6 side A exit=0
+23:26:23 round 6 side B bin /Users/tam/sharex-v6-target/bins/p-e07 load 3.07 14.05 15.05
+23:26:31 round 6 side B exit=0
+23:27:31 round 7 side A bin /Users/tam/sharex-v6-target/bins/p-e05 load 2.72 11.66 14.06
+23:27:40 round 7 side A exit=0
+23:27:40 round 7 side B bin /Users/tam/sharex-v6-target/bins/p-e07 load 2.93 11.41 13.95
+23:27:48 round 7 side B exit=0
+23:27:48 round 8 side A bin /Users/tam/sharex-v6-target/bins/p-e05 load 3.32 11.22 13.85
+23:27:56 round 8 side A exit=0
+23:27:56 round 8 side B bin /Users/tam/sharex-v6-target/bins/p-e07 load 3.14 11.05 13.77
+23:28:05 round 8 side B exit=0
+23:28:05 round 9 side A bin /Users/tam/sharex-v6-target/bins/p-e05 load 3.04 10.76 13.64
+23:28:13 round 9 side A exit=0
+23:28:13 round 9 side B bin /Users/tam/sharex-v6-target/bins/p-e07 load 2.95 10.62 13.57
+23:28:21 round 9 side B exit=0
+23:28:21 round 10 side A bin /Users/tam/sharex-v6-target/bins/p-e05 load 2.95 10.37 13.45
+23:28:30 round 10 side A exit=0
+23:28:30 round 10 side B bin /Users/tam/sharex-v6-target/bins/p-e07 load 2.80 10.09 13.31
+23:28:38 round 10 side B exit=0
+ALL DONE
