@@ -1,0 +1,8 @@
+xtask resource: soak-35 on /Users/tam/sharex-v6-target/bins/p-base-e2e (3 run(s))
+[soak-35] run 1: S0 49.0 MB
+[soak-35] run 1: S0' 190.0 MB (+141.0 MB)
+[soak-35] run 2: S0 56.0 MB
+[soak-35] run 2: S0' 363.0 MB (+307.0 MB)
+[soak-35] run 3: S0 50.0 MB
+[soak-35] run 3: S0' 276.0 MB (+226.0 MB)
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e09/pass1/soak-35/soak-35.json

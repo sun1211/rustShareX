@@ -1,0 +1,62 @@
+xtask resource: idle-matrix on /Users/tam/sharex-v6-target/signed/sharex-desktop (3 run(s))
+[idle-matrix] set `-silent`, run 1 of 3
+[idle-matrix -silent] pid 38111, arguments ["-silent"]
+[idle-matrix -silent] +100s: footprint 72.0 MB, Malloc Large 31.0 MB, rss 151.8 MB, cpu 450 ms, threads 20, fds 44
+[idle-matrix -silent] window 60.9 s: cpu 110 ms (0.1806 %), top cpu 0.1 %, wake-ups 8 in 60 s (0.13/s, 178 since the start), power 0.1
+[idle-matrix -silent] +end: footprint 72.0 MB, Malloc Large 31.0 MB, rss 151.8 MB, cpu 560 ms, threads 19, fds 44
+[idle-matrix] set `-silent`, run 2 of 3
+[idle-matrix -silent] pid 53724, arguments ["-silent"]
+[idle-matrix -silent] +100s: footprint 48.0 MB, Malloc Large 7.5 MB, rss 127.6 MB, cpu 440 ms, threads 20, fds 44
+[idle-matrix -silent] window 61.0 s: cpu 40 ms (0.0656 %), top cpu 0 %, wake-ups 100 in 60 s (1.67/s, 161 since the start), power 0.1
+[idle-matrix -silent] +end: footprint 48.0 MB, Malloc Large 7.5 MB, rss 125.9 MB, cpu 480 ms, threads 20, fds 44
+[idle-matrix] set `-silent`, run 3 of 3
+[idle-matrix -silent] pid 60969, arguments ["-silent"]
+[idle-matrix -silent] +100s: footprint 65.0 MB, Malloc Large 23.0 MB, rss 144.3 MB, cpu 460 ms, threads 19, fds 44
+[idle-matrix -silent] window 60.8 s: cpu 30 ms (0.0493 %), top cpu 0 %, wake-ups 15 in 60 s (0.25/s, 114 since the start), power 0
+[idle-matrix -silent] +end: footprint 65.0 MB, Malloc Large 23.0 MB, rss 144.3 MB, cpu 490 ms, threads 19, fds 44
+[idle-matrix] set `-silent -NSAppSleepDisabled YES`, run 1 of 3
+[idle-matrix -silent -NSAppSleepDisabled YES] pid 46721, arguments ["-silent", "-NSAppSleepDisabled", "YES"]
+[idle-matrix -silent -NSAppSleepDisabled YES] +100s: footprint 49.0 MB, Malloc Large 7.5 MB, rss 128.0 MB, cpu 410 ms, threads 19, fds 44
+[idle-matrix -silent -NSAppSleepDisabled YES] window 60.9 s: cpu 60 ms (0.0986 %), top cpu 0 %, wake-ups 82 in 60 s (1.37/s, 99 since the start), power 0.1
+[idle-matrix -silent -NSAppSleepDisabled YES] +end: footprint 48.0 MB, Malloc Large 7.5 MB, rss 126.9 MB, cpu 470 ms, threads 19, fds 44
+[idle-matrix] set `-silent -NSAppSleepDisabled YES`, run 2 of 3
+[idle-matrix -silent -NSAppSleepDisabled YES] pid 53953, arguments ["-silent", "-NSAppSleepDisabled", "YES"]
+[idle-matrix -silent -NSAppSleepDisabled YES] +100s: footprint 65.0 MB, Malloc Large 23.0 MB, rss 143.8 MB, cpu 470 ms, threads 20, fds 44
+[idle-matrix -silent -NSAppSleepDisabled YES] window 60.8 s: cpu 50 ms (0.0822 %), top cpu 0 %, wake-ups 185 in 60 s (3.08/s, 300 since the start), power 0.2
+[idle-matrix -silent -NSAppSleepDisabled YES] +end: footprint 49.0 MB, Malloc Large 7.5 MB, rss 127.9 MB, cpu 520 ms, threads 20, fds 44
+[idle-matrix] set `-silent -NSAppSleepDisabled YES`, run 3 of 3
+[idle-matrix -silent -NSAppSleepDisabled YES] pid 58160, arguments ["-silent", "-NSAppSleepDisabled", "YES"]
+[idle-matrix -silent -NSAppSleepDisabled YES] +100s: footprint 65.0 MB, Malloc Large 23.0 MB, rss 144.3 MB, cpu 470 ms, threads 19, fds 44
+[idle-matrix -silent -NSAppSleepDisabled YES] window 60.9 s: cpu 70 ms (0.1150 %), top cpu 0.1 %, wake-ups 95 in 60 s (1.58/s, 230 since the start), power 0.1
+[idle-matrix -silent -NSAppSleepDisabled YES] +end: footprint 65.0 MB, Malloc Large 23.0 MB, rss 144.3 MB, cpu 540 ms, threads 19, fds 44
+[idle-matrix] set `-silent -multi`, run 1 of 3
+[idle-matrix -silent -multi] pid 60927, arguments ["-silent", "-multi"]
+[idle-matrix -silent -multi] +100s: footprint 74.0 MB, Malloc Large 31.0 MB, rss 151.8 MB, cpu 340 ms, threads 18, fds 43
+[idle-matrix -silent -multi] window 60.8 s: cpu 0 ms (0.0000 %), top cpu 0 %, wake-ups 3 in 60 s (0.05/s, 7 since the start), power 0
+[idle-matrix -silent -multi] +end: footprint 74.0 MB, Malloc Large 31.0 MB, rss 151.8 MB, cpu 340 ms, threads 18, fds 43
+[idle-matrix] set `-silent -multi`, run 2 of 3
+[idle-matrix -silent -multi] pid 63813, arguments ["-silent", "-multi"]
+[idle-matrix -silent -multi] +100s: footprint 57.0 MB, Malloc Large 15.0 MB, rss 135.0 MB, cpu 350 ms, threads 18, fds 43
+[idle-matrix -silent -multi] window 60.9 s: cpu 0 ms (0.0000 %), top cpu 0 %, wake-ups 0 in 60 s (0.00/s, 3 since the start), power 0
+[idle-matrix -silent -multi] +end: footprint 57.0 MB, Malloc Large 15.0 MB, rss 134.9 MB, cpu 350 ms, threads 18, fds 43
+[idle-matrix] set `-silent -multi`, run 3 of 3
+[idle-matrix -silent -multi] pid 66577, arguments ["-silent", "-multi"]
+[idle-matrix -silent -multi] +100s: footprint 49.0 MB, Malloc Large 7.5 MB, rss 126.7 MB, cpu 370 ms, threads 18, fds 43
+[idle-matrix -silent -multi] window 60.8 s: cpu 0 ms (0.0000 %), top cpu 0 %, wake-ups 2 in 60 s (0.03/s, 3 since the start), power 0
+[idle-matrix -silent -multi] +end: footprint 49.0 MB, Malloc Large 7.5 MB, rss 126.7 MB, cpu 370 ms, threads 18, fds 43
+[idle-matrix] set `-silent -multi -NSAppSleepDisabled YES`, run 1 of 3
+[idle-matrix -silent -multi -NSAppSleepDisabled YES] pid 70306, arguments ["-silent", "-multi", "-NSAppSleepDisabled", "YES"]
+[idle-matrix -silent -multi -NSAppSleepDisabled YES] +100s: footprint 65.0 MB, Malloc Large 23.0 MB, rss 143.8 MB, cpu 340 ms, threads 18, fds 43
+[idle-matrix -silent -multi -NSAppSleepDisabled YES] window 60.8 s: cpu 0 ms (0.0000 %), top cpu 0 %, wake-ups 1 in 60 s (0.02/s, 5 since the start), power 0
+[idle-matrix -silent -multi -NSAppSleepDisabled YES] +end: footprint 49.0 MB, Malloc Large 7.5 MB, rss 126.6 MB, cpu 340 ms, threads 18, fds 43
+[idle-matrix] set `-silent -multi -NSAppSleepDisabled YES`, run 2 of 3
+[idle-matrix -silent -multi -NSAppSleepDisabled YES] pid 73265, arguments ["-silent", "-multi", "-NSAppSleepDisabled", "YES"]
+[idle-matrix -silent -multi -NSAppSleepDisabled YES] +100s: footprint 49.0 MB, Malloc Large 7.5 MB, rss 127.1 MB, cpu 360 ms, threads 19, fds 43
+[idle-matrix -silent -multi -NSAppSleepDisabled YES] window 60.9 s: cpu 20 ms (0.0328 %), top cpu 0 %, wake-ups 0 in 60 s (0.00/s, 2 since the start), power 0
+[idle-matrix -silent -multi -NSAppSleepDisabled YES] +end: footprint 49.0 MB, Malloc Large 7.5 MB, rss 127.1 MB, cpu 380 ms, threads 18, fds 43
+[idle-matrix] set `-silent -multi -NSAppSleepDisabled YES`, run 3 of 3
+[idle-matrix -silent -multi -NSAppSleepDisabled YES] pid 79114, arguments ["-silent", "-multi", "-NSAppSleepDisabled", "YES"]
+[idle-matrix -silent -multi -NSAppSleepDisabled YES] +100s: footprint 65.0 MB, Malloc Large 23.0 MB, rss 104.4 MB, cpu 340 ms, threads 19, fds 43
+[idle-matrix -silent -multi -NSAppSleepDisabled YES] window 60.9 s: cpu 100 ms (0.1643 %), top cpu 0.1 %, wake-ups 0 in 60 s (0.00/s, 1 since the start), power 0.1
+[idle-matrix -silent -multi -NSAppSleepDisabled YES] +end: footprint 52.0 MB, Malloc Large 7.5 MB, rss 107.1 MB, cpu 440 ms, threads 24, fds 43
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e09/pass1/idle-matrix/idle-matrix.json

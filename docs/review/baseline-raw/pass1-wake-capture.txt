@@ -1,0 +1,13 @@
+xtask resource: wake-capture on /Users/tam/sharex-v6-target/bins/p-base-e2e (10 run(s))
+[wake-capture] round 0: overlay after 46 ms (warm-up, discarded)
+[wake-capture] round 1: overlay after 45 ms
+[wake-capture] round 2: overlay after 41 ms
+[wake-capture] round 3: overlay after 52 ms
+[wake-capture] round 4: overlay after 40 ms
+[wake-capture] round 5: overlay after 45 ms
+[wake-capture] round 6: overlay after 37 ms
+[wake-capture] round 7: overlay after 39 ms
+[wake-capture] round 8: overlay after 35 ms
+[wake-capture] round 9: overlay after 41 ms
+[wake-capture] round 10: overlay after 51 ms
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e09/pass1/wake-capture/wake-capture.json
