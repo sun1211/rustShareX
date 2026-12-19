@@ -10,6 +10,46 @@
 
 | | Part A (63 original rows) | Part B (57 cards) | Part C (new rows) |
 |---|---|---|---|
+| DONE | 12 | 9 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, F-04, U-10) | 5 |
+| PARTIAL | 23 | 2 | 1 |
+| NOT STARTED | 9 | 25 | 20 |
+| BLOCKED-BY | 19 | 20 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **28** |
+
+Total rows = 63 + 57 + 28 = **148**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
+| DONE | 12 | 9 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, F-04, U-10) | 5 |
+| PARTIAL | 23 | 2 | 1 |
+| NOT STARTED | 9 | 25 | 20 |
+| BLOCKED-BY | 19 | 20 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **28** |
+
+Total rows = 63 + 57 + 28 = **148**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
+| DONE | 12 | 9 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, F-04, U-10) | 5 |
+| PARTIAL | 23 | 1 | 1 |
+| NOT STARTED | 9 | 26 | 20 |
+| BLOCKED-BY | 19 | 20 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **28** |
+
+Total rows = 63 + 57 + 28 = **148**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
+| DONE | 12 | 9 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, F-04, U-10) | 5 |
+| PARTIAL | 23 | 1 | 0 |
+| NOT STARTED | 9 | 26 | 20 |
+| BLOCKED-BY | 19 | 20 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **28** |
+
+Total rows = 63 + 57 + 28 = **148**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
 | DONE | 12 | 8 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, U-10) | 4 |
 | PARTIAL | 23 | 1 | 0 |
 | NOT STARTED | 9 | 27 | 21 |
@@ -313,8 +353,8 @@ Columns as plan §7: id | title | req | depends on | state | attempts | last fai
 | F-01 | budgets = spec (T3e) | PROC1 | D15 | DONE | 1/2 | — | every row of the budgets file equals V6 §1.2 (18 numeric rows + T4c and T4d checked for no number); T3e was already 150 / 100; E-09's verdict corrected to FAIL; T4c fixed by N-20 | `rev5/logs/F-01-*.txt`, `rev5/evidence/F-01-check.txt` | — |
 | F-02 | V6 corrections appendix | CC-4 | P-01 | DONE | 1/2 | — | Appendix F (R5-1 … R5-4) added to the V6 plan with pointers at §0.2 item 0, C-11, F1, F5 and §2.2 reading 3 | `PLAN_v6_improve_resource_consume.md` Appendix F; `rev5/logs/F-02-checks.txt` | — |
 | F-03 | soak growth fix | T1c | P-07, D26 | BLOCKED-BY P-07, D26 | 0/2 | — | — | — | |
-| F-04 | icon buffers | — | D27 | NOT STARTED | 0/2 | — | D27 = record only (answered): write the finding, no code | — | record in REPORT.md |
-| K-01 | one RGBA buffer per grab | T1b, T3e | D18, P-02, P-05 | NOT STARTED | 0/2 | — | D18 = new card K-01 approved; P-05 gives the grab share: 87 ms of the 390 ms (2 displays), so K-01 cannot reach T3e alone | — | P-06 |
+| F-04 | icon buffers | — | D27 | DONE | 1/2 | — | D27 = record only (owner dialog 2026-12-19): the finding is written in REPORT.md, no code | REPORT.md section F-04; E-05 table row 1,048,576 to 1,048,592 B, 5 to 11 buffers | none; a fix needs a new card if the owner asks |
+| K-01 | one RGBA buffer per grab | T1b, T3e | D18, P-02, P-05 | PARTIAL | 1/2 | — | code and unit tests done (commit above): peak 24,883,216 B (3 frames) -> 1 frame; the real runs (RR-13, RR-5 with the P-05 marks, idle-real footprint with 2 displays) count only on a quiet machine (S5) and e2e capture_kinds/pipeline/--visual still to run | logs/K-01-red.txt, K-01-green.txt, K-01-breakit.txt | e2e capture_kinds + pipeline_*; then the quiet runs: RR-13, RR-5, idle-real |
 | U-01 | Z2 | T4a | P-01, P-02 | NOT STARTED | 0/2 | — | E-24 DONE in HEAD (fat LTO accepted, `482e40c0`) | `handoffs/E-24.md` | CHECK expected: DONE, no change |
 | U-02 | L3 | T1c, INV1 | P-07 | NOT STARTED | 0/2 | — | E-26 in HEAD (`5d3e06b7`); soak +11.0 vs ≤ +10 MB | `handoffs/E-26.md` | N-15 holds the open lines |
 | U-03 | S2 a–f | T3a | P-02, P-09, D19 | NOT STARTED | 0/2 | — | (f) retro-approved (D19, answered); (a)–(e) `awaiting-verdict` | `handoffs/E-27.md` | CHECK: (f) is in HEAD |
@@ -386,7 +426,7 @@ Every row must be `DONE` or `NOT VERIFIED (+ command)` before I-01 (plan RK-1). 
 | N-15 | E-26 | RR-12 on a release build; soak +11.0 MB against ≤ S0 + 10 MB; a soak with failing uploads | RR-12; e2e `idle_release` | NOT STARTED | `handoffs/E-26.md` §4 |
 | N-16 | E-27 | (a)–(e) `awaiting-verdict` → I-03; the full `cargo xtask e2e` the row asks for | `cargo xtask e2e` | NOT STARTED | `handoffs/E-27.md` §3, §4 |
 | N-17 | E-29 | "0 frames while occluded" with the window behind Finder, `-NSAppSleepDisabled YES` | e2e `ui.inspect` frame counter over 5 s; Finder activated by `osascript` | NOT STARTED | `handoffs/E-28-E-29.md` §2 |
-| N-18 | E-16 | no ratchet value is written (`--update-ratchet` is "a human's command"); T4d reads `ok` without it (owner answer S4, 2026-12-19: T4d is the size guard of the CI job, so until a person runs `cargo xtask resource --scenario size --update-ratchet` on the accepted release the job cannot fail on size; the +3 MB copy passes, `logs/S4-real-run.txt`) | `cargo xtask resource --check` | NOT STARTED | `handoffs/E-16.md` §6 |
+| N-18 | E-16 | no ratchet value is written (`--update-ratchet` is "a human's command"); T4d reads `ok` without it (owner answer S4, 2026-12-19: T4d is the size guard of the CI job, so until a person runs `cargo xtask resource --scenario size --update-ratchet` on the accepted release the job cannot fail on size; the +3 MB copy passes, `logs/S4-real-run.txt`) | `cargo xtask resource --check` | DONE (owner: "approve your suggest"; ratchet 49.885 MB from the release build of `4adcb05f`; the +3 MB copy fails T4d; commit `e5ab276a`, `logs/N-18-ratchet.txt`; the hosted runner may differ by more than the 0.1 MB tolerance, its first run will say) | `handoffs/E-16.md` §6 |
 | N-19 | E-01, E-11, E-25 | no `handoffs/E-01.md`, `E-11.md`, `E-25.md` (V6 §12.1 rule 1f: handoff and board row in the same commit) | `ls docs/plan/v6/handoffs/` | NOT STARTED | `rev5/evidence/P-01-handoff-states.txt` |
 | N-20 | F-01 step 4 | the budgets row `T4c` has `goal = 38.0`; V6:196 gives the hard gate "≤ binary + 2 MB" and the goal "–" (no number): a value the spec does not have (R2) | extend `the_budgets_file_matches_the_plan_gates` with T4c (no goal), red first, then remove the goal | DONE | `rev5/logs/N-20-*.txt`, `rev5/evidence/N-20-check.txt` |
 | N-21 | P-02 step 3, D25 | `cargo xtask resource` launched the app with the real `HOME` (`spawn` set only the four `SHAREX_*` variables), so a new release binary stops on a Keychain dialog inside the latency being measured; D25 (owner, 2026-12-19) says every timed launch gets an empty `HOME` | test `a_timed_launch_runs_with_an_empty_home_of_its_own` red first, then `HOME=<workspace>/h` in `launch_env`; real run shows the variable on the running process | DONE | `rev5/logs/N-21-*.txt`, `rev5/evidence/N-21-launch-env.txt` |
@@ -394,6 +434,9 @@ Every row must be `DONE` or `NOT VERIFIED (+ command)` before I-01 (plan RK-1). 
 | N-23 | P-05 (code reading, then the e2e red) | `overlay_first_frame` was marked when the overlay's windows were **built** (`announce()` in `render_open`), not when a window drew content: `show_immediate` makes the OS window in a creation pass that draws nothing and draws the content in a later pass. The mark's own doc says "the first pass that drew a region overlay window". So T3e (real hotkey → `overlay_first_frame`, E-09: 246.7 ms) stopped before the window creation and the first draw | test first: the e2e order test with a gap of at least 1 ms between `overlay_window_created` and `overlay_first_frame` (red: 0.2 ms); then the flag `drawn` set in the content closure | DONE | `rev5/logs/P-05-red-gap.txt`, `P-05-green-gap.txt`, `P-05-breakit-e2e.txt` |
 | N-24 | P-05 gates | `cargo clippy -p sharex-desktop --features e2e --all-targets -- -D warnings` fails in `apps/desktop/tests/e2e/idle_release.rs` (5 `println!` in helper functions, lines 128, 192, 203, 212, 213; `print_stdout` is deny, tests inside a `#[test]` fn are allowed); commit `ce05673b`, not touched by P-05 | the helpers print through the test harness's own channel or carry a reasoned `#[allow]`; red first = the clippy line | NOT STARTED | `rev5/logs/P-05-gates.txt` |
 | N-25 | P-05 real run | in the tray state (main window hidden) a real hotkey takes **p50 397.6 ms** (second pass 389.5) to the first overlay frame; the same binary with the main window open takes 113.0 ms. `pressed→received` is a flat 101 ms (spread 1 ms) against 0.4 ms with the window open; `done→window_created` 65.5 against 10.5 ms; `created→first_frame` 140.5 against 22.2 ms. Hypothesis (not proven): a hidden root window runs frames only on a slow cadence, so each hand-off of the capture waits for one | decide the B8 ladder rung with U-21 from these marks; before that, read eframe 0.37's handling of a hidden root viewport and show it with a `ctx.request_repaint` timing test | NOT STARTED (belongs to U-21) | `rev5/evidence/P-05-t3e-split.txt`, `P-05-t3e-split-2.txt`, `P-05-t3e-split-window-open.txt` |
+| N-26 | P-07 step 1 | the harness cannot take the P-07 samples: `soak-35` runs the 35 captures and the 5 editor cycles in one session and samples only the footprint total at S0 and S0'. P-07 needs `footprint -p` categories and `vmmap -summary` at S0, after the 35 captures only, after the 5 editor cycles only and after both (three sessions), saved as files | add a phase option to `--scenario soak-35` (`captures`, `editor`, `both`) that saves the two outputs at each point; test first (red), break-it; then take the P-07 samples | `cargo xtask resource --scenario soak-35 --phase captures` | PARTIAL (code and tests done, commit `843a213c`: 6 tests red then green, 5 break-its; the real run with the sample files is queued for a quiet machine, `logs/Q-supervisor.txt`) | `REPORT.md` P-07 |
+| N-27 | owner answer S5 (2026-12-19): "change test case and condition to running in quiet env only" | every `cargo xtask resource` scenario except `size` counted whatever the machine was doing; now it reads `top` for 3 s and measures only when no other process uses more than 5 % CPU (plan P-02 step 2); otherwise it prints NOT VERIFIED, the busy processes and the command, writes no file and exits with 3; `--quiet-check` only reads the machine; the CI idle-real step turns exit 3 into a warning | the quiet path of a real scenario (`quiet check ok`) needs a quiet machine | `cargo xtask resource --scenario idle-real --runs 1 --window 30` on a quiet machine | PARTIAL (code, 7 + 1 tests red then green, 8 break-its, commits `70a45c51` and `56606fef`; busy path shown on the real machine, `evidence/N-27/N-27-real-run.txt`; quiet path queued) | `QUESTIONS.md` S5 |
+| N-28 | owner answer S5 | the five e2e cases that measure the app (`idle_release` ×2: footprint growth; `idle_frames` ×2: frame counts; `capture_overlay`: 150 ms latency) are `#[ignore = "quiet environment only ..."]`, so a normal run reports them as not run (never as passed); `cargo xtask e2e --quiet` runs exactly those after the quiet check, NOT VERIFIED (exit 3) otherwise; a test keeps the list and the sources equal | the quiet run of the five cases (`E2E-REPORT.md` rows) | PARTIAL | PARTIAL (code and tests green, 5 break-its; the normal e2e of the three suites and the quiet run are pending, see REPORT) | `QUESTIONS.md` S5 |
 
 ---
 
