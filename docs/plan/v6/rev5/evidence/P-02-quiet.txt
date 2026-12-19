@@ -34,3 +34,7 @@ $ top -l 5 -s 5 -n 12 -o cpu, processes over 5 % per sample (samples 1 to 4 afte
   3: Finder 12.2, WindowServer 7.8, Code Helper (Renderer) 6.4, kernel_task 6.1
   4: Finder 79.8, Code Helper (Renderer) 16.5, kernel_task 9.8, WindowServer 7.2
 VERDICT: FAIL. Every one of the four sample sets of this block has a process above 5 %. The sources are the owner's interactive apps, not a process of the harness.
+
+# 2026-12-19, owner answer S1 (chat): "Verify and continue with normal running OS, not need quite" -> the quiet precondition is waived.
+# From now on every measuring run saves `ps -A -o pid,%cpu,comm -r | head -6` and `sysctl vm.loadavg` before and after (see the `#` lines
+# of evidence/P-05-real-run*.txt). The FAIL lines above stay as the record of the machine's state.

@@ -1,0 +1,13 @@
+# binary copy: /private/tmp/claude-501/s/351269813281/scratchpad/kc.OGEiAm/bin/sharex-desktop-kc (49884128 bytes), source /Users/tam/sharex-rev5/target/release/sharex-desktop
+## empty-home: HOME=an empty folder; HIDIdle before: 14.0 s; SecurityAgent processes before: 0
+   marks written: main_entered kernel_ready tray_ready ui_ready 
+   tray_ready: +675.3ms (the run waited 0 s of 15)
+   SecurityAgent processes now: 0; HIDIdle now: 14.9 s
+   after stop: pid alive: no; SecurityAgent processes: 0; pgrep sharex: ''
+
+## real-home: HOME=the real HOME; HIDIdle before: 18.0 s; SecurityAgent processes before: 0
+   marks written: main_entered kernel_ready tray_ready ui_ready 
+   tray_ready: +8735.7ms (the run waited 8 s of 15)
+   SecurityAgent processes now: 1; HIDIdle now: 0.2 s
+   after stop: pid alive: no; SecurityAgent processes: 1; pgrep sharex: ''
+# RR=/private/tmp/claude-501/s/351269813281/scratchpad/kc.OGEiAm
