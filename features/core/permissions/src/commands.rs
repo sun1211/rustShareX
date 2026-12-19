@@ -29,10 +29,16 @@ fn read_all(env: &PermissionsEnv, os: Os) -> Vec<(PermissionName, Reading)> {
     readings
 }
 
-/// The completion that carries fresh readings, and the FFmpeg lookup when the composition has one, back to the state.
-fn refreshed(env: &PermissionsEnv, os: Os) -> CommandRequest {
-    // The lookup is asked at every read, so an FFmpeg installed meanwhile shows on the next refresh
-    let ffmpeg = env.ffmpeg.as_ref().map(|lookup| lookup());
+/// The completion that carries fresh readings, and the FFmpeg lookup when the composition has one and `lookup_ffmpeg` is set,
+/// back to the state.
+fn refreshed(env: &PermissionsEnv, os: Os, lookup_ffmpeg: bool) -> CommandRequest {
+    // The lookup is asked at every read, so an FFmpeg installed meanwhile shows on the next refresh; the start-up read leaves it
+    // out, because looking FFmpeg up runs `ffmpeg -version` (plan v6 card S1)
+    let ffmpeg = env
+        .ffmpeg
+        .as_ref()
+        .filter(|_| lookup_ffmpeg)
+        .map(|lookup| lookup());
     CommandRequest {
         id: Refreshed::ID.into(),
         params: json!({ "readings": read_all(env, os), "ffmpeg": ffmpeg }),
@@ -71,6 +77,15 @@ pub struct RefreshParams {
     /// The onboarding marker from the settings, when known.
     #[serde(default)]
     pub onboarding_done: Option<bool>,
+    /// Whether to look FFmpeg up too. The start-up read says no, so no child process runs before the tray is ready; the first
+    /// refresh of a window (it re-reads when it gains the focus) asks, and the FFmpeg row appears then.
+    #[serde(default = "lookup_by_default")]
+    pub lookup_ffmpeg: bool,
+}
+
+/// A refresh looks FFmpeg up unless it says otherwise.
+fn lookup_by_default() -> bool {
+    true
 }
 
 /// Reads the permissions and rebuilds the checklist.
@@ -88,6 +103,7 @@ impl Command for Refresh {
     fn run(ctx: &mut Ctx, p: RefreshParams) -> Result<(), CommandError> {
         let env = ctx.read::<PermissionsEnv>()?.clone();
         let os = p.os;
+        let lookup_ffmpeg = p.lookup_ffmpeg;
         // The inputs and the marker are kept so a later re-read rebuilds the same checklist.
         ctx.write::<PermissionsState, _>(|s| {
             s.os = os;
@@ -100,7 +116,7 @@ impl Command for Refresh {
         // The OS call runs off the command; its answer comes back as `permissions.refreshed`.
         ctx.effect(Effect {
             name: "permissions.read",
-            run: Box::new(move |_env| Some(refreshed(&env, os))),
+            run: Box::new(move |_env| Some(refreshed(&env, os, lookup_ffmpeg))),
             failure: None,
         });
         Ok(())
@@ -173,7 +189,7 @@ impl Command for OpenSettings {
             run: Box::new(move |_env| {
                 request_then_open(&env, p.permission);
                 // The user may have answered the prompt: show the new state.
-                Some(refreshed(&env, os))
+                Some(refreshed(&env, os, true))
             }),
             failure: None,
         });
@@ -212,7 +228,7 @@ impl Command for RequestMissing {
                         let _ = env.inspector.request(name.kind());
                     }
                 }
-                Some(refreshed(&env, os))
+                Some(refreshed(&env, os, true))
             }),
             failure: None,
         });

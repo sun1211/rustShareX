@@ -151,35 +151,6 @@ impl FileEventLog {
     }
 }
 
-/// The local offset from UTC in minutes, read through `date +%z`; 0 where `date` is missing.
-pub fn local_offset_minutes(runner: &dyn ProcessRunner) -> i64 {
-    let request = SpawnRequest {
-        program: "date".to_owned(),
-        args: vec!["+%z".to_owned()],
-        ..SpawnRequest::default()
-    };
-    let text = runner
-        .spawn(request)
-        .ok()
-        .and_then(|mut p| p.wait().ok())
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
-        .unwrap_or_default();
-    // "+0700" or "-0330": sign, hours, minutes
-    let (sign, digits) = match text.split_at_checked(1) {
-        Some(("+", rest)) => (1, rest),
-        Some(("-", rest)) => (-1, rest),
-        // No sign (empty output, `date` missing): the offset is unknown, so UTC
-        _ => return 0,
-    };
-    // Anything else than four digits is not an offset
-    if digits.len() != 4 || !digits.bytes().all(|b| b.is_ascii_digit()) {
-        return 0;
-    }
-    let hours: i64 = digits[..2].parse().unwrap_or(0);
-    let minutes: i64 = digits[2..].parse().unwrap_or(0);
-    sign * (hours * 60 + minutes)
-}
-
 /// The system tools over the real platform; the borderless options live in `options`, the log in `logs_dir`.
 pub fn platform_system(
     platform: &Platform,
@@ -196,7 +167,8 @@ pub fn platform_system(
     let clock = SystemClock;
     let now: Arc<dyn Fn() -> i64 + Send + Sync> =
         Arc::new(move || i64::try_from(clock.now_ms()).unwrap_or(i64::MAX));
-    let offset = local_offset_minutes(platform.process.as_ref());
+    // Read in this process: running `date +%z` started a child process at every start (plan v6 card S1)
+    let offset = sx_platform::native::time_zone::local_utc_offset_minutes();
     let log = FileEventLog::new(
         Arc::clone(&platform.fs),
         Arc::clone(&platform.launcher),

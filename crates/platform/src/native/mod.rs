@@ -17,4 +17,7 @@ pub mod platform;
 #[cfg(feature = "native-shell")]
 pub mod shell;
 pub mod system_audio;
+// The offset of the local time zone (plan v6 card S1)
+#[allow(unsafe_code)]
+pub mod time_zone;
 pub mod unsupported;

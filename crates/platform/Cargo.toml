@@ -55,10 +55,11 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1", features = ["process"], optional = true }
+# Plan v6 cards L4 and S1 (docs/dependencies.md): `mmap`/`munmap` of the large-block allocator (macOS) and `localtime_r` for the
+# local time zone offset.
+libc = "0.2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
-# Plan v6 card L4 (docs/dependencies.md): `mmap` and `munmap` for the large-block allocator.
-libc = "0.2"
 objc2.workspace = true
 objc2-app-kit.workspace = true
 objc2-core-foundation.workspace = true

@@ -727,6 +727,63 @@ fn policy_source_reads_a_real_plist() {
     assert_eq!(map["PersonalPath"], "/Volumes/x");
 }
 
+/// Covers: [S1-1] managed preferences are read without a child process (plan v6 card S1): the program runner the source was
+/// given is never called, an XML plist and a binary plist give the same policies, and a missing or broken file gives none.
+#[cfg(target_os = "macos")]
+#[test]
+fn reading_policies_spawns_no_process() {
+    let dir = Scratch::new();
+    // The machine-wide plist is XML, the per-user one binary (what `defaults write` makes)
+    let xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><dict><key>DisableUpload</key><true/><key>PersonalPath</key><string>/Volumes/x</string></dict></plist>";
+    std::fs::write(dir.path().join("org.sharex.desktop.plist"), xml).unwrap();
+    let user_dir = dir.path().join("nobody");
+    std::fs::create_dir_all(&user_dir).unwrap();
+    let user_plist = user_dir.join("org.sharex.desktop.plist");
+    std::fs::write(
+        &user_plist,
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><dict><key>DisableLogging</key><integer>1</integer><key>DisableUpload</key><false/></dict></plist>",
+    )
+    .unwrap();
+    // The fixture is turned into a binary plist by the system tool; the source under test never runs a program
+    let status = std::process::Command::new("/usr/bin/plutil")
+        .args(["-convert", "binary1"])
+        .arg(&user_plist)
+        .status()
+        .unwrap();
+    assert!(status.success());
+    // A program runner that counts its calls, standing in for `Launcher`/`posix_spawn`
+    let spawns = Arc::new(AtomicU32::new(0));
+    let counter = Arc::clone(&spawns);
+    let source = NativePolicySource::with_io(
+        Os::MacOs,
+        "nobody",
+        dir.path().to_path_buf(),
+        dir.path().join("none.json"),
+        Arc::new(move |_argv: &Argv| {
+            counter.fetch_add(1, Ordering::SeqCst);
+            None
+        }),
+        Arc::new(super::policy::read_text),
+    );
+    let map = crate::policy::PolicySource::read(&source).unwrap();
+    // The machine layer wins over the user layer for the flag both set (`merge_layers`); the number 1 reads as true; the path
+    // comes through
+    assert_eq!(map["DisableUpload"], true);
+    assert_eq!(map["DisableLogging"], true);
+    assert_eq!(map["PersonalPath"], "/Volumes/x");
+    assert_eq!(
+        spawns.load(Ordering::SeqCst),
+        0,
+        "a program was started to read the policies"
+    );
+    // A broken file is no policy, and still no program
+    std::fs::write(&user_plist, b"not a plist").unwrap();
+    let broken = crate::policy::PolicySource::read(&source).unwrap();
+    assert_eq!(broken["DisableUpload"], true, "the machine layer stays");
+    assert!(!broken.contains_key("DisableLogging"));
+    assert_eq!(spawns.load(Ordering::SeqCst), 0);
+}
+
 #[test]
 fn paths_per_os() {
     // the environment of a test user, one variable per line

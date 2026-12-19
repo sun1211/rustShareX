@@ -119,6 +119,8 @@ pub fn read_permissions(dispatcher: &mut Dispatcher, personal: &Path, log: &Logg
     let params = json!({
         "os": crate::compose::current_os(),
         "onboardingDone": personal.join(ONBOARDING_MARKER).exists(),
+        // Looking FFmpeg up runs `ffmpeg -version`: not before the tray is ready (plan v6 card S1); a window's own refresh does it
+        "lookupFfmpeg": false,
     });
     // A failure is logged by id and error text only
     if let Err(error) =

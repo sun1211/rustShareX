@@ -291,6 +291,53 @@ fn every_refresh_asks_the_ffmpeg_lookup_again() {
     assert_eq!(*asked.lock().unwrap(), 2);
 }
 
+/// Covers: [S1-4] a refresh that says it needs no FFmpeg lookup does not run it (the start-up refresh: looking FFmpeg up runs
+/// `ffmpeg -version`, a child process before the tray is ready); the next ordinary refresh asks it and the row appears.
+#[test]
+fn a_refresh_without_the_ffmpeg_lookup_does_not_ask_it() {
+    let asked = Arc::new(Mutex::new(0_u32));
+    let lookup_asked = asked.clone();
+    let p = fake_platform();
+    let mut k = TestKernel::with(
+        KernelBuilder::new().add(Permissions::new(&p).with_ffmpeg(Arc::new(move || {
+            // One more question
+            *lookup_asked.lock().unwrap() += 1;
+            FfmpegInfo::default()
+        }))),
+    )
+    .platform(p)
+    .start()
+    .unwrap();
+    let has_row = |k: &TestKernel| {
+        k.view()
+            .get::<PermissionsState>()
+            .unwrap()
+            .items
+            .iter()
+            .any(|i| i.id == "ffmpeg")
+    };
+    // 1. The start-up refresh: the permissions are read, FFmpeg is not asked, and the checklist has no FFmpeg row yet
+    k.dispatch_as(
+        Origin::Launch,
+        "permissions.refresh",
+        json!({ "os": "macos", "lookupFfmpeg": false }),
+    )
+    .unwrap();
+    k.settle().unwrap();
+    assert_eq!(
+        *asked.lock().unwrap(),
+        0,
+        "the start-up refresh ran the FFmpeg lookup"
+    );
+    assert!(!has_row(&k));
+    // 2. An ordinary refresh (a window that gained the focus) asks once and shows the row
+    k.dispatch_as(Origin::Ui, "permissions.refresh", json!({ "os": "macos" }))
+        .unwrap();
+    k.settle().unwrap();
+    assert_eq!(*asked.lock().unwrap(), 1);
+    assert!(has_row(&k));
+}
+
 /// Covers: [S-NEW-02]
 #[test]
 fn open_settings_requests_first_then_opens_the_pane() {
