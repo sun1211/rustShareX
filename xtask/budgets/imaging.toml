@@ -242,10 +242,12 @@ id = "effects 1080p cpu > skew"
 ts_ms = 557.98
 rust_ms = 0.25
 
+# 1.45 ms until `lto = "fat"` (plan v6 card Z2 (a), accepted by the owner on 2026-12-19: -5.9 MB of binary for this one effect
+# 0.9 ms slower); 2.38 ms is the median of three runs with fat LTO (E-24 handoff, rerun table).
 [[bench]]
 id = "effects 1080p cpu > rounded_corners"
 ts_ms = 78.71
-rust_ms = 1.45
+rust_ms = 2.38
 
 [[bench]]
 id = "effects 1080p cpu > symmetry"
