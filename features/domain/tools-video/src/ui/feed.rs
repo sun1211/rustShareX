@@ -41,6 +41,13 @@ impl FrameFeed {
         self.texture.as_ref()
     }
 
+    /// Drops the picture and a decoded frame not yet shown; `update` decodes the wanted frame again.
+    pub fn release(&mut self) {
+        self.texture = None;
+        self.shown = None;
+        lock(&self.slot).frame = None;
+    }
+
     /// Drops the memory of what is shown, so that the next frame is decoded again.
     pub fn forget(&mut self) {
         self.shown = None;

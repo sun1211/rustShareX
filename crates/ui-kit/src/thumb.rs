@@ -167,3 +167,11 @@ pub fn file(ctx: &egui::Context, owner: &str, path: &str, cost: usize) -> String
     let mut guard = cache.lock().unwrap_or_else(PoisonError::into_inner);
     guard.file(ctx, owner, path, cost)
 }
+
+/// Forgets every picture of the window `owner` through the cache of `ctx` (the window closed).
+pub fn forget_owner(ctx: &egui::Context, owner: &str) {
+    let cache = of(ctx);
+    // A panic in another window while it held the lock leaves a cache that is still consistent
+    let mut guard = cache.lock().unwrap_or_else(PoisonError::into_inner);
+    guard.forget_owner(ctx, owner);
+}

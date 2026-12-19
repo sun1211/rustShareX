@@ -189,6 +189,15 @@ impl PipelineWindow {
 }
 
 impl WindowContent for PipelineWindow {
+    /// The after-capture window's preview picture is forgotten (the cache and egui drop its bytes and texture); the other
+    /// questions of this module show no picture.
+    fn on_release(&mut self, ctx: &egui::Context) {
+        // Only the after-capture window owns a picture in the cache
+        if self.kind == ViewportKind::AfterCapture {
+            sx_ui_kit::thumb::forget_owner(ctx, "after-capture");
+        }
+    }
+
     fn show(&mut self, ui: &mut egui::Ui, cx: &mut WindowCx<'_>) {
         // Nothing waits: nothing to draw
         let Some(record) = waiting(cx.view, self.kind) else {

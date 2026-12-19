@@ -559,6 +559,11 @@ impl VideoTrimmerWindow {
 }
 
 impl WindowContent for VideoTrimmerWindow {
+    /// The frame on the graphics card goes; the next frame decodes the current time again.
+    fn on_release(&mut self, _ctx: &egui::Context) {
+        self.form.feed.release();
+    }
+
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         let state = cx.view.get::<TrimmerState>().cloned().unwrap_or_default();
         let look = Look {

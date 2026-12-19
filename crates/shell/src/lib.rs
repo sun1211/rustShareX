@@ -432,6 +432,10 @@ impl Shell {
         if let Some(at) = self.toasts.next_expiry() {
             sx_ui_kit::repaint::at(ctx, at.saturating_sub(now));
         }
+        // A closed window is released a minute after it closed, on a frame the idle app would not draw by itself (card L5)
+        if let Some(delay) = self.viewports.next_release(now) {
+            sx_ui_kit::repaint::at(ctx, delay);
+        }
         // A timer (a debounced settings save) fires on a frame, so an idle UI must wake for the earliest one
         self.schedule_timer_repaint(ctx, now);
     }
@@ -471,7 +475,10 @@ impl Shell {
         self.progress.prune();
         self.sync_dialog();
         self.sync_state_windows();
-        self.viewports.release_idle(now);
+        // A window closed for a minute gives back what it holds (plan v6 card L5)
+        for kind in self.viewports.release_idle(now) {
+            self.windows.release(kind, ctx);
+        }
         self.schedule_repaint(ctx, now);
         // A hidden root window runs no ui pass, and the pass is what shows the parked toast or dialog window
         if self.parked_waits_for_a_pass() && ctx.input(|i| i.viewport().visible()) == Some(false) {

@@ -68,6 +68,11 @@ impl ScrollingCaptureWindow {
 }
 
 impl WindowContent for ScrollingCaptureWindow {
+    /// The stitched picture's texture goes; `texture_of` decodes the hub's PNG again.
+    fn on_release(&mut self, _ctx: &egui::Context) {
+        self.texture = None;
+    }
+
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         // A job that opened the window also starts the capture
         if self.signal.as_ref().is_some_and(|s| s.take_start()) {

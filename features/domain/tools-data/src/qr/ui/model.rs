@@ -321,6 +321,11 @@ impl QrState {
         }
     }
 
+    /// Drops the code's texture; `texture` uploads it again from the PNG.
+    pub fn release(&mut self) {
+        self.shown = None;
+    }
+
     /// The texture of the code, uploaded when the picture changed.
     pub fn texture(&mut self, ctx: &Context) -> Option<&TextureHandle> {
         let current = self.png.clone();

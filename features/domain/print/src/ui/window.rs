@@ -141,6 +141,11 @@ impl PrintPreviewWindow {
 }
 
 impl WindowContent for PrintPreviewWindow {
+    /// The preview texture goes; `texture` decodes the service's picture again.
+    fn on_release(&mut self, _ctx: &egui::Context) {
+        self.shown = None;
+    }
+
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         let ctx = ui.ctx().clone();
         send_title(&ctx, cx.i18n.tr("print-preview-title"));

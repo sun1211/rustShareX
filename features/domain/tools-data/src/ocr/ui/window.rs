@@ -119,6 +119,11 @@ impl OcrWindow {
 }
 
 impl WindowContent for OcrWindow {
+    /// The picture's texture goes; `sync_texture` decodes the state's PNG again.
+    fn on_release(&mut self, _ctx: &Context) {
+        self.shown = None;
+    }
+
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         let ctx = ui.ctx().clone();
         send_title(&ctx, cx.i18n.tr("ocr-title"));

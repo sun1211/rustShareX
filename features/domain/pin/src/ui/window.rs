@@ -208,6 +208,11 @@ impl PinWindow {
 }
 
 impl WindowContent for PinWindow {
+    /// Every pin's texture goes; `texture` uploads the one on screen again from the hub's picture.
+    fn on_release(&mut self, _ctx: &Context) {
+        self.textures.clear();
+    }
+
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         let ctx = ui.ctx().clone();
         // The newest pin is the one on screen

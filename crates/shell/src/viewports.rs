@@ -136,6 +136,19 @@ impl Viewports {
         released
     }
 
+    /// How long from `now` until the first closed window is due for release (zero for one that is already due); `None` when no
+    /// closed window waits. The shell asks for a frame at that time, because an idle app draws none.
+    #[must_use]
+    pub fn next_release(&self, now: Duration) -> Option<Duration> {
+        // The earliest due time among the windows `release_idle` would release
+        self.slots
+            .iter()
+            .filter(|(kind, slot)| slot.created && kind.class() != ViewportClass::Overlay)
+            .filter_map(|(_, slot)| slot.hidden_since)
+            .map(|since| (since + IDLE_RELEASE).saturating_sub(now))
+            .min()
+    }
+
     /// Remembers where `kind` was placed.
     pub fn remember_bounds(&mut self, kind: ViewportKind, bounds: Bounds) {
         self.bounds.insert(kind, bounds);

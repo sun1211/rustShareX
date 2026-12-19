@@ -174,6 +174,11 @@ impl ScreenPickerWindow {
 }
 
 impl WindowContent for ScreenPickerWindow {
+    /// The frozen screen's texture goes; `sync` uploads the state's frame again.
+    fn on_release(&mut self, _ctx: &Context) {
+        self.frozen = Frozen::default();
+    }
+
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         let ctx = ui.ctx().clone();
         // The OS close cancels the pick
@@ -289,6 +294,11 @@ impl RulerWindow {
 }
 
 impl WindowContent for RulerWindow {
+    /// The frozen screen's texture goes; `sync` uploads the state's frame again.
+    fn on_release(&mut self, _ctx: &Context) {
+        self.frozen = RulerFrozen::default();
+    }
+
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         let ctx = ui.ctx().clone();
         // The OS close ends the session

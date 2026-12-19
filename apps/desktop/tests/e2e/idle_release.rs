@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
-use sx_e2e_client::editor::write_png;
+use sx_e2e_client::editor::{click_ed, ids, open_editor, wait_closed, write_png};
 use sx_e2e_client::harness::{screenshot_files, trigger_job, wait_for, when_idle};
 use sx_e2e_client::session::{Session, SessionOptions};
 
@@ -80,6 +80,23 @@ fn footprint_mib(pid: u32) -> Result<f64, String> {
     }
 }
 
+/// The category lines of `footprint -p <pid>` (what kind of memory the process holds), for the report of a run: the table under
+/// the headline, one row per category with its dirty size.
+fn footprint_categories(pid: u32) -> String {
+    let out = Command::new("footprint").args(["-p", &pid.to_string()]).output();
+    let text = out
+        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+        .unwrap_or_default();
+    // The rows follow the `Dirty Clean ...` header; the first ten are the biggest
+    text.lines()
+        .skip_while(|line| !line.contains("Category"))
+        .skip(2)
+        .take(10)
+        .map(str::trim)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// The soak: S0, the 35 captures, 90 s, S0'.
 fn soak(session: &mut Session) -> Result<(), String> {
     when_idle(&mut session.client)?;
@@ -136,6 +153,84 @@ fn thirty_five_captures_grow_the_footprint_by_at_most_20_mb() {
     let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| soak(&mut session)));
     session.close();
     let _ = std::fs::remove_dir_all(&layout);
+    // A failed body or a panic in it fails the test after the app is closed
+    match outcome {
+        Ok(Ok(())) => {}
+        Ok(Err(message)) => panic!("{message}"),
+        Err(panic) => std::panic::resume_unwind(panic),
+    }
+}
+
+// Plan v6 card L5 (the test of row E-20): the memory an editor leaves behind after it closes.
+
+/// How many editor sessions the cycle test opens and closes.
+const EDITOR_CYCLES: usize = 5;
+
+/// What the footprint may grow over the editor cycles, in MiB (card L5: S0 + 5 MB; without the release the plateau was +133).
+const EDITOR_MAX_GROWTH_MIB: f64 = 5.0;
+
+/// Closes the editor through its File menu, Exit (the picture is unchanged, so no question is asked).
+fn exit_editor(session: &mut Session) -> Result<(), String> {
+    click_ed(&mut session.client, "tb-File")?;
+    // The menu has an Exit row once it is open
+    let exit = wait_for(Duration::from_secs(15), "the File menu", || {
+        ids(&mut session.client)
+            .into_iter()
+            .find(|id| id.contains("exit") && id != "editor-start-exit")
+    })?;
+    click_ed(&mut session.client, &exit)?;
+    wait_closed(&mut session.client)
+}
+
+/// S0, five 4K editor sessions opened and closed, 90 s, S0'.
+fn editor_cycles(session: &mut Session) -> Result<(), String> {
+    when_idle(&mut session.client)?;
+    // S0: the state 30 s after the start (the tray idle has settled by then)
+    std::thread::sleep(Duration::from_secs(30));
+    let pid = session.pid();
+    let s0 = footprint_mib(pid)?;
+    println!("S0 categories:\n{}", footprint_categories(pid));
+    // Each session opens a 4K picture (33 MB as a texture) and ends with Exit
+    for round in 0..EDITOR_CYCLES {
+        open_editor(
+            session,
+            &format!("cycle-{round}.png"),
+            3840,
+            2160,
+            [90, 140, 200, 255],
+        )?;
+        let during = footprint_mib(pid)?;
+        println!("editor cycle {round}: open {during:.1} MB");
+        exit_editor(session)?;
+        // The closed window is torn down before the next one opens
+        std::thread::sleep(Duration::from_secs(1));
+    }
+    // S0': 90 s after the last close (the release is due at 60 s)
+    std::thread::sleep(Duration::from_secs(90));
+    let after = footprint_mib(pid)?;
+    let growth = after - s0;
+    println!("S0' categories:\n{}", footprint_categories(pid));
+    println!("editor cycles: S0 {s0:.1} MB, S0' {after:.1} MB, growth {growth:+.1} MB");
+    // The growth stays inside the budget
+    if growth > EDITOR_MAX_GROWTH_MIB {
+        return Err(format!(
+            "{EDITOR_CYCLES} editor sessions grew the footprint by {growth:.1} MB (S0 {s0:.1}, after {after:.1}); the limit is {EDITOR_MAX_GROWTH_MIB} MB"
+        ));
+    }
+    Ok(())
+}
+
+/// Five editor sessions on a 4K picture, then 90 s: the footprint is at most 5 MB over its start (card L5: the closed editor lets
+/// go of its textures after a minute).
+#[test]
+fn five_editor_sessions_grow_the_footprint_by_at_most_5_mb() {
+    let options = SessionOptions {
+        app: env!("CARGO_BIN_EXE_sharex-desktop").into(),
+        ..SessionOptions::default()
+    };
+    let mut session = Session::start(&options).expect("the app starts");
+    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| editor_cycles(&mut session)));
+    session.close();
     // A failed body or a panic in it fails the test after the app is closed
     match outcome {
         Ok(Ok(())) => {}

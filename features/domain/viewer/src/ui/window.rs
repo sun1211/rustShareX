@@ -178,6 +178,11 @@ impl ViewerWindow {
 }
 
 impl WindowContent for ViewerWindow {
+    /// The picture on the graphics card goes; the next frame loads the selected file again (`sync_picture` finds none shown).
+    fn on_release(&mut self, _ctx: &Context) {
+        self.shown = None;
+    }
+
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         let ctx = ui.ctx().clone();
         // No session: nothing to draw

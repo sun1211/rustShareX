@@ -86,6 +86,11 @@ fn render_wait_for_fade(ctx: &egui::Context, until_fade: Option<f64>) {
 }
 
 impl WindowContent for ToastWindow {
+    /// The toast pictures are forgotten (the cache and egui drop their bytes and textures).
+    fn on_release(&mut self, ctx: &egui::Context) {
+        sx_ui_kit::thumb::forget_owner(ctx, "toast");
+    }
+
     fn show(&mut self, ui: &mut egui::Ui, cx: &mut WindowCx<'_>) {
         // Nothing on screen: nothing to draw
         let Some(toast) = current(cx.view) else {

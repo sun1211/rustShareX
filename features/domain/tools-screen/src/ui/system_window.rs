@@ -214,6 +214,11 @@ impl ClipboardViewerWindow {
 }
 
 impl WindowContent for ClipboardViewerWindow {
+    /// The clipboard picture's texture goes; `texture` decodes the body again.
+    fn on_release(&mut self, _ctx: &Context) {
+        self.preview = Preview::default();
+    }
+
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         let ctx = ui.ctx().clone();
         send_title(&ctx, cx.i18n.tr("cv-window-title"));

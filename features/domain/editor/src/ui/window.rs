@@ -290,6 +290,15 @@ impl WindowContent for EditorWindow {
         self.hub_wants_open()
     }
 
+    /// The window was closed for a minute: the two pictures on the graphics card go; the document, the history and the
+    /// tool options stay, and the next frame uploads the canvas again (`upload` sees no texture).
+    fn on_release(&mut self, _ctx: &egui::Context) {
+        self.texture = None;
+        self.preview_texture = None;
+        // The preview of an effect dialog that is still open is made again: a version nobody has ever had differs from it
+        self.preview_version = u64::MAX;
+    }
+
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         self.sync_link(ui.ctx());
         self.apply_probe_commands();

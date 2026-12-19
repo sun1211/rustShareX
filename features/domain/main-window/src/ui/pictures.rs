@@ -148,6 +148,13 @@ impl Pictures {
         }
     }
 
+    /// Drops every texture; a tile near the screen loads its picture again when the window opens. A failed picture stays
+    /// known as failed (it costs nothing), and one that is loading finishes into its slot.
+    pub fn release(&mut self) {
+        self.slots.retain(|_, slot| !matches!(slot, Slot::Ready(_)));
+        self.touched.clear();
+    }
+
     /// Ends a frame: past the cap, pictures no tile asked for this frame are dropped.
     pub fn trim(&mut self) {
         // Only a full cache needs room
